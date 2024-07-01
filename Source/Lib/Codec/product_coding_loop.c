@@ -7969,7 +7969,13 @@ static void md_encode_block_light_pd0(PictureControlSet *pcs, ModeDecisionContex
     ctx->cost_avail[blk_ptr->mds_idx]     = TRUE;
 }
 
+#if CONFIG_REMOVE_DIST_WTD_COMP
+int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet *pcs, int cur_frame_index, int bck_frame_index,
+                                           int fwd_frame_index, const MacroBlockD *xd);
+#else
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD *xd);
+#endif
+
 // Copy the recon samples to update the neighbour arrays
 static void copy_recon_md(PictureControlSet *pcs, ModeDecisionContext *ctx, ModeDecisionCandidateBuffer *cand_bf) {
     const BlockGeom *blk_geom = ctx->blk_geom;

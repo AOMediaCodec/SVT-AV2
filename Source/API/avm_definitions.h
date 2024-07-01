@@ -1,0 +1,30 @@
+/*
+* Copyright(C) 2024 Tencent Media Lab. All rights reserved
+*
+* This source code is subject to the terms of the BSD 3-Clause Clear License and
+* the Alliance for Open Media Patent License 1.0. If the BSD 3-Clause Clear License
+* was not distributed with this source code in the LICENSE file, you can
+* obtain it at https://www.aomedia.org/license. If the Alliance for Open
+* Media Patent License 1.0 was not distributed with this source code in the
+* PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
+*/
+
+/**
+  * @file avm_definitions.h
+  * @brief AVM related header file
+  */
+
+#ifndef AvmDefinitions_h
+#define AvmDefinitions_h
+
+/// SVT-AV2 related macro definitions
+#ifdef ENABLE_AVM
+/// AV1: 3ec3dfa0c87502453b4ccd59ecfd7040beaac8b2
+
+/// AVM v1.0.0
+#define CONFIG_REMOVE_DIST_WTD_COMP 1
+#define CONFIG_REMOVE_DUAL_FILTER 1
+
+#endif
+
+#endif // AvmDefinitions_h

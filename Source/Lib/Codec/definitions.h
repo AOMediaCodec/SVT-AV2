@@ -20,6 +20,7 @@
 #include "EbSvtAv1.h"
 #include "EbSvtAv1Enc.h"
 #include <stdbool.h>
+#include "avm_definitions.h"
 #ifdef _WIN32
 #define inline __inline
 #elif __GNUC__
@@ -1201,7 +1202,9 @@ typedef enum ATTRIBUTE_PACKED { II_DC_PRED, II_V_PRED, II_H_PRED, II_SMOOTH_PRED
 
 typedef enum ATTRIBUTE_PACKED {
     COMPOUND_AVERAGE,
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     COMPOUND_DISTWTD,
+#endif
     COMPOUND_WEDGE,
     COMPOUND_DIFFWTD,
     COMPOUND_TYPES,
@@ -1234,7 +1237,9 @@ typedef struct {
 } OrderHintInfoEnc;
 enum {
     MD_COMP_AVG,
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     MD_COMP_DIST,
+#endif
     MD_COMP_DIFF0,
     MD_COMP_WEDGE,
     MD_COMP_TYPES,
@@ -1280,7 +1285,11 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 #define SKIP_MODE_CONTEXTS 3
 
 #define COMP_INDEX_CONTEXTS 6
+#if CONFIG_REMOVE_DIST_WTD_COMP
+#define COMP_GROUP_IDX_CONTEXTS (6 * (1 + CONFIG_REMOVE_DIST_WTD_COMP))
+#else
 #define COMP_GROUP_IDX_CONTEXTS 6
+#endif
 
 #define NMV_CONTEXTS 3
 

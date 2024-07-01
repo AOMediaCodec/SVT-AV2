@@ -477,7 +477,11 @@ static void inter_intra_search(PictureControlSet *pcs, ModeDecisionContext *ctx,
     }
 }
 
+#if CONFIG_REMOVE_DIST_WTD_COMP
+static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
+#else
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DISTWTD, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
+#endif
 
 static void determine_compound_mode(PictureControlSet *pcs, ModeDecisionContext *ctx,
                                     ModeDecisionCandidate *candidatePtr, MD_COMP_TYPE cur_type) {
@@ -486,9 +490,11 @@ static void determine_compound_mode(PictureControlSet *pcs, ModeDecisionContext 
     if (cur_type == MD_COMP_AVG) {
         candidatePtr->comp_group_idx = 0;
         candidatePtr->compound_idx   = 1;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     } else if (cur_type == MD_COMP_DIST) {
         candidatePtr->comp_group_idx = 0;
         candidatePtr->compound_idx   = 0;
+#endif
     } else if (cur_type == MD_COMP_DIFF0) {
         candidatePtr->comp_group_idx            = 1;
         candidatePtr->compound_idx              = 1;
@@ -803,7 +809,9 @@ static Bool is_valid_bi_type(struct ModeDecisionContext *ctx, MD_COMP_TYPE cur_t
                              uint8_t ref_idx_0, uint8_t list_idx_1, uint8_t ref_idx_1) {
     switch (cur_type) {
     case MD_COMP_AVG: return TRUE; break;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     case MD_COMP_DIST: return is_valid_bipred_ref(ctx, COMP_DIST, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1); break;
+#endif
     case MD_COMP_DIFF0: return is_valid_bipred_ref(ctx, COMP_DIFF, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1); break;
     case MD_COMP_WEDGE:
         return is_valid_bipred_ref(ctx, COMP_WEDGE, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1);
@@ -1058,9 +1066,15 @@ static void bipred_3x3_candidates_injection(const SequenceControlSet *scs, Pictu
     uint32_t               mi_col              = ctx->blk_org_x >> MI_SIZE_LOG2;
 
     if (is_compound_enabled) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
+            (ctx->inter_comp_ctrls.do_3x3_bi == 0) ? (MD_COMP_AVG + 1) : ctx->inter_comp_ctrls.tot_comp_types,
+            ctx->blk_geom->bsize);
+#else
         MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
             (ctx->inter_comp_ctrls.do_3x3_bi == 0) ? MD_COMP_DIST : ctx->inter_comp_ctrls.tot_comp_types,
             ctx->blk_geom->bsize);
+#endif
         /**************
        NEW_NEWMV
        ************* */
@@ -1161,9 +1175,11 @@ static void bipred_3x3_candidates_injection(const SequenceControlSet *scs, Pictu
                                 ctx->cmp_store.pred1_cnt = 0;
                                 Bool mask_done           = 0;
                                 for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                                     if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST &&
                                         list0_ref_index == 0 && list1_ref_index == 0)
                                         continue;
+#endif
                                     if (!is_valid_bi_type(ctx,
                                                           cur_type,
                                                           me_block_results_ptr->ref0_list,
@@ -1277,9 +1293,11 @@ static void bipred_3x3_candidates_injection(const SequenceControlSet *scs, Pictu
                                 ctx->cmp_store.pred1_cnt = 0;
                                 Bool mask_done           = 0;
                                 for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                                     if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST &&
                                         list0_ref_index == 0 && list1_ref_index == 0)
                                         continue;
+#endif
                                     if (!is_valid_bi_type(ctx,
                                                           cur_type,
                                                           me_block_results_ptr->ref0_list,
@@ -1694,7 +1712,11 @@ static void inject_mvp_candidates_ii(const SequenceControlSet *scs, PictureContr
                 //NEAREST_NEAREST
                 MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
                     (ctx->inter_comp_ctrls.do_nearest_nearest == 0) || skip_mvp_compound_on_ref_types(ctx, rf)
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                        ? (MD_COMP_AVG + 1)
+#else
                         ? MD_COMP_DIST
+#endif
                         : ctx->inter_comp_ctrls.tot_comp_types,
                     ctx->blk_geom->bsize);
                 int16_t to_inject_mv_x_l0 = ctx->ref_mv_stack[ref_pair][0].this_mv.as_mv.col;
@@ -1724,9 +1746,11 @@ static void inject_mvp_candidates_ii(const SequenceControlSet *scs, PictureContr
                         if (ctx->inter_comp_ctrls.mvp_no_diff_nsq && cur_type == MD_COMP_DIFF0 &&
                             ctx->blk_geom->shape != PART_N)
                             continue;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                         if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                             ref_idx_1 == 0)
                             continue;
+#endif
                         if (ctx->inter_comp_ctrls.mvp_no_wdg_var_th && cur_type == MD_COMP_WEDGE && is_blk_flat)
                             continue;
 
@@ -1773,7 +1797,11 @@ static void inject_mvp_candidates_ii(const SequenceControlSet *scs, PictureContr
                 //NEAR_NEAR
                 tot_comp_types = get_tot_comp_types_bsize(
                     (ctx->inter_comp_ctrls.do_near_near == 0) || skip_mvp_compound_on_ref_types(ctx, rf)
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                        ? (MD_COMP_AVG + 1)
+#else
                         ? MD_COMP_DIST
+#endif
                         : ctx->inter_comp_ctrls.tot_comp_types,
                     ctx->blk_geom->bsize);
                 max_drl_index             = svt_aom_get_max_drl_index(xd->ref_mv_count[ref_pair], NEAR_NEARMV);
@@ -1818,9 +1846,11 @@ static void inject_mvp_candidates_ii(const SequenceControlSet *scs, PictureContr
                             if (ctx->inter_comp_ctrls.mvp_no_diff_nsq && cur_type == MD_COMP_DIFF0 &&
                                 ctx->blk_geom->shape != PART_N)
                                 continue;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                             if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                                 ref_idx_1 == 0)
                                 continue;
+#endif
                             if (ctx->inter_comp_ctrls.mvp_no_wdg_var_th && cur_type == MD_COMP_WEDGE && is_blk_flat)
                                 continue;
                             if (!is_valid_bi_type(ctx, cur_type, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1))
@@ -1867,9 +1897,15 @@ static void inject_new_nearest_new_comb_candidates(const SequenceControlSet *scs
     uint32_t               mi_row   = ctx->blk_org_y >> MI_SIZE_LOG2;
     uint32_t               mi_col   = ctx->blk_org_x >> MI_SIZE_LOG2;
 
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
+        (ctx->inter_comp_ctrls.do_nearest_near_new == 0) ? (MD_COMP_AVG + 1) : ctx->inter_comp_ctrls.tot_comp_types,
+        ctx->blk_geom->bsize);
+#else
     MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
         (ctx->inter_comp_ctrls.do_nearest_near_new == 0) ? MD_COMP_DIST : ctx->inter_comp_ctrls.tot_comp_types,
         ctx->blk_geom->bsize);
+#endif
     //all of ref pairs: (1)single-ref List0  (2)single-ref List1  (3)compound Bi-Dir List0-List1  (4)compound Uni-Dir List0-List0  (5)compound Uni-Dir List1-List1
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -1920,9 +1956,11 @@ static void inject_new_nearest_new_comb_candidates(const SequenceControlSet *scs
                         ctx->cmp_store.pred1_cnt = 0;
                         Bool mask_done           = 0;
                         for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                             if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                                 ref_idx_1 == 0)
                                 continue;
+#endif
                             if (!is_valid_bi_type(ctx, cur_type, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1))
                                 continue;
                             cand_array[cand_idx].pred_mode          = NEAREST_NEWMV;
@@ -1993,9 +2031,11 @@ static void inject_new_nearest_new_comb_candidates(const SequenceControlSet *scs
                         ctx->cmp_store.pred1_cnt = 0;
                         Bool mask_done           = 0;
                         for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                             if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                                 ref_idx_1 == 0)
                                 continue;
+#endif
                             if (!is_valid_bi_type(ctx, cur_type, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1))
                                 continue;
                             cand_array[cand_idx].pred_mode             = NEW_NEARESTMV;
@@ -2060,9 +2100,11 @@ static void inject_new_nearest_new_comb_candidates(const SequenceControlSet *scs
                             ctx->cmp_store.pred1_cnt = 0;
                             Bool mask_done           = 0;
                             for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                                 if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                                     ref_idx_1 == 0)
                                     continue;
+#endif
                                 if (!is_valid_bi_type(ctx, cur_type, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1))
                                     continue;
                                 cand_array[cand_idx].pred_mode             = NEW_NEARMV;
@@ -2124,9 +2166,11 @@ static void inject_new_nearest_new_comb_candidates(const SequenceControlSet *scs
                             ctx->cmp_store.pred1_cnt = 0;
                             Bool mask_done           = 0;
                             for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                                 if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                                     ref_idx_1 == 0)
                                     continue;
+#endif
                                 if (!is_valid_bi_type(ctx, cur_type, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1))
                                     continue;
                                 cand_array[cand_idx].pred_mode             = NEAR_NEWMV;
@@ -2895,8 +2939,14 @@ static void inject_new_candidates(const SequenceControlSet *scs, struct ModeDeci
     uint32_t               mi_row           = ctx->blk_org_y >> MI_SIZE_LOG2;
     uint32_t               mi_col           = ctx->blk_org_x >> MI_SIZE_LOG2;
     BlockSize              bsize            = ctx->blk_geom->bsize; // bloc size
-    MD_COMP_TYPE           tot_comp_types   = get_tot_comp_types_bsize(
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
+        (ctx->inter_comp_ctrls.do_me == 0) ? (MD_COMP_AVG + 1) : ctx->inter_comp_ctrls.tot_comp_types,
+        ctx->blk_geom->bsize);
+#else
+    MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
         (ctx->inter_comp_ctrls.do_me == 0) ? MD_COMP_DIST : ctx->inter_comp_ctrls.tot_comp_types, ctx->blk_geom->bsize);
+#endif
     for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
         const MeCandidate *me_block_results_ptr = &me_block_results[me_candidate_index];
         const uint8_t      inter_direction      = me_block_results_ptr->direction;
@@ -3050,9 +3100,11 @@ static void inject_new_candidates(const SequenceControlSet *scs, struct ModeDeci
                             ctx->cmp_store.pred1_cnt = 0;
                             Bool mask_done           = 0;
                             for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                                 if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST &&
                                     list0_ref_index == 0 && list1_ref_index == 0)
                                     continue;
+#endif
                                 if (!is_valid_bi_type(ctx,
                                                       cur_type,
                                                       me_block_results_ptr->ref0_list,
@@ -3238,9 +3290,11 @@ static void inject_global_candidates(const SequenceControlSet *scs, struct ModeD
                 uint8_t to_inject_ref_type = av1_ref_frame_type(rf);
 
                 for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                     if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                         ref_idx_1 == 0)
                         continue;
+#endif
                     if (!is_valid_bi_type(ctx, cur_type, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1))
                         continue;
                     cand_array[cand_total_cnt].use_intrabc = 0;
@@ -3280,9 +3334,15 @@ static void inject_pme_candidates(
     IntMv                  best_pred_mv[2] = {{0}, {0}};
     uint32_t               cand_total_cnt  = (*candidate_total_cnt);
     BlockSize              bsize           = ctx->blk_geom->bsize; // bloc size
-    MD_COMP_TYPE           tot_comp_types  = get_tot_comp_types_bsize(
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
+        (ctx->inter_comp_ctrls.do_pme == 0) ? (MD_COMP_AVG + 1) : ctx->inter_comp_ctrls.tot_comp_types,
+        ctx->blk_geom->bsize);
+#else
+    MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(
         (ctx->inter_comp_ctrls.do_pme == 0) ? MD_COMP_DIST : ctx->inter_comp_ctrls.tot_comp_types,
         ctx->blk_geom->bsize);
+#endif
     MacroBlockD *xd       = ctx->blk_ptr->av1xd;
     int32_t      umv0tile = derive_rmv_setting(pcs->ppcs->scs, pcs->ppcs);
     uint32_t     mi_row   = ctx->blk_org_y >> MI_SIZE_LOG2;
@@ -3418,9 +3478,11 @@ static void inject_pme_candidates(
                             ctx->cmp_store.pred1_cnt = 0;
                             Bool mask_done           = 0;
                             for (MD_COMP_TYPE cur_type = MD_COMP_AVG; cur_type < tot_comp_types; cur_type++) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                                 if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 &&
                                     ref_idx_1 == 0)
                                     continue;
+#endif
 
                                 if (!is_valid_bi_type(ctx, cur_type, list_idx_0, ref_idx_0, list_idx_1, ref_idx_1))
                                     continue;

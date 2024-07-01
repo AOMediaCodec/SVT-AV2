@@ -1902,6 +1902,10 @@ static void chroma_plane_warped_motion_prediction_sub8x8(PictureControlSet *pcs,
                                                          uint8_t *src_ptr_l1, uint8_t *src_ptr_2b_l0,
                                                          uint8_t *src_ptr_2b_l1, uint8_t *dst_ptr,
                                                          MvReferenceFrame rf[2], MvUnit *mv_unit, Bool is16bit) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    (void)compound_idx;
+    (void)rf;
+#endif
     DECLARE_ALIGNED(32, uint16_t, tmp_dst[64 * 64]);
     // If interpoltion filter is specified at the block level, WM will always use regular. If
     // the interpolation is specified at the frame level, WM blocks will use the specified filter.
@@ -1984,7 +1988,9 @@ static void chroma_plane_warped_motion_prediction_sub8x8(PictureControlSet *pcs,
         subpel_y      = mv_q4.row & SUBPEL_MASK;
         src_ptr_l1    = src_ptr_l1 + ((mv_q4.row >> SUBPEL_BITS) * src_stride + (mv_q4.col >> SUBPEL_BITS));
         src_ptr_2b_l1 = src_ptr_2b_l1 + ((mv_q4.row >> SUBPEL_BITS) * src_stride + (mv_q4.col >> SUBPEL_BITS));
-
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        conv_params.use_dist_wtd_comp_avg = 0;
+#else
         svt_av1_dist_wtd_comp_weight_assign(&pcs->ppcs->scs->seq_header,
                                             pcs->ppcs->cur_order_hint, // cur_frame_index,
                                             pcs->ppcs->ref_order_hint[rf[0] - 1], // bck_frame_index,
@@ -1995,6 +2001,7 @@ static void chroma_plane_warped_motion_prediction_sub8x8(PictureControlSet *pcs,
                                             &conv_params.bck_offset,
                                             &conv_params.use_dist_wtd_comp_avg,
                                             is_compound);
+#endif
         conv_params.use_jnt_comp_avg = conv_params.use_dist_wtd_comp_avg;
         av1_get_convolve_filter_params(
             interp_filters, &filter_params_x, &filter_params_y, blk_geom->bwidth_uv, blk_geom->bheight_uv);
@@ -2057,6 +2064,11 @@ static void plane_warped_motion_prediction(PictureControlSet *pcs, uint8_t compo
                                            uint16_t buf_height, uint8_t ss_x, uint8_t ss_y, uint8_t *src_ptr_l0,
                                            uint8_t *src_ptr_l1, uint8_t *src_ptr_2b_l0, uint8_t *src_ptr_2b_l1,
                                            uint8_t *dst_ptr, uint8_t plane, MvReferenceFrame rf[2], Bool is16bit) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    (void)pcs;
+    (void)compound_idx;
+    (void)rf;
+#endif
     if (!is_compound) {
         ConvolveParams conv_params = get_conv_params_no_round(0, 0, 0, NULL, 128, is_compound, bit_depth);
 
@@ -2081,6 +2093,9 @@ static void plane_warped_motion_prediction(PictureControlSet *pcs, uint8_t compo
         DECLARE_ALIGNED(32, uint16_t, tmp_dstY[128 * 128]); //move this to context if stack does not hold.
 
         ConvolveParams conv_params = get_conv_params_no_round(0, 0, 0, tmp_dstY, 128, is_compound, bit_depth);
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        conv_params.use_dist_wtd_comp_avg = 0;
+#else
         svt_av1_dist_wtd_comp_weight_assign(&pcs->ppcs->scs->seq_header,
                                             pcs->ppcs->cur_order_hint, // cur_frame_index,
                                             pcs->ppcs->ref_order_hint[rf[0] - 1], // bck_frame_index,
@@ -2091,6 +2106,7 @@ static void plane_warped_motion_prediction(PictureControlSet *pcs, uint8_t compo
                                             &conv_params.bck_offset,
                                             &conv_params.use_dist_wtd_comp_avg,
                                             is_compound);
+#endif
         conv_params.use_jnt_comp_avg = conv_params.use_dist_wtd_comp_avg;
 
         conv_params.do_average = 0;
@@ -4079,6 +4095,9 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet *scs, PictureControlSet 
                                      EbPictureBufferDesc *ref_pic_list0, EbPictureBufferDesc *ref_pic_list1,
                                      EbPictureBufferDesc *pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
                                      uint32_t component_mask, uint8_t bit_depth, uint8_t is_16bit_pipeline) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    (void)compound_idx;
+#endif
     uint8_t     is16bit      = bit_depth > EB_EIGHT_BIT || is_16bit_pipeline;
     EbErrorType return_error = EB_ErrorNone;
     uint8_t     is_compound  = (mv_unit->pred_direction == BI_PRED) ? 1 : 0;
@@ -4100,7 +4119,9 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet *scs, PictureControlSet 
     uint8_t *src_ptr;
     uint8_t *src_ptr_2b = NULL;
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     int32_t fwd_offset, bck_offset, use_dist_wtd_comp_avg;
+#endif
 
     InterpFilterParams filter_params_x, filter_params_y;
 
@@ -4126,6 +4147,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet *scs, PictureControlSet 
                                               pcs->ppcs->enhanced_pic->height);
     }
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     // Get compound info; computed once at beginning as the data is the same for luma/chroma
     if (is_compound) {
         svt_av1_dist_wtd_comp_weight_assign(&pcs->ppcs->scs->seq_header,
@@ -4139,6 +4161,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet *scs, PictureControlSet 
                                             &use_dist_wtd_comp_avg,
                                             is_compound);
     }
+#endif
 
     // Perform luma prediction
     if (component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) {
@@ -4205,11 +4228,15 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet *scs, PictureControlSet 
             mv.row = mv_unit->mv[REF_LIST_1].y;
 
             if (is_compound) {
-                conv_params_y.do_average            = 1;
+                conv_params_y.do_average = 1;
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                conv_params_y.use_dist_wtd_comp_avg = 0;
+#else
                 conv_params_y.fwd_offset            = fwd_offset;
                 conv_params_y.bck_offset            = bck_offset;
                 conv_params_y.use_dist_wtd_comp_avg = use_dist_wtd_comp_avg;
-                conv_params_y.use_jnt_comp_avg      = conv_params_y.use_dist_wtd_comp_avg;
+#endif
+                conv_params_y.use_jnt_comp_avg = conv_params_y.use_dist_wtd_comp_avg;
             }
 
             src_ptr = ref_pic_list1->buffer_y +
@@ -4399,17 +4426,25 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet *scs, PictureControlSet 
                                                                                             : &ref1_scale_factors;
 
             if (is_compound) {
-                conv_params_cb.do_average            = 1;
+                conv_params_cb.do_average = 1;
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                conv_params_cb.use_dist_wtd_comp_avg = 0;
+#else
                 conv_params_cb.fwd_offset            = fwd_offset;
                 conv_params_cb.bck_offset            = bck_offset;
                 conv_params_cb.use_dist_wtd_comp_avg = use_dist_wtd_comp_avg;
-                conv_params_cb.use_jnt_comp_avg      = conv_params_cb.use_dist_wtd_comp_avg;
+#endif
+                conv_params_cb.use_jnt_comp_avg = conv_params_cb.use_dist_wtd_comp_avg;
 
-                conv_params_cr.do_average            = 1;
+                conv_params_cr.do_average = 1;
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                conv_params_cr.use_dist_wtd_comp_avg = 0;
+#else
                 conv_params_cr.fwd_offset            = fwd_offset;
                 conv_params_cr.bck_offset            = bck_offset;
                 conv_params_cr.use_dist_wtd_comp_avg = use_dist_wtd_comp_avg;
-                conv_params_cr.use_jnt_comp_avg      = conv_params_cr.use_dist_wtd_comp_avg;
+#endif
+                conv_params_cr.use_jnt_comp_avg = conv_params_cr.use_dist_wtd_comp_avg;
             }
 
             // List1-Cb

@@ -121,9 +121,11 @@ void svt_highbd_inter_predictor(const uint16_t *src, int32_t src_stride, uint16_
                                 ConvolveParams *conv_params, InterpFilters interp_filters, int32_t is_intrabc,
                                 int32_t bd);
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
 void svt_av1_dist_wtd_comp_weight_assign(SeqHeader *seq_header, int cur_frame_index, int bck_frame_index,
                                          int fwd_frame_index, int compound_idx, int order_idx, int *fwd_offset,
                                          int *bck_offset, int *use_dist_wtd_comp_avg, int is_compound);
+#endif
 
 void svt_aom_build_masked_compound_no_round(uint8_t *dst, int dst_stride, const CONV_BUF_TYPE *src0, int src0_stride,
                                             const CONV_BUF_TYPE *src1, int src1_stride,
@@ -288,7 +290,9 @@ static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize
     const int comp_allowed = is_comp_ref_allowed(bsize);
     switch (type) {
     case COMPOUND_AVERAGE:
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     case COMPOUND_DISTWTD:
+#endif
     case COMPOUND_DIFFWTD: return comp_allowed;
     case COMPOUND_WEDGE: return comp_allowed && svt_aom_get_wedge_params_bits(bsize) > 0;
     default: assert(0); return 0;

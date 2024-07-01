@@ -891,7 +891,12 @@ uint64_t estimate_ref_frame_type_bits(struct ModeDecisionContext *ctx, BlkStruct
     return ref_rate_bits;
 }
 
-int                    svt_aom_get_comp_group_idx_context_enc(const MacroBlockD *xd);
+#if CONFIG_REMOVE_DIST_WTD_COMP
+int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet *pcs, int cur_frame_index, int bck_frame_index,
+                                           int fwd_frame_index, const MacroBlockD *xd);
+#else
+int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD *xd);
+#endif
 int                    is_any_masked_compound_used(BlockSize bsize);
 static INLINE uint32_t get_compound_mode_rate(struct ModeDecisionContext *ctx, ModeDecisionCandidate *cand,
                                               BlkStruct *blk_ptr, uint8_t ref_frame_type, BlockSize bsize,
@@ -909,8 +914,17 @@ static INLINE uint32_t get_compound_mode_rate(struct ModeDecisionContext *ctx, M
         const int masked_compound_used = is_any_masked_compound_used(bsize) && scs->seq_header.enable_masked_compound;
 
         if (masked_compound_used) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+            const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(pcs->ppcs,
+                                                                                  pcs->ppcs->cur_order_hint,
+                                                                                  pcs->ppcs->ref_order_hint[rf[0] - 1],
+                                                                                  pcs->ppcs->ref_order_hint[rf[1] - 1],
+                                                                                  blk_ptr->av1xd);
+            comp_rate = ctx->md_rate_est_ctx->comp_group_idx_fac_bits[ctx_comp_group_idx][cand->comp_group_idx];
+#else
             const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(blk_ptr->av1xd);
             comp_rate = ctx->md_rate_est_ctx->comp_group_idx_fac_bits[ctx_comp_group_idx][cand->comp_group_idx];
+#endif
         } else {
             assert(cand->comp_group_idx == 0);
         }
@@ -919,6 +933,7 @@ static INLINE uint32_t get_compound_mode_rate(struct ModeDecisionContext *ctx, M
             if (cand->compound_idx)
                 assert(cand->interinter_comp.type == COMPOUND_AVERAGE);
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
             if (scs->seq_header.order_hint_info.enable_jnt_comp) {
                 const int comp_index_ctx = svt_aom_get_comp_index_context_enc(pcs->ppcs,
                                                                               pcs->ppcs->cur_order_hint,
@@ -927,8 +942,11 @@ static INLINE uint32_t get_compound_mode_rate(struct ModeDecisionContext *ctx, M
                                                                               blk_ptr->av1xd);
                 comp_rate += ctx->md_rate_est_ctx->comp_idx_fac_bits[comp_index_ctx][cand->compound_idx];
             } else {
+#endif
                 assert(cand->compound_idx == 1);
+#if !CONFIG_REMOVE_DIST_WTD_COMP
             }
+#endif
         } else {
             assert(pcs->ppcs->frm_hdr.reference_mode != SINGLE_REFERENCE && is_inter_compound_mode(cand->pred_mode));
             assert(masked_compound_used);

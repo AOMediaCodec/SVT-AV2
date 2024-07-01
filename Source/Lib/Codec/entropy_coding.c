@@ -46,6 +46,7 @@ int svt_aom_has_uni_comp_refs(const MbModeInfo *mbmi) {
         (!((mbmi->block_mi.ref_frame[0] >= BWDREF_FRAME) ^ (mbmi->block_mi.ref_frame[1] >= BWDREF_FRAME)));
 }
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_index_context_enc(PictureParentControlSet *pcs, int cur_frame_index, int bck_frame_index,
                                        int fwd_frame_index, const MacroBlockD *xd) {
     const int fwd = abs(svt_aom_get_relative_dist_enc(&pcs->scs->seq_header, fwd_frame_index, cur_frame_index));
@@ -71,7 +72,9 @@ int svt_aom_get_comp_index_context_enc(PictureParentControlSet *pcs, int cur_fra
     }
     return above_ctx + left_ctx + 3 * offset;
 }
+#endif
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD *xd) {
     const MbModeInfo *const above_mi  = xd->above_mbmi;
     const MbModeInfo *const left_mi   = xd->left_mbmi;
@@ -90,6 +93,34 @@ int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD *xd) {
     }
     return AOMMIN(5, above_ctx + left_ctx);
 }
+#else
+int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet *pcs, int cur_frame_index, int bck_frame_index,
+                                           int fwd_frame_index, const MacroBlockD *xd) {
+    const int fwd = abs(svt_aom_get_relative_dist_enc(&pcs->scs->seq_header, fwd_frame_index, cur_frame_index));
+    const int bck = abs(svt_aom_get_relative_dist_enc(&pcs->scs->seq_header, cur_frame_index, bck_frame_index));
+
+    const MbModeInfo *const above_mi  = xd->above_mbmi;
+    const MbModeInfo *const left_mi   = xd->left_mbmi;
+    const int               offset    = fwd == bck;
+    int                     above_ctx = 0, left_ctx = 0;
+    if (above_mi) {
+        if (svt_aom_has_second_ref(above_mi))
+            above_ctx = above_mi->block_mi.comp_group_idx;
+        else if (above_mi->block_mi.ref_frame[0] == ALTREF_FRAME)
+            above_ctx = 2;
+    }
+    if (left_mi) {
+        if (svt_aom_has_second_ref(left_mi))
+            left_ctx = left_mi->block_mi.comp_group_idx;
+        else if (left_mi->block_mi.ref_frame[0] == ALTREF_FRAME)
+            left_ctx = 2;
+    }
+
+    const int ctxmap[3 * 3] = {0, 1, 2, 1, 3, 4, 2, 4, 5};
+
+    return ctxmap[3 * above_ctx + left_ctx] + offset * 6;
+}
+#endif
 
 static INLINE int32_t does_level_match(int32_t width, int32_t height, double fps, int32_t lvl_width, int32_t lvl_height,
                                        double lvl_fps, int32_t lvl_dim_mult) {
@@ -2768,12 +2799,15 @@ static void write_sequence_header(SequenceControlSet *scs, struct AomWriteBitBuf
         svt_aom_wb_write_bit(wb, scs->seq_header.enable_masked_compound);
         //        svt_aom_wb_write_bit(wb, scs->static_config.enable_warped_motion);
         svt_aom_wb_write_bit(wb, scs->seq_header.enable_warped_motion);
+#if !CONFIG_REMOVE_DUAL_FILTER
         svt_aom_wb_write_bit(wb, scs->seq_header.enable_dual_filter);
-
+#endif
         svt_aom_wb_write_bit(wb, scs->seq_header.order_hint_info.enable_order_hint);
 
         if (scs->seq_header.order_hint_info.enable_order_hint) {
+#if !CONFIG_REMOVE_DIST_WTD_COMP
             svt_aom_wb_write_bit(wb, scs->seq_header.order_hint_info.enable_jnt_comp);
+#endif
             svt_aom_wb_write_bit(wb, scs->seq_header.order_hint_info.enable_ref_frame_mvs);
         }
 
@@ -5142,7 +5176,16 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
                         scs->seq_header.enable_masked_compound;
 
                     if (masked_compound_used) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                        const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(
+                            pcs->ppcs,
+                            pcs->ppcs->cur_order_hint, // cur_frame_index,
+                            pcs->ppcs->ref_order_hint[rf[0] - 1], // bck_frame_index,
+                            pcs->ppcs->ref_order_hint[rf[1] - 1], // fwd_frame_index,
+                            blk_ptr->av1xd);
+#else
                         const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(blk_ptr->av1xd);
+#endif
                         aom_write_symbol(ec_writer,
                                          mbmi->block_mi.comp_group_idx,
                                          frame_context->comp_group_idx_cdf[ctx_comp_group_idx],
@@ -5155,6 +5198,7 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
                         if (mbmi->block_mi.compound_idx)
                             assert(blk_ptr->interinter_comp.type == COMPOUND_AVERAGE);
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                         if (scs->seq_header.order_hint_info.enable_jnt_comp) {
                             const int comp_index_ctx = svt_aom_get_comp_index_context_enc(
                                 pcs->ppcs,
@@ -5167,8 +5211,11 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
                                              frame_context->compound_index_cdf[comp_index_ctx],
                                              2);
                         } else {
+#endif
                             assert(mbmi->block_mi.compound_idx == 1);
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                         }
+#endif
                     } else {
                         assert(pcs->ppcs->frm_hdr.reference_mode != SINGLE_REFERENCE &&
                                is_inter_compound_mode(mbmi->block_mi.mode) &&

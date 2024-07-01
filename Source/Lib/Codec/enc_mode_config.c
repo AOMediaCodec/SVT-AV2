@@ -2299,8 +2299,12 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet *scs) {
     else
         scs->seq_header.filter_intra_level = 0;
     if (get_inter_compound_level(enc_mode)) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        scs->seq_header.order_hint_info.enable_jnt_comp = 0; //DISTANCE
+#else
         scs->seq_header.order_hint_info.enable_jnt_comp = 1; //DISTANCE
-        scs->seq_header.enable_masked_compound          = 1; //DIFF+WEDGE
+#endif
+        scs->seq_header.enable_masked_compound = 1; //DIFF+WEDGE
     } else {
         scs->seq_header.order_hint_info.enable_jnt_comp = 0;
         scs->seq_header.enable_masked_compound          = 0;

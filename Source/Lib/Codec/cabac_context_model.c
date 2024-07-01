@@ -617,11 +617,26 @@ static const AomCdfProb default_skip_cdfs[SKIP_CONTEXTS][CDF_SIZE(2)] = {
 static const AomCdfProb default_skip_mode_cdfs[SKIP_MODE_CONTEXTS][CDF_SIZE(2)] = {
     {AOM_CDF2(32621)}, {AOM_CDF2(20708)}, {AOM_CDF2(8127)}};
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
 static const AomCdfProb default_compound_idx_cdfs[COMP_INDEX_CONTEXTS][CDF_SIZE(2)] = {
     {AOM_CDF2(18244)}, {AOM_CDF2(12865)}, {AOM_CDF2(7053)}, {AOM_CDF2(13259)}, {AOM_CDF2(9334)}, {AOM_CDF2(4644)}};
 
 static const AomCdfProb default_comp_group_idx_cdfs[COMP_GROUP_IDX_CONTEXTS][CDF_SIZE(2)] = {
     {AOM_CDF2(26607)}, {AOM_CDF2(22891)}, {AOM_CDF2(18840)}, {AOM_CDF2(24594)}, {AOM_CDF2(19934)}, {AOM_CDF2(22674)}};
+#else
+static const AomCdfProb default_comp_group_idx_cdfs[COMP_GROUP_IDX_CONTEXTS][CDF_SIZE(2)] = {{AOM_CDF2(16384)},
+                                                                                             {AOM_CDF2(19384)},
+                                                                                             {AOM_CDF2(19384)},
+                                                                                             {AOM_CDF2(21384)},
+                                                                                             {AOM_CDF2(19384)},
+                                                                                             {AOM_CDF2(19834)},
+                                                                                             {AOM_CDF2(15384)},
+                                                                                             {AOM_CDF2(17384)},
+                                                                                             {AOM_CDF2(17384)},
+                                                                                             {AOM_CDF2(20384)},
+                                                                                             {AOM_CDF2(17384)},
+                                                                                             {AOM_CDF2(17384)}};
+#endif
 
 static const AomCdfProb default_intrabc_cdf[CDF_SIZE(2)] = {AOM_CDF2(30531)};
 
@@ -753,7 +768,9 @@ void svt_aom_init_mode_probs(FRAME_CONTEXT *fc) {
     svt_memcpy(fc->comp_bwdref_cdf, default_comp_bwdref_cdf, sizeof(default_comp_bwdref_cdf));
     svt_memcpy(fc->single_ref_cdf, default_single_ref_cdf, sizeof(default_single_ref_cdf));
     svt_memcpy(fc->txfm_partition_cdf, default_txfm_partition_cdf, sizeof(default_txfm_partition_cdf));
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     svt_memcpy(fc->compound_index_cdf, default_compound_idx_cdfs, sizeof(default_compound_idx_cdfs));
+#endif
     svt_memcpy(fc->comp_group_idx_cdf, default_comp_group_idx_cdfs, sizeof(default_comp_group_idx_cdfs));
     svt_memcpy(fc->newmv_cdf, default_newmv_cdf, sizeof(default_newmv_cdf));
     svt_memcpy(fc->zeromv_cdf, default_zeromv_cdf, sizeof(default_zeromv_cdf));
@@ -2402,7 +2419,9 @@ void svt_av1_reset_cdf_symbol_counters(FRAME_CONTEXT *fc) {
     RESET_CDF_COUNTER(fc->comp_ref_cdf, 2);
     RESET_CDF_COUNTER(fc->comp_bwdref_cdf, 2);
     RESET_CDF_COUNTER(fc->txfm_partition_cdf, 2);
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     RESET_CDF_COUNTER(fc->compound_index_cdf, 2);
+#endif
     RESET_CDF_COUNTER(fc->comp_group_idx_cdf, 2);
     RESET_CDF_COUNTER(fc->skip_mode_cdfs, 2);
     RESET_CDF_COUNTER(fc->skip_cdfs, 2);

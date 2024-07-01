@@ -49,6 +49,14 @@ if(USE_EXTERNAL_CPUINFO)
     find_package(cpuinfo CONFIG REQUIRED)
 endif()
 
+option(ENABLE_AVM "Enable AVM Coding Tools" ON)
+if (ENABLE_AVM)
+  message(STATUS "AVM coding tools - Enabled")
+  add_definitions(-DENABLE_AVM)
+else()
+  message(STATUS "AVM coding tools - Disabled")
+endif()
+
 include(CheckCSourceCompiles)
 
 check_c_source_compiles("
