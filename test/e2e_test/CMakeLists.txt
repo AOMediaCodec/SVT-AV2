@@ -80,7 +80,9 @@ target_include_directories(
   PRIVATE ${CMAKE_OUTPUT_DIRECTORY}
           ${PROJECT_SOURCE_DIR}/Source/API
           ${PROJECT_SOURCE_DIR}/test
-          ${PROJECT_SOURCE_DIR}/third_party/aom/inc
+          ${CMAKE_BINARY_DIR}/libaom/install/include
+          ${CMAKE_BINARY_DIR}/libaom/src/DepLibAom-build
+          ${CMAKE_BINARY_DIR}/libaom/src/DepLibAom
           ${PROJECT_SOURCE_DIR}/third_party/googletest/include
           ${PROJECT_SOURCE_DIR}/third_party/googletest/src)
 

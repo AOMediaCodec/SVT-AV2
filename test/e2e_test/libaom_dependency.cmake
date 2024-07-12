@@ -1,10 +1,20 @@
 include(ExternalProject)
+
+set(PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/0001-cmake-install-files-on-msvc-as-well.patch)
+
+# Patch for macOS m1 CPUs
+if(APPLE)
+  list(APPEND PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/d6b589faca43bc027ff8b5714b0074450a000861.patch)
+endif()
+
 #/property:Configuration=${CMAKE_BUILD_TYPE} ${CMAKE_BINARY_DIR}/libaom/src/DepLibAom-build/
 ExternalProject_Add(DepLibAom
     PREFIX "${CMAKE_BINARY_DIR}/libaom"
-    GIT_REPOSITORY "https://github.com/Cidana-Developers/aom.git"
-    GIT_TAG av1-normative
+    INSTALL_DIR "${CMAKE_BINARY_DIR}/libaom/install"
+    GIT_REPOSITORY "https://gitlab.com/AOMediaCodec/avm.git"
+    GIT_TAG research-v1.0.0
     GIT_SHALLOW 1
+    PATCH_COMMAND git -C ${CMAKE_BINARY_DIR}/libaom/src/DepLibAom apply ${PATCHES}
     CMAKE_ARGS
         ${CUSTOM_CONFIG}
         -DCONFIG_INSPECTION=1
@@ -18,4 +28,5 @@ ExternalProject_Add(DepLibAom
         -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
         -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
-    INSTALL_COMMAND "")
+        -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+    )

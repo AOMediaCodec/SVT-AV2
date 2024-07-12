@@ -23,7 +23,8 @@
 #include <algorithm>
 #include "aom/aom_decoder.h"
 #include "aom/aomdx.h"
-#include "aom/inspection.h"
+#include "av1/common/blockd.h"
+#include "av1/decoder/inspection.h"
 #include "gtest/gtest.h"
 #include "RefDecoder.h"
 #include "ParseUtil.h"
@@ -33,15 +34,6 @@
 // Disable it since the aom_codec_control_xxx is not used.
 #pragma warning(disable : 4505)
 #endif
-
-/** from aom/common/blockd.h */
-typedef enum {
-    KEY_FRAME = 0,
-    INTER_FRAME = 1,
-    INTRA_ONLY_FRAME = 2,  // replaces intra-only
-    S_FRAME = 3,
-    FRAME_TYPES,
-} FRAME_TYPE;
 
 /** count intra period length from the frame serialization */
 static int get_max_intra_period_length(std::vector<int>& frame_type_vec) {
@@ -64,36 +56,6 @@ static int get_max_intra_period_length(std::vector<int>& frame_type_vec) {
         period_max = -1;
     return period_max;
 }
-
-/** from aom/common/enums.h */
-typedef enum ATTRIBUTE_PACKED {
-    BLOCK_4X4,
-    BLOCK_4X8,
-    BLOCK_8X4,
-    BLOCK_8X8,
-    BLOCK_8X16,
-    BLOCK_16X8,
-    BLOCK_16X16,
-    BLOCK_16X32,
-    BLOCK_32X16,
-    BLOCK_32X32,
-    BLOCK_32X64,
-    BLOCK_64X32,
-    BLOCK_64X64,
-    BLOCK_64X128,
-    BLOCK_128X64,
-    BLOCK_128X128,
-    BLOCK_4X16,
-    BLOCK_16X4,
-    BLOCK_8X32,
-    BLOCK_32X8,
-    BLOCK_16X64,
-    BLOCK_64X16,
-    BLOCK_SIZES_ALL,
-    BLOCK_SIZES = BLOCK_4X16,
-    BLOCK_INVALID = 255,
-    BLOCK_LARGEST = (BLOCK_SIZES - 1)
-} BLOCK_SIZE;
 
 /** get the minimum block size from super block size type */
 static uint32_t get_min_block_size(const uint32_t sb_type) {
@@ -139,78 +101,6 @@ static bool is_ext_block(const uint32_t sb_type) {
     return true;
 }
 
-/** from aom/common/enums.h */
-// Note: All directional predictors must be between V_PRED and D67_PRED (both
-// inclusive).
-typedef enum ATTRIBUTE_PACKED {
-    DC_PRED,        // Average of above and left pixels
-    V_PRED,         // Vertical
-    H_PRED,         // Horizontal
-    D45_PRED,       // Directional 45  degree
-    D135_PRED,      // Directional 135 degree
-    D113_PRED,      // Directional 113 degree
-    D157_PRED,      // Directional 157 degree
-    D203_PRED,      // Directional 203 degree
-    D67_PRED,       // Directional 67  degree
-    SMOOTH_PRED,    // Combination of horizontal and vertical interpolation
-    SMOOTH_V_PRED,  // Vertical interpolation
-    SMOOTH_H_PRED,  // Horizontal interpolation
-    PAETH_PRED,     // Predict from the direction of smallest gradient
-    NEARESTMV,
-    NEARMV,
-    GLOBALMV,
-    NEWMV,
-    // Compound ref compound modes
-    NEAREST_NEARESTMV,
-    NEAR_NEARMV,
-    NEAREST_NEWMV,
-    NEW_NEARESTMV,
-    NEAR_NEWMV,
-    NEW_NEARMV,
-    GLOBAL_GLOBALMV,
-    NEW_NEWMV,
-    MB_MODE_COUNT,
-    INTRA_MODE_START = DC_PRED,
-    INTRA_MODE_END = NEARESTMV,
-    INTRA_MODE_NUM = INTRA_MODE_END - INTRA_MODE_START,
-    SINGLE_INTER_MODE_START = NEARESTMV,
-    SINGLE_INTER_MODE_END = NEAREST_NEARESTMV,
-    SINGLE_INTER_MODE_NUM = SINGLE_INTER_MODE_END - SINGLE_INTER_MODE_START,
-    COMP_INTER_MODE_START = NEAREST_NEARESTMV,
-    COMP_INTER_MODE_END = MB_MODE_COUNT,
-    COMP_INTER_MODE_NUM = COMP_INTER_MODE_END - COMP_INTER_MODE_START,
-    INTRA_MODES = PAETH_PRED + 1,  // PAETH_PRED has to be the last intra mode.
-    INTRA_INVALID = MB_MODE_COUNT  // For uv_mode in inter blocks
-} PredictionMode;
-
-// TODO(ltrudeau) Do we really want to pack this?
-// TODO(ltrudeau) Do we match with PredictionMode?
-typedef enum ATTRIBUTE_PACKED {
-    UV_DC_PRED,        // Average of above and left pixels
-    UV_V_PRED,         // Vertical
-    UV_H_PRED,         // Horizontal
-    UV_D45_PRED,       // Directional 45  degree
-    UV_D135_PRED,      // Directional 135 degree
-    UV_D113_PRED,      // Directional 113 degree
-    UV_D157_PRED,      // Directional 157 degree
-    UV_D203_PRED,      // Directional 203 degree
-    UV_D67_PRED,       // Directional 67  degree
-    UV_SMOOTH_PRED,    // Combination of horizontal and vertical interpolation
-    UV_SMOOTH_V_PRED,  // Vertical interpolation
-    UV_SMOOTH_H_PRED,  // Horizontal interpolation
-    UV_PAETH_PRED,     // Predict from the direction of smallest gradient
-    UV_CFL_PRED,       // Chroma-from-Luma
-    UV_INTRA_MODES,
-    UV_MODE_INVALID,  // For uv_mode in inter blocks
-} UvPredictionMode;
-
-typedef enum ATTRIBUTE_PACKED {
-    SIMPLE_TRANSLATION,
-    OBMC_CAUSAL,    // 2-sided OBMC
-    WARPED_CAUSAL,  // 2-sided WARPED
-    MOTION_MODES
-} MotionMode;
-
 using namespace svt_av1_e2e_tools;
 
 RefDecoder* create_reference_decoder(bool enable_analyzer /* = false*/) {
@@ -245,7 +135,7 @@ void RefDecoder::inspect_cb(void* pbi, void* data) {
     }
 
     /* Fetch frame data. */
-    ifd_inspect(inspect_data, pbi);
+    ifd_inspect(inspect_data, pbi, 0);
     pThis->parse_frame_info();
 }
 
@@ -298,7 +188,6 @@ static VideoColorFormat trans_video_format(aom_img_fmt_t fmt) {
     case AOM_IMG_FMT_AOMI420: return IMG_FMT_I420_CUSTOM_COLOR_SPACE;
     case AOM_IMG_FMT_I422: return IMG_FMT_422;
     case AOM_IMG_FMT_I444: return IMG_FMT_444;
-    case AOM_IMG_FMT_444A: return IMG_FMT_444A;
     case AOM_IMG_FMT_I42016: return IMG_FMT_420;
     case AOM_IMG_FMT_I42216: return IMG_FMT_422;
     case AOM_IMG_FMT_I44416: return IMG_FMT_444;
@@ -424,7 +313,7 @@ void RefDecoder::trans_video_frame(const void* image_handle,
 
 void RefDecoder::control(int ctrl_id, int arg) {
     const aom_codec_err_t res =
-        aom_codec_control_((aom_codec_ctx_t*)codec_handle_, ctrl_id, arg);
+        aom_codec_control((aom_codec_ctx_t*)codec_handle_, ctrl_id, arg);
     ASSERT_EQ(AOM_CODEC_OK, res) << RefDecoderErr();
 }
 
