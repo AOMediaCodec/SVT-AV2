@@ -23,7 +23,8 @@
 #include <algorithm>
 #include "aom/aom_decoder.h"
 #include "aom/aomdx.h"
-#include "aom/inspection.h"
+#include "av1/common/blockd.h"
+#include "av1/decoder/inspection.h"
 #include "gtest/gtest.h"
 #include "RefDecoder.h"
 #include "ParseUtil.h"
@@ -134,7 +135,7 @@ void RefDecoder::inspect_cb(void* pbi, void* data) {
     }
 
     /* Fetch frame data. */
-    ifd_inspect(inspect_data, pbi);
+    ifd_inspect(inspect_data, pbi, 0);
     pThis->parse_frame_info();
 }
 
@@ -187,7 +188,6 @@ static VideoColorFormat trans_video_format(aom_img_fmt_t fmt) {
     case AOM_IMG_FMT_AOMI420: return IMG_FMT_I420_CUSTOM_COLOR_SPACE;
     case AOM_IMG_FMT_I422: return IMG_FMT_422;
     case AOM_IMG_FMT_I444: return IMG_FMT_444;
-    case AOM_IMG_FMT_444A: return IMG_FMT_444A;
     case AOM_IMG_FMT_I42016: return IMG_FMT_420;
     case AOM_IMG_FMT_I42216: return IMG_FMT_422;
     case AOM_IMG_FMT_I44416: return IMG_FMT_444;
@@ -306,7 +306,7 @@ void RefDecoder::trans_video_frame(const void* image_handle,
 
 void RefDecoder::control(int ctrl_id, int arg) {
     const aom_codec_err_t res =
-        aom_codec_control_((aom_codec_ctx_t*)codec_handle_, ctrl_id, arg);
+        aom_codec_control((aom_codec_ctx_t*)codec_handle_, ctrl_id, arg);
     ASSERT_EQ(AOM_CODEC_OK, res) << RefDecoderErr();
 }
 

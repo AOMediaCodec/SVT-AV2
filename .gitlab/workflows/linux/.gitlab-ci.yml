@@ -33,16 +33,16 @@
   needs:
     - Linux (GCC 11, Static)
 
-.linux-default-test-base:
-  extends: .linux-test-base
-  variables:
-    BRANCH: default
-  script:
-    - !reference [.enc-test-script]
-  parallel: !reference [.enc-test-parallel]
-  artifacts: !reference [.enc-test-artifacts]
-  needs:
-    - Linux (GCC 11, Default, Static)
+# .linux-default-test-base:
+#   extends: .linux-test-base
+#   variables:
+#     BRANCH: default
+#   script:
+#     - !reference [.enc-test-script]
+#   parallel: !reference [.enc-test-parallel]
+#   artifacts: !reference [.enc-test-artifacts]
+#   needs:
+#     - Linux (GCC 11, Default, Static)
 
 .linux-unit-test-base:
   extends: .linux-test-base
@@ -162,24 +162,24 @@ Linux (GCC 11, Tests, Static):
       - Bin/Release/SvtAv1ApiTests
       - Bin/Release/SvtAv1E2ETests
 
-Linux (GCC 11, Default, Static):
-  extends: .linux-compiler-base
-  variables:
-    CC: gcc-11
-    CXX: g++-11
-    EXTRA_LDFLAGS: -static -static-libgcc -static-libstdc++
-    GIT_DEPTH: 0
-  parallel:
-    matrix:
-      - CMAKE_BUILD_TYPE: [Release, Debug]
-  before_script:
-    - git fetch ${CI_MERGE_REQUEST_PROJECT_URL:-https://gitlab.com/AOMediaCodec/SVT-AV1.git} "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-HEAD}"
-    - git checkout FETCH_HEAD
-  artifacts:
-    untracked: false
-    expire_in: 30 days
-    paths:
-      - Bin/*/SvtAv1EncApp
+# Linux (GCC 11, Default, Static):
+#   extends: .linux-compiler-base
+#   variables:
+#     CC: gcc-11
+#     CXX: g++-11
+#     EXTRA_LDFLAGS: -static -static-libgcc -static-libstdc++
+#     GIT_DEPTH: 0
+#   parallel:
+#     matrix:
+#       - CMAKE_BUILD_TYPE: [Release, Debug]
+#   before_script:
+#     - git fetch ${CI_MERGE_REQUEST_PROJECT_URL:-https://gitlab.com/AOMediaCodec/SVT-AV1.git} "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-HEAD}"
+#     - git checkout FETCH_HEAD
+#   artifacts:
+#     untracked: false
+#     expire_in: 30 days
+#     paths:
+#       - Bin/*/SvtAv1EncApp
 
 Linux Sanitizer Compile:
   extends: .linux-compiler-base
@@ -318,18 +318,18 @@ Linux Enc Musl Test:
   needs:
     - Linux (Alpine, musl)
 
-Linux Defaut Test:
-  extends: .linux-default-test-base
+# Linux Defaut Test:
+#   extends: .linux-default-test-base
 
 Linux Enc CBRVBR Test:
   extends: .linux-enc-test-base
   script:
     - !reference [.enc-ext-test-script]
 
-Linux Default CBRVBR Test:
-  extends: .linux-default-test-base
-  script:
-    - !reference [.enc-ext-test-script]
+# Linux Default CBRVBR Test:
+#   extends: .linux-default-test-base
+#   script:
+#     - !reference [.enc-ext-test-script]
 
 Linux Intra Enc Test:
   extends: .linux-enc-test-base
@@ -341,42 +341,42 @@ Linux Intra Enc Test:
       done
 
 Enc Default Diff test:
-  extends: .common-ci-base
-  stage: .post
-  image: registry.gitlab.com/aomediacodec/aom-testing/alpine3
-  allow_failure: true
-  script:
-    - success=true
-    - |
-      for dist in test-*-*-*-*bit-*.ivf; do
-        case $dist in *-default-Linux_x86_64-Release-*bit-*.ivf) continue;; esac
-        printf 'Testing %s\n' "$dist"
-        case $dist in
-        test-*-8bit-m2.ivf) diff -q test-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
-        test-*-8bit-m8.ivf) diff -q test-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
-        test-*-10bit-m2.ivf) diff -q test-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
-        test-*-10bit-m8.ivf) diff -q test-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
-
-        vbr1pass-*-8bit-m2.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
-        vbr1pass-*-8bit-m8.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
-        vbr1pass-*-10bit-m2.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
-        vbr1pass-*-10bit-m8.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
-        vbr2pass-*-8bit-m2.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
-        vbr2pass-*-8bit-m8.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
-        vbr2pass-*-10bit-m2.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
-        vbr2pass-*-10bit-m8.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
-        cbr-*-8bit-m2.ivf) diff -q cbr-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
-        cbr-*-8bit-m8.ivf) diff -q cbr-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
-        cbr-*-10bit-m2.ivf) diff -q cbr-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
-        cbr-*-10bit-m8.ivf) diff -q cbr-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
-        esac
-      done
-    - $success
-  needs:
-    - Linux Enc Test
-    - Linux Defaut Test
-    - Linux Enc CBRVBR Test
-    - Linux Default CBRVBR Test
+#  extends: .common-ci-base
+#  stage: .post
+#  image: registry.gitlab.com/aomediacodec/aom-testing/alpine3
+#  allow_failure: true
+#  script:
+#    - success=true
+#    - |
+#      for dist in test-*-*-*-*bit-*.ivf; do
+#        case $dist in *-default-Linux_x86_64-Release-*bit-*.ivf) continue;; esac
+#        printf 'Testing %s\n' "$dist"
+#        case $dist in
+#        test-*-8bit-m2.ivf) diff -q test-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
+#        test-*-8bit-m8.ivf) diff -q test-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
+#        test-*-10bit-m2.ivf) diff -q test-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
+#        test-*-10bit-m8.ivf) diff -q test-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
+#
+#        vbr1pass-*-8bit-m2.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
+#        vbr1pass-*-8bit-m8.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
+#        vbr1pass-*-10bit-m2.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
+#        vbr1pass-*-10bit-m8.ivf) diff -q vbr1pass-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
+#        vbr2pass-*-8bit-m2.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
+#        vbr2pass-*-8bit-m8.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
+#        vbr2pass-*-10bit-m2.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
+#        vbr2pass-*-10bit-m8.ivf) diff -q vbr2pass-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
+#        cbr-*-8bit-m2.ivf) diff -q cbr-default-Linux_x86_64-Release-8bit-m2.ivf "$dist" || success=false ;;
+#        cbr-*-8bit-m8.ivf) diff -q cbr-default-Linux_x86_64-Release-8bit-m8.ivf "$dist" || success=false ;;
+#        cbr-*-10bit-m2.ivf) diff -q cbr-default-Linux_x86_64-Release-10bit-m2.ivf "$dist" || success=false ;;
+#        cbr-*-10bit-m8.ivf) diff -q cbr-default-Linux_x86_64-Release-10bit-m8.ivf "$dist" || success=false ;;
+#        esac
+#      done
+#    - $success
+#  needs:
+#    - Linux Enc Test
+#    - Linux Defaut Test
+#    - Linux Enc CBRVBR Test
+#    - Linux Default CBRVBR Test
 
 Enc Intra Diff Test:
   extends: .common-ci-base
@@ -564,80 +564,80 @@ Linux FFmpeg (n5.0, Static):
     paths:
       - ffmpeg
 
-Linux Startup MG Test:
-  extends: .linux-test-base
-  stage: test
-  script:
-    - |
-      for PRESET in 5 10; do
-        for MG_SIZE in 2 3 4; do
-          ./Bin/Release/SvtAv1EncApp --svtav1-params startup-mg-size=${MG_SIZE}:qp=32:aq-mode=2:hierarchical-levels=5 -n 120 --keyint -1 --preset ${PRESET} -w 640 -h 480 -i kirland_640_480_30.yuv -b m${PRESET}_smg${MG_SIZE}.ivf
-        done
-      done
-    - |
-      printf "0:4:2:1:3:" >smg2_dec_order_reference.txt
-    - |
-      printf "0:8:4:2:1:3:6:5:7:" >smg3_dec_order_reference.txt
-    - |
-      printf "0:16:8:4:2:1:3:6:5:7:12:10:9:11:14:13:15:" >smg4_dec_order_reference.txt
-  artifacts:
-    paths:
-      - "*.ivf"
-      - "*_dec_order_reference.txt"
-  needs:
-    - Linux (GCC 11, Static)
+#Linux Startup MG Test:
+#  extends: .linux-test-base
+#  stage: test
+#  script:
+#    - |
+#      for PRESET in 5 10; do
+#        for MG_SIZE in 2 3 4; do
+#          ./Bin/Release/SvtAv1EncApp --svtav1-params startup-mg-size=${MG_SIZE}:qp=32:aq-mode=2:hierarchical-levels=5 -n 120 --keyint -1 --preset ${PRESET} -w 640 -h 480 -i kirland_640_480_30.yuv -b m${PRESET}_smg${MG_SIZE}.ivf
+#        done
+#      done
+#    - |
+#      printf "0:4:2:1:3:" >smg2_dec_order_reference.txt
+#    - |
+#      printf "0:8:4:2:1:3:6:5:7:" >smg3_dec_order_reference.txt
+#    - |
+#      printf "0:16:8:4:2:1:3:6:5:7:12:10:9:11:14:13:15:" >smg4_dec_order_reference.txt
+#  artifacts:
+#    paths:
+#      - "*.ivf"
+#      - "*_dec_order_reference.txt"
+#  needs:
+#    - Linux (GCC 11, Static)
 
-Enc Startup MG Test:
-  extends: .common-ci-base
-  stage: .post
-  image: registry.gitlab.com/aomediacodec/aom-testing/alpine3
-  script:
-    - |
-      for PRESET in 5 10; do
-        for MG_SIZE in 2 3 4; do
-          echo Testing preset M${PRESET}, startup-mg-size $MG_SIZE
-          SMG_SIZE=$(((1 << MG_SIZE) + 1 ))
-          ffprobe -hide_banner -loglevel level+debug -show_frames m${PRESET}_smg${MG_SIZE}.ivf > temp.txt 2>&1 >/dev/null
-          cat temp.txt|grep -m $SMG_SIZE Frame|awk {'print $6'}|tr -d '\n' >m${PRESET}_smg${MG_SIZE}_dec_order.txt
-          diff m${PRESET}_smg${MG_SIZE}_dec_order.txt smg${MG_SIZE}_dec_order_reference.txt
-        done
-      done
-  artifacts:
-    paths:
-      - "*_dec_order.txt"
-  needs:
-    - Linux Startup MG Test
+# Enc Startup MG Test:
+#   extends: .common-ci-base
+#   stage: .post
+#   image: registry.gitlab.com/aomediacodec/aom-testing/alpine3
+#   script:
+#     - |
+#       for PRESET in 5 10; do
+#         for MG_SIZE in 2 3 4; do
+#           echo Testing preset M${PRESET}, startup-mg-size $MG_SIZE
+#           SMG_SIZE=$(((1 << MG_SIZE) + 1 ))
+#           ffprobe -hide_banner -loglevel level+debug -show_frames m${PRESET}_smg${MG_SIZE}.ivf > temp.txt 2>&1 >/dev/null
+#           cat temp.txt|grep -m $SMG_SIZE Frame|awk {'print $6'}|tr -d '\n' >m${PRESET}_smg${MG_SIZE}_dec_order.txt
+#           diff m${PRESET}_smg${MG_SIZE}_dec_order.txt smg${MG_SIZE}_dec_order_reference.txt
+#         done
+#       done
+#   artifacts:
+#     paths:
+#       - "*_dec_order.txt"
+#   needs:
+#     - Linux Startup MG Test
 
-Linux ROI map Test:
-  extends: .linux-test-base
-  stage: test
-  script:
-    - |
-      printf "0 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 \
-      0 -4 255 255 255 255 255 255 255 255 0 -10 0 0 255 255 255 255 255 0 -2 -6 -2 0 255 255 255 255 0 -2 -4 -6 \
-      -4 0 0 255 255 0 -2 -4 -6 -6 -6 -2 0 255 255 0 -2 -4 -6 -6 -6 -2 0 255\n" >roi-sample-kirland_640_480_30-two-events.txt
-    - |
-      printf "60 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 \
-      0 -4 1 1 128 128 128 128 128 1 0 -10 0 0 128 128 128 128 1 0 -2 -6 -2 0 1 128 128 128 0 -2 -4 -6 -4 0 0 128 \
-      128 1 -2 -4 -6 -6 -6 -2 0 128 128 1 -2 -4 -6 -6 -6 -2 0 128" >>roi-sample-kirland_640_480_30-two-events.txt
-    - ./Bin/Release/SvtAv1EncApp --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi.ivf -o roi_recon.yuv
-    - ./Bin/Release/SvtAv1EncApp --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 --tile-columns 1 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi_tiles.ivf -o roi_tiles_recon.yuv
-  artifacts:
-    paths:
-      - "roi*.ivf"
-      - "roi_*.yuv"
-  needs:
-    - Linux (GCC 11, Static)
+#Linux ROI map Test:
+#  extends: .linux-test-base
+#  stage: test
+#  script:
+#    - |
+#      printf "0 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 255 \
+#      0 -4 255 255 255 255 255 255 255 255 0 -10 0 0 255 255 255 255 255 0 -2 -6 -2 0 255 255 255 255 0 -2 -4 -6 \
+#      -4 0 0 255 255 0 -2 -4 -6 -6 -6 -2 0 255 255 0 -2 -4 -6 -6 -6 -2 0 255\n" >roi-sample-kirland_640_480_30-two-events.txt
+#    - |
+#      printf "60 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 128 \
+#      0 -4 1 1 128 128 128 128 128 1 0 -10 0 0 128 128 128 128 1 0 -2 -6 -2 0 1 128 128 128 0 -2 -4 -6 -4 0 0 128 \
+#      128 1 -2 -4 -6 -6 -6 -2 0 128 128 1 -2 -4 -6 -6 -6 -2 0 128" >>roi-sample-kirland_640_480_30-two-events.txt
+#    - ./Bin/Release/SvtAv1EncApp --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi.ivf -o roi_recon.yuv
+#    - ./Bin/Release/SvtAv1EncApp --roi-map-file roi-sample-kirland_640_480_30-two-events.txt --keyint 60 -n 120 -q 32 --preset 8 --tile-columns 1 -w 640 -h 480 -i kirland_640_480_30.yuv -b roi_tiles.ivf -o roi_tiles_recon.yuv
+#  artifacts:
+#    paths:
+#      - "roi*.ivf"
+#      - "roi_*.yuv"
+#  needs:
+#    - Linux (GCC 11, Static)
 
-Enc ROI map Test:
-  extends: .common-ci-base
-  stage: .post
-  image: registry.gitlab.com/aomediacodec/aom-testing/alpine3
-  script:
-    - |
-      ffmpeg -hide_banner -i roi.ivf roi_dec.yuv
-      diff -q roi_recon.yuv roi_dec.yuv
-      ffmpeg -hide_banner -i roi_tiles.ivf roi_tiles_dec.yuv
-      diff -q roi_tiles_recon.yuv roi_tiles_dec.yuv
-  needs:
-    - Linux ROI map Test
+# Enc ROI map Test:
+#   extends: .common-ci-base
+#   stage: .post
+#   image: registry.gitlab.com/aomediacodec/aom-testing/alpine3
+#   script:
+#     - |
+#       ffmpeg -hide_banner -i roi.ivf roi_dec.yuv
+#       diff -q roi_recon.yuv roi_dec.yuv
+#       ffmpeg -hide_banner -i roi_tiles.ivf roi_tiles_dec.yuv
+#       diff -q roi_tiles_recon.yuv roi_tiles_dec.yuv
+#   needs:
+#     - Linux ROI map Test

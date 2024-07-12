@@ -15,13 +15,21 @@ set(AOM_LIB
     "${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}/${CMAKE_CFG_INTDIR}/${LIB_PREFIX}aom${CMAKE_STATIC_LIBRARY_SUFFIX}"
 )
 
+set(PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/0001-cmake-install-files-on-msvc-as-well.patch)
+
+# Patch for macOS m1 CPUs
+if(APPLE)
+  list(APPEND PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/d6b589faca43bc027ff8b5714b0074450a000861.patch)
+endif()
+
 ExternalProject_Add(
     DepLibAom
     UPDATE_DISCONNECTED True
     PREFIX "${CMAKE_BINARY_DIR}/libaom"
-    GIT_REPOSITORY "https://aomedia.googlesource.com/aom"
-    GIT_TAG av1-normative
+    GIT_REPOSITORY "https://gitlab.com/AOMediaCodec/avm.git"
+    GIT_TAG research-v1.0.0
     GIT_SHALLOW 1
+    PATCH_COMMAND git -C ${CMAKE_BINARY_DIR}/libaom/src/DepLibAom apply ${PATCHES}
     CMAKE_ARGS
         ${CUSTOM_CONFIG}
         -DCONFIG_INSPECTION=1
@@ -36,7 +44,8 @@ ExternalProject_Add(
         -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}
         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
     BUILD_BYPRODUCTS ${AOM_LIB}
-    INSTALL_COMMAND "")
+        -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+    )
 
 if(NOT TARGET aom)
     add_library(aom STATIC IMPORTED GLOBAL)

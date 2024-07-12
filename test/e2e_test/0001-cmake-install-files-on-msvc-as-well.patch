@@ -1,0 +1,27 @@
+From a9c53d8d56493b609ef5c163420ec4246e0b3cd1 Mon Sep 17 00:00:00 2001
+From: Christopher Degawa <ccom@randomderp.com>
+Date: Fri, 12 Jul 2024 15:23:23 -0500
+Subject: [PATCH] cmake: install files on msvc as well
+
+Signed-off-by: Christopher Degawa <ccom@randomderp.com>
+Change-Id: I49f570bfbc5ac431939db1d61c7c452d88767e1e
+---
+ build/cmake/aom_install.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/build/cmake/aom_install.cmake b/build/cmake/aom_install.cmake
+index cd40fe4245..765af4af47 100644
+--- a/build/cmake/aom_install.cmake
++++ b/build/cmake/aom_install.cmake
+@@ -27,7 +27,7 @@ endif()
+ # Note: aom.pc generation uses GNUInstallDirs:
+ # https://cmake.org/cmake/help/latest/module/GNUInstallDirs.html
+ macro(setup_aom_install_targets)
+-  if(NOT (MSVC OR XCODE))
++  if(NOT XCODE)
+     include("GNUInstallDirs")
+     set(AOM_PKG_CONFIG_FILE "${AOM_CONFIG_DIR}/aom.pc")
+ 
+-- 
+2.45.2
+
