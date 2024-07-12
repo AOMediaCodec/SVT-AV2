@@ -34,6 +34,12 @@
 extern "C" {
 #endif // __cplusplus
 
+// Disable low delay B related restrictions to encoder configuration
+#define DIS_LD_ENC_MODE_RES         1 // Disables ENC_M8 restriction for LDB
+#define DIS_LD_HRL_RES              1 // Disable hierarchical levels hardcoded to 2 for LD
+// Disable low delay related quantization feature for CQP mode
+#define DIS_LD_CQP_FTR              1 // Disables QP delta derivation based on ref picture intra percentage for LD
+
 //FOR DEBUGGING - Do not remove
 #define OPT_LD_LATENCY2         1 // Latency optimization for low delay - to keep the Macro for backwards testing until 3.0
 #define OPT_FAST_DECODE_LVLS    0 // Add the ability to use different lvls for fast-deocde

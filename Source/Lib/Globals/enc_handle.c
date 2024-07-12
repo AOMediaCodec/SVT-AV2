@@ -4443,6 +4443,7 @@ static void copy_api_from_app(
     // Rate Control
     scs->static_config.scene_change_detection = ((EbSvtAv1EncConfiguration*)config_struct)->scene_change_detection;
     scs->static_config.rate_control_mode = ((EbSvtAv1EncConfiguration*)config_struct)->rate_control_mode;
+#if !DIS_LD_ENC_MODE_RES
     if (scs->static_config.pass == ENC_SINGLE_PASS && scs->static_config.pred_structure == SVT_AV1_PRED_LOW_DELAY_B) {
 
         if (scs->static_config.enc_mode < ENC_M8) {
@@ -4450,6 +4451,7 @@ static void copy_api_from_app(
             SVT_WARN("Low delay mode only support encodermode [8-%d]. Forcing encoder mode to 8\n", ENC_M13);
         }
     }
+#endif // DIS_LD_ENC_MODE_RES
     scs->static_config.tune = config_struct->tune;
     scs->static_config.hierarchical_levels = ((EbSvtAv1EncConfiguration*)config_struct)->hierarchical_levels;
 
@@ -4468,12 +4470,14 @@ static void copy_api_from_app(
                 ? 4
                 : 5;
     }
+#if !DIS_LD_HRL_RES
     if (scs->static_config.pass == ENC_SINGLE_PASS && scs->static_config.pred_structure == SVT_AV1_PRED_LOW_DELAY_B) {
         if (scs->static_config.hierarchical_levels != 2) {
             scs->static_config.hierarchical_levels = 2;
             SVT_WARN("Forced Low delay mode to use HierarchicalLevels = 2\n");
         }
     }
+#endif // DIS_LD_HRL_RES
     scs->max_temporal_layers = scs->static_config.hierarchical_levels;
     scs->static_config.look_ahead_distance = ((EbSvtAv1EncConfiguration*)config_struct)->look_ahead_distance;
     scs->static_config.frame_rate_denominator = ((EbSvtAv1EncConfiguration*)config_struct)->frame_rate_denominator;

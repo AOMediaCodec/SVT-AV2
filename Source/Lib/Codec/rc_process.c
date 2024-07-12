@@ -895,6 +895,7 @@ static int crf_qindex_calc(PictureControlSet *pcs, RATE_CONTROL *rc, int qindex)
     assert(ppcs->bottom_index <= rc->worst_quality && ppcs->bottom_index >= rc->best_quality);
     return q;
 }
+#if !DIS_LD_CQP_FTR
 /******************************************************
  * non_base_boost
  * Compute a non-base frame boost.
@@ -914,6 +915,7 @@ static int8_t non_base_boost(PictureControlSet *pcs) {
     }
     return q_boost;
 }
+#endif
 
 /******************************************************
  * cqp_qindex_calc
@@ -960,6 +962,7 @@ static int cqp_qindex_calc(PictureControlSet *pcs, int qindex) {
         ? q_val
         : MAX(q_val - (q_val * percents[pcs->ppcs->hierarchical_levels <= 4][offset_idx] / 100), 0.0);
 
+#if !DIS_LD_CQP_FTR
     if (scs->static_config.pred_structure == SVT_AV1_PRED_LOW_DELAY_P ||
         scs->static_config.pred_structure == SVT_AV1_PRED_LOW_DELAY_B) {
         if (pcs->ppcs->temporal_layer_index) {
@@ -968,6 +971,7 @@ static int cqp_qindex_calc(PictureControlSet *pcs, int qindex) {
                 q_val_target = MAX(0, q_val_target - (boost * q_val_target) / 100);
         }
     }
+#endif // DIS_LD_CQP_FTR
     const int32_t delta_qindex = svt_av1_compute_qdelta(q_val, q_val_target, bit_depth);
 
     active_best_quality = (int32_t)(qindex + delta_qindex);
