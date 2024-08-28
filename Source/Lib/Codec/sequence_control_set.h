@@ -386,6 +386,21 @@ typedef struct SequenceControlSet {
     // Enable low latency KF coding for RTC
     bool          low_latency_kf;
     List0OnlyBase list0_only_base_ctrls;
+#if CONFIG_SDP
+    int8_t enable_sdp; // enables/disables semi-decoupled partitioning
+#endif
+#if CONFIG_IST
+    int8_t enable_ist; // enables/disables intra secondary transform
+#endif
+#if CONFIG_MRLS
+    int8_t enable_mrls; // enables/disables multiple reference line selection
+#endif
+#if CONFIG_CCSO
+    int8_t enable_ccso; // To turn on/off CCSO
+#endif
+#if CONFIG_ORIP
+    int8_t enable_orip; // To turn on/off sub-block based ORIP
+#endif
 } SequenceControlSet;
 typedef struct EbSequenceControlSetInstance {
     EbDctor             dctor;

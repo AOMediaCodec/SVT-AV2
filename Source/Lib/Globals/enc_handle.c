@@ -4317,6 +4317,22 @@ static void copy_api_from_app(
     scs->ten_bit_format = 0;
     scs->speed_control_flag = 0;
 
+#if CONFIG_SDP
+    scs->enable_sdp                  = DEFAULT;
+#endif
+#if CONFIG_IST
+    scs->enable_ist                  = DEFAULT;
+#endif
+#if CONFIG_MRLS
+    scs->enable_mrls                 = DEFAULT;
+#endif
+#if CONFIG_CCSO
+    scs->enable_ccso                 = DEFAULT;
+#endif
+#if CONFIG_ORIP
+    scs->enable_orip                 = DEFAULT;
+#endif
+
     // Padding Offsets
     scs->b64_size = 64;
     scs->static_config.intra_period_length = ((EbSvtAv1EncConfiguration*)config_struct)->intra_period_length;

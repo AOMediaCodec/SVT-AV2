@@ -859,7 +859,7 @@ void svt_aom_sig_deriv_me_tf(PictureParentControlSet *pcs, MeContext *me_ctx) {
 #if OPT_FAST_DECODE_LVLS
 static void set_cdef_controls(PictureParentControlSet *pcs, uint8_t cdef_level, int8_t fast_decode) {
 #else
-static void    set_cdef_controls(PictureParentControlSet *pcs, uint8_t cdef_level, Bool fast_decode) {
+static void set_cdef_controls(PictureParentControlSet *pcs, uint8_t cdef_level, Bool fast_decode) {
 #endif
     CdefControls *cdef_ctrls = &pcs->cdef_ctrls;
     int           i, j, sf_idx, second_pass_fs_num;
@@ -1734,7 +1734,7 @@ void svt_aom_sig_deriv_multi_processes(SequenceControlSet *scs, PictureParentCon
 #if OPT_FAST_DECODE_LVLS
     const int8_t fast_decode = scs->static_config.fast_decode;
 #else
-    const Bool fast_decode   = scs->static_config.fast_decode;
+    const Bool fast_decode = scs->static_config.fast_decode;
 #endif
     const bool    rtc_tune          = (scs->static_config.pred_structure == SVT_AV1_PRED_LOW_DELAY_B) ? true : false;
     const uint8_t sc_class1         = pcs->sc_class1;
@@ -2341,6 +2341,42 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet *scs) {
         scs->seq_header.enable_warped_motion = 1;
     } else
         scs->seq_header.enable_warped_motion = (uint8_t)scs->enable_warped_motion;
+
+#if CONFIG_SDP
+    if (scs->enable_sdp == DEFAULT) {
+        scs->seq_header.enable_sdp = 0;
+    } else {
+        scs->seq_header.enable_sdp = (uint8_t)scs->enable_sdp;
+    }
+#endif
+#if CONFIG_IST
+    if (scs->enable_ist == DEFAULT) {
+        scs->seq_header.enable_ist = 0;
+    } else {
+        scs->seq_header.enable_ist = (uint8_t)scs->enable_ist;
+    }
+#endif
+#if CONFIG_MRLS
+    if (scs->enable_mrls == DEFAULT) {
+        scs->seq_header.enable_mrls = 0;
+    } else {
+        scs->seq_header.enable_mrls = (uint8_t)scs->enable_mrls;
+    }
+#endif
+#if CONFIG_CCSO
+    if (scs->enable_ccso == DEFAULT) {
+        scs->seq_header.enable_ccso = 0;
+    } else {
+        scs->seq_header.enable_ccso = (uint8_t)scs->enable_ccso;
+    }
+#endif
+#if CONFIG_ORIP
+    if (scs->enable_orip == DEFAULT) {
+        scs->seq_header.enable_orip = 0;
+    } else {
+        scs->seq_header.enable_orip = (uint8_t)scs->enable_orip;
+    }
+#endif
 }
 
 uint32_t hadamard_path_c(Buf2D residualBuf, Buf2D coeffBuf, Buf2D inputBuf, Buf2D predBuf, BlockSize bsize) {
@@ -8158,7 +8194,7 @@ void svt_aom_sig_deriv_mode_decision_config(SequenceControlSet *scs, PictureCont
 #if OPT_FAST_DECODE_LVLS
     const int8_t fast_decode = scs->static_config.fast_decode;
 #else
-    const Bool fast_decode   = scs->static_config.fast_decode;
+    const Bool fast_decode = scs->static_config.fast_decode;
 #endif
     const uint32_t hierarchical_levels = ppcs->hierarchical_levels;
     const Bool     transition_present  = (ppcs->transition_present == 1);
@@ -8201,8 +8237,8 @@ void svt_aom_sig_deriv_mode_decision_config(SequenceControlSet *scs, PictureCont
                 }
 #else
                 ppcs->frm_hdr.use_ref_frame_mvs = pcs->coeff_lvl == LOW_LVL || input_resolution <= INPUT_SIZE_360p_RANGE
-                      ? 1
-                      : 0;
+                    ? 1
+                    : 0;
 #endif
             } else {
                 ppcs->frm_hdr.use_ref_frame_mvs = input_resolution <= INPUT_SIZE_360p_RANGE ? 1 : 0;

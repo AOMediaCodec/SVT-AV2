@@ -25,6 +25,13 @@
 #define CONFIG_REMOVE_DIST_WTD_COMP 1
 #define CONFIG_REMOVE_DUAL_FILTER 1
 
+/// AVM v2.0.0
+#define CONFIG_SDP 1 // CWG-B006, only HLS
+#define CONFIG_IST 1 // CWG-B016, only HLS
+#define CONFIG_MRLS 1 // CWG-B030, only HLS
+#define CONFIG_CCSO 1 // CWG-B022, only HLS
+#define CONFIG_ORIP 1 // CWG-B019, only HLS
+
 #endif
 
 #endif // AvmDefinitions_h

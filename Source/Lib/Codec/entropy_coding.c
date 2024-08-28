@@ -2836,6 +2836,25 @@ static void write_sequence_header(SequenceControlSet *scs, struct AomWriteBitBuf
     svt_aom_wb_write_bit(wb, scs->seq_header.enable_restoration);
 }
 
+// AVM related seuquence level flags defined here
+static void write_sequence_header_avm(SequenceControlSet *scs, struct AomWriteBitBuffer *wb) {
+#if CONFIG_SDP
+    svt_aom_wb_write_bit(wb, scs->seq_header.enable_sdp);
+#endif
+#if CONFIG_IST
+    svt_aom_wb_write_bit(wb, scs->seq_header.enable_ist);
+#endif
+#if CONFIG_MRLS
+    svt_aom_wb_write_bit(wb, scs->seq_header.enable_mrls);
+#endif
+#if CONFIG_CCSO
+    svt_aom_wb_write_bit(wb, scs->seq_header.enable_ccso);
+#endif
+#if CONFIG_ORIP
+    svt_aom_wb_write_bit(wb, scs->seq_header.enable_orip);
+#endif
+}
+
 // Recenters a non-negative literal v around a reference r
 static uint16_t recenter_nonneg(uint16_t r, uint16_t v) {
     if (v > (r << 1))
@@ -3720,6 +3739,8 @@ static uint32_t write_sequence_header_obu(SequenceControlSet *scs, uint8_t *cons
     write_color_config(scs, &wb);
 
     svt_aom_wb_write_bit(&wb, scs->seq_header.film_grain_params_present);
+
+    write_sequence_header_avm(scs, &wb);
 
     add_trailing_bits(&wb);
 
