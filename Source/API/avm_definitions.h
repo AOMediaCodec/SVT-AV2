@@ -45,5 +45,9 @@
 #define CONFIG_SMVP_IMPROVEMENT 1 //CWG-B049
 
 #endif
-
+#define CONFIG_EXTQUANT 1 //CWG-B007
+#if CONFIG_EXTQUANT
+#define QUANT_TABLE_BITS 3
+#define QUANT_FP_BITS 4
+#endif // CONFIG_EXTQUANT
 #endif // AvmDefinitions_h

@@ -19,6 +19,11 @@
 #include "object.h"
 #include "inv_transforms.h"
 
+#if CONFIG_EXTQUANT
+#define RDMULT_FROM_Q2_NUM 96
+#define RDMULT_FROM_Q2_DEN 32
+#endif // CONFIG_EXTQUANT
+
 #define MINQ_ADJ_LIMIT 48
 #define HIGH_UNDERSHOOT_RATIO 2
 #define CCOEFF_INIT_FACT 2
@@ -226,10 +231,21 @@ EbErrorType svt_aom_rate_control_context_ctor(EbThreadContext *thread_ctx, const
                                               int me_port_index);
 
 extern void *svt_aom_rate_control_kernel(void *input_ptr);
+#if CONFIG_EXTQUANT
+int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type,
+                                            int8_t base_y_dc_delta_q, int qindex);
+#else
 int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type, int qindex);
+#endif // CONFIG_EXTQUANT
 struct PictureControlSet;
+#if CONFIG_EXTQUANT
+int svt_aom_compute_rd_mult(struct PictureControlSet *pcs, uint16_t q_index, uint16_t me_q_index, uint8_t bit_depth);
+int svt_aom_compute_fast_lambda(struct PictureControlSet *pcs, uint16_t q_index, uint16_t me_q_index,
+                                uint8_t bit_depth);
+#else
 int svt_aom_compute_rd_mult(struct PictureControlSet *pcs, uint8_t q_index, uint8_t me_q_index, uint8_t bit_depth);
 int svt_aom_compute_fast_lambda(struct PictureControlSet *pcs, uint8_t q_index, uint8_t me_q_index, uint8_t bit_depth);
+#endif // CONFIG_EXTQUANT
 struct PictureParentControlSet;
 void svt_aom_cyclic_refresh_init(struct PictureParentControlSet *ppcs);
 

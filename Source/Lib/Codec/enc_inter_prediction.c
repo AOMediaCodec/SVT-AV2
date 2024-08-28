@@ -281,11 +281,19 @@ static void av1_model_rd_curvfit(BlockSize bsize, double sse_norm, double xqr, d
 static void model_rd_with_curvfit(PictureControlSet *pcs, BlockSize plane_bsize, int64_t sse, int num_samples,
                                   int *rate, int64_t *dist, ModeDecisionContext *ctx, uint32_t rdmult) {
     (void)plane_bsize;
-    const int           dequant_shift   = 3;
+#if CONFIG_EXTQUANT
+    const int dequant_shift = 3 + QUANT_TABLE_BITS;
+#else
+    const int dequant_shift = 3;
+#endif // CONFIG_EXTQUANT
     int32_t             current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
     SequenceControlSet *scs             = pcs->scs;
     Dequants *const     dequants        = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
-    int16_t             quantizer       = dequants->y_dequant_qtx[current_q_index][1];
+#if CONFIG_EXTQUANT
+    int32_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+#else
+    int16_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+#endif // CONFIG_EXTQUANT
 
     const int qstep = AOMMAX(quantizer >> dequant_shift, 1);
 
@@ -2268,9 +2276,15 @@ void svt_av1_model_rd_from_var_lapndz(int64_t var, uint32_t n_log2, uint32_t qst
     }
 }
 
+#if CONFIG_EXTQUANT
+void model_rd_from_sse(BlockSize bsize, int32_t quantizer, uint8_t bit_depth, uint64_t sse, uint32_t *rate,
+                       uint64_t *dist, uint8_t simple_model_rd_from_var) {
+    int32_t dequant_shift = bit_depth - 5 + QUANT_TABLE_BITS;
+#else
 void model_rd_from_sse(BlockSize bsize, int16_t quantizer, uint8_t bit_depth, uint64_t sse, uint32_t *rate,
                        uint64_t *dist, uint8_t simple_model_rd_from_var) {
     int32_t dequant_shift = bit_depth - 5;
+#endif // CONFIG_EXTQUANT
 
     // Fast approximate the modelling function.
     if (simple_model_rd_from_var) {
@@ -2359,10 +2373,18 @@ static void model_rd_for_sb(PictureControlSet *pcs, EbPictureBufferDesc *predict
             dist = sse;
             dist_sum += dist * 10;
         } else {
-            SequenceControlSet *scs             = pcs->scs;
-            const uint8_t       current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-            Dequants *const     dequants        = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
-            int16_t             quantizer       = dequants->y_dequant_qtx[current_q_index][1];
+            SequenceControlSet *scs = pcs->scs;
+#if CONFIG_EXTQUANT
+            const uint16_t current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#else
+            const uint8_t current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#endif // CONFIG_EXTQUANT
+            Dequants *const dequants = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
+#if CONFIG_EXTQUANT
+            int32_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+#else
+            int16_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+#endif // CONFIG_EXTQUANT
             model_rd_from_sse(plane == 0 ? ctx->blk_geom->bsize : ctx->blk_geom->bsize_uv,
                               quantizer,
                               bit_depth,

@@ -504,8 +504,12 @@ void *svt_aom_packetization_kernel(void *input_ptr) {
             svt_aom_bitstream_reset(pcs->bitstream_ptr);
             int64_t sse       = ppcs->luma_sse;
             uint8_t bit_depth = pcs->hbd_md ? 10 : 8;
-            uint8_t qindex    = ppcs->frm_hdr.quantization_params.base_q_idx;
-            int32_t rdmult    = svt_aom_compute_rd_mult(pcs, qindex, qindex, bit_depth);
+#if CONFIG_EXTQUANT
+            uint16_t qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
+#else
+            uint8_t qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
+#endif // CONFIG_EXTQUANT
+            int32_t rdmult = svt_aom_compute_rd_mult(pcs, qindex, qindex, bit_depth);
 
             double rdcost = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, rate, sse, scs->static_config.encoder_bit_depth);
 
@@ -843,8 +847,13 @@ void *svt_aom_packetization_kernel(void *input_ptr) {
                 stat_struct.total_num_bits = pcs->ppcs->total_num_bits * DS_SC_FACT / 10;
             else
                 stat_struct.total_num_bits = pcs->ppcs->total_num_bits;
-            stat_struct.qindex       = frm_hdr->quantization_params.base_q_idx;
+            stat_struct.qindex = frm_hdr->quantization_params.base_q_idx;
+#if CONFIG_EXTQUANT
+            stat_struct.worst_qindex = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp,
+                                                                   scs->static_config.encoder_bit_depth);
+#else
             stat_struct.worst_qindex = quantizer_to_qindex[(uint8_t)scs->static_config.qp];
+#endif // CONFIG_EXTQUANT
             if (svt_aom_is_pic_skipped(pcs->ppcs))
                 stat_struct.total_num_bits = 0;
             stat_struct.temporal_layer_index = pcs->temporal_layer_index;

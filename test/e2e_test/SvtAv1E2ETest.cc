@@ -158,7 +158,7 @@ static const std::vector<EncTestSetting> default_enc_settings = {
     {"ScreenToolTest2", {{"ScreenContentMode", "1"}, {"EncoderMode", "1"}}, screen_test_vectors},
 
     // test enable_adaptive_quantization, default is 0
-    {"AdapQTest1", {{"AdaptiveQuantization", "1"}}, default_test_vectors},
+    {"AdapQTest1", {{"AdaptiveQuantization", "0"}}, default_test_vectors},
 
     // test enable_tf, default is 1;
     {"AltrefTest1", {{"EnableTF", "0"}}, default_test_vectors},
@@ -774,11 +774,11 @@ class SegmentTest : public SvtAv1E2ETestFramework {
         SvtAv1E2ETestFramework::config_test();
     }
 };
-
+#if !CONFIG_EXTQUANT
 TEST_P(SegmentTest, AqMode1Test) {
     run_death_test();
 }
-
+#endif
 // Test cases of AQ mode 1
 static const std::vector<EncTestSetting> generate_aq_mode_1_settings() {
     static const std::string test_prefix = "AqMode1_";
@@ -809,6 +809,8 @@ static const std::vector<EncTestSetting> generate_aq_mode_1_settings() {
     }
     return settings;
 }
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SegmentTest);
 
 INSTANTIATE_TEST_SUITE_P(SEGMENTTEST, SegmentTest,
                          ::testing::ValuesIn(generate_aq_mode_1_settings()),

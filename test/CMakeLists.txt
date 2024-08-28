@@ -54,7 +54,7 @@ enable_testing()
 
 if(UNIX AND HAVE_X86_PLATFORM)
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -mavx2")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mavx2")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mavx2 -faligned-new")
 endif()
 
 set(arch_neutral_files

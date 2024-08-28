@@ -41,7 +41,11 @@ typedef struct ModeDecisionConfigurationContext {
     EbFifo *rate_control_input_fifo_ptr;
     EbFifo *mode_decision_configuration_output_fifo_ptr;
     uint8_t qp;
+#if CONFIG_EXTQUANT
+    uint16_t qp_index;
+#else
     uint8_t qp_index;
+#endif // CONFIG_EXTQUANT
 } ModeDecisionConfigurationContext;
 
 /**************************************

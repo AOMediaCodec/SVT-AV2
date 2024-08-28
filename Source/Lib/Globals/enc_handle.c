@@ -4382,6 +4382,21 @@ static void copy_api_from_app(
     scs->static_config.chroma_v_ac_qindex_offset =
       ((EbSvtAv1EncConfiguration*)config_struct)->chroma_v_ac_qindex_offset;
 
+#if CONFIG_EXTQUANT
+  // @Madhu These values need to be tuned. Currently hard coded as 0.
+  // AVM settings are listed as comments
+  if (input_resolution < INPUT_SIZE_360p_RANGE ) {
+    scs->base_y_dc_delta_q = -7; // -7 (AVM setting)
+    scs->base_uv_dc_delta_q = -6; // -6 (AVM setting)
+  } else if (input_resolution < INPUT_SIZE_720p_RANGE) {
+    scs->base_y_dc_delta_q = -5; // -5 (AVM setting)
+    scs->base_uv_dc_delta_q = -4; // -4 (AVM setting)
+  } else {
+    scs->base_y_dc_delta_q = -4; // -4 (AVM setting)
+    scs->base_uv_dc_delta_q = -3; // -3 (AVM setting)
+  }
+#endif // CONFIG_EXTQUANT
+
     memcpy(scs->static_config.lambda_scale_factors, config_struct->lambda_scale_factors,
         SVT_AV1_FRAME_UPDATE_TYPES * sizeof(int32_t));
 
@@ -4505,9 +4520,16 @@ static void copy_api_from_app(
         scs->static_config.max_bit_rate = 0;
         SVT_WARN("Maximum bit rate only supported with tpl on. max bit rate 0 is used instead.\n");
     }
+
+#if CONFIG_EXTQUANT
+        scs->static_config.max_qp_allowed = (scs->static_config.rate_control_mode) ?
+        ((EbSvtAv1EncConfiguration*)config_struct)->max_qp_allowed :
+        48; // encoder side limitation to qp 48; need to fix
+#else
     scs->static_config.max_qp_allowed = (scs->static_config.rate_control_mode) ?
         ((EbSvtAv1EncConfiguration*)config_struct)->max_qp_allowed :
         63;
+#endif
 
     scs->static_config.min_qp_allowed = (scs->static_config.rate_control_mode) ?
         (((EbSvtAv1EncConfiguration*)config_struct)->min_qp_allowed > 0) ?

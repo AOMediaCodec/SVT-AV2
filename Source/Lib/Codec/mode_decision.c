@@ -1959,6 +1959,7 @@ static void inject_mvp_candidates_ii(const SequenceControlSet *scs, PictureContr
 
 static void inject_new_nearest_new_comb_candidates(const SequenceControlSet *scs, PictureControlSet *pcs,
                                                    ModeDecisionContext *ctx, uint32_t *candTotCnt) {
+    (void)scs;
     uint32_t               cand_idx   = *candTotCnt;
     ModeDecisionCandidate *cand_array = ctx->fast_cand_array;
     MacroBlockD           *xd         = ctx->blk_ptr->av1xd;

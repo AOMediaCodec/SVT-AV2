@@ -1452,6 +1452,12 @@ typedef enum ATTRIBUTE_PACKED {
 #define FRAME_ID_LENGTH 15
 #define DELTA_FRAME_ID_LENGTH 14
 
+#if CONFIG_EXTQUANT
+#define DELTA_DCQUANT_BITS 5
+#define DELTA_DCQUANT_MAX (1 << (DELTA_DCQUANT_BITS - 2))
+#define DELTA_DCQUANT_MIN (DELTA_DCQUANT_MAX - (1 << DELTA_DCQUANT_BITS) + 1)
+#endif // CONFIG_EXTQUANT
+
 #define FRAME_CONTEXTS (FRAME_BUFFERS + 1)
 // Extra frame context which is always kept at default values
 #define FRAME_CONTEXT_DEFAULTS (FRAME_CONTEXTS - 1)
@@ -1913,10 +1919,23 @@ typedef enum FrameContextIndex {
 
 //**********************************************************************************************************************//
 // quant_common.h
+#if CONFIG_EXTQUANT
+#define MINQ 0
+#define QINDEX_BITS 9
+#define QINDEX_BITS_UNEXT 8
+#define MAXQ_8_BITS 255
+#define MAXQ_OFFSET 24
+#define MAXQ (255 + 4 * MAXQ_OFFSET)
+#define MAXQ_10_BITS (255 + 2 * MAXQ_OFFSET)
+#define QINDEX_RANGE (MAXQ - MINQ + 1)
+#define QINDEX_RANGE_8_BITS (MAXQ_8_BITS - MINQ + 1)
+#define QINDEX_RANGE_10_BITS (MAXQ_10_BITS - MINQ + 1)
+#else
 #define MINQ 0
 #define MAXQ 255
 #define QINDEX_RANGE (MAXQ - MINQ + 1)
 #define QINDEX_BITS 8
+#endif // CONFIG_EXTQUANT
 // Total number of QM sets stored
 #define QM_LEVEL_BITS 4
 #define NUM_QM_LEVELS (1 << QM_LEVEL_BITS)
@@ -2662,8 +2681,13 @@ typedef struct StatStruct
 {
     uint64_t   poc;
     uint64_t   total_num_bits;
+#if CONFIG_EXTQUANT
+    uint16_t    qindex;
+    uint16_t    worst_qindex;
+#else
     uint8_t    qindex;
     uint8_t    worst_qindex;
+#endif // CONFIG_EXTQUANT
     uint8_t    temporal_layer_index;
 } StatStruct;
 #define SC_MAX_LEVEL 2 // 2 sets of HME/ME settings are used depending on the scene content mode

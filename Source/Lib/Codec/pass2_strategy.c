@@ -66,7 +66,12 @@ static int frame_max_bits(const RATE_CONTROL *rc, const EncodeContext *enc_ctx) 
     return (int)max_bits;
 }
 
+#if CONFIG_EXTQUANT
+// @Madhu needs to be extended to QINDEX_RANGE
+static const double q_pow_term[(QINDEX_RANGE_8_BITS >> 5) + 1] = {0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95};
+#else
 static const double q_pow_term[(QINDEX_RANGE >> 5) + 1] = {0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95};
+#endif // CONFIG_EXTQUANT
 #define ERR_DIVISOR 96.0
 static double calc_correction_factor(double err_per_mb, int q) {
     const double error_term = err_per_mb / ERR_DIVISOR;
@@ -1182,8 +1187,15 @@ void svt_aom_set_rc_param(SequenceControlSet *scs) {
     enc_ctx->rc_cfg.mode                 = scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR
                         ? AOM_VBR
                         : (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR ? AOM_CBR : AOM_Q);
-    enc_ctx->rc_cfg.best_allowed_q       = (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed];
-    enc_ctx->rc_cfg.worst_allowed_q      = (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed];
+#if CONFIG_EXTQUANT
+    enc_ctx->rc_cfg.best_allowed_q  = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
+                                                                          scs->static_config.encoder_bit_depth);
+    enc_ctx->rc_cfg.worst_allowed_q = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
+                                                                           scs->static_config.encoder_bit_depth);
+#else
+    enc_ctx->rc_cfg.best_allowed_q  = (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed];
+    enc_ctx->rc_cfg.worst_allowed_q = (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed];
+#endif // CONFIG_EXTQUANT
 
     if (scs->static_config.gop_constraint_rc) {
         enc_ctx->rc_cfg.over_shoot_pct  = 0;
@@ -1615,9 +1627,28 @@ void svt_aom_crf_assign_max_rate(PictureParentControlSet *ppcs) {
         rc->active_worst_quality += (adjustment / 2);
     // Decrease the active_worse_quality where undershoot happens and active_worst_quality is greater than the input QP
     if (available_bit_ratio > available_frames_ratio + 20 && available_frames_ratio < 10 &&
+#if CONFIG_EXTQUANT
+        rc->active_worst_quality >
+            svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth)) {
+#else
         rc->active_worst_quality > quantizer_to_qindex[(uint8_t)scs->static_config.qp]) {
+#endif // CONFIG_EXTQUANT
         rc->active_worst_quality -= rc->active_worst_quality / 10;
     }
+#if CONFIG_EXTQUANT
+    rc->active_worst_quality = CLIP3(
+        (int32_t)svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth),
+        (int32_t)svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.max_qp_allowed,
+                                             scs->static_config.encoder_bit_depth),
+        rc->active_worst_quality);
+    frm_hdr->quantization_params.base_q_idx = (uint16_t)CLIP3(
+        (int32_t)svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.min_qp_allowed,
+                                             scs->static_config.encoder_bit_depth),
+        (int32_t)svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.max_qp_allowed,
+                                             scs->static_config.encoder_bit_depth),
+        (int32_t)(new_qindex));
+
+#else
     rc->active_worst_quality = CLIP3((int32_t)quantizer_to_qindex[(uint8_t)scs->static_config.qp],
                                      (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed],
                                      rc->active_worst_quality);
@@ -1626,10 +1657,18 @@ void svt_aom_crf_assign_max_rate(PictureParentControlSet *ppcs) {
         (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed],
         (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed],
         (int32_t)(new_qindex));
-
+#endif // CONFIG_EXTQUANT
+#if CONFIG_EXTQUANT
+    ppcs->picture_qp = (uint8_t)CLIP3((int32_t)scs->static_config.min_qp_allowed,
+                                      (int32_t)scs->static_config.max_qp_allowed,
+                                      (int32_t)((frm_hdr->quantization_params.base_q_idx + 2 -
+                                                 MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
+                                                2));
+#else
     ppcs->picture_qp = (uint8_t)CLIP3((int32_t)scs->static_config.min_qp_allowed,
                                       (int32_t)scs->static_config.max_qp_allowed,
                                       (frm_hdr->quantization_params.base_q_idx + 2) >> 2);
+#endif // CONFIG_EXTQUANT
     // clip the max frame size to 32 bits
     ppcs->max_frame_size = (int)CLIP3(1, (0xFFFFFFFFull >> 1), (uint64_t)max_frame_size);
     // The target is set to 80% of the max.

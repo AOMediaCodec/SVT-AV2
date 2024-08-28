@@ -386,6 +386,10 @@ typedef struct SequenceControlSet {
     // Enable low latency KF coding for RTC
     bool          low_latency_kf;
     List0OnlyBase list0_only_base_ctrls;
+#if CONFIG_EXTQUANT
+    int8_t base_y_dc_delta_q;
+    int8_t base_uv_dc_delta_q;
+#endif // CONFIG_EXTQUANT
 #if CONFIG_SDP
     int8_t enable_sdp; // enables/disables semi-decoupled partitioning
 #endif

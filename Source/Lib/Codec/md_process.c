@@ -558,17 +558,29 @@ static void av1_lambda_assign_md(PictureControlSet *pcs, ModeDecisionContext *ct
 static void av1_lambda_assign(PictureControlSet *pcs, uint32_t *fast_lambda, uint32_t *full_lambda, uint8_t bit_depth,
                               uint16_t qp_index, Bool multiply_lambda) {
     if (bit_depth == 8) {
+#if CONFIG_EXTQUANT
+        *full_lambda = (uint32_t)svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
+#else
         *full_lambda = (uint32_t)svt_aom_compute_rd_mult(pcs, (uint8_t)qp_index, (uint8_t)qp_index, bit_depth);
+#endif // CONFIG_EXTQUANT
         *fast_lambda = av1_lambda_mode_decision8_bit_sad[qp_index];
     } else if (bit_depth == 10) {
+#if CONFIG_EXTQUANT
+        *full_lambda = (uint32_t)svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
+#else
         *full_lambda = (uint32_t)svt_aom_compute_rd_mult(pcs, (uint8_t)qp_index, (uint8_t)qp_index, bit_depth);
+#endif // CONFIG_EXTQUANT
         *fast_lambda = av1lambda_mode_decision10_bit_sad[qp_index];
         if (multiply_lambda) {
             *full_lambda *= 16;
             *fast_lambda *= 4;
         }
     } else if (bit_depth == 12) {
+#if CONFIG_EXTQUANT
+        *full_lambda = (uint32_t)svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
+#else
         *full_lambda = (uint32_t)svt_aom_compute_rd_mult(pcs, (uint8_t)qp_index, (uint8_t)qp_index, bit_depth);
+#endif // CONFIG_EXTQUANT
         *fast_lambda = av1lambda_mode_decision12_bit_sad[qp_index];
     } else {
         assert(bit_depth >= 8);
@@ -623,14 +635,23 @@ void svt_aom_reset_mode_decision(SequenceControlSet *scs, ModeDecisionContext *c
 /******************************************************
  * Mode Decision Configure SB
  ******************************************************/
+#if CONFIG_EXTQUANT
+void svt_aom_mode_decision_configure_sb(ModeDecisionContext *ctx, PictureControlSet *pcs, uint16_t sb_qp,
+                                        uint16_t me_sb_qp) {
+#else
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext *ctx, PictureControlSet *pcs, uint8_t sb_qp,
                                         uint8_t me_sb_qp) {
+#endif // CONFIG_EXTQUANT
     /* Note(CHKN) : when Qp modulation varies QP on a sub-SB(CU) basis,  Lamda has to change based on Cu->QP , and then this code has to move inside the CU loop in MD */
 
     // Lambda Assignement
     ctx->qp_index = pcs->ppcs->frm_hdr.delta_q_params.delta_q_present
         ? sb_qp
+#if CONFIG_EXTQUANT
+        : pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#else
         : (uint8_t)pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#endif // CONFIG_EXTQUANT
 
     ctx->me_q_index = me_sb_qp;
 
@@ -640,3 +661,13 @@ void svt_aom_mode_decision_configure_sb(ModeDecisionContext *ctx, PictureControl
 
     return;
 }
+#if CONFIG_EXTQUANT
+uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth) {
+    switch (bitdepth) {
+    case EB_EIGHT_BIT: return (uint16_t)quantizer_to_qindex[qp];
+    case EB_TEN_BIT:
+    case EB_TWELVE_BIT: return (uint16_t)(quantizer_to_qindex[qp] + MAXQ_OFFSET * (bitdepth - 8));
+    default: return (uint16_t)quantizer_to_qindex[qp];
+    }
+}
+#endif // CONFIG_EXTQUANT

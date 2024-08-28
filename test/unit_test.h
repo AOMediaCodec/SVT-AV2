@@ -14,6 +14,7 @@
 #define EbUnitTest_h
 
 #include "definitions.h"
+#include "avm_definitions.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -948,19 +948,24 @@ typedef struct ModeDecisionContext {
     PaletteInfo    *palette_cand_array;
     uint8_t        *palette_size_array_0;
     // simple geometry 64x64SB, Sq only, no 4xN
-    uint8_t          sb64_sq_no4xn_geom;
-    uint8_t          pu_itr;
-    uint32_t        *best_candidate_index_array;
-    uint16_t         blk_org_x;
-    uint16_t         blk_org_y;
-    uint32_t         sb_origin_x;
-    uint32_t         sb_origin_y;
-    uint32_t         round_origin_x;
-    uint32_t         round_origin_y;
-    uint8_t          hbd_md;
-    uint8_t          encoder_bit_depth;
-    uint8_t          qp_index;
-    uint8_t          me_q_index;
+    uint8_t   sb64_sq_no4xn_geom;
+    uint8_t   pu_itr;
+    uint32_t *best_candidate_index_array;
+    uint16_t  blk_org_x;
+    uint16_t  blk_org_y;
+    uint32_t  sb_origin_x;
+    uint32_t  sb_origin_y;
+    uint32_t  round_origin_x;
+    uint32_t  round_origin_y;
+    uint8_t   hbd_md;
+    uint8_t   encoder_bit_depth;
+#if CONFIG_EXTQUANT
+    uint16_t qp_index;
+    uint16_t me_q_index;
+#else
+    uint8_t qp_index;
+    uint8_t me_q_index;
+#endif // CONFIG_EXTQUANT
     uint64_t         three_quad_energy;
     uint32_t         txb_1d_offset;
     Bool             uv_intra_comp_only;
@@ -1277,9 +1282,14 @@ static const uint8_t uni_psy_bias[] = {
 };
 extern void svt_aom_reset_mode_decision(SequenceControlSet *scs, ModeDecisionContext *ctx, PictureControlSet *pcs,
                                         uint16_t tile_row_idx, uint32_t segment_index);
-
+#if CONFIG_EXTQUANT
+extern void     svt_aom_mode_decision_configure_sb(ModeDecisionContext *ctx, PictureControlSet *pcs, uint16_t sb_qp,
+                                                   uint16_t me_sb_qp);
+extern uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth);
+#else
 extern void svt_aom_mode_decision_configure_sb(ModeDecisionContext *ctx, PictureControlSet *pcs, uint8_t sb_qp,
                                                uint8_t me_sb_qp);
+#endif // CONFIG_EXTQUANT
 #ifdef __cplusplus
 }
 #endif

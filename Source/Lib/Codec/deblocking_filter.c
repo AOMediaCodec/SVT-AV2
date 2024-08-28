@@ -995,8 +995,15 @@ EbErrorType qp_based_dlf_param(PictureControlSet *pcs, int32_t *filter_level_y, 
 
     const int32_t min_filter_level = 0;
     const int32_t max_filter_level = MAX_LOOP_FILTER;
-    const int32_t q                = svt_aom_ac_quant_qtx(
+#if CONFIG_EXTQUANT
+    const int32_t q = ROUND_POWER_OF_TWO(
+        svt_aom_ac_quant_qtx(
+            frm_hdr->quantization_params.base_q_idx, 0, (EbBitDepth)scs->static_config.encoder_bit_depth),
+        QUANT_TABLE_BITS);
+#else
+    const int32_t q = svt_aom_ac_quant_qtx(
         frm_hdr->quantization_params.base_q_idx, 0, (EbBitDepth)scs->static_config.encoder_bit_depth);
+#endif // CONFIG_EXTQUANT
     // These values were determined by linear fitting the result of the
     // searched level for 8 bit depth:
     // Keyframes: filt_guess = q * 0.06699 - 1.60817
@@ -1033,7 +1040,11 @@ EbErrorType qp_based_dlf_param(PictureControlSet *pcs, int32_t *filter_level_y, 
 * svt_av1_pick_filter_level_by_q
 * Choose the optimal loop filter levels by qindex
 *************************************************************************************************/
+#if CONFIG_EXTQUANT
+void svt_av1_pick_filter_level_by_q(PictureControlSet *pcs, uint16_t qindex, int32_t *filter_level) {
+#else
 void svt_av1_pick_filter_level_by_q(PictureControlSet *pcs, uint8_t qindex, int32_t *filter_level) {
+#endif // CONFIG_EXTQUANT
     SequenceControlSet *scs     = pcs->scs;
     FrameHeader        *frm_hdr = &pcs->ppcs->frm_hdr;
 
@@ -1063,7 +1074,12 @@ void svt_av1_pick_filter_level_by_q(PictureControlSet *pcs, uint8_t qindex, int3
 
     const int32_t min_filter_level = 0;
     const int32_t max_filter_level = MAX_LOOP_FILTER; // av1_get_max_filter_level(cpi);
-    const int32_t q                = svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth);
+#if CONFIG_EXTQUANT
+    const int32_t q = ROUND_POWER_OF_TWO(
+        svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth), QUANT_TABLE_BITS);
+#else
+    const int32_t q = svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth);
+#endif // CONFIG_EXTQUANT
     // These values were determined by linear fitting the result of the
     // searched level for 8 bit depth:
     // Keyframes: filt_guess = q * 0.06699 - 1.60817

@@ -165,10 +165,18 @@ static void roi_map_setup_segmentation(PictureControlSet *pcs, SequenceControlSe
 
     // setup loop filter data
     int32_t filter_level[4];
+#if CONFIG_EXTQUANT
+    uint16_t qindex = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#else
     uint8_t qindex = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#endif // CONFIG_EXTQUANT
     svt_av1_pick_filter_level_by_q(pcs, qindex, filter_level);
     for (int i = 0; i <= roi_map->max_seg_id; i++) {
+#if CONFIG_EXTQUANT
+        uint16_t qindex_seg = CLIP3(0, MAXQ, qindex + segmentation_params->feature_data[i][SEG_LVL_ALT_Q]);
+#else
         uint8_t qindex_seg = CLIP3(0, 255, qindex + segmentation_params->feature_data[i][SEG_LVL_ALT_Q]);
+#endif // CONFIG_EXTQUANT
         int32_t filter_level_seg[4];
         svt_av1_pick_filter_level_by_q(pcs, qindex_seg, filter_level_seg);
         if (segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_Y_V]) {

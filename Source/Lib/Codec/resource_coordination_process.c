@@ -353,7 +353,11 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet *pcs) {
     int32_t coef_cdf_category;
 #endif
 
-    frm_hdr->quantization_params.base_q_idx              = 31;
+#if CONFIG_EXTQUANT
+    frm_hdr->quantization_params.base_q_idx = 124;
+#else
+    frm_hdr->quantization_params.base_q_idx = 31;
+#endif // CONFIG_EXTQUANT
     frm_hdr->quantization_params.delta_q_ac[AOM_PLANE_Y] = 0;
     frm_hdr->quantization_params.delta_q_dc[AOM_PLANE_Y] = pcs->scs->static_config.luma_y_dc_qindex_offset;
     frm_hdr->quantization_params.delta_q_ac[AOM_PLANE_U] = pcs->scs->static_config.chroma_u_ac_qindex_offset;

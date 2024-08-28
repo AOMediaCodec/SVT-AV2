@@ -241,7 +241,11 @@ typedef struct BlkStruct {
     uint8_t compound_idx;
     uint8_t comp_group_idx;
 
+#if CONFIG_EXTQUANT
+    uint16_t qindex;
+#else
     uint8_t qindex;
+#endif // CONFIG_EXTQUANT
     uint8_t split_flag;
     uint8_t skip_mode; // skips mode_info + coeff. as defined in section 6.10.10 of the av1 text
     uint8_t drl_index;
@@ -299,7 +303,11 @@ typedef struct EcBlkStruct {
     // on a case by case basis.
     uint16_t mds_idx;
 
+#if CONFIG_EXTQUANT
+    uint16_t qindex;
+#else
     uint8_t qindex;
+#endif // CONFIG_EXTQUANT
 
     uint8_t drl_index;
     // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
@@ -343,9 +351,13 @@ typedef struct SuperBlock {
     unsigned       index : 32;
     unsigned       org_x : 32;
     unsigned       org_y : 32;
-    uint8_t        qindex;
-    TileInfo       tile_info;
-    uint16_t       final_blk_cnt; // number of block(s) posted from EncDec to EC
+#if CONFIG_EXTQUANT
+    uint16_t qindex;
+#else
+    uint8_t qindex;
+#endif // CONFIG_EXTQUANT
+    TileInfo tile_info;
+    uint16_t final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;
 
 extern EbErrorType svt_aom_largest_coding_unit_ctor(SuperBlock *larget_coding_unit_ptr, uint8_t sb_size,

@@ -2817,7 +2817,11 @@ static void set_depth_removal_level_controls(PictureControlSet *pcs, ModeDecisio
 
         // Modulate depth_removal level for Layer0 frames based on the qp_offset band
         if (pcs->ppcs->frm_hdr.delta_q_params.delta_q_present) {
+#if CONFIG_EXTQUANT
+            int diff = ctx->sb_ptr->qindex - svt_av2_quantizer_to_qindex(pcs->ppcs->picture_qp, ctx->encoder_bit_depth);
+#else
             int diff = ctx->sb_ptr->qindex - quantizer_to_qindex[pcs->ppcs->picture_qp];
+#endif // CONFIG_EXTQUANT
             if (diff <= -12)
                 depth_removal_level = MAX(0, (int)depth_removal_level - 4);
             else if (diff <= -6)

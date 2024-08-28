@@ -1041,7 +1041,11 @@ void svt_aom_update_part_stats(PictureControlSet *pcs, BlkStruct *blk_ptr, uint1
         }
     }
 }
+#if CONFIG_EXTQUANT
+uint16_t svt_aom_get_me_qindex(PictureControlSet *pcs, SuperBlock *sb_ptr, uint8_t is_sb128) {
+#else
 uint8_t svt_aom_get_me_qindex(PictureControlSet *pcs, SuperBlock *sb_ptr, uint8_t is_sb128) {
+#endif // CONFIG_EXTQUANT
     if (!is_sb128)
         return pcs->b64_me_qindex[sb_ptr->index];
 

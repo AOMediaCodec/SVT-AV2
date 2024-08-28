@@ -81,9 +81,78 @@ void set_global_motion_field(PictureControlSet *pcs) {
 }
 
 void svt_av1_build_quantizer(EbBitDepth bit_depth, int32_t y_dc_delta_q, int32_t u_dc_delta_q, int32_t u_ac_delta_q,
-                             int32_t v_dc_delta_q, int32_t v_ac_delta_q, Quants *const quants, Dequants *const deq) {
+                             int32_t v_dc_delta_q, int32_t v_ac_delta_q,
+#if CONFIG_EXTQUANT
+                             int base_y_dc_delta_q, int base_uv_dc_delta_q,
+#endif // CONFIG_EXTQUANT
+                             Quants *const quants, Dequants *const deq) {
     int32_t i, q, quant_qtx;
 
+#if CONFIG_EXTQUANT
+    int qindex_range = (bit_depth == EB_EIGHT_BIT     ? QINDEX_RANGE_8_BITS
+                            : bit_depth == EB_TEN_BIT ? QINDEX_RANGE_10_BITS
+                                                      : QINDEX_RANGE);
+    for (q = 0; q < qindex_range; q++) {
+        const int qrounding_factor = q == 0 ? 64 : 48;
+        const int qzbin_factor     = svt_aom_get_qzbin_factor(q, base_y_dc_delta_q, bit_depth);
+        for (i = 0; i < 2; ++i) {
+            int qrounding_factor_fp = 64;
+            // y quantizer with TX scale
+            quant_qtx = i == 0 ? svt_aom_dc_quant_qtx(q, y_dc_delta_q, base_y_dc_delta_q, bit_depth)
+                               : svt_aom_ac_quant_qtx(q, 0, bit_depth);
+            svt_aom_invert_quant(&quants->y_quant[q][i], &quants->y_quant_shift[q][i], quant_qtx);
+            quants->y_quant_fp[q][i] = (1 << (16 + QUANT_FP_BITS + QUANT_TABLE_BITS)) / quant_qtx;
+            quants->y_round_fp[q][i] = (qrounding_factor_fp * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            quants->y_zbin[q][i]     = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
+            quants->y_round[q][i]    = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            deq->y_dequant_qtx[q][i] = quant_qtx;
+
+            // u quantizer with TX scale
+            quant_qtx = i == 0 ? svt_aom_dc_quant_qtx(q, u_dc_delta_q, base_uv_dc_delta_q, bit_depth)
+                               : svt_aom_ac_quant_qtx(q, u_ac_delta_q, bit_depth);
+            svt_aom_invert_quant(&quants->u_quant[q][i], &quants->u_quant_shift[q][i], quant_qtx);
+            quants->u_quant_fp[q][i] = (1 << (16 + QUANT_FP_BITS + QUANT_TABLE_BITS)) / quant_qtx;
+            quants->u_round_fp[q][i] = (qrounding_factor_fp * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            quants->u_zbin[q][i]     = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
+            quants->u_round[q][i]    = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            deq->u_dequant_qtx[q][i] = quant_qtx;
+
+            // v quantizer with TX scale
+            quant_qtx = i == 0 ? svt_aom_dc_quant_qtx(q, v_dc_delta_q, base_uv_dc_delta_q, bit_depth)
+                               : svt_aom_ac_quant_qtx(q, v_ac_delta_q, bit_depth);
+            svt_aom_invert_quant(&quants->v_quant[q][i], &quants->v_quant_shift[q][i], quant_qtx);
+            quants->v_quant_fp[q][i] = (1 << (16 + QUANT_FP_BITS + QUANT_TABLE_BITS)) / quant_qtx;
+            quants->v_round_fp[q][i] = (qrounding_factor_fp * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            quants->v_zbin[q][i]     = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
+            quants->v_round[q][i]    = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            deq->v_dequant_qtx[q][i] = quant_qtx;
+        }
+        for (i = 2; i < 8; i++) { // 8: SIMD width
+            quants->y_quant[q][i]       = quants->y_quant[q][1];
+            quants->y_quant_fp[q][i]    = quants->y_quant_fp[q][1];
+            quants->y_round_fp[q][i]    = quants->y_round_fp[q][1];
+            quants->y_quant_shift[q][i] = quants->y_quant_shift[q][1];
+            quants->y_zbin[q][i]        = quants->y_zbin[q][1];
+            quants->y_round[q][i]       = quants->y_round[q][1];
+            deq->y_dequant_qtx[q][i]    = deq->y_dequant_qtx[q][1];
+
+            quants->u_quant[q][i]       = quants->u_quant[q][1];
+            quants->u_quant_fp[q][i]    = quants->u_quant_fp[q][1];
+            quants->u_round_fp[q][i]    = quants->u_round_fp[q][1];
+            quants->u_quant_shift[q][i] = quants->u_quant_shift[q][1];
+            quants->u_zbin[q][i]        = quants->u_zbin[q][1];
+            quants->u_round[q][i]       = quants->u_round[q][1];
+            deq->u_dequant_qtx[q][i]    = deq->u_dequant_qtx[q][1];
+            quants->v_quant[q][i]       = quants->u_quant[q][1];
+            quants->v_quant_fp[q][i]    = quants->v_quant_fp[q][1];
+            quants->v_round_fp[q][i]    = quants->v_round_fp[q][1];
+            quants->v_quant_shift[q][i] = quants->v_quant_shift[q][1];
+            quants->v_zbin[q][i]        = quants->v_zbin[q][1];
+            quants->v_round[q][i]       = quants->v_round[q][1];
+            deq->v_dequant_qtx[q][i]    = deq->v_dequant_qtx[q][1];
+        }
+    }
+#else
     for (q = 0; q < QINDEX_RANGE; q++) {
         const int32_t qzbin_factor     = svt_aom_get_qzbin_factor(q, bit_depth);
         const int32_t qrounding_factor = q == 0 ? 64 : 48;
@@ -141,6 +210,7 @@ void svt_av1_build_quantizer(EbBitDepth bit_depth, int32_t y_dc_delta_q, int32_t
             deq->v_dequant_qtx[q][i]    = deq->v_dequant_qtx[q][1];
         }
     }
+#endif // CONFIG_EXTQUANT
 }
 
 // Reduce the large number of quantizers to a smaller number of levels for which
@@ -448,8 +518,7 @@ static void av1_setup_motion_field(Av1Common *cm, PictureControlSet *pcs) {
         if (get_relative_dist(order_hint_info, order_hint, cur_order_hint) > 0) {
 #endif
             pcs->ref_frame_side[ref_frame] = 1;
-        }
-        else if (order_hint == cur_order_hint)
+        } else if (order_hint == cur_order_hint)
             pcs->ref_frame_side[ref_frame] = -1;
 #if CONFIG_SMVP_IMPROVEMENT
         pcs->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
@@ -498,7 +567,6 @@ static void av1_setup_motion_field(Av1Common *cm, PictureControlSet *pcs) {
 static void av1_setup_ref_frame_sides(AV1_COMMON *cm, PictureControlSet *pcs) {
     (void)cm;
     const OrderHintInfo *const order_hint_info = &pcs->ppcs->scs->seq_header.order_hint_info;
-
     memset(pcs->ref_frame_side, 0, sizeof(pcs->ref_frame_side));
     if (!order_hint_info->enable_order_hint)
         return;
@@ -707,7 +775,11 @@ void *svt_aom_mode_decision_configuration_kernel(void *input_ptr) {
         context_ptr->qp = pcs->picture_qp;
 
         // QP Index
+#if CONFIG_EXTQUANT
+        context_ptr->qp_index = frm_hdr->quantization_params.base_q_idx;
+#else
         context_ptr->qp_index = (uint8_t)frm_hdr->quantization_params.base_q_idx;
+#endif // CONFIG_EXTQUANT
 
         md_rate_est_ctx = pcs->md_rate_est_ctx;
         if (pcs->ppcs->frm_hdr.primary_ref_frame != PRIMARY_REF_NONE)

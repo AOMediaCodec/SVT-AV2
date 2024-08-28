@@ -2440,7 +2440,14 @@ static void write_delta_q(struct AomWriteBitBuffer *wb, int32_t delta_q) {
 
 static void encode_quantization(const PictureParentControlSet *const pcs, struct AomWriteBitBuffer *wb) {
     const FrameHeader *frm_hdr = &pcs->frm_hdr;
+#if CONFIG_EXTQUANT
+    svt_aom_wb_write_literal(
+        wb,
+        frm_hdr->quantization_params.base_q_idx,
+        pcs->scs->static_config.encoder_bit_depth == EB_EIGHT_BIT ? QINDEX_BITS_UNEXT : QINDEX_BITS);
+#else
     svt_aom_wb_write_literal(wb, frm_hdr->quantization_params.base_q_idx, QINDEX_BITS);
+#endif // CONFIG_EXTQUANT
     write_delta_q(wb, frm_hdr->quantization_params.delta_q_dc[AOM_PLANE_Y]);
     int32_t diff_uv_delta = (frm_hdr->quantization_params.delta_q_dc[AOM_PLANE_U] !=
                              frm_hdr->quantization_params.delta_q_dc[AOM_PLANE_V]) ||
@@ -2803,6 +2810,14 @@ static AOM_INLINE void write_color_config(const SequenceControlSet *const scs, s
                                 scs->static_config.chroma_u_dc_qindex_offset !=
                                     scs->static_config.chroma_v_dc_qindex_offset);
     svt_aom_wb_write_bit(wb, separate_uv_delta_q);
+#if CONFIG_EXTQUANT
+    assert(scs->base_y_dc_delta_q <= DELTA_DCQUANT_MAX);
+    svt_aom_wb_write_literal(wb, scs->base_y_dc_delta_q - DELTA_DCQUANT_MIN, DELTA_DCQUANT_BITS);
+    if (1 /*!is_monochrome*/) {
+        assert(scs->base_uv_dc_delta_q >= DELTA_DCQUANT_MIN);
+        svt_aom_wb_write_literal(wb, scs->base_uv_dc_delta_q - DELTA_DCQUANT_MIN, DELTA_DCQUANT_BITS);
+    }
+#endif // CONFIG_EXTQUANT
 }
 
 static void write_sequence_header(SequenceControlSet *scs, struct AomWriteBitBuffer *wb) {
