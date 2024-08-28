@@ -32,6 +32,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
 #define EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT 2
 #define EB_HME_SEARCH_AREA_ROW_MAX_COUNT 2
 
@@ -474,9 +475,9 @@ extern void RunEmms();
 /* Shift down with rounding for signed integers, for use when n >= 0 (64 bit) */
 #define ROUND_POWER_OF_TWO_SIGNED_64(value, n) \
     (((value) < 0) ? -ROUND_POWER_OF_TWO_64(-(value), (n)) : ROUND_POWER_OF_TWO_64((value), (n)))
-
-#define IS_POWER_OF_TWO(x) (((x) & ((x)-1)) == 0)
-
+// clang-format off
+#define IS_POWER_OF_TWO(x) (((x) & ((x) - 1)) == 0)
+// clang-format on
 #ifdef __cplusplus
 #define EB_EXTERN extern "C"
 #else
@@ -1143,31 +1144,50 @@ typedef enum ATTRIBUTE_PACKED {
     SMOOTH_V_PRED, // Vertical interpolation
     SMOOTH_H_PRED, // Horizontal interpolation
     PAETH_PRED, // Predict from the direction of smallest gradient
+#if !CONFIG_NEW_INTER_MODES
     NEARESTMV,
+#endif
     NEARMV,
     GLOBALMV,
     NEWMV,
-    // Compound ref compound modes
+// Compound ref compound modes
+#if !CONFIG_NEW_INTER_MODES
     NEAREST_NEARESTMV,
+#endif
     NEAR_NEARMV,
+#if !CONFIG_NEW_INTER_MODES
     NEAREST_NEWMV,
     NEW_NEARESTMV,
+#endif
     NEAR_NEWMV,
     NEW_NEARMV,
     GLOBAL_GLOBALMV,
     NEW_NEWMV,
     MB_MODE_COUNT,
-    INTRA_MODE_START        = DC_PRED,
-    INTRA_MODE_END          = NEARESTMV,
-    INTRA_MODE_NUM          = INTRA_MODE_END - INTRA_MODE_START,
+    INTRA_MODE_START = DC_PRED,
+#if CONFIG_NEW_INTER_MODES
+    INTRA_MODE_END = NEARMV,
+#else
+    INTRA_MODE_END = NEARESTMV,
+#endif
+    INTRA_MODE_NUM = INTRA_MODE_END - INTRA_MODE_START,
+#if CONFIG_NEW_INTER_MODES
+    SINGLE_INTER_MODE_START = NEARMV,
+    SINGLE_INTER_MODE_END   = NEAR_NEARMV,
+#else
     SINGLE_INTER_MODE_START = NEARESTMV,
     SINGLE_INTER_MODE_END   = NEAREST_NEARESTMV,
-    SINGLE_INTER_MODE_NUM   = SINGLE_INTER_MODE_END - SINGLE_INTER_MODE_START,
-    COMP_INTER_MODE_START   = NEAREST_NEARESTMV,
-    COMP_INTER_MODE_END     = MB_MODE_COUNT,
-    COMP_INTER_MODE_NUM     = COMP_INTER_MODE_END - COMP_INTER_MODE_START,
-    INTRA_MODES             = PAETH_PRED + 1, // PAETH_PRED has to be the last intra mode.
-    INTRA_INVALID           = MB_MODE_COUNT, // For uv_mode in inter blocks
+#endif
+    SINGLE_INTER_MODE_NUM = SINGLE_INTER_MODE_END - SINGLE_INTER_MODE_START,
+#if CONFIG_NEW_INTER_MODES
+    COMP_INTER_MODE_START = NEAR_NEARMV,
+#else
+    COMP_INTER_MODE_START = NEAREST_NEARESTMV,
+#endif
+    COMP_INTER_MODE_END = MB_MODE_COUNT,
+    COMP_INTER_MODE_NUM = COMP_INTER_MODE_END - COMP_INTER_MODE_START,
+    INTRA_MODES         = PAETH_PRED + 1, // PAETH_PRED has to be the last intra mode.
+    INTRA_INVALID       = MB_MODE_COUNT, // For uv_mode in inter blocks
 } PredictionMode;
 
 #define MAX_UPSAMPLE_SZ 16
@@ -1277,9 +1297,13 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 #define MAX_ANGLE_DELTA 3
 #define ANGLE_STEP 3
 
+#if CONFIG_NEW_INTER_MODES
+#define INTER_SINGLE_MODES (1 + NEWMV - NEARMV)
+#define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAR_NEARMV)
+#else
 #define INTER_MODES (1 + NEWMV - NEARESTMV)
-
 #define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAREST_NEARESTMV)
+#endif
 
 #define SKIP_CONTEXTS 3
 #define SKIP_MODE_CONTEXTS 3
@@ -1296,7 +1320,11 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 #define NEWMV_MODE_CONTEXTS 6
 #define GLOBALMV_MODE_CONTEXTS 2
 #define REFMV_MODE_CONTEXTS 6
+#if CONFIG_NEW_INTER_MODES
+#define DRL_MODE_CONTEXTS (NEWMV_MODE_CONTEXTS * GLOBALMV_MODE_CONTEXTS)
+#else
 #define DRL_MODE_CONTEXTS 3
+#endif
 
 #define GLOBALMV_OFFSET 3
 #define REFMV_OFFSET 4
@@ -1847,7 +1875,11 @@ static INLINE Bool is_inter_mode(PredictionMode mode) {
     return mode >= SINGLE_INTER_MODE_START && mode < COMP_INTER_MODE_END;
 }
 static INLINE int32_t is_inter_compound_mode(PredictionMode mode) {
+#if CONFIG_NEW_INTER_MODES
+    return mode >= COMP_INTER_MODE_START && mode <= COMP_INTER_MODE_END;
+#else
     return mode >= NEAREST_NEARESTMV && mode <= NEW_NEWMV;
+#endif
 }
 static INLINE int is_inter_singleref_mode(PredictionMode mode) {
     return mode >= SINGLE_INTER_MODE_START && mode < SINGLE_INTER_MODE_END;

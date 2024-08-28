@@ -970,11 +970,46 @@ static INLINE uint32_t get_compound_mode_rate(struct ModeDecisionContext *ctx, M
 
     return comp_rate;
 }
-int             svt_aom_is_interintra_wedge_used(BlockSize bsize);
+int svt_aom_is_interintra_wedge_used(BlockSize bsize);
+
+#if CONFIG_NEW_INTER_MODES
+int16_t av1_drl_ctx(int16_t mode_ctx);
+// See write_drl_idx for a description of how this works.
+// With CONFIG_NEW_INTER_MODES, this computes the bit cost
+// of writing the full 4-value DRL index instead of the
+// 3-value index that was used for NEARMV before.  This will
+// also guarantee a DRL cost of zero if the mode does not need
+// a DRL index.
+static INLINE int get_drl_cost(MdRateEstimationContext *r, int max_drl_bits, ModeDecisionCandidate *cand,
+                               int16_t mode_ctx) {
+    const PredictionMode mode = (PredictionMode)cand->pred_mode;
+    if (!(have_nearmv_in_inter_mode(mode) || svt_aom_have_newmv_in_inter_mode(mode))) {
+        return 0;
+    }
+
+    int cost = 0;
+    for (int idx = 0; idx < max_drl_bits; ++idx) {
+        int drl_ctx = av1_drl_ctx(mode_ctx);
+        switch (idx) {
+        case 0: cost += r->drl_mode_cost[0][drl_ctx][cand->drl_index != idx]; break;
+        case 1: cost += r->drl_mode_cost[1][drl_ctx][cand->drl_index != idx]; break;
+        default: cost += r->drl_mode_cost[2][drl_ctx][cand->drl_index != idx]; break;
+        }
+        if (cand->drl_index == idx)
+            return cost;
+    }
+    return cost;
+}
+#endif
+
 static uint64_t av1_inter_fast_cost_light(struct ModeDecisionContext *ctx, BlkStruct *blk_ptr,
                                           ModeDecisionCandidateBuffer *cand_bf, uint64_t luma_distortion,
                                           uint64_t chroma_distortion, uint64_t lambda, PictureControlSet *pcs,
                                           CandidateMv *ref_mv_stack) {
+#if CONFIG_NEW_INTER_MODES
+    (void)blk_ptr;
+    (void)ref_mv_stack;
+#endif
     ModeDecisionCandidate *cand = cand_bf->cand;
     // NM - fast inter cost estimation
     MdRateEstimationContext *r = ctx->md_rate_est_ctx;
@@ -1003,6 +1038,10 @@ static uint64_t av1_inter_fast_cost_light(struct ModeDecisionContext *ctx, BlkSt
         assert(INTER_COMPOUND_OFFSET(inter_mode) < INTER_COMPOUND_MODES);
         inter_mode_bits_num += r->inter_compound_mode_fac_bits[mode_context][INTER_COMPOUND_OFFSET(inter_mode)];
     } else {
+#if CONFIG_NEW_INTER_MODES
+        const int16_t ismode_ctx = inter_single_mode_ctx(mode_context);
+        inter_mode_bits_num += r->inter_single_mode_cost[ismode_ctx][inter_mode - SINGLE_INTER_MODE_START];
+#else
         int16_t newmv_ctx = mode_context & NEWMV_CTX_MASK;
         //aom_write_symbol(ec_writer, mode != NEWMV, frame_context->newmv_cdf[newmv_ctx], 2);
         inter_mode_bits_num += r->new_mv_mode_fac_bits[newmv_ctx][inter_mode != NEWMV];
@@ -1016,9 +1055,14 @@ static uint64_t av1_inter_fast_cost_light(struct ModeDecisionContext *ctx, BlkSt
                 inter_mode_bits_num += r->ref_mv_mode_fac_bits[ref_mv_ctx][inter_mode != NEARESTMV];
             }
         }
+#endif
     }
     if (inter_mode == NEWMV || inter_mode == NEW_NEWMV || have_nearmv) {
         //drLIdex cost estimation
+#if CONFIG_NEW_INTER_MODES
+        FrameHeader *frm_hdr = &pcs->ppcs->frm_hdr;
+        inter_mode_bits_num += get_drl_cost(r, frm_hdr->max_drl_bits, cand, ctx->inter_mode_ctx[cand->ref_frame_type]);
+#else
         const int32_t new_mv = inter_mode == NEWMV || inter_mode == NEW_NEWMV;
         if (new_mv) {
             int32_t idx;
@@ -1042,6 +1086,7 @@ static uint64_t av1_inter_fast_cost_light(struct ModeDecisionContext *ctx, BlkSt
                 }
             }
         }
+#endif
     }
     if (svt_aom_have_newmv_in_inter_mode(inter_mode)) {
         const uint16_t factor = pcs->ppcs->frm_hdr.allow_screen_content_tools ? 20 : 50;
@@ -1062,6 +1107,23 @@ static uint64_t av1_inter_fast_cost_light(struct ModeDecisionContext *ctx, BlkSt
                     const uint16_t absmvdiffy = ABS(mv.row - ref_mv.row);
                     mv_rate += 1296 + (factor * (absmvdiffx + absmvdiffy));
                 }
+#if CONFIG_NEW_INTER_MODES
+            } else if (inter_mode == NEAR_NEWMV || inter_mode == NEW_NEARMV) {
+                const int ref = inter_mode == NEAR_NEWMV ? REF_LIST_1 : REF_LIST_0;
+                MV        mv  = {
+                            .row = cand->mv[ref].y,
+                            .col = cand->mv[ref].x,
+                };
+
+                MV ref_mv = {
+                    .row = cand->pred_mv[ref].y,
+                    .col = cand->pred_mv[ref].x,
+                };
+                const uint16_t absmvdiffx = ABS(mv.col - ref_mv.col);
+                const uint16_t absmvdiffy = ABS(mv.row - ref_mv.row);
+                mv_rate += 1296 + (factor * (absmvdiffx + absmvdiffy));
+            }
+#else
             } else if (inter_mode == NEAREST_NEWMV || inter_mode == NEAR_NEWMV) {
                 MV mv = {
                     .row = cand->mv[REF_LIST_1].y,
@@ -1090,6 +1152,7 @@ static uint64_t av1_inter_fast_cost_light(struct ModeDecisionContext *ctx, BlkSt
                 const uint16_t absmvdiffy = ABS(mv.row - ref_mv.row);
                 mv_rate += 1296 + (factor * (absmvdiffx + absmvdiffy));
             }
+#endif
         } else {
             assert(!is_compound); // single ref inter prediction
             RefList ref_list_idx = get_list_idx(rf[0]);
@@ -1189,6 +1252,11 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet *pcs, struct ModeDecisionCont
         // uint32_t newmv_ctx = mode_context & NEWMV_CTX_MASK;
         // inter_mode_bits_num = cand_bf->cand->md_rate_est_ctx->new_mv_mode_fac_bits[mode_ctx][0];
 
+#if CONFIG_NEW_INTER_MODES
+        const int16_t ismode_ctx = inter_single_mode_ctx(mode_context);
+        inter_mode_bits_num +=
+            ctx->md_rate_est_ctx->inter_single_mode_cost[ismode_ctx][inter_mode - SINGLE_INTER_MODE_START];
+#else
         int16_t newmv_ctx = mode_context & NEWMV_CTX_MASK;
         // aom_write_symbol(ec_writer, mode != NEWMV, frame_context->newmv_cdf[newmv_ctx], 2);
         inter_mode_bits_num += ctx->md_rate_est_ctx->new_mv_mode_fac_bits[newmv_ctx][inter_mode != NEWMV];
@@ -1204,9 +1272,14 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet *pcs, struct ModeDecisionCont
                 inter_mode_bits_num += ctx->md_rate_est_ctx->ref_mv_mode_fac_bits[ref_mv_ctx][inter_mode != NEARESTMV];
             }
         }
+#endif
     }
     if (inter_mode == NEWMV || inter_mode == NEW_NEWMV || have_nearmv_in_inter_mode(inter_mode)) {
         //drLIdex cost estimation
+#if CONFIG_NEW_INTER_MODES
+        inter_mode_bits_num += get_drl_cost(
+            ctx->md_rate_est_ctx, frm_hdr->max_drl_bits, cand, ctx->inter_mode_ctx[cand->ref_frame_type]);
+#else
         const int32_t new_mv = inter_mode == NEWMV || inter_mode == NEW_NEWMV;
         if (new_mv) {
             int32_t idx;
@@ -1233,6 +1306,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet *pcs, struct ModeDecisionCont
                 }
             }
         }
+#endif
     }
 
     if (svt_aom_have_newmv_in_inter_mode(inter_mode)) {
@@ -1256,6 +1330,25 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet *pcs, struct ModeDecisionCont
                                                    ctx->md_rate_est_ctx->nmvcoststack,
                                                    MV_COST_WEIGHT);
                 }
+#if CONFIG_NEW_INTER_MODES
+            } else if (inter_mode == NEAR_NEWMV || inter_mode == NEW_NEARMV) {
+                const int ref = inter_mode == NEAR_NEWMV ? REF_LIST_1 : REF_LIST_0;
+                MV        mv  = {
+                            .row = cand->mv[ref].y,
+                            .col = cand->mv[ref].x,
+                };
+
+                MV ref_mv = {
+                    .row = cand->pred_mv[ref].y,
+                    .col = cand->pred_mv[ref].x,
+                };
+                mv_rate += svt_av1_mv_bit_cost(&mv,
+                                               &ref_mv,
+                                               ctx->md_rate_est_ctx->nmv_vec_cost,
+                                               ctx->md_rate_est_ctx->nmvcoststack,
+                                               MV_COST_WEIGHT);
+            }
+#else
             } else if (inter_mode == NEAREST_NEWMV || inter_mode == NEAR_NEWMV) {
                 MV mv = {
                     .row = cand->mv[REF_LIST_1].y,
@@ -1288,6 +1381,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet *pcs, struct ModeDecisionCont
                                                ctx->md_rate_est_ctx->nmvcoststack,
                                                MV_COST_WEIGHT);
             }
+#endif
         } else {
             assert(!is_compound); // single ref inter prediction
             RefList ref_list_idx = get_list_idx(rf[0]);

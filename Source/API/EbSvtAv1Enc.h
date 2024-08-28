@@ -964,6 +964,8 @@ typedef struct EbSvtAv1EncConfiguration {
     /*Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct*/
     uint8_t padding[128 - sizeof(Bool) - 2 * sizeof(uint8_t)];
 
+    // AV2 related encoder configs
+    uint8_t max_drl_refmvs;
 } EbSvtAv1EncConfiguration;
 
 /**

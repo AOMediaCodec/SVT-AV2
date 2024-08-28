@@ -69,11 +69,15 @@ extern "C" {
 
         // MV Mode
         int32_t skip_mode_fac_bits[SKIP_CONTEXTS][CDF_SIZE(2)];
+#if CONFIG_NEW_INTER_MODES
+        int inter_single_mode_cost[INTER_SINGLE_MODE_CONTEXTS][INTER_SINGLE_MODES];
+        int drl_mode_cost[3][DRL_MODE_CONTEXTS][CDF_SIZE(2)];
+#else
         int32_t new_mv_mode_fac_bits[NEWMV_MODE_CONTEXTS][CDF_SIZE(2)];
         int32_t zero_mv_mode_fac_bits[GLOBALMV_MODE_CONTEXTS][CDF_SIZE(2)];
         int32_t ref_mv_mode_fac_bits[REFMV_MODE_CONTEXTS][CDF_SIZE(2)];
         int32_t drl_mode_fac_bits[DRL_MODE_CONTEXTS][CDF_SIZE(2)];
-
+#endif
         int32_t nmv_vec_cost[MV_JOINTS];
         int32_t nmv_costs[2][MV_VALS];
         int32_t nmv_costs_hp[2][MV_VALS];
@@ -285,10 +289,18 @@ static AOM_INLINE void avg_cdf_symbols(FRAME_CONTEXT *ctx_left,
     AVERAGE_CDF(ctx_left->coeff_base_eob_cdf, ctx_tr->coeff_base_eob_cdf, 3);
     AVERAGE_CDF(ctx_left->coeff_base_cdf, ctx_tr->coeff_base_cdf, 4);
     AVERAGE_CDF(ctx_left->coeff_br_cdf, ctx_tr->coeff_br_cdf, BR_CDF_SIZE);
+#if CONFIG_NEW_INTER_MODES
+    AVERAGE_CDF(ctx_left->inter_single_mode_cdf, ctx_tr->inter_single_mode_cdf,
+              INTER_SINGLE_MODES);
+    AVERAGE_CDF(ctx_left->drl_cdf[0], ctx_tr->drl_cdf[0], 2);
+    AVERAGE_CDF(ctx_left->drl_cdf[1], ctx_tr->drl_cdf[1], 2);
+    AVERAGE_CDF(ctx_left->drl_cdf[2], ctx_tr->drl_cdf[2], 2);
+#else
     AVERAGE_CDF(ctx_left->newmv_cdf, ctx_tr->newmv_cdf, 2);
     AVERAGE_CDF(ctx_left->zeromv_cdf, ctx_tr->zeromv_cdf, 2);
     AVERAGE_CDF(ctx_left->refmv_cdf, ctx_tr->refmv_cdf, 2);
     AVERAGE_CDF(ctx_left->drl_cdf, ctx_tr->drl_cdf, 2);
+#endif
     AVERAGE_CDF(ctx_left->inter_compound_mode_cdf,
         ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_MODES);
     AVERAGE_CDF(ctx_left->compound_type_cdf, ctx_tr->compound_type_cdf,

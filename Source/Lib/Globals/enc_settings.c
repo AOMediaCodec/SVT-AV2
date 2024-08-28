@@ -1041,6 +1041,10 @@ EbErrorType svt_av1_set_default_params(EbSvtAv1EncConfiguration *config_ptr) {
     config_ptr->enable_variance_boost             = FALSE;
     config_ptr->variance_boost_strength           = 2;
     config_ptr->variance_octile                   = 6;
+    // AV2 related config flags
+#if CONFIG_NEW_INTER_MODES
+    config_ptr->max_drl_refmvs = 0;
+#endif
     return return_error;
 }
 

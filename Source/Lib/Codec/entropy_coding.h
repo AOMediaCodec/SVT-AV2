@@ -203,7 +203,10 @@ uint8_t svt_av1_get_intra_inter_context(const MacroBlockD *xd);
 void    svt_aom_get_kf_y_mode_ctx(const MacroBlockD *xd, uint8_t *above_ctx, uint8_t *left_ctx);
 uint8_t av1_get_skip_mode_context(const MacroBlockD *xd);
 uint8_t av1_get_skip_context(const MacroBlockD *xd);
-
+#if CONFIG_NEW_INTER_MODES
+extern AomCdfProb *av1_get_drl_cdf(FRAME_CONTEXT *ec_ctx, const int16_t mode_ctx, int ref_idx);
+int16_t            inter_single_mode_ctx(int16_t mode_ctx);
+#endif
 #ifdef __cplusplus
 }
 #endif

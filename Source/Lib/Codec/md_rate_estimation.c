@@ -241,6 +241,18 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext *md_rate_est_ctx, Bool
 
         for (i = 0; i < INTRA_INTER_CONTEXTS; ++i)
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->intra_inter_fac_bits[i], fc->intra_inter_cdf[i], NULL);
+#if CONFIG_NEW_INTER_MODES
+        for (i = 0; i < INTER_SINGLE_MODE_CONTEXTS; ++i) {
+            svt_aom_get_syntax_rate_from_cdf(
+                md_rate_est_ctx->inter_single_mode_cost[i], fc->inter_single_mode_cdf[i], NULL);
+        }
+
+        for (i = 0; i < DRL_MODE_CONTEXTS; ++i) {
+            svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->drl_mode_cost[0][i], fc->drl_cdf[0][i], NULL);
+            svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->drl_mode_cost[1][i], fc->drl_cdf[1][i], NULL);
+            svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->drl_mode_cost[2][i], fc->drl_cdf[2][i], NULL);
+        }
+#else
         for (i = 0; i < NEWMV_MODE_CONTEXTS; ++i)
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->new_mv_mode_fac_bits[i], fc->newmv_cdf[i], NULL);
         for (i = 0; i < GLOBALMV_MODE_CONTEXTS; ++i)
@@ -249,6 +261,7 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext *md_rate_est_ctx, Bool
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->ref_mv_mode_fac_bits[i], fc->refmv_cdf[i], NULL);
         for (i = 0; i < DRL_MODE_CONTEXTS; ++i)
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->drl_mode_fac_bits[i], fc->drl_cdf[i], NULL);
+#endif
         for (i = 0; i < INTER_MODE_CONTEXTS; ++i)
             svt_aom_get_syntax_rate_from_cdf(
                 md_rate_est_ctx->inter_compound_mode_fac_bits[i], fc->inter_compound_mode_cdf[i], NULL);
@@ -600,6 +613,10 @@ static void av1_update_mv_stats(const MV *mv, const MV *ref, NmvContext *mvctx, 
  * Updates all the Inter mode stats/CDF for the current block
  ******************************************************************************/
 static AOM_INLINE void update_inter_mode_stats(FRAME_CONTEXT *fc, PredictionMode mode, int16_t mode_context) {
+#if CONFIG_NEW_INTER_MODES
+    const int16_t ismode_ctx = inter_single_mode_ctx(mode_context);
+    update_cdf(fc->inter_single_mode_cdf[ismode_ctx], mode - SINGLE_INTER_MODE_START, INTER_SINGLE_MODES);
+#else
     int16_t mode_ctx = mode_context & NEWMV_CTX_MASK;
     assert(mode_ctx < NEWMV_MODE_CONTEXTS);
     if (mode == NEWMV) {
@@ -618,6 +635,7 @@ static AOM_INLINE void update_inter_mode_stats(FRAME_CONTEXT *fc, PredictionMode
     mode_ctx = (mode_context >> REFMV_OFFSET) & REFMV_CTX_MASK;
     assert(mode_ctx < REFMV_MODE_CONTEXTS);
     update_cdf(fc->refmv_cdf[mode_ctx], mode != NEARESTMV, 2);
+#endif
 }
 /*******************************************************************************
  * Updates all the palette stats/CDF for the current block
@@ -901,6 +919,16 @@ void svt_aom_update_stats(PictureControlSet *pcs, BlkStruct *blk_ptr, int mi_row
         }
 
         const int new_mv = mbmi->block_mi.mode == NEWMV || mbmi->block_mi.mode == NEW_NEWMV;
+#if CONFIG_NEW_INTER_MODES
+        if (have_nearmv_in_inter_mode(mbmi->block_mi.mode) || svt_aom_have_newmv_in_inter_mode(mbmi->block_mi.mode)) {
+            for (int idx = 0; idx < frm_hdr->max_drl_bits; ++idx) {
+                AomCdfProb *drl_cdf = av1_get_drl_cdf(fc, blk_ptr->inter_mode_ctx, idx);
+                update_cdf(drl_cdf, blk_ptr->drl_index != idx, 2);
+                if (blk_ptr->drl_index == idx)
+                    break;
+            }
+        }
+#else
         if (new_mv) {
             const uint8_t ref_frame_type = av1_ref_frame_type(mbmi->block_mi.ref_frame);
             for (int idx = 0; idx < 2; ++idx) {
@@ -924,6 +952,7 @@ void svt_aom_update_stats(PictureControlSet *pcs, BlkStruct *blk_ptr, int mi_row
                 }
             }
         }
+#endif
         if (svt_aom_have_newmv_in_inter_mode(mbmi->block_mi.mode)) {
             const int allow_hp = pcs->ppcs->frm_hdr.force_integer_mv ? MV_SUBPEL_NONE
                                                                      : pcs->ppcs->frm_hdr.allow_high_precision_mv;
@@ -933,6 +962,16 @@ void svt_aom_update_stats(PictureControlSet *pcs, BlkStruct *blk_ptr, int mi_row
                     ref_mv = blk_ptr->predmv[ref];
                     av1_update_mv_stats(&mbmi->block_mi.mv[ref].as_mv, &ref_mv.as_mv, &fc->nmvc, allow_hp);
                 }
+#if CONFIG_NEW_INTER_MODES
+            } else if (mbmi->block_mi.mode == NEAR_NEWMV || mbmi->block_mi.mode == NEW_NEARMV) {
+                const int ref    = mbmi->block_mi.mode == NEAR_NEWMV;
+                IntMv     ref_mv = blk_ptr->predmv[ref];
+                MV        mv;
+                mv.row = blk_ptr->mv[ref].y;
+                mv.col = blk_ptr->mv[ref].x;
+                av1_update_mv_stats(&mv, &ref_mv.as_mv, &fc->nmvc, allow_hp);
+            }
+#else
             } else if (mbmi->block_mi.mode == NEAREST_NEWMV || mbmi->block_mi.mode == NEAR_NEWMV) {
                 IntMv ref_mv = blk_ptr->predmv[1];
                 MV    mv;
@@ -947,6 +986,7 @@ void svt_aom_update_stats(PictureControlSet *pcs, BlkStruct *blk_ptr, int mi_row
                 mv.col = blk_ptr->mv[0].x;
                 av1_update_mv_stats(&mv, &ref_mv.as_mv, &fc->nmvc, allow_hp);
             }
+#endif
         }
     }
 }

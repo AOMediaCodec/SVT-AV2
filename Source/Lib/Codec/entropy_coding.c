@@ -1455,10 +1455,39 @@ void svt_aom_wb_write_inv_signed_literal(struct AomWriteBitBuffer *wb, int32_t d
 
 //*******************************************************************************************//
 
+#if CONFIG_NEW_INTER_MODES
+int16_t inter_single_mode_ctx(int16_t mode_ctx) {
+    // refmv_ctx values 2 and 4 are mapped to binary 1 while the rest map to 0.
+    // This is intended to capture the case of ref_match_count >= 2 in
+    // setup_ref_mv_list() function in mvref_common.c as a limited binary
+    // context in addition to newmv_ctx and zeromv_ctx.
+    // TODO(debargha, elliottk): Measure how much the limited refmv_ctx
+    // actually helps
+    static const int refmv_ctx_to_isrefmv_ctx[REFMV_MODE_CONTEXTS] = {0, 0, 1, 0, 1, 0};
+    const int16_t    newmv_ctx                                     = mode_ctx & NEWMV_CTX_MASK;
+    assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
+    const int16_t zeromv_ctx  = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
+    const int16_t refmv_ctx   = (mode_ctx >> REFMV_OFFSET) & REFMV_CTX_MASK;
+    const int16_t isrefmv_ctx = refmv_ctx_to_isrefmv_ctx[refmv_ctx];
+    const int16_t ctx         = GLOBALMV_MODE_CONTEXTS * ISREFMV_MODE_CONTEXTS * newmv_ctx +
+        ISREFMV_MODE_CONTEXTS * zeromv_ctx + isrefmv_ctx;
+    assert(ctx < INTER_SINGLE_MODE_CONTEXTS);
+    return ctx;
+}
+#endif
+
 static void write_inter_mode(FRAME_CONTEXT *frame_context, AomWriter *ec_writer, PredictionMode mode,
                              const int16_t mode_ctx, uint32_t blk_org_x, uint32_t blk_org_y) {
     (void)blk_org_x;
     (void)blk_org_y;
+#if CONFIG_NEW_INTER_MODES
+    const int16_t ismode_ctx = inter_single_mode_ctx(mode_ctx);
+
+    aom_write_symbol(ec_writer,
+                     mode - SINGLE_INTER_MODE_START,
+                     frame_context->inter_single_mode_cdf[ismode_ctx],
+                     INTER_SINGLE_MODES);
+#else
     int16_t newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
     assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
     aom_write_symbol(ec_writer, mode != NEWMV, frame_context->newmv_cdf[newmv_ctx], 2);
@@ -1473,9 +1502,29 @@ static void write_inter_mode(FRAME_CONTEXT *frame_context, AomWriter *ec_writer,
             aom_write_symbol(ec_writer, mode != NEARESTMV, frame_context->refmv_cdf[refmv_ctx], 2);
         }
     }
+#endif
 }
 
 //extern INLINE int8_t av1_ref_frame_type(const MvReferenceFrame *const rf);
+#if CONFIG_NEW_INTER_MODES
+AomCdfProb *av1_get_drl_cdf(FRAME_CONTEXT *ec_ctx, const int16_t mode_ctx, int ref_idx) {
+    const int ctx = av1_drl_ctx(mode_ctx);
+    switch (ref_idx) {
+    case 0: return ec_ctx->drl_cdf[0][ctx];
+    case 1: return ec_ctx->drl_cdf[1][ctx];
+    default: return ec_ctx->drl_cdf[2][ctx];
+    }
+}
+static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx, FRAME_CONTEXT *frame_context, AomWriter *ec_writer,
+                          EcBlkStruct *blk_ptr) {
+    for (int idx = 0; idx < max_drl_bits; ++idx) {
+        AomCdfProb *drl_cdf = av1_get_drl_cdf(frame_context, mode_ctx, idx);
+        aom_write_symbol(ec_writer, blk_ptr->drl_index != idx, drl_cdf, 2);
+        if (blk_ptr->drl_index == idx)
+            break;
+    }
+}
+#else
 static void write_drl_idx(FRAME_CONTEXT *frame_context, AomWriter *ec_writer, MbModeInfo *mbmi,
 
                           EcBlkStruct *blk_ptr) {
@@ -1511,6 +1560,7 @@ static void write_drl_idx(FRAME_CONTEXT *frame_context, AomWriter *ec_writer, Mb
         return;
     }
 }
+#endif
 
 static void encode_mv_component(AomWriter *w, int32_t comp, NmvComponent *mvcomp, MvSubpelPrecision precision) {
     int32_t       offset;
@@ -3520,6 +3570,10 @@ static void write_uncompressed_header_obu(SequenceControlSet *scs /*Av1Comp *cpi
                 write_frame_size(pcs, frame_size_override_flag, wb);
             }
 
+#if CONFIG_NEW_INTER_MODES
+            aom_wb_write_primitive_quniform(
+                wb, MAX_MAX_DRL_BITS - MIN_MAX_DRL_BITS + 1, frm_hdr->max_drl_bits - MIN_MAX_DRL_BITS);
+#endif
             if (frm_hdr->force_integer_mv)
                 frm_hdr->allow_high_precision_mv = 0;
             else
@@ -5117,11 +5171,16 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
                 // If segment skip is not enabled code the mode.
                 if (is_inter_compound_mode(inter_mode)) {
                     write_inter_compound_mode(frame_context, ec_writer, inter_mode, mode_ctx);
-                } else if (is_inter_singleref_mode(inter_mode))
+                } else if (is_inter_singleref_mode(inter_mode)) {
                     write_inter_mode(frame_context, ec_writer, inter_mode, mode_ctx, blk_org_x, blk_org_y);
+                }
 
                 if (inter_mode == NEWMV || inter_mode == NEW_NEWMV || have_nearmv_in_inter_mode(inter_mode)) {
+#if CONFIG_NEW_INTER_MODES
+                    write_drl_idx(frm_hdr->max_drl_bits, blk_ptr->inter_mode_ctx, frame_context, ec_writer, blk_ptr);
+#else
                     write_drl_idx(frame_context, ec_writer, mbmi, blk_ptr);
+#endif
                 }
 
                 if (inter_mode == NEWMV || inter_mode == NEW_NEWMV) {
@@ -5137,6 +5196,25 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
                         svt_av1_encode_mv(
                             pcs->ppcs, ec_writer, &mv, &ref_mv.as_mv, nmvc, frm_hdr->allow_high_precision_mv);
                     }
+#if CONFIG_NEW_INTER_MODES
+                } else if (inter_mode == NEAR_NEWMV) {
+                    NmvContext *nmvc   = &frame_context->nmvc;
+                    IntMv       ref_mv = blk_ptr->predmv[1];
+
+                    MV mv;
+                    mv = mbmi->block_mi.mv[1].as_mv;
+
+                    svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv.as_mv, nmvc, frm_hdr->allow_high_precision_mv);
+                } else if (inter_mode == NEW_NEARMV) {
+                    NmvContext *nmvc   = &frame_context->nmvc;
+                    IntMv       ref_mv = blk_ptr->predmv[0];
+
+                    MV mv;
+                    mv = mbmi->block_mi.mv[0].as_mv;
+
+                    svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv.as_mv, nmvc, frm_hdr->allow_high_precision_mv);
+                }
+#else
                 } else if (inter_mode == NEAREST_NEWMV || inter_mode == NEAR_NEWMV) {
                     NmvContext *nmvc   = &frame_context->nmvc;
                     IntMv       ref_mv = blk_ptr->predmv[1];
@@ -5154,6 +5232,7 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
 
                     svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv.as_mv, nmvc, frm_hdr->allow_high_precision_mv);
                 }
+#endif
                 if (pcs->ppcs->frm_hdr.reference_mode != COMPOUND_REFERENCE &&
                     scs->seq_header.enable_interintra_compound && svt_aom_is_interintra_allowed(mbmi)) {
                     if (blk_ptr->is_interintra_used) {

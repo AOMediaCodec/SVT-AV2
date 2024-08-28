@@ -67,11 +67,23 @@ uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer *candidateBuffer, 
 MvJointType svt_av1_get_mv_joint(const MV *mv);
 int32_t svt_av1_mv_bit_cost(const MV *mv, const MV *ref, const int32_t *mvjcost, int32_t *mvcost[2], int32_t weight);
 int32_t svt_av1_mv_bit_cost_light(const MV *mv, const MV *ref);
+#if CONFIG_NEW_INTER_MODES
+// Note mode_ctx is the same context used to decode mode information
+static INLINE int16_t av1_drl_ctx(int16_t mode_ctx) {
+    const int16_t newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
+    assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
+    const int16_t zeromv_ctx = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
+    const int16_t ctx        = GLOBALMV_MODE_CONTEXTS * newmv_ctx + zeromv_ctx;
+    assert(ctx < DRL_MODE_CONTEXTS);
+    return ctx;
+}
+#else
 static INLINE uint8_t av1_drl_ctx(const CandidateMv *ref_mv_stack, int32_t ref_idx) {
     return ref_mv_stack[ref_idx].weight >= REF_CAT_LEVEL   ? ref_mv_stack[ref_idx + 1].weight >= REF_CAT_LEVEL ? 0 : 1
         : ref_mv_stack[ref_idx + 1].weight < REF_CAT_LEVEL ? 2
                                                            : 0;
 }
+#endif
 #ifdef __cplusplus
 }
 #endif

@@ -3034,6 +3034,7 @@ static void build_single_ref_mvp_array(PictureControlSet *pcs, ModeDecisionConte
             }
             int8_t mvp_count = 0;
 
+#if !CONFIG_NEW_INTER_MODES
             //NEAREST
             const MV as_mv                           = ctx->ref_mv_stack[frame_type][0].this_mv.as_mv;
             ctx->mvp_array[list][ref][mvp_count].col = (as_mv.col + 4) & ~0x07;
@@ -3046,12 +3047,17 @@ static void build_single_ref_mvp_array(PictureControlSet *pcs, ModeDecisionConte
                                     &ctx->mvp_array[list][ref][mvp_count].col,
                                     &ctx->mvp_array[list][ref][mvp_count].row);
             mvp_count++;
+#endif
 
             //NEAR
             const uint8_t max_drl_index = svt_aom_get_max_drl_index(xd->ref_mv_count[frame_type], NEARMV);
 
             for (int drli = 0; drli < max_drl_index; drli++) {
-                MV nearmv  = ctx->ref_mv_stack[frame_type][1 + drli].this_mv.as_mv;
+#if CONFIG_NEW_INTER_MODES
+                MV nearmv = ctx->ref_mv_stack[frame_type][drli].this_mv.as_mv;
+#else
+                MV nearmv = ctx->ref_mv_stack[frame_type][1 + drli].this_mv.as_mv;
+#endif
                 nearmv.col = (nearmv.col + 4) & ~0x07;
                 nearmv.row = (nearmv.row + 4) & ~0x07;
                 clip_mv_on_pic_boundary(ctx->blk_org_x,
@@ -4501,8 +4507,12 @@ static void tx_type_search(PictureControlSet *pcs, ModeDecisionContext *ctx, Mod
                 if (is_inter_mode(cand_bf->cand->pred_mode) &&
                     (cand_bf->cand->pred_mode != NEWMV && cand_bf->cand->pred_mode != NEW_NEWMV))
                     pf_shape = N4_SHAPE;
-                // PF for NRST_NRST
+                    // PF for NRST_NRST
+#if CONFIG_NEW_INTER_MODES
+                else if (cand_bf->cand->pred_mode == NEAR_NEARMV && cand_bf->cand->drl_index == 0)
+#else
                 else if (cand_bf->cand->pred_mode == NEAREST_NEARESTMV)
+#endif
                     pf_shape = N4_SHAPE;
             }
         }
@@ -5280,8 +5290,12 @@ static void perform_dct_dct_tx_light_pd1(PictureControlSet *pcs, ModeDecisionCon
                 if (is_inter_mode(cand_bf->cand->pred_mode) &&
                     (cand_bf->cand->pred_mode != NEWMV && cand_bf->cand->pred_mode != NEW_NEWMV))
                     pf_shape = N4_SHAPE;
-                // PF for NRST_NRST
+                    // PF for NRST_NRST
+#if CONFIG_NEW_INTER_MODES
+                else if (cand_bf->cand->pred_mode == NEAR_NEARMV && cand_bf->cand->drl_index == 0)
+#else
                 else if (cand_bf->cand->pred_mode == NEAREST_NEARESTMV)
+#endif
                     pf_shape = N4_SHAPE;
             }
         }
@@ -6086,14 +6100,23 @@ static Bool get_perform_tx_flag(PictureControlSet *pcs, ModeDecisionContext *ctx
         if (xd->left_available && xd->up_available) {
             const BlockModeInfoEnc *const left_mi  = &xd->left_mbmi->block_mi;
             const BlockModeInfoEnc *const above_mi = &xd->above_mbmi->block_mi;
+#if CONFIG_NEW_INTER_MODES
+            if (left_mi->skip && above_mi->skip &&
+                ((left_mi->skip_mode == 1 && above_mi->skip_mode == 1) || ctx->lpd1_skip_inter_tx_level)) {
+#else
             if (left_mi->skip && above_mi->skip &&
                 ((left_mi->mode == NEAREST_NEARESTMV && above_mi->mode == NEAREST_NEARESTMV) ||
                  ctx->lpd1_skip_inter_tx_level)) {
+#endif
                 /* For M12 and below, do not skip TX for candidates other than NRST_NRST and do not remove the check on neighbouring
                     coeffs, as that may introduce blocking artifacts in certain clips. */
 
                 // Skip TX for NRST_NRST
+#if CONFIG_NEW_INTER_MODES
+                if (ctx->lpd1_tx_ctrls.skip_nrst_nrst_luma_tx && cand->pred_mode == NEAR_NEARMV && cand->skip_mode)
+#else
                 if (ctx->lpd1_tx_ctrls.skip_nrst_nrst_luma_tx && cand->pred_mode == NEAREST_NEARESTMV)
+#endif
                     perform_tx = 0;
                 // Skip TX for INTER - should only be true for M13
                 else if (ctx->lpd1_skip_inter_tx_level == 1 && is_inter_mode(cand->pred_mode))
@@ -9450,7 +9473,9 @@ static Bool update_skip_nsq_based_on_sq_recon_dist(ModeDecisionContext *ctx) {
     switch (sq_blk_ptr->pred_mode) {
     case NEWMV:
     case NEW_NEWMV: max_part0_to_part1_dev = max_part0_to_part1_dev - ((max_part0_to_part1_dev * 75) / 100); break;
+#if !CONFIG_NEW_INTER_MODES
     case NEAREST_NEARESTMV:
+#endif
     case NEAR_NEARMV: max_part0_to_part1_dev *= 3; break;
     case GLOBALMV:
     case GLOBAL_GLOBALMV: max_part0_to_part1_dev <<= 2; break;

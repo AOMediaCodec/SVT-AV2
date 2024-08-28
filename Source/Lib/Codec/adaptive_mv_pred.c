@@ -591,6 +591,10 @@ void scan_row_col_light(const Av1Common *cm, const MacroBlockD *xd, int32_t mi_r
                         ref_mv_stack[stack_idx].this_mv = this_mv;
                         ref_mv_stack[stack_idx].weight  = 2;
                         ++(*refmv_count);
+#if CONFIG_NEW_INTER_MODES
+                        if (*refmv_count >= MAX_MV_REF_CANDIDATES)
+                            break;
+#endif
                     }
                 }
             }
@@ -622,6 +626,10 @@ void scan_row_col_light(const Av1Common *cm, const MacroBlockD *xd, int32_t mi_r
                         ref_mv_stack[stack_idx].this_mv = this_mv;
                         ref_mv_stack[stack_idx].weight  = 2;
                         ++(*refmv_count);
+#if CONFIG_NEW_INTER_MODES
+                        if (*refmv_count >= MAX_MV_REF_CANDIDATES)
+                            break;
+#endif
                     }
                 }
             }
@@ -932,6 +940,27 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
         scan_row_col_light(
             cm, xd, mi_row, mi_col, rf, ref_mv_stack, refmv_count, gm_mv_candidates, max_row_offset, max_col_offset);
 
+#if CONFIG_NEW_INTER_MODES
+    if (rf[1] == NONE_FRAME) {
+        // If there is extra space in the stack, copy the GLOBALMV vector into it.
+        // This also guarantees the existence of at least one vector to search.
+        if (*refmv_count < MAX_REF_MV_STACK_SIZE) {
+            int stack_idx;
+            for (stack_idx = 0; stack_idx < *refmv_count; ++stack_idx) {
+                const IntMv stack_mv = ref_mv_stack[stack_idx].this_mv;
+                if (gm_mv_candidates[0].as_int == stack_mv.as_int)
+                    break;
+            }
+            if (stack_idx == *refmv_count) {
+                ref_mv_stack[*refmv_count].this_mv.as_int = gm_mv_candidates[0].as_int;
+                ref_mv_stack[*refmv_count].comp_mv.as_int = gm_mv_candidates[1].as_int;
+                ref_mv_stack[*refmv_count].weight         = REF_CAT_LEVEL;
+                (*refmv_count)++;
+            }
+        }
+    }
+#endif
+
     // Clamp the final MVs
     for (uint8_t idx = 0; idx < *refmv_count; ++idx) {
         clamp_mv_ref(&ref_mv_stack[idx].this_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
@@ -1182,41 +1211,65 @@ void svt_aom_generate_av1_mvp_table(ModeDecisionContext *ctx, BlkStruct *blk_ptr
                           &ctx->inter_mode_ctx[ref_frame]);
     }
 }
+
+#if CONFIG_NEW_INTER_MODES
+void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext *ctx, BlkStruct *blk_ptr, MvReferenceFrame ref_frame,
+                                 uint8_t is_compound, PredictionMode mode,
+                                 uint8_t drl_index, //valid value of drl_index
+                                 IntMv nearmv[2], IntMv ref_mv[2]) {
+#else
 void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext *ctx, BlkStruct *blk_ptr, MvReferenceFrame ref_frame,
                                  uint8_t is_compound, PredictionMode mode,
                                  uint8_t drl_index, //valid value of drl_index
                                  IntMv nearestmv[2], IntMv nearmv[2], IntMv ref_mv[2]) {
+#endif
     MacroBlockD *xd = blk_ptr->av1xd;
 
     if (!is_compound && mode != GLOBALMV) {
         //av1_find_best_ref_mvs(allow_hp, ref_mvs[mbmi->ref_frame[0]], &nearestmv[0], &nearmv[0], cm->cur_frame_force_integer_mv);
+#if CONFIG_NEW_INTER_MODES
+        nearmv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
+#else
         nearestmv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
         nearmv[0]    = ctx->ref_mv_stack[ref_frame][1].this_mv;
+#endif
     }
 
     if (is_compound && mode != GLOBAL_GLOBALMV) {
+#if CONFIG_NEW_INTER_MODES
+        int32_t ref_mv_idx = drl_index;
+#else
         int32_t ref_mv_idx = drl_index + 1;
-        nearestmv[0]       = ctx->ref_mv_stack[ref_frame][0].this_mv;
-        nearestmv[1]       = ctx->ref_mv_stack[ref_frame][0].comp_mv;
-        nearmv[0]          = ctx->ref_mv_stack[ref_frame][ref_mv_idx].this_mv;
-        nearmv[1]          = ctx->ref_mv_stack[ref_frame][ref_mv_idx].comp_mv;
+#endif
+#if !CONFIG_NEW_INTER_MODES
+        nearestmv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
+        nearestmv[1] = ctx->ref_mv_stack[ref_frame][0].comp_mv;
+#endif
+        nearmv[0] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].this_mv;
+        nearmv[1] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].comp_mv;
     } else if (drl_index > 0 && mode == NEARMV) {
+#if CONFIG_NEW_INTER_MODES
+        IntMv cur_mv = ctx->ref_mv_stack[ref_frame][drl_index].this_mv;
+#else
         assert((1 + drl_index) < MAX_REF_MV_STACK_SIZE);
         IntMv cur_mv = ctx->ref_mv_stack[ref_frame][1 + drl_index].this_mv;
-        nearmv[0]    = cur_mv;
+#endif
+        nearmv[0] = cur_mv;
     }
 
+#if !CONFIG_NEW_INTER_MODES
     ref_mv[0] = nearestmv[0];
     ref_mv[1] = nearestmv[1];
-
+#endif
     if (is_compound) {
         int32_t ref_mv_idx = drl_index;
         // Special case: NEAR_NEWMV and NEW_NEARMV modes use
         // 1 + mbmi->ref_mv_idx (like NEARMV) instead of
         // mbmi->ref_mv_idx (like NEWMV)
+#if !CONFIG_NEW_INTER_MODES
         if (mode == NEAR_NEWMV || mode == NEW_NEARMV)
             ref_mv_idx = 1 + drl_index;
-
+#endif
         if (compound_ref0_mode(mode) == NEWMV)
             ref_mv[0] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].this_mv;
 
@@ -1385,18 +1438,31 @@ void svt_aom_update_mi_map(BlkStruct *blk_ptr, uint32_t blk_org_x, uint32_t blk_
                          (blk_geom->bheight >> MI_SIZE_LOG2),
                          (blk_geom->bwidth >> MI_SIZE_LOG2));
 }
-static INLINE void record_samples(MbModeInfo *mbmi, int *pts, int *pts_inref, int row_offset, int sign_r,
-                                  int col_offset, int sign_c) {
+
+static INLINE void record_samples(MbModeInfo *mbmi,
+#if CONFIG_COMPOUND_WARP_SAMPLES
+                                  int ref,
+#endif
+                                  int *pts, int *pts_inref, int row_offset, int sign_r, int col_offset, int sign_c) {
     uint8_t bw = block_size_wide[mbmi->block_mi.bsize];
     uint8_t bh = block_size_high[mbmi->block_mi.bsize];
     int     x  = col_offset * MI_SIZE + sign_c * AOMMAX(bw, MI_SIZE) / 2 - 1;
     int     y  = row_offset * MI_SIZE + sign_r * AOMMAX(bh, MI_SIZE) / 2 - 1;
 
-    pts[0]       = (x * 8);
-    pts[1]       = (y * 8);
+    pts[0] = (x * 8);
+    pts[1] = (y * 8);
+#if CONFIG_COMPOUND_WARP_SAMPLES
+    pts_inref[0] = (x * 8) + mbmi->block_mi.mv[ref].as_mv.col;
+    pts_inref[1] = (y * 8) + mbmi->block_mi.mv[ref].as_mv.row;
+#else
     pts_inref[0] = (x * 8) + mbmi->block_mi.mv[0].as_mv.col;
     pts_inref[1] = (y * 8) + mbmi->block_mi.mv[0].as_mv.row;
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
 }
+
+#if CONFIG_COMPOUND_WARP_SAMPLES
+int svt_aom_has_second_ref(const MbModeInfo *mbmi);
+#endif
 
 // Note: Samples returned are at 1/8-pel precision
 // Sample are the neighbor block center point's coordinates relative to the
@@ -1404,6 +1470,11 @@ static INLINE void record_samples(MbModeInfo *mbmi, int *pts, int *pts_inref, in
 static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroBlockD *xd, int mi_row, int mi_col,
                             MvReferenceFrame rf0, int *pts, int *pts_inref, int *adjacent_samples,
                             int *top_left_present, int *top_right_present) {
+#if CONFIG_COMPOUND_WARP_SAMPLES
+    (void)adjacent_samples;
+    (void)top_left_present;
+    (void)top_right_present;
+#endif
     int up_available   = xd->up_available;
     int left_available = xd->left_available;
     int i, mi_step = 1, np = 0;
@@ -1427,6 +1498,19 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
             if (col_offset + n4_w > xd->n4_w)
                 do_tr = 0;
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+            for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                if (mbmi->block_mi.ref_frame[ref] == rf0) {
+                    record_samples(mbmi, ref, pts, pts_inref, 0, -1, col_offset, 1);
+                    pts += 2;
+                    pts_inref += 2;
+                    np++;
+                    if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                        return LEAST_SQUARES_SAMPLES_MAX;
+                    }
+                }
+            }
+#else
             if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                 record_samples(mbmi, pts, pts_inref, 0, -1, col_offset, 1);
                 pts += 2;
@@ -1436,6 +1520,7 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
                 if (np >= LEAST_SQUARES_SAMPLES_MAX)
                     return LEAST_SQUARES_SAMPLES_MAX;
             }
+#endif // CONFIG_COMPOUND_WARP_SAMPLES
         } else {
             // Handle "current block width > above block width" case.
             for (i = 0; i < AOMMIN(xd->n4_w, cm->mi_cols - mi_col); i += mi_step) {
@@ -1444,6 +1529,19 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
                 n4_w              = mi_size_wide[mbmi->block_mi.bsize];
                 mi_step           = AOMMIN(xd->n4_w, n4_w);
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+                for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                    if (mbmi->block_mi.ref_frame[ref] == rf0) {
+                        record_samples(mbmi, ref, pts, pts_inref, 0, -1, i, 1);
+                        pts += 2;
+                        pts_inref += 2;
+                        np++;
+                        if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                            return LEAST_SQUARES_SAMPLES_MAX;
+                        }
+                    }
+                }
+#else
                 if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                     record_samples(mbmi, pts, pts_inref, 0, -1, i, 1);
                     pts += 2;
@@ -1453,6 +1551,7 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
                     if (np >= LEAST_SQUARES_SAMPLES_MAX)
                         return LEAST_SQUARES_SAMPLES_MAX;
                 }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
             }
         }
     }
@@ -1469,6 +1568,19 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
             if (row_offset < 0)
                 do_tl = 0;
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+            for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                if (mbmi->block_mi.ref_frame[ref] == rf0) {
+                    record_samples(mbmi, ref, pts, pts_inref, row_offset, 1, 0, -1);
+                    pts += 2;
+                    pts_inref += 2;
+                    np++;
+                    if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                        return LEAST_SQUARES_SAMPLES_MAX;
+                    }
+                }
+            }
+#else
             if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                 record_samples(mbmi, pts, pts_inref, row_offset, 1, 0, -1);
                 pts += 2;
@@ -1478,6 +1590,7 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
                 if (np >= LEAST_SQUARES_SAMPLES_MAX)
                     return LEAST_SQUARES_SAMPLES_MAX;
             }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
         } else {
             // Handle "current block height > above block height" case.
             for (i = 0; i < AOMMIN(xd->n4_h, cm->mi_rows - mi_row); i += mi_step) {
@@ -1486,6 +1599,19 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
                 n4_h              = mi_size_high[mbmi->block_mi.bsize];
                 mi_step           = AOMMIN(xd->n4_h, n4_h);
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+                for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                    if (mbmi->block_mi.ref_frame[ref] == rf0) {
+                        record_samples(mbmi, ref, pts, pts_inref, i, 1, 0, -1);
+                        pts += 2;
+                        pts_inref += 2;
+                        np++;
+                        if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                            return LEAST_SQUARES_SAMPLES_MAX;
+                        }
+                    }
+                }
+#else
                 if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                     record_samples(mbmi, pts, pts_inref, i, 1, 0, -1);
                     pts += 2;
@@ -1495,6 +1621,7 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
                     if (np >= LEAST_SQUARES_SAMPLES_MAX)
                         return LEAST_SQUARES_SAMPLES_MAX;
                 }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
             }
         }
     }
@@ -1505,6 +1632,19 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
         int         mi_col_offset = -1;
         MbModeInfo *mbmi          = &xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride]->mbmi;
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+        for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+            if (mbmi->block_mi.ref_frame[ref] == rf0) {
+                record_samples(mbmi, ref, pts, pts_inref, 0, -1, 0, -1);
+                pts += 2;
+                pts_inref += 2;
+                np++;
+                if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                    return LEAST_SQUARES_SAMPLES_MAX;
+                }
+            }
+        }
+#else
         if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
             record_samples(mbmi, pts, pts_inref, 0, -1, 0, -1);
             pts += 2;
@@ -1514,6 +1654,7 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
             if (np >= LEAST_SQUARES_SAMPLES_MAX)
                 return LEAST_SQUARES_SAMPLES_MAX;
         }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
     }
 
     // Top-right block
@@ -1526,6 +1667,19 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
 
             MbModeInfo *mbmi = &xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride]->mbmi;
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+            for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                if (mbmi->block_mi.ref_frame[ref] == rf0) {
+                    record_samples(mbmi, ref, pts, pts_inref, 0, -1, xd->n4_w, 1);
+                    pts += 2;
+                    pts_inref += 2;
+                    np++;
+                    if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                        return LEAST_SQUARES_SAMPLES_MAX;
+                    }
+                }
+            }
+#else
             if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                 record_samples(mbmi, pts, pts_inref, 0, -1, xd->n4_w, 1);
                 np++;
@@ -1533,6 +1687,7 @@ static int av1_find_samples(const Av1Common *cm, const BlockSize sb_size, MacroB
                 if (np >= LEAST_SQUARES_SAMPLES_MAX)
                     return LEAST_SQUARES_SAMPLES_MAX;
             }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
         }
     }
 
@@ -1574,6 +1729,17 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
             if (col_offset + n4_w > xd->n4_w)
                 do_tr = 0;
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+            for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                if (mbmi->block_mi.ref_frame[ref] == rf[0]) {
+                    np++;
+                    if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                        *num_samples = LEAST_SQUARES_SAMPLES_MAX;
+                        return;
+                    }
+                }
+            }
+#else
             if (mbmi->block_mi.ref_frame[0] == rf[0] && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                 np++;
                 if (np >= LEAST_SQUARES_SAMPLES_MAX) {
@@ -1581,6 +1747,7 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                     return;
                 }
             }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
         } else {
             for (i = 0; i < AOMMIN(xd->n4_w, cm->mi_cols - mi_col); i += mi_step) {
                 int mi_col_offset = i;
@@ -1588,6 +1755,17 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                 n4_w              = mi_size_wide[mbmi->block_mi.bsize];
                 mi_step           = AOMMIN(xd->n4_w, n4_w);
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+                for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                    if (mbmi->block_mi.ref_frame[ref] == rf[0]) {
+                        np++;
+                        if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                            *num_samples = LEAST_SQUARES_SAMPLES_MAX;
+                            return;
+                        }
+                    }
+                }
+#else
                 if (mbmi->block_mi.ref_frame[0] == rf[0] && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                     np++;
                     if (np >= LEAST_SQUARES_SAMPLES_MAX) {
@@ -1595,6 +1773,7 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                         return;
                     }
                 }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
             }
         }
     }
@@ -1607,6 +1786,18 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
             int row_offset = -mi_row % n4_h;
             if (row_offset < 0)
                 do_tl = 0;
+
+#if CONFIG_COMPOUND_WARP_SAMPLES
+            for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                if (mbmi->block_mi.ref_frame[ref] == rf[0]) {
+                    np++;
+                    if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                        *num_samples = LEAST_SQUARES_SAMPLES_MAX;
+                        return;
+                    }
+                }
+            }
+#else
             if (mbmi->block_mi.ref_frame[0] == rf[0] && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                 np++;
                 if (np >= LEAST_SQUARES_SAMPLES_MAX) {
@@ -1614,6 +1805,7 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                     return;
                 }
             }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
         } else {
             for (i = 0; i < AOMMIN(xd->n4_h, cm->mi_rows - mi_row); i += mi_step) {
                 int mi_row_offset = i;
@@ -1621,6 +1813,17 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                 n4_h              = mi_size_high[mbmi->block_mi.bsize];
                 mi_step           = AOMMIN(xd->n4_h, n4_h);
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+                for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                    if (mbmi->block_mi.ref_frame[ref] == rf[0]) {
+                        np++;
+                        if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                            *num_samples = LEAST_SQUARES_SAMPLES_MAX;
+                            return;
+                        }
+                    }
+                }
+#else
                 if (mbmi->block_mi.ref_frame[0] == rf[0] && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                     np++;
                     if (np >= LEAST_SQUARES_SAMPLES_MAX) {
@@ -1628,6 +1831,7 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                         return;
                     }
                 }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
             }
         }
     }
@@ -1636,6 +1840,18 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
         int         mi_row_offset = -1;
         int         mi_col_offset = -1;
         MbModeInfo *mbmi          = &xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride]->mbmi;
+
+#if CONFIG_COMPOUND_WARP_SAMPLES
+        for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+            if (mbmi->block_mi.ref_frame[ref] == rf[0]) {
+                np++;
+                if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                    *num_samples = LEAST_SQUARES_SAMPLES_MAX;
+                    return;
+                }
+            }
+        }
+#else
         if (mbmi->block_mi.ref_frame[0] == rf[0] && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
             np++;
             if (np >= LEAST_SQUARES_SAMPLES_MAX) {
@@ -1643,6 +1859,7 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                 return;
             }
         }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
     }
     if (do_tr && has_top_right(sb_size, xd, mi_row, mi_col, AOMMAX(xd->n4_w, xd->n4_h))) {
         Position trb_pos = {-1, xd->n4_w};
@@ -1651,6 +1868,17 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
             int         mi_col_offset = xd->n4_w;
             MbModeInfo *mbmi          = &xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride]->mbmi;
 
+#if CONFIG_COMPOUND_WARP_SAMPLES
+            for (int ref = 0; ref < 1 + svt_aom_has_second_ref(mbmi); ++ref) {
+                if (mbmi->block_mi.ref_frame[ref] == rf[0]) {
+                    np++;
+                    if (np >= LEAST_SQUARES_SAMPLES_MAX) {
+                        *num_samples = LEAST_SQUARES_SAMPLES_MAX;
+                        return;
+                    }
+                }
+            }
+#else
             if (mbmi->block_mi.ref_frame[0] == rf[0] && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
                 np++;
                 if (np >= LEAST_SQUARES_SAMPLES_MAX) {
@@ -1658,6 +1886,7 @@ void svt_aom_wm_count_samples(BlkStruct *blk_ptr, const BlockSize sb_size, const
                     return;
                 }
             }
+#endif //CONFIG_COMPOUND_WARP_SAMPLES
         }
     }
     *num_samples = np;
