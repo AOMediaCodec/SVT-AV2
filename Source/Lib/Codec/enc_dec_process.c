@@ -3502,10 +3502,13 @@ void *svt_aom_mode_decision_kernel(void *input_ptr) {
                             svt_aom_mode_decision_sb_light_pd1(scs, pcs, ed_ctx->md_ctx, mdc_ptr);
                         else
                             svt_aom_mode_decision_sb(scs, pcs, ed_ctx->md_ctx, mdc_ptr);
-                        // if (/*ppcs->is_ref &&*/ md_ctx->hbd_md == 0 &&
-                        // scs->static_config.encoder_bit_depth > EB_EIGHT_BIT)
-                        //     md_ctx->bypass_encdec = 0;
-                        //  Encode Pass
+                            // if (/*ppcs->is_ref &&*/ md_ctx->hbd_md == 0 &&
+                            // scs->static_config.encoder_bit_depth > EB_EIGHT_BIT)
+                            //     md_ctx->bypass_encdec = 0;
+                            //  Encode Pass
+#if DEBUG_ENC
+                        ed_ctx->md_ctx->bypass_encdec = 0;
+#endif
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             svt_aom_encode_decode(scs, pcs, sb_ptr, sb_index, sb_origin_x, sb_origin_y, ed_ctx);
                         }

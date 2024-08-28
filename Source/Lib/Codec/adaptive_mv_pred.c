@@ -26,8 +26,13 @@ int  svt_av1_get_spatial_seg_prediction(PictureControlSet *pcs, MacroBlockD *xd,
 void svt_av1_update_segmentation_map(PictureControlSet *pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
                                      uint8_t segment_id);
 
+#if CONFIG_SMVP_IMPROVEMENT
+#define MVREF_ROWS 1
+#define MVREF_COLS 3
+#else
 #define MVREF_ROWS 3
 #define MVREF_COLS 3
+#endif
 
 typedef struct position {
     int32_t row;
@@ -57,11 +62,18 @@ static void add_ref_mv_candidate(const ModeInfo *const candidate_mi, const MbMod
                                  const MvReferenceFrame rf[2], uint8_t *refmv_count, uint8_t *ref_match_count,
                                  uint8_t *newmv_count, CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], int32_t len,
                                  IntMv *gm_mv_candidates, const EbWarpedMotionParams *gm_params, int32_t col,
+#if CONFIG_SMVP_IMPROVEMENT
+                                 const AV1_COMMON *cm, int add_more_mvs,
+                                 SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE], uint8_t *single_mv_count,
+                                 CandidateMv *derived_mv_stack, uint8_t *derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
                                  int32_t weight) {
     if (!is_inter_block(&candidate->block_mi))
         return; // for intrabc
     assert(weight % 2 == 0);
-
+    IntMv zero;
+    zero.as_mv.col = 0;
+    zero.as_mv.row = 0;
     if (rf[1] == NONE_FRAME) {
         // single reference frame
         for (int32_t ref = 0; ref < 2; ++ref) {
@@ -87,6 +99,51 @@ static void add_ref_mv_candidate(const ModeInfo *const candidate_mi, const MbMod
                     ++*newmv_count;
                 ++*ref_match_count;
             }
+#if CONFIG_SMVP_IMPROVEMENT
+            else if (add_more_mvs && candidate->block_mi.ref_frame[ref] > INTRA_FRAME &&
+                     cm->child_pcs->scs->seq_header.order_hint_info.enable_order_hint) {
+                const int cur_blk_ref_side  = cm->child_pcs->ref_frame_side[rf[0]];
+                const int cand_blk_ref_side = cm->child_pcs->ref_frame_side[candidate->block_mi.ref_frame[ref]];
+
+                const int same_side = (cur_blk_ref_side > 0 && cand_blk_ref_side > 0) ||
+                    (cur_blk_ref_side == 0 && cand_blk_ref_side == 0);
+
+                if (same_side) {
+                    const int cur_to_ref_dist = cm->child_pcs->ref_frame_relative_dist[rf[0]];
+                    const int cand_to_ref_dist =
+                        cm->child_pcs->ref_frame_relative_dist[candidate->block_mi.ref_frame[ref]];
+
+                    const int   is_gm_block = is_global_mv_block(candidate->block_mi.mode,
+                                                               candidate->block_mi.bsize,
+                                                               gm_params[candidate->block_mi.ref_frame[ref]].wmtype);
+                    const IntMv cand_refmv  = is_gm_block ? gm_mv_candidates[0]
+                         : (candidate->block_mi.ref_frame[1] <= INTRA_FRAME && ref == 1)
+                         ? zero
+                         : get_sub_block_mv(candidate_mi, ref, col);
+
+                    const int allow_hp_mv      = cm->child_pcs->ppcs->frm_hdr.allow_high_precision_mv;
+                    const int force_integer_mv = cm->child_pcs->ppcs->frm_hdr.force_integer_mv;
+
+                    IntMv this_refmv;
+                    get_mv_projection(&this_refmv.as_mv, cand_refmv.as_mv, cur_to_ref_dist, cand_to_ref_dist);
+                    lower_mv_precision(&this_refmv.as_mv, allow_hp_mv, force_integer_mv);
+                    int32_t index;
+                    for (index = 0; index < *derived_mv_count; ++index) {
+                        if (derived_mv_stack[index].this_mv.as_int == this_refmv.as_int) {
+                            derived_mv_stack[index].weight += weight;
+                            break;
+                        }
+                    }
+
+                    // Add a new item to the list.
+                    if (index == *derived_mv_count && *derived_mv_count < MAX_REF_MV_STACK_SIZE) {
+                        derived_mv_stack[index].this_mv = this_refmv;
+                        derived_mv_stack[index].weight  = weight;
+                        ++(*derived_mv_count);
+                    }
+                }
+            }
+#endif // CONFIG_SMVP_IMPROVEMENT
         }
     } else {
         // compound reference frame
@@ -117,6 +174,75 @@ static void add_ref_mv_candidate(const ModeInfo *const candidate_mi, const MbMod
                 ++*newmv_count;
             ++*ref_match_count;
         }
+#if CONFIG_SMVP_IMPROVEMENT
+        else if (add_more_mvs) {
+            // Compound reference frame, but only have one reference frame
+            // is the same as the reference frame of the neighboring block
+            int candidate_ref_idx0 = -1;
+            int candidate_ref_idx1 = -1;
+            if (candidate->block_mi.ref_frame[0] == rf[0] || candidate->block_mi.ref_frame[1] == rf[0]) {
+                candidate_ref_idx0 = 0;
+                candidate_ref_idx1 = 1;
+            } else if (candidate->block_mi.ref_frame[0] == rf[1] || candidate->block_mi.ref_frame[1] == rf[1]) {
+                candidate_ref_idx0 = 1;
+                candidate_ref_idx1 = 0;
+            }
+
+            if (candidate_ref_idx0 != -1 && candidate_ref_idx1 != -1) {
+                IntMv this_refmv[2];
+
+                const int is_gm_block = is_global_mv_block(
+                    candidate->block_mi.mode, candidate->block_mi.bsize, gm_params[rf[candidate_ref_idx0]].wmtype);
+                this_refmv[candidate_ref_idx0] = is_gm_block
+                    ? gm_mv_candidates[candidate_ref_idx0]
+                    : ((candidate->block_mi.ref_frame[1] <= INTRA_FRAME && candidate_ref_idx0 == 1)
+                           ? zero
+                           : get_sub_block_mv(candidate_mi, candidate_ref_idx0, col));
+
+                int cand_idx = 0;
+                for (cand_idx = 0; cand_idx < *single_mv_count; ++cand_idx) {
+                    if (single_mv[cand_idx].ref_frame == rf[candidate_ref_idx1]) {
+                        this_refmv[candidate_ref_idx1].as_int = single_mv[cand_idx].mv.as_int;
+                        break;
+                    }
+                }
+
+                // Add a new item to the list.
+                if (cand_idx < *single_mv_count) {
+                    int32_t index;
+                    for (index = 0; index < *derived_mv_count; ++index) {
+                        if ((derived_mv_stack[index].this_mv.as_int == this_refmv[0].as_int) &&
+                            (derived_mv_stack[index].comp_mv.as_int == this_refmv[1].as_int)) {
+                            derived_mv_stack[index].weight += weight;
+                            break;
+                        }
+                    }
+
+                    // Add a new item to the list.
+                    if (index == *derived_mv_count && *derived_mv_count < MAX_REF_MV_STACK_SIZE) {
+                        derived_mv_stack[index].this_mv = this_refmv[0];
+                        derived_mv_stack[index].comp_mv = this_refmv[1];
+                        derived_mv_stack[index].weight  = weight;
+                        ++(*derived_mv_count);
+                    }
+                }
+
+                // Add the candidate to single MV stack
+                for (cand_idx = 0; cand_idx < *single_mv_count; ++cand_idx) {
+                    if (single_mv[cand_idx].ref_frame == rf[candidate_ref_idx0] &&
+                        (single_mv[cand_idx].mv.as_int == this_refmv[candidate_ref_idx0].as_int)) {
+                        break;
+                    }
+                }
+
+                if (cand_idx == *single_mv_count && *single_mv_count < MAX_REF_MV_STACK_SIZE) {
+                    single_mv[cand_idx].mv.as_int = this_refmv[candidate_ref_idx0].as_int;
+                    single_mv[cand_idx].ref_frame = rf[candidate_ref_idx0];
+                    ++(*single_mv_count);
+                }
+            }
+        }
+#endif // CONFIG_SMVP_IMPROVEMENT
     }
 }
 
@@ -124,7 +250,12 @@ static void scan_row_mbmi(const Av1Common *cm, const MacroBlockD *xd, int32_t mi
                           const MvReferenceFrame rf[2], int32_t row_offset,
                           CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t *refmv_count,
                           uint8_t *ref_match_count, uint8_t *newmv_count, IntMv *gm_mv_candidates,
-                          const EbWarpedMotionParams *gm_params, int32_t max_row_offset, int32_t *processed_rows) {
+                          const EbWarpedMotionParams *gm_params, int32_t max_row_offset,
+#if CONFIG_SMVP_IMPROVEMENT
+                          int add_more_mvs, SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE],
+                          uint8_t *single_mv_count, CandidateMv *derived_mv_stack, uint8_t *derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
+                          int32_t *processed_rows) {
     int32_t end_mi        = AOMMIN(xd->n8_w, cm->mi_cols - mi_col);
     end_mi                = AOMMIN(end_mi, mi_size_wide[BLOCK_64X64]);
     const int32_t n8_w_8  = mi_size_wide[BLOCK_8X8];
@@ -173,6 +304,14 @@ static void scan_row_mbmi(const Av1Common *cm, const MacroBlockD *xd, int32_t mi
                              gm_mv_candidates,
                              gm_params,
                              col_offset + i,
+#if CONFIG_SMVP_IMPROVEMENT
+                             cm,
+                             add_more_mvs,
+                             single_mv,
+                             single_mv_count,
+                             derived_mv_stack,
+                             derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
                              weight);
 
         i += len;
@@ -183,7 +322,12 @@ static void scan_col_mbmi(const Av1Common *cm, const MacroBlockD *xd, int32_t mi
                           const MvReferenceFrame rf[2], int32_t col_offset,
                           CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t *refmv_count,
                           uint8_t *ref_match_count, uint8_t *newmv_count, IntMv *gm_mv_candidates,
-                          const EbWarpedMotionParams *gm_params, int32_t max_col_offset, int32_t *processed_cols) {
+                          const EbWarpedMotionParams *gm_params, int32_t max_col_offset,
+#if CONFIG_SMVP_IMPROVEMENT
+                          int add_more_mvs, SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE],
+                          uint8_t *single_mv_count, CandidateMv *derived_mv_stack, uint8_t *derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
+                          int32_t *processed_cols) {
     int32_t end_mi        = AOMMIN(xd->n8_h, cm->mi_rows - mi_row);
     end_mi                = AOMMIN(end_mi, mi_size_high[BLOCK_64X64]);
     const int32_t n8_h_8  = mi_size_high[BLOCK_8X8];
@@ -231,6 +375,14 @@ static void scan_col_mbmi(const Av1Common *cm, const MacroBlockD *xd, int32_t mi
                              gm_mv_candidates,
                              gm_params,
                              col_offset,
+#if CONFIG_SMVP_IMPROVEMENT
+                             cm,
+                             add_more_mvs,
+                             single_mv,
+                             single_mv_count,
+                             derived_mv_stack,
+                             derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
                              weight);
 
         i += len;
@@ -241,7 +393,13 @@ static void scan_blk_mbmi(const MacroBlockD *xd, const int32_t mi_row, const int
                           const MvReferenceFrame rf[2], int32_t row_offset, int32_t col_offset,
                           CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t *ref_match_count,
                           uint8_t *newmv_count, IntMv *gm_mv_candidates, const EbWarpedMotionParams *gm_params,
-                          uint8_t *refmv_count) {
+                          uint8_t *refmv_count
+#if CONFIG_SMVP_IMPROVEMENT
+                          ,
+                          const Av1Common *cm, int add_more_mvs, SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE],
+                          uint8_t *single_mv_count, CandidateMv *derived_mv_stack, uint8_t *derived_mv_count
+#endif // CONFIG_SMVP_IMPROVEMENT
+) {
     const TileInfo *const tile   = &xd->tile;
     Position              mi_pos = {row_offset, col_offset};
 
@@ -260,6 +418,14 @@ static void scan_blk_mbmi(const MacroBlockD *xd, const int32_t mi_row, const int
                              gm_mv_candidates,
                              gm_params,
                              mi_pos.col,
+#if CONFIG_SMVP_IMPROVEMENT
+                             cm,
+                             add_more_mvs,
+                             single_mv,
+                             single_mv_count,
+                             derived_mv_stack,
+                             derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
                              2);
     }
 }
@@ -561,6 +727,10 @@ void scan_row_col_light(const Av1Common *cm, const MacroBlockD *xd, int32_t mi_r
         }
 
         assert(*refmv_count >= 2);
+        for (int idx = 0; idx < *refmv_count; ++idx) {
+            clamp_mv_ref(&ref_mv_stack[idx].this_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
+            clamp_mv_ref(&ref_mv_stack[idx].comp_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
+        }
     } else {
         // Handle single reference frame extension
 
@@ -638,9 +808,60 @@ void scan_row_col_light(const Av1Common *cm, const MacroBlockD *xd, int32_t mi_r
 
         for (uint8_t idx = *refmv_count; idx < MAX_MV_REF_CANDIDATES; ++idx)
             ref_mv_stack[idx].this_mv.as_int = gm_mv_candidates[0].as_int;
+        // Clamp the final MVs
+        for (uint8_t idx = 0; idx < *refmv_count; ++idx) {
+            clamp_mv_ref(&ref_mv_stack[idx].this_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
+
+            if (rf[1] > NONE_FRAME)
+                clamp_mv_ref(&ref_mv_stack[idx].comp_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
+        }
+    }
+}
+#if CONFIG_SMVP_IMPROVEMENT
+// Fetch MVP candidates from derived SMVP into MVP candidate list
+// when there is no enough MVP candidates.
+static AOM_INLINE void fill_mvp_from_derived_smvp(const MvReferenceFrame rf[2], CandidateMv *ref_mv_stack,
+                                                  uint8_t *refmv_count, CandidateMv *derived_mv_stack,
+                                                  uint8_t derived_mv_count, const int max_ref_mv_count) {
+    int index       = 0;
+    int derived_idx = 0;
+
+    if (rf[1] == NONE_FRAME) {
+        for (derived_idx = 0; derived_idx < derived_mv_count; ++derived_idx) {
+            for (index = 0; index < *refmv_count; ++index) {
+                if (ref_mv_stack[index].this_mv.as_int == derived_mv_stack[derived_idx].this_mv.as_int) {
+                    break;
+                }
+            }
+
+            // Add a new item to the list.
+            if (index == *refmv_count && *refmv_count < max_ref_mv_count) {
+                ref_mv_stack[index].this_mv = derived_mv_stack[derived_idx].this_mv;
+                ref_mv_stack[index].weight  = REF_CAT_LEVEL;
+                ++(*refmv_count);
+            }
+        }
+    } else {
+        for (derived_idx = 0; derived_idx < derived_mv_count; ++derived_idx) {
+            for (index = 0; index < *refmv_count; ++index) {
+                if ((ref_mv_stack[index].this_mv.as_int == derived_mv_stack[derived_idx].this_mv.as_int) &&
+                    (ref_mv_stack[index].comp_mv.as_int == derived_mv_stack[derived_idx].comp_mv.as_int)) {
+                    break;
+                }
+            }
+
+            // Add a new item to the list.
+            if (index == *refmv_count && *refmv_count < max_ref_mv_count) {
+                ref_mv_stack[index].this_mv = derived_mv_stack[derived_idx].this_mv;
+                ref_mv_stack[index].comp_mv = derived_mv_stack[derived_idx].comp_mv;
+                ref_mv_stack[index].weight  = REF_CAT_LEVEL;
+                ++(*refmv_count);
+            }
+        }
     }
 }
 
+#endif
 // Setup the MVP list for one ref frame
 void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroBlockD *xd, MvReferenceFrame ref_frame,
                        uint8_t *refmv_count, CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], IntMv *gm_mv_candidates,
@@ -684,7 +905,12 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
     uint8_t newmv_count     = 0;
 
     //CHKN-------------    ROW-1
-
+#if CONFIG_SMVP_IMPROVEMENT
+    SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE];
+    CandidateMv         derived_mv_stack[MAX_REF_MV_STACK_SIZE];
+    uint8_t             single_mv_count  = 0;
+    uint8_t             derived_mv_count = 0;
+#endif // CONFIG_SMVP_IMPROVEMENT
     // Scan the first above row mode info. row_offset = -1;
     if (ABS(max_row_offset) >= 1)
         scan_row_mbmi(cm,
@@ -700,6 +926,13 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
                       gm_mv_candidates,
                       gm_params,
                       max_row_offset,
+#if CONFIG_SMVP_IMPROVEMENT
+                      1,
+                      single_mv,
+                      &single_mv_count,
+                      derived_mv_stack,
+                      &derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
                       &processed_rows);
 
     //CHKN-------------    COL-1
@@ -718,6 +951,13 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
                       gm_mv_candidates,
                       gm_params,
                       max_col_offset,
+#if CONFIG_SMVP_IMPROVEMENT
+                      1,
+                      single_mv,
+                      &single_mv_count,
+                      derived_mv_stack,
+                      &derived_mv_count,
+#endif // CONFIG_SMVP_IMPROVEMENT
                       &processed_cols);
 
     //CHKN-------------    TOP-RIGHT
@@ -735,7 +975,17 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
                       &newmv_count,
                       gm_mv_candidates,
                       gm_params,
-                      refmv_count);
+                      refmv_count
+#if CONFIG_SMVP_IMPROVEMENT
+                      ,
+                      cm,
+                      1,
+                      single_mv,
+                      &single_mv_count,
+                      derived_mv_stack,
+                      &derived_mv_count
+#endif // CONFIG_SMVP_IMPROVEMENT
+        );
 
     const uint8_t nearest_match = (row_match_count > 0) + (col_match_count > 0);
 
@@ -860,9 +1110,45 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
                   &dummy_newmv_count,
                   gm_mv_candidates,
                   gm_params,
-                  refmv_count);
+                  refmv_count
+#if CONFIG_SMVP_IMPROVEMENT
+                  ,
+                  cm,
+                  0,
+                  single_mv,
+                  &single_mv_count,
+                  derived_mv_stack,
+                  &derived_mv_count
+#endif // CONFIG_SMVP_IMPROVEMENT
+    );
 
     //CHKN-------------    ROW-3  COL-3     ROW-5   COL-5
+#if CONFIG_SMVP_IMPROVEMENT
+    for (int idx = 2; idx <= MVREF_COLS; ++idx) {
+        const int col_offset = -(idx << 1) + 1 + col_adj;
+        if (abs(col_offset) <= abs(max_col_offset) && abs(col_offset) > processed_cols) {
+            scan_col_mbmi(cm,
+                          xd,
+                          mi_row,
+                          mi_col,
+                          rf,
+                          col_offset,
+                          ref_mv_stack,
+                          refmv_count,
+                          &col_match_count,
+                          &dummy_newmv_count,
+                          gm_mv_candidates,
+                          gm_params,
+                          max_col_offset,
+                          0,
+                          single_mv,
+                          &single_mv_count,
+                          derived_mv_stack,
+                          &derived_mv_count,
+                          &processed_cols);
+        }
+    }
+#else
     for (int32_t idx = 2; idx <= MVREF_ROWS; ++idx) {
         const int32_t row_offset = -(idx << 1) + 1 + row_adj;
         const int32_t col_offset = -(idx << 1) + 1 + col_adj;
@@ -899,7 +1185,7 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
                           max_col_offset,
                           &processed_cols);
     }
-
+#endif
     //---------- Mode Context Derivation based on 3 counters -------------
     const uint8_t ref_match_count = (row_match_count > 0) + (col_match_count > 0);
 
@@ -934,12 +1220,30 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
     // Rank the likelihood and assign nearest and near mvs.
     if (*refmv_count > 1)
         sort_mvp_table(ref_mv_stack, refmv_count);
+#if CONFIG_SMVP_IMPROVEMENT
+#if CONFIG_NEW_INTER_MODES
+    const int max_ref_mv_count = AOMMIN(pcs->ppcs->frm_hdr.max_drl_bits + 1, MAX_REF_MV_STACK_SIZE);
+#else
+    const int max_ref_mv_count = AOMMIN(USABLE_REF_MV_STACK_SIZE, MAX_REF_MV_STACK_SIZE);
+#endif
+    if (*refmv_count < max_ref_mv_count && derived_mv_count > 0) {
+        fill_mvp_from_derived_smvp(rf, ref_mv_stack, refmv_count, derived_mv_stack, derived_mv_count, max_ref_mv_count);
+    }
+#endif // CONFIG_SMVP_IMPROVEMENT
 
     //CHKN finish the Tables.  If table is not full, re-scan ROW-1 and COL-1
+
+    // Clamp the final MVs
     if (*refmv_count < MAX_MV_REF_CANDIDATES)
         scan_row_col_light(
             cm, xd, mi_row, mi_col, rf, ref_mv_stack, refmv_count, gm_mv_candidates, max_row_offset, max_col_offset);
 
+    for (uint8_t idx = 0; idx < *refmv_count; ++idx) {
+        clamp_mv_ref(&ref_mv_stack[idx].this_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
+
+        if (rf[1] > NONE_FRAME)
+            clamp_mv_ref(&ref_mv_stack[idx].comp_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
+    }
 #if CONFIG_NEW_INTER_MODES
     if (rf[1] == NONE_FRAME) {
         // If there is extra space in the stack, copy the GLOBALMV vector into it.
@@ -960,14 +1264,6 @@ void setup_ref_mv_list(PictureControlSet *pcs, const Av1Common *cm, const MacroB
         }
     }
 #endif
-
-    // Clamp the final MVs
-    for (uint8_t idx = 0; idx < *refmv_count; ++idx) {
-        clamp_mv_ref(&ref_mv_stack[idx].this_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
-
-        if (rf[1] > NONE_FRAME)
-            clamp_mv_ref(&ref_mv_stack[idx].comp_mv.as_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
-    }
 }
 
 static INLINE int block_center_x(int mi_col, BlockSize bs) {
@@ -1165,6 +1461,10 @@ void svt_aom_generate_av1_mvp_table(ModeDecisionContext *ctx, BlkStruct *blk_ptr
 
         xd->ref_mv_count[ref_frame] = 0;
         memset(ctx->ref_mv_stack[ref_frame], 0, sizeof(CandidateMv) * MAX_REF_MV_STACK_SIZE);
+#if CONFIG_SMVP_IMPROVEMENT
+        memset(xd->single_mv, 0, sizeof(SINGLE_MV_CANDIDATE) * MAX_REF_MV_STACK_SIZE);
+        memset(xd->derived_mv_stack, 0, sizeof(CandidateMv) * MAX_REF_MV_STACK_SIZE);
+#endif
 
         IntMv gm_mv[2];
 

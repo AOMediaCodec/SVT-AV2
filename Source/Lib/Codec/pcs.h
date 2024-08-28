@@ -406,9 +406,15 @@ typedef struct PictureControlSet {
     EbWarpedMotionParams            ref_global_motion[TOTAL_REFS_PER_FRAME];
     struct MdRateEstimationContext *md_rate_est_ctx;
     int8_t                          ref_frame_side[REF_FRAMES];
-    TPL_MV_REF                     *tpl_mvs;
-    uint8_t                         pic_filter_intra_level;
-    TOKENEXTRA                     *tile_tok[64][64];
+#if CONFIG_SMVP_IMPROVEMENT
+    /*!
+     * relative distance between reference 'k' and current frame.
+     */
+    int8_t ref_frame_relative_dist[REF_FRAMES];
+#endif // CONFIG_SMVP_IMPROVEMENT
+    TPL_MV_REF *tpl_mvs;
+    uint8_t     pic_filter_intra_level;
+    TOKENEXTRA *tile_tok[64][64];
     // Put it here for deinit, don't need to go pcs->ppcs->av1_cm which may already be released
     uint16_t tile_row_count;
     uint16_t tile_column_count;

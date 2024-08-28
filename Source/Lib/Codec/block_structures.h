@@ -39,7 +39,7 @@ typedef struct mv32 {
 } MV32;
 
 #define GET_MV_RAWPEL(x) (((x) + 3 + ((x) >= 0)) >> 3)
-#define GET_MV_SUBPEL(x) ((x)*8)
+#define GET_MV_SUBPEL(x) ((x) * 8)
 
 // The motion vector in units of full pixel
 typedef struct fullpel_mv {
@@ -59,7 +59,12 @@ static AOM_INLINE MV get_mv_from_fullmv(const FULLPEL_MV *full_mv) {
     const MV subpel_mv = {(int16_t)GET_MV_SUBPEL(full_mv->row), (int16_t)GET_MV_SUBPEL(full_mv->col)};
     return subpel_mv;
 }
-
+#if CONFIG_SMVP_IMPROVEMENT
+typedef struct single_mv_candidate {
+    IntMv            mv;
+    MvReferenceFrame ref_frame;
+} SINGLE_MV_CANDIDATE;
+#endif // CONFIG_SMVP_IMPROVEMENT
 typedef struct OisMbResults {
     int64_t intra_cost;
     int32_t intra_mode;
