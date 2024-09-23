@@ -260,7 +260,9 @@ typedef struct SeqHeader {
 #if CONFIG_ORIP
     uint8_t enable_orip; // To turn on/off sub-block based ORIP
 #endif
-
+#if CONFIG_OPTFLOW_REFINEMENT
+    uint8_t enable_opfl_refine; // To turn on/off optical flow refinement
+#endif
 } SeqHeader;
 
 typedef struct FrameSize {

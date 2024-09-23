@@ -913,7 +913,12 @@ void svt_aom_update_stats(PictureControlSet *pcs, BlkStruct *blk_ptr, int mi_row
         av1_set_ref_frame(rf, blk_ptr->ref_frame_type);
         const int16_t mode_ctx = svt_aom_mode_context_analyzer(blk_ptr->inter_mode_ctx, rf);
         if (svt_aom_has_second_ref(mbmi)) {
+#if CONFIG_OPTFLOW_REFINEMENT
+            const int comp_mode_idx = opfl_get_comp_idx(mode);
+            update_cdf(fc->inter_compound_mode_cdf[mode_ctx], comp_mode_idx, INTER_COMPOUND_REF_TYPES);
+#else
             update_cdf(fc->inter_compound_mode_cdf[mode_ctx], INTER_COMPOUND_OFFSET(mode), INTER_COMPOUND_MODES);
+#endif
         } else {
             update_inter_mode_stats(fc, mode, mode_ctx);
         }
