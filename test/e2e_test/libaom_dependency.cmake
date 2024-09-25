@@ -17,6 +17,8 @@ set(AOM_LIB
 
 set(PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/0001-cmake-install-files-on-msvc-as-well.patch)
 
+list(APPEND PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/c4334-warning-fix.patch)
+
 # Patch for macOS m1 CPUs
 if(APPLE)
   list(APPEND PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/d6b589faca43bc027ff8b5714b0074450a000861.patch)
