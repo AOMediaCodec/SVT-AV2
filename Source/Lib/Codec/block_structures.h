@@ -138,6 +138,14 @@ typedef struct BlockModeInfoEnc {
     // possible values: 0,1; skip mode_info + coeff. as defined in section 6.10.10 of the av1 text
     uint8_t skip_mode : 1;
     uint8_t use_intrabc : 1; // possible values: 0,1
+#if CONFIG_BVP_IMPROVEMENT
+    /*! \brief Intrabc BV prediction mode. */
+    uint8_t intrabc_mode;
+    /*! \brief Index of ref_bv. */
+    uint8_t intrabc_drl_idx;
+    /*! \brief Which ref_bv to use. */
+    int ref_bv;
+#endif // CONFIG_BVP_IMPROVEMENT
 
     uint8_t segment_id;
 

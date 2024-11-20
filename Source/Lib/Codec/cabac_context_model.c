@@ -710,6 +710,12 @@ static const AomCdfProb default_comp_group_idx_cdfs[COMP_GROUP_IDX_CONTEXTS][CDF
 
 static const AomCdfProb default_intrabc_cdf[CDF_SIZE(2)] = {AOM_CDF2(30531)};
 
+#if CONFIG_BVP_IMPROVEMENT
+static const AomCdfProb default_intrabc_mode_cdf[CDF_SIZE(2)]                               = {AOM_CDF2(16384)};
+static const AomCdfProb default_intrabc_drl_idx_cdf[MAX_REF_BV_STACK_SIZE - 1][CDF_SIZE(2)] = {
+    {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}};
+#endif // CONFIG_BVP_IMPROVEMENT
+
 static const AomCdfProb default_filter_intra_mode_cdf[CDF_SIZE(FILTER_INTRA_MODES)] = {
     AOM_CDF5(8949, 12776, 17211, 29558)};
 
@@ -890,7 +896,10 @@ void svt_aom_init_mode_probs(FRAME_CONTEXT *fc) {
     svt_memcpy(fc->cfl_sign_cdf, default_cfl_sign_cdf, sizeof(default_cfl_sign_cdf));
     svt_memcpy(fc->cfl_alpha_cdf, default_cfl_alpha_cdf, sizeof(default_cfl_alpha_cdf));
     svt_memcpy(fc->intrabc_cdf, default_intrabc_cdf, sizeof(default_intrabc_cdf));
-
+#if CONFIG_BVP_IMPROVEMENT
+    svt_memcpy(fc->intrabc_mode_cdf, default_intrabc_mode_cdf, sizeof(default_intrabc_mode_cdf));
+    svt_memcpy(fc->intrabc_drl_idx_cdf, default_intrabc_drl_idx_cdf, sizeof(default_intrabc_drl_idx_cdf));
+#endif // CONFIG_BVP_IMPROVEMENT
     fc->nmvc = default_nmv_context;
     fc->ndvc = default_nmv_context;
 }

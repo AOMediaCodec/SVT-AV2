@@ -1817,6 +1817,7 @@ void svt_aom_sig_deriv_multi_processes(SequenceControlSet *scs, PictureParentCon
     frm_hdr->allow_global_intrabc = 1;
     frm_hdr->allow_local_intrabc  = 0;
 #endif // CONFIG_IBC_SR_EXT
+    frm_hdr->allow_intrabc = pcs->intraBC_ctrls.enabled;
     // Set palette_level
     if (sc_class1) {
         if (scs->palette_level == DEFAULT) { //auto mode; if not set by cfg

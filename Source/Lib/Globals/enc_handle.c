@@ -4313,7 +4313,6 @@ static void copy_api_from_app(
     scs->block_mean_calc_prec        = BLOCK_MEAN_PREC_SUB;
     scs->palette_level = DEFAULT;
     scs->intra_angle_delta = DEFAULT;
-    scs->intrabc_mode = DEFAULT;
     scs->ten_bit_format = 0;
     scs->speed_control_flag = 0;
 
@@ -4338,6 +4337,9 @@ static void copy_api_from_app(
 #if CONFIG_TIP
     scs->enable_tip                  = DEFAULT;
     scs->enable_tip_hole_fill        = DEFAULT;
+#endif
+#if CONFIG_BVP_IMPROVEMENT
+    scs->intrabc_mode = 0;
 #endif
 
     // Padding Offsets
