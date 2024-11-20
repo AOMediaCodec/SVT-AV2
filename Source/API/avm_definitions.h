@@ -55,6 +55,7 @@
 /// AVM v3.0.0
 
 #define CONFIG_TIP 1 // CWG-C007, only HLS
+#define CONFIG_IBC_SR_EXT 1 // CWG-B081, only HLS
 #define CONFIG_OPTFLOW_REFINEMENT 1 // CWG-B041, only HLS
 
 #endif // AvmDefinitions_h

@@ -3552,6 +3552,15 @@ static void write_uncompressed_header_obu(SequenceControlSet *scs /*Av1Comp *cpi
         assert(av1_superres_unscaled(&(pcs->av1_cm->frm_size)) || !(frm_hdr->allow_intrabc));
         if (frm_hdr->allow_screen_content_tools && av1_superres_unscaled(&(pcs->av1_cm->frm_size)))
             svt_aom_wb_write_bit(wb, frm_hdr->allow_intrabc);
+#if CONFIG_IBC_SR_EXT
+        if (frm_hdr->allow_intrabc) {
+            svt_aom_wb_write_bit(wb, frm_hdr->allow_global_intrabc);
+            if (frm_hdr->allow_global_intrabc) {
+                svt_aom_wb_write_bit(wb, frm_hdr->allow_local_intrabc);
+            }
+        }
+#endif // CONFIG_IBC_SR_EXT
+
         // all eight fbs are refreshed, pick one that will live long enough
         pcs->fb_of_context_type[REGULAR_FRAME] = 0;
     } else {
@@ -3560,6 +3569,14 @@ static void write_uncompressed_header_obu(SequenceControlSet *scs /*Av1Comp *cpi
             assert(av1_superres_unscaled(&(pcs->av1_cm->frm_size)) || !(frm_hdr->allow_intrabc));
             if (frm_hdr->allow_screen_content_tools && av1_superres_unscaled(&(pcs->av1_cm->frm_size)))
                 svt_aom_wb_write_bit(wb, frm_hdr->allow_intrabc);
+#if CONFIG_IBC_SR_EXT
+            if (frm_hdr->allow_intrabc) {
+                svt_aom_wb_write_bit(wb, frm_hdr->allow_global_intrabc);
+                if (frm_hdr->allow_global_intrabc) {
+                    svt_aom_wb_write_bit(wb, frm_hdr->allow_local_intrabc);
+                }
+            }
+#endif // CONFIG_IBC_SR_EXT
         } else if (frm_hdr->frame_type == INTER_FRAME || frame_is_sframe(pcs)) {
             MvReferenceFrame ref_frame;
 
@@ -3600,6 +3617,10 @@ static void write_uncompressed_header_obu(SequenceControlSet *scs /*Av1Comp *cpi
             } else {
                 write_frame_size(pcs, frame_size_override_flag, wb);
             }
+#if CONFIG_IBC_SR_EXT
+            if (frm_hdr->allow_screen_content_tools && av1_superres_unscaled(&(pcs->av1_cm->frm_size)))
+                svt_aom_wb_write_bit(wb, frm_hdr->allow_intrabc);
+#endif // CONFIG_IBC_SR_EXT
 
 #if CONFIG_NEW_INTER_MODES
             aom_wb_write_primitive_quniform(

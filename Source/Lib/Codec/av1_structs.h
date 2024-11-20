@@ -500,7 +500,12 @@ typedef struct FrameHeader {
     /*!< 1: Indicates that intra block copy may be used in this frame.
      *   0: Indicates that intra block copy is not allowed in this frame */
     uint8_t allow_intrabc;
-
+#if CONFIG_IBC_SR_EXT
+    bool allow_global_intrabc; /*!< If true, intra block copy tool may use the
+                               global search range. */
+    bool allow_local_intrabc; /*!< If true, intra block copy tool may use the
+                              local  search range. */
+#endif // CONFIG_IBC_SR_EXT
     /*!< Specifies which reference frames are used by inter frames */
     uint8_t ref_frame_idx[REF_FRAMES];
 
