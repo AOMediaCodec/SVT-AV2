@@ -408,6 +408,10 @@ typedef struct SequenceControlSet {
 #if CONFIG_OPTFLOW_REFINEMENT
     int8_t enable_opfl_refine; // To turn on/off optical flow refinement
 #endif
+#if CONFIG_TIP
+    int8_t enable_tip; // To turn on/off TIP
+    int8_t enable_tip_hole_fill;
+#endif
 } SequenceControlSet;
 typedef struct EbSequenceControlSetInstance {
     EbDctor             dctor;

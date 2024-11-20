@@ -2918,6 +2918,12 @@ static void write_sequence_header_avm(SequenceControlSet *scs, struct AomWriteBi
 #if CONFIG_MRLS
     svt_aom_wb_write_bit(wb, scs->seq_header.enable_mrls);
 #endif
+#if CONFIG_TIP
+    svt_aom_wb_write_literal(wb, scs->seq_header.enable_tip, 2);
+    if (scs->seq_header.enable_tip) {
+        svt_aom_wb_write_bit(wb, scs->seq_header.enable_tip_hole_fill);
+    }
+#endif // CONFIG_TIP
 #if CONFIG_CCSO
     svt_aom_wb_write_bit(wb, scs->seq_header.enable_ccso);
 #endif
