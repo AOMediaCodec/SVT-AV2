@@ -59,4 +59,6 @@
 #define CONFIG_BVP_IMPROVEMENT 1 // CWG-C025, only HLS
 #define CONFIG_OPTFLOW_REFINEMENT 1 // CWG-B041, only HLS
 
+#define CONFIG_INDEP_PALETTE_PARSING 1 // CWG-C005
+
 #endif // AvmDefinitions_h
