@@ -33,6 +33,10 @@ typedef uint16_t AomCdfProb;
 typedef struct {
     AomCdfProb *color_map_cdf;
     uint8_t     token;
+#if CONFIG_NEW_COLOR_MAP_CODING
+    AomCdfProb *identity_row_cdf;
+    uint8_t     identity_row_flag;
+#endif
 } TOKENEXTRA;
 
 #define CDF_SIZE(x) ((x) + 1)
@@ -640,10 +644,19 @@ typedef enum MvSubpelPrecision {
 #endif
 // clang-format on
 // Number of possible contexts for a color index.
+#if CONFIG_NEW_COLOR_MAP_CODING
+// As can be seen from av1_get_palette_color_index_context(), the possible
+// contexts are (2,0,0), (2,2,1), (3,2,0), (4,1,0), (5,0,0) pluss one
+// extra case for the first element of an identity row. These are mapped to
+// a value from 0 to 5 using 'palette_color_index_context_lookup' table.
+#define PALETTE_COLOR_INDEX_CONTEXTS 6
+#define PALETTE_ROW_FLAG_CONTEXTS 3
+#else
 // As can be seen from av1_get_palette_color_index_context(), the possible
 // contexts are (2,0,0), (2,2,1), (3,2,0), (4,1,0), (5,0,0). These are mapped to
 // a value from 0 to 4 using 'svt_aom_palette_color_index_context_lookup' table.
 #define PALETTE_COLOR_INDEX_CONTEXTS 5
+#endif
 
 // Palette Y mode context for a block is determined by number of neighboring
 // blocks (top and/or left) using a palette for Y plane. So, possible Y mode'
@@ -723,6 +736,10 @@ typedef struct FrameContexts {
     AomCdfProb obmc_cdf[BlockSizeS_ALL][CDF_SIZE(2)];
     AomCdfProb palette_y_size_cdf[PALATTE_BSIZE_CTXS][CDF_SIZE(PALETTE_SIZES)];
     AomCdfProb palette_uv_size_cdf[PALATTE_BSIZE_CTXS][CDF_SIZE(PALETTE_SIZES)];
+#if CONFIG_NEW_COLOR_MAP_CODING
+    AomCdfProb identity_row_cdf_y[PALETTE_ROW_FLAG_CONTEXTS][CDF_SIZE(2)];
+    AomCdfProb identity_row_cdf_uv[PALETTE_ROW_FLAG_CONTEXTS][CDF_SIZE(2)];
+#endif
     AomCdfProb palette_y_color_index_cdf[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)];
     AomCdfProb palette_uv_color_index_cdf[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)];
     AomCdfProb palette_y_mode_cdf[PALATTE_BSIZE_CTXS][PALETTE_Y_MODE_CONTEXTS][CDF_SIZE(2)];
@@ -846,8 +863,12 @@ static INLINE void partition_gather_vert_alike(AomCdfProb *out, const AomCdfProb
 // onyxc_int.h
 
 /**********************************************************************************************************************/
-int svt_aom_get_palette_color_index_context_optimized(const uint8_t *color_map, int stride, int r, int c,
-                                                      int *color_idx);
+int svt_aom_get_palette_color_index_context_optimized(const uint8_t *color_map, int stride, int r, int c, int *color_idx
+#if CONFIG_NEW_COLOR_MAP_CODING
+                                                      ,
+                                                      int row_flag, int prev_row_flag
+#endif
+);
 /**********************************************************************************************************************/
 /**********************************************************************************************************************/
 

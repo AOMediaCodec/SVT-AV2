@@ -453,12 +453,13 @@ void search_palette_luma(PictureControlSet *pcs, ModeDecisionContext *ctx, Palet
     }
 }
 
-/* clang-format off */
- typedef AomCdfProb(*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS]
-     [CDF_SIZE(PALETTE_COLORS)];
- typedef const int(*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS]
-     [PALETTE_COLORS];
-/* clang-format on */
+typedef AomCdfProb (*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)];
+typedef const int (*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][PALETTE_COLORS];
+
+#if CONFIG_NEW_COLOR_MAP_CODING
+typedef AomCdfProb (*IdentityRowCdf)[CDF_SIZE(2)];
+typedef const int (*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][2];
+#endif
 
 typedef struct {
     int       rows;
@@ -468,12 +469,21 @@ typedef struct {
     uint8_t  *color_map;
     MapCdf    map_cdf;
     ColorCost color_cost;
+#if CONFIG_NEW_COLOR_MAP_CODING
+    IdentityRowCdf  identity_row_cdf;
+    IdentityRowCost identity_row_cost;
+#endif
 } Av1ColorMapParam;
 static void get_palette_params(FRAME_CONTEXT *frame_context, EcBlkStruct *blk_ptr, int plane, BlockSize bsize,
                                Av1ColorMapParam *params) {
     const MacroBlockD *const xd = blk_ptr->av1xd;
     params->color_map           = blk_ptr->palette_info->color_idx_map;
-    params->map_cdf    = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
+    params->map_cdf = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
+
+#if CONFIG_NEW_COLOR_MAP_CODING
+    params->identity_row_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
+#endif
+
     params->color_cost = NULL;
     params->n_colors   = blk_ptr->palette_size[plane];
     svt_aom_get_block_dimensions(bsize, plane, xd, &params->plane_width, NULL, &params->rows, &params->cols);
@@ -494,8 +504,12 @@ static void get_palette_params_rate(ModeDecisionCandidate *cand, MdRateEstimatio
     const MacroBlockD *const xd = blk_ptr->av1xd;
     params->color_map           = palette_info->color_idx_map;
     params->map_cdf             = NULL;
-    params->color_cost          = plane ? NULL : (ColorCost)&rate_table->palette_ycolor_fac_bitss;
-    params->n_colors            = cand->palette_size[plane];
+#if CONFIG_NEW_COLOR_MAP_CODING
+    params->identity_row_cost = plane ? (IdentityRowCost)&rate_table->palette_uv_row_flag_cost
+                                      : (IdentityRowCost)&rate_table->palette_y_row_flag_cost;
+#endif
+    params->color_cost = plane ? NULL : (ColorCost)&rate_table->palette_ycolor_fac_bitss;
+    params->n_colors   = cand->palette_size[plane];
 
     svt_aom_get_block_dimensions(bsize, plane, xd, &params->plane_width, NULL, &params->rows, &params->cols);
 }
@@ -510,6 +524,77 @@ static void get_color_map_params_rate(ModeDecisionCandidate *cand, MdRateEstimat
     }
 }
 
+#if CONFIG_NEW_COLOR_MAP_CODING
+static int cost_and_tokenize_map(Av1ColorMapParam *param, TOKENEXTRA **t, int plane, int calc_rate,
+                                 int allow_update_cdf, MapCdf map_pb_cdf, IdentityRowCdf identity_row_pb_cdf) {
+    const uint8_t *const color_map         = param->color_map;
+    MapCdf               map_cdf           = param->map_cdf;
+    ColorCost            color_cost        = param->color_cost;
+    IdentityRowCdf       identity_row_cdf  = param->identity_row_cdf;
+    IdentityRowCost      identity_row_cost = param->identity_row_cost;
+    const int            plane_block_width = param->plane_width;
+    const int            rows              = param->rows;
+    const int            cols              = param->cols;
+    const int            n                 = param->n_colors;
+    const int            palette_size_idx  = n - PALETTE_MIN_SIZE;
+    int                  this_rate         = 0;
+
+    (void)plane;
+    int prev_identity_row_flag = 0;
+    for (int y = 0; y < rows; y++) {
+        int identity_row_flag = 1;
+        for (int x = 1; x < cols; x++) {
+            if (color_map[y * plane_block_width + x - 1] != color_map[y * plane_block_width + x])
+                identity_row_flag = 0;
+        }
+        const int ctx = y == 0 ? 2 : prev_identity_row_flag;
+        for (int x = 0; x < cols; x++) {
+            if (x == 0 && y == 0) {
+                if (!calc_rate) {
+                    (*t)->token             = param->color_map[0];
+                    (*t)->color_map_cdf     = NULL;
+                    (*t)->identity_row_flag = identity_row_flag;
+                    (*t)->identity_row_cdf  = identity_row_pb_cdf[ctx];
+                    (*t)++;
+                    if (allow_update_cdf) {
+                        update_cdf(identity_row_cdf[ctx], identity_row_flag, 2);
+                    }
+                }
+            } else {
+                int       color_new_idx;
+                const int color_ctx = svt_aom_get_palette_color_index_context_optimized(
+                    color_map, plane_block_width, y, x, &color_new_idx, identity_row_flag, prev_identity_row_flag);
+                assert(color_new_idx >= 0 && color_new_idx < n);
+                if (calc_rate) {
+                    if (x == 0) {
+                        this_rate += (*identity_row_cost)[ctx][identity_row_flag];
+                    }
+                    if (!identity_row_flag || x == 0) {
+                        this_rate += (*color_cost)[palette_size_idx][color_ctx][color_new_idx];
+                    }
+                } else {
+                    (*t)->token             = color_new_idx;
+                    (*t)->color_map_cdf     = map_pb_cdf[palette_size_idx][color_ctx];
+                    (*t)->identity_row_flag = identity_row_flag;
+                    (*t)->identity_row_cdf  = identity_row_pb_cdf[ctx];
+                    if (!identity_row_flag || x == 0)
+                        (*t)++;
+                    if (allow_update_cdf) {
+                        if (!identity_row_flag || x == 0)
+                            update_cdf(map_cdf[palette_size_idx][color_ctx], color_new_idx, n);
+                        if (x == 0)
+                            update_cdf(identity_row_cdf[ctx], identity_row_flag, 2);
+                    }
+                }
+            }
+        }
+        prev_identity_row_flag = identity_row_flag;
+    }
+    if (calc_rate)
+        return this_rate;
+    return 0;
+}
+#else
 static int cost_and_tokenize_map(Av1ColorMapParam *param, TOKENEXTRA **t, int plane, int calc_rate,
                                  int allow_update_cdf, MapCdf map_pb_cdf) {
     const uint8_t *const color_map         = param->color_map;
@@ -551,17 +636,25 @@ static int cost_and_tokenize_map(Av1ColorMapParam *param, TOKENEXTRA **t, int pl
     }
     return this_rate;
 }
+#endif
+
 void svt_av1_tokenize_color_map(FRAME_CONTEXT *frame_context, EcBlkStruct *blk_ptr, int plane, TOKENEXTRA **t,
                                 BlockSize bsize, TxSize tx_size, COLOR_MAP_TYPE type, int allow_update_cdf) {
     assert(plane == 0 || plane == 1);
     Av1ColorMapParam color_map_params;
     get_color_map_params(frame_context, blk_ptr, plane, bsize, tx_size, type, &color_map_params);
+#if CONFIG_NEW_COLOR_MAP_CODING
+    MapCdf map_pb_cdf = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
+    IdentityRowCdf eq_row_pb_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
+    cost_and_tokenize_map(&color_map_params, t, plane, 0, allow_update_cdf, map_pb_cdf, eq_row_pb_cdf);
+#else
     // The first color index does not use context or entropy.
     (*t)->token         = color_map_params.color_map[0];
     (*t)->color_map_cdf = NULL;
     ++(*t);
     MapCdf map_pb_cdf = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
     cost_and_tokenize_map(&color_map_params, t, plane, 0, allow_update_cdf, map_pb_cdf);
+#endif
 }
 int svt_av1_cost_color_map(ModeDecisionCandidate *cand, MdRateEstimationContext *rate_table, BlkStruct *blk_ptr,
                            int plane, BlockSize bsize, COLOR_MAP_TYPE type) {
@@ -569,5 +662,10 @@ int svt_av1_cost_color_map(ModeDecisionCandidate *cand, MdRateEstimationContext 
     Av1ColorMapParam color_map_params;
     get_color_map_params_rate(cand, rate_table, blk_ptr, plane, bsize, type, &color_map_params);
     MapCdf map_pb_cdf = NULL;
+#if CONFIG_NEW_COLOR_MAP_CODING
+    IdentityRowCdf eq_row_pb_cdf = NULL;
+    return cost_and_tokenize_map(&color_map_params, NULL, plane, 1, 0, map_pb_cdf, eq_row_pb_cdf);
+#else
     return cost_and_tokenize_map(&color_map_params, NULL, plane, 1, 0, map_pb_cdf);
+#endif
 }

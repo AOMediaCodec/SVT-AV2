@@ -150,6 +150,14 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext *md_rate_est_ctx, Bool
                     md_rate_est_ctx->palette_uv_color_fac_bits[i][j], fc->palette_uv_color_index_cdf[i][j], NULL);
             }
         }
+#if CONFIG_NEW_COLOR_MAP_CODING
+        for (i = 0; i < PALETTE_ROW_FLAG_CONTEXTS; ++i) {
+            svt_aom_get_syntax_rate_from_cdf(
+                md_rate_est_ctx->palette_y_row_flag_cost[i], fc->identity_row_cdf_y[i], NULL);
+            svt_aom_get_syntax_rate_from_cdf(
+                md_rate_est_ctx->palette_uv_row_flag_cost[i], fc->identity_row_cdf_uv[i], NULL);
+        }
+#endif
     }
     int32_t sign_fac_bits[CFL_JOINT_SIGNS];
     svt_aom_get_syntax_rate_from_cdf(sign_fac_bits, fc->cfl_sign_cdf, NULL);

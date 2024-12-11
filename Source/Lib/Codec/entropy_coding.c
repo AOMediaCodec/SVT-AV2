@@ -4408,6 +4408,26 @@ static AOM_INLINE void write_palette_colors_y(const MacroBlockD *const xd, const
     assert(n_in_cache + n_out_cache == n);
     delta_encode_palette_colors(out_cache_colors, n_out_cache, bit_depth, 1, w);
 }
+
+#if CONFIG_NEW_COLOR_MAP_CODING
+static inline void pack_map_tokens(AomWriter *w, const TOKENEXTRA **tp, int n, int cols, int rows) {
+    const TOKENEXTRA *p = *tp;
+    for (int y = 0; y < rows; y++) {
+        int identity_row_flag = p->identity_row_flag;
+        aom_write_symbol(w, identity_row_flag, p->identity_row_cdf, 2);
+        for (int x = 0; x < cols; x++) {
+            if (y == 0 && x == 0) {
+                write_uniform(w, n, p->token);
+            } else if (!identity_row_flag || x == 0) {
+                aom_write_symbol(w, p->token, p->color_map_cdf, n);
+            }
+            if (!identity_row_flag || x == 0)
+                p++;
+        }
+    }
+    *tp = p;
+}
+#else
 static inline void pack_map_tokens(AomWriter *w, const TOKENEXTRA **tp, int n, int num) {
     const TOKENEXTRA *p = *tp;
     write_uniform(w, n, p->token); // The first color index.
@@ -4419,6 +4439,7 @@ static inline void pack_map_tokens(AomWriter *w, const TOKENEXTRA **tp, int n, i
     }
     *tp = p;
 }
+#endif
 
 static void write_palette_mode_info(PictureParentControlSet *ppcs, FRAME_CONTEXT *ec_ctx, MbModeInfo *mbmi,
                                     EcBlkStruct *blk_ptr, BlockSize bsize, int mi_row, int mi_col, AomWriter *w) {
@@ -5120,8 +5141,12 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
                         assert(svt_aom_allow_palette(pcs->ppcs->frm_hdr.allow_screen_content_tools, blk_geom->bsize));
                         int rows, cols;
                         svt_aom_get_block_dimensions(blk_geom->bsize, plane, blk_ptr->av1xd, NULL, NULL, &rows, &cols);
+#if CONFIG_NEW_COLOR_MAP_CODING
+                        pack_map_tokens(ec_writer, (const TOKENEXTRA **)(&ec_ctx->tok), palette_size_plane, cols, rows);
+#else
                         pack_map_tokens(
                             ec_writer, (const TOKENEXTRA **)(&ec_ctx->tok), palette_size_plane, rows * cols);
+#endif
                         // advance the pointer
                         ec_ctx->tok = tok;
                     }
@@ -5449,8 +5474,12 @@ static EbErrorType write_modes_b(PictureControlSet *pcs, EntropyCodingContext *e
                         assert(svt_aom_allow_palette(pcs->ppcs->frm_hdr.allow_screen_content_tools, blk_geom->bsize));
                         int rows, cols;
                         svt_aom_get_block_dimensions(blk_geom->bsize, plane, blk_ptr->av1xd, NULL, NULL, &rows, &cols);
+#if CONFIG_NEW_COLOR_MAP_CODING
+                        pack_map_tokens(ec_writer, (const TOKENEXTRA **)(&ec_ctx->tok), palette_size_plane, cols, rows);
+#else
                         pack_map_tokens(
                             ec_writer, (const TOKENEXTRA **)(&ec_ctx->tok), palette_size_plane, rows * cols);
+#endif
                         // advance the pointer
                         ec_ctx->tok = tok;
                     }
