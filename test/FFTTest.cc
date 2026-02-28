@@ -21,15 +21,17 @@
  *
  ******************************************************************************/
 
-#include <math.h>
-#include <stdint.h>
-#include <stdlib.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <ios>
 #include <sstream>
+#include <vector>
 
 #include "gtest/gtest.h"
 #include "random.h"
 #include "util.h"
-#include "utility.h"
 #include "aom_dsp_rtcd.h"
 
 using svt_av2_test_tool::SVTRandom;
@@ -50,17 +52,16 @@ namespace {
  * The difference should be smaller than the max_error.
  *
  * Test cases:
- * - FFT/FFT2DTest.run_fft_accuracy_check
- * - FFT/FFT2DTest.run_fft_ifft_check
+ * - FFT/FFT2DTest.RunFFTAccuracyCheck
+ * - FFT/FFT2DTest.RunFFTIFCheck
+ * - IFFT/IFFT2DTest.RunIFFTAccuracyCheck
  */
 
-static float max_error = 0.00001f;
+static constexpr float max_error = 0.00001f;
 
-static const std::string print_data(const float *data, const int width,
-                                    const int height) {
-    std::string print_str;
-    std::stringstream ss(print_str);
-    ss << "test data dump:\n";
+static const std::string print_data(const std::vector<float> &data,
+                                    const int width, const int height) {
+    std::stringstream ss("test data dump:\n");
     for (int j = 0; j < height; j++) {
         for (int i = 0; i < width; i++)
             ss << data[j * width + i] << ",\t";
@@ -69,9 +70,8 @@ static const std::string print_data(const float *data, const int width,
     return ss.str();
 }
 
-typedef void (*FFTFloatFcn)(const float *, float *, float *);
-typedef void (*IFFTFloatFcn)(const float *, float *, float *);
-
+using FFTFloatFcn = std::function<void(const float *, float *, float *)>;
+using IFFTFloatFcn = std::function<void(const float *, float *, float *)>;
 using FFT2DTestParam = std::tuple<FFTFloatFcn, FFTFloatFcn, IFFTFloatFcn, int>;
 using IFFT2DTestParam = std::tuple<IFFTFloatFcn, IFFTFloatFcn, int>;
 
@@ -85,98 +85,73 @@ class FFT2DTest : public ::testing::TestWithParam<FFT2DTestParam> {
     }
 
     void SetUp() override {
-        input_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(input_, 0, txfm_size_ * txfm_size_ * sizeof(float));
-        temp_tst_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(temp_tst_, 0, txfm_size_ * txfm_size_ * sizeof(float));
-        temp_ref_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(temp_ref_, 0, txfm_size_ * txfm_size_ * sizeof(float));
-        output_tst_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, 2 * txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(output_tst_, 0, 2 * txfm_size_ * txfm_size_ * sizeof(float));
-        output_ref_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, 2 * txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(output_ref_, 0, 2 * txfm_size_ * txfm_size_ * sizeof(float));
-    }
-
-    void TearDown() override {
-        svt_aom_free(input_);
-        svt_aom_free(temp_tst_);
-        svt_aom_free(temp_ref_);
-        svt_aom_free(output_tst_);
-        svt_aom_free(output_ref_);
-    }
-
-    void run_fft_accuracy_check() {
-        SVTRandom rnd(0.0f, 1.0f);
-        const int test_times = 5000;
-        for (int i = 0; i < test_times; ++i) {
-            // prepare random test data
-            int data_size = txfm_size_ * txfm_size_;
-            for (int j = 0; j < data_size; ++j)
-                input_[j] = rnd.random_float();
-
-            // calculate in reference FFT function
-            ref_fcn_(input_, temp_ref_, output_ref_);
-            // calculate in test FFT function
-            tst_fcn_(input_, temp_tst_, output_tst_);
-
-            // compare for the results
-            for (int j = 0; j < data_size * 2; ++j) {
-                ASSERT_FLOAT_EQ(output_tst_[j], output_ref_[j])
-                    << "txfm_size_: " << txfm_size_ << "[" << j << "]"
-                    << " failed at test #" << i << "\n"
-                    << print_data(input_, txfm_size_, txfm_size_);
-            }
-        }
-    }
-
-    void run_fft_ifft_check() {
-        SVTRandom rnd(0.0f, 1.0f);
-        const int test_times = 5000;
-        for (int i = 0; i < test_times; ++i) {
-            // prepare random test data
-            int data_size = txfm_size_ * txfm_size_;
-            for (int j = 0; j < data_size; ++j)
-                input_[j] = rnd.random_float();
-
-            // calculate in test FFT function
-            tst_fcn_(input_, temp_tst_, output_tst_);
-            // calculate result in inverse FFT function
-            verify_fcn_(output_tst_, temp_ref_, output_ref_);
-
-            // compare for the results
-            for (int j = 0; j < data_size; ++j) {
-                float verify = output_ref_[j] / data_size;
-                ASSERT_LE(fabs(input_[j] - verify), max_error)
-                    << "txfm_size_: " << txfm_size_ << " failed at test #" << i
-                    << "\n"
-                    << print_data(input_, txfm_size_, txfm_size_);
-            }
-        }
+        input_.assign(txfm_size_ * txfm_size_, 0.0f);
+        temp_tst_.assign(txfm_size_ * txfm_size_, 0.0f);
+        temp_ref_.assign(txfm_size_ * txfm_size_, 0.0f);
+        output_tst_.assign(2 * txfm_size_ * txfm_size_, 0.0f);
+        output_ref_.assign(2 * txfm_size_ * txfm_size_, 0.0f);
     }
 
   protected:
-    FFTFloatFcn tst_fcn_;     /**< pointer of FFT test function */
-    FFTFloatFcn ref_fcn_;     /**< pointer of FFT reference function */
-    IFFTFloatFcn verify_fcn_; /**< pointer of iFFT verify function */
-    int txfm_size_;           /**< transform size, max transform is DCT64 */
-    float *input_;            /**< FFT input data buffer */
-    float *temp_tst_;         /**< temp buffer for FFT/iFFT test function */
-    float *temp_ref_;         /**< temp buffer for FFT/iFFT test function */
-    float *output_tst_;       /**< output buffer for FFT test function */
-    float *output_ref_; /**< output buufer for FFT/iFFT reference function*/
+    FFTFloatFcn tst_fcn_;         /**< pointer of FFT test function */
+    FFTFloatFcn ref_fcn_;         /**< pointer of FFT reference function */
+    IFFTFloatFcn verify_fcn_;     /**< pointer of iFFT verify function */
+    int txfm_size_;               /**< transform size, max transform is DCT64 */
+    std::vector<float> input_;    /**< FFT input data buffer */
+    std::vector<float> temp_tst_; /**< temp buffer for FFT/iFFT test function */
+    std::vector<float> temp_ref_; /**< temp buffer for FFT/iFFT test function */
+    std::vector<float> output_tst_; /**< output buffer for FFT test function */
+    std::vector<float>
+        output_ref_; /**< output buufer for FFT/iFFT reference function*/
 };
 
-TEST_P(FFT2DTest, run_fft_accuracy_check) {
-    run_fft_accuracy_check();
+TEST_P(FFT2DTest, RunFFTAccuracyCheck) {
+    SVTRandom rnd(0.0f, 1.0f);
+    const int test_times = 5000;
+    for (int i = 0; i < test_times; ++i) {
+        // prepare random test data
+        const int data_size = txfm_size_ * txfm_size_;
+        std::generate_n(
+            input_.begin(), data_size, [&rnd]() { return rnd.random_float(); });
+
+        // calculate in reference FFT function
+        ref_fcn_(input_.data(), temp_ref_.data(), output_ref_.data());
+        // calculate in test FFT function
+        tst_fcn_(input_.data(), temp_tst_.data(), output_tst_.data());
+
+        // compare for the results
+        for (int j = 0; j < data_size * 2; ++j) {
+            ASSERT_FLOAT_EQ(output_tst_[j], output_ref_[j])
+                << "txfm_size_: " << txfm_size_ << "[" << j << "]"
+                << " failed at test #" << i << "\n"
+                << print_data(input_, txfm_size_, txfm_size_);
+        }
+    }
 }
 
-TEST_P(FFT2DTest, run_fft_ifft_check) {
-    run_fft_ifft_check();
+TEST_P(FFT2DTest, RunFFTIFCheck) {
+    SVTRandom rnd(0.0f, 1.0f);
+    constexpr int test_times = 5000;
+    for (int i = 0; i < test_times; ++i) {
+        // prepare random test data
+        const int data_size = txfm_size_ * txfm_size_;
+        std::generate_n(
+            input_.begin(), data_size, [&rnd]() { return rnd.random_float(); });
+
+        // calculate in test FFT function
+        tst_fcn_(input_.data(), temp_tst_.data(), output_tst_.data());
+        // calculate result in inverse FFT function
+        verify_fcn_(output_tst_.data(), temp_ref_.data(), output_ref_.data());
+
+        // compare for the results
+        for (int j = 0; j < data_size; ++j) {
+            float verify = output_ref_[j] / data_size;
+            ASSERT_LE(std::abs(input_[j] - verify), max_error)
+                << "txfm_size_: " << txfm_size_ << " failed at test #" << i
+                << "\n"
+                << print_data(input_, txfm_size_, txfm_size_);
+        }
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -212,68 +187,48 @@ class IFFT2DTest : public ::testing::TestWithParam<IFFT2DTestParam> {
     }
 
     void SetUp() override {
-        input_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, 2 * txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(input_, 0, 2 * txfm_size_ * txfm_size_ * sizeof(float));
-        temp_tst_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(temp_tst_, 0, txfm_size_ * txfm_size_ * sizeof(float));
-        temp_ref_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(temp_ref_, 0, txfm_size_ * txfm_size_ * sizeof(float));
-        output_tst_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(output_tst_, 0, txfm_size_ * txfm_size_ * sizeof(float));
-        output_ref_ = reinterpret_cast<float *>(
-            svt_aom_memalign(32, txfm_size_ * txfm_size_ * sizeof(float)));
-        memset(output_ref_, 0, txfm_size_ * txfm_size_ * sizeof(float));
-    }
-
-    void TearDown() override {
-        svt_aom_free(input_);
-        svt_aom_free(temp_tst_);
-        svt_aom_free(temp_ref_);
-        svt_aom_free(output_tst_);
-        svt_aom_free(output_ref_);
-    }
-
-    void run_ifft_accuracy_check() {
-        SVTRandom rnd(0.0f, 1.0f);
-        const int test_times = 5000;
-        for (int i = 0; i < test_times; ++i) {
-            // prepare random test data
-            int data_size = txfm_size_ * txfm_size_;
-            for (int j = 0; j < data_size * 2; ++j)
-                input_[j] = rnd.random_float();
-
-            // calculate in reference FFT function
-            ref_fcn_(input_, temp_ref_, output_ref_);
-            // calculate in test FFT function
-            tst_fcn_(input_, temp_tst_, output_tst_);
-
-            // compare for the results
-            for (int j = 0; j < data_size; ++j) {
-                ASSERT_FLOAT_EQ(output_tst_[j], output_ref_[j])
-                    << "txfm_size_: " << txfm_size_ << "[" << j << "]"
-                    << " failed at test #" << i << "\n"
-                    << print_data(input_, txfm_size_, txfm_size_);
-            }
-        }
+        input_.assign(2 * txfm_size_ * txfm_size_, 0.0f);
+        temp_tst_.assign(txfm_size_ * txfm_size_, 0.0f);
+        temp_ref_.assign(txfm_size_ * txfm_size_, 0.0f);
+        output_tst_.assign(txfm_size_ * txfm_size_, 0.0f);
+        output_ref_.assign(txfm_size_ * txfm_size_, 0.0f);
     }
 
   protected:
-    IFFTFloatFcn tst_fcn_; /**< pointer of IFFT test function */
-    IFFTFloatFcn ref_fcn_; /**< pointer of IFFT reference function */
-    int txfm_size_;        /**< transform size, max transform is DCT64 */
-    float *input_;         /**< IFFT input data buffer */
-    float *temp_tst_;      /**< temp buffer for IFFT test function */
-    float *temp_ref_;      /**< temp buffer for IFFT test function */
-    float *output_tst_;    /**< output buffer for IFFT test function */
-    float *output_ref_;    /**< output buufer for IFFT reference function*/
+    IFFTFloatFcn tst_fcn_;        /**< pointer of IFFT test function */
+    IFFTFloatFcn ref_fcn_;        /**< pointer of IFFT reference function */
+    int txfm_size_;               /**< transform size, max transform is DCT64 */
+    std::vector<float> input_;    /**< IFFT input data buffer */
+    std::vector<float> temp_tst_; /**< temp buffer for IFFT test function */
+    std::vector<float> temp_ref_; /**< temp buffer for IFFT test function */
+    std::vector<float> output_tst_; /**< output buffer for IFFT test function */
+    std::vector<float>
+        output_ref_; /**< output buufer for IFFT reference function*/
 };
 
-TEST_P(IFFT2DTest, run_ifft_accuracy_check) {
-    run_ifft_accuracy_check();
+TEST_P(IFFT2DTest, RunIFFTAccuracyCheck) {
+    SVTRandom rnd(0.0f, 1.0f);
+    const int test_times = 5000;
+    for (int i = 0; i < test_times; ++i) {
+        // prepare random test data
+        const int data_size = txfm_size_ * txfm_size_;
+        std::generate_n(input_.begin(), data_size * 2, [&rnd]() {
+            return rnd.random_float();
+        });
+
+        // calculate in reference FFT function
+        ref_fcn_(input_.data(), temp_ref_.data(), output_ref_.data());
+        // calculate in test FFT function
+        tst_fcn_(input_.data(), temp_tst_.data(), output_tst_.data());
+
+        // compare for the results
+        for (int j = 0; j < data_size; ++j) {
+            ASSERT_FLOAT_EQ(output_tst_[j], output_ref_[j])
+                << "txfm_size_: " << txfm_size_ << "[" << j << "]"
+                << " failed at test #" << i << "\n"
+                << print_data(input_, txfm_size_, txfm_size_);
+        }
+    };
 }
 
 INSTANTIATE_TEST_SUITE_P(
