@@ -14,10 +14,9 @@ include("${SVT_AV2_E2E_ROOT}/test_data_util.cmake")
 # cmake-format: off
 if(NOT SVT_AV2_E2E_ROOT
     OR NOT SVT_AV2_TEST_FILE
-    OR NOT AVT_AV1_TEST_CHECKSUM)
+    OR NOT SVT_AV2_TEST_CHECKSUM)
     message(FATAL_ERROR
-        "SVT_AV2_E2E_ROOT, SVT_AV2_TEST_FILE and AVT_AV1_TEST_CHECKSUM must be
-        defined.")
+        "SVT_AV2_E2E_ROOT, SVT_AV2_TEST_FILE and SVT_AV2_TEST_CHECKSUM must be defined.")
 endif()
 # cmake-format: on
 
@@ -41,7 +40,7 @@ endif()
 expand_test_file_paths("SVT_AV2_TEST_FILE" "${SVT_AV2_STORE_PATH}" "filepath")
 expand_test_file_paths("SVT_AV2_TEST_FILE" "${SVT_AV2_TEST_DATA_URL}" "url")
 
-check_file("${filepath}" "${AVT_AV1_TEST_CHECKSUM}" "needs_download")
+check_file("${filepath}" "${SVT_AV2_TEST_CHECKSUM}" "needs_download")
 if(needs_download)
-    download_test_file("${url}" "${AVT_AV1_TEST_CHECKSUM}" "${filepath}")
+    download_test_file("${url}" "${SVT_AV2_TEST_CHECKSUM}" "${filepath}")
 endif()
