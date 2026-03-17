@@ -489,7 +489,11 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     }
 }
 
+#if CONFIG_REMOVE_DIST_WTD_COMP
+static COMPOUND_TYPE to_av1_compound_lut[] = { COMPOUND_AVERAGE, COMPOUND_DIFFWTD, COMPOUND_WEDGE };
+#else
 static COMPOUND_TYPE to_av1_compound_lut[] = {COMPOUND_AVERAGE, COMPOUND_DISTWTD, COMPOUND_DIFFWTD, COMPOUND_WEDGE};
+#endif
 
 static void determine_compound_mode(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
                                     MD_COMP_TYPE cur_type) {
@@ -498,21 +502,29 @@ static void determine_compound_mode(PictureControlSet* pcs, ModeDecisionContext*
     switch (cur_type) {
     case MD_COMP_AVG:
         block_mi->comp_group_idx = 0;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         block_mi->compound_idx   = 1;
+#endif
         break;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     case MD_COMP_DIST:
         block_mi->comp_group_idx = 0;
         block_mi->compound_idx   = 0;
         break;
+#endif
     case MD_COMP_DIFF0:
         block_mi->comp_group_idx            = 1;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         block_mi->compound_idx              = 1;
+#endif
         block_mi->interinter_comp.mask_type = 55;
         svt_aom_search_compound_diff_wedge(pcs, ctx, cand);
         break;
     case MD_COMP_WEDGE:
         block_mi->comp_group_idx = 1;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         block_mi->compound_idx   = 1;
+#endif
         svt_aom_search_compound_diff_wedge(pcs, ctx, cand);
         break;
     default:
@@ -1055,9 +1067,15 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
 
     // Get allowable compound types based on settings and block size
     MD_COMP_TYPE tot_comp_types = get_tot_comp_types_bsize(ctx->inter_comp_ctrls.tot_comp_types, ctx->blk_geom->bsize);
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    if (tot_comp_types == (MD_COMP_AVG + 1)) {
+        return;
+    }
+#else
     if (tot_comp_types == MD_COMP_DIST) {
         return;
     }
+#endif
 
     // Distortion-based ref pruning for compound types
     const uint8_t ref_idx_0  = get_ref_frame_idx(avg_cand->block_mi.ref_frame[0]);
@@ -1083,7 +1101,11 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
     }
     // If compound modes are to be tested for this block, generate the buffers that will be used in the DIFF/WEDGE search.
     // Even if DIFF/WEDGE are not used, still call the function because it is needed for pred0_to_pred1_mult to work.
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    if (tot_comp_types > MD_COMP_AVG) {
+#else
     if (tot_comp_types > MD_COMP_DIST) {
+#endif
         if (svt_aom_calc_pred_masked_compound(pcs, ctx, avg_cand)) {
             return;
         }
@@ -1091,10 +1113,14 @@ static void inj_comp_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uin
 
     // The candidate count to be used to track number of inj cands, and the index of fast_cand_array for new candidates
     uint32_t cand_count = *total_cand_count;
+#if CONFIG_REMOVE_DIST_WTD_COMP
+    for (MD_COMP_TYPE cur_type = MD_COMP_DIFF0; cur_type < tot_comp_types; cur_type++) {
+#else
     for (MD_COMP_TYPE cur_type = MD_COMP_DIST; cur_type < tot_comp_types; cur_type++) {
         if (ctx->inter_comp_ctrls.no_sym_dist && cur_type == MD_COMP_DIST && ref_idx_0 == 0 && ref_idx_1 == 0) {
             continue;
         }
+#endif
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_count];
         svt_memcpy(cand, &ctx->fast_cand_array[avg_cand_idx], sizeof(ModeDecisionCandidate));
         cand->skip_mode_allowed = false;
@@ -1444,7 +1470,9 @@ static void inject_mvp_candidates_ii_light_pd1(PictureControlSet* pcs, ModeDecis
             cand->block_mi.ref_frame[0]         = rf[0];
             cand->block_mi.ref_frame[1]         = rf[1];
             cand->block_mi.comp_group_idx       = 0;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
             cand->block_mi.compound_idx         = 1;
+#endif
             cand->block_mi.interinter_comp.type = COMPOUND_AVERAGE;
 
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
@@ -1477,7 +1505,9 @@ static void inject_mvp_candidates_ii_light_pd1(PictureControlSet* pcs, ModeDecis
                     cand->block_mi.ref_frame[0]         = rf[0];
                     cand->block_mi.ref_frame[1]         = rf[1];
                     cand->block_mi.comp_group_idx       = 0;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                     cand->block_mi.compound_idx         = 1;
+#endif
                     cand->block_mi.interinter_comp.type = COMPOUND_AVERAGE;
 
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
@@ -2492,7 +2522,9 @@ static void inject_new_candidates_light_pd1(PictureControlSet* pcs, ModeDecision
                     cand->pred_mv[0].as_int             = best_pred_mv[0].as_int;
                     cand->pred_mv[1].as_int             = best_pred_mv[1].as_int;
                     cand->block_mi.comp_group_idx       = 0;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
                     cand->block_mi.compound_idx         = 1;
+#endif
                     cand->block_mi.interinter_comp.type = COMPOUND_AVERAGE;
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
@@ -3725,9 +3757,15 @@ void svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, ModeDe
     // Set INTER mode signals
     if (is_inter_mode(cand->block_mi.mode)) {
         blk_ptr->drl_index = cand->drl_index;
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        assert(IMPLIES(
+            is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
+            blk_ptr->block_mi.comp_group_idx == 0));
+#else
         assert(IMPLIES(
             is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
             (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
+#endif
 
         // Set MVs
         blk_ptr->predmv[0].as_int = cand->pred_mv[0].as_int;
@@ -3923,9 +3961,15 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used
     if (is_inter_block(&blk_ptr->block_mi)) {
         blk_ptr->drl_index = cand->drl_index;
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        assert(IMPLIES(
+            is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
+            blk_ptr->block_mi.comp_group_idx == 0));
+#else
         assert(IMPLIES(
             is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
             (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
+#endif
 
         blk_ptr->palette_size[0] = blk_ptr->palette_size[1] = 0;
         // Set MVs

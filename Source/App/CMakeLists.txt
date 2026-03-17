@@ -15,6 +15,7 @@
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/)
 
 set(all_files
+    ../API/avm_definitions.h
     ../API/EbConfigMacros.h
     ../API/EbDebugMacros.h
     ../API/EbSvtAv1.h

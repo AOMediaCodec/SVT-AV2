@@ -2567,7 +2567,11 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
 
     switch (inter_comp_mode) {
     case 0: //OFF (AVG only)
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        inter_comp_ctrls->tot_comp_types      = (MD_COMP_AVG + 1);
+#else
         inter_comp_ctrls->tot_comp_types      = MD_COMP_DIST;
+#endif
         inter_comp_ctrls->do_nearest_nearest  = 0;
         inter_comp_ctrls->do_near_near        = 0;
         inter_comp_ctrls->do_me               = 0;
@@ -2590,7 +2594,9 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->use_rate            = 1;
         inter_comp_ctrls->pred0_to_pred1_mult = 0;
         inter_comp_ctrls->max_mv_length       = 0;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         inter_comp_ctrls->no_sym_dist         = 0;
+#endif
         break;
     case 2:
         inter_comp_ctrls->tot_comp_types      = MD_COMP_TYPES;
@@ -2606,7 +2612,9 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->use_rate            = 0;
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         inter_comp_ctrls->no_sym_dist         = 0;
+#endif
         break;
     case 3:
         inter_comp_ctrls->tot_comp_types      = MD_COMP_TYPES;
@@ -2622,7 +2630,9 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->use_rate            = 0;
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         inter_comp_ctrls->no_sym_dist         = 1;
+#endif
         break;
     case 4:
         inter_comp_ctrls->tot_comp_types      = MD_COMP_TYPES;
@@ -2638,7 +2648,9 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->use_rate            = 0;
         inter_comp_ctrls->pred0_to_pred1_mult = 4;
         inter_comp_ctrls->max_mv_length       = 32;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         inter_comp_ctrls->no_sym_dist         = 1;
+#endif
         break;
     default:
         assert(0);
@@ -2766,7 +2778,12 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     scs->seq_header.filter_intra_level = is_filter_intra_used ? 1 : 0;
 
     if (get_inter_compound_level(enc_mode)) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+        scs->seq_header.order_hint_info.enable_jnt_comp = 0; //DISTANCE
+#else
+
         scs->seq_header.order_hint_info.enable_jnt_comp = 1; //DISTANCE
+#endif
         scs->seq_header.enable_masked_compound          = 1; //DIFF+WEDGE
     } else {
         scs->seq_header.order_hint_info.enable_jnt_comp = 0;

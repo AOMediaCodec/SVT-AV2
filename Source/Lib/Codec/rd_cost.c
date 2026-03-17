@@ -799,8 +799,12 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
     }
     return ref_rate_bits;
 }
-
+#if CONFIG_REMOVE_DIST_WTD_COMP
+int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
+    int fwd_frame_index, const MacroBlockD* xd);
+#else
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
+#endif
 int is_any_masked_compound_used(BlockSize bsize);
 
 static INLINE uint32_t get_compound_mode_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -819,7 +823,16 @@ static INLINE uint32_t get_compound_mode_rate(PictureControlSet* pcs, ModeDecisi
         const int masked_compound_used = is_any_masked_compound_used(bsize) && scs->seq_header.enable_masked_compound;
 
         if (masked_compound_used) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+            const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(pcs->ppcs,
+                pcs->ppcs->cur_order_hint,
+                pcs->ppcs->ref_order_hint[rf[0] - 1],
+
+                pcs->ppcs->ref_order_hint[rf[1] - 1],
+                blk_ptr->av1xd);
+#else
             const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(blk_ptr->av1xd);
+#endif
             comp_rate =
                 ctx->md_rate_est_ctx->comp_group_idx_fac_bits[ctx_comp_group_idx][cand->block_mi.comp_group_idx];
         } else {
@@ -827,6 +840,9 @@ static INLINE uint32_t get_compound_mode_rate(PictureControlSet* pcs, ModeDecisi
         }
 
         if (cand->block_mi.comp_group_idx == 0) {
+#if CONFIG_REMOVE_DIST_WTD_COMP
+            assert(cand->block_mi.interinter_comp.type == COMPOUND_AVERAGE);
+#else
             if (cand->block_mi.compound_idx) {
                 assert(cand->block_mi.interinter_comp.type == COMPOUND_AVERAGE);
             }
@@ -841,6 +857,7 @@ static INLINE uint32_t get_compound_mode_rate(PictureControlSet* pcs, ModeDecisi
             } else {
                 assert(cand->block_mi.compound_idx == 1);
             }
+#endif
         } else {
             assert(pcs->ppcs->frm_hdr.reference_mode != SINGLE_REFERENCE &&
                    is_inter_compound_mode(cand->block_mi.mode));

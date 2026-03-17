@@ -80,9 +80,11 @@ typedef struct BlockModeInfo {
     uint8_t use_wedge_interintra : 1;
     /*! \brief Indicates if masked compound is used(1) or not (0). */
     uint8_t comp_group_idx : 1;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     /*!< 0 indicates that a distance based weighted scheme should be used for blending.
      *   1 indicates that the averaging scheme should be used for blending.*/
     uint8_t compound_idx : 1;
+#endif
     // possible values: 0,1; skip coeff only. as defined in section 6.10.11 of the av1 text
     uint8_t skip : 1;
 

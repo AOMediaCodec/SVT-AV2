@@ -106,8 +106,10 @@ typedef struct InterCompCtrls {
     bool skip_on_ref_info;
     // if true, use rate @ compound params derivation
     bool use_rate;
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     // no distance for symteric refs
     bool no_sym_dist;
+#endif
 } InterCompCtrls;
 
 typedef struct InterIntraCompCtrls {

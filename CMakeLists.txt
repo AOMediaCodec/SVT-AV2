@@ -31,6 +31,14 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(WARNING "32-bit is not supported")
 endif()
 
+option(ENABLE_AVM "Enable AVM Coding Tools" ON)
+if (ENABLE_AVM)
+  message(STATUS "AVM coding tools - Enabled")
+  add_definitions(-DENABLE_AVM)
+else()
+  message(STATUS "AVM coding tools - Disabled")
+endif()
+
 include(CheckCSourceCompiles)
 
 check_c_source_compiles("

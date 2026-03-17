@@ -280,7 +280,7 @@ int svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order
     diff = (diff & (m - 1)) - (diff & m);
     return diff;
 }
-
+#if !CONFIG_REMOVE_DIST_WTD_COMP
 static const int quant_dist_weight[4][2]          = {{2, 3}, {2, 5}, {2, 7}, {1, MAX_FRAME_DISTANCE}};
 static const int quant_dist_lookup_table[2][4][2] = {
     {{9, 7}, {11, 5}, {12, 4}, {13, 3}},
@@ -325,6 +325,7 @@ void svt_av1_dist_wtd_comp_weight_assign(SeqHeader* seq_header, int cur_frame_in
     *fwd_offset = quant_dist_lookup_table[order_idx][i][order];
     *bck_offset = quant_dist_lookup_table[order_idx][i][1 - order];
 }
+#endif
 
 void svt_av1_convolve_2d_sr_c(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                               int32_t h, const InterpFilterParams* filter_params_x,

@@ -3210,7 +3210,9 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
     uint8_t* src_ptr;
     uint8_t* src_ptr_2b = NULL;
 
+#if CONFIG_REMOVE_DIST_WTD_COMP
     int32_t fwd_offset = 0, bck_offset = 0, use_dist_wtd_comp_avg = 0;
+#endif
 
     const uint8_t bwidth      = block_size_wide[bsize];
     const uint8_t bheight     = block_size_high[bsize];
@@ -3234,6 +3236,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
                                               pcs->ppcs->enhanced_pic->height);
     }
 
+#if !CONFIG_REMOVE_DIST_WTD_COMP
     // Get compound info; computed once at beginning as the data is the same for luma/chroma
     if (is_compound) {
         svt_av1_dist_wtd_comp_weight_assign(&pcs->ppcs->scs->seq_header,
@@ -3247,6 +3250,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
                                             &use_dist_wtd_comp_avg,
                                             is_compound);
     }
+#endif
 
     // Perform luma prediction
     if (component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) {

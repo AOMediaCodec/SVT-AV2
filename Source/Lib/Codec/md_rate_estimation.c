@@ -333,9 +333,11 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
         for (i = BLOCK_8X8; i < BLOCK_SIZES_ALL; i++) {
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->motion_mode_fac_bits1[i], fc->obmc_cdf[i], NULL);
         }
+#if !CONFIG_REMOVE_DIST_WTD_COMP
         for (i = 0; i < COMP_INDEX_CONTEXTS; ++i) {
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->comp_idx_fac_bits[i], fc->compound_index_cdf[i], NULL);
         }
+#endif
         for (i = 0; i < COMP_GROUP_IDX_CONTEXTS; ++i) {
             svt_aom_get_syntax_rate_from_cdf(
                 md_rate_est_ctx->comp_group_idx_fac_bits[i], fc->comp_group_idx_cdf[i], NULL);
@@ -618,7 +620,12 @@ int         svt_aom_is_interintra_allowed_bsize(const BlockSize bsize);
 int         svt_aom_is_interintra_allowed_mode(const PredictionMode mode);
 int         svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]);
 int         svt_aom_is_interintra_allowed(const MbModeInfo* mbmi);
+#if CONFIG_REMOVE_DIST_WTD_COMP
+int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
+    int fwd_frame_index, const MacroBlockD* xd);
+#else
 int         svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
+#endif
 
 int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type);
 
@@ -957,9 +964,35 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
                 const int masked_compound_used = is_any_masked_compound_used(bsize) &&
                     pcs->ppcs->scs->seq_header.enable_masked_compound;
                 if (masked_compound_used) {
+
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                    const int comp_group_idx_ctx = svt_aom_get_comp_group_idx_context_enc(
+                        pcs->ppcs,
+                        pcs->ppcs->cur_order_hint, // cur_frame_index,
+                        pcs->ppcs->ref_order_hint[mbmi->block_mi.ref_frame[0] - 1], // bck_frame_index,
+                        pcs->ppcs->ref_order_hint[mbmi->block_mi.ref_frame[1] - 1], // fwd_frame_index,
+                        xd);
+#else
                     const int comp_group_idx_ctx = svt_aom_get_comp_group_idx_context_enc(xd);
+#endif
                     update_cdf(fc->comp_group_idx_cdf[comp_group_idx_ctx], mbmi->block_mi.comp_group_idx, 2);
                 }
+#if CONFIG_REMOVE_DIST_WTD_COMP
+                // If using masked compound, update rates
+                if (mbmi->block_mi.comp_group_idx) {
+                    assert(masked_compound_used);
+                    if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
+                        update_cdf(fc->compound_type_cdf[bsize],
+                            blk_ptr->block_mi.interinter_comp.type - COMPOUND_WEDGE,
+                            MASKED_COMPOUND_TYPES);
+                    }
+                    if (blk_ptr->block_mi.interinter_comp.type == COMPOUND_WEDGE) {
+                        if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
+                            update_cdf(fc->wedge_idx_cdf[bsize], blk_ptr->block_mi.interinter_comp.wedge_index, 16);
+                        }
+                    }
+                }
+#else
                 if (mbmi->block_mi.comp_group_idx == 0) {
                     const int comp_index_ctx = svt_aom_get_comp_index_context_enc(
                         pcs->ppcs,
@@ -981,6 +1014,7 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
                         }
                     }
                 }
+#endif
             }
         }
     }
