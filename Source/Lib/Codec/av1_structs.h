@@ -264,6 +264,22 @@ typedef struct SeqHeader {
     /*!< Specifies whether film grain parameters are present in the coded video sequence*/
     uint8_t film_grain_params_present;
 
+    /*!< AVM related seuquence level flags defined here*/
+#if CONFIG_SDP
+    uint8_t enable_sdp; // enables/disables semi-decoupled partitioning
+#endif
+#if CONFIG_IST
+    uint8_t enable_ist; // enables/disables intra secondary transform
+#endif
+#if CONFIG_MRLS
+    uint8_t enable_mrls; // enables/disables multiple reference line selection
+#endif
+#if CONFIG_CCSO
+    uint8_t enable_ccso; // To turn on/off CCSO
+#endif
+#if CONFIG_ORIP
+    uint8_t enable_orip; // To turn on/off sub-block based ORIP
+#endif
 } SeqHeader;
 
 typedef struct FrameSize {

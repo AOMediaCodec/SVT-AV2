@@ -308,6 +308,21 @@ typedef struct SequenceControlSet {
     bool use_flat_ipp;
     // If true, enables fast anti-alias aware screen detection
     bool fast_aa_aware_screen_detection_mode;
+#if CONFIG_SDP
+    int8_t enable_sdp; // enables/disables semi-decoupled partitioning
+#endif
+#if CONFIG_IST
+    int8_t enable_ist; // enables/disables intra secondary transform
+#endif
+#if CONFIG_MRLS
+    int8_t enable_mrls; // enables/disables multiple reference line selection
+#endif
+#if CONFIG_CCSO
+    int8_t enable_ccso; // To turn on/off CCSO
+#endif
+#if CONFIG_ORIP
+    int8_t enable_orip; // To turn on/off sub-block based ORIP
+#endif
 } SequenceControlSet;
 
 typedef struct EbSequenceControlSetInstance {

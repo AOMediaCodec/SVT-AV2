@@ -2834,6 +2834,48 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     }
 
     scs->seq_header.enable_warped_motion = 1;
+
+#if CONFIG_SDP
+    if (scs->enable_sdp == DEFAULT) {
+        scs->seq_header.enable_sdp = 0;
+    }
+    else {
+        scs->seq_header.enable_sdp = (uint8_t)scs->enable_sdp;
+    }
+#endif
+#if CONFIG_IST
+    if (scs->enable_ist == DEFAULT) {
+        scs->seq_header.enable_ist = 0;
+    }
+    else {
+        scs->seq_header.enable_ist = (uint8_t)scs->enable_ist;
+    }
+#endif
+#if CONFIG_MRLS
+    if (scs->enable_mrls == DEFAULT) {
+        scs->seq_header.enable_mrls = 0;
+    }
+    else {
+        scs->seq_header.enable_mrls = (uint8_t)scs->enable_mrls;
+    }
+#endif
+#if CONFIG_CCSO
+    if (scs->enable_ccso == DEFAULT) {
+        scs->seq_header.enable_ccso = 0;
+    }
+    else {
+        scs->seq_header.enable_ccso = (uint8_t)scs->enable_ccso;
+    }
+#endif
+#if CONFIG_ORIP
+    if (scs->enable_orip == DEFAULT) {
+        scs->seq_header.enable_orip = 0;
+    }
+    else {
+        scs->seq_header.enable_orip = (uint8_t)scs->enable_orip;
+    }
+#endif
+
 }
 
 /*

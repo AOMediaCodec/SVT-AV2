@@ -4057,6 +4057,23 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     scs->pic_based_rate_est   = false;
     scs->block_mean_calc_prec = BLOCK_MEAN_PREC_SUB;
     scs->speed_control_flag   = 0;
+
+#if CONFIG_SDP
+    scs->enable_sdp = DEFAULT;
+#endif
+#if CONFIG_IST
+    scs->enable_ist = DEFAULT;
+#endif
+#if CONFIG_MRLS
+    scs->enable_mrls = DEFAULT;
+#endif
+#if CONFIG_CCSO
+    scs->enable_ccso = DEFAULT;
+#endif
+#if CONFIG_ORIP
+    scs->enable_orip = DEFAULT;
+#endif
+
     // Padding Offsets
     scs->b64_size                          = 64;
     scs->static_config.intra_period_length = config_struct->intra_period_length;

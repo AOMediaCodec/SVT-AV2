@@ -26,6 +26,14 @@
                                       // fwd_offset, bwd_offset, use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
 #define CONFIG_REMOVE_DUAL_FILTER 1   // TODO: Remove enable_dual_filter in seq_header (incl. looping in IFS search)
 
+/// AVM v2.0.0
+#define ADD_AVM_SEQ_HDR 1 // Add function to write the AVM sequence header
+#define CONFIG_SDP 1 // CWG-B006, only HLS
+#define CONFIG_IST 1 // CWG-B016, only HLS
+#define CONFIG_MRLS 1 // CWG-B030, only HLS
+#define CONFIG_CCSO 1 // CWG-B022, only HLS
+#define CONFIG_ORIP 1 // CWG-B019, only HLS
+
 #endif
 
 #endif // AvmDefinitions_h
