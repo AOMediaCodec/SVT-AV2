@@ -50,6 +50,13 @@ typedef union Mv {
 
 #pragma pack(pop)
 
+#if CONFIG_SMVP_IMPROVEMENT
+typedef struct single_mv_candidate {
+    Mv               mv;
+    MvReferenceFrame ref_frame;
+} SINGLE_MV_CANDIDATE;
+#endif
+
 typedef struct CandidateMv {
     Mv      this_mv;
     Mv      comp_mv;

@@ -523,8 +523,13 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
 
         ref_buf[ref_idx]        = buf;
         ref_order_hint[ref_idx] = order_hint;
-
+#if CONFIG_SMVP_IMPROVEMENT
+        const int relative_dist = get_relative_dist(order_hint_info, order_hint, cur_order_hint);
+        pcs->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
+        if (relative_dist > 0) {
+#else
         if (get_relative_dist(order_hint_info, order_hint, cur_order_hint) > 0) {
+#endif
             pcs->ref_frame_side[ref_frame] = 1;
         } else if (order_hint == cur_order_hint) {
             pcs->ref_frame_side[ref_frame] = -1;
@@ -576,6 +581,37 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         motion_field_projection(cm, pcs, LAST2_FRAME, 2);
     }
 }
+
+#if CONFIG_SMVP_IMPROVEMENT
+static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
+    const OrderHintInfo* const order_hint_info = &pcs->ppcs->scs->seq_header.order_hint_info;
+
+    memset(pcs->ref_frame_side, 0, sizeof(pcs->ref_frame_side));
+    if (!order_hint_info->enable_order_hint)
+        return;
+
+    const int cur_order_hint = pcs->ppcs->cur_order_hint;
+
+    for (int ref_frame = LAST_FRAME; ref_frame <= ALTREF_FRAME; ref_frame++) {
+        int     order_hint = 0;
+        uint8_t list_idx0, ref_idx_l0;
+        list_idx0 = get_list_idx(ref_frame);
+        ref_idx_l0 = get_ref_frame_idx(ref_frame);
+        EbReferenceObject* buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+
+        if (buf != NULL)
+            order_hint = buf->order_hint;
+        const int relative_dist = get_relative_dist(order_hint_info, order_hint, cur_order_hint);
+        if (relative_dist > 0) {
+            pcs->ref_frame_side[ref_frame] = 1;
+        }
+        else if (order_hint == cur_order_hint) {
+            pcs->ref_frame_side[ref_frame] = -1;
+        }
+        pcs->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
+    }
+}
+#endif // CONFIG_SMVP_IMPROVEMENT
 
 EbErrorType svt_av1_hash_table_create(HashTable* p_hash_table);
 int32_t     svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
@@ -947,9 +983,19 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
         }
 
+#if CONFIG_SMVP_IMPROVEMENT
+        if (pcs->slice_type != I_SLICE) {
+            if (scs->mfmv_enabled) {
+                av1_setup_motion_field(pcs->ppcs->av1_cm, pcs);
+            } else {
+                av1_setup_ref_frame_sides(pcs);
+            }
+        }
+#else
         if (pcs->slice_type != I_SLICE && scs->mfmv_enabled) {
             av1_setup_motion_field(pcs->ppcs->av1_cm, pcs);
         }
+#endif
 
         pcs->intra_coded_area = 0;
         pcs->skip_coded_area  = 0;

@@ -1297,6 +1297,9 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 
 /* Segment Feature Masks */
 #define MAX_MV_REF_CANDIDATES 2
+#if CONFIG_SMVP_IMPROVEMENT
+#define USABLE_REF_MV_STACK_SIZE 4
+#endif
 
 #define MAX_REF_MV_STACK_SIZE 8
 #define REF_CAT_LEVEL 640
