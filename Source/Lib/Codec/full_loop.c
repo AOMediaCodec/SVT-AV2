@@ -1475,8 +1475,12 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     qparam.tx_size   = txsize;
     qparam.qmatrix   = q_matrix;
     qparam.iqmatrix  = iq_matrix;
-
+#if CONFIG_NEW_INTER_MODES
+    // TODO: what about intrabc
+    bool is_inter = is_inter_mode(pred_mode);
+#else
     bool is_inter = (pred_mode >= NEARESTMV);
+#endif
     bool perform_rdoq;
 
     // If rdoq_level is specified in the command line instruction, set perform_rdoq accordingly.

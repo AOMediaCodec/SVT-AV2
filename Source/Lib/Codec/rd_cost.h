@@ -81,12 +81,31 @@ static INLINE int32_t av1_is_interp_needed_md(BlockModeInfo* block_mi, PictureCo
 
     return 1;
 }
+#if CONFIG_NEW_INTER_MODES
+// Note mode_ctx is the same context used to decode mode information
+static INLINE int16_t av1_drl_ctx(int16_t mode_ctx) {
+    const int16_t newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
+    assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
+    const int16_t zeromv_ctx = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
+    const int16_t ctx = GLOBALMV_MODE_CONTEXTS * newmv_ctx + zeromv_ctx;
+    assert(ctx < DRL_MODE_CONTEXTS);
+    return ctx;
+}
 
+// See write_drl_idx for a description of how this works.
+// With CONFIG_NEW_INTER_MODES, this computes the bit cost
+// of writing the full 4-value DRL index instead of the
+// 3-value index that was used for NEARMV before.  This will
+// also guarantee a DRL cost of zero if the mode does not need
+// a DRL index.
+int get_drl_cost(MdRateEstimationContext* r, int max_drl_bits, PredictionMode mode, uint8_t drl_idx, int16_t mode_ctx);
+#else
 static INLINE uint8_t av1_drl_ctx(const CandidateMv* ref_mv_stack, int32_t ref_idx) {
     return ref_mv_stack[ref_idx].weight >= REF_CAT_LEVEL   ? ref_mv_stack[ref_idx + 1].weight >= REF_CAT_LEVEL ? 0 : 1
         : ref_mv_stack[ref_idx + 1].weight < REF_CAT_LEVEL ? 2
                                                            : 0;
 }
+#endif
 
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class);

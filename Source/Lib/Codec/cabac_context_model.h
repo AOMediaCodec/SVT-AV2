@@ -620,8 +620,13 @@ typedef enum MvSubpelPrecision {
 
 #define TX_SIZE_CONTEXTS 3
 
+#if CONFIG_NEW_INTER_MODES
+#define INTER_OFFSET(mode) ((mode) - NEARMV)
+#define INTER_COMPOUND_OFFSET(mode) (uint8_t)((mode) - NEAR_NEARMV)
+#else
 #define INTER_OFFSET(mode) ((mode) - NEARESTMV)
 #define INTER_COMPOUND_OFFSET(mode) (uint8_t)((mode) - NEAREST_NEARESTMV)
+#endif
 
 // Number of possible contexts for a color index.
 // As can be seen from av1_get_palette_color_index_context(), the possible
@@ -682,10 +687,15 @@ typedef struct FrameContexts {
     AomCdfProb coeff_base_cdf[TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS][CDF_SIZE(4)];
     AomCdfProb coeff_br_cdf[TX_SIZES][PLANE_TYPES][LEVEL_CONTEXTS][CDF_SIZE(BR_CDF_SIZE)];
 
+#if CONFIG_NEW_INTER_MODES
+    AomCdfProb inter_single_mode_cdf[INTER_SINGLE_MODE_CONTEXTS][CDF_SIZE(INTER_SINGLE_MODES)];
+    AomCdfProb drl_cdf[3][DRL_MODE_CONTEXTS][CDF_SIZE(2)];
+#else
     AomCdfProb newmv_cdf[NEWMV_MODE_CONTEXTS][CDF_SIZE(2)];
     AomCdfProb zeromv_cdf[GLOBALMV_MODE_CONTEXTS][CDF_SIZE(2)];
     AomCdfProb refmv_cdf[REFMV_MODE_CONTEXTS][CDF_SIZE(2)];
     AomCdfProb drl_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)];
+#endif
 
     AomCdfProb inter_compound_mode_cdf[INTER_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_MODES)];
     AomCdfProb compound_type_cdf[BLOCK_SIZES_ALL][CDF_SIZE(MASKED_COMPOUND_TYPES)];

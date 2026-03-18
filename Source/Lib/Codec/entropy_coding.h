@@ -229,6 +229,10 @@ uint8_t av1_get_skip_mode_context(const MacroBlockD* xd);
 uint8_t av1_get_skip_context(const MacroBlockD* xd);
 void    svt_av1_reset_loop_restoration(EntropyCodingContext* ctx);
 
+#if CONFIG_NEW_INTER_MODES
+extern AomCdfProb* av1_get_drl_cdf(FRAME_CONTEXT* ec_ctx, const int16_t mode_ctx, int ref_idx);
+int16_t            inter_single_mode_ctx(int16_t mode_ctx);
+#endif
 #ifdef __cplusplus
 }
 #endif

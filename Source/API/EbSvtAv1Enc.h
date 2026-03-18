@@ -22,6 +22,7 @@ extern "C" {
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdbool.h>
+#include "avm_definitions.h"
 /**
  * @brief SVT-AV1 encoder ABI version
  *
@@ -970,6 +971,12 @@ typedef struct EbSvtAv1EncConfiguration {
     uint8_t padding[128
         - sizeof(PredStructure) + sizeof (uint8_t) // pred_strucutre type was changed from uint8_t to PredStructure
     ];
+
+    // AV2 related encoder configs
+#if CONFIG_NEW_INTER_MODES
+    uint8_t max_drl_refmvs;
+#endif
+
     // clang-format on
 } EbSvtAv1EncConfiguration;
 

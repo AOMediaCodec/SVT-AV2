@@ -30,11 +30,19 @@ typedef struct Av1DeblockingParameters {
     const uint8_t* hev_thr;
 } Av1DeblockingParameters;
 
+#if CONFIG_NEW_INTER_MODES
+static const int mode_lf_lut[] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // INTRA_MODES
+    1, 0, 1, // INTER_SINGLE_MODES (GLOBALMV == 0)
+    1, 1, 1, 0, 1, // INTER_COMPOUND_MODES (GLOBAL_GLOBALMV == 0)
+};
+#else
 static const int32_t mode_lf_lut[] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // INTRA_MODES
     1, 1, 0, 1, // INTER_MODES (GLOBALMV == 0)
     1, 1, 1, 1, 1, 1, 0, 1 // INTER_COMPOUND_MODES (GLOBAL_GLOBALMV == 0)
 };
+#endif
 
 uint8_t svt_aom_get_filter_level_delta_lf(FrameHeader* frm_hdr, const int32_t dir_idx, int32_t plane,
                                           int32_t* sb_delta_lf, uint8_t seg_id, PredictionMode pred_mode,

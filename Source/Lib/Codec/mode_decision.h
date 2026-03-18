@@ -158,6 +158,9 @@ int  svt_aom_filter_intra_allowed(uint8_t enable_filter_intra, BlockSize bsize, 
 void svt_aom_choose_best_av1_mv_pred(struct ModeDecisionContext* ctx, MvReferenceFrame ref_frame,
                                      PredictionMode mode, // NEW or NEW_NEW
                                      Mv mv0, Mv mv1,
+#if CONFIG_NEW_INTER_MODES
+                                     int max_drl_bits,
+#endif
                                      uint8_t* bestDrlIndex, // output
                                      Mv       best_pred_mv[2] // output
 );

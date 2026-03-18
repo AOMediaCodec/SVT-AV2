@@ -197,10 +197,12 @@ typedef struct BlkStruct {
 
     uint8_t qindex;
     uint8_t drl_index;
+#if !CONFIG_NEW_INTER_MODES
     // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
     int8_t drl_ctx[2];
     // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
     int8_t drl_ctx_near[2];
+#endif
 
     uint8_t segment_id;
 

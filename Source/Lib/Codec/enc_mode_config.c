@@ -4146,8 +4146,13 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+#if CONFIG_NEW_INTER_MODES
+        cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+#else
         cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
+#endif
 
         // lpd1_mvp_best_me_list (LPD1 only signal)
         cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
@@ -4171,8 +4176,13 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+#if CONFIG_NEW_INTER_MODES
+        cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+#else
         cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
+#endif
 
         // lpd1_mvp_best_me_list (LPD1 only signal)
         cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
@@ -4195,8 +4205,13 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+#if CONFIG_NEW_INTER_MODES
+        cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+#else
         cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
+#endif
 
         // lpd1_mvp_best_me_list (LPD1 only signal)
         cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
@@ -4225,8 +4240,13 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+#if CONFIG_NEW_INTER_MODES
+        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
+#else
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
+#endif
 
         // lpd1_mvp_best_me_list (LPD1 only signal)
         cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
@@ -4256,8 +4276,13 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+#else
+        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+#endif
 
         // lpd1_mvp_best_me_list (LPD1 only signal)
         cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
@@ -4287,8 +4312,13 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+#else
+        cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+#endif
 
         // lpd1_mvp_best_me_list (LPD1 only signal)
         cand_reduction_ctrls->lpd1_mvp_best_me_list = 1;
@@ -4322,8 +4352,13 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         // near_count_ctrls
         cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+#if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 0;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+#else
+        cand_reduction_ctrls->near_count_ctrls.near_count      = 0;
+        cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
+#endif
 
         // lpd1_mvp_best_me_list (LPD1 only signal)
         cand_reduction_ctrls->lpd1_mvp_best_me_list = 1;

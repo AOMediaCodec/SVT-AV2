@@ -357,14 +357,20 @@ static INLINE PredictionMode compound_ref0_mode(PredictionMode mode) {
         MB_MODE_COUNT, // SMOOTH_V_PRED
         MB_MODE_COUNT, // SMOOTH_H_PRED
         MB_MODE_COUNT, // PAETH_PRED
+#if !CONFIG_NEW_INTER_MODES
         MB_MODE_COUNT, // NEARESTMV
+#endif
         MB_MODE_COUNT, // NEARMV
         MB_MODE_COUNT, // GLOBALMV
         MB_MODE_COUNT, // NEWMV
+#if !CONFIG_NEW_INTER_MODES
         NEARESTMV, // NEAREST_NEARESTMV
+#endif
         NEARMV, // NEAR_NEARMV
+#if !CONFIG_NEW_INTER_MODES
         NEARESTMV, // NEAREST_NEWMV
         NEWMV, // NEW_NEARESTMV
+#endif
         NEARMV, // NEAR_NEWMV
         NEWMV, // NEW_NEARMV
         GLOBALMV, // GLOBAL_GLOBALMV
@@ -390,14 +396,20 @@ static INLINE PredictionMode compound_ref1_mode(PredictionMode mode) {
         MB_MODE_COUNT, // SMOOTH_V_PRED
         MB_MODE_COUNT, // SMOOTH_H_PRED
         MB_MODE_COUNT, // PAETH_PRED
+#if !CONFIG_NEW_INTER_MODES
         MB_MODE_COUNT, // NEARESTMV
+#endif
         MB_MODE_COUNT, // NEARMV
         MB_MODE_COUNT, // GLOBALMV
         MB_MODE_COUNT, // NEWMV
+#if !CONFIG_NEW_INTER_MODES
         NEARESTMV, // NEAREST_NEARESTMV
+#endif
         NEARMV, // NEAR_NEARMV
+#if !CONFIG_NEW_INTER_MODES
         NEWMV, // NEAREST_NEWMV
         NEARESTMV, // NEW_NEARESTMV
+#endif
         NEWMV, // NEAR_NEWMV
         NEARMV, // NEW_NEARMV
         GLOBALMV, // GLOBAL_GLOBALMV

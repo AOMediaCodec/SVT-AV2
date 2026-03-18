@@ -314,6 +314,21 @@ static uint8_t get_delta_q_res(uint8_t qp, bool enable_variance_boost) {
     return res;
 }
 
+#if CONFIG_NEW_INTER_MODES
+static void assign_avm_parameters(PictureParentControlSet* pcs) {
+    FrameHeader* frm_hdr = &pcs->frm_hdr;
+    EbSvtAv1EncConfiguration* config_ptr = &pcs->scs->static_config;
+
+    if (config_ptr->max_drl_refmvs == 0) {
+        // TODO(any): Implement an auto mode that potentially adapts the parameter
+        frm_hdr->max_drl_bits = DEF_MAX_DRL_REFMVS - 1;
+    }
+    else {
+        frm_hdr->max_drl_bits = config_ptr->max_drl_refmvs - 1;
+    }
+}
+#endif
+
 static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     FrameHeader* frm_hdr     = &pcs->frm_hdr;
     Av1Common*   cm          = pcs->av1_cm;
@@ -443,6 +458,9 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
 
     pcs->tpl_src_data_ready  = 0;
     pcs->tf_motion_direction = -1;
+#if CONFIG_NEW_INTER_MODES
+    assign_avm_parameters(pcs);
+#endif
 
     // Assign the film-grain random-seed
     assign_film_grain_random_seed(pcs);

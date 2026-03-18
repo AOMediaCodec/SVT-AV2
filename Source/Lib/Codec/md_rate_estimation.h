@@ -56,10 +56,15 @@ typedef struct MdRateEstimationContext {
 
     // MV Mode
     int32_t skip_mode_fac_bits[SKIP_CONTEXTS][2];
+#if CONFIG_NEW_INTER_MODES
+    int inter_single_mode_cost[INTER_SINGLE_MODE_CONTEXTS][INTER_SINGLE_MODES];
+    int drl_mode_cost[3][DRL_MODE_CONTEXTS][CDF_SIZE(2)];
+#else
     int32_t new_mv_mode_fac_bits[NEWMV_MODE_CONTEXTS][2];
     int32_t zero_mv_mode_fac_bits[GLOBALMV_MODE_CONTEXTS][2];
     int32_t ref_mv_mode_fac_bits[REFMV_MODE_CONTEXTS][2];
     int32_t drl_mode_fac_bits[DRL_MODE_CONTEXTS][2];
+#endif
     int32_t switchable_interp_fac_bitss[SWITCHABLE_FILTER_CONTEXTS][SWITCHABLE_FILTERS];
     int32_t motion_mode_fac_bits[BLOCK_SIZES_ALL][MOTION_MODES];
     int32_t motion_mode_fac_bits1[BLOCK_SIZES_ALL][2];

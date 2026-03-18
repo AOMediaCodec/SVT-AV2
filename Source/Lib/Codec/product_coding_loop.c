@@ -2645,8 +2645,13 @@ static void read_refine_me_mvs_light_pd1(PictureControlSet* pcs, EbPictureBuffer
                     } else {
                         Mv      best_pred_mv[2] = {{{0}}, {{0}}};
                         uint8_t drl_index       = 0;
+#if CONFIG_NEW_INTER_MODES
+                        svt_aom_choose_best_av1_mv_pred(
+                            ctx, ref_pair, NEWMV, me_mv, (Mv){{0}}, pcs->ppcs->frm_hdr.max_drl_bits, &drl_index, best_pred_mv);
+#else
                         svt_aom_choose_best_av1_mv_pred(
                             ctx, ref_pair, NEWMV, me_mv, (Mv){{0}}, &drl_index, best_pred_mv);
+#endif
                         ctx->ref_mv.as_int = best_pred_mv[0].as_int;
                     }
                     ctx->post_subpel_me_mv_cost[list][ref] = md_subpel_search(
@@ -2731,7 +2736,11 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 // Set ref MV
                 Mv      best_pred_mv[2] = {{{0}}, {{0}}};
                 uint8_t drl_index       = 0;
+#if CONFIG_NEW_INTER_MODES
+                svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, NEWMV, me_mv, (Mv){{0}}, pcs->ppcs->frm_hdr.max_drl_bits, &drl_index, best_pred_mv);
+#else
                 svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, NEWMV, me_mv, (Mv){{0}}, &drl_index, best_pred_mv);
+#endif
                 ctx->ref_mv.as_int = best_pred_mv[0].as_int;
                 if (b_w_ne_h) {
                     if (md_nsq_me_enabled) {
@@ -2975,6 +2984,7 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
             }
             int8_t mvp_count = 0;
 
+#if !CONFIG_NEW_INTER_MODES
             //NEAREST
             const Mv as_mv                         = ctx->ref_mv_stack[frame_type][0].this_mv;
             ctx->mvp_array[list][ref][mvp_count].x = (as_mv.x + 4) & ~0x07;
@@ -2987,12 +2997,16 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
                                     &ctx->mvp_array[list][ref][mvp_count].x,
                                     &ctx->mvp_array[list][ref][mvp_count].y);
             mvp_count++;
-
+#endif
             //NEAR
             const uint8_t max_drl_index = svt_aom_get_max_drl_index(xd->ref_mv_count[frame_type], NEARMV);
 
             for (int drli = 0; drli < max_drl_index; drli++) {
+#if CONFIG_NEW_INTER_MODES
+                Mv nearmv = ctx->ref_mv_stack[frame_type][drli].this_mv;
+#else
                 Mv nearmv = ctx->ref_mv_stack[frame_type][1 + drli].this_mv;
+#endif
                 // cppcheck doesn't work well when the rhs and lhs have the same union
                 // store temp values before reassigning
                 const int16_t x = (nearmv.x + 4) & ~0x07;
@@ -3163,7 +3177,11 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
             // Set ref MV
             Mv      best_pred_mv[2] = {{{0}}, {{0}}};
             uint8_t drl_index       = 0;
+#if CONFIG_NEW_INTER_MODES
+            svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, NEWMV, best_mvp, (Mv){{0}}, pcs->ppcs->frm_hdr.max_drl_bits, &drl_index, best_pred_mv);
+#else
             svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, NEWMV, best_mvp, (Mv){{0}}, &drl_index, best_pred_mv);
+#endif
             ctx->ref_mv.as_int = best_pred_mv[0].as_int;
             ctx->enable_psad   = ctx->md_pme_ctrls.enable_psad;
             md_full_pel_search(pcs,
@@ -5203,7 +5221,11 @@ static void perform_dct_dct_tx_light_pd1(PictureControlSet* pcs, ModeDecisionCon
                     pf_shape = N4_SHAPE;
                 }
                 // PF for NRST_NRST
+#if CONFIG_NEW_INTER_MODES
+                else if (cand_bf->cand->block_mi.mode == NEAR_NEARMV && cand_bf->cand->drl_index == 0) {
+#else
                 else if (cand_bf->cand->block_mi.mode == NEAREST_NEARESTMV) {
+#endif
                     pf_shape = N4_SHAPE;
                 }
             }
@@ -6055,13 +6077,22 @@ static bool get_perform_tx_flag(ModeDecisionContext* ctx, ModeDecisionCandidateB
             const BlockModeInfo* const left_mi  = &xd->left_mbmi->block_mi;
             const BlockModeInfo* const above_mi = &xd->above_mbmi->block_mi;
             if (left_mi->skip && above_mi->skip &&
+#if CONFIG_NEW_INTER_MODES // TODO remove this feature
+                ((left_mi->skip_mode == 1 && above_mi->skip_mode == 1) ||
+                 ctx->lpd1_skip_inter_tx_level)) {
+#else
                 ((left_mi->mode == NEAREST_NEARESTMV && above_mi->mode == NEAREST_NEARESTMV) ||
                  ctx->lpd1_skip_inter_tx_level)) {
+#endif
                 /* For M12 and below, do not skip TX for candidates other than NRST_NRST and do not remove the check on neighbouring
                     coeffs, as that may introduce blocking artifacts in certain clips. */
 
                 // Skip TX for NRST_NRST
+#if CONFIG_NEW_INTER_MODES // TODO remove this feature
+                if (ctx->lpd1_tx_ctrls.skip_nrst_nrst_luma_tx && cand->block_mi.mode == NEAR_NEARMV && cand->block_mi.skip_mode) {
+#else
                 if (ctx->lpd1_tx_ctrls.skip_nrst_nrst_luma_tx && cand->block_mi.mode == NEAREST_NEARESTMV) {
+#endif
                     perform_tx = 0;
                 }
                 // Skip TX for INTER - should only be true for M13
@@ -6756,10 +6787,12 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
     svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
 
     dst->mds_idx         = src->mds_idx;
+#if !CONFIG_NEW_INTER_MODES
     dst->drl_ctx[0]      = src->drl_ctx[0];
     dst->drl_ctx[1]      = src->drl_ctx[1];
     dst->drl_ctx_near[0] = src->drl_ctx_near[0];
     dst->drl_ctx_near[1] = src->drl_ctx_near[1];
+#endif
 }
 
 static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* src, BlkStruct* dst) {
@@ -6788,10 +6821,12 @@ static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ct
     dst->drl_index      = src->drl_index;
 
     svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
+#if !CONFIG_NEW_INTER_MODES
     dst->drl_ctx[0]      = src->drl_ctx[0];
     dst->drl_ctx[1]      = src->drl_ctx[1];
     dst->drl_ctx_near[0] = src->drl_ctx_near[0];
     dst->drl_ctx_near[1] = src->drl_ctx_near[1];
+#endif
     dst->cnt_nz_coeff    = src->cnt_nz_coeff;
     dst->full_dist       = src->full_dist;
     dst->cost            = src->cost;
@@ -9303,7 +9338,9 @@ static bool update_skip_nsq_based_on_sq_recon_dist(ModeDecisionContext* ctx, con
     case DC_PRED:
     case H_PRED:
     case V_PRED:
+#if !CONFIG_NEW_INTER_MODES
     case NEAREST_NEARESTMV:
+#endif
     case NEAR_NEARMV:
         max_part0_to_part1_dev *= 2;
         break;

@@ -614,6 +614,13 @@ typedef struct FrameHeader {
     AomFilmGrain film_grain_params;
 
     int32_t frame_refs_short_signaling;
+#if CONFIG_NEW_INTER_MODES
+    /*!
+   * Max_drl_bits. Note number of ref MVs allowed is max_drl_bits + 1
+   */
+    int max_drl_bits;
+#endif
+
 } FrameHeader;
 
 typedef struct Dequant {
