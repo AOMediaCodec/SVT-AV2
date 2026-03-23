@@ -112,6 +112,12 @@ typedef struct MdRateEstimationContext {
     int32_t palette_uv_color_fac_bits[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][PALETTE_COLORS];
     int32_t palette_ymode_fac_bits[PALATTE_BSIZE_CTXS][PALETTE_Y_MODE_CONTEXTS][2];
     int32_t palette_uv_mode_fac_bits[PALETTE_UV_MODE_CONTEXTS][2];
+#if CONFIG_NEW_COLOR_MAP_CODING
+    //! palette_y_row_flag_cost
+    int32_t palette_y_row_flag_cost[PALETTE_ROW_FLAG_CONTEXTS][2];
+    //! palette_uv_row_flag_cost
+    int32_t palette_uv_row_flag_cost[PALETTE_ROW_FLAG_CONTEXTS][2];
+#endif
 
     // Restoration filter weights
     int32_t switchable_restore_fac_bits[RESTORE_SWITCHABLE_TYPES];
