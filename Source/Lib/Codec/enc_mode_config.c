@@ -2063,6 +2063,11 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     }
     set_intrabc_level(pcs, intrabc_level);
     frm_hdr->allow_intrabc = pcs->intrabc_ctrls.enabled;
+#if CONFIG_IBC_SR_EXT // Why always allow global intrabc?
+    frm_hdr->allow_global_intrabc = 1;
+    frm_hdr->allow_local_intrabc = 0;
+#endif
+
 
     // Set palette level
     if (sc_class1) {
