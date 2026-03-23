@@ -289,12 +289,21 @@ static void assign_film_grain_random_seed(PictureParentControlSet* pcs) {
     }
 }
 
+#if CONFIG_EXTQUANT
+static uint8_t get_delta_q_res(uint8_t qp, uint8_t bd, bool enable_variance_boost) {
+    uint8_t res = DEFAULT_DELTA_Q_RES;
+
+    if (enable_variance_boost) {
+        // use the (sequence) qp value to determine delta_q_res
+        uint16_t qindex = svt_av2_quantizer_to_qindex(qp, bd);
+#else
 static uint8_t get_delta_q_res(uint8_t qp, bool enable_variance_boost) {
     uint8_t res = DEFAULT_DELTA_Q_RES;
 
     if (enable_variance_boost) {
         // use the (sequence) qp value to determine delta_q_res
         uint8_t qindex = quantizer_to_qindex[qp];
+#endif
 
         // determine delta_q_res based on qindex
         // delta q overhead becomes proportionally bigger the higher the qindex,
@@ -355,7 +364,11 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     int32_t coef_cdf_category;
 #endif
 
+#if CONFIG_EXTQUANT
+    frm_hdr->quantization_params.base_q_idx = 124;
+#else
     frm_hdr->quantization_params.base_q_idx          = 31;
+#endif
     frm_hdr->quantization_params.delta_q_ac[PLANE_Y] = 0;
     frm_hdr->quantization_params.delta_q_dc[PLANE_Y] = pcs->scs->static_config.luma_y_dc_qindex_offset;
     frm_hdr->quantization_params.delta_q_ac[PLANE_U] = pcs->scs->static_config.chroma_u_ac_qindex_offset;
@@ -426,8 +439,14 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->delta_q_params.delta_q_present   = 1;
     frm_hdr->delta_lf_params.delta_lf_present = 0;
 
+#if CONFIG_EXTQUANT
+    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint8_t)pcs->scs->static_config.qp,
+                                                          pcs->scs->static_config.encoder_bit_depth,
+                                                          pcs->scs->static_config.enable_variance_boost);
+#else
     frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint8_t)pcs->scs->static_config.qp,
                                                           pcs->scs->static_config.enable_variance_boost);
+#endif
 
     frm_hdr->delta_lf_params.delta_lf_present = 0;
     frm_hdr->delta_lf_params.delta_lf_res     = 0;

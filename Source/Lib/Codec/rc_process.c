@@ -187,12 +187,21 @@ EbErrorType svt_aom_rate_control_context_ctor(EbThreadContext* thread_ctx, const
 double svt_av1_convert_qindex_to_q(int32_t qindex, EbBitDepth bit_depth) {
     // Convert the index to a real Q value (scaled down to match old Q values)
     switch (bit_depth) {
+#if CONFIG_EXTQUANT
+    case EB_EIGHT_BIT:
+        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (4.0 * (1 << QUANT_TABLE_BITS));
+    case EB_TEN_BIT:
+        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (16.0 * (1 << QUANT_TABLE_BITS));
+    case EB_TWELVE_BIT:
+        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (64.0 * (1 << QUANT_TABLE_BITS));
+#else
     case EB_EIGHT_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / 4.0;
     case EB_TEN_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / 16.0;
     case EB_TWELVE_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / 64.0;
+#endif
     default:
         assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
         return -1.0;
@@ -205,7 +214,11 @@ int32_t svt_av1_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_dep
     int32_t i;
 
     // Convert the average q value to an index.
+#if CONFIG_EXTQUANT
+    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - EB_EIGHT_BIT)); ++i) {
+#else
     for (i = MINQ; i < MAXQ; ++i) {
+#endif
         start_index = i;
         if (svt_av1_convert_qindex_to_q(i, bit_depth) >= qstart) {
             break;
@@ -213,7 +226,11 @@ int32_t svt_av1_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_dep
     }
 
     // Convert the q target to an index
+#if CONFIG_EXTQUANT
+    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - EB_EIGHT_BIT)); ++i) {
+#else
     for (i = MINQ; i < MAXQ; ++i) {
+#endif
         target_index = i;
         if (svt_av1_convert_qindex_to_q(i, bit_depth) >= qtarget) {
             break;
@@ -314,19 +331,33 @@ const rate_factor_level svt_av1_rate_factor_levels[SVT_AV1_FRAME_UPDATE_TYPES] =
 };
 
 int svt_av1_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, int bit_depth) {
+#if CONFIG_EXTQUANT
+    const double leaf_qstep = svt_aom_dc_quant_qtx(leaf_qindex, 0, 0, bit_depth);
+#else
     double leaf_qstep   = svt_aom_dc_quant_qtx(leaf_qindex, 0, bit_depth);
+#endif
     double target_qstep = leaf_qstep * qstep_ratio;
     int    qindex;
     if (qstep_ratio < 1.0) {
         for (qindex = leaf_qindex; qindex > MINQ; --qindex) {
+#if CONFIG_EXTQUANT
+            const double qstep = svt_aom_dc_quant_qtx(qindex, 0, 0, bit_depth);
+#else
             double qstep = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
+#endif
             if (qstep <= target_qstep) {
                 break;
             }
         }
     } else {
+#if CONFIG_EXTQUANT
+        // @Madhu this needs to changed to support MAXQ
+        for (qindex = leaf_qindex; qindex <= MAXQ_8_BITS; ++qindex) {
+            const double qstep = svt_aom_dc_quant_qtx(qindex, 0, 0, bit_depth);
+#else
         for (qindex = leaf_qindex; qindex <= MAXQ; ++qindex) {
             double qstep = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
+#endif
             if (qstep >= target_qstep) {
                 break;
             }
@@ -356,7 +387,25 @@ static double def_kf_rd_multiplier(int qindex) {
     return 3.3 + 0.0015 * qindex;
 }
 
-int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type, int qindex) {
+int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type,
+#if CONFIG_EXTQUANT
+    int base_y_dc_delta_q,
+#endif // CONFIG_EXTQUANT
+    int qindex) {
+#if CONFIG_EXTQUANT
+    // @Madhu This may need to be tuned as step sizes have changed.
+    const int q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
+    int64_t   rdmult = ROUND_POWER_OF_TWO_64((int64_t)((int64_t)q * q), 2 * QUANT_TABLE_BITS);
+
+    // Scale rdmult based on frame type
+    if (update_type == SVT_AV1_KF_UPDATE) {
+        rdmult = (int64_t)(def_kf_rd_multiplier(q) * rdmult);
+    } else if (update_type == SVT_AV1_GF_UPDATE || update_type == SVT_AV1_ARF_UPDATE) {
+        rdmult = (int64_t)(def_arf_rd_multiplier(q) * rdmult);
+    } else {
+        rdmult = (int64_t)(def_inter_rd_multiplier(q) * rdmult);
+    }
+#else
     int     q = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
     int64_t rdmult;
 
@@ -368,6 +417,7 @@ int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpd
     } else {
         rdmult = (int64_t)(def_inter_rd_multiplier(q) * q * q);
     }
+#endif
 
     switch (bit_depth) {
     case EB_EIGHT_BIT:
@@ -390,8 +440,13 @@ static const int rd_frame_type_factor[2][SVT_AV1_FRAME_UPDATE_TYPES] = {{150, 18
                                                                         {128, 144, 128, 128, 144, 144, 128}};
 #define RTC_KF_LAMBDA_BOOST 100
 
+#if CONFIG_EXTQUANT
+static uint32_t update_lambda(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index, EbBitDepth bit_depth,
+                              int64_t rdmult) {
+#else
 static uint32_t update_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index, EbBitDepth bit_depth,
                               int64_t rdmult) {
+#endif
     PictureParentControlSet* ppcs       = pcs->ppcs;
     FrameType                frame_type = ppcs->frm_hdr.frame_type;
     // To set gf_update_type based on current TL vs. the max TL (e.g. for 5L, max TL is 4)
@@ -438,15 +493,25 @@ static uint32_t update_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t m
 /*
  * Set the sse lambda based on the bit_depth, then update based on frame position.
  */
+#if CONFIG_EXTQUANT
+uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index, EbBitDepth bit_depth) {
+    // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
+    int64_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(bit_depth, pcs->ppcs->update_type, pcs->scs->base_y_dc_delta_q, q_index);
+#else
 uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index, EbBitDepth bit_depth) {
     // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
     int64_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(bit_depth, pcs->ppcs->update_type, q_index);
+#endif
 
     return update_lambda(pcs, q_index, me_q_index, bit_depth, rdmult);
 }
 
+#if CONFIG_EXTQUANT
+uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index, EbBitDepth bit_depth) {
+#else
 uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
                                      EbBitDepth bit_depth) {
+#endif
     // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
     int64_t rdmult = bit_depth == EB_EIGHT_BIT ? av1_lambda_mode_decision8_bit_sad[q_index]
                                                : av1lambda_mode_decision10_bit_sad[q_index];
@@ -839,7 +904,14 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                     }
                     svt_av1_rc_calc_qindex_rate_control(pcs, scs);
                 }
+#if CONFIG_EXTQUANT
+                ppcs->picture_qp = clamp_qp(scs, ((pcs->ppcs->frm_hdr.quantization_params.base_q_idx + 2 -
+                    MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
+                    2)
+                );
+#else
                 ppcs->picture_qp = clamp_qp(scs, (ppcs->frm_hdr.quantization_params.base_q_idx + 2) >> 2);
+#endif
             }
 
             if (ppcs->is_alt_ref) {

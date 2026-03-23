@@ -806,12 +806,31 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
             if (pcs->picture_number == 0) {
                 Quants* const   quants_8bit = &scs->enc_ctx->quants_8bit;
                 Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
+#if CONFIG_EXTQUANT
+                svt_av1_build_quantizer(pcs,
+                    EB_EIGHT_BIT,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    scs->base_y_dc_delta_q,
+                    scs->base_uv_dc_delta_q,
+                    quants_8bit,
+                    deq_8bit);
+#else
                 svt_av1_build_quantizer(pcs, EB_EIGHT_BIT, 0, 0, 0, 0, 0, quants_8bit, deq_8bit);
+#endif
 
                 if (scs->static_config.encoder_bit_depth == EB_TEN_BIT) {
                     Quants* const   quants_bd = &scs->enc_ctx->quants_bd;
                     Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
+#if CONFIG_EXTQUANT
+                    svt_av1_build_quantizer(
+                        pcs, EB_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
+#else
                     svt_av1_build_quantizer(pcs, EB_TEN_BIT, 0, 0, 0, 0, 0, quants_bd, deq_bd);
+#endif
                 }
             }
             // Set the one pass VBR parameters based on the look ahead data

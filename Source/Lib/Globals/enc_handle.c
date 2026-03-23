@@ -4146,6 +4146,24 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
         scs->static_config.chroma_v_dc_qindex_offset = config_struct->chroma_v_dc_qindex_offset;
         scs->static_config.chroma_v_ac_qindex_offset = config_struct->chroma_v_ac_qindex_offset;
     }
+
+#if CONFIG_EXTQUANT
+    // @Madhu These values need to be tuned. Currently hard coded as 0.
+    // AVM settings are listed as comments
+    if (input_resolution < INPUT_SIZE_360p_RANGE) {
+        scs->base_y_dc_delta_q = -7; // -7 (AVM setting)
+        scs->base_uv_dc_delta_q = -6; // -6 (AVM setting)
+    }
+    else if (input_resolution < INPUT_SIZE_720p_RANGE) {
+        scs->base_y_dc_delta_q = -5; // -5 (AVM setting)
+        scs->base_uv_dc_delta_q = -4; // -4 (AVM setting)
+    }
+    else {
+        scs->base_y_dc_delta_q = -4; // -4 (AVM setting)
+        scs->base_uv_dc_delta_q = -3; // -3 (AVM setting)
+    }
+#endif
+
     memcpy(scs->static_config.lambda_scale_factors,
            config_struct->lambda_scale_factors,
            SVT_AV1_FRAME_UPDATE_TYPES * sizeof(int32_t));

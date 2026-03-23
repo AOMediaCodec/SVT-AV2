@@ -1319,8 +1319,15 @@ static void calc_superres_params(superres_params_type* spr_params, SequenceContr
     uint8_t superres_mode      = scs->static_config.superres_mode;
     uint8_t cfg_denom          = scs->static_config.superres_denom;
     uint8_t cfg_kf_denom       = scs->static_config.superres_kf_denom;
+#if CONFIG_EXTQUANT
+    uint16_t superres_qthres = svt_av2_quantizer_to_qindex(scs->static_config.superres_qthres,
+        scs->static_config.encoder_bit_depth);
+    uint16_t superres_kf_qthres = svt_av2_quantizer_to_qindex(scs->static_config.superres_kf_qthres,
+        scs->static_config.encoder_bit_depth);
+#else
     uint8_t superres_qthres    = quantizer_to_qindex[scs->static_config.superres_qthres];
     uint8_t superres_kf_qthres = quantizer_to_qindex[scs->static_config.superres_kf_qthres];
+#endif
 
     // super-res can only be enabled in case allow_intrabc is disabled
     if (frm_hdr->allow_intrabc) {
@@ -1347,7 +1354,11 @@ static void calc_superres_params(superres_params_type* spr_params, SequenceContr
             break;
         }
 
+#if CONFIG_EXTQUANT
+        const int q = svt_av2_quantizer_to_qindex(pcs->picture_qp, scs->static_config.encoder_bit_depth);
+#else
         const int q       = quantizer_to_qindex[pcs->picture_qp];
+#endif
         const int qthresh = frame_is_intra_only(pcs) ? superres_kf_qthres : superres_qthres;
         if (q <= qthresh) {
             spr_params->superres_denom = SCALE_NUMERATOR;
@@ -1357,7 +1368,11 @@ static void calc_superres_params(superres_params_type* spr_params, SequenceContr
         break;
     }
     case SUPERRES_AUTO: {
+#if CONFIG_EXTQUANT
+        const int q = svt_av2_quantizer_to_qindex(pcs->picture_qp, scs->static_config.encoder_bit_depth);
+#else
         const int q = quantizer_to_qindex[pcs->picture_qp];
+#endif
 
         const int sr_search_type = scs->static_config.superres_auto_search_type;
         const int qthresh        = (sr_search_type == SUPERRES_AUTO_SOLO) ? 128 : 0;

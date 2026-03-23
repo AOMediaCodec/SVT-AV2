@@ -18,11 +18,21 @@
 
 #include "rc_tables.h"
 
+#if CONFIG_EXTQUANT
+static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
+    int qmin = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.min_qp_allowed,
+        scs->static_config.encoder_bit_depth);
+    int qmax = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.max_qp_allowed,
+        scs->static_config.encoder_bit_depth);
+    return (uint16_t)CLIP3(qmin, qmax, qindex);
+}
+#else
 static uint8_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
     int qmin = quantizer_to_qindex[scs->static_config.min_qp_allowed];
     int qmax = quantizer_to_qindex[scs->static_config.max_qp_allowed];
     return (uint8_t)CLIP3(qmin, qmax, qindex);
 }
+#endif
 
 static EbReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
     return pcs->ref_pic_ptr_array[ref_list][idx]->object_ptr;

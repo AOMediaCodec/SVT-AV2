@@ -31,7 +31,11 @@
             name = name##_8;                                                              \
     } while (0)
 
+#if CONFIG_EXTQUANT
+static const int kf_low_motion_minq_cqp_8[QINDEX_RANGE_8_BITS] = {
+#else
 static const int kf_low_motion_minq_cqp_8[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   2,   2,   2,   2,   2,   2,   2,   3,   3,   3,   3,   3,   3,   3,   4,   4,   4,
@@ -44,8 +48,12 @@ static const int kf_low_motion_minq_cqp_8[QINDEX_RANGE] = {
     62,  64,  65,  66,  67,  69,  70,  71,  72,  74,  75,  77,  78,  80,  82,  83,  85,  87,  89,  91,  93,  95,
     96,  97,  99,  100, 101, 103, 104, 105, 107, 109, 110, 112, 114, 116, 118, 120, 122, 124, 125, 127, 129, 131,
     134, 136, 138, 140, 142, 144, 147, 149, 151, 154, 156, 158, 161, 163};
-
+#if CONFIG_EXTQUANT
+// @Madhu this table needs to be extended to QINDEX_RANGE_10_BITS
+static const int kf_low_motion_minq_cqp_10[QINDEX_RANGE_8_BITS] = {
+#else
 static const int kf_low_motion_minq_cqp_10[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   10,  10,  11,  11,  11,  11,  11,  11,  12,  12,  12,  12,
@@ -59,7 +67,12 @@ static const int kf_low_motion_minq_cqp_10[QINDEX_RANGE] = {
     97,  98,  100, 101, 102, 103, 105, 106, 108, 109, 111, 113, 115, 117, 119, 121, 122, 124, 126, 128, 130, 132,
     134, 136, 138, 140, 142, 144, 147, 149, 151, 154, 156, 159, 161, 163};
 
+#if CONFIG_EXTQUANT
+// @Madhu this table needs to be extended to QINDEX_RANGE
+static const int kf_low_motion_minq_cqp_12[QINDEX_RANGE_8_BITS] = {
+#else
 static const int kf_low_motion_minq_cqp_12[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   13,  13,  13,  13,  14,  14,  14,  14,  14,  14,
@@ -73,7 +86,11 @@ static const int kf_low_motion_minq_cqp_12[QINDEX_RANGE] = {
     97,  99,  100, 101, 102, 104, 105, 106, 108, 110, 111, 113, 115, 117, 119, 121, 122, 124, 126, 128, 130, 132,
     134, 136, 138, 140, 142, 144, 147, 149, 152, 154, 156, 159, 161, 163};
 
+#if CONFIG_EXTQUANT
+static const int kf_high_motion_minq_8[QINDEX_RANGE_8_BITS] = {
+#else
 static const int kf_high_motion_minq_8[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   2,   2,   3,   3,   4,   4,   5,   5,   5,   6,
     6,   7,   7,   8,   8,   8,   9,   9,   10,  10,  11,  11,  11,  12,  12,  13,  13,  14,  14,  14,  15,  15,
     16,  16,  16,  17,  17,  18,  18,  19,  19,  19,  20,  20,  21,  21,  21,  22,  22,  23,  23,  24,  24,  24,
@@ -87,7 +104,11 @@ static const int kf_high_motion_minq_8[QINDEX_RANGE] = {
     160, 161, 163, 164, 166, 166, 168, 170, 171, 173, 174, 176, 178, 179, 181, 183, 185, 187, 189, 191, 193, 195,
     197, 200, 201, 204, 206, 209, 212, 214, 216, 219, 222, 224, 227, 230};
 
+#if CONFIG_EXTQUANT
+static const int arfgf_low_motion_minq_8[QINDEX_RANGE_8_BITS] = {
+#else
 static const int arfgf_low_motion_minq_8[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   2,
     2,   2,   3,   3,   3,   3,   4,   4,   4,   5,   5,   5,   5,   6,   6,   6,   7,   7,   7,   7,   8,   8,
     8,   9,   9,   9,   9,   10,  10,  10,  10,  11,  11,  11,  12,  12,  12,  12,  13,  13,  13,  13,  14,  14,
@@ -101,7 +122,11 @@ static const int arfgf_low_motion_minq_8[QINDEX_RANGE] = {
     135, 137, 139, 140, 141, 143, 145, 146, 148, 150, 152, 154, 155, 158, 160, 162, 164, 166, 168, 171, 173, 176,
     178, 181, 183, 186, 188, 191, 194, 197, 200, 203, 206, 210, 213, 216};
 
+#if CONFIG_EXTQUANT
+static const int arfgf_high_motion_minq_8[QINDEX_RANGE_8_BITS] = {
+#else
 static const int arfgf_high_motion_minq_8[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   2,   2,   3,   3,   4,   4,   5,   5,   6,   7,   7,   8,   8,   9,
     9,   10,  10,  11,  11,  12,  12,  13,  13,  14,  14,  15,  16,  16,  17,  17,  18,  18,  19,  19,  20,  20,
     21,  21,  22,  22,  23,  23,  24,  24,  25,  25,  26,  26,  27,  27,  28,  28,  29,  29,  30,  31,  31,  32,
@@ -115,7 +140,11 @@ static const int arfgf_high_motion_minq_8[QINDEX_RANGE] = {
     178, 179, 180, 181, 183, 184, 186, 188, 189, 191, 192, 194, 196, 197, 199, 201, 202, 204, 206, 209, 210, 212,
     214, 217, 218, 220, 223, 225, 228, 230, 232, 234, 237, 239, 242, 245};
 
+#if CONFIG_EXTQUANT
+static const int inter_minq_8[QINDEX_RANGE_8_BITS] = {
+#else
 static const int inter_minq_8[QINDEX_RANGE] = {
+#endif
     0,   0,   2,   2,   3,   4,   5,   6,   7,   8,   9,   10,  10,  11,  12,  13,  14,  15,  16,  17,  18,  18,
     19,  20,  21,  22,  23,  24,  25,  26,  26,  27,  28,  29,  30,  31,  32,  33,  33,  34,  35,  36,  37,  38,
     39,  40,  40,  41,  42,  43,  44,  45,  46,  47,  47,  48,  49,  50,  51,  52,  53,  53,  54,  55,  56,  57,
@@ -129,7 +158,11 @@ static const int inter_minq_8[QINDEX_RANGE] = {
     208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 219, 220, 221, 222, 223, 225, 226, 227, 228, 230, 231, 232,
     234, 235, 236, 238, 239, 240, 242, 243, 245, 246, 248, 250, 251, 253};
 
+#if CONFIG_EXTQUANT
+static const int rtc_minq_8[QINDEX_RANGE_8_BITS] = {
+#else
 static const int rtc_minq_8[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   2,   3,   3,   4,   5,   5,   6,   7,   7,   8,   9,   9,   10,  11,  12,  12,  13,
     14,  14,  15,  16,  16,  17,  18,  18,  19,  20,  20,  21,  22,  22,  23,  24,  24,  25,  26,  26,  27,  28,
     28,  29,  30,  31,  31,  32,  33,  33,  34,  35,  35,  36,  37,  37,  38,  39,  39,  40,  41,  41,  42,  42,
@@ -143,7 +176,12 @@ static const int rtc_minq_8[QINDEX_RANGE] = {
     192, 193, 194, 195, 196, 197, 199, 200, 201, 202, 203, 205, 206, 207, 208, 210, 211, 212, 214, 215, 216, 218,
     219, 221, 222, 224, 225, 227, 229, 230, 232, 234, 235, 237, 239, 241};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE_10_BITS
+static const int kf_high_motion_minq_10[QINDEX_RANGE_8_BITS] = {
+#else
 static const int kf_high_motion_minq_10[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   11,
     11,  11,  12,  13,  13,  14,  14,  15,  15,  16,  16,  17,  17,  18,  18,  19,  19,  20,  20,  21,  21,  22,
     22,  22,  23,  23,  24,  24,  25,  25,  26,  26,  27,  27,  27,  28,  28,  29,  29,  29,  30,  30,  31,  31,
@@ -157,7 +195,12 @@ static const int kf_high_motion_minq_10[QINDEX_RANGE] = {
     160, 161, 163, 164, 166, 166, 168, 170, 171, 173, 174, 176, 178, 179, 181, 184, 185, 187, 189, 191, 193, 195,
     197, 200, 201, 204, 206, 209, 212, 214, 216, 219, 222, 224, 227, 230};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE_10_BITS
+static const int arfgf_low_motion_minq_10[QINDEX_RANGE_8_BITS] = {
+#else
 static const int arfgf_low_motion_minq_10[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   0,   0,   10,  11,  11,  11,  12,  12,  12,  13,  13,  13,  14,  14,  14,  15,  15,
     16,  16,  16,  17,  17,  17,  17,  18,  18,  18,  19,  19,  19,  20,  20,  20,  21,  21,  21,  21,  22,  22,
@@ -171,7 +214,12 @@ static const int arfgf_low_motion_minq_10[QINDEX_RANGE] = {
     136, 137, 139, 140, 142, 144, 145, 146, 148, 150, 152, 154, 156, 158, 160, 162, 164, 166, 169, 171, 173, 176,
     178, 181, 184, 186, 189, 191, 194, 197, 200, 203, 206, 210, 213, 216};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE_10_BITS
+static const int arfgf_high_motion_minq_10[QINDEX_RANGE_8_BITS] = {
+#else
 static const int arfgf_high_motion_minq_10[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   10,  11,  11,  12,  13,
     13,  14,  14,  15,  16,  16,  17,  18,  18,  19,  19,  20,  20,  21,  22,  22,  23,  23,  24,  24,  25,  26,
     26,  27,  27,  28,  28,  29,  30,  30,  30,  31,  32,  32,  33,  33,  34,  34,  35,  35,  36,  36,  37,  37,
@@ -185,7 +233,12 @@ static const int arfgf_high_motion_minq_10[QINDEX_RANGE] = {
     178, 179, 181, 181, 183, 184, 186, 188, 189, 191, 192, 194, 196, 197, 199, 201, 202, 204, 206, 209, 210, 212,
     214, 217, 218, 220, 223, 225, 228, 230, 232, 234, 237, 240, 242, 245};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE_10_BITS
+static const int inter_minq_10[QINDEX_RANGE_8_BITS] = {
+#else
 static const int inter_minq_10[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   11,  11,  12,  13,  14,  15,  16,  17,  18,  19,  20,
     20,  21,  22,  23,  24,  25,  26,  27,  28,  29,  29,  30,  31,  32,  33,  34,  35,  36,  37,  37,  39,  39,
     40,  41,  42,  43,  44,  44,  45,  46,  47,  48,  49,  50,  51,  51,  52,  53,  54,  55,  56,  57,  58,  58,
@@ -199,7 +252,12 @@ static const int inter_minq_10[QINDEX_RANGE] = {
     208, 209, 210, 211, 212, 213, 214, 215, 216, 218, 219, 220, 221, 222, 223, 225, 226, 227, 228, 230, 231, 232,
     234, 235, 236, 238, 239, 240, 242, 243, 245, 246, 248, 250, 251, 253};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE_10_BITS
+static const int rtc_minq_10[QINDEX_RANGE_8_BITS] = {
+#else
 static const int rtc_minq_10[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   11,  11,  12,  13,  13,  14,  15,  16,
     16,  17,  18,  19,  19,  20,  21,  22,  22,  23,  24,  24,  25,  26,  27,  28,  28,  29,  29,  30,  31,  32,
     32,  33,  34,  34,  35,  36,  36,  37,  38,  38,  39,  40,  41,  41,  42,  42,  43,  44,  44,  45,  46,  46,
@@ -213,7 +271,12 @@ static const int rtc_minq_10[QINDEX_RANGE] = {
     192, 193, 194, 195, 196, 198, 199, 200, 201, 202, 203, 205, 206, 207, 208, 210, 211, 212, 214, 215, 216, 218,
     219, 221, 222, 224, 225, 227, 229, 230, 232, 234, 235, 237, 239, 241};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE
+static const int kf_high_motion_minq_12[QINDEX_RANGE_8_BITS] = {
+#else
 static const int kf_high_motion_minq_12[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   13,  14,  14,  15,  15,  16,  16,  17,  17,  18,  18,  19,  19,  20,  20,  21,  21,  22,  22,  23,  23,
     23,  24,  24,  25,  25,  26,  26,  27,  27,  28,  28,  28,  29,  29,  30,  30,  31,  31,  31,  32,  32,  33,
@@ -227,7 +290,12 @@ static const int kf_high_motion_minq_12[QINDEX_RANGE] = {
     151, 151, 152, 153, 154, 155, 155, 156, 157, 158, 159, 160, 161, 162, 163, 165, 166, 167, 168, 170, 171, 172,
     173, 175, 176, 178, 179, 181, 183, 184, 186, 188, 190, 191, 193, 195};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE
+static const int arfgf_low_motion_minq_12[QINDEX_RANGE_8_BITS] = {
+#else
 static const int arfgf_low_motion_minq_12[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,
     0,   0,   0,   0,   0,   0,   0,   0,   0,   13,  13,  14,  14,  14,  15,  15,  15,  16,  16,  16,  17,  17,
     17,  18,  18,  18,  19,  19,  19,  20,  20,  20,  21,  21,  21,  22,  22,  22,  22,  23,  23,  23,  24,  24,
@@ -241,7 +309,12 @@ static const int arfgf_low_motion_minq_12[QINDEX_RANGE] = {
     124, 124, 125, 126, 127, 128, 129, 129, 130, 131, 132, 134, 135, 136, 137, 138, 139, 141, 142, 143, 144, 146,
     147, 149, 151, 152, 154, 155, 157, 159, 161, 163, 165, 167, 169, 171};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE
+static const int arfgf_high_motion_minq_12[QINDEX_RANGE_8_BITS] = {
+#else
 static const int arfgf_high_motion_minq_12[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   13,  14,
     14,  15,  16,  16,  17,  17,  18,  19,  19,  20,  20,  21,  22,  22,  23,  23,  24,  25,  25,  26,  26,  27,
     27,  28,  28,  29,  30,  30,  31,  31,  32,  32,  33,  33,  34,  34,  35,  35,  36,  36,  37,  37,  38,  38,
@@ -255,7 +328,12 @@ static const int arfgf_high_motion_minq_12[QINDEX_RANGE] = {
     168, 169, 170, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 187, 188, 189,
     190, 192, 193, 194, 196, 197, 199, 200, 202, 203, 205, 207, 208, 210};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE
+static const int inter_minq_12[QINDEX_RANGE_8_BITS] = {
+#else
 static const int inter_minq_12[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   13,  14,  15,  16,  17,  18,  19,  20,
     21,  22,  23,  23,  24,  25,  26,  27,  28,  29,  30,  31,  32,  32,  33,  34,  35,  36,  37,  38,  39,  40,
     40,  41,  42,  43,  44,  45,  46,  47,  47,  48,  49,  50,  51,  52,  53,  53,  54,  55,  56,  57,  58,  59,
@@ -269,7 +347,12 @@ static const int inter_minq_12[QINDEX_RANGE] = {
     208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 219, 220, 221, 222, 223, 225, 226, 227, 228, 230, 231, 232,
     234, 235, 236, 238, 239, 240, 242, 243, 245, 246, 248, 250, 251, 253};
 
+#if CONFIG_EXTQUANT
+// @Madhu this needs to be extended for QINDEX_RANGE
+static const int rtc_minq_12[QINDEX_RANGE_8_BITS] = {
+#else
 static const int rtc_minq_12[QINDEX_RANGE] = {
+#endif
     0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   13,  14,  15,  16,  16,
     17,  18,  19,  19,  20,  21,  22,  22,  23,  24,  25,  25,  26,  27,  28,  28,  29,  30,  30,  31,  32,  32,
     33,  34,  34,  35,  36,  37,  37,  38,  39,  39,  40,  41,  41,  42,  43,  43,  44,  45,  45,  46,  46,  47,

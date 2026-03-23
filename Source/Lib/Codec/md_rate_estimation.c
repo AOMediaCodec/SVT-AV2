@@ -1163,7 +1163,11 @@ void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionType parti
     }
 }
 
+#if CONFIG_EXTQUANT
+uint16_t svt_aom_get_me_qindex(PictureControlSet* pcs, SuperBlock* sb_ptr, uint8_t is_sb128) {
+#else
 uint8_t svt_aom_get_me_qindex(PictureControlSet* pcs, SuperBlock* sb_ptr, uint8_t is_sb128) {
+#endif
     if (!is_sb128) {
         return pcs->b64_me_qindex[sb_ptr->index];
     }

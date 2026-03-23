@@ -17,7 +17,11 @@
 #include "rc_process.h"
 #include "enc_mode_config.h"
 
+#if CONFIG_EXTQUANT
+static const uint8_t quantizer_to_qindex[64] = {
+#else
 const uint8_t quantizer_to_qindex[64] = {
+#endif
     0,   4,   8,   12,  16,  20,  24,  28,  32,  36,  40,  44,  48,  52,  56,  60,  64,  68,  72,  76,  80,  84,
     88,  92,  96,  100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 148, 152, 156, 160, 164, 168, 172,
     176, 180, 184, 188, 192, 196, 200, 204, 208, 212, 216, 220, 224, 228, 232, 236, 240, 244, 249, 255};
@@ -735,14 +739,23 @@ void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* c
 /******************************************************
  * Mode Decision Configure SB
  ******************************************************/
+#if CONFIG_EXTQUANT
+void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp,
+    uint16_t me_sb_qp) {
+#else
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint8_t sb_qp,
                                         uint8_t me_sb_qp) {
+#endif
     /* Note(CHKN) : when Qp modulation varies QP on a sub-SB(CU) basis,  Lamda has to change based on Cu->QP , and then this code has to move inside the CU loop in MD */
 
     // Lambda Assignement
     ctx->qp_index = pcs->ppcs->frm_hdr.delta_q_params.delta_q_present || pcs->ppcs->r0_delta_qp_md
         ? sb_qp
+#if CONFIG_EXTQUANT
+        : pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#else
         : (uint8_t)pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+#endif
 
     ctx->me_q_index = me_sb_qp;
 
@@ -752,3 +765,14 @@ void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControl
 
     return;
 }
+
+#if CONFIG_EXTQUANT
+uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth) {
+    switch (bitdepth) {
+    case EB_EIGHT_BIT: return (uint16_t)quantizer_to_qindex[qp];
+    case EB_TEN_BIT:
+    case EB_TWELVE_BIT: return (uint16_t)(quantizer_to_qindex[qp] + MAXQ_OFFSET * (bitdepth - 8));
+    default: return (uint16_t)quantizer_to_qindex[qp];
+    }
+}
+#endif // CONFIG_EXTQUANT

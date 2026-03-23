@@ -38,7 +38,17 @@
 #include "q_matrices.h"
 
 namespace QuantizeAsmTest {
-
+#if CONFIG_EXTQUANT
+using QuantizeFunc = void (*)(const TranLow *coeff_ptr, intptr_t n_coeffs,
+                              const int32_t *zbin_ptr, const int32_t *round_ptr,
+                              const int32_t *quant_ptr,
+                              const int32_t *quant_shift_ptr,
+                              TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
+                              const int32_t *dequant_ptr, uint16_t *eob_ptr,
+                              const int16_t *scan, const int16_t *iscan,
+                              const QmVal *qm_ptr, const QmVal *iqm_ptr,
+                              const int32_t log_scale);
+#else
 using QuantizeFunc = void (*)(const TranLow *coeff_ptr, intptr_t n_coeffs,
                               const int16_t *zbin_ptr, const int16_t *round_ptr,
                               const int16_t *quant_ptr,
@@ -48,6 +58,7 @@ using QuantizeFunc = void (*)(const TranLow *coeff_ptr, intptr_t n_coeffs,
                               const int16_t *scan, const int16_t *iscan,
                               const QmVal *qm_ptr, const QmVal *iqm_ptr,
                               const int32_t log_scale);
+#endif
 
 using QuantizeParam = std::tuple<int, int, QuantizeFunc>;
 
@@ -89,9 +100,13 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
         pcs.frm_hdr.quantization_params.base_q_idx = 0;
         pcs.scs->static_config.sharpness = 0;
         PictureParentControlSet *pcs_ptr = &pcs;
-
+#if CONFIG_EXTQUANT
+        svt_av1_build_quantizer(
+            pcs_ptr, bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
+#else
         svt_av1_build_quantizer(
             pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
+#endif
         setup_func_ptrs();
         delete pcs.scs;
     }
@@ -149,11 +164,19 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
      */
     virtual void run_quantize(int q) {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
+#if CONFIG_EXTQUANT
+        const int32_t* zbin = qtab_quants_.y_zbin[q];
+        const int32_t* round = qtab_quants_.y_round[q];
+        const int32_t* quant = qtab_quants_.y_quant[q];
+        const int32_t* quant_shift = qtab_quants_.y_quant_shift[q];
+        const int32_t* dequant = qtab_deq_.y_dequant_qtx[q];
+#else
         const int16_t *zbin = qtab_quants_.y_zbin[q];
         const int16_t *round = qtab_quants_.y_round[q];
         const int16_t *quant = qtab_quants_.y_quant[q];
         const int16_t *quant_shift = qtab_quants_.y_quant_shift[q];
         const int16_t *dequant = qtab_deq_.y_dequant_qtx[q];
+#endif
 
         memset(qcoeff_ref_, 0, MAX_TX_SQUARE * sizeof(TranLow));
         memset(dqcoeff_ref_, 0, MAX_TX_SQUARE * sizeof(TranLow));
@@ -374,11 +397,19 @@ class QuantizeBQmTest : public QuantizeBTest {
 
     void run_quantize(int q) override {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
+#if CONFIG_EXTQUANT
+        const int32_t* zbin = qtab_quants_.y_zbin[q];
+        const int32_t* round = qtab_quants_.y_round[q];
+        const int32_t* quant = qtab_quants_.y_quant[q];
+        const int32_t* quant_shift = qtab_quants_.y_quant_shift[q];
+        const int32_t* dequant = qtab_deq_.y_dequant_qtx[q];
+#else
         const int16_t *zbin = qtab_quants_.y_zbin[q];
         const int16_t *round = qtab_quants_.y_round[q];
         const int16_t *quant = qtab_quants_.y_quant[q];
         const int16_t *quant_shift = qtab_quants_.y_quant_shift[q];
         const int16_t *dequant = qtab_deq_.y_dequant_qtx[q];
+#endif
 
         const TxSize qm_tx_size = av1_get_adjusted_tx_size(tx_size_);
         const QmVal *qm_ptr = qmatrix_[qm_level_][0][qm_tx_size];

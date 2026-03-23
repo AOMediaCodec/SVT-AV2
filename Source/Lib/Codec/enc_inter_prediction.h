@@ -71,8 +71,10 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, struct ModeDecisionCon
                                   int64_t* plane_dist);
 const uint8_t* svt_av1_get_obmc_mask(int length);
 
+#if !CONFIG_EXTQUANT
 void model_rd_from_sse(BlockSize bsize, int16_t quantizer, uint8_t bit_depth, uint64_t sse, uint32_t* rate,
                        uint64_t* dist, uint8_t simple_model_rd_from_var);
+#endif
 void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b, uint8_t* dst_ptr,
                                       int16_t pre_y, int16_t pre_x, Mv mv, const struct ScaleFactors* const sf,
                                       ConvolveParams* conv_params, InterpFilters interp_filters,

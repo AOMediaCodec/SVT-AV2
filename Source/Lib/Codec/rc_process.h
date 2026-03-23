@@ -19,6 +19,14 @@
 #include "pcs.h"
 #include "object.h"
 
+#if CONFIG_EXTQUANT
+#define RDMULT_FROM_Q2_NUM 96
+#define RDMULT_FROM_Q2_DEN 32
+
+#define MAX_Q_INDEX 255
+#define MIN_Q_INDEX 0
+#endif
+
 #define MINQ_ADJ_LIMIT 48
 #define HIGH_UNDERSHOOT_RATIO 2
 
@@ -271,14 +279,26 @@ int svt_av1_compute_qdelta_by_rate(struct RATE_CONTROL* rc, FrameType frame_type
 int svt_av1_get_cqp_kf_boost_from_r0(double r0, int frames_to_key, ResolutionRange input_resolution);
 int svt_av1_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, double r0, int frames_to_key);
 
+#if CONFIG_EXTQUANT
+uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
+                                 EbBitDepth bit_depth);
+uint32_t svt_aom_compute_fast_lambda(struct PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
+                                     EbBitDepth bit_depth);
+#else
 uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
                                  EbBitDepth bit_depth);
 uint32_t svt_aom_compute_fast_lambda(struct PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
                                      EbBitDepth bit_depth);
+#endif
 
 void capped_crf_reencode(struct PictureParentControlSet* ppcs, int* const q);
 
+#if CONFIG_EXTQUANT
+int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type,
+    int base_y_dc_delta_q, int qindex);
+#else
 int  svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type, int qindex);
+#endif
 void svt_aom_lambda_assign(struct PictureControlSet* pcs, uint32_t* fast_lambda, uint32_t* full_lambda,
                            EbBitDepth bit_depth, uint8_t qp_index, bool multiply_lambda);
 void recode_loop_update_q(struct PictureParentControlSet* ppcs, bool* const loop, int* const q, int* const q_low,

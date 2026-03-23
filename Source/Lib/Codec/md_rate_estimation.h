@@ -206,7 +206,11 @@ void svt_aom_update_part_stats(struct PictureControlSet* pcs, const PartitionTyp
 /*
 * Returns the me-based qindex (used for lambda modulation only; not at Q/Q-1)
 */
+#if CONFIG_EXTQUANT
+uint16_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
+#else
 uint8_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
+#endif
 
 #ifdef __cplusplus
 }

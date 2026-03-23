@@ -2014,6 +2014,21 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
     if (*do_recode) {
         ppcs->loop_count++;
 
+#if CONFIG_EXTQUANT
+        frm_hdr->quantization_params.base_q_idx = (uint16_t)CLIP3(
+            (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
+                scs->static_config.encoder_bit_depth),
+            (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
+                scs->static_config.encoder_bit_depth),
+            q);
+
+        ppcs->picture_qp = (uint8_t)CLIP3(
+            (int32_t)scs->static_config.min_qp_allowed,
+            (int32_t)scs->static_config.max_qp_allowed,
+            (int32_t)((frm_hdr->quantization_params.base_q_idx + 2 -
+                MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
+                2));
+#else
         frm_hdr->quantization_params.base_q_idx = (uint8_t)CLIP3(
             (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed],
             (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed],
@@ -2022,6 +2037,7 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
         ppcs->picture_qp = (uint8_t)CLIP3((int32_t)scs->static_config.min_qp_allowed,
                                           (int32_t)scs->static_config.max_qp_allowed,
                                           (frm_hdr->quantization_params.base_q_idx + 2) >> 2);
+#endif
 
         // set initial SB base_q_idx values
         pcs->ppcs->frm_hdr.delta_q_params.delta_q_present = 0;

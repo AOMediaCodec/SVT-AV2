@@ -26,14 +26,31 @@
 
 namespace {
 using svt_av1_test_tool::SVTRandom;
-
+#if CONFIG_EXTQUANT
+#define QUAN_PARAM_LIST                                                      \
+    const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,    \
+        const int32_t *round_ptr, const int32_t *quant_ptr,                  \
+        const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr,                 \
+        TranLow *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr, \
+        const int16_t *scan, const int16_t *iscan
+#else
 #define QUAN_PARAM_LIST                                                      \
     const TranLow *coeff_ptr, intptr_t n_coeffs, const int16_t *zbin_ptr,    \
         const int16_t *round_ptr, const int16_t *quant_ptr,                  \
         const int16_t *quant_shift_ptr, TranLow *qcoeff_ptr,                 \
         TranLow *dqcoeff_ptr, const int16_t *dequant_ptr, uint16_t *eob_ptr, \
         const int16_t *scan, const int16_t *iscan
+#endif
 #define QUAN_HBD_PARAM int16_t log_scale
+#if CONFIG_EXTQUANT
+#define QUAN_QM_PARAM_LIST                                                   \
+    const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,    \
+        const int32_t *round_ptr, const int32_t *quant_ptr,                  \
+        const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr,                 \
+        TranLow *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr, \
+        const int16_t *scan, const int16_t *iscan, const QmVal *qm_ptr,      \
+        const QmVal *iqm_ptr
+#else
 #define QUAN_QM_PARAM_LIST                                                   \
     const TranLow *coeff_ptr, intptr_t n_coeffs, const int16_t *zbin_ptr,    \
         const int16_t *round_ptr, const int16_t *quant_ptr,                  \
@@ -41,6 +58,7 @@ using svt_av1_test_tool::SVTRandom;
         TranLow *dqcoeff_ptr, const int16_t *dequant_ptr, uint16_t *eob_ptr, \
         const int16_t *scan, const int16_t *iscan, const QmVal *qm_ptr,      \
         const QmVal *iqm_ptr
+#endif
 
 typedef void (*QuantizeFunc)(QUAN_PARAM_LIST);
 typedef void (*QuantizeHbdFunc)(QUAN_PARAM_LIST, QUAN_HBD_PARAM);
@@ -100,8 +118,13 @@ class QuantizeTest : public ::testing::TestWithParam<ParamType> {
         pcs.frm_hdr.quantization_params.base_q_idx = 0;
         pcs.scs->static_config.sharpness = 0;
         PictureParentControlSet *pcs_ptr = &pcs;
+#if CONFIG_EXTQUANT
+        svt_av1_build_quantizer(
+            pcs_ptr, bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
+#else
         svt_av1_build_quantizer(
             pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
+#endif
         delete pcs.scs;
     }
 
@@ -199,10 +222,18 @@ class QuantizeLbdTest : public QuantizeTest<QuantizeParam, QuantizeFunc> {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
 
         // Testing uses luminance quantization table
+#if CONFIG_EXTQUANT
+// Testing uses luminance quantization table
+        const int32_t* zbin = qtab_->quant.y_zbin[q];
+
+        const int32_t* round = 0;
+        const int32_t* quant = 0;
+#else
         const int16_t *zbin = qtab_->quant.y_zbin[q];
 
         const int16_t *round = 0;
         const int16_t *quant = 0;
+#endif
         if (type_ == TYPE_B) {
             round = qtab_->quant.y_round[q];
             quant = qtab_->quant.y_quant[q];
@@ -211,8 +242,14 @@ class QuantizeLbdTest : public QuantizeTest<QuantizeParam, QuantizeFunc> {
             quant = qtab_->quant.y_quant_fp[q];
         }
 
+
+#if CONFIG_EXTQUANT
+        const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
+        const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+#else
         const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
+#endif
 
         for (int i = 0; i < test_num; ++i) {
             if (is_loop)
@@ -312,11 +349,19 @@ TEST_P(QuantizeLbdTest, DISABLED_Speed) {
 
     // Testing uses luminance quantization table
     const int q = 22;
+#if CONFIG_EXTQUANT
+    const int32_t* zbin = qtab_->quant.y_zbin[q];
+    const int32_t* round_fp = qtab_->quant.y_round_fp[q];
+    const int32_t* quant_fp = qtab_->quant.y_quant_fp[q];
+    const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
+    const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+#else
     const int16_t *zbin = qtab_->quant.y_zbin[q];
     const int16_t *round_fp = qtab_->quant.y_round_fp[q];
     const int16_t *quant_fp = qtab_->quant.y_quant_fp[q];
     const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
     const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
+#endif
     const int kNumTests = 5000000;
     double time_c, time_o;
     uint64_t start_time_seconds, start_time_useconds;
@@ -402,11 +447,19 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
         // Testing uses 2-D DCT scan order table
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
 
+#if CONFIG_EXTQUANT
+        // Testing uses luminance quantization table
+        const int32_t* zbin = qtab_->quant.y_zbin[q];
+
+        const int32_t* round = 0;
+        const int32_t* quant = 0;
+#else
         // Testing uses luminance quantization table
         const int16_t *zbin = qtab_->quant.y_zbin[q];
 
         const int16_t *round = 0;
         const int16_t *quant = 0;
+#endif
         if (type_ == TYPE_B) {
             round = qtab_->quant.y_round[q];
             quant = qtab_->quant.y_quant[q];
@@ -415,8 +468,13 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
             quant = qtab_->quant.y_quant_fp[q];
         }
 
+#if CONFIG_EXTQUANT
+        const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
+        const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+#else
         const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
+#endif
 
         for (int i = 0; i < test_num; ++i) {
             if (is_loop)
@@ -519,11 +577,19 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
 
     // Testing uses luminance quantization table
     const int q = 22;
+#if CONFIG_EXTQUANT
+    const int32_t* zbin = qtab_->quant.y_zbin[q];
+    const int32_t* round_fp = qtab_->quant.y_round_fp[q];
+    const int32_t* quant_fp = qtab_->quant.y_quant_fp[q];
+    const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
+    const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+#else
     const int16_t *zbin = qtab_->quant.y_zbin[q];
     const int16_t *round_fp = qtab_->quant.y_round_fp[q];
     const int16_t *quant_fp = qtab_->quant.y_quant_fp[q];
     const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
     const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
+#endif
     const int kNumTests = 5000000;
     double time_c, time_o;
     uint64_t start_time_seconds, start_time_useconds;
@@ -615,7 +681,17 @@ class QuantizeQmTest : public QuantizeTest<QuantizeQmParam, QuantizeQmFunc> {
 
         // Testing uses 2-D DCT scan order table
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
+#if CONFIG_EXTQUANT
+        // Testing uses luminance quantization table
+        const int32_t* zbin = qtab_->quant.y_zbin[q];
 
+        // ASSERT_EQ(type_ == TYPE_FP);
+        const int32_t* round = qtab_->quant.y_round_fp[q];
+        const int32_t* quant = qtab_->quant.y_quant_fp[q];
+
+        const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
+        const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+#else
         // Testing uses luminance quantization table
         const int16_t *zbin = qtab_->quant.y_zbin[q];
 
@@ -625,6 +701,7 @@ class QuantizeQmTest : public QuantizeTest<QuantizeQmParam, QuantizeQmFunc> {
 
         const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
+#endif
 
         const TxSize qm_tx_size = av1_get_adjusted_tx_size(tx_size_);
         const QmVal *qm_ptr = qmatrix_[qm_level_][0][qm_tx_size];
