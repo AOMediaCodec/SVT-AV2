@@ -4076,7 +4076,10 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
 #if CONFIG_OPTFLOW_REFINEMENT
     scs->enable_opfl_refine = DEFAULT;
 #endif
-
+#if CONFIG_TIP
+    scs->enable_tip = DEFAULT;
+    scs->enable_tip_hole_fill = DEFAULT;
+#endif
 
     // Padding Offsets
     scs->b64_size                          = 64;

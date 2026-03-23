@@ -2883,6 +2883,18 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         scs->seq_header.enable_opfl_refine = (uint8_t)scs->enable_opfl_refine;
     }
 #endif
+#if CONFIG_TIP
+    if (scs->enable_tip == DEFAULT) {
+        scs->seq_header.enable_tip = 0;
+    }
+    else {
+        scs->seq_header.enable_tip = (uint8_t)scs->enable_tip;
+        if (scs->enable_tip_hole_fill == DEFAULT) {
+            scs->seq_header.enable_tip_hole_fill = (uint8_t)scs->enable_tip_hole_fill;
+        }
+    }
+#endif
+
 }
 
 /*
