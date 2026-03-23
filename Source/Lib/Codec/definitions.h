@@ -1291,6 +1291,9 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 #else
 #define DRL_MODE_CONTEXTS 3
 #endif
+#if CONFIG_BVP_IMPROVEMENT
+#define MAX_REF_BV_STACK_SIZE 4
+#endif
 
 #define GLOBALMV_OFFSET 3
 #define REFMV_OFFSET 4

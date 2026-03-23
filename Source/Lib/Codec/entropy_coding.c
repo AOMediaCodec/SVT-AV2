@@ -3638,6 +3638,10 @@ static void write_uncompressed_header_obu(SequenceControlSet* scs /*Av1Comp *cpi
                 if (frm_hdr->allow_global_intrabc) {
                     svt_aom_wb_write_bit(wb, frm_hdr->allow_local_intrabc);
                 }
+#if CONFIG_BVP_IMPROVEMENT
+                aom_wb_write_primitive_quniform(
+                    wb, MAX_MAX_DRL_BITS - MIN_MAX_DRL_BITS + 1, frm_hdr->max_drl_bits - MIN_MAX_DRL_BITS);
+#endif
             }
 #endif
         }
@@ -3655,6 +3659,10 @@ static void write_uncompressed_header_obu(SequenceControlSet* scs /*Av1Comp *cpi
                     if (frm_hdr->allow_global_intrabc) {
                         svt_aom_wb_write_bit(wb, frm_hdr->allow_local_intrabc);
                     }
+#if CONFIG_BVP_IMPROVEMENT
+                    aom_wb_write_primitive_quniform(
+                        wb, MAX_MAX_DRL_BITS - MIN_MAX_DRL_BITS + 1, frm_hdr->max_drl_bits - MIN_MAX_DRL_BITS);
+#endif
                 }
 #endif
             }
@@ -4592,6 +4600,22 @@ int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type) {
     return (slice_type == I_SLICE && frm_hdr->allow_screen_content_tools && frm_hdr->allow_intrabc);
 }
 
+#if CONFIG_BVP_IMPROVEMENT
+static void write_intrabc_drl_idx(int max_ref_bv_num, FRAME_CONTEXT* ec_ctx, const MbModeInfo* mbmi, AomWriter* w) {
+    //assert(!mbmi->skip_mode);
+    //assert(mbmi->intrabc_drl_idx < mbmi_ext_frame->ref_mv_count);
+    //assert(mbmi->intrabc_drl_idx < max_ref_bv_num);
+
+    int bit_cnt = 0;
+    for (int idx = 0; idx < max_ref_bv_num - 1; ++idx) {
+        aom_write_symbol(w, mbmi->block_mi.intrabc_drl_idx != idx, ec_ctx->intrabc_drl_idx_cdf[bit_cnt], 2);
+        if (mbmi->block_mi.intrabc_drl_idx == idx)
+            break;
+        ++bit_cnt;
+    }
+}
+#endif
+
 static void write_intrabc_info(FRAME_CONTEXT* ec_ctx, MbModeInfo* mbmi, EcBlkStruct* blk_ptr, AomWriter* w) {
     int use_intrabc = mbmi->block_mi.use_intrabc;
     aom_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf, 2);
@@ -4601,7 +4625,13 @@ static void write_intrabc_info(FRAME_CONTEXT* ec_ctx, MbModeInfo* mbmi, EcBlkStr
         //assert(mbmi->motion_mode == SIMPLE_TRANSLATION);
         Mv dv_ref = blk_ptr->predmv[0];
         Mv mv     = mbmi->block_mi.mv[INTRA_FRAME];
+#if CONFIG_BVP_IMPROVEMENT
+        aom_write_symbol(w, 0, ec_ctx->intrabc_mode_cdf, 2);
+        write_intrabc_drl_idx(MAX_REF_BV_STACK_SIZE, ec_ctx, mbmi, w);
         svt_av1_encode_dv(w, &mv, &dv_ref, &ec_ctx->ndvc);
+#else
+        svt_av1_encode_dv(w, &mv, &dv_ref, &ec_ctx->ndvc);
+#endif
     }
 }
 
