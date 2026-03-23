@@ -211,8 +211,13 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
         sb_cnt = ppcs->b64_total_count;
     }
 
+#if CONFIG_EXTQUANT
+    uint16_t min_qindex = MAXQ;
+    uint16_t max_qindex = MINQ;
+#else
     uint8_t min_qindex = MAXQ;
     uint8_t max_qindex = MINQ;
+#endif
 
 #if DEBUG_VAR_BOOST_STATS
     SVT_DEBUG("TPL/CQP SB qindex, frame %llu, temp. level %i\n", pcs->picture_number, pcs->temporal_layer_index);

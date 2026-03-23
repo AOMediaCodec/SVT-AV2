@@ -327,6 +327,10 @@ typedef struct SequenceControlSet {
 #if CONFIG_ORIP
     int8_t enable_orip; // To turn on/off sub-block based ORIP
 #endif
+#if CONFIG_OPTFLOW_REFINEMENT
+    int8_t enable_opfl_refine; // To turn on/off optical flow refinement
+#endif
+
 } SequenceControlSet;
 
 typedef struct EbSequenceControlSetInstance {

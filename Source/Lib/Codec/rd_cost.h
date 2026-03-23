@@ -109,6 +109,39 @@ static INLINE uint8_t av1_drl_ctx(const CandidateMv* ref_mv_stack, int32_t ref_i
 
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class);
+
+#if CONFIG_OPTFLOW_REFINEMENT
+static const int comp_idx_to_opfl_mode[INTER_COMPOUND_REF_TYPES] = {
+    NEAR_NEARMV_OPTFLOW,
+    NEAR_NEWMV_OPTFLOW,
+    NEW_NEARMV_OPTFLOW,
+    -1,
+    NEW_NEWMV_OPTFLOW,
+#if CONFIG_JOINT_MVD
+    JOINT_NEWMV_OPTFLOW,
+#endif // CONFIG_JOINT_MVD
+};
+
+static INLINE int opfl_get_comp_idx(int mode) {
+    switch (mode) {
+    case NEAR_NEARMV:
+    case NEAR_NEARMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEAR_NEARMV);
+    case NEAR_NEWMV:
+    case NEAR_NEWMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEAR_NEWMV);
+    case NEW_NEARMV:
+    case NEW_NEARMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEW_NEARMV);
+    case NEW_NEWMV:
+    case NEW_NEWMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEW_NEWMV);
+    case GLOBAL_GLOBALMV: return INTER_COMPOUND_OFFSET(GLOBAL_GLOBALMV);
+#if CONFIG_JOINT_MVD
+    case JOINT_NEWMV:
+    case JOINT_NEWMV_OPTFLOW: return INTER_COMPOUND_OFFSET(JOINT_NEWMV);
+#endif // CONFIG_JOINT_MVD
+    default: assert(0); return 0;
+    }
+}
+#endif // CONFIG_OPTFLOW_REFINEMENT
+
 #ifdef __cplusplus
 }
 #endif

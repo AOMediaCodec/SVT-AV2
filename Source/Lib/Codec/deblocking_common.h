@@ -35,6 +35,12 @@ static const int mode_lf_lut[] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // INTRA_MODES
     1, 0, 1, // INTER_SINGLE_MODES (GLOBALMV == 0)
     1, 1, 1, 0, 1, // INTER_COMPOUND_MODES (GLOBAL_GLOBALMV == 0)
+#if CONFIG_OPTFLOW_REFINEMENT
+    1, 1, 1, 1,
+#if CONFIG_JOINT_MVD
+    1,
+#endif
+#endif
 };
 #else
 static const int32_t mode_lf_lut[] = {

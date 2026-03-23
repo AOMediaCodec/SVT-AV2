@@ -405,7 +405,12 @@ static const AomCdfProb default_drl2_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {
     {AOM_CDF2(12992)}, {AOM_CDF2(7518)}, {AOM_CDF2(18309)}, {AOM_CDF2(17119)}, {AOM_CDF2(15195)}, {AOM_CDF2(15214)},
     {AOM_CDF2(16777)}, {AOM_CDF2(16998)}, {AOM_CDF2(14311)}, {AOM_CDF2(16618)}, {AOM_CDF2(14980)}, {AOM_CDF2(15963)} };
 
+#if CONFIG_OPTFLOW_REFINEMENT
+static const AomCdfProb
+default_inter_compound_mode_cdf[INTER_COMPOUND_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_REF_TYPES)] = {
+#else
 static const AomCdfProb default_inter_compound_mode_cdf[INTER_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_MODES)] = {
+#endif
     {AOM_CDF5(10510, 17103, 22330, 24536)},
     {AOM_CDF5(14805, 20117, 24655, 25891)},
     {AOM_CDF5(15700, 20333, 24425, 25305)},
@@ -2740,7 +2745,11 @@ void svt_av1_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
     RESET_CDF_COUNTER(fc->refmv_cdf, 2);
     RESET_CDF_COUNTER(fc->drl_cdf, 2);
 #endif
+#if CONFIG_OPTFLOW_REFINEMENT
+    RESET_CDF_COUNTER(fc->inter_compound_mode_cdf, INTER_COMPOUND_REF_TYPES);
+#else
     RESET_CDF_COUNTER(fc->inter_compound_mode_cdf, INTER_COMPOUND_MODES);
+#endif
     RESET_CDF_COUNTER(fc->compound_type_cdf, MASKED_COMPOUND_TYPES);
     RESET_CDF_COUNTER(fc->wedge_idx_cdf, 16);
     RESET_CDF_COUNTER(fc->interintra_cdf, 2);

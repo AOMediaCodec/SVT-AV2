@@ -2588,7 +2588,12 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
     AVERAGE_CDF(ctx_left->refmv_cdf, ctx_tr->refmv_cdf, 2);
     AVERAGE_CDF(ctx_left->drl_cdf, ctx_tr->drl_cdf, 2);
 #endif
+#if CONFIG_OPTFLOW_REFINEMENT
+    AVERAGE_CDF(ctx_left->inter_compound_mode_cdf,
+        ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_REF_TYPES);
+#else
     AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_MODES);
+#endif
     AVERAGE_CDF(ctx_left->compound_type_cdf, ctx_tr->compound_type_cdf, MASKED_COMPOUND_TYPES);
     AVERAGE_CDF(ctx_left->wedge_idx_cdf, ctx_tr->wedge_idx_cdf, 16);
     AVERAGE_CDF(ctx_left->interintra_cdf, ctx_tr->interintra_cdf, 2);

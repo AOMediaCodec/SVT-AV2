@@ -2875,7 +2875,14 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         scs->seq_header.enable_orip = (uint8_t)scs->enable_orip;
     }
 #endif
-
+#if CONFIG_OPTFLOW_REFINEMENT
+    if (scs->enable_opfl_refine == DEFAULT) {
+        scs->seq_header.enable_opfl_refine = 0;
+    }
+    else {
+        scs->seq_header.enable_opfl_refine = (uint8_t)scs->enable_opfl_refine;
+    }
+#endif
 }
 
 /*

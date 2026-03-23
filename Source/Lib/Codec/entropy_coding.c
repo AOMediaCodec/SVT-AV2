@@ -1742,9 +1742,15 @@ static void write_mb_interp_filter(BlockSize bsize, MvReferenceFrame rf0, MvRefe
 
 static void write_inter_compound_mode(FRAME_CONTEXT* frame_context, AomWriter* ec_writer, PredictionMode mode,
                                       const int16_t mode_ctx) {
+#if CONFIG_OPTFLOW_REFINEMENT
+    int comp_mode_idx = opfl_get_comp_idx(mode);
+    aom_write_symbol(
+        ec_writer, comp_mode_idx, frame_context->inter_compound_mode_cdf[mode_ctx], INTER_COMPOUND_REF_TYPES);
+#else
     assert(is_inter_compound_mode(mode));
     aom_write_symbol(
         ec_writer, INTER_COMPOUND_OFFSET(mode), frame_context->inter_compound_mode_cdf[mode_ctx], INTER_COMPOUND_MODES);
+#endif
 }
 
 int svt_aom_get_reference_mode_context_new(const MacroBlockD* xd);
@@ -2977,6 +2983,11 @@ static void write_sequence_header_avm(SequenceControlSet* scs, struct AomWriteBi
 #endif
 #if CONFIG_ORIP
     svt_aom_wb_write_bit(wb, scs->seq_header.enable_orip);
+#endif
+#if CONFIG_OPTFLOW_REFINEMENT
+    if (scs->seq_header.order_hint_info.enable_order_hint) {
+        svt_aom_wb_write_literal(wb, scs->seq_header.enable_opfl_refine, 2);
+    }
 #endif
 }
 #endif

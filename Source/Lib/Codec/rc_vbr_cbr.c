@@ -928,7 +928,11 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
         } else {
             // Inherit qp from reference qps. Derive the temporal layer of the reference pictures
             EbReferenceObject* ref_obj_l0     = get_ref_obj(pcs, REF_LIST_0, 0);
+#if CONFIG_EXTQUANT
+            uint16_t           ref_base_q_idx = pcs->ref_base_q_idx[REF_LIST_0][0];
+#else
             uint8_t            ref_base_q_idx = pcs->ref_base_q_idx[REF_LIST_0][0];
+#endif
             uint8_t            max_tmp_layer  = ref_obj_l0->tmp_layer_idx;
             int                dist           = abs((int)pcs->picture_number - (int)ref_obj_l0->ref_poc);
             bool               best_is_islice = ref_obj_l0->slice_type == I_SLICE;

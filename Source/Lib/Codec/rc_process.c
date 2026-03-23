@@ -520,7 +520,11 @@ uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint8_t q_index, ui
 }
 
 void svt_aom_lambda_assign(PictureControlSet* pcs, uint32_t* fast_lambda, uint32_t* full_lambda, EbBitDepth bit_depth,
+#if CONFIG_EXTQUANT
+                           uint16_t qp_index, bool multiply_lambda) {
+#else
                            uint8_t qp_index, bool multiply_lambda) {
+#endif
     if (bit_depth == EB_EIGHT_BIT) {
         *full_lambda = svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
         *fast_lambda = av1_lambda_mode_decision8_bit_sad[qp_index];

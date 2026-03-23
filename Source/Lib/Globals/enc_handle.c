@@ -4073,6 +4073,10 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
 #if CONFIG_ORIP
     scs->enable_orip = DEFAULT;
 #endif
+#if CONFIG_OPTFLOW_REFINEMENT
+    scs->enable_opfl_refine = DEFAULT;
+#endif
+
 
     // Padding Offsets
     scs->b64_size                          = 64;

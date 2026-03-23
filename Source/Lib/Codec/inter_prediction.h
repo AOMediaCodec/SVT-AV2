@@ -375,6 +375,15 @@ static INLINE PredictionMode compound_ref0_mode(PredictionMode mode) {
         NEWMV, // NEW_NEARMV
         GLOBALMV, // GLOBAL_GLOBALMV
         NEWMV, // NEW_NEWMV
+#if CONFIG_OPTFLOW_REFINEMENT
+        NEARMV, // NEAR_NEARMV_OPTFLOW
+        NEARMV, // NEAR_NEWMV_OPTFLOW
+        NEWMV, // NEW_NEARMV_OPTFLOW
+        NEWMV, // NEW_NEWMV_OPTFLOW
+#if CONFIG_JOINT_MVD
+        NEWMV, // JOINT_NEWMV_OPTFLOW
+#endif
+#endif
     };
     assert(NELEMENTS(lut) == MB_MODE_COUNT);
     assert(is_inter_compound_mode(mode));
@@ -414,6 +423,15 @@ static INLINE PredictionMode compound_ref1_mode(PredictionMode mode) {
         NEARMV, // NEW_NEARMV
         GLOBALMV, // GLOBAL_GLOBALMV
         NEWMV, // NEW_NEWMV
+#if CONFIG_OPTFLOW_REFINEMENT
+        NEARMV, // NEAR_NEARMV_OPTFLOW
+        NEARMV, // NEAR_NEWMV_OPTFLOW
+        NEWMV, // NEW_NEARMV_OPTFLOW
+        NEWMV, // NEW_NEWMV_OPTFLOW
+#if CONFIG_JOINT_MVD
+        NEWMV, // JOINT_NEWMV_OPTFLOW
+#endif
+#endif
     };
     assert(NELEMENTS(lut) == MB_MODE_COUNT);
     assert(is_inter_compound_mode(mode));

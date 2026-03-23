@@ -53,6 +53,8 @@
 #define QUANT_FP_BITS 4
 #endif // CONFIG_EXTQUANT
 
+#define CONFIG_OPTFLOW_REFINEMENT 1 // CWG-B041, only HLS
+
 #endif
 
 #endif // AvmDefinitions_h

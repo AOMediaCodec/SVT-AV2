@@ -696,8 +696,11 @@ typedef struct FrameContexts {
     AomCdfProb refmv_cdf[REFMV_MODE_CONTEXTS][CDF_SIZE(2)];
     AomCdfProb drl_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)];
 #endif
-
+#if CONFIG_OPTFLOW_REFINEMENT
+    AomCdfProb inter_compound_mode_cdf[INTER_COMPOUND_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_REF_TYPES)];
+#else
     AomCdfProb inter_compound_mode_cdf[INTER_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_MODES)];
+#endif
     AomCdfProb compound_type_cdf[BLOCK_SIZES_ALL][CDF_SIZE(MASKED_COMPOUND_TYPES)];
     AomCdfProb wedge_idx_cdf[BLOCK_SIZES_ALL][CDF_SIZE(16)];
     AomCdfProb interintra_cdf[BlockSize_GROUPS][CDF_SIZE(2)];
