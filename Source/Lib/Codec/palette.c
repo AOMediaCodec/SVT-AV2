@@ -121,6 +121,15 @@ int svt_av1_index_color_cache(const uint16_t* color_cache, int n_cache, const ui
     int in_cache_flags[PALETTE_MAX_SIZE];
     memset(in_cache_flags, 0, sizeof(in_cache_flags));
     for (int i = 0; i < n_cache && n_in_cache < n_colors; ++i) {
+#if CONFIG_INDEP_PALETTE_PARSING
+        int duplicate = 0;
+        for (int j = 0; j < i; j++) {
+            if (color_cache[i] == color_cache[j])
+                duplicate = 1;
+        }
+        if (duplicate)
+            continue;
+#endif
         for (int j = 0; j < n_colors; ++j) {
             if (colors[j] == color_cache[i]) {
                 in_cache_flags[j]    = 1;
@@ -152,10 +161,12 @@ int svt_av1_palette_color_cost_y(const PaletteModeInfo* const pmi, uint16_t* col
 }
 
 static void palette_add_to_cache(uint16_t* cache, int* n, uint16_t val) {
+#if !CONFIG_INDEP_PALETTE_PARSING
     // Do not add an already existing value
     if (*n > 0 && val == cache[*n - 1]) {
         return;
     }
+#endif
 
     cache[(*n)++] = val;
 }
@@ -186,6 +197,13 @@ int svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache) {
     while (above_n > 0 && left_n > 0) {
         uint16_t v_above = above_colors[above_idx];
         uint16_t v_left  = left_colors[left_idx];
+#if CONFIG_INDEP_PALETTE_PARSING
+        palette_add_to_cache(cache, &n, v_above);
+
+        ++above_idx, --above_n;
+        palette_add_to_cache(cache, &n, v_left);
+        ++left_idx, --left_n;
+#else
         if (v_left < v_above) {
             palette_add_to_cache(cache, &n, v_left);
             ++left_idx, --left_n;
@@ -196,6 +214,7 @@ int svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache) {
                 ++left_idx, --left_n;
             }
         }
+#endif
     }
     while (above_n-- > 0) {
         uint16_t val = above_colors[above_idx++];
