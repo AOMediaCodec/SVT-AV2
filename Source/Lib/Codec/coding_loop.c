@@ -1052,25 +1052,62 @@ static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm
             mv->ref_frame = NONE_FRAME;
             mv->mv.as_int = 0;
 
-            for (int idx = 0; idx < 2; ++idx) {
-                MvReferenceFrame ref_frame = mi.block_mi.ref_frame[idx];
-                if (ref_frame > INTRA_FRAME) {
-                    int8_t ref_idx = pcs->ref_frame_side[ref_frame];
-                    if (ref_idx) {
-                        continue;
-                    }
-                    if ((abs(mi.block_mi.mv[idx].y) > REFMVS_LIMIT) || (abs(mi.block_mi.mv[idx].x) > REFMVS_LIMIT)) {
-                        continue;
-                    }
-                    mv->ref_frame = ref_frame;
-                    mv->mv.as_int = mi.block_mi.mv[idx].as_int;
+#if CONFIG_TMVP_IMPROVEMENT
+            if (mi.block_mi.ref_frame[0] > INTRA_FRAME && mi.block_mi.ref_frame[1] == NONE_FRAME) {
+                if ((abs(mi.block_mi.mv[0].y) <= REFMVS_LIMIT) &&
+
+                    (abs(mi.block_mi.mv[0].x) <= REFMVS_LIMIT)) {
+                    mv->ref_frame = mi.block_mi.ref_frame[0];
+                    mv->mv.as_int = mi.block_mi.mv[0].as_int;
                 }
             }
+            else {
+#endif
+                for (int idx = 0; idx < 2; ++idx) {
+                    MvReferenceFrame ref_frame = mi.block_mi.ref_frame[idx];
+                    if (ref_frame > INTRA_FRAME) {
+                        int8_t ref_idx = pcs->ref_frame_side[ref_frame];
+                        if (ref_idx) {
+                            continue;
+                        }
+                        if ((abs(mi.block_mi.mv[idx].y) > REFMVS_LIMIT) || (abs(mi.block_mi.mv[idx].x) > REFMVS_LIMIT)) {
+                            continue;
+                        }
+                        mv->ref_frame = ref_frame;
+                        mv->mv.as_int = mi.block_mi.mv[idx].as_int;
+                    }
+                }
+#if CONFIG_TMVP_IMPROVEMENT
+            }
+#endif
             mv++;
         }
         frame_mvs += frame_mvs_stride;
     }
 }
+
+#if CONFIG_TMVP_IMPROVEMENT
+static void av1_copy_frame_intra_mvs(PictureControlSet* pcs, const Av1Common* const cm, MbModeInfo mi, int mi_row,
+    int mi_col, int x_mis, int y_mis, EbReferenceObject* object_ptr) {
+    (void)pcs;
+    (void)mi;
+    const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_cols, 1);
+    MV_REF* frame_mvs = object_ptr->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
+    x_mis = ROUND_POWER_OF_TWO(x_mis, 1);
+    y_mis = ROUND_POWER_OF_TWO(y_mis, 1);
+    int w, h;
+
+    for (h = 0; h < y_mis; h++) {
+        MV_REF* mv = frame_mvs;
+        for (w = 0; w < x_mis; w++) {
+            mv->ref_frame = NONE_FRAME;
+            mv->mv.as_int = 0;
+            mv++;
+        }
+        frame_mvs += frame_mvs_stride;
+    }
+}
+#endif
 
 /*
  * Convert the recon picture from 16bit to 8bit.  Recon pic is passed through the pcs.
@@ -1758,7 +1795,17 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         const int          y_mis  = AOMMIN(ctx->blk_geom->bheight >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_rows - mi_row);
         EbReferenceObject* obj_l0 = (EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
 
+#if CONFIG_TMVP_IMPROVEMENT
+        if (mbmi[0].block_mi.mode < INTRA_MODE_END) {
+            av1_copy_frame_intra_mvs(
+                pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
+        }
+        else {
+            av1_copy_frame_mvs(pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
+        }
+#else
         av1_copy_frame_mvs(pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
+#endif
     }
 }
 

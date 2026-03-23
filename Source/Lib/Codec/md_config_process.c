@@ -486,6 +486,78 @@ static int get_block_position(Av1Common* cm, int* mi_r, int* mi_c, int blk_row, 
     return 1;
 }
 
+#if CONFIG_TMVP_IMPROVEMENT
+static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, MvReferenceFrame start_frame, int dir) {
+    TPL_MV_REF* tpl_mvs_base = pcs->tpl_mvs;
+    int         ref_offset[REF_FRAMES] = { 0 };
+
+    uint8_t list_idx0, ref_idx_l0;
+    list_idx0 = get_list_idx(start_frame);
+    ref_idx_l0 = get_ref_frame_idx(start_frame);
+    EbReferenceObject* start_frame_buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+    if (start_frame_buf == NULL)
+        return 0;
+
+    if (start_frame_buf->frame_type == KEY_FRAME || start_frame_buf->frame_type == INTRA_ONLY_FRAME)
+        return 0;
+
+    if (start_frame_buf->mi_rows != cm->mi_rows || start_frame_buf->mi_cols != cm->mi_cols)
+        return 0;
+
+    const int                 start_frame_order_hint = start_frame_buf->order_hint;
+    const unsigned int* const ref_order_hints = &start_frame_buf->ref_order_hint[0];
+    const int                 cur_order_hint = pcs->ppcs->cur_order_hint;
+    int                       start_to_current_frame_offset = get_relative_dist(
+        &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, cur_order_hint);
+
+    for (MvReferenceFrame rf = LAST_FRAME; rf <= INTER_REFS_PER_FRAME; ++rf) {
+        ref_offset[rf] = get_relative_dist(
+            &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[rf - LAST_FRAME]);
+    }
+
+    if (dir == 2)
+        start_to_current_frame_offset = -start_to_current_frame_offset;
+
+    MV_REF* mv_ref_base = start_frame_buf->mvs;
+    const int mvs_rows = (cm->mi_rows + 1) >> 1;
+    const int mvs_cols = (cm->mi_cols + 1) >> 1;
+
+    for (int blk_row = 0; blk_row < mvs_rows; ++blk_row) {
+        for (int blk_col = 0; blk_col < mvs_cols; ++blk_col) {
+            MV_REF* mv_ref = &mv_ref_base[blk_row * mvs_cols + blk_col];
+            Mv      fwd_mv = mv_ref->mv;
+
+            if (mv_ref->ref_frame > INTRA_FRAME) {
+                Mv this_mv;
+                int   mi_r, mi_c;
+                int   ref_frame_offset = ref_offset[mv_ref->ref_frame];
+
+                int pos_valid = abs(ref_frame_offset) <= MAX_FRAME_DISTANCE && ref_frame_offset < 0 &&
+                    abs(start_to_current_frame_offset) <= MAX_FRAME_DISTANCE;
+
+                if (pos_valid) {
+                    ref_frame_offset = -ref_frame_offset;
+                    get_mv_projection(&this_mv, fwd_mv, start_to_current_frame_offset, ref_frame_offset);
+                    pos_valid = get_block_position(cm, &mi_r, &mi_c, blk_row, blk_col, this_mv, 0);
+                }
+
+                if (pos_valid) {
+                    fwd_mv.y = -fwd_mv.y;
+                    fwd_mv.x = -fwd_mv.x;
+                    const int mi_offset = mi_r * (cm->mi_stride >> 1) + mi_c;
+                    if (tpl_mvs_base[mi_offset].mfmv0.as_int == INVALID_MV) {
+                        tpl_mvs_base[mi_offset].mfmv0.y = fwd_mv.y;
+                        tpl_mvs_base[mi_offset].mfmv0.x = fwd_mv.x;
+                        tpl_mvs_base[mi_offset].ref_frame_offset = ref_frame_offset;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
+#endif // CONFIG_TMVP_IMPROVEMENT
+
 // Note: motion_filed_projection finds motion vectors of current frame's
 // reference frame, and projects them to current frame. To make it clear,
 // let's call current frame's reference frame as start frame.
@@ -554,8 +626,15 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
                 if (pos_valid) {
                     const int mi_offset = mi_r * (cm->mi_stride >> 1) + mi_c;
 
-                    tpl_mvs_base[mi_offset].mfmv0.as_int     = fwd_mv.as_int;
-                    tpl_mvs_base[mi_offset].ref_frame_offset = ref_frame_offset;
+#if CONFIG_TMVP_IMPROVEMENT
+                    if (tpl_mvs_base[mi_offset].mfmv0.as_int == INVALID_MV) {
+#endif
+                        tpl_mvs_base[mi_offset].mfmv0.as_int     = fwd_mv.as_int;
+                        tpl_mvs_base[mi_offset].ref_frame_offset = ref_frame_offset;
+#if CONFIG_TMVP_IMPROVEMENT
+                    }
+#endif
+
                 }
             }
         }
@@ -577,6 +656,9 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     const int                cur_order_hint = pcs->ppcs->cur_order_hint;
     const EbReferenceObject* ref_buf[INTER_REFS_PER_FRAME];
     int                      ref_order_hint[INTER_REFS_PER_FRAME];
+#if CONFIG_TMVP_IMPROVEMENT
+    int has_bwd_ref = 0;
+#endif
 
     for (int ref_frame = LAST_FRAME; ref_frame <= ALTREF_FRAME; ref_frame++) {
         const int ref_idx    = ref_frame - LAST_FRAME;
@@ -600,6 +682,9 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         if (get_relative_dist(order_hint_info, order_hint, cur_order_hint) > 0) {
 #endif
             pcs->ref_frame_side[ref_frame] = 1;
+#if CONFIG_TMVP_IMPROVEMENT
+            has_bwd_ref = 1;
+#endif
         } else if (order_hint == cur_order_hint) {
             pcs->ref_frame_side[ref_frame] = -1;
         }
@@ -616,6 +701,18 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     }
 
     int ref_stamp = MFMV_STACK_SIZE - 1;
+#if CONFIG_TMVP_IMPROVEMENT
+    if (has_bwd_ref) {
+        if (ref_buf[0 /*LAST_FRAME - LAST_FRAME*/] != NULL) {
+            const int alt_of_lst_order_hint =
+                ref_buf[0 /* LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
+
+            const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[GOLDEN_FRAME - LAST_FRAME]);
+            if (!is_lst_overlay)
+                motion_field_projection_bwd(cm, pcs, LAST_FRAME, 2);
+        }
+    }
+#else
     if (ref_buf[0 /*LAST_FRAME - LAST_FRAME*/] != NULL) {
         const int alt_of_lst_order_hint =
             ref_buf[0 /*LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
@@ -626,6 +723,7 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
 
         --ref_stamp;
     }
+#endif
 
     if (get_relative_dist(order_hint_info, ref_order_hint[BWDREF_FRAME - LAST_FRAME], cur_order_hint) > 0) {
         if (motion_field_projection(cm, pcs, BWDREF_FRAME, 0)) {
@@ -639,12 +737,30 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         }
     }
 
+#if CONFIG_TMVP_IMPROVEMENT
+    if (ref_buf[0 /*LAST_FRAME - LAST_FRAME*/] != NULL) {
+        const int alt_of_lst_order_hint =
+            ref_buf[0 /*LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
+
+        const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[GOLDEN_FRAME - LAST_FRAME]);
+        if (!is_lst_overlay)
+            motion_field_projection(cm, pcs, LAST_FRAME, 2);
+        --ref_stamp;
+    }
+#endif
+
     if (get_relative_dist(order_hint_info, ref_order_hint[ALTREF_FRAME - LAST_FRAME], cur_order_hint) > 0 &&
         ref_stamp >= 0) {
         if (motion_field_projection(cm, pcs, ALTREF_FRAME, 0)) {
             --ref_stamp;
         }
     }
+
+#if CONFIG_TMVP_IMPROVEMENT
+    if (has_bwd_ref && ref_stamp >= 0) {
+        motion_field_projection_bwd(cm, pcs, LAST2_FRAME, 2);
+    }
+#endif
 
     if (ref_stamp >= 0) {
         motion_field_projection(cm, pcs, LAST2_FRAME, 2);
