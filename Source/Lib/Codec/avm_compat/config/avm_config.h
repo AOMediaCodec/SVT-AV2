@@ -1,0 +1,74 @@
+/*
+ * Copyright (c) 2021, Alliance for Open Media. All rights reserved
+ *
+ * This source code is subject to the terms of the BSD 3-Clause Clear License
+ * and the Alliance for Open Media Patent License 1.0. If the BSD 3-Clause Clear
+ * License was not distributed with this source code in the LICENSE file, you
+ * can obtain it at aomedia.org/license/software-license/bsd-3-c-c/.  If the
+ * Alliance for Open Media Patent License 1.0 was not distributed with this
+ * source code in the PATENTS file, you can obtain it at
+ * aomedia.org/license/patent-license/.
+ */
+
+/* SVT2 compatibility stub for AVM config/avm_config.h
+ * Sets all CONFIG_* feature flags to safe defaults for SVT2 build.
+ * Generated manually — mirrors what CMake would produce in an AVM build. */
+
+#ifndef AVM_CONFIG_AVM_CONFIG_H_
+#define AVM_CONFIG_AVM_CONFIG_H_
+
+/* Debug / instrumentation — always off in SVT2 */
+#define CONFIG_RD_DEBUG              0
+#define CONFIG_BITSTREAM_DEBUG       0
+#define CONFIG_ENTROPY_STATS         0
+#define CONFIG_INTERNAL_STATS        0
+#define CONFIG_ACCOUNTING            0
+#define CONFIG_QM_DEBUG              0
+
+/* AV2 codec tools — match what SVT2 avm_definitions.h enables */
+#define CONFIG_SDP                   1
+#define CONFIG_IST                   1
+#define CONFIG_MRLS                  1
+#define CONFIG_CCSO                  1
+#define CONFIG_ORIP                  1
+#define CONFIG_OPTFLOW_REFINEMENT    1
+#define CONFIG_TIP                   1
+#define CONFIG_TIP_HOLE_FILL         1
+#define CONFIG_BRU                   0
+#define CONFIG_GDF                   0
+#define CONFIG_INTRA_DIP             0
+#define CONFIG_SECONDARY_TX          0
+#define CONFIG_BVP_IMPROVEMENT       0
+#define CONFIG_COMPOUND_WARP_SAMPLES 0
+#define CONFIG_SMVP_IMPROVEMENT      0
+#define CONFIG_TMVP_IMPROVEMENT      0
+#define CONFIG_EXTENDED_WARP_PREDICTION 0
+#define CONFIG_INDEP_PALETTE_PARSING 0
+#define CONFIG_NEW_COLOR_MAP_CODING  0
+#define CONFIG_LCR                   0
+#define CONFIG_PARAKIT               0
+
+/* Platform / capability flags — match SVT2 build system */
+#ifndef HAVE_AVX2
+#define HAVE_AVX2 1
+#endif
+#ifndef HAVE_SSE4_1
+#define HAVE_SSE4_1 1
+#endif
+#ifndef HAVE_SSE2
+#define HAVE_SSE2 1
+#endif
+#ifndef HAVE_NEON
+#define HAVE_NEON 0
+#endif
+
+/* Inline keyword */
+#ifndef INLINE
+#ifdef _MSC_VER
+#define INLINE __inline
+#else
+#define INLINE inline
+#endif
+#endif
+
+#endif  /* AVM_CONFIG_AVM_CONFIG_H_ */

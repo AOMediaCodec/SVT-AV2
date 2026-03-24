@@ -28,6 +28,9 @@ else()
         VERBATIM)
 endif()
 
+# avm_compat: AVM bit-writing layer ported from avm-a
+set(AVM_COMPAT_DIR ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat)
+
 if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
 # Include Encoder Subdirectories
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/
@@ -39,7 +42,9 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSE4_1/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_AVX2/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_AVX512/
-    ${PROJECT_SOURCE_DIR}/third_party/fastfeat/)
+    ${PROJECT_SOURCE_DIR}/third_party/fastfeat/
+    ${AVM_COMPAT_DIR}
+    ${AVM_COMPAT_DIR}/avm_dsp)
 elseif(NOT COMPILE_C_ONLY AND HAVE_ARM_PLATFORM)
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Globals/
@@ -50,14 +55,18 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_NEON_I8MM/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SVE/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SVE2/
-    ${PROJECT_SOURCE_DIR}/third_party/fastfeat/)
+    ${PROJECT_SOURCE_DIR}/third_party/fastfeat/
+    ${AVM_COMPAT_DIR}
+    ${AVM_COMPAT_DIR}/avm_dsp)
 else ()
 # Include Encoder Subdirectories
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Globals/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
-    ${PROJECT_SOURCE_DIR}/third_party/fastfeat/)
+    ${PROJECT_SOURCE_DIR}/third_party/fastfeat/
+    ${AVM_COMPAT_DIR}
+    ${AVM_COMPAT_DIR}/avm_dsp)
 endif ()
 
 set(all_files
@@ -297,4 +306,20 @@ set(all_files
         warped_motion.h
         )
 
-add_library(CODEC OBJECT ${all_files})
+# AVM bit-writing layer (avm_compat) — ported from avm-a with zero modifications
+set(avm_compat_files
+        avm_compat/avm/avm_integer.h
+        avm_compat/avm/avm_integer.c
+        avm_compat/avm_dsp/entcode.h
+        avm_compat/avm_dsp/entcode.c
+        avm_compat/avm_dsp/entenc.h
+        avm_compat/avm_dsp/entenc.c
+        avm_compat/avm_dsp/bitwriter.h
+        avm_compat/avm_dsp/bitwriter.c
+        avm_compat/avm_dsp/bitwriter_buffer.h
+        avm_compat/avm_dsp/bitwriter_buffer.c
+        avm_compat/avm_dsp/binary_codes_writer.h
+        avm_compat/avm_dsp/binary_codes_writer.c
+        )
+
+add_library(CODEC OBJECT ${all_files} ${avm_compat_files})
