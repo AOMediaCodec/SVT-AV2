@@ -26,6 +26,9 @@
 #include "restoration.h" // RDCOST_DBL
 #include "rc_process.h"
 #include "enc_mode_config.h"
+#if AVM_EC
+#include "avm_bitstream.h"
+#endif
 
 #define RDCOST_DBL_WITH_NATIVE_BD_DIST(RM, R, D, BD) RDCOST_DBL((RM), (R), (double)((D) >> (2 * (BD - 8))))
 
@@ -336,7 +339,11 @@ static EbErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total_
         sort_undisplayed_frame(enc_ctx);
     }
     dst -= TD_SIZE;
+#if AVM_EC
+    svt_avm_encode_td(dst);
+#else
     svt_aom_encode_td_av1(dst);
+#endif
     output_stream_ptr->n_filled_len = total_bytes;
     output_stream_ptr->flags |= EB_BUFFERFLAG_HAS_TD;
     return EB_ErrorNone;
@@ -362,7 +369,11 @@ static void encode_show_existing(EncodeContext* enc_ctx, PacketizationReorderEnt
                                  EbBufferHeaderType* output_stream_ptr) {
     uint8_t* dst = output_stream_ptr->p_buffer;
 
+#if AVM_EC
+    svt_avm_encode_td(dst);
+#else
     svt_aom_encode_td_av1(dst);
+#endif
     output_stream_ptr->n_filled_len = TD_SIZE;
 
     copy_data_from_bitstream(enc_ctx, queue_entry_ptr->bitstream_ptr, output_stream_ptr);
@@ -781,7 +792,11 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 
         // Code the SPS
         if (frm_hdr->frame_type == KEY_FRAME) {
+#if AVM_EC
+            svt_avm_encode_sps(pcs->bitstream_ptr, scs);
+#else
             svt_aom_encode_sps_av1(pcs->bitstream_ptr, scs);
+#endif
             // Add CLL and MDCV meta when frame is keyframe and SPS is written
             svt_aom_write_metadata_av1(
                 pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, EB_AV1_METADATA_TYPE_HDR_CLL);
@@ -806,7 +821,11 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             metadata_sz                    = svt_metadata_size(temp_entry->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
         }
 
+#if AVM_EC
+        svt_avm_write_frame_obu(pcs->bitstream_ptr, scs, pcs, 0);
+#else
         svt_aom_write_frame_header_av1(pcs->bitstream_ptr, scs, pcs, 0);
+#endif
 
         output_stream_ptr->n_alloc_len = (uint32_t)(svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) + TD_SIZE +
                                                     metadata_sz);
@@ -833,7 +852,11 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             svt_aom_bitstream_reset(queue_entry_ptr->bitstream_ptr);
             svt_aom_write_metadata_av1(
                 queue_entry_ptr->bitstream_ptr, temp_entry->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
+#if AVM_EC
+            svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, scs, pcs, 1);
+#else
             svt_aom_write_frame_header_av1(queue_entry_ptr->bitstream_ptr, scs, pcs, 1);
+#endif
             svt_metadata_array_free(&temp_entry->metadata);
         }
 

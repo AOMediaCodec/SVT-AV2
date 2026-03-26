@@ -136,7 +136,15 @@ void svt_aom_wb_write_literal(AomWriteBitBuffer* wb, int32_t data, int32_t bits)
 
 void svt_aom_wb_write_inv_signed_literal(AomWriteBitBuffer* wb, int32_t data, int32_t bits);
 
+#if AVM_EC
+/* Writes 'bits' MSBs of unsigned 'data' — safe for values >= 2^31 */
+void svt_aom_wb_write_unsigned_literal(AomWriteBitBuffer* wb, uint32_t data, int32_t bits);
+/* Writes value v as UVLC (used for seq_header_id and other AVM SPS fields) */
+void svt_aom_wb_write_uvlc(AomWriteBitBuffer* wb, uint32_t v);
+#endif // AVM_EC
+
 //*******************************************************************************************//
+// blockd.h
 // blockd.h
 
 void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,

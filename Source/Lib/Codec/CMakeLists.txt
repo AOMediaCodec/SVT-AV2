@@ -137,6 +137,8 @@ set(all_files
         encoder.h
         entropy_coding.c
         entropy_coding.h
+        avm_bitstream.c
+        avm_bitstream.h
         ec_object.h
         ec_process.c
         ec_process.h

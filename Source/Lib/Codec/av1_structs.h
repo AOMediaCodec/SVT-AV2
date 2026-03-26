@@ -21,6 +21,16 @@ extern "C" {
 
 /*!\brief OBU types. */
 typedef enum ATTRIBUTE_PACKED {
+#if AVM_EC
+    /* AVM/AV2 OBU type values — 5-bit header field */
+    OBU_SEQUENCE_HEADER    = 1,
+    OBU_TEMPORAL_DELIMITER = 2,
+    OBU_CLOSED_LOOP_KEY    = 4,
+    OBU_REGULAR_TILE_GROUP = 7,
+    OBU_METADATA           = 5, /* TODO: map to AVM_OBU_METADATA_SHORT=8 when metadata port is done */
+    OBU_PADDING            = 25,
+#else
+    /* AV1 OBU type values — 4-bit header field */
     OBU_SEQUENCE_HEADER        = 1,
     OBU_TEMPORAL_DELIMITER     = 2,
     OBU_FRAME_HEADER           = 3,
@@ -29,6 +39,7 @@ typedef enum ATTRIBUTE_PACKED {
     OBU_FRAME                  = 6,
     OBU_REDUNDANT_FRAME_HEADER = 7,
     OBU_PADDING                = 15,
+#endif
 } ObuType;
 
 typedef struct ObuHeader {

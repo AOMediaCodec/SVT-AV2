@@ -16,6 +16,8 @@
 #include "app_output_ivf.h"
 
 #define AV1_FOURCC 0x31305641 // used for ivf header
+#define AV2_FOURCC 0x32305641
+
 #define IVF_STREAM_HEADER_SIZE 32
 #define IVF_FRAME_HEADER_SIZE 12
 
@@ -39,7 +41,7 @@ void write_ivf_stream_header(EbConfig* app_cfg, int32_t length) {
     char header[IVF_STREAM_HEADER_SIZE] = {'D', 'K', 'I', 'F'};
     mem_put_le16(header + 4, 0); // version
     mem_put_le16(header + 6, 32); // header size
-    mem_put_le32(header + 8, AV1_FOURCC); // fourcc
+    mem_put_le32(header + 8, AV2_FOURCC); // fourcc
     mem_put_le16(header + 12, app_cfg->input_padded_width); // width
     mem_put_le16(header + 14, app_cfg->input_padded_height); // height
     mem_put_le32(header + 16, app_cfg->config.frame_rate_numerator); // rate

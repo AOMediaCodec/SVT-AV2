@@ -34,6 +34,9 @@
 extern "C" {
 #endif // __cplusplus
 
+
+#define AVM_EC 1
+
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
 #define DEBUG_TPL               0 // Prints to debug TPL

@@ -1444,6 +1444,20 @@ void NOINLINE svt_aom_wb_write_inv_signed_literal(AomWriteBitBuffer* wb, int32_t
     svt_aom_wb_write_literal_inlined(wb, data, bits + 1);
 }
 
+#if AVM_EC
+void NOINLINE svt_aom_wb_write_unsigned_literal(AomWriteBitBuffer* wb, uint32_t data, int32_t bits) {
+    for (int32_t bit = bits - 1; bit >= 0; bit--)
+        svt_aom_wb_write_bit(wb, (int32_t)((data >> bit) & 1u));
+}
+
+void NOINLINE svt_aom_wb_write_uvlc(AomWriteBitBuffer* wb, uint32_t v) {
+    const int32_t k = (v == 0) ? 0 : (int32_t)get_msb(v + 1);
+    if (k > 0)
+        svt_aom_wb_write_unsigned_literal(wb, 0, k);
+    svt_aom_wb_write_unsigned_literal(wb, v + 1, k + 1);
+}
+#endif // AVM_EC
+
 //*******************************************************************************************//
 
 #if CONFIG_NEW_INTER_MODES
@@ -4064,7 +4078,14 @@ EbErrorType svt_aom_write_frame_header_av1(Bitstream* bitstream_ptr, SequenceCon
 
     // A new tile group begins at this tile.  Write the obu header and
     // tile group header
+#if AVM_EC
+    /* svt_aom_write_frame_header_av1 is not called when AVM_EC=1; provide a
+     * placeholder so the function compiles in both modes.  OBU_FRAME /
+     * OBU_FRAME_HEADER are AV1-only values absent from the AVM ObuType enum. */
+    const ObuType obu_type = OBU_SEQUENCE_HEADER; /* unreachable under AVM_EC */
+#else
     const ObuType obu_type = show_existing ? OBU_FRAME_HEADER : OBU_FRAME;
+#endif
     curr_data_size         = write_obu_header(obu_type, obu_extension_header, data);
     obu_header_size        = curr_data_size;
 
