@@ -92,7 +92,7 @@ int variance_comp_int(const void* a, const void* b) {
 
 #if CONFIG_EXTQUANT
 static int av1_get_deltaq_sb_variance_boost(uint16_t base_q_idx, uint16_t* variances, uint8_t strength,
-    EbBitDepth bit_depth, uint8_t octile, uint8_t curve) {
+                                            EbBitDepth bit_depth, uint8_t octile, uint8_t curve) {
 #else
 static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* variances, uint8_t strength,
                                             EbBitDepth bit_depth, uint8_t octile, uint8_t curve) {
@@ -287,8 +287,13 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
         offset     = AOMMIN(offset, VAR_BOOST_MAX_DELTAQ_RANGE >> 1);
         offset     = AOMMAX(offset, -VAR_BOOST_MAX_DELTAQ_RANGE >> 1);
 
+#if CONFIG_EXTQUANT
+        // TODO: Should bottom clip be 0, corresponding to lossless coding
+        uint16_t normalized_qindex = (uint16_t)CLIP3(1, MAXQ, normalized_base_q_idx + offset);
+#else
         // q_index 0 is lossless, and is currently not supported in SVT-AV1
         uint8_t normalized_qindex = CLIP3(1, MAXQ, normalized_base_q_idx + offset);
+#endif
 #if DEBUG_VAR_BOOST_STATS
         SVT_DEBUG("%4d ", normalized_qindex);
 
@@ -411,9 +416,9 @@ static void generate_b64_me_qindex_map(PictureControlSet* pcs) {
 
 static int svt_av1_get_deltaq_offset(EbBitDepth bit_depth, int qindex,
 #if CONFIG_EXTQUANT
-    int base_y_dc_delta_q,
+                                     int base_y_dc_delta_q,
 #endif
-    double beta, bool is_intra) {
+                                     double beta, bool is_intra) {
     assert(beta > 0.0);
 #if CONFIG_EXTQUANT
     int q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
@@ -542,10 +547,13 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
             SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
             double      beta   = ppcs->pa_me_data->tpl_beta[sb_addr];
 #if CONFIG_EXTQUANT
-            int         offset = svt_av1_get_deltaq_offset(
-                scs->static_config.encoder_bit_depth, sb_ptr->qindex, scs->base_y_dc_delta_q, beta, ppcs->slice_type == I_SLICE);
+            int offset = svt_av1_get_deltaq_offset(scs->static_config.encoder_bit_depth,
+                                                   sb_ptr->qindex,
+                                                   scs->base_y_dc_delta_q,
+                                                   beta,
+                                                   ppcs->slice_type == I_SLICE);
 #else
-            int         offset = svt_av1_get_deltaq_offset(
+            int offset = svt_av1_get_deltaq_offset(
                 scs->static_config.encoder_bit_depth, sb_ptr->qindex, beta, ppcs->slice_type == I_SLICE);
 #endif
             offset = AOMMIN(offset, 9 * 4 - 1);
@@ -596,8 +604,14 @@ void svt_av1_normalize_sb_delta_q(PictureControlSet* pcs) {
     for (uint32_t sb_addr = 0; sb_addr < sb_cnt; ++sb_addr) {
         SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
         // Adjust sb_qindex to minimize the difference between its pre- and post-normalization value
+#if CONFIG_EXTQUANT
+        // TODO: Should bottom clip be 0, corresponding to lossless coding
+        uint16_t adjusted_q_index   = (uint16_t)CLIP3(1, MAXQ, sb_ptr->qindex + delta_q_adjustment);
+        uint16_t normalized_q_index = (adjusted_q_index & mask) + delta_q_remainder;
+#else
         uint8_t adjusted_q_index   = CLIP3(1, MAXQ, sb_ptr->qindex + delta_q_adjustment);
         uint8_t normalized_q_index = (adjusted_q_index & mask) + delta_q_remainder;
+#endif
 
         // q_index 0 is lossless, so do not use it when encoding in lossy mode
         sb_ptr->qindex = normalized_q_index == 0 ? delta_q_res : normalized_q_index;

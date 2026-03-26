@@ -234,20 +234,35 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
     int                    pix_num    = 1 << eb_num_pels_log2_lookup[txsize_to_bsize[tx_size]];
     const int              shift      = tx_size == TX_32X32 ? 0 : 2;
 
-#if CONFIG_EXTQUANT
+#if CONFIG_EXTQUANT // TODO: is hbd the proper function to use?
+#if CONFIG_ENABLE_HIGH_BIT_DEPTH
     svt_av1_highbd_quantize_fp(coeff,
-        pix_num,
-        p->zbin_qtx,
-        p->round_fp_qtx,
-        p->quant_fp_qtx,
-        p->quant_shift_qtx,
-        qcoeff,
-        dqcoeff,
-        p->dequant_qtx,
-        eob,
-        scan_order->scan,
-        scan_order->iscan,
-        0);
+                               pix_num,
+                               p->zbin_qtx,
+                               p->round_fp_qtx,
+                               p->quant_fp_qtx,
+                               p->quant_shift_qtx,
+                               qcoeff,
+                               dqcoeff,
+                               p->dequant_qtx,
+                               eob,
+                               scan_order->scan,
+                               scan_order->iscan,
+                               0);
+#else
+    svt_av1_quantize_fp(coeff,
+                        pix_num,
+                        p->zbin_qtx,
+                        p->round_fp_qtx,
+                        p->quant_fp_qtx,
+                        p->quant_shift_qtx,
+                        qcoeff,
+                        dqcoeff,
+                        p->dequant_qtx,
+                        eob,
+                        scan_order->scan,
+                        scan_order->iscan);
+#endif
 #else
     svt_av1_quantize_fp(coeff,
                         pix_num,
@@ -397,7 +412,7 @@ static TxSize   sub2_tx_size_array[MAX_TPL_MODE] = {TX_16X8, TX_32X16, TX_64X32}
 static TxSize   sub4_tx_size_array[MAX_TPL_MODE] = {TX_16X4, TX_32X8, TX_64X16};
 
 #if CONFIG_EXTQUANT
-static void svt_tpl_init_mv_cost_params(svt_mv_cost_param*mv_cost_params, const Mv *ref_mv, uint16_t base_q_idx,
+static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint16_t base_q_idx,
                                         uint32_t rdmult, uint8_t hbd_md) {
 #else
 static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint8_t base_q_idx,
@@ -470,11 +485,11 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
 
     // Mvcost params
 #if CONFIG_EXTQUANT
-    int32_t  qIndex = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth) +
+    int32_t qIndex = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth) +
         scs->static_config.extended_crf_qindex_offset;
-    qIndex = AOMMIN(MAXQ, qIndex);
+    qIndex          = AOMMIN(MAXQ, qIndex);
     uint32_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(
-        EB_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
+                          EB_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
         TPL_RDMULT_SCALING_FACTOR;
 #else
     int32_t qIndex = quantizer_to_qindex[(uint8_t)scs->static_config.qp] +
@@ -1359,7 +1374,7 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
     int32_t qIndex = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth) +
         scs->static_config.extended_crf_qindex_offset;
 #else
-    int32_t              qIndex    = quantizer_to_qindex[(uint8_t)scs->static_config.qp] +
+    int32_t qIndex = quantizer_to_qindex[(uint8_t)scs->static_config.qp] +
         scs->static_config.extended_crf_qindex_offset;
 #endif
     qIndex = AOMMIN(MAXQ, qIndex);
@@ -1385,7 +1400,8 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
         qIndex = (qIndex + delta_qindex);
     }
 #if CONFIG_EXTQUANT
-    *base_rdmult = svt_aom_compute_rd_mult_based_on_qindex(EB_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
+    *base_rdmult = svt_aom_compute_rd_mult_based_on_qindex(
+                       EB_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
         TPL_RDMULT_SCALING_FACTOR;
 #else
     *base_rdmult = svt_aom_compute_rd_mult_based_on_qindex(EB_EIGHT_BIT, pcs->update_type, qIndex) /

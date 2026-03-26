@@ -126,10 +126,10 @@ static INLINE void quantize(const int16_t* iscan_ptr, const TranLow* coeff_ptr, 
 #if CONFIG_EXTQUANT
 /* EXTQUANT will not be using this function. It will be using highbd version. So SIMD changes not done
 * as was the case in AVM */
-void svt_av1_quantize_fp_sse4_1(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                const int32_t *round_ptr, const int32_t *quant_ptr, const int32_t *quant_shift_ptr,
-                                TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr, const int32_t *dequant_ptr,
-                                uint16_t *eob_ptr, const int16_t *scan_ptr, const int16_t *iscan_ptr) {
+void svt_av1_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr) {
 #else
 void svt_av1_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                 const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
@@ -205,14 +205,14 @@ void svt_av1_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, con
     }
 }
 #if CONFIG_EXTQUANT
-static INLINE void init_qp_add_shift(const int32_t *zbin_ptr, const int32_t *round_ptr, const int32_t *quant_ptr,
-                                     const int32_t *dequant_ptr, const int32_t *quant_shift_ptr, __m128i *qp,
+static INLINE void init_qp_add_shift(const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
+                                     const int32_t* dequant_ptr, const int32_t* quant_shift_ptr, __m128i* qp,
                                      const int add_shift) {
-    __m128i       zbin        = _mm_loadu_si128((const __m128i *)zbin_ptr);
-    __m128i       round       = _mm_loadu_si128((const __m128i *)round_ptr);
-    const __m128i quant       = _mm_loadu_si128((const __m128i *)quant_ptr);
-    const __m128i dequant     = _mm_loadu_si128((const __m128i *)dequant_ptr);
-    const __m128i quant_shift = _mm_loadu_si128((const __m128i *)quant_shift_ptr);
+    __m128i       zbin        = _mm_loadu_si128((const __m128i*)zbin_ptr);
+    __m128i       round       = _mm_loadu_si128((const __m128i*)round_ptr);
+    const __m128i quant       = _mm_loadu_si128((const __m128i*)quant_ptr);
+    const __m128i dequant     = _mm_loadu_si128((const __m128i*)dequant_ptr);
+    const __m128i quant_shift = _mm_loadu_si128((const __m128i*)quant_shift_ptr);
     if (add_shift) {
         const __m128i add = _mm_set1_epi32((int32_t)add_shift);
         zbin              = _mm_add_epi32(zbin, add);
@@ -309,10 +309,10 @@ static INLINE void quantize_128(const __m128i* qp, __m128i c, const int16_t* isc
 }
 
 #if CONFIG_EXTQUANT
-void svt_aom_quantize_b_sse4_1(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                               const int32_t *round_ptr, const int32_t *quant_ptr, const int32_t *quant_shift_ptr,
-                               TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr,
-                               const int16_t *scan, const int16_t *iscan, const QmVal *qm_ptr, const QmVal *iqm_ptr,
+void svt_aom_quantize_b_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                               const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                               TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                               const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                                const int32_t log_scale) {
 #else
 void svt_aom_quantize_b_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
@@ -377,9 +377,9 @@ static INLINE void quantize_coeff_phase1(__m128i* coeff, const __m128i* param, c
     qcoeff[1] = _mm_unpackhi_epi32(qcoeff[0], zero);
     qcoeff[0] = _mm_unpacklo_epi32(qcoeff[0], zero);
 
-    qcoeff[0]           = _mm_mul_epi32(qcoeff[0], param[1]);
-    qcoeff[0]           = _mm_srli_epi64(qcoeff[0], shift);
-    dquan[0]            = _mm_mul_epi32(qcoeff[0], param[2]);
+    qcoeff[0] = _mm_mul_epi32(qcoeff[0], param[1]);
+    qcoeff[0] = _mm_srli_epi64(qcoeff[0], shift);
+    dquan[0]  = _mm_mul_epi32(qcoeff[0], param[2]);
 #if CONFIG_EXTQUANT
     dquan[0] = _mm_add_epi64(dquan[0], round);
 #endif
@@ -403,7 +403,7 @@ static INLINE void quantize_coeff_phase2(__m128i* qcoeff, __m128i* dquan, const 
 #if CONFIG_EXTQUANT
     dquan[1] = _mm_add_epi64(dquan[1], round);
 #endif
-    dquan[1]  = _mm_srli_epi64(dquan[1], scale);
+    dquan[1] = _mm_srli_epi64(dquan[1], scale);
 
     // combine L&H
     qcoeff[0] = _mm_shuffle_epi32(qcoeff[0], 0xd8);
@@ -462,11 +462,11 @@ static INLINE uint16_t get_accumulated_eob(__m128i* eob) {
 
 #if CONFIG_EXTQUANT
 
-void svt_av1_highbd_quantize_fp_sse4_1(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                       const int32_t *round_ptr, const int32_t *quant_ptr,
-                                       const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
-                                       const int32_t *dequant_ptr, uint16_t *eob_ptr, const int16_t *scan,
-                                       const int16_t *iscan, int16_t log_scale) {
+void svt_av1_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                       const int32_t* round_ptr, const int32_t* quant_ptr,
+                                       const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                       const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                       const int16_t* iscan, int16_t log_scale) {
 #else
 void svt_av1_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                        const int16_t* round_ptr, const int16_t* quant_ptr,
@@ -475,17 +475,17 @@ void svt_av1_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coef
                                        const int16_t* iscan, int16_t log_scale) {
 #endif
     __m128i        coeff[2], qcoeff[3], dequant[2], qparam[4], coeff_sign;
-    __m128i        eob          = _mm_setzero_si128();
-    const TranLow* src          = coeff_ptr;
-    TranLow*       quanAddr     = qcoeff_ptr;
-    TranLow*       dquanAddr    = dqcoeff_ptr;
+    __m128i        eob       = _mm_setzero_si128();
+    const TranLow* src       = coeff_ptr;
+    TranLow*       quanAddr  = qcoeff_ptr;
+    TranLow*       dquanAddr = dqcoeff_ptr;
 #if CONFIG_EXTQUANT
     const int shift = 16 - log_scale + QUANT_FP_BITS;
 #else
-    const int      shift        = 16 - log_scale;
+    const int shift = 16 - log_scale;
 #endif
-    const int      coeff_stride = 4;
-    const int      quan_stride  = coeff_stride;
+    const int coeff_stride = 4;
+    const int quan_stride  = coeff_stride;
     (void)zbin_ptr;
     (void)quant_shift_ptr;
     (void)scan;
@@ -568,7 +568,7 @@ static INLINE void quantize_hbd_128(const __m128i* qp, __m128i c, const int16_t*
         dq = _mm_add_epi32(dq, offset);
         dq = _mm_srli_epi32(dq, QUANT_TABLE_BITS);
 #endif
-        dq         = _mm_srli_epi32(dq, shift_dq);
+        dq = _mm_srli_epi32(dq, shift_dq);
 
         q  = _mm_sign_epi32(q, c);
         dq = _mm_sign_epi32(dq, c);
@@ -593,11 +593,11 @@ static INLINE void quantize_hbd_128(const __m128i* qp, __m128i c, const int16_t*
 }
 
 #if CONFIG_EXTQUANT
-void svt_aom_highbd_quantize_b_sse4_1(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                      const int32_t *round_ptr, const int32_t *quant_ptr,
-                                      const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
-                                      const int32_t *dequant_ptr, uint16_t *eob_ptr, const int16_t *scan,
-                                      const int16_t *iscan, const QmVal *qm_ptr, const QmVal *iqm_ptr,
+void svt_aom_highbd_quantize_b_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                      const int32_t* round_ptr, const int32_t* quant_ptr,
+                                      const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                      const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                      const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                                       const int32_t log_scale) {
 #else
 void svt_aom_highbd_quantize_b_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
@@ -697,11 +697,11 @@ static INLINE void quantize_32x32(const int16_t* iscan_ptr, const TranLow* coeff
 #if CONFIG_EXTQUANT
 /* EXTQUANT will not be using this function. It will be using highbd version. So SIMD changes not done
 * as was the case in AVM */
-void svt_av1_quantize_fp_32x32_sse4_1(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                      const int32_t *round_ptr, const int32_t *quant_ptr,
-                                      const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
-                                      const int32_t *dequant_ptr, uint16_t *eob_ptr, const int16_t *scan_ptr,
-                                      const int16_t *iscan_ptr) {
+void svt_av1_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                      const int32_t* round_ptr, const int32_t* quant_ptr,
+                                      const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                      const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan_ptr,
+                                      const int16_t* iscan_ptr) {
 #else
 void svt_av1_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                       const int16_t* round_ptr, const int16_t* quant_ptr,
@@ -846,11 +846,11 @@ static INLINE void quantize_64x64(const int16_t* iscan_ptr, const TranLow* coeff
 #if CONFIG_EXTQUANT
 /* EXTQUANT will not be using this function. It will be using highbd version. So SIMD changes not done
 * as was the case in AVM */
-void svt_av1_quantize_fp_64x64_sse4_1(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                      const int32_t *round_ptr, const int32_t *quant_ptr,
-                                      const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
-                                      const int32_t *dequant_ptr, uint16_t *eob_ptr, const int16_t *scan_ptr,
-                                      const int16_t *iscan_ptr) {
+void svt_av1_quantize_fp_64x64_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                      const int32_t* round_ptr, const int32_t* quant_ptr,
+                                      const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                      const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan_ptr,
+                                      const int16_t* iscan_ptr) {
 #else
 void svt_av1_quantize_fp_64x64_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                       const int16_t* round_ptr, const int16_t* quant_ptr,

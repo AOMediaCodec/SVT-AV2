@@ -18,35 +18,22 @@
 #define AVM_CONFIG_AVM_CONFIG_H_
 
 /* Debug / instrumentation — always off in SVT2 */
-#define CONFIG_RD_DEBUG              0
-#define CONFIG_BITSTREAM_DEBUG       0
-#define CONFIG_ENTROPY_STATS         0
-#define CONFIG_INTERNAL_STATS        0
-#define CONFIG_ACCOUNTING            0
-#define CONFIG_QM_DEBUG              0
+#define CONFIG_RD_DEBUG 0
+#define CONFIG_BITSTREAM_DEBUG 0
+#define CONFIG_ENTROPY_STATS 0
+#define CONFIG_INTERNAL_STATS 0
+#define CONFIG_ACCOUNTING 0
+#define CONFIG_QM_DEBUG 0
 
 /* AV2 codec tools — match what SVT2 avm_definitions.h enables */
-#define CONFIG_SDP                   1
-#define CONFIG_IST                   1
-#define CONFIG_MRLS                  1
-#define CONFIG_CCSO                  1
-#define CONFIG_ORIP                  1
-#define CONFIG_OPTFLOW_REFINEMENT    1
-#define CONFIG_TIP                   1
-#define CONFIG_TIP_HOLE_FILL         1
-#define CONFIG_BRU                   0
-#define CONFIG_GDF                   0
-#define CONFIG_INTRA_DIP             0
-#define CONFIG_SECONDARY_TX          0
-#define CONFIG_BVP_IMPROVEMENT       0
-#define CONFIG_COMPOUND_WARP_SAMPLES 0
-#define CONFIG_SMVP_IMPROVEMENT      0
-#define CONFIG_TMVP_IMPROVEMENT      0
+#define CONFIG_TIP_HOLE_FILL 1
+#define CONFIG_BRU 0
+#define CONFIG_GDF 0
+#define CONFIG_INTRA_DIP 0
+#define CONFIG_SECONDARY_TX 0
 #define CONFIG_EXTENDED_WARP_PREDICTION 0
-#define CONFIG_INDEP_PALETTE_PARSING 0
-#define CONFIG_NEW_COLOR_MAP_CODING  0
-#define CONFIG_LCR                   0
-#define CONFIG_PARAKIT               0
+#define CONFIG_LCR 0
+#define CONFIG_PARAKIT 0
 
 /* Platform / capability flags — match SVT2 build system */
 #ifndef HAVE_AVX2
@@ -62,13 +49,26 @@
 #define HAVE_NEON 0
 #endif
 
-/* Inline keyword */
-#ifndef INLINE
-#ifdef _MSC_VER
-#define INLINE __inline
+#ifdef _WIN32
+#define inline __inline
+#elif __GNUC__
+#define inline __inline__
 #else
-#define INLINE inline
-#endif
+#define inline
 #endif
 
-#endif  /* AVM_CONFIG_AVM_CONFIG_H_ */
+#define INLINE inline
+
+#ifdef _WIN32
+#define NOINLINE __declspec(noinline)
+#else
+#define NOINLINE __attribute__((noinline))
+#endif
+
+#if EXCLUDE_HASH
+#define EB_LINE_NUM 0
+#else
+#define EB_LINE_NUM __LINE__
+#endif
+
+#endif /* AVM_CONFIG_AVM_CONFIG_H_ */

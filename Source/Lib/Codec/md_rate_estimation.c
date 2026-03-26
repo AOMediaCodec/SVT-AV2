@@ -644,9 +644,9 @@ int         svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]);
 int         svt_aom_is_interintra_allowed(const MbModeInfo* mbmi);
 #if CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
-    int fwd_frame_index, const MacroBlockD* xd);
+                                           int fwd_frame_index, const MacroBlockD* xd);
 #else
-int         svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
+int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
 #endif
 
 int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type);
@@ -991,7 +991,6 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
                 const int masked_compound_used = is_any_masked_compound_used(bsize) &&
                     pcs->ppcs->scs->seq_header.enable_masked_compound;
                 if (masked_compound_used) {
-
 #if CONFIG_REMOVE_DIST_WTD_COMP
                     const int comp_group_idx_ctx = svt_aom_get_comp_group_idx_context_enc(
                         pcs->ppcs,
@@ -1010,8 +1009,8 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
                     assert(masked_compound_used);
                     if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
                         update_cdf(fc->compound_type_cdf[bsize],
-                            blk_ptr->block_mi.interinter_comp.type - COMPOUND_WEDGE,
-                            MASKED_COMPOUND_TYPES);
+                                   blk_ptr->block_mi.interinter_comp.type - COMPOUND_WEDGE,
+                                   MASKED_COMPOUND_TYPES);
                     }
                     if (blk_ptr->block_mi.interinter_comp.type == COMPOUND_WEDGE) {
                         if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
@@ -1070,8 +1069,9 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
             for (int idx = 0; idx < frm_hdr->max_drl_bits; ++idx) {
                 AomCdfProb* drl_cdf = av1_get_drl_cdf(fc, blk_ptr->inter_mode_ctx, idx);
                 update_cdf(drl_cdf, blk_ptr->drl_index != idx, 2);
-                if (blk_ptr->drl_index == idx)
+                if (blk_ptr->drl_index == idx) {
                     break;
+                }
             }
         }
 #else
@@ -1111,11 +1111,10 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
                     av1_update_mv_stats(&mbmi->block_mi.mv[ref], &ref_mv, &fc->nmvc, allow_hp);
                 }
 #if CONFIG_NEW_INTER_MODES
-            }
-            else if (mbmi->block_mi.mode == NEAR_NEWMV || mbmi->block_mi.mode == NEW_NEARMV) {
-                const int ref = mbmi->block_mi.mode == NEAR_NEWMV;
-                Mv     ref_mv = blk_ptr->predmv[ref];
-                Mv        mv  = blk_ptr->block_mi.mv[ref];
+            } else if (mbmi->block_mi.mode == NEAR_NEWMV || mbmi->block_mi.mode == NEW_NEARMV) {
+                const int ref    = mbmi->block_mi.mode == NEAR_NEWMV;
+                Mv        ref_mv = blk_ptr->predmv[ref];
+                Mv        mv     = blk_ptr->block_mi.mv[ref];
                 av1_update_mv_stats(&mv, &ref_mv, &fc->nmvc, allow_hp);
             }
 #else

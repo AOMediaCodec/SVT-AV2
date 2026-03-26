@@ -16,8 +16,6 @@
 #include "definitions.h"
 #include "convolve.h"
 
-typedef int32_t tran_low_t;
-
 static inline int get_filter_tap(const InterpFilterParams* const filter_params, int subpel_qn) {
     const int16_t* const filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_qn & SUBPEL_MASK);
     if (filter_params->taps == 12) {

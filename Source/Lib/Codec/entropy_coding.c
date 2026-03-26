@@ -82,28 +82,30 @@ static void mem_put_varsize(uint8_t* const dst, const int sz, const int val) {
 
 #if CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
-    int fwd_frame_index, const MacroBlockD* xd) {
+                                           int fwd_frame_index, const MacroBlockD* xd) {
     const int fwd = abs(svt_aom_get_relative_dist_enc(&pcs->scs->seq_header, fwd_frame_index, cur_frame_index));
     const int bck = abs(svt_aom_get_relative_dist_enc(&pcs->scs->seq_header, cur_frame_index, bck_frame_index));
 
-    const MbModeInfo* const above_mi = xd->above_mbmi;
-    const MbModeInfo* const left_mi = xd->left_mbmi;
-    const int               offset = fwd == bck;
+    const MbModeInfo* const above_mi  = xd->above_mbmi;
+    const MbModeInfo* const left_mi   = xd->left_mbmi;
+    const int               offset    = fwd == bck;
     int                     above_ctx = 0, left_ctx = 0;
     if (above_mi) {
-        if (has_second_ref(&above_mi->block_mi))
+        if (has_second_ref(&above_mi->block_mi)) {
             above_ctx = above_mi->block_mi.comp_group_idx;
-        else if (above_mi->block_mi.ref_frame[0] == ALTREF_FRAME)
+        } else if (above_mi->block_mi.ref_frame[0] == ALTREF_FRAME) {
             above_ctx = 2;
+        }
     }
     if (left_mi) {
-        if (has_second_ref(&left_mi->block_mi))
+        if (has_second_ref(&left_mi->block_mi)) {
             left_ctx = left_mi->block_mi.comp_group_idx;
-        else if (left_mi->block_mi.ref_frame[0] == ALTREF_FRAME)
+        } else if (left_mi->block_mi.ref_frame[0] == ALTREF_FRAME) {
             left_ctx = 2;
+        }
     }
 
-    const int ctxmap[3 * 3] = { 0, 1, 2, 1, 3, 4, 2, 4, 5 };
+    const int ctxmap[3 * 3] = {0, 1, 2, 1, 3, 4, 2, 4, 5};
 
     return ctxmap[3 * above_ctx + left_ctx] + offset * 6;
 }
@@ -1446,14 +1448,16 @@ void NOINLINE svt_aom_wb_write_inv_signed_literal(AomWriteBitBuffer* wb, int32_t
 
 #if AVM_EC
 void NOINLINE svt_aom_wb_write_unsigned_literal(AomWriteBitBuffer* wb, uint32_t data, int32_t bits) {
-    for (int32_t bit = bits - 1; bit >= 0; bit--)
+    for (int32_t bit = bits - 1; bit >= 0; bit--) {
         svt_aom_wb_write_bit(wb, (int32_t)((data >> bit) & 1u));
+    }
 }
 
 void NOINLINE svt_aom_wb_write_uvlc(AomWriteBitBuffer* wb, uint32_t v) {
     const int32_t k = (v == 0) ? 0 : (int32_t)get_msb(v + 1);
-    if (k > 0)
+    if (k > 0) {
         svt_aom_wb_write_unsigned_literal(wb, 0, k);
+    }
     svt_aom_wb_write_unsigned_literal(wb, v + 1, k + 1);
 }
 #endif // AVM_EC
@@ -1468,13 +1472,13 @@ int16_t inter_single_mode_ctx(int16_t mode_ctx) {
     // context in addition to newmv_ctx and zeromv_ctx.
     // TODO(debargha, elliottk): Measure how much the limited refmv_ctx
     // actually helps
-    static const int refmv_ctx_to_isrefmv_ctx[REFMV_MODE_CONTEXTS] = { 0, 0, 1, 0, 1, 0 };
-    const int16_t    newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
+    static const int refmv_ctx_to_isrefmv_ctx[REFMV_MODE_CONTEXTS] = {0, 0, 1, 0, 1, 0};
+    const int16_t    newmv_ctx                                     = mode_ctx & NEWMV_CTX_MASK;
     assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
-    const int16_t zeromv_ctx = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
-    const int16_t refmv_ctx = (mode_ctx >> REFMV_OFFSET) & REFMV_CTX_MASK;
+    const int16_t zeromv_ctx  = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
+    const int16_t refmv_ctx   = (mode_ctx >> REFMV_OFFSET) & REFMV_CTX_MASK;
     const int16_t isrefmv_ctx = refmv_ctx_to_isrefmv_ctx[refmv_ctx];
-    const int16_t ctx = GLOBALMV_MODE_CONTEXTS * ISREFMV_MODE_CONTEXTS * newmv_ctx +
+    const int16_t ctx         = GLOBALMV_MODE_CONTEXTS * ISREFMV_MODE_CONTEXTS * newmv_ctx +
         ISREFMV_MODE_CONTEXTS * zeromv_ctx + isrefmv_ctx;
     assert(ctx < INTER_SINGLE_MODE_CONTEXTS);
     return ctx;
@@ -1489,9 +1493,9 @@ static void write_inter_mode(FRAME_CONTEXT* frame_context, AomWriter* ec_writer,
     const int16_t ismode_ctx = inter_single_mode_ctx(mode_ctx);
 
     aom_write_symbol(ec_writer,
-        mode - SINGLE_INTER_MODE_START,
-        frame_context->inter_single_mode_cdf[ismode_ctx],
-        INTER_SINGLE_MODES);
+                     mode - SINGLE_INTER_MODE_START,
+                     frame_context->inter_single_mode_cdf[ismode_ctx],
+                     INTER_SINGLE_MODES);
 #else
     int16_t newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
     assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
@@ -1514,18 +1518,23 @@ static void write_inter_mode(FRAME_CONTEXT* frame_context, AomWriter* ec_writer,
 AomCdfProb* av1_get_drl_cdf(FRAME_CONTEXT* ec_ctx, const int16_t mode_ctx, int ref_idx) {
     const int ctx = av1_drl_ctx(mode_ctx);
     switch (ref_idx) {
-    case 0: return ec_ctx->drl_cdf[0][ctx];
-    case 1: return ec_ctx->drl_cdf[1][ctx];
-    default: return ec_ctx->drl_cdf[2][ctx];
+    case 0:
+        return ec_ctx->drl_cdf[0][ctx];
+    case 1:
+        return ec_ctx->drl_cdf[1][ctx];
+    default:
+        return ec_ctx->drl_cdf[2][ctx];
     }
 }
+
 static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx, FRAME_CONTEXT* frame_context, AomWriter* ec_writer,
-    EcBlkStruct* blk_ptr) {
+                          EcBlkStruct* blk_ptr) {
     for (int idx = 0; idx < max_drl_bits; ++idx) {
         AomCdfProb* drl_cdf = av1_get_drl_cdf(frame_context, mode_ctx, idx);
         aom_write_symbol(ec_writer, blk_ptr->drl_index != idx, drl_cdf, 2);
-        if (blk_ptr->drl_index == idx)
+        if (blk_ptr->drl_index == idx) {
             break;
+        }
     }
 }
 #else
@@ -2886,14 +2895,13 @@ static AOM_INLINE void write_color_config(const SequenceControlSet* const scs, A
                                     scs->static_config.chroma_v_dc_qindex_offset);
     svt_aom_wb_write_bit(wb, separate_uv_delta_q);
 #if CONFIG_EXTQUANT
-        assert(scs->base_y_dc_delta_q <= DELTA_DCQUANT_MAX);
+    assert(scs->base_y_dc_delta_q <= DELTA_DCQUANT_MAX);
     svt_aom_wb_write_literal(wb, scs->base_y_dc_delta_q - DELTA_DCQUANT_MIN, DELTA_DCQUANT_BITS);
     if (1 /*!is_monochrome*/) {
         assert(scs->base_uv_dc_delta_q >= DELTA_DCQUANT_MIN);
         svt_aom_wb_write_literal(wb, scs->base_uv_dc_delta_q - DELTA_DCQUANT_MIN, DELTA_DCQUANT_BITS);
     }
 #endif // CONFIG_EXTQUANT
-
 }
 
 static void write_sequence_header(SequenceControlSet* scs, AomWriteBitBuffer* wb) {
@@ -3009,7 +3017,6 @@ static void write_sequence_header_avm(SequenceControlSet* scs, struct AomWriteBi
         svt_aom_wb_write_bit(wb, scs->seq_header.enable_tip_hole_fill);
     }
 #endif
-
 }
 #endif
 
@@ -3723,8 +3730,9 @@ static void write_uncompressed_header_obu(SequenceControlSet* scs /*Av1Comp *cpi
                 write_frame_size(pcs, frame_size_override_flag, wb);
             }
 #if CONFIG_IBC_SR_EXT
-            if (frm_hdr->allow_screen_content_tools && av1_superres_unscaled(&(pcs->av1_cm->frm_size)))
+            if (frm_hdr->allow_screen_content_tools && av1_superres_unscaled(&(pcs->av1_cm->frm_size))) {
                 svt_aom_wb_write_bit(wb, frm_hdr->allow_intrabc);
+            }
 #endif
 
 #if CONFIG_NEW_INTER_MODES
@@ -4086,8 +4094,8 @@ EbErrorType svt_aom_write_frame_header_av1(Bitstream* bitstream_ptr, SequenceCon
 #else
     const ObuType obu_type = show_existing ? OBU_FRAME_HEADER : OBU_FRAME;
 #endif
-    curr_data_size         = write_obu_header(obu_type, obu_extension_header, data);
-    obu_header_size        = curr_data_size;
+    curr_data_size  = write_obu_header(obu_type, obu_extension_header, data);
+    obu_header_size = curr_data_size;
 
     curr_data_size += write_frame_header_obu(
         scs, ppcs, /*saved_wb,*/ data + curr_data_size, show_existing, show_existing);
@@ -4568,12 +4576,12 @@ static inline void pack_map_tokens(AomWriter* w, const TOKENEXTRA** tp, int n, i
         for (int x = 0; x < cols; x++) {
             if (y == 0 && x == 0) {
                 write_uniform(w, n, p->token);
-            }
-            else if (!identity_row_flag || x == 0) {
+            } else if (!identity_row_flag || x == 0) {
                 aom_write_symbol(w, p->token, p->color_map_cdf, n);
             }
-            if (!identity_row_flag || x == 0)
+            if (!identity_row_flag || x == 0) {
                 p++;
+            }
         }
     }
     *tp = p;
@@ -4651,8 +4659,9 @@ static void write_intrabc_drl_idx(int max_ref_bv_num, FRAME_CONTEXT* ec_ctx, con
     int bit_cnt = 0;
     for (int idx = 0; idx < max_ref_bv_num - 1; ++idx) {
         aom_write_symbol(w, mbmi->block_mi.intrabc_drl_idx != idx, ec_ctx->intrabc_drl_idx_cdf[bit_cnt], 2);
-        if (mbmi->block_mi.intrabc_drl_idx == idx)
+        if (mbmi->block_mi.intrabc_drl_idx == idx) {
             break;
+        }
         ++bit_cnt;
     }
 }
@@ -5516,18 +5525,16 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                         svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
                     }
 #if CONFIG_NEW_INTER_MODES
-                }
-                else if (inter_mode == NEAR_NEWMV) {
-                    NmvContext* nmvc = &frame_context->nmvc;
-                    Mv       ref_mv  = blk_ptr->predmv[1];
+                } else if (inter_mode == NEAR_NEWMV) {
+                    NmvContext* nmvc   = &frame_context->nmvc;
+                    Mv          ref_mv = blk_ptr->predmv[1];
 
                     Mv mv = mbmi->block_mi.mv[1];
 
                     svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
-                }
-                else if (inter_mode == NEW_NEARMV) {
-                    NmvContext* nmvc = &frame_context->nmvc;
-                    Mv       ref_mv  = blk_ptr->predmv[0];
+                } else if (inter_mode == NEW_NEARMV) {
+                    NmvContext* nmvc   = &frame_context->nmvc;
+                    Mv          ref_mv = blk_ptr->predmv[0];
 
                     Mv mv = mbmi->block_mi.mv[0];
 

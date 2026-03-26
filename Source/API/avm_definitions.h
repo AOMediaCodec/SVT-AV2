@@ -22,9 +22,11 @@
 /// AV1: 003643d4c7609966847b13196e88d0f0059245b8
 
 /// AVM v1.0.0
-#define CONFIG_REMOVE_DIST_WTD_COMP 1 // TODO: Remove enable_jnt_comp in order_hint_info, and
-                                      // fwd_offset, bwd_offset, use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
-#define CONFIG_REMOVE_DUAL_FILTER 1   // TODO: Remove enable_dual_filter in seq_header (incl. looping in IFS search)
+// TODO: Remove enable_jnt_comp in order_hint_info, fwd_offset, bwd_offset, and
+// use_dist_wtd_comp_avg, and use_jnt_comp_avg in ConvolveParams
+#define CONFIG_REMOVE_DIST_WTD_COMP 1
+// TODO: Remove enable_dual_filter in seq_header (incl. looping in IFS search)
+#define CONFIG_REMOVE_DUAL_FILTER 1
 
 /// AVM v2.0.0
 #define ADD_AVM_SEQ_HDR 1 // Add function to write the AVM sequence header

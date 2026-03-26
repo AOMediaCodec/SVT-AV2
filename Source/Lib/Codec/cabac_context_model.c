@@ -391,34 +391,61 @@ static const AomCdfProb default_inter_single_mode_cdf[INTER_SINGLE_MODE_CONTEXTS
     {AOM_CDF3(15831, 17676)}, {AOM_CDF3(15236, 17070)}, {AOM_CDF3(13715, 13809)}, {AOM_CDF3(13869, 14031)},
     {AOM_CDF3(25678, 26470)}, {AOM_CDF3(23151, 23634)}, {AOM_CDF3(21431, 21612)}, {AOM_CDF3(19838, 20021)},
     {AOM_CDF3(19562, 20206)}, {AOM_CDF3(10923, 21845)}, {AOM_CDF3(14966, 15103)}, {AOM_CDF3(10923, 21845)},
-    {AOM_CDF3(27072, 28206)}, {AOM_CDF3(10923, 21845)}, {AOM_CDF3(24626, 24936)}, {AOM_CDF3(10923, 21845)} };
+    {AOM_CDF3(27072, 28206)}, {AOM_CDF3(10923, 21845)}, {AOM_CDF3(24626, 24936)}, {AOM_CDF3(10923, 21845)}};
 
-static const AomCdfProb default_drl0_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {
-    {AOM_CDF2(26658)}, {AOM_CDF2(22485)}, {AOM_CDF2(19400)}, {AOM_CDF2(17600)}, {AOM_CDF2(23001)}, {AOM_CDF2(25649)},
-    {AOM_CDF2(25420)}, {AOM_CDF2(25271)}, {AOM_CDF2(15742)}, {AOM_CDF2(16468)}, {AOM_CDF2(21428)}, {AOM_CDF2(21326)} };
+static const AomCdfProb default_drl0_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {{AOM_CDF2(26658)},
+                                                                            {AOM_CDF2(22485)},
+                                                                            {AOM_CDF2(19400)},
+                                                                            {AOM_CDF2(17600)},
+                                                                            {AOM_CDF2(23001)},
+                                                                            {AOM_CDF2(25649)},
+                                                                            {AOM_CDF2(25420)},
+                                                                            {AOM_CDF2(25271)},
+                                                                            {AOM_CDF2(15742)},
+                                                                            {AOM_CDF2(16468)},
+                                                                            {AOM_CDF2(21428)},
+                                                                            {AOM_CDF2(21326)}};
 
-static const AomCdfProb default_drl1_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {
-    {AOM_CDF2(19705)}, {AOM_CDF2(15838)}, {AOM_CDF2(18496)}, {AOM_CDF2(18312)}, {AOM_CDF2(15248)}, {AOM_CDF2(16292)},
-    {AOM_CDF2(15982)}, {AOM_CDF2(16247)}, {AOM_CDF2(17936)}, {AOM_CDF2(22903)}, {AOM_CDF2(16244)}, {AOM_CDF2(19319)} };
+static const AomCdfProb default_drl1_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {{AOM_CDF2(19705)},
+                                                                            {AOM_CDF2(15838)},
+                                                                            {AOM_CDF2(18496)},
+                                                                            {AOM_CDF2(18312)},
+                                                                            {AOM_CDF2(15248)},
+                                                                            {AOM_CDF2(16292)},
+                                                                            {AOM_CDF2(15982)},
+                                                                            {AOM_CDF2(16247)},
+                                                                            {AOM_CDF2(17936)},
+                                                                            {AOM_CDF2(22903)},
+                                                                            {AOM_CDF2(16244)},
+                                                                            {AOM_CDF2(19319)}};
 
-static const AomCdfProb default_drl2_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {
-    {AOM_CDF2(12992)}, {AOM_CDF2(7518)}, {AOM_CDF2(18309)}, {AOM_CDF2(17119)}, {AOM_CDF2(15195)}, {AOM_CDF2(15214)},
-    {AOM_CDF2(16777)}, {AOM_CDF2(16998)}, {AOM_CDF2(14311)}, {AOM_CDF2(16618)}, {AOM_CDF2(14980)}, {AOM_CDF2(15963)} };
+static const AomCdfProb default_drl2_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {{AOM_CDF2(12992)},
+                                                                            {AOM_CDF2(7518)},
+                                                                            {AOM_CDF2(18309)},
+                                                                            {AOM_CDF2(17119)},
+                                                                            {AOM_CDF2(15195)},
+                                                                            {AOM_CDF2(15214)},
+                                                                            {AOM_CDF2(16777)},
+                                                                            {AOM_CDF2(16998)},
+                                                                            {AOM_CDF2(14311)},
+                                                                            {AOM_CDF2(16618)},
+                                                                            {AOM_CDF2(14980)},
+                                                                            {AOM_CDF2(15963)}};
 
 #if CONFIG_OPTFLOW_REFINEMENT
-static const AomCdfProb
-default_inter_compound_mode_cdf[INTER_COMPOUND_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_REF_TYPES)] = {
+static const AomCdfProb default_inter_compound_mode_cdf[INTER_COMPOUND_MODE_CONTEXTS]
+                                                       [CDF_SIZE(INTER_COMPOUND_REF_TYPES)] = {
 #else
 static const AomCdfProb default_inter_compound_mode_cdf[INTER_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_MODES)] = {
 #endif
-    {AOM_CDF5(10510, 17103, 22330, 24536)},
-    {AOM_CDF5(14805, 20117, 24655, 25891)},
-    {AOM_CDF5(15700, 20333, 24425, 25305)},
-    {AOM_CDF5(15047, 20124, 24840, 25223)},
-    {AOM_CDF5(22632, 25637, 28394, 29608)},
-    {AOM_CDF5(15703, 20315, 24653, 25122)},
-    {AOM_CDF5(22458, 25512, 28304, 29008)},
-    {AOM_CDF5(21368, 24274, 26890, 27364)} };
+                                                           {AOM_CDF5(10510, 17103, 22330, 24536)},
+                                                           {AOM_CDF5(14805, 20117, 24655, 25891)},
+                                                           {AOM_CDF5(15700, 20333, 24425, 25305)},
+                                                           {AOM_CDF5(15047, 20124, 24840, 25223)},
+                                                           {AOM_CDF5(22632, 25637, 28394, 29608)},
+                                                           {AOM_CDF5(15703, 20315, 24653, 25122)},
+                                                           {AOM_CDF5(22458, 25512, 28304, 29008)},
+                                                           {AOM_CDF5(21368, 24274, 26890, 27364)}};
 #else
 static const AomCdfProb default_newmv_cdf[NEWMV_MODE_CONTEXTS][CDF_SIZE(2)] = {
     {AOM_CDF2(24035)}, {AOM_CDF2(16630)}, {AOM_CDF2(15339)}, {AOM_CDF2(8386)}, {AOM_CDF2(12222)}, {AOM_CDF2(4676)}};
@@ -561,129 +588,129 @@ static const AomCdfProb default_palette_uv_mode_cdf[PALETTE_UV_MODE_CONTEXTS][CD
                                                                                               {AOM_CDF2(21488)}};
 #if CONFIG_NEW_COLOR_MAP_CODING
 static const AomCdfProb default_identity_row_cdf_y[PALETTE_ROW_FLAG_CONTEXTS][CDF_SIZE(2)] = {
-    {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)} };
+    {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}};
 
 static const AomCdfProb default_identity_row_cdf_uv[PALETTE_ROW_FLAG_CONTEXTS][CDF_SIZE(2)] = {
-    {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)} };
+    {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}};
 
 static const AomCdfProb
-default_palette_y_color_index_cdf[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)] = {
-    {
-        {AOM_CDF2(28710)},
-        {AOM_CDF2(16384)},
-        {AOM_CDF2(10553)},
-        {AOM_CDF2(27036)},
-        {AOM_CDF2(31603)},
-        {AOM_CDF2(28710)},
-    },
-    {
-        {AOM_CDF3(27877, 30490)},
-        {AOM_CDF3(11532, 25697)},
-        {AOM_CDF3(6544, 30234)},
-        {AOM_CDF3(23018, 28072)},
-        {AOM_CDF3(31915, 32385)},
-        {AOM_CDF3(27877, 30490)},
-    },
-    {
-        {AOM_CDF4(25572, 28046, 30045)},
-        {AOM_CDF4(9478, 21590, 27256)},
-        {AOM_CDF4(7248, 26837, 29824)},
-        {AOM_CDF4(19167, 24486, 28349)},
-        {AOM_CDF4(31400, 31825, 32250)},
-        {AOM_CDF4(25572, 28046, 30045)},
-    },
-    {
-        {AOM_CDF5(24779, 26955, 28576, 30282)},
-        {AOM_CDF5(8669, 20364, 24073, 28093)},
-        {AOM_CDF5(4255, 27565, 29377, 31067)},
-        {AOM_CDF5(19864, 23674, 26716, 29530)},
-        {AOM_CDF5(31646, 31893, 32147, 32426)},
-        {AOM_CDF5(24779, 26955, 28576, 30282)},
-    },
-    {
-        {AOM_CDF6(23132, 25407, 26970, 28435, 30073)},
-        {AOM_CDF6(7443, 17242, 20717, 24762, 27982)},
-        {AOM_CDF6(6300, 24862, 26944, 28784, 30671)},
-        {AOM_CDF6(18916, 22895, 25267, 27435, 29652)},
-        {AOM_CDF6(31270, 31550, 31808, 32059, 32353)},
-        {AOM_CDF6(23132, 25407, 26970, 28435, 30073)},
-    },
-    {
-        {AOM_CDF7(23105, 25199, 26464, 27684, 28931, 30318)},
-        {AOM_CDF7(6950, 15447, 18952, 22681, 25567, 28563)},
-        {AOM_CDF7(7560, 23474, 25490, 27203, 28921, 30708)},
-        {AOM_CDF7(18544, 22373, 24457, 26195, 28119, 30045)},
-        {AOM_CDF7(31198, 31451, 31670, 31882, 32123, 32391)},
-        {AOM_CDF7(23105, 25199, 26464, 27684, 28931, 30318)},
-    },
-    {
-        {AOM_CDF8(21689, 23883, 25163, 26352, 27506, 28827, 30195)},
-        {AOM_CDF8(6892, 15385, 17840, 21606, 24287, 26753, 29204)},
-        {AOM_CDF8(5651, 23182, 25042, 26518, 27982, 29392, 30900)},
-        {AOM_CDF8(19349, 22578, 24418, 25994, 27524, 29031, 30448)},
-        {AOM_CDF8(31028, 31270, 31504, 31705, 31927, 32153, 32392)},
-        {AOM_CDF8(21689, 23883, 25163, 26352, 27506, 28827, 30195)},
-    },
+    default_palette_y_color_index_cdf[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)] = {
+        {
+            {AOM_CDF2(28710)},
+            {AOM_CDF2(16384)},
+            {AOM_CDF2(10553)},
+            {AOM_CDF2(27036)},
+            {AOM_CDF2(31603)},
+            {AOM_CDF2(28710)},
+        },
+        {
+            {AOM_CDF3(27877, 30490)},
+            {AOM_CDF3(11532, 25697)},
+            {AOM_CDF3(6544, 30234)},
+            {AOM_CDF3(23018, 28072)},
+            {AOM_CDF3(31915, 32385)},
+            {AOM_CDF3(27877, 30490)},
+        },
+        {
+            {AOM_CDF4(25572, 28046, 30045)},
+            {AOM_CDF4(9478, 21590, 27256)},
+            {AOM_CDF4(7248, 26837, 29824)},
+            {AOM_CDF4(19167, 24486, 28349)},
+            {AOM_CDF4(31400, 31825, 32250)},
+            {AOM_CDF4(25572, 28046, 30045)},
+        },
+        {
+            {AOM_CDF5(24779, 26955, 28576, 30282)},
+            {AOM_CDF5(8669, 20364, 24073, 28093)},
+            {AOM_CDF5(4255, 27565, 29377, 31067)},
+            {AOM_CDF5(19864, 23674, 26716, 29530)},
+            {AOM_CDF5(31646, 31893, 32147, 32426)},
+            {AOM_CDF5(24779, 26955, 28576, 30282)},
+        },
+        {
+            {AOM_CDF6(23132, 25407, 26970, 28435, 30073)},
+            {AOM_CDF6(7443, 17242, 20717, 24762, 27982)},
+            {AOM_CDF6(6300, 24862, 26944, 28784, 30671)},
+            {AOM_CDF6(18916, 22895, 25267, 27435, 29652)},
+            {AOM_CDF6(31270, 31550, 31808, 32059, 32353)},
+            {AOM_CDF6(23132, 25407, 26970, 28435, 30073)},
+        },
+        {
+            {AOM_CDF7(23105, 25199, 26464, 27684, 28931, 30318)},
+            {AOM_CDF7(6950, 15447, 18952, 22681, 25567, 28563)},
+            {AOM_CDF7(7560, 23474, 25490, 27203, 28921, 30708)},
+            {AOM_CDF7(18544, 22373, 24457, 26195, 28119, 30045)},
+            {AOM_CDF7(31198, 31451, 31670, 31882, 32123, 32391)},
+            {AOM_CDF7(23105, 25199, 26464, 27684, 28931, 30318)},
+        },
+        {
+            {AOM_CDF8(21689, 23883, 25163, 26352, 27506, 28827, 30195)},
+            {AOM_CDF8(6892, 15385, 17840, 21606, 24287, 26753, 29204)},
+            {AOM_CDF8(5651, 23182, 25042, 26518, 27982, 29392, 30900)},
+            {AOM_CDF8(19349, 22578, 24418, 25994, 27524, 29031, 30448)},
+            {AOM_CDF8(31028, 31270, 31504, 31705, 31927, 32153, 32392)},
+            {AOM_CDF8(21689, 23883, 25163, 26352, 27506, 28827, 30195)},
+        },
 };
 
 static const AomCdfProb
-default_palette_uv_color_index_cdf[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)] = {
-    {
-        {AOM_CDF2(29089)},
-        {AOM_CDF2(16384)},
-        {AOM_CDF2(8713)},
-        {AOM_CDF2(29257)},
-        {AOM_CDF2(31610)},
-        {AOM_CDF2(29089)},
-    },
-    {
-        {AOM_CDF3(25257, 29145)},
-        {AOM_CDF3(12287, 27293)},
-        {AOM_CDF3(7033, 27960)},
-        {AOM_CDF3(20145, 25405)},
-        {AOM_CDF3(30608, 31639)},
-        {AOM_CDF3(25257, 29145)},
-    },
-    {
-        {AOM_CDF4(24210, 27175, 29903)},
-        {AOM_CDF4(9888, 22386, 27214)},
-        {AOM_CDF4(5901, 26053, 29293)},
-        {AOM_CDF4(18318, 22152, 28333)},
-        {AOM_CDF4(30459, 31136, 31926)},
-        {AOM_CDF4(24210, 27175, 29903)},
-    },
-    {
-        {AOM_CDF5(22980, 25479, 27781, 29986)},
-        {AOM_CDF5(8413, 21408, 24859, 28874)},
-        {AOM_CDF5(2257, 29449, 30594, 31598)},
-        {AOM_CDF5(19189, 21202, 25915, 28620)},
-        {AOM_CDF5(31844, 32044, 32281, 32518)},
-        {AOM_CDF5(22980, 25479, 27781, 29986)},
-    },
-    {
-        {AOM_CDF6(22217, 24567, 26637, 28683, 30548)},
-        {AOM_CDF6(7307, 16406, 19636, 24632, 28424)},
-        {AOM_CDF6(4441, 25064, 26879, 28942, 30919)},
-        {AOM_CDF6(17210, 20528, 23319, 26750, 29582)},
-        {AOM_CDF6(30674, 30953, 31396, 31735, 32207)},
-        {AOM_CDF6(22217, 24567, 26637, 28683, 30548)},
-    },
-    {
-        {AOM_CDF7(21239, 23168, 25044, 26962, 28705, 30506)},
-        {AOM_CDF7(6545, 15012, 18004, 21817, 25503, 28701)},
-        {AOM_CDF7(3448, 26295, 27437, 28704, 30126, 31442)},
-        {AOM_CDF7(15889, 18323, 21704, 24698, 26976, 29690)},
-        {AOM_CDF7(30988, 31204, 31479, 31734, 31983, 32325)},
-        {AOM_CDF7(21239, 23168, 25044, 26962, 28705, 30506)},
-    },
-    {
-        {AOM_CDF8(21442, 23288, 24758, 26246, 27649, 28980, 30563)},
-        {AOM_CDF8(5863, 14933, 17552, 20668, 23683, 26411, 29273)},
-        {AOM_CDF8(3415, 25810, 26877, 27990, 29223, 30394, 31618)},
-        {AOM_CDF8(17965, 20084, 22232, 23974, 26274, 28402, 30390)},
-        {AOM_CDF8(31190, 31329, 31516, 31679, 31825, 32026, 32322)},
-        {AOM_CDF8(21442, 23288, 24758, 26246, 27649, 28980, 30563)},
-    },
+    default_palette_uv_color_index_cdf[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)] = {
+        {
+            {AOM_CDF2(29089)},
+            {AOM_CDF2(16384)},
+            {AOM_CDF2(8713)},
+            {AOM_CDF2(29257)},
+            {AOM_CDF2(31610)},
+            {AOM_CDF2(29089)},
+        },
+        {
+            {AOM_CDF3(25257, 29145)},
+            {AOM_CDF3(12287, 27293)},
+            {AOM_CDF3(7033, 27960)},
+            {AOM_CDF3(20145, 25405)},
+            {AOM_CDF3(30608, 31639)},
+            {AOM_CDF3(25257, 29145)},
+        },
+        {
+            {AOM_CDF4(24210, 27175, 29903)},
+            {AOM_CDF4(9888, 22386, 27214)},
+            {AOM_CDF4(5901, 26053, 29293)},
+            {AOM_CDF4(18318, 22152, 28333)},
+            {AOM_CDF4(30459, 31136, 31926)},
+            {AOM_CDF4(24210, 27175, 29903)},
+        },
+        {
+            {AOM_CDF5(22980, 25479, 27781, 29986)},
+            {AOM_CDF5(8413, 21408, 24859, 28874)},
+            {AOM_CDF5(2257, 29449, 30594, 31598)},
+            {AOM_CDF5(19189, 21202, 25915, 28620)},
+            {AOM_CDF5(31844, 32044, 32281, 32518)},
+            {AOM_CDF5(22980, 25479, 27781, 29986)},
+        },
+        {
+            {AOM_CDF6(22217, 24567, 26637, 28683, 30548)},
+            {AOM_CDF6(7307, 16406, 19636, 24632, 28424)},
+            {AOM_CDF6(4441, 25064, 26879, 28942, 30919)},
+            {AOM_CDF6(17210, 20528, 23319, 26750, 29582)},
+            {AOM_CDF6(30674, 30953, 31396, 31735, 32207)},
+            {AOM_CDF6(22217, 24567, 26637, 28683, 30548)},
+        },
+        {
+            {AOM_CDF7(21239, 23168, 25044, 26962, 28705, 30506)},
+            {AOM_CDF7(6545, 15012, 18004, 21817, 25503, 28701)},
+            {AOM_CDF7(3448, 26295, 27437, 28704, 30126, 31442)},
+            {AOM_CDF7(15889, 18323, 21704, 24698, 26976, 29690)},
+            {AOM_CDF7(30988, 31204, 31479, 31734, 31983, 32325)},
+            {AOM_CDF7(21239, 23168, 25044, 26962, 28705, 30506)},
+        },
+        {
+            {AOM_CDF8(21442, 23288, 24758, 26246, 27649, 28980, 30563)},
+            {AOM_CDF8(5863, 14933, 17552, 20668, 23683, 26411, 29273)},
+            {AOM_CDF8(3415, 25810, 26877, 27990, 29223, 30394, 31618)},
+            {AOM_CDF8(17965, 20084, 22232, 23974, 26274, 28402, 30390)},
+            {AOM_CDF8(31190, 31329, 31516, 31679, 31825, 32026, 32322)},
+            {AOM_CDF8(21442, 23288, 24758, 26246, 27649, 28980, 30563)},
+        },
 };
 #else
 static const AomCdfProb
@@ -806,9 +833,18 @@ static const AomCdfProb default_skip_mode_cdfs[SKIP_MODE_CONTEXTS][CDF_SIZE(2)] 
     {AOM_CDF2(32621)}, {AOM_CDF2(20708)}, {AOM_CDF2(8127)}};
 
 #if CONFIG_REMOVE_DIST_WTD_COMP
-static const AomCdfProb default_comp_group_idx_cdfs[COMP_GROUP_IDX_CONTEXTS][CDF_SIZE(2)] = {
-    {AOM_CDF2(16384)}, {AOM_CDF2(19384)}, {AOM_CDF2(19384)}, {AOM_CDF2(21384)}, {AOM_CDF2(19384)}, {AOM_CDF2(19834)},
-    {AOM_CDF2(15384)}, {AOM_CDF2(17384)}, {AOM_CDF2(17384)}, {AOM_CDF2(20384)}, {AOM_CDF2(17384)}, {AOM_CDF2(17384)} };
+static const AomCdfProb default_comp_group_idx_cdfs[COMP_GROUP_IDX_CONTEXTS][CDF_SIZE(2)] = {{AOM_CDF2(16384)},
+                                                                                             {AOM_CDF2(19384)},
+                                                                                             {AOM_CDF2(19384)},
+                                                                                             {AOM_CDF2(21384)},
+                                                                                             {AOM_CDF2(19384)},
+                                                                                             {AOM_CDF2(19834)},
+                                                                                             {AOM_CDF2(15384)},
+                                                                                             {AOM_CDF2(17384)},
+                                                                                             {AOM_CDF2(17384)},
+                                                                                             {AOM_CDF2(20384)},
+                                                                                             {AOM_CDF2(17384)},
+                                                                                             {AOM_CDF2(17384)}};
 #else
 static const AomCdfProb default_compound_idx_cdfs[COMP_INDEX_CONTEXTS][CDF_SIZE(2)] = {
     {AOM_CDF2(18244)}, {AOM_CDF2(12865)}, {AOM_CDF2(7053)}, {AOM_CDF2(13259)}, {AOM_CDF2(9334)}, {AOM_CDF2(4644)}};
@@ -820,9 +856,9 @@ static const AomCdfProb default_comp_group_idx_cdfs[COMP_GROUP_IDX_CONTEXTS][CDF
 static const AomCdfProb default_intrabc_cdf[CDF_SIZE(2)] = {AOM_CDF2(30531)};
 
 #if CONFIG_BVP_IMPROVEMENT
-static const AomCdfProb default_intrabc_mode_cdf[CDF_SIZE(2)] = { AOM_CDF2(16384) };
+static const AomCdfProb default_intrabc_mode_cdf[CDF_SIZE(2)]                               = {AOM_CDF2(16384)};
 static const AomCdfProb default_intrabc_drl_idx_cdf[MAX_REF_BV_STACK_SIZE - 1][CDF_SIZE(2)] = {
-    {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)} };
+    {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}};
 #endif
 
 static const AomCdfProb default_filter_intra_mode_cdf[CDF_SIZE(FILTER_INTRA_MODES)] = {

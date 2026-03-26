@@ -801,7 +801,7 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
 }
 #if CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
-    int fwd_frame_index, const MacroBlockD* xd);
+                                           int fwd_frame_index, const MacroBlockD* xd);
 #else
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
 #endif
@@ -825,11 +825,11 @@ static INLINE uint32_t get_compound_mode_rate(PictureControlSet* pcs, ModeDecisi
         if (masked_compound_used) {
 #if CONFIG_REMOVE_DIST_WTD_COMP
             const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(pcs->ppcs,
-                pcs->ppcs->cur_order_hint,
-                pcs->ppcs->ref_order_hint[rf[0] - 1],
+                                                                                  pcs->ppcs->cur_order_hint,
+                                                                                  pcs->ppcs->ref_order_hint[rf[0] - 1],
 
-                pcs->ppcs->ref_order_hint[rf[1] - 1],
-                blk_ptr->av1xd);
+                                                                                  pcs->ppcs->ref_order_hint[rf[1] - 1],
+                                                                                  blk_ptr->av1xd);
 #else
             const int ctx_comp_group_idx = svt_aom_get_comp_group_idx_context_enc(blk_ptr->av1xd);
 #endif
@@ -922,20 +922,33 @@ int get_drl_cost(MdRateEstimationContext* r, int max_drl_bits, PredictionMode mo
     for (int idx = 0; idx < max_drl_bits; ++idx) {
         int drl_ctx = av1_drl_ctx(mode_ctx);
         switch (idx) {
-        case 0: cost += r->drl_mode_cost[0][drl_ctx][drl_idx != idx]; break;
-        case 1: cost += r->drl_mode_cost[1][drl_ctx][drl_idx != idx]; break;
-        default: cost += r->drl_mode_cost[2][drl_ctx][drl_idx != idx]; break;
+        case 0:
+            cost += r->drl_mode_cost[0][drl_ctx][drl_idx != idx];
+            break;
+        case 1:
+            cost += r->drl_mode_cost[1][drl_ctx][drl_idx != idx];
+            break;
+        default:
+            cost += r->drl_mode_cost[2][drl_ctx][drl_idx != idx];
+            break;
         }
-        if (drl_idx == idx)
+        if (drl_idx == idx) {
             return cost;
+        }
     }
     return cost;
 }
 #endif
 
+#if CONFIG_NEW_INTER_MODES
+static uint64_t av1_inter_fast_cost_light(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                          ModeDecisionCandidateBuffer* cand_bf, uint64_t luma_distortion,
+                                          uint64_t lambda) {
+#else
 static uint64_t av1_inter_fast_cost_light(ModeDecisionContext* ctx, BlkStruct* blk_ptr,
                                           ModeDecisionCandidateBuffer* cand_bf, uint64_t luma_distortion,
                                           uint64_t lambda, PictureControlSet* pcs, CandidateMv* ref_mv_stack) {
+#endif
     ModeDecisionCandidate* cand = cand_bf->cand;
     // NM - fast inter cost estimation
     MdRateEstimationContext* r = ctx->md_rate_est_ctx;
@@ -981,7 +994,8 @@ static uint64_t av1_inter_fast_cost_light(ModeDecisionContext* ctx, BlkStruct* b
     if (inter_mode == NEWMV || inter_mode == NEW_NEWMV || have_nearmv) {
 #if CONFIG_NEW_INTER_MODES
         FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-        inter_mode_bits_num += get_drl_cost(r, frm_hdr->max_drl_bits, cand->block_mi.mode, cand->drl_index, ctx->inter_mode_ctx[ref_frame_type]);
+        inter_mode_bits_num += get_drl_cost(
+            r, frm_hdr->max_drl_bits, cand->block_mi.mode, cand->drl_index, ctx->inter_mode_ctx[ref_frame_type]);
 #else
         //drLIdex cost estimation
         const int32_t new_mv = inter_mode == NEWMV || inter_mode == NEW_NEWMV;
@@ -1024,11 +1038,10 @@ static uint64_t av1_inter_fast_cost_light(ModeDecisionContext* ctx, BlkStruct* b
                     mv_rate += 1296 + (factor * (absmvdiffx + absmvdiffy));
                 }
 #if CONFIG_NEW_INTER_MODES
-            }
-            else if (inter_mode == NEAR_NEWMV || inter_mode == NEW_NEARMV) {
-                const int ref = inter_mode == NEAR_NEWMV ? REF_LIST_1 : REF_LIST_0;
-                Mv             mv = cand->block_mi.mv[ref];
-                Mv             ref_mv = cand->pred_mv[ref];
+            } else if (inter_mode == NEAR_NEWMV || inter_mode == NEW_NEARMV) {
+                const int      ref        = inter_mode == NEAR_NEWMV ? REF_LIST_1 : REF_LIST_0;
+                Mv             mv         = cand->block_mi.mv[ref];
+                Mv             ref_mv     = cand->pred_mv[ref];
                 const uint16_t absmvdiffx = ABS(mv.x - ref_mv.x);
                 const uint16_t absmvdiffy = ABS(mv.y - ref_mv.y);
                 mv_rate += 1296 + (factor * (absmvdiffx + absmvdiffy));
@@ -1097,10 +1110,16 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     ModeDecisionCandidate* cand           = cand_bf->cand;
     MvReferenceFrame       rf[2]          = {cand->block_mi.ref_frame[0], cand->block_mi.ref_frame[1]};
     const int8_t           ref_frame_type = av1_ref_frame_type(cand->block_mi.ref_frame);
-    CandidateMv*           ref_mv_stack   = &(ctx->ref_mv_stack[ref_frame_type][0]);
+#if !CONFIG_NEW_INTER_MODES
+    CandidateMv* ref_mv_stack = &(ctx->ref_mv_stack[ref_frame_type][0]);
+#endif
 
     if (ctx->approx_inter_rate) {
+#if CONFIG_NEW_INTER_MODES
+        return av1_inter_fast_cost_light(pcs, ctx, cand_bf, luma_distortion, lambda);
+#else
         return av1_inter_fast_cost_light(ctx, blk_ptr, cand_bf, luma_distortion, lambda, pcs, ref_mv_stack);
+#endif
     }
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
 
@@ -1150,8 +1169,11 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     }
     if (inter_mode == NEWMV || inter_mode == NEW_NEWMV || have_nearmv_in_inter_mode(inter_mode)) {
 #if CONFIG_NEW_INTER_MODES
-        inter_mode_bits_num += get_drl_cost(
-            ctx->md_rate_est_ctx, frm_hdr->max_drl_bits, cand->block_mi.mode, cand->drl_index, ctx->inter_mode_ctx[ref_frame_type]);
+        inter_mode_bits_num += get_drl_cost(ctx->md_rate_est_ctx,
+                                            frm_hdr->max_drl_bits,
+                                            cand->block_mi.mode,
+                                            cand->drl_index,
+                                            ctx->inter_mode_ctx[ref_frame_type]);
 #else
         //drLIdex cost estimation
         const int32_t new_mv = inter_mode == NEWMV || inter_mode == NEW_NEWMV;
@@ -1200,16 +1222,15 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
                                                    MV_COST_WEIGHT);
                 }
 #if CONFIG_NEW_INTER_MODES
-            }
-            else if (inter_mode == NEAR_NEWMV || inter_mode == NEW_NEARMV) {
-                const int ref = inter_mode == NEAR_NEWMV ? REF_LIST_1 : REF_LIST_0;
-                Mv mv = cand->block_mi.mv[ref];
-                Mv ref_mv = cand->pred_mv[ref];
+            } else if (inter_mode == NEAR_NEWMV || inter_mode == NEW_NEARMV) {
+                const int ref    = inter_mode == NEAR_NEWMV ? REF_LIST_1 : REF_LIST_0;
+                Mv        mv     = cand->block_mi.mv[ref];
+                Mv        ref_mv = cand->pred_mv[ref];
                 mv_rate += svt_av1_mv_bit_cost(&mv,
-                    &ref_mv,
-                    ctx->md_rate_est_ctx->nmv_vec_cost,
-                    ctx->md_rate_est_ctx->nmvcoststack,
-                    MV_COST_WEIGHT);
+                                               &ref_mv,
+                                               ctx->md_rate_est_ctx->nmv_vec_cost,
+                                               ctx->md_rate_est_ctx->nmvcoststack,
+                                               MV_COST_WEIGHT);
             }
 #else
             } else if (inter_mode == NEAREST_NEWMV || inter_mode == NEAR_NEWMV) {

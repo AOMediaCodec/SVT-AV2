@@ -34,11 +34,17 @@ static int is_valid_obu_type(int obu_type) {
     switch (obu_type) {
     case OBU_SEQUENCE_HEADER:
     case OBU_TEMPORAL_DELIMITER:
+#if AVM_EC
+    case OBU_CLOSED_LOOP_KEY:
+    case OBU_REGULAR_TILE_GROUP:
+    case OBU_METADATA:
+#else
     case OBU_FRAME_HEADER:
     case OBU_TILE_GROUP:
     case OBU_METADATA:
     case OBU_FRAME:
     case OBU_REDUNDANT_FRAME_HEADER:
+#endif
         // case OBU_TILE_LIST:
     case OBU_PADDING: valid_type = 1; break;
     default: break;

@@ -124,11 +124,13 @@ int svt_av1_index_color_cache(const uint16_t* color_cache, int n_cache, const ui
 #if CONFIG_INDEP_PALETTE_PARSING
         int duplicate = 0;
         for (int j = 0; j < i; j++) {
-            if (color_cache[i] == color_cache[j])
+            if (color_cache[i] == color_cache[j]) {
                 duplicate = 1;
+            }
         }
-        if (duplicate)
+        if (duplicate) {
             continue;
+        }
 #endif
         for (int j = 0; j < n_colors; ++j) {
             if (colors[j] == color_cache[i]) {
@@ -554,8 +556,8 @@ typedef AomCdfProb (*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLO
 typedef const int (*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][PALETTE_COLORS];
 
 #if CONFIG_NEW_COLOR_MAP_CODING
-typedef AomCdfProb(*IdentityRowCdf)[CDF_SIZE(2)];
-typedef const int(*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][2];
+typedef AomCdfProb (*IdentityRowCdf)[CDF_SIZE(2)];
+typedef const int (*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][2];
 #endif
 
 typedef struct {
@@ -576,7 +578,7 @@ static void get_palette_params(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_pt
                                Av1ColorMapParam* params) {
     const MacroBlockD* const xd = blk_ptr->av1xd;
     params->color_map           = blk_ptr->palette_info->color_idx_map;
-    params->map_cdf    = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
+    params->map_cdf = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
 #if CONFIG_NEW_COLOR_MAP_CODING
     params->identity_row_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
 #endif
@@ -608,10 +610,10 @@ static void get_palette_params_rate(ModeDecisionCandidate* cand, MdRateEstimatio
     params->map_cdf             = NULL;
 #if CONFIG_NEW_COLOR_MAP_CODING
     params->identity_row_cost = plane ? (IdentityRowCost)&rate_table->palette_uv_row_flag_cost
-        : (IdentityRowCost)&rate_table->palette_y_row_flag_cost;
+                                      : (IdentityRowCost)&rate_table->palette_y_row_flag_cost;
 #endif
-    params->color_cost          = plane ? NULL : (ColorCost)&rate_table->palette_ycolor_fac_bitss;
-    params->n_colors            = cand->palette_size[plane];
+    params->color_cost = plane ? NULL : (ColorCost)&rate_table->palette_ycolor_fac_bitss;
+    params->n_colors   = cand->palette_size[plane];
 
     svt_aom_get_block_dimensions(bsize, plane, xd, &params->plane_width, NULL, &params->rows, &params->cols);
 }
@@ -784,42 +786,42 @@ static inline int av1_fast_palette_color_index_context(const uint8_t* color_map,
 
 #if CONFIG_NEW_COLOR_MAP_CODING
 static int cost_and_tokenize_map(Av1ColorMapParam* param, TOKENEXTRA** t, int plane, int calc_rate,
-    int allow_update_cdf, MapCdf map_pb_cdf, IdentityRowCdf identity_row_pb_cdf) {
-    const uint8_t* const color_map = param->color_map;
-    MapCdf               map_cdf = param->map_cdf;
-    ColorCost            color_cost = param->color_cost;
-    IdentityRowCdf       identity_row_cdf = param->identity_row_cdf;
+                                 int allow_update_cdf, MapCdf map_pb_cdf, IdentityRowCdf identity_row_pb_cdf) {
+    const uint8_t* const color_map         = param->color_map;
+    MapCdf               map_cdf           = param->map_cdf;
+    ColorCost            color_cost        = param->color_cost;
+    IdentityRowCdf       identity_row_cdf  = param->identity_row_cdf;
     IdentityRowCost      identity_row_cost = param->identity_row_cost;
     const int            plane_block_width = param->plane_width;
-    const int            rows = param->rows;
-    const int            cols = param->cols;
-    const int            n = param->n_colors;
-    const int            palette_size_idx = n - PALETTE_MIN_SIZE;
-    int                  this_rate = 0;
+    const int            rows              = param->rows;
+    const int            cols              = param->cols;
+    const int            n                 = param->n_colors;
+    const int            palette_size_idx  = n - PALETTE_MIN_SIZE;
+    int                  this_rate         = 0;
 
     (void)plane;
     int prev_identity_row_flag = 0;
     for (int y = 0; y < rows; y++) {
         int identity_row_flag = 1;
         for (int x = 1; x < cols; x++) {
-            if (color_map[y * plane_block_width + x - 1] != color_map[y * plane_block_width + x])
+            if (color_map[y * plane_block_width + x - 1] != color_map[y * plane_block_width + x]) {
                 identity_row_flag = 0;
+            }
         }
         const int ctx = y == 0 ? 2 : prev_identity_row_flag;
         for (int x = 0; x < cols; x++) {
             if (x == 0 && y == 0) {
                 if (!calc_rate) {
-                    (*t)->token = param->color_map[0];
-                    (*t)->color_map_cdf = NULL;
+                    (*t)->token             = param->color_map[0];
+                    (*t)->color_map_cdf     = NULL;
                     (*t)->identity_row_flag = identity_row_flag;
-                    (*t)->identity_row_cdf = identity_row_pb_cdf[ctx];
+                    (*t)->identity_row_cdf  = identity_row_pb_cdf[ctx];
                     (*t)++;
                     if (allow_update_cdf) {
                         update_cdf(identity_row_cdf[ctx], identity_row_flag, 2);
                     }
                 }
-            }
-            else {
+            } else {
                 int       color_new_idx;
                 const int color_ctx = av1_fast_palette_color_index_context(
                     color_map, plane_block_width, y, x, &color_new_idx);
@@ -831,27 +833,30 @@ static int cost_and_tokenize_map(Av1ColorMapParam* param, TOKENEXTRA** t, int pl
                     if (!identity_row_flag || x == 0) {
                         this_rate += (*color_cost)[palette_size_idx][color_ctx][color_new_idx];
                     }
-                }
-                else {
-                    (*t)->token = color_new_idx;
-                    (*t)->color_map_cdf = map_pb_cdf[palette_size_idx][color_ctx];
+                } else {
+                    (*t)->token             = color_new_idx;
+                    (*t)->color_map_cdf     = map_pb_cdf[palette_size_idx][color_ctx];
                     (*t)->identity_row_flag = identity_row_flag;
-                    (*t)->identity_row_cdf = identity_row_pb_cdf[ctx];
-                    if (!identity_row_flag || x == 0)
+                    (*t)->identity_row_cdf  = identity_row_pb_cdf[ctx];
+                    if (!identity_row_flag || x == 0) {
                         (*t)++;
+                    }
                     if (allow_update_cdf) {
-                        if (!identity_row_flag || x == 0)
+                        if (!identity_row_flag || x == 0) {
                             update_cdf(map_cdf[palette_size_idx][color_ctx], color_new_idx, n);
-                        if (x == 0)
+                        }
+                        if (x == 0) {
                             update_cdf(identity_row_cdf[ctx], identity_row_flag, 2);
+                        }
                     }
                 }
             }
         }
         prev_identity_row_flag = identity_row_flag;
     }
-    if (calc_rate)
+    if (calc_rate) {
         return this_rate;
+    }
     return 0;
 }
 #else

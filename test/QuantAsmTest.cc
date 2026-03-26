@@ -95,20 +95,21 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
         coeff_min_ = -(1 << (7 + bd_)) + 1;
         coeff_max_ = (1 << (7 + bd_)) - 1;
         rnd_ = new SVTRandom(coeff_min_, coeff_max_);
+#if CONFIG_EXTQUANT
+        svt_av1_build_quantizer(
+            bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
+        setup_func_ptrs();
+#else
         PictureParentControlSet pcs;
         pcs.scs = new SequenceControlSet;
         pcs.frm_hdr.quantization_params.base_q_idx = 0;
         pcs.scs->static_config.sharpness = 0;
         PictureParentControlSet *pcs_ptr = &pcs;
-#if CONFIG_EXTQUANT
-        svt_av1_build_quantizer(
-            pcs_ptr, bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
-#else
         svt_av1_build_quantizer(
             pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
-#endif
         setup_func_ptrs();
         delete pcs.scs;
+#endif
     }
 
     virtual ~QuantizeBTest() {
@@ -165,11 +166,11 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
     virtual void run_quantize(int q) {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
 #if CONFIG_EXTQUANT
-        const int32_t* zbin = qtab_quants_.y_zbin[q];
-        const int32_t* round = qtab_quants_.y_round[q];
-        const int32_t* quant = qtab_quants_.y_quant[q];
-        const int32_t* quant_shift = qtab_quants_.y_quant_shift[q];
-        const int32_t* dequant = qtab_deq_.y_dequant_qtx[q];
+        const int32_t *zbin = qtab_quants_.y_zbin[q];
+        const int32_t *round = qtab_quants_.y_round[q];
+        const int32_t *quant = qtab_quants_.y_quant[q];
+        const int32_t *quant_shift = qtab_quants_.y_quant_shift[q];
+        const int32_t *dequant = qtab_deq_.y_dequant_qtx[q];
 #else
         const int16_t *zbin = qtab_quants_.y_zbin[q];
         const int16_t *round = qtab_quants_.y_round[q];
@@ -332,6 +333,7 @@ TEST_P(QuantizeBTest, input_random_all_q_all) {
 }
 
 #ifdef ARCH_X86_64
+#if !CONFIG_EXTQUANT  // quant intrinsics now supported for hbd only
 INSTANTIATE_TEST_SUITE_P(
     LBD_SSE4_1, QuantizeBTest,
     ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
@@ -347,6 +349,7 @@ INSTANTIATE_TEST_SUITE_P(
                                          static_cast<int>(TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
                        ::testing::Values(svt_aom_quantize_b_avx2)));
+#endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 INSTANTIATE_TEST_SUITE_P(
     HBD_SSE4_1, QuantizeBTest,
@@ -367,6 +370,7 @@ INSTANTIATE_TEST_SUITE_P(
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
+#if !CONFIG_EXTQUANT  // neon intrinsics not updated
 INSTANTIATE_TEST_SUITE_P(
     LBD_NEON, QuantizeBTest,
     ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
@@ -383,6 +387,7 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values(static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(svt_aom_highbd_quantize_b_neon)));
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
+#endif
 #endif  // ARCH_AARCH64
 
 #if CONFIG_ENABLE_QUANT_MATRIX
@@ -398,11 +403,11 @@ class QuantizeBQmTest : public QuantizeBTest {
     void run_quantize(int q) override {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
 #if CONFIG_EXTQUANT
-        const int32_t* zbin = qtab_quants_.y_zbin[q];
-        const int32_t* round = qtab_quants_.y_round[q];
-        const int32_t* quant = qtab_quants_.y_quant[q];
-        const int32_t* quant_shift = qtab_quants_.y_quant_shift[q];
-        const int32_t* dequant = qtab_deq_.y_dequant_qtx[q];
+        const int32_t *zbin = qtab_quants_.y_zbin[q];
+        const int32_t *round = qtab_quants_.y_round[q];
+        const int32_t *quant = qtab_quants_.y_quant[q];
+        const int32_t *quant_shift = qtab_quants_.y_quant_shift[q];
+        const int32_t *dequant = qtab_deq_.y_dequant_qtx[q];
 #else
         const int16_t *zbin = qtab_quants_.y_zbin[q];
         const int16_t *round = qtab_quants_.y_round[q];

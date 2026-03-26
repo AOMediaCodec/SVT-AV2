@@ -25,13 +25,17 @@
 #define AvmBitstream_h
 
 #include "definitions.h" /* EbErrorType, uint8_t */
+#include "entropy_coding.h" /* AomWriteBitBuffer, svt_aom_wb_*, Bitstream, scs, pcs types */
+//#include "sequence_control_set.h" /*SequenceControlSet*/
+//#include "pcs.h" /*PictureControlSet*/
+//#include "ec_object.h" /*Bitstream*/
 
 #if AVM_EC
 
 /* Forward declarations — full types pulled in by avm_bitstream.c via entropy_coding.h */
-typedef struct Bitstream         Bitstream;
-typedef struct SequenceControlSet SequenceControlSet;
-typedef struct PictureControlSet  PictureControlSet;
+//typedef struct Bitstream          Bitstream;
+//typedef struct SequenceControlSet SequenceControlSet;
+//typedef struct PictureControlSet  PictureControlSet;
 
 #ifdef __cplusplus
 extern "C" {
@@ -41,13 +45,13 @@ extern "C" {
  * Write a 2-byte AVM Temporal Delimiter OBU to dst.
  * Format: [ext=0|type=2|temporal=0] + 0x00 (zero-payload ULEB128)
  */
-EbErrorType svt_avm_encode_td(uint8_t *bitstream_ptr);
+EbErrorType svt_avm_encode_td(uint8_t* bitstream_ptr);
 
 /*
  * Write an AVM Sequence Header OBU (OBU_SEQUENCE_HEADER = 1) into bitstream_ptr.
  * TODO: full av2_write_sequence_header_obu port — currently a structural stub.
  */
-EbErrorType svt_avm_encode_sps(Bitstream *bitstream_ptr, SequenceControlSet *scs);
+EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs);
 
 /*
  * Write an AVM frame tile-group OBU into bitstream_ptr.
@@ -55,8 +59,8 @@ EbErrorType svt_avm_encode_sps(Bitstream *bitstream_ptr, SequenceControlSet *scs
  * show_existing = 1 for show-existing companion frames.
  * TODO: embed write_tilegroup_header_avm (first_tile_group + uncompressed_header).
  */
-EbErrorType svt_avm_write_frame_obu(Bitstream *bitstream_ptr, SequenceControlSet *scs,
-                                    PictureControlSet *pcs, uint8_t show_existing);
+EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, SequenceControlSet* scs, PictureControlSet* pcs,
+                                    uint8_t show_existing);
 
 #ifdef __cplusplus
 }

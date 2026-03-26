@@ -16,33 +16,37 @@
 
 #include "config/avm_config.h"
 
-#if _MSC_VER < 1900  // VS2015 provides snprintf
+#if _MSC_VER < 1900 // VS2015 provides snprintf
 #define snprintf _snprintf
-#endif  // _MSC_VER < 1900
+#endif // _MSC_VER < 1900
 
-#if _MSC_VER < 1800  // VS2013 provides round
+#if _MSC_VER < 1800 // VS2013 provides round
 #include <math.h>
+
 static INLINE double round(double x) {
-  if (x < 0)
-    return ceil(x - 0.5);
-  else
-    return floor(x + 0.5);
+    if (x < 0) {
+        return ceil(x - 0.5);
+    } else {
+        return floor(x + 0.5);
+    }
 }
 
 static INLINE float roundf(float x) {
-  if (x < 0)
-    return (float)ceil(x - 0.5f);
-  else
-    return (float)floor(x + 0.5f);
+    if (x < 0) {
+        return (float)ceil(x - 0.5f);
+    } else {
+        return (float)floor(x + 0.5f);
+    }
 }
 
 static INLINE long lroundf(float x) {
-  if (x < 0)
-    return (long)(x - 0.5f);
-  else
-    return (long)(x + 0.5f);
+    if (x < 0) {
+        return (long)(x - 0.5f);
+    } else {
+        return (long)(x + 0.5f);
+    }
 }
-#endif  // _MSC_VER < 1800
+#endif // _MSC_VER < 1800
 
-#endif  // _MSC_VER
-#endif  // AVM_AVM_PORTS_MSVC_H_
+#endif // _MSC_VER
+#endif // AVM_AVM_PORTS_MSVC_H_

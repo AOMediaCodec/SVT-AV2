@@ -59,7 +59,7 @@ static int frame_max_bits(RATE_CONTROL* rc, EncodeContext* enc_ctx) {
 
 #if CONFIG_EXTQUANT
 // @Madhu needs to be extended to QINDEX_RANGE
-static const double q_pow_term[(QINDEX_RANGE_8_BITS >> 5) + 1] = { 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95 };
+static const double q_pow_term[(QINDEX_RANGE_8_BITS >> 5) + 1] = {0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95};
 #else
 static const double q_pow_term[(QINDEX_RANGE >> 5) + 1] = {0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.95, 0.95};
 #endif
@@ -932,13 +932,13 @@ void svt_aom_set_rc_param(SequenceControlSet* scs) {
                         ? AOM_VBR
                         : (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR ? AOM_CBR : AOM_Q);
 #if CONFIG_EXTQUANT
-    enc_ctx->rc_cfg.best_allowed_q = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
-        scs->static_config.encoder_bit_depth);
+    enc_ctx->rc_cfg.best_allowed_q  = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
+                                                                          scs->static_config.encoder_bit_depth);
     enc_ctx->rc_cfg.worst_allowed_q = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
-        scs->static_config.encoder_bit_depth);
+                                                                           scs->static_config.encoder_bit_depth);
 #else
-    enc_ctx->rc_cfg.best_allowed_q       = (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed];
-    enc_ctx->rc_cfg.worst_allowed_q      = (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed];
+    enc_ctx->rc_cfg.best_allowed_q  = (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed];
+    enc_ctx->rc_cfg.worst_allowed_q = (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed];
 #endif
 
     if (scs->static_config.gop_constraint_rc) {

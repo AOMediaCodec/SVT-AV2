@@ -741,7 +741,7 @@ void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* c
  ******************************************************/
 #if CONFIG_EXTQUANT
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp,
-    uint16_t me_sb_qp) {
+                                        uint16_t me_sb_qp) {
 #else
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint8_t sb_qp,
                                         uint8_t me_sb_qp) {
@@ -769,10 +769,13 @@ void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControl
 #if CONFIG_EXTQUANT
 uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth) {
     switch (bitdepth) {
-    case EB_EIGHT_BIT: return (uint16_t)quantizer_to_qindex[qp];
+    case EB_EIGHT_BIT:
+        return (uint16_t)quantizer_to_qindex[qp];
     case EB_TEN_BIT:
-    case EB_TWELVE_BIT: return (uint16_t)(quantizer_to_qindex[qp] + MAXQ_OFFSET * (bitdepth - 8));
-    default: return (uint16_t)quantizer_to_qindex[qp];
+    case EB_TWELVE_BIT:
+        return (uint16_t)(quantizer_to_qindex[qp] + MAXQ_OFFSET * (bitdepth - 8));
+    default:
+        return (uint16_t)quantizer_to_qindex[qp];
     }
 }
 #endif // CONFIG_EXTQUANT

@@ -19,44 +19,44 @@
 
 // Inverse recenters a non-negative literal v around a reference r
 static INLINE uint16_t inv_recenter_nonneg(uint16_t r, uint16_t v) {
-  if (v > (r << 1))
-    return v;
-  else if ((v & 1) == 0)
-    return (v >> 1) + r;
-  else
-    return r - ((v + 1) >> 1);
+    if (v > (r << 1)) {
+        return v;
+    } else if ((v & 1) == 0) {
+        return (v >> 1) + r;
+    } else {
+        return r - ((v + 1) >> 1);
+    }
 }
 
 // Inverse recenters a non-negative literal v in [0, n-1] around a
 // reference r also in [0, n-1]
-static INLINE uint16_t inv_recenter_finite_nonneg(uint16_t n, uint16_t r,
-                                                  uint16_t v) {
-  if ((r << 1) <= n) {
-    return inv_recenter_nonneg(r, v);
-  } else {
-    return n - 1 - inv_recenter_nonneg(n - 1 - r, v);
-  }
+static INLINE uint16_t inv_recenter_finite_nonneg(uint16_t n, uint16_t r, uint16_t v) {
+    if ((r << 1) <= n) {
+        return inv_recenter_nonneg(r, v);
+    } else {
+        return n - 1 - inv_recenter_nonneg(n - 1 - r, v);
+    }
 }
 
 // Recenters a non-negative literal v around a reference r
 static INLINE uint16_t recenter_nonneg(uint16_t r, uint16_t v) {
-  if (v > (r << 1))
-    return v;
-  else if (v >= r)
-    return ((v - r) << 1);
-  else
-    return ((r - v) << 1) - 1;
+    if (v > (r << 1)) {
+        return v;
+    } else if (v >= r) {
+        return ((v - r) << 1);
+    } else {
+        return ((r - v) << 1) - 1;
+    }
 }
 
 // Recenters a non-negative literal v in [0, n-1] around a
 // reference r also in [0, n-1]
-static INLINE uint16_t recenter_finite_nonneg(uint16_t n, uint16_t r,
-                                              uint16_t v) {
-  if ((r << 1) <= n) {
-    return recenter_nonneg(r, v);
-  } else {
-    return recenter_nonneg(n - 1 - r, n - 1 - v);
-  }
+static INLINE uint16_t recenter_finite_nonneg(uint16_t n, uint16_t r, uint16_t v) {
+    if ((r << 1) <= n) {
+        return recenter_nonneg(r, v);
+    } else {
+        return recenter_nonneg(n - 1 - r, n - 1 - v);
+    }
 }
 
-#endif  // AVM_AVM_DSP_RECENTER_H_
+#endif // AVM_AVM_DSP_RECENTER_H_

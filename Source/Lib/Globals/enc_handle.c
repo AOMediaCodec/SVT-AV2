@@ -4077,7 +4077,7 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     scs->enable_opfl_refine = DEFAULT;
 #endif
 #if CONFIG_TIP
-    scs->enable_tip = DEFAULT;
+    scs->enable_tip           = DEFAULT;
     scs->enable_tip_hole_fill = DEFAULT;
 #endif
 
@@ -4158,15 +4158,13 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     // @Madhu These values need to be tuned. Currently hard coded as 0.
     // AVM settings are listed as comments
     if (input_resolution < INPUT_SIZE_360p_RANGE) {
-        scs->base_y_dc_delta_q = -7; // -7 (AVM setting)
+        scs->base_y_dc_delta_q  = -7; // -7 (AVM setting)
         scs->base_uv_dc_delta_q = -6; // -6 (AVM setting)
-    }
-    else if (input_resolution < INPUT_SIZE_720p_RANGE) {
-        scs->base_y_dc_delta_q = -5; // -5 (AVM setting)
+    } else if (input_resolution < INPUT_SIZE_720p_RANGE) {
+        scs->base_y_dc_delta_q  = -5; // -5 (AVM setting)
         scs->base_uv_dc_delta_q = -4; // -4 (AVM setting)
-    }
-    else {
-        scs->base_y_dc_delta_q = -4; // -4 (AVM setting)
+    } else {
+        scs->base_y_dc_delta_q  = -4; // -4 (AVM setting)
         scs->base_uv_dc_delta_q = -3; // -3 (AVM setting)
     }
 #endif

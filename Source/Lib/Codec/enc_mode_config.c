@@ -2065,9 +2065,8 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     frm_hdr->allow_intrabc = pcs->intrabc_ctrls.enabled;
 #if CONFIG_IBC_SR_EXT // Why always allow global intrabc?
     frm_hdr->allow_global_intrabc = 1;
-    frm_hdr->allow_local_intrabc = 0;
+    frm_hdr->allow_local_intrabc  = 0;
 #endif
-
 
     // Set palette level
     if (sc_class1) {
@@ -2573,9 +2572,9 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
     switch (inter_comp_mode) {
     case 0: //OFF (AVG only)
 #if CONFIG_REMOVE_DIST_WTD_COMP
-        inter_comp_ctrls->tot_comp_types      = (MD_COMP_AVG + 1);
+        inter_comp_ctrls->tot_comp_types = (MD_COMP_AVG + 1);
 #else
-        inter_comp_ctrls->tot_comp_types      = MD_COMP_DIST;
+        inter_comp_ctrls->tot_comp_types = MD_COMP_DIST;
 #endif
         inter_comp_ctrls->do_nearest_nearest  = 0;
         inter_comp_ctrls->do_near_near        = 0;
@@ -2600,7 +2599,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->pred0_to_pred1_mult = 0;
         inter_comp_ctrls->max_mv_length       = 0;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
-        inter_comp_ctrls->no_sym_dist         = 0;
+        inter_comp_ctrls->no_sym_dist = 0;
 #endif
         break;
     case 2:
@@ -2618,7 +2617,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
-        inter_comp_ctrls->no_sym_dist         = 0;
+        inter_comp_ctrls->no_sym_dist = 0;
 #endif
         break;
     case 3:
@@ -2636,7 +2635,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->pred0_to_pred1_mult = 1;
         inter_comp_ctrls->max_mv_length       = 0;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
-        inter_comp_ctrls->no_sym_dist         = 1;
+        inter_comp_ctrls->no_sym_dist = 1;
 #endif
         break;
     case 4:
@@ -2654,7 +2653,7 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
         inter_comp_ctrls->pred0_to_pred1_mult = 4;
         inter_comp_ctrls->max_mv_length       = 32;
 #if !CONFIG_REMOVE_DIST_WTD_COMP
-        inter_comp_ctrls->no_sym_dist         = 1;
+        inter_comp_ctrls->no_sym_dist = 1;
 #endif
         break;
     default:
@@ -2789,7 +2788,7 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
 
         scs->seq_header.order_hint_info.enable_jnt_comp = 1; //DISTANCE
 #endif
-        scs->seq_header.enable_masked_compound          = 1; //DIFF+WEDGE
+        scs->seq_header.enable_masked_compound = 1; //DIFF+WEDGE
     } else {
         scs->seq_header.order_hint_info.enable_jnt_comp = 0;
         scs->seq_header.enable_masked_compound          = 0;
@@ -2843,63 +2842,55 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
 #if CONFIG_SDP
     if (scs->enable_sdp == DEFAULT) {
         scs->seq_header.enable_sdp = 0;
-    }
-    else {
+    } else {
         scs->seq_header.enable_sdp = (uint8_t)scs->enable_sdp;
     }
 #endif
 #if CONFIG_IST
     if (scs->enable_ist == DEFAULT) {
         scs->seq_header.enable_ist = 0;
-    }
-    else {
+    } else {
         scs->seq_header.enable_ist = (uint8_t)scs->enable_ist;
     }
 #endif
 #if CONFIG_MRLS
     if (scs->enable_mrls == DEFAULT) {
         scs->seq_header.enable_mrls = 0;
-    }
-    else {
+    } else {
         scs->seq_header.enable_mrls = (uint8_t)scs->enable_mrls;
     }
 #endif
 #if CONFIG_CCSO
     if (scs->enable_ccso == DEFAULT) {
         scs->seq_header.enable_ccso = 0;
-    }
-    else {
+    } else {
         scs->seq_header.enable_ccso = (uint8_t)scs->enable_ccso;
     }
 #endif
 #if CONFIG_ORIP
     if (scs->enable_orip == DEFAULT) {
         scs->seq_header.enable_orip = 0;
-    }
-    else {
+    } else {
         scs->seq_header.enable_orip = (uint8_t)scs->enable_orip;
     }
 #endif
 #if CONFIG_OPTFLOW_REFINEMENT
     if (scs->enable_opfl_refine == DEFAULT) {
         scs->seq_header.enable_opfl_refine = 0;
-    }
-    else {
+    } else {
         scs->seq_header.enable_opfl_refine = (uint8_t)scs->enable_opfl_refine;
     }
 #endif
 #if CONFIG_TIP
     if (scs->enable_tip == DEFAULT) {
         scs->seq_header.enable_tip = 0;
-    }
-    else {
+    } else {
         scs->seq_header.enable_tip = (uint8_t)scs->enable_tip;
         if (scs->enable_tip_hole_fill == DEFAULT) {
             scs->seq_header.enable_tip_hole_fill = (uint8_t)scs->enable_tip_hole_fill;
         }
     }
 #endif
-
 }
 
 /*
@@ -4173,7 +4164,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 0;
 
         // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
 #if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
@@ -4203,7 +4194,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 0;
 
         // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
 #if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
@@ -4232,7 +4223,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
 
         // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
 #if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = DEF_MAX_DRL_REFMVS;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
@@ -4267,7 +4258,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
 
         // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
 #if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = DEF_MAX_DRL_REFMVS;
@@ -4303,7 +4294,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
 
         // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
 #if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
@@ -4339,7 +4330,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
 
         // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
 #if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
@@ -4379,7 +4370,7 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->use_neighbouring_mode_ctrls.enabled = 1;
 
         // near_count_ctrls
-        cand_reduction_ctrls->near_count_ctrls.enabled         = 1;
+        cand_reduction_ctrls->near_count_ctrls.enabled = 1;
 #if CONFIG_NEW_INTER_MODES
         cand_reduction_ctrls->near_count_ctrls.near_count      = 0;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;

@@ -31,58 +31,63 @@
 extern "C" {
 #endif
 
-#if defined(__GNUC__) && \
-    ((__GNUC__ == 3 && __GNUC_MINOR__ >= 4) || __GNUC__ >= 4)
+#if defined(__GNUC__) && ((__GNUC__ == 3 && __GNUC_MINOR__ >= 4) || __GNUC__ >= 4)
 static INLINE int get_msb(unsigned int n) {
-  assert(n != 0);
-  return 31 ^ __builtin_clz(n);
+    assert(n != 0);
+    return 31 ^ __builtin_clz(n);
 }
 #elif defined(USE_MSC_INTRINSICS)
 #pragma intrinsic(_BitScanReverse)
+
 static INLINE int get_msb(unsigned int n) {
-  unsigned long first_set_bit;
-  assert(n != 0);
-  _BitScanReverse(&first_set_bit, n);
-  return first_set_bit;
+    unsigned long first_set_bit;
+    assert(n != 0);
+    _BitScanReverse(&first_set_bit, n);
+    return first_set_bit;
 }
+
 #undef USE_MSC_INTRINSICS
 #else
 static INLINE int get_msb(unsigned int n) {
-  int log = 0;
-  unsigned int value = n;
-  int i;
-  assert(n != 0);
-  for (i = 4; i >= 0; --i) {
-    const int shift = (1 << i);
-    const unsigned int x = value >> shift;
-    if (x != 0) {
-      value = x;
-      log += shift;
+    int          log   = 0;
+    unsigned int value = n;
+    int          i;
+    assert(n != 0);
+    for (i = 4; i >= 0; --i) {
+        const int          shift = (1 << i);
+        const unsigned int x     = value >> shift;
+        if (x != 0) {
+            value = x;
+            log += shift;
+        }
     }
-  }
-  return log;
+    return log;
 }
 #endif
 
 static INLINE int get_msb_signed(int32_t n) {
-  return n == 0 ? 0 : get_msb((unsigned int)abs(n));
+    return n == 0 ? 0 : get_msb((unsigned int)abs(n));
 }
 
 static INLINE int get_msb_signed_64(int64_t n) {
-  uint64_t n_abs = (uint64_t)llabs(n);
-  unsigned int high32 = n_abs >> 32;
-  unsigned int low32 = n_abs & 0x00000000ffffffffULL;
-  if (high32 != 0) return 32 + get_msb(high32);
-  return low32 == 0 ? 0 : get_msb((unsigned int)low32);
+    uint64_t     n_abs  = (uint64_t)llabs(n);
+    unsigned int high32 = n_abs >> 32;
+    unsigned int low32  = n_abs & 0x00000000ffffffffULL;
+    if (high32 != 0) {
+        return 32 + get_msb(high32);
+    }
+    return low32 == 0 ? 0 : get_msb((unsigned int)low32);
 }
 
 // Returns (int)ceil(log2(n)).
 static inline int avm_ceil_log2(int n) {
-  if (n < 2) return 0;
-  return get_msb(n - 1) + 1;
+    if (n < 2) {
+        return 0;
+    }
+    return get_msb(n - 1) + 1;
 }
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AVM_PORTS_BITOPS_H_
+#endif // AVM_AVM_PORTS_BITOPS_H_

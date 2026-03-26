@@ -1043,10 +1043,9 @@ void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
     const int32_t max_filter_level = MAX_LOOP_FILTER; // av1_get_max_filter_level(cpi);
 #if CONFIG_EXTQUANT
     const int32_t q = ROUND_POWER_OF_TWO(
-        svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth),
-        QUANT_TABLE_BITS);
+        svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth), QUANT_TABLE_BITS);
 #else
-    const int32_t q                = svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth);
+    const int32_t q = svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth);
 #endif
     // These values were determined by linear fitting the result of the
     // searched level for 8 bit depth:

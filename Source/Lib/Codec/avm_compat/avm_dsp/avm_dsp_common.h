@@ -13,10 +13,10 @@
 #ifndef AVM_AVM_DSP_AVM_DSP_COMMON_H_
 #define AVM_AVM_DSP_AVM_DSP_COMMON_H_
 
-#include "config/avm_config.h"
+#include "../config/avm_config.h"
 
-#include "avm/avm_integer.h"
-#include "avm_ports/mem.h"
+#include "../avm/avm_integer.h"
+#include "../avm_ports/mem.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,7 +28,7 @@ extern "C" {
 
 #define NELEMENTS(x) (int)(sizeof(x) / sizeof(x[0]))
 
-#define IMPLIES(a, b) (!(a) || (b))  //  Logical 'a implies b' (or 'a -> b')
+#define IMPLIES(a, b) (!(a) || (b)) //  Logical 'a implies b' (or 'a -> b')
 
 #define IS_POWER_OF_TWO(x) (((x) & ((x) - 1)) == 0)
 
@@ -62,32 +62,35 @@ typedef int64_t tran_high_t;
 typedef int32_t tran_low_t;
 
 static INLINE uint8_t clip_pixel(int val) {
-  return (val > 255) ? 255 : (val < 0) ? 0 : val;
+    return (val > 255) ? 255 : (val < 0) ? 0 : val;
 }
 
 static INLINE int clamp(int value, int low, int high) {
-  return value < low ? low : (value > high ? high : value);
+    return value < low ? low : (value > high ? high : value);
 }
 
 static INLINE int64_t clamp64(int64_t value, int64_t low, int64_t high) {
-  return value < low ? low : (value > high ? high : value);
+    return value < low ? low : (value > high ? high : value);
 }
 
 static INLINE int32_t clamp64_to_32(int64_t value) {
-  return (int32_t)(clamp64(value, INT32_MIN, INT32_MAX));
+    return (int32_t)(clamp64(value, INT32_MIN, INT32_MAX));
 }
 
 static INLINE double fclamp(double value, double low, double high) {
-  return value < low ? low : (value > high ? high : value);
+    return value < low ? low : (value > high ? high : value);
 }
 
 static INLINE uint16_t clip_pixel_highbd(int val, int bd) {
-  switch (bd) {
+    switch (bd) {
     case 8:
-    default: return (uint16_t)clamp(val, 0, 255);
-    case 10: return (uint16_t)clamp(val, 0, 1023);
-    case 12: return (uint16_t)clamp(val, 0, 4095);
-  }
+    default:
+        return (uint16_t)clamp(val, 0, 255);
+    case 10:
+        return (uint16_t)clamp(val, 0, 1023);
+    case 12:
+        return (uint16_t)clamp(val, 0, 4095);
+    }
 }
 
 // The result of this branchless code is equivalent to (value < 0 ? 0 : value)
@@ -95,11 +98,11 @@ static INLINE uint16_t clip_pixel_highbd(int val, int bd) {
 // Care should be taken since the behavior of right shifting signed type
 // negative value is undefined by C standards and implementation defined,
 static INLINE unsigned int negative_to_zero(int value) {
-  return value & ~(value >> (sizeof(value) * 8 - 1));
+    return value & ~(value >> (sizeof(value) * 8 - 1));
 }
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AVM_DSP_AVM_DSP_COMMON_H_
+#endif // AVM_AVM_DSP_AVM_DSP_COMMON_H_

@@ -33,14 +33,12 @@ extern "C" {
 
 extern uint32_t AVM_OD_DIVU_SMALL_CONSTS[OD_DIVU_DMAX][2];
 
-#define OD_DIVU_SMALL(_x, _d)                                          \
-  ((uint32_t)((AVM_OD_DIVU_SMALL_CONSTS[(_d)-1][0] * (uint64_t)(_x) + \
-               AVM_OD_DIVU_SMALL_CONSTS[(_d)-1][1]) >>                 \
-              32) >>                                                    \
-   (OD_ILOG_NZ(_d) - 1))
+#define OD_DIVU_SMALL(_x, _d)                                                                                       \
+    ((uint32_t)((AVM_OD_DIVU_SMALL_CONSTS[(_d) - 1][0] * (uint64_t)(_x) + AVM_OD_DIVU_SMALL_CONSTS[(_d) - 1][1]) >> \
+                32) >>                                                                                              \
+     (OD_ILOG_NZ(_d) - 1))
 
-#define OD_DIVU(_x, _d) \
-  (((_d) < OD_DIVU_DMAX) ? (OD_DIVU_SMALL((_x), (_d))) : ((_x) / (_d)))
+#define OD_DIVU(_x, _d) (((_d) < OD_DIVU_DMAX) ? (OD_DIVU_SMALL((_x), (_d))) : ((_x) / (_d)))
 
 #define OD_MINI AVMMIN
 #define OD_MAXI AVMMAX
@@ -49,9 +47,8 @@ extern uint32_t AVM_OD_DIVU_SMALL_CONSTS[OD_DIVU_DMAX][2];
 #define OD_ILOG_NZ(x) (1 + get_msb(x))
 
 #if defined(__GNUC__) && defined(__GNUC_MINOR__) && defined(__GNUC_PATCHLEVEL__)
-#define OD_GNUC_PREREQ(maj, min, pat)                                 \
-  ((__GNUC__ << 16) + (__GNUC_MINOR__ << 8) + __GNUC_PATCHLEVEL__ >= \
-   ((maj) << 16) + ((min) << 8) + pat)
+#define OD_GNUC_PREREQ(maj, min, pat) \
+    ((__GNUC__ << 16) + (__GNUC_MINOR__ << 8) + __GNUC_PATCHLEVEL__ >= ((maj) << 16) + ((min) << 8) + pat)
 #else
 #define OD_GNUC_PREREQ(maj, min, pat) (0)
 #endif
@@ -69,12 +66,11 @@ extern uint32_t AVM_OD_DIVU_SMALL_CONSTS[OD_DIVU_DMAX][2];
 #endif
 
 #if !defined(OVERRIDE_OD_COPY)
-#define OD_COPY(dst, src, n) \
-  (memcpy((dst), (src), sizeof(*(dst)) * (n) + 0 * ((dst) - (src))))
+#define OD_COPY(dst, src, n) (memcpy((dst), (src), sizeof(*(dst)) * (n) + 0 * ((dst) - (src))))
 #endif
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_ODINTRIN_H_
+#endif // AVM_AV2_COMMON_ODINTRIN_H_

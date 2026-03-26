@@ -984,8 +984,8 @@ typedef struct ModeDecisionContext {
     uint16_t qp_index;
     uint16_t me_q_index;
 #else
-    uint8_t          qp_index;
-    uint8_t          me_q_index;
+    uint8_t qp_index;
+    uint8_t me_q_index;
 #endif
     uint64_t         three_quad_energy;
     uint32_t         txb_1d_offset;
@@ -1295,13 +1295,14 @@ extern void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionCon
                                         uint16_t tile_row_idx, uint32_t segment_index);
 
 #if CONFIG_EXTQUANT
-void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp, uint16_t me_sb_qp);
+void     svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp,
+                                            uint16_t me_sb_qp);
 uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth);
 #else
 extern void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint8_t sb_qp,
                                                uint8_t me_sb_qp);
 #endif
-void        svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx, int sub_idx[4]);
+void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx, int sub_idx[4]);
 #ifdef __cplusplus
 }
 #endif

@@ -28,19 +28,19 @@ static INLINE void update_qp(__m256i* qp) {
 
 #if CONFIG_EXTQUANT
 static INLINE void init_qp_add_shift(const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr,
-    const int32_t* dequant_ptr, const int32_t* quant_shift_ptr, __m256i* qp,
-    const int add_shift) {
-    __m256i       zbin = _mm256_loadu_si256((const __m256i*)zbin_ptr);
-    __m256i       round = _mm256_loadu_si256((const __m256i*)round_ptr);
-    const __m256i quant = _mm256_loadu_si256((const __m256i*)quant_ptr);
-    const __m256i dequant = _mm256_loadu_si256((const __m256i*)dequant_ptr);
+                                     const int32_t* dequant_ptr, const int32_t* quant_shift_ptr, __m256i* qp,
+                                     const int add_shift) {
+    __m256i       zbin        = _mm256_loadu_si256((const __m256i*)zbin_ptr);
+    __m256i       round       = _mm256_loadu_si256((const __m256i*)round_ptr);
+    const __m256i quant       = _mm256_loadu_si256((const __m256i*)quant_ptr);
+    const __m256i dequant     = _mm256_loadu_si256((const __m256i*)dequant_ptr);
     const __m256i quant_shift = _mm256_loadu_si256((const __m256i*)quant_shift_ptr);
     if (add_shift) {
         const __m256i add = _mm256_set1_epi32((int32_t)add_shift);
-        zbin = _mm256_add_epi32(zbin, add);
-        round = _mm256_add_epi32(round, add);
-        zbin = _mm256_srli_epi32(zbin, add_shift);
-        round = _mm256_srli_epi32(round, add_shift);
+        zbin              = _mm256_add_epi32(zbin, add);
+        round             = _mm256_add_epi32(round, add);
+        zbin              = _mm256_srli_epi32(zbin, add_shift);
+        round             = _mm256_srli_epi32(round, add_shift);
     }
     qp[0] = zbin;
     qp[1] = round;
@@ -160,10 +160,10 @@ static INLINE void quantize_qm(const __m256i* qp, __m256i c, const int16_t* isca
         dq         = _mm256_srli_epi32(dq, AOM_QM_BITS); // dq = dq >> 5
         dq         = _mm256_mullo_epi32(dq, q);
 #if CONFIG_EXTQUANT
-        dq         = _mm256_add_epi32(dq, offset);
-        dq         = _mm256_srli_epi32(dq, QUANT_TABLE_BITS);
+        dq = _mm256_add_epi32(dq, offset);
+        dq = _mm256_srli_epi32(dq, QUANT_TABLE_BITS);
 #endif
-        dq         = _mm256_srli_epi32(dq, shift_dq);
+        dq = _mm256_srli_epi32(dq, shift_dq);
 
         q  = _mm256_sign_epi32(q, c);
         dq = _mm256_sign_epi32(dq, c);
@@ -253,10 +253,10 @@ void svt_av1_quantize_b_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, con
 #if CONFIG_EXTQUANT
 /* EXTQUANT will not be using this function. It will be using highbd version. So SIMD changes not done
 * as was the case in AVM */
-void svt_aom_quantize_b_avx2(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                             const int32_t *round_ptr, const int32_t *quant_ptr, const int32_t *quant_shift_ptr,
-                             TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr,
-                             const int16_t *scan, const int16_t *iscan, const QmVal *qm_ptr, const QmVal *iqm_ptr,
+void svt_aom_quantize_b_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                             const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                             TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                             const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                              const int32_t log_scale) {
 #else
 void svt_aom_quantize_b_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
@@ -328,8 +328,8 @@ static INLINE void quantize_highbd_qm(const __m256i* qp, __m256i c, const int16_
 
         __m256i dq = _mm256_mullo_epi32(qp[3], iwt);
 #if CONFIG_EXTQUANT
-        dq         = _mm256_add_epi32(dq, offset);
-        dq         = _mm256_srli_epi32(dq, QUANT_TABLE_BITS);
+        dq = _mm256_add_epi32(dq, offset);
+        dq = _mm256_srli_epi32(dq, QUANT_TABLE_BITS);
 #endif
         dq         = _mm256_add_epi32(dq, shift16); // dq = dq + 16
         dq         = _mm256_srli_epi32(dq, AOM_QM_BITS);
@@ -358,11 +358,11 @@ static INLINE void quantize_highbd_qm(const __m256i* qp, __m256i c, const int16_
     }
 }
 #if CONFIG_EXTQUANT
-void svt_av1_highbd_quantize_b_qm_avx2(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                       const int32_t *round_ptr, const int32_t *quant_ptr,
-                                       const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
-                                       const int32_t *dequant_ptr, uint16_t *eob_ptr, const int16_t *scan,
-                                       const int16_t *iscan, const QmVal *qm_ptr, const QmVal *iqm_ptr,
+void svt_av1_highbd_quantize_b_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                       const int32_t* round_ptr, const int32_t* quant_ptr,
+                                       const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                       const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                       const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                                        const int32_t log_scale) {
 #else
 void svt_av1_highbd_quantize_b_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
@@ -432,10 +432,10 @@ static INLINE void quantize_highbd(const __m256i* qp, __m256i c, const int16_t* 
         mm256_mul_shift_epi32(&q, &qp[4], &q, 16 - shift_dq);
         __m256i dq = _mm256_mullo_epi32(q, qp[3]);
 #if CONFIG_EXTQUANT
-        dq         = _mm256_add_epi32(dq, offset);
-        dq         = _mm256_srli_epi32(dq, QUANT_TABLE_BITS);
+        dq = _mm256_add_epi32(dq, offset);
+        dq = _mm256_srli_epi32(dq, QUANT_TABLE_BITS);
 #endif
-        dq         = _mm256_srli_epi32(dq, shift_dq);
+        dq = _mm256_srli_epi32(dq, shift_dq);
 
         q  = _mm256_sign_epi32(q, c);
         dq = _mm256_sign_epi32(dq, c);
@@ -459,11 +459,11 @@ static INLINE void quantize_highbd(const __m256i* qp, __m256i c, const int16_t* 
     }
 }
 #if CONFIG_EXTQUANT
-void svt_aom_highbd_quantize_b_avx2(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                    const int32_t *round_ptr, const int32_t *quant_ptr, const int32_t *quant_shift_ptr,
-                                    TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr, const int32_t *dequant_ptr,
-                                    uint16_t *eob_ptr, const int16_t *scan, const int16_t *iscan, const QmVal *qm_ptr,
-                                    const QmVal *iqm_ptr, const int32_t log_scale) {
+void svt_aom_highbd_quantize_b_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                    const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                    TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                    uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
+                                    const QmVal* iqm_ptr, const int32_t log_scale) {
 #else
 void svt_aom_highbd_quantize_b_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                     const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
@@ -509,14 +509,14 @@ void svt_aom_highbd_quantize_b_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs,
 #if CONFIG_EXTQUANT
 static INLINE void init_qp_fp(const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* dequant_ptr,
 
-    int log_scale, __m256i* qp) {
+                              int log_scale, __m256i* qp) {
     const int round1 = ROUND_POWER_OF_TWO(round_ptr[1], log_scale);
     const int round0 = ROUND_POWER_OF_TWO(round_ptr[0], log_scale);
-    qp[0] = _mm256_set_epi32(round1, round1, round1, round1, round1, round1, round1, round0);
+    qp[0]            = _mm256_set_epi32(round1, round1, round1, round1, round1, round1, round1, round0);
 
     const int quant1 = quant_ptr[1];
     const int quant0 = quant_ptr[0];
-    qp[1] = _mm256_set_epi32(quant1, quant1, quant1, quant1, quant1, quant1, quant1, quant0);
+    qp[1]            = _mm256_set_epi32(quant1, quant1, quant1, quant1, quant1, quant1, quant1, quant0);
 
     const int dequant1 = dequant_ptr[1];
     const int dequant0 = dequant_ptr[0];
@@ -552,7 +552,7 @@ static INLINE void quantize_highbd_fp(const __m256i* qp, __m256i* c, const int16
 #if CONFIG_EXTQUANT
     const __m256i round = _mm256_set1_epi32((1 << QUANT_TABLE_BITS) >> 1);
 #endif
-    __m256i       q         = _mm256_add_epi32(abs_coeff, qp[0]);
+    __m256i q = _mm256_add_epi32(abs_coeff, qp[0]);
 
     __m256i       q_lo  = _mm256_mul_epi32(q, qp[1]);
     __m256i       q_hi  = _mm256_srli_epi64(q, 32);
@@ -563,8 +563,8 @@ static INLINE void quantize_highbd_fp(const __m256i* qp, __m256i* c, const int16
     q_hi = _mm256_srli_epi64(q_hi, 16 - log_scale + QUANT_FP_BITS);
     log_scale += QUANT_TABLE_BITS;
 #else
-    q_lo                = _mm256_srli_epi64(q_lo, 16 - log_scale);
-    q_hi                = _mm256_srli_epi64(q_hi, 16 - log_scale);
+    q_lo = _mm256_srli_epi64(q_lo, 16 - log_scale);
+    q_hi = _mm256_srli_epi64(q_hi, 16 - log_scale);
 #endif
     q_hi                = _mm256_slli_epi64(q_hi, 32);
     q                   = _mm256_or_si256(q_lo, q_hi);
@@ -576,9 +576,9 @@ static INLINE void quantize_highbd_fp(const __m256i* qp, __m256i* c, const int16
 #if CONFIG_EXTQUANT
     dq = _mm256_add_epi64(dq, round);
 #endif
-    dq         = _mm256_srai_epi32(dq, log_scale);
-    q          = _mm256_sign_epi32(q, *c);
-    dq         = _mm256_sign_epi32(dq, *c);
+    dq = _mm256_srai_epi32(dq, log_scale);
+    q  = _mm256_sign_epi32(q, *c);
+    dq = _mm256_sign_epi32(dq, *c);
 
     _mm256_storeu_si256((__m256i*)qcoeff, q);
     _mm256_storeu_si256((__m256i*)dqcoeff, dq);
@@ -603,10 +603,10 @@ static INLINE void update_qp_fp(__m256i* qp) {
     qp[2] = _mm256_permute2x128_si256(qp[2], qp[2], 0x11);
 }
 #if CONFIG_EXTQUANT
-void svt_av1_highbd_quantize_fp_avx2(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                     const int32_t *round_ptr, const int32_t *quant_ptr, const int32_t *quant_shift_ptr,
-                                     TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr, const int32_t *dequant_ptr,
-                                     uint16_t *eob_ptr, const int16_t *scan, const int16_t *iscan, int16_t log_scale) {
+void svt_av1_highbd_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                     const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                     TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                     uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
 #else
 void svt_av1_highbd_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                      const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
@@ -681,7 +681,7 @@ static INLINE void quantize_highbd_fp_qm(const __m256i* qp, __m256i* c, const in
 #if CONFIG_EXTQUANT
     const __m256i round = _mm256_set1_epi32((1 << QUANT_TABLE_BITS) >> 1);
 #endif
-    __m256i       q         = _mm256_add_epi32(abs_coeff, qp[0]);
+    __m256i q = _mm256_add_epi32(abs_coeff, qp[0]);
 
     const __m256i wt_hi = _mm256_srli_epi64(qm, 32);
     const __m256i wt_lo = _mm256_srli_epi64(_mm256_slli_epi64(qm, 32), 32);
@@ -717,9 +717,9 @@ static INLINE void quantize_highbd_fp_qm(const __m256i* qp, __m256i* c, const in
 #if CONFIG_EXTQUANT
     dq = _mm256_add_epi64(dq, round);
 #endif
-    dq                = _mm256_srai_epi32(dq, log_scale);
-    q                 = _mm256_sign_epi32(q, *c);
-    dq                = _mm256_sign_epi32(dq, *c);
+    dq = _mm256_srai_epi32(dq, log_scale);
+    q  = _mm256_sign_epi32(q, *c);
+    dq = _mm256_sign_epi32(dq, *c);
 
     _mm256_storeu_si256((__m256i*)qcoeff, q);
     _mm256_storeu_si256((__m256i*)dqcoeff, dq);
@@ -739,11 +739,11 @@ static INLINE void quantize_highbd_fp_qm(const __m256i* qp, __m256i* c, const in
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_highbd_quantize_fp_qm_avx2(const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-                                        const int32_t *round_ptr, const int32_t *quant_ptr,
-                                        const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
-                                        const int32_t *dequant_ptr, uint16_t *eob_ptr, const int16_t *scan,
-                                        const int16_t *iscan, const QmVal *qm_ptr, const QmVal *iqm_ptr,
+void svt_av1_highbd_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                        const int32_t* round_ptr, const int32_t* quant_ptr,
+                                        const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
+                                        const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                        const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                                         int16_t log_scale) {
 #else
 void svt_av1_highbd_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,

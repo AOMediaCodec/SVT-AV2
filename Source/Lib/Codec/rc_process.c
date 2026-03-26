@@ -334,7 +334,7 @@ int svt_av1_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, in
 #if CONFIG_EXTQUANT
     const double leaf_qstep = svt_aom_dc_quant_qtx(leaf_qindex, 0, 0, bit_depth);
 #else
-    double leaf_qstep   = svt_aom_dc_quant_qtx(leaf_qindex, 0, bit_depth);
+    double leaf_qstep = svt_aom_dc_quant_qtx(leaf_qindex, 0, bit_depth);
 #endif
     double target_qstep = leaf_qstep * qstep_ratio;
     int    qindex;
@@ -389,12 +389,12 @@ static double def_kf_rd_multiplier(int qindex) {
 
 int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type,
 #if CONFIG_EXTQUANT
-    int base_y_dc_delta_q,
+                                            int base_y_dc_delta_q,
 #endif // CONFIG_EXTQUANT
-    int qindex) {
+                                            int qindex) {
 #if CONFIG_EXTQUANT
     // @Madhu This may need to be tuned as step sizes have changed.
-    const int q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
+    const int q      = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
     int64_t   rdmult = ROUND_POWER_OF_TWO_64((int64_t)((int64_t)q * q), 2 * QUANT_TABLE_BITS);
 
     // Scale rdmult based on frame type
@@ -496,7 +496,8 @@ static uint32_t update_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t m
 #if CONFIG_EXTQUANT
 uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index, EbBitDepth bit_depth) {
     // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
-    int64_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(bit_depth, pcs->ppcs->update_type, pcs->scs->base_y_dc_delta_q, q_index);
+    int64_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(
+        bit_depth, pcs->ppcs->update_type, pcs->scs->base_y_dc_delta_q, q_index);
 #else
 uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index, EbBitDepth bit_depth) {
     // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
@@ -507,7 +508,8 @@ uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint8_t q_index, uint8_
 }
 
 #if CONFIG_EXTQUANT
-uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index, EbBitDepth bit_depth) {
+uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
+                                     EbBitDepth bit_depth) {
 #else
 uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
                                      EbBitDepth bit_depth) {
@@ -909,10 +911,10 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                     svt_av1_rc_calc_qindex_rate_control(pcs, scs);
                 }
 #if CONFIG_EXTQUANT
-                ppcs->picture_qp = clamp_qp(scs, ((pcs->ppcs->frm_hdr.quantization_params.base_q_idx + 2 -
-                    MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
-                    2)
-                );
+                ppcs->picture_qp = clamp_qp(scs,
+                                            ((pcs->ppcs->frm_hdr.quantization_params.base_q_idx + 2 -
+                                              MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
+                                             2));
 #else
                 ppcs->picture_qp = clamp_qp(scs, (ppcs->frm_hdr.quantization_params.base_q_idx + 2) >> 2);
 #endif

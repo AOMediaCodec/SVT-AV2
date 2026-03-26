@@ -3357,8 +3357,8 @@ const int32_t svt_aom_eb_av1_sinpi_arr_data[7][5] = {{0, 330, 621, 836, 951},
 //      32,                                              q_index = 0
 // Q =  2^((q_index + 127)/24)                           q_index in [1, 24]
 //      Q[(q_index - 1) % 24) + 1] * 2^((q_index-1)/24)  q_index in [25, 255]
-static const uint16_t ac_qlookup_QTX[25] = { 32, 40, 41, 43, 44, 45, 47, 48, 49, 51, 52, 54, 55,
-                                             57, 59, 60, 62, 64, 66, 68, 70, 72, 74, 76, 78 };
+static const uint16_t ac_qlookup_QTX[25] = {32, 40, 41, 43, 44, 45, 47, 48, 49, 51, 52, 54, 55,
+                                            57, 59, 60, 62, 64, 66, 68, 70, 72, 74, 76, 78};
 #else
 static const int16_t ac_qlookup_QTX[QINDEX_RANGE] = {
     4,    8,    9,    10,   11,   12,   13,   14,   15,   16,   17,   18,   19,   20,   21,   22,   23,   24,   25,
@@ -3469,17 +3469,19 @@ static const int16_t dc_qlookup_12_QTX[QINDEX_RANGE] = {
 #if CONFIG_EXTQUANT
 int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDepth bit_depth) {
     int q_clamped;
-    if ((qindex == 0) && (delta + base_dc_delta_q <= 0))
+    if ((qindex == 0) && (delta + base_dc_delta_q <= 0)) {
         q_clamped = 0;
-    else
+    } else {
         q_clamped = clamp(qindex + base_dc_delta_q + delta,
-            1,
-            bit_depth == EB_EIGHT_BIT ? MAXQ_8_BITS
-            : bit_depth == EB_TEN_BIT ? MAXQ_10_BITS
-            : MAXQ);
+                          1,
+                          bit_depth == EB_EIGHT_BIT     ? MAXQ_8_BITS
+                              : bit_depth == EB_TEN_BIT ? MAXQ_10_BITS
+                                                        : MAXQ);
+    }
 
-    if (q_clamped == 0)
+    if (q_clamped == 0) {
         return (int32_t)ac_qlookup_QTX[q_clamped];
+    }
 
     int qindex_offset = MAXQ_OFFSET * (bit_depth - 8);
 
@@ -3489,13 +3491,13 @@ int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDe
     //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
     if (q_clamped > MAXQ_8_BITS) {
         switch (bit_depth) {
-        case EB_EIGHT_BIT: assert(q_clamped <= MAXQ_8_BITS);
+        case EB_EIGHT_BIT:
+            assert(q_clamped <= MAXQ_8_BITS);
         case EB_TEN_BIT: {
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-            }
-            else {
+            } else {
                 Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
             }
             return 4 * Q;
@@ -3504,21 +3506,20 @@ int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDe
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-            }
-            else {
+            } else {
                 Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
             }
             return 16 * Q;
         }
-        default: assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT"); return -1;
+        default:
+            assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+            return -1;
         }
-    }
-    else {
+    } else {
         int32_t Q;
         if (q_clamped < 25) {
             Q = ac_qlookup_QTX[q_clamped];
-        }
-        else {
+        } else {
             Q = ac_qlookup_QTX[((q_clamped - 1) % 24) + 1] << ((q_clamped - 1) / 24);
         }
         return Q;
@@ -3545,17 +3546,19 @@ int16_t svt_aom_dc_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
 #if CONFIG_EXTQUANT
 int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
     int q_clamped;
-    if ((qindex == 0) && (delta <= 0))
+    if ((qindex == 0) && (delta <= 0)) {
         q_clamped = 0;
-    else
+    } else {
         q_clamped = clamp(qindex + delta,
-            1,
-            bit_depth == EB_EIGHT_BIT ? MAXQ_8_BITS
-            : bit_depth == EB_TEN_BIT ? MAXQ_10_BITS
-            : MAXQ);
+                          1,
+                          bit_depth == EB_EIGHT_BIT     ? MAXQ_8_BITS
+                              : bit_depth == EB_TEN_BIT ? MAXQ_10_BITS
+                                                        : MAXQ);
+    }
 
-    if (q_clamped == 0)
+    if (q_clamped == 0) {
         return (int32_t)ac_qlookup_QTX[q_clamped];
+    }
 
     int qindex_offset = MAXQ_OFFSET * (bit_depth - 8);
 
@@ -3565,13 +3568,13 @@ int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
     //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
     if (q_clamped > MAXQ_8_BITS) {
         switch (bit_depth) {
-        case EB_EIGHT_BIT: assert(q_clamped <= MAXQ_8_BITS);
+        case EB_EIGHT_BIT:
+            assert(q_clamped <= MAXQ_8_BITS);
         case EB_TEN_BIT: {
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-            }
-            else {
+            } else {
                 Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
             }
             return 4 * Q;
@@ -3580,21 +3583,20 @@ int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-            }
-            else {
+            } else {
                 Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
             }
             return 16 * Q;
         }
-        default: assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT"); return -1;
+        default:
+            assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+            return -1;
         }
-    }
-    else {
+    } else {
         int32_t Q;
         if (q_clamped < 25) {
             Q = ac_qlookup_QTX[q_clamped];
-        }
-        else {
+        } else {
             Q = ac_qlookup_QTX[((q_clamped - 1) % 24) + 1] << ((q_clamped - 1) / 24);
         }
         return Q;
@@ -3651,11 +3653,13 @@ void svt_aom_invert_quant(int32_t* quant, int32_t* shift, int32_t d) {
     uint32_t t;
     int      l;
     t = d;
-    for (l = 0; t > 1; l++) t >>= 1;
+    for (l = 0; t > 1; l++) {
+        t >>= 1;
+    }
     const int lcap = AOMMIN(l, 15);
-    const int m = (int)(1 + (1U << (16 + lcap)) / (d >> (l - lcap)));
-    *quant = (int32_t)(m - (1 << 16));
-    *shift = 1 << (16 - l + QUANT_TABLE_BITS);
+    const int m    = (int)(1 + (1U << (16 + lcap)) / (d >> (l - lcap)));
+    *quant         = (int32_t)(m - (1 << 16));
+    *shift         = 1 << (16 - l + QUANT_TABLE_BITS);
 }
 #else
 void svt_aom_invert_quant(int16_t* quant, int16_t* shift, int32_t d) {

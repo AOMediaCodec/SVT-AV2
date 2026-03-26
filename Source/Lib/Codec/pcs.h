@@ -208,9 +208,9 @@ typedef struct PictureControlSet {
     EbObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 
 #if CONFIG_EXTQUANT
-    uint16_t  ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    uint16_t ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 #else
-    uint8_t   ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    uint8_t ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 #endif
     SliceType ref_slice_type[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     double    ref_pic_r0[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
@@ -271,7 +271,7 @@ typedef struct PictureControlSet {
 #if CONFIG_EXTQUANT
     uint16_t* b64_me_qindex;
 #else
-    uint8_t*            b64_me_qindex;
+    uint8_t* b64_me_qindex;
 #endif
     NeighborArrayUnit** md_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_tx_depth_1_luma_recon_na[NA_TOT_CNT];
@@ -384,9 +384,9 @@ typedef struct PictureControlSet {
      */
     int8_t ref_frame_relative_dist[REF_FRAMES];
 #endif
-    TPL_MV_REF*                     tpl_mvs;
-    uint8_t                         pic_filter_intra_level;
-    TOKENEXTRA*                     tile_tok[64][64];
+    TPL_MV_REF* tpl_mvs;
+    uint8_t     pic_filter_intra_level;
+    TOKENEXTRA* tile_tok[64][64];
     // Put it here for deinit, don't need to go pcs->ppcs->av1_cm which may already be released
     uint16_t tile_row_count;
     uint16_t tile_column_count;

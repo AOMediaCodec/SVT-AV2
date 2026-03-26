@@ -57,7 +57,7 @@ EbErrorType svt_av1_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source 
 #if CONFIG_EXTQUANT
 void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level);
 #else
-void        svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level);
+void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level);
 #endif
 
 void svt_av1_filter_block_plane_vert(const PictureControlSet* const pcs, const int32_t plane,

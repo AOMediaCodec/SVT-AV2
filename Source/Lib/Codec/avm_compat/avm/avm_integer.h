@@ -32,14 +32,14 @@
 #if !defined(__STDC_LIMIT_MACROS)
 #define __STDC_LIMIT_MACROS
 #endif
-#endif  // __cplusplus
+#endif // __cplusplus
 
 #include <stdint.h>
 #include <inttypes.h>
 
 #if defined(__cplusplus)
 extern "C" {
-#endif  // __cplusplus
+#endif // __cplusplus
 
 // Returns size of uint64_t when encoded using LEB128.
 size_t avm_uleb_size_in_bytes(uint64_t value);
@@ -47,23 +47,20 @@ size_t avm_uleb_size_in_bytes(uint64_t value);
 // Returns 0 on success, -1 on decode failure.
 // On success, 'value' stores the decoded LEB128 value and 'length' stores
 // the number of bytes decoded, and it is guaranteed that *length <= available.
-int avm_uleb_decode(const uint8_t *buffer, size_t available, uint64_t *value,
-                    size_t *length);
+int avm_uleb_decode(const uint8_t* buffer, size_t available, uint64_t* value, size_t* length);
 
 // Encodes LEB128 integer. Returns 0 when successful, and -1 upon failure.
-int avm_uleb_encode(uint64_t value, size_t available, uint8_t *coded_value,
-                    size_t *coded_size);
+int avm_uleb_encode(uint64_t value, size_t available, uint8_t* coded_value, size_t* coded_size);
 
 // Encodes LEB128 integer to size specified. Returns 0 when successful, and -1
 // upon failure.
 // Note: This will write exactly pad_to_size bytes; if the value cannot be
 // encoded in this many bytes, then this will fail.
-int avm_uleb_encode_fixed_size(uint64_t value, size_t available,
-                               size_t pad_to_size, uint8_t *coded_value,
-                               size_t *coded_size);
+int avm_uleb_encode_fixed_size(uint64_t value, size_t available, size_t pad_to_size, uint8_t* coded_value,
+                               size_t* coded_size);
 
 #if defined(__cplusplus)
-}  // extern "C"
-#endif  // __cplusplus
+} // extern "C"
+#endif // __cplusplus
 
-#endif  // AVM_AVM_AVM_INTEGER_H_
+#endif // AVM_AVM_AVM_INTEGER_H_

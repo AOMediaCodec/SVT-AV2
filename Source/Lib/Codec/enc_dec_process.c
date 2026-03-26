@@ -2017,17 +2017,17 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
 #if CONFIG_EXTQUANT
         frm_hdr->quantization_params.base_q_idx = (uint16_t)CLIP3(
             (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
-                scs->static_config.encoder_bit_depth),
+                                                 scs->static_config.encoder_bit_depth),
             (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
-                scs->static_config.encoder_bit_depth),
+                                                 scs->static_config.encoder_bit_depth),
             q);
 
         ppcs->picture_qp = (uint8_t)CLIP3(
             (int32_t)scs->static_config.min_qp_allowed,
             (int32_t)scs->static_config.max_qp_allowed,
             (int32_t)((frm_hdr->quantization_params.base_q_idx + 2 -
-                MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
-                2));
+                       MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
+                      2));
 #else
         frm_hdr->quantization_params.base_q_idx = (uint8_t)CLIP3(
             (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed],
@@ -2577,8 +2577,7 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
     AVERAGE_CDF(ctx_left->coeff_base_cdf, ctx_tr->coeff_base_cdf, 4);
     AVERAGE_CDF(ctx_left->coeff_br_cdf, ctx_tr->coeff_br_cdf, BR_CDF_SIZE);
 #if CONFIG_NEW_INTER_MODES
-    AVERAGE_CDF(ctx_left->inter_single_mode_cdf, ctx_tr->inter_single_mode_cdf,
-        INTER_SINGLE_MODES);
+    AVERAGE_CDF(ctx_left->inter_single_mode_cdf, ctx_tr->inter_single_mode_cdf, INTER_SINGLE_MODES);
     AVERAGE_CDF(ctx_left->drl_cdf[0], ctx_tr->drl_cdf[0], 2);
     AVERAGE_CDF(ctx_left->drl_cdf[1], ctx_tr->drl_cdf[1], 2);
     AVERAGE_CDF(ctx_left->drl_cdf[2], ctx_tr->drl_cdf[2], 2);
@@ -2589,8 +2588,7 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
     AVERAGE_CDF(ctx_left->drl_cdf, ctx_tr->drl_cdf, 2);
 #endif
 #if CONFIG_OPTFLOW_REFINEMENT
-    AVERAGE_CDF(ctx_left->inter_compound_mode_cdf,
-        ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_REF_TYPES);
+    AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_REF_TYPES);
 #else
     AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_MODES);
 #endif

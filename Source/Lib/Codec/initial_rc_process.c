@@ -807,17 +807,16 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
                 Quants* const   quants_8bit = &scs->enc_ctx->quants_8bit;
                 Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
 #if CONFIG_EXTQUANT
-                svt_av1_build_quantizer(pcs,
-                    EB_EIGHT_BIT,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    scs->base_y_dc_delta_q,
-                    scs->base_uv_dc_delta_q,
-                    quants_8bit,
-                    deq_8bit);
+                svt_av1_build_quantizer(EB_EIGHT_BIT,
+                                        0,
+                                        0,
+                                        0,
+                                        0,
+                                        0,
+                                        scs->base_y_dc_delta_q,
+                                        scs->base_uv_dc_delta_q,
+                                        quants_8bit,
+                                        deq_8bit);
 #else
                 svt_av1_build_quantizer(pcs, EB_EIGHT_BIT, 0, 0, 0, 0, 0, quants_8bit, deq_8bit);
 #endif
@@ -827,7 +826,7 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
                     Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
 #if CONFIG_EXTQUANT
                     svt_av1_build_quantizer(
-                        pcs, EB_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
+                        EB_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
 #else
                     svt_av1_build_quantizer(pcs, EB_TEN_BIT, 0, 0, 0, 0, 0, quants_bd, deq_bd);
 #endif

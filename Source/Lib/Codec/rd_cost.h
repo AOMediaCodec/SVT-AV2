@@ -87,7 +87,7 @@ static INLINE int16_t av1_drl_ctx(int16_t mode_ctx) {
     const int16_t newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
     assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
     const int16_t zeromv_ctx = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
-    const int16_t ctx = GLOBALMV_MODE_CONTEXTS * newmv_ctx + zeromv_ctx;
+    const int16_t ctx        = GLOBALMV_MODE_CONTEXTS * newmv_ctx + zeromv_ctx;
     assert(ctx < DRL_MODE_CONTEXTS);
     return ctx;
 }
@@ -125,19 +125,27 @@ static const int comp_idx_to_opfl_mode[INTER_COMPOUND_REF_TYPES] = {
 static INLINE int opfl_get_comp_idx(int mode) {
     switch (mode) {
     case NEAR_NEARMV:
-    case NEAR_NEARMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEAR_NEARMV);
+    case NEAR_NEARMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(NEAR_NEARMV);
     case NEAR_NEWMV:
-    case NEAR_NEWMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEAR_NEWMV);
+    case NEAR_NEWMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(NEAR_NEWMV);
     case NEW_NEARMV:
-    case NEW_NEARMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEW_NEARMV);
+    case NEW_NEARMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(NEW_NEARMV);
     case NEW_NEWMV:
-    case NEW_NEWMV_OPTFLOW: return INTER_COMPOUND_OFFSET(NEW_NEWMV);
-    case GLOBAL_GLOBALMV: return INTER_COMPOUND_OFFSET(GLOBAL_GLOBALMV);
+    case NEW_NEWMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(NEW_NEWMV);
+    case GLOBAL_GLOBALMV:
+        return INTER_COMPOUND_OFFSET(GLOBAL_GLOBALMV);
 #if CONFIG_JOINT_MVD
     case JOINT_NEWMV:
-    case JOINT_NEWMV_OPTFLOW: return INTER_COMPOUND_OFFSET(JOINT_NEWMV);
+    case JOINT_NEWMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(JOINT_NEWMV);
 #endif // CONFIG_JOINT_MVD
-    default: assert(0); return 0;
+    default:
+        assert(0);
+        return 0;
     }
 }
 #endif // CONFIG_OPTFLOW_REFINEMENT

@@ -44,7 +44,7 @@ static INLINE void init_one_qp(const __m128i* p, __m256i* qp) {
 
 #if CONFIG_EXTQUANT
 static INLINE void init_qp(const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* dequant_ptr,
-    int log_scale, __m256i* thr, __m256i* qp) {
+                           int log_scale, __m256i* thr, __m256i* qp) {
 #else
 static INLINE void init_qp(const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* dequant_ptr,
                            int log_scale, __m256i* thr, __m256i* qp) {
@@ -343,7 +343,7 @@ void svt_av1_quantize_fp_64x64_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs,
 
 #if CONFIG_EXTQUANT
 static INLINE void init_qp_qm(const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* dequant_ptr,
-    int log_scale, __m256i* thr, __m256i* qp) {
+                              int log_scale, __m256i* thr, __m256i* qp) {
 #else
 static INLINE void init_qp_qm(const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* dequant_ptr,
                               int log_scale, __m256i* thr, __m256i* qp) {

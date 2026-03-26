@@ -94,7 +94,11 @@ static void set_global_motion_field(PictureControlSet* pcs) {
     }
 }
 
+#if CONFIG_EXTQUANT
+void svt_av1_build_quantizer(EbBitDepth bit_depth, int32_t y_dc_delta_q,
+#else
 void svt_av1_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth, int32_t y_dc_delta_q,
+#endif
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
 #if CONFIG_EXTQUANT
                              int base_y_dc_delta_q, int base_uv_dc_delta_q,
@@ -103,67 +107,67 @@ void svt_av1_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth,
     int32_t i, q, quant_qtx;
 
 #if CONFIG_EXTQUANT
-    int qindex_range = (bit_depth == EB_EIGHT_BIT ? QINDEX_RANGE_8_BITS
-        : bit_depth == EB_TEN_BIT ? QINDEX_RANGE_10_BITS
-        : QINDEX_RANGE);
+    int qindex_range = (bit_depth == EB_EIGHT_BIT     ? QINDEX_RANGE_8_BITS
+                            : bit_depth == EB_TEN_BIT ? QINDEX_RANGE_10_BITS
+                                                      : QINDEX_RANGE);
     for (q = 0; q < qindex_range; q++) {
         const int qrounding_factor = q == 0 ? 64 : 48;
-        const int qzbin_factor = svt_aom_get_qzbin_factor(q, base_y_dc_delta_q, bit_depth);
+        const int qzbin_factor     = svt_aom_get_qzbin_factor(q, base_y_dc_delta_q, bit_depth);
         for (i = 0; i < 2; ++i) {
             int qrounding_factor_fp = 64;
             // y quantizer with TX scale
             quant_qtx = i == 0 ? svt_aom_dc_quant_qtx(q, y_dc_delta_q, base_y_dc_delta_q, bit_depth)
-                : svt_aom_ac_quant_qtx(q, 0, bit_depth);
+                               : svt_aom_ac_quant_qtx(q, 0, bit_depth);
             svt_aom_invert_quant(&quants->y_quant[q][i], &quants->y_quant_shift[q][i], quant_qtx);
             quants->y_quant_fp[q][i] = (1 << (16 + QUANT_FP_BITS + QUANT_TABLE_BITS)) / quant_qtx;
             quants->y_round_fp[q][i] = (qrounding_factor_fp * quant_qtx) >> (7 + QUANT_TABLE_BITS);
-            quants->y_zbin[q][i] = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
-            quants->y_round[q][i] = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            quants->y_zbin[q][i]     = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
+            quants->y_round[q][i]    = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
             deq->y_dequant_qtx[q][i] = quant_qtx;
 
             // u quantizer with TX scale
             quant_qtx = i == 0 ? svt_aom_dc_quant_qtx(q, u_dc_delta_q, base_uv_dc_delta_q, bit_depth)
-                : svt_aom_ac_quant_qtx(q, u_ac_delta_q, bit_depth);
+                               : svt_aom_ac_quant_qtx(q, u_ac_delta_q, bit_depth);
             svt_aom_invert_quant(&quants->u_quant[q][i], &quants->u_quant_shift[q][i], quant_qtx);
             quants->u_quant_fp[q][i] = (1 << (16 + QUANT_FP_BITS + QUANT_TABLE_BITS)) / quant_qtx;
             quants->u_round_fp[q][i] = (qrounding_factor_fp * quant_qtx) >> (7 + QUANT_TABLE_BITS);
-            quants->u_zbin[q][i] = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
-            quants->u_round[q][i] = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            quants->u_zbin[q][i]     = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
+            quants->u_round[q][i]    = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
             deq->u_dequant_qtx[q][i] = quant_qtx;
 
             // v quantizer with TX scale
             quant_qtx = i == 0 ? svt_aom_dc_quant_qtx(q, v_dc_delta_q, base_uv_dc_delta_q, bit_depth)
-                : svt_aom_ac_quant_qtx(q, v_ac_delta_q, bit_depth);
+                               : svt_aom_ac_quant_qtx(q, v_ac_delta_q, bit_depth);
             svt_aom_invert_quant(&quants->v_quant[q][i], &quants->v_quant_shift[q][i], quant_qtx);
             quants->v_quant_fp[q][i] = (1 << (16 + QUANT_FP_BITS + QUANT_TABLE_BITS)) / quant_qtx;
             quants->v_round_fp[q][i] = (qrounding_factor_fp * quant_qtx) >> (7 + QUANT_TABLE_BITS);
-            quants->v_zbin[q][i] = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
-            quants->v_round[q][i] = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
+            quants->v_zbin[q][i]     = ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, (7 + QUANT_TABLE_BITS));
+            quants->v_round[q][i]    = (qrounding_factor * quant_qtx) >> (7 + QUANT_TABLE_BITS);
             deq->v_dequant_qtx[q][i] = quant_qtx;
         }
         for (i = 2; i < 8; i++) { // 8: SIMD width
-            quants->y_quant[q][i] = quants->y_quant[q][1];
-            quants->y_quant_fp[q][i] = quants->y_quant_fp[q][1];
-            quants->y_round_fp[q][i] = quants->y_round_fp[q][1];
+            quants->y_quant[q][i]       = quants->y_quant[q][1];
+            quants->y_quant_fp[q][i]    = quants->y_quant_fp[q][1];
+            quants->y_round_fp[q][i]    = quants->y_round_fp[q][1];
             quants->y_quant_shift[q][i] = quants->y_quant_shift[q][1];
-            quants->y_zbin[q][i] = quants->y_zbin[q][1];
-            quants->y_round[q][i] = quants->y_round[q][1];
-            deq->y_dequant_qtx[q][i] = deq->y_dequant_qtx[q][1];
+            quants->y_zbin[q][i]        = quants->y_zbin[q][1];
+            quants->y_round[q][i]       = quants->y_round[q][1];
+            deq->y_dequant_qtx[q][i]    = deq->y_dequant_qtx[q][1];
 
-            quants->u_quant[q][i] = quants->u_quant[q][1];
-            quants->u_quant_fp[q][i] = quants->u_quant_fp[q][1];
-            quants->u_round_fp[q][i] = quants->u_round_fp[q][1];
+            quants->u_quant[q][i]       = quants->u_quant[q][1];
+            quants->u_quant_fp[q][i]    = quants->u_quant_fp[q][1];
+            quants->u_round_fp[q][i]    = quants->u_round_fp[q][1];
             quants->u_quant_shift[q][i] = quants->u_quant_shift[q][1];
-            quants->u_zbin[q][i] = quants->u_zbin[q][1];
-            quants->u_round[q][i] = quants->u_round[q][1];
-            deq->u_dequant_qtx[q][i] = deq->u_dequant_qtx[q][1];
-            quants->v_quant[q][i] = quants->u_quant[q][1];
-            quants->v_quant_fp[q][i] = quants->v_quant_fp[q][1];
-            quants->v_round_fp[q][i] = quants->v_round_fp[q][1];
+            quants->u_zbin[q][i]        = quants->u_zbin[q][1];
+            quants->u_round[q][i]       = quants->u_round[q][1];
+            deq->u_dequant_qtx[q][i]    = deq->u_dequant_qtx[q][1];
+            quants->v_quant[q][i]       = quants->u_quant[q][1];
+            quants->v_quant_fp[q][i]    = quants->v_quant_fp[q][1];
+            quants->v_round_fp[q][i]    = quants->v_round_fp[q][1];
             quants->v_quant_shift[q][i] = quants->v_quant_shift[q][1];
-            quants->v_zbin[q][i] = quants->v_zbin[q][1];
-            quants->v_round[q][i] = quants->v_round[q][1];
-            deq->v_dequant_qtx[q][i] = deq->v_dequant_qtx[q][1];
+            quants->v_zbin[q][i]        = quants->v_zbin[q][1];
+            quants->v_round[q][i]       = quants->v_round[q][1];
+            deq->v_dequant_qtx[q][i]    = deq->v_dequant_qtx[q][1];
         }
     }
 #else
@@ -488,25 +492,28 @@ static int get_block_position(Av1Common* cm, int* mi_r, int* mi_c, int blk_row, 
 
 #if CONFIG_TMVP_IMPROVEMENT
 static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, MvReferenceFrame start_frame, int dir) {
-    TPL_MV_REF* tpl_mvs_base = pcs->tpl_mvs;
-    int         ref_offset[REF_FRAMES] = { 0 };
+    TPL_MV_REF* tpl_mvs_base           = pcs->tpl_mvs;
+    int         ref_offset[REF_FRAMES] = {0};
 
     uint8_t list_idx0, ref_idx_l0;
-    list_idx0 = get_list_idx(start_frame);
-    ref_idx_l0 = get_ref_frame_idx(start_frame);
+    list_idx0                          = get_list_idx(start_frame);
+    ref_idx_l0                         = get_ref_frame_idx(start_frame);
     EbReferenceObject* start_frame_buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
-    if (start_frame_buf == NULL)
+    if (start_frame_buf == NULL) {
         return 0;
+    }
 
-    if (start_frame_buf->frame_type == KEY_FRAME || start_frame_buf->frame_type == INTRA_ONLY_FRAME)
+    if (start_frame_buf->frame_type == KEY_FRAME || start_frame_buf->frame_type == INTRA_ONLY_FRAME) {
         return 0;
+    }
 
-    if (start_frame_buf->mi_rows != cm->mi_rows || start_frame_buf->mi_cols != cm->mi_cols)
+    if (start_frame_buf->mi_rows != cm->mi_rows || start_frame_buf->mi_cols != cm->mi_cols) {
         return 0;
+    }
 
-    const int                 start_frame_order_hint = start_frame_buf->order_hint;
-    const unsigned int* const ref_order_hints = &start_frame_buf->ref_order_hint[0];
-    const int                 cur_order_hint = pcs->ppcs->cur_order_hint;
+    const int                 start_frame_order_hint        = start_frame_buf->order_hint;
+    const unsigned int* const ref_order_hints               = &start_frame_buf->ref_order_hint[0];
+    const int                 cur_order_hint                = pcs->ppcs->cur_order_hint;
     int                       start_to_current_frame_offset = get_relative_dist(
         &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, cur_order_hint);
 
@@ -515,12 +522,13 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
             &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[rf - LAST_FRAME]);
     }
 
-    if (dir == 2)
+    if (dir == 2) {
         start_to_current_frame_offset = -start_to_current_frame_offset;
+    }
 
-    MV_REF* mv_ref_base = start_frame_buf->mvs;
-    const int mvs_rows = (cm->mi_rows + 1) >> 1;
-    const int mvs_cols = (cm->mi_cols + 1) >> 1;
+    MV_REF*   mv_ref_base = start_frame_buf->mvs;
+    const int mvs_rows    = (cm->mi_rows + 1) >> 1;
+    const int mvs_cols    = (cm->mi_cols + 1) >> 1;
 
     for (int blk_row = 0; blk_row < mvs_rows; ++blk_row) {
         for (int blk_col = 0; blk_col < mvs_cols; ++blk_col) {
@@ -528,9 +536,9 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
             Mv      fwd_mv = mv_ref->mv;
 
             if (mv_ref->ref_frame > INTRA_FRAME) {
-                Mv this_mv;
-                int   mi_r, mi_c;
-                int   ref_frame_offset = ref_offset[mv_ref->ref_frame];
+                Mv  this_mv;
+                int mi_r, mi_c;
+                int ref_frame_offset = ref_offset[mv_ref->ref_frame];
 
                 int pos_valid = abs(ref_frame_offset) <= MAX_FRAME_DISTANCE && ref_frame_offset < 0 &&
                     abs(start_to_current_frame_offset) <= MAX_FRAME_DISTANCE;
@@ -542,12 +550,12 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
                 }
 
                 if (pos_valid) {
-                    fwd_mv.y = -fwd_mv.y;
-                    fwd_mv.x = -fwd_mv.x;
+                    fwd_mv.y            = -fwd_mv.y;
+                    fwd_mv.x            = -fwd_mv.x;
                     const int mi_offset = mi_r * (cm->mi_stride >> 1) + mi_c;
                     if (tpl_mvs_base[mi_offset].mfmv0.as_int == INVALID_MV) {
-                        tpl_mvs_base[mi_offset].mfmv0.y = fwd_mv.y;
-                        tpl_mvs_base[mi_offset].mfmv0.x = fwd_mv.x;
+                        tpl_mvs_base[mi_offset].mfmv0.y          = fwd_mv.y;
+                        tpl_mvs_base[mi_offset].mfmv0.x          = fwd_mv.x;
                         tpl_mvs_base[mi_offset].ref_frame_offset = ref_frame_offset;
                     }
                 }
@@ -634,7 +642,6 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
 #if CONFIG_TMVP_IMPROVEMENT
                     }
 #endif
-
                 }
             }
         }
@@ -675,7 +682,7 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         ref_buf[ref_idx]        = buf;
         ref_order_hint[ref_idx] = order_hint;
 #if CONFIG_SMVP_IMPROVEMENT
-        const int relative_dist = get_relative_dist(order_hint_info, order_hint, cur_order_hint);
+        const int relative_dist                 = get_relative_dist(order_hint_info, order_hint, cur_order_hint);
         pcs->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
         if (relative_dist > 0) {
 #else
@@ -708,8 +715,9 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
                 ref_buf[0 /* LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
 
             const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[GOLDEN_FRAME - LAST_FRAME]);
-            if (!is_lst_overlay)
+            if (!is_lst_overlay) {
                 motion_field_projection_bwd(cm, pcs, LAST_FRAME, 2);
+            }
         }
     }
 #else
@@ -743,8 +751,9 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
             ref_buf[0 /*LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
 
         const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[GOLDEN_FRAME - LAST_FRAME]);
-        if (!is_lst_overlay)
+        if (!is_lst_overlay) {
             motion_field_projection(cm, pcs, LAST_FRAME, 2);
+        }
         --ref_stamp;
     }
 #endif
@@ -772,25 +781,26 @@ static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
     const OrderHintInfo* const order_hint_info = &pcs->ppcs->scs->seq_header.order_hint_info;
 
     memset(pcs->ref_frame_side, 0, sizeof(pcs->ref_frame_side));
-    if (!order_hint_info->enable_order_hint)
+    if (!order_hint_info->enable_order_hint) {
         return;
+    }
 
     const int cur_order_hint = pcs->ppcs->cur_order_hint;
 
     for (int ref_frame = LAST_FRAME; ref_frame <= ALTREF_FRAME; ref_frame++) {
         int     order_hint = 0;
         uint8_t list_idx0, ref_idx_l0;
-        list_idx0 = get_list_idx(ref_frame);
-        ref_idx_l0 = get_ref_frame_idx(ref_frame);
+        list_idx0              = get_list_idx(ref_frame);
+        ref_idx_l0             = get_ref_frame_idx(ref_frame);
         EbReferenceObject* buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
 
-        if (buf != NULL)
+        if (buf != NULL) {
             order_hint = buf->order_hint;
+        }
         const int relative_dist = get_relative_dist(order_hint_info, order_hint, cur_order_hint);
         if (relative_dist > 0) {
             pcs->ref_frame_side[ref_frame] = 1;
-        }
-        else if (order_hint == cur_order_hint) {
+        } else if (order_hint == cur_order_hint) {
             pcs->ref_frame_side[ref_frame] = -1;
         }
         pcs->ref_frame_relative_dist[ref_frame] = abs(relative_dist);

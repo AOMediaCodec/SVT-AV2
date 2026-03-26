@@ -81,9 +81,9 @@ typedef struct MacroBlockPlane {
 
 typedef struct MacroBlockD {
     // block dimension in the unit of mode_info.
-    uint8_t      n8_w, n8_h;
-    uint8_t      n4_w, n4_h; // for warped motion
-    uint8_t      ref_mv_count[MODE_CTX_REF_FRAMES];
+    uint8_t n8_w, n8_h;
+    uint8_t n4_w, n4_h; // for warped motion
+    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
 #if CONFIG_SMVP_IMPROVEMENT
     SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE];
     CandidateMv         derived_mv_stack[MAX_REF_MV_STACK_SIZE];
@@ -286,10 +286,10 @@ typedef struct SuperBlock {
 #if CONFIG_EXTQUANT
     uint16_t qindex;
 #else
-    uint8_t                qindex;
+    uint8_t qindex;
 #endif
-    TileInfo               tile_info;
-    uint16_t               final_blk_cnt; // number of block(s) posted from EncDec to EC
+    TileInfo tile_info;
+    uint16_t final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;
 
 EbErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint8_t sb_size, uint16_t sb_origin_x,

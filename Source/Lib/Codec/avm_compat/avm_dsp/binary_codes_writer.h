@@ -29,38 +29,31 @@ extern "C" {
 // 2 * 2^mag_bits + 1, symmetric around 0, where one bit is used to
 // indicate 0 or non-zero, mag_bits bits are used to indicate magnitide
 // and 1 more bit for the sign if non-zero.
-void avm_write_primitive_symmetric(avm_writer *w, int16_t v,
-                                   unsigned int mag_bits);
+void avm_write_primitive_symmetric(avm_writer* w, int16_t v, unsigned int mag_bits);
 
 // Encodes a value v in [0, n-1] quasi-uniformly
-void avm_write_primitive_quniform(avm_writer *w, uint16_t n, uint16_t v);
+void avm_write_primitive_quniform(avm_writer* w, uint16_t n, uint16_t v);
 
 // Finite subexponential code that codes a symbol v in [0, n-1] with parameter k
-void avm_write_primitive_subexpfin(avm_writer *w, uint16_t n, uint16_t k,
-                                   uint16_t v);
+void avm_write_primitive_subexpfin(avm_writer* w, uint16_t n, uint16_t k, uint16_t v);
 
 // Finite subexponential code that codes a symbol v in [0, n-1] with parameter k
 // based on a reference ref also in [0, n-1].
-void avm_write_primitive_refsubexpfin(avm_writer *w, uint16_t n, uint16_t k,
-                                      uint16_t ref, uint16_t v);
+void avm_write_primitive_refsubexpfin(avm_writer* w, uint16_t n, uint16_t k, uint16_t ref, uint16_t v);
 
 // Finite subexponential code that codes a symbol v in [-(n-1), n-1] with
 // parameter k based on a reference ref also in [-(n-1), n-1].
-void avm_write_signed_primitive_refsubexpfin(avm_writer *w, uint16_t n,
-                                             uint16_t k, int16_t ref,
-                                             int16_t v);
+void avm_write_signed_primitive_refsubexpfin(avm_writer* w, uint16_t n, uint16_t k, int16_t ref, int16_t v);
 
 // Functions that counts bits for the above primitives
 int avm_count_primitive_symmetric(int16_t v, unsigned int mag_bits);
 int avm_count_primitive_quniform(uint16_t n, uint16_t v);
 int avm_count_primitive_subexpfin(uint16_t n, uint16_t k, uint16_t v);
-int avm_count_primitive_refsubexpfin(uint16_t n, uint16_t k, uint16_t ref,
-                                     uint16_t v);
-int avm_count_signed_primitive_refsubexpfin(uint16_t n, uint16_t k, int16_t ref,
-                                            int16_t v);
+int avm_count_primitive_refsubexpfin(uint16_t n, uint16_t k, uint16_t ref, uint16_t v);
+int avm_count_signed_primitive_refsubexpfin(uint16_t n, uint16_t k, int16_t ref, int16_t v);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AVM_DSP_BINARY_CODES_WRITER_H_
+#endif // AVM_AVM_DSP_BINARY_CODES_WRITER_H_

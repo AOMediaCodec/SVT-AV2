@@ -509,9 +509,9 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 #if CONFIG_EXTQUANT
             uint16_t qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
 #else
-            uint8_t    qindex    = ppcs->frm_hdr.quantization_params.base_q_idx;
+            uint8_t qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
 #endif
-            int32_t    rdmult    = svt_aom_compute_rd_mult(pcs, qindex, qindex, bit_depth);
+            int32_t rdmult = svt_aom_compute_rd_mult(pcs, qindex, qindex, bit_depth);
 
             double rdcost = RDCOST_DBL_WITH_NATIVE_BD_DIST(rdmult, rate, sse, scs->static_config.encoder_bit_depth);
 
@@ -870,10 +870,10 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             } else {
                 stat_struct.total_num_bits = pcs->ppcs->total_num_bits;
             }
-            stat_struct.qindex       = frm_hdr->quantization_params.base_q_idx;
+            stat_struct.qindex = frm_hdr->quantization_params.base_q_idx;
 #if CONFIG_EXTQUANT
             stat_struct.worst_qindex = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp,
-                scs->static_config.encoder_bit_depth);
+                                                                   scs->static_config.encoder_bit_depth);
 #else
             stat_struct.worst_qindex = quantizer_to_qindex[(uint8_t)scs->static_config.qp];
 #endif

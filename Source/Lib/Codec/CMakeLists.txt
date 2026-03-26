@@ -310,18 +310,27 @@ set(all_files
 
 # AVM bit-writing layer (avm_compat) — ported from avm-a with zero modifications
 set(avm_compat_files
+        avm_compat/av2/common/common.h
+        avm_compat/av2/common/odintrin.h
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
-        avm_compat/avm_dsp/entcode.h
-        avm_compat/avm_dsp/entcode.c
-        avm_compat/avm_dsp/entenc.h
-        avm_compat/avm_dsp/entenc.c
+        avm_compat/avm_dsp/avm_dsp_common.h
+        avm_compat/avm_dsp/binary_codes_writer.h
+        avm_compat/avm_dsp/binary_codes_writer.c
         avm_compat/avm_dsp/bitwriter.h
         avm_compat/avm_dsp/bitwriter.c
         avm_compat/avm_dsp/bitwriter_buffer.h
         avm_compat/avm_dsp/bitwriter_buffer.c
-        avm_compat/avm_dsp/binary_codes_writer.h
-        avm_compat/avm_dsp/binary_codes_writer.c
+        avm_compat/avm_dsp/entcode.h
+        avm_compat/avm_dsp/entcode.c
+        avm_compat/avm_dsp/entenc.h
+        avm_compat/avm_dsp/entenc.c
+        avm_compat/avm_dsp/prob.h
+        avm_compat/avm_dsp/recenter.h
+        avm_compat/avm_ports/bitops.h
+        avm_compat/avm_ports/mem.h
+        avm_compat/avm_ports/msvc.h
+        avm_compat/config/avm_config.h
         )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

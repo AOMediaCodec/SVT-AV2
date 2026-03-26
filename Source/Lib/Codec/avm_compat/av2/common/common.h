@@ -32,28 +32,28 @@ extern "C" {
 
 #define PI 3.141592653589793238462643383279502884
 
-#define av2_copy(dest, src)              \
-  {                                      \
-    assert(sizeof(dest) == sizeof(src)); \
-    memcpy(dest, src, sizeof(src));      \
-  }
+#define av2_copy(dest, src)                  \
+    {                                        \
+        assert(sizeof(dest) == sizeof(src)); \
+        memcpy(dest, src, sizeof(src));      \
+    }
 
-#define av2_copy_array(dest, src, n)           \
-  {                                            \
-    assert(sizeof(*(dest)) == sizeof(*(src))); \
-    memcpy(dest, src, n * sizeof(*(src)));     \
-  }
+#define av2_copy_array(dest, src, n)               \
+    {                                              \
+        assert(sizeof(*(dest)) == sizeof(*(src))); \
+        memcpy(dest, src, n * sizeof(*(src)));     \
+    }
 
 #define av2_zero(dest) memset(&(dest), 0, sizeof(dest))
 #define av2_zero_array(dest, n) memset(dest, 0, n * sizeof(*(dest)))
 
 static INLINE int get_unsigned_bits(unsigned int num_values) {
-  return num_values > 0 ? get_msb(num_values) + 1 : 0;
+    return num_values > 0 ? get_msb(num_values) + 1 : 0;
 }
 
 #define AV2_MIN_TILE_SIZE_BYTES 1
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_COMMON_H_
+#endif // AVM_AV2_COMMON_COMMON_H_

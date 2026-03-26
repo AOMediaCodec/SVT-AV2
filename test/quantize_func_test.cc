@@ -113,19 +113,19 @@ class QuantizeTest : public ::testing::TestWithParam<ParamType> {
     }
 
     void InitQuantizer() {
+#if CONFIG_EXTQUANT
+        svt_av1_build_quantizer(
+            bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
+#else
         PictureParentControlSet pcs;
         pcs.scs = new SequenceControlSet;
         pcs.frm_hdr.quantization_params.base_q_idx = 0;
         pcs.scs->static_config.sharpness = 0;
         PictureParentControlSet *pcs_ptr = &pcs;
-#if CONFIG_EXTQUANT
-        svt_av1_build_quantizer(
-            pcs_ptr, bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
-#else
         svt_av1_build_quantizer(
             pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
-#endif
         delete pcs.scs;
+#endif
     }
 
     virtual void QuantizeRun(bool is_loop, int q = 0, int test_num = 1) = 0;
@@ -223,11 +223,11 @@ class QuantizeLbdTest : public QuantizeTest<QuantizeParam, QuantizeFunc> {
 
         // Testing uses luminance quantization table
 #if CONFIG_EXTQUANT
-// Testing uses luminance quantization table
-        const int32_t* zbin = qtab_->quant.y_zbin[q];
+        // Testing uses luminance quantization table
+        const int32_t *zbin = qtab_->quant.y_zbin[q];
 
-        const int32_t* round = 0;
-        const int32_t* quant = 0;
+        const int32_t *round = 0;
+        const int32_t *quant = 0;
 #else
         const int16_t *zbin = qtab_->quant.y_zbin[q];
 
@@ -242,10 +242,9 @@ class QuantizeLbdTest : public QuantizeTest<QuantizeParam, QuantizeFunc> {
             quant = qtab_->quant.y_quant_fp[q];
         }
 
-
 #if CONFIG_EXTQUANT
-        const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
-        const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+        const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
+        const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
 #else
         const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
@@ -350,11 +349,11 @@ TEST_P(QuantizeLbdTest, DISABLED_Speed) {
     // Testing uses luminance quantization table
     const int q = 22;
 #if CONFIG_EXTQUANT
-    const int32_t* zbin = qtab_->quant.y_zbin[q];
-    const int32_t* round_fp = qtab_->quant.y_round_fp[q];
-    const int32_t* quant_fp = qtab_->quant.y_quant_fp[q];
-    const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
-    const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+    const int32_t *zbin = qtab_->quant.y_zbin[q];
+    const int32_t *round_fp = qtab_->quant.y_round_fp[q];
+    const int32_t *quant_fp = qtab_->quant.y_quant_fp[q];
+    const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
+    const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
 #else
     const int16_t *zbin = qtab_->quant.y_zbin[q];
     const int16_t *round_fp = qtab_->quant.y_round_fp[q];
@@ -449,10 +448,10 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
 
 #if CONFIG_EXTQUANT
         // Testing uses luminance quantization table
-        const int32_t* zbin = qtab_->quant.y_zbin[q];
+        const int32_t *zbin = qtab_->quant.y_zbin[q];
 
-        const int32_t* round = 0;
-        const int32_t* quant = 0;
+        const int32_t *round = 0;
+        const int32_t *quant = 0;
 #else
         // Testing uses luminance quantization table
         const int16_t *zbin = qtab_->quant.y_zbin[q];
@@ -469,8 +468,8 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
         }
 
 #if CONFIG_EXTQUANT
-        const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
-        const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+        const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
+        const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
 #else
         const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
@@ -578,11 +577,11 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
     // Testing uses luminance quantization table
     const int q = 22;
 #if CONFIG_EXTQUANT
-    const int32_t* zbin = qtab_->quant.y_zbin[q];
-    const int32_t* round_fp = qtab_->quant.y_round_fp[q];
-    const int32_t* quant_fp = qtab_->quant.y_quant_fp[q];
-    const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
-    const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+    const int32_t *zbin = qtab_->quant.y_zbin[q];
+    const int32_t *round_fp = qtab_->quant.y_round_fp[q];
+    const int32_t *quant_fp = qtab_->quant.y_quant_fp[q];
+    const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
+    const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
 #else
     const int16_t *zbin = qtab_->quant.y_zbin[q];
     const int16_t *round_fp = qtab_->quant.y_round_fp[q];
@@ -683,14 +682,14 @@ class QuantizeQmTest : public QuantizeTest<QuantizeQmParam, QuantizeQmFunc> {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
 #if CONFIG_EXTQUANT
         // Testing uses luminance quantization table
-        const int32_t* zbin = qtab_->quant.y_zbin[q];
+        const int32_t *zbin = qtab_->quant.y_zbin[q];
 
         // ASSERT_EQ(type_ == TYPE_FP);
-        const int32_t* round = qtab_->quant.y_round_fp[q];
-        const int32_t* quant = qtab_->quant.y_quant_fp[q];
+        const int32_t *round = qtab_->quant.y_round_fp[q];
+        const int32_t *quant = qtab_->quant.y_quant_fp[q];
 
-        const int32_t* quant_shift = qtab_->quant.y_quant_shift[q];
-        const int32_t* dequant = qtab_->dequant.y_dequant_qtx[q];
+        const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
+        const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
 #else
         // Testing uses luminance quantization table
         const int16_t *zbin = qtab_->quant.y_zbin[q];

@@ -325,14 +325,13 @@ static uint8_t get_delta_q_res(uint8_t qp, bool enable_variance_boost) {
 
 #if CONFIG_NEW_INTER_MODES
 static void assign_avm_parameters(PictureParentControlSet* pcs) {
-    FrameHeader* frm_hdr = &pcs->frm_hdr;
+    FrameHeader*              frm_hdr    = &pcs->frm_hdr;
     EbSvtAv1EncConfiguration* config_ptr = &pcs->scs->static_config;
 
     if (config_ptr->max_drl_refmvs == 0) {
         // TODO(any): Implement an auto mode that potentially adapts the parameter
         frm_hdr->max_drl_bits = DEF_MAX_DRL_REFMVS - 1;
-    }
-    else {
+    } else {
         frm_hdr->max_drl_bits = config_ptr->max_drl_refmvs - 1;
     }
 }
@@ -367,7 +366,7 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
 #if CONFIG_EXTQUANT
     frm_hdr->quantization_params.base_q_idx = 124;
 #else
-    frm_hdr->quantization_params.base_q_idx          = 31;
+    frm_hdr->quantization_params.base_q_idx = 31;
 #endif
     frm_hdr->quantization_params.delta_q_ac[PLANE_Y] = 0;
     frm_hdr->quantization_params.delta_q_dc[PLANE_Y] = pcs->scs->static_config.luma_y_dc_qindex_offset;

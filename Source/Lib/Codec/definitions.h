@@ -22,28 +22,7 @@
 #include "EbSvtAv1Enc.h"
 #include <stdbool.h>
 #include "avm_definitions.h"
-
-#ifdef _WIN32
-#define inline __inline
-#elif __GNUC__
-#define inline __inline__
-#else
-#define inline
-#endif
-
-#define INLINE inline
-
-#ifdef _WIN32
-#define NOINLINE __declspec(noinline)
-#else
-#define NOINLINE __attribute__((noinline))
-#endif
-
-#if EXCLUDE_HASH
-#define EB_LINE_NUM 0
-#else
-#define EB_LINE_NUM __LINE__
-#endif
+#include "avm_compat/avm_dsp/avm_dsp_common.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -609,39 +588,6 @@ typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 
 typedef enum ATTRIBUTE_PACKED { PLANE_TYPE_Y, PLANE_TYPE_UV, PLANE_TYPES } PlaneType;
 
-static INLINE int32_t clamp(int32_t value, int32_t low, int32_t high) {
-    return value < low ? low : (value > high ? high : value);
-}
-
-static INLINE int64_t clamp64(int64_t value, int64_t low, int64_t high) {
-    return value < low ? low : (value > high ? high : value);
-}
-
-// from aom aom_dsp_common.h
-static INLINE double fclamp(double value, double low, double high) {
-    return value < low ? low : (value > high ? high : value);
-}
-
-static INLINE uint8_t clip_pixel(int32_t val) {
-    return (uint8_t)((val > 255) ? 255 : (val < 0) ? 0 : val);
-}
-
-static INLINE uint16_t clip_pixel_highbd(int32_t val, int32_t bd) {
-    switch (bd) {
-    case 8:
-    default:
-        return (uint16_t)clamp(val, 0, 255);
-    case 10:
-        return (uint16_t)clamp(val, 0, 1023);
-    case 12:
-        return (uint16_t)clamp(val, 0, 4095);
-    }
-}
-
-static INLINE unsigned int negative_to_zero(int value) {
-    return (value < 0) ? 0 : value;
-}
-
 static INLINE int av1_num_planes(EbColorConfig* color_info) {
     return color_info->mono_chrome ? 1 : MAX_PLANES;
 }
@@ -1107,7 +1053,7 @@ typedef enum ATTRIBUTE_PACKED {
     NEARMV,
     GLOBALMV,
     NEWMV,
-    // Compound ref compound modes
+// Compound ref compound modes
 #if !CONFIG_NEW_INTER_MODES
     NEAREST_NEARESTMV,
 #endif
@@ -1130,13 +1076,13 @@ typedef enum ATTRIBUTE_PACKED {
 #endif
 #endif
     MB_MODE_COUNT,
-    INTRA_MODE_START        = DC_PRED,
+    INTRA_MODE_START = DC_PRED,
 #if CONFIG_NEW_INTER_MODES
     INTRA_MODE_END = NEARMV,
 #else
-    INTRA_MODE_END          = NEARESTMV,
+    INTRA_MODE_END = NEARESTMV,
 #endif
-    INTRA_MODE_NUM          = INTRA_MODE_END - INTRA_MODE_START,
+    INTRA_MODE_NUM = INTRA_MODE_END - INTRA_MODE_START,
 #if CONFIG_NEW_INTER_MODES
     SINGLE_INTER_MODE_START = NEARMV,
     SINGLE_INTER_MODE_END   = NEAR_NEARMV,
@@ -1144,20 +1090,20 @@ typedef enum ATTRIBUTE_PACKED {
     SINGLE_INTER_MODE_START = NEARESTMV,
     SINGLE_INTER_MODE_END   = NEAREST_NEARESTMV,
 #endif
-    SINGLE_INTER_MODE_NUM   = SINGLE_INTER_MODE_END - SINGLE_INTER_MODE_START,
+    SINGLE_INTER_MODE_NUM = SINGLE_INTER_MODE_END - SINGLE_INTER_MODE_START,
 #if CONFIG_NEW_INTER_MODES
-    COMP_INTER_MODE_START   = NEAR_NEARMV,
+    COMP_INTER_MODE_START = NEAR_NEARMV,
 #else
-    COMP_INTER_MODE_START   = NEAREST_NEARESTMV,
+    COMP_INTER_MODE_START = NEAREST_NEARESTMV,
 #endif
-    COMP_INTER_MODE_END     = MB_MODE_COUNT,
-    COMP_INTER_MODE_NUM     = COMP_INTER_MODE_END - COMP_INTER_MODE_START,
+    COMP_INTER_MODE_END = MB_MODE_COUNT,
+    COMP_INTER_MODE_NUM = COMP_INTER_MODE_END - COMP_INTER_MODE_START,
 #if CONFIG_OPTFLOW_REFINEMENT
-    COMP_OPTFLOW_MODE_START = NEAR_NEARMV_OPTFLOW,
+    COMP_OPTFLOW_MODE_START  = NEAR_NEARMV_OPTFLOW,
     INTER_COMPOUND_REF_TYPES = COMP_OPTFLOW_MODE_START - COMP_INTER_MODE_START,
 #endif
-    INTRA_MODES             = PAETH_PRED + 1, // PAETH_PRED has to be the last intra mode.
-    INTRA_INVALID           = MB_MODE_COUNT, // For uv_mode in inter blocks
+    INTRA_MODES   = PAETH_PRED + 1, // PAETH_PRED has to be the last intra mode.
+    INTRA_INVALID = MB_MODE_COUNT, // For uv_mode in inter blocks
 } PredictionMode;
 
 #define MAX_UPSAMPLE_SZ 16

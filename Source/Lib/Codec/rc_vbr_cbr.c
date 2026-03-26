@@ -21,9 +21,9 @@
 #if CONFIG_EXTQUANT
 static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
     int qmin = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.min_qp_allowed,
-        scs->static_config.encoder_bit_depth);
+                                           scs->static_config.encoder_bit_depth);
     int qmax = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.max_qp_allowed,
-        scs->static_config.encoder_bit_depth);
+                                           scs->static_config.encoder_bit_depth);
     return (uint16_t)CLIP3(qmin, qmax, qindex);
 }
 #else
@@ -927,15 +927,15 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
             }
         } else {
             // Inherit qp from reference qps. Derive the temporal layer of the reference pictures
-            EbReferenceObject* ref_obj_l0     = get_ref_obj(pcs, REF_LIST_0, 0);
+            EbReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
 #if CONFIG_EXTQUANT
-            uint16_t           ref_base_q_idx = pcs->ref_base_q_idx[REF_LIST_0][0];
+            uint16_t ref_base_q_idx = pcs->ref_base_q_idx[REF_LIST_0][0];
 #else
-            uint8_t            ref_base_q_idx = pcs->ref_base_q_idx[REF_LIST_0][0];
+            uint8_t ref_base_q_idx = pcs->ref_base_q_idx[REF_LIST_0][0];
 #endif
-            uint8_t            max_tmp_layer  = ref_obj_l0->tmp_layer_idx;
-            int                dist           = abs((int)pcs->picture_number - (int)ref_obj_l0->ref_poc);
-            bool               best_is_islice = ref_obj_l0->slice_type == I_SLICE;
+            uint8_t max_tmp_layer  = ref_obj_l0->tmp_layer_idx;
+            int     dist           = abs((int)pcs->picture_number - (int)ref_obj_l0->ref_poc);
+            bool    best_is_islice = ref_obj_l0->slice_type == I_SLICE;
 
             // Check remaining list0 refs
             for (int i = 1; i < ppcs->ref_list0_count_try; i++) {

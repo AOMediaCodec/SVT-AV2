@@ -295,9 +295,9 @@ void capped_crf_reencode(struct PictureParentControlSet* ppcs, int* const q);
 
 #if CONFIG_EXTQUANT
 int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type,
-    int base_y_dc_delta_q, int qindex);
+                                            int base_y_dc_delta_q, int qindex);
 #else
-int  svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type, int qindex);
+int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type, int qindex);
 #endif
 void svt_aom_lambda_assign(struct PictureControlSet* pcs, uint32_t* fast_lambda, uint32_t* full_lambda,
 #if CONFIG_EXTQUANT
