@@ -340,7 +340,7 @@ Linux Intra Enc Test:
         ./Bin/Release/SvtAv1EncApp --preset 8 --keyint $INTRA_PERIOD -i "$SVT_ENCTEST_FILENAME" -n 120 -b "test-${BRANCH:-pr}-$(uname)-intra${INTRA_PERIOD}-${SVT_ENCTEST_BITNESS}bit-m8.ivf"
       done
 
-Enc Default Diff test:
+#Enc Default Diff test:
 #  extends: .common-ci-base
 #  stage: .post
 #  image: registry.gitlab.com/aomediacodec/aom-testing/alpine3
