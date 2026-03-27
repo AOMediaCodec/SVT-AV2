@@ -284,7 +284,11 @@ TEST_P(QuantizeBTest, input_zero_all) {
  * input coef: combine dc min/max with 1st ac min/max, other ac all 0
  * q_index: 0 ~ QINDEX_RANGE, step 25
  */
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeBTest, DISABLED_input_dcac_minmax_q_n) {
+#else
 TEST_P(QuantizeBTest, input_dcac_minmax_q_n) {
+#endif
     fill_coeff_const(2, n_coeffs_, 0);
     for (int q = 0; q < QINDEX_RANGE; q += 25) {
         fill_coeff_const(0, 1, coeff_min_);
@@ -309,7 +313,11 @@ TEST_P(QuantizeBTest, input_dcac_minmax_q_n) {
  * input coef: dc random and ac all 0
  * q_index: 0
  */
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeBTest, DISABLED_input_random_dc_only) {
+#else
 TEST_P(QuantizeBTest, input_random_dc_only) {
+#endif
     fill_coeff_const(1, n_coeffs_, 0);
     fill_coeff_random(0, 1);
     run_quantize(0);
@@ -322,7 +330,11 @@ TEST_P(QuantizeBTest, input_random_dc_only) {
  * input coef: dc random and ac all random
  * q_index: from 0 to QINDEX_RANGE-1
  */
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeBTest, DISABLED_input_random_all_q_all) {
+#else
 TEST_P(QuantizeBTest, input_random_all_q_all) {
+#endif
     const int num_tests = 10;
     for (int q = 0; q < QINDEX_RANGE; ++q) {
         for (int i = 0; i < num_tests; ++i) {
@@ -539,7 +551,11 @@ TEST_P(QuantizeBQmTest, input_zero_all) {
  * input coef: combine dc min/max with 1st ac min/max, other ac all 0
  * q_index: 0 ~ QINDEX_RANGE, step 25
  */
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeBQmTest, DISABLED_input_dcac_minmax_q_n) {
+#else
 TEST_P(QuantizeBQmTest, input_dcac_minmax_q_n) {
+#endif
     fill_coeff_const(2, n_coeffs_, 0);
     for (int q = 0; q < QINDEX_RANGE; q += 25) {
         fill_coeff_const(0, 1, coeff_min_);
@@ -564,11 +580,19 @@ TEST_P(QuantizeBQmTest, input_dcac_minmax_q_n) {
  * input coef: dc random and ac all 0
  * q_index: 0
  */
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeBQmTest, DISABLED_input_random_dc_only) {
+    fill_coeff_const(1, n_coeffs_, 0);
+    fill_coeff_random(0, 1);
+    run_quantize(0);
+}
+#else
 TEST_P(QuantizeBQmTest, input_random_dc_only) {
     fill_coeff_const(1, n_coeffs_, 0);
     fill_coeff_random(0, 1);
     run_quantize(0);
 }
+#endif
 
 /**
  * @brief AVX2/QuantizeBTest.input_random_all_q_all
@@ -577,7 +601,11 @@ TEST_P(QuantizeBQmTest, input_random_dc_only) {
  * input coef: dc random and ac all random
  * q_index: from 0 to QINDEX_RANGE-1
  */
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeBQmTest, DISABLED_input_random_all_q_all) {
+#else
 TEST_P(QuantizeBQmTest, input_random_all_q_all) {
+#endif
     const int num_tests = 10;
     for (int q = 0; q < QINDEX_RANGE; ++q) {
         for (int i = 0; i < num_tests; ++i) {

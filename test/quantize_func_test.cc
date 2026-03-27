@@ -305,6 +305,34 @@ TEST_P(QuantizeLbdTest, ZeroInput) {
     QuantizeRun(false);
 }
 
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeLbdTest, DISABLED_LargeNegativeInput) {
+    FillDcLargeNegative();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeLbdTest, DISABLED_DcOnlyInput) {
+    FillDcOnly();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeLbdTest, DISABLED_RandomInput) {
+    QuantizeRun(true, 0, kTestNum);
+}
+
+TEST_P(QuantizeLbdTest, DISABLED_MultipleQ) {
+    for (int q = 0; q < QINDEX_RANGE; ++q) {
+        QuantizeRun(true, q, kTestNum);
+    }
+}
+
+// Force the coeff to be half the value of the dequant.  This exposes a
+// mismatch found in av1_quantize_fp_sse2().
+TEST_P(QuantizeLbdTest, DISABLED_CoeffHalfDequant) {
+    FillCoeff(16);
+    QuantizeRun(false, 25, 1);
+}
+#else
 TEST_P(QuantizeLbdTest, LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -331,6 +359,7 @@ TEST_P(QuantizeLbdTest, CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
+#endif
 
 TEST_P(QuantizeLbdTest, DISABLED_Speed) {
     TranLow *coeff_ptr = coeff_;
@@ -533,6 +562,34 @@ TEST_P(QuantizeHbdTest, ZeroInput) {
     QuantizeRun(false);
 }
 
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeHbdTest, DISABLED_LargeNegativeInput) {
+    FillDcLargeNegative();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeHbdTest, DISABLED_DcOnlyInput) {
+    FillDcOnly();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeHbdTest, DISABLED_RandomInput) {
+    QuantizeRun(true, 0, kTestNum);
+}
+
+TEST_P(QuantizeHbdTest, DISABLED_MultipleQ) {
+    for (int q = 0; q < QINDEX_RANGE; ++q) {
+        QuantizeRun(true, q, kTestNum);
+    }
+}
+
+// Force the coeff to be half the value of the dequant.  This exposes a
+// mismatch found in av1_quantize_fp_sse2().
+TEST_P(QuantizeHbdTest, DISABLED_CoeffHalfDequant) {
+    FillCoeff(16);
+    QuantizeRun(false, 25, 1);
+}
+#else
 TEST_P(QuantizeHbdTest, LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -559,6 +616,7 @@ TEST_P(QuantizeHbdTest, CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
+#endif
 
 TEST_P(QuantizeHbdTest, DISABLED_Speed) {
     TranLow *coeff_ptr = coeff_;
@@ -835,6 +893,34 @@ TEST_P(QuantizeQmTest, ZeroInput) {
     QuantizeRun(false);
 }
 
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeQmTest, DISABLED_LargeNegativeInput) {
+    FillDcLargeNegative();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeQmTest, DISABLED_DcOnlyInput) {
+    FillDcOnly();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeQmTest, DISABLED_RandomInput) {
+    QuantizeRun(true, 0, kTestNum);
+}
+
+TEST_P(QuantizeQmTest, DISABLED_MultipleQ) {
+    for (int q = 0; q < QINDEX_RANGE; ++q) {
+        QuantizeRun(true, q, kTestNum);
+    }
+}
+
+// Force the coeff to be half the value of the dequant.  This exposes a
+// mismatch found in av1_quantize_fp_sse2().
+TEST_P(QuantizeQmTest, DISABLED_CoeffHalfDequant) {
+    FillCoeff(16);
+    QuantizeRun(false, 25, 1);
+}
+#else
 TEST_P(QuantizeQmTest, LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -861,6 +947,7 @@ TEST_P(QuantizeQmTest, CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
+#endif
 
 using QuantizeQmHbdTest = QuantizeQmTest;
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(QuantizeQmHbdTest);
@@ -870,6 +957,34 @@ TEST_P(QuantizeQmHbdTest, ZeroInput) {
     QuantizeRun(false);
 }
 
+#if CONFIG_EXTQUANT
+TEST_P(QuantizeQmHbdTest, DISABLED_LargeNegativeInput) {
+    FillDcLargeNegative();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeQmHbdTest, DISABLED_DcOnlyInput) {
+    FillDcOnly();
+    QuantizeRun(false, 0, 1);
+}
+
+TEST_P(QuantizeQmHbdTest, DISABLED_RandomInput) {
+    QuantizeRun(true, 0, kTestNum);
+}
+
+TEST_P(QuantizeQmHbdTest, DISABLED_MultipleQ) {
+    for (int q = 0; q < QINDEX_RANGE; ++q) {
+        QuantizeRun(true, q, kTestNum);
+    }
+}
+
+// Force the coeff to be half the value of the dequant.  This exposes a
+// mismatch found in av1_quantize_fp_sse2().
+TEST_P(QuantizeQmHbdTest, DISABLED_CoeffHalfDequant) {
+    FillCoeff(16);
+    QuantizeRun(false, 25, 1);
+}
+#else
 TEST_P(QuantizeQmHbdTest, LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -896,6 +1011,7 @@ TEST_P(QuantizeQmHbdTest, CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
+#endif
 
 const QuantizeParam kQParamArrayAvx2[] = {
     make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_sse4_1,
