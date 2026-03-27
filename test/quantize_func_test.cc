@@ -1194,6 +1194,7 @@ INSTANTIATE_TEST_SUITE_P(AVX2, QuantizeQmHbdTest,
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif  // ARCH_X86_64
 
+#if !CONFIG_EXTQUANT
 #ifdef ARCH_AARCH64
 const QuantizeParam kQParamArrayNeon[] = {
     make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_neon,
@@ -1261,6 +1262,7 @@ INSTANTIATE_TEST_SUITE_P(NEON, QuantizeHbdTest,
                          ::testing::ValuesIn(kQHbdParamArrayNeon));
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif  // ARCH_AARCH64
+#endif // CONFIX_EXTQUANT
 
 using ComputeCulLevelFunc = uint8_t (*)(const int16_t *const scan,
                                         const int32_t *const quant_coeff,
