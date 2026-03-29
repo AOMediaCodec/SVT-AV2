@@ -9,7 +9,7 @@
 ALTREFs are non-displayable pictures that are used as reference for other
 pictures. They are usually constructed using several source frames but can hold
 any type of information useful for compression and the given use-case. In the
-current version of SVT-AV1, temporal filtering of adjacent video frames is used
+current version of SVT-AV2, temporal filtering of adjacent video frames is used
 to construct some of the ALTREF pictures. The resulting temporally filtered
 pictures will be encoded in place of or in addition to the original source
 pictures. This methodology is especially useful for source pictures that
@@ -260,7 +260,7 @@ In contrast, the temporally filtered key-frame will have ```showable_frame```
 = 1 and no Overlay picture.
 
 ## 5. Overlay picture
-According to current SVT-AV1 implementation, if high level control
+According to current SVT-AV2 implementation, if high level control
 ```enable_overlays = 1```, Overlay picture will be used to associate with
 ALTREF picture with ```temporal_layer_index == 0```.
 

@@ -2,23 +2,23 @@
 
 See also, the [list of all parameters](Parameters.md)
 
-# Scalable Video Technology for AV1 Encoder (SVT-AV1 Encoder) User Guide
+# Scalable Video Technology for AV1 Encoder (SVT-AV2 Encoder) User Guide
 
 ## Introduction
 
 This document describes how to use the Scalable Video Technology for AV1
-Encoder (SVT-AV1). In particular, this user guide describes how to run the
+Encoder (SVT-AV2). In particular, this user guide describes how to run the
 sample application with the respective dynamically linked library.
 
 ## Sample Application Guide
 
 This section describes how to run the sample encoder application that uses the
-SVT-AV1 Encoder library. It describes the input video format, the command line
+SVT-AV2 Encoder library. It describes the input video format, the command line
 input parameters and the resulting outputs.
 
 ### Input Video Format
 
-The SVT-AV1 Encoder supports the following input formats:
+The SVT-AV2 Encoder supports the following input formats:
 
 _8-bit yuv420p_\
 ![8-bit yuv420p](img/8bit_yuv420p.svg "8-bit yuv420p")
@@ -28,7 +28,7 @@ _10-bit yuv420p10le_\
 
 ### Compressed 10-bit format
 
-In order to reduce the size of the input original YUV file, the SVT-AV1 Encoder
+In order to reduce the size of the input original YUV file, the SVT-AV2 Encoder
 uses a compressed 10-bit format allowing the software to achieve a higher speed
 and channel density levels. The conversion between the 10-bit yuv420p10le and
 the compressed 10-bit format is a lossless operation and is performed using the
@@ -58,7 +58,7 @@ _10-bit yuv420p10le compressed_\
 ### Running the encoder
 
 This section describes how to run the sample encoder application
-`SvtAv1EncApp.exe` (on Windows\*) or `SvtAv1EncApp` (on Linux\*) from the
+`SvtAv2EncApp.exe` (on Windows\*) or `SvtAv2EncApp` (on Linux\*) from the
 command line, including descriptions of the most commonly used input parameters
 and outputs.
 
@@ -106,7 +106,7 @@ formation. When using forward frame, it is recommended that the keyint value is
 placed at a multiple of mini-gop size. The mini-gop size is measured by `1 <<
 hierarchical-levels`.
 
-SvtAv1EncApp only: optionally accepts a `s` suffix to indicate to use `keyint *
+SvtAv2EncApp only: optionally accepts a `s` suffix to indicate to use `keyint *
 frame-rate` as the keyint value. e.g. `--keyint 5s` for 5 seconds
 
 `--rc integer` **[Optional]**
@@ -126,26 +126,26 @@ If a qp/crf value is not specified, a default value is assigned (35).
 Here are some sample encode command lines
 
 #### 1 pass CRF at maximum speed for a 1920x1080 input
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 -b output.ivf`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 -b output.ivf`
 
 #### 1 pass VBR 1000 Kbps at medium speed for a 1920x1080 input
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 5 -b output.ivf`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 5 -b output.ivf`
 
 #### Multi-pass VBR 1000 Kbps at maximum quality for a 1920x1080 input
 Single command line :
 
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --passes 2 --stats stat_file.stat -b output.ivf`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --passes 2 --stats stat_file.stat -b output.ivf`
 
 or
 
 Multiple command lines :
 
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 1 --stats stat_file.stat`
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 2 --stats stat_file.stat`
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 3 --stats stat_file.stat -b output.ivf`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 1 --stats stat_file.stat`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 2 --stats stat_file.stat`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --rc 1 --tbr 1000 --preset 0 --pass 3 --stats stat_file.stat -b output.ivf`
 
 #### 1 pass CRF at maximum speed for a 1920x1080 input with full range video signal
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-range full -b output.ivf`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-range full -b output.ivf`
 
 #### 1 pass CRF at maximum speed for a 1920x1080 input with colorimetry set to BT.709
-`SvtAv1EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-primaries bt709 --transfer-characteristics bt709 --matrix-coefficients bt709 -b output.ivf`
+`SvtAv2EncApp -i input.yuv -w 1920 -h 1080 --crf 30 --preset 12 --color-primaries bt709 --transfer-characteristics bt709 --matrix-coefficients bt709 -b output.ivf`

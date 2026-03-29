@@ -30,7 +30,7 @@ Given the large number of block sizes and the large number of modes that could
 be considered for each block, it would be computationally very expensive to
 evaluate all options using all available prediction and coding tools to
 converge on the final partitioning and coding modes. Consequently, a staged
-decision approach is considered in SVT-AV1 as shown in Figure 2. Each PD stage
+decision approach is considered in SVT-AV2 as shown in Figure 2. Each PD stage
 performs MD to determine the best partitions to consider (based on rate
 distortion optimization (RDO) analysis). The tools used in MD depend on the PD
 stage being performed.

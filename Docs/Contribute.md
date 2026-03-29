@@ -1,8 +1,8 @@
 [Top level](../README.md)
 
-# How to Contribute to SVT-AV1
+# How to Contribute to SVT-AV2
 
-We welcome community contributions to the SVT-AV1 Encoder. Thank
+We welcome community contributions to the SVT-AV2 Encoder. Thank
 you for your time! By contributing to the project, you agree to the license,
 patent and copyright terms in the AOM License and Patent License and to the
 release of your contribution under these terms. See [LICENSE](LICENSE.md) and
@@ -25,10 +25,10 @@ to ensure that the AOMedia Project has the right to distribute your changes.
 
 ## How to Report Bugs and Provide Feedback
 
-Use the [Issues](https://gitlab.com/AOMediaCodec/SVT-AV1/issues) tab on GitLab.
+Use the [Issues](https://gitlab.com/AOMediaCodec/SVT-AV2/issues) tab on GitLab.
 To avoid duplicate issues, please make sure you go through the existing issues
 before logging a new one. You can find previously asked questions
-[here](https://gitlab.com/AOMediaCodec/SVT-AV1/-/issues?sort=created_date&state=all&label_name[]=question).
+[here](https://gitlab.com/AOMediaCodec/SVT-AV2/-/issues?sort=created_date&state=all&label_name[]=question).
 
 ## IRC
 

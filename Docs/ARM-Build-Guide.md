@@ -73,16 +73,16 @@
   For the binaries to operate properly on your system, the following conditions have to be met:
 
 - On any of the Linux* Operating Systems listed above, copy the binaries under a location of your choice.
-- Change the permissions on the sample application `SvtAV1EncApp` executable by running the command: `chmod +x SvtAv1EncApp`
+- Change the permissions on the sample application `SvtAV2EncApp` executable by running the command: `chmod +x SvtAv2EncApp`
 - cd into your chosen location
 - Run the sample application to encode
 
    ```bash
-   ./SvtAv1EncApp -i [in.yuv] -w [width] -h [height] -b [out.ivf]
+   ./SvtAv2EncApp -i [in.yuv] -w [width] -h [height] -b [out.ivf]
    ```
 
 - Sample application supports reading from pipe. For example
 
    ```bash
-   ffmpeg -i [input.mp4] -nostdin -f rawvideo -pix_fmt yuv420p - | ./SvtAv1EncApp -i stdin -n [number_of_frames_to_encode] -w [width] -h [height]
+   ffmpeg -i [input.mp4] -nostdin -f rawvideo -pix_fmt yuv420p - | ./SvtAv2EncApp -i stdin -n [number_of_frames_to_encode] -w [width] -h [height]
    ```

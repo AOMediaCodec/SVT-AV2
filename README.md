@@ -1,31 +1,29 @@
-# Scalable Video Technology for AV1 (SVT-AV1 Encoder)
+# Scalable Video Technology for AV2 (SVT-AV2 Encoder)
 
-The Scalable Video Technology for AV1 (SVT-AV1 Encoder) is an
-AV1-compliant software encoder library. The work on the SVT-AV1 encoder
-targets the development of a production-quality AV1-encoder with performance
+The Scalable Video Technology for AV2 (SVT-AV2 Encoder) is an
+AV2-compliant software encoder library. The work on the SVT-AV2 encoder
+targets the development of a production-quality AV2-encoder with performance
 levels applicable to a wide range of applications, from premium VOD to
 real-time and live encoding/transcoding.
 
-The SVT-AV1 project was initially founded by Intel in partnership with Netflix,
+The SVT-AV2 project was initially founded by Intel in partnership with Netflix,
 and was then [adopted](https://aomedia.org/press%20releases/aomedia-software-implementation-working-group-to-bring-av1-to-more-video-platforms/)
 by the Alliance of Open Media (AOM) Software Implementation Working Group
 (SIWG), in August 2020, to carry on the group's mission.
 
-The canonical URL for this project is at <https://gitlab.com/AOMediaCodec/SVT-AV1>
+The canonical URL for this project is at <https://gitlab.com/AOMediaCodec/SVT-AV2>
 
 ## License
 
-Up to v0.8.7, SVT-AV1 is licensed under the BSD-2-clause license and the
-Alliance for Open Media Patent License 1.0. See [LICENSE](LICENSE-BSD2.md) and
-[PATENTS](PATENTS.md) for details. Starting from v0.9, SVT-AV1 is licensed
-under the BSD-3-clause clear license and the Alliance for Open Media Patent
-License 1.0. See [LICENSE](LICENSE.md) and [PATENTS](PATENTS.md) for details.
+SVT-AV2 is licensed under the BSD-3-clause clear license and the Alliance for
+Open Media Patent License 1.0. See [LICENSE](LICENSE.md) and [PATENTS](PATENTS.md)
+for details.
 
 ## Documentation
 
 **Guides**
 - [System Requirements](Docs/System-Requirements.md)
-- [How to run SVT-AV1 within ffmpeg](Docs/Ffmpeg.md)
+- [How to run SVT-AV2 within ffmpeg](Docs/Ffmpeg.md)
 - [Standalone Encoder Usage](Docs/svt-av1_encoder_user_guide.md)
 - [List of All Parameters](Docs/Parameters.md)
 - [Build Guide](Docs/Build-Guide.md)
@@ -56,7 +54,7 @@ License 1.0. See [LICENSE](LICENSE.md) and [PATENTS](PATENTS.md) for details.
 - [Netflix Blog 2020](https://netflixtechblog.com/svt-av1-an-open-source-av1-encoder-and-decoder-ad295d9b5ca2)
 - [SPIE 2020](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11510/1151021/The-SVT-AV1-encoder--overview-features-and-speed-quality/10.1117/12.2569270.full)
 - [SPIE 2021](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11842/118420T/Towards-much-better-SVT-AV1-quality-cycles-tradeoffs-for-VOD/10.1117/12.2595598.full)
-- [SVT-AV1 - Tech Blog 2022](https://networkbuilders.intel.com/blog/svt-av1-enables-highly-efficient-large-scale-video-on-demand-vod-services)
+- [SVT-AV2 - Tech Blog 2022](https://networkbuilders.intel.com/blog/svt-av1-enables-highly-efficient-large-scale-video-on-demand-vod-services)
 - [SPIE 2022](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/12226/122260S/Enhancing-SVT-AV1-with-LCEVC-to-improve-quality-cycles-trade/10.1117/12.2633882.full)
 - [Adaptive Steaming Common Test Conditions](https://aomedia.org/docs/SIWG-D001o.pdf)
 - [ICIP 2023](https://arxiv.org/abs/2307.05208)
@@ -96,4 +94,4 @@ License 1.0. See [LICENSE](LICENSE.md) and [PATENTS](PATENTS.md) for details.
 - [Anti-Aliasing Aware Screen Content Detection Mode Appendix](Docs/Appendix-Antialiasing-Aware-Screen-Content-Detection-Mode.md)
 
 **How Can I Contribute?**
-- [SVT-AV1 Contribution Guide](Docs/Contribute.md)
+- [SVT-AV2 Contribution Guide](Docs/Contribute.md)

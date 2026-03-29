@@ -43,7 +43,7 @@ The global motion estimation involves two main steps. The first step
 concerns feature matching where the objective is to identify features
 that are present in both the source and reference pictures. The second
 step concerns model identification, where the identified features are
-used to estimate the motion model parameters. In SVT-AV1, the global
+used to estimate the motion model parameters. In SVT-AV2, the global
 motion parameters are computed for each reference frame using feature
 matching followed by applying the random sample consensus (RANSAC) algorithm. The
 estimated parameters are sent in the bitstream.

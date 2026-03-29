@@ -1,12 +1,12 @@
 [Top level](../README.md)
 
-# Encoder Design for SVT-AV1 (Scalable Video Technology for AV1 Encoder)
+# Encoder Design for SVT-AV2 (Scalable Video Technology for AV1 Encoder)
 
 ## Table of Contents
 __[TOC]__
 
 ## List of Figures
-- [Figure 1](#figure-1): Five-layer prediction structure used in the SVT-AV1 encoder with one reference picture in each direction.
+- [Figure 1](#figure-1): Five-layer prediction structure used in the SVT-AV2 encoder with one reference picture in each direction.
 - [Figure 2](#figure-2): Picture partitioning diagram.
 - [Figure 3](#figure-3): High-level encoder process dataflow.
 - [Figure 4](#figure-4): Detailed encoder process dataflow.
@@ -29,7 +29,7 @@ __[TOC]__
 
 # Introduction
 
-This document describes the Intel SVT-AV1 encoder design. In particular, the
+This document describes the Intel SVT-AV2 encoder design. In particular, the
 encoder block diagram and the system resource manager are described. A brief
 description of the various processes involved in the encoder pipeline is also
 presented. Details on the encoder processes are included in appendices. This
@@ -78,7 +78,7 @@ to belong to the non-reference layer or temporal layer 4.
 
 ![image1](./img/image1.svg)
 <a name = "figure-1"></a>
-##### Figure 1: Five-layer prediction structure used in the SVT-AV1 encoder with one reference picture in each direction.
+##### Figure 1: Five-layer prediction structure used in the SVT-AV2 encoder with one reference picture in each direction.
 
 
 
@@ -109,7 +109,7 @@ and deadlock scenarios.
 To facilitate parallel processing on a variety of compute platforms
 (e.g., multi-core general purpose CPUs, GPUs, DSPs, FPGAs, etc.),
 inter-process communication should be minimized. One important design
-feature of the SVT-AV1 encoder architecture is that processes are
+feature of the SVT-AV2 encoder architecture is that processes are
 stateless. All information related to process states is conveyed via
 inter-process control and data information. System resource managers
 manage inter-process control and data information coherence through FIFO
@@ -132,7 +132,7 @@ Subsequent processing would involve filtering operations that include the
 in-loop deblocking filter, CDEF and restoration filter; followed by entropy
 coding and packetization.
 
-In the SVT-AV1 encoder, a picture could be divided into segments.
+In the SVT-AV2 encoder, a picture could be divided into segments.
 Parallelism in the encoder could be achieved at multiple levels. At the
 process level, different processes could be running simultaneously,
 where each process could, for example, be performing a different task in
@@ -391,7 +391,7 @@ are used extensively throughout the encoder.
 
 ### Configuration Set
 
-The configuration sets (EbSvtAv1EncConfiguration) are general settings that can be used to control
+The configuration sets (EbSvtAv2EncConfiguration) are general settings that can be used to control
 the encoder externally.
 
 
@@ -466,7 +466,7 @@ EbPictureBufferDesc\_s.
 ## Encoder Processes and Algorithms
 
 The following section describes the processes and algorithms used in the
-SVT-AV1 encoder. The first-level subsections describe the operation of
+SVT-AV2 encoder. The first-level subsections describe the operation of
 each concurrent process found in Figure 4.
 
 ### Resource Coordination Process
@@ -703,7 +703,7 @@ the pixel being filtered and a neighboring pixel, the filter strength
 and the filter damping. The strength determines the maximum difference
 allowed. Damping determines where filtering would not be considered.
 
-More details on the CDEF algorithm and its implementation in SVT-AV1 are
+More details on the CDEF algorithm and its implementation in SVT-AV2 are
 included in the CDEF Appendix.
 
 ### Restoration Filter Process

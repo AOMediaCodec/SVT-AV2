@@ -4,11 +4,11 @@
 
 ## Guides
 - [System Requirements](System-Requirements.md)
-- [How to run SVT-AV1 within ffmpeg](Ffmpeg.md)
+- [How to run SVT-AV2 within ffmpeg](Ffmpeg.md)
 - [Standalone Encoder Usage](svt-av1_encoder_user_guide.md)
 - [List of All Parameters](Parameters.md)
 - [Build Guide](Build-Guide.md)
-- [SVT-AV1 Contribution Guide](Contribute.md)
+- [SVT-AV2 Contribution Guide](Contribute.md)
 - [Common Questions/Issues](CommonQuestions.md)
 
 ## Design Documents

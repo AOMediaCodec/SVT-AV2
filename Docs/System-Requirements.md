@@ -4,7 +4,7 @@
 
 ## Operating System
 
-The SVT-AV1 Encoder has been validated to run on Windows and Linux 64-bit
+The SVT-AV2 Encoder has been validated to run on Windows and Linux 64-bit
 operating systems and the list below represents the specific OS configurations
 that the encoder application and library were tested and validated on:
 
@@ -19,19 +19,19 @@ that the encoder application and library were tested and validated on:
 
 ## Hardware
 
-The SVT-AV1 Encoder library primarily supports the x86 architecture with handwritten
+The SVT-AV2 Encoder library primarily supports the x86 architecture with handwritten
 simd assembly code, however, the encoder can be compiled and run on any architecture
 that a valid C99 compiler can target, with varying limited support for non-x86 CPUs.
 
 - __CPU Requirements__
 
-  In order to achieve the performance targeted by the SVT-AV1 Encoder, a modern
+  In order to achieve the performance targeted by the SVT-AV2 Encoder, a modern
   x86-64 CPU is highly recommended with at least AVX2 support when running the
   encoder, however, simd support is extended all the way back to sse2.
 
 - __RAM Requirements__
 
-  The SVT-AV1 Encoder will adapt itself to the system on which it is being run,
+  The SVT-AV2 Encoder will adapt itself to the system on which it is being run,
   albeit only to a slight degree. The memory requirements for encoding will
   depend primarily on the number of cores the encoder will target (`--lp`),
   the input resolution and bit-depth (`-h`, `-w`, and `--input-depth`), look

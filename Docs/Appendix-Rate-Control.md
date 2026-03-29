@@ -1,6 +1,6 @@
 [Top level](../README.md)
 
-# High Level Description of Rate Control in SVT-AV1
+# High Level Description of Rate Control in SVT-AV2
 
 ## Table of Contents
 __[TOC]__
@@ -22,7 +22,7 @@ estimates and provide better quantization parameter assignment.
 
 ## High Level Idea
 
-In SVT-AV1, the rate control process sits after the Picture Manager and before
+In SVT-AV2, the rate control process sits after the Picture Manager and before
 Mode Decision Configuration kernels. There are two inputs to the rate control
 kernel, one coming from the Picture Manager process (forward) and one from the
 Packetization process (feedback) as shown below. Based on the provided inputs,
@@ -44,14 +44,14 @@ from previous passes. However, in all cases, the Temporal Dependency Model
 (TPL) data is used to calculate the boosts for frame-level QP assignment, SB QP
 modulation and lambda modulation per block.
 
-In SVT-AV1, there are different options for VBR encoding based on the
+In SVT-AV2, there are different options for VBR encoding based on the
 application requirements. These options range from an adjustable latency
 algorithm (One-pass + adjustable look ahead) for low to medium latency
 applications to a two-pass algorithm for VOD applications. Having access to
 more pictures in future, which translates to higher latency, generally helps
 the rate control algorithm, however the performance benefits saturate after a
 long enough lookahead window. The available options are listed below. In
-addition to the VBR mode, for low delay applications, the SVT-AV1 encoder
+addition to the VBR mode, for low delay applications, the SVT-AV2 encoder
 supports a constant bitrate (CBR) rate control mode where the objective is to
 maintain a constant bitrate in the generated bitstream.
 
@@ -65,7 +65,7 @@ five-layer prediction structure), but it can be increased to 120 frames.
 ### Two-Pass VBR
 
 The two-pass mode can only be used in applications where latency is not a
-concern. This mode is available only using the SVT-AV1 sample application. This
+concern. This mode is available only using the SVT-AV2 sample application. This
 mode provides the best BD-rate and rate matching performance. In the first
 pass, the encoder runs in the same prediction structure as the
 second pass, but in CRF mode. The collected statistics are stored in memory or file and are passed to the encoder
@@ -356,7 +356,7 @@ where
 ### Re-encoding
 
 The re-encoding mechanism is used to achieve the desired bitrate without much
-overshoot or undershoot. In SVT-AV1, the re-encoding decision is made at the
+overshoot or undershoot. In SVT-AV2, the re-encoding decision is made at the
 end of Mode Decision and after the normative coding of the whole frame. Since
 the re-encode decision making takes place before entropy coding, the frame size
 is estimated inside Mode Decision instead of getting the actual frame size
@@ -412,7 +412,7 @@ svt_av1_twopass_postencode_update).
 
 In several rate constrained video coding applications, it is desired to use the
 constant bitrate (CBR) mode to maintain a constant bitrate during the encoding
-process while allowing the resulting video quality to vary. In SVT-AV1, the CBR
+process while allowing the resulting video quality to vary. In SVT-AV2, the CBR
 mode is implemented through a qindex adjustment mechanism based on the fullness
 status of a virtual buffer. A virtual buffer is used to account for the size of
 the encoded frames. Knowing the desired constant bit rate, the size of
@@ -425,7 +425,7 @@ fullness level.
 
 ### CBR Data Flow
 
-A high-level description of the steps involved in the CBR mode in SVT-AV1 is as follows:
+A high-level description of the steps involved in the CBR mode in SVT-AV2 is as follows:
 1) Set the CBR rate control virtual buffer parameters.
 2) Determine the target bitrate for the frame being processed based on the buffer status and the packetization process feedback.
 3) Determine the range of candidate qindex values and generate the final qindex.
@@ -627,7 +627,7 @@ maintaining the overall bit rate below the maximum bit rate specified as an
 input to the encoder. If the maximum bit rate is set to a high value, the CRF
 and capped CRF might produce the same results.
 
-In SVT-AV1, the capped CRF is implemented using the re-encode mechanism and the
+In SVT-AV2, the capped CRF is implemented using the re-encode mechanism and the
 qindex adjustment of frames using a virtual buffer. First, for each base layer
 frame, a maximum bit budget is set using the maximum bit rate of the clip. Then
 using the re-encode algorithm, as described in section 4, the rate violation of
@@ -647,7 +647,7 @@ at a fixed bit rate and independent of the other parts. These segments are usual
 defined using a Key Frame (KF). The frames between two Key Frames, including the
 first key frame, form a Group of Picture (GoP). Each GoP can be encoded independent
 of other GoPs. In some applications, each GoP is coded at a fixed target rate to be
-used in the streaming ladder. In order to support these applications in SVT-AV1 encoder,
+used in the streaming ladder. In order to support these applications in SVT-AV2 encoder,
 the GoP constrained mode should be used.
 
 In this mode, each GoP has its independent internal rate control status and extra or

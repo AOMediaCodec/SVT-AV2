@@ -23,7 +23,7 @@ The downscaling operation can be applied to some of the frames, especially for
 frames that are too complex to fit in the target bandwidth. Different frames
 can have different downscaling factors. The following sections outline how
 pictures with different sizes are processed in the different stages of the
-SVT-AV1 encoder pipeline and how the downscaling factor is determined.
+SVT-AV2 encoder pipeline and how the downscaling factor is determined.
 
 ![reference_scaling_pipeline](./img/reference_scaling_pipeline.png)
 ##### Figure 1. Processing pipeline when reference scaling is active.
@@ -90,7 +90,7 @@ each of the above-mentioned modes works is included below.
   worst case.
 
 The following sections explain how these different modes are implemented in the
-SVT-AV1 encoder. The high-level dataflow of reference scaling is shown in Figure
+SVT-AV2 encoder. The high-level dataflow of reference scaling is shown in Figure
 3.
 ![ref_scale_modes_dataflow](./img/ref_scale_modes_dataflow.png)
 ##### Figure 3. High-level encoder process dataflow with reference scaling feature.
@@ -111,13 +111,13 @@ advance.
 #### 2.2.2. Dynamic mode
 Dynamic mode only works in 1-pass CBR low-delay mode, it requires a collection
 of buffer level and QP (or qindex) to determine which to be used, the original
-resolution or downscaling in two stages. In SVT-AV1 encoder, picture buffer
+resolution or downscaling in two stages. In SVT-AV2 encoder, picture buffer
 level and QP are determined in the Rate Control process. So, the pictures
 already in pipeline should keep their current resolution, the new scaling
 denominator will be performed on new input pictures.
 
 ### 2.3. Other noticeable changes in code base
-In SVT-AV1, data structure pool is widely used. That means many data structures
+In SVT-AV2, data structure pool is widely used. That means many data structures
 are used in recycled manner and when a data structure is acquired from pool,
 its member variables may contain outdated values. This is not a problem when
 all pictures are in the same size, but care should be taken when

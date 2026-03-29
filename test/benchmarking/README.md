@@ -33,7 +33,7 @@ For completeness, the following snippet shows a more comprehensive set of fields
         tmp_dir: "{root_dir}/tmp"                           # Directory where different formats of the input dataset will be stored during (if input is png, then yuv and y4m will be generated, etc)
 
     codecs:
-        allowed_codecs: ["jpegli", "svtav1"]                # List of codecs that should be used
+        allowed_codecs: ["jpegli", "svtav2"]                # List of codecs that should be used
 
     metrics:
         allowed_metrics: ["vmaf", "ssimulacra2", "ms_ssim"] # List of metrics to compute. PSNR is calculated via VMAF library

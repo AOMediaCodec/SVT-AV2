@@ -168,7 +168,7 @@ Use dynamic types (`pixel`, `coef`, etc.) so multi-bitdepth templating works as 
 
 ## Nomenclature conventions
 
-With quite a bit of code being shared between libaom, libdav1d and SVT-AV1, build conflicts may arise these libraries are linked
+With quite a bit of code being shared between libaom, libdav1d and SVT-AV2, build conflicts may arise these libraries are linked
  statically in the same build. So if your work involved porting code from other libraries (assuming a compatible license), please
  use the following nomenclature convention:
 

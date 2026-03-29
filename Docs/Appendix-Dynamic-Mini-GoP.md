@@ -2,15 +2,15 @@
 
 # Dynamic Mini-GoP
 
-SVT-AV1 supports multiple hierarchical prediction structures, including 5-layer and 6-layer prediction structures. Working with a fixed hierarchical prediction structure can lead
+SVT-AV2 supports multiple hierarchical prediction structures, including 5-layer and 6-layer prediction structures. Working with a fixed hierarchical prediction structure can lead
  to a significant degradation in compression efficiency for some clips depending on the complexity of the motion. To avoid this type of performance degradation, it is desired to
- consider a dynamic hierarchical prediction structure that adapts to the temporal complexity of the clip being encoded. SVT-AV1 achieves this objective by modifying the prediction
- structure at the mini-GoP level. In the following, a description of reference frame management in SVT-AV1 is presented, followed by an outline of the mini-GoP level decision making
+ consider a dynamic hierarchical prediction structure that adapts to the temporal complexity of the clip being encoded. SVT-AV2 achieves this objective by modifying the prediction
+ structure at the mini-GoP level. In the following, a description of reference frame management in SVT-AV2 is presented, followed by an outline of the mini-GoP level decision making
  with regard to the hierarchical prediction structure.
 
 ## I. Reference Frame Management
 
-AV1 allows up to 8 pictures to be stored in a decoded picture buffer (DPB) to be used as reference frames by future frames (future meaning decoded after).  SVT-AV1 tracks references
+AV1 allows up to 8 pictures to be stored in a decoded picture buffer (DPB) to be used as reference frames by future frames (future meaning decoded after).  SVT-AV2 tracks references
  using a similar DPB structure.   Frames are added to the DPB through a non-zero refresh_frame_mask.  A frame in DPB will be released from the DPB only when it is overwritten by
  another frame (or the end of sequence is reached).
 

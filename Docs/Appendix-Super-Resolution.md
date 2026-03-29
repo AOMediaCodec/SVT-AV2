@@ -26,7 +26,7 @@ horizontal direction only [3]. The downscaling factor is constrained to 8/9 ~
 frames, especially for frames that are too complex to fit in the target
 bandwidth. Different frames can have different downscaling factors. The
 following sections outline how pictures with different sizes are processed in
-the different stages of the SVT-AV1 encoder pipeline and how the downscaling
+the different stages of the SVT-AV2 encoder pipeline and how the downscaling
 factor is determined.
 
 ![superres_pipeline](./img/superres_pipeline.png)
@@ -90,7 +90,7 @@ included below.
   Downscaling is applied to Key-frames and ARFs only.
 
 The following sections explain how these different modes are implemented in the
-SVT-AV1 encoder. The high level dataflow of super-resolution is shown in Figure
+SVT-AV2 encoder. The high level dataflow of super-resolution is shown in Figure
 3.
 ![superres_new_modes_dataflow](./img/superres_new_modes_dataflow.png)
 ##### Figure 3. High-level encoder process dataflow with super-resolution feature.
@@ -109,7 +109,7 @@ same size, so the references (pa reference pictures) are also downscaled in
 advance.
 
 #### 2.2.2. QThreshold and Auto-Solo mode
-Both modes require QP (or qindex) to determine denominator. In SVT-AV1 encoder,
+Both modes require QP (or qindex) to determine denominator. In SVT-AV2 encoder,
 picture level QP is determined in the Rate Control process. So the denominator
 can be decided only if the picture level QP is determined in the Rate Control
 process on the original resolution. Because the resolution is changed by new
@@ -125,7 +125,7 @@ factor denominator 8) is determined in the rate control process. Once all the
 passes through the coding loop are completed, the scaling factor denominator
 corresponding to the best rate-distortion cost is selected. The rate-distortion
 cost is derived based on the SSE and the rate corresponding to the coded
-picture. In SVT-AV1, the SSE is computed in the Restoration process, and the
+picture. In SVT-AV2, the SSE is computed in the Restoration process, and the
 rate of the coded picture is computed in the Packetization process. So the
 rate-distortion cost is computed in the Packetization process. After the
 rate-distortion cost is acquired, a PAME task is posted to trigger the next
@@ -136,7 +136,7 @@ and reference list update tasks won’t be posted until the final pass through
 the coding loop is finished. The recon output is also delayed.
 
 ### 2.3. Other noticeable changes in code base
-In SVT-AV1, data structure pool is widely used. That means many data structures
+In SVT-AV2, data structure pool is widely used. That means many data structures
 are used in recycled manner and when a data structure is acquired from pool,
 its member variables may contain outdated values. This is not a problem when
 all pictures are in the same size, but care should be taken when

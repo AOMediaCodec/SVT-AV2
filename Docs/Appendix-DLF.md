@@ -88,7 +88,7 @@ where
     - Reference delta = ```ref_deltas[ref_frame] * scale```, where ref_frame is the 0th ref frame, and
       the ```ref_deltas```is specified for each from, with the default values obtained from Table 3 below.
 
-Note that delta values are not enabled in SVT-AV1.
+Note that delta values are not enabled in SVT-AV2.
 
 ##### Table 2. Mode deltas offset for the loop filter level.
 
@@ -312,7 +312,7 @@ filter14)
 
 ##### Figure 4. High-level encoder process dataflow with DLF feature.
 
-The high level dataflow of deblocking loop filter in SVT-AV1 is shown in Figure 4.
+The high level dataflow of deblocking loop filter in SVT-AV2 is shown in Figure 4.
 The main steps involved in the implementation of the algorithm are
 outlined below, followed by more details on some of the important
 functions.

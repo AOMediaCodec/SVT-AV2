@@ -2,13 +2,13 @@
 
 # Anti-Aliasing Aware Screen Content Detection Mode
 
-SVT-AV1 currently has two screen content detection algorithms, used to determine whether screen content tools should be enabled for a given frame (i.e. palette mode and intra block copy, or intraBC):
+SVT-AV2 currently has two screen content detection algorithms, used to determine whether screen content tools should be enabled for a given frame (i.e. palette mode and intra block copy, or intraBC):
 - `--scm 2`: a mode that works well for text and graphics with very few colors
 - `--scm 3`: a more sophisticated mode that is aware of text and graphics rendered with anti-aliasing technologies (like Microsoft’s ClearType and grayscale anti-aliasing present in macOS, iOS and Android)
 
 # Rationale
 
-SVT-AV1's original screen content detection algorithm (`--scm 2`) has trouble detecting screen content with anti-aliased text and graphics. Usually, this kind of screen content has too many colors in total, and so the detection algorithm can get easily fooled into thinking it’s actually natural content. As a result, screen content tools end up being disabled, impacting coding efficiency.
+SVT-AV2's original screen content detection algorithm (`--scm 2`) has trouble detecting screen content with anti-aliased text and graphics. Usually, this kind of screen content has too many colors in total, and so the detection algorithm can get easily fooled into thinking it’s actually natural content. As a result, screen content tools end up being disabled, impacting coding efficiency.
 
 The anti-aliasing aware screen content detection mode (`--scm 3`) addresses the aforementioned issue by first processing the image in a way that makes the screen content detection process more robust.
 

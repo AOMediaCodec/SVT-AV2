@@ -88,13 +88,13 @@ reference frames. A scene change can be a reasonable time to insert a new key
 frame since the previous key frame may not have much in common with subsequent
 images. Insertion of key frames at scene changes is common practice but is not required.
 
-At present, SVT-AV1 does not insert key frames at scene changes, regardless of
+At present, SVT-AV2 does not insert key frames at scene changes, regardless of
 the `scd` parameter. It is, therefore, advisable to use a third-party splitting
 program to encode videos by chunks if key frame insertion at scene changes is
 desired.
 
 Note that not inserting a key frame at scene changes is not considered a bug
-nor missing feature by the SVT-AV1 team. AV1 is sufficiently flexible that when
+nor missing feature by the SVT-AV2 team. AV1 is sufficiently flexible that when
 a scene change is detected, the encoder automatically relies less on temporally
 neighboring frames, which allows it to adapt to scene changes without affecting
 the GOP structure (frequency of key frames).
@@ -130,18 +130,18 @@ parameter.
 
 # Threading and Efficiency
 
-SVT-AV1 is specifically designed to scale well across many logical processors.
-By default, SVT-AV1 only uses multi-threading techniques that do not cause a
+SVT-AV2 is specifically designed to scale well across many logical processors.
+By default, SVT-AV2 only uses multi-threading techniques that do not cause a
 decrease in the resulting quality/efficiency. For example, it does not use
-tile-based threading, which is known to decrease quality--SVT-AV1 supports
+tile-based threading, which is known to decrease quality--SVT-AV2 supports
 tiles but does not use them for parallelization by default. As a result of the
 reliance on threading techniques that do not degrade quality, the
 video output will be the same when using `--lp 1` as `--lp n` in the
 default CRF configuration.
 
-Anecdotally, SVT-AV1 is able to fairly efficiently use about 16 processor cores
+Anecdotally, SVT-AV2 is able to fairly efficiently use about 16 processor cores
 when encoding 1080p video on a preset in the 4-6 range using the default
-configuration. When using high core-count systems, SVT-AV1's ability to fully
+configuration. When using high core-count systems, SVT-AV2's ability to fully
 utilize all available threads drops off and additional cores provide less
 incremental encoding speed. For this reason, tools that split video into
 scene-based chunks can be useful if greater parallelization is desired. As
@@ -155,7 +155,7 @@ dependencies and may lead to lower parallel CPU usage.
 The random pattern associated with film grain (or CCD noise) is notoriously difficult
 to compress. When grain is present in the original source, significant efficiency gains
 can be made by deleting film grain and replacing it with synthetic grain that
-does not take up significant space in the file. When `film-grain` is enabled, SVT-AV1
+does not take up significant space in the file. When `film-grain` is enabled, SVT-AV2
 denoises the image, compares the resulting image with the original, and analyzes
 the nature of the grain. It then inserts synthetic grain with similar
 properties. This can greatly improve efficiency while retaining visual quality and
@@ -231,13 +231,13 @@ sometimes result from the denoising step of the synthetic grain process.
 Video may be encoded with either 8 or 10-bit color depth. 10-bit video
 can represent more shades of grey and colors and is less prone to certain artifacts, such as color
 banding and loss of detail in low luma areas. Most SDR sources come in 8-bit
-color and SVT-AV1, by default, will encode 8-bit video to 8-bit video or 10-bit
+color and SVT-AV2, by default, will encode 8-bit video to 8-bit video or 10-bit
 to 10-bit.
 
 It is possible to encode 8-bit video to a 10-bit final result. This allows the
 encoder to use less rounding and can produce slightly better fidelity. There is
 a small cost in terms of resulting file size (~5%), and, with some encoders, an
-encoding-time cost. SVT-AV1 was carefully designed to be able to encode 10-bit
+encoding-time cost. SVT-AV2 was carefully designed to be able to encode 10-bit
 color in a compute-efficient manner, so there should not be much of a
 encoding performance penalty associated with 10-bit except at very fast presets
 (11-13), where the slowdown may be more noticeable. One should be aware,
@@ -250,7 +250,7 @@ can force 8-bit using `-pix_fmt yuv420p` in ffmpeg.
 # HDR and SDR Video
 
 Some video sources now come designed for display on high dynamic range (HDR) hardware.
-SVT-AV1 can encode these sources correctly and embed the required metadata in the final
+SVT-AV2 can encode these sources correctly and embed the required metadata in the final
 output. High definition typically involves a high definition color space (such as BT.2020)
 and an associated set of transfer functions (such as PQ or HLG). HDR video is also
 typically encoded with 10-bit color. Detailed information on forcing these
@@ -286,7 +286,7 @@ PSNR).
 # Multi-Pass Encoding
 
 Some encoder features benefit from or require the use of a multi-pass encoding
-approach. In SVT-AV1, in general, multi-pass encoding is useful for achieving a
+approach. In SVT-AV2, in general, multi-pass encoding is useful for achieving a
 target bitrate when using VBR (variable bit rate) encoding, although both
 one-pass and multi-pass modes are supported.
 
@@ -295,14 +295,14 @@ designed to improve quality for corner case videos--it is particularly helpful
 in videos with high motion because it can adjust the prediction structure (to
 use closer references, for example). Multi-pass encoding, therefore, can be
 said to have an impact on quality in CRF mode, but is not critical in most
-situations. In general, multi-pass encoding is not as important for SVT-AV1 in CRF
+situations. In general, multi-pass encoding is not as important for SVT-AV2 in CRF
 mode than it is for some other encoders.
 
 CBR (constant bit rate) encoding is always one-pass.
 
 # Bitrate Control Modes
 
-SVT-AV1 supports three general approaches to controlling the bitrate.
+SVT-AV2 supports three general approaches to controlling the bitrate.
 
 * In CBR (constant bit rate) mode, the target bitrate is forced at all times.
 This results in a predictable file size, but inefficient use of space as simple

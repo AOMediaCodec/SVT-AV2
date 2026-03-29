@@ -5,7 +5,7 @@
 ## 1. Compliant Sub-Pel Interpolation
 ### 1.1 Introduction
 
-Motion vectors in SVT-AV1 can be provided with up to eighth-pel accuracy
+Motion vectors in SVT-AV2 can be provided with up to eighth-pel accuracy
 for luma. The main compliant interpolation filters in AV1 are the
 following three 8-tap filters:
 
@@ -100,7 +100,7 @@ The steps involved in the process are outlined in the following:
 ##### Figure 2. Example of sub-pel calculations.
 
 ### 1.2 Implementation of the sub-pel search
-#### 1.2.1 Sub-pel search in the SVT-AV1 Encoder
+#### 1.2.1 Sub-pel search in the SVT-AV2 Encoder
 
 Figure 3 illustrates the different encoder tasks that involve sub-pel search.
 The Motion Estimation (ME) performs a Hierarchical Motion Estimation (HME) for

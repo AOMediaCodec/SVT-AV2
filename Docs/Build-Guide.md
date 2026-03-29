@@ -26,9 +26,9 @@ Before building, please consider **enabling** link-time optimizations (LTO), whi
 
   For the binaries to operate properly on your system, the following conditions have to be met:
   - On any of the Windows* Operating Systems listed in the OS requirements section, install Visual Studio* 2015/2017/2019
-  - Once the installation is complete, copy the binaries to a location making sure that both the sample application `SvtAv1EncApp.exe` and library `SvtAv1Enc.dll` are in the same folder.
-  - Open the command prompt window at the chosen location and run the sample application to encode: `SvtAV1EncApp.exe -i [in.yuv] -w [width] -h [height] -b [out.ivf]`
-  - Sample application supports reading from pipe. E.g. `ffmpeg -i [input.mp4] -nostdin -f rawvideo -pix_fmt yuv420p - | SvtAv1EncApp.exe -i stdin -n [number_of_frames_to_encode] -w [width] -h [height]`
+  - Once the installation is complete, copy the binaries to a location making sure that both the sample application `SvtAv2EncApp.exe` and library `SvtAv2Enc.dll` are in the same folder.
+  - Open the command prompt window at the chosen location and run the sample application to encode: `SvtAV2EncApp.exe -i [in.yuv] -w [width] -h [height] -b [out.ivf]`
+  - Sample application supports reading from pipe. E.g. `ffmpeg -i [input.mp4] -nostdin -f rawvideo -pix_fmt yuv420p - | SvtAv2EncApp.exe -i stdin -n [number_of_frames_to_encode] -w [width] -h [height]`
 
 ## Linux* Operating Systems (64-bit)
 
@@ -55,7 +55,7 @@ Note - a Dockerfile is provided to build the encoder into a tiny Alpine Linux Do
     - `wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key | sudo apt-key add -`
     - `sudo apt-add-repository "deb http://apt.llvm.org/bionic/ llvm-toolchain-bionic-11 main"`
     - `sudo apt install clang-11`
-  - To build SVT-AV1 using Clang-11:
+  - To build SVT-AV2 using Clang-11:
     - `export CC="clang-11"`
     - `export CXX="clang++-11"`
     - `./build.sh <release | debug>`
@@ -66,43 +66,43 @@ Note - a Dockerfile is provided to build the encoder into a tiny Alpine Linux Do
   For the binaries to operate properly on your system, the following conditions have to be met:
 
   - On any of the Linux* Operating Systems listed above, copy the binaries under a location of your choice.
-  - Change the permissions on the sample application `SvtAV1EncApp` executable by running the command: `chmod +x SvtAv1EncApp`
+  - Change the permissions on the sample application `SvtAV2EncApp` executable by running the command: `chmod +x SvtAv2EncApp`
   - cd into your chosen location
-  - Run the sample application to encode: `./SvtAv1EncApp -i [in.yuv] -w [width] -h [height] -b [out.ivf]`
-  - Sample application supports reading from pipe. E.g. `ffmpeg -i [in.mp4] -map 0:v:0 -pix_fmt yuv420p -f yuv4mpegpipe -strict -1 - | ./SvtAv1EncApp -i stdin -n [number_of_frames_to_encode] -b [out.ivf]`
+  - Run the sample application to encode: `./SvtAv2EncApp -i [in.yuv] -w [width] -h [height] -b [out.ivf]`
+  - Sample application supports reading from pipe. E.g. `ffmpeg -i [in.mp4] -map 0:v:0 -pix_fmt yuv420p -f yuv4mpegpipe -strict -1 - | ./SvtAv2EncApp -i stdin -n [number_of_frames_to_encode] -b [out.ivf]`
 
-# SVT-AV1 ffmpeg plugin installation
+# SVT-AV2 ffmpeg plugin installation
 
-## 1. Build and install SVT-AV1
+## 1. Build and install SVT-AV2
 
 ``` bash
-git clone --depth=1 https://gitlab.com/AOMediaCodec/SVT-AV1.git
-cd SVT-AV1
+git clone --depth=1 https://gitlab.com/AOMediaCodec/SVT-AV2.git
+cd SVT-AV2
 cd Build
 cmake .. -G"Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
 make -j $(nproc)
 sudo make install
 ```
 
-## 2. Enable libsvtav1 in FFmpeg
+## 2. Enable libsvtav2 in FFmpeg
 
 NOTE: If you wish to use an FFmpeg tag or release before 4.4, please go
-[here](https://gitlab.com/AOMediaCodec/SVT-AV1/tree/v0.8.4/ffmpeg_plugin) and
-consult that page to properly patch ffmpeg for use with SVT-AV1.
+[here](https://gitlab.com/AOMediaCodec/SVT-AV2/tree/v0.8.4/ffmpeg_plugin) and
+consult that page to properly patch ffmpeg for use with SVT-AV2.
 
 ``` bash
    git clone --depth=1 https://github.com/FFmpeg/FFmpeg ffmpeg
    cd ffmpeg
    export LD_LIBRARY_PATH+=":/usr/local/lib"
    export PKG_CONFIG_PATH+=":/usr/local/lib/pkgconfig"
-   ./configure --enable-libsvtav1
+   ./configure --enable-libsvtav2
    make -j $(nproc)
 ```
 
 ## 3. Verify that ffmpeg is working
 
 ``` bash
-./ffmpeg -i input.mp4 -c:v libsvtav1 -y test.mp4
+./ffmpeg -i input.mp4 -c:v libsvtav2 -y test.mp4
 ```
 
 # How to evaluate by ready-to-run executables with docker
@@ -112,10 +112,10 @@ Refer to the guide [here](https://github.com/OpenVisualCloud/Dockerfiles/blob/ma
 # Demo features and limitations
 
 - **Multi-instance support:** The multi-instance functionality is a demo
-  feature implemented in the SVT-AV1 Encoder sample application as an example
+  feature implemented in the SVT-AV2 Encoder sample application as an example
   of one sample application using multiple encoding libraries. Encoding using
   the multi-instance support is limited to only 6 simultaneous streams. For
-  example two channels encoding on Windows: `SvtAV1EncApp.exe -nch 2 -c
+  example two channels encoding on Windows: `SvtAV2EncApp.exe -nch 2 -c
   firstchannel.cfg secondchannel.cfg`
 - **Features enabled:** The library will display an error message any
   feature combination that is not currently supported.

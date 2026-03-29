@@ -4,7 +4,7 @@
 
 The Motion Estimation (ME) process generates inter-prediction candidates using
 highly parallelizable, open loop, neighbor-independent methods. In the current
-SVT-AV1 encoder, the ME process is based on the input pictures, i.e. the
+SVT-AV2 encoder, the ME process is based on the input pictures, i.e. the
 reference pictures are replaced by the corresponding source pictures. As a
 result, the ME is an open loop operation. The Motion Estimation (ME) process
 has access to the current input picture as well as to the input pictures the

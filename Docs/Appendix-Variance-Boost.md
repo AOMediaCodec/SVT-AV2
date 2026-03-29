@@ -4,7 +4,7 @@
 
 ## Overview
 
-Variance Boost is a Variance-based Adaptive Quantization (VAQ) implementation for SVT-AV1 that addresses inadequate quantization in low-contrast areas. It accomplishes this by "boosting" the quality (decreasing the qindex) of superblocks (64x64 pixel regions) that have lower variance, which helps increase the consistency of:
+Variance Boost is a Variance-based Adaptive Quantization (VAQ) implementation for SVT-AV2 that addresses inadequate quantization in low-contrast areas. It accomplishes this by "boosting" the quality (decreasing the qindex) of superblocks (64x64 pixel regions) that have lower variance, which helps increase the consistency of:
 
 - **Low-contrast areas**: clouds, skin, and delicate textures
 - **Low-contrast scenes**: night, foggy, and overexposed shots
@@ -86,7 +86,7 @@ The default value is 5. Recommended values are between 4 and 7.
 - \[1\] https://en.wikipedia.org/wiki/Variance_Adaptive_Quantization
 - \[2\] https://people.xiph.org/~xiphmont/demo/theora/demo9.html
 - \[3\] https://x264-devel.videolan.narkive.com/eFxZMbt1/variance-based-adaptive-quantization
-- \[4\] https://gitlab.com/AOMediaCodec/SVT-AV1/-/issues/2105
+- \[4\] https://gitlab.com/AOMediaCodec/SVT-AV2/-/issues/2105
 
 ## Notes
 
