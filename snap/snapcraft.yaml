@@ -1,4 +1,4 @@
-name: svt-av1-enc
+name: svt-av2-enc
 base: core18
 version: 'git'
 summary: Scalable Video Technology implementation of AV1 encoder
@@ -11,12 +11,12 @@ grade: devel
 confinement: strict
 
 apps:
-  svt-av1-enc:
-    command: bin/SvtAv1EncApp
+  svt-av2-enc:
+    command: bin/SvtAv2EncApp
     plugs: [ 'home' ]
 
 parts:
-  svtav1:
+  svtav2:
     plugin: cmake
     build-packages: [ 'yasm', 'g++', ]
     source: .

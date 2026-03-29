@@ -82,7 +82,7 @@ static int32_t svt_aom_crf_assign_max_rate(PictureParentControlSet* ppcs) {
         int kf_interval = scs->static_config.intra_period_length > 0
             ? MIN(frames_in_sw, scs->static_config.intra_period_length + 1)
             : frames_in_sw;
-        max_frame_size  = svt_av1_calculate_boost_bits(kf_interval, rc->kf_boost, available_bit_sw);
+        max_frame_size  = svt_av2_calculate_boost_bits(kf_interval, rc->kf_boost, available_bit_sw);
         int kf_low_thr  = BOOST_KF_LOW + (BOOST_KF_HIGH - BOOST_KF_LOW) / 3;
         if (rc->kf_boost > kf_low_thr) {
             max_frame_size = max_frame_size * 14 / 10;
@@ -100,7 +100,7 @@ static int32_t svt_aom_crf_assign_max_rate(PictureParentControlSet* ppcs) {
     else if (ppcs->temporal_layer_index == 0) {
         int64_t gf_group_bits = available_bit_sw * (int64_t)(1 << ppcs->hierarchical_levels) /
             (frames_in_sw - coded_frames_num_sw);
-        max_frame_size  = svt_av1_calculate_boost_bits((1 << ppcs->hierarchical_levels), rc->gfu_boost, gf_group_bits);
+        max_frame_size  = svt_av2_calculate_boost_bits((1 << ppcs->hierarchical_levels), rc->gfu_boost, gf_group_bits);
         int gfu_low_thr = BOOST_GF_LOW_TPL_LA + (BOOST_GF_HIGH_TPL_LA - BOOST_GF_LOW_TPL_LA) / 3;
         if (rc->gfu_boost > gfu_low_thr) {
             max_frame_size = max_frame_size * 12 / 10;
@@ -177,15 +177,15 @@ static int32_t svt_aom_crf_assign_max_rate(PictureParentControlSet* ppcs) {
     return adjustment;
 }
 
-static int svt_av1_frame_type_qdelta(RATE_CONTROL* rc, rate_factor_level rf_lvl, int q, int bit_depth,
+static int svt_av2_frame_type_qdelta(RATE_CONTROL* rc, rate_factor_level rf_lvl, int q, int bit_depth,
                                      int sc_content_detected) {
     FrameType frame_type  = (rf_lvl == KF_STD) ? KEY_FRAME : INTER_FRAME;
-    double    rate_factor = svt_av1_rate_factor_deltas[rf_lvl];
+    double    rate_factor = svt_av2_rate_factor_deltas[rf_lvl];
     if (rf_lvl == GF_ARF_LOW) {
         rate_factor -= (0 - 2) * 0.1;
         rate_factor = AOMMAX(rate_factor, 1.0);
     }
-    return svt_av1_compute_qdelta_by_rate(rc, frame_type, q, rate_factor, bit_depth, sc_content_detected);
+    return svt_av2_compute_qdelta_by_rate(rc, frame_type, q, rate_factor, bit_depth, sc_content_detected);
 }
 
 static void adjust_active_best_and_worst_quality(PictureParentControlSet* ppcs, RATE_CONTROL* rc,
@@ -197,7 +197,7 @@ static void adjust_active_best_and_worst_quality(PictureParentControlSet* ppcs, 
 
     // Static forced key frames Q restrictions dealt with elsewhere.
     if (!frame_is_intra_only(ppcs)) {
-        int qdelta = svt_av1_frame_type_qdelta(rc, rf_level, active_worst_quality, bit_depth, ppcs->sc_class1);
+        int qdelta = svt_av2_frame_type_qdelta(rc, rf_level, active_worst_quality, bit_depth, ppcs->sc_class1);
         active_worst_quality = AOMMAX(active_worst_quality + qdelta, active_best_quality);
     }
 
@@ -260,10 +260,10 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
             ppcs->r0 /= ppcs->tpl_ctrls.r0_adjust_factor;
         }
         // Scale r0 based on the GOP structure
-        ppcs->r0 /= svt_av1_tpl_hl_islice_div_factor[hierarchical_levels];
+        ppcs->r0 /= svt_av2_tpl_hl_islice_div_factor[hierarchical_levels];
 
         // when frames_to_key not available, i.e. in 1 pass encoding
-        rc->kf_boost  = svt_av1_get_cqp_kf_boost_from_r0(ppcs->r0, -1, scs->input_resolution);
+        rc->kf_boost  = svt_av2_get_cqp_kf_boost_from_r0(ppcs->r0, -1, scs->input_resolution);
         int max_boost = ppcs->used_tpl_frame_num * KB;
         rc->kf_boost  = AOMMIN(rc->kf_boost, max_boost);
 
@@ -272,7 +272,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
                   ppcs->r0,
                   ppcs->tpl_ctrls.r0_adjust_factor,
                   hierarchical_levels,
-                  svt_av1_tpl_hl_islice_div_factor[hierarchical_levels],
+                  svt_av2_tpl_hl_islice_div_factor[hierarchical_levels],
                   rc->kf_boost);
 #endif
     } else {
@@ -280,7 +280,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
             if (ppcs->tpl_ctrls.r0_adjust_factor) {
                 ppcs->r0 /= ppcs->tpl_ctrls.r0_adjust_factor;
                 // Scale r0 based on the GOP structure
-                ppcs->r0 /= svt_av1_tpl_hl_base_frame_div_factor[hierarchical_levels];
+                ppcs->r0 /= svt_av2_tpl_hl_base_frame_div_factor[hierarchical_levels];
             }
         }
         int    num_stats_required_for_gfu_boost = ppcs->tpl_group_size + (1 << hierarchical_levels);
@@ -288,14 +288,14 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
         if (hierarchical_levels & 1) {
             min_boost_factor *= CONST_SQRT2;
         }
-        rc->gfu_boost = svt_av1_get_gfu_boost_from_r0_lap(
+        rc->gfu_boost = svt_av2_get_gfu_boost_from_r0_lap(
             min_boost_factor, MAX_GFUBOOST_FACTOR, ppcs->r0, num_stats_required_for_gfu_boost);
 #if DEBUG_QP_SCALING
         SVT_DEBUG("  r0 %f, adj. factor %f, hier levels %i, frame div factor %f, gfu boost %i\n",
                   ppcs->r0,
                   ppcs->tpl_ctrls.r0_adjust_factor,
                   hierarchical_levels,
-                  svt_av1_tpl_hl_base_frame_div_factor[hierarchical_levels],
+                  svt_av2_tpl_hl_base_frame_div_factor[hierarchical_levels],
                   rc->gfu_boost);
 #endif
     }
@@ -303,7 +303,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
     if (use_qstep_based_q_calc) {
         unsigned int r0_weight_idx = !frame_is_intra_only(ppcs) + !!temporal_layer;
         assert(r0_weight_idx <= 2);
-        double weight = svt_av1_r0_weight[r0_weight_idx];
+        double weight = svt_av2_r0_weight[r0_weight_idx];
         // adjust the weight for base layer frames with shorter minigops
         if (scs->lad_mg && !frame_is_intra_only(ppcs) &&
             (ppcs->tpl_group_size < (uint32_t)(2 << hierarchical_levels))) {
@@ -311,13 +311,13 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
         }
 
         double qstep_ratio = sqrt(ppcs->r0) * weight *
-            svt_av1_qp_scale_compress_weight[scs->static_config.qp_scale_compress_strength];
+            svt_av2_qp_scale_compress_weight[scs->static_config.qp_scale_compress_strength];
         if (scs->static_config.qp_scale_compress_strength) {
             // clamp qstep_ratio so it doesn't get past the weight value
             qstep_ratio = MIN(weight, qstep_ratio);
         }
 
-        int qindex_from_qstep_ratio = svt_av1_get_q_index_from_qstep_ratio(qindex, qstep_ratio, bit_depth);
+        int qindex_from_qstep_ratio = svt_av2_get_q_index_from_qstep_ratio(qindex, qstep_ratio, bit_depth);
 #if DEBUG_QP_SCALING
         SVT_DEBUG("  qstep based calc: r0 weight %f, qstep ratio %f, qindex from qstep ratio %i\n",
                   weight,
@@ -346,8 +346,8 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
             active_best_quality    = rc->arf_q;
             int8_t tmp_layer_delta = (int8_t)temporal_layer - (int8_t)ref_tmp_layer;
             if (rf_level == GF_ARF_LOW) {
-                int w1 = svt_av1_non_base_qindex_weight_ref[hierarchical_levels];
-                int w2 = svt_av1_non_base_qindex_weight_wq[hierarchical_levels];
+                int w1 = svt_av2_non_base_qindex_weight_ref[hierarchical_levels];
+                int w2 = svt_av2_non_base_qindex_weight_wq[hierarchical_levels];
 
 #if DEBUG_QP_SCALING
                 SVT_DEBUG("  w1 %i, w2 %i, w1 ref intra pct %i\n", w1, w2, w1 + pcs->ref_intra_percentage);
@@ -430,7 +430,7 @@ static int cqp_qindex_calc(PictureControlSet* pcs, int qindex) {
         double qratio_grad = ppcs->hierarchical_levels <= 4 ? 0.3 : 0.2;
         double qstep_ratio = (0.2 + (1.0 - (double)active_worst_quality / MAXQ) * qratio_grad) *
             qp_scale_compress_weight[scs->static_config.qp_scale_compress_strength];
-        q = scs->cqp_base_q = svt_av1_get_q_index_from_qstep_ratio(active_worst_quality, qstep_ratio, bit_depth);
+        q = scs->cqp_base_q = svt_av2_get_q_index_from_qstep_ratio(active_worst_quality, qstep_ratio, bit_depth);
     } else if (ppcs->is_ref && pcs->temporal_layer_index < ppcs->hierarchical_levels) {
         int this_height = ppcs->temporal_layer_index + 1;
         int arf_q       = scs->cqp_base_q;
@@ -443,7 +443,7 @@ static int cqp_qindex_calc(PictureControlSet* pcs, int qindex) {
         q = active_worst_quality;
     }
 #else
-    double q_val = svt_av1_convert_qindex_to_q(qindex, bit_depth);
+    double q_val = svt_av2_convert_qindex_to_q(qindex, bit_depth);
 
     int offset_idx = -1;
     if (!ppcs->is_ref) {
@@ -466,14 +466,14 @@ static int cqp_qindex_calc(PictureControlSet* pcs, int qindex) {
             }
         }
     }
-    q = qindex + svt_av1_compute_qdelta(q_val, q_val_target, bit_depth);
+    q = qindex + svt_av2_compute_qdelta(q_val, q_val_target, bit_depth);
 #endif
 
     return q;
 }
 
 /******************************************************
- * svt_av1_rc_calc_qindex_crf_cqp
+ * svt_av2_rc_calc_qindex_crf_cqp
  * Calculates qindex for CRF/CQP (AOM_Q) mode:
  * - QP scaling (CRF vs CQP)
  * - Fixed qindex offsets
@@ -483,7 +483,7 @@ static int cqp_qindex_calc(PictureControlSet* pcs, int qindex) {
  * - Chroma qindex calculation
  * - Max rate assignment and segmentation
  ******************************************************/
-void svt_av1_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* scs) {
+void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* scs) {
     RATE_CONTROL*            rc       = &scs->enc_ctx->rc;
     PictureParentControlSet* ppcs     = pcs->ppcs;
     QuantizationParams*      q_params = &ppcs->frm_hdr.quantization_params;
@@ -518,7 +518,7 @@ void svt_av1_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
             if (ppcs->tpl_ctrls.enable) {
                 if (pcs->picture_number == 0) {
                     rc->active_worst_quality = scs_qindex;
-                    svt_av1_rc_init(scs);
+                    svt_av2_rc_init(scs);
                 }
                 new_qindex = crf_qindex_calc(pcs, rc, rc->active_worst_quality);
             } else { // if CQP
@@ -637,7 +637,7 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
 #endif
     if (*q < worst_quality && ppcs->projected_frame_size > ppcs->max_frame_size && ppcs->temporal_layer_index == 0) {
         int     ref_qindex  = rc->active_worst_quality;
-        double  ref_q       = svt_av1_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
+        double  ref_q       = svt_av2_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
         int64_t ref_bits    = (int64_t)(ppcs->projected_frame_size);
         int64_t target_bits = ppcs->max_frame_size;
         int     low         = rc->best_quality;
@@ -645,7 +645,7 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
 
         while (low < high) {
             int    mid      = (low + high) >> 1;
-            double q_tmp1   = svt_av1_convert_qindex_to_q(mid, scs->encoder_bit_depth);
+            double q_tmp1   = svt_av2_convert_qindex_to_q(mid, scs->encoder_bit_depth);
             int    mid_bits = (int)(ref_bits * ref_q / q_tmp1);
 
             if (mid_bits > target_bits) {
@@ -707,7 +707,7 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
 /************************************************************************************************
 * Calculates the stat of coded frames over the averaging period
 *************************************************************************************************/
-void svt_av1_coded_frames_stat_calc(PictureParentControlSet* ppcs) {
+void svt_av2_coded_frames_stat_calc(PictureParentControlSet* ppcs) {
     bool                move_slide_window_flag = true;
     SequenceControlSet* scs                    = ppcs->scs;
     EncodeContext*      enc_ctx                = scs->enc_ctx;

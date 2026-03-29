@@ -72,7 +72,7 @@ static int32_t count_units_in_tile(int32_t unit_size, int32_t tile_size) {
     return AOMMAX((tile_size + (unit_size >> 1)) / unit_size, 1);
 }
 
-EbErrorType svt_av1_alloc_restoration_struct(struct Av1Common* cm, RestorationInfo* rsi, int32_t is_uv) {
+EbErrorType svt_av2_alloc_restoration_struct(struct Av1Common* cm, RestorationInfo* rsi, int32_t is_uv) {
     // We need to allocate enough space for restoration units to cover the
     // largest tile. Without CONFIG_MAX_TILE, this is always the tile at the
     // top-left and we can use av1_get_tile_rect(). With CONFIG_MAX_TILE, we have
@@ -211,7 +211,7 @@ static void copy_tile(int32_t width, int32_t height, const uint8_t* src, int32_t
 //   take 2 rows of deblocked pixels and extend them to 3 rows of context.
 //
 // The distinction between the latter two cases is handled by the
-// svt_av1_loop_restoration_save_boundary_lines() function, so here we just need
+// svt_av2_loop_restoration_save_boundary_lines() function, so here we just need
 // to decide if we're overwriting the above/below boundary pixels or not.
 static void get_stripe_boundary_info(const RestorationTileLimits* limits, const Av1PixelRect* tile_rect, int32_t ss_y,
                                      int32_t* copy_above, int32_t* copy_below) {
@@ -408,7 +408,7 @@ static void wiener_filter_stripe(const RestorationUnitInfo* rui, int32_t stripe_
         int32_t        w     = AOMMIN(procunit_width, (stripe_width - j + 15) & ~15);
         const uint8_t* src_p = src + j;
         uint8_t*       dst_p = dst + j; //CHKN  SSE
-        svt_av1_wiener_convolve_add_src(src_p,
+        svt_av2_wiener_convolve_add_src(src_p,
                                         src_stride,
                                         dst_p,
                                         dst_stride,
@@ -883,7 +883,7 @@ static void selfguided_restoration_internal(int32_t* dgd, int32_t width, int32_t
     }
 }
 
-void svt_av1_selfguided_restoration_c(const uint8_t* dgd8, int32_t width, int32_t height, int32_t dgd_stride,
+void svt_av2_selfguided_restoration_c(const uint8_t* dgd8, int32_t width, int32_t height, int32_t dgd_stride,
                                       int32_t* flt0, int32_t* flt1, int32_t flt_stride, int32_t sgr_params_idx,
                                       int32_t bit_depth, int32_t highbd) {
     int32_t       dgd32_[RESTORATION_PROC_UNIT_PELS];
@@ -928,7 +928,7 @@ void svt_apply_selfguided_restoration_c(const uint8_t* dat8, int32_t width, int3
     int32_t* flt1 = flt0 + RESTORATION_UNITPELS_MAX;
     assert(width * height <= RESTORATION_UNITPELS_MAX);
 
-    svt_av1_selfguided_restoration_c(dat8, width, height, stride, flt0, flt1, width, eps, bit_depth, highbd);
+    svt_av2_selfguided_restoration_c(dat8, width, height, stride, flt0, flt1, width, eps, bit_depth, highbd);
     const SgrParamsType* const params = &svt_aom_eb_sgr_params[eps];
     int32_t                    xq[2];
     svt_decode_xq(xqd, xq, params);
@@ -942,7 +942,7 @@ void svt_apply_selfguided_restoration_c(const uint8_t* dat8, int32_t width, int3
             const int32_t  u     = (int32_t)pre_u << SGRPROJ_RST_BITS;
             int32_t        v     = u << SGRPROJ_PRJ_BITS;
             // If params->r == 0 then we skipped the filtering in
-            // svt_av1_selfguided_restoration_c, i.e. flt[k] == u
+            // svt_av2_selfguided_restoration_c, i.e. flt[k] == u
             if (params->r[0] > 0) {
                 v += xq[0] * (flt0[k] - u);
             }
@@ -994,7 +994,7 @@ static void wiener_filter_stripe_highbd(const RestorationUnitInfo* rui, int32_t 
         int32_t        w      = AOMMIN(procunit_width, (stripe_width - j + 15) & ~15);
         const uint8_t* src8_p = src8 + j;
         uint8_t*       dst8_p = dst8 + j;
-        svt_av1_highbd_wiener_convolve_add_src(src8_p,
+        svt_av2_highbd_wiener_convolve_add_src(src8_p,
                                                src_stride,
                                                dst8_p,
                                                dst_stride, //CHKN  SSE
@@ -1037,7 +1037,7 @@ static const StripeFilterFun stripe_filters[NUM_STRIPE_FILTERS] = {
     wiener_filter_stripe, sgrproj_filter_stripe, wiener_filter_stripe_highbd, sgrproj_filter_stripe_highbd};
 
 // Filter one restoration unit
-void svt_av1_loop_restoration_filter_unit(uint8_t need_bounadaries, const RestorationTileLimits* limits,
+void svt_av2_loop_restoration_filter_unit(uint8_t need_bounadaries, const RestorationTileLimits* limits,
                                           const RestorationUnitInfo* rui, const RestorationStripeBoundaries* rsb,
                                           RestorationLineBuffers* rlbs, const Av1PixelRect* tile_rect,
                                           int32_t tile_stripe0, int32_t ss_x, int32_t ss_y, int32_t highbd,
@@ -1132,7 +1132,7 @@ static void filter_frame_on_unit(const RestorationTileLimits* limits, const Av1P
     FilterFrameCtxt*       ctxt = (FilterFrameCtxt*)priv;
     const RestorationInfo* rsi  = ctxt->rsi;
 
-    svt_av1_loop_restoration_filter_unit(1,
+    svt_av2_loop_restoration_filter_unit(1,
                                          limits,
                                          &rsi->unit_info[rest_unit_idx],
                                          &rsi->boundaries,
@@ -1151,7 +1151,7 @@ static void filter_frame_on_unit(const RestorationTileLimits* limits, const Av1P
                                          rsi->optimized_lr);
 }
 
-void svt_av1_loop_restoration_filter_frame(int32_t* rst_tmpbuf, Yv12BufferConfig* frame, Av1Common* cm,
+void svt_av2_loop_restoration_filter_frame(int32_t* rst_tmpbuf, Yv12BufferConfig* frame, Av1Common* cm,
                                            int32_t optimized_lr) {
     // assert(!cm->all_lossless);
     const int32_t num_planes = 3; // av1_num_planes(cm);
@@ -1407,7 +1407,7 @@ void svt_aom_foreach_rest_unit_in_frame_seg(Av1Common* cm, int32_t plane, RestTi
                                   segment_index);
 }
 
-int32_t svt_av1_loop_restoration_corners_in_sb(Av1Common* cm, SeqHeader* seq_header_p, int32_t plane, int32_t mi_row,
+int32_t svt_av2_loop_restoration_corners_in_sb(Av1Common* cm, SeqHeader* seq_header_p, int32_t plane, int32_t mi_row,
                                                int32_t mi_col, BlockSize bsize, int32_t* rcol0, int32_t* rcol1,
                                                int32_t* rrow0, int32_t* rrow1, int32_t* tile_tl_idx) {
     assert(rcol0 && rcol1 && rrow0 && rrow1);
@@ -1534,7 +1534,7 @@ void svt_aom_save_deblock_boundary_lines(uint8_t* src_buf, int32_t src_stride, i
         upscaled_width = (cm->frm_size.superres_upscaled_width + sx) >> sx;
         line_bytes     = upscaled_width << use_highbd;
 
-        svt_av1_upscale_normative_rows(cm,
+        svt_av2_upscale_normative_rows(cm,
                                        (src_rows),
                                        src_stride >> use_highbd,
                                        (bdry_rows),
@@ -1664,7 +1664,7 @@ void svt_aom_save_tile_row_boundary_lines(uint8_t* src, int32_t src_stride, int3
 // For each RESTORATION_PROC_UNIT_SIZE pixel high stripe, save 4 scan
 // lines to be used as boundary in the loop restoration process. The
 // lines are saved in rst_internal.stripe_boundary_lines
-void svt_av1_loop_restoration_save_boundary_lines(const Yv12BufferConfig* frame, Av1Common* cm, int32_t after_cdef) {
+void svt_av2_loop_restoration_save_boundary_lines(const Yv12BufferConfig* frame, Av1Common* cm, int32_t after_cdef) {
     const int32_t num_planes = 3; // av1_num_planes(cm);
     const int32_t use_highbd = cm->use_highbitdepth;
 
@@ -1682,11 +1682,11 @@ void svt_av1_loop_restoration_save_boundary_lines(const Yv12BufferConfig* frame,
 }
 
 // Assumes cm->rst_info[p].restoration_unit_size is already initialized
-EbErrorType svt_av1_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm) {
+EbErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm) {
     EbErrorType   return_error = EB_ErrorNone;
     const int32_t num_planes   = 3; // av1_num_planes(cm);
     for (int32_t p = 0; p < num_planes; ++p) {
-        return_error = svt_av1_alloc_restoration_struct(cm, &pcs->rst_info[p], p > 0);
+        return_error = svt_av2_alloc_restoration_struct(cm, &pcs->rst_info[p], p > 0);
     }
 
     // For striped loop restoration, we divide each row of tiles into "stripes",
@@ -1698,7 +1698,7 @@ EbErrorType svt_av1_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common*
     int32_t num_stripes = 0;
     for (int32_t i = 0; i < 1 /*cm->tile_rows*/; ++i) {
         //TileInfo tile_info;
-        //svt_av1_tile_set_row(&tile_info, cm, i);
+        //svt_av2_tile_set_row(&tile_info, cm, i);
 
         const int32_t mi_h         = cm->mi_rows; // tile_info.mi_row_end - tile_info.mi_row_start;
         const int32_t ext_h        = RESTORATION_UNIT_OFFSET + (mi_h << MI_SIZE_LOG2);

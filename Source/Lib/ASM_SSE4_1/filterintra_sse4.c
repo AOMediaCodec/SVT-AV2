@@ -21,7 +21,7 @@ static INLINE __m128i xx_load_128(const void* a) {
     return _mm_loadu_si128((const __m128i*)a);
 }
 
-void svt_av1_filter_intra_predictor_sse4_1(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above,
+void svt_av2_filter_intra_predictor_sse4_1(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above,
                                            const uint8_t* left, int mode) {
     int       r, c;
     uint8_t   buffer[33][33];

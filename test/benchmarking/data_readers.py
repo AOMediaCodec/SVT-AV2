@@ -92,7 +92,7 @@ class DataReaders:
         Parse encoder and speed from encoder path part using codec settings.
 
         Args:
-            encoder_part: First part of path (e.g., "svtav1_enc_speed7")
+            encoder_part: First part of path (e.g., "svtav2_enc_speed7")
             codec_settings: Configuration settings for a specific codec type
 
         Returns:
@@ -164,7 +164,7 @@ class DataReaders:
         Parse directory path to extract encoder, speed, quality, and threads using config.
 
         Args:
-            rel_path: Relative path from qm_dir (e.g., "svtav1_enc_speed7/qp31_t1")
+            rel_path: Relative path from qm_dir (e.g., "svtav2_enc_speed7/qp31_t1")
 
         Returns:
             Tuple of (encoder, speed, quality, threads) or (None, 0, None, None) if parsing fails

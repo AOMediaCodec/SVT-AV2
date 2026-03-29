@@ -19,20 +19,20 @@
 
 #define AV1_K_MEANS_RENAME(func, dim) func##_dim##dim##_c
 
-void AV1_K_MEANS_RENAME(svt_av1_calc_indices, 1)(const int* data, const int* centroids, uint8_t* indices, int n, int k);
-void AV1_K_MEANS_RENAME(svt_av1_calc_indices, 2)(const int* data, const int* centroids, uint8_t* indices, int n, int k);
-void AV1_K_MEANS_RENAME(svt_av1_k_means, 1)(const int* data, int* centroids, uint8_t* indices, int n, int k,
+void AV1_K_MEANS_RENAME(svt_av2_calc_indices, 1)(const int* data, const int* centroids, uint8_t* indices, int n, int k);
+void AV1_K_MEANS_RENAME(svt_av2_calc_indices, 2)(const int* data, const int* centroids, uint8_t* indices, int n, int k);
+void AV1_K_MEANS_RENAME(svt_av2_k_means, 1)(const int* data, int* centroids, uint8_t* indices, int n, int k,
                                             int max_itr);
-void AV1_K_MEANS_RENAME(svt_av1_k_means, 2)(const int* data, int* centroids, uint8_t* indices, int n, int k,
+void AV1_K_MEANS_RENAME(svt_av2_k_means, 2)(const int* data, int* centroids, uint8_t* indices, int n, int k,
                                             int max_itr);
 
 // Given 'n' 'data' points and 'k' 'centroids' each of dimension 'dim',
 // calculate the centroid 'indices' for the data points.
 static inline void av1_calc_indices(const int* data, const int* centroids, uint8_t* indices, int n, int k, int dim) {
     if (dim == 1) {
-        svt_av1_calc_indices_dim1(data, centroids, indices, n, k);
+        svt_av2_calc_indices_dim1(data, centroids, indices, n, k);
     } else if (dim == 2) {
-        svt_av1_calc_indices_dim2(data, centroids, indices, n, k);
+        svt_av2_calc_indices_dim2(data, centroids, indices, n, k);
     } else {
         assert(0 && "Untemplated k means dimension");
     }
@@ -44,9 +44,9 @@ static inline void av1_calc_indices(const int* data, const int* centroids, uint8
 // Note: the output centroids are rounded off to nearest integers.
 static inline void av1_k_means(const int* data, int* centroids, uint8_t* indices, int n, int k, int dim, int max_itr) {
     if (dim == 1) {
-        svt_av1_k_means_dim1(data, centroids, indices, n, k, max_itr);
+        svt_av2_k_means_dim1(data, centroids, indices, n, k, max_itr);
     } else if (dim == 2) {
-        svt_av1_k_means_dim2(data, centroids, indices, n, k, max_itr);
+        svt_av2_k_means_dim2(data, centroids, indices, n, k, max_itr);
     } else {
         assert(0 && "Untemplated k means dimension");
     }
@@ -108,7 +108,7 @@ static int delta_encode_cost(const int* colors, int num, int bit_depth, int min_
     return bits_cost;
 }
 
-int svt_av1_index_color_cache(const uint16_t* color_cache, int n_cache, const uint16_t* colors, int n_colors,
+int svt_av2_index_color_cache(const uint16_t* color_cache, int n_cache, const uint16_t* colors, int n_colors,
                               uint8_t* cache_color_found, int* out_cache_colors) {
     if (n_cache <= 0) {
         for (int i = 0; i < n_colors; ++i) {
@@ -151,12 +151,12 @@ int svt_av1_index_color_cache(const uint16_t* color_cache, int n_cache, const ui
     return j;
 }
 
-int svt_av1_palette_color_cost_y(const PaletteModeInfo* const pmi, uint16_t* color_cache, const int palette_size,
+int svt_av2_palette_color_cost_y(const PaletteModeInfo* const pmi, uint16_t* color_cache, const int palette_size,
                                  int n_cache, int bit_depth) {
     const int n = palette_size;
     int       out_cache_colors[PALETTE_MAX_SIZE];
     uint8_t   cache_color_found[2 * PALETTE_MAX_SIZE];
-    const int n_out_cache = svt_av1_index_color_cache(
+    const int n_out_cache = svt_av2_index_color_cache(
         color_cache, n_cache, pmi->palette_colors, n, cache_color_found, out_cache_colors);
     const int total_bits = n_cache + delta_encode_cost(out_cache_colors, n_out_cache, bit_depth, 1);
     return av1_cost_literal(total_bits);
@@ -349,8 +349,8 @@ static void palette_rd_y(PaletteInfo* palette_info, uint8_t* palette_size_array,
     extend_palette_color_map(color_map, cols, rows, block_width, block_height);
 }
 
-int svt_av1_count_colors(const uint8_t* src, int stride, int rows, int cols, int* val_count);
-int svt_av1_count_colors_highbd(uint16_t* src, int stride, int rows, int cols, int bit_depth, int* val_count);
+int svt_av2_count_colors(const uint8_t* src, int stride, int rows, int cols, int* val_count);
+int svt_av2_count_colors_highbd(uint16_t* src, int stride, int rows, int cols, int bit_depth, int* val_count);
 
 static void cache_based_centroid_refinement(int* data, int rows, int cols, int n, int* centroids,
                                             uint8_t* color_idx_map, uint16_t* color_cache, int n_cache) {
@@ -431,9 +431,9 @@ void search_palette_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, Palet
     unsigned bit_depth = pcs->ppcs->scs->encoder_bit_depth;
 
     if (is16bit) {
-        colors = svt_av1_count_colors_highbd((uint16_t*)src, src_stride, rows, cols, bit_depth, count_buf);
+        colors = svt_av2_count_colors_highbd((uint16_t*)src, src_stride, rows, cols, bit_depth, count_buf);
     } else {
-        colors = svt_av1_count_colors(src, src_stride, rows, cols, count_buf);
+        colors = svt_av2_count_colors(src, src_stride, rows, cols, count_buf);
     }
 
     if (colors <= 1 || colors > 64) {
@@ -904,7 +904,7 @@ static int cost_and_tokenize_map(Av1ColorMapParam* param, TOKENEXTRA** t, int pl
 }
 #endif
 
-void svt_av1_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
+void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
                                 BlockSize bsize, TxSize tx_size, COLOR_MAP_TYPE type, int allow_update_cdf) {
     assert(plane == 0 || plane == 1);
     Av1ColorMapParam color_map_params;
@@ -923,7 +923,7 @@ void svt_av1_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_p
 #endif
 }
 
-int svt_av1_cost_color_map(ModeDecisionCandidate* cand, MdRateEstimationContext* rate_table, BlkStruct* blk_ptr,
+int svt_av2_cost_color_map(ModeDecisionCandidate* cand, MdRateEstimationContext* rate_table, BlkStruct* blk_ptr,
                            int plane, BlockSize bsize, COLOR_MAP_TYPE type) {
     assert(plane == 0 || plane == 1);
     Av1ColorMapParam color_map_params;

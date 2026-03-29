@@ -20,7 +20,7 @@
 #include <ctype.h>
 #include <sys/stat.h>
 
-#include "EbSvtAv1Metadata.h"
+#include "EbSvtAv2Metadata.h"
 #include "app_config.h"
 #include "app_context.h"
 #include "app_input_y4m.h"
@@ -143,7 +143,7 @@
 #define INPUT_DEPTH_TOKEN "--input-depth"
 #define KEYINT_TOKEN "--keyint"
 #define LOOKAHEAD_NEW_TOKEN "--lookahead"
-#define SVTAV1_PARAMS "--svtav1-params"
+#define SVTAV2_PARAMS "--svtav2-params"
 
 #define STAT_REPORT_NEW_TOKEN "--enable-stat-report"
 #define ENABLE_RESTORATION_TOKEN "--enable-restoration"
@@ -521,7 +521,7 @@ static EbErrorType set_cfg_force_key_frames(EbConfig* cfg, const char* token, co
     free(cfg->forced_keyframes.specifiers);
     free(cfg->forced_keyframes.frames);
     cfg->forced_keyframes = fkf;
-    svt_av1_enc_parse_parameter(&cfg->config, "enable-force-key-frames", "true");
+    svt_av2_enc_parse_parameter(&cfg->config, "enable-force-key-frames", "true");
     return EB_ErrorNone;
 err:
     fputs("Error parsing forced key frames list\n", stderr);
@@ -610,7 +610,7 @@ static struct ParseOpt split_colon_keyequalval_pairs(const char** p) {
     return opt;
 }
 
-static EbErrorType parse_svtav1_params(EbConfig* cfg, const char* token, const char* value) {
+static EbErrorType parse_svtav2_params(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     const char* p   = value;
     EbErrorType err = EB_ErrorNone;
@@ -619,7 +619,7 @@ static EbErrorType parse_svtav1_params(EbConfig* cfg, const char* token, const c
         if (!opt.key || !opt.val) {
             continue;
         }
-        err = (EbErrorType)(err | svt_av1_enc_parse_parameter(&cfg->config, opt.key, opt.val));
+        err = (EbErrorType)(err | svt_av2_enc_parse_parameter(&cfg->config, opt.key, opt.val));
         if (err != EB_ErrorNone) {
             fprintf(stderr, "Warning: failed to set parameter '%s' with key '%s'\n", opt.key, opt.val);
         }
@@ -663,7 +663,7 @@ static EbErrorType set_cfg_generic_token(EbConfig* cfg, const char* token, const
     if (!strncmp(token, "-", 1)) {
         token += 1;
     }
-    return validate_error(svt_av1_enc_parse_parameter(&cfg->config, token, value), token, value);
+    return validate_error(svt_av2_enc_parse_parameter(&cfg->config, token, value), token, value);
 }
 
 /**********************************
@@ -712,7 +712,7 @@ ConfigDescription config_entry_options[] = {
      "Encoder preset, presets < 0 are for debugging. Higher presets means faster encodes, but with "
      "a quality tradeoff, default is 8 [-1-13]"},
 
-    {SVTAV1_PARAMS, "colon separated list of key=value pairs of parameters with keys based on config file options"},
+    {SVTAV2_PARAMS, "colon separated list of key=value pairs of parameters with keys based on config file options"},
 
     {NULL, NULL}};
 
@@ -813,7 +813,7 @@ ConfigDescription config_entry_rc[] = {
     {CHROMA_V_DC_QINDEX_OFFSET_TOKEN, "Chroma V DC Qindex Offset"},
     {CHROMA_V_AC_QINDEX_OFFSET_TOKEN, "Chroma V AC Qindex Offset"},
     {LAMBDA_SCALE_FACTORS_TOKEN,
-     "list of scale factor for lambda values used for different frame types defined by SvtAv1FrameUpdateType, separated by `,` \
+     "list of scale factor for lambda values used for different frame types defined by SvtAv2FrameUpdateType, separated by `,` \
       with each scale factor as integer. \
       value divided by 128 is the actual scale factor in float, default is `128,128,..,128`"},
     {UNDER_SHOOT_PCT_TOKEN,
@@ -859,7 +859,7 @@ ConfigDescription config_entry_2p[] = {
     {PASS_TOKEN,
      "Multi-pass selection, pass 2 is only available for VBR, default is 0 [0: single pass encode, "
      "1: first pass, 2: second pass]"},
-    {TWO_PASS_STATS_TOKEN, "Filename for multi-pass encoding, default is \"svtav1_2pass.log\""},
+    {TWO_PASS_STATS_TOKEN, "Filename for multi-pass encoding, default is \"svtav2_2pass.log\""},
     {PASSES_TOKEN,
      "Number of encoding passes, default is preset dependent but generally 1 [1: one pass encode, "
      "2: multi-pass encode]"},
@@ -1030,7 +1030,7 @@ ConfigEntry config_entry[] = {
     {PROGRESS_TOKEN, "Progress", set_progress},
     {NO_PROGRESS_TOKEN, "NoProgress", set_no_progress},
     {PRESET_TOKEN, "EncoderMode", set_cfg_generic_token},
-    {SVTAV1_PARAMS, "SvtAv1Params", parse_svtav1_params},
+    {SVTAV2_PARAMS, "SvtAv2Params", parse_svtav2_params},
 
     // Encoder Global Options
     //   Picture Dimensions
@@ -1325,13 +1325,13 @@ EbErrorType enc_channel_ctor(EncChannel* c) {
     c->exit_cond_recon  = APP_ExitConditionError;
     c->exit_cond_input  = APP_ExitConditionError;
     c->active           = false;
-    return svt_av1_enc_init_handle(&c->app_cfg->svt_encoder_handle, &c->app_cfg->config);
+    return svt_av2_enc_init_handle(&c->app_cfg->svt_encoder_handle, &c->app_cfg->config);
 }
 
 void enc_channel_dctor(EncChannel* c) {
     EbConfig* ctx = c->app_cfg;
     if (ctx && ctx->svt_encoder_handle) {
-        svt_av1_enc_deinit(ctx->svt_encoder_handle);
+        svt_av2_enc_deinit(ctx->svt_encoder_handle);
         de_init_encoder(ctx);
     }
     svt_config_dtor(c->app_cfg);
@@ -1491,7 +1491,7 @@ static EbErrorType read_config_file(EbConfig* app_cfg, const char* config_path) 
 
 /* get config->rc_stats_buffer from config->input_stat_file */
 bool load_twopass_stats_in(EbConfig* cfg) {
-    EbSvtAv1EncConfiguration* config = &cfg->config;
+    EbSvtAv2EncConfiguration* config = &cfg->config;
 #ifdef _WIN32
     int          fd = _fileno(cfg->input_stat_file);
     struct _stat file_stat;
@@ -1518,10 +1518,10 @@ bool load_twopass_stats_in(EbConfig* cfg) {
     return config->rc_stats_buffer.buf != NULL;
 }
 
-EbErrorType handle_stats_file(EbConfig* app_cfg, EncPass enc_pass, const SvtAv1FixedBuf* rc_stats_buffer) {
+EbErrorType handle_stats_file(EbConfig* app_cfg, EncPass enc_pass, const SvtAv2FixedBuf* rc_stats_buffer) {
     switch (enc_pass) {
     case ENC_SINGLE_PASS: {
-        const char* stats = app_cfg->stats ? app_cfg->stats : "svtav1_2pass.log";
+        const char* stats = app_cfg->stats ? app_cfg->stats : "svtav2_2pass.log";
         if (app_cfg->config.pass == 1) {
             if (!fopen_and_lock(&app_cfg->output_stat_file, stats, true)) {
                 fprintf(app_cfg->error_log_file, "Error: can't open stats file %s for write \n", stats);
@@ -1734,7 +1734,7 @@ int get_version(int argc, char* const argv[]) {
     if (find_token(argc, argv, VERSION_TOKEN, NULL)) {
         return 0;
     }
-    printf("SVT-AV1 %s (" BUILD_TYPE_STRING ")\n", svt_av1_get_version());
+    printf("SVT-AV2 %s (" BUILD_TYPE_STRING ")\n", svt_av2_get_version());
     return 1;
 #undef BUILD_TYPE_STRING
 }
@@ -1746,17 +1746,17 @@ uint32_t get_help(int32_t argc, char* const argv[]) {
     }
 
     printf(
-        "Usage: SvtAv1EncApp <options> <-b dst_filename> -i src_filename\n"
+        "Usage: SvtAv2EncApp <options> <-b dst_filename> -i src_filename\n"
         "\n"
         "Examples:\n"
         "Multi-pass encode (VBR):\n"
-        "    SvtAv1EncApp <--stats svtav1_2pass.log> --passes 2 --rc 1 --tbr 1000 -b dst_filename "
+        "    SvtAv2EncApp <--stats svtav2_2pass.log> --passes 2 --rc 1 --tbr 1000 -b dst_filename "
         "-i src_filename\n"
         "Multi-pass encode (CRF):\n"
-        "    SvtAv1EncApp <--stats svtav1_2pass.log> --passes 2 --rc 0 --crf 43 -b dst_filename -i "
+        "    SvtAv2EncApp <--stats svtav2_2pass.log> --passes 2 --rc 0 --crf 43 -b dst_filename -i "
         "src_filename\n"
         "Single-pass encode (VBR):\n"
-        "    SvtAv1EncApp --passes 1 --rc 1 --tbr 1000 -b dst_filename -i src_filename\n");
+        "    SvtAv2EncApp --passes 1 --rc 1 --tbr 1000 -b dst_filename -i src_filename\n");
     print_options("Options", config_entry_options);
     print_options("Encoder Global Options", config_entry_global_options);
     print_options("Rate Control Options", config_entry_rc);
@@ -1775,7 +1775,7 @@ uint32_t get_color_help(int32_t argc, char* const argv[]) {
         return 0;
     }
 
-    printf("This command line flag reproduces information provided by Appendix A.2 of the SVT-AV1 User Guide.\n\n");
+    printf("This command line flag reproduces information provided by Appendix A.2 of the SVT-AV2 User Guide.\n\n");
 
 #if defined(_WIN64) || defined(_MSC_VER) || defined(_WIN32)
     printf(
@@ -2014,10 +2014,10 @@ uint32_t get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_P
         const bool               is_keyint  = find_token(argc, argv, KEYINT_TOKEN, NULL) == 0;
         const int                max_keyint = 2 * ((1 << 30) - 1);
         int                      ip         = -1;
-        EbSvtAv1EncConfiguration c;
+        EbSvtAv2EncConfiguration c;
         c.multiply_keyint = false;
 
-        svt_av1_enc_parse_parameter(&c, is_keyint ? "keyint" : "intra-period", config_string);
+        svt_av2_enc_parse_parameter(&c, is_keyint ? "keyint" : "intra-period", config_string);
         // temporarily set intraperiod to the max if we are using seconds based keyint
         // we don't know the fps at this point, so we can't get the actual keyint at this point
         ip = c.multiply_keyint && c.intra_period_length > 0 ? max_keyint : c.intra_period_length;

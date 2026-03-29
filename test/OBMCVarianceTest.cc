@@ -30,7 +30,7 @@
 #include "enc_inter_prediction.h"
 
 using std::tuple;
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 
 namespace {
 #if CONFIG_ENABLE_OBMC
@@ -353,15 +353,15 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, CalcTargetWeightedPredTestAbove,
     ::testing::Combine(
         ::testing::ValuesIn(overlap_tab),
-        ::testing::Values(svt_av1_calc_target_weighted_pred_above_c),
-        ::testing::Values(svt_av1_calc_target_weighted_pred_above_avx2)));
+        ::testing::Values(svt_av2_calc_target_weighted_pred_above_c),
+        ::testing::Values(svt_av2_calc_target_weighted_pred_above_avx2)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, CalcTargetWeightedPredTestLeft,
     ::testing::Combine(
         ::testing::ValuesIn(overlap_tab),
-        ::testing::Values(svt_av1_calc_target_weighted_pred_left_c),
-        ::testing::Values(svt_av1_calc_target_weighted_pred_left_avx2)));
+        ::testing::Values(svt_av2_calc_target_weighted_pred_left_c),
+        ::testing::Values(svt_av2_calc_target_weighted_pred_left_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
@@ -369,8 +369,8 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, CalcTargetWeightedPredTestLeft,
     ::testing::Combine(
         ::testing::ValuesIn(overlap_tab),
-        ::testing::Values(svt_av1_calc_target_weighted_pred_left_c),
-        ::testing::Values(svt_av1_calc_target_weighted_pred_left_neon)));
+        ::testing::Values(svt_av2_calc_target_weighted_pred_left_c),
+        ::testing::Values(svt_av2_calc_target_weighted_pred_left_neon)));
 #endif  // ARCH_AARCH64
 
 #endif  // CONFIG_ENABLE_OBMC

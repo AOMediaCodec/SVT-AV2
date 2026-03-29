@@ -167,7 +167,7 @@ static int get_down2_steps(int in_length, int out_length) {
     return steps;
 }
 
-void svt_av1_down2_symeven_c(const uint8_t* const input, int length, uint8_t* output) {
+void svt_av2_down2_symeven_c(const uint8_t* const input, int length, uint8_t* output) {
     // Actual filter len = 2 * filter_len_half.
     const int16_t* filter          = svt_aom_av1_down2_symeven_half_filter;
     const int      filter_len_half = sizeof(svt_aom_av1_down2_symeven_half_filter) / 2;
@@ -284,7 +284,7 @@ static const InterpKernel* choose_interp_filter(int in_length, int out_length) {
     }
 }
 
-void svt_av1_interpolate_core_c(const uint8_t* const input, int in_length, uint8_t* output, int out_length,
+void svt_av2_interpolate_core_c(const uint8_t* const input, int in_length, uint8_t* output, int out_length,
                                 const int16_t* interp_filters) {
     const int32_t delta  = (((uint32_t)in_length << RS_SCALE_SUBPEL_BITS) + out_length / 2) / out_length;
     const int32_t offset = in_length > out_length
@@ -360,7 +360,7 @@ void svt_av1_interpolate_core_c(const uint8_t* const input, int in_length, uint8
 static void interpolate(const uint8_t* const input, int in_length, uint8_t* output, int out_length) {
     const InterpKernel* interp_filters = choose_interp_filter(in_length, out_length);
 
-    svt_av1_interpolate_core(input, in_length, output, out_length, &interp_filters[0][0]);
+    svt_av2_interpolate_core(input, in_length, output, out_length, &interp_filters[0][0]);
 }
 
 static void resize_multistep(const uint8_t* const input, int length, uint8_t* output, int olength, uint8_t* otmp) {
@@ -388,7 +388,7 @@ static void resize_multistep(const uint8_t* const input, int length, uint8_t* ou
             if (filteredlength & 1) {
                 down2_symodd(in, filteredlength, out);
             } else {
-                svt_av1_down2_symeven(in, filteredlength, out);
+                svt_av2_down2_symeven(in, filteredlength, out);
             }
             filteredlength = proj_filteredlength;
         }
@@ -419,7 +419,7 @@ static void fill_col_to_arr(uint8_t* img, int stride, int len, uint8_t* arr) {
     }
 }
 
-EbErrorType svt_av1_resize_plane_c(const uint8_t* const input, int height, int width, int in_stride, uint8_t* output,
+EbErrorType svt_av2_resize_plane_c(const uint8_t* const input, int height, int width, int in_stride, uint8_t* output,
                                    int height2, int width2, int out_stride) {
     int      i;
     uint8_t *intbuf, *tmpbuf, *arrbuf, *arrbuf2;
@@ -461,7 +461,7 @@ EbErrorType svt_av1_resize_plane_c(const uint8_t* const input, int height, int w
     return EB_ErrorNone;
 }
 
-EbErrorType svt_av1_resize_plane_horizontal(const uint8_t* const input, int height, int width, int in_stride,
+EbErrorType svt_av2_resize_plane_horizontal(const uint8_t* const input, int height, int width, int in_stride,
                                             uint8_t* output, int height2, int width2, int out_stride) {
     int      i;
     uint8_t* tmpbuf;
@@ -486,7 +486,7 @@ EbErrorType svt_av1_resize_plane_horizontal(const uint8_t* const input, int heig
 }
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av1_highbd_interpolate_core_c(const uint16_t* const input, int in_length, uint16_t* output, int out_length,
+void svt_av2_highbd_interpolate_core_c(const uint16_t* const input, int in_length, uint16_t* output, int out_length,
                                        int bd, const int16_t* interp_filters) {
     const int32_t delta  = (((uint32_t)in_length << RS_SCALE_SUBPEL_BITS) + out_length / 2) / out_length;
     const int32_t offset = in_length > out_length
@@ -562,10 +562,10 @@ void svt_av1_highbd_interpolate_core_c(const uint16_t* const input, int in_lengt
 static void highbd_interpolate(const uint16_t* const input, int in_length, uint16_t* output, int out_length, int bd) {
     const InterpKernel* interp_filters = choose_interp_filter(in_length, out_length);
 
-    svt_av1_highbd_interpolate_core(input, in_length, output, out_length, bd, &interp_filters[0][0]);
+    svt_av2_highbd_interpolate_core(input, in_length, output, out_length, bd, &interp_filters[0][0]);
 }
 
-void svt_av1_highbd_down2_symeven_c(const uint16_t* const input, int length, uint16_t* output, int bd) {
+void svt_av2_highbd_down2_symeven_c(const uint16_t* const input, int length, uint16_t* output, int bd) {
     // Actual filter len = 2 * filter_len_half.
     static const int16_t* filter          = svt_aom_av1_down2_symeven_half_filter;
     const int             filter_len_half = sizeof(svt_aom_av1_down2_symeven_half_filter) / 2;
@@ -692,7 +692,7 @@ static void highbd_resize_multistep(const uint16_t* const input, int length, uin
             if (filteredlength & 1) {
                 highbd_down2_symodd(in, filteredlength, out, bd);
             } else {
-                svt_av1_highbd_down2_symeven(in, filteredlength, out, bd);
+                svt_av2_highbd_down2_symeven(in, filteredlength, out, bd);
             }
             filteredlength = proj_filteredlength;
         }
@@ -722,7 +722,7 @@ static void highbd_fill_arr_to_col(uint16_t* img, int stride, int len, uint16_t*
     }
 }
 
-EbErrorType svt_av1_highbd_resize_plane_c(const uint16_t* const input, int height, int width, int in_stride,
+EbErrorType svt_av2_highbd_resize_plane_c(const uint16_t* const input, int height, int width, int in_stride,
                                           uint16_t* output, int height2, int width2, int out_stride, int bd) {
     int       i;
     uint16_t* intbuf;
@@ -758,7 +758,7 @@ EbErrorType svt_av1_highbd_resize_plane_c(const uint16_t* const input, int heigh
     return EB_ErrorNone;
 }
 
-EbErrorType svt_av1_highbd_resize_plane_horizontal(const uint16_t* const input, int height, int width, int in_stride,
+EbErrorType svt_av2_highbd_resize_plane_horizontal(const uint16_t* const input, int height, int width, int in_stride,
                                                    uint16_t* output, int height2, int width2, int out_stride, int bd) {
     int       i;
     uint16_t* tmpbuf;
@@ -957,8 +957,8 @@ EbErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBuffer
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if (bd > 8) {
             Av1HighbdResizePlane resize_plane_func = (src->height == dst->height)
-                ? svt_av1_highbd_resize_plane_horizontal
-                : svt_av1_highbd_resize_plane;
+                ? svt_av2_highbd_resize_plane_horizontal
+                : svt_av2_highbd_resize_plane;
             switch (plane) {
             case 0:
                 if ((buffer_enable_mask & PICTURE_BUFFER_DESC_Y_FLAG) && src_buffer_highbd_start[0] &&
@@ -1008,8 +1008,8 @@ EbErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBuffer
         } else
 #endif
         {
-            Av1ResizePlane resize_plane_func = (src->height == dst->height) ? svt_av1_resize_plane_horizontal
-                                                                            : svt_av1_resize_plane;
+            Av1ResizePlane resize_plane_func = (src->height == dst->height) ? svt_av2_resize_plane_horizontal
+                                                                            : svt_av2_resize_plane;
             switch (plane) {
             case 0:
                 if ((buffer_enable_mask & PICTURE_BUFFER_DESC_Y_FLAG) && src->y_buffer && dst->y_buffer) {
@@ -1173,7 +1173,7 @@ static void analyze_hor_freq(PictureParentControlSet* pcs, double* energy) {
                     src16[ii * 16 + jj] = in[(i + ii) * input_pic->y_stride + (j + jj)];
                 }
             }
-            svt_av1_fwd_txfm2d_16x4(src16, coeff, 16, H_DCT, EB_EIGHT_BIT);
+            svt_av2_fwd_txfm2d_16x4(src16, coeff, 16, H_DCT, EB_EIGHT_BIT);
             for (int k = 1; k < 16; ++k) {
                 const uint64_t this_energy = ((int64_t)coeff[k] * coeff[k]) + ((int64_t)coeff[k + 16] * coeff[k + 16]) +
                     ((int64_t)coeff[k + 32] * coeff[k + 32]) + ((int64_t)coeff[k + 48] * coeff[k + 48]);
@@ -1206,9 +1206,9 @@ static void analyze_hor_freq(PictureParentControlSet* pcs, double* energy) {
 static double get_energy_by_q2_thresh(const RATE_CONTROL* rc, int frame_update_type) {
     // TODO(now): Return keyframe thresh * factor based on frame type / pyramid
     // level.
-    if (frame_update_type == SVT_AV1_ARF_UPDATE) {
+    if (frame_update_type == SVT_AV2_ARF_UPDATE) {
         return SUPERRES_ENERGY_BY_Q2_THRESH_ARFFRAME;
-    } else if (frame_update_type == SVT_AV1_KF_UPDATE) {
+    } else if (frame_update_type == SVT_AV2_KF_UPDATE) {
         if (rc->frames_to_key <= 1) {
             return SUPERRES_ENERGY_BY_Q2_THRESH_KEYFRAME_SOLO;
         } else {
@@ -1221,7 +1221,7 @@ static double get_energy_by_q2_thresh(const RATE_CONTROL* rc, int frame_update_t
 }
 
 static int av1_superres_in_recode_allowed(SequenceControlSet* scs) {
-    const EbSvtAv1EncConfiguration* const static_config = &scs->static_config;
+    const EbSvtAv2EncConfiguration* const static_config = &scs->static_config;
     // Empirically found to not be beneficial for image coding.
     return static_config->superres_mode == SUPERRES_AUTO &&
         static_config->superres_auto_search_type != SUPERRES_AUTO_SOLO /* &&
@@ -1230,7 +1230,7 @@ static int av1_superres_in_recode_allowed(SequenceControlSet* scs) {
 }
 
 static uint8_t get_superres_denom_from_qindex_energy(int qindex, double* energy, double threshq, double threshp) {
-    const double q      = svt_av1_convert_qindex_to_q(qindex, EB_EIGHT_BIT);
+    const double q      = svt_av2_convert_qindex_to_q(qindex, EB_EIGHT_BIT);
     const double tq     = threshq * q * q;
     const double tp     = threshp * energy[1];
     const double thresh = AOMMIN(tq, tp);
@@ -1248,19 +1248,19 @@ int32_t svt_aom_get_frame_update_type(SequenceControlSet* scs, PictureParentCont
     //   1. It is valid only in 2nd pass of 2-pass encoding or lap_rc is true. E.g. It's invalid in 1-pass CQP mode.
     //   2. It is set in RC process, so can't use it in processes before RC.
     if (pcs->frm_hdr.frame_type == KEY_FRAME) {
-        return SVT_AV1_KF_UPDATE;
+        return SVT_AV2_KF_UPDATE;
     }
 
     if (scs->max_temporal_layers > 0) {
         if (pcs->temporal_layer_index == 0) {
-            return SVT_AV1_ARF_UPDATE;
+            return SVT_AV2_ARF_UPDATE;
         } else if (pcs->temporal_layer_index == pcs->hierarchical_levels) {
-            return SVT_AV1_LF_UPDATE;
+            return SVT_AV2_LF_UPDATE;
         } else {
-            return SVT_AV1_INTNL_ARF_UPDATE;
+            return SVT_AV2_INTNL_ARF_UPDATE;
         }
     } else {
-        return SVT_AV1_LF_UPDATE;
+        return SVT_AV2_LF_UPDATE;
     }
 }
 
@@ -1268,13 +1268,13 @@ static uint8_t get_superres_denom_for_qindex(SequenceControlSet* scs, PicturePar
                                              int sr_kf, int sr_arf) {
     // Use superres for Key-frames and Alt-ref frames only.
     int32_t update_type = svt_aom_get_frame_update_type(scs, pcs);
-    if (update_type != SVT_AV1_KF_UPDATE && update_type != SVT_AV1_ARF_UPDATE) {
+    if (update_type != SVT_AV2_KF_UPDATE && update_type != SVT_AV2_ARF_UPDATE) {
         return SCALE_NUMERATOR;
     }
-    if (update_type == SVT_AV1_KF_UPDATE && !sr_kf) {
+    if (update_type == SVT_AV2_KF_UPDATE && !sr_kf) {
         return SCALE_NUMERATOR;
     }
-    if (update_type == SVT_AV1_ARF_UPDATE && !sr_arf) {
+    if (update_type == SVT_AV2_ARF_UPDATE && !sr_arf) {
         return SCALE_NUMERATOR;
     }
 
@@ -1391,7 +1391,7 @@ static void calc_superres_params(superres_params_type* spr_params, SequenceContr
             } else { // SUPERRES_AUTO_ALL
                 assert(sr_search_type == SUPERRES_AUTO_ALL);
                 int32_t update_type = svt_aom_get_frame_update_type(scs, pcs);
-                if (update_type == SVT_AV1_KF_UPDATE || update_type == SVT_AV1_ARF_UPDATE) {
+                if (update_type == SVT_AV2_KF_UPDATE || update_type == SVT_AV2_ARF_UPDATE) {
                     for (int i = 0; i < NUM_SR_SCALES + 1; i++) {
                         if (i < SCALE_NUMERATOR) {
                             pcs->superres_denom_array[i] = SCALE_NUMERATOR + 1 + i;
@@ -1871,7 +1871,7 @@ static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const 
     // Choose an arbitrary random number
     static unsigned int seed = 56789;
 
-    const EbSvtAv1EncConfiguration* cfg       = &scs->static_config;
+    const EbSvtAv2EncConfiguration* cfg       = &scs->static_config;
     uint8_t                         new_denom = SCALE_NUMERATOR;
 
     // if (reduced_still_picture_hdr) return SCALE_NUMERATOR; // TODO: reduced_still_picture_hdr not supported

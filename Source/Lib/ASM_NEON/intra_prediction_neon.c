@@ -269,7 +269,7 @@ static inline void dr_prediction_z1_64xH_neon(int H, uint8_t* dst, ptrdiff_t str
 }
 
 // Directional prediction, zone 1: 0 < angle < 90
-void svt_av1_dr_prediction_z1_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
+void svt_av2_dr_prediction_z1_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t dx, int32_t dy) {
     (void)left;
     (void)dy;
@@ -624,7 +624,7 @@ static inline void dr_prediction_z2_WxH_neon(int W, int H, uint8_t* dst, ptrdiff
 }
 
 // Directional prediction, zone 2: 90 < angle < 180
-void svt_av1_dr_prediction_z2_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
+void svt_av2_dr_prediction_z2_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_above, int32_t upsample_left, int32_t dx,
                                    int32_t dy) {
     assert(dx > 0);
@@ -1222,7 +1222,7 @@ static inline void dr_prediction_z3_64x16_neon(uint8_t* dst, ptrdiff_t stride, c
     }
 }
 
-void svt_av1_dr_prediction_z3_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
+void svt_av2_dr_prediction_z3_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, int32_t bh, const uint8_t* above,
                                    const uint8_t* left, int32_t upsample_left, int32_t dx, int32_t dy) {
     (void)above;
     (void)dx;
@@ -1397,7 +1397,7 @@ static inline uint8x8_t filter_intra_predictor(uint8x8_t s0, uint8x8_t s1, uint8
     return vqrshrun_n_s16(vreinterpretq_s16_u16(acc), FILTER_INTRA_SCALE_BITS);
 }
 
-void svt_av1_filter_intra_predictor_neon(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above,
+void svt_av2_filter_intra_predictor_neon(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above,
                                          const uint8_t* left, int mode) {
     const int width  = tx_size_wide[tx_size];
     const int height = tx_size_high[tx_size];
@@ -3099,7 +3099,7 @@ PAETH_NXM_WIDE(16, 64)
 PAETH_NXM_WIDE(32, 8)
 PAETH_NXM_WIDE(64, 16)
 
-void svt_av1_filter_intra_edge_neon(uint8_t* p, int sz, int strength) {
+void svt_av2_filter_intra_edge_neon(uint8_t* p, int sz, int strength) {
     if (!strength) {
         return;
     }
@@ -3245,7 +3245,7 @@ void svt_av1_filter_intra_edge_neon(uint8_t* p, int sz, int strength) {
     }
 }
 
-void svt_av1_upsample_intra_edge_neon(uint8_t* p, int sz) {
+void svt_av2_upsample_intra_edge_neon(uint8_t* p, int sz) {
     if (!sz) {
         return;
     }

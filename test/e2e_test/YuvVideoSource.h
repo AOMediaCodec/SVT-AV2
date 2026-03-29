@@ -21,7 +21,7 @@
 #ifndef _SVT_TEST_YUV_VIDEO_SOURCE_H_
 #define _SVT_TEST_YUV_VIDEO_SOURCE_H_
 #include "VideoSource.h"
-namespace svt_av1_video_source {
+namespace svt_av2_video_source {
 class YuvVideoSource : public VideoFileSource {
   public:
     YuvVideoSource(const std::string &file_name, const VideoColorFormat format,
@@ -33,5 +33,5 @@ class YuvVideoSource : public VideoFileSource {
     EbErrorType parse_file_info() override;
     EbErrorType seek_to_frame(const uint32_t index) override;
 };
-}  // namespace svt_av1_video_source
+}  // namespace svt_av2_video_source
 #endif  //_SVT_TEST_VIDEO_SOURCE_H_

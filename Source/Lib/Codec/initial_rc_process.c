@@ -296,7 +296,7 @@ uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_le
                                                           : 1.6;
         }
     }
-    if (pcs->scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR) {
+    if (pcs->scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR) {
         tpl_ctrls->r0_adjust_factor *= 1.25;
         tpl_ctrls->r0_adjust_factor = MIN(3, tpl_ctrls->r0_adjust_factor);
     }
@@ -609,7 +609,7 @@ static void process_lad_queue(InitialRateControlContext* ctx, uint8_t pass_thru)
                          ++num_frames) {
                         FIRSTPASS_STATS* cur_frame = head_pcs->scs->twopass.stats_buf_ctx->stats_in_start + num_frames;
                         if ((int64_t)cur_frame->frame > head_pcs->scs->twopass.stats_buf_ctx->last_frame_accumulated) {
-                            svt_av1_accumulate_stats(head_pcs->scs->twopass.stats_buf_ctx->total_stats, cur_frame);
+                            svt_av2_accumulate_stats(head_pcs->scs->twopass.stats_buf_ctx->total_stats, cur_frame);
                             head_pcs->scs->twopass.stats_buf_ctx->last_frame_accumulated = (int64_t)cur_frame->frame;
                         }
                     }
@@ -807,7 +807,7 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
                 Quants* const   quants_8bit = &scs->enc_ctx->quants_8bit;
                 Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
 #if CONFIG_EXTQUANT
-                svt_av1_build_quantizer(EB_EIGHT_BIT,
+                svt_av2_build_quantizer(EB_EIGHT_BIT,
                                         0,
                                         0,
                                         0,
@@ -818,17 +818,17 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
                                         quants_8bit,
                                         deq_8bit);
 #else
-                svt_av1_build_quantizer(pcs, EB_EIGHT_BIT, 0, 0, 0, 0, 0, quants_8bit, deq_8bit);
+                svt_av2_build_quantizer(pcs, EB_EIGHT_BIT, 0, 0, 0, 0, 0, quants_8bit, deq_8bit);
 #endif
 
                 if (scs->static_config.encoder_bit_depth == EB_TEN_BIT) {
                     Quants* const   quants_bd = &scs->enc_ctx->quants_bd;
                     Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
 #if CONFIG_EXTQUANT
-                    svt_av1_build_quantizer(
+                    svt_av2_build_quantizer(
                         EB_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
 #else
-                    svt_av1_build_quantizer(pcs, EB_TEN_BIT, 0, 0, 0, 0, 0, quants_bd, deq_bd);
+                    svt_av2_build_quantizer(pcs, EB_TEN_BIT, 0, 0, 0, 0, 0, quants_bd, deq_bd);
 #endif
                 }
             }

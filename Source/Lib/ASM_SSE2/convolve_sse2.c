@@ -130,7 +130,7 @@ static INLINE void prepare_coeffs_12tap(const InterpFilterParams* filter_params,
     coeffs[5] = _mm_shuffle_epi32(coeffs_y, 85); // coeffs 10 11 10 11 10 11 10 11
 }
 
-void svt_av1_convolve_y_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+void svt_av2_convolve_y_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
                                       const InterpFilterParams* filter_params_y, int subpel_y_qn) {
     const int      fo_vert     = filter_params_y->taps / 2 - 1;
     const uint8_t* src_ptr     = src - fo_vert * src_stride;
@@ -213,13 +213,13 @@ void svt_av1_convolve_y_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_
     } while (j < w);
 }
 
-void svt_av1_convolve_y_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_y_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                 int32_t h, const InterpFilterParams* filter_params_x,
                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                 const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     if (filter_params_y->taps > 8) {
         if (w < 8) {
-            svt_av1_convolve_y_sr_c(src,
+            svt_av2_convolve_y_sr_c(src,
                                     src_stride,
                                     dst,
                                     dst_stride,
@@ -231,7 +231,7 @@ void svt_av1_convolve_y_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t*
                                     subpel_y_q4,
                                     conv_params);
         } else {
-            svt_av1_convolve_y_sr_12tap_sse2(src, src_stride, dst, dst_stride, w, h, filter_params_y, subpel_y_q4);
+            svt_av2_convolve_y_sr_12tap_sse2(src, src_stride, dst, dst_stride, w, h, filter_params_y, subpel_y_q4);
         }
     } else {
         const int      fo_vert     = filter_params_y->taps / 2 - 1;
@@ -363,7 +363,7 @@ void svt_av1_convolve_y_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t*
     }
 }
 
-void svt_av1_convolve_x_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+void svt_av2_convolve_x_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
                                       const InterpFilterParams* filter_params_x, int subpel_x_qn,
                                       ConvolveParams* conv_params) {
     const int      fo_horiz      = filter_params_x->taps / 2 - 1;
@@ -409,13 +409,13 @@ void svt_av1_convolve_x_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_
     } while (++i < h);
 }
 
-void svt_av1_convolve_x_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_x_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                 int32_t h, const InterpFilterParams* filter_params_x,
                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                 const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     if (filter_params_x->taps > 8) {
         if (w < 4) {
-            svt_av1_convolve_x_sr_c(src,
+            svt_av2_convolve_x_sr_c(src,
                                     src_stride,
                                     dst,
                                     dst_stride,
@@ -427,7 +427,7 @@ void svt_av1_convolve_x_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t*
                                     subpel_y_q4,
                                     conv_params);
         } else {
-            svt_av1_convolve_x_sr_12tap_sse2(
+            svt_av2_convolve_x_sr_12tap_sse2(
                 src, src_stride, dst, dst_stride, w, h, filter_params_x, subpel_x_q4, conv_params);
         }
     } else {
@@ -516,7 +516,7 @@ void svt_av1_convolve_x_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t*
 
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
 
-uint64_t svt_av1_wedge_sse_from_residuals_sse2(const int16_t* r1, const int16_t* d, const uint8_t* m, int N) {
+uint64_t svt_av2_wedge_sse_from_residuals_sse2(const int16_t* r1, const int16_t* d, const uint8_t* m, int N) {
     int n  = -N;
     int n8 = n + 8;
 
@@ -584,7 +584,7 @@ uint64_t svt_av1_wedge_sse_from_residuals_sse2(const int16_t* r1, const int16_t*
     return ROUND_POWER_OF_TWO(csse, 2 * WEDGE_WEIGHT_BITS);
 }
 
-int8_t svt_av1_wedge_sign_from_residuals_sse2(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
+int8_t svt_av2_wedge_sign_from_residuals_sse2(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
     int64_t acc;
 
     __m128i v_sign_d;

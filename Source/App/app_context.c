@@ -18,7 +18,7 @@
 #include <string.h>
 #include <limits.h>
 
-#include "EbSvtAv1.h"
+#include "EbSvtAv2.h"
 #include "app_context.h"
 #include "app_config.h"
 #if DEBUG_ROI
@@ -32,7 +32,7 @@
 **************************************/
 
 static EbErrorType allocate_frame_buffer(EbConfig* app_cfg, EbSvtIOFormat* input_ptr) {
-    EbSvtAv1EncConfiguration* cfg                 = &app_cfg->config;
+    EbSvtAv2EncConfiguration* cfg                 = &app_cfg->config;
     const int32_t             ten_bit_packed_mode = cfg->encoder_bit_depth > 8;
 
     // Chroma subsampling
@@ -221,8 +221,8 @@ static EbErrorType parse_rio_map_file(EbConfig* app_cfg) {
     // <pic_num> <b64_qp_offset> <b64_qp_offset> ... <b64_qp_offset>\n
     // b64_qp_offset range -255 ~ 255
     EbErrorType      ret      = EB_ErrorNone;
-    SvtAv1RoiMap*    roi_map  = calloc(1, sizeof(*app_cfg->roi_map));
-    SvtAv1RoiMapEvt* last_evt = NULL;
+    SvtAv2RoiMap*    roi_map  = calloc(1, sizeof(*app_cfg->roi_map));
+    SvtAv2RoiMapEvt* last_evt = NULL;
     const size_t     b64_num = ((app_cfg->config.source_width + 63) / 64) * ((app_cfg->config.source_height + 63) / 64);
     // Multiplied by 5 because each qp_offset value requires at most 4 chars plus a space.
     // Multiplied by 2 to make some extra space.
@@ -258,7 +258,7 @@ static EbErrorType parse_rio_map_file(EbConfig* app_cfg) {
             }
 
             // allocate a new ROI event
-            SvtAv1RoiMapEvt* evt = calloc(1, sizeof(*evt));
+            SvtAv2RoiMapEvt* evt = calloc(1, sizeof(*evt));
             if (!evt) {
                 ret = EB_ErrorInsufficientResources;
                 goto fail;
@@ -373,8 +373,8 @@ static EbErrorType parse_rio_map_file(EbConfig* app_cfg) {
     return ret;
 fail:
     if (last_evt) {
-        for (SvtAv1RoiMapEvt* evt = roi_map->evt_list; evt != last_evt;) {
-            SvtAv1RoiMapEvt* next = evt->next;
+        for (SvtAv2RoiMapEvt* evt = roi_map->evt_list; evt != last_evt;) {
+            SvtAv2RoiMapEvt* next = evt->next;
             free(evt->b64_seg_map);
             free(evt);
             evt = next;
@@ -438,13 +438,13 @@ EbErrorType init_encoder(EbConfig* app_cfg) {
 
     // Send over all configuration parameters
     // Set the Parameters
-    EbErrorType return_error = svt_av1_enc_set_parameter(app_cfg->svt_encoder_handle, &app_cfg->config);
+    EbErrorType return_error = svt_av2_enc_set_parameter(app_cfg->svt_encoder_handle, &app_cfg->config);
 
     if (return_error != EB_ErrorNone) {
         return return_error;
     }
     // STEP 5: Init Encoder
-    return_error = svt_av1_enc_init(app_cfg->svt_encoder_handle);
+    return_error = svt_av2_enc_init(app_cfg->svt_encoder_handle);
 
     if (return_error != EB_ErrorNone) {
         return return_error;
@@ -487,7 +487,7 @@ EbErrorType de_init_encoder(EbConfig* app_cfg) {
     deallocate_buffers(app_cfg);
 
     // Destruct the component
-    svt_av1_enc_deinit_handle(app_cfg->svt_encoder_handle);
+    svt_av2_enc_deinit_handle(app_cfg->svt_encoder_handle);
 
     return return_error;
 }

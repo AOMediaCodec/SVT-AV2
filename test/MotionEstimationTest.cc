@@ -177,23 +177,23 @@ void sadMxN_speed_test(const AomSadFn *const func_table) {
         const uint64_t num_loop = 100000000 / (width + height);
         uint32_t sad_org = 0, sad_opt = 0;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++)
             sad_org = aom_sad_c_func_ptr_array[j](
                 src_ptr, src_stride, ref_ptr, ref_stride);
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++)
             sad_opt = func_table[j](src_ptr, src_stride, ref_ptr, ref_stride);
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -236,24 +236,24 @@ void sadMxNx4d_speed_test(const AomSadMultiDFn *const func_table) {
         const uint32_t height = sad_size_info[j].height;
         const uint64_t num_loop = 20000000 / (width + height);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++)
             aom_sad_4d_c_func_ptr_array[j](
                 src_ptr, src_stride, ref_ptr, ref_stride, sad_array_org);
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++)
             func_table[j](
                 src_ptr, src_stride, ref_ptr, ref_stride, sad_array_opt);
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);

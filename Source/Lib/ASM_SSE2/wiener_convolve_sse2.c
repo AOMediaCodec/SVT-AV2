@@ -13,7 +13,7 @@
 #include "common_dsp_rtcd.h"
 #include "convolve.h"
 
-void svt_av1_wiener_convolve_add_src_sse2(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
+void svt_av2_wiener_convolve_add_src_sse2(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
                                           const ptrdiff_t dst_stride, const int16_t* const filter_x,
                                           const int16_t* const filter_y, const int32_t w, const int32_t h,
                                           const ConvolveParams* const conv_params) {

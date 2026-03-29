@@ -21,7 +21,7 @@
 #include "md_process.h"
 #include "pic_demux_results.h"
 #include "svt_log.h"
-#include "EbSvtAv1ErrorCodes.h"
+#include "EbSvtAv2ErrorCodes.h"
 #include "pd_results.h"
 #include "restoration.h" // RDCOST_DBL
 #include "rc_process.h"
@@ -282,9 +282,9 @@ static void collect_frames_info(PacketizationContext* context_ptr, const EncodeC
         // Calculate frame latency in milliseconds
         uint64_t finish_time_seconds   = 0;
         uint64_t finish_time_u_seconds = 0;
-        svt_av1_get_time(&finish_time_seconds, &finish_time_u_seconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_u_seconds);
 
-        output_stream_ptr->n_tick_count = (uint32_t)svt_av1_compute_overall_elapsed_time_ms(
+        output_stream_ptr->n_tick_count = (uint32_t)svt_av2_compute_overall_elapsed_time_ms(
             queue_entry_ptr->start_time_seconds,
             queue_entry_ptr->start_time_u_seconds,
             finish_time_seconds,
@@ -453,7 +453,7 @@ static inline EbErrorType malloc_p_buffer(EbBufferHeaderType* output_stream_ptr)
 
 void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number, const double ts_duration,
                             StatStruct* stat_struct);
-void svt_av1_end_first_pass(PictureParentControlSet* pcs);
+void svt_av2_end_first_pass(PictureParentControlSet* pcs);
 
 /* Realloc when bitstream pointer size is not enough to write data of size sz */
 static EbErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t sz) {
@@ -770,7 +770,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                 // multi-threading.
                 pcs->ppcs->ref_pic_wrapper) {
                 for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
-                    svt_av1_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
+                    svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
                     ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->frame_context =
                         (*pcs->ec_info[tile_idx]->ec->fc);
                 }
@@ -883,7 +883,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             stat_struct.temporal_layer_index = pcs->temporal_layer_index;
             update_firstpass_stats(pcs->ppcs, (const int)pcs->picture_number, pcs->ppcs->ts_duration, &stat_struct);
             if (ppcs->end_of_sequence_flag) {
-                svt_av1_end_first_pass(ppcs);
+                svt_av2_end_first_pass(ppcs);
             }
         }
         queue_entry_ptr->total_num_bits = pcs->ppcs->total_num_bits;
@@ -920,7 +920,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         // Post Rate Control Task. Be done after postig to PM as RC might release ppcs
         svt_post_full_object(rate_control_tasks_wrapper_ptr);
         if (pcs->ppcs->frm_hdr.allow_intrabc) {
-            svt_av1_hash_table_destroy(&pcs->hash_table);
+            svt_av2_hash_table_destroy(&pcs->hash_table);
         }
         svt_release_object(pcs->ppcs->enc_dec_ptr->enc_dec_wrapper); // Child
         // Release the Parent PCS then the Child PCS

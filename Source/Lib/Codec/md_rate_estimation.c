@@ -400,7 +400,7 @@ static INLINE int32_t mv_class_base(MvClassType c) {
     return c ? CLASS0_SIZE << (c + 2) : 0;
 }
 
-MvClassType svt_av1_get_mv_class(int32_t z, int32_t* offset) {
+MvClassType svt_av2_get_mv_class(int32_t z, int32_t* offset) {
     const MvClassType c = (z >= CLASS0_SIZE * 4096) ? MV_CLASS_10 : (MvClassType)log_in_base_2[z >> 3];
     if (offset) {
         *offset = z - mv_class_base(c);
@@ -435,7 +435,7 @@ static void build_nmv_component_cost_table(int32_t* mvcost, const NmvComponent* 
     for (v = 1; v <= MV_MAX; ++v) {
         int32_t z, c, o, d, e, f, cost = 0;
         z = v - 1;
-        c = svt_av1_get_mv_class(z, &o);
+        c = svt_av2_get_mv_class(z, &o);
         cost += class_cost[c];
         d = (o >> 3); /* int32_t mv data */
         f = (o >> 1) & 3; /* fractional pel mv data */
@@ -467,7 +467,7 @@ static void build_nmv_component_cost_table(int32_t* mvcost, const NmvComponent* 
     }
 }
 
-static void svt_av1_build_nmv_cost_table(int32_t* mvjoint, int32_t* mvcost[2], const NmvContext* ctx,
+static void svt_av2_build_nmv_cost_table(int32_t* mvjoint, int32_t* mvcost[2], const NmvContext* ctx,
                                          MvSubpelPrecision precision) {
     svt_aom_get_syntax_rate_from_cdf(mvjoint, ctx->joints_cdf, NULL);
     build_nmv_component_cost_table(mvcost[0], &ctx->comps[0], precision);
@@ -496,7 +496,7 @@ void svt_aom_estimate_mv_rate(PictureControlSet* pcs, MdRateEstimationContext* m
     nmvcost_hp[0]                         = &md_rate_est_ctx->nmv_costs_hp[0][MV_MAX];
     nmvcost_hp[1]                         = &md_rate_est_ctx->nmv_costs_hp[1][MV_MAX];
     const uint8_t allow_high_precision_mv = frm_hdr->allow_high_precision_mv;
-    svt_av1_build_nmv_cost_table(md_rate_est_ctx->nmv_vec_cost, // out
+    svt_av2_build_nmv_cost_table(md_rate_est_ctx->nmv_vec_cost, // out
                                  allow_high_precision_mv ? nmvcost_hp : nmvcost, // out
                                  &fc->nmvc,
                                  allow_high_precision_mv);
@@ -507,7 +507,7 @@ void svt_aom_estimate_mv_rate(PictureControlSet* pcs, MdRateEstimationContext* m
 
     if (frm_hdr->allow_intrabc) {
         int32_t* dvcost[2] = {&md_rate_est_ctx->dv_cost[0][MV_MAX], &md_rate_est_ctx->dv_cost[1][MV_MAX]};
-        svt_av1_build_nmv_cost_table(md_rate_est_ctx->dv_joint_cost, dvcost, &fc->ndvc, MV_SUBPEL_NONE);
+        svt_av2_build_nmv_cost_table(md_rate_est_ctx->dv_joint_cost, dvcost, &fc->ndvc, MV_SUBPEL_NONE);
     }
 }
 
@@ -681,7 +681,7 @@ static void update_mv_component_stats(int comp, NmvComponent* mvcomp, MvSubpelPr
     int       offset;
     const int sign     = comp < 0;
     const int mag      = sign ? -comp : comp;
-    const int mv_class = svt_av1_get_mv_class(mag - 1, &offset);
+    const int mv_class = svt_av2_get_mv_class(mag - 1, &offset);
     const int d        = offset >> 3; // int mv data
     const int fr       = (offset >> 1) & 3; // fractional mv data
     const int hp       = offset & 1; // high precision mv data
@@ -718,7 +718,7 @@ static void update_mv_component_stats(int comp, NmvComponent* mvcomp, MvSubpelPr
  ******************************************************************************/
 static void av1_update_mv_stats(const Mv* mv, const Mv* ref, NmvContext* mvctx, MvSubpelPrecision precision) {
     const Mv          diff = {{mv->x - ref->x, mv->y - ref->y}};
-    const MvJointType j    = svt_av1_get_mv_joint(&diff);
+    const MvJointType j    = svt_av2_get_mv_joint(&diff);
 
     update_cdf(mvctx->joints_cdf, j, MV_JOINTS);
 
@@ -894,7 +894,7 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
     }
     const int inter_block = is_inter_block(&mbmi->block_mi);
     if (!seg_ref_active) {
-        update_cdf(fc->intra_inter_cdf[svt_av1_get_intra_inter_context(xd)], inter_block, 2);
+        update_cdf(fc->intra_inter_cdf[svt_av2_get_intra_inter_context(xd)], inter_block, 2);
         // If the segment reference feature is enabled we have only a single
         // reference frame allowed for the segment so exclude it from
         // the reference frame counts used to work out probabilities.

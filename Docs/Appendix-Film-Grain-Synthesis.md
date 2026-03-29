@@ -183,14 +183,14 @@ compression efficiency).
 
 In the ```ReconOutput``` function in EbEncDecProcess.c, if the
 ```film_grain_params_present``` flag in the sequence header is set to 1,
-the film grain function ```svt_av1_add_film_grain``` is invoked, with
+the film grain function ```svt_av2_add_film_grain``` is invoked, with
 parameters ```recon_ptr```, intermediateBufferPtr, and ```film_grain_ptr```. The
 reconstructed picture is copied into the intermediateBuffer, film grain
 is applied to the intermediate buffer, and the ```recon_ptr``` is set to the
 intermediateBuffer, which follows by the output process.
 
 The film grain application is performed by the
-```svt_av1_add_film_grain_run``` in grainSynthesis.c.
+```svt_av2_add_film_grain_run``` in grainSynthesis.c.
 
 ## 3. Optimization of the algorithm
 

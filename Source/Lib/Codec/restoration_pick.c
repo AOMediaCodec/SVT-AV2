@@ -138,7 +138,7 @@ static int64_t try_restoration_unit_seg(const RestSearchCtxt* rsc, const Restora
     // processing_stripe_bounadaries.  Many threads doing so will result in race condition.
     // Only use boundaries during the filter search if a copy of recon is made for each
     // thread (controlled with scs->seq_header.use_boundaries_in_rest_search).
-    svt_av1_loop_restoration_filter_unit(cm->use_boundaries_in_rest_search,
+    svt_av2_loop_restoration_filter_unit(cm->use_boundaries_in_rest_search,
                                          limits,
                                          rui,
                                          &rsi->boundaries,
@@ -158,7 +158,7 @@ static int64_t try_restoration_unit_seg(const RestSearchCtxt* rsc, const Restora
     return sse_restoration_unit(limits, rsc->src, rsc->dst, plane, highbd);
 }
 
-int64_t svt_av1_lowbd_pixel_proj_error_c(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
+int64_t svt_av2_lowbd_pixel_proj_error_c(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
                                          const uint8_t* dat8, int32_t dat_stride, int32_t* flt0, int32_t flt0_stride,
                                          int32_t* flt1, int32_t flt1_stride, const int32_t xq[2],
                                          const SgrParamsType* params) {
@@ -225,7 +225,7 @@ int64_t svt_av1_lowbd_pixel_proj_error_c(const uint8_t* src8, int32_t width, int
 }
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-int64_t svt_av1_highbd_pixel_proj_error_c(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
+int64_t svt_av2_highbd_pixel_proj_error_c(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
                                           const uint8_t* dat8, int32_t dat_stride, int32_t* flt0, int32_t flt0_stride,
                                           int32_t* flt1, int32_t flt1_stride, const int32_t xq[2],
                                           const SgrParamsType* params) {
@@ -310,12 +310,12 @@ static int64_t get_pixel_proj_error(const uint8_t* src8, int32_t width, int32_t 
     UNUSED(use_highbitdepth);
 #endif
     {
-        return svt_av1_lowbd_pixel_proj_error(
+        return svt_av2_lowbd_pixel_proj_error(
             src8, width, height, src_stride, dat8, dat_stride, flt0, flt0_stride, flt1, flt1_stride, xq, params);
     }
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     else {
-        return svt_av1_highbd_pixel_proj_error(
+        return svt_av2_highbd_pixel_proj_error(
             src8, width, height, src_stride, dat8, dat_stride, flt0, flt0_stride, flt1, flt1_stride, xq, params);
     }
 #endif
@@ -537,7 +537,7 @@ static INLINE void apply_sgr(int32_t sgr_params_idx, const uint8_t* dat8, int32_
             const int32_t w = AOMMIN(pu_width, width - j);
 
             //CHKN SSE
-            svt_av1_selfguided_restoration(dat8_row + j,
+            svt_av2_selfguided_restoration(dat8_row + j,
                                            w,
                                            h,
                                            dat_stride,
@@ -649,7 +649,7 @@ static int32_t count_sgrproj_bits(SgrprojInfo* sgrproj_info, SgrprojInfo* ref_sg
     return bits;
 }
 
-void svt_av1_compute_stats_c(int32_t wiener_win, const uint8_t* dgd, const uint8_t* src, int32_t h_start, int32_t h_end,
+void svt_av2_compute_stats_c(int32_t wiener_win, const uint8_t* dgd, const uint8_t* src, int32_t h_start, int32_t h_end,
                              int32_t v_start, int32_t v_end, int32_t dgd_stride, int32_t src_stride, int64_t* M,
                              int64_t* H) {
     int32_t       i, j, k, l;
@@ -689,7 +689,7 @@ void svt_av1_compute_stats_c(int32_t wiener_win, const uint8_t* dgd, const uint8
     }
 }
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av1_compute_stats_highbd_c(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
+void svt_av2_compute_stats_highbd_c(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
                                     int32_t h_end, int32_t v_start, int32_t v_end, int32_t dgd_stride,
                                     int32_t src_stride, int64_t* M, int64_t* H, EbBitDepth bit_depth) {
     int32_t         i, j, k, l;
@@ -1329,7 +1329,7 @@ static void search_wiener_seg(const RestorationTileLimits* limits, const Av1Pixe
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if (cm->use_highbitdepth) {
-            svt_av1_compute_stats_highbd(wiener_win,
+            svt_av2_compute_stats_highbd(wiener_win,
                                          rsc->dgd_buffer,
                                          rsc->src_buffer,
                                          limits->h_start,
@@ -1344,7 +1344,7 @@ static void search_wiener_seg(const RestorationTileLimits* limits, const Av1Pixe
         } else
 #endif
         {
-            svt_av1_compute_stats(wiener_win,
+            svt_av2_compute_stats(wiener_win,
                                   rsc->dgd_buffer,
                                   rsc->src_buffer,
                                   limits->h_start,

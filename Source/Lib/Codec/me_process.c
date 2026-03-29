@@ -303,7 +303,7 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
             }
             // temporal filtering start
             me_context_ptr->me_ctx->me_type = ME_MCTF;
-            svt_av1_init_temporal_filtering(
+            svt_av2_init_temporal_filtering(
                 pcs->temp_filt_pcs_list, pcs, me_context_ptr, in_results_ptr->segment_index);
 
             // Release the Input Results

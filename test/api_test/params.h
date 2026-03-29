@@ -27,7 +27,7 @@
 #define _TEST_PARAMS_H_
 
 #include <vector>
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "gtest/gtest.h"
 #include "definitions.h"
 
@@ -37,21 +37,21 @@ using std::vector;
  * individual parameter of encoder configuration
  *
  */
-#define SIZE_VALID_PARAM(p) (svt_av1_test_params::valid_##p.size())
-#define SIZE_INVALID_PARAM(p) (svt_av1_test_params::invalid_##p.size())
-#define SIZE_SPECIAL_PARAM(p) (svt_av1_test_params::special_##p.size())
-#define GET_DEFAULT_PARAM(p) (svt_av1_test_params::default_##p[0])
-#define GET_VALID_PARAM(p, n) (svt_av1_test_params::valid_##p[n])
-#define GET_INVALID_PARAM(p, n) (svt_av1_test_params::invalid_##p[n])
-#define GET_SPECIAL_PARAM(p, n) (svt_av1_test_params::special_##p[n])
+#define SIZE_VALID_PARAM(p) (svt_av2_test_params::valid_##p.size())
+#define SIZE_INVALID_PARAM(p) (svt_av2_test_params::invalid_##p.size())
+#define SIZE_SPECIAL_PARAM(p) (svt_av2_test_params::special_##p.size())
+#define GET_DEFAULT_PARAM(p) (svt_av2_test_params::default_##p[0])
+#define GET_VALID_PARAM(p, n) (svt_av2_test_params::valid_##p[n])
+#define GET_INVALID_PARAM(p, n) (svt_av2_test_params::invalid_##p[n])
+#define GET_SPECIAL_PARAM(p, n) (svt_av2_test_params::special_##p[n])
 
-/** @defgroup svt_av1_test_params Test vectors of individual params test
+/** @defgroup svt_av2_test_params Test vectors of individual params test
  *  Defines test values of encoder params in test vectors, includes default,
  * valid, invalid and special case in vector
  *  @{
  */
 
-namespace svt_av1_test_params {
+namespace svt_av2_test_params {
 
 /** @brief Test vectors for parameter enc_mode, inludes default, valid and
  * invalid <br>
@@ -113,14 +113,14 @@ static const vector<int32_t> invalid_intra_period_length = {
  * 2 = IDR, closed GOP.
  *
  * Default is 2. */
-static const vector<SvtAv1IntraRefreshType> default_intra_refresh_type = {
-    SVT_AV1_KF_REFRESH,
+static const vector<SvtAv2IntraRefreshType> default_intra_refresh_type = {
+    SVT_AV2_KF_REFRESH,
 };
-static const vector<SvtAv1IntraRefreshType> valid_intra_refresh_type = {
-    SVT_AV1_FWDKF_REFRESH,  // CRA, open GOP
-    SVT_AV1_KF_REFRESH,     // IDR, closed GOP
+static const vector<SvtAv2IntraRefreshType> valid_intra_refresh_type = {
+    SVT_AV2_FWDKF_REFRESH,  // CRA, open GOP
+    SVT_AV2_KF_REFRESH,     // IDR, closed GOP
 };
-static const vector<SvtAv1IntraRefreshType> invalid_intra_refresh_type = {};
+static const vector<SvtAv2IntraRefreshType> invalid_intra_refresh_type = {};
 
 /* Number of hierarchical layers used to construct GOP.
  * Minigop size = 2^HierarchicalLevels.
@@ -149,7 +149,7 @@ static const vector<uint32_t> invalid_hierarchical_levels = {
  * reference picture list 0 and the reference picture list 1 will contain the
  * same reference picture.
  *
- * Following values are supported and defined in EbSvtAv1Enc.h
+ * Following values are supported and defined in EbSvtAv2Enc.h
  * ALL_INTRA       0
  * LOW_DELAY       1
  * RANDOM_ACCESS   2
@@ -163,7 +163,7 @@ static const vector<PredStructure> valid_pred_structure = {
     ALL_INTRA, LOW_DELAY, RANDOM_ACCESS};
 static const vector<PredStructure> invalid_pred_structure = {
     /* _pred_structure override in code
-    SVT_AV1_PRED_TOTAL_COUNT, SVT_AV1_PRED_TOTAL_COUNT + 1, EB_PRED_INVALID*/};
+    SVT_AV2_PRED_TOTAL_COUNT, SVT_AV2_PRED_TOTAL_COUNT + 1, EB_PRED_INVALID*/};
 
 // Input Info
 /* The width of input source in units of picture luma pixels.
@@ -1020,8 +1020,8 @@ static const vector<EbMatrixCoefficients> invalid_matrix_coefficients = {
     EB_CICP_MC_IDENTITY,  // not actually invalid, but requires 4:4:4
 };
 
-}  // namespace svt_av1_test_params
+}  // namespace svt_av2_test_params
 
-/** @} */  // end of svt_av1_test_params
+/** @} */  // end of svt_av2_test_params
 
 #endif  // _TEST_PARAMS_H_

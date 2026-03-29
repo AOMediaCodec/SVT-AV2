@@ -434,7 +434,7 @@ EbErrorType svt_get_sequence_info(const uint8_t *obu_data, size_t size,
     return EB_ErrorUndefined;
 }
 
-namespace svt_av1_e2e_tools {
+namespace svt_av2_e2e_tools {
 
 void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
                                           const uint32_t size,
@@ -482,4 +482,4 @@ void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
         stream_info->enable_superres = seg_header.enable_superres;
     }
 }
-}  // namespace svt_av1_e2e_tools
+}  // namespace svt_av2_e2e_tools

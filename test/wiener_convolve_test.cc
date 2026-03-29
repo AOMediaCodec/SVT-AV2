@@ -33,8 +33,8 @@
 
 /**
  * @brief Unit test of wiener convolve add source:
- * - svt_av1_wiener_convolve_add_src
- * - svt_av1_highbd_wiener_convolve_add_src
+ * - svt_av2_wiener_convolve_add_src
+ * - svt_av2_highbd_wiener_convolve_add_src
  *
  * Test strategy:
  * Verify this assembly code by comparing with reference c implementation.
@@ -52,7 +52,7 @@
 
 namespace {
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 static const int input_stride = 640;
 static const int output_stride = 640;
@@ -300,7 +300,7 @@ class AV1WienerConvolveLbdTest
         // Choose random locations within the source block
         int offset_r = 3 + pseudo_uniform(h - out_h_ - 7);
         int offset_c = 3 + pseudo_uniform(input_stride - out_w_ - 7);
-        svt_av1_wiener_convolve_add_src_c(
+        svt_av2_wiener_convolve_add_src_c(
             input + offset_r * input_stride + offset_c,
             input_stride,
             output_ref_,
@@ -343,10 +343,10 @@ class AV1WienerConvolveLbdTest
 
         const uint64_t num_loop = 10000000000 / (out_w_ * out_h_);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
-            svt_av1_wiener_convolve_add_src_c(
+            svt_av2_wiener_convolve_add_src_c(
                 input + offset_r * input_stride + offset_c,
                 input_stride,
                 output_ref_,
@@ -358,7 +358,7 @@ class AV1WienerConvolveLbdTest
                 &params);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func_tst_(input + offset_r * input_stride + offset_c,
@@ -372,12 +372,12 @@ class AV1WienerConvolveLbdTest
                       &params);
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -410,7 +410,7 @@ class AV1WienerConvolveHbdTest
         // Choose random locations within the source block
         int offset_r = 3 + pseudo_uniform(h - out_h_ - 7);
         int offset_c = 3 + pseudo_uniform(input_stride - out_w_ - 7);
-        svt_av1_highbd_wiener_convolve_add_src_c(
+        svt_av2_highbd_wiener_convolve_add_src_c(
             input + offset_r * input_stride + offset_c,
             input_stride,
             out_ref,
@@ -465,20 +465,20 @@ INSTANTIATE_TEST_SUITE_P(
     SSE2, AV1WienerConvolveLbdTest,
     ::testing::Combine(
         ::testing::ValuesIn(test_block_size_table),
-        ::testing::Values(svt_av1_wiener_convolve_add_src_sse2)));
+        ::testing::Values(svt_av2_wiener_convolve_add_src_sse2)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AV1WienerConvolveLbdTest,
     ::testing::Combine(
         ::testing::ValuesIn(test_block_size_table),
-        ::testing::Values(svt_av1_wiener_convolve_add_src_avx2)));
+        ::testing::Values(svt_av2_wiener_convolve_add_src_avx2)));
 
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(
     AVX512, AV1WienerConvolveLbdTest,
     ::testing::Combine(
         ::testing::ValuesIn(test_block_size_table),
-        ::testing::Values(svt_av1_wiener_convolve_add_src_avx512)));
+        ::testing::Values(svt_av2_wiener_convolve_add_src_avx512)));
 #endif
 #endif  // ARCH_X86_64
 
@@ -487,7 +487,7 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, AV1WienerConvolveLbdTest,
     ::testing::Combine(
         ::testing::ValuesIn(test_block_size_table),
-        ::testing::Values(svt_av1_wiener_convolve_add_src_neon)));
+        ::testing::Values(svt_av2_wiener_convolve_add_src_neon)));
 #endif  // ARCH_AARCH64
 
 TEST_P(AV1WienerConvolveHbdTest, random_test) {
@@ -503,14 +503,14 @@ INSTANTIATE_TEST_SUITE_P(
     SSSE3, AV1WienerConvolveHbdTest,
     ::testing::Combine(
         ::testing::ValuesIn(test_block_size_table),
-        ::testing::Values(svt_av1_highbd_wiener_convolve_add_src_ssse3),
+        ::testing::Values(svt_av2_highbd_wiener_convolve_add_src_ssse3),
         testing::Values(8, 10, 12)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AV1WienerConvolveHbdTest,
     ::testing::Combine(
         ::testing::ValuesIn(test_block_size_table),
-        ::testing::Values(svt_av1_highbd_wiener_convolve_add_src_avx2),
+        ::testing::Values(svt_av2_highbd_wiener_convolve_add_src_avx2),
         testing::Values(8, 10, 12)));
 #endif  // ARCH_X86_64
 
@@ -519,7 +519,7 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, AV1WienerConvolveHbdTest,
     ::testing::Combine(
         ::testing::ValuesIn(test_block_size_table),
-        ::testing::Values(svt_av1_highbd_wiener_convolve_add_src_neon),
+        ::testing::Values(svt_av2_highbd_wiener_convolve_add_src_neon),
         testing::Values(8, 10)));
 #endif  // ARCH_AARCH64
 

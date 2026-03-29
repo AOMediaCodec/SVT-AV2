@@ -36,7 +36,7 @@
 
 namespace {
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 static const int min_test_times = 10;
 
@@ -207,7 +207,7 @@ class PixelProjErrorTest
 
         const uint64_t num_loop = 1000000;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             err_ref = ref_func_(src,
@@ -224,7 +224,7 @@ class PixelProjErrorTest
                                 &params);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             err_test = tst_func_(src,
@@ -241,29 +241,29 @@ class PixelProjErrorTest
                                  &params);
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         ASSERT_EQ(err_ref, err_test);
 
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
 
         printf("Average Nanoseconds per Function Call\n");
         printf(
-            "   svt_av1_lowbd_pixel_proj_error_c(size: %d, r0: %d, r1: %d)   : "
+            "   svt_av2_lowbd_pixel_proj_error_c(size: %d, r0: %d, r1: %d)   : "
             "%6.2f\n",
             size,
             r0,
             r1,
             1000000 * time_c / num_loop);
         printf(
-            "   svt_av1_lowbd_pixel_proj_error_optsize: %d, r0: %d, r1: %d) : "
+            "   svt_av2_lowbd_pixel_proj_error_optsize: %d, r0: %d, r1: %d) : "
             "%6.2f   (Comparison: "
             "%5.2fx)\n",
             size,
@@ -333,33 +333,33 @@ TEST_P(PixelProjErrorLbdTest, DISABLED_SpeedTest) {
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, PixelProjErrorLbdTest,
-    ::testing::Values(make_tuple(svt_av1_lowbd_pixel_proj_error_sse4_1,
-                                 svt_av1_lowbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_lowbd_pixel_proj_error_sse4_1,
+                                 svt_av2_lowbd_pixel_proj_error_c)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, PixelProjErrorLbdTest,
-    ::testing::Values(make_tuple(svt_av1_lowbd_pixel_proj_error_avx2,
-                                 svt_av1_lowbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_lowbd_pixel_proj_error_avx2,
+                                 svt_av2_lowbd_pixel_proj_error_c)));
 
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(
     AVX512, PixelProjErrorLbdTest,
-    ::testing::Values(make_tuple(svt_av1_lowbd_pixel_proj_error_avx512,
-                                 svt_av1_lowbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_lowbd_pixel_proj_error_avx512,
+                                 svt_av2_lowbd_pixel_proj_error_c)));
 #endif
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, PixelProjErrorLbdTest,
-    ::testing::Values(make_tuple(svt_av1_lowbd_pixel_proj_error_neon,
-                                 svt_av1_lowbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_lowbd_pixel_proj_error_neon,
+                                 svt_av2_lowbd_pixel_proj_error_c)));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, PixelProjErrorLbdTest,
-    ::testing::Values(make_tuple(svt_av1_lowbd_pixel_proj_error_sve,
-                                 svt_av1_lowbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_lowbd_pixel_proj_error_sve,
+                                 svt_av2_lowbd_pixel_proj_error_c)));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 
@@ -405,26 +405,26 @@ TEST_P(PixelProjErrorHbdTest, MatchTestWithExtremeValue) {
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, PixelProjErrorHbdTest,
-    ::testing::Values(make_tuple(svt_av1_highbd_pixel_proj_error_sse4_1,
-                                 svt_av1_highbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_highbd_pixel_proj_error_sse4_1,
+                                 svt_av2_highbd_pixel_proj_error_c)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, PixelProjErrorHbdTest,
-    ::testing::Values(make_tuple(svt_av1_highbd_pixel_proj_error_avx2,
-                                 svt_av1_highbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_highbd_pixel_proj_error_avx2,
+                                 svt_av2_highbd_pixel_proj_error_c)));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, PixelProjErrorHbdTest,
-    ::testing::Values(make_tuple(svt_av1_highbd_pixel_proj_error_neon,
-                                 svt_av1_highbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_highbd_pixel_proj_error_neon,
+                                 svt_av2_highbd_pixel_proj_error_c)));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, PixelProjErrorHbdTest,
-    ::testing::Values(make_tuple(svt_av1_highbd_pixel_proj_error_sve,
-                                 svt_av1_highbd_pixel_proj_error_c)));
+    ::testing::Values(make_tuple(svt_av2_highbd_pixel_proj_error_sve,
+                                 svt_av2_highbd_pixel_proj_error_c)));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 
@@ -503,7 +503,7 @@ class GetProjSubspaceTest
                             int32_t *flt1_p = flt1 + k * flt_stride + j;
                             assert(w * h <= RESTORATION_UNITPELS_MAX);
 
-                            svt_av1_selfguided_restoration_c(
+                            svt_av2_selfguided_restoration_c(
                                 (uint8_t *)output_p,
                                 w,
                                 h,

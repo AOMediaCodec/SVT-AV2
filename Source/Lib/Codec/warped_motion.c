@@ -568,7 +568,7 @@ bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, Mv mv, W
     leads to a maximum value of about 282 * 2^k after applying the offset.
     So in that case we still need to clamp.
 */
-void svt_av1_warp_affine_c(const int32_t* mat, const uint8_t* ref, int width, int height, int stride, uint8_t* pred,
+void svt_av2_warp_affine_c(const int32_t* mat, const uint8_t* ref, int width, int height, int stride, uint8_t* pred,
                            int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x,
                            int subsampling_y, ConvolveParams* conv_params, int16_t alpha, int16_t beta, int16_t gamma,
                            int16_t delta) {
@@ -696,7 +696,7 @@ void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width,
     const int16_t        beta  = wm->beta;
     const int16_t        gamma = wm->gamma;
     const int16_t        delta = wm->delta;
-    svt_av1_warp_affine(mat,
+    svt_av2_warp_affine(mat,
                         ref,
                         width,
                         height,
@@ -716,7 +716,7 @@ void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width,
                         delta);
 }
 
-void svt_av1_highbd_warp_affine_c(const int32_t* mat, const uint8_t* ref8b, const uint8_t* ref2b, int width, int height,
+void svt_av2_highbd_warp_affine_c(const int32_t* mat, const uint8_t* ref8b, const uint8_t* ref2b, int width, int height,
                                   int stride8b, int stride2b, uint16_t* pred, int p_col, int p_row, int p_width,
                                   int p_height, int p_stride, int subsampling_x, int subsampling_y, int bd,
                                   ConvolveParams* conv_params, int16_t alpha, int16_t beta, int16_t gamma,
@@ -842,7 +842,7 @@ static void highbd_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref8,
     const int16_t        delta = wm->delta;
 
     uint16_t* pred = (uint16_t*)pred8;
-    svt_av1_highbd_warp_affine(mat,
+    svt_av2_highbd_warp_affine(mat,
                                ref8,
                                ref_2b,
                                width,
@@ -865,7 +865,7 @@ static void highbd_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref8,
                                delta);
 }
 
-void svt_av1_warp_plane(WarpedMotionParams* wm, int use_hbd, int bd, const uint8_t* ref, const uint8_t* ref_2b,
+void svt_av2_warp_plane(WarpedMotionParams* wm, int use_hbd, int bd, const uint8_t* ref, const uint8_t* ref_2b,
                         int width, int height, int stride, uint8_t* pred, int p_col, int p_row, int p_width,
                         int p_height, int p_stride, int subsampling_x, int subsampling_y, ConvolveParams* conv_params) {
     if (use_hbd) {

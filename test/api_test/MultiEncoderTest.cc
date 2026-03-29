@@ -13,14 +13,14 @@
 /******************************************************************************
  * @file MultiEncoderTest.cc
  *
- * @brief SVT-AV1 multi-encoder thread safety test
+ * @brief SVT-AV2 multi-encoder thread safety test
  *
  * Tests running multiple encoder instances on different threads with RTC
  * configuration to verify thread safety of global state initialization.
  *
  ******************************************************************************/
 
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "gtest/gtest.h"
 #include "DummyVideoSource.h"
 #include <atomic>
@@ -32,7 +32,7 @@
 #include <thread>
 #include <vector>
 
-using svt_av1_video_source::DummyVideoSource;
+using svt_av2_video_source::DummyVideoSource;
 
 namespace {
 
@@ -67,7 +67,7 @@ static void log_error(int id, const char *msg, EbErrorType err) {
 // Configure encoder with RTC settings (small block geometry)
 // When geometry_size is LARGE, adjusts settings to enable all block partitions
 static void configure_encoder(
-    EbSvtAv1EncConfiguration &config,
+    EbSvtAv2EncConfiguration &config,
     GeometrySize geometry_size = GeometrySize::SMALL) {
     // Common settings
     config.screen_content_mode = 0;
@@ -101,7 +101,7 @@ static void configure_encoder(
         config.hierarchical_levels = 0;
         config.pred_structure = LOW_DELAY;
 
-        config.rate_control_mode = SVT_AV1_RC_MODE_CBR;
+        config.rate_control_mode = SVT_AV2_RC_MODE_CBR;
         config.target_bit_rate = kTargetBitrateKbps * 1000;
         config.max_qp_allowed = 63;
         config.min_qp_allowed = 4;
@@ -115,7 +115,7 @@ static void configure_encoder(
         config.hierarchical_levels = 4;
         config.pred_structure = RANDOM_ACCESS;
 
-        config.rate_control_mode = SVT_AV1_RC_MODE_CQP_OR_CRF;
+        config.rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
         config.qp = 30;
         config.max_qp_allowed = 63;
         config.min_qp_allowed = 1;
@@ -125,27 +125,27 @@ static void configure_encoder(
 // Initialize encoder: init_handle -> set_parameter -> init
 // Returns true on success, false on failure (logs error and sets g_test_failed)
 static bool init_encoder(EbComponentType **encoder_handle,
-                         EbSvtAv1EncConfiguration *config, int id,
+                         EbSvtAv2EncConfiguration *config, int id,
                          GeometrySize geometry_size = GeometrySize::SMALL) {
-    EbErrorType ret = svt_av1_enc_init_handle(encoder_handle, config);
+    EbErrorType ret = svt_av2_enc_init_handle(encoder_handle, config);
     if (ret != EB_ErrorNone) {
-        log_error(id, "svt_av1_enc_init_handle failed", ret);
+        log_error(id, "svt_av2_enc_init_handle failed", ret);
         return false;
     }
 
     configure_encoder(*config, geometry_size);
 
-    ret = svt_av1_enc_set_parameter(*encoder_handle, config);
+    ret = svt_av2_enc_set_parameter(*encoder_handle, config);
     if (ret != EB_ErrorNone) {
-        log_error(id, "svt_av1_enc_set_parameter failed", ret);
-        svt_av1_enc_deinit_handle(*encoder_handle);
+        log_error(id, "svt_av2_enc_set_parameter failed", ret);
+        svt_av2_enc_deinit_handle(*encoder_handle);
         return false;
     }
 
-    ret = svt_av1_enc_init(*encoder_handle);
+    ret = svt_av2_enc_init(*encoder_handle);
     if (ret != EB_ErrorNone) {
-        log_error(id, "svt_av1_enc_init failed", ret);
-        svt_av1_enc_deinit_handle(*encoder_handle);
+        log_error(id, "svt_av2_enc_init failed", ret);
+        svt_av2_enc_deinit_handle(*encoder_handle);
         return false;
     }
 
@@ -155,8 +155,8 @@ static bool init_encoder(EbComponentType **encoder_handle,
 // Shutdown encoder: deinit -> deinit_handle
 static void shutdown_encoder(EbComponentType *encoder_handle) {
     if (encoder_handle) {
-        svt_av1_enc_deinit(encoder_handle);
-        svt_av1_enc_deinit_handle(encoder_handle);
+        svt_av2_enc_deinit(encoder_handle);
+        svt_av2_enc_deinit_handle(encoder_handle);
     }
 }
 
@@ -186,17 +186,17 @@ static bool encode_frames(EbComponentType *encoder_handle,
             (frame_idx == 0) ? EB_AV1_KEY_PICTURE : EB_AV1_INVALID_PICTURE;
 
         EbErrorType ret =
-            svt_av1_enc_send_picture(encoder_handle, &input_header);
+            svt_av2_enc_send_picture(encoder_handle, &input_header);
         if (ret != EB_ErrorNone) {
-            log_error(id, "svt_av1_enc_send_picture failed", ret);
+            log_error(id, "svt_av2_enc_send_picture failed", ret);
             return false;
         }
 
         // Try to get output (non-blocking)
         EbBufferHeaderType *output_header = nullptr;
-        ret = svt_av1_enc_get_packet(encoder_handle, &output_header, 0);
+        ret = svt_av2_enc_get_packet(encoder_handle, &output_header, 0);
         if (ret == EB_ErrorNone && output_header) {
-            svt_av1_enc_release_out_buffer(&output_header);
+            svt_av2_enc_release_out_buffer(&output_header);
         }
     }
 
@@ -211,13 +211,13 @@ static void flush_encoder(EbComponentType *encoder_handle) {
     eos_header.flags = EB_BUFFERFLAG_EOS;
     eos_header.pic_type = EB_AV1_INVALID_PICTURE;
 
-    svt_av1_enc_send_picture(encoder_handle, &eos_header);
+    svt_av2_enc_send_picture(encoder_handle, &eos_header);
 
     // Drain remaining packets
     while (!g_test_failed) {
         EbBufferHeaderType *output_header = nullptr;
         EbErrorType ret =
-            svt_av1_enc_get_packet(encoder_handle, &output_header, 1);
+            svt_av2_enc_get_packet(encoder_handle, &output_header, 1);
 
         if (ret == EB_NoErrorEmptyQueue || ret != EB_ErrorNone) {
             break;
@@ -225,7 +225,7 @@ static void flush_encoder(EbComponentType *encoder_handle) {
 
         if (output_header) {
             bool is_eos = (output_header->flags & EB_BUFFERFLAG_EOS) != 0;
-            svt_av1_enc_release_out_buffer(&output_header);
+            svt_av2_enc_release_out_buffer(&output_header);
             if (is_eos) {
                 break;
             }
@@ -286,7 +286,7 @@ TEST(MultiEncoderTest, ConcurrentEncoders) {
         }
 
         EbComponentType *encoder_handle = nullptr;
-        EbSvtAv1EncConfiguration config;
+        EbSvtAv2EncConfiguration config;
         memset(&config, 0, sizeof(config));
 
         if (!init_encoder(&encoder_handle, &config, encoder_id)) {
@@ -333,7 +333,7 @@ TEST(MultiEncoderTest, RepeatedInitDeinit) {
         }
 
         EbComponentType *encoder_handle = nullptr;
-        EbSvtAv1EncConfiguration config;
+        EbSvtAv2EncConfiguration config;
         memset(&config, 0, sizeof(config));
 
         if (!init_encoder(&encoder_handle, &config, encoder_id)) {
@@ -392,7 +392,7 @@ TEST(MultiEncoderTest, UnsynchronizedRecreation) {
             }
 
             EbComponentType *encoder_handle = nullptr;
-            EbSvtAv1EncConfiguration config;
+            EbSvtAv2EncConfiguration config;
             memset(&config, 0, sizeof(config));
 
             // Add delay to desynchronize threads
@@ -459,7 +459,7 @@ TEST(MultiEncoderTest, VaryingBlockGeometrySizes) {
             }
 
             EbComponentType *encoder_handle = nullptr;
-            EbSvtAv1EncConfiguration config;
+            EbSvtAv2EncConfiguration config;
             memset(&config, 0, sizeof(config));
 
             // Add delay to desynchronize threads

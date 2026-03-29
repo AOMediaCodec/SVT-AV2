@@ -34,55 +34,55 @@ static const int8_t test_txfm_range[12] = {
     20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20};
 
 // export forward transform functions
-void svt_av1_fdct4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fdct4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                        const int8_t *stage_range);
-void svt_av1_fdct8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fdct8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                        const int8_t *stage_range);
-void svt_av1_fdct16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fdct16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_fdct32_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fdct32_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_fdct64_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fdct64_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_fadst4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fadst4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_fadst8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fadst8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_fadst16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fadst16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                          const int8_t *stage_range);
-void svt_av1_fidentity4_c(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fidentity4_c(const int32_t *input, int32_t *output, int8_t cos_bit,
                           const int8_t *stage_range);
-void svt_av1_fidentity8_c(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_fidentity8_c(const int32_t *input, int32_t *output, int8_t cos_bit,
                           const int8_t *stage_range);
-void svt_av1_fidentity16_c(const int32_t *input, int32_t *output,
+void svt_av2_fidentity16_c(const int32_t *input, int32_t *output,
                            int8_t cos_bit, const int8_t *stage_range);
-void svt_av1_fidentity32_c(const int32_t *input, int32_t *output,
+void svt_av2_fidentity32_c(const int32_t *input, int32_t *output,
                            int8_t cos_bit, const int8_t *stage_range);
 
 // export inverse transform functions
-void svt_av1_idct4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_idct4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                        const int8_t *stage_range);
-void svt_av1_idct8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_idct8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                        const int8_t *stage_range);
-void svt_av1_idct16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_idct16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_idct32_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_idct32_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_idct64_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_idct64_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_iadst4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_iadst4_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_iadst8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_iadst8_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                         const int8_t *stage_range);
-void svt_av1_iadst16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_iadst16_new(const int32_t *input, int32_t *output, int8_t cos_bit,
                          const int8_t *stage_range);
-void svt_av1_iidentity4_c(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_iidentity4_c(const int32_t *input, int32_t *output, int8_t cos_bit,
                           const int8_t *stage_range);
-void svt_av1_iidentity8_c(const int32_t *input, int32_t *output, int8_t cos_bit,
+void svt_av2_iidentity8_c(const int32_t *input, int32_t *output, int8_t cos_bit,
                           const int8_t *stage_range);
-void svt_av1_iidentity16_c(const int32_t *input, int32_t *output,
+void svt_av2_iidentity16_c(const int32_t *input, int32_t *output,
                            int8_t cos_bit, const int8_t *stage_range);
-void svt_av1_iidentity32_c(const int32_t *input, int32_t *output,
+void svt_av2_iidentity32_c(const int32_t *input, int32_t *output,
                            int8_t cos_bit, const int8_t *stage_range);
 void av1_iidentity64_c(const int32_t *input, int32_t *output, int8_t cos_bit,
                        const int8_t *stage_range);
@@ -100,42 +100,42 @@ typedef void (*TxfmFwd2dFunc)(int16_t *input, int32_t *output,
 using FwdTxfm2dFunc = void (*)(int16_t *input, int32_t *output, uint32_t stride,
                                TxType tx_type, uint8_t bd);
 static const FwdTxfm2dFunc fwd_txfm_2d_c_func[TX_SIZES_ALL] = {
-    svt_av1_transform_two_d_4x4_c,   svt_av1_transform_two_d_8x8_c,
-    svt_av1_transform_two_d_16x16_c, svt_av1_transform_two_d_32x32_c,
-    svt_av1_transform_two_d_64x64_c, svt_av1_fwd_txfm2d_4x8_c,
-    svt_av1_fwd_txfm2d_8x4_c,        svt_av1_fwd_txfm2d_8x16_c,
-    svt_av1_fwd_txfm2d_16x8_c,       svt_av1_fwd_txfm2d_16x32_c,
-    svt_av1_fwd_txfm2d_32x16_c,      svt_av1_fwd_txfm2d_32x64_c,
-    svt_av1_fwd_txfm2d_64x32_c,      svt_av1_fwd_txfm2d_4x16_c,
-    svt_av1_fwd_txfm2d_16x4_c,       svt_av1_fwd_txfm2d_8x32_c,
-    svt_av1_fwd_txfm2d_32x8_c,       svt_av1_fwd_txfm2d_16x64_c,
-    svt_av1_fwd_txfm2d_64x16_c,
+    svt_av2_transform_two_d_4x4_c,   svt_av2_transform_two_d_8x8_c,
+    svt_av2_transform_two_d_16x16_c, svt_av2_transform_two_d_32x32_c,
+    svt_av2_transform_two_d_64x64_c, svt_av2_fwd_txfm2d_4x8_c,
+    svt_av2_fwd_txfm2d_8x4_c,        svt_av2_fwd_txfm2d_8x16_c,
+    svt_av2_fwd_txfm2d_16x8_c,       svt_av2_fwd_txfm2d_16x32_c,
+    svt_av2_fwd_txfm2d_32x16_c,      svt_av2_fwd_txfm2d_32x64_c,
+    svt_av2_fwd_txfm2d_64x32_c,      svt_av2_fwd_txfm2d_4x16_c,
+    svt_av2_fwd_txfm2d_16x4_c,       svt_av2_fwd_txfm2d_8x32_c,
+    svt_av2_fwd_txfm2d_32x8_c,       svt_av2_fwd_txfm2d_16x64_c,
+    svt_av2_fwd_txfm2d_64x16_c,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N2_c_func[TX_SIZES_ALL] = {
     svt_aom_transform_two_d_4x4_N2_c,   svt_aom_transform_two_d_8x8_N2_c,
     svt_aom_transform_two_d_16x16_N2_c, svt_aom_transform_two_d_32x32_N2_c,
-    svt_aom_transform_two_d_64x64_N2_c, svt_av1_fwd_txfm2d_4x8_N2_c,
-    svt_av1_fwd_txfm2d_8x4_N2_c,        svt_av1_fwd_txfm2d_8x16_N2_c,
-    svt_av1_fwd_txfm2d_16x8_N2_c,       svt_av1_fwd_txfm2d_16x32_N2_c,
-    svt_av1_fwd_txfm2d_32x16_N2_c,      svt_av1_fwd_txfm2d_32x64_N2_c,
-    svt_av1_fwd_txfm2d_64x32_N2_c,      svt_av1_fwd_txfm2d_4x16_N2_c,
-    svt_av1_fwd_txfm2d_16x4_N2_c,       svt_av1_fwd_txfm2d_8x32_N2_c,
-    svt_av1_fwd_txfm2d_32x8_N2_c,       svt_av1_fwd_txfm2d_16x64_N2_c,
-    svt_av1_fwd_txfm2d_64x16_N2_c,
+    svt_aom_transform_two_d_64x64_N2_c, svt_av2_fwd_txfm2d_4x8_N2_c,
+    svt_av2_fwd_txfm2d_8x4_N2_c,        svt_av2_fwd_txfm2d_8x16_N2_c,
+    svt_av2_fwd_txfm2d_16x8_N2_c,       svt_av2_fwd_txfm2d_16x32_N2_c,
+    svt_av2_fwd_txfm2d_32x16_N2_c,      svt_av2_fwd_txfm2d_32x64_N2_c,
+    svt_av2_fwd_txfm2d_64x32_N2_c,      svt_av2_fwd_txfm2d_4x16_N2_c,
+    svt_av2_fwd_txfm2d_16x4_N2_c,       svt_av2_fwd_txfm2d_8x32_N2_c,
+    svt_av2_fwd_txfm2d_32x8_N2_c,       svt_av2_fwd_txfm2d_16x64_N2_c,
+    svt_av2_fwd_txfm2d_64x16_N2_c,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N4_c_func[TX_SIZES_ALL] = {
     svt_aom_transform_two_d_4x4_N4_c,   svt_aom_transform_two_d_8x8_N4_c,
     svt_aom_transform_two_d_16x16_N4_c, svt_aom_transform_two_d_32x32_N4_c,
-    svt_aom_transform_two_d_64x64_N4_c, svt_av1_fwd_txfm2d_4x8_N4_c,
-    svt_av1_fwd_txfm2d_8x4_N4_c,        svt_av1_fwd_txfm2d_8x16_N4_c,
-    svt_av1_fwd_txfm2d_16x8_N4_c,       svt_av1_fwd_txfm2d_16x32_N4_c,
-    svt_av1_fwd_txfm2d_32x16_N4_c,      svt_av1_fwd_txfm2d_32x64_N4_c,
-    svt_av1_fwd_txfm2d_64x32_N4_c,      svt_av1_fwd_txfm2d_4x16_N4_c,
-    svt_av1_fwd_txfm2d_16x4_N4_c,       svt_av1_fwd_txfm2d_8x32_N4_c,
-    svt_av1_fwd_txfm2d_32x8_N4_c,       svt_av1_fwd_txfm2d_16x64_N4_c,
-    svt_av1_fwd_txfm2d_64x16_N4_c,
+    svt_aom_transform_two_d_64x64_N4_c, svt_av2_fwd_txfm2d_4x8_N4_c,
+    svt_av2_fwd_txfm2d_8x4_N4_c,        svt_av2_fwd_txfm2d_8x16_N4_c,
+    svt_av2_fwd_txfm2d_16x8_N4_c,       svt_av2_fwd_txfm2d_16x32_N4_c,
+    svt_av2_fwd_txfm2d_32x16_N4_c,      svt_av2_fwd_txfm2d_32x64_N4_c,
+    svt_av2_fwd_txfm2d_64x32_N4_c,      svt_av2_fwd_txfm2d_4x16_N4_c,
+    svt_av2_fwd_txfm2d_16x4_N4_c,       svt_av2_fwd_txfm2d_8x32_N4_c,
+    svt_av2_fwd_txfm2d_32x8_N4_c,       svt_av2_fwd_txfm2d_16x64_N4_c,
+    svt_av2_fwd_txfm2d_64x16_N4_c,
 };
 
 static INLINE int get_txfm1d_size(TxfmType txfm_type) {

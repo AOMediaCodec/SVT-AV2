@@ -101,7 +101,7 @@ static bool is_ext_block(const uint32_t sb_type) {
     return true;
 }
 
-using namespace svt_av1_e2e_tools;
+using namespace svt_av2_e2e_tools;
 
 RefDecoder* create_reference_decoder(bool enable_analyzer /* = false*/) {
     RefDecoder::RefDecoderErr ret = RefDecoder::REF_CODEC_OK;

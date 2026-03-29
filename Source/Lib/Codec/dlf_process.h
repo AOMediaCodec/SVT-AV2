@@ -15,7 +15,7 @@
 #include "sys_resource_manager.h"
 #include "object.h"
 #include "pic_buffer_desc.h"
-#include "EbSvtAv1Formats.h"
+#include "EbSvtAv2Formats.h"
 
 /**************************************
  * Dlf Context

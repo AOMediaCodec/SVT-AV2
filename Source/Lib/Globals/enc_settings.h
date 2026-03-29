@@ -12,7 +12,7 @@
 #ifndef EbEncSettings_h
 #define EbEncSettings_h
 
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "EbDebugMacros.h"
 #include "sequence_control_set.h"
 
@@ -24,10 +24,10 @@
 // Have an unusual magic number to reduce probablity of user using them
 #define DEFAULT_TBR 2000513
 
-void svt_av1_print_lib_params(SequenceControlSet* scs);
+void svt_av2_print_lib_params(SequenceControlSet* scs);
 
-EbErrorType svt_av1_verify_settings(struct SequenceControlSet* scs);
+EbErrorType svt_av2_verify_settings(struct SequenceControlSet* scs);
 
-EbErrorType svt_av1_set_default_params(EbSvtAv1EncConfiguration* config_ptr);
+EbErrorType svt_av2_set_default_params(EbSvtAv2EncConfiguration* config_ptr);
 
 #endif // EbEncSettings_h

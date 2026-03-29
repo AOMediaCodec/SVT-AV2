@@ -43,7 +43,7 @@ typedef struct RestContext {
 } RestContext;
 
 void        svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs);
-void        svt_av1_loop_restoration_filter_frame(int32_t* rst_tmpbuf, Yv12BufferConfig* frame, Av1Common* cm,
+void        svt_av2_loop_restoration_filter_frame(int32_t* rst_tmpbuf, Yv12BufferConfig* frame, Av1Common* cm,
                                                   int32_t optimized_lr);
 EbErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
 EbErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
@@ -71,7 +71,7 @@ static void rest_context_dctor(EbPtr p) {
 EbErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
                                       int demux_index) {
     const SequenceControlSet*       scs    = enc_handle_ptr->scs_instance->scs;
-    const EbSvtAv1EncConfiguration* config = &scs->static_config;
+    const EbSvtAv2EncConfiguration* config = &scs->static_config;
     RestContext*                    context_ptr;
     const bool                      allintra = scs->allintra;
     const bool                      rtc_tune = scs->static_config.rtc;
@@ -340,7 +340,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                     if (pcs->rst_info[0].frame_restoration_type != RESTORE_NONE ||
                         pcs->rst_info[1].frame_restoration_type != RESTORE_NONE ||
                         pcs->rst_info[2].frame_restoration_type != RESTORE_NONE) {
-                        svt_av1_loop_restoration_filter_frame(context_ptr->rst_tmpbuf, cm->frame_to_show, cm, 0);
+                        svt_av2_loop_restoration_filter_frame(context_ptr->rst_tmpbuf, cm->frame_to_show, cm, 0);
                     }
                 }
             } else {

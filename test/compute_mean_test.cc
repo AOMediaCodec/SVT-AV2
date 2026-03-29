@@ -56,7 +56,7 @@
 
 namespace {
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 static const int block_size = 8 * 8;
 static const int test_times = 10000;

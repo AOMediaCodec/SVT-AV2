@@ -204,7 +204,7 @@ static EbErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, in
         init_memory_file_map(app_cfg);
         init_reader(app_cfg);
 
-        app_svt_av1_get_time(&app_cfg->performance_context.lib_start_time[0],
+        app_svt_av2_get_time(&app_cfg->performance_context.lib_start_time[0],
                              &app_cfg->performance_context.lib_start_time[1]);
         // Update pass
         app_cfg->config.pass = passes == 1 ? app_cfg->config.pass // Single-Pass
@@ -239,7 +239,7 @@ static void print_summary_to_file(const EbConfig* app_cfg, FILE* f) {
     }
 
     const EbPerformanceContext*     ctx = &app_cfg->performance_context;
-    const EbSvtAv1EncConfiguration* cfg = &app_cfg->config;
+    const EbSvtAv2EncConfiguration* cfg = &app_cfg->config;
 
     uint64_t frame_count = ctx->frame_count;
     double   frame_rate  = (double)cfg->frame_rate_numerator / cfg->frame_rate_denominator;
@@ -307,7 +307,7 @@ static void print_performance(const EncContext* const enc_context) {
         EbConfig* app_cfg = c->app_cfg;
         if (app_cfg->stop_encoder == false) {
             if ((app_cfg->config.pass == 0 ||
-                 (app_cfg->config.pass == 2 && app_cfg->config.rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF) ||
+                 (app_cfg->config.pass == 2 && app_cfg->config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) ||
                  app_cfg->config.pass == 3)) {
                 fprintf(stderr,
                         "\nAverage Speed:\t\t%.3f fps\nTotal Encoding Time:\t%.0f "
@@ -397,7 +397,7 @@ static void enc_channel_start(EncChannel* c) {
         c->exit_cond_recon  = app_cfg->recon_file ? APP_ExitConditionNone : APP_ExitConditionError;
         c->exit_cond_input  = APP_ExitConditionNone;
         c->active           = true;
-        app_svt_av1_get_time(&app_cfg->performance_context.encode_start_time[0],
+        app_svt_av2_get_time(&app_cfg->performance_context.encode_start_time[0],
                              &app_cfg->performance_context.encode_start_time[1]);
     }
 }

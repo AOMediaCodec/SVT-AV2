@@ -758,7 +758,7 @@ static INLINE void highbd_down2_symeven_w8_end_part_avx2(const uint16_t* const i
     *output = optr;
 }
 
-void svt_av1_interpolate_core_avx2(const uint8_t* const input, int in_length, uint8_t* output, int out_length,
+void svt_av2_interpolate_core_avx2(const uint8_t* const input, int in_length, uint8_t* output, int out_length,
                                    const int16_t* interp_filters) {
     const int32_t steps  = 16;
     const int32_t delta  = (((uint32_t)in_length << RS_SCALE_SUBPEL_BITS) + out_length / 2) / out_length;
@@ -819,7 +819,7 @@ void svt_av1_interpolate_core_avx2(const uint8_t* const input, int in_length, ui
     }
 }
 
-void svt_av1_down2_symeven_avx2(const uint8_t* const input, int length, uint8_t* output) {
+void svt_av2_down2_symeven_avx2(const uint8_t* const input, int length, uint8_t* output) {
     const int16_t* filter          = svt_aom_av1_down2_symeven_half_filter;
     const int      filter_len_half = sizeof(svt_aom_av1_down2_symeven_half_filter) / 2;
     const int      steps           = 32;
@@ -862,7 +862,7 @@ void svt_av1_down2_symeven_avx2(const uint8_t* const input, int length, uint8_t*
     }
 }
 
-void svt_av1_highbd_interpolate_core_avx2(const uint16_t* const input, int in_length, uint16_t* output, int out_length,
+void svt_av2_highbd_interpolate_core_avx2(const uint16_t* const input, int in_length, uint16_t* output, int out_length,
                                           int bd, const int16_t* interp_filters) {
     const int32_t steps = 8;
     __m256i       max;
@@ -972,7 +972,7 @@ static INLINE uint16_t highbd_interpolate_compute_1pt(const uint16_t* in, const 
     return clip_pixel_highbd(ROUND_POWER_OF_TWO(sum, FILTER_BITS), bd);
 }
 
-static EbErrorType svt_av1_highbd_interpolate_core_col_avx2(const uint16_t* const input, int in_width, int in_height,
+static EbErrorType svt_av2_highbd_interpolate_core_col_avx2(const uint16_t* const input, int in_width, int in_height,
                                                             int in_stride, uint16_t* output, int out_height,
                                                             int out_stride, int bd, const int16_t* interp_filters) {
     const int32_t steps = 8;
@@ -1391,7 +1391,7 @@ static INLINE void interpolate_core_col_w16_avx2(__m128i short_src[16], __m256i 
     _mm_storeu_si128((__m128i*)optr, m128_0to15);
 }
 
-static EbErrorType svt_av1_interpolate_core_col_avx2(const uint8_t* const input, int in_width, int in_height,
+static EbErrorType svt_av2_interpolate_core_col_avx2(const uint8_t* const input, int in_width, int in_height,
                                                      int in_stride, uint8_t* output, int out_height, int out_stride,
                                                      const int16_t* interp_filters) {
     const int32_t steps = 16; // output steps
@@ -1635,7 +1635,7 @@ static EbErrorType svt_av1_interpolate_core_col_avx2(const uint8_t* const input,
     return EB_ErrorNone;
 }
 
-void svt_av1_highbd_down2_symeven_avx2(const uint16_t* const input, int length, uint16_t* output, int bd) {
+void svt_av2_highbd_down2_symeven_avx2(const uint16_t* const input, int length, uint16_t* output, int bd) {
     const int16_t* filter          = svt_aom_av1_down2_symeven_half_filter;
     const int      filter_len_half = sizeof(svt_aom_av1_down2_symeven_half_filter) / 2;
     const int      steps           = 16;
@@ -2046,7 +2046,7 @@ static INLINE void highbd_down2_symeven_output_2x8_kernel(const __m256i vec_src[
     _mm_storeu_si128((__m128i*)(optr + out_stride), vec_8pt_i16);
 }
 
-static EbErrorType svt_av1_highbd_down2_symeven_col_avx2(const uint16_t* const input, int in_width, int in_height,
+static EbErrorType svt_av2_highbd_down2_symeven_col_avx2(const uint16_t* const input, int in_width, int in_height,
                                                          int in_stride, uint16_t* output, int out_stride, int bd) {
     EbErrorType ret = EB_ErrorNone;
 
@@ -2343,7 +2343,7 @@ static void fill_col_to_arr(const uint8_t* img, int stride, int len, uint8_t* ar
     }
 }
 
-static EbErrorType svt_av1_down2_symeven_col_avx2(const uint8_t* const input, int in_width, int in_height,
+static EbErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, int in_width, int in_height,
                                                   int in_stride, uint8_t* output, int out_stride) {
     EbErrorType ret = EB_ErrorNone;
 
@@ -2529,7 +2529,7 @@ static EbErrorType svt_av1_down2_symeven_col_avx2(const uint8_t* const input, in
             optr = &output[col];
 
             fill_col_to_arr(in, in_stride, in_height, arrbuf);
-            svt_av1_down2_symeven_avx2(arrbuf, in_height, arrbuf2);
+            svt_av2_down2_symeven_avx2(arrbuf, in_height, arrbuf2);
             fill_arr_to_col(optr, out_stride, out_height, arrbuf2);
         }
 
@@ -2604,13 +2604,13 @@ static EbErrorType highbd_resize_multistep(const uint16_t* const input, int leng
             if (filteredlength & 1) {
                 assert(0);
             } else {
-                svt_av1_highbd_down2_symeven_avx2(in, filteredlength, out, bd);
+                svt_av2_highbd_down2_symeven_avx2(in, filteredlength, out, bd);
             }
             filteredlength = proj_filteredlength;
         }
         if (filteredlength != olength) {
             const InterpKernel* interp_filters = choose_interp_filter(filteredlength, olength);
-            svt_av1_highbd_interpolate_core_avx2(out, filteredlength, output, olength, bd, &interp_filters[0][0]);
+            svt_av2_highbd_interpolate_core_avx2(out, filteredlength, output, olength, bd, &interp_filters[0][0]);
         }
 
         if (output_tmp != NULL) {
@@ -2618,7 +2618,7 @@ static EbErrorType highbd_resize_multistep(const uint16_t* const input, int leng
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(length, olength);
-        svt_av1_highbd_interpolate_core_avx2(input, length, output, olength, bd, &interp_filters[0][0]);
+        svt_av2_highbd_interpolate_core_avx2(input, length, output, olength, bd, &interp_filters[0][0]);
     }
 
     return EB_ErrorNone;
@@ -2652,13 +2652,13 @@ static EbErrorType highbd_resize_multistep_vertical(const uint16_t* const input,
             if (filteredlength & 1) {
                 assert(0); // inactive code path
             } else {
-                svt_av1_highbd_down2_symeven_col_avx2(in, in_width, in_height, in_stride, out, out_stride, bd);
+                svt_av2_highbd_down2_symeven_col_avx2(in, in_width, in_height, in_stride, out, out_stride, bd);
             }
             filteredlength = proj_filteredlength;
         }
         if (filteredlength != out_height) {
             const InterpKernel* interp_filters = choose_interp_filter(filteredlength, out_height);
-            svt_av1_highbd_interpolate_core_col_avx2(out,
+            svt_av2_highbd_interpolate_core_col_avx2(out,
                                                      in_width,
                                                      filteredlength,
                                                      filteredlength,
@@ -2674,14 +2674,14 @@ static EbErrorType highbd_resize_multistep_vertical(const uint16_t* const input,
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(in_height, out_height);
-        svt_av1_highbd_interpolate_core_col_avx2(
+        svt_av2_highbd_interpolate_core_col_avx2(
             input, in_width, in_height, in_stride, output, out_height, out_stride, bd, &interp_filters[0][0]);
     }
 
     return EB_ErrorNone;
 }
 
-EbErrorType svt_av1_highbd_resize_plane_avx2(const uint16_t* const input, int in_height, int in_width, int in_stride,
+EbErrorType svt_av2_highbd_resize_plane_avx2(const uint16_t* const input, int in_height, int in_width, int in_stride,
                                              uint16_t* output, int out_height, int out_width, int out_stride, int bd) {
     EbErrorType ret = EB_ErrorNone;
     uint16_t*   intbuf;
@@ -2733,13 +2733,13 @@ static EbErrorType resize_multistep(const uint8_t* const input, int length, uint
             if (filteredlength & 1) {
                 assert(0);
             } else {
-                svt_av1_down2_symeven_avx2(in, filteredlength, out);
+                svt_av2_down2_symeven_avx2(in, filteredlength, out);
             }
             filteredlength = proj_filteredlength;
         }
         if (filteredlength != olength) {
             const InterpKernel* interp_filters = choose_interp_filter(filteredlength, olength);
-            svt_av1_interpolate_core_avx2(out, filteredlength, output, olength, &interp_filters[0][0]);
+            svt_av2_interpolate_core_avx2(out, filteredlength, output, olength, &interp_filters[0][0]);
         }
 
         if (output_tmp != NULL) {
@@ -2747,7 +2747,7 @@ static EbErrorType resize_multistep(const uint8_t* const input, int length, uint
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(length, olength);
-        svt_av1_interpolate_core_avx2(input, length, output, olength, &interp_filters[0][0]);
+        svt_av2_interpolate_core_avx2(input, length, output, olength, &interp_filters[0][0]);
     }
 
     return EB_ErrorNone;
@@ -2780,13 +2780,13 @@ static EbErrorType resize_multistep_vertical(const uint8_t* const input, int in_
             if (filteredlength & 1) {
                 assert(0); // inactive code path
             } else {
-                svt_av1_down2_symeven_col_avx2(in, in_width, in_height, in_stride, out, out_stride);
+                svt_av2_down2_symeven_col_avx2(in, in_width, in_height, in_stride, out, out_stride);
             }
             filteredlength = proj_filteredlength;
         }
         if (filteredlength != out_height) {
             const InterpKernel* interp_filters = choose_interp_filter(filteredlength, out_height);
-            svt_av1_interpolate_core_col_avx2(
+            svt_av2_interpolate_core_col_avx2(
                 out, in_width, filteredlength, filteredlength, output, out_height, out_stride, &interp_filters[0][0]);
         }
 
@@ -2795,14 +2795,14 @@ static EbErrorType resize_multistep_vertical(const uint8_t* const input, int in_
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(in_height, out_height);
-        svt_av1_interpolate_core_col_avx2(
+        svt_av2_interpolate_core_col_avx2(
             input, in_width, in_height, in_stride, output, out_height, out_stride, &interp_filters[0][0]);
     }
 
     return EB_ErrorNone;
 }
 
-EbErrorType svt_av1_resize_plane_avx2(const uint8_t* const input, int in_height, int in_width, int in_stride,
+EbErrorType svt_av2_resize_plane_avx2(const uint8_t* const input, int in_height, int in_width, int in_stride,
                                       uint8_t* output, int out_height, int out_width, int out_stride) {
     EbErrorType ret = EB_ErrorNone;
     uint8_t*    intbuf;

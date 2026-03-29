@@ -18,8 +18,8 @@
 #include <string.h>
 #include <stddef.h>
 #include <assert.h>
-#include "EbSvtAv1.h"
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2.h"
+#include "EbSvtAv2Enc.h"
 #include <stdbool.h>
 #include "avm_definitions.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"

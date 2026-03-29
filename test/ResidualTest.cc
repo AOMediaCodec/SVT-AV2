@@ -36,7 +36,7 @@
 #include "random.h"
 #include "util.h"
 
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 
 namespace {
 typedef enum { VAL_MIN, VAL_MAX, VAL_RANDOM } TestPattern;
@@ -165,7 +165,7 @@ class ResidualKernel8BitTest
 
         prepare_data();
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             svt_residual_kernel8bit_c(input_,
@@ -178,15 +178,15 @@ class ResidualKernel8BitTest
                                       area_height_);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
 
         svt_buf_random_s16(residual2_, test_size_);
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t j = 0; j < num_loop; j++) {
             test_func_(input_,
@@ -200,8 +200,8 @@ class ResidualKernel8BitTest
         }
         check_residuals(area_width_, area_height_);
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);

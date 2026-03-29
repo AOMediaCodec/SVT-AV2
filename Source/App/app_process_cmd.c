@@ -20,7 +20,7 @@
 #include <ctype.h>
 #include "app_context.h"
 #include "app_config.h"
-#include "EbSvtAv1ErrorCodes.h"
+#include "EbSvtAv2ErrorCodes.h"
 #include "app_input_y4m.h"
 #include "svt_time.h"
 
@@ -228,11 +228,11 @@ static void injector(uint64_t processed_frame_count, uint32_t injector_frame_rat
 
     if (first_time == 0) {
         first_time = 1;
-        app_svt_av1_get_time(&start_times_seconds, &start_timesu_seconds);
+        app_svt_av2_get_time(&start_times_seconds, &start_timesu_seconds);
     } else {
         uint64_t current_times_seconds, current_timesu_seconds;
-        app_svt_av1_get_time(&current_times_seconds, &current_timesu_seconds);
-        const double elapsed_time = app_svt_av1_compute_overall_elapsed_time(
+        app_svt_av2_get_time(&current_times_seconds, &current_timesu_seconds);
+        const double elapsed_time = app_svt_av2_compute_overall_elapsed_time(
             start_times_seconds, start_timesu_seconds, current_times_seconds, current_timesu_seconds);
         const int    buffer_frames     = 0; // How far ahead of time should we let it get
         const double injector_interval = (double)(1 << 16) / injector_frame_rate; // 1.0 / injector frame rate (in this
@@ -240,7 +240,7 @@ static void injector(uint64_t processed_frame_count, uint32_t injector_frame_rat
         const double predicted_time  = (processed_frame_count - buffer_frames) * injector_interval;
         const int    milli_sec_ahead = (int)(1000 * (predicted_time - elapsed_time));
         if (milli_sec_ahead > 0) {
-            app_svt_av1_sleep(milli_sec_ahead);
+            app_svt_av2_sleep(milli_sec_ahead);
         }
     }
 }
@@ -279,36 +279,36 @@ bool process_skip(EbConfig* app_cfg, EbBufferHeaderType* header_ptr) {
 #if FTR_RATE_ON_FLY_SAMPLE
 // test_update_rate_info: sample test case for updating the rate info on the fly
 static EbErrorType test_update_rate_info(uint64_t pic_num, EbBufferHeaderType* header_ptr) {
-    SvtAv1RateInfo* data;
+    SvtAv2RateInfo* data;
     int             interval = 180;
     if (pic_num == 0) {
         return EB_ErrorNone;
     } else if (pic_num % (5 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->target_bit_rate = 2000;
     } else if (pic_num % (4 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->target_bit_rate = 300;
     } else if (pic_num % (3 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->target_bit_rate = 500;
     } else if (pic_num % (2 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->target_bit_rate = 1000;
     } else if (pic_num % interval == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->target_bit_rate = 200;
     } else {
         return EB_ErrorNone;
     }
     data->target_bit_rate *= 1000;
     EbPrivDataNode* new_node = (EbPrivDataNode*)malloc(sizeof(EbPrivDataNode));
-    new_node->size           = sizeof(SvtAv1RateInfo);
+    new_node->size           = sizeof(SvtAv2RateInfo);
     new_node->node_type      = RATE_CHANGE_EVENT;
     new_node->data           = data;
     new_node->next           = NULL;
@@ -329,40 +329,40 @@ static EbErrorType test_update_rate_info(uint64_t pic_num, EbBufferHeaderType* h
 
 // test_update_rate_info: sample test case for updating the QP on the fly
 static EbErrorType test_update_qp_info(uint64_t pic_num, EbBufferHeaderType* header_ptr) {
-    SvtAv1RateInfo* data;
+    SvtAv2RateInfo* data;
     int             interval = 120;
     if (pic_num == 0) {
         return EB_ErrorNone;
     } else if (pic_num % (5 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->seq_qp         = 20;
         header_ptr->pic_type = EB_AV1_KEY_PICTURE;
     } else if (pic_num % (4 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->seq_qp         = 25;
         header_ptr->pic_type = EB_AV1_KEY_PICTURE;
     } else if (pic_num % (3 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->seq_qp         = 45;
         header_ptr->pic_type = EB_AV1_KEY_PICTURE;
     } else if (pic_num % (2 * interval) == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->seq_qp         = 55;
         header_ptr->pic_type = EB_AV1_KEY_PICTURE;
     } else if (pic_num % interval == 0) {
-        data = (SvtAv1RateInfo*)malloc(sizeof(SvtAv1RateInfo));
-        memset(data, 0, sizeof(SvtAv1RateInfo));
+        data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
+        memset(data, 0, sizeof(SvtAv2RateInfo));
         data->seq_qp         = 63;
         header_ptr->pic_type = EB_AV1_KEY_PICTURE;
     } else {
         return EB_ErrorNone;
     }
     EbPrivDataNode* new_node = (EbPrivDataNode*)malloc(sizeof(EbPrivDataNode));
-    new_node->size           = sizeof(SvtAv1RateInfo);
+    new_node->size           = sizeof(SvtAv2RateInfo);
     new_node->node_type      = RATE_CHANGE_EVENT;
     new_node->data           = data;
     new_node->next           = NULL;
@@ -384,40 +384,40 @@ static EbErrorType test_update_qp_info(uint64_t pic_num, EbBufferHeaderType* hea
 #if FTR_FRAME_RATE_ON_FLY_SAMPLE
 // test_update_frame_rate_info: sample test case for updating the rate info on the fly
 static EbErrorType test_update_frame_rate_info(uint64_t pic_num, EbBufferHeaderType* header_ptr) {
-    SvtAv1FrameRateInfo* data;
+    SvtAv2FrameRateInfo* data;
     int                  interval = 500;
     if (pic_num == 0) {
         return EB_ErrorNone;
     } else if (pic_num % (5 * interval) == 0) {
-        data = (SvtAv1FrameRateInfo*)malloc(sizeof(SvtAv1FrameRateInfo));
-        memset(data, 0, sizeof(SvtAv1FrameRateInfo));
+        data = (SvtAv2FrameRateInfo*)malloc(sizeof(SvtAv2FrameRateInfo));
+        memset(data, 0, sizeof(SvtAv2FrameRateInfo));
         data->frame_rate_numerator   = 24000;
         data->frame_rate_denominator = 1000;
     } else if (pic_num % (4 * interval) == 0) {
-        data = (SvtAv1FrameRateInfo*)malloc(sizeof(SvtAv1FrameRateInfo));
-        memset(data, 0, sizeof(SvtAv1FrameRateInfo));
+        data = (SvtAv2FrameRateInfo*)malloc(sizeof(SvtAv2FrameRateInfo));
+        memset(data, 0, sizeof(SvtAv2FrameRateInfo));
         data->frame_rate_numerator   = 30000;
         data->frame_rate_denominator = 1000;
     } else if (pic_num % (3 * interval) == 0) {
-        data = (SvtAv1FrameRateInfo*)malloc(sizeof(SvtAv1FrameRateInfo));
-        memset(data, 0, sizeof(SvtAv1FrameRateInfo));
+        data = (SvtAv2FrameRateInfo*)malloc(sizeof(SvtAv2FrameRateInfo));
+        memset(data, 0, sizeof(SvtAv2FrameRateInfo));
         data->frame_rate_numerator   = 15000;
         data->frame_rate_denominator = 1000;
     } else if (pic_num % (2 * interval) == 0) {
-        data = (SvtAv1FrameRateInfo*)malloc(sizeof(SvtAv1FrameRateInfo));
-        memset(data, 0, sizeof(SvtAv1FrameRateInfo));
+        data = (SvtAv2FrameRateInfo*)malloc(sizeof(SvtAv2FrameRateInfo));
+        memset(data, 0, sizeof(SvtAv2FrameRateInfo));
         data->frame_rate_numerator   = 60000;
         data->frame_rate_denominator = 1000;
     } else if (pic_num % interval == 0) {
-        data = (SvtAv1FrameRateInfo*)malloc(sizeof(SvtAv1FrameRateInfo));
-        memset(data, 0, sizeof(SvtAv1FrameRateInfo));
+        data = (SvtAv2FrameRateInfo*)malloc(sizeof(SvtAv2FrameRateInfo));
+        memset(data, 0, sizeof(SvtAv2FrameRateInfo));
         data->frame_rate_numerator   = 30000;
         data->frame_rate_denominator = 1000;
     } else {
         return EB_ErrorNone;
     }
     EbPrivDataNode* new_node = (EbPrivDataNode*)malloc(sizeof(EbPrivDataNode));
-    new_node->size           = sizeof(SvtAv1FrameRateInfo);
+    new_node->size           = sizeof(SvtAv2FrameRateInfo);
     new_node->node_type      = FRAME_RATE_CHANGE_EVENT;
     new_node->data           = data;
     new_node->next           = NULL;
@@ -443,12 +443,12 @@ static EbErrorType test_update_psnr_per_frame_info(uint64_t pic_num, EbBufferHea
     if (pic_num % (1 * interval) != 0) {
         return EB_ErrorNone;
     }
-    SvtAv1ComputeQualityInfo* data = (SvtAv1ComputeQualityInfo*)malloc(sizeof(SvtAv1ComputeQualityInfo));
+    SvtAv2ComputeQualityInfo* data = (SvtAv2ComputeQualityInfo*)malloc(sizeof(SvtAv2ComputeQualityInfo));
     data->compute_psnr             = true;
     data->compute_ssim             = false;
 
     EbPrivDataNode* new_node = (EbPrivDataNode*)malloc(sizeof(EbPrivDataNode));
-    new_node->size           = sizeof(SvtAv1ComputeQualityInfo);
+    new_node->size           = sizeof(SvtAv2ComputeQualityInfo);
     new_node->node_type      = COMPUTE_QUALITY_EVENT;
     new_node->data           = data;
     new_node->next           = NULL;
@@ -470,40 +470,40 @@ static EbErrorType test_update_psnr_per_frame_info(uint64_t pic_num, EbBufferHea
 #if FTR_RES_ON_FLY_SAMPLE
 // test_update_rate_info: sample test case for updating the resolution on the fly
 static EbErrorType test_update_input_pic_def(uint64_t pic_num, EbBufferHeaderType* header_ptr, EbConfig* app_cfg) {
-    SvtAv1InputPicDef* data;
+    SvtAv2InputPicDef* data;
     int                interval = 60;
     if (pic_num == 0) {
         return EB_ErrorNone;
     } else if (pic_num % (5 * interval) == 0) {
-        data                    = (SvtAv1InputPicDef*)malloc(sizeof(SvtAv1InputPicDef));
+        data                    = (SvtAv2InputPicDef*)malloc(sizeof(SvtAv2InputPicDef));
         data->input_luma_height = 360;
         data->input_luma_width  = 640;
         data->input_pad_bottom  = 0;
         data->input_pad_right   = 0;
         header_ptr->pic_type    = EB_AV1_KEY_PICTURE;
     } else if (pic_num % (4 * interval) == 0) {
-        data                    = (SvtAv1InputPicDef*)malloc(sizeof(SvtAv1InputPicDef));
+        data                    = (SvtAv2InputPicDef*)malloc(sizeof(SvtAv2InputPicDef));
         data->input_luma_height = 720;
         data->input_luma_width  = 1280;
         data->input_pad_bottom  = 0;
         data->input_pad_right   = 0;
         header_ptr->pic_type    = EB_AV1_KEY_PICTURE;
     } else if (pic_num % (3 * interval) == 0) {
-        data                    = (SvtAv1InputPicDef*)malloc(sizeof(SvtAv1InputPicDef));
+        data                    = (SvtAv2InputPicDef*)malloc(sizeof(SvtAv2InputPicDef));
         data->input_luma_height = 1080;
         data->input_luma_width  = 1920;
         data->input_pad_bottom  = 0;
         data->input_pad_right   = 0;
         header_ptr->pic_type    = EB_AV1_KEY_PICTURE;
     } else if (pic_num % (2 * interval) == 0) {
-        data                    = (SvtAv1InputPicDef*)malloc(sizeof(SvtAv1InputPicDef));
+        data                    = (SvtAv2InputPicDef*)malloc(sizeof(SvtAv2InputPicDef));
         data->input_luma_height = 720;
         data->input_luma_width  = 1280;
         data->input_pad_bottom  = 0;
         data->input_pad_right   = 0;
         header_ptr->pic_type    = EB_AV1_KEY_PICTURE;
     } else if (pic_num % (1 * interval) == 0) {
-        data                    = (SvtAv1InputPicDef*)malloc(sizeof(SvtAv1InputPicDef));
+        data                    = (SvtAv2InputPicDef*)malloc(sizeof(SvtAv2InputPicDef));
         data->input_luma_height = 360;
         data->input_luma_width  = 640;
         data->input_pad_bottom  = 0;
@@ -514,7 +514,7 @@ static EbErrorType test_update_input_pic_def(uint64_t pic_num, EbBufferHeaderTyp
     }
     EbPrivDataNode* new_node = (EbPrivDataNode*)malloc(sizeof(EbPrivDataNode));
 
-    new_node->size               = sizeof(SvtAv1InputPicDef);
+    new_node->size               = sizeof(SvtAv2InputPicDef);
     new_node->node_type          = RES_CHANGE_EVENT;
     new_node->data               = data;
     new_node->next               = NULL;
@@ -536,11 +536,11 @@ static EbErrorType test_update_input_pic_def(uint64_t pic_num, EbBufferHeaderTyp
 }
 #endif
 
-static EbErrorType retrieve_roi_map_event(SvtAv1RoiMap* roi_map, uint64_t pic_num, EbBufferHeaderType* header_ptr) {
+static EbErrorType retrieve_roi_map_event(SvtAv2RoiMap* roi_map, uint64_t pic_num, EbBufferHeaderType* header_ptr) {
     if (roi_map == NULL || roi_map->evt_list == NULL) {
         return EB_ErrorNone;
     }
-    SvtAv1RoiMapEvt* evt = roi_map->cur_evt != NULL ? roi_map->cur_evt->next : roi_map->evt_list;
+    SvtAv2RoiMapEvt* evt = roi_map->cur_evt != NULL ? roi_map->cur_evt->next : roi_map->evt_list;
     if (evt == NULL) {
         return EB_ErrorUndefined;
     }
@@ -555,8 +555,8 @@ static EbErrorType retrieve_roi_map_event(SvtAv1RoiMap* roi_map, uint64_t pic_nu
     if (new_node == NULL) {
         return EB_ErrorInsufficientResources;
     }
-    SvtAv1RoiMapEvt* data = evt; // shallow copy
-    new_node->size        = sizeof(SvtAv1RoiMapEvt*);
+    SvtAv2RoiMapEvt* data = evt; // shallow copy
+    new_node->size        = sizeof(SvtAv2RoiMapEvt*);
     new_node->node_type   = ROI_MAP_EVENT;
     new_node->data        = data;
     new_node->next        = NULL;
@@ -658,7 +658,7 @@ void process_input_buffer(EncChannel* channel) {
 #endif
             retrieve_roi_map_event(app_cfg->roi_map, header_ptr->pts, header_ptr);
             // Send the picture
-            if (svt_av1_enc_send_picture(component_handle, header_ptr) != EB_ErrorNone) {
+            if (svt_av2_enc_send_picture(component_handle, header_ptr) != EB_ErrorNone) {
                 return_value = APP_ExitConditionFinished;
             }
             // p_app_private is deep copied so it's safe to free it now
@@ -670,7 +670,7 @@ void process_input_buffer(EncChannel* channel) {
         }
         if ((app_cfg->processed_frame_count == (uint64_t)app_cfg->frames_to_be_encoded) || app_cfg->stop_encoder) {
             header_ptr->flags = EB_BUFFERFLAG_EOS;
-            svt_av1_enc_send_picture(component_handle,
+            svt_av2_enc_send_picture(component_handle,
                                      &(EbBufferHeaderType){
                                          .flags    = EB_BUFFERFLAG_EOS,
                                          .pic_type = EB_AV1_INVALID_PICTURE,
@@ -961,7 +961,7 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
     while (is_alt_ref) {
         is_alt_ref = 0;
         // If we are not in low-delay mode, this is a non-blocking call until all input frames are sent
-        EbErrorType stream_status = svt_av1_enc_get_packet(component_handle, &header_ptr, pic_send_done);
+        EbErrorType stream_status = svt_av2_enc_get_packet(component_handle, &header_ptr, pic_send_done);
 
         if (stream_status == EB_ErrorMax) {
             fprintf(stderr, "\n");
@@ -976,12 +976,12 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
                 *port_state  = APP_PortInactive;
                 return_value = APP_ExitConditionFinished;
                 // Release the output buffer
-                svt_av1_enc_release_out_buffer(&header_ptr);
+                svt_av2_enc_release_out_buffer(&header_ptr);
 
                 if (app_cfg->config.pass == ENC_FIRST_PASS) {
-                    SvtAv1FixedBuf first_pass_stat;
-                    EbErrorType    ret = svt_av1_enc_get_stream_info(
-                        component_handle, SVT_AV1_STREAM_INFO_FIRST_PASS_STATS_OUT, &first_pass_stat);
+                    SvtAv2FixedBuf first_pass_stat;
+                    EbErrorType    ret = svt_av2_enc_get_stream_info(
+                        component_handle, SVT_AV2_STREAM_INFO_FIRST_PASS_STATS_OUT, &first_pass_stat);
                     if (ret == EB_ErrorNone) {
                         if (app_cfg->output_stat_file) {
                             fwrite(first_pass_stat.buf, 1, first_pass_stat.sz, app_cfg->output_stat_file);
@@ -1000,17 +1000,17 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
                 }
                 *total_latency += (uint64_t)header_ptr->n_tick_count;
                 *max_latency = (header_ptr->n_tick_count > *max_latency) ? header_ptr->n_tick_count : *max_latency;
-                app_svt_av1_get_time(&finish_s_time, &finish_u_time);
+                app_svt_av2_get_time(&finish_s_time, &finish_u_time);
 
                 // total execution time, inc init time
-                app_cfg->performance_context.total_execution_time = app_svt_av1_compute_overall_elapsed_time(
+                app_cfg->performance_context.total_execution_time = app_svt_av2_compute_overall_elapsed_time(
                     app_cfg->performance_context.lib_start_time[0],
                     app_cfg->performance_context.lib_start_time[1],
                     finish_s_time,
                     finish_u_time);
 
                 // total encode time
-                app_cfg->performance_context.total_encode_time = app_svt_av1_compute_overall_elapsed_time(
+                app_cfg->performance_context.total_encode_time = app_svt_av2_compute_overall_elapsed_time(
                     app_cfg->performance_context.encode_start_time[0],
                     app_cfg->performance_context.encode_start_time[1],
                     finish_s_time,
@@ -1035,7 +1035,7 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
                 // Update Output Port Activity State
                 return_value = APP_ExitConditionNone;
                 // Release the output buffer
-                svt_av1_enc_release_out_buffer(&header_ptr);
+                svt_av2_enc_release_out_buffer(&header_ptr);
 
                 ++*frame_count;
             }
@@ -1135,7 +1135,7 @@ void process_output_recon_buffer(EncChannel* channel) {
         return;
     }
     // non-blocking call until all input frames are sent
-    EbErrorType recon_status = svt_av1_get_recon(component_handle, header_ptr);
+    EbErrorType recon_status = svt_av2_get_recon(component_handle, header_ptr);
 
     if (recon_status == EB_ErrorMax) {
         fprintf(stderr, "\n");

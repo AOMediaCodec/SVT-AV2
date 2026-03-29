@@ -40,7 +40,7 @@ static INLINE void sr_y_2tap_32_avx2(const uint8_t* const src, const __m256i coe
     sr_y_round_store_32_avx2(r, dst);
 }
 
-void svt_av1_convolve_y_sr_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_y_sr_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                 int32_t h, const InterpFilterParams* filter_params_x,
                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                 const int32_t subpel_y_q4, ConvolveParams* conv_params) {
@@ -911,7 +911,7 @@ SIMD_INLINE void sr_x_8tap_32_avx2(const uint8_t* const src, const __m256i coeff
     sr_x_round_store_32_avx2(r, dst);
 }
 
-void svt_av1_convolve_x_sr_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_x_sr_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                 int32_t h, const InterpFilterParams* filter_params_x,
                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                 const int32_t subpel_y_q4, ConvolveParams* conv_params) {
@@ -1246,11 +1246,11 @@ static INLINE __m256i calc_mask_avx2(const __m256i mask_base, const __m256i s0, 
     // clamp(diff, 0, 64) can be skipped for diff is always in the range ( 38, 54)
 }
 
-void svt_av1_build_compound_diffwtd_mask_highbd_avx2(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
+void svt_av2_build_compound_diffwtd_mask_highbd_avx2(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
                                                      int src0_stride, const uint8_t* src1, int src1_stride, int h,
                                                      int w, int bd) {
     if (w < 16) {
-        svt_av1_build_compound_diffwtd_mask_highbd_ssse3(
+        svt_av2_build_compound_diffwtd_mask_highbd_ssse3(
             mask, mask_type, src0, src0_stride, src1, src1_stride, h, w, bd);
     } else {
         assert(mask_type == DIFFWTD_38 || mask_type == DIFFWTD_38_INV);
@@ -1341,7 +1341,7 @@ void svt_av1_build_compound_diffwtd_mask_highbd_avx2(uint8_t* mask, DIFFWTD_MASK
     }
 }
 
-void svt_av1_build_compound_diffwtd_mask_avx2(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
+void svt_av2_build_compound_diffwtd_mask_avx2(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
                                               int src0_stride, const uint8_t* src1, int src1_stride, int h, int w) {
     const int     mb          = (mask_type == DIFFWTD_38_INV) ? AOM_BLEND_A64_MAX_ALPHA : 0;
     const __m256i y_mask_base = _mm256_set1_epi16(38 - mb);
@@ -1447,9 +1447,9 @@ void svt_av1_build_compound_diffwtd_mask_avx2(uint8_t* mask, DIFFWTD_MASK_TYPE m
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
 
 /**
- * See svt_av1_wedge_sse_from_residuals_c
+ * See svt_av2_wedge_sse_from_residuals_c
  */
-uint64_t svt_av1_wedge_sse_from_residuals_avx2(const int16_t* r1, const int16_t* d, const uint8_t* m, int N) {
+uint64_t svt_av2_wedge_sse_from_residuals_avx2(const int16_t* r1, const int16_t* d, const uint8_t* m, int N) {
     int n = -N;
 
     uint64_t csse;
@@ -1790,7 +1790,7 @@ static INLINE void read_coeff(const TranLow* coeff, intptr_t offset, __m256i* c)
     }
 }
 
-int64_t svt_av1_block_error_avx2(const TranLow* coeff, const TranLow* dqcoeff, intptr_t block_size, int64_t* ssz) {
+int64_t svt_av2_block_error_avx2(const TranLow* coeff, const TranLow* dqcoeff, intptr_t block_size, int64_t* ssz) {
     __m256i       sse_reg, ssz_reg, coeff_reg, dqcoeff_reg;
     __m256i       exp_dqcoeff_lo, exp_dqcoeff_hi, exp_coeff_lo, exp_coeff_hi;
     __m256i       sse_reg_64hi, ssz_reg_64hi;
@@ -1846,9 +1846,9 @@ int64_t svt_av1_block_error_avx2(const TranLow* coeff, const TranLow* dqcoeff, i
 }
 
 /**
- * See svt_av1_wedge_sign_from_residuals_c
+ * See svt_av2_wedge_sign_from_residuals_c
  */
-int8_t svt_av1_wedge_sign_from_residuals_avx2(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
+int8_t svt_av2_wedge_sign_from_residuals_avx2(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
     int64_t acc;
     __m256i v_acc0_d = _mm256_setzero_si256();
 
@@ -1909,9 +1909,9 @@ int8_t svt_av1_wedge_sign_from_residuals_avx2(const int16_t* ds, const uint8_t* 
 }
 
 /**
- * svt_av1_wedge_compute_delta_squares_c
+ * svt_av2_wedge_compute_delta_squares_c
  */
-void svt_av1_wedge_compute_delta_squares_avx2(int16_t* d, const int16_t* a, const int16_t* b, int N) {
+void svt_av2_wedge_compute_delta_squares_avx2(int16_t* d, const int16_t* a, const int16_t* b, int N) {
     const __m256i v_neg_w = _mm256_set1_epi32(0xffff0001);
 
     assert(N % 64 == 0);
@@ -1978,7 +1978,7 @@ static INLINE int32_t sum_to_int32(__m256i sum_256) {
     return _mm_cvtsi128_si32(sum_128);
 }
 
-uint8_t svt_av1_compute_cul_level_avx2(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob) {
+uint8_t svt_av2_compute_cul_level_avx2(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob) {
     if (*eob == 1) {
         if (quant_coeff[0] > 0) {
             return (AOMMIN(COEFF_CONTEXT_MASK, quant_coeff[0]) + (2 << COEFF_CONTEXT_BITS));

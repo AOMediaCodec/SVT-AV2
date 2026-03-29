@@ -66,7 +66,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
 #define SUPERRES_INVALID_STATE 0x7fffffff
 
-bool svt_av1_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id) {
+bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id) {
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
     if (frm_hdr->segmentation_params.segmentation_enabled) {
         return pcs->lossless[segment_id];
@@ -613,9 +613,9 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
             mv.x             = mv0x;
             uint32_t mv_rate = 0;
             if (ctx->approx_inter_rate) {
-                mv_rate = (uint32_t)svt_av1_mv_bit_cost_light(&mv, &(ref_mv[0]));
+                mv_rate = (uint32_t)svt_av2_mv_bit_cost_light(&mv, &(ref_mv[0]));
             } else {
-                mv_rate = (uint32_t)svt_av1_mv_bit_cost(
+                mv_rate = (uint32_t)svt_av2_mv_bit_cost(
                     &mv, &(ref_mv[0]), md_rate_est_ctx->nmv_vec_cost, md_rate_est_ctx->nmvcoststack, MV_COST_WEIGHT);
             }
 
@@ -623,9 +623,9 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
                 mv.y = mv1y;
                 mv.x = mv1x;
                 if (ctx->approx_inter_rate) {
-                    mv_rate += (uint32_t)svt_av1_mv_bit_cost_light(&mv, &(ref_mv[1]));
+                    mv_rate += (uint32_t)svt_av2_mv_bit_cost_light(&mv, &(ref_mv[1]));
                 } else {
-                    mv_rate += (uint32_t)svt_av1_mv_bit_cost(&mv,
+                    mv_rate += (uint32_t)svt_av2_mv_bit_cost(&mv,
                                                              &(ref_mv[1]),
                                                              md_rate_est_ctx->nmv_vec_cost,
                                                              md_rate_est_ctx->nmvcoststack,
@@ -1532,7 +1532,7 @@ static void inject_mvp_candidates_ii_light_pd1(PictureControlSet* pcs, ModeDecis
             // Don't check if MV is already injected b/c NEAREST_NEAREST is the first bipred INTER candidate injected
             Mv         to_inj_mv0   = {.as_int = ctx->ref_mv_stack[ref_pair][0].this_mv.as_int};
             Mv         to_inj_mv1   = {.as_int = ctx->ref_mv_stack[ref_pair][0].comp_mv.as_int};
-            const bool is_skip_mode = !svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
+            const bool is_skip_mode = !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
                 frm_hdr->skip_mode_params.skip_mode_flag && (rf[0] == frm_hdr->skip_mode_params.ref_frame_idx_0) &&
                 (rf[1] == frm_hdr->skip_mode_params.ref_frame_idx_1);
             ModeDecisionCandidate* cand = &cand_array[cand_idx];
@@ -1735,7 +1735,7 @@ static void inject_mvp_candidates_ii(PictureControlSet* pcs, ModeDecisionContext
             Mv to_inj_mv1 = {.as_int = ctx->ref_mv_stack[ref_pair][0].comp_mv.as_int};
             if ((ctx->injected_mv_count == 0 ||
                  mv_is_already_injected(ctx, to_inj_mv0, to_inj_mv1, ref_pair) == false)) {
-                const bool is_skip_mode = !svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
+                const bool is_skip_mode = !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
                     frm_hdr->skip_mode_params.skip_mode_flag && (rf[0] == frm_hdr->skip_mode_params.ref_frame_idx_0) &&
                     (rf[1] == frm_hdr->skip_mode_params.ref_frame_idx_1);
                 ModeDecisionCandidate* cand = &cand_array[cand_idx];
@@ -2215,7 +2215,7 @@ static INLINE void setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, i
     dst->stride = stride;
 }
 
-void svt_av1_setup_pred_block(BlockSize bsize, Buf2D dst[MAX_PLANES], const Yv12BufferConfig* src, int mi_row,
+void svt_av2_setup_pred_block(BlockSize bsize, Buf2D dst[MAX_PLANES], const Yv12BufferConfig* src, int mi_row,
                               int mi_col) {
     dst[0].buf    = src->y_buffer;
     dst[0].stride = src->y_stride;
@@ -2241,12 +2241,12 @@ static void init_me_luts_bd(int* bit16lut, int range, EbBitDepth bit_depth) {
     // This is to make it easier to resolve the impact of experimental changes
     // to the quantizer tables.
     for (i = 0; i < range; i++) {
-        const double q = svt_av1_convert_qindex_to_q(i, bit_depth);
+        const double q = svt_av2_convert_qindex_to_q(i, bit_depth);
         bit16lut[i]    = (int)(0.0418 * q + 2.4107);
     }
 }
 
-void svt_av1_init_me_luts(void) {
+void svt_av2_init_me_luts(void) {
     init_me_luts_bd(sad_per_bit_lut_8, QINDEX_RANGE, EB_EIGHT_BIT);
     init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, EB_TEN_BIT);
 }
@@ -2301,7 +2301,7 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
 
         // Note: MV limits are modified here. Always restore the original values
         // after full-pixel motion search.
-        svt_av1_set_mv_search_range(&x->mv_limits, ref_mv);
+        svt_av2_set_mv_search_range(&x->mv_limits, ref_mv);
 
         Mv mvp_full = best_pred_mv; // mbmi->mv[0].as_mv;
 
@@ -2313,7 +2313,7 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
 
         switch (cand->block_mi.motion_mode) {
         case OBMC_CAUSAL:
-            svt_av1_obmc_full_pixel_search(
+            svt_av2_obmc_full_pixel_search(
                 ctx, x, &mvp_full, sadpb, &svt_aom_mefn_ptr[bsize], ref_mv, &(x->best_mv), 0);
             break;
         default:
@@ -2331,7 +2331,7 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
         unsigned int sse1; //unused
         switch (cand->block_mi.motion_mode) {
         case OBMC_CAUSAL:
-            svt_av1_find_best_obmc_sub_pixel_tree_up(ctx,
+            svt_av2_find_best_obmc_sub_pixel_tree_up(ctx,
                                                      x,
                                                      cm,
                                                      mi_row,
@@ -2359,9 +2359,9 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
         x->best_mv.y <<= 3;
     }
     if (ctx->approx_inter_rate) {
-        *rate_mv = svt_av1_mv_bit_cost_light(&x->best_mv, ref_mv);
+        *rate_mv = svt_av2_mv_bit_cost_light(&x->best_mv, ref_mv);
     } else {
-        *rate_mv = svt_av1_mv_bit_cost(&x->best_mv, ref_mv, x->nmv_vec_cost, x->mv_cost_stack, MV_COST_WEIGHT);
+        *rate_mv = svt_av2_mv_bit_cost(&x->best_mv, ref_mv, x->nmv_vec_cost, x->mv_cost_stack, MV_COST_WEIGHT);
     }
 }
 
@@ -2440,7 +2440,7 @@ uint8_t svt_aom_obmc_motion_refinement(PictureControlSet* pcs, ModeDecisionConte
         svt_aom_link_eb_to_aom_buffer_desc_8bit(reference_picture, &ref_buf);
 
         Buf2D yv12_mb[MAX_PLANES];
-        svt_av1_setup_pred_block(ctx->blk_geom->bsize, yv12_mb, &ref_buf, mi_row, mi_col);
+        svt_av2_setup_pred_block(ctx->blk_geom->bsize, yv12_mb, &ref_buf, mi_row, mi_col);
         for (int i = 0; i < 1; ++i) {
             x->xdplane[i].pre[0] = yv12_mb[i]; //ref in ME
         }
@@ -3103,7 +3103,7 @@ static void inject_inter_candidates_light_pd1(PictureControlSet* pcs, ModeDecisi
     if (frm_hdr->is_motion_mode_switchable) {
         const uint16_t mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         const uint16_t mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
-        svt_av1_count_overlappable_neighbors(pcs, ctx->blk_ptr, ctx->blk_geom->bsize, mi_row, mi_col);
+        svt_av2_count_overlappable_neighbors(pcs, ctx->blk_ptr, ctx->blk_geom->bsize, mi_row, mi_col);
     } else {
         // Overlappable neighbours only needed for non-"SIMPLE_TRANSLATION" candidates
         ctx->blk_ptr->overlappable_neighbors = 0;
@@ -3134,7 +3134,7 @@ static void svt_aom_inject_inter_candidates(PictureControlSet* pcs, ModeDecision
     const uint32_t mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
     const uint32_t mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
 
-    svt_av1_count_overlappable_neighbors(pcs, ctx->blk_ptr, ctx->blk_geom->bsize, mi_row, mi_col);
+    svt_av2_count_overlappable_neighbors(pcs, ctx->blk_ptr, ctx->blk_geom->bsize, mi_row, mi_col);
     svt_aom_init_wm_samples(pcs, ctx);
 #if CONFIG_ENABLE_OBMC
     if (ctx->obmc_ctrls.enabled && ctx->obmc_ctrls.refine_level == 0) {
@@ -3274,7 +3274,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 
     Mv nearestmv, nearmv;
-    svt_av1_find_best_ref_mvs_from_stack(0, ctx->ref_mv_stack /*mbmi_ext*/, xd, ref_frame, &nearestmv, &nearmv, 0);
+    svt_av2_find_best_ref_mvs_from_stack(0, ctx->ref_mv_stack /*mbmi_ext*/, xd, ref_frame, &nearestmv, &nearmv, 0);
     if (nearestmv.as_int == INVALID_MV) {
         nearestmv.as_int = 0;
     }
@@ -3294,7 +3294,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     Yv12BufferConfig cur_buf;
     svt_aom_link_eb_to_aom_buffer_desc_8bit(pcs->ppcs->enhanced_pic, &cur_buf);
     struct Buf2D yv12_mb[MAX_PLANES];
-    svt_av1_setup_pred_block(bsize, yv12_mb, &cur_buf, mi_row, mi_col);
+    svt_av2_setup_pred_block(bsize, yv12_mb, &cur_buf, mi_row, mi_col);
     for (int i = 0; i < num_planes; ++i) {
         x->xdplane[i].pre[0] = yv12_mb[i]; // ref in ME
     }
@@ -3330,7 +3330,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         assert_release(x->mv_limits.row_min >= tmp_mv_limits.row_min);
         assert_release(x->mv_limits.row_max <= tmp_mv_limits.row_max);
 
-        svt_av1_set_mv_search_range(&x->mv_limits, &dv_ref);
+        svt_av2_set_mv_search_range(&x->mv_limits, &dv_ref);
 
         if (x->mv_limits.col_max < x->mv_limits.col_min || x->mv_limits.row_max < x->mv_limits.row_min) {
             x->mv_limits = tmp_mv_limits;
@@ -3347,7 +3347,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         int best_hash_cost = INT_MAX;
         Mv  best_hash_mv   = {{0, 0}};
 
-        svt_av1_intrabc_hash_search(
+        svt_av2_intrabc_hash_search(
             pcs, x, bsize, mi_col * MI_SIZE, mi_row * MI_SIZE, &dv_ref, 1, fn_ptr, &best_hash_cost, &best_hash_mv);
 
         // Hash produced a candidate
@@ -3363,7 +3363,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         }
         // Full-pixel fallback if hash didn't produce a candidate
         else {
-            svt_av1_full_pixel_search(pcs, x, bsize, &mvp_full, 0, x->sadperbit16, NULL, &dv_ref);
+            svt_av2_full_pixel_search(pcs, x, bsize, &mvp_full, 0, x->sadperbit16, NULL, &dv_ref);
 
             Mv dv = {{x->best_mv.x * 8, x->best_mv.y * 8}};
 
@@ -3499,7 +3499,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             cand->transform_type_uv                   = svt_aom_get_intra_uv_tx_type(
                 cand->block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
 
-            if (svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && cand->transform_type_uv != DCT_DCT) {
+            if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && cand->transform_type_uv != DCT_DCT) {
                 continue;
             }
             cand->block_mi.ref_frame[0]       = INTRA_FRAME;
@@ -3552,7 +3552,7 @@ static void inject_filter_intra_candidates(PictureControlSet* pcs, ModeDecisionC
         cand->transform_type[0]        = DCT_DCT;
         cand->transform_type_uv        = svt_aom_get_intra_uv_tx_type(
             cand->block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
-        if (svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && cand->transform_type_uv != DCT_DCT) {
+        if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && cand->transform_type_uv != DCT_DCT) {
             continue;
         }
         cand->block_mi.ref_frame[0]       = INTRA_FRAME;
@@ -3605,7 +3605,7 @@ static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionConte
     }
 }
 
-int svt_av1_allow_palette(int allow_palette, BlockSize bsize) {
+int svt_av2_allow_palette(int allow_palette, BlockSize bsize) {
     assert(bsize < BLOCK_SIZES_ALL);
     return allow_palette && block_size_wide[bsize] <= 64 && block_size_high[bsize] <= 64 && bsize >= BLOCK_8X8;
 }
@@ -3650,7 +3650,7 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
         cand->transform_type[0]                   = DCT_DCT;
         cand->transform_type_uv                   = svt_aom_get_intra_uv_tx_type(
             cand->block_mi.uv_mode, tx_size_uv, pcs->ppcs->frm_hdr.reduced_tx_set);
-        if (svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && cand->transform_type_uv != DCT_DCT) {
+        if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && cand->transform_type_uv != DCT_DCT) {
             continue;
         }
         cand->block_mi.ref_frame[0] = INTRA_FRAME;
@@ -3849,7 +3849,7 @@ EbErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext
 
         bool eval_intrabc = true;
 
-        if (svt_av1_allow_palette(ctx->md_palette_level, ctx->blk_geom->bsize)) {
+        if (svt_av2_allow_palette(ctx->md_palette_level, ctx->blk_geom->bsize)) {
             uint32_t palette_start_cnt = cand_total_cnt;
 
             inject_palette_candidates(pcs, ctx, &cand_total_cnt);
@@ -4219,7 +4219,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     if (is_intra_mode(blk_ptr->block_mi.mode)) {
         if (!cand->palette_info) {
             blk_ptr->palette_size[0] = blk_ptr->palette_size[1] = 0;
-        } else if (svt_av1_allow_palette(ctx->md_palette_level, ctx->blk_geom->bsize)) {
+        } else if (svt_av2_allow_palette(ctx->md_palette_level, ctx->blk_geom->bsize)) {
             memcpy(&blk_ptr->palette_info->pmi, &cand->palette_info->pmi, sizeof(PaletteModeInfo));
             memcpy(blk_ptr->palette_info->color_idx_map, cand->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
             blk_ptr->palette_size[0] = cand->palette_size[0];

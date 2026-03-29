@@ -12,7 +12,7 @@
 #define EbObject_h
 #include <stdlib.h>
 
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "svt_malloc.h"
 
 /*typical usage like this.

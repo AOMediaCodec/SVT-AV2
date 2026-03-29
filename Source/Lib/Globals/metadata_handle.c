@@ -14,8 +14,8 @@
 #include <math.h>
 #include <string.h>
 
-#include "EbSvtAv1Metadata.h"
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Metadata.h"
+#include "EbSvtAv2Enc.h"
 #include "svt_log.h"
 #include "svt_malloc.h"
 
@@ -170,7 +170,7 @@ static inline char* parse_double(const char* p, double* d1, double* d2) {
     return *endptr == ')' ? endptr + 1 : NULL;
 }
 
-EB_API int svt_aom_parse_mastering_display(struct EbSvtAv1MasteringDisplayInfo* mdi, const char* md_str) {
+EB_API int svt_aom_parse_mastering_display(struct EbSvtAv2MasteringDisplayInfo* mdi, const char* md_str) {
     if (!mdi || !md_str) {
         return 0;
     }
@@ -219,19 +219,19 @@ EB_API int svt_aom_parse_mastering_display(struct EbSvtAv1MasteringDisplayInfo* 
     max_luma = round(max_luma * (1 << 8));
     min_luma = round(min_luma * (1 << 14));
 
-    mdi->r = (struct EbSvtAv1ChromaPoints){
+    mdi->r = (struct EbSvtAv2ChromaPoints){
         .x = clip16be(rx),
         .y = clip16be(ry),
     };
-    mdi->g = (struct EbSvtAv1ChromaPoints){
+    mdi->g = (struct EbSvtAv2ChromaPoints){
         .x = clip16be(gx),
         .y = clip16be(gy),
     };
-    mdi->b = (struct EbSvtAv1ChromaPoints){
+    mdi->b = (struct EbSvtAv2ChromaPoints){
         .x = clip16be(bx),
         .y = clip16be(by),
     };
-    mdi->white_point = (struct EbSvtAv1ChromaPoints){
+    mdi->white_point = (struct EbSvtAv2ChromaPoints){
         .x = clip16be(wx),
         .y = clip16be(wy),
     };

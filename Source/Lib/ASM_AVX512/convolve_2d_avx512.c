@@ -1024,7 +1024,7 @@ typedef void (*Convolve2dSrVerTapFunc)(const int16_t* const im_block, const int3
                                        const InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
                                        uint8_t* dst, const int32_t dst_stride);
 
-void svt_av1_convolve_2d_sr_avx512(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_2d_sr_avx512(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                    int32_t h, const InterpFilterParams* filter_params_x,
                                    const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                    const int32_t subpel_y_q4, ConvolveParams* conv_params) {
@@ -1083,7 +1083,7 @@ static INLINE void copy_128(const uint8_t* const src, uint8_t* const dst) {
     copy_64(src + 1 * 64, dst + 1 * 64);
 }
 
-void svt_av1_convolve_2d_copy_sr_avx512(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
+void svt_av2_convolve_2d_copy_sr_avx512(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
                                         int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                         const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                         const int32_t subpel_y_q4, ConvolveParams* conv_params) {

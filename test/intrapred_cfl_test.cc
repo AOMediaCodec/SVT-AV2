@@ -29,7 +29,7 @@
 #include "random.h"
 #include "util.h"
 namespace {
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 using CFL_PRED_HBD = void (*)(const int16_t *pred_buf_q3, uint16_t *pred,
                               int32_t pred_stride, uint16_t *dst,

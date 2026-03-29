@@ -32,7 +32,7 @@ static INLINE __m256i txb_init_levels_avx2(const TranLow* const coeff) {
     return _mm256_permutevar8x32_epi32(res, idx);
 }
 
-void svt_av1_txb_init_levels_avx2(const TranLow* const coeff, const int32_t width, const int32_t height,
+void svt_av2_txb_init_levels_avx2(const TranLow* const coeff, const int32_t width, const int32_t height,
                                   uint8_t* const levels) {
     const TranLow* cf      = coeff;
     const __m128i  x_zeros = _mm_setzero_si128();
@@ -727,7 +727,7 @@ static INLINE void get_32n_coeff_contexts_ver_avx2(const uint8_t* levels, const 
     } while (--row);
 }
 
-void svt_av1_get_nz_map_contexts_avx2(const uint8_t* const levels, const int16_t* const scan, const uint16_t eob,
+void svt_av2_get_nz_map_contexts_avx2(const uint8_t* const levels, const int16_t* const scan, const uint16_t eob,
                                       TxSize tx_size, const TxClass tx_class, int8_t* const coeff_contexts) {
     const int32_t last_idx = eob - 1;
     if (!last_idx) {

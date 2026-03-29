@@ -36,9 +36,9 @@
 #include "util.h"
 #include "TxfmCommon.h"
 
-using svt_av1_test_reference::get_txfm1d_types;
-using svt_av1_test_reference::reference_txfm_1d;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_reference::get_txfm1d_types;
+using svt_av2_test_reference::reference_txfm_1d;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 /**
  * @brief Unit test for forward 1d tx functions:

@@ -9,15 +9,15 @@ RUN apt-get update && apt-get install -y \
 
 ENV LDFLAGS "-static -static-libgcc"
 
-RUN git clone --branch thread_prio/warning --depth 1 https://gitlab.com/1480c1/SVT-AV1.git && \
-    cd ./SVT-AV1/Build/linux && \
+RUN git clone --branch thread_prio/warning --depth 1 https://gitlab.com/1480c1/SVT-AV2.git && \
+    cd ./SVT-AV2/Build/linux && \
     ./build.sh release static
 
 
 
 FROM alpine as RELEASE
 
-COPY --from=BUILDER /app/SVT-AV1/Bin/Release/SvtAv1EncApp /app/
+COPY --from=BUILDER /app/SVT-AV2/Bin/Release/SvtAv2EncApp /app/
 
-ENTRYPOINT ["/app/SvtAv1EncApp"]
+ENTRYPOINT ["/app/SvtAv2EncApp"]
 CMD [ "--help" ]

@@ -12,7 +12,7 @@
 #ifndef EbPictureControlSet_h
 #define EbPictureControlSet_h
 
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "definitions.h"
 #include "sys_resource_manager.h"
 #include "pic_buffer_desc.h"
@@ -1103,7 +1103,7 @@ typedef struct PictureParentControlSet {
     // the offsets for stats_in
     uint64_t stats_in_offset;
     // GF_GROUP parameters store in PCS
-    SvtAv1FrameUpdateType update_type;
+    SvtAv2FrameUpdateType update_type;
     int                   layer_depth;
     // RATE_CONTROL parameters store in PCS
     int base_frame_target; // A baseline frame target before adjustment.
@@ -1138,7 +1138,7 @@ typedef struct PictureParentControlSet {
     bool             r0_delta_qp_quant;
     uint32_t         dpb_order_hint[REF_FRAMES]; // spec 6.8.2. ref_order_hint[]
     DGDetectorSeg*   dg_detector; // dg detector segments control struct
-    SvtAv1RoiMapEvt* roi_map_evt;
+    SvtAv2RoiMapEvt* roi_map_evt;
     uint32_t         filt_to_unfilt_diff;
     // Absolute histogram deviation of the frame to the central TF frame (i.e. sum of absolute deviation of all bins)
     uint32_t tf_ahd_error_to_central;
@@ -1182,7 +1182,7 @@ typedef struct PictureControlSetInitData {
     uint16_t                 enc_dec_segment_col;
     uint16_t                 enc_dec_segment_row;
     EncMode                  enc_mode;
-    EbSvtAv1EncConfiguration static_config;
+    EbSvtAv2EncConfiguration static_config;
     int8_t                   hbd_md;
     uint8_t                  mfmv;
     // init value for child pcs

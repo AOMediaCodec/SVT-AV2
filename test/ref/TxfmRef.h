@@ -36,13 +36,13 @@
 #include "util.h"
 
 /* Defined in EbTransforms.c */
-namespace svt_av1_test_reference {
+namespace svt_av2_test_reference {
 // forward transform 1d reference
 using Txfm1dFuncRef = void (*)(const double *in, double *out, int size);
 
 void reference_dct_1d(const double *in, double *out, int size);
 
-// TODO(any): Copied from the old 'fadst4' (same as the new 'svt_av1_fadst4_new'
+// TODO(any): Copied from the old 'fadst4' (same as the new 'svt_av2_fadst4_new'
 // function). Should be replaced by a proper reference function that takes
 // 'double' input & output.
 void fadst4_ref(const TranLow *input, TranLow *output);
@@ -62,6 +62,6 @@ void reference_txfm_2d(const double *in, double *out, TxType tx_type,
 double get_scale_factor(const Txfm2dFlipCfg &cfg, const int tx_width,
                         const int tx_height);
 
-}  // namespace svt_av1_test_reference
+}  // namespace svt_av2_test_reference
 
 #endif  // _TEST_REFERENCE_H_

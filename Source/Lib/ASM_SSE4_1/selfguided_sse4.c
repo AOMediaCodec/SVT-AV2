@@ -454,7 +454,7 @@ static void final_filter_fast(int32_t* dst, int dst_stride, const int32_t* A, co
     }
 }
 
-void svt_av1_selfguided_restoration_sse4_1(const uint8_t* dgd8, int32_t width, int32_t height, int32_t dgd_stride,
+void svt_av2_selfguided_restoration_sse4_1(const uint8_t* dgd8, int32_t width, int32_t height, int32_t dgd_stride,
                                            int32_t* flt0, int32_t* flt1, int32_t flt_stride, int32_t sgr_params_idx,
                                            int32_t bit_depth, int32_t highbd) {
     DECLARE_ALIGNED(32, int32_t, buf[4 * RESTORATION_PROC_UNIT_PELS]);
@@ -529,7 +529,7 @@ void svt_apply_selfguided_restoration_sse4_1(const uint8_t* dat8, int32_t width,
     int32_t* flt0 = tmpbuf;
     int32_t* flt1 = flt0 + RESTORATION_UNITPELS_MAX;
     assert(width * height <= RESTORATION_UNITPELS_MAX);
-    svt_av1_selfguided_restoration_sse4_1(dat8, width, height, stride, flt0, flt1, width, eps, bit_depth, highbd);
+    svt_av2_selfguided_restoration_sse4_1(dat8, width, height, stride, flt0, flt1, width, eps, bit_depth, highbd);
 
     const SgrParamsType* const params = &svt_aom_eb_sgr_params[eps];
     int                        xq[2];

@@ -19,7 +19,7 @@
 #include "noise_util.h"
 #include "noise_model.h"
 
-void svt_av1_add_block_observations_internal_avx2(uint32_t n, const double val, const double recp_sqr_norm,
+void svt_av2_add_block_observations_internal_avx2(uint32_t n, const double val, const double recp_sqr_norm,
                                                   double* buffer, double* buffer_norm, double* b, double* A) {
     uint32_t      i;
     const __m256d recp_spr_pd = _mm256_set1_pd(recp_sqr_norm);
@@ -72,7 +72,7 @@ void svt_av1_add_block_observations_internal_avx2(uint32_t n, const double val, 
     }
 }
 
-void svt_av1_pointwise_multiply_avx2(const float* a, float* b, float* c, double* b_d, double* c_d, int32_t n) {
+void svt_av2_pointwise_multiply_avx2(const float* a, float* b, float* c, double* b_d, double* c_d, int32_t n) {
     int32_t i = 0;
     __m256  a_ps, b_ps, c_ps;
     __m128  tmp_ps1, tmp_ps2;
@@ -96,7 +96,7 @@ void svt_av1_pointwise_multiply_avx2(const float* a, float* b, float* c, double*
     }
 }
 
-void svt_av1_apply_window_function_to_plane_avx2(int32_t y_size, int32_t x_size, float* result_ptr,
+void svt_av2_apply_window_function_to_plane_avx2(int32_t y_size, int32_t x_size, float* result_ptr,
                                                  uint32_t result_stride, float* block, float* plane,
                                                  const float* window_function) {
     __m256 block_ps, plane_ps, wnd_funct_ps, res_ps;

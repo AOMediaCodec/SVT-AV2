@@ -82,8 +82,8 @@ uint8_t svt_aom_get_filter_level_delta_lf(FrameHeader* frm_hdr, const int32_t di
 
 // Update the loop filter for the current frame.
 // This should be called before loop_filter_rows(),
-// svt_av1_loop_filter_frame() calls this function directly.
-void svt_av1_loop_filter_frame_init(FrameHeader* frm_hdr, LoopFilterInfoN* lfi, int32_t plane_start,
+// svt_av2_loop_filter_frame() calls this function directly.
+void svt_av2_loop_filter_frame_init(FrameHeader* frm_hdr, LoopFilterInfoN* lfi, int32_t plane_start,
                                     int32_t plane_end) {
     int32_t filt_lvl[MAX_PLANES], filt_lvl_r[MAX_PLANES];
     int32_t plane;

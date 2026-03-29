@@ -215,14 +215,14 @@ OBMCVARWXH(32, 8)
 OBMCVARWXH(16, 64)
 OBMCVARWXH(64, 16)
 
-void svt_av1_calc_target_weighted_pred_above_avx2(uint8_t is16bit, MacroBlockD* xd, int rel_mi_col, uint8_t nb_mi_width,
+void svt_av2_calc_target_weighted_pred_above_avx2(uint8_t is16bit, MacroBlockD* xd, int rel_mi_col, uint8_t nb_mi_width,
                                                   MbModeInfo* nb_mi, void* fun_ctxt) {
     (void)nb_mi;
     (void)is16bit;
     struct calc_target_weighted_pred_ctxt* ctxt = (struct calc_target_weighted_pred_ctxt*)fun_ctxt;
 
     const int            bw     = xd->n4_w << MI_SIZE_LOG2;
-    const uint8_t* const mask1d = svt_av1_get_obmc_mask(ctxt->overlap);
+    const uint8_t* const mask1d = svt_av2_get_obmc_mask(ctxt->overlap);
     assert(mask1d != NULL);
     int32_t*       wsrc = ctxt->wsrc_buf + (rel_mi_col * MI_SIZE);
     int32_t*       mask = ctxt->mask_buf + (rel_mi_col * MI_SIZE);
@@ -320,14 +320,14 @@ void svt_av1_calc_target_weighted_pred_above_avx2(uint8_t is16bit, MacroBlockD* 
     }
 }
 
-void svt_av1_calc_target_weighted_pred_left_avx2(uint8_t is16bit, MacroBlockD* xd, int rel_mi_row, uint8_t nb_mi_height,
+void svt_av2_calc_target_weighted_pred_left_avx2(uint8_t is16bit, MacroBlockD* xd, int rel_mi_row, uint8_t nb_mi_height,
                                                  MbModeInfo* nb_mi, void* fun_ctxt) {
     (void)nb_mi;
     (void)is16bit;
     struct calc_target_weighted_pred_ctxt* ctxt = (struct calc_target_weighted_pred_ctxt*)fun_ctxt;
 
     const int            bw     = xd->n4_w << MI_SIZE_LOG2;
-    const uint8_t* const mask1d = svt_av1_get_obmc_mask(ctxt->overlap);
+    const uint8_t* const mask1d = svt_av2_get_obmc_mask(ctxt->overlap);
 
     int32_t*       wsrc = ctxt->wsrc_buf + (rel_mi_row * MI_SIZE * bw);
     int32_t*       mask = ctxt->mask_buf + (rel_mi_row * MI_SIZE * bw);

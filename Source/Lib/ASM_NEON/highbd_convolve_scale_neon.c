@@ -395,7 +395,7 @@ static inline void highbd_convolve_correct_offset_neon(const uint16_t* src_ptr, 
     }
 }
 
-void svt_av1_highbd_convolve_2d_scale_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
+void svt_av2_highbd_convolve_2d_scale_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
                                            int h, const InterpFilterParams* filter_params_x,
                                            const InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                            const int x_step_qn, const int subpel_y_qn, const int y_step_qn,

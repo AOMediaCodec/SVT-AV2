@@ -17,7 +17,7 @@
 #include "aom_dsp_rtcd.h"
 #include "utility.h"
 
-uint8_t svt_av1_compute_cul_level_sve(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob) {
+uint8_t svt_av2_compute_cul_level_sve(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob) {
     if (*eob == 1) {
         if (quant_coeff[0] > 0) {
             return AOMMIN(COEFF_CONTEXT_MASK, quant_coeff[0]) | (2 << COEFF_CONTEXT_BITS);

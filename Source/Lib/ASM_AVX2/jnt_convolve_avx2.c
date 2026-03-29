@@ -2334,7 +2334,7 @@ typedef void (*JntConvolveYTapFunc)(const uint8_t* const src, const int32_t src_
                                     const InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
                                     const ConvolveParams* const conv_params);
 
-void svt_av1_jnt_convolve_y_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
+void svt_av2_jnt_convolve_y_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
                                  int32_t h, const InterpFilterParams* filter_params_x,
                                  const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                  const int32_t subpel_y_q4, ConvolveParams* conv_params) {
@@ -2378,7 +2378,7 @@ static INLINE void jnt_copy_no_avg_32_avx2(const uint8_t* const src, const __m25
     _mm256_storeu_si256((__m256i*)(dst + 1 * 16), d[1]);
 }
 
-void svt_av1_jnt_convolve_2d_copy_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride,
+void svt_av2_jnt_convolve_2d_copy_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride,
                                        int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                        const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                        const int32_t subpel_y_q4, ConvolveParams* conv_params) {
@@ -3594,7 +3594,7 @@ typedef void (*JntConvolveXTapFunc)(const uint8_t* const src, const int32_t src_
                                     const InterpFilterParams* const filter_params_x, const int32_t subpel_x_q4,
                                     const ConvolveParams* const conv_params);
 
-void svt_av1_jnt_convolve_x_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
+void svt_av2_jnt_convolve_x_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
                                  int32_t h, const InterpFilterParams* filter_params_x,
                                  const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                  const int32_t subpel_y_q4, ConvolveParams* conv_params) {

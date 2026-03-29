@@ -231,7 +231,7 @@ static inline void svt_aom_copy_rect(uint16_t* dst, int32_t dstride, const uint1
 Loop over all 64x64 filter blocks and perform the CDEF filtering for each block, using
 the filter strength pairs chosen in finish_cdef_search().
 */
-void svt_av1_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
+void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     Av1Common*               cm       = ppcs->av1_cm;
     FrameHeader*             frm_hdr  = &ppcs->frm_hdr;
@@ -665,7 +665,7 @@ static uint64_t joint_strength_search_dual(int32_t* best_lev0, int32_t* best_lev
 
 // This kernel is ported/adapted from libaom (AV1 reference implementation).
 // Original logic inspired by aom_pick_cdef_from_qp().
-// Adjusted to match SVT-AV1 data structures and pipeline integration.
+// Adjusted to match SVT-AV2 data structures and pipeline integration.
 static void svt_pick_cdef_from_qp(PictureParentControlSet* ppcs, int32_t is_screen_content, int32_t* pred_y_strength,
                                   int32_t* pred_uv_strength) {
     FrameHeader*  frm_hdr    = &ppcs->frm_hdr;

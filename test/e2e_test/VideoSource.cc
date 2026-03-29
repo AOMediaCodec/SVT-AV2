@@ -27,7 +27,7 @@
 #include "VideoSource.h"
 #include "random.h"
 
-using namespace svt_av1_video_source;
+using namespace svt_av2_video_source;
 VideoSource::VideoSource(const VideoColorFormat format, const uint32_t width,
                          const uint32_t height, const uint8_t bit_depth)
     : src_name_("Unknown Source"),
@@ -120,7 +120,7 @@ EbErrorType VideoSource::init_frame_buffer() {
     }
 
     memset(frame_buffer_, 0, sizeof(EbSvtIOFormat));
-    // SVT-AV1 use pixel size as stride?
+    // SVT-AV2 use pixel size as stride?
     frame_buffer_->y_stride = width_with_padding_;
     frame_buffer_->cb_stride = (width_with_padding_ >> width_downsize_);
     frame_buffer_->cr_stride = (width_with_padding_ >> width_downsize_);
@@ -176,12 +176,12 @@ VideoFileSource::~VideoFileSource() {
 
 /**
  * @brief      Use this function to get vector path defined by envrionment
- * variable SVT_AV1_TEST_VECTOR_PATH, or it will return a default path.
+ * variable SVT_AV2_TEST_VECTOR_PATH, or it will return a default path.
  *
  * @return     The vectors path.
  */
 std::string VideoFileSource::get_vector_dir() {
-    const char *const path = getenv("SVT_AV1_TEST_VECTOR_PATH");
+    const char *const path = getenv("SVT_AV2_TEST_VECTOR_PATH");
     if (path == nullptr) {
 #ifdef _WIN32
         return "../../../../test/vectors";
@@ -318,7 +318,7 @@ EbErrorType VideoFileSource::open_source(const uint32_t init_pos,
 
     // generate frame qp from random if failed from file
     if (true /* TODO: first from qp file */) {
-        svt_av1_test_tool::SVTRandom rnd(1, 63);
+        svt_av2_test_tool::SVTRandom rnd(1, 63);
         for (uint32_t i = 0; i < frame_count_; i++) {
             frame_qp_list_.push_back(rnd.random());
         }

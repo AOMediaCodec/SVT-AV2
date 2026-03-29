@@ -95,7 +95,7 @@ static INLINE __m256i wiener_convolve_v16_tap7(const __m256i coeffs[2], const __
 // instructions randomly to work around.
 // 1. const __m128i coeffs_x = xx_loadu_128(filter_x);
 // 2. const int cnt_zero_coef = calc_zero_coef(filter_x, filter_y);
-void svt_av1_wiener_convolve_add_src_avx2(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
+void svt_av2_wiener_convolve_add_src_avx2(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
                                           const ptrdiff_t dst_stride, const int16_t* const filter_x,
                                           const int16_t* const filter_y, const int32_t w, const int32_t h,
                                           const ConvolveParams* const conv_params) {
@@ -509,7 +509,7 @@ void svt_av1_wiener_convolve_add_src_avx2(const uint8_t* const src, const ptrdif
 // on the left.
 // A row of, say, 16-bit pixels with values p0, p1, p2, ..., p14, p15 will be
 // loaded and stored as [ p15 ... p9 p8 ][ p7 ... p1 p0 ].
-void svt_av1_highbd_wiener_convolve_add_src_avx2(const uint8_t* const src, const ptrdiff_t src_stride,
+void svt_av2_highbd_wiener_convolve_add_src_avx2(const uint8_t* const src, const ptrdiff_t src_stride,
                                                  uint8_t* const dst, const ptrdiff_t dst_stride,
                                                  const int16_t* const filter_x, const int16_t* const filter_y,
                                                  const int32_t w, const int32_t h,

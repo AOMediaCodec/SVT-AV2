@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef SVT_AV1_EBSEGMENTATION_H
-#define SVT_AV1_EBSEGMENTATION_H
+#ifndef SVT_AV2_EBSEGMENTATION_H
+#define SVT_AV2_EBSEGMENTATION_H
 
 #include "definitions.h"
 #include "pcs.h"
@@ -30,4 +30,4 @@ void temporally_update_qps(int32_t* segment_qp_ptr, int32_t* prev_segment_qp_ptr
 
 void calculate_segmentation_data(SegmentationParams* segmentation_params);
 
-#endif //SVT_AV1_EBSEGMENTATIONS_H
+#endif //SVT_AV2_EBSEGMENTATIONS_H

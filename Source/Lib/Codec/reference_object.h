@@ -69,7 +69,7 @@ typedef struct EbReferenceObject {
 typedef struct EbReferenceObjectDescInitData {
     EbPictureBufferDescInitData reference_picture_desc_init_data;
     int8_t                      hbd_md;
-    EbSvtAv1EncConfiguration*   static_config;
+    EbSvtAv2EncConfiguration*   static_config;
 } EbReferenceObjectDescInitData;
 
 typedef struct EbPaReferenceObject {

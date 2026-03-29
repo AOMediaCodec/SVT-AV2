@@ -24,7 +24,7 @@ for details.
 **Guides**
 - [System Requirements](Docs/System-Requirements.md)
 - [How to run SVT-AV2 within ffmpeg](Docs/Ffmpeg.md)
-- [Standalone Encoder Usage](Docs/svt-av1_encoder_user_guide.md)
+- [Standalone Encoder Usage](Docs/svt-av2_encoder_user_guide.md)
 - [List of All Parameters](Docs/Parameters.md)
 - [Build Guide](Docs/Build-Guide.md)
 - [ARM Build Guide](Docs/ARM-Build-Guide.md)
@@ -47,24 +47,24 @@ for details.
 
 **Presentations**
 - [Big Apple Video 2019](https://www.youtube.com/watch?v=lXqOaYNo8m0)
-- [Video @ Scale 2021](https://atscaleconference.com/videos/highly-efficient-svt-av1-based-solutions-for-vod-applications/?contact-form-id=124119&contact-form-sent=163268&contact-form-hash=d4bb3fd420fae91cd39c11bdb69f970a05a152a9&_wpnonce=bba8096d24#contact-form-124119)
+- [Video @ Scale 2021](https://atscaleconference.com/videos/highly-efficient-svt-av2-based-solutions-for-vod-applications/?contact-form-id=124119&contact-form-sent=163268&contact-form-hash=d4bb3fd420fae91cd39c11bdb69f970a05a152a9&_wpnonce=bba8096d24#contact-form-124119)
 - [ICIP 2024](https://aomedia.org/docs/Software_Implementation_Working_Group_Update_ICIP2024.pdf)
 
 **Papers and Blogs**
-- [Netflix Blog 2020](https://netflixtechblog.com/svt-av1-an-open-source-av1-encoder-and-decoder-ad295d9b5ca2)
-- [SPIE 2020](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11510/1151021/The-SVT-AV1-encoder--overview-features-and-speed-quality/10.1117/12.2569270.full)
-- [SPIE 2021](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11842/118420T/Towards-much-better-SVT-AV1-quality-cycles-tradeoffs-for-VOD/10.1117/12.2595598.full)
-- [SVT-AV2 - Tech Blog 2022](https://networkbuilders.intel.com/blog/svt-av1-enables-highly-efficient-large-scale-video-on-demand-vod-services)
-- [SPIE 2022](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/12226/122260S/Enhancing-SVT-AV1-with-LCEVC-to-improve-quality-cycles-trade/10.1117/12.2633882.full)
+- [Netflix Blog 2020](https://netflixtechblog.com/svt-av2-an-open-source-av1-encoder-and-decoder-ad295d9b5ca2)
+- [SPIE 2020](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11510/1151021/The-SVT-AV2-encoder--overview-features-and-speed-quality/10.1117/12.2569270.full)
+- [SPIE 2021](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/11842/118420T/Towards-much-better-SVT-AV2-quality-cycles-tradeoffs-for-VOD/10.1117/12.2595598.full)
+- [SVT-AV2 - Tech Blog 2022](https://networkbuilders.intel.com/blog/svt-av2-enables-highly-efficient-large-scale-video-on-demand-vod-services)
+- [SPIE 2022](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/12226/122260S/Enhancing-SVT-AV2-with-LCEVC-to-improve-quality-cycles-trade/10.1117/12.2633882.full)
 - [Adaptive Steaming Common Test Conditions](https://aomedia.org/docs/SIWG-D001o.pdf)
 - [ICIP 2023](https://arxiv.org/abs/2307.05208)
 - [SPIE 2024](https://www.spiedigitallibrary.org/conference-proceedings-of-spie/13137/131370W/Benchmarking-hardware-and-software-encoder-quality-and-performance/10.1117/12.3031754.full)
 
 **Awards**
-- [IBC 2025 Innovation Award - Content Everywhere](https://aomedia.org/blog%20posts/SVT-AV1-Wins-IBC-2025-Innovation-Award-in-Content-Everywhere-Category/)
+- [IBC 2025 Innovation Award - Content Everywhere](https://aomedia.org/blog%20posts/SVT-AV2-Wins-IBC-2025-Innovation-Award-in-Content-Everywhere-Category/)
 
 **Design Documents**
-- [Encoder Design](Docs/svt-av1-encoder-design.md)
+- [Encoder Design](Docs/svt-av2-encoder-design.md)
 
 **Technical Appendices**
 - [Adaptive Prediction Structure Appendix](Docs/Appendix-Adaptive-Prediction-Structure.md)

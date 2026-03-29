@@ -26,7 +26,7 @@ typedef void (*CdefFilterBlockFunc)(uint8_t* dst8, uint16_t* dst16, int32_t dstr
 int32_t svt_sb_compute_cdef_list(PictureControlSet* pcs, const Av1Common* const cm, int32_t mi_row, int32_t mi_col,
                                  CdefList* dlist, BlockSize bs);
 void    finish_cdef_search(PictureControlSet* pcs);
-void    svt_av1_cdef_frame(struct SequenceControlSet* scs, PictureControlSet* pcs);
+void    svt_av2_cdef_frame(struct SequenceControlSet* scs, PictureControlSet* pcs);
 #ifdef __cplusplus
 }
 #endif

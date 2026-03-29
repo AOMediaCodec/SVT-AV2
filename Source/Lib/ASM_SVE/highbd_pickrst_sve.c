@@ -80,11 +80,11 @@ static inline void sub_avg_block_highbd_sve(const uint16_t* buf, int buf_stride,
     } while (--height > 0);
 }
 
-void svt_av1_compute_stats_highbd_sve(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
+void svt_av2_compute_stats_highbd_sve(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
                                       int32_t h_end, int32_t v_start, int32_t v_end, int32_t dgd_stride,
                                       int32_t src_stride, int64_t* M, int64_t* H, EbBitDepth bit_depth) {
     if (bit_depth == EB_TWELVE_BIT) {
-        svt_av1_compute_stats_highbd_c(
+        svt_av2_compute_stats_highbd_c(
             wiener_win, dgd8, src8, h_start, h_end, v_start, v_end, dgd_stride, src_stride, M, H, bit_depth);
         return;
     }

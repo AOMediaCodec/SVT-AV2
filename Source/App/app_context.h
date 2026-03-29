@@ -12,7 +12,7 @@
 #ifndef EbAppContext_h
 #define EbAppContext_h
 
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "app_config.h"
 
 /********************************

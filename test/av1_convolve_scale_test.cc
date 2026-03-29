@@ -292,22 +292,22 @@ class ConvolveScaleTestBase : public ::testing::Test {
         uint64_t start_time_seconds, start_time_useconds;
         uint64_t finish_time_seconds, finish_time_useconds;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < kPerfIters; ++i)
             RunOne(true);
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
         const double ref_time =
-            svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+            svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                     start_time_useconds,
                                                     finish_time_seconds,
                                                     finish_time_useconds);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < kPerfIters; ++i)
             RunOne(false);
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
         const double tst_time =
-            svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+            svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                     start_time_useconds,
                                                     finish_time_seconds,
                                                     finish_time_useconds);
@@ -387,7 +387,7 @@ class LowBDConvolveScaleTest
         const int src_stride = image_->src_stride();
         const int dst_stride = image_->dst_stride();
         if (ref) {
-            svt_av1_convolve_2d_scale_c(src,
+            svt_av2_convolve_2d_scale_c(src,
                                         src_stride,
                                         dst,
                                         dst_stride,
@@ -452,28 +452,28 @@ TEST_P(LowBDConvolveScaleTest, DISABLED_Speed) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, LowBDConvolveScaleTest,
-    ::testing::Combine(::testing::Values(svt_av1_convolve_2d_scale_sse4_1),
+    ::testing::Combine(::testing::Values(svt_av2_convolve_2d_scale_sse4_1),
                        ::testing::ValuesIn(kBlockDim)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, LowBDConvolveScaleTest,
-    ::testing::Combine(::testing::Values(svt_av1_convolve_2d_scale_neon),
+    ::testing::Combine(::testing::Values(svt_av2_convolve_2d_scale_neon),
                        ::testing::ValuesIn(kBlockDim)));
 
 #if HAVE_NEON_DOTPROD
 INSTANTIATE_TEST_SUITE_P(
     NEON_DOTPROD, LowBDConvolveScaleTest,
     ::testing::Combine(
-        ::testing::Values(svt_av1_convolve_2d_scale_neon_dotprod),
+        ::testing::Values(svt_av2_convolve_2d_scale_neon_dotprod),
         ::testing::ValuesIn(kBlockDim)));
 #endif  // HAVE_NEON_DOTPROD
 
 #if HAVE_NEON_I8MM
 INSTANTIATE_TEST_SUITE_P(
     NEON_I8MM, LowBDConvolveScaleTest,
-    ::testing::Combine(::testing::Values(svt_av1_convolve_2d_scale_neon_i8mm),
+    ::testing::Combine(::testing::Values(svt_av2_convolve_2d_scale_neon_i8mm),
                        ::testing::ValuesIn(kBlockDim)));
 #endif  // HAVE_NEON_I8MM
 
@@ -516,7 +516,7 @@ class HighBDConvolveScaleTest
         const int dst_stride = image_->dst_stride();
 
         if (ref) {
-            svt_av1_highbd_convolve_2d_scale_c(src,
+            svt_av2_highbd_convolve_2d_scale_c(src,
                                                src_stride,
                                                dst,
                                                dst_stride,
@@ -566,14 +566,14 @@ const int kBDs[] = {8, 10};
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, HighBDConvolveScaleTest,
     ::testing::Combine(
-        ::testing::Values(svt_av1_highbd_convolve_2d_scale_sse4_1),
+        ::testing::Values(svt_av2_highbd_convolve_2d_scale_sse4_1),
         ::testing::ValuesIn(kBlockDim), ::testing::ValuesIn(kBDs)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, HighBDConvolveScaleTest,
-    ::testing::Combine(::testing::Values(svt_av1_highbd_convolve_2d_scale_neon),
+    ::testing::Combine(::testing::Values(svt_av2_highbd_convolve_2d_scale_neon),
                        ::testing::ValuesIn(kBlockDim),
                        ::testing::ValuesIn(kBDs)));
 #endif  // ARCH_AARCH64

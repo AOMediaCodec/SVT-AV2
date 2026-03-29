@@ -20,8 +20,8 @@
 #include <stdint.h>
 #include "EbVersion.h"
 #include "definitions.h"
-#include "EbSvtAv1Enc.h"
-#include "EbSvtAv1Metadata.h"
+#include "EbSvtAv2Enc.h"
+#include "EbSvtAv2Metadata.h"
 #include "enc_settings.h"
 #include "entropy_coding.h"
 
@@ -39,9 +39,9 @@
 /******************************************
 * Verify Settings
 ******************************************/
-EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
+EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     EbErrorType               return_error = EB_ErrorNone;
-    EbSvtAv1EncConfiguration* config       = &scs->static_config;
+    EbSvtAv2EncConfiguration* config       = &scs->static_config;
     if (config->enc_mode > MAX_ENC_PRESET || config->enc_mode < -1) {
         SVT_ERROR("EncoderMode must be in the range of [-1-%d]\n", MAX_ENC_PRESET);
         return_error = EB_ErrorBadParameter;
@@ -125,7 +125,7 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         return_error = EB_ErrorBadParameter;
     }
     if (config->gop_constraint_rc &&
-        ((config->rate_control_mode != SVT_AV1_RC_MODE_VBR) || config->intra_period_length < 119)) {
+        ((config->rate_control_mode != SVT_AV2_RC_MODE_VBR) || config->intra_period_length < 119)) {
         SVT_ERROR(
             "Gop constraint rc is only supported with VBR mode when Gop size is "
             "greater than 119 \n");
@@ -139,30 +139,30 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
     }
 
     if (config->force_key_frames &&
-        (config->rate_control_mode == SVT_AV1_RC_MODE_CBR || config->pred_structure == LOW_DELAY)) {
+        (config->rate_control_mode == SVT_AV2_RC_MODE_CBR || config->pred_structure == LOW_DELAY)) {
         SVT_WARN(
             "Force key frames is now supported for lowdelay but the force_key_frames flag"
             " does not need to be set be on. Please follow the app samples shown by the FTR_KF_ON_FLY_SAMPLE"
             " macro on how to use it. force_key_frames will now be set to 0 \n");
         config->force_key_frames = 0;
     }
-    if (config->force_key_frames && config->rate_control_mode == SVT_AV1_RC_MODE_VBR) {
+    if (config->force_key_frames && config->rate_control_mode == SVT_AV2_RC_MODE_VBR) {
         SVT_ERROR("Force key frames is not supported for VBR mode \n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->rate_control_mode != SVT_AV1_RC_MODE_CQP_OR_CRF && (config->max_bit_rate != 0)) {
+    if (config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF && (config->max_bit_rate != 0)) {
         SVT_ERROR("Max Bitrate only supported with CRF mode\n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->rate_control_mode == SVT_AV1_RC_MODE_CBR && config->pred_structure != LOW_DELAY) {
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_CBR && config->pred_structure != LOW_DELAY) {
         SVT_ERROR("CBR Rate control is currently not supported for RANDOM_ACCESS/ALL_INTRA, use VBR mode\n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->rate_control_mode == SVT_AV1_RC_MODE_VBR && config->pred_structure == LOW_DELAY) {
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR && config->pred_structure == LOW_DELAY) {
         SVT_ERROR("VBR Rate control is currently not supported for LOW_DELAY, use CBR mode\n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF && config->target_bit_rate != DEFAULT_TBR) {
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF && config->target_bit_rate != DEFAULT_TBR) {
         SVT_ERROR("Target Bitrate only supported when --rc is  1/2 (VBR/CBR). Current --rc: %d\n",
                   config->rate_control_mode);
         return_error = EB_ErrorBadParameter;
@@ -261,11 +261,11 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         return_error = EB_ErrorBadParameter;
     }
     if ((config->intra_period_length < -2 || config->intra_period_length > 2 * ((1 << 30) - 1)) &&
-        config->rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF) {
+        config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("The intra period must be [-2, 2^31-2]\n");
         return_error = EB_ErrorBadParameter;
     }
-    if ((config->intra_period_length < 0) && config->rate_control_mode == SVT_AV1_RC_MODE_VBR) {
+    if ((config->intra_period_length < 0) && config->rate_control_mode == SVT_AV2_RC_MODE_VBR) {
         SVT_ERROR("The intra period must be > 0 for RateControlMode %d\n", config->rate_control_mode);
         return_error = EB_ErrorBadParameter;
     }
@@ -280,14 +280,14 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         return_error = EB_ErrorBadParameter;
     }
 
-    if (config->rate_control_mode > SVT_AV1_RC_MODE_CBR &&
+    if (config->rate_control_mode > SVT_AV2_RC_MODE_CBR &&
         (config->pass == ENC_FIRST_PASS || config->rc_stats_buffer.buf)) {
         SVT_ERROR("Only rate control mode 0~2 are supported for 2-pass \n");
         return_error = EB_ErrorBadParameter;
     }
     // Stats file is checked by the app in handle_stats_file, but must be re-checked here since ffmpeg calls
     // the library but not the app
-    if (config->rate_control_mode == SVT_AV1_RC_MODE_VBR && config->pass == ENC_SECOND_PASS) {
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR && config->pass == ENC_SECOND_PASS) {
         if (!config->rc_stats_buffer.buf) {
             SVT_ERROR("RC stats buffer not available \n");
             return_error = EB_ErrorBadParameter;
@@ -319,7 +319,7 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("The recode_loop must be [0 - 4] \n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->rate_control_mode > SVT_AV1_RC_MODE_CBR) {
+    if (config->rate_control_mode > SVT_AV2_RC_MODE_CBR) {
         SVT_ERROR("The rate control mode must be [0 - 2] \n");
         return_error = EB_ErrorBadParameter;
     }
@@ -601,7 +601,7 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         return_error = EB_ErrorBadParameter;
     }
 
-    if (config->rate_control_mode == SVT_AV1_RC_MODE_VBR && config->intra_period_length == -1) {
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR && config->intra_period_length == -1) {
         SVT_ERROR(
             "keyint = -1 is not supported for modes other than CRF rate control "
             "encoding modes.\n");
@@ -630,7 +630,7 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("Multi-pass encode only supports closed-gop configurations.\n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->pass > 1 && config->rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF) {
+    if (config->pass > 1 && config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("CRF does not support multi-pass. Use single pass.\n");
         return_error = EB_ErrorBadParameter;
     }
@@ -660,7 +660,7 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("S-Frame positions are only supported in S-Frame Flexible ARF mode\n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->sframe_posi.sframe_qp_num && config->rate_control_mode != SVT_AV1_RC_MODE_CQP_OR_CRF) {
+    if (config->sframe_posi.sframe_qp_num && config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("S-Frame QP feature only supports CRF/CQP rate control mode\n");
         return_error = EB_ErrorBadParameter;
     }
@@ -757,7 +757,7 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
     if (scs->static_config.scene_change_detection) {
         scs->static_config.scene_change_detection = 0;
         SVT_WARN(
-            "SVT-AV1 has an integrated mode decision mechanism to handle scene changes and will "
+            "SVT-AV2 has an integrated mode decision mechanism to handle scene changes and will "
             "not insert a key frame at scene changes\n");
     }
     if ((config->tile_columns > 0 || config->tile_rows > 0)) {
@@ -790,7 +790,7 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("Startup MG size must less than or equal to hierarchical levels\n");
         return_error = EB_ErrorBadParameter;
     }
-    if (config->startup_mg_size != 0 && config->rate_control_mode != SVT_AV1_RC_MODE_CQP_OR_CRF) {
+    if (config->startup_mg_size != 0 && config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("Startup MG size feature only supports CRF/CQP rate control mode\n");
         return_error = EB_ErrorBadParameter;
     }
@@ -850,11 +850,11 @@ EbErrorType svt_av1_verify_settings(SequenceControlSet* scs) {
 /**********************************
 Set Default Library Params
 **********************************/
-EbErrorType svt_av1_set_default_params(EbSvtAv1EncConfiguration* config_ptr) {
+EbErrorType svt_av2_set_default_params(EbSvtAv2EncConfiguration* config_ptr) {
     EbErrorType return_error = EB_ErrorNone;
 
     if (!config_ptr) {
-        SVT_ERROR("The EbSvtAv1EncConfiguration structure is empty!\n");
+        SVT_ERROR("The EbSvtAv2EncConfiguration structure is empty!\n");
         return EB_ErrorBadParameter;
     }
     config_ptr->frame_rate_numerator     = 60000;
@@ -880,12 +880,12 @@ EbErrorType svt_av1_set_default_params(EbSvtAv1EncConfiguration* config_ptr) {
     config_ptr->chroma_v_dc_qindex_offset = 0;
     config_ptr->chroma_v_ac_qindex_offset = 0;
 
-    for (int i = 0; i < SVT_AV1_FRAME_UPDATE_TYPES; i++) {
+    for (int i = 0; i < SVT_AV2_FRAME_UPDATE_TYPES; i++) {
         config_ptr->lambda_scale_factors[i] = 128;
     }
 
     config_ptr->scene_change_detection       = 0;
-    config_ptr->rate_control_mode            = SVT_AV1_RC_MODE_CQP_OR_CRF;
+    config_ptr->rate_control_mode            = SVT_AV2_RC_MODE_CQP_OR_CRF;
     config_ptr->look_ahead_distance          = (uint32_t)~0;
     config_ptr->target_bit_rate              = DEFAULT_TBR;
     config_ptr->max_bit_rate                 = 0;
@@ -1029,13 +1029,13 @@ static const char* level_to_str(unsigned in) {
     return ret;
 }
 
-static double get_extended_crf(EbSvtAv1EncConfiguration* config_ptr) {
+static double get_extended_crf(EbSvtAv2EncConfiguration* config_ptr) {
     return (double)config_ptr->qp + (double)config_ptr->extended_crf_qindex_offset / 4;
 }
 
 //#define DEBUG_BUFFERS
-void svt_av1_print_lib_params(SequenceControlSet* scs) {
-    EbSvtAv1EncConfiguration* config = &scs->static_config;
+void svt_av2_print_lib_params(SequenceControlSet* scs) {
+    EbSvtAv2EncConfiguration* config = &scs->static_config;
 
     SVT_INFO("-------------------------------------------\n");
     if (config->pass == ENC_FIRST_PASS) {
@@ -1081,14 +1081,14 @@ void svt_av1_print_lib_params(SequenceControlSet* scs) {
             "%d / %d / %s\n",
             config->intra_period_length + 1,
             (1 << config->hierarchical_levels),
-            config->intra_refresh_type == SVT_AV1_FWDKF_REFRESH    ? "FWD key frame"
-                : config->intra_refresh_type == SVT_AV1_KF_REFRESH ? "key frame"
+            config->intra_refresh_type == SVT_AV2_FWDKF_REFRESH    ? "FWD key frame"
+                : config->intra_refresh_type == SVT_AV2_KF_REFRESH ? "key frame"
                                                                    : "Unknown key frame type");
         if (config->lossless) {
             SVT_INFO("SVT [config]: BRC mode\t\t\t\t\t\t\t: Lossless Coding \n");
         } else {
             switch (config->rate_control_mode) {
-            case SVT_AV1_RC_MODE_CQP_OR_CRF:
+            case SVT_AV2_RC_MODE_CQP_OR_CRF:
                 if (config->max_bit_rate) {
                     SVT_INFO(
                         "SVT [config]: BRC mode / %s / max bitrate (kbps)\t\t\t: %s / %.2f / "
@@ -1104,11 +1104,11 @@ void svt_av1_print_lib_params(SequenceControlSet* scs) {
                              get_extended_crf(config));
                 }
                 break;
-            case SVT_AV1_RC_MODE_VBR:
+            case SVT_AV2_RC_MODE_VBR:
                 SVT_INFO("SVT [config]: BRC mode / target bitrate (kbps)\t\t\t\t: VBR / %d \n",
                          (int)config->target_bit_rate / 1000);
                 break;
-            case SVT_AV1_RC_MODE_CBR:
+            case SVT_AV2_RC_MODE_CBR:
                 SVT_INFO(
                     "SVT [config]: BRC mode / target bitrate (kbps)\t\t\t\t: CBR "
                     "/ %d\n",
@@ -1116,7 +1116,7 @@ void svt_av1_print_lib_params(SequenceControlSet* scs) {
                 break;
             }
         }
-        if (config->rate_control_mode != SVT_AV1_RC_MODE_CBR) {
+        if (config->rate_control_mode != SVT_AV2_RC_MODE_CBR) {
             if (!config->enable_variance_boost) {
                 SVT_INFO("SVT [config]: AQ mode / Variance Boost \t\t\t\t\t: %d / %d\n",
                          config->aq_mode,
@@ -1424,7 +1424,7 @@ static EbErrorType str_to_bool(const char* nptr, bool* out) {
     return EB_ErrorNone;
 }
 
-static EbErrorType str_to_crf(const char* nptr, EbSvtAv1EncConfiguration* config_struct) {
+static EbErrorType str_to_crf(const char* nptr, EbSvtAv2EncConfiguration* config_struct) {
     double      crf;
     EbErrorType return_error;
 
@@ -1442,7 +1442,7 @@ static EbErrorType str_to_crf(const char* nptr, EbSvtAv1EncConfiguration* config
     uint32_t extended_crf_qindex_offset = extended_q_index - qp * 4;
 
     config_struct->qp                         = qp;
-    config_struct->rate_control_mode          = SVT_AV1_RC_MODE_CQP_OR_CRF;
+    config_struct->rate_control_mode          = SVT_AV2_RC_MODE_CQP_OR_CRF;
     config_struct->aq_mode                    = 2;
     config_struct->extended_crf_qindex_offset = extended_crf_qindex_offset;
 
@@ -1555,15 +1555,15 @@ static EbErrorType str_to_color_fmt(const char* nptr, EbColorFormat* out) {
     return EB_ErrorBadParameter;
 }
 
-static EbErrorType str_to_intra_rt(const char* nptr, SvtAv1IntraRefreshType* out) {
+static EbErrorType str_to_intra_rt(const char* nptr, SvtAv2IntraRefreshType* out) {
     const struct {
         const char*            name;
-        SvtAv1IntraRefreshType type;
+        SvtAv2IntraRefreshType type;
     } refresh_types[] = {
-        {"cra", SVT_AV1_FWDKF_REFRESH},
-        {"fwdkf", SVT_AV1_FWDKF_REFRESH},
-        {"idr", SVT_AV1_KF_REFRESH},
-        {"kf", SVT_AV1_KF_REFRESH},
+        {"cra", SVT_AV2_FWDKF_REFRESH},
+        {"fwdkf", SVT_AV2_FWDKF_REFRESH},
+        {"idr", SVT_AV2_KF_REFRESH},
+        {"kf", SVT_AV2_KF_REFRESH},
     };
 
     const size_t refresh_type_size = sizeof(refresh_types) / sizeof(refresh_types[0]);
@@ -1846,18 +1846,18 @@ static EbErrorType str_to_rc_mode(const char* nptr, uint8_t* out, uint8_t* aq_mo
         *out = 0;
         break;
     case RC_MODE_CQP:
-        *out     = SVT_AV1_RC_MODE_CQP_OR_CRF;
+        *out     = SVT_AV2_RC_MODE_CQP_OR_CRF;
         *aq_mode = 0;
         break;
     case RC_MODE_CRF:
-        *out     = SVT_AV1_RC_MODE_CQP_OR_CRF;
+        *out     = SVT_AV2_RC_MODE_CQP_OR_CRF;
         *aq_mode = 2;
         break;
     case RC_MODE_VBR:
-        *out = SVT_AV1_RC_MODE_VBR;
+        *out = SVT_AV2_RC_MODE_VBR;
         break;
     case RC_MODE_CBR:
-        *out = SVT_AV1_RC_MODE_CBR;
+        *out = SVT_AV2_RC_MODE_CBR;
         break;
     default:
         SVT_ERROR("Invalid rc mode: %s\n", nptr);
@@ -1893,7 +1893,7 @@ static EbErrorType str_to_pred_struct(const char* nptr, PredStructure* pred_stru
     return EB_ErrorBadParameter;
 }
 
-static EbErrorType str_to_frm_resz_evts(const char* nptr, SvtAv1FrameScaleEvts* evts) {
+static EbErrorType str_to_frm_resz_evts(const char* nptr, SvtAv2FrameScaleEvts* evts) {
     const uint32_t param_count = count_params(nptr);
     if ((evts->evt_num != 0 && evts->evt_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "frame-resz-events", evts->evt_num);
@@ -1907,7 +1907,7 @@ static EbErrorType str_to_frm_resz_evts(const char* nptr, SvtAv1FrameScaleEvts* 
     return parse_list_uint64(nptr, evts->start_frame_nums, param_count);
 }
 
-static EbErrorType str_to_resz_kf_denoms(const char* nptr, SvtAv1FrameScaleEvts* evts) {
+static EbErrorType str_to_resz_kf_denoms(const char* nptr, SvtAv2FrameScaleEvts* evts) {
     const uint32_t param_count = count_params(nptr);
     if ((evts->evt_num != 0 && evts->evt_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "frame-resz-kf-denoms", evts->evt_num);
@@ -1921,7 +1921,7 @@ static EbErrorType str_to_resz_kf_denoms(const char* nptr, SvtAv1FrameScaleEvts*
     return parse_list_uint32(nptr, evts->resize_kf_denoms, param_count);
 }
 
-static EbErrorType str_to_resz_denoms(const char* nptr, SvtAv1FrameScaleEvts* evts) {
+static EbErrorType str_to_resz_denoms(const char* nptr, SvtAv2FrameScaleEvts* evts) {
     const uint32_t param_count = count_params(nptr);
     if ((evts->evt_num != 0 && evts->evt_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "frame-resz-denoms", evts->evt_num);
@@ -1935,7 +1935,7 @@ static EbErrorType str_to_resz_denoms(const char* nptr, SvtAv1FrameScaleEvts* ev
     return parse_list_uint32(nptr, evts->resize_denoms, param_count);
 }
 
-static EbErrorType str_to_sframe_posi(const char* nptr, SvtAv1SFramePositions* posis) {
+static EbErrorType str_to_sframe_posi(const char* nptr, SvtAv2SFramePositions* posis) {
     const uint32_t param_count = count_params(nptr);
     if ((posis->sframe_num != 0 && posis->sframe_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "sframe-posi", posis->sframe_num);
@@ -1949,7 +1949,7 @@ static EbErrorType str_to_sframe_posi(const char* nptr, SvtAv1SFramePositions* p
     return parse_list_uint64(nptr, posis->sframe_posis, param_count);
 }
 
-static EbErrorType str_to_sframe_qp(const char* nptr, SvtAv1SFramePositions* posis, uint8_t* qp) {
+static EbErrorType str_to_sframe_qp(const char* nptr, SvtAv2SFramePositions* posis, uint8_t* qp) {
     const uint32_t param_count = count_params(nptr);
     if ((posis->sframe_num != 0 && posis->sframe_num != param_count && param_count != 1) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "sframe-qp", posis->sframe_num);
@@ -1977,7 +1977,7 @@ static EbErrorType str_to_sframe_qp(const char* nptr, SvtAv1SFramePositions* pos
     return err;
 }
 
-static EbErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv1SFramePositions* posis, int8_t* qp_offset) {
+static EbErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv2SFramePositions* posis, int8_t* qp_offset) {
     const uint32_t param_count = count_params(nptr);
     if ((posis->sframe_num != 0 && posis->sframe_num != param_count && param_count != 1) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "sframe-qp-offset", posis->sframe_num);
@@ -2025,7 +2025,7 @@ static EbErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv1SFramePositio
             return svt_aom_parse_##opt(&config_struct->opt, value) ? EB_ErrorNone : EB_ErrorBadParameter; \
     } while (0)
 
-EB_API EbErrorType svt_av1_enc_parse_parameter(EbSvtAv1EncConfiguration* config_struct, const char* name,
+EB_API EbErrorType svt_av2_enc_parse_parameter(EbSvtAv2EncConfiguration* config_struct, const char* name,
                                                const char* value) {
     if (config_struct == NULL || name == NULL || value == NULL) {
         return EB_ErrorBadParameter;
@@ -2107,7 +2107,7 @@ EB_API EbErrorType svt_av1_enc_parse_parameter(EbSvtAv1EncConfiguration* config_
     }
 
     if (!strcmp(name, "lambda-scale-factors")) {
-        return parse_list_int32(value, config_struct->lambda_scale_factors, SVT_AV1_FRAME_UPDATE_TYPES);
+        return parse_list_int32(value, config_struct->lambda_scale_factors, SVT_AV2_FRAME_UPDATE_TYPES);
     }
 
     if (!strcmp(name, "frame-resz-events")) {

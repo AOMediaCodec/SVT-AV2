@@ -52,10 +52,10 @@ static INLINE bool has_overlappable_candidates(const BlkStruct* blk_ptr) {
     return (blk_ptr->overlappable_neighbors != 0);
 }
 
-void svt_av1_count_overlappable_neighbors(const PictureControlSet* pcs, BlkStruct* blk_ptr, const BlockSize bsize,
+void svt_av2_count_overlappable_neighbors(const PictureControlSet* pcs, BlkStruct* blk_ptr, const BlockSize bsize,
                                           int32_t mi_row, int32_t mi_col);
 
-void svt_av1_find_best_ref_mvs_from_stack(int allow_hp, CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
+void svt_av2_find_best_ref_mvs_from_stack(int allow_hp, CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
                                           MacroBlockD* xd, MvReferenceFrame ref_frame, Mv* nearest_mv, Mv* near_mv,
                                           int is_integer);
 int svt_aom_is_dv_valid(const Mv dv, const MacroBlockD* xd, int mi_row, int mi_col, BlockSize bsize, int mib_size_log2);

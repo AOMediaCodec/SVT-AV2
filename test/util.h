@@ -40,11 +40,11 @@
 
 #define ALIGNMENT (64)
 
-namespace svt_av1_test_tool {
+namespace svt_av2_test_tool {
 INLINE int32_t round_shift(int64_t value, int32_t bit) {
     assert(bit >= 1);
     return (int32_t)((value + (1ll << (bit - 1))) >> bit);
 }
-}  // namespace svt_av1_test_tool
+}  // namespace svt_av2_test_tool
 
 #endif  // _TEST_UTIL_H_

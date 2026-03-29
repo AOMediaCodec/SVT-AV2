@@ -139,7 +139,7 @@ static void calculate_squared_errors_sum_2x8x8_no_div_neon(const uint8_t* s, int
     output[1] = vgetq_lane_s32(sum_hi, 0);
 }
 
-static void svt_av1_apply_temporal_filter_planewise_medium_partial_neon(
+static void svt_av2_apply_temporal_filter_planewise_medium_partial_neon(
     MeContext* me_ctx, const uint8_t* y_src, int y_src_stride, const uint8_t* y_pre, int y_pre_stride,
     unsigned int block_width, unsigned int block_height, uint32_t* y_accum, uint16_t* y_count, uint32_t tf_decay_factor,
     uint32_t luma_window_error_quad_fp8[4], int is_chroma) {
@@ -272,14 +272,14 @@ static void svt_av1_apply_temporal_filter_planewise_medium_partial_neon(
     }
 }
 
-void svt_av1_apply_temporal_filter_planewise_medium_neon(
+void svt_av2_apply_temporal_filter_planewise_medium_neon(
     MeContext* me_ctx, const uint8_t* y_src, int y_src_stride, const uint8_t* y_pre, int y_pre_stride,
     const uint8_t* u_src, const uint8_t* v_src, int uv_src_stride, const uint8_t* u_pre, const uint8_t* v_pre,
     int uv_pre_stride, unsigned int block_width, unsigned int block_height, int ss_x, int ss_y, uint32_t* y_accum,
     uint16_t* y_count, uint32_t* u_accum, uint16_t* u_count, uint32_t* v_accum, uint16_t* v_count) {
     uint32_t luma_window_error_quad_fp8[4];
 
-    svt_av1_apply_temporal_filter_planewise_medium_partial_neon(me_ctx,
+    svt_av2_apply_temporal_filter_planewise_medium_partial_neon(me_ctx,
                                                                 y_src,
                                                                 y_src_stride,
                                                                 y_pre,
@@ -293,7 +293,7 @@ void svt_av1_apply_temporal_filter_planewise_medium_neon(
                                                                 0);
 
     if (me_ctx->tf_chroma) {
-        svt_av1_apply_temporal_filter_planewise_medium_partial_neon(me_ctx,
+        svt_av2_apply_temporal_filter_planewise_medium_partial_neon(me_ctx,
                                                                     u_src,
                                                                     uv_src_stride,
                                                                     u_pre,
@@ -306,7 +306,7 @@ void svt_av1_apply_temporal_filter_planewise_medium_neon(
                                                                     luma_window_error_quad_fp8,
                                                                     1);
 
-        svt_av1_apply_temporal_filter_planewise_medium_partial_neon(me_ctx,
+        svt_av2_apply_temporal_filter_planewise_medium_partial_neon(me_ctx,
                                                                     v_src,
                                                                     uv_src_stride,
                                                                     v_pre,
@@ -760,7 +760,7 @@ static void calculate_squared_errors_sum_2x8xh_no_div_highbd_neon(const uint16_t
     output[1] = vgetq_lane_s32(sum_1, 0) >> shift_factor;
 }
 
-static void svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_neon(
+static void svt_av2_apply_temporal_filter_planewise_medium_hbd_partial_neon(
     MeContext* me_ctx, const uint16_t* y_src, int y_src_stride, const uint16_t* y_pre, int y_pre_stride,
     unsigned int block_width, unsigned int block_height, uint32_t* y_accum, uint16_t* y_count, uint32_t tf_decay_factor,
     uint32_t luma_window_error_quad_fp8[4], int is_chroma, uint32_t encoder_bit_depth) {
@@ -947,7 +947,7 @@ void svt_aom_apply_filtering_central_highbd_neon(MeContext* me_ctx, EbPictureBuf
     }
 }
 
-void svt_av1_apply_temporal_filter_planewise_medium_hbd_neon(
+void svt_av2_apply_temporal_filter_planewise_medium_hbd_neon(
     MeContext* me_ctx, const uint16_t* y_src, int y_src_stride, const uint16_t* y_pre, int y_pre_stride,
     const uint16_t* u_src, const uint16_t* v_src, int uv_src_stride, const uint16_t* u_pre, const uint16_t* v_pre,
     int uv_pre_stride, unsigned int block_width, unsigned int block_height, int ss_x, int ss_y, uint32_t* y_accum,
@@ -955,7 +955,7 @@ void svt_av1_apply_temporal_filter_planewise_medium_hbd_neon(
     uint32_t encoder_bit_depth) {
     uint32_t luma_window_error_quad_fp8[4];
 
-    svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_neon(me_ctx,
+    svt_av2_apply_temporal_filter_planewise_medium_hbd_partial_neon(me_ctx,
                                                                     y_src,
                                                                     y_src_stride,
                                                                     y_pre,
@@ -969,7 +969,7 @@ void svt_av1_apply_temporal_filter_planewise_medium_hbd_neon(
                                                                     0,
                                                                     encoder_bit_depth);
     if (me_ctx->tf_chroma) {
-        svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_neon(me_ctx,
+        svt_av2_apply_temporal_filter_planewise_medium_hbd_partial_neon(me_ctx,
                                                                         u_src,
                                                                         uv_src_stride,
                                                                         u_pre,
@@ -983,7 +983,7 @@ void svt_av1_apply_temporal_filter_planewise_medium_hbd_neon(
                                                                         1,
                                                                         encoder_bit_depth);
 
-        svt_av1_apply_temporal_filter_planewise_medium_hbd_partial_neon(me_ctx,
+        svt_av2_apply_temporal_filter_planewise_medium_hbd_partial_neon(me_ctx,
                                                                         v_src,
                                                                         uv_src_stride,
                                                                         v_pre,
@@ -1176,7 +1176,7 @@ int32_t svt_estimate_noise_highbd_fp16_neon(const uint16_t* src, int width, int 
 }
 #endif
 
-static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_neon(
+static void svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_neon(
     MeContext* me_ctx, const uint8_t* y_pre, int y_pre_stride, unsigned int block_width, unsigned int block_height,
     uint32_t* y_accum, uint16_t* y_count, const uint32_t tf_decay_factor_fp16) {
     // Decay factors for non-local mean approach.
@@ -1229,11 +1229,11 @@ static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_neon
     }
 }
 
-void svt_av1_apply_zz_based_temporal_filter_planewise_medium_neon(
+void svt_av2_apply_zz_based_temporal_filter_planewise_medium_neon(
     MeContext* me_ctx, const uint8_t* y_pre, int y_pre_stride, const uint8_t* u_pre, const uint8_t* v_pre,
     int uv_pre_stride, unsigned int block_width, unsigned int block_height, int ss_x, int ss_y, uint32_t* y_accum,
     uint16_t* y_count, uint32_t* u_accum, uint16_t* u_count, uint32_t* v_accum, uint16_t* v_count) {
-    svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_neon(me_ctx,
+    svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_neon(me_ctx,
                                                                          y_pre,
                                                                          y_pre_stride,
                                                                          block_width,
@@ -1243,7 +1243,7 @@ void svt_av1_apply_zz_based_temporal_filter_planewise_medium_neon(
                                                                          me_ctx->tf_decay_factor_fp16[PLANE_Y]);
 
     if (me_ctx->tf_chroma) {
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_neon(me_ctx,
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_neon(me_ctx,
                                                                              u_pre,
                                                                              uv_pre_stride,
                                                                              block_width >> ss_x,
@@ -1252,7 +1252,7 @@ void svt_av1_apply_zz_based_temporal_filter_planewise_medium_neon(
                                                                              u_count,
                                                                              me_ctx->tf_decay_factor_fp16[PLANE_U]);
 
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_neon(me_ctx,
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_neon(me_ctx,
                                                                              v_pre,
                                                                              uv_pre_stride,
                                                                              block_width >> ss_x,
@@ -1263,7 +1263,7 @@ void svt_av1_apply_zz_based_temporal_filter_planewise_medium_neon(
     }
 }
 
-static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(
+static void svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(
     MeContext* me_ctx, const uint16_t* y_pre, int y_pre_stride, unsigned int block_width, unsigned int block_height,
     uint32_t* y_accum, uint16_t* y_count, const uint32_t tf_decay_factor_fp16) {
     // Decay factors for non-local mean approach.
@@ -1317,14 +1317,14 @@ static void svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_
     }
 }
 
-void svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_neon(
+void svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_neon(
     MeContext* me_ctx, const uint16_t* y_pre, int y_pre_stride, const uint16_t* u_pre, const uint16_t* v_pre,
     int uv_pre_stride, unsigned int block_width, unsigned int block_height, int ss_x, int ss_y, uint32_t* y_accum,
     uint16_t* y_count, uint32_t* u_accum, uint16_t* u_count, uint32_t* v_accum, uint16_t* v_count,
     uint32_t encoder_bit_depth) {
     (void)encoder_bit_depth;
 
-    svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(me_ctx,
+    svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(me_ctx,
                                                                              y_pre,
                                                                              y_pre_stride,
                                                                              block_width,
@@ -1334,7 +1334,7 @@ void svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_neon(
                                                                              me_ctx->tf_decay_factor_fp16[PLANE_Y]);
 
     if (me_ctx->tf_chroma) {
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(me_ctx,
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(me_ctx,
                                                                                  u_pre,
                                                                                  uv_pre_stride,
                                                                                  block_width >> ss_x,
@@ -1343,7 +1343,7 @@ void svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_neon(
                                                                                  u_count,
                                                                                  me_ctx->tf_decay_factor_fp16[PLANE_U]);
 
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(me_ctx,
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_partial_hbd_neon(me_ctx,
                                                                                  v_pre,
                                                                                  uv_pre_stride,
                                                                                  block_width >> ss_x,

@@ -101,7 +101,7 @@ static inline void diffwtd_mask_d16_neon(uint8_t* mask, const bool inverse, cons
     }
 }
 
-void svt_av1_build_compound_diffwtd_mask_d16_neon(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
+void svt_av2_build_compound_diffwtd_mask_d16_neon(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const CONV_BUF_TYPE* src0,
                                                   int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride, int h,
                                                   int w, ConvolveParams* conv_params, int bd) {
     (void)conv_params;
@@ -187,7 +187,7 @@ static inline void diffwtd_mask_neon(uint8_t* mask, const bool inverse, const ui
     }
 }
 
-void svt_av1_build_compound_diffwtd_mask_neon(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
+void svt_av2_build_compound_diffwtd_mask_neon(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
                                               int src0_stride, const uint8_t* src1, int src1_stride, int h, int w) {
     assert(h % 4 == 0);
     assert(w % 4 == 0);
@@ -240,7 +240,7 @@ static inline void weighted_pred_left_neon(int32_t* wsrc_ptr, int32_t* mask_ptr,
     vst1q_s32(mask_ptr + stride, mask_hi_s32);
 }
 
-void svt_av1_calc_target_weighted_pred_left_neon(uint8_t is16bit, MacroBlockD* xd, int rel_mi_row, uint8_t nb_mi_height,
+void svt_av2_calc_target_weighted_pred_left_neon(uint8_t is16bit, MacroBlockD* xd, int rel_mi_row, uint8_t nb_mi_height,
                                                  MbModeInfo* nb_mi, void* fun_ctxt) {
     (void)nb_mi;
     (void)is16bit;
@@ -254,7 +254,7 @@ void svt_av1_calc_target_weighted_pred_left_neon(uint8_t is16bit, MacroBlockD* x
 
     struct calc_target_weighted_pred_ctxt* ctxt = (struct calc_target_weighted_pred_ctxt*)fun_ctxt;
     assert(ctxt->overlap >= 2);
-    assert(svt_av1_get_obmc_mask(ctxt->overlap) != NULL);
+    assert(svt_av2_get_obmc_mask(ctxt->overlap) != NULL);
 
     const int bw = xd->n4_w << MI_SIZE_LOG2;
 

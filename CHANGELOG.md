@@ -50,27 +50,27 @@ API updates
 
 - Added support for setting a custom global logger for library consumers (!2570, !2579)
 - Cleaned up public API headers including removal of deprecated macros, structs, and fields (!2565, !2568)
-  - Additionally cleaned up anything marked using `SVT_AV1_CHECK_VERSION()`.
+  - Additionally cleaned up anything marked using `SVT_AV2_CHECK_VERSION()`.
 - Added ability to calculate per-frame PSNR and SSIM metrics (!2521)
 - Allow sending more than 1 but less than 4 frames with avif mode (This is not for AVIF image sequence, but for encoding an alpha layer) (!2551, !2560)
 
 Encoder
 
-- Added dynamic delta q res switching (SVT-AV1-PSY, !2484, !2504)
+- Added dynamic delta q res switching (SVT-AV2-PSY, !2484, !2504)
 - Added new or ported Arm optimizations for various functions (!2478, !2486, !2479, !2497, !2495, !2516, !2519, !2493, !2529, !2531, !2530, !2540, !2541, !2548, !2555, !2553)
 - New s-frame QP and QP-offset options (!2477)
 - New s-frame mode for setting s-frames at specific positions in decode order (!2523, !2534)
-- Ported over intraBC hash search optimizations from libaom (SVT-AV1-PSY, !2491)
-- Added togglable adaptive film grain (SVT-AV1-PSY, !2496)
+- Ported over intraBC hash search optimizations from libaom (SVT-AV2-PSY, !2491)
+- Added togglable adaptive film grain (SVT-AV2-PSY, !2496)
 - Added SIMD optimization for memcpy and memset functions for Neon (!2498)
-- Added an Image Quality (IQ) tune (SVT-AV1-PSY, !2489, !2514, !2562, !2561)
-- Added an option to allow restricting selection of block transforms (SVT-AV1-PSY, !2507, !2576)
+- Added an Image Quality (IQ) tune (SVT-AV2-PSY, !2489, !2514, !2562, !2561)
+- Added an option to allow restricting selection of block transforms (SVT-AV2-PSY, !2507, !2576)
 - Reduced runtime memory usage for RTC mode (!2505)
-- Added extended quarter-step CRF support (SVT-AV1-PSY, !2503, !2522)
-- Added `--scm 3` for better screen content detection (SVT-AV1-PSY, !2494, !2559)
-- Added CMake configuration file for finding SVT-AV1 package (!2517, !2537)
-- Visually improved the detailed progress mode output (SVT-AV1-PSY, !2511)
-- Added AC Bias (SVT-AV1-PSY, !2513, !2574)
+- Added extended quarter-step CRF support (SVT-AV2-PSY, !2503, !2522)
+- Added `--scm 3` for better screen content detection (SVT-AV2-PSY, !2494, !2559)
+- Added CMake configuration file for finding SVT-AV2 package (!2517, !2537)
+- Visually improved the detailed progress mode output (SVT-AV2-PSY, !2511)
+- Added AC Bias (SVT-AV2-PSY, !2513, !2574)
 - Tune lambda-weights for intra frames with high QPs (!2543)
 - Still image algorithmic and performance improvements (!2552, !2567)
 - RTC mode optimization and preset tuning for all modes (!2558)
@@ -106,18 +106,18 @@ Arm Improvements
 
 For this changelog, the merge requests are only listed here if they included performance impacts in their descriptions. Please refer to the specific MR for more details.
 
-- [Add Neon impl. of apply_zz_based_temporal_filter_planewise_medium functions](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2478)
-- [Optimize svt_aom_quantize_b_neon function](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2486)
-- [[AArch64] Add SVE implementation of svt_aom_get_final_filtered_pixels](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2479)
-- [Optimize the Neon implementation of svt_enc_msb_un_pack2d](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2497)
-- [Optimize svt_search_one_dual_neon function](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2495)
-- [[AArch64] Optimize svt_compute_cul_level](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2516)
-- [Optimize the Neon implementation of dr_prediction_z1/z2](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2519)
-- [[aarch64] Replace redundant loads with load+vext in SAD kernels](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2493)
-- [[AArch64] Optimize svt_aom_convolve8*](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2531)
-- [Add Neon I8MM implementation svt_av1_filter_intra_predictor](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2530)
-- [Optimize Armv8.0 Neon impl of filter_intra_predictor_neon](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2555)
-- [Optimize Neon (Armv8.0), Neon I8MM, SVE implementations of av1_warp_affine](https://gitlab.com/AOMediaCodec/SVT-AV1/-/merge_requests/2553)
+- [Add Neon impl. of apply_zz_based_temporal_filter_planewise_medium functions](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2478)
+- [Optimize svt_aom_quantize_b_neon function](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2486)
+- [[AArch64] Add SVE implementation of svt_aom_get_final_filtered_pixels](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2479)
+- [Optimize the Neon implementation of svt_enc_msb_un_pack2d](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2497)
+- [Optimize svt_search_one_dual_neon function](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2495)
+- [[AArch64] Optimize svt_compute_cul_level](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2516)
+- [Optimize the Neon implementation of dr_prediction_z1/z2](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2519)
+- [[aarch64] Replace redundant loads with load+vext in SAD kernels](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2493)
+- [[AArch64] Optimize svt_aom_convolve8*](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2531)
+- [Add Neon I8MM implementation svt_av2_filter_intra_predictor](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2530)
+- [Optimize Armv8.0 Neon impl of filter_intra_predictor_neon](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2555)
+- [Optimize Neon (Armv8.0), Neon I8MM, SVE implementations of av1_warp_affine](https://gitlab.com/AOMediaCodec/SVT-AV2/-/merge_requests/2553)
 
 ## [3.1.2] - 2025-8-24
 
@@ -137,7 +137,7 @@ Bug Fixes
 
 API updates
 
-- Added new flags for --chroma-qm-min and --chroma-qm-max from SVT-AV1-PSY (!2442)
+- Added new flags for --chroma-qm-min and --chroma-qm-max from SVT-AV2-PSY (!2442)
 - Introducing --rtc flag to set the default parameters for an improved RTC performance (!2443)
 - Enabled M11 and M12 presets for rtc mode for faster speed levels (!2452)
 
@@ -151,7 +151,7 @@ Encoder
 - Improved performance of the RTC mode with ~5-10% BD-Rate improvements at similar complexity across presets M7-M10 (!2452)
 - Further Arm Neon and SVE2 optimizations that improve high bitdepth encoding by an average of ~10% in low resolutions
 - Added S-Frame support for random access mode (!2451)
-- Additional improvements / porting of features from SVT-AV1-PSY for variance boost (!2431, !2432)
+- Additional improvements / porting of features from SVT-AV2-PSY for variance boost (!2431, !2432)
 
 Cleanup Build and bug fixes and documentation
 
@@ -160,7 +160,7 @@ Cleanup Build and bug fixes and documentation
 - Visual console display fixes (!2420, !2423)
 - Fixed compilation bugs and cleanup with Arm (!2417, #2259, !2427, !2434, !2438, !2439)
 - Fixed some formulas in the documentation (!2444)
-- Added new options to slim down SVT-AV1 for RTC use cases (!2456, !2457, !2459)
+- Added new options to slim down SVT-AV2 for RTC use cases (!2456, !2457, !2459)
 - Fixed some issues with QP handling, vbr stability, and screen content (!2458, #2262, #2272, #2273)
 - Fixes issue with resize-mode (!2463, #2282, #2260)
 - Removed cpuinfo dependency and instead use cpu detection code from aom (!2426, !2453)
@@ -211,7 +211,7 @@ Known issue
 ## [3.0.0] - 2025-2-18
 
 API updates
-- Refreshed API cleaning up unused fields, use stdbool type and cleanup redundant parameter in `svt_av1_enc_init_handle`
+- Refreshed API cleaning up unused fields, use stdbool type and cleanup redundant parameter in `svt_av2_enc_init_handle`
 - Repositioned the presets and removed one preset resulting in a max preset of M10 in the current version
 - Added temporal layer and averageQP fields in output picture structure, along with an option to specify a QP offset for the startup gop
 - The API changes are not backwards compatible, more details about the changes can be found in issue 2217
@@ -222,7 +222,7 @@ Encoder
 -  ~1% BD-rate improvement for presets M0-M2 - (!2376 and !2343)
 - Repositioned the `fast-decode 1` mode to produce ~10% decoder cycle reduction vs `fast-decode 0` while reducing the BD-rate loss to ~1% (!2376)
 - Further Arm Neon and SVE2 optimizations that improve high bitdepth encoding by an average of 10-25% for 480p-1080p resolutions beyond the architecture-agnostic algorithmic improvements since v2.3.0
-- Ported several features from SVT-AV1-SPY fork to further improve the perceptual quality of `tune 0` mode
+- Ported several features from SVT-AV2-SPY fork to further improve the perceptual quality of `tune 0` mode
 - Added an `avif` mode to reduce resource utilization when encoding still images
 
 Cleanup Build and bug fixes and documentation
@@ -234,7 +234,7 @@ Cleanup Build and bug fixes and documentation
 
 API updates
 - Preset shift: M12/M13 mapped to M11, M7-M11 shifted one position down. API does not change, all presets from MR-M13 will still be accepted
-- svt_av1_enc_get_packet API is now a blocking call for low-delay enforcing a picture in, picture out model
+- svt_av2_enc_get_packet API is now a blocking call for low-delay enforcing a picture in, picture out model
 - --fast-decode range changed from 0-1 to 0-2 available on all presets
 - Introducing a new definition of --lp being levels of parallelism with a new field in the config structure level_of_parallelism
 - logical_processors will be deprecated in the 3.0 release
@@ -248,7 +248,7 @@ Encoder
 - Address speed regressions for high resolutions first pass encode by tuning the threading parameters, with 1080p showing the biggest gains
 - Enabled AVX512 by default in cmake allowing for ~2-4% speedup
 - Enabled LTO by default if using a new enough compiler (!2288, !2305)
-  - If LTO is a problem or causes one, it can be disabled by adding -DSVT_AV1_LTO=OFF to cmake to force it off.
+  - If LTO is a problem or causes one, it can be disabled by adding -DSVT_AV2_LTO=OFF to cmake to force it off.
   - Please report any issues that occur when using it.
 
 Cleanup Build and bug fixes and documentation
@@ -321,7 +321,7 @@ Cleanup, bug fixes:
 ## [2.1.1] - 2024-06-25
 
 Cleanup, bug fixes, and documentation improvements:
-- Removed the SVT-AV1 Decoder portion of the project. The last version containing the decoder is SVT-AV1 v2.1.0.
+- Removed the SVT-AV2 Decoder portion of the project. The last version containing the decoder is SVT-AV2 v2.1.0.
 - Updated the folder structure and library build order to reflect the removal of the decoder.
 - Renamed all files (except for API files) to remove the "Eb" prefix and changed them to camel_case format.
 - Updated the gtest version to v1.12.1.
@@ -345,7 +345,7 @@ Encoder
 Cleanup Build and bug fixes and documentation
 - Use nasm as a default assembler and yasm as a fallback
 - Fix performance regression for systems with multiple processor groups
-- Enable building SvtAv1ApiTests and SvtAv1E2ETests for arm
+- Enable building SvtAv2ApiTests and SvtAv2E2ETests for arm
 - Added variance boost documentation
 - Added a mailmap file to map duplicate git generated emails to the appropriate author
 
@@ -430,7 +430,7 @@ Encoder
 - Add skip frames feature allowing the user to start encoding after n frames in the file
 - Add ability to specify a smaller startup minigop size for every gop to enable faster prefetching
 - Fix segmentation support and re-enable it with --aq-mode 1 to allow work on the region of interest API
-- Add padding bytes to the EbSvtAv1EncConfiguration configuration structure keep its size unchanged until v2.0
+- Add padding bytes to the EbSvtAv2EncConfiguration configuration structure keep its size unchanged until v2.0
 
 Build, Cleanup and Documentation
 - Major cleanups for unused variables, static functions, and comments formatting
@@ -553,7 +553,7 @@ Build and Documentation
 ## [0.9.1] - 2022-02-23
 
 Encoder
-- New `key=val` API for setting encoder options along with `--svtav1-params` appside
+- New `key=val` API for setting encoder options along with `--svtav2-params` appside
 - New `--fast-decode` option for producing bitstreams tuned for faster decoding M5- M10
 - New `--tune` support for a subjectively optimized encoding mode
 - Quality vs density tradeoffs improvements for 4k resolutions and reduction or resolution checks

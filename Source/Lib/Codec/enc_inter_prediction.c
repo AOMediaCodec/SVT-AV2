@@ -166,7 +166,7 @@ static void av1_make_masked_scaled_inter_predictor(
     if (!plane && comp_data->type == COMPOUND_DIFFWTD) {
         //CHKN  for DIFF: need to compute the mask  comp_data->seg_mask is the output computed from the two preds org_dst and tmp_buf16
         //for WEDGE the mask is fixed from the table based on wedge_sign/index
-        svt_av1_build_compound_diffwtd_mask_d16(seg_mask,
+        svt_av2_build_compound_diffwtd_mask_d16(seg_mask,
                                                 comp_data->mask_type,
                                                 org_dst,
                                                 org_dst_stride,
@@ -380,7 +380,7 @@ static void model_rd_with_curvfit(PictureControlSet* pcs, BlockSize plane_bsize,
  *
  * The result is saturated to signed 16 bits.
  */
-void svt_av1_wedge_compute_delta_squares_c(int16_t* d, const int16_t* a, const int16_t* b, int N) {
+void svt_av2_wedge_compute_delta_squares_c(int16_t* d, const int16_t* a, const int16_t* b, int N) {
     int i;
 
     for (i = 0; i < N; i++) {
@@ -419,7 +419,7 @@ void svt_av1_wedge_compute_delta_squares_c(int16_t* d, const int16_t* a, const i
  *  Note that for efficiency, ds is stored on 16 bits. Real input residuals
  *  being small, this should not cause a noticeable issue.
  */
-int8_t svt_av1_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
+int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, int N, int64_t limit) {
     int64_t acc = 0;
 
     do {
@@ -468,15 +468,15 @@ static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const B
         (1 << WEDGE_WEIGHT_BITS) / 2;
     int16_t* ds = residual0;
 
-    svt_av1_wedge_compute_delta_squares(ds, residual0, residual1, N);
+    svt_av2_wedge_compute_delta_squares(ds, residual0, residual1, N);
 
     for (int8_t wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
         const uint8_t* mask = svt_aom_get_contiguous_soft_mask(wedge_index, 0, bsize);
 
-        int8_t wedge_sign = svt_av1_wedge_sign_from_residuals(ds, mask, N, sign_limit);
+        int8_t wedge_sign = svt_av2_wedge_sign_from_residuals(ds, mask, N, sign_limit);
 
         mask         = svt_aom_get_contiguous_soft_mask(wedge_index, wedge_sign, bsize);
-        uint64_t sse = svt_av1_wedge_sse_from_residuals(residual1, diff10, mask, N);
+        uint64_t sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse          = ROUND_POWER_OF_TWO(sse, bd_round);
 
         int64_t rd = sse;
@@ -512,7 +512,7 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     const int bd_round = 0;
     for (int8_t wedge_index = 0; wedge_index < wedge_types; ++wedge_index) {
         const uint8_t* mask = svt_aom_get_contiguous_soft_mask(wedge_index, wedge_sign, bsize);
-        uint64_t       sse  = svt_av1_wedge_sse_from_residuals(residual1, diff10, mask, N);
+        uint64_t       sse  = svt_av2_wedge_sse_from_residuals(residual1, diff10, mask, N);
         sse                 = ROUND_POWER_OF_TWO(sse, bd_round);
         int64_t rd          = sse;
         if (ctx->inter_intra_comp_ctrls.use_rd_model) {
@@ -567,13 +567,13 @@ static void pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx
         uint8_t* const temp_mask = cur_mask_type ? seg_mask1 : seg_mask0;
         // build mask and inverse
         if (hbd_md) {
-            svt_av1_build_compound_diffwtd_mask_highbd(temp_mask, cur_mask_type, p0, bw, p1, bw, bh, bw, EB_TEN_BIT);
+            svt_av2_build_compound_diffwtd_mask_highbd(temp_mask, cur_mask_type, p0, bw, p1, bw, bh, bw, EB_TEN_BIT);
         } else {
-            svt_av1_build_compound_diffwtd_mask(temp_mask, cur_mask_type, p0, bw, p1, bw, bh, bw);
+            svt_av2_build_compound_diffwtd_mask(temp_mask, cur_mask_type, p0, bw, p1, bw, bh, bw);
         }
 
         // compute rd for mask
-        const uint64_t sse = svt_av1_wedge_sse_from_residuals(residual1, diff10, temp_mask, N);
+        const uint64_t sse = svt_av2_wedge_sse_from_residuals(residual1, diff10, temp_mask, N);
         int64_t        rd0;
 
         if (ctx->inter_comp_ctrls.use_rate) {
@@ -823,7 +823,7 @@ static EbErrorType get_single_prediction_for_obmc_luma_hbd(SequenceControlSet* s
     conv_params = get_conv_params_no_round(0, 0, 0, tmp_dstY, 128, is_compound, bit_depth);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
+    svt_av2_setup_scale_factors_for_frame(
         &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
     src_ptr_8b = ref_pic_list0->y_buffer;
     src_ptr_2b = ref_pic_list0->y_buffer_bit_inc;
@@ -888,7 +888,7 @@ static EbErrorType get_single_prediction_for_obmc_chroma_hbd(SequenceControlSet*
     conv_params = get_conv_params_no_round(0, 0, 0, tmp_dstCb, 64, is_compound, bit_depth);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
+    svt_av2_setup_scale_factors_for_frame(
         &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
     int pu_origin_y_chroma = ROUND_UV(pu_origin_y) >> ss_y;
     int pu_origin_x_chroma = ROUND_UV(pu_origin_x) >> ss_x;
@@ -993,7 +993,7 @@ static EbErrorType get_single_prediction_for_obmc_luma(SequenceControlSet* scs, 
     conv_params = get_conv_params_no_round(0, 0, 0, tmp_dstY, 128, is_compound, EB_EIGHT_BIT);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
+    svt_av2_setup_scale_factors_for_frame(
         &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
     src_ptr = ref_pic_list0->y_buffer;
     dst_ptr = prediction_ptr->y_buffer + ((dst_origin_x + (dst_origin_y)*prediction_ptr->y_stride));
@@ -1055,7 +1055,7 @@ static EbErrorType get_single_prediction_for_obmc_chroma(SequenceControlSet* scs
     conv_params = get_conv_params_no_round(0, 0, 0, tmp_dstCb, 64, is_compound, EB_EIGHT_BIT);
 
     ScaleFactors sf;
-    svt_av1_setup_scale_factors_for_frame(
+    svt_av2_setup_scale_factors_for_frame(
         &sf, ref_pic_list0->width, ref_pic_list0->height, prediction_ptr->width, prediction_ptr->height);
     int pu_origin_y_chroma = ROUND_UV(pu_origin_y) >> ss_y;
     int pu_origin_x_chroma = ROUND_UV(pu_origin_x) >> ss_x;
@@ -1171,7 +1171,7 @@ static INLINE void build_prediction_by_above_pred(uint8_t is16bit, MacroBlockD* 
         int bh = clamp(
             block_size_high[bsize] >> (subsampling_y + 1), 4, block_size_high[BLOCK_64X64] >> (subsampling_y + 1));
 
-        if (svt_av1_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
+        if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
             continue;
         }
 
@@ -1274,7 +1274,7 @@ static INLINE void build_prediction_by_left_pred(uint8_t is16bit, MacroBlockD* x
             block_size_wide[bsize] >> (subsampling_x + 1), 4, block_size_wide[BLOCK_64X64] >> (subsampling_x + 1));
         int bh = (left_mi_height << MI_SIZE_LOG2) >> subsampling_y;
 
-        if (svt_av1_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
+        if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
             continue;
         }
 
@@ -1461,7 +1461,7 @@ static INLINE void build_obmc_inter_pred_above(uint8_t is16bit, MacroBlockD* xd,
         const int plane_col     = (rel_mi_col * MI_SIZE) >> subsampling_x;
         const int plane_col_pos = plane_col << is16bit;
 
-        if (svt_av1_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
+        if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
             continue;
         }
 
@@ -1474,7 +1474,7 @@ static INLINE void build_obmc_inter_pred_above(uint8_t is16bit, MacroBlockD* xd,
 
         const int            tmp_stride = ctxt->adjacent_stride[plane];
         const uint8_t* const tmp        = &ctxt->adjacent[plane][plane_col_pos];
-        const uint8_t* const mask       = svt_av1_get_obmc_mask(bh);
+        const uint8_t* const mask       = svt_av2_get_obmc_mask(bh);
 
         if (is16bit) {
             svt_aom_highbd_blend_a64_vmask_16bit(
@@ -1502,7 +1502,7 @@ static INLINE void build_obmc_inter_pred_left(uint8_t is16bit, MacroBlockD* xd, 
         const int plane_row     = (rel_mi_row * MI_SIZE) >> subsampling_y;
         const int plane_row_pos = plane_row << is16bit;
 
-        if (svt_av1_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
+        if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
             continue;
         }
 
@@ -1515,7 +1515,7 @@ static INLINE void build_obmc_inter_pred_left(uint8_t is16bit, MacroBlockD* xd, 
 
         const int            tmp_stride = ctxt->adjacent_stride[plane];
         const uint8_t* const tmp        = &ctxt->adjacent[plane][plane_row_pos * tmp_stride];
-        const uint8_t* const mask       = svt_av1_get_obmc_mask(bw);
+        const uint8_t* const mask       = svt_av2_get_obmc_mask(bw);
 
         if (is16bit) {
             svt_aom_highbd_blend_a64_hmask_16bit(
@@ -1582,14 +1582,14 @@ static void av1_build_obmc_inter_prediction(uint8_t* final_dst_ptr_y, uint16_t f
                                  &ctxt_left);
 }
 #endif
-void svt_av1_calc_target_weighted_pred_above_c(uint8_t is16bit, MacroBlockD* xd, int rel_mi_col, uint8_t nb_mi_width,
+void svt_av2_calc_target_weighted_pred_above_c(uint8_t is16bit, MacroBlockD* xd, int rel_mi_col, uint8_t nb_mi_width,
                                                MbModeInfo* nb_mi, void* fun_ctxt) {
     (void)nb_mi;
     (void)is16bit;
     struct calc_target_weighted_pred_ctxt* ctxt = (struct calc_target_weighted_pred_ctxt*)fun_ctxt;
 
     const int            bw     = xd->n4_w << MI_SIZE_LOG2;
-    const uint8_t* const mask1d = svt_av1_get_obmc_mask(ctxt->overlap);
+    const uint8_t* const mask1d = svt_av2_get_obmc_mask(ctxt->overlap);
     assert(mask1d != NULL);
     int32_t*       wsrc = ctxt->wsrc_buf + (rel_mi_col * MI_SIZE);
     int32_t*       mask = ctxt->mask_buf + (rel_mi_col * MI_SIZE);
@@ -1610,14 +1610,14 @@ void svt_av1_calc_target_weighted_pred_above_c(uint8_t is16bit, MacroBlockD* xd,
     }
 }
 
-void svt_av1_calc_target_weighted_pred_left_c(uint8_t is16bit, MacroBlockD* xd, int rel_mi_row, uint8_t nb_mi_height,
+void svt_av2_calc_target_weighted_pred_left_c(uint8_t is16bit, MacroBlockD* xd, int rel_mi_row, uint8_t nb_mi_height,
                                               MbModeInfo* nb_mi, void* fun_ctxt) {
     (void)nb_mi;
     (void)is16bit;
     struct calc_target_weighted_pred_ctxt* ctxt = (struct calc_target_weighted_pred_ctxt*)fun_ctxt;
 
     const int            bw     = xd->n4_w << MI_SIZE_LOG2;
-    const uint8_t* const mask1d = svt_av1_get_obmc_mask(ctxt->overlap);
+    const uint8_t* const mask1d = svt_av2_get_obmc_mask(ctxt->overlap);
 
     int32_t*       wsrc = ctxt->wsrc_buf + (rel_mi_row * MI_SIZE * bw);
     int32_t*       mask = ctxt->mask_buf + (rel_mi_row * MI_SIZE * bw);
@@ -1665,7 +1665,7 @@ static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_
     uint8_t ss_x = plane == 0 ? 0 : 1; // subsamplings
     uint8_t ss_y = plane == 0 ? 0 : 1;
 
-    svt_av1_warp_plane(wm_params_l1,
+    svt_av2_warp_plane(wm_params_l1,
                        (int)is16bit,
                        bitdepth,
                        src_ptr,
@@ -1686,7 +1686,7 @@ static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_
     if (!plane && comp_data->type == COMPOUND_DIFFWTD) {
         //CHKN  for DIFF: need to compute the mask  comp_data->seg_mask is the output computed from the two preds org_dst and tmp_buf16
         //for WEDGE the mask is fixed from the table based on wedge_sign/index
-        svt_av1_build_compound_diffwtd_mask_d16(seg_mask,
+        svt_av2_build_compound_diffwtd_mask_d16(seg_mask,
                                                 comp_data->mask_type,
                                                 org_dst,
                                                 org_dst_stride,
@@ -1785,7 +1785,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                       (MacroBlockD*)xd,
                                       mi_col,
                                       max_neighbor_obmc[mi_size_wide_log2[bsize]],
-                                      svt_av1_calc_target_weighted_pred_above,
+                                      svt_av2_calc_target_weighted_pred_above,
                                       &ctxt);
     }
 
@@ -1804,7 +1804,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                      (MacroBlockD*)xd,
                                      mi_row,
                                      max_neighbor_obmc[mi_size_high_log2[bsize]],
-                                     svt_av1_calc_target_weighted_pred_left,
+                                     svt_av2_calc_target_weighted_pred_left,
                                      &ctxt);
     }
 
@@ -1936,7 +1936,7 @@ static void model_rd_norm(int32_t xsq_q10, int32_t* r_q10, int32_t* d_q10) {
     *d_q10                = (dist_tab_q10[xq] * b_q10 + dist_tab_q10[xq + 1] * a_q10) >> 10;
 }
 
-void svt_av1_model_rd_from_var_lapndz(int64_t var, uint32_t n_log2, uint32_t qstep, int32_t* rate, int64_t* dist) {
+void svt_av2_model_rd_from_var_lapndz(int64_t var, uint32_t n_log2, uint32_t qstep, int32_t* rate, int64_t* dist) {
     // This function models the rate and distortion for a Laplacian
     // source with given variance when quantized with a uniform quantizer
     // with given stepsize. The closed form expressions are in:
@@ -1979,7 +1979,7 @@ void model_rd_from_sse(BlockSize bsize, int16_t quantizer, uint8_t bit_depth, ui
         }
         *dist = (uint64_t)(square_error * quantizer) >> 8;
     } else {
-        svt_av1_model_rd_from_var_lapndz(
+        svt_av2_model_rd_from_var_lapndz(
             sse, eb_num_pels_log2_lookup[bsize], quantizer >> dequant_shift, (int32_t*)rate, (int64_t*)dist);
     }
 
@@ -2344,7 +2344,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
         const TxSize tx_size_uv = av1_get_max_uv_txsize(bsize, 1, 1);
 
         if (!use_precomputed_intra || plane) {
-            svt_av1_predict_intra_block(blk_ptr->av1xd,
+            svt_av2_predict_intra_block(blk_ptr->av1xd,
                                         bsize,
                                         plane ? tx_size_uv : tx_size,
                                         interintra_to_intra_mode[interintra_mode],
@@ -2549,7 +2549,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                                  is16bit);
             return;
         }
-        svt_av1_warp_plane(wm_params,
+        svt_av2_warp_plane(wm_params,
                            (int)is16bit,
                            bit_depth,
                            src_ptr,
@@ -3094,7 +3094,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
             }
             EbPictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
 
-            svt_av1_setup_scale_factors_for_frame(&(scale_factors[rf[0]]),
+            svt_av2_setup_scale_factors_for_frame(&(scale_factors[rf[0]]),
                                                   ref_pic_ptr->width,
                                                   ref_pic_ptr->height,
                                                   pcs->ppcs->enhanced_pic->width,
@@ -3242,7 +3242,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
 
     ScaleFactors ref0_scale_factors;
     if (pcs != NULL && !pcs->ppcs->is_not_scaled && ref_pic_0 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref0_scale_factors,
+        svt_av2_setup_scale_factors_for_frame(&ref0_scale_factors,
                                               ref_pic_0->width,
                                               ref_pic_0->height,
                                               pcs->ppcs->enhanced_pic->width,
@@ -3251,7 +3251,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
 
     ScaleFactors ref1_scale_factors;
     if (pcs != NULL && !pcs->ppcs->is_not_scaled && ref_pic_1 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref1_scale_factors,
+        svt_av2_setup_scale_factors_for_frame(&ref1_scale_factors,
                                               ref_pic_1->width,
                                               ref_pic_1->height,
                                               pcs->ppcs->enhanced_pic->width,
@@ -3261,7 +3261,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
 #if !CONFIG_REMOVE_DIST_WTD_COMP
     // Get compound info; computed once at beginning as the data is the same for luma/chroma
     if (is_compound) {
-        svt_av1_dist_wtd_comp_weight_assign(&pcs->ppcs->scs->seq_header,
+        svt_av2_dist_wtd_comp_weight_assign(&pcs->ppcs->scs->seq_header,
                                             pcs->ppcs->cur_order_hint, // cur_frame_index,
                                             pcs->ppcs->ref_order_hint[block_mi->ref_frame[0] - 1], // bck_frame_index,
                                             pcs->ppcs->ref_order_hint[block_mi->ref_frame[1] - 1], // fwd_frame_index,
@@ -3736,7 +3736,7 @@ EbErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, ModeDecisi
     SequenceControlSet*  scs                = pcs->scs;
     ScaleFactors         ref0_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list0 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref0_scale_factors,
+        svt_av2_setup_scale_factors_for_frame(&ref0_scale_factors,
                                               ref_pic_list0->width,
                                               ref_pic_list0->height,
                                               pcs->ppcs->enhanced_pic->width,
@@ -3745,7 +3745,7 @@ EbErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, ModeDecisi
 
     ScaleFactors ref1_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list1 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref1_scale_factors,
+        svt_av2_setup_scale_factors_for_frame(&ref1_scale_factors,
                                               ref_pic_list1->width,
                                               ref_pic_list1->height,
                                               pcs->ppcs->enhanced_pic->width,
@@ -3781,7 +3781,7 @@ EbErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, ModeDecisi
     SequenceControlSet* scs                = pcs->scs;
     ScaleFactors        ref0_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list0 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref0_scale_factors,
+        svt_av2_setup_scale_factors_for_frame(&ref0_scale_factors,
                                               ref_pic_list0->width,
                                               ref_pic_list0->height,
                                               pcs->ppcs->enhanced_pic->width,
@@ -3790,7 +3790,7 @@ EbErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, ModeDecisi
 
     ScaleFactors ref1_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list1 != NULL) {
-        svt_av1_setup_scale_factors_for_frame(&ref1_scale_factors,
+        svt_av2_setup_scale_factors_for_frame(&ref1_scale_factors,
                                               ref_pic_list1->width,
                                               ref_pic_list1->height,
                                               pcs->ppcs->enhanced_pic->width,

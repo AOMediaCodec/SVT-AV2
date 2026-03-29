@@ -12,7 +12,7 @@
 #include "definitions.h"
 #include <smmintrin.h>
 
-void svt_av1_filter_intra_edge_sse4_1(uint8_t* p, int32_t sz, int32_t strength) {
+void svt_av2_filter_intra_edge_sse4_1(uint8_t* p, int32_t sz, int32_t strength) {
     if (!strength) {
         return;
     }
@@ -112,7 +112,7 @@ void svt_av1_filter_intra_edge_sse4_1(uint8_t* p, int32_t sz, int32_t strength) 
     }
 }
 
-void svt_av1_filter_intra_edge_high_sse4_1(uint16_t* p, int32_t sz, int32_t strength) {
+void svt_av2_filter_intra_edge_high_sse4_1(uint16_t* p, int32_t sz, int32_t strength) {
     if (!strength) {
         return;
     }
@@ -204,7 +204,7 @@ void svt_av1_filter_intra_edge_high_sse4_1(uint16_t* p, int32_t sz, int32_t stre
     }
 }
 
-void svt_av1_upsample_intra_edge_sse4_1(uint8_t* p, int32_t sz) {
+void svt_av2_upsample_intra_edge_sse4_1(uint8_t* p, int32_t sz) {
     // interpolate half-sample positions
     assert(sz <= 24);
 

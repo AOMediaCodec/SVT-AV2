@@ -72,7 +72,7 @@ More detailed steps involved in the DV search are listed below:
 1. Set the reference frame to ```INTRA_FRAME```.
 
 2. Get nearest and near MVs from MV stack for the specified reference
-   frame. See (```svt_av1_find_best_ref_mvs_from_stack```)
+   frame. See (```svt_av2_find_best_ref_mvs_from_stack```)
 
 3. Set ```dv_ref``` to either nearest or near.
 
@@ -88,10 +88,10 @@ More detailed steps involved in the DV search are listed below:
    be generated.
 
 6. Limits on mv sizes are computed and refined
-   (```svt_av1_set_mv_search_range```).
+   (```svt_av2_set_mv_search_range```).
 
    Perform full-pel diamond/exhaustive search followed by hash search
-   (svt_av1_full_pixel_search). The hash search computes the hash of 2x2 blocks
+   (svt_av2_full_pixel_search). The hash search computes the hash of 2x2 blocks
    around each luma pixel in the reference frame. The 2x2 hashes arethen used
    to make up the 4x4 hashes, which are then used to make up the 8x8 hashes,
    and so on. All the hash values are stored in a hash table. The hash for the
@@ -102,7 +102,7 @@ More detailed steps involved in the DV search are listed below:
    is lower than all other IBC candidates.
 
 7. Perform full-pel diamond search followed by hash search
-   (```svt_av1_full_pixel_search```).
+   (```svt_av2_full_pixel_search```).
 
 8. Make sure returned mv is within the specified mv bounds
    (```mv_check_bounds```)

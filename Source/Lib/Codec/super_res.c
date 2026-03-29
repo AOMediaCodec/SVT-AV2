@@ -17,7 +17,7 @@
 
 #define FILTER_BITS 7
 
-const int16_t svt_av1_resize_filter_normative[(1 << RS_SUBPEL_BITS)][UPSCALE_NORMATIVE_TAPS] = {
+const int16_t svt_av2_resize_filter_normative[(1 << RS_SUBPEL_BITS)][UPSCALE_NORMATIVE_TAPS] = {
 #if UPSCALE_NORMATIVE_TAPS == 8
     {0, 0, 0, 128, 0, 0, 0, 0},        {0, 0, -1, 128, 2, -1, 0, 0},      {0, 1, -3, 127, 4, -2, 1, 0},
     {0, 1, -4, 127, 6, -3, 1, 0},      {0, 2, -6, 126, 8, -3, 1, 0},      {0, 2, -7, 125, 11, -4, 1, 0},
@@ -166,7 +166,7 @@ void upscale_normative_rect(const uint8_t* const input, int height, int width, i
                             out_stride,
                             width2,
                             height2,
-                            &svt_av1_resize_filter_normative[0][0],
+                            &svt_av2_resize_filter_normative[0][0],
                             x0_qn,
                             x_step_qn);
 
@@ -228,7 +228,7 @@ static void highbd_upscale_normative_rect(const uint8_t* const input, int height
                                    out_stride,
                                    width2,
                                    height2,
-                                   &svt_av1_resize_filter_normative[0][0],
+                                   &svt_av2_resize_filter_normative[0][0],
                                    x0_qn,
                                    x_step_qn,
                                    bd);
@@ -248,7 +248,7 @@ static void highbd_upscale_normative_rect(const uint8_t* const input, int height
     }
 }
 
-void svt_av1_upscale_normative_rows(const Av1Common* cm, const uint8_t* src, int src_stride, uint8_t* dst,
+void svt_av2_upscale_normative_rows(const Av1Common* cm, const uint8_t* src, int src_stride, uint8_t* dst,
                                     int dst_stride, int rows, int sub_x, int bd, bool is_16bit_pipeline) {
     int       high_bd                = bd > EB_EIGHT_BIT || is_16bit_pipeline;
     const int downscaled_plane_width = ROUND_POWER_OF_TWO(cm->frm_size.frame_width, sub_x);
@@ -259,7 +259,7 @@ void svt_av1_upscale_normative_rows(const Av1Common* cm, const uint8_t* src, int
     const int32_t x_step_qn = av1_get_upscale_convolve_step(downscaled_plane_width, upscaled_plane_width);
     int32_t       x0_qn     = get_upscale_convolve_x0(downscaled_plane_width, upscaled_plane_width, x_step_qn);
     for (int j = 0; j < cm->tiles_info.tile_cols; j++) {
-        svt_av1_tile_set_col(&tile_col, &cm->tiles_info, cm->mi_cols, j);
+        svt_av2_tile_set_col(&tile_col, &cm->tiles_info, cm->mi_cols, j);
 
         /*Determine the limits of this tile column in both the source
         and destination images.

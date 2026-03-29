@@ -96,33 +96,33 @@ void AV1CornerMatchTest::RunCheckOutput(int run_times) {
         int x2 = match_sz_by2 + rnd_.PseudoUniform(w - 2 * match_sz_by2);
         int y2 = match_sz_by2 + rnd_.PseudoUniform(h - 2 * match_sz_by2);
 
-        double res_c = svt_av1_compute_cross_correlation_c(
+        double res_c = svt_av2_compute_cross_correlation_c(
             input1, w, x1, y1, input2, w, x2, y2, match_sz_);
         double res_simd =
             target_func_(input1, w, x1, y1, input2, w, x2, y2, match_sz_);
 
         if (run_times > 1) {
-            svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+            svt_av2_get_time(&start_time_seconds, &start_time_useconds);
             for (j = 0; j < run_times; j++) {
-                svt_av1_compute_cross_correlation_c(
+                svt_av2_compute_cross_correlation_c(
                     input1, w, x1, y1, input2, w, x2, y2, match_sz_);
             }
-            svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+            svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
             for (j = 0; j < run_times; j++) {
                 target_func_(input1, w, x1, y1, input2, w, x2, y2, match_sz_);
             }
 
-            svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+            svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
             time =
-                svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         middle_time_seconds,
                                                         middle_time_useconds);
             time_c += time;
             time =
-                svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                         middle_time_useconds,
                                                         finish_time_seconds,
                                                         finish_time_useconds);
@@ -135,7 +135,7 @@ void AV1CornerMatchTest::RunCheckOutput(int run_times) {
 
     if (run_times > 1) {
         printf("Average Nanoseconds per Function Call\n");
-        printf("    svt_av1_compute_cross_correlation_c : %6.2f\n",
+        printf("    svt_av2_compute_cross_correlation_c : %6.2f\n",
                1000000 * time_c / run_times * num_iters);
         printf(
             "    av1_compute_cross_correlation (AVX2) : %6.2f   (Comparison: "
@@ -160,13 +160,13 @@ INSTANTIATE_TEST_SUITE_P(
     SSE4_1, AV1CornerMatchTest,
     ::testing::Combine(
         testing::Values(0, 1), testing::Range(3, 16, 2),
-        testing::Values(svt_av1_compute_cross_correlation_sse4_1)));
+        testing::Values(svt_av2_compute_cross_correlation_sse4_1)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AV1CornerMatchTest,
     ::testing::Combine(
         testing::Values(0, 1), testing::Range(3, 16, 2),
-        testing::Values(svt_av1_compute_cross_correlation_avx2)));
+        testing::Values(svt_av2_compute_cross_correlation_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
@@ -174,21 +174,21 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, AV1CornerMatchTest,
     ::testing::Combine(
         testing::Values(0, 1), testing::Range(3, 16, 2),
-        testing::Values(svt_av1_compute_cross_correlation_neon)));
+        testing::Values(svt_av2_compute_cross_correlation_neon)));
 
 #if HAVE_NEON_DOTPROD
 INSTANTIATE_TEST_SUITE_P(
     NEON_DOTPROD, AV1CornerMatchTest,
     ::testing::Combine(
         testing::Values(0, 1), testing::Range(3, 16, 2),
-        testing::Values(svt_av1_compute_cross_correlation_neon_dotprod)));
+        testing::Values(svt_av2_compute_cross_correlation_neon_dotprod)));
 #endif  // HAVE_NEON_DOTPROD
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, AV1CornerMatchTest,
     ::testing::Combine(testing::Values(0, 1), testing::Range(3, 16, 2),
-                       testing::Values(svt_av1_compute_cross_correlation_sve)));
+                       testing::Values(svt_av2_compute_cross_correlation_sve)));
 #endif  // HAVE_SVE
 
 #endif  // ARCH_AARCH64

@@ -274,7 +274,7 @@ static inline int get_wiener_filter_taps(const int16_t* filter) {
     return WIENER_WIN;
 }
 
-void svt_av1_highbd_wiener_convolve_add_src_neon(const uint8_t* const src8, ptrdiff_t src_stride, uint8_t* dst8,
+void svt_av2_highbd_wiener_convolve_add_src_neon(const uint8_t* const src8, ptrdiff_t src_stride, uint8_t* dst8,
                                                  ptrdiff_t dst_stride, const int16_t* const x_filter,
                                                  const int16_t* const y_filter, int w, int h,
                                                  const ConvolveParams* conv_params, int bd) {

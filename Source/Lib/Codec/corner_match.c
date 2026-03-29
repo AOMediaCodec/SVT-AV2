@@ -43,7 +43,7 @@ static int32_t compute_variance(unsigned char* im, int stride, int x, int y, uin
    correlation/standard deviation are taken over MATCH_SZ by MATCH_SZ windows
    of each image, centered at (x1, y1) and (x2, y2) respectively.
 */
-double svt_av1_compute_cross_correlation_c(unsigned char* im1, int stride1, int x1, int y1, unsigned char* im2,
+double svt_av2_compute_cross_correlation_c(unsigned char* im1, int stride1, int x1, int y1, unsigned char* im2,
                                            int stride2, int x2, int y2, uint8_t match_sz) {
     const uint8_t match_sz_by2 = ((match_sz - 1) / 2);
     const uint8_t match_sz_sq  = (match_sz * match_sz);
@@ -108,7 +108,7 @@ static void improve_correspondence(unsigned char* frm, unsigned char* ref, int w
                                           threshSqr)) {
                     continue;
                 }
-                match_ncc = svt_av1_compute_cross_correlation(frm,
+                match_ncc = svt_av2_compute_cross_correlation(frm,
                                                               frm_stride,
                                                               correspondences[i].x,
                                                               correspondences[i].y,
@@ -143,7 +143,7 @@ static void improve_correspondence(unsigned char* frm, unsigned char* ref, int w
                                           threshSqr)) {
                     continue;
                 }
-                match_ncc = svt_av1_compute_cross_correlation(ref,
+                match_ncc = svt_av2_compute_cross_correlation(ref,
                                                               ref_stride,
                                                               correspondences[i].rx,
                                                               correspondences[i].ry,
@@ -164,7 +164,7 @@ static void improve_correspondence(unsigned char* frm, unsigned char* ref, int w
     }
 }
 
-int svt_av1_determine_correspondence(uint8_t* frm, int* frm_corners, int num_frm_corners, uint8_t* ref,
+int svt_av2_determine_correspondence(uint8_t* frm, int* frm_corners, int num_frm_corners, uint8_t* ref,
                                      int* ref_corners, int num_ref_corners, int width, int height, int frm_stride,
                                      int ref_stride, Correspondence* correspondences, uint8_t match_sz) {
     int       i, j;
@@ -190,7 +190,7 @@ int svt_av1_determine_correspondence(uint8_t* frm, int* frm_corners, int num_frm
                                       threshSqr)) {
                 continue;
             }
-            match_ncc = svt_av1_compute_cross_correlation(frm,
+            match_ncc = svt_av2_compute_cross_correlation(frm,
                                                           frm_stride,
                                                           frm_corners[2 * i],
                                                           frm_corners[2 * i + 1],

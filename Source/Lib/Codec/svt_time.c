@@ -28,14 +28,14 @@
 
 #include "svt_time.h"
 
-double svt_av1_compute_overall_elapsed_time_ms(const uint64_t start_seconds, const uint64_t start_useconds,
+double svt_av2_compute_overall_elapsed_time_ms(const uint64_t start_seconds, const uint64_t start_useconds,
                                                const uint64_t finish_seconds, const uint64_t finish_useconds) {
     const int64_t s_diff = (int64_t)finish_seconds - (int64_t)start_seconds,
                   u_diff = (int64_t)finish_useconds - (int64_t)start_useconds;
     return (double)s_diff * 1000.0 + (double)u_diff / 1000.0 + 0.5;
 }
 
-void svt_av1_get_time(uint64_t* const seconds, uint64_t* const useconds) {
+void svt_av2_get_time(uint64_t* const seconds, uint64_t* const useconds) {
 #ifdef _WIN32
     struct _timeb curr_time;
     _ftime_s(&curr_time);

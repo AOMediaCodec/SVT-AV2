@@ -761,7 +761,7 @@ static INLINE void iadst4_col_avx2(__m256i* in, int8_t cos_bit) {
     in[1] = _mm256_srai_epi32(y0, bit);
 }
 
-void svt_av1_inv_txfm2d_add_4x4_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
+void svt_av2_inv_txfm2d_add_4x4_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                      int32_t stride_w, TxType tx_type, int32_t bd) {
     __m256i       in[2];
     const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_4X4];
@@ -815,7 +815,7 @@ void svt_av1_inv_txfm2d_add_4x4_avx2(const int32_t* input, uint16_t* output_r, i
         write_buffer_4x4(in, output_r, stride_r, output_w, stride_w, 1, 0, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_4x4_sse4_1(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_4x4_sse4_1(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
         break;
     }
 }
@@ -1105,7 +1105,7 @@ static INLINE void iadst8_col_avx2(__m256i* in, __m256i* out, int8_t cos_bit) {
     out[7] = _mm256_sign_epi32(tmp[1], negative);
 }
 
-void svt_av1_inv_txfm2d_add_8x8_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
+void svt_av2_inv_txfm2d_add_8x8_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                      int32_t stride_w, TxType tx_type, int32_t bd) {
     __m256i       in[8], out[8];
     const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_8X8];
@@ -1156,16 +1156,16 @@ void svt_av1_inv_txfm2d_add_8x8_avx2(const int32_t* input, uint16_t* output_r, i
     case IDTX:
         load_buffer_8x8(input, in);
         // Operations can be joined together without losing precision
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[0]) shift right 1 bits
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[1]) shift right 4 bits with complement
         round_shift_8x8(in, -shift[0] - shift[1] - 2);
         write_buffer_8x8(in, output_r, stride_r, output_w, stride_w, 0, 0, bd);
         break;
     case V_DCT:
         load_buffer_8x8(input, in);
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[0]) shift right 1 bits
         idct8_col_avx2(in, out, inv_cos_bit_col[txw_idx][txh_idx]);
         round_shift_8x8(out, -shift[1]);
@@ -1176,14 +1176,14 @@ void svt_av1_inv_txfm2d_add_8x8_avx2(const int32_t* input, uint16_t* output_r, i
         transpose_8x8_avx2(in, out);
         idct8_col_avx2(out, in, inv_cos_bit_row[txw_idx][txh_idx]);
         transpose_8x8_avx2(in, out);
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[1]) shift right 4 bits with complement
         round_shift_8x8_double(out, -shift[0], -shift[1] - 1);
         write_buffer_8x8(out, output_r, stride_r, output_w, stride_w, 0, 0, bd);
         break;
     case V_ADST:
         load_buffer_8x8(input, in);
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[0]) shift right 1 bits
         iadst8_col_avx2(in, out, inv_cos_bit_col[txw_idx][txh_idx]);
         round_shift_8x8(out, -shift[1]);
@@ -1194,14 +1194,14 @@ void svt_av1_inv_txfm2d_add_8x8_avx2(const int32_t* input, uint16_t* output_r, i
         transpose_8x8_avx2(in, out);
         iadst8_col_avx2(out, in, inv_cos_bit_row[txw_idx][txh_idx]);
         transpose_8x8_avx2(in, out);
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[1]) shift right 4 bits with complement
         round_shift_8x8_double(out, -shift[0], -shift[1] - 1);
         write_buffer_8x8(out, output_r, stride_r, output_w, stride_w, 0, 0, bd);
         break;
     case V_FLIPADST:
         load_buffer_8x8(input, in);
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[0]) shift right 1 bits
         iadst8_col_avx2(in, out, inv_cos_bit_col[txw_idx][txh_idx]);
         round_shift_8x8(out, -shift[1]);
@@ -1212,13 +1212,13 @@ void svt_av1_inv_txfm2d_add_8x8_avx2(const int32_t* input, uint16_t* output_r, i
         transpose_8x8_avx2(in, out);
         iadst8_col_avx2(out, in, inv_cos_bit_row[txw_idx][txh_idx]);
         transpose_8x8_avx2(in, out);
-        // svt_av1_iidentity8_c() shift left 1 bits
+        // svt_av2_iidentity8_c() shift left 1 bits
         // round_shift_8x8(, -shift[1]) shift right 4 bits with complement
         round_shift_8x8_double(out, -shift[0], -shift[1] - 1);
         write_buffer_8x8(out, output_r, stride_r, output_w, stride_w, 1, 0, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_8x8_sse4_1(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_8x8_sse4_1(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
         break;
     }
 }
@@ -1630,7 +1630,7 @@ static INLINE void iadst16_col_avx2(__m256i* in, __m256i* out, int8_t cos_bit) {
     }
 }
 
-void svt_av1_inv_txfm2d_add_16x16_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
+void svt_av2_inv_txfm2d_add_16x16_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     __m256i       in[32], out[32];
     const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_16X16];
@@ -1733,7 +1733,7 @@ void svt_av1_inv_txfm2d_add_16x16_avx2(const int32_t* input, uint16_t* output_r,
         write_buffer_16x16(out, output_r, stride_r, output_w, stride_w, 1, 0, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_16x16_sse4_1(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_16x16_sse4_1(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
         break;
     }
 }
@@ -2243,7 +2243,7 @@ static void idct32_avx2(__m256i* in, __m256i* out, int32_t bit) {
     }
 }
 
-void svt_av1_inv_txfm2d_add_32x32_avx2(const int32_t* coeff, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
+void svt_av2_inv_txfm2d_add_32x32_avx2(const int32_t* coeff, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     __m256i       in[128], out[128];
     const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_32X32];
@@ -2264,9 +2264,9 @@ void svt_av1_inv_txfm2d_add_32x32_avx2(const int32_t* coeff, uint16_t* output_r,
     case IDTX:
         load_buffer_32x32(coeff, in);
         // Operations can be joined together without losing precision
-        // svt_av1_iidentity32_c() shift left 2 bits
+        // svt_av2_iidentity32_c() shift left 2 bits
         // round_shift_32x32(, -shift[0]) shift right 2 bits
-        // svt_av1_iidentity32_c() shift left 2 bits
+        // svt_av2_iidentity32_c() shift left 2 bits
         // round_shift_32x32(, -shift[1]) shift right 4 bits with complement
         round_shift_32x32(in, -shift[0] - shift[1] - 4);
         write_buffer_32x32(in, output_r, stride_r, output_w, stride_w, 0, 0, bd);
@@ -6070,7 +6070,7 @@ static void highbd_inv_txfm2d_add_h_identity_avx2(const int32_t* input, uint16_t
     }
 }
 
-void svt_av1_highbd_inv_txfm2d_add_universe_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r,
+void svt_av2_highbd_inv_txfm2d_add_universe_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r,
                                                  uint16_t* output_w, int32_t stride_w, TxType tx_type, TxSize tx_size,
                                                  int32_t eob, const int32_t bd) {
     switch (tx_type) {
@@ -6104,11 +6104,11 @@ void svt_av1_highbd_inv_txfm2d_add_universe_avx2(const int32_t* input, uint16_t*
     }
 }
 
-void svt_av1_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
+void svt_av2_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                       int32_t stride_w, TxType tx_type, TxSize tx_size, int32_t eob, int32_t bd) {
     //assert(av1_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
 
-    svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+    svt_av2_highbd_inv_txfm2d_add_universe_avx2(
         input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
 }
 
@@ -6706,7 +6706,7 @@ static void idct64x64_avx2(__m256i* in, __m256i* out, int32_t bit, int32_t do_co
     }
 }
 
-void svt_av1_inv_txfm2d_add_64x64_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
+void svt_av2_inv_txfm2d_add_64x64_avx2(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     __m256i       in[64 * 64 / 8], out[64 * 64 / 8];
     const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_64X64];
@@ -6726,7 +6726,7 @@ void svt_av1_inv_txfm2d_add_64x64_avx2(const int32_t* input, uint16_t* output_r,
         break;
 
     default:
-        svt_av1_inv_txfm2d_add_64x64_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_64x64_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
         break;
     }
 }
@@ -6782,7 +6782,7 @@ void svt_dav1d_inv_txfm2d_add_4x4_avx2(const int32_t* input, uint16_t* output_r,
         svt_dav1d_inv_txfm_add_identity_dct_4x4_10bpc_avx2(output_w, stride_w * 2, coeff, 256 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_4x4_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_4x4_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
     }
 
     if (bd == 8) {
@@ -6853,7 +6853,7 @@ void svt_dav1d_inv_txfm2d_add_4x8_avx2(const int32_t* input, uint16_t* output_r,
         svt_dav1d_inv_txfm_add_identity_dct_4x8_10bpc_avx2(output_w, stride_w * 2, coeff, 256 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_4x8_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
+        svt_av2_inv_txfm2d_add_4x8_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
     }
 
     if (bd == 8) {
@@ -6924,7 +6924,7 @@ void svt_dav1d_inv_txfm2d_add_4x16_avx2(const int32_t* input, uint16_t* output_r
         svt_dav1d_inv_txfm_add_identity_dct_4x16_10bpc_avx2(output_w, stride_w * 2, coeff, 256 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_4x16_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
+        svt_av2_inv_txfm2d_add_4x16_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
     }
 
     if (bd == 8) {
@@ -6995,7 +6995,7 @@ void svt_dav1d_inv_txfm2d_add_8x4_avx2(const int32_t* input, uint16_t* output_r,
         svt_dav1d_inv_txfm_add_identity_dct_8x4_10bpc_avx2(output_w, stride_w * 2, coeff, 256 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_8x4_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
+        svt_av2_inv_txfm2d_add_8x4_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
     }
 
     if (bd == 8) {
@@ -7067,7 +7067,7 @@ void svt_dav1d_inv_txfm2d_add_16x4_avx2(const int32_t* input, uint16_t* output_r
         svt_dav1d_inv_txfm_add_identity_dct_16x4_10bpc_avx2(output_w, stride_w * 2, coeff, 256 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_16x4_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
+        svt_av2_inv_txfm2d_add_16x4_c(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, bd);
     }
 
     if (bd == 8) {
@@ -7130,7 +7130,7 @@ void svt_dav1d_inv_txfm2d_add_8x8_avx2(const int32_t* input, uint16_t* output_r,
         svt_dav1d_inv_txfm_add_identity_dct_8x8_10bpc_avx2(output_w, stride_w * 2, coeff, 256 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_8x8_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_8x8_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
     }
 
     if (bd == 8) {
@@ -7194,7 +7194,7 @@ void svt_dav1d_inv_txfm2d_add_16x16_avx2(const int32_t* input, uint16_t* output_
         svt_dav1d_inv_txfm_add_identity_dct_16x16_10bpc_avx2(output_w, stride_w * 2, coeff, 256 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_16x16_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_16x16_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
     }
 
     if (bd == 8) {
@@ -7230,7 +7230,7 @@ void svt_dav1d_inv_txfm2d_add_32x32_avx2(const int32_t* input, uint16_t* output_
         svt_dav1d_inv_txfm_add_identity_identity_32x32_10bpc_avx2(output_w, stride_w * 2, coeff, 1024 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_32x32_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_32x32_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
         break;
     }
 
@@ -7271,7 +7271,7 @@ void svt_dav1d_inv_txfm2d_add_64x64_avx2(const int32_t* input, uint16_t* output_
         svt_dav1d_inv_txfm_add_dct_dct_64x64_10bpc_avx2(output_w, stride_w * 2, coeff, 1024 /*eob*/, bd);
         break;
     default:
-        svt_av1_inv_txfm2d_add_64x64_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
+        svt_av2_inv_txfm2d_add_64x64_c(input, output_r, stride_r, output_w, stride_w, tx_type, bd);
         break;
     }
 
@@ -7293,7 +7293,7 @@ void svt_dav1d_inv_txfm2d_add_64x64_avx2(const int32_t* input, uint16_t* output_
     }
 }
 
-void svt_av1_inv_txf_add_8x16_dav1d_hbd(int32_t* dqcoeff, uint16_t* dst, int32_t stride, TxType tx_type, int eob,
+void svt_av2_inv_txf_add_8x16_dav1d_hbd(int32_t* dqcoeff, uint16_t* dst, int32_t stride, TxType tx_type, int eob,
                                         int32_t bd) {
     switch (tx_type) {
     case DCT_DCT:
@@ -7349,7 +7349,7 @@ void svt_av1_inv_txf_add_8x16_dav1d_hbd(int32_t* dqcoeff, uint16_t* dst, int32_t
     }
 }
 
-void svt_av1_inv_txf_add_16x8_dav1d_hbd(int32_t* dqcoeff, uint16_t* dst, int32_t stride, TxType tx_type, int eob,
+void svt_av2_inv_txf_add_16x8_dav1d_hbd(int32_t* dqcoeff, uint16_t* dst, int32_t stride, TxType tx_type, int eob,
                                         int32_t bd) {
     switch (tx_type) {
     case DCT_DCT:
@@ -7469,7 +7469,7 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
 
     switch (tx_size) {
     case TX_8X16:
-        svt_av1_inv_txf_add_8x16_dav1d_hbd(coeff, output_w, stride_w * 2, tx_type, eob, bd);
+        svt_av2_inv_txf_add_8x16_dav1d_hbd(coeff, output_w, stride_w * 2, tx_type, eob, bd);
         break;
     case TX_8X32:
         switch (tx_type) {
@@ -7480,12 +7480,12 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
             svt_dav1d_inv_txfm_add_identity_identity_8x32_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
             break;
         default:
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
     case TX_16X8:
-        svt_av1_inv_txf_add_16x8_dav1d_hbd(coeff, output_w, stride_w * 2, tx_type, eob, bd);
+        svt_av2_inv_txf_add_16x8_dav1d_hbd(coeff, output_w, stride_w * 2, tx_type, eob, bd);
         break;
     case TX_16X32:
         switch (tx_type) {
@@ -7496,7 +7496,7 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
             svt_dav1d_inv_txfm_add_identity_identity_16x32_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
             break;
         default:
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
@@ -7504,7 +7504,7 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_16x64_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
         } else {
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
@@ -7517,7 +7517,7 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
             svt_dav1d_inv_txfm_add_identity_identity_32x8_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
             break;
         default:
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
@@ -7530,7 +7530,7 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
             svt_dav1d_inv_txfm_add_identity_identity_32x16_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
             break;
         default:
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
@@ -7538,7 +7538,7 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_32x64_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
         } else {
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
@@ -7546,7 +7546,7 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x16_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
         } else {
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
@@ -7554,12 +7554,12 @@ void svt_dav1d_highbd_inv_txfm_add_avx2(const int32_t* input, uint16_t* output_r
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x32_10bpc_avx2(output_w, stride_w * 2, coeff, eob, bd);
         } else {
-            svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+            svt_av2_highbd_inv_txfm2d_add_universe_avx2(
                 input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         }
         break;
     default:
-        svt_av1_highbd_inv_txfm2d_add_universe_avx2(
+        svt_av2_highbd_inv_txfm2d_add_universe_avx2(
             input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob, bd);
         return;
     }

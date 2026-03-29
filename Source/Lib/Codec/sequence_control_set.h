@@ -63,7 +63,7 @@ typedef struct SequenceControlSet {
     EncodeContext* enc_ctx;
     /*!< 2ndpass enc mode, available at firstpass encoder */
     /*!< API structure */
-    EbSvtAv1EncConfiguration static_config;
+    EbSvtAv2EncConfiguration static_config;
     /*!< Super block geomerty pointer */
     SbGeom* sb_geom;
     /*!< Array of superblock parameters computed at the resource coordination stage */

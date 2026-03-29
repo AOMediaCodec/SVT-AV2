@@ -23,13 +23,13 @@
 #define _SVT_TEST_VIDEO_SOURCE_H_
 #include <string>
 #include <vector>
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "VideoFrame.h"
 #ifdef ENABLE_DEBUG_MONITOR
 #include "VideoMonitor.h"
 #endif
 
-namespace svt_av1_video_source {
+namespace svt_av2_video_source {
 
 /**
  * @brief      Video source abstract class.
@@ -56,12 +56,12 @@ class VideoSource {
     virtual uint32_t get_frame_size() const {
         return frame_size_;
     };
-    /*!\brief Get video width with padding. SVT-AV1 support only multiple of 8
+    /*!\brief Get video width with padding. SVT-AV2 support only multiple of 8
      * resolutions. We will add some padding on right side if needed.  */
     virtual uint32_t get_width_with_padding() const {
         return width_with_padding_;
     };
-    /*!\brief Get video height with oadding.SVT-AV1 support only multiple of 8
+    /*!\brief Get video height with oadding.SVT-AV2 support only multiple of 8
      * resolutions. We will add some padding on bottom if needed.*/
     virtual uint32_t get_height_with_padding() const {
         return height_with_padding_;
@@ -130,7 +130,7 @@ class VideoFileSource : public VideoSource {
     virtual ~VideoFileSource();
     /**
      * @brief      Use this function to get vector path defined by environment
-     * variable SVT_AV1_TEST_VECTOR_PATH, or it will return a default path.
+     * variable SVT_AV2_TEST_VECTOR_PATH, or it will return a default path.
      *
      * @return     The vectors path.
      */
@@ -163,6 +163,6 @@ class VideoFileSource : public VideoSource {
     VideoMonitor *monitor;
 #endif
 };
-}  // namespace svt_av1_video_source
+}  // namespace svt_av2_video_source
 
 #endif  //_SVT_TEST_VIDEO_SOURCE_H_

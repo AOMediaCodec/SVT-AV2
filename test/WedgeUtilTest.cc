@@ -14,9 +14,9 @@
  * @file WedgeUtilTest.cc
  *
  * @brief Unit test for util functions in wedge prediction:
- * - svt_av1_wedge_sign_from_residuals_avx2
- * - svt_av1_wedge_compute_delta_squares_avx2
- * - svt_av1_wedge_sse_from_residuals_avx2
+ * - svt_av2_wedge_sign_from_residuals_avx2
+ * - svt_av2_wedge_compute_delta_squares_avx2
+ * - svt_av2_wedge_sse_from_residuals_avx2
  * - svt_aom_sum_squares_i16_sse2
  *
  * @author Cidana-Wenyao
@@ -29,7 +29,7 @@
 #include "random.h"
 #include "util.h"
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 
 // Choose the mask sign for a compound predictor.
@@ -52,7 +52,7 @@ class WedgeUtilTest : public ::testing::Test {
     int16_t *r0, *r1; /* two predicted residual */
 };
 
-// test svt_av1_wedge_sign_from_residuals
+// test svt_av2_wedge_sign_from_residuals
 using WedgeSignFromResidualsFunc = int8_t (*)(const int16_t *ds,
                                               const uint8_t *m, int N,
                                               int64_t limit);
@@ -79,10 +79,10 @@ class WedgeSignFromResidualsTest
         for (int i = 0; i < N; ++i)
             ds[i] = clamp(r0[i] * r0[i] - r1[i] * r1[i], INT16_MIN, INT16_MAX);
         const int8_t ref_sign =
-            svt_av1_wedge_sign_from_residuals_c(ds, m, N, limit);
+            svt_av2_wedge_sign_from_residuals_c(ds, m, N, limit);
         const int8_t tst_sign = test_func_(ds, m, N, limit);
         ASSERT_EQ(ref_sign, tst_sign)
-            << "unit test for svt_av1_wedge_sign_from_residuals fail at "
+            << "unit test for svt_av2_wedge_sign_from_residuals fail at "
                "iteration "
             << k;
     }
@@ -102,7 +102,7 @@ class WedgeSignFromResidualsTest
             }
 
             // N should be multiple of 64, required by
-            // svt_av1_wedge_sign_from_residuals_avx2
+            // svt_av2_wedge_sign_from_residuals_avx2
             const int N = 64 * n_rnd.random();
             wedge_sign_test(N, k);
         }
@@ -147,7 +147,7 @@ class WedgeSignFromResidualsTest
                 m[i] = MAX_MASK_VALUE;
 
             // N should be multiple of 64, required by
-            // svt_av1_wedge_sign_from_residuals_avx2
+            // svt_av2_wedge_sign_from_residuals_avx2
             const int N = 64 * n_rnd.random();
 
             wedge_sign_test(N, k);
@@ -168,26 +168,26 @@ TEST_P(WedgeSignFromResidualsTest, ExtremeTest) {
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE2, WedgeSignFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sign_from_residuals_sse2));
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_sse2));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, WedgeSignFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sign_from_residuals_avx2));
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_avx2));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, WedgeSignFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sign_from_residuals_neon));
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_neon));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, WedgeSignFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sign_from_residuals_sve));
+    ::testing::Values(svt_av2_wedge_sign_from_residuals_sve));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 
-// test svt_av1_wedge_compute_delta_squares
+// test svt_av2_wedge_compute_delta_squares
 using WedgeComputeDeltaSquaresFunc = void (*)(int16_t *d, const int16_t *a,
                                               const int16_t *b, int N);
 
@@ -215,16 +215,16 @@ class WedgeComputeDeltaSquaresTest
             memset(tst_diff, 0, sizeof(ref_diff));
 
             // N should be multiple of 64, required by
-            // svt_av1_wedge_compute_delta_squares
+            // svt_av2_wedge_compute_delta_squares
             const int N = 64 * n_rnd.random();
 
-            svt_av1_wedge_compute_delta_squares_c(ref_diff, r0, r1, N);
+            svt_av2_wedge_compute_delta_squares_c(ref_diff, r0, r1, N);
             test_func_(tst_diff, r0, r1, N);
 
             // check the output
             for (int i = 0; i < N; ++i) {
                 ASSERT_EQ(ref_diff[i], tst_diff[i])
-                    << "unit test for svt_av1_wedge_compute_delta_squares "
+                    << "unit test for svt_av2_wedge_compute_delta_squares "
                        "fail at "
                        "iteration "
                     << k;
@@ -243,16 +243,16 @@ TEST_P(WedgeComputeDeltaSquaresTest, ComputeDeltaSquareTest) {
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, WedgeComputeDeltaSquaresTest,
-    ::testing::Values(svt_av1_wedge_compute_delta_squares_avx2));
+    ::testing::Values(svt_av2_wedge_compute_delta_squares_avx2));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, WedgeComputeDeltaSquaresTest,
-    ::testing::Values(svt_av1_wedge_compute_delta_squares_neon));
+    ::testing::Values(svt_av2_wedge_compute_delta_squares_neon));
 #endif  // ARCH_AARCH64
 
-// test svt_av1_wedge_sse_from_residuals
+// test svt_av2_wedge_sse_from_residuals
 using WedgeSseFromResidualsFunc = uint64_t (*)(const int16_t *r1,
                                                const int16_t *d,
                                                const uint8_t *m, int N);
@@ -279,15 +279,15 @@ class WedgeSseFromResidualsTest
             }
 
             // N should be multiple of 64, required by
-            // svt_av1_wedge_sse_from_residuals
+            // svt_av2_wedge_sse_from_residuals
             const int N = 64 * n_rnd.random();
 
-            uint64_t ref_sse = svt_av1_wedge_sse_from_residuals_c(r0, r1, m, N);
+            uint64_t ref_sse = svt_av2_wedge_sse_from_residuals_c(r0, r1, m, N);
             uint64_t tst_sse = test_func_(r0, r1, m, N);
 
             // check output
             ASSERT_EQ(ref_sse, tst_sse)
-                << "unit test for svt_av1_wedge_sse_from_residuals fail at "
+                << "unit test for svt_av2_wedge_sse_from_residuals fail at "
                    "iteration "
                 << k;
         }
@@ -332,15 +332,15 @@ class WedgeSseFromResidualsTest
                 m[i] = MAX_MASK_VALUE;
 
             // N should be multiple of 64, required by
-            // svt_av1_wedge_sse_from_residuals
+            // svt_av2_wedge_sse_from_residuals
             const int N = 64 * n_rnd.random();
 
-            uint64_t ref_sse = svt_av1_wedge_sse_from_residuals_c(r0, r1, m, N);
+            uint64_t ref_sse = svt_av2_wedge_sse_from_residuals_c(r0, r1, m, N);
             uint64_t tst_sse = test_func_(r0, r1, m, N);
 
             // check output
             ASSERT_EQ(ref_sse, tst_sse)
-                << "unit test for svt_av1_wedge_sse_from_residuals fail at "
+                << "unit test for svt_av2_wedge_sse_from_residuals fail at "
                    "iteration "
                 << k;
         }
@@ -361,22 +361,22 @@ TEST_P(WedgeSseFromResidualsTest, ExtremeTest) {
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE2, WedgeSseFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sse_from_residuals_sse2));
+    ::testing::Values(svt_av2_wedge_sse_from_residuals_sse2));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, WedgeSseFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sse_from_residuals_avx2));
+    ::testing::Values(svt_av2_wedge_sse_from_residuals_avx2));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, WedgeSseFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sse_from_residuals_neon));
+    ::testing::Values(svt_av2_wedge_sse_from_residuals_neon));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, WedgeSseFromResidualsTest,
-    ::testing::Values(svt_av1_wedge_sse_from_residuals_sve));
+    ::testing::Values(svt_av2_wedge_sse_from_residuals_sve));
 #endif
 #endif  // ARCH_AARCH64
 

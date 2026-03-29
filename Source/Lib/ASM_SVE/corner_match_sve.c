@@ -17,7 +17,7 @@
 #include "definitions.h"
 #include "mem_neon.h"
 
-double svt_av1_compute_cross_correlation_sve(unsigned char* im1, int stride1, int x1, int y1, unsigned char* im2,
+double svt_av2_compute_cross_correlation_sve(unsigned char* im1, int stride1, int x1, int y1, unsigned char* im2,
                                              int stride2, int x2, int y2, uint8_t match_sz) {
     // match_sz must be an odd number between 3 and 15.
     assert(match_sz % 2 == 1);

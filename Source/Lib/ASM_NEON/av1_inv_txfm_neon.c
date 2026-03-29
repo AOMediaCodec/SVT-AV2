@@ -872,7 +872,7 @@ static void inv_txf_add_16x16_dav1d(int16_t* dqcoeff, uint8_t* dst_r, int32_t st
         svt_dav1d_inv_txfm_add_identity_dct_16x16_8bpc_neon(dst_w, stride_w, dqcoeff, txfm_param->eob);
         break;
     default:
-        svt_av1_inv_txfm_add_c(dqcoeff32, dst_r, stride_r, dst_w, stride_w, txfm_param);
+        svt_av2_inv_txfm_add_c(dqcoeff32, dst_r, stride_r, dst_w, stride_w, txfm_param);
     }
 }
 
@@ -4586,7 +4586,7 @@ static inline void lowbd_inv_txfm2d_add_no_identity_neon(const int32_t* input, u
 void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t stride_r, uint8_t* dst_w,
                                  int32_t stride_w, const TxfmParam* txfm_param) {
     if (txfm_param->lossless) {
-        svt_av1_inv_txfm_add_c(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
+        svt_av2_inv_txfm_add_c(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         return;
     }
 
@@ -4658,7 +4658,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_dav1d_inv_txfm_add_dct_dct_32x32_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
             break;
         default:
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4707,7 +4707,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_dav1d_inv_txfm_add_dct_dct_16x32_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
             break;
         default:
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4720,7 +4720,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_dav1d_inv_txfm_add_dct_dct_32x16_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
             break;
         default:
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4731,7 +4731,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x64_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
         } else {
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4742,7 +4742,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_32x64_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
         } else {
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4753,7 +4753,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x32_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
         } else {
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4764,7 +4764,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_16x64_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
         } else {
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4775,7 +4775,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x16_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
         } else {
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
@@ -4806,12 +4806,12 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_dav1d_inv_txfm_add_dct_dct_32x8_8bpc_neon(dst_w, stride_w, dqcoeff_16, eob);
             break;
         default:
-            svt_av1_lowbd_inv_txfm2d_add_neon(
+            svt_av2_lowbd_inv_txfm2d_add_neon(
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
     default:
-        svt_av1_lowbd_inv_txfm2d_add_neon(
+        svt_av2_lowbd_inv_txfm2d_add_neon(
             dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
     }
 }

@@ -95,9 +95,9 @@ static void set_global_motion_field(PictureControlSet* pcs) {
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_build_quantizer(EbBitDepth bit_depth, int32_t y_dc_delta_q,
+void svt_av2_build_quantizer(EbBitDepth bit_depth, int32_t y_dc_delta_q,
 #else
-void svt_av1_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth, int32_t y_dc_delta_q,
+void svt_av2_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth, int32_t y_dc_delta_q,
 #endif
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
 #if CONFIG_EXTQUANT
@@ -255,7 +255,7 @@ static INLINE int aom_get_qmlevel(int qindex, int first, int last) {
 }
 
 // Polynomial to determine QM levels tuned for still images
-static INLINE int svt_av1_still_get_qmlevel(int qindex, int min, int max) {
+static INLINE int svt_av2_still_get_qmlevel(int qindex, int min, int max) {
     // Polynomial coefficients
     static const double coeffs[] = {1.10464272e-14,
                                     -9.78597634e-12,
@@ -281,7 +281,7 @@ static INLINE int svt_av1_still_get_qmlevel(int qindex, int min, int max) {
     return CLIP3(min, max, qm_level);
 }
 
-static void svt_av1_qm_init(PictureParentControlSet* pcs) {
+static void svt_av2_qm_init(PictureParentControlSet* pcs) {
     const uint8_t num_planes = 3; // MAX_PLANES;// NM- No monochroma
     uint8_t       q, c, t;
 #if CONFIG_ENABLE_QUANT_MATRIX
@@ -328,13 +328,13 @@ static void svt_av1_qm_init(PictureParentControlSet* pcs) {
         switch (pcs->scs->static_config.tune) {
         case TUNE_IQ:
         case TUNE_MS_SSIM:
-            pcs->frm_hdr.quantization_params.qm[PLANE_Y] = svt_av1_still_get_qmlevel(
+            pcs->frm_hdr.quantization_params.qm[PLANE_Y] = svt_av2_still_get_qmlevel(
                 base_qindex, min_qmlevel, max_qmlevel);
-            pcs->frm_hdr.quantization_params.qm[PLANE_U] = svt_av1_still_get_qmlevel(
+            pcs->frm_hdr.quantization_params.qm[PLANE_U] = svt_av2_still_get_qmlevel(
                 base_qindex + pcs->frm_hdr.quantization_params.delta_q_ac[PLANE_U],
                 min_chroma_qmlevel,
                 max_chroma_qmlevel);
-            pcs->frm_hdr.quantization_params.qm[PLANE_V] = svt_av1_still_get_qmlevel(
+            pcs->frm_hdr.quantization_params.qm[PLANE_V] = svt_av2_still_get_qmlevel(
                 base_qindex + pcs->frm_hdr.quantization_params.delta_q_ac[PLANE_V],
                 min_chroma_qmlevel,
                 max_chroma_qmlevel);
@@ -352,7 +352,7 @@ static void svt_av1_qm_init(PictureParentControlSet* pcs) {
             break;
         }
 #if DEBUG_QM_LEVEL
-        SVT_LOG("\n[svt_av1_qm_init] Frame %d - qindex %d, qmlevel %d %d %d\n",
+        SVT_LOG("\n[svt_av2_qm_init] Frame %d - qindex %d, qmlevel %d %d %d\n",
                 (int)pcs->picture_number,
                 base_qindex,
                 pcs->frm_hdr.quantization_params.qm[PLANE_Y],
@@ -378,7 +378,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
         memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
     } else {
-        svt_av1_default_coef_probs(&pcs->md_frame_context, frm_hdr->quantization_params.base_q_idx);
+        svt_av2_default_coef_probs(&pcs->md_frame_context, frm_hdr->quantization_params.base_q_idx);
         svt_aom_init_mode_probs(&pcs->md_frame_context);
     }
 
@@ -406,7 +406,7 @@ void mdc_init_qp_update(PictureControlSet* pcs) {
     // TODO: do we need to update the GM fields?
     set_global_motion_field(pcs);
 
-    svt_av1_qm_init(pcs->ppcs);
+    svt_av2_qm_init(pcs->ppcs);
 
     // Initialize the frame rate estimation tables
     init_frame_rate_tables(pcs);
@@ -808,7 +808,7 @@ static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
 }
 #endif // CONFIG_SMVP_IMPROVEMENT
 
-EbErrorType svt_av1_hash_table_create(HashTable* p_hash_table);
+EbErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
 int32_t     svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
 
 static void generate_ibc_data(PictureControlSet* pcs) {
@@ -821,19 +821,19 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     for (j = 0; j < 2; j++) {
         EB_MALLOC_ARRAY_NO_CHECK(block_hash_values[j], pic_width * pic_height);
     }
-    svt_aom_rtime_alloc_svt_av1_hash_table_create(&pcs->hash_table);
+    svt_aom_rtime_alloc_svt_av2_hash_table_create(&pcs->hash_table);
     Yv12BufferConfig cpi_source;
     svt_aom_link_eb_to_aom_buffer_desc_8bit(pcs->ppcs->enhanced_pic, &cpi_source);
-    svt_av1_crc32c_calculator_init(&pcs->crc_calculator);
-    svt_av1_generate_block_2x2_hash_value(&cpi_source, block_hash_values[0], pcs);
+    svt_av2_crc32c_calculator_init(&pcs->crc_calculator);
+    svt_av2_generate_block_2x2_hash_value(&cpi_source, block_hash_values[0], pcs);
     uint8_t       src_idx     = 0;
     const uint8_t max_sb_size = pcs->ppcs->intrabc_ctrls.max_block_size_hash;
     for (int size = 4; size <= max_sb_size; size <<= 1, src_idx = !src_idx) {
         const uint8_t dst_idx = !src_idx;
-        svt_av1_generate_block_hash_value(
+        svt_av2_generate_block_hash_value(
             &cpi_source, size, block_hash_values[src_idx], block_hash_values[dst_idx], pcs);
         if (size != 4 || !pcs->pic_disallow_4x4) {
-            svt_aom_rtime_alloc_svt_av1_add_to_hash_map_by_row_with_precal_data(
+            svt_aom_rtime_alloc_svt_av2_add_to_hash_map_by_row_with_precal_data(
                 &pcs->hash_table,
                 block_hash_values[dst_idx],
                 pic_width,
@@ -1199,7 +1199,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         // Init block selection
         set_global_motion_field(pcs);
 
-        svt_av1_qm_init(pcs->ppcs);
+        svt_av2_qm_init(pcs->ppcs);
         // Initialize the rate estimation tables for the frame
         init_frame_rate_tables(pcs);
         if (frm_hdr->allow_intrabc) {
@@ -1210,7 +1210,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             }
 
             // Initialize search sites for diamond/3-step search for intra-Bc
-            svt_av1_init3smotion_compensation(&pcs->ss_cfg, pcs->ppcs->enhanced_pic->y_stride);
+            svt_av2_init3smotion_compensation(&pcs->ss_cfg, pcs->ppcs->enhanced_pic->y_stride);
 
             if (intraBC_ctrls->mesh_qp_scaling) {
                 // QP-scaled thresholds

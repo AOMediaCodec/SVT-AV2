@@ -262,7 +262,7 @@ static inline int get_wiener_filter_taps(const int16_t* filter) {
 // Wiener filter 2D
 // Apply horizontal filter and store in a temporary buffer. When applying
 // vertical filter, overwrite the original pixel values.
-void svt_av1_wiener_convolve_add_src_neon(const uint8_t* src, ptrdiff_t src_stride, uint8_t* dst, ptrdiff_t dst_stride,
+void svt_av2_wiener_convolve_add_src_neon(const uint8_t* src, ptrdiff_t src_stride, uint8_t* dst, ptrdiff_t dst_stride,
                                           const int16_t* x_filter, const int16_t* y_filter, int w, int h,
                                           const ConvolveParams* conv_params) {
     (void)conv_params;

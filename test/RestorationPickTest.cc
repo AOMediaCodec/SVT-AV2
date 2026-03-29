@@ -139,7 +139,7 @@ class av1_compute_stats_test
             uint8_t *const d = dgd + WIENER_WIN * dgd_stride;
             uint8_t *const s = src + WIENER_WIN * src_stride;
 
-            svt_av1_compute_stats_c(wiener_win,
+            svt_av2_compute_stats_c(wiener_win,
                                     d,
                                     s,
                                     0,
@@ -197,10 +197,10 @@ class av1_compute_stats_test
 
         const uint64_t num_loop = 100000 / (wiener_win * wiener_win);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
-            svt_av1_compute_stats_c(wiener_win,
+            svt_av2_compute_stats_c(wiener_win,
                                     d,
                                     s,
                                     h_start,
@@ -213,7 +213,7 @@ class av1_compute_stats_test
                                     H_org);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func(wiener_win,
@@ -229,12 +229,12 @@ class av1_compute_stats_test
                  H_opt);
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -243,11 +243,11 @@ class av1_compute_stats_test
         ASSERT_EQ(0, memcmp(H_org, H_opt, sizeof(H_org)));
 
         printf("Average Nanoseconds per Function Call\n");
-        printf("    svt_av1_compute_stats_c(%d)   : %6.2f\n",
+        printf("    svt_av2_compute_stats_c(%d)   : %6.2f\n",
                wiener_win,
                1000000 * time_c / num_loop);
         printf(
-            "    svt_av1_compute_stats_opt(%d) : %6.2f   (Comparison: "
+            "    svt_av2_compute_stats_opt(%d) : %6.2f   (Comparison: "
             "%5.2fx)\n",
             wiener_win,
             1000000 * time_o / num_loop,
@@ -268,8 +268,8 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, av1_compute_stats_test,
     ::testing::Combine(::testing::Range(BLOCK_4X4,
                                         (BlockSize)(BLOCK_SIZES_ALL + 2)),
-                       ::testing::Values(svt_av1_compute_stats_sse4_1,
-                                         svt_av1_compute_stats_avx2),
+                       ::testing::Values(svt_av2_compute_stats_sse4_1,
+                                         svt_av2_compute_stats_avx2),
                        ::testing::Range(0, 6),
                        ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN)));
 
@@ -278,7 +278,7 @@ INSTANTIATE_TEST_SUITE_P(
     AVX512, av1_compute_stats_test,
     ::testing::Combine(::testing::Range(BLOCK_4X4,
                                         (BlockSize)(BLOCK_SIZES_ALL + 2)),
-                       ::testing::Values(svt_av1_compute_stats_avx512),
+                       ::testing::Values(svt_av2_compute_stats_avx512),
                        ::testing::Range(0, 6),
                        ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN)));
 #endif
@@ -290,7 +290,7 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, av1_compute_stats_test,
     ::testing::Combine(::testing::Range(BLOCK_4X4,
                                         (BlockSize)(BLOCK_SIZES_ALL + 2)),
-                       ::testing::Values(svt_av1_compute_stats_neon),
+                       ::testing::Values(svt_av2_compute_stats_neon),
                        ::testing::Range(0, 6),
                        ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN)));
 
@@ -299,7 +299,7 @@ INSTANTIATE_TEST_SUITE_P(
     SVE, av1_compute_stats_test,
     ::testing::Combine(::testing::Range(BLOCK_4X4,
                                         (BlockSize)(BLOCK_SIZES_ALL + 2)),
-                       ::testing::Values(svt_av1_compute_stats_sve),
+                       ::testing::Values(svt_av2_compute_stats_sve),
                        ::testing::Range(0, 6),
                        ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN)));
 #endif  // HAVE_SVE
@@ -434,7 +434,7 @@ class av1_compute_stats_test_hbd
             const uint8_t *const dgd8 = CONVERT_TO_BYTEPTR(d);
             const uint8_t *const src8 = CONVERT_TO_BYTEPTR(s);
 
-            svt_av1_compute_stats_highbd_c(wiener_win,
+            svt_av2_compute_stats_highbd_c(wiener_win,
                                            dgd8,
                                            src8,
                                            0,
@@ -500,10 +500,10 @@ class av1_compute_stats_test_hbd
 
         const uint64_t num_loop = 1000000 / (wiener_win * wiener_win);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
-            svt_av1_compute_stats_highbd_c(wiener_win,
+            svt_av2_compute_stats_highbd_c(wiener_win,
                                            dgd8,
                                            src8,
                                            h_start,
@@ -517,7 +517,7 @@ class av1_compute_stats_test_hbd
                                            bit_depth);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func(wiener_win,
@@ -534,12 +534,12 @@ class av1_compute_stats_test_hbd
                  bit_depth);
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -548,7 +548,7 @@ class av1_compute_stats_test_hbd
         ASSERT_EQ(0, memcmp(H_org, H_opt, sizeof(H_org)));
 
         printf("Average Nanoseconds per Function Call\n");
-        printf("    svt_av1_compute_stats_highbd_c(%d)   : %6.2f\n",
+        printf("    svt_av2_compute_stats_highbd_c(%d)   : %6.2f\n",
                wiener_win,
                1000000 * time_c / num_loop);
         printf(
@@ -575,7 +575,7 @@ INSTANTIATE_TEST_SUITE_P(
     SSE4_1, av1_compute_stats_test_hbd,
     ::testing::Combine(
         ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
-        ::testing::Values(svt_av1_compute_stats_highbd_sse4_1),
+        ::testing::Values(svt_av2_compute_stats_highbd_sse4_1),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
         ::testing::Values(EB_EIGHT_BIT, EB_TEN_BIT, EB_TWELVE_BIT)));
@@ -584,7 +584,7 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, av1_compute_stats_test_hbd,
     ::testing::Combine(
         ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
-        ::testing::Values(svt_av1_compute_stats_highbd_avx2),
+        ::testing::Values(svt_av2_compute_stats_highbd_avx2),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
         ::testing::Values(EB_EIGHT_BIT, EB_TEN_BIT, EB_TWELVE_BIT)));
@@ -594,7 +594,7 @@ INSTANTIATE_TEST_SUITE_P(
     AVX512, av1_compute_stats_test_hbd,
     ::testing::Combine(
         ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
-        ::testing::Values(svt_av1_compute_stats_highbd_avx512),
+        ::testing::Values(svt_av2_compute_stats_highbd_avx512),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
         ::testing::Values(EB_EIGHT_BIT, EB_TEN_BIT, EB_TWELVE_BIT)));
@@ -608,7 +608,7 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, av1_compute_stats_test_hbd,
     ::testing::Combine(
         ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
-        ::testing::Values(svt_av1_compute_stats_highbd_neon),
+        ::testing::Values(svt_av2_compute_stats_highbd_neon),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
         ::testing::Values(EB_EIGHT_BIT, EB_TEN_BIT, EB_TWELVE_BIT)));
@@ -618,7 +618,7 @@ INSTANTIATE_TEST_SUITE_P(
     SVE, av1_compute_stats_test_hbd,
     ::testing::Combine(
         ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
-        ::testing::Values(svt_av1_compute_stats_highbd_sve),
+        ::testing::Values(svt_av2_compute_stats_highbd_sve),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
         ::testing::Values(EB_EIGHT_BIT, EB_TEN_BIT, EB_TWELVE_BIT)));

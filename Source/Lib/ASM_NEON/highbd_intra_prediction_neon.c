@@ -20,7 +20,7 @@
 #include "transpose_neon.h"
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av1_filter_intra_edge_high_neon(uint16_t* p, int sz, int strength) {
+void svt_av2_filter_intra_edge_high_neon(uint16_t* p, int sz, int strength) {
     if (!strength) {
         return;
     }
@@ -1522,7 +1522,7 @@ static inline void highbd_dr_prediction_z1_upsample1_neon(uint16_t* dst, ptrdiff
 }
 
 // Directional prediction, zone 1: 0 < angle < 90
-void svt_av1_highbd_dr_prediction_z1_neon(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
+void svt_av2_highbd_dr_prediction_z1_neon(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
                                           const uint16_t* left, int upsample_above, int dx, int dy, int bd) {
     (void)left;
     (void)dy;
@@ -2344,7 +2344,7 @@ static highbd_dr_prediction_z2_ptr dr_predictor_z2_arr_neon[7][7] = {
 };
 
 // Directional prediction, zone 2: 90 < angle < 180
-void svt_av1_highbd_dr_prediction_z2_neon(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
+void svt_av2_highbd_dr_prediction_z2_neon(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
                                           const uint16_t* left, int upsample_above, int upsample_left, int dx, int dy,
                                           int bd) {
     highbd_dr_prediction_z2_ptr f = dr_predictor_z2_arr_neon[get_msb(bw)][get_msb(bh)];
@@ -2612,7 +2612,7 @@ static inline void highbd_dr_prediction_z3_upsample1_neon(uint16_t* dst, ptrdiff
 }
 
 // Directional prediction, zone 3: 180 < angle < 270
-void svt_av1_highbd_dr_prediction_z3_neon(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
+void svt_av2_highbd_dr_prediction_z3_neon(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
                                           const uint16_t* left, int upsample_left, int dx, int dy, int bd) {
     (void)above;
     (void)dx;

@@ -20,7 +20,7 @@
 #include "utility.h"
 
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 namespace {
 
@@ -77,23 +77,23 @@ class SatdTest : public ::testing::TestWithParam<SatdTestParam> {
         printf("size = %d number of iteration is %d \n", satd_size_, numIter);
 
         int total_ref;
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < numIter; i++) {
             total_ref = svt_aom_satd_c(src_, satd_size_);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
 
         int total_simd;
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < numIter; i++) {
             total_simd = satd_func_test_(src_, satd_size_);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_o = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);

@@ -14,7 +14,7 @@
 #include "sequence_control_set.h"
 #include "utility.h"
 
-static void free_scale_evts(SvtAv1FrameScaleEvts* evts) {
+static void free_scale_evts(SvtAv2FrameScaleEvts* evts) {
     EB_FREE_ARRAY(evts->resize_denoms);
     EB_FREE_ARRAY(evts->resize_kf_denoms);
     EB_FREE_ARRAY(evts->start_frame_nums);

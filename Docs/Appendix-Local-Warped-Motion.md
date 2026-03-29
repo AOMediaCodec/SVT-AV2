@@ -280,10 +280,10 @@ are outlined below.
                 is the called to perform the blending of the two inter predictions using
                 the generated mask.
 
-        3. ```svt_av1_warp_plane``` is invoked in the case of BIPRED where inter-inter
+        3. ```svt_av2_warp_plane``` is invoked in the case of BIPRED where inter-inter
             compound type is COMPOUND_DISTWTD. In this case the ```function highbd_warp_plane```
-            / ```warp_plane``` is called and in turn calls the function ```svt_av1_highbd_warp_affine``` /
-            ```svt_av1_warp_affine```. The latter applies the affine transform and generates the warped
+            / ```warp_plane``` is called and in turn calls the function ```svt_av2_highbd_warp_affine``` /
+            ```svt_av2_warp_affine```. The latter applies the affine transform and generates the warped
             motion prediction using the forward offset and backward offset weights associated with the COMPOUND_DISTWTD mode.
             This last step is performed at the level of 8x8 blocks, until the prediction for the entire block is generated.
 

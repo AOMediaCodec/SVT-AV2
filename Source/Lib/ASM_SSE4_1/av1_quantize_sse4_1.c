@@ -126,12 +126,12 @@ static INLINE void quantize(const int16_t* iscan_ptr, const TranLow* coeff_ptr, 
 #if CONFIG_EXTQUANT
 /* EXTQUANT will not be using this function. It will be using highbd version. So SIMD changes not done
 * as was the case in AVM */
-void svt_av1_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                 const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                 uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr) {
 #else
-void svt_av1_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                 const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                 uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr) {
@@ -462,13 +462,13 @@ static INLINE uint16_t get_accumulated_eob(__m128i* eob) {
 
 #if CONFIG_EXTQUANT
 
-void svt_av1_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                        const int32_t* round_ptr, const int32_t* quant_ptr,
                                        const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
                                        const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
                                        const int16_t* iscan, int16_t log_scale) {
 #else
-void svt_av1_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                        const int16_t* round_ptr, const int16_t* quant_ptr,
                                        const int16_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
                                        const int16_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
@@ -697,13 +697,13 @@ static INLINE void quantize_32x32(const int16_t* iscan_ptr, const TranLow* coeff
 #if CONFIG_EXTQUANT
 /* EXTQUANT will not be using this function. It will be using highbd version. So SIMD changes not done
 * as was the case in AVM */
-void svt_av1_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                       const int32_t* round_ptr, const int32_t* quant_ptr,
                                       const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
                                       const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan_ptr,
                                       const int16_t* iscan_ptr) {
 #else
-void svt_av1_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                       const int16_t* round_ptr, const int16_t* quant_ptr,
                                       const int16_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
                                       const int16_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan_ptr,
@@ -846,13 +846,13 @@ static INLINE void quantize_64x64(const int16_t* iscan_ptr, const TranLow* coeff
 #if CONFIG_EXTQUANT
 /* EXTQUANT will not be using this function. It will be using highbd version. So SIMD changes not done
 * as was the case in AVM */
-void svt_av1_quantize_fp_64x64_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_64x64_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                       const int32_t* round_ptr, const int32_t* quant_ptr,
                                       const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
                                       const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan_ptr,
                                       const int16_t* iscan_ptr) {
 #else
-void svt_av1_quantize_fp_64x64_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_64x64_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                       const int16_t* round_ptr, const int16_t* quant_ptr,
                                       const int16_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
                                       const int16_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan_ptr,

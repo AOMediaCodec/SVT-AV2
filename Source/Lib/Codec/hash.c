@@ -15,7 +15,7 @@
 #define POLY 0x82f63b78
 
 /* Construct table for software CRC-32C calculation. */
-void svt_av1_crc32c_calculator_init(CRC32C* p_crc32c) {
+void svt_av2_crc32c_calculator_init(CRC32C* p_crc32c) {
     uint32_t crc;
 
     for (int n = 0; n < 256; n++) {
@@ -42,7 +42,7 @@ void svt_av1_crc32c_calculator_init(CRC32C* p_crc32c) {
 /* Table-driven software version as a fall-back.  This is about 15 times slower
  than using the hardware instructions.  This assumes little-endian integers,
  as is the case on Intel processors that the assembler code here is for. */
-uint32_t svt_av1_get_crc32c_value_c(void* c, const uint8_t* buf, size_t len) {
+uint32_t svt_av2_get_crc32c_value_c(void* c, const uint8_t* buf, size_t len) {
     const uint8_t* next = buf;
     uint64_t       crc;
     CRC32C*        p = (CRC32C*)c;

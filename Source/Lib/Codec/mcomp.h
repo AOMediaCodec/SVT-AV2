@@ -107,12 +107,12 @@ typedef struct {
 typedef int(fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
                                    SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
                                    unsigned int* sse1, int qp, BlockSize bsize, uint8_t is_intra_bordered);
-extern fractional_mv_step_fp svt_av1_find_best_sub_pixel_tree;
-extern fractional_mv_step_fp svt_av1_find_best_sub_pixel_tree_pruned;
+extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
+extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree_pruned;
 
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 
-static INLINE void svt_av1_set_subpel_mv_search_range(SubpelMvLimits* subpel_limits, const FullMvLimits* mv_limits,
+static INLINE void svt_av2_set_subpel_mv_search_range(SubpelMvLimits* subpel_limits, const FullMvLimits* mv_limits,
                                                       const Mv* ref_mv) {
     const int max_mv = GET_MV_SUBPEL(MAX_FULL_PEL_VAL);
     const int minc   = AOMMAX(GET_MV_SUBPEL(mv_limits->col_min), ref_mv->x - max_mv);
@@ -126,7 +126,7 @@ static INLINE void svt_av1_set_subpel_mv_search_range(SubpelMvLimits* subpel_lim
     subpel_limits->row_max = AOMMIN(MV_UPP - 1, maxr);
 }
 
-static INLINE int svt_av1_is_subpelmv_in_range(const SubpelMvLimits* mv_limits, Mv mv) {
+static INLINE int svt_av2_is_subpelmv_in_range(const SubpelMvLimits* mv_limits, Mv mv) {
     return (mv.x >= mv_limits->col_min) && (mv.x <= mv_limits->col_max) && (mv.y >= mv_limits->row_min) &&
         (mv.y <= mv_limits->row_max);
 }
@@ -137,7 +137,7 @@ static INLINE int svt_av1_is_subpelmv_in_range(const SubpelMvLimits* mv_limits, 
 // vector.
 static INLINE int svt_mv_cost(const Mv* mv, const int* joint_cost, const int* const comp_cost[2]) {
     // The y-component (row component) of the MV is coded first, so the cost is in the 0th idx
-    return joint_cost[svt_av1_get_mv_joint(mv)] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, mv->y)] +
+    return joint_cost[svt_av2_get_mv_joint(mv)] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, mv->y)] +
         comp_cost[1][CLIP3(MV_LOW, MV_UPP, mv->x)];
 }
 

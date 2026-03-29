@@ -14,8 +14,8 @@
  * @file ResizeTest.cc
  *
  * @brief Unit test for resize of downsampling functions:
- * - svt_av1_resize_plane
- * - svt_av1_highbd_resize_plane
+ * - svt_av2_resize_plane
+ * - svt_av2_highbd_resize_plane
  *
  * @author Cidana-Edmond
  *
@@ -33,7 +33,7 @@ extern "C" void calculate_scaled_size_helper(uint16_t *dim, uint8_t denom);
 
 namespace {
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 static const int min_test_times = 10;
 static const int default_speed_test_times = 1000;
@@ -44,10 +44,10 @@ static const uint8_t TST_STUFF = 0xBB;
 extern "C" void setup_test_env();
 extern "C" void reset_test_env();
 
-extern "C" EbErrorType svt_av1_resize_plane_horizontal(
+extern "C" EbErrorType svt_av2_resize_plane_horizontal(
     const uint8_t *const input, int height, int width, int in_stride,
     uint8_t *output, int height2, int width2, int out_stride);
-extern "C" EbErrorType svt_av1_highbd_resize_plane_horizontal(
+extern "C" EbErrorType svt_av2_highbd_resize_plane_horizontal(
     const uint16_t *const input, int height, int width, int in_stride,
     uint16_t *output, int height2, int width2, int out_stride, int bd);
 
@@ -62,8 +62,8 @@ typedef std::tuple<PicSizeParam, int, /**< denominator of scaling: 8~16 */
 
 /**
  * @brief Unit test for resize down sampling:
- * - svt_av1_resize_plane
- * - svt_av1_highbd_resize_plane
+ * - svt_av2_resize_plane
+ * - svt_av2_highbd_resize_plane
  *
  * Test strategy:
  * Verify this assembly code by comparing with reference c implementation.
@@ -232,7 +232,7 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
         // setup using c code
         reset_test_env();
         if (width_only) {
-            svt_av1_resize_plane_horizontal(src_,
+            svt_av2_resize_plane_horizontal(src_,
                                             src_height_,
                                             src_width_,
                                             src_stride_,
@@ -241,7 +241,7 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
                                             scaled_width_,
                                             src_stride_);
         } else {
-            svt_av1_resize_plane(src_,
+            svt_av2_resize_plane(src_,
                                  src_height_,
                                  src_width_,
                                  src_stride_,
@@ -253,7 +253,7 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
         // setup using simd accelerating
         setup_test_env();
         if (width_only) {
-            svt_av1_resize_plane_horizontal(src_,
+            svt_av2_resize_plane_horizontal(src_,
                                             src_height_,
                                             src_width_,
                                             src_stride_,
@@ -262,7 +262,7 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
                                             scaled_width_,
                                             src_stride_);
         } else {
-            svt_av1_resize_plane(src_,
+            svt_av2_resize_plane(src_,
                                  src_height_,
                                  src_width_,
                                  src_stride_,
@@ -279,10 +279,10 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
 
         // setup using c code
         reset_test_env();
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < loop; i++) {
             if (width_only) {
-                svt_av1_resize_plane_horizontal(src_,
+                svt_av2_resize_plane_horizontal(src_,
                                                 src_height_,
                                                 src_width_,
                                                 src_stride_,
@@ -291,7 +291,7 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
                                                 scaled_width_,
                                                 src_stride_);
             } else {
-                svt_av1_resize_plane(src_,
+                svt_av2_resize_plane(src_,
                                      src_height_,
                                      src_width_,
                                      src_stride_,
@@ -301,18 +301,18 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
                                      src_stride_);
             }
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
 
         // setup using simd accelerating
         setup_test_env();
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < loop; i++) {
             if (width_only) {
-                svt_av1_resize_plane_horizontal(src_,
+                svt_av2_resize_plane_horizontal(src_,
                                                 src_height_,
                                                 src_width_,
                                                 src_stride_,
@@ -321,7 +321,7 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
                                                 scaled_width_,
                                                 src_stride_);
             } else {
-                svt_av1_resize_plane(src_,
+                svt_av2_resize_plane(src_,
                                      src_height_,
                                      src_width_,
                                      src_stride_,
@@ -331,8 +331,8 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
                                      src_stride_);
             }
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_o = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -342,10 +342,10 @@ class ResizePlaneLbdTest : public ResizePlaneTest<uint8_t> {
                scaled_width_,
                width_only ? src_height_ : scaled_height_);
         printf("Average Nanoseconds per Function Call\n");
-        printf("    svt_av1_resize_plane_c   : %6.2f\n",
+        printf("    svt_av2_resize_plane_c   : %6.2f\n",
                1000000 * time_c / loop);
         printf(
-            "    svt_av1_resize_plane_avx2 : %6.2f   (Comparison: "
+            "    svt_av2_resize_plane_avx2 : %6.2f   (Comparison: "
             "%5.2fx)\n",
             1000000 * time_o / loop,
             time_c / time_o);
@@ -387,7 +387,7 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
         // setup using c code
         reset_test_env();
         if (width_only) {
-            svt_av1_highbd_resize_plane_horizontal(src_,
+            svt_av2_highbd_resize_plane_horizontal(src_,
                                                    src_height_,
                                                    src_width_,
                                                    src_stride_,
@@ -397,7 +397,7 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
                                                    src_stride_,
                                                    bd_);
         } else {
-            svt_av1_highbd_resize_plane(src_,
+            svt_av2_highbd_resize_plane(src_,
                                         src_height_,
                                         src_width_,
                                         src_stride_,
@@ -410,7 +410,7 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
         // setup using simd accelerating
         setup_test_env();
         if (width_only) {
-            svt_av1_highbd_resize_plane_horizontal(src_,
+            svt_av2_highbd_resize_plane_horizontal(src_,
                                                    src_height_,
                                                    src_width_,
                                                    src_stride_,
@@ -420,7 +420,7 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
                                                    src_stride_,
                                                    bd_);
         } else {
-            svt_av1_highbd_resize_plane(src_,
+            svt_av2_highbd_resize_plane(src_,
                                         src_height_,
                                         src_width_,
                                         src_stride_,
@@ -438,10 +438,10 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
 
         // setup using c code
         reset_test_env();
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < loop; i++) {
             if (width_only) {
-                svt_av1_highbd_resize_plane_horizontal(src_,
+                svt_av2_highbd_resize_plane_horizontal(src_,
                                                        src_height_,
                                                        src_width_,
                                                        src_stride_,
@@ -451,7 +451,7 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
                                                        src_stride_,
                                                        bd_);
             } else {
-                svt_av1_highbd_resize_plane(src_,
+                svt_av2_highbd_resize_plane(src_,
                                             src_height_,
                                             src_width_,
                                             src_stride_,
@@ -462,18 +462,18 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
                                             bd_);
             }
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
 
         // setup using simd accelerating
         setup_test_env();
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < loop; i++) {
             if (width_only) {
-                svt_av1_highbd_resize_plane_horizontal(src_,
+                svt_av2_highbd_resize_plane_horizontal(src_,
                                                        src_height_,
                                                        src_width_,
                                                        src_stride_,
@@ -483,7 +483,7 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
                                                        src_stride_,
                                                        bd_);
             } else {
-                svt_av1_highbd_resize_plane(src_,
+                svt_av2_highbd_resize_plane(src_,
                                             src_height_,
                                             src_width_,
                                             src_stride_,
@@ -494,16 +494,16 @@ class ResizePlaneHbdTest : public ResizePlaneTest<uint16_t> {
                                             bd_);
             }
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_o = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
         printf("Average Nanoseconds per Function Call\n");
-        printf("    svt_av1_highbd_resize_plane_c   : %6.2f\n",
+        printf("    svt_av2_highbd_resize_plane_c   : %6.2f\n",
                1000000 * time_c / loop);
         printf(
-            "    svt_av1_highbd_resize_plane_avx2 : %6.2f   (Comparison: "
+            "    svt_av2_highbd_resize_plane_avx2 : %6.2f   (Comparison: "
             "%5.2fx)\n",
             1000000 * time_o / loop,
             time_c / time_o);

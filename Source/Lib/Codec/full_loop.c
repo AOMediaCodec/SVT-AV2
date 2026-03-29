@@ -160,13 +160,13 @@ void svt_aom_highbd_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
 }
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av1_highbd_quantize_b_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, const MacroblockPlane* p,
+void svt_av2_highbd_quantize_b_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, const MacroblockPlane* p,
                                       TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, uint16_t* eob_ptr, const ScanOrder* sc,
                                       const QuantParam* qparam) {
     const QmVal* qm_ptr  = qparam->qmatrix;
     const QmVal* iqm_ptr = qparam->iqmatrix;
     if (qm_ptr || iqm_ptr) {
-        svt_av1_highbd_quantize_b_qm(coeff_ptr,
+        svt_av2_highbd_quantize_b_qm(coeff_ptr,
                                      n_coeffs,
                                      p->zbin_qtx,
                                      p->round_qtx,
@@ -208,7 +208,7 @@ static void av1_quantize_b_facade_ii(const TranLow* coeff_ptr, intptr_t n_coeffs
     const QmVal* qm_ptr  = qparam->qmatrix;
     const QmVal* iqm_ptr = qparam->iqmatrix;
     if (qm_ptr || iqm_ptr) {
-        svt_av1_quantize_b_qm(coeff_ptr,
+        svt_av2_quantize_b_qm(coeff_ptr,
                               n_coeffs,
                               p->zbin_qtx,
                               p->round_qtx,
@@ -347,12 +347,12 @@ static void quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                            const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                            TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
                            const int16_t* scan, const int16_t* iscan) {
 #else
-void svt_av1_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                            const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                            TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr, uint16_t* eob_ptr,
                            const int16_t* scan, const int16_t* iscan) {
@@ -375,13 +375,13 @@ void svt_av1_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const in
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                               const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                               TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
                               const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                               int16_t log_scale) {
 #else
-void svt_av1_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                               const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                               TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr, uint16_t* eob_ptr,
                               const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
@@ -509,12 +509,12 @@ static void highbd_quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t count
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
+void svt_av2_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
                                   const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                   TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                   uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
 #else
-void svt_av1_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, const int16_t* zbin_ptr,
+void svt_av2_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, const int16_t* zbin_ptr,
                                   const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                   TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                   uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
@@ -536,12 +536,12 @@ void svt_av1_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, cons
                                 log_scale);
 }
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
 #else
-void svt_av1_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                  const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
@@ -563,12 +563,12 @@ void svt_av1_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
                          1);
 }
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
 #else
-void svt_av1_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                  const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
@@ -590,14 +590,14 @@ void svt_av1_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
                          2);
 }
 
-void svt_av1_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, const MacroblockPlane* p,
+void svt_av2_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, const MacroblockPlane* p,
                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, uint16_t* eob_ptr, const ScanOrder* sc,
                                 const QuantParam* qparam) {
     const QmVal* qm_ptr  = qparam->qmatrix;
     const QmVal* iqm_ptr = qparam->iqmatrix;
 
     if (qm_ptr || iqm_ptr) {
-        svt_av1_quantize_fp_qm(coeff_ptr,
+        svt_av2_quantize_fp_qm(coeff_ptr,
                                n_coeffs,
                                p->zbin_qtx,
                                p->round_fp_qtx,
@@ -615,7 +615,7 @@ void svt_av1_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, con
     } else {
         switch (qparam->log_scale) {
         case 0:
-            svt_av1_quantize_fp(coeff_ptr,
+            svt_av2_quantize_fp(coeff_ptr,
                                 n_coeffs,
                                 p->zbin_qtx,
                                 p->round_fp_qtx,
@@ -629,7 +629,7 @@ void svt_av1_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, con
                                 sc->iscan);
             break;
         case 1:
-            svt_av1_quantize_fp_32x32(coeff_ptr,
+            svt_av2_quantize_fp_32x32(coeff_ptr,
                                       n_coeffs,
                                       p->zbin_qtx,
                                       p->round_fp_qtx,
@@ -643,7 +643,7 @@ void svt_av1_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, con
                                       sc->iscan);
             break;
         case 2:
-            svt_av1_quantize_fp_64x64(coeff_ptr,
+            svt_av2_quantize_fp_64x64(coeff_ptr,
                                       n_coeffs,
                                       p->zbin_qtx,
                                       p->round_fp_qtx,
@@ -663,13 +663,13 @@ void svt_av1_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, con
 }
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av1_highbd_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, const MacroblockPlane* p,
+void svt_av2_highbd_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coeffs, const MacroblockPlane* p,
                                        TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, uint16_t* eob_ptr,
                                        const ScanOrder* sc, const QuantParam* qparam) {
     const QmVal* qm_ptr  = qparam->qmatrix;
     const QmVal* iqm_ptr = qparam->iqmatrix;
     if (qm_ptr != NULL && iqm_ptr != NULL) {
-        svt_av1_highbd_quantize_fp_qm(coeff_ptr,
+        svt_av2_highbd_quantize_fp_qm(coeff_ptr,
                                       n_coeffs,
                                       p->zbin_qtx,
                                       p->round_fp_qtx,
@@ -685,7 +685,7 @@ void svt_av1_highbd_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coef
                                       iqm_ptr,
                                       qparam->log_scale);
     } else {
-        svt_av1_highbd_quantize_fp(coeff_ptr,
+        svt_av2_highbd_quantize_fp(coeff_ptr,
                                    n_coeffs,
                                    p->zbin_qtx,
                                    p->round_fp_qtx,
@@ -702,13 +702,13 @@ void svt_av1_highbd_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coef
 }
 #endif
 #if CONFIG_EXTQUANT
-void svt_av1_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
+void svt_av2_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
                                      const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                      TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                      uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
                                      const QmVal* iqm_ptr, int16_t log_scale) {
 #else
-void svt_av1_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t count, const int16_t* zbin_ptr,
+void svt_av2_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t count, const int16_t* zbin_ptr,
                                      const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                      TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                      uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
@@ -1206,7 +1206,7 @@ static void svt_fast_optimize_b(const TranLow* coeff_ptr, const MacroblockPlane*
     update_coeff_eob_fast(eob, shift, p->dequant_qtx, scan, coeff_ptr, qcoeff_ptr, dqcoeff_ptr);
 }
 
-static void svt_av1_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx, int16_t txb_skip_context,
+static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx, int16_t txb_skip_context,
                                int16_t dc_sign_context, const TranLow* coeff_ptr, const MacroblockPlane* p,
                                TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, uint16_t* eob, const QuantParam* qparam,
                                TxSize tx_size, TxType tx_type, bool is_inter, uint8_t use_sharpness,
@@ -1252,7 +1252,7 @@ static void svt_av1_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     uint8_t* const levels = set_levels(levels_buf, width);
 
     if (*eob > 1) {
-        svt_av1_txb_init_levels(qcoeff_ptr, width, height, levels);
+        svt_av2_txb_init_levels(qcoeff_ptr, width, height, levels);
     }
     int accu_rate = eob_cost;
 
@@ -1491,7 +1491,7 @@ void svt_aom_quantize_inv_quantize_light(PictureControlSet* pcs, int32_t* coeff,
     } else {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if (bit_depth > EB_EIGHT_BIT) {
-            svt_av1_highbd_quantize_b_qm((TranLow*)coeff,
+            svt_av2_highbd_quantize_b_qm((TranLow*)coeff,
                                          n_coeffs,
                                          enc_ctx->quants_bd.y_zbin[q_index],
                                          enc_ctx->quants_bd.y_round[q_index],
@@ -1509,7 +1509,7 @@ void svt_aom_quantize_inv_quantize_light(PictureControlSet* pcs, int32_t* coeff,
         } else
 #endif
         {
-            svt_av1_quantize_b_qm((TranLow*)coeff,
+            svt_av2_quantize_b_qm((TranLow*)coeff,
                                   n_coeffs,
                                   enc_ctx->quants_8bit.v_zbin[q_index],
                                   enc_ctx->quants_8bit.v_round[q_index],
@@ -1529,7 +1529,7 @@ void svt_aom_quantize_inv_quantize_light(PictureControlSet* pcs, int32_t* coeff,
 }
 
 // See av1_get_txb_entropy_context in libaom
-uint8_t svt_av1_compute_cul_level_c(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob) {
+uint8_t svt_av2_compute_cul_level_c(const int16_t* const scan, const int32_t* const quant_coeff, uint16_t* eob) {
     int32_t cul_level = 0;
     for (int32_t c = 0; c < *eob; ++c) {
         const int16_t pos   = scan[c];
@@ -1667,7 +1667,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     bool perform_rdoq;
 
     // If rdoq_level is specified in the command line instruction, set perform_rdoq accordingly.
-    perform_rdoq = !svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
+    perform_rdoq = !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
         ((ctx->mds_do_rdoq || is_encode_pass) && ctx->rdoq_ctrls.enabled);
     if (!is_encode_pass) {
         if ((ctx->rdoq_ctrls.dct_dct_only && tx_type != DCT_DCT) ||
@@ -1678,7 +1678,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     if (perform_rdoq) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if ((bit_depth > EB_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
-            svt_av1_highbd_quantize_fp_facade((TranLow*)coeff,
+            svt_av2_highbd_quantize_fp_facade((TranLow*)coeff,
                                               n_coeffs,
                                               &candidate_plane,
                                               quant_coeff,
@@ -1689,7 +1689,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
         } else
 #endif
         {
-            svt_av1_quantize_fp_facade((TranLow*)coeff,
+            svt_av2_quantize_fp_facade((TranLow*)coeff,
                                        n_coeffs,
                                        &candidate_plane,
                                        quant_coeff,
@@ -1701,7 +1701,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     } else {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if ((bit_depth > EB_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
-            svt_av1_highbd_quantize_b_facade((TranLow*)coeff,
+            svt_av2_highbd_quantize_b_facade((TranLow*)coeff,
                                              n_coeffs,
                                              &candidate_plane,
                                              quant_coeff,
@@ -1736,7 +1736,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
         if (perform_rdoq == 0) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
             if ((bit_depth > EB_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
-                svt_av1_highbd_quantize_b_facade((TranLow*)coeff,
+                svt_av2_highbd_quantize_b_facade((TranLow*)coeff,
                                                  n_coeffs,
                                                  &candidate_plane,
                                                  quant_coeff,
@@ -1760,7 +1760,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     }
     if (perform_rdoq && *eob != 0) {
         // Perform rdoq
-        svt_av1_optimize_b(pcs,
+        svt_av2_optimize_b(pcs,
                            ctx,
                            txb_skip_context,
                            dc_sign_context,
@@ -1785,7 +1785,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     }
 
     // Derive cul_level
-    return svt_av1_compute_cul_level(scan_order->scan, quant_coeff, eob);
+    return svt_av2_compute_cul_level(scan_order->scan, quant_coeff, eob);
 }
 
 void svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t* pred_buffer,
@@ -1804,7 +1804,7 @@ void svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecisionCon
                                     transform_type,
                                     component_type,
                                     eob,
-                                    svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id));
+                                    svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id));
     } else {
         svt_aom_inv_transform_recon8bit(rec_coeff_buffer + coeff_offset,
                                         pred_buffer + pred_offset,
@@ -1815,7 +1815,7 @@ void svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecisionCon
                                         transform_type,
                                         component_type,
                                         eob,
-                                        svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id));
+                                        svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id));
     }
 }
 
@@ -2166,7 +2166,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                                         PLANE_TYPE_UV,
                                                         (uint32_t)cand_bf->eob.u[txb_itr]);
                 } else {
-                    svt_av1_picture_copy_cb(cand_bf->pred,
+                    svt_av2_picture_copy_cb(cand_bf->pred,
                                             tu_cb_origin_index,
                                             cand_bf->recon,
                                             tu_cb_origin_index,
@@ -2366,7 +2366,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                                         PLANE_TYPE_UV,
                                                         (uint32_t)cand_bf->eob.v[txb_itr]);
                 } else {
-                    svt_av1_picture_copy_cr(cand_bf->pred,
+                    svt_av2_picture_copy_cr(cand_bf->pred,
                                             tu_cb_origin_index,
                                             cand_bf->recon,
                                             tu_cb_origin_index,

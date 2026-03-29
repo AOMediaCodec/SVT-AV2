@@ -22,7 +22,7 @@
 #include "utility.h"
 
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 namespace {
 
@@ -462,7 +462,7 @@ class Convolve8Test : public ::testing::TestWithParam<ConvolveParam> {
 
         int tests_num = 1000;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         while (tests_num > 0) {
             const InterpFilterParams *filter_params =
@@ -499,10 +499,10 @@ class Convolve8Test : public ::testing::TestWithParam<ConvolveParam> {
             }
             tests_num--;
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         double elapsed_time =
-            svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+            svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                     start_time_useconds,
                                                     finish_time_seconds,
                                                     finish_time_useconds);

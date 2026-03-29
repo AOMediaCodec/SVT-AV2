@@ -14,8 +14,8 @@
  * @file ResizeTest.cc
  *
  * @brief Unit test for resize of downsampling functions:
- * - svt_av1_resize_plane
- * - svt_av1_highbd_resize_plane
+ * - svt_av2_resize_plane
+ * - svt_av2_highbd_resize_plane
  *
  * @author Cidana-Edmond
  *
@@ -31,7 +31,7 @@
 
 namespace {
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 static const int test_times = 20;
 

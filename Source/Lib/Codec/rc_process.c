@@ -32,15 +32,15 @@
 #include "enc_mode_config.h"
 
 // Specifies the weights of the ref frame in calculating qindex of non base layer frames
-const int svt_av1_non_base_qindex_weight_ref[EB_MAX_TEMPORAL_LAYERS] = {100, 100, 100, 100, 100, 100};
+const int svt_av2_non_base_qindex_weight_ref[EB_MAX_TEMPORAL_LAYERS] = {100, 100, 100, 100, 100, 100};
 // Specifies the weights of the worst quality in calculating qindex of non base layer frames
-const int svt_av1_non_base_qindex_weight_wq[EB_MAX_TEMPORAL_LAYERS] = {100, 100, 300, 100, 100, 100};
+const int svt_av2_non_base_qindex_weight_wq[EB_MAX_TEMPORAL_LAYERS] = {100, 100, 300, 100, 100, 100};
 
-const double svt_av1_tpl_hl_islice_div_factor[EB_MAX_TEMPORAL_LAYERS]     = {1, 2, 2, 1, 1, 0.7};
-const double svt_av1_tpl_hl_base_frame_div_factor[EB_MAX_TEMPORAL_LAYERS] = {1, 3, 3, 2, 1, 1};
+const double svt_av2_tpl_hl_islice_div_factor[EB_MAX_TEMPORAL_LAYERS]     = {1, 2, 2, 1, 1, 0.7};
+const double svt_av2_tpl_hl_base_frame_div_factor[EB_MAX_TEMPORAL_LAYERS] = {1, 3, 3, 2, 1, 1};
 
-const double svt_av1_r0_weight[3]                = {0.75 /* I_SLICE */, 0.9 /* BASE */, 1 /* NON-BASE */};
-const double svt_av1_qp_scale_compress_weight[4] = {1, 1.125, 1.25, 1.375};
+const double svt_av2_r0_weight[3]                = {0.75 /* I_SLICE */, 0.9 /* BASE */, 1 /* NON-BASE */};
+const double svt_av2_qp_scale_compress_weight[4] = {1, 1.125, 1.25, 1.375};
 
 static uint8_t NOINLINE clamp_qp(SequenceControlSet* scs, int qp) {
     int qmin = scs->static_config.min_qp_allowed;
@@ -49,8 +49,8 @@ static uint8_t NOINLINE clamp_qp(SequenceControlSet* scs, int qp) {
 }
 
 int svt_aom_frame_is_kf_gf_arf(PictureParentControlSet* ppcs) {
-    return frame_is_intra_only(ppcs) || ppcs->update_type == SVT_AV1_ARF_UPDATE ||
-        ppcs->update_type == SVT_AV1_GF_UPDATE;
+    return frame_is_intra_only(ppcs) || ppcs->update_type == SVT_AV2_ARF_UPDATE ||
+        ppcs->update_type == SVT_AV2_GF_UPDATE;
 }
 
 static EbReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
@@ -184,7 +184,7 @@ EbErrorType svt_aom_rate_control_context_ctor(EbThreadContext* thread_ctx, const
     return EB_ErrorNone;
 }
 
-double svt_av1_convert_qindex_to_q(int32_t qindex, EbBitDepth bit_depth) {
+double svt_av2_convert_qindex_to_q(int32_t qindex, EbBitDepth bit_depth) {
     // Convert the index to a real Q value (scaled down to match old Q values)
     switch (bit_depth) {
 #if CONFIG_EXTQUANT
@@ -208,7 +208,7 @@ double svt_av1_convert_qindex_to_q(int32_t qindex, EbBitDepth bit_depth) {
     }
 }
 
-int32_t svt_av1_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_depth) {
+int32_t svt_av2_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_depth) {
     int32_t start_index  = MAXQ;
     int32_t target_index = MAXQ;
     int32_t i;
@@ -220,7 +220,7 @@ int32_t svt_av1_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_dep
     for (i = MINQ; i < MAXQ; ++i) {
 #endif
         start_index = i;
-        if (svt_av1_convert_qindex_to_q(i, bit_depth) >= qstart) {
+        if (svt_av2_convert_qindex_to_q(i, bit_depth) >= qstart) {
             break;
         }
     }
@@ -232,7 +232,7 @@ int32_t svt_av1_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_dep
     for (i = MINQ; i < MAXQ; ++i) {
 #endif
         target_index = i;
-        if (svt_av1_convert_qindex_to_q(i, bit_depth) >= qtarget) {
+        if (svt_av2_convert_qindex_to_q(i, bit_depth) >= qtarget) {
             break;
         }
     }
@@ -240,7 +240,7 @@ int32_t svt_av1_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_dep
     return target_index - start_index;
 }
 
-int svt_av1_get_cqp_kf_boost_from_r0(double r0, int frames_to_key, ResolutionRange input_resolution) {
+int svt_av2_get_cqp_kf_boost_from_r0(double r0, int frames_to_key, ResolutionRange input_resolution) {
     double factor;
     // when frames_to_key not available, it is set to -1. In this case the factor is set to average of min and max
     if (frames_to_key == -1) {
@@ -255,7 +255,7 @@ int svt_av1_get_cqp_kf_boost_from_r0(double r0, int frames_to_key, ResolutionRan
                                                      : (int)rint(4 * (75.0 + 17.0 * factor) / r0);
 }
 
-int svt_av1_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, double r0, int frames_to_key) {
+int svt_av2_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, double r0, int frames_to_key) {
     double factor = sqrt((double)frames_to_key);
     factor        = AOMMIN(factor, max_factor);
     factor        = AOMMAX(factor, min_factor);
@@ -263,9 +263,9 @@ int svt_av1_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, doub
     return (int)rint(factor / r0);
 }
 
-int svt_av1_rc_bits_per_mb(FrameType frame_type, int qindex, double correction_factor, int bit_depth,
+int svt_av2_rc_bits_per_mb(FrameType frame_type, int qindex, double correction_factor, int bit_depth,
                            int is_screen_content_type) {
-    double q = svt_av1_convert_qindex_to_q(qindex, bit_depth);
+    double q = svt_av2_convert_qindex_to_q(qindex, bit_depth);
     int    enumerator;
     if (is_screen_content_type) {
         enumerator = (frame_type == KEY_FRAME) ? 1000000 : 750000;
@@ -285,7 +285,7 @@ static int find_qindex_by_rate(int desired_bits_per_mb, int bit_depth, FrameType
     int high = worst_qindex;
     while (low < high) {
         int mid             = (low + high) >> 1;
-        int mid_bits_per_mb = svt_av1_rc_bits_per_mb(frame_type, mid, 1.0, bit_depth, is_screen_content_type);
+        int mid_bits_per_mb = svt_av2_rc_bits_per_mb(frame_type, mid, 1.0, bit_depth, is_screen_content_type);
         if (mid_bits_per_mb > desired_bits_per_mb) {
             low = mid + 1;
         } else {
@@ -293,15 +293,15 @@ static int find_qindex_by_rate(int desired_bits_per_mb, int bit_depth, FrameType
         }
     }
     assert(low == high);
-    assert(svt_av1_rc_bits_per_mb(frame_type, low, 1.0, bit_depth, is_screen_content_type) <= desired_bits_per_mb ||
+    assert(svt_av2_rc_bits_per_mb(frame_type, low, 1.0, bit_depth, is_screen_content_type) <= desired_bits_per_mb ||
            low == worst_qindex);
     return low;
 }
 
-int svt_av1_compute_qdelta_by_rate(RATE_CONTROL* rc, FrameType frame_type, int qindex, double rate_target_ratio,
+int svt_av2_compute_qdelta_by_rate(RATE_CONTROL* rc, FrameType frame_type, int qindex, double rate_target_ratio,
                                    int bit_depth, int is_screen_content_type) {
     // Look up the current projected bits per block for the base index
-    int base_bits_per_mb = svt_av1_rc_bits_per_mb(frame_type, qindex, 1.0, bit_depth, is_screen_content_type);
+    int base_bits_per_mb = svt_av2_rc_bits_per_mb(frame_type, qindex, 1.0, bit_depth, is_screen_content_type);
 
     // Find the target bits per mb based on the base value and given ratio.
     int target_bits_per_mb = (int)(rate_target_ratio * base_bits_per_mb);
@@ -311,7 +311,7 @@ int svt_av1_compute_qdelta_by_rate(RATE_CONTROL* rc, FrameType frame_type, int q
     return target_index - qindex;
 }
 
-const double svt_av1_rate_factor_deltas[RATE_FACTOR_LEVELS] = {
+const double svt_av2_rate_factor_deltas[RATE_FACTOR_LEVELS] = {
     1.00, // INTER_NORMAL
     1.00, // INTER_LOW
     1.00, // INTER_HIGH
@@ -320,7 +320,7 @@ const double svt_av1_rate_factor_deltas[RATE_FACTOR_LEVELS] = {
     2.00, // KF_STD
 };
 
-const rate_factor_level svt_av1_rate_factor_levels[SVT_AV1_FRAME_UPDATE_TYPES] = {
+const rate_factor_level svt_av2_rate_factor_levels[SVT_AV2_FRAME_UPDATE_TYPES] = {
     KF_STD, // KF_UPDATE
     INTER_NORMAL, // LF_UPDATE
     GF_ARF_STD, // GF_UPDATE
@@ -330,7 +330,7 @@ const rate_factor_level svt_av1_rate_factor_levels[SVT_AV1_FRAME_UPDATE_TYPES] =
     GF_ARF_LOW, // INTNL_ARF_UPDATE
 };
 
-int svt_av1_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, int bit_depth) {
+int svt_av2_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, int bit_depth) {
 #if CONFIG_EXTQUANT
     const double leaf_qstep = svt_aom_dc_quant_qtx(leaf_qindex, 0, 0, bit_depth);
 #else
@@ -387,7 +387,7 @@ static double def_kf_rd_multiplier(int qindex) {
     return 3.3 + 0.0015 * qindex;
 }
 
-int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpdateType update_type,
+int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv2FrameUpdateType update_type,
 #if CONFIG_EXTQUANT
                                             int base_y_dc_delta_q,
 #endif // CONFIG_EXTQUANT
@@ -398,9 +398,9 @@ int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpd
     int64_t   rdmult = ROUND_POWER_OF_TWO_64((int64_t)((int64_t)q * q), 2 * QUANT_TABLE_BITS);
 
     // Scale rdmult based on frame type
-    if (update_type == SVT_AV1_KF_UPDATE) {
+    if (update_type == SVT_AV2_KF_UPDATE) {
         rdmult = (int64_t)(def_kf_rd_multiplier(q) * rdmult);
-    } else if (update_type == SVT_AV1_GF_UPDATE || update_type == SVT_AV1_ARF_UPDATE) {
+    } else if (update_type == SVT_AV2_GF_UPDATE || update_type == SVT_AV2_ARF_UPDATE) {
         rdmult = (int64_t)(def_arf_rd_multiplier(q) * rdmult);
     } else {
         rdmult = (int64_t)(def_inter_rd_multiplier(q) * rdmult);
@@ -410,9 +410,9 @@ int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpd
     int64_t rdmult;
 
     // Scale rdmult based on frame type
-    if (update_type == SVT_AV1_KF_UPDATE) {
+    if (update_type == SVT_AV2_KF_UPDATE) {
         rdmult = (int64_t)(def_kf_rd_multiplier(q) * q * q);
-    } else if (update_type == SVT_AV1_GF_UPDATE || update_type == SVT_AV1_ARF_UPDATE) {
+    } else if (update_type == SVT_AV2_GF_UPDATE || update_type == SVT_AV2_ARF_UPDATE) {
         rdmult = (int64_t)(def_arf_rd_multiplier(q) * q * q);
     } else {
         rdmult = (int64_t)(def_inter_rd_multiplier(q) * q * q);
@@ -436,7 +436,7 @@ int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv1FrameUpd
     return rdmult > 0 ? (int)AOMMIN(rdmult, INT_MAX) : 1;
 }
 
-static const int rd_frame_type_factor[2][SVT_AV1_FRAME_UPDATE_TYPES] = {{150, 180, 150, 150, 180, 180, 150},
+static const int rd_frame_type_factor[2][SVT_AV2_FRAME_UPDATE_TYPES] = {{150, 180, 150, 150, 180, 180, 150},
                                                                         {128, 144, 128, 128, 144, 144, 128}};
 #define RTC_KF_LAMBDA_BOOST 100
 
@@ -454,10 +454,10 @@ static uint32_t update_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t m
     uint8_t max_temporal_layer   = pcs->scs->use_flat_ipp ? 0 : ppcs->hierarchical_levels;
 
     // Update rdmult based on the frame's position in the miniGOP
-    uint8_t gf_update_type = frame_type == KEY_FRAME ? SVT_AV1_KF_UPDATE
-        : temporal_layer_index == 0                  ? SVT_AV1_ARF_UPDATE
-        : temporal_layer_index < max_temporal_layer  ? SVT_AV1_INTNL_ARF_UPDATE
-                                                     : SVT_AV1_LF_UPDATE;
+    uint8_t gf_update_type = frame_type == KEY_FRAME ? SVT_AV2_KF_UPDATE
+        : temporal_layer_index == 0                  ? SVT_AV2_ARF_UPDATE
+        : temporal_layer_index < max_temporal_layer  ? SVT_AV2_INTNL_ARF_UPDATE
+                                                     : SVT_AV2_LF_UPDATE;
     rdmult                 = (rdmult * rd_frame_type_factor[bit_depth != EB_EIGHT_BIT][gf_update_type]) >> 7;
     if (pcs->scs->static_config.rtc && frame_type == KEY_FRAME) {
         rdmult = (rdmult * RTC_KF_LAMBDA_BOOST) >> 7;
@@ -551,18 +551,18 @@ void svt_aom_lambda_assign(PictureControlSet* pcs, uint32_t* fast_lambda, uint32
 }
 
 /******************************************************************************
-* svt_av1_compute_deltaq
+* svt_av2_compute_deltaq
 * Compute delta-q based on the q, bitdepth and cyclic refresh parameters
 *******************************************************************************/
-int svt_av1_compute_deltaq(PictureParentControlSet* ppcs, int q, double rate_ratio_qdelta) {
+int svt_av2_compute_deltaq(PictureParentControlSet* ppcs, int q, double rate_ratio_qdelta) {
     SequenceControlSet* scs       = ppcs->scs;
     RATE_CONTROL*       rc        = &scs->enc_ctx->rc;
     int                 bit_depth = scs->static_config.encoder_bit_depth;
 
-    rate_factor_level rf_lvl     = svt_av1_rate_factor_levels[ppcs->update_type];
+    rate_factor_level rf_lvl     = svt_av2_rate_factor_levels[ppcs->update_type];
     FrameType         frame_type = (rf_lvl == KF_STD) ? KEY_FRAME : INTER_FRAME;
 
-    int deltaq = svt_av1_compute_qdelta_by_rate(rc, frame_type, q, rate_ratio_qdelta, bit_depth, ppcs->sc_class1);
+    int deltaq = svt_av2_compute_qdelta_by_rate(rc, frame_type, q, rate_ratio_qdelta, bit_depth, ppcs->sc_class1);
     deltaq     = AOMMAX(deltaq, -ppcs->cyclic_refresh.max_qdelta_perc * q / 100);
 
     if (scs->enc_ctx->rc_cfg.mode != AOM_CBR) {
@@ -573,7 +573,7 @@ int svt_av1_compute_deltaq(PictureParentControlSet* ppcs, int q, double rate_rat
     return deltaq;
 }
 
-void svt_av1_rc_init(SequenceControlSet* scs) {
+void svt_av2_rc_init(SequenceControlSet* scs) {
     EncodeContext*  enc_ctx = scs->enc_ctx;
     RATE_CONTROL*   rc      = &enc_ctx->rc;
     RateControlCfg* rc_cfg  = &enc_ctx->rc_cfg;
@@ -618,7 +618,7 @@ void svt_av1_rc_init(SequenceControlSet* scs) {
         // encoded in the second pass is a guess. However, the sum duration is not.
         // It is calculated based on the actual durations of all frames from the
         // first pass.
-        svt_av1_new_framerate(scs, frame_rate);
+        svt_av2_new_framerate(scs, frame_rate);
     }
     // current and previous average base layer ME distortion
     rc->cur_avg_base_me_dist  = 0;
@@ -712,7 +712,7 @@ static void rc_init_frame_stats(PictureControlSet* pcs, SequenceControlSet* scs)
 }
 
 // Calculate the number of bits to assign to boosted frames in a group.
-int svt_av1_calculate_boost_bits(int frame_count, int boost, int64_t total_group_bits) {
+int svt_av2_calculate_boost_bits(int frame_count, int boost, int64_t total_group_bits) {
     int allocation_chunks;
 
     // return 0 for invalid inputs (could arise e.g. through rounding errors)
@@ -830,20 +830,20 @@ static void rc_process_packetization_feedback(PictureParentControlSet* ppcs,
     if (scs->enc_ctx->rc_cfg.mode == AOM_Q) {
         // Queue variables
         if (scs->static_config.max_bit_rate) {
-            svt_av1_coded_frames_stat_calc(ppcs);
+            svt_av2_coded_frames_stat_calc(ppcs);
         }
     } else {
         if (scs->static_config.gop_constraint_rc) {
-            svt_av1_rc_postencode_update_gop_const(ppcs);
+            svt_av2_rc_postencode_update_gop_const(ppcs);
             // Qindex calculating
             if (scs->enc_ctx->rc_cfg.mode == AOM_VBR) {
-                svt_av1_twopass_postencode_update_gop_const(ppcs);
+                svt_av2_twopass_postencode_update_gop_const(ppcs);
             }
         } else {
-            svt_av1_rc_postencode_update(ppcs);
+            svt_av2_rc_postencode_update(ppcs);
             // Qindex calculating
             if (scs->enc_ctx->rc_cfg.mode == AOM_VBR) {
-                svt_av1_twopass_postencode_update(ppcs);
+                svt_av2_twopass_postencode_update(ppcs);
             }
         }
         svt_aom_update_rc_counts(ppcs);
@@ -902,13 +902,13 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                 // overlay: ppcs->picture_qp has been updated by altref RC_INPUT
             } else {
                 if (scs->enc_ctx->rc_cfg.mode == AOM_Q) {
-                    svt_av1_rc_calc_qindex_crf_cqp(pcs, scs);
+                    svt_av2_rc_calc_qindex_crf_cqp(pcs, scs);
                     svt_aom_setup_segmentation(pcs, scs);
                 } else {
                     if (!is_superres_recode_task) {
-                        svt_av1_rc_process_rate_allocation(pcs, scs);
+                        svt_av2_rc_process_rate_allocation(pcs, scs);
                     }
-                    svt_av1_rc_calc_qindex_rate_control(pcs, scs);
+                    svt_av2_rc_calc_qindex_rate_control(pcs, scs);
                 }
 #if CONFIG_EXTQUANT
                 ppcs->picture_qp = clamp_qp(scs,
@@ -934,7 +934,7 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                 }
             }
 
-            svt_av1_rc_init_sb_qindex(pcs, scs);
+            svt_av2_rc_init_sb_qindex(pcs, scs);
 
             // Get Empty Rate Control Results Buffer
             EbObjectWrapper* rc_results_wrapper;

@@ -14,7 +14,7 @@
 
 #include "definitions.h"
 #include "adaptive_mv_pred.h"
-#include "EbSvtAv1.h"
+#include "EbSvtAv2.h"
 #include "md_process.h"
 #include "common_utils.h"
 #include "entropy_coding.h"
@@ -22,9 +22,9 @@
 #include "aom_dsp_rtcd.h"
 #include "md_process.h"
 
-int  svt_av1_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
+int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                         int* cdf_index);
-void svt_av1_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
+void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
                                      uint8_t segment_id);
 
 #if CONFIG_SMVP_IMPROVEMENT
@@ -1648,11 +1648,11 @@ void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx,
             // predict and update segment id if current coding block has no ceoff
             int cdf_num;
 
-            blk_ptr->segment_id = svt_av1_get_spatial_seg_prediction(
+            blk_ptr->segment_id = svt_av2_get_spatial_seg_prediction(
                 pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
         }
-        // update segment id map so svt_av1_get_spatial_seg_prediction() can use the map to predict segment id.
-        svt_av1_update_segmentation_map(pcs, ctx->blk_geom->bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
+        // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
+        svt_av2_update_segmentation_map(pcs, ctx->blk_geom->bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
         mbmi->segment_id = blk_ptr->segment_id;
     }
 
@@ -1740,7 +1740,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     // copy mbmi data
     svt_memcpy(block_mi, &blk_ptr->block_mi, sizeof(BlockModeInfo));
 
-    if (svt_av1_allow_palette(pcs->ppcs->palette_level, bsize)) {
+    if (svt_av2_allow_palette(pcs->ppcs->palette_level, bsize)) {
         mbmi->palette_mode_info.palette_size = blk_ptr->palette_size[0];
         svt_memcpy(mbmi->palette_mode_info.palette_colors,
                    blk_ptr->palette_info->pmi.palette_colors,
@@ -1756,11 +1756,11 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         if (!blk_ptr->block_has_coeff) {
             // predict and update segment id if current coding block has no ceoff
             int cdf_num;
-            blk_ptr->segment_id = svt_av1_get_spatial_seg_prediction(
+            blk_ptr->segment_id = svt_av2_get_spatial_seg_prediction(
                 pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
         }
-        // update segment id map so svt_av1_get_spatial_seg_prediction() can use the map to predict segment id.
-        svt_av1_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
+        // update segment id map so svt_av2_get_spatial_seg_prediction() can use the map to predict segment id.
+        svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, blk_ptr->segment_id);
         mbmi->segment_id = blk_ptr->segment_id;
     }
     // The data copied into each mi block is the same; therefore, copy the data from the blk_ptr only for the first block_mi
@@ -2161,7 +2161,7 @@ static uint32_t count_overlappable_nb_left(const Av1Common* cm, MacroBlockD* xd,
     return nb_count;
 }
 
-void svt_av1_count_overlappable_neighbors(const PictureControlSet* pcs, BlkStruct* blk_ptr, const BlockSize bsize,
+void svt_av2_count_overlappable_neighbors(const PictureControlSet* pcs, BlkStruct* blk_ptr, const BlockSize bsize,
                                           int32_t mi_row, int32_t mi_col) {
     Av1Common*   cm                 = pcs->ppcs->av1_cm;
     MacroBlockD* xd                 = blk_ptr->av1xd;
@@ -2270,7 +2270,7 @@ int svt_aom_is_dv_valid(const Mv dv, const MacroBlockD* xd, int mi_row, int mi_c
     return 1;
 }
 
-Mv svt_av1_get_ref_mv_from_stack(int ref_idx, const MvReferenceFrame* ref_frame, int ref_mv_idx,
+Mv svt_av2_get_ref_mv_from_stack(int ref_idx, const MvReferenceFrame* ref_frame, int ref_mv_idx,
                                  CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE], MacroBlockD* xd
                                  /*const MB_MODE_INFO_EXT *mbmi_ext*/) {
     const int8_t       ref_frame_type = av1_ref_frame_type(ref_frame);
@@ -2298,14 +2298,14 @@ Mv svt_av1_get_ref_mv_from_stack(int ref_idx, const MvReferenceFrame* ref_frame,
     return ref_mv;
 }
 
-void svt_av1_find_best_ref_mvs_from_stack(int allow_hp,
+void svt_av2_find_best_ref_mvs_from_stack(int allow_hp,
                                           //const MB_MODE_INFO_EXT *mbmi_ext,
                                           CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE], MacroBlockD* xd,
                                           MvReferenceFrame ref_frame, Mv* nearest_mv, Mv* near_mv, int is_integer) {
     const int        ref_idx       = 0;
     MvReferenceFrame ref_frames[2] = {ref_frame, NONE_FRAME};
-    *nearest_mv = svt_av1_get_ref_mv_from_stack(ref_idx, ref_frames, 0, ref_mv_stack /*mbmi_ext*/, xd);
+    *nearest_mv = svt_av2_get_ref_mv_from_stack(ref_idx, ref_frames, 0, ref_mv_stack /*mbmi_ext*/, xd);
     lower_mv_precision(nearest_mv, allow_hp, is_integer);
-    *near_mv = svt_av1_get_ref_mv_from_stack(ref_idx, ref_frames, 1, ref_mv_stack /*mbmi_ext*/, xd);
+    *near_mv = svt_av2_get_ref_mv_from_stack(ref_idx, ref_frames, 1, ref_mv_stack /*mbmi_ext*/, xd);
     lower_mv_precision(near_mv, allow_hp, is_integer);
 }

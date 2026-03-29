@@ -18,11 +18,11 @@ set(all_files
     ../API/avm_definitions.h
     ../API/EbConfigMacros.h
     ../API/EbDebugMacros.h
-    ../API/EbSvtAv1.h
-    ../API/EbSvtAv1Enc.h
-    ../API/EbSvtAv1ErrorCodes.h
-    ../API/EbSvtAv1Formats.h
-    ../API/EbSvtAv1Metadata.h
+    ../API/EbSvtAv2.h
+    ../API/EbSvtAv2Enc.h
+    ../API/EbSvtAv2ErrorCodes.h
+    ../API/EbSvtAv2Formats.h
+    ../API/EbSvtAv2Metadata.h
     app_config.c
     app_config.h
     app_context.c

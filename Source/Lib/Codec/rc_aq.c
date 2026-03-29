@@ -21,7 +21,7 @@
 // These functions use formulaic calculations to make playing with the
 // quantizer tables easier. If necessary they can be replaced by lookup
 // tables if and when things settle down in the experimental Bitstream
-int32_t svt_av1_convert_qindex_to_q_fp8(int32_t qindex, EbBitDepth bit_depth) {
+int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, EbBitDepth bit_depth) {
     // Convert the index to a real Q value (scaled down to match old Q values)
     switch (bit_depth) {
 #if CONFIG_EXTQUANT
@@ -45,7 +45,7 @@ int32_t svt_av1_convert_qindex_to_q_fp8(int32_t qindex, EbBitDepth bit_depth) {
     }
 }
 
-int32_t svt_av1_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, EbBitDepth bit_depth) {
+int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, EbBitDepth bit_depth) {
     int32_t start_index  = MAXQ;
     int32_t target_index = MAXQ;
     int32_t i;
@@ -57,7 +57,7 @@ int32_t svt_av1_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, EbBit
     for (i = MINQ; i < MAXQ; ++i) {
 #endif
         start_index = i;
-        if (svt_av1_convert_qindex_to_q_fp8(i, bit_depth) >= qstart_fp8) {
+        if (svt_av2_convert_qindex_to_q_fp8(i, bit_depth) >= qstart_fp8) {
             break;
         }
     }
@@ -69,7 +69,7 @@ int32_t svt_av1_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, EbBit
     for (i = MINQ; i < MAXQ; ++i) {
 #endif
         target_index = i;
-        if (svt_av1_convert_qindex_to_q_fp8(i, bit_depth) >= qtarget_fp8) {
+        if (svt_av2_convert_qindex_to_q_fp8(i, bit_depth) >= qtarget_fp8) {
             break;
         }
     }
@@ -148,7 +148,7 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
 #endif
 
     // variance = 0 areas are either completely flat patches or very fine gradients
-    // SVT-AV1 doesn't have enough resolution to tell them apart, so let's assume they're not flat and boost them
+    // SVT-AV2 doesn't have enough resolution to tell them apart, so let's assume they're not flat and boost them
     if (variance == 0) {
         variance = 1;
     }
@@ -172,16 +172,16 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
     }
     qstep_ratio = CLIP3(1, VAR_BOOST_MAX_QSTEP_RATIO_BOOST, qstep_ratio);
 
-    int32_t base_q   = svt_av1_convert_qindex_to_q_fp8(base_q_idx, bit_depth);
+    int32_t base_q   = svt_av2_convert_qindex_to_q_fp8(base_q_idx, bit_depth);
     int32_t target_q = (int32_t)(base_q / qstep_ratio);
     int32_t boost    = 0;
 
     switch (curve) {
     case 2: /* still picture boost, tuned for SSIMULACRA2 performance on CID22 */
-        boost = (int32_t)((base_q_idx + 544) * -svt_av1_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 1024));
+        boost = (int32_t)((base_q_idx + 544) * -svt_av2_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 1024));
         break;
     default: /* curve 0 & 1 boost (default) */
-        boost = (int32_t)((base_q_idx + 40) * -svt_av1_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 40));
+        boost = (int32_t)((base_q_idx + 40) * -svt_av2_compute_qdelta_fp(base_q, target_q, bit_depth) / (255 + 40));
         break;
     }
     boost = AOMMIN(VAR_BOOST_MAX_DELTAQ_RANGE, boost);
@@ -199,7 +199,7 @@ static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* varian
     return boost;
 }
 
-void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
+void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
 
@@ -252,7 +252,7 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
 #endif
         // don't clamp qindex on valid deltaq range yet
         // we'll do it after adjusting frame qp to maximize deltaq frame range
-        // q_index 0 is lossless, and is currently not supported in SVT-AV1
+        // q_index 0 is lossless, and is currently not supported in SVT-AV2
         sb_ptr->qindex = CLIP3(1, MAXQ, sb_ptr->qindex - boost);
 
         // record last seen min and max qindexes for frame qp readjusting
@@ -291,7 +291,7 @@ void svt_av1_variance_adjust_qp(PictureControlSet* pcs) {
         // TODO: Should bottom clip be 0, corresponding to lossless coding
         uint16_t normalized_qindex = (uint16_t)CLIP3(1, MAXQ, normalized_base_q_idx + offset);
 #else
-        // q_index 0 is lossless, and is currently not supported in SVT-AV1
+        // q_index 0 is lossless, and is currently not supported in SVT-AV2
         uint8_t normalized_qindex = CLIP3(1, MAXQ, normalized_base_q_idx + offset);
 #endif
 #if DEBUG_VAR_BOOST_STATS
@@ -346,8 +346,8 @@ static void cyclic_sb_qp_derivation(PictureControlSet* pcs) {
         int boost = (int)(BOOST_MAX * dev * dev / (100 * 100)); // = /10000
         cr->rate_boost_fac += boost;
     }
-    int delta1 = svt_av1_compute_deltaq(ppcs, ppcs->frm_hdr.quantization_params.base_q_idx, cr->rate_ratio_qdelta);
-    int delta2 = svt_av1_compute_deltaq(
+    int delta1 = svt_av2_compute_deltaq(ppcs, ppcs->frm_hdr.quantization_params.base_q_idx, cr->rate_ratio_qdelta);
+    int delta2 = svt_av2_compute_deltaq(
         ppcs,
         ppcs->frm_hdr.quantization_params.base_q_idx,
         AOMMIN(CR_MAX_RATE_TARGET_RATIO, 0.1 * cr->rate_boost_fac * cr->rate_ratio_qdelta));
@@ -414,7 +414,7 @@ static void generate_b64_me_qindex_map(PictureControlSet* pcs) {
     }
 }
 
-static int svt_av1_get_deltaq_offset(EbBitDepth bit_depth, int qindex,
+static int svt_av2_get_deltaq_offset(EbBitDepth bit_depth, int qindex,
 #if CONFIG_EXTQUANT
                                      int base_y_dc_delta_q,
 #endif
@@ -547,13 +547,13 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
             SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
             double      beta   = ppcs->pa_me_data->tpl_beta[sb_addr];
 #if CONFIG_EXTQUANT
-            int offset = svt_av1_get_deltaq_offset(scs->static_config.encoder_bit_depth,
+            int offset = svt_av2_get_deltaq_offset(scs->static_config.encoder_bit_depth,
                                                    sb_ptr->qindex,
                                                    scs->base_y_dc_delta_q,
                                                    beta,
                                                    ppcs->slice_type == I_SLICE);
 #else
-            int offset = svt_av1_get_deltaq_offset(
+            int offset = svt_av2_get_deltaq_offset(
                 scs->static_config.encoder_bit_depth, sb_ptr->qindex, beta, ppcs->slice_type == I_SLICE);
 #endif
             offset = AOMMIN(offset, 9 * 4 - 1);
@@ -566,7 +566,7 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
             }
 #endif
             // read back SB qindex value, and add TPL boost on top
-            // q_index 0 is lossless, and is currently not supported in SVT-AV1
+            // q_index 0 is lossless, and is currently not supported in SVT-AV2
             sb_ptr->qindex = CLIP3(1, MAXQ, (int16_t)sb_ptr->qindex + (int16_t)offset);
 
             sb_setup_lambda(pcs, sb_ptr);
@@ -575,10 +575,10 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
 }
 
 /******************************************************
- * svt_av1_normalize_sb_delta_q
+ * svt_av2_normalize_sb_delta_q
  * Adjusts superblock delta q to the most optimal res
  ******************************************************/
-void svt_av1_normalize_sb_delta_q(PictureControlSet* pcs) {
+void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs        = pcs->ppcs;
     SequenceControlSet*      scs         = ppcs->scs;
     uint8_t                  delta_q_res = ppcs->frm_hdr.delta_q_params.delta_q_res;
@@ -625,7 +625,7 @@ void svt_av1_normalize_sb_delta_q(PictureControlSet* pcs) {
 }
 
 // Initialize SB qindex values and apply per-SB adjustments (variance boost, TPL, cyclic refresh).
-void svt_av1_rc_init_sb_qindex(PictureControlSet* pcs, SequenceControlSet* scs) {
+void svt_av2_rc_init_sb_qindex(PictureControlSet* pcs, SequenceControlSet* scs) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
     FrameHeader*             frm_hdr = &ppcs->frm_hdr;
 
@@ -638,7 +638,7 @@ void svt_av1_rc_init_sb_qindex(PictureControlSet* pcs, SequenceControlSet* scs) 
     // adjust SB qindex based on variance
     // note: do not enable Variance Boost for CBR rate control mode
     if (scs->static_config.enable_variance_boost && scs->enc_ctx->rc_cfg.mode != AOM_CBR) {
-        svt_av1_variance_adjust_qp(pcs);
+        svt_av2_variance_adjust_qp(pcs);
     }
     // QPM with tpl_la
     if (scs->static_config.aq_mode == 2 && ppcs->tpl_ctrls.enable && ppcs->r0 != 0) {
@@ -650,7 +650,7 @@ void svt_av1_rc_init_sb_qindex(PictureControlSet* pcs, SequenceControlSet* scs) 
 
     if (frm_hdr->delta_q_params.delta_q_present && frm_hdr->delta_q_params.delta_q_res != 1) {
         // adjust delta q res and normalize superblock delta q values to reduce signaling overhead
-        svt_av1_normalize_sb_delta_q(pcs);
+        svt_av2_normalize_sb_delta_q(pcs);
     }
 
     // Derive a QP per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)

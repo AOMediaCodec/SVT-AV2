@@ -88,7 +88,7 @@ static AOM_FORCE_INLINE void vertical_filter_8x1_f8(const int16x8_t* src, int32x
     *res_high = horizontal_add_4d_s32x4(m4567_pairs);
 }
 
-void svt_av1_warp_affine_neon_i8mm(const int32_t* mat, const uint8_t* ref, int width, int height, int stride,
+void svt_av2_warp_affine_neon_i8mm(const int32_t* mat, const uint8_t* ref, int width, int height, int stride,
                                    uint8_t* pred, int p_col, int p_row, int p_width, int p_height, int p_stride,
                                    int subsampling_x, int subsampling_y, ConvolveParams* conv_params, int16_t alpha,
                                    int16_t beta, int16_t gamma, int16_t delta) {

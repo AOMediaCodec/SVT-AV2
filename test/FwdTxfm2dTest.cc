@@ -35,9 +35,9 @@
 #include "util.h"
 #include "TxfmCommon.h"
 
-using svt_av1_test_reference::get_scale_factor;
-using svt_av1_test_reference::reference_txfm_2d;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_reference::get_scale_factor;
+using svt_av2_test_reference::reference_txfm_2d;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 
 using FwdTxfm2dParam = std::tuple<TxSize, TxType, double, int>;

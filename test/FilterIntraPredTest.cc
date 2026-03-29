@@ -15,7 +15,7 @@
  * @file FilterIntraPredTest.cc
  *
  * @brief Unit test for filter intra predictor functions:
- * - svt_av1_filter_intra_predictor_sse4_1
+ * - svt_av2_filter_intra_predictor_sse4_1
  *
  * @author Cidana-Edmond
  *
@@ -28,7 +28,7 @@
 #include "common_utils.h"
 
 using std::tuple;
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 
 namespace {
 
@@ -65,7 +65,7 @@ class FilterIntraPredTest : public ::testing::TestWithParam<PredParams> {
         const uint8_t* above = input_ + MAX_TX_SIZE;
         for (size_t i = 0; i < test_num; i++) {
             prepare_data();
-            svt_av1_filter_intra_predictor_c(
+            svt_av2_filter_intra_predictor_c(
                 pred_ref_, stride, tx_size_, &above[1], left, pred_mode_);
             test_func_(
                 pred_tst_, stride, tx_size_, &above[1], left, pred_mode_);
@@ -130,7 +130,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(
         ::testing::ValuesIn(PRED_MODE_TABLE),
         ::testing::ValuesIn(TX_SIZE_TABLE),
-        ::testing::Values(svt_av1_filter_intra_predictor_sse4_1)));
+        ::testing::Values(svt_av2_filter_intra_predictor_sse4_1)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
@@ -138,7 +138,7 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, FilterIntraPredTest,
     ::testing::Combine(::testing::ValuesIn(PRED_MODE_TABLE),
                        ::testing::ValuesIn(TX_SIZE_TABLE),
-                       ::testing::Values(svt_av1_filter_intra_predictor_neon)));
+                       ::testing::Values(svt_av2_filter_intra_predictor_neon)));
 
 #if HAVE_NEON_I8MM
 INSTANTIATE_TEST_SUITE_P(
@@ -146,7 +146,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(
         ::testing::ValuesIn(PRED_MODE_TABLE),
         ::testing::ValuesIn(TX_SIZE_TABLE),
-        ::testing::Values(svt_av1_filter_intra_predictor_neon_i8mm)));
+        ::testing::Values(svt_av2_filter_intra_predictor_neon_i8mm)));
 #endif  // HAVE_NEON_I8MM
 #endif  // ARCH_AARCH64
 }  // namespace

@@ -26,9 +26,9 @@
 #include <math.h>
 #include <float.h>
 #include "FrameQueue.h"
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 
-namespace svt_av1_e2e_tools {
+namespace svt_av2_e2e_tools {
 static inline bool compare_image(const VideoFrame *recon,
                                  const VideoFrame *ref_frame) {
     if (recon->disp_width != ref_frame->disp_width ||
@@ -362,5 +362,5 @@ class PsnrStatistics {
     int count_;
 };
 
-}  // namespace svt_av1_e2e_tools
+}  // namespace svt_av2_e2e_tools
 #endif  // !_COMPARE_TOOLS_H_

@@ -19,7 +19,7 @@
  *
  ******************************************************************************/
 #include "YuvVideoSource.h"
-using namespace svt_av1_video_source;
+using namespace svt_av2_video_source;
 
 YuvVideoSource::YuvVideoSource(const std::string &file_name,
                                const VideoColorFormat format,

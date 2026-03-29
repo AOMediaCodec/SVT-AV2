@@ -52,7 +52,7 @@ except ImportError:
     exit(1)
 
 # Global Variables
-DEFAULT_PROJECT_NAME: str = "AOMediaCodec/SVT-AV1"
+DEFAULT_PROJECT_NAME: str = "AOMediaCodec/SVT-AV2"
 
 
 # Don't modify past here
@@ -608,8 +608,8 @@ async def run_job(test_name: str):
 
 def extract_proj_name_pipe_id(url: str) -> Tuple[str, int]:
     """Extracts the project name and pipeline id"""
-    # e.g. "https://gitlab.com/AOMediaCodec/SVT-AV1/-/pipelines/744815437"
-    # -> ("AOMediaCodec/SVT-AV1", 744815437)
+    # e.g. "https://gitlab.com/AOMediaCodec/SVT-AV2/-/pipelines/744815437"
+    # -> ("AOMediaCodec/SVT-AV2", 744815437)
     parts = url.split("/-/pipelines/")
     project_name = parts[0]
     if project_name.startswith("https://gitlab.com/"):

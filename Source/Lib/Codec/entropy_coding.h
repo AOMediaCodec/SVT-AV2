@@ -26,7 +26,7 @@
 #include "packetization_process.h"
 #include "md_process.h"
 #include "inter_prediction.h"
-#include "EbSvtAv1Metadata.h"
+#include "EbSvtAv2Metadata.h"
 #include "common_utils.h"
 #ifdef __cplusplus
 extern "C" {
@@ -159,51 +159,51 @@ void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd);
 // Returns a context number for the given MB prediction signal
 // Signal the first reference frame for a compound mode be either
 // GOLDEN/LAST3, or LAST/LAST2.
-int32_t svt_av1_get_pred_context_comp_ref_p(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_comp_ref_p(const MacroBlockD* xd);
 
 // Returns a context number for the given MB prediction signal
 // Signal the first reference frame for a compound mode be LAST,
 // conditioning on that it is known either LAST/LAST2.
-int32_t svt_av1_get_pred_context_comp_ref_p1(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_comp_ref_p1(const MacroBlockD* xd);
 
 // Returns a context number for the given MB prediction signal
 // Signal the first reference frame for a compound mode be GOLDEN,
 // conditioning on that it is known either GOLDEN or LAST3.
-int32_t svt_av1_get_pred_context_comp_ref_p2(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_comp_ref_p2(const MacroBlockD* xd);
 
 // Signal the 2nd reference frame for a compound mode be either
 // ALTREF, or ALTREF2/BWDREF.
-int32_t svt_av1_get_pred_context_comp_bwdref_p(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_comp_bwdref_p(const MacroBlockD* xd);
 
 // Signal the 2nd reference frame for a compound mode be either
 // ALTREF2 or BWDREF.
-int32_t svt_av1_get_pred_context_comp_bwdref_p1(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_comp_bwdref_p1(const MacroBlockD* xd);
 // == Context functions for single ref ==
 //
 // For the bit to signal whether the single reference is a forward reference
 // frame or a backward reference frame.
-int32_t svt_av1_get_pred_context_single_ref_p1(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_single_ref_p1(const MacroBlockD* xd);
 
 // For the bit to signal whether the single reference is ALTREF_FRAME or
 // non-ALTREF backward reference frame, knowing that it shall be either of
 // these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p2(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_single_ref_p2(const MacroBlockD* xd);
 
 // For the bit to signal whether the single reference is LAST3/GOLDEN or
 // LAST2/LAST, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p3(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_single_ref_p3(const MacroBlockD* xd);
 
 // For the bit to signal whether the single reference is LAST2_FRAME or
 // LAST_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p4(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_single_ref_p4(const MacroBlockD* xd);
 
 // For the bit to signal whether the single reference is GOLDEN_FRAME or
 // LAST3_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p5(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_single_ref_p5(const MacroBlockD* xd);
 
 // For the bit to signal whether the single reference is ALTREF2_FRAME or
 // BWDREF_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p6(const MacroBlockD* xd);
+int32_t svt_av2_get_pred_context_single_ref_p6(const MacroBlockD* xd);
 
 /*!\brief Writes a valid metadata object to the AV1 bitstream.
  * \param[in]    bitstream_ptr       AV1 bitstream
@@ -231,11 +231,11 @@ int     svt_aom_get_pred_context_switchable_interp(MvReferenceFrame rf0, MvRefer
                                                    int dir);
 int     svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
                                           PictureParentControlSet* pcs);
-uint8_t svt_av1_get_intra_inter_context(const MacroBlockD* xd);
+uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd);
 void    svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uint8_t* left_ctx);
 uint8_t av1_get_skip_mode_context(const MacroBlockD* xd);
 uint8_t av1_get_skip_context(const MacroBlockD* xd);
-void    svt_av1_reset_loop_restoration(EntropyCodingContext* ctx);
+void    svt_av2_reset_loop_restoration(EntropyCodingContext* ctx);
 
 #if CONFIG_NEW_INTER_MODES
 extern AomCdfProb* av1_get_drl_cdf(FRAME_CONTEXT* ec_ctx, const int16_t mode_ctx, int ref_idx);

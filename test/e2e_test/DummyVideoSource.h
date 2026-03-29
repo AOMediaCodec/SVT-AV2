@@ -25,7 +25,7 @@
 #define _SVT_TEST_DUMMY_VIDEO_SOURCE_H_
 #include "VideoSource.h"
 
-namespace svt_av1_video_source {
+namespace svt_av2_video_source {
 
 #define FRAME_PER_LOOP 300
 
@@ -175,5 +175,5 @@ class DummyVideoSource : public VideoSource {
   protected:
     uint8_t *single_line_pattern[3];
 };
-}  // namespace svt_av1_video_source
+}  // namespace svt_av2_video_source
 #endif  //_SVT_TEST_DUMMY_VIDEO_SOURCE_H_

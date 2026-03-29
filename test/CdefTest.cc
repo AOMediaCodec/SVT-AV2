@@ -36,7 +36,7 @@
 #include "unit_test_utility.h"
 #include "utility.h"
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 using ::testing::make_tuple;
 namespace {
 // The last argument for cdef_dir_param_t refers to the simd level to set
@@ -247,7 +247,7 @@ class CDEFBlockTest : public ::testing::TestWithParam<cdef_dir_param_t> {
 
         prepare_data(0, 1);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             for (dir = 0; dir < 8; dir++) {
@@ -282,7 +282,7 @@ class CDEFBlockTest : public ::testing::TestWithParam<cdef_dir_param_t> {
             }
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             for (dir = 0; dir < 8; dir++) {
@@ -317,12 +317,12 @@ class CDEFBlockTest : public ::testing::TestWithParam<cdef_dir_param_t> {
             }
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -389,7 +389,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_avx2),
-                       ::testing::Values(&svt_av1_cdef_filter_block_sse4_1),
+                       ::testing::Values(&svt_av2_cdef_filter_block_sse4_1),
                        ::testing::Values(BLOCK_4X4, BLOCK_4X8, BLOCK_8X4,
                                          BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
@@ -1095,7 +1095,7 @@ class CDEFSearchOneDualTest
             uint64_t middle_time_seconds, middle_time_useconds;
             uint64_t finish_time_seconds, finish_time_useconds;
 
-            svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+            svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
             for (int k = 0; k < num_loop; k++) {
                 best_mse_ref = svt_search_one_dual_c(lvl_luma_ref,
@@ -1107,7 +1107,7 @@ class CDEFSearchOneDualTest
                                                      end_gi_);
             }
 
-            svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+            svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
             for (int k = 0; k < num_loop; k++) {
                 best_mse_tst = test_func_(lvl_luma_tst,
@@ -1119,15 +1119,15 @@ class CDEFSearchOneDualTest
                                           end_gi_);
             }
 
-            svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+            svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
             if (num_loop > 1) {
-                time_c = svt_av1_compute_overall_elapsed_time_ms(
+                time_c = svt_av2_compute_overall_elapsed_time_ms(
                     start_time_seconds,
                     start_time_useconds,
                     middle_time_seconds,
                     middle_time_useconds);
-                time_o = svt_av1_compute_overall_elapsed_time_ms(
+                time_o = svt_av2_compute_overall_elapsed_time_ms(
                     middle_time_seconds,
                     middle_time_useconds,
                     finish_time_seconds,

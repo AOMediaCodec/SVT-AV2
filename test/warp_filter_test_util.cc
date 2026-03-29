@@ -25,7 +25,7 @@ static const int quant_dist_lookup_table[2][4][2] = {
     {{7, 9}, {5, 11}, {4, 12}, {3, 13}},
 };
 
-int32_t random_warped_param(svt_av1_test_tool::SVTRandom *rnd, int bits) {
+int32_t random_warped_param(svt_av2_test_tool::SVTRandom *rnd, int bits) {
     // 1 in 8 chance of generating zero (arbitrarily chosen)
     if (((rnd->Rand8()) & 7) == 0)
         return 0;
@@ -37,7 +37,7 @@ int32_t random_warped_param(svt_av1_test_tool::SVTRandom *rnd, int bits) {
     return v;
 }
 
-void generate_warped_model(svt_av1_test_tool::SVTRandom *rnd, int32_t *mat,
+void generate_warped_model(svt_av2_test_tool::SVTRandom *rnd, int32_t *mat,
                            int16_t *alpha, int16_t *beta, int16_t *gamma,
                            int16_t *delta, const int is_alpha_zero,
                            const int is_beta_zero, const int is_gamma_zero,
@@ -129,7 +129,7 @@ namespace AV1WarpFilter {
 AV1WarpFilterTest::~AV1WarpFilterTest() {
 }
 void AV1WarpFilterTest::SetUp() {
-    rnd_ = new svt_av1_test_tool::SVTRandom(0, (1 << 8) - 1);
+    rnd_ = new svt_av2_test_tool::SVTRandom(0, (1 << 8) - 1);
 }
 
 void AV1WarpFilterTest::TearDown() {
@@ -193,7 +193,7 @@ void AV1WarpFilterTest::RunSpeedTest(warp_affine_func test_impl) {
     uint64_t start_time_seconds, start_time_useconds;
     uint64_t finish_time_seconds, finish_time_useconds;
 
-    svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+    svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
     for (int i = 0; i < num_loops; ++i)
         test_impl(mat,
@@ -215,9 +215,9 @@ void AV1WarpFilterTest::RunSpeedTest(warp_affine_func test_impl) {
                   gamma,
                   delta);
 
-    svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+    svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
     elapsed_time =
-        svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                 start_time_useconds,
                                                 finish_time_seconds,
                                                 finish_time_useconds);
@@ -306,7 +306,7 @@ void AV1WarpFilterTest::RunCheckOutput(warp_affine_func test_impl) {
                                 conv_params.bck_offset =
                                     quant_dist_lookup_table[ii][jj][1];
                             }
-                            svt_av1_warp_affine_c(mat,
+                            svt_av2_warp_affine_c(mat,
                                                   input,
                                                   w,
                                                   h,
@@ -414,7 +414,7 @@ namespace AV1HighbdWarpFilter {
 AV1HighbdWarpFilterTest::~AV1HighbdWarpFilterTest() {
 }
 void AV1HighbdWarpFilterTest::SetUp() {
-    rnd_ = new svt_av1_test_tool::SVTRandom(0, (1 << 10) - 1);
+    rnd_ = new svt_av2_test_tool::SVTRandom(0, (1 << 10) - 1);
 }
 
 void AV1HighbdWarpFilterTest::TearDown() {
@@ -492,7 +492,7 @@ void AV1HighbdWarpFilterTest::RunSpeedTest(highbd_warp_affine_func test_impl) {
     uint64_t start_time_seconds_ref, start_time_useconds_ref;
     uint64_t finish_time_seconds_ref, finish_time_useconds_ref;
 
-    svt_av1_get_time(&start_time_seconds_tst, &start_time_useconds_tst);
+    svt_av2_get_time(&start_time_seconds_tst, &start_time_useconds_tst);
 
     for (int i = 0; i < num_loops; ++i)
         test_impl(mat,
@@ -517,17 +517,17 @@ void AV1HighbdWarpFilterTest::RunSpeedTest(highbd_warp_affine_func test_impl) {
                   gamma,
                   delta);
 
-    svt_av1_get_time(&finish_time_seconds_tst, &finish_time_useconds_tst);
+    svt_av2_get_time(&finish_time_seconds_tst, &finish_time_useconds_tst);
     elapsed_time_tst =
-        svt_av1_compute_overall_elapsed_time_ms(start_time_seconds_tst,
+        svt_av2_compute_overall_elapsed_time_ms(start_time_seconds_tst,
                                                 start_time_useconds_tst,
                                                 finish_time_seconds_tst,
                                                 finish_time_useconds_tst);
 
-    svt_av1_get_time(&start_time_seconds_ref, &start_time_useconds_ref);
+    svt_av2_get_time(&start_time_seconds_ref, &start_time_useconds_ref);
 
     for (int i = 0; i < num_loops; ++i)
-        svt_av1_highbd_warp_affine_c(mat,
+        svt_av2_highbd_warp_affine_c(mat,
                                      input8b,
                                      input2b,
                                      w,
@@ -549,9 +549,9 @@ void AV1HighbdWarpFilterTest::RunSpeedTest(highbd_warp_affine_func test_impl) {
                                      gamma,
                                      delta);
 
-    svt_av1_get_time(&finish_time_seconds_ref, &finish_time_useconds_ref);
+    svt_av2_get_time(&finish_time_seconds_ref, &finish_time_useconds_ref);
     elapsed_time_ref =
-        svt_av1_compute_overall_elapsed_time_ms(start_time_seconds_ref,
+        svt_av2_compute_overall_elapsed_time_ms(start_time_seconds_ref,
                                                 start_time_useconds_ref,
                                                 finish_time_seconds_ref,
                                                 finish_time_useconds_ref);
@@ -654,7 +654,7 @@ void AV1HighbdWarpFilterTest::RunCheckOutput(
                                     quant_dist_lookup_table[ii][jj][1];
                             }
 
-                            svt_av1_highbd_warp_affine_c(mat,
+                            svt_av2_highbd_warp_affine_c(mat,
                                                          input8b,
                                                          input2b,
                                                          w,

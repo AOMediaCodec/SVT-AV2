@@ -22,7 +22,7 @@
 
 #include "inter_prediction.h"
 
-void svt_av1_highbd_jnt_convolve_2d_copy_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0,
+void svt_av2_highbd_jnt_convolve_2d_copy_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0,
                                               int32_t dst_stride0, int32_t w, int32_t h,
                                               const InterpFilterParams* filter_params_x,
                                               const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
@@ -187,7 +187,7 @@ void svt_av1_highbd_jnt_convolve_2d_copy_avx2(const uint16_t* src, int32_t src_s
             }
         }
     } else {
-        svt_av1_highbd_jnt_convolve_2d_c(src,
+        svt_av2_highbd_jnt_convolve_2d_c(src,
                                          src_stride,
                                          dst0,
                                          dst_stride0,
@@ -202,7 +202,7 @@ void svt_av1_highbd_jnt_convolve_2d_copy_avx2(const uint16_t* src, int32_t src_s
     }
 }
 
-void svt_av1_highbd_jnt_convolve_2d_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
+void svt_av2_highbd_jnt_convolve_2d_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
                                          int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                          const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                          const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
@@ -404,7 +404,7 @@ void svt_av1_highbd_jnt_convolve_2d_avx2(const uint16_t* src, int32_t src_stride
         }
     }
     if (j < w) {
-        svt_av1_highbd_jnt_convolve_2d_c(src + src_stride * j,
+        svt_av2_highbd_jnt_convolve_2d_c(src + src_stride * j,
                                          src_stride,
                                          dst0 + dst_stride0 * j,
                                          dst_stride0,
@@ -419,7 +419,7 @@ void svt_av1_highbd_jnt_convolve_2d_avx2(const uint16_t* src, int32_t src_stride
     }
 }
 
-void svt_av1_highbd_jnt_convolve_x_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
+void svt_av2_highbd_jnt_convolve_x_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
                                         int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                         const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                         const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
@@ -564,7 +564,7 @@ void svt_av1_highbd_jnt_convolve_x_avx2(const uint16_t* src, int32_t src_stride,
         }
     }
     if (j < w) {
-        svt_av1_highbd_jnt_convolve_x_c(src + src_stride * j,
+        svt_av2_highbd_jnt_convolve_x_c(src + src_stride * j,
                                         src_stride,
                                         dst0 + dst_stride0 * j,
                                         dst_stride0,
@@ -579,7 +579,7 @@ void svt_av1_highbd_jnt_convolve_x_avx2(const uint16_t* src, int32_t src_stride,
     }
 }
 
-void svt_av1_highbd_jnt_convolve_y_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
+void svt_av2_highbd_jnt_convolve_y_avx2(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
                                         int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                         const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                         const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
@@ -758,7 +758,7 @@ void svt_av1_highbd_jnt_convolve_y_avx2(const uint16_t* src, int32_t src_stride,
         }
     }
     if (j < w) {
-        svt_av1_highbd_jnt_convolve_y_c(src + src_stride * j,
+        svt_av2_highbd_jnt_convolve_y_c(src + src_stride * j,
                                         src_stride,
                                         dst0 + dst_stride0 * j,
                                         dst_stride0,

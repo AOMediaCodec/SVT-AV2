@@ -82,7 +82,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
     }
 
     int frm_corners[2 * MAX_CORNERS];
-    int num_frm_corners = svt_av1_fast_corner_detect(input_detection->y_buffer,
+    int num_frm_corners = svt_av2_fast_corner_detect(input_detection->y_buffer,
                                                      input_detection->width,
                                                      input_detection->height,
                                                      input_detection->y_stride,
@@ -202,7 +202,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, EbPictureBuf
         int num_frm_corners = 0;
         // If generating the correspondences from corners, search for the current frame's corners outside the loop over all ref pics
         if (pcs->gm_ctrls.correspondence_method == CORNERS) {
-            num_frm_corners = svt_av1_fast_corner_detect(input_detection->y_buffer,
+            num_frm_corners = svt_av2_fast_corner_detect(input_detection->y_buffer,
                                                          input_detection->width,
                                                          input_detection->height,
                                                          input_detection->y_stride,
@@ -388,14 +388,14 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                 continue;
             }
             WarpedMotionParams tmp_wm_params;
-            svt_av1_convert_model_to_params(params_by_motion[i].params, &tmp_wm_params);
+            svt_av2_convert_model_to_params(params_by_motion[i].params, &tmp_wm_params);
 
             //upscale the param before doing refinement
             svt_aom_upscale_wm_params(&tmp_wm_params, sf);
             if (tmp_wm_params.wmtype != IDENTITY) {
                 const int params_cost = svt_aom_gm_get_params_cost(&tmp_wm_params, ref_params, allow_high_precision_mv);
 
-                const int64_t warp_error = svt_av1_refine_integerized_param(&pcs->gm_ctrls,
+                const int64_t warp_error = svt_av2_refine_integerized_param(&pcs->gm_ctrls,
                                                                             &tmp_wm_params,
                                                                             tmp_wm_params.wmtype,
                                                                             ref_buffer,
@@ -414,7 +414,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                 if (warp_error < best_warp_error) {
                     best_warp_error = warp_error;
                     // Save the wm_params modified by
-                    // svt_av1_refine_integerized_param() rather than motion index to
+                    // svt_av2_refine_integerized_param() rather than motion index to
                     // avoid rerunning refine() below.
                     svt_memcpy(&global_motion, &tmp_wm_params, sizeof(WarpedMotionParams));
                 }
@@ -431,7 +431,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
 
         // If the best error advantage found doesn't meet the threshold for
         // this motion type, revert to IDENTITY.
-        if (!svt_av1_is_enough_erroradvantage(
+        if (!svt_av2_is_enough_erroradvantage(
                 (double)best_warp_error / ref_sad_error,
                 svt_aom_gm_get_params_cost(&global_motion, ref_params, allow_high_precision_mv),
                 GM_ERRORADV_TR_0)) {

@@ -24,7 +24,7 @@
 #include "pic_analysis_results.h"
 #include "pd_results.h"
 #include "reference_object.h"
-#include "EbSvtAv1ErrorCodes.h"
+#include "EbSvtAv2ErrorCodes.h"
 #include "temporal_filtering.h"
 #include "object.h"
 #include "utility.h"
@@ -96,7 +96,7 @@ static INLINE int get_relative_dist(const OrderHintInfo* oh, int a, int b) {
     return diff;
 }
 
-void svt_av1_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
+void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
     FrameHeader*               frm_hdr         = &pcs->frm_hdr;
     const OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
     SkipModeInfo* const        skip_mode_info  = &frm_hdr->skip_mode_params;
@@ -1125,7 +1125,7 @@ static void set_key_frame_rps(PictureParentControlSet* pcs, PictureDecisionConte
 
 // returns the distance to the nearest S-Frame, and dist_to_next_s will be filled if current is an S-Frame
 // dist_to_next_s is for there being more than one S-Frame inserted within one miniGOP size
-static int32_t get_dist_to_s(SvtAv1SFramePositions const* sframe_posi, uint64_t picture_num, int32_t* dist_to_next_s) {
+static int32_t get_dist_to_s(SvtAv2SFramePositions const* sframe_posi, uint64_t picture_num, int32_t* dist_to_next_s) {
     *dist_to_next_s = -1;
     for (uint32_t i = 0; i < sframe_posi->sframe_num; i++) {
         if (sframe_posi->sframe_posis[i] >= picture_num) {
@@ -1140,7 +1140,7 @@ static int32_t get_dist_to_s(SvtAv1SFramePositions const* sframe_posi, uint64_t 
     return -1; // all s-frame spots are expired
 }
 
-static uint8_t get_sframe_qp(SvtAv1SFramePositions const* sframe_posi, uint64_t picture_num) {
+static uint8_t get_sframe_qp(SvtAv2SFramePositions const* sframe_posi, uint64_t picture_num) {
     if (sframe_posi->sframe_qps == NULL) {
         return 0;
     }
@@ -1156,7 +1156,7 @@ static uint8_t get_sframe_qp(SvtAv1SFramePositions const* sframe_posi, uint64_t 
     return 0; // not find the picture
 }
 
-static int8_t get_sframe_qp_offset(SvtAv1SFramePositions const* sframe_posi, uint64_t picture_num) {
+static int8_t get_sframe_qp_offset(SvtAv2SFramePositions const* sframe_posi, uint64_t picture_num) {
     if (sframe_posi->sframe_qp_offsets == NULL) {
         return 0;
     }
@@ -1626,7 +1626,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         prune_refs(av1_rps, pcs->ref_list0_count, pcs->ref_list1_count);
         set_frame_display_params(pcs, ctx, mg_idx);
     } else if (scs->static_config.pred_structure == LOW_DELAY &&
-               scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF) {
+               scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
         uint8_t lay0_toggle = ctx->lay0_toggle;
         uint8_t lay1_toggle = ctx->lay1_toggle; // lay1 toggle is for all non-base pics in LD
 
@@ -1713,7 +1713,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         //frm_hdr->show_frame = true;
         //pcs->has_show_existing = false;
     } else if (scs->static_config.pred_structure == LOW_DELAY &&
-               scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR) {
+               scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR) {
         assert(!pcs->is_overlay && "overlays not supported in LD");
         uint8_t lay0_toggle = ctx->lay0_toggle;
         uint8_t lay1_toggle = ctx->lay1_toggle;
@@ -4125,19 +4125,19 @@ static void set_layer_depth(PictureParentControlSet* ppcs) {
 static void set_frame_update_type(PictureParentControlSet* ppcs) {
     SequenceControlSet* scs = ppcs->scs;
     if (ppcs->frm_hdr.frame_type == KEY_FRAME) {
-        ppcs->update_type = SVT_AV1_KF_UPDATE;
+        ppcs->update_type = SVT_AV2_KF_UPDATE;
     } else if (scs->max_temporal_layers > 0 && ppcs->pred_structure != LOW_DELAY) {
         if (ppcs->temporal_layer_index == 0) {
-            ppcs->update_type = SVT_AV1_ARF_UPDATE;
+            ppcs->update_type = SVT_AV2_ARF_UPDATE;
         } else if (ppcs->temporal_layer_index == ppcs->hierarchical_levels) {
-            ppcs->update_type = SVT_AV1_LF_UPDATE;
+            ppcs->update_type = SVT_AV2_LF_UPDATE;
         } else {
-            ppcs->update_type = SVT_AV1_INTNL_ARF_UPDATE;
+            ppcs->update_type = SVT_AV2_INTNL_ARF_UPDATE;
         }
     } else if (ppcs->pred_structure == LOW_DELAY && (ppcs->frame_offset % MAX_GF_INTERVAL) == 0) {
-        ppcs->update_type = SVT_AV1_GF_UPDATE;
+        ppcs->update_type = SVT_AV2_GF_UPDATE;
     } else {
-        ppcs->update_type = SVT_AV1_LF_UPDATE;
+        ppcs->update_type = SVT_AV2_LF_UPDATE;
     }
 }
 
@@ -4491,7 +4491,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     assert(pcs->ref_list1_count_try <= pcs->ref_list1_count);
 
     // Setup the skip mode syntax, see: spec 5.9.22 - Skip mode params syntax
-    svt_av1_setup_skip_mode_allowed(pcs);
+    svt_av2_setup_skip_mode_allowed(pcs);
     frm_hdr->skip_mode_params.skip_mode_flag = frm_hdr->skip_mode_params.skip_mode_allowed;
 
     //set the ref frame types used for this picture,
@@ -4957,20 +4957,20 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
             }
             // If an #IntraPeriodLength has passed since the last Intra, then introduce a CRA or IDR based on Intra Refresh type
             else if (scs->static_config.intra_period_length != -1) {
-                pcs->cra_flag = (scs->static_config.intra_refresh_type != SVT_AV1_FWDKF_REFRESH) ? pcs->cra_flag
+                pcs->cra_flag = (scs->static_config.intra_refresh_type != SVT_AV2_FWDKF_REFRESH) ? pcs->cra_flag
                     : ((enc_ctx->intra_period_position == (uint32_t)scs->static_config.intra_period_length) ||
                        (pcs->scene_change_flag == true))
                     ? true
                     : pcs->cra_flag;
 
-                pcs->idr_flag = (scs->static_config.intra_refresh_type != SVT_AV1_KF_REFRESH) ? pcs->idr_flag
+                pcs->idr_flag = (scs->static_config.intra_refresh_type != SVT_AV2_KF_REFRESH) ? pcs->idr_flag
                     : enc_ctx->intra_period_position == (uint32_t)scs->static_config.intra_period_length
                     ?
 
                     true
                     : pcs->idr_flag;
             }
-            pcs->idr_flag = (scs->static_config.intra_refresh_type != SVT_AV1_KF_REFRESH)            ? pcs->idr_flag
+            pcs->idr_flag = (scs->static_config.intra_refresh_type != SVT_AV2_KF_REFRESH)            ? pcs->idr_flag
                 : (pcs->scene_change_flag == true || pcs->input_ptr->pic_type == EB_AV1_KEY_PICTURE) ? true
                                                                                                      : pcs->idr_flag;
             if (!allintra && pcs->picture_number > 0 && scs->static_config.sframe_posi.sframe_posis &&

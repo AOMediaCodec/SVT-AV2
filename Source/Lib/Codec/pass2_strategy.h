@@ -28,12 +28,12 @@ typedef struct {
     double     gf_group_inactive_zone_rows;
 } GF_GROUP_STATS;
 
-void svt_av1_init_second_pass(struct SequenceControlSet* scs);
-void svt_av1_init_single_pass_lap(struct SequenceControlSet* scs);
-void svt_av1_new_framerate(struct SequenceControlSet* scs, double framerate);
+void svt_av2_init_second_pass(struct SequenceControlSet* scs);
+void svt_av2_init_single_pass_lap(struct SequenceControlSet* scs);
+void svt_av2_new_framerate(struct SequenceControlSet* scs, double framerate);
 void svt_aom_process_rc_stat(struct PictureParentControlSet* ppcs);
-void svt_av1_twopass_postencode_update(struct PictureParentControlSet* ppcs);
-void svt_av1_twopass_postencode_update_gop_const(struct PictureParentControlSet* ppcs);
+void svt_av2_twopass_postencode_update(struct PictureParentControlSet* ppcs);
+void svt_av2_twopass_postencode_update_gop_const(struct PictureParentControlSet* ppcs);
 void svt_aom_set_rc_param(struct SequenceControlSet* scs);
 
 #ifdef __cplusplus

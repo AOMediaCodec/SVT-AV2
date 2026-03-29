@@ -140,20 +140,20 @@ void speed_buffer_control(ResourceCoordinationContext* context_ptr, PictureParen
     svt_block_on_mutex(scs->enc_ctx->sc_buffer_mutex);
 
     if (scs->enc_ctx->sc_frame_in == 0) {
-        svt_av1_get_time(&context_ptr->first_in_pic_arrived_time_seconds,
+        svt_av2_get_time(&context_ptr->first_in_pic_arrived_time_seconds,
                          &context_ptr->first_in_pic_arrived_timeu_seconds);
     } else if (scs->enc_ctx->sc_frame_in == SC_FRAMES_TO_IGNORE) {
         context_ptr->start_flag = true;
     }
     // Compute duration since the start of the encode and since the previous checkpoint
-    svt_av1_get_time(&curs_time_seconds, &curs_time_useconds);
+    svt_av2_get_time(&curs_time_seconds, &curs_time_useconds);
 
-    overall_duration = svt_av1_compute_overall_elapsed_time_ms(context_ptr->first_in_pic_arrived_time_seconds,
+    overall_duration = svt_av2_compute_overall_elapsed_time_ms(context_ptr->first_in_pic_arrived_time_seconds,
                                                                context_ptr->first_in_pic_arrived_timeu_seconds,
                                                                curs_time_seconds,
                                                                curs_time_useconds);
 
-    inst_duration = svt_av1_compute_overall_elapsed_time_ms(
+    inst_duration = svt_av2_compute_overall_elapsed_time_ms(
         context_ptr->prevs_time_seconds, context_ptr->prevs_timeu_seconds, curs_time_seconds, curs_time_useconds);
 
     input_frames_count      = (int64_t)overall_duration * (60 >> 16) / 1000;
@@ -326,7 +326,7 @@ static uint8_t get_delta_q_res(uint8_t qp, bool enable_variance_boost) {
 #if CONFIG_NEW_INTER_MODES
 static void assign_avm_parameters(PictureParentControlSet* pcs) {
     FrameHeader*              frm_hdr    = &pcs->frm_hdr;
-    EbSvtAv1EncConfiguration* config_ptr = &pcs->scs->static_config;
+    EbSvtAv2EncConfiguration* config_ptr = &pcs->scs->static_config;
 
     if (config_ptr->max_drl_refmvs == 0) {
         // TODO(any): Implement an auto mode that potentially adapts the parameter
@@ -414,7 +414,7 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
         pcs->fb_of_context_type[i] = 0;
     }
     frm_hdr->primary_ref_frame = PRIMARY_REF_NONE;
-    if (pcs->scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR &&
+    if (pcs->scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
         pcs->scs->static_config.intra_period_length != -1) {
         pcs->frame_offset = pcs->picture_number % (pcs->scs->static_config.intra_period_length + 1);
     } else {
@@ -491,7 +491,7 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
 **** sample application to the library buffers
 ************************************************/
 static EbErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* dst, uint8_t* src) {
-    EbSvtAv1EncConfiguration* config       = &scs->static_config;
+    EbSvtAv2EncConfiguration* config       = &scs->static_config;
     EbErrorType               return_error = EB_ErrorNone;
 
     EbPictureBufferDesc* dst_picture_ptr = (EbPictureBufferDesc*)dst;
@@ -622,12 +622,12 @@ void svt_aom_setup_two_pass(SequenceControlSet* scs) {
             scs->twopass.stats_in                          = scs->twopass.stats_buf_ctx->stats_in_start;
             scs->twopass.stats_buf_ctx->stats_in_end_write = &scs->twopass.stats_buf_ctx->stats_in_start[packets - 1];
             scs->twopass.stats_buf_ctx->stats_in_end       = &scs->twopass.stats_buf_ctx->stats_in_start[packets - 1];
-            svt_av1_init_second_pass(scs);
+            svt_av2_init_second_pass(scs);
             //less than 200 frames or gop_constraint_rc, used in VBR and set in multipass encode
             scs->is_short_clip = scs->twopass.stats_buf_ctx->total_stats->count < 200 ? 1 : scs->is_short_clip;
         }
     } else if (scs->lap_rc) {
-        svt_av1_init_single_pass_lap(scs);
+        svt_av2_init_single_pass_lap(scs);
     } else if (scs->static_config.pass == ENC_FIRST_PASS) {
         svt_aom_set_rc_param(scs);
     }
@@ -649,7 +649,7 @@ static void retrieve_resize_event(SequenceControlSet* scs, uint64_t pic_num, boo
     if (scs->static_config.resize_mode != RESIZE_RANDOM_ACCESS) {
         return;
     }
-    const SvtAv1FrameScaleEvts* events = &scs->static_config.frame_scale_evts;
+    const SvtAv2FrameScaleEvts* events = &scs->static_config.frame_scale_evts;
     for (uint32_t i = 0; i < events->evt_num; i++) {
         if (!events->start_frame_nums || pic_num != events->start_frame_nums[i]) {
             continue;
@@ -688,7 +688,7 @@ bool buffer_update_needed(EbBufferHeaderType* input_buffer, struct SequenceContr
 static EbErrorType svt_overlay_buffer_header_update(EbBufferHeaderType* input_buffer, SequenceControlSet* scs,
                                                     bool noy8b) {
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv1EncConfiguration*   config   = &scs->static_config;
+    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -770,9 +770,9 @@ static void update_input_pic_def(ResourceCoordinationContext* ctx, EbBufferHeade
     while (node) {
         if (node->node_type == RES_CHANGE_EVENT) {
             if (input_ptr->pic_type == EB_AV1_KEY_PICTURE) {
-                svt_aom_assert_err(node->size == sizeof(SvtAv1InputPicDef) && node->data,
+                svt_aom_assert_err(node->size == sizeof(SvtAv2InputPicDef) && node->data,
                                    "invalid private data of type RES_CHANGE_EVENT");
-                SvtAv1InputPicDef* input_pic_def = (SvtAv1InputPicDef*)node->data;
+                SvtAv2InputPicDef* input_pic_def = (SvtAv2InputPicDef*)node->data;
                 // Check if a resolution change occurred
                 scs->max_input_luma_width  = input_pic_def->input_luma_width;
                 scs->max_input_luma_height = input_pic_def->input_luma_height;
@@ -792,9 +792,9 @@ static void update_rate_info(ResourceCoordinationContext* ctx, EbBufferHeaderTyp
     EbPrivDataNode* node = (EbPrivDataNode*)input_ptr->p_app_private;
     while (node) {
         if (node->node_type == RATE_CHANGE_EVENT) {
-            svt_aom_assert_err(node->size == sizeof(SvtAv1RateInfo) && node->data,
+            svt_aom_assert_err(node->size == sizeof(SvtAv2RateInfo) && node->data,
                                "invalid private data of type RATE_CHANGE_EVENT");
-            SvtAv1RateInfo* input_pic_def = (SvtAv1RateInfo*)node->data;
+            SvtAv2RateInfo* input_pic_def = (SvtAv2RateInfo*)node->data;
             if (input_pic_def->seq_qp != 0) {
                 scs->static_config.qp = input_pic_def->seq_qp;
             }
@@ -813,9 +813,9 @@ static void update_frame_rate_info(ResourceCoordinationContext* ctx, EbBufferHea
     EbPrivDataNode* node = (EbPrivDataNode*)input_ptr->p_app_private;
     while (node) {
         if (node->node_type == FRAME_RATE_CHANGE_EVENT) {
-            svt_aom_assert_err(node->size == sizeof(SvtAv1FrameRateInfo) && node->data,
+            svt_aom_assert_err(node->size == sizeof(SvtAv2FrameRateInfo) && node->data,
                                "invalid private data of type FRAME_RATE_CHANGE_EVENT");
-            SvtAv1FrameRateInfo* input_pic_def        = (SvtAv1FrameRateInfo*)node->data;
+            SvtAv2FrameRateInfo* input_pic_def        = (SvtAv2FrameRateInfo*)node->data;
             scs->static_config.frame_rate_numerator   = input_pic_def->frame_rate_numerator;
             scs->static_config.frame_rate_denominator = input_pic_def->frame_rate_denominator;
             scs->frame_rate                           = (double)scs->static_config.frame_rate_numerator /
@@ -839,13 +839,13 @@ static void update_frame_event(PictureParentControlSet* pcs, uint64_t pic_num) {
             // set reset flag of rate control
             pcs->rc_reset_flag = true;
         } else if (node->node_type == ROI_MAP_EVENT) {
-            svt_aom_assert_err(node->size == sizeof(SvtAv1RoiMapEvt*) && node->data,
+            svt_aom_assert_err(node->size == sizeof(SvtAv2RoiMapEvt*) && node->data,
                                "invalid private data of type ROI_MAP_EVENT");
-            scs->enc_ctx->roi_map_evt = (SvtAv1RoiMapEvt*)node->data;
+            scs->enc_ctx->roi_map_evt = (SvtAv2RoiMapEvt*)node->data;
         } else if (node->node_type == COMPUTE_QUALITY_EVENT) {
-            svt_aom_assert_err(node->size == sizeof(SvtAv1ComputeQualityInfo) && node->data,
+            svt_aom_assert_err(node->size == sizeof(SvtAv2ComputeQualityInfo) && node->data,
                                "invalid private data of type COMPUTE_QUALITY_EVENT");
-            SvtAv1ComputeQualityInfo* quality_info = (SvtAv1ComputeQualityInfo*)node->data;
+            SvtAv2ComputeQualityInfo* quality_info = (SvtAv2ComputeQualityInfo*)node->data;
             pcs->compute_psnr                      = pcs->compute_psnr || quality_info->compute_psnr;
             pcs->compute_ssim                      = pcs->compute_ssim || quality_info->compute_ssim;
         }
@@ -1003,7 +1003,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             sb_geom_init(scs, scs->max_input_luma_width, scs->max_input_luma_height, &scs->sb_geom);
 
             // sf_identity
-            svt_av1_setup_scale_factors_for_frame(&scs->sf_identity,
+            svt_av2_setup_scale_factors_for_frame(&scs->sf_identity,
                                                   scs->max_input_luma_width,
                                                   scs->max_input_luma_height,
                                                   scs->max_input_luma_width,
@@ -1144,7 +1144,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             }
             pcs->superres_total_recode_loop = 0;
             pcs->superres_recode_loop       = 0;
-            svt_av1_get_time(&pcs->start_time_seconds, &pcs->start_time_u_seconds);
+            svt_av2_get_time(&pcs->start_time_seconds, &pcs->start_time_u_seconds);
             pcs->seq_param_changed = (context_ptr->seq_param_change) ? true : false;
             // set the scs wrapper to be released after the picture is done
             pcs->scs_wrapper = context_ptr->scs_active;

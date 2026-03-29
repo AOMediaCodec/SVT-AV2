@@ -33,10 +33,10 @@ set(all_files
     PerformanceCollect.h
     RefDecoder.cc
     RefDecoder.h
-    SvtAv1E2EFramework.cc
-    SvtAv1E2EFramework.h
-    SvtAv1E2EParamsTest.cc
-    SvtAv1E2ETest.cc
+    SvtAv2E2EFramework.cc
+    SvtAv2E2EFramework.h
+    SvtAv2E2EParamsTest.cc
+    SvtAv2E2ETest.cc
     VideoFrame.h
     VideoSource.cc
     VideoSource.h
@@ -96,7 +96,7 @@ foreach(test_index RANGE ${max_file_index})
         testdata_${test_file}
         COMMAND
             ${CMAKE_COMMAND} -DSVT_AV2_E2E_ROOT="${SVT_AV2_E2E_ROOT}"
-            -DSVT_AV1_TEST_FILE="${test_file}"
+            -DSVT_AV2_TEST_FILE="${test_file}"
             -DAVT_AV1_TEST_CHECKSUM="${test_file_checksum}" -P
             "${SVT_AV2_E2E_ROOT}/test_data_download_worker.cmake")
     add_dependencies(TestVectors testdata_${test_file})

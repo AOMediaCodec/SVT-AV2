@@ -14,8 +14,8 @@
  * @file intrapred_dr_test.cc
  *
  * @brief Unit test for intra directional prediction :
- * - svt_av1_highbd_dr_prediction_z{1, 2, 3}_avx2
- * - svt_av1_dr_prediction_z{1, 2, 3}_avx2
+ * - svt_av2_highbd_dr_prediction_z{1, 2, 3}_avx2
+ * - svt_av2_dr_prediction_z{1, 2, 3}_avx2
  *
  * @author Cidana-Wenyao
  *
@@ -29,7 +29,7 @@
 #include "util.h"
 
 namespace {
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 // copied from EbIntraPrediction.c
 const uint16_t dr_intra_derivative[90] = {
@@ -124,8 +124,8 @@ using Z3_LbdPredParam = std::tuple<Z3_LBD, int>;
 
 /**
  * @brief Unit test for intra directional prediction:
- * - svt_av1_highbd_dr_prediction_z{1, 2, 3}_avx2
- * - svt_av1_dr_prediction_z{1, 2, 3}_avx2
+ * - svt_av2_highbd_dr_prediction_z{1, 2, 3}_avx2
+ * - svt_av2_dr_prediction_z{1, 2, 3}_avx2
  *
  * Test strategy:
  * Verify this assembly code by comparing with reference c implementation.
@@ -278,7 +278,7 @@ class LowbdZ1PredTest : public DrPredTest<uint8_t, Z1_LBD>,
     LowbdZ1PredTest() {
         start_angle_ = z1_start_angle;
         stop_angle_ = start_angle_ + 90;
-        ref_func_ = svt_av1_dr_prediction_z1_c;
+        ref_func_ = svt_av2_dr_prediction_z1_c;
         tst_func_ = TEST_GET_PARAM(0);
         enable_upsample_ = TEST_GET_PARAM(1);
         bd_ = 8;
@@ -316,14 +316,14 @@ TEST_P(LowbdZ1PredTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, LowbdZ1PredTest,
-    ::testing::Combine(::testing::Values(svt_av1_dr_prediction_z1_avx2),
+    ::testing::Combine(::testing::Values(svt_av2_dr_prediction_z1_avx2),
                        ::testing::Values(0, 1)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, LowbdZ1PredTest,
-    ::testing::Combine(::testing::Values(svt_av1_dr_prediction_z1_neon),
+    ::testing::Combine(::testing::Values(svt_av2_dr_prediction_z1_neon),
                        ::testing::Values(0, 1)));
 #endif  // ARCH_AARCH64
 
@@ -333,7 +333,7 @@ class LowbdZ2PredTest : public DrPredTest<uint8_t, Z2_LBD>,
     LowbdZ2PredTest() {
         start_angle_ = z2_start_angle;
         stop_angle_ = start_angle_ + 90;
-        ref_func_ = svt_av1_dr_prediction_z2_c;
+        ref_func_ = svt_av2_dr_prediction_z2_c;
         tst_func_ = TEST_GET_PARAM(0);
         enable_upsample_ = TEST_GET_PARAM(1);
         bd_ = 8;
@@ -373,7 +373,7 @@ TEST_P(LowbdZ2PredTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, LowbdZ2PredTest,
-    ::testing::Combine(::testing::Values(svt_av1_dr_prediction_z2_avx2),
+    ::testing::Combine(::testing::Values(svt_av2_dr_prediction_z2_avx2),
                        ::testing::Values(0, 1)));
 
 #endif  // ARCH_X86_64
@@ -381,7 +381,7 @@ INSTANTIATE_TEST_SUITE_P(
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, LowbdZ2PredTest,
-    ::testing::Combine(::testing::Values(svt_av1_dr_prediction_z2_neon),
+    ::testing::Combine(::testing::Values(svt_av2_dr_prediction_z2_neon),
                        ::testing::Values(0, 1)));
 #endif  // ARCH_AARCH64
 
@@ -391,7 +391,7 @@ class LowbdZ3PredTest : public DrPredTest<uint8_t, Z3_LBD>,
     LowbdZ3PredTest() {
         start_angle_ = z3_start_angle;
         stop_angle_ = start_angle_ + 90;
-        ref_func_ = svt_av1_dr_prediction_z3_c;
+        ref_func_ = svt_av2_dr_prediction_z3_c;
         tst_func_ = TEST_GET_PARAM(0);
         enable_upsample_ = TEST_GET_PARAM(1);
         bd_ = 8;
@@ -429,14 +429,14 @@ TEST_P(LowbdZ3PredTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, LowbdZ3PredTest,
-    ::testing::Combine(::testing::Values(svt_av1_dr_prediction_z3_avx2),
+    ::testing::Combine(::testing::Values(svt_av2_dr_prediction_z3_avx2),
                        ::testing::Values(0, 1)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, LowbdZ3PredTest,
-    ::testing::Combine(::testing::Values(svt_av1_dr_prediction_z3_neon),
+    ::testing::Combine(::testing::Values(svt_av2_dr_prediction_z3_neon),
                        ::testing::Values(0, 1)));
 #endif  // ARCH_AARCH64
 
@@ -448,7 +448,7 @@ class HighbdZ1PredTest : public DrPredTest<uint16_t, Z1_HBD>,
     HighbdZ1PredTest() {
         start_angle_ = z1_start_angle;
         stop_angle_ = start_angle_ + 90;
-        ref_func_ = svt_av1_highbd_dr_prediction_z1_c;
+        ref_func_ = svt_av2_highbd_dr_prediction_z1_c;
         tst_func_ = GetParam();
         bd_ = 10;
 
@@ -487,13 +487,13 @@ TEST_P(HighbdZ1PredTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, HighbdZ1PredTest,
-    ::testing::Values(svt_av1_highbd_dr_prediction_z1_avx2));
+    ::testing::Values(svt_av2_highbd_dr_prediction_z1_avx2));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, HighbdZ1PredTest,
-    ::testing::Values(svt_av1_highbd_dr_prediction_z1_neon));
+    ::testing::Values(svt_av2_highbd_dr_prediction_z1_neon));
 #endif  // ARCH_AARCH64
 
 class HighbdZ2PredTest : public DrPredTest<uint16_t, Z2_HBD>,
@@ -502,7 +502,7 @@ class HighbdZ2PredTest : public DrPredTest<uint16_t, Z2_HBD>,
     HighbdZ2PredTest() {
         start_angle_ = z2_start_angle;
         stop_angle_ = start_angle_ + 90;
-        ref_func_ = svt_av1_highbd_dr_prediction_z2_c;
+        ref_func_ = svt_av2_highbd_dr_prediction_z2_c;
         tst_func_ = GetParam();
         bd_ = 10;
 
@@ -543,13 +543,13 @@ TEST_P(HighbdZ2PredTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, HighbdZ2PredTest,
-    ::testing::Values(svt_av1_highbd_dr_prediction_z2_avx2));
+    ::testing::Values(svt_av2_highbd_dr_prediction_z2_avx2));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, HighbdZ2PredTest,
-    ::testing::Values(svt_av1_highbd_dr_prediction_z2_neon));
+    ::testing::Values(svt_av2_highbd_dr_prediction_z2_neon));
 #endif  // ARCH_AARCH64
 
 class HighbdZ3PredTest : public DrPredTest<uint16_t, Z3_HBD>,
@@ -558,7 +558,7 @@ class HighbdZ3PredTest : public DrPredTest<uint16_t, Z3_HBD>,
     HighbdZ3PredTest() {
         start_angle_ = z3_start_angle;
         stop_angle_ = start_angle_ + 90;
-        ref_func_ = svt_av1_highbd_dr_prediction_z3_c;
+        ref_func_ = svt_av2_highbd_dr_prediction_z3_c;
         tst_func_ = GetParam();
         bd_ = 10;
 
@@ -597,13 +597,13 @@ TEST_P(HighbdZ3PredTest, MatchTest) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, HighbdZ3PredTest,
-    ::testing::Values(svt_av1_highbd_dr_prediction_z3_avx2));
+    ::testing::Values(svt_av2_highbd_dr_prediction_z3_avx2));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, HighbdZ3PredTest,
-    ::testing::Values(svt_av1_highbd_dr_prediction_z3_neon));
+    ::testing::Values(svt_av2_highbd_dr_prediction_z3_neon));
 #endif  // ARCH_AARCH64
 
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH

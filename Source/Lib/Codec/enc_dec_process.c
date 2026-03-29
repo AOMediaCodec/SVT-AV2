@@ -18,7 +18,7 @@
 #include "enc_dec_tasks.h"
 #include "enc_dec_results.h"
 #include "coding_loop.h"
-#include "EbSvtAv1ErrorCodes.h"
+#include "EbSvtAv2ErrorCodes.h"
 #include "utility.h"
 //To fix warning C4013: 'svt_convert_16bit_to_8bit' undefined; assuming extern returning int
 #include "common_dsp_rtcd.h"
@@ -69,7 +69,7 @@ static void enc_dec_context_dctor(EbPtr p) {
 EbErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
                                          int tasks_index) {
     SequenceControlSet*             scs                      = enc_handle_ptr->scs_instance->scs;
-    const EbSvtAv1EncConfiguration* static_config            = &scs->static_config;
+    const EbSvtAv2EncConfiguration* static_config            = &scs->static_config;
     EbColorFormat                   color_format             = static_config->encoder_color_format;
     int8_t                          enable_hbd_mode_decision = scs->enable_hbd_mode_decision;
 
@@ -340,7 +340,7 @@ static bool assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmen
 }
 
 #if CONFIG_ENABLE_FILM_GRAIN
-static void svt_av1_add_film_grain(EbPictureBufferDesc* src, EbPictureBufferDesc* dst, AomFilmGrain* film_grain_ptr) {
+static void svt_av2_add_film_grain(EbPictureBufferDesc* src, EbPictureBufferDesc* dst, AomFilmGrain* film_grain_ptr) {
     uint8_t *luma, *cb, *cr;
     int32_t  height, width, luma_stride, chroma_stride;
     int32_t  use_high_bit_depth = 0;
@@ -394,7 +394,7 @@ static void svt_av1_add_film_grain(EbPictureBufferDesc* src, EbPictureBufferDesc
     width  = dst->width;
     height = dst->height;
 
-    svt_av1_add_film_grain_run(&params,
+    svt_av2_add_film_grain_run(&params,
                                luma,
                                cb,
                                cr,
@@ -477,7 +477,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
                 }
 
                 if (intermediate_buffer_ptr) {
-                    svt_av1_add_film_grain(recon_ptr, intermediate_buffer_ptr, film_grain_ptr);
+                    svt_av2_add_film_grain(recon_ptr, intermediate_buffer_ptr, film_grain_ptr);
                     recon_ptr = intermediate_buffer_ptr;
                 }
             }
@@ -738,7 +738,7 @@ static double aom_highbd_ssim2(const uint8_t* img1, int stride_img1, const uint8
 }
 
 void free_temporal_filtering_buffer(PictureControlSet* pcs) {
-    // save_source_picture_ptr will be allocated only if do_tf is true in svt_av1_init_temporal_filtering().
+    // save_source_picture_ptr will be allocated only if do_tf is true in svt_av2_init_temporal_filtering().
     if (!pcs->ppcs->do_tf) {
         return;
     }
@@ -2048,7 +2048,7 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
 
         // adjust SB qindex based on variance
         if (scs->static_config.enable_variance_boost) {
-            svt_av1_variance_adjust_qp(pcs);
+            svt_av2_variance_adjust_qp(pcs);
         }
 
         // 2pass QPM with tpl_la
@@ -2058,7 +2058,7 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
 
         if (pcs->ppcs->frm_hdr.delta_q_params.delta_q_present && pcs->ppcs->frm_hdr.delta_q_params.delta_q_res != 1) {
             // adjust delta q res and normalize superblock delta q values to reduce signaling overhead
-            svt_av1_normalize_sb_delta_q(pcs);
+            svt_av2_normalize_sb_delta_q(pcs);
         }
     } else {
         ppcs->loop_count = 0;
@@ -3175,10 +3175,10 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         if (enable_dlf && tg_count == 1) {
                             //Generate the loop filter parameters
                             if (sb_index == 0) {
-                                svt_av1_loop_filter_init(pcs);
-                                svt_av1_pick_filter_level(
+                                svt_av2_loop_filter_init(pcs);
+                                svt_av2_pick_filter_level(
                                     (EbPictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_Q);
-                                svt_av1_loop_filter_frame_init(&pcs->ppcs->frm_hdr, &pcs->ppcs->lf_info, 0, 3);
+                                svt_av2_loop_filter_frame_init(&pcs->ppcs->frm_hdr, &pcs->ppcs->lf_info, 0, 3);
                             }
 
                             // Apply the loop filter
@@ -3219,7 +3219,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
             if (last_sb_flag) {
                 bool do_recode = false;
-                if ((scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR ||
+                if ((scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR ||
                      scs->static_config.max_bit_rate != 0) &&
                     scs->enc_ctx->recode_loop != DISALLOW_RECODE) {
                     recode_loop_decision_maker(pcs, scs, &do_recode);

@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef SVT_AV1_EBSEGMENTATIONPARAMS_H
-#define SVT_AV1_EBSEGMENTATIONPARAMS_H
+#ifndef SVT_AV2_EBSEGMENTATIONPARAMS_H
+#define SVT_AV2_EBSEGMENTATIONPARAMS_H
 #include "object.h"
 
 enum {
@@ -78,4 +78,4 @@ extern const int svt_aom_segmentation_feature_bits[SEG_LVL_MAX];
 extern const int svt_aom_segmentation_feature_signed[SEG_LVL_MAX];
 extern const int svt_aom_segmentation_feature_max[SEG_LVL_MAX];
 
-#endif //SVT_AV1_EBSEGMENTATIONPARAMS_H
+#endif //SVT_AV2_EBSEGMENTATIONPARAMS_H

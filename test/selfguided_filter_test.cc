@@ -86,7 +86,7 @@ class AV1SelfguidedFilterTest
         uint64_t middle_time_seconds, middle_time_useconds;
         uint64_t finish_time_seconds, finish_time_useconds;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (i = 0; i < NUM_ITERS; ++i) {
             for (k = 0; k < height; k += pu_height)
                 for (j = 0; j < width; j += pu_width) {
@@ -107,7 +107,7 @@ class AV1SelfguidedFilterTest
                                                        0);
                 }
         }
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (i = 0; i < NUM_ITERS; ++i) {
             for (k = 0; k < height; k += pu_height)
@@ -130,14 +130,14 @@ class AV1SelfguidedFilterTest
                 }
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
         ref_time =
-            svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+            svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                     start_time_useconds,
                                                     middle_time_seconds,
                                                     middle_time_useconds);
         tst_time =
-            svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+            svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                     middle_time_useconds,
                                                     finish_time_seconds,
                                                     finish_time_useconds);
@@ -327,7 +327,7 @@ class AV1HighbdSelfguidedFilterTest
         uint64_t middle_time_seconds, middle_time_useconds;
         uint64_t finish_time_seconds, finish_time_useconds;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (i = 0; i < NUM_ITERS; ++i) {
             for (k = 0; k < height; k += pu_height)
                 for (j = 0; j < width; j += pu_width) {
@@ -349,7 +349,7 @@ class AV1HighbdSelfguidedFilterTest
                         1);
                 }
         }
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (i = 0; i < NUM_ITERS; ++i) {
             for (k = 0; k < height; k += pu_height)
@@ -372,14 +372,14 @@ class AV1HighbdSelfguidedFilterTest
                 }
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
         ref_time =
-            svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+            svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                     start_time_useconds,
                                                     middle_time_seconds,
                                                     middle_time_useconds);
         tst_time =
-            svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+            svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                     middle_time_useconds,
                                                     finish_time_seconds,
                                                     finish_time_useconds);

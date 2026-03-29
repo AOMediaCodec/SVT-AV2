@@ -1,6 +1,6 @@
 [Top level](../README.md)
 
-# SVT-AV1 Parameters
+# SVT-AV2 Parameters
 
 
 ## Configuration File Parameters
@@ -16,7 +16,7 @@ The encoder parameters are listed in this table below along with their
 | **Configuration file parameter**   | **Command line**     | **Range**    | **Default**   | **Description**                                                                                                   |
 | ---------------------------------- | -------------------- | ------------ | ------------- | ----------------------------------------------------------------------------------------------------------------- |
 |                                    | --help               |              |               | Shows the command line options currently available                                                                |
-|                                    | --color-help         |              |               | Reproduces Appendix A.2 of the SVT-AV1 User Guide for AV1 metadata                                                |
+|                                    | --color-help         |              |               | Reproduces Appendix A.2 of the SVT-AV2 User Guide for AV1 metadata                                                |
 |                                    | --version            |              |               | Shows the version of the library that's linked to the library                                                     |
 | **InputFile**                      | -i                   | any string   | None          | Input raw video (y4m and yuv) file path, use `stdin` or `-` to read from pipe                                     |
 | **StreamFile**                     | -b                   | any string   | None          | Output compressed (ivf) file path, use `stdout` or `-` to write to pipe                                           |
@@ -27,19 +27,19 @@ The encoder parameters are listed in this table below along with their
 | **Progress**                       | --progress           | [0-2]        | 1             | Verbosity of the output [0: no progress is printed, 1: default output, 2: detailed output]                        |
 | **NoProgress**                     | --no-progress        | [0-1]        | 0             | Do not print out progress [1: `--progress 0`, 0: `--progress 1`]                                                  |
 | **EncoderMode**                    | --preset             | [-1-13]      | 8             | Encoder preset, presets < 0 are for debugging. Higher presets means faster encodes, but with a quality tradeoff   |
-| **SvtAv1Params**                   | --svtav1-params      | any string   | None          | Colon-separated list of `key=value` pairs of parameters with keys based on command line options without `--`      |
+| **SvtAv2Params**                   | --svtav2-params      | any string   | None          | Colon-separated list of `key=value` pairs of parameters with keys based on command line options without `--`      |
 
-#### Usage of **SvtAv1Params**
+#### Usage of **SvtAv2Params**
 
-To use the `--svtav1-params` option, the syntax is `--svtav1-params option1=value1:option2=value2...`.
+To use the `--svtav2-params` option, the syntax is `--svtav2-params option1=value1:option2=value2...`.
 
 An example is:
 
 ```bash
-SvtAv1EncApp \
+SvtAv2EncApp \
   -i input.y4m \
   -b output.ivf \
-  --svtav1-params \
+  --svtav2-params \
   "preset=10:crf=30:irefresh-type=kf:matrix-coefficients=bt709:mastering-display=G(0.2649,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1)"
 ```
 
@@ -121,7 +121,7 @@ For more information on valid values for specific keys, refer to the [EbEncSetti
 | **MaxQmLevel**                   | --qm-max                         | [0-15]     | 15          | Max quant matrix flatness                                                                                                                            |
 | **MinChromaQmLevel**             | --chroma-qm-min                  | [0-15]     | 8           | Min chroma quant matrix flatness                                                                                                                     |
 | **MaxChromaQmLevel**             | --chroma-qm-max                  | [0-15]     | 15          | Max chroma quant matrix flatness                                                                                                                     |
-| **LambdaScaleFactors**           | --lambda-scale-factors           | [0- ]      | '128,.,128' | list of scale factors for lambda values used for different SvtAv1FrameUpdateType, separated by `,` divide by 128 is the actual scale factor in float |
+| **LambdaScaleFactors**           | --lambda-scale-factors           | [0- ]      | '128,.,128' | list of scale factors for lambda values used for different SvtAv2FrameUpdateType, separated by `,` divide by 128 is the actual scale factor in float |
 | **RoiMapFile**                   | --roi-map-file                   | any string | Null        | Path to a file containing picture based QP offset map                                                                                                |
 | **TemporalFilteringStrength**    | --tf-strength                    | [0-4]      | 3           | Manually adjust temporal filtering strength. Higher values = stronger temporal filtering                                                             |
 | **LuminanceQpBias**              | --luminance-qp-bias              | [0-100]    | 0           | Adjusts a frame's QP based on its average luma value                                                                                                 |
@@ -155,7 +155,7 @@ list.
 An example command line is:
 
 ```bash
-SvtAv1EncApp -i in.y4m -b out.ivf --rc 0 -q 42 --hierarchical-levels 3 --use-fixed-qindex-offsets 1 --qindex-offsets [-12,-8,-4,0] --key-frame-qindex-offset -20 --key-frame-chroma-qindex-offset -6 --chroma-qindex-offsets [-6,0,12,24]
+SvtAv2EncApp -i in.y4m -b out.ivf --rc 0 -q 42 --hierarchical-levels 3 --use-fixed-qindex-offsets 1 --qindex-offsets [-12,-8,-4,0] --key-frame-qindex-offset -20 --key-frame-chroma-qindex-offset -6 --chroma-qindex-offsets [-6,0,12,24]
 ```
 
 For this command line, corresponding qindex values are:
@@ -189,13 +189,13 @@ user specified quantization matrix level range (from `MinQmLevel` to `MaxQmLevel
 An example command line is:
 
 ```bash
-SvtAv1EncApp -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15
+SvtAv2EncApp -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15
 ```
 
 Another example with chroma QM min/max specified:
 
 ```bash
-SvtAv1EncApp -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15 --chroma-qm-min 4 --chroma-qm-max 8
+SvtAv2EncApp -i in.y4m -b out.ivf --keyint -1 --enable-qm 1 --qm-min 0 --qm-max 15 --chroma-qm-min 4 --chroma-qm-max 8
 ```
 
 ### Recode loop level table
@@ -224,7 +224,7 @@ When both AQ mode 1 (variance base adaptive QP) and ROI are enabled, segment QP 
 An example command line is:
 
 ```bash
-SvtAv1EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
+SvtAv2EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
 ```
 
 ### Multi-pass Options
@@ -232,7 +232,7 @@ SvtAv1EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
 | **Configuration file parameter** | **Command line** | **Range**      | **Default**        | **Description**                                                                                   |
 |----------------------------------|------------------|----------------|--------------------|---------------------------------------------------------------------------------------------------|
 | **Pass**                         | --pass           | [0-2]          | 0                  | Multi-pass selection [0: single pass encode, 1: first pass, 2: second pass]                       |
-| **Stats**                        | --stats          | any string     | "svtav1_2pass.log" | Filename for multi-pass encoding                                                                  |
+| **Stats**                        | --stats          | any string     | "svtav2_2pass.log" | Filename for multi-pass encoding                                                                  |
 | **Passes**                       | --passes         | [1-2]          | 1                  | Number of encoding passes, default is preset dependent [1: one pass encode, 2: multi-pass encode] |
 
 #### **Pass** information
@@ -249,7 +249,7 @@ SvtAv1EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
 
 | **Configuration file parameter** | **Command line**      | **Range**       | **Default**       | **Description**                                                                                                                                              |
 |----------------------------------|-----------------------|-----------------|-------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Keyint**                       | --keyint              | [-2-`(2^31)-1`] | -2                | GOP size (frames), use `s` suffix for seconds (SvtAv1EncApp only) [-2: ~5 seconds, -1: "infinite" only for CRF, 0: == -1]                                    |
+| **Keyint**                       | --keyint              | [-2-`(2^31)-1`] | -2                | GOP size (frames), use `s` suffix for seconds (SvtAv2EncApp only) [-2: ~5 seconds, -1: "infinite" only for CRF, 0: == -1]                                    |
 | **IntraRefreshType**             | --irefresh-type       | [1-2]           | 2                 | Intra refresh type [1: FWD Frame (Open GOP), 2: KEY Frame (Closed GOP)]                                                                                      |
 | **SceneChangeDetection**         | --scd                 | [0-1]           | 0                 | Scene change detection control                                                                                                                               |
 | **Lookahead**                    | --lookahead           | [-1,0-120]      | -1                | Number of frames in the future to look ahead, beyond minigop, temporal filtering, and rate control [-1: auto]                                                |
@@ -275,7 +275,7 @@ SvtAv1EncApp -i in.y4m -b out.ivf --roi-map-file roi_map.txt
 | **ScreenContentMode**            | --scm                  | [0-3]          | 2           | Set screen content detection level [0: None, 1: Block Copy + Palette, 2: content adaptive, 3: content adaptive (anti-alias aware)]                                    |
 | **FilmGrain**                    | --film-grain           | [0-50]         | 0           | Enable film grain [0: off, 1-50: level of denoising for film grain]                                                                                                   |
 | **FilmGrainDenoise**             | --film-grain-denoise   | [0-1]          | 0           | Apply denoising when film grain is ON, default is 0 [0: no denoising, film grain data sent in frame header, 1: level of denoising is set by the film-grain parameter] |
-| **FGSTable**                     | --fgs-table            | any string     | None        | Path to a file containing a pre-generated film grain table for grain synthesis, only available through SvtAv1Enc interface                                            |
+| **FGSTable**                     | --fgs-table            | any string     | None        | Path to a file containing a pre-generated film grain table for grain synthesis, only available through SvtAv2Enc interface                                            |
 | **SuperresMode**                 | --superres-mode        | [0-4]          | 0           | Enable super-resolution mode, refer to the super-resolution section below for more info                                                                               |
 | **SuperresDenom**                | --superres-denom       | [8-16]         | 8           | Super-resolution denominator, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                                         |
 | **SuperresKfDenom**              | --superres-kf-denom    | [8-16]         | 8           | Super-resolution denominator for key frames, only applicable for mode == 1 [8: no scaling, 16: half-scaling]                                                          |
@@ -373,7 +373,7 @@ parallel, leading to greater fps but larger memory use. If `LevelOfParallelism` 
 set, the amount of parallelism (threads/memory) will be decided by the encoder based
 on the machine's core count.
 
-`SvtAv1EncApp.exe -i in.yuv -w 3840 -h 2160 --lp 4`
+`SvtAv2EncApp.exe -i in.yuv -w 3840 -h 2160 --lp 4`
 
 The --lp level does not indicate the number of threads targeted, nor does it
 constrain the encoder to run on a certain number of logical processors. The
@@ -401,8 +401,8 @@ to pin execution to desired threads.
 
 Example:
 
-`taskset --cpu-list 0-3  ./SvtAv1EncApp --preset 4 -q 32  --keyint  200  -i input1.y4m -b svt_1.bin  --lp 3`
-`taskset --cpu-list 4-7  ./SvtAv1EncApp --preset 4 -q 32  --keyint  200  -i input2.y4m -b svt_2.bin  --lp 3`
+`taskset --cpu-list 0-3  ./SvtAv2EncApp --preset 4 -q 32  --keyint  200  -i input1.y4m -b svt_1.bin  --lp 3`
+`taskset --cpu-list 4-7  ./SvtAv2EncApp --preset 4 -q 32  --keyint  200  -i input2.y4m -b svt_2.bin  --lp 3`
 
 This example will ensure that the first encode will run on the first 4 cores and the second encode will run on the second 4 cores.
 In this example, if CPU utilization is not saturated for `--lp 3` for these cores, higher levels of `--lp` could be employed for more
@@ -495,7 +495,7 @@ Invalid values will be clipped accordingly.
 Examples:
 
 ```bash
-SvtAv1EncApp -i in.y4m -b out.ivf \
+SvtAv2EncApp -i in.y4m -b out.ivf \
     --mastering-display "G(0.2649,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1)" \
     --content-light 100,50 \
     --color-primaries bt2020 \
@@ -511,12 +511,12 @@ SvtAv1EncApp -i in.y4m -b out.ivf \
 ffmpeg -y -i in.mp4 \
   -strict -2 \
   -c:a opus \
-  -c:v libsvtav1 \
+  -c:v libsvtav2 \
   -color_primaries:v bt2020 \
   -color_trc:v smpte2084 \
   -color_range:v pc \
   -chroma_sample_location:v topleft \
-  -svtav1-params \
+  -svtav2-params \
     "mastering-display=G(0.2649,0.6900)B(0.1500,0.0600)R(0.6800,0.3200)WP(0.3127,0.3290)L(1000.0,1):\
     content-light=100,50:\
     matrix-coefficients=bt2020-ncl:\

@@ -43,13 +43,13 @@ static INLINE __m128i highbd_convolve_rounding_sse2(const __m128i* const res_uns
     return res_round;
 }
 
-void svt_av1_highbd_jnt_convolve_2d_copy_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0,
+void svt_av2_highbd_jnt_convolve_2d_copy_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0,
                                                 int32_t dst_stride0, int32_t w, int32_t h,
                                                 const InterpFilterParams* filter_params_x,
                                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                                 const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     if (w <= 4) {
-        svt_av1_highbd_jnt_convolve_2d_copy_c(src,
+        svt_av2_highbd_jnt_convolve_2d_copy_c(src,
                                               src_stride,
                                               dst0,
                                               dst_stride0,
@@ -178,13 +178,13 @@ void svt_av1_highbd_jnt_convolve_2d_copy_sse4_1(const uint16_t* src, int32_t src
     }
 }
 
-void svt_av1_highbd_jnt_convolve_2d_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst16,
+void svt_av2_highbd_jnt_convolve_2d_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst16,
                                            int32_t dst16_stride, int32_t w, int32_t h,
                                            const InterpFilterParams* filter_params_x,
                                            const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                            const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     if (w <= 4) {
-        svt_av1_highbd_jnt_convolve_2d_c(src,
+        svt_av2_highbd_jnt_convolve_2d_c(src,
                                          src_stride,
                                          dst16,
                                          dst16_stride,

@@ -71,7 +71,7 @@ static INLINE __m128i svt_aom_convolve(const __m128i* const s, const __m128i* co
     return res;
 }
 
-void svt_av1_highbd_convolve_2d_sr_ssse3(const uint16_t* src, int32_t src_stride, uint16_t* dst, int32_t dst_stride,
+void svt_av2_highbd_convolve_2d_sr_ssse3(const uint16_t* src, int32_t src_stride, uint16_t* dst, int32_t dst_stride,
                                          int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                          const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                          const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
@@ -434,7 +434,7 @@ static INLINE void copy_32(const uint16_t* src, uint16_t* dst) {
     _mm_storeu_si128((__m128i*)(dst + 24), s[3]);
 }
 
-void svt_av1_highbd_convolve_2d_copy_sr_ssse3(const uint16_t* src, int32_t src_stride, uint16_t* dst,
+void svt_av2_highbd_convolve_2d_copy_sr_ssse3(const uint16_t* src, int32_t src_stride, uint16_t* dst,
                                               int32_t dst_stride, int32_t w, int32_t h,
                                               const InterpFilterParams* filter_params_x,
                                               const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,

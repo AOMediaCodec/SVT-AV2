@@ -112,7 +112,7 @@ void svt_highbd_inter_predictor(const uint16_t* src, int32_t src_stride, uint16_
                                 int32_t bd);
 
 #if !CONFIG_REMOVE_DIST_WTD_COMP
-void svt_av1_dist_wtd_comp_weight_assign(SeqHeader* seq_header, int cur_frame_index, int bck_frame_index,
+void svt_av2_dist_wtd_comp_weight_assign(SeqHeader* seq_header, int cur_frame_index, int bck_frame_index,
                                          int fwd_frame_index, int compound_idx, int order_idx, int* fwd_offset,
                                          int* bck_offset, int* use_dist_wtd_comp_avg, int is_compound);
 #endif
@@ -158,7 +158,7 @@ void svt_aom_combine_interintra_highbd(InterIntraMode mode, uint8_t use_wedge_in
                                        int compstride, const uint8_t* interpred8, int interstride,
                                        const uint8_t* intrapred8, int intrastride, int bd);
 
-void svt_av1_setup_scale_factors_for_frame(ScaleFactors* sf, int other_w, int other_h, int this_w, int this_h);
+void svt_av2_setup_scale_factors_for_frame(ScaleFactors* sf, int other_w, int other_h, int this_w, int this_h);
 
 static INLINE int av1_is_valid_scale(const struct ScaleFactors* sf) {
     return sf->x_scale_fp != REF_INVALID_SCALE && sf->y_scale_fp != REF_INVALID_SCALE;
@@ -574,7 +574,7 @@ static INLINE uint8_t get_ref_frame_idx(uint8_t ref_type) {
     return ref_type_to_ref_idx[ref_type];
 };
 #if CONFIG_ENABLE_OBMC
-int svt_av1_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, int subsampling_y);
+int svt_av2_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, int subsampling_y);
 #endif
 int     svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order_hint);
 int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFrame* const rf);

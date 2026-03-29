@@ -14,7 +14,7 @@
  * @file FwdTxfm2dAsmTest.c
  *
  * @brief Unit test for forward 2d transform functions written in assembly code:
- * - svt_av1_fwd_txfm2d_{4, 8, 16, 32, 64}x{4, 8, 16, 32, 64}_avx2
+ * - svt_av2_fwd_txfm2d_{4, 8, 16, 32, 64}x{4, 8, 16, 32, 64}_avx2
  *
  * @author Cidana-Wenyao
  *
@@ -37,7 +37,7 @@
 #include "TxfmCommon.h"
 #include "svt_time.h"
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 #define TEST_OFFSET 10
 
 namespace {
@@ -49,130 +49,130 @@ using FwdTxfm2dAsmParam =
 
 static const FwdTxfm2dFunc fwd_txfm_2d_avx2_func[TX_SIZES_ALL] = {
     NULL,
-    svt_av1_fwd_txfm2d_8x8_avx2,
-    svt_av1_fwd_txfm2d_16x16_avx2,
-    svt_av1_fwd_txfm2d_32x32_avx2,
-    svt_av1_fwd_txfm2d_64x64_avx2,
-    svt_av1_fwd_txfm2d_4x8_avx2,
-    svt_av1_fwd_txfm2d_8x4_avx2,
-    svt_av1_fwd_txfm2d_8x16_avx2,
-    svt_av1_fwd_txfm2d_16x8_avx2,
-    svt_av1_fwd_txfm2d_16x32_avx2,
-    svt_av1_fwd_txfm2d_32x16_avx2,
-    svt_av1_fwd_txfm2d_32x64_avx2,
-    svt_av1_fwd_txfm2d_64x32_avx2,
-    svt_av1_fwd_txfm2d_4x16_avx2,
-    svt_av1_fwd_txfm2d_16x4_avx2,
-    svt_av1_fwd_txfm2d_8x32_avx2,
-    svt_av1_fwd_txfm2d_32x8_avx2,
-    svt_av1_fwd_txfm2d_16x64_avx2,
-    svt_av1_fwd_txfm2d_64x16_avx2,
+    svt_av2_fwd_txfm2d_8x8_avx2,
+    svt_av2_fwd_txfm2d_16x16_avx2,
+    svt_av2_fwd_txfm2d_32x32_avx2,
+    svt_av2_fwd_txfm2d_64x64_avx2,
+    svt_av2_fwd_txfm2d_4x8_avx2,
+    svt_av2_fwd_txfm2d_8x4_avx2,
+    svt_av2_fwd_txfm2d_8x16_avx2,
+    svt_av2_fwd_txfm2d_16x8_avx2,
+    svt_av2_fwd_txfm2d_16x32_avx2,
+    svt_av2_fwd_txfm2d_32x16_avx2,
+    svt_av2_fwd_txfm2d_32x64_avx2,
+    svt_av2_fwd_txfm2d_64x32_avx2,
+    svt_av2_fwd_txfm2d_4x16_avx2,
+    svt_av2_fwd_txfm2d_16x4_avx2,
+    svt_av2_fwd_txfm2d_8x32_avx2,
+    svt_av2_fwd_txfm2d_32x8_avx2,
+    svt_av2_fwd_txfm2d_16x64_avx2,
+    svt_av2_fwd_txfm2d_64x16_avx2,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_sse4_1_func[TX_SIZES_ALL] = {
-    svt_av1_fwd_txfm2d_4x4_sse4_1,   svt_av1_fwd_txfm2d_8x8_sse4_1,
-    svt_av1_fwd_txfm2d_16x16_sse4_1, svt_av1_fwd_txfm2d_32x32_sse4_1,
-    svt_av1_fwd_txfm2d_64x64_sse4_1, svt_av1_fwd_txfm2d_4x8_sse4_1,
-    svt_av1_fwd_txfm2d_8x4_sse4_1,   svt_av1_fwd_txfm2d_8x16_sse4_1,
-    svt_av1_fwd_txfm2d_16x8_sse4_1,  svt_av1_fwd_txfm2d_16x32_sse4_1,
-    svt_av1_fwd_txfm2d_32x16_sse4_1, svt_av1_fwd_txfm2d_32x64_sse4_1,
-    svt_av1_fwd_txfm2d_64x32_sse4_1, svt_av1_fwd_txfm2d_4x16_sse4_1,
-    svt_av1_fwd_txfm2d_16x4_sse4_1,  svt_av1_fwd_txfm2d_8x32_sse4_1,
-    svt_av1_fwd_txfm2d_32x8_sse4_1,  svt_av1_fwd_txfm2d_16x64_sse4_1,
-    svt_av1_fwd_txfm2d_64x16_sse4_1,
+    svt_av2_fwd_txfm2d_4x4_sse4_1,   svt_av2_fwd_txfm2d_8x8_sse4_1,
+    svt_av2_fwd_txfm2d_16x16_sse4_1, svt_av2_fwd_txfm2d_32x32_sse4_1,
+    svt_av2_fwd_txfm2d_64x64_sse4_1, svt_av2_fwd_txfm2d_4x8_sse4_1,
+    svt_av2_fwd_txfm2d_8x4_sse4_1,   svt_av2_fwd_txfm2d_8x16_sse4_1,
+    svt_av2_fwd_txfm2d_16x8_sse4_1,  svt_av2_fwd_txfm2d_16x32_sse4_1,
+    svt_av2_fwd_txfm2d_32x16_sse4_1, svt_av2_fwd_txfm2d_32x64_sse4_1,
+    svt_av2_fwd_txfm2d_64x32_sse4_1, svt_av2_fwd_txfm2d_4x16_sse4_1,
+    svt_av2_fwd_txfm2d_16x4_sse4_1,  svt_av2_fwd_txfm2d_8x32_sse4_1,
+    svt_av2_fwd_txfm2d_32x8_sse4_1,  svt_av2_fwd_txfm2d_16x64_sse4_1,
+    svt_av2_fwd_txfm2d_64x16_sse4_1,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx2_func[TX_SIZES_ALL] = {
     NULL,
-    svt_av1_fwd_txfm2d_8x8_N2_avx2,
-    svt_av1_fwd_txfm2d_16x16_N2_avx2,
-    svt_av1_fwd_txfm2d_32x32_N2_avx2,
-    svt_av1_fwd_txfm2d_64x64_N2_avx2,
-    svt_av1_fwd_txfm2d_4x8_N2_avx2,
-    svt_av1_fwd_txfm2d_8x4_N2_avx2,
-    svt_av1_fwd_txfm2d_8x16_N2_avx2,
-    svt_av1_fwd_txfm2d_16x8_N2_avx2,
-    svt_av1_fwd_txfm2d_16x32_N2_avx2,
-    svt_av1_fwd_txfm2d_32x16_N2_avx2,
-    svt_av1_fwd_txfm2d_32x64_N2_avx2,
-    svt_av1_fwd_txfm2d_64x32_N2_avx2,
-    svt_av1_fwd_txfm2d_4x16_N2_avx2,
-    svt_av1_fwd_txfm2d_16x4_N2_avx2,
-    svt_av1_fwd_txfm2d_8x32_N2_avx2,
-    svt_av1_fwd_txfm2d_32x8_N2_avx2,
-    svt_av1_fwd_txfm2d_16x64_N2_avx2,
-    svt_av1_fwd_txfm2d_64x16_N2_avx2,
+    svt_av2_fwd_txfm2d_8x8_N2_avx2,
+    svt_av2_fwd_txfm2d_16x16_N2_avx2,
+    svt_av2_fwd_txfm2d_32x32_N2_avx2,
+    svt_av2_fwd_txfm2d_64x64_N2_avx2,
+    svt_av2_fwd_txfm2d_4x8_N2_avx2,
+    svt_av2_fwd_txfm2d_8x4_N2_avx2,
+    svt_av2_fwd_txfm2d_8x16_N2_avx2,
+    svt_av2_fwd_txfm2d_16x8_N2_avx2,
+    svt_av2_fwd_txfm2d_16x32_N2_avx2,
+    svt_av2_fwd_txfm2d_32x16_N2_avx2,
+    svt_av2_fwd_txfm2d_32x64_N2_avx2,
+    svt_av2_fwd_txfm2d_64x32_N2_avx2,
+    svt_av2_fwd_txfm2d_4x16_N2_avx2,
+    svt_av2_fwd_txfm2d_16x4_N2_avx2,
+    svt_av2_fwd_txfm2d_8x32_N2_avx2,
+    svt_av2_fwd_txfm2d_32x8_N2_avx2,
+    svt_av2_fwd_txfm2d_16x64_N2_avx2,
+    svt_av2_fwd_txfm2d_64x16_N2_avx2,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx2_func[TX_SIZES_ALL] = {
     NULL,
-    svt_av1_fwd_txfm2d_8x8_N4_avx2,
-    svt_av1_fwd_txfm2d_16x16_N4_avx2,
-    svt_av1_fwd_txfm2d_32x32_N4_avx2,
-    svt_av1_fwd_txfm2d_64x64_N4_avx2,
-    svt_av1_fwd_txfm2d_4x8_N4_avx2,
-    svt_av1_fwd_txfm2d_8x4_N4_avx2,
-    svt_av1_fwd_txfm2d_8x16_N4_avx2,
-    svt_av1_fwd_txfm2d_16x8_N4_avx2,
-    svt_av1_fwd_txfm2d_16x32_N4_avx2,
-    svt_av1_fwd_txfm2d_32x16_N4_avx2,
-    svt_av1_fwd_txfm2d_32x64_N4_avx2,
-    svt_av1_fwd_txfm2d_64x32_N4_avx2,
-    svt_av1_fwd_txfm2d_4x16_N4_avx2,
-    svt_av1_fwd_txfm2d_16x4_N4_avx2,
-    svt_av1_fwd_txfm2d_8x32_N4_avx2,
-    svt_av1_fwd_txfm2d_32x8_N4_avx2,
-    svt_av1_fwd_txfm2d_16x64_N4_avx2,
-    svt_av1_fwd_txfm2d_64x16_N4_avx2,
+    svt_av2_fwd_txfm2d_8x8_N4_avx2,
+    svt_av2_fwd_txfm2d_16x16_N4_avx2,
+    svt_av2_fwd_txfm2d_32x32_N4_avx2,
+    svt_av2_fwd_txfm2d_64x64_N4_avx2,
+    svt_av2_fwd_txfm2d_4x8_N4_avx2,
+    svt_av2_fwd_txfm2d_8x4_N4_avx2,
+    svt_av2_fwd_txfm2d_8x16_N4_avx2,
+    svt_av2_fwd_txfm2d_16x8_N4_avx2,
+    svt_av2_fwd_txfm2d_16x32_N4_avx2,
+    svt_av2_fwd_txfm2d_32x16_N4_avx2,
+    svt_av2_fwd_txfm2d_32x64_N4_avx2,
+    svt_av2_fwd_txfm2d_64x32_N4_avx2,
+    svt_av2_fwd_txfm2d_4x16_N4_avx2,
+    svt_av2_fwd_txfm2d_16x4_N4_avx2,
+    svt_av2_fwd_txfm2d_8x32_N4_avx2,
+    svt_av2_fwd_txfm2d_32x8_N4_avx2,
+    svt_av2_fwd_txfm2d_16x64_N4_avx2,
+    svt_av2_fwd_txfm2d_64x16_N4_avx2,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N2_sse4_1_func[TX_SIZES_ALL] = {
-    svt_av1_fwd_txfm2d_4x4_N2_sse4_1,   svt_av1_fwd_txfm2d_8x8_N2_sse4_1,
-    svt_av1_fwd_txfm2d_16x16_N2_sse4_1, svt_av1_fwd_txfm2d_32x32_N2_sse4_1,
-    svt_av1_fwd_txfm2d_64x64_N2_sse4_1, svt_av1_fwd_txfm2d_4x8_N2_sse4_1,
-    svt_av1_fwd_txfm2d_8x4_N2_sse4_1,   svt_av1_fwd_txfm2d_8x16_N2_sse4_1,
-    svt_av1_fwd_txfm2d_16x8_N2_sse4_1,  svt_av1_fwd_txfm2d_16x32_N2_sse4_1,
-    svt_av1_fwd_txfm2d_32x16_N2_sse4_1, svt_av1_fwd_txfm2d_32x64_N2_sse4_1,
-    svt_av1_fwd_txfm2d_64x32_N2_sse4_1, svt_av1_fwd_txfm2d_4x16_N2_sse4_1,
-    svt_av1_fwd_txfm2d_16x4_N2_sse4_1,  svt_av1_fwd_txfm2d_8x32_N2_sse4_1,
-    svt_av1_fwd_txfm2d_32x8_N2_sse4_1,  svt_av1_fwd_txfm2d_16x64_N2_sse4_1,
-    svt_av1_fwd_txfm2d_64x16_N2_sse4_1,
+    svt_av2_fwd_txfm2d_4x4_N2_sse4_1,   svt_av2_fwd_txfm2d_8x8_N2_sse4_1,
+    svt_av2_fwd_txfm2d_16x16_N2_sse4_1, svt_av2_fwd_txfm2d_32x32_N2_sse4_1,
+    svt_av2_fwd_txfm2d_64x64_N2_sse4_1, svt_av2_fwd_txfm2d_4x8_N2_sse4_1,
+    svt_av2_fwd_txfm2d_8x4_N2_sse4_1,   svt_av2_fwd_txfm2d_8x16_N2_sse4_1,
+    svt_av2_fwd_txfm2d_16x8_N2_sse4_1,  svt_av2_fwd_txfm2d_16x32_N2_sse4_1,
+    svt_av2_fwd_txfm2d_32x16_N2_sse4_1, svt_av2_fwd_txfm2d_32x64_N2_sse4_1,
+    svt_av2_fwd_txfm2d_64x32_N2_sse4_1, svt_av2_fwd_txfm2d_4x16_N2_sse4_1,
+    svt_av2_fwd_txfm2d_16x4_N2_sse4_1,  svt_av2_fwd_txfm2d_8x32_N2_sse4_1,
+    svt_av2_fwd_txfm2d_32x8_N2_sse4_1,  svt_av2_fwd_txfm2d_16x64_N2_sse4_1,
+    svt_av2_fwd_txfm2d_64x16_N2_sse4_1,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N4_sse4_1_func[TX_SIZES_ALL] = {
-    svt_av1_fwd_txfm2d_4x4_N4_sse4_1,   svt_av1_fwd_txfm2d_8x8_N4_sse4_1,
-    svt_av1_fwd_txfm2d_16x16_N4_sse4_1, svt_av1_fwd_txfm2d_32x32_N4_sse4_1,
-    svt_av1_fwd_txfm2d_64x64_N4_sse4_1, svt_av1_fwd_txfm2d_4x8_N4_sse4_1,
-    svt_av1_fwd_txfm2d_8x4_N4_sse4_1,   svt_av1_fwd_txfm2d_8x16_N4_sse4_1,
-    svt_av1_fwd_txfm2d_16x8_N4_sse4_1,  svt_av1_fwd_txfm2d_16x32_N4_sse4_1,
-    svt_av1_fwd_txfm2d_32x16_N4_sse4_1, svt_av1_fwd_txfm2d_32x64_N4_sse4_1,
-    svt_av1_fwd_txfm2d_64x32_N4_sse4_1, svt_av1_fwd_txfm2d_4x16_N4_sse4_1,
-    svt_av1_fwd_txfm2d_16x4_N4_sse4_1,  svt_av1_fwd_txfm2d_8x32_N4_sse4_1,
-    svt_av1_fwd_txfm2d_32x8_N4_sse4_1,  svt_av1_fwd_txfm2d_16x64_N4_sse4_1,
-    svt_av1_fwd_txfm2d_64x16_N4_sse4_1,
+    svt_av2_fwd_txfm2d_4x4_N4_sse4_1,   svt_av2_fwd_txfm2d_8x8_N4_sse4_1,
+    svt_av2_fwd_txfm2d_16x16_N4_sse4_1, svt_av2_fwd_txfm2d_32x32_N4_sse4_1,
+    svt_av2_fwd_txfm2d_64x64_N4_sse4_1, svt_av2_fwd_txfm2d_4x8_N4_sse4_1,
+    svt_av2_fwd_txfm2d_8x4_N4_sse4_1,   svt_av2_fwd_txfm2d_8x16_N4_sse4_1,
+    svt_av2_fwd_txfm2d_16x8_N4_sse4_1,  svt_av2_fwd_txfm2d_16x32_N4_sse4_1,
+    svt_av2_fwd_txfm2d_32x16_N4_sse4_1, svt_av2_fwd_txfm2d_32x64_N4_sse4_1,
+    svt_av2_fwd_txfm2d_64x32_N4_sse4_1, svt_av2_fwd_txfm2d_4x16_N4_sse4_1,
+    svt_av2_fwd_txfm2d_16x4_N4_sse4_1,  svt_av2_fwd_txfm2d_8x32_N4_sse4_1,
+    svt_av2_fwd_txfm2d_32x8_N4_sse4_1,  svt_av2_fwd_txfm2d_16x64_N4_sse4_1,
+    svt_av2_fwd_txfm2d_64x16_N4_sse4_1,
 };
 
 #if EN_AVX512_SUPPORT
 static const FwdTxfm2dFunc fwd_txfm_2d_avx512_func[TX_SIZES_ALL] = {
     NULL,
     NULL,
-    svt_av1_fwd_txfm2d_16x16_avx512,
-    svt_av1_fwd_txfm2d_32x32_avx512,
-    svt_av1_fwd_txfm2d_64x64_avx512,
+    svt_av2_fwd_txfm2d_16x16_avx512,
+    svt_av2_fwd_txfm2d_32x32_avx512,
+    svt_av2_fwd_txfm2d_64x64_avx512,
     NULL,
     NULL,
     NULL,
     NULL,
-    svt_av1_fwd_txfm2d_16x32_avx512,
-    svt_av1_fwd_txfm2d_32x16_avx512,
-    svt_av1_fwd_txfm2d_32x64_avx512,
-    svt_av1_fwd_txfm2d_64x32_avx512,
+    svt_av2_fwd_txfm2d_16x32_avx512,
+    svt_av2_fwd_txfm2d_32x16_avx512,
+    svt_av2_fwd_txfm2d_32x64_avx512,
+    svt_av2_fwd_txfm2d_64x32_avx512,
     NULL,
     NULL,
     NULL,
     NULL,
-    svt_av1_fwd_txfm2d_16x64_avx512,
-    svt_av1_fwd_txfm2d_64x16_avx512,
+    svt_av2_fwd_txfm2d_16x64_avx512,
+    svt_av2_fwd_txfm2d_64x16_avx512,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx512_func[TX_SIZES_ALL] = {
@@ -210,49 +210,49 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx512_func[TX_SIZES_ALL] = {
 #ifdef ARCH_AARCH64
 
 static const FwdTxfm2dFunc fwd_txfm_2d_neon_func[TX_SIZES_ALL] = {
-    svt_av1_fwd_txfm2d_4x4_neon,   svt_av1_fwd_txfm2d_8x8_neon,
-    svt_av1_fwd_txfm2d_16x16_neon, svt_av1_fwd_txfm2d_32x32_neon,
-    svt_av1_fwd_txfm2d_64x64_neon, svt_av1_fwd_txfm2d_4x8_neon,
-    svt_av1_fwd_txfm2d_8x4_neon,   svt_av1_fwd_txfm2d_8x16_neon,
-    svt_av1_fwd_txfm2d_16x8_neon,  svt_av1_fwd_txfm2d_16x32_neon,
-    svt_av1_fwd_txfm2d_32x16_neon, svt_av1_fwd_txfm2d_32x64_neon,
-    svt_av1_fwd_txfm2d_64x32_neon, svt_av1_fwd_txfm2d_4x16_neon,
-    svt_av1_fwd_txfm2d_16x4_neon,  svt_av1_fwd_txfm2d_8x32_neon,
-    svt_av1_fwd_txfm2d_32x8_neon,  svt_av1_fwd_txfm2d_16x64_neon,
-    svt_av1_fwd_txfm2d_64x16_neon,
+    svt_av2_fwd_txfm2d_4x4_neon,   svt_av2_fwd_txfm2d_8x8_neon,
+    svt_av2_fwd_txfm2d_16x16_neon, svt_av2_fwd_txfm2d_32x32_neon,
+    svt_av2_fwd_txfm2d_64x64_neon, svt_av2_fwd_txfm2d_4x8_neon,
+    svt_av2_fwd_txfm2d_8x4_neon,   svt_av2_fwd_txfm2d_8x16_neon,
+    svt_av2_fwd_txfm2d_16x8_neon,  svt_av2_fwd_txfm2d_16x32_neon,
+    svt_av2_fwd_txfm2d_32x16_neon, svt_av2_fwd_txfm2d_32x64_neon,
+    svt_av2_fwd_txfm2d_64x32_neon, svt_av2_fwd_txfm2d_4x16_neon,
+    svt_av2_fwd_txfm2d_16x4_neon,  svt_av2_fwd_txfm2d_8x32_neon,
+    svt_av2_fwd_txfm2d_32x8_neon,  svt_av2_fwd_txfm2d_16x64_neon,
+    svt_av2_fwd_txfm2d_64x16_neon,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N4_neon_func[TX_SIZES_ALL] = {
-    svt_av1_fwd_txfm2d_4x4_N4_neon,   svt_av1_fwd_txfm2d_8x8_N4_neon,
-    svt_av1_fwd_txfm2d_16x16_N4_neon, svt_av1_fwd_txfm2d_32x32_N4_neon,
-    svt_av1_fwd_txfm2d_64x64_N4_neon, svt_av1_fwd_txfm2d_4x8_N4_neon,
-    svt_av1_fwd_txfm2d_8x4_N4_neon,   svt_av1_fwd_txfm2d_8x16_N4_neon,
-    svt_av1_fwd_txfm2d_16x8_N4_neon,  svt_av1_fwd_txfm2d_16x32_N4_neon,
-    svt_av1_fwd_txfm2d_32x16_N4_neon, svt_av1_fwd_txfm2d_32x64_N4_neon,
-    svt_av1_fwd_txfm2d_64x32_N4_neon, svt_av1_fwd_txfm2d_4x16_N4_neon,
-    svt_av1_fwd_txfm2d_16x4_N4_neon,  svt_av1_fwd_txfm2d_8x32_N4_neon,
-    svt_av1_fwd_txfm2d_32x8_N4_neon,  svt_av1_fwd_txfm2d_16x64_N4_neon,
-    svt_av1_fwd_txfm2d_64x16_N4_neon,
+    svt_av2_fwd_txfm2d_4x4_N4_neon,   svt_av2_fwd_txfm2d_8x8_N4_neon,
+    svt_av2_fwd_txfm2d_16x16_N4_neon, svt_av2_fwd_txfm2d_32x32_N4_neon,
+    svt_av2_fwd_txfm2d_64x64_N4_neon, svt_av2_fwd_txfm2d_4x8_N4_neon,
+    svt_av2_fwd_txfm2d_8x4_N4_neon,   svt_av2_fwd_txfm2d_8x16_N4_neon,
+    svt_av2_fwd_txfm2d_16x8_N4_neon,  svt_av2_fwd_txfm2d_16x32_N4_neon,
+    svt_av2_fwd_txfm2d_32x16_N4_neon, svt_av2_fwd_txfm2d_32x64_N4_neon,
+    svt_av2_fwd_txfm2d_64x32_N4_neon, svt_av2_fwd_txfm2d_4x16_N4_neon,
+    svt_av2_fwd_txfm2d_16x4_N4_neon,  svt_av2_fwd_txfm2d_8x32_N4_neon,
+    svt_av2_fwd_txfm2d_32x8_N4_neon,  svt_av2_fwd_txfm2d_16x64_N4_neon,
+    svt_av2_fwd_txfm2d_64x16_N4_neon,
 };
 
 static const FwdTxfm2dFunc fwd_txfm_2d_N2_neon_func[TX_SIZES_ALL] = {
-    svt_av1_fwd_txfm2d_4x4_N2_neon,   svt_av1_fwd_txfm2d_8x8_N2_neon,
-    svt_av1_fwd_txfm2d_16x16_N2_neon, svt_av1_fwd_txfm2d_32x32_N2_neon,
-    svt_av1_fwd_txfm2d_64x64_N2_neon, svt_av1_fwd_txfm2d_4x8_N2_neon,
-    svt_av1_fwd_txfm2d_8x4_N2_neon,   svt_av1_fwd_txfm2d_8x16_N2_neon,
-    svt_av1_fwd_txfm2d_16x8_N2_neon,  svt_av1_fwd_txfm2d_16x32_N2_neon,
-    svt_av1_fwd_txfm2d_32x16_N2_neon, svt_av1_fwd_txfm2d_32x64_N2_neon,
-    svt_av1_fwd_txfm2d_64x32_N2_neon, svt_av1_fwd_txfm2d_4x16_N2_neon,
-    svt_av1_fwd_txfm2d_16x4_N2_neon,  svt_av1_fwd_txfm2d_8x32_N2_neon,
-    svt_av1_fwd_txfm2d_32x8_N2_neon,  svt_av1_fwd_txfm2d_16x64_N2_neon,
-    svt_av1_fwd_txfm2d_64x16_N2_neon,
+    svt_av2_fwd_txfm2d_4x4_N2_neon,   svt_av2_fwd_txfm2d_8x8_N2_neon,
+    svt_av2_fwd_txfm2d_16x16_N2_neon, svt_av2_fwd_txfm2d_32x32_N2_neon,
+    svt_av2_fwd_txfm2d_64x64_N2_neon, svt_av2_fwd_txfm2d_4x8_N2_neon,
+    svt_av2_fwd_txfm2d_8x4_N2_neon,   svt_av2_fwd_txfm2d_8x16_N2_neon,
+    svt_av2_fwd_txfm2d_16x8_N2_neon,  svt_av2_fwd_txfm2d_16x32_N2_neon,
+    svt_av2_fwd_txfm2d_32x16_N2_neon, svt_av2_fwd_txfm2d_32x64_N2_neon,
+    svt_av2_fwd_txfm2d_64x32_N2_neon, svt_av2_fwd_txfm2d_4x16_N2_neon,
+    svt_av2_fwd_txfm2d_16x4_N2_neon,  svt_av2_fwd_txfm2d_8x32_N2_neon,
+    svt_av2_fwd_txfm2d_32x8_N2_neon,  svt_av2_fwd_txfm2d_16x64_N2_neon,
+    svt_av2_fwd_txfm2d_64x16_N2_neon,
 };
 
 #endif /* ARCH_AARCH64*/
 
 /**
  * @brief Unit test for fwd tx 2d avx2 functions:
- * - svt_av1_fwd_txfm2d_{4, 8, 16, 32, 64}x{4, 8, 16, 32, 64}_avx2
+ * - svt_av2_fwd_txfm2d_{4, 8, 16, 32, 64}x{4, 8, 16, 32, 64}_avx2
  *
  * Test strategy:
  * Verify this assembly code by comparing with reference c implementation.
@@ -416,24 +416,24 @@ class FwdTxfm2dAsmTest : public ::testing::TestWithParam<FwdTxfm2dAsmParam> {
                 continue;
 
             const int loops = 500000;
-            svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+            svt_av2_get_time(&start_time_seconds, &start_time_useconds);
             for (int k = 0; k < loops; k++) {
                 ref_func(input_, output_ref_, stride_, type, (uint8_t)bd_);
             }
-            svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+            svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
             for (int k = 0; k < loops; k++) {
                 test_func(input_, output_test_, stride_, type, (uint8_t)bd_);
             }
-            svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+            svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
             time_c =
-                svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         middle_time_seconds,
                                                         middle_time_useconds);
 
             time_o =
-                svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                         middle_time_useconds,
                                                         finish_time_seconds,
                                                         finish_time_useconds);

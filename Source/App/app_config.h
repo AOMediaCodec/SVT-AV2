@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -179,7 +179,7 @@ typedef struct EbConfig {
      ****************************************/
     bool eos_flag;
 
-    EbSvtAv1EncConfiguration config;
+    EbSvtAv2EncConfiguration config;
     // Output Ports Active Flags
     AppPortActiveType output_stream_port_active;
 
@@ -191,7 +191,7 @@ typedef struct EbConfig {
     EbBufferHeaderType* recon_buffer;
 
     FILE*         roi_map_file;
-    SvtAv1RoiMap* roi_map;
+    SvtAv2RoiMap* roi_map;
 
     char* fgs_table_path;
 } EbConfig;
@@ -212,7 +212,7 @@ typedef enum MultiPassModes {
 } MultiPassModes;
 
 typedef struct EncApp {
-    SvtAv1FixedBuf rc_twopasses_stats;
+    SvtAv2FixedBuf rc_twopasses_stats;
 } EncApp;
 
 EbConfig* svt_config_ctor();
@@ -225,7 +225,7 @@ int             get_version(int argc, char* const argv[]);
 extern uint32_t get_help(int32_t argc, char* const argv[]);
 extern uint32_t get_color_help(int32_t argc, char* const argv[]);
 uint32_t        get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_PASS]);
-EbErrorType     handle_stats_file(EbConfig* app_cfg, EncPass pass, const SvtAv1FixedBuf* rc_stats_buffer);
+EbErrorType     handle_stats_file(EbConfig* app_cfg, EncPass pass, const SvtAv2FixedBuf* rc_stats_buffer);
 
 #ifdef __cplusplus
 }

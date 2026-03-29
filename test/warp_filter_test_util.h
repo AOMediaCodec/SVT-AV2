@@ -20,7 +20,7 @@
 
 namespace libaom_test {
 
-void generate_warped_model(svt_av1_test_tool::SVTRandom *rnd, int32_t *mat,
+void generate_warped_model(svt_av2_test_tool::SVTRandom *rnd, int32_t *mat,
                            int16_t *alpha, int16_t *beta, int16_t *gamma,
                            int16_t *delta, int is_alpha_zero, int is_beta_zero,
                            int is_gamma_zero, int is_delta_zero);
@@ -52,7 +52,7 @@ class AV1WarpFilterTest : public ::testing::TestWithParam<WarpTestParams> {
     void RunCheckOutput(warp_affine_func test_impl);
     void RunSpeedTest(warp_affine_func test_impl);
 
-    svt_av1_test_tool::SVTRandom *rnd_;
+    svt_av2_test_tool::SVTRandom *rnd_;
 };
 
 }  // namespace AV1WarpFilter
@@ -85,7 +85,7 @@ class AV1HighbdWarpFilterTest
     void RunCheckOutput(highbd_warp_affine_func test_impl);
     void RunSpeedTest(highbd_warp_affine_func test_impl);
 
-    svt_av1_test_tool::SVTRandom *rnd_;
+    svt_av2_test_tool::SVTRandom *rnd_;
 };
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(AV1HighbdWarpFilterTest);
 

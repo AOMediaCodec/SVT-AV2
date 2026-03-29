@@ -17,7 +17,7 @@
 #include "noise_model.h"
 
 namespace {
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 #if CONFIG_ENABLE_FILM_GRAIN
 const int32_t MAX_SIZE = 300;
 const int32_t test_time = 20;
@@ -76,9 +76,9 @@ TEST(fg_add_block_observations_internal, AVX2) {
         rand_double_array(a_buff_ref, MAX_SIZE * MAX_SIZE, &rnd_float);
         memcpy(a_buff_mod, a_buff_ref, sizeof(double) * MAX_SIZE * MAX_SIZE);
 
-        svt_av1_add_block_observations_internal_c(
+        svt_av2_add_block_observations_internal_c(
             n, val, recp_sqr, buffer, buffer_norm_ref, b_buff_ref, a_buff_ref);
-        svt_av1_add_block_observations_internal_avx2(
+        svt_av2_add_block_observations_internal_avx2(
             n, val, recp_sqr, buffer, buffer_norm_mod, b_buff_mod, a_buff_mod);
 
         // compare results
@@ -136,9 +136,9 @@ TEST(fg_pointwise_multiply, AVX2) {
         rand_double_array(b_d_buff, MAX_SIZE, &rnd_float);
         rand_double_array(c_d_buff, MAX_SIZE, &rnd_float);
 
-        svt_av1_pointwise_multiply_c(
+        svt_av2_pointwise_multiply_c(
             a_buff, b_buff_ref, c_buff_ref, b_d_buff, c_d_buff, n);
-        svt_av1_pointwise_multiply_avx2(
+        svt_av2_pointwise_multiply_avx2(
             a_buff, b_buff_mod, c_buff_mod, b_d_buff, c_d_buff, n);
 
         // compare results
@@ -183,9 +183,9 @@ TEST(fg_apply_window_to_plane, AVX2) {
         rand_float_array(out_ref, MAX_SIZE * MAX_SIZE, &rnd_float);
         memcpy(out_mod, out_ref, sizeof(float) * MAX_SIZE * MAX_SIZE);
 
-        svt_av1_apply_window_function_to_plane_c(
+        svt_av2_apply_window_function_to_plane_c(
             MAX_SIZE, n, out_ref, MAX_SIZE, block, plane, window);
-        svt_av1_apply_window_function_to_plane_avx2(
+        svt_av2_apply_window_function_to_plane_avx2(
             MAX_SIZE, n, out_mod, MAX_SIZE, block, plane, window);
 
         // compare results

@@ -10,10 +10,10 @@
  * https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef _SVT_AV1_CONFIG_ENCODER_H_
-#define _SVT_AV1_CONFIG_ENCODER_H_
-#include "EbSvtAv1.h"
-#include "EbSvtAv1Enc.h"
+#ifndef _SVT_AV2_CONFIG_ENCODER_H_
+#define _SVT_AV2_CONFIG_ENCODER_H_
+#include "EbSvtAv2.h"
+#include "EbSvtAv2Enc.h"
 #include "app_config.h"
 #include <string>
 #include <memory>
@@ -24,7 +24,7 @@ EbConfigWrapper create_enc_config(void);
 void release_enc_config(EbConfig *config_ptr);
 EbErrorType set_enc_config(EbConfig *config, const char *name,
                            const char *value);
-void copy_enc_param(EbSvtAv1EncConfiguration *dst_enc_config,
+void copy_enc_param(EbSvtAv2EncConfiguration *dst_enc_config,
                     EbConfig *config_ptr);
 std::string get_enc_token(const char *name);
 

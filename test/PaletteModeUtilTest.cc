@@ -14,8 +14,8 @@
  * @file PaletteModeUtilTest.cc
  *
  * @brief Unit test for util functions in palette mode:
- * - svt_av1_count_colors
- * - svt_av1_count_colors_highbd
+ * - svt_av2_count_colors
+ * - svt_av2_count_colors_highbd
  * - av1_k_means_dim1
  * - av1_k_means_dim2
  *
@@ -35,20 +35,20 @@
 
 using std::tuple;
 using std::vector;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 namespace {
 
-extern "C" int svt_av1_count_colors(const uint8_t *src, int stride, int rows,
+extern "C" int svt_av2_count_colors(const uint8_t *src, int stride, int rows,
                                     int cols, int *val_count);
-extern "C" int svt_av1_count_colors_highbd(uint16_t *src, int stride, int rows,
+extern "C" int svt_av2_count_colors_highbd(uint16_t *src, int stride, int rows,
                                            int cols, int bit_depth,
                                            int *val_count);
 
 /**
  * @brief Unit test for counting colors:
- * - svt_av1_count_colors
- * - svt_av1_count_colors_highbd
+ * - svt_av2_count_colors
+ * - svt_av2_count_colors_highbd
  *
  * Test strategy:
  * Feeds the random value both into test function and the vector without
@@ -124,7 +124,7 @@ class ColorCountLbdTest : public ColorCountTest<uint8_t> {
         const int max_colors = (1 << bd_);
         memset(val_count_, 0, max_colors * sizeof(int));
         unsigned int colors =
-            (unsigned int)svt_av1_count_colors(input_, 64, 64, 64, val_count_);
+            (unsigned int)svt_av2_count_colors(input_, 64, 64, 64, val_count_);
         return colors;
     }
 };
@@ -138,7 +138,7 @@ class ColorCountHbdTest : public ColorCountTest<uint16_t> {
     unsigned int count_color() override {
         const int max_colors = (1 << bd_);
         memset(val_count_, 0, max_colors * sizeof(int));
-        unsigned int colors = (unsigned int)svt_av1_count_colors_highbd(
+        unsigned int colors = (unsigned int)svt_av2_count_colors_highbd(
             input_, 64, 64, 64, bd_, val_count_);
         return colors;
     }
@@ -159,10 +159,10 @@ TEST_F(ColorCountHbdTest, MatchTest12Bit) {
     run_test(1000);
 }
 
-extern "C" void svt_av1_k_means_dim1_c(const int *data, int *centroids,
+extern "C" void svt_av2_k_means_dim1_c(const int *data, int *centroids,
                                        uint8_t *indices, int n, int k,
                                        int max_itr);
-extern "C" void svt_av1_k_means_dim2_c(const int *data, int *centroids,
+extern "C" void svt_av2_k_means_dim2_c(const int *data, int *centroids,
                                        uint8_t *indices, int n, int k,
                                        int max_itr);
 static const int MaxItr = 50;
@@ -208,7 +208,7 @@ class KMeansTest : public ::testing::TestWithParam<int> {
             data_[i] = tmp[i] = palette[rnd_.random() % max_colors];
         delete[] palette;
         int val_count[MAX_PALETTE_SQUARE] = {0};
-        return svt_av1_count_colors(tmp, 64, 64, 64, val_count);
+        return svt_av2_count_colors(tmp, 64, 64, 64, val_count);
     }
 
     void run_test(size_t times) {
@@ -218,7 +218,7 @@ class KMeansTest : public ::testing::TestWithParam<int> {
             const int colors = prepare_data(max_colors);
             int centroids[PALETTE_MAX_SIZE] = {0};
             int k = AOMMIN(colors, k_);
-            svt_av1_k_means_dim1_c(
+            svt_av2_k_means_dim1_c(
                 data_, centroids, indices, MAX_PALETTE_SQUARE, k, MaxItr);
             check_output(centroids, k, data_, indices, MAX_PALETTE_SQUARE);
         }
@@ -266,7 +266,7 @@ class KMeansTest : public ::testing::TestWithParam<int> {
             const int colors = prepare_data_2d(max_colors);
             int centroids[2 * PALETTE_MAX_SIZE] = {0};
             int k = AOMMIN(colors, k_);
-            svt_av1_k_means_dim2_c(
+            svt_av2_k_means_dim2_c(
                 data_, centroids, indices, MAX_PALETTE_SQUARE, k, MaxItr);
             check_output_2d(centroids, k, data_, indices, MAX_PALETTE_SQUARE);
         }
@@ -453,7 +453,7 @@ class Av1KMeansDim
 
         prepare_data();
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             for (int k = PALETTE_MIN_SIZE; k <= PALETTE_MAX_SIZE; k++) {
@@ -467,7 +467,7 @@ class Av1KMeansDim
             }
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             for (int k = PALETTE_MIN_SIZE; k <= PALETTE_MAX_SIZE; k++) {
@@ -481,15 +481,15 @@ class Av1KMeansDim
             }
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         check_output();
 
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -562,15 +562,15 @@ TEST_P(Av1KMeansDimTest, DISABLED_speed) {
 };
 
 std::tuple<av1_k_means_func, av1_k_means_func> TEST_FUNC_PAIRS[] = {
-    std::make_tuple(svt_av1_k_means_dim1_c, svt_av1_k_means_dim1_avx2),
-    std::make_tuple(svt_av1_k_means_dim2_c, svt_av1_k_means_dim2_avx2)};
+    std::make_tuple(svt_av2_k_means_dim1_c, svt_av2_k_means_dim1_avx2),
+    std::make_tuple(svt_av2_k_means_dim2_c, svt_av2_k_means_dim2_avx2)};
 
 std::tuple<av1_k_means_indices_func, av1_k_means_indices_func>
     TEST_INDICES_FUNC_PAIRS[] = {
-        std::make_tuple(svt_av1_calc_indices_dim1_c,
-                        svt_av1_calc_indices_dim1_avx2),
-        std::make_tuple(svt_av1_calc_indices_dim2_c,
-                        svt_av1_calc_indices_dim2_avx2)};
+        std::make_tuple(svt_av2_calc_indices_dim1_c,
+                        svt_av2_calc_indices_dim1_avx2),
+        std::make_tuple(svt_av2_calc_indices_dim2_c,
+                        svt_av2_calc_indices_dim2_avx2)};
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, Av1KMeansDimTest,
@@ -589,10 +589,10 @@ INSTANTIATE_TEST_SUITE_P(
 #if ARCH_AARCH64
 std::tuple<av1_k_means_indices_func, av1_k_means_indices_func>
     TEST_INDICES_FUNC_PAIRS[] = {
-        std::make_tuple(svt_av1_calc_indices_dim1_c,
-                        svt_av1_calc_indices_dim1_neon),
-        std::make_tuple(svt_av1_calc_indices_dim2_c,
-                        svt_av1_calc_indices_dim2_neon)};
+        std::make_tuple(svt_av2_calc_indices_dim1_c,
+                        svt_av2_calc_indices_dim1_neon),
+        std::make_tuple(svt_av2_calc_indices_dim2_c,
+                        svt_av2_calc_indices_dim2_neon)};
 
 INSTANTIATE_TEST_SUITE_P(
     NEON, Av1KMeansIndicesDimTest,

@@ -19,7 +19,7 @@
 extern "C" {
 #endif
 
-void svt_av1_get_nz_map_contexts_c(const uint8_t* const levels, const int16_t* const scan, const uint16_t eob,
+void svt_av2_get_nz_map_contexts_c(const uint8_t* const levels, const int16_t* const scan, const uint16_t eob,
                                    const TxSize tx_size, const TxClass tx_class, int8_t* const coeff_contexts);
 #ifdef __cplusplus
 } // extern "C"

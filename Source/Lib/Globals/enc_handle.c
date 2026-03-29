@@ -172,7 +172,7 @@ void    svt_aom_asm_set_convolve_asm_table(void);
 void    svt_aom_asm_set_convolve_hbd_asm_table(void);
 void    svt_aom_init_intra_dc_predictors_c_internal(void);
 void    svt_aom_init_intra_predictors_internal(void);
-void    svt_av1_init_me_luts(void);
+void    svt_av2_init_me_luts(void);
 uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode);
 uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_level, uint32_t source_width,
                               uint32_t source_height);
@@ -473,7 +473,7 @@ static EbErrorType load_default_buffer_configuration_settings(SequenceControlSet
                                                                                             16, min_child, max_child) +
             superres_count;
     } else {
-        const uint8_t pcs_processes                    = scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR &&
+        const uint8_t pcs_processes                    = scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR &&
                 scs->static_config.pass == ENC_SECOND_PASS
                                ? 24
                                : 20;
@@ -1235,7 +1235,7 @@ static int create_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
 }
 
 void init_fn_ptr(void);
-void svt_av1_init_wedge_masks(void);
+void svt_av2_init_wedge_masks(void);
 void init_ii_masks(void);
 
 static ONCE_ROUTINE(init_global_tables) {
@@ -1243,9 +1243,9 @@ static ONCE_ROUTINE(init_global_tables) {
     svt_aom_init_intra_dc_predictors_c_internal();
     svt_aom_asm_set_convolve_hbd_asm_table();
     svt_aom_init_intra_predictors_internal();
-    svt_av1_init_me_luts();
+    svt_av2_init_me_luts();
     init_fn_ptr();
-    svt_av1_init_wedge_masks();
+    svt_av2_init_wedge_masks();
     init_ii_masks();
     ONCE_ROUTINE_EPILOG;
 }
@@ -1255,7 +1255,7 @@ DEFINE_ONCE(global_tables_once);
 /**********************************
 * Initialize Encoder Library
 **********************************/
-EB_API EbErrorType svt_av1_enc_init(EbComponentType* svt_enc_component) {
+EB_API EbErrorType svt_av2_enc_init(EbComponentType* svt_enc_component) {
     if (svt_enc_component == NULL) {
         return EB_ErrorBadParameter;
     }
@@ -1468,7 +1468,7 @@ EB_API EbErrorType svt_av1_enc_init(EbComponentType* svt_enc_component) {
     tpl_ports[TPL_INPUT_PORT_TPL].count           = scs->tpl_disp_process_init_count;
     {
         // Must always allocate mem b/c don't know if restoration is on or off at this point
-        // The restoration assumes only 1 tile is used, so only allocate for 1 tile... see svt_av1_alloc_restoration_struct()
+        // The restoration assumes only 1 tile is used, so only allocate for 1 tile... see svt_av2_alloc_restoration_struct()
         PictureControlSet* pcs =
             (PictureControlSet*)enc_handle_ptr->picture_control_set_pool_ptr->wrapper_ptr_pool[0]->object_ptr;
         scs->rest_units_per_tile = pcs->rst_info[0 /*Y-plane*/].units_per_tile;
@@ -2033,7 +2033,7 @@ static EbErrorType enc_drain_queue(EbComponentType* svt_enc_component) {
     do {
         EbBufferHeaderType* receive_buffer = NULL;
         EbErrorType         return_error;
-        switch ((return_error = svt_av1_enc_get_packet(svt_enc_component, &receive_buffer, 1))) {
+        switch ((return_error = svt_av2_enc_get_packet(svt_enc_component, &receive_buffer, 1))) {
         case EB_ErrorMax:
             return EB_ErrorMax;
         case EB_NoErrorEmptyQueue:
@@ -2044,7 +2044,7 @@ static EbErrorType enc_drain_queue(EbComponentType* svt_enc_component) {
         }
         if (receive_buffer) {
             eos = receive_buffer->flags & EB_BUFFERFLAG_EOS;
-            svt_av1_enc_release_out_buffer(&receive_buffer);
+            svt_av2_enc_release_out_buffer(&receive_buffer);
             receive_buffer = NULL;
         }
     } while (!eos);
@@ -2054,7 +2054,7 @@ static EbErrorType enc_drain_queue(EbComponentType* svt_enc_component) {
 /**********************************
 * DeInitialize Encoder Library
 **********************************/
-EB_API EbErrorType svt_av1_enc_deinit(EbComponentType* svt_enc_component) {
+EB_API EbErrorType svt_av2_enc_deinit(EbComponentType* svt_enc_component) {
     if (!svt_enc_component || !svt_enc_component->p_component_private) {
         return EB_ErrorBadParameter;
     }
@@ -2064,7 +2064,7 @@ EB_API EbErrorType svt_av1_enc_deinit(EbComponentType* svt_enc_component) {
     if (handle->input_y8b_buffer_producer_fifo_ptr && handle->frame_received) {
         if (!handle->eos_received) {
             SVT_ERROR("deinit called without sending EOS!\n");
-            svt_av1_enc_send_picture(svt_enc_component, &(EbBufferHeaderType){.flags = EB_BUFFERFLAG_EOS});
+            svt_av2_enc_send_picture(svt_enc_component, &(EbBufferHeaderType){.flags = EB_BUFFERFLAG_EOS});
         }
 
         EbErrorType return_error = enc_drain_queue(svt_enc_component);
@@ -2099,14 +2099,14 @@ EB_API EbErrorType svt_av1_enc_deinit(EbComponentType* svt_enc_component) {
     return EB_ErrorNone;
 }
 
-static EbErrorType init_svt_av1_encoder_handle(EbComponentType* hComponent);
+static EbErrorType init_svt_av2_encoder_handle(EbComponentType* hComponent);
 
 /**********************************
 * GetHandle
 **********************************/
-EB_API EbErrorType svt_av1_enc_init_handle(
+EB_API EbErrorType svt_av2_enc_init_handle(
     EbComponentType**         p_handle, // Function to be called in the future for manipulating the component
-    EbSvtAv1EncConfiguration* config_ptr) // pointer passed back to the client during callbacks
+    EbSvtAv2EncConfiguration* config_ptr) // pointer passed back to the client during callbacks
 
 {
     if (p_handle == NULL) {
@@ -2116,13 +2116,13 @@ EB_API EbErrorType svt_av1_enc_init_handle(
     EB_MALLOC_OBJECT(*p_handle);
     // Init Component OS objects (threads, semaphores, etc.)
     // also links the various Component control functions
-    EbErrorType return_error = init_svt_av1_encoder_handle(*p_handle);
+    EbErrorType return_error = init_svt_av2_encoder_handle(*p_handle);
 
     if (return_error == EB_ErrorNone) {
-        return_error = svt_av1_set_default_params(config_ptr);
+        return_error = svt_av2_set_default_params(config_ptr);
     }
     if (return_error != EB_ErrorNone) {
-        svt_av1_enc_deinit(*p_handle);
+        svt_av2_enc_deinit(*p_handle);
         EB_FREE(*p_handle);
         *p_handle = NULL;
         return return_error;
@@ -2134,7 +2134,7 @@ EB_API EbErrorType svt_av1_enc_init_handle(
 /**********************************
 * Encoder Componenet DeInit
 **********************************/
-EbErrorType svt_av1_enc_component_de_init(EbComponentType* svt_enc_component) {
+EbErrorType svt_av2_enc_component_de_init(EbComponentType* svt_enc_component) {
     EbErrorType return_error = EB_ErrorNone;
 
     if (svt_enc_component->p_component_private) {
@@ -2148,11 +2148,11 @@ EbErrorType svt_av1_enc_component_de_init(EbComponentType* svt_enc_component) {
 }
 
 /**********************************
-* svt_av1_enc_deinit_handle
+* svt_av2_enc_deinit_handle
 **********************************/
-EB_API EbErrorType svt_av1_enc_deinit_handle(EbComponentType* svt_enc_component) {
+EB_API EbErrorType svt_av2_enc_deinit_handle(EbComponentType* svt_enc_component) {
     if (svt_enc_component) {
-        EbErrorType return_error = svt_av1_enc_component_de_init(svt_enc_component);
+        EbErrorType return_error = svt_av2_enc_component_de_init(svt_enc_component);
 
         EB_FREE(svt_enc_component);
         svt_decrease_component_count();
@@ -2163,7 +2163,7 @@ EB_API EbErrorType svt_av1_enc_deinit_handle(EbComponentType* svt_enc_component)
 
 // Sets the default intra period the closest possible to 1 second without breaking the minigop
 static int32_t compute_default_intra_period(SequenceControlSet* scs) {
-    EbSvtAv1EncConfiguration* config = &scs->static_config;
+    EbSvtAv2EncConfiguration* config = &scs->static_config;
 
     double  fps           = scs->frame_rate;
     int32_t mini_gop_size = (1 << (config->hierarchical_levels));
@@ -2180,7 +2180,7 @@ static int32_t compute_default_intra_period(SequenceControlSet* scs) {
 /*
 Calculates the default LAD value
 */
-static uint32_t compute_default_look_ahead(EbSvtAv1EncConfiguration* config) {
+static uint32_t compute_default_look_ahead(EbSvtAv2EncConfiguration* config) {
     int32_t  lad;
     uint32_t mg_size = 1 << config->hierarchical_levels;
 
@@ -2190,7 +2190,7 @@ static uint32_t compute_default_look_ahead(EbSvtAv1EncConfiguration* config) {
     uint32_t eos_delay    = 1;
     uint32_t max_tf_delay = 6;
 
-    if (config->rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF) {
+    if (config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
         lad = (1 + mg_size) * (1 + MIN_LAD_MG) + max_tf_delay + eos_delay;
     } else {
         lad = (1 + mg_size) * (1 + RC_DEFAULT_LAD_MG) + max_tf_delay + eos_delay;
@@ -2236,7 +2236,7 @@ static void update_look_ahead(SequenceControlSet* scs) {
             "%d\n",
             scs->static_config.look_ahead_distance);
     } else if (scs->lad_mg > scs->tpl_lad_mg &&
-               (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF ||
+               (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF ||
                 scs->static_config.pass == ENC_FIRST_PASS || scs->static_config.pass == ENC_SECOND_PASS)) {
         scs->lad_mg                            = scs->tpl_lad_mg;
         scs->static_config.look_ahead_distance = (1 + mg_size) * (scs->lad_mg + 1) + scs->scd_delay + eos_delay;
@@ -3304,7 +3304,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
         break;
     }
     // For low delay mode, list1 references are not used
-    if (scs->static_config.pred_structure == LOW_DELAY && scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR) {
+    if (scs->static_config.pred_structure == LOW_DELAY && scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR) {
         mrp_ctrl->sc_base_ref_list1_count     = 0;
         mrp_ctrl->sc_non_base_ref_list1_count = 0;
         mrp_ctrl->base_ref_list1_count        = 0;
@@ -3399,7 +3399,7 @@ static uint8_t get_tpl(uint8_t pred_structure, uint8_t superres_mode, uint8_t re
 * Set multi Pass Params
 */
 void set_multi_pass_params(SequenceControlSet* scs) {
-    EbSvtAv1EncConfiguration* config = &scs->static_config;
+    EbSvtAv2EncConfiguration* config = &scs->static_config;
 
     // Update passes
     if (scs->static_config.pass != ENC_SINGLE_PASS) {
@@ -3422,15 +3422,15 @@ void set_multi_pass_params(SequenceControlSet* scs) {
         } else {
             scs->static_config.enc_mode = MAX_ENC_PRESET;
         }
-        scs->static_config.rate_control_mode  = SVT_AV1_RC_MODE_CQP_OR_CRF;
+        scs->static_config.rate_control_mode  = SVT_AV2_RC_MODE_CQP_OR_CRF;
         scs->static_config.qp                 = 43;
-        scs->static_config.intra_refresh_type = SVT_AV1_KF_REFRESH;
+        scs->static_config.intra_refresh_type = SVT_AV2_KF_REFRESH;
         scs->static_config.max_bit_rate       = 0;
         break;
     }
     case ENC_SECOND_PASS: {
         scs->final_pass_preset                = config->enc_mode;
-        scs->static_config.intra_refresh_type = SVT_AV1_KF_REFRESH;
+        scs->static_config.intra_refresh_type = SVT_AV2_KF_REFRESH;
         break;
     }
     default: {
@@ -3451,7 +3451,7 @@ void set_multi_pass_params(SequenceControlSet* scs) {
     }
 
     if (scs->lap_rc) {
-        scs->static_config.intra_refresh_type = SVT_AV1_KF_REFRESH;
+        scs->static_config.intra_refresh_type = SVT_AV2_KF_REFRESH;
     }
     if (scs->static_config.pass == ENC_FIRST_PASS && scs->final_pass_preset > ENC_M6) {
         scs->rc_stat_gen_pass_mode = 1;
@@ -3460,8 +3460,8 @@ void set_multi_pass_params(SequenceControlSet* scs) {
     }
 
     if (scs->static_config.recode_loop > 0 &&
-        ((scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF && scs->static_config.max_bit_rate == 0) ||
-         (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR))) {
+        ((scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF && scs->static_config.max_bit_rate == 0) ||
+         (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR))) {
         // Only allow re-encoding for VBR or capped CRF, otherwise force recode_loop to DISALLOW_RECODE or 0
         scs->static_config.recode_loop = DISALLOW_RECODE;
     } else if (scs->static_config.recode_loop == ALLOW_RECODE_DEFAULT) {
@@ -3484,7 +3484,7 @@ static void validate_scaling_params(SequenceControlSet* scs) {
     }
     if (scs->static_config.resize_mode == RESIZE_DYNAMIC) {
         if (scs->static_config.pred_structure != LOW_DELAY || scs->static_config.pass != ENC_SINGLE_PASS ||
-            scs->static_config.rate_control_mode != SVT_AV1_RC_MODE_CBR) {
+            scs->static_config.rate_control_mode != SVT_AV2_RC_MODE_CBR) {
             SVT_WARN("Resize dynamic mode only works at 1-pass CBR low delay mode!\n");
             scs->static_config.resize_mode = RESIZE_NONE;
         }
@@ -3686,7 +3686,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         }
     }
     // Set initial qp for vbr and middle pass
-    if ((scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR) || (scs->static_config.pass == ENC_FIRST_PASS)) {
+    if ((scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR) || (scs->static_config.pass == ENC_FIRST_PASS)) {
         if (scs->static_config.qp != DEFAULT_QP) {
             SVT_WARN("The input q value is ignored in vbr mode %d\n", scs->static_config.qp);
         }
@@ -3780,7 +3780,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         }
         scs->tpl_lad_mg = MIN(
             2, tpl_lad_mg); // lad_mg is capped to 2 because tpl was optimised only for 1,2 and 3 mini-gops
-        if (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CQP_OR_CRF) {
+        if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
             scs->lad_mg = scs->tpl_lad_mg;
         } else {
             // update the look ahead size
@@ -3829,7 +3829,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         scs->seq_header.sb_size_log2 = 4;
     }
 
-    if (scs->static_config.enable_variance_boost && scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR) {
+    if (scs->static_config.enable_variance_boost && scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR) {
         scs->static_config.enable_variance_boost = false;
         SVT_WARN("Variance Boost is incompatible with CBR rate control, disabling Variance Boost\n");
     }
@@ -3847,7 +3847,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
             "Restricting transform sizes to a max of 32x32 might reduce coding efficiency at low to medium fidelity "
             "settings. Use with caution!\n");
     }
-    if (scs->static_config.intra_refresh_type == SVT_AV1_FWDKF_REFRESH && scs->static_config.hierarchical_levels != 4) {
+    if (scs->static_config.intra_refresh_type == SVT_AV2_FWDKF_REFRESH && scs->static_config.hierarchical_levels != 4) {
         scs->static_config.hierarchical_levels = 4;
         SVT_WARN(
             "Fwd key frame is only supported for hierarchical levels 4 at this point. Hierarchical levels are set to "
@@ -3940,7 +3940,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     { scs->border += 4; }
 
     scs->static_config.enable_overlays = !scs->static_config.enable_tf ||
-            (scs->static_config.rate_control_mode != SVT_AV1_RC_MODE_CQP_OR_CRF)
+            (scs->static_config.rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF)
         ? 0
         : scs->static_config.enable_overlays;
 
@@ -3970,8 +3970,8 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
 
     scs->list0_only_base = scs->static_config.enc_mode > ENC_M2;
 
-    if (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR ||
-        scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR || scs->input_resolution >= INPUT_SIZE_4K_RANGE ||
+    if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR ||
+        scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR || scs->input_resolution >= INPUT_SIZE_4K_RANGE ||
         scs->static_config.pred_structure != RANDOM_ACCESS || scs->static_config.pass != ENC_SINGLE_PASS) {
         scs->enable_dg = 0;
     } else {
@@ -4035,7 +4035,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     scs->fast_aa_aware_screen_detection_mode = (scs->static_config.enc_mode >= ENC_M3) ? 1 : 0;
 }
 
-static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration* config_struct) {
+static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv2EncConfiguration* config_struct) {
     scs->max_input_luma_width  = config_struct->source_width;
     scs->max_input_luma_height = config_struct->source_height;
     // SB Definitions
@@ -4171,7 +4171,7 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
 
     memcpy(scs->static_config.lambda_scale_factors,
            config_struct->lambda_scale_factors,
-           SVT_AV1_FRAME_UPDATE_TYPES * sizeof(int32_t));
+           SVT_AV2_FRAME_UPDATE_TYPES * sizeof(int32_t));
 
     scs->static_config.rc_stats_buffer = config_struct->rc_stats_buffer;
     scs->static_config.pass            = config_struct->pass;
@@ -4226,7 +4226,7 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     // Rate Control
     scs->static_config.scene_change_detection = config_struct->scene_change_detection;
     if (config_struct->lossless && config_struct->rate_control_mode) {
-        scs->static_config.rate_control_mode = SVT_AV1_RC_MODE_CQP_OR_CRF;
+        scs->static_config.rate_control_mode = SVT_AV2_RC_MODE_CQP_OR_CRF;
         SVT_WARN("Switched to CQP mode since lossless coding is enabled\n");
     } else {
         scs->static_config.rate_control_mode = config_struct->rate_control_mode;
@@ -4248,19 +4248,19 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     // Set the default hierarchical levels
     if (scs->static_config.hierarchical_levels == HIERARCHICAL_LEVELS_AUTO) {
         scs->static_config.hierarchical_levels = scs->static_config.pred_structure == LOW_DELAY &&
-                (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR ||
+                (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR ||
                  !(scs->static_config.enc_mode <= ENC_M9))
             ? 2
             : scs->static_config.pred_structure == LOW_DELAY ? 3
-            : scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR ||
-                scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR ||
+            : scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR ||
+                scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR ||
                 (input_resolution >= INPUT_SIZE_1080p_RANGE && scs->static_config.enc_mode >= ENC_M8) ||
                 !(scs->static_config.enc_mode <= ENC_M8) || input_resolution >= INPUT_SIZE_8K_RANGE
             ? 4
             : 5;
     }
     if (scs->static_config.pass == ENC_SINGLE_PASS && scs->static_config.pred_structure == LOW_DELAY) {
-        if (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR &&
+        if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
             scs->static_config.hierarchical_levels != 2) {
             scs->static_config.hierarchical_levels = 2;
             SVT_WARN("Forced Low delay CBR mode to use HierarchicalLevels = 2\n");
@@ -4297,7 +4297,7 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     scs->static_config.under_shoot_pct     = config_struct->under_shoot_pct;
     scs->static_config.over_shoot_pct      = config_struct->over_shoot_pct;
     if (scs->static_config.under_shoot_pct == (uint32_t)DEFAULT) {
-        if (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR) {
+        if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR) {
             scs->static_config.under_shoot_pct = 50;
         } else {
             scs->static_config.under_shoot_pct = 25;
@@ -4313,7 +4313,7 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
     scs->static_config.starting_buffer_level_ms = config_struct->starting_buffer_level_ms;
     scs->static_config.optimal_buffer_level_ms  = config_struct->optimal_buffer_level_ms;
     scs->static_config.recode_loop              = config_struct->recode_loop;
-    if (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR && scs->static_config.pass == ENC_SINGLE_PASS) {
+    if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR && scs->static_config.pass == ENC_SINGLE_PASS) {
         scs->lap_rc = 1;
     } else {
         scs->lap_rc = 0;
@@ -4553,8 +4553,8 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv1EncConfiguration*
 
 * Set Parameter
 **********************************/
-EB_API EbErrorType svt_av1_enc_set_parameter(EbComponentType*          svt_enc_component,
-                                             EbSvtAv1EncConfiguration* config_struct) {
+EB_API EbErrorType svt_av2_enc_set_parameter(EbComponentType*          svt_enc_component,
+                                             EbSvtAv2EncConfiguration* config_struct) {
     if (svt_enc_component == NULL) {
         return EB_ErrorBadParameter;
     }
@@ -4563,7 +4563,7 @@ EB_API EbErrorType svt_av1_enc_set_parameter(EbComponentType*          svt_enc_c
     SequenceControlSet* scs        = enc_handle->scs_instance->scs;
     copy_api_from_app(scs, config_struct);
 
-    EbErrorType return_error = svt_av1_verify_settings(scs);
+    EbErrorType return_error = svt_av2_verify_settings(scs);
 
     if (return_error == EB_ErrorBadParameter) {
         return EB_ErrorBadParameter;
@@ -4582,7 +4582,7 @@ EB_API EbErrorType svt_av1_enc_set_parameter(EbComponentType*          svt_enc_c
     }
     return_error = load_default_buffer_configuration_settings(scs);
 
-    svt_av1_print_lib_params(scs);
+    svt_av2_print_lib_params(scs);
 
     // free frame scale events after copy to encoder
     if (config_struct->frame_scale_evts.resize_denoms) {
@@ -4594,7 +4594,7 @@ EB_API EbErrorType svt_av1_enc_set_parameter(EbComponentType*          svt_enc_c
     if (config_struct->frame_scale_evts.start_frame_nums) {
         EB_FREE(config_struct->frame_scale_evts.start_frame_nums);
     }
-    memset(&config_struct->frame_scale_evts, 0, sizeof(SvtAv1FrameScaleEvts));
+    memset(&config_struct->frame_scale_evts, 0, sizeof(SvtAv2FrameScaleEvts));
 
     // free sframe position list
     if (config_struct->sframe_posi.sframe_qps) {
@@ -4606,12 +4606,12 @@ EB_API EbErrorType svt_av1_enc_set_parameter(EbComponentType*          svt_enc_c
     if (config_struct->sframe_posi.sframe_posis) {
         EB_FREE(config_struct->sframe_posi.sframe_posis);
     }
-    memset(&config_struct->sframe_posi, 0, sizeof(SvtAv1SFramePositions));
+    memset(&config_struct->sframe_posi, 0, sizeof(SvtAv2SFramePositions));
 
     return return_error;
 }
 
-EB_API EbErrorType svt_av1_enc_stream_header(EbComponentType*     svt_enc_component,
+EB_API EbErrorType svt_av2_enc_stream_header(EbComponentType*     svt_enc_component,
                                              EbBufferHeaderType** output_stream_ptr) {
     EbErrorType return_error = EB_ErrorNone;
 
@@ -4656,7 +4656,7 @@ EB_API EbErrorType svt_av1_enc_stream_header(EbComponentType*     svt_enc_compon
     return return_error;
 }
 
-EB_API EbErrorType svt_av1_enc_stream_header_release(EbBufferHeaderType* stream_header_ptr) {
+EB_API EbErrorType svt_av2_enc_stream_header_release(EbBufferHeaderType* stream_header_ptr) {
     EbErrorType return_error = EB_ErrorNone;
 
     if (!stream_header_ptr || !(stream_header_ptr->p_buffer)) {
@@ -4861,15 +4861,15 @@ static EbErrorType copy_frame_buffer(SequenceControlSet* scs, uint8_t* destinati
     const uint32_t chroma_height = (luma_height + subsampling_y) >> subsampling_y;
 
     if (scs->static_config.encoder_bit_depth == EB_EIGHT_BIT) {
-        svt_av1_copy_wxh_8bit(input_ptr->luma,
+        svt_av2_copy_wxh_8bit(input_ptr->luma,
                               input_ptr->y_stride,
                               y8b_input_picture_ptr->y_buffer,
                               input_pic->y_stride,
                               luma_height,
                               luma_width);
-        svt_av1_copy_wxh_8bit(
+        svt_av2_copy_wxh_8bit(
             input_ptr->cb, input_ptr->cb_stride, input_pic->u_buffer, input_pic->u_stride, chroma_height, chroma_width);
-        svt_av1_copy_wxh_8bit(
+        svt_av2_copy_wxh_8bit(
             input_ptr->cr, input_ptr->cr_stride, input_pic->v_buffer, input_pic->v_stride, chroma_height, chroma_width);
     } else { // 10bit packed
         uint32_t comp_stride_y = input_pic->y_stride / 4;
@@ -4946,7 +4946,7 @@ static EbErrorType copy_private_data_list(EbBufferHeaderType* dst, EbBufferHeade
 **************************************/
 EbErrorType svt_input_buffer_header_update(EbBufferHeaderType* input_buffer, SequenceControlSet* scs, bool noy8b) {
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv1EncConfiguration*   config   = &scs->static_config;
+    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -4984,7 +4984,7 @@ EbErrorType svt_input_buffer_header_update(EbBufferHeaderType* input_buffer, Seq
 **************************************/
 EbErrorType svt_input_y8b_update(EbBufferHeaderType* input_buffer, SequenceControlSet* scs) {
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv1EncConfiguration*   config   = &scs->static_config;
+    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
     uint8_t                     is_16bit = 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -5100,7 +5100,7 @@ static EbErrorType validate_on_the_fly_settings(EbBufferHeaderType* input_ptr, S
     EbPrivDataNode* node = (EbPrivDataNode*)input_ptr->p_app_private;
     while (node) {
         if (node->node_type == RES_CHANGE_EVENT) {
-            SvtAv1InputPicDef* node_data = (SvtAv1InputPicDef*)node->data;
+            SvtAv2InputPicDef* node_data = (SvtAv2InputPicDef*)node->data;
             if (input_ptr->pic_type != EB_AV1_KEY_PICTURE) {
                 input_ptr->flags = EB_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly not supported for non key frames\n");
@@ -5150,9 +5150,9 @@ static EbErrorType validate_on_the_fly_settings(EbBufferHeaderType* input_ptr, S
                 SVT_ERROR("Resolution change on the fly is not supported for 10-bit encoding\n");
                 return EB_ErrorBadParameter;
             } else {
-                svt_aom_assert_err(node->size == sizeof(SvtAv1InputPicDef),
+                svt_aom_assert_err(node->size == sizeof(SvtAv2InputPicDef),
                                    "invalid private data of type RES_CHANGE_EVENT");
-                SvtAv1InputPicDef* input_pic_def = (SvtAv1InputPicDef*)node->data;
+                SvtAv2InputPicDef* input_pic_def = (SvtAv2InputPicDef*)node->data;
                 svt_block_on_mutex(config_mutex);
                 // Check if a resolution change occurred
                 scs->max_input_luma_width  = input_pic_def->input_luma_width;
@@ -5162,10 +5162,10 @@ static EbErrorType validate_on_the_fly_settings(EbBufferHeaderType* input_ptr, S
                 svt_release_mutex(config_mutex);
             }
         } else if (node->node_type == RATE_CHANGE_EVENT) {
-            SvtAv1RateInfo* node_data = (SvtAv1RateInfo*)node->data;
+            SvtAv2RateInfo* node_data = (SvtAv2RateInfo*)node->data;
             if ((scs->static_config.target_bit_rate != node_data->target_bit_rate) &&
                 !((scs->static_config.pred_structure == LOW_DELAY) &&
-                  (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR))) {
+                  (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR))) {
                 input_ptr->flags = EB_BUFFERFLAG_EOS;
                 SVT_ERROR("TBR change on the fly not supported for any mode other than Low-Delay CBR\n");
                 return EB_ErrorBadParameter;
@@ -5183,9 +5183,9 @@ static EbErrorType validate_on_the_fly_settings(EbBufferHeaderType* input_ptr, S
                 return EB_ErrorBadParameter;
             }
         } else if (node->node_type == FRAME_RATE_CHANGE_EVENT) {
-            SvtAv1FrameRateInfo* node_data = (SvtAv1FrameRateInfo*)node->data;
+            SvtAv2FrameRateInfo* node_data = (SvtAv2FrameRateInfo*)node->data;
             if (!((scs->static_config.pred_structure == LOW_DELAY) &&
-                  (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR))) {
+                  (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR))) {
                 input_ptr->flags = EB_BUFFERFLAG_EOS;
                 SVT_ERROR("Frame rate change on the fly not supported for any mode other than Low-Delay CBR\n");
                 return EB_ErrorBadParameter;
@@ -5206,7 +5206,7 @@ static EbErrorType validate_on_the_fly_settings(EbBufferHeaderType* input_ptr, S
 /**********************************
 * Empty This Buffer
 **********************************/
-EB_API EbErrorType svt_av1_enc_send_picture(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer) {
+EB_API EbErrorType svt_av2_enc_send_picture(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer) {
     EbErrorType         return_val     = EB_ErrorNone;
     EbEncHandle*        enc_handle_ptr = (EbEncHandle*)svt_enc_component->p_component_private;
     EbObjectWrapper*    eb_wrapper_ptr;
@@ -5268,7 +5268,7 @@ EB_API EbErrorType svt_av1_enc_send_picture(EbComponentType* svt_enc_component, 
 
     // check whether the n_filled_len has enough samples to be processed
     EbPictureBufferDesc*      input_pic      = (EbPictureBufferDesc*)lib_y8b_hdr->p_buffer;
-    EbSvtAv1EncConfiguration* config         = &scs->static_config;
+    EbSvtAv2EncConfiguration* config         = &scs->static_config;
     bool                      is_16bit_input = config->encoder_bit_depth > EB_EIGHT_BIT;
 
     const uint8_t subsampling_x = (config->encoder_color_format == EB_YUV444 ? 0 : 1);
@@ -5328,18 +5328,18 @@ static void copy_output_recon_buffer(EbBufferHeaderType* dst, EbBufferHeaderType
 }
 
 /**********************************
-* svt_av1_enc_get_packet sends out packet
+* svt_av2_enc_get_packet sends out packet
 **********************************/
-EB_API EbErrorType svt_av1_enc_get_packet(EbComponentType* svt_enc_component, EbBufferHeaderType** p_buffer,
+EB_API EbErrorType svt_av2_enc_get_packet(EbComponentType* svt_enc_component, EbBufferHeaderType** p_buffer,
                                           unsigned char pic_send_done) {
     EbErrorType                     return_error   = EB_ErrorNone;
     EbEncHandle*                    enc_handle     = (EbEncHandle*)svt_enc_component->p_component_private;
     EbObjectWrapper*                eb_wrapper_ptr = NULL;
     EbBufferHeaderType*             packet;
-    const EbSvtAv1EncConfiguration* cfg = &enc_handle->scs_instance->scs->static_config;
+    const EbSvtAv2EncConfiguration* cfg = &enc_handle->scs_instance->scs->static_config;
 
     // check if the user is claiming that the last picture has been sent
-    // without actually signalling it through svt_av1_enc_send_picture()
+    // without actually signalling it through svt_av2_enc_send_picture()
     assert(!(!enc_handle->eos_received && pic_send_done));
 
     // if we have already sent out an EOS, then the user should not be calling
@@ -5374,7 +5374,7 @@ EB_API EbErrorType svt_av1_enc_get_packet(EbComponentType* svt_enc_component, Eb
     return return_error;
 }
 
-EB_API void svt_av1_enc_release_out_buffer(EbBufferHeaderType** p_buffer) {
+EB_API void svt_av2_enc_release_out_buffer(EbBufferHeaderType** p_buffer) {
     if (p_buffer && (*p_buffer)->wrapper_ptr) {
         if ((*p_buffer)->p_buffer) {
             EB_FREE((*p_buffer)->p_buffer);
@@ -5388,7 +5388,7 @@ EB_API void svt_av1_enc_release_out_buffer(EbBufferHeaderType** p_buffer) {
 /**********************************
 * Fill This Buffer
 **********************************/
-EB_API EbErrorType svt_av1_get_recon(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer) {
+EB_API EbErrorType svt_av2_get_recon(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer) {
     EbErrorType      return_error   = EB_ErrorNone;
     EbEncHandle*     enc_handle     = (EbEncHandle*)svt_enc_component->p_component_private;
     EbObjectWrapper* eb_wrapper_ptr = NULL;
@@ -5438,13 +5438,13 @@ static void lib_svt_encoder_send_error_exit(EbPtr hComponent, uint32_t error_cod
     svt_post_full_object(eb_wrapper_ptr);
 }
 
-EB_API const char* svt_av1_get_version(void) {
-    return SVT_AV1_CVS_VERSION;
+EB_API const char* svt_av2_get_version(void) {
+    return SVT_AV2_CVS_VERSION;
 }
 
-EB_API void svt_av1_print_version(void) {
+EB_API void svt_av2_print_version(void) {
     SVT_INFO("-------------------------------------------\n");
-    SVT_INFO("SVT [version]:\tSVT-AV1 Encoder Lib %s\n", SVT_AV1_CVS_VERSION);
+    SVT_INFO("SVT [version]:\tSVT-AV2 Encoder Lib %s\n", SVT_AV2_CVS_VERSION);
     const char* compiler =
 #if defined(__clang__)
         __VERSION__ "\t"
@@ -5474,7 +5474,7 @@ EB_API void svt_av1_print_version(void) {
 /**
  * Set log callback, wrapper around internal function to ensure public functions are stored in one place.
  */
-EB_API void svt_av1_set_log_callback(SvtAv1LogCallback callback, void* context) {
+EB_API void svt_av2_set_log_callback(SvtAv2LogCallback callback, void* context) {
 #if !CONFIG_LOG_QUIET
     svt_aom_log_set_callback(callback, context);
 #else
@@ -5486,11 +5486,11 @@ EB_API void svt_av1_set_log_callback(SvtAv1LogCallback callback, void* context) 
 /**********************************
 * Encoder Handle Initialization
 **********************************/
-static EbErrorType init_svt_av1_encoder_handle(EbComponentType* hComponent) {
+static EbErrorType init_svt_av2_encoder_handle(EbComponentType* hComponent) {
     EbErrorType      return_error      = EB_ErrorNone;
     EbComponentType* svt_enc_component = hComponent;
     EbEncHandle*     handle;
-    svt_av1_print_version();
+    svt_av2_print_version();
 
     enc_switch_to_real_time();
 
@@ -5506,7 +5506,7 @@ static EbErrorType init_svt_av1_encoder_handle(EbComponentType* hComponent) {
 static EbErrorType allocate_frame_buffer(SequenceControlSet* scs, EbBufferHeaderType* input_buffer, bool noy8b) {
     EbErrorType                 return_error = EB_ErrorNone;
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv1EncConfiguration*   config   = &scs->static_config;
+    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -5547,7 +5547,7 @@ static EbErrorType allocate_frame_buffer(SequenceControlSet* scs, EbBufferHeader
 static EbErrorType allocate_y8b_frame_buffer(SequenceControlSet* scs, EbBufferHeaderType* input_buffer) {
     EbErrorType                 return_error = EB_ErrorNone;
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv1EncConfiguration*   config   = &scs->static_config;
+    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
     uint8_t                     is_16bit = 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -5737,16 +5737,16 @@ void svt_output_recon_buffer_header_destroyer(EbPtr p) {
 }
 
 /**********************************
-* svt_av1_enc_get_stream_info get stream information from encoder
+* svt_av2_enc_get_stream_info get stream information from encoder
 **********************************/
-EB_API EbErrorType svt_av1_enc_get_stream_info(EbComponentType* svt_enc_component, uint32_t stream_info_id,
+EB_API EbErrorType svt_av2_enc_get_stream_info(EbComponentType* svt_enc_component, uint32_t stream_info_id,
                                                void* info) {
-    if (stream_info_id >= SVT_AV1_STREAM_INFO_END || stream_info_id < SVT_AV1_STREAM_INFO_START) {
+    if (stream_info_id >= SVT_AV2_STREAM_INFO_END || stream_info_id < SVT_AV2_STREAM_INFO_START) {
         return EB_ErrorBadParameter;
     }
     EbEncHandle*    enc_handle       = svt_enc_component->p_component_private;
     EncodeContext*  context          = enc_handle->scs_instance->enc_ctx;
-    SvtAv1FixedBuf* first_pass_stats = info;
+    SvtAv2FixedBuf* first_pass_stats = info;
     first_pass_stats->buf            = context->stats_out.stat;
     first_pass_stats->sz             = context->stats_out.size * sizeof(FIRSTPASS_STATS);
     return EB_ErrorNone;

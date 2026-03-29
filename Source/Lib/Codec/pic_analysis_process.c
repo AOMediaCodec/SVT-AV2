@@ -859,7 +859,7 @@ void svt_aom_pad_picture_to_multiple_of_sb_dimensions(EbPictureBufferDesc* input
                              input_padded_pic->border);
 }
 
-int svt_av1_count_colors_highbd(uint16_t* src, int stride, int rows, int cols, int bit_depth, int* val_count) {
+int svt_av2_count_colors_highbd(uint16_t* src, int stride, int rows, int cols, int bit_depth, int* val_count) {
     assert(bit_depth <= 12);
     const int max_pix_val = 1 << bit_depth;
     // const uint16_t *src = CONVERT_TO_SHORTPTR(src8);
@@ -883,7 +883,7 @@ int svt_av1_count_colors_highbd(uint16_t* src, int stride, int rows, int cols, i
     return n;
 }
 
-int svt_av1_count_colors(const uint8_t* src, int stride, int rows, int cols, int* val_count) {
+int svt_av2_count_colors(const uint8_t* src, int stride, int rows, int cols, int* val_count) {
     const int max_pix_val = 1 << 8;
     memset(val_count, 0, max_pix_val * sizeof(val_count[0]));
     for (int r = 0; r < rows; ++r) {
@@ -902,7 +902,7 @@ int svt_av1_count_colors(const uint8_t* src, int stride, int rows, int cols, int
     return n;
 }
 
-bool svt_av1_count_colors_with_threshold(const uint8_t* src, int stride, int rows, int cols, int num_colors_threshold,
+bool svt_av2_count_colors_with_threshold(const uint8_t* src, int stride, int rows, int cols, int num_colors_threshold,
                                          int* num_colors) {
     bool has_color[1 << 8] = {false};
     *num_colors            = 0;
@@ -935,7 +935,7 @@ const uint8_t svt_aom_eb_av1_var_offs[MAX_SB_SIZE] = {
     128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128,
     128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128};
 
-unsigned int svt_av1_get_sby_perpixel_variance(const AomVarianceFnPtr* fn_ptr, const uint8_t* src,
+unsigned int svt_av2_get_sby_perpixel_variance(const AomVarianceFnPtr* fn_ptr, const uint8_t* src,
                                                int       stride, //const struct Buf2D *ref,
                                                BlockSize bs) {
     unsigned int       sse;
@@ -975,7 +975,7 @@ static bool is_valid_palette_nb_colors(const uint8_t* src, int stride, int rows,
 //
 // This function builds a histogram of all 256 possible (8 bit) values, and
 // returns with the value with the greatest count (i.e. the dominant value).
-uint8_t svt_av1_find_dominant_value(const uint8_t* src, int stride, int rows, int cols) {
+uint8_t svt_av2_find_dominant_value(const uint8_t* src, int stride, int rows, int cols) {
     uint32_t value_count[1 << 8]  = {0}; // Maximum (1 << 8) value levels.
     uint32_t dominant_value_count = 0;
     uint8_t  dominant_value       = 0;
@@ -1015,9 +1015,9 @@ uint8_t svt_av1_find_dominant_value(const uint8_t* src, int stride, int rows, in
 // . D D D D D D D .     D D D D D D D D D
 // . i j D D D k l .     D D D D D D D D D
 // . . m n D o p . .     . . D D D D D . .
-void svt_av1_dilate_block(const uint8_t* src, int src_stride, uint8_t* dilated, int dilated_stride, int rows,
+void svt_av2_dilate_block(const uint8_t* src, int src_stride, uint8_t* dilated, int dilated_stride, int rows,
                           int cols) {
-    uint8_t dominant_value = svt_av1_find_dominant_value(src, src_stride, rows, cols);
+    uint8_t dominant_value = svt_av2_find_dominant_value(src, src_stride, rows, cols);
 
     for (int r = 0; r < rows; ++r) {
         for (int c = 0; c < cols; ++c) {
@@ -1109,7 +1109,7 @@ static Sc_AA_Counts svt_aom_sc_AA_collect_counts(EbPictureBufferDesc* input_pic,
             bool is_intrabc = false;
 
             // First, find if the block could be palletized
-            if (svt_av1_count_colors_with_threshold(src,
+            if (svt_av2_count_colors_with_threshold(src,
                                                     /*stride=*/input_pic->y_stride,
                                                     /*rows=*/blk_h,
                                                     /*cols=*/blk_w,
@@ -1120,7 +1120,7 @@ static Sc_AA_Counts svt_aom_sc_AA_collect_counts(EbPictureBufferDesc* input_pic,
                     // Simple block detected, add to block count with no further processing required
                     is_palette = true;
 
-                    int var = svt_av1_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, blk_size);
+                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, blk_size);
                     if (var > var_thresh) {
                         is_intrabc = true;
                     }
@@ -1128,20 +1128,20 @@ static Sc_AA_Counts svt_aom_sc_AA_collect_counts(EbPictureBufferDesc* input_pic,
                 } else {
                     // Complex block detected, try to find if it's palettizable
                     // Dilate block with dominant color, to exclude anti-aliased pixels from final palette count
-                    svt_av1_dilate_block(src,
+                    svt_av2_dilate_block(src,
                                          input_pic->y_stride,
                                          dilated_blk,
                                          /*stride=*/blk_w,
                                          /*rows=*/blk_h,
                                          /*cols=*/blk_w);
 
-                    if (svt_av1_count_colors_with_threshold(dilated_blk,
+                    if (svt_av2_count_colors_with_threshold(dilated_blk,
                                                             /*stride=*/blk_w,
                                                             /*rows=*/blk_h,
                                                             /*cols=*/blk_w,
                                                             complex_final_color_thresh,
                                                             &number_of_colors)) {
-                        int var = svt_av1_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, blk_size);
+                        int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, blk_size);
                         if (var > var_thresh) {
                             is_palette = true;
                             is_intrabc = true;
@@ -1368,7 +1368,7 @@ void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
 
                 if (is_valid_palette_nb_colors(src, input_pic->y_stride, blk_w, blk_h, color_thresh)) {
                     ++counts_1;
-                    int var = svt_av1_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_16X16);
+                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_16X16);
                     if (var > var_thresh) {
                         ++counts_2;
                     }
@@ -1409,7 +1409,7 @@ void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
 
                 if (is_valid_palette_nb_colors(src, input_pic->y_stride, blk_w, blk_h, color_thresh)) {
                     ++counts_1;
-                    int var = svt_av1_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_8X8);
+                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_8X8);
                     if (var > var_thresh) {
                         ++counts_2;
                     }

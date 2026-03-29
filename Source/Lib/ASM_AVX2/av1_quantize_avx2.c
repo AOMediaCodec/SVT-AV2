@@ -135,12 +135,12 @@ static INLINE void quantize(const __m256i* thr, const __m256i* qp, __m256i* c, c
     }
 }
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                               const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                               TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
                               const int16_t* scan_ptr, const int16_t* iscan_ptr) {
 #else
-void svt_av1_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                               const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                               TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr, uint16_t* eob_ptr,
                               const int16_t* scan_ptr, const int16_t* iscan_ptr) {
@@ -213,12 +213,12 @@ static INLINE void quantize_32x32(const __m256i* thr, const __m256i* qp, __m256i
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_32x32_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_32x32_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                     const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                     TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                     uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr) {
 #else
-void svt_av1_quantize_fp_32x32_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_32x32_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                     const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                     TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                     uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr) {
@@ -295,12 +295,12 @@ static INLINE void quantize_64x64(const __m256i* thr, const __m256i* qp, __m256i
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_64x64_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_64x64_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                     const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                     TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                     uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr) {
 #else
-void svt_av1_quantize_fp_64x64_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_64x64_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                     const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                     TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                     uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr) {
@@ -474,13 +474,13 @@ static INLINE int quant_gather_eob_qm(__m256i eob) {
 }
 
 #if CONFIG_EXTQUANT
-void svt_av1_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+void svt_av2_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr,
                                  const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale) {
 #else
-void svt_av1_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
+void svt_av2_quantize_fp_qm_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
                                  const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan_ptr, const int16_t* iscan_ptr,

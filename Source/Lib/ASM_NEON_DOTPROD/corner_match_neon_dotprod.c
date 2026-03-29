@@ -18,7 +18,7 @@
 static const uint8_t mask_table[] = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,
                                      255, 0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0};
 
-double svt_av1_compute_cross_correlation_neon_dotprod(unsigned char* im1, int stride1, int x1, int y1,
+double svt_av2_compute_cross_correlation_neon_dotprod(unsigned char* im1, int stride1, int x1, int y1,
                                                       unsigned char* im2, int stride2, int x2, int y2,
                                                       uint8_t match_sz) {
     // match_sz must be an odd number between 3 and 15.
@@ -27,7 +27,7 @@ double svt_av1_compute_cross_correlation_neon_dotprod(unsigned char* im1, int st
     assert(match_sz >= 3);
 
     if (match_sz == 3) {
-        return svt_av1_compute_cross_correlation_neon(im1, stride1, x1, y1, im2, stride2, x2, y2, match_sz);
+        return svt_av2_compute_cross_correlation_neon(im1, stride1, x1, y1, im2, stride2, x2, y2, match_sz);
     }
 
     const uint8_t match_sz_by2 = (match_sz - 1) / 2;

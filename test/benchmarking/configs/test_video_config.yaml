@@ -12,7 +12,7 @@ dataset:
   tmp_dir: "{out_dir}/tmp/{tag}"
 
 codecs:
-  allowed_codecs: ["libaom", "libaom_rtc", "svtav1", "svtav1_rtc"]
+  allowed_codecs: ["libaom", "libaom_rtc", "svtav2", "svtav2_rtc"]
 
 metrics:
   allowed_metrics: ["psnr", "vbv"]
@@ -58,7 +58,7 @@ binaries:
     jpegxl_enc: "{root_dir}/bin/linux_x64/cjxl"
     libaom_enc: "{root_dir}/bin/linux_x64/aomenc"
     libaom_rtc_enc: "{root_dir}/bin/linux_x64/aomenc_rtc"
-    svtav1_enc: "{root_dir}/bin/linux_x64/SvtAv1EncApp"
+    svtav2_enc: "{root_dir}/bin/linux_x64/SvtAv2EncApp"
     av2_enc: ""
     # decoder binaries
     djpeg: "{root_dir}/bin/linux_x64/djpeg-static"
@@ -78,7 +78,7 @@ binaries:
     jpegxl_enc: "{root_dir}/bin/mac_arm64/cjxl"
     libaom_enc: "{root_dir}/bin/mac_arm64/aomenc"
     libaom_rtc_enc: "{root_dir}/bin/mac_arm64/aomenc_rtc"
-    svtav1_enc: "{root_dir}/bin/mac_arm64/SvtAv1EncApp"
+    svtav2_enc: "{root_dir}/bin/mac_arm64/SvtAv2EncApp"
     av2_enc: ""
     # decoder binaries
     djpeg: "{root_dir}/bin/mac_arm64/djpeg-static"
@@ -108,11 +108,11 @@ common_settings:
       compression_factor_values: [500, 350, 250, 200, 150, 100, 50]
       speed_values: [7, 9, 11]
       input_extension: "yuv"
-    svtav1:
+    svtav2:
       compression_factor_values: [500, 350, 250, 200, 150, 100, 50]
       speed_values: [9, 10]
       input_extension: "yuv"
-    svtav1_rtc:
+    svtav2_rtc:
       compression_factor_values: [500, 350, 250, 200, 150, 100, 50]
       speed_values: [9, 10, 11, 12]
       input_extension: "yuv"
@@ -142,12 +142,12 @@ encoder_settings:
       encoder: "libaom_rtc_enc"
       command: "{binary_dir} --verbose --codec=av1 --cpu-used={speed} --aq-mode=3 --min-q=2 --max-q=63 --buf-sz=1000 --buf-initial-sz=600 --buf-optimal-sz=600 --rt --ivf --width={width} --height={height} --fps={fps}/1 --target-bitrate={kbps} --profile=0 --threads={nthreads} --tile-columns=0 --kf-min-dist=3000 --kf-max-dist=3000 --max-intra-rate=300 --passes=1 --usage=1 --end-usage=cbr --lag-in-frames=0 --undershoot-pct=50 --overshoot-pct=10 --psnr --enable-cdef=1 --static-thresh=0 --coeff-cost-upd-freq=3 --mode-cost-upd-freq=3 --mv-cost-upd-freq=3 --enable-global-motion=0 --enable-obmc=0 --enable-warped-motion=0 --enable-ref-frame-mvs=0 --noise-sensitivity=0 --error-resilient=0 --enable-tpl-model=0 --deltaq-mode=0 --enable-order-hint=0 -o {output_path} {input_path}"
       nthreads: [1]
-    svtav1:
-      encoder: "svtav1_enc"
+    svtav2:
+      encoder: "svtav2_enc"
       command: "{binary_dir} --allow-mmap-file 0 --preset {speed} --hierarchical-levels 0 --rtc 0 --width {width} --height {height} --fps-num {fps} --fps-denom 1 --tbr {kbps} --rc 2 --keyint 3000 --pred-struct 1 -i {input_path} -b {output_path} --lp {nthreads}"
       nthreads: [1]
-    svtav1_rtc:
-      encoder: "svtav1_enc"
+    svtav2_rtc:
+      encoder: "svtav2_enc"
       command: "{binary_dir} --allow-mmap-file 0 --preset {speed} --hierarchical-levels 0 --rtc 1 --width {width} --height {height} --fps-num {fps} --fps-denom 1 --tbr {kbps} --rc 2 --keyint 3000 --pred-struct 1 -i {input_path} -b {output_path} --lp {nthreads}"
       nthreads: [1]
 
@@ -166,11 +166,11 @@ decoder_settings:
       decoder: "dav1d"
       command: "{binary_dir} -i {input_path} -o {output_path} --threads {nthreads}"
       nthreads: [1]
-    svtav1:
+    svtav2:
       decoder: "dav1d"
       command: "{binary_dir} -i {input_path} -o {output_path} --threads {nthreads}"
       nthreads: [1]
-    svtav1_rtc:
+    svtav2_rtc:
       decoder: "dav1d"
       command: "{binary_dir} -i {input_path} -o {output_path} --threads {nthreads}"
       nthreads: [1]

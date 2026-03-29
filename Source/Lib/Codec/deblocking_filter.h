@@ -37,14 +37,14 @@ struct AV1Common;
 struct macroblockd;
 struct AV1LfSyncData;
 
-void svt_av1_loop_filter_init(PictureControlSet* pcs);
+void svt_av2_loop_filter_init(PictureControlSet* pcs);
 
 void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
                             //Yv12BufferConfig *frame_buffer,
                             PictureControlSet* pcs, int32_t mi_row, int32_t mi_col, int32_t plane_start,
                             int32_t plane_end, uint8_t last_col);
 
-void svt_av1_loop_filter_frame(
+void svt_av2_loop_filter_frame(
         EbPictureBufferDesc *frame_buffer,//reconpicture,
         //Yv12BufferConfig *frame_buffer,
         PictureControlSet *pcs,
@@ -52,19 +52,19 @@ void svt_av1_loop_filter_frame(
         int32_t partial_frame*/);
 uint64_t picture_sse_calculations(PictureControlSet* pcs, EbPictureBufferDesc* recon_ptr, int32_t plane);
 
-EbErrorType svt_av1_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
+EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
                                       PictureControlSet* pcs, LpfPickMethod method);
 #if CONFIG_EXTQUANT
-void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level);
+void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level);
 #else
-void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level);
+void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level);
 #endif
 
-void svt_av1_filter_block_plane_vert(const PictureControlSet* const pcs, const int32_t plane,
+void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const int32_t plane,
                                      const MacroblockdPlane* const plane_ptr, const uint32_t mi_row,
                                      const uint32_t mi_col);
 
-void svt_av1_filter_block_plane_horz(const PictureControlSet* const pcs, const int32_t plane,
+void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const int32_t plane,
                                      const MacroblockdPlane* const plane_ptr, const uint32_t mi_row,
                                      const uint32_t mi_col);
 

@@ -1465,7 +1465,7 @@ static inline void src_convert_hbd_copy(const uint16_t* src, int src_stride, uin
     }
 }
 
-void svt_av1_selfguided_restoration_neon(const uint8_t* dat8, int32_t width, int32_t height, int32_t stride,
+void svt_av2_selfguided_restoration_neon(const uint8_t* dat8, int32_t width, int32_t height, int32_t stride,
                                          int32_t* flt0, int32_t* flt1, int32_t flt_stride, int32_t sgr_params_idx,
                                          int32_t bit_depth, int32_t highbd) {
     const SgrParamsType* const params = &svt_aom_eb_sgr_params[sgr_params_idx];

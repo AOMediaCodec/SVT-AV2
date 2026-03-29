@@ -18,7 +18,7 @@
 #include "pic_operators.h"
 #include "segmentation.h"
 #include "enc_dec_process.h"
-#include "EbSvtAv1ErrorCodes.h"
+#include "EbSvtAv2ErrorCodes.h"
 #include "transforms.h"
 #include "inv_transforms.h"
 #include "md_config_process.h"
@@ -804,7 +804,7 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
             }
         }
 
-        svt_av1_predict_intra_block(blk_ptr->av1xd,
+        svt_av2_predict_intra_block(blk_ptr->av1xd,
                                     ed_ctx->blk_geom->bsize,
                                     tx_size,
                                     mode,
@@ -950,7 +950,7 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
                 }
             }
 
-            svt_av1_predict_intra_block(blk_ptr->av1xd,
+            svt_av2_predict_intra_block(blk_ptr->av1xd,
                                         ed_ctx->blk_geom->bsize,
                                         tx_size_uv,
                                         mode,
@@ -1773,7 +1773,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].av1xd = NULL;
     // ENCDEC palette info buffer
     {
-        if (svt_av1_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
+        if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
             ec_rtime_alloc_palette_info(&sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt]);
         } else {
             sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt].palette_info = NULL;

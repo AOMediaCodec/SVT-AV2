@@ -21,7 +21,7 @@
 #ifndef _SVT_TEST_Y4M_VIDEO_SOURCE_H_
 #define _SVT_TEST_Y4M_VIDEO_SOURCE_H_
 #include "VideoSource.h"
-namespace svt_av1_video_source {
+namespace svt_av2_video_source {
 class Y4MVideoSource : public VideoFileSource {
   public:
     Y4MVideoSource(const std::string &file_name, const VideoColorFormat format,
@@ -37,5 +37,5 @@ class Y4MVideoSource : public VideoFileSource {
   private:
     uint32_t header_length_;
 };
-}  // namespace svt_av1_video_source
+}  // namespace svt_av2_video_source
 #endif  //_SVT_TEST_Y4M_VIDEO_SOURCE_H_

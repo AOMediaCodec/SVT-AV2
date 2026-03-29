@@ -36,7 +36,7 @@
 #define FOPEN(f, s, m) f = fopen(s, m)
 #endif
 
-using svt_av1_e2e_tools::compare_image;
+using svt_av2_e2e_tools::compare_image;
 
 bool FrameQueue::compare(FrameQueue *other) {
     if (frame_count_ != other->get_frame_count()) {

@@ -70,7 +70,7 @@ TEST_P(BlockErrorTest, OperationCheck) {
                 dqcoeff[j] = -rnd(1 << msb);
             }
         }
-        ref_ret = svt_av1_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
+        ref_ret = svt_av2_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
         ret = test_func_(coeff, dqcoeff, block_size, &ssz);
 
         err_count += (ref_ret != ret) | (ref_ssz != ssz);
@@ -128,7 +128,7 @@ TEST_P(BlockErrorTest, ExtremeValues) {
                 }
             }
         }
-        ref_ret = svt_av1_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
+        ref_ret = svt_av2_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
         ret = test_func_(coeff, dqcoeff, block_size, &ssz);
         err_count += (ref_ret != ret) | (ref_ssz != ssz);
         if (err_count && !err_count_total) {
@@ -182,24 +182,24 @@ TEST_P(BlockErrorTest, DISABLED_Speed) {
                 }
             }
 
-            svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+            svt_av2_get_time(&start_time_seconds, &start_time_useconds);
             for (int iter = 0; iter < num_iters; ++iter) {
-                svt_av1_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
+                svt_av2_block_error_c(coeff, dqcoeff, block_size, &ref_ssz);
             }
-            svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+            svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
             time_c =
-                svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         finish_time_seconds,
                                                         finish_time_useconds);
 
-            svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+            svt_av2_get_time(&start_time_seconds, &start_time_useconds);
             for (int iter = 0; iter < num_iters; ++iter) {
                 test_func_(coeff, dqcoeff, block_size, &ssz);
             }
-            svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+            svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
             time_o =
-                svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         finish_time_seconds,
                                                         finish_time_useconds);
@@ -216,15 +216,15 @@ TEST_P(BlockErrorTest, DISABLED_Speed) {
 
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(AVX2, BlockErrorTest,
-                         ::testing::Values(svt_av1_block_error_avx2));
+                         ::testing::Values(svt_av2_block_error_avx2));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(NEON, BlockErrorTest,
-                         ::testing::Values(svt_av1_block_error_neon));
+                         ::testing::Values(svt_av2_block_error_neon));
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(SVE, BlockErrorTest,
-                         ::testing::Values(svt_av1_block_error_sve));
+                         ::testing::Values(svt_av2_block_error_sve));
 #endif  // HAVE_SVE
 #endif  // HAVE_AARCH64
 }  // namespace

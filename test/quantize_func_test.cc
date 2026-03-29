@@ -25,7 +25,7 @@
 #include "q_matrices.h"
 
 namespace {
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 #if CONFIG_EXTQUANT
 #define QUAN_PARAM_LIST                                                      \
     const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,    \
@@ -114,7 +114,7 @@ class QuantizeTest : public ::testing::TestWithParam<ParamType> {
 
     void InitQuantizer() {
 #if CONFIG_EXTQUANT
-        svt_av1_build_quantizer(
+        svt_av2_build_quantizer(
             bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
 #else
         PictureParentControlSet pcs;
@@ -122,7 +122,7 @@ class QuantizeTest : public ::testing::TestWithParam<ParamType> {
         pcs.frm_hdr.quantization_params.base_q_idx = 0;
         pcs.scs->static_config.sharpness = 0;
         PictureParentControlSet *pcs_ptr = &pcs;
-        svt_av1_build_quantizer(
+        svt_av2_build_quantizer(
             pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
         delete pcs.scs;
 #endif
@@ -402,7 +402,7 @@ TEST_P(QuantizeLbdTest, DISABLED_Speed) {
     for (int cnt = 0; cnt <= rows; cnt++) {
         FillCoeffRandomRows(cnt * cols);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int n = 0; n < kNumTests; ++n) {
             quant_ref_(coeff_ptr,
                        n_coeffs,
@@ -418,7 +418,7 @@ TEST_P(QuantizeLbdTest, DISABLED_Speed) {
                        sc->iscan);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (int n = 0; n < kNumTests; ++n) {
             quant_(coeff_ptr,
@@ -434,12 +434,12 @@ TEST_P(QuantizeLbdTest, DISABLED_Speed) {
                    sc->scan,
                    sc->iscan);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -659,7 +659,7 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
     for (int cnt = 0; cnt <= rows; cnt++) {
         FillCoeffRandomRows(cnt * cols);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int n = 0; n < kNumTests; ++n) {
             quant_ref_(coeff_ptr,
                        n_coeffs,
@@ -676,7 +676,7 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
                        av1_get_tx_scale(tx_size_));
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (int n = 0; n < kNumTests; ++n) {
             quant_(coeff_ptr,
@@ -693,12 +693,12 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
                    sc->iscan,
                    av1_get_tx_scale(tx_size_));
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -1014,167 +1014,167 @@ TEST_P(QuantizeQmHbdTest, CoeffHalfDequant) {
 #endif
 
 const QuantizeParam kQParamArrayAvx2[] = {
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_avx2,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_avx2,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_avx2,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_avx2,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_avx2,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_avx2,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_avx2,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_avx2,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_avx2,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_avx2,
                static_cast<TxSize>(TX_32X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_avx2,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_avx2,
                static_cast<TxSize>(TX_16X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_avx2,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_avx2,
                static_cast<TxSize>(TX_64X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_sse4_1,
                static_cast<TxSize>(TX_32X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_sse4_1,
                static_cast<TxSize>(TX_16X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_sse4_1,
                static_cast<TxSize>(TX_64X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_64x64_c, &svt_av1_quantize_fp_64x64_avx2,
+    make_tuple(&svt_av2_quantize_fp_64x64_c, &svt_av2_quantize_fp_64x64_avx2,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_64x64_c, &svt_av1_quantize_fp_64x64_sse4_1,
+    make_tuple(&svt_av2_quantize_fp_64x64_c, &svt_av2_quantize_fp_64x64_sse4_1,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT)};
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 const QuantizeHbdParam kQHbdParamArraySse41[] = {
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_4X16),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_4X16),
                TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_16X4),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_16X4),
                TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_32X8),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_32X8),
                TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_8X32),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_8X32),
                TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_4X16),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_4X16),
                TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_16X4),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_16X4),
                TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_32X8),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_32X8),
                TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_8X32),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_8X32),
                TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_4X16),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_4X16),
                TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_16X4),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_16X4),
                TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_32X8),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_32X8),
                TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_8X32),
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1, static_cast<TxSize>(TX_8X32),
                TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c,
-               &svt_av1_highbd_quantize_fp_sse4_1,
+    make_tuple(&svt_av2_highbd_quantize_fp_c,
+               &svt_av2_highbd_quantize_fp_sse4_1,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_TWELVE_BIT)};
 
 const QuantizeHbdParam kQHbdParamArrayAvx2[] = {
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_avx2,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_TWELVE_BIT)};
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 
 const QuantizeQmParam kQmParamArrayAvx2[] = {
-    make_tuple(&svt_av1_quantize_fp_qm_c, &svt_av1_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_quantize_fp_qm_c, &svt_av2_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_qm_c, &svt_av1_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_quantize_fp_qm_c, &svt_av2_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_qm_c, &svt_av1_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_quantize_fp_qm_c, &svt_av2_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_qm_c, &svt_av1_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_quantize_fp_qm_c, &svt_av2_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_qm_c, &svt_av1_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_quantize_fp_qm_c, &svt_av2_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_EIGHT_BIT)};
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 const QuantizeQmParam kQmParamHbdArrayAvx2[] = {
-    make_tuple(&svt_av1_highbd_quantize_fp_qm_c,
-               &svt_av1_highbd_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_qm_c,
+               &svt_av2_highbd_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_qm_c,
-               &svt_av1_highbd_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_qm_c,
+               &svt_av2_highbd_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_qm_c,
-               &svt_av1_highbd_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_qm_c,
+               &svt_av2_highbd_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_qm_c,
-               &svt_av1_highbd_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_qm_c,
+               &svt_av2_highbd_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_qm_c,
-               &svt_av1_highbd_quantize_fp_qm_avx2,
+    make_tuple(&svt_av2_highbd_quantize_fp_qm_c,
+               &svt_av2_highbd_quantize_fp_qm_avx2,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_TEN_BIT)};
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 
@@ -1197,23 +1197,23 @@ INSTANTIATE_TEST_SUITE_P(AVX2, QuantizeQmHbdTest,
 #if !CONFIG_EXTQUANT
 #ifdef ARCH_AARCH64
 const QuantizeParam kQParamArrayNeon[] = {
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_neon,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_neon,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_neon,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_neon,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_c, &svt_av1_quantize_fp_neon,
+    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_neon,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_neon,
                static_cast<TxSize>(TX_32X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_neon,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_neon,
                static_cast<TxSize>(TX_16X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_32x32_c, &svt_av1_quantize_fp_32x32_neon,
+    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_neon,
                static_cast<TxSize>(TX_64X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_quantize_fp_64x64_c, &svt_av1_quantize_fp_64x64_neon,
+    make_tuple(&svt_av2_quantize_fp_64x64_c, &svt_av2_quantize_fp_64x64_neon,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT)};
 
 INSTANTIATE_TEST_SUITE_P(NEON, QuantizeLbdTest,
@@ -1221,41 +1221,41 @@ INSTANTIATE_TEST_SUITE_P(NEON, QuantizeLbdTest,
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 const QuantizeHbdParam kQHbdParamArrayNeon[] = {
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_TEN_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_EIGHT_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_16X16), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_4X16), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_16X4), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_32X8), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_8X32), TYPE_FP, EB_TWELVE_BIT),
-    make_tuple(&svt_av1_highbd_quantize_fp_c, &svt_av1_highbd_quantize_fp_neon,
+    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
                static_cast<TxSize>(TX_64X64), TYPE_FP, EB_TWELVE_BIT)};
 
 INSTANTIATE_TEST_SUITE_P(NEON, QuantizeHbdTest,
@@ -1295,7 +1295,7 @@ class ComputeCulLevelTest
             }
 
             int32_t ref_res =
-                svt_av1_compute_cul_level_c(scan, quant_coeff, &eob_ref);
+                svt_av2_compute_cul_level_c(scan, quant_coeff, &eob_ref);
 
             int32_t test_res = test_func_(scan, quant_coeff, &eob_test);
 
@@ -1314,16 +1314,16 @@ TEST_P(ComputeCulLevelTest, test_match) {
 
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(AVX2, ComputeCulLevelTest,
-                         ::testing::Values(svt_av1_compute_cul_level_avx2));
+                         ::testing::Values(svt_av2_compute_cul_level_avx2));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(NEON, ComputeCulLevelTest,
-                         ::testing::Values(svt_av1_compute_cul_level_neon));
+                         ::testing::Values(svt_av2_compute_cul_level_neon));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(SVE, ComputeCulLevelTest,
-                         ::testing::Values(svt_av1_compute_cul_level_sve));
+                         ::testing::Values(svt_av2_compute_cul_level_sve));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 }  // namespace

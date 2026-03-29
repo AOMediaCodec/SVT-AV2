@@ -314,7 +314,7 @@ static INLINE int32_t get_rect_tx_log_ratio(int32_t col, int32_t row) {
     return 0; // Invalid
 }
 
-void svt_av1_round_shift_array_c(int32_t* arr, int32_t size, int32_t bit);
+void svt_av2_round_shift_array_c(int32_t* arr, int32_t size, int32_t bit);
 
 static const BlockSize txsize_to_bsize[TX_SIZES_ALL] = {
     BLOCK_4X4, // TX_4X4

@@ -24,12 +24,12 @@ EbErrorType set_enc_config(EbConfig *config_ptr, const char *name,
     return set_config_value(config_ptr, name, value);
 }
 
-bool set_default_config(EbSvtAv1EncConfiguration *config) {
+bool set_default_config(EbSvtAv2EncConfiguration *config) {
     EbComponentType *handle;
-    if (svt_av1_enc_init_handle(&handle, config) != EB_ErrorNone) {
+    if (svt_av2_enc_init_handle(&handle, config) != EB_ErrorNone) {
         return false;
     }
-    svt_av1_enc_deinit_handle(handle);
+    svt_av2_enc_deinit_handle(handle);
     return true;
 }
 

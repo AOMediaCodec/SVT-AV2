@@ -130,7 +130,7 @@ static AOM_INLINE void output_stats(SequenceControlSet* scs, const FIRSTPASS_STA
     svt_release_mutex(scs->enc_ctx->stat_file_mutex);
 }
 
-void svt_av1_twopass_zero_stats(FIRSTPASS_STATS* section) {
+void svt_av2_twopass_zero_stats(FIRSTPASS_STATS* section) {
     section->frame       = 0.0;
     section->coded_error = 0.0;
     section->count       = 0.0;
@@ -138,14 +138,14 @@ void svt_av1_twopass_zero_stats(FIRSTPASS_STATS* section) {
     memset(&section->stat_struct, 0, sizeof(StatStruct));
 }
 
-void svt_av1_accumulate_stats(FIRSTPASS_STATS* section, const FIRSTPASS_STATS* frame) {
+void svt_av2_accumulate_stats(FIRSTPASS_STATS* section, const FIRSTPASS_STATS* frame) {
     section->frame += frame->frame;
     section->coded_error += frame->coded_error;
     section->count += frame->count;
     section->duration += frame->duration;
 }
 
-void svt_av1_end_first_pass(PictureParentControlSet* pcs) {
+void svt_av2_end_first_pass(PictureParentControlSet* pcs) {
     SequenceControlSet* scs     = pcs->scs;
     TWO_PASS*           twopass = &scs->twopass;
 
@@ -197,7 +197,7 @@ void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number
     *this_frame_stats = fps;
     output_stats(scs, &fps, pcs->picture_number);
     if (twopass->stats_buf_ctx->total_stats != NULL && scs->static_config.pass == ENC_FIRST_PASS) {
-        svt_av1_accumulate_stats(twopass->stats_buf_ctx->total_stats, &fps);
+        svt_av2_accumulate_stats(twopass->stats_buf_ctx->total_stats, &fps);
     }
     /*In the case of two pass, first pass uses it as a circular buffer,
    * when LAP is enabled it is used as a linear buffer*/

@@ -33,7 +33,7 @@
 #include "util.h"
 #include "TxfmCommon.h"
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 
 using FwdTxfm2dApproxParam = std::tuple<TxSize, TxType, TxCoeffShape>;

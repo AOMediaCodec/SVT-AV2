@@ -21,7 +21,7 @@
 #include "utility.h"
 
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 namespace {
 
@@ -143,7 +143,7 @@ class MemTest : public ::testing::TestWithParam<
                dst_stride_,
                numIter);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < numIter; i++) {
             mem_func_test_c_(src + (i & 1),
                              src_stride_,
@@ -152,13 +152,13 @@ class MemTest : public ::testing::TestWithParam<
                              height_,
                              width_);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (int i = 0; i < numIter; i++) {
             mem_func_test_o_(src + (i & 1),
                              src_stride_,
@@ -167,8 +167,8 @@ class MemTest : public ::testing::TestWithParam<
                              height_,
                              width_);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_o = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -219,25 +219,25 @@ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(MemTestHBD);
 INSTANTIATE_TEST_SUITE_P(
     AVX2, MemTestLBD,
     ::testing::Combine(::testing::ValuesIn(MemCopyTestParams),
-                       ::testing::Values(svt_av1_copy_wxh_8bit_c),
-                       ::testing::Values(svt_av1_copy_wxh_8bit_c)));
+                       ::testing::Values(svt_av2_copy_wxh_8bit_c),
+                       ::testing::Values(svt_av2_copy_wxh_8bit_c)));
 INSTANTIATE_TEST_SUITE_P(
     AVX2, MemTestHBD,
     ::testing::Combine(::testing::ValuesIn(MemCopyTestParams),
-                       ::testing::Values(svt_av1_copy_wxh_16bit_c),
-                       ::testing::Values(svt_av1_copy_wxh_16bit_c)));
+                       ::testing::Values(svt_av2_copy_wxh_16bit_c),
+                       ::testing::Values(svt_av2_copy_wxh_16bit_c)));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, MemTestLBD,
     ::testing::Combine(::testing::ValuesIn(MemCopyTestParams),
-                       ::testing::Values(svt_av1_copy_wxh_8bit_c),
-                       ::testing::Values(svt_av1_copy_wxh_8bit_neon)));
+                       ::testing::Values(svt_av2_copy_wxh_8bit_c),
+                       ::testing::Values(svt_av2_copy_wxh_8bit_neon)));
 INSTANTIATE_TEST_SUITE_P(
     NEON, MemTestHBD,
     ::testing::Combine(::testing::ValuesIn(MemCopyTestParams),
-                       ::testing::Values(svt_av1_copy_wxh_16bit_c),
-                       ::testing::Values(svt_av1_copy_wxh_16bit_neon)));
+                       ::testing::Values(svt_av2_copy_wxh_16bit_c),
+                       ::testing::Values(svt_av2_copy_wxh_16bit_neon)));
 #endif  // ARCH_AARCH64
 }  // namespace

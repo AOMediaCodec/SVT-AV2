@@ -23,8 +23,8 @@
 
 void svt_aom_set_tile_info(PictureParentControlSet* pcs);
 
-EbErrorType svt_av1_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm);
-EbErrorType svt_av1_hash_table_create(HashTable* p_hash_table);
+EbErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm);
+EbErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
 
 static void set_restoration_unit_size(int32_t width, int32_t height, int32_t sx, int32_t sy, RestorationInfo* rst) {
     (void)width;
@@ -132,7 +132,7 @@ static void picture_control_set_dctor(EbPtr p) {
     PictureControlSet* obj      = (PictureControlSet*)p;
     uint16_t           tile_cnt = obj->tile_row_count * obj->tile_column_count;
     uint8_t            depth;
-    svt_av1_hash_table_destroy(&obj->hash_table);
+    svt_av2_hash_table_destroy(&obj->hash_table);
     EB_FREE_ALIGNED_ARRAY(obj->tpl_mvs);
     EB_DELETE_PTR_ARRAY(obj->enc_dec_segment_ctrl, tile_cnt);
     EB_DELETE_PTR_ARRAY(obj->ep_luma_recon_na, tile_cnt);
@@ -504,7 +504,7 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
         set_restoration_unit_size(
             init_data_ptr->picture_width, init_data_ptr->picture_height, 1, 1, object_ptr->rst_info);
 
-        return_error = svt_av1_alloc_restoration_buffers(object_ptr, init_data_ptr->av1_cm);
+        return_error = svt_av2_alloc_restoration_buffers(object_ptr, init_data_ptr->av1_cm);
 
         int32_t ntiles[2];
         for (int32_t is_uv = 0; is_uv < 2; ++is_uv) {

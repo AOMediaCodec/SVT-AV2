@@ -90,7 +90,7 @@ static int find_qindex_by_rate_with_correction(int desired_bits_per_mb, EbBitDep
     while (low < high) {
         int    mid             = (low + high) >> 1;
         double mid_factor      = calc_correction_factor(error_per_mb, mid);
-        double q               = svt_av1_convert_qindex_to_q(mid, bit_depth);
+        double q               = svt_av2_convert_qindex_to_q(mid, bit_depth);
         int    enumerator      = qbpm_enumerator(rate_err_tol);
         int    mid_bits_per_mb = (int)((enumerator * mid_factor * group_weight_factor) / q);
 
@@ -266,17 +266,17 @@ static void allocate_gf_group_bits(PictureParentControlSet* pcs, RATE_CONTROL* r
     // non standard group length.
     int max_arf_layer = pcs->hierarchical_levels;
     for (int idx = frame_index; idx < pcs->gf_interval; ++idx) {
-        if ((pcs->gf_group[idx]->update_type == SVT_AV1_ARF_UPDATE) ||
-            (pcs->gf_group[idx]->update_type == SVT_AV1_INTNL_ARF_UPDATE)) {
+        if ((pcs->gf_group[idx]->update_type == SVT_AV2_ARF_UPDATE) ||
+            (pcs->gf_group[idx]->update_type == SVT_AV2_INTNL_ARF_UPDATE)) {
             layer_frames[pcs->gf_group[idx]->layer_depth]++;
         }
     }
     if (rc->baseline_gf_interval < (gf_interval >> 1)) {
         for (int idx = frame_index; idx < pcs->gf_interval; ++idx) {
-            if (pcs->gf_group[idx]->update_type == SVT_AV1_ARF_UPDATE) {
+            if (pcs->gf_group[idx]->update_type == SVT_AV2_ARF_UPDATE) {
                 layer_frames[pcs->gf_group[idx]->layer_depth] += 1;
             }
-            if (pcs->gf_group[idx]->update_type == SVT_AV1_INTNL_ARF_UPDATE) {
+            if (pcs->gf_group[idx]->update_type == SVT_AV2_INTNL_ARF_UPDATE) {
                 layer_frames[pcs->gf_group[idx]->layer_depth] += 2;
             }
         }
@@ -295,13 +295,13 @@ static void allocate_gf_group_bits(PictureParentControlSet* pcs, RATE_CONTROL* r
     int arf_extra_bits;
     for (int idx = frame_index; idx < pcs->gf_interval; ++idx) {
         switch (pcs->gf_group[idx]->update_type) {
-        case SVT_AV1_ARF_UPDATE:
-        case SVT_AV1_INTNL_ARF_UPDATE:
+        case SVT_AV2_ARF_UPDATE:
+        case SVT_AV2_INTNL_ARF_UPDATE:
             arf_extra_bits                        = layer_extra_bits[pcs->gf_group[idx]->layer_depth];
             pcs->gf_group[idx]->base_frame_target = base_frame_bits + arf_extra_bits;
             break;
-        case SVT_AV1_INTNL_OVERLAY_UPDATE:
-        case SVT_AV1_OVERLAY_UPDATE:
+        case SVT_AV2_INTNL_OVERLAY_UPDATE:
+        case SVT_AV2_OVERLAY_UPDATE:
             pcs->gf_group[idx]->base_frame_target = 0;
             break;
         default:
@@ -434,7 +434,7 @@ static void calculate_active_worst_quality(PictureParentControlSet* ppcs, GF_GRO
             ppcs, group_av_err, (group_av_skip_pct + group_av_inactive_zone), vbr_group_bits_per_frame, rc_factor);
         if (scs->twopass.passes == 2) {
             int     ref_qindex           = gf_stats.gf_stat_struct.worst_qindex;
-            double  ref_q                = svt_av1_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
+            double  ref_q                = svt_av2_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
             int64_t ref_gf_group_bits    = (int64_t)(gf_stats.gf_group_err);
             int64_t target_gf_group_bits = rc->gf_group_bits;
             {
@@ -443,7 +443,7 @@ static void calculate_active_worst_quality(PictureParentControlSet* ppcs, GF_GRO
 
                 while (low < high) {
                     int    mid      = (low + high) >> 1;
-                    double q        = svt_av1_convert_qindex_to_q(mid, scs->encoder_bit_depth);
+                    double q        = svt_av2_convert_qindex_to_q(mid, scs->encoder_bit_depth);
                     int    mid_bits = (int)(ref_gf_group_bits * ref_q * rc_factor / q);
 
                     if (mid_bits > target_gf_group_bits) {
@@ -462,7 +462,7 @@ static void calculate_active_worst_quality(PictureParentControlSet* ppcs, GF_GRO
 static void av1_gop_bit_allocation(PictureParentControlSet* ppcs, RATE_CONTROL* rc, int is_key_frame, int gf_interval,
                                    int use_arf, int64_t gf_group_bits) {
     // Calculate the extra bits to be used for boosted frame(s)
-    int gf_arf_bits = svt_av1_calculate_boost_bits(rc->baseline_gf_interval, rc->gfu_boost, gf_group_bits);
+    int gf_arf_bits = svt_av2_calculate_boost_bits(rc->baseline_gf_interval, rc->gfu_boost, gf_group_bits);
     // Allocate bits to each of the frames in the GF group.
     allocate_gf_group_bits(ppcs, rc, gf_group_bits, gf_arf_bits, gf_interval, is_key_frame, use_arf);
 }
@@ -727,7 +727,7 @@ static void kf_group_rate_assingment(PictureParentControlSet* pcs, FIRSTPASS_STA
     if (twopass->passes == 2) {
         kf_bits = (int)(twopass->kf_group_bits * (twopass->stats_in - 1)->stat_struct.total_num_bits / kf_group_err);
     } else {
-        kf_bits = svt_av1_calculate_boost_bits(AOMMIN(rc->frames_to_key, frames_to_key_clipped) - 1,
+        kf_bits = svt_av2_calculate_boost_bits(AOMMIN(rc->frames_to_key, frames_to_key_clipped) - 1,
                                                rc->kf_boost,
                                                AOMMIN(twopass->kf_group_bits, kf_group_bits_clipped));
     }
@@ -784,7 +784,7 @@ static void process_first_pass_stats(PictureParentControlSet* pcs, FIRSTPASS_STA
         int    tmp_q;
         if (scs->passes == 2) {
             int     ref_qindex           = twopass->stats_buf_ctx->stats_in_start->stat_struct.worst_qindex;
-            double  ref_q                = svt_av1_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
+            double  ref_q                = svt_av2_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
             int64_t ref_gf_group_bits    = (int64_t)(twopass->stats_buf_ctx->total_stats->stat_struct.total_num_bits);
             int64_t target_gf_group_bits = twopass->bits_left;
             {
@@ -793,7 +793,7 @@ static void process_first_pass_stats(PictureParentControlSet* pcs, FIRSTPASS_STA
 
                 while (low < high) {
                     int    mid      = (low + high) >> 1;
-                    double q        = svt_av1_convert_qindex_to_q(mid, scs->encoder_bit_depth);
+                    double q        = svt_av2_convert_qindex_to_q(mid, scs->encoder_bit_depth);
                     int    mid_bits = (int)(ref_gf_group_bits * ref_q / q);
 
                     if (mid_bits > target_gf_group_bits) {
@@ -903,7 +903,7 @@ static void av1_rc_update_framerate(SequenceControlSet* scs) {
 }
 
 // from aom encoder.c
-void svt_av1_new_framerate(SequenceControlSet* scs, double framerate) {
+void svt_av2_new_framerate(SequenceControlSet* scs, double framerate) {
     scs->new_framerate = framerate < 0.1 ? 30 : framerate;
     av1_rc_update_framerate(scs);
 }
@@ -928,9 +928,9 @@ void svt_aom_set_rc_param(SequenceControlSet* scs) {
     // input config  from options
     enc_ctx->two_pass_cfg.vbrmin_section = scs->static_config.vbr_min_section_pct;
     enc_ctx->two_pass_cfg.vbrmax_section = scs->static_config.vbr_max_section_pct;
-    enc_ctx->rc_cfg.mode                 = scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_VBR
+    enc_ctx->rc_cfg.mode                 = scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR
                         ? AOM_VBR
-                        : (scs->static_config.rate_control_mode == SVT_AV1_RC_MODE_CBR ? AOM_CBR : AOM_Q);
+                        : (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR ? AOM_CBR : AOM_Q);
 #if CONFIG_EXTQUANT
     enc_ctx->rc_cfg.best_allowed_q  = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
                                                                           scs->static_config.encoder_bit_depth);
@@ -981,7 +981,7 @@ static void read_stat_from_file(SequenceControlSet* scs) {
     twopass->stats_buf_ctx->total_stats->stat_struct.total_num_bits = total_num_bits;
 }
 
-void svt_av1_init_single_pass_lap(SequenceControlSet* scs) {
+void svt_av2_init_single_pass_lap(SequenceControlSet* scs) {
     TWO_PASS*      twopass = &scs->twopass;
     EncodeContext* enc_ctx = scs->enc_ctx;
     if (!twopass->stats_buf_ctx->stats_in_end) {
@@ -1007,7 +1007,7 @@ void svt_av1_init_single_pass_lap(SequenceControlSet* scs) {
     twopass->kf_zeromotion_pct = 100;
 }
 
-void svt_av1_init_second_pass(SequenceControlSet* scs) {
+void svt_av2_init_second_pass(SequenceControlSet* scs) {
     TWO_PASS*      twopass = &scs->twopass;
     EncodeContext* enc_ctx = scs->enc_ctx;
 
@@ -1018,13 +1018,13 @@ void svt_av1_init_second_pass(SequenceControlSet* scs) {
         return;
     }
     {
-        svt_av1_twopass_zero_stats(twopass->stats_buf_ctx->stats_in_end);
+        svt_av2_twopass_zero_stats(twopass->stats_buf_ctx->stats_in_end);
         FIRSTPASS_STATS* this_frame     = (FIRSTPASS_STATS*)scs->twopass.stats_in;
         uint64_t         total_num_bits = 0;
 
         while (this_frame < scs->twopass.stats_buf_ctx->stats_in_end) {
             if (twopass->stats_buf_ctx->stats_in_end != NULL) {
-                svt_av1_accumulate_stats(twopass->stats_buf_ctx->stats_in_end, this_frame);
+                svt_av2_accumulate_stats(twopass->stats_buf_ctx->stats_in_end, this_frame);
             }
             total_num_bits += this_frame->stat_struct.total_num_bits;
             this_frame++;
@@ -1042,7 +1042,7 @@ void svt_av1_init_second_pass(SequenceControlSet* scs) {
     // encoded in the second pass is a guess. However, the sum duration is not.
     // It is calculated based on the actual durations of all frames from the
     // first pass.
-    svt_av1_new_framerate(scs, frame_rate);
+    svt_av2_new_framerate(scs, frame_rate);
     twopass->bits_left = (int64_t)(stats->duration * (int64_t)scs->static_config.target_bit_rate / 10000000.0);
     read_stat_from_file(scs);
 
@@ -1073,7 +1073,7 @@ void svt_av1_init_second_pass(SequenceControlSet* scs) {
 /*********************************************************************************************
  * Update the internal RC and TWO_PASS struct stats based on the received feedback
  ***********************************************************************************************/
-void svt_av1_twopass_postencode_update_gop_const(PictureParentControlSet* ppcs) {
+void svt_av2_twopass_postencode_update_gop_const(PictureParentControlSet* ppcs) {
     SequenceControlSet*              scs          = ppcs->scs;
     EncodeContext*                   enc_cont     = scs->enc_ctx;
     RATE_CONTROL*                    rc           = &enc_cont->rc;
@@ -1186,7 +1186,7 @@ void svt_av1_twopass_postencode_update_gop_const(PictureParentControlSet* ppcs) 
     }
 }
 
-void svt_av1_twopass_postencode_update(PictureParentControlSet* ppcs) {
+void svt_av2_twopass_postencode_update(PictureParentControlSet* ppcs) {
     SequenceControlSet* scs     = ppcs->scs;
     EncodeContext*      enc_ctx = scs->enc_ctx;
     RATE_CONTROL*       rc      = &enc_ctx->rc;

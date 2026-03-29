@@ -14,9 +14,9 @@
  * @file intrapred_edge_filter_test.cc
  *
  * @brief Unit test for upsample and edge filter:
- * - svt_av1_upsample_intra_edge
- * - svt_av1_filter_intra_edge
- * - svt_av1_filter_intra_edge_high
+ * - svt_av2_upsample_intra_edge
+ * - svt_av2_filter_intra_edge
+ * - svt_av2_filter_intra_edge_high
  *
  * @author Cidana-Wenyao
  *
@@ -30,7 +30,7 @@
 
 namespace {
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 // -----------------------------------------------------------------------------
 // Upsample test
@@ -39,7 +39,7 @@ using UPSAMPLE_LBD = void (*)(uint8_t *p, int size);
 /**
  * @brief Unit test for upsample in intra prediction specified in
  * spec 7.11.2.11:
- * - svt_av1_upsample_intra_edge
+ * - svt_av2_upsample_intra_edge
  *
  * Test strategy:
  * Verify this assembly code by comparing with reference c implementation.
@@ -60,7 +60,7 @@ using UPSAMPLE_LBD = void (*)(uint8_t *p, int size);
 class UpsampleTest : public ::testing::TestWithParam<UPSAMPLE_LBD> {
   public:
     UpsampleTest() {
-        ref_func_ = svt_av1_upsample_intra_edge_c;
+        ref_func_ = svt_av2_upsample_intra_edge_c;
         tst_func_ = GetParam();
         bd_ = 8;
         common_init();
@@ -124,12 +124,12 @@ TEST_P(UpsampleTest, RunTest) {
 
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(SSE4_1, UpsampleTest,
-                         ::testing::Values(svt_av1_upsample_intra_edge_sse4_1));
+                         ::testing::Values(svt_av2_upsample_intra_edge_sse4_1));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(NEON, UpsampleTest,
-                         ::testing::Values(svt_av1_upsample_intra_edge_neon));
+                         ::testing::Values(svt_av2_upsample_intra_edge_neon));
 #endif  // ARCH_AARCH64
 
 // -----------------------------------------------------------------------------
@@ -146,8 +146,8 @@ using FILTER_EDGE_HBD = void (*)(uint16_t *p, int size, int strength);
 
 /**
  * @brief Unit test for edge filter in intra prediction:
- * - svt_av1_filter_intra_edge
- * - svt_av1_filter_intra_edge_high
+ * - svt_av2_filter_intra_edge
+ * - svt_av2_filter_intra_edge_high
  *
  * Test strategy:
  * Verify this assembly code by comparing with reference c implementation.
@@ -210,7 +210,7 @@ class FilterEdgeTest : public testing::TestWithParam<Func> {
     }
 
     void run_filter_edge() {
-        // svt_av1_filter_intra_edge_c calls svt_memcpy through the rtcd
+        // svt_av2_filter_intra_edge_c calls svt_memcpy through the rtcd
         // pointers, reset the environment to make sure we call the C version.
         reset_test_env();
 
@@ -234,7 +234,7 @@ class FilterEdgeTest : public testing::TestWithParam<Func> {
 class LowbdFilterEdgeTest : public FilterEdgeTest<uint8_t, FILTER_EDGE_LBD> {
   public:
     LowbdFilterEdgeTest() {
-        ref_func_ = svt_av1_filter_intra_edge_c;
+        ref_func_ = svt_av2_filter_intra_edge_c;
         tst_func_ = GetParam();
         bd_ = 8;
     }
@@ -246,19 +246,19 @@ TEST_P(LowbdFilterEdgeTest, RunTest) {
 
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(SSE4_1, LowbdFilterEdgeTest,
-                         ::testing::Values(svt_av1_filter_intra_edge_sse4_1));
+                         ::testing::Values(svt_av2_filter_intra_edge_sse4_1));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(NEON, LowbdFilterEdgeTest,
-                         ::testing::Values(svt_av1_filter_intra_edge_neon));
+                         ::testing::Values(svt_av2_filter_intra_edge_neon));
 #endif  // ARCH_AARCH64
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 class HighbdFilterEdgeTest : public FilterEdgeTest<uint16_t, FILTER_EDGE_HBD> {
   public:
     HighbdFilterEdgeTest() {
-        ref_func_ = svt_av1_filter_intra_edge_high_c;
+        ref_func_ = svt_av2_filter_intra_edge_high_c;
         tst_func_ = GetParam();
         bd_ = 10;
     }
@@ -271,13 +271,13 @@ TEST_P(HighbdFilterEdgeTest, RunTest) {
 #if ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, HighbdFilterEdgeTest,
-    ::testing::Values(svt_av1_filter_intra_edge_high_sse4_1));
+    ::testing::Values(svt_av2_filter_intra_edge_high_sse4_1));
 #endif  // ARCH_X86_64
 
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, HighbdFilterEdgeTest,
-    ::testing::Values(svt_av1_filter_intra_edge_high_neon));
+    ::testing::Values(svt_av2_filter_intra_edge_high_neon));
 #endif  // ARCH_AARCH64
 #endif
 }  // namespace

@@ -530,8 +530,8 @@ static INLINE void update_cdf(AomCdfProb* cdf, int8_t val, int nsymbs) {
 
 struct AV1Common;
 struct FrameContexts;
-void svt_av1_reset_cdf_symbol_counters(struct FrameContexts* fc);
-void svt_av1_default_coef_probs(struct FrameContexts* fc, int32_t base_qindex);
+void svt_av2_reset_cdf_symbol_counters(struct FrameContexts* fc);
+void svt_av2_default_coef_probs(struct FrameContexts* fc, int32_t base_qindex);
 void svt_aom_init_mode_probs(struct FrameContexts* fc);
 
 struct FrameContexts;
@@ -610,7 +610,7 @@ typedef struct NmvContext {
     NmvComponent comps[2];
 } NmvContext;
 
-MvClassType svt_av1_get_mv_class(int32_t z, int32_t* offset);
+MvClassType svt_av2_get_mv_class(int32_t z, int32_t* offset);
 
 typedef enum MvSubpelPrecision {
     MV_SUBPEL_NONE          = -1,

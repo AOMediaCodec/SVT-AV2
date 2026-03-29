@@ -75,10 +75,10 @@ static const TxSize txsize_vert_map[TX_SIZES_ALL] = {
 };
 
 /*************************************************************************************************
- * svt_av1_loop_filter_init
+ * svt_av2_loop_filter_init
  * Initialize the loop filter limits and thresholds
  *************************************************************************************************/
-void svt_av1_loop_filter_init(PictureControlSet* pcs) {
+void svt_av2_loop_filter_init(PictureControlSet* pcs) {
     //assert(MB_MODE_COUNT == n_elements(mode_lf_lut));
     LoopFilterInfoN* lfi = &pcs->ppcs->lf_info;
     LoopFilter*      lf  = &pcs->ppcs->frm_hdr.loop_filter_params;
@@ -127,7 +127,7 @@ static INLINE void setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, i
     dst->stride     = stride;
 }
 
-void svt_av1_setup_dst_planes(PictureControlSet* pcs, MacroblockdPlane* planes, BlockSize bsize,
+void svt_av2_setup_dst_planes(PictureControlSet* pcs, MacroblockdPlane* planes, BlockSize bsize,
                               //const Yv12BufferConfig *src,
                               const EbPictureBufferDesc* src, int32_t mi_row, int32_t mi_col, const int32_t plane_start,
                               const int32_t plane_end) {
@@ -333,10 +333,10 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
 }
 
 /*************************************************************************************************
-* svt_av1_filter_block_plane_vert
+* svt_av2_filter_block_plane_vert
 * Filter all the vertical edges in the same superblock
 *************************************************************************************************/
-void svt_av1_filter_block_plane_vert(const PictureControlSet* const pcs, const int32_t plane,
+void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const int32_t plane,
                                      const MacroblockdPlane* const plane_ptr, const uint32_t mi_row,
                                      const uint32_t mi_col) {
     SequenceControlSet* scs = pcs->scs;
@@ -460,10 +460,10 @@ void svt_av1_filter_block_plane_vert(const PictureControlSet* const pcs, const i
 }
 
 /*************************************************************************************************
-* svt_av1_filter_block_plane_horz
+* svt_av2_filter_block_plane_horz
 * Filter all the horizontal edges in the same superblock
 *************************************************************************************************/
-void svt_av1_filter_block_plane_horz(const PictureControlSet* const pcs, const int32_t plane,
+void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const int32_t plane,
                                      const MacroblockdPlane* const plane_ptr, const uint32_t mi_row,
                                      const uint32_t mi_col) {
     SequenceControlSet* scs = pcs->scs;
@@ -638,14 +638,14 @@ void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
         if (frm_hdr->loop_filter_params.combine_vert_horz_lf) {
             // filter all vertical and horizontal edges in every super block
             // filter vertical edges
-            svt_av1_setup_dst_planes(
+            svt_av2_setup_dst_planes(
                 pcs, pd, pcs->ppcs->scs->seq_header.sb_size, frame_buffer, mi_row, mi_col, plane, plane + 1);
-            svt_av1_filter_block_plane_vert(pcs, plane, &pd[plane], mi_row, mi_col);
+            svt_av2_filter_block_plane_vert(pcs, plane, &pd[plane], mi_row, mi_col);
             // filter horizontal edges
             int32_t max_mib_size = pcs->ppcs->scs->seq_header.sb_size == BLOCK_128X128 ? MAX_MIB_SIZE : SB64_MIB_SIZE;
 
             if (mi_col - max_mib_size >= 0) {
-                svt_av1_setup_dst_planes(pcs,
+                svt_av2_setup_dst_planes(pcs,
                                          pd,
                                          pcs->ppcs->scs->seq_header.sb_size,
                                          frame_buffer,
@@ -653,40 +653,40 @@ void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
                                          mi_col - max_mib_size,
                                          plane,
                                          plane + 1);
-                svt_av1_filter_block_plane_horz(pcs, plane, &pd[plane], mi_row, mi_col - max_mib_size);
+                svt_av2_filter_block_plane_horz(pcs, plane, &pd[plane], mi_row, mi_col - max_mib_size);
             }
             // Filter the horizontal edges of the last sb in each row
             if (last_col) {
-                svt_av1_setup_dst_planes(
+                svt_av2_setup_dst_planes(
                     pcs, pd, pcs->ppcs->scs->seq_header.sb_size, frame_buffer, mi_row, mi_col, plane, plane + 1);
-                svt_av1_filter_block_plane_horz(pcs, plane, &pd[plane], mi_row, mi_col);
+                svt_av2_filter_block_plane_horz(pcs, plane, &pd[plane], mi_row, mi_col);
             }
         } else {
             // filter all vertical edges in every 64x64 super block
-            svt_av1_setup_dst_planes(
+            svt_av2_setup_dst_planes(
                 pcs, pd, pcs->ppcs->scs->seq_header.sb_size, frame_buffer, mi_row, mi_col, plane, plane + 1);
 
-            svt_av1_filter_block_plane_vert(pcs, plane, &pd[plane], mi_row, mi_col);
+            svt_av2_filter_block_plane_vert(pcs, plane, &pd[plane], mi_row, mi_col);
 
             // filter all horizontal edges in every 64x64 super block
-            svt_av1_setup_dst_planes(
+            svt_av2_setup_dst_planes(
                 pcs, pd, pcs->ppcs->scs->seq_header.sb_size, frame_buffer, mi_row, mi_col, plane, plane + 1);
-            svt_av1_filter_block_plane_horz(pcs, plane, &pd[plane], mi_row, mi_col);
+            svt_av2_filter_block_plane_horz(pcs, plane, &pd[plane], mi_row, mi_col);
         }
     }
 }
 
 /*************************************************************************************************
-* svt_av1_loop_filter_frame
+* svt_av2_loop_filter_frame
 * Apply loop filtering to the frame based on the selected loop filter parameters
 *************************************************************************************************/
-void svt_av1_loop_filter_frame(EbPictureBufferDesc* frame_buffer, PictureControlSet* pcs, int32_t plane_start,
+void svt_av2_loop_filter_frame(EbPictureBufferDesc* frame_buffer, PictureControlSet* pcs, int32_t plane_start,
                                int32_t plane_end) {
     SequenceControlSet* scs                  = pcs->scs;
     uint32_t            pic_width_in_sb      = (pcs->ppcs->aligned_width + scs->sb_size - 1) / scs->sb_size;
     uint32_t            picture_height_in_sb = (pcs->ppcs->aligned_height + scs->sb_size - 1) / scs->sb_size;
 
-    svt_av1_loop_filter_frame_init(&pcs->ppcs->frm_hdr, &pcs->ppcs->lf_info, plane_start, plane_end);
+    svt_av2_loop_filter_frame_init(&pcs->ppcs->frm_hdr, &pcs->ppcs->lf_info, plane_start, plane_end);
     if ((pcs->ppcs->cdef_search_ctrls.enabled && !pcs->ppcs->cdef_search_ctrls.use_qp_strength &&
          !pcs->ppcs->cdef_search_ctrls.use_reference_cdef_fs) ||
         pcs->ppcs->enable_restoration || pcs->ppcs->is_ref || scs->static_config.recon_enabled) {
@@ -807,7 +807,7 @@ static int64_t try_filter_frame(const EbPictureBufferDesc* sd, EbPictureBufferDe
         break;
     }
 
-    svt_av1_loop_filter_frame(recon_buffer, pcs, plane, plane + 1);
+    svt_av2_loop_filter_frame(recon_buffer, pcs, plane, plane + 1);
 
     filt_err = picture_sse_calculations(pcs, recon_buffer, plane);
 
@@ -1004,13 +1004,13 @@ static void me_based_dlf_skip(PictureControlSet* pcs, uint16_t prev_dlf_dist_th,
 }
 
 /*************************************************************************************************
-* svt_av1_pick_filter_level_by_q
+* svt_av2_pick_filter_level_by_q
 * Choose the optimal loop filter levels by qindex
 *************************************************************************************************/
 #if CONFIG_EXTQUANT
-void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level) {
+void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level) {
 #else
-void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level) {
+void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level) {
 #endif
     SequenceControlSet* scs     = pcs->scs;
     FrameHeader*        frm_hdr = &pcs->ppcs->frm_hdr;
@@ -1106,10 +1106,10 @@ void svt_av1_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
 }
 
 /*************************************************************************************************
-* svt_av1_pick_filter_level
+* svt_av2_pick_filter_level
 * Choose the optimal loop filter levels
 *************************************************************************************************/
-EbErrorType svt_av1_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
+EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
                                       PictureControlSet* pcs, LpfPickMethod method) {
     SequenceControlSet* scs     = pcs->scs;
     FrameHeader*        frm_hdr = &pcs->ppcs->frm_hdr;
@@ -1138,7 +1138,7 @@ EbErrorType svt_av1_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source 
         lf->filter_level[0] = lf->filter_level[1] = 0;
     } else if (method >= LPF_PICK_FROM_Q) {
         int32_t filter_level[4];
-        svt_av1_pick_filter_level_by_q(pcs, frm_hdr->quantization_params.base_q_idx, filter_level);
+        svt_av2_pick_filter_level_by_q(pcs, frm_hdr->quantization_params.base_q_idx, filter_level);
         lf->filter_level[0] = filter_level[0];
         lf->filter_level[1] = filter_level[1];
         lf->filter_level_u  = filter_level[2];

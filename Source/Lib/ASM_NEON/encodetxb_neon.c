@@ -17,7 +17,7 @@
 #include "mem_neon.h"
 #include "motion_estimation.h" //svt_aom_downsample_2d_c()
 
-void svt_av1_txb_init_levels_neon(const TranLow* const coeff, const int32_t width, const int32_t height,
+void svt_av2_txb_init_levels_neon(const TranLow* const coeff, const int32_t width, const int32_t height,
                                   uint8_t* const levels) {
     const int32_t   stride = width + TX_PAD_HOR;
     const int32x4_t zeros  = vdupq_n_s32(0);
@@ -531,7 +531,7 @@ static inline void get_16n_coeff_contexts_ver(const uint8_t* levels, const int32
     } while (--row);
 }
 
-void svt_av1_get_nz_map_contexts_neon(const uint8_t* const levels, const int16_t* const scan, const uint16_t eob,
+void svt_av2_get_nz_map_contexts_neon(const uint8_t* const levels, const int16_t* const scan, const uint16_t eob,
                                       TxSize tx_size, const TxClass tx_class, int8_t* const coeff_contexts) {
     const int32_t last_idx = eob - 1;
     if (!last_idx) {

@@ -54,7 +54,7 @@ int svt_aom_satd_c(const TranLow *coeff, int length) {
     return satd;
 }
 
-int64_t svt_av1_block_error_c(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz) {
+int64_t svt_av2_block_error_c(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz) {
     int     i;
     int64_t error = 0, sqcoeff = 0;
 
@@ -471,64 +471,64 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
 
 #ifdef ARCH_X86_64
     SET_SSE41_AVX2(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c, svt_aom_blend_a64_mask_sse4_1, svt_aom_blend_a64_mask_avx2);
-    SET_SSE41_AVX2(svt_aom_blend_a64_hmask, svt_aom_blend_a64_hmask_c, svt_aom_blend_a64_hmask_sse4_1, svt_av1_blend_a64_hmask_avx2);
-    SET_SSE41_AVX2(svt_aom_blend_a64_vmask, svt_aom_blend_a64_vmask_c, svt_aom_blend_a64_vmask_sse4_1, svt_av1_blend_a64_vmask_avx2);
+    SET_SSE41_AVX2(svt_aom_blend_a64_hmask, svt_aom_blend_a64_hmask_c, svt_aom_blend_a64_hmask_sse4_1, svt_av2_blend_a64_hmask_avx2);
+    SET_SSE41_AVX2(svt_aom_blend_a64_vmask, svt_aom_blend_a64_vmask_c, svt_aom_blend_a64_vmask_sse4_1, svt_av2_blend_a64_vmask_avx2);
     SET_SSE41_AVX2(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c, svt_aom_lowbd_blend_a64_d16_mask_sse4_1, svt_aom_lowbd_blend_a64_d16_mask_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41(svt_aom_highbd_blend_a64_mask, svt_aom_highbd_blend_a64_mask_c, svt_aom_highbd_blend_a64_mask_8bit_sse4_1);
-    SET_SSE41_AVX2(svt_aom_highbd_blend_a64_vmask_16bit, svt_aom_highbd_blend_a64_vmask_16bit_c, svt_aom_highbd_blend_a64_vmask_16bit_sse4_1, svt_av1_highbd_blend_a64_vmask_16bit_avx2);
-    SET_SSE41_AVX2(svt_aom_highbd_blend_a64_hmask_16bit, svt_aom_highbd_blend_a64_hmask_16bit_c, svt_aom_highbd_blend_a64_hmask_16bit_sse4_1, svt_av1_highbd_blend_a64_hmask_16bit_avx2);
+    SET_SSE41_AVX2(svt_aom_highbd_blend_a64_vmask_16bit, svt_aom_highbd_blend_a64_vmask_16bit_c, svt_aom_highbd_blend_a64_vmask_16bit_sse4_1, svt_av2_highbd_blend_a64_vmask_16bit_avx2);
+    SET_SSE41_AVX2(svt_aom_highbd_blend_a64_hmask_16bit, svt_aom_highbd_blend_a64_hmask_16bit_c, svt_aom_highbd_blend_a64_hmask_16bit_sse4_1, svt_av2_highbd_blend_a64_hmask_16bit_avx2);
     SET_SSE41_AVX2(svt_aom_highbd_blend_a64_d16_mask, svt_aom_highbd_blend_a64_d16_mask_c, svt_aom_highbd_blend_a64_d16_mask_sse4_1, svt_aom_highbd_blend_a64_d16_mask_avx2);
 #endif
     SET_AVX2(svt_cfl_predict_lbd, svt_cfl_predict_lbd_c, svt_cfl_predict_lbd_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_AVX2(svt_cfl_predict_hbd, svt_cfl_predict_hbd_c, svt_cfl_predict_hbd_avx2);
 #endif
-    SET_SSE41(svt_av1_filter_intra_predictor, svt_av1_filter_intra_predictor_c, svt_av1_filter_intra_predictor_sse4_1);
+    SET_SSE41(svt_av2_filter_intra_predictor, svt_av2_filter_intra_predictor_c, svt_av2_filter_intra_predictor_sse4_1);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41(svt_av1_filter_intra_edge_high, svt_av1_filter_intra_edge_high_c, svt_av1_filter_intra_edge_high_sse4_1);
+    SET_SSE41(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c, svt_av2_filter_intra_edge_high_sse4_1);
 #endif
-    SET_SSE41(svt_av1_filter_intra_edge, svt_av1_filter_intra_edge_c, svt_av1_filter_intra_edge_sse4_1);
-    SET_SSE41(svt_av1_upsample_intra_edge, svt_av1_upsample_intra_edge_c, svt_av1_upsample_intra_edge_sse4_1);
-    SET_SSE41_AVX2(svt_av1_build_compound_diffwtd_mask_d16, svt_av1_build_compound_diffwtd_mask_d16_c, svt_av1_build_compound_diffwtd_mask_d16_sse4_1, svt_av1_build_compound_diffwtd_mask_d16_avx2);
+    SET_SSE41(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c, svt_av2_filter_intra_edge_sse4_1);
+    SET_SSE41(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c, svt_av2_upsample_intra_edge_sse4_1);
+    SET_SSE41_AVX2(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c, svt_av2_build_compound_diffwtd_mask_d16_sse4_1, svt_av2_build_compound_diffwtd_mask_d16_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSSE3_AVX2(svt_av1_highbd_wiener_convolve_add_src, svt_av1_highbd_wiener_convolve_add_src_c, svt_av1_highbd_wiener_convolve_add_src_ssse3, svt_av1_highbd_wiener_convolve_add_src_avx2);
+    SET_SSSE3_AVX2(svt_av2_highbd_wiener_convolve_add_src, svt_av2_highbd_wiener_convolve_add_src_c, svt_av2_highbd_wiener_convolve_add_src_ssse3, svt_av2_highbd_wiener_convolve_add_src_avx2);
 #endif
     SET_SSE41_AVX2(svt_apply_selfguided_restoration, svt_apply_selfguided_restoration_c, svt_apply_selfguided_restoration_sse4_1, svt_apply_selfguided_restoration_avx2);
-    SET_SSE41_AVX2(svt_av1_selfguided_restoration, svt_av1_selfguided_restoration_c, svt_av1_selfguided_restoration_sse4_1, svt_av1_selfguided_restoration_avx2);
-    SET_SSE41_AVX2(svt_av1_inv_txfm2d_add_4x4, svt_av1_inv_txfm2d_add_4x4_c, svt_av1_inv_txfm2d_add_4x4_sse4_1, svt_dav1d_inv_txfm2d_add_4x4_avx2);
-    SET_AVX2(svt_av1_inv_txfm2d_add_4x8, svt_av1_inv_txfm2d_add_4x8_c, svt_dav1d_inv_txfm2d_add_4x8_avx2);
-    SET_AVX2(svt_av1_inv_txfm2d_add_4x16, svt_av1_inv_txfm2d_add_4x16_c, svt_dav1d_inv_txfm2d_add_4x16_avx2);
-    SET_AVX2(svt_av1_inv_txfm2d_add_8x4, svt_av1_inv_txfm2d_add_8x4_c, svt_dav1d_inv_txfm2d_add_8x4_avx2);
-    SET_SSE41_AVX2(svt_av1_inv_txfm2d_add_8x8, svt_av1_inv_txfm2d_add_8x8_c, svt_av1_inv_txfm2d_add_8x8_sse4_1, svt_dav1d_inv_txfm2d_add_8x8_avx2);
+    SET_SSE41_AVX2(svt_av2_selfguided_restoration, svt_av2_selfguided_restoration_c, svt_av2_selfguided_restoration_sse4_1, svt_av2_selfguided_restoration_avx2);
+    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_4x4, svt_av2_inv_txfm2d_add_4x4_c, svt_av2_inv_txfm2d_add_4x4_sse4_1, svt_dav1d_inv_txfm2d_add_4x4_avx2);
+    SET_AVX2(svt_av2_inv_txfm2d_add_4x8, svt_av2_inv_txfm2d_add_4x8_c, svt_dav1d_inv_txfm2d_add_4x8_avx2);
+    SET_AVX2(svt_av2_inv_txfm2d_add_4x16, svt_av2_inv_txfm2d_add_4x16_c, svt_dav1d_inv_txfm2d_add_4x16_avx2);
+    SET_AVX2(svt_av2_inv_txfm2d_add_8x4, svt_av2_inv_txfm2d_add_8x4_c, svt_dav1d_inv_txfm2d_add_8x4_avx2);
+    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_8x8, svt_av2_inv_txfm2d_add_8x8_c, svt_av2_inv_txfm2d_add_8x8_sse4_1, svt_dav1d_inv_txfm2d_add_8x8_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2(svt_av1_inv_txfm2d_add_8x16, svt_av1_inv_txfm2d_add_8x16_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
-    SET_SSE41_AVX2(svt_av1_inv_txfm2d_add_8x32, svt_av1_inv_txfm2d_add_8x32_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
+    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_8x16, svt_av2_inv_txfm2d_add_8x16_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
+    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_8x32, svt_av2_inv_txfm2d_add_8x32_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
 #endif
-    SET_AVX2(svt_av1_inv_txfm2d_add_16x4, svt_av1_inv_txfm2d_add_16x4_c, svt_dav1d_inv_txfm2d_add_16x4_avx2);
+    SET_AVX2(svt_av2_inv_txfm2d_add_16x4, svt_av2_inv_txfm2d_add_16x4_c, svt_dav1d_inv_txfm2d_add_16x4_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2(svt_av1_inv_txfm2d_add_16x8, svt_av1_inv_txfm2d_add_16x8_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
+    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_16x8, svt_av2_inv_txfm2d_add_16x8_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
 #endif
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_16x16, svt_av1_inv_txfm2d_add_16x16_c, svt_av1_inv_txfm2d_add_16x16_sse4_1, svt_dav1d_inv_txfm2d_add_16x16_avx2, svt_av1_inv_txfm2d_add_16x16_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_16x16, svt_av2_inv_txfm2d_add_16x16_c, svt_av2_inv_txfm2d_add_16x16_sse4_1, svt_dav1d_inv_txfm2d_add_16x16_avx2, svt_av2_inv_txfm2d_add_16x16_avx512);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_16x32, svt_av1_inv_txfm2d_add_16x32_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av1_inv_txfm2d_add_16x32_avx512);
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_16x64, svt_av1_inv_txfm2d_add_16x64_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av1_inv_txfm2d_add_16x64_avx512);
-    SET_SSE41_AVX2(svt_av1_inv_txfm2d_add_32x8, svt_av1_inv_txfm2d_add_32x8_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_32x16, svt_av1_inv_txfm2d_add_32x16_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av1_inv_txfm2d_add_32x16_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_16x32, svt_av2_inv_txfm2d_add_16x32_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_16x32_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_16x64, svt_av2_inv_txfm2d_add_16x64_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_16x64_avx512);
+    SET_SSE41_AVX2(svt_av2_inv_txfm2d_add_32x8, svt_av2_inv_txfm2d_add_32x8_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_32x16, svt_av2_inv_txfm2d_add_32x16_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_32x16_avx512);
 #endif
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_32x32, svt_av1_inv_txfm2d_add_32x32_c, svt_av1_inv_txfm2d_add_32x32_sse4_1, svt_dav1d_inv_txfm2d_add_32x32_avx2, svt_av1_inv_txfm2d_add_32x32_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_32x32, svt_av2_inv_txfm2d_add_32x32_c, svt_av2_inv_txfm2d_add_32x32_sse4_1, svt_dav1d_inv_txfm2d_add_32x32_avx2, svt_av2_inv_txfm2d_add_32x32_avx512);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_32x64, svt_av1_inv_txfm2d_add_32x64_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av1_inv_txfm2d_add_32x64_avx512);
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_64x16, svt_av1_inv_txfm2d_add_64x16_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av1_inv_txfm2d_add_64x16_avx512);
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_64x32, svt_av1_inv_txfm2d_add_64x32_c, svt_av1_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av1_inv_txfm2d_add_64x32_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_32x64, svt_av2_inv_txfm2d_add_32x64_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_32x64_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_64x16, svt_av2_inv_txfm2d_add_64x16_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_64x16_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_64x32, svt_av2_inv_txfm2d_add_64x32_c, svt_av2_highbd_inv_txfm_add_sse4_1, svt_dav1d_highbd_inv_txfm_add_avx2, svt_av2_inv_txfm2d_add_64x32_avx512);
 #endif
-    SET_SSE41_AVX2_AVX512(svt_av1_inv_txfm2d_add_64x64, svt_av1_inv_txfm2d_add_64x64_c, svt_av1_inv_txfm2d_add_64x64_sse4_1, svt_dav1d_inv_txfm2d_add_64x64_avx2, svt_av1_inv_txfm2d_add_64x64_avx512);
+    SET_SSE41_AVX2_AVX512(svt_av2_inv_txfm2d_add_64x64, svt_av2_inv_txfm2d_add_64x64_c, svt_av2_inv_txfm2d_add_64x64_sse4_1, svt_dav1d_inv_txfm2d_add_64x64_avx2, svt_av2_inv_txfm2d_add_64x64_avx512);
 
     // workaround for dav1d functions crashing valgrind's libVEX JIT compiler
     if (EB_UNLIKELY(RUNNING_ON_VALGRIND))
-        SET_SSSE3_AVX2(svt_av1_inv_txfm_add, svt_av1_inv_txfm_add_c, svt_av1_inv_txfm_add_ssse3, svt_av1_inv_txfm_add_avx2);
+        SET_SSSE3_AVX2(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c, svt_av2_inv_txfm_add_ssse3, svt_av2_inv_txfm_add_avx2);
     else
-        SET_SSSE3_AVX2(svt_av1_inv_txfm_add, svt_av1_inv_txfm_add_c, svt_av1_inv_txfm_add_ssse3, svt_dav1d_inv_txfm_add_avx2);
+        SET_SSSE3_AVX2(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c, svt_av2_inv_txfm_add_ssse3, svt_dav1d_inv_txfm_add_avx2);
 
     SET_SSE41_AVX2(svt_compressed_packmsb, svt_compressed_packmsb_c, svt_compressed_packmsb_sse4_1_intrin, svt_compressed_packmsb_avx2_intrin);
     SET_AVX2(svt_cfl_luma_subsampling_420_lbd, svt_cfl_luma_subsampling_420_lbd_c, svt_cfl_luma_subsampling_420_lbd_avx2);
@@ -543,34 +543,34 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_SSE41_AVX2(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c, svt_full_distortion_kernel16_bits_sse4_1, svt_full_distortion_kernel16_bits_avx2);
     SET_SSE41_AVX2_AVX512(svt_residual_kernel8bit, svt_residual_kernel8bit_c, svt_residual_kernel8bit_sse4_1, svt_residual_kernel8bit_avx2, svt_residual_kernel8bit_avx512);
     SET_SSE2_AVX2(svt_residual_kernel16bit, svt_residual_kernel16bit_c, svt_residual_kernel16bit_sse2_intrin, svt_residual_kernel16bit_avx2);
-    SET_SSE2_AVX2_AVX512(svt_av1_wiener_convolve_add_src, svt_av1_wiener_convolve_add_src_c, svt_av1_wiener_convolve_add_src_sse2, svt_av1_wiener_convolve_add_src_avx2, svt_av1_wiener_convolve_add_src_avx512);
-    SET_SSE41(svt_av1_convolve_2d_scale, svt_av1_convolve_2d_scale_c, svt_av1_convolve_2d_scale_sse4_1);
+    SET_SSE2_AVX2_AVX512(svt_av2_wiener_convolve_add_src, svt_av2_wiener_convolve_add_src_c, svt_av2_wiener_convolve_add_src_sse2, svt_av2_wiener_convolve_add_src_avx2, svt_av2_wiener_convolve_add_src_avx512);
+    SET_SSE41(svt_av2_convolve_2d_scale, svt_av2_convolve_2d_scale_c, svt_av2_convolve_2d_scale_sse4_1);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSSE3_AVX2(svt_av1_highbd_convolve_y_sr, svt_av1_highbd_convolve_y_sr_c, svt_av1_highbd_convolve_y_sr_ssse3, svt_av1_highbd_convolve_y_sr_avx2);
-    SET_SSSE3_AVX2(svt_av1_highbd_convolve_2d_sr, svt_av1_highbd_convolve_2d_sr_c, svt_av1_highbd_convolve_2d_sr_ssse3, svt_av1_highbd_convolve_2d_sr_avx2);
-    SET_SSE41(svt_av1_highbd_convolve_2d_scale, svt_av1_highbd_convolve_2d_scale_c, svt_av1_highbd_convolve_2d_scale_sse4_1);
-    SET_SSSE3_AVX2(svt_av1_highbd_convolve_2d_copy_sr, svt_av1_highbd_convolve_2d_copy_sr_c, svt_av1_highbd_convolve_2d_copy_sr_ssse3, svt_av1_highbd_convolve_2d_copy_sr_avx2);
-    SET_SSE41_AVX2(svt_av1_highbd_jnt_convolve_2d, svt_av1_highbd_jnt_convolve_2d_c, svt_av1_highbd_jnt_convolve_2d_sse4_1, svt_av1_highbd_jnt_convolve_2d_avx2);
-    SET_SSE41_AVX2(svt_av1_highbd_jnt_convolve_2d_copy, svt_av1_highbd_jnt_convolve_2d_copy_c, svt_av1_highbd_jnt_convolve_2d_copy_sse4_1, svt_av1_highbd_jnt_convolve_2d_copy_avx2);
-    SET_SSE41_AVX2(svt_av1_highbd_jnt_convolve_x, svt_av1_highbd_jnt_convolve_x_c, svt_av1_highbd_jnt_convolve_x_sse4_1, svt_av1_highbd_jnt_convolve_x_avx2);
-    SET_SSE41_AVX2(svt_av1_highbd_jnt_convolve_y, svt_av1_highbd_jnt_convolve_y_c, svt_av1_highbd_jnt_convolve_y_sse4_1, svt_av1_highbd_jnt_convolve_y_avx2);
-    SET_SSSE3_AVX2(svt_av1_highbd_convolve_x_sr, svt_av1_highbd_convolve_x_sr_c, svt_av1_highbd_convolve_x_sr_ssse3, svt_av1_highbd_convolve_x_sr_avx2);
+    SET_SSSE3_AVX2(svt_av2_highbd_convolve_y_sr, svt_av2_highbd_convolve_y_sr_c, svt_av2_highbd_convolve_y_sr_ssse3, svt_av2_highbd_convolve_y_sr_avx2);
+    SET_SSSE3_AVX2(svt_av2_highbd_convolve_2d_sr, svt_av2_highbd_convolve_2d_sr_c, svt_av2_highbd_convolve_2d_sr_ssse3, svt_av2_highbd_convolve_2d_sr_avx2);
+    SET_SSE41(svt_av2_highbd_convolve_2d_scale, svt_av2_highbd_convolve_2d_scale_c, svt_av2_highbd_convolve_2d_scale_sse4_1);
+    SET_SSSE3_AVX2(svt_av2_highbd_convolve_2d_copy_sr, svt_av2_highbd_convolve_2d_copy_sr_c, svt_av2_highbd_convolve_2d_copy_sr_ssse3, svt_av2_highbd_convolve_2d_copy_sr_avx2);
+    SET_SSE41_AVX2(svt_av2_highbd_jnt_convolve_2d, svt_av2_highbd_jnt_convolve_2d_c, svt_av2_highbd_jnt_convolve_2d_sse4_1, svt_av2_highbd_jnt_convolve_2d_avx2);
+    SET_SSE41_AVX2(svt_av2_highbd_jnt_convolve_2d_copy, svt_av2_highbd_jnt_convolve_2d_copy_c, svt_av2_highbd_jnt_convolve_2d_copy_sse4_1, svt_av2_highbd_jnt_convolve_2d_copy_avx2);
+    SET_SSE41_AVX2(svt_av2_highbd_jnt_convolve_x, svt_av2_highbd_jnt_convolve_x_c, svt_av2_highbd_jnt_convolve_x_sse4_1, svt_av2_highbd_jnt_convolve_x_avx2);
+    SET_SSE41_AVX2(svt_av2_highbd_jnt_convolve_y, svt_av2_highbd_jnt_convolve_y_c, svt_av2_highbd_jnt_convolve_y_sse4_1, svt_av2_highbd_jnt_convolve_y_avx2);
+    SET_SSSE3_AVX2(svt_av2_highbd_convolve_x_sr, svt_av2_highbd_convolve_x_sr_c, svt_av2_highbd_convolve_x_sr_ssse3, svt_av2_highbd_convolve_x_sr_avx2);
 #endif
-    SET_SSE2_AVX2_AVX512(svt_av1_convolve_2d_sr, svt_av1_convolve_2d_sr_c,svt_av1_convolve_2d_sr_sse2, svt_av1_convolve_2d_sr_avx2, svt_av1_convolve_2d_sr_avx512);
-    SET_SSE2_AVX2_AVX512(svt_av1_convolve_2d_copy_sr, svt_av1_convolve_2d_copy_sr_c, svt_av1_convolve_2d_copy_sr_sse2, svt_av1_convolve_2d_copy_sr_avx2, svt_av1_convolve_2d_copy_sr_avx512);
-    SET_SSE2_AVX2_AVX512(svt_av1_convolve_x_sr, svt_av1_convolve_x_sr_c, svt_av1_convolve_x_sr_sse2, svt_av1_convolve_x_sr_avx2, svt_av1_convolve_x_sr_avx512);
-    SET_SSE2_AVX2_AVX512(svt_av1_convolve_y_sr, svt_av1_convolve_y_sr_c, svt_av1_convolve_y_sr_sse2, svt_av1_convolve_y_sr_avx2, svt_av1_convolve_y_sr_avx512);
-    SET_SSE2_SSSE3_AVX2_AVX512(svt_av1_jnt_convolve_2d, svt_av1_jnt_convolve_2d_c, svt_av1_jnt_convolve_2d_sse2, svt_av1_jnt_convolve_2d_ssse3, svt_av1_jnt_convolve_2d_avx2, svt_av1_jnt_convolve_2d_avx512);
-    SET_SSE2_AVX2_AVX512(svt_av1_jnt_convolve_2d_copy, svt_av1_jnt_convolve_2d_copy_c, svt_av1_jnt_convolve_2d_copy_sse2, svt_av1_jnt_convolve_2d_copy_avx2, svt_av1_jnt_convolve_2d_copy_avx512);
-    SET_SSE2_AVX2_AVX512(svt_av1_jnt_convolve_x, svt_av1_jnt_convolve_x_c, svt_av1_jnt_convolve_x_sse2, svt_av1_jnt_convolve_x_avx2, svt_av1_jnt_convolve_x_avx512);
-    SET_SSE2_AVX2_AVX512(svt_av1_jnt_convolve_y, svt_av1_jnt_convolve_y_c, svt_av1_jnt_convolve_y_sse2, svt_av1_jnt_convolve_y_avx2, svt_av1_jnt_convolve_y_avx512);
+    SET_SSE2_AVX2_AVX512(svt_av2_convolve_2d_sr, svt_av2_convolve_2d_sr_c,svt_av2_convolve_2d_sr_sse2, svt_av2_convolve_2d_sr_avx2, svt_av2_convolve_2d_sr_avx512);
+    SET_SSE2_AVX2_AVX512(svt_av2_convolve_2d_copy_sr, svt_av2_convolve_2d_copy_sr_c, svt_av2_convolve_2d_copy_sr_sse2, svt_av2_convolve_2d_copy_sr_avx2, svt_av2_convolve_2d_copy_sr_avx512);
+    SET_SSE2_AVX2_AVX512(svt_av2_convolve_x_sr, svt_av2_convolve_x_sr_c, svt_av2_convolve_x_sr_sse2, svt_av2_convolve_x_sr_avx2, svt_av2_convolve_x_sr_avx512);
+    SET_SSE2_AVX2_AVX512(svt_av2_convolve_y_sr, svt_av2_convolve_y_sr_c, svt_av2_convolve_y_sr_sse2, svt_av2_convolve_y_sr_avx2, svt_av2_convolve_y_sr_avx512);
+    SET_SSE2_SSSE3_AVX2_AVX512(svt_av2_jnt_convolve_2d, svt_av2_jnt_convolve_2d_c, svt_av2_jnt_convolve_2d_sse2, svt_av2_jnt_convolve_2d_ssse3, svt_av2_jnt_convolve_2d_avx2, svt_av2_jnt_convolve_2d_avx512);
+    SET_SSE2_AVX2_AVX512(svt_av2_jnt_convolve_2d_copy, svt_av2_jnt_convolve_2d_copy_c, svt_av2_jnt_convolve_2d_copy_sse2, svt_av2_jnt_convolve_2d_copy_avx2, svt_av2_jnt_convolve_2d_copy_avx512);
+    SET_SSE2_AVX2_AVX512(svt_av2_jnt_convolve_x, svt_av2_jnt_convolve_x_c, svt_av2_jnt_convolve_x_sse2, svt_av2_jnt_convolve_x_avx2, svt_av2_jnt_convolve_x_avx512);
+    SET_SSE2_AVX2_AVX512(svt_av2_jnt_convolve_y, svt_av2_jnt_convolve_y_c, svt_av2_jnt_convolve_y_sse2, svt_av2_jnt_convolve_y_avx2, svt_av2_jnt_convolve_y_avx512);
     SET_SSSE3_AVX2(svt_aom_convolve8_horiz, svt_aom_convolve8_horiz_c, svt_aom_convolve8_horiz_ssse3, svt_aom_convolve8_horiz_avx2);
     SET_SSSE3_AVX2(svt_aom_convolve8_vert, svt_aom_convolve8_vert_c, svt_aom_convolve8_vert_ssse3, svt_aom_convolve8_vert_avx2);
-    SET_SSE41_AVX2(svt_av1_build_compound_diffwtd_mask, svt_av1_build_compound_diffwtd_mask_c, svt_av1_build_compound_diffwtd_mask_sse4_1, svt_av1_build_compound_diffwtd_mask_avx2);
+    SET_SSE41_AVX2(svt_av2_build_compound_diffwtd_mask, svt_av2_build_compound_diffwtd_mask_c, svt_av2_build_compound_diffwtd_mask_sse4_1, svt_av2_build_compound_diffwtd_mask_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSSE3_AVX2(svt_av1_build_compound_diffwtd_mask_highbd, svt_av1_build_compound_diffwtd_mask_highbd_c, svt_av1_build_compound_diffwtd_mask_highbd_ssse3, svt_av1_build_compound_diffwtd_mask_highbd_avx2);
+    SET_SSSE3_AVX2(svt_av2_build_compound_diffwtd_mask_highbd, svt_av2_build_compound_diffwtd_mask_highbd_c, svt_av2_build_compound_diffwtd_mask_highbd_ssse3, svt_av2_build_compound_diffwtd_mask_highbd_avx2);
 #endif
-    SET_SSE2_AVX2(svt_av1_wedge_sse_from_residuals, svt_av1_wedge_sse_from_residuals_c, svt_av1_wedge_sse_from_residuals_sse2, svt_av1_wedge_sse_from_residuals_avx2);
+    SET_SSE2_AVX2(svt_av2_wedge_sse_from_residuals, svt_av2_wedge_sse_from_residuals_c, svt_av2_wedge_sse_from_residuals_sse2, svt_av2_wedge_sse_from_residuals_avx2);
     SET_AVX2(svt_aom_subtract_block, svt_aom_subtract_block_c, svt_aom_subtract_block_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE2(svt_aom_highbd_subtract_block, svt_aom_highbd_subtract_block_c, svt_aom_highbd_subtract_block_sse2);
@@ -594,13 +594,13 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_AVX2_AVX512(svt_aom_highbd_smooth_v_predictor_64x32, svt_aom_highbd_smooth_v_predictor_64x32_c, svt_aom_highbd_smooth_v_predictor_64x32_avx2, aom_highbd_smooth_v_predictor_64x32_avx512);
     SET_AVX2_AVX512(svt_aom_highbd_smooth_v_predictor_64x64, svt_aom_highbd_smooth_v_predictor_64x64_c, svt_aom_highbd_smooth_v_predictor_64x64_avx2, aom_highbd_smooth_v_predictor_64x64_avx512);
 #endif
-    SET_AVX2(svt_av1_dr_prediction_z1, svt_av1_dr_prediction_z1_c, svt_av1_dr_prediction_z1_avx2);
-    SET_AVX2(svt_av1_dr_prediction_z2, svt_av1_dr_prediction_z2_c, svt_av1_dr_prediction_z2_avx2);
-    SET_AVX2(svt_av1_dr_prediction_z3, svt_av1_dr_prediction_z3_c, svt_av1_dr_prediction_z3_avx2);
+    SET_AVX2(svt_av2_dr_prediction_z1, svt_av2_dr_prediction_z1_c, svt_av2_dr_prediction_z1_avx2);
+    SET_AVX2(svt_av2_dr_prediction_z2, svt_av2_dr_prediction_z2_c, svt_av2_dr_prediction_z2_avx2);
+    SET_AVX2(svt_av2_dr_prediction_z3, svt_av2_dr_prediction_z3_c, svt_av2_dr_prediction_z3_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_AVX2(svt_av1_highbd_dr_prediction_z1, svt_av1_highbd_dr_prediction_z1_c, svt_av1_highbd_dr_prediction_z1_avx2);
-    SET_AVX2(svt_av1_highbd_dr_prediction_z2, svt_av1_highbd_dr_prediction_z2_c, svt_av1_highbd_dr_prediction_z2_avx2);
-    SET_AVX2(svt_av1_highbd_dr_prediction_z3, svt_av1_highbd_dr_prediction_z3_c, svt_av1_highbd_dr_prediction_z3_avx2);
+    SET_AVX2(svt_av2_highbd_dr_prediction_z1, svt_av2_highbd_dr_prediction_z1_c, svt_av2_highbd_dr_prediction_z1_avx2);
+    SET_AVX2(svt_av2_highbd_dr_prediction_z2, svt_av2_highbd_dr_prediction_z2_c, svt_av2_highbd_dr_prediction_z2_avx2);
+    SET_AVX2(svt_av2_highbd_dr_prediction_z3, svt_av2_highbd_dr_prediction_z3_c, svt_av2_highbd_dr_prediction_z3_avx2);
 #endif
     SET_SSSE3(svt_aom_paeth_predictor_4x4, svt_aom_paeth_predictor_4x4_c, svt_aom_paeth_predictor_4x4_ssse3);
     SET_SSSE3(svt_aom_paeth_predictor_4x8, svt_aom_paeth_predictor_4x8_c, svt_aom_paeth_predictor_4x8_ssse3);
@@ -824,7 +824,7 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_SSE2(svt_aom_h_predictor_64x64, svt_aom_h_predictor_64x64_c, svt_aom_h_predictor_64x64_sse2);
     SET_SSE41_AVX2(svt_aom_cdef_find_dir, svt_aom_cdef_find_dir_c, svt_aom_cdef_find_dir_sse4_1, svt_aom_cdef_find_dir_avx2);
     SET_SSE41_AVX2(svt_aom_cdef_find_dir_dual, svt_aom_cdef_find_dir_dual_c, svt_aom_cdef_find_dir_dual_sse4_1, svt_aom_cdef_find_dir_dual_avx2);
-    SET_SSE41_AVX2(svt_cdef_filter_block, svt_cdef_filter_block_c, svt_av1_cdef_filter_block_sse4_1, svt_cdef_filter_block_avx2);
+    SET_SSE41_AVX2(svt_cdef_filter_block, svt_cdef_filter_block_c, svt_av2_cdef_filter_block_sse4_1, svt_cdef_filter_block_avx2);
     /* No C version, use only internal in kerneal: svt_cdef_filter_block_avx2() */
     if (flags & EB_CPU_FLAGS_AVX2)    svt_cdef_filter_block_8xn_16 = svt_cdef_filter_block_8xn_16_avx2;
 #if EN_AVX512_SUPPORT
@@ -832,9 +832,9 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
 #endif
     SET_SSE41_AVX2(svt_aom_copy_rect8_8bit_to_16bit, svt_aom_copy_rect8_8bit_to_16bit_c, svt_aom_copy_rect8_8bit_to_16bit_sse4_1, svt_aom_copy_rect8_8bit_to_16bit_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2(svt_av1_highbd_warp_affine, svt_av1_highbd_warp_affine_c, svt_av1_highbd_warp_affine_sse4_1, svt_av1_highbd_warp_affine_avx2);
+    SET_SSE41_AVX2(svt_av2_highbd_warp_affine, svt_av2_highbd_warp_affine_c, svt_av2_highbd_warp_affine_sse4_1, svt_av2_highbd_warp_affine_avx2);
 #endif
-    SET_SSE41_AVX2(svt_av1_warp_affine, svt_av1_warp_affine_c, svt_av1_warp_affine_sse4_1, svt_av1_warp_affine_avx2);
+    SET_SSE41_AVX2(svt_av2_warp_affine, svt_av2_warp_affine_c, svt_av2_warp_affine_sse4_1, svt_av2_warp_affine_avx2);
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE2(svt_aom_highbd_lpf_horizontal_4, svt_aom_highbd_lpf_horizontal_4_c, svt_aom_highbd_lpf_horizontal_4_sse2);
@@ -1026,8 +1026,8 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_AVX2_AVX512(svt_aom_highbd_h_predictor_64x64, svt_aom_highbd_h_predictor_64x64_c, svt_aom_highbd_h_predictor_64x64_avx2, aom_highbd_h_predictor_64x64_avx512);
 #endif
     SET_SSE2(svt_log2f, svt_aom_log2f_32, Log2f_ASM);
-    SET_ONLY_C(svt_av1_copy_wxh_8bit, svt_av1_copy_wxh_8bit_c);
-    SET_ONLY_C(svt_av1_copy_wxh_16bit, svt_av1_copy_wxh_16bit_c);
+    SET_ONLY_C(svt_av2_copy_wxh_8bit, svt_av2_copy_wxh_8bit_c);
+    SET_ONLY_C(svt_av2_copy_wxh_16bit, svt_av2_copy_wxh_16bit_c);
     SET_SSE2(svt_memcpy, svt_memcpy_c, svt_memcpy_intrin_sse);
     SET_ONLY_C(svt_memset, svt_memset_c);
     SET_AVX2(svt_aom_hadamard_32x32, svt_aom_hadamard_32x32_c, svt_aom_hadamard_32x32_avx2);
@@ -1051,38 +1051,38 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
 #endif
     SET_NEON(svt_cfl_predict_lbd, svt_cfl_predict_lbd_c, svt_aom_cfl_predict_lbd_neon);
     SET_NEON(svt_cfl_predict_hbd, svt_cfl_predict_hbd_c, svt_cfl_predict_hbd_neon);
-    SET_NEON_NEON_I8MM(svt_av1_filter_intra_predictor, svt_av1_filter_intra_predictor_c, svt_av1_filter_intra_predictor_neon, svt_av1_filter_intra_predictor_neon_i8mm);
+    SET_NEON_NEON_I8MM(svt_av2_filter_intra_predictor, svt_av2_filter_intra_predictor_c, svt_av2_filter_intra_predictor_neon, svt_av2_filter_intra_predictor_neon_i8mm);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON(svt_av1_filter_intra_edge_high, svt_av1_filter_intra_edge_high_c, svt_av1_filter_intra_edge_high_neon);
+    SET_NEON(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c, svt_av2_filter_intra_edge_high_neon);
 #endif
-    SET_NEON(svt_av1_filter_intra_edge, svt_av1_filter_intra_edge_c, svt_av1_filter_intra_edge_neon);
-    SET_NEON(svt_av1_upsample_intra_edge, svt_av1_upsample_intra_edge_c, svt_av1_upsample_intra_edge_neon);
-    SET_NEON(svt_av1_build_compound_diffwtd_mask_d16, svt_av1_build_compound_diffwtd_mask_d16_c, svt_av1_build_compound_diffwtd_mask_d16_neon);
+    SET_NEON(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c, svt_av2_filter_intra_edge_neon);
+    SET_NEON(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c, svt_av2_upsample_intra_edge_neon);
+    SET_NEON(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c, svt_av2_build_compound_diffwtd_mask_d16_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON(svt_av1_highbd_wiener_convolve_add_src, svt_av1_highbd_wiener_convolve_add_src_c, svt_av1_highbd_wiener_convolve_add_src_neon);
+    SET_NEON(svt_av2_highbd_wiener_convolve_add_src, svt_av2_highbd_wiener_convolve_add_src_c, svt_av2_highbd_wiener_convolve_add_src_neon);
 #endif
     SET_NEON(svt_apply_selfguided_restoration, svt_apply_selfguided_restoration_c, svt_aom_apply_selfguided_restoration_neon);
-    SET_NEON(svt_av1_selfguided_restoration, svt_av1_selfguided_restoration_c, svt_av1_selfguided_restoration_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_4x4, svt_av1_inv_txfm2d_add_4x4_c, svt_av1_inv_txfm2d_add_4x4_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_4x8, svt_av1_inv_txfm2d_add_4x8_c, svt_av1_inv_txfm2d_add_4x8_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_4x16, svt_av1_inv_txfm2d_add_4x16_c, svt_av1_inv_txfm2d_add_4x16_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_8x4, svt_av1_inv_txfm2d_add_8x4_c, svt_av1_inv_txfm2d_add_8x4_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_8x8, svt_av1_inv_txfm2d_add_8x8_c, svt_av1_inv_txfm2d_add_8x8_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_8x16, svt_av1_inv_txfm2d_add_8x16_c, svt_av1_inv_txfm2d_add_8x16_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_8x32, svt_av1_inv_txfm2d_add_8x32_c, svt_av1_inv_txfm2d_add_8x32_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_16x4, svt_av1_inv_txfm2d_add_16x4_c, svt_av1_inv_txfm2d_add_16x4_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_16x8, svt_av1_inv_txfm2d_add_16x8_c, svt_av1_inv_txfm2d_add_16x8_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_16x16, svt_av1_inv_txfm2d_add_16x16_c, svt_av1_inv_txfm2d_add_16x16_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_16x32, svt_av1_inv_txfm2d_add_16x32_c, svt_av1_inv_txfm2d_add_16x32_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_16x64, svt_av1_inv_txfm2d_add_16x64_c, svt_av1_inv_txfm2d_add_16x64_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_32x8, svt_av1_inv_txfm2d_add_32x8_c, svt_av1_inv_txfm2d_add_32x8_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_32x16, svt_av1_inv_txfm2d_add_32x16_c, svt_av1_inv_txfm2d_add_32x16_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_32x32, svt_av1_inv_txfm2d_add_32x32_c, svt_av1_inv_txfm2d_add_32x32_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_32x64, svt_av1_inv_txfm2d_add_32x64_c, svt_av1_inv_txfm2d_add_32x64_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_64x16, svt_av1_inv_txfm2d_add_64x16_c, svt_av1_inv_txfm2d_add_64x16_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_64x32, svt_av1_inv_txfm2d_add_64x32_c, svt_av1_inv_txfm2d_add_64x32_neon);
-    SET_NEON(svt_av1_inv_txfm2d_add_64x64, svt_av1_inv_txfm2d_add_64x64_c, svt_av1_inv_txfm2d_add_64x64_neon);
-    SET_NEON(svt_av1_inv_txfm_add, svt_av1_inv_txfm_add_c, svt_dav1d_inv_txfm_add_neon);
+    SET_NEON(svt_av2_selfguided_restoration, svt_av2_selfguided_restoration_c, svt_av2_selfguided_restoration_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_4x4, svt_av2_inv_txfm2d_add_4x4_c, svt_av2_inv_txfm2d_add_4x4_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_4x8, svt_av2_inv_txfm2d_add_4x8_c, svt_av2_inv_txfm2d_add_4x8_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_4x16, svt_av2_inv_txfm2d_add_4x16_c, svt_av2_inv_txfm2d_add_4x16_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_8x4, svt_av2_inv_txfm2d_add_8x4_c, svt_av2_inv_txfm2d_add_8x4_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_8x8, svt_av2_inv_txfm2d_add_8x8_c, svt_av2_inv_txfm2d_add_8x8_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_8x16, svt_av2_inv_txfm2d_add_8x16_c, svt_av2_inv_txfm2d_add_8x16_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_8x32, svt_av2_inv_txfm2d_add_8x32_c, svt_av2_inv_txfm2d_add_8x32_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_16x4, svt_av2_inv_txfm2d_add_16x4_c, svt_av2_inv_txfm2d_add_16x4_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_16x8, svt_av2_inv_txfm2d_add_16x8_c, svt_av2_inv_txfm2d_add_16x8_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_16x16, svt_av2_inv_txfm2d_add_16x16_c, svt_av2_inv_txfm2d_add_16x16_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_16x32, svt_av2_inv_txfm2d_add_16x32_c, svt_av2_inv_txfm2d_add_16x32_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_16x64, svt_av2_inv_txfm2d_add_16x64_c, svt_av2_inv_txfm2d_add_16x64_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_32x8, svt_av2_inv_txfm2d_add_32x8_c, svt_av2_inv_txfm2d_add_32x8_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_32x16, svt_av2_inv_txfm2d_add_32x16_c, svt_av2_inv_txfm2d_add_32x16_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_32x32, svt_av2_inv_txfm2d_add_32x32_c, svt_av2_inv_txfm2d_add_32x32_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_32x64, svt_av2_inv_txfm2d_add_32x64_c, svt_av2_inv_txfm2d_add_32x64_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_64x16, svt_av2_inv_txfm2d_add_64x16_c, svt_av2_inv_txfm2d_add_64x16_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_64x32, svt_av2_inv_txfm2d_add_64x32_c, svt_av2_inv_txfm2d_add_64x32_neon);
+    SET_NEON(svt_av2_inv_txfm2d_add_64x64, svt_av2_inv_txfm2d_add_64x64_c, svt_av2_inv_txfm2d_add_64x64_neon);
+    SET_NEON(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c, svt_dav1d_inv_txfm_add_neon);
 
     SET_NEON(svt_compressed_packmsb, svt_compressed_packmsb_c, svt_compressed_packmsb_neon);
     SET_NEON(svt_cfl_luma_subsampling_420_lbd, svt_cfl_luma_subsampling_420_lbd_c, svt_cfl_luma_subsampling_420_lbd_neon);
@@ -1097,34 +1097,34 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_NEON_SVE(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c, svt_full_distortion_kernel16_bits_neon, svt_full_distortion_kernel16_bits_sve);
     SET_NEON(svt_residual_kernel8bit, svt_residual_kernel8bit_c, svt_residual_kernel8bit_neon);
     SET_NEON(svt_residual_kernel16bit, svt_residual_kernel16bit_c, svt_residual_kernel16bit_neon);
-    SET_NEON(svt_av1_wiener_convolve_add_src, svt_av1_wiener_convolve_add_src_c, svt_av1_wiener_convolve_add_src_neon);
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av1_convolve_2d_scale, svt_av1_convolve_2d_scale_c, svt_av1_convolve_2d_scale_neon, svt_av1_convolve_2d_scale_neon_dotprod, svt_av1_convolve_2d_scale_neon_i8mm);
+    SET_NEON(svt_av2_wiener_convolve_add_src, svt_av2_wiener_convolve_add_src_c, svt_av2_wiener_convolve_add_src_neon);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_2d_scale, svt_av2_convolve_2d_scale_c, svt_av2_convolve_2d_scale_neon, svt_av2_convolve_2d_scale_neon_dotprod, svt_av2_convolve_2d_scale_neon_i8mm);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON_SVE2(svt_av1_highbd_convolve_2d_sr, svt_av1_highbd_convolve_2d_sr_c, svt_av1_highbd_convolve_2d_sr_neon, svt_av1_highbd_convolve_2d_sr_sve2);
-    SET_NEON_SVE2(svt_av1_highbd_convolve_y_sr, svt_av1_highbd_convolve_y_sr_c, svt_av1_highbd_convolve_y_sr_neon, svt_av1_highbd_convolve_y_sr_sve2);
-    SET_NEON(svt_av1_highbd_convolve_2d_scale, svt_av1_highbd_convolve_2d_scale_c, svt_av1_highbd_convolve_2d_scale_neon);
-    SET_NEON(svt_av1_highbd_convolve_2d_copy_sr, svt_av1_highbd_convolve_2d_copy_sr_c, svt_av1_highbd_convolve_2d_copy_sr_neon);
-    SET_NEON_SVE2(svt_av1_highbd_jnt_convolve_2d, svt_av1_highbd_jnt_convolve_2d_c, svt_av1_highbd_jnt_convolve_2d_neon, svt_av1_highbd_jnt_convolve_2d_sve2);
-    SET_NEON(svt_av1_highbd_jnt_convolve_2d_copy, svt_av1_highbd_jnt_convolve_2d_copy_c, svt_av1_highbd_jnt_convolve_2d_copy_neon);
-    SET_NEON_SVE2(svt_av1_highbd_jnt_convolve_y, svt_av1_highbd_jnt_convolve_y_c, svt_av1_highbd_jnt_convolve_y_neon, svt_av1_highbd_jnt_convolve_y_sve2);
-    SET_NEON_SVE(svt_av1_highbd_jnt_convolve_x, svt_av1_highbd_jnt_convolve_x_c, svt_av1_highbd_jnt_convolve_x_neon, svt_av1_highbd_jnt_convolve_x_sve);
-    SET_NEON_SVE(svt_av1_highbd_convolve_x_sr, svt_av1_highbd_convolve_x_sr_c, svt_av1_highbd_convolve_x_sr_neon, svt_av1_highbd_convolve_x_sr_sve);
+    SET_NEON_SVE2(svt_av2_highbd_convolve_2d_sr, svt_av2_highbd_convolve_2d_sr_c, svt_av2_highbd_convolve_2d_sr_neon, svt_av2_highbd_convolve_2d_sr_sve2);
+    SET_NEON_SVE2(svt_av2_highbd_convolve_y_sr, svt_av2_highbd_convolve_y_sr_c, svt_av2_highbd_convolve_y_sr_neon, svt_av2_highbd_convolve_y_sr_sve2);
+    SET_NEON(svt_av2_highbd_convolve_2d_scale, svt_av2_highbd_convolve_2d_scale_c, svt_av2_highbd_convolve_2d_scale_neon);
+    SET_NEON(svt_av2_highbd_convolve_2d_copy_sr, svt_av2_highbd_convolve_2d_copy_sr_c, svt_av2_highbd_convolve_2d_copy_sr_neon);
+    SET_NEON_SVE2(svt_av2_highbd_jnt_convolve_2d, svt_av2_highbd_jnt_convolve_2d_c, svt_av2_highbd_jnt_convolve_2d_neon, svt_av2_highbd_jnt_convolve_2d_sve2);
+    SET_NEON(svt_av2_highbd_jnt_convolve_2d_copy, svt_av2_highbd_jnt_convolve_2d_copy_c, svt_av2_highbd_jnt_convolve_2d_copy_neon);
+    SET_NEON_SVE2(svt_av2_highbd_jnt_convolve_y, svt_av2_highbd_jnt_convolve_y_c, svt_av2_highbd_jnt_convolve_y_neon, svt_av2_highbd_jnt_convolve_y_sve2);
+    SET_NEON_SVE(svt_av2_highbd_jnt_convolve_x, svt_av2_highbd_jnt_convolve_x_c, svt_av2_highbd_jnt_convolve_x_neon, svt_av2_highbd_jnt_convolve_x_sve);
+    SET_NEON_SVE(svt_av2_highbd_convolve_x_sr, svt_av2_highbd_convolve_x_sr_c, svt_av2_highbd_convolve_x_sr_neon, svt_av2_highbd_convolve_x_sr_sve);
 #endif
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av1_convolve_2d_sr, svt_av1_convolve_2d_sr_c, svt_av1_convolve_2d_sr_neon, svt_av1_convolve_2d_sr_neon_dotprod, svt_av1_convolve_2d_sr_neon_i8mm);
-    SET_NEON(svt_av1_convolve_2d_copy_sr, svt_av1_convolve_2d_copy_sr_c, svt_av1_convolve_2d_copy_sr_neon);
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av1_convolve_x_sr, svt_av1_convolve_x_sr_c, svt_av1_convolve_x_sr_neon, svt_av1_convolve_x_sr_neon_dotprod, svt_av1_convolve_x_sr_neon_i8mm);
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av1_convolve_y_sr, svt_av1_convolve_y_sr_c, svt_av1_convolve_y_sr_neon, svt_av1_convolve_y_sr_neon_dotprod, svt_av1_convolve_y_sr_neon_i8mm);
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av1_jnt_convolve_2d, svt_av1_jnt_convolve_2d_c, svt_av1_jnt_convolve_2d_neon, svt_av1_jnt_convolve_2d_neon_dotprod, svt_av1_jnt_convolve_2d_neon_i8mm);
-    SET_NEON(svt_av1_jnt_convolve_2d_copy, svt_av1_jnt_convolve_2d_copy_c, svt_av1_jnt_convolve_2d_copy_neon);
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av1_jnt_convolve_x, svt_av1_jnt_convolve_x_c, svt_av1_jnt_convolve_x_neon, svt_av1_jnt_convolve_x_neon_dotprod, svt_av1_jnt_convolve_x_neon_i8mm);
-    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av1_jnt_convolve_y, svt_av1_jnt_convolve_y_c, svt_av1_jnt_convolve_y_neon, svt_av1_jnt_convolve_y_neon_dotprod, svt_av1_jnt_convolve_y_neon_i8mm);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_2d_sr, svt_av2_convolve_2d_sr_c, svt_av2_convolve_2d_sr_neon, svt_av2_convolve_2d_sr_neon_dotprod, svt_av2_convolve_2d_sr_neon_i8mm);
+    SET_NEON(svt_av2_convolve_2d_copy_sr, svt_av2_convolve_2d_copy_sr_c, svt_av2_convolve_2d_copy_sr_neon);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_x_sr, svt_av2_convolve_x_sr_c, svt_av2_convolve_x_sr_neon, svt_av2_convolve_x_sr_neon_dotprod, svt_av2_convolve_x_sr_neon_i8mm);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_convolve_y_sr, svt_av2_convolve_y_sr_c, svt_av2_convolve_y_sr_neon, svt_av2_convolve_y_sr_neon_dotprod, svt_av2_convolve_y_sr_neon_i8mm);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_jnt_convolve_2d, svt_av2_jnt_convolve_2d_c, svt_av2_jnt_convolve_2d_neon, svt_av2_jnt_convolve_2d_neon_dotprod, svt_av2_jnt_convolve_2d_neon_i8mm);
+    SET_NEON(svt_av2_jnt_convolve_2d_copy, svt_av2_jnt_convolve_2d_copy_c, svt_av2_jnt_convolve_2d_copy_neon);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_jnt_convolve_x, svt_av2_jnt_convolve_x_c, svt_av2_jnt_convolve_x_neon, svt_av2_jnt_convolve_x_neon_dotprod, svt_av2_jnt_convolve_x_neon_i8mm);
+    SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_av2_jnt_convolve_y, svt_av2_jnt_convolve_y_c, svt_av2_jnt_convolve_y_neon, svt_av2_jnt_convolve_y_neon_dotprod, svt_av2_jnt_convolve_y_neon_i8mm);
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_aom_convolve8_horiz, svt_aom_convolve8_horiz_c, svt_aom_convolve8_horiz_neon, svt_aom_convolve8_horiz_neon_dotprod, svt_aom_convolve8_horiz_neon_i8mm);
     SET_NEON_NEON_DOTPROD_NEON_I8MM(svt_aom_convolve8_vert, svt_aom_convolve8_vert_c, svt_aom_convolve8_vert_neon, svt_aom_convolve8_vert_neon_dotprod, svt_aom_convolve8_vert_neon_i8mm);
-    SET_NEON(svt_av1_build_compound_diffwtd_mask, svt_av1_build_compound_diffwtd_mask_c, svt_av1_build_compound_diffwtd_mask_neon);
+    SET_NEON(svt_av2_build_compound_diffwtd_mask, svt_av2_build_compound_diffwtd_mask_c, svt_av2_build_compound_diffwtd_mask_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON(svt_av1_build_compound_diffwtd_mask_highbd, svt_av1_build_compound_diffwtd_mask_highbd_c, svt_av1_build_compound_diffwtd_mask_highbd_neon);
+    SET_NEON(svt_av2_build_compound_diffwtd_mask_highbd, svt_av2_build_compound_diffwtd_mask_highbd_c, svt_av2_build_compound_diffwtd_mask_highbd_neon);
 #endif
-    SET_NEON_SVE(svt_av1_wedge_sse_from_residuals, svt_av1_wedge_sse_from_residuals_c, svt_av1_wedge_sse_from_residuals_neon, svt_av1_wedge_sse_from_residuals_sve);
+    SET_NEON_SVE(svt_av2_wedge_sse_from_residuals, svt_av2_wedge_sse_from_residuals_c, svt_av2_wedge_sse_from_residuals_neon, svt_av2_wedge_sse_from_residuals_sve);
     SET_NEON(svt_aom_subtract_block, svt_aom_subtract_block_c, svt_aom_subtract_block_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON(svt_aom_highbd_subtract_block, svt_aom_highbd_subtract_block_c, svt_aom_highbd_subtract_block_neon);
@@ -1148,13 +1148,13 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_NEON(svt_aom_highbd_smooth_v_predictor_64x32, svt_aom_highbd_smooth_v_predictor_64x32_c, svt_aom_highbd_smooth_v_predictor_64x32_neon);
     SET_NEON(svt_aom_highbd_smooth_v_predictor_64x64, svt_aom_highbd_smooth_v_predictor_64x64_c, svt_aom_highbd_smooth_v_predictor_64x64_neon);
 #endif
-    SET_NEON(svt_av1_dr_prediction_z1, svt_av1_dr_prediction_z1_c, svt_av1_dr_prediction_z1_neon);
-    SET_NEON(svt_av1_dr_prediction_z2, svt_av1_dr_prediction_z2_c, svt_av1_dr_prediction_z2_neon);
-    SET_NEON(svt_av1_dr_prediction_z3, svt_av1_dr_prediction_z3_c, svt_av1_dr_prediction_z3_neon);
+    SET_NEON(svt_av2_dr_prediction_z1, svt_av2_dr_prediction_z1_c, svt_av2_dr_prediction_z1_neon);
+    SET_NEON(svt_av2_dr_prediction_z2, svt_av2_dr_prediction_z2_c, svt_av2_dr_prediction_z2_neon);
+    SET_NEON(svt_av2_dr_prediction_z3, svt_av2_dr_prediction_z3_c, svt_av2_dr_prediction_z3_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON(svt_av1_highbd_dr_prediction_z1, svt_av1_highbd_dr_prediction_z1_c, svt_av1_highbd_dr_prediction_z1_neon);
-    SET_NEON(svt_av1_highbd_dr_prediction_z2, svt_av1_highbd_dr_prediction_z2_c, svt_av1_highbd_dr_prediction_z2_neon);
-    SET_NEON(svt_av1_highbd_dr_prediction_z3, svt_av1_highbd_dr_prediction_z3_c, svt_av1_highbd_dr_prediction_z3_neon);
+    SET_NEON(svt_av2_highbd_dr_prediction_z1, svt_av2_highbd_dr_prediction_z1_c, svt_av2_highbd_dr_prediction_z1_neon);
+    SET_NEON(svt_av2_highbd_dr_prediction_z2, svt_av2_highbd_dr_prediction_z2_c, svt_av2_highbd_dr_prediction_z2_neon);
+    SET_NEON(svt_av2_highbd_dr_prediction_z3, svt_av2_highbd_dr_prediction_z3_c, svt_av2_highbd_dr_prediction_z3_neon);
 #endif
     SET_NEON(svt_aom_paeth_predictor_4x4, svt_aom_paeth_predictor_4x4_c, svt_aom_paeth_predictor_4x4_neon);
     SET_NEON(svt_aom_paeth_predictor_4x8, svt_aom_paeth_predictor_4x8_c, svt_aom_paeth_predictor_4x8_neon);
@@ -1384,9 +1384,9 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
 
     SET_NEON(svt_aom_copy_rect8_8bit_to_16bit, svt_aom_copy_rect8_8bit_to_16bit_c, svt_aom_copy_rect8_8bit_to_16bit_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON_SVE(svt_av1_highbd_warp_affine, svt_av1_highbd_warp_affine_c, svt_av1_highbd_warp_affine_neon, svt_av1_highbd_warp_affine_sve);
+    SET_NEON_SVE(svt_av2_highbd_warp_affine, svt_av2_highbd_warp_affine_c, svt_av2_highbd_warp_affine_neon, svt_av2_highbd_warp_affine_sve);
 #endif
-    SET_NEON_NEON_I8MM_SVE(svt_av1_warp_affine, svt_av1_warp_affine_c, svt_av1_warp_affine_neon, svt_av1_warp_affine_neon_i8mm, svt_av1_warp_affine_sve);
+    SET_NEON_NEON_I8MM_SVE(svt_av2_warp_affine, svt_av2_warp_affine_c, svt_av2_warp_affine_neon, svt_av2_warp_affine_neon_i8mm, svt_av2_warp_affine_sve);
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON(svt_aom_highbd_lpf_horizontal_4, svt_aom_highbd_lpf_horizontal_4_c, svt_aom_highbd_lpf_horizontal_4_neon);
@@ -1577,8 +1577,8 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
 #endif
 
     SET_ONLY_C(svt_log2f, svt_aom_log2f_32);
-    SET_NEON(svt_av1_copy_wxh_8bit, svt_av1_copy_wxh_8bit_c, svt_av1_copy_wxh_8bit_neon);
-    SET_NEON(svt_av1_copy_wxh_16bit, svt_av1_copy_wxh_16bit_c, svt_av1_copy_wxh_16bit_neon);
+    SET_NEON(svt_av2_copy_wxh_8bit, svt_av2_copy_wxh_8bit_c, svt_av2_copy_wxh_8bit_neon);
+    SET_NEON(svt_av2_copy_wxh_16bit, svt_av2_copy_wxh_16bit_c, svt_av2_copy_wxh_16bit_neon);
     SET_NEON(svt_memcpy, svt_memcpy_c, svt_memcpy_neon);
     SET_NEON(svt_memset, svt_memset_c, svt_memset_neon);
     SET_NEON(svt_aom_hadamard_32x32, svt_aom_hadamard_32x32_c, svt_aom_hadamard_32x32_neon);
@@ -1601,38 +1601,38 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
 #endif
     SET_ONLY_C(svt_cfl_predict_lbd, svt_cfl_predict_lbd_c);
     SET_ONLY_C(svt_cfl_predict_hbd, svt_cfl_predict_hbd_c);
-    SET_ONLY_C(svt_av1_filter_intra_predictor, svt_av1_filter_intra_predictor_c);
+    SET_ONLY_C(svt_av2_filter_intra_predictor, svt_av2_filter_intra_predictor_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av1_filter_intra_edge_high, svt_av1_filter_intra_edge_high_c);
+    SET_ONLY_C(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c);
 #endif
-    SET_ONLY_C(svt_av1_filter_intra_edge, svt_av1_filter_intra_edge_c);
-    SET_ONLY_C(svt_av1_upsample_intra_edge, svt_av1_upsample_intra_edge_c);
-    SET_ONLY_C(svt_av1_build_compound_diffwtd_mask_d16, svt_av1_build_compound_diffwtd_mask_d16_c);
+    SET_ONLY_C(svt_av2_filter_intra_edge, svt_av2_filter_intra_edge_c);
+    SET_ONLY_C(svt_av2_upsample_intra_edge, svt_av2_upsample_intra_edge_c);
+    SET_ONLY_C(svt_av2_build_compound_diffwtd_mask_d16, svt_av2_build_compound_diffwtd_mask_d16_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av1_highbd_wiener_convolve_add_src, svt_av1_highbd_wiener_convolve_add_src_c);
+    SET_ONLY_C(svt_av2_highbd_wiener_convolve_add_src, svt_av2_highbd_wiener_convolve_add_src_c);
 #endif
     SET_ONLY_C(svt_apply_selfguided_restoration, svt_apply_selfguided_restoration_c);
-    SET_ONLY_C(svt_av1_selfguided_restoration, svt_av1_selfguided_restoration_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_4x4, svt_av1_inv_txfm2d_add_4x4_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_4x8, svt_av1_inv_txfm2d_add_4x8_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_4x16, svt_av1_inv_txfm2d_add_4x16_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_8x4, svt_av1_inv_txfm2d_add_8x4_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_8x8, svt_av1_inv_txfm2d_add_8x8_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_8x16, svt_av1_inv_txfm2d_add_8x16_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_8x32, svt_av1_inv_txfm2d_add_8x32_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_16x4, svt_av1_inv_txfm2d_add_16x4_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_16x8, svt_av1_inv_txfm2d_add_16x8_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_16x16, svt_av1_inv_txfm2d_add_16x16_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_16x32, svt_av1_inv_txfm2d_add_16x32_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_16x64, svt_av1_inv_txfm2d_add_16x64_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_32x8, svt_av1_inv_txfm2d_add_32x8_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_32x16, svt_av1_inv_txfm2d_add_32x16_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_32x32, svt_av1_inv_txfm2d_add_32x32_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_32x64, svt_av1_inv_txfm2d_add_32x64_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_64x16, svt_av1_inv_txfm2d_add_64x16_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_64x32, svt_av1_inv_txfm2d_add_64x32_c);
-    SET_ONLY_C(svt_av1_inv_txfm2d_add_64x64, svt_av1_inv_txfm2d_add_64x64_c);
-    SET_ONLY_C(svt_av1_inv_txfm_add, svt_av1_inv_txfm_add_c);
+    SET_ONLY_C(svt_av2_selfguided_restoration, svt_av2_selfguided_restoration_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_4x4, svt_av2_inv_txfm2d_add_4x4_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_4x8, svt_av2_inv_txfm2d_add_4x8_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_4x16, svt_av2_inv_txfm2d_add_4x16_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x4, svt_av2_inv_txfm2d_add_8x4_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x8, svt_av2_inv_txfm2d_add_8x8_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x16, svt_av2_inv_txfm2d_add_8x16_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_8x32, svt_av2_inv_txfm2d_add_8x32_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x4, svt_av2_inv_txfm2d_add_16x4_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x8, svt_av2_inv_txfm2d_add_16x8_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x16, svt_av2_inv_txfm2d_add_16x16_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x32, svt_av2_inv_txfm2d_add_16x32_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_16x64, svt_av2_inv_txfm2d_add_16x64_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x8, svt_av2_inv_txfm2d_add_32x8_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x16, svt_av2_inv_txfm2d_add_32x16_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x32, svt_av2_inv_txfm2d_add_32x32_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_32x64, svt_av2_inv_txfm2d_add_32x64_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_64x16, svt_av2_inv_txfm2d_add_64x16_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_64x32, svt_av2_inv_txfm2d_add_64x32_c);
+    SET_ONLY_C(svt_av2_inv_txfm2d_add_64x64, svt_av2_inv_txfm2d_add_64x64_c);
+    SET_ONLY_C(svt_av2_inv_txfm_add, svt_av2_inv_txfm_add_c);
     SET_ONLY_C(svt_compressed_packmsb, svt_compressed_packmsb_c);
     SET_ONLY_C(svt_cfl_luma_subsampling_420_lbd, svt_cfl_luma_subsampling_420_lbd_c);
     SET_ONLY_C(svt_cfl_luma_subsampling_420_hbd, svt_cfl_luma_subsampling_420_hbd_c);
@@ -1646,34 +1646,34 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_ONLY_C(svt_full_distortion_kernel16_bits, svt_full_distortion_kernel16_bits_c);
     SET_ONLY_C(svt_residual_kernel8bit, svt_residual_kernel8bit_c);
     SET_ONLY_C(svt_residual_kernel16bit, svt_residual_kernel16bit_c);
-    SET_ONLY_C(svt_av1_wiener_convolve_add_src, svt_av1_wiener_convolve_add_src_c);
-    SET_ONLY_C(svt_av1_convolve_2d_scale, svt_av1_convolve_2d_scale_c);
+    SET_ONLY_C(svt_av2_wiener_convolve_add_src, svt_av2_wiener_convolve_add_src_c);
+    SET_ONLY_C(svt_av2_convolve_2d_scale, svt_av2_convolve_2d_scale_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av1_highbd_convolve_y_sr, svt_av1_highbd_convolve_y_sr_c);
-    SET_ONLY_C(svt_av1_highbd_convolve_2d_sr, svt_av1_highbd_convolve_2d_sr_c);
-    SET_ONLY_C(svt_av1_highbd_convolve_2d_scale, svt_av1_highbd_convolve_2d_scale_c);
-    SET_ONLY_C(svt_av1_highbd_convolve_2d_copy_sr, svt_av1_highbd_convolve_2d_copy_sr_c);
-    SET_ONLY_C(svt_av1_highbd_jnt_convolve_2d, svt_av1_highbd_jnt_convolve_2d_c);
-    SET_ONLY_C(svt_av1_highbd_jnt_convolve_2d_copy, svt_av1_highbd_jnt_convolve_2d_copy_c);
-    SET_ONLY_C(svt_av1_highbd_jnt_convolve_x, svt_av1_highbd_jnt_convolve_x_c);
-    SET_ONLY_C(svt_av1_highbd_jnt_convolve_y, svt_av1_highbd_jnt_convolve_y_c);
-    SET_ONLY_C(svt_av1_highbd_convolve_x_sr, svt_av1_highbd_convolve_x_sr_c);
+    SET_ONLY_C(svt_av2_highbd_convolve_y_sr, svt_av2_highbd_convolve_y_sr_c);
+    SET_ONLY_C(svt_av2_highbd_convolve_2d_sr, svt_av2_highbd_convolve_2d_sr_c);
+    SET_ONLY_C(svt_av2_highbd_convolve_2d_scale, svt_av2_highbd_convolve_2d_scale_c);
+    SET_ONLY_C(svt_av2_highbd_convolve_2d_copy_sr, svt_av2_highbd_convolve_2d_copy_sr_c);
+    SET_ONLY_C(svt_av2_highbd_jnt_convolve_2d, svt_av2_highbd_jnt_convolve_2d_c);
+    SET_ONLY_C(svt_av2_highbd_jnt_convolve_2d_copy, svt_av2_highbd_jnt_convolve_2d_copy_c);
+    SET_ONLY_C(svt_av2_highbd_jnt_convolve_x, svt_av2_highbd_jnt_convolve_x_c);
+    SET_ONLY_C(svt_av2_highbd_jnt_convolve_y, svt_av2_highbd_jnt_convolve_y_c);
+    SET_ONLY_C(svt_av2_highbd_convolve_x_sr, svt_av2_highbd_convolve_x_sr_c);
 #endif
-    SET_ONLY_C(svt_av1_convolve_2d_sr, svt_av1_convolve_2d_sr_c);
-    SET_ONLY_C(svt_av1_convolve_2d_copy_sr, svt_av1_convolve_2d_copy_sr_c);
-    SET_ONLY_C(svt_av1_convolve_x_sr, svt_av1_convolve_x_sr_c);
-    SET_ONLY_C(svt_av1_convolve_y_sr, svt_av1_convolve_y_sr_c);
-    SET_ONLY_C(svt_av1_jnt_convolve_2d, svt_av1_jnt_convolve_2d_c);
-    SET_ONLY_C(svt_av1_jnt_convolve_2d_copy, svt_av1_jnt_convolve_2d_copy_c);
-    SET_ONLY_C(svt_av1_jnt_convolve_x, svt_av1_jnt_convolve_x_c);
-    SET_ONLY_C(svt_av1_jnt_convolve_y, svt_av1_jnt_convolve_y_c);
+    SET_ONLY_C(svt_av2_convolve_2d_sr, svt_av2_convolve_2d_sr_c);
+    SET_ONLY_C(svt_av2_convolve_2d_copy_sr, svt_av2_convolve_2d_copy_sr_c);
+    SET_ONLY_C(svt_av2_convolve_x_sr, svt_av2_convolve_x_sr_c);
+    SET_ONLY_C(svt_av2_convolve_y_sr, svt_av2_convolve_y_sr_c);
+    SET_ONLY_C(svt_av2_jnt_convolve_2d, svt_av2_jnt_convolve_2d_c);
+    SET_ONLY_C(svt_av2_jnt_convolve_2d_copy, svt_av2_jnt_convolve_2d_copy_c);
+    SET_ONLY_C(svt_av2_jnt_convolve_x, svt_av2_jnt_convolve_x_c);
+    SET_ONLY_C(svt_av2_jnt_convolve_y, svt_av2_jnt_convolve_y_c);
     SET_ONLY_C(svt_aom_convolve8_horiz, svt_aom_convolve8_horiz_c);
     SET_ONLY_C(svt_aom_convolve8_vert, svt_aom_convolve8_vert_c);
-    SET_ONLY_C(svt_av1_build_compound_diffwtd_mask, svt_av1_build_compound_diffwtd_mask_c);
+    SET_ONLY_C(svt_av2_build_compound_diffwtd_mask, svt_av2_build_compound_diffwtd_mask_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av1_build_compound_diffwtd_mask_highbd, svt_av1_build_compound_diffwtd_mask_highbd_c);
+    SET_ONLY_C(svt_av2_build_compound_diffwtd_mask_highbd, svt_av2_build_compound_diffwtd_mask_highbd_c);
 #endif
-    SET_ONLY_C(svt_av1_wedge_sse_from_residuals, svt_av1_wedge_sse_from_residuals_c);
+    SET_ONLY_C(svt_av2_wedge_sse_from_residuals, svt_av2_wedge_sse_from_residuals_c);
     SET_ONLY_C(svt_aom_subtract_block, svt_aom_subtract_block_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_subtract_block, svt_aom_highbd_subtract_block_c);
@@ -1697,13 +1697,13 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_ONLY_C(svt_aom_highbd_smooth_v_predictor_64x32, svt_aom_highbd_smooth_v_predictor_64x32_c);
     SET_ONLY_C(svt_aom_highbd_smooth_v_predictor_64x64, svt_aom_highbd_smooth_v_predictor_64x64_c);
 #endif
-    SET_ONLY_C(svt_av1_dr_prediction_z1, svt_av1_dr_prediction_z1_c);
-    SET_ONLY_C(svt_av1_dr_prediction_z2, svt_av1_dr_prediction_z2_c);
-    SET_ONLY_C(svt_av1_dr_prediction_z3, svt_av1_dr_prediction_z3_c);
+    SET_ONLY_C(svt_av2_dr_prediction_z1, svt_av2_dr_prediction_z1_c);
+    SET_ONLY_C(svt_av2_dr_prediction_z2, svt_av2_dr_prediction_z2_c);
+    SET_ONLY_C(svt_av2_dr_prediction_z3, svt_av2_dr_prediction_z3_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av1_highbd_dr_prediction_z1, svt_av1_highbd_dr_prediction_z1_c);
-    SET_ONLY_C(svt_av1_highbd_dr_prediction_z2, svt_av1_highbd_dr_prediction_z2_c);
-    SET_ONLY_C(svt_av1_highbd_dr_prediction_z3, svt_av1_highbd_dr_prediction_z3_c);
+    SET_ONLY_C(svt_av2_highbd_dr_prediction_z1, svt_av2_highbd_dr_prediction_z1_c);
+    SET_ONLY_C(svt_av2_highbd_dr_prediction_z2, svt_av2_highbd_dr_prediction_z2_c);
+    SET_ONLY_C(svt_av2_highbd_dr_prediction_z3, svt_av2_highbd_dr_prediction_z3_c);
 #endif
     SET_ONLY_C(svt_aom_paeth_predictor_4x4, svt_aom_paeth_predictor_4x4_c);
     SET_ONLY_C(svt_aom_paeth_predictor_4x8, svt_aom_paeth_predictor_4x8_c);
@@ -1930,9 +1930,9 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_ONLY_C(svt_cdef_filter_block, svt_cdef_filter_block_c);
     SET_ONLY_C(svt_aom_copy_rect8_8bit_to_16bit, svt_aom_copy_rect8_8bit_to_16bit_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av1_highbd_warp_affine, svt_av1_highbd_warp_affine_c);
+    SET_ONLY_C(svt_av2_highbd_warp_affine, svt_av2_highbd_warp_affine_c);
 #endif
-    SET_ONLY_C(svt_av1_warp_affine, svt_av1_warp_affine_c);
+    SET_ONLY_C(svt_av2_warp_affine, svt_av2_warp_affine_c);
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_lpf_horizontal_4, svt_aom_highbd_lpf_horizontal_4_c);
@@ -2122,8 +2122,8 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_ONLY_C(svt_aom_highbd_h_predictor_64x64, svt_aom_highbd_h_predictor_64x64_c);
 #endif
     SET_ONLY_C(svt_log2f, svt_aom_log2f_32);
-    SET_ONLY_C(svt_av1_copy_wxh_8bit, svt_av1_copy_wxh_8bit_c);
-    SET_ONLY_C(svt_av1_copy_wxh_16bit, svt_av1_copy_wxh_16bit_c);
+    SET_ONLY_C(svt_av2_copy_wxh_8bit, svt_av2_copy_wxh_8bit_c);
+    SET_ONLY_C(svt_av2_copy_wxh_16bit, svt_av2_copy_wxh_16bit_c);
     SET_ONLY_C(svt_memcpy, svt_memcpy_c);
     SET_ONLY_C(svt_memset, svt_memset_c);
     SET_ONLY_C(svt_aom_hadamard_32x32, svt_aom_hadamard_32x32_c);

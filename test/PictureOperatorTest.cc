@@ -33,7 +33,7 @@
 #include "common_dsp_rtcd.h"
 #include "aom_dsp_rtcd.h"
 #include "motion_estimation.h"
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 
 namespace {
 

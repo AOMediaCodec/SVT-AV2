@@ -14,7 +14,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "EbSvtAv1.h"
+#include "EbSvtAv2.h"
 #include "entropy_coding.h"
 #include "utility.h"
 #include "transforms.h"
@@ -506,7 +506,7 @@ static int32_t av1_write_coeffs_txb_1d(PictureParentControlSet* ppcs, FRAME_CONT
     if (eob == 0) {
         return 0;
     }
-    svt_av1_txb_init_levels(coeff_buffer_ptr, width, height, levels);
+    svt_av2_txb_init_levels(coeff_buffer_ptr, width, height, levels);
     if (component_type == COMPONENT_LUMA) {
         av1_write_tx_type(ppcs, frame_context, mbmi, ec_writer, intraLumaDir, tx_type, tx_size);
     }
@@ -550,7 +550,7 @@ static int32_t av1_write_coeffs_txb_1d(PictureParentControlSet* ppcs, FRAME_CONT
         }
     }
 
-    svt_av1_get_nz_map_contexts(levels, scan, eob, tx_size, tx_type_to_class[tx_type], coeff_contexts);
+    svt_av2_get_nz_map_contexts(levels, scan, eob, tx_size, tx_type_to_class[tx_type], coeff_contexts);
 
     for (c = eob - 1; c >= 0; --c) {
         const int16_t pos       = scan[c];
@@ -1197,7 +1197,7 @@ static void encode_skip_mode_av1(const EcBlkStruct* blk_ptr, FRAME_CONTEXT* fram
 * 2 - intra/--, --/intra
 * 3 - intra/intra
  ******************************************************************************/
-uint8_t svt_av1_get_intra_inter_context(const MacroBlockD* xd) {
+uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd) {
     const MbModeInfo* const above_mbmi = xd->above_mbmi;
     const MbModeInfo* const left_mbmi  = xd->left_mbmi;
     const int               has_above  = xd->up_available;
@@ -1220,7 +1220,7 @@ uint8_t svt_av1_get_intra_inter_context(const MacroBlockD* xd) {
  *********************************************************************/
 static void write_is_inter(const EcBlkStruct* blk_ptr, FRAME_CONTEXT* frame_context, AomWriter* ec_writer,
                            int32_t is_inter) {
-    const uint8_t ctx = svt_av1_get_intra_inter_context(blk_ptr->av1xd);
+    const uint8_t ctx = svt_av2_get_intra_inter_context(blk_ptr->av1xd);
     aom_write_symbol(ec_writer, is_inter, frame_context->intra_inter_cdf[ctx], 2);
 }
 
@@ -1302,7 +1302,7 @@ EbErrorType svt_aom_reset_entropy_coder(EncodeContext* enc_ctx, EntropyCoder* ec
 
     (void)enc_ctx;
     (void)slice_type;
-    svt_av1_default_coef_probs(ec->fc, qp);
+    svt_av2_default_coef_probs(ec->fc, qp);
     svt_aom_init_mode_probs(ec->fc);
 
     return return_error;
@@ -1582,7 +1582,7 @@ static void encode_mv_component(AomWriter* w, int32_t comp, NmvComponent* mvcomp
     int32_t       offset;
     const int32_t sign     = comp < 0;
     const int32_t mag      = sign ? -comp : comp;
-    const int32_t mv_class = svt_av1_get_mv_class(mag - 1, &offset);
+    const int32_t mv_class = svt_av2_get_mv_class(mag - 1, &offset);
     const int32_t d        = offset >> 3; // int32_t mv data
     const int32_t fr       = (offset >> 1) & 3; // fractional mv data
     const int32_t hp       = offset & 1; // high precision mv data
@@ -1628,7 +1628,7 @@ static MvJointType av1_get_mv_joint_diff(const int32_t diff[const 2]) {
     return diff[1] == 0 ? MV_JOINT_HZVNZ : MV_JOINT_HNZVNZ;
 }
 
-void svt_av1_encode_mv(PictureParentControlSet* pcs, AomWriter* ec_writer, const Mv* mv, const Mv* ref,
+void svt_av2_encode_mv(PictureParentControlSet* pcs, AomWriter* ec_writer, const Mv* mv, const Mv* ref,
                        NmvContext* mvctx, int32_t usehp) {
     // The y-component (row component) of the MV is coded first
     int32_t           diff[2] = {mv->y - ref->y, mv->x - ref->x};
@@ -1786,11 +1786,11 @@ int svt_aom_get_comp_reference_type_context_new(const MacroBlockD* xd);
 
 // == Uni-directional contexts ==
 
-int svt_av1_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd);
+int svt_av2_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd);
 
-int svt_av1_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd);
+int svt_av2_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd);
 
-int svt_av1_get_pred_context_uni_comp_ref_p2(const MacroBlockD* xd);
+int svt_av2_get_pred_context_uni_comp_ref_p2(const MacroBlockD* xd);
 
 AomCdfProb* svt_aom_get_comp_reference_type_cdf(const MacroBlockD* xd) {
     const int pred_context = svt_aom_get_comp_reference_type_context_new(xd);
@@ -1798,42 +1798,42 @@ AomCdfProb* svt_aom_get_comp_reference_type_cdf(const MacroBlockD* xd) {
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_uni_comp_ref_p(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_uni_comp_ref_p(xd);
+    const int pred_context = svt_av2_get_pred_context_uni_comp_ref_p(xd);
     return xd->tile_ctx->uni_comp_ref_cdf[pred_context][0];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_uni_comp_ref_p1(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_uni_comp_ref_p1(xd);
+    const int pred_context = svt_av2_get_pred_context_uni_comp_ref_p1(xd);
     return xd->tile_ctx->uni_comp_ref_cdf[pred_context][1];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_uni_comp_ref_p2(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_uni_comp_ref_p2(xd);
+    const int pred_context = svt_av2_get_pred_context_uni_comp_ref_p2(xd);
     return xd->tile_ctx->uni_comp_ref_cdf[pred_context][2];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_comp_ref_p(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_comp_ref_p(xd);
+    const int pred_context = svt_av2_get_pred_context_comp_ref_p(xd);
     return xd->tile_ctx->comp_ref_cdf[pred_context][0];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_comp_ref_p1(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_comp_ref_p1(xd);
+    const int pred_context = svt_av2_get_pred_context_comp_ref_p1(xd);
     return xd->tile_ctx->comp_ref_cdf[pred_context][1];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_comp_ref_p2(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_comp_ref_p2(xd);
+    const int pred_context = svt_av2_get_pred_context_comp_ref_p2(xd);
     return xd->tile_ctx->comp_ref_cdf[pred_context][2];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_comp_bwdref_p(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_comp_bwdref_p(xd);
+    const int pred_context = svt_av2_get_pred_context_comp_bwdref_p(xd);
     return xd->tile_ctx->comp_bwdref_cdf[pred_context][0];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_comp_bwdref_p1(const MacroBlockD* xd) {
-    const int pred_context = svt_av1_get_pred_context_comp_bwdref_p1(xd);
+    const int pred_context = svt_av2_get_pred_context_comp_bwdref_p1(xd);
     return xd->tile_ctx->comp_bwdref_cdf[pred_context][1];
 }
 
@@ -1916,7 +1916,7 @@ int svt_aom_get_comp_reference_type_context_new(const MacroBlockD* xd) {
 //
 // 3 contexts: Voting is used to compare the count of forward references with
 //             that of backward references from the spatial neighbors.
-int svt_av1_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd) {
+int svt_av2_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd) {
     const uint8_t* const ref_counts = &xd->neighbors_ref_counts[0];
 
     // Count of forward references (L, L2, L3, or G)
@@ -1939,7 +1939,7 @@ int svt_av1_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd) {
 //
 // 3 contexts: Voting is used to compare the count of LAST2_FRAME with the
 //             total count of LAST3/GOLDEN from the spatial neighbors.
-int svt_av1_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd) {
+int svt_av2_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd) {
     const uint8_t* const ref_counts = &xd->neighbors_ref_counts[0];
 
     // Count of LAST2
@@ -1961,7 +1961,7 @@ int svt_av1_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd) {
 //
 // 3 contexts: Voting is used to compare the count of LAST3_FRAME with the
 //             total count of GOLDEN_FRAME from the spatial neighbors.
-int svt_av1_get_pred_context_uni_comp_ref_p2(const MacroBlockD* xd) {
+int svt_av2_get_pred_context_uni_comp_ref_p2(const MacroBlockD* xd) {
     const uint8_t* const ref_counts = &xd->neighbors_ref_counts[0];
 
     // Count of LAST3
@@ -2134,33 +2134,33 @@ static int32_t get_pred_context_brf_or_arf2(const MacroBlockD* xd) {
 // Returns a context number for the given MB prediction signal
 // Signal the first reference frame for a compound mode be either
 // GOLDEN/LAST3, or LAST/LAST2.
-int32_t svt_av1_get_pred_context_comp_ref_p(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_comp_ref_p(const MacroBlockD* xd) {
     return get_pred_context_ll2_or_l3gld(xd);
 }
 
 // Returns a context number for the given MB prediction signal
 // Signal the first reference frame for a compound mode be LAST,
 // conditioning on that it is known either LAST/LAST2.
-int32_t svt_av1_get_pred_context_comp_ref_p1(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_comp_ref_p1(const MacroBlockD* xd) {
     return get_pred_context_last_or_last2(xd);
 }
 
 // Returns a context number for the given MB prediction signal
 // Signal the first reference frame for a compound mode be GOLDEN,
 // conditioning on that it is known either GOLDEN or LAST3.
-int32_t svt_av1_get_pred_context_comp_ref_p2(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_comp_ref_p2(const MacroBlockD* xd) {
     return get_pred_context_last3_or_gld(xd);
 }
 
 // Signal the 2nd reference frame for a compound mode be either
 // ALTREF, or ALTREF2/BWDREF.
-int32_t svt_av1_get_pred_context_comp_bwdref_p(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_comp_bwdref_p(const MacroBlockD* xd) {
     return get_pred_context_brfarf2_or_arf(xd);
 }
 
 // Signal the 2nd reference frame for a compound mode be either
 // ALTREF2 or BWDREF.
-int32_t svt_av1_get_pred_context_comp_bwdref_p1(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_comp_bwdref_p1(const MacroBlockD* xd) {
     return get_pred_context_brf_or_arf2(xd);
 }
 
@@ -2168,7 +2168,7 @@ int32_t svt_av1_get_pred_context_comp_bwdref_p1(const MacroBlockD* xd) {
 //
 // For the bit to signal whether the single reference is a forward reference
 // frame or a backward reference frame.
-int32_t svt_av1_get_pred_context_single_ref_p1(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_single_ref_p1(const MacroBlockD* xd) {
     const uint8_t* const ref_counts = &xd->neighbors_ref_counts[0];
 
     // Count of forward reference frames
@@ -2184,57 +2184,57 @@ int32_t svt_av1_get_pred_context_single_ref_p1(const MacroBlockD* xd) {
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p1(const MacroBlockD* xd) {
-    return xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p1(xd)][0];
+    return xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p1(xd)][0];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p2(const MacroBlockD* xd) {
-    return xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p2(xd)][1];
+    return xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p2(xd)][1];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p3(const MacroBlockD* xd) {
-    return xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p3(xd)][2];
+    return xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p3(xd)][2];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p4(const MacroBlockD* xd) {
-    return xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p4(xd)][3];
+    return xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p4(xd)][3];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p5(const MacroBlockD* xd) {
-    return xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p5(xd)][4];
+    return xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p5(xd)][4];
 }
 
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p6(const MacroBlockD* xd) {
-    return xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p6(xd)][5];
+    return xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p6(xd)][5];
 }
 
 // For the bit to signal whether the single reference is ALTREF_FRAME or
 // non-ALTREF backward reference frame, knowing that it shall be either of
 // these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p2(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_single_ref_p2(const MacroBlockD* xd) {
     return get_pred_context_brfarf2_or_arf(xd);
 }
 
 // For the bit to signal whether the single reference is LAST3/GOLDEN or
 // LAST2/LAST, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p3(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_single_ref_p3(const MacroBlockD* xd) {
     return get_pred_context_ll2_or_l3gld(xd);
 }
 
 // For the bit to signal whether the single reference is LAST2_FRAME or
 // LAST_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p4(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_single_ref_p4(const MacroBlockD* xd) {
     return get_pred_context_last_or_last2(xd);
 }
 
 // For the bit to signal whether the single reference is GOLDEN_FRAME or
 // LAST3_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p5(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_single_ref_p5(const MacroBlockD* xd) {
     return get_pred_context_last3_or_gld(xd);
 }
 
 // For the bit to signal whether the single reference is ALTREF2_FRAME or
 // BWDREF_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av1_get_pred_context_single_ref_p6(const MacroBlockD* xd) {
+int32_t svt_av2_get_pred_context_single_ref_p6(const MacroBlockD* xd) {
     return get_pred_context_brf_or_arf2(xd);
 }
 
@@ -2593,7 +2593,7 @@ static void write_tile_info_max_tile(const PictureParentControlSet* const pcs, A
     }
 }
 
-void svt_av1_get_tile_limits(PictureParentControlSet* pcs) {
+void svt_av2_get_tile_limits(PictureParentControlSet* pcs) {
     Av1Common* cm = pcs->av1_cm;
 
     int32_t mi_cols                  = ALIGN_POWER_OF_TWO(cm->mi_cols, pcs->log2_sb_size);
@@ -2612,7 +2612,7 @@ void svt_av1_get_tile_limits(PictureParentControlSet* pcs) {
     cm->tiles_info.min_log2_tiles     = AOMMAX(cm->tiles_info.min_log2_tiles, cm->tiles_info.min_log2_tile_cols);
 }
 
-void svt_av1_calculate_tile_cols(PictureParentControlSet* pcs) {
+void svt_av2_calculate_tile_cols(PictureParentControlSet* pcs) {
     Av1Common* const cm = pcs->av1_cm;
 
     const int mi_cols      = ALIGN_POWER_OF_TWO(cm->mi_cols, pcs->log2_sb_size);
@@ -2654,7 +2654,7 @@ void svt_av1_calculate_tile_cols(PictureParentControlSet* pcs) {
     }
 }
 
-void svt_av1_calculate_tile_rows(PictureParentControlSet* pcs) {
+void svt_av2_calculate_tile_rows(PictureParentControlSet* pcs) {
     Av1Common* const cm = pcs->av1_cm;
 
     int mi_rows      = ALIGN_POWER_OF_TWO(cm->mi_rows, pcs->log2_sb_size);
@@ -2696,14 +2696,14 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs) {
     Av1Common* cm = pcs->av1_cm;
     //to connect later if non uniform tile spacing is needed.
 
-    svt_av1_get_tile_limits(pcs);
+    svt_av2_get_tile_limits(pcs);
 
     // configure tile columns
     cm->tiles_info.uniform_tile_spacing_flag = 1;
     cm->log2_tile_cols                       = AOMMAX(pcs->log2_tile_cols, cm->tiles_info.min_log2_tile_cols);
     cm->log2_tile_cols                       = AOMMIN(cm->log2_tile_cols, cm->tiles_info.max_log2_tile_cols);
 
-    svt_av1_calculate_tile_cols(pcs);
+    svt_av2_calculate_tile_cols(pcs);
 
     // configure tile rows
     if (cm->tiles_info.uniform_tile_spacing_flag) {
@@ -2721,14 +2721,14 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs) {
         cm->tiles_info.tile_rows            = i;
         cm->tiles_info.tile_row_start_mi[i] = sb_rows << sb_size_log2;
     }
-    svt_av1_calculate_tile_rows(pcs);
+    svt_av2_calculate_tile_rows(pcs);
 }
 
 static void write_tile_info(const PictureParentControlSet* const pcs, AomWriteBitBuffer* wb) {
     Av1Common* const cm                     = pcs->av1_cm;
     uint16_t         tile_cnt               = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
     pcs->child_pcs->tile_size_bytes_minus_1 = 0;
-    svt_av1_get_tile_limits((PictureParentControlSet*)pcs);
+    svt_av2_get_tile_limits((PictureParentControlSet*)pcs);
     write_tile_info_max_tile(pcs, wb);
 
     if (pcs->av1_cm->tiles_info.tile_rows * pcs->av1_cm->tiles_info.tile_cols > 1) {
@@ -4234,7 +4234,7 @@ static void write_cdef(SequenceControlSet* scs, PictureControlSet* pcs, EntropyC
     }
 }
 
-void svt_av1_reset_loop_restoration(EntropyCodingContext* ctx) {
+void svt_av2_reset_loop_restoration(EntropyCodingContext* ctx) {
     for (int32_t p = 0; p < MAX_PLANES; ++p) {
         set_default_wiener(ctx->wiener_info + p);
         set_default_sgrproj(ctx->sgrproj_info + p);
@@ -4456,12 +4456,12 @@ int svt_aom_get_palette_bsize_ctx(BlockSize bsize) {
     return eb_num_pels_log2_lookup[bsize] - eb_num_pels_log2_lookup[BLOCK_8X8];
 }
 
-void svt_av1_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
+void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
                                 BlockSize bsize, TxSize tx_size, COLOR_MAP_TYPE type, int allow_update_cdf);
 void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD* xd, int* width, int* height,
                                   int* rows_within_bounds, int* cols_within_bounds);
 int  svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache);
-int  svt_av1_index_color_cache(const uint16_t* color_cache, int n_cache, const uint16_t* colors, int n_colors,
+int  svt_av2_index_color_cache(const uint16_t* color_cache, int n_cache, const uint16_t* colors, int n_colors,
                                uint8_t* cache_color_found, int* out_cache_colors);
 
 int svt_aom_get_palette_mode_ctx(const MacroBlockD* xd) {
@@ -4555,7 +4555,7 @@ static AOM_INLINE void write_palette_colors_y(const MacroBlockD* const xd, const
     const int n_cache = svt_get_palette_cache_y(xd, color_cache);
     int       out_cache_colors[PALETTE_MAX_SIZE];
     uint8_t   cache_color_found[2 * PALETTE_MAX_SIZE];
-    const int n_out_cache = svt_av1_index_color_cache(
+    const int n_out_cache = svt_av2_index_color_cache(
         color_cache, n_cache, pmi->palette_colors, n, cache_color_found, out_cache_colors);
     int n_in_cache = 0;
     for (int i = 0; i < n_cache && n_in_cache < n; ++i) {
@@ -4626,7 +4626,7 @@ static void write_palette_mode_info(PictureParentControlSet* ppcs, FRAME_CONTEXT
     }
 }
 
-void svt_av1_encode_dv(AomWriter* w, const Mv* mv, const Mv* ref, NmvContext* mvctx) {
+void svt_av2_encode_dv(AomWriter* w, const Mv* mv, const Mv* ref, NmvContext* mvctx) {
     // DV and ref DV should not have sub-pel.
     assert((mv->x & 7) == 0);
     assert((mv->y & 7) == 0);
@@ -4634,7 +4634,7 @@ void svt_av1_encode_dv(AomWriter* w, const Mv* mv, const Mv* ref, NmvContext* mv
     assert((ref->y & 7) == 0);
     // The y-component (row component) of the MV is coded first
     const Mv          diff = {{mv->x - ref->x, mv->y - ref->y}};
-    const MvJointType j    = svt_av1_get_mv_joint(&diff);
+    const MvJointType j    = svt_av2_get_mv_joint(&diff);
 
     aom_write_symbol(w, j, mvctx->joints_cdf, MV_JOINTS);
     if (mv_joint_vertical(j)) {
@@ -4679,9 +4679,9 @@ static void write_intrabc_info(FRAME_CONTEXT* ec_ctx, MbModeInfo* mbmi, EcBlkStr
 #if CONFIG_BVP_IMPROVEMENT
         aom_write_symbol(w, 0, ec_ctx->intrabc_mode_cdf, 2);
         write_intrabc_drl_idx(MAX_REF_BV_STACK_SIZE, ec_ctx, mbmi, w);
-        svt_av1_encode_dv(w, &mv, &dv_ref, &ec_ctx->ndvc);
+        svt_av2_encode_dv(w, &mv, &dv_ref, &ec_ctx->ndvc);
 #else
-        svt_av1_encode_dv(w, &mv, &dv_ref, &ec_ctx->ndvc);
+        svt_av2_encode_dv(w, &mv, &dv_ref, &ec_ctx->ndvc);
 #endif
     }
 }
@@ -4925,7 +4925,7 @@ static EbErrorType av1_code_tx_size(PictureControlSet* pcs, int segment_id, FRAM
     //int skip = mbmi->skip;
     //int segment_id = 0;// mbmi->segment_id;
     if (tx_mode == TX_MODE_SELECT && block_signals_txsize(bsize) && !(is_inter_tx && skip) &&
-        !svt_av1_is_lossless_segment(pcs, segment_id)) {
+        !svt_av2_is_lossless_segment(pcs, segment_id)) {
         if (is_inter_tx) { // This implies skip flag is 0.
             const TxSize max_tx_size = get_vartx_max_txsize(/*xd,*/ bsize, 0);
             const int    txbh        = eb_tx_size_high_unit[max_tx_size];
@@ -5050,7 +5050,7 @@ static void code_tx_size(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t bl
                      skip);
 }
 
-int svt_av1_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
+int svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                        int* cdf_index) {
     int prev_ul = -1; // top left segment_id
     int prev_l  = -1; // left segment_id
@@ -5098,7 +5098,7 @@ int svt_av1_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, 
     return (prev_ul == prev_u) ? prev_u : prev_l;
 }
 
-int svt_av1_neg_interleave(int x, int ref, int max) {
+int svt_av2_neg_interleave(int x, int ref, int max) {
     assert(x < max);
     const int diff = x - ref;
     if (!ref) {
@@ -5120,7 +5120,7 @@ int svt_av1_neg_interleave(int x, int ref, int max) {
     }
 }
 
-void svt_av1_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
+void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
                                      uint8_t segment_id) {
     Av1Common* cm          = pcs->ppcs->av1_cm;
     uint8_t*   segment_ids = pcs->segmentation_neighbor_map->data;
@@ -5148,18 +5148,18 @@ void write_segment_id(PictureControlSet* pcs, FRAME_CONTEXT* frame_context, AomW
     }
     MbModeInfo* mbmi = get_mbmi(pcs, blk_org_x, blk_org_y);
     int         cdf_num;
-    const int   spatial_pred = svt_av1_get_spatial_seg_prediction(pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
+    const int   spatial_pred = svt_av2_get_spatial_seg_prediction(pcs, blk_ptr->av1xd, blk_org_x, blk_org_y, &cdf_num);
     if (skip_coeff) {
-        svt_av1_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, spatial_pred);
+        svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, spatial_pred);
         mbmi->segment_id = spatial_pred;
         return;
     }
-    const int coded_id = svt_av1_neg_interleave(
+    const int coded_id = svt_av2_neg_interleave(
         mbmi->segment_id, spatial_pred, segmentation_params->last_active_seg_id + 1);
     struct segmentation_probs* segp     = &frame_context->seg;
     AomCdfProb*                pred_cdf = segp->spatial_pred_seg_cdf[cdf_num];
     aom_write_symbol(ecWriter, coded_id, pred_cdf, MAX_SEGMENTS);
-    svt_av1_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, mbmi->segment_id);
+    svt_av2_update_segmentation_map(pcs, bsize, blk_org_x, blk_org_y, mbmi->segment_id);
 }
 
 static void write_inter_segment_id(PictureControlSet* pcs, FRAME_CONTEXT* frame_context, AomWriter* ecWriter,
@@ -5358,7 +5358,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                     const uint8_t palette_size_plane = blk_ptr->palette_size[plane];
                     if (palette_size_plane > 0) {
                         const TxSize tx_size = tx_depth_to_tx_size[mbmi->block_mi.tx_depth][mbmi->bsize];
-                        svt_av1_tokenize_color_map(
+                        svt_av2_tokenize_color_map(
                             frame_context,
                             blk_ptr,
                             plane,
@@ -5522,7 +5522,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
 
                         Mv mv = mbmi->block_mi.mv[ref];
 
-                        svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
+                        svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
                     }
 #if CONFIG_NEW_INTER_MODES
                 } else if (inter_mode == NEAR_NEWMV) {
@@ -5531,14 +5531,14 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
 
                     Mv mv = mbmi->block_mi.mv[1];
 
-                    svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
+                    svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
                 } else if (inter_mode == NEW_NEARMV) {
                     NmvContext* nmvc   = &frame_context->nmvc;
                     Mv          ref_mv = blk_ptr->predmv[0];
 
                     Mv mv = mbmi->block_mi.mv[0];
 
-                    svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
+                    svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
                 }
 #else
 
@@ -5548,14 +5548,14 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
 
                     Mv mv = mbmi->block_mi.mv[1];
 
-                    svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
+                    svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
                 } else if (inter_mode == NEW_NEARESTMV || inter_mode == NEW_NEARMV) {
                     NmvContext* nmvc   = &frame_context->nmvc;
                     Mv          ref_mv = blk_ptr->predmv[0];
 
                     Mv mv = mbmi->block_mi.mv[0];
 
-                    svt_av1_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
+                    svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
                 }
 #endif
                 if (scs->seq_header.enable_interintra_compound && svt_aom_is_interintra_allowed(mbmi)) {
@@ -5679,7 +5679,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                     const uint8_t palette_size_plane = blk_ptr->palette_size[plane];
                     if (palette_size_plane > 0) {
                         const TxSize tx_size = tx_depth_to_tx_size[mbmi->block_mi.tx_depth][mbmi->bsize];
-                        svt_av1_tokenize_color_map(
+                        svt_av2_tokenize_color_map(
                             frame_context,
                             blk_ptr,
                             plane,
@@ -5746,7 +5746,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
     // Update the neighbors
     ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, bsize);
 
-    if (svt_av1_allow_palette(pcs->ppcs->palette_level, bsize)) {
+    if (svt_av2_allow_palette(pcs->ppcs->palette_level, bsize)) {
         // free ENCDEC palette info buffer
         assert(blk_ptr->palette_info->color_idx_map != NULL && "free palette:Null");
         EB_FREE(blk_ptr->palette_info->color_idx_map);
@@ -5780,7 +5780,7 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
     if (bsize >= BLOCK_8X8) {
         for (int32_t plane = 0; plane < 3; ++plane) {
             int32_t rcol0, rcol1, rrow0, rrow1, tile_tl_idx;
-            if (svt_av1_loop_restoration_corners_in_sb(cm,
+            if (svt_av2_loop_restoration_corners_in_sb(cm,
                                                        &pcs->scs->seq_header,
                                                        plane,
                                                        mi_row,

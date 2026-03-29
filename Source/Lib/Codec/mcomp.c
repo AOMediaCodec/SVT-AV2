@@ -180,7 +180,7 @@ static INLINE unsigned int svt_check_better_fast(MacroBlockD* xd, const struct A
                                                  unsigned int* sse1, int* distortion, int* has_better_mv,
                                                  int is_scaled) {
     unsigned int cost;
-    if (svt_av1_is_subpelmv_in_range(mv_limits, *this_mv)) {
+    if (svt_av2_is_subpelmv_in_range(mv_limits, *this_mv)) {
         unsigned int sse;
         int          thismse;
         cost = svt_mv_err_cost_(this_mv, mv_cost_params);
@@ -222,7 +222,7 @@ static AOM_FORCE_INLINE unsigned int svt_check_better(MacroBlockD* xd, const str
                                                       const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                       unsigned int* sse1, int* distortion, int* is_better) {
     unsigned int cost;
-    if (svt_av1_is_subpelmv_in_range(mv_limits, *this_mv)) {
+    if (svt_av2_is_subpelmv_in_range(mv_limits, *this_mv)) {
         unsigned int sse;
         int          thismse;
         thismse = svt_upsampled_pref_error(xd, cm, this_mv, var_params, &sse);
@@ -596,7 +596,7 @@ static AOM_FORCE_INLINE void two_level_checks_fast(MacroBlockD* xd, const struct
 
 extern const uint8_t svt_aom_eb_av1_var_offs[MAX_SB_SIZE];
 
-int svt_av1_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
+int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
                                             SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
                                             int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
                                             uint8_t early_neigh_check_exit) {
@@ -687,7 +687,7 @@ int svt_av1_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
     return besterr;
 }
 
-int svt_av1_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
+int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
                                      SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
                                      unsigned int* sse1, int qp, BlockSize bsize, uint8_t early_neigh_check_exit) {
     ModeDecisionContext* ctx            = (ModeDecisionContext*)ictx;

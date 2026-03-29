@@ -173,7 +173,7 @@ With quite a bit of code being shared between libaom, libdav1d and SVT-AV2, buil
  use the following nomenclature convention:
 
 
- - Add ```svt_av1``` before any public API (any function that can be accessed outside of the library).
+ - Add ```svt_av2``` before any public API (any function that can be accessed outside of the library).
  - Add ```svt_aom``` before any symbol that won't be publicly accessible.
 
 ## Doxygen Documentation

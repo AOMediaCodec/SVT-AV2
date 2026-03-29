@@ -20,17 +20,17 @@
 
 #if !CONFIG_LOG_QUIET
 
-static const char* log_level_str(SvtAv1LogLevel level) {
+static const char* log_level_str(SvtAv2LogLevel level) {
     switch (level) {
-    case SVT_AV1_LOG_FATAL:
+    case SVT_AV2_LOG_FATAL:
         return "fatal";
-    case SVT_AV1_LOG_ERROR:
+    case SVT_AV2_LOG_ERROR:
         return "error";
-    case SVT_AV1_LOG_WARN:
+    case SVT_AV2_LOG_WARN:
         return "warn";
-    case SVT_AV1_LOG_INFO:
+    case SVT_AV2_LOG_INFO:
         return "info";
-    case SVT_AV1_LOG_DEBUG:
+    case SVT_AV2_LOG_DEBUG:
         return "debug";
     default:
         return "unknown";
@@ -38,7 +38,7 @@ static const char* log_level_str(SvtAv1LogLevel level) {
 }
 
 struct DefaultCtx {
-    SvtAv1LogLevel level;
+    SvtAv2LogLevel level;
     FILE*          file;
 };
 
@@ -48,12 +48,12 @@ struct DefaultCtx {
  * Handles both default cases and custom loggers.
  */
 static struct Logger {
-    SvtAv1LogCallback fn;
+    SvtAv2LogCallback fn;
     // If fn == default_logger, ctx is DefaultCtx*
     void* ctx;
 }* g_logger;
 
-static void default_logger(void* context, SvtAv1LogLevel level, const char* tag, const char* fmt, va_list args) {
+static void default_logger(void* context, SvtAv2LogLevel level, const char* tag, const char* fmt, va_list args) {
     struct DefaultCtx* logger = context;
     if (level > logger->level) {
         return;
@@ -106,11 +106,11 @@ static ONCE_ROUTINE(logger_create) {
     }
 
     const char* log = getenv("SVT_LOG");
-    ctx->level      = SVT_AV1_LOG_INFO;
+    ctx->level      = SVT_AV2_LOG_INFO;
     if (log) {
         const int new_level = atoi(log);
-        if (new_level >= SVT_AV1_LOG_ALL && new_level <= SVT_AV1_LOG_DEBUG) {
-            ctx->level = (SvtAv1LogLevel)new_level;
+        if (new_level >= SVT_AV2_LOG_ALL && new_level <= SVT_AV2_LOG_DEBUG) {
+            ctx->level = (SvtAv2LogLevel)new_level;
         }
     }
 
@@ -136,7 +136,7 @@ static struct Logger* get_logger() {
     return g_logger;
 }
 
-void svt_aom_log_set_callback(SvtAv1LogCallback callback, void* context) {
+void svt_aom_log_set_callback(SvtAv2LogCallback callback, void* context) {
     // We only want to allow using a custom context if a custom callback is provided.
     // Otherwise the context for the default logger will be incorrect.
     // This will still allow passing NULL for context in case the callback doesn't use it.
@@ -148,7 +148,7 @@ void svt_aom_log_set_callback(SvtAv1LogCallback callback, void* context) {
     }
 }
 
-void svt_aom_log(SvtAv1LogLevel level, const char* tag, const char* format, ...) {
+void svt_aom_log(SvtAv2LogLevel level, const char* tag, const char* format, ...) {
     struct Logger* logger = get_logger();
     if (!logger) {
         return;

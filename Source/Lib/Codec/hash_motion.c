@@ -91,13 +91,13 @@ static uint32_t get_xor_hash_value_hbd(const uint16_t a, const uint16_t b, const
     return result;
 }
 
-void svt_av1_hash_table_destroy(HashTable* p_hash_table) {
+void svt_av2_hash_table_destroy(HashTable* p_hash_table) {
     hash_table_clear_all(p_hash_table);
     EB_FREE_ARRAY(p_hash_table->p_lookup_table);
     p_hash_table->p_lookup_table = NULL;
 }
 
-EbErrorType svt_aom_rtime_alloc_svt_av1_hash_table_create(HashTable* p_hash_table) {
+EbErrorType svt_aom_rtime_alloc_svt_av2_hash_table_create(HashTable* p_hash_table) {
     EbErrorType err_code = EB_ErrorNone;
     ;
 
@@ -136,7 +136,7 @@ static bool hash_table_add_to_table(HashTable* p_hash_table, uint32_t hash_value
     return true;
 }
 
-int32_t svt_av1_hash_table_count(const HashTable* p_hash_table, uint32_t hash_value) {
+int32_t svt_av2_hash_table_count(const HashTable* p_hash_table, uint32_t hash_value) {
     if (p_hash_table->p_lookup_table[hash_value] == NULL) {
         return 0;
     } else {
@@ -144,12 +144,12 @@ int32_t svt_av1_hash_table_count(const HashTable* p_hash_table, uint32_t hash_va
     }
 }
 
-Iterator svt_av1_hash_get_first_iterator(HashTable* p_hash_table, uint32_t hash_value) {
-    assert(svt_av1_hash_table_count(p_hash_table, hash_value) > 0);
+Iterator svt_av2_hash_get_first_iterator(HashTable* p_hash_table, uint32_t hash_value) {
+    assert(svt_av2_hash_table_count(p_hash_table, hash_value) > 0);
     return svt_aom_vector_begin(p_hash_table->p_lookup_table[hash_value]);
 }
 
-void svt_av1_generate_block_2x2_hash_value(const Yv12BufferConfig* picture, uint32_t* pic_block_hash,
+void svt_av2_generate_block_2x2_hash_value(const Yv12BufferConfig* picture, uint32_t* pic_block_hash,
                                            PictureControlSet* pcs) {
     const int width  = 2;
     const int height = 2;
@@ -190,7 +190,7 @@ void svt_av1_generate_block_2x2_hash_value(const Yv12BufferConfig* picture, uint
     }
 }
 
-void svt_av1_generate_block_hash_value(const Yv12BufferConfig* picture, int block_size, uint32_t* src_pic_block_hash,
+void svt_av2_generate_block_hash_value(const Yv12BufferConfig* picture, int block_size, uint32_t* src_pic_block_hash,
                                        uint32_t* dst_pic_block_hash, PictureControlSet* pcs) {
     const int pic_width = picture->y_crop_width;
     const int x_end     = picture->y_crop_width - block_size + 1;
@@ -208,7 +208,7 @@ void svt_av1_generate_block_hash_value(const Yv12BufferConfig* picture, int bloc
             p[1]                    = src_pic_block_hash[pos + src_size];
             p[2]                    = src_pic_block_hash[pos + src_size * pic_width];
             p[3]                    = src_pic_block_hash[pos + src_size * pic_width + src_size];
-            dst_pic_block_hash[pos] = svt_av1_get_crc32c_value(&pcs->crc_calculator, (uint8_t*)p, length);
+            dst_pic_block_hash[pos] = svt_av2_get_crc32c_value(&pcs->crc_calculator, (uint8_t*)p, length);
 
             pos++;
         }
@@ -216,7 +216,7 @@ void svt_av1_generate_block_hash_value(const Yv12BufferConfig* picture, int bloc
     }
 }
 
-bool svt_aom_rtime_alloc_svt_av1_add_to_hash_map_by_row_with_precal_data(HashTable* p_hash_table, uint32_t* pic_hash,
+bool svt_aom_rtime_alloc_svt_av2_add_to_hash_map_by_row_with_precal_data(HashTable* p_hash_table, uint32_t* pic_hash,
                                                                          int pic_width, int pic_height, int block_size,
                                                                          uint16_t max_cand_per_bucket) {
     const int x_end = pic_width - block_size + 1;
@@ -307,7 +307,7 @@ bool svt_aom_rtime_alloc_svt_av1_add_to_hash_map_by_row_with_precal_data(HashTab
     return true;
 }
 
-void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, uint32_t* hash_value1,
+void svt_av2_get_block_hash_value(uint8_t* y_src, int stride, int block_size, uint32_t* hash_value1,
                                   uint32_t* hash_value2, int use_highbitdepth, struct PictureControlSet* pcs,
                                   IntraBcContext* x) {
     UNUSED(pcs);
@@ -374,7 +374,7 @@ void svt_av1_get_block_hash_value(uint8_t* y_src, int stride, int block_size, ui
                 to_hash[2] = x->hash_value_buffer[src_idx][src_pos + src_sub_block_in_width];
                 to_hash[3] = x->hash_value_buffer[src_idx][src_pos + src_sub_block_in_width + 1];
 
-                x->hash_value_buffer[dst_idx][dst_pos] = svt_av1_get_crc32c_value(
+                x->hash_value_buffer[dst_idx][dst_pos] = svt_av2_get_crc32c_value(
                     &x->crc_calculator, (uint8_t*)to_hash, sizeof(to_hash));
                 dst_pos++;
             }

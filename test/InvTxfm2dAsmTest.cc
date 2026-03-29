@@ -30,7 +30,7 @@
 #include "av1_inv_txfm_ssse3.h"
 #endif  // ARCH_X86_64
 
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 namespace {
 
 static bool is_tx_type_imp_32x32(const TxType tx_type) {
@@ -99,16 +99,16 @@ class InvTxfm2dAsmTestBase : public ::testing::Test {
                                        uint8_t bd);
 
         const FwdTxfm2dFunc fwd_txfm_func[TX_SIZES_ALL] = {
-            svt_av1_transform_two_d_4x4_c,   svt_av1_transform_two_d_8x8_c,
-            svt_av1_transform_two_d_16x16_c, svt_av1_transform_two_d_32x32_c,
-            svt_av1_transform_two_d_64x64_c, svt_av1_fwd_txfm2d_4x8_c,
-            svt_av1_fwd_txfm2d_8x4_c,        svt_av1_fwd_txfm2d_8x16_c,
-            svt_av1_fwd_txfm2d_16x8_c,       svt_av1_fwd_txfm2d_16x32_c,
-            svt_av1_fwd_txfm2d_32x16_c,      svt_av1_fwd_txfm2d_32x64_c,
-            svt_av1_fwd_txfm2d_64x32_c,      svt_av1_fwd_txfm2d_4x16_c,
-            svt_av1_fwd_txfm2d_16x4_c,       svt_av1_fwd_txfm2d_8x32_c,
-            svt_av1_fwd_txfm2d_32x8_c,       svt_av1_fwd_txfm2d_16x64_c,
-            svt_av1_fwd_txfm2d_64x16_c,
+            svt_av2_transform_two_d_4x4_c,   svt_av2_transform_two_d_8x8_c,
+            svt_av2_transform_two_d_16x16_c, svt_av2_transform_two_d_32x32_c,
+            svt_av2_transform_two_d_64x64_c, svt_av2_fwd_txfm2d_4x8_c,
+            svt_av2_fwd_txfm2d_8x4_c,        svt_av2_fwd_txfm2d_8x16_c,
+            svt_av2_fwd_txfm2d_16x8_c,       svt_av2_fwd_txfm2d_16x32_c,
+            svt_av2_fwd_txfm2d_32x16_c,      svt_av2_fwd_txfm2d_32x64_c,
+            svt_av2_fwd_txfm2d_64x32_c,      svt_av2_fwd_txfm2d_4x16_c,
+            svt_av2_fwd_txfm2d_16x4_c,       svt_av2_fwd_txfm2d_8x32_c,
+            svt_av2_fwd_txfm2d_32x8_c,       svt_av2_fwd_txfm2d_16x64_c,
+            svt_av2_fwd_txfm2d_64x16_c,
         };
 
         memset(output_ref_, 0, MAX_TX_SQUARE * sizeof(uint16_t));
@@ -234,10 +234,10 @@ TEST_P(InvTxfm2dAsmSqrTest, sqr_txfm_match_test) {
      tx_size, 10}
 
 #define SQR_FUNC_PAIRS_DAV1D(name, type, tx_size, is_tx_type_imp)          \
-    {reinterpret_cast<InvSqrTxfm2dFunc>(svt_av1_##name##_c),               \
+    {reinterpret_cast<InvSqrTxfm2dFunc>(svt_av2_##name##_c),               \
      reinterpret_cast<InvSqrTxfm2dFunc>(svt_dav1d_##name##_##type),        \
      is_tx_type_imp, tx_size, 8},                                          \
-    {reinterpret_cast<InvSqrTxfm2dFunc>(svt_av1_##name##_c),               \
+    {reinterpret_cast<InvSqrTxfm2dFunc>(svt_av2_##name##_c),               \
      reinterpret_cast<InvSqrTxfm2dFunc>(svt_dav1d_##name##_##type),        \
      is_tx_type_imp, tx_size, 10}
 // clang-format on
@@ -245,14 +245,14 @@ TEST_P(InvTxfm2dAsmSqrTest, sqr_txfm_match_test) {
 #ifdef ARCH_X86_64
 
 static const InvSqrTxfmTestParam sqr_inv_txfm_c_sse4_1_func_pairs[10] = {
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_4x4, sse4_1, TX_4X4,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, sse4_1, TX_4X4,
                    dct_adst_combine_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_8x8, sse4_1, TX_8X8, all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_16x16, sse4_1, TX_16X16,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, sse4_1, TX_8X8, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_16x16, sse4_1, TX_16X16,
                    all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_32x32, sse4_1, TX_32X32,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_32x32, sse4_1, TX_32X32,
                    dct_adst_combine_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_64x64, sse4_1, TX_64X64,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_64x64, sse4_1, TX_64X64,
                    is_tx_type_imp_64x64),
 };
 
@@ -260,13 +260,13 @@ INSTANTIATE_TEST_SUITE_P(SSE4_1, InvTxfm2dAsmSqrTest,
                          ::testing::ValuesIn(sqr_inv_txfm_c_sse4_1_func_pairs));
 
 static const InvSqrTxfmTestParam sqr_inv_txfm_c_avx2_func_pairs[10] = {
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_4x4, avx2, TX_4X4, all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_8x8, avx2, TX_8X8, all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_16x16, avx2, TX_16X16,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, avx2, TX_4X4, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, avx2, TX_8X8, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_16x16, avx2, TX_16X16,
                    all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_32x32, avx2, TX_32X32,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_32x32, avx2, TX_32X32,
                    is_tx_type_imp_32x32),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_64x64, avx2, TX_64X64,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_64x64, avx2, TX_64X64,
                    is_tx_type_imp_64x64),
 };
 
@@ -289,11 +289,11 @@ INSTANTIATE_TEST_SUITE_P(
 
 #if EN_AVX512_SUPPORT
 static const InvSqrTxfmTestParam sqr_inv_txfm_c_avx512_func_pairs[6] = {
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_16x16, avx512, TX_16X16,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_16x16, avx512, TX_16X16,
                    all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_32x32, avx512, TX_32X32,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_32x32, avx512, TX_32X32,
                    is_tx_type_imp_32x32),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_64x64, avx512, TX_64X64,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_64x64, avx512, TX_64X64,
                    is_tx_type_imp_64x64),
 };
 
@@ -305,13 +305,13 @@ INSTANTIATE_TEST_SUITE_P(AVX512, InvTxfm2dAsmSqrTest,
 
 #ifdef ARCH_AARCH64
 static const InvSqrTxfmTestParam inv_txfm_c_neon_func_pairs[10] = {
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_4x4, neon, TX_4X4, all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_8x8, neon, TX_8X8, all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_16x16, neon, TX_16X16,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, neon, TX_4X4, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, neon, TX_8X8, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_16x16, neon, TX_16X16,
                    all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_32x32, neon, TX_32X32,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_32x32, neon, TX_32X32,
                    is_tx_type_imp_32x32),
-    SQR_FUNC_PAIRS(svt_av1_inv_txfm2d_add_64x64, neon, TX_64X64,
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_64x64, neon, TX_64X64,
                    is_tx_type_imp_64x64),
 };
 
@@ -398,45 +398,45 @@ TEST_P(InvTxfm2dAsmType1Test, rect_type1_txfm_match_test) {
 #ifdef ARCH_X86_64
 static const InvRectTxfmType1TestParam rect_type1_ref_funcs_sse4_1[20] = {
     // clang-format off
-    { svt_av1_inv_txfm2d_add_8x16_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_8x16_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_8X16, 8 },
-    { svt_av1_inv_txfm2d_add_8x16_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_8x16_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_8X16, 10 },
-    { svt_av1_inv_txfm2d_add_8x32_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_8x32_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_8X32, 8 },
-    { svt_av1_inv_txfm2d_add_8x32_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_8x32_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_8X32, 10 },
-    { svt_av1_inv_txfm2d_add_16x8_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_16x8_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_16X8, 8 },
-    { svt_av1_inv_txfm2d_add_16x8_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_16x8_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_16X8, 10 },
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_16X32, 8 },
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_16X32, 10 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_16X64, 8 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_16X64, 10 },
-    { svt_av1_inv_txfm2d_add_32x8_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_32x8_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_32X8, 8 },
-    { svt_av1_inv_txfm2d_add_32x8_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_32x8_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_32X8, 10 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_32X16, 8 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_32X16, 10 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_32X64, 8 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_32X64, 10 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_64X16, 8 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_64X16, 10 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_64X32, 8 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_av1_highbd_inv_txfm_add_sse4_1,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_av2_highbd_inv_txfm_add_sse4_1,
       TX_64X32, 10 }
     // clang-format on
 };
@@ -446,45 +446,45 @@ INSTANTIATE_TEST_SUITE_P(SSE4_1, InvTxfm2dAsmType1Test,
 
 static const InvRectTxfmType1TestParam rect_type1_ref_funcs_avx2[20] = {
     // clang-format off
-    { svt_av1_inv_txfm2d_add_8x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_8x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_8X16, 8 },
-    { svt_av1_inv_txfm2d_add_8x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_8x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_8X16, 10 },
-    { svt_av1_inv_txfm2d_add_8x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_8x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_8X32, 8 },
-    { svt_av1_inv_txfm2d_add_8x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_8x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_8X32, 10 },
-    { svt_av1_inv_txfm2d_add_16x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_16x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_16X8, 8 },
-    { svt_av1_inv_txfm2d_add_16x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_16x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_16X8, 10 },
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_16X32, 8 },
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_16X32, 10 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_16X64, 8 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_16X64, 10 },
-    { svt_av1_inv_txfm2d_add_32x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_32x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_32X8, 8 },
-    { svt_av1_inv_txfm2d_add_32x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_32x8_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_32X8, 10 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_32X16, 8 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_32X16, 10 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_32X64, 8 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_32X64, 10 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_64X16, 8 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_64X16, 10 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_64X32, 8 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_dav1d_highbd_inv_txfm_add_avx2,
       TX_64X32, 10 }
     // clang-format on
 };
@@ -495,29 +495,29 @@ INSTANTIATE_TEST_SUITE_P(AVX2, InvTxfm2dAsmType1Test,
 #if EN_AVX512_SUPPORT
 static const InvRectTxfmType1TestParam rect_type1_ref_funcs_avx512[12] = {
     // clang-format off
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_av1_inv_txfm2d_add_16x32_avx512,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_av2_inv_txfm2d_add_16x32_avx512,
       TX_16X32, 8 },
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_av1_inv_txfm2d_add_16x32_avx512,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_av2_inv_txfm2d_add_16x32_avx512,
       TX_16X32, 10 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_av1_inv_txfm2d_add_16x64_avx512,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_av2_inv_txfm2d_add_16x64_avx512,
       TX_16X64, 8 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_av1_inv_txfm2d_add_16x64_avx512,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_av2_inv_txfm2d_add_16x64_avx512,
       TX_16X64, 10 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_av1_inv_txfm2d_add_32x16_avx512,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_av2_inv_txfm2d_add_32x16_avx512,
       TX_32X16, 8 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_av1_inv_txfm2d_add_32x16_avx512,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_av2_inv_txfm2d_add_32x16_avx512,
       TX_32X16, 10 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_av1_inv_txfm2d_add_32x64_avx512,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_av2_inv_txfm2d_add_32x64_avx512,
       TX_32X64, 8 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_av1_inv_txfm2d_add_32x64_avx512,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_av2_inv_txfm2d_add_32x64_avx512,
       TX_32X64, 10 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_av1_inv_txfm2d_add_64x16_avx512,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_av2_inv_txfm2d_add_64x16_avx512,
       TX_64X16, 8 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_av1_inv_txfm2d_add_64x16_avx512,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_av2_inv_txfm2d_add_64x16_avx512,
       TX_64X16, 10 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_av1_inv_txfm2d_add_64x32_avx512,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_av2_inv_txfm2d_add_64x32_avx512,
       TX_64X32, 8 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_av1_inv_txfm2d_add_64x32_avx512,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_av2_inv_txfm2d_add_64x32_avx512,
       TX_64X32, 10 }
     // clang-format on
 };
@@ -531,45 +531,45 @@ INSTANTIATE_TEST_SUITE_P(AVX512, InvTxfm2dAsmType1Test,
 #ifdef ARCH_AARCH64
 static const InvRectTxfmType1TestParam rect_type1_ref_funcs_neon[20] = {
     // clang-format off
-    { svt_av1_inv_txfm2d_add_8x16_c, svt_av1_inv_txfm2d_add_8x16_neon,
+    { svt_av2_inv_txfm2d_add_8x16_c, svt_av2_inv_txfm2d_add_8x16_neon,
       TX_8X16, 8 },
-    { svt_av1_inv_txfm2d_add_8x16_c, svt_av1_inv_txfm2d_add_8x16_neon,
+    { svt_av2_inv_txfm2d_add_8x16_c, svt_av2_inv_txfm2d_add_8x16_neon,
       TX_8X16, 10 },
-    { svt_av1_inv_txfm2d_add_8x32_c, svt_av1_inv_txfm2d_add_8x32_neon,
+    { svt_av2_inv_txfm2d_add_8x32_c, svt_av2_inv_txfm2d_add_8x32_neon,
       TX_8X32, 8 },
-    { svt_av1_inv_txfm2d_add_8x32_c, svt_av1_inv_txfm2d_add_8x32_neon,
+    { svt_av2_inv_txfm2d_add_8x32_c, svt_av2_inv_txfm2d_add_8x32_neon,
       TX_8X32, 10 },
-    { svt_av1_inv_txfm2d_add_16x8_c, svt_av1_inv_txfm2d_add_16x8_neon,
+    { svt_av2_inv_txfm2d_add_16x8_c, svt_av2_inv_txfm2d_add_16x8_neon,
       TX_16X8, 8 },
-    { svt_av1_inv_txfm2d_add_16x8_c, svt_av1_inv_txfm2d_add_16x8_neon,
+    { svt_av2_inv_txfm2d_add_16x8_c, svt_av2_inv_txfm2d_add_16x8_neon,
       TX_16X8, 10 },
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_av1_inv_txfm2d_add_16x32_neon,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_av2_inv_txfm2d_add_16x32_neon,
       TX_16X32, 8 },
-    { svt_av1_inv_txfm2d_add_16x32_c, svt_av1_inv_txfm2d_add_16x32_neon,
+    { svt_av2_inv_txfm2d_add_16x32_c, svt_av2_inv_txfm2d_add_16x32_neon,
       TX_16X32, 10 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_av1_inv_txfm2d_add_16x64_neon,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_av2_inv_txfm2d_add_16x64_neon,
       TX_16X64, 8 },
-    { svt_av1_inv_txfm2d_add_16x64_c, svt_av1_inv_txfm2d_add_16x64_neon,
+    { svt_av2_inv_txfm2d_add_16x64_c, svt_av2_inv_txfm2d_add_16x64_neon,
       TX_16X64, 10 },
-    { svt_av1_inv_txfm2d_add_32x8_c, svt_av1_inv_txfm2d_add_32x8_neon,
+    { svt_av2_inv_txfm2d_add_32x8_c, svt_av2_inv_txfm2d_add_32x8_neon,
       TX_32X8, 8 },
-    { svt_av1_inv_txfm2d_add_32x8_c, svt_av1_inv_txfm2d_add_32x8_neon,
+    { svt_av2_inv_txfm2d_add_32x8_c, svt_av2_inv_txfm2d_add_32x8_neon,
       TX_32X8, 10 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_av1_inv_txfm2d_add_32x16_neon,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_av2_inv_txfm2d_add_32x16_neon,
       TX_32X16, 8 },
-    { svt_av1_inv_txfm2d_add_32x16_c, svt_av1_inv_txfm2d_add_32x16_neon,
+    { svt_av2_inv_txfm2d_add_32x16_c, svt_av2_inv_txfm2d_add_32x16_neon,
       TX_32X16, 10 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_av1_inv_txfm2d_add_32x64_neon,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_av2_inv_txfm2d_add_32x64_neon,
       TX_32X64, 8 },
-    { svt_av1_inv_txfm2d_add_32x64_c, svt_av1_inv_txfm2d_add_32x64_neon,
+    { svt_av2_inv_txfm2d_add_32x64_c, svt_av2_inv_txfm2d_add_32x64_neon,
       TX_32X64, 10 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_av1_inv_txfm2d_add_64x16_neon,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_av2_inv_txfm2d_add_64x16_neon,
       TX_64X16, 8 },
-    { svt_av1_inv_txfm2d_add_64x16_c, svt_av1_inv_txfm2d_add_64x16_neon,
+    { svt_av2_inv_txfm2d_add_64x16_c, svt_av2_inv_txfm2d_add_64x16_neon,
       TX_64X16, 10 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_av1_inv_txfm2d_add_64x32_neon,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_av2_inv_txfm2d_add_64x32_neon,
       TX_64X32, 8 },
-    { svt_av1_inv_txfm2d_add_64x32_c, svt_av1_inv_txfm2d_add_64x32_neon,
+    { svt_av2_inv_txfm2d_add_64x32_c, svt_av2_inv_txfm2d_add_64x32_neon,
       TX_64X32, 10 },
 };
 
@@ -649,21 +649,21 @@ TEST_P(InvTxfm2dAsmType2Test, rect_type2_txfm_match_test) {
 #ifdef ARCH_X86_64
 static const InvRectTxfmType2TestParam rect_type2_ref_funcs_sse4_1[8] = {
     // clang-format off
-    { svt_av1_inv_txfm2d_add_4x8_c, svt_av1_inv_txfm2d_add_4x8_sse4_1, TX_4X8,
+    { svt_av2_inv_txfm2d_add_4x8_c, svt_av2_inv_txfm2d_add_4x8_sse4_1, TX_4X8,
       8 },
-    { svt_av1_inv_txfm2d_add_4x8_c, svt_av1_inv_txfm2d_add_4x8_sse4_1, TX_4X8,
+    { svt_av2_inv_txfm2d_add_4x8_c, svt_av2_inv_txfm2d_add_4x8_sse4_1, TX_4X8,
       10 },
-    { svt_av1_inv_txfm2d_add_8x4_c, svt_av1_inv_txfm2d_add_8x4_sse4_1, TX_8X4,
+    { svt_av2_inv_txfm2d_add_8x4_c, svt_av2_inv_txfm2d_add_8x4_sse4_1, TX_8X4,
       8 },
-    { svt_av1_inv_txfm2d_add_8x4_c, svt_av1_inv_txfm2d_add_8x4_sse4_1, TX_8X4,
+    { svt_av2_inv_txfm2d_add_8x4_c, svt_av2_inv_txfm2d_add_8x4_sse4_1, TX_8X4,
       10 },
-    { svt_av1_inv_txfm2d_add_4x16_c, svt_av1_inv_txfm2d_add_4x16_sse4_1, TX_4X16,
+    { svt_av2_inv_txfm2d_add_4x16_c, svt_av2_inv_txfm2d_add_4x16_sse4_1, TX_4X16,
       8 },
-    { svt_av1_inv_txfm2d_add_4x16_c, svt_av1_inv_txfm2d_add_4x16_sse4_1, TX_4X16,
+    { svt_av2_inv_txfm2d_add_4x16_c, svt_av2_inv_txfm2d_add_4x16_sse4_1, TX_4X16,
       10 },
-    { svt_av1_inv_txfm2d_add_16x4_c, svt_av1_inv_txfm2d_add_16x4_sse4_1, TX_16X4,
+    { svt_av2_inv_txfm2d_add_16x4_c, svt_av2_inv_txfm2d_add_16x4_sse4_1, TX_16X4,
       8 },
-    { svt_av1_inv_txfm2d_add_16x4_c, svt_av1_inv_txfm2d_add_16x4_sse4_1, TX_16X4,
+    { svt_av2_inv_txfm2d_add_16x4_c, svt_av2_inv_txfm2d_add_16x4_sse4_1, TX_16X4,
       10 }
     // clang-format on
 };
@@ -673,21 +673,21 @@ INSTANTIATE_TEST_SUITE_P(SSE4_1, InvTxfm2dAsmType2Test,
 
 static const InvRectTxfmType2TestParam rect_type2_ref_funcs_avx2[8] = {
     // clang-format off
-    { svt_av1_inv_txfm2d_add_4x8_c, svt_dav1d_inv_txfm2d_add_4x8_avx2, TX_4X8,
+    { svt_av2_inv_txfm2d_add_4x8_c, svt_dav1d_inv_txfm2d_add_4x8_avx2, TX_4X8,
       8 },
-    { svt_av1_inv_txfm2d_add_4x8_c, svt_dav1d_inv_txfm2d_add_4x8_avx2, TX_4X8,
+    { svt_av2_inv_txfm2d_add_4x8_c, svt_dav1d_inv_txfm2d_add_4x8_avx2, TX_4X8,
       10 },
-    { svt_av1_inv_txfm2d_add_8x4_c, svt_dav1d_inv_txfm2d_add_8x4_avx2, TX_8X4,
+    { svt_av2_inv_txfm2d_add_8x4_c, svt_dav1d_inv_txfm2d_add_8x4_avx2, TX_8X4,
       8 },
-    { svt_av1_inv_txfm2d_add_8x4_c, svt_dav1d_inv_txfm2d_add_8x4_avx2, TX_8X4,
+    { svt_av2_inv_txfm2d_add_8x4_c, svt_dav1d_inv_txfm2d_add_8x4_avx2, TX_8X4,
       10 },
-    { svt_av1_inv_txfm2d_add_4x16_c, svt_dav1d_inv_txfm2d_add_4x16_avx2, TX_4X16,
+    { svt_av2_inv_txfm2d_add_4x16_c, svt_dav1d_inv_txfm2d_add_4x16_avx2, TX_4X16,
       8 },
-    { svt_av1_inv_txfm2d_add_4x16_c, svt_dav1d_inv_txfm2d_add_4x16_avx2, TX_4X16,
+    { svt_av2_inv_txfm2d_add_4x16_c, svt_dav1d_inv_txfm2d_add_4x16_avx2, TX_4X16,
       10 },
-    { svt_av1_inv_txfm2d_add_16x4_c, svt_dav1d_inv_txfm2d_add_16x4_avx2, TX_16X4,
+    { svt_av2_inv_txfm2d_add_16x4_c, svt_dav1d_inv_txfm2d_add_16x4_avx2, TX_16X4,
       8 },
-    { svt_av1_inv_txfm2d_add_16x4_c, svt_dav1d_inv_txfm2d_add_16x4_avx2, TX_16X4,
+    { svt_av2_inv_txfm2d_add_16x4_c, svt_dav1d_inv_txfm2d_add_16x4_avx2, TX_16X4,
       10 }
     // clang-format on
 };
@@ -700,21 +700,21 @@ INSTANTIATE_TEST_SUITE_P(AVX2, InvTxfm2dAsmType2Test,
 #ifdef ARCH_AARCH64
 static const InvRectTxfmType2TestParam rect_type2_ref_funcs_neon[8] = {
     // clang-format off
-    { svt_av1_inv_txfm2d_add_4x8_c, svt_av1_inv_txfm2d_add_4x8_neon, TX_4X8,
+    { svt_av2_inv_txfm2d_add_4x8_c, svt_av2_inv_txfm2d_add_4x8_neon, TX_4X8,
       8 },
-    { svt_av1_inv_txfm2d_add_4x8_c, svt_av1_inv_txfm2d_add_4x8_neon, TX_4X8,
+    { svt_av2_inv_txfm2d_add_4x8_c, svt_av2_inv_txfm2d_add_4x8_neon, TX_4X8,
       10 },
-    { svt_av1_inv_txfm2d_add_4x16_c, svt_av1_inv_txfm2d_add_4x16_neon, TX_4X16,
+    { svt_av2_inv_txfm2d_add_4x16_c, svt_av2_inv_txfm2d_add_4x16_neon, TX_4X16,
       8 },
-    { svt_av1_inv_txfm2d_add_4x16_c, svt_av1_inv_txfm2d_add_4x16_neon, TX_4X16,
+    { svt_av2_inv_txfm2d_add_4x16_c, svt_av2_inv_txfm2d_add_4x16_neon, TX_4X16,
       10 },
-    { svt_av1_inv_txfm2d_add_8x4_c, svt_av1_inv_txfm2d_add_8x4_neon, TX_8X4,
+    { svt_av2_inv_txfm2d_add_8x4_c, svt_av2_inv_txfm2d_add_8x4_neon, TX_8X4,
       8 },
-    { svt_av1_inv_txfm2d_add_8x4_c, svt_av1_inv_txfm2d_add_8x4_neon, TX_8X4,
+    { svt_av2_inv_txfm2d_add_8x4_c, svt_av2_inv_txfm2d_add_8x4_neon, TX_8X4,
       10 },
-    { svt_av1_inv_txfm2d_add_16x4_c, svt_av1_inv_txfm2d_add_16x4_neon, TX_16X4,
+    { svt_av2_inv_txfm2d_add_16x4_c, svt_av2_inv_txfm2d_add_16x4_neon, TX_16X4,
       8 },
-    { svt_av1_inv_txfm2d_add_16x4_c, svt_av1_inv_txfm2d_add_16x4_neon, TX_16X4,
+    { svt_av2_inv_txfm2d_add_16x4_c, svt_av2_inv_txfm2d_add_16x4_neon, TX_16X4,
       10 },
     // clang-format on
 };
@@ -742,7 +742,7 @@ class InvTxfm2dAddTest
         s_bd_rnd_ = new SVTRandom(-(1 << bd_) + 1, (1 << bd_) - 1);
     }
 
-    void run_svt_av1_inv_txfm_add_test(const TxSize tx_size, int32_t lossless) {
+    void run_svt_av2_inv_txfm_add_test(const TxSize tx_size, int32_t lossless) {
         TxfmParam txfm_param;
         txfm_param.bd = bd_;
         txfm_param.lossless = lossless;
@@ -794,7 +794,7 @@ class InvTxfm2dAddTest
             for (int k = 0; k < loops; k++) {
                 populate_with_random(width, height, type, tx_size);
 
-                svt_av1_inv_txfm_add_c(input_,
+                svt_av2_inv_txfm_add_c(input_,
                                        (uint8_t *)output_ref_,
                                        stride_,
                                        (uint8_t *)output_ref_,
@@ -819,14 +819,14 @@ class InvTxfm2dAddTest
 };
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(InvTxfm2dAddTest);
 
-TEST_P(InvTxfm2dAddTest, svt_av1_inv_txfm_add) {
+TEST_P(InvTxfm2dAddTest, svt_av2_inv_txfm_add) {
     // Reset all pointers to C
     svt_aom_setup_common_rtcd_internal(0);
 
     for (int i = TX_4X4; i < TX_SIZES_ALL; i++) {
         const TxSize tx_size = static_cast<TxSize>(i);
-        run_svt_av1_inv_txfm_add_test(tx_size, 0);
-        run_svt_av1_inv_txfm_add_test(tx_size, 1);
+        run_svt_av2_inv_txfm_add_test(tx_size, 0);
+        run_svt_av2_inv_txfm_add_test(tx_size, 1);
     }
 }
 
@@ -834,13 +834,13 @@ TEST_P(InvTxfm2dAddTest, svt_av1_inv_txfm_add) {
 
 INSTANTIATE_TEST_SUITE_P(
     SSSE3, InvTxfm2dAddTest,
-    ::testing::Combine(::testing::Values(svt_av1_inv_txfm_add_ssse3),
+    ::testing::Combine(::testing::Values(svt_av2_inv_txfm_add_ssse3),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT))));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, InvTxfm2dAddTest,
-    ::testing::Combine(::testing::Values(svt_av1_inv_txfm_add_avx2),
+    ::testing::Combine(::testing::Values(svt_av2_inv_txfm_add_avx2),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT))));
 
@@ -916,22 +916,22 @@ class HandleTransformTest
         svt_buf_random_s32(input_ref_, MAX_TX_SQUARE);
         memcpy(input_test_, input_ref_, MAX_TX_SQUARE * sizeof(int32_t));
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++)
             energy_ref = ref_func_(input_ref_);
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++)
             energy_asm = test_func_(input_test_);
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);

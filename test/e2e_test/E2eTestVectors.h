@@ -27,7 +27,7 @@
 #include "definitions.h"
 #include "ConfigEncoder.h"
 
-/** @defgroup svt_av1_e2e_test_vector Test vectors for E2E test
+/** @defgroup svt_av2_e2e_test_vector Test vectors for E2E test
  *  Defines the test vectors of E2E test, with file-type, width, height and
  * file-path
  *  *** You need to get test vectors before run e2e test, we use CMaked
@@ -35,7 +35,7 @@
  * to download them.
  *  @{
  */
-namespace svt_av1_e2e_test_vector {
+namespace svt_av2_e2e_test_vector {
 
 /** TestVectorFormat is enumerate type of input video file format */
 typedef enum TestVectorFormat {
@@ -153,7 +153,7 @@ typedef struct EncTestSetting {
     }
 
     std::string to_cli(const TestVideoVector& vector) const {
-        std::string str = "SvtAv1EncApp";
+        std::string str = "SvtAv2EncApp";
         str += get_vector_cli(vector);
         str += get_setting_cli();
         append_token(str, "StreamFile");
@@ -241,7 +241,7 @@ typedef struct EncTestSetting {
  * @brief      Generate test vectors from config file.
  *
  * @param[in]  config_file  The configuration file name. It will read tihs file
- * from path which defined by system envrionment SVT_AV1_TEST_VECTOR_PATH.
+ * from path which defined by system envrionment SVT_AV2_TEST_VECTOR_PATH.
  *
  * @return     A std::vector of test vectors.
  */
@@ -250,7 +250,7 @@ static inline const std::vector<EncTestSetting> generate_vector_from_config(
     std::vector<TestVideoVector> values;
     std::vector<EncTestSetting> enc_test_cases;
     std::string cfg_fn =
-        svt_av1_video_source::VideoFileSource::get_vector_dir();
+        svt_av2_video_source::VideoFileSource::get_vector_dir();
     cfg_fn = cfg_fn + '/' + config_file;
 
     FILE* file_handle;
@@ -311,7 +311,7 @@ static inline const std::vector<EncTestSetting> generate_vector_from_config(
     return enc_test_cases;
 }
 
-}  // namespace svt_av1_e2e_test_vector
-/** @} */  // end of svt_av1_e2e_test_vector
+}  // namespace svt_av2_e2e_test_vector
+/** @} */  // end of svt_av2_e2e_test_vector
 
 #endif  // _E2E_TEST_VECTOR_

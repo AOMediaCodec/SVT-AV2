@@ -26,7 +26,7 @@
  *
  ******************************************************************************/
 #include "TxfmRef.h"
-namespace svt_av1_test_reference {
+namespace svt_av2_test_reference {
 
 double get_scale_factor(const Txfm2dFlipCfg &cfg, const int tx_width,
                         const int tx_height) {
@@ -129,10 +129,10 @@ void fadst4_ref(const TranLow *input, TranLow *output) {
     s3 = x2 - x0 + x3;
 
     // 1-D transform scaling factor is sqrt(2).
-    output[0] = (TranLow)svt_av1_test_tool::round_shift(s0, 14);
-    output[1] = (TranLow)svt_av1_test_tool::round_shift(s1, 14);
-    output[2] = (TranLow)svt_av1_test_tool::round_shift(s2, 14);
-    output[3] = (TranLow)svt_av1_test_tool::round_shift(s3, 14);
+    output[0] = (TranLow)svt_av2_test_tool::round_shift(s0, 14);
+    output[1] = (TranLow)svt_av2_test_tool::round_shift(s1, 14);
+    output[2] = (TranLow)svt_av2_test_tool::round_shift(s2, 14);
+    output[3] = (TranLow)svt_av2_test_tool::round_shift(s3, 14);
 }
 
 void reference_idtx_1d(const double *in, double *out, int size) {
@@ -216,4 +216,4 @@ TxType1D get_txfm1d_types(TxfmType txfm_type) {
     }
 }
 
-}  // namespace svt_av1_test_reference
+}  // namespace svt_av2_test_reference

@@ -32,7 +32,7 @@
 #include "random.h"
 #include "util.h"
 
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 namespace {
 #define MAX_BLOCK_SIZE (128 * 128)
 

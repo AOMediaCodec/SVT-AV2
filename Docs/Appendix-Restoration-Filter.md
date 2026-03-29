@@ -85,7 +85,7 @@ Each restoration unit is split into restoration processing units of size 64x64 f
 Loop over all restoration units in each tile segment (```foreach_rest_unit_in_tile_seg```)
 
 - Determine the best filtering parameters for the restoration unit (```search_wiener_seg```)
-   - The initial Wiener filter coeff are computed. See functions ```svt_av1_compute_stats```, ```wiener_decompose_sep_sym```, ```finalize_sym_filter```. (This step may be skipped, see optimization section).
+   - The initial Wiener filter coeff are computed. See functions ```svt_av2_compute_stats```, ```wiener_decompose_sep_sym```, ```finalize_sym_filter```. (This step may be skipped, see optimization section).
      Check that the new filter params are an improvement over the identity filter (i.e. no filtering). If not, exit Wiener filter search and do not use Wiener filter. See function ```compute_score```.
    - Refine the initially computed Wiener filter coeffs (see function ```finer_tile_search_wiener_seg```).
      Up to three refinement steps are performed (with step sizes 4,2,1).

@@ -775,7 +775,7 @@ void svt_aom_noise_model_free(AomNoiseModel* model) {
 EXTRACT_AR_ROW(uint8_t, lowbd);
 EXTRACT_AR_ROW(uint16_t, highbd);
 
-void svt_av1_add_block_observations_internal_c(uint32_t n, const double val, const double recp_sqr_norm, double* buffer,
+void svt_av2_add_block_observations_internal_c(uint32_t n, const double val, const double recp_sqr_norm, double* buffer,
                                                double* buffer_norm, double* b, double* A) {
     uint32_t i;
     for (i = 0; i + 8 - 1 < n; i += 8) {
@@ -894,7 +894,7 @@ static int32_t add_block_observations(AomNoiseModel* noise_model, int32_t c, con
                                                y + y_o,
                                                buffer);
 
-                    svt_av1_add_block_observations_internal(n, val, recp_sqr_norm, buffer, buffer_norm, b, A);
+                    svt_av2_add_block_observations_internal(n, val, recp_sqr_norm, buffer, buffer_norm, b, A);
                 }
             }
             //There is situation when x_start is greater than x_end,
@@ -1309,7 +1309,7 @@ int32_t svt_aom_noise_model_get_grain_parameters(AomNoiseModel* const noise_mode
     return 1;
 }
 
-void svt_av1_pointwise_multiply_c(const float* a, float* b, float* c, double* b_d, double* c_d, int32_t n) {
+void svt_av2_pointwise_multiply_c(const float* a, float* b, float* c, double* b_d, double* c_d, int32_t n) {
     for (int32_t i = 0; i < n; i++) {
         b[i] = a[i] * (float)b_d[i];
         c[i] = a[i] * (float)c_d[i];
@@ -2020,7 +2020,7 @@ static const float* get_half_cos_window(int32_t block_size) {
 DITHER_AND_QUANTIZE(uint8_t, lowbd);
 DITHER_AND_QUANTIZE(uint16_t, highbd);
 
-void svt_av1_apply_window_function_to_plane_c(int32_t y_size, int32_t x_size, float* result_ptr, uint32_t result_stride,
+void svt_av2_apply_window_function_to_plane_c(int32_t y_size, int32_t x_size, float* result_ptr, uint32_t result_stride,
                                               float* block, float* plane, const float* window_function) {
     for (int32_t y = 0; y < y_size; ++y) {
         for (int32_t x = 0; x < x_size; ++x) {
@@ -2107,7 +2107,7 @@ int32_t svt_aom_wiener_denoise_2d(const uint8_t* const data[3], uint8_t* denoise
                                                                 by * (block_size >> chroma_sub_h) + offsy,
                                                                 plane_d,
                                                                 block_d);
-                        svt_av1_pointwise_multiply(window_function, plane, block, plane_d, block_d, pixels_per_block);
+                        svt_av2_pointwise_multiply(window_function, plane, block, plane_d, block_d, pixels_per_block);
                         svt_aom_noise_tx_forward(tx, block);
                         svt_aom_noise_tx_filter(tx->block_size, tx->tx_block, noise_psd[c]);
                         svt_aom_noise_tx_inverse(tx, block);
@@ -2119,7 +2119,7 @@ int32_t svt_aom_wiener_denoise_2d(const uint8_t* const data[3], uint8_t* denoise
                         const int x_size  = (block_size >> chroma_sub_w);
                         float* result_ptr = result + ((by + 1) * y_size + offsy) * result_stride + (bx + 1) * x_size +
                             offsx;
-                        svt_av1_apply_window_function_to_plane(
+                        svt_av2_apply_window_function_to_plane(
                             y_size, x_size, result_ptr, result_stride, block, plane, window_function);
                     }
                 }

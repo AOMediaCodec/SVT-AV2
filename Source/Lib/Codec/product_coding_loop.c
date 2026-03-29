@@ -50,11 +50,11 @@ uint64_t svt_spatial_full_distortion_ssim_kernel(uint8_t* input, uint32_t input_
                                                  uint32_t area_width, uint32_t area_height, bool hbd, double ac_bias);
 void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
-static const EbPredictionFunc product_prediction_fun_table_light_pd0[2] = {svt_av1_intra_prediction,
+static const EbPredictionFunc product_prediction_fun_table_light_pd0[2] = {svt_av2_intra_prediction,
                                                                            svt_aom_inter_pu_prediction_av1_light_pd0};
-static const EbPredictionFunc product_prediction_fun_table_light_pd1[2] = {svt_av1_intra_prediction,
+static const EbPredictionFunc product_prediction_fun_table_light_pd1[2] = {svt_av2_intra_prediction,
                                                                            svt_aom_inter_pu_prediction_av1_light_pd1};
-static const EbPredictionFunc product_prediction_fun_table[2]           = {svt_av1_intra_prediction,
+static const EbPredictionFunc product_prediction_fun_table[2]           = {svt_av2_intra_prediction,
                                                                            svt_aom_inter_pu_prediction_av1};
 static const EbFastCostFunc   av1_product_fast_cost_func_table[2]       = {
     svt_aom_intra_fast_cost, /*INTRA */
@@ -726,14 +726,14 @@ void av1_perform_inverse_transform_recon_luma(PictureControlSet* pcs, ModeDecisi
                 (uint32_t)cand_bf->eob.y[txb_itr]);
         } else {
             if (ctx->hbd_md) {
-                svt_av1_copy_wxh_16bit((uint16_t*)cand_bf->pred->y_buffer + txb_origin_index,
+                svt_av2_copy_wxh_16bit((uint16_t*)cand_bf->pred->y_buffer + txb_origin_index,
                                        cand_bf->pred->y_stride,
                                        ctx->cfl_temp_luma_recon16bit + rec_luma_offset,
                                        cand_bf->recon->y_stride,
                                        txb_height,
                                        txb_width);
             } else {
-                svt_av1_copy_wxh_8bit(cand_bf->pred->y_buffer + txb_origin_index,
+                svt_av2_copy_wxh_8bit(cand_bf->pred->y_buffer + txb_origin_index,
                                       cand_bf->pred->y_stride,
                                       ctx->cfl_temp_luma_recon + rec_luma_offset,
                                       cand_bf->recon->y_stride,
@@ -868,7 +868,7 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
                 }
             }
         } else {
-            svt_av1_picture_copy_y(cand_bf->pred,
+            svt_av2_picture_copy_y(cand_bf->pred,
                                    txb_origin_index,
                                    recon_buffer,
                                    rec_luma_offset,
@@ -904,7 +904,7 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
                                                         PLANE_TYPE_UV,
                                                         (uint32_t)cand_bf->eob.u[txb_itr]);
                 } else {
-                    svt_av1_picture_copy_cb(cand_bf->pred,
+                    svt_av2_picture_copy_cb(cand_bf->pred,
                                             cb_tu_chroma_origin_index,
                                             recon_buffer,
                                             rec_cb_offset,
@@ -930,7 +930,7 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
                                                         PLANE_TYPE_UV,
                                                         (uint32_t)cand_bf->eob.v[txb_itr]);
                 } else {
-                    svt_av1_picture_copy_cr(cand_bf->pred,
+                    svt_av2_picture_copy_cr(cand_bf->pred,
                                             cr_tu_chroma_origin_index,
                                             recon_buffer,
                                             rec_cr_offset,
@@ -2522,8 +2522,8 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     mv_limits.col_min  = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     mv_limits.row_max  = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
     mv_limits.col_max  = (cm->mi_cols - mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-    svt_av1_set_mv_search_range(&mv_limits, &ref_mv);
-    svt_av1_set_subpel_mv_search_range(&ms_params->mv_limits, (FullMvLimits*)&mv_limits, &ref_mv);
+    svt_av2_set_mv_search_range(&mv_limits, &ref_mv);
+    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (FullMvLimits*)&mv_limits, &ref_mv);
     // Mvcost params
     svt_init_mv_cost_params(&ms_params->mv_cost_params,
                             ctx,
@@ -2575,8 +2575,8 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     unsigned int pred_sse = 0; // not used
     // Assign which subpel search method to use
     fractional_mv_step_fp* subpel_search_method = md_subpel_ctrls.subpel_search_method == SUBPEL_TREE
-        ? svt_av1_find_best_sub_pixel_tree
-        : svt_av1_find_best_sub_pixel_tree_pruned;
+        ? svt_av2_find_best_sub_pixel_tree
+        : svt_av2_find_best_sub_pixel_tree_pruned;
     ms_params->pred_variance_th                 = md_subpel_ctrls.pred_variance_th;
     ms_params->abs_th_mult                      = md_subpel_ctrls.abs_th_mult;
     ms_params->round_dev_th                     = md_subpel_ctrls.round_dev_th;
@@ -3922,7 +3922,7 @@ static void av1_intra_luma_prediction(ModeDecisionContext* ctx, PictureControlSe
         }
     }
 
-    svt_av1_predict_intra_block(ctx->blk_ptr->av1xd,
+    svt_av2_predict_intra_block(ctx->blk_ptr->av1xd,
                                 ctx->blk_geom->bsize,
                                 tx_size,
                                 mode,
@@ -4575,7 +4575,7 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                                                         PLANE_TYPE_Y,
                                                         (uint32_t)eob_txt[tx_type]);
                 } else {
-                    svt_av1_picture_copy_y(cand_bf->pred,
+                    svt_av2_picture_copy_y(cand_bf->pred,
                                            txb_origin_index,
                                            recon_ptr,
                                            txb_origin_index,
@@ -5514,7 +5514,7 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                 PLANE_TYPE_Y,
                                                 (uint32_t)cand_bf->eob.y[txb_itr]);
         } else {
-            svt_av1_picture_copy_y(
+            svt_av2_picture_copy_y(
                 cand_bf->pred, txb_origin_index, recon_ptr, txb_origin_index, tx_width, tx_height, ctx->hbd_md);
         }
 
@@ -6316,7 +6316,7 @@ static void get_start_end_tx_depth(PictureControlSet* pcs, ModeDecisionContext* 
 // stage (e.g. WM/OBMC refinement).
 static INLINE void update_refined_mv_fast_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                                ModeDecisionCandidate* cand, Mv default_mv, Mv default_ref_mv) {
-    const int32_t default_mv_rate = svt_av1_mv_bit_cost(&default_mv,
+    const int32_t default_mv_rate = svt_av2_mv_bit_cost(&default_mv,
                                                         &default_ref_mv,
                                                         ctx->md_rate_est_ctx->nmv_vec_cost,
                                                         ctx->md_rate_est_ctx->nmvcoststack,
@@ -6324,7 +6324,7 @@ static INLINE void update_refined_mv_fast_rate(ModeDecisionContext* ctx, ModeDec
 
     const Mv      mv              = cand->block_mi.mv[0];
     const Mv      ref_mv          = cand->pred_mv[0];
-    const int32_t refined_mv_rate = svt_av1_mv_bit_cost(
+    const int32_t refined_mv_rate = svt_av2_mv_bit_cost(
         &mv, &ref_mv, ctx->md_rate_est_ctx->nmv_vec_cost, ctx->md_rate_est_ctx->nmvcoststack, MV_COST_WEIGHT);
 
     cand_bf->fast_luma_rate = cand_bf->fast_luma_rate + refined_mv_rate - default_mv_rate;
@@ -6644,7 +6644,7 @@ static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
         if (is_inter_mode(cand->block_mi.mode) && !ctx->mds_do_ifs && !first_ssse_mds) {
             continue;
         }
-        ctx->mds_do_txt = svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0
+        ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0
             : is_intra_mode(cand->block_mi.mode)                                     ? ctx->txt_ctrls.enabled
                                                                                      : 0;
 
@@ -6752,7 +6752,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
                 }
             }
         }
-        ctx->mds_do_txt = svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
+        ctx->mds_do_txt = svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) ? 0 : ctx->txt_ctrls.enabled;
 
         // If independent chroma search was performed before the last MD stage, update the chroma data
         if (ctx->ind_uv_avail && ctx->uv_ctrls.ind_uv_last_mds) {
@@ -6766,7 +6766,7 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
 void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* src, EcBlkStruct* dst) {
     dst->palette_size[0] = src->palette_size[0];
     dst->palette_size[1] = src->palette_size[1];
-    if (svt_av1_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
+    if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
         svt_memcpy(&dst->palette_info->pmi, &src->palette_info->pmi, sizeof(PaletteModeInfo));
         assert(dst->palette_info->color_idx_map != NULL && "palette: Not-Enough-Memory");
         if (dst->palette_info->color_idx_map != NULL) {
@@ -6810,7 +6810,7 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
 
 static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* src, BlkStruct* dst) {
     dst->segment_id = src->segment_id;
-    if (svt_av1_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
+    if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
         svt_memcpy(&dst->palette_info->pmi, &src->palette_info->pmi, sizeof(PaletteModeInfo));
         svt_memcpy(dst->palette_info->color_idx_map, src->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
         dst->palette_size[0] = src->palette_size[0];
@@ -6959,7 +6959,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, EbPictureBufferDesc
         cand_array[uv_mode_total_count].block_mi.motion_mode               = SIMPLE_TRANSLATION;
         cand_array[uv_mode_total_count].transform_type_uv                  = svt_aom_get_intra_uv_tx_type(
             cand_array[uv_mode_total_count].block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
-        if (svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
+        if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
             cand_array[uv_mode_total_count].transform_type_uv != DCT_DCT) {
             continue;
         }
@@ -7167,7 +7167,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, EbPictureBuf
                 cand_array[uv_mode_total_count].block_mi.motion_mode                = SIMPLE_TRANSLATION;
                 cand_array[uv_mode_total_count].transform_type_uv                   = svt_aom_get_intra_uv_tx_type(
                     uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
-                if (svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
+                if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
                     cand_array[uv_mode_total_count].transform_type_uv != DCT_DCT) {
                     continue;
                 }
@@ -9725,7 +9725,7 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     blk_ptr->mds_idx = blk_idx_mds;
     blk_ptr->qindex  = ctx->qp_index;
     //  MD palette info buffer
-    if (svt_av1_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
+    if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
         if (blk_ptr->palette_mem == 0) {
             md_rtime_alloc_palette_info(blk_ptr);
             blk_ptr->palette_mem = 1;

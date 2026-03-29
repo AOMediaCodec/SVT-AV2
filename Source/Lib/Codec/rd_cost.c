@@ -25,18 +25,18 @@
 
 #define MV_COST_WEIGHT 108
 int svt_aom_get_reference_mode_context_new(const MacroBlockD* xd);
-int svt_av1_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd);
-int svt_av1_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd);
-int svt_av1_get_pred_context_uni_comp_ref_p2(const MacroBlockD* xd);
+int svt_av2_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd);
+int svt_av2_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd);
+int svt_av2_get_pred_context_uni_comp_ref_p2(const MacroBlockD* xd);
 int svt_aom_get_comp_reference_type_context_new(const MacroBlockD* xd);
 
 int  svt_aom_get_palette_bsize_ctx(BlockSize bsize);
 int  svt_aom_get_palette_mode_ctx(const MacroBlockD* xd);
 int  svt_aom_write_uniform_cost(int n, int v);
 int  svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache);
-int  svt_av1_palette_color_cost_y(const PaletteModeInfo* const pmi, uint16_t* color_cache, const int palette_size,
+int  svt_av2_palette_color_cost_y(const PaletteModeInfo* const pmi, uint16_t* color_cache, const int palette_size,
                                   int n_cache, int bit_depth);
-int  svt_av1_cost_color_map(ModeDecisionCandidate* cand, MdRateEstimationContext* rate_table,
+int  svt_av2_cost_color_map(ModeDecisionCandidate* cand, MdRateEstimationContext* rate_table,
 
                             BlkStruct* blk_ptr, int plane, BlockSize bsize, COLOR_MAP_TYPE type);
 void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD* xd, int* width, int* height,
@@ -44,7 +44,7 @@ void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD*
 int  svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize);
 int  svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type);
 
-MvJointType svt_av1_get_mv_joint(const Mv* mv) {
+MvJointType svt_av2_get_mv_joint(const Mv* mv) {
     if (mv->y == 0) {
         return mv->x == 0 ? MV_JOINT_ZERO : MV_JOINT_HNZVZ;
     } else {
@@ -53,13 +53,13 @@ MvJointType svt_av1_get_mv_joint(const Mv* mv) {
 }
 
 static int32_t mv_cost(const Mv* mv, const int32_t* joint_cost, const int32_t* const comp_cost[2]) {
-    int32_t jn_c = svt_av1_get_mv_joint(mv);
+    int32_t jn_c = svt_av2_get_mv_joint(mv);
     int32_t res  = joint_cost[jn_c] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, mv->y)] +
         comp_cost[1][CLIP3(MV_LOW, MV_UPP, mv->x)];
     return res;
 }
 
-int32_t svt_av1_mv_bit_cost_light(const Mv* mv, const Mv* ref) {
+int32_t svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref) {
     const uint32_t factor     = 50;
     const uint32_t absmvdiffx = ABS(mv->x - ref->x);
     const uint32_t absmvdiffy = ABS(mv->y - ref->y);
@@ -67,7 +67,7 @@ int32_t svt_av1_mv_bit_cost_light(const Mv* mv, const Mv* ref) {
     return mv_rate;
 }
 
-int32_t svt_av1_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
+int32_t svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
                             int32_t weight) {
     // Restrict the size of the MV diff to be within the max AV1 range.  If the MV diff
     // is outside this range, the diff will index beyond the cost array, causing a seg fault.
@@ -90,7 +90,7 @@ static INLINE int32_t get_golomb_cost(int32_t abs_qc) {
     return 0;
 }
 
-void svt_av1_txb_init_levels_c(const TranLow* const coeff, const int32_t width, const int32_t height,
+void svt_av2_txb_init_levels_c(const TranLow* const coeff, const int32_t width, const int32_t height,
                                uint8_t* const levels) {
     const int32_t stride = width + TX_PAD_HOR;
     uint8_t*      ls     = levels;
@@ -362,7 +362,7 @@ static INLINE int32_t av1_cost_coeffs_txb_loop_cost_eob(ModeDecisionContext* md_
 }
 
 // Note: don't call this function when eob is 0.
-uint64_t svt_av1_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
+uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                  ModeDecisionCandidateBuffer* cand_bf, const TranLow* const qcoeff, uint16_t eob,
                                  PlaneType plane_type, TxSize transform_size, TxType transform_type,
                                  int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag)
@@ -397,7 +397,7 @@ uint64_t svt_av1_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
     }
 
     if (eob > 1) {
-        svt_av1_txb_init_levels(qcoeff,
+        svt_av2_txb_init_levels(qcoeff,
                                 width,
                                 height,
                                 levels); // NM - Needs to be optimized - to be combined with the quantisation.
@@ -420,7 +420,7 @@ uint64_t svt_av1_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
         update_eob_context(eob, transform_size, tx_class, plane_type, ec_ctx);
     }
     // Transform non-zero coeff bit estimation
-    svt_av1_get_nz_map_contexts(levels,
+    svt_av2_get_nz_map_contexts(levels,
                                 scan,
                                 eob,
                                 transform_size,
@@ -558,7 +558,7 @@ uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
         Mv         ref_mv    = {.as_int = cand->pred_mv[0].as_int};
         const int* dvcost[2] = {(int*)&ctx->md_rate_est_ctx->dv_cost[0][MV_MAX],
                                 (int*)&ctx->md_rate_est_ctx->dv_cost[1][MV_MAX]};
-        int32_t    mv_rate   = svt_av1_mv_bit_cost(
+        int32_t    mv_rate   = svt_av2_mv_bit_cost(
             &mv, &ref_mv, ctx->md_rate_est_ctx->dv_joint_cost, dvcost, MV_COST_WEIGHT_SUB);
 
         rate                      = mv_rate + ctx->md_rate_est_ctx->intrabc_fac_bits[cand->block_mi.use_intrabc];
@@ -616,12 +616,12 @@ uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
                     svt_aom_write_uniform_cost(plt_size, color_map[0]);
                 uint16_t  color_cache[2 * PALETTE_MAX_SIZE];
                 const int n_cache = svt_get_palette_cache_y(blk_ptr->av1xd, color_cache);
-                palette_mode_cost += svt_av1_palette_color_cost_y(&cand->palette_info->pmi,
+                palette_mode_cost += svt_av2_palette_color_cost_y(&cand->palette_info->pmi,
                                                                   color_cache,
                                                                   cand->palette_size[0],
                                                                   n_cache,
                                                                   pcs->ppcs->scs->encoder_bit_depth);
-                palette_mode_cost += svt_av1_cost_color_map(
+                palette_mode_cost += svt_av2_cost_color_map(
                     cand, ctx->md_rate_est_ctx, blk_ptr, 0, blk_geom->bsize, PALETTE_MAP);
                 intra_luma_mode_bits_num += palette_mode_cost;
             }
@@ -687,7 +687,7 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
                 // SVT_LOG("ERROR[AN]: UNIDIR_COMP_REFERENCE not supported\n");
                 const int bit = mbmi->block_mi.ref_frame[0] == BWDREF_FRAME;
 
-                ref_rate_bits += ctx->md_rate_est_ctx->uni_comp_ref_fac_bits[svt_av1_get_pred_context_uni_comp_ref_p(
+                ref_rate_bits += ctx->md_rate_est_ctx->uni_comp_ref_fac_bits[svt_av2_get_pred_context_uni_comp_ref_p(
                     blk_ptr->av1xd)][0][bit];
                 // blk_ptr->av1xd->tile_ctx->uni_comp_ref_cdf[pred_context][0];
                 // WRITE_REF_BIT(bit, uni_comp_ref_p);
@@ -698,13 +698,13 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
                         mbmi->block_mi.ref_frame[1] == GOLDEN_FRAME;
                     ref_rate_bits +=
                         ctx->md_rate_est_ctx
-                            ->uni_comp_ref_fac_bits[svt_av1_get_pred_context_uni_comp_ref_p1(blk_ptr->av1xd)][1][bit1];
+                            ->uni_comp_ref_fac_bits[svt_av2_get_pred_context_uni_comp_ref_p1(blk_ptr->av1xd)][1][bit1];
                     // ref_rate_d = blk_ptr->av1xd->tile_ctx->uni_comp_ref_cdf[pred_context][1];
                     // WRITE_REF_BIT(bit1, uni_comp_ref_p1);
                     if (bit1) {
                         const int bit2 = mbmi->block_mi.ref_frame[1] == GOLDEN_FRAME;
                         ref_rate_bits +=
-                            ctx->md_rate_est_ctx->uni_comp_ref_fac_bits[svt_av1_get_pred_context_uni_comp_ref_p2(
+                            ctx->md_rate_est_ctx->uni_comp_ref_fac_bits[svt_av2_get_pred_context_uni_comp_ref_p2(
                                 blk_ptr->av1xd)][2][bit2];
 
                         // ref_rate_e = blk_ptr->av1xd->tile_ctx->uni_comp_ref_cdf[pred_context][2];
@@ -717,7 +717,7 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
             assert(comp_ref_type == BIDIR_COMP_REFERENCE);
 
             const int bit = (mbmi->block_mi.ref_frame[0] == GOLDEN_FRAME || mbmi->block_mi.ref_frame[0] == LAST3_FRAME);
-            const int pred_ctx = svt_av1_get_pred_context_comp_ref_p(blk_ptr->av1xd);
+            const int pred_ctx = svt_av2_get_pred_context_comp_ref_p(blk_ptr->av1xd);
             ref_rate_bits += ctx->md_rate_est_ctx->comp_ref_fac_bits[pred_ctx][0][bit];
             // ref_rate_f = blk_ptr->av1xd->tile_ctx->comp_ref_cdf[pred_ctx][0];
             // WRITE_REF_BIT(bit, comp_ref_p);
@@ -725,25 +725,25 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
             if (!bit) {
                 const int bit1 = mbmi->block_mi.ref_frame[0] == LAST2_FRAME;
                 ref_rate_bits += ctx->md_rate_est_ctx
-                                     ->comp_ref_fac_bits[svt_av1_get_pred_context_comp_ref_p1(blk_ptr->av1xd)][1][bit1];
+                                     ->comp_ref_fac_bits[svt_av2_get_pred_context_comp_ref_p1(blk_ptr->av1xd)][1][bit1];
                 // ref_rate_g = blk_ptr->av1xd->tile_ctx->comp_ref_cdf[pred_context][1];
                 // WRITE_REF_BIT(bit1, comp_ref_p1);
             } else {
                 const int bit2 = mbmi->block_mi.ref_frame[0] == GOLDEN_FRAME;
                 ref_rate_bits += ctx->md_rate_est_ctx
-                                     ->comp_ref_fac_bits[svt_av1_get_pred_context_comp_ref_p2(blk_ptr->av1xd)][2][bit2];
+                                     ->comp_ref_fac_bits[svt_av2_get_pred_context_comp_ref_p2(blk_ptr->av1xd)][2][bit2];
                 // ref_rate_h = blk_ptr->av1xd->tile_ctx->comp_ref_cdf[pred_context][2];
                 // WRITE_REF_BIT(bit2, comp_ref_p2);
             }
 
             const int bit_bwd    = mbmi->block_mi.ref_frame[1] == ALTREF_FRAME;
-            const int pred_ctx_2 = svt_av1_get_pred_context_comp_bwdref_p(blk_ptr->av1xd);
+            const int pred_ctx_2 = svt_av2_get_pred_context_comp_bwdref_p(blk_ptr->av1xd);
             ref_rate_bits += ctx->md_rate_est_ctx->comp_bwd_ref_fac_bits[pred_ctx_2][0][bit_bwd];
             // ref_rate_i = blk_ptr->av1xd->tile_ctx->comp_bwdref_cdf[pred_ctx_2][0];
             // WRITE_REF_BIT(bit_bwd, comp_bwdref_p);
 
             if (!bit_bwd) {
-                ref_rate_bits += ctx->md_rate_est_ctx->comp_bwd_ref_fac_bits[svt_av1_get_pred_context_comp_bwdref_p1(
+                ref_rate_bits += ctx->md_rate_est_ctx->comp_bwd_ref_fac_bits[svt_av2_get_pred_context_comp_bwdref_p1(
                     blk_ptr->av1xd)][1][ref_type[1] == ALTREF2_FRAME];
                 // ref_rate_j = blk_ptr->av1xd->tile_ctx->comp_bwdref_cdf[pred_context][1];
                 // WRITE_REF_BIT(mbmi->block_mi.ref_frame[1] == ALTREF2_FRAME, comp_bwdref_p1);
@@ -752,46 +752,46 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
             const int bit0 = (mbmi->block_mi.ref_frame[0] <= ALTREF_FRAME &&
                               mbmi->block_mi.ref_frame[0] >= BWDREF_FRAME);
             ref_rate_bits += ctx->md_rate_est_ctx
-                                 ->single_ref_fac_bits[svt_av1_get_pred_context_single_ref_p1(blk_ptr->av1xd)][0][bit0];
+                                 ->single_ref_fac_bits[svt_av2_get_pred_context_single_ref_p1(blk_ptr->av1xd)][0][bit0];
             // ref_rate_k =
-            // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p1(blk_ptr->av1xd)][0];
+            // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p1(blk_ptr->av1xd)][0];
             // WRITE_REF_BIT(bit0, single_ref_p1);
 
             if (bit0) {
                 const int bit1 = mbmi->block_mi.ref_frame[0] == ALTREF_FRAME;
-                ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av1_get_pred_context_single_ref_p2(
+                ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av2_get_pred_context_single_ref_p2(
                     blk_ptr->av1xd)][1][bit1];
                 // ref_rate_l =
-                // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p2(blk_ptr->av1xd)][1];
+                // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p2(blk_ptr->av1xd)][1];
                 // WRITE_REF_BIT(bit1, single_ref_p2);
                 if (!bit1) {
-                    ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av1_get_pred_context_single_ref_p6(
+                    ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av2_get_pred_context_single_ref_p6(
                         blk_ptr->av1xd)][5][ref_frame_type == ALTREF2_FRAME];
                     // ref_rate_m =
-                    // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p6(blk_ptr->av1xd)][5];
+                    // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p6(blk_ptr->av1xd)][5];
                     // WRITE_REF_BIT(mbmi->block_mi.ref_frame[0] == ALTREF2_FRAME, single_ref_p6);
                 }
             } else {
                 const int bit2 = (mbmi->block_mi.ref_frame[0] == LAST3_FRAME ||
                                   mbmi->block_mi.ref_frame[0] == GOLDEN_FRAME);
-                ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av1_get_pred_context_single_ref_p3(
+                ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av2_get_pred_context_single_ref_p3(
                     blk_ptr->av1xd)][2][bit2];
                 // ref_rate_n =
-                // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p3(blk_ptr->av1xd)][2];
+                // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p3(blk_ptr->av1xd)][2];
                 // WRITE_REF_BIT(bit2, single_ref_p3);
                 if (!bit2) {
                     const int bit3 = mbmi->block_mi.ref_frame[0] != LAST_FRAME;
-                    ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av1_get_pred_context_single_ref_p4(
+                    ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av2_get_pred_context_single_ref_p4(
                         blk_ptr->av1xd)][3][bit3];
                     // ref_rate_o =
-                    // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p4(blk_ptr->av1xd)][3];
+                    // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p4(blk_ptr->av1xd)][3];
                     // WRITE_REF_BIT(bit3, single_ref_p4);
                 } else {
                     const int bit4 = mbmi->block_mi.ref_frame[0] != LAST3_FRAME;
-                    ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av1_get_pred_context_single_ref_p5(
+                    ref_rate_bits += ctx->md_rate_est_ctx->single_ref_fac_bits[svt_av2_get_pred_context_single_ref_p5(
                         blk_ptr->av1xd)][4][bit4];
                     // ref_rate_p =
-                    // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av1_get_pred_context_single_ref_p5(blk_ptr->av1xd)][4];
+                    // blk_ptr->av1xd->tile_ctx->single_ref_cdf[svt_av2_get_pred_context_single_ref_p5(blk_ptr->av1xd)][4];
                     // WRITE_REF_BIT(bit4, single_ref_p5);
                 }
             }
@@ -1215,7 +1215,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
                 for (RefList ref_list_idx = 0; ref_list_idx < 2; ++ref_list_idx) {
                     Mv mv     = cand->block_mi.mv[ref_list_idx];
                     Mv ref_mv = cand->pred_mv[ref_list_idx];
-                    mv_rate += svt_av1_mv_bit_cost(&mv,
+                    mv_rate += svt_av2_mv_bit_cost(&mv,
                                                    &ref_mv,
                                                    ctx->md_rate_est_ctx->nmv_vec_cost,
                                                    ctx->md_rate_est_ctx->nmvcoststack,
@@ -1226,7 +1226,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
                 const int ref    = inter_mode == NEAR_NEWMV ? REF_LIST_1 : REF_LIST_0;
                 Mv        mv     = cand->block_mi.mv[ref];
                 Mv        ref_mv = cand->pred_mv[ref];
-                mv_rate += svt_av1_mv_bit_cost(&mv,
+                mv_rate += svt_av2_mv_bit_cost(&mv,
                                                &ref_mv,
                                                ctx->md_rate_est_ctx->nmv_vec_cost,
                                                ctx->md_rate_est_ctx->nmvcoststack,
@@ -1236,7 +1236,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
             } else if (inter_mode == NEAREST_NEWMV || inter_mode == NEAR_NEWMV) {
                 Mv mv     = cand->block_mi.mv[1];
                 Mv ref_mv = cand->pred_mv[1];
-                mv_rate += svt_av1_mv_bit_cost(&mv,
+                mv_rate += svt_av2_mv_bit_cost(&mv,
                                                &ref_mv,
                                                ctx->md_rate_est_ctx->nmv_vec_cost,
                                                ctx->md_rate_est_ctx->nmvcoststack,
@@ -1245,7 +1245,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
                 assert(inter_mode == NEW_NEARESTMV || inter_mode == NEW_NEARMV);
                 Mv mv     = cand->block_mi.mv[0];
                 Mv ref_mv = cand->pred_mv[0];
-                mv_rate += svt_av1_mv_bit_cost(&mv,
+                mv_rate += svt_av2_mv_bit_cost(&mv,
                                                &ref_mv,
                                                ctx->md_rate_est_ctx->nmv_vec_cost,
                                                ctx->md_rate_est_ctx->nmvcoststack,
@@ -1257,7 +1257,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
             // unipred MVs stored in idx0
             Mv mv     = cand->block_mi.mv[0];
             Mv ref_mv = cand->pred_mv[0];
-            mv_rate   = svt_av1_mv_bit_cost(
+            mv_rate   = svt_av2_mv_bit_cost(
                 &mv, &ref_mv, ctx->md_rate_est_ctx->nmv_vec_cost, ctx->md_rate_est_ctx->nmvcoststack, MV_COST_WEIGHT);
         }
     }
@@ -1341,7 +1341,7 @@ EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, 
                                                       uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
                                                       uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize) {
     if (y_eob) {
-        *y_txb_coeff_bits = svt_av1_cost_coeffs_txb(
+        *y_txb_coeff_bits = svt_av2_cost_coeffs_txb(
             ctx,
             0,
             0,
@@ -1391,7 +1391,7 @@ EbErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t al
         if (y_eob) {
             coeff_buffer = (int32_t*)&coeff_buffer_sb->y_buffer[txb_origin_index * sizeof(int32_t)];
 
-            *y_txb_coeff_bits = svt_av1_cost_coeffs_txb(ctx,
+            *y_txb_coeff_bits = svt_av2_cost_coeffs_txb(ctx,
                                                         allow_update_cdf,
                                                         ec_ctx,
                                                         cand_bf,
@@ -1416,7 +1416,7 @@ EbErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t al
         if (cb_eob) {
             coeff_buffer = (int32_t*)&coeff_buffer_sb->u_buffer[txb_chroma_origin_index * sizeof(int32_t)];
 
-            *cb_txb_coeff_bits = svt_av1_cost_coeffs_txb(ctx,
+            *cb_txb_coeff_bits = svt_av2_cost_coeffs_txb(ctx,
                                                          allow_update_cdf,
                                                          ec_ctx,
                                                          cand_bf,
@@ -1440,7 +1440,7 @@ EbErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t al
         if (cr_eob) {
             coeff_buffer = (int32_t*)&coeff_buffer_sb->v_buffer[txb_chroma_origin_index * sizeof(int32_t)];
 
-            *cr_txb_coeff_bits = svt_av1_cost_coeffs_txb(ctx,
+            *cr_txb_coeff_bits = svt_av2_cost_coeffs_txb(ctx,
                                                          allow_update_cdf,
                                                          ec_ctx,
                                                          cand_bf,
@@ -1503,7 +1503,7 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     assert(IMPLIES(is_inter_mode(cand_bf->cand->block_mi.mode), skip_tx_size_bits == 0));
 
     // Decide if block should be signalled as skip (send no coeffs)
-    if (!svt_av1_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && ctx->blk_skip_decision &&
+    if (!svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && ctx->blk_skip_decision &&
         cand_bf->block_has_coeff && is_inter_mode(cand_bf->cand->block_mi.mode)) {
         const uint64_t non_skip_cost = RDCOST(
             lambda,
@@ -1613,7 +1613,7 @@ void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecision
         if (pcs->slice_type == I_SLICE) {
             svt_aom_get_kf_y_mode_ctx(xd, &ctx->intra_luma_top_ctx, &ctx->intra_luma_left_ctx);
         }
-        ctx->is_inter_ctx  = svt_av1_get_intra_inter_context(xd);
+        ctx->is_inter_ctx  = svt_av2_get_intra_inter_context(xd);
         ctx->skip_mode_ctx = av1_get_skip_mode_context(xd);
     }
     // Collect Neighbor ref cout
@@ -1884,7 +1884,7 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
     uint64_t bits        = 0;
     int      is_inter_tx = is_inter_block(&mbmi->block_mi);
     if (tx_mode == TX_MODE_SELECT && block_signals_txsize(bsize) && !(is_inter_tx && skip) &&
-        !svt_av1_is_lossless_segment(pcs, segment_id)) {
+        !svt_av2_is_lossless_segment(pcs, segment_id)) {
         if (is_inter_tx) { // This implies skip flag is 0.
             const TxSize max_tx_size = get_vartx_max_txsize(/*xd,*/ bsize, 0);
             const int    txbh        = eb_tx_size_high_unit[max_tx_size];

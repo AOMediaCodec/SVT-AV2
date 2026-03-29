@@ -103,7 +103,7 @@ are as follows:
 
 1. Determine the number of top blocks and the number of blocks to the left of
    the current block that overlap with the current block
-   (```svt_av1_count_overlappable_neighbors```). A top block is considered to
+   (```svt_av2_count_overlappable_neighbors```). A top block is considered to
    overlap with the current block if it is an inter block. Similar idea applies
    to blocks to the left of the current block.
 

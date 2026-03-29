@@ -1362,7 +1362,7 @@ void svt_aom_highbd_blend_a64_d16_mask_avx2(uint8_t* dst8, uint32_t dst_stride, 
     }
 }
 
-void svt_av1_blend_a64_hmask_avx2(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
+void svt_av2_blend_a64_hmask_avx2(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
                                   const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
     (void)mask;
     if (dst == src0) {
@@ -1377,7 +1377,7 @@ void svt_av1_blend_a64_hmask_avx2(uint8_t* dst, uint32_t dst_stride, const uint8
     }
 };
 
-void svt_av1_blend_a64_vmask_avx2(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
+void svt_av2_blend_a64_vmask_avx2(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
                                   const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
     (void)mask;
     if (dst == src0) {
@@ -1393,7 +1393,7 @@ void svt_av1_blend_a64_vmask_avx2(uint8_t* dst, uint32_t dst_stride, const uint8
 };
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av1_highbd_blend_a64_hmask_16bit_avx2(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
+void svt_av2_highbd_blend_a64_hmask_16bit_avx2(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                                uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
                                                const uint8_t* mask, int w, int h, int bd) {
     (void)mask;
@@ -1410,7 +1410,7 @@ void svt_av1_highbd_blend_a64_hmask_16bit_avx2(uint16_t* dst, uint32_t dst_strid
     }
 };
 
-void svt_av1_highbd_blend_a64_vmask_16bit_avx2(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
+void svt_av2_highbd_blend_a64_vmask_16bit_avx2(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                                uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
                                                const uint8_t* mask, int w, int h, int bd) {
     (void)mask;

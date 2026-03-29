@@ -12,7 +12,7 @@
 #include <stdlib.h>
 
 #include "encode_context.h"
-#include "EbSvtAv1ErrorCodes.h"
+#include "EbSvtAv2ErrorCodes.h"
 #include "svt_threads.h"
 
 static EbErrorType create_stats_buffer(FIRSTPASS_STATS** frame_stats_buffer, STATS_BUFFER_CTX* stats_buf_context,
@@ -36,12 +36,12 @@ static EbErrorType create_stats_buffer(FIRSTPASS_STATS** frame_stats_buffer, STA
     if (stats_buf_context->total_left_stats == NULL) {
         return EB_ErrorInsufficientResources;
     }
-    svt_av1_twopass_zero_stats(stats_buf_context->total_left_stats);
+    svt_av2_twopass_zero_stats(stats_buf_context->total_left_stats);
     EB_MALLOC_ARRAY(stats_buf_context->total_stats, 1);
     if (stats_buf_context->total_stats == NULL) {
         return EB_ErrorInsufficientResources;
     }
-    svt_av1_twopass_zero_stats(stats_buf_context->total_stats);
+    svt_av2_twopass_zero_stats(stats_buf_context->total_stats);
     stats_buf_context->last_frame_accumulated = -1;
 
     EB_CREATE_MUTEX(stats_buf_context->stats_in_write_mutex);
@@ -98,7 +98,7 @@ EbErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_ini
     enc_ctx->picture_decision_reorder_queue_size = 0;
     EB_ALLOC_PTR_ARRAY(enc_ctx->pre_assignment_buffer, PRE_ASSIGNMENT_MAX_DEPTH);
 
-    // input pic list allocated in svt_av1_enc_init based on number of ppcs
+    // input pic list allocated in svt_av2_enc_init based on number of ppcs
     enc_ctx->pic_mgr_input_pic_list_size = 0;
 
     EB_ALLOC_PTR_ARRAY(enc_ctx->pd_dpb, REF_FRAMES);

@@ -30,7 +30,7 @@
 #include <string>
 #include "RefDecoder.h"
 
-namespace svt_av1_e2e_tools {
+namespace svt_av2_e2e_tools {
 
 /** SequenceHeaderParser is a class designed for parsing sequence header without
  * decode. It can recieve OBU data blocks and retrieve the parameter value by
@@ -64,6 +64,6 @@ class SequenceHeaderParser {
     uint32_t profile_; /**< profile paramter*/
     uint32_t sb_size_; /**< super block size paramter */
 };
-}  // namespace svt_av1_e2e_tools
+}  // namespace svt_av2_e2e_tools
 
 #endif  // _PARSE_UTIL_H_

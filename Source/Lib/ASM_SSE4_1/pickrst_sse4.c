@@ -2668,7 +2668,7 @@ static void compute_stats_win7_sse4_1(const int16_t* const d, const int32_t d_st
     } while (++i < wiener_win);
 }
 
-void svt_av1_compute_stats_sse4_1(int32_t wiener_win, const uint8_t* dgd, const uint8_t* src, int32_t h_start,
+void svt_av2_compute_stats_sse4_1(int32_t wiener_win, const uint8_t* dgd, const uint8_t* src, int32_t h_start,
                                   int32_t h_end, int32_t v_start, int32_t v_end, int32_t dgd_stride, int32_t src_stride,
                                   int64_t* M, int64_t* H) {
     const int32_t wiener_win2    = wiener_win * wiener_win;
@@ -2711,11 +2711,11 @@ void svt_av1_compute_stats_sse4_1(int32_t wiener_win, const uint8_t* dgd, const 
 }
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av1_compute_stats_highbd_sse4_1(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
+void svt_av2_compute_stats_highbd_sse4_1(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
                                          int32_t h_end, int32_t v_start, int32_t v_end, int32_t dgd_stride,
                                          int32_t src_stride, int64_t* M, int64_t* H, EbBitDepth bit_depth) {
     if (bit_depth == EB_TWELVE_BIT) {
-        svt_av1_compute_stats_highbd_c(
+        svt_av2_compute_stats_highbd_c(
             wiener_win, dgd8, src8, h_start, h_end, v_start, v_end, dgd_stride, src_stride, M, H, bit_depth);
         return;
     }
@@ -2788,7 +2788,7 @@ static INLINE __m128i pair_set_epi16(int a, int b) {
     return _mm_set1_epi32((int32_t)(((uint16_t)(a)) | (((uint32_t)(b)) << 16)));
 }
 
-int64_t svt_av1_lowbd_pixel_proj_error_sse4_1(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
+int64_t svt_av2_lowbd_pixel_proj_error_sse4_1(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
                                               const uint8_t* dat8, int32_t dat_stride, int32_t* flt0,
                                               int32_t flt0_stride, int32_t* flt1, int32_t flt1_stride,
                                               const int32_t xq[2], const SgrParamsType* params) {
@@ -2904,7 +2904,7 @@ int64_t svt_av1_lowbd_pixel_proj_error_sse4_1(const uint8_t* src8, int32_t width
     return err;
 }
 
-int64_t svt_av1_highbd_pixel_proj_error_sse4_1(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
+int64_t svt_av2_highbd_pixel_proj_error_sse4_1(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
                                                const uint8_t* dat8, int32_t dat_stride, int32_t* flt0,
                                                int32_t flt0_stride, int32_t* flt1, int32_t flt1_stride,
                                                const int32_t xq[2], const SgrParamsType* params) {

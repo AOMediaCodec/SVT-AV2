@@ -103,7 +103,7 @@ static void svt_aom_convolve_add_src_vert_hip(const uint16_t* src, ptrdiff_t src
     }
 }
 
-void svt_av1_wiener_convolve_add_src_c(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
+void svt_av2_wiener_convolve_add_src_c(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
                                        const ptrdiff_t dst_stride, const int16_t* const filter_x,
                                        const int16_t* const filter_y, const int32_t w, const int32_t h,
                                        const ConvolveParams* const conv_params) {
@@ -197,7 +197,7 @@ static void svt_aom_highbd_convolve_add_src_vert_hip(const uint16_t* src, ptrdif
     }
 }
 
-void svt_av1_highbd_wiener_convolve_add_src_c(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
+void svt_av2_highbd_wiener_convolve_add_src_c(const uint8_t* const src, const ptrdiff_t src_stride, uint8_t* const dst,
                                               const ptrdiff_t dst_stride, const int16_t* const filter_x,
                                               const int16_t* const filter_y, const int32_t w, const int32_t h,
                                               const ConvolveParams* const conv_params, const int32_t bd) {

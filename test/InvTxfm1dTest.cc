@@ -35,7 +35,7 @@
 
 #include "TxfmCommon.h"
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 
 using InvTxfm1dParam = std::tuple<TxfmType, int>;
@@ -105,7 +105,7 @@ class AV1InvTxfm1dTest : public ::testing::TestWithParam<InvTxfm1dParam> {
             // compare betwenn input and inversed output
             for (int ni = 0; ni < txfm_size_; ++ni) {
                 EXPECT_LE(abs(input_[ni] -
-                              svt_av1_test_tool::round_shift(
+                              svt_av2_test_tool::round_shift(
                                   inv_output_[ni], get_msb(txfm_size_) - 1)),
                           max_error_)
                     << "inv txfm type " << txfm_type_ << " size " << txfm_size_

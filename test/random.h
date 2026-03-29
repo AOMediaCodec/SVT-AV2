@@ -13,7 +13,7 @@
 /******************************************************************************
  * @file random.h
  *
- * @brief Random generator for svt-av1 unit tests
+ * @brief Random generator for svt-av2 unit tests
  * - wrap C++11 random generator for different range.
  *
  * @author Cidana-Edmond, Cidana-Wenyao <wenyao.liu@cidana.com>
@@ -28,13 +28,13 @@
 #include <math.h>
 #include <random>
 
-/** @defgroup svt_av1_test_tool Tool set of test
+/** @defgroup svt_av2_test_tool Tool set of test
  *  Defines the tool set of unit test such as random generator, bits shifting
  * and etc...
  *  @{
  */
 
-namespace svt_av1_test_tool {
+namespace svt_av2_test_tool {
 
 using std::mt19937;
 using std::uniform_int_distribution;
@@ -146,7 +146,7 @@ class SVTRandom {
     uniform_real_distribution<> dist_real_; /**< rule of real generator */
 };
 
-}  // namespace svt_av1_test_tool
-/** @} */  // end of svt_av1_test_tool
+}  // namespace svt_av2_test_tool
+/** @} */  // end of svt_av2_test_tool
 
 #endif  // _TEST_RANDOM_H_

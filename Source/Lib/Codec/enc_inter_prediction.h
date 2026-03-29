@@ -69,7 +69,7 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, struct ModeDecisionCon
                                   uint32_t pred_stride, int plane_from, int plane_to, int mi_row, int mi_col,
                                   int* out_rate_sum, int64_t* out_dist_sum, int* plane_rate, int64_t* plane_sse,
                                   int64_t* plane_dist);
-const uint8_t* svt_av1_get_obmc_mask(int length);
+const uint8_t* svt_av2_get_obmc_mask(int length);
 
 #if !CONFIG_EXTQUANT
 void model_rd_from_sse(BlockSize bsize, int16_t quantizer, uint8_t bit_depth, uint64_t sse, uint32_t* rate,

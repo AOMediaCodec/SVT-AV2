@@ -68,12 +68,12 @@ static INLINE void prepare_coeffs(const InterpFilterParams* const filter_params,
     coeffs[3] = _mm_shuffle_epi32(coeff, 0xff);
 }
 
-void svt_av1_highbd_jnt_convolve_y_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
+void svt_av2_highbd_jnt_convolve_y_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
                                           int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                           const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                           const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     if (w <= 4) {
-        svt_av1_highbd_jnt_convolve_y_c(src,
+        svt_av2_highbd_jnt_convolve_y_c(src,
                                         src_stride,
                                         dst0,
                                         dst_stride0,
@@ -278,12 +278,12 @@ void svt_av1_highbd_jnt_convolve_y_sse4_1(const uint16_t* src, int32_t src_strid
     }
 }
 
-void svt_av1_highbd_jnt_convolve_x_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
+void svt_av2_highbd_jnt_convolve_x_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
                                           int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                           const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                           const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     if (w <= 4) {
-        svt_av1_highbd_jnt_convolve_x_c(src,
+        svt_av2_highbd_jnt_convolve_x_c(src,
                                         src_stride,
                                         dst0,
                                         dst_stride0,

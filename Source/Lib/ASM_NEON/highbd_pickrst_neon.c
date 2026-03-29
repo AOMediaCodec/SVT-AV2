@@ -1426,11 +1426,11 @@ static inline uint16_t highbd_find_average_neon(const uint16_t* src, int src_str
     return (uint16_t)((vaddvq_u64(sum_u64) + sum) / (height * width));
 }
 
-void svt_av1_compute_stats_highbd_neon(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
+void svt_av2_compute_stats_highbd_neon(int32_t wiener_win, const uint8_t* dgd8, const uint8_t* src8, int32_t h_start,
                                        int32_t h_end, int32_t v_start, int32_t v_end, int32_t dgd_stride,
                                        int32_t src_stride, int64_t* M, int64_t* H, EbBitDepth bit_depth) {
     if (bit_depth == EB_TWELVE_BIT) {
-        svt_av1_compute_stats_highbd_c(
+        svt_av2_compute_stats_highbd_c(
             wiener_win, dgd8, src8, h_start, h_end, v_start, v_end, dgd_stride, src_stride, M, H, bit_depth);
         return;
     }

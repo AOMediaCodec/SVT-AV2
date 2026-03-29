@@ -26,7 +26,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-uint64_t svt_av1_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
+uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                  ModeDecisionCandidateBuffer* cand_bf, const TranLow* const qcoeff, uint16_t eob,
                                  PlaneType plane_type, TxSize transform_size, TxType transform_type,
                                  int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag);
@@ -60,10 +60,10 @@ uint64_t    svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdR
 uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, ModeDecisionContext* ctx,
                                   PictureControlSet* pcs, uint8_t tx_depth, bool block_has_coeff);
 
-MvJointType svt_av1_get_mv_joint(const Mv* mv);
-int32_t     svt_av1_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
+MvJointType svt_av2_get_mv_joint(const Mv* mv);
+int32_t     svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
                                 int32_t weight);
-int32_t     svt_av1_mv_bit_cost_light(const Mv* mv, const Mv* ref);
+int32_t     svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref);
 int32_t svt_aom_get_switchable_rate(BlockModeInfo* block_mi, const FrameHeader* const frm_hdr, ModeDecisionContext* ctx,
                                     const bool enable_dual_filter);
 

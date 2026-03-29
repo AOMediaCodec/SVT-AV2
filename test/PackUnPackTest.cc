@@ -43,7 +43,7 @@
 
 #define MAX_TEST_SIZE 2048
 
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 
 namespace {
 const int RANDOM_TIME = 8;

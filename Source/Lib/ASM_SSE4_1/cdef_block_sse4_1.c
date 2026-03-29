@@ -124,7 +124,7 @@ SIMD_INLINE v256 constrain16(v256 a, v256 b, unsigned int threshold, unsigned in
     return v256_xor(v256_add_16(sign, v256_min_s16(diff, s)), sign);
 }
 
-void svt_av1_cdef_filter_block_8xn_8_sse4_1(uint8_t* dst, int dstride, const uint16_t* in, int pri_strength,
+void svt_av2_cdef_filter_block_8xn_8_sse4_1(uint8_t* dst, int dstride, const uint16_t* in, int pri_strength,
                                             int sec_strength, int dir, int pri_damping, int sec_damping,
                                             int coeff_shift, uint8_t height, uint8_t subsampling_factor) {
     int           i;
@@ -259,7 +259,7 @@ void svt_av1_cdef_filter_block_8xn_8_sse4_1(uint8_t* dst, int dstride, const uin
     }
 }
 
-void svt_av1_cdef_filter_block_4xn_8_sse4_1(uint8_t* dst, int dstride, const uint16_t* in, int pri_strength,
+void svt_av2_cdef_filter_block_4xn_8_sse4_1(uint8_t* dst, int dstride, const uint16_t* in, int pri_strength,
                                             int sec_strength, int dir, int pri_damping, int sec_damping,
                                             int coeff_shift, uint8_t height, uint8_t subsampling_factor) {
     __m128i       p0, p1, p2, p3;
@@ -427,7 +427,7 @@ void svt_av1_cdef_filter_block_4xn_8_sse4_1(uint8_t* dst, int dstride, const uin
     }
 }
 
-void svt_av1_cdef_filter_block_8xn_16_sse4_1(uint16_t* dst, int dstride, const uint16_t* in, int pri_strength,
+void svt_av2_cdef_filter_block_8xn_16_sse4_1(uint16_t* dst, int dstride, const uint16_t* in, int pri_strength,
                                              int sec_strength, int dir, int pri_damping, int sec_damping,
                                              int coeff_shift, uint8_t height, uint8_t subsampling_factor) {
     int           i;
@@ -542,7 +542,7 @@ void svt_av1_cdef_filter_block_8xn_16_sse4_1(uint16_t* dst, int dstride, const u
     }
 }
 
-void svt_av1_cdef_filter_block_4xn_16_sse4_1(uint16_t* dst, int dstride, const uint16_t* in, int pri_strength,
+void svt_av2_cdef_filter_block_4xn_16_sse4_1(uint16_t* dst, int dstride, const uint16_t* in, int pri_strength,
                                              int sec_strength, int dir, int pri_damping, int sec_damping,
                                              int coeff_shift, uint8_t height, uint8_t subsampling_factor) {
     int           i;
@@ -684,12 +684,12 @@ void svt_av1_cdef_filter_block_4xn_16_sse4_1(uint16_t* dst, int dstride, const u
     }
 }
 
-void svt_av1_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstride, const uint16_t* in, int pri_strength,
+void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstride, const uint16_t* in, int pri_strength,
                                       int sec_strength, int dir, int pri_damping, int sec_damping, int bsize,
                                       int coeff_shift, uint8_t subsampling_factor) {
     if (dst8) {
         if (bsize == BLOCK_8X8) {
-            svt_av1_cdef_filter_block_8xn_8_sse4_1(dst8,
+            svt_av2_cdef_filter_block_8xn_8_sse4_1(dst8,
                                                    dstride,
                                                    in,
                                                    pri_strength,
@@ -701,7 +701,7 @@ void svt_av1_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                    8,
                                                    subsampling_factor);
         } else if (bsize == BLOCK_4X8) {
-            svt_av1_cdef_filter_block_4xn_8_sse4_1(dst8,
+            svt_av2_cdef_filter_block_4xn_8_sse4_1(dst8,
                                                    dstride,
                                                    in,
                                                    pri_strength,
@@ -713,7 +713,7 @@ void svt_av1_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                    8,
                                                    subsampling_factor);
         } else if (bsize == BLOCK_8X4) {
-            svt_av1_cdef_filter_block_8xn_8_sse4_1(dst8,
+            svt_av2_cdef_filter_block_8xn_8_sse4_1(dst8,
                                                    dstride,
                                                    in,
                                                    pri_strength,
@@ -725,12 +725,12 @@ void svt_av1_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                    4,
                                                    subsampling_factor);
         } else {
-            svt_av1_cdef_filter_block_4xn_8_sse4_1(
+            svt_av2_cdef_filter_block_4xn_8_sse4_1(
                 dst8, dstride, in, pri_strength, sec_strength, dir, pri_damping, sec_damping, coeff_shift, 4, 1);
         }
     } else {
         if (bsize == BLOCK_8X8) {
-            svt_av1_cdef_filter_block_8xn_16_sse4_1(dst16,
+            svt_av2_cdef_filter_block_8xn_16_sse4_1(dst16,
                                                     dstride,
                                                     in,
                                                     pri_strength,
@@ -742,7 +742,7 @@ void svt_av1_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                     8,
                                                     subsampling_factor);
         } else if (bsize == BLOCK_4X8) {
-            svt_av1_cdef_filter_block_4xn_16_sse4_1(dst16,
+            svt_av2_cdef_filter_block_4xn_16_sse4_1(dst16,
                                                     dstride,
                                                     in,
                                                     pri_strength,
@@ -754,7 +754,7 @@ void svt_av1_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                     8,
                                                     subsampling_factor);
         } else if (bsize == BLOCK_8X4) {
-            svt_av1_cdef_filter_block_8xn_16_sse4_1(dst16,
+            svt_av2_cdef_filter_block_8xn_16_sse4_1(dst16,
                                                     dstride,
                                                     in,
                                                     pri_strength,
@@ -767,7 +767,7 @@ void svt_av1_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                     subsampling_factor);
         } else {
             assert(bsize == BLOCK_4X4);
-            svt_av1_cdef_filter_block_4xn_16_sse4_1(
+            svt_av2_cdef_filter_block_4xn_16_sse4_1(
                 dst16, dstride, in, pri_strength, sec_strength, dir, pri_damping, sec_damping, coeff_shift, 4, 1);
         }
     }

@@ -3125,7 +3125,7 @@ void svt_pme_sad_loop_kernel_sse4_1(const svt_mv_cost_param* mv_cost_params,
     *best_mvy  = y_best;
 }
 
-uint32_t svt_av1_compute4x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute4x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                uint32_t       src_stride, // input parameter, source stride
                                                const uint8_t* ref, // input parameter, reference samples Ptr
                                                uint32_t       ref_stride, // input parameter, reference stride
@@ -3163,7 +3163,7 @@ uint32_t svt_av1_compute4x_m_sad_sse4_1_intrin(const uint8_t* src, // input para
     return _mm_cvtsi128_si32(xmm_sad);
 }
 
-uint32_t svt_av1_compute8x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute8x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                uint32_t       src_stride, // input parameter, source stride
                                                const uint8_t* ref, // input parameter, reference samples Ptr
                                                uint32_t       ref_stride, // input parameter, reference stride
@@ -3202,7 +3202,7 @@ uint32_t svt_av1_compute8x_m_sad_sse4_1_intrin(const uint8_t* src, // input para
     return _mm_cvtsi128_si32(xmm_sad);
 }
 
-uint32_t svt_av1_compute16x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute16x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                 uint32_t       src_stride, // input parameter, source stride
                                                 const uint8_t* ref, // input parameter, reference samples Ptr
                                                 uint32_t       ref_stride, // input parameter, reference stride
@@ -3244,7 +3244,7 @@ uint32_t svt_av1_compute16x_m_sad_sse4_1_intrin(const uint8_t* src, // input par
     return _mm_cvtsi128_si32(xmm_sad);
 }
 
-uint32_t svt_av1_compute24x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute24x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                 uint32_t       src_stride, // input parameter, source stride
                                                 const uint8_t* ref, // input parameter, reference samples Ptr
                                                 uint32_t       ref_stride, // input parameter, reference stride
@@ -3302,7 +3302,7 @@ uint32_t svt_av1_compute24x_m_sad_sse4_1_intrin(const uint8_t* src, // input par
     return _mm_cvtsi128_si32(xmm_sad);
 }
 
-uint32_t svt_av1_compute32x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute32x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                 uint32_t       src_stride, // input parameter, source stride
                                                 const uint8_t* ref, // input parameter, reference samples Ptr
                                                 uint32_t       ref_stride, // input parameter, reference stride
@@ -3360,7 +3360,7 @@ uint32_t svt_av1_compute32x_m_sad_sse4_1_intrin(const uint8_t* src, // input par
     return _mm_cvtsi128_si32(sad);
 }
 
-uint32_t svt_av1_compute40x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute40x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                 uint32_t       src_stride, // input parameter, source stride
                                                 const uint8_t* ref, // input parameter, reference samples Ptr
                                                 uint32_t       ref_stride, // input parameter, reference stride
@@ -3431,7 +3431,7 @@ uint32_t svt_av1_compute40x_m_sad_sse4_1_intrin(const uint8_t* src, // input par
     return _mm_cvtsi128_si32(sad);
 }
 
-uint32_t svt_av1_compute48x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute48x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                 uint32_t       src_stride, // input parameter, source stride
                                                 const uint8_t* ref, // input parameter, reference samples Ptr
                                                 uint32_t       ref_stride, // input parameter, reference stride
@@ -3502,7 +3502,7 @@ uint32_t svt_av1_compute48x_m_sad_sse4_1_intrin(const uint8_t* src, // input par
     return _mm_cvtsi128_si32(sad);
 }
 
-uint32_t svt_av1_compute56x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute56x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                 uint32_t       src_stride, // input parameter, source stride
                                                 const uint8_t* ref, // input parameter, reference samples Ptr
                                                 uint32_t       ref_stride, // input parameter, reference stride
@@ -3586,7 +3586,7 @@ uint32_t svt_av1_compute56x_m_sad_sse4_1_intrin(const uint8_t* src, // input par
     return _mm_cvtsi128_si32(sad);
 }
 
-uint32_t svt_av1_compute64x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute64x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                 uint32_t       src_stride, // input parameter, source stride
                                                 const uint8_t* ref, // input parameter, reference samples Ptr
                                                 uint32_t       ref_stride, // input parameter, reference stride
@@ -3655,7 +3655,7 @@ uint32_t svt_av1_compute64x_m_sad_sse4_1_intrin(const uint8_t* src, // input par
     return _mm_cvtsi128_si32(sad);
 }
 
-uint32_t svt_av1_compute128x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
+uint32_t svt_av2_compute128x_m_sad_sse4_1_intrin(const uint8_t* src, // input parameter, source samples Ptr
                                                  uint32_t       src_stride, // input parameter, source stride
                                                  const uint8_t* ref, // input parameter, reference samples Ptr
                                                  uint32_t       ref_stride, // input parameter, reference stride
@@ -3774,34 +3774,34 @@ uint32_t svt_nxm_sad_kernel_helper_sse4_1(const uint8_t* src, uint32_t src_strid
 
     switch (width) {
     case 4:
-        nxm_sad = svt_av1_compute4x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute4x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 8:
-        nxm_sad = svt_av1_compute8x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute8x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 16:
-        nxm_sad = svt_av1_compute16x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute16x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 24:
-        nxm_sad = svt_av1_compute24x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute24x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 32:
-        nxm_sad = svt_av1_compute32x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute32x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 40:
-        nxm_sad = svt_av1_compute40x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute40x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 48:
-        nxm_sad = svt_av1_compute48x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute48x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 56:
-        nxm_sad = svt_av1_compute56x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute56x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 64:
-        nxm_sad = svt_av1_compute64x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute64x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     case 128:
-        nxm_sad = svt_av1_compute128x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
+        nxm_sad = svt_av2_compute128x_m_sad_sse4_1_intrin(src, src_stride, ref, ref_stride, height, width);
         break;
     default:
         nxm_sad = svt_nxm_sad_kernel_helper_c(src, src_stride, ref, ref_stride, height, width);

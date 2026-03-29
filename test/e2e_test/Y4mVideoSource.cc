@@ -25,7 +25,7 @@
 extern "C" {
 #include "app_input_y4m.h"
 }
-using namespace svt_av1_video_source;
+using namespace svt_av2_video_source;
 
 static const uint32_t Y4M_FRAME_HEADER_LEN = 6;
 static const char Y4M_FRAME_HEADER[Y4M_FRAME_HEADER_LEN + 1] = {

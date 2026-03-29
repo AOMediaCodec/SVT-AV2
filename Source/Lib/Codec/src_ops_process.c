@@ -236,7 +236,7 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
 
 #if CONFIG_EXTQUANT // TODO: is hbd the proper function to use?
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    svt_av1_highbd_quantize_fp(coeff,
+    svt_av2_highbd_quantize_fp(coeff,
                                pix_num,
                                p->zbin_qtx,
                                p->round_fp_qtx,
@@ -250,7 +250,7 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
                                scan_order->iscan,
                                0);
 #else
-    svt_av1_quantize_fp(coeff,
+    svt_av2_quantize_fp(coeff,
                         pix_num,
                         p->zbin_qtx,
                         p->round_fp_qtx,
@@ -264,7 +264,7 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
                         scan_order->iscan);
 #endif
 #else
-    svt_av1_quantize_fp(coeff,
+    svt_av2_quantize_fp(coeff,
                         pix_num,
                         p->zbin_qtx,
                         p->round_fp_qtx,
@@ -278,7 +278,7 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
                         scan_order->iscan);
 #endif
 
-    *recon_error = svt_av1_block_error(coeff, dqcoeff, pix_num, sse) >> shift;
+    *recon_error = svt_av2_block_error(coeff, dqcoeff, pix_num, sse) >> shift;
     *recon_error = AOMMAX(*recon_error, 1);
 
     *sse = (*sse) >> shift;
@@ -480,8 +480,8 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     mv_limits.col_min  = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     mv_limits.row_max  = (cm->mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
     mv_limits.col_max  = (cm->mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-    svt_av1_set_mv_search_range(&mv_limits, &ref_mv);
-    svt_av1_set_subpel_mv_search_range(&ms_params->mv_limits, (FullMvLimits*)&mv_limits, &ref_mv);
+    svt_av2_set_mv_search_range(&mv_limits, &ref_mv);
+    svt_av2_set_subpel_mv_search_range(&ms_params->mv_limits, (FullMvLimits*)&mv_limits, &ref_mv);
 
     // Mvcost params
 #if CONFIG_EXTQUANT
@@ -538,7 +538,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     unsigned int pred_sse = 0; // not used
 
     // Assign which subpel search method to use - always use pruned because tested regular and did not give any gain
-    fractional_mv_step_fp* subpel_search_method = svt_av1_find_best_sub_pixel_tree_pruned;
+    fractional_mv_step_fp* subpel_search_method = svt_av2_find_best_sub_pixel_tree_pruned;
     ms_params->pred_variance_th                 = 0;
     ms_params->abs_th_mult                      = 0;
     ms_params->round_dev_th                     = MAX_SIGNED_VALUE;
@@ -771,7 +771,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                                    size << tpl_ctrls->subsample_tx);
 
                             TxCoeffShape pf_shape = pcs->tpl_ctrls.pf_shape;
-                            svt_av1_wht_fwd_txfm(
+                            svt_av2_wht_fwd_txfm(
                                 src_diff, size << tpl_ctrls->subsample_tx, coeff, tx_size, pf_shape, 8, 0);
 
                             intra_cost = svt_aom_satd(coeff, (size * size) >> tpl_ctrls->subsample_tx)
@@ -903,7 +903,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                            subpel_mv ? compensated_blk : ref_pic_ptr->y_buffer + ref_origin_index,
                                            (subpel_mv ? size : ref_pic_ptr->y_stride) << tpl_ctrls->subsample_tx);
                     TxCoeffShape pf_shape = pcs->tpl_ctrls.pf_shape;
-                    svt_av1_wht_fwd_txfm(src_diff, size << tpl_ctrls->subsample_tx, coeff, tx_size, pf_shape, 8, 0);
+                    svt_av2_wht_fwd_txfm(src_diff, size << tpl_ctrls->subsample_tx, coeff, tx_size, pf_shape, 8, 0);
 
                     inter_cost = svt_aom_satd(coeff, (size * size) >> tpl_ctrls->subsample_tx)
                         << tpl_ctrls->subsample_tx;
@@ -983,7 +983,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                            (subpel_mv ? size : ref_pic_ptr->y_stride) << tpl_ctrls->subsample_tx);
                     TxCoeffShape pf_shape = pcs->tpl_ctrls.pf_shape;
 
-                    svt_av1_wht_fwd_txfm(
+                    svt_av2_wht_fwd_txfm(
                         src_diff, size << tpl_ctrls->subsample_tx, best_coeff, tx_size, pf_shape, 8, 0);
                 }
 
@@ -1179,7 +1179,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                dst_buffer,
                                dst_buffer_stride << tpl_ctrls->subsample_tx);
         TxCoeffShape pf_shape = pcs->tpl_ctrls.pf_shape;
-        svt_av1_wht_fwd_txfm(src_diff, size << tpl_ctrls->subsample_tx, coeff, tx_size, pf_shape, 8, 0);
+        svt_av2_wht_fwd_txfm(src_diff, size << tpl_ctrls->subsample_tx, coeff, tx_size, pf_shape, 8, 0);
 
         uint16_t eob = 0;
 
@@ -1389,12 +1389,12 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
             {0.35, 0.6, 0.8, 0.9, 0.95, 1.0} //6L
         };
         double q_val;
-        q_val = svt_av1_convert_qindex_to_q(qIndex, 8);
+        q_val = svt_av2_convert_qindex_to_q(qIndex, 8);
         int32_t delta_qindex;
         if (pcs->tpl_data.tpl_slice_type == I_SLICE) {
-            delta_qindex = svt_av1_compute_qdelta(q_val, q_val * 0.25, 8);
+            delta_qindex = svt_av2_compute_qdelta(q_val, q_val * 0.25, 8);
         } else {
-            delta_qindex = svt_av1_compute_qdelta(
+            delta_qindex = svt_av2_compute_qdelta(
                 q_val, q_val * delta_rate_new[pcs->hierarchical_levels][pcs->tpl_data.tpl_temporal_layer_index], 8);
         }
         qIndex = (qIndex + delta_qindex);

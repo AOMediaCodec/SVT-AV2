@@ -124,12 +124,12 @@ static inline uint8x8_t convolve8_8_x(const int16x8_t s0, const int16x8_t s1, co
     return vqrshrun_n_s16(sum, FILTER_BITS - 1);
 }
 
-void svt_av1_convolve_x_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_x_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                 int32_t h, const InterpFilterParams* filter_params_x,
                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                 const int32_t subpel_y_qn, ConvolveParams* conv_params) {
     if (w == 2 || h == 2) {
-        svt_av1_convolve_x_sr_c(src,
+        svt_av2_convolve_x_sr_c(src,
                                 src_stride,
                                 dst,
                                 dst_stride,
@@ -678,12 +678,12 @@ static inline void convolve_y_sr_8tap_neon(const uint8_t* src_ptr, int src_strid
     }
 }
 
-void svt_av1_convolve_y_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_y_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                 int32_t h, const InterpFilterParams* filter_params_x,
                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                 const int32_t subpel_y_qn, ConvolveParams* conv_params) {
     if (w == 2 || h == 2) {
-        svt_av1_convolve_y_sr_c(src,
+        svt_av2_convolve_y_sr_c(src,
                                 src_stride,
                                 dst,
                                 dst_stride,
@@ -968,12 +968,12 @@ static inline void convolve_2d_sr_horiz_8tap_neon(const uint8_t* src, int src_st
     } while (--height != 0);
 }
 
-void svt_av1_convolve_2d_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
+void svt_av2_convolve_2d_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
                                  int32_t h, const InterpFilterParams* filter_params_x,
                                  const InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                  const int32_t subpel_y_qn, ConvolveParams* conv_params) {
     if (w == 2 || h == 2) {
-        svt_av1_convolve_2d_sr_c(src,
+        svt_av2_convolve_2d_sr_c(src,
                                  src_stride,
                                  dst,
                                  dst_stride,
@@ -1023,7 +1023,7 @@ void svt_av1_convolve_2d_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t
     }
 }
 
-void svt_av1_convolve_2d_copy_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
+void svt_av2_convolve_2d_copy_sr_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
                                       int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
                                       const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                       const int32_t subpel_y_q4, ConvolveParams* conv_params) {

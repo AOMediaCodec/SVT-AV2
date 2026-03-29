@@ -207,7 +207,7 @@ static inline void diffwtd_mask_highbd_neon(uint8_t* mask, bool inverse, const u
     }
 }
 
-void svt_av1_build_compound_diffwtd_mask_highbd_neon(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
+void svt_av2_build_compound_diffwtd_mask_highbd_neon(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
                                                      int src0_stride, const uint8_t* src1, int src1_stride, int h,
                                                      int w, int bd) {
     assert(h % 4 == 0);

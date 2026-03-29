@@ -193,7 +193,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
                     const uint32_t sb_origin_y = (y_sb_index + tile_sb_start_y) << sb_size_log2;
                     if (x_sb_index == 0 && y_sb_index == 0) {
-                        svt_av1_reset_loop_restoration(context_ptr);
+                        svt_av2_reset_loop_restoration(context_ptr);
                         context_ptr->tok = pcs->tile_tok[tile_row][tile_col];
                     }
 

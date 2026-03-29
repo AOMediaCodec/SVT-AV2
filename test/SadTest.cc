@@ -46,7 +46,7 @@
 
 #include "mcomp.h"
 
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 
 namespace {
 /**
@@ -562,7 +562,7 @@ class sad_LoopTest : public ::testing::WithParamInterface<sad_LoopTestParam>,
 
         Ebsad_LoopKernelNxMType func_c_ = svt_sad_loop_kernel_c;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (uint64_t i = 0; i < num_loop; i++) {
             func_c_(src_aligned_,
                     src_stride_,
@@ -578,13 +578,13 @@ class sad_LoopTest : public ::testing::WithParamInterface<sad_LoopTestParam>,
                     search_area_width_,
                     search_area_height_);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
         for (uint64_t i = 0; i < num_loop; i++) {
             test_func_(src_aligned_,
                        src_stride_,
@@ -600,7 +600,7 @@ class sad_LoopTest : public ::testing::WithParamInterface<sad_LoopTestParam>,
                        search_area_width_,
                        search_area_height_);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         EXPECT_EQ(best_sad0, best_sad1)
             << "compare best_sad error"
@@ -618,7 +618,7 @@ class sad_LoopTest : public ::testing::WithParamInterface<sad_LoopTestParam>,
             << "search area [" << search_area_width_ << " x "
             << search_area_height_ << "]";
 
-        time_o = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -1512,30 +1512,30 @@ class SADTestSubSample16bit
         for (uint32_t area_width = 4; area_width <= 128; area_width += 4) {
             const uint32_t area_height = area_width;
             const int num_loops = 1000000000 / (area_width * area_height);
-            svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+            svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
             for (int i = 0; i < num_loops; ++i) {
                 sad_ref = svt_aom_sad_16b_kernel_c(
                     src_, src_stride_, ref_, ref_stride_, height, width);
             }
 
-            svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+            svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
             for (int i = 0; i < num_loops; ++i) {
                 sad_test = test_func_(
                     src_, src_stride_, ref_, ref_stride_, height, width);
             }
-            svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+            svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
             EXPECT_EQ(sad_ref, sad_test) << area_width << "x" << area_height;
 
             time_c =
-                svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                         start_time_useconds,
                                                         middle_time_seconds,
                                                         middle_time_useconds);
             time_o =
-                svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                         middle_time_useconds,
                                                         finish_time_seconds,
                                                         finish_time_useconds);
@@ -1757,7 +1757,7 @@ class PmeSadLoopTest
         int16_t best_mvx1 = 0;
         int16_t best_mvy1 = 0;
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func_c_(&mv_cost_params,
@@ -1779,7 +1779,7 @@ class PmeSadLoopTest
                     mvy);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             test_func_(&mv_cost_params,
@@ -1801,7 +1801,7 @@ class PmeSadLoopTest
                        mvy);
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         EXPECT_EQ(best_sad0, best_sad1)
             << "compare best_sad error"
@@ -1819,11 +1819,11 @@ class PmeSadLoopTest
             << "search area [" << search_area_width_ << " x "
             << search_area_height_ << "]";
 
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);

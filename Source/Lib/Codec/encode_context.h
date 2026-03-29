@@ -15,7 +15,7 @@
 #include <stdio.h>
 
 #include "definitions.h"
-#include "EbSvtAv1Enc.h"
+#include "EbSvtAv2Enc.h"
 #include "pd_reorder_queue.h"
 #include "pd_queue.h"
 #include "pic_manager_queue.h"
@@ -167,7 +167,7 @@ typedef struct EncodeContext {
     // Number of stats buffers required for look ahead
     int               num_lap_buffers;
     STATS_BUFFER_CTX  stats_buf_context;
-    SvtAv1FixedBuf    rc_stats_buffer; // replaced oxcf->two_pass_cfg.stats_in in aom
+    SvtAv2FixedBuf    rc_stats_buffer; // replaced oxcf->two_pass_cfg.stats_in in aom
     FirstPassStatsOut stats_out;
     RecodeLoopType    recode_loop;
     // This feature controls the tolerence vs target used in deciding whether to
@@ -182,7 +182,7 @@ typedef struct EncodeContext {
     EbRefFrameScale resize_evt;
     //Superblock end index for cycling refresh through the frame.
     uint32_t         cr_sb_end;
-    SvtAv1RoiMapEvt* roi_map_evt;
+    SvtAv2RoiMapEvt* roi_map_evt;
     Quants           quants_bd; // follows input bit depth
     Dequants         deq_bd; // follows input bit depth
     Quants           quants_8bit; // 8bit

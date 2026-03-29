@@ -12,7 +12,7 @@ dataset:
   tmp_dir: "{out_dir}/tmp/{tag}"
 
 codecs:
-  allowed_codecs: ["jpegli", "jpegli_progressive", "libaom", "svtav1", "svtav1_rtc", "libavif_aom", "libavif_svt"]
+  allowed_codecs: ["jpegli", "jpegli_progressive", "libaom", "svtav2", "svtav2_rtc", "libavif_aom", "libavif_svt"]
 
 metrics:
   allowed_metrics: ["vmaf", "ssimulacra2", "ms_ssim", "ssim", "psnr"]
@@ -57,7 +57,7 @@ binaries:
     jpegli_enc: "{root_dir}/bin/linux_x64/cjpegli"
     jpegxl_enc: "{root_dir}/bin/linux_x64/cjxl"
     libaom_enc: "{root_dir}/bin/linux_x64/aomenc"
-    svtav1_enc: "{root_dir}/bin/linux_x64/SvtAv1EncApp"
+    svtav2_enc: "{root_dir}/bin/linux_x64/SvtAv2EncApp"
     libavif_enc: "{root_dir}/bin/linux_x64/avifenc"
     av2_enc: ""
     # decoder binaries
@@ -78,7 +78,7 @@ binaries:
     jpegli_enc: "{root_dir}/bin/mac_arm64/cjpegli"
     jpegxl_enc: "{root_dir}/bin/mac_arm64/cjxl"
     libaom_enc: "{root_dir}/bin/mac_arm64/aomenc"
-    svtav1_enc: "{root_dir}/bin/mac_arm64/SvtAv1EncApp"
+    svtav2_enc: "{root_dir}/bin/mac_arm64/SvtAv2EncApp"
     libavif_enc: "{root_dir}/bin/mac_arm64/avifenc"
     av2_enc: ""
     # decoder binaries
@@ -128,12 +128,12 @@ common_settings:
       speed_values: [5, 8]
       input_extension: "y4m"
       passes: 0
-    svtav1:
+    svtav2:
       qp_values: [5, 15, 23, 31, 39, 47]  # these are qps covering entire range of jpeg 50..90
       speed_values: [5, 8]
       input_extension: "y4m"
       passes: 0
-    svtav1_rtc:
+    svtav2_rtc:
       qp_values: [5, 15, 23, 31, 39, 47]  # these are qps covering entire range of jpeg 50..90
       speed_values: [5, 8]
       input_extension: "y4m"
@@ -178,12 +178,12 @@ encoder_settings:
       encoder: "libaom_enc"
       command: "{binary_dir} -v --ivf --cpu-used={speed} --end-usage=q --cq-level={q} --passes=1 --input-bit-depth=8 --bit-depth=8 --fps=30/1 --threads={nthreads} --usage=2 --tune=ssim --limit=1 --lag-in-frames=0 --disable-kf --kf-min-dist=0 --kf-max-dist=0 --enable-keyframe-filtering=0 --deltaq-mode=0 --enable-tpl-model=0 -o {output_path} {input_path}"
       nthreads: [1]
-    svtav1:
-      encoder: "svtav1_enc"
+    svtav2:
+      encoder: "svtav2_enc"
       command: "{binary_dir} --frames 1 --avif 1 --rc 0 --rtc 0 --qp {q} --preset {speed} -i {input_path} -b {output_path} --lp {nthreads}"
       nthreads: [1]
-    svtav1_rtc:
-      encoder: "svtav1_enc"
+    svtav2_rtc:
+      encoder: "svtav2_enc"
       command: "{binary_dir} --frames 1 --avif 1 --rc 0 --rtc 1 --qp {q} --preset {speed} -i {input_path} -b {output_path} --lp {nthreads}"
       nthreads: [1]
     libavif_aom:
@@ -216,11 +216,11 @@ decoder_settings:
       decoder: "dav1d"
       command: "{binary_dir} -i {input_path} -o {output_path} --threads {nthreads}"
       nthreads: [1]
-    svtav1:
+    svtav2:
       decoder: "dav1d"
       command: "{binary_dir} -i {input_path} -o {output_path} --threads {nthreads}"
       nthreads: [1]
-    svtav1_rtc:
+    svtav2_rtc:
       decoder: "dav1d"
       command: "{binary_dir} -i {input_path} -o {output_path} --threads {nthreads}"
       nthreads: [1]

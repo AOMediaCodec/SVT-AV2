@@ -34,7 +34,7 @@
 namespace {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 using std::make_tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 /** setup_test_env is implemented in test/TestEnv.c */
 extern "C" void setup_test_env();

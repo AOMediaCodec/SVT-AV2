@@ -249,7 +249,7 @@ class AddFilmGrainTest : public ::testing::Test {
 TEST_F(AddFilmGrainTest, MatchTest) {
     for (int i = 0; i < 3; ++i) {
         init_data();
-        svt_av1_add_film_grain_run(film_grain_test_vectors + i,
+        svt_av2_add_film_grain_run(film_grain_test_vectors + i,
                                    luma_,
                                    cb_,
                                    cr_,

@@ -63,7 +63,7 @@
  * - random pattern
  *
  */
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 const int deterministic_seeds = 0xa42b;
 class BitstreamWriterTest : public ::testing::Test {
@@ -236,7 +236,7 @@ TEST(Entropy_BitstreamWriter, write_symbol_no_update) {
     const int base_qindex = 20;
     FRAME_CONTEXT fc;
     memset(&fc, 0, sizeof(fc));
-    svt_av1_default_coef_probs(&fc, base_qindex);
+    svt_av2_default_coef_probs(&fc, base_qindex);
 
     // write random bit sequences and expect read out
     // the same random sequences.
@@ -282,7 +282,7 @@ TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
     FRAME_CONTEXT fc;
     memset(&fc, 0, sizeof(fc));
 
-    svt_av1_default_coef_probs(&fc, base_qindex);
+    svt_av2_default_coef_probs(&fc, base_qindex);
 
     // write random bit sequences and expect read out
     // the same random sequences.
@@ -304,7 +304,7 @@ TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
     memset(&br, 0, sizeof(br));
     aom_reader_init(&br, stream_buffer, bw.pos);
     br.allow_update_cdf = 1;
-    svt_av1_default_coef_probs(&fc, base_qindex);  // reset cdf
+    svt_av2_default_coef_probs(&fc, base_qindex);  // reset cdf
     for (int i = 0; i < 500; i++) {
         ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0], 2, nullptr),
                   rnd(gen));

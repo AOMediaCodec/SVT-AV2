@@ -100,8 +100,8 @@ typedef struct {
 
 /*!\cond */
 
-void svt_av1_twopass_zero_stats(FIRSTPASS_STATS* section);
-void svt_av1_accumulate_stats(FIRSTPASS_STATS* section, const FIRSTPASS_STATS* frame);
+void svt_av2_twopass_zero_stats(FIRSTPASS_STATS* section);
+void svt_av2_accumulate_stats(FIRSTPASS_STATS* section, const FIRSTPASS_STATS* frame);
 /*!\endcond */
 
 #ifdef __cplusplus

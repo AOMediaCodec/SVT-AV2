@@ -21,7 +21,7 @@
 
 #define MAX_STRIDE 256
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 /** setup_test_env is implemented in test/TestEnv.c */
 extern "C" void setup_test_env();
@@ -285,7 +285,7 @@ class TemporalFilterTestPlanewiseMedium
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
 
-                svt_av1_apply_temporal_filter_planewise_medium_c(
+                svt_av2_apply_temporal_filter_planewise_medium_c(
                     me_ctx,
                     src_ptr[PLANE_Y],
                     stride[PLANE_Y],
@@ -351,7 +351,7 @@ class TemporalFilterTestPlanewiseMedium
             uint64_t test_timer_seconds, test_timer_useconds;
             double ref_time, tst_time;
 
-            svt_av1_get_time(&ref_timer_seconds, &ref_timer_useconds);
+            svt_av2_get_time(&ref_timer_seconds, &ref_timer_useconds);
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
                     me_ctx = &context1;
@@ -367,7 +367,7 @@ class TemporalFilterTestPlanewiseMedium
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_temporal_filter_planewise_medium_c(
+                svt_av2_apply_temporal_filter_planewise_medium_c(
                     me_ctx,
                     src_ptr[PLANE_Y],
                     stride[PLANE_Y],
@@ -390,7 +390,7 @@ class TemporalFilterTestPlanewiseMedium
                     accum_ref_ptr[PLANE_V],
                     count_ref_ptr[PLANE_V]);
             }
-            svt_av1_get_time(&middle_timer_seconds, &middle_timer_useconds);
+            svt_av2_get_time(&middle_timer_seconds, &middle_timer_useconds);
 
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
@@ -429,16 +429,16 @@ class TemporalFilterTestPlanewiseMedium
                           accum_tst_ptr[PLANE_V],
                           count_tst_ptr[PLANE_V]);
             }
-            svt_av1_get_time(&test_timer_seconds, &test_timer_useconds);
+            svt_av2_get_time(&test_timer_seconds, &test_timer_useconds);
 
             ref_time =
-                svt_av1_compute_overall_elapsed_time_ms(ref_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(ref_timer_seconds,
                                                         ref_timer_useconds,
                                                         middle_timer_seconds,
                                                         middle_timer_useconds);
 
             tst_time =
-                svt_av1_compute_overall_elapsed_time_ms(middle_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_timer_seconds,
                                                         middle_timer_useconds,
                                                         test_timer_seconds,
                                                         test_timer_useconds);
@@ -467,11 +467,11 @@ TEST_P(TemporalFilterTestPlanewiseMedium, DISABLED_Speed) {
 
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, TemporalFilterTestPlanewiseMedium,
-    ::testing::Values(svt_av1_apply_temporal_filter_planewise_medium_sse4_1));
+    ::testing::Values(svt_av2_apply_temporal_filter_planewise_medium_sse4_1));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, TemporalFilterTestPlanewiseMedium,
-    ::testing::Values(svt_av1_apply_temporal_filter_planewise_medium_avx2));
+    ::testing::Values(svt_av2_apply_temporal_filter_planewise_medium_avx2));
 
 #endif  // ARCH_X86_64
 
@@ -479,7 +479,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     NEON, TemporalFilterTestPlanewiseMedium,
-    ::testing::Values(svt_av1_apply_temporal_filter_planewise_medium_neon));
+    ::testing::Values(svt_av2_apply_temporal_filter_planewise_medium_neon));
 
 #endif  // ARCH_AARCH64
 
@@ -514,7 +514,7 @@ class TemporalFilterZZTestPlanewiseMedium
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
 
-                svt_av1_apply_zz_based_temporal_filter_planewise_medium_c(
+                svt_av2_apply_zz_based_temporal_filter_planewise_medium_c(
                     me_ctx,
                     pred_ptr[PLANE_Y],
                     stride_pred[PLANE_Y],
@@ -570,7 +570,7 @@ class TemporalFilterZZTestPlanewiseMedium
             uint64_t test_timer_seconds, test_timer_useconds;
             double ref_time, tst_time;
 
-            svt_av1_get_time(&ref_timer_seconds, &ref_timer_useconds);
+            svt_av2_get_time(&ref_timer_seconds, &ref_timer_useconds);
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
                     me_ctx = &context1;
@@ -586,7 +586,7 @@ class TemporalFilterZZTestPlanewiseMedium
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_zz_based_temporal_filter_planewise_medium_c(
+                svt_av2_apply_zz_based_temporal_filter_planewise_medium_c(
                     me_ctx,
                     pred_ptr[PLANE_Y],
                     stride_pred[PLANE_Y],
@@ -604,7 +604,7 @@ class TemporalFilterZZTestPlanewiseMedium
                     accum_ref_ptr[PLANE_V],
                     count_ref_ptr[PLANE_V]);
             }
-            svt_av1_get_time(&middle_timer_seconds, &middle_timer_useconds);
+            svt_av2_get_time(&middle_timer_seconds, &middle_timer_useconds);
 
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
@@ -638,16 +638,16 @@ class TemporalFilterZZTestPlanewiseMedium
                           accum_tst_ptr[PLANE_V],
                           count_tst_ptr[PLANE_V]);
             }
-            svt_av1_get_time(&test_timer_seconds, &test_timer_useconds);
+            svt_av2_get_time(&test_timer_seconds, &test_timer_useconds);
 
             ref_time =
-                svt_av1_compute_overall_elapsed_time_ms(ref_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(ref_timer_seconds,
                                                         ref_timer_useconds,
                                                         middle_timer_seconds,
                                                         middle_timer_useconds);
 
             tst_time =
-                svt_av1_compute_overall_elapsed_time_ms(middle_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_timer_seconds,
                                                         middle_timer_useconds,
                                                         test_timer_seconds,
                                                         test_timer_useconds);
@@ -677,12 +677,12 @@ TEST_P(TemporalFilterZZTestPlanewiseMedium, DISABLED_Speed) {
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, TemporalFilterZZTestPlanewiseMedium,
     ::testing::Values(
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_sse4_1));
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_sse4_1));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, TemporalFilterZZTestPlanewiseMedium,
     ::testing::Values(
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_avx2));
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_avx2));
 
 #endif  // ARCH_X86_64
 
@@ -691,7 +691,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     NEON, TemporalFilterZZTestPlanewiseMedium,
     ::testing::Values(
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_neon));
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_neon));
 
 #endif  // ARCH_AARCH64
 
@@ -870,7 +870,7 @@ class TemporalFilterTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     src_ptr[PLANE_Y],
                     stride[PLANE_Y],
@@ -941,7 +941,7 @@ class TemporalFilterTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     src_ptr[PLANE_Y],
                     stride[PLANE_Y],
@@ -1010,7 +1010,7 @@ class TemporalFilterTestPlanewiseMediumHbd
             double ref_time, tst_time;
 
             encoder_bit_depth = 10;
-            svt_av1_get_time(&ref_timer_seconds, &ref_timer_useconds);
+            svt_av2_get_time(&ref_timer_seconds, &ref_timer_useconds);
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
                     me_ctx = &context1;
@@ -1026,7 +1026,7 @@ class TemporalFilterTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     src_ptr[PLANE_Y],
                     stride[PLANE_Y],
@@ -1050,7 +1050,7 @@ class TemporalFilterTestPlanewiseMediumHbd
                     count_ref_ptr[PLANE_V],
                     encoder_bit_depth);
             }
-            svt_av1_get_time(&middle_timer_seconds, &middle_timer_useconds);
+            svt_av2_get_time(&middle_timer_seconds, &middle_timer_useconds);
 
             for (int j = 0; j < run_times; j++) {
                 tst_func_(me_ctx,
@@ -1076,16 +1076,16 @@ class TemporalFilterTestPlanewiseMediumHbd
                           count_tst_ptr[PLANE_V],
                           encoder_bit_depth);
             }
-            svt_av1_get_time(&test_timer_seconds, &test_timer_useconds);
+            svt_av2_get_time(&test_timer_seconds, &test_timer_useconds);
 
             ref_time =
-                svt_av1_compute_overall_elapsed_time_ms(ref_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(ref_timer_seconds,
                                                         ref_timer_useconds,
                                                         middle_timer_seconds,
                                                         middle_timer_useconds);
 
             tst_time =
-                svt_av1_compute_overall_elapsed_time_ms(middle_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_timer_seconds,
                                                         middle_timer_useconds,
                                                         test_timer_seconds,
                                                         test_timer_useconds);
@@ -1101,7 +1101,7 @@ class TemporalFilterTestPlanewiseMediumHbd
                 encoder_bit_depth);
 
             encoder_bit_depth = 12;
-            svt_av1_get_time(&ref_timer_seconds, &ref_timer_useconds);
+            svt_av2_get_time(&ref_timer_seconds, &ref_timer_useconds);
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
                     me_ctx = &context1;
@@ -1117,7 +1117,7 @@ class TemporalFilterTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     src_ptr[PLANE_Y],
                     stride[PLANE_Y],
@@ -1141,7 +1141,7 @@ class TemporalFilterTestPlanewiseMediumHbd
                     count_ref_ptr[PLANE_V],
                     encoder_bit_depth);
             }
-            svt_av1_get_time(&middle_timer_seconds, &middle_timer_useconds);
+            svt_av2_get_time(&middle_timer_seconds, &middle_timer_useconds);
 
             for (int j = 0; j < run_times; j++) {
                 tst_func_(me_ctx,
@@ -1167,16 +1167,16 @@ class TemporalFilterTestPlanewiseMediumHbd
                           count_tst_ptr[PLANE_V],
                           encoder_bit_depth);
             }
-            svt_av1_get_time(&test_timer_seconds, &test_timer_useconds);
+            svt_av2_get_time(&test_timer_seconds, &test_timer_useconds);
 
             ref_time =
-                svt_av1_compute_overall_elapsed_time_ms(ref_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(ref_timer_seconds,
                                                         ref_timer_useconds,
                                                         middle_timer_seconds,
                                                         middle_timer_useconds);
 
             tst_time =
-                svt_av1_compute_overall_elapsed_time_ms(middle_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_timer_seconds,
                                                         middle_timer_useconds,
                                                         test_timer_seconds,
                                                         test_timer_useconds);
@@ -1207,11 +1207,11 @@ TEST_P(TemporalFilterTestPlanewiseMediumHbd, DISABLED_Speed) {
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, TemporalFilterTestPlanewiseMediumHbd,
     ::testing::Values(
-        svt_av1_apply_temporal_filter_planewise_medium_hbd_sse4_1));
+        svt_av2_apply_temporal_filter_planewise_medium_hbd_sse4_1));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, TemporalFilterTestPlanewiseMediumHbd,
-    ::testing::Values(svt_av1_apply_temporal_filter_planewise_medium_hbd_avx2));
+    ::testing::Values(svt_av2_apply_temporal_filter_planewise_medium_hbd_avx2));
 
 #endif  // ARCH_X86_64
 
@@ -1219,7 +1219,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     NEON, TemporalFilterTestPlanewiseMediumHbd,
-    ::testing::Values(svt_av1_apply_temporal_filter_planewise_medium_hbd_neon));
+    ::testing::Values(svt_av2_apply_temporal_filter_planewise_medium_hbd_neon));
 
 #endif  // ARCH_AARCH64
 
@@ -1255,7 +1255,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     pred_ptr[PLANE_Y],
                     stride_pred[PLANE_Y],
@@ -1316,7 +1316,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     pred_ptr[PLANE_Y],
                     stride_pred[PLANE_Y],
@@ -1375,7 +1375,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
             double ref_time, tst_time;
 
             encoder_bit_depth = 10;
-            svt_av1_get_time(&ref_timer_seconds, &ref_timer_useconds);
+            svt_av2_get_time(&ref_timer_seconds, &ref_timer_useconds);
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
                     me_ctx = &context1;
@@ -1391,7 +1391,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     pred_ptr[PLANE_Y],
                     stride_pred[PLANE_Y],
@@ -1410,7 +1410,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                     count_ref_ptr[PLANE_V],
                     encoder_bit_depth);
             }
-            svt_av1_get_time(&middle_timer_seconds, &middle_timer_useconds);
+            svt_av2_get_time(&middle_timer_seconds, &middle_timer_useconds);
 
             for (int j = 0; j < run_times; j++) {
                 tst_func_(me_ctx,
@@ -1431,16 +1431,16 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                           count_tst_ptr[PLANE_V],
                           encoder_bit_depth);
             }
-            svt_av1_get_time(&test_timer_seconds, &test_timer_useconds);
+            svt_av2_get_time(&test_timer_seconds, &test_timer_useconds);
 
             ref_time =
-                svt_av1_compute_overall_elapsed_time_ms(ref_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(ref_timer_seconds,
                                                         ref_timer_useconds,
                                                         middle_timer_seconds,
                                                         middle_timer_useconds);
 
             tst_time =
-                svt_av1_compute_overall_elapsed_time_ms(middle_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_timer_seconds,
                                                         middle_timer_useconds,
                                                         test_timer_seconds,
                                                         test_timer_useconds);
@@ -1456,7 +1456,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                 encoder_bit_depth);
 
             encoder_bit_depth = 12;
-            svt_av1_get_time(&ref_timer_seconds, &ref_timer_useconds);
+            svt_av2_get_time(&ref_timer_seconds, &ref_timer_useconds);
             for (int j = 0; j < run_times; j++) {
                 if (j % 2 == 0) {
                     me_ctx = &context1;
@@ -1472,7 +1472,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                 me_ctx->tf_decay_factor[PLANE_Y] = tf_decay_factor[PLANE_Y];
                 me_ctx->tf_decay_factor[PLANE_U] = tf_decay_factor[PLANE_U];
                 me_ctx->tf_decay_factor[PLANE_V] = tf_decay_factor[PLANE_V];
-                svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
+                svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c(
                     me_ctx,
                     pred_ptr[PLANE_Y],
                     stride_pred[PLANE_Y],
@@ -1491,7 +1491,7 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                     count_ref_ptr[PLANE_V],
                     encoder_bit_depth);
             }
-            svt_av1_get_time(&middle_timer_seconds, &middle_timer_useconds);
+            svt_av2_get_time(&middle_timer_seconds, &middle_timer_useconds);
 
             for (int j = 0; j < run_times; j++) {
                 tst_func_(me_ctx,
@@ -1512,16 +1512,16 @@ class TemporalFilterZZTestPlanewiseMediumHbd
                           count_tst_ptr[PLANE_V],
                           encoder_bit_depth);
             }
-            svt_av1_get_time(&test_timer_seconds, &test_timer_useconds);
+            svt_av2_get_time(&test_timer_seconds, &test_timer_useconds);
 
             ref_time =
-                svt_av1_compute_overall_elapsed_time_ms(ref_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(ref_timer_seconds,
                                                         ref_timer_useconds,
                                                         middle_timer_seconds,
                                                         middle_timer_useconds);
 
             tst_time =
-                svt_av1_compute_overall_elapsed_time_ms(middle_timer_seconds,
+                svt_av2_compute_overall_elapsed_time_ms(middle_timer_seconds,
                                                         middle_timer_useconds,
                                                         test_timer_seconds,
                                                         test_timer_useconds);
@@ -1552,12 +1552,12 @@ TEST_P(TemporalFilterZZTestPlanewiseMediumHbd, DISABLED_Speed) {
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, TemporalFilterZZTestPlanewiseMediumHbd,
     ::testing::Values(
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_sse4_1));
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_sse4_1));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, TemporalFilterZZTestPlanewiseMediumHbd,
     ::testing::Values(
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_avx2));
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_avx2));
 
 #endif  // ARCH_X86_64
 
@@ -1566,7 +1566,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     NEON, TemporalFilterZZTestPlanewiseMediumHbd,
     ::testing::Values(
-        svt_av1_apply_zz_based_temporal_filter_planewise_medium_hbd_neon));
+        svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_neon));
 
 #endif  // ARCH_AARCH64
 

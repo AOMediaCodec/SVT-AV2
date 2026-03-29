@@ -88,7 +88,7 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
                                                           BlkStruct* blk_ptr, const BlockSize bsize, const int org_x,
                                                           const int org_y) {
     SequenceControlSet*    scs                 = pcs->ppcs->scs;
-    const SvtAv1RoiMapEvt* roi_map             = pcs->ppcs->roi_map_evt;
+    const SvtAv2RoiMapEvt* roi_map             = pcs->ppcs->roi_map_evt;
     SegmentationParams*    segmentation_params = &pcs->ppcs->frm_hdr.segmentation_params;
     const int              stride_b64          = (scs->max_input_luma_width + 63) / 64;
     uint8_t                segment_id;
@@ -118,7 +118,7 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
     for (int i = segment_id; i >= 0; i--) {
         int32_t q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx +
             segmentation_params->feature_data[i][SEG_LVL_ALT_Q];
-        // Avoid lossless since SVT-AV1 doesn't support it.
+        // Avoid lossless since SVT-AV2 doesn't support it.
         if (q_index > 0) {
             blk_ptr->segment_id = i;
             break;
@@ -143,7 +143,7 @@ void svt_aom_apply_segmentation_based_quantization(PictureControlSet* pcs, Super
         if (variance <= segmentation_params->variance_bin_edge[i]) {
             int32_t q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx +
                 segmentation_params->feature_data[i][SEG_LVL_ALT_Q];
-            // Avoid lossless since SVT-AV1 doesn't support it.
+            // Avoid lossless since SVT-AV2 doesn't support it.
             // Spec: Uncompressed header syntax and get_qindex(1, segmentID). And spec 5.11.34. Residual syntax. force TX_4X4 when lossless.
             if (q_index > 0) {
                 blk_ptr->segment_id = i;
@@ -155,7 +155,7 @@ void svt_aom_apply_segmentation_based_quantization(PictureControlSet* pcs, Super
 
 static void roi_map_setup_segmentation(PictureControlSet* pcs, SequenceControlSet* scs) {
     UNUSED(scs);
-    SvtAv1RoiMapEvt*    roi_map                       = pcs->ppcs->roi_map_evt;
+    SvtAv2RoiMapEvt*    roi_map                       = pcs->ppcs->roi_map_evt;
     SegmentationParams* segmentation_params           = &pcs->ppcs->frm_hdr.segmentation_params;
     segmentation_params->segmentation_enabled         = true;
     segmentation_params->segmentation_update_data     = true;
@@ -178,7 +178,7 @@ static void roi_map_setup_segmentation(PictureControlSet* pcs, SequenceControlSe
 #else
     uint8_t qindex = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
 #endif
-    svt_av1_pick_filter_level_by_q(pcs, qindex, filter_level);
+    svt_av2_pick_filter_level_by_q(pcs, qindex, filter_level);
     for (int i = 0; i <= roi_map->max_seg_id; i++) {
 #if CONFIG_EXTQUANT
         uint16_t qindex_seg = CLIP3(0, MAXQ, qindex + segmentation_params->feature_data[i][SEG_LVL_ALT_Q]);
@@ -186,7 +186,7 @@ static void roi_map_setup_segmentation(PictureControlSet* pcs, SequenceControlSe
         uint8_t qindex_seg = CLIP3(0, 255, qindex + segmentation_params->feature_data[i][SEG_LVL_ALT_Q]);
 #endif
         int32_t filter_level_seg[4];
-        svt_av1_pick_filter_level_by_q(pcs, qindex_seg, filter_level_seg);
+        svt_av2_pick_filter_level_by_q(pcs, qindex_seg, filter_level_seg);
         if (segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_Y_V]) {
             segmentation_params->feature_data[i][SEG_LVL_ALT_LF_Y_V] = filter_level_seg[0] - filter_level[0];
         }

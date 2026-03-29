@@ -219,7 +219,7 @@ static void vfilter8(const int16_t* src, int src_stride, uint8_t* dst, int dst_s
     }
 }
 
-void svt_av1_convolve_2d_scale_sse4_1(const uint8_t* src, int src_stride, uint8_t* dst8, int dst8_stride, int w, int h,
+void svt_av2_convolve_2d_scale_sse4_1(const uint8_t* src, int src_stride, uint8_t* dst8, int dst8_stride, int w, int h,
                                       const InterpFilterParams* filter_params_x,
                                       const InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                       const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
@@ -447,7 +447,7 @@ static void highbd_vfilter8(const int16_t* src, int src_stride, uint16_t* dst, i
     }
 }
 
-void svt_av1_highbd_convolve_2d_scale_sse4_1(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
+void svt_av2_highbd_convolve_2d_scale_sse4_1(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
                                              int h, const InterpFilterParams* filter_params_x,
                                              const InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                              const int x_step_qn, const int subpel_y_qn, const int y_step_qn,

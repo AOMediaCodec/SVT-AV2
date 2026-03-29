@@ -148,7 +148,7 @@ static EbErrorType copy_recon_enc(SequenceControlSet* scs, EbPictureBufferDesc* 
     return EB_ErrorNone;
 }
 
-static void svt_av1_superres_upscale_frame(struct Av1Common* cm, PictureControlSet* pcs, SequenceControlSet* scs) {
+static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlSet* pcs, SequenceControlSet* scs) {
     // Set these parameters for testing since they are not correctly populated yet
     EbPictureBufferDesc* recon_ptr;
 
@@ -189,7 +189,7 @@ static void svt_av1_superres_upscale_frame(struct Av1Common* cm, PictureControlS
         dst_buf    = dst->buffer[plane];
         dst_stride = dst->stride[plane];
 
-        svt_av1_upscale_normative_rows(cm,
+        svt_av2_upscale_normative_rows(cm,
                                        (const uint8_t*)src_buf,
                                        src_stride,
                                        dst_buf,
@@ -588,7 +588,7 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                     // Do application iff there are non-zero filters
                     if (frm_hdr->cdef_params.cdef_y_strength[0] != 0 || frm_hdr->cdef_params.cdef_uv_strength[0] != 0 ||
                         pcs->ppcs->nb_cdef_strengths != 1) {
-                        svt_av1_cdef_frame(scs, pcs);
+                        svt_av2_cdef_frame(scs, pcs);
                     }
                 }
             } else {
@@ -606,7 +606,7 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
             //restoration prep
             bool is_lr = ppcs->enable_restoration && frm_hdr->allow_intrabc == 0;
             if (is_lr) {
-                svt_av1_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 1);
+                svt_av2_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 1);
                 if (is_16bit) {
                     set_unscaled_input_16bit(pcs);
                 }
@@ -614,7 +614,7 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
 
             // ------- start: Normative upscaling - super-resolution tool
             if (frm_hdr->allow_intrabc == 0 && pcs->ppcs->frame_superres_enabled) {
-                svt_av1_superres_upscale_frame(cm, pcs, scs);
+                svt_av2_superres_upscale_frame(cm, pcs, scs);
             }
             if (scs->static_config.resize_mode != RESIZE_NONE) {
                 EbPictureBufferDesc* recon = NULL;

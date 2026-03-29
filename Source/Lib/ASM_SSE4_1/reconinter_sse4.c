@@ -20,7 +20,7 @@ static INLINE __m128i calc_mask(const __m128i mask_base, const __m128i s0, const
     // clamp(diff, 0, 64) can be skipped for diff is always in the range ( 38, 54)
 }
 
-void svt_av1_build_compound_diffwtd_mask_sse4_1(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
+void svt_av2_build_compound_diffwtd_mask_sse4_1(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type, const uint8_t* src0,
                                                 int stride0, const uint8_t* src1, int stride1, int h, int w) {
     const int     mb        = (mask_type == DIFFWTD_38_INV) ? AOM_BLEND_A64_MAX_ALPHA : 0;
     const __m128i mask_base = _mm_set1_epi16(38 - mb);
@@ -88,7 +88,7 @@ void svt_av1_build_compound_diffwtd_mask_sse4_1(uint8_t* mask, DIFFWTD_MASK_TYPE
     }
 }
 
-void svt_av1_build_compound_diffwtd_mask_d16_sse4_1(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type,
+void svt_av2_build_compound_diffwtd_mask_d16_sse4_1(uint8_t* mask, DIFFWTD_MASK_TYPE mask_type,
                                                     const CONV_BUF_TYPE* src0, int src0_stride,
                                                     const CONV_BUF_TYPE* src1, int src1_stride, int h, int w,
                                                     ConvolveParams* conv_params, int bd) {

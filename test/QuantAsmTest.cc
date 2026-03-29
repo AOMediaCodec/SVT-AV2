@@ -62,7 +62,7 @@ using QuantizeFunc = void (*)(const TranLow *coeff_ptr, intptr_t n_coeffs,
 
 using QuantizeParam = std::tuple<int, int, QuantizeFunc>;
 
-using svt_av1_test_tool::SVTRandom;  // to generate the random
+using svt_av2_test_tool::SVTRandom;  // to generate the random
 /**
  * @brief Unit test for quantize avx2 functions:
  * - svt_aom_highbd_quantize_b_avx2
@@ -96,7 +96,7 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
         coeff_max_ = (1 << (7 + bd_)) - 1;
         rnd_ = new SVTRandom(coeff_min_, coeff_max_);
 #if CONFIG_EXTQUANT
-        svt_av1_build_quantizer(
+        svt_av2_build_quantizer(
             bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
         setup_func_ptrs();
 #else
@@ -105,7 +105,7 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
         pcs.frm_hdr.quantization_params.base_q_idx = 0;
         pcs.scs->static_config.sharpness = 0;
         PictureParentControlSet *pcs_ptr = &pcs;
-        svt_av1_build_quantizer(
+        svt_av2_build_quantizer(
             pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
         setup_func_ptrs();
         delete pcs.scs;
@@ -622,7 +622,7 @@ INSTANTIATE_TEST_SUITE_P(
                                          static_cast<int>(TX_32X32),
                                          static_cast<int>(TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
-                       ::testing::Values(svt_av1_quantize_b_qm_avx2)));
+                       ::testing::Values(svt_av2_quantize_b_qm_avx2)));
 
 INSTANTIATE_TEST_SUITE_P(
     HBD_AVX2, QuantizeBQmTest,
@@ -630,7 +630,7 @@ INSTANTIATE_TEST_SUITE_P(
                                          static_cast<int>(TX_32X32),
                                          static_cast<int>(TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_TEN_BIT)),
-                       ::testing::Values(svt_av1_highbd_quantize_b_qm_avx2)));
+                       ::testing::Values(svt_av2_highbd_quantize_b_qm_avx2)));
 #endif  // ARCH_X86_64
 
 #endif  // CONFIG_ENABLE_QUANT_MATRIX

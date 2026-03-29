@@ -173,7 +173,7 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
         left_col[-1] = above_row[-1];
     }
     if (use_filter_intra) {
-        svt_av1_filter_intra_predictor(dst, dst_stride, tx_size, above_row, left_col, filter_intra_mode);
+        svt_av2_filter_intra_predictor(dst, dst_stride, tx_size, above_row, left_col, filter_intra_mode);
         return;
     }
 
@@ -193,23 +193,23 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
                 if (need_above && n_top_px > 0) {
                     const int32_t strength = svt_aom_intra_edge_filter_strength(txwpx, txhpx, p_angle - 90, filt_type);
                     const int32_t n_px     = n_top_px + ab_le + (need_right ? txhpx : 0);
-                    svt_av1_filter_intra_edge(above_row - ab_le, n_px, strength);
+                    svt_av2_filter_intra_edge(above_row - ab_le, n_px, strength);
                 }
                 if (need_left && n_left_px > 0) {
                     const int32_t strength = svt_aom_intra_edge_filter_strength(txhpx, txwpx, p_angle - 180, filt_type);
                     const int32_t n_px     = n_left_px + ab_le + (need_bottom ? txwpx : 0);
-                    svt_av1_filter_intra_edge(left_col - ab_le, n_px, strength);
+                    svt_av2_filter_intra_edge(left_col - ab_le, n_px, strength);
                 }
             }
             upsample_above = svt_aom_use_intra_edge_upsample(txwpx, txhpx, p_angle - 90, filt_type);
             if (need_above && upsample_above) {
                 const int32_t n_px = txwpx + (need_right ? txhpx : 0);
-                svt_av1_upsample_intra_edge(above_row, n_px);
+                svt_av2_upsample_intra_edge(above_row, n_px);
             }
             upsample_left = svt_aom_use_intra_edge_upsample(txhpx, txwpx, p_angle - 180, filt_type);
             if (need_left && upsample_left) {
                 const int32_t n_px = txhpx + (need_bottom ? txwpx : 0);
-                svt_av1_upsample_intra_edge(left_col, n_px);
+                svt_av2_upsample_intra_edge(left_col, n_px);
             }
         }
         svt_aom_dr_predictor(dst, dst_stride, tx_size, above_row, left_col, upsample_above, upsample_left, p_angle);
@@ -395,26 +395,26 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
                 if (need_above && n_top_px > 0) {
                     const int32_t strength = svt_aom_intra_edge_filter_strength(txwpx, txhpx, p_angle - 90, filt_type);
                     const int32_t n_px     = n_top_px + ab_le + (need_right ? txhpx : 0);
-                    svt_av1_filter_intra_edge_high(above_row - ab_le, n_px, strength);
+                    svt_av2_filter_intra_edge_high(above_row - ab_le, n_px, strength);
                 }
                 if (need_left && n_left_px > 0) {
                     const int32_t strength = svt_aom_intra_edge_filter_strength(txhpx, txwpx, p_angle - 180, filt_type);
                     const int32_t n_px     = n_left_px + ab_le + (need_bottom ? txwpx : 0);
 
-                    svt_av1_filter_intra_edge_high(left_col - ab_le, n_px, strength);
+                    svt_av2_filter_intra_edge_high(left_col - ab_le, n_px, strength);
                 }
             }
             upsample_above = svt_aom_use_intra_edge_upsample(txwpx, txhpx, p_angle - 90, filt_type);
             if (need_above && upsample_above) {
                 const int32_t n_px = txwpx + (need_right ? txhpx : 0);
                 //av1_upsample_intra_edge_high(above_row, n_px, bd);// AMIR : to be replaced by optimized code
-                svt_av1_upsample_intra_edge_high_c(above_row, n_px, bd);
+                svt_av2_upsample_intra_edge_high_c(above_row, n_px, bd);
             }
             upsample_left = svt_aom_use_intra_edge_upsample(txhpx, txwpx, p_angle - 180, filt_type);
             if (need_left && upsample_left) {
                 const int32_t n_px = txhpx + (need_bottom ? txwpx : 0);
                 //av1_upsample_intra_edge_high(left_col, n_px, bd);// AMIR: to be replaced by optimized code
-                svt_av1_upsample_intra_edge_high_c(left_col, n_px, bd);
+                svt_av2_upsample_intra_edge_high_c(left_col, n_px, bd);
             }
         }
         svt_aom_highbd_dr_predictor(
@@ -433,7 +433,7 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
 
 // bsize is luma bsize.
 // tx_size should be the proper size for the plane (chroma size for UV plane, luma size for Y plane).
-void svt_av1_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
+void svt_av2_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
                                  int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
                                  FilterIntraMode filter_intra_mode, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                  EbPictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
@@ -566,7 +566,7 @@ void svt_av1_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
 /** IntraPrediction()
 is the main function to compute intra prediction for a PU
 */
-EbErrorType svt_av1_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
+EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     EbErrorType    return_error   = EB_ErrorNone;
     const TxSize   tx_size        = tx_depth_to_tx_size[cand_bf->cand->block_mi.tx_depth][ctx->blk_geom->bsize];
@@ -629,7 +629,7 @@ EbErrorType svt_av1_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
             }
         }
 
-        svt_av1_predict_intra_block(
+        svt_av2_predict_intra_block(
             ctx->blk_ptr->av1xd,
             ctx->blk_geom->bsize,
             plane ? tx_size_chroma : tx_size,
@@ -695,7 +695,7 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
                 recon_neigh->top_left_array[recon_neigh->max_pic_h + ctx->blk_org_x - ctx->blk_org_y];
         }
     }
-    svt_av1_predict_intra_block(ctx->blk_ptr->av1xd,
+    svt_av2_predict_intra_block(ctx->blk_ptr->av1xd,
                                 ctx->blk_geom->bsize,
                                 tx_size,
                                 mode,

@@ -16,7 +16,7 @@
   <text xml:space="preserve" fill="#fff" font-family="Inter" font-size="16" font-weight="600" letter-spacing="0em" style="white-space:pre"><tspan x="719.539" y="323.318">Auxiliary operations</tspan></text>
   <text xml:space="preserve" fill="#fff" font-family="Inter" font-size="16" font-weight="600" letter-spacing="0em" style="white-space:pre"><tspan x="721.734" y="32.3182">Filtering operations</tspan></text>
   <text xml:space="preserve" fill="#fff" font-family="Inter" font-size="16" font-weight="600" letter-spacing="0em" style="white-space:pre"><tspan x="35.0781" y="323.318">Adjustment of filter strength</tspan></text>
-  <text xml:space="preserve" fill="#000" font-family="GitLab Mono" font-size="13" font-weight="600" letter-spacing="0em" style="white-space:pre"><tspan x="16.3838" y="165.68">svt_av1_init_temporal_filtering()
+  <text xml:space="preserve" fill="#000" font-family="GitLab Mono" font-size="13" font-weight="600" letter-spacing="0em" style="white-space:pre"><tspan x="16.3838" y="165.68">svt_av2_init_temporal_filtering()
 </tspan><tspan x="16.3838" y="187.68">produce_temporally_filtered_pic()</tspan></text>
   <text xml:space="preserve" fill="#000" font-family="GitLab Mono" font-size="13" font-weight="600" letter-spacing="0em" style="white-space:pre"><tspan x="299.999" y="165.68">create_ME_context_and_picture_control()
 </tspan><tspan x="370.153" y="187.68">tf_inter_prediction()</tspan></text>
@@ -26,8 +26,8 @@
 </tspan><tspan x="699.563" y="143.68">apply_filtering_central()
 </tspan><tspan x="672.281" y="165.68">apply_filtering_central_highbd()
 </tspan><tspan x="691.769" y="187.68">get_final_filtered_pixels()
-</tspan><tspan x="691.769" y="209.68">svt_av1_apply_filtering_c()
-</tspan><tspan x="664.486" y="231.68">svt_av1_apply_filtering_highbd_c()
+</tspan><tspan x="691.769" y="209.68">svt_av2_apply_filtering_c()
+</tspan><tspan x="664.486" y="231.68">svt_av2_apply_filtering_highbd_c()
 </tspan><tspan x="641.102" y="253.68">get_subblock_filter_weight_16subblocks()
 </tspan><tspan x="644.999" y="275.68">get_subblock_filter_weight_4subblocks()</tspan></text>
   <text xml:space="preserve" fill="#000" font-family="GitLab Mono" font-size="13" font-weight="600" letter-spacing="0em" style="white-space:pre"><tspan x="82.6406" y="382.68">estimate_noise()

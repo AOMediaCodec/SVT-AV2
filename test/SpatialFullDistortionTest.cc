@@ -23,7 +23,7 @@
 #include "util.h"
 
 namespace {
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 typedef uint64_t (*SpatialFullDistortionKernelFunc)(
     uint8_t *input, uint32_t input_offset, uint32_t input_stride,
@@ -176,7 +176,7 @@ void SpatialFullDistortionKernelFuncTest::RunSpeedTest() {
     for (uint32_t area_width = 4; area_width <= 128; area_width += 4) {
         const uint32_t area_height = area_width;
         const int num_loops = 1000000000 / (area_width * area_height);
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (int i = 0; i < num_loops; ++i) {
             dist_org = svt_spatial_full_distortion_kernel_c(input_,
@@ -189,7 +189,7 @@ void SpatialFullDistortionKernelFuncTest::RunSpeedTest() {
                                                             area_height);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (int i = 0; i < num_loops; ++i) {
             dist_opt = test_func_(input_,
@@ -201,15 +201,15 @@ void SpatialFullDistortionKernelFuncTest::RunSpeedTest() {
                                   area_width,
                                   area_height);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         EXPECT_EQ(dist_org, dist_opt) << area_width << "x" << area_height;
 
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -385,7 +385,7 @@ void FullDistortionKernel16BitsFuncTest::RunSpeedTest() {
     for (uint32_t area_width = 4; area_width <= 128; area_width += 4) {
         const uint32_t area_height = area_width;
         const int num_loops = 1000000000 / (area_width * area_height);
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (int i = 0; i < num_loops; ++i) {
             dist_org = svt_full_distortion_kernel16_bits_c(input_,
@@ -398,7 +398,7 @@ void FullDistortionKernel16BitsFuncTest::RunSpeedTest() {
                                                            area_height);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (int i = 0; i < num_loops; ++i) {
             dist_opt = test_func_(input_,
@@ -410,15 +410,15 @@ void FullDistortionKernel16BitsFuncTest::RunSpeedTest() {
                                   area_width,
                                   area_height);
         }
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         EXPECT_EQ(dist_org, dist_opt) << area_width << "x" << area_height;
 
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);

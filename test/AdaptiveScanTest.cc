@@ -141,7 +141,7 @@ TEST(AdaptiveScanTest, scan_tables_test) {
     }
 }
 
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 using CopyMiMapGridFunc = void (*)(MbModeInfo **mi_grid_ptr, uint32_t mi_stride,
                                    uint8_t num_rows, uint8_t num_cols);
 

@@ -17,7 +17,7 @@
 
 /* That same calculation as: av1_calc_indices_dist_dim1_avx2(),
    but not calculate sum at the end. */
-void svt_av1_calc_indices_dim1_avx2(const int* data, const int* centroids, uint8_t* indices, int n, int k) {
+void svt_av2_calc_indices_dim1_avx2(const int* data, const int* centroids, uint8_t* indices, int n, int k) {
     int i = 0;
     int results[MAX_SB_SQUARE];
     memset(indices, 0, n * sizeof(uint8_t));
@@ -153,7 +153,7 @@ static INLINE void calc_centroids_1_avx2(const int* data, int* centroids, const 
     }
 }
 
-void svt_av1_k_means_dim1_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr) {
+void svt_av2_k_means_dim1_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr) {
     int     pre_centroids[2 * PALETTE_MAX_SIZE];
     uint8_t pre_indices[MAX_SB_SQUARE];
     assert((n & 15) == 0);
@@ -181,7 +181,7 @@ void svt_av1_k_means_dim1_avx2(const int* data, int* centroids, uint8_t* indices
 
 /* That same calculation as: av1_calc_indices_dist_dim2_avx2(),
    but not calculate sum at the end. */
-void svt_av1_calc_indices_dim2_avx2(const int* data, const int* centroids, uint8_t* indices, int n, int k) {
+void svt_av2_calc_indices_dim2_avx2(const int* data, const int* centroids, uint8_t* indices, int n, int k) {
     int results[MAX_SB_SQUARE];
     memset(indices, 0, n * sizeof(uint8_t));
 
@@ -363,7 +363,7 @@ static INLINE void calc_centroids_2_avx2(const int* data, int* centroids, const 
     }
 }
 
-void svt_av1_k_means_dim2_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr) {
+void svt_av2_k_means_dim2_avx2(const int* data, int* centroids, uint8_t* indices, int n, int k, int max_itr) {
     int     pre_centroids[2 * PALETTE_MAX_SIZE];
     uint8_t pre_indices[MAX_SB_SQUARE];
 

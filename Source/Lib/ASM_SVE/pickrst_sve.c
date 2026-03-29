@@ -1724,7 +1724,7 @@ static inline void compute_sub_avg(const uint8_t* buf, int buf_stride, int avg, 
     } while (--height > 0);
 }
 
-void svt_av1_compute_stats_sve(int32_t wiener_win, const uint8_t* dgd, const uint8_t* src, int32_t h_start,
+void svt_av2_compute_stats_sve(int32_t wiener_win, const uint8_t* dgd, const uint8_t* src, int32_t h_start,
                                int32_t h_end, int32_t v_start, int32_t v_end, int32_t dgd_stride, int32_t src_stride,
                                int64_t* M, int64_t* H) {
     const int32_t wiener_win2    = wiener_win * wiener_win;
@@ -1769,12 +1769,12 @@ void svt_av1_compute_stats_sve(int32_t wiener_win, const uint8_t* dgd, const uin
     svt_aom_free(d);
 }
 
-int64_t svt_av1_lowbd_pixel_proj_error_sve(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
+int64_t svt_av2_lowbd_pixel_proj_error_sve(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
                                            const uint8_t* dat8, int32_t dat_stride, int32_t* flt0, int32_t flt0_stride,
                                            int32_t* flt1, int32_t flt1_stride, const int32_t xq[2],
                                            const SgrParamsType* params) {
     if (width % 16 != 0) {
-        return svt_av1_lowbd_pixel_proj_error_c(
+        return svt_av2_lowbd_pixel_proj_error_c(
             src8, width, height, src_stride, dat8, dat_stride, flt0, flt0_stride, flt1, flt1_stride, xq, params);
     }
 
@@ -1884,12 +1884,12 @@ int64_t svt_av1_lowbd_pixel_proj_error_sve(const uint8_t* src8, int32_t width, i
 }
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-int64_t svt_av1_highbd_pixel_proj_error_sve(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
+int64_t svt_av2_highbd_pixel_proj_error_sve(const uint8_t* src8, int32_t width, int32_t height, int32_t src_stride,
                                             const uint8_t* dat8, int32_t dat_stride, int32_t* flt0, int32_t flt0_stride,
                                             int32_t* flt1, int32_t flt1_stride, const int32_t xq[2],
                                             const SgrParamsType* params) {
     if (width % 8 != 0) {
-        return svt_av1_highbd_pixel_proj_error_c(
+        return svt_av2_highbd_pixel_proj_error_c(
             src8, width, height, src_stride, dat8, dat_stride, flt0, flt0_stride, flt1, flt1_stride, xq, params);
     }
     const uint16_t* src     = CONVERT_TO_SHORTPTR(src8);

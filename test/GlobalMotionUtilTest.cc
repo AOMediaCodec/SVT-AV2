@@ -37,7 +37,7 @@ extern "C" {
 
 using std::tuple;
 using std::vector;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 
 using Point = struct {

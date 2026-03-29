@@ -583,13 +583,13 @@ static inline void convolve_horiz_scale_2_6tap_neon(const uint8_t* src, int src_
     }
 }
 
-void svt_av1_convolve_2d_scale_neon(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
+void svt_av2_convolve_2d_scale_neon(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
                                     const InterpFilterParams* filter_params_x,
                                     const InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                     const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
                                     ConvolveParams* conv_params) {
     if (w < 4 || h < 4) {
-        svt_av1_convolve_2d_scale_c(src,
+        svt_av2_convolve_2d_scale_c(src,
                                     src_stride,
                                     dst,
                                     dst_stride,

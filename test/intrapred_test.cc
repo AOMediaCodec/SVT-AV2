@@ -31,7 +31,7 @@ namespace {
 using std::get;
 using std::make_tuple;
 using std::tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 const int count_test_block = 1000;
 

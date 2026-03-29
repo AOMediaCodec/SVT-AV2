@@ -27,7 +27,7 @@
 static const double erroradv_tr[]      = {0.65, 0.50, 0.45};
 static const double erroradv_prod_tr[] = {20000, 15000, 14000};
 
-int svt_av1_is_enough_erroradvantage(double best_erroradvantage, int params_cost, int erroradv_type) {
+int svt_av2_is_enough_erroradvantage(double best_erroradvantage, int params_cost, int erroradv_type) {
     assert(erroradv_type < GM_ERRORADV_TR_TYPES);
     return best_erroradvantage < erroradv_tr[erroradv_type] &&
         best_erroradvantage * params_cost < erroradv_prod_tr[erroradv_type];
@@ -60,7 +60,7 @@ static INLINE TransformationType get_wmtype(const WarpedMotionParams* gm) {
     }
 }
 
-void svt_av1_convert_model_to_params(const double* params, WarpedMotionParams* model) {
+void svt_av2_convert_model_to_params(const double* params, WarpedMotionParams* model) {
     convert_to_params(params, model->wmmat);
     model->wmtype  = get_wmtype(model);
     model->invalid = 0;
@@ -114,7 +114,7 @@ static void force_wmtype(WarpedMotionParams* wm, TransformationType wmtype) {
     wm->wmtype = wmtype;
 }
 
-int64_t svt_av1_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm, TransformationType wmtype,
+int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm, TransformationType wmtype,
                                          uint8_t* ref, int r_width, int r_height, int r_stride, uint8_t* dst,
                                          int d_width, int d_height, int d_stride, int n_refinements, uint8_t chess_refn,
                                          int64_t best_frame_error, uint32_t pic_sad, int params_cost) {
@@ -130,7 +130,7 @@ int64_t svt_av1_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
     int32_t          best_param;
 
     force_wmtype(wm, wmtype);
-    best_error = svt_av1_warp_error(wm,
+    best_error = svt_av2_warp_error(wm,
                                     ref,
                                     r_width,
                                     r_height,
@@ -147,7 +147,7 @@ int64_t svt_av1_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
                                     best_frame_error);
     best_error = AOMMIN(best_error, best_frame_error);
     if (gm_ctrls->rfn_early_exit &&
-        !svt_av1_is_enough_erroradvantage((double)best_error / pic_sad, params_cost, GM_ERRORADV_TR_1)) {
+        !svt_av2_is_enough_erroradvantage((double)best_error / pic_sad, params_cost, GM_ERRORADV_TR_1)) {
         return best_error;
     }
     step = 1 << (5 - 1); //initial step=16
@@ -159,7 +159,7 @@ int64_t svt_av1_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
             best_param = curr_param;
             // look to the left
             *param     = add_param_offset(p, curr_param, -step);
-            step_error = svt_av1_warp_error(wm,
+            step_error = svt_av2_warp_error(wm,
                                             ref,
                                             r_width,
                                             r_height,
@@ -181,7 +181,7 @@ int64_t svt_av1_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
 
             // look to the right
             *param     = add_param_offset(p, curr_param, step);
-            step_error = svt_av1_warp_error(wm,
+            step_error = svt_av2_warp_error(wm,
                                             ref,
                                             r_width,
                                             r_height,
@@ -215,14 +215,14 @@ static void correspondence_from_corners(GmControls* gm_ctrls, uint8_t* frm_buffe
                                         int ref_stride, Correspondence* correspondences, int* num_correspondences) {
     int ref_corners[2 * MAX_CORNERS];
 
-    int num_ref_corners = svt_av1_fast_corner_detect(
+    int num_ref_corners = svt_av2_fast_corner_detect(
         (unsigned char*)ref, frm_width, frm_height, ref_stride, ref_corners, MAX_CORNERS);
 
     num_ref_corners = num_ref_corners * gm_ctrls->corners / 4;
     num_frm_corners = num_frm_corners * gm_ctrls->corners / 4;
 
     // find correspondences between the two images
-    *num_correspondences = svt_av1_determine_correspondence(frm_buffer,
+    *num_correspondences = svt_av2_determine_correspondence(frm_buffer,
                                                             (int*)frm_corners,
                                                             num_frm_corners,
                                                             ref,

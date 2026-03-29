@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef SVT_AV1_EBQMATRICES_H
-#define SVT_AV1_EBQMATRICES_H
+#ifndef SVT_AV2_EBQMATRICES_H
+#define SVT_AV2_EBQMATRICES_H
 
 #include "definitions.h"
 
@@ -13425,5 +13425,5 @@ static const QmVal iwt_matrix_ref[NUM_QM_LEVELS][2][QM_TOTAL_SIZE] = {
 #ifdef __cplusplus
 }
 #endif
-#endif //SVT_AV1_EBQMATRICES_H
+#endif //SVT_AV2_EBQMATRICES_H
 // clang-format on

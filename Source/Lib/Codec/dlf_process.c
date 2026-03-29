@@ -102,8 +102,8 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
             (dlf_enable_flag && pcs->ppcs->dlf_ctrls.sb_based_dlf && tg_count > 1)) {
             EbPictureBufferDesc* recon_buffer;
             svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
-            svt_av1_loop_filter_init(pcs);
-            svt_av1_pick_filter_level((EbPictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_FULL_IMAGE);
+            svt_av2_loop_filter_init(pcs);
+            svt_av2_pick_filter_level((EbPictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_FULL_IMAGE);
             if (pcs->zero_filt_sse == -1 &&
                 (frm_hdr->loop_filter_params.filter_level[0] || frm_hdr->loop_filter_params.filter_level[1])) {
                 pcs->zero_filt_sse = picture_sse_calculations(pcs, recon_buffer, /*plane*/ 0);
@@ -115,7 +115,7 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
                 }
             }
 
-            svt_av1_loop_filter_frame(recon_buffer, pcs, 0, 3);
+            svt_av2_loop_filter_frame(recon_buffer, pcs, 0, 3);
             if (pcs->best_filt_sse == -1 &&
                 (frm_hdr->loop_filter_params.filter_level[0] || frm_hdr->loop_filter_params.filter_level[1])) {
                 pcs->best_filt_sse = picture_sse_calculations(pcs, recon_buffer, /*plane*/ 0);
@@ -135,7 +135,7 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
             if (ppcs->enable_restoration) {
                 svt_aom_link_eb_to_aom_buffer_desc(
                     recon_pic, cm->frame_to_show, scs->max_input_pad_right, scs->max_input_pad_bottom, is_16bit);
-                svt_av1_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 0);
+                svt_av2_loop_restoration_save_boundary_lines(cm->frame_to_show, cm, 0);
             }
 
             if (scs->seq_header.cdef_level && pcs->ppcs->cdef_level) {

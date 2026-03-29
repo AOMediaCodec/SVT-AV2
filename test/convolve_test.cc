@@ -14,22 +14,22 @@
  * @file Convolve2dTest.cc
  *
  * @brief Unit test for interpolation in inter prediction:
- * - svt_av1_highbd_convolve_2d_copy_sr_avx2
- * - svt_av1_highbd_jnt_convolve_2d_copy_avx2
- * - svt_av1_highbd_convolve_x_sr_avx2
- * - svt_av1_highbd_convolve_y_sr_avx2
- * - svt_av1_highbd_convolve_2d_sr_avx2
- * - svt_av1_highbd_jnt_convolve_x_avx2
- * - svt_av1_highbd_jnt_convolve_y_avx2
- * - svt_av1_highbd_jnt_convolve_2d_avx2
- * - svt_av1_convolve_2d_copy_sr_avx2
- * - svt_av1_jnt_convolve_2d_copy_avx2
- * - svt_av1_convolve_x_sr_avx2
- * - svt_av1_convolve_y_sr_avx2
- * - svt_av1_convolve_2d_sr_avx2
- * - svt_av1_jnt_convolve_x_avx2
- * - svt_av1_jnt_convolve_y_avx2
- * - svt_av1_jnt_convolve_2d_avx2
+ * - svt_av2_highbd_convolve_2d_copy_sr_avx2
+ * - svt_av2_highbd_jnt_convolve_2d_copy_avx2
+ * - svt_av2_highbd_convolve_x_sr_avx2
+ * - svt_av2_highbd_convolve_y_sr_avx2
+ * - svt_av2_highbd_convolve_2d_sr_avx2
+ * - svt_av2_highbd_jnt_convolve_x_avx2
+ * - svt_av2_highbd_jnt_convolve_y_avx2
+ * - svt_av2_highbd_jnt_convolve_2d_avx2
+ * - svt_av2_convolve_2d_copy_sr_avx2
+ * - svt_av2_jnt_convolve_2d_copy_avx2
+ * - svt_av2_convolve_x_sr_avx2
+ * - svt_av2_convolve_y_sr_avx2
+ * - svt_av2_convolve_2d_sr_avx2
+ * - svt_av2_jnt_convolve_x_avx2
+ * - svt_av2_jnt_convolve_y_avx2
+ * - svt_av2_jnt_convolve_2d_avx2
  *
  * @author Cidana-Wenyao
  *
@@ -80,7 +80,7 @@
  */
 
 const int kMaxSize = 128 + 32;  // padding
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 namespace {
 
 using highbd_convolve_func =
@@ -613,7 +613,7 @@ class AV1LbdConvolveTest
 
         const uint64_t num_loop = 10000000000 / (output_w * output_h);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func_ref_(input + offset_r * src_stride + offset_c,
@@ -629,7 +629,7 @@ class AV1LbdConvolveTest
                       conv_params_ref);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func_tst_(input + offset_r * src_stride + offset_c,
@@ -645,12 +645,12 @@ class AV1LbdConvolveTest
                       conv_params_tst);
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -673,7 +673,7 @@ class AV1LbdJntConvolveTest : public AV1LbdConvolveTest {
         has_suby_ = TEST_GET_PARAM(2);
         func_tst_ = TEST_GET_PARAM(3);
         block_idx_ = TEST_GET_PARAM(4);
-        func_ref_ = svt_av1_jnt_convolve_2d_c;
+        func_ref_ = svt_av2_jnt_convolve_2d_c;
     }
     virtual ~AV1LbdJntConvolveTest() {
     }
@@ -690,73 +690,73 @@ TEST_P(AV1LbdJntConvolveTest, DISABLED_SpeedTest) {
 #ifdef ARCH_X86_64
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_AVX2, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_jnt_convolve_2d_avx2));
+                         BuildParamsLbd(1, 1, svt_av2_jnt_convolve_2d_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_AVX2, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_jnt_convolve_x_avx2));
+                         BuildParamsLbd(1, 0, svt_av2_jnt_convolve_x_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_AVX2, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_jnt_convolve_y_avx2));
+                         BuildParamsLbd(0, 1, svt_av2_jnt_convolve_y_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_AVX2, AV1LbdJntConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_jnt_convolve_2d_copy_avx2));
+                                        svt_av2_jnt_convolve_2d_copy_avx2));
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_SSE2, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_jnt_convolve_2d_sse2));
+                         BuildParamsLbd(1, 1, svt_av2_jnt_convolve_2d_sse2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_SSSE3, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_jnt_convolve_2d_ssse3));
+                         BuildParamsLbd(1, 1, svt_av2_jnt_convolve_2d_ssse3));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_SSE2, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_jnt_convolve_x_sse2));
+                         BuildParamsLbd(1, 0, svt_av2_jnt_convolve_x_sse2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_SSE2, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_jnt_convolve_y_sse2));
+                         BuildParamsLbd(0, 1, svt_av2_jnt_convolve_y_sse2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_SSE2, AV1LbdJntConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_jnt_convolve_2d_copy_sse2));
+                                        svt_av2_jnt_convolve_2d_copy_sse2));
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_AVX512, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_jnt_convolve_2d_avx512));
+                         BuildParamsLbd(1, 1, svt_av2_jnt_convolve_2d_avx512));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_AVX512, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_jnt_convolve_x_avx512));
+                         BuildParamsLbd(1, 0, svt_av2_jnt_convolve_x_avx512));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_AVX512, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_jnt_convolve_y_avx512));
+                         BuildParamsLbd(0, 1, svt_av2_jnt_convolve_y_avx512));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_AVX512, AV1LbdJntConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_jnt_convolve_2d_copy_avx512));
+                                        svt_av2_jnt_convolve_2d_copy_avx512));
 #endif
 
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_jnt_convolve_2d_neon));
+                         BuildParamsLbd(1, 1, svt_av2_jnt_convolve_2d_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_jnt_convolve_x_neon));
+                         BuildParamsLbd(1, 0, svt_av2_jnt_convolve_x_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON, AV1LbdJntConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_jnt_convolve_y_neon));
+                         BuildParamsLbd(0, 1, svt_av2_jnt_convolve_y_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_NEON, AV1LbdJntConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_jnt_convolve_2d_copy_neon));
+                                        svt_av2_jnt_convolve_2d_copy_neon));
 
 #if HAVE_NEON_DOTPROD
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON_DOTPROD, AV1LbdJntConvolveTest,
                          BuildParamsLbd(1, 1,
-                                        svt_av1_jnt_convolve_2d_neon_dotprod));
+                                        svt_av2_jnt_convolve_2d_neon_dotprod));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON_DOTPROD, AV1LbdJntConvolveTest,
                          BuildParamsLbd(1, 0,
-                                        svt_av1_jnt_convolve_x_neon_dotprod));
+                                        svt_av2_jnt_convolve_x_neon_dotprod));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON_DOTPROD, AV1LbdJntConvolveTest,
                          BuildParamsLbd(0, 1,
-                                        svt_av1_jnt_convolve_y_neon_dotprod));
+                                        svt_av2_jnt_convolve_y_neon_dotprod));
 #endif  // HAVE_DOTPROD
 
 #if HAVE_NEON_I8MM
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON_I8MM, AV1LbdJntConvolveTest,
                          BuildParamsLbd(1, 1,
-                                        svt_av1_jnt_convolve_2d_neon_i8mm));
+                                        svt_av2_jnt_convolve_2d_neon_i8mm));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON_I8MM, AV1LbdJntConvolveTest,
                          BuildParamsLbd(1, 0,
-                                        svt_av1_jnt_convolve_x_neon_i8mm));
+                                        svt_av2_jnt_convolve_x_neon_i8mm));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON_I8MM, AV1LbdJntConvolveTest,
                          BuildParamsLbd(0, 1,
-                                        svt_av1_jnt_convolve_y_neon_i8mm));
+                                        svt_av2_jnt_convolve_y_neon_i8mm));
 #endif  // HAVE_NEON_I8MM
 #endif  // ARCH_AARCH64
 
@@ -769,7 +769,7 @@ class AV1LbdSrConvolveTest : public AV1LbdConvolveTest {
         has_suby_ = TEST_GET_PARAM(2);
         func_tst_ = TEST_GET_PARAM(3);
         block_idx_ = TEST_GET_PARAM(4);
-        func_ref_ = svt_av1_convolve_2d_sr_c;
+        func_ref_ = svt_av2_convolve_2d_sr_c;
     }
     virtual ~AV1LbdSrConvolveTest() {
     }
@@ -786,34 +786,34 @@ TEST_P(AV1LbdSrConvolveTest, DISABLED_SpeedTest) {
 #ifdef ARCH_X86_64
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_AVX2, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_convolve_2d_sr_avx2));
+                         BuildParamsLbd(1, 1, svt_av2_convolve_2d_sr_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_AVX2, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_convolve_x_sr_avx2));
+                         BuildParamsLbd(1, 0, svt_av2_convolve_x_sr_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_AVX2, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_convolve_y_sr_avx2));
+                         BuildParamsLbd(0, 1, svt_av2_convolve_y_sr_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_AVX2, AV1LbdSrConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_convolve_2d_copy_sr_avx2));
+                                        svt_av2_convolve_2d_copy_sr_avx2));
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_SSE2, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_convolve_2d_sr_sse2));
+                         BuildParamsLbd(1, 1, svt_av2_convolve_2d_sr_sse2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_SSE2, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_convolve_x_sr_sse2));
+                         BuildParamsLbd(1, 0, svt_av2_convolve_x_sr_sse2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_SSE2, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_convolve_y_sr_sse2));
+                         BuildParamsLbd(0, 1, svt_av2_convolve_y_sr_sse2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_SSE2, AV1LbdSrConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_convolve_2d_copy_sr_sse2));
+                                        svt_av2_convolve_2d_copy_sr_sse2));
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_AVX512, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_convolve_2d_sr_avx512));
+                         BuildParamsLbd(1, 1, svt_av2_convolve_2d_sr_avx512));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_AVX512, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_convolve_x_sr_avx512));
+                         BuildParamsLbd(1, 0, svt_av2_convolve_x_sr_avx512));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_AVX512, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_convolve_y_sr_avx512));
+                         BuildParamsLbd(0, 1, svt_av2_convolve_y_sr_avx512));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_AVX512, AV1LbdSrConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_convolve_2d_copy_sr_avx512));
+                                        svt_av2_convolve_2d_copy_sr_avx512));
 #endif
 
 #endif  // ARCH_X86_64
@@ -821,35 +821,35 @@ INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_AVX512, AV1LbdSrConvolveTest,
 #ifdef ARCH_AARCH64
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 1, svt_av1_convolve_2d_sr_neon));
+                         BuildParamsLbd(1, 1, svt_av2_convolve_2d_sr_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_convolve_x_sr_neon));
+                         BuildParamsLbd(1, 0, svt_av2_convolve_x_sr_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_convolve_y_sr_neon));
+                         BuildParamsLbd(0, 1, svt_av2_convolve_y_sr_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestCOPY_NEON, AV1LbdSrConvolveTest,
                          BuildParamsLbd(0, 0,
-                                        svt_av1_convolve_2d_copy_sr_neon));
+                                        svt_av2_convolve_2d_copy_sr_neon));
 
 #if HAVE_NEON_DOTPROD
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON_DOTPROD, AV1LbdSrConvolveTest,
                          BuildParamsLbd(1, 1,
-                                        svt_av1_convolve_2d_sr_neon_dotprod));
+                                        svt_av2_convolve_2d_sr_neon_dotprod));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON_DOTPROD, AV1LbdSrConvolveTest,
                          BuildParamsLbd(1, 0,
-                                        svt_av1_convolve_x_sr_neon_dotprod));
+                                        svt_av2_convolve_x_sr_neon_dotprod));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON_DOTPROD, AV1LbdSrConvolveTest,
                          BuildParamsLbd(0, 1,
-                                        svt_av1_convolve_y_sr_neon_dotprod));
+                                        svt_av2_convolve_y_sr_neon_dotprod));
 #endif  // HAVE_NEON_DOTPROD
 
 #if HAVE_NEON_I8MM
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON_I8MM, AV1LbdSrConvolveTest,
                          BuildParamsLbd(1, 1,
-                                        svt_av1_convolve_2d_sr_neon_i8mm));
+                                        svt_av2_convolve_2d_sr_neon_i8mm));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON_I8MM, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(1, 0, svt_av1_convolve_x_sr_neon_i8mm));
+                         BuildParamsLbd(1, 0, svt_av2_convolve_x_sr_neon_i8mm));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON_I8MM, AV1LbdSrConvolveTest,
-                         BuildParamsLbd(0, 1, svt_av1_convolve_y_sr_neon_i8mm));
+                         BuildParamsLbd(0, 1, svt_av2_convolve_y_sr_neon_i8mm));
 #endif  // HAVE_NEON_I8MM
 #endif  // ARCH_AARCH64
 
@@ -917,7 +917,7 @@ class AV1HbdConvolveTest
 
         const uint64_t num_loop = 10000000 / (output_w * output_h);
 
-        svt_av1_get_time(&start_time_seconds, &start_time_useconds);
+        svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func_ref_(input + offset_r * src_stride + offset_c,
@@ -934,7 +934,7 @@ class AV1HbdConvolveTest
                       bd_);
         }
 
-        svt_av1_get_time(&middle_time_seconds, &middle_time_useconds);
+        svt_av2_get_time(&middle_time_seconds, &middle_time_useconds);
 
         for (uint64_t i = 0; i < num_loop; i++) {
             func_tst_(input + offset_r * src_stride + offset_c,
@@ -951,12 +951,12 @@ class AV1HbdConvolveTest
                       bd_);
         }
 
-        svt_av1_get_time(&finish_time_seconds, &finish_time_useconds);
-        time_c = svt_av1_compute_overall_elapsed_time_ms(start_time_seconds,
+        svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
+        time_c = svt_av2_compute_overall_elapsed_time_ms(start_time_seconds,
                                                          start_time_useconds,
                                                          middle_time_seconds,
                                                          middle_time_useconds);
-        time_o = svt_av1_compute_overall_elapsed_time_ms(middle_time_seconds,
+        time_o = svt_av2_compute_overall_elapsed_time_ms(middle_time_seconds,
                                                          middle_time_useconds,
                                                          finish_time_seconds,
                                                          finish_time_useconds);
@@ -975,7 +975,7 @@ class AV1HbdJntConvolveTest : public AV1HbdConvolveTest {
         has_suby_ = TEST_GET_PARAM(2);
         func_tst_ = TEST_GET_PARAM(3);
         block_idx_ = TEST_GET_PARAM(4);
-        func_ref_ = svt_av1_highbd_jnt_convolve_2d_c;
+        func_ref_ = svt_av2_highbd_jnt_convolve_2d_c;
     }
 
     virtual ~AV1HbdJntConvolveTest() {
@@ -994,29 +994,29 @@ TEST_P(AV1HbdJntConvolveTest, DISABLED_SpeedTest) {
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_SSE4_1, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_jnt_convolve_2d_sse4_1));
+                                        svt_av2_highbd_jnt_convolve_2d_sse4_1));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_SSE4_1, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_jnt_convolve_x_sse4_1));
+                                        svt_av2_highbd_jnt_convolve_x_sse4_1));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_SSE4_1, AV1HbdJntConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_jnt_convolve_y_sse4_1));
+                                        svt_av2_highbd_jnt_convolve_y_sse4_1));
 INSTANTIATE_TEST_SUITE_P(
     ConvolveTestCOPY_SSE4_1, AV1HbdJntConvolveTest,
-    BuildParamsHbd(0, 0, svt_av1_highbd_jnt_convolve_2d_copy_sse4_1));
+    BuildParamsHbd(0, 0, svt_av2_highbd_jnt_convolve_2d_copy_sse4_1));
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_AVX2, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_jnt_convolve_2d_avx2));
+                                        svt_av2_highbd_jnt_convolve_2d_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_AVX2, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_jnt_convolve_x_avx2));
+                                        svt_av2_highbd_jnt_convolve_x_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_AVX2, AV1HbdJntConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_jnt_convolve_y_avx2));
+                                        svt_av2_highbd_jnt_convolve_y_avx2));
 INSTANTIATE_TEST_SUITE_P(
     ConvolveTestCOPY_AVX2, AV1HbdJntConvolveTest,
-    BuildParamsHbd(0, 0, svt_av1_highbd_jnt_convolve_2d_copy_avx2));
+    BuildParamsHbd(0, 0, svt_av2_highbd_jnt_convolve_2d_copy_avx2));
 
 #endif  // ARCH_X86_64
 
@@ -1024,30 +1024,30 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_jnt_convolve_2d_neon));
+                                        svt_av2_highbd_jnt_convolve_2d_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_jnt_convolve_x_neon));
+                                        svt_av2_highbd_jnt_convolve_x_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON, AV1HbdJntConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_jnt_convolve_y_neon));
+                                        svt_av2_highbd_jnt_convolve_y_neon));
 INSTANTIATE_TEST_SUITE_P(
     ConvolveTestCOPY_NEON, AV1HbdJntConvolveTest,
-    BuildParamsHbd(0, 0, svt_av1_highbd_jnt_convolve_2d_copy_neon));
+    BuildParamsHbd(0, 0, svt_av2_highbd_jnt_convolve_2d_copy_neon));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_SVE, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_jnt_convolve_x_sve));
+                                        svt_av2_highbd_jnt_convolve_x_sve));
 #endif  // HAVE_SVE
 
 #if HAVE_SVE2
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_SVE2, AV1HbdJntConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_jnt_convolve_2d_sve2));
+                                        svt_av2_highbd_jnt_convolve_2d_sve2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_SVE2, AV1HbdJntConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_jnt_convolve_y_sve2));
+                                        svt_av2_highbd_jnt_convolve_y_sve2));
 #endif  // HAVE_SVE2
 #endif  // ARCH_AARCH64
 
@@ -1060,7 +1060,7 @@ class AV1HbdSrConvolveTest : public AV1HbdConvolveTest {
         has_suby_ = TEST_GET_PARAM(2);
         func_tst_ = TEST_GET_PARAM(3);
         block_idx_ = TEST_GET_PARAM(4);
-        func_ref_ = svt_av1_highbd_convolve_2d_sr_c;
+        func_ref_ = svt_av2_highbd_convolve_2d_sr_c;
     }
     virtual ~AV1HbdSrConvolveTest() {
     }
@@ -1078,29 +1078,29 @@ TEST_P(AV1HbdSrConvolveTest, DISABLED_SpeedTest) {
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_SSSE3, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_convolve_2d_sr_ssse3));
+                                        svt_av2_highbd_convolve_2d_sr_ssse3));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_SSSE3, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_convolve_x_sr_ssse3));
+                                        svt_av2_highbd_convolve_x_sr_ssse3));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_SSSE3, AV1HbdSrConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_convolve_y_sr_ssse3));
+                                        svt_av2_highbd_convolve_y_sr_ssse3));
 INSTANTIATE_TEST_SUITE_P(
     ConvolveTestCOPY_SSSE3, AV1HbdSrConvolveTest,
-    BuildParamsHbd(0, 0, svt_av1_highbd_convolve_2d_copy_sr_ssse3));
+    BuildParamsHbd(0, 0, svt_av2_highbd_convolve_2d_copy_sr_ssse3));
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_AVX2, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_convolve_2d_sr_avx2));
+                                        svt_av2_highbd_convolve_2d_sr_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_AVX2, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_convolve_x_sr_avx2));
+                                        svt_av2_highbd_convolve_x_sr_avx2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_AVX2, AV1HbdSrConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_convolve_y_sr_avx2));
+                                        svt_av2_highbd_convolve_y_sr_avx2));
 INSTANTIATE_TEST_SUITE_P(
     ConvolveTestCOPY_AVX2, AV1HbdSrConvolveTest,
-    BuildParamsHbd(0, 0, svt_av1_highbd_convolve_2d_copy_sr_avx2));
+    BuildParamsHbd(0, 0, svt_av2_highbd_convolve_2d_copy_sr_avx2));
 
 #endif  // ARCH_X86_64
 
@@ -1108,30 +1108,30 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_NEON, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_convolve_2d_sr_neon));
+                                        svt_av2_highbd_convolve_2d_sr_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_NEON, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_convolve_x_sr_neon));
+                                        svt_av2_highbd_convolve_x_sr_neon));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON, AV1HbdSrConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_convolve_y_sr_neon));
+                                        svt_av2_highbd_convolve_y_sr_neon));
 INSTANTIATE_TEST_SUITE_P(
     ConvolveTestCOPY_NEON, AV1HbdSrConvolveTest,
-    BuildParamsHbd(0, 0, svt_av1_highbd_convolve_2d_copy_sr_neon));
+    BuildParamsHbd(0, 0, svt_av2_highbd_convolve_2d_copy_sr_neon));
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(ConvolveTestX_SVE, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 0,
-                                        svt_av1_highbd_convolve_x_sr_sve));
+                                        svt_av2_highbd_convolve_x_sr_sve));
 #endif  // HAVE_SVE
 
 #if HAVE_SVE2
 INSTANTIATE_TEST_SUITE_P(ConvolveTest2D_SVE2, AV1HbdSrConvolveTest,
                          BuildParamsHbd(1, 1,
-                                        svt_av1_highbd_convolve_2d_sr_sve2));
+                                        svt_av2_highbd_convolve_2d_sr_sve2));
 INSTANTIATE_TEST_SUITE_P(ConvolveTestY_SVE2, AV1HbdSrConvolveTest,
                          BuildParamsHbd(0, 1,
-                                        svt_av1_highbd_convolve_y_sr_sve2));
+                                        svt_av2_highbd_convolve_y_sr_sve2));
 #endif  // HAVE_SVE2
 #endif  // ARCH_AARCH64
 

@@ -89,13 +89,13 @@ static inline uint8x8_t filter_intra_predictor(uint8x16_t p_lo, uint8x16_t p_hi,
     return vqrshrun_n_s16(acc, FILTER_INTRA_SCALE_BITS);
 }
 
-void svt_av1_filter_intra_predictor_neon_i8mm(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above,
+void svt_av2_filter_intra_predictor_neon_i8mm(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above,
                                               const uint8_t* left, int mode) {
     const int bw = tx_size_wide[tx_size];
     const int bh = tx_size_high[tx_size];
 
     if ((bw == 4) || (bw == 8 && bh == 4) || (bw == 32)) {
-        svt_av1_filter_intra_predictor_neon(dst, stride, tx_size, above, left, mode);
+        svt_av2_filter_intra_predictor_neon(dst, stride, tx_size, above, left, mode);
         return;
     }
 

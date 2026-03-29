@@ -201,7 +201,7 @@ static AOM_FORCE_INLINE void highbd_fidentity4_x4_neon(const int32x4_t* in, int3
     }
 }
 
-void svt_av1_fwd_txfm2d_4x4_neon(int16_t* input, int32_t* output, uint32_t input_stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_4x4_neon(int16_t* input, int32_t* output, uint32_t input_stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     int ud_flip, lr_flip;
@@ -616,7 +616,7 @@ static AOM_FORCE_INLINE void highbd_fidentity8_xn_neon(const int32x4_t* in, int3
     } while (++i < howmany);
 }
 
-void svt_av1_fwd_txfm2d_8x8_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x8_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     int ud_flip, lr_flip;
@@ -1038,7 +1038,7 @@ static void highbd_fidentity16_xn_neon(const int32x4_t* in, int32x4_t* out, int 
     } while (++i < howmany);
 }
 
-void svt_av1_fwd_txfm2d_16x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int ud_flip, lr_flip;
     get_flip_cfg(tx_type, &ud_flip, &lr_flip);
@@ -1364,7 +1364,7 @@ static const fwd_transform_1d_row_many_neon row_rect_highbd_txfm4_xn_arr[TX_TYPE
     highbd_fadst4_row_rect_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_4x8_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_4x8_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                                  bitcol   = fwd_cos_bit_col[0][1];
     int                                  bitrow   = fwd_cos_bit_row[0][1];
@@ -1483,7 +1483,7 @@ static const fwd_transform_1d_row_many_neon row_highbd_txfm8_xn_arr[TX_TYPES] = 
     highbd_fadst8_row_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_4x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_4x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                                  bitcol   = fwd_cos_bit_col[0][2];
     int                                  bitrow   = fwd_cos_bit_row[0][2];
@@ -1534,7 +1534,7 @@ static inline void transpose_8xh(const int32x4_t* in, int32x4_t* out, int n) {
     }
 }
 
-void svt_av1_fwd_txfm2d_8x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int                            bitcol   = fwd_cos_bit_col[1][0];
     const int                            bitrow   = fwd_cos_bit_row[1][0];
@@ -1575,7 +1575,7 @@ void svt_av1_fwd_txfm2d_8x4_neon(int16_t* input, int32_t* coeff, uint32_t stride
     transpose_8xh(buf0, (int32x4_t*)coeff, 8);
 }
 
-void svt_av1_fwd_txfm2d_8x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x16_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm16_xn_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_rect_highbd_txfm8_xn_arr[tx_type];
@@ -1815,7 +1815,7 @@ static const fwd_transform_1d_col_many_neon col_highbd_txfm32_xn_arr[TX_TYPES] =
     NULL // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_8x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm32_xn_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_highbd_txfm8_xn_arr[tx_type];
@@ -1873,7 +1873,7 @@ static inline void transpose_16xh(const int32x4_t* in, int32x4_t* out, int n) {
     }
 }
 
-void svt_av1_fwd_txfm2d_16x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x4_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                                  bitcol   = fwd_cos_bit_col[2][0];
     int                                  bitrow   = fwd_cos_bit_row[2][0];
@@ -1952,7 +1952,7 @@ static const fwd_transform_1d_row_many_neon row_rect_highbd_txfm16_xn_arr[TX_TYP
     highbd_fadst16_row_rect_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_16x8_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x8_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm8_xn_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_rect_highbd_txfm16_xn_arr[tx_type];
@@ -1992,7 +1992,7 @@ void svt_av1_fwd_txfm2d_16x8_neon(int16_t* input, int32_t* coeff, uint32_t strid
     transpose_16xh(buf0, (int32x4_t*)coeff, 32);
 }
 
-void svt_av1_fwd_txfm2d_16x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x32_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm32_xn_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_rect_highbd_txfm16_xn_arr[tx_type];
@@ -2390,7 +2390,7 @@ static void highbd_fdct64_x4_neon(const int32x4_t* input, int32x4_t* output, int
     output[63] = x10[63];
 }
 
-void svt_av1_fwd_txfm2d_16x64_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x64_neon(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int bitcol = fwd_cos_bit_col[2][4];
     const int bitrow = fwd_cos_bit_row[2][4];
@@ -2454,7 +2454,7 @@ static inline void transpose_32xh(const int32x4_t* in, int32x4_t* out, int n) {
     }
 }
 
-void svt_av1_fwd_txfm2d_32x8_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x8_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm8_xn_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_highbd_txfm32_x4_arr[tx_type];
@@ -2502,7 +2502,7 @@ static const fwd_transform_1d_row_many_neon row_rect_highbd_txfm32_x4_arr[TX_TYP
     NULL // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_32x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm16_xn_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_rect_highbd_txfm32_x4_arr[tx_type];
@@ -2528,7 +2528,7 @@ void svt_av1_fwd_txfm2d_32x16_neon(int16_t* input, int32_t* output, uint32_t str
     transpose_32xh(buf0, (int32x4_t*)output, 128);
 }
 
-void svt_av1_fwd_txfm2d_32x32_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x32_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm32_xn_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_highbd_txfm32_x4_arr[tx_type];
@@ -2563,7 +2563,7 @@ static AOM_FORCE_INLINE void round_shift2_rect_array_s32_neon(const int32x4_t* i
     } while (++i < size);
 }
 
-void svt_av1_fwd_txfm2d_32x64_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x64_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     (void)tx_type;
     int bitcol = fwd_cos_bit_col[3][4];
@@ -2613,7 +2613,7 @@ static inline void transpose_64xh(const int32x4_t* in, int32x4_t* out, int n) {
     }
 }
 
-void svt_av1_fwd_txfm2d_64x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x16_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int bitcol = fwd_cos_bit_col[4][2];
     const int bitrow = fwd_cos_bit_row[4][2];
@@ -2638,7 +2638,7 @@ void svt_av1_fwd_txfm2d_64x16_neon(int16_t* input, int32_t* output, uint32_t str
     transpose_64xh(buf1, (int32x4_t*)output, 256);
 }
 
-void svt_av1_fwd_txfm2d_64x32_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x32_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     (void)tx_type;
     int bitcol = fwd_cos_bit_col[4][3];
@@ -2708,7 +2708,7 @@ static inline void fidtx64x64_neon(int32x4_t* input, int32x4_t* output, const in
     }
 }
 
-void svt_av1_fwd_txfm2d_64x64_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x64_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     switch (tx_type) {
@@ -2780,7 +2780,7 @@ static AOM_FORCE_INLINE void highbd_fidentity4_N4_x4_neon(const int32x4_t* in, i
     out[0]                = vrshrq_n_s32(a_low, new_sqrt2_bits);
 }
 
-void svt_av1_fwd_txfm2d_4x4_N4_neon(int16_t* input, int32_t* output, uint32_t input_stride, TxType tx_type,
+void svt_av2_fwd_txfm2d_4x4_N4_neon(int16_t* input, int32_t* output, uint32_t input_stride, TxType tx_type,
                                     uint8_t bd) {
     (void)bd;
 
@@ -3058,7 +3058,7 @@ static inline void write_buffer_8x8_N4(int32x2_t in0, int32x2_t in1, int32_t* ou
     memset(out + 2 * 8, 0, 6 * 8 * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_8x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     int ud_flip, lr_flip;
@@ -3490,7 +3490,7 @@ static inline void load_buffer_16x4_in_16x16_flip(const int16_t* input, int32x4_
     load_buffer_4x4(input + 3 * 4, buf + 0 * 16, stride, 1);
 }
 
-void svt_av1_fwd_txfm2d_16x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int ud_flip, lr_flip;
     get_flip_cfg(tx_type, &ud_flip, &lr_flip);
@@ -3864,7 +3864,7 @@ static inline void load_buffer_32x8_in_32x32(const int16_t* input, int32x4_t* bu
     load_buffer_4x8(input + 7 * 4, buf + 7 * 32, stride, 0);
 }
 
-void svt_av1_fwd_txfm2d_32x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     // Workspaces for column/row-wise transforms.
@@ -4364,7 +4364,7 @@ static inline void load_buffer_16x16_in_64x64(const int16_t* input, int32x4_t* b
     load_buffer_4x4_N4(input + 12 * stride + 12, buf + 12 + 3 * 64, stride, 0);
 }
 
-void svt_av1_fwd_txfm2d_64x64_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x64_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     switch (tx_type) {
@@ -4471,7 +4471,7 @@ static inline void write_buffer_4x4_N2(int32x2_t in0, int32x2_t in1, int32_t* ou
     memset(out + 2 * 4, 0, 2 * 4 * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_4x4_N2_neon(int16_t* input, int32_t* output, uint32_t input_stride, TxType tx_type,
+void svt_av2_fwd_txfm2d_4x4_N2_neon(int16_t* input, int32_t* output, uint32_t input_stride, TxType tx_type,
                                     uint8_t bd) {
     (void)bd;
 
@@ -4775,7 +4775,7 @@ static inline void write_buffer_8x8_N2(const int32x4_t* buf, int32_t* output) {
     memset(output + 4 * 8, 0, 4 * 8 * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_8x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     int ud_flip, lr_flip;
@@ -5251,7 +5251,7 @@ static inline void load_buffer_16x8_in_16x16_flip(const int16_t* input, int32x4_
     load_buffer_4x8(input + 3 * 4, buf + 0 * 16, stride, 1);
 }
 
-void svt_av1_fwd_txfm2d_16x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int ud_flip, lr_flip;
     get_flip_cfg(tx_type, &ud_flip, &lr_flip);
@@ -5662,7 +5662,7 @@ static inline void load_buffer_32x16_in_32x32(const int16_t* input, int32x4_t* b
     }
 }
 
-void svt_av1_fwd_txfm2d_32x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     // Workspaces for column/row-wise transforms.
@@ -6121,7 +6121,7 @@ static inline void shift_right_2_round_s32_wx32_N2(const int32x4_t* in, int32x4_
     }
 }
 
-void svt_av1_fwd_txfm2d_64x64_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x64_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
 
     switch (tx_type) {
@@ -6217,7 +6217,7 @@ static const fwd_transform_1d_row_neon row_rect_highbd_txfm4_x4_N2_arr[TX_TYPES]
     highbd_fadst4_N2_row_rect_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_4x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_4x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                             bitcol   = fwd_cos_bit_col[0][1];
     int                             bitrow   = fwd_cos_bit_row[0][1];
@@ -6288,7 +6288,7 @@ static const fwd_transform_1d_row_many_neon row_highbd_txfm4_xn_N2_arr[TX_TYPES]
     highbd_fadst4_N2_row_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_4x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_4x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                                  bitcol   = fwd_cos_bit_col[0][2];
     int                                  bitrow   = fwd_cos_bit_row[0][2];
@@ -6380,7 +6380,7 @@ static const fwd_transform_1d_row_neon row_rect_highbd_txfm8_x4_N2_arr[TX_TYPES]
     highbd_fadst8_N2_row_rect_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_8x4_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x4_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int                            bitcol   = fwd_cos_bit_col[1][0];
     const int                            bitrow   = fwd_cos_bit_row[1][0];
@@ -6481,7 +6481,7 @@ static AOM_FORCE_INLINE void transpose_arrays_s32_4nx4n_in_4mx4m(const int32x4_t
     }
 }
 
-void svt_av1_fwd_txfm2d_8x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int                            bitcol   = fwd_cos_bit_col[1][2];
     const int                            bitrow   = fwd_cos_bit_row[1][2];
@@ -6569,7 +6569,7 @@ static const fwd_transform_1d_row_many_neon row_highbd_txfm8_xn_N2_arr[TX_TYPES]
     highbd_fadst8_N2_row_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_8x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int                            bitcol   = fwd_cos_bit_col[1][3];
     const int                            bitrow   = fwd_cos_bit_row[1][3];
@@ -6632,7 +6632,7 @@ static inline void write_buffer_16xh_N2(int32x4_t* buf, int32_t* output, int hei
     memset(output + 16 * h, 0, 16 * h * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_16x4_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x4_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                                  bitcol   = fwd_cos_bit_col[2][0];
     int                                  bitrow   = fwd_cos_bit_row[2][0];
@@ -6722,7 +6722,7 @@ static const fwd_transform_1d_row_neon row_rect_highbd_txfm16_x4_N2_arr[TX_TYPES
     highbd_fadst16_N2_row_rect_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_16x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm8_xn_N2_arr[tx_type];
     const fwd_transform_1d_row_neon      row_txfm = row_rect_highbd_txfm16_x4_N2_arr[tx_type];
@@ -6787,7 +6787,7 @@ static const fwd_transform_1d_row_many_neon row_rect_highbd_txfm16_xn_N2_arr[TX_
     highbd_fadst16_N2_row_rect_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_16x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm32_xn_N2_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_rect_highbd_txfm16_xn_N2_arr[tx_type];
@@ -6816,7 +6816,7 @@ void svt_av1_fwd_txfm2d_16x32_N2_neon(int16_t* input, int32_t* output, uint32_t 
     write_buffer_16xh_N2(buf1, output, 32);
 }
 
-void svt_av1_fwd_txfm2d_16x64_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x64_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int bitcol = fwd_cos_bit_col[2][4];
     const int bitrow = fwd_cos_bit_row[2][4];
@@ -6874,7 +6874,7 @@ static const fwd_transform_1d_row_neon row_highbd_txfm32_x4_N2_arr[TX_TYPES] = {
 
 };
 
-void svt_av1_fwd_txfm2d_32x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x8_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm8_xn_N2_arr[tx_type];
     const fwd_transform_1d_row_neon      row_txfm = row_highbd_txfm32_x4_N2_arr[tx_type];
@@ -6926,7 +6926,7 @@ static const fwd_transform_1d_row_many_neon row_rect_highbd_txfm32_xn_N2_arr[TX_
 
 };
 
-void svt_av1_fwd_txfm2d_32x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm16_xn_N2_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_rect_highbd_txfm32_xn_N2_arr[tx_type];
@@ -6955,7 +6955,7 @@ void svt_av1_fwd_txfm2d_32x16_N2_neon(int16_t* input, int32_t* output, uint32_t 
     write_buffer_32xh_N2(buf1, output, 16);
 }
 
-void svt_av1_fwd_txfm2d_32x64_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x64_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     (void)tx_type;
     int bitcol = fwd_cos_bit_col[3][4];
@@ -6999,7 +6999,7 @@ static inline void write_buffer_64xh_N2(int32x4_t* buf, int32_t* output, int hei
     memset(output + 64 * h, 0, 64 * h * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_64x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x16_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int bitcol = fwd_cos_bit_col[4][2];
     const int bitrow = fwd_cos_bit_row[4][2];
@@ -7025,7 +7025,7 @@ void svt_av1_fwd_txfm2d_64x16_N2_neon(int16_t* input, int32_t* output, uint32_t 
     write_buffer_64xh_N2(buf1, output, 16);
 }
 
-void svt_av1_fwd_txfm2d_64x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x32_N2_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     (void)tx_type;
     int bitcol = fwd_cos_bit_col[4][3];
@@ -7106,7 +7106,7 @@ static inline void write_buffer_4xh_N4(int32x4_t* buf, int32_t* output, int heig
     memset(output + 4 * h, 0, 4 * (height - h) * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_4x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_4x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                             bitcol   = fwd_cos_bit_col[0][1];
     int                             bitrow   = fwd_cos_bit_row[0][1];
@@ -7177,7 +7177,7 @@ static const fwd_transform_1d_row_many_neon row_highbd_txfm4_xn_N4_arr[TX_TYPES]
     highbd_fadst4_N4_row_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_4x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_4x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                                  bitcol   = fwd_cos_bit_col[0][2];
     int                                  bitrow   = fwd_cos_bit_row[0][2];
@@ -7269,7 +7269,7 @@ static inline void write_buffer_8xh_N4(int32x4_t* buf, int32_t* output, int heig
     memset(output + 8 * h, 0, 8 * (height - h) * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_8x4_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x4_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int                            bitcol   = fwd_cos_bit_col[1][0];
     const int                            bitrow   = fwd_cos_bit_row[1][0];
@@ -7335,7 +7335,7 @@ static const fwd_transform_1d_col_many_neon col_highbd_txfm16_xn_N4_arr[TX_TYPES
     highbd_fidentity16_N4_col_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_8x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int                            bitcol   = fwd_cos_bit_col[1][2];
     const int                            bitrow   = fwd_cos_bit_row[1][2];
@@ -7423,7 +7423,7 @@ static const fwd_transform_1d_row_many_neon row_highbd_txfm8_xn_N4_arr[TX_TYPES]
     highbd_fadst8_N4_row_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_8x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_8x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int                            bitcol   = fwd_cos_bit_col[1][3];
     const int                            bitrow   = fwd_cos_bit_row[1][3];
@@ -7484,7 +7484,7 @@ static inline void write_buffer_16xh_N4(int32x4_t* buf, int32_t* output, int hei
     memset(output + 16 * h, 0, 16 * (height - h) * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_16x4_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x4_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int                                  bitcol   = fwd_cos_bit_col[2][0];
     int                                  bitrow   = fwd_cos_bit_row[2][0];
@@ -7574,7 +7574,7 @@ static const fwd_transform_1d_row_neon row_rect_highbd_txfm16_x4_N4_arr[TX_TYPES
     highbd_fadst16_N4_row_rect_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_16x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm8_xn_N4_arr[tx_type];
     const fwd_transform_1d_row_neon      row_txfm = row_rect_highbd_txfm16_x4_N4_arr[tx_type];
@@ -7639,7 +7639,7 @@ static const fwd_transform_1d_row_many_neon row_rect_highbd_txfm16_xn_N4_arr[TX_
     highbd_fadst16_N4_row_rect_many_neon // H_FLIPADST
 };
 
-void svt_av1_fwd_txfm2d_16x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm32_xn_N4_arr[tx_type];
     const fwd_transform_1d_row_many_neon row_txfm = row_rect_highbd_txfm16_xn_N4_arr[tx_type];
@@ -7668,7 +7668,7 @@ void svt_av1_fwd_txfm2d_16x32_N4_neon(int16_t* input, int32_t* output, uint32_t 
     write_buffer_16xh_N4(buf1, output, 32);
 }
 
-void svt_av1_fwd_txfm2d_16x64_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_16x64_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int bitcol = fwd_cos_bit_col[2][4];
     const int bitrow = fwd_cos_bit_row[2][4];
@@ -7706,7 +7706,7 @@ static inline void write_buffer_32xh_N4(int32x4_t* buf, int32_t* output, int hei
 
 TRANSFORM_ROW_ONE(fdct32_N4, 32)
 
-void svt_av1_fwd_txfm2d_32x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x8_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     int       bitcol = fwd_cos_bit_col[3][1];
     int       bitrow = fwd_cos_bit_row[3][1];
@@ -7776,7 +7776,7 @@ static const fwd_transform_1d_row_neon row_rect_highbd_txfm32_x4_N4_arr[TX_TYPES
 
 };
 
-void svt_av1_fwd_txfm2d_32x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const fwd_transform_1d_col_many_neon col_txfm = col_highbd_txfm16_xn_N4_arr[tx_type];
     const fwd_transform_1d_row_neon      row_txfm = row_rect_highbd_txfm32_x4_N4_arr[tx_type];
@@ -7805,7 +7805,7 @@ void svt_av1_fwd_txfm2d_32x16_N4_neon(int16_t* input, int32_t* output, uint32_t 
     write_buffer_32xh_N4(buf1, output, 16);
 }
 
-void svt_av1_fwd_txfm2d_32x64_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_32x64_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     (void)tx_type;
     int bitcol = fwd_cos_bit_col[3][4];
@@ -7841,7 +7841,7 @@ static inline void write_buffer_64xh_N4(int32x4_t* buf, int32_t* output, int hei
     memset(output + 64 * h, 0, 64 * (height - h) * sizeof(int32_t));
 }
 
-void svt_av1_fwd_txfm2d_64x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x16_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     const int bitcol = fwd_cos_bit_col[4][2];
     const int bitrow = fwd_cos_bit_row[4][2];
@@ -7867,7 +7867,7 @@ void svt_av1_fwd_txfm2d_64x16_N4_neon(int16_t* input, int32_t* output, uint32_t 
     write_buffer_64xh_N4(buf1, output, 16);
 }
 
-void svt_av1_fwd_txfm2d_64x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
+void svt_av2_fwd_txfm2d_64x32_N4_neon(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     (void)bd;
     (void)tx_type;
     int bitcol = fwd_cos_bit_col[4][3];

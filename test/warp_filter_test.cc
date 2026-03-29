@@ -16,7 +16,7 @@ using libaom_test::AV1HighbdWarpFilter::AV1HighbdWarpFilterTest;
 using libaom_test::AV1WarpFilter::AV1WarpFilterTest;
 using std::make_tuple;
 using std::tuple;
-using svt_av1_test_tool::SVTRandom;
+using svt_av2_test_tool::SVTRandom;
 
 namespace {
 
@@ -29,7 +29,7 @@ TEST_P(AV1WarpFilterTest, DISABLED_Speed) {
 
 INSTANTIATE_TEST_SUITE_P(
     C, AV1WarpFilterTest,
-    libaom_test::AV1WarpFilter::BuildParams(svt_av1_warp_affine_c));
+    libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_c));
 
 TEST_P(AV1HighbdWarpFilterTest, CheckOutput) {
     RunCheckOutput(std::get<4>(TEST_GET_PARAM(0)));
@@ -42,44 +42,44 @@ TEST_P(AV1HighbdWarpFilterTest, DISABLED_Speed) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, AV1WarpFilterTest,
-    libaom_test::AV1WarpFilter::BuildParams(svt_av1_warp_affine_avx2));
+    libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_avx2));
 
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, AV1WarpFilterTest,
-    libaom_test::AV1WarpFilter::BuildParams(svt_av1_warp_affine_sse4_1));
+    libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_sse4_1));
 
 INSTANTIATE_TEST_SUITE_P(AVX2, AV1HighbdWarpFilterTest,
                          libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av1_highbd_warp_affine_avx2));
+                             svt_av2_highbd_warp_affine_avx2));
 
 INSTANTIATE_TEST_SUITE_P(SSE4_1, AV1HighbdWarpFilterTest,
                          libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av1_highbd_warp_affine_sse4_1));
+                             svt_av2_highbd_warp_affine_sse4_1));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, AV1WarpFilterTest,
-    libaom_test::AV1WarpFilter::BuildParams(svt_av1_warp_affine_neon));
+    libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_neon));
 
 INSTANTIATE_TEST_SUITE_P(NEON, AV1HighbdWarpFilterTest,
                          libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av1_highbd_warp_affine_neon));
+                             svt_av2_highbd_warp_affine_neon));
 
 #if HAVE_NEON_I8MM
 INSTANTIATE_TEST_SUITE_P(
     NEON_I8MM, AV1WarpFilterTest,
-    libaom_test::AV1WarpFilter::BuildParams(svt_av1_warp_affine_neon_i8mm));
+    libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_neon_i8mm));
 #endif  // HAVE_NEON_I8MM
 
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, AV1WarpFilterTest,
-    libaom_test::AV1WarpFilter::BuildParams(svt_av1_warp_affine_sve));
+    libaom_test::AV1WarpFilter::BuildParams(svt_av2_warp_affine_sve));
 
 INSTANTIATE_TEST_SUITE_P(SVE, AV1HighbdWarpFilterTest,
                          libaom_test::AV1HighbdWarpFilter::BuildParams(
-                             svt_av1_highbd_warp_affine_sve));
+                             svt_av2_highbd_warp_affine_sve));
 #endif  // HAVE_SVE
 #endif  // ARCH_AARCH64
 
