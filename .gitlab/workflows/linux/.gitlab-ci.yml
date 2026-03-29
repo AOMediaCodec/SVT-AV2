@@ -480,7 +480,9 @@ Linux libavif (Static):
 
 Linux FFmpeg (n7.1, Static):
   extends: .linux-test-base
-  stage: ffmpeg
+  stage: .pre
+  rules:
+    - when: never  # Disabled: ffmpeg integration not yet available for SVT-AV2
   dependencies: []
   allow_failure: true
   variables:
@@ -528,7 +530,9 @@ Linux FFmpeg (n7.1, Static):
 
 Linux FFmpeg (n5.0, Static):
   extends: .linux-test-base
-  stage: ffmpeg
+  stage: .pre
+  rules:
+    - when: never  # Disabled: ffmpeg integration not yet available for SVT-AV2
   dependencies: []
   variables:
     CC: gcc-11

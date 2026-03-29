@@ -9,7 +9,7 @@ stages:
   - check
   - compile
   - standalone
-  - ffmpeg
+  #- ffmpeg  # Disabled: ffmpeg integration not yet available for SVT-AV2
   - test
   - test-2 # Needed for weekend testing on aom-testing repo
   - test-3 # Needed for weekend testing on aom-testing repo

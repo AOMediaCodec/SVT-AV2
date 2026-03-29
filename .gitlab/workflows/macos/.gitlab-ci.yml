@@ -180,7 +180,9 @@ macOS Enc Test (m1):
 
 macOS FFmpeg (Static, x86):
   extends: .macos-test-base
-  stage: ffmpeg
+  stage: .pre
+  rules:
+    - when: never  # Disabled: ffmpeg integration not yet available for SVT-AV2
   dependencies: []
   variables:
     CFLAGS: -pipe
@@ -231,7 +233,9 @@ macOS FFmpeg (Static, m1):
     - macos
     - shell
     - m1
-  stage: ffmpeg
+  stage: .pre
+  rules:
+    - when: never  # Disabled: ffmpeg integration not yet available for SVT-AV2
   dependencies: []
   variables:
     CFLAGS: -pipe
