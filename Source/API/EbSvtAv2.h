@@ -25,7 +25,7 @@ extern "C" {
 struct SvtMetadataArray;
 
 // API Version
-#define SVT_AV2_VERSION_MAJOR 4
+#define SVT_AV2_VERSION_MAJOR 0
 #define SVT_AV2_VERSION_MINOR 1
 #define SVT_AV2_VERSION_PATCHLEVEL 0
 
