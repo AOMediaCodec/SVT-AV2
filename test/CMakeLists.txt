@@ -187,19 +187,19 @@ set(lib_list ${arch_neutral_lib_list} ${x86_arch_lib_list} ${arm_arch_lib_list})
 
 if(UNIX)
   # App Source Files
-  add_executable(SvtAv1UnitTests ${all_files})
+  add_executable(SvtAv2UnitTests ${all_files})
   # Link the Encoder App
-  target_link_libraries(SvtAv1UnitTests ${lib_list} pthread m)
+  target_link_libraries(SvtAv2UnitTests ${lib_list} pthread m)
 else()
-  cxx_executable_with_flags(SvtAv1UnitTests "${cxx_default}" "${lib_list}"
+  cxx_executable_with_flags(SvtAv2UnitTests "${cxx_default}" "${lib_list}"
                             ${all_files})
 endif()
 
-add_dependencies(SvtAv1UnitTests SvtAv1Enc)
+add_dependencies(SvtAv2UnitTests SvtAv2Enc)
 
-install(TARGETS SvtAv1UnitTests RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS SvtAv2UnitTests RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-add_test(NAME SvtAv1UnitTests COMMAND SvtAv1UnitTests)
+add_test(NAME SvtAv2UnitTests COMMAND SvtAv2UnitTests)
 
 add_subdirectory(api_test)
 add_subdirectory(e2e_test)

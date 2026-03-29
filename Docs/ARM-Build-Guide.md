@@ -73,7 +73,7 @@
   For the binaries to operate properly on your system, the following conditions have to be met:
 
 - On any of the Linux* Operating Systems listed above, copy the binaries under a location of your choice.
-- Change the permissions on the sample application `SvtAV2EncApp` executable by running the command: `chmod +x SvtAv2EncApp`
+- Change the permissions on the sample application `SvtAv2EncApp` executable by running the command: `chmod +x SvtAv2EncApp`
 - cd into your chosen location
 - Run the sample application to encode
 

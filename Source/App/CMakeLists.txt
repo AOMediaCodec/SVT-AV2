@@ -38,15 +38,15 @@ set(all_files
     )
 
 # App Source Files
-add_executable(SvtAv1EncApp
+add_executable(SvtAv2EncApp
     ${all_files})
 
 if(TARGET safestringlib)
-    target_sources(SvtAv1EncApp PRIVATE $<TARGET_OBJECTS:safestringlib>)
+    target_sources(SvtAv2EncApp PRIVATE $<TARGET_OBJECTS:safestringlib>)
 endif()
 
 #********** SET COMPILE FLAGS************
 # Link the Encoder App
-target_link_libraries(SvtAv1EncApp PRIVATE SvtAv1Enc)
+target_link_libraries(SvtAv2EncApp PRIVATE SvtAv2Enc)
 
-install(TARGETS SvtAv1EncApp RUNTIME COMPONENT Runtime DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS SvtAv2EncApp RUNTIME COMPONENT Runtime DESTINATION ${CMAKE_INSTALL_BINDIR})

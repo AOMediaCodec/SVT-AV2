@@ -12,7 +12,7 @@
 
 # APP Directory CMakeLists.txt
 
-set(SVT_AV1_E2E_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
+set(SVT_AV2_E2E_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 include(test_data_util.cmake)
 include(libaom_dependency.cmake)
 
@@ -47,7 +47,7 @@ set(all_files
     dec_bitstream.h
     dec_bitstream.c)
 
-set(lib_list SvtAv1Enc gtest_all aom)
+set(lib_list SvtAv2Enc gtest_all aom)
 
 if(TARGET safestringlib)
     list(APPEND lib_list $<TARGET_OBJECTS:safestringlib>)
@@ -58,17 +58,17 @@ if(MSVC)
 endif()
 
 if(MSVC) # Use custom function for adding msvc's flags like bigobj
-    cxx_executable_with_flags(SvtAv1E2ETests "${cxx_default}" "${lib_list}"
+    cxx_executable_with_flags(SvtAv2E2ETests "${cxx_default}" "${lib_list}"
                               ${all_files})
 else()
     # App Source Files
-    add_executable(SvtAv1E2ETests ${all_files})
+    add_executable(SvtAv2E2ETests ${all_files})
     # Link the Encoder App
-    target_link_libraries(SvtAv1E2ETests ${lib_list} pthread m)
+    target_link_libraries(SvtAv2E2ETests ${lib_list} pthread m)
 endif()
 
 target_include_directories(
-    SvtAv1E2ETests
+    SvtAv2E2ETests
     PRIVATE ${PROJECT_SOURCE_DIR}/Source/API
             ${PROJECT_SOURCE_DIR}/test
             ${CMAKE_BINARY_DIR}/libaom/install/include
@@ -77,10 +77,10 @@ target_include_directories(
             ${PROJECT_SOURCE_DIR}/third_party/googletest/include
             ${PROJECT_SOURCE_DIR}/third_party/googletest/src)
 
-add_test(NAME SvtAv1E2ETests COMMAND SvtAv1E2ETests)
+add_test(NAME SvtAv2E2ETests COMMAND SvtAv2E2ETests)
 
 # testdata download targets.
-set(TEST_DATA_LIST_FILE "${SVT_AV1_E2E_ROOT}/test_vector_list.txt")
+set(TEST_DATA_LIST_FILE "${SVT_AV2_E2E_ROOT}/test_vector_list.txt")
 make_test_data_lists("${TEST_DATA_LIST_FILE}" test_files test_file_checksums)
 list(LENGTH test_files num_test_files)
 list(LENGTH test_file_checksums num_test_file_checksums)
@@ -95,9 +95,9 @@ foreach(test_index RANGE ${max_file_index})
     add_custom_target(
         testdata_${test_file}
         COMMAND
-            ${CMAKE_COMMAND} -DSVT_AV1_E2E_ROOT="${SVT_AV1_E2E_ROOT}"
+            ${CMAKE_COMMAND} -DSVT_AV2_E2E_ROOT="${SVT_AV2_E2E_ROOT}"
             -DSVT_AV1_TEST_FILE="${test_file}"
             -DAVT_AV1_TEST_CHECKSUM="${test_file_checksum}" -P
-            "${SVT_AV1_E2E_ROOT}/test_data_download_worker.cmake")
+            "${SVT_AV2_E2E_ROOT}/test_data_download_worker.cmake")
     add_dependencies(TestVectors testdata_${test_file})
 endforeach()

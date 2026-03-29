@@ -21,35 +21,35 @@ include_directories(${PROJECT_SOURCE_DIR}/test/
 
 set(all_files
     MultiEncoderTest.cc
-    SvtAv1EncApiTest.cc
-    SvtAv1EncApiTest.h
-    SvtAv1EncParamsTest.cc
+    SvtAv2EncApiTest.cc
+    SvtAv2EncApiTest.h
+    SvtAv2EncParamsTest.cc
     params.h
     ${PROJECT_SOURCE_DIR}/test/e2e_test/VideoSource.cc
     )
 
 set(lib_list
-    SvtAv1Enc
+    SvtAv2Enc
     gtest_all)
 
 if(UNIX)
   # App Source Files
-    add_executable(SvtAv1ApiTests
+    add_executable(SvtAv2ApiTests
       ${all_files})
 
     # Link the Encoder App
-     target_link_libraries(SvtAv1ApiTests
+     target_link_libraries(SvtAv2ApiTests
         ${lib_list}
         pthread
         m)
 
 else()
-    cxx_executable_with_flags(SvtAv1ApiTests
+    cxx_executable_with_flags(SvtAv2ApiTests
         "${cxx_default}"
         "${lib_list}"
         ${all_files})
 endif()
 
-install(TARGETS SvtAv1ApiTests RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS SvtAv2ApiTests RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-add_test(NAME SvtAv1ApiTests COMMAND SvtAv1ApiTests)
+add_test(NAME SvtAv2ApiTests COMMAND SvtAv2ApiTests)

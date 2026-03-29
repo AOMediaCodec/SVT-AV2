@@ -16,7 +16,7 @@ if("${CMAKE_CURRENT_SOURCE_DIR}" STREQUAL "${CMAKE_CURRENT_BINARY_DIR}")
                     "Please use the Build folder or create your own.")
 endif()
 
-project(svt-av1 VERSION 4.1.0
+project(svt-av2 VERSION 4.1.0
     LANGUAGES C CXX)
 
 set(VERSION_TAG "")
@@ -236,27 +236,27 @@ set(CMAKE_CXX_STANDARD 11)
 option(BUILD_SHARED_LIBS "Build shared libraries (DLLs)." ON)
 message(STATUS "BUILD_SHARED_LIBS: ${BUILD_SHARED_LIBS}")
 
-option(BUILD_TESTING "Build SvtAv1UnitTests, SvtAv1ApiTests, and SvtAv1E2ETests unit tests")
+option(BUILD_TESTING "Build SvtAv2UnitTests, SvtAv2ApiTests, and SvtAv2E2ETests unit tests")
 option(COVERAGE "Generate coverage report")
 if(NOT MSVC)
-    option(SVT_AV1_PGO "Enable profile guided optimization. Creates the RunPGO and CompilePGO targets")
+    option(SVT_AV2_PGO "Enable profile guided optimization. Creates the RunPGO and CompilePGO targets")
     # options for internal use
     option(SVT_INTERNAL_PGO_GENERATE "Generate a profile guided optimization profile")
     option(SVT_INTERNAL_PGO_USE "Use a profile for profile guided optimization")
     mark_as_advanced(SVT_INTERNAL_PGO_GENERATE SVT_INTERNAL_PGO_USE)
-    set(SVT_AV1_PGO_DIR "${CMAKE_BINARY_DIR}" CACHE PATH "Path to the directory passed to -fprofile-dir for use with profile guided optimization")
-    set(SVT_AV1_PGO_CUSTOM_VIDEOS "" CACHE STRING "Semi-colon separated list of directories with y4m videos to run PGO on instead of objective-1-fast")
+    set(SVT_AV2_PGO_DIR "${CMAKE_BINARY_DIR}" CACHE PATH "Path to the directory passed to -fprofile-dir for use with profile guided optimization")
+    set(SVT_AV2_PGO_CUSTOM_VIDEOS "" CACHE STRING "Semi-colon separated list of directories with y4m videos to run PGO on instead of objective-1-fast")
 else()
-    set(SVT_AV1_PGO OFF)
+    set(SVT_AV2_PGO OFF)
 endif()
 
-if(MSVC AND SVT_AV1_PGO)
+if(MSVC AND SVT_AV2_PGO)
     message(WARNING "PGO is not yet supported for MSVC, disabling")
-    unset(SVT_AV1_PGO)
-    unset(SVT_AV1_PGO CACHE)
+    unset(SVT_AV2_PGO)
+    unset(SVT_AV2_PGO CACHE)
 endif()
 
-if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND SVT_AV1_PGO)
+if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND SVT_AV2_PGO)
     find_program(LLVM_PROFDATA llvm-profdata)
     if(NOT LLVM_PROFDATA)
         message(FATAL_ERROR "llvm-profdata not found.")
@@ -266,7 +266,7 @@ endif()
 option(BUILD_APPS "Build Enc Apps" ON)
 option(EXCLUDE_HASH "Disables the use of the git hash in the build to produce hash exact binaries, implies REPRODUCIBLE_BUILDS")
 option(REPRODUCIBLE_BUILDS "Disable use of certain C macros to always generate reproducable builds" ${EXCLUDE_HASH})
-if(SVT_AV1_PGO AND NOT BUILD_APPS)
+if(SVT_AV2_PGO AND NOT BUILD_APPS)
     message(FATAL_ERROR "Can't use pgo and not build the apps")
 endif()
 
@@ -275,8 +275,8 @@ if(SVT_INTERNAL_PGO_USE)
         set(PGO_COMPILER_FLAGS "/GL")
         set(PGO_LINKER_FLAGS "/LTCG /USEPROFILE")
     else()
-        set(PGO_COMPILER_FLAGS "-fprofile-use=${SVT_AV1_PGO_DIR}")
-        set(PGO_LINKER_FLAGS "-fprofile-use=${SVT_AV1_PGO_DIR}")
+        set(PGO_COMPILER_FLAGS "-fprofile-use=${SVT_AV2_PGO_DIR}")
+        set(PGO_LINKER_FLAGS "-fprofile-use=${SVT_AV2_PGO_DIR}")
         if (CMAKE_C_COMPILER_ID STREQUAL "GNU") # GCC
             # We want unprofiled code optimised for speed, not size, so we mark the profiling data as "partial".
             set(PGO_COMPILER_FLAGS "${PGO_COMPILER_FLAGS} -fprofile-correction -fprofile-partial-training")
@@ -288,12 +288,12 @@ elseif(SVT_INTERNAL_PGO_GENERATE)
         set(PGO_COMPILER_FLAGS "/GL")
         set(PGO_LINKER_FLAGS "/LTCG /GENPROFILE")
     else()
-        set(PGO_COMPILER_FLAGS "-fprofile-generate=${SVT_AV1_PGO_DIR}")
-        set(PGO_LINKER_FLAGS "-fprofile-generate=${SVT_AV1_PGO_DIR}")
+        set(PGO_COMPILER_FLAGS "-fprofile-generate=${SVT_AV2_PGO_DIR}")
+        set(PGO_LINKER_FLAGS "-fprofile-generate=${SVT_AV2_PGO_DIR}")
     endif()
 endif()
 
-if(SVT_AV1_PGO)
+if(SVT_AV2_PGO)
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${PGO_COMPILER_FLAGS}")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${PGO_COMPILER_FLAGS}")
     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${PGO_LINKER_FLAGS}")
@@ -406,11 +406,11 @@ endmacro()
 
 if((CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL "9.0") OR
    (CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL "12.0"))
-    option(SVT_AV1_LTO "Attempt to enable Link Time Optimization if available" ON)
+    option(SVT_AV2_LTO "Attempt to enable Link Time Optimization if available" ON)
 else()
-    option(SVT_AV1_LTO "Attempt to enable Link Time Optimization if available" OFF)
+    option(SVT_AV2_LTO "Attempt to enable Link Time Optimization if available" OFF)
 endif()
-if(SVT_AV1_LTO)
+if(SVT_AV2_LTO)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT svt_av1_ipo_supported)
     if(svt_av1_ipo_supported AND NOT DEFINED CMAKE_INTERPROCEDURAL_OPTIMIZATION)
@@ -627,14 +627,14 @@ if(COVERAGE)
     add_clike_and_ld_flags(--coverage)
 endif()
 
-set(SVT_AV1_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}")
-set(SVT_AV1_LIBDIR "${CMAKE_INSTALL_LIBDIR}")
+set(SVT_AV2_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}")
+set(SVT_AV2_LIBDIR "${CMAKE_INSTALL_LIBDIR}")
 
-if(NOT IS_ABSOLUTE "${SVT_AV1_INCLUDEDIR}")
-    string(PREPEND SVT_AV1_INCLUDEDIR "\${prefix}/")
+if(NOT IS_ABSOLUTE "${SVT_AV2_INCLUDEDIR}")
+    string(PREPEND SVT_AV2_INCLUDEDIR "\${prefix}/")
 endif()
 if(NOT IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
-    string(PREPEND SVT_AV1_LIBDIR "\${exec_prefix}/")
+    string(PREPEND SVT_AV2_LIBDIR "\${exec_prefix}/")
 endif()
 
 if(UNIX AND NOT APPLE)
@@ -647,14 +647,14 @@ add_subdirectory(Source/Lib)
 if(BUILD_APPS)
     add_subdirectory(Source/App)
 endif()
-if(SVT_AV1_PGO)
-    string(REPLACE ";" "::" SVT_AV1_PGO_CUSTOM_VIDEOS "${SVT_AV1_PGO_CUSTOM_VIDEOS}")
+if(SVT_AV2_PGO)
+    string(REPLACE ";" "::" SVT_AV2_PGO_CUSTOM_VIDEOS "${SVT_AV2_PGO_CUSTOM_VIDEOS}")
 
     add_custom_target(PGOCompileGen
         ${CMAKE_COMMAND} ${CMAKE_BINARY_DIR} -DSVT_INTERNAL_PGO_GENERATE=ON -DSVT_INTERNAL_PGO_USE=OFF
         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
         --clean-first
-        --target SvtAv1EncApp
+        --target SvtAv2EncApp
         COMMENT "Compiling with PGO generate"
         VERBATIM
         USES_TERMINAL
@@ -673,19 +673,19 @@ if(SVT_AV1_PGO)
         COMMAND ${PROFILE_MERGE_CMD}
         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
         --clean-first
-        --target SvtAv1EncApp
+        --target SvtAv2EncApp
         COMMENT "Compiling PGO use"
         COMMAND_EXPAND_LISTS
         VERBATIM
         USES_TERMINAL
     )
 
-    if(SVT_AV1_PGO_CUSTOM_VIDEOS)
+    if(SVT_AV2_PGO_CUSTOM_VIDEOS)
         add_custom_target(PGOGenerateProfile ${CMAKE_COMMAND} -P
             ${PROJECT_SOURCE_DIR}/Build/pgohelper.cmake
             ${CMAKE_BINARY_DIR}
-            ${SVT_AV1_PGO_CUSTOM_VIDEOS}
-            $<TARGET_FILE:SvtAv1EncApp>
+            ${SVT_AV2_PGO_CUSTOM_VIDEOS}
+            $<TARGET_FILE:SvtAv2EncApp>
             COMMENT "Generating PGO profile"
             VERBATIM
             USES_TERMINAL
@@ -702,7 +702,7 @@ if(SVT_AV1_PGO)
             ${PROJECT_SOURCE_DIR}/Build/pgohelper.cmake
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/objective-1-fast
-            $<TARGET_FILE:SvtAv1EncApp>
+            $<TARGET_FILE:SvtAv2EncApp>
             COMMENT "Generating PGO profile"
             DEPENDS DownloadObjOneFast
             VERBATIM
