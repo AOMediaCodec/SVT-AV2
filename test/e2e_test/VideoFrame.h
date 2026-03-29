@@ -25,7 +25,6 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <assert.h>
-#include "definitions.h"
 
 #define INVALID_QP (0xFF)
 
@@ -118,9 +117,9 @@ typedef struct VideoFrame : public VideoFrameParam {
         buffer = new uint8_t[max_size];
         if (buffer) {
             memset(buffer, 0, max_size);
-            planes[PLANE_Y] = buffer;
-            planes[PLANE_U] = buffer + (max_size >> 2);
-            planes[PLANE_V] = buffer + (max_size >> 1);
+            planes[0] = buffer;
+            planes[1] = buffer + (max_size >> 2);
+            planes[2] = buffer + (max_size >> 1);
             planes[PLANE_A] = buffer + (max_size * 3 / 4);
             calculate_strides(param, stride);
             buf_size = max_size;
@@ -164,7 +163,7 @@ typedef struct VideoFrame : public VideoFrameParam {
                 if (origin.planes[i]) {
                     planes[i] = buffer + (i * max_size / PLANE_NUM);
                     const uint32_t plane_size =
-                        stride[i] * ((i == PLANE_Y || i == PLANE_A)
+                        stride[i] * ((i == 0 || i == PLANE_A)
                                          ? height
                                          : (height >> height_downsize));
                     memcpy(planes[i], origin.planes[i], plane_size);
@@ -198,12 +197,12 @@ typedef struct VideoFrame : public VideoFrameParam {
         return PLANE_NUM * calculate_luma_size(param);
     }
     static uint32_t calculate_max_frame_size(const VideoFrame &frame) {
-        uint32_t luma_size = frame.stride[PLANE_Y] * frame.height;
+        uint32_t luma_size = frame.stride[0] * frame.height;
         return PLANE_NUM * luma_size;
     }
     static void calculate_strides(const VideoFrameParam &param,
                                   uint32_t strides[PLANE_NUM]) {
-        strides[PLANE_Y] = param.width;
+        strides[0] = param.width;
         strides[PLANE_A] = 0;
         switch (param.format) {
         case IMG_FMT_420:
@@ -213,21 +212,21 @@ typedef struct VideoFrame : public VideoFrameParam {
         case IMG_FMT_I420_CUSTOM_COLOR_SPACE:
         case IMG_FMT_422:
         case IMG_FMT_422P10_PACKED:
-            strides[PLANE_U] = strides[PLANE_V] = param.width >> 1;
+            strides[1] = strides[2] = param.width >> 1;
             break;
         case IMG_FMT_444A: strides[PLANE_A] = param.width;
         // fall through
         case IMG_FMT_444:
         case IMG_FMT_444P10_PACKED:
-            strides[PLANE_U] = strides[PLANE_V] = param.width;
+            strides[1] = strides[2] = param.width;
             break;
         default: assert(0); break;
         }
         if (param.bits_per_sample > 8) {
             // this strides are the strides in bytes
-            strides[PLANE_Y] *= 2;
-            strides[PLANE_U] *= 2;
-            strides[PLANE_V] *= 2;
+            strides[0] *= 2;
+            strides[1] *= 2;
+            strides[2] *= 2;
             strides[PLANE_A] *= 2;
         }
     }

@@ -59,7 +59,7 @@ static int get_max_intra_period_length(const std::vector<int>& frame_type_vec) {
 
 /** get the minimum block size from super block size type */
 static uint32_t get_min_block_size(const uint32_t sb_type) {
-    switch ((BlockSize)sb_type) {
+    switch ((BLOCK_SIZE)sb_type) {
     case BLOCK_4X4: return 4;
     case BLOCK_4X8:
     case BLOCK_8X4:
@@ -89,7 +89,7 @@ static uint32_t get_min_block_size(const uint32_t sb_type) {
 
 /** check the block type is a square or rectangle*/
 static bool is_ext_block(const uint32_t sb_type) {
-    switch ((BlockSize)sb_type) {
+    switch ((BLOCK_SIZE)sb_type) {
     case BLOCK_4X4:
     case BLOCK_8X8:
     case BLOCK_16X16:
