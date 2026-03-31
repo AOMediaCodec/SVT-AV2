@@ -9,6 +9,7 @@
 .bsd-compiler-base:
   extends: .common-ci-base
   stage: standalone
+  needs: []
   dependencies: []
   tags:
     - gitlab-org

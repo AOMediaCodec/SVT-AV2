@@ -87,6 +87,7 @@ Linux (Old Compilers):
   extends: .linux-compiler-base
   image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu-old
   stage: standalone
+  needs: []
   parallel:
     matrix:
       - CC: gcc
@@ -97,6 +98,7 @@ Linux (Old Compilers):
 Linux (Clang):
   extends: .linux-compiler-base
   stage: standalone
+  needs: []
   variables:
     CC: clang
     CXX: clang++
@@ -104,6 +106,7 @@ Linux (Clang):
 Linux (GCC):
   extends: .linux-compiler-base
   stage: standalone
+  needs: []
   parallel:
     matrix:
       - CC: gcc-7

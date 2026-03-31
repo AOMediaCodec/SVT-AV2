@@ -49,6 +49,7 @@
 macOS (Xcode):
   extends: .macos-compiler-base
   stage: standalone
+  needs: []
   tags:
     - macos
     - shell
