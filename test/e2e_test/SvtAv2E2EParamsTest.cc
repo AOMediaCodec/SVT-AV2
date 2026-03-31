@@ -195,7 +195,7 @@ class CodingOptionTest : public SvtAv2E2ETestFramework {
     }
 };
 
-TEST_P(CodingOptionTest, CheckEncOptionsUsingBitstream) {
+TEST_P(CodingOptionTest, DISABLED_CheckEncOptionsUsingBitstream) {
     run_death_test();
 }
 

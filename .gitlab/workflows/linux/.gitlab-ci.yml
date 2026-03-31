@@ -397,86 +397,88 @@ Enc Intra Diff Test:
   needs:
     - Linux Intra Enc Test
 
-Linux Gstreamer (Static):
-  extends: .linux-test-base
-  stage: standalone
-  dependencies: []
-  cache:
-    key: gstreamer-static
-    paths:
-      - gstreamer/
-      - .ccache
-    policy: pull-push
-  variables:
-    CC: gcc-11
-    CXX: g++-11
-    CFLAGS: -pipe
-    CXXFLAGS: -pipe
-    LDFLAGS: -pipe
-    PKG_CONFIG: pkg-config --static
-    PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
-    GIT_DEPTH: 0
-  allow_failure: true
-  script:
-    - cmake -B Build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_APPS=OFF -DREPRODUCIBLE_BUILDS=ON
-    - cmake --build Build --config Release --target install
-    - |
-      if [ -d gstreamer ]; then
-        git -C gstreamer fetch origin main
-        git -C gstreamer reset --hard FETCH_HEAD
-      else
-        git clone https://gitlab.freedesktop.org/gstreamer/gstreamer.git
-      fi
-    - meson setup -Dprefix=/usr --buildtype release -Dauto_features=disabled -Dbad=enabled -Dgst-plugins-bad:svtav2=enabled -Dtests=disabled gstreamer-plugin gstreamer
-    - meson install -C gstreamer-plugin
-    - |
-      gst-launch-1.0 -v filesrc location=akiyo_cif.y4m \
-        ! y4mdec \
-        ! svtav2enc \
-        ! webmmux \
-        ! filesink location=akiyo.mkv
-  needs:
-    - Linux (GCC 11, Static)
+# Disabled: gstreamer integration not yet available for SVT-AV2
+#Linux Gstreamer (Static):
+#  extends: .linux-test-base
+#  stage: standalone
+#  dependencies: []
+#  cache:
+#    key: gstreamer-static
+#    paths:
+#      - gstreamer/
+#      - .ccache
+#    policy: pull-push
+#  variables:
+#    CC: gcc-11
+#    CXX: g++-11
+#    CFLAGS: -pipe
+#    CXXFLAGS: -pipe
+#    LDFLAGS: -pipe
+#    PKG_CONFIG: pkg-config --static
+#    PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
+#    GIT_DEPTH: 0
+#  allow_failure: true
+#  script:
+#    - cmake -B Build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_APPS=OFF -DREPRODUCIBLE_BUILDS=ON
+#    - cmake --build Build --config Release --target install
+#    - |
+#      if [ -d gstreamer ]; then
+#        git -C gstreamer fetch origin main
+#        git -C gstreamer reset --hard FETCH_HEAD
+#      else
+#        git clone https://gitlab.freedesktop.org/gstreamer/gstreamer.git
+#      fi
+#    - meson setup -Dprefix=/usr --buildtype release -Dauto_features=disabled -Dbad=enabled -Dgst-plugins-bad:svtav2=enabled -Dtests=disabled gstreamer-plugin gstreamer
+#    - meson install -C gstreamer-plugin
+#    - |
+#      gst-launch-1.0 -v filesrc location=akiyo_cif.y4m \
+#        ! y4mdec \
+#        ! svtav2enc \
+#        ! webmmux \
+#        ! filesink location=akiyo.mkv
+#  needs:
+#    - Linux (GCC 11, Static)
 
-Linux libavif (Static):
-  extends: .linux-test-base
-  stage: standalone
-  dependencies: []
-  variables:
-    CC: gcc-11
-    CXX: g++-11
-    CFLAGS: -pipe
-    CXXFLAGS: -pipe
-    LDFLAGS: -pipe
-    PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
-    GIT_DEPTH: 0
-    CMAKE_BUILD_TYPE: Debug
-  allow_failure: true
-  before_script:
-    - !reference [.ffmpeg-before-script-git-setup]
-    - git clone $PWD svtav2-src
-    - git clone https://github.com/AOMediaCodec/libavif.git libavif-src
-    - git clone https://code.videolan.org/videolan/dav1d.git dav1d-src
-    - !reference [.ffmpeg-before-script-export]
-    - apt update && apt install -yyy libpng-dev libjpeg-dev
-  script:
-    - !reference [.ffmpeg-svtav2-script]
-    - !reference [.ffmpeg-dav1d-script]
-    - cmake
-      -S libavif-src
-      -B libavif-build
-      -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE"
-      -DBUILD_SHARED_LIBS="$BUILD_SHARED_LIBS"
-      -DCMAKE_INSTALL_PREFIX="$PREFIX_DIR"
-      -DAVIF_CODEC_DAV1D=SYSTEM
-      -DAVIF_CODEC_SVT=SYSTEM
-      -DAVIF_BUILD_EXAMPLES=ON
-      -DAVIF_BUILD_APPS=ON
-      -DAVIF_LIBYUV=OFF #Remove this token once upgraded to Ubuntu 22
-    - cmake --build libavif-build --config Release --target install
-    - valgrind --error-exitcode=1 --track-origins=yes --suppressions=/usr/lib/valgrind/debian.supp -- avifenc -c svt -d 8 -y 420 -r limited -j 2 ./Docs/img/me_fig_new.png out.avif
-  needs:
-    - Linux (GCC 11, Static)
+# Disabled: libavif integration not yet available for SVT-AV2
+#Linux libavif (Static):
+#  extends: .linux-test-base
+#  stage: standalone
+#  dependencies: []
+#  variables:
+#    CC: gcc-11
+#    CXX: g++-11
+#    CFLAGS: -pipe
+#    CXXFLAGS: -pipe
+#    LDFLAGS: -pipe
+#    PKG_CONFIG_PATH: /usr/local/lib/pkgconfig
+#    GIT_DEPTH: 0
+#    CMAKE_BUILD_TYPE: Debug
+#  allow_failure: true
+#  before_script:
+#    - !reference [.ffmpeg-before-script-git-setup]
+#    - git clone $PWD svtav2-src
+#    - git clone https://github.com/AOMediaCodec/libavif.git libavif-src
+#    - git clone https://code.videolan.org/videolan/dav1d.git dav1d-src
+#    - !reference [.ffmpeg-before-script-export]
+#    - apt update && apt install -yyy libpng-dev libjpeg-dev
+#  script:
+#    - !reference [.ffmpeg-svtav2-script]
+#    - !reference [.ffmpeg-dav1d-script]
+#    - cmake
+#      -S libavif-src
+#      -B libavif-build
+#      -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE"
+#      -DBUILD_SHARED_LIBS="$BUILD_SHARED_LIBS"
+#      -DCMAKE_INSTALL_PREFIX="$PREFIX_DIR"
+#      -DAVIF_CODEC_DAV1D=SYSTEM
+#      -DAVIF_CODEC_SVT=SYSTEM
+#      -DAVIF_BUILD_EXAMPLES=ON
+#      -DAVIF_BUILD_APPS=ON
+#      -DAVIF_LIBYUV=OFF #Remove this token once upgraded to Ubuntu 22
+#    - cmake --build libavif-build --config Release --target install
+#    - valgrind --error-exitcode=1 --track-origins=yes --suppressions=/usr/lib/valgrind/debian.supp -- avifenc -c svt -d 8 -y 420 -r limited -j 2 ./Docs/img/me_fig_new.png out.avif
+#  needs:
+#    - Linux (GCC 11, Static)
 
 Linux FFmpeg (n7.1, Static):
   extends: .linux-test-base

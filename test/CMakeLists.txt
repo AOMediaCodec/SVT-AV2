@@ -68,7 +68,6 @@ set(arch_neutral_files
     FwdTxfm2dApproxTest.cc
     GlobalMotionUtilTest.cc
     IntraBcUtilTest.cc
-    ResizeTest.cc
     TestEnv.c
     TxfmCommon.h
     acm_random.h

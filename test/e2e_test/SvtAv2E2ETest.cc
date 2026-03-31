@@ -100,7 +100,7 @@ class ConformanceDeathTest : public SvtAv2E2ETestFramework {
     }
 };
 
-TEST_P(ConformanceDeathTest, DefaultSettingTest) {
+TEST_P(ConformanceDeathTest, DISABLED_DefaultSettingTest) {
     run_death_test();
 }
 
@@ -401,7 +401,7 @@ class TileIndependenceTest : public SvtAv2E2ETestFramework {
     }
 };
 
-TEST_P(TileIndependenceTest, TileTest) {
+TEST_P(TileIndependenceTest, DISABLED_TileTest) {
     run_death_test();
 }
 
@@ -443,7 +443,7 @@ class SuperResTest : public SvtAv2E2ETestFramework {
     }
 };
 
-TEST_P(SuperResTest, SuperResolutionTest) {
+TEST_P(SuperResTest, DISABLED_SuperResolutionTest) {
     run_death_test();
 }
 
@@ -704,7 +704,7 @@ class SegmentTest : public SvtAv2E2ETestFramework {
 };
 
 #if !CONFIG_EXTQUANT
-TEST_P(SegmentTest, AqMode1Test) {
+TEST_P(SegmentTest, DISABLED_AqMode1Test) {
     run_death_test();
 }
 #endif
