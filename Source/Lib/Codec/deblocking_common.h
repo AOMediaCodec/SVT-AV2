@@ -19,8 +19,6 @@
 extern "C" {
 #endif
 
-typedef enum EdgeDir { VERT_EDGE = 0, HORZ_EDGE = 1, NUM_EDGE_DIRS } EdgeDir;
-
 typedef struct Av1DeblockingParameters {
     // length of the filter applied to the outer edge
     uint32_t filter_length;

@@ -38,7 +38,12 @@
 #include "entropy_coding.h" /* AomWriteBitBuffer, svt_aom_wb_*, Bitstream, scs, pcs types */
 #include "avm/avm_integer.h" /* avm_uleb_encode, avm_uleb_size_in_bytes */
 #include "avm_compat/avm_dsp/bitwriter_buffer.h" /* struct avm_write_bit_buffer, avm_wb_*  */
-#include "Av2SequenceHeader.h"
+#include "avm_compat/av2/common/av2_common_int.h"
+#include "avm_compat/av2/common/quant_common.h"
+#include "avm_compat/av2/common/ccso.h"
+#include "avm_compat/av2/common/gdf.h"
+#include "avm_compat/av2/common/common.h"
+#include "../avm_ports/bitops.h"
 
 #include <string.h> /* memmove */
 #include <assert.h>
@@ -297,9 +302,9 @@ static void write_sequence_partition_group_tool_flags(const SequenceHeader*     
 
 static void write_seg_syntax_info(const SegmentationInfoSyntax* seg_params, struct avm_write_bit_buffer* wb) {
     avm_wb_write_bit(wb, seg_params->allow_seg_info_change);
-    const int max_seg_num = seg_params->enable_ext_seg ? AV2_MAX_SEGMENTS : AV2_MAX_SEGMENTS_8;
+    const int max_seg_num = seg_params->enable_ext_seg ? MAX_SEGMENTS : MAX_SEGMENTS_8;
     for (int i = 0; i < max_seg_num; i++) {
-        for (int j = 0; j < AV2_SEG_LVL_MAX; j++) {
+        for (int j = 0; j < SEG_LVL_MAX; j++) {
             int feature_enabled = (seg_params->feature_mask[i] & (1u << j)) ? 1 : 0;
             avm_wb_write_bit(wb, feature_enabled);
             if (feature_enabled) {
@@ -383,13 +388,13 @@ static void write_sequence_inter_group_tool_flags(const SequenceHeader* seq_para
         }
         avm_wb_write_literal(wb, seq_params->number_of_bits_for_lt_frame_id, 3);
         avm_wb_write_primitive_quniform(wb,
-                                        (uint16_t)(AV2_MAX_MAX_DRL_BITS - AV2_MIN_MAX_DRL_BITS + 1),
-                                        (uint16_t)(seq_params->def_max_drl_bits - AV2_MIN_MAX_DRL_BITS));
+                                        (uint16_t)(MAX_MAX_DRL_BITS - MIN_MAX_DRL_BITS + 1),
+                                        (uint16_t)(seq_params->def_max_drl_bits - MIN_MAX_DRL_BITS));
         avm_wb_write_bit(wb, seq_params->allow_frame_max_drl_bits);
     }
     avm_wb_write_primitive_quniform(wb,
-                                    (uint16_t)(AV2_MAX_MAX_IBC_DRL_BITS - AV2_MIN_MAX_IBC_DRL_BITS + 1),
-                                    (uint16_t)(seq_params->def_max_bvp_drl_bits - AV2_MIN_MAX_IBC_DRL_BITS));
+                                    (uint16_t)(MAX_MAX_IBC_DRL_BITS - MIN_MAX_IBC_DRL_BITS + 1),
+                                    (uint16_t)(seq_params->def_max_bvp_drl_bits - MIN_MAX_IBC_DRL_BITS));
     avm_wb_write_bit(wb, seq_params->allow_frame_max_bvp_drl_bits);
 
     if (!seq_params->single_picture_header_flag) {
@@ -801,4 +806,1615 @@ EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, SequenceControlSet
 
     output_bitstream_ptr->buffer_av1 = data;
     return EB_ErrorNone;
+}
+
+// Same function as write_uniform but writing to uncompresses header wb
+static AVM_INLINE void wb_write_uniform(struct avm_write_bit_buffer* wb, int n,
+    int v) {
+    const int l = get_unsigned_bits(n);
+    const int m = (1 << l) - n;
+    if (l == 0) return;
+    if (v < m) {
+        avm_wb_write_literal(wb, v, l - 1);
+    }
+    else {
+        avm_wb_write_literal(wb, m + ((v - m) >> 1), l - 1);
+        avm_wb_write_literal(wb, (v - m) & 1, 1);
+    }
+}
+
+static AVM_INLINE void write_tile_info_max_tile(
+    const CommonTileParams* const tiles, struct avm_write_bit_buffer* wb) {
+    int width_mi = ALIGN_POWER_OF_TWO(tiles->mi_cols, tiles->mib_size_log2);
+    int height_mi = ALIGN_POWER_OF_TWO(tiles->mi_rows, tiles->mib_size_log2);
+    int width_sb = width_mi >> tiles->mib_size_log2;
+    int height_sb = height_mi >> tiles->mib_size_log2;
+    int size_sb, i;
+
+    avm_wb_write_bit(wb, tiles->uniform_spacing);
+
+    if (tiles->uniform_spacing) {
+        int ones = tiles->log2_cols - tiles->min_log2_cols;
+        while (ones--) {
+            avm_wb_write_bit(wb, 1);
+        }
+        if (tiles->log2_cols < tiles->max_log2_cols) {
+            avm_wb_write_bit(wb, 0);
+        }
+
+        // rows
+        ones = tiles->log2_rows - tiles->min_log2_rows;
+        while (ones--) {
+            avm_wb_write_bit(wb, 1);
+        }
+        if (tiles->log2_rows < tiles->max_log2_rows) {
+            avm_wb_write_bit(wb, 0);
+        }
+    }
+    else {
+        // Explicit tiles with configurable tile widths and heights
+        // columns
+        for (i = 0; i < tiles->cols; i++) {
+            size_sb = tiles->col_start_sb[i + 1] - tiles->col_start_sb[i];
+            wb_write_uniform(wb, AVMMIN(width_sb, tiles->max_width_sb), size_sb - 1);
+            width_sb -= size_sb;
+        }
+        assert(width_sb == 0);
+
+        // rows
+        for (i = 0; i < tiles->rows; i++) {
+            size_sb = tiles->row_start_sb[i + 1] - tiles->row_start_sb[i];
+            wb_write_uniform(wb, AVMMIN(height_sb, tiles->max_height_sb),
+                size_sb - 1);
+            height_sb -= size_sb;
+        }
+        assert(height_sb == 0);
+    }
+}
+
+static int check_tile_equivalence(const TileInfoSyntax* const tile_params,
+    const CommonTileParams* const tiles) {
+    if (tile_params->tile_info.uniform_spacing != tiles->uniform_spacing)
+        return 0;
+    if (tile_params->tile_info.uniform_spacing) {
+        if (tile_params->tile_info.log2_cols != tiles->log2_cols ||
+            tile_params->tile_info.log2_rows != tiles->log2_rows)
+            return 0;
+    }
+    else {
+        for (int i = 0; i < tiles->cols; i++) {
+            if (tile_params->tile_info.col_start_sb[i + 1] -
+                tile_params->tile_info.col_start_sb[i] !=
+                tiles->col_start_sb[i + 1] - tiles->col_start_sb[i])
+                return 0;
+        }
+        for (int i = 0; i < tiles->rows; i++) {
+            if (tile_params->tile_info.row_start_sb[i + 1] -
+                tile_params->tile_info.row_start_sb[i] !=
+                tiles->row_start_sb[i + 1] - tiles->row_start_sb[i])
+                return 0;
+        }
+    }
+    return 1;
+}
+
+static AVM_INLINE void write_tile_info(AV2_COMMON* const cm,
+    struct avm_write_bit_buffer* saved_wb,
+    struct avm_write_bit_buffer* wb) {
+    if (cm->bridge_frame_info.is_bridge_frame) {
+        return;
+    }
+    const TileInfoSyntax* const tile_params = find_effective_tile_params(cm);
+    int reuse = 0;
+    if (tile_params &&
+        is_frame_tile_config_reuse_eligible(tile_params, &cm->tiles)) {
+        if (tile_params->allow_tile_info_change) {
+            reuse = check_tile_equivalence(tile_params, &cm->tiles);
+            avm_wb_write_bit(wb, reuse);
+        }
+        else {
+            reuse = 1;
+        }
+        assert(IMPLIES(reuse, check_tile_equivalence(tile_params, &cm->tiles)));
+    }
+    if (!reuse) write_tile_info_max_tile(&cm->tiles, wb);
+    *saved_wb = *wb;
+    if (cm->tiles.rows * cm->tiles.cols > 1 &&
+        cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT) {
+        if (!cm->seq_params.enable_avg_cdf || !cm->seq_params.avg_cdf_type) {
+            // tile id used for cdf update
+            avm_wb_write_literal(wb, 0, cm->tiles.log2_cols + cm->tiles.log2_rows);
+        }
+        // Number of bytes in tile size - 1
+        avm_wb_write_literal(wb, 3, 2);
+    }
+}
+
+static AVM_INLINE void encode_segmentation(AV2_COMMON* cm,
+    struct avm_write_bit_buffer* wb) {
+    struct segmentation* seg = &cm->seg;
+    avm_wb_write_bit(wb, seg->enabled);
+    if (!seg->enabled) {
+        return;
+    }
+
+    //const SegmentationInfoSyntax* seg_params = find_effective_seg_params(cm);
+    //int reuse = 0;
+    //if (seg_params && is_frame_seg_config_reuse_eligible(seg_params, seg)) {
+    //    if (seg_params->allow_seg_info_change) {
+    //        reuse = av2_check_seg_equivalence(seg_params, seg);
+    //        avm_wb_write_bit(wb, reuse);
+    //    }
+    //    else {
+    //        reuse = 1;
+    //    }
+    //}
+
+    //if (!reuse) {
+    //    write_seg_syntax_info_from_segmentation(seg, wb);
+    //}
+
+    //if (cm->features.derived_primary_ref_frame == PRIMARY_REF_NONE) {
+    //    assert(seg->update_map == 1);
+    //    seg->temporal_update = 0;
+    //    assert(seg->update_data == 1);
+    //}
+    //else {
+    //    avm_wb_write_bit(wb, seg->update_map);
+    //    if (seg->update_map) {
+    //        if (cm->current_frame.frame_type != S_FRAME)
+    //            avm_wb_write_bit(wb, seg->temporal_update);
+    //        int num_ref_frames_available = 0;
+    //        for (int ref_idx = 0; ref_idx < cm->seq_params.ref_frames; ref_idx++) {
+    //            if (cm->ref_frame_map[ref_idx] != NULL)
+    //                num_ref_frames_available +=
+    //                !cm->ref_frame_map[ref_idx]->is_restricted;
+    //        }
+    //        if (num_ref_frames_available == 0) assert(seg->temporal_update == 0);
+    //    }
+    //    seg->update_data = reuse ? 0 : 1;
+    //}
+}
+
+static AVM_INLINE void encode_qm_params(AV2_COMMON* cm,
+    struct avm_write_bit_buffer* wb) {
+    const CommonQuantParams* quant_params = &cm->quant_params;
+    avm_wb_write_bit(wb, quant_params->using_qmatrix);
+    if (quant_params->using_qmatrix) {
+        if (cm->seg.enabled) {
+            avm_wb_write_literal(wb, quant_params->pic_qm_num - 1, 2);
+        }
+        else if (quant_params->pic_qm_num > 1) {
+            assert(0 && "The frame does not use segmentation but uses "
+                "per-segment quantizer matrices");
+            //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+            //    "The frame does not use segmentation but uses "
+            //    "per-segment quantizer matrices");
+        }
+#if CONFIG_QM_DEBUG
+        printf("[ENC-FRM] pic_qm_num: %d\n", quant_params->pic_qm_num);
+#endif
+        const int num_planes = av2_num_planes(cm);
+        bool separate_uv_delta_q = cm->seq_params.separate_uv_delta_q;
+        for (uint8_t i = 0; i < quant_params->pic_qm_num; i++) {
+            avm_wb_write_literal(wb, quant_params->qm_y[i], QM_LEVEL_BITS);
+            if (num_planes > 1) {
+                const int qm_uv_same_as_y =
+                    (quant_params->qm_y[i] == quant_params->qm_u[i] &&
+                        quant_params->qm_u[i] == quant_params->qm_v[i]);
+                avm_wb_write_bit(wb, qm_uv_same_as_y);
+#if CONFIG_QM_DEBUG
+                printf("[ENC-FRM] qm_uv_same_as_y: %d\n", qm_uv_same_as_y);
+#endif
+                if (!qm_uv_same_as_y) {
+                    avm_wb_write_literal(wb, quant_params->qm_u[i], QM_LEVEL_BITS);
+                    if (!separate_uv_delta_q) {
+                        assert(quant_params->qm_u[i] == quant_params->qm_v[i]);
+                    }
+                    else {
+                        avm_wb_write_literal(wb, quant_params->qm_v[i], QM_LEVEL_BITS);
+                    }
+                }
+            }
+#if CONFIG_QM_DEBUG
+            if (num_planes > 1) {
+                printf("[ENC-FRM] qm_y/u/v[%d]: %d/%d/%d\n", i, quant_params->qm_y[i],
+                    quant_params->qm_u[i],
+                    separate_uv_delta_q ? quant_params->qm_v[i]
+                    : quant_params->qm_u[i]);
+            }
+            else {
+                printf("[ENC-FRM] qm_y[%d]: %d\n", i, quant_params->qm_y[i]);
+            }
+#endif
+        }
+    }
+}
+
+
+static AVM_INLINE void encode_loopfilter(AV2_COMMON * cm,
+    struct avm_write_bit_buffer* wb) {
+    assert(!cm->features.coded_lossless);
+    CurrentFrame* const current_frame = &cm->current_frame;
+    FeatureFlags* const features = &cm->features;
+    if (cm->bru.frame_inactive_flag || cm->bridge_frame_info.is_bridge_frame)
+        return;
+    const int num_planes = av2_num_planes(cm);
+    struct loopfilter* lf = &cm->lf;
+    if (current_frame->frame_type == INTER_FRAME) {
+        if (cm->seq_params.enable_lf_sub_pu) {
+            avm_wb_write_bit(wb, features->allow_lf_sub_pu);
+        }
+    }
+
+    if (features->tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
+        if (cm->seq_params.enable_lf_sub_pu && features->allow_lf_sub_pu) {
+            avm_wb_write_bit(wb, cm->lf.apply_deblocking_filter_tip);
+        }
+        return;
+    }
+
+    // Encode the loop filter level and type
+    if (!cm->mfh_params[cm->cur_mfh_id].mfh_deblocking_filter_update_flag) {
+        avm_wb_write_bit(wb, lf->apply_deblocking_filter[0]);
+
+        avm_wb_write_bit(wb, lf->apply_deblocking_filter[1]);
+
+        if (num_planes > 1) {
+            if (lf->apply_deblocking_filter[0] || lf->apply_deblocking_filter[1]) {
+                avm_wb_write_bit(wb, lf->apply_deblocking_filter_u);
+                avm_wb_write_bit(wb, lf->apply_deblocking_filter_v);
+            }
+        }
+    }
+    const uint8_t df_par_bits = cm->seq_params.df_par_bits_minus2 + 2;
+    const uint8_t df_par_offset = 1 << (df_par_bits - 1);
+    if (lf->apply_deblocking_filter[0]) {
+        int luma_delta_q_flag = lf->delta_q_luma[0] != 0;
+
+        avm_wb_write_bit(wb, luma_delta_q_flag);
+        if (luma_delta_q_flag) {
+            avm_wb_write_literal(wb, lf->delta_q_luma[0] + df_par_offset,
+                df_par_bits);
+        }
+        assert(lf->delta_q_luma[0] == lf->delta_side_luma[0]);
+    }
+
+    if (lf->apply_deblocking_filter[1]) {
+        int luma_delta_q_flag = lf->delta_q_luma[1] != lf->delta_q_luma[0];
+
+        avm_wb_write_bit(wb, luma_delta_q_flag);
+        if (luma_delta_q_flag) {
+            avm_wb_write_literal(wb, lf->delta_q_luma[1] + df_par_offset,
+                df_par_bits);
+        }
+        assert(lf->delta_q_luma[1] == lf->delta_side_luma[1]);
+    }
+
+    if (lf->apply_deblocking_filter_u) {
+        int u_delta_q_flag = lf->delta_q_u != 0;
+
+        avm_wb_write_bit(wb, u_delta_q_flag);
+        if (u_delta_q_flag) {
+            avm_wb_write_literal(wb, lf->delta_q_u + df_par_offset, df_par_bits);
+        }
+        assert(lf->delta_q_u == lf->delta_side_u);
+    }
+
+    if (lf->apply_deblocking_filter_v) {
+        int v_delta_q_flag = lf->delta_q_v != 0;
+
+        avm_wb_write_bit(wb, v_delta_q_flag);
+        if (v_delta_q_flag) {
+            avm_wb_write_literal(wb, lf->delta_q_v + df_par_offset, df_par_bits);
+        }
+        assert(lf->delta_q_v == lf->delta_side_v);
+    }
+}
+
+static AVM_INLINE void encode_gdf(const AV2_COMMON * cm,
+    struct avm_write_bit_buffer* wb) {
+    assert(!cm->features.coded_lossless);
+    if (!cm->seq_params.enable_gdf || !is_allow_gdf(cm)) return;
+    if (cm->bru.frame_inactive_flag || cm->bridge_frame_info.is_bridge_frame ||
+        cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
+        return;
+    }
+    if (cm->seq_params.single_picture_header_flag) {
+        assert(cm->gdf_info.gdf_mode > 0);
+    }
+    else {
+        avm_wb_write_bit(wb, cm->gdf_info.gdf_mode == 0 ? 0 : 1);
+    }
+    if (cm->gdf_info.gdf_mode) {
+        if (cm->gdf_info.gdf_block_num > 1) {
+            avm_wb_write_bit(wb, cm->gdf_info.gdf_mode == 1 ? 0 : 1);
+        }
+        avm_wb_write_literal(wb, cm->gdf_info.gdf_pic_qp_idx, GDF_RDO_QP_NUM_LOG2);
+        avm_wb_write_literal(wb, cm->gdf_info.gdf_pic_scale_idx,
+            GDF_RDO_SCALE_NUM_LOG2);
+    }
+}
+
+static AVM_INLINE void encode_cdef(const AV2_COMMON * cm,
+    struct avm_write_bit_buffer* wb) {
+    assert(!cm->features.coded_lossless);
+    if (!cm->seq_params.enable_cdef) return;
+    const CdefInfo* const cdef_info = &cm->cdef_info;
+    if (cm->bridge_frame_info.is_bridge_frame) return;
+    if (cm->bru.frame_inactive_flag ||
+        cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT)
+        return;
+    if (cm->seq_params.single_picture_header_flag) {
+        assert(cdef_info->cdef_frame_enable);
+    }
+    else {
+        avm_wb_write_bit(wb, cdef_info->cdef_frame_enable);
+    }
+    if (!cdef_info->cdef_frame_enable) return;
+    const int num_planes = av2_num_planes(cm);
+    int i;
+    avm_wb_write_literal(wb, cdef_info->cdef_damping - 3, 2);
+    avm_wb_write_literal(wb, cdef_info->nb_cdef_strengths - 1, 3);
+    if (cm->seq_params.enable_cdef_on_skip_txfm == CDEF_ON_SKIP_TXFM_ADAPTIVE) {
+        avm_wb_write_bit(wb, cdef_info->cdef_on_skip_txfm_frame_enable);
+    }
+    for (i = 0; i < cdef_info->nb_cdef_strengths; i++) {
+        avm_wb_write_bit(wb, cdef_info->cdef_strengths[i] < 4);
+        if (cdef_info->cdef_strengths[i] < 4) {
+            avm_wb_write_literal(wb, cdef_info->cdef_strengths[i], 2);
+        }
+        else {
+            avm_wb_write_literal(wb, cdef_info->cdef_strengths[i],
+                CDEF_STRENGTH_BITS);
+        }
+        if (num_planes > 1) {
+            avm_wb_write_bit(wb, cdef_info->cdef_uv_strengths[i] < 4);
+            if (cdef_info->cdef_uv_strengths[i] < 4) {
+                avm_wb_write_literal(wb, cdef_info->cdef_uv_strengths[i], 2);
+            }
+            else {
+                avm_wb_write_literal(wb, cdef_info->cdef_uv_strengths[i],
+                    CDEF_STRENGTH_BITS);
+            }
+        }
+    }
+}
+
+
+// Converts frame restoration type to a coded index depending on lr tools
+// that are enabled for the frame for a given plane.
+static int frame_restoration_type_to_index(
+    const AV2_COMMON* const cm, int plane,
+    RestorationType frame_restoration_type) {
+    int ndx = 0;
+    for (RestorationType r = RESTORE_NONE; r < frame_restoration_type; ++r) {
+        if (((cm->features.lr_tools_disable_mask[plane] >> r) & 1) == 0) ndx++;
+    }
+    return ndx;
+}
+
+static AVM_INLINE void encode_restoration_mode(
+    AV2_COMMON* cm, struct avm_write_bit_buffer* wb) {
+    assert(!cm->features.all_lossless);
+    if (!cm->seq_params.enable_restoration) return;
+    //if (cm->bridge_frame_info.is_bridge_frame) return;
+    //if (cm->bru.frame_inactive_flag ||
+    //    cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT)
+    //    return;
+    //const int num_planes = av2_num_planes(cm);
+    //int luma_none = 1, chroma_none = 1;
+    //for (int p = 0; p < num_planes; ++p) {
+    //    RestorationInfo* rsi = &cm->rst_info[p];
+    //    rsi->frame_filters_initialized = 0;
+    //    cm->cur_frame->rst_info[p].frame_filters_on = 0;
+    //    assert(IMPLIES(!rsi->frame_filters_on, !rsi->temporal_pred_flag));
+    //    if (rsi->frame_restoration_type != RESTORE_NONE) {
+    //        luma_none &= p > 0;
+    //        chroma_none &= p == 0;
+    //    }
+    //    assert(IMPLIES(cm->features.lr_tools_count[p] < 2,
+    //        rsi->frame_restoration_type != RESTORE_SWITCHABLE));
+    //    const int ndx =
+    //        frame_restoration_type_to_index(cm, p, rsi->frame_restoration_type);
+    //    wb_write_uniform(wb, cm->features.lr_frame_tools_count[p], ndx);
+    //    const int is_wiener_nonsep_possible =
+    //        rsi->frame_restoration_type == RESTORE_WIENER_NONSEP ||
+    //        rsi->frame_restoration_type == RESTORE_SWITCHABLE;
+    //    if (is_wiener_nonsep_possible) {
+    //        rsi->frame_filters_initialized = 0;
+    //        if (is_frame_filters_enabled(p)) {
+    //            const int write_frame_filters_on_off = 1;
+    //            if (write_frame_filters_on_off) {
+    //                avm_wb_write_literal(wb, rsi->frame_filters_on, 1);
+    //                if (rsi->frame_filters_on) {
+    //                    const int num_ref_frames =
+    //                        (av2_frame_is_intra_only(cm) || av2_frame_is_sframe(cm))
+    //                        ? 0
+    //                        // NOTE: at the encoder num_total_refs may not include
+    //                        // restricted references
+    //                        : cm->ref_frames_info.num_valid_refs_with_restricted_ref;
+
+    //                    if (num_ref_frames > 0)
+    //                        avm_wb_write_bit(wb, rsi->temporal_pred_flag);
+    //                    if (rsi->temporal_pred_flag) {
+    //                        assert(cm->ref_frames_info.num_total_refs > 0);
+    //                    }
+    //                    if (rsi->temporal_pred_flag && num_ref_frames > 1)
+    //                        avm_wb_write_literal(
+    //                            wb, rsi->rst_ref_pic_idx,
+    //                            avm_ceil_log2(num_ref_frames));  // write_lr_reference_idx
+    //                }
+    //                if (!rsi->temporal_pred_flag) {
+    //                    if (rsi->frame_filters_on && max_num_classes(p) > 1) {
+    //                        avm_wb_write_literal(
+    //                            wb, encode_num_filter_classes(rsi->num_filter_classes),
+    //                            NUM_FILTER_CLASSES_BITS);
+    //                    }
+    //                }
+    //                if (rsi->frame_filters_on)
+    //                    av2_copy_rst_frame_filters(&cm->cur_frame->rst_info[p], rsi);
+    //                if (rsi->temporal_pred_flag) {
+    //                    rsi->frame_filters_initialized = 1;
+    //                    if (!get_ref_frame_buf(cm, rsi->rst_ref_pic_idx)
+    //                        ->rst_info[p]
+    //                        .frame_filters_on) {
+    //                        // Frame filters are on but no ref for plane p. Must be using
+    //                        // filters from alternate plane.
+    //                        const int alternate_plane = alternate_ref_plane(p);
+    //                        (void)alternate_plane;
+    //                        assert(get_ref_frame_buf(cm, rsi->rst_ref_pic_idx)
+    //                            ->rst_info[alternate_plane]
+    //                            .frame_filters_on);
+    //                    }
+    //                }
+    //            }
+    //        }
+    //        else {
+    //            assert(rsi->frame_filters_on == 0);
+    //            assert(rsi->num_filter_classes == NUM_WIENERNS_CLASS_INIT_CHROMA);
+    //        }
+    //    }
+    //    else {
+    //        rsi->temporal_pred_flag = 0;
+    //    }
+    //}
+    //int size = RESTORATION_UNITSIZE_MAX;
+    //if (!luma_none) {
+    //    avm_wb_write_bit(wb, cm->rst_info[0].restoration_unit_size == size >> 1);
+    //    if (cm->rst_info[0].restoration_unit_size != size >> 1 &&
+    //        cm->mib_size != 64  // sb_size != 256
+    //        ) {
+    //        avm_wb_write_bit(wb, cm->rst_info[0].restoration_unit_size == size);
+    //        if (cm->rst_info[0].restoration_unit_size != size &&
+    //            cm->mib_size != 32  // sb_size != 128
+    //            ) {
+    //            avm_wb_write_bit(wb,
+    //                cm->rst_info[0].restoration_unit_size == size >> 2);
+    //        }
+    //    }
+    //}
+    //if (!chroma_none) {
+    //    int s = AVMMAX(cm->seq_params.subsampling_x, cm->seq_params.subsampling_y);
+    //    size = RESTORATION_UNITSIZE_MAX >> s;
+    //    avm_wb_write_bit(wb, cm->rst_info[1].restoration_unit_size == size >> 1);
+    //    if (cm->rst_info[1].restoration_unit_size != size >> 1 &&
+    //        cm->mib_size != 64  // sb_size != 256
+    //        ) {
+    //        avm_wb_write_bit(wb, cm->rst_info[1].restoration_unit_size == size);
+    //        if (cm->rst_info[1].restoration_unit_size != size &&
+    //            cm->mib_size != 32  // sb_size != 128
+    //            )
+    //            avm_wb_write_bit(wb,
+    //                cm->rst_info[1].restoration_unit_size == size >> 2);
+    //    }
+    //    assert(cm->rst_info[2].restoration_unit_size ==
+    //        cm->rst_info[1].restoration_unit_size);
+    //}
+    //for (int p = 0; p < num_planes; ++p) {
+    //    if (is_frame_filters_enabled(p) &&
+    //        to_readwrite_framefilters(&cm->rst_info[p], 0, 0)) {
+    //        write_wienerns_framefilters_hdr(cm, p, wb);
+    //    }
+    //}
+}
+
+// write CCSO offset idx using truncated unary coding
+static AVM_INLINE void write_ccso_offset_idx(struct avm_write_bit_buffer* wb,
+    int offset_idx) {
+    for (int idx = 0; idx < 7; ++idx) {
+        avm_wb_write_bit(wb, offset_idx != idx);
+        if (offset_idx == idx) break;
+    }
+}
+static AVM_INLINE void encode_ccso(const AV2_COMMON * cm,
+    struct avm_write_bit_buffer* wb) {
+    if (cm->bridge_frame_info.is_bridge_frame) return;
+    if (cm->bru.frame_inactive_flag ||
+        cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT)
+        return;
+    const int ccso_offset[8] = { 0, 1, -1, 3, -3, 7, -7, -10 };
+    const int ccso_scale[4] = { 1, 2, 3, 4 };
+    const int num_ref_frames =
+        (av2_frame_is_intra_only(cm) || av2_frame_is_sframe(cm))
+        ? 0
+        // NOTE: at the encoder num_total_refs may not include restricted
+        // references
+        : cm->ref_frames_info.num_valid_refs_with_restricted_ref;
+    if (!cm->bridge_frame_info.is_bridge_frame) {
+        if (cm->seq_params.single_picture_header_flag) {
+            assert(cm->ccso_info.ccso_frame_flag);
+        }
+        else {
+            avm_wb_write_literal(wb, cm->ccso_info.ccso_frame_flag, 1);
+        }
+    }
+    if (cm->ccso_info.ccso_frame_flag) {
+        for (int plane = 0; plane < av2_num_planes(cm); plane++) {
+            avm_wb_write_literal(wb, cm->ccso_info.ccso_enable[plane], 1);
+            if (cm->ccso_info.ccso_enable[plane]) {
+                if (!av2_frame_is_intra_only(cm) && !av2_frame_is_sframe(cm)) {
+                    avm_wb_write_literal(wb, cm->ccso_info.reuse_ccso[plane], 1);
+                    avm_wb_write_literal(wb, cm->ccso_info.sb_reuse_ccso[plane], 1);
+                }
+                else {
+                    assert(cm->ccso_info.reuse_ccso[plane] == 0 &&
+                        cm->ccso_info.sb_reuse_ccso[plane] == 0);
+                }
+                if (cm->ccso_info.reuse_ccso[plane] ||
+                    cm->ccso_info.sb_reuse_ccso[plane]) {
+                    if (num_ref_frames > 1) {
+                        avm_wb_write_literal(wb, cm->ccso_info.ccso_ref_idx[plane],
+                            avm_ceil_log2(num_ref_frames));
+                    }
+                    //else {
+                    //    if (cm->ref_frames_info.num_restricted_ref == 0)
+                    //        assert(cm->ccso_info.ccso_ref_idx[plane] == 0);
+                    //    else
+                    //        assert(!get_ref_frame_buf(cm, cm->ccso_info.ccso_ref_idx[plane])
+                    //            ->is_restricted);
+                    //}
+                    assert(cm->ccso_info.ccso_ref_idx[plane] <
+                        cm->ref_frames_info.num_total_refs);
+                }
+                if (!cm->ccso_info.reuse_ccso[plane]) {
+                    avm_wb_write_literal(wb, cm->ccso_info.ccso_bo_only[plane], 1);
+                    avm_wb_write_literal(wb, cm->ccso_info.scale_idx[plane], 2);
+                    if (cm->ccso_info.ccso_bo_only[plane]) {
+                        //assert(cm->ccso_info.max_band_log2[plane] <=
+                        //    compute_log2(CCSO_BAND_NUM));
+                        avm_wb_write_literal(wb, cm->ccso_info.max_band_log2[plane], 3);
+                    }
+                    else {
+                        avm_wb_write_literal(wb, cm->ccso_info.quant_idx[plane], 2);
+                        avm_wb_write_literal(wb, cm->ccso_info.ext_filter_support[plane],
+                            3);
+                        if (quant_sz[cm->ccso_info.scale_idx[plane]]
+                            [cm->ccso_info.quant_idx[plane]]) {
+                            avm_wb_write_bit(wb, cm->ccso_info.edge_clf[plane]);
+                        }
+                        avm_wb_write_literal(wb, cm->ccso_info.max_band_log2[plane], 2);
+                    }
+                    const int max_band = 1 << cm->ccso_info.max_band_log2[plane];
+                    const int edge_clf = cm->ccso_info.edge_clf[plane];
+                    const int max_edge_interval = edge_clf_to_edge_interval[edge_clf];
+                    const int num_edge_offset_intervals =
+                        cm->ccso_info.ccso_bo_only[plane] ? 1 : max_edge_interval;
+                    for (int d0 = 0; d0 < num_edge_offset_intervals; d0++) {
+                        for (int d1 = 0; d1 < num_edge_offset_intervals; d1++) {
+                            for (int band_num = 0; band_num < max_band; band_num++) {
+                                const int lut_idx_ext = (band_num << 4) + (d0 << 2) + d1;
+                                for (int offset_idx = 0; offset_idx < 8; offset_idx++) {
+                                    if (cm->ccso_info.filter_offset[plane][lut_idx_ext] ==
+                                        ccso_offset[offset_idx] *
+                                        ccso_scale[cm->ccso_info.scale_idx[plane]]) {
+                                        write_ccso_offset_idx(wb, offset_idx);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+static AVM_INLINE void write_delta_q(struct avm_write_bit_buffer* wb,
+    int delta_q) {
+    if (delta_q != 0) {
+        avm_wb_write_bit(wb, 1);
+        avm_wb_write_inv_signed_literal(wb, delta_q, 6);
+    }
+    else {
+        avm_wb_write_bit(wb, 0);
+    }
+}
+
+static AVM_INLINE void encode_quantization(
+    const CommonQuantParams* const quant_params, int num_planes,
+    const SequenceHeader* seq_params, struct avm_write_bit_buffer* wb) {
+    const /*avm_bit_depth_t*/int bit_depth = seq_params->bit_depth;
+    bool separate_uv_delta_q = seq_params->separate_uv_delta_q;
+    avm_wb_write_literal(
+        wb, quant_params->base_qindex,
+        bit_depth == /*AVM_BITS_8*/EB_EIGHT_BIT ? QINDEX_BITS_UNEXT : QINDEX_BITS);
+
+    if (seq_params->y_dc_delta_q_enabled)
+        write_delta_q(wb, quant_params->y_dc_delta_q);
+    else
+        assert(quant_params->y_dc_delta_q == 0);
+    if (num_planes > 1 && (seq_params->uv_dc_delta_q_enabled ||
+        seq_params->uv_ac_delta_q_enabled)) {
+        int diff_uv_delta =
+            (quant_params->u_dc_delta_q != quant_params->v_dc_delta_q) ||
+            (quant_params->u_ac_delta_q != quant_params->v_ac_delta_q);
+        if (separate_uv_delta_q) avm_wb_write_bit(wb, diff_uv_delta);
+        if (!seq_params->equal_ac_dc_q) {
+            if (seq_params->uv_dc_delta_q_enabled)
+                write_delta_q(wb, quant_params->u_dc_delta_q);
+            else
+                assert(quant_params->u_dc_delta_q == 0);
+        }
+        else {
+            assert(quant_params->u_dc_delta_q == quant_params->u_ac_delta_q);
+        }
+        if (seq_params->uv_ac_delta_q_enabled)
+            write_delta_q(wb, quant_params->u_ac_delta_q);
+        else
+            assert(quant_params->u_ac_delta_q == 0);
+        if (seq_params->equal_ac_dc_q)
+            assert(quant_params->u_dc_delta_q == quant_params->u_ac_delta_q);
+        if (diff_uv_delta) {
+            if (!seq_params->equal_ac_dc_q) {
+                if (seq_params->uv_dc_delta_q_enabled)
+                    write_delta_q(wb, quant_params->v_dc_delta_q);
+                else
+                    assert(quant_params->v_dc_delta_q == 0);
+            }
+            else {
+                assert(quant_params->v_dc_delta_q == quant_params->v_ac_delta_q);
+            }
+            if (seq_params->uv_ac_delta_q_enabled)
+                write_delta_q(wb, quant_params->v_ac_delta_q);
+            else
+                assert(quant_params->v_ac_delta_q == 0);
+            if (seq_params->equal_ac_dc_q)
+                assert(quant_params->v_dc_delta_q == quant_params->v_ac_delta_q);
+        }
+    }
+    else {
+        assert(quant_params->u_dc_delta_q == 0);
+        assert(quant_params->v_dc_delta_q == 0);
+        assert(quant_params->u_ac_delta_q == 0);
+        assert(quant_params->v_ac_delta_q == 0);
+    }
+}
+
+static AVM_INLINE void encode_bru_active_info(AV2_COMMON* cm,
+    struct avm_write_bit_buffer* wb) {
+
+    if (cm->current_frame.frame_type != INTER_FRAME) {
+        return;
+    }
+    if (cm->bru.frame_inactive_flag || cm->bridge_frame_info.is_bridge_frame) {
+        cm->features.disable_cdf_update = 1;
+    }
+    if (cm->bridge_frame_info.is_bridge_frame) {
+        return;
+    }
+    if (cm->seq_params.enable_bru) {
+        avm_wb_write_bit(wb, cm->bru.enabled);
+
+        if (cm->bru.enabled) {
+            avm_wb_write_literal(
+                wb, cm->bru.update_ref_idx,
+                // Note that num_total_refs may not include
+                //  restricted references  at the encoder side,
+                avm_ceil_log2(
+                    cm->ref_frames_info.num_valid_refs_with_restricted_ref));
+            avm_wb_write_bit(wb, cm->bru.frame_inactive_flag);
+            if (!cm->immediate_output_picture) {
+                assert(0 && "Invalid immediate_output_picture: BRU frame must be immediate_output_picture");
+                //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+                //    "Invalid immediate_output_picture: BRU frame must "
+                //    "be immediate_output_picture");
+            }
+        }
+    }
+    return;
+}
+
+static AVM_INLINE void write_frame_size(const AV2_COMMON* cm,
+    int frame_size_override,
+    struct avm_write_bit_buffer* wb) {
+    const int coded_width = cm->width - 1;
+    const int coded_height = cm->height - 1;
+    const SequenceHeader* seq_params = &cm->seq_params;
+    int num_bits_width = seq_params->num_bits_width;
+    int num_bits_height = seq_params->num_bits_height;
+    if (cm->bridge_frame_info.is_bridge_frame) {
+        avm_wb_write_literal(wb, cm->bridge_frame_info.bridge_frame_max_width - 1,
+            num_bits_width);
+        avm_wb_write_literal(wb, cm->bridge_frame_info.bridge_frame_max_height - 1,
+            num_bits_height);
+        return;
+    }
+
+    if (frame_size_override) {
+        avm_wb_write_literal(wb, coded_width, num_bits_width);
+        avm_wb_write_literal(wb, coded_height, num_bits_height);
+    }
+
+#if CONFIG_AV2_LCR_PROFILES
+    check_lcr_frame_size_conformance_enc(cm, cm->width, cm->height);
+#endif  // CONFIG_AV2_LCR_PROFILES
+}
+
+static AVM_INLINE void write_screen_content_params(
+    AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {
+    const SequenceHeader* const seq_params = &cm->seq_params;
+    FeatureFlags* const features = &cm->features;
+    if (seq_params->force_screen_content_tools == 2) {
+        avm_wb_write_bit(wb, features->allow_screen_content_tools);
+    }
+    else {
+        assert(features->allow_screen_content_tools ==
+            seq_params->force_screen_content_tools);
+    }
+
+    if (features->allow_screen_content_tools) {
+        if (seq_params->force_integer_mv == 2) {
+            avm_wb_write_bit(wb, features->cur_frame_force_integer_mv);
+        }
+        else {
+            assert(features->cur_frame_force_integer_mv ==
+                seq_params->force_integer_mv);
+        }
+    }
+    else {
+        assert(features->cur_frame_force_integer_mv == 0);
+    }
+}
+
+static void write_frame_max_bvp_drl_bits(AV2_COMMON* const cm,
+    struct avm_write_bit_buffer* wb) {
+    FeatureFlags* const features = &cm->features;
+    const SequenceHeader* const seq_params = &cm->seq_params;
+    if (seq_params->allow_frame_max_bvp_drl_bits) {
+        avm_wb_write_primitive_ref_quniform(
+            wb, MAX_MAX_IBC_DRL_BITS - MIN_MAX_IBC_DRL_BITS + 1,
+            seq_params->def_max_bvp_drl_bits - MIN_MAX_IBC_DRL_BITS,
+            features->max_bvp_drl_bits - MIN_MAX_IBC_DRL_BITS);
+    }
+    else {
+        assert(features->max_bvp_drl_bits == seq_params->def_max_bvp_drl_bits);
+    }
+}
+
+static AVM_INLINE void write_intrabc_params(AV2_COMMON* const cm,
+    struct avm_write_bit_buffer* wb) {
+    CurrentFrame* const current_frame = &cm->current_frame;
+    FeatureFlags* const features = &cm->features;
+    avm_wb_write_bit(wb, features->allow_intrabc);
+    if (features->allow_intrabc) {
+        if (current_frame->frame_type == KEY_FRAME ||
+            current_frame->frame_type == INTRA_ONLY_FRAME) {
+            avm_wb_write_bit(wb, features->allow_global_intrabc);
+            if (features->allow_global_intrabc) {
+                avm_wb_write_bit(wb, features->allow_local_intrabc);
+            }
+        }
+        assert(features->max_bvp_drl_bits >= MIN_MAX_IBC_DRL_BITS &&
+            features->max_bvp_drl_bits <= MAX_MAX_IBC_DRL_BITS);
+        write_frame_max_bvp_drl_bits(cm, wb);
+    }
+}
+
+static void write_frame_max_drl_bits(AV2_COMMON* const cm,
+    struct avm_write_bit_buffer* wb) {
+    FeatureFlags* const features = &cm->features;
+    const SequenceHeader* const seq_params = &cm->seq_params;
+    if (seq_params->allow_frame_max_drl_bits) {
+        avm_wb_write_primitive_ref_quniform(
+            wb, MAX_MAX_DRL_BITS - MIN_MAX_DRL_BITS + 1,
+            seq_params->def_max_drl_bits - MIN_MAX_DRL_BITS,
+            features->max_drl_bits - MIN_MAX_DRL_BITS);
+    }
+    else {
+        assert(features->max_drl_bits == seq_params->def_max_drl_bits);
+    }
+}
+
+static AVM_INLINE void write_frame_interp_filter(
+    InterpFilter filter, struct avm_write_bit_buffer* wb) {
+    avm_wb_write_bit(wb, filter == SWITCHABLE);
+    if (filter != SWITCHABLE)
+        avm_wb_write_literal(wb, filter, LOG_SWITCHABLE_FILTERS);
+}
+
+static AVM_INLINE void encode_film_grain(const AV2_COMMON* const cm,
+    struct avm_write_bit_buffer* wb) {
+    const avm_film_grain_t* const pars = &cm->cur_frame->film_grain_params;
+    if (cm->seq_params.single_picture_header_flag) {
+        assert(pars->apply_grain);
+    }
+    else {
+        avm_wb_write_bit(wb, pars->apply_grain);
+    }
+    if (pars->apply_grain) {
+        avm_wb_write_literal(wb, cm->fgm_id, FGM_ID_BITS);
+        avm_wb_write_literal(wb, pars->random_seed, 16);
+    }
+}
+
+static AVM_INLINE void write_show_existing_frame(
+    AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {
+    const SequenceHeader* const seq_params = &cm->seq_params;
+    avm_wb_write_literal(wb, cm->sef_ref_fb_idx, cm->seq_params.ref_frames_log2);
+    avm_wb_write_bit(wb, cm->derive_sef_order_hint);
+    if (!cm->derive_sef_order_hint) {
+        avm_wb_write_literal(
+            wb, cm->current_frame.order_hint,
+            seq_params->order_hint_info.order_hint_bits_minus_1 + 1);
+    }
+    if (seq_params->film_grain_params_present) encode_film_grain(cm, wb);
+
+    return;
+}
+
+static AVM_INLINE void write_frame_opfl_refine_type(
+    AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {
+    if (cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT) return;
+    if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_AUTO) {
+        const int is_opfl_switchable =
+            cm->features.opfl_refine_type == REFINE_SWITCHABLE;
+        avm_wb_write_bit(wb, is_opfl_switchable);
+        if (!is_opfl_switchable) {
+            avm_wb_write_bit(wb, cm->features.opfl_refine_type == REFINE_ALL);
+        }
+    }
+}
+
+static AVM_INLINE void write_global_motion(AV2_COMMON* const cm,
+    struct avm_write_bit_buffer* wb) {
+    //AV2_COMMON* const cm = &cpi->common;
+    int num_total_refs = cm->ref_frames_info.num_total_refs;
+    assert(cm->cur_frame->num_ref_frames == num_total_refs);
+    //int frame;
+
+    const SequenceHeader* const seq_params = &cm->seq_params;
+    if (!seq_params->enable_global_motion) {
+        return;
+    }
+
+    //bool use_global_motion = false;
+    //for (frame = 0; frame < num_total_refs; ++frame) {
+    //    if (cm->global_motion[frame].wmtype != IDENTITY) {
+    //        use_global_motion = true;
+    //        break;
+    //    }
+    //}
+
+    //avm_wb_write_bit(wb, use_global_motion);
+    //if (!use_global_motion) {
+    //    return;
+    //}
+
+    //int our_ref = cpi->gm_info.base_model_our_ref;
+    //int their_ref = cpi->gm_info.base_model_their_ref;
+    //assert(IMPLIES(frame_is_sframe(cm), our_ref == num_total_refs));
+    //if (!frame_is_sframe(cm))
+    //    avm_wb_write_primitive_quniform(wb, num_total_refs + 1, our_ref);
+    //if (our_ref >= num_total_refs) {
+    //    // Special case: Use IDENTITY model
+    //    // Nothing more to code
+    //    assert(their_ref == -1);
+    //}
+    //else {
+    //    RefCntBuffer* buf = get_ref_frame_buf(cm, our_ref);
+    //    assert(buf);
+    //    int their_num_refs = buf->num_ref_frames;
+    //    if (their_num_refs == 0) {
+    //        // Special case: if an intra/key frame is used as a ref, use an
+    //        // IDENTITY model
+    //        // Nothing more to code
+    //        assert(their_ref == -1);
+    //    }
+    //    else {
+    //        avm_wb_write_primitive_quniform(wb, their_num_refs, their_ref);
+    //    }
+    //}
+
+    //for (frame = 0; frame < num_total_refs; ++frame) {
+    //    int temporal_distance;
+    //    const RefCntBuffer* const ref_buf = get_ref_frame_buf(cm, frame);
+    //    if (ref_buf->is_restricted) {
+    //        cm->global_motion[frame].invalid = 1;
+    //        continue;
+    //    }
+    //    const int ref_order_hint = ref_buf->display_order_hint;
+    //    const int cur_order_hint = cm->cur_frame->display_order_hint;
+    //    temporal_distance = get_relative_dist(&seq_params->order_hint_info,
+    //        cur_order_hint, ref_order_hint);
+
+    //    if (temporal_distance == 0) {
+    //        // Don't code global motion for frames at the same temporal instant
+    //        assert(cm->global_motion[frame].wmtype == IDENTITY);
+    //        continue;
+    //    }
+
+    //    WarpedMotionParams ref_params_;
+    //    av2_scale_warp_model(&cm->base_global_motion_model,
+    //        cm->base_global_motion_distance, &ref_params_,
+    //        temporal_distance);
+    //    WarpedMotionParams* ref_params = &ref_params_;
+
+    //    write_global_motion_params(&cm->global_motion[frame], ref_params, wb,
+    //        cm->features.fr_mv_precision);
+    //    // TODO(sarahparker, debargha): The logic in the commented out code below
+    //    // does not work currently and causes mismatches when resize is on.
+    //    // Fix it before turning the optimization back on.
+    //    /*
+    //    YV12_BUFFER_CONFIG *ref_buf = get_ref_frame_yv12_buf(cpi, frame);
+    //    if (cpi->source->y_crop_width == ref_buf->y_crop_width &&
+    //        cpi->source->y_crop_height == ref_buf->y_crop_height) {
+    //      write_global_motion_params(&cm->global_motion[frame],
+    //                                 &cm->prev_frame->global_motion[frame], wb,
+    //                                 cm->features.allow_high_precision_mv);
+    //    } else {
+    //      assert(cm->global_motion[frame].wmtype == IDENTITY &&
+    //             "Invalid warp type for frames of different resolutions");
+    //    }
+    //    */
+    //    /*
+    //    printf("Frame %d/%d: Enc Ref %d: %d %d %d %d\n",
+    //           cm->current_frame.frame_number, cm->immediate_output_picture, frame,
+    //           cm->global_motion[frame].wmmat[0],
+    //           cm->global_motion[frame].wmmat[1],
+    //    cm->global_motion[frame].wmmat[2], cm->global_motion[frame].wmmat[3]);
+    //           */
+    //}
+}
+
+// From reconinter.h
+// check if unequal weight is allowed for TIP at frame level
+static INLINE int is_unequal_weighted_tip_allowed(const AV2_COMMON* const cm) {
+    if (!cm->has_both_sides_refs) return 1;
+
+    if (!cm->seq_params.enable_tip_refinemv) return 1;
+
+    if (cm->features.opfl_refine_type == REFINE_NONE &&
+        !cm->seq_params.enable_refinemv)
+        return 1;
+
+    return 0;
+}
+
+// New function based on HLS R18
+static AVM_INLINE void write_uncompressed_header(
+    /*AV2_COMP* cpi*/AV2_COMMON* const cm, ObuType obu_type, struct avm_write_bit_buffer* saved_wb,
+    struct avm_write_bit_buffer* wb) {
+    //AV2_COMMON* const cm = &cpi->common;
+    const SequenceHeader* const seq_params = &cm->seq_params;
+    const CommonQuantParams* quant_params = &cm->quant_params;
+    //MACROBLOCKD* const xd = &cpi->td.mb.e_mbd;
+    CurrentFrame* const current_frame = &cm->current_frame;
+    FeatureFlags* const features = &cm->features;
+    cm->current_frame.print_obu_type = obu_type;
+
+    if (cm->bridge_frame_info.is_bridge_frame) {
+        assert(cm->cur_mfh_id == 0);
+        avm_wb_write_uvlc(wb, cm->seq_params.seq_header_id);
+        avm_wb_write_literal(wb, cm->bridge_frame_info.bridge_frame_ref_idx,
+            seq_params->ref_frames_log2);
+    }
+    else {
+        avm_wb_write_uvlc(wb, cm->cur_mfh_id);
+        if (cm->cur_mfh_id == 0) {
+            avm_wb_write_uvlc(wb, cm->seq_params.seq_header_id);
+        }
+    }
+
+    if (seq_params->still_picture) {
+        assert(cm->immediate_output_picture == 1);
+        assert(current_frame->frame_type == KEY_FRAME);
+    }
+
+    if (!seq_params->single_picture_header_flag) {
+        if (obu_type == OBU_LEADING_SEF || obu_type == OBU_REGULAR_SEF) {
+            write_show_existing_frame(cm, wb);
+            return;
+        }
+
+        bool frame_type_signaled = true;
+        frame_type_signaled &=
+            (obu_type != OBU_CLOSED_LOOP_KEY && obu_type != OBU_OPEN_LOOP_KEY);
+        frame_type_signaled &= (obu_type != OBU_SWITCH);
+        frame_type_signaled &=
+            (obu_type != OBU_LEADING_TIP && obu_type != OBU_REGULAR_TIP);
+        frame_type_signaled &= (!cm->bridge_frame_info.is_bridge_frame);
+
+        if (obu_type == OBU_RAS_FRAME || obu_type == OBU_SWITCH) {
+            avm_wb_write_bit(wb, cm->restricted_prediction_switch);
+        }
+        else if (frame_type_signaled) {
+            const int is_inter_frame = (current_frame->frame_type == INTER_FRAME);
+            avm_wb_write_bit(wb, is_inter_frame);
+        }
+
+        if (current_frame->frame_type == KEY_FRAME) {
+            // When long term id is not in use for the sequence coding,
+            // long_term_id will be set as -1, and number_of_bits_for_lt_frame_id
+            // will be 0.
+            avm_wb_write_literal(wb, current_frame->long_term_id + 1,
+                seq_params->number_of_bits_for_lt_frame_id);
+        }
+        //else if ((cpi->is_ras_frame == 1 || obu_type == OBU_OPEN_LOOP_KEY) &&
+        //    seq_params->number_of_bits_for_lt_frame_id != 0) {
+        //    avm_wb_write_literal(wb, cm->num_ref_key_frames, 3);
+        //    for (int i = 0; i < cm->num_ref_key_frames; i++) {
+        //        avm_wb_write_literal(wb, cm->ref_long_term_ids[i],
+        //            seq_params->number_of_bits_for_lt_frame_id);
+        //    }
+        //}
+
+        if (cm->bridge_frame_info.is_bridge_frame) {
+            if (cm->immediate_output_picture) {
+                assert(0 && "Bridge frame immediate_output_picture is 1");
+                //avm_internal_error(&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+                //    "Bridge frame immediate_output_picture is 1");
+            }
+        }
+        else if (obu_type != OBU_OPEN_LOOP_KEY)
+            avm_wb_write_bit(wb, cm->immediate_output_picture);
+
+        if (!cm->immediate_output_picture) {
+            if (cm->bridge_frame_info.is_bridge_frame) {
+                if (cm->implicit_output_picture) {
+                    assert(0 && "Bridge frame implicit_output_picture is not 0");
+                    //avm_internal_error(&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+                    //    "Bridge frame implicit_output_picture is not 0");
+                }
+            }
+            else
+                avm_wb_write_bit(wb, cm->implicit_output_picture);
+        }
+        else {
+            cm->implicit_output_picture = 0;
+        }
+        cm->cur_frame->immediate_output_picture = cm->immediate_output_picture;
+        cm->cur_frame->implicit_output_picture = cm->implicit_output_picture;
+    }
+    int frame_size_override_flag = 0;
+
+    if (seq_params->single_picture_header_flag) {
+        assert(cm->width == seq_params->max_frame_width &&
+            cm->height == seq_params->max_frame_height);
+    }
+    else {
+        if (cm->width > seq_params->max_frame_width ||
+            cm->height > seq_params->max_frame_height) {
+            assert(0 && "Frame dimensions are larger than the maximum values");
+            //avm_internal_error(&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+            //    "Frame dimensions are larger than the maximum values");
+        }
+
+        if (cm->bridge_frame_info.is_bridge_frame) {
+            //const RefCntBuffer* ref_buf = get_ref_frame_buf(
+            //    cm, cm->bridge_frame_info.bridge_frame_ref_idx_remapped);
+            //if (current_frame->order_hint != ref_buf->order_hint) {
+            //    assert(0 && "Bridge frame order_hint is not equal to ref_buf order_hint");
+            //    //avm_internal_error(
+            //    //    &cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+            //    //    "Bridge frame order_hint is not equal to ref_buf order_hint");
+            //}
+            //if (current_frame->display_order_hint != ref_buf->display_order_hint) {
+            //    assert(0 && "Bridge frame display_order_hint is not equal to "
+            //        "ref_buf display_order_hint");
+            //    //avm_internal_error(&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+            //    //    "Bridge frame display_order_hint is not equal to "
+            //    //    "ref_buf display_order_hint");
+            //}
+            //if (current_frame->frame_number != ref_buf->order_hint) {
+            //    assert(0 && "Bridge frame frame_number is not equal to ref_buf order_hint");
+            //    //avm_internal_error(
+            //    //    &cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+            //    //    "Bridge frame frame_number is not equal to ref_buf order_hint");
+            //}
+        }
+        else {
+            frame_size_override_flag =
+                av2_frame_is_sframe(cm) ? 1
+                : (cm->width != seq_params->max_frame_width ||
+                    cm->height != seq_params->max_frame_height);
+            if (!av2_frame_is_sframe(cm)) avm_wb_write_bit(wb, frame_size_override_flag);
+            avm_wb_write_literal(
+                wb, current_frame->order_hint,
+                seq_params->order_hint_info.order_hint_bits_minus_1 + 1);
+        }
+
+        if (!av2_frame_is_sframe(cm) && !av2_frame_is_intra_only(cm)) {
+            if (cm->bridge_frame_info.is_bridge_frame) {
+                //if (cpi->signal_primary_ref_frame != 0) {
+                //    assert(0 && "Bridge frame signal_primary_ref_frame is not 0");
+                //    //avm_internal_error(&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+                //    //    "Bridge frame signal_primary_ref_frame is not 0");
+                //}
+            }
+            else {
+                //avm_wb_write_literal(wb, cpi->signal_primary_ref_frame, 1);
+                if (obu_type != OBU_REGULAR_TIP && obu_type != OBU_LEADING_TIP)
+                    avm_wb_write_bit(wb, features->cross_frame_context ==
+                        CROSS_FRAME_CONTEXT_DISABLED);
+                //if (cpi->signal_primary_ref_frame)
+                //    avm_wb_write_literal(wb, features->primary_ref_frame,
+                //        PRIMARY_REF_BITS);
+                if (features->primary_ref_frame >= cm->ref_frames_info.num_total_refs &&
+                    features->primary_ref_frame != PRIMARY_REF_NONE) {
+                    assert(0 && "Invalid primary_ref_frame");
+                    //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+                    //    "Invalid primary_ref_frame");
+                }
+            }
+        }
+    }
+
+    if (obu_type == OBU_OPEN_LOOP_KEY) {
+        //cpi->olk_encountered = 1;
+        cm->last_olk_disp_order_hint = cm->current_frame.display_order_hint;
+        cm->last_olk_order_hint = cm->current_frame.order_hint;
+        // it needs to be this way since ref_frame_map is not updated yet here not
+        // as update_frame_buffers()
+        // In this encoder, the OLK updates only one reference slot
+        cm->olk_refresh_frame_flags[cm->mlayer_id] =
+            current_frame->refresh_frame_flags;
+    }
+    //else if (obu_type == OBU_CLOSED_LOOP_KEY ||
+    //    (cm->is_leading_picture == 0 &&
+    //        cpi->gf_group.update_type[cpi->gf_group.index] !=
+    //        FWD_KF_OVERLAY_UPDATE &&
+    //        cpi->gf_group.update_type[cpi->gf_group.index] !=
+    //        FWD_KF_SUCCESSOR_UPDATE)) {  // first regular frame,
+    //                                     // olk_encountered is set 0
+    //    cpi->olk_encountered = 0;
+    //    cm->olk_refresh_frame_flags[cm->mlayer_id] = INVALID_IDX;
+    //    cm->olk_co_vcl_refresh_frame_flags[cm->mlayer_id] = INVALID_IDX;
+    //    cm->prev_olk_co_vcl_refresh_frame_flags[cm->mlayer_id] = INVALID_IDX;
+    //}
+    //else if (cpi->olk_encountered && cm->current_frame.display_order_hint >=
+    //    cm->last_olk_disp_order_hint) {
+    //    // This is a frame within the same TU as the OLK. Cannot refresh it either.
+    //    cm->olk_refresh_frame_flags[cm->mlayer_id] |=
+    //        current_frame->refresh_frame_flags;
+    //}
+
+    if (obu_type == OBU_CLOSED_LOOP_KEY || obu_type == OBU_OPEN_LOOP_KEY) {
+        int refresh_idx = -1;
+        if (obu_type == OBU_CLOSED_LOOP_KEY && seq_params->max_mlayer_id == 0) {
+            if (current_frame->refresh_frame_flags !=
+                ((1 << seq_params->ref_frames) - 1)) {
+                assert(0 && "Invalid refresh_frame_flags for CLK");
+                //avm_internal_error(
+                //    &cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+                //    "CLK frame should have refresh_frame_flags equals to "
+                //    "%d when max_mlayer_id = 0",
+                //    ((1 << seq_params->ref_frames) - 1));
+            }
+        }
+        else {
+            if (cm->seq_params.enable_short_refresh_frame_flags) {
+                for (int i = 0; i < cm->seq_params.ref_frames; ++i) {
+                    if ((current_frame->refresh_frame_flags >> i) & 1) {
+                        refresh_idx = i;
+                        break;
+                    }
+                }
+                avm_wb_write_literal(wb, refresh_idx, seq_params->ref_frames_log2);
+            }
+            else {
+                avm_wb_write_literal(wb, current_frame->refresh_frame_flags,
+                    cm->seq_params.ref_frames);
+            }
+        }
+    }
+    else {
+        if (cm->bridge_frame_info.is_bridge_frame) {
+            avm_wb_write_literal(
+                wb, cm->bridge_frame_info.bridge_frame_overwrite_flag, 1);
+
+            if (!cm->bridge_frame_info.bridge_frame_overwrite_flag) {
+                if (current_frame->refresh_frame_flags !=
+                    (1 << cm->bridge_frame_info.bridge_frame_ref_idx)) {
+                    assert(0 && "Bridge frame refresh_frame_flags is not equal to 1 "
+                        "<< bridge_frame_ref_idx");
+                    //avm_internal_error(
+                        //&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+                        //"Bridge frame refresh_frame_flags is not equal to 1 "
+                        //"<< bridge_frame_ref_idx");
+                }
+            }
+        }
+
+        if (!cm->bridge_frame_info.is_bridge_frame ||
+            cm->bridge_frame_info.bridge_frame_overwrite_flag) {
+            // Shown keyframes and switch-frames automatically refreshes all reference
+            // frames.  For all other frame types, we need to write
+            // refresh_frame_flags.
+            //if ((current_frame->frame_type == INTER_FRAME &&
+            //    cpi->is_ras_frame != 1) ||
+            //    (current_frame->frame_type == S_FRAME && cpi->is_ras_frame != 1) ||
+            //    current_frame->frame_type == INTRA_ONLY_FRAME) {
+            //    if (cm->seq_params.enable_short_refresh_frame_flags &&
+            //        !(current_frame->frame_type == KEY_FRAME &&
+            //            !cm->immediate_output_picture) &&
+            //        !av2_frame_is_sframe(cm)) {
+            //        const bool has_refresh_frame_flags =
+            //            current_frame->refresh_frame_flags != 0;
+            //        avm_wb_write_literal(wb, has_refresh_frame_flags, 1);
+            //        if (has_refresh_frame_flags) {
+            //            int refresh_idx = 0;
+            //            for (int i = 0; i < cm->seq_params.ref_frames; ++i) {
+            //                if ((current_frame->refresh_frame_flags >> i) & 1) {
+            //                    refresh_idx = i;
+            //                    break;
+            //                }
+            //            }
+            //            avm_wb_write_literal(wb, refresh_idx, seq_params->ref_frames_log2);
+            //        }
+            //    }
+            //    else {
+            //        avm_wb_write_literal(wb, current_frame->refresh_frame_flags,
+            //            cm->seq_params.ref_frames);
+            //    }
+            //}
+        }
+    }
+
+    if (current_frame->frame_type == KEY_FRAME) {
+        write_frame_size(cm, frame_size_override_flag, wb);
+        write_screen_content_params(cm, wb);
+        write_intrabc_params(cm, wb);
+    }
+    else {
+        if (current_frame->frame_type == INTRA_ONLY_FRAME) {
+            write_frame_size(cm, frame_size_override_flag, wb);
+            write_screen_content_params(cm, wb);
+            write_intrabc_params(cm, wb);
+        }
+        else if (current_frame->frame_type == INTER_FRAME ||
+            av2_frame_is_sframe(cm)) {
+            //MV_REFERENCE_FRAME ref_frame;
+            // By default, no need to signal ref mapping indices in NRS because
+            // decoder can derive them unless order_hint is not available. Explicit
+            // signaling happens only when enabled by the command line flag or in
+            // error resilient mode
+            //const int explicit_ref_frame_map =
+            //    (cpi->is_ras_frame == 1 || av2_frame_is_sframe(cm) ||
+            //        seq_params->enable_explicit_ref_frame_map) &&
+            //    !cm->bridge_frame_info.is_bridge_frame;
+            //if (!av2_frame_is_intra_only(cm) && !av2_frame_is_sframe(cm) &&
+            //    seq_params->enable_explicit_ref_frame_map &&
+            //    !cm->bridge_frame_info.is_bridge_frame)
+            //    avm_wb_write_bit(wb, explicit_ref_frame_map);
+            //if (explicit_ref_frame_map) {
+            //    const int max_num_ref_frames =
+            //        AVMMIN(seq_params->ref_frames, INTER_REFS_PER_FRAME);
+            //    if (cm->ref_frames_info.num_total_refs < 0 ||
+            //        cm->ref_frames_info.num_total_refs > max_num_ref_frames) {
+            //        assert(0 && "Invalid num_total_refs");
+            //        //avm_internal_error(&cpi->common.error, AVM_CODEC_ERROR,
+            //        //    "Invalid num_total_refs");
+            //    }
+            //    avm_wb_write_literal(wb, cm->ref_frames_info.num_total_refs,
+            //        MAX_REFS_PER_FRAME_LOG2);
+            //    for (int i = 0; i < cm->ref_frames_info.num_total_refs; ++i)
+            //        avm_wb_write_literal(wb, get_ref_frame_map_idx(cm, i),
+            //            cm->seq_params.ref_frames_log2);
+            //}
+
+            if (!av2_frame_is_sframe(cm) && frame_size_override_flag &&
+                !cm->bridge_frame_info.is_bridge_frame) {
+                // TODO: Port this
+                //write_frame_size_with_refs(cm, explicit_ref_frame_map, wb);
+            }
+            else {
+                write_frame_size(cm, frame_size_override_flag, wb);
+            }
+
+            if (obu_type != OBU_REGULAR_TIP && obu_type != OBU_LEADING_TIP &&
+                current_frame->frame_type == INTER_FRAME) {
+                encode_bru_active_info(cm, wb);
+            }
+            if (cm->bru.frame_inactive_flag ||
+                cm->bridge_frame_info.is_bridge_frame) {
+                cm->features.disable_cdf_update = 1;
+            }
+            //for (ref_frame = 0; ref_frame < cm->ref_frames_info.num_total_refs;
+            //    ++ref_frame) {
+            //    assert(get_ref_frame_map_idx(cm, ref_frame) != INVALID_IDX);
+            //}
+
+            if (av2_frame_might_allow_ref_frame_mvs(cm)) {
+                avm_wb_write_bit(wb, features->allow_ref_frame_mvs);
+            }
+            else {
+                assert(features->allow_ref_frame_mvs == 0);
+            }
+            if (features->allow_ref_frame_mvs &&
+                // NOTE: at the encoder side num_total_refs doesnot include
+                // restricted reference
+                cm->ref_frames_info.num_valid_refs_with_restricted_ref > 1) {
+                // Write TMVP sampling mode
+                if (block_size_high[seq_params->sb_size] > 64) {
+                    assert(cm->tmvp_sample_step == 1 || cm->tmvp_sample_step == 2);
+                    avm_wb_write_bit(wb, cm->tmvp_sample_step - 1);
+                }
+                else {
+                    assert(cm->tmvp_sample_step == 1);
+                }
+            }
+
+            if (cm->seq_params.enable_tip && features->allow_ref_frame_mvs &&
+                cm->ref_frames_info.num_valid_refs_with_restricted_ref >= 2 &&
+                !cm->bridge_frame_info.is_bridge_frame &&
+                !cm->bru.frame_inactive_flag) {
+                if (cm->seq_params.enable_tip == 1) {
+                    if (obu_type != OBU_LEADING_TIP && obu_type != OBU_REGULAR_TIP) {
+                        avm_wb_write_bit(wb, features->tip_frame_mode == TIP_FRAME_AS_REF);
+                    }
+                }
+                else {
+                    avm_wb_write_bit(wb, features->tip_frame_mode == TIP_FRAME_AS_REF);
+                }
+                write_frame_opfl_refine_type(cm, wb);
+                if (features->tip_frame_mode && cm->seq_params.enable_tip_hole_fill) {
+                    avm_wb_write_bit(wb, features->allow_tip_hole_fill);
+                }
+
+                if (features->tip_frame_mode && is_unequal_weighted_tip_allowed(cm)) {
+                    avm_wb_write_literal(wb, cm->tip_global_wtd_index, 3);
+                }
+
+                if (features->tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
+                    avm_wb_write_bit(wb, cm->tip_global_motion.as_int == 0);
+                    if (cm->tip_global_motion.as_int != 0) {
+                        avm_wb_write_literal(wb, abs(cm->tip_global_motion.y), 4);
+                        avm_wb_write_literal(wb, abs(cm->tip_global_motion.x), 4);
+                        if (cm->tip_global_motion.y != 0)
+                            avm_wb_write_bit(wb, cm->tip_global_motion.y < 0);
+                        if (cm->tip_global_motion.x != 0)
+                            avm_wb_write_bit(wb, cm->tip_global_motion.x < 0);
+                    }
+                    avm_wb_write_bit(wb, cm->tip_interp_filter == MULTITAP_SHARP);
+                    if (cm->tip_interp_filter != MULTITAP_SHARP) {
+                        avm_wb_write_bit(wb, cm->tip_interp_filter == EIGHTTAP_REGULAR);
+                    }
+                }
+            }
+            else {
+                if (!cm->bru.frame_inactive_flag &&
+                    !cm->bridge_frame_info.is_bridge_frame)
+                    write_frame_opfl_refine_type(cm, wb);
+            }
+
+            if (!cm->bru.frame_inactive_flag &&
+                !cm->bridge_frame_info.is_bridge_frame &&
+                (!cm->seq_params.enable_tip ||
+                    features->tip_frame_mode != TIP_FRAME_AS_OUTPUT)) {
+                write_screen_content_params(cm, wb);
+                write_intrabc_params(cm, wb);
+                write_frame_max_drl_bits(cm, wb);
+                if (!features->cur_frame_force_integer_mv) {
+                    avm_wb_write_bit(wb,
+                        features->fr_mv_precision == MV_PRECISION_QTR_PEL);
+                    if (features->fr_mv_precision != MV_PRECISION_QTR_PEL) {
+                        assert(features->fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL ||
+                            features->fr_mv_precision == MV_PRECISION_HALF_PEL);
+                        avm_wb_write_bit(
+                            wb, features->fr_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL);
+                    }
+
+                    assert(features->fr_mv_precision ==
+                        features->most_probable_fr_mv_precision);
+                }
+#if CONFIG_DEBUG
+                else {
+                    assert(features->fr_mv_precision == MV_PRECISION_ONE_PEL);
+                }
+                assert(IMPLIES(features->cur_frame_force_integer_mv,
+                    features->fr_mv_precision == MV_PRECISION_ONE_PEL));
+#endif
+
+                write_frame_interp_filter(features->interp_filter, wb);
+                int seq_enabled_motion_modes = seq_params->seq_enabled_motion_modes;
+                int frame_enabled_motion_modes = features->enabled_motion_modes;
+                assert((frame_enabled_motion_modes & (1 << SIMPLE_TRANSLATION)) != 0);
+
+                if (cm->seq_params.seq_frame_motion_modes_present_flag) {
+                    for (int motion_mode = AV2_INTERINTRA; motion_mode < AV2_MOTION_MODES;
+                        motion_mode++) {
+                        if (seq_enabled_motion_modes & (1 << motion_mode)) {
+                            int enabled =
+                                (frame_enabled_motion_modes & (1 << motion_mode)) != 0 ? 1
+                                : 0;
+                            avm_wb_write_bit(wb, enabled);
+                        }
+                        else {
+                            assert((frame_enabled_motion_modes & (1 << motion_mode)) == 0);
+                        }
+                    }
+                }
+                assert(IMPLIES(!cm->seq_params.seq_frame_motion_modes_present_flag,
+                    features->enabled_motion_modes ==
+                    cm->seq_params.seq_enabled_motion_modes));
+            }
+        }
+    }
+
+    if (cm->bru.frame_inactive_flag || cm->bridge_frame_info.is_bridge_frame) {
+        if (seq_params->film_grain_params_present &&
+            (cm->immediate_output_picture || cm->implicit_output_picture))
+            encode_film_grain(cm, wb);
+
+        // TODO: Add frame contexts
+        //cm->cur_frame->frame_context = *cm->fc;
+
+        return;
+    }
+
+    if (features->tip_frame_mode != TIP_FRAME_AS_OUTPUT) {
+        avm_wb_write_bit(wb, features->disable_cdf_update);
+
+        write_tile_info(cm, saved_wb, wb);
+
+        encode_quantization(quant_params, av2_num_planes(cm), &cm->seq_params, wb);
+        encode_segmentation(cm, wb);
+        encode_qm_params(cm, wb);
+
+        const DeltaQInfo* const delta_q_info = &cm->delta_q_info;
+        if (delta_q_info->delta_q_present_flag)
+            assert(quant_params->base_qindex > 0);
+        if (quant_params->base_qindex > 0) {
+            avm_wb_write_bit(wb, delta_q_info->delta_q_present_flag);
+            if (delta_q_info->delta_q_present_flag) {
+                avm_wb_write_literal(wb, get_msb(delta_q_info->delta_q_res), 2);
+                //xd->current_base_qindex = quant_params->base_qindex;
+            }
+        }
+
+        if (quant_params->using_qmatrix) {
+            const struct segmentation* seg = &cm->seg;
+            const int max_seg_num =
+                seg->enable_ext_seg ? MAX_SEGMENTS : MAX_SEGMENTS_8;
+            for (int i = 0; i < max_seg_num; i++) {
+                const int qindex = av2_get_qindex(seg, i, quant_params->base_qindex,
+                    cm->seq_params.bit_depth);
+
+                bool lossless =
+                    qindex == 0 &&
+                    (quant_params->y_dc_delta_q + cm->seq_params.base_y_dc_delta_q <=
+                        0) &&
+                    (quant_params->u_dc_delta_q + cm->seq_params.base_uv_dc_delta_q <=
+                        0) &&
+                    (quant_params->v_dc_delta_q + cm->seq_params.base_uv_dc_delta_q <=
+                        0) &&
+                    (quant_params->u_ac_delta_q + cm->seq_params.base_uv_ac_delta_q <=
+                        0) &&
+                    (quant_params->v_ac_delta_q + cm->seq_params.base_uv_ac_delta_q <=
+                        0);
+
+                if (!lossless && (quant_params->qm_index_bits > 0)) {
+#if CONFIG_QM_DEBUG
+                    printf("[ENC-FRM] qm_index[%d]: %d\n", i, quant_params->qm_index[i]);
+#endif
+                    avm_wb_write_literal(wb, quant_params->qm_index[i],
+                        quant_params->qm_index_bits);
+                }
+            }
+        }
+
+        // Encode adaptive frame-level TCQ flag, if applicable.
+        // Basic frame-level strategy: enable for keyframes only.
+        // This can be extended in other ways (e.g., include alt-ref).
+        if (features->coded_lossless) {
+            assert(features->tcq_mode == 0);
+        }
+        else if (seq_params->enable_tcq >= TCQ_8ST_FR) {
+            avm_wb_write_bit(wb, features->tcq_mode != 0);
+        }
+        else {
+            assert(features->tcq_mode == seq_params->enable_tcq);
+        }
+
+        if (features->coded_lossless || !cm->seq_params.enable_parity_hiding ||
+            features->tcq_mode) {
+            assert(features->allow_parity_hiding == false);
+        }
+        else {
+            avm_wb_write_bit(wb, features->allow_parity_hiding);
+        }
+    }
+    else {
+        if (cm->seq_params.enable_tip_explicit_qp) {
+            avm_wb_write_literal(wb, quant_params->base_qindex,
+                cm->seq_params.bit_depth == /*AVM_BITS_8*/EB_EIGHT_BIT
+                ? QINDEX_BITS_UNEXT
+                : QINDEX_BITS);
+            if (av2_num_planes(cm) > 1 && cm->seq_params.uv_ac_delta_q_enabled) {
+                const int diff_uv_delta =
+                    (quant_params->u_ac_delta_q != quant_params->v_ac_delta_q);
+                if (cm->seq_params.separate_uv_delta_q) {
+                    avm_wb_write_bit(wb, diff_uv_delta);
+                }
+                write_delta_q(wb, quant_params->u_ac_delta_q);
+                if (diff_uv_delta) {
+                    write_delta_q(wb, quant_params->v_ac_delta_q);
+                }
+            }
+        }
+    }
+
+    if (features->all_lossless) {
+    }
+    else {
+        if (!features->coded_lossless) {
+            encode_loopfilter(cm, wb);
+
+            encode_gdf(cm, wb);
+
+            encode_cdef(cm, wb);
+        }
+        encode_restoration_mode(cm, wb);
+        if (!features->coded_lossless && cm->seq_params.enable_ccso) {
+            encode_ccso(cm, wb);
+        }
+    }
+    if (features->tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
+        if (cm->seq_params.enable_lf_sub_pu && cm->features.allow_lf_sub_pu &&
+            cm->lf.apply_deblocking_filter_tip) {
+            write_tile_info(cm, saved_wb, wb);
+        }
+
+        if (seq_params->film_grain_params_present &&
+            (cm->immediate_output_picture || cm->implicit_output_picture))
+            encode_film_grain(cm, wb);
+        return;
+    }
+
+    // Write TX mode
+    if (features->coded_lossless)
+        assert(features->tx_mode == ONLY_4X4);
+    else
+        avm_wb_write_bit(wb, features->tx_mode == TX_MODE_SELECT);
+
+    if (!av2_frame_is_intra_only(cm)) {
+        const int use_hybrid_pred =
+            current_frame->reference_mode == REFERENCE_MODE_SELECT;
+
+        avm_wb_write_bit(wb, use_hybrid_pred);
+    }
+
+    if (current_frame->skip_mode_info.skip_mode_allowed)
+        avm_wb_write_bit(wb, current_frame->skip_mode_info.skip_mode_flag);
+
+    if (!av2_frame_is_intra_only(cm) && seq_params->enable_bawp)
+        avm_wb_write_bit(wb, features->enable_bawp);
+
+    if (!av2_frame_is_intra_only(cm) &&
+        (features->enabled_motion_modes & (1 << AV2_WARP_DELTA)) != 0) {
+        avm_wb_write_bit(wb, features->allow_warpmv_mode);
+    }
+    else {
+        assert(IMPLIES(!av2_frame_is_intra_only(cm), !features->allow_warpmv_mode));
+    }
+
+    avm_wb_write_literal(wb, features->reduced_tx_set_used, 2);
+
+    if (!av2_frame_is_intra_only(cm)) write_global_motion(cm, wb);
+
+    if (seq_params->film_grain_params_present &&
+        (cm->immediate_output_picture || cm->implicit_output_picture))
+        encode_film_grain(cm, wb);
 }

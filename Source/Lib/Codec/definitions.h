@@ -23,6 +23,9 @@
 #include <stdbool.h>
 #include "avm_definitions.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
+#include "avm_compat/av2/common/blockd.h"
+#include "avm_compat/av2/common/enums.h"
+#include "avm_compat/av2/common/quant_common.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -351,9 +354,6 @@ enum {
 
 // Maximum size of a loop restoration tile
 #define RESTORATION_TILESIZE_MAX 256
-// Maximum number of tile rows and tile columns
-#define MAX_TILE_ROWS 64
-#define MAX_TILE_COLS 64
 
 #define MAX_VARTX_DEPTH 2
 #define MI_SIZE_64X64 (64 >> MI_SIZE_LOG2)
@@ -686,16 +686,16 @@ static const uint32_t MD_STAGE_NICS_SCAL_NUM[NICS_SCALING_LEVELS][MD_STAGE_TOTAL
     {0, 0, 0, 0} // LEVEL 15
 };
 
-typedef enum {
-    EIGHTTAP_REGULAR,
-    EIGHTTAP_SMOOTH,
-    MULTITAP_SHARP,
-    BILINEAR,
-    INTERP_FILTERS_ALL,
-    SWITCHABLE_FILTERS = BILINEAR,
-    SWITCHABLE         = SWITCHABLE_FILTERS + 1, /* the last switchable one */
-    EXTRA_FILTERS      = INTERP_FILTERS_ALL - SWITCHABLE_FILTERS,
-} InterpFilter;
+//typedef enum {
+//    EIGHTTAP_REGULAR,
+//    EIGHTTAP_SMOOTH,
+//    MULTITAP_SHARP,
+//    BILINEAR,
+//    INTERP_FILTERS_ALL,
+//    SWITCHABLE_FILTERS = BILINEAR,
+//    SWITCHABLE         = SWITCHABLE_FILTERS + 1, /* the last switchable one */
+//    EXTRA_FILTERS      = INTERP_FILTERS_ALL - SWITCHABLE_FILTERS,
+//} InterpFilter;
 
 enum {
     SPEL_ME, //ME
@@ -872,14 +872,6 @@ typedef enum TxClass {
 
 #define AOMMIN(x, y) (((x) < (y)) ? (x) : (y))
 #define AOMMAX(x, y) (((x) > (y)) ? (x) : (y))
-
-// frame transform mode
-typedef enum ATTRIBUTE_PACKED {
-    ONLY_4X4, // use only 4x4 transform
-    TX_MODE_LARGEST, // transform size is the largest possible for pu size
-    TX_MODE_SELECT, // transform specified for each block
-    TX_MODES,
-} TxMode;
 
 // 1D tx types
 typedef enum ATTRIBUTE_PACKED {
@@ -1177,12 +1169,6 @@ enum {
 #define COMPOUND_TYPE CompoundType
 #define MAX_DIFFWTD_MASK_BITS 1
 
-enum {
-    DIFFWTD_38 = 0,
-    DIFFWTD_38_INV,
-    DIFFWTD_MASK_TYPES,
-} UENUM1BYTE(DIFFWTD_MASK_TYPE);
-
 typedef struct {
     /*!< Specifies how the two predictions should be blended together. */
     CompoundType type;
@@ -1237,8 +1223,8 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 #else
 #define DRL_MODE_CONTEXTS 3
 #endif
-#if CONFIG_BVP_IMPROVEMENT
-#define MAX_REF_BV_STACK_SIZE 4
+#if CONFIG_BVP_IMPROVEMENT // Moved to enums.h
+//#define MAX_REF_BV_STACK_SIZE 4
 #endif
 
 #define GLOBALMV_OFFSET 3
@@ -1266,7 +1252,7 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 #define USABLE_REF_MV_STACK_SIZE 4
 #endif
 
-#define MAX_REF_MV_STACK_SIZE 8
+//#define MAX_REF_MV_STACK_SIZE 8 // moved to enums.h
 #define REF_CAT_LEVEL 640
 
 #define INTRA_INTER_CONTEXTS 4
@@ -1298,7 +1284,7 @@ enum {
     EXTREF_FRAME = REF_FRAMES,
 
     // Number of inter (non-intra) reference types.
-    INTER_REFS_PER_FRAME = ALTREF_FRAME - LAST_FRAME + 1,
+    //INTER_REFS_PER_FRAME = ALTREF_FRAME - LAST_FRAME + 1,
 
     TOTAL_REFS_PER_FRAME = ALTREF_FRAME - INTRA_FRAME + 1,
 
@@ -1363,7 +1349,6 @@ typedef enum ATTRIBUTE_PACKED {
 
 //**********************************************************************************************************************//
 // onyxc_int.h
-#define CDEF_MAX_STRENGTHS 16
 
 #define UNDISP_QUEUE_SIZE (REF_FRAMES * 10)
 
@@ -1397,13 +1382,6 @@ static INLINE int32_t is_valid_seq_level_idx(uint8_t seq_level_idx) {
 }
 
 /* clang-format on */
-
-typedef enum {
-    SINGLE_REFERENCE      = 0,
-    COMPOUND_REFERENCE    = 1,
-    REFERENCE_MODE_SELECT = 2,
-    REFERENCE_MODES       = 3,
-} ReferenceMode;
 
 typedef enum RefreshFrameContextMode {
     /**
@@ -1512,15 +1490,6 @@ typedef struct SgrParamsType {
 
 //**********************************************************************************************************************//
 // blockd.h
-typedef enum FrameType {
-    KEY_FRAME        = 0,
-    INTER_FRAME      = 1,
-    INTRA_ONLY_FRAME = 2, // replaces intra-only
-    S_FRAME          = 3,
-    FRAME_TYPES,
-} FrameType;
-
-typedef int8_t MvReferenceFrame;
 
 static INLINE bool is_intra_mode(PredictionMode mode) {
     return mode < INTRA_MODE_END; // && mode >= INTRA_MODE_START; // mode is always greater than INTRA_MODE_START
@@ -1569,17 +1538,17 @@ typedef enum FrameContextIndex {
 
 //**********************************************************************************************************************//
 // quant_common.h
-#if CONFIG_EXTQUANT
-#define MINQ 0
-#define QINDEX_BITS 9
-#define QINDEX_BITS_UNEXT 8
-#define MAXQ_8_BITS 255
-#define MAXQ_OFFSET 24
-#define MAXQ (255 + 4 * MAXQ_OFFSET)
-#define MAXQ_10_BITS (255 + 2 * MAXQ_OFFSET)
-#define QINDEX_RANGE (MAXQ - MINQ + 1)
-#define QINDEX_RANGE_8_BITS (MAXQ_8_BITS - MINQ + 1)
-#define QINDEX_RANGE_10_BITS (MAXQ_10_BITS - MINQ + 1)
+#if CONFIG_EXTQUANT // moved to quant_common.h
+//#define MINQ 0
+//#define QINDEX_BITS 9
+//#define QINDEX_BITS_UNEXT 8
+//#define MAXQ_8_BITS 255
+//#define MAXQ_OFFSET 24
+//#define MAXQ (255 + 4 * MAXQ_OFFSET)
+//#define MAXQ_10_BITS (255 + 2 * MAXQ_OFFSET)
+//#define QINDEX_RANGE (MAXQ - MINQ + 1)
+//#define QINDEX_RANGE_8_BITS (MAXQ_8_BITS - MINQ + 1)
+//#define QINDEX_RANGE_10_BITS (MAXQ_10_BITS - MINQ + 1)
 #else
 #define MINQ 0
 #define MAXQ 255
@@ -1613,8 +1582,6 @@ typedef struct LoopFilter {
     int8_t  mode_deltas[MAX_MODE_LF_DELTAS];
     int32_t combine_vert_horz_lf;
 } LoopFilter;
-
-#define MAX_SEGMENTS 8
 
 // Need to align this structure so when it is declared and
 // passed it can be loaded into vector registers.

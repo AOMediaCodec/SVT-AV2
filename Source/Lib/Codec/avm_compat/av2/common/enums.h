@@ -24,6 +24,21 @@
 #ifndef AVM_COMPAT_AV2_COMMON_ENUMS_H_
 #define AVM_COMPAT_AV2_COMMON_ENUMS_H_
 
+#define FGM_ID_BITS 3
+#define MAX_FGM_NUM (1 << FGM_ID_BITS)
+
+ // Maximum number of tile rows and tile columns
+#define MAX_TILE_ROWS 64
+#define MAX_TILE_COLS 64
+
+// Cross-Component Sample Offset (CCSO)
+#define CCSO_BLK_SIZE MAX_SB_SIZE_LOG2
+#define CCSO_PADDING_SIZE 5
+#define CCSO_BAND_NUM 64
+#define CCSO_NUM_COMPONENTS 3
+
+#define MAX_MFH_NUM 16
+
 /* -------------------------------------------------------------------------
  * AV2 profile / level / layer constants  (avm-a/av2/common/enums.h)
  * ----------------------------------------------------------------------- */
@@ -73,13 +88,13 @@ typedef enum {
 /* -------------------------------------------------------------------------
  * DRL / IBC-DRL stack size and bit-depth limits
  * ----------------------------------------------------------------------- */
-#define AV2_MAX_REF_MV_STACK_SIZE 6
-#define AV2_MIN_MAX_DRL_BITS 1
-#define AV2_MAX_MAX_DRL_BITS (AV2_MAX_REF_MV_STACK_SIZE - 1)
+#define MAX_REF_MV_STACK_SIZE 6
+#define MIN_MAX_DRL_BITS 1
+#define MAX_MAX_DRL_BITS (MAX_REF_MV_STACK_SIZE - 1)
 
-#define AV2_MAX_REF_BV_STACK_SIZE 4
-#define AV2_MIN_MAX_IBC_DRL_BITS 1
-#define AV2_MAX_MAX_IBC_DRL_BITS (AV2_MAX_REF_BV_STACK_SIZE - 1)
+#define MAX_REF_BV_STACK_SIZE 4
+#define MIN_MAX_IBC_DRL_BITS 1
+#define MAX_MAX_IBC_DRL_BITS (MAX_REF_BV_STACK_SIZE - 1)
 
 /* -------------------------------------------------------------------------
  * AV2 motion modes  (avm-a/av2/common/enums.h)
@@ -94,5 +109,48 @@ typedef enum {
     AV2_WARP_DELTA,
     AV2_MOTION_MODES,
 } AV2_MOTION_MODE;
+
+// frame transform mode
+enum {
+    ONLY_4X4,         // use only 4x4 transform
+    TX_MODE_LARGEST,  // transform size is the largest possible for pu size
+    TX_MODE_SELECT,   // transform specified for each block
+    TX_MODES,
+} UENUM1BYTE(TX_MODE);
+typedef TX_MODE TxMode;
+
+
+#define INTER_REFS_PER_FRAME 7
+#define MAX_NUM_LONG_TERM_FRAMES INTER_REFS_PER_FRAME
+
+// log 2 of max 8 references per-frame (7 inter + 1 intra)
+// log2(INTER_REFS_PER_FRAME + 1)
+#define MAX_REFS_PER_FRAME_LOG2 3
+
+// Note: It includes single and compound references. So, it can take values from
+// NONE_FRAME to (MODE_CTX_REF_FRAMES - 1). Hence, it is not defined as an enum.
+typedef int8_t MV_REFERENCE_FRAME;
+typedef MV_REFERENCE_FRAME MvReferenceFrame;
+
+/* Start: From filter.h */
+// TODO: Move to filter.h
+typedef enum ATTRIBUTE_PACKED {
+    EIGHTTAP_REGULAR,
+    EIGHTTAP_SMOOTH,
+    MULTITAP_SHARP,
+    BILINEAR,
+    // Encoder side only filters
+    MULTITAP_SHARP2,
+
+    INTERP_FILTERS_ALL,
+    SWITCHABLE_FILTERS = BILINEAR,
+    SWITCHABLE = SWITCHABLE_FILTERS + 1, /* the last switchable one */
+} InterpFilter;
+
+#define LOG_SWITCHABLE_FILTERS 2
+/* End: From filter.h */
+
+// From av2_common_int.h
+#define CDEF_MAX_STRENGTHS 16
 
 #endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */

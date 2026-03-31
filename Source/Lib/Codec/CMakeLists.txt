@@ -310,7 +310,11 @@ set(all_files
 
 # AVM bit-writing layer (avm_compat) — ported from avm-a with zero modifications
 set(avm_compat_files
+        avm_compat/av2/common/blockd.h
         avm_compat/av2/common/common.h
+        avm_compat/av2/common/av2_loopfilter.h
+        avm_compat/av2/common/ccso.h
+        avm_compat/av2/common/gdf.h
         avm_compat/av2/common/odintrin.h
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
@@ -325,6 +329,7 @@ set(avm_compat_files
         avm_compat/avm_dsp/entcode.c
         avm_compat/avm_dsp/entenc.h
         avm_compat/avm_dsp/entenc.c
+        avm_compat/avm_dsp/grain_synthesis.h
         avm_compat/avm_dsp/prob.h
         avm_compat/avm_dsp/recenter.h
         avm_compat/avm_ports/bitops.h

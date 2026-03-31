@@ -612,12 +612,6 @@ typedef struct NmvContext {
 
 MvClassType svt_av2_get_mv_class(int32_t z, int32_t* offset);
 
-typedef enum MvSubpelPrecision {
-    MV_SUBPEL_NONE          = -1,
-    MV_SUBPEL_LOW_PRECISION = 0,
-    MV_SUBPEL_HIGH_PRECISION,
-} MvSubpelPrecision;
-
 /**********************************************************************************************************************/
 // entropymode.h
 #define BlockSize_GROUPS 4

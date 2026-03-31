@@ -31,20 +31,60 @@
  * AVM: MAX_SEGMENTS=16, MAX_SEGMENTS_8=8, SEG_LVL_MAX=3.
  * Use AV2_ prefix to avoid clashing with SVT2's MAX_SEGMENTS=8.
  * ----------------------------------------------------------------------- */
-#define AV2_MAX_SEGMENTS 16
-#define AV2_MAX_SEGMENTS_8 8
-#define AV2_SEG_LVL_MAX 3 /* SEG_LVL_ALT_Q, SEG_LVL_SKIP, SEG_LVL_GLOBALMV */
+#define MAX_SEGMENTS 16
+#define MAX_SEGMENTS_8 8
+
+// TODO: Remove SEG_LVL_ALT_LF_Y_V to SEG_LVL_REF_FRAME
+enum {
+    SEG_LVL_ALT_Q,  // Use alternate Quantizer ....
+    SEG_LVL_ALT_LF_Y_V, // Use alternate loop filter value on y plane vertical
+    SEG_LVL_ALT_LF_Y_H, // Use alternate loop filter value on y plane horizontal
+    SEG_LVL_ALT_LF_U, // Use alternate loop filter value on u plane
+    SEG_LVL_ALT_LF_V, // Use alternate loop filter value on v plane
+    SEG_LVL_REF_FRAME, // Optional Segment reference frame
+    SEG_LVL_SKIP,   // Optional Segment (0,0) + skip mode
+    SEG_LVL_GLOBALMV,
+    SEG_LVL_MAX,
+} UENUM1BYTE(SEG_LVL_FEATURES);
+
+struct segmentation {
+    uint8_t enabled;
+    uint8_t update_map;
+    uint8_t update_data;
+    uint8_t temporal_update;
+
+    int16_t feature_data[MAX_SEGMENTS][SEG_LVL_MAX];
+    unsigned int feature_mask[MAX_SEGMENTS];
+    int last_active_segid;   // The highest numbered segment id that has some
+                             // enabled feature.
+    uint8_t segid_preskip;   // Whether the segment id will be read before the
+                             // skip syntax element.
+                             // 1: the segment id will be read first.
+                             // 0: the skip syntax element will be read first.
+    uint8_t enable_ext_seg;  // Enable the extended max segment num = 16
+};
 
 /* -------------------------------------------------------------------------
  * Segmentation info syntax struct
  * ----------------------------------------------------------------------- */
 typedef struct SegmentationInfoSyntax {
     uint8_t      allow_seg_info_change;
-    int16_t      feature_data[AV2_MAX_SEGMENTS][AV2_SEG_LVL_MAX];
-    unsigned int feature_mask[AV2_MAX_SEGMENTS];
+    int16_t      feature_data[MAX_SEGMENTS][SEG_LVL_MAX];
+    unsigned int feature_mask[MAX_SEGMENTS];
     int          last_active_segid;
     uint8_t      segid_preskip;
     uint8_t      enable_ext_seg;
 } SegmentationInfoSyntax;
+
+static INLINE int segfeature_active(const struct segmentation* seg,
+    int segment_id,
+    SEG_LVL_FEATURES feature_id) {
+    return seg->enabled && (seg->feature_mask[segment_id] & (1 << feature_id));
+}
+
+static INLINE int av2_get_segdata(const struct segmentation* seg, int segment_id,
+    SEG_LVL_FEATURES feature_id) {
+    return seg->feature_data[segment_id][feature_id];
+}
 
 #endif /* AVM_COMPAT_AV2_COMMON_SEG_COMMON_H_ */
