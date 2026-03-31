@@ -28,7 +28,7 @@
 //#include "mv.h"
 //#include "av2/common/scale.h"
 #include "seg_common.h"
-//#include "av2/common/tile_common.h"
+#include "tile_common.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -39,6 +39,7 @@
 #include "avm/avm_integer.h" /* avm_uleb_encode, avm_uleb_size_in_bytes */
 #include "avm_compat/avm_dsp/bitwriter_buffer.h" /* struct avm_write_bit_buffer, avm_wb_*  */
 #include "avm_compat/av2/common/av2_common_int.h"
+#include "avm_compat/av2/common/tile_common.h"
 #include "avm_compat/av2/common/quant_common.h"
 #include "avm_compat/av2/common/ccso.h"
 #include "avm_compat/av2/common/gdf.h"
@@ -565,12 +566,57 @@ static void write_sequence_filter_group_tool_flags(const SequenceHeader* seq_par
     avm_wb_write_literal(wb, seq_params->df_par_bits_minus2, 2);
 }
 
+/* Forward declaration — defined later at wb_write_uniform. */
+static AVM_INLINE void wb_write_uniform(struct avm_write_bit_buffer* wb, int n, int v);
+
+static void write_tile_syntax_info(const TileInfoSyntax* tile_params,
+    struct avm_write_bit_buffer* wb) {
+    avm_wb_write_bit(wb, tile_params->allow_tile_info_change);
+    const CommonTileParams* tiles = &tile_params->tile_info;
+    int size_sb, i;
+    int tile_width_sb  = tiles->sb_cols;
+    int tile_height_sb = tiles->sb_rows;
+    avm_wb_write_bit(wb, tiles->uniform_spacing);
+
+    if (tiles->uniform_spacing) {
+        int ones = tiles->log2_cols - tiles->min_log2_cols;
+        while (ones--) {
+            avm_wb_write_bit(wb, 1);
+        }
+        if (tiles->log2_cols < tiles->max_log2_cols) {
+            avm_wb_write_bit(wb, 0);
+        }
+        // rows
+        ones = tiles->log2_rows - tiles->min_log2_rows;
+        while (ones--) {
+            avm_wb_write_bit(wb, 1);
+        }
+        if (tiles->log2_rows < tiles->max_log2_rows) {
+            avm_wb_write_bit(wb, 0);
+        }
+    } else {
+        // Explicit tiles with configurable tile widths and heights
+        // columns
+        for (i = 0; i < tiles->cols; i++) {
+            size_sb = tiles->col_start_sb[i + 1] - tiles->col_start_sb[i];
+            wb_write_uniform(wb, AVMMIN(tile_width_sb, tiles->max_width_sb), size_sb - 1);
+            tile_width_sb -= size_sb;
+        }
+        assert(tile_width_sb == 0);
+        // rows
+        for (i = 0; i < tiles->rows; i++) {
+            size_sb = tiles->row_start_sb[i + 1] - tiles->row_start_sb[i];
+            wb_write_uniform(wb, AVMMIN(tile_height_sb, tiles->max_height_sb), size_sb - 1);
+            tile_height_sb -= size_sb;
+        }
+        assert(tile_height_sb == 0);
+    }
+}
+
 static void write_sequence_tile_config(const SequenceHeader* seq_params, struct avm_write_bit_buffer* wb) {
     avm_wb_write_bit(wb, seq_params->seq_tile_info_present_flag);
     if (seq_params->seq_tile_info_present_flag) {
-        /* write_tile_syntax_info not yet ported — seq_tile_info_present_flag
-         * must be 0 in current defaults. */
-        assert(0 && "write_tile_syntax_info not yet ported");
+        write_tile_syntax_info(&seq_params->tile_params, wb);
     }
 }
 
@@ -668,11 +714,47 @@ static uint32_t av2_write_sequence_header_obu(const SequenceHeader* seq_params, 
     return avm_wb_bytes_written(&wb);
 }
 
+/* av2_set_seq_tile_info — ported from avm-a/av2/encoder/encoder_utils.h.
+ * Populates seq_params->tile_params for a 1×1 uniform tile grid and sets
+ * seq_tile_info_present_flag = 1.
+ *
+ * No TileConfig/AV2EncoderConfig needed: we construct a minimal local
+ * config that results in log2_cols = log2_rows = 0 (tiles effectively off).
+ *
+ * Call this after av2_fill_sequence_header_defaults() and before
+ * av2_write_sequence_header_obu().  Also call it (or copy the result) into
+ * AV2_COMMON before write_tilegroup_header() so write_tile_info can reuse
+ * the sequence-level tile config. */
+static void av2_set_seq_tile_info(SequenceHeader* seq_params,
+    int frame_width, int frame_height) {
+    /* mib_size_log2 = 3 corresponds to 8×8 MI units per SB (SB64) */
+    const int mib_size_log2 = seq_params->mib_size_log2
+        ? seq_params->mib_size_log2 : 3;
+
+    TileInfoSyntax* tile_params  = &seq_params->tile_params;
+    CommonTileParams* tiles      = &tile_params->tile_info;
+
+    /* allow_tile_info_change = 0: decoder always reuses this config */
+    tile_params->allow_tile_info_change = 0;
+
+    av2_get_seq_tile_limits(tile_params, frame_height, frame_width, mib_size_log2);
+
+    /* Uniform spacing, 1×1 grid (log2_cols = log2_rows = 0) */
+    tiles->uniform_spacing = 1;
+    tiles->log2_cols = 0;
+    tiles->log2_rows = 0;
+
+    av2_calculate_tile_cols(tiles);
+    av2_calculate_tile_rows(tiles);
+
+    seq_params->seq_tile_info_present_flag = 1;
+}
+
 /* =========================================================================
  * av2_fill_sequence_header_defaults — minimal AV2 config per spec.
  * All fields not listed below remain zero (memset).
  * ========================================================================= */
-static inline void av2_fill_sequence_header_defaults(SequenceHeader* p) {
+static inline void av2_fill_sequence_header_defaults(SequenceHeader* p,SequenceControlSet* scs) {
     memset(p, 0, sizeof(*p));
 
     p->seq_profile_idc                         = MAIN_420_10_IP0; /* 0 */
@@ -682,9 +764,9 @@ static inline void av2_fill_sequence_header_defaults(SequenceHeader* p) {
     p->subsampling_y                           = 1;
     p->num_bits_width                          = 8;
     p->num_bits_height                         = 8;
-    p->max_frame_width                         = 256;
-    p->max_frame_height                        = 256;
-    p->sb_size                                 = 255; //NOT USED//AV2_BLOCK_64X64;
+    p->max_frame_width                         = (int)scs->seq_header.max_frame_width; 
+    p->max_frame_height                        = (int)scs->seq_header.max_frame_height; 
+    p->sb_size                                 = 77; //dummy - NOT USED//AV2_BLOCK_64X64;
     p->ref_frames                              = 8;
     p->order_hint_info.order_hint_bits_minus_1 = 6;
     p->enable_drl_reorder                      = (uint8_t)DRL_REORDER_ALWAYS; /* 2 */
@@ -713,8 +795,6 @@ static inline void av2_fill_sequence_header_defaults(SequenceHeader* p) {
  * and av2_write_sequence_header_obu() ported from avm-a/av2/encoder/bitstream.c.
  */
 EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs) {
-    (void)scs; /* reserved for future SCS-driven parameter overrides */
-
     OutputBitstreamUnit* output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
     uint8_t*             data                 = output_bitstream_ptr->buffer_av1;
 
@@ -722,7 +802,14 @@ EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs
 
     /* Build and write the AV2 sequence header payload */
     SequenceHeader seq_params;
-    av2_fill_sequence_header_defaults(&seq_params);
+    av2_fill_sequence_header_defaults(&seq_params, scs);
+
+    /* Populate seq-level tile config (1×1 uniform grid, tiles effectively off)
+     * and set seq_tile_info_present_flag = 1 so the decoder gets valid tile
+     * geometry without needing per-frame tile syntax. */
+    av2_set_seq_tile_info(&seq_params,
+        seq_params.max_frame_width, seq_params.max_frame_height);
+
     const uint32_t obu_payload_size = av2_write_sequence_header_obu(&seq_params, data + obu_header_size);
 
     const size_t length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
@@ -733,80 +820,7 @@ EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs
     return EB_ErrorNone;
 }
 
-/*
- * svt_avm_write_frame_obu — AVM tile-group OBU for key and inter frames.
- *
- * Frame type dispatch:
- *   KEY_FRAME  → OBU_CLOSED_LOOP_KEY    (4)
- *   other      → OBU_REGULAR_TILE_GROUP (7)
- *
- * TODO: Prepend write_tilegroup_header_avm() before the tile data:
- *         - first_tile_group_in_frame (1 bit)
- *         - write_uncompressed_header_avm() for CLK (frame size, QP, refresh_flags, …)
- *         - tile_start_and_end_present_flag + tile indices
- *         - byte alignment
- *       Until that is ported, the OBU payload contains only raw tile entropy data,
- *       which is enough for the encoder to produce output without crashing.
- */
-EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, SequenceControlSet* scs, PictureControlSet* pcs,
-                                    uint8_t show_existing) {
-    (void)scs; /* will be used by write_uncompressed_header_avm when ported */
 
-    OutputBitstreamUnit*     output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
-    PictureParentControlSet* ppcs                 = pcs->ppcs;
-    Av1Common* const         cm                   = ppcs->av1_cm;
-    const uint16_t           tile_cnt             = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
-    uint8_t*                 data                 = output_bitstream_ptr->buffer_av1;
-    FrameHeader*             frm_hdr              = &ppcs->frm_hdr;
-
-    /* Select AVM OBU type based on frame type */
-    const ObuType obu_type = (frm_hdr->frame_type == KEY_FRAME) ? OBU_CLOSED_LOOP_KEY : OBU_REGULAR_TILE_GROUP;
-
-    const uint32_t obu_header_size = write_obu_header_avm(obu_type, 0, data);
-    int32_t        curr_data_size  = (int32_t)obu_header_size;
-
-    /* TODO: curr_data_size += write_tilegroup_header_avm(scs, ppcs, data + curr_data_size,
-     *                                                     obu_type, &saved_wb); */
-
-    if (!show_existing) {
-        for (int tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
-            const int32_t tile_size       = pcs->ec_info[tile_idx]->ec->ec_writer.pos;
-            uint8_t       tile_size_bytes = 0;
-
-            if (tile_idx != tile_cnt - 1 && tile_cnt > 1) {
-                /* Write tile size prefix for all tiles except the last */
-                tile_size_bytes = pcs->tile_size_bytes_minus_1 + 1;
-                avm_mem_put_varsize(data + curr_data_size, tile_size_bytes, tile_size - 1);
-            }
-
-            OutputBitstreamUnit* ec_output_bitstream_ptr =
-                (OutputBitstreamUnit*)pcs->ec_info[tile_idx]->ec->ec_output_bitstream_ptr;
-
-            /* Grow the OBU buffer if needed */
-            const uint32_t data_size = (uint32_t)tile_size + (uint32_t)curr_data_size + tile_size_bytes +
-                10 /* max ULEB128 length_field_size */ +
-                (uint32_t)(output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1);
-
-            if (output_bitstream_ptr->size < data_size) {
-                svt_realloc_output_bitstream_unit(output_bitstream_ptr, data_size + 1);
-                data = output_bitstream_ptr->buffer_av1;
-            }
-
-            svt_memcpy(data + curr_data_size + tile_size_bytes, ec_output_bitstream_ptr->buffer_begin_av1, tile_size);
-            curr_data_size += tile_size + tile_size_bytes;
-        }
-    }
-
-    const uint32_t obu_payload_size  = (uint32_t)curr_data_size - obu_header_size;
-    const size_t   length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
-    write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data);
-
-    curr_data_size += (int32_t)length_field_size;
-    data += curr_data_size;
-
-    output_bitstream_ptr->buffer_av1 = data;
-    return EB_ErrorNone;
-}
 
 // Same function as write_uniform but writing to uncompresses header wb
 static AVM_INLINE void wb_write_uniform(struct avm_write_bit_buffer* wb, int n,
@@ -917,7 +931,8 @@ static AVM_INLINE void write_tile_info(AV2_COMMON* const cm,
         }
         assert(IMPLIES(reuse, check_tile_equivalence(tile_params, &cm->tiles)));
     }
-    if (!reuse) write_tile_info_max_tile(&cm->tiles, wb);
+    if (!reuse)
+        write_tile_info_max_tile(&cm->tiles, wb);
     *saved_wb = *wb;
     if (cm->tiles.rows * cm->tiles.cols > 1 &&
         cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT) {
@@ -1884,8 +1899,8 @@ static AVM_INLINE void write_uncompressed_header(
         else {
             cm->implicit_output_picture = 0;
         }
-        cm->cur_frame->immediate_output_picture = cm->immediate_output_picture;
-        cm->cur_frame->implicit_output_picture = cm->implicit_output_picture;
+        //cm->cur_frame->immediate_output_picture = cm->immediate_output_picture;
+        //cm->cur_frame->implicit_output_picture = cm->implicit_output_picture;
     }
     int frame_size_override_flag = 0;
 
@@ -2417,4 +2432,241 @@ static AVM_INLINE void write_uncompressed_header(
     if (seq_params->film_grain_params_present &&
         (cm->immediate_output_picture || cm->implicit_output_picture))
         encode_film_grain(cm, wb);
+}
+
+/* =========================================================================
+ * write_tile_indices_in_tilegroup
+ * Ported verbatim from avm-a/av2/encoder/bitstream.c.
+ * With n_log2_tiles=0 (1×1 tile grid) this function writes nothing and
+ * returns 0 immediately.
+ * ========================================================================= */
+static uint32_t write_tile_indices_in_tilegroup(
+    const AV2_COMMON* const cm, struct avm_write_bit_buffer* wb,
+    int start_tile, int end_tile, int tiles_log2,
+    int tile_start_and_end_present_flag) {
+    (void)cm;
+    uint32_t size = 0;
+
+    if (!tiles_log2) return size;
+
+    avm_wb_write_bit(wb, tile_start_and_end_present_flag);
+
+    if (tile_start_and_end_present_flag) {
+        avm_wb_write_literal(wb, start_tile, tiles_log2);
+        avm_wb_write_literal(wb, end_tile,   tiles_log2);
+    }
+    /* AVM_FUTURE: BRU tile-active bitmap
+    if (cm->bru.enabled) {
+        const int num_tiles = cm->tiles.cols * cm->tiles.rows;
+        if (num_tiles > 1) {
+            for (int tile_idx = start_tile; tile_idx <= end_tile; tile_idx++) {
+                const int active_bitmap_byte = tile_idx >> 3;
+                const int active_bitmap_bit  = tile_idx & 7;
+                const int tile_active_mode   =
+                    (cm->tiles.tile_active_bitmap[active_bitmap_byte] >>
+                     active_bitmap_bit) & 1;
+                avm_wb_write_bit(wb, tile_active_mode);
+            }
+        }
+    }
+    */
+    size = avm_wb_bytes_written(wb);
+    return size;
+}
+
+/* =========================================================================
+ * av2_fill_common_from_svt2
+ * Populates an AV2_COMMON from SVT2 encoder state for use by
+ * write_tilegroup_header / write_uncompressed_header.
+ *
+ * Current simplifications (extend as more features are ported):
+ *   - OBU_CLOSED_LOOP_KEY only
+ *   - 1 tile group, 1×1 tile grid
+ *   - max_mlayer_id=0 → refresh_frame_flags not written for CLK
+ *   - all filter/tool flags disabled
+ * ========================================================================= */
+static void av2_fill_common_from_svt2(AV2_COMMON* cm,
+    PictureParentControlSet* ppcs, SequenceControlSet* scs) {
+    memset(cm, 0, sizeof(*cm));
+
+    /* Sequence-level defaults (profile, level, tool flags, order-hint…
+     * max_frame_width/height are set from scs inside this call). */
+    av2_fill_sequence_header_defaults(&cm->seq_params, scs);
+
+    /* Frame dimensions — set equal to seq max so frame_size_override_flag = 0 */
+    cm->width  = cm->seq_params.max_frame_width;
+    cm->height = cm->seq_params.max_frame_height;
+
+    /* Current frame */
+    cm->current_frame.frame_type          = KEY_FRAME;
+    cm->current_frame.order_hint          = 0;
+    /* CLK + max_mlayer_id=0: refresh_frame_flags is implicit, not written */
+    cm->current_frame.refresh_frame_flags =
+        (uint8_t)((1 << cm->seq_params.ref_frames) - 1);
+    cm->current_frame.long_term_id        = 0;
+
+    /* Output/display flags */
+    cm->immediate_output_picture = 1;
+    cm->implicit_output_picture  = 0;
+
+    /* Multi-frame header: single stream */
+    cm->cur_mfh_id = 0;
+
+    /* Tile grid: 1×1 — populate both seq_params.tile_params (for reuse check
+     * in write_tile_info) and cm->tiles (for write_tile_indices / tile data). */
+    av2_set_seq_tile_info(&cm->seq_params, cm->width, cm->height);
+    cm->tiles = cm->seq_params.tile_params.tile_info;
+
+    /* Quantisation */
+    cm->quant_params.base_qindex =
+        ppcs->frm_hdr.quantization_params.base_q_idx;
+
+    /* Feature flags — all tools off for initial port */
+    cm->features.tx_mode            = TX_MODE_SELECT;
+    cm->features.disable_cdf_update = 0;
+    cm->features.tip_frame_mode     = 0;   /* not TIP_FRAME_AS_OUTPUT */
+    cm->features.coded_lossless     = 0;
+    cm->features.all_lossless       = 0;
+}
+
+/* =========================================================================
+ * write_tilegroup_header
+ * Ported from avm-a/av2/encoder/bitstream.c.
+ *
+ * Active path (OBU_CLOSED_LOOP_KEY, start=end=0, 1×1 grid):
+ *   1. first_tile_group_in_frame  (1 bit = 1)
+ *   2. write_uncompressed_header  (frame header bits)
+ *   3. write_tile_indices_in_tilegroup  (writes nothing for n_log2_tiles=0)
+ *
+ * Returns byte count of the header (avm_wb_bytes_written rounds up),
+ * which is the offset at which tile data must start.
+ * ========================================================================= */
+static uint32_t write_tilegroup_header(
+    AV2_COMMON* cm, ObuType obu_type,
+    struct avm_write_bit_buffer* saved_wb,
+    uint8_t* const dst,
+    int num_tilegroups, int start_tile_idx, int end_tile_idx) {
+    struct avm_write_bit_buffer wb = { dst, 0 };
+
+    const int first_tile_group_in_frame = (start_tile_idx == 0) ? 1 : 0;
+
+    bool send_first_tile_group_indication = true;
+    send_first_tile_group_indication &= (obu_type != OBU_REGULAR_SEF);
+    send_first_tile_group_indication &= (obu_type != OBU_LEADING_SEF);
+    send_first_tile_group_indication &= (obu_type != OBU_REGULAR_TIP);
+    send_first_tile_group_indication &= (obu_type != OBU_LEADING_TIP);
+    send_first_tile_group_indication &= (obu_type != OBU_BRIDGE_FRAME);
+
+    if (send_first_tile_group_indication)
+        avm_wb_write_bit(&wb, first_tile_group_in_frame);
+
+    const int send_uncompressed_header_flag = av2_frame_is_sframe(cm);
+    if (!first_tile_group_in_frame)
+        avm_wb_write_bit(&wb, send_uncompressed_header_flag);
+
+    if (first_tile_group_in_frame || send_uncompressed_header_flag)
+        write_uncompressed_header(cm, obu_type, saved_wb, &wb);
+
+    /* AVM_FUTURE: skip_tile_indices path for SEF / TIP / bridge / BRU-inactive:
+     *   bool skip_tile_indices = false;
+     *   skip_tile_indices |= cm->bru.frame_inactive_flag;
+     *   skip_tile_indices |= cm->bridge_frame_info.is_bridge_frame;
+     *   skip_tile_indices |= (obu_type == OBU_LEADING_SEF || obu_type == OBU_REGULAR_SEF);
+     *   skip_tile_indices |= (obu_type == OBU_LEADING_TIP || obu_type == OBU_REGULAR_TIP);
+     *   if (skip_tile_indices) {
+     *       av2_add_trailing_bits(&wb);
+     *       return avm_wb_bytes_written(&wb);
+     *   }
+     */
+    const CommonTileParams* const tiles               = &cm->tiles;
+    const int                     n_log2_tiles        = tiles->log2_rows + tiles->log2_cols;
+    const int tile_start_and_end_present_flag         = (num_tilegroups > 1);
+    write_tile_indices_in_tilegroup(cm, &wb, start_tile_idx, end_tile_idx,
+        n_log2_tiles, tile_start_and_end_present_flag);
+
+    return avm_wb_bytes_written(&wb);
+}
+
+/* Forward declarations — av2_fill_common_from_svt2 and write_tilegroup_header
+ * are defined at the bottom of this file, after write_uncompressed_header.  */
+// static void av2_fill_common_from_svt2(AV2_COMMON* cm,
+//     PictureParentControlSet* ppcs, SequenceControlSet* scs);
+// static uint32_t write_tilegroup_header(AV2_COMMON* cm, ObuType obu_type,
+//     struct avm_write_bit_buffer* saved_wb, uint8_t* const dst,
+//     int num_tilegroups, int start_tile_idx, int end_tile_idx);
+
+/*
+ * svt_avm_write_frame_obu — AVM tile-group OBU for key and inter frames.
+ *
+ * Frame type dispatch:
+ *   KEY_FRAME  → OBU_CLOSED_LOOP_KEY    (4)
+ *   other      → OBU_REGULAR_TILE_GROUP (7)
+ *
+ * Tile-group OBU payload layout:
+ *   [write_tilegroup_header]  first_tile_group_in_frame + frame_header + tile_indices
+ *   [tile data]               tile_size_prefix? + entropy-coded tile bytes
+ */
+EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, SequenceControlSet* scs, PictureControlSet* pcs,
+                                    uint8_t show_existing) {
+
+    OutputBitstreamUnit*     output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
+    PictureParentControlSet* ppcs                 = pcs->ppcs;
+    Av1Common* const         cm                   = ppcs->av1_cm;
+    const uint16_t           tile_cnt             = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
+    uint8_t*                 data                 = output_bitstream_ptr->buffer_av1;
+    FrameHeader*             frm_hdr              = &ppcs->frm_hdr;
+
+    /* Select AVM OBU type based on frame type */
+    const ObuType obu_type = (frm_hdr->frame_type == KEY_FRAME) ? OBU_CLOSED_LOOP_KEY : OBU_REGULAR_TILE_GROUP;
+
+    const uint32_t obu_header_size = write_obu_header_avm(obu_type, 0, data);
+    int32_t        curr_data_size  = (int32_t)obu_header_size;
+
+    /* Tile-group header: first_tile_group_in_frame + frame header + tile indices */
+    AV2_COMMON                  cm_local;
+    struct avm_write_bit_buffer saved_wb = { data, 0 };
+    av2_fill_common_from_svt2(&cm_local, ppcs, scs);
+    curr_data_size += (int32_t)write_tilegroup_header(
+        &cm_local, obu_type, &saved_wb,
+        data + curr_data_size,
+        /*num_tilegroups=*/1, /*start_tile=*/0, /*end_tile=*/0);
+
+    if (!show_existing) {
+        for (int tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
+            const int32_t tile_size       = pcs->ec_info[tile_idx]->ec->ec_writer.pos;
+            uint8_t       tile_size_bytes = 0;
+
+            if (tile_idx != tile_cnt - 1 && tile_cnt > 1) {
+                /* Write tile size prefix for all tiles except the last */
+                tile_size_bytes = pcs->tile_size_bytes_minus_1 + 1;
+                avm_mem_put_varsize(data + curr_data_size, tile_size_bytes, tile_size - 1);
+            }
+
+            OutputBitstreamUnit* ec_output_bitstream_ptr =
+                (OutputBitstreamUnit*)pcs->ec_info[tile_idx]->ec->ec_output_bitstream_ptr;
+
+            /* Grow the OBU buffer if needed */
+            const uint32_t data_size = (uint32_t)tile_size + (uint32_t)curr_data_size + tile_size_bytes +
+                10 /* max ULEB128 length_field_size */ +
+                (uint32_t)(output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1);
+
+            if (output_bitstream_ptr->size < data_size) {
+                svt_realloc_output_bitstream_unit(output_bitstream_ptr, data_size + 1);
+                data = output_bitstream_ptr->buffer_av1;
+            }
+
+            svt_memcpy(data + curr_data_size + tile_size_bytes, ec_output_bitstream_ptr->buffer_begin_av1, tile_size);
+            curr_data_size += tile_size + tile_size_bytes;
+        }
+    }
+
+    const uint32_t obu_payload_size  = (uint32_t)curr_data_size - obu_header_size;
+    const size_t   length_field_size = obu_mem_move_avm(obu_header_size, obu_payload_size, data);
+    write_uleb_obu_size_avm(obu_header_size, obu_payload_size, data);
+
+    curr_data_size += (int32_t)length_field_size;
+    data += curr_data_size;
+
+    output_bitstream_ptr->buffer_av1 = data;
+    return EB_ErrorNone;
 }
