@@ -312,6 +312,8 @@ set(all_files
 set(avm_compat_files
         avm_compat/av2/common/blockd.h
         avm_compat/av2/common/common.h
+        avm_compat/av2/common/tile_common.h
+        avm_compat/av2/common/tile_common.c
         avm_compat/av2/common/av2_loopfilter.h
         avm_compat/av2/common/ccso.h
         avm_compat/av2/common/gdf.h

@@ -153,4 +153,10 @@ typedef enum ATTRIBUTE_PACKED {
 // From av2_common_int.h
 #define CDEF_MAX_STRENGTHS 16
 
+/* MI_SIZE_LOG2: log2 of the 4x4 MI coding unit (MI_SIZE = 4 pixels).
+ * Guarded to coexist with the identical definition in definitions.h. */
+#ifndef MI_SIZE_LOG2
+#define MI_SIZE_LOG2 2
+#endif
+
 #endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */

@@ -2546,52 +2546,52 @@ static void encode_quantization(const PictureParentControlSet* const pcs, AomWri
     }
 }
 
-static void write_tile_info_max_tile(const PictureParentControlSet* const pcs, AomWriteBitBuffer* wb) {
-    Av1Common* cm = pcs->av1_cm;
-    svt_aom_wb_write_bit(wb, cm->tiles_info.uniform_tile_spacing_flag);
+// static void write_tile_info_max_tile(const PictureParentControlSet* const pcs, AomWriteBitBuffer* wb) {
+//     Av1Common* cm = pcs->av1_cm;
+//     svt_aom_wb_write_bit(wb, cm->tiles_info.uniform_tile_spacing_flag);
 
-    if (cm->tiles_info.uniform_tile_spacing_flag) {
-        // Uniform spaced tiles with power-of-two number of rows and columns
-        // tile columns
-        int32_t ones = cm->log2_tile_cols - cm->tiles_info.min_log2_tile_cols;
-        while (ones--) {
-            svt_aom_wb_write_bit(wb, 1);
-        }
-        if (cm->log2_tile_cols < cm->tiles_info.max_log2_tile_cols) {
-            svt_aom_wb_write_bit(wb, 0);
-        }
-        // rows
-        cm->tiles_info.min_log2_tile_rows = AOMMAX(cm->tiles_info.min_log2_tiles - cm->log2_tile_cols, 0);
-        ones                              = cm->log2_tile_rows - cm->tiles_info.min_log2_tile_rows;
-        while (ones--) {
-            svt_aom_wb_write_bit(wb, 1);
-        }
-        if (cm->log2_tile_rows < cm->tiles_info.max_log2_tile_rows) {
-            svt_aom_wb_write_bit(wb, 0);
-        }
-    } else {
-        // Explicit tiles with configurable tile widths and heights
-        SVT_ERROR("NON uniform_tile_spacing_flag not supported yet\n");
-        //// columns
-        // int sb_size_log2 = pcs->scs->seq_header.sb_size_log2;
-        //for (i = 0; i < cm->tile_cols; i++) {
-        //    size_sb = (cm->tile_col_start_mi[i + 1] - cm->tile_col_start_mi[i]) >> sb_size_log2;
-        //    wb_write_uniform(wb, AOMMIN(width_sb, cm->max_tile_width_sb),
-        //        size_sb - 1);
-        //    width_sb -= size_sb;
-        //}
-        //assert(width_sb == 0);
+//     if (cm->tiles_info.uniform_tile_spacing_flag) {
+//         // Uniform spaced tiles with power-of-two number of rows and columns
+//         // tile columns
+//         int32_t ones = cm->log2_tile_cols - cm->tiles_info.min_log2_tile_cols;
+//         while (ones--) {
+//             svt_aom_wb_write_bit(wb, 1);
+//         }
+//         if (cm->log2_tile_cols < cm->tiles_info.max_log2_tile_cols) {
+//             svt_aom_wb_write_bit(wb, 0);
+//         }
+//         // rows
+//         cm->tiles_info.min_log2_tile_rows = AOMMAX(cm->tiles_info.min_log2_tiles - cm->log2_tile_cols, 0);
+//         ones                              = cm->log2_tile_rows - cm->tiles_info.min_log2_tile_rows;
+//         while (ones--) {
+//             svt_aom_wb_write_bit(wb, 1);
+//         }
+//         if (cm->log2_tile_rows < cm->tiles_info.max_log2_tile_rows) {
+//             svt_aom_wb_write_bit(wb, 0);
+//         }
+//     } else {
+//         // Explicit tiles with configurable tile widths and heights
+//         SVT_ERROR("NON uniform_tile_spacing_flag not supported yet\n");
+//         //// columns
+//         // int sb_size_log2 = pcs->scs->seq_header.sb_size_log2;
+//         //for (i = 0; i < cm->tile_cols; i++) {
+//         //    size_sb = (cm->tile_col_start_mi[i + 1] - cm->tile_col_start_mi[i]) >> sb_size_log2;
+//         //    wb_write_uniform(wb, AOMMIN(width_sb, cm->max_tile_width_sb),
+//         //        size_sb - 1);
+//         //    width_sb -= size_sb;
+//         //}
+//         //assert(width_sb == 0);
 
-        //// rows
-        //for (i = 0; i < cm->tile_rows; i++) {
-        //    size_sb = (cm->tile_row_start_mi[i + 1] - cm->tile_row_start_mi[i]) >> sb_size_log2;
-        //    wb_write_uniform(wb, AOMMIN(height_sb, cm->max_tile_height_sb),
-        //        size_sb - 1);
-        //    height_sb -= size_sb;
-        //}
-        //assert(height_sb == 0);
-    }
-}
+//         //// rows
+//         //for (i = 0; i < cm->tile_rows; i++) {
+//         //    size_sb = (cm->tile_row_start_mi[i + 1] - cm->tile_row_start_mi[i]) >> sb_size_log2;
+//         //    wb_write_uniform(wb, AOMMIN(height_sb, cm->max_tile_height_sb),
+//         //        size_sb - 1);
+//         //    height_sb -= size_sb;
+//         //}
+//         //assert(height_sb == 0);
+//     }
+// }
 
 void svt_av2_get_tile_limits(PictureParentControlSet* pcs) {
     Av1Common* cm = pcs->av1_cm;
@@ -2604,11 +2604,11 @@ void svt_av2_get_tile_limits(PictureParentControlSet* pcs) {
     cm->tiles_info.max_tile_width_sb = MAX_TILE_WIDTH >> sb_size_log2;
     int32_t max_tile_area_sb         = MAX_TILE_AREA >> (2 * sb_size_log2);
 
-    cm->tiles_info.min_log2_tile_cols = tile_log2(cm->tiles_info.max_tile_width_sb, sb_cols);
-    cm->tiles_info.max_log2_tile_cols = tile_log2(1, AOMMIN(sb_cols, MAX_TILE_COLS));
-    cm->tiles_info.max_log2_tile_rows = tile_log2(1, AOMMIN(sb_rows, MAX_TILE_ROWS));
+    cm->tiles_info.min_log2_tile_cols = 0;//tile_log2(cm->tiles_info.max_tile_width_sb, sb_cols);
+    cm->tiles_info.max_log2_tile_cols = 0;//tile_log2(1, AOMMIN(sb_cols, MAX_TILE_COLS));
+    cm->tiles_info.max_log2_tile_rows = 0;//tile_log2(1, AOMMIN(sb_rows, MAX_TILE_ROWS));
     cm->tiles_info.min_log2_tile_rows = 0; // CHKN Tiles
-    cm->tiles_info.min_log2_tiles     = tile_log2(max_tile_area_sb, sb_cols * sb_rows);
+    cm->tiles_info.min_log2_tiles     = 0;//tile_log2(max_tile_area_sb, sb_cols * sb_rows);
     cm->tiles_info.min_log2_tiles     = AOMMAX(cm->tiles_info.min_log2_tiles, cm->tiles_info.min_log2_tile_cols);
 }
 
@@ -2729,7 +2729,7 @@ static void write_tile_info(const PictureParentControlSet* const pcs, AomWriteBi
     uint16_t         tile_cnt               = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
     pcs->child_pcs->tile_size_bytes_minus_1 = 0;
     svt_av2_get_tile_limits((PictureParentControlSet*)pcs);
-    write_tile_info_max_tile(pcs, wb);
+    //write_tile_info_max_tile(pcs, wb);
 
     if (pcs->av1_cm->tiles_info.tile_rows * pcs->av1_cm->tiles_info.tile_cols > 1) {
         // tile id used for cdf update
