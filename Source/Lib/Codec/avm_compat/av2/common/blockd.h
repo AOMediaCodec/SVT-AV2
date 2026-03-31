@@ -48,33 +48,34 @@ extern "C" {
 
 // DIFFWTD_MASK_TYPES should not surpass 1 << MAX_DIFFWTD_MASK_BITS
 enum {
-  DIFFWTD_38 = 0,
-  DIFFWTD_38_INV,
-  DIFFWTD_MASK_TYPES,
+    DIFFWTD_38 = 0,
+    DIFFWTD_38_INV,
+    DIFFWTD_MASK_TYPES,
 } UENUM1BYTE(DIFFWTD_MASK_TYPE);
 
 enum {
-  KEY_FRAME = 0,
-  INTER_FRAME = 1,
-  INTRA_ONLY_FRAME = 2,  // replaces intra-only
-  S_FRAME = 3,
-  FRAME_TYPES,
+    KEY_FRAME        = 0,
+    INTER_FRAME      = 1,
+    INTRA_ONLY_FRAME = 2, // replaces intra-only
+    S_FRAME          = 3,
+    FRAME_TYPES,
 } UENUM1BYTE(FRAME_TYPE);
+
 typedef FRAME_TYPE FrameType;
 
 enum {
-  REGULAR_S_FRAME = 0,
-  RAS_FRAME = 1,
-  sframe_typeS,
+    REGULAR_S_FRAME = 0,
+    RAS_FRAME       = 1,
+    sframe_typeS,
 } UENUM1BYTE(SFRAME_TYPE);
 
 // Enum for valid chroma subsampling formats.
 enum {
-  CHROMA_FORMAT_420 = 0,
-  CHROMA_FORMAT_400 = 1,
-  CHROMA_FORMAT_444 = 2,
-  CHROMA_FORMAT_422 = 3,
-  NUM_CHROMA_FORMATS = 4
+    CHROMA_FORMAT_420  = 0,
+    CHROMA_FORMAT_400  = 1,
+    CHROMA_FORMAT_444  = 2,
+    CHROMA_FORMAT_422  = 3,
+    NUM_CHROMA_FORMATS = 4
 } UENUM1BYTE(CHROMA_FORMAT);
 
 enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
@@ -82,7 +83,7 @@ enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
 /*!\endcond */
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_BLOCKD_H_
+#endif // AVM_AV2_COMMON_BLOCKD_H_

@@ -29,18 +29,18 @@ enum Direction { GDF_VER, GDF_HOR, GDF_DIAG0, GDF_DIAG1, GDF_NUM_DIRS };
 
 /*!\brief Function to check whether GDF allowed.
  */
-static inline int is_allow_gdf(const AV2_COMMON *cm) {
-  return !cm->features.coded_lossless;
+static inline int is_allow_gdf(const AV2_COMMON* cm) {
+    return !cm->features.coded_lossless;
 }
 
 /*!\brief Function to check whether GDF enabled.
  */
-static inline int is_gdf_enabled(const AV2_COMMON *cm) {
-  return is_allow_gdf(cm) && cm->gdf_info.gdf_mode > 0;
+static inline int is_gdf_enabled(const AV2_COMMON* cm) {
+    return is_allow_gdf(cm) && cm->gdf_info.gdf_mode > 0;
 }
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_GDF_H
+#endif // AVM_AV2_COMMON_GDF_H
