@@ -14,7 +14,7 @@
 #define AVM_AVM_PORTS_MSVC_H_
 #ifdef _MSC_VER
 
-#include "config/avm_config.h"
+#include "../config/avm_config.h"
 
 #if _MSC_VER < 1900 // VS2015 provides snprintf
 #define snprintf _snprintf

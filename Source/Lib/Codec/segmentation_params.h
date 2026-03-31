@@ -13,18 +13,19 @@
 #ifndef SVT_AV2_EBSEGMENTATIONPARAMS_H
 #define SVT_AV2_EBSEGMENTATIONPARAMS_H
 #include "object.h"
+#include "avm_compat/av2/common/seg_common.h"
 
-enum {
-    SEG_LVL_ALT_Q, // Use alternate Quantizer
-    SEG_LVL_ALT_LF_Y_V, // Use alternate loop filter value on y plane vertical
-    SEG_LVL_ALT_LF_Y_H, // Use alternate loop filter value on y plane horizontal
-    SEG_LVL_ALT_LF_U, // Use alternate loop filter value on u plane
-    SEG_LVL_ALT_LF_V, // Use alternate loop filter value on v plane
-    SEG_LVL_REF_FRAME, // Optional Segment reference frame
-    SEG_LVL_SKIP, // Optional Segment (0,0) + skip mode
-    SEG_LVL_GLOBALMV,
-    SEG_LVL_MAX
-} UENUM1BYTE(SEG_LVL_FEATURES);
+//enum {
+//    SEG_LVL_ALT_Q, // Use alternate Quantizer
+//    SEG_LVL_ALT_LF_Y_V, // Use alternate loop filter value on y plane vertical
+//    SEG_LVL_ALT_LF_Y_H, // Use alternate loop filter value on y plane horizontal
+//    SEG_LVL_ALT_LF_U, // Use alternate loop filter value on u plane
+//    SEG_LVL_ALT_LF_V, // Use alternate loop filter value on v plane
+//    SEG_LVL_REF_FRAME, // Optional Segment reference frame
+//    SEG_LVL_SKIP, // Optional Segment (0,0) + skip mode
+//    SEG_LVL_GLOBALMV,
+//    SEG_LVL_MAX
+//} UENUM1BYTE(SEG_LVL_FEATURES);
 
 typedef struct {
     EbDctor  dctor;

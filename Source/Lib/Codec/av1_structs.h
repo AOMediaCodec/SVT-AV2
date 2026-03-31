@@ -14,33 +14,11 @@
 
 #include "pic_buffer_desc.h"
 #include "segmentation_params.h"
+#include "avm_compat/av2/common/av2_common_int.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-/*!\brief OBU types. */
-typedef enum ATTRIBUTE_PACKED {
-#if AVM_EC
-    /* AVM/AV2 OBU type values — 5-bit header field */
-    OBU_SEQUENCE_HEADER    = 1,
-    OBU_TEMPORAL_DELIMITER = 2,
-    OBU_CLOSED_LOOP_KEY    = 4,
-    OBU_REGULAR_TILE_GROUP = 7,
-    OBU_METADATA           = 5, /* TODO: map to AVM_OBU_METADATA_SHORT=8 when metadata port is done */
-    OBU_PADDING            = 25,
-#else
-    /* AV1 OBU type values — 4-bit header field */
-    OBU_SEQUENCE_HEADER        = 1,
-    OBU_TEMPORAL_DELIMITER     = 2,
-    OBU_FRAME_HEADER           = 3,
-    OBU_TILE_GROUP             = 4,
-    OBU_METADATA               = 5,
-    OBU_FRAME                  = 6,
-    OBU_REDUNDANT_FRAME_HEADER = 7,
-    OBU_PADDING                = 15,
-#endif
-} ObuType;
 
 typedef struct ObuHeader {
     /*!<Size (1 or 2 b) of OBU header (including optional OBU extension header) */
@@ -440,22 +418,6 @@ typedef struct LrParams {
     /*!< Loop Restoration size in log2 unit */
     uint8_t lr_size_log2;
 } LrParams;
-
-typedef struct SkipModeInfo {
-    /*!< Flag to check skip mode allowed or not */
-    int skip_mode_allowed;
-
-    /*!< 1: Specifies that the syntax element skip_mode will be present
-    *   0: Specifies that skip_mode will not be used for this frame */
-    int skip_mode_flag;
-
-    /*!< ref_frame_idx_0 */
-    int ref_frame_idx_0;
-
-    /*!< ref_frame_idx_1 */
-    int ref_frame_idx_1;
-
-} SkipModeInfo;
 
 typedef struct GlobalMotionParams {
     /*!< Specifies the transform type */

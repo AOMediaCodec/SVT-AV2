@@ -17,8 +17,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#include "avm_ports/msvc.h"
-#include "config/avm_config.h"
+#include "msvc.h"
+#include "../config/avm_config.h"
 
 #ifdef _MSC_VER
 #if defined(_M_X64) || defined(_M_IX86)
@@ -31,6 +31,13 @@
 extern "C" {
 #endif
 
+// get_msb:
+// Returns (int)floor(log2(n)). n must be > 0.
+// These versions of get_msb() are only valid when n != 0 because all
+// of the optimized versions are undefined when n == 0:
+// https://gcc.gnu.org/onlinedocs/gcc/Other-Builtins.html
+
+// use GNU builtins where available.
 #if defined(__GNUC__) && ((__GNUC__ == 3 && __GNUC_MINOR__ >= 4) || __GNUC__ >= 4)
 static INLINE int get_msb(unsigned int n) {
     assert(n != 0);
@@ -86,6 +93,11 @@ static inline int avm_ceil_log2(int n) {
     }
     return get_msb(n - 1) + 1;
 }
+
+//// From common.h
+//static INLINE int get_unsigned_bits(unsigned int num_values) {
+//    return num_values > 0 ? get_msb(num_values) + 1 : 0;
+//}
 #ifdef __cplusplus
 } // extern "C"
 #endif
