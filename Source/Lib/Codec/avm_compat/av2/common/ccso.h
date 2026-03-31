@@ -22,18 +22,15 @@
 #include "avm_ports/mem.h"
 #include "av2/common/av2_common_int.h"
 
-static const uint16_t quant_sz[4][4] = { { 16, 8, 32, 0 },
-                                         { 56, 40, 64, 128 },
-                                         { 48, 24, 96, 192 },
-                                         { 80, 112, 160, 256 } };
+static const uint16_t quant_sz[4][4] = {{16, 8, 32, 0}, {56, 40, 64, 128}, {48, 24, 96, 192}, {80, 112, 160, 256}};
 
-static const int edge_clf_to_edge_interval[2] = { 3, 2 };
+static const int edge_clf_to_edge_interval[2] = {3, 2};
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
-#endif  // AVM_AV2_COMMON_CCSO_H_
+#endif // AVM_AV2_COMMON_CCSO_H_

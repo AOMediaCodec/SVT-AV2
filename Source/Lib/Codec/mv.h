@@ -72,16 +72,16 @@ typedef struct CandidateMv {
 
 enum {
     // TODO: Delete AV1 values
-    MV_SUBPEL_NONE = -1,
-    MV_SUBPEL_LOW_PRECISION = 0,
+    MV_SUBPEL_NONE           = -1,
+    MV_SUBPEL_LOW_PRECISION  = 0,
     MV_SUBPEL_HIGH_PRECISION = 1,
     // AV2 values defined below
-    MV_PRECISION_8_PEL = 0,
-    MV_PRECISION_FOUR_PEL = 1,
-    MV_PRECISION_TWO_PEL = 2,
-    MV_PRECISION_ONE_PEL = 3,
-    MV_PRECISION_HALF_PEL = 4,
-    MV_PRECISION_QTR_PEL = 5,
+    MV_PRECISION_8_PEL          = 0,
+    MV_PRECISION_FOUR_PEL       = 1,
+    MV_PRECISION_TWO_PEL        = 2,
+    MV_PRECISION_ONE_PEL        = 3,
+    MV_PRECISION_HALF_PEL       = 4,
+    MV_PRECISION_QTR_PEL        = 5,
     MV_PRECISION_ONE_EIGHTH_PEL = 6,
     NUM_MV_PRECISIONS,
 } SENUM1BYTE(MvSubpelPrecision);

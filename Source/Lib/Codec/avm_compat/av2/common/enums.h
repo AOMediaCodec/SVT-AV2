@@ -27,7 +27,7 @@
 #define FGM_ID_BITS 3
 #define MAX_FGM_NUM (1 << FGM_ID_BITS)
 
- // Maximum number of tile rows and tile columns
+// Maximum number of tile rows and tile columns
 #define MAX_TILE_ROWS 64
 #define MAX_TILE_COLS 64
 
@@ -112,13 +112,13 @@ typedef enum {
 
 // frame transform mode
 enum {
-    ONLY_4X4,         // use only 4x4 transform
-    TX_MODE_LARGEST,  // transform size is the largest possible for pu size
-    TX_MODE_SELECT,   // transform specified for each block
+    ONLY_4X4, // use only 4x4 transform
+    TX_MODE_LARGEST, // transform size is the largest possible for pu size
+    TX_MODE_SELECT, // transform specified for each block
     TX_MODES,
 } UENUM1BYTE(TX_MODE);
-typedef TX_MODE TxMode;
 
+typedef TX_MODE TxMode;
 
 #define INTER_REFS_PER_FRAME 7
 #define MAX_NUM_LONG_TERM_FRAMES INTER_REFS_PER_FRAME
@@ -129,7 +129,7 @@ typedef TX_MODE TxMode;
 
 // Note: It includes single and compound references. So, it can take values from
 // NONE_FRAME to (MODE_CTX_REF_FRAMES - 1). Hence, it is not defined as an enum.
-typedef int8_t MV_REFERENCE_FRAME;
+typedef int8_t             MV_REFERENCE_FRAME;
 typedef MV_REFERENCE_FRAME MvReferenceFrame;
 
 /* Start: From filter.h */
@@ -139,24 +139,32 @@ typedef enum ATTRIBUTE_PACKED {
     EIGHTTAP_SMOOTH,
     MULTITAP_SHARP,
     BILINEAR,
-    // Encoder side only filters
-    MULTITAP_SHARP2,
-
     INTERP_FILTERS_ALL,
     SWITCHABLE_FILTERS = BILINEAR,
-    SWITCHABLE = SWITCHABLE_FILTERS + 1, /* the last switchable one */
+    SWITCHABLE         = SWITCHABLE_FILTERS + 1, /* the last switchable one */
+    EXTRA_FILTERS      = INTERP_FILTERS_ALL - SWITCHABLE_FILTERS,
 } InterpFilter;
 
 #define LOG_SWITCHABLE_FILTERS 2
 /* End: From filter.h */
 
-// From av2_common_int.h
+// From av2_common_int.h - TODO: move to cdef.h
 #define CDEF_MAX_STRENGTHS 16
 
-/* MI_SIZE_LOG2: log2 of the 4x4 MI coding unit (MI_SIZE = 4 pixels).
- * Guarded to coexist with the identical definition in definitions.h. */
-#ifndef MI_SIZE_LOG2
+/* MI_SIZE_LOG2: log2 of the 4x4 MI coding unit (MI_SIZE = 4 pixels). */
+// Min superblock size
+#define MIN_SB_SIZE 64
+#define MIN_SB_SIZE_LOG2 6
+
+// Pixels per Mode Info (MI) unit
 #define MI_SIZE_LOG2 2
-#endif
+#define MI_SIZE (1 << MI_SIZE_LOG2)
+
+// MI-units per max superblock (MI Block - MIB)
+#define MAX_MIB_SIZE_LOG2 (MAX_SB_SIZE_LOG2 - MI_SIZE_LOG2)
+#define MAX_MIB_SIZE (1 << MAX_MIB_SIZE_LOG2)
+
+// MI-units per min superblock
+#define SB64_MIB_SIZE 16
 
 #endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */

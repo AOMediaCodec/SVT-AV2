@@ -36,37 +36,39 @@ extern "C" {
 
 /*!\cond */
 enum { VERT_EDGE = 0, HORZ_EDGE = 1, NUM_EDGE_DIRS } UENUM1BYTE(EDGE_DIR);
+
 typedef EDGE_DIR EdgeDir;
 
 struct loopfilter {
-  int apply_deblocking_filter[2];
-  int apply_deblocking_filter_u;
-  int apply_deblocking_filter_v;
+    int apply_deblocking_filter[2];
+    int apply_deblocking_filter_u;
+    int apply_deblocking_filter_v;
 
-  int delta_q_luma[2];
-  int delta_side_luma[2];
+    int delta_q_luma[2];
+    int delta_side_luma[2];
 
-  int delta_q_u;
-  int delta_side_u;
-  int delta_q_v;
-  int delta_side_v;
+    int delta_q_u;
+    int delta_side_u;
+    int delta_q_v;
+    int delta_side_v;
 
-  int combine_vert_horz_lf;
+    int combine_vert_horz_lf;
 
-  int apply_deblocking_filter_tip;
-  int tip_delta;
+    int apply_deblocking_filter_tip;
+    int tip_delta;
 };
 
 typedef struct {
-  int q_thr_q_offset[MAX_MB_PLANE][2];
-  int side_thr_q_offset[MAX_MB_PLANE][2];
-  uint16_t tip_q_thr[MAX_MB_PLANE][2];
-  uint16_t tip_side_thr[MAX_MB_PLANE][2];
+    int      q_thr_q_offset[MAX_MB_PLANE][2];
+    int      side_thr_q_offset[MAX_MB_PLANE][2];
+    uint16_t tip_q_thr[MAX_MB_PLANE][2];
+    uint16_t tip_side_thr[MAX_MB_PLANE][2];
 } loop_filter_info_n;
+
 /*!\endcond */
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_AV2_LOOPFILTER_H_
+#endif // AVM_AV2_COMMON_AV2_LOOPFILTER_H_

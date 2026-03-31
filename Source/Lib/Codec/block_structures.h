@@ -134,15 +134,6 @@ static AOM_INLINE int is_inter_block(const BlockModeInfo* block_mi) {
 void svt_av2_tile_set_col(TileInfo* tile, const TilesInfo* tiles_info, int32_t mi_cols, int col);
 void svt_av2_tile_set_row(TileInfo* tile, TilesInfo* tiles_info, int32_t mi_rows, int row);
 
-#ifndef TILE_LOG2_DEFINED
-#define TILE_LOG2_DEFINED
-static INLINE int32_t tile_log2(int32_t blk_size, int32_t target) {
-    int32_t k;
-    for (k = 0; (blk_size << k) < target; k++) {}
-    return k;
-}
-#endif /* TILE_LOG2_DEFINED */
-
 #ifdef __cplusplus
 }
 #endif

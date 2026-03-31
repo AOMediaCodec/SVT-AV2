@@ -33,10 +33,10 @@
 #include "mv.h"
 
 // From avm_codec.h
- /*!\brief OBU types. */
+/*!\brief OBU types. */
 typedef enum ATTRIBUTE_PACKED {
 #if AVM_EC
-    /* AVM/AV2 OBU type values — 5-bit header field */
+    /* AVM/AV2 OBU type values - 5-bit header field */
     OBU_SEQUENCE_HEADER = 1,
     OBU_TEMPORAL_DELIMITER,
     OBU_MULTI_FRAME_HEADER,
@@ -66,15 +66,15 @@ typedef enum ATTRIBUTE_PACKED {
     NUM_OBU_TYPES,
     OBU_METADATA = 5, /* TODO: map to AVM_OBU_METADATA_SHORT=8 when metadata port is done */
 #else
-    /* AV1 OBU type values — 4-bit header field */
-    OBU_SEQUENCE_HEADER = 1,
-    OBU_TEMPORAL_DELIMITER = 2,
-    OBU_FRAME_HEADER = 3,
-    OBU_TILE_GROUP = 4,
-    OBU_METADATA = 5,
-    OBU_FRAME = 6,
+    /* AV1 OBU type values - 4-bit header field */
+    OBU_SEQUENCE_HEADER        = 1,
+    OBU_TEMPORAL_DELIMITER     = 2,
+    OBU_FRAME_HEADER           = 3,
+    OBU_TILE_GROUP             = 4,
+    OBU_METADATA               = 5,
+    OBU_FRAME                  = 6,
     OBU_REDUNDANT_FRAME_HEADER = 7,
-    OBU_PADDING = 15,
+    OBU_PADDING                = 15,
 #endif
 } OBU_TYPE;
 typedef OBU_TYPE ObuType;
@@ -116,16 +116,16 @@ typedef enum {
  * ----------------------------------------------------------------------- */
 /*!\brief Sequence level OPFL refine types. */
 typedef enum {
-  /**< MV refinement is disabled for all frames. */
-  AVM_OPFL_REFINE_NONE,
-  /**< MV refinement is switchable per block and signaled by the encoder for all
+    /**< MV refinement is disabled for all frames. */
+    AVM_OPFL_REFINE_NONE,
+    /**< MV refinement is switchable per block and signaled by the encoder for all
    * frames. */
-  AVM_OPFL_REFINE_SWITCHABLE,
-  /**< MV refinement is done for all compound average blocks for all frames. */
-  AVM_OPFL_REFINE_ALL,
-  /**< One among the three above types is automatically selected by the encoder
+    AVM_OPFL_REFINE_SWITCHABLE,
+    /**< MV refinement is done for all compound average blocks for all frames. */
+    AVM_OPFL_REFINE_ALL,
+    /**< One among the three above types is automatically selected by the encoder
    * for each frame. */
-  AVM_OPFL_REFINE_AUTO,
+    AVM_OPFL_REFINE_AUTO,
 } avm_opfl_refine_type;
 
 /* -------------------------------------------------------------------------
@@ -405,8 +405,8 @@ typedef struct SequenceHeader {
 //    bool tile_info_present_in_frame_header;
 //} CurrentFrame;
 
-
 typedef struct CommonQuantParams CommonQuantParams;
+
 /*!
  * \brief Parameters related to quantization at the frame level.
  */
@@ -447,13 +447,13 @@ struct CommonQuantParams {
      * at frame level from parameters above, based on 'cm->delta_q_info'.
      */
 
-     /**
+    /**
       * \name True dequantizers.
       * The dequantizers below are true dequantizers used only in the
       * dequantization process.  They have the same coefficient
       * shift/scale as TX.
       */
-      /**@{*/
+    /**@{*/
     int32_t y_dequant_QTX[MAX_SEGMENTS][2]; /*!< Dequant for Y plane */
     int32_t u_dequant_QTX[MAX_SEGMENTS][2]; /*!< Dequant for U plane */
     int32_t v_dequant_QTX[MAX_SEGMENTS][2]; /*!< Dequant for V plane */
@@ -464,24 +464,24 @@ struct CommonQuantParams {
      * We only use wt_matrix_ref[q] and iwt_matrix_ref[q]
      * for q = 0, ..., NUM_QM_LEVELS - 2.
      */
-     /**@{*/
-     /*!
+    /**@{*/
+    /*!
       * Raw quantization matrix table (accessed via gqmatrix).
       */
-      // Second index: 0:Y, 1:U, 2:V
+    // Second index: 0:Y, 1:U, 2:V
     qm_val_t wt_matrix_ref[AV2_NUM_QM_LEVELS - 1][3][QM_TOTAL_SIZE];
     /*!
      * Raw dquantization matrix table (accessed via giqmatrix).
      */
-     // Second index: 0:Y, 1:U, 2:V
+    // Second index: 0:Y, 1:U, 2:V
     qm_val_t iwt_matrix_ref[AV2_NUM_QM_LEVELS - 1][3][QM_TOTAL_SIZE];
     /**@}*/
 
     /**
      * \name Global quantization matrix tables.
      */
-     /**@{*/
-     /*!
+    /**@{*/
+    /*!
       * Global dquantization matrix table.
       */
     const qm_val_t* giqmatrix[AV2_NUM_QM_LEVELS][3][TX_SIZES_ALL];
@@ -494,8 +494,8 @@ struct CommonQuantParams {
     /**
      * \name Local dequantization matrix tables for each frame.
      */
-     /**@{*/
-     /*!
+    /**@{*/
+    /*!
       * Local dequant matrix for Y plane.
       */
     const qm_val_t* y_iqmatrix[MAX_SEGMENTS][TX_SIZES_ALL];
@@ -527,7 +527,7 @@ struct CommonQuantParams {
      * Indicate the level indices to be used to access appropriate global quant
      * matrix tables.
      */
-     /**@{*/
+    /**@{*/
     uint8_t qm_y[4]; /*!< QM levels for Y plane */
     uint8_t qm_u[4]; /*!< QM levels for U plane */
     uint8_t qm_v[4]; /*!< QM levels for V plane */
@@ -538,7 +538,6 @@ struct CommonQuantParams {
      */
     uint8_t qm_index[MAX_SEGMENTS];
 };
-
 
 /** ccso info */
 typedef struct {
@@ -559,15 +558,14 @@ typedef struct {
     uint8_t scale_idx[CCSO_NUM_COMPONENTS];
     /** extended filter support */
     uint8_t ext_filter_support[CCSO_NUM_COMPONENTS];
-    bool* sb_filter_control[3];
+    bool*   sb_filter_control[3];
     /** edge classifier index */
-    uint8_t edge_clf[CCSO_NUM_COMPONENTS];
-    uint8_t ccso_ref_idx[CCSO_NUM_COMPONENTS];
-    int subsampling_x[CCSO_NUM_COMPONENTS];  // used at encoder side only
-    int subsampling_y[CCSO_NUM_COMPONENTS];  // used at encoder side only
-    unsigned int
-        reuse_root_ref[CCSO_NUM_COMPONENTS];  // only used in encoder-side for rdo
-                                              // speedup
+    uint8_t      edge_clf[CCSO_NUM_COMPONENTS];
+    uint8_t      ccso_ref_idx[CCSO_NUM_COMPONENTS];
+    int          subsampling_x[CCSO_NUM_COMPONENTS]; // used at encoder side only
+    int          subsampling_y[CCSO_NUM_COMPONENTS]; // used at encoder side only
+    unsigned int reuse_root_ref[CCSO_NUM_COMPONENTS]; // only used in encoder-side for rdo
+    // speedup
     int ccso_blk_size;
 } CcsoInfo;
 
@@ -577,53 +575,52 @@ typedef struct {
 #define GDF_TEST_EXTRA_VER_BORDER 6
 
 #define GDF_TEST_BLK_SIZE 128
-#define GDF_TEST_STRIPE_OFF 8  // GDF_TEST_STRIPE_OFF has to be multiple of 8
+#define GDF_TEST_STRIPE_OFF 8 // GDF_TEST_STRIPE_OFF has to be multiple of 8
 #define GDF_ERR_STRIDE_MARGIN 16
-#define GDF_TEST_STRIPE_SIZE \
-  64  // GDF_TEST_BLK_SIZE has to be multiple of GDF_TEST_STRIPE_SIZE
+#define GDF_TEST_STRIPE_SIZE 64 // GDF_TEST_BLK_SIZE has to be multiple of GDF_TEST_STRIPE_SIZE
 
 /*!
  * \brief Structure used for GDF (Guided Detail Filter).
  */
 typedef struct {
-    int gdf_mode;       /*!< GDF frame flag (0 : disable,
+    int gdf_mode; /*!< GDF frame flag (0 : disable,
                          1 : enable all block,
                          2 : enable with block level on/off */
     int gdf_pic_qp_idx; /*!< GDF frame parameter indicates quality (QP) bucket */
     int gdf_pic_scale_idx; /*!< GDF frame parameter indicates scale factor */
-    int gdf_block_size;    /*!< GDF parameter indicates block size for on/off */
-    int gdf_block_num;     /*!< GDF parameter indicates number of blocks */
+    int gdf_block_size; /*!< GDF parameter indicates block size for on/off */
+    int gdf_block_num; /*!< GDF parameter indicates number of blocks */
     int gdf_block_num_h; /*!< GDF parameter indicates number of blocks vertically
                           */
     int gdf_block_num_w; /*!< GDF parameter indicates number of blocks
                           horizontally */
     int gdf_stripe_size; /*!< GDF parameter indicates stripe size */
-    int gdf_unit_size;   /*!< GDF parameter indicates feature extract/error lookup
+    int gdf_unit_size; /*!< GDF parameter indicates feature extract/error lookup
                           size */
 
     int* gdf_block_flags; /*!< GDF array store block on/off flags, active if
                            gdf_mode == 2 */
 
-    int err_height; /*!< Height of GDF memory storing look-uped expected coding
+    int        err_height; /*!< Height of GDF memory storing look-uped expected coding
                      error */
-    int err_stride; /*!< Stride of GDF memory storing look-uped expected coding
+    int        err_stride; /*!< Stride of GDF memory storing look-uped expected coding
                      error */
-    int lap_stride; /*!< Stride of GDF memory storing laplacian values */
-    int cls_stride; /*!< Stride of GDF memory storing class values */
+    int        lap_stride; /*!< Stride of GDF memory storing laplacian values */
+    int        cls_stride; /*!< Stride of GDF memory storing class values */
     uint16_t** lap_ptr; /*!< GDF poiter to memory storing laplacian values */
-    uint32_t* cls_ptr;  /*!< GDF poiter to memory storing class values */
-    int16_t* err_ptr;  /*!< GDF poiter to memory storing look-uped expected coding
+    uint32_t*  cls_ptr; /*!< GDF poiter to memory storing class values */
+    int16_t*   err_ptr; /*!< GDF poiter to memory storing look-uped expected coding
                         error */
-    uint16_t* inp_ptr; /*!< GDF poiter to memory storing guided frame for GDF,
+    uint16_t*  inp_ptr; /*!< GDF poiter to memory storing guided frame for GDF,
                         i.e., before LF frame */
-    uint16_t* inp_pad_ptr; /*!< Pointer to padded and actually allocated data
+    uint16_t*  inp_pad_ptr; /*!< Pointer to padded and actually allocated data
                             into which inp_ptr points */
-    int inp_stride;        /*!< Stride of GDF memory storing guided frame */
+    int        inp_stride; /*!< Stride of GDF memory storing guided frame */
     //GDFLineBuffers* glbs;  /*!< Line buffers needed by Guided detail filter */
-    int gdf_vert_blks_per_tile[MAX_TILE_ROWS];    /*!< # vert blocks per tile */
-    int gdf_horz_blks_per_tile[MAX_TILE_COLS];    /*!< # horz blocks per tile */
-    int gdf_vert_stripes_per_tile[MAX_TILE_ROWS]; /*!< # stripes per tile */
-    uint16_t* tmp_save_left;  /*!< pointer to memory storing pixels to
+    int       gdf_vert_blks_per_tile[MAX_TILE_ROWS]; /*!< # vert blocks per tile */
+    int       gdf_horz_blks_per_tile[MAX_TILE_COLS]; /*!< # horz blocks per tile */
+    int       gdf_vert_stripes_per_tile[MAX_TILE_ROWS]; /*!< # stripes per tile */
+    uint16_t* tmp_save_left; /*!< pointer to memory storing pixels to
                                left of tile boundary */
     uint16_t* tmp_save_right; /*!< pointer to memory storing pixels to
                                right of tile boundary */
@@ -671,11 +668,11 @@ enum {
     /*!
      * MV refinement is switchable per block for the current frame.
      */
-     REFINE_SWITCHABLE = 1,
-     /*!
+    REFINE_SWITCHABLE = 1,
+    /*!
       * MV refinement applied to all compound blocks for the current frame.
       */
-      REFINE_ALL = 2,
+    REFINE_ALL = 2,
 } UENUM1BYTE(OPTFLOW_REFINE_TYPE);
 
 enum {
@@ -686,15 +683,15 @@ enum {
     /**
      * TIP frame is used as a reference frame
      */
-     TIP_FRAME_AS_REF,
-     /**
+    TIP_FRAME_AS_REF,
+    /**
       * TIP frame is directly output for displaying
       */
-      TIP_FRAME_AS_OUTPUT,
-      /**
+    TIP_FRAME_AS_OUTPUT,
+    /**
        * TIP frame maximum mode
        */
-       TIP_FRAME_MODES,
+    TIP_FRAME_MODES,
 } UENUM1BYTE(TIP_FRAME_MODE);
 
 enum {
@@ -707,15 +704,16 @@ enum {
      * Current frame context can be initialized with updated contexts from a
      * previously decoded frame
      */
-     CROSS_FRAME_CONTEXT_FORWARD,
+    CROSS_FRAME_CONTEXT_FORWARD,
 } UENUM1BYTE(CROSS_FRAME_CONTEXT_MODE);
 
 enum {
-    SINGLE_REFERENCE = 0,
-    COMPOUND_REFERENCE = 1,
+    SINGLE_REFERENCE      = 0,
+    COMPOUND_REFERENCE    = 1,
     REFERENCE_MODE_SELECT = 2,
-    REFERENCE_MODES = 3,
+    REFERENCE_MODES       = 3,
 } UENUM1BYTE(REFERENCE_MODE);
+
 typedef REFERENCE_MODE ReferenceMode;
 
 typedef struct {
@@ -726,28 +724,28 @@ typedef struct {
 } SkipModeInfo;
 
 typedef struct {
-    FRAME_TYPE frame_type;
-    OBU_TYPE cm_obu_type;
+    FRAME_TYPE     frame_type;
+    OBU_TYPE       cm_obu_type;
     REFERENCE_MODE reference_mode;
 
     OBU_TYPE
-        print_obu_type;  // Last OBU type. Used to report OBU type by encoder.
+    print_obu_type; // Last OBU type. Used to report OBU type by encoder.
 
     unsigned int order_hint;
     unsigned int display_order_hint;
     unsigned int display_order_hint_restricted;
-    int long_term_id;
+    int          long_term_id;
     // Frame's level within the hierarchical structure
     unsigned int pyramid_level;
     unsigned int tlayer_id;
     unsigned int absolute_poc;
     unsigned int key_frame_number;
     unsigned int frame_number;
-    int mlayer_id;
-    int xlayer_id;
+    int          mlayer_id;
+    int          xlayer_id;
     SkipModeInfo skip_mode_info;
-    int refresh_frame_flags;  // Which ref frames are overwritten by this frame
-    bool tile_info_present_in_frame_header;
+    int          refresh_frame_flags; // Which ref frames are overwritten by this frame
+    bool         tile_info_present_in_frame_header;
 } CurrentFrame;
 
 /*!
@@ -797,7 +795,7 @@ typedef struct {
     bool kf_allow_sc_tools;
     bool allow_global_intrabc; /*!< If true, intra block copy tool may use the
                                  global search range. */
-    bool allow_local_intrabc;  /*!< If true, intra block copy tool may use the
+    bool allow_local_intrabc; /*!< If true, intra block copy tool may use the
                                 local  search range. */
 
     bool allow_warpmv_mode; /*!< If true, frame may use WARPMV mode. */
@@ -832,7 +830,7 @@ typedef struct {
      */
     uint8_t reduced_tx_set_used;
 
-    TX_MODE tx_mode;            /*!< Transform mode at frame level. */
+    TX_MODE      tx_mode; /*!< Transform mode at frame level. */
     InterpFilter interp_filter; /*!< Interpolation filter at frame level. */
     /*!
      * The reference frame that contains the CDF values and other state that
@@ -948,76 +946,76 @@ typedef struct {
 /*!
  * \brief Multi-frame level parameters.
  */
- typedef struct MultiFrameHeader {
-     /*!
+typedef struct MultiFrameHeader {
+    /*!
       * id for the current MFH, used to check the MFH is valid.
       */
 
-     int mfh_id;
-     /*!
+    int mfh_id;
+    /*!
       * Seq header id in multi frame header
       */
-     int mfh_seq_header_id;
-     /*!
+    int mfh_seq_header_id;
+    /*!
       * Frame size present flag
       */
-     int mfh_frame_size_present_flag;
-     /*!
+    int mfh_frame_size_present_flag;
+    /*!
       * mlayer id for MFH
       */
-     int mfh_mlayer_id;
-     /*!
+    int mfh_mlayer_id;
+    /*!
       * tlayer id for MFH
       */
-     int mfh_tlayer_id;
-     /*!
+    int mfh_tlayer_id;
+    /*!
       * Frame width bits
       */
-     int mfh_frame_width_bits_minus1;
-     /*!
+    int mfh_frame_width_bits_minus1;
+    /*!
       * Frame height bits
       */
-     int mfh_frame_height_bits_minus1;
-     /*!
+    int mfh_frame_height_bits_minus1;
+    /*!
       * Frame Width of frames that reference this multi-frame header
       */
-     int mfh_frame_width;
-     /*!
+    int mfh_frame_width;
+    /*!
       * Frame Height of frames that reference this multi-frame header
       */
-     int mfh_frame_height;
-     /*!
+    int mfh_frame_height;
+    /*!
       * Render size present flag
       */
-     int mfh_render_size_present_flag;
-     /*!
+    int mfh_render_size_present_flag;
+    /*!
       * Presence of deblocking loop filter levels in this multi-frame header
       */
-     int mfh_deblocking_filter_update_flag;
-     /*!
+    int mfh_deblocking_filter_update_flag;
+    /*!
       * deblocking filter application to  frames that reference this multi-frame
       * header
       */
 
-     int mfh_apply_deblocking_filter[4];
+    int mfh_apply_deblocking_filter[4];
 
-     /*!
+    /*!
       * Presence of segmentation information in this multi-frame header
       */
-     uint8_t mfh_seg_info_present_flag;
-     /*!
+    uint8_t mfh_seg_info_present_flag;
+    /*!
       * Segmentation parameters for frames that reference this MFH
       */
-     SegmentationInfoSyntax mfh_seg_params;
-     /*!
+    SegmentationInfoSyntax mfh_seg_params;
+    /*!
       * enable_seg_flag for MFH
       */
-     int mfh_ext_seg_flag;
-     /*!
+    int mfh_ext_seg_flag;
+    /*!
       * Extension present flag
       */
-     int mfh_extension_present_flag;
- } MultiFrameHeader;
+    int mfh_extension_present_flag;
+} MultiFrameHeader;
 
 /*!
  * \brief Structure used for Bridge frames.
@@ -1058,7 +1056,6 @@ typedef struct BridgeFrame_Info {
     int print_bridge_frame_in_log;
 } BridgeFrameInfo;
 
-
 typedef struct RefCntBuffer {
     // For a RefCntBuffer, the following are reference-holding variables:
     // - cm->ref_frame_map[]
@@ -1075,12 +1072,12 @@ typedef struct RefCntBuffer {
     int ref_count;
 
     unsigned int order_hint;
-    int ref_order_hints[INTER_REFS_PER_FRAME];
-    int ref_display_order_hint[INTER_REFS_PER_FRAME];
-    int mlayer_id;
-    int xlayer_id;
-    int stream_id;  // Index into stream_info array [0..num_streams-1], -1 for
-                    // GLOBAL
+    int          ref_order_hints[INTER_REFS_PER_FRAME];
+    int          ref_display_order_hint[INTER_REFS_PER_FRAME];
+    int          mlayer_id;
+    int          xlayer_id;
+    int          stream_id; // Index into stream_info array [0..num_streams-1], -1 for
+    // GLOBAL
     int ref_mlayer_ids[INTER_REFS_PER_FRAME];
 
     // These variables are used only in encoder and compare the absolute
@@ -1090,7 +1087,7 @@ typedef struct RefCntBuffer {
     unsigned int display_order_hint;
     unsigned int display_order_hint_restricted;
     unsigned int absolute_poc;
-    int long_term_id;
+    int          long_term_id;
     // Frame's level within the hierarchical structure
     unsigned int pyramid_level;
     unsigned int tlayer_id;
@@ -1099,12 +1096,12 @@ typedef struct RefCntBuffer {
     int num_ref_frames;
 
     //MV_REF* mvs;
-    int64_t avg_row[2];
-    int64_t avg_col[2];
-    uint8_t* seg_map;
+    int64_t             avg_row[2];
+    int64_t             avg_col[2];
+    uint8_t*            seg_map;
     struct segmentation seg;
-    int mi_rows;
-    int mi_cols;
+    int                 mi_rows;
+    int                 mi_cols;
     // Width and height give the size of the buffer (before any upscaling, unlike
     // the sizes that can be derived from the buf structure)
     int width;
@@ -1139,9 +1136,9 @@ typedef struct RefCntBuffer {
     int implicit_output_picture;
     int allow_direct_use;
 
-    bool frame_output_done;  // 0: frame is not yet output 1: frame is already
-                            // output
-    int fgm_id;
+    bool frame_output_done; // 0: frame is not yet output 1: frame is already
+    // output
+    int              fgm_id;
     avm_film_grain_t film_grain_params;
 
     //avm_codec_frame_buffer_t raw_frame_buffer;
@@ -1285,11 +1282,11 @@ typedef struct BRU_Info {
     /*!
      * referece idx that recon will be updated to
      */
-    int update_ref_idx;  // indicate which ref buf is to be updated
+    int update_ref_idx; // indicate which ref buf is to be updated
     /*!
      * explicit ref idx that cur_frame is swap with
      */
-    int explicit_ref_idx;  // indicate the absolute ref idx in the ref buffer
+    int explicit_ref_idx; // indicate the absolute ref idx in the ref buffer
     /*!
      * is entire frame BRU skipped
      */
@@ -1297,7 +1294,7 @@ typedef struct BRU_Info {
     /*!
      *  display_order_hint of bru ref idx
      */
-    int ref_disp_order;  // ref idx display order hint
+    int ref_disp_order; // ref idx display order hint
     /*!
      * Store frame context of bru ref_frame
      */
@@ -1321,7 +1318,7 @@ typedef struct AV2Common {
      * Symbol stats.
      */
     struct total_sym_stats sym_stats;
-#endif  // CONFIG_THROUGHPUT_ANALYSIS
+#endif // CONFIG_THROUGHPUT_ANALYSIS
     /*!
      * Bitmask indicating which reference buffers may be referenced by this frame.
      */
@@ -1347,11 +1344,11 @@ typedef struct AV2Common {
      * Hence, the need for 3 types of dimensions.
      */
 
-     /**
+    /**
       * \name Coded frame dimensions.
       */
-      /**@{*/
-    int width;  /*!< Coded frame width */
+    /**@{*/
+    int width; /*!< Coded frame width */
     int height; /*!< Coded frame height */
     /**@}*/
 
@@ -1361,8 +1358,8 @@ typedef struct AV2Common {
      * frame. Different from coded dimensions if super-resolution and/or resize
      * are being used for this frame.
      */
-     /**@{*/
-    int render_width;  /*!< Rendered frame width */
+    /**@{*/
+    int render_width; /*!< Rendered frame width */
     int render_height; /*!< Rendered frame height */
     /**@}*/
 
@@ -1503,7 +1500,7 @@ typedef struct AV2Common {
      * Context type used by token CDFs, in the range 0 .. (TOKEN_CDF_Q_CTXS - 1).
      */
     int coef_cdf_category;
-#endif  // CONFIG_ENTROPY_STATS
+#endif // CONFIG_ENTROPY_STATS
 
     /*!
      * Quantization params.
@@ -1523,19 +1520,19 @@ typedef struct AV2Common {
     /**
      * \name Deblocking filter parameters.
      */
-     /**@{*/
+    /**@{*/
     loop_filter_info_n lf_info; /*!< Loop filter info */
-    struct loopfilter lf;       /*!< Loop filter parameters */
+    struct loopfilter  lf; /*!< Loop filter parameters */
     /**@}*/
 
     /**
      * \name Loop Restoration filter parameters.
      */
-     /**@{*/
+    /**@{*/
     //RestorationInfo rst_info[MAX_MB_PLANE]; /*!< Loop Restoration filter info */
     //RestorationLineBuffers* rlbs; /*!< Line buffers needed by loop restoration */
     //YV12_BUFFER_CONFIG rst_frame; /*!< Stores the output of loop restoration */
-    uint16_t* lru_stripe_buf;     /*!< Stores the input to stripe_filter() */
+    uint16_t* lru_stripe_buf; /*!< Stores the input to stripe_filter() */
     /**@}*/
 
     /*!
@@ -1551,12 +1548,12 @@ typedef struct AV2Common {
     /**
      * \name Frame filter prediction dictionary related parameters.
      */
-     /**@{*/
-    int16_t* frame_filter_dictionary;   /*!< Buffer holding the dictionary. */
-    int frame_filter_dictionary_stride; /*!< Stride for the dictionary buffer. */
+    /**@{*/
+    int16_t* frame_filter_dictionary; /*!< Buffer holding the dictionary. */
+    int      frame_filter_dictionary_stride; /*!< Stride for the dictionary buffer. */
     int16_t* translated_pcwiener_filters; /*!< pcw filters in wienerns format. */
-    int translation_done; /*!< Whether format translation has been done. */
-    int* num_ref_filters; /*!< Number of available reference filters. */
+    int      translation_done; /*!< Whether format translation has been done. */
+    int*     num_ref_filters; /*!< Number of available reference filters. */
     /**@}*/
 
     /*!
@@ -1842,14 +1839,14 @@ typedef struct AV2Common {
 #if TXCOEFF_TIMER
     int64_t cum_txcoeff_timer;
     int64_t txcoeff_timer;
-    int txb_count;
-#endif  // TXCOEFF_TIMER
+    int     txb_count;
+#endif // TXCOEFF_TIMER
 
 #if TXCOEFF_COST_TIMER
     int64_t cum_txcoeff_cost_timer;
     int64_t txcoeff_cost_timer;
     int64_t txcoeff_cost_count;
-#endif  // TXCOEFF_COST_TIMER
+#endif // TXCOEFF_COST_TIMER
 
 #if CONFIG_PARAKIT_COLLECT_DATA
     ProbModelInfo prob_models[MAX_NUM_CTX_GROUPS];
@@ -1886,7 +1883,7 @@ typedef struct AV2Common {
 #if CONFIG_INSPECTION
     YV12_BUFFER_CONFIG predicted_pixels;
     YV12_BUFFER_CONFIG prefiltered_pixels;
-#endif  // CONFIG_INSPECTION
+#endif // CONFIG_INSPECTION
     /*!
      * Number of sub-streams
      */
@@ -1993,8 +1990,7 @@ static INLINE int av2_num_planes(const AV2_COMMON* cm) {
 }
 
 static INLINE int av2_frame_is_intra_only(const AV2_COMMON* const cm) {
-    return cm->current_frame.frame_type == KEY_FRAME ||
-        cm->current_frame.frame_type == INTRA_ONLY_FRAME;
+    return cm->current_frame.frame_type == KEY_FRAME || cm->current_frame.frame_type == INTRA_ONLY_FRAME;
 }
 
 static INLINE int av2_frame_is_sframe(const AV2_COMMON* cm) {
@@ -2003,52 +1999,52 @@ static INLINE int av2_frame_is_sframe(const AV2_COMMON* cm) {
 
 // Returns 1 if this frame might allow mvs from some reference frame.
 static INLINE int av2_frame_might_allow_ref_frame_mvs(const AV2_COMMON* cm) {
-    return !av2_frame_is_sframe(cm) &&
-        cm->seq_params.order_hint_info.enable_ref_frame_mvs &&
-        !cm->bridge_frame_info.is_bridge_frame &&
-        !cm->bru.frame_inactive_flag && !av2_frame_is_intra_only(cm);
+    return !av2_frame_is_sframe(cm) && cm->seq_params.order_hint_info.enable_ref_frame_mvs &&
+        !cm->bridge_frame_info.is_bridge_frame && !cm->bru.frame_inactive_flag && !av2_frame_is_intra_only(cm);
 }
 
 // Returns pointer to effective sequence level or multi-frame header level tile
 // info. Returns null if none exist
-static INLINE const TileInfoSyntax* find_effective_tile_params(
-    const AV2_COMMON* const cm) {
+static INLINE const TileInfoSyntax* find_effective_tile_params(const AV2_COMMON* const cm) {
     // TODO(any): This function should return the effective mfh tile_params if it
     // exists, or the seq level tile_params if it exists, or NULL
-    if (cm->seq_params.seq_tile_info_present_flag)
+    if (cm->seq_params.seq_tile_info_present_flag) {
         return &cm->seq_params.tile_params;
-    else
+    } else {
         return NULL;
+    }
 }
 
 // Checks if reusing the sequence-level tile configuration is valid for the
 // current frame dimensions. For non-uniform tiles, the superblock grid
 // dimensions must match. For uniform tiles, the rescaled tile grid must not
 // produce zero-size tiles.
-static INLINE int is_frame_tile_config_reuse_eligible(
-    const TileInfoSyntax* const tile_params,
-    const CommonTileParams* const tiles) {
+static INLINE int is_frame_tile_config_reuse_eligible(const TileInfoSyntax* const   tile_params,
+                                                      const CommonTileParams* const tiles) {
     // Handle non-uniform case.
     if (!tile_params->tile_info.uniform_spacing) {
-        return (tile_params->tile_info.sb_rows == tiles->sb_rows &&
-            tile_params->tile_info.sb_cols == tiles->sb_cols);
+        return (tile_params->tile_info.sb_rows == tiles->sb_rows && tile_params->tile_info.sb_cols == tiles->sb_cols);
     }
 
     // Uniform: check rescaled tile dimensions are non-zero.
     const int sb_cols = tiles->sb_cols;
     const int sb_rows = tiles->sb_rows;
 
-    const int tile_cols_log2 = tile_params->tile_info.log2_cols;
-    const int tile_cols = 1 << tile_cols_log2;
-    const int tile_width_sb = (sb_cols + tile_cols - 1) >> tile_cols_log2;
+    const int tile_cols_log2     = tile_params->tile_info.log2_cols;
+    const int tile_cols          = 1 << tile_cols_log2;
+    const int tile_width_sb      = (sb_cols + tile_cols - 1) >> tile_cols_log2;
     const int last_tile_width_sb = sb_cols - (tile_cols - 1) * tile_width_sb;
-    if (AVMMIN(tile_width_sb, last_tile_width_sb) < 1) return 0;
+    if (AVMMIN(tile_width_sb, last_tile_width_sb) < 1) {
+        return 0;
+    }
 
-    const int tile_rows_log2 = tile_params->tile_info.log2_rows;
-    const int tile_rows = 1 << tile_rows_log2;
-    const int tile_height_sb = (sb_rows + tile_rows - 1) >> tile_rows_log2;
+    const int tile_rows_log2      = tile_params->tile_info.log2_rows;
+    const int tile_rows           = 1 << tile_rows_log2;
+    const int tile_height_sb      = (sb_rows + tile_rows - 1) >> tile_rows_log2;
     const int last_tile_height_sb = sb_rows - (tile_rows - 1) * tile_height_sb;
-    if (AVMMIN(tile_height_sb, last_tile_height_sb) < 1) return 0;
+    if (AVMMIN(tile_height_sb, last_tile_height_sb) < 1) {
+        return 0;
+    }
 
     return 1;
 }

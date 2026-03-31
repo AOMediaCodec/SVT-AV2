@@ -2596,19 +2596,19 @@ static void encode_quantization(const PictureParentControlSet* const pcs, AomWri
 void svt_av2_get_tile_limits(PictureParentControlSet* pcs) {
     Av1Common* cm = pcs->av1_cm;
 
-    int32_t mi_cols                  = ALIGN_POWER_OF_TWO(cm->mi_cols, pcs->log2_sb_size);
-    int32_t mi_rows                  = ALIGN_POWER_OF_TWO(cm->mi_rows, pcs->log2_sb_size);
-    int32_t sb_cols                  = mi_cols >> pcs->log2_sb_size;
-    int32_t sb_rows                  = mi_rows >> pcs->log2_sb_size;
+    //int32_t mi_cols                  = ALIGN_POWER_OF_TWO(cm->mi_cols, pcs->log2_sb_size);
+    //int32_t mi_rows                  = ALIGN_POWER_OF_TWO(cm->mi_rows, pcs->log2_sb_size);
+    //int32_t sb_cols                  = mi_cols >> pcs->log2_sb_size;
+    //int32_t sb_rows                  = mi_rows >> pcs->log2_sb_size;
     int32_t sb_size_log2             = pcs->log2_sb_size + MI_SIZE_LOG2;
     cm->tiles_info.max_tile_width_sb = MAX_TILE_WIDTH >> sb_size_log2;
-    int32_t max_tile_area_sb         = MAX_TILE_AREA >> (2 * sb_size_log2);
+    //int32_t max_tile_area_sb         = MAX_TILE_AREA >> (2 * sb_size_log2);
 
-    cm->tiles_info.min_log2_tile_cols = 0;//tile_log2(cm->tiles_info.max_tile_width_sb, sb_cols);
-    cm->tiles_info.max_log2_tile_cols = 0;//tile_log2(1, AOMMIN(sb_cols, MAX_TILE_COLS));
-    cm->tiles_info.max_log2_tile_rows = 0;//tile_log2(1, AOMMIN(sb_rows, MAX_TILE_ROWS));
+    cm->tiles_info.min_log2_tile_cols = 0; //tile_log2(cm->tiles_info.max_tile_width_sb, sb_cols);
+    cm->tiles_info.max_log2_tile_cols = 0; //tile_log2(1, AOMMIN(sb_cols, MAX_TILE_COLS));
+    cm->tiles_info.max_log2_tile_rows = 0; //tile_log2(1, AOMMIN(sb_rows, MAX_TILE_ROWS));
     cm->tiles_info.min_log2_tile_rows = 0; // CHKN Tiles
-    cm->tiles_info.min_log2_tiles     = 0;//tile_log2(max_tile_area_sb, sb_cols * sb_rows);
+    cm->tiles_info.min_log2_tiles     = 0; //tile_log2(max_tile_area_sb, sb_cols * sb_rows);
     cm->tiles_info.min_log2_tiles     = AOMMAX(cm->tiles_info.min_log2_tiles, cm->tiles_info.min_log2_tile_cols);
 }
 
