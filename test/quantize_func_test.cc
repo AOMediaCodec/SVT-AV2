@@ -1264,7 +1264,7 @@ INSTANTIATE_TEST_SUITE_P(NEON, QuantizeHbdTest,
                          ::testing::ValuesIn(kQHbdParamArrayNeon));
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif  // ARCH_AARCH64
-#endif // CONFIX_EXTQUANT
+#endif  // CONFIX_EXTQUANT
 
 using ComputeCulLevelFunc = uint8_t (*)(const int16_t *const scan,
                                         const int32_t *const quant_coeff,
