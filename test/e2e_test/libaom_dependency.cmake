@@ -15,9 +15,14 @@ set(AOM_LIB
     "${CMAKE_ARCHIVE_OUTPUT_DIRECTORY}/${CMAKE_CFG_INTDIR}/${LIB_PREFIX}aom${CMAKE_STATIC_LIBRARY_SUFFIX}"
 )
 
-set(PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/0001-cmake-install-files-on-msvc-as-well.patch)
-
-list(APPEND PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/c4334-warning-fix.patch)
+set(PATCHES
+    ${CMAKE_CURRENT_SOURCE_DIR}/0001-cmake-install-files-on-msvc-as-well.patch
+    ${CMAKE_CURRENT_SOURCE_DIR}/0002-pred_common-fix-unused-but-set-variable-warning.patch
+    ${CMAKE_CURRENT_SOURCE_DIR}/0003-Fix-warning-C4334.patch
+    ${CMAKE_CURRENT_SOURCE_DIR}/0004-cfl_neon-remove-unused-function.patch
+    ${CMAKE_CURRENT_SOURCE_DIR}/0005-selfguided_neon-fix-unused-warnings.patch
+    ${CMAKE_CURRENT_SOURCE_DIR}/0006-cmake-support-using-CMAKE_OSX_ARCHITECTURES-for-arch.patch
+    ${CMAKE_CURRENT_SOURCE_DIR}/0007-cmake-fix-nasm-detection-w-3.0.patch)
 
 ExternalProject_Add(
     DepLibAom
