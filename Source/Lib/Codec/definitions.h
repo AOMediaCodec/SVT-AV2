@@ -1680,13 +1680,13 @@ typedef struct LoopFilterInfoN {
 #define GM_TRANS_MIN -GM_TRANS_MAX
 #define GM_ALPHA_MIN -GM_ALPHA_MAX
 
-typedef enum TransformationType {
+enum {
     IDENTITY    = 0, // identity transformation, 0-parameter
     TRANSLATION = 1, // translational motion 2-parameter
     ROTZOOM     = 2, // simplified affine with rotation + zoom only, 4-parameter
     AFFINE      = 3, // affine, 6-parameter
     TRANS_TYPES,
-} TransformationType;
+} UENUM1BYTE(TransformationType);
 
 #define MAX_PARAMDIM 6
 
@@ -1695,10 +1695,10 @@ typedef enum TransformationType {
 //      [x'     (m2 m3 m0   [x
 //  z .  y'  =   m4 m5 m1 *  y
 //       1]       0  0 1)    1]
-typedef struct WarpedMotionParams {
-    TransformationType wmtype;
-    int32_t            wmmat[MAX_PARAMDIM];
+typedef struct {
+    int32_t            wmmat[8];
     int16_t            alpha, beta, gamma, delta;
+    TransformationType wmtype;
     int8_t             invalid;
 } WarpedMotionParams;
 
@@ -1715,9 +1715,9 @@ typedef struct ScaleFactors {
 
 /* clang-format off */
 static const WarpedMotionParams default_warp_params = {
-    IDENTITY,
     {0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS)},
     0, 0, 0, 0,
+    IDENTITY,
     0,
 };
 
