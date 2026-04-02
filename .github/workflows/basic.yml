@@ -338,11 +338,13 @@ jobs:
       - name: Checkout the local action from this branch
         uses: actions/checkout@v6.0.2
         with:
+          path: action-src
+          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 1
-          sparse-checkout: ./.github/actions/compile
+          sparse-checkout: ./.github/actions/compile/action.yaml
           persist-credentials: false
       - name: Run release build
-        uses: ./.github/actions/compile
+        uses: ./action-src/.github/actions/compile
         with:
           cmake_build_type: Release
       - name: Upload default-branch release artifacts
