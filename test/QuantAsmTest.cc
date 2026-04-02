@@ -25,6 +25,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <new>
+#include <cstdlib>
 
 #include "gtest/gtest.h"
 
@@ -86,6 +88,27 @@ using svt_av2_test_tool::SVTRandom;  // to generate the random
  * - AVX2/QuantizeBTest.input_random_all_q_all
  */
 class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
+  public:
+    void *operator new(size_t size) {
+#ifdef _WIN32
+        return _aligned_malloc(size, alignof(QuantizeBTest));
+#else
+        void *ptr = nullptr;
+        if (posix_memalign(&ptr, alignof(QuantizeBTest), size)) {
+            throw std::bad_alloc();
+        }
+        return ptr;
+#endif
+    }
+
+    void operator delete(void *ptr) {
+#ifdef _WIN32
+        _aligned_free(ptr);
+#else
+        free(ptr);
+#endif
+    }
+
   protected:
     QuantizeBTest()
         : tx_size_(static_cast<TxSize>(TEST_GET_PARAM(0))),
