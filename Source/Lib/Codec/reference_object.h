@@ -22,8 +22,10 @@ typedef struct EbReferenceObject {
     EbDctor              dctor;
     EbPictureBufferDesc* reference_picture;
     EbPictureBufferDesc* downscaled_reference_picture[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
-    uint64_t             downscaled_picture_number[NUM_SR_SCALES + 1]
+
+    uint64_t downscaled_picture_number[NUM_SR_SCALES + 1]
                                       [NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
+
     EbHandle resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
     uint64_t ref_poc;
 #if CONFIG_EXTQUANT
@@ -82,7 +84,8 @@ typedef struct EbPaReferenceObject {
     EbPictureBufferDesc* downscaled_input_padded_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
     EbPictureBufferDesc* downscaled_quarter_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
     EbPictureBufferDesc* downscaled_sixteenth_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
-    uint64_t             downscaled_picture_number[NUM_SR_SCALES + 1]
+
+    uint64_t downscaled_picture_number[NUM_SR_SCALES + 1]
                                       [NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
     EbHandle resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
     uint64_t picture_number;
