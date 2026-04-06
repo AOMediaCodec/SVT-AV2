@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -217,7 +217,7 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
     }
 
     // predict
-    if (mode == DC_PRED) {
+    if (mode == SV1_DC_PRED) {
         svt_aom_dc_pred[n_left_px > 0][n_top_px > 0][tx_size](dst, dst_stride, above_row, left_col);
     } else {
         svt_aom_eb_pred[mode][tx_size](dst, dst_stride, above_row, left_col);
@@ -423,7 +423,7 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
     }
 
     // predict
-    if (mode == DC_PRED) {
+    if (mode == SV1_DC_PRED) {
         svt_aom_dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](dst, dst_stride, above_row, left_col, bd);
     } else {
         svt_aom_pred_high[mode][tx_size](dst, dst_stride, above_row, left_col, bd);
@@ -588,7 +588,7 @@ EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
         } else {
             mode = cand_bf->cand->block_mi.mode;
         }
-        assert(mode < INTRA_MODES);
+        assert(mode < SV1_INTRA_MODES);
         int                ang         = plane ? cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_UV]
                                                : cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_Y];
         const IntraSize    intra_size  = ang == 0 ? svt_aom_intra_unit[mode] : (IntraSize){2, 2};

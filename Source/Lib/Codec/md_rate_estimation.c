@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -81,12 +81,12 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
         svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->partition_fac_bits[i], fc->partition_cdf[i], NULL);
 
         AomCdfProb cdf[CDF_SIZE(2)];
-        // The cdf will be updated differently for BLOCK_128X128 vs. all other blocks sizes.
+        // The cdf will be updated differently for SV1_BLOCK_128X128 vs. all other blocks sizes.
         // therefore, we must compute the syntax rate for two cases: 128x128 blocks and all other
         // blocks.
 
         // Vert alike rate (128x128 and all other blocks)
-        partition_gather_vert_alike(cdf, fc->partition_cdf[i], BLOCK_16X16);
+        partition_gather_vert_alike(cdf, fc->partition_cdf[i], SV1_BLOCK_16X16);
         svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->partition_vert_alike_fac_bits[i], cdf, NULL);
         /* If the first entry of the cdf is 0, then svt_aom_get_syntax_rate_from_cdf will exit after deriving
         the rate of the first entry.  In that case, the rate of the second entry would not be initialized, and
@@ -96,7 +96,7 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
             md_rate_est_ctx->partition_vert_alike_fac_bits[i][1] = av1_cost_symbol(EC_MIN_PROB);
         }
 
-        partition_gather_vert_alike(cdf, fc->partition_cdf[i], BLOCK_128X128);
+        partition_gather_vert_alike(cdf, fc->partition_cdf[i], SV1_BLOCK_128X128);
         svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->partition_vert_alike_128x128_fac_bits[i], cdf, NULL);
         /* If the first entry of the cdf is 0, then svt_aom_get_syntax_rate_from_cdf will exit after deriving
         the rate of the first entry.  In that case, the rate of the second entry would not be initialized, and
@@ -107,7 +107,7 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
         }
 
         // Horz alike rate (128x128 and all other blocks)
-        partition_gather_horz_alike(cdf, fc->partition_cdf[i], BLOCK_16X16);
+        partition_gather_horz_alike(cdf, fc->partition_cdf[i], SV1_BLOCK_16X16);
         svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->partition_horz_alike_fac_bits[i], cdf, NULL);
         /* If the first entry of the cdf is 0, then svt_aom_get_syntax_rate_from_cdf will exit after deriving
         the rate of the first entry.  In that case, the rate of the second entry would not be initialized, and
@@ -117,7 +117,7 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
             md_rate_est_ctx->partition_horz_alike_fac_bits[i][1] = av1_cost_symbol(EC_MIN_PROB);
         }
 
-        partition_gather_horz_alike(cdf, fc->partition_cdf[i], BLOCK_128X128);
+        partition_gather_horz_alike(cdf, fc->partition_cdf[i], SV1_BLOCK_128X128);
         svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->partition_horz_alike_128x128_fac_bits[i], cdf, NULL);
         /* If the first entry of the cdf is 0, then svt_aom_get_syntax_rate_from_cdf will exit after deriving
         the rate of the first entry.  In that case, the rate of the second entry would not be initialized, and
@@ -146,14 +146,14 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
     }
 
     for (i = 0; i < CFL_ALLOWED_TYPES; ++i) {
-        for (j = 0; j < INTRA_MODES; ++j) {
+        for (j = 0; j < SV1_INTRA_MODES; ++j) {
             svt_aom_get_syntax_rate_from_cdf(
                 md_rate_est_ctx->intra_uv_mode_fac_bits[i][j], fc->uv_mode_cdf[i][j], NULL);
         }
     }
     if (pic_filter_intra_level) {
         svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->filter_intra_mode_fac_bits, fc->filter_intra_mode_cdf, NULL);
-        for (i = 0; i < BLOCK_SIZES_ALL; ++i) {
+        for (i = 0; i < SV1_BLOCK_SIZES_ALL; ++i) {
             if (svt_aom_filter_intra_allowed_bsize(i)) {
                 svt_aom_get_syntax_rate_from_cdf(
                     md_rate_est_ctx->filter_intra_fac_bits[i], fc->filter_intra_cdfs[i], NULL);
@@ -231,7 +231,7 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
         svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->txfm_partition_fac_bits[i], fc->txfm_partition_cdf[i], NULL);
     }
 
-    for (i = TX_4X4; i < EXT_TX_SIZES; ++i) {
+    for (i = SV1_TX_4X4; i < EXT_TX_SIZES; ++i) {
         int32_t s;
         for (s = 1; s < EXT_TX_SETS_INTER; ++s) {
             if (use_inter_ext_tx_for_txsize[s][i]) {
@@ -242,7 +242,7 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
         }
         for (s = 1; s < EXT_TX_SETS_INTRA; ++s) {
             if (use_intra_ext_tx_for_txsize[s][i]) {
-                for (j = 0; j < INTRA_MODES; ++j) {
+                for (j = 0; j < SV1_INTRA_MODES; ++j) {
                     svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->intra_tx_type_fac_bits[s][i][j],
                                                      fc->intra_ext_tx_cdf[s][i][j],
                                                      av1_ext_tx_inv[av1_ext_tx_set_idx_to_type[0][s]]);
@@ -331,11 +331,11 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
             svt_aom_get_syntax_rate_from_cdf(
                 md_rate_est_ctx->inter_compound_mode_fac_bits[i], fc->inter_compound_mode_cdf[i], NULL);
         }
-        for (i = 0; i < BLOCK_SIZES_ALL; ++i) {
+        for (i = 0; i < SV1_BLOCK_SIZES_ALL; ++i) {
             svt_aom_get_syntax_rate_from_cdf(
                 md_rate_est_ctx->compound_type_fac_bits[i], fc->compound_type_cdf[i], NULL);
         }
-        for (i = 0; i < BLOCK_SIZES_ALL; ++i) {
+        for (i = 0; i < SV1_BLOCK_SIZES_ALL; ++i) {
             if (get_interinter_wedge_bits((BlockSize)i)) {
                 svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->wedge_idx_fac_bits[i], fc->wedge_idx_cdf[i], NULL);
             }
@@ -345,14 +345,14 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
             svt_aom_get_syntax_rate_from_cdf(
                 md_rate_est_ctx->inter_intra_mode_fac_bits[i], fc->interintra_mode_cdf[i], NULL);
         }
-        for (i = 0; i < BLOCK_SIZES_ALL; ++i) {
+        for (i = 0; i < SV1_BLOCK_SIZES_ALL; ++i) {
             svt_aom_get_syntax_rate_from_cdf(
                 md_rate_est_ctx->wedge_inter_intra_fac_bits[i], fc->wedge_interintra_cdf[i], NULL);
         }
-        for (i = BLOCK_8X8; i < BLOCK_SIZES_ALL; i++) {
+        for (i = SV1_BLOCK_8X8; i < SV1_BLOCK_SIZES_ALL; i++) {
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->motion_mode_fac_bits[i], fc->motion_mode_cdf[i], NULL);
         }
-        for (i = BLOCK_8X8; i < BLOCK_SIZES_ALL; i++) {
+        for (i = SV1_BLOCK_8X8; i < SV1_BLOCK_SIZES_ALL; i++) {
             svt_aom_get_syntax_rate_from_cdf(md_rate_est_ctx->motion_mode_fac_bits1[i], fc->obmc_cdf[i], NULL);
         }
 #if !CONFIG_REMOVE_DIST_WTD_COMP
@@ -553,7 +553,7 @@ void svt_aom_estimate_coefficients_rate(MdRateEstimationContext* md_rate_est_ctx
             }
         }
     }
-    for (int tx_size = 0; tx_size < TX_SIZES; ++tx_size) {
+    for (int tx_size = 0; tx_size < SV1_TX_SIZES; ++tx_size) {
         for (int plane = 0; plane < nplanes; ++plane) {
             LvMapCoeffCost* pcost = &md_rate_est_ctx->coeff_fac_bits[tx_size][plane];
 
@@ -588,7 +588,7 @@ void svt_aom_estimate_coefficients_rate(MdRateEstimationContext* md_rate_est_ctx
                 int32_t prev_cost = 0;
                 int32_t i, j;
                 svt_aom_get_syntax_rate_from_cdf(
-                    br_rate, fc->coeff_br_cdf[AOMMIN(tx_size, TX_32X32)][plane][ctx], NULL);
+                    br_rate, fc->coeff_br_cdf[AOMMIN(tx_size, SV1_TX_32X32)][plane][ctx], NULL);
                 // SVT_LOG("br_rate: ");
                 // for(j = 0; j < BR_CDF_SIZE; j++)
                 //  SVT_LOG("%4d ", br_rate[j]);
@@ -738,18 +738,18 @@ static void av1_update_mv_stats(const Mv* mv, const Mv* ref, NmvContext* mvctx, 
 static AOM_INLINE void update_inter_mode_stats(FRAME_CONTEXT* fc, PredictionMode mode, int16_t mode_context) {
 #if CONFIG_NEW_INTER_MODES
     const int16_t ismode_ctx = inter_single_mode_ctx(mode_context);
-    update_cdf(fc->inter_single_mode_cdf[ismode_ctx], mode - SINGLE_INTER_MODE_START, INTER_SINGLE_MODES);
+    update_cdf(fc->inter_single_mode_cdf[ismode_ctx], mode - SV1_SINGLE_INTER_MODE_START, INTER_SINGLE_MODES);
 #else
     int16_t mode_ctx = mode_context & NEWMV_CTX_MASK;
     assert(mode_ctx < NEWMV_MODE_CONTEXTS);
-    if (mode == NEWMV) {
+    if (mode == SV1_NEWMV) {
         update_cdf(fc->newmv_cdf[mode_ctx], 0, 2);
         return;
     }
 
     update_cdf(fc->newmv_cdf[mode_ctx], 1, 2);
     mode_ctx = (mode_context >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
-    if (mode == GLOBALMV) {
+    if (mode == SV1_GLOBALMV) {
         update_cdf(fc->zeromv_cdf[mode_ctx], 0, 2);
         return;
     }
@@ -757,7 +757,7 @@ static AOM_INLINE void update_inter_mode_stats(FRAME_CONTEXT* fc, PredictionMode
     update_cdf(fc->zeromv_cdf[mode_ctx], 1, 2);
     mode_ctx = (mode_context >> REFMV_OFFSET) & REFMV_CTX_MASK;
     assert(mode_ctx < REFMV_MODE_CONTEXTS);
-    update_cdf(fc->refmv_cdf[mode_ctx], mode != NEARESTMV, 2);
+    update_cdf(fc->refmv_cdf[mode_ctx], mode != SV1_NEARESTMV, 2);
 #endif
 }
 
@@ -770,7 +770,7 @@ static AOM_INLINE void update_palette_cdf(MacroBlockD* xd, const MbModeInfo* con
     const BlockSize bsize             = mbmi->bsize;
     const int       palette_bsize_ctx = svt_aom_get_palette_bsize_ctx(bsize);
 
-    if (mbmi->block_mi.mode == DC_PRED) {
+    if (mbmi->block_mi.mode == SV1_DC_PRED) {
         const int n                = blk_ptr->palette_size[0];
         const int palette_mode_ctx = svt_aom_get_palette_mode_ctx(xd);
 
@@ -804,13 +804,13 @@ static AOM_INLINE void sum_intra_stats(PictureControlSet* pcs, BlkStruct* blk_pt
     const BlockSize         bsize    = mbmi->bsize;
     const int               bwidth   = block_size_wide[bsize];
     const int               bheight  = block_size_high[bsize];
-    assert(bsize < BLOCK_SIZES_ALL);
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     assert(y_mode < 13);
 
     if (intraonly) {
-        update_cdf(get_y_mode_cdf(fc, xd), y_mode, INTRA_MODES);
+        update_cdf(get_y_mode_cdf(fc, xd), y_mode, SV1_INTRA_MODES);
     } else {
-        update_cdf(fc->y_mode_cdf[eb_size_group_lookup[bsize]], y_mode, INTRA_MODES);
+        update_cdf(fc->y_mode_cdf[eb_size_group_lookup[bsize]], y_mode, SV1_INTRA_MODES);
     }
     if (blk_ptr->block_mi.use_intrabc == 0 &&
         svt_aom_filter_intra_allowed(
@@ -822,7 +822,7 @@ static AOM_INLINE void sum_intra_stats(PictureControlSet* pcs, BlkStruct* blk_pt
         }
     }
     if (av1_is_directional_mode(y_mode) && av1_use_angle_delta(bsize)) {
-        update_cdf(fc->angle_delta_cdf[y_mode - V_PRED],
+        update_cdf(fc->angle_delta_cdf[y_mode - SV1_V_PRED],
                    blk_ptr->block_mi.angle_delta[PLANE_TYPE_Y] + MAX_ANGLE_DELTA,
                    2 * MAX_ANGLE_DELTA + 1);
     }
@@ -868,7 +868,7 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
     MacroBlockD*            xd      = blk_ptr->av1xd;
     const MbModeInfo* const mbmi    = xd->mi[0];
     const BlockSize         bsize   = mbmi->bsize;
-    assert(bsize < BLOCK_SIZES_ALL);
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     FRAME_CONTEXT* fc             = xd->tile_ctx;
     const int      seg_ref_active = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled &&
         pcs->ppcs->frm_hdr.segmentation_params.seg_id_pre_skip;
@@ -978,12 +978,12 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
                                               mbmi->block_mi.ref_frame[0],
                                               mbmi->block_mi.ref_frame[1],
                                               mbmi->block_mi.mode)
-                : SIMPLE_TRANSLATION;
+                : SV1_SIMPLE_TRANSLATION;
             if (mbmi->block_mi.ref_frame[1] != INTRA_FRAME) {
-                if (motion_allowed == WARPED_CAUSAL) {
-                    update_cdf(fc->motion_mode_cdf[bsize], blk_ptr->block_mi.motion_mode, MOTION_MODES);
-                } else if (motion_allowed == OBMC_CAUSAL) {
-                    update_cdf(fc->obmc_cdf[bsize], blk_ptr->block_mi.motion_mode == OBMC_CAUSAL, 2);
+                if (motion_allowed == SV1_WARPED_CAUSAL) {
+                    update_cdf(fc->motion_mode_cdf[bsize], blk_ptr->block_mi.motion_mode, SV1_MOTION_MODES);
+                } else if (motion_allowed == SV1_OBMC_CAUSAL) {
+                    update_cdf(fc->obmc_cdf[bsize], blk_ptr->block_mi.motion_mode == SV1_OBMC_CAUSAL, 2);
                 }
             }
 
@@ -1044,7 +1044,7 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
             }
         }
     }
-    if (inter_block && frm_hdr->interpolation_filter == SWITCHABLE && blk_ptr->block_mi.motion_mode != WARPED_CAUSAL &&
+    if (inter_block && frm_hdr->interpolation_filter == SWITCHABLE && blk_ptr->block_mi.motion_mode != SV1_WARPED_CAUSAL &&
         !svt_aom_is_nontrans_global_motion(&mbmi->block_mi, bsize, pcs->ppcs)) {
         update_filter_type_cdf(xd, mbmi, pcs->scs->seq_header.enable_dual_filter);
     }
@@ -1055,7 +1055,7 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
         if (has_second_ref(&mbmi->block_mi)) {
 #if CONFIG_OPTFLOW_REFINEMENT
             const int comp_mode_idx = opfl_get_comp_idx(mode);
-            update_cdf(fc->inter_compound_mode_cdf[mode_ctx], comp_mode_idx, INTER_COMPOUND_REF_TYPES);
+            update_cdf(fc->inter_compound_mode_cdf[mode_ctx], comp_mode_idx, SV1_INTER_COMPOUND_REF_TYPES);
 #else
             update_cdf(fc->inter_compound_mode_cdf[mode_ctx], INTER_COMPOUND_OFFSET(mode), INTER_COMPOUND_MODES);
 #endif
@@ -1063,7 +1063,7 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
             update_inter_mode_stats(fc, mode, mode_ctx);
         }
 
-        const int new_mv = mbmi->block_mi.mode == NEWMV || mbmi->block_mi.mode == NEW_NEWMV;
+        const int new_mv = mbmi->block_mi.mode == SV1_NEWMV || mbmi->block_mi.mode == SV1_NEW_NEWMV;
 #if CONFIG_NEW_INTER_MODES
         if (have_nearmv_in_inter_mode(mbmi->block_mi.mode) || svt_aom_have_newmv_in_inter_mode(mbmi->block_mi.mode)) {
             for (int idx = 0; idx < frm_hdr->max_drl_bits; ++idx) {
@@ -1111,18 +1111,18 @@ void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row
                     av1_update_mv_stats(&mbmi->block_mi.mv[ref], &ref_mv, &fc->nmvc, allow_hp);
                 }
 #if CONFIG_NEW_INTER_MODES
-            } else if (mbmi->block_mi.mode == NEAR_NEWMV || mbmi->block_mi.mode == NEW_NEARMV) {
-                const int ref    = mbmi->block_mi.mode == NEAR_NEWMV;
+            } else if (mbmi->block_mi.mode == SV1_NEAR_NEWMV || mbmi->block_mi.mode == SV1_NEW_NEARMV) {
+                const int ref    = mbmi->block_mi.mode == SV1_NEAR_NEWMV;
                 Mv        ref_mv = blk_ptr->predmv[ref];
                 Mv        mv     = blk_ptr->block_mi.mv[ref];
                 av1_update_mv_stats(&mv, &ref_mv, &fc->nmvc, allow_hp);
             }
 #else
-            } else if (mbmi->block_mi.mode == NEAREST_NEWMV || mbmi->block_mi.mode == NEAR_NEWMV) {
+            } else if (mbmi->block_mi.mode == SV1_NEAREST_NEWMV || mbmi->block_mi.mode == SV1_NEAR_NEWMV) {
                 Mv ref_mv = blk_ptr->predmv[1];
                 Mv mv     = blk_ptr->block_mi.mv[1];
                 av1_update_mv_stats(&mv, &ref_mv, &fc->nmvc, allow_hp);
-            } else if (mbmi->block_mi.mode == NEW_NEARESTMV || mbmi->block_mi.mode == NEW_NEARMV) {
+            } else if (mbmi->block_mi.mode == SV1_NEW_NEARESTMV || mbmi->block_mi.mode == SV1_NEW_NEARMV) {
                 Mv ref_mv = blk_ptr->predmv[0];
                 Mv mv     = blk_ptr->block_mi.mv[0];
                 av1_update_mv_stats(&mv, &ref_mv, &fc->nmvc, allow_hp);
@@ -1139,8 +1139,8 @@ void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionType parti
                                const uint16_t tile_idx, const uint32_t sb_index, const int mi_row, const int mi_col) {
     const Av1Common* const cm                = pcs->ppcs->av1_cm;
     FRAME_CONTEXT*         fc                = &pcs->ec_ctx_array[sb_index];
-    const int              is_partition_root = bsize >= BLOCK_8X8;
-    assert(bsize < BLOCK_SIZES_ALL);
+    const int              is_partition_root = bsize >= SV1_BLOCK_8X8;
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     assert(mi_size_wide_log2[bsize] == mi_size_high_log2[bsize]);
     if (mi_row >= cm->mi_rows || mi_col >= cm->mi_cols || !is_partition_root) {
         return;
@@ -1165,7 +1165,7 @@ void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionType parti
          (char)INVALID_NEIGHBOR_DATA)
         ? 0
         : ((PartitionContext*)partition_context_na->left_array)[partition_context_left_neighbor_index].left;
-    const int32_t bsl   = mi_size_wide_log2[bsize] - mi_size_wide_log2[BLOCK_8X8];
+    const int32_t bsl   = mi_size_wide_log2[bsize] - mi_size_wide_log2[SV1_BLOCK_8X8];
     const int32_t above = (above_ctx >> bsl) & 1, left = (left_ctx >> bsl) & 1;
     assert(bsl >= 0);
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -173,9 +173,9 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
         }
         quant_test_ = TEST_GET_PARAM(2);
-        if (tx_size_ == TX_32X32) {
+        if (tx_size_ == SV1_TX_32X32) {
             log_scale = 1;
-        } else if (tx_size_ == TX_64X64) {
+        } else if (tx_size_ == SV1_TX_64X64) {
             log_scale = 2;
         } else {
             log_scale = 0;
@@ -371,34 +371,34 @@ TEST_P(QuantizeBTest, input_random_all_q_all) {
 #if !CONFIG_EXTQUANT  // quant intrinsics now supported for hbd only
 INSTANTIATE_TEST_SUITE_P(
     LBD_SSE4_1, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
                        ::testing::Values(svt_aom_quantize_b_sse4_1)));
 
 INSTANTIATE_TEST_SUITE_P(
     LBD_AVX2, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
                        ::testing::Values(svt_aom_quantize_b_avx2)));
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 INSTANTIATE_TEST_SUITE_P(
     HBD_SSE4_1, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(svt_aom_highbd_quantize_b_sse4_1)));
 
 INSTANTIATE_TEST_SUITE_P(
     HBD_AVX2, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(svt_aom_highbd_quantize_b_avx2)));
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -408,17 +408,17 @@ INSTANTIATE_TEST_SUITE_P(
 #if !CONFIG_EXTQUANT  // neon intrinsics not updated
 INSTANTIATE_TEST_SUITE_P(
     LBD_NEON, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
                        ::testing::Values(svt_aom_quantize_b_neon)));
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 INSTANTIATE_TEST_SUITE_P(
     HBD_NEON, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(svt_aom_highbd_quantize_b_neon)));
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -510,11 +510,11 @@ class QuantizeBQmTest : public QuantizeBTest {
   private:
     TxSize av1_get_adjusted_tx_size(TxSize tx_size) {
         switch (tx_size) {
-        case TX_64X64:
-        case TX_64X32:
-        case TX_32X64: return TX_32X32;
-        case TX_64X16: return TX_32X16;
-        case TX_16X64: return TX_16X32;
+        case SV1_TX_64X64:
+        case SV1_TX_64X32:
+        case SV1_TX_32X64: return SV1_TX_32X32;
+        case SV1_TX_64X16: return SV1_TX_32X16;
+        case SV1_TX_16X64: return SV1_TX_16X32;
         default: return tx_size;
         }
     }
@@ -526,7 +526,7 @@ class QuantizeBQmTest : public QuantizeBTest {
         for (q = 0; q < NUM_QM_LEVELS; ++q) {
             for (c = 0; c < num_planes; ++c) {
                 current = 0;
-                for (t = 0; t < TX_SIZES_ALL; ++t) {
+                for (t = 0; t < SV1_TX_SIZES_ALL; ++t) {
                     const int32_t size = tx_size_2d[t];
                     const TxSize qm_tx_size =
                         av1_get_adjusted_tx_size(static_cast<TxSize>(t));
@@ -549,8 +549,8 @@ class QuantizeBQmTest : public QuantizeBTest {
         }
     }
 
-    const QmVal *iqmatrix_[NUM_QM_LEVELS][3][TX_SIZES_ALL];
-    const QmVal *qmatrix_[NUM_QM_LEVELS][3][TX_SIZES_ALL];
+    const QmVal *iqmatrix_[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
+    const QmVal *qmatrix_[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
     int qm_level_;
 };
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(QuantizeBQmTest);
@@ -641,17 +641,17 @@ TEST_P(QuantizeBQmTest, input_random_all_q_all) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     LBD_AVX2, QuantizeBQmTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
                        ::testing::Values(svt_av2_quantize_b_qm_avx2)));
 
 INSTANTIATE_TEST_SUITE_P(
     HBD_AVX2, QuantizeBQmTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(TX_16X16),
-                                         static_cast<int>(TX_32X32),
-                                         static_cast<int>(TX_64X64)),
+    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
+                                         static_cast<int>(SV1_TX_32X32),
+                                         static_cast<int>(SV1_TX_64X64)),
                        ::testing::Values(static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(svt_av2_highbd_quantize_b_qm_avx2)));
 #endif  // ARCH_X86_64

@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -1666,8 +1666,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             if (is_zero_mv) {
                 ctx->tot_cnt_zero_mv += blk_geom->bwidth * blk_geom->bheight;
             }
-            if (blk_geom->sq_size == pcs->scs->sb_size && blk_ptr->block_mi.mode != NEWMV &&
-                blk_ptr->block_mi.mode != NEW_NEWMV) {
+            if (blk_geom->sq_size == pcs->scs->sb_size && blk_ptr->block_mi.mode != SV1_NEWMV &&
+                blk_ptr->block_mi.mode != SV1_NEW_NEWMV) {
                 pcs->sb_64x64_mvp[sb_index] = 1;
             }
         }
@@ -1796,7 +1796,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         EbReferenceObject* obj_l0 = (EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
 
 #if CONFIG_TMVP_IMPROVEMENT
-        if (mbmi[0].block_mi.mode < INTRA_MODE_END) {
+        if (mbmi[0].block_mi.mode < SV1_INTRA_MODE_END) {
             av1_copy_frame_intra_mvs(pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
         } else {
             av1_copy_frame_mvs(pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
@@ -1877,7 +1877,7 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     }
 
     const BlockSize bsize = pc_tree->bsize;
-    assert(bsize < BLOCK_SIZES_ALL);
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     const int           hbs          = mi_size_wide[bsize] >> 1;
     const PartitionType partition    = pc_tree->partition;
     const int           quarter_step = mi_size_wide[bsize] >> 2;
@@ -1891,22 +1891,22 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     }
 
     switch (partition) {
-    case PARTITION_NONE:
+    case SV1_PARTITION_NONE:
         encode_b(pcs, ctx, pc_tree->block_data[PART_N][0], &ptree->blk_data[0], mi_row, mi_col);
         break;
-    case PARTITION_HORZ:
+    case SV1_PARTITION_HORZ:
         encode_b(pcs, ctx, pc_tree->block_data[PART_H][0], &ptree->blk_data[0], mi_row, mi_col);
         if (mi_row + hbs < pcs->ppcs->av1_cm->mi_rows) {
             encode_b(pcs, ctx, pc_tree->block_data[PART_H][1], &ptree->blk_data[1], mi_row + hbs, mi_col);
         }
         break;
-    case PARTITION_VERT:
+    case SV1_PARTITION_VERT:
         encode_b(pcs, ctx, pc_tree->block_data[PART_V][0], &ptree->blk_data[0], mi_row, mi_col);
         if (mi_col + hbs < pcs->ppcs->av1_cm->mi_cols) {
             encode_b(pcs, ctx, pc_tree->block_data[PART_V][1], &ptree->blk_data[1], mi_row, mi_col + hbs);
         }
         break;
-    case PARTITION_SPLIT:
+    case SV1_PARTITION_SPLIT:
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
             const int x_idx = (i & 1) * hbs;
             const int y_idx = (i >> 1) * hbs;
@@ -1917,27 +1917,27 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
                 scs, pcs, ctx, sb_ptr, pc_tree->split[i], ptree->sub_tree[i], mi_row + y_idx, mi_col + x_idx);
         }
         break;
-    case PARTITION_HORZ_A:
+    case SV1_PARTITION_HORZ_A:
         encode_b(pcs, ctx, pc_tree->block_data[PART_HA][0], &ptree->blk_data[0], mi_row, mi_col);
         encode_b(pcs, ctx, pc_tree->block_data[PART_HA][1], &ptree->blk_data[1], mi_row, mi_col + hbs);
         encode_b(pcs, ctx, pc_tree->block_data[PART_HA][2], &ptree->blk_data[2], mi_row + hbs, mi_col);
         break;
-    case PARTITION_HORZ_B:
+    case SV1_PARTITION_HORZ_B:
         encode_b(pcs, ctx, pc_tree->block_data[PART_HB][0], &ptree->blk_data[0], mi_row, mi_col);
         encode_b(pcs, ctx, pc_tree->block_data[PART_HB][1], &ptree->blk_data[1], mi_row + hbs, mi_col);
         encode_b(pcs, ctx, pc_tree->block_data[PART_HB][2], &ptree->blk_data[2], mi_row + hbs, mi_col + hbs);
         break;
-    case PARTITION_VERT_A:
+    case SV1_PARTITION_VERT_A:
         encode_b(pcs, ctx, pc_tree->block_data[PART_VA][0], &ptree->blk_data[0], mi_row, mi_col);
         encode_b(pcs, ctx, pc_tree->block_data[PART_VA][1], &ptree->blk_data[1], mi_row + hbs, mi_col);
         encode_b(pcs, ctx, pc_tree->block_data[PART_VA][2], &ptree->blk_data[2], mi_row, mi_col + hbs);
         break;
-    case PARTITION_VERT_B:
+    case SV1_PARTITION_VERT_B:
         encode_b(pcs, ctx, pc_tree->block_data[PART_VB][0], &ptree->blk_data[0], mi_row, mi_col);
         encode_b(pcs, ctx, pc_tree->block_data[PART_VB][1], &ptree->blk_data[1], mi_row, mi_col + hbs);
         encode_b(pcs, ctx, pc_tree->block_data[PART_VB][2], &ptree->blk_data[2], mi_row + hbs, mi_col + hbs);
         break;
-    case PARTITION_HORZ_4:
+    case SV1_PARTITION_HORZ_4:
         for (int i = 0; i < SUB_PARTITIONS_PART4; ++i) {
             int this_mi_row = mi_row + i * quarter_step;
             if (i > 0 && this_mi_row >= pcs->ppcs->av1_cm->mi_rows) {
@@ -1949,7 +1949,7 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
             encode_b(pcs, ctx, pc_tree->block_data[PART_H4][i], &ptree->blk_data[i], this_mi_row, mi_col);
         }
         break;
-    case PARTITION_VERT_4:
+    case SV1_PARTITION_VERT_4:
         for (int i = 0; i < SUB_PARTITIONS_PART4; ++i) {
             int this_mi_col = mi_col + i * quarter_step;
             if (i > 0 && this_mi_col >= pcs->ppcs->av1_cm->mi_cols) {

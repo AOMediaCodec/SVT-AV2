@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -194,7 +194,7 @@ static void av1_make_masked_scaled_inter_predictor(
                                            is_16bit);
 }
 
-static const uint8_t bsize_curvfit_model_cat_lookup[BLOCK_SIZES_ALL] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3,
+static const uint8_t bsize_curvfit_model_cat_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3,
                                                                         3, 3, 3, 3, 3, 0, 0, 1, 1, 2, 2};
 
 static int sse_norm_curvfit_model_cat_lookup(double sse_norm) {
@@ -731,7 +731,7 @@ static INLINE void foreach_overlappable_nb_above(uint8_t is16bit, const Av1Commo
     uint8_t      mi_step;
     for (int above_mi_col = mi_col; above_mi_col < end_col && nb_count < nb_max; above_mi_col += mi_step) {
         MbModeInfo** above_mi = prev_row_mi + above_mi_col;
-        mi_step               = AOMMIN(mi_size_wide[above_mi[0]->bsize], mi_size_wide[BLOCK_64X64]);
+        mi_step               = AOMMIN(mi_size_wide[above_mi[0]->bsize], mi_size_wide[SV1_BLOCK_64X64]);
         // If we're considering a block with width 4, it should be treated as
         // half of a pair of blocks with chroma information in the second. Move
         // above_mi_col back to the start of the pair if needed, set above_mbmi
@@ -764,7 +764,7 @@ static INLINE void foreach_overlappable_nb_left(uint8_t is16bit, const Av1Common
     uint8_t      mi_step;
     for (int left_mi_row = mi_row; left_mi_row < end_row && nb_count < nb_max; left_mi_row += mi_step) {
         MbModeInfo** left_mi = prev_col_mi + left_mi_row * xd->mi_stride;
-        mi_step              = AOMMIN(mi_size_high[left_mi[0]->bsize], mi_size_high[BLOCK_64X64]);
+        mi_step              = AOMMIN(mi_size_high[left_mi[0]->bsize], mi_size_high[SV1_BLOCK_64X64]);
         if (mi_step == 1) {
             left_mi_row &= ~1;
             left_mi = prev_col_mi + (left_mi_row + 1) * xd->mi_stride;
@@ -1169,7 +1169,7 @@ static INLINE void build_prediction_by_above_pred(uint8_t is16bit, MacroBlockD* 
 
         int bw = (above_mi_width * MI_SIZE) >> subsampling_x;
         int bh = clamp(
-            block_size_high[bsize] >> (subsampling_y + 1), 4, block_size_high[BLOCK_64X64] >> (subsampling_y + 1));
+            block_size_high[bsize] >> (subsampling_y + 1), 4, block_size_high[SV1_BLOCK_64X64] >> (subsampling_y + 1));
 
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
             continue;
@@ -1271,7 +1271,7 @@ static INLINE void build_prediction_by_left_pred(uint8_t is16bit, MacroBlockD* x
         int subsampling_y = j > 0 ? ctxt->ss_y : 0;
 
         int bw = clamp(
-            block_size_wide[bsize] >> (subsampling_x + 1), 4, block_size_wide[BLOCK_64X64] >> (subsampling_x + 1));
+            block_size_wide[bsize] >> (subsampling_x + 1), 4, block_size_wide[SV1_BLOCK_64X64] >> (subsampling_x + 1));
         int bh = (left_mi_height << MI_SIZE_LOG2) >> subsampling_y;
 
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
@@ -1449,7 +1449,7 @@ static INLINE void build_obmc_inter_pred_above(uint8_t is16bit, MacroBlockD* xd,
     struct obmc_inter_pred_ctxt* ctxt  = (struct obmc_inter_pred_ctxt*)fun_ctxt;
     const BlockSize              bsize = xd->bsize;
 
-    const int overlap     = AOMMIN(block_size_high[bsize], block_size_high[BLOCK_64X64]) >> 1;
+    const int overlap     = AOMMIN(block_size_high[bsize], block_size_high[SV1_BLOCK_64X64]) >> 1;
     int       start_plane = (ctxt->component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
     int       end_plane   = (ctxt->component_mask & PICTURE_BUFFER_DESC_CHROMA_MASK) ? 3 : 1;
     for (int plane = start_plane; plane < end_plane; ++plane) {
@@ -1490,7 +1490,7 @@ static INLINE void build_obmc_inter_pred_left(uint8_t is16bit, MacroBlockD* xd, 
     (void)left_mi;
     struct obmc_inter_pred_ctxt* ctxt        = (struct obmc_inter_pred_ctxt*)fun_ctxt;
     const BlockSize              bsize       = xd->bsize;
-    const int                    overlap     = AOMMIN(block_size_wide[bsize], block_size_wide[BLOCK_64X64]) >> 1;
+    const int                    overlap     = AOMMIN(block_size_wide[bsize], block_size_wide[SV1_BLOCK_64X64]) >> 1;
     int                          start_plane = (ctxt->component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
     int                          end_plane   = (ctxt->component_mask & PICTURE_BUFFER_DESC_CHROMA_MASK) ? 3 : 1;
     for (int plane = start_plane; plane < end_plane; ++plane) {
@@ -1777,7 +1777,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // handle above row
     if (xd->up_available) {
-        const int overlap                          = AOMMIN(block_size_high[bsize], block_size_high[BLOCK_64X64]) >> 1;
+        const int overlap                          = AOMMIN(block_size_high[bsize], block_size_high[SV1_BLOCK_64X64]) >> 1;
         struct calc_target_weighted_pred_ctxt ctxt = {mask_buf, wsrc_buf, above, above_stride, overlap};
 
         foreach_overlappable_nb_above(is16bit,
@@ -1796,7 +1796,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // handle left column
     if (xd->left_available) {
-        const int overlap                          = AOMMIN(block_size_wide[bsize], block_size_wide[BLOCK_64X64]) >> 1;
+        const int overlap                          = AOMMIN(block_size_wide[bsize], block_size_wide[SV1_BLOCK_64X64]) >> 1;
         struct calc_target_weighted_pred_ctxt ctxt = {mask_buf, wsrc_buf, left, left_stride, overlap};
 
         foreach_overlappable_nb_left(is16bit,
@@ -3033,7 +3033,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
                                      uint8_t ss_y, const BlockSize bsize, ConvolveParams* conv_params_cb,
                                      ConvolveParams* conv_params_cr, ScaleFactors* sf_identity, uint8_t* seg_mask,
                                      uint8_t bit_depth) {
-    assert(bsize < BLOCK_SIZES_ALL);
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     assert(pcs != NULL);
 
     uint8_t is16bit = bit_depth > EB_EIGHT_BIT;
@@ -3076,7 +3076,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
     const int32_t   b4_w        = block_size_wide[bsize] >> ss_x;
     const int32_t   b4_h        = block_size_high[bsize] >> ss_y;
     const BlockSize plane_bsize = svt_aom_scale_chroma_bsize(bsize, ss_x, ss_y);
-    assert(plane_bsize < BLOCK_SIZES_ALL);
+    assert(plane_bsize < SV1_BLOCK_SIZES_ALL);
     const int32_t b8_w = block_size_wide[plane_bsize] >> ss_x;
     const int32_t b8_h = block_size_high[plane_bsize] >> ss_y;
 
@@ -3284,7 +3284,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
         for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
             EbPictureBufferDesc* ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
             WarpedMotionParams*  wm_params = ref_itr ? wm_params_1 : wm_params_0;
-            bool                 is_wm     = block_mi->motion_mode == WARPED_CAUSAL ||
+            bool                 is_wm     = block_mi->motion_mode == SV1_WARPED_CAUSAL ||
                 is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : TRANSLATION);
             // for 4xN blocks, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec)
             assert(IMPLIES(is_wm, bwidth >= 8 && bheight >= 8));
@@ -3390,7 +3390,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
                 WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
                 // for block dimensions where chroma would be 4, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec),
                 // so use translation prediction for chroma
-                bool is_wm = (block_mi->motion_mode == WARPED_CAUSAL ||
+                bool is_wm = (block_mi->motion_mode == SV1_WARPED_CAUSAL ||
                               is_global_mv_block(
                                   block_mi->mode, bsize_uv, wm_params ? wm_params->wmtype : TRANSLATION)) &&
                     bwidth_uv >= 8 && bheight_uv >= 8;
@@ -3519,7 +3519,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
     }
 
 #if CONFIG_ENABLE_OBMC
-    if (block_mi->motion_mode == OBMC_CAUSAL) {
+    if (block_mi->motion_mode == SV1_OBMC_CAUSAL) {
         assert(is_compound == 0);
         assert(bwidth > 4 && bheight > 4);
         av1_inter_prediction_obmc(pcs,
@@ -3581,7 +3581,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
         // it to be a unipred candidate.
         BlockModeInfo block_mi      = cand->block_mi;
         block_mi.ref_frame[1]       = NONE_FRAME;
-        block_mi.mode               = cand->block_mi.mode == GLOBAL_GLOBALMV ? GLOBALMV : NEWMV;
+        block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
         block_mi.is_interintra_used = 0;
         block_mi.interp_filters     = 0;
         svt_aom_inter_prediction(scs,
@@ -3637,7 +3637,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
         block_mi.mv[0]              = block_mi.mv[1];
         block_mi.ref_frame[0]       = block_mi.ref_frame[1];
         block_mi.ref_frame[1]       = NONE_FRAME;
-        block_mi.mode               = cand->block_mi.mode == GLOBAL_GLOBALMV ? GLOBALMV : NEWMV;
+        block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
         block_mi.is_interintra_used = 0;
         block_mi.interp_filters     = 0;
         svt_aom_inter_prediction(scs,

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -173,7 +173,7 @@ class AV1FwdTxfm2dTest : public ::testing::TestWithParam<FwdTxfm2dParam> {
             uint8_t *out = i == 0 ? reinterpret_cast<uint8_t *>(output_test_)
                                   : reinterpret_cast<uint8_t *>(output_ref_);
 
-            if (tx_width == 64 && tx_height == 64) {  // tx_size == TX_64X64
+            if (tx_width == 64 && tx_height == 64) {  // tx_size == SV1_TX_64X64
                 // zero out top-right 32x32 area.
                 for (int row = 0; row < 32; ++row) {
                     memset(out + (row * 64 + 32) * e_size, 0, 32 * e_size);
@@ -187,12 +187,12 @@ class AV1FwdTxfm2dTest : public ::testing::TestWithParam<FwdTxfm2dParam> {
                            32 * e_size);
                 }
             } else if (tx_width == 32 &&
-                       tx_height == 64) {  // tx_size == TX_32X64
+                       tx_height == 64) {  // tx_size == SV1_TX_32X64
                 // zero out the bottom 32x32 area.
                 memset(out + 32 * 32 * e_size, 0, 32 * 32 * e_size);
                 // Note: no repacking needed here.
             } else if (tx_width == 64 &&
-                       tx_height == 32) {  // tx_size == TX_64X32
+                       tx_height == 32) {  // tx_size == SV1_TX_64X32
                 // zero out right 32x32 area.
                 for (int row = 0; row < 32; ++row) {
                     memset(out + (row * 64 + 32) * e_size, 0, 32 * e_size);
@@ -204,12 +204,12 @@ class AV1FwdTxfm2dTest : public ::testing::TestWithParam<FwdTxfm2dParam> {
                            32 * e_size);
                 }
             } else if (tx_width == 16 &&
-                       tx_height == 64) {  // tx_size == TX_16X64
+                       tx_height == 64) {  // tx_size == SV1_TX_16X64
                 // zero out the bottom 16x32 area.
                 memset(out + 16 * 32 * e_size, 0, 16 * 32 * e_size);
                 // Note: no repacking needed here.
             } else if (tx_width == 64 &&
-                       tx_height == 16) {  // tx_size == TX_64X16
+                       tx_height == 16) {  // tx_size == SV1_TX_64X16
                 // zero out right 32x16 area.
                 for (int row = 0; row < 16; ++row) {
                     memset(out + (row * 64 + 32) * e_size, 0, 32 * e_size);
@@ -241,7 +241,7 @@ TEST_P(AV1FwdTxfm2dTest, run_fwd_accuracy_check) {
     run_fwd_accuracy_check();
 }
 
-static double max_error_ls[TX_SIZES_ALL] = {
+static double max_error_ls[SV1_TX_SIZES_ALL] = {
     3,    // 4x4 transform
     5,    // 8x8 transform
     11,   // 16x16 transform
@@ -265,7 +265,7 @@ static double max_error_ls[TX_SIZES_ALL] = {
 
 static std::vector<FwdTxfm2dParam> gen_txfm_2d_params() {
     std::vector<FwdTxfm2dParam> param_vec;
-    for (int s = 0; s < TX_SIZES_ALL; ++s) {
+    for (int s = 0; s < SV1_TX_SIZES_ALL; ++s) {
         double max_error = max_error_ls[s];
         for (int t = 0; t < TX_TYPES; ++t) {
             const TxType txfm_type = static_cast<TxType>(t);

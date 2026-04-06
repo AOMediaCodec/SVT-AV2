@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  * Copyright (c) 2019, Alliance for Open Media. All rights reserved
  *
@@ -109,20 +109,20 @@ const FilterIntraMode PRED_MODE_TABLE[] = {FILTER_DC_PRED,
                                            FILTER_D157_PRED,
                                            FILTER_PAETH_PRED};
 
-const TxSize TX_SIZE_TABLE[] = {TX_4X4,
-                                TX_8X8,
-                                TX_16X16,
-                                TX_32X32,
-                                TX_4X8,
-                                TX_8X4,
-                                TX_8X16,
-                                TX_16X8,
-                                TX_16X32,
-                                TX_32X16,
-                                TX_4X16,
-                                TX_16X4,
-                                TX_8X32,
-                                TX_32X8};
+const TxSize TX_SIZE_TABLE[] = {SV1_TX_4X4,
+                                SV1_TX_8X8,
+                                SV1_TX_16X16,
+                                SV1_TX_32X32,
+                                SV1_TX_4X8,
+                                SV1_TX_8X4,
+                                SV1_TX_8X16,
+                                SV1_TX_16X8,
+                                SV1_TX_16X32,
+                                SV1_TX_32X16,
+                                SV1_TX_4X16,
+                                SV1_TX_16X4,
+                                SV1_TX_8X32,
+                                SV1_TX_32X8};
 
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(

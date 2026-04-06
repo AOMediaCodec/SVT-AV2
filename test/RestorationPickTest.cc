@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Intel Corporation
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -105,11 +105,11 @@ class av1_compute_stats_test
         const int block_size = TEST_GET_PARAM(0);
         int width;
         int height;
-        if (block_size < BLOCK_SIZES_ALL) {
+        if (block_size < SV1_BLOCK_SIZES_ALL) {
             width = block_size_wide[block_size];
             height = block_size_high[block_size];
         } else {
-            if (block_size == BLOCK_SIZES_ALL) {
+            if (block_size == SV1_BLOCK_SIZES_ALL) {
                 width = 308;
                 height = 308;
             } else {
@@ -266,8 +266,8 @@ TEST_P(av1_compute_stats_test, DISABLED_speed) {
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, av1_compute_stats_test,
-    ::testing::Combine(::testing::Range(BLOCK_4X4,
-                                        (BlockSize)(BLOCK_SIZES_ALL + 2)),
+    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4,
+                                        (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
                        ::testing::Values(svt_av2_compute_stats_sse4_1,
                                          svt_av2_compute_stats_avx2),
                        ::testing::Range(0, 6),
@@ -276,8 +276,8 @@ INSTANTIATE_TEST_SUITE_P(
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(
     AVX512, av1_compute_stats_test,
-    ::testing::Combine(::testing::Range(BLOCK_4X4,
-                                        (BlockSize)(BLOCK_SIZES_ALL + 2)),
+    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4,
+                                        (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
                        ::testing::Values(svt_av2_compute_stats_avx512),
                        ::testing::Range(0, 6),
                        ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN)));
@@ -288,8 +288,8 @@ INSTANTIATE_TEST_SUITE_P(
 #if ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, av1_compute_stats_test,
-    ::testing::Combine(::testing::Range(BLOCK_4X4,
-                                        (BlockSize)(BLOCK_SIZES_ALL + 2)),
+    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4,
+                                        (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
                        ::testing::Values(svt_av2_compute_stats_neon),
                        ::testing::Range(0, 6),
                        ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN)));
@@ -297,8 +297,8 @@ INSTANTIATE_TEST_SUITE_P(
 #if HAVE_SVE
 INSTANTIATE_TEST_SUITE_P(
     SVE, av1_compute_stats_test,
-    ::testing::Combine(::testing::Range(BLOCK_4X4,
-                                        (BlockSize)(BLOCK_SIZES_ALL + 2)),
+    ::testing::Combine(::testing::Range(SV1_BLOCK_4X4,
+                                        (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
                        ::testing::Values(svt_av2_compute_stats_sve),
                        ::testing::Range(0, 6),
                        ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN)));
@@ -394,11 +394,11 @@ class av1_compute_stats_test_hbd
         const int block_size = TEST_GET_PARAM(0);
         int width;
         int height;
-        if (block_size < BLOCK_SIZES_ALL) {
+        if (block_size < SV1_BLOCK_SIZES_ALL) {
             width = block_size_wide[block_size];
             height = block_size_high[block_size];
         } else {
-            if (block_size == BLOCK_SIZES_ALL) {
+            if (block_size == SV1_BLOCK_SIZES_ALL) {
                 width = 308;
                 height = 308;
             } else {
@@ -574,7 +574,7 @@ TEST_P(av1_compute_stats_test_hbd, DISABLED_speed) {
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, av1_compute_stats_test_hbd,
     ::testing::Combine(
-        ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
+        ::testing::Range(SV1_BLOCK_4X4, (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
         ::testing::Values(svt_av2_compute_stats_highbd_sse4_1),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
@@ -583,7 +583,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     AVX2, av1_compute_stats_test_hbd,
     ::testing::Combine(
-        ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
+        ::testing::Range(SV1_BLOCK_4X4, (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
         ::testing::Values(svt_av2_compute_stats_highbd_avx2),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
@@ -593,7 +593,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     AVX512, av1_compute_stats_test_hbd,
     ::testing::Combine(
-        ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
+        ::testing::Range(SV1_BLOCK_4X4, (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
         ::testing::Values(svt_av2_compute_stats_highbd_avx512),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
@@ -607,7 +607,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     NEON, av1_compute_stats_test_hbd,
     ::testing::Combine(
-        ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
+        ::testing::Range(SV1_BLOCK_4X4, (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
         ::testing::Values(svt_av2_compute_stats_highbd_neon),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),
@@ -617,7 +617,7 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     SVE, av1_compute_stats_test_hbd,
     ::testing::Combine(
-        ::testing::Range(BLOCK_4X4, (BlockSize)(BLOCK_SIZES_ALL + 2)),
+        ::testing::Range(SV1_BLOCK_4X4, (BlockSize)(SV1_BLOCK_SIZES_ALL + 2)),
         ::testing::Values(svt_av2_compute_stats_highbd_sve),
         ::testing::Range(0, 8),
         ::testing::Values(WIENER_WIN_CHROMA, WIENER_WIN),

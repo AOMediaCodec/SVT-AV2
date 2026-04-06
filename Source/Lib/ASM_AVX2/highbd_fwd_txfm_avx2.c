@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -858,9 +858,9 @@ static void fadst8x8_avx2(const __m256i* in, __m256i* out, int8_t bit, const int
 
 void svt_av2_fwd_txfm2d_8x8_avx2(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8], out[8];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_8X8];
-    const int32_t txw_idx = get_txw_idx(TX_8X8);
-    const int32_t txh_idx = get_txh_idx(TX_8X8);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_8X8];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_8X8);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_8X8);
 
     switch (tx_type) {
     case DCT_DCT:
@@ -2698,9 +2698,9 @@ static void fadst16x16_avx2(const __m256i* in, __m256i* out, int8_t bit, const i
 
 void svt_av2_fwd_txfm2d_16x16_avx2(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[32], out[32];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_16X16];
-    const int32_t txw_idx = get_txw_idx(TX_16X16);
-    const int32_t txh_idx = get_txh_idx(TX_16X16);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_16X16];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_16X16);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_16X16);
     const int32_t col_num = 2;
     switch (tx_type) {
     case IDTX:
@@ -3859,7 +3859,7 @@ static INLINE void load_buffer_32x16_N2_avx2(const int16_t* input, __m256i* outp
 
 static INLINE void fwd_txfm2d_32x32_avx2(const int16_t* input, int32_t* output, const int32_t stride,
                                          const Txfm2dFlipCfg* cfg, int32_t* txfm_buf) {
-    assert(cfg->tx_size < TX_SIZES);
+    assert(cfg->tx_size < SV1_TX_SIZES);
     const int32_t      txfm_size       = tx_size_wide[cfg->tx_size];
     const int8_t*      shift           = cfg->shift;
     const int8_t*      stage_range_col = cfg->stage_range_col;
@@ -3888,7 +3888,7 @@ static INLINE void fwd_txfm2d_32x32_avx2(const int16_t* input, int32_t* output, 
 void svt_av2_fwd_txfm2d_32x32_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     DECLARE_ALIGNED(32, int32_t, txfm_buf[1024]);
     Txfm2dFlipCfg cfg;
-    svt_aom_transform_config(tx_type, TX_32X32, &cfg);
+    svt_aom_transform_config(tx_type, SV1_TX_32X32, &cfg);
     (void)bd;
     fwd_txfm2d_32x32_avx2(input, output, stride, &cfg, txfm_buf);
 }
@@ -3935,9 +3935,9 @@ void svt_av2_fwd_txfm2d_64x64_avx2(int16_t* input, int32_t* output, uint32_t str
     (void)bd;
     __m256i       in[512];
     __m256i*      out     = (__m256i*)output;
-    const int32_t txw_idx = tx_size_wide_log2[TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx = tx_size_high_log2[TX_64X64] - tx_size_high_log2[0];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_64X64];
+    const int32_t txw_idx = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
+    const int32_t txh_idx = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_64X64];
 
     switch (tx_type) {
     case IDTX:
@@ -4092,11 +4092,11 @@ void svt_av2_fwd_txfm2d_32x64_avx2(int16_t* input, int32_t* output, uint32_t str
     (void)tx_type;
     __m256i       in[256];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_32X64];
-    const int32_t txw_idx       = get_txw_idx(TX_32X64);
-    const int32_t txh_idx       = get_txh_idx(TX_32X64);
-    const int32_t txfm_size_col = tx_size_wide[TX_32X64];
-    const int32_t txfm_size_row = tx_size_high[TX_32X64];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_32X64];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_32X64);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_32X64);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X64];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X64];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t num_row       = txfm_size_row >> 3;
@@ -4122,11 +4122,11 @@ void svt_av2_fwd_txfm2d_64x32_avx2(int16_t* input, int32_t* output, uint32_t str
     (void)tx_type;
     __m256i       in[256];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_64X32];
-    const int32_t txw_idx       = get_txw_idx(TX_64X32);
-    const int32_t txh_idx       = get_txh_idx(TX_64X32);
-    const int32_t txfm_size_col = tx_size_wide[TX_64X32];
-    const int32_t txfm_size_row = tx_size_high[TX_64X32];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_64X32];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_64X32);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_64X32);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_64X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_64X32];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t num_row       = txfm_size_row >> 3;
@@ -4155,11 +4155,11 @@ void svt_av2_fwd_txfm2d_64x32_avx2(int16_t* input, int32_t* output, uint32_t str
 void svt_av2_fwd_txfm2d_16x64_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[128];
     __m256i*      outcoeff256   = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_16X64];
-    const int32_t txw_idx       = get_txw_idx(TX_16X64);
-    const int32_t txh_idx       = get_txh_idx(TX_16X64);
-    const int32_t txfm_size_col = tx_size_wide[TX_16X64];
-    const int32_t txfm_size_row = tx_size_high[TX_16X64];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_16X64];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_16X64);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_16X64);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X64];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X64];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t       ud_flip, lr_flip;
@@ -4188,11 +4188,11 @@ void svt_av2_fwd_txfm2d_16x64_avx2(int16_t* input, int32_t* output, uint32_t str
 void svt_av2_fwd_txfm2d_64x16_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[128];
     __m256i*      outcoeff256   = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_64X16];
-    const int32_t txw_idx       = get_txw_idx(TX_64X16);
-    const int32_t txh_idx       = get_txh_idx(TX_64X16);
-    const int32_t txfm_size_col = tx_size_wide[TX_64X16];
-    const int32_t txfm_size_row = tx_size_high[TX_64X16];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_64X16];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_64X16);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_64X16);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_64X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_64X16];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t       ud_flip, lr_flip;
@@ -4356,15 +4356,15 @@ static const FwdTransform1dAvx2 row_fwdtxfm_8x16_arr[TX_TYPES] = {
 void svt_av2_fwd_txfm2d_16x32_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i                  in[64];
     __m256i*                 outcoef256    = (__m256i*)output;
-    const int8_t*            shift         = fwd_txfm_shift_ls[TX_16X32];
-    const int32_t            txw_idx       = get_txw_idx(TX_16X32);
-    const int32_t            txh_idx       = get_txh_idx(TX_16X32);
+    const int8_t*            shift         = fwd_txfm_shift_ls[SV1_TX_16X32];
+    const int32_t            txw_idx       = get_txw_idx(SV1_TX_16X32);
+    const int32_t            txh_idx       = get_txh_idx(SV1_TX_16X32);
     const FwdTransform1dAvx2 col_txfm      = col_fwdtxfm_8x32_arr[tx_type];
     const FwdTransform1dAvx2 row_txfm      = row_fwdtxfm_8x32_arr[tx_type];
     int8_t                   bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t                   bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t            txfm_size_col = tx_size_wide[TX_16X32];
-    const int32_t            txfm_size_row = tx_size_high[TX_16X32];
+    const int32_t            txfm_size_col = tx_size_wide[SV1_TX_16X32];
+    const int32_t            txfm_size_row = tx_size_high[SV1_TX_16X32];
     const int32_t            num_row       = txfm_size_row >> 3;
     const int32_t            num_col       = txfm_size_col >> 3;
 
@@ -4390,15 +4390,15 @@ void svt_av2_fwd_txfm2d_16x32_avx2(int16_t* input, int32_t* output, uint32_t str
 void svt_av2_fwd_txfm2d_32x16_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i                  in[64];
     __m256i*                 outcoef256    = (__m256i*)output;
-    const int8_t*            shift         = fwd_txfm_shift_ls[TX_32X16];
-    const int32_t            txw_idx       = get_txw_idx(TX_32X16);
-    const int32_t            txh_idx       = get_txh_idx(TX_32X16);
+    const int8_t*            shift         = fwd_txfm_shift_ls[SV1_TX_32X16];
+    const int32_t            txw_idx       = get_txw_idx(SV1_TX_32X16);
+    const int32_t            txh_idx       = get_txh_idx(SV1_TX_32X16);
     const FwdTransform1dAvx2 col_txfm      = row_fwdtxfm_8x32_arr[tx_type];
     const FwdTransform1dAvx2 row_txfm      = col_fwdtxfm_8x32_arr[tx_type];
     int8_t                   bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t                   bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t            txfm_size_col = tx_size_wide[TX_32X16];
-    const int32_t            txfm_size_row = tx_size_high[TX_32X16];
+    const int32_t            txfm_size_col = tx_size_wide[SV1_TX_32X16];
+    const int32_t            txfm_size_row = tx_size_high[SV1_TX_32X16];
     const int32_t            num_row       = txfm_size_row >> 3;
     const int32_t            num_col       = txfm_size_col >> 3;
 
@@ -4422,16 +4422,16 @@ void svt_av2_fwd_txfm2d_32x16_avx2(int16_t* input, int32_t* output, uint32_t str
 void svt_av2_fwd_txfm2d_8x32_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i                  in[32];
     __m256i*                 outcoef256 = (__m256i*)output;
-    const int8_t*            shift      = fwd_txfm_shift_ls[TX_8X32];
-    const int32_t            txw_idx    = get_txw_idx(TX_8X32);
-    const int32_t            txh_idx    = get_txh_idx(TX_8X32);
+    const int8_t*            shift      = fwd_txfm_shift_ls[SV1_TX_8X32];
+    const int32_t            txw_idx    = get_txw_idx(SV1_TX_8X32);
+    const int32_t            txh_idx    = get_txh_idx(SV1_TX_8X32);
     const FwdTransform1dAvx2 col_txfm   = col_fwdtxfm_8x32_arr[tx_type];
     const FwdTransform1dAvx2 row_txfm   = row_fwdtxfm_32x8_arr[tx_type];
     int8_t                   bitcol     = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t                   bitrow     = fwd_cos_bit_row[txw_idx][txh_idx];
 
-    const int32_t txfm_size_col = tx_size_wide[TX_8X32];
-    const int32_t txfm_size_row = tx_size_high[TX_8X32];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_8X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_8X32];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -4455,16 +4455,16 @@ void svt_av2_fwd_txfm2d_8x32_avx2(int16_t* input, int32_t* output, uint32_t stri
 void svt_av2_fwd_txfm2d_32x8_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i                  in[32];
     __m256i*                 outcoef256 = (__m256i*)output;
-    const int8_t*            shift      = fwd_txfm_shift_ls[TX_32X8];
-    const int32_t            txw_idx    = get_txw_idx(TX_32X8);
-    const int32_t            txh_idx    = get_txh_idx(TX_32X8);
+    const int8_t*            shift      = fwd_txfm_shift_ls[SV1_TX_32X8];
+    const int32_t            txw_idx    = get_txw_idx(SV1_TX_32X8);
+    const int32_t            txh_idx    = get_txh_idx(SV1_TX_32X8);
     const FwdTransform1dAvx2 col_txfm   = row_fwdtxfm_32x8_arr[tx_type];
     const FwdTransform1dAvx2 row_txfm   = col_fwdtxfm_8x32_arr[tx_type];
     int8_t                   bitcol     = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t                   bitrow     = fwd_cos_bit_row[txw_idx][txh_idx];
 
-    const int32_t txfm_size_col = tx_size_wide[TX_32X8];
-    const int32_t txfm_size_row = tx_size_high[TX_32X8];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X8];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X8];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -4486,17 +4486,17 @@ void svt_av2_fwd_txfm2d_32x8_avx2(int16_t* input, int32_t* output, uint32_t stri
 /* call this function for all 16 transform types */
 void svt_av2_fwd_txfm2d_8x16_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i                  in[16], out[16];
-    const int8_t*            shift    = fwd_txfm_shift_ls[TX_8X16];
-    const int32_t            txw_idx  = get_txw_idx(TX_8X16);
-    const int32_t            txh_idx  = get_txh_idx(TX_8X16);
+    const int8_t*            shift    = fwd_txfm_shift_ls[SV1_TX_8X16];
+    const int32_t            txw_idx  = get_txw_idx(SV1_TX_8X16);
+    const int32_t            txh_idx  = get_txh_idx(SV1_TX_8X16);
     const FwdTransform1dAvx2 col_txfm = col_fwdtxfm_8x16_arr[tx_type];
     const FwdTransform1dAvx2 row_txfm = row_fwdtxfm_8x8_arr[tx_type];
     int8_t                   bitcol   = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t                   bitrow   = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t                  ud_flip, lr_flip;
     get_flip_cfg(tx_type, &ud_flip, &lr_flip);
-    const int32_t txfm_size_col = tx_size_wide[TX_8X16];
-    const int32_t txfm_size_row = tx_size_high[TX_8X16];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_8X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_8X16];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -4520,17 +4520,17 @@ void svt_av2_fwd_txfm2d_8x16_avx2(int16_t* input, int32_t* output, uint32_t stri
 /* call this function for all 16 transform types */
 void svt_av2_fwd_txfm2d_16x8_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i                  in[16], out[16];
-    const int8_t*            shift    = fwd_txfm_shift_ls[TX_16X8];
-    const int32_t            txw_idx  = get_txw_idx(TX_16X8);
-    const int32_t            txh_idx  = get_txh_idx(TX_16X8);
+    const int8_t*            shift    = fwd_txfm_shift_ls[SV1_TX_16X8];
+    const int32_t            txw_idx  = get_txw_idx(SV1_TX_16X8);
+    const int32_t            txh_idx  = get_txh_idx(SV1_TX_16X8);
     const FwdTransform1dAvx2 col_txfm = col_fwdtxfm_8x8_arr[tx_type];
     const FwdTransform1dAvx2 row_txfm = row_fwdtxfm_8x16_arr[tx_type];
     int8_t                   bitcol   = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t                   bitrow   = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t                  ud_flip, lr_flip;
     get_flip_cfg(tx_type, &ud_flip, &lr_flip);
-    const int32_t txfm_size_col = tx_size_wide[TX_16X8];
-    const int32_t txfm_size_row = tx_size_high[TX_16X8];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X8];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X8];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
     assert(num_col > 0);
@@ -4564,9 +4564,9 @@ void svt_av2_fwd_txfm2d_4x8_avx2(int16_t* input, int32_t* output, uint32_t strid
     __m256i in[4];
     __m256i outcoeff256[4];
 
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_4X8];
-    const int32_t txw_idx = get_txw_idx(TX_4X8);
-    const int32_t txh_idx = get_txh_idx(TX_4X8);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_4X8];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_4X8);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_4X8);
     int32_t       bitcol  = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow  = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -4724,9 +4724,9 @@ void svt_av2_fwd_txfm2d_4x8_avx2(int16_t* input, int32_t* output, uint32_t strid
 void svt_av2_fwd_txfm2d_8x4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[4];
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_8X4];
-    const int32_t txw_idx     = get_txw_idx(TX_8X4);
-    const int32_t txh_idx     = get_txh_idx(TX_8X4);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_8X4];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_8X4);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_8X4);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -4868,9 +4868,9 @@ void svt_av2_fwd_txfm2d_8x4_avx2(int16_t* input, int32_t* output, uint32_t strid
 void svt_av2_fwd_txfm2d_4x16_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8];
     __m256i       outcoeff256[8];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_4X16];
-    const int32_t txw_idx = get_txw_idx(TX_4X16);
-    const int32_t txh_idx = get_txh_idx(TX_4X16);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_4X16];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_4X16);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_4X16);
     int32_t       bitcol  = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow  = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -5044,9 +5044,9 @@ void svt_av2_fwd_txfm2d_4x16_avx2(int16_t* input, int32_t* output, uint32_t stri
 void svt_av2_fwd_txfm2d_16x4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8];
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_16X4];
-    const int32_t txw_idx     = get_txw_idx(TX_16X4);
-    const int32_t txh_idx     = get_txh_idx(TX_16X4);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_16X4];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_16X4);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_16X4);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -8399,9 +8399,9 @@ static AOM_FORCE_INLINE void write_buffer_16x8_N2_avx2(const __m256i* res, __m25
 
 void svt_av2_fwd_txfm2d_8x8_N2_avx2(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8], out[8];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_8X8];
-    const int32_t txw_idx = get_txw_idx(TX_8X8);
-    const int32_t txh_idx = get_txh_idx(TX_8X8);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_8X8];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_8X8);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_8X8);
 
     switch (tx_type) {
     case DCT_DCT:
@@ -8548,9 +8548,9 @@ void svt_av2_fwd_txfm2d_8x8_N2_avx2(int16_t* input, int32_t* coeff, uint32_t str
 
 void svt_av2_fwd_txfm2d_16x16_N2_avx2(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[32], out[32];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_16X16];
-    const int32_t txw_idx = get_txw_idx(TX_16X16);
-    const int32_t txh_idx = get_txh_idx(TX_16X16);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_16X16];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_16X16);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_16X16);
     const int32_t col_num = 2;
     switch (tx_type) {
     case IDTX:
@@ -8711,9 +8711,9 @@ void svt_av2_fwd_txfm2d_64x64_N2_avx2(int16_t* input, int32_t* output, uint32_t 
     (void)bd;
     __m256i       in[512];
     __m256i*      out     = (__m256i*)output;
-    const int32_t txw_idx = tx_size_wide_log2[TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx = tx_size_high_log2[TX_64X64] - tx_size_high_log2[0];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_64X64];
+    const int32_t txw_idx = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
+    const int32_t txh_idx = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_64X64];
 
     switch (tx_type) {
     case IDTX:
@@ -8743,9 +8743,9 @@ void svt_av2_fwd_txfm2d_64x64_N2_avx2(int16_t* input, int32_t* output, uint32_t 
 }
 
 void svt_av2_fwd_txfm2d_32x32_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
-    const int8_t* shift           = fwd_txfm_shift_ls[TX_32X32];
-    const int32_t txw_idx         = tx_size_wide_log2[TX_32X32] - tx_size_wide_log2[0];
-    const int32_t txh_idx         = tx_size_high_log2[TX_32X32] - tx_size_high_log2[0];
+    const int8_t* shift           = fwd_txfm_shift_ls[SV1_TX_32X32];
+    const int32_t txw_idx         = tx_size_wide_log2[SV1_TX_32X32] - tx_size_wide_log2[0];
+    const int32_t txh_idx         = tx_size_high_log2[SV1_TX_32X32] - tx_size_high_log2[0];
     const int8_t  cos_bit_col     = fwd_cos_bit_col[txw_idx][txh_idx];
     const int8_t  cos_bit_row     = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t txfm2d_size_256 = 32 * 32 / 8;
@@ -8804,13 +8804,13 @@ void svt_av2_fwd_txfm2d_32x32_N2_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_16x32_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[64];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_16X32];
-    const int32_t txw_idx       = get_txw_idx(TX_16X32);
-    const int32_t txh_idx       = get_txh_idx(TX_16X32);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_16X32];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_16X32);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_16X32);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_16X32];
-    const int32_t txfm_size_row = tx_size_high[TX_16X32];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X32];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -8848,13 +8848,13 @@ void svt_av2_fwd_txfm2d_16x32_N2_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_32x16_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[64];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_32X16];
-    const int32_t txw_idx       = get_txw_idx(TX_32X16);
-    const int32_t txh_idx       = get_txh_idx(TX_32X16);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_32X16];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_32X16);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_32X16);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_32X16];
-    const int32_t txfm_size_row = tx_size_high[TX_32X16];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X16];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -8889,14 +8889,14 @@ void svt_av2_fwd_txfm2d_32x16_N2_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_8x32_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[32];
     __m256i*      outcoef256 = (__m256i*)output;
-    const int8_t* shift      = fwd_txfm_shift_ls[TX_8X32];
-    const int32_t txw_idx    = get_txw_idx(TX_8X32);
-    const int32_t txh_idx    = get_txh_idx(TX_8X32);
+    const int8_t* shift      = fwd_txfm_shift_ls[SV1_TX_8X32];
+    const int32_t txw_idx    = get_txw_idx(SV1_TX_8X32);
+    const int32_t txh_idx    = get_txh_idx(SV1_TX_8X32);
     int8_t        bitcol     = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow     = fwd_cos_bit_row[txw_idx][txh_idx];
 
-    const int32_t txfm_size_col = tx_size_wide[TX_8X32];
-    const int32_t txfm_size_row = tx_size_high[TX_8X32];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_8X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_8X32];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -8932,14 +8932,14 @@ void svt_av2_fwd_txfm2d_8x32_N2_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_32x8_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[32];
     __m256i*      outcoef256 = (__m256i*)output;
-    const int8_t* shift      = fwd_txfm_shift_ls[TX_32X8];
-    const int32_t txw_idx    = get_txw_idx(TX_32X8);
-    const int32_t txh_idx    = get_txh_idx(TX_32X8);
+    const int8_t* shift      = fwd_txfm_shift_ls[SV1_TX_32X8];
+    const int32_t txw_idx    = get_txw_idx(SV1_TX_32X8);
+    const int32_t txh_idx    = get_txh_idx(SV1_TX_32X8);
     int8_t        bitcol     = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow     = fwd_cos_bit_row[txw_idx][txh_idx];
 
-    const int32_t txfm_size_col = tx_size_wide[TX_32X8];
-    const int32_t txfm_size_row = tx_size_high[TX_32X8];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X8];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X8];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -8976,13 +8976,13 @@ void svt_av2_fwd_txfm2d_32x8_N2_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_8x16_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[16], out[16];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_8X16];
-    const int32_t txw_idx       = get_txw_idx(TX_8X16);
-    const int32_t txh_idx       = get_txh_idx(TX_8X16);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_8X16];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_8X16);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_8X16);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_8X16];
-    const int32_t txfm_size_row = tx_size_high[TX_8X16];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_8X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_8X16];
     const int32_t num_col       = txfm_size_col >> 3;
 
     switch (tx_type) {
@@ -9157,13 +9157,13 @@ void svt_av2_fwd_txfm2d_8x16_N2_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_16x8_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[16], out[16] = {_mm256_setzero_si256()};
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_16X8];
-    const int32_t txw_idx       = get_txw_idx(TX_16X8);
-    const int32_t txh_idx       = get_txh_idx(TX_16X8);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_16X8];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_16X8);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_16X8);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_16X8];
-    const int32_t txfm_size_row = tx_size_high[TX_16X8];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X8];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X8];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
     assert(num_col > 0);
@@ -9384,9 +9384,9 @@ void svt_av2_fwd_txfm2d_4x8_N2_avx2(int16_t* input, int32_t* output, uint32_t st
     __m256i in[4];
     __m256i outcoeff256[4];
 
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_4X8];
-    const int32_t txw_idx = get_txw_idx(TX_4X8);
-    const int32_t txh_idx = get_txh_idx(TX_4X8);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_4X8];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_4X8);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_4X8);
     int32_t       bitcol  = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow  = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -9540,9 +9540,9 @@ void svt_av2_fwd_txfm2d_4x8_N2_avx2(int16_t* input, int32_t* output, uint32_t st
 void svt_av2_fwd_txfm2d_8x4_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[4]       = {_mm256_setzero_si256()};
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_8X4];
-    const int32_t txw_idx     = get_txw_idx(TX_8X4);
-    const int32_t txh_idx     = get_txh_idx(TX_8X4);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_8X4];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_8X4);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_8X4);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -9684,9 +9684,9 @@ void svt_av2_fwd_txfm2d_8x4_N2_avx2(int16_t* input, int32_t* output, uint32_t st
 void svt_av2_fwd_txfm2d_4x16_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8];
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_4X16];
-    const int32_t txw_idx     = get_txw_idx(TX_4X16);
-    const int32_t txh_idx     = get_txh_idx(TX_4X16);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_4X16];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_4X16);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_4X16);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -9824,9 +9824,9 @@ void svt_av2_fwd_txfm2d_4x16_N2_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_16x4_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8];
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_16X4];
-    const int32_t txw_idx     = get_txw_idx(TX_16X4);
-    const int32_t txh_idx     = get_txh_idx(TX_16X4);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_16X4];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_16X4);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_16X4);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -9965,11 +9965,11 @@ void svt_av2_fwd_txfm2d_32x64_N2_avx2(int16_t* input, int32_t* output, uint32_t 
     (void)tx_type;
     __m256i       in[256];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_32X64];
-    const int32_t txw_idx       = get_txw_idx(TX_32X64);
-    const int32_t txh_idx       = get_txh_idx(TX_32X64);
-    const int32_t txfm_size_col = tx_size_wide[TX_32X64];
-    const int32_t txfm_size_row = tx_size_high[TX_32X64];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_32X64];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_32X64);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_32X64);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X64];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X64];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t num_row       = txfm_size_row >> 3;
@@ -9996,11 +9996,11 @@ void svt_av2_fwd_txfm2d_64x32_N2_avx2(int16_t* input, int32_t* output, uint32_t 
     (void)tx_type;
     __m256i       in[256];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_64X32];
-    const int32_t txw_idx       = get_txw_idx(TX_64X32);
-    const int32_t txh_idx       = get_txh_idx(TX_64X32);
-    const int32_t txfm_size_col = tx_size_wide[TX_64X32];
-    const int32_t txfm_size_row = tx_size_high[TX_64X32];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_64X32];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_64X32);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_64X32);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_64X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_64X32];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t num_row       = txfm_size_row >> 3;
@@ -10030,11 +10030,11 @@ void svt_av2_fwd_txfm2d_64x32_N2_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_16x64_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[128];
     __m256i*      outcoeff256   = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_16X64];
-    const int32_t txw_idx       = get_txw_idx(TX_16X64);
-    const int32_t txh_idx       = get_txh_idx(TX_16X64);
-    const int32_t txfm_size_col = tx_size_wide[TX_16X64];
-    const int32_t txfm_size_row = tx_size_high[TX_16X64];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_16X64];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_16X64);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_16X64);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X64];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X64];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t       ud_flip, lr_flip;
@@ -10062,11 +10062,11 @@ void svt_av2_fwd_txfm2d_16x64_N2_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_64x16_N2_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[128];
     __m256i*      outcoeff256   = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_64X16];
-    const int32_t txw_idx       = get_txw_idx(TX_64X16);
-    const int32_t txh_idx       = get_txh_idx(TX_64X16);
-    const int32_t txfm_size_col = tx_size_wide[TX_64X16];
-    const int32_t txfm_size_row = tx_size_high[TX_64X16];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_64X16];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_64X16);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_64X16);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_64X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_64X16];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t       ud_flip, lr_flip;
@@ -12662,9 +12662,9 @@ static AOM_FORCE_INLINE void col_txfm_8x4_N4_rounding(__m256i* in, int32_t shift
 
 void svt_av2_fwd_txfm2d_8x8_N4_avx2(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8], out[8] = {_mm256_setzero_si256()};
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_8X8];
-    const int32_t txw_idx = get_txw_idx(TX_8X8);
-    const int32_t txh_idx = get_txh_idx(TX_8X8);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_8X8];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_8X8);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_8X8);
 
     switch (tx_type) {
     case DCT_DCT:
@@ -12815,9 +12815,9 @@ void svt_av2_fwd_txfm2d_8x8_N4_avx2(int16_t* input, int32_t* coeff, uint32_t str
 
 void svt_av2_fwd_txfm2d_16x16_N4_avx2(int16_t* input, int32_t* coeff, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[32] = {_mm256_setzero_si256()}, out[32] = {_mm256_setzero_si256()};
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_16X16];
-    const int32_t txw_idx = get_txw_idx(TX_16X16);
-    const int32_t txh_idx = get_txh_idx(TX_16X16);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_16X16];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_16X16);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_16X16);
     const int32_t col_num = 2;
     switch (tx_type) {
     case IDTX:
@@ -12978,9 +12978,9 @@ void svt_av2_fwd_txfm2d_64x64_N4_avx2(int16_t* input, int32_t* output, uint32_t 
     (void)bd;
     __m256i       in[512];
     __m256i*      out     = (__m256i*)output;
-    const int32_t txw_idx = tx_size_wide_log2[TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx = tx_size_high_log2[TX_64X64] - tx_size_high_log2[0];
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_64X64];
+    const int32_t txw_idx = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
+    const int32_t txh_idx = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_64X64];
 
     switch (tx_type) {
     case IDTX:
@@ -13012,9 +13012,9 @@ void svt_av2_fwd_txfm2d_64x64_N4_avx2(int16_t* input, int32_t* output, uint32_t 
 }
 
 void svt_av2_fwd_txfm2d_32x32_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
-    const int8_t* shift           = fwd_txfm_shift_ls[TX_32X32];
-    const int32_t txw_idx         = tx_size_wide_log2[TX_32X32] - tx_size_wide_log2[0];
-    const int32_t txh_idx         = tx_size_high_log2[TX_32X32] - tx_size_high_log2[0];
+    const int8_t* shift           = fwd_txfm_shift_ls[SV1_TX_32X32];
+    const int32_t txw_idx         = tx_size_wide_log2[SV1_TX_32X32] - tx_size_wide_log2[0];
+    const int32_t txh_idx         = tx_size_high_log2[SV1_TX_32X32] - tx_size_high_log2[0];
     const int8_t  cos_bit_col     = fwd_cos_bit_col[txw_idx][txh_idx];
     const int8_t  cos_bit_row     = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t txfm2d_size_256 = 32 * 32 / 8;
@@ -13079,13 +13079,13 @@ void svt_av2_fwd_txfm2d_32x32_N4_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_16x32_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[64];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_16X32];
-    const int32_t txw_idx       = get_txw_idx(TX_16X32);
-    const int32_t txh_idx       = get_txh_idx(TX_16X32);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_16X32];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_16X32);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_16X32);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_16X32];
-    const int32_t txfm_size_row = tx_size_high[TX_16X32];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X32];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -13121,13 +13121,13 @@ void svt_av2_fwd_txfm2d_16x32_N4_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_32x16_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[64];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_32X16];
-    const int32_t txw_idx       = get_txw_idx(TX_32X16);
-    const int32_t txh_idx       = get_txh_idx(TX_32X16);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_32X16];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_32X16);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_32X16);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_32X16];
-    const int32_t txfm_size_row = tx_size_high[TX_32X16];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X16];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -13161,14 +13161,14 @@ void svt_av2_fwd_txfm2d_32x16_N4_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_8x32_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[32];
     __m256i*      outcoef256 = (__m256i*)output;
-    const int8_t* shift      = fwd_txfm_shift_ls[TX_8X32];
-    const int32_t txw_idx    = get_txw_idx(TX_8X32);
-    const int32_t txh_idx    = get_txh_idx(TX_8X32);
+    const int8_t* shift      = fwd_txfm_shift_ls[SV1_TX_8X32];
+    const int32_t txw_idx    = get_txw_idx(SV1_TX_8X32);
+    const int32_t txh_idx    = get_txh_idx(SV1_TX_8X32);
     int8_t        bitcol     = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow     = fwd_cos_bit_row[txw_idx][txh_idx];
 
-    const int32_t txfm_size_col = tx_size_wide[TX_8X32];
-    const int32_t txfm_size_row = tx_size_high[TX_8X32];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_8X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_8X32];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -13202,14 +13202,14 @@ void svt_av2_fwd_txfm2d_8x32_N4_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_32x8_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[32];
     __m256i*      outcoef256 = (__m256i*)output;
-    const int8_t* shift      = fwd_txfm_shift_ls[TX_32X8];
-    const int32_t txw_idx    = get_txw_idx(TX_32X8);
-    const int32_t txh_idx    = get_txh_idx(TX_32X8);
+    const int8_t* shift      = fwd_txfm_shift_ls[SV1_TX_32X8];
+    const int32_t txw_idx    = get_txw_idx(SV1_TX_32X8);
+    const int32_t txh_idx    = get_txh_idx(SV1_TX_32X8);
     int8_t        bitcol     = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow     = fwd_cos_bit_row[txw_idx][txh_idx];
 
-    const int32_t txfm_size_col = tx_size_wide[TX_32X8];
-    const int32_t txfm_size_row = tx_size_high[TX_32X8];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X8];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X8];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
 
@@ -13244,13 +13244,13 @@ void svt_av2_fwd_txfm2d_32x8_N4_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_8x16_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[16], out[16];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_8X16];
-    const int32_t txw_idx       = get_txw_idx(TX_8X16);
-    const int32_t txh_idx       = get_txh_idx(TX_8X16);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_8X16];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_8X16);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_8X16);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_8X16];
-    const int32_t txfm_size_row = tx_size_high[TX_8X16];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_8X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_8X16];
     const int32_t num_col       = txfm_size_col >> 3;
 
     switch (tx_type) {
@@ -13416,13 +13416,13 @@ void svt_av2_fwd_txfm2d_8x16_N4_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_16x8_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[16], out[16] = {_mm256_setzero_si256()};
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_16X8];
-    const int32_t txw_idx       = get_txw_idx(TX_16X8);
-    const int32_t txh_idx       = get_txh_idx(TX_16X8);
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_16X8];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_16X8);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_16X8);
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[TX_16X8];
-    const int32_t txfm_size_row = tx_size_high[TX_16X8];
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X8];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X8];
     const int32_t num_row       = txfm_size_row >> 3;
     const int32_t num_col       = txfm_size_col >> 3;
     assert(num_col > 0);
@@ -13642,9 +13642,9 @@ void svt_av2_fwd_txfm2d_4x8_N4_avx2(int16_t* input, int32_t* output, uint32_t st
     __m256i in[4];
     __m256i outcoeff256[4];
 
-    const int8_t* shift   = fwd_txfm_shift_ls[TX_4X8];
-    const int32_t txw_idx = get_txw_idx(TX_4X8);
-    const int32_t txh_idx = get_txh_idx(TX_4X8);
+    const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_4X8];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_4X8);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_4X8);
     int32_t       bitcol  = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow  = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -13798,9 +13798,9 @@ void svt_av2_fwd_txfm2d_4x8_N4_avx2(int16_t* input, int32_t* output, uint32_t st
 void svt_av2_fwd_txfm2d_8x4_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[4];
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_8X4];
-    const int32_t txw_idx     = get_txw_idx(TX_8X4);
-    const int32_t txh_idx     = get_txh_idx(TX_8X4);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_8X4];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_8X4);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_8X4);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -13942,9 +13942,9 @@ void svt_av2_fwd_txfm2d_8x4_N4_avx2(int16_t* input, int32_t* output, uint32_t st
 void svt_av2_fwd_txfm2d_4x16_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8];
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_4X16];
-    const int32_t txw_idx     = get_txw_idx(TX_4X16);
-    const int32_t txh_idx     = get_txh_idx(TX_4X16);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_4X16];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_4X16);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_4X16);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -14082,9 +14082,9 @@ void svt_av2_fwd_txfm2d_4x16_N4_avx2(int16_t* input, int32_t* output, uint32_t s
 void svt_av2_fwd_txfm2d_16x4_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[8];
     __m256i*      outcoeff256 = (__m256i*)output;
-    const int8_t* shift       = fwd_txfm_shift_ls[TX_16X4];
-    const int32_t txw_idx     = get_txw_idx(TX_16X4);
-    const int32_t txh_idx     = get_txh_idx(TX_16X4);
+    const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_16X4];
+    const int32_t txw_idx     = get_txw_idx(SV1_TX_16X4);
+    const int32_t txh_idx     = get_txh_idx(SV1_TX_16X4);
     int32_t       bitcol      = fwd_cos_bit_col[txw_idx][txh_idx];
     int32_t       bitrow      = fwd_cos_bit_row[txw_idx][txh_idx];
 
@@ -14225,11 +14225,11 @@ void svt_av2_fwd_txfm2d_32x64_N4_avx2(int16_t* input, int32_t* output, uint32_t 
     (void)tx_type;
     __m256i       in[256];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_32X64];
-    const int32_t txw_idx       = get_txw_idx(TX_32X64);
-    const int32_t txh_idx       = get_txh_idx(TX_32X64);
-    const int32_t txfm_size_col = tx_size_wide[TX_32X64];
-    const int32_t txfm_size_row = tx_size_high[TX_32X64];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_32X64];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_32X64);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_32X64);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_32X64];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_32X64];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t num_row       = txfm_size_row >> 3;
@@ -14251,11 +14251,11 @@ void svt_av2_fwd_txfm2d_64x32_N4_avx2(int16_t* input, int32_t* output, uint32_t 
     (void)tx_type;
     __m256i       in[256];
     __m256i*      outcoef256    = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_64X32];
-    const int32_t txw_idx       = get_txw_idx(TX_64X32);
-    const int32_t txh_idx       = get_txh_idx(TX_64X32);
-    const int32_t txfm_size_col = tx_size_wide[TX_64X32];
-    const int32_t txfm_size_row = tx_size_high[TX_64X32];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_64X32];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_64X32);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_64X32);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_64X32];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_64X32];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     const int32_t num_row       = txfm_size_row >> 3;
@@ -14279,11 +14279,11 @@ void svt_av2_fwd_txfm2d_64x32_N4_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_16x64_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[128];
     __m256i*      outcoeff256   = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_16X64];
-    const int32_t txw_idx       = get_txw_idx(TX_16X64);
-    const int32_t txh_idx       = get_txh_idx(TX_16X64);
-    const int32_t txfm_size_col = tx_size_wide[TX_16X64];
-    const int32_t txfm_size_row = tx_size_high[TX_16X64];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_16X64];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_16X64);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_16X64);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_16X64];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_16X64];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t       ud_flip, lr_flip;
@@ -14308,11 +14308,11 @@ void svt_av2_fwd_txfm2d_16x64_N4_avx2(int16_t* input, int32_t* output, uint32_t 
 void svt_av2_fwd_txfm2d_64x16_N4_avx2(int16_t* input, int32_t* output, uint32_t stride, TxType tx_type, uint8_t bd) {
     __m256i       in[128];
     __m256i*      outcoeff256   = (__m256i*)output;
-    const int8_t* shift         = fwd_txfm_shift_ls[TX_64X16];
-    const int32_t txw_idx       = get_txw_idx(TX_64X16);
-    const int32_t txh_idx       = get_txh_idx(TX_64X16);
-    const int32_t txfm_size_col = tx_size_wide[TX_64X16];
-    const int32_t txfm_size_row = tx_size_high[TX_64X16];
+    const int8_t* shift         = fwd_txfm_shift_ls[SV1_TX_64X16];
+    const int32_t txw_idx       = get_txw_idx(SV1_TX_64X16);
+    const int32_t txh_idx       = get_txh_idx(SV1_TX_64X16);
+    const int32_t txfm_size_col = tx_size_wide[SV1_TX_64X16];
+    const int32_t txfm_size_row = tx_size_high[SV1_TX_64X16];
     int8_t        bitcol        = fwd_cos_bit_col[txw_idx][txh_idx];
     int8_t        bitrow        = fwd_cos_bit_row[txw_idx][txh_idx];
     int32_t       ud_flip, lr_flip;

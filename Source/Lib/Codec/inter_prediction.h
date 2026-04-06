@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -147,7 +147,7 @@ static INLINE void av1_get_convolve_filter_params(uint32_t interp_filters, Inter
 };
 
 /* Mapping of interintra to intra mode for use in the intra component */
-static const PredictionMode interintra_to_intra_mode[INTERINTRA_MODES] = {DC_PRED, V_PRED, H_PRED, SMOOTH_PRED};
+static const PredictionMode interintra_to_intra_mode[INTERINTRA_MODES] = {SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_SMOOTH_PRED};
 
 void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra, int wedge_index, int wedge_sign,
                                 BlockSize bsize, BlockSize plane_bsize, uint8_t* comppred, int compstride,
@@ -255,7 +255,7 @@ static INLINE void get_mv_projection(Mv* output, Mv ref, int num, int den) {
 }
 
 static INLINE int check_sb_border(const int mi_row, const int mi_col, const int row_offset, const int col_offset) {
-    const int sb_mi_size = mi_size_wide[BLOCK_64X64];
+    const int sb_mi_size = mi_size_wide[SV1_BLOCK_64X64];
     const int row        = mi_row & (sb_mi_size - 1);
     const int col        = mi_col & (sb_mi_size - 1);
 
@@ -321,9 +321,9 @@ static INLINE int is_any_masked_compound_used(BlockSize bsize) {
 
 static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {
     TxSize tx_size = blocksize_to_txsize[bsize];
-    assert(tx_size != TX_4X4);
+    assert(tx_size != SV1_TX_4X4);
     int depth = 0;
-    while (tx_size != TX_4X4) {
+    while (tx_size != SV1_TX_4X4) {
         depth++;
         tx_size = eb_sub_tx_size_map[tx_size];
         assert(depth < 10);
@@ -335,7 +335,7 @@ static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {
 static INLINE int bsize_to_max_depth(BlockSize bsize) {
     TxSize tx_size = blocksize_to_txsize[bsize];
     int    depth   = 0;
-    while (depth < MAX_TX_DEPTH && tx_size != TX_4X4) {
+    while (depth < MAX_TX_DEPTH && tx_size != SV1_TX_4X4) {
         depth++;
         tx_size = eb_sub_tx_size_map[tx_size];
     }
@@ -344,96 +344,96 @@ static INLINE int bsize_to_max_depth(BlockSize bsize) {
 
 static INLINE PredictionMode compound_ref0_mode(PredictionMode mode) {
     static PredictionMode lut[] = {
-        MB_MODE_COUNT, // DC_PRED
-        MB_MODE_COUNT, // V_PRED
-        MB_MODE_COUNT, // H_PRED
-        MB_MODE_COUNT, // D45_PRED
-        MB_MODE_COUNT, // D135_PRED
-        MB_MODE_COUNT, // D113_PRED
-        MB_MODE_COUNT, // D157_PRED
-        MB_MODE_COUNT, // D203_PRED
-        MB_MODE_COUNT, // D67_PRED
-        MB_MODE_COUNT, // SMOOTH_PRED
-        MB_MODE_COUNT, // SMOOTH_V_PRED
-        MB_MODE_COUNT, // SMOOTH_H_PRED
-        MB_MODE_COUNT, // PAETH_PRED
+        SV1_MB_MODE_COUNT, // SV1_DC_PRED
+        SV1_MB_MODE_COUNT, // SV1_V_PRED
+        SV1_MB_MODE_COUNT, // SV1_H_PRED
+        SV1_MB_MODE_COUNT, // SV1_D45_PRED
+        SV1_MB_MODE_COUNT, // SV1_D135_PRED
+        SV1_MB_MODE_COUNT, // SV1_D113_PRED
+        SV1_MB_MODE_COUNT, // SV1_D157_PRED
+        SV1_MB_MODE_COUNT, // SV1_D203_PRED
+        SV1_MB_MODE_COUNT, // SV1_D67_PRED
+        SV1_MB_MODE_COUNT, // SV1_SMOOTH_PRED
+        SV1_MB_MODE_COUNT, // SV1_SMOOTH_V_PRED
+        SV1_MB_MODE_COUNT, // SV1_SMOOTH_H_PRED
+        SV1_MB_MODE_COUNT, // SV1_PAETH_PRED
 #if !CONFIG_NEW_INTER_MODES
-        MB_MODE_COUNT, // NEARESTMV
+        SV1_MB_MODE_COUNT, // SV1_NEARESTMV
 #endif
-        MB_MODE_COUNT, // NEARMV
-        MB_MODE_COUNT, // GLOBALMV
-        MB_MODE_COUNT, // NEWMV
+        SV1_MB_MODE_COUNT, // SV1_NEARMV
+        SV1_MB_MODE_COUNT, // SV1_GLOBALMV
+        SV1_MB_MODE_COUNT, // SV1_NEWMV
 #if !CONFIG_NEW_INTER_MODES
-        NEARESTMV, // NEAREST_NEARESTMV
+        SV1_NEARESTMV, // SV1_NEAREST_NEARESTMV
 #endif
-        NEARMV, // NEAR_NEARMV
+        SV1_NEARMV, // SV1_NEAR_NEARMV
 #if !CONFIG_NEW_INTER_MODES
-        NEARESTMV, // NEAREST_NEWMV
-        NEWMV, // NEW_NEARESTMV
+        SV1_NEARESTMV, // SV1_NEAREST_NEWMV
+        SV1_NEWMV, // SV1_NEW_NEARESTMV
 #endif
-        NEARMV, // NEAR_NEWMV
-        NEWMV, // NEW_NEARMV
-        GLOBALMV, // GLOBAL_GLOBALMV
-        NEWMV, // NEW_NEWMV
+        SV1_NEARMV, // SV1_NEAR_NEWMV
+        SV1_NEWMV, // SV1_NEW_NEARMV
+        SV1_GLOBALMV, // SV1_GLOBAL_GLOBALMV
+        SV1_NEWMV, // SV1_NEW_NEWMV
 #if CONFIG_OPTFLOW_REFINEMENT
-        NEARMV, // NEAR_NEARMV_OPTFLOW
-        NEARMV, // NEAR_NEWMV_OPTFLOW
-        NEWMV, // NEW_NEARMV_OPTFLOW
-        NEWMV, // NEW_NEWMV_OPTFLOW
+        SV1_NEARMV, // SV1_NEAR_NEARMV_OPTFLOW
+        SV1_NEARMV, // SV1_NEAR_NEWMV_OPTFLOW
+        SV1_NEWMV, // SV1_NEW_NEARMV_OPTFLOW
+        SV1_NEWMV, // SV1_NEW_NEWMV_OPTFLOW
 #if CONFIG_JOINT_MVD
-        NEWMV, // JOINT_NEWMV_OPTFLOW
+        SV1_NEWMV, // SV1_JOINT_NEWMV_OPTFLOW
 #endif
 #endif
     };
-    assert(NELEMENTS(lut) == MB_MODE_COUNT);
+    assert(NELEMENTS(lut) == SV1_MB_MODE_COUNT);
     assert(is_inter_compound_mode(mode));
     return lut[mode];
 }
 
 static INLINE PredictionMode compound_ref1_mode(PredictionMode mode) {
     static PredictionMode lut[] = {
-        MB_MODE_COUNT, // DC_PRED
-        MB_MODE_COUNT, // V_PRED
-        MB_MODE_COUNT, // H_PRED
-        MB_MODE_COUNT, // D45_PRED
-        MB_MODE_COUNT, // D135_PRED
-        MB_MODE_COUNT, // D113_PRED
-        MB_MODE_COUNT, // D157_PRED
-        MB_MODE_COUNT, // D203_PRED
-        MB_MODE_COUNT, // D67_PRED
-        MB_MODE_COUNT, // SMOOTH_PRED
-        MB_MODE_COUNT, // SMOOTH_V_PRED
-        MB_MODE_COUNT, // SMOOTH_H_PRED
-        MB_MODE_COUNT, // PAETH_PRED
+        SV1_MB_MODE_COUNT, // SV1_DC_PRED
+        SV1_MB_MODE_COUNT, // SV1_V_PRED
+        SV1_MB_MODE_COUNT, // SV1_H_PRED
+        SV1_MB_MODE_COUNT, // SV1_D45_PRED
+        SV1_MB_MODE_COUNT, // SV1_D135_PRED
+        SV1_MB_MODE_COUNT, // SV1_D113_PRED
+        SV1_MB_MODE_COUNT, // SV1_D157_PRED
+        SV1_MB_MODE_COUNT, // SV1_D203_PRED
+        SV1_MB_MODE_COUNT, // SV1_D67_PRED
+        SV1_MB_MODE_COUNT, // SV1_SMOOTH_PRED
+        SV1_MB_MODE_COUNT, // SV1_SMOOTH_V_PRED
+        SV1_MB_MODE_COUNT, // SV1_SMOOTH_H_PRED
+        SV1_MB_MODE_COUNT, // SV1_PAETH_PRED
 #if !CONFIG_NEW_INTER_MODES
-        MB_MODE_COUNT, // NEARESTMV
+        SV1_MB_MODE_COUNT, // SV1_NEARESTMV
 #endif
-        MB_MODE_COUNT, // NEARMV
-        MB_MODE_COUNT, // GLOBALMV
-        MB_MODE_COUNT, // NEWMV
+        SV1_MB_MODE_COUNT, // SV1_NEARMV
+        SV1_MB_MODE_COUNT, // SV1_GLOBALMV
+        SV1_MB_MODE_COUNT, // SV1_NEWMV
 #if !CONFIG_NEW_INTER_MODES
-        NEARESTMV, // NEAREST_NEARESTMV
+        SV1_NEARESTMV, // SV1_NEAREST_NEARESTMV
 #endif
-        NEARMV, // NEAR_NEARMV
+        SV1_NEARMV, // SV1_NEAR_NEARMV
 #if !CONFIG_NEW_INTER_MODES
-        NEWMV, // NEAREST_NEWMV
-        NEARESTMV, // NEW_NEARESTMV
+        SV1_NEWMV, // SV1_NEAREST_NEWMV
+        SV1_NEARESTMV, // SV1_NEW_NEARESTMV
 #endif
-        NEWMV, // NEAR_NEWMV
-        NEARMV, // NEW_NEARMV
-        GLOBALMV, // GLOBAL_GLOBALMV
-        NEWMV, // NEW_NEWMV
+        SV1_NEWMV, // SV1_NEAR_NEWMV
+        SV1_NEARMV, // SV1_NEW_NEARMV
+        SV1_GLOBALMV, // SV1_GLOBAL_GLOBALMV
+        SV1_NEWMV, // SV1_NEW_NEWMV
 #if CONFIG_OPTFLOW_REFINEMENT
-        NEARMV, // NEAR_NEARMV_OPTFLOW
-        NEARMV, // NEAR_NEWMV_OPTFLOW
-        NEWMV, // NEW_NEARMV_OPTFLOW
-        NEWMV, // NEW_NEWMV_OPTFLOW
+        SV1_NEARMV, // SV1_NEAR_NEARMV_OPTFLOW
+        SV1_NEARMV, // SV1_NEAR_NEWMV_OPTFLOW
+        SV1_NEWMV, // SV1_NEW_NEARMV_OPTFLOW
+        SV1_NEWMV, // SV1_NEW_NEWMV_OPTFLOW
 #if CONFIG_JOINT_MVD
-        NEWMV, // JOINT_NEWMV_OPTFLOW
+        SV1_NEWMV, // SV1_JOINT_NEWMV_OPTFLOW
 #endif
 #endif
     };
-    assert(NELEMENTS(lut) == MB_MODE_COUNT);
+    assert(NELEMENTS(lut) == SV1_MB_MODE_COUNT);
     assert(is_inter_compound_mode(mode));
     return lut[mode];
 }
@@ -443,12 +443,12 @@ static INLINE bool is_motion_variation_allowed_bsize(const BlockSize bsize) {
 }
 
 static INLINE int is_global_mv_block(const PredictionMode mode, const BlockSize bsize, TransformationType type) {
-    return (mode == GLOBALMV || mode == GLOBAL_GLOBALMV) && type > TRANSLATION &&
+    return (mode == SV1_GLOBALMV || mode == SV1_GLOBAL_GLOBALMV) && type > TRANSLATION &&
         is_motion_variation_allowed_bsize(bsize);
 }
 
 static INLINE uint32_t have_nearmv_in_inter_mode(PredictionMode mode) {
-    return (mode == NEARMV || mode == NEAR_NEARMV || mode == NEAR_NEWMV || mode == NEW_NEARMV);
+    return (mode == SV1_NEARMV || mode == SV1_NEAR_NEARMV || mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV);
 }
 
 #define n_elements(x) (int32_t)(sizeof(x) / sizeof(x[0]))

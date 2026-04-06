@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2017, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -15,7 +15,7 @@
 #include "common_dsp_rtcd.h"
 
 // -----------------------------------------------------------------------------
-// H_PRED
+// SV1_H_PRED
 
 void svt_aom_highbd_h_predictor_4x4_sse2(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
                                          int32_t bd) {
@@ -502,7 +502,7 @@ void svt_aom_highbd_dc_128_predictor_8x32_sse2(uint16_t* dst, ptrdiff_t stride, 
 }
 
 // -----------------------------------------------------------------------------
-// V_PRED
+// SV1_V_PRED
 
 void svt_aom_highbd_v_predictor_4x8_sse2(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
                                          int32_t bd) {
@@ -576,7 +576,7 @@ void svt_aom_highbd_v_predictor_8x32_sse2(uint16_t* dst, ptrdiff_t stride, const
 }
 
 // -----------------------------------------------------------------------------
-// DC_PRED
+// SV1_DC_PRED
 
 static INLINE __m128i dc_sum_8_32(const uint16_t* const src_8, const uint16_t* const src_32) {
     const __m128i s_8       = _mm_loadu_si128((const __m128i*)src_8);

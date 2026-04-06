@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -173,7 +173,7 @@ uint64_t svt_aom_compute_cdef_dist_16bit_sse4_1(const uint16_t* dst, int32_t dst
 
     __m128i mse64 = _mm_setzero_si128();
 
-    if (bsize == BLOCK_8X8) {
+    if (bsize == SV1_BLOCK_8X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;
@@ -181,7 +181,7 @@ uint64_t svt_aom_compute_cdef_dist_16bit_sse4_1(const uint16_t* dst, int32_t dst
             mse_8xn_16bit_sse4_1(&src, dst + (8 * by + 0) * dstride + 8 * bx, dstride, &mse32, 8, subsampling_factor);
             sum_32_to_64(mse32, &mse64);
         }
-    } else if (bsize == BLOCK_4X8) {
+    } else if (bsize == SV1_BLOCK_4X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;
@@ -189,7 +189,7 @@ uint64_t svt_aom_compute_cdef_dist_16bit_sse4_1(const uint16_t* dst, int32_t dst
             mse_4xn_16bit_sse4_1(&src, dst + (8 * by + 0) * dstride + 4 * bx, dstride, &mse32, 8, subsampling_factor);
             sum_32_to_64(mse32, &mse64);
         }
-    } else if (bsize == BLOCK_8X4) {
+    } else if (bsize == SV1_BLOCK_8X4) {
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;
@@ -198,7 +198,7 @@ uint64_t svt_aom_compute_cdef_dist_16bit_sse4_1(const uint16_t* dst, int32_t dst
             sum_32_to_64(mse32, &mse64);
         }
     } else {
-        assert(bsize == BLOCK_4X4);
+        assert(bsize == SV1_BLOCK_4X4);
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;
@@ -229,7 +229,7 @@ uint64_t svt_aom_compute_cdef_dist_8bit_sse4_1(const uint8_t* dst8, int32_t dstr
 
     __m128i mse64 = _mm_setzero_si128();
 
-    if (bsize == BLOCK_8X8) {
+    if (bsize == SV1_BLOCK_8X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;
@@ -237,7 +237,7 @@ uint64_t svt_aom_compute_cdef_dist_8bit_sse4_1(const uint8_t* dst8, int32_t dstr
             mse_8xn_8bit_sse4_1(&src8, dst8 + (8 * by + 0) * dstride + 8 * bx, dstride, &mse32, 8, subsampling_factor);
             sum_32_to_64(mse32, &mse64);
         }
-    } else if (bsize == BLOCK_4X8) {
+    } else if (bsize == SV1_BLOCK_4X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;
@@ -245,7 +245,7 @@ uint64_t svt_aom_compute_cdef_dist_8bit_sse4_1(const uint8_t* dst8, int32_t dstr
             mse_4xn_8bit_sse4_1(&src8, dst8 + (8 * by + 0) * dstride + 4 * bx, dstride, &mse32, 8, subsampling_factor);
             sum_32_to_64(mse32, &mse64);
         }
-    } else if (bsize == BLOCK_8X4) {
+    } else if (bsize == SV1_BLOCK_8X4) {
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;
@@ -254,7 +254,7 @@ uint64_t svt_aom_compute_cdef_dist_8bit_sse4_1(const uint8_t* dst8, int32_t dstr
             sum_32_to_64(mse32, &mse64);
         }
     } else {
-        assert(bsize == BLOCK_4X4);
+        assert(bsize == SV1_BLOCK_4X4);
         for (bi = 0; bi < cdef_count; bi++) {
             __m128i mse32 = _mm_setzero_si128();
             by            = dlist[bi].by;

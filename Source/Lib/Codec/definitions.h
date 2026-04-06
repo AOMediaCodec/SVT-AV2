@@ -360,13 +360,13 @@ enum {
 
 #define OP_POINTS_CNT_MINUS_1_BITS 5
 #define OP_POINTS_IDC_BITS 12
-#define TX_SIZE_LUMA_MIN (TX_4X4)
+#define TX_SIZE_LUMA_MIN (SV1_TX_4X4)
 /* We don't need to code a transform size unless the allowed size is at least
 one more than the minimum. */
 #define TX_SIZE_CTX_MIN (TX_SIZE_LUMA_MIN + 1)
 
 // Maximum tx_size categories
-#define MAX_TX_CATS (TX_SIZES - TX_SIZE_CTX_MIN)
+#define MAX_TX_CATS (SV1_TX_SIZES - TX_SIZE_CTX_MIN)
 #define MAX_TX_DEPTH 2
 
 #define MAX_TX_SIZE_LOG2 (6)
@@ -731,48 +731,48 @@ typedef enum BitstreamProfile { PROFILE_0, PROFILE_1, PROFILE_2, MAX_PROFILES } 
 // type, so that we can save memory when they are used in structs/arrays.
 
 typedef enum ATTRIBUTE_PACKED {
-    BLOCK_4X4,
-    BLOCK_4X8,
-    BLOCK_8X4,
-    BLOCK_8X8,
-    BLOCK_8X16,
-    BLOCK_16X8,
-    BLOCK_16X16,
-    BLOCK_16X32,
-    BLOCK_32X16,
-    BLOCK_32X32,
-    BLOCK_32X64,
-    BLOCK_64X32,
-    BLOCK_64X64,
-    BLOCK_64X128,
-    BLOCK_128X64,
-    BLOCK_128X128,
-    BLOCK_4X16,
-    BLOCK_16X4,
-    BLOCK_8X32,
-    BLOCK_32X8,
-    BLOCK_16X64,
-    BLOCK_64X16,
-    BLOCK_SIZES_ALL,
-    BLOCK_SIZES   = BLOCK_4X16,
-    BLOCK_INVALID = 255,
-    BLOCK_LARGEST = (BLOCK_SIZES - 1)
+    SV1_BLOCK_4X4,
+    SV1_BLOCK_4X8,
+    SV1_BLOCK_8X4,
+    SV1_BLOCK_8X8,
+    SV1_BLOCK_8X16,
+    SV1_BLOCK_16X8,
+    SV1_BLOCK_16X16,
+    SV1_BLOCK_16X32,
+    SV1_BLOCK_32X16,
+    SV1_BLOCK_32X32,
+    SV1_BLOCK_32X64,
+    SV1_BLOCK_64X32,
+    SV1_BLOCK_64X64,
+    SV1_BLOCK_64X128,
+    SV1_BLOCK_128X64,
+    SV1_BLOCK_128X128,
+    SV1_BLOCK_4X16,
+    SV1_BLOCK_16X4,
+    SV1_BLOCK_8X32,
+    SV1_BLOCK_32X8,
+    SV1_BLOCK_16X64,
+    SV1_BLOCK_64X16,
+    SV1_BLOCK_SIZES_ALL,
+    SV1_BLOCK_SIZES   = SV1_BLOCK_4X16,
+    SV1_BLOCK_INVALID = 255,
+    SV1_BLOCK_LARGEST = (SV1_BLOCK_SIZES - 1)
 } BlockSize;
 
 typedef enum ATTRIBUTE_PACKED {
-    PARTITION_NONE,
-    PARTITION_HORZ,
-    PARTITION_VERT,
-    PARTITION_SPLIT,
-    PARTITION_HORZ_A, // HORZ split and the top partition is split again
-    PARTITION_HORZ_B, // HORZ split and the bottom partition is split again
-    PARTITION_VERT_A, // VERT split and the left partition is split again
-    PARTITION_VERT_B, // VERT split and the right partition is split again
-    PARTITION_HORZ_4, // 4:1 horizontal partition
-    PARTITION_VERT_4, // 4:1 vertical partition
-    EXT_PARTITION_TYPES,
-    PARTITION_TYPES   = PARTITION_SPLIT + 1,
-    PARTITION_INVALID = 255
+    SV1_PARTITION_NONE,
+    SV1_PARTITION_HORZ,
+    SV1_PARTITION_VERT,
+    SV1_PARTITION_SPLIT,
+    SV1_PARTITION_HORZ_A, // HORZ split and the top partition is split again
+    SV1_PARTITION_HORZ_B, // HORZ split and the bottom partition is split again
+    SV1_PARTITION_VERT_A, // VERT split and the left partition is split again
+    SV1_PARTITION_VERT_B, // VERT split and the right partition is split again
+    SV1_PARTITION_HORZ_4, // 4:1 horizontal partition
+    SV1_PARTITION_VERT_4, // 4:1 vertical partition
+    SV1_EXT_PARTITION_TYPES,
+    SV1_PARTITION_TYPES   = SV1_PARTITION_SPLIT + 1,
+    SV1_PARTITION_INVALID = 255
 } PartitionType;
 
 #define MAX_NUM_BLOCKS_ALLOC 4421
@@ -803,29 +803,29 @@ enum ATTRIBUTE_PACKED {
 #else
 typedef enum ATTRIBUTE_PACKED {
 #endif
-    TX_4X4, // 4x4 transform
-    TX_8X8, // 8x8 transform
-    TX_16X16, // 16x16 transform
-    TX_32X32, // 32x32 transform
-    TX_64X64, // 64x64 transform
-    TX_4X8, // 4x8 transform
-    TX_8X4, // 8x4 transform
-    TX_8X16, // 8x16 transform
-    TX_16X8, // 16x8 transform
-    TX_16X32, // 16x32 transform
-    TX_32X16, // 32x16 transform
-    TX_32X64, // 32x64 transform
-    TX_64X32, // 64x32 transform
-    TX_4X16, // 4x16 transform
-    TX_16X4, // 16x4 transform
-    TX_8X32, // 8x32 transform
-    TX_32X8, // 32x8 transform
-    TX_16X64, // 16x64 transform
-    TX_64X16, // 64x16 transform
-    TX_SIZES_ALL, // Includes rectangular transforms
-    TX_SIZES         = TX_4X8, // Does NOT include rectangular transforms
-    TX_SIZES_LARGEST = TX_64X64,
-    TX_INVALID       = 255 // Invalid transform size
+    SV1_TX_4X4, // 4x4 transform
+    SV1_TX_8X8, // 8x8 transform
+    SV1_TX_16X16, // 16x16 transform
+    SV1_TX_32X32, // 32x32 transform
+    SV1_TX_64X64, // 64x64 transform
+    SV1_TX_4X8, // 4x8 transform
+    SV1_TX_8X4, // 8x4 transform
+    SV1_TX_8X16, // 8x16 transform
+    SV1_TX_16X8, // 16x8 transform
+    SV1_TX_16X32, // 16x32 transform
+    SV1_TX_32X16, // 32x16 transform
+    SV1_TX_32X64, // 32x64 transform
+    SV1_TX_64X32, // 64x32 transform
+    SV1_TX_4X16, // 4x16 transform
+    SV1_TX_16X4, // 16x4 transform
+    SV1_TX_8X32, // 8x32 transform
+    SV1_TX_32X8, // 32x8 transform
+    SV1_TX_16X64, // 16x64 transform
+    SV1_TX_64X16, // 64x16 transform
+    SV1_TX_SIZES_ALL, // Includes rectangular transforms
+    SV1_TX_SIZES         = SV1_TX_4X8, // Does NOT include rectangular transforms
+    SV1_TX_SIZES_LARGEST = SV1_TX_64X64,
+    SV1_TX_INVALID       = 255 // Invalid transform size
 
 #ifdef _MSC_VER
 };
@@ -1002,79 +1002,79 @@ typedef enum ATTRIBUTE_PACKED {
     PALETTE_COLORS
 } PaletteColor;
 
-// Note: All directional predictors must be between V_PRED and D67_PRED (both
+// Note: All directional predictors must be between SV1_V_PRED and SV1_D67_PRED (both
 // inclusive).
 typedef enum ATTRIBUTE_PACKED {
-    DC_PRED, // Average of above and left pixels
-    V_PRED, // Vertical
-    H_PRED, // Horizontal
-    D45_PRED, // Directional 45  degree
-    D135_PRED, // Directional 135 degree
-    D113_PRED, // Directional 113 degree
-    D157_PRED, // Directional 157 degree
-    D203_PRED, // Directional 203 degree
-    D67_PRED, // Directional 67  degree
-    SMOOTH_PRED, // Combination of horizontal and vertical interpolation
-    SMOOTH_V_PRED, // Vertical interpolation
-    SMOOTH_H_PRED, // Horizontal interpolation
-    PAETH_PRED, // Predict from the direction of smallest gradient
+    SV1_DC_PRED, // Average of above and left pixels
+    SV1_V_PRED, // Vertical
+    SV1_H_PRED, // Horizontal
+    SV1_D45_PRED, // Directional 45  degree
+    SV1_D135_PRED, // Directional 135 degree
+    SV1_D113_PRED, // Directional 113 degree
+    SV1_D157_PRED, // Directional 157 degree
+    SV1_D203_PRED, // Directional 203 degree
+    SV1_D67_PRED, // Directional 67  degree
+    SV1_SMOOTH_PRED, // Combination of horizontal and vertical interpolation
+    SV1_SMOOTH_V_PRED, // Vertical interpolation
+    SV1_SMOOTH_H_PRED, // Horizontal interpolation
+    SV1_PAETH_PRED, // Predict from the direction of smallest gradient
 #if !CONFIG_NEW_INTER_MODES
-    NEARESTMV,
+    SV1_NEARESTMV,
 #endif
-    NEARMV,
-    GLOBALMV,
-    NEWMV,
+    SV1_NEARMV,
+    SV1_GLOBALMV,
+    SV1_NEWMV,
 // Compound ref compound modes
 #if !CONFIG_NEW_INTER_MODES
-    NEAREST_NEARESTMV,
+    SV1_NEAREST_NEARESTMV,
 #endif
-    NEAR_NEARMV,
+    SV1_NEAR_NEARMV,
 #if !CONFIG_NEW_INTER_MODES
-    NEAREST_NEWMV,
-    NEW_NEARESTMV,
+    SV1_NEAREST_NEWMV,
+    SV1_NEW_NEARESTMV,
 #endif
-    NEAR_NEWMV,
-    NEW_NEARMV,
-    GLOBAL_GLOBALMV,
-    NEW_NEWMV,
+    SV1_NEAR_NEWMV,
+    SV1_NEW_NEARMV,
+    SV1_GLOBAL_GLOBALMV,
+    SV1_NEW_NEWMV,
 #if CONFIG_OPTFLOW_REFINEMENT
-    NEAR_NEARMV_OPTFLOW,
-    NEAR_NEWMV_OPTFLOW,
-    NEW_NEARMV_OPTFLOW,
-    NEW_NEWMV_OPTFLOW,
+    SV1_NEAR_NEARMV_OPTFLOW,
+    SV1_NEAR_NEWMV_OPTFLOW,
+    SV1_NEW_NEARMV_OPTFLOW,
+    SV1_NEW_NEWMV_OPTFLOW,
 #if CONFIG_JOINT_MVD
-    JOINT_NEWMV_OPTFLOW,
+    SV1_JOINT_NEWMV_OPTFLOW,
 #endif
 #endif
-    MB_MODE_COUNT,
-    INTRA_MODE_START = DC_PRED,
+    SV1_MB_MODE_COUNT,
+    SV1_INTRA_MODE_START = SV1_DC_PRED,
 #if CONFIG_NEW_INTER_MODES
-    INTRA_MODE_END = NEARMV,
+    SV1_INTRA_MODE_END = SV1_NEARMV,
 #else
-    INTRA_MODE_END = NEARESTMV,
+    SV1_INTRA_MODE_END = SV1_NEARESTMV,
 #endif
-    INTRA_MODE_NUM = INTRA_MODE_END - INTRA_MODE_START,
+    SV1_INTRA_MODE_NUM = SV1_INTRA_MODE_END - SV1_INTRA_MODE_START,
 #if CONFIG_NEW_INTER_MODES
-    SINGLE_INTER_MODE_START = NEARMV,
-    SINGLE_INTER_MODE_END   = NEAR_NEARMV,
+    SV1_SINGLE_INTER_MODE_START = SV1_NEARMV,
+    SV1_SINGLE_INTER_MODE_END   = SV1_NEAR_NEARMV,
 #else
-    SINGLE_INTER_MODE_START = NEARESTMV,
-    SINGLE_INTER_MODE_END   = NEAREST_NEARESTMV,
+    SV1_SINGLE_INTER_MODE_START = SV1_NEARESTMV,
+    SV1_SINGLE_INTER_MODE_END   = SV1_NEAREST_NEARESTMV,
 #endif
-    SINGLE_INTER_MODE_NUM = SINGLE_INTER_MODE_END - SINGLE_INTER_MODE_START,
+    SV1_SINGLE_INTER_MODE_NUM = SV1_SINGLE_INTER_MODE_END - SV1_SINGLE_INTER_MODE_START,
 #if CONFIG_NEW_INTER_MODES
-    COMP_INTER_MODE_START = NEAR_NEARMV,
+    SV1_COMP_INTER_MODE_START = SV1_NEAR_NEARMV,
 #else
-    COMP_INTER_MODE_START = NEAREST_NEARESTMV,
+    SV1_COMP_INTER_MODE_START = SV1_NEAREST_NEARESTMV,
 #endif
-    COMP_INTER_MODE_END = MB_MODE_COUNT,
-    COMP_INTER_MODE_NUM = COMP_INTER_MODE_END - COMP_INTER_MODE_START,
+    SV1_COMP_INTER_MODE_END = SV1_MB_MODE_COUNT,
+    SV1_COMP_INTER_MODE_NUM = SV1_COMP_INTER_MODE_END - SV1_COMP_INTER_MODE_START,
 #if CONFIG_OPTFLOW_REFINEMENT
-    COMP_OPTFLOW_MODE_START  = NEAR_NEARMV_OPTFLOW,
-    INTER_COMPOUND_REF_TYPES = COMP_OPTFLOW_MODE_START - COMP_INTER_MODE_START,
+    SV1_COMP_OPTFLOW_MODE_START  = SV1_NEAR_NEARMV_OPTFLOW,
+    SV1_INTER_COMPOUND_REF_TYPES = SV1_COMP_OPTFLOW_MODE_START - SV1_COMP_INTER_MODE_START,
 #endif
-    INTRA_MODES   = PAETH_PRED + 1, // PAETH_PRED has to be the last intra mode.
-    INTRA_INVALID = MB_MODE_COUNT, // For uv_mode in inter blocks
+    SV1_INTRA_MODES   = SV1_PAETH_PRED + 1, // SV1_PAETH_PRED has to be the last intra mode.
+    SV1_INTRA_INVALID = SV1_MB_MODE_COUNT, // For uv_mode in inter blocks
 } PredictionMode;
 
 #define MAX_UPSAMPLE_SZ 16
@@ -1099,10 +1099,10 @@ typedef enum ATTRIBUTE_PACKED {
 } UvPredictionMode;
 
 typedef enum ATTRIBUTE_PACKED {
-    SIMPLE_TRANSLATION,
-    OBMC_CAUSAL, // 2-sided OBMC
-    WARPED_CAUSAL, // 2-sided WARPED
-    MOTION_MODES
+    SV1_SIMPLE_TRANSLATION,
+    SV1_OBMC_CAUSAL, // 2-sided OBMC
+    SV1_WARPED_CAUSAL, // 2-sided WARPED
+    SV1_MOTION_MODES
 } MotionMode;
 
 typedef enum ATTRIBUTE_PACKED { II_DC_PRED, II_V_PRED, II_H_PRED, II_SMOOTH_PRED, INTERINTRA_MODES } InterIntraMode;
@@ -1171,17 +1171,17 @@ typedef enum ATTRIBUTE_PACKED {
     FILTER_INTRA_MODES,
 } FilterIntraMode;
 
-static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, V_PRED, H_PRED, D157_PRED, PAETH_PRED};
+static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_D157_PRED, SV1_PAETH_PRED};
 #define DIRECTIONAL_MODES 8
 #define MAX_ANGLE_DELTA 3
 #define ANGLE_STEP 3
 #if CONFIG_NEW_INTER_MODES
-#define INTER_SINGLE_MODES (1 + NEWMV - NEARMV)
-#define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAR_NEARMV)
+#define INTER_SINGLE_MODES (1 + SV1_NEWMV - SV1_NEARMV)
+#define INTER_COMPOUND_MODES (1 + SV1_NEW_NEWMV - SV1_NEAR_NEARMV)
 #else
-#define INTER_MODES (1 + NEWMV - NEARESTMV)
+#define INTER_MODES (1 + SV1_NEWMV - SV1_NEARESTMV)
 
-#define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAREST_NEARESTMV)
+#define INTER_COMPOUND_MODES (1 + SV1_NEW_NEWMV - SV1_NEAREST_NEARESTMV)
 #endif
 
 #define SKIP_CONTEXTS 3
@@ -1241,7 +1241,7 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {DC_PRED, 
 #define COMP_REF_TYPE_CONTEXTS 5
 #define UNI_COMP_REF_CONTEXTS 3
 
-#define TXFM_PARTITION_CONTEXTS ((TX_SIZES - TX_8X8) * 6 - 3)
+#define TXFM_PARTITION_CONTEXTS ((SV1_TX_SIZES - SV1_TX_8X8) * 6 - 3)
 typedef uint8_t TXFM_CONTEXT;
 
 // frame types
@@ -1435,7 +1435,7 @@ static const struct
 {
     PartitionContextType above;
     PartitionContextType left;
-} partition_context_lookup[BLOCK_SIZES_ALL] = {
+} partition_context_lookup[SV1_BLOCK_SIZES_ALL] = {
     { 31, 31 },  // 4X4   - {0b11111, 0b11111}
     { 31, 30 },  // 4X8   - {0b11111, 0b11110}
     { 30, 31 },  // 8X4   - {0b11110, 0b11111}
@@ -1471,23 +1471,23 @@ typedef struct SgrParamsType {
 // blockd.h
 
 static INLINE bool is_intra_mode(PredictionMode mode) {
-    return mode < INTRA_MODE_END; // && mode >= INTRA_MODE_START; // mode is always greater than INTRA_MODE_START
+    return mode < SV1_INTRA_MODE_END; // && mode >= SV1_INTRA_MODE_START; // mode is always greater than SV1_INTRA_MODE_START
 }
 
 static INLINE bool is_inter_mode(PredictionMode mode) {
-    return mode >= SINGLE_INTER_MODE_START && mode < COMP_INTER_MODE_END;
+    return mode >= SV1_SINGLE_INTER_MODE_START && mode < SV1_COMP_INTER_MODE_END;
 }
 
 static INLINE int32_t is_inter_compound_mode(PredictionMode mode) {
 #if CONFIG_NEW_INTER_MODES
-    return mode >= COMP_INTER_MODE_START && mode <= COMP_INTER_MODE_END;
+    return mode >= SV1_COMP_INTER_MODE_START && mode <= SV1_COMP_INTER_MODE_END;
 #else
-    return mode >= NEAREST_NEARESTMV && mode <= NEW_NEWMV;
+    return mode >= SV1_NEAREST_NEARESTMV && mode <= SV1_NEW_NEWMV;
 #endif
 }
 
 static INLINE int is_inter_singleref_mode(PredictionMode mode) {
-    return mode >= SINGLE_INTER_MODE_START && mode < SINGLE_INTER_MODE_END;
+    return mode >= SV1_SINGLE_INTER_MODE_START && mode < SV1_SINGLE_INTER_MODE_END;
 }
 
 //**********************************************************************************************************************//

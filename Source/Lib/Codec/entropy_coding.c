@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -496,7 +496,7 @@ static int32_t av1_write_coeffs_txb_1d(PictureParentControlSet* ppcs, FRAME_CONT
     uint8_t* const levels = set_levels(levels_buf, width);
     DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
 
-    assert(txs_ctx < TX_SIZES);
+    assert(txs_ctx < SV1_TX_SIZES);
 
     aom_write_symbol(ec_writer, eob == 0, frame_context->txb_skip_cdf[txs_ctx][txb_skip_ctx], 2);
 
@@ -575,7 +575,7 @@ static int32_t av1_write_coeffs_txb_1d(PictureParentControlSet* ppcs, FRAME_CONT
                 const int32_t k = AOMMIN(base_range - idx, BR_CDF_SIZE - 1);
                 aom_write_symbol(ec_writer,
                                  k,
-                                 frame_context->coeff_br_cdf[AOMMIN(txs_ctx, TX_32X32)][component_type][br_ctx],
+                                 frame_context->coeff_br_cdf[AOMMIN(txs_ctx, SV1_TX_32X32)][component_type][br_ctx],
                                  BR_CDF_SIZE);
                 if (k < BR_CDF_SIZE - 1) {
                     break;
@@ -985,19 +985,19 @@ static EbErrorType av1_encode_coeff_1d(PictureControlSet* pcs, EntropyCodingCont
 // Return the number of elements in the partition CDF when
 // partitioning the (square) block with luma block size of bsize.
 int32_t svt_aom_partition_cdf_length(BlockSize bsize) {
-    if (bsize <= BLOCK_8X8) {
-        return PARTITION_TYPES;
-    } else if (bsize == BLOCK_128X128) {
-        return EXT_PARTITION_TYPES - 2;
+    if (bsize <= SV1_BLOCK_8X8) {
+        return SV1_PARTITION_TYPES;
+    } else if (bsize == SV1_BLOCK_128X128) {
+        return SV1_EXT_PARTITION_TYPES - 2;
     } else {
-        return EXT_PARTITION_TYPES;
+        return SV1_EXT_PARTITION_TYPES;
     }
 }
 
 static void encode_partition_av1(PictureControlSet* pcs, FRAME_CONTEXT* frame_context, AomWriter* ec_writer,
                                  BlockSize bsize, PartitionType p, uint32_t blk_org_x, uint32_t blk_org_y,
                                  NeighborArrayUnit* partition_context_na) {
-    const int32_t is_partition_point = bsize >= BLOCK_8X8;
+    const int32_t is_partition_point = bsize >= SV1_BLOCK_8X8;
 
     if (!is_partition_point) {
         return;
@@ -1024,17 +1024,17 @@ static void encode_partition_av1(PictureControlSet* pcs, FRAME_CONTEXT* frame_co
         ? 0
         : ((PartitionContext*)partition_context_na->left_array)[partition_context_left_neighbor_index].left;
 
-    const int32_t bsl   = mi_size_wide_log2[bsize] - mi_size_wide_log2[BLOCK_8X8];
+    const int32_t bsl   = mi_size_wide_log2[bsize] - mi_size_wide_log2[SV1_BLOCK_8X8];
     int32_t       above = (above_ctx >> bsl) & 1, left = (left_ctx >> bsl) & 1;
 
     assert(mi_size_wide_log2[bsize] == mi_size_high_log2[bsize]);
     assert(bsl >= 0);
-    assert(p < CDF_SIZE(EXT_PARTITION_TYPES));
+    assert(p < CDF_SIZE(SV1_EXT_PARTITION_TYPES));
 
     context_index = (left * 2 + above) + bsl * PARTITION_PLOFFSET;
 
     if (!has_rows && !has_cols) {
-        assert(p == PARTITION_SPLIT);
+        assert(p == SV1_PARTITION_SPLIT);
         return;
     }
 
@@ -1044,11 +1044,11 @@ static void encode_partition_av1(PictureControlSet* pcs, FRAME_CONTEXT* frame_co
     } else if (!has_rows && has_cols) {
         AomCdfProb cdf[CDF_SIZE(2)];
         partition_gather_vert_alike(cdf, frame_context->partition_cdf[context_index], bsize);
-        aom_write_symbol(ec_writer, p == PARTITION_SPLIT, cdf, 2);
+        aom_write_symbol(ec_writer, p == SV1_PARTITION_SPLIT, cdf, 2);
     } else {
         AomCdfProb cdf[CDF_SIZE(2)];
         partition_gather_horz_alike(cdf, frame_context->partition_cdf[context_index], bsize);
-        aom_write_symbol(ec_writer, p == PARTITION_SPLIT, cdf, 2);
+        aom_write_symbol(ec_writer, p == SV1_PARTITION_SPLIT, cdf, 2);
     }
 
     return;
@@ -1076,8 +1076,8 @@ static void encode_skip_coeff_av1(EcBlkStruct* blk_ptr, FRAME_CONTEXT* frame_con
 /* Get the contexts (left and top) for writing the intra luma mode for key frames. Intended to
  * be used for key frame only. */
 void svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uint8_t* left_ctx) {
-    PredictionMode intra_luma_left_mode = DC_PRED;
-    PredictionMode intra_luma_top_mode  = DC_PRED;
+    PredictionMode intra_luma_left_mode = SV1_DC_PRED;
+    PredictionMode intra_luma_top_mode  = SV1_DC_PRED;
     if (xd->left_available) {
         // When called for key frame, neighbouring mode should be intra
         assert(!is_inter_block(&xd->mi[-1]->block_mi) || is_intrabc_block(&xd->mi[-1]->block_mi));
@@ -1101,12 +1101,12 @@ static void encode_intra_luma_mode_kf_av1(FRAME_CONTEXT* frame_context, AomWrite
                                           EcBlkStruct* blk_ptr, BlockSize bsize, uint32_t luma_mode) {
     uint8_t top_context, left_context;
     svt_aom_get_kf_y_mode_ctx(blk_ptr->av1xd, &top_context, &left_context);
-    aom_write_symbol(ec_writer, luma_mode, frame_context->kf_y_cdf[top_context][left_context], INTRA_MODES);
+    aom_write_symbol(ec_writer, luma_mode, frame_context->kf_y_cdf[top_context][left_context], SV1_INTRA_MODES);
 
-    if (bsize >= BLOCK_8X8 && av1_is_directional_mode(mbmi->block_mi.mode)) {
+    if (bsize >= SV1_BLOCK_8X8 && av1_is_directional_mode(mbmi->block_mi.mode)) {
         aom_write_symbol(ec_writer,
                          mbmi->block_mi.angle_delta[PLANE_TYPE_Y] + MAX_ANGLE_DELTA,
-                         frame_context->angle_delta_cdf[luma_mode - V_PRED],
+                         frame_context->angle_delta_cdf[luma_mode - SV1_V_PRED],
                          2 * MAX_ANGLE_DELTA + 1);
     }
 
@@ -1119,12 +1119,12 @@ static void encode_intra_luma_mode_kf_av1(FRAME_CONTEXT* frame_context, AomWrite
 *********************************************************************/
 static void encode_intra_luma_mode_nonkey_av1(FRAME_CONTEXT* frame_context, AomWriter* ec_writer, MbModeInfo* mbmi,
                                               BlockSize bsize, uint32_t luma_mode) {
-    aom_write_symbol(ec_writer, luma_mode, frame_context->y_mode_cdf[eb_size_group_lookup[bsize]], INTRA_MODES);
+    aom_write_symbol(ec_writer, luma_mode, frame_context->y_mode_cdf[eb_size_group_lookup[bsize]], SV1_INTRA_MODES);
 
-    if (bsize >= BLOCK_8X8 && av1_is_directional_mode(mbmi->block_mi.mode)) {
+    if (bsize >= SV1_BLOCK_8X8 && av1_is_directional_mode(mbmi->block_mi.mode)) {
         aom_write_symbol(ec_writer,
                          mbmi->block_mi.angle_delta[PLANE_TYPE_Y] + MAX_ANGLE_DELTA,
-                         frame_context->angle_delta_cdf[luma_mode - V_PRED],
+                         frame_context->angle_delta_cdf[luma_mode - SV1_V_PRED],
                          2 * MAX_ANGLE_DELTA + 1);
     }
 
@@ -1158,10 +1158,10 @@ static void encode_intra_chroma_mode_av1(FRAME_CONTEXT* frame_context, AomWriter
         write_cfl_alphas(frame_context, mbmi->block_mi.cfl_alpha_idx, mbmi->block_mi.cfl_alpha_signs, ec_writer);
     }
 
-    if (bsize >= BLOCK_8X8 && av1_is_directional_mode(get_uv_mode(mbmi->block_mi.uv_mode))) {
+    if (bsize >= SV1_BLOCK_8X8 && av1_is_directional_mode(get_uv_mode(mbmi->block_mi.uv_mode))) {
         aom_write_symbol(ec_writer,
                          mbmi->block_mi.angle_delta[PLANE_TYPE_UV] + MAX_ANGLE_DELTA,
-                         frame_context->angle_delta_cdf[chroma_mode - V_PRED],
+                         frame_context->angle_delta_cdf[chroma_mode - SV1_V_PRED],
                          2 * MAX_ANGLE_DELTA + 1);
     }
 
@@ -1235,33 +1235,33 @@ MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t nu
                                        MvReferenceFrame rf1, PredictionMode mode) {
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
     if (!frm_hdr->is_motion_mode_switchable) {
-        return SIMPLE_TRANSLATION;
+        return SV1_SIMPLE_TRANSLATION;
     }
 
     if (frm_hdr->force_integer_mv == 0) {
         const TransformationType gm_type = pcs->ppcs->global_motion[rf0].wmtype;
         if (is_global_mv_block(mode, bsize, gm_type)) {
-            return SIMPLE_TRANSLATION;
+            return SV1_SIMPLE_TRANSLATION;
         }
     }
     if (is_motion_variation_allowed_bsize(bsize) && is_inter_singleref_mode(mode) && rf1 != INTRA_FRAME &&
         !(rf1 > INTRA_FRAME)) // is_motion_variation_allowed_compound
     {
         if (overlappable_neighbors == 0) {
-            return SIMPLE_TRANSLATION;
+            return SV1_SIMPLE_TRANSLATION;
         }
 
         if (frm_hdr->allow_warped_motion &&
             /* TODO(JS): when scale is added, put: !av1_is_scaled(&(xd->block_refs[0]->sf)) && */
             num_proj_ref >= 1) {
             if (frm_hdr->force_integer_mv) {
-                return OBMC_CAUSAL;
+                return SV1_OBMC_CAUSAL;
             }
-            return WARPED_CAUSAL;
+            return SV1_WARPED_CAUSAL;
         }
-        return OBMC_CAUSAL;
+        return SV1_OBMC_CAUSAL;
     } else {
-        return SIMPLE_TRANSLATION;
+        return SV1_SIMPLE_TRANSLATION;
     }
 }
 
@@ -1275,13 +1275,13 @@ static void write_motion_mode(FRAME_CONTEXT* frame_context, AomWriter* ec_writer
     MotionMode last_motion_mode_allowed = svt_aom_motion_mode_allowed(
         pcs, mbmi->block_mi.num_proj_ref, blk_ptr->overlappable_neighbors, bsize, rf0, rf1, mbmi->block_mi.mode);
     switch (last_motion_mode_allowed) {
-    case SIMPLE_TRANSLATION:
+    case SV1_SIMPLE_TRANSLATION:
         break;
-    case OBMC_CAUSAL:
-        aom_write_symbol(ec_writer, motion_mode == OBMC_CAUSAL, frame_context->obmc_cdf[bsize], 2);
+    case SV1_OBMC_CAUSAL:
+        aom_write_symbol(ec_writer, motion_mode == SV1_OBMC_CAUSAL, frame_context->obmc_cdf[bsize], 2);
         break;
     default:
-        aom_write_symbol(ec_writer, motion_mode, frame_context->motion_mode_cdf[bsize], MOTION_MODES);
+        aom_write_symbol(ec_writer, motion_mode, frame_context->motion_mode_cdf[bsize], SV1_MOTION_MODES);
     }
 
     return;
@@ -1493,22 +1493,22 @@ static void write_inter_mode(FRAME_CONTEXT* frame_context, AomWriter* ec_writer,
     const int16_t ismode_ctx = inter_single_mode_ctx(mode_ctx);
 
     aom_write_symbol(ec_writer,
-                     mode - SINGLE_INTER_MODE_START,
+                     mode - SV1_SINGLE_INTER_MODE_START,
                      frame_context->inter_single_mode_cdf[ismode_ctx],
                      INTER_SINGLE_MODES);
 #else
     int16_t newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
     assert(newmv_ctx < NEWMV_MODE_CONTEXTS);
-    aom_write_symbol(ec_writer, mode != NEWMV, frame_context->newmv_cdf[newmv_ctx], 2);
+    aom_write_symbol(ec_writer, mode != SV1_NEWMV, frame_context->newmv_cdf[newmv_ctx], 2);
 
-    if (mode != NEWMV) {
+    if (mode != SV1_NEWMV) {
         const int16_t zeromv_ctx = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
-        aom_write_symbol(ec_writer, mode != GLOBALMV, frame_context->zeromv_cdf[zeromv_ctx], 2);
+        aom_write_symbol(ec_writer, mode != SV1_GLOBALMV, frame_context->zeromv_cdf[zeromv_ctx], 2);
 
-        if (mode != GLOBALMV) {
+        if (mode != SV1_GLOBALMV) {
             int16_t refmv_ctx = (mode_ctx >> REFMV_OFFSET) & REFMV_CTX_MASK;
             assert(refmv_ctx < REFMV_MODE_CONTEXTS);
-            aom_write_symbol(ec_writer, mode != NEARESTMV, frame_context->refmv_cdf[refmv_ctx], 2);
+            aom_write_symbol(ec_writer, mode != SV1_NEARESTMV, frame_context->refmv_cdf[refmv_ctx], 2);
         }
     }
 #endif
@@ -1542,7 +1542,7 @@ static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx, FRAME_CONTEX
 static void write_drl_idx(FRAME_CONTEXT* frame_context, AomWriter* ec_writer, MbModeInfo* mbmi,
 
                           EcBlkStruct* blk_ptr) {
-    const int32_t new_mv = mbmi->block_mi.mode == NEWMV || mbmi->block_mi.mode == NEW_NEWMV;
+    const int32_t new_mv = mbmi->block_mi.mode == SV1_NEWMV || mbmi->block_mi.mode == SV1_NEW_NEWMV;
     if (new_mv) {
         int32_t idx;
         for (idx = 0; idx < 2; ++idx) {
@@ -1561,7 +1561,7 @@ static void write_drl_idx(FRAME_CONTEXT* frame_context, AomWriter* ec_writer, Mb
 
     if (have_nearmv_in_inter_mode(mbmi->block_mi.mode)) {
         int32_t idx;
-        // TODO(jingning): Temporary solution to compensate the NEARESTMV offset.
+        // TODO(jingning): Temporary solution to compensate the SV1_NEARESTMV offset.
         for (idx = 1; idx < 3; ++idx) {
             if (blk_ptr->drl_ctx_near[idx - 1] != -1) {
                 uint8_t drl_ctx = (uint8_t)blk_ptr->drl_ctx_near[idx - 1];
@@ -1710,8 +1710,8 @@ int svt_aom_get_pred_context_switchable_interp(MvReferenceFrame rf0, MvReference
 
 int svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
                                       PictureParentControlSet* pcs) {
-    // First check if all modes are GLOBALMV
-    if (block_mi->mode != GLOBALMV && block_mi->mode != GLOBAL_GLOBALMV) {
+    // First check if all modes are SV1_GLOBALMV
+    if (block_mi->mode != SV1_GLOBALMV && block_mi->mode != SV1_GLOBAL_GLOBALMV) {
         return 0;
     }
 
@@ -1733,7 +1733,7 @@ static int av1_is_interp_needed(const BlockModeInfo* block_mi, const BlockSize b
         return 0;
     }
 
-    if (block_mi->motion_mode == WARPED_CAUSAL) {
+    if (block_mi->motion_mode == SV1_WARPED_CAUSAL) {
         return 0;
     }
 
@@ -1768,7 +1768,7 @@ static void write_inter_compound_mode(FRAME_CONTEXT* frame_context, AomWriter* e
 #if CONFIG_OPTFLOW_REFINEMENT
     int comp_mode_idx = opfl_get_comp_idx(mode);
     aom_write_symbol(
-        ec_writer, comp_mode_idx, frame_context->inter_compound_mode_cdf[mode_ctx], INTER_COMPOUND_REF_TYPES);
+        ec_writer, comp_mode_idx, frame_context->inter_compound_mode_cdf[mode_ctx], SV1_INTER_COMPOUND_REF_TYPES);
 #else
     assert(is_inter_compound_mode(mode));
     aom_write_symbol(
@@ -2367,7 +2367,7 @@ static void encode_restoration_mode(PictureParentControlSet* pcs, AomWriteBitBuf
         }
     }
     if (!all_none) {
-        const int32_t    sb_size = pcs->scs->seq_header.sb_size == BLOCK_128X128 ? 128 : 64;
+        const int32_t    sb_size = pcs->scs->seq_header.sb_size == SV1_BLOCK_128X128 ? 128 : 64;
         RestorationInfo* rsi     = &pcs->child_pcs->rst_info[0];
         assert(rsi->restoration_unit_size >= sb_size);
         assert(RESTORATION_UNITSIZE_MAX == 256);
@@ -2938,7 +2938,7 @@ static void write_sequence_header(SequenceControlSet* scs, AomWriteBitBuffer* wb
         }
     }
 
-    svt_aom_wb_write_bit(wb, scs->seq_header.sb_size == BLOCK_128X128 ? 1 : 0);
+    svt_aom_wb_write_bit(wb, scs->seq_header.sb_size == SV1_BLOCK_128X128 ? 1 : 0);
     //    svt_aom_write_sb_size(seq_params, wb);
     svt_aom_wb_write_bit(wb, scs->seq_header.filter_intra_level);
     svt_aom_wb_write_bit(wb, scs->seq_header.enable_intra_edge_filter);
@@ -4226,7 +4226,7 @@ static void write_cdef(SequenceControlSet* scs, PictureControlSet* pcs, EntropyC
 
     // Emit CDEF param at first non-skip coding block
     const int32_t mask  = 1 << (6 - MI_SIZE_LOG2);
-    const int32_t index = scs->seq_header.sb_size == BLOCK_128X128 ? !!(mi_col & mask) + 2 * !!(mi_row & mask) : 0;
+    const int32_t index = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? !!(mi_col & mask) + 2 * !!(mi_row & mask) : 0;
 
     if (!ctx->cdef_transmitted[index] && !skip) {
         aom_write_literal(w, mbmi->cdef_strength, frm_hdr->cdef_params.cdef_bits);
@@ -4449,11 +4449,11 @@ static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec
 
 int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize) {
     return allow_screen_content_tools && block_size_wide[bsize] <= 64 && block_size_high[bsize] <= 64 &&
-        bsize >= BLOCK_8X8;
+        bsize >= SV1_BLOCK_8X8;
 }
 
 int svt_aom_get_palette_bsize_ctx(BlockSize bsize) {
-    return eb_num_pels_log2_lookup[bsize] - eb_num_pels_log2_lookup[BLOCK_8X8];
+    return eb_num_pels_log2_lookup[bsize] - eb_num_pels_log2_lookup[SV1_BLOCK_8X8];
 }
 
 void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
@@ -4608,7 +4608,7 @@ static void write_palette_mode_info(PictureParentControlSet* ppcs, FRAME_CONTEXT
     const PaletteModeInfo* const pmi       = &blk_ptr->palette_info->pmi;
     const int                    bsize_ctx = svt_aom_get_palette_bsize_ctx(bsize);
     assert(bsize_ctx >= 0);
-    if (intra_luma_mode == DC_PRED) {
+    if (intra_luma_mode == SV1_DC_PRED) {
         const int n                  = blk_ptr->palette_size[0];
         const int palette_y_mode_ctx = svt_aom_get_palette_mode_ctx(blk_ptr->av1xd);
         aom_write_symbol(w, n > 0, ec_ctx->palette_y_mode_cdf[bsize_ctx][palette_y_mode_ctx], 2);
@@ -4671,9 +4671,9 @@ static void write_intrabc_info(FRAME_CONTEXT* ec_ctx, MbModeInfo* mbmi, EcBlkStr
     int use_intrabc = mbmi->block_mi.use_intrabc;
     aom_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf, 2);
     if (use_intrabc) {
-        //assert(mbmi->mode == DC_PRED);
+        //assert(mbmi->mode == SV1_DC_PRED);
         //assert(mbmi->uv_mode == UV_DC_PRED);
-        //assert(mbmi->motion_mode == SIMPLE_TRANSLATION);
+        //assert(mbmi->motion_mode == SV1_SIMPLE_TRANSLATION);
         Mv dv_ref = blk_ptr->predmv[0];
         Mv mv     = mbmi->block_mi.mv[INTRA_FRAME];
 #if CONFIG_BVP_IMPROVEMENT
@@ -4687,11 +4687,11 @@ static void write_intrabc_info(FRAME_CONTEXT* ec_ctx, MbModeInfo* mbmi, EcBlkStr
 }
 
 static INLINE int block_signals_txsize(BlockSize bsize) {
-    return bsize > BLOCK_4X4;
+    return bsize > SV1_BLOCK_4X4;
 }
 
 static INLINE int get_vartx_max_txsize(/*const MbModeInfo *xd,*/ BlockSize bsize, int plane) {
-    /* if (xd->lossless[xd->mi[0]->segment_id]) return TX_4X4;*/
+    /* if (xd->lossless[xd->mi[0]->segment_id]) return SV1_TX_4X4;*/
     const TxSize max_txsize = blocksize_to_txsize[bsize];
     if (plane == 0) {
         return max_txsize; // luma
@@ -4724,7 +4724,7 @@ static INLINE int max_block_high(const MacroBlockD* xd, BlockSize bsize, int pla
 static INLINE void txfm_partition_update(TXFM_CONTEXT* above_ctx, TXFM_CONTEXT* left_ctx, TxSize tx_size,
                                          TxSize txb_size) {
     BlockSize bsize = txsize_to_bsize[txb_size];
-    assert(bsize < BLOCK_SIZES_ALL);
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     int     bh  = mi_size_high[bsize];
     int     bw  = mi_size_wide[bsize];
     uint8_t txw = tx_size_wide[tx_size];
@@ -4742,19 +4742,19 @@ static INLINE TxSize get_sqr_tx_size(int tx_dim) {
     switch (tx_dim) {
     case 128:
     case 64:
-        return TX_64X64;
+        return SV1_TX_64X64;
         break;
     case 32:
-        return TX_32X32;
+        return SV1_TX_32X32;
         break;
     case 16:
-        return TX_16X16;
+        return SV1_TX_16X16;
         break;
     case 8:
-        return TX_8X8;
+        return SV1_TX_8X8;
         break;
     default:
-        return TX_4X4;
+        return SV1_TX_4X4;
     }
 }
 
@@ -4767,15 +4767,15 @@ static INLINE int txfm_partition_context(TXFM_CONTEXT* above_ctx, TXFM_CONTEXT* 
     int           category = TXFM_PARTITION_CONTEXTS;
 
     // dummy return, not used by others.
-    if (tx_size == TX_4X4) {
+    if (tx_size == SV1_TX_4X4) {
         return 0;
     }
 
     TxSize max_tx_size = get_sqr_tx_size(AOMMAX(block_size_wide[bsize], block_size_high[bsize]));
 
-    if (max_tx_size >= TX_8X8) {
-        category = (txsize_sqr_up_map[tx_size] != max_tx_size && max_tx_size > TX_8X8) +
-            (TX_SIZES - 1 - max_tx_size) * 2;
+    if (max_tx_size >= SV1_TX_8X8) {
+        category = (txsize_sqr_up_map[tx_size] != max_tx_size && max_tx_size > SV1_TX_8X8) +
+            (SV1_TX_SIZES - 1 - max_tx_size) * 2;
     }
     assert(category != TXFM_PARTITION_CONTEXTS);
     return category * 3 + above + left;
@@ -4804,14 +4804,14 @@ static void write_tx_size_vartx(MacroBlockD* xd, const MbModeInfo* mbmi, TxSize 
 
         txfm_partition_update(xd->above_txfm_context + blk_col, xd->left_txfm_context + blk_row, tx_size, tx_size);
     } else {
-        ASSERT(tx_size < TX_SIZES_ALL);
+        ASSERT(tx_size < SV1_TX_SIZES_ALL);
         const TxSize sub_txs = eb_sub_tx_size_map[tx_size];
         const int    bsw     = eb_tx_size_wide_unit[sub_txs];
         const int    bsh     = eb_tx_size_high_unit[sub_txs];
 
         aom_write_symbol(w, 1, ec_ctx->txfm_partition_cdf[ctx], 2);
 
-        if (sub_txs == TX_4X4) {
+        if (sub_txs == SV1_TX_4X4) {
             txfm_partition_update(xd->above_txfm_context + blk_col, xd->left_txfm_context + blk_row, sub_txs, tx_size);
             return;
         }
@@ -4904,7 +4904,7 @@ static void write_selected_tx_size(const MacroBlockD* xd, FRAME_CONTEXT* ec_ctx,
 
     if (block_signals_txsize(bsize)) {
         const int tx_size_ctx = get_tx_size_context(xd);
-        assert(bsize < BLOCK_SIZES_ALL);
+        assert(bsize < SV1_BLOCK_SIZES_ALL);
         const int     depth       = tx_size_to_depth(tx_size, bsize);
         const int     max_depths  = bsize_to_max_depth(bsize);
         const int32_t tx_size_cat = bsize_to_tx_size_cat(bsize);
@@ -4981,7 +4981,7 @@ void set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, TileInfo* tile, int
     xd->is_sec_rect = 0;
     if (xd->n8_w < xd->n8_h) {
         // Only mark is_sec_rect as 1 for the last block.
-        // For PARTITION_VERT_4, it would be (0, 0, 0, 1);
+        // For SV1_PARTITION_VERT_4, it would be (0, 0, 0, 1);
         // For other partitions, it would be (0, 1).
         if (!((mi_col + xd->n8_w) & (xd->n8_h - 1))) {
             xd->is_sec_rect = 1;
@@ -5038,7 +5038,7 @@ static void code_tx_size(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t bl
     SegmentationNeighborMap* segmentation_map = pcs->segmentation_neighbor_map;
     av1_code_tx_size(pcs,
                      frm_hdr->segmentation_params.segmentation_enabled
-                         ? svt_aom_get_segment_id(cm, segmentation_map->data, BLOCK_4X4, mi_row, mi_col)
+                         ? svt_aom_get_segment_id(cm, segmentation_map->data, SV1_BLOCK_4X4, mi_row, mi_col)
                          : 0,
                      ec_ctx,
                      w,
@@ -5066,15 +5066,15 @@ int svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, 
     //    SVT_LOG("Left available = %d, Up Available = %d ", left_available, up_available);
 
     if ((up_available) && (left_available)) {
-        prev_ul = svt_aom_get_segment_id(cm, segmentation_map->data, BLOCK_4X4, mi_row - 1, mi_col - 1);
+        prev_ul = svt_aom_get_segment_id(cm, segmentation_map->data, SV1_BLOCK_4X4, mi_row - 1, mi_col - 1);
     }
 
     if (up_available) {
-        prev_u = svt_aom_get_segment_id(cm, segmentation_map->data, BLOCK_4X4, mi_row - 1, mi_col - 0);
+        prev_u = svt_aom_get_segment_id(cm, segmentation_map->data, SV1_BLOCK_4X4, mi_row - 1, mi_col - 0);
     }
 
     if (left_available) {
-        prev_l = svt_aom_get_segment_id(cm, segmentation_map->data, BLOCK_4X4, mi_row - 0, mi_col - 1);
+        prev_l = svt_aom_get_segment_id(cm, segmentation_map->data, SV1_BLOCK_4X4, mi_row - 0, mi_col - 1);
     }
 
     // Pick CDF index based on number of matching/out-of-bounds segment IDs.
@@ -5233,7 +5233,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
 
     const uint8_t skip_mode = mbmi->block_mi.skip_mode;
 
-    assert(bsize < BLOCK_SIZES_ALL);
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     int           mi_stride           = pcs->ppcs->av1_cm->mi_stride;
     const int32_t offset              = mi_row * mi_stride + mi_col;
     blk_ptr->av1xd->mi                = pcs->mi_grid_base + offset;
@@ -5505,7 +5505,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                     write_inter_mode(frame_context, ec_writer, inter_mode, mode_ctx, blk_org_x, blk_org_y);
                 }
 
-                if (inter_mode == NEWMV || inter_mode == NEW_NEWMV || have_nearmv_in_inter_mode(inter_mode)) {
+                if (inter_mode == SV1_NEWMV || inter_mode == SV1_NEW_NEWMV || have_nearmv_in_inter_mode(inter_mode)) {
 #if CONFIG_NEW_INTER_MODES
                     write_drl_idx(frm_hdr->max_drl_bits, blk_ptr->inter_mode_ctx, frame_context, ec_writer, blk_ptr);
 #else
@@ -5513,7 +5513,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
 #endif
                 }
 
-                if (inter_mode == NEWMV || inter_mode == NEW_NEWMV) {
+                if (inter_mode == SV1_NEWMV || inter_mode == SV1_NEW_NEWMV) {
                     Mv ref_mv;
 
                     for (uint8_t ref = 0; ref < 1 + is_compound; ++ref) {
@@ -5525,14 +5525,14 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                         svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
                     }
 #if CONFIG_NEW_INTER_MODES
-                } else if (inter_mode == NEAR_NEWMV) {
+                } else if (inter_mode == SV1_NEAR_NEWMV) {
                     NmvContext* nmvc   = &frame_context->nmvc;
                     Mv          ref_mv = blk_ptr->predmv[1];
 
                     Mv mv = mbmi->block_mi.mv[1];
 
                     svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
-                } else if (inter_mode == NEW_NEARMV) {
+                } else if (inter_mode == SV1_NEW_NEARMV) {
                     NmvContext* nmvc   = &frame_context->nmvc;
                     Mv          ref_mv = blk_ptr->predmv[0];
 
@@ -5542,14 +5542,14 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                 }
 #else
 
-                } else if (inter_mode == NEAREST_NEWMV || inter_mode == NEAR_NEWMV) {
+                } else if (inter_mode == SV1_NEAREST_NEWMV || inter_mode == SV1_NEAR_NEWMV) {
                     NmvContext* nmvc   = &frame_context->nmvc;
                     Mv          ref_mv = blk_ptr->predmv[1];
 
                     Mv mv = mbmi->block_mi.mv[1];
 
                     svt_av2_encode_mv(pcs->ppcs, ec_writer, &mv, &ref_mv, nmvc, frm_hdr->allow_high_precision_mv);
-                } else if (inter_mode == NEW_NEARESTMV || inter_mode == NEW_NEARMV) {
+                } else if (inter_mode == SV1_NEW_NEARESTMV || inter_mode == SV1_NEW_NEARMV) {
                     NmvContext* nmvc   = &frame_context->nmvc;
                     Mv          ref_mv = blk_ptr->predmv[0];
 
@@ -5643,7 +5643,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                     } else {
                         assert(pcs->ppcs->frm_hdr.reference_mode != SINGLE_REFERENCE &&
                                is_inter_compound_mode(mbmi->block_mi.mode) &&
-                               mbmi->block_mi.motion_mode == SIMPLE_TRANSLATION);
+                               mbmi->block_mi.motion_mode == SV1_SIMPLE_TRANSLATION);
                         assert(masked_compound_used);
                         // compound_diffwtd, wedge
                         assert(mbmi->block_mi.interinter_comp.type == COMPOUND_WEDGE ||
@@ -5716,7 +5716,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                              skip_coeff);
             }
             if (!skip_coeff) {
-                uint32_t intra_luma_mode = DC_PRED;
+                uint32_t intra_luma_mode = SV1_DC_PRED;
                 if (is_intra_mode(ec_ctx->mbmi->block_mi.mode)) {
                     intra_luma_mode = mbmi->block_mi.mode;
                 }
@@ -5771,13 +5771,13 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
     NeighborArrayUnit* partition_context_na = pcs->partition_context_na[tile_idx];
 
     const BlockSize bsize = ptree->bsize;
-    assert(bsize < BLOCK_SIZES_ALL);
+    assert(bsize < SV1_BLOCK_SIZES_ALL);
     const int           hbs          = mi_size_wide[bsize] >> 1;
     const int           quarter_step = mi_size_wide[bsize] >> 2;
     const PartitionType partition    = ptree->partition;
     Av1Common*          cm           = pcs->ppcs->av1_cm;
 
-    if (bsize >= BLOCK_8X8) {
+    if (bsize >= SV1_BLOCK_8X8) {
         for (int32_t plane = 0; plane < 3; ++plane) {
             int32_t rcol0, rcol1, rrow0, rrow1, tile_tl_idx;
             if (svt_av2_loop_restoration_corners_in_sb(cm,
@@ -5812,25 +5812,25 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
                              partition_context_na);
     }
 
-    assert(IMPLIES(bsize == BLOCK_4X4, partition == PARTITION_NONE));
-    assert(IMPLIES(partition != PARTITION_SPLIT, (mi_row + hbs < cm->mi_rows) || (mi_col + hbs < cm->mi_cols)));
+    assert(IMPLIES(bsize == SV1_BLOCK_4X4, partition == SV1_PARTITION_NONE));
+    assert(IMPLIES(partition != SV1_PARTITION_SPLIT, (mi_row + hbs < cm->mi_rows) || (mi_col + hbs < cm->mi_cols)));
     switch (partition) {
-    case PARTITION_NONE:
+    case SV1_PARTITION_NONE:
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
         break;
-    case PARTITION_HORZ:
+    case SV1_PARTITION_HORZ:
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
         if (mi_row + hbs < cm->mi_rows) {
             write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
         }
         break;
-    case PARTITION_VERT:
+    case SV1_PARTITION_VERT:
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
         if (mi_col + hbs < cm->mi_cols) {
             write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
         }
         break;
-    case PARTITION_SPLIT:
+    case SV1_PARTITION_SPLIT:
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
             const int x_idx = (i & 1) * hbs;
             const int y_idx = (i >> 1) * hbs;
@@ -5841,27 +5841,27 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
                 ec_ctx, sb_ptr, pcs, tile_idx, ec, coeff_ptr, ptree->sub_tree[i], mi_row + y_idx, mi_col + x_idx);
         }
         break;
-    case PARTITION_HORZ_A:
+    case SV1_PARTITION_HORZ_A:
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
         break;
-    case PARTITION_HORZ_B:
+    case SV1_PARTITION_HORZ_B:
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row + hbs, mi_col + hbs);
         break;
-    case PARTITION_VERT_A:
+    case SV1_PARTITION_VERT_A:
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
         break;
-    case PARTITION_VERT_B:
+    case SV1_PARTITION_VERT_B:
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
         write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row + hbs, mi_col + hbs);
         break;
-    case PARTITION_HORZ_4:
+    case SV1_PARTITION_HORZ_4:
         for (int i = 0; i < SUB_PARTITIONS_PART4; ++i) {
             int this_mi_row = mi_row + i * quarter_step;
             if (i > 0 && this_mi_row >= cm->mi_rows) {
@@ -5873,7 +5873,7 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
             write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[i], tile_idx, coeff_ptr, this_mi_row, mi_col);
         }
         break;
-    case PARTITION_VERT_4:
+    case SV1_PARTITION_VERT_4:
         for (int i = 0; i < SUB_PARTITIONS_PART4; ++i) {
             int this_mi_col = mi_col + i * quarter_step;
             if (i > 0 && this_mi_col >= cm->mi_cols) {

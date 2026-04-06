@@ -78,21 +78,21 @@ uint64_t svt_aom_compute_cdef_dist_16bit_c(const uint16_t* dst, int32_t dstride,
                                            int32_t coeff_shift, uint8_t subsampling_factor) {
     uint64_t sum = 0;
     int32_t  bi, bx, by;
-    if (bsize == BLOCK_8X8) {
+    if (bsize == SV1_BLOCK_8X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
             sum += mse_8xn_16bit_c(
                 &src[bi << (3 + 3)], &dst[(by << 3) * dstride + (bx << 3)], dstride, 8, subsampling_factor);
         }
-    } else if (bsize == BLOCK_4X8) {
+    } else if (bsize == SV1_BLOCK_4X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
             sum += mse_4xn_16bit_c(
                 &src[bi << (3 + 2)], &dst[(by << 3) * dstride + (bx << 2)], dstride, 8, subsampling_factor);
         }
-    } else if (bsize == BLOCK_8X4) {
+    } else if (bsize == SV1_BLOCK_8X4) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
@@ -100,7 +100,7 @@ uint64_t svt_aom_compute_cdef_dist_16bit_c(const uint16_t* dst, int32_t dstride,
                 &src[bi << (2 + 3)], &dst[(by << 2) * dstride + (bx << 3)], dstride, 4, subsampling_factor);
         }
     } else {
-        assert(bsize == BLOCK_4X4);
+        assert(bsize == SV1_BLOCK_4X4);
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
@@ -116,21 +116,21 @@ uint64_t svt_aom_compute_cdef_dist_8bit_c(const uint8_t* dst8, int32_t dstride, 
                                           int32_t coeff_shift, uint8_t subsampling_factor) {
     uint64_t sum = 0;
     int32_t  bi, bx, by;
-    if (bsize == BLOCK_8X8) {
+    if (bsize == SV1_BLOCK_8X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
             sum += mse_8xn_8bit_c(
                 &src8[bi << (3 + 3)], &dst8[(by << 3) * dstride + (bx << 3)], dstride, 8, subsampling_factor);
         }
-    } else if (bsize == BLOCK_4X8) {
+    } else if (bsize == SV1_BLOCK_4X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
             sum += mse_4xn_8bit_c(
                 &src8[bi << (3 + 2)], &dst8[(by << 3) * dstride + (bx << 2)], dstride, 8, subsampling_factor);
         }
-    } else if (bsize == BLOCK_8X4) {
+    } else if (bsize == SV1_BLOCK_8X4) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
@@ -138,7 +138,7 @@ uint64_t svt_aom_compute_cdef_dist_8bit_c(const uint8_t* dst8, int32_t dstride, 
                 &src8[bi << (2 + 3)], &dst8[(by << 2) * dstride + (bx << 3)], dstride, 4, subsampling_factor);
         }
     } else {
-        assert(bsize == BLOCK_4X4);
+        assert(bsize == SV1_BLOCK_4X4);
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
@@ -175,19 +175,19 @@ int32_t svt_sb_compute_cdef_list(PictureControlSet* pcs, const Av1Common* const 
     int32_t maxc = cm->mi_cols - mi_col;
     int32_t maxr = cm->mi_rows - mi_row;
 
-    if (bs == BLOCK_128X128 || bs == BLOCK_128X64) {
+    if (bs == SV1_BLOCK_128X128 || bs == SV1_BLOCK_128X64) {
         maxc = AOMMIN(maxc, MI_SIZE_128X128);
     } else {
         maxc = AOMMIN(maxc, MI_SIZE_64X64);
     }
-    if (bs == BLOCK_128X128 || bs == BLOCK_64X128) {
+    if (bs == SV1_BLOCK_128X128 || bs == SV1_BLOCK_64X128) {
         maxr = AOMMIN(maxr, MI_SIZE_128X128);
     } else {
         maxr = AOMMIN(maxr, MI_SIZE_64X64);
     }
 
-    const int32_t r_step  = mi_size_high[BLOCK_8X8];
-    const int32_t c_step  = mi_size_wide[BLOCK_8X8];
+    const int32_t r_step  = mi_size_high[SV1_BLOCK_8X8];
+    const int32_t c_step  = mi_size_wide[SV1_BLOCK_8X8];
     const int32_t r_shift = (r_step == 2);
     const int32_t c_shift = (c_step == 2);
 
@@ -339,7 +339,7 @@ void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
             uv_sec_strength += uv_sec_strength == 3;
             if ((level == 0 && sec_strength == 0 && uv_level == 0 && uv_sec_strength == 0) ||
                 (cdef_count = svt_sb_compute_cdef_list(
-                     pcs, cm, fbr * MI_SIZE_64X64, fbc * MI_SIZE_64X64, dlist, BLOCK_64X64)) == 0) {
+                     pcs, cm, fbr * MI_SIZE_64X64, fbc * MI_SIZE_64X64, dlist, SV1_BLOCK_64X64)) == 0) {
                 cdef_left = 0;
                 continue;
             }
@@ -352,8 +352,8 @@ void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
                 const uint32_t    lr    = MI_SIZE_64X64 * fbr;
                 const MbModeInfo* mbmi  = pcs->mi_grid_base[lr * cm->mi_stride + lc];
                 const BlockSize   bsize = mbmi->bsize;
-                if (((fbc & 1) && (bsize == BLOCK_128X128 || bsize == BLOCK_128X64)) ||
-                    ((fbr & 1) && (bsize == BLOCK_128X128 || bsize == BLOCK_64X128))) {
+                if (((fbc & 1) && (bsize == SV1_BLOCK_128X128 || bsize == SV1_BLOCK_128X64)) ||
+                    ((fbr & 1) && (bsize == SV1_BLOCK_128X128 || bsize == SV1_BLOCK_64X128))) {
                     dirinit = 0;
                 }
             }
@@ -750,8 +750,8 @@ void finish_cdef_search(PictureControlSet* pcs) {
                 MbModeInfo* mbmi = pcs->mi_grid_base[MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc];
 
                 // Skip duplicated 64x64 blocks inside larger 128x128/128x64/64x128
-                if (((fbc & 1) && (mbmi->bsize == BLOCK_128X128 || mbmi->bsize == BLOCK_128X64)) ||
-                    ((fbr & 1) && (mbmi->bsize == BLOCK_128X128 || mbmi->bsize == BLOCK_64X128))) {
+                if (((fbc & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_128X64)) ||
+                    ((fbr & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_64X128))) {
                     continue;
                 }
 
@@ -764,7 +764,7 @@ void finish_cdef_search(PictureControlSet* pcs) {
 
                 // Duplicate for large blocks in SVT MI map
                 switch (mbmi->bsize) {
-                case BLOCK_128X128:
+                case SV1_BLOCK_128X128:
                     pcs->mi_grid_base[MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc + MI_SIZE_64X64]
                         ->cdef_strength = 0;
 
@@ -776,12 +776,12 @@ void finish_cdef_search(PictureControlSet* pcs) {
                         ->cdef_strength = 0;
                     break;
 
-                case BLOCK_128X64:
+                case SV1_BLOCK_128X64:
                     pcs->mi_grid_base[MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc + MI_SIZE_64X64]
                         ->cdef_strength = 0;
                     break;
 
-                case BLOCK_64X128:
+                case SV1_BLOCK_64X128:
                     pcs->mi_grid_base[(MI_SIZE_64X64 * fbr + MI_SIZE_64X64) * pcs->mi_stride + MI_SIZE_64X64 * fbc]
                         ->cdef_strength = 0;
                     break;
@@ -807,8 +807,8 @@ void finish_cdef_search(PictureControlSet* pcs) {
         for (fbr = 0; fbr < nvfb; ++fbr) {
             for (fbc = 0; fbc < nhfb; ++fbc) {
                 const MbModeInfo* mbmi = pcs->mi_grid_base[MI_SIZE_64X64 * fbr * cm->mi_stride + MI_SIZE_64X64 * fbc];
-                if (((fbc & 1) && (mbmi->bsize == BLOCK_128X128 || mbmi->bsize == BLOCK_128X64)) ||
-                    ((fbr & 1) && (mbmi->bsize == BLOCK_128X128 || mbmi->bsize == BLOCK_64X128))) {
+                if (((fbc & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_128X64)) ||
+                    ((fbr & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_64X128))) {
                     continue;
                 }
                 // No filtering if the entire filter block is skipped
@@ -825,16 +825,16 @@ void finish_cdef_search(PictureControlSet* pcs) {
             //since our mi map deos not have the multi pointer single data assignment, we need to duplicate data.
             BlockSize bsize = pcs->mi_grid_base[sb_index[i]]->bsize;
             switch (bsize) {
-            case BLOCK_128X128:
+            case SV1_BLOCK_128X128:
                 pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength                  = (int8_t)best_gi;
                 pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
                 pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride + MI_SIZE_64X64]->cdef_strength =
                     (int8_t)best_gi;
                 break;
-            case BLOCK_128X64:
+            case SV1_BLOCK_128X64:
                 pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength = (int8_t)best_gi;
                 break;
-            case BLOCK_64X128:
+            case SV1_BLOCK_64X128:
                 pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
                 break;
             default:
@@ -884,8 +884,8 @@ void finish_cdef_search(PictureControlSet* pcs) {
     for (fbr = 0; fbr < nvfb; ++fbr) {
         for (fbc = 0; fbc < nhfb; ++fbc) {
             const MbModeInfo* mbmi = pcs->mi_grid_base[MI_SIZE_64X64 * fbr * cm->mi_stride + MI_SIZE_64X64 * fbc];
-            if (((fbc & 1) && (mbmi->bsize == BLOCK_128X128 || mbmi->bsize == BLOCK_128X64)) ||
-                ((fbr & 1) && (mbmi->bsize == BLOCK_128X128 || mbmi->bsize == BLOCK_64X128))) {
+            if (((fbc & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_128X64)) ||
+                ((fbr & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_64X128))) {
                 continue;
             }
 
@@ -1003,16 +1003,16 @@ void finish_cdef_search(PictureControlSet* pcs) {
         BlockSize bsize = pcs->mi_grid_base[sb_index[i]]->bsize;
 
         switch (bsize) {
-        case BLOCK_128X128:
+        case SV1_BLOCK_128X128:
             pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength                  = (int8_t)best_gi;
             pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
             pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride + MI_SIZE_64X64]->cdef_strength = (int8_t)
                 best_gi;
             break;
-        case BLOCK_128X64:
+        case SV1_BLOCK_128X64:
             pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength = (int8_t)best_gi;
             break;
-        case BLOCK_64X128:
+        case SV1_BLOCK_64X128:
             pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
             break;
         default:

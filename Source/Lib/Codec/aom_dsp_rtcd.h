@@ -1,4 +1,4 @@
-// clang-format off
+﻿// clang-format off
 /*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
@@ -1740,7 +1740,7 @@ void svt_av2_highbd_quantize_fp_qm_avx2(const TranLow *coeff_ptr, intptr_t n_coe
 uint32_t svt_aom_highbd_mse16x16_sse2(const uint8_t *src_ptr, int32_t source_stride, const uint8_t *ref_ptr, int32_t recon_stride);
 #endif
 
-/* DC_PRED top */
+/* SV1_DC_PRED top */
 
 uint32_t svt_aom_sad128x128_avx2(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);
 uint32_t svt_aom_sad128x128_avx512(const uint8_t *src_ptr, int src_stride, const uint8_t *ref_ptr, int ref_stride);

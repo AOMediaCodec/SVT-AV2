@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -98,17 +98,17 @@ typedef enum {
 
 /* -------------------------------------------------------------------------
  * AV2 motion modes  (avm-a/av2/common/enums.h)
- * AV2_ prefix avoids collision with SVT2's SIMPLE_TRANSLATION / MOTION_MODES
+ * AV2_ prefix avoids collision with SVT2's SV1_SIMPLE_TRANSLATION / SV1_MOTION_MODES (definitions.h).
  * in definitions.h.  avm_bitstream.c sets up local aliases as needed.
  * ----------------------------------------------------------------------- */
 typedef enum {
-    AV2_SIMPLE_TRANSLATION = 0,
-    AV2_INTERINTRA,
-    AV2_WARP_EXTEND,
-    AV2_WARP_CAUSAL,
-    AV2_WARP_DELTA,
-    AV2_MOTION_MODES,
-} AV2_MOTION_MODE;
+    SIMPLE_TRANSLATION = 0,
+    INTERINTRA,
+    WARP_EXTEND,
+    WARP_CAUSAL,
+    WARP_DELTA,
+    MOTION_MODES,
+} MOTION_MODE;
 
 // frame transform mode
 enum {

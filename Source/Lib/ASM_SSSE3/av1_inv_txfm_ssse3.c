@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2018, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -18,7 +18,7 @@
 #include "transpose_sse2.h"
 
 // Sqrt2, Sqrt2^2, Sqrt2^3, Sqrt2^4, Sqrt2^5
-static int32_t new_sqrt2list[TX_SIZES] = {5793, 2 * 4096, 2 * 5793, 4 * 4096, 4 * 5793};
+static int32_t new_sqrt2list[SV1_TX_SIZES] = {5793, 2 * 4096, 2 * 5793, 4 * 4096, 4 * 5793};
 
 static void idct4_new_sse2(const __m128i* input, __m128i* output, int8_t cos_bit) {
     (void)cos_bit;
@@ -2242,7 +2242,7 @@ static INLINE void lowbd_write_buffer_8xn_sse2(__m128i* in, uint8_t* output_r, i
 }
 
 // 1D functions process process 8 pixels at one time.
-static const Transform1dSsse3 lowbd_txfm_all_1d_w8_arr[TX_SIZES][ITX_TYPES_1D] = {
+static const Transform1dSsse3 lowbd_txfm_all_1d_w8_arr[SV1_TX_SIZES][ITX_TYPES_1D] = {
     {idct4_new_sse2, iadst4_new_sse2, iidentity4_new_ssse3},
     {idct8_new_sse2, iadst8_new_sse2, iidentity8_new_sse2},
     {idct16_new_sse2, iadst16_new_sse2, iidentity16_new_ssse3},
@@ -2252,7 +2252,7 @@ static const Transform1dSsse3 lowbd_txfm_all_1d_w8_arr[TX_SIZES][ITX_TYPES_1D] =
 
 // functions for blocks with eob at DC and within
 // topleft 8x8, 16x16, 32x32 corner
-static const Transform1dSsse3 lowbd_txfm_all_1d_zeros_w8_arr[TX_SIZES][ITX_TYPES_1D][4] = {
+static const Transform1dSsse3 lowbd_txfm_all_1d_zeros_w8_arr[SV1_TX_SIZES][ITX_TYPES_1D][4] = {
     {
         {idct4_new_sse2, idct4_new_sse2, NULL, NULL},
         {iadst4_new_sse2, iadst4_new_sse2, NULL, NULL},
@@ -2275,7 +2275,7 @@ static const Transform1dSsse3 lowbd_txfm_all_1d_zeros_w8_arr[TX_SIZES][ITX_TYPES
 
 // 1D functions process process 4 pixels at one time.
 // used in 4x4, 4x8, 4x16, 8x4, 16x4
-static const Transform1dSsse3 lowbd_txfm_all_1d_w4_arr[TX_SIZES][ITX_TYPES_1D] = {
+static const Transform1dSsse3 lowbd_txfm_all_1d_w4_arr[SV1_TX_SIZES][ITX_TYPES_1D] = {
     {idct4_w4_new_sse2, iadst4_w4_new_sse2, iidentity4_new_ssse3},
     {idct8_w4_new_sse2, iadst8_w4_new_sse2, iidentity8_new_sse2},
     {idct16_w4_new_sse2, iadst16_w4_new_sse2, iidentity16_new_ssse3},
@@ -2373,7 +2373,7 @@ static void lowbd_inv_txfm2d_add_4x4_ssse3(const int32_t* input, uint8_t* output
     (void)tx_size_;
     (void)eob;
     __m128i       buf[4];
-    const TxSize  tx_size       = TX_4X4;
+    const TxSize  tx_size       = SV1_TX_4X4;
     const int8_t* shift         = svt_aom_inv_txfm_shift_ls[tx_size];
     const int32_t txw_idx       = get_txw_idx(tx_size);
     const int32_t txh_idx       = get_txh_idx(tx_size);
@@ -2642,7 +2642,7 @@ static void lowbd_inv_txfm2d_add_4x8_ssse3(const int32_t* input, uint8_t* output
     (void)tx_size_;
     (void)eob;
     __m128i       buf[8];
-    const TxSize  tx_size       = TX_4X8;
+    const TxSize  tx_size       = SV1_TX_4X8;
     const int8_t* shift         = svt_aom_inv_txfm_shift_ls[tx_size];
     const int32_t txw_idx       = get_txw_idx(tx_size);
     const int32_t txh_idx       = get_txh_idx(tx_size);
@@ -2678,7 +2678,7 @@ static void lowbd_inv_txfm2d_add_8x4_ssse3(const int32_t* input, uint8_t* output
     (void)tx_size_;
     (void)eob;
     __m128i       buf[8];
-    const TxSize  tx_size       = TX_8X4;
+    const TxSize  tx_size       = SV1_TX_8X4;
     const int8_t* shift         = svt_aom_inv_txfm_shift_ls[tx_size];
     const int32_t txw_idx       = get_txw_idx(tx_size);
     const int32_t txh_idx       = get_txh_idx(tx_size);
@@ -2715,7 +2715,7 @@ static void lowbd_inv_txfm2d_add_4x16_ssse3(const int32_t* input, uint8_t* outpu
     (void)tx_size_;
     (void)eob;
     __m128i       buf[16];
-    const TxSize  tx_size       = TX_4X16;
+    const TxSize  tx_size       = SV1_TX_4X16;
     const int8_t* shift         = svt_aom_inv_txfm_shift_ls[tx_size];
     const int32_t txw_idx       = get_txw_idx(tx_size);
     const int32_t txh_idx       = get_txh_idx(tx_size);
@@ -2769,7 +2769,7 @@ static void lowbd_inv_txfm2d_add_16x4_ssse3(const int32_t* input, uint8_t* outpu
     (void)tx_size_;
     (void)eob;
     __m128i       buf[16];
-    const TxSize  tx_size         = TX_16X4;
+    const TxSize  tx_size         = SV1_TX_16X4;
     const int8_t* shift           = svt_aom_inv_txfm_shift_ls[tx_size];
     const int32_t txw_idx         = get_txw_idx(tx_size);
     const int32_t txh_idx         = get_txh_idx(tx_size);
@@ -2826,19 +2826,19 @@ static void lowbd_inv_txfm2d_add_16x4_ssse3(const int32_t* input, uint8_t* outpu
 void svt_av2_lowbd_inv_txfm2d_add_ssse3(const int32_t* input, uint8_t* output_r, int32_t stride_r, uint8_t* output_w,
                                         int32_t stride_w, TxType tx_type, TxSize tx_size, int32_t eob) {
     switch (tx_size) {
-    case TX_4X4:
+    case SV1_TX_4X4:
         lowbd_inv_txfm2d_add_4x4_ssse3(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob);
         break;
-    case TX_4X8:
+    case SV1_TX_4X8:
         lowbd_inv_txfm2d_add_4x8_ssse3(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob);
         break;
-    case TX_8X4:
+    case SV1_TX_8X4:
         lowbd_inv_txfm2d_add_8x4_ssse3(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob);
         break;
-    case TX_4X16:
+    case SV1_TX_4X16:
         lowbd_inv_txfm2d_add_4x16_ssse3(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob);
         break;
-    case TX_16X4:
+    case SV1_TX_16X4:
         lowbd_inv_txfm2d_add_16x4_ssse3(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob);
         break;
     default:

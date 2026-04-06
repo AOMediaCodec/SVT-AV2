@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -47,7 +47,7 @@ using FwdTxfm2dAsmParam =
 
 #ifdef ARCH_X86_64
 
-static const FwdTxfm2dFunc fwd_txfm_2d_avx2_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_avx2_func[SV1_TX_SIZES_ALL] = {
     NULL,
     svt_av2_fwd_txfm2d_8x8_avx2,
     svt_av2_fwd_txfm2d_16x16_avx2,
@@ -69,7 +69,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_avx2_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_avx2,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_sse4_1_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_sse4_1_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_4x4_sse4_1,   svt_av2_fwd_txfm2d_8x8_sse4_1,
     svt_av2_fwd_txfm2d_16x16_sse4_1, svt_av2_fwd_txfm2d_32x32_sse4_1,
     svt_av2_fwd_txfm2d_64x64_sse4_1, svt_av2_fwd_txfm2d_4x8_sse4_1,
@@ -82,7 +82,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_sse4_1_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_sse4_1,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx2_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx2_func[SV1_TX_SIZES_ALL] = {
     NULL,
     svt_av2_fwd_txfm2d_8x8_N2_avx2,
     svt_av2_fwd_txfm2d_16x16_N2_avx2,
@@ -104,7 +104,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx2_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_N2_avx2,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx2_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx2_func[SV1_TX_SIZES_ALL] = {
     NULL,
     svt_av2_fwd_txfm2d_8x8_N4_avx2,
     svt_av2_fwd_txfm2d_16x16_N4_avx2,
@@ -126,7 +126,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx2_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_N4_avx2,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N2_sse4_1_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N2_sse4_1_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_4x4_N2_sse4_1,   svt_av2_fwd_txfm2d_8x8_N2_sse4_1,
     svt_av2_fwd_txfm2d_16x16_N2_sse4_1, svt_av2_fwd_txfm2d_32x32_N2_sse4_1,
     svt_av2_fwd_txfm2d_64x64_N2_sse4_1, svt_av2_fwd_txfm2d_4x8_N2_sse4_1,
@@ -139,7 +139,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N2_sse4_1_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_N2_sse4_1,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N4_sse4_1_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N4_sse4_1_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_4x4_N4_sse4_1,   svt_av2_fwd_txfm2d_8x8_N4_sse4_1,
     svt_av2_fwd_txfm2d_16x16_N4_sse4_1, svt_av2_fwd_txfm2d_32x32_N4_sse4_1,
     svt_av2_fwd_txfm2d_64x64_N4_sse4_1, svt_av2_fwd_txfm2d_4x8_N4_sse4_1,
@@ -153,7 +153,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_sse4_1_func[TX_SIZES_ALL] = {
 };
 
 #if EN_AVX512_SUPPORT
-static const FwdTxfm2dFunc fwd_txfm_2d_avx512_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_avx512_func[SV1_TX_SIZES_ALL] = {
     NULL,
     NULL,
     svt_av2_fwd_txfm2d_16x16_avx512,
@@ -175,7 +175,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_avx512_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_avx512,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx512_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx512_func[SV1_TX_SIZES_ALL] = {
     NULL,
     NULL,
     NULL,
@@ -197,7 +197,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N2_avx512_func[TX_SIZES_ALL] = {
     NULL,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx512_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx512_func[SV1_TX_SIZES_ALL] = {
     NULL, NULL, NULL, NULL, av1_fwd_txfm2d_64x64_N4_avx512,
     NULL, NULL, NULL, NULL, NULL,
     NULL, NULL, NULL, NULL, NULL,
@@ -209,7 +209,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_avx512_func[TX_SIZES_ALL] = {
 
 #ifdef ARCH_AARCH64
 
-static const FwdTxfm2dFunc fwd_txfm_2d_neon_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_neon_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_4x4_neon,   svt_av2_fwd_txfm2d_8x8_neon,
     svt_av2_fwd_txfm2d_16x16_neon, svt_av2_fwd_txfm2d_32x32_neon,
     svt_av2_fwd_txfm2d_64x64_neon, svt_av2_fwd_txfm2d_4x8_neon,
@@ -222,7 +222,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_neon_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_neon,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N4_neon_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N4_neon_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_4x4_N4_neon,   svt_av2_fwd_txfm2d_8x8_N4_neon,
     svt_av2_fwd_txfm2d_16x16_N4_neon, svt_av2_fwd_txfm2d_32x32_N4_neon,
     svt_av2_fwd_txfm2d_64x64_N4_neon, svt_av2_fwd_txfm2d_4x8_N4_neon,
@@ -235,7 +235,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N4_neon_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_N4_neon,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N2_neon_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N2_neon_func[SV1_TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_4x4_N2_neon,   svt_av2_fwd_txfm2d_8x8_N2_neon,
     svt_av2_fwd_txfm2d_16x16_N2_neon, svt_av2_fwd_txfm2d_32x32_N2_neon,
     svt_av2_fwd_txfm2d_64x64_N2_neon, svt_av2_fwd_txfm2d_4x8_N2_neon,
@@ -488,8 +488,8 @@ TEST_P(FwdTxfm2dAsmTest, DISABLED_speed_test) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(DEFAULT_SHAPE),
@@ -498,8 +498,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N2_SSE4_1, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N2_SHAPE),
@@ -508,8 +508,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N4_SSE4_1, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N4_SHAPE),
@@ -518,8 +518,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(DEFAULT_SHAPE),
@@ -528,8 +528,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N2_AVX2, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N2_SHAPE),
@@ -538,8 +538,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N4_AVX2, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N4_SHAPE),
@@ -549,8 +549,8 @@ INSTANTIATE_TEST_SUITE_P(
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(
     AVX512, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(DEFAULT_SHAPE),
@@ -559,8 +559,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N2_AVX512, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N2_SHAPE),
@@ -569,8 +569,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N4_AVX512, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N4_SHAPE),
@@ -584,8 +584,8 @@ INSTANTIATE_TEST_SUITE_P(
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(DEFAULT_SHAPE),
@@ -594,8 +594,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N4_NEON, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N4_SHAPE),
@@ -604,8 +604,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 INSTANTIATE_TEST_SUITE_P(
     N2_NEON, FwdTxfm2dAsmTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL), 1),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL), 1),
                        ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
                                          static_cast<int>(EB_TEN_BIT)),
                        ::testing::Values(N2_SHAPE),

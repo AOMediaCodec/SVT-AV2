@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -161,13 +161,13 @@ INSTANTIATE_TEST_SUITE_P(
     SSE2, EncodeTxbTest,
     ::testing::Combine(::testing::Values(&svt_av2_get_nz_map_contexts_sse2),
                        ::testing::Range(0, static_cast<int>(TX_TYPES), 1),
-                       ::testing::Range(0, static_cast<int>(TX_SIZES_ALL), 1)));
+                       ::testing::Range(0, static_cast<int>(SV1_TX_SIZES_ALL), 1)));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, EncodeTxbTest,
     ::testing::Combine(::testing::Values(&svt_av2_get_nz_map_contexts_avx2),
                        ::testing::Range(0, static_cast<int>(TX_TYPES), 1),
-                       ::testing::Range(0, static_cast<int>(TX_SIZES_ALL), 1)));
+                       ::testing::Range(0, static_cast<int>(SV1_TX_SIZES_ALL), 1)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
@@ -175,7 +175,7 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, EncodeTxbTest,
     ::testing::Combine(::testing::Values(&svt_av2_get_nz_map_contexts_neon),
                        ::testing::Range(0, static_cast<int>(TX_TYPES), 1),
-                       ::testing::Range(0, static_cast<int>(TX_SIZES_ALL), 1)));
+                       ::testing::Range(0, static_cast<int>(SV1_TX_SIZES_ALL), 1)));
 #endif  // ARCH_AARCH64
 
 // test assembly code of svt_av2_txb_init_levels
@@ -318,18 +318,18 @@ TEST_P(EncodeTxbInitLevelTest, DISABLED_txb_init_levels_speed) {
 INSTANTIATE_TEST_SUITE_P(
     AVX2, EncodeTxbInitLevelTest,
     ::testing::Combine(::testing::Values(&svt_av2_txb_init_levels_avx2),
-                       ::testing::Range(0, static_cast<int>(TX_SIZES_ALL), 1)));
+                       ::testing::Range(0, static_cast<int>(SV1_TX_SIZES_ALL), 1)));
 
 INSTANTIATE_TEST_SUITE_P(
     SSE4_1, EncodeTxbInitLevelTest,
     ::testing::Combine(::testing::Values(&svt_av2_txb_init_levels_sse4_1),
-                       ::testing::Range(0, static_cast<int>(TX_SIZES_ALL), 1)));
+                       ::testing::Range(0, static_cast<int>(SV1_TX_SIZES_ALL), 1)));
 
 #if EN_AVX512_SUPPORT
 INSTANTIATE_TEST_SUITE_P(
     AVX512, EncodeTxbInitLevelTest,
     ::testing::Combine(::testing::Values(&svt_av2_txb_init_levels_avx512),
-                       ::testing::Range(0, static_cast<int>(TX_SIZES_ALL), 1)));
+                       ::testing::Range(0, static_cast<int>(SV1_TX_SIZES_ALL), 1)));
 #endif
 #endif  // ARCH_X86_64
 
@@ -337,6 +337,6 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     NEON, EncodeTxbInitLevelTest,
     ::testing::Combine(::testing::Values(&svt_av2_txb_init_levels_neon),
-                       ::testing::Range(0, static_cast<int>(TX_SIZES_ALL), 1)));
+                       ::testing::Range(0, static_cast<int>(SV1_TX_SIZES_ALL), 1)));
 #endif  // ARCH_AARCH64
 }  // namespace

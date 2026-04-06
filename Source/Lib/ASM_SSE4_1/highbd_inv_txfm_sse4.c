@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -361,9 +361,9 @@ static void write_buffer_4x4(__m128i* in, uint16_t* output_r, int32_t stride_r, 
 void svt_av2_inv_txfm2d_add_4x4_sse4_1(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     __m128i       in[4];
-    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_4X4];
-    const int32_t txw_idx = get_txw_idx(TX_4X4);
-    const int32_t txh_idx = get_txh_idx(TX_4X4);
+    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[SV1_TX_4X4];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_4X4);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_4X4);
 
     switch (tx_type) {
     case DCT_DCT:
@@ -940,9 +940,9 @@ static void write_buffer_8x8(__m128i* in, uint16_t* output_r, int32_t stride_r, 
 void svt_av2_inv_txfm2d_add_8x8_sse4_1(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     __m128i       in[16], out[16];
-    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_8X8];
-    const int32_t txw_idx = get_txw_idx(TX_8X8);
-    const int32_t txh_idx = get_txh_idx(TX_8X8);
+    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[SV1_TX_8X8];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_8X8);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_8X8);
 
     switch (tx_type) {
     case DCT_DCT:
@@ -1755,9 +1755,9 @@ static INLINE void iidentity16_and_round_shift_sse4_1(__m128i* input, int32_t sh
 void svt_av2_inv_txfm2d_add_16x16_sse4_1(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                          int32_t stride_w, TxType tx_type, int32_t bd) {
     __m128i       in[64], out[64];
-    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_16X16];
-    const int32_t txw_idx = get_txw_idx(TX_16X16);
-    const int32_t txh_idx = get_txh_idx(TX_16X16);
+    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[SV1_TX_16X16];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_16X16);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_16X16);
 
     switch (tx_type) {
     case DCT_DCT:
@@ -2505,9 +2505,9 @@ static void idct64x64_sse4_1(__m128i* in, __m128i* out, int32_t bit, int32_t do_
 void svt_av2_inv_txfm2d_add_64x64_sse4_1(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                          int32_t stride_w, TxType tx_type, int32_t bd) {
     __m128i       in[64 * 64 / 4], out[64 * 64 / 4];
-    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_64X64];
-    const int32_t txw_idx = tx_size_wide_log2[TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx = tx_size_high_log2[TX_64X64] - tx_size_high_log2[0];
+    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[SV1_TX_64X64];
+    const int32_t txw_idx = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
+    const int32_t txh_idx = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
 
     switch (tx_type) {
     case DCT_DCT:
@@ -6755,7 +6755,7 @@ static void idct32_sse4_1(__m128i* in, __m128i* out, int32_t bit) {
     }
 }
 
-static const Transform1dSse41 highbd_txfm_all_1d_zeros_w8_arr[TX_SIZES][ITX_TYPES_1D][4] = {
+static const Transform1dSse41 highbd_txfm_all_1d_zeros_w8_arr[SV1_TX_SIZES][ITX_TYPES_1D][4] = {
     {
         {idct4x4_sse4_1, NULL, NULL, NULL},
         {iadst4x4_sse4_1, NULL, NULL, NULL},
@@ -7386,9 +7386,9 @@ static INLINE void transpose_8nx8n(const __m128i* input, __m128i* output, const 
 void svt_av2_inv_txfm2d_add_32x32_sse4_1(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                          int32_t stride_w, TxType tx_type, int32_t bd) {
     __m128i       in[256], out[256];
-    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[TX_32X32];
-    const int32_t txw_idx = get_txw_idx(TX_32X32);
-    const int32_t txh_idx = get_txh_idx(TX_32X32);
+    const int8_t* shift   = svt_aom_inv_txfm_shift_ls[SV1_TX_32X32];
+    const int32_t txw_idx = get_txw_idx(SV1_TX_32X32);
+    const int32_t txh_idx = get_txh_idx(SV1_TX_32X32);
 
     switch (tx_type) {
     case DCT_DCT:

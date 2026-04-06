@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -38,70 +38,70 @@ typedef std::tuple<Mv,            /**< DV */
 static const int kSubPelScale = 8;
 static const int kTileMaxMibWidth = 8;
 static const DvValidationParam dv_validation_params[] = {
-    DvValidationParam({{0, 0}}, 0, 0, BLOCK_128X128, 0),
-    DvValidationParam({{0, 0}}, 0, 0, BLOCK_64X64, 0),
-    DvValidationParam({{0, 0}}, 0, 0, BLOCK_32X32, 0),
-    DvValidationParam({{0, 0}}, 0, 0, BLOCK_16X16, 0),
-    DvValidationParam({{0, 0}}, 0, 0, BLOCK_8X8, 0),
-    DvValidationParam({{0, 0}}, 0, 0, BLOCK_4X4, 0),
+    DvValidationParam({{0, 0}}, 0, 0, SV1_BLOCK_128X128, 0),
+    DvValidationParam({{0, 0}}, 0, 0, SV1_BLOCK_64X64, 0),
+    DvValidationParam({{0, 0}}, 0, 0, SV1_BLOCK_32X32, 0),
+    DvValidationParam({{0, 0}}, 0, 0, SV1_BLOCK_16X16, 0),
+    DvValidationParam({{0, 0}}, 0, 0, SV1_BLOCK_8X8, 0),
+    DvValidationParam({{0, 0}}, 0, 0, SV1_BLOCK_4X4, 0),
     DvValidationParam(
         {{-MAX_SB_SIZE * kSubPelScale, -MAX_SB_SIZE* kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_16X16, 1),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_16X16, 1),
     DvValidationParam({{-MAX_SB_SIZE * kSubPelScale, 0}}, MAX_SB_SIZE / MI_SIZE,
-                      MAX_SB_SIZE / MI_SIZE, BLOCK_16X16, 0),
+                      MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_16X16, 0),
     DvValidationParam({{0, -MAX_SB_SIZE* kSubPelScale}}, MAX_SB_SIZE / MI_SIZE,
-                      MAX_SB_SIZE / MI_SIZE, BLOCK_16X16, 1),
+                      MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_16X16, 1),
     DvValidationParam({{0, MAX_SB_SIZE* kSubPelScale}}, MAX_SB_SIZE / MI_SIZE,
-                      MAX_SB_SIZE / MI_SIZE, BLOCK_16X16, 0),
+                      MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_16X16, 0),
     DvValidationParam({{MAX_SB_SIZE * kSubPelScale, 0}}, MAX_SB_SIZE / MI_SIZE,
-                      MAX_SB_SIZE / MI_SIZE, BLOCK_16X16, 0),
+                      MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_16X16, 0),
     DvValidationParam({{-32 * kSubPelScale, -32 * kSubPelScale}},
-                      MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_32X32,
+                      MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_32X32,
                       1),
     DvValidationParam({{-32 * kSubPelScale, -32 * kSubPelScale}}, 32 / MI_SIZE,
-                      32 / MI_SIZE, BLOCK_32X32, 0),
+                      32 / MI_SIZE, SV1_BLOCK_32X32, 0),
     DvValidationParam(
         {{-32 * kSubPelScale, -32 * kSubPelScale - kSubPelScale / 2}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_32X32, 0),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_32X32, 0),
     DvValidationParam({{-32 * kSubPelScale, -33 * kSubPelScale}},
-                      MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_32X32,
+                      MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_32X32,
                       1),
     DvValidationParam(
         {{-32 * kSubPelScale - kSubPelScale / 2, -32 * kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_32X32, 0),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_32X32, 0),
     DvValidationParam({{-33 * kSubPelScale, -32 * kSubPelScale}},
-                      MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_32X32,
+                      MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_32X32,
                       1),
     DvValidationParam(
         {{-MAX_SB_SIZE * kSubPelScale, -MAX_SB_SIZE* kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_LARGEST, 1),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_LARGEST, 1),
     DvValidationParam(
         {{-MAX_SB_SIZE * kSubPelScale, -(MAX_SB_SIZE + 1) * kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_LARGEST, 0),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_LARGEST, 0),
     DvValidationParam(
         {{-(MAX_SB_SIZE + 1) * kSubPelScale, -MAX_SB_SIZE* kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_LARGEST, 0),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_LARGEST, 0),
     DvValidationParam(
         {{-MAX_SB_SIZE * kSubPelScale, -(MAX_SB_SIZE - 1) * kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_LARGEST, 0),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_LARGEST, 0),
     DvValidationParam(
         {{-(MAX_SB_SIZE - 1) * kSubPelScale, -MAX_SB_SIZE* kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_LARGEST, 1),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_LARGEST, 1),
     DvValidationParam({{-(MAX_SB_SIZE - 1) * kSubPelScale,
                         -(MAX_SB_SIZE - 1) * kSubPelScale}},
                       MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE,
-                      BLOCK_LARGEST, 0),
+                      SV1_BLOCK_LARGEST, 0),
     DvValidationParam(
         {{MAX_SB_SIZE * kSubPelScale, -MAX_SB_SIZE* kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_LARGEST, 0),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_LARGEST, 0),
     DvValidationParam({{(kTileMaxMibWidth - 2) * MAX_SB_SIZE * kSubPelScale,
                         -MAX_SB_SIZE* kSubPelScale}},
                       MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE,
-                      BLOCK_LARGEST, 0),
+                      SV1_BLOCK_LARGEST, 0),
     DvValidationParam(
         {{((kTileMaxMibWidth - 2) * MAX_SB_SIZE + 1) * kSubPelScale,
           -MAX_SB_SIZE* kSubPelScale}},
-        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, BLOCK_LARGEST, 0),
+        MAX_SB_SIZE / MI_SIZE, MAX_SB_SIZE / MI_SIZE, SV1_BLOCK_LARGEST, 0),
 };
 
 class DvValiationTest : public ::testing::TestWithParam<DvValidationParam> {

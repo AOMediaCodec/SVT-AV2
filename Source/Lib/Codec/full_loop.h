@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -41,7 +41,7 @@ void    svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecision
                                             PlaneType component_type, uint32_t eob);
 uint8_t svt_aom_do_md_recon(PictureParentControlSet* pcs, ModeDecisionContext* ctx);
 
-extern const int av1_get_tx_scale_tab[TX_SIZES_ALL];
+extern const int av1_get_tx_scale_tab[SV1_TX_SIZES_ALL];
 #ifdef __cplusplus
 }
 #endif

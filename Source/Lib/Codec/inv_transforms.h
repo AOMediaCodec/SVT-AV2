@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -127,10 +127,10 @@ EbErrorType svt_aom_inv_transform_recon8bit(int32_t* coeff_buffer, //1D buffer
                                             PlaneType component_type, uint32_t eob, uint8_t lossless);
 
 static INLINE int32_t av1_get_max_eob(TxSize tx_size) {
-    if (tx_size == TX_64X64 || tx_size == TX_64X32 || tx_size == TX_32X64) {
+    if (tx_size == SV1_TX_64X64 || tx_size == SV1_TX_64X32 || tx_size == SV1_TX_32X64) {
         return 1024;
     }
-    if (tx_size == TX_16X64 || tx_size == TX_64X16) {
+    if (tx_size == SV1_TX_16X64 || tx_size == SV1_TX_64X16) {
         return 512;
     }
     return tx_size_2d[tx_size];
@@ -214,7 +214,7 @@ static const int8_t av1_txfm_stage_num_list[TXFM_TYPES] = {
 static const int8_t iadst4_range[7] = {0, 1, 0, 0, 0, 0, 0};
 
 // sum of fwd_shift_##
-static const int8_t inv_start_range[TX_SIZES_ALL] = {
+static const int8_t inv_start_range[SV1_TX_SIZES_ALL] = {
     5, // 4x4 transform
     6, // 8x8 transform
     7, // 16x16 transform
@@ -238,7 +238,7 @@ static const int8_t inv_start_range[TX_SIZES_ALL] = {
 
 extern const int32_t svt_aom_eb_av1_cospi_arr_data[7][64];
 extern const int32_t svt_aom_eb_av1_sinpi_arr_data[7][5];
-extern const int8_t* svt_aom_inv_txfm_shift_ls[TX_SIZES_ALL];
+extern const int8_t* svt_aom_inv_txfm_shift_ls[SV1_TX_SIZES_ALL];
 
 static const int32_t cos_bit_min = 10;
 
@@ -316,48 +316,48 @@ static INLINE int32_t get_rect_tx_log_ratio(int32_t col, int32_t row) {
 
 void svt_av2_round_shift_array_c(int32_t* arr, int32_t size, int32_t bit);
 
-static const BlockSize txsize_to_bsize[TX_SIZES_ALL] = {
-    BLOCK_4X4, // TX_4X4
-    BLOCK_8X8, // TX_8X8
-    BLOCK_16X16, // TX_16X16
-    BLOCK_32X32, // TX_32X32
-    BLOCK_64X64, // TX_64X64
-    BLOCK_4X8, // TX_4X8
-    BLOCK_8X4, // TX_8X4
-    BLOCK_8X16, // TX_8X16
-    BLOCK_16X8, // TX_16X8
-    BLOCK_16X32, // TX_16X32
-    BLOCK_32X16, // TX_32X16
-    BLOCK_32X64, // TX_32X64
-    BLOCK_64X32, // TX_64X32
-    BLOCK_4X16, // TX_4X16
-    BLOCK_16X4, // TX_16X4
-    BLOCK_8X32, // TX_8X32
-    BLOCK_32X8, // TX_32X8
-    BLOCK_16X64, // TX_16X64
-    BLOCK_64X16, // TX_64X16
+static const BlockSize txsize_to_bsize[SV1_TX_SIZES_ALL] = {
+    SV1_BLOCK_4X4, // SV1_TX_4X4
+    SV1_BLOCK_8X8, // SV1_TX_8X8
+    SV1_BLOCK_16X16, // SV1_TX_16X16
+    SV1_BLOCK_32X32, // SV1_TX_32X32
+    SV1_BLOCK_64X64, // SV1_TX_64X64
+    SV1_BLOCK_4X8, // SV1_TX_4X8
+    SV1_BLOCK_8X4, // SV1_TX_8X4
+    SV1_BLOCK_8X16, // SV1_TX_8X16
+    SV1_BLOCK_16X8, // SV1_TX_16X8
+    SV1_BLOCK_16X32, // SV1_TX_16X32
+    SV1_BLOCK_32X16, // SV1_TX_32X16
+    SV1_BLOCK_32X64, // SV1_TX_32X64
+    SV1_BLOCK_64X32, // SV1_TX_64X32
+    SV1_BLOCK_4X16, // SV1_TX_4X16
+    SV1_BLOCK_16X4, // SV1_TX_16X4
+    SV1_BLOCK_8X32, // SV1_TX_8X32
+    SV1_BLOCK_32X8, // SV1_TX_32X8
+    SV1_BLOCK_16X64, // SV1_TX_16X64
+    SV1_BLOCK_64X16, // SV1_TX_64X16
 };
 
-static const int8_t txsize_log2_minus4[TX_SIZES_ALL] = {
-    0, // TX_4X4
-    2, // TX_8X8
-    4, // TX_16X16
-    6, // TX_32X32
-    6, // TX_64X64
-    1, // TX_4X8
-    1, // TX_8X4
-    3, // TX_8X16
-    3, // TX_16X8
-    5, // TX_16X32
-    5, // TX_32X16
-    6, // TX_32X64
-    6, // TX_64X32
-    2, // TX_4X16
-    2, // TX_16X4
-    4, // TX_8X32
-    4, // TX_32X8
-    5, // TX_16X64
-    5, // TX_64X16
+static const int8_t txsize_log2_minus4[SV1_TX_SIZES_ALL] = {
+    0, // SV1_TX_4X4
+    2, // SV1_TX_8X8
+    4, // SV1_TX_16X16
+    6, // SV1_TX_32X32
+    6, // SV1_TX_64X64
+    1, // SV1_TX_4X8
+    1, // SV1_TX_8X4
+    3, // SV1_TX_8X16
+    3, // SV1_TX_16X8
+    5, // SV1_TX_16X32
+    5, // SV1_TX_32X16
+    6, // SV1_TX_32X64
+    6, // SV1_TX_64X32
+    2, // SV1_TX_4X16
+    2, // SV1_TX_16X4
+    4, // SV1_TX_8X32
+    4, // SV1_TX_32X8
+    5, // SV1_TX_16X64
+    5, // SV1_TX_64X16
 };
 
 #if CONFIG_EXTQUANT

@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -625,7 +625,7 @@ void svt_aom_highbd_dc_top_predictor_64x64_avx2(uint16_t* dst, ptrdiff_t stride,
 
 // =============================================================================
 
-// DC_PRED
+// SV1_DC_PRED
 
 // 16xN
 
@@ -770,7 +770,7 @@ void svt_aom_highbd_dc_predictor_64x64_avx2(uint16_t* dst, ptrdiff_t stride, con
 
 // =============================================================================
 
-// H_PRED
+// SV1_H_PRED
 
 // 16xN
 
@@ -938,7 +938,7 @@ void svt_aom_highbd_h_predictor_64x64_avx2(uint16_t* dst, ptrdiff_t stride, cons
 
 // =============================================================================
 
-// V_PRED
+// SV1_V_PRED
 
 // 16xN
 
@@ -1350,7 +1350,7 @@ static const uint16_t sm_weights_64[128] = {
     5,   251, 4,   252, 4,   252, 4,   252 // 60 61 62 63
 };
 
-// SMOOTH_PRED
+// SV1_SMOOTH_PRED
 
 // 8xN
 
@@ -1877,7 +1877,7 @@ void svt_aom_highbd_smooth_predictor_64x64_avx2(uint16_t* dst, ptrdiff_t stride,
 
 // =============================================================================
 
-// SMOOTH_H_PRED
+// SV1_SMOOTH_H_PRED
 
 // 8xN
 
@@ -2230,7 +2230,7 @@ void svt_aom_highbd_smooth_h_predictor_64x64_avx2(uint16_t* dst, ptrdiff_t strid
 
 // =============================================================================
 
-// SMOOTH_V_PRED
+// SV1_SMOOTH_V_PRED
 
 // 8xN
 

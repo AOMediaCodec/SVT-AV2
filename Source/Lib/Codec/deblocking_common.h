@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -30,9 +30,9 @@ typedef struct Av1DeblockingParameters {
 
 #if CONFIG_NEW_INTER_MODES
 static const int mode_lf_lut[] = {
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // INTRA_MODES
-    1, 0, 1, // INTER_SINGLE_MODES (GLOBALMV == 0)
-    1, 1, 1, 0, 1, // INTER_COMPOUND_MODES (GLOBAL_GLOBALMV == 0)
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // SV1_INTRA_MODES
+    1, 0, 1, // INTER_SINGLE_MODES (SV1_GLOBALMV == 0)
+    1, 1, 1, 0, 1, // INTER_COMPOUND_MODES (SV1_GLOBAL_GLOBALMV == 0)
 #if CONFIG_OPTFLOW_REFINEMENT
     1, 1, 1, 1,
 #if CONFIG_JOINT_MVD
@@ -42,9 +42,9 @@ static const int mode_lf_lut[] = {
 };
 #else
 static const int32_t mode_lf_lut[] = {
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // INTRA_MODES
-    1, 1, 0, 1, // INTER_MODES (GLOBALMV == 0)
-    1, 1, 1, 1, 1, 1, 0, 1 // INTER_COMPOUND_MODES (GLOBAL_GLOBALMV == 0)
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // SV1_INTRA_MODES
+    1, 1, 0, 1, // INTER_MODES (SV1_GLOBALMV == 0)
+    1, 1, 1, 1, 1, 1, 0, 1 // INTER_COMPOUND_MODES (SV1_GLOBAL_GLOBALMV == 0)
 };
 #endif
 

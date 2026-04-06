@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Intel Corporation
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -910,8 +910,8 @@ typedef struct PictureParentControlSet {
 #endif
 
     // Global quant matrix tables
-    const QmVal* giqmatrix[NUM_QM_LEVELS][3][TX_SIZES_ALL];
-    const QmVal* gqmatrix[NUM_QM_LEVELS][3][TX_SIZES_ALL];
+    const QmVal* giqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
+    const QmVal* gqmatrix[NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
     int32_t      min_qmlevel;
     int32_t      max_qmlevel;
     int32_t      min_chroma_qmlevel;

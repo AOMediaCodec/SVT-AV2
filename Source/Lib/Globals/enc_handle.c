@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 3-Clause Clear License and
@@ -3818,12 +3818,12 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     // Set config info related to SB size
     if (scs->super_block_size == 128) {
-        scs->seq_header.sb_size      = BLOCK_128X128;
+        scs->seq_header.sb_size      = SV1_BLOCK_128X128;
         scs->sb_size                 = 128;
         scs->seq_header.sb_mi_size   = 32; // Size of the superblock in units of MI blocks
         scs->seq_header.sb_size_log2 = 5;
     } else {
-        scs->seq_header.sb_size      = BLOCK_64X64;
+        scs->seq_header.sb_size      = SV1_BLOCK_64X64;
         scs->sb_size                 = 64;
         scs->seq_header.sb_mi_size   = 16; // Size of the superblock in units of MI blocks
         scs->seq_header.sb_size_log2 = 4;

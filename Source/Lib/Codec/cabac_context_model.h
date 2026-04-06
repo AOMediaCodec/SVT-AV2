@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -619,11 +619,11 @@ MvClassType svt_av2_get_mv_class(int32_t z, int32_t* offset);
 #define TX_SIZE_CONTEXTS 3
 
 #if CONFIG_NEW_INTER_MODES
-#define INTER_OFFSET(mode) ((mode) - NEARMV)
-#define INTER_COMPOUND_OFFSET(mode) (uint8_t)((mode) - NEAR_NEARMV)
+#define INTER_OFFSET(mode) ((mode) - SV1_NEARMV)
+#define INTER_COMPOUND_OFFSET(mode) (uint8_t)((mode) - SV1_NEAR_NEARMV)
 #else
-#define INTER_OFFSET(mode) ((mode) - NEARESTMV)
-#define INTER_COMPOUND_OFFSET(mode) (uint8_t)((mode) - NEAREST_NEARESTMV)
+#define INTER_OFFSET(mode) ((mode) - SV1_NEARESTMV)
+#define INTER_COMPOUND_OFFSET(mode) (uint8_t)((mode) - SV1_NEAREST_NEARESTMV)
 #endif
 
 #if CONFIG_NEW_COLOR_MAP_CODING
@@ -656,11 +656,11 @@ MvClassType svt_av2_get_mv_class(int32_t z, int32_t* offset);
 #define PALETTE_UV_MODE_CONTEXTS 2
 
 // Map the number of pixels in a block size to a context
-//   16(BLOCK_4X4)                          -> 0
-//   32(BLOCK_4X8, BLOCK_8X4)               -> 1
-//   64(BLOCK_8X8, BLOCK_4x16, BLOCK_16X4)  -> 2
+//   16(SV1_BLOCK_4X4)                          -> 0
+//   32(SV1_BLOCK_4X8, SV1_BLOCK_8X4)               -> 1
+//   64(SV1_BLOCK_8X8, SV1_BLOCK_4X16, SV1_BLOCK_16X4)  -> 2
 //   ...
-// 4096(BLOCK_64X64)                        -> 8
+// 4096(SV1_BLOCK_64X64)                        -> 8
 #define PALATTE_BSIZE_CTXS 7
 
 #define KF_MODE_CONTEXTS 5
@@ -680,8 +680,8 @@ struct segmentation_probs {
 };
 
 typedef struct FrameContexts {
-    AomCdfProb txb_skip_cdf[TX_SIZES][TXB_SKIP_CONTEXTS][CDF_SIZE(2)];
-    AomCdfProb eob_extra_cdf[TX_SIZES][PLANE_TYPES][EOB_COEF_CONTEXTS][CDF_SIZE(2)];
+    AomCdfProb txb_skip_cdf[SV1_TX_SIZES][TXB_SKIP_CONTEXTS][CDF_SIZE(2)];
+    AomCdfProb eob_extra_cdf[SV1_TX_SIZES][PLANE_TYPES][EOB_COEF_CONTEXTS][CDF_SIZE(2)];
     AomCdfProb dc_sign_cdf[PLANE_TYPES][DC_SIGN_CONTEXTS][CDF_SIZE(2)];
     AomCdfProb eob_flag_cdf16[PLANE_TYPES][2][CDF_SIZE(5)];
     AomCdfProb eob_flag_cdf32[PLANE_TYPES][2][CDF_SIZE(6)];
@@ -690,9 +690,9 @@ typedef struct FrameContexts {
     AomCdfProb eob_flag_cdf256[PLANE_TYPES][2][CDF_SIZE(9)];
     AomCdfProb eob_flag_cdf512[PLANE_TYPES][2][CDF_SIZE(10)];
     AomCdfProb eob_flag_cdf1024[PLANE_TYPES][2][CDF_SIZE(11)];
-    AomCdfProb coeff_base_eob_cdf[TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS_EOB][CDF_SIZE(3)];
-    AomCdfProb coeff_base_cdf[TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS][CDF_SIZE(4)];
-    AomCdfProb coeff_br_cdf[TX_SIZES][PLANE_TYPES][LEVEL_CONTEXTS][CDF_SIZE(BR_CDF_SIZE)];
+    AomCdfProb coeff_base_eob_cdf[SV1_TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS_EOB][CDF_SIZE(3)];
+    AomCdfProb coeff_base_cdf[SV1_TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS][CDF_SIZE(4)];
+    AomCdfProb coeff_br_cdf[SV1_TX_SIZES][PLANE_TYPES][LEVEL_CONTEXTS][CDF_SIZE(BR_CDF_SIZE)];
 
 #if CONFIG_NEW_INTER_MODES
     AomCdfProb inter_single_mode_cdf[INTER_SINGLE_MODE_CONTEXTS][CDF_SIZE(INTER_SINGLE_MODES)];
@@ -704,17 +704,17 @@ typedef struct FrameContexts {
     AomCdfProb drl_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)];
 #endif
 #if CONFIG_OPTFLOW_REFINEMENT
-    AomCdfProb inter_compound_mode_cdf[INTER_COMPOUND_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_REF_TYPES)];
+    AomCdfProb inter_compound_mode_cdf[INTER_COMPOUND_MODE_CONTEXTS][CDF_SIZE(SV1_INTER_COMPOUND_REF_TYPES)];
 #else
     AomCdfProb inter_compound_mode_cdf[INTER_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_MODES)];
 #endif
-    AomCdfProb compound_type_cdf[BLOCK_SIZES_ALL][CDF_SIZE(MASKED_COMPOUND_TYPES)];
-    AomCdfProb wedge_idx_cdf[BLOCK_SIZES_ALL][CDF_SIZE(16)];
+    AomCdfProb compound_type_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(MASKED_COMPOUND_TYPES)];
+    AomCdfProb wedge_idx_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(16)];
     AomCdfProb interintra_cdf[BlockSize_GROUPS][CDF_SIZE(2)];
-    AomCdfProb wedge_interintra_cdf[BLOCK_SIZES_ALL][CDF_SIZE(2)];
+    AomCdfProb wedge_interintra_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(2)];
     AomCdfProb interintra_mode_cdf[BlockSize_GROUPS][CDF_SIZE(INTERINTRA_MODES)];
-    AomCdfProb motion_mode_cdf[BLOCK_SIZES_ALL][CDF_SIZE(MOTION_MODES)];
-    AomCdfProb obmc_cdf[BLOCK_SIZES_ALL][CDF_SIZE(2)];
+    AomCdfProb motion_mode_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(SV1_MOTION_MODES)];
+    AomCdfProb obmc_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(2)];
     AomCdfProb palette_y_size_cdf[PALATTE_BSIZE_CTXS][CDF_SIZE(PALETTE_SIZES)];
     AomCdfProb palette_uv_size_cdf[PALATTE_BSIZE_CTXS][CDF_SIZE(PALETTE_SIZES)];
 #if CONFIG_NEW_COLOR_MAP_CODING
@@ -744,14 +744,14 @@ typedef struct FrameContexts {
     NmvContext                ndvc;
     AomCdfProb                intrabc_cdf[CDF_SIZE(2)];
     struct segmentation_probs seg;
-    AomCdfProb                filter_intra_cdfs[BLOCK_SIZES_ALL][CDF_SIZE(2)];
+    AomCdfProb                filter_intra_cdfs[SV1_BLOCK_SIZES_ALL][CDF_SIZE(2)];
     AomCdfProb                filter_intra_mode_cdf[CDF_SIZE(FILTER_INTRA_MODES)];
     AomCdfProb                switchable_restore_cdf[CDF_SIZE(RESTORE_SWITCHABLE_TYPES)];
     AomCdfProb                wiener_restore_cdf[CDF_SIZE(2)];
     AomCdfProb                sgrproj_restore_cdf[CDF_SIZE(2)];
-    AomCdfProb                y_mode_cdf[BlockSize_GROUPS][CDF_SIZE(INTRA_MODES)];
-    AomCdfProb                uv_mode_cdf[CFL_ALLOWED_TYPES][INTRA_MODES][CDF_SIZE(UV_INTRA_MODES)];
-    AomCdfProb                partition_cdf[PARTITION_CONTEXTS][CDF_SIZE(EXT_PARTITION_TYPES)];
+    AomCdfProb                y_mode_cdf[BlockSize_GROUPS][CDF_SIZE(SV1_INTRA_MODES)];
+    AomCdfProb                uv_mode_cdf[CFL_ALLOWED_TYPES][SV1_INTRA_MODES][CDF_SIZE(UV_INTRA_MODES)];
+    AomCdfProb                partition_cdf[PARTITION_CONTEXTS][CDF_SIZE(SV1_EXT_PARTITION_TYPES)];
 #if CONFIG_BVP_IMPROVEMENT
     AomCdfProb intrabc_mode_cdf[CDF_SIZE(2)];
     AomCdfProb intrabc_drl_idx_cdf[MAX_REF_BV_STACK_SIZE - 1][CDF_SIZE(2)];
@@ -762,7 +762,7 @@ typedef struct FrameContexts {
        However, we keep it with the other CDFs in this struct since it needs to
        be copied to each tile to support parallelism just like the others.
        */
-    AomCdfProb kf_y_cdf[KF_MODE_CONTEXTS][KF_MODE_CONTEXTS][CDF_SIZE(INTRA_MODES)];
+    AomCdfProb kf_y_cdf[KF_MODE_CONTEXTS][KF_MODE_CONTEXTS][CDF_SIZE(SV1_INTRA_MODES)];
 
     AomCdfProb angle_delta_cdf[DIRECTIONAL_MODES][CDF_SIZE(2 * MAX_ANGLE_DELTA + 1)];
 
@@ -770,7 +770,7 @@ typedef struct FrameContexts {
     AomCdfProb delta_q_cdf[CDF_SIZE(DELTA_Q_PROBS + 1)];
     AomCdfProb delta_lf_multi_cdf[FRAME_LF_COUNT][CDF_SIZE(DELTA_LF_PROBS + 1)];
     AomCdfProb delta_lf_cdf[CDF_SIZE(DELTA_LF_PROBS + 1)];
-    AomCdfProb intra_ext_tx_cdf[EXT_TX_SETS_INTRA][EXT_TX_SIZES][INTRA_MODES][CDF_SIZE(TX_TYPES)];
+    AomCdfProb intra_ext_tx_cdf[EXT_TX_SETS_INTRA][EXT_TX_SIZES][SV1_INTRA_MODES][CDF_SIZE(TX_TYPES)];
     AomCdfProb inter_ext_tx_cdf[EXT_TX_SETS_INTER][EXT_TX_SIZES][CDF_SIZE(TX_TYPES)];
     AomCdfProb cfl_sign_cdf[CDF_SIZE(CFL_JOINT_SIGNS)];
     AomCdfProb cfl_alpha_cdf[CFL_ALPHA_CONTEXTS][CDF_SIZE(CFL_ALPHABET_SIZE)];
@@ -799,13 +799,13 @@ static AomCdfProb cdf_element_prob(const AomCdfProb* const cdf, size_t element) 
 
 static INLINE void partition_gather_horz_alike(AomCdfProb* out, const AomCdfProb* const in, BlockSize bsize) {
     out[0] = CDF_PROB_TOP;
-    out[0] -= cdf_element_prob(in, PARTITION_HORZ);
-    out[0] -= cdf_element_prob(in, PARTITION_SPLIT);
-    out[0] -= cdf_element_prob(in, PARTITION_HORZ_A);
-    out[0] -= cdf_element_prob(in, PARTITION_HORZ_B);
-    out[0] -= cdf_element_prob(in, PARTITION_VERT_A);
-    if (bsize != BLOCK_128X128) {
-        out[0] -= cdf_element_prob(in, PARTITION_HORZ_4);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_HORZ);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_SPLIT);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_HORZ_A);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_HORZ_B);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_VERT_A);
+    if (bsize != SV1_BLOCK_128X128) {
+        out[0] -= cdf_element_prob(in, SV1_PARTITION_HORZ_4);
     }
     out[0] = AOM_ICDF(out[0]);
     out[1] = AOM_ICDF(CDF_PROB_TOP);
@@ -814,13 +814,13 @@ static INLINE void partition_gather_horz_alike(AomCdfProb* out, const AomCdfProb
 
 static INLINE void partition_gather_vert_alike(AomCdfProb* out, const AomCdfProb* const in, BlockSize bsize) {
     out[0] = CDF_PROB_TOP;
-    out[0] -= cdf_element_prob(in, PARTITION_VERT);
-    out[0] -= cdf_element_prob(in, PARTITION_SPLIT);
-    out[0] -= cdf_element_prob(in, PARTITION_HORZ_A);
-    out[0] -= cdf_element_prob(in, PARTITION_VERT_A);
-    out[0] -= cdf_element_prob(in, PARTITION_VERT_B);
-    if (bsize != BLOCK_128X128) {
-        out[0] -= cdf_element_prob(in, PARTITION_VERT_4);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_VERT);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_SPLIT);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_HORZ_A);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_VERT_A);
+    out[0] -= cdf_element_prob(in, SV1_PARTITION_VERT_B);
+    if (bsize != SV1_BLOCK_128X128) {
+        out[0] -= cdf_element_prob(in, SV1_PARTITION_VERT_4);
     }
     out[0] = AOM_ICDF(out[0]);
     out[1] = AOM_ICDF(CDF_PROB_TOP);

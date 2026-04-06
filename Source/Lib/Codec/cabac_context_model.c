@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -55,7 +55,7 @@ const int32_t av1_ext_tx_inv[EXT_TX_SET_TYPES][TX_TYPES] = {
 /********************************************************************************************************************************/
 // entropymode.c
 
-const AomCdfProb svt_aom_default_kf_y_mode_cdf[KF_MODE_CONTEXTS][KF_MODE_CONTEXTS][CDF_SIZE(INTRA_MODES)] = {
+const AomCdfProb svt_aom_default_kf_y_mode_cdf[KF_MODE_CONTEXTS][KF_MODE_CONTEXTS][CDF_SIZE(SV1_INTRA_MODES)] = {
     {{AOM_CDF13(15588, 17027, 19338, 20218, 20682, 21110, 21825, 23244, 24189, 28165, 29093, 30466)},
      {AOM_CDF13(12016, 18066, 19516, 20303, 20719, 21444, 21888, 23032, 24434, 28658, 30172, 31409)},
      {AOM_CDF13(10052, 10771, 22296, 22788, 23055, 23239, 24133, 25620, 26160, 29336, 29929, 31567)},
@@ -92,13 +92,13 @@ static const AomCdfProb default_angle_delta_cdf[DIRECTIONAL_MODES][CDF_SIZE(2 * 
     {AOM_CDF7(2240, 11096, 15453, 20341, 22561, 28917)},
     {AOM_CDF7(3605, 10428, 12459, 17676, 21244, 30655)}};
 
-static const AomCdfProb default_if_y_mode_cdf[BlockSize_GROUPS][CDF_SIZE(INTRA_MODES)] = {
+static const AomCdfProb default_if_y_mode_cdf[BlockSize_GROUPS][CDF_SIZE(SV1_INTRA_MODES)] = {
     {AOM_CDF13(22801, 23489, 24293, 24756, 25601, 26123, 26606, 27418, 27945, 29228, 29685, 30349)},
     {AOM_CDF13(18673, 19845, 22631, 23318, 23950, 24649, 25527, 27364, 28152, 29701, 29984, 30852)},
     {AOM_CDF13(19770, 20979, 23396, 23939, 24241, 24654, 25136, 27073, 27830, 29360, 29730, 30659)},
     {AOM_CDF13(20155, 21301, 22838, 23178, 23261, 23533, 23703, 24804, 25352, 26575, 27016, 28049)}};
 
-static const AomCdfProb default_uv_mode_cdf[CFL_ALLOWED_TYPES][INTRA_MODES][CDF_SIZE(UV_INTRA_MODES)] = {
+static const AomCdfProb default_uv_mode_cdf[CFL_ALLOWED_TYPES][SV1_INTRA_MODES][CDF_SIZE(UV_INTRA_MODES)] = {
     {{AOM_CDF13(22631, 24152, 25378, 25661, 25986, 26520, 27055, 27923, 28244, 30059, 30941, 31961)},
      {AOM_CDF13(9513, 26881, 26973, 27046, 27118, 27664, 27739, 27824, 28359, 29505, 29800, 31796)},
      {AOM_CDF13(9845, 9915, 28663, 28704, 28757, 28780, 29198, 29822, 29854, 30764, 31777, 32029)},
@@ -126,7 +126,7 @@ static const AomCdfProb default_uv_mode_cdf[CFL_ALLOWED_TYPES][INTRA_MODES][CDF_
      {AOM_CDF14(10099, 10691, 12639, 13049, 13386, 13665, 14125, 15163, 15636, 19676, 20474, 23519, 25208)},
      {AOM_CDF14(3144, 5087, 7382, 7504, 7593, 7690, 7801, 8064, 8232, 9248, 9875, 10521, 29048)}}};
 
-static const AomCdfProb default_partition_cdf[PARTITION_CONTEXTS][CDF_SIZE(EXT_PARTITION_TYPES)] = {
+static const AomCdfProb default_partition_cdf[PARTITION_CONTEXTS][CDF_SIZE(SV1_EXT_PARTITION_TYPES)] = {
     {AOM_CDF4(19132, 25510, 30392)},
     {AOM_CDF4(13928, 19855, 28540)},
     {AOM_CDF4(12522, 23679, 28629)},
@@ -149,7 +149,7 @@ static const AomCdfProb default_partition_cdf[PARTITION_CONTEXTS][CDF_SIZE(EXT_P
     {AOM_CDF8(711, 966, 1172, 32448, 32538, 32617, 32664)},
 };
 
-static const AomCdfProb default_intra_ext_tx_cdf[EXT_TX_SETS_INTRA][EXT_TX_SIZES][INTRA_MODES][CDF_SIZE(TX_TYPES)] = {
+static const AomCdfProb default_intra_ext_tx_cdf[EXT_TX_SETS_INTRA][EXT_TX_SIZES][SV1_INTRA_MODES][CDF_SIZE(TX_TYPES)] = {
     {
         {
             {0},
@@ -434,7 +434,7 @@ static const AomCdfProb default_drl2_cdf[DRL_MODE_CONTEXTS][CDF_SIZE(2)] = {{AOM
 
 #if CONFIG_OPTFLOW_REFINEMENT
 static const AomCdfProb default_inter_compound_mode_cdf[INTER_COMPOUND_MODE_CONTEXTS]
-                                                       [CDF_SIZE(INTER_COMPOUND_REF_TYPES)] = {
+                                                       [CDF_SIZE(SV1_INTER_COMPOUND_REF_TYPES)] = {
 #else
 static const AomCdfProb default_inter_compound_mode_cdf[INTER_MODE_CONTEXTS][CDF_SIZE(INTER_COMPOUND_MODES)] = {
 #endif
@@ -478,19 +478,19 @@ static const AomCdfProb default_interintra_mode_cdf[BlockSize_GROUPS][CDF_SIZE(I
     {AOM_CDF4(2473, 9996, 26388)},
     {AOM_CDF4(4238, 11537, 25926)}};
 
-static const AomCdfProb default_wedge_interintra_cdf[BLOCK_SIZES_ALL][CDF_SIZE(2)] = {
+static const AomCdfProb default_wedge_interintra_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(2)] = {
     {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(20036)}, {AOM_CDF2(24957)}, {AOM_CDF2(26704)},
     {AOM_CDF2(27530)}, {AOM_CDF2(29564)}, {AOM_CDF2(29444)}, {AOM_CDF2(26872)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)},
     {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)},
     {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}};
 
-static const AomCdfProb default_compound_type_cdf[BLOCK_SIZES_ALL][CDF_SIZE(MASKED_COMPOUND_TYPES)] = {
+static const AomCdfProb default_compound_type_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(MASKED_COMPOUND_TYPES)] = {
     {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(23431)}, {AOM_CDF2(13171)}, {AOM_CDF2(11470)},
     {AOM_CDF2(9770)},  {AOM_CDF2(9100)},  {AOM_CDF2(8233)},  {AOM_CDF2(6172)},  {AOM_CDF2(16384)}, {AOM_CDF2(16384)},
     {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)},
     {AOM_CDF2(11820)}, {AOM_CDF2(7701)},  {AOM_CDF2(16384)}, {AOM_CDF2(16384)}};
 
-static const AomCdfProb default_wedge_idx_cdf[BLOCK_SIZES_ALL][CDF_SIZE(16)] = {
+static const AomCdfProb default_wedge_idx_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(16)] = {
     {AOM_CDF16(2048, 4096, 6144, 8192, 10240, 12288, 14336, 16384, 18432, 20480, 22528, 24576, 26624, 28672, 30720)},
     {AOM_CDF16(2048, 4096, 6144, 8192, 10240, 12288, 14336, 16384, 18432, 20480, 22528, 24576, 26624, 28672, 30720)},
     {AOM_CDF16(2048, 4096, 6144, 8192, 10240, 12288, 14336, 16384, 18432, 20480, 22528, 24576, 26624, 28672, 30720)},
@@ -514,7 +514,7 @@ static const AomCdfProb default_wedge_idx_cdf[BLOCK_SIZES_ALL][CDF_SIZE(16)] = {
     {AOM_CDF16(2048, 4096, 6144, 8192, 10240, 12288, 14336, 16384, 18432, 20480, 22528, 24576, 26624, 28672, 30720)},
     {AOM_CDF16(2048, 4096, 6144, 8192, 10240, 12288, 14336, 16384, 18432, 20480, 22528, 24576, 26624, 28672, 30720)}};
 
-static const AomCdfProb default_motion_mode_cdf[BLOCK_SIZES_ALL][CDF_SIZE(MOTION_MODES)] = {
+static const AomCdfProb default_motion_mode_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(SV1_MOTION_MODES)] = {
     {AOM_CDF3(10923, 21845)}, {AOM_CDF3(10923, 21845)}, {AOM_CDF3(10923, 21845)}, {AOM_CDF3(7651, 24760)},
     {AOM_CDF3(4738, 24765)},  {AOM_CDF3(5391, 25528)},  {AOM_CDF3(19419, 26810)}, {AOM_CDF3(5123, 23606)},
     {AOM_CDF3(11606, 24308)}, {AOM_CDF3(26260, 29116)}, {AOM_CDF3(20360, 28062)}, {AOM_CDF3(21679, 26830)},
@@ -522,7 +522,7 @@ static const AomCdfProb default_motion_mode_cdf[BLOCK_SIZES_ALL][CDF_SIZE(MOTION
     {AOM_CDF3(10923, 21845)}, {AOM_CDF3(10923, 21845)}, {AOM_CDF3(28799, 31390)}, {AOM_CDF3(26431, 30774)},
     {AOM_CDF3(28973, 31594)}, {AOM_CDF3(29742, 31203)}};
 
-static const AomCdfProb default_obmc_cdf[BLOCK_SIZES_ALL][CDF_SIZE(2)] = {
+static const AomCdfProb default_obmc_cdf[SV1_BLOCK_SIZES_ALL][CDF_SIZE(2)] = {
     {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(10437)}, {AOM_CDF2(9371)},  {AOM_CDF2(9301)},
     {AOM_CDF2(17432)}, {AOM_CDF2(14423)}, {AOM_CDF2(15142)}, {AOM_CDF2(25817)}, {AOM_CDF2(22823)}, {AOM_CDF2(22083)},
     {AOM_CDF2(30128)}, {AOM_CDF2(31014)}, {AOM_CDF2(31560)}, {AOM_CDF2(32638)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)},
@@ -864,7 +864,7 @@ static const AomCdfProb default_intrabc_drl_idx_cdf[MAX_REF_BV_STACK_SIZE - 1][C
 static const AomCdfProb default_filter_intra_mode_cdf[CDF_SIZE(FILTER_INTRA_MODES)] = {
     AOM_CDF5(8949, 12776, 17211, 29558)};
 
-static const AomCdfProb default_filter_intra_cdfs[BLOCK_SIZES_ALL][CDF_SIZE(2)] = {
+static const AomCdfProb default_filter_intra_cdfs[SV1_BLOCK_SIZES_ALL][CDF_SIZE(2)] = {
     {AOM_CDF2(4621)},  {AOM_CDF2(6743)},  {AOM_CDF2(5893)},  {AOM_CDF2(7866)},  {AOM_CDF2(12551)}, {AOM_CDF2(9394)},
     {AOM_CDF2(12408)}, {AOM_CDF2(14301)}, {AOM_CDF2(12756)}, {AOM_CDF2(22343)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)},
     {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(16384)}, {AOM_CDF2(12770)}, {AOM_CDF2(10368)},
@@ -1100,7 +1100,7 @@ static const AomCdfProb av1_default_dc_sign_cdfs[TOKEN_CDF_Q_CTXS][PLANE_TYPES][
      }},
 };
 
-static const AomCdfProb av1_default_txb_skip_cdfs[TOKEN_CDF_Q_CTXS][TX_SIZES][TXB_SKIP_CONTEXTS][CDF_SIZE(2)] = {
+static const AomCdfProb av1_default_txb_skip_cdfs[TOKEN_CDF_Q_CTXS][SV1_TX_SIZES][TXB_SKIP_CONTEXTS][CDF_SIZE(2)] = {
     {{{AOM_CDF2(31849)},
       {AOM_CDF2(5892)},
       {AOM_CDF2(12112)},
@@ -1361,7 +1361,7 @@ static const AomCdfProb av1_default_txb_skip_cdfs[TOKEN_CDF_Q_CTXS][TX_SIZES][TX
       {AOM_CDF2(16384)},
       {AOM_CDF2(16384)},
       {AOM_CDF2(16384)}}}};
-static const AomCdfProb av1_default_eob_extra_cdfs[TOKEN_CDF_Q_CTXS][TX_SIZES][PLANE_TYPES][EOB_COEF_CONTEXTS]
+static const AomCdfProb av1_default_eob_extra_cdfs[TOKEN_CDF_Q_CTXS][SV1_TX_SIZES][PLANE_TYPES][EOB_COEF_CONTEXTS]
                                                   [CDF_SIZE(2)]                                     = {{{{
                                                                          {AOM_CDF2(16961)},
                                                                          {AOM_CDF2(17223)},
@@ -1901,7 +1901,7 @@ static const AomCdfProb av1_default_eob_multi1024_cdfs[TOKEN_CDF_Q_CTXS][PLANE_T
       {AOM_CDF11(2979, 5958, 8937, 11916, 14895, 17873, 20852, 23831, 26810, 29789)}}}};
 
 static const AomCdfProb
-    av1_default_coeff_lps_multi_cdfs[TOKEN_CDF_Q_CTXS][TX_SIZES][PLANE_TYPES][LEVEL_CONTEXTS][CDF_SIZE(BR_CDF_SIZE)] = {
+    av1_default_coeff_lps_multi_cdfs[TOKEN_CDF_Q_CTXS][SV1_TX_SIZES][PLANE_TYPES][LEVEL_CONTEXTS][CDF_SIZE(BR_CDF_SIZE)] = {
         {{{{AOM_CDF4(14298, 20718, 24174)}, {AOM_CDF4(12536, 19601, 23789)}, {AOM_CDF4(8712, 15051, 19503)},
            {AOM_CDF4(6170, 11327, 15434)},  {AOM_CDF4(4742, 8926, 12538)},   {AOM_CDF4(3803, 7317, 10546)},
            {AOM_CDF4(1696, 3317, 4871)},    {AOM_CDF4(14392, 19951, 22756)}, {AOM_CDF4(15978, 23218, 26818)},
@@ -2184,7 +2184,7 @@ static const AomCdfProb
            {AOM_CDF4(8192, 16384, 24576)}, {AOM_CDF4(8192, 16384, 24576)}, {AOM_CDF4(8192, 16384, 24576)}}}}};
 
 static const AomCdfProb
-    av1_default_coeff_base_multi_cdfs[TOKEN_CDF_Q_CTXS][TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS][CDF_SIZE(
+    av1_default_coeff_base_multi_cdfs[TOKEN_CDF_Q_CTXS][SV1_TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS][CDF_SIZE(
         NUM_BASE_LEVELS + 2)] = {
         {{{{AOM_CDF4(4034, 8930, 12727)},   {AOM_CDF4(18082, 29741, 31877)}, {AOM_CDF4(12596, 26124, 30493)},
            {AOM_CDF4(9446, 21118, 27005)},  {AOM_CDF4(6308, 15141, 21279)},  {AOM_CDF4(2463, 6357, 9783)},
@@ -2748,7 +2748,7 @@ static const AomCdfProb
            {AOM_CDF4(8192, 16384, 24576)}, {AOM_CDF4(8192, 16384, 24576)}, {AOM_CDF4(8192, 16384, 24576)}}}}};
 
 static const AomCdfProb
-    av1_default_coeff_base_eob_multi_cdfs[TOKEN_CDF_Q_CTXS][TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS_EOB][CDF_SIZE(
+    av1_default_coeff_base_eob_multi_cdfs[TOKEN_CDF_Q_CTXS][SV1_TX_SIZES][PLANE_TYPES][SIG_COEF_CONTEXTS_EOB][CDF_SIZE(
         NUM_BASE_LEVELS + 1)] = {
         {{{{AOM_CDF3(17837, 29055)}, {AOM_CDF3(29600, 31446)}, {AOM_CDF3(30844, 31878)}, {AOM_CDF3(24926, 28948)}},
           {{AOM_CDF3(21365, 30026)}, {AOM_CDF3(30512, 32423)}, {AOM_CDF3(31658, 32621)}, {AOM_CDF3(29630, 31881)}}},
@@ -2923,7 +2923,7 @@ void svt_av2_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
     RESET_CDF_COUNTER(fc->drl_cdf, 2);
 #endif
 #if CONFIG_OPTFLOW_REFINEMENT
-    RESET_CDF_COUNTER(fc->inter_compound_mode_cdf, INTER_COMPOUND_REF_TYPES);
+    RESET_CDF_COUNTER(fc->inter_compound_mode_cdf, SV1_INTER_COMPOUND_REF_TYPES);
 #else
     RESET_CDF_COUNTER(fc->inter_compound_mode_cdf, INTER_COMPOUND_MODES);
 #endif
@@ -2932,7 +2932,7 @@ void svt_av2_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
     RESET_CDF_COUNTER(fc->interintra_cdf, 2);
     RESET_CDF_COUNTER(fc->wedge_interintra_cdf, 2);
     RESET_CDF_COUNTER(fc->interintra_mode_cdf, INTERINTRA_MODES);
-    RESET_CDF_COUNTER(fc->motion_mode_cdf, MOTION_MODES);
+    RESET_CDF_COUNTER(fc->motion_mode_cdf, SV1_MOTION_MODES);
     RESET_CDF_COUNTER(fc->obmc_cdf, 2);
     RESET_CDF_COUNTER(fc->palette_y_size_cdf, PALETTE_SIZES);
     RESET_CDF_COUNTER(fc->palette_uv_size_cdf, PALETTE_SIZES);
@@ -2972,7 +2972,7 @@ void svt_av2_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
     RESET_CDF_COUNTER(fc->switchable_restore_cdf, RESTORE_SWITCHABLE_TYPES);
     RESET_CDF_COUNTER(fc->wiener_restore_cdf, 2);
     RESET_CDF_COUNTER(fc->sgrproj_restore_cdf, 2);
-    RESET_CDF_COUNTER(fc->y_mode_cdf, INTRA_MODES);
+    RESET_CDF_COUNTER(fc->y_mode_cdf, SV1_INTRA_MODES);
     RESET_CDF_COUNTER_STRIDE(fc->uv_mode_cdf[0], UV_INTRA_MODES - 1, CDF_SIZE(UV_INTRA_MODES));
     RESET_CDF_COUNTER(fc->uv_mode_cdf[1], UV_INTRA_MODES);
     for (int32_t i = 0; i < PARTITION_CONTEXTS; i++) {
@@ -2985,7 +2985,7 @@ void svt_av2_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
         }
     }
     RESET_CDF_COUNTER(fc->switchable_interp_cdf, SWITCHABLE_FILTERS);
-    RESET_CDF_COUNTER(fc->kf_y_cdf, INTRA_MODES);
+    RESET_CDF_COUNTER(fc->kf_y_cdf, SV1_INTRA_MODES);
     RESET_CDF_COUNTER(fc->angle_delta_cdf, 2 * MAX_ANGLE_DELTA + 1);
     RESET_CDF_COUNTER_STRIDE(fc->tx_size_cdf[0], MAX_TX_DEPTH, CDF_SIZE(MAX_TX_DEPTH + 1));
     RESET_CDF_COUNTER(fc->tx_size_cdf[1], MAX_TX_DEPTH + 1);

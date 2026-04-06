@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -893,7 +893,7 @@ void svt_aom_dc_left_predictor_32x8_sse2(uint8_t* dst, ptrdiff_t stride, const u
 }
 
 // -----------------------------------------------------------------------------
-// DC_PRED
+// SV1_DC_PRED
 
 void svt_aom_dc_predictor_4x8_sse2(uint8_t* dst, ptrdiff_t stride, const uint8_t* above, const uint8_t* left) {
     const __m128i sum_left  = dc_sum_8(left);

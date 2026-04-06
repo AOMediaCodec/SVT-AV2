@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -71,7 +71,7 @@ int32_t svt_aom_get_switchable_rate(BlockModeInfo* block_mi, const FrameHeader* 
 static INLINE int32_t av1_is_interp_needed_md(BlockModeInfo* block_mi, PictureControlSet* pcs, BlockSize bsize) {
     /*Disable check on skip_mode_allowed (i.e. skip_mode).  If IFS is selected, skip_mode will be
      * disabled.*/
-    if (block_mi->motion_mode == WARPED_CAUSAL) {
+    if (block_mi->motion_mode == SV1_WARPED_CAUSAL) {
         return 0;
     }
 
@@ -95,7 +95,7 @@ static INLINE int16_t av1_drl_ctx(int16_t mode_ctx) {
 // See write_drl_idx for a description of how this works.
 // With CONFIG_NEW_INTER_MODES, this computes the bit cost
 // of writing the full 4-value DRL index instead of the
-// 3-value index that was used for NEARMV before.  This will
+// 3-value index that was used for SV1_NEARMV before.  This will
 // also guarantee a DRL cost of zero if the mode does not need
 // a DRL index.
 int get_drl_cost(MdRateEstimationContext* r, int max_drl_bits, PredictionMode mode, uint8_t drl_idx, int16_t mode_ctx);
@@ -111,36 +111,36 @@ static INLINE uint8_t av1_drl_ctx(const CandidateMv* ref_mv_stack, int32_t ref_i
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class);
 
 #if CONFIG_OPTFLOW_REFINEMENT
-static const int comp_idx_to_opfl_mode[INTER_COMPOUND_REF_TYPES] = {
-    NEAR_NEARMV_OPTFLOW,
-    NEAR_NEWMV_OPTFLOW,
-    NEW_NEARMV_OPTFLOW,
+static const int comp_idx_to_opfl_mode[SV1_INTER_COMPOUND_REF_TYPES] = {
+    SV1_NEAR_NEARMV_OPTFLOW,
+    SV1_NEAR_NEWMV_OPTFLOW,
+    SV1_NEW_NEARMV_OPTFLOW,
     -1,
-    NEW_NEWMV_OPTFLOW,
+    SV1_NEW_NEWMV_OPTFLOW,
 #if CONFIG_JOINT_MVD
-    JOINT_NEWMV_OPTFLOW,
+    SV1_JOINT_NEWMV_OPTFLOW,
 #endif // CONFIG_JOINT_MVD
 };
 
 static INLINE int opfl_get_comp_idx(int mode) {
     switch (mode) {
-    case NEAR_NEARMV:
-    case NEAR_NEARMV_OPTFLOW:
-        return INTER_COMPOUND_OFFSET(NEAR_NEARMV);
-    case NEAR_NEWMV:
-    case NEAR_NEWMV_OPTFLOW:
-        return INTER_COMPOUND_OFFSET(NEAR_NEWMV);
-    case NEW_NEARMV:
-    case NEW_NEARMV_OPTFLOW:
-        return INTER_COMPOUND_OFFSET(NEW_NEARMV);
-    case NEW_NEWMV:
-    case NEW_NEWMV_OPTFLOW:
-        return INTER_COMPOUND_OFFSET(NEW_NEWMV);
-    case GLOBAL_GLOBALMV:
-        return INTER_COMPOUND_OFFSET(GLOBAL_GLOBALMV);
+    case SV1_NEAR_NEARMV:
+    case SV1_NEAR_NEARMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(SV1_NEAR_NEARMV);
+    case SV1_NEAR_NEWMV:
+    case SV1_NEAR_NEWMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(SV1_NEAR_NEWMV);
+    case SV1_NEW_NEARMV:
+    case SV1_NEW_NEARMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(SV1_NEW_NEARMV);
+    case SV1_NEW_NEWMV:
+    case SV1_NEW_NEWMV_OPTFLOW:
+        return INTER_COMPOUND_OFFSET(SV1_NEW_NEWMV);
+    case SV1_GLOBAL_GLOBALMV:
+        return INTER_COMPOUND_OFFSET(SV1_GLOBAL_GLOBALMV);
 #if CONFIG_JOINT_MVD
     case JOINT_NEWMV:
-    case JOINT_NEWMV_OPTFLOW:
+    case SV1_JOINT_NEWMV_OPTFLOW:
         return INTER_COMPOUND_OFFSET(JOINT_NEWMV);
 #endif // CONFIG_JOINT_MVD
     default:

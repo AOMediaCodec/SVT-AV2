@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -90,7 +90,7 @@ typedef struct ModeDecisionCandidateBuffer {
     uint8_t     u_has_coeff;
     uint8_t     v_has_coeff;
     uint16_t    y_has_coeff;
-    // The prediction of SIMPLE_TRANSLATION is not valid when OBMC face-off is used (where OBMC will re-use the pred buffer of SIMPLE_TRANSLATION)
+    // The prediction of SV1_SIMPLE_TRANSLATION is not valid when OBMC face-off is used (where OBMC will re-use the pred buffer of SV1_SIMPLE_TRANSLATION)
     bool valid_luma_pred;
 } ModeDecisionCandidateBuffer;
 
@@ -140,11 +140,11 @@ EbErrorType generate_md_stage_0_cand_light_pd0(struct ModeDecisionContext* ctx, 
                                                PictureControlSet* pcs);
 
 static INLINE int svt_aom_is_interintra_allowed_bsize(const BlockSize bsize) {
-    return (bsize >= BLOCK_8X8) && (bsize <= BLOCK_32X32);
+    return (bsize >= SV1_BLOCK_8X8) && (bsize <= SV1_BLOCK_32X32);
 }
 
 static INLINE int svt_aom_is_interintra_allowed_mode(const PredictionMode mode) {
-    return (mode >= SINGLE_INTER_MODE_START) && (mode < SINGLE_INTER_MODE_END);
+    return (mode >= SV1_SINGLE_INTER_MODE_START) && (mode < SV1_SINGLE_INTER_MODE_END);
 }
 
 static INLINE int svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]) {
