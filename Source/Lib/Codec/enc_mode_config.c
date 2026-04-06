@@ -2044,7 +2044,11 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         break;
     }
     // Set the Multi-Pass PD level
+#if SHUT_PD0
+    pcs->multi_pass_pd_level = MULTI_PASS_PD_OFF;
+#else
     pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
+#endif
 
     // Set intra-bc level
     uint8_t intrabc_level = 0;
@@ -4987,6 +4991,9 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
         assert(0);
         break;
     }
+#if MDS0_3_ONLY
+    md_staging_mode = MD_STAGING_MODE_0;
+#endif
 
     if (ctx) {
         NicScalingCtrls* nic_scaling_ctrls    = &ctx->nic_ctrls.scaling_ctrls;
@@ -8223,6 +8230,9 @@ uint8_t svt_aom_get_nsq_geom_level_default(EncMode enc_mode, InputCoeffLvl coeff
     } else {
         nsq_geom_level = 3;
     }
+#if USE_32X32_ONLY // nsq geom default
+    nsq_geom_level = 0;
+#endif
     return nsq_geom_level;
 }
 
@@ -8234,6 +8244,9 @@ uint8_t svt_aom_get_nsq_geom_level_rtc(EncMode enc_mode) {
         nsq_geom_level = 4;
     }
 
+#if USE_32X32_ONLY // nsq geom rtc
+    nsq_geom_level = 0;
+#endif
     return nsq_geom_level;
 }
 
@@ -8246,6 +8259,9 @@ uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode) {
     } else {
         nsq_geom_level = 0;
     }
+#if USE_32X32_ONLY // nsq geom allintra
+    nsq_geom_level = 0;
+#endif
     return nsq_geom_level;
 }
 
@@ -8612,6 +8628,9 @@ uint8_t svt_aom_get_chroma_level_default(EncMode enc_mode, const uint8_t is_isli
     } else {
         chroma_level = 5;
     }
+#if INTRA_DC_ONLY // chroma_level default
+    chroma_level = 5;
+#endif
 
     return chroma_level;
 }
@@ -8628,6 +8647,9 @@ uint8_t svt_aom_get_chroma_level_rtc(EncMode enc_mode, const uint8_t is_islice) 
     } else {
         chroma_level = 5;
     }
+#if INTRA_DC_ONLY // chroma_level rtc
+    chroma_level = 5;
+#endif
 
     return chroma_level;
 }
@@ -8644,6 +8666,9 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
     } else {
         chroma_level = 5;
     }
+#if INTRA_DC_ONLY // chroma_level allintra
+    chroma_level = 5;
+#endif
 
     return chroma_level;
 }
@@ -8768,6 +8793,9 @@ static void set_pic_lpd0_lvl_default(PictureControlSet* pcs, EncMode enc_mode) {
     if (pcs->scs->super_block_size == 128) {
         pcs->pic_lpd0_lvl = 0;
     }
+#if SHUT_LIGHT_PD_PATHS // LPD0 default
+    pcs->pic_lpd0_lvl = 0;
+#endif
 }
 
 static void set_pic_lpd0_lvl_rtc(PictureControlSet* pcs, EncMode enc_mode) {
@@ -8807,6 +8835,10 @@ static void set_pic_lpd0_lvl_rtc(PictureControlSet* pcs, EncMode enc_mode) {
     if (pcs->scs->super_block_size == 128) {
         pcs->pic_lpd0_lvl = 0;
     }
+
+#if SHUT_LIGHT_PD_PATHS // LPD0 rtc
+    pcs->pic_lpd0_lvl = 0;
+#endif
 }
 
 static void set_pic_lpd0_lvl_allintra(PictureControlSet* pcs, EncMode enc_mode) {
@@ -8821,6 +8853,9 @@ static void set_pic_lpd0_lvl_allintra(PictureControlSet* pcs, EncMode enc_mode) 
     if (pcs->scs->super_block_size == 128) {
         pcs->pic_lpd0_lvl = 0;
     }
+#if SHUT_LIGHT_PD_PATHS // LPD0 allintra
+    pcs->pic_lpd0_lvl = 0;
+#endif
 }
 
 uint8_t get_inter_compound_level(EncMode enc_mode) {
@@ -9132,6 +9167,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->txt_level = 0;
     }
+#if SHUT_TXT_TXS // txt default
+    pcs->txt_level = 0;
+#endif
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
     pcs->tx_shortcut_level = 0;
@@ -9194,6 +9232,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             pcs->cfl_level = 0;
         }
     }
+#if INTRA_DC_ONLY // cfl level default
+    pcs->cfl_level = 0;
+#endif
 
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
@@ -9277,6 +9318,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             pcs->txs_level = pcs->txs_level == 1 ? pcs->txs_level : pcs->txs_level - 1;
         }
     }
+#if SHUT_TXT_TXS // txs default
+    pcs->txs_level = 0;
+#endif
     // Set tx_mode for the frame header
     frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
     // Set the level for nic
@@ -9504,6 +9548,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->pic_lpd1_lvl = 0;
     }
 
+#if SHUT_LIGHT_PD_PATHS // LPD1 default
+    pcs->pic_lpd1_lvl = 0;
+#endif
     pcs->lambda_weight = 0;
     if (pcs->scs->static_config.tune == TUNE_IQ) {
         // Adjust lambda weight towards more favorable still-picture performance (from 128 to 200),
@@ -9680,6 +9727,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->txt_level = 0;
     }
+#if SHUT_TXT_TXS // txt rtc
+    pcs->txt_level = 0;
+#endif
     // Set the level for the txt shortcut feature
     // Any tx_shortcut_level having the chroma detector off in REF frames should be reserved for M13+
     pcs->tx_shortcut_level = 0;
@@ -9745,6 +9795,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->cfl_level = is_islice ? 2 : 0;
     }
+#if INTRA_DC_ONLY // cfl level rtc
+    pcs->cfl_level = 0;
+#endif
 
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
@@ -9830,6 +9883,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
             pcs->txs_level = pcs->txs_level == 1 ? pcs->txs_level : pcs->txs_level - 1;
         }
     }
+#if SHUT_TXT_TXS // txs rtc
+    pcs->txs_level = 0;
+#endif
     // Set tx_mode for the frame header
     frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
     // Set the level for nic
@@ -9981,6 +10037,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     if (pcs->pic_lpd1_lvl && !(ppcs->hbd_md == 0 && pcs->pic_disallow_4x4 == true && scs->super_block_size == 64)) {
         pcs->pic_lpd1_lvl = 0;
     }
+#if SHUT_LIGHT_PD_PATHS // LPD0 rtc
+    pcs->pic_lpd1_lvl = 0;
+#endif
 
     pcs->lambda_weight = 0;
     if (pcs->scs->static_config.tune == TUNE_IQ) {
@@ -10068,6 +10127,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->txt_level = 10;
     }
+#if SHUT_TXT_TXS // txt allintra
+    pcs->txt_level = 0;
+#endif
 
     // Set the level for the txt shortcut feature
     pcs->tx_shortcut_level = 0;
@@ -10109,6 +10171,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->cfl_level = 0;
     }
+#if INTRA_DC_ONLY // cfl level allintra
+    pcs->cfl_level = 0;
+#endif
 
     // Set the level for new/nearest/near injection
     pcs->new_nearest_near_comb_injection = 0;
@@ -10147,6 +10212,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
             pcs->txs_level = pcs->txs_level == 1 ? pcs->txs_level : pcs->txs_level - 1;
         }
     }
+#if SHUT_TXT_TXS // txs allintra
+    pcs->txs_level = 0;
+#endif
     // Set tx_mode for the frame header
     frm_hdr->tx_mode = (pcs->txs_level) ? TX_MODE_SELECT : TX_MODE_LARGEST;
 
@@ -10211,6 +10279,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         }
     }
     pcs->pic_lpd1_lvl = 0;
+#if SHUT_LIGHT_PD_PATHS // LPD0 all intra
+    pcs->pic_lpd1_lvl = 0;
+#endif
 
     pcs->lambda_weight = 0;
     if (pcs->scs->static_config.tune == TUNE_IQ) {
