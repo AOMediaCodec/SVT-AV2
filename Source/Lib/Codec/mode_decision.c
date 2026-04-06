@@ -3804,9 +3804,13 @@ EbErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext
         if (ctx->cand_reduction_ctrls.cand_elimination_ctrls.enabled) {
             eliminate_candidate_based_on_pme_me_results(ctx, &dc_cand_only_flag);
         }
+#if INTRA_DC_ONLY
+        dc_cand_only_flag = 1;
+#endif
         if (ctx->blk_geom->sq_size < 128) {
             inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
         }
+#if !INTRA_DC_ONLY
         if (ctx->filter_intra_ctrls.enabled && svt_aom_filter_intra_allowed_bsize(ctx->blk_geom->bsize)) {
             inject_filter_intra_candidates(pcs, ctx, &cand_total_cnt);
         }
@@ -3845,10 +3849,13 @@ EbErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext
                 }
             }
         }
+#endif
     }
+#if !INTRA_DC_ONLY
     if (slice_type != I_SLICE) {
         svt_aom_inject_inter_candidates(pcs, ctx, &cand_total_cnt);
     }
+#endif
     // For I_SLICE, DC is always injected, and therefore there is no a risk of no candidates @ md_syage_0()
     // For non I_SLICE, there is a risk of no candidates @ md_stage_0() because of the INTER candidates pruning techniques
     if (slice_type != I_SLICE && cand_total_cnt == 0) {

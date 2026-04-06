@@ -6606,6 +6606,9 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
 
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictureBufferDesc* input_pic,
                        BlockLocation* loc) {
+#if MDS0_3_ONLY
+    assert(0 && "Shoudln't be in MDS1");
+#endif
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // Set MD Staging full_loop_core settings
@@ -6627,6 +6630,9 @@ static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
 
 static void md_stage_2(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictureBufferDesc* input_pic,
                        BlockLocation* loc) {
+#if MDS0_3_ONLY
+    assert(0 && "Shoudln't be in MDS2");
+#endif
     ModeDecisionCandidateBuffer** cand_bf_ptr_array = &(ctx->cand_bf_ptr_array[0]);
 
     // If IFS is set to MDS1, but MDS1 is bypassed, perform IFS in MDS2 instead. Note if ctx->perform_mds1 is false, MDS2 is also skipped
@@ -9963,6 +9969,12 @@ static bool test_split_partition_lpd0(SequenceControlSet* scs, PictureControlSet
  */
 bool svt_aom_pick_partition_lpd0(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds,
                                  PC_TREE* pc_tree, int mi_row, int mi_col) {
+#if SHUT_LIGHT_PD_PATHS
+    assert(0 && "Should not be in a light PD path");
+#endif
+#if SHUT_PD0
+    assert(0 && "Should not be in PD0 path");
+#endif
     // get the input picture; if high bit-depth, pad the input pic
     EbPictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
 
@@ -10045,6 +10057,9 @@ static void test_split_partition_lpd1(SequenceControlSet* scs, PictureControlSet
  */
 void svt_aom_pick_partition_lpd1(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds,
                                  PC_TREE* pc_tree, int mi_row, int mi_col) {
+#if SHUT_LIGHT_PD_PATHS
+    assert(0 && "Should not be in a light PD path");
+#endif
     // LPD1 assumes 8bit MD; if it's 16bit and bypassing encdec, the high bit depth pic will
     // be used in MDS3 only to generate a conformant recon.
     EbPictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
@@ -10374,6 +10389,9 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
             ctx->blk_geom                   = get_blk_geom_mds(scs->blk_geom_mds, blk_idx_mds);
             pc_tree->block_data[shape][nsi] = ctx->blk_ptr = &ctx->md_blk_arr_nsq[blk_idx_mds];
 
+#if USE_32X32_ONLY
+            assert(ctx->blk_geom->bwidth == 32 && ctx->blk_geom->bheight == 32);
+#endif
             // Get the origin of the current block (within the NSQ shape). Don't want to overwrite
             // mi_row/col, which should remain the SQ origin since that will be reused for processing
             // future shapes.
@@ -10465,6 +10483,9 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
  */
 bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds,
                             PC_TREE* pc_tree, int mi_row, int mi_col) {
+#if SHUT_PD0
+    assert(ctx->pd_pass == PD_PASS_1 && "Should not be in PD0 path");
+#endif
     pc_tree->mi_row    = mi_row;
     pc_tree->mi_col    = mi_col;
     pc_tree->rdc.valid = 0;

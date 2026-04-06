@@ -34,6 +34,14 @@
 extern "C" {
 #endif // __cplusplus
 
+// Debugging macros
+#define SHUT_LIGHT_PD_PATHS 0
+#define SHUT_PD0            0
+#define USE_32X32_ONLY      0 // Assumes picture dimensions can support 32x32 at boundaries
+#define MDS0_3_ONLY         0
+#define INTRA_DC_ONLY       0 // Assumes regular PD path only
+#define SHUT_TXT_TXS        0
+
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
 #define DEBUG_TPL               0 // Prints to debug TPL
