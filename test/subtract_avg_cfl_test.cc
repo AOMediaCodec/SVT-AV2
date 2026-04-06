@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -50,20 +50,20 @@ namespace {
 using svt_av2_test_tool::SVTRandom;
 
 /** Defines of test parameters */
-static TxSize TEST_PARAMS[] = {TX_4X4,
-                               TX_4X8,
-                               TX_4X16,
-                               TX_8X4,
-                               TX_8X8,
-                               TX_8X16,
-                               TX_8X32,
-                               TX_16X4,
-                               TX_16X8,
-                               TX_16X16,
-                               TX_16X32,
-                               TX_32X8,
-                               TX_32X16,
-                               TX_32X32};
+static TxSize TEST_PARAMS[] = {SV1_TX_4X4,
+                               SV1_TX_4X8,
+                               SV1_TX_4X16,
+                               SV1_TX_8X4,
+                               SV1_TX_8X8,
+                               SV1_TX_8X16,
+                               SV1_TX_8X32,
+                               SV1_TX_16X4,
+                               SV1_TX_16X8,
+                               SV1_TX_16X16,
+                               SV1_TX_16X32,
+                               SV1_TX_32X8,
+                               SV1_TX_32X16,
+                               SV1_TX_32X32};
 
 typedef CflSubtractAverageFn (*get_sub_avg_fn)(TxSize tx_size);
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -224,7 +224,7 @@ class CDEFBlockTest : public ::testing::TestWithParam<cdef_dir_param_t> {
                             4x4 2x subsampled blocks will produce different
                             outputs (expected), and are not tested.
                             */
-                            if (bsize_ > BLOCK_4X4)
+                            if (bsize_ > SV1_BLOCK_4X4)
                                 run_test(pri_damping, sec_damping, 2);
                         }
                     }
@@ -369,8 +369,8 @@ INSTANTIATE_TEST_SUITE_P(
     AVX512, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_avx2),
                        ::testing::Values(&svt_cdef_filter_block_c),
-                       ::testing::Values(BLOCK_4X4, BLOCK_4X8, BLOCK_8X4,
-                                         BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
+                                         SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(2)));
 #endif
@@ -379,8 +379,8 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_avx2),
                        ::testing::Values(&svt_cdef_filter_block_c),
-                       ::testing::Values(BLOCK_4X4, BLOCK_4X8, BLOCK_8X4,
-                                         BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
+                                         SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(1)));
 
@@ -390,8 +390,8 @@ INSTANTIATE_TEST_SUITE_P(
     SSE4_1, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_avx2),
                        ::testing::Values(&svt_av2_cdef_filter_block_sse4_1),
-                       ::testing::Values(BLOCK_4X4, BLOCK_4X8, BLOCK_8X4,
-                                         BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
+                                         SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(1)));
 
@@ -403,8 +403,8 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_neon),
                        ::testing::Values(&svt_cdef_filter_block_c),
-                       ::testing::Values(BLOCK_4X4, BLOCK_4X8, BLOCK_8X4,
-                                         BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
+                                         SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(0)));
 #endif  // defined(ARCH_AARCH64)
@@ -774,7 +774,7 @@ INSTANTIATE_TEST_SUITE_P(
  * Test coverage:
  * Test cases:
  * bitdepth: 8, 10, 12
- * BlockSize: {BLOCK_4X4, BLOCK_4X8, BLOCK_8X4, BLOCK_8X8}
+ * BlockSize: {SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4, SV1_BLOCK_8X8}
  * Pli: 0, 1, 2
  *
  */
@@ -824,7 +824,7 @@ class CDEFComputeCdefDist16Bit
                 }
 
                 const BlockSize test_bs[] = {
-                    BLOCK_4X4, BLOCK_4X8, BLOCK_8X4, BLOCK_8X8};
+                    SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4, SV1_BLOCK_8X8};
                 for (int i = 0; i < 4; ++i) {
                     for (int plane = 0; plane < 3; ++plane) {
                         // Allowable subsampling values are: 1, 2
@@ -939,7 +939,7 @@ class CDEFComputeCdefDist8BitTest
                 }
 
                 const BlockSize test_bs[] = {
-                    BLOCK_4X4, BLOCK_4X8, BLOCK_8X4, BLOCK_8X8};
+                    SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4, SV1_BLOCK_8X8};
                 for (int i = 0; i < 4; ++i) {
                     for (int plane = 0; plane < 3; ++plane) {
                         // Allowable subsampling values are: 1, 2

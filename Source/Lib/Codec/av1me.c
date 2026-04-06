@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2016, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -21,22 +21,22 @@
 #include "md_process.h"
 #include "adaptive_mv_pred.h"
 
-AomVarianceFnPtr svt_aom_mefn_ptr[BLOCK_SIZES_ALL];
+AomVarianceFnPtr svt_aom_mefn_ptr[SV1_BLOCK_SIZES_ALL];
 
 void init_fn_ptr(void) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #define BFP0(w, h)                                                                     \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].sdf       = svt_aom_sad##w##x##h;                \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].vf        = svt_aom_variance##w##x##h;           \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].vf_hbd_10 = svt_aom_highbd_10_variance##w##x##h; \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].svf       = svt_aom_sub_pixel_variance##w##x##h; \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].sdx4df    = svt_aom_sad##w##x##h##x4d;
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].sdf       = svt_aom_sad##w##x##h;                \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].vf        = svt_aom_variance##w##x##h;           \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].vf_hbd_10 = svt_aom_highbd_10_variance##w##x##h; \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].svf       = svt_aom_sub_pixel_variance##w##x##h; \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].sdx4df    = svt_aom_sad##w##x##h##x4d;
 #else
 #define BFP0(w, h)                                                                  \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].sdf    = svt_aom_sad##w##x##h;                \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].vf     = svt_aom_variance##w##x##h;           \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].svf    = svt_aom_sub_pixel_variance##w##x##h; \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].sdx4df = svt_aom_sad##w##x##h##x4d;
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].sdf    = svt_aom_sad##w##x##h;                \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].vf     = svt_aom_variance##w##x##h;           \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].svf    = svt_aom_sub_pixel_variance##w##x##h; \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].sdx4df = svt_aom_sad##w##x##h##x4d;
 #endif
     BFP0(4, 16)
     BFP0(16, 4)
@@ -62,9 +62,9 @@ void init_fn_ptr(void) {
     BFP0(4, 4)
 #if CONFIG_ENABLE_OBMC
 #define OBFP(w, h)                                                           \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].osdf = svt_aom_obmc_sad##w##x##h;      \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].ovf  = svt_aom_obmc_variance##w##x##h; \
-    svt_aom_mefn_ptr[BLOCK_##w##X##h].osvf = svt_aom_obmc_sub_pixel_variance##w##x##h;
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].osdf = svt_aom_obmc_sad##w##x##h;      \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].ovf  = svt_aom_obmc_variance##w##x##h; \
+    svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].osvf = svt_aom_obmc_sub_pixel_variance##w##x##h;
     OBFP(128, 128)
     OBFP(128, 64)
     OBFP(64, 128)

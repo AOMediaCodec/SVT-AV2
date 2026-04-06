@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -289,7 +289,7 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
     for (q = 0; q < NUM_QM_LEVELS; ++q) {
         for (c = 0; c < num_planes; ++c) {
             current = 0;
-            for (t = 0; t < TX_SIZES_ALL; ++t) {
+            for (t = 0; t < SV1_TX_SIZES_ALL; ++t) {
                 const int32_t size       = tx_size_2d[t];
                 const TxSize  qm_tx_size = av1_get_adjusted_tx_size(t);
                 if (q == NUM_QM_LEVELS - 1) {
@@ -310,7 +310,7 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
 #else
     for (q = 0; q < NUM_QM_LEVELS; ++q) {
         for (c = 0; c < num_planes; ++c) {
-            for (t = 0; t < TX_SIZES_ALL; ++t) {
+            for (t = 0; t < SV1_TX_SIZES_ALL; ++t) {
                 pcs->gqmatrix[q][c][t]  = NULL;
                 pcs->giqmatrix[q][c][t] = NULL;
             }
@@ -1286,7 +1286,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             pcs->ppcs->enable_restoration = 0;
         }
 
-        // The following shortcuts are necessary to enforce the use of block_4x4, block_8x8, and Tx_4x4,
+        // The following shortcuts are necessary to enforce the use of SV1_BLOCK_4X4, SV1_BLOCK_8X8, and SV1_TX_4X4,
         // these cannot be controlled at the block level, so they are invoked even if only one segment is marked as lossless
         if (frm_hdr
                 ->coded_lossless /*|| (frm_hdr->segmentation_params.segmentation_enabled && has_lossless_segment)*/) {

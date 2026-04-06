@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2016, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -1002,7 +1002,7 @@ void svt_cdef_filter_block_avx2(uint8_t* dst8, uint16_t* dst16, int32_t dstride,
                                 int32_t pri_strength, int32_t sec_strength, int32_t dir, int32_t pri_damping,
                                 int32_t sec_damping, int32_t bsize, int32_t coeff_shift, uint8_t subsampling_factor) {
     if (dst8) {
-        if (bsize == BLOCK_8X8) {
+        if (bsize == SV1_BLOCK_8X8) {
             svt_cdef_filter_block_8xn_8_avx2(dst8,
                                              dstride,
                                              in,
@@ -1014,7 +1014,7 @@ void svt_cdef_filter_block_avx2(uint8_t* dst8, uint16_t* dst16, int32_t dstride,
                                              coeff_shift,
                                              8,
                                              subsampling_factor);
-        } else if (bsize == BLOCK_4X8) {
+        } else if (bsize == SV1_BLOCK_4X8) {
             svt_cdef_filter_block_4xn_8_avx2(dst8,
                                              dstride,
                                              in,
@@ -1026,7 +1026,7 @@ void svt_cdef_filter_block_avx2(uint8_t* dst8, uint16_t* dst16, int32_t dstride,
                                              coeff_shift,
                                              8,
                                              subsampling_factor);
-        } else if (bsize == BLOCK_8X4) {
+        } else if (bsize == SV1_BLOCK_8X4) {
             svt_cdef_filter_block_8xn_8_avx2(dst8,
                                              dstride,
                                              in,
@@ -1052,7 +1052,7 @@ void svt_cdef_filter_block_avx2(uint8_t* dst8, uint16_t* dst16, int32_t dstride,
                                              1); // subsampling facotr of 1 b/c can't subsample 4x4 - done as one shot
         }
     } else {
-        if (bsize == BLOCK_8X8) {
+        if (bsize == SV1_BLOCK_8X8) {
             //When subsampling_factor is 4 then we cannot use AVX512 kernel because it load 4 lines(block height 16 in this case)
             if (subsampling_factor == 4) {
                 svt_cdef_filter_block_8xn_16_avx2(in,
@@ -1079,7 +1079,7 @@ void svt_cdef_filter_block_avx2(uint8_t* dst8, uint16_t* dst16, int32_t dstride,
                                              8,
                                              subsampling_factor);
             }
-        } else if (bsize == BLOCK_4X8) {
+        } else if (bsize == SV1_BLOCK_4X8) {
             svt_cdef_filter_block_4xn_16_avx2(dst16,
                                               dstride,
                                               in,
@@ -1091,7 +1091,7 @@ void svt_cdef_filter_block_avx2(uint8_t* dst8, uint16_t* dst16, int32_t dstride,
                                               coeff_shift,
                                               8,
                                               subsampling_factor);
-        } else if (bsize == BLOCK_8X4) {
+        } else if (bsize == SV1_BLOCK_8X4) {
             svt_cdef_filter_block_8xn_16_avx2(in,
                                               pri_strength,
                                               sec_strength,
@@ -1104,7 +1104,7 @@ void svt_cdef_filter_block_avx2(uint8_t* dst8, uint16_t* dst16, int32_t dstride,
                                               4,
                                               subsampling_factor);
         } else {
-            assert(bsize == BLOCK_4X4);
+            assert(bsize == SV1_BLOCK_4X4);
             svt_cdef_filter_block_4xn_16_avx2(dst16,
                                               dstride,
                                               in,

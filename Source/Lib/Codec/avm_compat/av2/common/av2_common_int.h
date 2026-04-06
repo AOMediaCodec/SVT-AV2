@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -484,11 +484,11 @@ struct CommonQuantParams {
     /*!
       * Global dquantization matrix table.
       */
-    const qm_val_t* giqmatrix[AV2_NUM_QM_LEVELS][3][TX_SIZES_ALL];
+    const qm_val_t* giqmatrix[AV2_NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
     /*!
      * Global quantization matrix table.
      */
-    const qm_val_t* gqmatrix[AV2_NUM_QM_LEVELS][3][TX_SIZES_ALL];
+    const qm_val_t* gqmatrix[AV2_NUM_QM_LEVELS][3][SV1_TX_SIZES_ALL];
     /**@}*/
 
     /**
@@ -498,15 +498,15 @@ struct CommonQuantParams {
     /*!
       * Local dequant matrix for Y plane.
       */
-    const qm_val_t* y_iqmatrix[MAX_SEGMENTS][TX_SIZES_ALL];
+    const qm_val_t* y_iqmatrix[MAX_SEGMENTS][SV1_TX_SIZES_ALL];
     /*!
      * Local dequant matrix for U plane.
      */
-    const qm_val_t* u_iqmatrix[MAX_SEGMENTS][TX_SIZES_ALL];
+    const qm_val_t* u_iqmatrix[MAX_SEGMENTS][SV1_TX_SIZES_ALL];
     /*!
      * Local dequant matrix for V plane.
      */
-    const qm_val_t* v_iqmatrix[MAX_SEGMENTS][TX_SIZES_ALL];
+    const qm_val_t* v_iqmatrix[MAX_SEGMENTS][SV1_TX_SIZES_ALL];
     /**@}*/
 
     /*!

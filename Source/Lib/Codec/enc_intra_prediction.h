@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -25,19 +25,19 @@ static const IntraSize svt_aom_intra_unit[] =
 {
     /*Note: e.g for V: there are case where we need the first
             pixel from left to pad the ref array */
-    {1,1},//DC_PRED
-    {1,1},//V_PRED
-    {1,1},//H_PRED
-    {2,1},//D45_PRED
-    {1,1},//D135_PRED
-    {1,1},//D113_PRED
-    {1,1},//D157_PRED
-    {1,2},//D203_PRED
-    {2,1},//D67_PRED
-    {1,1},//SMOOTH_PRED
-    {1,1},//SMOOTH_V_PRED
-    {1,1},//SMOOTH_H_PRED
-    {2,2} //PAETH_PRED
+    {1,1},//SV1_DC_PRED
+    {1,1},//SV1_V_PRED
+    {1,1},//SV1_H_PRED
+    {2,1},//SV1_D45_PRED
+    {1,1},//SV1_D135_PRED
+    {1,1},//SV1_D113_PRED
+    {1,1},//SV1_D157_PRED
+    {1,2},//SV1_D203_PRED
+    {2,1},//SV1_D67_PRED
+    {1,1},//SV1_SMOOTH_PRED
+    {1,1},//SV1_SMOOTH_V_PRED
+    {1,1},//SV1_SMOOTH_H_PRED
+    {2,2} //SV1_PAETH_PRED
 };
 // clang-format on
 

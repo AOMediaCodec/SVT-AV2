@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2018, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -219,7 +219,7 @@ DECLARE_ALIGNED(16, static const int16_t, av1_eob_to_eobxy_32x8_default[8]) = {
     0x071f,
 };
 
-DECLARE_ALIGNED(16, static const int16_t*, av1_eob_to_eobxy_default[TX_SIZES_ALL]) = {
+DECLARE_ALIGNED(16, static const int16_t*, av1_eob_to_eobxy_default[SV1_TX_SIZES_ALL]) = {
     NULL,
     av1_eob_to_eobxy_8x8_default,
     av1_eob_to_eobxy_16x16_default,
@@ -246,7 +246,7 @@ static const int32_t lowbd_txfm_all_1d_zeros_idx[32] = {
 };
 
 // Transform block width in log2 for eob (size of 64 map to 32)
-static const int32_t tx_size_wide_log2_eob[TX_SIZES_ALL] = {
+static const int32_t tx_size_wide_log2_eob[SV1_TX_SIZES_ALL] = {
     2, 3, 4, 5, 5, 2, 3, 3, 4, 4, 5, 5, 5, 2, 4, 3, 5, 4, 5,
 };
 

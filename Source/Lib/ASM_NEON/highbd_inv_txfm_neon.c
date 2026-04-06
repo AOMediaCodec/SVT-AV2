@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2024 Intel Corporation
  * Copyright (c) 2024, Alliance for Open Media. All rights reserved
  *
@@ -544,7 +544,7 @@ static inline void load_buffer_s32(const int32_t* input, int32x4_t* in, const in
 void svt_av2_inv_txfm2d_add_32x32_neon(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     int32x4_t     in[256], out[256];
-    const int8_t* shift = svt_aom_inv_txfm_shift_ls[TX_32X32];
+    const int8_t* shift = svt_aom_inv_txfm_shift_ls[SV1_TX_32X32];
 
     switch (tx_type) {
     case DCT_DCT:
@@ -967,7 +967,7 @@ static inline void load_buffer_32x32_in_64x64(const int32_t* input, int32x4_t* i
 void svt_av2_inv_txfm2d_add_64x64_neon(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     int32x4_t     in[64 * 64 / 4], out[64 * 64 / 4];
-    const int8_t* shift = svt_aom_inv_txfm_shift_ls[TX_64X64];
+    const int8_t* shift = svt_aom_inv_txfm_shift_ls[SV1_TX_64X64];
 
     memset(out, 0, sizeof(out));
 
@@ -1457,7 +1457,7 @@ static inline void iidentity16_xn_neon(int32x4_t* in, int32x4_t* out, int bit, i
 void svt_av2_inv_txfm2d_add_16x16_neon(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                        int32_t stride_w, TxType tx_type, int32_t bd) {
     int32x4_t     in[64], out[64];
-    const int8_t* shift = svt_aom_inv_txfm_shift_ls[TX_16X16];
+    const int8_t* shift = svt_aom_inv_txfm_shift_ls[SV1_TX_16X16];
 
     switch (tx_type) {
     case DCT_DCT:
@@ -1816,7 +1816,7 @@ static inline void iadst8_xn_neon(int32x4_t* in, int32x4_t* out, int32_t bit, co
 void svt_av2_inv_txfm2d_add_8x8_neon(const int32_t* input, uint16_t* output_r, int32_t stride_r, uint16_t* output_w,
                                      int32_t stride_w, TxType tx_type, int32_t bd) {
     int32x4_t     in[16], out[16];
-    const int8_t* shift = svt_aom_inv_txfm_shift_ls[TX_8X8];
+    const int8_t* shift = svt_aom_inv_txfm_shift_ls[SV1_TX_8X8];
 
     switch (tx_type) {
     case DCT_DCT:
@@ -2384,7 +2384,7 @@ static const ITX_TYPE_1D hitx_1d_tab[TX_TYPES] = {
     IFLIPADST_1D,
 };
 
-static const transform_1d_neon highbd_txfm_all_1d_zeros_w8_arr[TX_SIZES][ITX_TYPES_1D] = {
+static const transform_1d_neon highbd_txfm_all_1d_zeros_w8_arr[SV1_TX_SIZES][ITX_TYPES_1D] = {
     {idct4_xn_neon, iadst4_xn_neon, iidentity4_xn_neon},
     {idct8_xn_neon, iadst8_xn_neon, iidentity8_xn_neon},
     {idct16_xn_neon, iadst16_xn_neon, iidentity16_xn_neon},

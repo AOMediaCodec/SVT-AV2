@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2017, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -15,10 +15,10 @@
 #include <tmmintrin.h>
 
 // -----------------------------------------------------------------------------
-// PAETH_PRED
+// SV1_PAETH_PRED
 
 // -----------------------------------------------------------------------------
-// SMOOTH_PRED
+// SV1_SMOOTH_PRED
 
 // pixels[0]: above and below_pred interleave vector
 // pixels[1]: left vector
@@ -404,7 +404,7 @@ void svt_aom_smooth_predictor_16x64_ssse3(uint8_t* dst, ptrdiff_t stride, const 
 }
 
 // -----------------------------------------------------------------------------
-// SMOOTH_V_PRED
+// SV1_SMOOTH_V_PRED
 
 // pixels[0]: above and below_pred interleave vector
 static INLINE void load_pixel_v_w4(const uint8_t* above, const uint8_t* left, int32_t height, __m128i* pixels) {
@@ -703,7 +703,7 @@ void svt_aom_smooth_v_predictor_16x64_ssse3(uint8_t* dst, ptrdiff_t stride, cons
 }
 
 // -----------------------------------------------------------------------------
-// SMOOTH_H_PRED
+// SV1_SMOOTH_H_PRED
 
 // pixels[0]: left vector
 // pixels[1]: right_pred vector

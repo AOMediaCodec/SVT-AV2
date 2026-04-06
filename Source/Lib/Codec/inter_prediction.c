@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -29,7 +29,7 @@ void svt_aom_pack_block(uint8_t* in8_bit_buffer, uint32_t in8_stride, uint8_t* i
         in8_bit_buffer, in8_stride, inn_bit_buffer, inn_stride, out16_bit_buffer, out_stride, width, height);
 }
 
-static WedgeMasksType wedge_masks[BLOCK_SIZES_ALL][2];
+static WedgeMasksType wedge_masks[SV1_BLOCK_SIZES_ALL][2];
 
 int svt_aom_is_masked_compound_type(COMPOUND_TYPE type) {
     return (type == COMPOUND_WEDGE || type == COMPOUND_DIFFWTD);
@@ -1532,7 +1532,7 @@ static const uint8_t wedge_primary_vertical[MASK_PRIMARY_SIZE] = {
     64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
 };
 
-DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[BLOCK_SIZES_ALL][MAX_WEDGE_TYPES]) = {
+DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[SV1_BLOCK_SIZES_ALL][MAX_WEDGE_TYPES]) = {
     {
         0,
         0,
@@ -1988,27 +1988,27 @@ static const WedgeCodeType wedge_codebook_16_heqw[16] = {
     {WEDGE_OBLIQUE117, 6, 4},
 };
 
-static const WedgeParamsType wedge_params_lookup[BLOCK_SIZES_ALL] = {
+static const WedgeParamsType wedge_params_lookup[SV1_BLOCK_SIZES_ALL] = {
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
-    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[BLOCK_8X8], wedge_masks[BLOCK_8X8]},
-    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[BLOCK_8X16], wedge_masks[BLOCK_8X16]},
-    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[BLOCK_16X8], wedge_masks[BLOCK_16X8]},
-    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[BLOCK_16X16], wedge_masks[BLOCK_16X16]},
-    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[BLOCK_16X32], wedge_masks[BLOCK_16X32]},
-    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[BLOCK_32X16], wedge_masks[BLOCK_32X16]},
-    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[BLOCK_32X32], wedge_masks[BLOCK_32X32]},
-    {0, NULL, NULL, NULL},
-    {0, NULL, NULL, NULL},
-    {0, NULL, NULL, NULL},
-    {0, NULL, NULL, NULL},
+    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[SV1_BLOCK_8X8], wedge_masks[SV1_BLOCK_8X8]},
+    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[SV1_BLOCK_8X16], wedge_masks[SV1_BLOCK_8X16]},
+    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[SV1_BLOCK_16X8], wedge_masks[SV1_BLOCK_16X8]},
+    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[SV1_BLOCK_16X16], wedge_masks[SV1_BLOCK_16X16]},
+    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[SV1_BLOCK_16X32], wedge_masks[SV1_BLOCK_16X32]},
+    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[SV1_BLOCK_32X16], wedge_masks[SV1_BLOCK_32X16]},
+    {4, wedge_codebook_16_heqw, wedge_signflip_lookup[SV1_BLOCK_32X32], wedge_masks[SV1_BLOCK_32X32]},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
-    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[BLOCK_8X32], wedge_masks[BLOCK_8X32]},
-    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[BLOCK_32X8], wedge_masks[BLOCK_32X8]},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
+    {0, NULL, NULL, NULL},
+    {4, wedge_codebook_16_hgtw, wedge_signflip_lookup[SV1_BLOCK_8X32], wedge_masks[SV1_BLOCK_8X32]},
+    {4, wedge_codebook_16_hltw, wedge_signflip_lookup[SV1_BLOCK_32X8], wedge_masks[SV1_BLOCK_32X8]},
     {0, NULL, NULL, NULL},
     {0, NULL, NULL, NULL},
 };
@@ -2120,12 +2120,12 @@ static void init_wedge_primary_masks() {
 }
 
 #if !USE_PRECOMPUTED_WEDGE_SIGN
-// If the signs for the wedges for various BLOCK_SIZES are
+// If the signs for the wedges for various SV1_BLOCK_SIZES are
 // inconsistent flip the sign flag. Do it only once for every
 // wedge codebook.
 static void init_wedge_signs() {
     memset(wedge_signflip_lookup, 0, sizeof(wedge_signflip_lookup));
-    for (BlockSize bsize = BLOCK_4X4; bsize < BLOCK_SIZES_ALL; ++bsize) {
+    for (BlockSize bsize = SV1_BLOCK_4X4; bsize < SV1_BLOCK_SIZES_ALL; ++bsize) {
         const int               bw           = block_size_wide[bsize];
         const int               bh           = block_size_high[bsize];
         const wedge_params_type wedge_params = wedge_params_lookup[bsize];
@@ -2178,7 +2178,7 @@ static const uint8_t* get_wedge_mask_inplace(int wedge_index, int neg, BlockSize
 static void init_wedge_masks() {
     uint8_t* dst = wedge_mask_buf;
     memset(wedge_masks, 0, sizeof(wedge_masks));
-    for (BlockSize bsize = BLOCK_4X4; bsize < BLOCK_SIZES_ALL; ++bsize) {
+    for (BlockSize bsize = SV1_BLOCK_4X4; bsize < SV1_BLOCK_SIZES_ALL; ++bsize) {
         const int              bw           = block_size_wide[bsize];
         const int              bh           = block_size_high[bsize];
         const WedgeParamsType* wedge_params = &wedge_params_lookup[bsize];
@@ -2224,7 +2224,7 @@ static const uint8_t ii_weights1d[MAX_SB_SIZE] = {
     2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  1,  1,  1,  1,  1,  1,  1,  1,
     1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1
 };
-static const uint8_t ii_size_scales[BLOCK_SIZES_ALL] = {
+static const uint8_t ii_size_scales[SV1_BLOCK_SIZES_ALL] = {
     32, 16, 16, 16, 8, 8, 8, 4,
     4,  4,  2,  2,  2, 1, 1, 1,
     8,  8,  4,  4,  2, 2
@@ -2274,19 +2274,19 @@ static void build_smooth_interintra_mask(uint8_t* mask, int stride, BlockSize pl
 
 // ii_masks stores the actual masks. We use smooth_ii_masks to access ii_masks so that we can index the array
 // directly with the bsize (BlockSize that would be passed when doing the prediction) without using the extra memory
-// to store empty, unused masks for the BLOCK_SIZES that don't allow inter-intra
-static uint8_t  ii_masks[BLOCK_32X32 - BLOCK_4X4 + 1][INTERINTRA_MODES][MAX_INTERINTRA_SB_SQUARE];
-static uint8_t* smooth_ii_masks[BLOCK_SIZES_ALL][INTERINTRA_MODES];
+// to store empty, unused masks for the SV1_BLOCK_SIZES that don't allow inter-intra
+static uint8_t  ii_masks[SV1_BLOCK_32X32 - SV1_BLOCK_4X4 + 1][INTERINTRA_MODES][MAX_INTERINTRA_SB_SQUARE];
+static uint8_t* smooth_ii_masks[SV1_BLOCK_SIZES_ALL][INTERINTRA_MODES];
 
 // Initialize the masks used for inter-intra compound blending. Inter-intra is allowed for 8x8-32x32 blocks, but
 // masks must be generated down to 4x4 because of chroma. The stride of each mask is the block width.
 void init_ii_masks(void) {
     memset(smooth_ii_masks, 0 /*NULL*/, sizeof(smooth_ii_masks));
-    for (BlockSize bsize = BLOCK_4X4; bsize <= BLOCK_32X32; ++bsize) {
+    for (BlockSize bsize = SV1_BLOCK_4X4; bsize <= SV1_BLOCK_32X32; ++bsize) {
         const int bw = block_size_wide[bsize];
         for (InterIntraMode ii_mode = II_DC_PRED; ii_mode < INTERINTRA_MODES; ii_mode++) {
-            build_smooth_interintra_mask(ii_masks[bsize - BLOCK_4X4][ii_mode], bw, bsize, ii_mode);
-            smooth_ii_masks[bsize][ii_mode] = ii_masks[bsize - BLOCK_4X4][ii_mode];
+            build_smooth_interintra_mask(ii_masks[bsize - SV1_BLOCK_4X4][ii_mode], bw, bsize, ii_mode);
+            smooth_ii_masks[bsize][ii_mode] = ii_masks[bsize - SV1_BLOCK_4X4][ii_mode];
         }
     }
 }
@@ -2407,15 +2407,15 @@ int svt_av2_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, 
     const BlockSize bsize_plane = get_plane_block_size(bsize, subsampling_x, subsampling_y);
     switch (bsize_plane) {
 #if DISABLE_CHROMA_U8X8_OBMC
-    case BLOCK_4X4:
-    case BLOCK_8X4:
-    case BLOCK_4X8:
+    case SV1_BLOCK_4X4:
+    case SV1_BLOCK_8X4:
+    case SV1_BLOCK_4X8:
         return 1;
         break;
 #else
-    case BLOCK_4X4:
-    case BLOCK_8X4:
-    case BLOCK_4X8:
+    case SV1_BLOCK_4X4:
+    case SV1_BLOCK_8X4:
+    case SV1_BLOCK_4X8:
         return dir == 0;
         break;
 #endif

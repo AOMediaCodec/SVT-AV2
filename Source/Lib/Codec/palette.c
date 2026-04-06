@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2016, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -326,7 +326,7 @@ static void palette_rd_y(PaletteInfo* palette_info, uint8_t* palette_size_array,
     }
     int k = av1_remove_duplicates(centroids, n);
     if (k < PALETTE_MIN_SIZE) {
-        // Too few unique colors to create a palette. And DC_PRED will work
+        // Too few unique colors to create a palette. And SV1_DC_PRED will work
         // well for that case anyway. So skip.
         palette_size_array[0] = 0;
         return;

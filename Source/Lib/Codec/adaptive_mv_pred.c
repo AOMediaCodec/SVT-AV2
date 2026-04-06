@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -264,9 +264,9 @@ static void scan_row_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 #endif
                           int32_t* processed_rows) {
     int32_t end_mi        = AOMMIN(xd->n8_w, cm->mi_cols - mi_col);
-    end_mi                = AOMMIN(end_mi, mi_size_wide[BLOCK_64X64]);
-    const int32_t n8_w_8  = mi_size_wide[BLOCK_8X8];
-    const int32_t n8_w_16 = mi_size_wide[BLOCK_16X16];
+    end_mi                = AOMMIN(end_mi, mi_size_wide[SV1_BLOCK_64X64]);
+    const int32_t n8_w_8  = mi_size_wide[SV1_BLOCK_8X8];
+    const int32_t n8_w_16 = mi_size_wide[SV1_BLOCK_16X16];
     int32_t       i;
     int32_t       col_offset = 0;
     const int32_t shift      = 0;
@@ -282,7 +282,7 @@ static void scan_row_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
     for (i = 0; i < end_mi;) {
         const MbModeInfo* const candidate       = candidate_mi0[col_offset + i];
         const int32_t           candidate_bsize = candidate->bsize;
-        assert(candidate_bsize < BLOCK_SIZES_ALL);
+        assert(candidate_bsize < SV1_BLOCK_SIZES_ALL);
         const int32_t n8_w = mi_size_wide[candidate_bsize];
         int32_t       len  = AOMMIN(xd->n8_w, n8_w);
         if (use_step_16) {
@@ -333,9 +333,9 @@ static void scan_col_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 #endif
                           int32_t* processed_cols) {
     int32_t end_mi        = AOMMIN(xd->n8_h, cm->mi_rows - mi_row);
-    end_mi                = AOMMIN(end_mi, mi_size_high[BLOCK_64X64]);
-    const int32_t n8_h_8  = mi_size_high[BLOCK_8X8];
-    const int32_t n8_h_16 = mi_size_high[BLOCK_16X16];
+    end_mi                = AOMMIN(end_mi, mi_size_high[SV1_BLOCK_64X64]);
+    const int32_t n8_h_8  = mi_size_high[SV1_BLOCK_8X8];
+    const int32_t n8_h_16 = mi_size_high[SV1_BLOCK_16X16];
     int32_t       i;
     int32_t       row_offset = 0;
     const int32_t shift      = 0;
@@ -350,7 +350,7 @@ static void scan_col_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
     for (i = 0; i < end_mi;) {
         const MbModeInfo* const candidate       = xd->mi[(row_offset + i) * xd->mi_stride + col_offset];
         const int32_t           candidate_bsize = candidate->bsize;
-        assert(candidate_bsize < BLOCK_SIZES_ALL);
+        assert(candidate_bsize < SV1_BLOCK_SIZES_ALL);
         const int32_t n8_h = mi_size_high[candidate_bsize];
         int32_t       len  = AOMMIN(xd->n8_h, n8_h);
         if (use_step_16) {
@@ -415,7 +415,7 @@ static void scan_blk_mbmi(const MacroBlockD* xd, const int32_t mi_row, const int
                              ref_match_count,
                              newmv_count,
                              ref_mv_stack,
-                             mi_size_wide[BLOCK_8X8],
+                             mi_size_wide[SV1_BLOCK_8X8],
                              gm_mv_candidates,
                              gm_params,
 #if CONFIG_SMVP_IMPROVEMENT
@@ -432,7 +432,7 @@ static void scan_blk_mbmi(const MacroBlockD* xd, const int32_t mi_row, const int
 
 static int32_t has_top_right(const BlockSize sb_size, const MacroBlockD* xd, int32_t mi_row, int32_t mi_col,
                              int32_t bs) {
-    if (bs > mi_size_wide[BLOCK_64X64]) {
+    if (bs > mi_size_wide[SV1_BLOCK_64X64]) {
         return 0;
     }
 
@@ -480,7 +480,7 @@ static int32_t has_top_right(const BlockSize sb_size, const MacroBlockD* xd, int
     // The bottom left square of a Vertical A (in the old format) does
     // not have a top right as it is decoded before the right hand
     // rectangle of the partition
-    if (xd->mi[0]->partition == PARTITION_VERT_A) {
+    if (xd->mi[0]->partition == SV1_PARTITION_VERT_A) {
         if (xd->n8_w == xd->n8_h) {
             if (mask_row & bs) {
                 return 0;
@@ -636,9 +636,9 @@ void sort_mvp_table(CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t* re
 void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_row, int32_t mi_col,
                         const MvReferenceFrame rf[2], CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE],
                         uint8_t* refmv_count, Mv* gm_mv_candidates, int32_t max_row_offset, int32_t max_col_offset) {
-    uint8_t mi_width  = AOMMIN(mi_size_wide[BLOCK_64X64], xd->n8_w);
+    uint8_t mi_width  = AOMMIN(mi_size_wide[SV1_BLOCK_64X64], xd->n8_w);
     mi_width          = AOMMIN(mi_width, cm->mi_cols - mi_col);
-    uint8_t mi_height = AOMMIN(mi_size_high[BLOCK_64X64], xd->n8_h);
+    uint8_t mi_height = AOMMIN(mi_size_high[SV1_BLOCK_64X64], xd->n8_h);
     mi_height         = AOMMIN(mi_height, cm->mi_rows - mi_row);
     uint8_t mi_size   = AOMMIN(mi_width, mi_height);
 
@@ -894,8 +894,8 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     const int32_t         has_tr         = has_top_right(pcs->scs->seq_header.sb_size, xd, mi_row, mi_col, bs);
     const TileInfo* const tile           = &xd->tile;
     int32_t               max_row_offset = 0, max_col_offset = 0;
-    const int32_t         row_adj        = (xd->n8_h < mi_size_high[BLOCK_8X8]) && (mi_row & 0x01);
-    const int32_t         col_adj        = (xd->n8_w < mi_size_wide[BLOCK_8X8]) && (mi_col & 0x01);
+    const int32_t         row_adj        = (xd->n8_h < mi_size_high[SV1_BLOCK_8X8]) && (mi_row & 0x01);
+    const int32_t         col_adj        = (xd->n8_w < mi_size_wide[SV1_BLOCK_8X8]) && (mi_col & 0x01);
     int32_t               processed_rows = 0;
     int32_t               processed_cols = 0;
 
@@ -908,7 +908,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     if (xd->up_available) {
         max_row_offset = -(MVREF_ROWS << 1) + row_adj;
 
-        if (xd->n8_h < mi_size_high[BLOCK_8X8]) {
+        if (xd->n8_h < mi_size_high[SV1_BLOCK_8X8]) {
             max_row_offset = -(2 << 1) + row_adj;
         }
 
@@ -918,7 +918,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     if (xd->left_available) {
         max_col_offset = -(MVREF_COLS << 1) + col_adj;
 
-        if (xd->n8_w < mi_size_wide[BLOCK_8X8]) {
+        if (xd->n8_w < mi_size_wide[SV1_BLOCK_8X8]) {
             max_col_offset = -(2 << 1) + col_adj;
         }
 
@@ -1032,12 +1032,12 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
             step_h          = step_w;
             allow_extension = (xd->n4_w >= MI_SIZE_W_8X8) && (xd->n4_w < MI_SIZE_W_64X64);
         } else {
-            blk_row_end     = AOMMIN(xd->n4_h, mi_size_high[BLOCK_64X64]);
-            blk_col_end     = AOMMIN(xd->n4_w, mi_size_wide[BLOCK_64X64]);
-            allow_extension = (xd->n4_h >= mi_size_high[BLOCK_8X8]) && (xd->n4_h < mi_size_high[BLOCK_64X64]) &&
-                (xd->n4_w >= mi_size_wide[BLOCK_8X8]) && (xd->n4_w < mi_size_wide[BLOCK_64X64]);
-            step_h = (xd->n4_h >= mi_size_high[BLOCK_64X64]) ? mi_size_high[BLOCK_16X16] : mi_size_high[BLOCK_8X8];
-            step_w = (xd->n4_w >= mi_size_wide[BLOCK_64X64]) ? mi_size_wide[BLOCK_16X16] : mi_size_high[BLOCK_8X8];
+            blk_row_end     = AOMMIN(xd->n4_h, mi_size_high[SV1_BLOCK_64X64]);
+            blk_col_end     = AOMMIN(xd->n4_w, mi_size_wide[SV1_BLOCK_64X64]);
+            allow_extension = (xd->n4_h >= mi_size_high[SV1_BLOCK_8X8]) && (xd->n4_h < mi_size_high[SV1_BLOCK_64X64]) &&
+                (xd->n4_w >= mi_size_wide[SV1_BLOCK_8X8]) && (xd->n4_w < mi_size_wide[SV1_BLOCK_64X64]);
+            step_h = (xd->n4_h >= mi_size_high[SV1_BLOCK_64X64]) ? mi_size_high[SV1_BLOCK_16X16] : mi_size_high[SV1_BLOCK_8X8];
+            step_w = (xd->n4_w >= mi_size_wide[SV1_BLOCK_64X64]) ? mi_size_wide[SV1_BLOCK_16X16] : mi_size_high[SV1_BLOCK_8X8];
         }
 
         int     cur_offset_0;
@@ -1090,8 +1090,8 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
         }
 
         if (allow_extension) {
-            int voffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(mi_size_high[BLOCK_8X8], xd->n4_h);
-            int hoffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(mi_size_wide[BLOCK_8X8], xd->n4_w);
+            int voffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(mi_size_high[SV1_BLOCK_8X8], xd->n4_h);
+            int hoffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(mi_size_wide[SV1_BLOCK_8X8], xd->n4_w);
 
             const int tpl_sample_pos[3][2] = {
                 {voffset, -2},
@@ -1290,7 +1290,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
 
 #if CONFIG_NEW_INTER_MODES
     if (rf[1] == NONE_FRAME) {
-        // If there is extra space in the stack, copy the GLOBALMV vector into it.
+        // If there is extra space in the stack, copy the SV1_GLOBALMV vector into it.
         // This also guarantees the existence of at least one vector to search.
         if (*refmv_count < MAX_REF_MV_STACK_SIZE) {
             int stack_idx;
@@ -1415,7 +1415,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     xd->is_sec_rect = 0;
     if (xd->n8_w < xd->n8_h) {
         // Only mark is_sec_rect as 1 for the last block.
-        // For PARTITION_VERT_4, it would be (0, 0, 0, 1);
+        // For SV1_PARTITION_VERT_4, it would be (0, 0, 0, 1);
         // For other partitions, it would be (0, 1).
         if (!((mi_col + xd->n8_w) & (xd->n8_h - 1))) {
             xd->is_sec_rect = 1;
@@ -1446,9 +1446,9 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     xd->left_mbmi  = (xd->left_available) ? xd->mi[-1] : NULL;
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         const uint8_t ss_x = 1, ss_y = 1;
-        xd->chroma_up_available   = bh < 2 /*mi_size_wide[BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
+        xd->chroma_up_available   = bh < 2 /*mi_size_wide[SV1_BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
                                                                        : xd->up_available;
-        xd->chroma_left_available = bw < 2 /*mi_size_high[BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
+        xd->chroma_left_available = bw < 2 /*mi_size_high[SV1_BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
                                                                        : xd->left_available;
 
         const int chroma_ref = ((mi_row & 0x01) || !(bh & 0x01)) && ((mi_col & 0x01) || !(bw & 0x01));
@@ -1569,7 +1569,7 @@ void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext* ctx, BlkStruct* blk_ptr, M
 #endif
     MacroBlockD* xd = blk_ptr->av1xd;
 
-    if (!is_compound && mode != GLOBALMV) {
+    if (!is_compound && mode != SV1_GLOBALMV) {
         //av1_find_best_ref_mvs(allow_hp, ref_mvs[mbmi->ref_frame[0]], &nearestmv[0], &nearmv[0], cm->cur_frame_force_integer_mv);
 #if CONFIG_NEW_INTER_MODES
         nearmv[0] = ctx->ref_mv_stack[ref_frame][0].this_mv;
@@ -1579,7 +1579,7 @@ void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext* ctx, BlkStruct* blk_ptr, M
 #endif
     }
 
-    if (is_compound && mode != GLOBAL_GLOBALMV) {
+    if (is_compound && mode != SV1_GLOBAL_GLOBALMV) {
 #if CONFIG_NEW_INTER_MODES
         int32_t ref_mv_idx = drl_index;
 #else
@@ -1591,7 +1591,7 @@ void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext* ctx, BlkStruct* blk_ptr, M
 #endif
         nearmv[0] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].this_mv;
         nearmv[1] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].comp_mv;
-    } else if (drl_index > 0 && mode == NEARMV) {
+    } else if (drl_index > 0 && mode == SV1_NEARMV) {
 #if CONFIG_NEW_INTER_MODES
         Mv cur_mv = ctx->ref_mv_stack[ref_frame][drl_index].this_mv;
 #else
@@ -1610,23 +1610,23 @@ void svt_aom_get_av1_mv_pred_drl(ModeDecisionContext* ctx, BlkStruct* blk_ptr, M
         int32_t ref_mv_idx = drl_index;
 
 #if !CONFIG_NEW_INTER_MODES
-        // Special case: NEAR_NEWMV and NEW_NEARMV modes use
-        // 1 + mbmi->ref_mv_idx (like NEARMV) instead of
-        // mbmi->ref_mv_idx (like NEWMV)
-        if (mode == NEAR_NEWMV || mode == NEW_NEARMV) {
+        // Special case: SV1_NEAR_NEWMV and SV1_NEW_NEARMV modes use
+        // 1 + mbmi->ref_mv_idx (like SV1_NEARMV) instead of
+        // mbmi->ref_mv_idx (like SV1_NEWMV)
+        if (mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV) {
             ref_mv_idx = 1 + drl_index;
         }
 #endif
 
-        if (compound_ref0_mode(mode) == NEWMV) {
+        if (compound_ref0_mode(mode) == SV1_NEWMV) {
             ref_mv[0] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].this_mv;
         }
 
-        if (compound_ref1_mode(mode) == NEWMV) {
+        if (compound_ref1_mode(mode) == SV1_NEWMV) {
             ref_mv[1] = ctx->ref_mv_stack[ref_frame][ref_mv_idx].comp_mv;
         }
     } else {
-        if (mode == NEWMV) {
+        if (mode == SV1_NEWMV) {
             if (xd->ref_mv_count[ref_frame] > 1) {
                 ref_mv[0] = ctx->ref_mv_stack[ref_frame][drl_index].this_mv;
             }
@@ -2112,7 +2112,7 @@ static uint32_t count_overlappable_nb_above(const Av1Common* cm, MacroBlockD* xd
 
     for (int above_mi_col = mi_col; above_mi_col < end_col && nb_count < nb_max; above_mi_col += mi_step) {
         MbModeInfo** above_mi = prev_row_mi + above_mi_col;
-        mi_step               = MIN(mi_size_wide[above_mi[0]->bsize], mi_size_wide[BLOCK_64X64]);
+        mi_step               = MIN(mi_size_wide[above_mi[0]->bsize], mi_size_wide[SV1_BLOCK_64X64]);
 
         // If we're considering a block with width 4, it should be treated as
         // half of a pair of blocks with chroma information in the second. Move
@@ -2146,7 +2146,7 @@ static uint32_t count_overlappable_nb_left(const Av1Common* cm, MacroBlockD* xd,
 
     for (int left_mi_row = mi_row; left_mi_row < end_row && nb_count < nb_max; left_mi_row += mi_step) {
         MbModeInfo** left_mi = prev_col_mi + left_mi_row * xd->mi_stride;
-        mi_step              = MIN(mi_size_high[left_mi[0]->bsize], mi_size_high[BLOCK_64X64]);
+        mi_step              = MIN(mi_size_high[left_mi[0]->bsize], mi_size_high[SV1_BLOCK_64X64]);
         if (mi_step == 1) {
             left_mi_row &= ~1;
             left_mi = prev_col_mi + (left_mi_row + 1) * xd->mi_stride;

@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -323,8 +323,8 @@ static void cdef_seg_search(PictureControlSet* pcs, SequenceControlSet* scs, uin
         ydec[pli]               = subsampling_y;
         // The checks are stubs for 4:2:2 and 4:4:4 support
         // cppcheck-suppress knownConditionTrueFalse
-        plane_bsize[pli] = subsampling_y ? (subsampling_x ? BLOCK_4X4 : BLOCK_8X4)
-                                         : (subsampling_x ? BLOCK_4X8 : BLOCK_8X8);
+        plane_bsize[pli] = subsampling_y ? (subsampling_x ? SV1_BLOCK_4X4 : SV1_BLOCK_8X4)
+                                         : (subsampling_x ? SV1_BLOCK_4X8 : SV1_BLOCK_8X8);
         mi_wide_l2[pli]  = MI_SIZE_LOG2 - subsampling_x;
         mi_high_l2[pli]  = MI_SIZE_LOG2 - subsampling_y;
         src[pli]         = pcs->cdef_input_recon[pli];
@@ -343,22 +343,22 @@ static void cdef_seg_search(PictureControlSet* pcs, SequenceControlSet* scs, uin
             int               nvb     = AOMMIN(MI_SIZE_64X64, mi_rows - lr);
             int               hb_step = 1; //these should be all time with 64x64 SBs
             int               vb_step = 1;
-            BlockSize         bs      = BLOCK_64X64;
+            BlockSize         bs      = SV1_BLOCK_64X64;
             const MbModeInfo* mbmi    = pcs->mi_grid_base[lr * cm->mi_stride + lc];
             const BlockSize   bsize   = mbmi->bsize;
-            if (((fbc & 1) && (bsize == BLOCK_128X128 || bsize == BLOCK_128X64)) ||
-                ((fbr & 1) && (bsize == BLOCK_128X128 || bsize == BLOCK_64X128))) {
+            if (((fbc & 1) && (bsize == SV1_BLOCK_128X128 || bsize == SV1_BLOCK_128X64)) ||
+                ((fbr & 1) && (bsize == SV1_BLOCK_128X128 || bsize == SV1_BLOCK_64X128))) {
                 continue;
             }
-            if (bsize == BLOCK_128X128 || bsize == BLOCK_128X64 || bsize == BLOCK_64X128) {
+            if (bsize == SV1_BLOCK_128X128 || bsize == SV1_BLOCK_128X64 || bsize == SV1_BLOCK_64X128) {
                 bs = bsize;
             }
 
-            if (bs == BLOCK_128X128 || bs == BLOCK_128X64) {
+            if (bs == SV1_BLOCK_128X128 || bs == SV1_BLOCK_128X64) {
                 nhb     = AOMMIN(MI_SIZE_128X128, cm->mi_cols - lc);
                 hb_step = 2;
             }
-            if (bs == BLOCK_128X128 || bs == BLOCK_64X128) {
+            if (bs == SV1_BLOCK_128X128 || bs == SV1_BLOCK_64X128) {
                 nvb     = AOMMIN(MI_SIZE_128X128, cm->mi_rows - lr);
                 vb_step = 2;
             }
@@ -418,14 +418,14 @@ static void cdef_seg_search(PictureControlSet* pcs, SequenceControlSet* scs, uin
                 is too large, the intrinsics will begin accessing memory outside the block.
                 */
                 switch (plane_bsize[pli]) {
-                case BLOCK_8X8:
+                case SV1_BLOCK_8X8:
                     subsampling_factor = MIN(subsampling_factor, 4);
                     break;
-                case BLOCK_8X4:
-                case BLOCK_4X8:
+                case SV1_BLOCK_8X4:
+                case SV1_BLOCK_4X8:
                     subsampling_factor = MIN(subsampling_factor, 2);
                     break;
-                case BLOCK_4X4:
+                case SV1_BLOCK_4X4:
                     subsampling_factor = MIN(subsampling_factor, 1);
                     break;
                 }

@@ -1566,7 +1566,7 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
                                                                     pc_tree->parent->mi_row,
                                                                     pc_tree->parent->mi_col,
                                                                     ctx->md_rate_est_ctx,
-                                                                    PARTITION_SPLIT,
+                                                                    SV1_PARTITION_SPLIT,
                                                                     0,
                                                                     0);
             const uint64_t split_cost  = RDCOST(full_lambda, split_rate, 0);
@@ -1590,7 +1590,7 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
                                                                 pc_tree->mi_row,
                                                                 pc_tree->mi_col,
                                                                 ctx->md_rate_est_ctx,
-                                                                PARTITION_SPLIT,
+                                                                SV1_PARTITION_SPLIT,
                                                                 0, // partition ctxs not updated in PD0
                                                                 0);
         const uint64_t split_cost  = RDCOST(full_lambda, split_rate, 0);
@@ -1741,7 +1741,7 @@ static void is_child_to_current_deviation_small(PictureControlSet* pcs, ModeDeci
                                                                       pc_tree->mi_row,
                                                                       pc_tree->mi_col,
                                                                       ctx->md_rate_est_ctx,
-                                                                      PARTITION_SPLIT,
+                                                                      SV1_PARTITION_SPLIT,
                                                                       0, // partition ctxs not updated in pd0
                                                                       0);
         child_cost += RDCOST(full_lambda, child_split_rate, 0);
@@ -1856,7 +1856,7 @@ static void set_start_end_depth(PictureControlSet* pcs, ModeDecisionContext* ctx
         update_pred_th_offset(pcs, ctx, pc_tree, &s_depth, &e_depth, &s_th_offset, &e_th_offset);
         if (s_depth &&
             // Check tested_blk b/c use block's cost inside
-            pc_tree->tested_blk[PART_N][0] && sq_size < ((pcs->scs->seq_header.sb_size == BLOCK_128X128) ? 128 : 64)) {
+            pc_tree->tested_blk[PART_N][0] && sq_size < ((pcs->scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64)) {
             is_parent_to_current_deviation_small(pcs, ctx, pc_tree, s_th_offset, &s_depth);
             if (s_depth) {
                 add_parent_depth = 1;
@@ -1890,7 +1890,7 @@ static int refine_depth(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TRE
     }
 
     int s_depth = 0;
-    if (pc_tree->partition != PARTITION_SPLIT) {
+    if (pc_tree->partition != SV1_PARTITION_SPLIT) {
         // Add current pred depth to be tested. tot_shapes = 1 signals to test this depth;
         // the blocks to be tested will be updated in set_blocks_to_be_tested after
         // proper PD1 settings (esp. for NSQ) have been updated.
@@ -1944,7 +1944,7 @@ static void get_max_min_pd0_depths(PictureControlSet* pcs, ModeDecisionContext* 
         return;
     }
 
-    if (pc_tree->partition != PARTITION_SPLIT) {
+    if (pc_tree->partition != SV1_PARTITION_SPLIT) {
         const int sq_size = block_size_wide[pc_tree->bsize];
         if (sq_size > *max_pd0_size_out) {
             *max_pd0_size_out = sq_size;
@@ -2588,7 +2588,7 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
     AVERAGE_CDF(ctx_left->drl_cdf, ctx_tr->drl_cdf, 2);
 #endif
 #if CONFIG_OPTFLOW_REFINEMENT
-    AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_REF_TYPES);
+    AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, SV1_INTER_COMPOUND_REF_TYPES);
 #else
     AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_MODES);
 #endif
@@ -2597,7 +2597,7 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
     AVERAGE_CDF(ctx_left->interintra_cdf, ctx_tr->interintra_cdf, 2);
     AVERAGE_CDF(ctx_left->wedge_interintra_cdf, ctx_tr->wedge_interintra_cdf, 2);
     AVERAGE_CDF(ctx_left->interintra_mode_cdf, ctx_tr->interintra_mode_cdf, INTERINTRA_MODES);
-    AVERAGE_CDF(ctx_left->motion_mode_cdf, ctx_tr->motion_mode_cdf, MOTION_MODES);
+    AVERAGE_CDF(ctx_left->motion_mode_cdf, ctx_tr->motion_mode_cdf, SV1_MOTION_MODES);
     AVERAGE_CDF(ctx_left->obmc_cdf, ctx_tr->obmc_cdf, 2);
     AVERAGE_CDF(ctx_left->palette_y_size_cdf, ctx_tr->palette_y_size_cdf, PALETTE_SIZES);
     AVERAGE_CDF(ctx_left->palette_uv_size_cdf, ctx_tr->palette_uv_size_cdf, PALETTE_SIZES);
@@ -2639,7 +2639,7 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
     AVERAGE_CDF(ctx_left->switchable_restore_cdf, ctx_tr->switchable_restore_cdf, RESTORE_SWITCHABLE_TYPES);
     AVERAGE_CDF(ctx_left->wiener_restore_cdf, ctx_tr->wiener_restore_cdf, 2);
     AVERAGE_CDF(ctx_left->sgrproj_restore_cdf, ctx_tr->sgrproj_restore_cdf, 2);
-    AVERAGE_CDF(ctx_left->y_mode_cdf, ctx_tr->y_mode_cdf, INTRA_MODES);
+    AVERAGE_CDF(ctx_left->y_mode_cdf, ctx_tr->y_mode_cdf, SV1_INTRA_MODES);
     AVG_CDF_STRIDE(ctx_left->uv_mode_cdf[0], ctx_tr->uv_mode_cdf[0], UV_INTRA_MODES - 1, CDF_SIZE(UV_INTRA_MODES));
     AVERAGE_CDF(ctx_left->uv_mode_cdf[1], ctx_tr->uv_mode_cdf[1], UV_INTRA_MODES);
     for (int i = 0; i < PARTITION_CONTEXTS; i++) {
@@ -2652,7 +2652,7 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
         }
     }
     AVERAGE_CDF(ctx_left->switchable_interp_cdf, ctx_tr->switchable_interp_cdf, SWITCHABLE_FILTERS);
-    AVERAGE_CDF(ctx_left->kf_y_cdf, ctx_tr->kf_y_cdf, INTRA_MODES);
+    AVERAGE_CDF(ctx_left->kf_y_cdf, ctx_tr->kf_y_cdf, SV1_INTRA_MODES);
     AVERAGE_CDF(ctx_left->angle_delta_cdf, ctx_tr->angle_delta_cdf, 2 * MAX_ANGLE_DELTA + 1);
     AVG_CDF_STRIDE(ctx_left->tx_size_cdf[0], ctx_tr->tx_size_cdf[0], MAX_TX_DEPTH, CDF_SIZE(MAX_TX_DEPTH + 1));
     AVERAGE_CDF(ctx_left->tx_size_cdf[1], ctx_tr->tx_size_cdf[1], MAX_TX_DEPTH + 1);
@@ -2932,7 +2932,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             ed_ctx->md_ctx,
                             pcs,
                             sb_ptr->qindex,
-                            svt_aom_get_me_qindex(pcs, sb_ptr, scs->seq_header.sb_size == BLOCK_128X128));
+                            svt_aom_get_me_qindex(pcs, sb_ptr, scs->seq_header.sb_size == SV1_BLOCK_128X128));
                         // signals set once per SB (i.e. not per PD)
                         svt_aom_sig_deriv_enc_dec_common(scs, pcs, ed_ctx->md_ctx);
 

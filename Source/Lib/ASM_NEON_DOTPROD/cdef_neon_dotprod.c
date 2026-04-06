@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2025, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -54,21 +54,21 @@ uint64_t svt_aom_compute_cdef_dist_8bit_neon_dotprod(const uint8_t* dst8, int32_
     int32_t  bi, bx, by;
 
     uint32x4_t mse = vdupq_n_u32(0);
-    if (bsize == BLOCK_8X8) {
+    if (bsize == SV1_BLOCK_8X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
             mse_8xn_8bit_neon_dotprod(src8, dst8 + 8 * by * dstride + 8 * bx, dstride, &mse, 8, subsampling_factor);
             src8 += 8 * 8;
         }
-    } else if (bsize == BLOCK_4X8) {
+    } else if (bsize == SV1_BLOCK_4X8) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
             mse_4xn_8bit_neon_dotprod(src8, dst8 + 8 * by * dstride + 4 * bx, dstride, &mse, 8, subsampling_factor);
             src8 += 4 * 8;
         }
-    } else if (bsize == BLOCK_8X4) {
+    } else if (bsize == SV1_BLOCK_8X4) {
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;
@@ -76,7 +76,7 @@ uint64_t svt_aom_compute_cdef_dist_8bit_neon_dotprod(const uint8_t* dst8, int32_
             src8 += 8 * 4;
         }
     } else {
-        assert(bsize == BLOCK_4X4);
+        assert(bsize == SV1_BLOCK_4X4);
         for (bi = 0; bi < cdef_count; bi++) {
             by = dlist[bi].by;
             bx = dlist[bi].bx;

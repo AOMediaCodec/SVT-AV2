@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2016, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -688,7 +688,7 @@ void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                       int sec_strength, int dir, int pri_damping, int sec_damping, int bsize,
                                       int coeff_shift, uint8_t subsampling_factor) {
     if (dst8) {
-        if (bsize == BLOCK_8X8) {
+        if (bsize == SV1_BLOCK_8X8) {
             svt_av2_cdef_filter_block_8xn_8_sse4_1(dst8,
                                                    dstride,
                                                    in,
@@ -700,7 +700,7 @@ void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                    coeff_shift,
                                                    8,
                                                    subsampling_factor);
-        } else if (bsize == BLOCK_4X8) {
+        } else if (bsize == SV1_BLOCK_4X8) {
             svt_av2_cdef_filter_block_4xn_8_sse4_1(dst8,
                                                    dstride,
                                                    in,
@@ -712,7 +712,7 @@ void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                    coeff_shift,
                                                    8,
                                                    subsampling_factor);
-        } else if (bsize == BLOCK_8X4) {
+        } else if (bsize == SV1_BLOCK_8X4) {
             svt_av2_cdef_filter_block_8xn_8_sse4_1(dst8,
                                                    dstride,
                                                    in,
@@ -729,7 +729,7 @@ void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                 dst8, dstride, in, pri_strength, sec_strength, dir, pri_damping, sec_damping, coeff_shift, 4, 1);
         }
     } else {
-        if (bsize == BLOCK_8X8) {
+        if (bsize == SV1_BLOCK_8X8) {
             svt_av2_cdef_filter_block_8xn_16_sse4_1(dst16,
                                                     dstride,
                                                     in,
@@ -741,7 +741,7 @@ void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                     coeff_shift,
                                                     8,
                                                     subsampling_factor);
-        } else if (bsize == BLOCK_4X8) {
+        } else if (bsize == SV1_BLOCK_4X8) {
             svt_av2_cdef_filter_block_4xn_16_sse4_1(dst16,
                                                     dstride,
                                                     in,
@@ -753,7 +753,7 @@ void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                     coeff_shift,
                                                     8,
                                                     subsampling_factor);
-        } else if (bsize == BLOCK_8X4) {
+        } else if (bsize == SV1_BLOCK_8X4) {
             svt_av2_cdef_filter_block_8xn_16_sse4_1(dst16,
                                                     dstride,
                                                     in,
@@ -766,7 +766,7 @@ void svt_av2_cdef_filter_block_sse4_1(uint8_t* dst8, uint16_t* dst16, int dstrid
                                                     4,
                                                     subsampling_factor);
         } else {
-            assert(bsize == BLOCK_4X4);
+            assert(bsize == SV1_BLOCK_4X4);
             svt_av2_cdef_filter_block_4xn_16_sse4_1(
                 dst16, dstride, in, pri_strength, sec_strength, dir, pri_damping, sec_damping, coeff_shift, 4, 1);
         }

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2025, Alliance for Open Media. All rights reserved
  * Copyright(c) 2019 Netflix, Inc.
  *
@@ -136,7 +136,7 @@ class FwdTxfm2dApproxTest
 static std::vector<FwdTxfm2dApproxParam> gen_approx_txfm_2d_params(
     TxCoeffShape shape) {
     std::vector<FwdTxfm2dApproxParam> param_vec;
-    for (int s = 0; s < TX_SIZES_ALL; ++s) {
+    for (int s = 0; s < SV1_TX_SIZES_ALL; ++s) {
         for (int t = 0; t < TX_TYPES; ++t) {
             const TxType txfm_type = static_cast<TxType>(t);
             const TxSize txfm_size = static_cast<TxSize>(s);

@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2019, Alliance for Open Media. All rights reserved
 *
@@ -79,7 +79,7 @@ extern uint8_t base_mask[33][32];
 extern uint8_t even_odd_mask_x[8][16];
 
 int                  svt_aom_is_smooth(const BlockModeInfo* mbmi, int plane);
-extern const uint8_t extend_modes[INTRA_MODES];
+extern const uint8_t extend_modes[SV1_INTRA_MODES];
 
 /* TODO: Need to harmonize with fun from EbAdaptiveMotionVectorPrediction.c */
 int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t mi_row, int32_t mi_col,
@@ -90,11 +90,11 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
                                       int32_t bottom_available, int32_t left_available, PartitionType partition,
                                       TxSize txsz, int32_t row_off, int32_t col_off, int32_t ss_x, int32_t ss_y);
 
-extern IntraPredFn svt_aom_eb_pred[INTRA_MODES][TX_SIZES_ALL];
-extern IntraPredFn svt_aom_dc_pred[2][2][TX_SIZES_ALL];
+extern IntraPredFn svt_aom_eb_pred[SV1_INTRA_MODES][SV1_TX_SIZES_ALL];
+extern IntraPredFn svt_aom_dc_pred[2][2][SV1_TX_SIZES_ALL];
 
-extern IntraHighPredFn svt_aom_pred_high[INTRA_MODES][TX_SIZES_ALL];
-extern IntraHighPredFn svt_aom_dc_pred_high[2][2][TX_SIZES_ALL];
+extern IntraHighPredFn svt_aom_pred_high[SV1_INTRA_MODES][SV1_TX_SIZES_ALL];
+extern IntraHighPredFn svt_aom_dc_pred_high[2][2][SV1_TX_SIZES_ALL];
 
 void svt_aom_dr_predictor(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above, const uint8_t* left,
                           int32_t upsample_above, int32_t upsample_left, int32_t angle);
@@ -177,7 +177,7 @@ CflSubtractAverageFn svt_get_subtract_average_fn_c(TxSize tx_size);
     CFL_SUB_AVG_X(arch, 32, 16, 256, 9)                                       \
     CFL_SUB_AVG_X(arch, 32, 32, 512, 10)                                      \
     CflSubtractAverageFn svt_get_subtract_average_fn_##arch(TxSize tx_size) { \
-        const CflSubtractAverageFn sub_avg[TX_SIZES_ALL] = {                  \
+        const CflSubtractAverageFn sub_avg[SV1_TX_SIZES_ALL] = {                  \
             svt_subtract_average_4x4_##arch, /* 4x4 */                        \
             svt_subtract_average_8x8_##arch, /* 8x8 */                        \
             svt_subtract_average_16x16_##arch, /* 16x16 */                    \
@@ -198,21 +198,21 @@ CflSubtractAverageFn svt_get_subtract_average_fn_c(TxSize tx_size);
             NULL, /* 16x64 (invalid CFL size) */                              \
             NULL, /* 64x16 (invalid CFL size) */                              \
         };                                                                    \
-        /* Modulo TX_SIZES_ALL to ensure that an attacker won't be able to */ \
+        /* Modulo SV1_TX_SIZES_ALL to ensure that an attacker won't be able to */ \
         /* index the function pointer array out of bounds. */                 \
-        return sub_avg[tx_size % TX_SIZES_ALL];                               \
+        return sub_avg[tx_size % SV1_TX_SIZES_ALL];                               \
     }
 
 static INLINE int32_t av1_is_directional_mode(PredictionMode mode) {
-    return mode >= V_PRED && mode <= D67_PRED;
+    return mode >= SV1_V_PRED && mode <= SV1_D67_PRED;
 }
 
 static INLINE int get_palette_bsize_ctx(BlockSize bsize) {
-    return eb_num_pels_log2_lookup[bsize] - eb_num_pels_log2_lookup[BLOCK_8X8];
+    return eb_num_pels_log2_lookup[bsize] - eb_num_pels_log2_lookup[SV1_BLOCK_8X8];
 }
 
 static INLINE bool av1_use_angle_delta(BlockSize bsize) {
-    return bsize >= BLOCK_8X8;
+    return bsize >= SV1_BLOCK_8X8;
 }
 
 #ifdef __cplusplus

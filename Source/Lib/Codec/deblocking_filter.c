@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -30,48 +30,48 @@ static const uint32_t disable_dlf_th[DLF_MAX_LVL][INPUT_SIZE_COUNT] = {{0, 0, 0,
                                                                        {900, 1000, 2000, 3000, 4000, 4000, 4000},
                                                                        {6000, 7000, 8000, 9000, 10000, 10000, 10000}};
 
-static const TxSize txsize_horz_map[TX_SIZES_ALL] = {
-    TX_4X4, // TX_4X4
-    TX_8X8, // TX_8X8
-    TX_16X16, // TX_16X16
-    TX_32X32, // TX_32X32
-    TX_64X64, // TX_64X64
-    TX_4X4, // TX_4X8
-    TX_8X8, // TX_8X4
-    TX_8X8, // TX_8X16
-    TX_16X16, // TX_16X8
-    TX_16X16, // TX_16X32
-    TX_32X32, // TX_32X16
-    TX_32X32, // TX_32X64
-    TX_64X64, // TX_64X32
-    TX_4X4, // TX_4X16
-    TX_16X16, // TX_16X4
-    TX_8X8, // TX_8X32
-    TX_32X32, // TX_32X8
-    TX_16X16, // TX_16X64
-    TX_64X64, // TX_64X16
+static const TxSize txsize_horz_map[SV1_TX_SIZES_ALL] = {
+    SV1_TX_4X4, // SV1_TX_4X4
+    SV1_TX_8X8, // SV1_TX_8X8
+    SV1_TX_16X16, // SV1_TX_16X16
+    SV1_TX_32X32, // SV1_TX_32X32
+    SV1_TX_64X64, // SV1_TX_64X64
+    SV1_TX_4X4, // SV1_TX_4X8
+    SV1_TX_8X8, // SV1_TX_8X4
+    SV1_TX_8X8, // SV1_TX_8X16
+    SV1_TX_16X16, // SV1_TX_16X8
+    SV1_TX_16X16, // SV1_TX_16X32
+    SV1_TX_32X32, // SV1_TX_32X16
+    SV1_TX_32X32, // SV1_TX_32X64
+    SV1_TX_64X64, // SV1_TX_64X32
+    SV1_TX_4X4, // SV1_TX_4X16
+    SV1_TX_16X16, // SV1_TX_16X4
+    SV1_TX_8X8, // SV1_TX_8X32
+    SV1_TX_32X32, // SV1_TX_32X8
+    SV1_TX_16X16, // SV1_TX_16X64
+    SV1_TX_64X64, // SV1_TX_64X16
 };
 
-static const TxSize txsize_vert_map[TX_SIZES_ALL] = {
-    TX_4X4, // TX_4X4
-    TX_8X8, // TX_8X8
-    TX_16X16, // TX_16X16
-    TX_32X32, // TX_32X32
-    TX_64X64, // TX_64X64
-    TX_8X8, // TX_4X8
-    TX_4X4, // TX_8X4
-    TX_16X16, // TX_8X16
-    TX_8X8, // TX_16X8
-    TX_32X32, // TX_16X32
-    TX_16X16, // TX_32X16
-    TX_64X64, // TX_32X64
-    TX_32X32, // TX_64X32
-    TX_16X16, // TX_4X16
-    TX_4X4, // TX_16X4
-    TX_32X32, // TX_8X32
-    TX_8X8, // TX_32X8
-    TX_64X64, // TX_16X64
-    TX_16X16, // TX_64X16
+static const TxSize txsize_vert_map[SV1_TX_SIZES_ALL] = {
+    SV1_TX_4X4, // SV1_TX_4X4
+    SV1_TX_8X8, // SV1_TX_8X8
+    SV1_TX_16X16, // SV1_TX_16X16
+    SV1_TX_32X32, // SV1_TX_32X32
+    SV1_TX_64X64, // SV1_TX_64X64
+    SV1_TX_8X8, // SV1_TX_4X8
+    SV1_TX_4X4, // SV1_TX_8X4
+    SV1_TX_16X16, // SV1_TX_8X16
+    SV1_TX_8X8, // SV1_TX_16X8
+    SV1_TX_32X32, // SV1_TX_16X32
+    SV1_TX_16X16, // SV1_TX_32X16
+    SV1_TX_64X64, // SV1_TX_32X64
+    SV1_TX_32X32, // SV1_TX_64X32
+    SV1_TX_16X16, // SV1_TX_4X16
+    SV1_TX_4X4, // SV1_TX_16X4
+    SV1_TX_32X32, // SV1_TX_8X32
+    SV1_TX_8X8, // SV1_TX_32X8
+    SV1_TX_64X64, // SV1_TX_16X64
+    SV1_TX_16X16, // SV1_TX_64X16
 };
 
 /*************************************************************************************************
@@ -79,7 +79,7 @@ static const TxSize txsize_vert_map[TX_SIZES_ALL] = {
  * Initialize the loop filter limits and thresholds
  *************************************************************************************************/
 void svt_av2_loop_filter_init(PictureControlSet* pcs) {
-    //assert(MB_MODE_COUNT == n_elements(mode_lf_lut));
+    //assert(SV1_MB_MODE_COUNT == n_elements(mode_lf_lut));
     LoopFilterInfoN* lfi = &pcs->ppcs->lf_info;
     LoopFilter*      lf  = &pcs->ppcs->frm_hdr.loop_filter_params;
     int32_t          lvl;
@@ -200,7 +200,7 @@ static INLINE TxSize get_transform_size(const MbModeInfo* const mbmi, const Edge
         ? (is_skip ? tx_depth_to_tx_size[0][mbmi->bsize]
                    : tx_depth_to_tx_size[mbmi->block_mi.tx_depth][mbmi->bsize]) // use max_tx_size
         : av1_get_max_uv_txsize(mbmi->bsize, plane_ptr->subsampling_x, plane_ptr->subsampling_y);
-    assert(tx_size < TX_SIZES_ALL);
+    assert(tx_size < SV1_TX_SIZES_ALL);
 
     // since in case of chrominance or non-square transorm need to convert
     // transform size into transform size in particular direction.
@@ -225,7 +225,7 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
     const uint32_t height = plane_ptr->dst.height;
     if ((width <= x) || (height <= y)) {
         // just return the smallest transform unit size
-        return TX_4X4;
+        return SV1_TX_4X4;
     }
 
     const uint32_t scale_horz = plane_ptr->subsampling_x;
@@ -246,12 +246,12 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
     // filtering. One example is that if this tile is not coded, then its mbmi
     // it not set up.
     if (mbmi == NULL) {
-        return TX_INVALID;
+        return SV1_TX_INVALID;
     }
     const uint8_t segment_id   = mbmi->segment_id;
     const int32_t curr_skipped = mbmi->block_mi.skip && is_inter_block_no_intrabc(mbmi->block_mi.ref_frame[0]);
     const TxSize  ts           = get_transform_size(mbmi, edge_dir, plane, plane_ptr, curr_skipped);
-    assert(ts < TX_SIZES_ALL);
+    assert(ts < SV1_TX_SIZES_ALL);
 
     {
         const uint32_t coord           = (VERT_EDGE == edge_dir) ? (x) : (y);
@@ -278,7 +278,7 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
             if (coord) {
                 const MbModeInfo* const mi_prev = *(mi - mode_step);
                 if (mi_prev == NULL) {
-                    return TX_INVALID;
+                    return SV1_TX_INVALID;
                 }
                 const int32_t pv_skip = mi_prev->block_mi.skip &&
                     is_inter_block_no_intrabc(mi_prev->block_mi.ref_frame[0]);
@@ -294,14 +294,14 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
                                                                mi_prev->block_mi.mode,
                                                                mi_prev->block_mi.ref_frame[0]);
                 } else {
-                    assert(mode < MB_MODE_COUNT);
+                    assert(mode < SV1_MB_MODE_COUNT);
                     pv_lvl = lfi_n->lvl[plane][mi_prev->segment_id][edge_dir][mi_prev->block_mi.ref_frame[0]]
                                        [mode_lf_lut[mode]];
                 }
 
                 const BlockSize bsize = get_plane_block_size(
                     mbmi->bsize, plane_ptr->subsampling_x, plane_ptr->subsampling_y);
-                assert(bsize < BLOCK_SIZES_ALL);
+                assert(bsize < SV1_BLOCK_SIZES_ALL);
                 const int32_t prediction_masks = (edge_dir == VERT_EDGE) ? block_size_wide[bsize] - 1
                                                                          : block_size_high[bsize] - 1;
                 const int32_t pu_edge          = !(coord & prediction_masks);
@@ -309,10 +309,10 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
                 // deblock the edge if the edge belongs to a PU's edge only.
                 if ((curr_level || pv_lvl) && (!pv_skip || !curr_skipped || pu_edge)) {
                     const TxSize min_ts = AOMMIN(ts, pv_ts);
-                    if (TX_4X4 >= min_ts) {
+                    if (SV1_TX_4X4 >= min_ts) {
                         params->filter_length = 4;
                     } else {
-                        params->filter_length = (plane != 0) ? 6 : (TX_8X8 == min_ts) ? 8 : 14;
+                        params->filter_length = (plane != 0) ? 6 : (SV1_TX_8X8 == min_ts) ? 8 : 14;
                     }
                     // update the level if the current block is skipped,
                     // but the previous one is not
@@ -349,15 +349,15 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
     const uint32_t scale_vert = plane_ptr->subsampling_y;
     uint8_t* const dst_ptr    = plane_ptr->dst.buf;
     const int32_t  dst_stride = plane_ptr->dst.stride;
-    int32_t        y_range    = scs->seq_header.sb_size == BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_vert)
+    int32_t        y_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_vert)
                                                                          : (SB64_MIB_SIZE >> scale_vert);
-    int32_t        x_range    = scs->seq_header.sb_size == BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_horz)
+    int32_t        x_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_horz)
                                                                          : (SB64_MIB_SIZE >> scale_horz);
 
     if (pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
         // the boundary of last column should use the actual width for frame might be downscaled in
         // super resolution
-        const uint32_t       sb_size = (scs->seq_header.sb_size == BLOCK_128X128) ? 128 : 64;
+        const uint32_t       sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
         EbPictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
             x_range = (((pic_ptr->width) % sb_size) + MI_SIZE - 1) >> MI_SIZE_LOG2;
@@ -388,9 +388,9 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
 
             tx_size = set_lpf_parameters(
                 &params, ((uint64_t)1 << scale_horz), pcs, VERT_EDGE, curr_x, curr_y, plane, plane_ptr);
-            if (tx_size == TX_INVALID) {
+            if (tx_size == SV1_TX_INVALID) {
                 params.filter_length = 0;
-                tx_size              = TX_4X4;
+                tx_size              = SV1_TX_4X4;
             }
 
             switch (params.filter_length) {
@@ -451,7 +451,7 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
                 break;
             }
             // advance the destination pointer
-            assert(tx_size < TX_SIZES_ALL);
+            assert(tx_size < SV1_TX_SIZES_ALL);
             advance_units = eb_tx_size_wide_unit[tx_size];
             x += advance_units;
             p += ((advance_units * MI_SIZE) << plane_ptr->is_16bit);
@@ -475,9 +475,9 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
     const uint32_t scale_vert = plane_ptr->subsampling_y;
     uint8_t* const dst_ptr    = plane_ptr->dst.buf;
     const int32_t  dst_stride = plane_ptr->dst.stride;
-    int32_t        y_range    = scs->seq_header.sb_size == BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_vert)
+    int32_t        y_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_vert)
                                                                          : (SB64_MIB_SIZE >> scale_vert);
-    int32_t        x_range    = scs->seq_header.sb_size == BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_horz)
+    int32_t        x_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_horz)
                                                                          : (SB64_MIB_SIZE >> scale_horz);
 
     uint32_t mi_stride = pcs->mi_stride;
@@ -485,7 +485,7 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
     if (pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
         // the boundary of last column should use the actual width for frames might be downscaled in
         // super resolution
-        const uint32_t       sb_size = (scs->seq_header.sb_size == BLOCK_128X128) ? 128 : 64;
+        const uint32_t       sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
         EbPictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
             x_range = (((pic_ptr->width) % sb_size) + MI_SIZE - 1) >> MI_SIZE_LOG2;
@@ -523,9 +523,9 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
                                          curr_y,
                                          plane,
                                          plane_ptr);
-            if (tx_size == TX_INVALID) {
+            if (tx_size == SV1_TX_INVALID) {
                 params.filter_length = 0;
-                tx_size              = TX_4X4;
+                tx_size              = SV1_TX_4X4;
             }
 
             switch (params.filter_length) {
@@ -588,7 +588,7 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
             }
 
             // advance the destination pointer
-            assert(tx_size < TX_SIZES_ALL);
+            assert(tx_size < SV1_TX_SIZES_ALL);
             advance_units = eb_tx_size_high_unit[tx_size];
             y += advance_units;
             p += ((advance_units * dst_stride * MI_SIZE) << plane_ptr->is_16bit);
@@ -642,7 +642,7 @@ void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
                 pcs, pd, pcs->ppcs->scs->seq_header.sb_size, frame_buffer, mi_row, mi_col, plane, plane + 1);
             svt_av2_filter_block_plane_vert(pcs, plane, &pd[plane], mi_row, mi_col);
             // filter horizontal edges
-            int32_t max_mib_size = pcs->ppcs->scs->seq_header.sb_size == BLOCK_128X128 ? MAX_MIB_SIZE : SB64_MIB_SIZE;
+            int32_t max_mib_size = pcs->ppcs->scs->seq_header.sb_size == SV1_BLOCK_128X128 ? MAX_MIB_SIZE : SB64_MIB_SIZE;
 
             if (mi_col - max_mib_size >= 0) {
                 svt_av2_setup_dst_planes(pcs,

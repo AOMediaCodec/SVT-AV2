@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -99,7 +99,7 @@ typedef void (*TxfmFwd2dFunc)(int16_t *input, int32_t *output,
 
 using FwdTxfm2dFunc = void (*)(int16_t *input, int32_t *output, uint32_t stride,
                                TxType tx_type, uint8_t bd);
-static const FwdTxfm2dFunc fwd_txfm_2d_c_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_c_func[SV1_TX_SIZES_ALL] = {
     svt_av2_transform_two_d_4x4_c,   svt_av2_transform_two_d_8x8_c,
     svt_av2_transform_two_d_16x16_c, svt_av2_transform_two_d_32x32_c,
     svt_av2_transform_two_d_64x64_c, svt_av2_fwd_txfm2d_4x8_c,
@@ -112,7 +112,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_c_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_c,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N2_c_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N2_c_func[SV1_TX_SIZES_ALL] = {
     svt_aom_transform_two_d_4x4_N2_c,   svt_aom_transform_two_d_8x8_N2_c,
     svt_aom_transform_two_d_16x16_N2_c, svt_aom_transform_two_d_32x32_N2_c,
     svt_aom_transform_two_d_64x64_N2_c, svt_av2_fwd_txfm2d_4x8_N2_c,
@@ -125,7 +125,7 @@ static const FwdTxfm2dFunc fwd_txfm_2d_N2_c_func[TX_SIZES_ALL] = {
     svt_av2_fwd_txfm2d_64x16_N2_c,
 };
 
-static const FwdTxfm2dFunc fwd_txfm_2d_N4_c_func[TX_SIZES_ALL] = {
+static const FwdTxfm2dFunc fwd_txfm_2d_N4_c_func[SV1_TX_SIZES_ALL] = {
     svt_aom_transform_two_d_4x4_N4_c,   svt_aom_transform_two_d_8x8_N4_c,
     svt_aom_transform_two_d_16x16_N4_c, svt_aom_transform_two_d_32x32_N4_c,
     svt_aom_transform_two_d_64x64_N4_c, svt_av2_fwd_txfm2d_4x8_N4_c,
@@ -179,24 +179,24 @@ static INLINE bool is_txfm_allowed(TxType tx_type, TxSize tx_size) {
                            -1};
 
     switch (tx_size) {
-    case TX_32X32: {
+    case SV1_TX_32X32: {
         int types[] = {DCT_DCT, IDTX, V_DCT, H_DCT, -1};
         memcpy(support_types, types, sizeof(types));
         break;
     }
-    case TX_32X64:
-    case TX_64X32:
-    case TX_16X64:
-    case TX_64X16: {
+    case SV1_TX_32X64:
+    case SV1_TX_64X32:
+    case SV1_TX_16X64:
+    case SV1_TX_64X16: {
         int types[] = {DCT_DCT, -1};
         memcpy(support_types, types, sizeof(types));
         break;
     }
-    case TX_16X32:
-    case TX_32X16:
-    case TX_64X64:
-    case TX_8X32:
-    case TX_32X8: {
+    case SV1_TX_16X32:
+    case SV1_TX_32X16:
+    case SV1_TX_64X64:
+    case SV1_TX_8X32:
+    case SV1_TX_32X8: {
         int types[] = {DCT_DCT, IDTX, -1};
         memcpy(support_types, types, sizeof(types));
         break;

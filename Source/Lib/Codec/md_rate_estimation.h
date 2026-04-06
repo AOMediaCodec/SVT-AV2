@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -48,7 +48,7 @@ typedef struct LvMapCoeffCost {
      **************************************/
 typedef struct MdRateEstimationContext {
     // Partition
-    int32_t partition_fac_bits[PARTITION_CONTEXTS][EXT_PARTITION_TYPES];
+    int32_t partition_fac_bits[PARTITION_CONTEXTS][SV1_EXT_PARTITION_TYPES];
     int32_t partition_vert_alike_fac_bits[PARTITION_CONTEXTS][2];
     int32_t partition_horz_alike_fac_bits[PARTITION_CONTEXTS][2];
     int32_t partition_vert_alike_128x128_fac_bits[PARTITION_CONTEXTS][2];
@@ -66,8 +66,8 @@ typedef struct MdRateEstimationContext {
     int32_t drl_mode_fac_bits[DRL_MODE_CONTEXTS][2];
 #endif
     int32_t switchable_interp_fac_bitss[SWITCHABLE_FILTER_CONTEXTS][SWITCHABLE_FILTERS];
-    int32_t motion_mode_fac_bits[BLOCK_SIZES_ALL][MOTION_MODES];
-    int32_t motion_mode_fac_bits1[BLOCK_SIZES_ALL][2];
+    int32_t motion_mode_fac_bits[SV1_BLOCK_SIZES_ALL][SV1_MOTION_MODES];
+    int32_t motion_mode_fac_bits1[SV1_BLOCK_SIZES_ALL][2];
 
     int32_t        nmv_vec_cost[MV_JOINTS];
     int32_t        nmv_costs[2][MV_VALS];
@@ -78,7 +78,7 @@ typedef struct MdRateEstimationContext {
 
     // Compouned Mode
     int32_t inter_compound_mode_fac_bits[INTER_MODE_CONTEXTS][INTER_COMPOUND_MODES];
-    int32_t compound_type_fac_bits[BLOCK_SIZES_ALL][MASKED_COMPOUND_TYPES];
+    int32_t compound_type_fac_bits[SV1_BLOCK_SIZES_ALL][MASKED_COMPOUND_TYPES];
     int32_t single_ref_fac_bits[REF_CONTEXTS][SINGLE_REFS - 1][2];
     int32_t comp_ref_type_fac_bits[COMP_REF_TYPE_CONTEXTS][2];
     int32_t uni_comp_ref_fac_bits[UNI_COMP_REF_CONTEXTS][UNIDIR_COMP_REFS - 1][2];
@@ -89,19 +89,19 @@ typedef struct MdRateEstimationContext {
     int32_t comp_inter_fac_bits[COMP_INTER_CONTEXTS][2];
 
     // Wedge Mode
-    int32_t wedge_idx_fac_bits[BLOCK_SIZES_ALL][16];
+    int32_t wedge_idx_fac_bits[SV1_BLOCK_SIZES_ALL][16];
     int32_t inter_intra_fac_bits[BlockSize_GROUPS][2];
-    int32_t wedge_inter_intra_fac_bits[BLOCK_SIZES_ALL][2];
+    int32_t wedge_inter_intra_fac_bits[SV1_BLOCK_SIZES_ALL][2];
     int32_t inter_intra_mode_fac_bits[BlockSize_GROUPS][INTERINTRA_MODES];
 
     // Intra Mode
     int32_t intrabc_fac_bits[2];
     int32_t intra_inter_fac_bits[INTRA_INTER_CONTEXTS][2];
-    int32_t filter_intra_fac_bits[BLOCK_SIZES_ALL][2];
+    int32_t filter_intra_fac_bits[SV1_BLOCK_SIZES_ALL][2];
     int32_t filter_intra_mode_fac_bits[FILTER_INTRA_MODES];
-    int32_t y_mode_fac_bits[KF_MODE_CONTEXTS][KF_MODE_CONTEXTS][INTRA_MODES];
-    int32_t mb_mode_fac_bits[BlockSize_GROUPS][INTRA_MODES];
-    int32_t intra_uv_mode_fac_bits[CFL_ALLOWED_TYPES][INTRA_MODES][UV_INTRA_MODES];
+    int32_t y_mode_fac_bits[KF_MODE_CONTEXTS][KF_MODE_CONTEXTS][SV1_INTRA_MODES];
+    int32_t mb_mode_fac_bits[BlockSize_GROUPS][SV1_INTRA_MODES];
+    int32_t intra_uv_mode_fac_bits[CFL_ALLOWED_TYPES][SV1_INTRA_MODES][UV_INTRA_MODES];
     int32_t angle_delta_fac_bits[DIRECTIONAL_MODES][2 * MAX_ANGLE_DELTA + 1];
     int32_t cfl_alpha_fac_bits[CFL_JOINT_SIGNS][CFL_PRED_PLANES][CFL_ALPHABET_SIZE];
 
@@ -125,12 +125,12 @@ typedef struct MdRateEstimationContext {
     int32_t sgrproj_restore_fac_bits[2];
 
     // Tx and Coeff Rate Estimation
-    LvMapCoeffCost coeff_fac_bits[TX_SIZES][PLANE_TYPES];
+    LvMapCoeffCost coeff_fac_bits[SV1_TX_SIZES][PLANE_TYPES];
     LvMapEobCost   eob_frac_bits[7][2];
     int32_t        txfm_partition_fac_bits[TXFM_PARTITION_CONTEXTS][2];
     int32_t        skip_fac_bits[SKIP_CONTEXTS][2];
     int32_t        tx_size_fac_bits[MAX_TX_CATS][TX_SIZE_CONTEXTS][MAX_TX_DEPTH + 1];
-    int32_t        intra_tx_type_fac_bits[EXT_TX_SETS_INTRA][EXT_TX_SIZES][INTRA_MODES][TX_TYPES];
+    int32_t        intra_tx_type_fac_bits[EXT_TX_SETS_INTRA][EXT_TX_SIZES][SV1_INTRA_MODES][TX_TYPES];
     int32_t        inter_tx_type_fac_bits[EXT_TX_SETS_INTER][EXT_TX_SIZES][TX_TYPES];
     bool           initialized;
 } MdRateEstimationContext;

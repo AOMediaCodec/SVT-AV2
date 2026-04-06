@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2025 Meta Platforms, Inc. and affiliates.
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -1172,33 +1172,33 @@ DECLARE_ALIGNED(16, static const int16_t, av1_default_iscan_32x32[1024]) = {
 
 const int tx_type_to_scan_index[TX_TYPES] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 2, 1, 2};
 
-const ScanOrder eb_av1_scan_orders[TX_SIZES_ALL][3] = {
+const ScanOrder eb_av1_scan_orders[SV1_TX_SIZES_ALL][3] = {
     {
-        // TX_4X4
+        // SV1_TX_4X4
         {default_scan_4x4, av1_default_iscan_4x4},
         {mrow_scan_4x4, av1_mrow_iscan_4x4},
         {mcol_scan_4x4, av1_mcol_iscan_4x4},
     },
     {
-        // TX_8X8
+        // SV1_TX_8X8
         {default_scan_8x8, av1_default_iscan_8x8},
         {mrow_scan_8x8, av1_mrow_iscan_8x8},
         {mcol_scan_8x8, av1_mcol_iscan_8x8},
     },
     {
-        // TX_16X16
+        // SV1_TX_16X16
         {default_scan_16x16, av1_default_iscan_16x16},
         {mrow_scan_16x16, av1_mrow_iscan_16x16},
         {mcol_scan_16x16, av1_mcol_iscan_16x16},
     },
     {
-        // TX_32X32
+        // SV1_TX_32X32
         {default_scan_32x32, av1_default_iscan_32x32},
         {mrow_scan_32x32, av1_mrow_iscan_32x32},
         {mcol_scan_32x32, av1_mcol_iscan_32x32},
     },
     {
-        // TX_64X64
+        // SV1_TX_64X64
         // Half of the coefficients of tx64 at higher frequencies are set to
         // zeros. So tx32's scan order is used.
         {default_scan_32x32, av1_default_iscan_32x32},
@@ -1206,43 +1206,43 @@ const ScanOrder eb_av1_scan_orders[TX_SIZES_ALL][3] = {
         {mcol_scan_32x32, av1_mcol_iscan_32x32},
     },
     {
-        // TX_4X8
+        // SV1_TX_4X8
         {default_scan_4x8, av1_default_iscan_4x8},
         {mrow_scan_4x8, av1_mrow_iscan_4x8},
         {mcol_scan_4x8, av1_mcol_iscan_4x8},
     },
     {
-        // TX_8X4
+        // SV1_TX_8X4
         {default_scan_8x4, av1_default_iscan_8x4},
         {mrow_scan_8x4, av1_mrow_iscan_8x4},
         {mcol_scan_8x4, av1_mcol_iscan_8x4},
     },
     {
-        // TX_8X16
+        // SV1_TX_8X16
         {default_scan_8x16, av1_default_iscan_8x16},
         {mrow_scan_8x16, av1_mrow_iscan_8x16},
         {mcol_scan_8x16, av1_mcol_iscan_8x16},
     },
     {
-        // TX_16X8
+        // SV1_TX_16X8
         {default_scan_16x8, av1_default_iscan_16x8},
         {mrow_scan_16x8, av1_mrow_iscan_16x8},
         {mcol_scan_16x8, av1_mcol_iscan_16x8},
     },
     {
-        // TX_16X32
+        // SV1_TX_16X32
         {default_scan_16x32, av1_default_iscan_16x32},
         {mrow_scan_16x32, av1_mrow_iscan_16x32},
         {mcol_scan_16x32, av1_mcol_iscan_16x32},
     },
     {
-        // TX_32X16
+        // SV1_TX_32X16
         {default_scan_32x16, av1_default_iscan_32x16},
         {mrow_scan_32x16, av1_mrow_iscan_32x16},
         {mcol_scan_32x16, av1_mcol_iscan_32x16},
     },
     {
-        // TX_32X64
+        // SV1_TX_32X64
         // Half of the coefficients of tx64 at higher frequencies are set to
         // zeros. So tx32's scan order is used.
         {default_scan_32x32, av1_default_iscan_32x32},
@@ -1250,7 +1250,7 @@ const ScanOrder eb_av1_scan_orders[TX_SIZES_ALL][3] = {
         {mcol_scan_32x32, av1_mcol_iscan_32x32},
     },
     {
-        // TX_64X32
+        // SV1_TX_64X32
         // Half of the coefficients of tx64 at higher frequencies are set to
         // zeros. So tx32's scan order is used.
         {default_scan_32x32, av1_default_iscan_32x32},
@@ -1258,31 +1258,31 @@ const ScanOrder eb_av1_scan_orders[TX_SIZES_ALL][3] = {
         {mcol_scan_32x32, av1_mcol_iscan_32x32},
     },
     {
-        // TX_4X16
+        // SV1_TX_4X16
         {default_scan_4x16, av1_default_iscan_4x16},
         {mrow_scan_4x16, av1_mrow_iscan_4x16},
         {mcol_scan_4x16, av1_mcol_iscan_4x16},
     },
     {
-        // TX_16X4
+        // SV1_TX_16X4
         {default_scan_16x4, av1_default_iscan_16x4},
         {mrow_scan_16x4, av1_mrow_iscan_16x4},
         {mcol_scan_16x4, av1_mcol_iscan_16x4},
     },
     {
-        // TX_8X32
+        // SV1_TX_8X32
         {default_scan_8x32, av1_default_iscan_8x32},
         {mrow_scan_8x32, av1_mrow_iscan_8x32},
         {mcol_scan_8x32, av1_mcol_iscan_8x32},
     },
     {
-        // TX_32X8
+        // SV1_TX_32X8
         {default_scan_32x8, av1_default_iscan_32x8},
         {mrow_scan_32x8, av1_mrow_iscan_32x8},
         {mcol_scan_32x8, av1_mcol_iscan_32x8},
     },
     {
-        // TX_16X64
+        // SV1_TX_16X64
         // Half of the coefficients of tx64 at higher frequencies are set to
         // zeros. So tx32's scan order is used.
         {default_scan_16x32, av1_default_iscan_16x32},
@@ -1290,7 +1290,7 @@ const ScanOrder eb_av1_scan_orders[TX_SIZES_ALL][3] = {
         {mcol_scan_16x32, av1_mcol_iscan_16x32},
     },
     {
-        // TX_64X16
+        // SV1_TX_64X16
         // Half of the coefficients of tx64 at higher frequencies are set to
         // zeros. So tx32's scan order is used.
         {default_scan_32x16, av1_default_iscan_32x16},
@@ -1548,25 +1548,25 @@ static const int8_t eb_av1_nz_map_ctx_offset_32x8[256] = {
 };
 
 const int8_t *eb_av1_nz_map_ctx_offset[19] = {
-    eb_av1_nz_map_ctx_offset_4x4, // TX_4x4
-    eb_av1_nz_map_ctx_offset_8x8, // TX_8x8
-    eb_av1_nz_map_ctx_offset_16x16, // TX_16x16
-    eb_av1_nz_map_ctx_offset_32x32, // TX_32x32
-    eb_av1_nz_map_ctx_offset_32x32, // TX_32x32
-    eb_av1_nz_map_ctx_offset_4x16, // TX_4x8
-    eb_av1_nz_map_ctx_offset_8x4, // TX_8x4
-    eb_av1_nz_map_ctx_offset_8x32, // TX_8x16
-    eb_av1_nz_map_ctx_offset_16x8, // TX_16x8
-    eb_av1_nz_map_ctx_offset_16x32, // TX_16x32
-    eb_av1_nz_map_ctx_offset_32x16, // TX_32x16
-    eb_av1_nz_map_ctx_offset_32x64, // TX_32x64
-    eb_av1_nz_map_ctx_offset_64x32, // TX_64x32
-    eb_av1_nz_map_ctx_offset_4x16, // TX_4x16
-    eb_av1_nz_map_ctx_offset_16x4, // TX_16x4
-    eb_av1_nz_map_ctx_offset_8x32, // TX_8x32
-    eb_av1_nz_map_ctx_offset_32x8, // TX_32x8
-    eb_av1_nz_map_ctx_offset_16x32, // TX_16x64
-    eb_av1_nz_map_ctx_offset_64x32, // TX_64x16
+    eb_av1_nz_map_ctx_offset_4x4, // SV1_TX_4X4
+    eb_av1_nz_map_ctx_offset_8x8, // SV1_TX_8X8
+    eb_av1_nz_map_ctx_offset_16x16, // SV1_TX_16X16
+    eb_av1_nz_map_ctx_offset_32x32, // SV1_TX_32X32
+    eb_av1_nz_map_ctx_offset_32x32, // SV1_TX_32X32
+    eb_av1_nz_map_ctx_offset_4x16, // SV1_TX_4X8
+    eb_av1_nz_map_ctx_offset_8x4, // SV1_TX_8X4
+    eb_av1_nz_map_ctx_offset_8x32, // SV1_TX_8X16
+    eb_av1_nz_map_ctx_offset_16x8, // SV1_TX_16X8
+    eb_av1_nz_map_ctx_offset_16x32, // SV1_TX_16X32
+    eb_av1_nz_map_ctx_offset_32x16, // SV1_TX_32X16
+    eb_av1_nz_map_ctx_offset_32x64, // SV1_TX_32X64
+    eb_av1_nz_map_ctx_offset_64x32, // SV1_TX_64X32
+    eb_av1_nz_map_ctx_offset_4x16, // SV1_TX_4X16
+    eb_av1_nz_map_ctx_offset_16x4, // SV1_TX_16X4
+    eb_av1_nz_map_ctx_offset_8x32, // SV1_TX_8X32
+    eb_av1_nz_map_ctx_offset_32x8, // SV1_TX_32X8
+    eb_av1_nz_map_ctx_offset_16x32, // SV1_TX_16X64
+    eb_av1_nz_map_ctx_offset_64x32, // SV1_TX_64X16
 };
 
 const uint8_t me_idx_85_8x8_to_16x16_conversion[64] = {

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Intel Corporation
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -260,9 +260,9 @@ typedef struct DepthRefinementCtrls {
     uint8_t max_band_cnt;
     // Offset per band
     int64_t decrement_per_band[MAX_RANGE_CNT];
-    // Skip parent depth if PARTITION_SPLIT rate of parent depth is much lower than parent cost. 0 is off; higher is more aggressive.
+    // Skip parent depth if SV1_PARTITION_SPLIT rate of parent depth is much lower than parent cost. 0 is off; higher is more aggressive.
     uint32_t lower_depth_split_cost_th;
-    // Skip child depth if PARTITION_SPLIT rate of current depth is x% higher than current cost. 0 is off; lower is more aggressive.
+    // Skip child depth if SV1_PARTITION_SPLIT rate of current depth is x% higher than current cost. 0 is off; lower is more aggressive.
     uint32_t split_rate_th;
     // If true, limit the max/min block sizes for PD1 to the max/min selected by PD0 (when the max/min block sizes are different).
     uint8_t limit_max_min_to_pd0;
@@ -771,7 +771,7 @@ typedef struct MdRateEstCtrls {
 
 typedef struct IntraCtrls {
     uint8_t enable_intra;
-    // the last intra prediciton mode generated starting from DC_PRED, min: DC_PRED, max: PAETH_PRED
+    // the last intra prediciton mode generated starting from SV1_DC_PRED, min: SV1_DC_PRED, max: SV1_PAETH_PRED
     uint8_t intra_mode_end;
     // 0: angular off; 1: angular full; 2/3: limit num. angular candidates; 4: H + V only
     uint8_t angular_pred_level;

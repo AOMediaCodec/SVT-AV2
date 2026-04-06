@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -28,9 +28,9 @@ extern "C" {
 extern const int8_t fwd_cos_bit_col[MAX_TXWH_IDX /*txw_idx*/][MAX_TXWH_IDX /*txh_idx*/];
 extern const int8_t fwd_cos_bit_row[MAX_TXWH_IDX /*txw_idx*/][MAX_TXWH_IDX /*txh_idx*/];
 
-extern const int8_t* fwd_txfm_shift_ls[TX_SIZES_ALL];
+extern const int8_t* fwd_txfm_shift_ls[SV1_TX_SIZES_ALL];
 
-extern const uint8_t tx_blocks_per_depth[BLOCK_SIZES_ALL][MAX_VARTX_DEPTH + 1];
+extern const uint8_t tx_blocks_per_depth[SV1_BLOCK_SIZES_ALL][MAX_VARTX_DEPTH + 1];
 
 typedef struct Position {
     int x;
@@ -38,36 +38,36 @@ typedef struct Position {
 } Position;
 
 // origin is block - separate tables for INTRA (idx 0) and INTER (idx 1) needed b/c of tx depth 2
-extern const Position tx_org[BLOCK_SIZES_ALL][2 /*is_inter*/][MAX_VARTX_DEPTH + 1][MAX_TXB_COUNT];
+extern const Position tx_org[SV1_BLOCK_SIZES_ALL][2 /*is_inter*/][MAX_VARTX_DEPTH + 1][MAX_TXB_COUNT];
 
 static INLINE int is_rect_tx(TxSize tx_size) {
-    return tx_size >= TX_SIZES;
+    return tx_size >= SV1_TX_SIZES;
 }
 
 static INLINE int is_rect_tx_allowed_bsize(BlockSize bsize) {
-    static const char lut[BLOCK_SIZES_ALL] = {
-        0, // BLOCK_4X4
-        1, // BLOCK_4X8
-        1, // BLOCK_8X4
-        0, // BLOCK_8X8
-        1, // BLOCK_8X16
-        1, // BLOCK_16X8
-        0, // BLOCK_16X16
-        1, // BLOCK_16X32
-        1, // BLOCK_32X16
-        0, // BLOCK_32X32
-        1, // BLOCK_32X64
-        1, // BLOCK_64X32
-        0, // BLOCK_64X64
-        0, // BLOCK_64X128
-        0, // BLOCK_128X64
-        0, // BLOCK_128X128
-        1, // BLOCK_4X16
-        1, // BLOCK_16X4
-        1, // BLOCK_8X32
-        1, // BLOCK_32X8
-        1, // BLOCK_16X64
-        1, // BLOCK_64X16
+    static const char lut[SV1_BLOCK_SIZES_ALL] = {
+        0, // SV1_BLOCK_4X4
+        1, // SV1_BLOCK_4X8
+        1, // SV1_BLOCK_8X4
+        0, // SV1_BLOCK_8X8
+        1, // SV1_BLOCK_8X16
+        1, // SV1_BLOCK_16X8
+        0, // SV1_BLOCK_16X16
+        1, // SV1_BLOCK_16X32
+        1, // SV1_BLOCK_32X16
+        0, // SV1_BLOCK_32X32
+        1, // SV1_BLOCK_32X64
+        1, // SV1_BLOCK_64X32
+        0, // SV1_BLOCK_64X64
+        0, // SV1_BLOCK_64X128
+        0, // SV1_BLOCK_128X64
+        0, // SV1_BLOCK_128X128
+        1, // SV1_BLOCK_4X16
+        1, // SV1_BLOCK_16X4
+        1, // SV1_BLOCK_8X32
+        1, // SV1_BLOCK_32X8
+        1, // SV1_BLOCK_16X64
+        1, // SV1_BLOCK_64X16
     };
 
     return lut[bsize];

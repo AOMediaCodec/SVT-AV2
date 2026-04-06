@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -24,58 +24,58 @@ static uint16_t get_variance_for_cu(const BlockSize bsize, const int org_x, cons
     int index0, index1;
     //Assumes max CU size is 64
     switch (bsize) {
-    case BLOCK_4X4:
-    case BLOCK_4X8:
-    case BLOCK_8X4:
-    case BLOCK_8X8:
+    case SV1_BLOCK_4X4:
+    case SV1_BLOCK_4X8:
+    case SV1_BLOCK_8X4:
+    case SV1_BLOCK_8X8:
         index0 = index1 = ME_TIER_ZERO_PU_8x8_0 + ((org_x >> 3) + org_y);
         break;
 
-    case BLOCK_8X16:
+    case SV1_BLOCK_8X16:
         index0 = ME_TIER_ZERO_PU_8x8_0 + ((org_x >> 3) + org_y);
         index1 = index0 + 1;
         break;
 
-    case BLOCK_16X8:
+    case SV1_BLOCK_16X8:
         index0 = ME_TIER_ZERO_PU_8x8_0 + ((org_x >> 3) + org_y);
         index1 = index0 + org_y;
         break;
 
-    case BLOCK_4X16:
-    case BLOCK_16X4:
-    case BLOCK_16X16:
+    case SV1_BLOCK_4X16:
+    case SV1_BLOCK_16X4:
+    case SV1_BLOCK_16X16:
         index0 = index1 = ME_TIER_ZERO_PU_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         break;
 
-    case BLOCK_16X32:
+    case SV1_BLOCK_16X32:
         index0 = ME_TIER_ZERO_PU_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         index1 = index0 + 1;
         break;
 
-    case BLOCK_32X16:
+    case SV1_BLOCK_32X16:
         index0 = ME_TIER_ZERO_PU_16x16_0 + ((org_x >> 4) + (org_y >> 2));
         index1 = index0 + (org_y >> 2);
         break;
 
-    case BLOCK_8X32:
-    case BLOCK_32X8:
-    case BLOCK_32X32:
+    case SV1_BLOCK_8X32:
+    case SV1_BLOCK_32X8:
+    case SV1_BLOCK_32X32:
         index0 = index1 = ME_TIER_ZERO_PU_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         break;
 
-    case BLOCK_32X64:
+    case SV1_BLOCK_32X64:
         index0 = ME_TIER_ZERO_PU_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         index1 = index0 + 1;
         break;
 
-    case BLOCK_64X32:
+    case SV1_BLOCK_64X32:
         index0 = ME_TIER_ZERO_PU_32x32_0 + ((org_x >> 5) + (org_y >> 4));
         index1 = index0 + (org_y >> 4);
         break;
 
-    case BLOCK_64X64:
-    case BLOCK_16X64:
-    case BLOCK_64X16:
+    case SV1_BLOCK_64X64:
+    case SV1_BLOCK_16X64:
+    case SV1_BLOCK_64X16:
     default:
         index0 = index1 = 0;
         break;
@@ -92,7 +92,7 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
     SegmentationParams*    segmentation_params = &pcs->ppcs->frm_hdr.segmentation_params;
     const int              stride_b64          = (scs->max_input_luma_width + 63) / 64;
     uint8_t                segment_id;
-    if (scs->seq_header.sb_size == BLOCK_64X64) {
+    if (scs->seq_header.sb_size == SV1_BLOCK_64X64) {
         const int column_b64 = sb_ptr->org_x >> 6;
         const int row_b64    = sb_ptr->org_y >> 6;
         segment_id           = roi_map->b64_seg_map[row_b64 * stride_b64 + column_b64];
@@ -144,7 +144,7 @@ void svt_aom_apply_segmentation_based_quantization(PictureControlSet* pcs, Super
             int32_t q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx +
                 segmentation_params->feature_data[i][SEG_LVL_ALT_Q];
             // Avoid lossless since SVT-AV2 doesn't support it.
-            // Spec: Uncompressed header syntax and get_qindex(1, segmentID). And spec 5.11.34. Residual syntax. force TX_4X4 when lossless.
+            // Spec: Uncompressed header syntax and get_qindex(1, segmentID). And spec 5.11.34. Residual syntax. force SV1_TX_4X4 when lossless.
             if (q_index > 0) {
                 blk_ptr->segment_id = i;
                 break;

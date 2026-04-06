@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2018, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -19,7 +19,7 @@
 #include "itx_lbd.h"
 
 // Sqrt2, Sqrt2^2, Sqrt2^3, Sqrt2^4, Sqrt2^5
-static int32_t new_sqrt2list[TX_SIZES] = {5793, 2 * 4096, 2 * 5793, 4 * 4096, 4 * 5793};
+static int32_t new_sqrt2list[SV1_TX_SIZES] = {5793, 2 * 4096, 2 * 5793, 4 * 4096, 4 * 5793};
 
 static INLINE void idct16_stage5_avx2(__m256i* x1, const int32_t* cospi, const __m256i _r, int8_t cos_bit) {
     const __m256i cospi_m32_p32 = pair_set_w16_epi16(-cospi[32], cospi[32]);
@@ -1544,7 +1544,7 @@ static void idct64_low32_new_avx2(const __m256i* input, __m256i* output, int8_t 
 typedef void (*Transform1dAvx2)(const __m256i* input, __m256i* output, int8_t cos_bit);
 
 // 1D functions process 16 pixels at one time.
-static const Transform1dAvx2 lowbd_txfm_all_1d_zeros_w16_arr[TX_SIZES][ITX_TYPES_1D][4] = {
+static const Transform1dAvx2 lowbd_txfm_all_1d_zeros_w16_arr[SV1_TX_SIZES][ITX_TYPES_1D][4] = {
     {
         {NULL, NULL, NULL, NULL},
         {NULL, NULL, NULL, NULL},
@@ -1855,27 +1855,27 @@ static INLINE void lowbd_inv_txfm2d_add_universe_avx2(const int32_t* input, uint
 void svt_av2_lowbd_inv_txfm2d_add_avx2(const int32_t* input, uint8_t* output_r, int32_t stride_r, uint8_t* output_w,
                                        int32_t stride_w, TxType tx_type, TxSize tx_size, int32_t eob) {
     switch (tx_size) {
-    case TX_4X4:
-    case TX_8X8:
-    case TX_4X8:
-    case TX_8X4:
-    case TX_8X16:
-    case TX_16X8:
-    case TX_4X16:
-    case TX_16X4:
-    case TX_8X32:
-    case TX_32X8:
+    case SV1_TX_4X4:
+    case SV1_TX_8X8:
+    case SV1_TX_4X8:
+    case SV1_TX_8X4:
+    case SV1_TX_8X16:
+    case SV1_TX_16X8:
+    case SV1_TX_4X16:
+    case SV1_TX_16X4:
+    case SV1_TX_8X32:
+    case SV1_TX_32X8:
         svt_av2_lowbd_inv_txfm2d_add_ssse3(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob);
         break;
-    case TX_16X16:
-    case TX_32X32:
-    case TX_64X64:
-    case TX_16X32:
-    case TX_32X16:
-    case TX_32X64:
-    case TX_64X32:
-    case TX_16X64:
-    case TX_64X16:
+    case SV1_TX_16X16:
+    case SV1_TX_32X32:
+    case SV1_TX_64X64:
+    case SV1_TX_16X32:
+    case SV1_TX_32X16:
+    case SV1_TX_32X64:
+    case SV1_TX_64X32:
+    case SV1_TX_16X64:
+    case SV1_TX_64X16:
     default:
         lowbd_inv_txfm2d_add_universe_avx2(input, output_r, stride_r, output_w, stride_w, tx_type, tx_size, eob);
         break;
@@ -2770,42 +2770,42 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
 
     if (dst_r != dst_w) {
         switch (txfm_param->tx_size) {
-        case TX_4X4:
-        case TX_4X8:
-        case TX_4X16:
+        case SV1_TX_4X4:
+        case SV1_TX_4X8:
+        case SV1_TX_4X16:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 ((uint32_t*)(dst_w + i * stride_w))[0] = ((uint32_t*)(dst_r + i * stride_r))[0];
             }
             break;
-        case TX_8X4:
-        case TX_8X8:
-        case TX_8X16:
-        case TX_8X32:
+        case SV1_TX_8X4:
+        case SV1_TX_8X8:
+        case SV1_TX_8X16:
+        case SV1_TX_8X32:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 ((uint64_t*)(dst_w + i * stride_w))[0] = ((uint64_t*)(dst_r + i * stride_r))[0];
             }
             break;
-        case TX_16X4:
-        case TX_16X8:
-        case TX_16X16:
-        case TX_16X32:
-        case TX_16X64:
+        case SV1_TX_16X4:
+        case SV1_TX_16X8:
+        case SV1_TX_16X16:
+        case SV1_TX_16X32:
+        case SV1_TX_16X64:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 _mm_storeu_si128((__m128i*)(dst_w + i * stride_w), _mm_loadu_si128((__m128i*)(dst_r + i * stride_r)));
             }
             break;
-        case TX_32X8:
-        case TX_32X16:
-        case TX_32X32:
-        case TX_32X64:
+        case SV1_TX_32X8:
+        case SV1_TX_32X16:
+        case SV1_TX_32X32:
+        case SV1_TX_32X64:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 _mm256_storeu_si256((__m256i*)(dst_w + i * stride_w),
                                     _mm256_loadu_si256((__m256i*)(dst_r + i * stride_r)));
             }
             break;
-        case TX_64X16:
-        case TX_64X32:
-        case TX_64X64:
+        case SV1_TX_64X16:
+        case SV1_TX_64X32:
+        case SV1_TX_64X64:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 _mm256_storeu_si256((__m256i*)(dst_w + i * stride_w),
                                     _mm256_loadu_si256((__m256i*)(dst_r + i * stride_r)));
@@ -2821,7 +2821,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
     const TxType tx_type = txfm_param->tx_type;
     const int    eob     = txfm_param->eob;
     switch (txfm_param->tx_size) {
-    case TX_32X32:
+    case SV1_TX_32X32:
         svt_pack_and_transpose_32x32(dqcoeff, dqcoeff_16);
         switch (tx_type) {
         case DCT_DCT:
@@ -2834,31 +2834,31 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_16X16:
+    case SV1_TX_16X16:
         svt_pack_and_transpose_16x16(dqcoeff, dqcoeff_16);
         inv_txf_add_16x16_dav1d(dqcoeff_16, dst_w, stride_w, dst_w, stride_w, txfm_param, dqcoeff);
         break;
-    case TX_8X8:
+    case SV1_TX_8X8:
         svt_pack_and_transpose_8x8(dqcoeff, dqcoeff_16);
         inv_txf_add_8x8_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_4X8:
+    case SV1_TX_4X8:
         svt_pack_and_transpose_4x8(dqcoeff, dqcoeff_16);
         inv_txf_add_4x8_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_8X4:
+    case SV1_TX_8X4:
         svt_pack_and_transpose_8x4(dqcoeff, dqcoeff_16);
         inv_txf_add_8x4_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_8X16:
+    case SV1_TX_8X16:
         svt_pack_and_transpose_8x16(dqcoeff, dqcoeff_16);
         inv_txf_add_8x16_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_16X8:
+    case SV1_TX_16X8:
         svt_pack_and_transpose_16x8(dqcoeff, dqcoeff_16);
         inv_txf_add_16x8_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_16X32:
+    case SV1_TX_16X32:
         svt_pack_and_transpose_16x32(dqcoeff, dqcoeff_16);
         switch (tx_type) {
         case DCT_DCT:
@@ -2871,7 +2871,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_32X16:
+    case SV1_TX_32X16:
         svt_pack_and_transpose_32x16(dqcoeff, dqcoeff_16);
         switch (tx_type) {
         case DCT_DCT:
@@ -2884,7 +2884,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_64X64:
+    case SV1_TX_64X64:
         svt_pack_and_transpose_32x32(dqcoeff, dqcoeff_16);
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x64_8bpc_avx2(dst_w, stride_w, dqcoeff_16, eob);
@@ -2892,7 +2892,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_32X64:
+    case SV1_TX_32X64:
         svt_pack_and_transpose_32x32(dqcoeff, dqcoeff_16);
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_32x64_8bpc_avx2(dst_w, stride_w, dqcoeff_16, eob);
@@ -2900,7 +2900,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_64X32:
+    case SV1_TX_64X32:
         svt_pack_and_transpose_32x32(dqcoeff, dqcoeff_16);
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x32_8bpc_avx2(dst_w, stride_w, dqcoeff_16, eob);
@@ -2908,7 +2908,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_16X64:
+    case SV1_TX_16X64:
         svt_pack_and_transpose_16x32(dqcoeff, dqcoeff_16);
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_16x64_8bpc_avx2(dst_w, stride_w, dqcoeff_16, eob);
@@ -2916,7 +2916,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_64X16:
+    case SV1_TX_64X16:
         svt_pack_and_transpose_32x16(dqcoeff, dqcoeff_16);
         if (tx_type == DCT_DCT) {
             svt_dav1d_inv_txfm_add_dct_dct_64x16_8bpc_avx2(dst_w, stride_w, dqcoeff_16, eob);
@@ -2924,19 +2924,19 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_4X4:
+    case SV1_TX_4X4:
         svt_pack_and_transpose_4x4(dqcoeff, dqcoeff_16);
         inv_txf_add_4x4_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_16X4:
+    case SV1_TX_16X4:
         svt_pack_and_transpose_16x4(dqcoeff, dqcoeff_16);
         inv_txf_add_16x4_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_4X16:
+    case SV1_TX_4X16:
         svt_pack_and_transpose_4x16(dqcoeff, dqcoeff_16);
         inv_txf_add_4x16_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_8X32:
+    case SV1_TX_8X32:
         svt_pack_and_transpose_8x32(dqcoeff, dqcoeff_16);
         switch (tx_type) {
         case DCT_DCT:
@@ -2949,7 +2949,7 @@ void svt_dav1d_inv_txfm_add_avx2(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
             svt_av2_inv_txfm_add_avx2(dqcoeff, dst_r, stride_r, dst_w, stride_w, txfm_param);
         }
         break;
-    case TX_32X8:
+    case SV1_TX_32X8:
         svt_pack_and_transpose_32x8(dqcoeff, dqcoeff_16);
         switch (tx_type) {
         case DCT_DCT:

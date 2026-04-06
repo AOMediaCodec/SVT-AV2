@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -212,7 +212,7 @@ class DrPredTest {
         SVTRandom rnd(0, (1 << bd_) - 1);
         for (int cnt = 0; cnt < num_tests; ++cnt) {
             prepare_neighbor_pixel(rnd, cnt);
-            for (int tx = 0; tx < TX_SIZES_ALL; ++tx) {
+            for (int tx = 0; tx < SV1_TX_SIZES_ALL; ++tx) {
                 // clear the output for each tx
                 clear_output_pixel();
                 bw_ = tx_size_wide[tx];

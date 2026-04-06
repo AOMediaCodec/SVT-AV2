@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2023, Alliance for Open Media. All rights reserved.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -602,7 +602,7 @@ HIGHBD_SMOOTH_NXM_WIDE(64, 64)
 #undef HIGHBD_SMOOTH_NXM_WIDE
 
 // -----------------------------------------------------------------------------
-// V_PRED
+// SV1_V_PRED
 
 static inline uint16x8x2_t load_uint16x8x2(uint16_t const* ptr) {
     uint16x8x2_t x;
@@ -727,7 +727,7 @@ HIGHBD_V_NXM(64, 32)
 HIGHBD_V_NXM(64, 64)
 
 // -----------------------------------------------------------------------------
-// H_PRED
+// SV1_H_PRED
 
 static inline void highbd_h_store_4x4(uint16_t* dst, ptrdiff_t stride, uint16x4_t left) {
     vst1_u16(dst + 0 * stride, vdup_lane_u16(left, 0));

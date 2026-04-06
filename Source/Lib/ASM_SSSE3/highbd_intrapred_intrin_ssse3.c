@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -16,7 +16,7 @@
 
 // =============================================================================
 
-// SMOOTH_PRED
+// SV1_SMOOTH_PRED
 
 // bs = 4
 EB_ALIGN(16) static const uint16_t sm_weights_4[8] = {255, 1, 149, 107, 85, 171, 64, 192};
@@ -142,7 +142,7 @@ void svt_aom_highbd_smooth_predictor_4x16_ssse3(uint16_t* dst, ptrdiff_t stride,
 
 // =============================================================================
 
-// SMOOTH_H_PRED
+// SV1_SMOOTH_H_PRED
 
 // 4xN
 
@@ -218,7 +218,7 @@ void svt_aom_highbd_smooth_h_predictor_4x16_ssse3(uint16_t* dst, ptrdiff_t strid
 
 // =============================================================================
 
-// SMOOTH_V_PRED
+// SV1_SMOOTH_V_PRED
 
 // 4xN
 

@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 3-Clause Clear License and
@@ -1080,7 +1080,7 @@ typedef struct Sc_AA_Counts {
 } Sc_AA_Counts;
 
 static Sc_AA_Counts svt_aom_sc_AA_collect_counts(EbPictureBufferDesc* input_pic, int blk_w, int blk_h,
-                                                 BlockSize               blk_size, // BLOCK_16X16, BLOCK_8X8
+                                                 BlockSize               blk_size, // SV1_BLOCK_16X16, SV1_BLOCK_8X8
                                                  const AomVarianceFnPtr* fn_ptr, // &svt_aom_mefn_ptr[blk_size]
                                                  int complex_initial_color_thresh, int simple_color_thresh,
                                                  int complex_final_color_thresh, int var_thresh, bool fast_detection,
@@ -1243,8 +1243,8 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
     fprintf(stats_file, "(whitespace): solid block                              \n");
     fprintf(stats_file, "-------------------------------------------------------\n");
 #endif
-    const AomVarianceFnPtr* fn_ptr_16 = &svt_aom_mefn_ptr[BLOCK_16X16];
-    const AomVarianceFnPtr* fn_ptr_8  = &svt_aom_mefn_ptr[BLOCK_8X8];
+    const AomVarianceFnPtr* fn_ptr_16 = &svt_aom_mefn_ptr[SV1_BLOCK_16X16];
+    const AomVarianceFnPtr* fn_ptr_8  = &svt_aom_mefn_ptr[SV1_BLOCK_8X8];
 
     uint8_t dilated_blk_16[blk_area16];
     uint8_t dilated_blk_8[blk_area8];
@@ -1255,7 +1255,7 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
     Sc_AA_Counts counts_16X16 = svt_aom_sc_AA_collect_counts(input_pic,
                                                              16,
                                                              16,
-                                                             BLOCK_16X16,
+                                                             SV1_BLOCK_16X16,
                                                              fn_ptr_16,
                                                              complex_initial_color_thresh,
                                                              simple_color_thresh,
@@ -1274,7 +1274,7 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
     Sc_AA_Counts counts_8X8 = svt_aom_sc_AA_collect_counts(input_pic,
                                                            8,
                                                            8,
-                                                           BLOCK_8X8,
+                                                           SV1_BLOCK_8X8,
                                                            fn_ptr_8,
                                                            complex_initial_color_thresh,
                                                            simple_color_thresh,
@@ -1358,7 +1358,7 @@ void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
     // than var_thresh.
     int counts_2 = 0;
 
-    const AomVarianceFnPtr* fn_ptr    = &svt_aom_mefn_ptr[BLOCK_16X16];
+    const AomVarianceFnPtr* fn_ptr    = &svt_aom_mefn_ptr[SV1_BLOCK_16X16];
     EbPictureBufferDesc*    input_pic = pcs->enhanced_pic;
 
     for (int r = 0; r + blk_h <= input_pic->height; r += blk_h) {
@@ -1368,7 +1368,7 @@ void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
 
                 if (is_valid_palette_nb_colors(src, input_pic->y_stride, blk_w, blk_h, color_thresh)) {
                     ++counts_1;
-                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_16X16);
+                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, SV1_BLOCK_16X16);
                     if (var > var_thresh) {
                         ++counts_2;
                     }
@@ -1409,7 +1409,7 @@ void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
 
                 if (is_valid_palette_nb_colors(src, input_pic->y_stride, blk_w, blk_h, color_thresh)) {
                     ++counts_1;
-                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, BLOCK_8X8);
+                    int var = svt_av2_get_sby_perpixel_variance(fn_ptr, src, input_pic->y_stride, SV1_BLOCK_8X8);
                     if (var > var_thresh) {
                         ++counts_2;
                     }

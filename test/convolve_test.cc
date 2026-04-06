@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -558,7 +558,7 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
                               ::testing::Values(has_subx),
                               ::testing::Values(has_suby),
                               ::testing::Values(func),
-                              ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL));
+                              ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL));
 }
 
 class AV1LbdConvolveTest
@@ -859,7 +859,7 @@ INSTANTIATE_TEST_SUITE_P(ConvolveTestY_NEON_I8MM, AV1LbdSrConvolveTest,
                               ::testing::Values(has_subx),
                               ::testing::Values(has_suby),
                               ::testing::Values(func),
-                              ::testing::Range(BLOCK_4X4, BLOCK_SIZES_ALL));
+                              ::testing::Range(SV1_BLOCK_4X4, SV1_BLOCK_SIZES_ALL));
 }
 
 class AV1HbdConvolveTest

@@ -1,4 +1,4 @@
-#include "enc_mode_config.h"
+﻿#include "enc_mode_config.h"
 #include <stdlib.h>
 
 #include "rd_cost.h"
@@ -6481,7 +6481,7 @@ static void set_rate_est_ctrls(ModeDecisionContext* ctx, uint8_t rate_est_level)
 Loop over TPL blocks in the SB to update intra information.  Return 1 if the stats for the SB are valid; else return 0.
 
 sb_ang_intra_count: Number of TPL blocks in the SB where the best_mode was an angular intra mode
-sb_max_intra: The maximum intra mode selected by any TPL block in the SB (DC_PRED is lowest, PAETH_PRED is highest)
+sb_max_intra: The maximum intra mode selected by any TPL block in the SB (SV1_DC_PRED is lowest, SV1_PAETH_PRED is highest)
 sb_intra_count: Number of TPL blocks in the SB where the best_mode was an intra mode
 */
 static bool get_sb_tpl_intra_stats(PictureControlSet* pcs, ModeDecisionContext* ctx, int* sb_ang_intra_count,
@@ -6510,7 +6510,7 @@ static bool get_sb_tpl_intra_stats(PictureControlSet* pcs, ModeDecisionContext* 
         int     sb_rows = MAX(1, sb_geom->height / tpl_blk_size);
 
         int            ang_intra_count = 0;
-        PredictionMode max_intra       = DC_PRED;
+        PredictionMode max_intra       = SV1_DC_PRED;
         int            intra_count     = 0;
 
         // Loop over all blocks in the SB
@@ -6554,26 +6554,26 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
     switch (intra_level) {
     case 0:
         ctrls->enable_intra          = 0;
-        ctrls->intra_mode_end        = DC_PRED;
+        ctrls->intra_mode_end        = SV1_DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;
         break;
     case 1:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = PAETH_PRED;
+        ctrls->intra_mode_end        = SV1_PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;
         break;
     case 2:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = PAETH_PRED;
+        ctrls->intra_mode_end        = SV1_PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;
         // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
+        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
@@ -6589,12 +6589,12 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     case 3:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = PAETH_PRED;
+        ctrls->intra_mode_end        = SV1_PAETH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;
         // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
+        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
@@ -6611,12 +6611,12 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     case 4:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SMOOTH_H_PRED;
+        ctrls->intra_mode_end        = SV1_SMOOTH_H_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;
         // Only use TPL info if all INTRA modes are tested
-        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == PAETH_PRED) {
+        if (ppcs->tpl_ctrls.enable && ppcs->tpl_ctrls.intra_mode_end == SV1_PAETH_PRED) {
             int            sb_ang_intra_count;
             PredictionMode sb_max_intra;
             int            sb_intra_count;
@@ -6643,7 +6643,7 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
         break;
     case 5:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SMOOTH_PRED;
+        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;
@@ -6656,38 +6656,38 @@ static void set_intra_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, ui
             if (get_sb_tpl_intra_stats(pcs, ctx, &sb_ang_intra_count, &sb_max_intra, &sb_intra_count)) {
                 if (sb_intra_count > 0) {
                     ctrls->angular_pred_level = 2;
-                    ctrls->intra_mode_end     = PAETH_PRED;
+                    ctrls->intra_mode_end     = SV1_PAETH_PRED;
                 } else if (pcs->ref_intra_percentage < 30) {
                     ctrls->angular_pred_level = 0;
-                    ctrls->intra_mode_end     = SMOOTH_PRED;
+                    ctrls->intra_mode_end     = SV1_SMOOTH_PRED;
                 }
             }
         }
         break;
     case 6:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SMOOTH_PRED;
+        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;
         break;
     case 7:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SMOOTH_PRED;
+        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 1;
         ctrls->prune_using_edge_info = 0;
         break;
     case 8:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = SMOOTH_PRED;
+        ctrls->intra_mode_end        = SV1_SMOOTH_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 1;
         ctrls->prune_using_edge_info = 1;
         break;
     case MAX_INTRA_LEVEL - 1:
         ctrls->enable_intra          = 1;
-        ctrls->intra_mode_end        = DC_PRED;
+        ctrls->intra_mode_end        = SV1_DC_PRED;
         ctrls->angular_pred_level    = angular_pred_level[intra_level];
         ctrls->prune_using_best_mode = 0;
         ctrls->prune_using_edge_info = 0;

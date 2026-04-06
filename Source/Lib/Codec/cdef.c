@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2016, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -198,8 +198,8 @@ void svt_cdef_filter_block_c(uint8_t* dst8, uint16_t* dst16, int32_t dstride, co
     const int32_t* pri_taps = svt_aom_eb_cdef_pri_taps[(pri_strength >> coeff_shift) & 1];
     const int32_t* sec_taps = svt_aom_eb_cdef_sec_taps[(pri_strength >> coeff_shift) & 1];
 
-    for (i = 0; i < (4 << (int32_t)(bsize == BLOCK_8X8 || bsize == BLOCK_4X8)); i += subsampling_factor) {
-        for (j = 0; j < (4 << (int32_t)(bsize == BLOCK_8X8 || bsize == BLOCK_8X4)); j++) {
+    for (i = 0; i < (4 << (int32_t)(bsize == SV1_BLOCK_8X8 || bsize == SV1_BLOCK_4X8)); i += subsampling_factor) {
+        for (j = 0; j < (4 << (int32_t)(bsize == SV1_BLOCK_8X8 || bsize == SV1_BLOCK_8X4)); j++) {
             int16_t sum = 0;
             int16_t y;
             int16_t x   = in[i * s + j];
@@ -282,7 +282,7 @@ void svt_cdef_filter_fb(uint8_t* dst8, uint16_t* dst16, int32_t dstride, uint16_
     sec_damping += coeff_shift - (pli != PLANE_Y);
     pri_damping += coeff_shift - (pli != PLANE_Y);
 
-    int32_t bsize  = ydec ? (xdec ? BLOCK_4X4 : BLOCK_8X4) : (xdec ? BLOCK_4X8 : BLOCK_8X8);
+    int32_t bsize  = ydec ? (xdec ? SV1_BLOCK_4X4 : SV1_BLOCK_8X4) : (xdec ? SV1_BLOCK_4X8 : SV1_BLOCK_8X8);
     int32_t bsizex = 3 - xdec;
     int32_t bsizey = 3 - ydec;
 

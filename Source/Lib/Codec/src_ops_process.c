@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -187,7 +187,7 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
                                                                             : 3;
     const int    step                  = 1 << (tpl_synth_size_offset);
     const int    mi_cols_sr            = ((pcs->enhanced_unscaled_pic->width + 15) / 16) << 2;
-    const int    block_size            = pcs->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
+    const int    block_size            = pcs->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
     const int    num_mi_w              = mi_size_wide[block_size];
     const int    num_mi_h              = mi_size_high[block_size];
     const int    num_cols              = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
@@ -232,7 +232,7 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
                                           TxSize tx_size, uint16_t* eob, int64_t* recon_error, int64_t* sse) {
     const ScanOrder* const scan_order = get_scan_order(tx_size, DCT_DCT);
     int                    pix_num    = 1 << eb_num_pels_log2_lookup[txsize_to_bsize[tx_size]];
-    const int              shift      = tx_size == TX_32X32 ? 0 : 2;
+    const int              shift      = tx_size == SV1_TX_32X32 ? 0 : 2;
 
 #if CONFIG_EXTQUANT // TODO: is hbd the proper function to use?
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -407,9 +407,9 @@ static inline void get_neighbor_samples_dc(uint8_t* src, uint32_t src_stride, ui
 static uint32_t size_array[MAX_TPL_MODE]         = {16, 32, 64};
 static uint32_t blk_start_array[MAX_TPL_MODE]    = {5, 1, 0};
 static uint32_t blk_end_array[MAX_TPL_MODE]      = {20, 4, 0};
-static TxSize   tx_size_array[MAX_TPL_MODE]      = {TX_16X16, TX_32X32, TX_64X64};
-static TxSize   sub2_tx_size_array[MAX_TPL_MODE] = {TX_16X8, TX_32X16, TX_64X32};
-static TxSize   sub4_tx_size_array[MAX_TPL_MODE] = {TX_16X4, TX_32X8, TX_64X16};
+static TxSize   tx_size_array[MAX_TPL_MODE]      = {SV1_TX_16X16, SV1_TX_32X32, SV1_TX_64X64};
+static TxSize   sub2_tx_size_array[MAX_TPL_MODE] = {SV1_TX_16X8, SV1_TX_32X16, SV1_TX_64X32};
+static TxSize   sub4_tx_size_array[MAX_TPL_MODE] = {SV1_TX_16X4, SV1_TX_32X8, SV1_TX_64X16};
 
 #if CONFIG_EXTQUANT
 static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint16_t base_q_idx,
@@ -455,10 +455,10 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
                               EbPictureBufferDesc* input_pic, MacroBlockD* xd, const uint32_t mb_origin_x,
                               const uint32_t mb_origin_y, const uint8_t bsize, Mv* best_mv) {
     const Av1Common* const cm         = pcs->av1_cm;
-    const BlockSize        block_size = bsize == 8 ? BLOCK_8X8
-               : bsize == 16                       ? BLOCK_16X16
-               : bsize == 32                       ? BLOCK_32X32
-                                                   : BLOCK_64X64;
+    const BlockSize        block_size = bsize == 8 ? SV1_BLOCK_8X8
+               : bsize == 16                       ? SV1_BLOCK_16X16
+               : bsize == 32                       ? SV1_BLOCK_32X32
+                                                   : SV1_BLOCK_64X64;
 
     // ref_mv is used to calculate the cost of the motion vector
     Mv ref_mv;
@@ -607,16 +607,16 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
     const uint8_t disable_intra_pred = (pcs->tpl_ctrls.disable_intra_pred_nref &&
                                         (pcs->temporal_layer_index == pcs->hierarchical_levels));
-    const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search && pcs->tpl_ctrls.intra_mode_end == DC_PRED;
+    const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search && pcs->tpl_ctrls.intra_mode_end == SV1_DC_PRED;
 
     for (uint32_t blk_index = blk_start; blk_index <= blk_end; blk_index++) {
         uint32_t               z_blk_index   = tpl_blk_idx_tab[0][blk_index];
         const CodedBlockStats* blk_stats_ptr = svt_aom_get_coded_blk_stats(z_blk_index);
         const uint8_t          bsize         = blk_stats_ptr->size;
-        const BlockSize        block_size    = bsize == 8 ? BLOCK_8X8
-                      : bsize == 16                       ? BLOCK_16X16
-                      : bsize == 32                       ? BLOCK_32X32
-                                                          : BLOCK_64X64;
+        const BlockSize        block_size    = bsize == 8 ? SV1_BLOCK_8X8
+                      : bsize == 16                       ? SV1_BLOCK_16X16
+                      : bsize == 32                       ? SV1_BLOCK_32X32
+                                                          : SV1_BLOCK_64X64;
         const uint32_t         mb_origin_x   = b64_geom->org_x + blk_stats_ptr->org_x;
         const uint32_t         mb_origin_y   = b64_geom->org_y + blk_stats_ptr->org_y;
 
@@ -640,10 +640,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
         Mv final_best_mv = {{0, 0}};
 
-        uint8_t best_mode = DC_PRED;
+        uint8_t best_mode = SV1_DC_PRED;
         memset(&tpl_stats, 0, sizeof(tpl_stats));
 
-        PredictionMode best_intra_mode = DC_PRED;
+        PredictionMode best_intra_mode = SV1_DC_PRED;
 
         TplSrcStats* tpl_src_stats_buffer =
             &pcs->pa_me_data->tpl_src_stats_buffer[(mb_origin_y >> 4) * aligned16_width + (mb_origin_x >> 4)];
@@ -682,7 +682,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                     //TODO: combine dc prediction+sad into one kernel
                     svt_aom_intra_prediction_open_loop_mb(
                         0,
-                        DC_PRED,
+                        SV1_DC_PRED,
                         mb_origin_x,
                         mb_origin_y,
                         tx_size_array[dispenser_search_level], // use full block for prediction
@@ -721,7 +721,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                                                        bsize);
                     uint8_t intra_mode_end = pcs->tpl_ctrls.intra_mode_end;
 
-                    for (uint8_t ois_intra_mode = DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
+                    for (uint8_t ois_intra_mode = SV1_DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
                         int32_t p_angle = av1_is_directional_mode((PredictionMode)ois_intra_mode)
                             ? mode_to_angle_map[(PredictionMode)ois_intra_mode]
                             : 0;
@@ -922,10 +922,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
             } // rf_idx
 
             if (best_inter_cost < best_intra_cost) {
-                best_mode = NEWMV;
+                best_mode = SV1_NEWMV;
             }
 
-            if (best_mode == NEWMV) {
+            if (best_mode == SV1_NEWMV) {
                 uint16_t eob = 0;
 
                 if (pcs->tpl_ctrls.use_sad_in_src_search) {
@@ -1015,7 +1015,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         }
 
         //Recon path
-        if (best_mode == NEWMV) {
+        if (best_mode == SV1_NEWMV) {
             // inter recon with rec_picture as reference pic
             uint64_t ref_poc       = best_ref_poc;
             uint32_t list_index    = best_rf_idx < 4 ? 0 : 1;
@@ -1119,7 +1119,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
                 svt_aom_intra_prediction_open_loop_mb(
                     0,
-                    DC_PRED,
+                    SV1_DC_PRED,
                     mb_origin_x,
                     mb_origin_y,
                     tx_size_array[dispenser_search_level], // use full block for prediction
@@ -1224,7 +1224,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
         tpl_stats.recrf_dist = (recon_error << (TPL_DEP_COST_SCALE_LOG2)) << tpl_ctrls->subsample_tx;
         tpl_stats.recrf_rate = (rate_cost << TPL_DEP_COST_SCALE_LOG2) << tpl_ctrls->subsample_tx;
-        if (best_mode != NEWMV) {
+        if (best_mode != SV1_NEWMV) {
             tpl_stats.srcrf_dist = (recon_error << (TPL_DEP_COST_SCALE_LOG2)) << tpl_ctrls->subsample_tx;
             tpl_stats.srcrf_rate = (rate_cost << TPL_DEP_COST_SCALE_LOG2) << tpl_ctrls->subsample_tx;
         }
@@ -1582,9 +1582,9 @@ static AOM_INLINE void tpl_model_update(PictureParentControlSet* pcs_array[MAX_T
     const int                mi_width  = mi_size_wide[bsize];
     PictureParentControlSet* pcs       = pcs_array[frame_idx];
 
-    const BlockSize block_size = pcs->tpl_ctrls.synth_blk_size == 8 ? BLOCK_8X8
-        : pcs->tpl_ctrls.synth_blk_size == 16                       ? BLOCK_16X16
-                                                                    : BLOCK_32X32;
+    const BlockSize block_size = pcs->tpl_ctrls.synth_blk_size == 8 ? SV1_BLOCK_8X8
+        : pcs->tpl_ctrls.synth_blk_size == 16                       ? SV1_BLOCK_16X16
+                                                                    : SV1_BLOCK_32X32;
     const int       shift      = pcs->tpl_ctrls.synth_blk_size == 8 ? 1 : pcs->tpl_ctrls.synth_blk_size == 16 ? 2 : 3;
     const int       step       = 1 << (shift);
     const int       mi_cols_sr = ((pcs->aligned_width + 15) / 16) << 2;
@@ -1613,7 +1613,7 @@ static AOM_INLINE void tpl_model_update(PictureParentControlSet* pcs_array[MAX_T
 void tpl_mc_flow_synthesizer(PictureParentControlSet* pcs_array[MAX_TPL_LA_SW], int32_t frame_idx,
                              uint8_t frames_in_sw) {
     Av1Common*      cm        = pcs_array[frame_idx]->av1_cm;
-    const BlockSize bsize     = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? BLOCK_32X32 : BLOCK_16X16;
+    const BlockSize bsize     = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
     const int       mi_height = mi_size_high[bsize];
     const int       mi_width  = mi_size_wide[bsize];
 
@@ -2179,7 +2179,7 @@ static void aom_av1_set_mb_ssim_rdmult_scaling(PictureParentControlSet* pcs) {
     const int  y_stride = pcs->enhanced_pic->y_stride;
     uint8_t*   y_buffer = pcs->enhanced_pic->y_buffer;
 
-    const int block_size = BLOCK_16X16;
+    const int block_size = SV1_BLOCK_16X16;
 
     const int num_mi_w = mi_size_wide[block_size];
     const int num_mi_h = mi_size_high[block_size];
@@ -2209,7 +2209,7 @@ static void aom_av1_set_mb_ssim_rdmult_scaling(PictureParentControlSet* pcs) {
 
                     const uint8_t* buf = y_buffer + row_offset_y * y_stride + col_offset_y;
 
-                    var += svt_aom_get_perpixel_variance(buf, y_stride, BLOCK_8X8);
+                    var += svt_aom_get_perpixel_variance(buf, y_stride, SV1_BLOCK_8X8);
                     num_of_var += 1.0;
                 }
             }

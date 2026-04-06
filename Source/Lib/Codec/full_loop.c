@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -19,7 +19,7 @@
 #include "utility.h"
 #include "ac_bias.h"
 
-const int av1_get_tx_scale_tab[TX_SIZES_ALL] = {0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1};
+const int av1_get_tx_scale_tab[SV1_TX_SIZES_ALL] = {0, 0, 0, 1, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1};
 
 void     svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t input_stride, uint8_t* pred,
                                  uint32_t pred_offset, uint32_t pred_stride, int16_t* residual, uint32_t residual_offset,
@@ -1225,7 +1225,7 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int              width      = get_txb_wide(tx_size);
     const int              height     = get_txb_high(tx_size);
     assert(width == (1 << bwl));
-    assert(txs_ctx < TX_SIZES);
+    assert(txs_ctx < SV1_TX_SIZES);
     const LvMapCoeffCost* txb_costs      = &ctx->md_rate_est_ctx->coeff_fac_bits[txs_ctx][plane_type];
     const int             eob_multi_size = txsize_log2_minus4[tx_size];
     const LvMapEobCost*   txb_eob_costs  = &ctx->md_rate_est_ctx->eob_frac_bits[eob_multi_size][plane_type];
@@ -1413,14 +1413,14 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
 static INLINE TxSize aom_av1_get_adjusted_tx_size(TxSize tx_size) {
     switch (tx_size) {
-    case TX_64X64:
-    case TX_64X32:
-    case TX_32X64:
-        return TX_32X32;
-    case TX_64X16:
-        return TX_32X16;
-    case TX_16X64:
-        return TX_16X32;
+    case SV1_TX_64X64:
+    case SV1_TX_64X32:
+    case SV1_TX_32X64:
+        return SV1_TX_32X32;
+    case SV1_TX_64X16:
+        return SV1_TX_32X16;
+    case SV1_TX_16X64:
+        return SV1_TX_16X32;
     default:
         return tx_size;
     }
@@ -1662,7 +1662,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     // TODO: what about intrabc
     bool is_inter = is_inter_mode(pred_mode);
 #else
-    bool is_inter = (pred_mode >= NEARESTMV);
+    bool is_inter = (pred_mode >= SV1_NEARESTMV);
 #endif
     bool perform_rdoq;
 
@@ -1850,7 +1850,7 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
             pf_shape = N4_SHAPE;
         }
     }
-    assert(tx_size_uv < TX_SIZES_ALL);
+    assert(tx_size_uv < SV1_TX_SIZES_ALL);
     const int32_t chroma_shift = (MAX_TX_SCALE - av1_get_tx_scale_tab[tx_size_uv]) * 2;
     uint32_t      bwidth       = tx_width_uv;
     uint32_t      bheight      = tx_height_uv;

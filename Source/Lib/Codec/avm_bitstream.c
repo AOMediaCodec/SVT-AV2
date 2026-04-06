@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Intel Corporation
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -348,14 +348,14 @@ static void write_sequence_intra_group_tool_flags(const SequenceHeader* seq_para
 static void write_sequence_inter_group_tool_flags(const SequenceHeader* seq_params, struct avm_write_bit_buffer* wb) {
     if (!seq_params->single_picture_header_flag) {
         int seq_enabled_motion_modes = seq_params->seq_enabled_motion_modes;
-        assert((seq_enabled_motion_modes & (1 << AV2_SIMPLE_TRANSLATION)) != 0);
+        assert((seq_enabled_motion_modes & (1 << SIMPLE_TRANSLATION)) != 0);
         uint8_t motion_mode_enabled = 0;
         uint8_t warp_delta_enabled  = 0;
-        for (int motion_mode = AV2_INTERINTRA; motion_mode < AV2_MOTION_MODES; motion_mode++) {
+        for (int motion_mode = INTERINTRA; motion_mode < MOTION_MODES; motion_mode++) {
             int enabled = (seq_enabled_motion_modes & (1 << motion_mode)) ? 1 : 0;
             avm_wb_write_bit(wb, enabled);
             motion_mode_enabled |= (uint8_t)enabled;
-            if (motion_mode == AV2_WARP_DELTA && enabled) {
+            if (motion_mode == WARP_DELTA && enabled) {
                 warp_delta_enabled = 1;
             }
         }
@@ -783,7 +783,7 @@ static inline void av2_fill_sequence_header_defaults(SequenceHeader* p, Sequence
     p->number_of_bits_for_lt_frame_id   = 3;
     /* SIMPLE_TRANSLATION must be set to pass the assert in
      * write_sequence_inter_group_tool_flags; all other modes remain off. */
-    p->seq_enabled_motion_modes = (1 << AV2_SIMPLE_TRANSLATION);
+    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
 }
 
 /*
@@ -2168,7 +2168,7 @@ static AVM_INLINE void write_uncompressed_header(
                 assert((frame_enabled_motion_modes & (1 << SIMPLE_TRANSLATION)) != 0);
 
                 if (cm->seq_params.seq_frame_motion_modes_present_flag) {
-                    for (int motion_mode = AV2_INTERINTRA; motion_mode < AV2_MOTION_MODES; motion_mode++) {
+                    for (int motion_mode = INTERINTRA; motion_mode < MOTION_MODES; motion_mode++) {
                         if (seq_enabled_motion_modes & (1 << motion_mode)) {
                             int enabled = (frame_enabled_motion_modes & (1 << motion_mode)) != 0 ? 1 : 0;
                             avm_wb_write_bit(wb, enabled);
@@ -2317,7 +2317,7 @@ static AVM_INLINE void write_uncompressed_header(
         avm_wb_write_bit(wb, features->enable_bawp);
     }
 
-    if (!av2_frame_is_intra_only(cm) && (features->enabled_motion_modes & (1 << AV2_WARP_DELTA)) != 0) {
+    if (!av2_frame_is_intra_only(cm) && (features->enabled_motion_modes & (1 << WARP_DELTA)) != 0) {
         avm_wb_write_bit(wb, features->allow_warpmv_mode);
     } else {
         assert(IMPLIES(!av2_frame_is_intra_only(cm), !features->allow_warpmv_mode));

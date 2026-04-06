@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -30,7 +30,7 @@ static void setup_ptree(PARTITION_TREE* pc_tree, int index, BlockSize bsize, con
     // If applicable, add split depths
     const int sq_size = block_size_wide[bsize];
     if (sq_size > min_sq_size) {
-        const BlockSize subsize             = get_partition_subsize(bsize, PARTITION_SPLIT);
+        const BlockSize subsize             = get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
         const int       sq_subsize          = block_size_wide[subsize];
         int             blocks_per_subdepth = (sq_subsize / min_sq_size) * (sq_subsize / min_sq_size);
         int             blocks_to_skip      = 0;
@@ -130,7 +130,7 @@ EbErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr,
         blocks_to_alloc += blocks_per_depth;
     }
     EB_CALLOC_ARRAY(larget_coding_unit_ptr->ptree, blocks_to_alloc);
-    setup_ptree(larget_coding_unit_ptr->ptree, 0, sb_size_pix == 128 ? BLOCK_128X128 : BLOCK_64X64, min_bsize);
+    setup_ptree(larget_coding_unit_ptr->ptree, 0, sb_size_pix == 128 ? SV1_BLOCK_128X128 : SV1_BLOCK_64X64, min_bsize);
 
     return EB_ErrorNone;
 }

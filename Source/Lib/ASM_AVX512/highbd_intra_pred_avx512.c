@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -612,7 +612,7 @@ void aom_highbd_dc_predictor_64x64_avx512(uint16_t* dst, ptrdiff_t stride, const
 
 // =============================================================================
 
-// H_PRED
+// SV1_H_PRED
 
 // -----------------------------------------------------------------------------
 
@@ -783,7 +783,7 @@ void aom_highbd_h_predictor_64x64_avx512(uint16_t* dst, ptrdiff_t stride, const 
 
 // =============================================================================
 
-// V_PRED
+// SV1_V_PRED
 
 // -----------------------------------------------------------------------------
 
@@ -1375,7 +1375,7 @@ void aom_highbd_smooth_v_predictor_64x64_avx512(uint16_t* dst, ptrdiff_t stride,
 
 // =============================================================================
 
-// SMOOTH_H_PRED
+// SV1_SMOOTH_H_PRED
 
 // -----------------------------------------------------------------------------
 static INLINE __m512i smooth_h_pred_kernel(const __m512i* const weights, const __m512i lr) {

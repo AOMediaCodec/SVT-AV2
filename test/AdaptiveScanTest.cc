@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Netflix, Inc.
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -54,7 +54,7 @@ static bool valid_scan(const int16_t *scan, const int16_t *iscan, int si,
  *
  */
 TEST(AdaptiveScanTest, scan_tables_test) {
-    for (int tx_size = TX_4X4; tx_size < TX_SIZES_ALL; ++tx_size) {
+    for (int tx_size = SV1_TX_4X4; tx_size < SV1_TX_SIZES_ALL; ++tx_size) {
         const int txb_height = get_txb_high((TxSize)tx_size);
         const int txb_width = get_txb_wide((TxSize)tx_size);
         const int bwl = get_txb_bwl((TxSize)tx_size);
@@ -206,15 +206,15 @@ TEST_P(CopyMiMapGridTest, test_match) {
 #ifdef ARCH_X86_64
 INSTANTIATE_TEST_SUITE_P(
     AVX2, CopyMiMapGridTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL)),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL)),
                        ::testing::Values(svt_copy_mi_map_grid_avx2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
 INSTANTIATE_TEST_SUITE_P(
     NEON, CopyMiMapGridTest,
-    ::testing::Combine(::testing::Range(static_cast<int>(TX_4X4),
-                                        static_cast<int>(TX_SIZES_ALL)),
+    ::testing::Combine(::testing::Range(static_cast<int>(SV1_TX_4X4),
+                                        static_cast<int>(SV1_TX_SIZES_ALL)),
                        ::testing::Values(svt_copy_mi_map_grid_neon)));
 #endif  // ARCH_AARCH64

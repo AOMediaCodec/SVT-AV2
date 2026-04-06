@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 *
 * This source code is subject to the terms of the BSD 2 Clause License and
@@ -163,7 +163,7 @@ static void setup_mds(SequenceControlSet* scs, MdScan* mds, uint32_t* mds_idx, i
     const BlockGeom* blk_geom = get_blk_geom_mds(scs->blk_geom_mds, *mds_idx);
     const int        sq_size  = block_size_wide[bsize];
     if (sq_size > min_sq_size) {
-        const BlockSize subsize             = get_partition_subsize(bsize, PARTITION_SPLIT);
+        const BlockSize subsize             = get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
         const int       sq_subsize          = block_size_wide[subsize];
         int             blocks_per_subdepth = (sq_subsize / min_sq_size) * (sq_subsize / min_sq_size);
         int             blocks_to_skip      = 0;
@@ -191,7 +191,7 @@ static void setup_pc_tree(PC_TREE* pc_tree, bool (*test_blk_array)[PART_S][4], i
     // If applicable, add split depths
     const int sq_size = block_size_wide[bsize];
     if (sq_size > min_sq_size) {
-        const BlockSize subsize             = get_partition_subsize(bsize, PARTITION_SPLIT);
+        const BlockSize subsize             = get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
         const int       sq_subsize          = block_size_wide[subsize];
         int             blocks_per_subdepth = (sq_subsize / min_sq_size) * (sq_subsize / min_sq_size);
         int             blocks_to_skip      = 0;

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2023, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -324,7 +324,7 @@ DECLARE_ALIGNED(16, static const int16_t, av1_eob_to_eobxy_32x8_default[8]) = {
     0x071f,
 };
 
-DECLARE_ALIGNED(16, static const int16_t*, av1_eob_to_eobxy_default[TX_SIZES_ALL]) = {
+DECLARE_ALIGNED(16, static const int16_t*, av1_eob_to_eobxy_default[SV1_TX_SIZES_ALL]) = {
     NULL,
     av1_eob_to_eobxy_8x8_default,
     av1_eob_to_eobxy_16x16_default,
@@ -351,7 +351,7 @@ static const int lowbd_txfm_all_1d_zeros_idx[32] = {
 };
 
 // Transform block width in log2 for eob (size of 64 map to 32)
-static const int tx_size_wide_log2_eob[TX_SIZES_ALL] = {
+static const int tx_size_wide_log2_eob[SV1_TX_SIZES_ALL] = {
     2, 3, 4, 5, 5, 2, 3, 3, 4, 4, 5, 5, 5, 2, 4, 3, 5, 4, 5,
 };
 
@@ -1320,7 +1320,7 @@ static inline void load_buffer_32bit_to_16bit_neon(const int32_t* input, int32_t
     }
 }
 
-static int16_t sqrt_2_list[TX_SIZES] = {5793, 2 * 4096, 2 * 5793, 4 * 4096, 4 * 5793};
+static int16_t sqrt_2_list[SV1_TX_SIZES] = {5793, 2 * 4096, 2 * 5793, 4 * 4096, 4 * 5793};
 
 static inline void identity_txfm_round_neon(int16x8_t* input, int16x8_t* output, int32_t txw_idx, int8_t size,
                                             int32_t bit) {
@@ -4309,7 +4309,7 @@ static inline void idct64_low16_neon(int16x8_t* in, int16x8_t* out, int8_t cos_b
 
 // Functions for blocks with eob at DC and within
 // topleft 8x8, 16x16, 32x32 corner
-static const transform_neon lowbd_txfm_all_1d_zeros_w_arr[TX_SIZES][ITX_TYPES_1D][4] = {
+static const transform_neon lowbd_txfm_all_1d_zeros_w_arr[SV1_TX_SIZES][ITX_TYPES_1D][4] = {
     {
         {NULL, NULL, NULL, NULL},
         {NULL, NULL, NULL, NULL},
@@ -4595,42 +4595,42 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
 
     if (dst_r != dst_w) {
         switch (txfm_param->tx_size) {
-        case TX_4X4:
-        case TX_4X8:
-        case TX_4X16:
+        case SV1_TX_4X4:
+        case SV1_TX_4X8:
+        case SV1_TX_4X16:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 memcpy(dst_w + i * stride_w, dst_r + i * stride_r, 4);
             }
             break;
-        case TX_8X4:
-        case TX_8X8:
-        case TX_8X16:
-        case TX_8X32:
+        case SV1_TX_8X4:
+        case SV1_TX_8X8:
+        case SV1_TX_8X16:
+        case SV1_TX_8X32:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 vst1_u8(dst_w + i * stride_w, vld1_u8(dst_r + i * stride_r));
             }
             break;
-        case TX_16X4:
-        case TX_16X8:
-        case TX_16X16:
-        case TX_16X32:
-        case TX_16X64:
+        case SV1_TX_16X4:
+        case SV1_TX_16X8:
+        case SV1_TX_16X16:
+        case SV1_TX_16X32:
+        case SV1_TX_16X64:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 vst1q_u8(dst_w + i * stride_w, vld1q_u8(dst_r + i * stride_r));
             }
             break;
-        case TX_32X8:
-        case TX_32X16:
-        case TX_32X32:
-        case TX_32X64:
+        case SV1_TX_32X8:
+        case SV1_TX_32X16:
+        case SV1_TX_32X32:
+        case SV1_TX_32X64:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 vst1q_u8(dst_w + i * stride_w, vld1q_u8(dst_r + i * stride_r));
                 vst1q_u8(dst_w + i * stride_w + 16, vld1q_u8(dst_r + i * stride_r + 16));
             }
             break;
-        case TX_64X16:
-        case TX_64X32:
-        case TX_64X64:
+        case SV1_TX_64X16:
+        case SV1_TX_64X32:
+        case SV1_TX_64X64:
             for (int32_t i = 0; i < tx_size_high[tx_size]; i++) {
                 vst1q_u8(dst_w + i * stride_w, vld1q_u8(dst_r + i * stride_r));
                 vst1q_u8(dst_w + i * stride_w + 16, vld1q_u8(dst_r + i * stride_r + 16));
@@ -4649,7 +4649,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
     int16x4_t    out[512];
 
     switch (txfm_param->tx_size) {
-    case TX_32X32:
+    case SV1_TX_32X32:
         pack_and_load_buffer_32x32(dqcoeff, in);
         transpose_s16_32x32(in, out);
         store_buffer_s16_32x32(out, dqcoeff_16);
@@ -4662,43 +4662,43 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_16X16:
+    case SV1_TX_16X16:
         pack_and_load_buffer_16x16(dqcoeff, in);
         transpose_s16_16x16(in, out);
         store_buffer_s16_16x16(out, dqcoeff_16);
         inv_txf_add_16x16_dav1d(dqcoeff_16, dst_w, stride_w, dst_w, stride_w, txfm_param, dqcoeff);
         break;
-    case TX_8X8:
+    case SV1_TX_8X8:
         pack_and_load_buffer_8x8(dqcoeff, in);
         transpose_s16_8x8(in, out);
         store_buffer_s16_8x8(out, dqcoeff_16);
         inv_txf_add_8x8_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_4X8:
+    case SV1_TX_4X8:
         pack_and_load_buffer_4x8(dqcoeff, in);
         transpose_s16_4x8(in, out);
         store_buffer_s16_4x8(out, dqcoeff_16);
         inv_txf_add_4x8_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_8X4:
+    case SV1_TX_8X4:
         pack_and_load_buffer_8x4(dqcoeff, in);
         transpose_s16_8x4(in, out);
         store_buffer_s16_8x4(out, dqcoeff_16);
         inv_txf_add_8x4_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_8X16:
+    case SV1_TX_8X16:
         pack_and_load_buffer_8x16(dqcoeff, in);
         transpose_s16_8x16(in, out);
         store_buffer_s16_8x16(out, dqcoeff_16);
         inv_txf_add_8x16_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_16X8:
+    case SV1_TX_16X8:
         pack_and_load_buffer_16x8(dqcoeff, in);
         transpose_s16_16x8(in, out);
         store_buffer_s16_16x8(out, dqcoeff_16);
         inv_txf_add_16x8_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_16X32:
+    case SV1_TX_16X32:
         pack_and_load_buffer_16x32(dqcoeff, in);
         transpose_s16_16x32(in, out);
         store_buffer_s16_16x32(out, dqcoeff_16);
@@ -4711,7 +4711,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_32X16:
+    case SV1_TX_32X16:
         pack_and_load_buffer_32x16(dqcoeff, in);
         transpose_s16_32x16(in, out);
         store_buffer_s16_32x16(out, dqcoeff_16);
@@ -4724,7 +4724,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_64X64:
+    case SV1_TX_64X64:
         pack_and_load_buffer_32x32(dqcoeff, in);
         transpose_s16_32x32(in, out);
         store_buffer_s16_32x32(out, dqcoeff_16);
@@ -4735,7 +4735,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_32X64:
+    case SV1_TX_32X64:
         pack_and_load_buffer_32x32(dqcoeff, in);
         transpose_s16_32x32(in, out);
         store_buffer_s16_32x32(out, dqcoeff_16);
@@ -4746,7 +4746,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_64X32:
+    case SV1_TX_64X32:
         pack_and_load_buffer_32x32(dqcoeff, in);
         transpose_s16_32x32(in, out);
         store_buffer_s16_32x32(out, dqcoeff_16);
@@ -4757,7 +4757,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_16X64:
+    case SV1_TX_16X64:
         pack_and_load_buffer_16x32(dqcoeff, in);
         transpose_s16_16x32(in, out);
         store_buffer_s16_16x32(out, dqcoeff_16);
@@ -4768,7 +4768,7 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_64X16:
+    case SV1_TX_64X16:
         pack_and_load_buffer_32x16(dqcoeff, in);
         transpose_s16_32x16(in, out);
         store_buffer_s16_32x16(out, dqcoeff_16);
@@ -4779,25 +4779,25 @@ void svt_dav1d_inv_txfm_add_neon(const TranLow* dqcoeff, uint8_t* dst_r, int32_t
                 dqcoeff, dst_r, stride_r, dst_w, stride_w, tx_type, txfm_param->tx_size, txfm_param->eob);
         }
         break;
-    case TX_4X4:
+    case SV1_TX_4X4:
         pack_and_load_buffer_4x4(dqcoeff, in);
         transpose_s16_4x4(in, out);
         store_buffer_s16_4x4(out, dqcoeff_16);
         inv_txf_add_4x4_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_16X4:
+    case SV1_TX_16X4:
         pack_and_load_buffer_16x4(dqcoeff, in);
         transpose_s16_16x4(in, out);
         store_buffer_s16_16x4(out, dqcoeff_16);
         inv_txf_add_16x4_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_4X16:
+    case SV1_TX_4X16:
         pack_and_load_buffer_4x16(dqcoeff, in);
         transpose_s16_4x16(in, out);
         store_buffer_s16_4x16(out, dqcoeff_16);
         inv_txf_add_4x16_dav1d(dqcoeff_16, dst_w, stride_w, tx_type, eob);
         break;
-    case TX_32X8:
+    case SV1_TX_32X8:
         pack_and_load_buffer_32x8(dqcoeff, in);
         transpose_s16_32x8(in, out);
         store_buffer_s16_32x8(out, dqcoeff_16);
