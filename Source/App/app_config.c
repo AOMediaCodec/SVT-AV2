@@ -1407,8 +1407,9 @@ static char* read_word(FILE* fp) {
     while ((c = fgetc(fp)) != EOF) {
         if (c == '#') {
             // skip to end of line
-            while ((c = fgetc(fp)) != EOF && c != '\n')
+            while ((c = fgetc(fp)) != EOF && c != '\n') {
                 ;
+            }
             if (c == '\n') {
                 continue;
             }

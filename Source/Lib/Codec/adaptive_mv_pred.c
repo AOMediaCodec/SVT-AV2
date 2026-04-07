@@ -1036,8 +1036,10 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
             blk_col_end     = AOMMIN(xd->n4_w, mi_size_wide[SV1_BLOCK_64X64]);
             allow_extension = (xd->n4_h >= mi_size_high[SV1_BLOCK_8X8]) && (xd->n4_h < mi_size_high[SV1_BLOCK_64X64]) &&
                 (xd->n4_w >= mi_size_wide[SV1_BLOCK_8X8]) && (xd->n4_w < mi_size_wide[SV1_BLOCK_64X64]);
-            step_h = (xd->n4_h >= mi_size_high[SV1_BLOCK_64X64]) ? mi_size_high[SV1_BLOCK_16X16] : mi_size_high[SV1_BLOCK_8X8];
-            step_w = (xd->n4_w >= mi_size_wide[SV1_BLOCK_64X64]) ? mi_size_wide[SV1_BLOCK_16X16] : mi_size_high[SV1_BLOCK_8X8];
+            step_h = (xd->n4_h >= mi_size_high[SV1_BLOCK_64X64]) ? mi_size_high[SV1_BLOCK_16X16]
+                                                                 : mi_size_high[SV1_BLOCK_8X8];
+            step_w = (xd->n4_w >= mi_size_wide[SV1_BLOCK_64X64]) ? mi_size_wide[SV1_BLOCK_16X16]
+                                                                 : mi_size_high[SV1_BLOCK_8X8];
         }
 
         int     cur_offset_0;
@@ -1447,9 +1449,9 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         const uint8_t ss_x = 1, ss_y = 1;
         xd->chroma_up_available   = bh < 2 /*mi_size_wide[SV1_BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
-                                                                       : xd->up_available;
+                                                                           : xd->up_available;
         xd->chroma_left_available = bw < 2 /*mi_size_high[SV1_BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
-                                                                       : xd->left_available;
+                                                                           : xd->left_available;
 
         const int chroma_ref = ((mi_row & 0x01) || !(bh & 0x01)) && ((mi_col & 0x01) || !(bw & 0x01));
 

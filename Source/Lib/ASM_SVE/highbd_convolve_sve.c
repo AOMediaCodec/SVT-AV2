@@ -29,6 +29,7 @@ DECLARE_ALIGNED(16, const uint16_t, svt_kHbdDotProdTbl[32]) = {
     0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 6,
     4, 5, 6, 7, 5, 6, 7, 0, 6, 7, 0, 1, 7, 0, 1, 2,
 };
+
 // clang-format on
 
 static inline uint16x8_t convolve8_8_x(int16x8_t s0[8], int16x8_t filter, int64x2_t offset, uint16x8_t max) {

@@ -21,9 +21,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "avm/avm_integer.h"
-#include "avm_dsp/avm_dsp_common.h"
-#include "avm_ports/bitops.h"
+#include "../../avm/avm_integer.h"
+#include "../../avm_dsp/avm_dsp_common.h"
+#include "../../avm_ports/bitops.h"
 
 #ifdef __cplusplus
 extern "C" {

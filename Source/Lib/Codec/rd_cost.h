@@ -60,12 +60,18 @@ uint64_t    svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdR
 uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, ModeDecisionContext* ctx,
                                   PictureControlSet* pcs, uint8_t tx_depth, bool block_has_coeff);
 
+#if NEW_FRAME_CTX
+MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv);
+#else
 MvJointType svt_av2_get_mv_joint(const Mv* mv);
-int32_t     svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
-                                int32_t weight);
-int32_t     svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref);
+#endif
+int32_t svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
+                            int32_t weight);
+int32_t svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref);
+#if !NEW_FRAME_CTX
 int32_t svt_aom_get_switchable_rate(BlockModeInfo* block_mi, const FrameHeader* const frm_hdr, ModeDecisionContext* ctx,
                                     const bool enable_dual_filter);
+#endif
 
 // The MD version of this function omits the skip_mode check. If IFS is selected, skip_mode will be disabled.
 static INLINE int32_t av1_is_interp_needed_md(BlockModeInfo* block_mi, PictureControlSet* pcs, BlockSize bsize) {
@@ -81,6 +87,7 @@ static INLINE int32_t av1_is_interp_needed_md(BlockModeInfo* block_mi, PictureCo
 
     return 1;
 }
+#if !NEW_FRAME_CTX
 #if CONFIG_NEW_INTER_MODES
 // Note mode_ctx is the same context used to decode mode information
 static INLINE int16_t av1_drl_ctx(int16_t mode_ctx) {
@@ -106,10 +113,12 @@ static INLINE uint8_t av1_drl_ctx(const CandidateMv* ref_mv_stack, int32_t ref_i
                                                            : 0;
 }
 #endif
+#endif
 
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class);
 
+#if !NEW_FRAME_CTX
 #if CONFIG_OPTFLOW_REFINEMENT
 static const int comp_idx_to_opfl_mode[SV1_INTER_COMPOUND_REF_TYPES] = {
     SV1_NEAR_NEARMV_OPTFLOW,
@@ -121,6 +130,7 @@ static const int comp_idx_to_opfl_mode[SV1_INTER_COMPOUND_REF_TYPES] = {
     SV1_JOINT_NEWMV_OPTFLOW,
 #endif // CONFIG_JOINT_MVD
 };
+#endif
 
 static INLINE int opfl_get_comp_idx(int mode) {
     switch (mode) {

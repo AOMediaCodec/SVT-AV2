@@ -33,6 +33,7 @@ DECLARE_ALIGNED(16, const uint16_t, svt_kHbdDotProdMergeBlockTbl[24]) = {
     // Shift left and insert three new columns in transposed 4x4 block.
     3, 0, 1, 2, 7, 4, 5, 6,
 };
+
 // clang-format on
 
 static inline uint16x4_t highbd_convolve8_4_y(int16x8_t samples_lo[2], int16x8_t samples_hi[2], int16x8_t filter,

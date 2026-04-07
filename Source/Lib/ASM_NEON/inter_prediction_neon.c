@@ -210,6 +210,7 @@ DECLARE_ALIGNED(16, static const uint8_t, obmc_variance_permute_idx[]) = {
     8,  255, 255, 255, 9,  255, 255, 255, 10, 255, 255, 255, 11, 255, 255, 255,
     12, 255, 255, 255, 13, 255, 255, 255, 14, 255, 255, 255, 15, 255, 255, 255
 };
+
 // clang-format on
 
 static inline void weighted_pred_left_neon(int32_t* wsrc_ptr, int32_t* mask_ptr, int32x4_t tmp_lo, int32x4_t tmp_hi,

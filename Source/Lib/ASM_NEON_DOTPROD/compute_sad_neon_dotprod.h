@@ -374,6 +374,7 @@ static inline uint16x8_t sad4xhx8d_neon_dotprod(const uint8_t* src, uint32_t src
 static const uint16_t kMask16Bit[16] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff
 };
+
 // clang-format on
 
 static inline void svt_sad_loop_kernel4xh_neon_dotprod(uint8_t* src, uint32_t src_stride, uint8_t* ref,
@@ -537,6 +538,7 @@ static const uint32_t kMask32Bit[16] = {
              0,          0,          0,          0,          0,          0,          0,          0,
     0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
 };
+
 // clang-format on
 
 static inline void svt_sad_loop_kernel12xh_neon_dotprod(uint8_t* src, uint32_t src_stride, uint8_t* ref,

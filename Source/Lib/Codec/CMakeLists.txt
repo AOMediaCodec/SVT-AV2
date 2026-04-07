@@ -310,14 +310,30 @@ set(all_files
 
 # AVM bit-writing layer (avm_compat) — ported from avm-a with zero modifications
 set(avm_compat_files
+        avm_compat/av2/common/av2_common_int.h
+        avm_compat/av2/common/enums.h
         avm_compat/av2/common/blockd.h
         avm_compat/av2/common/common.h
+        avm_compat/av2/common/common_data.h
         avm_compat/av2/common/tile_common.h
         avm_compat/av2/common/tile_common.c
+        avm_compat/av2/common/quant_common.h
+        avm_compat/av2/common/seg_common.c
+        avm_compat/av2/common/seg_common.h
         avm_compat/av2/common/av2_loopfilter.h
         avm_compat/av2/common/ccso.h
         avm_compat/av2/common/gdf.h
+        avm_compat/av2/common/odintrin.c
         avm_compat/av2/common/odintrin.h
+        avm_compat/av2/common/entropy.c
+        avm_compat/av2/common/entropy.h
+        avm_compat/av2/common/entropy_inits_coeffs.h
+        avm_compat/av2/common/entropy_inits_modes.h
+        avm_compat/av2/common/entropy_inits_mv.h
+        avm_compat/av2/common/entropymode.c
+        avm_compat/av2/common/entropymode.h
+        avm_compat/av2/common/entropymv.c
+        avm_compat/av2/common/entropymv.h
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h

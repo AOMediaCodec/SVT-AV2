@@ -33,7 +33,7 @@ typedef enum LpfPickMethod {
 } LpfPickMethod;
 
 /* assorted LoopFilter functions which get used elsewhere */
-struct AV1Common;
+struct Av1Common;
 struct macroblockd;
 struct AV1LfSyncData;
 

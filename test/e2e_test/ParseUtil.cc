@@ -335,8 +335,8 @@ EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
     }
 
     seq_header->use_128x128_superblock = svt_aom_dec_get_bits(bs, 1);
-    seq_header->sb_size =
-        seq_header->use_128x128_superblock ? SV1_BLOCK_128X128 : SV1_BLOCK_64X64;
+    seq_header->sb_size = seq_header->use_128x128_superblock ? SV1_BLOCK_128X128
+                                                             : SV1_BLOCK_64X64;
     seq_header->sb_mi_size = seq_header->use_128x128_superblock ? 32 : 16;
     seq_header->sb_size_log2 = seq_header->use_128x128_superblock ? 7 : 6;
     seq_header->filter_intra_level = svt_aom_dec_get_bits(bs, 1);

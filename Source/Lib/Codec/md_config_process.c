@@ -378,8 +378,15 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
         memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
     } else {
+#if NEW_FRAME_CTX
+        pcs->ppcs->av2_cm->fc                             = &pcs->md_frame_context;
+        pcs->ppcs->av2_cm->quant_params.base_qindex       = frm_hdr->quantization_params.base_q_idx;
+        pcs->ppcs->av2_cm->seq_params.reduced_tx_part_set = true;
+        av2_set_default_frame_contexts(pcs->ppcs->av2_cm);
+#else
         svt_av2_default_coef_probs(&pcs->md_frame_context, frm_hdr->quantization_params.base_q_idx);
         svt_aom_init_mode_probs(&pcs->md_frame_context);
+#endif
     }
 
     // Derive rate costs based on cdf probabilities

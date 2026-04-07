@@ -547,7 +547,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     uint8_t early_exit                          = 0;
     subpel_search_method(NULL,
                          xd,
-                         (const struct AV1Common* const)cm,
+                         (const struct Av1Common* const)cm,
                          ms_params,
                          subpel_start_mv,
                          &best_sp_mv,
@@ -607,7 +607,8 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
     const uint8_t disable_intra_pred = (pcs->tpl_ctrls.disable_intra_pred_nref &&
                                         (pcs->temporal_layer_index == pcs->hierarchical_levels));
-    const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search && pcs->tpl_ctrls.intra_mode_end == SV1_DC_PRED;
+    const uint8_t intra_dc_sad_path  = pcs->tpl_ctrls.use_sad_in_src_search &&
+        pcs->tpl_ctrls.intra_mode_end == SV1_DC_PRED;
 
     for (uint32_t blk_index = blk_start; blk_index <= blk_end; blk_index++) {
         uint32_t               z_blk_index   = tpl_blk_idx_tab[0][blk_index];
@@ -1612,8 +1613,8 @@ static AOM_INLINE void tpl_model_update(PictureParentControlSet* pcs_array[MAX_T
 
 void tpl_mc_flow_synthesizer(PictureParentControlSet* pcs_array[MAX_TPL_LA_SW], int32_t frame_idx,
                              uint8_t frames_in_sw) {
-    Av1Common*      cm        = pcs_array[frame_idx]->av1_cm;
-    const BlockSize bsize     = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
+    Av1Common*      cm    = pcs_array[frame_idx]->av1_cm;
+    const BlockSize bsize = pcs_array[frame_idx]->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
     const int       mi_height = mi_size_high[bsize];
     const int       mi_width  = mi_size_wide[bsize];
 

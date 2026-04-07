@@ -446,6 +446,7 @@ static PredictionStructureEntry six_level_hierarchical_pred_struct[] = {
         31 // GOP Index 31 - Decode Order
     }
 };
+
 // clang-format on
 
 /************************************************

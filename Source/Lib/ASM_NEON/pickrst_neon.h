@@ -35,6 +35,7 @@ static const int16_t mask_16bit[32] = {
        0,      0,      0,      0,      0,      0,      0,      0,
        0,      0,      0,      0,      0,      0,      0,      0,
 };
+
 // clang-format on
 
 static inline void madd_neon_pairwise(int32x4_t* sum, const int16x8_t src, const int16x8_t dgd) {

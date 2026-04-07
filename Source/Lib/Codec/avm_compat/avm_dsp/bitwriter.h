@@ -15,12 +15,12 @@
 
 #include <assert.h>
 
-#include "config/avm_config.h"
+#include "../config/avm_config.h"
 
-#include "avm_dsp/entenc.h"
-#include "avm_dsp/prob.h"
+#include "entenc.h"
+#include "prob.h"
 #include "avm_dsp_common.h"
-#include "avm_dsp/recenter.h"
+#include "recenter.h"
 
 #if CONFIG_RD_DEBUG
 #include "av2/common/blockd.h"

@@ -60,11 +60,8 @@ static INLINE int av2_get_qindex(const struct segmentation* seg, int segment_id,
         const int data       = av2_get_segdata(seg, segment_id, SEG_LVL_ALT_Q);
         const int seg_qindex = base_qindex + data;
 
-        return clamp(seg_qindex,
-                     0,
-                     bit_depth == EB_EIGHT_BIT     ? MAXQ_8_BITS
-                         : bit_depth == EB_TEN_BIT ? MAXQ_10_BITS
-                                                   : MAXQ);
+        // TODO: import bitdepth properly (move definition to another file)
+        return clamp(seg_qindex, 0, bit_depth == 8 ? MAXQ_8_BITS : bit_depth == 10 ? MAXQ_10_BITS : MAXQ);
         //return clamp(seg_qindex, 0,
         //    bit_depth == AVM_BITS_8 ? MAXQ_8_BITS
         //    : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS

@@ -35,6 +35,7 @@ DECLARE_ALIGNED(16, const uint8_t, svt_kDotProdMergeBlockTbl[48]) = {
     // Shift left and insert three new columns in transposed 4x4 block.
     3, 16, 17, 18, 7, 20, 21, 22, 11, 24, 25, 26, 15, 28, 29, 30
 };
+
 // clang-format on
 
 static inline int16x4_t convolve4_4_x(const uint8x16_t samples, const int8x8_t filters, const uint8x16_t permute_tbl) {

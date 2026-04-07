@@ -161,45 +161,45 @@ CflSubtractAverageFn svt_get_subtract_average_fn_c(TxSize tx_size);
     }
 
 // Declare size-specific wrappers for all valid CfL sizes.
-#define CFL_SUB_AVG_FN(arch)                                                  \
-    CFL_SUB_AVG_X(arch, 4, 4, 8, 4)                                           \
-    CFL_SUB_AVG_X(arch, 4, 8, 16, 5)                                          \
-    CFL_SUB_AVG_X(arch, 4, 16, 32, 6)                                         \
-    CFL_SUB_AVG_X(arch, 8, 4, 16, 5)                                          \
-    CFL_SUB_AVG_X(arch, 8, 8, 32, 6)                                          \
-    CFL_SUB_AVG_X(arch, 8, 16, 64, 7)                                         \
-    CFL_SUB_AVG_X(arch, 8, 32, 128, 8)                                        \
-    CFL_SUB_AVG_X(arch, 16, 4, 32, 6)                                         \
-    CFL_SUB_AVG_X(arch, 16, 8, 64, 7)                                         \
-    CFL_SUB_AVG_X(arch, 16, 16, 128, 8)                                       \
-    CFL_SUB_AVG_X(arch, 16, 32, 256, 9)                                       \
-    CFL_SUB_AVG_X(arch, 32, 8, 128, 8)                                        \
-    CFL_SUB_AVG_X(arch, 32, 16, 256, 9)                                       \
-    CFL_SUB_AVG_X(arch, 32, 32, 512, 10)                                      \
-    CflSubtractAverageFn svt_get_subtract_average_fn_##arch(TxSize tx_size) { \
+#define CFL_SUB_AVG_FN(arch)                                                      \
+    CFL_SUB_AVG_X(arch, 4, 4, 8, 4)                                               \
+    CFL_SUB_AVG_X(arch, 4, 8, 16, 5)                                              \
+    CFL_SUB_AVG_X(arch, 4, 16, 32, 6)                                             \
+    CFL_SUB_AVG_X(arch, 8, 4, 16, 5)                                              \
+    CFL_SUB_AVG_X(arch, 8, 8, 32, 6)                                              \
+    CFL_SUB_AVG_X(arch, 8, 16, 64, 7)                                             \
+    CFL_SUB_AVG_X(arch, 8, 32, 128, 8)                                            \
+    CFL_SUB_AVG_X(arch, 16, 4, 32, 6)                                             \
+    CFL_SUB_AVG_X(arch, 16, 8, 64, 7)                                             \
+    CFL_SUB_AVG_X(arch, 16, 16, 128, 8)                                           \
+    CFL_SUB_AVG_X(arch, 16, 32, 256, 9)                                           \
+    CFL_SUB_AVG_X(arch, 32, 8, 128, 8)                                            \
+    CFL_SUB_AVG_X(arch, 32, 16, 256, 9)                                           \
+    CFL_SUB_AVG_X(arch, 32, 32, 512, 10)                                          \
+    CflSubtractAverageFn svt_get_subtract_average_fn_##arch(TxSize tx_size) {     \
         const CflSubtractAverageFn sub_avg[SV1_TX_SIZES_ALL] = {                  \
-            svt_subtract_average_4x4_##arch, /* 4x4 */                        \
-            svt_subtract_average_8x8_##arch, /* 8x8 */                        \
-            svt_subtract_average_16x16_##arch, /* 16x16 */                    \
-            svt_subtract_average_32x32_##arch, /* 32x32 */                    \
-            NULL, /* 64x64 (invalid CFL size) */                              \
-            svt_subtract_average_4x8_##arch, /* 4x8 */                        \
-            svt_subtract_average_8x4_##arch, /* 8x4 */                        \
-            svt_subtract_average_8x16_##arch, /* 8x16 */                      \
-            svt_subtract_average_16x8_##arch, /* 16x8 */                      \
-            svt_subtract_average_16x32_##arch, /* 16x32 */                    \
-            svt_subtract_average_32x16_##arch, /* 32x16 */                    \
-            NULL, /* 32x64 (invalid CFL size) */                              \
-            NULL, /* 64x32 (invalid CFL size) */                              \
-            svt_subtract_average_4x16_##arch, /* 4x16 (invalid CFL size) */   \
-            svt_subtract_average_16x4_##arch, /* 16x4 (invalid CFL size) */   \
-            svt_subtract_average_8x32_##arch, /* 8x32 (invalid CFL size) */   \
-            svt_subtract_average_32x8_##arch, /* 32x8 (invalid CFL size) */   \
-            NULL, /* 16x64 (invalid CFL size) */                              \
-            NULL, /* 64x16 (invalid CFL size) */                              \
-        };                                                                    \
+            svt_subtract_average_4x4_##arch, /* 4x4 */                            \
+            svt_subtract_average_8x8_##arch, /* 8x8 */                            \
+            svt_subtract_average_16x16_##arch, /* 16x16 */                        \
+            svt_subtract_average_32x32_##arch, /* 32x32 */                        \
+            NULL, /* 64x64 (invalid CFL size) */                                  \
+            svt_subtract_average_4x8_##arch, /* 4x8 */                            \
+            svt_subtract_average_8x4_##arch, /* 8x4 */                            \
+            svt_subtract_average_8x16_##arch, /* 8x16 */                          \
+            svt_subtract_average_16x8_##arch, /* 16x8 */                          \
+            svt_subtract_average_16x32_##arch, /* 16x32 */                        \
+            svt_subtract_average_32x16_##arch, /* 32x16 */                        \
+            NULL, /* 32x64 (invalid CFL size) */                                  \
+            NULL, /* 64x32 (invalid CFL size) */                                  \
+            svt_subtract_average_4x16_##arch, /* 4x16 (invalid CFL size) */       \
+            svt_subtract_average_16x4_##arch, /* 16x4 (invalid CFL size) */       \
+            svt_subtract_average_8x32_##arch, /* 8x32 (invalid CFL size) */       \
+            svt_subtract_average_32x8_##arch, /* 32x8 (invalid CFL size) */       \
+            NULL, /* 16x64 (invalid CFL size) */                                  \
+            NULL, /* 64x16 (invalid CFL size) */                                  \
+        };                                                                        \
         /* Modulo SV1_TX_SIZES_ALL to ensure that an attacker won't be able to */ \
-        /* index the function pointer array out of bounds. */                 \
+        /* index the function pointer array out of bounds. */                     \
         return sub_avg[tx_size % SV1_TX_SIZES_ALL];                               \
     }
 

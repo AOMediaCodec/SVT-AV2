@@ -968,18 +968,18 @@ typedef struct ModeDecisionContext {
     PaletteInfo*    palette_cand_array;
     uint8_t*        palette_size_array_0;
     // simple geometry 64x64SB, Sq only, no 4xN
-    uint8_t          sb64_sq_no4xn_geom;
-    uint32_t*        best_candidate_index_array;
-    uint16_t         blk_org_x;
-    uint16_t         blk_org_y;
-    uint32_t         sb_origin_x;
-    uint32_t         sb_origin_y;
-    uint32_t         round_origin_x;
-    uint32_t         round_origin_y;
-    bool             has_uv;
-    Part             shape;
-    uint8_t          hbd_md;
-    uint8_t          encoder_bit_depth;
+    uint8_t   sb64_sq_no4xn_geom;
+    uint32_t* best_candidate_index_array;
+    uint16_t  blk_org_x;
+    uint16_t  blk_org_y;
+    uint32_t  sb_origin_x;
+    uint32_t  sb_origin_y;
+    uint32_t  round_origin_x;
+    uint32_t  round_origin_y;
+    bool      has_uv;
+    Part      shape;
+    uint8_t   hbd_md;
+    uint8_t   encoder_bit_depth;
 #if CONFIG_EXTQUANT
     uint16_t qp_index;
     uint16_t me_q_index;
@@ -1083,12 +1083,17 @@ typedef struct ModeDecisionContext {
     // Store intra prediction for inter-intra
     uint8_t** intrapred_buf;
     // Store OBMC pre-computed data
-    uint8_t*       obmc_buff_0;
-    uint8_t*       obmc_buff_1;
-    int32_t*       wsrc_buf;
-    int32_t*       mask_buf;
-    uint8_t*       above_txfm_context;
-    uint8_t*       left_txfm_context;
+    uint8_t* obmc_buff_0;
+    uint8_t* obmc_buff_1;
+    int32_t* wsrc_buf;
+    int32_t* mask_buf;
+#if NEW_FRAME_CTX
+    TXFM_CONTEXT* above_txfm_context;
+    TXFM_CONTEXT* left_txfm_context;
+#else
+    uint8_t* above_txfm_context;
+    uint8_t* left_txfm_context;
+#endif
     IntraCtrls     intra_ctrls;
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)

@@ -478,12 +478,12 @@ typedef struct MotionEstimationData {
 } MotionEstimationData;
 
 typedef struct TplControls {
-    uint8_t              enable; // 0: TPL OFF; 1: TPL ON
-    uint8_t              compute_rate; // 1: use rate 1: no rate
-    uint8_t              enable_tpl_qps; // 0:OFF 1:ON - QPS in TPL
-    uint8_t              disable_intra_pred_nref; // 0:OFF 1:ON - Disable intra prediction in NREF
-    PredictionMode       intra_mode_end; // The MAX intra mode to be tested in TPL
-    TxCoeffShape         pf_shape;
+    uint8_t        enable; // 0: TPL OFF; 1: TPL ON
+    uint8_t        compute_rate; // 1: use rate 1: no rate
+    uint8_t        enable_tpl_qps; // 0:OFF 1:ON - QPS in TPL
+    uint8_t        disable_intra_pred_nref; // 0:OFF 1:ON - Disable intra prediction in NREF
+    PredictionMode intra_mode_end; // The MAX intra mode to be tested in TPL
+    TxCoeffShape   pf_shape;
     // Use SAD as a distortion metric when searching the best mode (based on src pic). If false, will use SATD
     uint8_t use_sad_in_src_search;
     int8_t  reduced_tpl_group;
@@ -761,6 +761,9 @@ typedef struct PictureParentControlSet {
     EbObjectWrapper*           previous_picture_control_set_wrapper_ptr;
     EbObjectWrapper*           output_stream_wrapper_ptr;
     Av1Common*                 av1_cm;
+#if NEW_FRAME_CTX
+    AV2_COMMON* av2_cm;
+#endif
 
     uint8_t hbd_md;
 

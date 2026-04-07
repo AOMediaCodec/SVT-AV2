@@ -1520,8 +1520,14 @@ static void prehme_core(MeContext* me_ctx, int16_t org_x, int16_t org_y, uint32_
                         sb_width,
                         /* results */
                         &prehme_data->sad,
+#if NEW_FRAME_CTX
+                        // TODO: Update func to take Mv type since MVs are now int32_t
+                        (int16_t*)&prehme_data->best_mv.x,
+                        (int16_t*)&prehme_data->best_mv.y,
+#else
                         &prehme_data->best_mv.x,
                         &prehme_data->best_mv.y,
+#endif
                         sixteenth_ref_pic_ptr->y_stride,
                         me_ctx->prehme_ctrl.skip_search_line,
                         search_area_width,

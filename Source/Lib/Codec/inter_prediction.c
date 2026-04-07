@@ -2229,6 +2229,7 @@ static const uint8_t ii_size_scales[SV1_BLOCK_SIZES_ALL] = {
     4,  4,  2,  2,  2, 1, 1, 1,
     8,  8,  4,  4,  2, 2
 };
+
 /* clang-format on */
 
 static void build_smooth_interintra_mask(uint8_t* mask, int stride, BlockSize plane_bsize, InterIntraMode mode) {

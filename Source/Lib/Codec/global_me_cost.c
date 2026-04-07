@@ -15,10 +15,19 @@
 #include "global_motion.h"
 
 static int aom_count_signed_primitive_refsubexpfin(uint16_t n, uint16_t k, int16_t ref, int16_t v) {
+#if NEW_FRAME_CTX
+    // TODO: Update with proper cost
+    UNUSED(n);
+    UNUSED(k);
+    UNUSED(ref);
+    UNUSED(v);
+    return 0;
+#else
     ref += n - 1;
     v += n - 1;
     const uint16_t scaled_n = (n << 1) - 1;
     return svt_aom_count_primitive_refsubexpfin(scaled_n, k, ref, v);
+#endif
 }
 
 int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionParams* ref_gm, int allow_hp) {

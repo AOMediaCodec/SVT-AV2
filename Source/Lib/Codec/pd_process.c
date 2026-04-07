@@ -476,8 +476,14 @@ static void early_hme_b64(uint8_t* sixteenth_b64_buffer, uint32_t sixteenth_b64_
         block_width,
         /* results */
         best_sad,
+#if NEW_FRAME_CTX
+        // TODO: Change type passed
+        (int16_t*)&sr_center->x,
+        (int16_t*)&sr_center->y,
+#else
         &sr_center->x,
         &sr_center->y,
+#endif
         /* range */
         sixteenth_ref_pic_ptr->y_stride,
         0, // skip search line

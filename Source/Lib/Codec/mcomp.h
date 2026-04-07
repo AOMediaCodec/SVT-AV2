@@ -104,7 +104,7 @@ typedef struct {
     SUBPEL_SEARCH_VAR_PARAMS var_params;
 } SUBPEL_MOTION_SEARCH_PARAMS;
 
-typedef int(fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
+typedef int(fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
                                    SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
                                    unsigned int* sse1, int qp, BlockSize bsize, uint8_t is_intra_bordered);
 extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
@@ -136,6 +136,11 @@ static INLINE int svt_av2_is_subpelmv_in_range(const SubpelMvLimits* mv_limits, 
 // JOINT_MV, and comp_cost covers the cost of transmitting the actual motion
 // vector.
 static INLINE int svt_mv_cost(const Mv* mv, const int* joint_cost, const int* const comp_cost[2]) {
+#if NEW_FRAME_CTX
+    if (joint_cost == NULL || comp_cost == NULL) {
+        return 0;
+    }
+#endif
     // The y-component (row component) of the MV is coded first, so the cost is in the 0th idx
     return joint_cost[svt_av2_get_mv_joint(mv)] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, mv->y)] +
         comp_cost[1][CLIP3(MV_LOW, MV_UPP, mv->x)];

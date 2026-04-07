@@ -21,6 +21,10 @@
 #include "cabac_context_model.h"
 #include "svt_log.h"
 #include "common_dsp_rtcd.h"
+#if NEW_FRAME_CTX
+#include "avm_compat/av2/common/entropymode.h"
+#include "avm_compat/avm_dsp/bitwriter.h"
+#endif
 
 static void rest_context_dctor(EbPtr p) {
     EbThreadContext*      thread_ctx = (EbThreadContext*)p;
@@ -95,7 +99,11 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
         OutputBitstreamUnit* output_bitstream_ptr = ec->ec_output_bitstream_ptr;
         //****************************************************************//
         ec->ec_writer.allow_update_cdf = !ppcs->large_scale_tile && !frm_hdr->disable_cdf_update;
+#if NEW_FRAME_CTX
+        avm_start_encode(&ec->ec_writer, output_bitstream_ptr->buffer_av1);
+#else
         aom_start_encode(&ec->ec_writer, output_bitstream_ptr);
+#endif
         // ADD Reset here
         const uint8_t primary_ref_frame = frm_hdr->primary_ref_frame;
         if (primary_ref_frame != PRIMARY_REF_NONE) {
@@ -106,7 +114,14 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
             EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
             svt_memcpy(ec->fc, &ref->frame_context, sizeof(FRAME_CONTEXT));
         } else {
+#if NEW_FRAME_CTX
+            pcs->ppcs->av2_cm->fc                             = ec->fc;
+            pcs->ppcs->av2_cm->quant_params.base_qindex       = entropy_coding_qp;
+            pcs->ppcs->av2_cm->seq_params.reduced_tx_part_set = true;
+            av2_set_default_frame_contexts(pcs->ppcs->av2_cm);
+#else
             svt_aom_reset_entropy_coder(scs->enc_ctx, ec, entropy_coding_qp, pcs->slice_type);
+#endif
         }
 
         entropy_coding_reset_neighbor_arrays(pcs, tile_idx);
@@ -215,7 +230,11 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         bool pic_ready = true;
 
         // Current tile ready
+#if NEW_FRAME_CTX
+        avm_stop_encode(&pcs->ec_info[tile_idx]->ec->ec_writer);
+#else
         svt_aom_encode_slice_finish(pcs->ec_info[tile_idx]->ec);
+#endif
 
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
         pcs->ec_info[tile_idx]->entropy_coding_tile_done = true;

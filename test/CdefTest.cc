@@ -369,8 +369,8 @@ INSTANTIATE_TEST_SUITE_P(
     AVX512, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_avx2),
                        ::testing::Values(&svt_cdef_filter_block_c),
-                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
-                                         SV1_BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8,
+                                         SV1_BLOCK_8X4, SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(2)));
 #endif
@@ -379,8 +379,8 @@ INSTANTIATE_TEST_SUITE_P(
     AVX2, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_avx2),
                        ::testing::Values(&svt_cdef_filter_block_c),
-                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
-                                         SV1_BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8,
+                                         SV1_BLOCK_8X4, SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(1)));
 
@@ -390,8 +390,8 @@ INSTANTIATE_TEST_SUITE_P(
     SSE4_1, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_avx2),
                        ::testing::Values(&svt_av2_cdef_filter_block_sse4_1),
-                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
-                                         SV1_BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8,
+                                         SV1_BLOCK_8X4, SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(1)));
 
@@ -403,8 +403,8 @@ INSTANTIATE_TEST_SUITE_P(
     NEON, CDEFBlockTest,
     ::testing::Combine(::testing::Values(&svt_cdef_filter_block_neon),
                        ::testing::Values(&svt_cdef_filter_block_c),
-                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8, SV1_BLOCK_8X4,
-                                         SV1_BLOCK_8X8),
+                       ::testing::Values(SV1_BLOCK_4X4, SV1_BLOCK_4X8,
+                                         SV1_BLOCK_8X4, SV1_BLOCK_8X8),
                        ::testing::Range(0, 16), ::testing::Range(8, 13, 2),
                        ::testing::Values(0)));
 #endif  // defined(ARCH_AARCH64)

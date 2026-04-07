@@ -1379,6 +1379,7 @@ DECLARE_ALIGNED(16, static const uint8_t, av1_filter_intra_taps_neon[FILTER_INTR
         {  0,  0,  0,  0, 14, 12, 11,  9 }
     }
 };
+
 // clang-format on
 
 static inline uint8x8_t filter_intra_predictor(uint8x8_t s0, uint8x8_t s1, uint8x8_t s2, uint8x8_t s3, uint8x8_t s4,

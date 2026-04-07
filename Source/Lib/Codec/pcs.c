@@ -1183,6 +1183,9 @@ static void picture_parent_control_set_dctor(EbPtr ptr) {
         }
         EB_FREE_ARRAY(obj->av1_cm);
     }
+#if NEW_FRAME_CTX
+    EB_FREE_ARRAY(obj->av2_cm);
+#endif
 
     EB_FREE_ARRAY(obj->av1x);
     EB_DESTROY_MUTEX(obj->me_processed_b64_mutex);
@@ -1332,6 +1335,9 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
     EB_CREATE_SEMAPHORE(object_ptr->temp_filt_done_semaphore, 0, 1);
     EB_CREATE_MUTEX(object_ptr->temp_filt_mutex);
     EB_MALLOC_ARRAY(object_ptr->av1_cm, 1);
+#if NEW_FRAME_CTX
+    EB_MALLOC_ARRAY(object_ptr->av2_cm, 1);
+#endif
 
     EB_CREATE_MUTEX(object_ptr->pa_me_done.mutex);
 
