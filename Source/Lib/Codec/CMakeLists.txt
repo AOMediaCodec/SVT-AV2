@@ -258,6 +258,8 @@ set(all_files
         rc_vbr_cbr.c
         rd_cost.c
         rd_cost.h
+        recon_intra.c
+        recon_intra.h
         reference_object.c
         reference_object.h
         resize.c
@@ -337,6 +339,8 @@ set(avm_compat_files
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h
+        avm_compat/avm_dsp/intrapred_common.h
+        avm_compat/avm_dsp/intrapred.c
         avm_compat/avm_dsp/binary_codes_writer.h
         avm_compat/avm_dsp/binary_codes_writer.c
         avm_compat/avm_dsp/bitwriter.h

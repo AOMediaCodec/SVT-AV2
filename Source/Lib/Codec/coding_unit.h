@@ -115,6 +115,47 @@ typedef struct MacroBlockD {
     BlockSize      bsize;
 } MacroBlockD;
 
+
+typedef struct MACROBLOCKD {
+    // block dimension in the unit of mode_info.
+    uint8_t n8_w, n8_h;
+    uint8_t n4_w, n4_h; // for warped motion
+    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
+#if CONFIG_SMVP_IMPROVEMENT
+    SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE];
+    CandidateMv         derived_mv_stack[MAX_REF_MV_STACK_SIZE];
+#endif
+    uint8_t      is_sec_rect;
+    int8_t       up_available;
+    int8_t       left_available;
+    int8_t       chroma_up_available;
+    int8_t       chroma_left_available;
+    TileInfo     tile;
+    int32_t      mi_stride;
+    MB_MODE_INFO** mi;
+
+    /* Distance of MB away from frame edges in subpixels (1/8th pixel)  */
+    int32_t        mb_to_left_edge;
+    int32_t        mb_to_right_edge;
+    int32_t        mb_to_top_edge;
+    int32_t        mb_to_bottom_edge;
+    int            mi_row; // Row position in mi units
+    int            mi_col; // Column position in mi units
+    uint8_t        neighbors_ref_counts[TOTAL_REFS_PER_FRAME];
+    MB_MODE_INFO*    above_mbmi;
+    MB_MODE_INFO*    left_mbmi;
+    MB_MODE_INFO*    chroma_above_mbmi;
+    MB_MODE_INFO*    chroma_left_mbmi;
+    FRAME_CONTEXT* tile_ctx;
+    TXFM_CONTEXT*  above_txfm_context;
+    TXFM_CONTEXT*  left_txfm_context;
+    BlockSize      bsize;
+
+    int              bd;           
+    MacroBlockDPlane plane[3]; 
+
+} MACROBLOCKD;
+
 typedef struct Macroblock {
     int32_t rdmult;
 } Macroblock;

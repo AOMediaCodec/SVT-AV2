@@ -114,6 +114,37 @@ typedef struct MbModeInfo {
     int8_t              cdef_strength;
 } MbModeInfo;
 
+
+
+
+/*! \brief Stores the coordinate/bsize for chroma plane. */
+typedef struct CHROMA_REF_INFO {
+    /*! \brief Whether the current luma block also contains chroma info. */
+    int is_chroma_ref;
+    /*! \brief Whether the luma and chroma block has different coordinate. */
+    int offset_started;
+    /*! \brief If offset_started, this stores the mi_row of the chroma block. */
+    int mi_row_chroma_base;
+    /*! \brief If offset_started, this stores the mi_row of the chroma block. */
+    int mi_col_chroma_base;
+    /*! \brief The block size of the current luma block. */
+    BLOCK_SIZE bsize;
+    /*! \brief Stores the size of that the current chroma block needs to be coded
+     * at. */
+    BLOCK_SIZE bsize_base;
+} CHROMA_REF_INFO;
+
+#define PARTITION_STRUCTURE_NUM 2  //move to appropriate header file
+
+
+typedef struct MB_MODE_INFO {
+   
+     BlockSize           bsize;   
+     BLOCK_SIZE sb_type[PARTITION_STRUCTURE_NUM];
+     CHROMA_REF_INFO chroma_ref_info;
+
+} MB_MODE_INFO;
+
 static AOM_INLINE int has_second_ref(const BlockModeInfo* block_mi) {
     return block_mi->ref_frame[1] > INTRA_FRAME;
 }
