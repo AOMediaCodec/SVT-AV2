@@ -34,6 +34,10 @@
 #include "deblocking_filter.h"
 
 static void copy_mv_rate(PictureControlSet* pcs, MdRateEstimationContext* dst_rate) {
+#if NEW_FRAME_CTX
+    UNUSED(pcs);
+    UNUSED(dst_rate);
+#else
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
 
     memcpy(dst_rate->nmv_vec_cost, pcs->md_rate_est_ctx->nmv_vec_cost, MV_JOINTS * sizeof(int32_t));
@@ -53,6 +57,7 @@ static void copy_mv_rate(PictureControlSet* pcs, MdRateEstimationContext* dst_ra
         memcpy(dst_rate->dv_cost, pcs->md_rate_est_ctx->dv_cost, 2 * MV_VALS * sizeof(int32_t));
         memcpy(dst_rate->dv_joint_cost, pcs->md_rate_est_ctx->dv_joint_cost, MV_JOINTS * sizeof(int32_t));
     }
+#endif
 }
 
 static void enc_dec_context_dctor(EbPtr p) {
@@ -1856,7 +1861,8 @@ static void set_start_end_depth(PictureControlSet* pcs, ModeDecisionContext* ctx
         update_pred_th_offset(pcs, ctx, pc_tree, &s_depth, &e_depth, &s_th_offset, &e_th_offset);
         if (s_depth &&
             // Check tested_blk b/c use block's cost inside
-            pc_tree->tested_blk[PART_N][0] && sq_size < ((pcs->scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64)) {
+            pc_tree->tested_blk[PART_N][0] &&
+            sq_size < ((pcs->scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64)) {
             is_parent_to_current_deviation_small(pcs, ctx, pc_tree, s_th_offset, &s_depth);
             if (s_depth) {
                 add_parent_depth = 1;
@@ -2520,6 +2526,7 @@ static EbErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) 
 #define AVG_CDF_WEIGHT_LEFT 3
 #define AVG_CDF_WEIGHT_TOP 1
 
+#if !NEW_FRAME_CTX
 static NOINLINE void avg_cdf_symbol(AomCdfProb* cdf_ptr_left, AomCdfProb* cdf_ptr_tr, int num_cdfs, int cdf_stride,
                                     int nsymbs, int wt_left, int wt_tr) {
     for (int i = 0; i < num_cdfs; i++) {
@@ -2671,6 +2678,7 @@ static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx
     AVERAGE_CDF(ctx_left->cfl_sign_cdf, ctx_tr->cfl_sign_cdf, CFL_JOINT_SIGNS);
     AVERAGE_CDF(ctx_left->cfl_alpha_cdf, ctx_tr->cfl_alpha_cdf, CFL_ALPHABET_SIZE);
 }
+#endif
 
 /* EncDec (Encode Decode) Kernel */
 /*********************************************************************************
@@ -2898,10 +2906,17 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                     pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
                                 } else {
                                     pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
+#if NEW_FRAME_CTX
+                                    av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
+                                                        &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
+                                                        AVG_CDF_WEIGHT_LEFT,
+                                                        AVG_CDF_WEIGHT_TOP);
+#else
                                     avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
                                                     &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
                                                     AVG_CDF_WEIGHT_LEFT,
                                                     AVG_CDF_WEIGHT_TOP);
+#endif
                                 }
                             }
                             // Initial Rate Estimation of the syntax elements
@@ -3279,6 +3294,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                 pcs->ppcs->global_motion[frame];
                         }
                     }
+#if !NEW_FRAME_CTX
                     svt_memcpy(pcs->ppcs->av1x->sgrproj_restore_cost,
                                pcs->md_rate_est_ctx->sgrproj_restore_fac_bits,
                                2 * sizeof(int32_t));
@@ -3288,6 +3304,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     svt_memcpy(pcs->ppcs->av1x->wiener_restore_cost,
                                pcs->md_rate_est_ctx->wiener_restore_fac_bits,
                                2 * sizeof(int32_t));
+#endif
                     pcs->ppcs->av1x->rdmult =
                         ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == EB_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD];
                     if (pcs->ppcs->superres_total_recode_loop == 0) {

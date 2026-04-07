@@ -38,7 +38,16 @@ typedef struct {
 } SubpelMvLimits;
 
 #pragma pack(push, 1)
+#if NEW_FRAME_CTX
+typedef union Mv {
+    struct {
+        int32_t x;
+        int32_t y;
+    };
 
+    uint64_t as_int; /* facilitates faster equality tests and copies */
+} Mv;
+#else
 typedef union Mv {
     struct {
         int16_t x;
@@ -47,7 +56,7 @@ typedef union Mv {
 
     uint32_t as_int; /* facilitates faster equality tests and copies */
 } Mv;
-
+#endif
 #pragma pack(pop)
 
 #if CONFIG_SMVP_IMPROVEMENT
@@ -86,8 +95,83 @@ enum {
     NUM_MV_PRECISIONS,
 } SENUM1BYTE(MvSubpelPrecision);
 
+typedef struct {
+    uint8_t           num_precisions;
+    MvSubpelPrecision precision[NUM_MV_PRECISIONS];
+} PRECISION_SET;
+
+static const PRECISION_SET av2_mv_precision_sets[3] = {
+    {4,
+     {MV_PRECISION_FOUR_PEL,
+      MV_PRECISION_ONE_PEL,
+      MV_PRECISION_HALF_PEL,
+      MV_PRECISION_ONE_EIGHTH_PEL,
+      NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS}},
+    {4,
+     {MV_PRECISION_8_PEL,
+      MV_PRECISION_FOUR_PEL,
+      MV_PRECISION_ONE_PEL,
+      MV_PRECISION_QTR_PEL,
+      NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS}},
+    {4,
+     {MV_PRECISION_8_PEL,
+      MV_PRECISION_FOUR_PEL,
+      MV_PRECISION_ONE_PEL,
+      MV_PRECISION_HALF_PEL,
+      NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS}},
+};
+
 #define GET_MV_RAWPEL(x) (((x) + 3 + ((x) >= 0)) >> 3)
 #define GET_MV_SUBPEL(x) ((x) * 8)
+#if NEW_FRAME_CTX
+#define MV_IN_USE_BITS 16
+// Maximum and minimum allowed 1/16th pel motion vector value in 18bits
+#define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
+#define MV_1_16TH_PEL_MIN (-(1 << 17))
+#define MV_UPP (1 << MV_IN_USE_BITS)
+#define MV_LOW (-(1 << MV_IN_USE_BITS))
+
+// Get the number of shell class for a given precision
+static INLINE int get_default_num_shell_class(MvSubpelPrecision precision) {
+    return (MAX_NUM_SHELL_CLASS - (MV_PRECISION_ONE_EIGHTH_PEL - precision));
+}
+
+// Split the number of shell class into two
+static INLINE void split_num_shell_class(const int num_mv_class, int* num_mv_class_0, int* num_mv_class_1) {
+    *num_mv_class_0 = num_mv_class >> 1;
+    *num_mv_class_1 = num_mv_class - *num_mv_class_0;
+}
+
+static INLINE void full_pel_lower_mv_precision_one_comp(int* comp_value, MvSubpelPrecision precision, int is_max) {
+    if (precision >= MV_PRECISION_ONE_PEL) {
+        return;
+    }
+    // declare shift as unsigned to avoid warnings about shifting by a negative value
+    const unsigned int shift = MV_PRECISION_ONE_PEL - precision;
+    assert(shift <= (MV_PRECISION_ONE_PEL - MV_PRECISION_8_PEL));
+    const int radix = (1 << shift);
+    int       value = *comp_value;
+    int       mod   = (value % radix);
+    if (mod != 0) {
+        if (mod < 0) {
+            value -= mod;
+        } else {
+            value += (radix - abs(mod));
+        }
+
+        if (is_max) {
+            value -= radix;
+        }
+        *comp_value = clamp(value, GET_MV_RAWPEL(MV_LOW) + radix, GET_MV_RAWPEL(MV_UPP) - radix);
+    }
+}
+#endif
 
 static AOM_INLINE Mv get_fullmv_from_mv(const Mv* subpel_mv) {
     const Mv full_mv = {{(int16_t)GET_MV_RAWPEL(subpel_mv->x), (int16_t)GET_MV_RAWPEL(subpel_mv->y)}};

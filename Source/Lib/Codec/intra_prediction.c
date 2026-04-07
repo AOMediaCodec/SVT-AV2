@@ -687,6 +687,7 @@ static const uint8_t* const has_tr_vert_tables[SV1_BLOCK_SIZES] = {
     has_tr_64x128,
     NULL,
     has_tr_128x128};
+
 // clang-format on
 
 static const uint8_t* get_has_tr_table(PartitionType partition, BlockSize bsize) {
@@ -949,6 +950,7 @@ static const uint8_t* const has_bl_vert_tables[SV1_BLOCK_SIZES] = {
     has_bl_64x128,
     NULL,
     has_bl_128x128};
+
 // clang-format on
 
 static const uint8_t* get_has_bl_table(PartitionType partition, BlockSize bsize) {
@@ -1982,11 +1984,11 @@ void svt_aom_init_intra_dc_predictors_c_internal(void) {
 
     svt_aom_eb_pred[SV1_PAETH_PRED][SV1_TX_64X16] = svt_aom_paeth_predictor_64x16;
     svt_aom_eb_pred[SV1_PAETH_PRED][SV1_TX_64X32] = svt_aom_paeth_predictor_64x32;
-    svt_aom_dc_pred[0][0][SV1_TX_4X4]         = svt_aom_dc_128_predictor_4x4;
-    svt_aom_dc_pred[0][0][SV1_TX_8X8]         = svt_aom_dc_128_predictor_8x8;
-    svt_aom_dc_pred[0][0][SV1_TX_16X16]       = svt_aom_dc_128_predictor_16x16;
-    svt_aom_dc_pred[0][0][SV1_TX_32X32]       = svt_aom_dc_128_predictor_32x32;
-    svt_aom_dc_pred[0][0][SV1_TX_64X64]       = svt_aom_dc_128_predictor_64x64;
+    svt_aom_dc_pred[0][0][SV1_TX_4X4]             = svt_aom_dc_128_predictor_4x4;
+    svt_aom_dc_pred[0][0][SV1_TX_8X8]             = svt_aom_dc_128_predictor_8x8;
+    svt_aom_dc_pred[0][0][SV1_TX_16X16]           = svt_aom_dc_128_predictor_16x16;
+    svt_aom_dc_pred[0][0][SV1_TX_32X32]           = svt_aom_dc_128_predictor_32x32;
+    svt_aom_dc_pred[0][0][SV1_TX_64X64]           = svt_aom_dc_128_predictor_64x64;
 
     svt_aom_dc_pred[0][0][SV1_TX_4X8]  = svt_aom_dc_128_predictor_4x8;
     svt_aom_dc_pred[0][0][SV1_TX_4X16] = svt_aom_dc_128_predictor_4x16;
@@ -2230,11 +2232,11 @@ void svt_aom_init_intra_dc_predictors_c_internal(void) {
 
     svt_aom_pred_high[SV1_PAETH_PRED][SV1_TX_64X16] = svt_aom_highbd_paeth_predictor_64x16;
     svt_aom_pred_high[SV1_PAETH_PRED][SV1_TX_64X32] = svt_aom_highbd_paeth_predictor_64x32;
-    svt_aom_dc_pred_high[0][0][SV1_TX_4X4]      = svt_aom_highbd_dc_128_predictor_4x4;
-    svt_aom_dc_pred_high[0][0][SV1_TX_8X8]      = svt_aom_highbd_dc_128_predictor_8x8;
-    svt_aom_dc_pred_high[0][0][SV1_TX_16X16]    = svt_aom_highbd_dc_128_predictor_16x16;
-    svt_aom_dc_pred_high[0][0][SV1_TX_32X32]    = svt_aom_highbd_dc_128_predictor_32x32;
-    svt_aom_dc_pred_high[0][0][SV1_TX_64X64]    = svt_aom_highbd_dc_128_predictor_64x64;
+    svt_aom_dc_pred_high[0][0][SV1_TX_4X4]          = svt_aom_highbd_dc_128_predictor_4x4;
+    svt_aom_dc_pred_high[0][0][SV1_TX_8X8]          = svt_aom_highbd_dc_128_predictor_8x8;
+    svt_aom_dc_pred_high[0][0][SV1_TX_16X16]        = svt_aom_highbd_dc_128_predictor_16x16;
+    svt_aom_dc_pred_high[0][0][SV1_TX_32X32]        = svt_aom_highbd_dc_128_predictor_32x32;
+    svt_aom_dc_pred_high[0][0][SV1_TX_64X64]        = svt_aom_highbd_dc_128_predictor_64x64;
 
     svt_aom_dc_pred_high[0][0][SV1_TX_4X8]  = svt_aom_highbd_dc_128_predictor_4x8;
     svt_aom_dc_pred_high[0][0][SV1_TX_4X16] = svt_aom_highbd_dc_128_predictor_4x16;

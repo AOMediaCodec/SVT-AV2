@@ -15,10 +15,15 @@
 
 #include "definitions.h"
 #include "common_dsp_rtcd.h"
+#if NEW_FRAME_CTX
+#include "avm_compat/av2/common/entropymode.h"
+#include "avm_compat/av2/common/entropymv.h"
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+#if !NEW_FRAME_CTX
 #define TOTAL_NUMBER_OF_QP_VALUES 64 // qp range is 0 to 63
 
 #define TOTAL_NUMBER_OF_SLICE_TYPES 3 // I, P and b
@@ -29,16 +34,26 @@ extern "C" {
 //prob.h
 
 typedef uint16_t AomCdfProb;
+#endif
 
 typedef struct {
+#if NEW_FRAME_CTX
+    avm_cdf_prob* color_map_cdf;
+#else
     AomCdfProb* color_map_cdf;
-    uint8_t     token;
+#endif
+    uint8_t token;
 #if CONFIG_NEW_COLOR_MAP_CODING
+#if NEW_FRAME_CTX
+    avm_cdf_prob* identity_row_cdf;
+#else
     AomCdfProb* identity_row_cdf;
-    uint8_t     identity_row_flag;
+#endif
+    uint8_t identity_row_flag;
 #endif
 } TOKENEXTRA;
 
+#if !NEW_FRAME_CTX
 #define CDF_SIZE(x) ((x) + 1)
 #define CDF_PROB_BITS 15
 #define CDF_PROB_TOP (1 << CDF_PROB_BITS)
@@ -528,7 +543,7 @@ static INLINE void update_cdf(AomCdfProb* cdf, int8_t val, int nsymbs) {
 * REF_TYPES, COEF_BANDS and COEF_CONTEXTS. */
 #define REF_TYPES 2 // intra=0, inter=1
 
-struct AV1Common;
+struct Av1Common;
 struct FrameContexts;
 void svt_av2_reset_cdf_symbol_counters(struct FrameContexts* fc);
 void svt_av2_default_coef_probs(struct FrameContexts* fc, int32_t base_qindex);
@@ -667,12 +682,14 @@ MvClassType svt_av2_get_mv_class(int32_t z, int32_t* offset);
 
 #define SEG_TEMPORAL_PRED_CTXS 3
 #define SPATIAL_PREDICTION_PROBS 3
+#endif
 
 typedef struct {
     const int16_t* scan;
     const int16_t* iscan;
 } ScanOrder;
 
+#if !NEW_FRAME_CTX
 struct segmentation_probs {
     AomCdfProb tree_cdf[CDF_SIZE(MAX_SEGMENTS)];
     AomCdfProb pred_cdf[SEG_TEMPORAL_PRED_CTXS][CDF_SIZE(2)];
@@ -782,8 +799,8 @@ extern const int32_t av1_ext_tx_inv[EXT_TX_SET_TYPES][TX_TYPES];
 
 void av1_set_default_ref_deltas(int8_t* ref_deltas);
 void av1_set_default_mode_deltas(int8_t* mode_deltas);
-void av1_setup_frame_contexts(struct AV1Common* cm);
-void av1_setup_past_independence(struct AV1Common* cm);
+void av1_setup_frame_contexts(struct Av1Common* cm);
+void av1_setup_past_independence(struct Av1Common* cm);
 
 static INLINE int32_t av1_ceil_log2(int32_t n) {
     if (n < 2) {
@@ -826,6 +843,7 @@ static INLINE void partition_gather_vert_alike(AomCdfProb* out, const AomCdfProb
     out[1] = AOM_ICDF(CDF_PROB_TOP);
     out[2] = 0;
 }
+#endif
 #ifdef __cplusplus
 }
 #endif

@@ -72,7 +72,7 @@ EbErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstr
     }
     return EB_ErrorNone;
 }
-
+#if !NEW_FRAME_CTX
 /*A range encoder.
   See entdec.c and the references for implementation details \cite{Mar79,MNW98}.
 
@@ -417,6 +417,7 @@ uint32_t svt_od_ec_tell_frac(uint32_t nbits_total, uint32_t rng) {
 uint32_t svt_od_ec_enc_tell_frac(const OdEcEnc* enc) {
     return svt_od_ec_tell_frac(svt_od_ec_enc_tell(enc), enc->rng);
 }
+#endif
 
 /********************************************************************************************************************************/
 /********************************************************************************************************************************/

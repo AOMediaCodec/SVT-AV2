@@ -350,9 +350,9 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
     uint8_t* const dst_ptr    = plane_ptr->dst.buf;
     const int32_t  dst_stride = plane_ptr->dst.stride;
     int32_t        y_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_vert)
-                                                                         : (SB64_MIB_SIZE >> scale_vert);
+                                                                             : (SB64_MIB_SIZE >> scale_vert);
     int32_t        x_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_horz)
-                                                                         : (SB64_MIB_SIZE >> scale_horz);
+                                                                             : (SB64_MIB_SIZE >> scale_horz);
 
     if (pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
         // the boundary of last column should use the actual width for frame might be downscaled in
@@ -476,9 +476,9 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
     uint8_t* const dst_ptr    = plane_ptr->dst.buf;
     const int32_t  dst_stride = plane_ptr->dst.stride;
     int32_t        y_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_vert)
-                                                                         : (SB64_MIB_SIZE >> scale_vert);
+                                                                             : (SB64_MIB_SIZE >> scale_vert);
     int32_t        x_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_horz)
-                                                                         : (SB64_MIB_SIZE >> scale_horz);
+                                                                             : (SB64_MIB_SIZE >> scale_horz);
 
     uint32_t mi_stride = pcs->mi_stride;
 
@@ -642,7 +642,8 @@ void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
                 pcs, pd, pcs->ppcs->scs->seq_header.sb_size, frame_buffer, mi_row, mi_col, plane, plane + 1);
             svt_av2_filter_block_plane_vert(pcs, plane, &pd[plane], mi_row, mi_col);
             // filter horizontal edges
-            int32_t max_mib_size = pcs->ppcs->scs->seq_header.sb_size == SV1_BLOCK_128X128 ? MAX_MIB_SIZE : SB64_MIB_SIZE;
+            int32_t max_mib_size = pcs->ppcs->scs->seq_header.sb_size == SV1_BLOCK_128X128 ? MAX_MIB_SIZE
+                                                                                           : SB64_MIB_SIZE;
 
             if (mi_col - max_mib_size >= 0) {
                 svt_av2_setup_dst_planes(pcs,

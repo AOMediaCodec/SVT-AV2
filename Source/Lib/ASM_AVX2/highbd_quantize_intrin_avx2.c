@@ -331,10 +331,10 @@ static INLINE void quantize_highbd_qm(const __m256i* qp, __m256i c, const int16_
         dq = _mm256_add_epi32(dq, offset);
         dq = _mm256_srli_epi32(dq, QUANT_TABLE_BITS);
 #endif
-        dq         = _mm256_add_epi32(dq, shift16); // dq = dq + 16
-        dq         = _mm256_srli_epi32(dq, AOM_QM_BITS);
-        dq         = _mm256_mullo_epi32(dq, q);
-        dq         = _mm256_srli_epi32(dq, shift_dq);
+        dq = _mm256_add_epi32(dq, shift16); // dq = dq + 16
+        dq = _mm256_srli_epi32(dq, AOM_QM_BITS);
+        dq = _mm256_mullo_epi32(dq, q);
+        dq = _mm256_srli_epi32(dq, shift_dq);
 
         q  = _mm256_sign_epi32(q, c);
         dq = _mm256_sign_epi32(dq, c);

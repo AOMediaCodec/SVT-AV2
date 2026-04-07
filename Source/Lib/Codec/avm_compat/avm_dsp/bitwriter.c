@@ -20,8 +20,9 @@ void avm_start_encode(avm_writer* w, uint8_t* source) {
 }
 
 int avm_stop_encode(avm_writer* w) {
-    int            nb_bits;
-    uint32_t       bytes;
+    int nb_bits;
+    // init'd to 0 to avoid uninit warnings
+    uint32_t       bytes = 0;
     unsigned char* data;
     data    = avm_od_ec_enc_done(&w->ec, &bytes);
     nb_bits = avm_od_ec_enc_tell(&w->ec);

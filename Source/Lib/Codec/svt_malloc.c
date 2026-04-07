@@ -173,8 +173,9 @@ static bool count_mem_entry(MemoryEntry* e, void* param) {
 static inline void get_memory_usage_and_scale(size_t amount, double* const usage, char* const scale) {
     static const char scales[] = {' ', 'K', 'M', 'G', 'T'};
     size_t            i        = 1;
-    for (; i < sizeof(scales) && amount >= (size_t)1 << (++i * 10);)
+    for (; i < sizeof(scales) && amount >= (size_t)1 << (++i * 10);) {
         ;
+    }
     *scale = scales[--i];
     *usage = (double)amount / (double)((size_t)1 << (i * 10));
 }

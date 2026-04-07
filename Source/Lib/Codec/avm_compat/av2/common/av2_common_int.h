@@ -30,6 +30,7 @@
 #include "avm_compat/av2/common/seg_common.h"
 #include "avm_compat/av2/common/av2_loopfilter.h"
 #include "avm_compat/avm_dsp/grain_synthesis.h"
+#include "avm_compat/av2/common/entropymode.h"
 #include "mv.h"
 
 // From avm_codec.h
@@ -1677,17 +1678,18 @@ typedef struct AV2Common {
      * we should migrate the encoder to use the ci_params_per_layer array.
      */
     //ContentInterpretation ci_params_encoder;
-
+#if NEW_FRAME_CTX
     /*!
      * Current CDFs of all the symbols for the current frame.
      */
-    //FRAME_CONTEXT* fc;
+    FRAME_CONTEXT* fc;
     /*!
      * Default CDFs used when features.primary_ref_frame = PRIMARY_REF_NONE
      * (e.g. for a keyframe). These default CDFs are defined by the bitstream and
      * copied from default CDF tables for each symbol.
      */
-    //FRAME_CONTEXT* default_frame_context;
+    FRAME_CONTEXT* default_frame_context;
+#endif
 
     /*!
      * Parameters related to tiling.
@@ -2047,6 +2049,17 @@ static INLINE int is_frame_tile_config_reuse_eligible(const TileInfoSyntax* cons
     }
 
     return 1;
+}
+
+// Compute the log2 value corresponding to the input value
+static INLINE int compute_log2(int value) {
+    int bits = 0;
+    while (value) {
+        ++bits;
+        value >>= 1;
+    }
+
+    return bits - 1;
 }
 
 #endif /* AVM_COMPAT_AV2_COMMON_INT_H_ */

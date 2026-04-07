@@ -708,6 +708,7 @@ static EncDecPorts_t tpl_ports[] = {
     {TPL_INPUT_PORT_TPL,     0},
     {TPL_INPUT_PORT_INVALID, 0}
 };
+
 // clang-format on
 
 // Rate Control

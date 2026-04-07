@@ -195,7 +195,7 @@ static void av1_make_masked_scaled_inter_predictor(
 }
 
 static const uint8_t bsize_curvfit_model_cat_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3,
-                                                                        3, 3, 3, 3, 3, 0, 0, 1, 1, 2, 2};
+                                                                            3, 3, 3, 3, 3, 0, 0, 1, 1, 2, 2};
 
 static int sse_norm_curvfit_model_cat_lookup(double sse_norm) {
     return (sse_norm > 16.0);
@@ -517,7 +517,9 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
         int64_t rd          = sse;
         if (ctx->inter_intra_comp_ctrls.use_rd_model) {
             model_rd_with_curvfit(pcs, bsize, sse, N, &rate, &dist, ctx, full_lambda);
+#if !NEW_FRAME_CTX
             rate += ctx->md_rate_est_ctx->wedge_idx_fac_bits[bsize][wedge_index];
+#endif
             rd = RDCOST(full_lambda, rate, dist);
         }
         if (rd < best_rd) {
@@ -1777,7 +1779,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // handle above row
     if (xd->up_available) {
-        const int overlap                          = AOMMIN(block_size_high[bsize], block_size_high[SV1_BLOCK_64X64]) >> 1;
+        const int overlap = AOMMIN(block_size_high[bsize], block_size_high[SV1_BLOCK_64X64]) >> 1;
         struct calc_target_weighted_pred_ctxt ctxt = {mask_buf, wsrc_buf, above, above_stride, overlap};
 
         foreach_overlappable_nb_above(is16bit,
@@ -1796,7 +1798,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // handle left column
     if (xd->left_available) {
-        const int overlap                          = AOMMIN(block_size_wide[bsize], block_size_wide[SV1_BLOCK_64X64]) >> 1;
+        const int overlap = AOMMIN(block_size_wide[bsize], block_size_wide[SV1_BLOCK_64X64]) >> 1;
         struct calc_target_weighted_pred_ctxt ctxt = {mask_buf, wsrc_buf, left, left_stride, overlap};
 
         foreach_overlappable_nb_left(is16bit,
@@ -2078,10 +2080,12 @@ static const int32_t filter_sets[DUAL_FILTER_SET_SIZE][2] = {
 static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, EbPictureBufferDesc* ref_pic_list0,
                                         EbPictureBufferDesc* ref_pic_list1, uint8_t hbd_md, uint8_t bit_depth) {
-    SequenceControlSet* scs                = pcs->scs;
-    const FrameHeader*  frm_hdr            = &pcs->ppcs->frm_hdr;
-    const uint8_t       enable_dual_filter = scs->seq_header.enable_dual_filter;
-    const uint32_t      encoder_bit_depth  = scs->static_config.encoder_bit_depth;
+    SequenceControlSet* scs = pcs->scs;
+#if !NEW_FRAME_CTX
+    const FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
+#endif
+    const uint8_t  enable_dual_filter = scs->seq_header.enable_dual_filter;
+    const uint32_t encoder_bit_depth  = scs->static_config.encoder_bit_depth;
 
     /* Save the original interp filter because the compensation is likely available
      * for that filter, and can be skipped in IFS. Also, we shouldn't overwrite
@@ -2109,7 +2113,9 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
         120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
         110, 110, 110, 110, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100};
 
+#if !NEW_FRAME_CTX
     assert(frm_hdr->interpolation_filter == SWITCHABLE);
+#endif
     assert(av1_is_interp_needed_md(&cand_bf->cand->block_mi, pcs, ctx->blk_geom->bsize));
 
     int32_t  switchable_rate = 0;
@@ -2126,8 +2132,13 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
         cand_bf->cand->block_mi.interp_filters = av1_make_interp_filters((InterpFilter)filter_sets[i][0],
                                                                          (InterpFilter)filter_sets[i][1]);
 
+#if NEW_FRAME_CTX
+        // TODO: Update switchable rate
+        const int32_t tmp_rs = 0;
+#else
         const int32_t tmp_rs = svt_aom_get_switchable_rate(&cand_bf->cand->block_mi, frm_hdr, ctx, enable_dual_filter);
-        uint64_t      tmp_rd;
+#endif
+        uint64_t tmp_rd;
 
         // Interpolation filter doesn't affect the fullpel prediction
         if (is_fp) {

@@ -34,8 +34,8 @@
 extern "C" {
 #endif // __cplusplus
 
-
 #define AVM_EC 1
+#define NEW_FRAME_CTX 1
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one

@@ -72,7 +72,8 @@ void svt_aom_log_set_callback(SvtAv2LogCallback callback, void* context);
                     CALL_MACRO_3,               \
                     CALL_MACRO_2,               \
                     CALL_MACRO_1,               \
-                    CALL_MACRO_0)(__VA_ARGS__)
+                    CALL_MACRO_0)               \
+    (__VA_ARGS__)
 
 #define SVT_LOG(format, ...)            \
     do {                                \

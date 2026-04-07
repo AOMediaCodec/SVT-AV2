@@ -15,7 +15,7 @@
 
 #include <limits.h>
 #include <stddef.h>
-#include "av2/common/odintrin.h"
+#include "../av2/common/odintrin.h"
 
 #ifdef __cplusplus
 extern "C" {

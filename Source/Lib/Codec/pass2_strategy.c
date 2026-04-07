@@ -663,12 +663,12 @@ static void kf_group_rate_assingment(PictureParentControlSet* pcs, FIRSTPASS_STA
 
     rc->frames_since_key = 0;
 
-    const FIRSTPASS_STATS*       start_position = twopass->stats_in;
-    int                          kf_bits        = 0;
-    double                       kf_mod_err;
-    double                       kf_group_err          = 0.0;
-    int                          frames_to_key_clipped = INT_MAX;
-    int64_t                      kf_group_bits_clipped = INT64_MAX;
+    const FIRSTPASS_STATS* start_position = twopass->stats_in;
+    int                    kf_bits        = 0;
+    double                 kf_mod_err;
+    double                 kf_group_err          = 0.0;
+    int                    frames_to_key_clipped = INT_MAX;
+    int64_t                kf_group_bits_clipped = INT64_MAX;
 
     twopass->kf_group_bits       = 0; // Total bits available to kf group
     twopass->kf_group_error_left = 0; // Group modified error score.

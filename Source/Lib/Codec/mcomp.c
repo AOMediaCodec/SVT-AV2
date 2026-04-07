@@ -109,7 +109,7 @@ static INLINE const uint8_t* svt_get_buf_from_mv(const struct svt_buf_2d* buf, c
 }
 
 // Calculates the variance of prediction residue.
-static int svt_upsampled_pref_error(MacroBlockD* xd, const struct AV1Common* const cm, const Mv* this_mv,
+static int svt_upsampled_pref_error(MacroBlockD* xd, const struct Av1Common* const cm, const Mv* this_mv,
                                     const SUBPEL_SEARCH_VAR_PARAMS* var_params, unsigned int* sse) {
     const AomVarianceFnPtr*  vfp                = var_params->vfp;
     const SUBPEL_SEARCH_TYPE subpel_search_type = var_params->subpel_search_type;
@@ -173,7 +173,7 @@ static INLINE int svt_estimated_pref_error(const Mv* this_mv, const SUBPEL_SEARC
 // Estimates whether this_mv is better than best_mv. This function incorporates
 // both prediction error and residue into account. It is suffixed "fast" because
 // it uses bilinear filter to estimate the prediction.
-static INLINE unsigned int svt_check_better_fast(MacroBlockD* xd, const struct AV1Common* const cm, const Mv* this_mv,
+static INLINE unsigned int svt_check_better_fast(MacroBlockD* xd, const struct Av1Common* const cm, const Mv* this_mv,
                                                  Mv* best_mv, const SubpelMvLimits* mv_limits,
                                                  const SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                  const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
@@ -216,7 +216,7 @@ static INLINE unsigned int svt_check_better_fast(MacroBlockD* xd, const struct A
 
 // Checks whether this_mv is better than best_mv. This function incorporates
 // both prediction error and residue into account.
-static AOM_FORCE_INLINE unsigned int svt_check_better(MacroBlockD* xd, const struct AV1Common* const cm,
+static AOM_FORCE_INLINE unsigned int svt_check_better(MacroBlockD* xd, const struct Av1Common* const cm,
                                                       const Mv* this_mv, Mv* best_mv, const SubpelMvLimits* mv_limits,
                                                       const SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                       const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
@@ -253,7 +253,7 @@ static INLINE Mv get_best_diag_step(int step_size, unsigned int left_cost, unsig
     return diag_step;
 }
 
-static AOM_FORCE_INLINE Mv svt_first_level_check(MacroBlockD* xd, const struct AV1Common* const cm, const Mv this_mv,
+static AOM_FORCE_INLINE Mv svt_first_level_check(MacroBlockD* xd, const struct Av1Common* const cm, const Mv this_mv,
                                                  Mv* best_mv, const int hstep, const SubpelMvLimits* mv_limits,
                                                  const SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                  const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
@@ -286,7 +286,7 @@ static AOM_FORCE_INLINE Mv svt_first_level_check(MacroBlockD* xd, const struct A
 // A newer version of second level check that gives better quality.
 // TODO(chiyotsai@google.com): evaluate this on subpel_search_types different
 // from av1_find_best_sub_pixel_tree
-static AOM_FORCE_INLINE void svt_second_level_check_v2(MacroBlockD* xd, const struct AV1Common* const cm,
+static AOM_FORCE_INLINE void svt_second_level_check_v2(MacroBlockD* xd, const struct Av1Common* const cm,
                                                        const Mv this_mv, Mv diag_step, Mv* best_mv,
                                                        const SubpelMvLimits*           mv_limits,
                                                        const SUBPEL_SEARCH_VAR_PARAMS* var_params,
@@ -361,7 +361,7 @@ static unsigned int svt_upsampled_setup_center_error(const Mv* bestmv, const SUB
 // Searches the four cardinal direction for a better mv, then follows up with a
 // search in the best quadrant. This uses bilinear filter to speed up the
 // calculation.
-static AOM_FORCE_INLINE Mv first_level_check_fast(MacroBlockD* xd, const struct AV1Common* const cm, const Mv this_mv,
+static AOM_FORCE_INLINE Mv first_level_check_fast(MacroBlockD* xd, const struct Av1Common* const cm, const Mv this_mv,
                                                   Mv* best_mv, int hstep, const SubpelMvLimits* mv_limits,
                                                   const SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                   const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
@@ -419,7 +419,7 @@ static AOM_FORCE_INLINE Mv first_level_check_fast(MacroBlockD* xd, const struct 
 
 // Performs a following up search after first_level_check_fast is called. This
 // performs two extra chess pattern searches in the best quadrant.
-static AOM_FORCE_INLINE void second_level_check_fast(MacroBlockD* xd, const struct AV1Common* const cm,
+static AOM_FORCE_INLINE void second_level_check_fast(MacroBlockD* xd, const struct Av1Common* const cm,
                                                      const Mv this_mv, const Mv diag_step, Mv* best_mv, int hstep,
                                                      const SubpelMvLimits*           mv_limits,
                                                      const SUBPEL_SEARCH_VAR_PARAMS* var_params,
@@ -556,7 +556,7 @@ static AOM_FORCE_INLINE void second_level_check_fast(MacroBlockD* xd, const stru
 // Combines first level check and second level check when applicable. This first
 // searches the four cardinal directions, and perform several
 // diagonal/chess-pattern searches in the best quadrant.
-static AOM_FORCE_INLINE void two_level_checks_fast(MacroBlockD* xd, const struct AV1Common* const cm, const Mv this_mv,
+static AOM_FORCE_INLINE void two_level_checks_fast(MacroBlockD* xd, const struct Av1Common* const cm, const Mv this_mv,
                                                    Mv* best_mv, int hstep, const SubpelMvLimits* mv_limits,
                                                    const SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                    const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
@@ -596,7 +596,7 @@ static AOM_FORCE_INLINE void two_level_checks_fast(MacroBlockD* xd, const struct
 
 extern const uint8_t svt_aom_eb_av1_var_offs[MAX_SB_SIZE];
 
-int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
+int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
                                             SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
                                             int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
                                             uint8_t early_neigh_check_exit) {
@@ -687,7 +687,7 @@ int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
     return besterr;
 }
 
-int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct AV1Common* const cm,
+int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
                                      SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
                                      unsigned int* sse1, int qp, BlockSize bsize, uint8_t early_neigh_check_exit) {
     ModeDecisionContext* ctx            = (ModeDecisionContext*)ictx;

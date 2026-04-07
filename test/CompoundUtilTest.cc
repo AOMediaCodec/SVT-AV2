@@ -90,7 +90,8 @@ class CompBlendTest : public ::testing::TestWithParam<BlendTestParam> {
             mask_[i] = mask_rnd.random();
 
         for (int k = 0; k < iterations; ++k) {
-            for (int block_size = SV1_BLOCK_4X4; block_size < SV1_BLOCK_SIZES_ALL;
+            for (int block_size = SV1_BLOCK_4X4;
+                 block_size < SV1_BLOCK_SIZES_ALL;
                  block_size += 1) {
                 w_ = block_size_wide[block_size];
                 h_ = block_size_high[block_size];

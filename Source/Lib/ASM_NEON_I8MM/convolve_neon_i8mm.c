@@ -33,6 +33,7 @@ DECLARE_ALIGNED(16, const uint8_t, svt_kMatMul8PermuteTbl[32]) = {
 DECLARE_ALIGNED(16, const uint8_t, svt_kFilterPermuteTbl[16]) = {
     1,  2,  3,  4,  5,  6,  7, 16, 16,  1,  2,  3,  4,  5,  6,  7
 };
+
 // clang-format on
 
 static inline uint8x8_t convolve8_8_x(uint8x16_t samples, const int8x16_t filter, const uint8x8_t f0,

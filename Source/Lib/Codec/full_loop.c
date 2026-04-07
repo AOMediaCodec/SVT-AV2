@@ -133,18 +133,18 @@ void svt_aom_highbd_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
     // Quantization pass: only process the coefficients selected in
     // pre-scan pass. Note: idx can be zero.
     for (int i = 0; i < idx; i++) {
-        const int32_t rc          = scan[idx_arr[i]];
-        const int32_t coeff       = coeff_ptr[rc];
-        const int     coeff_sign  = coeff < 0 ? -1 : 0;
-        const QmVal   wt          = qm_ptr != NULL ? qm_ptr[rc] : (1 << AOM_QM_BITS);
-        const QmVal   iwt         = iqm_ptr != NULL ? iqm_ptr[rc] : (1 << AOM_QM_BITS);
-        const int32_t abs_coeff   = (coeff ^ coeff_sign) - coeff_sign;
-        const int64_t tmp1        = abs_coeff + ROUND_POWER_OF_TWO(round_ptr[rc != 0], log_scale);
-        const int64_t tmpw        = tmp1 * wt;
-        const int64_t tmp2        = ((tmpw * quant_ptr[rc != 0]) >> 16) + tmpw;
-        const int32_t abs_qcoeff  = (int32_t)((tmp2 * quant_shift_ptr[rc != 0]) >> (16 - log_scale + AOM_QM_BITS));
-        qcoeff_ptr[rc]            = (TranLow)((abs_qcoeff ^ coeff_sign) - coeff_sign);
-        int32_t dequant           = (dequant_ptr[rc != 0] * iwt + (1 << (AOM_QM_BITS - 1))) >> AOM_QM_BITS;
+        const int32_t rc         = scan[idx_arr[i]];
+        const int32_t coeff      = coeff_ptr[rc];
+        const int     coeff_sign = coeff < 0 ? -1 : 0;
+        const QmVal   wt         = qm_ptr != NULL ? qm_ptr[rc] : (1 << AOM_QM_BITS);
+        const QmVal   iwt        = iqm_ptr != NULL ? iqm_ptr[rc] : (1 << AOM_QM_BITS);
+        const int32_t abs_coeff  = (coeff ^ coeff_sign) - coeff_sign;
+        const int64_t tmp1       = abs_coeff + ROUND_POWER_OF_TWO(round_ptr[rc != 0], log_scale);
+        const int64_t tmpw       = tmp1 * wt;
+        const int64_t tmp2       = ((tmpw * quant_ptr[rc != 0]) >> 16) + tmpw;
+        const int32_t abs_qcoeff = (int32_t)((tmp2 * quant_shift_ptr[rc != 0]) >> (16 - log_scale + AOM_QM_BITS));
+        qcoeff_ptr[rc]           = (TranLow)((abs_qcoeff ^ coeff_sign) - coeff_sign);
+        int32_t dequant          = (dequant_ptr[rc != 0] * iwt + (1 << (AOM_QM_BITS - 1))) >> AOM_QM_BITS;
 #if CONFIG_EXTQUANT
         const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64(abs_qcoeff * dequant, QUANT_TABLE_BITS) >> log_scale;
 #else
@@ -731,6 +731,7 @@ void svt_av2_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t count, c
                                 log_scale);
 }
 
+#if !NEW_FRAME_CTX
 static INLINE int get_lower_levels_ctx_general(int is_last, int scan_idx, int bwl, int height, const uint8_t* levels,
                                                int coeff_idx, TxSize tx_size, TxClass tx_class) {
     if (is_last) {
@@ -766,6 +767,19 @@ static INLINE int get_coeff_cost_general(int is_last, int ci, TranLow abs_qc, in
                                          const LvMapCoeffCost* txb_costs, int bwl, TxClass tx_class,
                                          const uint8_t* levels) {
     int cost = 0;
+#if NEW_FRAME_CTX
+    // TODO: Update coeff costs
+    UNUSED(ci);
+    UNUSED(is_last);
+    UNUSED(abs_qc);
+    UNUSED(sign);
+    UNUSED(coeff_ctx);
+    UNUSED(dc_sign_ctx);
+    UNUSED(txb_costs);
+    UNUSED(bwl);
+    UNUSED(tx_class);
+    UNUSED(levels);
+#else
     if (is_last) {
         cost += txb_costs->base_eob_cost[coeff_ctx][AOMMIN(abs_qc, 3) - 1];
     } else {
@@ -787,13 +801,16 @@ static INLINE int get_coeff_cost_general(int is_last, int ci, TranLow abs_qc, in
             cost += get_br_cost(abs_qc, txb_costs->lps_cost[br_ctx]);
         }
     }
+#endif
     return cost;
 }
+#endif
 
 static INLINE int64_t get_coeff_dist(TranLow tcoeff, TranLow dqcoeff, int shift) {
     return SQR(((int64_t)tcoeff - dqcoeff) * (int64_t)(1lu << shift));
 }
 
+#if !NEW_FRAME_CTX
 static INLINE void get_qc_dqc_low(TranLow abs_qc, int sign, int dqv, int shift, TranLow* qc_low, TranLow* dqc_low) {
     TranLow abs_qc_low = abs_qc - 1;
     *qc_low            = (-sign ^ abs_qc_low) + sign;
@@ -860,14 +877,31 @@ static AOM_FORCE_INLINE int get_two_coeff_cost_simple(int ci, TranLow abs_qc, in
 
     return cost;
 }
+#endif
 
 static INLINE int get_coeff_cost_eob(int ci, TranLow abs_qc, int sign, int coeff_ctx, int dc_sign_ctx,
                                      const LvMapCoeffCost* txb_costs, int bwl, TxClass tx_class) {
+#if NEW_FRAME_CTX
+    UNUSED(ci);
+    UNUSED(abs_qc);
+    UNUSED(sign);
+    UNUSED(coeff_ctx);
+    UNUSED(dc_sign_ctx);
+    UNUSED(txb_costs);
+    UNUSED(bwl);
+    UNUSED(tx_class);
+    return 0;
+#else
     int cost = 0;
     cost += txb_costs->base_eob_cost[coeff_ctx][AOMMIN(abs_qc, 3) - 1];
     if (abs_qc != 0) {
         if (ci == 0) {
+#if NEW_FRAME_CTX
+            // TODO: Update coeff cost
+            cost += 0;
+#else
             cost += txb_costs->dc_sign_cost[dc_sign_ctx][sign];
+#endif
         } else {
             cost += av1_cost_literal(1);
         }
@@ -878,7 +912,9 @@ static INLINE int get_coeff_cost_eob(int ci, TranLow abs_qc, int sign, int coeff
         }
     }
     return cost;
+#endif
 }
+#if !NEW_FRAME_CTX
 #if CONFIG_EXTQUANT
 static INLINE int get_dqv(const int32_t* dequant, int coeff_idx, const QmVal* iqm_ptr) {
 #else
@@ -890,6 +926,7 @@ static INLINE int get_dqv(const int16_t* dequant, int coeff_idx, const QmVal* iq
     }
     return dqv;
 }
+#endif
 
 static AOM_FORCE_INLINE void update_coeff_eob(int* accu_rate, int64_t* accu_dist, uint16_t* eob, int* nz_num,
                                               int* nz_ci, int si, TxSize tx_size, TxClass tx_class, int bwl, int height,
@@ -901,13 +938,43 @@ static AOM_FORCE_INLINE void update_coeff_eob(int* accu_rate, int64_t* accu_dist
                                               const int16_t* scan, const LvMapEobCost* txb_eob_costs,
                                               const LvMapCoeffCost* txb_costs, const TranLow* tcoeff, TranLow* qcoeff,
                                               TranLow* dqcoeff, uint8_t* levels, int sharpness, const QmVal* iqm_ptr) {
+#if NEW_FRAME_CTX
+    UNUSED(accu_rate);
+    UNUSED(accu_dist);
+    UNUSED(si);
+    UNUSED(eob);
+    UNUSED(nz_num);
+    UNUSED(nz_ci);
+    UNUSED(tx_size);
+    UNUSED(tx_class);
+    UNUSED(bwl);
+    UNUSED(height);
+    UNUSED(rdmult);
+    UNUSED(shift);
+    UNUSED(dc_sign_ctx);
+    UNUSED(dequant);
+    UNUSED(scan);
+    UNUSED(txb_costs);
+    UNUSED(txb_eob_costs);
+    UNUSED(tcoeff);
+    UNUSED(qcoeff);
+    UNUSED(dqcoeff);
+    UNUSED(levels);
+    UNUSED(sharpness);
+    UNUSED(iqm_ptr);
+#else
     assert(si != *eob - 1);
     const int     ci        = scan[si];
     const int     dqv       = get_dqv(dequant, ci, iqm_ptr);
     const TranLow qc        = qcoeff[ci];
     const int     coeff_ctx = get_lower_levels_ctx(levels, ci, bwl, tx_size, tx_class);
     if (qc == 0) {
+#if NEW_FRAME_CTX
+        // TODO: Update coeff cost
+        *accu_rate += 0;
+#else
         *accu_rate += txb_costs->base_cost[coeff_ctx][0];
+#endif
     } else {
         int           lower_level = 0;
         const TranLow abs_qc      = abs(qc);
@@ -995,6 +1062,7 @@ static AOM_FORCE_INLINE void update_coeff_eob(int* accu_rate, int64_t* accu_dist
             ++*nz_num;
         }
     }
+#endif
 }
 
 static INLINE void update_coeff_general(int* accu_rate, int64_t* accu_dist, int si, int eob, TxSize tx_size,
@@ -1006,6 +1074,27 @@ static INLINE void update_coeff_general(int* accu_rate, int64_t* accu_dist, int 
 #endif
                                         const LvMapCoeffCost* txb_costs, const TranLow* tcoeff, TranLow* qcoeff,
                                         TranLow* dqcoeff, uint8_t* levels, const QmVal* iqm_ptr) {
+#if NEW_FRAME_CTX
+    UNUSED(accu_rate);
+    UNUSED(accu_dist);
+    UNUSED(si);
+    UNUSED(eob);
+    UNUSED(tx_size);
+    UNUSED(tx_class);
+    UNUSED(bwl);
+    UNUSED(height);
+    UNUSED(rdmult);
+    UNUSED(shift);
+    UNUSED(dc_sign_ctx);
+    UNUSED(dequant);
+    UNUSED(scan);
+    UNUSED(txb_costs);
+    UNUSED(tcoeff);
+    UNUSED(qcoeff);
+    UNUSED(dqcoeff);
+    UNUSED(levels);
+    UNUSED(iqm_ptr);
+#else
     const int     ci        = scan[si];
     const int     dqv       = get_dqv(dequant, ci, iqm_ptr);
     const TranLow qc        = qcoeff[ci];
@@ -1052,6 +1141,7 @@ static INLINE void update_coeff_general(int* accu_rate, int64_t* accu_dist, int 
             *accu_dist += dist - dist0;
         }
     }
+#endif
 }
 
 static AOM_FORCE_INLINE void update_coeff_simple(int* accu_rate, int si, int eob, TxSize tx_size, TxClass tx_class,
@@ -1063,6 +1153,24 @@ static AOM_FORCE_INLINE void update_coeff_simple(int* accu_rate, int si, int eob
                                                  const int16_t* scan, const LvMapCoeffCost* txb_costs,
                                                  const TranLow* tcoeff, TranLow* qcoeff, TranLow* dqcoeff,
                                                  uint8_t* levels, const QmVal* iqm_ptr) {
+#if NEW_FRAME_CTX
+    UNUSED(accu_rate);
+    UNUSED(si);
+    UNUSED(eob);
+    UNUSED(tx_size);
+    UNUSED(tx_class);
+    UNUSED(bwl);
+    UNUSED(rdmult);
+    UNUSED(shift);
+    UNUSED(dequant);
+    UNUSED(scan);
+    UNUSED(txb_costs);
+    UNUSED(tcoeff);
+    UNUSED(qcoeff);
+    UNUSED(dqcoeff);
+    UNUSED(levels);
+    UNUSED(iqm_ptr);
+#else
     const int dqv = get_dqv(dequant, scan[si], iqm_ptr);
     (void)eob;
     // this simple version assumes the coeff's scan_idx is not DC (scan_idx != 0)
@@ -1073,7 +1181,12 @@ static AOM_FORCE_INLINE void update_coeff_simple(int* accu_rate, int si, int eob
     const TranLow qc        = qcoeff[ci];
     const int     coeff_ctx = get_lower_levels_ctx(levels, ci, bwl, tx_size, tx_class);
     if (qc == 0) {
+#if NEW_FRAME_CTX
+        // TODO: Update coeff cost
+        *accu_rate += 0;
+#else
         *accu_rate += txb_costs->base_cost[coeff_ctx][0];
+#endif
     } else {
         const TranLow abs_qc   = abs(qc);
         const TranLow abs_tqc  = abs(tcoeff[ci]);
@@ -1108,6 +1221,7 @@ static AOM_FORCE_INLINE void update_coeff_simple(int* accu_rate, int si, int eob
             *accu_rate += rate;
         }
     }
+#endif
 }
 
 static INLINE void update_skip(int* accu_rate, int64_t accu_dist, uint16_t* eob, int nz_num, int* nz_ci, int64_t rdmult,
@@ -1226,15 +1340,26 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int              height     = get_txb_high(tx_size);
     assert(width == (1 << bwl));
     assert(txs_ctx < SV1_TX_SIZES);
+#if NEW_FRAME_CTX
+    UNUSED(txs_ctx);
+    UNUSED(txb_skip_context);
+    const LvMapCoeffCost* txb_costs = NULL;
+    //const int             eob_multi_size = txsize_log2_minus4[tx_size];
+    const LvMapEobCost* txb_eob_costs = NULL;
+    const int           non_skip_cost = 0;
+    const int           skip_cost     = 0;
+    const int           eob_cost      = 0; // get_eob_cost(*eob, txb_eob_costs, txb_costs, tx_class);
+#else
     const LvMapCoeffCost* txb_costs      = &ctx->md_rate_est_ctx->coeff_fac_bits[txs_ctx][plane_type];
     const int             eob_multi_size = txsize_log2_minus4[tx_size];
     const LvMapEobCost*   txb_eob_costs  = &ctx->md_rate_est_ctx->eob_frac_bits[eob_multi_size][plane_type];
     const int             non_skip_cost  = txb_costs->txb_skip_cost[txb_skip_context][0];
     const int             skip_cost      = txb_costs->txb_skip_cost[txb_skip_context][1];
     const int             eob_cost       = get_eob_cost(*eob, txb_eob_costs, txb_costs, tx_class);
-    int                   rweight        = 100;
-    const int32_t         sharpness_val  = CLIP3(0, 7, pcs->scs->static_config.sharpness);
-    const int             rshift         = MAX(2, (int)sharpness_val);
+#endif
+    int           rweight       = 100;
+    const int32_t sharpness_val = CLIP3(0, 7, pcs->scs->static_config.sharpness);
+    const int     rshift        = MAX(2, (int)sharpness_val);
     if (use_sharpness && delta_q_present && plane == 0) {
 #if CONFIG_EXTQUANT
         int diff = ctx->sb_ptr->qindex - svt_av2_quantizer_to_qindex(picture_qp, ctx->encoder_bit_depth);

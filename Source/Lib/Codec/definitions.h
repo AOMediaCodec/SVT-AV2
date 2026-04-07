@@ -309,7 +309,9 @@ enum {
 #define MAX_TXB_COUNT_UV 4 // Maximum number of transform blocks per depth for chroma planes
 #define MAX_LAD 120 // max lookahead-distance 2x60fps
 #define ROUND_UV(x) (((x) >> 3) << 3)
+#if !NEW_FRAME_CTX
 #define SWITCHABLE_FILTER_CONTEXTS ((SWITCHABLE_FILTERS + 1) * 4)
+#endif
 #define CFL_BUF_LINE (32)
 #define CFL_BUF_LINE_I128 (CFL_BUF_LINE >> 3)
 #define CFL_BUF_LINE_I256 (CFL_BUF_LINE >> 4)
@@ -563,9 +565,11 @@ typedef enum ATTRIBUTE_PACKED {
     COMPONENT_NONE      = 15
 } COMPONENT_TYPE;
 
+#if !NEW_FRAME_CTX
 typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 
 typedef enum ATTRIBUTE_PACKED { PLANE_TYPE_Y, PLANE_TYPE_UV, PLANE_TYPES } PlaneType;
+#endif
 
 static INLINE int av1_num_planes(EbColorConfig* color_info) {
     return color_info->mono_chrome ? 1 : MAX_PLANES;
@@ -727,6 +731,7 @@ typedef enum DistortionType { SAD, VAR, SSD, DIST_TYPES } DistortionType;
 //            12 bit  4:0:0, 4:2:2 and 4:4:4
 typedef enum BitstreamProfile { PROFILE_0, PROFILE_1, PROFILE_2, MAX_PROFILES } BitstreamProfile;
 
+#if !NEW_FRAME_CTX
 // Note: Some enums use the attribute 'packed' to use smallest possible integer
 // type, so that we can save memory when they are used in structs/arrays.
 
@@ -774,6 +779,7 @@ typedef enum ATTRIBUTE_PACKED {
     SV1_PARTITION_TYPES   = SV1_PARTITION_SPLIT + 1,
     SV1_PARTITION_INVALID = 255
 } PartitionType;
+#endif
 
 #define MAX_NUM_BLOCKS_ALLOC 4421
 
@@ -791,6 +797,7 @@ typedef enum ATTRIBUTE_PACKED {
 } Part;
 
 typedef char PartitionContextType;
+#if !NEW_FRAME_CTX
 #define PARTITION_PLOFFSET 4 // number of probability models per block size
 #define PARTITION_BLOCK_SIZES 5
 #define PARTITION_CONTEXTS (PARTITION_BLOCK_SIZES * PARTITION_PLOFFSET)
@@ -832,17 +839,20 @@ typedef enum ATTRIBUTE_PACKED {
 #else
 } TxSize;
 #endif
+#endif
 
 // TranLow  is the datatype used for final transform coefficients.
 typedef int32_t TranLow;
 typedef uint8_t QmVal;
 
+#if !NEW_FRAME_CTX
 typedef enum TxClass {
     TX_CLASS_2D    = 0,
     TX_CLASS_HORIZ = 1,
     TX_CLASS_VERT  = 2,
     TX_CLASSES     = 3,
 } TxClass;
+#endif
 
 #define ALIGN_POWER_OF_TWO(value, n) (((value) + ((1 << (n)) - 1)) & ~((1 << (n)) - 1))
 
@@ -861,6 +871,7 @@ typedef enum ATTRIBUTE_PACKED {
     TX_TYPES_1D,
 } TxType1D;
 
+#if !NEW_FRAME_CTX
 #ifdef _MSC_VER
 typedef uint8_t TxType;
 
@@ -890,6 +901,7 @@ typedef enum ATTRIBUTE_PACKED {
 };
 #else
 } TxType;
+#endif
 #endif
 
 #define MAX_TX_TYPE_GROUP 6
@@ -939,9 +951,11 @@ typedef struct TxfmParam {
 } TxfmParam;
 
 #define IS_2D_TRANSFORM(tx_type) (tx_type < IDTX)
+#if !NEW_FRAME_CTX
 #define EXT_TX_SIZES 4 // number of sizes that use extended transforms
 #define EXT_TX_SETS_INTER 4 // Sets of transform selections for INTER
 #define EXT_TX_SETS_INTRA 3 // Sets of transform selections for INTRA
+#endif
 
 typedef enum ATTRIBUTE_PACKED {
     UNIDIR_COMP_REFERENCE,
@@ -949,6 +963,7 @@ typedef enum ATTRIBUTE_PACKED {
     COMP_REFERENCE_TYPES,
 } CompReferenceType;
 
+#if !NEW_FRAME_CTX
 #define CFL_ALPHABET_SIZE_LOG2 4
 #define CFL_ALPHABET_SIZE (1 << CFL_ALPHABET_SIZE_LOG2)
 #define CFL_IDX_U(idx) (idx >> CFL_ALPHABET_SIZE_LOG2)
@@ -973,7 +988,9 @@ typedef enum ATTRIBUTE_PACKED { CFL_DISALLOWED, CFL_ALLOWED, CFL_ALLOWED_TYPES }
 #define CFL_CONTEXT_U(js) (js + 1 - CFL_SIGNS)
 // Also, the contexts are symmetric under swapping the planes.
 #define CFL_CONTEXT_V(js) (CFL_SIGN_V(js) * CFL_SIGNS + CFL_SIGN_U(js) - CFL_SIGNS)
+#endif
 
+#if !NEW_FRAME_CTX
 typedef enum ATTRIBUTE_PACKED {
     PALETTE_MAP,
     COLOR_MAP_TYPES,
@@ -1076,9 +1093,11 @@ typedef enum ATTRIBUTE_PACKED {
     SV1_INTRA_MODES   = SV1_PAETH_PRED + 1, // SV1_PAETH_PRED has to be the last intra mode.
     SV1_INTRA_INVALID = SV1_MB_MODE_COUNT, // For uv_mode in inter blocks
 } PredictionMode;
+#endif
 
 #define MAX_UPSAMPLE_SZ 16
 
+#if !NEW_FRAME_CTX
 typedef enum ATTRIBUTE_PACKED {
     UV_DC_PRED, // Average of above and left pixels
     UV_V_PRED, // Vertical
@@ -1097,6 +1116,7 @@ typedef enum ATTRIBUTE_PACKED {
     UV_INTRA_MODES,
     UV_MODE_INVALID, // For uv_mode in inter blocks
 } UvPredictionMode;
+#endif
 
 typedef enum ATTRIBUTE_PACKED {
     SV1_SIMPLE_TRANSLATION,
@@ -1105,6 +1125,7 @@ typedef enum ATTRIBUTE_PACKED {
     SV1_MOTION_MODES
 } MotionMode;
 
+#if !NEW_FRAME_CTX
 typedef enum ATTRIBUTE_PACKED { II_DC_PRED, II_V_PRED, II_H_PRED, II_SMOOTH_PRED, INTERINTRA_MODES } InterIntraMode;
 
 typedef enum ATTRIBUTE_PACKED {
@@ -1117,6 +1138,7 @@ typedef enum ATTRIBUTE_PACKED {
     COMPOUND_TYPES,
     MASKED_COMPOUND_TYPES = 2,
 } CompoundType;
+#endif
 
 #define AOM_BLEND_A64_ROUND_BITS 6
 #define AOM_BLEND_A64_MAX_ALPHA (1 << AOM_BLEND_A64_ROUND_BITS) // 64
@@ -1171,10 +1193,18 @@ typedef enum ATTRIBUTE_PACKED {
     FILTER_INTRA_MODES,
 } FilterIntraMode;
 
-static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_D157_PRED, SV1_PAETH_PRED};
+static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {
+    SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_D157_PRED, SV1_PAETH_PRED};
 #define DIRECTIONAL_MODES 8
 #define MAX_ANGLE_DELTA 3
 #define ANGLE_STEP 3
+#if NEW_FRAME_CTX
+#if CONFIG_NEW_INTER_MODES
+#define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAR_NEARMV)
+#else
+#define INTER_COMPOUND_MODES (1 + NEW_NEWMV - NEAREST_NEARESTMV)
+#endif
+#else
 #if CONFIG_NEW_INTER_MODES
 #define INTER_SINGLE_MODES (1 + SV1_NEWMV - SV1_NEARMV)
 #define INTER_COMPOUND_MODES (1 + SV1_NEW_NEWMV - SV1_NEAR_NEARMV)
@@ -1183,24 +1213,31 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {SV1_DC_PR
 
 #define INTER_COMPOUND_MODES (1 + SV1_NEW_NEWMV - SV1_NEAREST_NEARESTMV)
 #endif
+#endif
 
+#if !NEW_FRAME_CTX
 #define SKIP_CONTEXTS 3
 #define SKIP_MODE_CONTEXTS 3
+#endif
 
 #define COMP_INDEX_CONTEXTS 6
+#if !NEW_FRAME_CTX
 #if CONFIG_REMOVE_DIST_WTD_COMP
 #define COMP_GROUP_IDX_CONTEXTS (6 * (1 + CONFIG_REMOVE_DIST_WTD_COMP))
 #else
 #define COMP_GROUP_IDX_CONTEXTS 6
 #endif
+#endif
 
 #define NEWMV_MODE_CONTEXTS 6
 #define GLOBALMV_MODE_CONTEXTS 2
 #define REFMV_MODE_CONTEXTS 6
+#if !NEW_FRAME_CTX
 #if CONFIG_NEW_INTER_MODES
 #define DRL_MODE_CONTEXTS (NEWMV_MODE_CONTEXTS * GLOBALMV_MODE_CONTEXTS)
 #else
 #define DRL_MODE_CONTEXTS 3
+#endif
 #endif
 #if CONFIG_BVP_IMPROVEMENT // Moved to enums.h
 //#define MAX_REF_BV_STACK_SIZE 4
@@ -1214,13 +1251,17 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {SV1_DC_PR
 #define REFMV_CTX_MASK ((1 << (8 - REFMV_OFFSET)) - 1)
 
 #define COMP_NEWMV_CTXS 5
+#if !NEW_FRAME_CTX
 #define INTER_MODE_CONTEXTS 8
+#endif
 #if CONFIG_OPTFLOW_REFINEMENT
 #define INTER_COMPOUND_MODE_CONTEXTS 8
 #endif
 
+#if !NEW_FRAME_CTX
 #define DELTA_Q_SMALL 3
 #define DELTA_Q_PROBS (DELTA_Q_SMALL)
+#endif
 #define DEFAULT_DELTA_Q_RES 1
 #define DELTA_LF_SMALL 3
 #define DELTA_LF_PROBS (DELTA_LF_SMALL)
@@ -1234,6 +1275,7 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {SV1_DC_PR
 //#define MAX_REF_MV_STACK_SIZE 8 // moved to enums.h
 #define REF_CAT_LEVEL 640
 
+#if !NEW_FRAME_CTX
 #define INTRA_INTER_CONTEXTS 4
 #define COMP_INTER_CONTEXTS 5
 #define REF_CONTEXTS 3
@@ -1243,6 +1285,7 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {SV1_DC_PR
 
 #define TXFM_PARTITION_CONTEXTS ((SV1_TX_SIZES - SV1_TX_8X8) * 6 - 3)
 typedef uint8_t TXFM_CONTEXT;
+#endif
 
 // frame types
 enum {
@@ -1471,7 +1514,8 @@ typedef struct SgrParamsType {
 // blockd.h
 
 static INLINE bool is_intra_mode(PredictionMode mode) {
-    return mode < SV1_INTRA_MODE_END; // && mode >= SV1_INTRA_MODE_START; // mode is always greater than SV1_INTRA_MODE_START
+    return mode <
+        SV1_INTRA_MODE_END; // && mode >= SV1_INTRA_MODE_START; // mode is always greater than SV1_INTRA_MODE_START
 }
 
 static INLINE bool is_inter_mode(PredictionMode mode) {

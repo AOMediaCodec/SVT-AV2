@@ -191,6 +191,7 @@ const uint16_t sm_weight_arrays_u16[2 * MAX_BLOCK_DIM] = {
      65,  61,  57,  54,  50,  47,  44,  41,  38,  35,  32,  29,  27,  25,  22,  20,
      18,  16,  15,  13,  12,  10,   9,   8,   7,   6,   6,   5,   5,   4,   4,   4,
 };
+
 // clang-format on
 
 static inline void highbd_smooth_v_4xh_neon(uint16_t* dst, ptrdiff_t stride, const uint16_t* const top_row,
@@ -1391,6 +1392,7 @@ static const uint8_t kLoadMaxShuffles[] = {
    2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 14, 15,
    0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15,
 };
+
 // clang-format on
 
 static inline uint16x8_t zn_load_masked_neon(const uint16_t* ptr, int shuffle_idx) {
@@ -1597,6 +1599,7 @@ static const uint16_t z2_y_iter_masks_u16x8[9][8] = {
   { 0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU,      0U },
   { 0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU, 0xffffU },
 };
+
 // clang-format on
 
 static AOM_FORCE_INLINE uint16x4_t highbd_dr_prediction_z2_tbl_left_x4_from_x8(const uint16x8_t left_data,

@@ -247,7 +247,8 @@ TEST_P(InvTxfm2dAsmSqrTest, sqr_txfm_match_test) {
 static const InvSqrTxfmTestParam sqr_inv_txfm_c_sse4_1_func_pairs[10] = {
     SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, sse4_1, SV1_TX_4X4,
                    dct_adst_combine_imp),
-    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, sse4_1, SV1_TX_8X8, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, sse4_1, SV1_TX_8X8,
+                   all_txtype_imp),
     SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_16x16, sse4_1, SV1_TX_16X16,
                    all_txtype_imp),
     SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_32x32, sse4_1, SV1_TX_32X32,
@@ -260,8 +261,10 @@ INSTANTIATE_TEST_SUITE_P(SSE4_1, InvTxfm2dAsmSqrTest,
                          ::testing::ValuesIn(sqr_inv_txfm_c_sse4_1_func_pairs));
 
 static const InvSqrTxfmTestParam sqr_inv_txfm_c_avx2_func_pairs[10] = {
-    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, avx2, SV1_TX_4X4, all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, avx2, SV1_TX_8X8, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, avx2, SV1_TX_4X4,
+                   all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, avx2, SV1_TX_8X8,
+                   all_txtype_imp),
     SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_16x16, avx2, SV1_TX_16X16,
                    all_txtype_imp),
     SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_32x32, avx2, SV1_TX_32X32,
@@ -276,7 +279,8 @@ INSTANTIATE_TEST_SUITE_P(AVX2, InvTxfm2dAsmSqrTest,
 static const InvSqrTxfmTestParam sqr_dav1d_inv_txfm_c_avx2_func_pairs[10] = {
     SQR_FUNC_PAIRS_DAV1D(inv_txfm2d_add_4x4, avx2, SV1_TX_4X4, all_txtype_imp),
     SQR_FUNC_PAIRS_DAV1D(inv_txfm2d_add_8x8, avx2, SV1_TX_8X8, all_txtype_imp),
-    SQR_FUNC_PAIRS_DAV1D(inv_txfm2d_add_16x16, avx2, SV1_TX_16X16, all_txtype_imp),
+    SQR_FUNC_PAIRS_DAV1D(inv_txfm2d_add_16x16, avx2, SV1_TX_16X16,
+                         all_txtype_imp),
     SQR_FUNC_PAIRS_DAV1D(inv_txfm2d_add_32x32, avx2, SV1_TX_32X32,
                          is_tx_type_imp_32x32),
     SQR_FUNC_PAIRS_DAV1D(inv_txfm2d_add_64x64, avx2, SV1_TX_64X64,
@@ -305,8 +309,10 @@ INSTANTIATE_TEST_SUITE_P(AVX512, InvTxfm2dAsmSqrTest,
 
 #ifdef ARCH_AARCH64
 static const InvSqrTxfmTestParam inv_txfm_c_neon_func_pairs[10] = {
-    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, neon, SV1_TX_4X4, all_txtype_imp),
-    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, neon, SV1_TX_8X8, all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_4x4, neon, SV1_TX_4X4,
+                   all_txtype_imp),
+    SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_8x8, neon, SV1_TX_8X8,
+                   all_txtype_imp),
     SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_16x16, neon, SV1_TX_16X16,
                    all_txtype_imp),
     SQR_FUNC_PAIRS(svt_av2_inv_txfm2d_add_32x32, neon, SV1_TX_32X32,
@@ -759,23 +765,36 @@ class InvTxfm2dAddTest
             /*0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15*/
             {3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},  // 0  SV1_TX_4X4,
             {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 1  SV1_TX_8X8,
-            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 2  SV1_TX_16X16,
-            {3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0},  // 3  SV1_TX_32X32,
-            {3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},  // 4  SV1_TX_64X64,
+            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 2
+                                                               // SV1_TX_16X16,
+            {3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0},  // 3
+                                                               // SV1_TX_32X32,
+            {3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},  // 4
+                                                               // SV1_TX_64X64,
             {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 5  SV1_TX_4X8,
             {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 6  SV1_TX_8X4,
-            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 7  SV1_TX_8X16,
-            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 8  SV1_TX_16X8,
-            {3, 1, 3, 1, 1, 3, 1, 1, 1, 3, 3, 3, 1, 3, 1, 3},  // 9  SV1_TX_16X32,
-            {3, 3, 1, 1, 3, 1, 1, 1, 1, 3, 3, 3, 3, 1, 3, 1},  // 10 SV1_TX_32X16,
-            {3, 0, 1, 0, 0, 1, 0, 0, 0, 3, 3, 3, 0, 1, 0, 1},  // 11 SV1_TX_32X64,
-            {3, 1, 0, 0, 1, 0, 0, 0, 0, 3, 3, 3, 1, 0, 1, 0},  // 12 SV1_TX_64X32,
-            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 13 SV1_TX_4X16,
-            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 14 SV1_TX_16X4,
-            {3, 1, 3, 1, 1, 3, 1, 1, 1, 3, 3, 3, 1, 3, 1, 3},  // 15 SV1_TX_8X32,
-            {3, 3, 1, 1, 3, 1, 1, 1, 1, 3, 3, 3, 3, 1, 3, 1},  // 16 SV1_TX_32X8,
-            {3, 0, 3, 0, 0, 3, 0, 0, 0, 3, 3, 3, 0, 3, 0, 3},  // 17 SV1_TX_16X64,
-            {3, 3, 0, 0, 3, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 0}   // 18 SV1_TX_64X16,
+            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 7 SV1_TX_8X16,
+            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 8 SV1_TX_16X8,
+            {3, 1, 3, 1, 1, 3, 1, 1, 1, 3, 3, 3, 1, 3, 1, 3},  // 9
+                                                               // SV1_TX_16X32,
+            {3, 3, 1, 1, 3, 1, 1, 1, 1, 3, 3, 3, 3, 1, 3, 1},  // 10
+                                                               // SV1_TX_32X16,
+            {3, 0, 1, 0, 0, 1, 0, 0, 0, 3, 3, 3, 0, 1, 0, 1},  // 11
+                                                               // SV1_TX_32X64,
+            {3, 1, 0, 0, 1, 0, 0, 0, 0, 3, 3, 3, 1, 0, 1, 0},  // 12
+                                                               // SV1_TX_64X32,
+            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 13
+                                                               // SV1_TX_4X16,
+            {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3},  // 14
+                                                               // SV1_TX_16X4,
+            {3, 1, 3, 1, 1, 3, 1, 1, 1, 3, 3, 3, 1, 3, 1, 3},  // 15
+                                                               // SV1_TX_8X32,
+            {3, 3, 1, 1, 3, 1, 1, 1, 1, 3, 3, 3, 3, 1, 3, 1},  // 16
+                                                               // SV1_TX_32X8,
+            {3, 0, 3, 0, 0, 3, 0, 0, 0, 3, 3, 3, 0, 3, 0, 3},  // 17
+                                                               // SV1_TX_16X64,
+            {3, 3, 0, 0, 3, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3, 0}   // 18
+                                                               // SV1_TX_64X16,
             /*0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15*/
         };
 

@@ -28,6 +28,9 @@
 #include "inter_prediction.h"
 #include "mode_decision.h"
 #include "restoration.h"
+#if NEW_FRAME_CTX
+#include "avm_compat/av2/common/entropymode.h"
+#endif
 
 const uint8_t eob_to_pos_small[33] = {
     0, 1, 2, // 0-2
@@ -80,6 +83,7 @@ static void mem_put_varsize(uint8_t* const dst, const int sz, const int val) {
     }
 }
 
+#if !NEW_FRAME_CTX
 #if CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
                                            int fwd_frame_index, const MacroBlockD* xd) {
@@ -158,6 +162,7 @@ int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd) {
     }
     return AOMMIN(5, above_ctx + left_ctx);
 }
+#endif
 #endif
 
 static INLINE int32_t does_level_match(int32_t width, int32_t height, double fps, int32_t lvl_width, int32_t lvl_height,
@@ -295,6 +300,7 @@ static void set_bitstream_level_tier(SequenceControlSet* scs) {
     }
 }
 
+#if !NEW_FRAME_CTX
 static void write_golomb(AomWriter* w, int32_t level) {
     const int32_t x = level + 1;
     // while (i) { i >>= 1; ++length; }
@@ -310,6 +316,7 @@ static void write_golomb(AomWriter* w, int32_t level) {
         aom_write_bit(w, (x >> i) & 0x01);
     }
 }
+#endif
 
 /************************************************************************************************/
 // blockd.h
@@ -438,6 +445,7 @@ void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
     }
 }
 
+#if !NEW_FRAME_CTX
 static void av1_write_tx_type(PictureParentControlSet* pcs, FRAME_CONTEXT* frame_context, MbModeInfo* mbmi,
                               AomWriter* ec_writer, uint32_t intraDir, TxType tx_type, TxSize tx_size) {
     FrameHeader*  frm_hdr  = &pcs->frm_hdr;
@@ -977,7 +985,9 @@ static EbErrorType av1_encode_coeff_1d(PictureControlSet* pcs, EntropyCodingCont
     }
     return return_error;
 }
+#endif
 
+#if !NEW_FRAME_CTX
 /*********************************************************************
 * encode_partition_av1
 *   Encodes the partition
@@ -1053,6 +1063,7 @@ static void encode_partition_av1(PictureControlSet* pcs, FRAME_CONTEXT* frame_co
 
     return;
 }
+#endif
 
 uint8_t av1_get_skip_context(const MacroBlockD* xd) {
     const MbModeInfo* const above_mi   = xd->above_mbmi;
@@ -1062,6 +1073,7 @@ uint8_t av1_get_skip_context(const MacroBlockD* xd) {
     return above_skip + left_skip;
 }
 
+#if !NEW_FRAME_CTX
 /*********************************************************************
  * encode_skip_coeff_av1
  *   Encodes the skip coefficient flag
@@ -1072,6 +1084,7 @@ static void encode_skip_coeff_av1(EcBlkStruct* blk_ptr, FRAME_CONTEXT* frame_con
     uint8_t ctx = av1_get_skip_context(blk_ptr->av1xd);
     aom_write_symbol(ec_writer, skip_coeff_flag ? 1 : 0, frame_context->skip_cdfs[ctx], 2);
 }
+#endif
 
 /* Get the contexts (left and top) for writing the intra luma mode for key frames. Intended to
  * be used for key frame only. */
@@ -1094,6 +1107,7 @@ void svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uint8_
     *left_ctx  = intra_mode_context[intra_luma_left_mode];
 }
 
+#if !NEW_FRAME_CTX
 /*********************************************************************
 *   Encodes the Intra Luma Mode for a key frame
 *********************************************************************/
@@ -1167,6 +1181,7 @@ static void encode_intra_chroma_mode_av1(FRAME_CONTEXT* frame_context, AomWriter
 
     return;
 }
+#endif
 
 uint8_t av1_get_skip_mode_context(const MacroBlockD* xd) {
     const MbModeInfo* const above_mi        = xd->above_mbmi;
@@ -1176,6 +1191,7 @@ uint8_t av1_get_skip_mode_context(const MacroBlockD* xd) {
     return above_skip_mode + left_skip_mode;
 }
 
+#if !NEW_FRAME_CTX
 /*********************************************************************
  * encode_skip_mode_av1
  *   Encodes the skip Mode flag
@@ -1187,6 +1203,7 @@ static void encode_skip_mode_av1(const EcBlkStruct* blk_ptr, FRAME_CONTEXT* fram
 
     aom_write_symbol(ec_writer, skip_mode_flag ? 1 : 0, frame_context->skip_mode_cdfs[context_index], 2);
 }
+#endif
 
 /*******************************************************************************
 * The mode info data structure has a one element border above and to the
@@ -1214,6 +1231,7 @@ uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd) {
     }
 }
 
+#if !NEW_FRAME_CTX
 /*********************************************************************
  * encode_pred_mode_av1
  *   Encodes the Prediction Mode
@@ -1223,6 +1241,7 @@ static void write_is_inter(const EcBlkStruct* blk_ptr, FRAME_CONTEXT* frame_cont
     const uint8_t ctx = svt_av2_get_intra_inter_context(blk_ptr->av1xd);
     aom_write_symbol(ec_writer, is_inter, frame_context->intra_inter_cdf[ctx], 2);
 }
+#endif
 
 //****************************************************************************************************//
 
@@ -1265,6 +1284,7 @@ MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t nu
     }
 }
 
+#if !NEW_FRAME_CTX
 /*********************************************************************
 * write_motion_mode
 *   Encodes the Motion Mode (obmc or warped)
@@ -1286,9 +1306,11 @@ static void write_motion_mode(FRAME_CONTEXT* frame_context, AomWriter* ec_writer
 
     return;
 }
+#endif
 
 //****************************************************************************************************//
 
+#if !NEW_FRAME_CTX
 EbErrorType svt_aom_encode_slice_finish(EntropyCoder* ec) {
     EbErrorType return_error = EB_ErrorNone;
 
@@ -1307,6 +1329,7 @@ EbErrorType svt_aom_reset_entropy_coder(EncodeContext* enc_ctx, EntropyCoder* ec
 
     return return_error;
 }
+#endif
 
 static void entropy_tile_info_dctor(EbPtr p) {
     EntropyTileInfo* obj = (EntropyTileInfo*)p;
@@ -1464,6 +1487,7 @@ void NOINLINE svt_aom_wb_write_uvlc(AomWriteBitBuffer* wb, uint32_t v) {
 
 //*******************************************************************************************//
 
+#if !NEW_FRAME_CTX
 #if CONFIG_NEW_INTER_MODES
 int16_t inter_single_mode_ctx(int16_t mode_ctx) {
     // refmv_ctx values 2 and 4 are mapped to binary 1 while the rest map to 0.
@@ -1707,6 +1731,7 @@ int svt_aom_get_pred_context_switchable_interp(MvReferenceFrame rf0, MvReference
     }
     return filter_type_ctx;
 }
+#endif
 
 int svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
                                       PictureParentControlSet* pcs) {
@@ -1728,6 +1753,7 @@ int svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const Block
     return 1;
 }
 
+#if !NEW_FRAME_CTX
 static int av1_is_interp_needed(const BlockModeInfo* block_mi, const BlockSize bsize, PictureParentControlSet* pcs) {
     if (block_mi->skip_mode) {
         return 0;
@@ -2018,6 +2044,7 @@ int svt_aom_get_reference_mode_context_new(const MacroBlockD* xd) {
     assert(ctx >= 0 && ctx < COMP_INTER_CONTEXTS);
     return ctx;
 }
+#endif
 
 void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd) {
     av1_zero(xd->neighbors_ref_counts);
@@ -2049,7 +2076,7 @@ void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd) {
 #define WRITE_REF_BIT(bname, pname) aom_write_symbol(w, bname, svt_aom_get_pred_cdf_##pname(xd), 2)
 
 /***************************************************************************************/
-
+#if !NEW_FRAME_CTX
 // == Common context functions for both comp and single ref ==
 //
 // Obtain contexts to signal a reference frame to be either LAST/LAST2 or
@@ -2592,6 +2619,7 @@ static void encode_quantization(const PictureParentControlSet* const pcs, AomWri
 //         //assert(height_sb == 0);
 //     }
 // }
+#endif
 
 void svt_av2_get_tile_limits(PictureParentControlSet* pcs) {
     Av1Common* cm = pcs->av1_cm;
@@ -2724,6 +2752,7 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs) {
     svt_av2_calculate_tile_rows(pcs);
 }
 
+#if !NEW_FRAME_CTX
 static void write_tile_info(const PictureParentControlSet* const pcs, AomWriteBitBuffer* wb) {
     Av1Common* const cm                     = pcs->av1_cm;
     uint16_t         tile_cnt               = cm->tiles_info.tile_rows * cm->tiles_info.tile_cols;
@@ -2813,6 +2842,7 @@ static void write_frame_size(PictureParentControlSet* pcs, int32_t frame_size_ov
     write_superres_scale(wb, pcs);
     write_render_size(wb, pcs);
 }
+#endif
 
 static void write_profile(BitstreamProfile profile, AomWriteBitBuffer* wb) {
     assert(profile >= PROFILE_0 && profile < MAX_PROFILES);
@@ -3020,6 +3050,7 @@ static void write_sequence_header_avm(SequenceControlSet* scs, struct AomWriteBi
 }
 #endif
 
+#if !NEW_FRAME_CTX
 // Recenters a non-negative literal v around a reference r
 static uint16_t recenter_nonneg(uint16_t r, uint16_t v) {
     if (v > (r << 1)) {
@@ -3277,7 +3308,9 @@ static void write_global_motion(PictureParentControlSet* pcs, AomWriteBitBuffer*
         */
     }
 }
+#endif
 
+#if !NEW_FRAME_CTX
 #if CONFIG_ENABLE_FILM_GRAIN
 static void write_film_grain_params(PictureParentControlSet* pcs, AomWriteBitBuffer* wb) {
     FrameHeader*  frm_hdr = &pcs->frm_hdr;
@@ -3471,7 +3504,9 @@ static void write_frame_size_with_refs(PictureParentControlSet* pcs, AomWriteBit
     const int frame_size_override = 1; // Always equal to 1 in this function
     write_frame_size(pcs, frame_size_override, wb);
 }
+#endif
 
+#if !NEW_FRAME_CTX
 // New function based on HLS R18
 static void write_uncompressed_header_obu(SequenceControlSet* scs /*Av1Comp *cpi*/, PictureParentControlSet* pcs,
                                           AomWriteBitBuffer* wb, uint8_t show_existing) {
@@ -3850,6 +3885,7 @@ static void write_uncompressed_header_obu(SequenceControlSet* scs /*Av1Comp *cpi
     }
 #endif
 }
+#endif
 
 static uint32_t write_obu_header(ObuType obu_type, int32_t obuExtension, uint8_t* const dst) {
     AomWriteBitBuffer wb   = {dst, 0};
@@ -4017,7 +4053,12 @@ static uint32_t write_frame_header_obu(SequenceControlSet* scs, PictureParentCon
     AomWriteBitBuffer wb         = {dst, 0};
     uint32_t          total_size = 0;
 
+#if NEW_FRAME_CTX // We use write_uncompressed_header now
+    UNUSED(scs);
+    UNUSED(pcs);
+#else
     write_uncompressed_header_obu(scs, pcs, /* saved_wb,*/ &wb, show_existing);
+#endif
 
     if (appendTrailingBits) {
         add_trailing_bits(&wb);
@@ -4182,6 +4223,7 @@ EbErrorType svt_aom_encode_td_av1(uint8_t* output_bitstream_ptr) {
     return EB_ErrorNone;
 }
 
+#if !NEW_FRAME_CTX
 static void av1_write_delta_q_index(FRAME_CONTEXT* frame_context, int32_t delta_qindex, AomWriter* w) {
     int32_t sign     = delta_qindex < 0;
     int32_t abs      = sign ? -delta_qindex : delta_qindex;
@@ -4233,14 +4275,14 @@ static void write_cdef(SequenceControlSet* scs, PictureControlSet* pcs, EntropyC
         ctx->cdef_transmitted[index] = true;
     }
 }
-
+#endif
 void svt_av2_reset_loop_restoration(EntropyCodingContext* ctx) {
     for (int32_t p = 0; p < MAX_PLANES; ++p) {
         set_default_wiener(ctx->wiener_info + p);
         set_default_sgrproj(ctx->sgrproj_info + p);
     }
 }
-
+#if !NEW_FRAME_CTX
 static void write_wiener_filter(int32_t wiener_win, const WienerInfo* wiener_info, WienerInfo* ref_wiener_info,
                                 AomWriter* wb) {
     if (wiener_win == WIENER_WIN) {
@@ -4387,6 +4429,7 @@ static void loop_restoration_write_sb_coeffs(PictureControlSet* pcs, FRAME_CONTE
         //    SVT_LOG("POC:%i plane:%i OFF\n", piCSetPtr->picture_number, plane);
     }
 }
+#endif
 
 static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec_ctx, uint32_t blk_org_x,
                                 uint32_t blk_org_y, uint16_t tile_idx, BlockSize bsize) {
@@ -4477,6 +4520,7 @@ int svt_aom_get_palette_mode_ctx(const MacroBlockD* xd) {
     return ctx;
 }
 
+#if !NEW_FRAME_CTX
 // Transmit color values with delta encoding. Write the first value as
 // literal, and the deltas between each value and the previous one. "min_val" is
 // the smallest possible value of the deltas.
@@ -4512,10 +4556,6 @@ static AOM_INLINE void delta_encode_palette_colors(const int* colors, int num, i
         range -= deltas[i];
         bits = AOMMIN(bits, av1_ceil_log2(range));
     }
-}
-
-static INLINE int get_unsigned_bits(unsigned int num_values) {
-    return num_values > 0 ? get_msb(num_values) + 1 : 0;
 }
 
 static INLINE void write_uniform(AomWriter* w, int n, int v) {
@@ -4645,11 +4685,13 @@ void svt_av2_encode_dv(AomWriter* w, const Mv* mv, const Mv* ref, NmvContext* mv
         encode_mv_component(w, diff.x, &mvctx->comps[1], MV_SUBPEL_NONE);
     }
 }
+#endif
 
 int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type) {
     return (slice_type == I_SLICE && frm_hdr->allow_screen_content_tools && frm_hdr->allow_intrabc);
 }
 
+#if !NEW_FRAME_CTX
 #if CONFIG_BVP_IMPROVEMENT
 static void write_intrabc_drl_idx(int max_ref_bv_num, FRAME_CONTEXT* ec_ctx, const MbModeInfo* mbmi, AomWriter* w) {
     //assert(!mbmi->skip_mode);
@@ -4948,6 +4990,7 @@ static EbErrorType av1_code_tx_size(PictureControlSet* pcs, int segment_id, FRAM
 
     return return_error;
 }
+#endif
 
 void set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, TileInfo* tile, int mi_row, int bh, int mi_col, int bw,
                     uint32_t mi_stride, int mi_rows, int mi_cols) {
@@ -5014,6 +5057,7 @@ static INLINE int svt_aom_get_segment_id(Av1Common* cm, const uint8_t* segment_i
     return segment_id;
 }
 
+#if !NEW_FRAME_CTX
 static void code_tx_size(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_org_y, EcBlkStruct* blk_ptr,
                          const BlockSize bsize, NeighborArrayUnit* txfm_context_array, FRAME_CONTEXT* ec_ctx,
                          AomWriter* w, uint8_t skip) {
@@ -5049,6 +5093,7 @@ static void code_tx_size(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t bl
                      bsize,
                      skip);
 }
+#endif
 
 int svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                        int* cdf_index) {
@@ -5140,6 +5185,7 @@ void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, ui
     }
 }
 
+#if !NEW_FRAME_CTX
 void write_segment_id(PictureControlSet* pcs, FRAME_CONTEXT* frame_context, AomWriter* ecWriter, BlockSize bsize,
                       uint32_t blk_org_x, uint32_t blk_org_y, EcBlkStruct* blk_ptr, bool skip_coeff) {
     SegmentationParams* segmentation_params = &pcs->ppcs->frm_hdr.segmentation_params;
@@ -5199,6 +5245,7 @@ static void write_inter_segment_id(PictureControlSet* pcs, FRAME_CONTEXT* frame_
         }
     }
 }
+#endif
 
 int svt_aom_is_interintra_allowed(const MbModeInfo* mbmi) {
     return svt_aom_is_interintra_allowed_bsize(mbmi->bsize) &&
@@ -5211,27 +5258,51 @@ int svt_aom_is_interintra_wedge_used(BlockSize bsize);
 static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* ec_ctx, EntropyCoder* ec,
                                  SuperBlock* sb_ptr, EcBlkStruct* blk_ptr, uint16_t tile_idx,
                                  EbPictureBufferDesc* coeff_ptr, const int mi_row, const int mi_col) {
-    EbErrorType         return_error  = EB_ErrorNone;
-    FRAME_CONTEXT*      frame_context = ec->fc;
-    AomWriter*          ec_writer     = &ec->ec_writer;
-    SequenceControlSet* scs           = pcs->scs;
-    FrameHeader*        frm_hdr       = &pcs->ppcs->frm_hdr;
+    EbErrorType    return_error  = EB_ErrorNone;
+    FRAME_CONTEXT* frame_context = ec->fc;
+#if NEW_FRAME_CTX
+    UNUSED(coeff_ptr);
+    // Temporarily unused - commented out to avoid build warnings
+    //avm_writer*         ec_writer     = &ec->ec_writer;
+    //SequenceControlSet* scs = pcs->scs;
+    //FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
+
+    //NeighborArrayUnit* luma_dc_sign_level_coeff_na = pcs->luma_dc_sign_level_coeff_na[tile_idx];
+    //NeighborArrayUnit* cr_dc_sign_level_coeff_na = pcs->cr_dc_sign_level_coeff_na[tile_idx];
+    //NeighborArrayUnit* cb_dc_sign_level_coeff_na = pcs->cb_dc_sign_level_coeff_na[tile_idx];
+    //NeighborArrayUnit* txfm_context_array = pcs->txfm_context_array[tile_idx];
+#else
+    AomWriter*          ec_writer = &ec->ec_writer;
+    SequenceControlSet* scs       = pcs->scs;
+    FrameHeader*        frm_hdr   = &pcs->ppcs->frm_hdr;
 
     NeighborArrayUnit* luma_dc_sign_level_coeff_na = pcs->luma_dc_sign_level_coeff_na[tile_idx];
     NeighborArrayUnit* cr_dc_sign_level_coeff_na   = pcs->cr_dc_sign_level_coeff_na[tile_idx];
     NeighborArrayUnit* cb_dc_sign_level_coeff_na   = pcs->cb_dc_sign_level_coeff_na[tile_idx];
     NeighborArrayUnit* txfm_context_array          = pcs->txfm_context_array[tile_idx];
-    const uint32_t     blk_org_x                   = mi_col << MI_SIZE_LOG2;
-    const uint32_t     blk_org_y                   = mi_row << MI_SIZE_LOG2;
-    MbModeInfo*        mbmi                        = get_mbmi(pcs, blk_org_x, blk_org_y);
-    const BlockSize    bsize                       = mbmi->bsize;
-    const int          bwidth                      = block_size_wide[bsize];
-    const int          bheight                     = block_size_high[bsize];
-    bool               skip_coeff                  = mbmi->block_mi.skip;
-    const bool         has_uv                      = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
-    ec_ctx->mbmi                                   = mbmi;
+#endif
+    const uint32_t  blk_org_x = mi_col << MI_SIZE_LOG2;
+    const uint32_t  blk_org_y = mi_row << MI_SIZE_LOG2;
+    MbModeInfo*     mbmi      = get_mbmi(pcs, blk_org_x, blk_org_y);
+    const BlockSize bsize     = mbmi->bsize;
+    const int       bwidth    = block_size_wide[bsize];
+    const int       bheight   = block_size_high[bsize];
+#if NEW_FRAME_CTX
+    // Temporarily unused - commented out to avoid build warnings
+    //bool               skip_coeff                  = mbmi->block_mi.skip;
+    //const bool         has_uv                      = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
+#else
+    bool       skip_coeff = mbmi->block_mi.skip;
+    const bool has_uv     = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
+#endif
+    ec_ctx->mbmi = mbmi;
 
+#if NEW_FRAME_CTX
+    // Temporarily unused - commented out to avoid build warnings
+    //const uint8_t skip_mode = mbmi->block_mi.skip_mode;
+#else
     const uint8_t skip_mode = mbmi->block_mi.skip_mode;
+#endif
 
     assert(bsize < SV1_BLOCK_SIZES_ALL);
     int           mi_stride           = pcs->ppcs->av1_cm->mi_stride;
@@ -5267,6 +5338,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
                    mi_stride,
                    pcs->ppcs->av1_cm->mi_rows,
                    pcs->ppcs->av1_cm->mi_cols);
+#if !NEW_FRAME_CTX
     if (pcs->slice_type == I_SLICE) {
         //const int32_t skip = write_skip(cm, xd, mbmi->segment_id, mi, w)
 
@@ -5739,6 +5811,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
             }
         }
     }
+#endif
     svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
     pcs->ppcs->tot_qindex += blk_ptr->qindex * bwidth * bheight;
     pcs->ppcs->valid_qindex_area += bwidth * bheight;
@@ -5766,9 +5839,20 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
     if (mi_row >= pcs->ppcs->av1_cm->mi_rows || mi_col >= pcs->ppcs->av1_cm->mi_cols) {
         return;
     }
-    FRAME_CONTEXT*     frame_context        = ec->fc;
-    AomWriter*         ec_writer            = &ec->ec_writer;
+#if NEW_FRAME_CTX
+    // Temporarily unused - commented out to avoid build warnings
+    //FRAME_CONTEXT*     frame_context        = ec->fc;
+    //avm_writer*        ec_writer            = &ec->ec_writer;
+    //NeighborArrayUnit* partition_context_na = pcs->partition_context_na[tile_idx];
+#else
+    FRAME_CONTEXT* frame_context = ec->fc;
+#if NEW_FRAME_CTX
+    avm_writer* ec_writer = &ec->ec_writer;
+#else
+    AomWriter* ec_writer = &ec->ec_writer;
+#endif
     NeighborArrayUnit* partition_context_na = pcs->partition_context_na[tile_idx];
+#endif
 
     const BlockSize bsize = ptree->bsize;
     assert(bsize < SV1_BLOCK_SIZES_ALL);
@@ -5777,6 +5861,7 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
     const PartitionType partition    = ptree->partition;
     Av1Common*          cm           = pcs->ppcs->av1_cm;
 
+#if !NEW_FRAME_CTX
     if (bsize >= SV1_BLOCK_8X8) {
         for (int32_t plane = 0; plane < 3; ++plane) {
             int32_t rcol0, rcol1, rrow0, rrow1, tile_tl_idx;
@@ -5811,6 +5896,7 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
                              mi_row << MI_SIZE_LOG2,
                              partition_context_na);
     }
+#endif
 
     assert(IMPLIES(bsize == SV1_BLOCK_4X4, partition == SV1_PARTITION_NONE));
     assert(IMPLIES(partition != SV1_PARTITION_SPLIT, (mi_row + hbs < cm->mi_rows) || (mi_col + hbs < cm->mi_cols)));

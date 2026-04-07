@@ -1989,14 +1989,14 @@ Input   : encoder mode and tune
 Output  : Multi-Processes signal(s)
 ******************************************************/
 void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    FrameHeader*            frm_hdr           = &pcs->frm_hdr;
-    EncMode                 enc_mode          = pcs->enc_mode;
-    const uint8_t           is_islice         = pcs->slice_type == I_SLICE;
-    const uint8_t           is_base           = pcs->temporal_layer_index == 0;
-    const ResolutionRange   input_resolution  = pcs->input_resolution;
-    const uint8_t           fast_decode       = scs->static_config.fast_decode;
-    const uint8_t           sc_class1         = pcs->sc_class1;
-    const uint8_t           is_not_last_layer = !pcs->is_highest_layer;
+    FrameHeader*          frm_hdr           = &pcs->frm_hdr;
+    EncMode               enc_mode          = pcs->enc_mode;
+    const uint8_t         is_islice         = pcs->slice_type == I_SLICE;
+    const uint8_t         is_base           = pcs->temporal_layer_index == 0;
+    const ResolutionRange input_resolution  = pcs->input_resolution;
+    const uint8_t         fast_decode       = scs->static_config.fast_decode;
+    const uint8_t         sc_class1         = pcs->sc_class1;
+    const uint8_t         is_not_last_layer = !pcs->is_highest_layer;
 
     // Set GM ctrls assuming super-res is off for gm-pp need
     svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, true));

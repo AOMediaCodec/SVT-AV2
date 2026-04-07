@@ -13,7 +13,7 @@
 #ifndef AVM_AVM_DSP_ENTENC_H_
 #define AVM_AVM_DSP_ENTENC_H_
 #include <stddef.h>
-#include "avm_dsp/entcode.h"
+#include "entcode.h"
 
 #ifdef __cplusplus
 extern "C" {

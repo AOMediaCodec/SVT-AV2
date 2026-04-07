@@ -147,7 +147,8 @@ static INLINE void av1_get_convolve_filter_params(uint32_t interp_filters, Inter
 };
 
 /* Mapping of interintra to intra mode for use in the intra component */
-static const PredictionMode interintra_to_intra_mode[INTERINTRA_MODES] = {SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_SMOOTH_PRED};
+static const PredictionMode interintra_to_intra_mode[INTERINTRA_MODES] = {
+    SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_SMOOTH_PRED};
 
 void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra, int wedge_index, int wedge_sign,
                                 BlockSize bsize, BlockSize plane_bsize, uint8_t* comppred, int compstride,
@@ -305,13 +306,10 @@ static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize
 }
 
 static INLINE int is_any_masked_compound_used(BlockSize bsize) {
-    CompoundType comp_type;
-    int          i;
     if (!is_comp_ref_allowed(bsize)) {
         return 0;
     }
-    for (i = 0; i < COMPOUND_TYPES; i++) {
-        comp_type = (CompoundType)i;
+    for (CompoundType comp_type = COMPOUND_AVERAGE; comp_type < COMPOUND_TYPES; comp_type++) {
         if (svt_aom_is_masked_compound_type(comp_type) && is_interinter_compound_used(comp_type, bsize)) {
             return 1;
         }

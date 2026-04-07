@@ -35,7 +35,7 @@ typedef void (*aom_highbd_convolve_fn_t)(const uint16_t* src, int32_t src_stride
                                          const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                          const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd);
 
-struct AV1Common;
+struct Av1Common;
 struct scale_factors;
 
 static INLINE ConvolveParams get_conv_params_no_round(int32_t ref, int32_t do_average, int32_t plane, ConvBufType* dst,

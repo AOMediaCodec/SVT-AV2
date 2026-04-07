@@ -20,15 +20,20 @@
 #include "enc_inter_prediction.h"
 #include "full_loop.h"
 #include "entropy_coding.h"
+#if NEW_FRAME_CTX
+#include "avm_compat/av2/common/entropymode.h"
+#endif
 
 #include <assert.h>
 
 #define MV_COST_WEIGHT 108
+#if !NEW_FRAME_CTX
 int svt_aom_get_reference_mode_context_new(const MacroBlockD* xd);
 int svt_av2_get_pred_context_uni_comp_ref_p(const MacroBlockD* xd);
 int svt_av2_get_pred_context_uni_comp_ref_p1(const MacroBlockD* xd);
 int svt_av2_get_pred_context_uni_comp_ref_p2(const MacroBlockD* xd);
 int svt_aom_get_comp_reference_type_context_new(const MacroBlockD* xd);
+#endif
 
 int  svt_aom_get_palette_bsize_ctx(BlockSize bsize);
 int  svt_aom_get_palette_mode_ctx(const MacroBlockD* xd);
@@ -44,7 +49,11 @@ void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD*
 int  svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize);
 int  svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type);
 
+#if NEW_FRAME_CTX
+MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv) {
+#else
 MvJointType svt_av2_get_mv_joint(const Mv* mv) {
+#endif
     if (mv->y == 0) {
         return mv->x == 0 ? MV_JOINT_ZERO : MV_JOINT_HNZVZ;
     } else {
@@ -73,14 +82,20 @@ int32_t svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost,
     // is outside this range, the diff will index beyond the cost array, causing a seg fault.
     // Both the MVs and the MV diffs should be within the allowable range for accessing the MV cost
     // infrastructure.
-    const int16_t x         = MIN(MAX(mv->x - ref->x, MV_LOW), MV_UPP);
-    const int16_t y         = MIN(MAX(mv->y - ref->y, MV_LOW), MV_UPP);
-    Mv            temp_diff = {{x, y}};
+#if NEW_FRAME_CTX
+    const int32_t x = MIN(MAX(mv->x - ref->x, MV_LOW), MV_UPP);
+    const int32_t y = MIN(MAX(mv->y - ref->y, MV_LOW), MV_UPP);
+#else
+    const int16_t x = MIN(MAX(mv->x - ref->x, MV_LOW), MV_UPP);
+    const int16_t y = MIN(MAX(mv->y - ref->y, MV_LOW), MV_UPP);
+#endif
+    Mv temp_diff = {{x, y}};
 
     return ROUND_POWER_OF_TWO(mv_cost(&temp_diff, mvjcost, mvcost) * weight, 7);
 }
 
 /////////////////////////////COEFFICIENT CALCULATION //////////////////////////////////////////////
+#if !NEW_FRAME_CTX
 static INLINE int32_t get_golomb_cost(int32_t abs_qc) {
     if (abs_qc >= 1 + NUM_BASE_LEVELS + COEFF_BASE_RANGE) {
         const int32_t r      = abs_qc - COEFF_BASE_RANGE - NUM_BASE_LEVELS;
@@ -89,6 +104,7 @@ static INLINE int32_t get_golomb_cost(int32_t abs_qc) {
     }
     return 0;
 }
+#endif
 
 void svt_av2_txb_init_levels_c(const TranLow* const coeff, const int32_t width, const int32_t height,
                                uint8_t* const levels) {
@@ -108,10 +124,22 @@ void svt_av2_txb_init_levels_c(const TranLow* const coeff, const int32_t width, 
     }
 }
 
+#if !NEW_FRAME_CTX
 static int32_t av1_transform_type_rate_estimation(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* fc,
                                                   ModeDecisionCandidateBuffer* cand_bf, bool is_inter,
                                                   TxSize transform_size, TxType transform_type,
                                                   bool reduced_tx_set_used) {
+#if NEW_FRAME_CTX
+    // TODO: Update tx type rate
+    UNUSED(ctx);
+    UNUSED(allow_update_cdf);
+    UNUSED(fc);
+    UNUSED(cand_bf);
+    UNUSED(is_inter);
+    UNUSED(transform_size);
+    UNUSED(transform_type);
+    UNUSED(reduced_tx_set_used);
+#else
     // const MbModeInfo *mbmi = &xd->mi[0]->mbmi;
     // const int32_t is_inter = is_inter_block(mbmi);
 
@@ -153,6 +181,7 @@ static int32_t av1_transform_type_rate_estimation(ModeDecisionContext* ctx, uint
             }
         }
     }
+#endif
     return 0;
 }
 
@@ -199,6 +228,7 @@ static void update_eob_context(int eob, TxSize tx_size, TxClass tx_class, PlaneT
         update_cdf(ec_ctx->eob_extra_cdf[txs_ctx][plane][eob_ctx], bit, 2);
     }
 }
+#endif
 
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class) {
@@ -222,6 +252,16 @@ int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCos
 
 static INLINE int32_t av1_cost_skip_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                         TxSize transform_size, PlaneType plane_type, int16_t txb_skip_ctx) {
+#if NEW_FRAME_CTX
+    // TODO: Update cost
+    UNUSED(ctx);
+    UNUSED(allow_update_cdf);
+    UNUSED(ec_ctx);
+    UNUSED(transform_size);
+    UNUSED(plane_type);
+    UNUSED(txb_skip_ctx);
+    return 0;
+#else
     const TxSize txs_ctx = (TxSize)((txsize_sqr_map[transform_size] + txsize_sqr_up_map[transform_size] + 1) >> 1);
     assert(txs_ctx < SV1_TX_SIZES);
     const LvMapCoeffCost* const coeff_costs = &ctx->md_rate_est_ctx->coeff_fac_bits[txs_ctx][plane_type];
@@ -229,8 +269,10 @@ static INLINE int32_t av1_cost_skip_txb(ModeDecisionContext* ctx, uint8_t allow_
         update_cdf(ec_ctx->txb_skip_cdf[txs_ctx][txb_skip_ctx], 1, 2);
     }
     return coeff_costs->txb_skip_cost[txb_skip_ctx][1];
+#endif
 }
 
+#if !NEW_FRAME_CTX
 static INLINE int32_t av1_cost_coeffs_txb_loop_cost_one_eob(const TranLow* const qcoeff, int8_t* const coeff_contexts,
                                                             const LvMapCoeffCost* coeff_costs, int16_t dc_sign_ctx) {
     const TranLow v         = qcoeff[0];
@@ -360,6 +402,7 @@ static INLINE int32_t av1_cost_coeffs_txb_loop_cost_eob(ModeDecisionContext* md_
 
     return cost;
 }
+#endif
 
 // Note: don't call this function when eob is 0.
 uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
@@ -368,6 +411,22 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
                                  int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag)
 
 {
+#if NEW_FRAME_CTX
+    // TODO: Update coeff costs after adding new quantization/coding
+    UNUSED(ctx);
+    UNUSED(allow_update_cdf);
+    UNUSED(ec_ctx);
+    UNUSED(cand_bf);
+    UNUSED(qcoeff);
+    UNUSED(eob);
+    UNUSED(plane_type);
+    UNUSED(transform_size);
+    UNUSED(transform_type);
+    UNUSED(txb_skip_ctx);
+    UNUSED(dc_sign_ctx);
+    UNUSED(reduced_transform_set_flag);
+    return 0;
+#else
     //Note: there is a different version of this function in AOM that seems to be efficient as its name is:
     //warehouse_efficients_txb
 
@@ -494,10 +553,19 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
     cost += av1_cost_coeffs_txb_loop_cost_eob(
         ctx, eob, scan, qcoeff, coeff_contexts, coeff_costs, dc_sign_ctx, levels, bwl, transform_type);
     return cost;
+#endif
 }
 
 uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, bool use_accurate_cfl) {
+#if NEW_FRAME_CTX
+    // TODO: Update chroma fast rate
+    UNUSED(pcs);
+    UNUSED(ctx);
+    UNUSED(cand_bf);
+    UNUSED(use_accurate_cfl);
+    return 0;
+#else
     const BlockGeom* const blk_geom = ctx->blk_geom;
     ModeDecisionCandidate* cand     = cand_bf->cand;
     assert(ctx->has_uv);
@@ -544,10 +612,20 @@ uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionCont
     }
 
     return chroma_rate;
+#endif
 }
 
 uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                  uint64_t lambda, uint64_t luma_distortion) {
+#if NEW_FRAME_CTX
+    // redo cost function with AV2 costs
+    UNUSED(pcs);
+    UNUSED(ctx);
+    UNUSED(cand_bf);
+    UNUSED(lambda);
+    UNUSED(luma_distortion);
+    return 0;
+#else
     const BlockGeom*       blk_geom = ctx->blk_geom;
     BlkStruct*             blk_ptr  = ctx->blk_ptr;
     ModeDecisionCandidate* cand     = cand_bf->cand;
@@ -660,11 +738,19 @@ uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
         // Assign fast cost
         return (RDCOST(lambda, rate, luma_distortion));
     }
+#endif
 }
 
 // This function encodes the reference frame
 uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_ptr, uint8_t ref_frame_type,
                                       bool is_compound) {
+#if NEW_FRAME_CTX
+    UNUSED(ctx);
+    UNUSED(blk_ptr);
+    UNUSED(ref_frame_type);
+    UNUSED(is_compound);
+    return 0;
+#else
     uint64_t ref_rate_bits = 0;
 
     MbModeInfo* const mbmi = blk_ptr->av1xd->mi[0];
@@ -798,7 +884,9 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
         }
     }
     return ref_rate_bits;
+#endif
 }
+#if !NEW_FRAME_CTX
 #if CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
                                            int fwd_frame_index, const MacroBlockD* xd);
@@ -906,6 +994,8 @@ int32_t svt_aom_get_switchable_rate(BlockModeInfo* block_mi, const FrameHeader* 
 }
 
 int svt_aom_is_interintra_wedge_used(BlockSize bsize);
+#endif
+#if !NEW_FRAME_CTX
 #if CONFIG_NEW_INTER_MODES
 // See write_drl_idx for a description of how this works.
 // With CONFIG_NEW_INTER_MODES, this computes the bit cost
@@ -939,7 +1029,8 @@ int get_drl_cost(MdRateEstimationContext* r, int max_drl_bits, PredictionMode mo
     return cost;
 }
 #endif
-
+#endif
+#if !NEW_FRAME_CTX
 #if CONFIG_NEW_INTER_MODES
 static uint64_t av1_inter_fast_cost_light(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                           ModeDecisionCandidateBuffer* cand_bf, uint64_t luma_distortion,
@@ -1102,9 +1193,19 @@ static uint64_t av1_inter_fast_cost_light(ModeDecisionContext* ctx, BlkStruct* b
     }
     return (RDCOST(lambda, luma_rate, luma_distortion));
 }
+#endif
 
 uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                  uint64_t lambda, uint64_t luma_distortion) {
+#if NEW_FRAME_CTX
+    // redo cost function with AV2 costs
+    UNUSED(pcs);
+    UNUSED(ctx);
+    UNUSED(cand_bf);
+    UNUSED(lambda);
+    UNUSED(luma_distortion);
+    return 0;
+#else
     const BlockGeom*       blk_geom       = ctx->blk_geom;
     BlkStruct*             blk_ptr        = ctx->blk_ptr;
     ModeDecisionCandidate* cand           = cand_bf->cand;
@@ -1162,7 +1263,8 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
                 int16_t ref_mv_ctx = (mode_context >> REFMV_OFFSET) & REFMV_CTX_MASK;
                 /*aom_write_symbol(ec_writer, mode != SV1_NEARESTMV,
                  * frame_context->refmv_cdf[refmv_ctx], 2);*/
-                inter_mode_bits_num += ctx->md_rate_est_ctx->ref_mv_mode_fac_bits[ref_mv_ctx][inter_mode != SV1_NEARESTMV];
+                inter_mode_bits_num +=
+                    ctx->md_rate_est_ctx->ref_mv_mode_fac_bits[ref_mv_ctx][inter_mode != SV1_NEARESTMV];
             }
         }
 #endif
@@ -1300,7 +1402,8 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
         case SV1_SIMPLE_TRANSLATION:
             break;
         case SV1_OBMC_CAUSAL:
-            inter_mode_bits_num += ctx->md_rate_est_ctx->motion_mode_fac_bits1[bsize][motion_mode_rd == SV1_OBMC_CAUSAL];
+            inter_mode_bits_num +=
+                ctx->md_rate_est_ctx->motion_mode_fac_bits1[bsize][motion_mode_rd == SV1_OBMC_CAUSAL];
             break;
         default:
             inter_mode_bits_num += ctx->md_rate_est_ctx->motion_mode_fac_bits[bsize][motion_mode_rd];
@@ -1333,6 +1436,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
         }
     }
     return (RDCOST(lambda, luma_rate, luma_distortion));
+#endif
 }
 
 /*
@@ -1340,6 +1444,17 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
 EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                                       uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
                                                       uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize) {
+#if NEW_FRAME_CTX
+    // LPD0 will be removed
+    UNUSED(ctx);
+    UNUSED(cand_bf);
+    UNUSED(txb_origin_index);
+    UNUSED(coeff_buffer_sb);
+    UNUSED(y_eob);
+    UNUSED(y_txb_coeff_bits);
+    UNUSED(txsize);
+    *y_txb_coeff_bits = 0;
+#else
     if (y_eob) {
         *y_txb_coeff_bits = svt_av2_cost_coeffs_txb(
             ctx,
@@ -1360,7 +1475,7 @@ EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, 
     } else {
         *y_txb_coeff_bits = av1_cost_skip_txb(ctx, 0, 0, txsize, PLANE_TYPE_Y, 0);
     }
-
+#endif
     return EB_ErrorNone;
 }
 
@@ -1465,6 +1580,11 @@ EbErrorType svt_aom_full_cost_light_pd0(ModeDecisionContext* ctx, ModeDecisionCa
                                         uint64_t* y_distortion, uint64_t lambda, uint64_t* y_coeff_bits) {
     EbErrorType return_error = EB_ErrorNone;
 
+#if NEW_FRAME_CTX
+    UNUSED(ctx);
+    // TODO: Remove LPD0
+    *(cand_bf->full_cost) = RDCOST(lambda, *y_coeff_bits, y_distortion[0]);
+#else
     uint64_t coeff_rate = (*y_coeff_bits + (uint64_t)ctx->md_rate_est_ctx->skip_fac_bits[0][0]);
 
     // Assign full cost
@@ -1473,6 +1593,7 @@ EbErrorType svt_aom_full_cost_light_pd0(ModeDecisionContext* ctx, ModeDecisionCa
     // 4x4 blocks are disallowed
     *(cand_bf->full_cost) = RDCOST(
         lambda, coeff_rate + ctx->md_rate_est_ctx->partition_fac_bits[0][SV1_PARTITION_NONE], y_distortion[0]);
+#endif
     return return_error;
 }
 
@@ -1505,6 +1626,18 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     // Decide if block should be signalled as skip (send no coeffs)
     if (!svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && ctx->blk_skip_decision &&
         cand_bf->block_has_coeff && is_inter_mode(cand_bf->cand->block_mi.mode)) {
+#if NEW_FRAME_CTX
+        const uint64_t non_skip_cost = RDCOST(
+            lambda,
+            (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
+             (uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[skip_coeff_ctx][0]),
+            (y_distortion[DIST_SSD][0] + cb_distortion[DIST_SSD][0] + cr_distortion[DIST_SSD][0]));
+
+        const uint64_t skip_cost = RDCOST(
+            lambda,
+            ((uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[skip_coeff_ctx][1]) + skip_tx_size_bits,
+            (y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] + cr_distortion[DIST_SSD][1]));
+#else
         const uint64_t non_skip_cost = RDCOST(
             lambda,
             (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
@@ -1515,6 +1648,7 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
             lambda,
             ((uint64_t)ctx->md_rate_est_ctx->skip_fac_bits[skip_coeff_ctx][1]) + skip_tx_size_bits,
             (y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] + cr_distortion[DIST_SSD][1]));
+#endif
 
         // Update signals to correspond to skip_mode values (no coeffs, etc.)
         if (skip_cost < non_skip_cost) {
@@ -1541,12 +1675,21 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     }
 
     uint64_t coeff_rate = 0;
+#if NEW_FRAME_CTX
+    if (cand_bf->block_has_coeff) {
+        coeff_rate = (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
+                      (uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[skip_coeff_ctx][0]);
+    } else {
+        coeff_rate = ctx->md_rate_est_ctx->skip_txfm_cost[skip_coeff_ctx][1] + skip_tx_size_bits;
+    }
+#else
     if (cand_bf->block_has_coeff) {
         coeff_rate = (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
                       (uint64_t)ctx->md_rate_est_ctx->skip_fac_bits[skip_coeff_ctx][0]);
     } else {
         coeff_rate = ctx->md_rate_est_ctx->skip_fac_bits[skip_coeff_ctx][1] + skip_tx_size_bits;
     }
+#endif
 
     uint64_t mode_rate            = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
     uint64_t mode_distortion      = y_distortion[DIST_SSD][0] + cb_distortion[DIST_SSD][0] + cr_distortion[DIST_SSD][0];
@@ -1560,7 +1703,11 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         const uint8_t skip_mode_ctx = ctx->skip_mode_ctx;
 
         // Skip mode cost
-        const uint64_t skip_mode_rate       = ctx->md_rate_est_ctx->skip_mode_fac_bits[skip_mode_ctx][1];
+#if NEW_FRAME_CTX
+        const uint64_t skip_mode_rate = ctx->md_rate_est_ctx->skip_mode_cost[skip_mode_ctx][1];
+#else
+        const uint64_t skip_mode_rate = ctx->md_rate_est_ctx->skip_mode_fac_bits[skip_mode_ctx][1];
+#endif
         const uint64_t skip_mode_distortion = y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] +
             cr_distortion[DIST_SSD][1];
         const uint64_t skip_mode_ssim_distortion = update_full_cost_ssim
@@ -1677,6 +1824,7 @@ static INLINE void txfm_partition_update(TXFM_CONTEXT* above_ctx, TXFM_CONTEXT* 
     }
 }
 
+#if !NEW_FRAME_CTX
 static INLINE TxSize get_sqr_tx_size(int tx_dim) {
     switch (tx_dim) {
     case 128:
@@ -1719,6 +1867,7 @@ static INLINE int txfm_partition_context(TXFM_CONTEXT* above_ctx, TXFM_CONTEXT* 
     assert(category != TXFM_PARTITION_CONTEXTS);
     return category * 3 + above + left;
 }
+#endif
 
 static uint64_t cost_tx_size_vartx(MacroBlockD* xd, const MbModeInfo* mbmi, TxSize tx_size, int depth, int blk_row,
                                    int blk_col, MdRateEstimationContext* md_rate_est_ctx, FRAME_CONTEXT* ec_ctx,
@@ -1737,16 +1886,21 @@ static uint64_t cost_tx_size_vartx(MacroBlockD* xd, const MbModeInfo* mbmi, TxSi
         return bits;
     }
 
+#if !NEW_FRAME_CTX // TODO: Update tx ctx; TXS is redone in AV2
     const int ctx = txfm_partition_context(
         xd->above_txfm_context + blk_col, xd->left_txfm_context + blk_row, mbmi->bsize, tx_size);
+#endif
     const int write_txfm_partition = (tx_size == tx_depth_to_tx_size[mbmi->block_mi.tx_depth][mbmi->bsize]);
     if (write_txfm_partition) {
+#if NEW_FRAME_CTX
+        // TODO: Update TX size cost; TXS signaling is significantly different in AV2
+#else
         bits += md_rate_est_ctx->txfm_partition_fac_bits[ctx][0];
 
         if (allow_update_cdf) {
             update_cdf(ec_ctx->txfm_partition_cdf[ctx], 0, 2);
         }
-
+#endif
         txfm_partition_update(xd->above_txfm_context + blk_col, xd->left_txfm_context + blk_row, tx_size, tx_size);
 
     } else {
@@ -1755,11 +1909,15 @@ static uint64_t cost_tx_size_vartx(MacroBlockD* xd, const MbModeInfo* mbmi, TxSi
         const int    bsw     = eb_tx_size_wide_unit[sub_txs];
         const int    bsh     = eb_tx_size_high_unit[sub_txs];
 
+#if NEW_FRAME_CTX
+        // TODO: Update TX size cost; TXS signaling is significantly different in AV2
+#else
         bits += md_rate_est_ctx->txfm_partition_fac_bits[ctx][1];
 
         if (allow_update_cdf) {
             update_cdf(ec_ctx->txfm_partition_cdf[ctx], 1, 2);
         }
+#endif
 
         if (sub_txs == SV1_TX_4X4) {
             txfm_partition_update(xd->above_txfm_context + blk_col, xd->left_txfm_context + blk_row, sub_txs, tx_size);
@@ -1800,6 +1958,7 @@ static INLINE void set_txfm_ctxs(TxSize tx_size, int n8_w, int n8_h, int skip, c
     set_txfm_ctx(xd->left_txfm_context, bh, n8_h);
 }
 
+#if !NEW_FRAME_CTX
 static INLINE int tx_size_to_depth(TxSize tx_size, BlockSize bsize) {
     TxSize ctx_size = blocksize_to_txsize[bsize];
     int    depth    = 0;
@@ -1850,9 +2009,19 @@ static INLINE int get_tx_size_context(const MacroBlockD* xd) {
         return 0;
     }
 }
+#endif
 
 static uint64_t cost_selected_tx_size(const MacroBlockD* xd, MdRateEstimationContext* md_rate_est_ctx, TxSize tx_size,
                                       FRAME_CONTEXT* ec_ctx, uint8_t allow_update_cdf) {
+#if NEW_FRAME_CTX
+    // TODO: Update TX size cost; TXS signaling is significantly different in AV2
+    UNUSED(xd);
+    UNUSED(md_rate_est_ctx);
+    UNUSED(tx_size);
+    UNUSED(ec_ctx);
+    UNUSED(allow_update_cdf);
+    return 0;
+#else
     const MbModeInfo* const mbmi  = xd->mi[0];
     const BlockSize         bsize = mbmi->bsize;
     uint64_t                bits  = 0;
@@ -1874,6 +2043,7 @@ static uint64_t cost_selected_tx_size(const MacroBlockD* xd, MdRateEstimationCon
     }
 
     return bits;
+#endif
 }
 
 /* Get the TXS rate and update the txfm context.  If allow_update_cdf is true, the TX size CDFs will
@@ -1958,6 +2128,18 @@ uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, 
 int64_t svt_aom_partition_rate_cost(PictureParentControlSet* ppcs, const BlockSize bsize, const int mi_row,
                                     const int mi_col, MdRateEstimationContext* md_rate_est_ctx, PartitionType p,
                                     const PartitionContextType left_ctx, const PartitionContextType above_ctx) {
+#if NEW_FRAME_CTX
+    // TODO: Update partition cost
+    UNUSED(ppcs);
+    UNUSED(bsize);
+    UNUSED(mi_row);
+    UNUSED(mi_col);
+    UNUSED(md_rate_est_ctx);
+    UNUSED(p);
+    UNUSED(left_ctx);
+    UNUSED(above_ctx);
+    return 0;
+#else
     assert(mi_size_wide_log2[bsize] == mi_size_high_log2[bsize]);
     assert(bsize < SV1_BLOCK_SIZES_ALL);
 
@@ -2002,4 +2184,5 @@ int64_t svt_aom_partition_rate_cost(PictureParentControlSet* ppcs, const BlockSi
     }
 
     return split_rate;
+#endif
 }

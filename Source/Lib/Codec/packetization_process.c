@@ -500,7 +500,9 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         if (ppcs->superres_total_recode_loop > 0 && ppcs->superres_recode_loop < ppcs->superres_total_recode_loop) {
             // Reset the Bitstream before writing to it
             svt_aom_bitstream_reset(pcs->bitstream_ptr);
+#if !NEW_FRAME_CTX //Never get here b/c superres is removed from AV2
             svt_aom_write_frame_header_av1(pcs->bitstream_ptr, scs, pcs, 0);
+#endif
             int64_t bits = (int64_t)svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) << 3;
             int64_t rate = bits << 5; // To match scale.
             svt_aom_bitstream_reset(pcs->bitstream_ptr);
@@ -770,7 +772,11 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                 // multi-threading.
                 pcs->ppcs->ref_pic_wrapper) {
                 for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
+#if NEW_FRAME_CTX
+                    av2_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
+#else
                     svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
+#endif
                     ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->frame_context =
                         (*pcs->ec_info[tile_idx]->ec->fc);
                 }

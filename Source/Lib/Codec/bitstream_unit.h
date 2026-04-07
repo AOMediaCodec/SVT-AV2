@@ -14,6 +14,9 @@
 
 #include "object.h"
 #include <stdint.h>
+#if NEW_FRAME_CTX
+#include "avm_compat/avm_dsp/bitwriter.h"
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -47,6 +50,9 @@ EbErrorType svt_aom_output_bitstream_reset(OutputBitstreamUnit* bitstream_ptr);
 /********************************************************************************************************************************/
 #include "cabac_context_model.h"
 #include "avm_compat/avm_ports/bitops.h"
+#if NEW_FRAME_CTX
+EbErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstream_ptr, uint32_t sz);
+#else
 /********************************************************************************************************************************/
 // bitops.h
 // These versions of get_msb() are only valid when n != 0 because all
@@ -379,6 +385,7 @@ static INLINE void aom_write_symbol(AomWriter* w, int symb, AomCdfProb* cdf, int
         update_cdf(cdf, symb, nsymbs);
     }
 }
+#endif
 
 /********************************************************************************************************************************/
 /********************************************************************************************************************************/
