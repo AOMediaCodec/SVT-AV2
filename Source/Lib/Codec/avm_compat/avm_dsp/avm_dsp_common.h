@@ -101,6 +101,15 @@ static INLINE unsigned int negative_to_zero(int value) {
     return value & ~(value >> (sizeof(value) * 8 - 1));
 }
 
+/* avm_memset16: fill `length` uint16_t elements at `dest` with value `val`.
+ * Mirrors AVM's avm_mem/avm_mem.h declaration; defined here so the
+ * intra-prediction compat layer has no dependency on avm_mem. */
+static INLINE void *avm_memset16(void *dest, int val, size_t length) {
+    uint16_t *p = (uint16_t *)dest;
+    for (size_t i = 0; i < length; i++) p[i] = (uint16_t)val;
+    return dest;
+}
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

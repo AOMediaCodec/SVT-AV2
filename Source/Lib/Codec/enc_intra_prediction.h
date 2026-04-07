@@ -62,6 +62,13 @@ void svt_av2_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
                                  Part shape, uint32_t dst_offset_x, uint32_t dst_offset_y, SeqHeader* seq_header_ptr,
                                  EbBitDepth bit_depth);
 void svt_aom_precompute_intra_pred_for_inter_intra(PictureControlSet* pcs, struct ModeDecisionContext* ctx);
+
+/*! AVM-compat DC intra prediction: see recon_intra.h for full documentation. */
+void svt2_build_av2_intra_prediction_dc( AV2_COMMON    *cm,MacroBlockD *av1xd, uint16_t *pred_buf,
+                                        int pred_stride, int plane,
+                                        int blk_col, int blk_row,
+                                        TxSize tx_size, int bd);
+
 #ifdef __cplusplus
 }
 #endif
