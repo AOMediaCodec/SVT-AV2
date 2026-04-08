@@ -28,6 +28,9 @@
 #include "pic_buffer_desc.h"
 #include "gtest/gtest.h"
 #include "random.h"
+#if NEW_FRAME_CTX
+#include "avm_compat/av2/common/av2_common_int.h"
+#endif
 
 #ifdef max
 #undef max
@@ -35,6 +38,7 @@
 #ifdef min
 #undef min
 #endif
+
 /**
  * @brief Unit test for Bitstream writer functions:
  * - aom_write
@@ -89,7 +93,11 @@ class BitstreamWriterTest : public ::testing::Test {
 
             for (int bit_gen_method = 0; bit_gen_method < 3; ++bit_gen_method) {
                 const int buffer_size = 10000;
+#if NEW_FRAME_CTX
+                avm_writer bw;
+#else
                 AomWriter bw;
+#endif
                 OutputBitstreamUnit output_bitstream_ptr;
                 uint8_t bw_buffer[buffer_size];
                 output_bitstream_ptr.buffer_av1 = bw_buffer;
@@ -101,11 +109,19 @@ class BitstreamWriterTest : public ::testing::Test {
                 generate_random_bits(test_bits, total_bits, bit_gen_method);
 
                 // encode the bits
+#if NEW_FRAME_CTX
+                avm_start_encode(&bw, output_bitstream_ptr.buffer_av1);
+                for (int i = 0; i < total_bits; ++i) {
+                    avm_write(&bw, test_bits[i], static_cast<int>(probas[i]));
+                }
+                avm_stop_encode(&bw);
+#else
                 aom_start_encode(&bw, &output_bitstream_ptr);
                 for (int i = 0; i < total_bits; ++i) {
                     aom_write(&bw, test_bits[i], static_cast<int>(probas[i]));
                 }
                 aom_stop_encode(&bw);
+#endif
 
                 // read out the bits and verify
                 aom_reader br;
@@ -206,12 +222,21 @@ TEST(Entropy_BitstreamWriter, write_literal_extreme_int) {
     output_bitstream_ptr.buffer_av1 = stream_buffer;
     output_bitstream_ptr.buffer_begin_av1 = stream_buffer;
     output_bitstream_ptr.size = buffer_size;
+#if NEW_FRAME_CTX
+    avm_writer bw;
+
+    avm_start_encode(&bw, output_bitstream_ptr.buffer_av1);
+    avm_write_literal(&bw, max_int, 32);
+    avm_write_literal(&bw, min_int, 32);
+    avm_stop_encode(&bw);
+#else
     AomWriter bw;
 
     aom_start_encode(&bw, &output_bitstream_ptr);
     aom_write_literal(&bw, max_int, 32);
     aom_write_literal(&bw, min_int, 32);
     aom_stop_encode(&bw);
+#endif
 
     aom_reader br;
     memset(&br, 0, sizeof(br));
@@ -223,7 +248,11 @@ TEST(Entropy_BitstreamWriter, write_literal_extreme_int) {
 }
 
 TEST(Entropy_BitstreamWriter, write_symbol_no_update) {
+#if NEW_FRAME_CTX
+    avm_writer bw;
+#else
     AomWriter bw;
+#endif
     memset(&bw, 0, sizeof(bw));
 
     const int buffer_size = 1024;
@@ -236,19 +265,35 @@ TEST(Entropy_BitstreamWriter, write_symbol_no_update) {
     const int base_qindex = 20;
     FRAME_CONTEXT fc;
     memset(&fc, 0, sizeof(fc));
+#if NEW_FRAME_CTX
+    struct AV2Common cm;
+    cm.fc = &fc;
+    cm.quant_params.base_qindex = base_qindex;
+    av2_default_coef_probs(&cm);
+#else
     svt_av2_default_coef_probs(&fc, base_qindex);
+#endif
 
     // write random bit sequences and expect read out
     // the same random sequences.
     std::bernoulli_distribution rnd(0.5);
     std::mt19937 gen(deterministic_seeds);
 
+#if NEW_FRAME_CTX
+    avm_start_encode(&bw, output_bitstream_ptr.buffer_av1);
+    for (int i = 0; i < 500; ++i) {
+        avm_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0][0], 2);
+        avm_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0][0], 2);
+    }
+    avm_stop_encode(&bw);
+#else
     aom_start_encode(&bw, &output_bitstream_ptr);
     for (int i = 0; i < 500; ++i) {
         aom_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0], 2);
         aom_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0], 2);
     }
     aom_stop_encode(&bw);
+#endif
 
     // expect read out 0, 1 in order
     rnd.reset();
@@ -258,15 +303,26 @@ TEST(Entropy_BitstreamWriter, write_symbol_no_update) {
     memset(&br, 0, sizeof(br));
     aom_reader_init(&br, stream_buffer, bw.pos);
     for (int i = 0; i < 500; ++i) {
+#if NEW_FRAME_CTX
+        ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0][0], 2, nullptr),
+            rnd(gen));
+        ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0][0], 2, nullptr),
+            rnd(gen));
+#else
         ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0], 2, nullptr),
                   rnd(gen));
         ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0], 2, nullptr),
                   rnd(gen));
+#endif
     }
 }
 
 TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
+#if NEW_FRAME_CTX
+    avm_writer bw;
+#else
     AomWriter bw;
+#endif
     memset(&bw, 0, sizeof(bw));
 
     const int buffer_size = 1024;
@@ -282,19 +338,35 @@ TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
     FRAME_CONTEXT fc;
     memset(&fc, 0, sizeof(fc));
 
+#if NEW_FRAME_CTX
+    struct AV2Common cm;
+    cm.fc = &fc;
+    cm.quant_params.base_qindex = base_qindex;
+    av2_default_coef_probs(&cm);
+#else
     svt_av2_default_coef_probs(&fc, base_qindex);
+#endif
 
     // write random bit sequences and expect read out
     // the same random sequences.
     std::bernoulli_distribution rnd(0.5);
     std::mt19937 gen(deterministic_seeds);
 
+#if NEW_FRAME_CTX
+    avm_start_encode(&bw, output_bitstream_ptr.buffer_av1);
+    for (int i = 0; i < 500; ++i) {
+        avm_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0][0], 2);
+        avm_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0][0], 2);
+    }
+    avm_stop_encode(&bw);
+#else
     aom_start_encode(&bw, &output_bitstream_ptr);
     for (int i = 0; i < 500; ++i) {
         aom_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0], 2);
         aom_write_symbol(&bw, rnd(gen), fc.txb_skip_cdf[0][0], 2);
     }
     aom_stop_encode(&bw);
+#endif
 
     // reset random generator
     rnd.reset();
@@ -304,6 +376,15 @@ TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
     memset(&br, 0, sizeof(br));
     aom_reader_init(&br, stream_buffer, bw.pos);
     br.allow_update_cdf = 1;
+#if NEW_FRAME_CTX
+    av2_default_coef_probs(&cm);  // reset cdf
+    for (int i = 0; i < 500; i++) {
+        ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0][0], 2, nullptr),
+            rnd(gen));
+        ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0][0], 2, nullptr),
+            rnd(gen));
+    }
+#else
     svt_av2_default_coef_probs(&fc, base_qindex);  // reset cdf
     for (int i = 0; i < 500; i++) {
         ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0], 2, nullptr),
@@ -311,5 +392,6 @@ TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
         ASSERT_EQ(aom_read_symbol(&br, fc.txb_skip_cdf[0][0], 2, nullptr),
                   rnd(gen));
     }
+#endif
 }
 }  // namespace

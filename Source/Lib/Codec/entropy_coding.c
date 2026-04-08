@@ -31,6 +31,9 @@
 #if NEW_FRAME_CTX
 #include "avm_compat/av2/common/entropymode.h"
 #endif
+#if REMOVE_AV1_EC
+#include "avm_compat/avm_dsp/bitwriter_buffer.h"
+#endif
 
 const uint8_t eob_to_pos_small[33] = {
     0, 1, 2, // 0-2
@@ -1390,6 +1393,7 @@ EbErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) {
     return EB_ErrorNone;
 }
 
+#if !REMOVE_AV1_EC
 //*******************************************************************************************//
 //*******************************************************************************************//
 //*******************************************************************************************//
@@ -1486,7 +1490,7 @@ void NOINLINE svt_aom_wb_write_uvlc(AomWriteBitBuffer* wb, uint32_t v) {
 #endif // AVM_EC
 
 //*******************************************************************************************//
-
+#endif
 #if !NEW_FRAME_CTX
 #if CONFIG_NEW_INTER_MODES
 int16_t inter_single_mode_ctx(int16_t mode_ctx) {
@@ -2844,6 +2848,7 @@ static void write_frame_size(PictureParentControlSet* pcs, int32_t frame_size_ov
 }
 #endif
 
+#if !REMOVE_AV1_EC
 static void write_profile(BitstreamProfile profile, AomWriteBitBuffer* wb) {
     assert(profile >= PROFILE_0 && profile < MAX_PROFILES);
     svt_aom_wb_write_literal(wb, profile, PROFILE_BITS);
@@ -3048,6 +3053,7 @@ static void write_sequence_header_avm(SequenceControlSet* scs, struct AomWriteBi
     }
 #endif
 }
+#endif
 #endif
 
 #if !NEW_FRAME_CTX
@@ -3887,6 +3893,71 @@ static void write_uncompressed_header_obu(SequenceControlSet* scs /*Av1Comp *cpi
 }
 #endif
 
+#if REMOVE_AV1_EC
+static uint32_t write_obu_header(ObuType obu_type, int32_t obuExtension, uint8_t* const dst) {
+    struct avm_write_bit_buffer wb = { dst, 0 };
+    uint32_t          size = 0;
+
+    avm_wb_write_literal(&wb, 0, 1); // forbidden bit.
+    avm_wb_write_literal(&wb, (int32_t)obu_type, 4);
+    avm_wb_write_literal(&wb, obuExtension ? 1 : 0, 1);
+    avm_wb_write_literal(&wb, 1, 1); // obu_has_payload_length_field
+    avm_wb_write_literal(&wb, 0, 1); // reserved
+
+    if (obuExtension) {
+        avm_wb_write_literal(&wb, obuExtension & 0xFF, 8);
+    }
+    size = avm_wb_bytes_written(&wb);
+    return size;
+}
+
+static int32_t write_uleb_obu_size(uint32_t obu_header_size, uint32_t obu_payload_size, uint8_t* dest) {
+    const uint32_t obu_size = obu_payload_size;
+    const uint32_t offset = obu_header_size;
+    size_t         coded_obu_size = 0;
+
+    if (avm_uleb_encode(obu_size, sizeof(obu_size), dest + offset, &coded_obu_size) != 0) {
+        return SVT_AOM_CODEC_ERROR;
+    }
+
+    return SVT_AOM_CODEC_OK;
+}
+
+static size_t obu_mem_move(uint32_t obu_header_size, uint32_t obu_payload_size, uint8_t* data) {
+    const size_t   length_field_size = avm_uleb_size_in_bytes(obu_payload_size);
+    const uint32_t move_dst_offset = (uint32_t)length_field_size + obu_header_size;
+    const uint32_t move_src_offset = obu_header_size;
+    const uint32_t move_size = obu_payload_size;
+    memmove(data + move_dst_offset, data + move_src_offset, move_size);
+    return length_field_size;
+}
+
+static void add_trailing_bits(struct avm_write_bit_buffer* wb) {
+    if (avm_wb_is_byte_aligned(wb)) {
+        avm_wb_write_literal(wb, 0x80, 8);
+    }
+    else {
+        // assumes that the other bits are already 0s
+        avm_wb_write_bit(wb, 1);
+    }
+}
+
+// writes the type and payload of the provided metadata to the address dst as a metadata OBU
+static uint32_t write_obu_metadata(SvtMetadataT* metadata, uint8_t* const dst) {
+    if (!metadata || !metadata->payload) {
+        return 0;
+    }
+    struct avm_write_bit_buffer wb = { dst, 0 };
+    uint32_t          size = 0;
+    avm_wb_write_literal(&wb, metadata->type, 8);
+    for (size_t i = 0; i < metadata->sz; ++i) {
+        avm_wb_write_literal(&wb, metadata->payload[i], 8);
+    }
+    add_trailing_bits(&wb);
+    size = avm_wb_bytes_written(&wb);
+    return size;
+}
+#else
 static uint32_t write_obu_header(ObuType obu_type, int32_t obuExtension, uint8_t* const dst) {
     AomWriteBitBuffer wb   = {dst, 0};
     uint32_t          size = 0;
@@ -4072,7 +4143,7 @@ static uint32_t write_frame_header_obu(SequenceControlSet* scs, PictureParentCon
     total_size = svt_aom_wb_bytes_written(&wb);
     return total_size;
 }
-
+#endif
 EbErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
                                        const EbAv1MetadataType type) {
     EbErrorType return_error = EB_ErrorNone;
@@ -4108,6 +4179,7 @@ EbErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArra
     return return_error;
 }
 
+#if !REMOVE_AV1_EC
 /**************************************************
 * EncodeFrameHeaderHeader
 **************************************************/
@@ -4222,6 +4294,7 @@ EbErrorType svt_aom_encode_td_av1(uint8_t* output_bitstream_ptr) {
     write_uleb_obu_size(write_obu_header(OBU_TEMPORAL_DELIMITER, 0, output_bitstream_ptr), 0, output_bitstream_ptr);
     return EB_ErrorNone;
 }
+#endif
 
 #if !NEW_FRAME_CTX
 static void av1_write_delta_q_index(FRAME_CONTEXT* frame_context, int32_t delta_qindex, AomWriter* w) {

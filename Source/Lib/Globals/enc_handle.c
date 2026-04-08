@@ -58,6 +58,9 @@
 
 #include "pack_unpack_c.h"
 #include "enc_mode_config.h"
+#if REMOVE_AV1_EC
+#include "avm_bitstream.h"
+#endif
 
 #ifdef ARCH_X86_64
 #include <immintrin.h>
@@ -4647,7 +4650,11 @@ EB_API EbErrorType svt_av2_enc_stream_header(EbComponentType*     svt_enc_compon
     svt_aom_output_bitstream_reset(bitstream.output_bitstream_ptr);
 
     // Code the SPS
+#if REMOVE_AV1_EC
+    svt_avm_encode_sps(&bitstream, scs);
+#else
     svt_aom_encode_sps_av1(&bitstream, scs);
+#endif
 
     output_stream_buffer->n_filled_len = (uint32_t)(bitstream.output_bitstream_ptr->buffer_av1 -
                                                     bitstream.output_bitstream_ptr->buffer_begin_av1);

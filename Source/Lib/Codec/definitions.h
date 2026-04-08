@@ -353,7 +353,9 @@ enum {
 #define MAX_MODE_LF_DELTAS 2
 #define LEVEL_MAJOR_BITS 3
 #define LEVEL_MINOR_BITS 2
+#if !REMOVE_AV1_EC
 #define LEVEL_BITS (LEVEL_MAJOR_BITS + LEVEL_MINOR_BITS)
+#endif
 
 #define LEVEL_MAJOR_MIN 2
 #define LEVEL_MAJOR_MAX ((1 << LEVEL_MAJOR_BITS) - 1 + LEVEL_MAJOR_MIN)
@@ -390,7 +392,9 @@ one more than the minimum. */
 #define TX_PAD_2D ((MAX_TX_SIZE + TX_PAD_HOR) * (MAX_TX_SIZE + TX_PAD_VER) + TX_PAD_END)
 #define DIST_PRECISION_BITS 4
 
+#if !REMOVE_AV1_EC
 #define PROFILE_BITS 3
+#endif
 
 // AV1 Loop Filter
 #define FILTER_BITS 7
@@ -725,11 +729,13 @@ typedef enum SpatialSseLevel {
 
 typedef enum DistortionType { SAD, VAR, SSD, DIST_TYPES } DistortionType;
 
+#if !REMOVE_AV1_EC
 // Profile 0.  8-bit and 10-bit 4:2:0 and 4:0:0 only.
 // Profile 1.  8-bit and 10-bit 4:4:4
 // Profile 2.  8-bit and 10-bit 4:2:2
 //            12 bit  4:0:0, 4:2:2 and 4:4:4
 typedef enum BitstreamProfile { PROFILE_0, PROFILE_1, PROFILE_2, MAX_PROFILES } BitstreamProfile;
+#endif
 
 #if !NEW_FRAME_CTX
 // Note: Some enums use the attribute 'packed' to use smallest possible integer

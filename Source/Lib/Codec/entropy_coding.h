@@ -122,7 +122,7 @@ static INLINE int32_t get_ref_frame_map_idx(const PictureParentControlSet* pcs, 
 static INLINE TxSize get_txsize_entropy_ctx(TxSize txsize) {
     return (TxSize)((txsize_sqr_map[txsize] + txsize_sqr_up_map[txsize] + 1) >> 1);
 }
-
+#if !REMOVE_AV1_EC
 //*******************************************************************************************//
 // bitwriter_buffer.h
 typedef struct AomWriteBitBuffer {
@@ -144,7 +144,7 @@ void svt_aom_wb_write_unsigned_literal(AomWriteBitBuffer* wb, uint32_t data, int
 /* Writes value v as UVLC (used for seq_header_id and other AVM SPS fields) */
 void svt_aom_wb_write_uvlc(AomWriteBitBuffer* wb, uint32_t v);
 #endif // AVM_EC
-
+#endif
 //*******************************************************************************************//
 // blockd.h
 // blockd.h
@@ -216,10 +216,12 @@ int32_t svt_av2_get_pred_context_single_ref_p6(const MacroBlockD* xd);
  */
 EbErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
                                        const EbAv1MetadataType type);
+#if !REMOVE_AV1_EC
 EbErrorType svt_aom_write_frame_header_av1(Bitstream* bitstream_ptr, SequenceControlSet* scs, PictureControlSet* pcs,
                                            uint8_t show_existing);
 EbErrorType svt_aom_encode_td_av1(uint8_t* bitstream_ptr);
 EbErrorType svt_aom_encode_sps_av1(Bitstream* bitstream_ptr, SequenceControlSet* scs);
+#endif
 
 //*******************************************************************************************//
 MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t num_proj_ref,

@@ -75,11 +75,19 @@ static void avm_mem_put_varsize(uint8_t* const dst, const int sz, const int val)
  * Returns 1 (base layer, no extension byte needed).
  */
 static uint32_t write_obu_header_avm(ObuType obu_type, int temporal_id, uint8_t* const dst) {
+#if REMOVE_AV1_EC
+    struct avm_write_bit_buffer wb = { dst, 0 };
+    avm_wb_write_literal(&wb, 0, 1); /* ext_flag = 0 (base layer) */
+    avm_wb_write_literal(&wb, (int32_t)obu_type, 5); /* 5-bit AVM type field      */
+    avm_wb_write_literal(&wb, temporal_id & 0x3, 2); /* 2-bit temporal layer      */
+    return avm_wb_bytes_written(&wb); /* always 1 for base layer   */
+#else
     AomWriteBitBuffer wb = {dst, 0};
     svt_aom_wb_write_literal(&wb, 0, 1); /* ext_flag = 0 (base layer) */
     svt_aom_wb_write_literal(&wb, (int32_t)obu_type, 5); /* 5-bit AVM type field      */
     svt_aom_wb_write_literal(&wb, temporal_id & 0x3, 2); /* 2-bit temporal layer      */
     return svt_aom_wb_bytes_written(&wb); /* always 1 for base layer   */
+#endif
 }
 
 /*
@@ -205,11 +213,22 @@ static unsigned int av2_get_unsigned_bits_helper(unsigned int n) {
 
 /* ---- profile & level ---- */
 static void write_profile(BITSTREAM_PROFILE profile, struct avm_write_bit_buffer* wb) {
+#if REMOVE_AV1_EC
+    assert(profile >= 0 && profile < MAX_PROFILES &&
+        !(profile >= RESERVED_PROFILES_START && profile < CONFIGURABLE));
+    avm_wb_write_literal(wb, (int)profile, PROFILE_BITS);
+#else
     avm_wb_write_literal(wb, (int)profile, AV2_PROFILE_BITS);
+#endif
 }
 
 static void write_bitstream_level(AV2_LEVEL seq_level_idx, struct avm_write_bit_buffer* wb) {
+#if REMOVE_AV1_EC
+    assert(av2_is_valid_seq_level_idx(seq_level_idx));
+    avm_wb_write_literal(wb, (int)seq_level_idx, LEVEL_BITS);
+#else
     avm_wb_write_literal(wb, (int)seq_level_idx, AV2_LEVEL_BITS);
+#endif
 }
 
 /* ---- chroma format + bitdepth ---- */

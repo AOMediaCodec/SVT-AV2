@@ -81,6 +81,23 @@ static INLINE int aom_read_literal_(aom_reader *r, int bits ACCT_STR_PARAM) {
   return literal;
 }
 
+#if NEW_FRAME_CTX
+static INLINE int aom_read_cdf_(aom_reader* r, const avm_cdf_prob* cdf,
+    int nsymbs ACCT_STR_PARAM) {
+    int symb;
+    assert(cdf != NULL);
+    symb = od_ec_decode_cdf_q15(&r->ec, cdf, nsymbs);
+    return symb;
+}
+
+static INLINE int aom_read_symbol_(aom_reader* r, avm_cdf_prob* cdf,
+    int nsymbs ACCT_STR_PARAM) {
+    int ret;
+    ret = aom_read_cdf(r, cdf, nsymbs, ACCT_STR_NAME);
+    if (r->allow_update_cdf) update_cdf(cdf, ret, nsymbs);
+    return ret;
+}
+#else
 static INLINE int aom_read_cdf_(aom_reader *r, const AomCdfProb *cdf,
                                 int nsymbs ACCT_STR_PARAM) {
   int symb;
@@ -96,6 +113,7 @@ static INLINE int aom_read_symbol_(aom_reader *r, AomCdfProb *cdf,
   if (r->allow_update_cdf) update_cdf(cdf, ret, nsymbs);
   return ret;
 }
+#endif
 
 #ifdef __cplusplus
 }  // extern "C"

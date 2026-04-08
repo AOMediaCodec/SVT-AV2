@@ -53,12 +53,57 @@
 /* -------------------------------------------------------------------------
  * AV2 profile / level / layer constants  (avm-a/av2/common/enums.h)
  * ----------------------------------------------------------------------- */
+#if REMOVE_AV1_EC
+#define PROFILE_BITS 5
+#define LEVEL_BITS 5
+#else
 #define AV2_PROFILE_BITS 5
 #define AV2_LEVEL_BITS 5
+#endif
 
 #define MAX_NUM_TLAYERS 4
 #define MAX_NUM_MLAYERS 8
 
+#if REMOVE_AV1_EC
+ // Refer to Table A.4 in annexA.c
+enum {
+    MAIN_420_10_IP0,
+    MAIN_420_10_IP1,
+    MAIN_420_10_IP2,
+    MAIN_422_10_IP1,
+    MAIN_444_10_IP1,
+    RESERVED_PROFILES_START,
+    CONFIGURABLE = 31,
+    MAX_PROFILES,
+} SENUM1BYTE(BITSTREAM_PROFILE);
+
+enum {
+    SEQ_LEVEL_2_0,
+    SEQ_LEVEL_2_1,
+    SEQ_LEVEL_3_0,
+    SEQ_LEVEL_3_1,
+    SEQ_LEVEL_4_0,
+    SEQ_LEVEL_4_1,
+    SEQ_LEVEL_5_0,
+    SEQ_LEVEL_5_1,
+    SEQ_LEVEL_5_2,
+    SEQ_LEVEL_5_3,
+    SEQ_LEVEL_6_0,
+    SEQ_LEVEL_6_1,
+    SEQ_LEVEL_6_2,
+    SEQ_LEVEL_6_3,
+    SEQ_LEVEL_7_0,
+    SEQ_LEVEL_7_1,
+    SEQ_LEVEL_7_2,
+    SEQ_LEVEL_7_3,
+    SEQ_LEVEL_8_0,
+    SEQ_LEVEL_8_1,
+    SEQ_LEVEL_8_2,
+    SEQ_LEVEL_8_3,
+    SEQ_LEVELS,
+    SEQ_LEVEL_MAX = 31
+} UENUM1BYTE(AV2_LEVEL);
+#else
 typedef enum {
     MAIN_420_10_IP0 = 0,
     MAIN_420_10_IP1,
@@ -95,6 +140,7 @@ typedef enum {
     AV2_SEQ_LEVELS,
     AV2_SEQ_LEVEL_MAX = 31,
 } AV2_LEVEL;
+#endif
 
 /* -------------------------------------------------------------------------
  * DRL / IBC-DRL stack size and bit-depth limits
