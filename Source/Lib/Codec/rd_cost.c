@@ -1627,6 +1627,18 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     if (!svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && ctx->blk_skip_decision &&
         cand_bf->block_has_coeff && is_inter_mode(cand_bf->cand->block_mi.mode)) {
 #if NEW_FRAME_CTX
+#if AVM_COST_EST
+        const uint64_t non_skip_cost = RDCOST(
+            lambda,
+            (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
+             (uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][0]),
+            (y_distortion[DIST_SSD][0] + cb_distortion[DIST_SSD][0] + cr_distortion[DIST_SSD][0]));
+
+        const uint64_t skip_cost = RDCOST(
+            lambda,
+            ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][1]) + skip_tx_size_bits,
+            (y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] + cr_distortion[DIST_SSD][1]));
+#else
         const uint64_t non_skip_cost = RDCOST(
             lambda,
             (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
@@ -1637,6 +1649,7 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
             lambda,
             ((uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[skip_coeff_ctx][1]) + skip_tx_size_bits,
             (y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] + cr_distortion[DIST_SSD][1]));
+#endif
 #else
         const uint64_t non_skip_cost = RDCOST(
             lambda,
@@ -1676,12 +1689,21 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
 
     uint64_t coeff_rate = 0;
 #if NEW_FRAME_CTX
+#if AVM_COST_EST
+    if (cand_bf->block_has_coeff) {
+        coeff_rate = (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
+                      (uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][0]);
+    } else {
+        coeff_rate = ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][1] + skip_tx_size_bits;
+    }
+#else
     if (cand_bf->block_has_coeff) {
         coeff_rate = (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
                       (uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[skip_coeff_ctx][0]);
     } else {
         coeff_rate = ctx->md_rate_est_ctx->skip_txfm_cost[skip_coeff_ctx][1] + skip_tx_size_bits;
     }
+#endif
 #else
     if (cand_bf->block_has_coeff) {
         coeff_rate = (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
@@ -1704,7 +1726,11 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
 
         // Skip mode cost
 #if NEW_FRAME_CTX
+#if AVM_COST_EST
+        const uint64_t skip_mode_rate = ctx->md_rate_est_ctx->mode_costs.skip_mode_cost[skip_mode_ctx][1];
+#else
         const uint64_t skip_mode_rate = ctx->md_rate_est_ctx->skip_mode_cost[skip_mode_ctx][1];
+#endif
 #else
         const uint64_t skip_mode_rate = ctx->md_rate_est_ctx->skip_mode_fac_bits[skip_mode_ctx][1];
 #endif

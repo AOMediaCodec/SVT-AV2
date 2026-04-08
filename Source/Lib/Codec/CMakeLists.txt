@@ -325,6 +325,8 @@ set(avm_compat_files
         avm_compat/av2/common/gdf.h
         avm_compat/av2/common/odintrin.c
         avm_compat/av2/common/odintrin.h
+        avm_compat/av2/common/cost.c
+        avm_compat/av2/common/cost.h
         avm_compat/av2/common/entropy.c
         avm_compat/av2/common/entropy.h
         avm_compat/av2/common/entropy_inits_coeffs.h
@@ -354,6 +356,10 @@ set(avm_compat_files
         avm_compat/avm_ports/mem.h
         avm_compat/avm_ports/msvc.h
         avm_compat/config/avm_config.h
+        avm_compat/av2/encoder/encodemv.h
+        avm_compat/av2/encoder/encodemv.c
+        avm_compat/av2/encoder/rd.h
+        avm_compat/av2/encoder/rd.c
         )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

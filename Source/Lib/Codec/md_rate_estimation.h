@@ -157,7 +157,11 @@ typedef struct {
  * \attention This does not include the costs for mv and transformed
  * coefficients.
  */
+#if AVM_COST_EST
+typedef struct ModeCosts {
+#else
 typedef struct MdRateEstimationContext {
+#endif
     /*****************************************************************************
         * \name Partition Costs
         ****************************************************************************/
@@ -488,10 +492,14 @@ typedef struct MdRateEstimationContext {
         */
     int dpcm_uv_vert_horz_cost[2];
     /**@}*/
+#if AVM_COST_EST
+} ModeCosts;
+#else
 } MdRateEstimationContext;
 
 // TODO: The old MdRateEstimationContext held all costs for modes + coeffs + MVs
 typedef MdRateEstimationContext ModeCosts;
+#endif
 
 /*! \brief Holds mv costs for encoding and motion search.
  */
@@ -558,6 +566,14 @@ typedef struct {
     int dv_sign_cost[NUM_MV_PRECISIONS][2][2];
 
 } IntraBCMvCosts;
+#if AVM_COST_EST
+typedef struct MdRateEstimationContext {
+    ModeCosts mode_costs;
+    CoeffCosts coeff_costs;
+    MvCosts mv_costs;
+    IntraBCMvCosts dv_costs;
+} MdRateEstimationContext;
+#endif
 #else
 typedef struct LvMapEobCost {
     int32_t eob_cost[2][11];
@@ -664,7 +680,7 @@ typedef struct MdRateEstimationContext {
     bool           initialized;
 } MdRateEstimationContext;
 #endif
-
+#if !AVM_COST_EST
 /***************************************************************************
     * AV1 Probability table
     * // round(-log2(i/256.) * (1 << AV1_PROB_COST_SHIFT)); i = 128~255.
@@ -704,6 +720,7 @@ static const int32_t av1_ext_tx_set_idx_to_type[2][AOMMAX(EXT_TX_SETS_INTRA, EXT
         EXT_TX_SET_DCT_IDTX,
     },
 };
+#endif
 
 #if !NEW_FRAME_CTX
 /***************************************************************************
@@ -711,6 +728,7 @@ static const int32_t av1_ext_tx_set_idx_to_type[2][AOMMAX(EXT_TX_SETS_INTRA, EXT
     ***************************************************************************/
 extern void svt_aom_get_syntax_rate_from_cdf(int32_t* costs, const AomCdfProb* cdf, const int32_t* inv_map);
 #endif
+#if !AVM_COST_EST
 /**************************************************************************
     * Estimate the rate for each syntax elements and for
     * all scenarios based on the frame CDF
@@ -730,6 +748,7 @@ extern void svt_aom_estimate_coefficients_rate(MdRateEstimationContext* md_rate_
     ***************************************************************************/
 void svt_aom_estimate_mv_rate(struct PictureControlSet* pcs, MdRateEstimationContext* md_rate_est_ctx,
                               FRAME_CONTEXT* fc);
+#endif
 
 /*******************************************************************************
  * Updates all the syntax stats/CDF for the current block

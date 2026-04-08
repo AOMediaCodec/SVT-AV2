@@ -68,6 +68,7 @@ void svt_aom_get_syntax_rate_from_cdf(int32_t* costs, const AomCdfProb* cdf, con
 }
 #endif
 
+#if !AVM_COST_EST
 /*************************************************************
  * svt_aom_estimate_syntax_rate()
  * Estimate the rate for each syntax elements and for
@@ -378,6 +379,7 @@ void svt_aom_estimate_syntax_rate(MdRateEstimationContext* md_rate_est_ctx, bool
     }
 #endif
 }
+#endif
 
 #if !NEW_FRAME_CTX
 static const uint8_t log_in_base_2[] = {
@@ -488,6 +490,7 @@ static void svt_av2_build_nmv_cost_table(int32_t* mvjoint, int32_t* mvcost[2], c
 }
 #endif
 
+#if !AVM_COST_EST
 /**************************************************************************
  * svt_aom_estimate_mv_rate()
  * Estimate the rate of motion vectors
@@ -640,6 +643,7 @@ void svt_aom_estimate_coefficients_rate(MdRateEstimationContext* md_rate_est_ctx
     }
 #endif
 }
+#endif
 
 #if !NEW_FRAME_CTX
 static INLINE AomCdfProb* get_y_mode_cdf(FRAME_CONTEXT* tile_ctx, const MacroBlockD* xd) {
@@ -665,10 +669,12 @@ AomCdfProb* svt_aom_get_pred_cdf_single_ref_p4(const MacroBlockD* xd);
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p5(const MacroBlockD* xd);
 AomCdfProb* svt_aom_get_pred_cdf_single_ref_p6(const MacroBlockD* xd);
 #endif
+#if !AVM_COST_EST
 int svt_aom_is_interintra_allowed_bsize(const BlockSize bsize);
 int svt_aom_is_interintra_allowed_mode(const PredictionMode mode);
 int svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]);
 int svt_aom_is_interintra_allowed(const MbModeInfo* mbmi);
+#endif
 #if !NEW_FRAME_CTX
 #if CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
@@ -677,7 +683,7 @@ int svt_aom_get_comp_group_idx_context_enc(PictureParentControlSet* pcs, int cur
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
 #endif
 #endif
-
+#if !AVM_COST_EST
 int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type);
 
 int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize);
@@ -685,6 +691,7 @@ int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize);
 int svt_aom_get_palette_bsize_ctx(BlockSize bsize);
 
 int svt_aom_get_palette_mode_ctx(const MacroBlockD* xd);
+#endif
 
 #if !NEW_FRAME_CTX
 int32_t svt_aom_partition_cdf_length(BlockSize bsize);

@@ -629,11 +629,20 @@ static void get_palette_params_rate(ModeDecisionCandidate* cand, MdRateEstimatio
     params->color_map           = palette_info->color_idx_map;
     params->map_cdf             = NULL;
 #if CONFIG_NEW_COLOR_MAP_CODING
+#if AVM_COST_EST
+    params->identity_row_cost = plane ? (IdentityRowCost)&rate_table->mode_costs.palette_uv_row_flag_cost
+                                      : (IdentityRowCost)&rate_table->mode_costs.palette_y_row_flag_cost;
+#else
     params->identity_row_cost = plane ? (IdentityRowCost)&rate_table->palette_uv_row_flag_cost
                                       : (IdentityRowCost)&rate_table->palette_y_row_flag_cost;
 #endif
+#endif
 #if NEW_FRAME_CTX
+#if AVM_COST_EST
+    params->color_cost = plane ? NULL : (ColorCost)&rate_table->mode_costs.palette_y_color_cost;
+#else
     params->color_cost = plane ? NULL : (ColorCost)&rate_table->palette_y_color_cost;
+#endif
 #else
     params->color_cost = plane ? NULL : (ColorCost)&rate_table->palette_ycolor_fac_bitss;
 #endif

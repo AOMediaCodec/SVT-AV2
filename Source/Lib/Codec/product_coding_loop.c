@@ -6217,6 +6217,17 @@ static bool get_perform_tx_flag(ModeDecisionContext* ctx, ModeDecisionCandidateB
         // MDS0 always performed on 8bit, so use 8bit lambda with the MDS0 distortion
         const uint32_t full_lambda = ctx->full_lambda_md[EB_8_BIT_MD];
 #if NEW_FRAME_CTX
+#if AVM_COST_EST
+        const uint64_t est_skip_cost = RDCOST(
+            full_lambda,
+            cand_bf->fast_luma_rate + ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][1]),
+            cand_bf->full_dist << 4);
+        const uint64_t th = RDCOST(full_lambda,
+                                   cand_bf->fast_luma_rate +
+                                       ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][0]) +
+                                       INIT_BIT_EST,
+                                   (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) << 4);
+#else
         const uint64_t est_skip_cost = RDCOST(
             full_lambda,
             cand_bf->fast_luma_rate + ((uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[ctx->skip_coeff_ctx][1]),
@@ -6226,6 +6237,7 @@ static bool get_perform_tx_flag(ModeDecisionContext* ctx, ModeDecisionCandidateB
                                        ((uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[ctx->skip_coeff_ctx][0]) +
                                        INIT_BIT_EST,
                                    (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) << 4);
+#endif
 #else
         const uint64_t est_skip_cost = RDCOST(
             full_lambda,

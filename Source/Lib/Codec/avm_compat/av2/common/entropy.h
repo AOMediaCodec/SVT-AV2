@@ -148,6 +148,12 @@ typedef char ENTROPY_CONTEXT;
 
 #define EOB_PLANE_CTXS 3
 
+#if AVM_COST_EST
+static INLINE int get_eob_plane_ctx(int plane, int is_inter) {
+    return plane ? 2 : is_inter;
+}
+#endif  // AVM_COST_EST
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

@@ -37,6 +37,7 @@ extern "C" {
 #define AVM_EC 1
 #define NEW_FRAME_CTX 1
 #define REMOVE_AV1_EC 1 // Remove leftover AV1 bitwriting funcs
+#define AVM_COST_EST 1 // Port AVM rate cost estimation (cost.c/cost.h)
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
