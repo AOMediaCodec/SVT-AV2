@@ -36,9 +36,6 @@ extern "C" {
 
 
 
-
-
-
 static AVM_INLINE void set_have_top_and_left(int *have_top, int *have_left,
                                              const MACROBLOCKD *xd, int row_off,
                                              int col_off, int plane) {
@@ -95,31 +92,17 @@ void avm_highbd_dc_predictor_32x32_c(uint16_t *dst, ptrdiff_t stride,
  * Public API
  * ----------------------------------------------------------------------- */
 
-/*! @brief Populate the dc_pred_high dispatch tables.
- *
- *  Must be called once before the first call to
- *  av2_predict_intra_block_facade().  Calling it multiple times is safe
- *  (idempotent after the first call).
+/*! @brief Populate the dc_pred_high dispatch tables. *
+
  */
 void av2_init_intra_predictors(void);
 
-/*! @brief Perform AV2 DC intra prediction for one highbd transform block.
+/*! @brief Perform AV2 intra prediction for one highbd transform block.
  *
- * Ported from AVM's av2_predict_intra_block_facade(), restricted to the
- * DC_PRED path (CFL, palette, IBP, MRL, DIP are all inactive / deferred).
- *
- * @param xd       AV2-compat macroblock descriptor.
- *                 xd->plane[plane].dst.buf must point to the (blk_row*4,
- *                 blk_col*4) sample in a reconstructed uint16_t buffer where
- *                 already-decoded neighbours are at buf[-stride] (above row)
- *                 and buf[-1] (left column).
- * @param plane    0 = Y/luma,  1 = Cb,  2 = Cr.
- * @param blk_col  Column offset of this TX block in MI (4-pixel) units.
- * @param blk_row  Row    offset of this TX block in MI (4-pixel) units.
- * @param tx_size  TX_32X32 for luma, TX_16X16 for chroma.
  */
-void av2_predict_intra_block_facade(AV2_COMMON *cm,const MACROBLOCKD *xd, int plane,
-                                    int blk_col, int blk_row, TxSize tx_size);
+void av2_predict_intra_block_facade(AV2_COMMON *cm, const MACROBLOCKD *xd, int plane,
+                                    int blk_col, int blk_row, TxSize tx_size,
+                                    uint16_t *top_neigh_array, uint16_t *left_neigh_array);
 
 #ifdef __cplusplus
 }
