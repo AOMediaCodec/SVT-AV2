@@ -381,31 +381,6 @@ typedef struct SequenceHeader {
     //avm_dec_model_op_parameters_t op_params[MAX_NUM_OPERATING_POINTS + 1];
 } SequenceHeader;
 
-//typedef struct {
-//    FrameType frame_type;
-//    //ObuType cm_obu_type;
-//    ReferenceMode reference_mode;
-//
-//    //ObuType
-//    //    print_obu_type;  // Last OBU type. Used to report OBU type by encoder.
-//
-//    unsigned int order_hint;
-//    unsigned int display_order_hint;
-//    unsigned int display_order_hint_restricted;
-//    int long_term_id;
-//    // Frame's level within the hierarchical structure
-//    unsigned int pyramid_level;
-//    unsigned int tlayer_id;
-//    unsigned int absolute_poc;
-//    unsigned int key_frame_number;
-//    unsigned int frame_number;
-//    int mlayer_id;
-//    int xlayer_id;
-//    //SkipModeInfo skip_mode_info;
-//    int refresh_frame_flags;  // Which ref frames are overwritten by this frame
-//    bool tile_info_present_in_frame_header;
-//} CurrentFrame;
-
 typedef struct CommonQuantParams CommonQuantParams;
 
 /*!

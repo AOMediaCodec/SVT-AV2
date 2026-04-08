@@ -1,0 +1,71 @@
+/*
+ * Copyright (c) 2021, Alliance for Open Media. All rights reserved
+ *
+ * This source code is subject to the terms of the BSD 3-Clause Clear License
+ * and the Alliance for Open Media Patent License 1.0. If the BSD 3-Clause Clear
+ * License was not distributed with this source code in the LICENSE file, you
+ * can obtain it at aomedia.org/license/software-license/bsd-3-c-c/.  If the
+ * Alliance for Open Media Patent License 1.0 was not distributed with this
+ * source code in the PATENTS file, you can obtain it at
+ * aomedia.org/license/patent-license/.
+ */
+
+#ifndef AVM_AV2_ENCODER_ENCODEMV_H_
+#define AVM_AV2_ENCODER_ENCODEMV_H_
+
+#include "EbDebugMacros.h"
+#if AVM_COST_EST
+
+#include "../common/entropymv.h"
+#include "md_rate_estimation.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void av2_build_vq_amvd_nmv_cost_table(MvCosts *mv_costs,
+                                      const nmv_context *ctx);
+void av2_build_vq_nmv_cost_table(MvCosts *mv_costs, const nmv_context *ctx,
+                                 MvSubpelPrecision precision,
+                                 IntraBCMvCosts *dv_costs, int is_ibc);
+
+static INLINE MV_JOINT_TYPE av2_get_mv_joint(const Mv *mv) {
+    // y:  Z  x:  Z  | MV_JOINT_ZERO   (0)
+    // y:  Z  x: NZ  | MV_JOINT_HNZVZ  (1)
+    // y: NZ  x:  Z  | MV_JOINT_HZVNZ  (2)
+    // y: NZ  x: NZ  | MV_JOINT_HNZVNZ (3)
+    return (MV_JOINT_TYPE)((!!mv->x) | ((!!mv->y) << 1));
+}
+
+// If n != 0, returns the floor of log base 2 of n. If n == 0, returns 0.
+static INLINE uint8_t av2_log_in_base_2(unsigned int n) {
+    // get_msb() is only valid when n != 0.
+    return n == 0 ? 0 : get_msb(n);
+}
+
+// Get the shell class value from the shell_index and precision
+static INLINE int get_shell_class_with_precision(const int shell_index,
+    int* shell_cls_offset) {
+    int shell_class = -1;
+    assert(shell_index >= 0);
+    shell_class =
+        (shell_index < 2) ? 0 : (int)av2_log_in_base_2(shell_index);
+    // Encode int shell offset
+    const int shell_class_base_index =
+        (shell_class == 0) ? 0 : (1 << (shell_class));
+    *shell_cls_offset = shell_index - shell_class_base_index;
+    return shell_class;
+}
+
+static INLINE int get_map_shell_class(const int shell_class) {
+    return shell_class >= MAX_NUM_SHELL_CLASS - 2 ? MAX_NUM_SHELL_CLASS - 2
+        : shell_class;
+}
+
+#ifdef __cplusplus
+}  // extern "C"
+#endif
+
+#endif  // AVM_COST_EST
+
+#endif  // AVM_AV2_ENCODER_ENCODEMV_H_

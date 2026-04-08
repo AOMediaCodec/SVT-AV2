@@ -32,7 +32,11 @@
 
 #include "pack_unpack_c.h"
 #include "deblocking_filter.h"
+#if AVM_COST_EST
+#include "avm_compat/av2/encoder/rd.h"
+#endif
 
+#if !AVM_COST_EST
 static void copy_mv_rate(PictureControlSet* pcs, MdRateEstimationContext* dst_rate) {
 #if NEW_FRAME_CTX
     UNUSED(pcs);
@@ -59,6 +63,7 @@ static void copy_mv_rate(PictureControlSet* pcs, MdRateEstimationContext* dst_ra
     }
 #endif
 }
+#endif
 
 static void enc_dec_context_dctor(EbPtr p) {
     EbThreadContext* thread_ctx = (EbThreadContext*)p;
@@ -2818,9 +2823,27 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
             if (pcs->cdf_ctrl.enabled) {
                 if (!pcs->cdf_ctrl.update_mv) {
+#if AVM_COST_EST
+                    // Initial Rate Estimation of the Motion vectors
+                    av2_fill_mv_costs(&pcs->md_frame_context,
+                        0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                    if (ppcs->av2_cm->features.allow_intrabc) {
+                        av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                            &pcs->md_frame_context, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                    }
+#else
                     copy_mv_rate(pcs, ed_ctx->md_ctx->rate_est_table);
+#endif
                 }
                 if (!pcs->cdf_ctrl.update_se) {
+#if AVM_COST_EST
+                    ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
+                    ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
+                    ppcs->av2_cm->features.reduced_tx_set_used = 0;
+                    av2_fill_mode_rates(ppcs->av2_cm,
+                        &ed_ctx->md_ctx->rate_est_table->mode_costs,
+                        &pcs->md_frame_context);
+#else
                     svt_aom_estimate_syntax_rate(ed_ctx->md_ctx->rate_est_table,
                                                  pcs->slice_type == I_SLICE ? true : false,
                                                  scs->seq_header.filter_intra_level,
@@ -2828,9 +2851,16 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                  pcs->ppcs->enable_restoration,
                                                  pcs->ppcs->frm_hdr.allow_intrabc,
                                                  &pcs->md_frame_context);
+#endif
                 }
                 if (!pcs->cdf_ctrl.update_coef) {
+#if AVM_COST_EST
+                    ppcs->av2_cm->seq_params.monochrome = 0;
+                    av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->md_frame_context,
+                        av2_num_planes(ppcs->av2_cm));
+#else
                     svt_aom_estimate_coefficients_rate(ed_ctx->md_ctx->rate_est_table, &pcs->md_frame_context);
+#endif
                 }
             }
             // Segment-loop
@@ -2921,6 +2951,14 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             }
                             // Initial Rate Estimation of the syntax elements
                             if (pcs->cdf_ctrl.update_se) {
+#if AVM_COST_EST
+                                ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
+                                ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
+                                ppcs->av2_cm->features.reduced_tx_set_used = 0;
+                                av2_fill_mode_rates(ppcs->av2_cm,
+                                    &ed_ctx->md_ctx->rate_est_table->mode_costs,
+                                    &pcs->ec_ctx_array[sb_index]);
+#else
                                 svt_aom_estimate_syntax_rate(ed_ctx->md_ctx->rate_est_table,
                                                              pcs->slice_type == I_SLICE,
                                                              scs->seq_header.filter_intra_level,
@@ -2928,16 +2966,32 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                              pcs->ppcs->enable_restoration,
                                                              pcs->ppcs->frm_hdr.allow_intrabc,
                                                              &pcs->ec_ctx_array[sb_index]);
+#endif
                             }
                             // Initial Rate Estimation of the Motion vectors
                             if (pcs->cdf_ctrl.update_mv) {
+#if AVM_COST_EST
+                                av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
+                                    0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                if (ppcs->av2_cm->features.allow_intrabc) {
+                                    av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
+                                        &pcs->ec_ctx_array[sb_index], &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                }
+#else
                                 svt_aom_estimate_mv_rate(
                                     pcs, ed_ctx->md_ctx->rate_est_table, &pcs->ec_ctx_array[sb_index]);
+#endif
                             }
 
                             if (pcs->cdf_ctrl.update_coef) {
+#if AVM_COST_EST
+                                ppcs->av2_cm->seq_params.monochrome = 0;
+                                av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->ec_ctx_array[sb_index],
+                                    av2_num_planes(ppcs->av2_cm));
+#else
                                 svt_aom_estimate_coefficients_rate(ed_ctx->md_ctx->rate_est_table,
                                                                    &pcs->ec_ctx_array[sb_index]);
+#endif
                             }
                             ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
                         }
