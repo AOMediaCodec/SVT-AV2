@@ -6,12 +6,10 @@ targets the development of a production-quality AV2-encoder with performance
 levels applicable to a wide range of applications, from premium VOD to
 real-time and live encoding/transcoding.
 
-The SVT-AV2 project was initially founded by Intel in partnership with Netflix,
-and was then [adopted](https://aomedia.org/press%20releases/aomedia-software-implementation-working-group-to-bring-av1-to-more-video-platforms/)
-by the Alliance of Open Media (AOM) Software Implementation Working Group
-(SIWG), in August 2020, to carry on the group's mission.
+The SVT-AV2 project is an Alliance for Open Media Software Implementation
+Working Group project.
 
-The canonical URL for this project is at <https://gitlab.com/AOMediaCodec/SVT-AV2>
+The canonical URL for this project is at <https://github.com/AOMediaCodec/SVT-AV2>
 
 ## License
 
