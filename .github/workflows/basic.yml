@@ -5,35 +5,39 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    paths-ignore:
-      - "Config/**"
-      - "*.patch"
-      - "third_party/**"
-      - "test/e2e_test/test_vector_list.txt"
-      - "test/vectors/smoking_test.cfg"
-      - "test/vectors/video_src.cfg"
-      - "*.png"
-      - "*.PNG"
-      - "*.pdf"
   pull_request:
-    paths-ignore:
-      - "Config/**"
-      - "*.patch"
-      - "third_party/**"
-      - "test/e2e_test/test_vector_list.txt"
-      - "test/vectors/smoking_test.cfg"
-      - "test/vectors/video_src.cfg"
-      - "*.png"
-      - "*.PNG"
-      - "*.pdf"
 
 jobs:
+  detect-changes:
+    name: Detect changes
+    runs-on: [self-hosted, linux]
+    container:
+      image: node:alpine
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Install dependencies
+        run: |
+          apk update
+          apk add git
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            code:
+              - '!**/*.md'
+              - '!Docs/**'
+
   version-check:
     name: Check version consistency
     runs-on: [self-hosted, linux]
     container:
       image: node:alpine
-    if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
+    needs: [detect-changes]
+    if: ${{ needs.detect-changes.outputs.code == 'true' && !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     steps:
       - name: Install dependencies
         run: |
@@ -153,6 +157,8 @@ jobs:
     runs-on: [self-hosted, linux]
     container:
       image: ubuntu:25.04
+    needs: [detect-changes]
+    if: needs.detect-changes.outputs.code == 'true'
     env:
       CC: gcc
       CXX: g++
@@ -190,7 +196,9 @@ jobs:
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     needs:
+      - detect-changes
       - linux-gcc-release
+    if: needs.detect-changes.outputs.code == 'true'
     outputs:
       akiyo_m2: ${{ steps.hashes.outputs.akiyo_m2 }}
       akiyo_m8: ${{ steps.hashes.outputs.akiyo_m8 }}
@@ -227,7 +235,9 @@ jobs:
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     needs:
+      - detect-changes
       - linux-gcc-release
+    if: needs.detect-changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -271,7 +281,9 @@ jobs:
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     needs:
+      - detect-changes
       - linux-gcc-release
+    if: needs.detect-changes.outputs.code == 'true'
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@v7.0.0
@@ -320,7 +332,8 @@ jobs:
     runs-on: [self-hosted, linux]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
-    if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
+    needs: [detect-changes]
+    if: ${{ needs.detect-changes.outputs.code == 'true' && !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     env:
       CC: gcc
       CXX: g++
@@ -363,7 +376,9 @@ jobs:
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     needs:
+      - detect-changes
       - linux-gcc-default-release
+    if: needs.detect-changes.outputs.code == 'true'
     outputs:
       akiyo_m2: ${{ steps.hashes.outputs.akiyo_m2 }}
       akiyo_m8: ${{ steps.hashes.outputs.akiyo_m8 }}
@@ -400,8 +415,10 @@ jobs:
     container:
       image: ubuntu:25.04
     needs:
+      - detect-changes
       - linux-enc-test
       - linux-default-enc-test
+    if: needs.detect-changes.outputs.code == 'true'
     # Soft failure: a diff flags a bitstream change but does not block merging.
     continue-on-error: true
     env:
