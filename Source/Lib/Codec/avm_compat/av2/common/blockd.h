@@ -14,9 +14,10 @@
 #define AVM_AV2_COMMON_BLOCKD_H_
 
 #include "../../config/avm_config.h"
-
-#include "../../avm_dsp/avm_dsp_common.h"
+#include "../../../../../API/EbDebugMacros.h"
 #include "../../avm_ports/mem.h"
+#include "../../av2/common/enums.h"
+#include "../../avm_dsp/avm_dsp_common.h"
 //#include "avm_scale/yv12config.h"
 
 //#include "av2/common/alloccommon.h"
@@ -79,6 +80,35 @@ enum {
 } UENUM1BYTE(CHROMA_FORMAT);
 
 enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
+
+
+/*! \brief Stores the coordinate/bsize for chroma plane. */
+typedef struct CHROMA_REF_INFO {
+  /*! \brief Whether the current luma block also contains chroma info. */
+  int is_chroma_ref;
+  /*! \brief Whether the luma and chroma block has different coordinate. */
+  int offset_started;
+  /*! \brief If offset_started, this stores the mi_row of the chroma block. */
+  int mi_row_chroma_base;
+  /*! \brief If offset_started, this stores the mi_row of the chroma block. */
+  int mi_col_chroma_base;
+  /*! \brief The block size of the current luma block. */
+  BLOCK_SIZE bsize;
+  /*! \brief Stores the size of that the current chroma block needs to be coded
+   * at. */
+  BLOCK_SIZE bsize_base;
+} CHROMA_REF_INFO;
+
+static INLINE void initialize_chroma_ref_info(int mi_row, int mi_col,
+                                              BLOCK_SIZE bsize,
+                                              CHROMA_REF_INFO *info) {
+  info->is_chroma_ref = 1;
+  info->offset_started = 0;
+  info->mi_row_chroma_base = mi_row;
+  info->mi_col_chroma_base = mi_col;
+  info->bsize = bsize;
+  info->bsize_base = bsize;
+}
 
 /*!\endcond */
 

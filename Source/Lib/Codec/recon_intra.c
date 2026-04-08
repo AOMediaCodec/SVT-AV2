@@ -342,17 +342,13 @@ void av2_init_intra_predictors(void) {
     }
 }
 
-/* =========================================================================
- * av2_build_intra_predictors_high_default
- *
- * ========================================================================= */
 static void av2_build_intra_predictors_high_default( 
     const MACROBLOCKD *xd, const uint16_t *ref, int ref_stride, uint16_t *dst,
     int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,
     TX_SIZE tx_size, int disable_edge_filter, int n_top_px, int n_topright_px,
     int n_left_px, int n_bottomleft_px, int plane, int apply_ibp,
     //const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
-    uint8_t mrl_index) 
+    uint8_t mrl_index, uint16_t* top_neigh_array, uint16_t* left_neigh_array) 
 {
 
     int i;
@@ -368,9 +364,13 @@ static void av2_build_intra_predictors_high_default(
     const int txhpx = tx_size_high[tx_size];
 
     /* Neighbour pointers in the reconstructed buffer. */
+#if 1
+    const uint16_t *const above_ref = top_neigh_array;  /* row above  */
+    const uint16_t *const left_ref  = left_neigh_array; /* left pixel */
+#else
     const uint16_t *const above_ref = ref - ref_stride;  /* row above  */
     const uint16_t *const left_ref  = ref - 1;           /* left pixel */
-
+#endif
     /* Default fill values (used when neighbours are unavailable). */
     const int base = 128 << (xd->bd - 8);
 
@@ -457,7 +457,7 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                              PREDICTION_MODE mode, int angle_delta,
                              int use_palette, const uint16_t *ref,
                              int ref_stride, uint16_t *dst, int dst_stride,
-                             int col_off, int row_off, int plane) {
+                             int col_off, int row_off, int plane, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
 
 #if 0
   /* Row 0 uses xd->up_available; inner rows always have a row above. */
@@ -618,30 +618,25 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
         tx_size, disable_edge_filter, have_top ? AVMMIN(txwpx, xr + txwpx) : 0,
         n_topright_px, have_left ? AVMMIN(txhpx, yd + txhpx) : 0,
         n_bottomleft_px, plane, apply_ibp, //0,
-        0 /* mrl_index */);
+        0 /* mrl_index */, top_neigh_array, left_neigh_array);
          
   }
 }
-/* =========================================================================
- * av2_predict_intra_block_facade
- ========================================================================= */
+
 void av2_predict_intra_block_facade(AV2_COMMON *cm, const MACROBLOCKD *xd, int plane,
-                                    int blk_col, int blk_row, TxSize tx_size)
+                                    int blk_col, int blk_row, TxSize tx_size,
+                                    uint16_t *top_neigh_array, uint16_t *left_neigh_array)
 {
     const MacroBlockDPlane *const pd = &xd->plane[plane];
-    const int dst_stride = pd->dst.stride;
-
-    /* Locate the top-left sample of this TX block inside the reconstructed
-     * buffer.  blk_col / blk_row are in MI units (4 pixels per MI). */
-    uint16_t *dst = (uint16_t *)pd->dst.buf
-                    + ((blk_row * dst_stride + blk_col) << MI_SIZE_LOG2);  
+    const int dst_stride = pd->dst.stride;  
+    uint16_t *dst = (uint16_t *)pd->dst.buf;                    
 
     int angle_delta = 0;  
     int use_palette = 0;  
     int mode = DC_PRED;  
 
     av2_predict_intra_block(cm, xd, pd->width, pd->height, tx_size, mode,
-                          angle_delta, use_palette, dst, dst_stride, dst,
-                          dst_stride, blk_col, blk_row, plane);
+                          angle_delta, use_palette, NULL, 1, dst,
+                          dst_stride, blk_col, blk_row, plane, top_neigh_array, left_neigh_array);
 
 }
