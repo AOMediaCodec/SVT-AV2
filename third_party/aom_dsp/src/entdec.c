@@ -77,7 +77,11 @@
    call.*/
 static void od_ec_dec_refill(od_ec_dec *dec) {
   int s;
+#if NEW_FRAME_CTX
+  od_ec_window dif;
+#else
   OdEcWindow dif;
+#endif
   int16_t cnt;
   const unsigned char *bptr;
   const unsigned char *end;
@@ -91,7 +95,11 @@ static void od_ec_dec_refill(od_ec_dec *dec) {
        is incremented by 8, so the total number of consumed bits (the return
        value of od_ec_dec_tell) does not change.*/
     assert(s <= OD_EC_WINDOW_SIZE - 8);
+#if NEW_FRAME_CTX
+    dif ^= (od_ec_window)bptr[0] << s;
+#else
     dif ^= (OdEcWindow)bptr[0] << s;
+#endif
     cnt += 8;
   }
   if (bptr >= end) {
@@ -122,7 +130,11 @@ static void od_ec_dec_refill(od_ec_dec *dec) {
   ret: The value to return.
   Return: ret.
           This allows the compiler to jump to this function via a tail-call.*/
+#if NEW_FRAME_CTX
+static int od_ec_dec_normalize(od_ec_dec* dec, od_ec_window dif, unsigned rng,
+#else
 static int od_ec_dec_normalize(od_ec_dec *dec, OdEcWindow dif, unsigned rng,
+#endif
                                int ret) {
   int d;
   assert(rng <= 65535U);
@@ -146,7 +158,11 @@ void od_ec_dec_init(od_ec_dec *dec, const unsigned char *buf,
   dec->tell_offs = 10 - (OD_EC_WINDOW_SIZE - 8);
   dec->end = buf + storage;
   dec->bptr = buf;
+#if NEW_FRAME_CTX
+  dec->dif = ((od_ec_window)1 << (OD_EC_WINDOW_SIZE - 1)) - 1;
+#else
   dec->dif = ((OdEcWindow)1 << (OD_EC_WINDOW_SIZE - 1)) - 1;
+#endif
   dec->rng = 0x8000;
   dec->cnt = -15;
   od_ec_dec_refill(dec);
@@ -156,8 +172,13 @@ void od_ec_dec_init(od_ec_dec *dec, const unsigned char *buf,
   f: The probability that the bit is one, scaled by 32768.
   Return: The value decoded (0 or 1).*/
 int od_ec_decode_bool_q15(od_ec_dec *dec, unsigned f) {
+#if NEW_FRAME_CTX
+    od_ec_window dif;
+    od_ec_window vw;
+#else
   OdEcWindow dif;
   OdEcWindow vw;
+#endif
   unsigned r;
   unsigned r_new;
   unsigned v;
@@ -170,7 +191,11 @@ int od_ec_decode_bool_q15(od_ec_dec *dec, unsigned f) {
   assert(32768U <= r);
   v = ((r >> 8) * (uint32_t)(f >> EC_PROB_SHIFT) >> (7 - EC_PROB_SHIFT));
   v += EC_MIN_PROB;
+#if NEW_FRAME_CTX
+  vw = (od_ec_window)v << (OD_EC_WINDOW_SIZE - 16);
+#else
   vw = (OdEcWindow)v << (OD_EC_WINDOW_SIZE - 16);
+#endif
   ret = 1;
   r_new = v;
   if (dif >= vw) {
@@ -191,7 +216,11 @@ int od_ec_decode_bool_q15(od_ec_dec *dec, unsigned f) {
          This should be at most 16.
   Return: The decoded symbol s.*/
 int od_ec_decode_cdf_q15(od_ec_dec *dec, const uint16_t *icdf, int nsyms) {
+#if NEW_FRAME_CTX
+    od_ec_window dif;
+#else
   OdEcWindow dif;
+#endif
   unsigned r;
   unsigned c;
   unsigned u;
@@ -218,7 +247,11 @@ int od_ec_decode_cdf_q15(od_ec_dec *dec, const uint16_t *icdf, int nsyms) {
   assert(v < u);
   assert(u <= r);
   r = u - v;
+#if NEW_FRAME_CTX
+  dif -= (od_ec_window)v << (OD_EC_WINDOW_SIZE - 16);
+#else
   dif -= (OdEcWindow)v << (OD_EC_WINDOW_SIZE - 16);
+#endif
   return od_ec_dec_normalize(dec, dif, r, ret);
 }
 

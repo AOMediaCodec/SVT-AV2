@@ -723,6 +723,18 @@ static const vector<uint32_t> invalid_high_dynamic_range_input = {
  * 2 = Main 10, allows bit depth of 8 to 10.
  *
  * Default is 0. */
+#if REMOVE_AV1_EC
+static const vector<uint32_t> default_profile = {
+    MAIN_420_10_IP0,
+};
+static const vector<uint32_t> valid_profile = {
+    MAIN_420_10_IP0,
+    MAIN_420_10_IP1,
+    MAIN_420_10_IP2,
+    MAIN_422_10_IP1,
+    MAIN_444_10_IP1,
+};
+#else
 static const vector<uint32_t> default_profile = {
     PROFILE_0,
 };
@@ -731,6 +743,7 @@ static const vector<uint32_t> valid_profile = {
     PROFILE_1,
     PROFILE_2,
 };
+#endif
 static const vector<uint32_t> invalid_profile = {
     MAX_PROFILES,
 };

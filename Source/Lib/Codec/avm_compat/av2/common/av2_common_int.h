@@ -1987,6 +1987,12 @@ typedef struct AV2Common {
 
 } AV2_COMMON;
 
+#if REMOVE_AV1_EC
+static INLINE int av2_is_valid_seq_level_idx(AV2_LEVEL seq_level_idx) {
+    return seq_level_idx == SEQ_LEVEL_MAX || (seq_level_idx < SEQ_LEVELS);
+}
+#endif
+
 static INLINE int av2_num_planes(const AV2_COMMON* cm) {
     return cm->seq_params.monochrome ? 1 : MAX_MB_PLANE;
 }
