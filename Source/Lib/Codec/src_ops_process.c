@@ -297,7 +297,7 @@ static int rate_estimator(TranLow* qcoeff, int eob, TxSize tx_size) {
         rate_cost += svt_log2f(abs_level + 1) + (abs_level > 0);
     }
 
-    return (rate_cost << AV1_PROB_COST_SHIFT);
+    return (rate_cost << AV2_PROB_COST_SHIFT);
 }
 
 static void result_model_store(PictureParentControlSet* pcs, TplStats* tpl_stats_ptr, uint32_t mb_origin_x,
@@ -1494,13 +1494,13 @@ static int64_t delta_rate_cost(int64_t delta_rate, int64_t recrf_dist, int64_t s
         return rate_cost;
     }
 
-    double dr = (double)(delta_rate >> (TPL_DEP_COST_SCALE_LOG2 + AV1_PROB_COST_SHIFT)) / pix_num;
+    double dr = (double)(delta_rate >> (TPL_DEP_COST_SCALE_LOG2 + AV2_PROB_COST_SHIFT)) / pix_num;
 
     double log_den = log(beta) / log(2.0) + 2.0 * dr;
 
     if (log_den > log(10.0) / log(2.0)) {
         rate_cost = (int64_t)((log(1.0 / beta) * pix_num) / log(2.0) / 2.0);
-        rate_cost <<= (TPL_DEP_COST_SCALE_LOG2 + AV1_PROB_COST_SHIFT);
+        rate_cost <<= (TPL_DEP_COST_SCALE_LOG2 + AV2_PROB_COST_SHIFT);
         return rate_cost;
     }
 
@@ -1509,7 +1509,7 @@ static int64_t delta_rate_cost(int64_t delta_rate, int64_t recrf_dist, int64_t s
 
     rate_cost = (int64_t)((pix_num * log(num / den)) / log(2.0) / 2.0);
 
-    rate_cost <<= (TPL_DEP_COST_SCALE_LOG2 + AV1_PROB_COST_SHIFT);
+    rate_cost <<= (TPL_DEP_COST_SCALE_LOG2 + AV2_PROB_COST_SHIFT);
 
     return rate_cost;
 }

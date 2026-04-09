@@ -24,8 +24,6 @@
 
 #include <assert.h>
 
-#define MV_COST_WEIGHT 108
-
 int  svt_aom_get_palette_bsize_ctx(BlockSize bsize);
 int  svt_aom_get_palette_mode_ctx(const MacroBlockD* xd);
 int  svt_aom_write_uniform_cost(int n, int v);
@@ -110,7 +108,7 @@ int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCos
         const int bit       = (eob_extra & (1 << eob_shift)) ? 1 : 0;
         eob_cost += txb_costs->eob_extra_cost[eob_ctx][bit];
         if (eob_offset_bits > 1) {
-            eob_cost += av1_cost_literal(eob_offset_bits - 1);
+            eob_cost += av2_cost_literal(eob_offset_bits - 1);
         }
     }
     return eob_cost;

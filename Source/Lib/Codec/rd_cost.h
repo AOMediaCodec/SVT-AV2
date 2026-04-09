@@ -22,6 +22,7 @@
 #include "transforms.h"
 #include "enc_dec_process.h"
 #include "entropy_coding.h"
+#include "avm_compat/av2/encoder/rd.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,11 +32,6 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
                                  PlaneType plane_type, TxSize transform_size, TxType transform_type,
                                  int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag);
 void     svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx);
-#define RDDIV_BITS 7
-
-#define RDCOST(RM, R, D)                                                         \
-    (ROUND_POWER_OF_TWO(((int64_t)(R)) * ((int64_t)(RM)), AV1_PROB_COST_SHIFT) + \
-     ((int64_t)(D) * ((int64_t)1 << RDDIV_BITS)))
 
 int64_t  svt_aom_partition_rate_cost(PictureParentControlSet* pcs, const BlockSize bsize, const int mi_row,
                                      const int mi_col, MdRateEstimationContext* md_rate_est_ctx, PartitionType p,

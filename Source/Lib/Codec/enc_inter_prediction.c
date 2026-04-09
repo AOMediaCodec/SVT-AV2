@@ -1951,7 +1951,7 @@ void svt_av2_model_rd_from_var_lapndz(int64_t var, uint32_t n_log2, uint32_t qst
         const uint64_t        xsq_q10_64  = (((uint64_t)qstep * qstep << (n_log2 + 10)) + (var >> 1)) / var;
         const int32_t         xsq_q10     = (int32_t)MIN(xsq_q10_64, MAX_XSQ_Q10);
         model_rd_norm(xsq_q10, &r_q10, &d_q10);
-        *rate = ROUND_POWER_OF_TWO(r_q10 << n_log2, 10 - AV1_PROB_COST_SHIFT);
+        *rate = ROUND_POWER_OF_TWO(r_q10 << n_log2, 10 - AV2_PROB_COST_SHIFT);
         *dist = (var * (int64_t)d_q10 + 512) >> 10;
     }
 }
@@ -1972,7 +1972,7 @@ void model_rd_from_sse(BlockSize bsize, int16_t quantizer, uint8_t bit_depth, ui
         quantizer            = quantizer >> dequant_shift;
 
         if (quantizer < 120) {
-            *rate = (int32_t)((square_error * (280 - quantizer)) >> (16 - AV1_PROB_COST_SHIFT));
+            *rate = (int32_t)((square_error * (280 - quantizer)) >> (16 - AV2_PROB_COST_SHIFT));
         } else {
             *rate = 0;
         }

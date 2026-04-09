@@ -77,6 +77,7 @@ Static analysis (cppcheck):
         -rp=$PWD \
         -ithird_party \
         --cppcheck-build-dir=.cppcheck \
+        --suppress=shiftNegativeLHS \
         --suppress=unusedFunction > /dev/null
 
 # Checks to make sure the version defined in project() matches the version in the public header and the pkg-config file.

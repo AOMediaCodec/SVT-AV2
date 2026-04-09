@@ -180,8 +180,6 @@ set(all_files
         mathutils.h
         mcomp.c
         mcomp.h
-        md_rate_estimation.c
-        md_rate_estimation.h
         me_sad_calculation.c
         me_sad_calculation.h
         mode_decision.c
@@ -360,6 +358,7 @@ set(avm_compat_files
         avm_compat/av2/encoder/encodemv.c
         avm_compat/av2/encoder/rd.h
         avm_compat/av2/encoder/rd.c
+        avm_compat/av2/encoder/block.h
         )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

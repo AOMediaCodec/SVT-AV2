@@ -13,7 +13,7 @@
 #define EbMotionEstimationContext_h
 
 #include "definitions.h"
-#include "md_rate_estimation.h"
+#include "pcs.h"
 #include "coding_unit.h"
 #include "object.h"
 #ifdef __cplusplus

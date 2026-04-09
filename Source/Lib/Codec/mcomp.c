@@ -49,7 +49,7 @@ static INLINE int svt_mv_err_cost(const Mv* mv, const Mv* ref_mv, const int* mvj
         if (mvcost) {
             return (int)ROUND_POWER_OF_TWO_64(
                 (int64_t)svt_mv_cost(&diff, mvjcost, mvcost) * error_per_bit,
-                RDDIV_BITS + AV1_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
+                RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
         }
         return 0;
     case MV_COST_L1_LOWRES:
@@ -61,7 +61,7 @@ static INLINE int svt_mv_err_cost(const Mv* mv, const Mv* ref_mv, const int* mvj
     case MV_COST_OPT: {
         return (int)ROUND_POWER_OF_TWO_64(
             (int64_t)((abs_diff.y + abs_diff.x) << 8) * error_per_bit,
-            RDDIV_BITS + AV1_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
+            RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
     }
     case MV_COST_NONE:
         return 0;

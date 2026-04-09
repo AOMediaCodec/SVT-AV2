@@ -15,7 +15,6 @@
 #include "definitions.h"
 #include "mode_decision.h"
 #include "sys_resource_manager.h"
-#include "md_rate_estimation.h"
 #include "rc_process.h"
 #include "sequence_control_set.h"
 #include "object.h"

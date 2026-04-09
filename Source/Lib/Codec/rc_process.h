@@ -314,4 +314,13 @@ EbErrorType svt_aom_rate_control_context_ctor(EbThreadContext* thread_ctx, const
 
 void* svt_aom_rate_control_kernel(void* input_ptr);
 
+/*
+* Returns the me-based qindex (used for lambda modulation only; not at Q/Q-1)
+*/
+#if CONFIG_EXTQUANT
+uint16_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
+#else
+uint8_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
+#endif
+
 #endif // EbRateControl_h

@@ -654,11 +654,12 @@ void av2_fill_coeff_costs(CoeffCosts *coeff_costs, FRAME_CONTEXT *fc,
         for (int plane = 0; plane < nplanes; ++plane) {
             LV_MAP_EOB_COST *pcost =
                 &coeff_costs->eob_costs[eob_multi_size][plane];
-            avm_cdf_prob *pcdf;
             {
                 for (int is_inter = 0; is_inter < 2; is_inter++) {
                     int pl_ctx = get_eob_plane_ctx(plane, is_inter);
                     int nsymb = 0;
+                    // pcdf init'd to NULL to silence compiler warning
+                    avm_cdf_prob* pcdf = NULL;
                     switch (eob_multi_size) {
                     case 0:
                         pcdf = fc->eob_flag_cdf16[pl_ctx];

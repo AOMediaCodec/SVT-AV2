@@ -67,5 +67,5 @@ int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionP
     default:
         assert(0);
     }
-    return (params_cost << AV1_PROB_COST_SHIFT);
+    return (params_cost << AV2_PROB_COST_SHIFT);
 }

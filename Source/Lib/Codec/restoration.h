@@ -16,6 +16,7 @@
 #include "definitions.h"
 #include "pic_buffer_desc.h"
 #include "av1_structs.h"
+#include "avm_compat/av2/encoder/rd.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -337,12 +338,6 @@ void svt_aom_foreach_rest_unit_in_frame_seg(struct Av1Common* cm, int32_t plane,
                                             RestUnitVisitor on_rest_unit, void* priv,
                                             uint8_t rest_segments_column_count, uint8_t rest_segments_row_count,
                                             uint32_t segment_index);
-
-#define RDDIV_BITS 7
-#define RD_EPB_SHIFT 6
-
-#define RDCOST_DBL(RM, R, D) \
-    (((((double)(R)) * (RM)) / (double)(1 << AV1_PROB_COST_SHIFT)) + ((double)(D) * (1 << RDDIV_BITS)))
 
 typedef struct RestUnitSearchInfo {
     // The best coefficients for Wiener or Sgrproj restoration

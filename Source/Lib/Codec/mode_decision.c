@@ -308,8 +308,6 @@ uint8_t svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode) {
 }
 #endif
 
-#define MV_COST_WEIGHT 108
-
 static int64_t pick_interintra_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
                                      const uint8_t* const p0, const uint8_t* const p1, uint8_t* src_buf,
                                      uint32_t src_stride, int8_t* wedge_index_out) {

@@ -23,12 +23,10 @@
 #include "svt_log.h"
 #include "EbSvtAv2ErrorCodes.h"
 #include "pd_results.h"
-#include "restoration.h" // RDCOST_DBL
 #include "rc_process.h"
 #include "enc_mode_config.h"
 #include "avm_bitstream.h"
-
-#define RDCOST_DBL_WITH_NATIVE_BD_DIST(RM, R, D, BD) RDCOST_DBL((RM), (R), (double)((D) >> (2 * (BD - 8))))
+#include "avm_compat/av2/encoder/rd.h"
 
 /**************************************
  * Context

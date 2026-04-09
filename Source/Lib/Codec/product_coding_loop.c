@@ -60,7 +60,6 @@ static const EbFastCostFunc   av1_product_fast_cost_func_table[2]       = {
     svt_aom_intra_fast_cost, /*INTRA */
     svt_aom_inter_fast_cost /*INTER */
 };
-#define MV_COST_WEIGHT 108
 
 static void determine_best_references(PictureControlSet* pcs, ModeDecisionContext* ctx, MvReferenceFrame* ref_arr,
                                       uint8_t* tot_ref) {
