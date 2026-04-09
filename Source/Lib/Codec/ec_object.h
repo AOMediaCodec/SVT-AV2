@@ -17,9 +17,7 @@
 #include "cabac_context_model.h"
 #include "bitstream_unit.h"
 #include "object.h"
-#if NEW_FRAME_CTX
 #include "avm_compat/avm_dsp/bitwriter.h"
-#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -31,11 +29,7 @@ typedef struct Bitstream {
 typedef struct EntropyCoder {
     EbDctor        dctor;
     FRAME_CONTEXT* fc; /* this frame entropy */
-#if NEW_FRAME_CTX
     avm_writer ec_writer;
-#else
-    AomWriter ec_writer;
-#endif
     EbPtr    ec_output_bitstream_ptr;
     uint64_t ec_frame_size;
 } EntropyCoder;

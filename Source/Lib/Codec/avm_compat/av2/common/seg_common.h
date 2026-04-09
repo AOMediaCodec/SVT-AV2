@@ -25,10 +25,7 @@
 #define AVM_COMPAT_AV2_COMMON_SEG_COMMON_H_
 
 #include <stdint.h>
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "../../avm_dsp/prob.h"
-#endif
 #include "common.h"
 
 /* -------------------------------------------------------------------------
@@ -84,7 +81,6 @@ typedef struct SegmentationInfoSyntax {
     uint8_t      enable_ext_seg;
 } SegmentationInfoSyntax;
 
-#if NEW_FRAME_CTX
 struct segmentation_probs {
     avm_cdf_prob pred_cdf[SEG_TEMPORAL_PRED_CTXS][CDF_SIZE(2)];
     // *_cdf[]  : seg_id 0 ~ 7, before post-processing
@@ -95,7 +91,6 @@ struct segmentation_probs {
     avm_cdf_prob spatial_pred_seg_cdf1[SPATIAL_PREDICTION_PROBS][CDF_SIZE(MAX_SEGMENTS_8)];
     avm_cdf_prob seg_id_ext_flag_cdf[SPATIAL_PREDICTION_PROBS][CDF_SIZE(2)];
 };
-#endif
 
 static INLINE int segfeature_active(const struct segmentation* seg, int segment_id, SEG_LVL_FEATURES feature_id) {
     return seg->enabled && (seg->feature_mask[segment_id] & (1 << feature_id));

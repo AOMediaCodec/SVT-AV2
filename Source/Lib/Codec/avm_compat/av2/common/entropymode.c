@@ -10,8 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 //#include "avm_mem/avm_mem.h"
 
 #include "av2_common_int.h"
@@ -772,4 +770,3 @@ void av2_set_default_frame_contexts(AV2_COMMON* cm) {
     cm->fc->initialized = 1;
     //av2_setup_frame_contexts(cm);
 }
-#endif // NEW_FRAME_CTX

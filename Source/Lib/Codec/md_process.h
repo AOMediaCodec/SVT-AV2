@@ -1087,13 +1087,8 @@ typedef struct ModeDecisionContext {
     uint8_t* obmc_buff_1;
     int32_t* wsrc_buf;
     int32_t* mask_buf;
-#if NEW_FRAME_CTX
     TXFM_CONTEXT* above_txfm_context;
     TXFM_CONTEXT* left_txfm_context;
-#else
-    uint8_t* above_txfm_context;
-    uint8_t* left_txfm_context;
-#endif
     IntraCtrls     intra_ctrls;
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)

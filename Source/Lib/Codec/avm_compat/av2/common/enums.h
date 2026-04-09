@@ -53,18 +53,12 @@
 /* -------------------------------------------------------------------------
  * AV2 profile / level / layer constants  (avm-a/av2/common/enums.h)
  * ----------------------------------------------------------------------- */
-#if REMOVE_AV1_EC
 #define PROFILE_BITS 5
 #define LEVEL_BITS 5
-#else
-#define AV2_PROFILE_BITS 5
-#define AV2_LEVEL_BITS 5
-#endif
 
 #define MAX_NUM_TLAYERS 4
 #define MAX_NUM_MLAYERS 8
 
-#if REMOVE_AV1_EC
  // Refer to Table A.4 in annexA.c
 enum {
     MAIN_420_10_IP0,
@@ -103,44 +97,6 @@ enum {
     SEQ_LEVELS,
     SEQ_LEVEL_MAX = 31
 } UENUM1BYTE(AV2_LEVEL);
-#else
-typedef enum {
-    MAIN_420_10_IP0 = 0,
-    MAIN_420_10_IP1,
-    MAIN_420_10_IP2,
-    MAIN_420_10,
-    MAIN_422_10,
-    MAIN_444_10,
-    AV2_MAX_PROFILES,
-} BITSTREAM_PROFILE;
-
-typedef enum {
-    SEQ_LEVEL_2_0 = 0,
-    SEQ_LEVEL_2_1,
-    SEQ_LEVEL_3_0,
-    SEQ_LEVEL_3_1,
-    SEQ_LEVEL_4_0,
-    SEQ_LEVEL_4_1,
-    SEQ_LEVEL_5_0,
-    SEQ_LEVEL_5_1,
-    SEQ_LEVEL_5_2,
-    SEQ_LEVEL_5_3,
-    SEQ_LEVEL_6_0,
-    SEQ_LEVEL_6_1,
-    SEQ_LEVEL_6_2,
-    SEQ_LEVEL_6_3,
-    SEQ_LEVEL_7_0,
-    SEQ_LEVEL_7_1,
-    SEQ_LEVEL_7_2,
-    SEQ_LEVEL_7_3,
-    SEQ_LEVEL_8_0,
-    SEQ_LEVEL_8_1,
-    SEQ_LEVEL_8_2,
-    SEQ_LEVEL_8_3,
-    AV2_SEQ_LEVELS,
-    AV2_SEQ_LEVEL_MAX = 31,
-} AV2_LEVEL;
-#endif
 
 /* -------------------------------------------------------------------------
  * DRL / IBC-DRL stack size and bit-depth limits
@@ -167,7 +123,6 @@ typedef enum {
     MOTION_MODES,
 } MOTION_MODE;
 
-#if NEW_FRAME_CTX
 enum { II_DC_PRED, II_V_PRED, II_H_PRED, II_SMOOTH_PRED, INTERINTRA_MODES } UENUM1BYTE(INTERINTRA_MODE);
 
 typedef INTERINTRA_MODE InterIntraMode;
@@ -181,7 +136,6 @@ enum {
 } UENUM1BYTE(COMPOUND_TYPE);
 
 typedef COMPOUND_TYPE CompoundType;
-#endif
 
 // frame transform mode
 enum {
@@ -193,7 +147,6 @@ enum {
 
 typedef TX_MODE TxMode;
 
-#if NEW_FRAME_CTX // TX size
 // block transform size
 #ifdef _MSC_VER
 typedef uint8_t TxSize;
@@ -368,7 +321,6 @@ enum {
 } UENUM2BYTE(TX_TYPE);
 
 typedef TX_TYPE TxType;
-#endif
 
 #define INTER_REFS_PER_FRAME 7
 #define MAX_NUM_LONG_TERM_FRAMES INTER_REFS_PER_FRAME
@@ -397,11 +349,9 @@ typedef enum ATTRIBUTE_PACKED {
 
 #define LOG_SWITCHABLE_FILTERS 2
 
-#if NEW_FRAME_CTX
 #define SWITCHABLE_FILTER_CONTEXTS ((SWITCHABLE_FILTERS + 1) * 4)
 #define INTER_FILTER_COMP_OFFSET (SWITCHABLE_FILTERS + 1)
 #define INTER_FILTER_DIR_OFFSET ((SWITCHABLE_FILTERS + 1) * 2)
-#endif
 /* End: From filter.h */
 
 // From av2_common_int.h - TODO: move to cdef.h
@@ -423,7 +373,6 @@ typedef enum ATTRIBUTE_PACKED {
 // MI-units per min superblock
 #define SB64_MIB_SIZE 16
 
-#if NEW_FRAME_CTX // Block sizes and partitions
 // Note: Some enums use the attribute 'packed' to use smallest possible integer
 // type, so that we can save memory when they are used in structs/arrays.
 typedef enum ATTRIBUTE_PACKED {
@@ -587,9 +536,7 @@ enum {
     MIXED_INTER_INTRA_REGION = 1,
     REGION_TYPES             = 2,
 } UENUM1BYTE(REGION_TYPE);
-#endif
 
-#if NEW_FRAME_CTX // Prediction types
 // Note: All directional predictors must be between SV1_V_PRED and SV1_D67_PRED (both
 // inclusive).
 typedef enum ATTRIBUTE_PACKED {
@@ -746,9 +693,7 @@ enum {
     CFL_MULTI_PARAM, // multi hypothesis cross component prediction
     CFL_TYPE_COUNT, // CfL mode type count
 } UENUM1BYTE(CFL_TYPE);
-#endif
 
-#if NEW_FRAME_CTX // Plane types
 typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 
 typedef enum ATTRIBUTE_PACKED { PLANE_TYPE_Y, PLANE_TYPE_UV, PLANE_TYPES } PlaneType;
@@ -791,9 +736,7 @@ enum {
 #define CFL_CONTEXT_U(js) (js + 1 - CFL_SIGNS)
 // Also, the contexts are symmetric under swapping the planes.
 #define CFL_CONTEXT_V(js) (CFL_SIGN_V(js) * CFL_SIGNS + CFL_SIGN_U(js) - CFL_SIGNS)
-#endif
 
-#if NEW_FRAME_CTX
 #define INTER_MODE_CONTEXTS 5
 #define DRL_MODE_CONTEXTS INTER_MODE_CONTEXTS
 
@@ -971,5 +914,4 @@ enum {
 #define NUM_PB_FLEX_QUALIFIED_MAX_PREC ((NUM_MV_PRECISIONS) - (MV_PRECISION_HALF_PEL))
 #define MAX_NUM_SHELL_CLASS 17
 
-#endif // NEW_FRAME_CTX
 #endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */

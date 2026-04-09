@@ -12,7 +12,7 @@
 /*
  * AVM/AV2 OBU construction layer.
  * Replaces the AV1 OBU writers (svt_aom_encode_td_av1, svt_aom_encode_sps_av1,
- * svt_aom_write_frame_header_av1) when AVM_EC == 1.
+ * svt_aom_write_frame_header_av1).
  *
  * OBU types produced:
  *   OBU_TEMPORAL_DELIMITER  (2) — 2-byte leader per temporal unit
@@ -29,8 +29,6 @@
 //#include "sequence_control_set.h" /*SequenceControlSet*/
 //#include "pcs.h" /*PictureControlSet*/
 //#include "ec_object.h" /*Bitstream*/
-
-#if AVM_EC
 
 /* Forward declarations — full types pulled in by avm_bitstream.c via entropy_coding.h */
 //typedef struct Bitstream          Bitstream;
@@ -65,7 +63,5 @@ EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, SequenceControlSet
 #ifdef __cplusplus
 }
 #endif
-
-#endif /* AVM_EC */
 
 #endif /* AvmBitstream_h */

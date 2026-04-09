@@ -13,8 +13,6 @@
 #ifndef AVM_AV2_COMMON_ENTROPY_INITS_COEFFS_H_
 #define AVM_AV2_COMMON_ENTROPY_INITS_COEFFS_H_
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "../../config/avm_config.h"
 
 #include "entropy.h"
@@ -6274,5 +6272,4 @@ static const avm_cdf_prob av2_default_v_txb_skip_cdfs[TOKEN_CDF_Q_CTXS][V_TXB_SK
 #ifdef __cplusplus
 } // extern "C"
 #endif
-#endif // NEW_FRAME_CTX
 #endif // AVM_AV2_COMMON_ENTROPY_INITS_COEFFS_H_

@@ -10,8 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "av2_common_int.h"
 #include "entropymv.h"
 
@@ -23,4 +21,3 @@ void av2_init_mv_probs(AV2_COMMON* cm) {
     cm->fc->nmvc = default_nmv_context;
     cm->fc->ndvc = default_nmv_context;
 }
-#endif

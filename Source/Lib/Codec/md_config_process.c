@@ -30,9 +30,7 @@
 #include "enc_mode_config.h"
 #include "global_me.h"
 #include "aom_dsp_rtcd.h"
-#if AVM_COST_EST
 #include "avm_compat/av2/encoder/rd.h"
-#endif
 #define MAX_OFFSET_WIDTH 64
 #define MAX_OFFSET_HEIGHT 0
 #define MFMV_STACK_SIZE 3
@@ -381,19 +379,13 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
         memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
     } else {
-#if NEW_FRAME_CTX
         pcs->ppcs->av2_cm->fc                             = &pcs->md_frame_context;
         pcs->ppcs->av2_cm->quant_params.base_qindex       = frm_hdr->quantization_params.base_q_idx;
         pcs->ppcs->av2_cm->seq_params.reduced_tx_part_set = true;
         av2_set_default_frame_contexts(pcs->ppcs->av2_cm);
-#else
-        svt_av2_default_coef_probs(&pcs->md_frame_context, frm_hdr->quantization_params.base_q_idx);
-        svt_aom_init_mode_probs(&pcs->md_frame_context);
-#endif
     }
 
     // Derive rate costs based on cdf probabilities
-#if AVM_COST_EST
     // Initial Rate Estimation of the syntax elements
     ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
     ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
@@ -417,21 +409,6 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     ppcs->av2_cm->seq_params.monochrome = 0;
     av2_fill_coeff_costs(&md_rate_est_ctx->coeff_costs, &pcs->md_frame_context,
         av2_num_planes(ppcs->av2_cm));
-#else
-    // Initial Rate Estimation of the syntax elements
-    svt_aom_estimate_syntax_rate(md_rate_est_ctx,
-                                 pcs->slice_type == I_SLICE ? true : false,
-                                 ppcs->scs->seq_header.filter_intra_level,
-                                 ppcs->frm_hdr.allow_screen_content_tools,
-                                 ppcs->enable_restoration,
-                                 ppcs->frm_hdr.allow_intrabc,
-                                 &pcs->md_frame_context);
-
-    // Initial Rate Estimation of the Motion vectors
-    svt_aom_estimate_mv_rate(pcs, md_rate_est_ctx, &pcs->md_frame_context);
-    // Initial Rate Estimation of the quantized coefficients
-    svt_aom_estimate_coefficients_rate(md_rate_est_ctx, &pcs->md_frame_context);
-#endif
 }
 
 // Perform initializations needed for MD

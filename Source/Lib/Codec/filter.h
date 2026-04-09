@@ -14,9 +14,7 @@
 
 #include <assert.h>
 #include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "avm_compat/av2/common/enums.h"
-#endif
 
 #ifdef __cplusplus
 extern "C" {

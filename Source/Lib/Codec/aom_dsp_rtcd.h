@@ -20,9 +20,7 @@
 #include "coding_unit.h"
 
 #include "noise_model.h"
-#if NEW_FRAME_CTX
 #include "av1_common.h"
-#endif
 
 #undef RTCD_EXTERN
 #ifdef AOM_RTCD_C

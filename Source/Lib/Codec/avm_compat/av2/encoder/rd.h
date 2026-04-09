@@ -13,9 +13,6 @@
 #ifndef AVM_AV2_ENCODER_RD_H_
 #define AVM_AV2_ENCODER_RD_H_
 
-#include "EbDebugMacros.h"
-#if AVM_COST_EST
-
 #include "../common/cost.h"
 #include "md_rate_estimation.h"
 
@@ -51,7 +48,5 @@ void av2_fill_mv_costs(const FRAME_CONTEXT *fc, int integer_mv,
 #ifdef __cplusplus
 }  // extern "C"
 #endif
-
-#endif  // AVM_COST_EST
 
 #endif  // AVM_AV2_ENCODER_RD_H_

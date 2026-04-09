@@ -13,8 +13,6 @@
 #ifndef AVM_AV2_COMMON_ENTROPYMODE_H_
 #define AVM_AV2_COMMON_ENTROPYMODE_H_
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "entropy.h"
 #include "entropymv.h"
 #include "enums.h"
@@ -412,6 +410,5 @@ int av2_get_palette_color_index_context(const uint8_t* color_map, int stride, in
 #ifdef __cplusplus
 } // extern "C"
 #endif
-#endif // NEW_FRAME_CTX
 
 #endif // AVM_AV2_COMMON_ENTROPYMODE_H_

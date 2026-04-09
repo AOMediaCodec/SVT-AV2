@@ -1752,15 +1752,10 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
                                                                               ctx->blk_org_y);
         uint32_t txfm_context_above_index = get_neighbor_array_unit_top_index(pcs->ep_txfm_context_na[tile_idx],
                                                                               ctx->blk_org_x);
-#if NEW_FRAME_CTX
         blk_ptr->av1xd->above_txfm_context = (TXFM_CONTEXT*)&(
             pcs->ep_txfm_context_na[tile_idx]->top_array[txfm_context_above_index]);
         blk_ptr->av1xd->left_txfm_context = (TXFM_CONTEXT*)&(
             pcs->ep_txfm_context_na[tile_idx]->left_array[txfm_context_left_index]);
-#else
-        blk_ptr->av1xd->above_txfm_context = &(pcs->ep_txfm_context_na[tile_idx]->top_array[txfm_context_above_index]);
-        blk_ptr->av1xd->left_txfm_context  = &(pcs->ep_txfm_context_na[tile_idx]->left_array[txfm_context_left_index]);
-#endif
         svt_aom_tx_size_bits(pcs,
                              ctx->blk_ptr->segment_id,
                              md_ctx->md_rate_est_ctx,

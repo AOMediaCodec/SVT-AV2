@@ -10,8 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "../../config/avm_config.h"
 
 #include "../../avm/avm_integer.h"
@@ -330,4 +328,3 @@ void av2_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
     RESET_CDF_COUNTER(fc->coeff_base_ph_cdf, NUM_BASE_LEVELS + 2);
     RESET_CDF_COUNTER(fc->cctx_type_cdf, CCTX_TYPES);
 }
-#endif

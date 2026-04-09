@@ -1093,22 +1093,10 @@ static void obmc_trans_face_off(ModeDecisionCandidateBuffer* cand_bf, PictureCon
             case SV1_SIMPLE_TRANSLATION:
                 break;
             case SV1_OBMC_CAUSAL:
-#if NEW_FRAME_CTX // OBMC will be removed
             default:
                 inter_mode_bits_num_translation = 0;
                 inter_mode_bits_num_obmc        = 0;
                 break;
-#else
-                inter_mode_bits_num_translation = ctx->md_rate_est_ctx->motion_mode_fac_bits1[ctx->blk_geom->bsize][0];
-                inter_mode_bits_num_obmc        = ctx->md_rate_est_ctx->motion_mode_fac_bits1[ctx->blk_geom->bsize][1];
-                break;
-            default:
-                inter_mode_bits_num_translation =
-                    ctx->md_rate_est_ctx->motion_mode_fac_bits[ctx->blk_geom->bsize][SV1_SIMPLE_TRANSLATION];
-                inter_mode_bits_num_obmc =
-                    ctx->md_rate_est_ctx->motion_mode_fac_bits[ctx->blk_geom->bsize][SV1_OBMC_CAUSAL];
-                break;
-#endif
             }
             uint64_t obmc_fast_luma_rate = cand_bf->fast_luma_rate + inter_mode_bits_num_obmc -
                 inter_mode_bits_num_translation;
@@ -1880,15 +1868,9 @@ static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecis
     mv_cost_params->mv_cost_type  = ctx->md_subpel_me_ctrls.skip_diag_refinement >= 3 ? MV_COST_OPT : MV_COST_ENTROPY;
     mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
     mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
-#if NEW_FRAME_CTX
     mv_cost_params->mvjcost   = NULL;
     mv_cost_params->mvcost[0] = NULL;
     mv_cost_params->mvcost[1] = NULL;
-#else
-    mv_cost_params->mvjcost   = ctx->md_rate_est_ctx->nmv_vec_cost;
-    mv_cost_params->mvcost[0] = ctx->md_rate_est_ctx->nmvcoststack[0];
-    mv_cost_params->mvcost[1] = ctx->md_rate_est_ctx->nmvcoststack[1];
-#endif
 }
 
 static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictureBufferDesc* input_pic,
@@ -2234,11 +2216,7 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
    clips input MV (in 1/8 precision) to stay within boundaries of a given ref pic
 */
 static void clip_mv_on_pic_boundary(int32_t blk_org_x, int32_t blk_org_y, int32_t bwidth, int32_t bheight,
-#if NEW_FRAME_CTX // TODO: replace mvx/y with Mv type
                                     EbPictureBufferDesc* ref_pic, int32_t* mvx, int32_t* mvy) {
-#else
-                                    EbPictureBufferDesc* ref_pic, int16_t* mvx, int16_t* mvy) {
-#endif
     if (blk_org_x + (*mvx >> 3) + bwidth > ref_pic->max_width + ref_pic->border) {
         *mvx = (ref_pic->max_width - blk_org_x) << 3;
     }
@@ -2778,7 +2756,6 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, SV1_NEWMV, me_mv, (Mv){{0}}, &drl_index, best_pred_mv);
 #endif
                 ctx->ref_mv.as_int = best_pred_mv[0].as_int;
-#if NEW_FRAME_CTX
                 // TODO: Update search funcs to use int32_t mv components
                 if (b_w_ne_h) {
                     if (md_nsq_me_enabled) {
@@ -2795,16 +2772,6 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
                     md_sq_motion_search(
                         pcs, ctx, input_pic, input_origin_index, rf[0], (int16_t*)&me_mv.x, (int16_t*)&me_mv.y);
                 }
-#else
-                if (b_w_ne_h) {
-                    if (md_nsq_me_enabled) {
-                        md_nsq_motion_search(
-                            pcs, ctx, input_pic, input_origin_index, rf[0], me_results, &me_mv.x, &me_mv.y);
-                    }
-                } else if (md_sq_me_enabled) {
-                    md_sq_motion_search(pcs, ctx, input_pic, input_origin_index, rf[0], &me_mv.x, &me_mv.y);
-                }
-#endif
                 ctx->post_subpel_me_mv_cost[list][ref] = (int32_t)~0;
                 ctx->fp_me_mv[list][ref].as_int        = me_mv.as_int;
 
@@ -3260,14 +3227,9 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
                                +(full_pel_search_height >> 1),
                                1,
                                0,
-#if NEW_FRAME_CTX
                                // update search func to use int32_t mv componenets
                                (int16_t*)&best_search_mv.x,
                                (int16_t*)&best_search_mv.y,
-#else
-                               &best_search_mv.x,
-                               &best_search_mv.y,
-#endif
                                &pme_mv_cost,
                                hbd_md);
             if (me_data_present) {
@@ -3485,15 +3447,8 @@ static uint64_t md_cfl_rd_pick_alpha(PictureControlSet* pcs, ModeDecisionCandida
     uint64_t coeff_bits;
 
     uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
-#if NEW_FRAME_CTX
     // TODO: Update cost
     const int64_t mode_rd = 0;
-#else
-    const int64_t mode_rd = RDCOST(
-        full_lambda,
-        (uint64_t)ctx->md_rate_est_ctx->intra_uv_mode_fac_bits[CFL_ALLOWED][cand_bf->cand->block_mi.mode][UV_CFL_PRED],
-        0);
-#endif
     uint64_t best_rd_uv[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
     uint8_t  best_c[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
 
@@ -3526,23 +3481,15 @@ static uint64_t md_cfl_rd_pick_alpha(PictureControlSet* pcs, ModeDecisionCandida
                           0);
         if (coeff_bits != INT64_MAX) {
             // Collect RD stats for CFL_SIGN_NEG
-#if NEW_FRAME_CTX
             // TODO: Add CFL rate cost
             const int32_t alpha_rate_neg = 0;
-#else
-            const int32_t alpha_rate_neg = ctx->md_rate_est_ctx->cfl_alpha_fac_bits[joint_sign_neg][plane][0];
-#endif
             best_rd_uv[joint_sign_neg][plane] = RDCOST(
                 full_lambda, coeff_bits + alpha_rate_neg, full_dist[DIST_SSD][DIST_CALC_RESIDUAL]);
 
             // Collect RD stats for CFL_SIGN_POS
             const uint8_t joint_sign_pos = PLANE_SIGN_TO_JOINT_SIGN(plane, CFL_SIGN_ZERO, CFL_SIGN_POS);
-#if NEW_FRAME_CTX
             // TODO: Add CFL rate cost
             const int32_t alpha_rate_pos = 0;
-#else
-            const int32_t alpha_rate_pos = ctx->md_rate_est_ctx->cfl_alpha_fac_bits[joint_sign_pos][plane][0];
-#endif
             best_rd_uv[joint_sign_pos][plane] = RDCOST(
                 full_lambda, coeff_bits + alpha_rate_pos, full_dist[DIST_SSD][DIST_CALC_RESIDUAL]);
         }
@@ -3584,11 +3531,7 @@ static uint64_t md_cfl_rd_pick_alpha(PictureControlSet* pcs, ModeDecisionCandida
                         }
                     }
 
-#if NEW_FRAME_CTX
                     const int32_t alpha_rate = 0;
-#else
-                    const int32_t alpha_rate = ctx->md_rate_est_ctx->cfl_alpha_fac_bits[joint_sign][plane][c];
-#endif
                     uint64_t this_rd = RDCOST(
                         full_lambda, coeff_bits + alpha_rate, full_dist[DIST_SSD][DIST_CALC_RESIDUAL]);
                     if (this_rd >= best_rd_uv[joint_sign][plane]) {
@@ -3866,17 +3809,8 @@ static void check_best_indepedant_cfl(PictureControlSet* pcs, EbPictureBufferDes
             ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2, ctx->blk_geom->bsize, 1, 1)) {
         const int use_palette_y = cand_bf->cand->palette_info && (cand_bf->cand->palette_size[0] > 0);
         if (use_palette_y) {
-#if NEW_FRAME_CTX
             // TODO: Add palette cost - is there still UV palette in AV2?
             ind_palette_cost_diff = 0;
-#else
-            const int use_palette_uv = cand_bf->cand->palette_info && (cand_bf->cand->palette_size[1] > 0);
-            ind_palette_cost_diff    = (int64_t)RDCOST(
-                                        full_lambda,
-                                        ctx->md_rate_est_ctx->palette_uv_mode_fac_bits[use_palette_y][use_palette_uv],
-                                        0) -
-                (int64_t)RDCOST(full_lambda, ctx->md_rate_est_ctx->palette_uv_mode_fac_bits[0][use_palette_uv], 0);
-#endif
         }
     }
     // cfl vs. best independent
@@ -4408,14 +4342,9 @@ static INLINE bool search_dct_dct_only(PictureControlSet* pcs, ModeDecisionConte
 static int32_t av1_txt_rate_est(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, bool is_inter,
                                 TxSize tx_size, TxType tx_type, bool reduced_tx_set_used) {
     if (get_ext_tx_types(tx_size, is_inter, reduced_tx_set_used) > 1) {
-#if NEW_FRAME_CTX
         UNUSED(ctx);
         UNUSED(cand_bf);
         UNUSED(tx_type);
-#else
-        const TxSize square_tx_size = txsize_sqr_map[tx_size];
-        assert(square_tx_size < EXT_TX_SIZES);
-#endif
 
         const int32_t ext_tx_set = get_ext_tx_set(tx_size, is_inter, reduced_tx_set_used);
         if (ext_tx_set == 0) {
@@ -4423,23 +4352,11 @@ static int32_t av1_txt_rate_est(ModeDecisionContext* ctx, ModeDecisionCandidateB
         }
 
         if (is_inter) {
-#if NEW_FRAME_CTX
             // TODO: Update TXT cost
             return 0;
-#else
-            return ctx->md_rate_est_ctx->inter_tx_type_fac_bits[ext_tx_set][square_tx_size][tx_type];
-#endif
         } else {
-#if NEW_FRAME_CTX
             // TODO: Update TXT cost
             return 0;
-#else
-            const PredictionMode intra_dir = cand_bf->cand->block_mi.filter_intra_mode != FILTER_INTRA_MODES
-                ? fimode_to_intradir[cand_bf->cand->block_mi.filter_intra_mode]
-                : cand_bf->cand->block_mi.mode;
-            assert(intra_dir < SV1_INTRA_MODES);
-            return ctx->md_rate_est_ctx->intra_tx_type_fac_bits[ext_tx_set][square_tx_size][intra_dir][tx_type];
-#endif
         }
     }
     return 0;
@@ -6216,8 +6133,6 @@ static bool get_perform_tx_flag(ModeDecisionContext* ctx, ModeDecisionCandidateB
     if (ctx->lpd1_bypass_tx_th) {
         // MDS0 always performed on 8bit, so use 8bit lambda with the MDS0 distortion
         const uint32_t full_lambda = ctx->full_lambda_md[EB_8_BIT_MD];
-#if NEW_FRAME_CTX
-#if AVM_COST_EST
         const uint64_t est_skip_cost = RDCOST(
             full_lambda,
             cand_bf->fast_luma_rate + ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][1]),
@@ -6227,28 +6142,6 @@ static bool get_perform_tx_flag(ModeDecisionContext* ctx, ModeDecisionCandidateB
                                        ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][0]) +
                                        INIT_BIT_EST,
                                    (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) << 4);
-#else
-        const uint64_t est_skip_cost = RDCOST(
-            full_lambda,
-            cand_bf->fast_luma_rate + ((uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[ctx->skip_coeff_ctx][1]),
-            cand_bf->full_dist << 4);
-        const uint64_t th = RDCOST(full_lambda,
-                                   cand_bf->fast_luma_rate +
-                                       ((uint64_t)ctx->md_rate_est_ctx->skip_txfm_cost[ctx->skip_coeff_ctx][0]) +
-                                       INIT_BIT_EST,
-                                   (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) << 4);
-#endif
-#else
-        const uint64_t est_skip_cost = RDCOST(
-            full_lambda,
-            cand_bf->fast_luma_rate + ((uint64_t)ctx->md_rate_est_ctx->skip_fac_bits[ctx->skip_coeff_ctx][1]),
-            cand_bf->full_dist << 4);
-        const uint64_t th = RDCOST(full_lambda,
-                                   cand_bf->fast_luma_rate +
-                                       ((uint64_t)ctx->md_rate_est_ctx->skip_fac_bits[ctx->skip_coeff_ctx][0]) +
-                                       INIT_BIT_EST,
-                                   (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) << 4);
-#endif
         if (est_skip_cost * 100 < ctx->lpd1_bypass_tx_th * th) {
             perform_tx = 0;
         }
@@ -6434,26 +6327,11 @@ static void get_start_end_tx_depth(PictureControlSet* pcs, ModeDecisionContext* 
 // stage (e.g. WM/OBMC refinement).
 static INLINE void update_refined_mv_fast_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                                ModeDecisionCandidate* cand, Mv default_mv, Mv default_ref_mv) {
-#if NEW_FRAME_CTX // TODO: update the cost properly
     UNUSED(ctx);
     UNUSED(cand_bf);
     UNUSED(cand);
     UNUSED(default_mv);
     UNUSED(default_ref_mv);
-#else
-    const int32_t default_mv_rate = svt_av2_mv_bit_cost(&default_mv,
-                                                        &default_ref_mv,
-                                                        ctx->md_rate_est_ctx->nmv_vec_cost,
-                                                        ctx->md_rate_est_ctx->nmvcoststack,
-                                                        MV_COST_WEIGHT);
-
-    const Mv      mv              = cand->block_mi.mv[0];
-    const Mv      ref_mv          = cand->pred_mv[0];
-    const int32_t refined_mv_rate = svt_av2_mv_bit_cost(
-        &mv, &ref_mv, ctx->md_rate_est_ctx->nmv_vec_cost, ctx->md_rate_est_ctx->nmvcoststack, MV_COST_WEIGHT);
-
-    cand_bf->fast_luma_rate = cand_bf->fast_luma_rate + refined_mv_rate - default_mv_rate;
-#endif
 }
 
 static INLINE void opt_non_translation_motion_mode(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -7706,44 +7584,6 @@ int      svt_aom_get_reference_mode_context_new(const MacroBlockD* xd);
 uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_ptr, uint8_t ref_frame_type,
                                       bool is_compound);
 
-#if !NEW_FRAME_CTX
-/*
- * Estimate the rate of signaling all available ref_frame_type
- */
-static void estimate_ref_frames_num_bits(ModeDecisionContext* ctx, PictureControlSet* pcs) {
-    uint64_t     comp_inter_fac_bits_uni = 0;
-    uint64_t     comp_inter_fac_bits_bi  = 0;
-    FrameHeader* frm_hdr                 = &pcs->ppcs->frm_hdr;
-    // does the feature use compound prediction or not
-    // (if not specified at the frame/segment level)
-    if (frm_hdr->reference_mode == REFERENCE_MODE_SELECT) {
-        if (MIN(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) >= 8) {
-            int32_t reference_mode_context;
-            // aom_write_symbol(w, is_compound, svt_aom_get_reference_mode_cdf(blk_ptr->av1xd), 2);
-            reference_mode_context  = svt_aom_get_reference_mode_context_new(ctx->blk_ptr->av1xd);
-            comp_inter_fac_bits_uni = ctx->md_rate_est_ctx->comp_inter_fac_bits[reference_mode_context][0];
-            comp_inter_fac_bits_bi  = ctx->md_rate_est_ctx->comp_inter_fac_bits[reference_mode_context][1];
-        }
-    }
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
-
-        //single ref/list
-        if (rf[1] == NONE_FRAME) {
-            MvReferenceFrame ref_frame_type                   = rf[0];
-            ctx->estimate_ref_frames_num_bits[ref_frame_type] = estimate_ref_frame_type_bits(
-                                                                    ctx, ctx->blk_ptr, ref_frame_type, 0) +
-                comp_inter_fac_bits_uni;
-        } else {
-            ctx->estimate_ref_frames_num_bits[ref_pair] = estimate_ref_frame_type_bits(ctx, ctx->blk_ptr, ref_pair, 1) +
-                comp_inter_fac_bits_bi;
-        }
-    }
-}
-#endif
-
 static void calc_scr_to_recon_dist_per_quadrant(ModeDecisionContext* ctx, EbPictureBufferDesc* input_pic,
                                                 const uint32_t               input_origin_index,
                                                 const uint32_t               input_cb_origin_in_index,
@@ -7961,11 +7801,7 @@ static void md_encode_block_light_pd0(PictureControlSet* pcs, ModeDecisionContex
     }
 
     if (ctx->lpd0_ctrls.pd0_level == VERY_LIGHT_PD0) {
-#if NEW_FRAME_CTX
         uint32_t rate = 0;
-#else
-        uint32_t rate = ctx->md_rate_est_ctx->partition_fac_bits[0][SV1_PARTITION_NONE];
-#endif
         uint64_t dist      = ctx->mds0_best_cost;
         ctx->blk_ptr->cost = RDCOST(ctx->full_sb_lambda_md[EB_8_BIT_MD], rate, dist);
     } else {
@@ -8708,13 +8544,6 @@ static void md_encode_block_light_pd1(PictureControlSet* pcs, ModeDecisionContex
         read_refine_me_mvs_light_pd1(pcs, input_pic, ctx);
     }
     generate_md_stage_0_cand_light_pd1(ctx, &fast_candidate_total_count, pcs);
-#if !NEW_FRAME_CTX
-    if (pcs->slice_type != I_SLICE && ctx->approx_inter_rate < 2) {
-        if (!ctx->shut_fast_rate) {
-            estimate_ref_frames_num_bits(ctx, pcs);
-        }
-    }
-#endif
 
     ctx->md_stage       = MD_STAGE_0;
     ctx->mds0_best_idx  = 0;
@@ -9072,13 +8901,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     uint32_t fast_candidate_total_count;
     ctx->md_stage = MD_STAGE_0;
     generate_md_stage_0_cand(pcs, ctx, pc_tree, &fast_candidate_total_count);
-#if !NEW_FRAME_CTX
-    if (pcs->slice_type != I_SLICE && ctx->approx_inter_rate < 2) {
-        if (!ctx->shut_fast_rate) {
-            estimate_ref_frames_num_bits(ctx, pcs);
-        }
-    }
-#endif
     CandClass cand_class_it;
     uint32_t  buffer_start_idx = 0;
     uint32_t  buffer_count_for_curr_class;

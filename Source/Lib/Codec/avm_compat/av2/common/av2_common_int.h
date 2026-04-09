@@ -36,7 +36,6 @@
 // From avm_codec.h
 /*!\brief OBU types. */
 typedef enum ATTRIBUTE_PACKED {
-#if AVM_EC
     /* AVM/AV2 OBU type values - 5-bit header field */
     OBU_SEQUENCE_HEADER = 1,
     OBU_TEMPORAL_DELIMITER,
@@ -66,17 +65,6 @@ typedef enum ATTRIBUTE_PACKED {
     OBU_PADDING,
     NUM_OBU_TYPES,
     OBU_METADATA = 5, /* TODO: map to AVM_OBU_METADATA_SHORT=8 when metadata port is done */
-#else
-    /* AV1 OBU type values - 4-bit header field */
-    OBU_SEQUENCE_HEADER        = 1,
-    OBU_TEMPORAL_DELIMITER     = 2,
-    OBU_FRAME_HEADER           = 3,
-    OBU_TILE_GROUP             = 4,
-    OBU_METADATA               = 5,
-    OBU_FRAME                  = 6,
-    OBU_REDUNDANT_FRAME_HEADER = 7,
-    OBU_PADDING                = 15,
-#endif
 } OBU_TYPE;
 typedef OBU_TYPE ObuType;
 
@@ -1653,7 +1641,6 @@ typedef struct AV2Common {
      * we should migrate the encoder to use the ci_params_per_layer array.
      */
     //ContentInterpretation ci_params_encoder;
-#if NEW_FRAME_CTX
     /*!
      * Current CDFs of all the symbols for the current frame.
      */
@@ -1664,7 +1651,6 @@ typedef struct AV2Common {
      * copied from default CDF tables for each symbol.
      */
     FRAME_CONTEXT* default_frame_context;
-#endif
 
     /*!
      * Parameters related to tiling.
@@ -1962,11 +1948,9 @@ typedef struct AV2Common {
 
 } AV2_COMMON;
 
-#if REMOVE_AV1_EC
 static INLINE int av2_is_valid_seq_level_idx(AV2_LEVEL seq_level_idx) {
     return seq_level_idx == SEQ_LEVEL_MAX || (seq_level_idx < SEQ_LEVELS);
 }
-#endif
 
 static INLINE int av2_num_planes(const AV2_COMMON* cm) {
     return cm->seq_params.monochrome ? 1 : MAX_MB_PLANE;

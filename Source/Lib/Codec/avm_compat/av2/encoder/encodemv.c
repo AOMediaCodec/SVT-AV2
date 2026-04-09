@@ -10,9 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-#include "EbDebugMacros.h"
-#if AVM_COST_EST
-
 #include <assert.h>
 
 #include "../common/cost.h"
@@ -233,4 +230,3 @@ void av2_build_vq_nmv_cost_table(MvCosts *mv_costs, const nmv_context *ctx,
     }
 }
 
-#endif  // AVM_COST_EST

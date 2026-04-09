@@ -38,7 +38,6 @@ typedef struct {
 } SubpelMvLimits;
 
 #pragma pack(push, 1)
-#if NEW_FRAME_CTX
 typedef union Mv {
     struct {
         int32_t x;
@@ -47,16 +46,6 @@ typedef union Mv {
 
     uint64_t as_int; /* facilitates faster equality tests and copies */
 } Mv;
-#else
-typedef union Mv {
-    struct {
-        int16_t x;
-        int16_t y;
-    };
-
-    uint32_t as_int; /* facilitates faster equality tests and copies */
-} Mv;
-#endif
 #pragma pack(pop)
 
 #if CONFIG_SMVP_IMPROVEMENT
@@ -129,7 +118,6 @@ static const PRECISION_SET av2_mv_precision_sets[3] = {
 
 #define GET_MV_RAWPEL(x) (((x) + 3 + ((x) >= 0)) >> 3)
 #define GET_MV_SUBPEL(x) ((x) * 8)
-#if NEW_FRAME_CTX
 #define MV_IN_USE_BITS 16
 // Maximum and minimum allowed 1/16th pel motion vector value in 18bits
 #define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
@@ -171,7 +159,6 @@ static INLINE void full_pel_lower_mv_precision_one_comp(int* comp_value, MvSubpe
         *comp_value = clamp(value, GET_MV_RAWPEL(MV_LOW) + radix, GET_MV_RAWPEL(MV_UPP) - radix);
     }
 }
-#endif
 
 static AOM_INLINE Mv get_fullmv_from_mv(const Mv* subpel_mv) {
     const Mv full_mv = {{(int16_t)GET_MV_RAWPEL(subpel_mv->x), (int16_t)GET_MV_RAWPEL(subpel_mv->y)}};

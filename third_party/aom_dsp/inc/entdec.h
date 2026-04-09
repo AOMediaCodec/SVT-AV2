@@ -43,11 +43,7 @@ struct od_ec_dec {
     As we shift up during renormalization, if we don't have enough bits left in
      the window to fill the top 16, we'll read in more bits of the coded
      value.*/
-#if NEW_FRAME_CTX
   od_ec_window dif;
-#else
-  OdEcWindow dif;
-#endif
   /*The number of values in the current range.*/
   uint16_t rng;
   /*The number of bits of data in the current value.*/

@@ -13,8 +13,6 @@
 #ifndef AVM_AV2_COMMON_ENTROPY_INITS_MODES_H_
 #define AVM_AV2_COMMON_ENTROPY_INITS_MODES_H_
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "../../config/avm_config.h"
 
 #include "entropymode.h"
@@ -1635,5 +1633,4 @@ static const avm_cdf_prob default_intra_dip_mode_n6_cdf[CDF_SIZE(6)] = {AVM_CDF6
 #ifdef __cplusplus
 } // extern "C"
 #endif
-#endif // NEW_FRAME_CTX
 #endif // AVM_AV2_COMMON_ENTROPY_INITS_MODES_H_

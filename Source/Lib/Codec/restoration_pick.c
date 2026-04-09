@@ -629,30 +629,10 @@ static SgrprojInfo search_selfguided_restoration(const uint8_t* dat8, int32_t wi
     return ret;
 }
 
-#if !NEW_FRAME_CTX
-int32_t svt_aom_count_primitive_refsubexpfin(uint16_t n, uint16_t k, uint16_t ref, uint16_t v);
-#endif
-
 static int32_t count_sgrproj_bits(SgrprojInfo* sgrproj_info, SgrprojInfo* ref_sgrproj_info) {
     int32_t bits = SGRPROJ_PARAMS_BITS;
-#if NEW_FRAME_CTX // SG filter will be removed in AV2
     UNUSED(sgrproj_info);
     UNUSED(ref_sgrproj_info);
-#else
-    const SgrParamsType* params = &svt_aom_eb_sgr_params[sgrproj_info->ep];
-    if (params->r[0] > 0) {
-        bits += svt_aom_count_primitive_refsubexpfin(SGRPROJ_PRJ_MAX0 - SGRPROJ_PRJ_MIN0 + 1,
-                                                     SGRPROJ_PRJ_SUBEXP_K,
-                                                     (uint16_t)(ref_sgrproj_info->xqd[0] - SGRPROJ_PRJ_MIN0),
-                                                     (uint16_t)(sgrproj_info->xqd[0] - SGRPROJ_PRJ_MIN0));
-    }
-    if (params->r[1] > 0) {
-        bits += svt_aom_count_primitive_refsubexpfin(SGRPROJ_PRJ_MAX1 - SGRPROJ_PRJ_MIN1 + 1,
-                                                     SGRPROJ_PRJ_SUBEXP_K,
-                                                     (uint16_t)(ref_sgrproj_info->xqd[1] - SGRPROJ_PRJ_MIN1),
-                                                     (uint16_t)(sgrproj_info->xqd[1] - SGRPROJ_PRJ_MIN1));
-    }
-#endif
     return bits;
 }
 
@@ -1011,41 +991,10 @@ static void finalize_sym_filter(int32_t wiener_win, int32_t* f, InterpKernel fi)
 
 static int32_t count_wiener_bits(int32_t wiener_win, WienerInfo* wiener_info, WienerInfo* ref_wiener_info) {
     int32_t bits = 0;
-#if NEW_FRAME_CTX
     // TODO: Update wiener bits
     UNUSED(wiener_win);
     UNUSED(wiener_info);
     UNUSED(ref_wiener_info);
-#else
-    if (wiener_win == WIENER_WIN) {
-        bits += svt_aom_count_primitive_refsubexpfin(WIENER_FILT_TAP0_MAXV - WIENER_FILT_TAP0_MINV + 1,
-                                                     WIENER_FILT_TAP0_SUBEXP_K,
-                                                     ref_wiener_info->vfilter[0] - WIENER_FILT_TAP0_MINV,
-                                                     wiener_info->vfilter[0] - WIENER_FILT_TAP0_MINV);
-    }
-    bits += svt_aom_count_primitive_refsubexpfin(WIENER_FILT_TAP1_MAXV - WIENER_FILT_TAP1_MINV + 1,
-                                                 WIENER_FILT_TAP1_SUBEXP_K,
-                                                 ref_wiener_info->vfilter[1] - WIENER_FILT_TAP1_MINV,
-                                                 wiener_info->vfilter[1] - WIENER_FILT_TAP1_MINV);
-    bits += svt_aom_count_primitive_refsubexpfin(WIENER_FILT_TAP2_MAXV - WIENER_FILT_TAP2_MINV + 1,
-                                                 WIENER_FILT_TAP2_SUBEXP_K,
-                                                 ref_wiener_info->vfilter[2] - WIENER_FILT_TAP2_MINV,
-                                                 wiener_info->vfilter[2] - WIENER_FILT_TAP2_MINV);
-    if (wiener_win == WIENER_WIN) {
-        bits += svt_aom_count_primitive_refsubexpfin(WIENER_FILT_TAP0_MAXV - WIENER_FILT_TAP0_MINV + 1,
-                                                     WIENER_FILT_TAP0_SUBEXP_K,
-                                                     ref_wiener_info->hfilter[0] - WIENER_FILT_TAP0_MINV,
-                                                     wiener_info->hfilter[0] - WIENER_FILT_TAP0_MINV);
-    }
-    bits += svt_aom_count_primitive_refsubexpfin(WIENER_FILT_TAP1_MAXV - WIENER_FILT_TAP1_MINV + 1,
-                                                 WIENER_FILT_TAP1_SUBEXP_K,
-                                                 ref_wiener_info->hfilter[1] - WIENER_FILT_TAP1_MINV,
-                                                 wiener_info->hfilter[1] - WIENER_FILT_TAP1_MINV);
-    bits += svt_aom_count_primitive_refsubexpfin(WIENER_FILT_TAP2_MAXV - WIENER_FILT_TAP2_MINV + 1,
-                                                 WIENER_FILT_TAP2_SUBEXP_K,
-                                                 ref_wiener_info->hfilter[2] - WIENER_FILT_TAP2_MINV,
-                                                 wiener_info->hfilter[2] - WIENER_FILT_TAP2_MINV);
-#endif
     return bits;
 }
 

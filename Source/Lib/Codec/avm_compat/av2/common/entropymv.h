@@ -13,8 +13,6 @@
 #ifndef AVM_AV2_COMMON_ENTROPYMV_H_
 #define AVM_AV2_COMMON_ENTROPYMV_H_
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "../../config/avm_config.h"
 
 #include "../../avm_dsp/prob.h"
@@ -106,6 +104,5 @@ typedef struct {
 #ifdef __cplusplus
 } // extern "C"
 #endif
-#endif // NEW_FRAME_CTX
 
 #endif // AVM_AV2_COMMON_ENTROPYMV_H_
