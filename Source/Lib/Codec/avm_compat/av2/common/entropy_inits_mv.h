@@ -13,8 +13,6 @@
 #ifndef AVM_AV2_COMMON_ENTROPY_INITS_MV_H_
 #define AVM_AV2_COMMON_ENTROPY_INITS_MV_H_
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "../../config/avm_config.h"
 #include "entropymv.h"
 
@@ -92,5 +90,4 @@ static const nmv_context default_nmv_context = {
 #ifdef __cplusplus
 } // extern "C"
 #endif
-#endif // NEW_FRAME_CTX
 #endif // AVM_AV2_COMMON_ENTROPY_INITS_MV_H_

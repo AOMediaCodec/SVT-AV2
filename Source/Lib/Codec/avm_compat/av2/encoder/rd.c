@@ -10,9 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-#include "EbDebugMacros.h"
-#if AVM_COST_EST
-
 #include <assert.h>
 
 #include "../common/cost.h"
@@ -1128,4 +1125,3 @@ void av2_fill_mv_costs(const FRAME_CONTEXT *fc, int integer_mv,
     (void)fr_mv_precision;
 }
 
-#endif  // AVM_COST_EST

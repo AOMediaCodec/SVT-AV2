@@ -136,11 +136,9 @@ static INLINE int svt_av2_is_subpelmv_in_range(const SubpelMvLimits* mv_limits, 
 // JOINT_MV, and comp_cost covers the cost of transmitting the actual motion
 // vector.
 static INLINE int svt_mv_cost(const Mv* mv, const int* joint_cost, const int* const comp_cost[2]) {
-#if NEW_FRAME_CTX
     if (joint_cost == NULL || comp_cost == NULL) {
         return 0;
     }
-#endif
     // The y-component (row component) of the MV is coded first, so the cost is in the 0th idx
     return joint_cost[svt_av2_get_mv_joint(mv)] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, mv->y)] +
         comp_cost[1][CLIP3(MV_LOW, MV_UPP, mv->x)];

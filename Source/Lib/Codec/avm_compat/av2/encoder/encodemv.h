@@ -13,9 +13,6 @@
 #ifndef AVM_AV2_ENCODER_ENCODEMV_H_
 #define AVM_AV2_ENCODER_ENCODEMV_H_
 
-#include "EbDebugMacros.h"
-#if AVM_COST_EST
-
 #include "../common/entropymv.h"
 #include "md_rate_estimation.h"
 
@@ -65,7 +62,5 @@ static INLINE int get_map_shell_class(const int shell_class) {
 #ifdef __cplusplus
 }  // extern "C"
 #endif
-
-#endif  // AVM_COST_EST
 
 #endif  // AVM_AV2_ENCODER_ENCODEMV_H_

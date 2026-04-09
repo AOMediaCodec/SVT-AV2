@@ -13,8 +13,6 @@
 #ifndef AVM_AV2_COMMON_COMMON_DATA_H_
 #define AVM_AV2_COMMON_COMMON_DATA_H_
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include <assert.h>
 #include <stdbool.h>
 
@@ -61,5 +59,4 @@ static const uint16_t av2_block_size_high[BLOCK_SIZES_ALL] = {
 #ifdef __cplusplus
 } // extern "C"
 #endif
-#endif // NEW_FRAME_CTX
 #endif // AVM_AV2_COMMON_COMMON_DATA_H_

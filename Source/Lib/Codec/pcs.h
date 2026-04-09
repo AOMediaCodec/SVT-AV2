@@ -761,9 +761,7 @@ typedef struct PictureParentControlSet {
     EbObjectWrapper*           previous_picture_control_set_wrapper_ptr;
     EbObjectWrapper*           output_stream_wrapper_ptr;
     Av1Common*                 av1_cm;
-#if NEW_FRAME_CTX
     AV2_COMMON* av2_cm;
-#endif
 
     uint8_t hbd_md;
 

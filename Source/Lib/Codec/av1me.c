@@ -198,19 +198,9 @@ int svt_av2_get_mvpred_var(const IntraBcContext* x, const Mv* best_mv, const Mv*
     const Buf2D* const in_what = &x->xdplane[0].pre[0];
     const Mv           mv      = {{best_mv->x * 8, best_mv->y * 8}};
     unsigned int       unused;
-#if NEW_FRAME_CTX
     // TODO: Update mv_bit_cost function
     return vfp->vf(what->buf, what->stride, get_buf_from_mv(in_what, best_mv), in_what->stride, &unused) +
         (use_mvcost ? svt_aom_mv_err_cost_light(&mv, center_mv) : 0);
-#else
-    if (x->approx_inter_rate) {
-        return vfp->vf(what->buf, what->stride, get_buf_from_mv(in_what, best_mv), in_what->stride, &unused) +
-            (use_mvcost ? svt_aom_mv_err_cost_light(&mv, center_mv) : 0);
-    } else {
-        return vfp->vf(what->buf, what->stride, get_buf_from_mv(in_what, best_mv), in_what->stride, &unused) +
-            (use_mvcost ? svt_aom_mv_err_cost(&mv, center_mv, x->nmv_vec_cost, x->mv_cost_stack, x->errorperbit) : 0);
-    }
-#endif
 }
 
 // Exhaustive motion search around a given centre position with a given
@@ -629,19 +619,9 @@ static int get_obmc_mvpred_var(const IntraBcContext* x, const int32_t* wsrc, con
     const Buf2D* in_what = (const Buf2D*)(&x->xdplane[0].pre[is_second]);
     const Mv     mv      = {{best_mv->x * 8, best_mv->y * 8}};
     unsigned int unused;
-#if NEW_FRAME_CTX
     // TODO: Update mv_bit_cost function
     return vfp->ovf(get_buf_from_mv((const Buf2D*)in_what, best_mv), in_what->stride, wsrc, mask, &unused) +
         (use_mvcost ? svt_aom_mv_err_cost_light(&mv, center_mv) : 0);
-#else
-    if (x->approx_inter_rate) {
-        return vfp->ovf(get_buf_from_mv((const Buf2D*)in_what, best_mv), in_what->stride, wsrc, mask, &unused) +
-            (use_mvcost ? svt_aom_mv_err_cost_light(&mv, center_mv) : 0);
-    } else {
-        return vfp->ovf(get_buf_from_mv((const Buf2D*)in_what, best_mv), in_what->stride, wsrc, mask, &unused) +
-            (use_mvcost ? svt_aom_mv_err_cost(&mv, center_mv, x->nmv_vec_cost, x->mv_cost_stack, x->errorperbit) : 0);
-    }
-#endif
 }
 
 static int obmc_refining_search_sad(const IntraBcContext* x, const int32_t* wsrc, const int32_t* mask, Mv* ref_mv,
@@ -740,26 +720,17 @@ static unsigned int setup_obmc_center_error(const int32_t* mask, const Mv* bestm
     unsigned int besterr;
     besterr     = vfp->ovf(y + offset, y_stride, wsrc, mask, sse1);
     *distortion = besterr;
-#if NEW_FRAME_CTX
     UNUSED(error_per_bit);
     UNUSED(mvjcost);
     UNUSED(mvcost);
     UNUSED(use_low_precision_cost_estimation);
     // TODO: Update mv_bit_cost function
     besterr += svt_aom_mv_err_cost_light(bestmv, ref_mv);
-#else
-    if (use_low_precision_cost_estimation) {
-        besterr += svt_aom_mv_err_cost_light(bestmv, ref_mv);
-    } else {
-        besterr += svt_aom_mv_err_cost(bestmv, ref_mv, mvjcost, mvcost, error_per_bit);
-    }
-#endif
     return besterr;
 }
 
 /* returns subpixel variance error function */
 #define DIST(r, c) vfp->osvf(pre(y, y_stride, r, c), y_stride, sp(c), sp(r), z, mask, &sse)
-#if NEW_FRAME_CTX
 // TODO: Update mv_bit_cost function
 #define CHECK_BETTER(v, r, c, lp)                                       \
     do {                                                                \
@@ -777,29 +748,7 @@ static unsigned int setup_obmc_center_error(const int32_t* mask, const Mv* bestm
         } else                                                          \
             v = INT_MAX;                                                \
     } while (0)
-#else
-#define CHECK_BETTER(v, r, c, lp)                                                                     \
-    do {                                                                                              \
-        if (c >= minc && c <= maxc && r >= minr && r <= maxr) {                                       \
-            thismse = (DIST(r, c));                                                                   \
-                                                                                                      \
-            if (lp)                                                                                   \
-                v = svt_aom_mv_err_cost_light(&(const Mv){{c, r}}, ref_mv);                           \
-            else                                                                                      \
-                v = svt_aom_mv_err_cost(&(const Mv){{c, r}}, ref_mv, mvjcost, mvcost, error_per_bit); \
-            if ((v + thismse) < besterr) {                                                            \
-                besterr     = v + thismse;                                                            \
-                br          = r;                                                                      \
-                bc          = c;                                                                      \
-                *distortion = thismse;                                                                \
-                *sse1       = sse;                                                                    \
-            }                                                                                         \
-        } else                                                                                        \
-            v = INT_MAX;                                                                              \
-    } while (0)
-#endif
 #define CHECK_BETTER0(v, r, c, lp) CHECK_BETTER(v, r, c, lp)
-#if NEW_FRAME_CTX
 // TODO: Update mv_bit_cost function
 #define CHECK_BETTER1(v, r, c, lp)                                              \
     do {                                                                        \
@@ -832,42 +781,6 @@ static unsigned int setup_obmc_center_error(const int32_t* mask, const Mv* bestm
         } else                                                                  \
             v = INT_MAX;                                                        \
     } while (0)
-#else
-#define CHECK_BETTER1(v, r, c, lp)                                                         \
-    do {                                                                                   \
-        if (c >= minc && c <= maxc && r >= minr && r <= maxr) {                            \
-            Mv this_mv = {{c, r}};                                                         \
-            thismse    = upsampled_obmc_pref_error(xd,                                     \
-                                                cm,                                     \
-                                                mi_row,                                 \
-                                                mi_col,                                 \
-                                                &this_mv,                               \
-                                                mask,                                   \
-                                                vfp,                                    \
-                                                z,                                      \
-                                                pre(y, y_stride, r, c),                 \
-                                                y_stride,                               \
-                                                sp(c),                                  \
-                                                sp(r),                                  \
-                                                w,                                      \
-                                                h,                                      \
-                                                &sse,                                   \
-                                                use_accurate_subpel_search);            \
-            if (lp)                                                                        \
-                v = svt_aom_mv_err_cost_light(&this_mv, ref_mv);                           \
-            else                                                                           \
-                v = svt_aom_mv_err_cost(&this_mv, ref_mv, mvjcost, mvcost, error_per_bit); \
-            if ((v + thismse) < besterr) {                                                 \
-                besterr     = v + thismse;                                                 \
-                br          = r;                                                           \
-                bc          = c;                                                           \
-                *distortion = thismse;                                                     \
-                *sse1       = sse;                                                         \
-            }                                                                              \
-        } else                                                                             \
-            v = INT_MAX;                                                                   \
-    } while (0)
-#endif
 #define SECOND_LEVEL_CHECKS_BEST(k)                          \
     do {                                                     \
         unsigned int second;                                 \
@@ -933,20 +846,12 @@ static unsigned int upsampled_setup_obmc_center_error(MacroBlockD* xd, const Av1
     unsigned int besterr = upsampled_obmc_pref_error(
         xd, cm, mi_row, mi_col, bestmv, mask, vfp, wsrc, y + offset, y_stride, 0, 0, w, h, sse1, subpel_search);
     *distortion = besterr;
-#if NEW_FRAME_CTX
     UNUSED(error_per_bit);
     UNUSED(mvjcost);
     UNUSED(mvcost);
     UNUSED(use_low_precision_cost_estimation);
     // TODO: Update mv_bit_cost function
     besterr += svt_aom_mv_err_cost_light(bestmv, ref_mv);
-#else
-    if (use_low_precision_cost_estimation) {
-        besterr += svt_aom_mv_err_cost_light(bestmv, ref_mv);
-    } else {
-        besterr += svt_aom_mv_err_cost(bestmv, ref_mv, mvjcost, mvcost, error_per_bit);
-    }
-#endif
     return besterr;
 }
 
@@ -1053,16 +958,8 @@ int svt_av2_find_best_obmc_sub_pixel_tree_up(ModeDecisionContext* ctx, IntraBcCo
                                                           &sse,
                                                           use_accurate_subpel_search)
                        : vfp->osvf(pre(y, y_stride, tr, tc), y_stride, sp(tc), sp(tr), src_address, mask, &sse);
-#if NEW_FRAME_CTX
                 // TODO: Update mv_bit_cost function
                 cost_array[idx] = thismse + svt_aom_mv_err_cost_light(&this_mv, ref_mv);
-#else
-                if (lp) {
-                    cost_array[idx] = thismse + svt_aom_mv_err_cost_light(&this_mv, ref_mv);
-                } else {
-                    cost_array[idx] = thismse + svt_aom_mv_err_cost(&this_mv, ref_mv, mvjcost, mvcost, error_per_bit);
-                }
-#endif
                 if (cost_array[idx] < besterr) {
                     best_idx    = idx;
                     besterr     = cost_array[idx];
@@ -1100,16 +997,8 @@ int svt_av2_find_best_obmc_sub_pixel_tree_up(ModeDecisionContext* ctx, IntraBcCo
                                                       &sse,
                                                       use_accurate_subpel_search)
                    : vfp->osvf(pre(y, y_stride, tr, tc), y_stride, sp(tc), sp(tr), src_address, mask, &sse);
-#if NEW_FRAME_CTX
             // TODO: Update mv_bit_cost function
             cost_array[4] = thismse + svt_aom_mv_err_cost_light(&this_mv, ref_mv);
-#else
-            if (lp) {
-                cost_array[4] = thismse + svt_aom_mv_err_cost_light(&this_mv, ref_mv);
-            } else {
-                cost_array[4] = thismse + svt_aom_mv_err_cost(&this_mv, ref_mv, mvjcost, mvcost, error_per_bit);
-            }
-#endif
 
             if (cost_array[4] < besterr) {
                 best_idx    = 4;

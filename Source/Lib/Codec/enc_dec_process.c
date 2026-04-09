@@ -32,38 +32,7 @@
 
 #include "pack_unpack_c.h"
 #include "deblocking_filter.h"
-#if AVM_COST_EST
 #include "avm_compat/av2/encoder/rd.h"
-#endif
-
-#if !AVM_COST_EST
-static void copy_mv_rate(PictureControlSet* pcs, MdRateEstimationContext* dst_rate) {
-#if NEW_FRAME_CTX
-    UNUSED(pcs);
-    UNUSED(dst_rate);
-#else
-    FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-
-    memcpy(dst_rate->nmv_vec_cost, pcs->md_rate_est_ctx->nmv_vec_cost, MV_JOINTS * sizeof(int32_t));
-
-    if (frm_hdr->allow_high_precision_mv) {
-        memcpy(dst_rate->nmv_costs_hp, pcs->md_rate_est_ctx->nmv_costs_hp, 2 * MV_VALS * sizeof(int32_t));
-    } else {
-        memcpy(dst_rate->nmv_costs, pcs->md_rate_est_ctx->nmv_costs, 2 * MV_VALS * sizeof(int32_t));
-    }
-
-    dst_rate->nmvcoststack[0] = frm_hdr->allow_high_precision_mv ? &dst_rate->nmv_costs_hp[0][MV_MAX]
-                                                                 : &dst_rate->nmv_costs[0][MV_MAX];
-    dst_rate->nmvcoststack[1] = frm_hdr->allow_high_precision_mv ? &dst_rate->nmv_costs_hp[1][MV_MAX]
-                                                                 : &dst_rate->nmv_costs[1][MV_MAX];
-
-    if (frm_hdr->allow_intrabc) {
-        memcpy(dst_rate->dv_cost, pcs->md_rate_est_ctx->dv_cost, 2 * MV_VALS * sizeof(int32_t));
-        memcpy(dst_rate->dv_joint_cost, pcs->md_rate_est_ctx->dv_joint_cost, MV_JOINTS * sizeof(int32_t));
-    }
-#endif
-}
-#endif
 
 static void enc_dec_context_dctor(EbPtr p) {
     EbThreadContext* thread_ctx = (EbThreadContext*)p;
@@ -2531,160 +2500,6 @@ static EbErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) 
 #define AVG_CDF_WEIGHT_LEFT 3
 #define AVG_CDF_WEIGHT_TOP 1
 
-#if !NEW_FRAME_CTX
-static NOINLINE void avg_cdf_symbol(AomCdfProb* cdf_ptr_left, AomCdfProb* cdf_ptr_tr, int num_cdfs, int cdf_stride,
-                                    int nsymbs, int wt_left, int wt_tr) {
-    for (int i = 0; i < num_cdfs; i++) {
-        for (int j = 0; j <= nsymbs; j++) {
-            cdf_ptr_left[i * cdf_stride + j] = (AomCdfProb)(((int)cdf_ptr_left[i * cdf_stride + j] * wt_left +
-                                                             (int)cdf_ptr_tr[i * cdf_stride + j] * wt_tr +
-                                                             ((wt_left + wt_tr) / 2)) /
-                                                            (wt_left + wt_tr));
-            assert(cdf_ptr_left[i * cdf_stride + j] < CDF_PROB_TOP);
-        }
-    }
-}
-
-#define AVERAGE_CDF(cname_left, cname_tr, nsymbs) AVG_CDF_STRIDE(cname_left, cname_tr, nsymbs, CDF_SIZE(nsymbs))
-
-#define AVG_CDF_STRIDE(cname_left, cname_tr, nsymbs, cdf_stride)                                \
-    do {                                                                                        \
-        AomCdfProb* cdf_ptr_left = (AomCdfProb*)cname_left;                                     \
-        AomCdfProb* cdf_ptr_tr   = (AomCdfProb*)cname_tr;                                       \
-        int         array_size   = (int)sizeof(cname_left) / sizeof(AomCdfProb);                \
-        int         num_cdfs     = array_size / cdf_stride;                                     \
-        avg_cdf_symbol(cdf_ptr_left, cdf_ptr_tr, num_cdfs, cdf_stride, nsymbs, wt_left, wt_tr); \
-    } while (0)
-
-static NOINLINE void avg_nmv(NmvContext* nmv_left, NmvContext* nmv_tr, int wt_left, int wt_tr) {
-    AVERAGE_CDF(nmv_left->joints_cdf, nmv_tr->joints_cdf, 4);
-    for (int i = 0; i < 2; i++) {
-        AVERAGE_CDF(nmv_left->comps[i].classes_cdf, nmv_tr->comps[i].classes_cdf, MV_CLASSES);
-        AVERAGE_CDF(nmv_left->comps[i].class0_fp_cdf, nmv_tr->comps[i].class0_fp_cdf, MV_FP_SIZE);
-        AVERAGE_CDF(nmv_left->comps[i].fp_cdf, nmv_tr->comps[i].fp_cdf, MV_FP_SIZE);
-        AVERAGE_CDF(nmv_left->comps[i].sign_cdf, nmv_tr->comps[i].sign_cdf, 2);
-        AVERAGE_CDF(nmv_left->comps[i].class0_hp_cdf, nmv_tr->comps[i].class0_hp_cdf, 2);
-        AVERAGE_CDF(nmv_left->comps[i].hp_cdf, nmv_tr->comps[i].hp_cdf, 2);
-        AVERAGE_CDF(nmv_left->comps[i].class0_cdf, nmv_tr->comps[i].class0_cdf, CLASS0_SIZE);
-        AVERAGE_CDF(nmv_left->comps[i].bits_cdf, nmv_tr->comps[i].bits_cdf, 2);
-    }
-}
-
-// Since the top and left SBs are completed, we can average the top SB's CDFs and
-// the left SB's CDFs and use it for current SB's encoding to
-// improve the performance. This function facilitates the averaging
-// of CDF.
-static NOINLINE void avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx_tr, int wt_left, int wt_tr) {
-    AVERAGE_CDF(ctx_left->txb_skip_cdf, ctx_tr->txb_skip_cdf, 2);
-    AVERAGE_CDF(ctx_left->eob_extra_cdf, ctx_tr->eob_extra_cdf, 2);
-    AVERAGE_CDF(ctx_left->dc_sign_cdf, ctx_tr->dc_sign_cdf, 2);
-    AVERAGE_CDF(ctx_left->eob_flag_cdf16, ctx_tr->eob_flag_cdf16, 5);
-    AVERAGE_CDF(ctx_left->eob_flag_cdf32, ctx_tr->eob_flag_cdf32, 6);
-    AVERAGE_CDF(ctx_left->eob_flag_cdf64, ctx_tr->eob_flag_cdf64, 7);
-    AVERAGE_CDF(ctx_left->eob_flag_cdf128, ctx_tr->eob_flag_cdf128, 8);
-    AVERAGE_CDF(ctx_left->eob_flag_cdf256, ctx_tr->eob_flag_cdf256, 9);
-    AVERAGE_CDF(ctx_left->eob_flag_cdf512, ctx_tr->eob_flag_cdf512, 10);
-    AVERAGE_CDF(ctx_left->eob_flag_cdf1024, ctx_tr->eob_flag_cdf1024, 11);
-    AVERAGE_CDF(ctx_left->coeff_base_eob_cdf, ctx_tr->coeff_base_eob_cdf, 3);
-    AVERAGE_CDF(ctx_left->coeff_base_cdf, ctx_tr->coeff_base_cdf, 4);
-    AVERAGE_CDF(ctx_left->coeff_br_cdf, ctx_tr->coeff_br_cdf, BR_CDF_SIZE);
-#if CONFIG_NEW_INTER_MODES
-    AVERAGE_CDF(ctx_left->inter_single_mode_cdf, ctx_tr->inter_single_mode_cdf, INTER_SINGLE_MODES);
-    AVERAGE_CDF(ctx_left->drl_cdf[0], ctx_tr->drl_cdf[0], 2);
-    AVERAGE_CDF(ctx_left->drl_cdf[1], ctx_tr->drl_cdf[1], 2);
-    AVERAGE_CDF(ctx_left->drl_cdf[2], ctx_tr->drl_cdf[2], 2);
-#else
-    AVERAGE_CDF(ctx_left->newmv_cdf, ctx_tr->newmv_cdf, 2);
-    AVERAGE_CDF(ctx_left->zeromv_cdf, ctx_tr->zeromv_cdf, 2);
-    AVERAGE_CDF(ctx_left->refmv_cdf, ctx_tr->refmv_cdf, 2);
-    AVERAGE_CDF(ctx_left->drl_cdf, ctx_tr->drl_cdf, 2);
-#endif
-#if CONFIG_OPTFLOW_REFINEMENT
-    AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, SV1_INTER_COMPOUND_REF_TYPES);
-#else
-    AVERAGE_CDF(ctx_left->inter_compound_mode_cdf, ctx_tr->inter_compound_mode_cdf, INTER_COMPOUND_MODES);
-#endif
-    AVERAGE_CDF(ctx_left->compound_type_cdf, ctx_tr->compound_type_cdf, MASKED_COMPOUND_TYPES);
-    AVERAGE_CDF(ctx_left->wedge_idx_cdf, ctx_tr->wedge_idx_cdf, 16);
-    AVERAGE_CDF(ctx_left->interintra_cdf, ctx_tr->interintra_cdf, 2);
-    AVERAGE_CDF(ctx_left->wedge_interintra_cdf, ctx_tr->wedge_interintra_cdf, 2);
-    AVERAGE_CDF(ctx_left->interintra_mode_cdf, ctx_tr->interintra_mode_cdf, INTERINTRA_MODES);
-    AVERAGE_CDF(ctx_left->motion_mode_cdf, ctx_tr->motion_mode_cdf, SV1_MOTION_MODES);
-    AVERAGE_CDF(ctx_left->obmc_cdf, ctx_tr->obmc_cdf, 2);
-    AVERAGE_CDF(ctx_left->palette_y_size_cdf, ctx_tr->palette_y_size_cdf, PALETTE_SIZES);
-    AVERAGE_CDF(ctx_left->palette_uv_size_cdf, ctx_tr->palette_uv_size_cdf, PALETTE_SIZES);
-    for (int j = 0; j < PALETTE_SIZES; j++) {
-        int nsymbs = j + PALETTE_MIN_SIZE;
-        AVG_CDF_STRIDE(ctx_left->palette_y_color_index_cdf[j],
-                       ctx_tr->palette_y_color_index_cdf[j],
-                       nsymbs,
-                       CDF_SIZE(PALETTE_COLORS));
-        AVG_CDF_STRIDE(ctx_left->palette_uv_color_index_cdf[j],
-                       ctx_tr->palette_uv_color_index_cdf[j],
-                       nsymbs,
-                       CDF_SIZE(PALETTE_COLORS));
-    }
-    AVERAGE_CDF(ctx_left->palette_y_mode_cdf, ctx_tr->palette_y_mode_cdf, 2);
-    AVERAGE_CDF(ctx_left->palette_uv_mode_cdf, ctx_tr->palette_uv_mode_cdf, 2);
-    AVERAGE_CDF(ctx_left->comp_inter_cdf, ctx_tr->comp_inter_cdf, 2);
-    AVERAGE_CDF(ctx_left->single_ref_cdf, ctx_tr->single_ref_cdf, 2);
-    AVERAGE_CDF(ctx_left->comp_ref_type_cdf, ctx_tr->comp_ref_type_cdf, 2);
-    AVERAGE_CDF(ctx_left->uni_comp_ref_cdf, ctx_tr->uni_comp_ref_cdf, 2);
-    AVERAGE_CDF(ctx_left->comp_ref_cdf, ctx_tr->comp_ref_cdf, 2);
-    AVERAGE_CDF(ctx_left->comp_bwdref_cdf, ctx_tr->comp_bwdref_cdf, 2);
-    AVERAGE_CDF(ctx_left->txfm_partition_cdf, ctx_tr->txfm_partition_cdf, 2);
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-    AVERAGE_CDF(ctx_left->compound_index_cdf, ctx_tr->compound_index_cdf, 2);
-#endif
-    AVERAGE_CDF(ctx_left->comp_group_idx_cdf, ctx_tr->comp_group_idx_cdf, 2);
-    AVERAGE_CDF(ctx_left->skip_mode_cdfs, ctx_tr->skip_mode_cdfs, 2);
-    AVERAGE_CDF(ctx_left->skip_cdfs, ctx_tr->skip_cdfs, 2);
-    AVERAGE_CDF(ctx_left->intra_inter_cdf, ctx_tr->intra_inter_cdf, 2);
-    avg_nmv(&ctx_left->nmvc, &ctx_tr->nmvc, wt_left, wt_tr);
-    avg_nmv(&ctx_left->ndvc, &ctx_tr->ndvc, wt_left, wt_tr);
-    AVERAGE_CDF(ctx_left->intrabc_cdf, ctx_tr->intrabc_cdf, 2);
-    AVERAGE_CDF(ctx_left->seg.tree_cdf, ctx_tr->seg.tree_cdf, MAX_SEGMENTS);
-    AVERAGE_CDF(ctx_left->seg.pred_cdf, ctx_tr->seg.pred_cdf, 2);
-    AVERAGE_CDF(ctx_left->seg.spatial_pred_seg_cdf, ctx_tr->seg.spatial_pred_seg_cdf, MAX_SEGMENTS);
-    AVERAGE_CDF(ctx_left->filter_intra_cdfs, ctx_tr->filter_intra_cdfs, 2);
-    AVERAGE_CDF(ctx_left->filter_intra_mode_cdf, ctx_tr->filter_intra_mode_cdf, FILTER_INTRA_MODES);
-    AVERAGE_CDF(ctx_left->switchable_restore_cdf, ctx_tr->switchable_restore_cdf, RESTORE_SWITCHABLE_TYPES);
-    AVERAGE_CDF(ctx_left->wiener_restore_cdf, ctx_tr->wiener_restore_cdf, 2);
-    AVERAGE_CDF(ctx_left->sgrproj_restore_cdf, ctx_tr->sgrproj_restore_cdf, 2);
-    AVERAGE_CDF(ctx_left->y_mode_cdf, ctx_tr->y_mode_cdf, SV1_INTRA_MODES);
-    AVG_CDF_STRIDE(ctx_left->uv_mode_cdf[0], ctx_tr->uv_mode_cdf[0], UV_INTRA_MODES - 1, CDF_SIZE(UV_INTRA_MODES));
-    AVERAGE_CDF(ctx_left->uv_mode_cdf[1], ctx_tr->uv_mode_cdf[1], UV_INTRA_MODES);
-    for (int i = 0; i < PARTITION_CONTEXTS; i++) {
-        if (i < 4) {
-            AVG_CDF_STRIDE(ctx_left->partition_cdf[i], ctx_tr->partition_cdf[i], 4, CDF_SIZE(10));
-        } else if (i < 16) {
-            AVERAGE_CDF(ctx_left->partition_cdf[i], ctx_tr->partition_cdf[i], 10);
-        } else {
-            AVG_CDF_STRIDE(ctx_left->partition_cdf[i], ctx_tr->partition_cdf[i], 8, CDF_SIZE(10));
-        }
-    }
-    AVERAGE_CDF(ctx_left->switchable_interp_cdf, ctx_tr->switchable_interp_cdf, SWITCHABLE_FILTERS);
-    AVERAGE_CDF(ctx_left->kf_y_cdf, ctx_tr->kf_y_cdf, SV1_INTRA_MODES);
-    AVERAGE_CDF(ctx_left->angle_delta_cdf, ctx_tr->angle_delta_cdf, 2 * MAX_ANGLE_DELTA + 1);
-    AVG_CDF_STRIDE(ctx_left->tx_size_cdf[0], ctx_tr->tx_size_cdf[0], MAX_TX_DEPTH, CDF_SIZE(MAX_TX_DEPTH + 1));
-    AVERAGE_CDF(ctx_left->tx_size_cdf[1], ctx_tr->tx_size_cdf[1], MAX_TX_DEPTH + 1);
-    AVERAGE_CDF(ctx_left->tx_size_cdf[2], ctx_tr->tx_size_cdf[2], MAX_TX_DEPTH + 1);
-    AVERAGE_CDF(ctx_left->tx_size_cdf[3], ctx_tr->tx_size_cdf[3], MAX_TX_DEPTH + 1);
-    AVERAGE_CDF(ctx_left->delta_q_cdf, ctx_tr->delta_q_cdf, DELTA_Q_PROBS + 1);
-    AVERAGE_CDF(ctx_left->delta_lf_cdf, ctx_tr->delta_lf_cdf, DELTA_LF_PROBS + 1);
-    for (int i = 0; i < FRAME_LF_COUNT; i++) {
-        AVERAGE_CDF(ctx_left->delta_lf_multi_cdf[i], ctx_tr->delta_lf_multi_cdf[i], DELTA_LF_PROBS + 1);
-    }
-    AVG_CDF_STRIDE(ctx_left->intra_ext_tx_cdf[1], ctx_tr->intra_ext_tx_cdf[1], 7, CDF_SIZE(TX_TYPES));
-    AVG_CDF_STRIDE(ctx_left->intra_ext_tx_cdf[2], ctx_tr->intra_ext_tx_cdf[2], 5, CDF_SIZE(TX_TYPES));
-    AVG_CDF_STRIDE(ctx_left->inter_ext_tx_cdf[1], ctx_tr->inter_ext_tx_cdf[1], 16, CDF_SIZE(TX_TYPES));
-    AVG_CDF_STRIDE(ctx_left->inter_ext_tx_cdf[2], ctx_tr->inter_ext_tx_cdf[2], 12, CDF_SIZE(TX_TYPES));
-    AVG_CDF_STRIDE(ctx_left->inter_ext_tx_cdf[3], ctx_tr->inter_ext_tx_cdf[3], 2, CDF_SIZE(TX_TYPES));
-    AVERAGE_CDF(ctx_left->cfl_sign_cdf, ctx_tr->cfl_sign_cdf, CFL_JOINT_SIGNS);
-    AVERAGE_CDF(ctx_left->cfl_alpha_cdf, ctx_tr->cfl_alpha_cdf, CFL_ALPHABET_SIZE);
-}
-#endif
-
 /* EncDec (Encode Decode) Kernel */
 /*********************************************************************************
  *
@@ -2823,7 +2638,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
             if (pcs->cdf_ctrl.enabled) {
                 if (!pcs->cdf_ctrl.update_mv) {
-#if AVM_COST_EST
                     // Initial Rate Estimation of the Motion vectors
                     av2_fill_mv_costs(&pcs->md_frame_context,
                         0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
@@ -2831,36 +2645,19 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
                             &pcs->md_frame_context, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                     }
-#else
-                    copy_mv_rate(pcs, ed_ctx->md_ctx->rate_est_table);
-#endif
                 }
                 if (!pcs->cdf_ctrl.update_se) {
-#if AVM_COST_EST
                     ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
                     ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
                     ppcs->av2_cm->features.reduced_tx_set_used = 0;
                     av2_fill_mode_rates(ppcs->av2_cm,
                         &ed_ctx->md_ctx->rate_est_table->mode_costs,
                         &pcs->md_frame_context);
-#else
-                    svt_aom_estimate_syntax_rate(ed_ctx->md_ctx->rate_est_table,
-                                                 pcs->slice_type == I_SLICE ? true : false,
-                                                 scs->seq_header.filter_intra_level,
-                                                 pcs->ppcs->frm_hdr.allow_screen_content_tools,
-                                                 pcs->ppcs->enable_restoration,
-                                                 pcs->ppcs->frm_hdr.allow_intrabc,
-                                                 &pcs->md_frame_context);
-#endif
                 }
                 if (!pcs->cdf_ctrl.update_coef) {
-#if AVM_COST_EST
                     ppcs->av2_cm->seq_params.monochrome = 0;
                     av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->md_frame_context,
                         av2_num_planes(ppcs->av2_cm));
-#else
-                    svt_aom_estimate_coefficients_rate(ed_ctx->md_ctx->rate_est_table, &pcs->md_frame_context);
-#endif
                 }
             }
             // Segment-loop
@@ -2936,62 +2733,35 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                     pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
                                 } else {
                                     pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
-#if NEW_FRAME_CTX
                                     av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
                                                         &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
                                                         AVG_CDF_WEIGHT_LEFT,
                                                         AVG_CDF_WEIGHT_TOP);
-#else
-                                    avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
-                                                    &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
-                                                    AVG_CDF_WEIGHT_LEFT,
-                                                    AVG_CDF_WEIGHT_TOP);
-#endif
                                 }
                             }
                             // Initial Rate Estimation of the syntax elements
                             if (pcs->cdf_ctrl.update_se) {
-#if AVM_COST_EST
                                 ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
                                 ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
                                 ppcs->av2_cm->features.reduced_tx_set_used = 0;
                                 av2_fill_mode_rates(ppcs->av2_cm,
                                     &ed_ctx->md_ctx->rate_est_table->mode_costs,
                                     &pcs->ec_ctx_array[sb_index]);
-#else
-                                svt_aom_estimate_syntax_rate(ed_ctx->md_ctx->rate_est_table,
-                                                             pcs->slice_type == I_SLICE,
-                                                             scs->seq_header.filter_intra_level,
-                                                             pcs->ppcs->frm_hdr.allow_screen_content_tools,
-                                                             pcs->ppcs->enable_restoration,
-                                                             pcs->ppcs->frm_hdr.allow_intrabc,
-                                                             &pcs->ec_ctx_array[sb_index]);
-#endif
                             }
                             // Initial Rate Estimation of the Motion vectors
                             if (pcs->cdf_ctrl.update_mv) {
-#if AVM_COST_EST
                                 av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
                                     0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                                 if (ppcs->av2_cm->features.allow_intrabc) {
                                     av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
                                         &pcs->ec_ctx_array[sb_index], &ed_ctx->md_ctx->rate_est_table->mv_costs);
                                 }
-#else
-                                svt_aom_estimate_mv_rate(
-                                    pcs, ed_ctx->md_ctx->rate_est_table, &pcs->ec_ctx_array[sb_index]);
-#endif
                             }
 
                             if (pcs->cdf_ctrl.update_coef) {
-#if AVM_COST_EST
                                 ppcs->av2_cm->seq_params.monochrome = 0;
                                 av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->ec_ctx_array[sb_index],
                                     av2_num_planes(ppcs->av2_cm));
-#else
-                                svt_aom_estimate_coefficients_rate(ed_ctx->md_ctx->rate_est_table,
-                                                                   &pcs->ec_ctx_array[sb_index]);
-#endif
                             }
                             ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
                         }
@@ -3348,17 +3118,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                 pcs->ppcs->global_motion[frame];
                         }
                     }
-#if !NEW_FRAME_CTX
-                    svt_memcpy(pcs->ppcs->av1x->sgrproj_restore_cost,
-                               pcs->md_rate_est_ctx->sgrproj_restore_fac_bits,
-                               2 * sizeof(int32_t));
-                    svt_memcpy(pcs->ppcs->av1x->switchable_restore_cost,
-                               pcs->md_rate_est_ctx->switchable_restore_fac_bits,
-                               3 * sizeof(int32_t));
-                    svt_memcpy(pcs->ppcs->av1x->wiener_restore_cost,
-                               pcs->md_rate_est_ctx->wiener_restore_fac_bits,
-                               2 * sizeof(int32_t));
-#endif
                     pcs->ppcs->av1x->rdmult =
                         ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == EB_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD];
                     if (pcs->ppcs->superres_total_recode_loop == 0) {

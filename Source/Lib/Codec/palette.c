@@ -97,21 +97,13 @@ static int delta_encode_cost(const int* colors, int num, int bit_depth, int min_
             max_delta = delta;
         }
     }
-#if NEW_FRAME_CTX
     int bits_per_delta = AOMMAX(avm_ceil_log2(max_delta + 1 - min_val), min_bits);
-#else
-    int bits_per_delta = AOMMAX(av1_ceil_log2(max_delta + 1 - min_val), min_bits);
-#endif
     assert(bits_per_delta <= bit_depth);
     int range = (1 << bit_depth) - colors[0] - min_val;
     for (int i = 0; i < num - 1; ++i) {
         bits_cost += bits_per_delta;
         range -= deltas[i];
-#if NEW_FRAME_CTX
         bits_per_delta = AOMMIN(bits_per_delta, avm_ceil_log2(range));
-#else
-        bits_per_delta = AOMMIN(bits_per_delta, av1_ceil_log2(range));
-#endif
     }
     return bits_cost;
 }
@@ -560,19 +552,11 @@ void search_palette_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, Palet
     }
 }
 
-#if NEW_FRAME_CTX
 typedef avm_cdf_prob (*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)];
-#else
-typedef AomCdfProb (*MapCdf)[PALETTE_COLOR_INDEX_CONTEXTS][CDF_SIZE(PALETTE_COLORS)];
-#endif
 typedef const int (*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS][PALETTE_COLORS];
 
 #if CONFIG_NEW_COLOR_MAP_CODING
-#if NEW_FRAME_CTX
 typedef avm_cdf_prob (*IdentityRowCdf)[CDF_SIZE(3)];
-#else
-typedef AomCdfProb (*IdentityRowCdf)[CDF_SIZE(2)];
-#endif
 typedef const int (*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][2];
 #endif
 
@@ -594,11 +578,7 @@ static void get_palette_params(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_pt
                                Av1ColorMapParam* params) {
     const MacroBlockD* const xd = blk_ptr->av1xd;
     params->color_map           = blk_ptr->palette_info->color_idx_map;
-#if NEW_FRAME_CTX
     params->map_cdf = frame_context->palette_y_color_index_cdf;
-#else
-    params->map_cdf = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
-#endif
 #if CONFIG_NEW_COLOR_MAP_CODING
     params->identity_row_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
 #endif
@@ -629,23 +609,10 @@ static void get_palette_params_rate(ModeDecisionCandidate* cand, MdRateEstimatio
     params->color_map           = palette_info->color_idx_map;
     params->map_cdf             = NULL;
 #if CONFIG_NEW_COLOR_MAP_CODING
-#if AVM_COST_EST
     params->identity_row_cost = plane ? (IdentityRowCost)&rate_table->mode_costs.palette_uv_row_flag_cost
                                       : (IdentityRowCost)&rate_table->mode_costs.palette_y_row_flag_cost;
-#else
-    params->identity_row_cost = plane ? (IdentityRowCost)&rate_table->palette_uv_row_flag_cost
-                                      : (IdentityRowCost)&rate_table->palette_y_row_flag_cost;
 #endif
-#endif
-#if NEW_FRAME_CTX
-#if AVM_COST_EST
     params->color_cost = plane ? NULL : (ColorCost)&rate_table->mode_costs.palette_y_color_cost;
-#else
-    params->color_cost = plane ? NULL : (ColorCost)&rate_table->palette_y_color_cost;
-#endif
-#else
-    params->color_cost = plane ? NULL : (ColorCost)&rate_table->palette_ycolor_fac_bitss;
-#endif
     params->n_colors = cand->palette_size[plane];
 
     svt_aom_get_block_dimensions(bsize, plane, xd, &params->plane_width, NULL, &params->rows, &params->cols);
@@ -943,11 +910,7 @@ void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_p
     Av1ColorMapParam color_map_params;
     get_color_map_params(frame_context, blk_ptr, plane, bsize, tx_size, type, &color_map_params);
 #if CONFIG_NEW_COLOR_MAP_CODING
-#if NEW_FRAME_CTX
     MapCdf map_pb_cdf = frame_context->palette_y_color_index_cdf;
-#else
-    MapCdf map_pb_cdf = plane ? frame_context->palette_uv_color_index_cdf : frame_context->palette_y_color_index_cdf;
-#endif
     IdentityRowCdf eq_row_pb_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
     cost_and_tokenize_map(&color_map_params, t, plane, 0, allow_update_cdf, map_pb_cdf, eq_row_pb_cdf);
 #else

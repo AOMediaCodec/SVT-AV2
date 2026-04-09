@@ -1631,16 +1631,6 @@ class PmeSadLoopTest
         search_position_start_x = rnd.random();
         search_position_start_y = rnd.random();
         ref_mv = {{(int16_t)(76), (int16_t)(23)}};
-#if !NEW_FRAME_CTX
-        mv_jcost[0] = 11;
-        mv_jcost[1] = 54;
-        mv_jcost[2] = 5437;
-        mv_jcost[3] = 342;
-
-        for (int ddd = 0; ddd < MV_VALS; ddd++) {
-            mv_cost[ddd] = rnd.Rand16();
-        }
-#endif
     }
 
   protected:
@@ -1652,10 +1642,6 @@ class PmeSadLoopTest
     int16_t search_position_start_y;
     svt_mv_cost_param mv_cost_params;
     Mv ref_mv;
-#if !NEW_FRAME_CTX
-    int32_t mv_jcost[MV_JOINTS];
-    int mv_cost[MV_VALS];
-#endif
 
     void check_sad(int width, int height) {
         prepare_data();
@@ -1666,16 +1652,10 @@ class PmeSadLoopTest
         mv_cost_params.full_ref_mv = {
             {(int16_t)GET_MV_RAWPEL(76), (int16_t)GET_MV_RAWPEL(23)}};
         mv_cost_params.mv_cost_type = MV_COST_ENTROPY;
-#if NEW_FRAME_CTX
         // TODO: Update how we compute MV cost
         mv_cost_params.mvjcost = NULL;
         mv_cost_params.mvcost[0] = NULL;
         mv_cost_params.mvcost[1] = NULL;
-#else
-        mv_cost_params.mvjcost = mv_jcost;
-        mv_cost_params.mvcost[0] = &mv_cost[MV_MAX];
-        mv_cost_params.mvcost[1] = &mv_cost[MV_MAX];
-#endif
         mv_cost_params.error_per_bit = 20542;
         mv_cost_params.early_exit_th = 14130;
         mv_cost_params.sad_per_bit = 442;
@@ -1754,16 +1734,10 @@ class PmeSadLoopTest
         mv_cost_params.full_ref_mv = {
             {(int16_t)GET_MV_RAWPEL(76), (int16_t)GET_MV_RAWPEL(23)}};
         mv_cost_params.mv_cost_type = MV_COST_ENTROPY;
-#if NEW_FRAME_CTX
         // TODO: Update how we compute MV cost
         mv_cost_params.mvjcost = NULL;
         mv_cost_params.mvcost[0] = NULL;
         mv_cost_params.mvcost[1] = NULL;
-#else
-        mv_cost_params.mvjcost = mv_jcost;
-        mv_cost_params.mvcost[0] = &mv_cost[MV_MAX];
-        mv_cost_params.mvcost[1] = &mv_cost[MV_MAX];
-#endif
         mv_cost_params.error_per_bit = 20542;
         mv_cost_params.early_exit_th = 14130;
         mv_cost_params.sad_per_bit = 442;

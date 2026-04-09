@@ -13,8 +13,6 @@
 #ifndef AVM_AV2_COMMON_ENTROPY_H_
 #define AVM_AV2_COMMON_ENTROPY_H_
 
-#include "EbDebugMacros.h"
-#if NEW_FRAME_CTX
 #include "../../config/avm_config.h"
 
 #include "../../avm/avm_integer.h"
@@ -111,7 +109,6 @@ enum {
 
 typedef TX_CLASS TxClass;
 
-#if NEW_FRAME_CTX
 // From txb_common.h
 static const TX_CLASS tx_type_to_class[TX_TYPES] = {
     TX_CLASS_2D, // DCT_DCT
@@ -131,7 +128,6 @@ static const TX_CLASS tx_type_to_class[TX_TYPES] = {
     TX_CLASS_VERT, // V_FLIPADST
     TX_CLASS_HORIZ, // H_FLIPADST
 };
-#endif
 
 /* Coefficients are predicted via a 3-dimensional probability table indexed on
  * REF_TYPES, COEF_BANDS and COEF_CONTEXTS. */
@@ -148,15 +144,12 @@ typedef char ENTROPY_CONTEXT;
 
 #define EOB_PLANE_CTXS 3
 
-#if AVM_COST_EST
 static INLINE int get_eob_plane_ctx(int plane, int is_inter) {
     return plane ? 2 : is_inter;
 }
-#endif  // AVM_COST_EST
 
 #ifdef __cplusplus
 } // extern "C"
 #endif
-#endif // NEW_FRAME_CTX
 
 #endif // AVM_AV2_COMMON_ENTROPY_H_

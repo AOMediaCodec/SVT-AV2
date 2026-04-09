@@ -10,8 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-#include "EbDebugMacros.h"
-#if AVM_COST_EST
 #include <assert.h>
 
 #include "cost.h"
@@ -44,4 +42,3 @@ void av2_cost_tokens_from_cdf(int *costs, const avm_cdf_prob *cdf,
   }
 }
 
-#endif  // AVM_COST_EST

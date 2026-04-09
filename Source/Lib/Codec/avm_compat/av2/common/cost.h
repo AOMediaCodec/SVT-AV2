@@ -13,9 +13,6 @@
 #ifndef AVM_AV2_COMMON_COST_H_
 #define AVM_AV2_COMMON_COST_H_
 
-#include "EbDebugMacros.h"
-#if AVM_COST_EST
-
 #include "../../avm_dsp/prob.h"
 #include "../../avm/avm_integer.h"
 
@@ -52,5 +49,4 @@ void av2_cost_tokens_from_cdf(int *costs, const avm_cdf_prob *cdf,
 }  // extern "C"
 #endif
 
-#endif  // AVM_COST_EST
 #endif  // AVM_AV2_COMMON_COST_H_

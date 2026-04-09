@@ -41,11 +41,6 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
 
 int svt_aom_get_wedge_params_bits(BlockSize bsize);
 
-#if !NEW_FRAME_CTX
-EbErrorType svt_aom_encode_slice_finish(EntropyCoder* ec);
-
-EbErrorType svt_aom_reset_entropy_coder(EncodeContext* enc_ctx, EntropyCoder* ec, uint32_t qp, SliceType slice_type);
-#endif
 EbErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                             PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
                                             uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
@@ -122,29 +117,6 @@ static INLINE int32_t get_ref_frame_map_idx(const PictureParentControlSet* pcs, 
 static INLINE TxSize get_txsize_entropy_ctx(TxSize txsize) {
     return (TxSize)((txsize_sqr_map[txsize] + txsize_sqr_up_map[txsize] + 1) >> 1);
 }
-#if !REMOVE_AV1_EC
-//*******************************************************************************************//
-// bitwriter_buffer.h
-typedef struct AomWriteBitBuffer {
-    uint8_t* bit_buffer;
-    uint32_t bit_offset;
-} AomWriteBitBuffer;
-
-int32_t  svt_aom_wb_is_byte_aligned(const AomWriteBitBuffer* wb);
-uint32_t svt_aom_wb_bytes_written(const AomWriteBitBuffer* wb);
-
-void svt_aom_wb_write_bit(AomWriteBitBuffer* wb, int32_t bit);
-void svt_aom_wb_write_literal(AomWriteBitBuffer* wb, int32_t data, int32_t bits);
-
-void svt_aom_wb_write_inv_signed_literal(AomWriteBitBuffer* wb, int32_t data, int32_t bits);
-
-#if AVM_EC
-/* Writes 'bits' MSBs of unsigned 'data' — safe for values >= 2^31 */
-void svt_aom_wb_write_unsigned_literal(AomWriteBitBuffer* wb, uint32_t data, int32_t bits);
-/* Writes value v as UVLC (used for seq_header_id and other AVM SPS fields) */
-void svt_aom_wb_write_uvlc(AomWriteBitBuffer* wb, uint32_t v);
-#endif // AVM_EC
-#endif
 //*******************************************************************************************//
 // blockd.h
 // blockd.h
@@ -156,59 +128,6 @@ void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
 
 void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd);
 
-#if !NEW_FRAME_CTX
-// == Context functions for comp ref ==
-//
-// Returns a context number for the given MB prediction signal
-// Signal the first reference frame for a compound mode be either
-// GOLDEN/LAST3, or LAST/LAST2.
-int32_t svt_av2_get_pred_context_comp_ref_p(const MacroBlockD* xd);
-
-// Returns a context number for the given MB prediction signal
-// Signal the first reference frame for a compound mode be LAST,
-// conditioning on that it is known either LAST/LAST2.
-int32_t svt_av2_get_pred_context_comp_ref_p1(const MacroBlockD* xd);
-
-// Returns a context number for the given MB prediction signal
-// Signal the first reference frame for a compound mode be GOLDEN,
-// conditioning on that it is known either GOLDEN or LAST3.
-int32_t svt_av2_get_pred_context_comp_ref_p2(const MacroBlockD* xd);
-
-// Signal the 2nd reference frame for a compound mode be either
-// ALTREF, or ALTREF2/BWDREF.
-int32_t svt_av2_get_pred_context_comp_bwdref_p(const MacroBlockD* xd);
-
-// Signal the 2nd reference frame for a compound mode be either
-// ALTREF2 or BWDREF.
-int32_t svt_av2_get_pred_context_comp_bwdref_p1(const MacroBlockD* xd);
-// == Context functions for single ref ==
-//
-// For the bit to signal whether the single reference is a forward reference
-// frame or a backward reference frame.
-int32_t svt_av2_get_pred_context_single_ref_p1(const MacroBlockD* xd);
-
-// For the bit to signal whether the single reference is ALTREF_FRAME or
-// non-ALTREF backward reference frame, knowing that it shall be either of
-// these 2 choices.
-int32_t svt_av2_get_pred_context_single_ref_p2(const MacroBlockD* xd);
-
-// For the bit to signal whether the single reference is LAST3/GOLDEN or
-// LAST2/LAST, knowing that it shall be either of these 2 choices.
-int32_t svt_av2_get_pred_context_single_ref_p3(const MacroBlockD* xd);
-
-// For the bit to signal whether the single reference is LAST2_FRAME or
-// LAST_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av2_get_pred_context_single_ref_p4(const MacroBlockD* xd);
-
-// For the bit to signal whether the single reference is GOLDEN_FRAME or
-// LAST3_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av2_get_pred_context_single_ref_p5(const MacroBlockD* xd);
-
-// For the bit to signal whether the single reference is ALTREF2_FRAME or
-// BWDREF_FRAME, knowing that it shall be either of these 2 choices.
-int32_t svt_av2_get_pred_context_single_ref_p6(const MacroBlockD* xd);
-#endif
-
 /*!\brief Writes a valid metadata object to the AV1 bitstream.
  * \param[in]    bitstream_ptr       AV1 bitstream
  * \param[in]    metadata            Metadata array object
@@ -216,12 +135,6 @@ int32_t svt_av2_get_pred_context_single_ref_p6(const MacroBlockD* xd);
  */
 EbErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
                                        const EbAv1MetadataType type);
-#if !REMOVE_AV1_EC
-EbErrorType svt_aom_write_frame_header_av1(Bitstream* bitstream_ptr, SequenceControlSet* scs, PictureControlSet* pcs,
-                                           uint8_t show_existing);
-EbErrorType svt_aom_encode_td_av1(uint8_t* bitstream_ptr);
-EbErrorType svt_aom_encode_sps_av1(Bitstream* bitstream_ptr, SequenceControlSet* scs);
-#endif
 
 //*******************************************************************************************//
 MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t num_proj_ref,
@@ -229,10 +142,6 @@ MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t nu
                                        MvReferenceFrame rf1, PredictionMode mode);
 int        svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
 
-#if !NEW_FRAME_CTX
-int32_t svt_aom_count_primitive_subexpfin(uint16_t n, uint16_t k, uint16_t v);
-int32_t svt_aom_count_primitive_refsubexpfin(uint16_t n, uint16_t k, uint16_t ref, uint16_t v);
-#endif
 int     svt_aom_get_comp_index_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
                                            int fwd_frame_index, const MacroBlockD* xd);
 int     svt_aom_get_pred_context_switchable_interp(MvReferenceFrame rf0, MvReferenceFrame rf1, const MacroBlockD* xd,
@@ -246,10 +155,6 @@ uint8_t av1_get_skip_context(const MacroBlockD* xd);
 void    svt_av2_reset_loop_restoration(EntropyCodingContext* ctx);
 
 #if CONFIG_NEW_INTER_MODES
-#if !NEW_FRAME_CTX
-extern AomCdfProb* av1_get_drl_cdf(FRAME_CONTEXT* ec_ctx, const int16_t mode_ctx, int ref_idx);
-int16_t            inter_single_mode_ctx(int16_t mode_ctx);
-#endif
 #endif
 #ifdef __cplusplus
 }
