@@ -23,10 +23,10 @@ extern "C" {
 
 typedef struct {
     avm_cdf_prob* color_map_cdf;
-    uint8_t token;
+    uint8_t       token;
 #if CONFIG_NEW_COLOR_MAP_CODING
     avm_cdf_prob* identity_row_cdf;
-    uint8_t identity_row_flag;
+    uint8_t       identity_row_flag;
 #endif
 } TOKENEXTRA;
 

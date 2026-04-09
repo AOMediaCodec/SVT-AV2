@@ -388,27 +388,23 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     // Derive rate costs based on cdf probabilities
     // Initial Rate Estimation of the syntax elements
     ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
-    ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
-    ppcs->av2_cm->features.reduced_tx_set_used = 0;
-    av2_fill_mode_rates(ppcs->av2_cm,
-        &md_rate_est_ctx->mode_costs,
-        &pcs->md_frame_context);
+    ppcs->av2_cm->current_frame.frame_type                    = KEY_FRAME;
+    ppcs->av2_cm->features.reduced_tx_set_used                = 0;
+    av2_fill_mode_rates(ppcs->av2_cm, &md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
     // Initial Rate Estimation of restoration signalling
     av2_fill_lr_rates(&md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
     // Initial Rate Estimation of the Motion vectors
-    av2_fill_mv_costs(&pcs->md_frame_context,
-        0, 0, &md_rate_est_ctx->mv_costs);
+    av2_fill_mv_costs(&pcs->md_frame_context, 0, 0, &md_rate_est_ctx->mv_costs);
+    ppcs->av2_cm->features.allow_intrabc = 0;
     if (ppcs->av2_cm->features.allow_intrabc) {
-        av2_fill_dv_costs(&md_rate_est_ctx->dv_costs,
-            &pcs->md_frame_context, &md_rate_est_ctx->mv_costs);
+        av2_fill_dv_costs(&md_rate_est_ctx->dv_costs, &pcs->md_frame_context, &md_rate_est_ctx->mv_costs);
     }
 
     // Initial Rate Estimation of the quantized coefficients
     ppcs->av2_cm->seq_params.monochrome = 0;
-    av2_fill_coeff_costs(&md_rate_est_ctx->coeff_costs, &pcs->md_frame_context,
-        av2_num_planes(ppcs->av2_cm));
+    av2_fill_coeff_costs(&md_rate_est_ctx->coeff_costs, &pcs->md_frame_context, av2_num_planes(ppcs->av2_cm));
 }
 
 // Perform initializations needed for MD

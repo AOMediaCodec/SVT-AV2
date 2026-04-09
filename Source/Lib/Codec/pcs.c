@@ -912,7 +912,7 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
                 &object_ptr->ep_txfm_context_na[tile_idx],
                 na_max_pic_w,
                 na_max_pic_h,
-                sizeof(struct PartitionContext),
+                sizeof(TXFM_CONTEXT),
                 PU_NEIGHBOR_ARRAY_GRANULARITY,
                 PU_NEIGHBOR_ARRAY_GRANULARITY,
                 NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK,

@@ -59,7 +59,7 @@
 #define MAX_NUM_TLAYERS 4
 #define MAX_NUM_MLAYERS 8
 
- // Refer to Table A.4 in annexA.c
+// Refer to Table A.4 in annexA.c
 enum {
     MAIN_420_10_IP0,
     MAIN_420_10_IP1,
@@ -801,7 +801,7 @@ enum {
 
 // Group size from mapping block size to tx partition context
 #define TXFM_SPLIT_GROUP 9
-typedef uint16_t TXFM_CONTEXT;
+typedef uint8_t TXFM_CONTEXT;
 
 #define TIP_CONTEXTS 3
 #define TIP_PRED_MODES 2

@@ -2077,9 +2077,9 @@ static const int32_t filter_sets[DUAL_FILTER_SET_SIZE][2] = {
 static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, EbPictureBufferDesc* ref_pic_list0,
                                         EbPictureBufferDesc* ref_pic_list1, uint8_t hbd_md, uint8_t bit_depth) {
-    SequenceControlSet* scs = pcs->scs;
-    const uint8_t  enable_dual_filter = scs->seq_header.enable_dual_filter;
-    const uint32_t encoder_bit_depth  = scs->static_config.encoder_bit_depth;
+    SequenceControlSet* scs                = pcs->scs;
+    const uint8_t       enable_dual_filter = scs->seq_header.enable_dual_filter;
+    const uint32_t      encoder_bit_depth  = scs->static_config.encoder_bit_depth;
 
     /* Save the original interp filter because the compensation is likely available
      * for that filter, and can be skipped in IFS. Also, we shouldn't overwrite
@@ -2125,7 +2125,7 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
 
         // TODO: Update switchable rate
         const int32_t tmp_rs = 0;
-        uint64_t tmp_rd;
+        uint64_t      tmp_rd;
 
         // Interpolation filter doesn't affect the fullpel prediction
         if (is_fp) {

@@ -66,6 +66,7 @@ typedef enum ATTRIBUTE_PACKED {
     NUM_OBU_TYPES,
     OBU_METADATA = 5, /* TODO: map to AVM_OBU_METADATA_SHORT=8 when metadata port is done */
 } OBU_TYPE;
+
 typedef OBU_TYPE ObuType;
 
 /* -------------------------------------------------------------------------

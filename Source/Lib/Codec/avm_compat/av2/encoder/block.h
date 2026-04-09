@@ -547,14 +547,14 @@ typedef struct {
 } IntraBCMvCosts;
 
 typedef struct MdRateEstimationContext {
-    ModeCosts mode_costs;
-    CoeffCosts coeff_costs;
-    MvCosts mv_costs;
+    ModeCosts      mode_costs;
+    CoeffCosts     coeff_costs;
+    MvCosts        mv_costs;
     IntraBCMvCosts dv_costs;
 } MdRateEstimationContext;
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_BLOCK_H_
+#endif // AVM_AV2_ENCODER_BLOCK_H_

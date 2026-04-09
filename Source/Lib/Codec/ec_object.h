@@ -29,9 +29,9 @@ typedef struct Bitstream {
 typedef struct EntropyCoder {
     EbDctor        dctor;
     FRAME_CONTEXT* fc; /* this frame entropy */
-    avm_writer ec_writer;
-    EbPtr    ec_output_bitstream_ptr;
-    uint64_t ec_frame_size;
+    avm_writer     ec_writer;
+    EbPtr          ec_output_bitstream_ptr;
+    uint64_t       ec_frame_size;
 } EntropyCoder;
 
 typedef struct EntropyTileInfo {

@@ -2050,8 +2050,8 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
     Mv       prev_mv          = {.as_int = cand->block_mi.mv[0].as_int};
     const Mv ref_mv           = {.as_int = cand->pred_mv[0].as_int};
 
-    int max_iterations  = ctx->wm_ctrls.refinement_iterations;
-    int tot_checked_pos = 0;
+    int      max_iterations  = ctx->wm_ctrls.refinement_iterations;
+    int      tot_checked_pos = 0;
     uint64_t mv_record[256];
     for (int iter = 0; iter < max_iterations; iter++) {
         // search the (0,0) offset position only for the first search iteration
@@ -3203,9 +3203,9 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     svt_memcpy(&x->crc_calculator, &pcs->crc_calculator, sizeof(pcs->crc_calculator));
     x->approx_inter_rate = ctx->approx_inter_rate;
     x->xd                = blk_ptr->av1xd;
-    x->nmv_vec_cost  = NULL;
-    x->mv_cost_stack = NULL;
-    BlockSize bsize = ctx->blk_geom->bsize;
+    x->nmv_vec_cost      = NULL;
+    x->mv_cost_stack     = NULL;
+    BlockSize bsize      = ctx->blk_geom->bsize;
     assert(bsize < SV1_BLOCK_SIZES_ALL);
     FrameHeader*           frm_hdr    = &pcs->ppcs->frm_hdr;
     const Av1Common* const cm         = pcs->ppcs->av1_cm;

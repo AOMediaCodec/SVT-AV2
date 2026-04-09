@@ -67,9 +67,9 @@ int32_t svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost,
     // is outside this range, the diff will index beyond the cost array, causing a seg fault.
     // Both the MVs and the MV diffs should be within the allowable range for accessing the MV cost
     // infrastructure.
-    const int32_t x = MIN(MAX(mv->x - ref->x, MV_LOW), MV_UPP);
-    const int32_t y = MIN(MAX(mv->y - ref->y, MV_LOW), MV_UPP);
-    Mv temp_diff = {{x, y}};
+    const int32_t x         = MIN(MAX(mv->x - ref->x, MV_LOW), MV_UPP);
+    const int32_t y         = MIN(MAX(mv->y - ref->y, MV_LOW), MV_UPP);
+    Mv            temp_diff = {{x, y}};
 
     return ROUND_POWER_OF_TWO(mv_cost(&temp_diff, mvjcost, mvcost) * weight, 7);
 }
@@ -123,7 +123,8 @@ static INLINE int32_t av1_cost_skip_txb(ModeDecisionContext* ctx, uint8_t allow_
     UNUSED(transform_size);
     UNUSED(plane_type);
     UNUSED(txb_skip_ctx);
-    return 0;
+    // return 1 b/c cost can't be 0
+    return 1;
 }
 
 // Note: don't call this function when eob is 0.
@@ -146,7 +147,8 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
     UNUSED(txb_skip_ctx);
     UNUSED(dc_sign_ctx);
     UNUSED(reduced_transform_set_flag);
-    return 0;
+    // return 1 b/c cost can't be 0
+    return 1;
 }
 
 uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -156,7 +158,8 @@ uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionCont
     UNUSED(ctx);
     UNUSED(cand_bf);
     UNUSED(use_accurate_cfl);
-    return 0;
+    // return 1 b/c cost can't be 0
+    return 1;
 }
 
 uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
@@ -167,7 +170,12 @@ uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     UNUSED(cand_bf);
     UNUSED(lambda);
     UNUSED(luma_distortion);
-    return 0;
+    // return 1 b/c cost can't be 0
+    cand_bf->fast_luma_rate   = 1;
+    cand_bf->fast_chroma_rate = 1;
+    cand_bf->luma_fast_dist   = 1;
+    *(cand_bf->fast_cost)     = 1;
+    return 1;
 }
 
 // This function encodes the reference frame
@@ -177,7 +185,8 @@ uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_p
     UNUSED(blk_ptr);
     UNUSED(ref_frame_type);
     UNUSED(is_compound);
-    return 0;
+    // return 1 b/c cost can't be 0
+    return 1;
 }
 
 uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
@@ -188,7 +197,12 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     UNUSED(cand_bf);
     UNUSED(lambda);
     UNUSED(luma_distortion);
-    return 0;
+    // return 1 b/c cost can't be 0
+    cand_bf->fast_luma_rate   = 1;
+    cand_bf->fast_chroma_rate = 1;
+    cand_bf->luma_fast_dist   = 1;
+    *(cand_bf->fast_cost)     = 1;
+    return 1;
 }
 
 /*
@@ -204,7 +218,8 @@ EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, 
     UNUSED(y_eob);
     UNUSED(y_txb_coeff_bits);
     UNUSED(txsize);
-    *y_txb_coeff_bits = 0;
+    // return 1 b/c cost can't be 0
+    *y_txb_coeff_bits = 1;
     return EB_ErrorNone;
 }
 
@@ -399,7 +414,7 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         const uint8_t skip_mode_ctx = ctx->skip_mode_ctx;
 
         // Skip mode cost
-        const uint64_t skip_mode_rate = ctx->md_rate_est_ctx->mode_costs.skip_mode_cost[skip_mode_ctx][1];
+        const uint64_t skip_mode_rate       = ctx->md_rate_est_ctx->mode_costs.skip_mode_cost[skip_mode_ctx][1];
         const uint64_t skip_mode_distortion = y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] +
             cr_distortion[DIST_SSD][1];
         const uint64_t skip_mode_ssim_distortion = update_full_cost_ssim
@@ -431,8 +446,10 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
     }
 
     // Assign full cost
-    *(cand_bf->full_cost) = mode_cost;
-    cand_bf->total_rate   = mode_rate;
+    // the max was added because when updating to AV2 many of the costs were forced to 0.
+    // It can be removed later.
+    *(cand_bf->full_cost) = MAX(1, mode_cost);
+    cand_bf->total_rate   = MAX(1, mode_rate);
     cand_bf->full_dist    = (uint32_t)mode_distortion;
     if (update_full_cost_ssim) {
         assert(ctx->pd_pass == PD_PASS_1);
@@ -593,7 +610,8 @@ static uint64_t cost_selected_tx_size(const MacroBlockD* xd, MdRateEstimationCon
     UNUSED(tx_size);
     UNUSED(ec_ctx);
     UNUSED(allow_update_cdf);
-    return 0;
+    // cost shouldn't be 0
+    return 1;
 }
 
 /* Get the TXS rate and update the txfm context.  If allow_update_cdf is true, the TX size CDFs will
@@ -687,5 +705,6 @@ int64_t svt_aom_partition_rate_cost(PictureParentControlSet* ppcs, const BlockSi
     UNUSED(p);
     UNUSED(left_ctx);
     UNUSED(above_ctx);
-    return 0;
+    // cost shouldn't be 0
+    return 1;
 }

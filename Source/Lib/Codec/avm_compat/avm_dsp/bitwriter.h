@@ -104,7 +104,13 @@ static INLINE void avm_write_literal(avm_writer* w, int data, int bits) {
     w->frame_symbol_count += bits;
     while (bits > 0) {
         int n = bits >= 8 ? 8 : bits;
-        od_ec_encode_literal_bypass(&w->ec, (data >> (bits - n)), n);
+        // If "data" is negative, left-shifting will result sign extension (top bits filled with 1).
+        // Inside od_ec_encode_literal_bypass, the value will be used as unsigned so the sign extension will
+        // cause a buffer overflow and corrupt the entropy coder state. The shift is intended to get only the
+        // 8 msb, so filling the shift with 1 is not expected.  Therefore, we cast to unsigned to prevent the
+        // sign extension and ensure the shift is filled with 0, preventing overflow in od_ec_encode_literal_bypass.
+        // alternatively, we could use a mask to ensure only the 8 msb are used, but the cast is more efficient.
+        od_ec_encode_literal_bypass(&w->ec, ((unsigned int)data >> (bits - n)), n);
         bits -= n;
         data &= ((1 << bits) - 1);
     }

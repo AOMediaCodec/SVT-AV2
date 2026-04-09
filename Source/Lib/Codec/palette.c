@@ -578,7 +578,7 @@ static void get_palette_params(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_pt
                                Av1ColorMapParam* params) {
     const MacroBlockD* const xd = blk_ptr->av1xd;
     params->color_map           = blk_ptr->palette_info->color_idx_map;
-    params->map_cdf = frame_context->palette_y_color_index_cdf;
+    params->map_cdf             = frame_context->palette_y_color_index_cdf;
 #if CONFIG_NEW_COLOR_MAP_CODING
     params->identity_row_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
 #endif
@@ -613,7 +613,7 @@ static void get_palette_params_rate(ModeDecisionCandidate* cand, MdRateEstimatio
                                       : (IdentityRowCost)&rate_table->mode_costs.palette_y_row_flag_cost;
 #endif
     params->color_cost = plane ? NULL : (ColorCost)&rate_table->mode_costs.palette_y_color_cost;
-    params->n_colors = cand->palette_size[plane];
+    params->n_colors   = cand->palette_size[plane];
 
     svt_aom_get_block_dimensions(bsize, plane, xd, &params->plane_width, NULL, &params->rows, &params->cols);
 }
@@ -910,7 +910,7 @@ void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_p
     Av1ColorMapParam color_map_params;
     get_color_map_params(frame_context, blk_ptr, plane, bsize, tx_size, type, &color_map_params);
 #if CONFIG_NEW_COLOR_MAP_CODING
-    MapCdf map_pb_cdf = frame_context->palette_y_color_index_cdf;
+    MapCdf         map_pb_cdf    = frame_context->palette_y_color_index_cdf;
     IdentityRowCdf eq_row_pb_cdf = plane ? frame_context->identity_row_cdf_uv : frame_context->identity_row_cdf_y;
     cost_and_tokenize_map(&color_map_params, t, plane, 0, allow_update_cdf, map_pb_cdf, eq_row_pb_cdf);
 #else
