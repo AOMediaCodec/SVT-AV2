@@ -1,7 +1,7 @@
 # Scalable Video Technology for AV2 (SVT-AV2 Encoder)
 
 The Scalable Video Technology for AV2 (SVT-AV2 Encoder) is an
-AV2-compliant software encoder  library. The work on the SVT-AV2 encoder
+AV2-compliant software encoder library. The work on the SVT-AV2 encoder
 targets the development of a production-quality AV2-encoder with performance
 levels applicable to a wide range of applications, from premium VOD to
 real-time and live encoding/transcoding.
