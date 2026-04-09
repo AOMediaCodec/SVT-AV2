@@ -15,7 +15,7 @@ jobs:
     container:
       image: node:alpine
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      code: ${{ steps.check.outputs.code }}
     steps:
       - name: Install dependencies
         run: |
@@ -26,14 +26,21 @@ jobs:
           fetch-depth: 0
       - name: Mark workspace as safe
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: dorny/paths-filter@v3
-        id: filter
-        with:
-          filters: |
-            code:
-              - '**'
-              - '!**/*.md'
-              - '!Docs/**'
+      - name: Check for code changes
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE=${{ github.event.pull_request.base.sha }}
+          else
+            BASE=${{ github.event.before }}
+          fi
+          # List changed files excluding docs
+          CODE_FILES=$(git diff --name-only "$BASE" HEAD -- . ':!*.md' ':!Docs/' | head -1)
+          if [ -n "$CODE_FILES" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
 
   version-check:
     name: Check version consistency
