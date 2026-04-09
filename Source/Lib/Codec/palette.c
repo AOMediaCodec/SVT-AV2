@@ -159,7 +159,7 @@ int svt_av2_palette_color_cost_y(const PaletteModeInfo* const pmi, uint16_t* col
     const int n_out_cache = svt_av2_index_color_cache(
         color_cache, n_cache, pmi->palette_colors, n, cache_color_found, out_cache_colors);
     const int total_bits = n_cache + delta_encode_cost(out_cache_colors, n_out_cache, bit_depth, 1);
-    return av1_cost_literal(total_bits);
+    return av2_cost_literal(total_bits);
 }
 
 static void palette_add_to_cache(uint16_t* cache, int* n, uint16_t val) {

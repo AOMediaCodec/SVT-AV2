@@ -21,8 +21,6 @@
 #include "pic_manager_queue.h"
 #include "packetization_reorder_queue.h"
 #include "initial_rc_reorder_queue.h"
-#include "cabac_context_model.h"
-#include "md_rate_estimation.h"
 #include "pred_structure.h"
 #include "object.h"
 #include "encoder.h"

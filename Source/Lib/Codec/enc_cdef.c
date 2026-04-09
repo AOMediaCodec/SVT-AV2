@@ -955,7 +955,7 @@ void finish_cdef_search(PictureControlSet* pcs) {
     for (i = 0; i < sb_count; i++) {
         zero_dist += mse[0][i][0] + mse[1][i][0];
     }
-    uint64_t zero_cost = RDCOST(lambda, av1_cost_literal(CDEF_STRENGTH_BITS * 2), zero_dist << 4);
+    uint64_t zero_cost = RDCOST(lambda, av2_cost_literal(CDEF_STRENGTH_BITS * 2), zero_dist << 4);
     /* Search for different number of signalling bits. */
     for (i = 0; i <= 3; i++) {
         int32_t best_lev0[CDEF_MAX_STRENGTHS] = {0};
@@ -965,7 +965,7 @@ void finish_cdef_search(PictureControlSet* pcs) {
             best_lev0, best_lev1, nb_strengths, mse, sb_count, start_gi, end_gi);
         /* Count superblock signalling cost. */
         const int      total_bits = sb_count * i + nb_strengths * CDEF_STRENGTH_BITS * 2;
-        const int      rate_cost  = av1_cost_literal(total_bits);
+        const int      rate_cost  = av2_cost_literal(total_bits);
         const uint64_t dist       = tot_mse * 16;
         tot_mse                   = RDCOST(lambda, rate_cost, dist);
         if (tot_mse < best_tot_mse) {

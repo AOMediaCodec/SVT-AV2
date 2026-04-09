@@ -38,6 +38,10 @@ typedef struct {
 } SubpelMvLimits;
 
 #pragma pack(push, 1)
+// Data type of MV component
+#define MV_COMP_DATA_TYPE int32_t
+// Data type of MV
+#define MV_DATA_TYPE uint64_t
 typedef union Mv {
     struct {
         int32_t x;
@@ -156,23 +160,24 @@ static INLINE void full_pel_lower_mv_precision_one_comp(int* comp_value, MvSubpe
         if (is_max) {
             value -= radix;
         }
+        // cppcheck-suppress shiftNegative
         *comp_value = clamp(value, GET_MV_RAWPEL(MV_LOW) + radix, GET_MV_RAWPEL(MV_UPP) - radix);
     }
 }
 
 static AOM_INLINE Mv get_fullmv_from_mv(const Mv* subpel_mv) {
-    const Mv full_mv = {{(int16_t)GET_MV_RAWPEL(subpel_mv->x), (int16_t)GET_MV_RAWPEL(subpel_mv->y)}};
+    const Mv full_mv = {{(MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->x), (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->y)}};
     return full_mv;
 }
 
 static AOM_INLINE Mv get_mv_from_fullmv(const Mv* full_mv) {
-    const Mv subpel_mv = {{(int16_t)GET_MV_SUBPEL(full_mv->x), (int16_t)GET_MV_SUBPEL(full_mv->y)}};
+    const Mv subpel_mv = {{(MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->x), (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->y)}};
     return subpel_mv;
 }
 
 static INLINE void clamp_mv(Mv* mv, int32_t min_col, int32_t max_col, int32_t min_row, int32_t max_row) {
-    mv->x = (int16_t)clamp(mv->x, min_col, max_col);
-    mv->y = (int16_t)clamp(mv->y, min_row, max_row);
+    mv->x = clamp(mv->x, min_col, max_col);
+    mv->y = clamp(mv->y, min_row, max_row);
 }
 #ifdef __cplusplus
 } // extern "C"

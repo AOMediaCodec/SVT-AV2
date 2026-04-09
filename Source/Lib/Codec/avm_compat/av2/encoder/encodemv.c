@@ -58,8 +58,12 @@ void av2_build_vq_amvd_nmv_cost_table(MvCosts *mv_costs,
                 const int mag = sign ? -mv_diff_index.x : mv_diff_index.x;
                 assert(mag <= MAX_AMVD_INDEX);
                 assert(mag > 0);
+                // supress GCC warning on older versions
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
                 mv_costs->amvd_index_mag_cost[row_index][col_index] +=
                     amvd_indices_costs[1][mag - 1];
+#pragma GCC diagnostic pop
             }
         }
     }

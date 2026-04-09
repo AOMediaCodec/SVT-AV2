@@ -14,7 +14,7 @@
 #define AVM_AV2_ENCODER_ENCODEMV_H_
 
 #include "../common/entropymv.h"
-#include "md_rate_estimation.h"
+#include "block.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -43,9 +43,8 @@ static INLINE uint8_t av2_log_in_base_2(unsigned int n) {
 // Get the shell class value from the shell_index and precision
 static INLINE int get_shell_class_with_precision(const int shell_index,
     int* shell_cls_offset) {
-    int shell_class = -1;
     assert(shell_index >= 0);
-    shell_class =
+    int shell_class =
         (shell_index < 2) ? 0 : (int)av2_log_in_base_2(shell_index);
     // Encode int shell offset
     const int shell_class_base_index =

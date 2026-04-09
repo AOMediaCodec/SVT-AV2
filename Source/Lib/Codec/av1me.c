@@ -144,7 +144,7 @@ int svt_aom_mv_err_cost(const Mv* mv, const Mv* ref, const int* mvjcost, const i
         const Mv diff = (Mv){{mv->x - ref->x, mv->y - ref->y}};
         return (int)ROUND_POWER_OF_TWO_64(
             (int64_t)svt_mv_cost(&diff, mvjcost, mvcost) * error_per_bit,
-            RDDIV_BITS + AV1_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
+            RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
     }
     return 0;
 }
@@ -156,7 +156,7 @@ static int mvsad_err_cost(const IntraBcContext* x, const Mv* mv, const Mv* ref, 
     const Mv diff = (Mv){{(mv->x - ref->x) * 8, (mv->y - ref->y) * 8}};
     return ROUND_POWER_OF_TWO(
         (unsigned)svt_mv_cost(&diff, x->nmv_vec_cost, (const int* const*)x->mv_cost_stack) * sad_per_bit,
-        AV1_PROB_COST_SHIFT);
+        AV2_PROB_COST_SHIFT);
 }
 
 void svt_av2_init3smotion_compensation(SearchSiteConfig* cfg, int stride) {

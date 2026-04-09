@@ -24,10 +24,10 @@
 #include "md_config_process.h"
 #include "enc_intra_prediction.h"
 #include "aom_dsp_rtcd.h"
-#include "md_rate_estimation.h"
 #include "full_loop.h"
 #include "pack_unpack_c.h"
 #include "enc_inter_prediction.h"
+#include "avm_compat/av2/encoder/block.h"
 
 void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
@@ -284,6 +284,31 @@ static void av1_encode_generate_cfl_prediction(EbPictureBufferDesc* pred_samples
                             tx_width_uv,
                             tx_height_uv);
     }
+}
+
+
+/*******************************************************************************
+ * Updates all the syntax stats/CDF for the current block
+ ******************************************************************************/
+static void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int mi_row, int mi_col) {
+    UNUSED(pcs);
+    UNUSED(blk_ptr);
+    UNUSED(mi_row);
+    UNUSED(mi_col);
+}
+
+/*******************************************************************************
+ * Updates the partition stats/CDF for the current block
+ ******************************************************************************/
+static void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionType partition, const BlockSize bsize,
+    const uint16_t tile_idx, const uint32_t sb_index, const int mi_row, const int mi_col) {
+    UNUSED(pcs);
+    UNUSED(partition);
+    UNUSED(bsize);
+    UNUSED(tile_idx);
+    UNUSED(sb_index);
+    UNUSED(mi_row);
+    UNUSED(mi_col);
 }
 
 /**********************************************************

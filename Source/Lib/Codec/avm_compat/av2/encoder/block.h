@@ -1,34 +1,26 @@
-﻿/*
-* Copyright(c) 2019 Intel Corporation
-*
-* This source code is subject to the terms of the BSD 2 Clause License and
-* the Alliance for Open Media Patent License 1.0. If the BSD 2 Clause License
-* was not distributed with this source code in the LICENSE file, you can
-* obtain it at https://www.aomedia.org/license/software-license. If the Alliance for Open
-* Media Patent License 1.0 was not distributed with this source code in the
-* PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
-*/
+/*
+ * Copyright (c) 2021, Alliance for Open Media. All rights reserved
+ *
+ * This source code is subject to the terms of the BSD 3-Clause Clear License
+ * and the Alliance for Open Media Patent License 1.0. If the BSD 3-Clause Clear
+ * License was not distributed with this source code in the LICENSE file, you
+ * can obtain it at aomedia.org/license/software-license/bsd-3-c-c/.  If the
+ * Alliance for Open Media Patent License 1.0 was not distributed with this
+ * source code in the PATENTS file, you can obtain it at
+ * aomedia.org/license/patent-license/.
+ */
 
-#ifndef EbMdRateEstimation_h
-#define EbMdRateEstimation_h
+/*! \file
+ * Declares various structs used to encode the current partition block.
+ */
+#ifndef AVM_AV2_ENCODER_BLOCK_H_
+#define AVM_AV2_ENCODER_BLOCK_H_
 
-#include "cabac_context_model.h"
-#include "pcs.h"
-#include "coding_unit.h"
+#include "../common/entropymode.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-/**************************************
-     * MD Rate Estimation Defines
-     **************************************/
-#define MV_COST_WEIGHT_SUB 120
-
-// Set to (1 << 5) if the 32-ary codebooks are used for any bock size
-#define MAX_WEDGE_TYPES (1 << 4)
-// The factor to scale from cost in bits to cost in av1_prob_cost units.
-#define AV1_PROB_COST_SHIFT 9
-// Cost of coding an n bit literal, using 128 (i.e. 50%) probability for each bit.
-#define av1_cost_literal(n) ((n) * (1 << AV1_PROB_COST_SHIFT))
 
 /*! \brief Costs for encoding the coefficients within a level.
  *
@@ -553,6 +545,7 @@ typedef struct {
     int dv_sign_cost[NUM_MV_PRECISIONS][2][2];
 
 } IntraBCMvCosts;
+
 typedef struct MdRateEstimationContext {
     ModeCosts mode_costs;
     CoeffCosts coeff_costs;
@@ -560,27 +553,8 @@ typedef struct MdRateEstimationContext {
     IntraBCMvCosts dv_costs;
 } MdRateEstimationContext;
 
-/*******************************************************************************
- * Updates all the syntax stats/CDF for the current block
- ******************************************************************************/
-void svt_aom_update_stats(struct PictureControlSet* pcs, struct BlkStruct* blk_ptr, int mi_row, int mi_col);
-/*******************************************************************************
- * Updates the partition stats/CDF for the current block
- ******************************************************************************/
-void svt_aom_update_part_stats(struct PictureControlSet* pcs, const PartitionType partition, const BlockSize bsize,
-                               const uint16_t tile_idx, const uint32_t sb_index, const int mi_row, const int mi_col);
-
-/*
-* Returns the me-based qindex (used for lambda modulation only; not at Q/Q-1)
-*/
-#if CONFIG_EXTQUANT
-uint16_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
-#else
-uint8_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
-#endif
-
 #ifdef __cplusplus
-}
+}  // extern "C"
 #endif
 
-#endif //EbMdRateEstimationTables_h
+#endif  // AVM_AV2_ENCODER_BLOCK_H_

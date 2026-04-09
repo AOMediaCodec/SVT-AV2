@@ -1158,9 +1158,9 @@ static void search_switchable(const RestorationTileLimits* limits, const Av1Pixe
             assert(0);
             break;
         }
-        const int64_t coeff_bits = coeff_pcost << AV1_PROB_COST_SHIFT;
+        const int64_t coeff_bits = coeff_pcost << AV2_PROB_COST_SHIFT;
         const int64_t bits       = x->switchable_restore_cost[r] + coeff_bits;
-        double        cost       = RDCOST_DBL(x->rdmult, bits >> 4, sse);
+        double        cost       = RDCOST_DBL_WITH_NATIVE_BD_DIST(x->rdmult, bits >> 4, sse, EB_EIGHT_BIT); // Lambda shifted for 10bit
         if (r == 0 || cost < best_cost) {
             best_cost  = cost;
             best_bits  = bits;
@@ -1250,10 +1250,10 @@ static void search_sgrproj_finish(const RestorationTileLimits* limits, const Av1
 
     const int64_t bits_none = x->sgrproj_restore_cost[0];
     const int64_t bits_sgr  = x->sgrproj_restore_cost[1] +
-        (count_sgrproj_bits(&rusi->sgrproj, &rsc->sgrproj) << AV1_PROB_COST_SHIFT);
+        (count_sgrproj_bits(&rusi->sgrproj, &rsc->sgrproj) << AV2_PROB_COST_SHIFT);
 
-    double cost_none = RDCOST_DBL(x->rdmult, bits_none >> 4, rusi->sse[RESTORE_NONE]);
-    double cost_sgr  = RDCOST_DBL(x->rdmult, bits_sgr >> 4, rusi->sse[RESTORE_SGRPROJ]);
+    double cost_none = RDCOST_DBL_WITH_NATIVE_BD_DIST(x->rdmult, bits_none >> 4, rusi->sse[RESTORE_NONE], EB_EIGHT_BIT); // Lambda shifted for 10bit
+    double cost_sgr  = RDCOST_DBL_WITH_NATIVE_BD_DIST(x->rdmult, bits_sgr >> 4, rusi->sse[RESTORE_SGRPROJ], EB_EIGHT_BIT); // Lambda shifted for 10bit
 
     RestorationType rtype                 = (cost_sgr < cost_none) ? RESTORE_SGRPROJ : RESTORE_NONE;
     rusi->best_rtype[RESTORE_SGRPROJ - 1] = rtype;
@@ -1377,10 +1377,10 @@ static void search_wiener_finish(const RestorationTileLimits* limits, const Av1P
     rusi->wiener = rsc->rusi_pic[rest_unit_idx].wiener;
 
     const int64_t bits_wiener = x->wiener_restore_cost[1] +
-        (count_wiener_bits(wiener_win, &rusi->wiener, &rsc->wiener) << AV1_PROB_COST_SHIFT);
+        (count_wiener_bits(wiener_win, &rusi->wiener, &rsc->wiener) << AV2_PROB_COST_SHIFT);
 
-    double cost_none   = RDCOST_DBL(x->rdmult, bits_none >> 4, rusi->sse[RESTORE_NONE]);
-    double cost_wiener = RDCOST_DBL(x->rdmult, bits_wiener >> 4, rusi->sse[RESTORE_WIENER]);
+    double cost_none   = RDCOST_DBL_WITH_NATIVE_BD_DIST(x->rdmult, bits_none >> 4, rusi->sse[RESTORE_NONE], EB_EIGHT_BIT); // Lambda shifted for 10bit
+    double cost_wiener = RDCOST_DBL_WITH_NATIVE_BD_DIST(x->rdmult, bits_wiener >> 4, rusi->sse[RESTORE_WIENER], EB_EIGHT_BIT); // Lambda shifted for 10bit
 
     RestorationType rtype          = (cost_wiener < cost_none) ? RESTORE_WIENER : RESTORE_NONE;
     rusi->best_rtype[RESTORE_NONE] = rtype;
@@ -1426,7 +1426,7 @@ static double search_rest_type_finish(RestSearchCtxt* rsc, RestorationType rtype
 
     svt_aom_foreach_rest_unit_in_frame(rsc->cm, rsc->plane, rsc_on_tile, funs[rtype], rsc);
 
-    return RDCOST_DBL(rsc->x->rdmult, rsc->bits >> 4, rsc->sse);
+    return RDCOST_DBL_WITH_NATIVE_BD_DIST(rsc->x->rdmult, rsc->bits >> 4, rsc->sse, EB_EIGHT_BIT); // Lambda shifted for 10bit
 }
 
 /* Search the available type of restoration filters: OFF, Wiener, and self-guided.

@@ -25,13 +25,13 @@
 #include "noise_model.h"
 #include "segmentation_params.h"
 #include "av1_structs.h"
-#include "md_rate_estimation.h"
 #include "cdef.h"
 #include "av1_common.h"
 
 #include "av1me.h"
 #include "hash_motion.h"
 #include "firstpass.h"
+#include "avm_compat/av2/encoder/block.h"
 
 #ifdef __cplusplus
 extern "C" {
