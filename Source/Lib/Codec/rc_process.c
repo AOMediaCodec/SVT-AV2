@@ -137,18 +137,18 @@ static void get_ref_hp_percentage(PictureControlSet* pcs, int16_t* hp_area) {
 #if CONFIG_EXTQUANT
 uint16_t svt_aom_get_me_qindex(PictureControlSet* pcs, SuperBlock* sb_ptr, uint8_t is_sb128) {
 #else
-uint8_t svt_aom_get_me_qindex(PictureControlSet * pcs, SuperBlock * sb_ptr, uint8_t is_sb128) {
+uint8_t svt_aom_get_me_qindex(PictureControlSet* pcs, SuperBlock* sb_ptr, uint8_t is_sb128) {
 #endif
     if (!is_sb128) {
         return pcs->b64_me_qindex[sb_ptr->index];
     }
 
-    uint32_t pic_width_in_b64 = (pcs->ppcs->aligned_width + 64 - 1) / 64;
+    uint32_t pic_width_in_b64  = (pcs->ppcs->aligned_width + 64 - 1) / 64;
     uint32_t pic_height_in_b64 = (pcs->ppcs->aligned_height + 64 - 1) / 64;
 
     uint32_t x_b64_index = sb_ptr->org_x / 64;
     uint32_t y_b64_index = sb_ptr->org_y / 64;
-    uint32_t b64_index = x_b64_index + y_b64_index * pic_width_in_b64;
+    uint32_t b64_index   = x_b64_index + y_b64_index * pic_width_in_b64;
 
     uint8_t valid_b64_cnt = 1;
 

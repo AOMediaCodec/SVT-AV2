@@ -30,23 +30,20 @@ extern "C" {
 // - Distortion `D` is distortion in 8-bit scale computed as follows:
 //   * D_NATIVE_BD = SSE << 4              <-- Distortion at native bitdepth
 //   * D = D_NATIVE_BD >> (2 * (BD - 8))   <-- Distortion at 8-bit
-#define RDCOST(RM, R, D)                                            \
-  (ROUND_POWER_OF_TWO(((int64_t)(R)) * (RM), AV2_PROB_COST_SHIFT) + \
-   ((D) * (1 << RDDIV_BITS)))
+#define RDCOST(RM, R, D) (ROUND_POWER_OF_TWO(((int64_t)(R)) * (RM), AV2_PROB_COST_SHIFT) + ((D) * (1 << RDDIV_BITS)))
 
 // Similar to RDCOST(), but for special case where rate `R` is negative.
 #define RDCOST_NEG_R(RM, R, D) \
-  (((D) * (1 << RDDIV_BITS)) - \
-   ROUND_POWER_OF_TWO(((int64_t)(R)) * (RM), AV2_PROB_COST_SHIFT))
+    (((D) * (1 << RDDIV_BITS)) - ROUND_POWER_OF_TWO(((int64_t)(R)) * (RM), AV2_PROB_COST_SHIFT))
 
 // Compute RD cost at double precision given distortion at native bitdepth.
 // This differs from RDCOST() in a few ways:
 // - Rate `R` is assumed to be (rate_in_bits << (AV2_PROB_COST_SHIFT - 4))
 // - Distortion `D` is assumed to be unscaled SSE at native bitdepth.
 // - Outputs RD cost at double precision floating point instead of an integer.
-#define RDCOST_DBL_WITH_NATIVE_BD_DIST(RM, R, D, BD)               \
-  (((((double)(R)) * (RM)) / (double)(1 << AV2_PROB_COST_SHIFT)) + \
-   ((double)((D) >> (2 * (BD - 8))) * (1 << RDDIV_BITS)))
+#define RDCOST_DBL_WITH_NATIVE_BD_DIST(RM, R, D, BD)                 \
+    (((((double)(R)) * (RM)) / (double)(1 << AV2_PROB_COST_SHIFT)) + \
+     ((double)((D) >> (2 * (BD - 8))) * (1 << RDDIV_BITS)))
 
 #define MV_COST_WEIGHT 108
 #define MV_COST_WEIGHT_SUB 120
@@ -58,26 +55,22 @@ extern "C" {
 //   reduced_tx_set  - whether reduced tx set is used
 //   mode_costs      - output mode cost arrays (ModeCosts aka MdRateEstimationContext)
 //   fc              - frame context containing CDFs
-void av2_fill_mode_rates(AV2_COMMON* const cm, ModeCosts* mode_costs,
-    FRAME_CONTEXT* fc);
+void av2_fill_mode_rates(AV2_COMMON* const cm, ModeCosts* mode_costs, FRAME_CONTEXT* fc);
 
 // Populate loop restoration costs from CDFs.
-void av2_fill_lr_rates(ModeCosts *mode_costs, FRAME_CONTEXT *fc);
+void av2_fill_lr_rates(ModeCosts* mode_costs, FRAME_CONTEXT* fc);
 
 // Populate coefficient costs from CDFs.
-void av2_fill_coeff_costs(CoeffCosts *coeff_costs, FRAME_CONTEXT *fc,
-                          int num_planes);
+void av2_fill_coeff_costs(CoeffCosts* coeff_costs, FRAME_CONTEXT* fc, int num_planes);
 
 // Populate intraBC (DV) motion vector costs from CDFs.
-void av2_fill_dv_costs(IntraBCMvCosts *dv_costs, const FRAME_CONTEXT *fc,
-                       MvCosts *mv_costs);
+void av2_fill_dv_costs(IntraBCMvCosts* dv_costs, const FRAME_CONTEXT* fc, MvCosts* mv_costs);
 
 // Populate inter motion vector costs from CDFs.
-void av2_fill_mv_costs(const FRAME_CONTEXT *fc, int integer_mv,
-                       MvSubpelPrecision fr_mv_precision, MvCosts *mv_costs);
+void av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision, MvCosts* mv_costs);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_RD_H_
+#endif // AVM_AV2_ENCODER_RD_H_

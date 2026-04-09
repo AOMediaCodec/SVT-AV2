@@ -537,8 +537,8 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs) {
 }
 
 static uint32_t write_obu_header(ObuType obu_type, int32_t obuExtension, uint8_t* const dst) {
-    struct avm_write_bit_buffer wb = { dst, 0 };
-    uint32_t          size = 0;
+    struct avm_write_bit_buffer wb   = {dst, 0};
+    uint32_t                    size = 0;
 
     avm_wb_write_literal(&wb, 0, 1); // forbidden bit.
     avm_wb_write_literal(&wb, (int32_t)obu_type, 4);
@@ -554,8 +554,8 @@ static uint32_t write_obu_header(ObuType obu_type, int32_t obuExtension, uint8_t
 }
 
 static int32_t write_uleb_obu_size(uint32_t obu_header_size, uint32_t obu_payload_size, uint8_t* dest) {
-    const uint32_t obu_size = obu_payload_size;
-    const uint32_t offset = obu_header_size;
+    const uint32_t obu_size       = obu_payload_size;
+    const uint32_t offset         = obu_header_size;
     size_t         coded_obu_size = 0;
 
     if (avm_uleb_encode(obu_size, sizeof(obu_size), dest + offset, &coded_obu_size) != 0) {
@@ -567,9 +567,9 @@ static int32_t write_uleb_obu_size(uint32_t obu_header_size, uint32_t obu_payloa
 
 static size_t obu_mem_move(uint32_t obu_header_size, uint32_t obu_payload_size, uint8_t* data) {
     const size_t   length_field_size = avm_uleb_size_in_bytes(obu_payload_size);
-    const uint32_t move_dst_offset = (uint32_t)length_field_size + obu_header_size;
-    const uint32_t move_src_offset = obu_header_size;
-    const uint32_t move_size = obu_payload_size;
+    const uint32_t move_dst_offset   = (uint32_t)length_field_size + obu_header_size;
+    const uint32_t move_src_offset   = obu_header_size;
+    const uint32_t move_size         = obu_payload_size;
     memmove(data + move_dst_offset, data + move_src_offset, move_size);
     return length_field_size;
 }
@@ -577,8 +577,7 @@ static size_t obu_mem_move(uint32_t obu_header_size, uint32_t obu_payload_size, 
 static void add_trailing_bits(struct avm_write_bit_buffer* wb) {
     if (avm_wb_is_byte_aligned(wb)) {
         avm_wb_write_literal(wb, 0x80, 8);
-    }
-    else {
+    } else {
         // assumes that the other bits are already 0s
         avm_wb_write_bit(wb, 1);
     }
@@ -589,8 +588,8 @@ static uint32_t write_obu_metadata(SvtMetadataT* metadata, uint8_t* const dst) {
     if (!metadata || !metadata->payload) {
         return 0;
     }
-    struct avm_write_bit_buffer wb = { dst, 0 };
-    uint32_t          size = 0;
+    struct avm_write_bit_buffer wb   = {dst, 0};
+    uint32_t                    size = 0;
     avm_wb_write_literal(&wb, metadata->type, 8);
     for (size_t i = 0; i < metadata->sz; ++i) {
         avm_wb_write_literal(&wb, metadata->payload[i], 8);
@@ -599,6 +598,7 @@ static uint32_t write_obu_metadata(SvtMetadataT* metadata, uint8_t* const dst) {
     size = avm_wb_bytes_written(&wb);
     return size;
 }
+
 EbErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
                                        const EbAv1MetadataType type) {
     EbErrorType return_error = EB_ErrorNone;

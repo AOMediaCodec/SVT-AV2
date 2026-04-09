@@ -33,9 +33,10 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
                                  int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag);
 void     svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx);
 
-int64_t  svt_aom_partition_rate_cost(PictureParentControlSet* pcs, const BlockSize bsize, const int mi_row,
-                                     const int mi_col, MdRateEstimationContext* md_rate_est_ctx, PartitionType p,
-                                     const PartitionContextType left_ctx, const PartitionContextType above_ctx);
+int64_t svt_aom_partition_rate_cost(PictureParentControlSet* pcs, const BlockSize bsize, const int mi_row,
+                                    const int mi_col, MdRateEstimationContext* md_rate_est_ctx, PartitionType p,
+                                    const PartitionContextType left_ctx, const PartitionContextType above_ctx);
+
 uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, bool use_accurate_cfl);
 uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
@@ -57,9 +58,9 @@ uint64_t svt_aom_get_tx_size_bits(ModeDecisionCandidateBuffer* candidateBuffer, 
                                   PictureControlSet* pcs, uint8_t tx_depth, bool block_has_coeff);
 
 MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv);
-int32_t svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
-                            int32_t weight);
-int32_t svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref);
+int32_t       svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost, const int32_t* const mvcost[2],
+                                  int32_t weight);
+int32_t       svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref);
 
 // The MD version of this function omits the skip_mode check. If IFS is selected, skip_mode will be disabled.
 static INLINE int32_t av1_is_interp_needed_md(BlockModeInfo* block_mi, PictureControlSet* pcs, BlockSize bsize) {

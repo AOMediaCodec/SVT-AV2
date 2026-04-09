@@ -42,14 +42,16 @@ typedef struct {
 #define MV_COMP_DATA_TYPE int32_t
 // Data type of MV
 #define MV_DATA_TYPE uint64_t
+
 typedef union Mv {
     struct {
-        int32_t x;
-        int32_t y;
+        MV_COMP_DATA_TYPE x;
+        MV_COMP_DATA_TYPE y;
     };
 
-    uint64_t as_int; /* facilitates faster equality tests and copies */
+    MV_DATA_TYPE as_int; /* facilitates faster equality tests and copies */
 } Mv;
+
 #pragma pack(pop)
 
 #if CONFIG_SMVP_IMPROVEMENT
@@ -166,7 +168,8 @@ static INLINE void full_pel_lower_mv_precision_one_comp(int* comp_value, MvSubpe
 }
 
 static AOM_INLINE Mv get_fullmv_from_mv(const Mv* subpel_mv) {
-    const Mv full_mv = {{(MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->x), (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->y)}};
+    const Mv full_mv = {
+        {(MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->x), (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->y)}};
     return full_mv;
 }
 

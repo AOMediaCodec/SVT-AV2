@@ -1083,12 +1083,12 @@ typedef struct ModeDecisionContext {
     // Store intra prediction for inter-intra
     uint8_t** intrapred_buf;
     // Store OBMC pre-computed data
-    uint8_t* obmc_buff_0;
-    uint8_t* obmc_buff_1;
-    int32_t* wsrc_buf;
-    int32_t* mask_buf;
-    TXFM_CONTEXT* above_txfm_context;
-    TXFM_CONTEXT* left_txfm_context;
+    uint8_t*       obmc_buff_0;
+    uint8_t*       obmc_buff_1;
+    int32_t*       wsrc_buf;
+    int32_t*       mask_buf;
+    TXFM_CONTEXT*  above_txfm_context;
+    TXFM_CONTEXT*  left_txfm_context;
     IntraCtrls     intra_ctrls;
     MdRateEstCtrls rate_est_ctrls;
     // use coeff rate and slipt flag rate only (no MVP derivation)

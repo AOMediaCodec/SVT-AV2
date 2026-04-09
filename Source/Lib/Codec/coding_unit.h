@@ -117,9 +117,6 @@ typedef struct MacroBlockD {
 
 typedef struct Macroblock {
     int32_t rdmult;
-    int32_t switchable_restore_cost[RESTORE_SWITCHABLE_TYPES];
-    int32_t wiener_restore_cost[2];
-    int32_t sgrproj_restore_cost[2];
 } Macroblock;
 
 typedef struct IntraBcContext {

@@ -286,7 +286,6 @@ static void av1_encode_generate_cfl_prediction(EbPictureBufferDesc* pred_samples
     }
 }
 
-
 /*******************************************************************************
  * Updates all the syntax stats/CDF for the current block
  ******************************************************************************/
@@ -301,7 +300,8 @@ static void svt_aom_update_stats(PictureControlSet* pcs, BlkStruct* blk_ptr, int
  * Updates the partition stats/CDF for the current block
  ******************************************************************************/
 static void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionType partition, const BlockSize bsize,
-    const uint16_t tile_idx, const uint32_t sb_index, const int mi_row, const int mi_col) {
+                                      const uint16_t tile_idx, const uint32_t sb_index, const int mi_row,
+                                      const int mi_col) {
     UNUSED(pcs);
     UNUSED(partition);
     UNUSED(bsize);
@@ -1772,10 +1772,10 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
                                                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
         // Update the CDFs based on the current block
-        blk_ptr->av1xd->tile_ctx          = &pcs->ec_ctx_array[sb_index];
-        uint32_t txfm_context_left_index  = get_neighbor_array_unit_left_index(pcs->ep_txfm_context_na[tile_idx],
+        blk_ptr->av1xd->tile_ctx           = &pcs->ec_ctx_array[sb_index];
+        uint32_t txfm_context_left_index   = get_neighbor_array_unit_left_index(pcs->ep_txfm_context_na[tile_idx],
                                                                               ctx->blk_org_y);
-        uint32_t txfm_context_above_index = get_neighbor_array_unit_top_index(pcs->ep_txfm_context_na[tile_idx],
+        uint32_t txfm_context_above_index  = get_neighbor_array_unit_top_index(pcs->ep_txfm_context_na[tile_idx],
                                                                               ctx->blk_org_x);
         blk_ptr->av1xd->above_txfm_context = (TXFM_CONTEXT*)&(
             pcs->ep_txfm_context_na[tile_idx]->top_array[txfm_context_above_index]);
@@ -1818,8 +1818,9 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         int32_t            mi_col    = ctx->blk_org_x >> MI_SIZE_LOG2;
         const int32_t      offset    = mi_row * mi_stride + mi_col;
         MbModeInfo*        mbmi      = pcs->mi_grid_base[offset];
-        const int          x_mis  = AOMMIN(ctx->blk_geom->bwidth >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_cols - mi_col);
-        const int          y_mis  = AOMMIN(ctx->blk_geom->bheight >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_rows - mi_row);
+        const int          x_mis = AOMMIN(ctx->blk_geom->bwidth >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_cols - mi_col);
+        const int          y_mis = AOMMIN(ctx->blk_geom->bheight >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_rows - mi_row);
+
         EbReferenceObject* obj_l0 = (EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
 
 #if CONFIG_TMVP_IMPROVEMENT

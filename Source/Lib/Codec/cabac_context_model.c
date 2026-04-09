@@ -11,4 +11,3 @@
 */
 
 #include "cabac_context_model.h"
-

@@ -2639,25 +2639,21 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
             if (pcs->cdf_ctrl.enabled) {
                 if (!pcs->cdf_ctrl.update_mv) {
                     // Initial Rate Estimation of the Motion vectors
-                    av2_fill_mv_costs(&pcs->md_frame_context,
-                        0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                    av2_fill_mv_costs(&pcs->md_frame_context, 0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                     if (ppcs->av2_cm->features.allow_intrabc) {
                         av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                            &pcs->md_frame_context, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                          &pcs->md_frame_context,
+                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
                     }
                 }
                 if (!pcs->cdf_ctrl.update_se) {
-                    ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
-                    ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
-                    ppcs->av2_cm->features.reduced_tx_set_used = 0;
-                    av2_fill_mode_rates(ppcs->av2_cm,
-                        &ed_ctx->md_ctx->rate_est_table->mode_costs,
-                        &pcs->md_frame_context);
+                    av2_fill_mode_rates(
+                        ppcs->av2_cm, &ed_ctx->md_ctx->rate_est_table->mode_costs, &pcs->md_frame_context);
                 }
                 if (!pcs->cdf_ctrl.update_coef) {
-                    ppcs->av2_cm->seq_params.monochrome = 0;
-                    av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->md_frame_context,
-                        av2_num_planes(ppcs->av2_cm));
+                    av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
+                                         &pcs->md_frame_context,
+                                         av2_num_planes(ppcs->av2_cm));
                 }
             }
             // Segment-loop
@@ -2741,27 +2737,25 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             }
                             // Initial Rate Estimation of the syntax elements
                             if (pcs->cdf_ctrl.update_se) {
-                                ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
-                                ppcs->av2_cm->current_frame.frame_type = KEY_FRAME;
-                                ppcs->av2_cm->features.reduced_tx_set_used = 0;
                                 av2_fill_mode_rates(ppcs->av2_cm,
-                                    &ed_ctx->md_ctx->rate_est_table->mode_costs,
-                                    &pcs->ec_ctx_array[sb_index]);
+                                                    &ed_ctx->md_ctx->rate_est_table->mode_costs,
+                                                    &pcs->ec_ctx_array[sb_index]);
                             }
                             // Initial Rate Estimation of the Motion vectors
                             if (pcs->cdf_ctrl.update_mv) {
-                                av2_fill_mv_costs(&pcs->ec_ctx_array[sb_index],
-                                    0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                av2_fill_mv_costs(
+                                    &pcs->ec_ctx_array[sb_index], 0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                                 if (ppcs->av2_cm->features.allow_intrabc) {
                                     av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                        &pcs->ec_ctx_array[sb_index], &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                                      &pcs->ec_ctx_array[sb_index],
+                                                      &ed_ctx->md_ctx->rate_est_table->mv_costs);
                                 }
                             }
 
                             if (pcs->cdf_ctrl.update_coef) {
-                                ppcs->av2_cm->seq_params.monochrome = 0;
-                                av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs, &pcs->ec_ctx_array[sb_index],
-                                    av2_num_planes(ppcs->av2_cm));
+                                av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
+                                                     &pcs->ec_ctx_array[sb_index],
+                                                     av2_num_planes(ppcs->av2_cm));
                             }
                             ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
                         }

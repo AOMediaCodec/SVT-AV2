@@ -227,15 +227,15 @@ static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDec
         }
     }
     if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-        uint8_t tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][bsize];
-        uint8_t bw      = tx_size_wide[tx_size];
-        uint8_t bh      = tx_size_high[tx_size];
+        uint8_t      tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][bsize];
+        TXFM_CONTEXT bw      = tx_size_wide[tx_size];
+        TXFM_CONTEXT bh      = tx_size_high[tx_size];
 
         svt_aom_neighbor_array_unit_mode_write(
-            ctx->txfm_context_array, &bw, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
+            ctx->txfm_context_array, (uint8_t*)&bw, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
 
         svt_aom_neighbor_array_unit_mode_write(
-            ctx->txfm_context_array, &bh, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
+            ctx->txfm_context_array, (uint8_t*)&bh, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     }
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
@@ -1867,9 +1867,9 @@ static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecis
     mv_cost_params->mv_cost_type  = ctx->md_subpel_me_ctrls.skip_diag_refinement >= 3 ? MV_COST_OPT : MV_COST_ENTROPY;
     mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
     mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
-    mv_cost_params->mvjcost   = NULL;
-    mv_cost_params->mvcost[0] = NULL;
-    mv_cost_params->mvcost[1] = NULL;
+    mv_cost_params->mvjcost       = NULL;
+    mv_cost_params->mvcost[0]     = NULL;
+    mv_cost_params->mvcost[1]     = NULL;
 }
 
 static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictureBufferDesc* input_pic,
@@ -3194,7 +3194,11 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
                     continue;
                 }
             }
-            Mv best_search_mv;
+            // Zero-init so upper 2 bytes of each int32_t component are defined.
+            // md_full_pel_search writes x/y via int16_t* (lower 2 bytes only);
+            // leaving the upper bytes uninitialised causes the ABS comparison
+            // below to read uninitialised stack data (see TODO comment below).
+            Mv best_search_mv = {0};
             // Set ref MV
             Mv      best_pred_mv[2] = {{{0}}, {{0}}};
             uint8_t drl_index       = 0;
@@ -3226,7 +3230,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
                                +(full_pel_search_height >> 1),
                                1,
                                0,
-                               // update search func to use int32_t mv componenets
+                               // TODO: update search func to use int32_t mv componenets
                                (int16_t*)&best_search_mv.x,
                                (int16_t*)&best_search_mv.y,
                                &pme_mv_cost,
@@ -3448,8 +3452,8 @@ static uint64_t md_cfl_rd_pick_alpha(PictureControlSet* pcs, ModeDecisionCandida
     uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
     // TODO: Update cost
     const int64_t mode_rd = 0;
-    uint64_t best_rd_uv[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
-    uint8_t  best_c[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
+    uint64_t      best_rd_uv[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
+    uint8_t       best_c[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
 
     for (uint8_t plane = 0; plane < CFL_PRED_PLANES; plane++) {
         coeff_bits                               = 0;
@@ -3481,14 +3485,14 @@ static uint64_t md_cfl_rd_pick_alpha(PictureControlSet* pcs, ModeDecisionCandida
         if (coeff_bits != INT64_MAX) {
             // Collect RD stats for CFL_SIGN_NEG
             // TODO: Add CFL rate cost
-            const int32_t alpha_rate_neg = 0;
+            const int32_t alpha_rate_neg      = 0;
             best_rd_uv[joint_sign_neg][plane] = RDCOST(
                 full_lambda, coeff_bits + alpha_rate_neg, full_dist[DIST_SSD][DIST_CALC_RESIDUAL]);
 
             // Collect RD stats for CFL_SIGN_POS
             const uint8_t joint_sign_pos = PLANE_SIGN_TO_JOINT_SIGN(plane, CFL_SIGN_ZERO, CFL_SIGN_POS);
             // TODO: Add CFL rate cost
-            const int32_t alpha_rate_pos = 0;
+            const int32_t alpha_rate_pos      = 0;
             best_rd_uv[joint_sign_pos][plane] = RDCOST(
                 full_lambda, coeff_bits + alpha_rate_pos, full_dist[DIST_SSD][DIST_CALC_RESIDUAL]);
         }
@@ -3531,7 +3535,7 @@ static uint64_t md_cfl_rd_pick_alpha(PictureControlSet* pcs, ModeDecisionCandida
                     }
 
                     const int32_t alpha_rate = 0;
-                    uint64_t this_rd = RDCOST(
+                    uint64_t      this_rd    = RDCOST(
                         full_lambda, coeff_bits + alpha_rate, full_dist[DIST_SSD][DIST_CALC_RESIDUAL]);
                     if (this_rd >= best_rd_uv[joint_sign][plane]) {
                         continue;
@@ -6131,16 +6135,17 @@ static bool get_perform_tx_flag(ModeDecisionContext* ctx, ModeDecisionCandidateB
     }
     if (ctx->lpd1_bypass_tx_th) {
         // MDS0 always performed on 8bit, so use 8bit lambda with the MDS0 distortion
-        const uint32_t full_lambda = ctx->full_lambda_md[EB_8_BIT_MD];
+        const uint32_t full_lambda   = ctx->full_lambda_md[EB_8_BIT_MD];
         const uint64_t est_skip_cost = RDCOST(
             full_lambda,
-            cand_bf->fast_luma_rate + ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][1]),
+            cand_bf->fast_luma_rate +
+                ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][1]),
             cand_bf->full_dist << 4);
-        const uint64_t th = RDCOST(full_lambda,
-                                   cand_bf->fast_luma_rate +
-                                       ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][0]) +
-                                       INIT_BIT_EST,
-                                   (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) << 4);
+        const uint64_t th = RDCOST(
+            full_lambda,
+            cand_bf->fast_luma_rate +
+                ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[ctx->skip_coeff_ctx][0]) + INIT_BIT_EST,
+            (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) << 4);
         if (est_skip_cost * 100 < ctx->lpd1_bypass_tx_th * th) {
             perform_tx = 0;
         }
@@ -7800,7 +7805,7 @@ static void md_encode_block_light_pd0(PictureControlSet* pcs, ModeDecisionContex
     }
 
     if (ctx->lpd0_ctrls.pd0_level == VERY_LIGHT_PD0) {
-        uint32_t rate = 0;
+        uint32_t rate      = 0;
         uint64_t dist      = ctx->mds0_best_cost;
         ctx->blk_ptr->cost = RDCOST(ctx->full_sb_lambda_md[EB_8_BIT_MD], rate, dist);
     } else {
@@ -10103,12 +10108,12 @@ void svt_aom_pick_partition_lpd1(SequenceControlSet* scs, PictureControlSet* pcs
                                                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
         // If TXS enabled at picture level, there are necessary context updates
         if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-            uint8_t tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
-            uint8_t bw      = tx_size_wide[tx_size];
-            uint8_t bh      = tx_size_high[tx_size];
+            uint8_t      tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
+            TXFM_CONTEXT bw      = tx_size_wide[tx_size];
+            TXFM_CONTEXT bh      = tx_size_high[tx_size];
 
             svt_aom_neighbor_array_unit_mode_write(ctx->txfm_context_array,
-                                                   &bw,
+                                                   (uint8_t*)&bw,
                                                    ctx->blk_org_x,
                                                    ctx->blk_org_y,
                                                    ctx->blk_geom->bwidth,
@@ -10116,7 +10121,7 @@ void svt_aom_pick_partition_lpd1(SequenceControlSet* scs, PictureControlSet* pcs
                                                    NEIGHBOR_ARRAY_UNIT_TOP_MASK);
 
             svt_aom_neighbor_array_unit_mode_write(ctx->txfm_context_array,
-                                                   &bh,
+                                                   (uint8_t*)&bh,
                                                    ctx->blk_org_x,
                                                    ctx->blk_org_y,
                                                    ctx->blk_geom->bwidth,
@@ -10407,6 +10412,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
             if (!ctx->redundant_blk || !update_redundant(pcs, ctx, pc_tree, nsi)) {
                 md_encode_block(pcs, ctx, pc_tree, mds, input_pic);
             }
+
             pc_tree->tested_blk[shape][nsi] = true;
 
             part_cost += pc_tree->block_data[shape][nsi]->cost;

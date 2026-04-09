@@ -964,9 +964,9 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int           non_skip_cost = 0;
     const int           skip_cost     = 0;
     const int           eob_cost      = 0; // get_eob_cost(*eob, txb_eob_costs, txb_costs, tx_class);
-    int           rweight       = 100;
-    const int32_t sharpness_val = CLIP3(0, 7, pcs->scs->static_config.sharpness);
-    const int     rshift        = MAX(2, (int)sharpness_val);
+    int                 rweight       = 100;
+    const int32_t       sharpness_val = CLIP3(0, 7, pcs->scs->static_config.sharpness);
+    const int           rshift        = MAX(2, (int)sharpness_val);
     if (use_sharpness && delta_q_present && plane == 0) {
 #if CONFIG_EXTQUANT
         int diff = ctx->sb_ptr->qindex - svt_av2_quantizer_to_qindex(picture_qp, ctx->encoder_bit_depth);
