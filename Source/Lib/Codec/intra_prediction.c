@@ -2338,8 +2338,8 @@ void svt_aom_dr_predictor(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const 
                           int32_t upsample_above, int32_t upsample_left, int32_t angle) {
     const int32_t dx = get_dx(angle);
     const int32_t dy = get_dy(angle);
-    const int32_t bw = tx_size_wide[tx_size];
-    const int32_t bh = tx_size_high[tx_size];
+    const int32_t bw = SV1_tx_size_wide[tx_size];
+    const int32_t bh = SV1_tx_size_high[tx_size];
     assert(angle > 0 && angle < 270);
 
     if (angle > 0 && angle < 90) {
@@ -2441,8 +2441,8 @@ void svt_aom_highbd_dr_predictor(uint16_t* dst, ptrdiff_t stride, TxSize tx_size
                                  int32_t bd) {
     const int32_t dx = get_dx(angle);
     const int32_t dy = get_dy(angle);
-    const int32_t bw = tx_size_wide[tx_size];
-    const int32_t bh = tx_size_high[tx_size];
+    const int32_t bw = SV1_tx_size_wide[tx_size];
+    const int32_t bh = SV1_tx_size_high[tx_size];
     assert(angle > 0 && angle < 270);
 
     if (angle > 0 && angle < 90) {
@@ -2551,8 +2551,8 @@ void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left) {
 void svt_aom_highbd_filter_intra_predictor(uint16_t* dst, ptrdiff_t stride, TxSize tx_size, const uint16_t* above,
                                            const uint16_t* left, int mode, int bd) {
     uint16_t  buffer[33][33];
-    const int bw = tx_size_wide[tx_size];
-    const int bh = tx_size_high[tx_size];
+    const int bw = SV1_tx_size_wide[tx_size];
+    const int bh = SV1_tx_size_high[tx_size];
 
     assert(bw <= 32 && bh <= 32);
 
@@ -2600,8 +2600,8 @@ void svt_aom_filter_intra_edge(uint8_t mode, uint16_t max_frame_width, uint16_t 
                                int32_t cu_origin_x, int32_t cu_origin_y, uint8_t* above_row, uint8_t* left_col) {
     const int mb_stride       = (max_frame_width + 15) / 16;
     const int mb_height       = (max_frame_height + 15) / 16;
-    const int txwpx           = tx_size_wide[SV1_TX_16X16];
-    const int txhpx           = tx_size_high[SV1_TX_16X16];
+    const int txwpx           = SV1_tx_size_wide[SV1_TX_16X16];
+    const int txhpx           = SV1_tx_size_high[SV1_TX_16X16];
     const int need_right      = p_angle < 90;
     const int need_bottom     = p_angle > 180;
     int       need_left       = extend_modes[mode] & NEED_LEFT;

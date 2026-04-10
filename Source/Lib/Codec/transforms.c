@@ -2984,8 +2984,8 @@ static INLINE void av1_tranform_two_d_core_c(int16_t* input, uint32_t input_stri
     // rectangular, the number of columns will be the same as the
     // txfm_size stored in the row cfg struct. It will make no difference
     // for square transforms.
-    const int32_t txfm_size_col = tx_size_wide[cfg->tx_size];
-    const int32_t txfm_size_row = tx_size_high[cfg->tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[cfg->tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[cfg->tx_size];
     // Take the shift from the larger dimension in the rectangular case.
     const int8_t* shift     = cfg->shift;
     const int32_t rect_type = get_rect_tx_log_ratio(txfm_size_col, txfm_size_row);
@@ -3706,9 +3706,9 @@ static EbErrorType av1_estimate_transform_ONLY_DC(int16_t* residual_buffer, uint
                                                          transform_type,
                                                          component_type);
 
-    for (int i = 1; i < (tx_size_wide[transform_size] * tx_size_high[transform_size]); i++) {
-        if (i % tx_size_wide[transform_size] < (tx_size_wide[transform_size] >> 2) ||
-            i / tx_size_wide[transform_size] < (tx_size_high[transform_size] >> 2)) {
+    for (int i = 1; i < (SV1_tx_size_wide[transform_size] * SV1_tx_size_high[transform_size]); i++) {
+        if (i % SV1_tx_size_wide[transform_size] < (SV1_tx_size_wide[transform_size] >> 2) ||
+            i / SV1_tx_size_wide[transform_size] < (SV1_tx_size_high[transform_size] >> 2)) {
             coeff_buffer[i] = 0;
         }
     }
@@ -6139,8 +6139,8 @@ static INLINE void av1_tranform_two_d_core_N2_c(int16_t* input, uint32_t input_s
     // rectangular, the number of columns will be the same as the
     // txfm_size stored in the row cfg struct. It will make no difference
     // for square transforms.
-    const int32_t txfm_size_col = tx_size_wide[cfg->tx_size];
-    const int32_t txfm_size_row = tx_size_high[cfg->tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[cfg->tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[cfg->tx_size];
     // Take the shift from the larger dimension in the rectangular case.
     const int8_t* shift     = cfg->shift;
     const int32_t rect_type = get_rect_tx_log_ratio(txfm_size_col, txfm_size_row);
@@ -7736,8 +7736,8 @@ static INLINE void av1_tranform_two_d_core_N4_c(int16_t* input, uint32_t input_s
     // rectangular, the number of columns will be the same as the
     // txfm_size stored in the row cfg struct. It will make no difference
     // for square transforms.
-    const int32_t txfm_size_col = tx_size_wide[cfg->tx_size];
-    const int32_t txfm_size_row = tx_size_high[cfg->tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[cfg->tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[cfg->tx_size];
     // Take the shift from the larger dimension in the rectangular case.
     const int8_t* shift     = cfg->shift;
     const int32_t rect_type = get_rect_tx_log_ratio(txfm_size_col, txfm_size_row);

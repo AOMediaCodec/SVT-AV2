@@ -1455,8 +1455,8 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
         }
     }
     if (perform_rdoq && *eob != 0) {
-        int width    = tx_size_wide[txsize];
-        int height   = tx_size_high[txsize];
+        int width    = SV1_tx_size_wide[txsize];
+        int height   = SV1_tx_size_high[txsize];
         int eob_perc = (*eob) * 100 / (width * height);
         if (eob_perc >= ctx->rdoq_ctrls.eob_th) {
             perform_rdoq = 0;
@@ -1563,8 +1563,8 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
                                         uint64_t* cr_coeff_bits) {
     uint32_t     full_lambda  = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
     const TxSize tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-    const int    tx_width_uv  = tx_size_wide[tx_size_uv];
-    const int    tx_height_uv = tx_size_high[tx_size_uv];
+    const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+    const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
 
     TxCoeffShape pf_shape = ctx->pf_ctrls.pf_shape;
     // If Cb component not detected as complex, can use TX shortcuts
@@ -1782,8 +1782,8 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     const uint8_t tx_depth     = cand_bf->cand->block_mi.tx_depth;
     const TxSize  tx_size      = av1_get_tx_size(ctx->blk_geom->bsize, tx_depth, PLANE_TYPE_Y);
     const TxSize  tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-    const int     tx_width_uv  = tx_size_wide[tx_size_uv];
-    const int     tx_height_uv = tx_size_high[tx_size_uv];
+    const int     tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+    const int     tx_height_uv = SV1_tx_size_high[tx_size_uv];
     const bool    is_inter = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc) ? true
                                                                                                                   : false;
     const int     tu_count = tx_depth ? 1 : tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth]; //NM: 128x128 exeption

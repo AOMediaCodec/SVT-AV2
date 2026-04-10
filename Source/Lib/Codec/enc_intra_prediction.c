@@ -57,8 +57,8 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
     uint8_t* const above_row = above_data + 32;
     uint8_t* const left_col  = left_data + 32;
 
-    const int32_t txwpx            = tx_size_wide[tx_size];
-    const int32_t txhpx            = tx_size_high[tx_size];
+    const int32_t txwpx            = SV1_tx_size_wide[tx_size];
+    const int32_t txhpx            = SV1_tx_size_high[tx_size];
     int32_t       need_left        = extend_modes[mode] & NEED_LEFT;
     int32_t       need_above       = extend_modes[mode] & NEED_ABOVE;
     int32_t       need_above_left  = extend_modes[mode] & NEED_ABOVELEFT;
@@ -246,8 +246,8 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
     memset(above_data, 0x80, sizeof(above_data));
     uint16_t* const above_row       = above_data + 16;
     uint16_t* const left_col        = left_data + 16;
-    const int32_t   txwpx           = tx_size_wide[tx_size];
-    const int32_t   txhpx           = tx_size_high[tx_size];
+    const int32_t   txwpx           = SV1_tx_size_wide[tx_size];
+    const int32_t   txhpx           = SV1_tx_size_high[tx_size];
     int32_t         need_left       = extend_modes[mode] & NEED_LEFT;
     int32_t         need_above      = extend_modes[mode] & NEED_ABOVE;
     int32_t         need_above_left = extend_modes[mode] & NEED_ABOVELEFT;
@@ -454,8 +454,8 @@ void svt_av2_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
         ((dst_offset_x + (dst_offset_y)*recon_buffer->stride[plane]) << is_16bit);
     int32_t dst_stride = recon_buffer->stride[plane];
 
-    const int32_t txwpx = tx_size_wide[tx_size];
-    const int32_t txhpx = tx_size_high[tx_size];
+    const int32_t txwpx = SV1_tx_size_wide[tx_size];
+    const int32_t txhpx = SV1_tx_size_high[tx_size];
     const int32_t x     = col_off << MI_SIZE_LOG2;
     const int32_t y     = row_off << MI_SIZE_LOG2;
     if (use_palette) {
@@ -1050,8 +1050,8 @@ void svt2_build_av2_intra_prediction(
         av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
         //convert from pred_buf16 to pred_buf
-        for (int r = 0; r < SV2_tx_size_high[tx_size]; ++r) {
-            for (int c = 0; c < SV2_tx_size_wide[tx_size]; ++c) {
+        for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+            for (int c = 0; c < tx_size_wide[tx_size]; ++c) {
                 dst[r * dst_stride + c] = (uint8_t)ctx->pred_buf16[r * ctx->pred_stride16 + c];
             }
         }

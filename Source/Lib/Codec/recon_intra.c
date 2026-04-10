@@ -11,7 +11,7 @@
  */
 
 /*
- * recon_intra.c — AVM intra-prediction compat layer for SVT2.
+ * recon_intra.c â€” AVM intra-prediction compat layer for SVT2.
  *
  */
 
@@ -22,7 +22,7 @@
 
 #include "definitions.h"     /* TxSize, TX_*, PredictionMode, DC_PRED, MI_SIZE_LOG2 */
 #include "coding_unit.h"     /* MacroBlockDPlane, Buf2D */
-#include "avm_compat/av2/common/common_data.h"     /* SV2_tx_size_wide_unit[], SV2_tx_size_high_unit[] */
+#include "avm_compat/av2/common/common_data.h"     
 #include "avm_compat/av2/common/enums.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"   /* avm_memset16, AVMMIN */
 #include "avm_compat/avm_ports/mem.h"             /* DECLARE_ALIGNED        */
@@ -43,12 +43,12 @@ static int has_top_right(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   const int bw_unit = mi_size_wide[bsize];
   const int plane_bw_unit = AVMMAX(bw_unit >> ss_x, 1);
   const int top_right_count_unit = tx_size_wide_unit[txsz];
-  const int px_tr_common = AVMMIN(tx_size_wide[txsz], px_to_right_edge);
+  const int px_tr_common = AVMMIN(SV1_tx_size_wide[txsz], px_to_right_edge);
 
   if (px_tr_common <= 0) return 0;
 
   // Do not allow more than 64 top reference samples for intra prediction
-  if (plane != AVM_PLANE_Y && tx_size_wide[txsz] > 32) return 0;
+  if (plane != AVM_PLANE_Y && SV1_tx_size_wide[txsz] > 32) return 0;
 
   *px_top_right = px_tr_common;
 
@@ -113,7 +113,7 @@ static int has_top_right(const AV2_COMMON *cm, const MACROBLOCKD *xd,
           (xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][tr_offset] == 1);
 
       // Calculate px_top_right: how many top-right pixels are available. If it
-      // is less than tx_size_wide[txsz], px_top_right will be used to
+      // is less than SV1_tx_size_wide[txsz], px_top_right will be used to
       // determine the location of the last available pixel, which will be used
       // for padding.
       if (has_tr) {
@@ -146,12 +146,12 @@ static int has_bottom_left(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                            int is_bsize_altered_for_chroma) {
   if (!bottom_available || !left_available) return 0;
 #if 0
-  const int px_bl_common = AVMMIN(tx_size_high[txsz], px_to_bottom_edge);
+  const int px_bl_common = AVMMIN(SV1_tx_size_high[txsz], px_to_bottom_edge);
 
   if (px_bl_common <= 0) return 0;
 
   // Do not allow more than 64 left reference samples for intra prediction
-  if (plane != AVM_PLANE_Y && tx_size_high[txsz] > 32) return 0;
+  if (plane != AVM_PLANE_Y && SV1_tx_size_high[txsz] > 32) return 0;
 
   if (plane == AVM_PLANE_Y) {
     int txb_idx = xd->mi[0]->txb_idx;
@@ -242,7 +242,7 @@ static int has_bottom_left(const AV2_COMMON *cm, const MACROBLOCKD *xd,
           (xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][bl_offset] == 1);
 
       // Calculate px_bottom_left: how many bottom-left pixels are available. If
-      // it is less than tx_size_high[txsz], px_bottom_left will be used to
+      // it is less than SV1_tx_size_high[txsz], px_bottom_left will be used to
       // determine the location of the last available pixel, which will be used
       // for padding.
       if (has_bl) {
@@ -308,17 +308,17 @@ intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
 /* -------------------------------------------------------------------------
  * init_intra_predictors_internal: fill the two active entries per cell.
  * Only TX_16X16 and TX_32X32 are wired up; all other entries stay NULL
- * (a NULL call would crash if ever reached — that's intentional to catch
+ * (a NULL call would crash if ever reached â€” that's intentional to catch
  *  unsupported paths early).
  * ----------------------------------------------------------------------- */
 static void init_intra_predictors_internal(void) {
-    /* TX_16X16 — chroma plane */
+    /* TX_16X16 â€” chroma plane */
     dc_pred_high[0][0][TX_16X16] = avm_highbd_dc_128_predictor_16x16_c;
     dc_pred_high[0][1][TX_16X16] = avm_highbd_dc_top_predictor_16x16_c;
     dc_pred_high[1][0][TX_16X16] = avm_highbd_dc_left_predictor_16x16_c;
     dc_pred_high[1][1][TX_16X16] = avm_highbd_dc_predictor_16x16_c;
 
-    /* TX_32X32 — luma plane */
+    /* TX_32X32 â€” luma plane */
     dc_pred_high[0][0][TX_32X32] = avm_highbd_dc_128_predictor_32x32_c;
     dc_pred_high[0][1][TX_32X32] = avm_highbd_dc_top_predictor_32x32_c;
     dc_pred_high[1][0][TX_32X32] = avm_highbd_dc_left_predictor_32x32_c;
@@ -351,8 +351,8 @@ void av2_build_intra_predictors_high_default(
   uint16_t *const left_col_1st = left_data_1st + 32;
   uint16_t *const second_pred = second_pred_data + 16;
 
-  const int txwpx = SV2_tx_size_wide[tx_size];
-  const int txhpx = SV2_tx_size_high[tx_size];
+  const int txwpx = tx_size_wide[tx_size];
+  const int txhpx = tx_size_high[tx_size];
 
 #if 1
     const uint16_t *const above_ref_1st = top_neigh_array;  /* row above  */
@@ -623,8 +623,8 @@ static void av2_build_intra_predictors_high_default_OLD(
     uint16_t *const above_row = above_data + 32;
     uint16_t *const left_col  = left_data  + 32;
 
-    const int txwpx = SV2_tx_size_wide[tx_size];
-    const int txhpx = SV2_tx_size_high[tx_size];
+    const int txwpx = tx_size_wide[tx_size];
+    const int txhpx = tx_size_high[tx_size];
 
     /* Neighbour pointers in the reconstructed buffer. */
 #if 1
@@ -644,7 +644,7 @@ static void av2_build_intra_predictors_high_default_OLD(
     /* ------------------------------------------------------------------
      * DC_PRED always needs left, above, and above-left neighbours.
      * need_left = 1,  need_above = 1,  need_above_left = 1.
-     * multi_line_mrl = 0  →  no early-exit check needed.
+     * multi_line_mrl = 0  â†’  no early-exit check needed.
      * ------------------------------------------------------------------ */
 
     /* --- NEED_LEFT --- */
@@ -724,8 +724,8 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 
 
   const MB_MODE_INFO *const mbmi = xd->mi[0];
-  const int txwpx = SV2_tx_size_wide[tx_size];
-  const int txhpx = SV2_tx_size_high[tx_size];
+  const int txwpx = tx_size_wide[tx_size];
+  const int txhpx = tx_size_high[tx_size];
   const int x = col_off << MI_SIZE_LOG2;
   const int y = row_off << MI_SIZE_LOG2;
   
@@ -745,8 +745,8 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   }
 
   const struct macroblockd_plane *const pd = &xd->plane[plane];
-  const int txw = SV2_tx_size_wide_unit[tx_size];
-  const int txh = SV2_tx_size_high_unit[tx_size];
+  const int txw = tx_size_wide_unit[tx_size];
+  const int txh = tx_size_high_unit[tx_size];
   const int ss_x = pd->subsampling_x;
   const int ss_y = pd->subsampling_y;
   int have_top = 0, have_left = 0;
@@ -874,7 +874,7 @@ void av2_predict_intra_block_facade(AV2_COMMON *cm, const MACROBLOCKD *xd, int p
     const int dst_stride = pd->dst.stride;  
     uint16_t *dst = (uint16_t *)pd->dst.buf;                    
     const PREDICTION_MODE mode =
-      (plane == AVM_PLANE_Y) ? mbmi->mode : SV2_get_uv_mode(mbmi->uv_mode);
+      (plane == AVM_PLANE_Y) ? mbmi->mode : get_uv_mode(mbmi->uv_mode);
     const int use_palette = 0;//mbmi->palette_mode_info.palette_size[plane != 0] > 0;
     const int angle_delta = 0;//mbmi->angle_delta[plane != AVM_PLANE_Y] * ANGLE_STEP;
 

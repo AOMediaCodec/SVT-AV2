@@ -1400,8 +1400,8 @@ static inline uint8x8_t filter_intra_predictor(uint8x8_t s0, uint8x8_t s1, uint8
 
 void svt_av2_filter_intra_predictor_neon(uint8_t* dst, ptrdiff_t stride, TxSize tx_size, const uint8_t* above,
                                          const uint8_t* left, int mode) {
-    const int width  = tx_size_wide[tx_size];
-    const int height = tx_size_high[tx_size];
+    const int width  = SV1_tx_size_wide[tx_size];
+    const int height = SV1_tx_size_high[tx_size];
     assert(width <= 32 && height <= 32);
 
     const uint8x8_t f0 = vld1_u8(av1_filter_intra_taps_neon[mode][0]);

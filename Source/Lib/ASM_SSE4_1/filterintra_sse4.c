@@ -25,8 +25,8 @@ void svt_av2_filter_intra_predictor_sse4_1(uint8_t* dst, ptrdiff_t stride, TxSiz
                                            const uint8_t* left, int mode) {
     int       r, c;
     uint8_t   buffer[33][33];
-    const int bw = tx_size_wide[tx_size];
-    const int bh = tx_size_high[tx_size];
+    const int bw = SV1_tx_size_wide[tx_size];
+    const int bh = SV1_tx_size_high[tx_size];
 
     assert(bw <= 32 && bh <= 32);
 
