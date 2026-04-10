@@ -22,8 +22,8 @@
 
 #include "definitions.h"     /* TxSize, TX_*, PredictionMode, DC_PRED, MI_SIZE_LOG2 */
 #include "coding_unit.h"     /* MacroBlockDPlane, Buf2D */
-#include "common_utils.h"    /* tx_size_wide[], tx_size_high[] */
-
+#include "avm_compat/av2/common/common_data.h"     /* SV2_tx_size_wide_unit[], SV2_tx_size_high_unit[] */
+#include "avm_compat/av2/common/enums.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"   /* avm_memset16, AVMMIN */
 #include "avm_compat/avm_ports/mem.h"             /* DECLARE_ALIGNED        */
 
@@ -276,8 +276,6 @@ enum {
   NEED_BOTTOMLEFT = 1 << 5,
 };
 
-
-
 #define INTRA_EDGE_FILT 3
 #define INTRA_EDGE_TAPS 5
 #define NUM_INTRA_NEIGHBOUR_PIXELS (MAX_TX_SIZE * 2 + 64)
@@ -298,12 +296,6 @@ static const uint8_t extend_modes[INTRA_MODES] = {
   NEED_LEFT | NEED_ABOVE | NEED_ABOVERIGHT,  // SMOOTH_H
   NEED_LEFT | NEED_ABOVE | NEED_ABOVELEFT,   // PAETH
 };
-
-/* -------------------------------------------------------------------------
- * Neighbour pixel buffer size:  max TX dim × 2 + 64 headroom.
- * MAX_TX_SIZE = 64  →  192  uint16_t entries per buffer.
- * ----------------------------------------------------------------------- */
-#define AV2_INTRA_NEIGHBOUR_PIXELS  ((64 * 2) + 64)   /* = 192 */
 
 /* =========================================================================
  * dc_pred_high dispatch table
@@ -341,8 +333,279 @@ void av2_init_intra_predictors(void) {
         g_intra_predictors_initialized = 1;
     }
 }
+void av2_build_intra_predictors_high_default(
+    const MACROBLOCKD *xd, const uint16_t *ref, int ref_stride, uint16_t *dst,
+    int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,
+    TX_SIZE tx_size, int disable_edge_filter, int n_top_px, int n_topright_px,
+    int n_left_px, int n_bottomleft_px, int plane, int apply_ibp,
+    //const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
+    uint8_t mrl_index, uint16_t* top_neigh_array, uint16_t* left_neigh_array ) {
+  (void)mrl_index;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  int i;
 
-static void av2_build_intra_predictors_high_default( 
+  DECLARE_ALIGNED(16, uint16_t, left_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
+  DECLARE_ALIGNED(16, uint16_t, above_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
+  DECLARE_ALIGNED(16, uint16_t, second_pred_data[MAX_TX_SQUARE + 32]);
+  uint16_t *const above_row_1st = above_data_1st + 32;
+  uint16_t *const left_col_1st = left_data_1st + 32;
+  uint16_t *const second_pred = second_pred_data + 16;
+
+  const int txwpx = SV2_tx_size_wide[tx_size];
+  const int txhpx = SV2_tx_size_high[tx_size];
+
+#if 1
+    const uint16_t *const above_ref_1st = top_neigh_array;  /* row above  */
+    const uint16_t *const left_ref_1st  = left_neigh_array; /* left pixel */
+#else
+  const uint16_t *above_ref_1st = ref - ref_stride;
+  const uint16_t *left_ref_1st = ref - 1;
+#endif
+
+  const int is_dr_mode = 0;//av2_is_directional_mode(mode);
+  const int use_intra_dip = 0;// mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
+  int base = 128 << (xd->bd - 8);
+  assert(!mrl_index);
+
+  // The default values if ref pixels are not available:
+  // base   base-1 base-1 .. base-1 base-1 base-1 base-1 base-1 base-1
+  // base+1   A      B  ..     Y      Z
+  // base+1   C      D  ..     W      X
+  // base+1   E      F  ..     U      V
+  // base+1   G      H  ..     S      T      T      T      T      T
+
+  int need_left = extend_modes[mode] & NEED_LEFT;
+  int need_above = extend_modes[mode] & NEED_ABOVE;
+  int need_above_left = extend_modes[mode] & NEED_ABOVELEFT;
+
+  if (is_dr_mode) {
+    if (p_angle < 90)
+      need_above = 1, need_left = 0, need_above_left = 1;
+    else if (p_angle == 90)
+      need_above = 1, need_left = 0, need_above_left = 0;
+    else if (p_angle < 180)
+      need_above = 1, need_left = 1, need_above_left = 1;
+    else if (p_angle == 180)
+      need_above = 0, need_left = 1, need_above_left = 0;
+    else
+      need_above = 0, need_left = 1, need_above_left = 1;
+    if (apply_ibp) {
+      need_above = need_left = need_above_left = 1;
+    }
+  }
+
+  if (use_intra_dip) need_left = need_above = need_above_left = 1;
+
+  assert(n_top_px >= 0);
+  assert(n_topright_px >= -1);
+  assert(n_left_px >= 0);
+  assert(n_bottomleft_px >= -1);
+
+  int multi_line_mrl = 0;
+  if (/*mbmi->*/multi_line_mrl == 0 &&
+      ((!need_above && n_left_px == 0) || (!need_left && n_top_px == 0))) {
+    int val;
+    if (need_left) {
+      val = (n_top_px > 0) ? above_ref_1st[0] : base + 1;
+    } else {
+      val = (n_left_px > 0) ? left_ref_1st[0] : base - 1;
+    }
+    for (i = 0; i < txhpx; ++i) {
+      avm_memset16(dst, val, txwpx);
+      dst += dst_stride;
+    }
+    return;
+  }
+
+  // NEED_LEFT
+  if (need_left) {
+    int num_left_pixels_needed = txhpx + (n_bottomleft_px >= 0 ? txwpx : 3);
+    if (use_intra_dip) {
+      // DIP mode requires left edge + 1/4 tx height for overhang feature.
+      num_left_pixels_needed = txhpx + (txhpx >> 2);
+    }
+    i = 0;
+    if (n_left_px > 0) {
+      for (; i < n_left_px; i++) {
+        left_col_1st[i] = left_ref_1st[i * ref_stride];
+      }
+      if (n_bottomleft_px > 0) {
+        assert(i == txhpx);
+        for (; i < txhpx + n_bottomleft_px; i++) {
+          left_col_1st[i] = left_ref_1st[i * ref_stride];
+        }
+      }
+      if (i < num_left_pixels_needed) {
+        avm_memset16(&left_col_1st[i], left_col_1st[i - 1],
+                     num_left_pixels_needed - i);
+      }
+    } else if (n_top_px > 0) {
+      avm_memset16(left_col_1st, above_ref_1st[0], num_left_pixels_needed);
+    } else {
+      avm_memset16(left_col_1st, base + 1, num_left_pixels_needed);
+    }
+  }
+
+  // NEED_ABOVE
+  if (need_above) {
+    int num_top_pixels_needed = txwpx + (n_topright_px >= 0 ? txhpx : 0);
+    if (use_intra_dip) {
+      // DIP mode requires above line + 1/4 tx width for overhang feature.
+      num_top_pixels_needed = txwpx + (txwpx >> 2);
+    }
+    if (n_top_px > 0) {
+      memcpy(above_row_1st, above_ref_1st, n_top_px * sizeof(above_ref_1st[0]));
+      i = n_top_px;
+      if (n_topright_px > 0) {
+        assert(n_top_px == txwpx);
+        memcpy(above_row_1st + txwpx, above_ref_1st + txwpx,
+               n_topright_px * sizeof(above_ref_1st[0]));
+        i += n_topright_px;
+      }
+      if (i < num_top_pixels_needed) {
+        avm_memset16(&above_row_1st[i], above_row_1st[i - 1],
+                     num_top_pixels_needed - i);
+      }
+    } else if (n_left_px > 0) {
+      avm_memset16(above_row_1st, left_ref_1st[0], num_top_pixels_needed);
+    } else {
+      avm_memset16(above_row_1st, base - 1, num_top_pixels_needed);
+    }
+  }
+
+  if (need_above_left) {
+    if (n_top_px > 0 && n_left_px > 0) {
+      above_row_1st[-1] = above_ref_1st[-1];
+      left_col_1st[-1] = left_ref_1st[-ref_stride];
+    } else if (n_top_px > 0) {
+      above_row_1st[-1] = left_col_1st[-1] = above_ref_1st[0];
+    } else if (n_left_px > 0) {
+      above_row_1st[-1] = left_col_1st[-1] = left_ref_1st[0];
+    } else {
+      above_row_1st[-1] = left_col_1st[-1] = base;
+    }
+  }
+
+  if (use_intra_dip) {
+//     av2_highbd_intra_dip_predictor(mbmi->intra_dip_mode, dst, dst_stride,
+//                                    above_row_1st, left_col_1st, tx_size, xd->bd
+// #if CONFIG_DIP_EXT_PRUNING
+//                                    ,
+//                                    mbmi->intra_dip_features
+// #endif  // CONFIG_DIP_EXT_PRUNING
+//     );
+    return;
+  }
+
+  if (is_dr_mode) {
+    // if (!disable_edge_filter) {
+    //   int need_right = p_angle < 90;
+    //   int need_bottom = p_angle > 180;
+    //   int filt_type_above = get_filt_type(xd, plane);
+    //   int filt_type_left = filt_type_above;
+    //   int angle_above = p_angle - 90;
+    //   int angle_left = p_angle - 180;
+    //   if (apply_ibp) {
+    //     need_right |= p_angle > 180;
+    //     need_bottom |= p_angle < 90;
+    //     const MB_MODE_INFO *ab =
+    //         (plane == 0) ? xd->above_mbmi : xd->chroma_above_mbmi;
+    //     const MB_MODE_INFO *le =
+    //         (plane == 0) ? xd->left_mbmi : xd->chroma_left_mbmi;
+    //     filt_type_above = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
+    //     filt_type_left = le ? is_smooth(le, plane, xd->tree_type) : 0;
+    //     angle_above = p_angle > 180 ? (p_angle - 180 - 90) : angle_above;
+    //     angle_left = p_angle < 90 ? p_angle : angle_left;
+    //   }
+
+    //   if (p_angle != 90 && p_angle != 180) {
+    //     const int ab_le = need_above_left ? 1 : 0;
+    //     if (need_above && need_left && (txwpx + txhpx >= 24)) {
+    //       filter_intra_edge_corner_high(above_row_1st, left_col_1st);
+    //     }
+    //     if (need_above && n_top_px > 0) {
+    //       const int strength = intra_edge_filter_strength(
+    //           txwpx, txhpx, angle_above, filt_type_above);
+    //       const int n_px = n_top_px + ab_le + (need_right ? txhpx : 0);
+    //       av2_filter_intra_edge_high(above_row_1st - ab_le, n_px, strength);
+    //     }
+    //     if (need_left && n_left_px > 0) {
+    //       const int strength = intra_edge_filter_strength(
+    //           txhpx, txwpx, angle_left, filt_type_left);
+    //       const int n_px = n_left_px + ab_le + (need_bottom ? txwpx : 0);
+    //       av2_filter_intra_edge_high(left_col_1st - ab_le, n_px, strength);
+    //     }
+    //   }
+    // }
+    // if (plane == AVM_PLANE_Y) {
+    //   highbd_dr_predictor_idif(dst, dst_stride, tx_size, above_row_1st,
+    //                            left_col_1st, p_angle, xd->bd,
+    //                            0 /* mrl_index */);
+    // } else {
+    //   highbd_dr_predictor(dst, dst_stride, tx_size, above_row_1st, left_col_1st,
+    //                       p_angle, xd->bd, 0 /* mrl_index */);
+    // }
+    // if (apply_ibp && (angle_delta % 2 == 0) && plane == PLANE_TYPE_Y) {
+    //   if (p_angle > 0 && p_angle < 90) {
+    //     int mode_index = angle_to_mode_index[p_angle];
+    //     if (is_ibp_enabled[mode_index]) {
+    //       if (plane == AVM_PLANE_Y) {
+    //         highbd_second_dr_predictor_idif(second_pred, txwpx, tx_size,
+    //                                         above_row_1st, left_col_1st,
+    //                                         p_angle, xd->bd);
+    //       } else {
+    //         highbd_second_dr_predictor(second_pred, txwpx, tx_size,
+    //                                    above_row_1st, left_col_1st, p_angle,
+    //                                    xd->bd);
+    //       }
+    //       av2_highbd_ibp_dr_prediction_z1_c(ibp_weights, mode_index, dst,
+    //                                         dst_stride, second_pred, txwpx,
+    //                                         txwpx, txhpx);
+    //     }
+    //   }
+    //   if (p_angle > 180 && p_angle < 270) {
+    //     int mode_index = angle_to_mode_index[270 - p_angle];
+    //     if (is_ibp_enabled[mode_index]) {
+    //       if (plane == AVM_PLANE_Y) {
+    //         highbd_second_dr_predictor_idif(second_pred, txwpx, tx_size,
+    //                                         above_row_1st, left_col_1st,
+    //                                         p_angle, xd->bd);
+    //       } else {
+    //         highbd_second_dr_predictor(second_pred, txwpx, tx_size,
+    //                                    above_row_1st, left_col_1st, p_angle,
+    //                                    xd->bd);
+    //       }
+    //       av2_highbd_ibp_dr_prediction_z3_c(ibp_weights, mode_index, dst,
+    //                                         dst_stride, second_pred, txwpx,
+    //                                         txwpx, txhpx);
+    //     }
+    //   }
+    // }
+    return;
+  }
+  // predict
+  if (mode == DC_PRED) {
+    // if (plane != AVM_PLANE_Y && mbmi->uv_mode == UV_CFL_PRED &&
+    //     (txwpx > 32 || txhpx > 32)) {
+    //   highbd_dc_predictor_subsampled(dst, dst_stride, n_top_px > 0,
+    //                                  n_left_px > 0, txwpx, txhpx, above_row_1st,
+    //                                  left_col_1st, xd->bd);
+    // } else
+      dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](
+          dst, dst_stride, above_row_1st, left_col_1st, xd->bd);
+
+    // if (apply_ibp && ((plane == 0) || (mbmi->uv_mode != UV_CFL_PRED)) &&
+    //     ((n_left_px > 0) || (n_top_px > 0))) {
+    //   ibp_dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](
+    //       dst, dst_stride, above_row_1st, left_col_1st, xd->bd);
+    //}
+  } else {
+    // pred_high[mode][tx_size](dst, dst_stride, above_row_1st, left_col_1st,
+    //                          xd->bd);
+  }
+}
+
+static void av2_build_intra_predictors_high_default_OLD( 
     const MACROBLOCKD *xd, const uint16_t *ref, int ref_stride, uint16_t *dst,
     int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,
     TX_SIZE tx_size, int disable_edge_filter, int n_top_px, int n_topright_px,
@@ -355,13 +618,13 @@ static void av2_build_intra_predictors_high_default(
 
     /* Aligned neighbour scratch buffers.
      * +32 offset gives space for the above-left pixel at index [-1]. */
-    DECLARE_ALIGNED(16, uint16_t, left_data[AV2_INTRA_NEIGHBOUR_PIXELS]);
-    DECLARE_ALIGNED(16, uint16_t, above_data[AV2_INTRA_NEIGHBOUR_PIXELS]);
+    DECLARE_ALIGNED(16, uint16_t, left_data[NUM_INTRA_NEIGHBOUR_PIXELS]);
+    DECLARE_ALIGNED(16, uint16_t, above_data[NUM_INTRA_NEIGHBOUR_PIXELS]);
     uint16_t *const above_row = above_data + 32;
     uint16_t *const left_col  = left_data  + 32;
 
-    const int txwpx = tx_size_wide[tx_size];
-    const int txhpx = tx_size_high[tx_size];
+    const int txwpx = SV2_tx_size_wide[tx_size];
+    const int txhpx = SV2_tx_size_high[tx_size];
 
     /* Neighbour pointers in the reconstructed buffer. */
 #if 1
@@ -375,8 +638,8 @@ static void av2_build_intra_predictors_high_default(
     const int base = 128 << (xd->bd - 8);
 
     /* Initialise with defaults; real pixels overwrite below. */
-    avm_memset16(left_data,  base + 1, (size_t)AV2_INTRA_NEIGHBOUR_PIXELS);
-    avm_memset16(above_data, base - 1, (size_t)AV2_INTRA_NEIGHBOUR_PIXELS);
+    avm_memset16(left_data,  base + 1, (size_t)NUM_INTRA_NEIGHBOUR_PIXELS);
+    avm_memset16(above_data, base - 1, (size_t)NUM_INTRA_NEIGHBOUR_PIXELS);
 
     /* ------------------------------------------------------------------
      * DC_PRED always needs left, above, and above-left neighbours.
@@ -459,31 +722,10 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                              int ref_stride, uint16_t *dst, int dst_stride,
                              int col_off, int row_off, int plane, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
 
-#if 0
-  /* Row 0 uses xd->up_available; inner rows always have a row above. */
-    const int have_top  = (blk_row > 0) ? 1 : (int)xd->up_available;
-    const int have_left = (blk_col > 0) ? 1 : (int)xd->left_available;
 
-    const int txwpx = tx_size_wide[tx_size];
-    const int txhpx = tx_size_high[tx_size];
-
-    /* DC_PRED does not need top-right or bottom-left neighbours.
-     * Pass -1 to signal "not needed" to the neighbour-fill logic. */
-    av2_build_intra_predictors_high_default(
-        xd,
-        /*ref=*/dst, dst_stride,
-        /*dst=*/dst, dst_stride,
-        tx_size,
-        /*n_top_px=*/    have_top  ? txwpx : 0,
-        /*n_topright_px=*/ -1,
-        /*n_left_px=*/   have_left ? txhpx : 0,
-        /*n_bottomleft_px=*/ -1);
-
-
-#endif
   const MB_MODE_INFO *const mbmi = xd->mi[0];
-  const int txwpx = tx_size_wide[tx_size];
-  const int txhpx = tx_size_high[tx_size];
+  const int txwpx = SV2_tx_size_wide[tx_size];
+  const int txhpx = SV2_tx_size_high[tx_size];
   const int x = col_off << MI_SIZE_LOG2;
   const int y = row_off << MI_SIZE_LOG2;
   
@@ -502,11 +744,11 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
     // return;
   }
 
-  //const struct macroblockd_plane *const pd = &xd->plane[plane];
-  const int txw = plane==0 ? 32/4 : 16/4;//tx_size_wide_unit[tx_size];
-  const int txh = plane==0 ? 32/4 : 16/4;//tx_size_high_unit[tx_size];
-  const int ss_x = plane==0 ? 0 : 1 ;//pd->subsampling_x;
-  const int ss_y = plane==0 ? 0 : 1 ;//pd->subsampling_y;
+  const struct macroblockd_plane *const pd = &xd->plane[plane];
+  const int txw = SV2_tx_size_wide_unit[tx_size];
+  const int txh = SV2_tx_size_high_unit[tx_size];
+  const int ss_x = pd->subsampling_x;
+  const int ss_y = pd->subsampling_y;
   int have_top = 0, have_left = 0;
 
   set_have_top_and_left(&have_top, &have_left, xd, row_off, col_off, plane);
@@ -523,8 +765,8 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   if (ss_x || ss_y) {
     bsize = mbmi->chroma_ref_info.bsize_base;
   }
-  const int mi_wide = mi_size_wide[bsize];
-  const int mi_high = mi_size_high[bsize];
+  const int mi_wide = av2_mi_size_wide[bsize];
+  const int mi_high = av2_mi_size_high[bsize];
 
   // Distance between the right edge of this prediction block to
   // the tile right edge
@@ -627,13 +869,16 @@ void av2_predict_intra_block_facade(AV2_COMMON *cm, const MACROBLOCKD *xd, int p
                                     int blk_col, int blk_row, TxSize tx_size,
                                     uint16_t *top_neigh_array, uint16_t *left_neigh_array)
 {
-    const MacroBlockDPlane *const pd = &xd->plane[plane];
+    MB_MODE_INFO *const mbmi = xd->mi[0];
+    const struct macroblockd_plane * pd = &xd->plane[plane];
     const int dst_stride = pd->dst.stride;  
     uint16_t *dst = (uint16_t *)pd->dst.buf;                    
+    const PREDICTION_MODE mode =
+      (plane == AVM_PLANE_Y) ? mbmi->mode : SV2_get_uv_mode(mbmi->uv_mode);
+    const int use_palette = 0;//mbmi->palette_mode_info.palette_size[plane != 0] > 0;
+    const int angle_delta = 0;//mbmi->angle_delta[plane != AVM_PLANE_Y] * ANGLE_STEP;
 
-    int angle_delta = 0;  
-    int use_palette = 0;  
-    int mode = DC_PRED;  
+    //if (plane != AVM_PLANE_Y) mbmi->txb_idx = 0;
 
     av2_predict_intra_block(cm, xd, pd->width, pd->height, tx_size, mode,
                           angle_delta, use_palette, NULL, 1, dst,
