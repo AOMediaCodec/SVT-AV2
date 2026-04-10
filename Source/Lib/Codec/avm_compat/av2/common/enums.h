@@ -917,4 +917,11 @@ enum {
 #define NUM_PB_FLEX_QUALIFIED_MAX_PREC ((NUM_MV_PRECISIONS) - (MV_PRECISION_HALF_PEL))
 #define MAX_NUM_SHELL_CLASS 17
 
+//these are from avm_image.h
+#define AVM_PLANE_PACKED 0  /**< To be used for all packed formats */
+#define AVM_PLANE_Y 0       /**< Y (Luminance) plane */
+#define AVM_PLANE_U 1       /**< U (Chroma) plane */
+#define AVM_PLANE_V 2       /**< V (Chroma) plane */#endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */
+
+
 #endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */

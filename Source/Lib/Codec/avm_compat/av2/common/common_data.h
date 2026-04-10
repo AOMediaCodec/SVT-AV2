@@ -56,6 +56,35 @@ static const uint16_t av2_block_size_high[BLOCK_SIZES_ALL] = {
     4, 8, 4, 8, 16, 8, 16, 32, 16, 32, 64, 32, 64, 128, 64, 128, 256, 128, 256, 16, 4, 32, 8, 64, 16, 32, 4, 64, 8,
 };
 
+#define TX_SIZE_W_MIN 4
+
+// Transform block width in pixels
+static const int SV2_tx_size_wide[TX_SIZES_ALL] = {
+  4, 8,  16, 32, 64, 4,  8, 8,  16, 16, 32, 32, 64,
+  4, 16, 8,  32, 16, 64, 4, 32, 8,  64, 4,  64,
+};
+
+#define TX_SIZE_H_MIN 4
+
+// Transform block height in pixels
+static const int SV2_tx_size_high[TX_SIZES_ALL] = {
+  4,  8, 16, 32, 64, 8,  4,  16, 8,  32, 16, 64, 32,
+  16, 4, 32, 8,  64, 16, 32, 4,  64, 8,  64, 4,
+};
+
+// Transform block width in unit
+static const int SV2_tx_size_wide_unit[TX_SIZES_ALL] = {
+  1, 2, 4, 8, 16, 1,  2, 2, 4, 4,  8, 8,  16,
+  1, 4, 2, 8, 4,  16, 1, 8, 2, 16, 1, 16,
+};
+
+// Transform block height in unit
+static const int SV2_tx_size_high_unit[TX_SIZES_ALL] = {
+  1, 2, 4, 8, 16, 2, 1, 4, 2,  8, 4,  16, 8,
+  4, 1, 8, 2, 16, 4, 8, 1, 16, 2, 16, 1,
+};
+
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

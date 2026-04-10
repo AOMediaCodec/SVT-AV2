@@ -565,6 +565,43 @@ void svt_av2_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
                            plane);
 }
 
+
+void svt2_build_av2_intra_prediction(
+    ModeDecisionContext* ctx,
+    AV2_COMMON    *cm,
+    MACROBLOCKD   *xd,
+    ModeDecisionCandidateBuffer* cand_bf
+   );
+   /* =========================================================================
+ * This function is used to build AV2 intra prediction.
+ * ========================================================================= */
+static INLINE BLOCK_SIZE svt2_to_av2_block_size(BlockSize bsize) {
+    switch (bsize) {
+    case SV1_BLOCK_4X4: return BLOCK_4X4;
+    case SV1_BLOCK_4X8: return BLOCK_4X8;
+    case SV1_BLOCK_8X4: return BLOCK_8X4;
+    case SV1_BLOCK_8X8: return BLOCK_8X8;
+    case SV1_BLOCK_8X16: return BLOCK_8X16;
+    case SV1_BLOCK_16X8: return BLOCK_16X8;
+    case SV1_BLOCK_16X16: return BLOCK_16X16;
+    case SV1_BLOCK_16X32: return BLOCK_16X32;
+    case SV1_BLOCK_32X16: return BLOCK_32X16;
+    case SV1_BLOCK_32X32: return BLOCK_32X32;
+    case SV1_BLOCK_32X64: return BLOCK_32X64;
+    case SV1_BLOCK_64X32: return BLOCK_64X32;
+    case SV1_BLOCK_64X64: return BLOCK_64X64;
+    case SV1_BLOCK_64X128: return BLOCK_64X128;
+    case SV1_BLOCK_128X64: return BLOCK_128X64;
+    case SV1_BLOCK_128X128: return BLOCK_128X128;
+    case SV1_BLOCK_4X16: return BLOCK_4X16;
+    case SV1_BLOCK_16X4: return BLOCK_16X4;
+    case SV1_BLOCK_8X32: return BLOCK_8X32;
+    case SV1_BLOCK_32X8: return BLOCK_32X8;
+    case SV1_BLOCK_16X64: return BLOCK_16X64;
+    case SV1_BLOCK_64X16: return BLOCK_64X16;
+    default: return BLOCK_INVALID;
+    }
+}
 /** IntraPrediction()
 is the main function to compute intra prediction for a PU
 */
@@ -576,6 +613,59 @@ EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
     const uint32_t sb_size_luma   = pcs->ppcs->scs->sb_size;
     const uint32_t sb_size_chroma = pcs->ppcs->scs->sb_size / 2;
     const bool     is_16bit       = !!hbd_md;
+
+    ctx->pred_stride16 = 64;
+
+    AV2_COMMON    cms; 
+    AV2_COMMON    *cm = &cms;
+    cm->sb_size = BLOCK_64X64;
+    cm->mib_size = av2_mi_size_wide[cm->sb_size];            
+    cm->mib_size_log2 = av2_mi_size_wide_log2[cm->sb_size];
+
+    MACROBLOCKD xds;
+    memset(&xds, 0, sizeof(xds));
+    MACROBLOCKD *xd = &xds;
+    MB_MODE_INFO miA;
+    memset(&miA, 0, sizeof(MB_MODE_INFO));    
+    const BLOCK_SIZE av2_bsize = svt2_to_av2_block_size(ctx->blk_geom->bsize);
+    miA.sb_type[0] = av2_bsize;
+    miA.sb_type[1] = av2_bsize;
+    miA.mode = DC_PRED;
+    miA.uv_mode = UV_DC_PRED;
+
+    MB_MODE_INFO *mip = &miA;
+    xd->mi = &mip;
+    /* Copy exact-match fields from SVT2 MacroBlockD (identical field names). */
+    xd->up_available      = ctx->blk_ptr->av1xd->up_available;
+    xd->left_available    = ctx->blk_ptr->av1xd->left_available;
+    xd->mb_to_right_edge  = ctx->blk_ptr->av1xd->mb_to_right_edge;
+    xd->mb_to_bottom_edge = ctx->blk_ptr->av1xd->mb_to_bottom_edge;
+    xd->tile.mi_col_end = ctx->blk_ptr->av1xd->tile.mi_col_end; 
+    xd->tile.mi_row_end = ctx->blk_ptr->av1xd->tile.mi_row_end;
+    xd->bd = 8;   
+    for (int32_t plane = 0; plane < 3; ++plane) {
+        xd->plane[plane].dst.buf    = ctx->pred_buf16;
+        xd->plane[plane].dst.stride = ctx->pred_stride16;
+        xd->plane[plane].width  = xd->plane[plane].dst.width  = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth ;
+        xd->plane[plane].height = xd->plane[plane].dst.height = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight ;   
+    }   
+    xd->plane[0].subsampling_x = 0;  xd->plane[0].subsampling_y = 0;
+    xd->plane[1].subsampling_x = 1;  xd->plane[1].subsampling_y = 1;
+    xd->plane[2].subsampling_x = 1;  xd->plane[2].subsampling_y = 1;
+    const uint32_t         mi_row      = ctx->blk_org_y >> MI_SIZE_LOG2;
+    const uint32_t         mi_col      = ctx->blk_org_x >> MI_SIZE_LOG2;   
+    initialize_chroma_ref_info( mi_row,  mi_col, av2_bsize, &xd->mi[0]->chroma_ref_info);
+
+    int call_new_intra_pred = 1;
+    if(call_new_intra_pred){  
+        svt2_build_av2_intra_prediction(
+            ctx,
+            cm,
+            xd,
+            cand_bf);
+        return return_error;
+    }
+
 
     uint8_t        top_neigh_array[(64 * 2 + 1) << 1];
     uint8_t        left_neigh_array[(64 * 2 + 1) << 1];
@@ -903,79 +993,67 @@ EbErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(uint8_t use
     return return_error;
 }
 
-/* =========================================================================
- * This function is used to build AV2 intra prediction.
- * ========================================================================= */
-void svt2_build_av2_intra_prediction_dc(
+
+
+void svt2_build_av2_intra_prediction(
     ModeDecisionContext* ctx,
     AV2_COMMON    *cm,
-    MacroBlockD   *av1xd,
-    uint8_t       *pred_buf,
-    int            pred_stride,
-    int            plane,
-    int            blk_col,
-    int            blk_row,
-    TxSize         tx_size,
-    int            bd)
-{
-    MACROBLOCKD xds;
-    memset(&xds, 0, sizeof(xds));
-    MACROBLOCKD *xd = &xds;
-    /* Copy exact-match fields from SVT2 MacroBlockD (identical field names). */
-    xd->up_available      = av1xd->up_available;
-    xd->left_available    = av1xd->left_available;
-    xd->mb_to_right_edge  = av1xd->mb_to_right_edge;
-    xd->mb_to_bottom_edge = av1xd->mb_to_bottom_edge;  
-    xd->bd = bd;   
-    xd->plane[plane].dst.buf    = (uint8_t *)ctx->pred_buf16;
-    xd->plane[plane].dst.stride = 32;
-    /* Subsampling: plane 0 = luma (no sub), planes 1/2 = chroma 4:2:0. */
-    xd->plane[0].subsampling_x = 0;  xd->plane[0].subsampling_y = 0;
-    xd->plane[1].subsampling_x = 1;  xd->plane[1].subsampling_y = 1;
-    xd->plane[2].subsampling_x = 1;  xd->plane[2].subsampling_y = 1;
-    const uint32_t         mi_row      = ctx->blk_org_y >> MI_SIZE_LOG2;
-    const uint32_t         mi_col      = ctx->blk_org_x >> MI_SIZE_LOG2;   
-    initialize_chroma_ref_info( mi_row,  mi_col,ctx->blk_geom->bsize, &xd->mi[0]->chroma_ref_info);
-
-
+    MACROBLOCKD   *xd,
+    ModeDecisionCandidateBuffer* cand_bf)
+{   
     uint16_t        top_neigh_array[(64 * 2 + 1)*2];
     uint16_t        left_neigh_array[(64 * 2 + 1)*2];
-    const int          is_16bit = 0;
-    const int          bwidth      = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
-    const int          bheight     = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
-    const int          blk_org_x   = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
-    const int          blk_org_y   = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
-    
-    NeighborArrayUnit* recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
-        : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
-                                                : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
+    const int       is_16bit = 0;
+    int32_t start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
+    int32_t end_plane   = ctx->mds_do_chroma ? MAX_PLANES : 1;
+    for (int32_t plane = start_plane; plane < end_plane; ++plane) {
 
-    // Copy neighbour arrays
-    if (blk_org_y != 0) {          
-        for(int i=0; i<(bwidth * 2); i++){
-            top_neigh_array[i] = (uint16_t) recon_neigh->top_array[blk_org_x + i];
+        int tx_size = plane ? TX_16X16 : TX_32X32;   //----- TODO TEMPORARY
+
+        const int          bwidth      = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
+        const int          bheight     = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
+        const int          blk_org_x   = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
+        const int          blk_org_y   = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
+        
+        NeighborArrayUnit* recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
+            : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
+                                                    : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
+
+        int dst_offset_x = 0;
+        int dst_offset_y = 0;
+        uint8_t* dst = cand_bf->pred->buffer[plane] +
+        ((dst_offset_x + (dst_offset_y)*cand_bf->pred->stride[plane]) << is_16bit);
+        int32_t dst_stride = cand_bf->pred->stride[plane];
+
+        // Copy neighbour arrays
+        if (blk_org_y != 0) {          
+            for(int i=0; i<(bwidth * 2); i++){
+                top_neigh_array[i] = (uint16_t) recon_neigh->top_array[blk_org_x + i];
+            }
         }
-    }
-    if (blk_org_x != 0) {  
-        for(int i=0; i<(bheight * 2); i++){
-            left_neigh_array[i] = (uint16_t) recon_neigh->left_array[blk_org_y + i];
-        }      
-    }
-    if (blk_org_y != 0 && blk_org_x != 0) { 
-        top_neigh_array[0] = left_neigh_array[0] =
-                (uint16_t)recon_neigh->top_left_array[recon_neigh->max_pic_h + blk_org_x - blk_org_y];            
-    }
+        if (blk_org_x != 0) {  
+            for(int i=0; i<(bheight * 2); i++){
+                left_neigh_array[i] = (uint16_t) recon_neigh->left_array[blk_org_y + i];
+            }      
+        }
+        if (blk_org_y != 0 && blk_org_x != 0) { 
+            top_neigh_array[0] = left_neigh_array[0] =
+                    (uint16_t)recon_neigh->top_left_array[recon_neigh->max_pic_h + blk_org_x - blk_org_y];            
+        }
 
 
-    /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
-    av2_init_intra_predictors();
+        /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
+        av2_init_intra_predictors();
 
-    av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
+        int  blk_col = 0;  //0 for no TU splitting
+        int  blk_row = 0;  //0 for no TU splitting
+        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
-    //convert from pred_buf16 to pred_buf
-    for (int r = 0; r < tx_size_high[tx_size]; ++r) {
-        for (int c = 0; c < tx_size_wide[tx_size]; ++c) {
-            pred_buf[r * pred_stride + c] = (uint8_t)ctx->pred_buf16[r * ctx->pred_stride16 + c];
+        //convert from pred_buf16 to pred_buf
+        for (int r = 0; r < SV2_tx_size_high[tx_size]; ++r) {
+            for (int c = 0; c < SV2_tx_size_wide[tx_size]; ++c) {
+                dst[r * dst_stride + c] = (uint8_t)ctx->pred_buf16[r * ctx->pred_stride16 + c];
+            }
         }
     }
 

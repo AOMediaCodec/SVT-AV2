@@ -118,16 +118,7 @@ typedef struct MbModeInfo {
 
 
 
-#define PARTITION_STRUCTURE_NUM 2  //move to appropriate header file
 
-
-typedef struct MB_MODE_INFO {
-   
-     BlockSize           bsize;   
-     BLOCK_SIZE sb_type[PARTITION_STRUCTURE_NUM];
-     CHROMA_REF_INFO chroma_ref_info;
-
-} MB_MODE_INFO;
 
 static AOM_INLINE int has_second_ref(const BlockModeInfo* block_mi) {
     return block_mi->ref_frame[1] > INTRA_FRAME;
