@@ -879,7 +879,7 @@ static INLINE void initialize_chroma_ref_info(int mi_row, int mi_col,
 }
 
 
-static INLINE PREDICTION_MODE SV2_get_uv_mode(UV_PREDICTION_MODE mode) {
+static INLINE PREDICTION_MODE get_uv_mode(UV_PREDICTION_MODE mode) {
   assert(mode < UV_INTRA_MODES);
   static const PREDICTION_MODE uv2y[] = {
     DC_PRED,        // UV_DC_PRED

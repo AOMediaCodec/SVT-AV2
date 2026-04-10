@@ -225,8 +225,8 @@ static void av1_encode_generate_cfl_prediction(EbPictureBufferDesc* pred_samples
     }
 
     const TxSize tx_size_uv   = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-    const int    tx_width_uv  = tx_size_wide[tx_size_uv];
-    const int    tx_height_uv = tx_size_high[tx_size_uv];
+    const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+    const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
 
     int32_t round_offset = (tx_width_uv * tx_height_uv) / 2;
 
@@ -415,8 +415,8 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
             blk_ptr->quant_dc.y[ed_ctx->txb_itr] = 0;
         } else {
             const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-            const int    tx_width  = tx_size_wide[tx_size];
-            const int    tx_height = tx_size_high[tx_size];
+            const int    tx_width  = SV1_tx_size_wide[tx_size];
+            const int    tx_height = SV1_tx_size_high[tx_size];
             svt_aom_residual_kernel(input_samples->y_buffer,
                                     input_luma_offset,
                                     input_samples->y_stride,
@@ -493,8 +493,8 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
             blk_ptr->quant_dc.v[ed_ctx->txb_itr] = 0;
         } else {
             const TxSize tx_size_uv   = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-            const int    tx_width_uv  = tx_size_wide[tx_size_uv];
-            const int    tx_height_uv = tx_size_high[tx_size_uv];
+            const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+            const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
             //**********************************
             // Cb
             //**********************************
@@ -768,11 +768,11 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
     const uint8_t  tx_depth       = blk_ptr->block_mi.tx_depth;
     const TxSize   tx_size        = tx_depth_to_tx_size[tx_depth][ed_ctx->blk_geom->bsize];
-    const int      tx_width       = tx_size_wide[tx_size];
-    const int      tx_height      = tx_size_high[tx_size];
+    const int      tx_width       = SV1_tx_size_wide[tx_size];
+    const int      tx_height      = SV1_tx_size_high[tx_size];
     const TxSize   tx_size_uv     = av1_get_max_uv_txsize(ed_ctx->blk_geom->bsize, 1, 1);
-    const int      tx_width_uv    = tx_size_wide[tx_size_uv];
-    const int      tx_height_uv   = tx_size_high[tx_size_uv];
+    const int      tx_width_uv    = SV1_tx_size_wide[tx_size_uv];
+    const int      tx_height_uv   = SV1_tx_size_high[tx_size_uv];
     const uint32_t tot_tu         = tx_blocks_per_depth[ed_ctx->blk_geom->bsize][tx_depth];
     const uint32_t sb_size_luma   = pcs->ppcs->scs->sb_size;
     const uint32_t sb_size_chroma = pcs->ppcs->scs->sb_size >> 1;
@@ -1264,11 +1264,11 @@ static void perform_inter_coding_loop(PictureControlSet* pcs, EncDecContext* ctx
     const uint8_t  tx_depth     = blk_ptr->block_mi.tx_depth;
     const uint16_t tot_tu       = tx_blocks_per_depth[blk_geom->bsize][tx_depth];
     const TxSize   tx_size      = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-    const int      tx_width     = tx_size_wide[tx_size];
-    const int      tx_height    = tx_size_high[tx_size];
+    const int      tx_width     = SV1_tx_size_wide[tx_size];
+    const int      tx_height    = SV1_tx_size_high[tx_size];
     const TxSize   tx_size_uv   = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-    const int      tx_width_uv  = tx_size_wide[tx_size_uv];
-    const int      tx_height_uv = tx_size_high[tx_size_uv];
+    const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+    const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
 
     for (ctx->txb_itr = 0; ctx->txb_itr < tot_tu; ctx->txb_itr++) {
         const uint8_t  uv_pass        = tx_depth && ctx->txb_itr ? 0 : 1; //NM: 128x128 exeption
@@ -1504,15 +1504,15 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
 
     if ((blk_ptr->y_has_coeff & (1 << txb_itr))) {
         const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-        const int    tx_width  = tx_size_wide[tx_size];
-        const int    tx_height = tx_size_high[tx_size];
+        const int    tx_width  = SV1_tx_size_wide[tx_size];
+        const int    tx_height = SV1_tx_size_high[tx_size];
         svt_memcpy(ep_coeff, md_coeff, sizeof(int32_t) * tx_height * tx_width);
     }
 
     if (ctx->md_ctx->has_uv && uv_pass) {
         const TxSize tx_size_uv   = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-        const int    tx_width_uv  = tx_size_wide[tx_size_uv];
-        const int    tx_height_uv = tx_size_high[tx_size_uv];
+        const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+        const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
         int32_t*     ep_coeff_cb  = ((int32_t*)coeff_buffer_sb->u_buffer) + ctx->coded_area_sb_uv_update;
         int32_t*     md_coeff_cb  = ((int32_t*)blk_ptr->coeff_tmp->u_buffer) + blk_coded_area_uv;
 
@@ -1540,11 +1540,11 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     const uint16_t       tile_idx        = ctx->tile_index;
     const int            is_inter        = is_inter_block(&blk_ptr->block_mi);
     const TxSize         tx_size         = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-    const int            tx_width        = tx_size_wide[tx_size];
-    const int            tx_height       = tx_size_high[tx_size];
+    const int            tx_width        = SV1_tx_size_wide[tx_size];
+    const int            tx_height       = SV1_tx_size_high[tx_size];
     const TxSize         tx_size_uv      = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-    const int            tx_width_uv     = tx_size_wide[tx_size_uv];
-    const int            tx_height_uv    = tx_size_high[tx_size_uv];
+    const int            tx_width_uv     = SV1_tx_size_wide[tx_size_uv];
+    const int            tx_height_uv    = SV1_tx_size_high[tx_size_uv];
     const uint16_t       txb_origin_x    = ctx->blk_org_x + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
     const uint16_t       txb_origin_y    = ctx->blk_org_y + tx_org[blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
 
@@ -1721,11 +1721,11 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         const uint8_t  tx_depth          = blk_ptr->block_mi.tx_depth;
         const uint16_t txb_count         = tx_blocks_per_depth[blk_geom->bsize][tx_depth];
         const TxSize   tx_size           = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-        const int      tx_width          = tx_size_wide[tx_size];
-        const int      tx_height         = tx_size_high[tx_size];
+        const int      tx_width          = SV1_tx_size_wide[tx_size];
+        const int      tx_height         = SV1_tx_size_high[tx_size];
         const TxSize   tx_size_uv        = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-        const int      tx_width_uv       = tx_size_wide[tx_size_uv];
-        const int      tx_height_uv      = tx_size_high[tx_size_uv];
+        const int      tx_width_uv       = SV1_tx_size_wide[tx_size_uv];
+        const int      tx_height_uv      = SV1_tx_size_high[tx_size_uv];
         uint32_t       blk_coded_area    = 0;
         uint32_t       blk_coded_area_uv = 0;
         for (ctx->txb_itr = 0; ctx->txb_itr < txb_count; ctx->txb_itr++) {

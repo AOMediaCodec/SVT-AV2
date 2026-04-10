@@ -735,8 +735,8 @@ void svt_av2_get_nz_map_contexts_avx2(const uint8_t* const levels, const int16_t
         return;
     }
 
-    const int32_t real_width  = tx_size_wide[tx_size];
-    const int32_t real_height = tx_size_high[tx_size];
+    const int32_t real_width  = SV1_tx_size_wide[tx_size];
+    const int32_t real_height = SV1_tx_size_high[tx_size];
     const int32_t width       = get_txb_wide(tx_size);
     const int32_t height      = get_txb_high(tx_size);
 

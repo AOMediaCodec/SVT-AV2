@@ -3160,7 +3160,7 @@ static const TxType g_intra_mode_to_tx_type[SV1_INTRA_MODES] = {
 
 static INLINE TxType intra_mode_to_tx_type(PredictionMode pred_mode, UvPredictionMode pred_mode_uv,
                                            PlaneType plane_type) {
-    const PredictionMode mode = (plane_type == PLANE_TYPE_Y) ? pred_mode : get_uv_mode(pred_mode_uv);
+    const PredictionMode mode = (plane_type == PLANE_TYPE_Y) ? pred_mode : SV1_get_uv_mode(pred_mode_uv);
     assert(mode < SV1_INTRA_MODES);
     return g_intra_mode_to_tx_type[mode];
 }
@@ -4011,8 +4011,8 @@ void svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, ModeDe
         int32_t* dst_ptr;
 
         const TxSize tx_size   = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
-        const int    tx_width  = tx_size_wide[tx_size];
-        const int    tx_height = tx_size_high[tx_size];
+        const int    tx_width  = SV1_tx_size_wide[tx_size];
+        const int    tx_height = SV1_tx_size_high[tx_size];
 
         // only one TX unit, so no need to bitmask
         if (blk_ptr->y_has_coeff) {
@@ -4023,8 +4023,8 @@ void svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, ModeDe
         ctx->coded_area_sb += tx_width * tx_height;
 
         const TxSize tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-        const int    tx_width_uv  = tx_size_wide[tx_size_uv];
-        const int    tx_height_uv = tx_size_high[tx_size_uv];
+        const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+        const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
         // Cb
         // only one TX unit, so no need to bitmask
         if (blk_ptr->u_has_coeff) {
@@ -4234,11 +4234,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         const uint16_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
         int32_t        txb_1d_offset = 0, txb_1d_offset_uv = 0;
         const TxSize   tx_size      = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
-        const int      tx_width     = tx_size_wide[tx_size];
-        const int      tx_height    = tx_size_high[tx_size];
+        const int      tx_width     = SV1_tx_size_wide[tx_size];
+        const int      tx_height    = SV1_tx_size_high[tx_size];
         const TxSize   tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-        const int      tx_width_uv  = tx_size_wide[tx_size_uv];
-        const int      tx_height_uv = tx_size_high[tx_size_uv];
+        const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+        const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
         for (uint16_t txb_itr = 0; txb_itr < tu_total_count; txb_itr++) {
             const bool uv_pass = (blk_ptr->block_mi.tx_depth == 0 || txb_itr == 0);
 

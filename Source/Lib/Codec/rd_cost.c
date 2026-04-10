@@ -522,8 +522,8 @@ static INLINE void txfm_partition_update(TXFM_CONTEXT* above_ctx, TXFM_CONTEXT* 
     assert(bsize < SV1_BLOCK_SIZES_ALL);
     int     bh  = mi_size_high[bsize];
     int     bw  = mi_size_wide[bsize];
-    uint8_t txw = tx_size_wide[tx_size];
-    uint8_t txh = tx_size_high[tx_size];
+    uint8_t txw = SV1_tx_size_wide[tx_size];
+    uint8_t txh = SV1_tx_size_high[tx_size];
     int     i;
     for (i = 0; i < bh; ++i) {
         left_ctx[i] = txh;
@@ -590,8 +590,8 @@ static INLINE void set_txfm_ctx(TXFM_CONTEXT* txfm_ctx, uint8_t txs, int len) {
 }
 
 static INLINE void set_txfm_ctxs(TxSize tx_size, int n8_w, int n8_h, int skip, const MacroBlockD* xd) {
-    uint8_t bw = tx_size_wide[tx_size];
-    uint8_t bh = tx_size_high[tx_size];
+    uint8_t bw = SV1_tx_size_wide[tx_size];
+    uint8_t bh = SV1_tx_size_high[tx_size];
 
     if (skip) {
         bw = n8_w * MI_SIZE;

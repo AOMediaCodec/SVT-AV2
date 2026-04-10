@@ -271,7 +271,7 @@ static int32_t eob_fill[32] = {
 
 static INLINE void get_eobx_eoby_scan_h_identity(int32_t* eobx, int32_t* eoby, TxSize tx_size, int32_t eob) {
     eob -= 1;
-    const int32_t txfm_size_col = tx_size_wide[tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[tx_size];
     const int32_t eobx_max      = AOMMIN(32, txfm_size_col) - 1;
     *eobx                       = (eob >= eobx_max) ? eobx_max : eob_fill[eob];
     const int32_t temp_eoby     = eob / (eobx_max + 1);
@@ -281,7 +281,7 @@ static INLINE void get_eobx_eoby_scan_h_identity(int32_t* eobx, int32_t* eoby, T
 
 static INLINE void get_eobx_eoby_scan_v_identity(int32_t* eobx, int32_t* eoby, TxSize tx_size, int32_t eob) {
     eob -= 1;
-    const int32_t txfm_size_row = tx_size_high[tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[tx_size];
     const int32_t eoby_max      = AOMMIN(32, txfm_size_row) - 1;
     *eobx                       = eob / (eoby_max + 1);
     *eoby                       = (eob >= eoby_max) ? eoby_max : eob_fill[eob];

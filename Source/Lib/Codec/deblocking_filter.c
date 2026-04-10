@@ -255,7 +255,7 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
 
     {
         const uint32_t coord           = (VERT_EDGE == edge_dir) ? (x) : (y);
-        const uint32_t transform_masks = edge_dir == VERT_EDGE ? tx_size_wide[ts] - 1 : tx_size_high[ts] - 1;
+        const uint32_t transform_masks = edge_dir == VERT_EDGE ? SV1_tx_size_wide[ts] - 1 : SV1_tx_size_high[ts] - 1;
         const int32_t  txb_edge        = (coord & transform_masks) ? (0) : (1);
 
         if (!txb_edge) {

@@ -39,9 +39,9 @@ extern const TxSize  eb_sub_tx_size_map[SV1_TX_SIZES_ALL];
 extern const TxSize  txsize_sqr_map[SV1_TX_SIZES_ALL];
 extern const TxSize  txsize_sqr_up_map[SV1_TX_SIZES_ALL];
 extern const TxSize  tx_depth_to_tx_size[3][SV1_BLOCK_SIZES_ALL];
-extern const int32_t tx_size_wide[SV1_TX_SIZES_ALL];
+extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
-extern const int32_t tx_size_high[SV1_TX_SIZES_ALL];
+extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
 // Transform block width in log2
 extern const int32_t tx_size_wide_log2[SV1_TX_SIZES_ALL];
 // Transform block height in log2
@@ -115,15 +115,15 @@ static INLINE int get_txb_bwl(TxSize tx_size) {
 
 static INLINE int get_txb_wide(TxSize tx_size) {
     tx_size = av1_get_adjusted_tx_size(tx_size);
-    return tx_size_wide[tx_size];
+    return SV1_tx_size_wide[tx_size];
 }
 
 static INLINE int get_txb_high(TxSize tx_size) {
     tx_size = av1_get_adjusted_tx_size(tx_size);
-    return tx_size_high[tx_size];
+    return SV1_tx_size_high[tx_size];
 }
 
-static INLINE PredictionMode get_uv_mode(UvPredictionMode mode) {
+static INLINE PredictionMode SV1_get_uv_mode(UvPredictionMode mode) {
     assert(mode < UV_INTRA_MODES);
     return g_uv2y[mode];
 }

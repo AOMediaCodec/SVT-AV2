@@ -174,8 +174,8 @@ static AOM_FORCE_INLINE int get_nz_map_ctx_from_stats(const int stats,
     switch (tx_class) {
     case TX_CLASS_2D: {
         // This is the algorithm to generate eb_av1_nz_map_ctx_offset[][]
-        //   const int width = tx_size_wide[tx_size];
-        //   const int height = tx_size_high[tx_size];
+        //   const int width = SV1_tx_size_wide[tx_size];
+        //   const int height = SV1_tx_size_high[tx_size];
         //   if (width < height) {
         //     if (row < 2) return 11 + ctx;
         //   } else if (width > height) {

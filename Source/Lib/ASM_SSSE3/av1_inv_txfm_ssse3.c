@@ -2354,8 +2354,8 @@ static INLINE void lowbd_inv_txfm2d_add_idtx_ssse3(const int32_t* input, uint8_t
     const int8_t* shift         = svt_aom_inv_txfm_shift_ls[tx_size];
     const int32_t txw_idx       = get_txw_idx(tx_size);
     const int32_t txh_idx       = get_txh_idx(tx_size);
-    const int32_t txfm_size_col = tx_size_wide[tx_size];
-    const int32_t txfm_size_row = tx_size_high[tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[tx_size];
     const int32_t input_stride  = AOMMIN(32, txfm_size_col);
     const int32_t row_max       = AOMMIN(32, txfm_size_row);
     const int32_t rect_type     = get_rect_tx_log_ratio(txfm_size_col, txfm_size_row);
@@ -2379,8 +2379,8 @@ static void lowbd_inv_txfm2d_add_4x4_ssse3(const int32_t* input, uint8_t* output
     const int32_t txh_idx       = get_txh_idx(tx_size);
     const int32_t cos_bit_row   = inv_cos_bit_row[txw_idx][txh_idx];
     const int32_t cos_bit_col   = inv_cos_bit_col[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[tx_size];
-    const int32_t txfm_size_row = tx_size_high[tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[tx_size];
 
     const Transform1dSsse3 row_txfm = lowbd_txfm_all_1d_w4_arr[txw_idx][hitx_1d_tab[tx_type]];
     const Transform1dSsse3 col_txfm = lowbd_txfm_all_1d_w4_arr[txh_idx][vitx_1d_tab[tx_type]];
@@ -2440,8 +2440,8 @@ static INLINE void lowbd_inv_txfm2d_add_no_identity_ssse3(const int32_t* input, 
     const int32_t txh_idx                 = get_txh_idx(tx_size);
     const int32_t cos_bit_col             = inv_cos_bit_col[txw_idx][txh_idx];
     const int32_t cos_bit_row             = inv_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col           = tx_size_wide[tx_size];
-    const int32_t txfm_size_row           = tx_size_high[tx_size];
+    const int32_t txfm_size_col           = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row           = SV1_tx_size_high[tx_size];
     const int32_t buf_size_w_div8         = txfm_size_col >> 3;
     const int32_t buf_size_nonzero_w_div8 = (eobx + 8) >> 3;
     const int32_t buf_size_nonzero_h_div8 = (eoby + 8) >> 3;
@@ -2513,8 +2513,8 @@ static INLINE void lowbd_inv_txfm2d_add_h_identity_ssse3(const int32_t* input, u
     const int32_t txw_idx         = get_txw_idx(tx_size);
     const int32_t txh_idx         = get_txh_idx(tx_size);
     const int32_t cos_bit_col     = inv_cos_bit_col[txw_idx][txh_idx];
-    const int32_t txfm_size_col   = tx_size_wide[tx_size];
-    const int32_t txfm_size_row   = tx_size_high[tx_size];
+    const int32_t txfm_size_col   = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row   = SV1_tx_size_high[tx_size];
     const int32_t buf_size_w_div8 = (eobx + 8) >> 3;
     const int32_t input_stride    = AOMMIN(32, txfm_size_col);
     const int32_t rect_type       = get_rect_tx_log_ratio(txfm_size_col, txfm_size_row);
@@ -2558,8 +2558,8 @@ static INLINE void lowbd_inv_txfm2d_add_v_identity_ssse3(const int32_t* input, u
     const int32_t txw_idx         = get_txw_idx(tx_size);
     const int32_t txh_idx         = get_txh_idx(tx_size);
     const int32_t cos_bit_row     = inv_cos_bit_row[txw_idx][txh_idx];
-    const int32_t txfm_size_col   = tx_size_wide[tx_size];
-    const int32_t txfm_size_row   = tx_size_high[tx_size];
+    const int32_t txfm_size_col   = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row   = SV1_tx_size_high[tx_size];
     const int32_t buf_size_w_div8 = txfm_size_col >> 3;
     const int32_t buf_size_h_div8 = (eoby + 8) >> 3;
     const int32_t input_stride    = AOMMIN(32, txfm_size_col);
@@ -2648,8 +2648,8 @@ static void lowbd_inv_txfm2d_add_4x8_ssse3(const int32_t* input, uint8_t* output
     const int32_t txh_idx       = get_txh_idx(tx_size);
     const int32_t cos_bit_row   = inv_cos_bit_row[txw_idx][txh_idx];
     const int32_t cos_bit_col   = inv_cos_bit_col[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[tx_size];
-    const int32_t txfm_size_row = tx_size_high[tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[tx_size];
 
     const Transform1dSsse3 row_txfm = lowbd_txfm_all_1d_w8_arr[txw_idx][hitx_1d_tab[tx_type]];
     const Transform1dSsse3 col_txfm = lowbd_txfm_all_1d_w4_arr[txh_idx][vitx_1d_tab[tx_type]];
@@ -2684,8 +2684,8 @@ static void lowbd_inv_txfm2d_add_8x4_ssse3(const int32_t* input, uint8_t* output
     const int32_t txh_idx       = get_txh_idx(tx_size);
     const int32_t cos_bit_row   = inv_cos_bit_row[txw_idx][txh_idx];
     const int32_t cos_bit_col   = inv_cos_bit_col[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[tx_size];
-    const int32_t txfm_size_row = tx_size_high[tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[tx_size];
 
     const Transform1dSsse3 row_txfm = lowbd_txfm_all_1d_w4_arr[txw_idx][hitx_1d_tab[tx_type]];
     const Transform1dSsse3 col_txfm = lowbd_txfm_all_1d_w8_arr[txh_idx][vitx_1d_tab[tx_type]];
@@ -2721,8 +2721,8 @@ static void lowbd_inv_txfm2d_add_4x16_ssse3(const int32_t* input, uint8_t* outpu
     const int32_t txh_idx       = get_txh_idx(tx_size);
     const int32_t cos_bit_row   = inv_cos_bit_row[txw_idx][txh_idx];
     const int32_t cos_bit_col   = inv_cos_bit_col[txw_idx][txh_idx];
-    const int32_t txfm_size_col = tx_size_wide[tx_size];
-    const int32_t txfm_size_row = tx_size_high[tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[tx_size];
 
     const Transform1dSsse3 row_txfm = lowbd_txfm_all_1d_w8_arr[txw_idx][hitx_1d_tab[tx_type]];
     const Transform1dSsse3 col_txfm = lowbd_txfm_all_1d_w4_arr[txh_idx][vitx_1d_tab[tx_type]];
@@ -2775,8 +2775,8 @@ static void lowbd_inv_txfm2d_add_16x4_ssse3(const int32_t* input, uint8_t* outpu
     const int32_t txh_idx         = get_txh_idx(tx_size);
     const int32_t cos_bit_row     = inv_cos_bit_row[txw_idx][txh_idx];
     const int32_t cos_bit_col     = inv_cos_bit_col[txw_idx][txh_idx];
-    const int32_t txfm_size_col   = tx_size_wide[tx_size];
-    const int32_t txfm_size_row   = tx_size_high[tx_size];
+    const int32_t txfm_size_col   = SV1_tx_size_wide[tx_size];
+    const int32_t txfm_size_row   = SV1_tx_size_high[tx_size];
     const int32_t buf_size_w_div8 = txfm_size_col >> 3;
 
     const Transform1dSsse3 row_txfm = lowbd_txfm_all_1d_w4_arr[txw_idx][hitx_1d_tab[tx_type]];

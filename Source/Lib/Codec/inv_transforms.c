@@ -2501,8 +2501,8 @@ static INLINE void inv_txfm2d_add_c(const int32_t* input, uint16_t* output_r, in
     // rectangular, the number of columns will be the same as the
     // txfm_size stored in the row cfg struct. It will make no difference
     // for square transforms.
-    const int32_t txfm_size_col = tx_size_wide[cfg->tx_size];
-    const int32_t txfm_size_row = tx_size_high[cfg->tx_size];
+    const int32_t txfm_size_col = SV1_tx_size_wide[cfg->tx_size];
+    const int32_t txfm_size_row = SV1_tx_size_high[cfg->tx_size];
     // Take the shift from the larger dimension in the rectangular case.
     const int8_t* shift     = cfg->shift;
     const int32_t rect_type = get_rect_tx_log_ratio(txfm_size_col, txfm_size_row);
@@ -3268,8 +3268,8 @@ void svt_av2_inv_txfm_add_c(const TranLow* dqcoeff, uint8_t* dst_r, int32_t stri
     const TxSize tx_size = txfm_param->tx_size;
     DECLARE_ALIGNED(32, uint16_t, tmp[MAX_TX_SQUARE]);
     int32_t tmp_stride = MAX_TX_SIZE;
-    int32_t w          = tx_size_wide[tx_size];
-    int32_t h          = tx_size_high[tx_size];
+    int32_t w          = SV1_tx_size_wide[tx_size];
+    int32_t h          = SV1_tx_size_high[tx_size];
     for (int32_t r = 0; r < h; ++r) {
         for (int32_t c = 0; c < w; ++c) {
             tmp[r * tmp_stride + c] = dst_r[r * stride_r + c];

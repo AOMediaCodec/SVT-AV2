@@ -115,11 +115,11 @@ const TxSize tx_depth_to_tx_size[3][SV1_BLOCK_SIZES_ALL] = {
      SV1_TX_64X64, //TX_128X64,
      SV1_TX_64X64, //TX_128X128,
      SV1_TX_4X4,   SV1_TX_4X4, SV1_TX_8X8, SV1_TX_8X8,   SV1_TX_16X16, SV1_TX_16X16}};
-const int32_t tx_size_wide[SV1_TX_SIZES_ALL] = {
+const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL] = {
     4, 8, 16, 32, 64, 4, 8, 8, 16, 16, 32, 32, 64, 4, 16, 8, 32, 16, 64,
 };
 // Transform block height in pixels
-const int32_t tx_size_high[SV1_TX_SIZES_ALL] = {
+const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL] = {
     4, 8, 16, 32, 64, 8, 4, 16, 8, 32, 16, 64, 32, 16, 4, 32, 8, 64, 16,
 };
 

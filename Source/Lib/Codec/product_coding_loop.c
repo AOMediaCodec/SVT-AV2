@@ -177,11 +177,11 @@ static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDec
         const uint8_t  tx_depth     = ctx->blk_ptr->block_mi.tx_depth;
         const uint16_t txb_count    = tx_blocks_per_depth[bsize][tx_depth];
         const TxSize   tx_size      = tx_depth_to_tx_size[tx_depth][bsize];
-        const int      tx_width     = tx_size_wide[tx_size];
-        const int      tx_height    = tx_size_high[tx_size];
+        const int      tx_width     = SV1_tx_size_wide[tx_size];
+        const int      tx_height    = SV1_tx_size_high[tx_size];
         const TxSize   tx_size_uv   = av1_get_max_uv_txsize(bsize, 1, 1);
-        const int      tx_width_uv  = tx_size_wide[tx_size_uv];
-        const int      tx_height_uv = tx_size_high[tx_size_uv];
+        const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
+        const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
         for (uint8_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
             const Position txb_org             = {org_x + tx_org[bsize][is_inter][tx_depth][txb_itr].x,
                                                   org_y + tx_org[bsize][is_inter][tx_depth][txb_itr].y};
@@ -227,9 +227,9 @@ static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDec
         }
     }
     if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-        uint8_t      tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][bsize];
-        TXFM_CONTEXT bw      = tx_size_wide[tx_size];
-        TXFM_CONTEXT bh      = tx_size_high[tx_size];
+        uint8_t tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][bsize];
+        TXFM_CONTEXT bw      = SV1_tx_size_wide[tx_size];
+        TXFM_CONTEXT bh      = SV1_tx_size_high[tx_size];
 
         svt_aom_neighbor_array_unit_mode_write(
             ctx->txfm_context_array, (uint8_t*)&bw, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_TOP_MASK);
@@ -690,8 +690,8 @@ void av1_perform_inverse_transform_recon_luma(PictureControlSet* pcs, ModeDecisi
                                               ModeDecisionCandidateBuffer* cand_bf) {
     const uint8_t  tx_depth       = cand_bf->cand->block_mi.tx_depth;
     const TxSize   tx_size        = tx_depth_to_tx_size[tx_depth][ctx->blk_geom->bsize];
-    const int      txb_width      = tx_size_wide[tx_size];
-    const int      txb_height     = tx_size_high[tx_size];
+    const int      txb_width      = SV1_tx_size_wide[tx_size];
+    const int      txb_height     = SV1_tx_size_high[tx_size];
     const uint16_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][tx_depth];
     uint16_t       txb_itr        = 0;
     uint32_t       txb_1d_offset  = 0;
@@ -756,8 +756,8 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
         const uint32_t txb_origin_x = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
         const uint32_t txb_origin_y = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
         TxSize         tx_size      = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
-        const int      txb_width    = tx_size_wide[tx_size];
-        const int      txb_height   = tx_size_high[tx_size] >> ctx->mds_subres_step;
+        const int      txb_width    = SV1_tx_size_wide[tx_size];
+        const int      txb_height   = SV1_tx_size_high[tx_size] >> ctx->mds_subres_step;
         ;
         if (ctx->mds_subres_step == 2) {
             if (tx_size == SV1_TX_64X64) {
@@ -880,8 +880,8 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
         if (ctx->has_uv && (tx_depth == 0 || txb_itr == 0)) {
             if (ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1) {
                 const TxSize   tx_size_uv        = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-                const uint32_t chroma_txb_width  = tx_size_wide[tx_size_uv];
-                const uint32_t chroma_txb_height = tx_size_high[tx_size_uv];
+                const uint32_t chroma_txb_width  = SV1_tx_size_wide[tx_size_uv];
+                const uint32_t chroma_txb_height = SV1_tx_size_high[tx_size_uv];
                 const uint32_t cb_tu_chroma_origin_index =
                     ((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->rec_coeff->u_stride) >> 1);
                 const uint32_t cr_tu_chroma_origin_index =
@@ -1168,8 +1168,8 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
 
     const int stepr = eb_tx_size_high_unit[tx_size];
     const int stepc = eb_tx_size_wide_unit[tx_size];
-    const int txbw  = tx_size_wide[tx_size];
-    const int txbh  = tx_size_high[tx_size];
+    const int txbw  = SV1_tx_size_wide[tx_size];
+    const int txbh  = SV1_tx_size_high[tx_size];
 
     const int max_blocks_wide = block_size_wide[bsize] >> MI_SIZE_LOG2;
     const int max_blocks_high = block_size_high[bsize] >> MI_SIZE_LOG2;
@@ -3900,8 +3900,8 @@ static void av1_intra_luma_prediction(ModeDecisionContext* ctx, PictureControlSe
     const uint16_t txb_origin_y = ctx->blk_org_y +
         tx_org[ctx->blk_geom->bsize][is_inter][ctx->tx_depth][ctx->txb_itr].y;
     const TxSize   tx_size      = tx_depth_to_tx_size[ctx->tx_depth][ctx->blk_geom->bsize];
-    const int      tx_width     = tx_size_wide[tx_size];
-    const int      tx_height    = tx_size_high[tx_size];
+    const int      tx_width     = SV1_tx_size_wide[tx_size];
+    const int      tx_height    = SV1_tx_size_high[tx_size];
     const uint32_t sb_size_luma = pcs->ppcs->scs->sb_size;
 
     uint8_t top_neigh_array[(64 * 2 + 1) << 1];
@@ -4032,8 +4032,8 @@ void tx_update_neighbor_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx,
     uint16_t tile_idx = ctx->tile_index;
     if (ctx->tx_depth) {
         const TxSize tx_size   = tx_depth_to_tx_size[ctx->tx_depth][ctx->blk_geom->bsize];
-        const int    tx_width  = tx_size_wide[tx_size];
-        const int    tx_height = tx_size_high[tx_size];
+        const int    tx_width  = SV1_tx_size_wide[tx_size];
+        const int    tx_height = SV1_tx_size_high[tx_size];
         if (!is_inter) {
             tx_search_update_recon_sample_neighbor_array(
                 ctx->hbd_md ? ctx->tx_search_luma_recon_na_16bit : ctx->tx_search_luma_recon_na,
@@ -4151,8 +4151,8 @@ static void copy_txt_data(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionCont
     uint8_t      tx_depth      = ctx->tx_depth;
     uint32_t     txb_1d_offset = ctx->txb_1d_offset;
     const TxSize tx_size       = tx_depth_to_tx_size[tx_depth][ctx->blk_geom->bsize];
-    const int    tx_width      = tx_size_wide[tx_size];
-    const int    tx_height     = tx_size_high[tx_size];
+    const int    tx_width      = SV1_tx_size_wide[tx_size];
+    const int    tx_height     = SV1_tx_size_high[tx_size];
     // copy recon_coeff_ptr
     memcpy(((int32_t*)cand_bf->rec_coeff->y_buffer) + txb_1d_offset,
            ((int32_t*)ctx->recon_coeff_ptr[best_tx_type]->y_buffer) + txb_1d_offset,
@@ -4182,8 +4182,8 @@ static uint8_t get_tx_type_group(ModeDecisionContext* ctx, ModeDecisionCandidate
     int tx_group = 1;
     if (!only_dct_dct) {
         const TxSize tx_size   = tx_depth_to_tx_size[ctx->tx_depth][ctx->blk_geom->bsize];
-        const int    tx_width  = tx_size_wide[tx_size];
-        const int    tx_height = tx_size_high[tx_size];
+        const int    tx_width  = SV1_tx_size_wide[tx_size];
+        const int    tx_height = SV1_tx_size_high[tx_size];
         if (is_intra_mode(cand_bf->cand->block_mi.mode)) {
             tx_group = (tx_width < 16 || tx_height < 16) ? ctx->txt_ctrls.txt_group_intra_lt_16x16
                                                          : ctx->txt_ctrls.txt_group_intra_gt_eq_16x16;
@@ -4208,8 +4208,8 @@ static void perform_tx_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ct
     ctx->three_quad_energy = 0;
 
     TxSize       tx_size           = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
-    uint32_t     txbwidth          = tx_size_wide[tx_size];
-    uint32_t     txbheight         = (tx_size_high[tx_size] >> ctx->mds_subres_step);
+    uint32_t     txbwidth          = SV1_tx_size_wide[tx_size];
+    uint32_t     txbheight         = (SV1_tx_size_high[tx_size] >> ctx->mds_subres_step);
     const double effective_ac_bias = get_effective_ac_bias(
         pcs->scs->static_config.ac_bias, pcs->slice_type == I_SLICE, pcs->temporal_layer_index);
 
@@ -4330,8 +4330,8 @@ static INLINE bool search_dct_dct_only(PictureControlSet* pcs, ModeDecisionConte
 
     // Turn OFF TXT search for disallowed cases
     const TxSize tx_size   = tx_depth_to_tx_size[tx_depth][ctx->blk_geom->bsize];
-    const int    tx_width  = tx_size_wide[tx_size];
-    const int    tx_height = tx_size_high[tx_size];
+    const int    tx_width  = SV1_tx_size_wide[tx_size];
+    const int    tx_height = SV1_tx_size_high[tx_size];
 
     // get_ext_tx_set() == 0 should correspond to a set with only DCT_DCT and there is no need to send the tx_type
     if (tx_height > 32 || tx_width > 32 ||
@@ -4380,10 +4380,10 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
     // Store original tx size and height b/c those may be modified if using subsampled residual
     const TxSize   tx_size_original   = tx_depth_to_tx_size[ctx->tx_depth][ctx->blk_geom->bsize];
-    const uint32_t txbheight_original = tx_size_high[tx_size_original];
+    const uint32_t txbheight_original = SV1_tx_size_high[tx_size_original];
     TxSize         tx_size            = tx_depth_to_tx_size[ctx->tx_depth][ctx->blk_geom->bsize];
-    const uint32_t txbwidth           = tx_size_wide[tx_size];
-    const uint32_t txbheight          = (tx_size_high[tx_size] >> ctx->mds_subres_step);
+    const uint32_t txbwidth           = SV1_tx_size_wide[tx_size];
+    const uint32_t txbheight          = (SV1_tx_size_high[tx_size] >> ctx->mds_subres_step);
     const bool is_inter = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc) ? true
                                                                                                                : false;
     // Do not turn ON TXT search beyond this point
@@ -5089,8 +5089,8 @@ static void perform_tx_partitioning(ModeDecisionCandidateBuffer* cand_bf, ModeDe
         tx_cand_bf->y_has_coeff = 0;
 
         const TxSize   tx_size   = tx_depth_to_tx_size[ctx->tx_depth][ctx->blk_geom->bsize];
-        const int      tx_width  = tx_size_wide[tx_size];
-        const int      tx_height = tx_size_high[tx_size];
+        const int      tx_width  = SV1_tx_size_wide[tx_size];
+        const int      tx_height = SV1_tx_size_high[tx_size];
         const uint16_t txb_count = tx_blocks_per_depth[ctx->blk_geom->bsize][ctx->tx_depth];
 
         uint32_t block_has_coeff = false;
@@ -5228,8 +5228,8 @@ static void perform_dct_dct_tx_light_pd1(PictureControlSet* pcs, ModeDecisionCon
                             ctx->blk_geom->bwidth,
                             ctx->blk_geom->bheight);
     const TxSize tx_size   = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
-    const int    txbwidth  = tx_size_wide[tx_size];
-    const int    txbheight = tx_size_high[tx_size];
+    const int    txbwidth  = SV1_tx_size_wide[tx_size];
+    const int    txbheight = SV1_tx_size_high[tx_size];
     assert(tx_size < SV1_TX_SIZES_ALL);
     TxCoeffShape pf_shape = ctx->pf_ctrls.pf_shape;
     if (ctx->use_tx_shortcuts_mds3 && ctx->rtc_use_N4_dct_dct_shortcut) {
@@ -5375,8 +5375,8 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int tx_type       = DCT_DCT;
 
     TxSize         tx_size                = tx_depth_to_tx_size[tx_depth][ctx->blk_geom->bsize];
-    const int      tx_width               = tx_size_wide[tx_size];
-    const int      tx_height              = tx_size_high[tx_size];
+    const int      tx_width               = SV1_tx_size_wide[tx_size];
+    const int      tx_height              = SV1_tx_size_high[tx_size];
     const uint16_t tx_org_x               = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
     const uint16_t tx_org_y               = tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
     const uint32_t txb_origin_index       = tx_org_x + (tx_org_y * cand_bf->residual->y_stride);
@@ -8653,8 +8653,8 @@ static void non_normative_txs(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             // 2 * Tx-2NxN
             ctx->txb_1d_offset  = 0;
             TxSize    tx_size   = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
-            const int txbwidth  = tx_size_wide[tx_size];
-            const int txbheight = tx_size_high[tx_size] >> 1;
+            const int txbwidth  = SV1_tx_size_wide[tx_size];
+            const int txbheight = SV1_tx_size_high[tx_size] >> 1;
             if (tx_size == SV1_TX_64X64) {
                 tx_size = SV1_TX_64X32;
             } else if (tx_size == SV1_TX_32X32) {
@@ -8711,8 +8711,8 @@ static void non_normative_txs(PictureControlSet* pcs, ModeDecisionContext* ctx, 
             // 2 * Tx-2NxN
             ctx->txb_1d_offset  = 0;
             TxSize    tx_size   = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
-            const int txbwidth  = tx_size_wide[tx_size] >> 1;
-            const int txbheight = tx_size_high[tx_size];
+            const int txbwidth  = SV1_tx_size_wide[tx_size] >> 1;
+            const int txbheight = SV1_tx_size_high[tx_size];
             if (tx_size == SV1_TX_64X64) {
                 tx_size = SV1_TX_32X64;
             } else if (tx_size == SV1_TX_32X32) {
@@ -10123,9 +10123,9 @@ void svt_aom_pick_partition_lpd1(SequenceControlSet* scs, PictureControlSet* pcs
                                                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
         // If TXS enabled at picture level, there are necessary context updates
         if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-            uint8_t      tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
-            TXFM_CONTEXT bw      = tx_size_wide[tx_size];
-            TXFM_CONTEXT bh      = tx_size_high[tx_size];
+            uint8_t tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
+            TXFM_CONTEXT bw      = SV1_tx_size_wide[tx_size];
+            TXFM_CONTEXT bh      = SV1_tx_size_high[tx_size];
 
             svt_aom_neighbor_array_unit_mode_write(ctx->txfm_context_array,
                                                    (uint8_t*)&bw,
