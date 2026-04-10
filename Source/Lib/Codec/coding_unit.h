@@ -94,7 +94,7 @@ typedef struct MacroBlockD {
     int8_t       left_available;
     int8_t       chroma_up_available;
     int8_t       chroma_left_available;
-    TileInfo     tile;
+    SV1_TileInfo     tile;
     int32_t      mi_stride;
     MbModeInfo** mi;
 
@@ -289,7 +289,7 @@ typedef struct SuperBlock {
 #else
     uint8_t qindex;
 #endif
-    TileInfo tile_info;
+    SV1_TileInfo tile_info;
     uint16_t final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;
 

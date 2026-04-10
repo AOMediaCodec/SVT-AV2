@@ -2389,7 +2389,7 @@ void svt_aom_build_masked_compound_no_round(uint8_t* dst, int dst_stride, const 
     }
 }
 
-void svt_aom_find_ref_dv(Mv* ref_dv, const TileInfo* const tile, int mib_size, int mi_row, int mi_col) {
+void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col) {
     (void)mi_col;
     if (mi_row - mib_size < tile->mi_row_start) {
         ref_dv->y = 0;

@@ -46,7 +46,7 @@ static INLINE Mv get_block_mv(const MbModeInfo* candidate, int32_t which_mv) {
     return candidate->block_mi.mv[which_mv];
 }
 
-static INLINE int32_t is_inside(const TileInfo* const tile, int32_t mi_col, int32_t mi_row, const Pos* mi_pos) {
+static INLINE int32_t is_inside(const SV1_TileInfo* const tile, int32_t mi_col, int32_t mi_row, const Pos* mi_pos) {
     return !(mi_row + mi_pos->row < tile->mi_row_start || mi_col + mi_pos->col < tile->mi_col_start ||
              mi_row + mi_pos->row >= tile->mi_row_end || mi_col + mi_pos->col >= tile->mi_col_end);
 }
@@ -402,7 +402,7 @@ static void scan_blk_mbmi(const MacroBlockD* xd, const int32_t mi_row, const int
                           uint8_t* single_mv_count, CandidateMv* derived_mv_stack, uint8_t* derived_mv_count
 #endif
 ) {
-    const TileInfo* const tile   = &xd->tile;
+    const SV1_TileInfo* const tile   = &xd->tile;
     Pos                   mi_pos = {row_offset, col_offset};
 
     // Analyze a single 8x8 block motion information.
@@ -491,11 +491,11 @@ static int32_t has_top_right(const BlockSize sb_size, const MacroBlockD* xd, int
     return has_tr;
 }
 
-static INLINE int32_t find_valid_row_offset(const TileInfo* const tile, int32_t mi_row, int32_t row_offset) {
+static INLINE int32_t find_valid_row_offset(const SV1_TileInfo* const tile, int32_t mi_row, int32_t row_offset) {
     return clamp(row_offset, tile->mi_row_start - mi_row, tile->mi_row_end - mi_row - 1);
 }
 
-static INLINE int32_t find_valid_col_offset(const TileInfo* const tile, int32_t mi_col, int32_t col_offset) {
+static INLINE int32_t find_valid_col_offset(const SV1_TileInfo* const tile, int32_t mi_col, int32_t col_offset) {
     return clamp(col_offset, tile->mi_col_start - mi_col, tile->mi_col_end - mi_col - 1);
 }
 
@@ -892,7 +892,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
                        uint8_t symteric_refs, Mv* mv_ref0, int16_t* mode_context) {
     const int32_t         bs             = AOMMAX(xd->n8_w, xd->n8_h);
     const int32_t         has_tr         = has_top_right(pcs->scs->seq_header.sb_size, xd, mi_row, mi_col, bs);
-    const TileInfo* const tile           = &xd->tile;
+    const SV1_TileInfo* const tile           = &xd->tile;
     int32_t               max_row_offset = 0, max_col_offset = 0;
     const int32_t         row_adj        = (xd->n8_h < mi_size_high[SV1_BLOCK_8X8]) && (mi_row & 0x01);
     const int32_t         col_adj        = (xd->n8_w < mi_size_wide[SV1_BLOCK_8X8]) && (mi_col & 0x01);
@@ -1390,7 +1390,7 @@ Mv svt_aom_gm_get_motion_vector_enc(const WarpedMotionParams* gm, int32_t allow_
 }
 
 void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    TileInfo* tile = &ctx->sb_ptr->tile_info;
+    SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;
 
     int32_t       mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
     int32_t       mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
@@ -1805,7 +1805,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
     int       left_available = xd->left_available;
     int       i, mi_step = 1, np = 0;
 
-    const TileInfo* const tile  = &xd->tile;
+    const SV1_TileInfo* const tile  = &xd->tile;
     int                   do_tl = 1;
     int                   do_tr = 1;
 
@@ -2189,7 +2189,7 @@ int svt_aom_is_dv_valid(const Mv dv, const MacroBlockD* xd, int mi_row, int mi_c
         return 0;
     }
 
-    const TileInfo* const tile = &xd->tile;
+    const SV1_TileInfo* const tile = &xd->tile;
     // Is the source top-left inside the current tile?
     const int src_top_edge  = mi_row * MI_SIZE * scale_px_to_mv + dv.y;
     const int tile_top_edge = tile->mi_row_start * MI_SIZE * scale_px_to_mv;

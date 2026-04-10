@@ -1697,7 +1697,7 @@ EbErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common*
     // row <m>?" To make that efficient, we generate the rst_last_stripe array.
     int32_t num_stripes = 0;
     for (int32_t i = 0; i < 1 /*cm->tile_rows*/; ++i) {
-        //TileInfo tile_info;
+        //SV1_TileInfo tile_info;
         //svt_av2_tile_set_row(&tile_info, cm, i);
 
         const int32_t mi_h         = cm->mi_rows; // tile_info.mi_row_end - tile_info.mi_row_start;

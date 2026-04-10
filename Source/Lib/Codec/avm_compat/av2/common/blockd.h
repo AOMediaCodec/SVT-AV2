@@ -365,13 +365,13 @@ typedef struct MB_MODE_INFO {
   int sb_root_partition_info;
 } MB_MODE_INFO;
 
-typedef struct SV2_TileInfo {   //TODO rename and move to av2/common/tile_common.h
+typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
   int mi_row_start, mi_row_end;
   int mi_col_start, mi_col_end;
   int tile_row;
   int tile_col;
   int tile_active_mode;
-} SV2_TileInfo;
+} TileInfo;
 
 struct buf_2d {   
   uint16_t *buf;
@@ -479,7 +479,7 @@ typedef struct macroblockd {
   /*!
    * Tile related info.
    */
-  SV2_TileInfo tile;
+  TileInfo tile;
 
   /*!
    * Appropriate offset inside cm->mi_params.mi_grid_base based on current

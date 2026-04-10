@@ -3212,7 +3212,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     MvReferenceFrame       ref_frame  = INTRA_FRAME;
     const int              num_planes = 3;
     MacroBlockD*           xd         = blk_ptr->av1xd;
-    const TileInfo*        tile       = &xd->tile;
+    const SV1_TileInfo*        tile       = &xd->tile;
     const int              mi_row     = -xd->mb_to_top_edge / (8 * MI_SIZE);
     const int              mi_col     = -xd->mb_to_left_edge / (8 * MI_SIZE);
     const int              w          = block_size_wide[bsize];
