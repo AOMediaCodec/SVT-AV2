@@ -29,7 +29,7 @@ extern "C" {
 #define INTER_OFFSET(mode) ((mode) - NEARMV)
 #define INTER_COMPOUND_OFFSET(mode) (uint8_t)((mode) - NEAR_NEARMV)
 // Number of possible contexts for a color index.
-// As can be seen from av2_get_palette_color_index_context(), the possible
+// As can be seen from svt_av2_get_palette_color_index_context(), the possible
 // contexts are (2,0,0), (2,2,1), (3,2,0), (4,1,0), (5,0,0) pluss one
 // extra case for the first element of an identity row. These are mapped to
 // a value from 0 to 5 using 'palette_color_index_context_lookup' table.
@@ -334,9 +334,7 @@ typedef struct frame_contexts {
     int          initialized;
 } FRAME_CONTEXT;
 
-void av2_setup_frame_contexts(struct AV2Common* cm);
-void av2_setup_past_independence(struct AV2Common* cm);
-void av2_set_default_frame_contexts(struct AV2Common* cm);
+void svt_av2_set_default_frame_contexts(struct AV2Common* cm);
 
 static INLINE int16_t inter_single_mode_ctx(int16_t mode_ctx) {
     return mode_ctx;
@@ -348,9 +346,9 @@ static INLINE int16_t av2_drl_ctx(int16_t mode_ctx) {
 }
 
 // Divide (or shift) certain tile's CDFs by the total number of allowed tiles.
-void av2_shift_cdf_symbols(FRAME_CONTEXT* ctx_ptr, unsigned int total_tiles_log2);
+void svt_av2_shift_cdf_symbols(FRAME_CONTEXT* ctx_ptr, unsigned int total_tiles_log2);
 
-void av2_avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx_tr, int wt_left, int wt_tr);
+void svt_av2_avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx_tr, int wt_left, int wt_tr);
 
 static const int comp_idx_to_opfl_mode[INTER_COMPOUND_REF_TYPES] = {
     NEAR_NEARMV_OPTFLOW,
@@ -403,7 +401,7 @@ static const int comp_mode_signal_idx_to_mode_idx[INTER_COMPOUND_SAME_REFS_TYPES
 // Returns the context for palette color index at row 'r' and column 'c',
 // along with the 'color_order' of neighbors and the 'color_idx'.
 // The 'color_map' is a 2D array with the given 'stride'.
-int av2_get_palette_color_index_context(const uint8_t* color_map, int stride, int r, int c, uint8_t* color_order,
+int svt_av2_get_palette_color_index_context(const uint8_t* color_map, int stride, int r, int c, uint8_t* color_order,
                                         int* color_idx);
 
 #ifdef __cplusplus

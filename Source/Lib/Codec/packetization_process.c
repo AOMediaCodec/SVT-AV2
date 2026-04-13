@@ -757,7 +757,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                 // multi-threading.
                 pcs->ppcs->ref_pic_wrapper) {
                 for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
-                    av2_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
+                    svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
                     ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->frame_context =
                         (*pcs->ec_info[tile_idx]->ec->fc);
                 }

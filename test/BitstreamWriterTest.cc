@@ -241,7 +241,7 @@ TEST(Entropy_BitstreamWriter, write_symbol_no_update) {
     struct AV2Common cm;
     cm.fc = &fc;
     cm.quant_params.base_qindex = base_qindex;
-    av2_default_coef_probs(&cm);
+    svt_av2_default_coef_probs(&cm);
 
     // write random bit sequences and expect read out
     // the same random sequences.
@@ -290,7 +290,7 @@ TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
     struct AV2Common cm;
     cm.fc = &fc;
     cm.quant_params.base_qindex = base_qindex;
-    av2_default_coef_probs(&cm);
+    svt_av2_default_coef_probs(&cm);
 
     // write random bit sequences and expect read out
     // the same random sequences.
@@ -312,7 +312,7 @@ TEST(Entropy_BitstreamWriter, write_symbol_with_update) {
     memset(&br, 0, sizeof(br));
     avm_reader_init(&br, stream_buffer, bw.pos);
     br.allow_update_cdf = 1;
-    av2_default_coef_probs(&cm);  // reset cdf
+    svt_av2_default_coef_probs(&cm);  // reset cdf
     for (int i = 0; i < 500; i++) {
         ASSERT_EQ(avm_read_symbol(&br, fc.txb_skip_cdf[0][0][0], 2, nullptr),
                   rnd(gen));

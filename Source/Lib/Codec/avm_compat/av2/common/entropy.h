@@ -135,8 +135,8 @@ static const TX_CLASS tx_type_to_class[TX_TYPES] = {
 
 struct AV2Common;
 struct frame_contexts;
-void av2_reset_cdf_symbol_counters(struct frame_contexts* fc);
-void av2_default_coef_probs(struct AV2Common* cm);
+void svt_av2_reset_cdf_symbol_counters(struct frame_contexts* fc);
+void svt_av2_default_coef_probs(struct AV2Common* cm);
 
 struct frame_contexts;
 

@@ -20,9 +20,9 @@
 extern "C" {
 #endif
 
-extern const uint16_t av2_prob_cost[128];
+extern const uint16_t svt_av2_prob_cost[128];
 
-// The factor to scale from cost in bits to cost in av2_prob_cost units.
+// The factor to scale from cost in bits to cost in svt_av2_prob_cost units.
 #define AV2_PROB_COST_SHIFT 9
 
 // Cost of coding an n bit literal, using 128 (i.e. 50%) probability
@@ -39,10 +39,10 @@ static INLINE int av2_cost_symbol(avm_cdf_prob p15) {
     const int shift = CDF_PROB_BITS - 1 - get_msb(p15);
     const int prob  = get_prob(p15 << shift, CDF_PROB_TOP);
     assert(prob >= 128);
-    return av2_prob_cost[prob - 128] + av2_cost_literal(shift);
+    return svt_av2_prob_cost[prob - 128] + av2_cost_literal(shift);
 }
 
-void av2_cost_tokens_from_cdf(int* costs, const avm_cdf_prob* cdf, const int nsym, const int* inv_map);
+void svt_av2_cost_tokens_from_cdf(int* costs, const avm_cdf_prob* cdf, const int nsym, const int* inv_map);
 
 #ifdef __cplusplus
 } // extern "C"

@@ -111,7 +111,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
             pcs->ppcs->av2_cm->fc                             = ec->fc;
             pcs->ppcs->av2_cm->quant_params.base_qindex       = entropy_coding_qp;
             pcs->ppcs->av2_cm->seq_params.reduced_tx_part_set = true;
-            av2_set_default_frame_contexts(pcs->ppcs->av2_cm);
+            svt_av2_set_default_frame_contexts(pcs->ppcs->av2_cm);
         }
 
         entropy_coding_reset_neighbor_arrays(pcs, tile_idx);
