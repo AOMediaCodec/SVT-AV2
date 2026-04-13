@@ -11,7 +11,7 @@
  */
 
 /*
- * recon_intra.c â€” AVM intra-prediction compat layer for SVT2.
+ * recon_intra.c Ã¢â‚¬â€ AVM intra-prediction compat layer for SVT2.
  *
  */
 
@@ -308,17 +308,17 @@ intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
 /* -------------------------------------------------------------------------
  * init_intra_predictors_internal: fill the two active entries per cell.
  * Only TX_16X16 and TX_32X32 are wired up; all other entries stay NULL
- * (a NULL call would crash if ever reached â€” that's intentional to catch
+ * (a NULL call would crash if ever reached Ã¢â‚¬â€ that's intentional to catch
  *  unsupported paths early).
  * ----------------------------------------------------------------------- */
 static void init_intra_predictors_internal(void) {
-    /* TX_16X16 â€” chroma plane */
+    /* TX_16X16 Ã¢â‚¬â€ chroma plane */
     dc_pred_high[0][0][TX_16X16] = avm_highbd_dc_128_predictor_16x16_c;
     dc_pred_high[0][1][TX_16X16] = avm_highbd_dc_top_predictor_16x16_c;
     dc_pred_high[1][0][TX_16X16] = avm_highbd_dc_left_predictor_16x16_c;
     dc_pred_high[1][1][TX_16X16] = avm_highbd_dc_predictor_16x16_c;
 
-    /* TX_32X32 â€” luma plane */
+    /* TX_32X32 Ã¢â‚¬â€ luma plane */
     dc_pred_high[0][0][TX_32X32] = avm_highbd_dc_128_predictor_32x32_c;
     dc_pred_high[0][1][TX_32X32] = avm_highbd_dc_top_predictor_32x32_c;
     dc_pred_high[1][0][TX_32X32] = avm_highbd_dc_left_predictor_32x32_c;
@@ -644,7 +644,7 @@ static void av2_build_intra_predictors_high_default_OLD(
     /* ------------------------------------------------------------------
      * DC_PRED always needs left, above, and above-left neighbours.
      * need_left = 1,  need_above = 1,  need_above_left = 1.
-     * multi_line_mrl = 0  â†’  no early-exit check needed.
+     * multi_line_mrl = 0  Ã¢â€ â€™  no early-exit check needed.
      * ------------------------------------------------------------------ */
 
     /* --- NEED_LEFT --- */
@@ -765,8 +765,8 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   if (ss_x || ss_y) {
     bsize = mbmi->chroma_ref_info.bsize_base;
   }
-  const int mi_wide = av2_mi_size_wide[bsize];
-  const int mi_high = av2_mi_size_high[bsize];
+  const int mi_wide = mi_size_wide[bsize];
+  const int mi_high = mi_size_high[bsize];
 
   // Distance between the right edge of this prediction block to
   // the tile right edge
