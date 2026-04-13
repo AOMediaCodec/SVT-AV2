@@ -435,8 +435,8 @@ static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const B
     uint8_t              hbd_md      = ctx->hbd_md == EB_DUAL_BIT_MD ? EB_8_BIT_MD : ctx->hbd_md;
     uint32_t             full_lambda = hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
     EbPictureBufferDesc* src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    const int            bw          = block_size_wide[bsize];
-    const int            bh          = block_size_high[bsize];
+    const int            bw          = SV1_block_size_wide[bsize];
+    const int            bh          = SV1_block_size_high[bsize];
     const int            N           = bw * bh;
     assert(N >= 64);
     int       rate;
@@ -500,8 +500,8 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
     //const MACROBLOCKD *const xd = &x->e_mbd;
 
     uint32_t  full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
-    const int bw          = block_size_wide[bsize];
-    const int bh          = block_size_high[bsize];
+    const int bw          = SV1_block_size_wide[bsize];
+    const int bh          = SV1_block_size_high[bsize];
     const int N           = bw * bh;
     assert(N >= 64);
     int     rate;
@@ -547,8 +547,8 @@ static void pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx
                                 const uint8_t* const p1, const int16_t* const residual1, const int16_t* const diff10) {
     uint8_t           hbd_md      = ctx->hbd_md == EB_DUAL_BIT_MD ? EB_8_BIT_MD : ctx->hbd_md;
     uint32_t          full_lambda = hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
-    const int         bw          = block_size_wide[bsize];
-    const int         bh          = block_size_high[bsize];
+    const int         bw          = SV1_block_size_wide[bsize];
+    const int         bh          = SV1_block_size_high[bsize];
     const int         N           = 1 << eb_num_pels_log2_lookup[bsize];
     int               rate;
     int64_t           dist;
@@ -730,7 +730,7 @@ static INLINE void foreach_overlappable_nb_above(uint8_t is16bit, const Av1Commo
     uint8_t      mi_step;
     for (int above_mi_col = mi_col; above_mi_col < end_col && nb_count < nb_max; above_mi_col += mi_step) {
         MbModeInfo** above_mi = prev_row_mi + above_mi_col;
-        mi_step               = AOMMIN(mi_size_wide[above_mi[0]->bsize], mi_size_wide[SV1_BLOCK_64X64]);
+        mi_step               = AOMMIN(SV1_mi_size_wide[above_mi[0]->bsize], SV1_mi_size_wide[SV1_BLOCK_64X64]);
         // If we're considering a block with width 4, it should be treated as
         // half of a pair of blocks with chroma information in the second. Move
         // above_mi_col back to the start of the pair if needed, set above_mbmi
@@ -763,7 +763,7 @@ static INLINE void foreach_overlappable_nb_left(uint8_t is16bit, const Av1Common
     uint8_t      mi_step;
     for (int left_mi_row = mi_row; left_mi_row < end_row && nb_count < nb_max; left_mi_row += mi_step) {
         MbModeInfo** left_mi = prev_col_mi + left_mi_row * xd->mi_stride;
-        mi_step              = AOMMIN(mi_size_high[left_mi[0]->bsize], mi_size_high[SV1_BLOCK_64X64]);
+        mi_step              = AOMMIN(SV1_mi_size_high[left_mi[0]->bsize], SV1_mi_size_high[SV1_BLOCK_64X64]);
         if (mi_step == 1) {
             left_mi_row &= ~1;
             left_mi = prev_col_mi + (left_mi_row + 1) * xd->mi_stride;
@@ -1168,7 +1168,7 @@ static INLINE void build_prediction_by_above_pred(uint8_t is16bit, MacroBlockD* 
 
         int bw = (above_mi_width * MI_SIZE) >> subsampling_x;
         int bh = clamp(
-            block_size_high[bsize] >> (subsampling_y + 1), 4, block_size_high[SV1_BLOCK_64X64] >> (subsampling_y + 1));
+            SV1_block_size_high[bsize] >> (subsampling_y + 1), 4, SV1_block_size_high[SV1_BLOCK_64X64] >> (subsampling_y + 1));
 
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
             continue;
@@ -1270,7 +1270,7 @@ static INLINE void build_prediction_by_left_pred(uint8_t is16bit, MacroBlockD* x
         int subsampling_y = j > 0 ? ctxt->ss_y : 0;
 
         int bw = clamp(
-            block_size_wide[bsize] >> (subsampling_x + 1), 4, block_size_wide[SV1_BLOCK_64X64] >> (subsampling_x + 1));
+            SV1_block_size_wide[bsize] >> (subsampling_x + 1), 4, SV1_block_size_wide[SV1_BLOCK_64X64] >> (subsampling_x + 1));
         int bh = (left_mi_height << MI_SIZE_LOG2) >> subsampling_y;
 
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
@@ -1376,7 +1376,7 @@ static void build_prediction_by_above_preds(uint32_t component_mask, BlockSize b
                                   pcs->ppcs->av1_cm,
                                   xd,
                                   mi_col,
-                                  max_neighbor_obmc[mi_size_wide_log2[bsize]],
+                                  max_neighbor_obmc[SV1_mi_size_wide_log2[bsize]],
                                   build_prediction_by_above_pred,
                                   &ctxt);
 
@@ -1421,7 +1421,7 @@ static void build_prediction_by_left_preds(uint32_t component_mask, BlockSize bs
                                  pcs->ppcs->av1_cm,
                                  xd,
                                  mi_row,
-                                 max_neighbor_obmc[mi_size_high_log2[bsize]],
+                                 max_neighbor_obmc[SV1_mi_size_high_log2[bsize]],
                                  build_prediction_by_left_pred,
                                  &ctxt);
 
@@ -1448,7 +1448,7 @@ static INLINE void build_obmc_inter_pred_above(uint8_t is16bit, MacroBlockD* xd,
     struct obmc_inter_pred_ctxt* ctxt  = (struct obmc_inter_pred_ctxt*)fun_ctxt;
     const BlockSize              bsize = xd->bsize;
 
-    const int overlap     = AOMMIN(block_size_high[bsize], block_size_high[SV1_BLOCK_64X64]) >> 1;
+    const int overlap     = AOMMIN(SV1_block_size_high[bsize], SV1_block_size_high[SV1_BLOCK_64X64]) >> 1;
     int       start_plane = (ctxt->component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
     int       end_plane   = (ctxt->component_mask & PICTURE_BUFFER_DESC_CHROMA_MASK) ? 3 : 1;
     for (int plane = start_plane; plane < end_plane; ++plane) {
@@ -1489,7 +1489,7 @@ static INLINE void build_obmc_inter_pred_left(uint8_t is16bit, MacroBlockD* xd, 
     (void)left_mi;
     struct obmc_inter_pred_ctxt* ctxt        = (struct obmc_inter_pred_ctxt*)fun_ctxt;
     const BlockSize              bsize       = xd->bsize;
-    const int                    overlap     = AOMMIN(block_size_wide[bsize], block_size_wide[SV1_BLOCK_64X64]) >> 1;
+    const int                    overlap     = AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_wide[SV1_BLOCK_64X64]) >> 1;
     int                          start_plane = (ctxt->component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
     int                          end_plane   = (ctxt->component_mask & PICTURE_BUFFER_DESC_CHROMA_MASK) ? 3 : 1;
     for (int plane = start_plane; plane < end_plane; ++plane) {
@@ -1554,7 +1554,7 @@ static void av1_build_obmc_inter_prediction(uint8_t* final_dst_ptr_y, uint16_t f
                                   pcs->ppcs->av1_cm,
                                   xd,
                                   mi_col,
-                                  max_neighbor_obmc[mi_size_wide_log2[bsize]],
+                                  max_neighbor_obmc[SV1_mi_size_wide_log2[bsize]],
                                   build_obmc_inter_pred_above,
                                   &ctxt_above);
 
@@ -1576,7 +1576,7 @@ static void av1_build_obmc_inter_prediction(uint8_t* final_dst_ptr_y, uint16_t f
                                  pcs->ppcs->av1_cm,
                                  xd,
                                  mi_row,
-                                 max_neighbor_obmc[mi_size_high_log2[bsize]],
+                                 max_neighbor_obmc[SV1_mi_size_high_log2[bsize]],
                                  build_obmc_inter_pred_left,
                                  &ctxt_left);
 }
@@ -1756,8 +1756,8 @@ static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_
 void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx, const Av1Common* cm,
                                const MacroBlockD* xd, int mi_row, int mi_col, const uint8_t* above, int above_stride,
                                const uint8_t* left, int left_stride) {
-    if (block_size_wide[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine ||
-        block_size_high[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine) {
+    if (SV1_block_size_wide[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine ||
+        SV1_block_size_high[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine) {
         return;
     }
     uint8_t         is16bit  = 0;
@@ -1776,14 +1776,14 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // handle above row
     if (xd->up_available) {
-        const int overlap = AOMMIN(block_size_high[bsize], block_size_high[SV1_BLOCK_64X64]) >> 1;
+        const int overlap = AOMMIN(SV1_block_size_high[bsize], SV1_block_size_high[SV1_BLOCK_64X64]) >> 1;
         struct calc_target_weighted_pred_ctxt ctxt = {mask_buf, wsrc_buf, above, above_stride, overlap};
 
         foreach_overlappable_nb_above(is16bit,
                                       cm,
                                       (MacroBlockD*)xd,
                                       mi_col,
-                                      max_neighbor_obmc[mi_size_wide_log2[bsize]],
+                                      max_neighbor_obmc[SV1_mi_size_wide_log2[bsize]],
                                       svt_av2_calc_target_weighted_pred_above,
                                       &ctxt);
     }
@@ -1795,14 +1795,14 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // handle left column
     if (xd->left_available) {
-        const int overlap = AOMMIN(block_size_wide[bsize], block_size_wide[SV1_BLOCK_64X64]) >> 1;
+        const int overlap = AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_wide[SV1_BLOCK_64X64]) >> 1;
         struct calc_target_weighted_pred_ctxt ctxt = {mask_buf, wsrc_buf, left, left_stride, overlap};
 
         foreach_overlappable_nb_left(is16bit,
                                      cm,
                                      (MacroBlockD*)xd,
                                      mi_row,
-                                     max_neighbor_obmc[mi_size_high_log2[bsize]],
+                                     max_neighbor_obmc[SV1_mi_size_high_log2[bsize]],
                                      svt_av2_calc_target_weighted_pred_left,
                                      &ctxt);
     }
@@ -2237,8 +2237,8 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
     int32_t   dst_stride, intra_stride;
     uint32_t  sb_size_luma   = pcs->scs->sb_size;
     uint32_t  sb_size_chroma = pcs->scs->sb_size >> 1;
-    const int bwidth         = block_size_wide[bsize];
-    const int bheight        = block_size_high[bsize];
+    const int bwidth         = SV1_block_size_wide[bsize];
+    const int bheight        = SV1_block_size_high[bsize];
 
     EbPictureBufferDesc intra_pred_desc;
     intra_pred_desc.border   = 0;
@@ -2253,8 +2253,8 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
         const int       ssx         = plane ? 1 : 0;
         const int       ssy         = plane ? 1 : 0;
         const BlockSize plane_bsize = get_plane_block_size(bsize, ssx, ssy);
-        const int       bwidth_uv   = block_size_wide[plane_bsize];
-        const int       bheight_uv  = block_size_high[plane_bsize];
+        const int       bwidth_uv   = SV1_block_size_wide[plane_bsize];
+        const int       bheight_uv  = SV1_block_size_high[plane_bsize];
         //av1_build_interintra_predictors_sbp
         uint8_t topNeighArray[(64 * 2 + 1) << 1];
         uint8_t leftNeighArray[(64 * 2 + 1) << 1];
@@ -2931,8 +2931,8 @@ static void av1_inter_prediction_obmc(PictureControlSet* pcs, BlkStruct* blk_ptr
                                       uint16_t dst_origin_y, uint32_t component_mask, uint8_t bit_depth,
                                       uint8_t is_16bit_pipeline) {
     uint8_t   is16bit = bit_depth > EB_EIGHT_BIT || is_16bit_pipeline;
-    const int bwidth  = block_size_wide[bsize];
-    const int bheight = block_size_high[bsize];
+    const int bwidth  = SV1_block_size_wide[bsize];
+    const int bheight = SV1_block_size_high[bsize];
 
     // cppcheck-suppress unassignedVariable
     DECLARE_ALIGNED(16, uint8_t, obmc_buff_0[2 * MAX_PLANES * MAX_SB_SQUARE]);
@@ -3047,7 +3047,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
         mbmi->block_mi.mv[1].as_int = block_mi->mv[0].as_int;
     }
 
-    const uint8_t sub8x8_inter = (block_size_wide[bsize] < 8 && ss_x) || (block_size_high[bsize] < 8 && ss_y);
+    const uint8_t sub8x8_inter = (SV1_block_size_wide[bsize] < 8 && ss_x) || (SV1_block_size_high[bsize] < 8 && ss_y);
 
     if (!sub8x8_inter || block_mi->use_intrabc) {
         return 0;
@@ -3057,8 +3057,8 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
     // worth of pixels. Thus (mi_x, mi_y) may not be the correct coordinates for
     // the top-left corner of the prediction source - the correct top-left corner
     // is at (pre_x, pre_y).
-    const int32_t row_start = (block_size_high[bsize] == 4) && ss_y ? -1 : 0;
-    const int32_t col_start = (block_size_wide[bsize] == 4) && ss_x ? -1 : 0;
+    const int32_t row_start = (SV1_block_size_high[bsize] == 4) && ss_y ? -1 : 0;
+    const int32_t col_start = (SV1_block_size_wide[bsize] == 4) && ss_x ? -1 : 0;
 
     for (int32_t row = row_start; row <= 0; ++row) {
         for (int32_t col = col_start; col <= 0; ++col) {
@@ -3071,12 +3071,12 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
 
     assert(sub8x8_inter);
     // block size
-    const int32_t   b4_w        = block_size_wide[bsize] >> ss_x;
-    const int32_t   b4_h        = block_size_high[bsize] >> ss_y;
+    const int32_t   b4_w        = SV1_block_size_wide[bsize] >> ss_x;
+    const int32_t   b4_h        = SV1_block_size_high[bsize] >> ss_y;
     const BlockSize plane_bsize = svt_aom_scale_chroma_bsize(bsize, ss_x, ss_y);
     assert(plane_bsize < SV1_BLOCK_SIZES_ALL);
-    const int32_t b8_w = block_size_wide[plane_bsize] >> ss_x;
-    const int32_t b8_h = block_size_high[plane_bsize] >> ss_y;
+    const int32_t b8_w = SV1_block_size_wide[plane_bsize] >> ss_x;
+    const int32_t b8_h = SV1_block_size_high[plane_bsize] >> ss_y;
 
     ScaleFactors scale_factors[REF_FRAMES];
     if (!block_mi->use_intrabc && !pcs->ppcs->is_not_scaled) {
@@ -3234,8 +3234,8 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
     int32_t fwd_offset = 0, bck_offset = 0, use_dist_wtd_comp_avg = 0;
 #endif
 
-    const uint8_t bwidth      = block_size_wide[bsize];
-    const uint8_t bheight     = block_size_high[bsize];
+    const uint8_t bwidth      = SV1_block_size_wide[bsize];
+    const uint8_t bheight     = SV1_block_size_high[bsize];
     ScaleFactors  sf_identity = scs->sf_identity;
 
     ScaleFactors ref0_scale_factors;
@@ -3352,8 +3352,8 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
         const uint8_t   ss_x               = 1; // pd->subsampling_x;
         const uint8_t   ss_y               = 1; //pd->subsampling_y;
         const BlockSize bsize_uv           = get_plane_block_size(bsize, ss_x, ss_y);
-        const int       bwidth_uv          = block_size_wide[bsize_uv];
-        const int       bheight_uv         = block_size_high[bsize_uv];
+        const int       bwidth_uv          = SV1_block_size_wide[bsize_uv];
+        const int       bheight_uv         = SV1_block_size_high[bsize_uv];
         const int16_t   pu_origin_y_chroma = ROUND_UV(ref_origin_y) / 2;
         const int16_t   pu_origin_x_chroma = ROUND_UV(ref_origin_x) / 2;
         uint8_t         sub8x8_inter       = 0;

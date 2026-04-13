@@ -889,8 +889,8 @@ int svt_av2_find_best_obmc_sub_pixel_tree_up(ModeDecisionContext* ctx, IntraBcCo
     const Mv*                      search_step = search_step_table;
     int                            best_idx    = -1;
     unsigned int                   cost_array[5];
-    const int                      w  = block_size_wide[ctx->blk_geom->bsize];
-    const int                      h  = block_size_high[ctx->blk_geom->bsize];
+    const int                      w  = SV1_block_size_wide[ctx->blk_geom->bsize];
+    const int                      h  = SV1_block_size_high[ctx->blk_geom->bsize];
     const uint8_t                  lp = ctx->approx_inter_rate;
     int                            minc, maxc, minr, maxr;
 
@@ -1040,8 +1040,8 @@ int svt_av2_find_best_obmc_sub_pixel_tree_up(ModeDecisionContext* ctx, IntraBcCo
 void svt_av2_intrabc_hash_search(PictureControlSet* pcs, IntraBcContext* x, BlockSize bsize, int x_pos, int y_pos,
                                  const Mv* ref_mv, int intra, const AomVarianceFnPtr* fn_ptr, int* best_hash_cost,
                                  Mv* best_hash_mv) {
-    const int block_width  = block_size_wide[bsize];
-    const int block_height = block_size_high[bsize];
+    const int block_width  = SV1_block_size_wide[bsize];
+    const int block_height = SV1_block_size_high[bsize];
 
     if (block_width != block_height || block_width > pcs->ppcs->intrabc_ctrls.max_block_size_hash) {
         return;
@@ -1118,7 +1118,7 @@ int svt_av2_full_pixel_search(PictureControlSet* pcs, IntraBcContext* x, BlockSi
     int exhaustive_mesh_thresh = (int)pcs->ppcs->intrabc_ctrls.exhaustive_mesh_thresh;
 
     // Scale threshold by block size
-    exhaustive_mesh_thresh >>= 10 - (mi_size_wide_log2[bsize] + mi_size_high_log2[bsize]);
+    exhaustive_mesh_thresh >>= 10 - (SV1_mi_size_wide_log2[bsize] + SV1_mi_size_high_log2[bsize]);
 
     if (var > exhaustive_mesh_thresh) {
         run_mesh_search = 1;

@@ -111,10 +111,10 @@ static INLINE void setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, i
                                     /*const struct scale_factors *scale,*/
                                     int32_t subsampling_x, int32_t subsampling_y, int32_t is_16bit) {
     // Offset the buffer pointer
-    if (subsampling_y && (mi_row & 0x01) && (mi_size_high[bsize] == 1)) {
+    if (subsampling_y && (mi_row & 0x01) && (SV1_mi_size_high[bsize] == 1)) {
         mi_row -= 1;
     }
-    if (subsampling_x && (mi_col & 0x01) && (mi_size_wide[bsize] == 1)) {
+    if (subsampling_x && (mi_col & 0x01) && (SV1_mi_size_wide[bsize] == 1)) {
         mi_col -= 1;
     }
 
@@ -302,8 +302,8 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
                 const BlockSize bsize = get_plane_block_size(
                     mbmi->bsize, plane_ptr->subsampling_x, plane_ptr->subsampling_y);
                 assert(bsize < SV1_BLOCK_SIZES_ALL);
-                const int32_t prediction_masks = (edge_dir == VERT_EDGE) ? block_size_wide[bsize] - 1
-                                                                         : block_size_high[bsize] - 1;
+                const int32_t prediction_masks = (edge_dir == VERT_EDGE) ? SV1_block_size_wide[bsize] - 1
+                                                                         : SV1_block_size_high[bsize] - 1;
                 const int32_t pu_edge          = !(coord & prediction_masks);
                 // if the current and the previous blocks are skipped,
                 // deblock the edge if the edge belongs to a PU's edge only.

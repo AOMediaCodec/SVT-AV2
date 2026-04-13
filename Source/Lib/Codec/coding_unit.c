@@ -28,10 +28,10 @@ static void setup_ptree(PARTITION_TREE* pc_tree, int index, BlockSize bsize, con
     pc_tree->index = index;
 
     // If applicable, add split depths
-    const int sq_size = block_size_wide[bsize];
+    const int sq_size = SV1_block_size_wide[bsize];
     if (sq_size > min_sq_size) {
         const BlockSize subsize             = get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
-        const int       sq_subsize          = block_size_wide[subsize];
+        const int       sq_subsize          = SV1_block_size_wide[subsize];
         int             blocks_per_subdepth = (sq_subsize / min_sq_size) * (sq_subsize / min_sq_size);
         int             blocks_to_skip      = 0;
 

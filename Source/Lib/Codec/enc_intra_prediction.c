@@ -444,8 +444,8 @@ void svt_av2_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
     const int       ss_x        = plane ? 1 : 0;
     const int       ss_y        = plane ? 1 : 0;
     const BlockSize plane_bsize = get_plane_block_size(bsize, ss_x, ss_y);
-    const int       wpx         = block_size_wide[plane_bsize];
-    const int       hpx         = block_size_high[plane_bsize];
+    const int       wpx         = SV1_block_size_wide[plane_bsize];
+    const int       hpx         = SV1_block_size_high[plane_bsize];
 
     const int is_16bit = (bit_depth == EB_EIGHT_BIT) ? 0 : 1;
 

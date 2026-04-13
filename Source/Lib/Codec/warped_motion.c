@@ -369,8 +369,8 @@ static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize b
     int32_t by[2]   = {0, 0};
     int     i;
 
-    const int bw   = block_size_wide[bsize];
-    const int bh   = block_size_high[bsize];
+    const int bw   = SV1_block_size_wide[bsize];
+    const int bh   = SV1_block_size_high[bsize];
     const int rsuy = (AOMMAX(bh, MI_SIZE) / 2 - 1);
     const int rsux = (AOMMAX(bw, MI_SIZE) / 2 - 1);
     const int suy  = rsuy * 8;
@@ -933,8 +933,8 @@ int svt_get_shear_params(WarpedMotionParams* wm) {
 
 // Select samples according to the motion vector difference.
 uint8_t svt_aom_select_samples(Mv mv, int* pts, int* pts_inref, int len, BlockSize bsize) {
-    const int bw     = block_size_wide[bsize];
-    const int bh     = block_size_high[bsize];
+    const int bw     = SV1_block_size_wide[bsize];
+    const int bh     = SV1_block_size_high[bsize];
     const int thresh = clamp(AOMMAX(bw, bh), 16, 112);
     uint8_t   ret    = 0;
 

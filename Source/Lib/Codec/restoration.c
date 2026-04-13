@@ -1433,8 +1433,8 @@ int32_t svt_av2_loop_restoration_corners_in_sb(Av1Common* cm, SeqHeader* seq_hea
     // the tile
     const int32_t mi_rel_row0 = mi_row - mi_top;
     const int32_t mi_rel_col0 = mi_col - mi_left;
-    const int32_t mi_rel_row1 = mi_rel_row0 + mi_size_high[bsize];
-    const int32_t mi_rel_col1 = mi_rel_col0 + mi_size_wide[bsize];
+    const int32_t mi_rel_row1 = mi_rel_row0 + SV1_mi_size_high[bsize];
+    const int32_t mi_rel_col1 = mi_rel_col0 + SV1_mi_size_wide[bsize];
 
     const RestorationInfo* rsi  = &cm->child_pcs->rst_info[plane];
     const int32_t          size = rsi->restoration_unit_size;

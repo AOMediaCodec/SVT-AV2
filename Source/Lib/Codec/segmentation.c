@@ -103,8 +103,8 @@ static void roi_map_apply_segmentation_based_quantization(PictureControlSet* pcs
         int       b64_seg_rows[4]    = {sb_ptr->org_y, sb_ptr->org_y, sb_ptr->org_y + 64, sb_ptr->org_y + 64};
         int       blk_org_x          = sb_ptr->org_x + org_x;
         int       blk_org_y          = sb_ptr->org_y + org_y;
-        const int bwidth             = block_size_wide[bsize];
-        const int bheight            = block_size_high[bsize];
+        const int bwidth             = SV1_block_size_wide[bsize];
+        const int bheight            = SV1_block_size_high[bsize];
         for (int i = 0; i < 4; ++i) {
             if (blk_org_x < b64_seg_columns[i] + 64 && blk_org_x + bwidth > b64_seg_columns[i] &&
                 blk_org_y < b64_seg_rows[i] + 64 && blk_org_y + bheight > b64_seg_rows[i]) {

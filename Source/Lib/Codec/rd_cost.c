@@ -495,7 +495,7 @@ static INLINE int get_vartx_max_txsize(/*const MbModeInfo *xd,*/ BlockSize bsize
 }
 
 static INLINE int max_block_wide(const MacroBlockD* xd, BlockSize bsize, int plane) {
-    int max_blocks_wide = block_size_wide[bsize];
+    int max_blocks_wide = SV1_block_size_wide[bsize];
 
     if (xd->mb_to_right_edge < 0) {
         max_blocks_wide += gcc_right_shift(xd->mb_to_right_edge, 3 + !!plane);
@@ -506,7 +506,7 @@ static INLINE int max_block_wide(const MacroBlockD* xd, BlockSize bsize, int pla
 }
 
 static INLINE int max_block_high(const MacroBlockD* xd, BlockSize bsize, int plane) {
-    int max_blocks_high = block_size_high[bsize];
+    int max_blocks_high = SV1_block_size_high[bsize];
 
     if (xd->mb_to_bottom_edge < 0) {
         max_blocks_high += gcc_right_shift(xd->mb_to_bottom_edge, 3 + !!plane);
@@ -520,8 +520,8 @@ static INLINE void txfm_partition_update(TXFM_CONTEXT* above_ctx, TXFM_CONTEXT* 
                                          TxSize txb_size) {
     BlockSize bsize = txsize_to_bsize[txb_size];
     assert(bsize < SV1_BLOCK_SIZES_ALL);
-    int     bh  = mi_size_high[bsize];
-    int     bw  = mi_size_wide[bsize];
+    int     bh  = SV1_mi_size_high[bsize];
+    int     bw  = SV1_mi_size_wide[bsize];
     uint8_t txw = SV1_tx_size_wide[tx_size];
     uint8_t txh = SV1_tx_size_high[tx_size];
     int     i;
@@ -627,8 +627,8 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
             const TxSize max_tx_size = get_vartx_max_txsize(/*xd,*/ bsize, 0);
             const int    txbh        = eb_tx_size_high_unit[max_tx_size];
             const int    txbw        = eb_tx_size_wide_unit[max_tx_size];
-            const int    width       = block_size_wide[bsize] >> tx_size_wide_log2[0];
-            const int    height      = block_size_high[bsize] >> tx_size_high_log2[0];
+            const int    width       = SV1_block_size_wide[bsize] >> tx_size_wide_log2[0];
+            const int    height      = SV1_block_size_high[bsize] >> tx_size_high_log2[0];
             int          idx, idy;
             for (idy = 0; idy < height; idy += txbh) {
                 for (idx = 0; idx < width; idx += txbw) {

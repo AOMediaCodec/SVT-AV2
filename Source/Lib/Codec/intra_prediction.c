@@ -710,20 +710,20 @@ int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t 
         return 0;
     }
 
-    const int32_t bw_unit              = block_size_wide[bsize] >> tx_size_wide_log2[0];
+    const int32_t bw_unit              = SV1_block_size_wide[bsize] >> tx_size_wide_log2[0];
     const int32_t plane_bw_unit        = AOMMAX(bw_unit >> ss_x, 1);
     const int32_t top_right_count_unit = eb_tx_size_wide_unit[txsz];
 
     if (row_off > 0) { // Just need to check if enough pixels on the right.
-        if (block_size_wide[bsize] > block_size_wide[SV1_BLOCK_64X64]) {
+        if (SV1_block_size_wide[bsize] > SV1_block_size_wide[SV1_BLOCK_64X64]) {
             // Special case: For 128x128 blocks, the transform unit whose
             // top-right corner is at the center of the block does in fact have
             // pixels available at its top-right corner.
-            if (row_off == mi_size_high[SV1_BLOCK_64X64] >> ss_y &&
-                col_off + top_right_count_unit == mi_size_wide[SV1_BLOCK_64X64] >> ss_x) {
+            if (row_off == SV1_mi_size_high[SV1_BLOCK_64X64] >> ss_y &&
+                col_off + top_right_count_unit == SV1_mi_size_wide[SV1_BLOCK_64X64] >> ss_x) {
                 return 1;
             }
-            const int32_t plane_bw_unit_64 = mi_size_wide[SV1_BLOCK_64X64] >> ss_x;
+            const int32_t plane_bw_unit_64 = SV1_mi_size_wide[SV1_BLOCK_64X64] >> ss_x;
             const int32_t col_off_64       = col_off % plane_bw_unit_64;
             return col_off_64 + top_right_count_unit < plane_bw_unit_64;
         }
@@ -734,9 +734,9 @@ int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t 
             return 1;
         }
 
-        const int32_t bw_in_mi_log2 = mi_size_wide_log2[bsize];
-        const int32_t bh_in_mi_log2 = mi_size_high_log2[bsize];
-        const int32_t sb_mi_size    = mi_size_high[sb_size];
+        const int32_t bw_in_mi_log2 = SV1_mi_size_wide_log2[bsize];
+        const int32_t bh_in_mi_log2 = SV1_mi_size_high_log2[bsize];
+        const int32_t sb_mi_size    = SV1_mi_size_high[sb_size];
         const int32_t blk_row_in_sb = (mi_row & (sb_mi_size - 1)) >> bh_in_mi_log2;
         const int32_t blk_col_in_sb = (mi_col & (sb_mi_size - 1)) >> bw_in_mi_log2;
 
@@ -976,14 +976,14 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
     // Special case for 128x* blocks, when col_off is half the block width.
     // This is needed because 128x* superblocks are divided into 64x* blocks in
     // raster order
-    if (block_size_wide[bsize] > block_size_wide[SV1_BLOCK_64X64] && col_off > 0) {
-        const int32_t plane_bw_unit_64 = mi_size_wide[SV1_BLOCK_64X64] >> ss_x;
+    if (SV1_block_size_wide[bsize] > SV1_block_size_wide[SV1_BLOCK_64X64] && col_off > 0) {
+        const int32_t plane_bw_unit_64 = SV1_mi_size_wide[SV1_BLOCK_64X64] >> ss_x;
         const int32_t col_off_64       = col_off % plane_bw_unit_64;
         if (col_off_64 == 0) {
             // We are at the left edge of top-right or bottom-right 64x* block.
-            const int32_t plane_bh_unit_64 = mi_size_high[SV1_BLOCK_64X64] >> ss_y;
+            const int32_t plane_bh_unit_64 = SV1_mi_size_high[SV1_BLOCK_64X64] >> ss_y;
             const int32_t row_off_64       = row_off % plane_bh_unit_64;
-            const int32_t plane_bh_unit    = AOMMIN(mi_size_high[bsize] >> ss_y, plane_bh_unit_64);
+            const int32_t plane_bh_unit    = AOMMIN(SV1_mi_size_high[bsize] >> ss_y, plane_bh_unit_64);
             // Check if all bottom-left pixels are in the left 64x* block (which is
             // already coded).
             return row_off_64 + eb_tx_size_high_unit[txsz] < plane_bh_unit;
@@ -994,7 +994,7 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
         // Bottom-left pixels are in the bottom-left block, which is not available.
         return 0;
     } else {
-        const int32_t bh_unit                = block_size_high[bsize] >> tx_size_high_log2[0];
+        const int32_t bh_unit                = SV1_block_size_high[bsize] >> tx_size_high_log2[0];
         const int32_t plane_bh_unit          = AOMMAX(bh_unit >> ss_y, 1);
         const int32_t bottom_left_count_unit = eb_tx_size_high_unit[txsz];
 
@@ -1003,9 +1003,9 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
             return 1;
         }
 
-        const int32_t bw_in_mi_log2 = mi_size_wide_log2[bsize];
-        const int32_t bh_in_mi_log2 = mi_size_high_log2[bsize];
-        const int32_t sb_mi_size    = mi_size_high[sb_size];
+        const int32_t bw_in_mi_log2 = SV1_mi_size_wide_log2[bsize];
+        const int32_t bh_in_mi_log2 = SV1_mi_size_high_log2[bsize];
+        const int32_t sb_mi_size    = SV1_mi_size_high[sb_size];
         const int32_t blk_row_in_sb = (mi_row & (sb_mi_size - 1)) >> bh_in_mi_log2;
         const int32_t blk_col_in_sb = (mi_col & (sb_mi_size - 1)) >> bw_in_mi_log2;
 
