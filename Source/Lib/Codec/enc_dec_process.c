@@ -1366,8 +1366,8 @@ characteristics and settings.
 */
 static void set_blocks_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds, const int mi_row,
                                const int mi_col, Part shapes[9], uint8_t* tot_shapes) {
-    const int      sq_size  = block_size_wide[mds->bsize];
-    const int      hbs      = mi_size_wide[mds->bsize] >> 1;
+    const int      sq_size  = SV1_block_size_wide[mds->bsize];
+    const int      hbs      = SV1_mi_size_wide[mds->bsize] >> 1;
     const int      has_rows = mi_row + hbs < pcs->ppcs->av1_cm->mi_rows;
     const int      has_cols = mi_col + hbs < pcs->ppcs->av1_cm->mi_cols;
     const uint16_t min_nsq  = ctx->pd_pass == PD_PASS_1 && ctx->lpd1_ctrls.pd1_level != REGULAR_PD1 ? 8 : 4;
@@ -1414,7 +1414,7 @@ static void set_blocks_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx,
 static void init_md_scan(PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds, const int mi_row,
                          const int mi_col, const int min_sq_size, const int max_sq_size,
                          const bool use_predetermined_depths) {
-    const int sq_size = block_size_wide[mds->bsize];
+    const int sq_size = SV1_block_size_wide[mds->bsize];
     if (mi_col >= pcs->ppcs->av1_cm->mi_cols || mi_row >= pcs->ppcs->av1_cm->mi_rows) {
         mds->split_flag = false;
         mds->tot_shapes = 0;
@@ -1436,7 +1436,7 @@ static void init_md_scan(PictureControlSet* pcs, ModeDecisionContext* ctx, MdSca
     }
 
     if (mds->split_flag) {
-        const int mi_step = mi_size_wide[mds->bsize] / 2;
+        const int mi_step = SV1_mi_size_wide[mds->bsize] / 2;
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
             const int x_idx = (i & 1) * mi_step;
             const int y_idx = (i >> 1) * mi_step;
@@ -1489,13 +1489,13 @@ static void set_blocks_to_be_tested(SequenceControlSet* scs, PictureControlSet* 
 
 static void set_child_to_be_tested(PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds, int e_depth,
                                    const int mi_row, const int mi_col) {
-    const int sq_size = block_size_wide[mds->bsize];
+    const int sq_size = SV1_block_size_wide[mds->bsize];
     if (sq_size <= 4 || // 4x4 blocks have no children
         (sq_size == 8 && ctx->disallow_4x4) || (sq_size == 16 && ctx->disallow_8x8)) {
         return;
     }
     mds->split_flag   = true;
-    const int mi_step = mi_size_wide[mds->bsize] / 2;
+    const int mi_step = SV1_mi_size_wide[mds->bsize] / 2;
     for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
         const int x_idx           = (i & 1) * mi_step;
         const int y_idx           = (i >> 1) * mi_step;
@@ -1512,8 +1512,8 @@ static void set_child_to_be_tested(PictureControlSet* pcs, ModeDecisionContext* 
 
 static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree, int* s_depth,
                                   int* e_depth, int64_t* s_th_offset, int64_t* e_th_offset) {
-    const int bwidth  = block_size_wide[pc_tree->bsize];
-    const int bheight = block_size_high[pc_tree->bsize];
+    const int bwidth  = SV1_block_size_wide[pc_tree->bsize];
+    const int bheight = SV1_block_size_high[pc_tree->bsize];
     assert(bwidth == bheight);
     const int sq_size = bwidth;
 
@@ -1638,8 +1638,8 @@ static void is_parent_to_current_deviation_small(PictureControlSet* pcs, ModeDec
             ? MIN_SIGNED_VALUE
             : ctx->depth_refinement_ctrls.s2_parent_to_current_th + th_offset;
 
-        const int      bwidth      = block_size_wide[pc_tree->bsize];
-        const int      bheight     = block_size_high[pc_tree->bsize];
+        const int      bwidth      = SV1_block_size_wide[pc_tree->bsize];
+        const int      bheight     = SV1_block_size_high[pc_tree->bsize];
         const uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
 
         uint64_t max_cost = ctx->depth_refinement_ctrls.parent_max_cost_th_mult
@@ -1750,7 +1750,7 @@ static void is_child_to_current_deviation_small(PictureControlSet* pcs, ModeDeci
 
 static void set_start_end_depth(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
                                 const int max_pd0_size, const int min_pd0_size, int* s_depth_ret, int* e_depth_ret) {
-    const int sq_size = block_size_wide[pc_tree->bsize];
+    const int sq_size = SV1_block_size_wide[pc_tree->bsize];
 
     int s_depth = ctx->depth_refinement_ctrls.mode == PD0_DEPTH_PRED_PART_ONLY ? 0 : -2;
     int e_depth = ctx->depth_refinement_ctrls.mode == PD0_DEPTH_PRED_PART_ONLY ? 0 : 2;
@@ -1898,7 +1898,7 @@ static int refine_depth(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TRE
         mds->tot_shapes = 0;
         mds->is_child   = false;
 
-        const int mi_step = mi_size_wide[mds->bsize] / 2;
+        const int mi_step = SV1_mi_size_wide[mds->bsize] / 2;
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
             const int x_idx        = (i & 1) * mi_step;
             const int y_idx        = (i >> 1) * mi_step;
@@ -1907,7 +1907,7 @@ static int refine_depth(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TRE
             s_depth = MIN(s_depth, s_depth_temp);
         }
 
-        const int sq_size        = block_size_wide[mds->bsize];
+        const int sq_size        = SV1_block_size_wide[mds->bsize];
         uint8_t   is_blk_allowed = pcs->slice_type != I_SLICE ? 1 : (sq_size < 128) ? 1 : 0;
         if (s_depth && is_blk_allowed) {
             // Add current pred depth to be tested. tot_shapes = 1 signals to test this depth;
@@ -1929,7 +1929,7 @@ static void get_max_min_pd0_depths(PictureControlSet* pcs, ModeDecisionContext* 
     }
 
     if (pc_tree->partition != SV1_PARTITION_SPLIT) {
-        const int sq_size = block_size_wide[pc_tree->bsize];
+        const int sq_size = SV1_block_size_wide[pc_tree->bsize];
         if (sq_size > *max_pd0_size_out) {
             *max_pd0_size_out = sq_size;
         }
@@ -1937,7 +1937,7 @@ static void get_max_min_pd0_depths(PictureControlSet* pcs, ModeDecisionContext* 
             *min_pd0_size_out = sq_size;
         }
     } else {
-        const int mi_step = mi_size_wide[pc_tree->bsize] / 2;
+        const int mi_step = SV1_mi_size_wide[pc_tree->bsize] / 2;
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
             const int x_idx = (i & 1) * mi_step;
             const int y_idx = (i >> 1) * mi_step;

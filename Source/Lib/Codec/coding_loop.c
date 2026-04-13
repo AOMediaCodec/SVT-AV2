@@ -1906,9 +1906,9 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
 
     const BlockSize bsize = pc_tree->bsize;
     assert(bsize < SV1_BLOCK_SIZES_ALL);
-    const int           hbs          = mi_size_wide[bsize] >> 1;
+    const int           hbs          = SV1_mi_size_wide[bsize] >> 1;
     const PartitionType partition    = pc_tree->partition;
-    const int           quarter_step = mi_size_wide[bsize] >> 2;
+    const int           quarter_step = SV1_mi_size_wide[bsize] >> 2;
 
     ptree->partition   = partition;
     ptree->bsize       = bsize;

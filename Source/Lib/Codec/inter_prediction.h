@@ -256,7 +256,7 @@ static INLINE void get_mv_projection(Mv* output, Mv ref, int num, int den) {
 }
 
 static INLINE int check_sb_border(const int mi_row, const int mi_col, const int row_offset, const int col_offset) {
-    const int sb_mi_size = mi_size_wide[SV1_BLOCK_64X64];
+    const int sb_mi_size = SV1_mi_size_wide[SV1_BLOCK_64X64];
     const int row        = mi_row & (sb_mi_size - 1);
     const int col        = mi_col & (sb_mi_size - 1);
 
@@ -285,7 +285,7 @@ static INLINE int32_t is_mv_valid(const Mv* mv) {
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);
 
 static INLINE int32_t is_comp_ref_allowed(BlockSize bsize) {
-    return AOMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8;
+    return AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_high[bsize]) >= 8;
 }
 
 static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize) {
@@ -437,7 +437,7 @@ static INLINE PredictionMode compound_ref1_mode(PredictionMode mode) {
 }
 
 static INLINE bool is_motion_variation_allowed_bsize(const BlockSize bsize) {
-    return (block_size_wide[bsize] >= 8 && block_size_high[bsize] >= 8);
+    return (SV1_block_size_wide[bsize] >= 8 && SV1_block_size_high[bsize] >= 8);
 }
 
 static INLINE int is_global_mv_block(const PredictionMode mode, const BlockSize bsize, TransformationType type) {

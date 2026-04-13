@@ -131,8 +131,8 @@ static void mode_decision_update_neighbor_arrays_light_pd0(ModeDecisionContext* 
     BlockSize  sub_bsize = partition_mi_offset(pc_tree->bsize, shape, 0 /*nsi*/, &mi_row, &mi_col);
     BlkStruct* blk_ptr   = pc_tree->block_data[shape][0];
 
-    const int bwidth  = block_size_wide[sub_bsize];
-    const int bheight = block_size_high[sub_bsize];
+    const int bwidth  = SV1_block_size_wide[sub_bsize];
+    const int bheight = SV1_block_size_high[sub_bsize];
     svt_aom_update_recon_neighbor_array(ctx->recon_neigh_y,
                                         blk_ptr->neigh_top_recon[0],
                                         blk_ptr->neigh_left_recon[0],
@@ -147,15 +147,15 @@ static void mode_decision_update_neighbor_arrays_light_pd0(ModeDecisionContext* 
 ***************************************************/
 static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                  const BlockSize bsize, const int mi_row, const int mi_col) {
-    const int       bwidth          = block_size_wide[bsize];
-    const int       bheight         = block_size_high[bsize];
+    const int       bwidth          = SV1_block_size_wide[bsize];
+    const int       bheight         = SV1_block_size_high[bsize];
     const int       org_x           = mi_col << MI_SIZE_LOG2;
     const int       org_y           = mi_row << MI_SIZE_LOG2;
     const int       blk_origin_x_uv = ROUND_UV(org_x) >> 1;
     const int       blk_origin_y_uv = ROUND_UV(org_y) >> 1;
     const BlockSize bsize_uv        = get_plane_block_size(bsize, 1, 1);
-    const int       bwidth_uv       = block_size_wide[bsize_uv];
-    const int       bheight_uv      = block_size_high[bsize_uv];
+    const int       bwidth_uv       = SV1_block_size_wide[bsize_uv];
+    const int       bheight_uv      = SV1_block_size_high[bsize_uv];
     const bool      has_chroma      = is_chroma_reference(mi_row, mi_col, bsize, 1, 1);
 
     const int is_inter = is_inter_block(&ctx->blk_ptr->block_mi);
@@ -417,15 +417,15 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                                    const BlockSize bsize, const int mi_row, const int mi_col) {
     const uint16_t tile_idx = ctx->tile_index;
 
-    const int       bwidth       = block_size_wide[bsize];
-    const int       bheight      = block_size_high[bsize];
+    const int       bwidth       = SV1_block_size_wide[bsize];
+    const int       bheight      = SV1_block_size_high[bsize];
     const int       blk_org_x    = mi_col << MI_SIZE_LOG2;
     const int       blk_org_y    = mi_row << MI_SIZE_LOG2;
     const int       blk_org_x_uv = ROUND_UV(blk_org_x) >> 1;
     const int       blk_org_y_uv = ROUND_UV(blk_org_y) >> 1;
     const BlockSize bsize_uv     = get_plane_block_size(bsize, 1, 1);
-    const int       bwidth_uv    = block_size_wide[bsize_uv];
-    const int       bheight_uv   = block_size_high[bsize_uv];
+    const int       bwidth_uv    = SV1_block_size_wide[bsize_uv];
+    const int       bheight_uv   = SV1_block_size_high[bsize_uv];
     const bool      has_chroma   = is_chroma_reference(mi_row, mi_col, bsize, 1, 1);
 
     svt_aom_copy_neigh_arr(pcs->mdleaf_partition_na[src_idx][tile_idx],
@@ -1171,8 +1171,8 @@ uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext
     const int txbw  = SV1_tx_size_wide[tx_size];
     const int txbh  = SV1_tx_size_high[tx_size];
 
-    const int max_blocks_wide = block_size_wide[bsize] >> MI_SIZE_LOG2;
-    const int max_blocks_high = block_size_high[bsize] >> MI_SIZE_LOG2;
+    const int max_blocks_wide = SV1_block_size_wide[bsize] >> MI_SIZE_LOG2;
+    const int max_blocks_high = SV1_block_size_high[bsize] >> MI_SIZE_LOG2;
 
     int row, col;
 
@@ -2511,8 +2511,8 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     MvLimits mv_limits;
     int      mi_row    = xd->mi_row;
     int      mi_col    = xd->mi_col;
-    int      mi_width  = mi_size_wide[ctx->blk_geom->bsize];
-    int      mi_height = mi_size_high[ctx->blk_geom->bsize];
+    int      mi_width  = SV1_mi_size_wide[ctx->blk_geom->bsize];
+    int      mi_height = SV1_mi_size_high[ctx->blk_geom->bsize];
     mv_limits.row_min  = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
     mv_limits.col_min  = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     mv_limits.row_max  = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
@@ -2529,8 +2529,8 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     // Subpel variance params
     ms_params->var_params.vfp                = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
     ms_params->var_params.subpel_search_type = md_subpel_ctrls.subpel_search_type;
-    ms_params->var_params.w                  = block_size_wide[ctx->blk_geom->bsize];
-    ms_params->var_params.h                  = block_size_high[ctx->blk_geom->bsize];
+    ms_params->var_params.w                  = SV1_block_size_wide[ctx->blk_geom->bsize];
+    ms_params->var_params.h                  = SV1_block_size_high[ctx->blk_geom->bsize];
 
     // Ref and src buffers
     MSBuffers* ms_buffers = &ms_params->var_params.ms_buffers;
@@ -9899,7 +9899,7 @@ static bool test_split_partition_lpd0(SequenceControlSet* scs, PictureControlSet
     int64_t split_cost = RDCOST(full_lambda, above_split_rate, 0);
 
     bool      last_quad_valid = true;
-    const int mi_step         = mi_size_wide[pc_tree->bsize] / 2;
+    const int mi_step         = SV1_mi_size_wide[pc_tree->bsize] / 2;
     for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
         const int x_idx = (i & 1) * mi_step;
         const int y_idx = (i >> 1) * mi_step;
@@ -9991,7 +9991,7 @@ bool svt_aom_pick_partition_lpd0(SequenceControlSet* scs, PictureControlSet* pcs
         const Part shape    = mds->shapes[0];
         const int  mi_rows  = pcs->ppcs->av1_cm->mi_rows;
         const int  mi_cols  = pcs->ppcs->av1_cm->mi_cols;
-        const int  hbs      = mi_size_wide[mds->bsize] >> 1;
+        const int  hbs      = SV1_mi_size_wide[mds->bsize] >> 1;
         const bool has_rows = mi_row + hbs < mi_rows;
         const bool has_cols = mi_col + hbs < mi_cols;
         if ((!has_rows && !has_cols) || (!has_cols && shape != PART_V) || (!has_rows && shape != PART_H)) {
@@ -10032,7 +10032,7 @@ static void test_split_partition_lpd1(SequenceControlSet* scs, PictureControlSet
                                       MdScan* mds, PC_TREE* pc_tree, int mi_row, int mi_col) {
     const int mi_rows = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols = pcs->ppcs->av1_cm->mi_cols;
-    const int mi_step = mi_size_wide[pc_tree->bsize] / 2;
+    const int mi_step = SV1_mi_size_wide[pc_tree->bsize] / 2;
     for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
         const int x_idx = (i & 1) * mi_step;
         const int y_idx = (i >> 1) * mi_step;
@@ -10074,7 +10074,7 @@ void svt_aom_pick_partition_lpd1(SequenceControlSet* scs, PictureControlSet* pcs
         const Part shape    = mds->shapes[0];
         const int  mi_rows  = pcs->ppcs->av1_cm->mi_rows;
         const int  mi_cols  = pcs->ppcs->av1_cm->mi_cols;
-        const int  hbs      = mi_size_wide[mds->bsize] >> 1;
+        const int  hbs      = SV1_mi_size_wide[mds->bsize] >> 1;
         const bool has_rows = mi_row + hbs < mi_rows;
         const bool has_cols = mi_col + hbs < mi_cols;
         if ((!has_rows && !has_cols) || (!has_cols && shape != PART_V) || (!has_rows && shape != PART_H)) {
@@ -10266,7 +10266,7 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
     int64_t split_cost = RDCOST(full_lambda, above_split_rate, 0);
 
     bool      last_quad_valid = true;
-    const int mi_step         = mi_size_wide[pc_tree->bsize] / 2;
+    const int mi_step         = SV1_mi_size_wide[pc_tree->bsize] / 2;
     for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
         const int x_idx = (i & 1) * mi_step;
         const int y_idx = (i >> 1) * mi_step;
@@ -10348,8 +10348,8 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
 
     const int mi_rows      = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols      = pcs->ppcs->av1_cm->mi_cols;
-    const int hbs          = mi_size_wide[mds->bsize] >> 1;
-    const int quarter_step = mi_size_wide[mds->bsize] >> 2;
+    const int hbs          = SV1_mi_size_wide[mds->bsize] >> 1;
+    const int quarter_step = SV1_mi_size_wide[mds->bsize] >> 2;
 
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec &&

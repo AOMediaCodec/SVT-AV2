@@ -47,8 +47,8 @@ extern const int32_t tx_size_wide_log2[SV1_TX_SIZES_ALL];
 // Transform block height in log2
 extern const int32_t tx_size_high_log2[SV1_TX_SIZES_ALL];
 
-extern const uint8_t mi_size_wide_log2[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t mi_size_high_log2[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t SV1_mi_size_high_log2[SV1_BLOCK_SIZES_ALL];
 extern const TxSize  blocksize_to_txsize[SV1_BLOCK_SIZES_ALL];
 
 extern const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2];
@@ -162,10 +162,10 @@ extern const PartitionType from_shape_to_part[SV1_EXT_PARTITION_TYPES];
 extern const Part          from_part_to_shape[PART_S + 1];
 
 // Width/height lookup tables in units of various block sizes
-extern const uint8_t block_size_wide[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t block_size_high[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t mi_size_wide[SV1_BLOCK_SIZES_ALL];
-extern const uint8_t mi_size_high[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t SV1_block_size_wide[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t SV1_block_size_high[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t SV1_mi_size_wide[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t SV1_mi_size_high[SV1_BLOCK_SIZES_ALL];
 
 // 4X4, 8X8, 16X16, 32X32, 64X64, 128X128
 #define SQR_BLOCK_SIZES 6
@@ -233,8 +233,8 @@ extern const uint32_t ns_blk_offset_128_md[PART_S];
  * the origin of the nsi block.
  */
 static INLINE BlockSize partition_mi_offset(const BlockSize bsize, const Part shape, const unsigned int nsi, int* mi_row, int* mi_col) {
-    const int hbs = mi_size_wide[bsize] >> 1;
-    const int quarter_step = mi_size_wide[bsize] >> 2;
+    const int hbs = SV1_mi_size_wide[bsize] >> 1;
+    const int quarter_step = SV1_mi_size_wide[bsize] >> 2;
     PartitionType sub_bsize_part = SV1_PARTITION_INVALID;
     switch (shape) {
     case PART_N:
@@ -309,8 +309,8 @@ static INLINE BlockSize partition_mi_offset(const BlockSize bsize, const Part sh
 }
 
 static INLINE bool is_chroma_reference(int mi_row, int mi_col, BlockSize bsize, int ss_x, int ss_y) {
-    const int bw = mi_size_wide[bsize];
-    const int bh = mi_size_high[bsize];
+    const int bw = SV1_mi_size_wide[bsize];
+    const int bh = SV1_mi_size_high[bsize];
     return ((mi_row & 0x01) || !(bh & 0x01) || !ss_y) &&
         ((mi_col & 0x01) || !(bw & 0x01) || !ss_x);
 }

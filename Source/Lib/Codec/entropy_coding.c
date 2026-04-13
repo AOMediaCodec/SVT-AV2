@@ -361,7 +361,7 @@ int svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const Block
         return 0;
     }
 
-    if (MIN(mi_size_wide[bsize], mi_size_high[bsize]) < 2) {
+    if (MIN(SV1_mi_size_wide[bsize], SV1_mi_size_high[bsize]) < 2) {
         return 0;
     }
     const uint8_t is_compound = is_inter_compound_mode(block_mi->mode);
@@ -649,8 +649,8 @@ static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec
     NeighborArrayUnit* cb_dc_sign_level_coeff_na   = pcs->cb_dc_sign_level_coeff_na[tile_idx];
     MbModeInfo*        mbmi                        = get_mbmi(pcs, blk_org_x, blk_org_y);
     uint8_t            skip_coeff                  = mbmi->block_mi.skip;
-    const int          bwidth                      = block_size_wide[bsize];
-    const int          bheight                     = block_size_high[bsize];
+    const int          bwidth                      = SV1_block_size_wide[bsize];
+    const int          bheight                     = SV1_block_size_high[bsize];
     const bool         has_uv                      = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
     PartitionContext   partition;
 
@@ -678,8 +678,8 @@ static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec
 
         if (has_uv) {
             const BlockSize bsize_uv   = get_plane_block_size(bsize, 1, 1);
-            const int       bwidth_uv  = block_size_wide[bsize_uv];
-            const int       bheight_uv = block_size_high[bsize_uv];
+            const int       bwidth_uv  = SV1_block_size_wide[bsize_uv];
+            const int       bheight_uv = SV1_block_size_high[bsize_uv];
             svt_aom_neighbor_array_unit_mode_write(cb_dc_sign_level_coeff_na,
                                                    &dc_sign_level_coeff,
                                                    ((blk_org_x >> 3) << 3) >> 1,
@@ -701,7 +701,7 @@ static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec
 }
 
 int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize) {
-    return allow_screen_content_tools && block_size_wide[bsize] <= 64 && block_size_high[bsize] <= 64 &&
+    return allow_screen_content_tools && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 &&
         bsize >= SV1_BLOCK_8X8;
 }
 
@@ -783,8 +783,8 @@ void set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, SV1_TileInfo* tile,
 static INLINE int svt_aom_get_segment_id(Av1Common* cm, const uint8_t* segment_ids, BlockSize bsize, int mi_row,
                                          int mi_col) {
     const int mi_offset = mi_row * cm->mi_cols + mi_col;
-    const int bw        = mi_size_wide[bsize];
-    const int bh        = mi_size_high[bsize];
+    const int bw        = SV1_mi_size_wide[bsize];
+    const int bh        = SV1_mi_size_high[bsize];
     const int xmis      = AOMMIN(cm->mi_cols - mi_col, bw);
     const int ymis      = AOMMIN(cm->mi_rows - mi_row, bh);
     int       x, y, segment_id = MAX_SEGMENTS;
@@ -876,8 +876,8 @@ void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, ui
     uint32_t   mi_col      = blk_org_x >> MI_SIZE_LOG2;
     uint32_t   mi_row      = blk_org_y >> MI_SIZE_LOG2;
     const int  mi_offset   = mi_row * cm->mi_cols + mi_col;
-    const int  bw          = mi_size_wide[bsize];
-    const int  bh          = mi_size_high[bsize];
+    const int  bw          = SV1_mi_size_wide[bsize];
+    const int  bh          = SV1_mi_size_high[bsize];
     const int  xmis        = AOMMIN((int)(cm->mi_cols - mi_col), bw);
     const int  ymis        = AOMMIN((int)(cm->mi_rows - mi_row), bh);
     int        x, y;
@@ -916,8 +916,8 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
     const uint32_t  blk_org_y = mi_row << MI_SIZE_LOG2;
     MbModeInfo*     mbmi      = get_mbmi(pcs, blk_org_x, blk_org_y);
     const BlockSize bsize     = mbmi->bsize;
-    const int       bwidth    = block_size_wide[bsize];
-    const int       bheight   = block_size_high[bsize];
+    const int       bwidth    = SV1_block_size_wide[bsize];
+    const int       bheight   = SV1_block_size_high[bsize];
     // Temporarily unused - commented out to avoid build warnings
     //bool               skip_coeff                  = mbmi->block_mi.skip;
     //const bool         has_uv                      = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
@@ -948,8 +948,8 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
     }
     blk_ptr->av1xd->tile_ctx = frame_context;
 
-    const int32_t bw = mi_size_wide[bsize];
-    const int32_t bh = mi_size_high[bsize];
+    const int32_t bw = SV1_mi_size_wide[bsize];
+    const int32_t bh = SV1_mi_size_high[bsize];
     set_mi_row_col(pcs,
                    blk_ptr->av1xd,
                    &blk_ptr->av1xd->tile,
@@ -994,8 +994,8 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
 
     const BlockSize bsize = ptree->bsize;
     assert(bsize < SV1_BLOCK_SIZES_ALL);
-    const int           hbs          = mi_size_wide[bsize] >> 1;
-    const int           quarter_step = mi_size_wide[bsize] >> 2;
+    const int           hbs          = SV1_mi_size_wide[bsize] >> 1;
+    const int           quarter_step = SV1_mi_size_wide[bsize] >> 2;
     const PartitionType partition    = ptree->partition;
     Av1Common*          cm           = pcs->ppcs->av1_cm;
 

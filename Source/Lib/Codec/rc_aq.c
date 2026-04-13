@@ -480,14 +480,14 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
     assert(ppcs->enhanced_unscaled_pic);
     // ALIGN_POWER_OF_TWO(pixels, 3) >> 2 ??
     int mi_cols_sr     = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2;
-    int sb_mi_width_sr = coded_to_superres_mi(mi_size_wide[scs->seq_header.sb_size], ppcs->superres_denom);
+    int sb_mi_width_sr = coded_to_superres_mi(SV1_mi_size_wide[scs->seq_header.sb_size], ppcs->superres_denom);
     int bsize_base     = ppcs->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
-    int num_mi_w       = mi_size_wide[bsize_base];
-    int num_mi_h       = mi_size_high[bsize_base];
+    int num_mi_w       = SV1_mi_size_wide[bsize_base];
+    int num_mi_h       = SV1_mi_size_high[bsize_base];
     int num_cols       = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     int num_rows       = (ppcs->av1_cm->mi_rows + num_mi_h - 1) / num_mi_h;
     int num_bcols      = (sb_mi_width_sr + num_mi_w - 1) / num_mi_w;
-    int num_brows      = (mi_size_high[scs->seq_header.sb_size] + num_mi_h - 1) / num_mi_h;
+    int num_brows      = (SV1_mi_size_high[scs->seq_header.sb_size] + num_mi_h - 1) / num_mi_h;
 
     int row, col;
 

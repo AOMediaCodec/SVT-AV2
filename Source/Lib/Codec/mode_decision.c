@@ -98,7 +98,7 @@ int svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, Predi
 }
 
 int svt_aom_filter_intra_allowed_bsize(BlockSize bs) {
-    return block_size_wide[bs] <= 32 && block_size_high[bs] <= 32;
+    return SV1_block_size_wide[bs] <= 32 && SV1_block_size_high[bs] <= 32;
 }
 
 int svt_aom_filter_intra_allowed(uint8_t enable_filter_intra, BlockSize bsize, uint8_t palette_size, uint32_t mode) {
@@ -115,8 +115,8 @@ Get the ME offset for a given block (the offset used to locate the PA MVs from t
 */
 uint32_t svt_aom_get_me_block_offset(const uint32_t org_x, const uint32_t org_y, const BlockSize bsize,
                                      const uint8_t enable_me_8x8, const uint8_t enable_me_16x16) {
-    const int      bwidth     = block_size_wide[bsize];
-    const int      bheight    = block_size_high[bsize];
+    const int      bwidth     = SV1_block_size_wide[bsize];
+    const int      bheight    = SV1_block_size_high[bsize];
     const uint32_t max_length = MAX(bwidth, bheight);
 
     uint32_t me_idx = 0;
@@ -218,8 +218,8 @@ MotionMode svt_aom_obmc_motion_mode_allowed(
     }
     // check if should cap the max block size for obmc
 
-    if (block_size_wide[bsize] > ctx->obmc_ctrls.max_blk_size ||
-        block_size_high[bsize] > ctx->obmc_ctrls.max_blk_size) {
+    if (SV1_block_size_wide[bsize] > ctx->obmc_ctrls.max_blk_size ||
+        SV1_block_size_high[bsize] > ctx->obmc_ctrls.max_blk_size) {
         return SV1_SIMPLE_TRANSLATION;
     }
     if (!ctx->obmc_ctrls.enabled) {
@@ -314,8 +314,8 @@ static int64_t pick_interintra_wedge(PictureControlSet* pcs, ModeDecisionContext
     assert(svt_aom_is_interintra_wedge_used(bsize));
     // assert(cpi->common.seq_params.enable_interintra_compound);
 
-    const int bw = block_size_wide[bsize];
-    const int bh = block_size_high[bsize];
+    const int bw = SV1_block_size_wide[bsize];
+    const int bh = SV1_block_size_high[bsize];
     DECLARE_ALIGNED(32, int16_t, residual1[MAX_INTERINTRA_SB_SQUARE]); // src - pred1
     DECLARE_ALIGNED(32, int16_t, diff10[MAX_INTERINTRA_SB_SQUARE]); // pred1 - pred0
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -2166,10 +2166,10 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
 static INLINE void setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, int width, int height, int stride,
                                     int mi_row, int mi_col, int subsampling_x, int subsampling_y) {
     // Offset the buffer pointer
-    if (subsampling_y && (mi_row & 0x01) && (mi_size_high[bsize] == 1)) {
+    if (subsampling_y && (mi_row & 0x01) && (SV1_mi_size_high[bsize] == 1)) {
         mi_row -= 1;
     }
-    if (subsampling_x && (mi_col & 0x01) && (mi_size_wide[bsize] == 1)) {
+    if (subsampling_x && (mi_col & 0x01) && (SV1_mi_size_wide[bsize] == 1)) {
         mi_col -= 1;
     }
 
@@ -2251,8 +2251,8 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
     // TODO: Update mv_bit_cost function
     // Set up limit values for MV components.
     // Mv beyond the range do not produce new/different prediction block.
-    const int mi_width   = mi_size_wide[bsize];
-    const int mi_height  = mi_size_high[bsize];
+    const int mi_width   = SV1_mi_size_wide[bsize];
+    const int mi_height  = SV1_mi_size_high[bsize];
     x->mv_limits.row_min = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
     x->mv_limits.col_min = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     x->mv_limits.row_max = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
@@ -2331,8 +2331,8 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
 // Refine the OBMC MV (8 bit search). Return true if search found a valid MV; false otherwise
 uint8_t svt_aom_obmc_motion_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
                                        int refine_level) {
-    if (block_size_wide[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine ||
-        block_size_high[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine) {
+    if (SV1_block_size_wide[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine ||
+        SV1_block_size_high[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine) {
         return 1;
     }
 
@@ -3215,15 +3215,15 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     const SV1_TileInfo*        tile       = &xd->tile;
     const int              mi_row     = -xd->mb_to_top_edge / (8 * MI_SIZE);
     const int              mi_col     = -xd->mb_to_left_edge / (8 * MI_SIZE);
-    const int              w          = block_size_wide[bsize];
-    const int              h          = block_size_high[bsize];
+    const int              w          = SV1_block_size_wide[bsize];
+    const int              h          = SV1_block_size_high[bsize];
     const int              sb_row     = mi_row >> scs->seq_header.sb_size_log2;
     const int              sb_col     = mi_col >> scs->seq_header.sb_size_log2;
 
     // Set up limit values for MV components.
     // Mv beyond the range do not produce new/different prediction block.
-    const int mi_width   = mi_size_wide[bsize];
-    const int mi_height  = mi_size_high[bsize];
+    const int mi_width   = SV1_mi_size_wide[bsize];
+    const int mi_height  = SV1_mi_size_high[bsize];
     x->mv_limits.row_min = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
     x->mv_limits.col_min = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
     x->mv_limits.row_max = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
@@ -3571,7 +3571,7 @@ static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionConte
 
 int svt_av2_allow_palette(int allow_palette, BlockSize bsize) {
     assert(bsize < SV1_BLOCK_SIZES_ALL);
-    return allow_palette && block_size_wide[bsize] <= 64 && block_size_high[bsize] <= 64 && bsize >= SV1_BLOCK_8X8;
+    return allow_palette && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 && bsize >= SV1_BLOCK_8X8;
 }
 
 void search_palette_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, PaletteInfo* palette_cand,
@@ -4301,7 +4301,7 @@ static int get_superblock_tpl_column_end(PictureParentControlSet* ppcs, int mi_c
     // Same but in superres upscaled dimension.
     const int sb_mi_col_start_sr = coded_to_superres_mi(sb_mi_col_start, ppcs->superres_denom);
     // Width of this superblock in mi units.
-    const int sb_mi_width = mi_size_wide[ppcs->scs->seq_header.sb_size];
+    const int sb_mi_width = SV1_mi_size_wide[ppcs->scs->seq_header.sb_size];
     // Same but in superres upscaled dimension.
     const int sb_mi_width_sr = coded_to_superres_mi(sb_mi_width, ppcs->superres_denom);
     // Superblock end in mi units.
@@ -4315,12 +4315,12 @@ void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, c
     BlockSize              bsize = ctx->blk_geom->bsize;
 
     const int bsize_base = SV1_BLOCK_16X16;
-    const int num_mi_w   = mi_size_wide[bsize_base];
-    const int num_mi_h   = mi_size_high[bsize_base];
+    const int num_mi_w   = SV1_mi_size_wide[bsize_base];
+    const int num_mi_h   = SV1_mi_size_high[bsize_base];
     const int num_cols   = (cm->mi_cols + num_mi_w - 1) / num_mi_w;
     const int num_rows   = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
-    const int num_bcols  = (mi_size_wide[bsize] + num_mi_w - 1) / num_mi_w;
-    const int num_brows  = (mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
+    const int num_bcols  = (SV1_mi_size_wide[bsize] + num_mi_w - 1) / num_mi_w;
+    const int num_brows  = (SV1_mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
     int       row, col;
     double    num_of_mi          = 0.0;
     double    geom_mean_of_scale = 1.0;
@@ -4365,14 +4365,14 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
 
     const int mi_col_sr         = coded_to_superres_mi(mi_col, ppcs->superres_denom);
     const int mi_cols_sr        = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2; // picture column boundary
-    const int block_mi_width_sr = coded_to_superres_mi(mi_size_wide[bsize], ppcs->superres_denom);
+    const int block_mi_width_sr = coded_to_superres_mi(SV1_mi_size_wide[bsize], ppcs->superres_denom);
     const int bsize_base        = ppcs->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
-    const int num_mi_w          = mi_size_wide[bsize_base];
-    const int num_mi_h          = mi_size_high[bsize_base];
+    const int num_mi_w          = SV1_mi_size_wide[bsize_base];
+    const int num_mi_h          = SV1_mi_size_high[bsize_base];
     const int num_cols          = (mi_cols_sr + num_mi_w - 1) / num_mi_w;
     const int num_rows          = (cm->mi_rows + num_mi_h - 1) / num_mi_h;
     const int num_bcols         = (block_mi_width_sr + num_mi_w - 1) / num_mi_w;
-    const int num_brows         = (mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
+    const int num_brows         = (SV1_mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
 
     // This is required because the end col of superblock may be off by 1 in case
     // of superres.

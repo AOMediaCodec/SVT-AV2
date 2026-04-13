@@ -237,8 +237,8 @@ int svt_get_palette_cache_y(const MacroBlockD* const xd, uint16_t* cache) {
 // and/or bottom image boundary.
 void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD* xd, int* width, int* height,
                                   int* rows_within_bounds, int* cols_within_bounds) {
-    const int block_height = block_size_high[bsize];
-    const int block_width  = block_size_wide[bsize];
+    const int block_height = SV1_block_size_high[bsize];
+    const int block_width  = SV1_block_size_wide[bsize];
     const int block_rows   = (xd->mb_to_bottom_edge >= 0) ? block_height : (xd->mb_to_bottom_edge >> 3) + block_height;
     const int block_cols   = (xd->mb_to_right_edge >= 0) ? block_width : (xd->mb_to_right_edge >> 3) + block_width;
 

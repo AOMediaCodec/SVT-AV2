@@ -2091,7 +2091,7 @@ static AVM_INLINE void write_uncompressed_header(
                 // restricted reference
                 cm->ref_frames_info.num_valid_refs_with_restricted_ref > 1) {
                 // Write TMVP sampling mode
-                if (block_size_high[seq_params->sb_size] > 64) {
+                if (SV1_block_size_high[seq_params->sb_size] > 64) {
                     assert(cm->tmvp_sample_step == 1 || cm->tmvp_sample_step == 2);
                     avm_wb_write_bit(wb, cm->tmvp_sample_step - 1);
                 } else {

@@ -1718,8 +1718,8 @@ static void tf_64x64_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_
     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-    const int32_t bw                    = mi_size_wide[SV1_BLOCK_64X64];
-    const int32_t bh                    = mi_size_high[SV1_BLOCK_64X64];
+    const int32_t bw                    = SV1_mi_size_wide[SV1_BLOCK_64X64];
+    const int32_t bh                    = SV1_mi_size_high[SV1_BLOCK_64X64];
     blk_struct.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
     blk_struct.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
     blk_struct.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -1829,8 +1829,8 @@ static void tf_32x32_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_
     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-    const int32_t bw                    = mi_size_wide[SV1_BLOCK_32X32];
-    const int32_t bh                    = mi_size_high[SV1_BLOCK_32X32];
+    const int32_t bw                    = SV1_mi_size_wide[SV1_BLOCK_32X32];
+    const int32_t bh                    = SV1_mi_size_high[SV1_BLOCK_32X32];
     blk_struct.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
     blk_struct.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
     blk_struct.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -1941,8 +1941,8 @@ static void tf_16x16_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_
         int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
         int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-        const int32_t bw                 = mi_size_wide[SV1_BLOCK_16X16];
-        const int32_t bh                 = mi_size_high[SV1_BLOCK_16X16];
+        const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_16X16];
+        const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_16X16];
         blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
         blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
         blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2054,8 +2054,8 @@ static void tf_8x8_sub_pel_search(PictureParentControlSet* pcs, MeContext* me_ct
             int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
             int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-            const int32_t bw                 = mi_size_wide[SV1_BLOCK_8X8];
-            const int32_t bh                 = mi_size_high[SV1_BLOCK_8X8];
+            const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_8X8];
+            const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_8X8];
             blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
             blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
             blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2156,8 +2156,8 @@ static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* m
     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-    const int32_t bw                 = mi_size_wide[SV1_BLOCK_64X64];
-    const int32_t bh                 = mi_size_high[SV1_BLOCK_64X64];
+    const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_64X64];
+    const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_64X64];
     blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
     blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
     blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2263,8 +2263,8 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                     int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
                     int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-                    const int32_t bw                 = mi_size_wide[SV1_BLOCK_8X8];
-                    const int32_t bh                 = mi_size_high[SV1_BLOCK_8X8];
+                    const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_8X8];
+                    const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_8X8];
                     blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
                     blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
                     blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2320,8 +2320,8 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                 int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
                 int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-                const int32_t bw                 = mi_size_wide[SV1_BLOCK_16X16];
-                const int32_t bh                 = mi_size_high[SV1_BLOCK_16X16];
+                const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_16X16];
+                const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_16X16];
                 blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
                 blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
                 blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);
@@ -2377,8 +2377,8 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
         int32_t  mirow          = pu_origin_y >> MI_SIZE_LOG2;
         int32_t  micol          = pu_origin_x >> MI_SIZE_LOG2;
 
-        const int32_t bw                 = mi_size_wide[SV1_BLOCK_32X32];
-        const int32_t bh                 = mi_size_high[SV1_BLOCK_32X32];
+        const int32_t bw                 = SV1_mi_size_wide[SV1_BLOCK_32X32];
+        const int32_t bh                 = SV1_mi_size_high[SV1_BLOCK_32X32];
         blk_ptr.av1xd->mb_to_top_edge    = -(int32_t)((mirow * MI_SIZE) * 8);
         blk_ptr.av1xd->mb_to_bottom_edge = ((pcs->av1_cm->mi_rows - bw - mirow) * MI_SIZE) * 8;
         blk_ptr.av1xd->mb_to_left_edge   = -(int32_t)((micol * MI_SIZE) * 8);

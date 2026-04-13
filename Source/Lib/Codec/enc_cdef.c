@@ -186,8 +186,8 @@ int32_t svt_sb_compute_cdef_list(PictureControlSet* pcs, const Av1Common* const 
         maxr = AOMMIN(maxr, MI_SIZE_64X64);
     }
 
-    const int32_t r_step  = mi_size_high[SV1_BLOCK_8X8];
-    const int32_t c_step  = mi_size_wide[SV1_BLOCK_8X8];
+    const int32_t r_step  = SV1_mi_size_high[SV1_BLOCK_8X8];
+    const int32_t c_step  = SV1_mi_size_wide[SV1_BLOCK_8X8];
     const int32_t r_shift = (r_step == 2);
     const int32_t c_shift = (c_step == 2);
 

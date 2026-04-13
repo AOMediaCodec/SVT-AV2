@@ -264,9 +264,9 @@ static void scan_row_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 #endif
                           int32_t* processed_rows) {
     int32_t end_mi        = AOMMIN(xd->n8_w, cm->mi_cols - mi_col);
-    end_mi                = AOMMIN(end_mi, mi_size_wide[SV1_BLOCK_64X64]);
-    const int32_t n8_w_8  = mi_size_wide[SV1_BLOCK_8X8];
-    const int32_t n8_w_16 = mi_size_wide[SV1_BLOCK_16X16];
+    end_mi                = AOMMIN(end_mi, SV1_mi_size_wide[SV1_BLOCK_64X64]);
+    const int32_t n8_w_8  = SV1_mi_size_wide[SV1_BLOCK_8X8];
+    const int32_t n8_w_16 = SV1_mi_size_wide[SV1_BLOCK_16X16];
     int32_t       i;
     int32_t       col_offset = 0;
     const int32_t shift      = 0;
@@ -283,7 +283,7 @@ static void scan_row_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
         const MbModeInfo* const candidate       = candidate_mi0[col_offset + i];
         const int32_t           candidate_bsize = candidate->bsize;
         assert(candidate_bsize < SV1_BLOCK_SIZES_ALL);
-        const int32_t n8_w = mi_size_wide[candidate_bsize];
+        const int32_t n8_w = SV1_mi_size_wide[candidate_bsize];
         int32_t       len  = AOMMIN(xd->n8_w, n8_w);
         if (use_step_16) {
             len = AOMMAX(n8_w_16, len);
@@ -293,7 +293,7 @@ static void scan_row_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 
         int32_t weight = 2;
         if (xd->n8_w >= n8_w_8 && xd->n8_w <= n8_w) {
-            int32_t inc = AOMMIN(-max_row_offset + row_offset + 1, mi_size_high[candidate_bsize]);
+            int32_t inc = AOMMIN(-max_row_offset + row_offset + 1, SV1_mi_size_high[candidate_bsize]);
             // Obtain range used in weight calculation.
             weight = AOMMAX(weight, (inc << shift));
             // Update processed rows.
@@ -333,9 +333,9 @@ static void scan_col_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 #endif
                           int32_t* processed_cols) {
     int32_t end_mi        = AOMMIN(xd->n8_h, cm->mi_rows - mi_row);
-    end_mi                = AOMMIN(end_mi, mi_size_high[SV1_BLOCK_64X64]);
-    const int32_t n8_h_8  = mi_size_high[SV1_BLOCK_8X8];
-    const int32_t n8_h_16 = mi_size_high[SV1_BLOCK_16X16];
+    end_mi                = AOMMIN(end_mi, SV1_mi_size_high[SV1_BLOCK_64X64]);
+    const int32_t n8_h_8  = SV1_mi_size_high[SV1_BLOCK_8X8];
+    const int32_t n8_h_16 = SV1_mi_size_high[SV1_BLOCK_16X16];
     int32_t       i;
     int32_t       row_offset = 0;
     const int32_t shift      = 0;
@@ -351,7 +351,7 @@ static void scan_col_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
         const MbModeInfo* const candidate       = xd->mi[(row_offset + i) * xd->mi_stride + col_offset];
         const int32_t           candidate_bsize = candidate->bsize;
         assert(candidate_bsize < SV1_BLOCK_SIZES_ALL);
-        const int32_t n8_h = mi_size_high[candidate_bsize];
+        const int32_t n8_h = SV1_mi_size_high[candidate_bsize];
         int32_t       len  = AOMMIN(xd->n8_h, n8_h);
         if (use_step_16) {
             len = AOMMAX(n8_h_16, len);
@@ -361,7 +361,7 @@ static void scan_col_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 
         int32_t weight = 2;
         if (xd->n8_h >= n8_h_8 && xd->n8_h <= n8_h) {
-            int32_t inc = AOMMIN(-max_col_offset + col_offset + 1, mi_size_wide[candidate_bsize]);
+            int32_t inc = AOMMIN(-max_col_offset + col_offset + 1, SV1_mi_size_wide[candidate_bsize]);
             // Obtain range used in weight calculation.
             weight = AOMMAX(weight, (inc << shift));
             // Update processed cols.
@@ -415,7 +415,7 @@ static void scan_blk_mbmi(const MacroBlockD* xd, const int32_t mi_row, const int
                              ref_match_count,
                              newmv_count,
                              ref_mv_stack,
-                             mi_size_wide[SV1_BLOCK_8X8],
+                             SV1_mi_size_wide[SV1_BLOCK_8X8],
                              gm_mv_candidates,
                              gm_params,
 #if CONFIG_SMVP_IMPROVEMENT
@@ -432,7 +432,7 @@ static void scan_blk_mbmi(const MacroBlockD* xd, const int32_t mi_row, const int
 
 static int32_t has_top_right(const BlockSize sb_size, const MacroBlockD* xd, int32_t mi_row, int32_t mi_col,
                              int32_t bs) {
-    if (bs > mi_size_wide[SV1_BLOCK_64X64]) {
+    if (bs > SV1_mi_size_wide[SV1_BLOCK_64X64]) {
         return 0;
     }
 
@@ -455,7 +455,7 @@ static int32_t has_top_right(const BlockSize sb_size, const MacroBlockD* xd, int
     // bs > 0 and bs is a power of 2
     assert(bs > 0 && !(bs & (bs - 1)));
 
-    const int32_t sb_mi_size = mi_size_wide[sb_size];
+    const int32_t sb_mi_size = SV1_mi_size_wide[sb_size];
     const int32_t mask_row   = mi_row & (sb_mi_size - 1);
     const int32_t mask_col   = mi_col & (sb_mi_size - 1);
 
@@ -636,9 +636,9 @@ void sort_mvp_table(CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t* re
 void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_row, int32_t mi_col,
                         const MvReferenceFrame rf[2], CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE],
                         uint8_t* refmv_count, Mv* gm_mv_candidates, int32_t max_row_offset, int32_t max_col_offset) {
-    uint8_t mi_width  = AOMMIN(mi_size_wide[SV1_BLOCK_64X64], xd->n8_w);
+    uint8_t mi_width  = AOMMIN(SV1_mi_size_wide[SV1_BLOCK_64X64], xd->n8_w);
     mi_width          = AOMMIN(mi_width, cm->mi_cols - mi_col);
-    uint8_t mi_height = AOMMIN(mi_size_high[SV1_BLOCK_64X64], xd->n8_h);
+    uint8_t mi_height = AOMMIN(SV1_mi_size_high[SV1_BLOCK_64X64], xd->n8_h);
     mi_height         = AOMMIN(mi_height, cm->mi_rows - mi_row);
     uint8_t mi_size   = AOMMIN(mi_width, mi_height);
 
@@ -671,7 +671,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
                     }
                 }
             }
-            idx += mi_size_wide[candidate_bsize];
+            idx += SV1_mi_size_wide[candidate_bsize];
         }
 
         //CHKN  scan COL=-1 again but with more relaxed constraints
@@ -697,7 +697,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
                     }
                 }
             }
-            idx += mi_size_high[candidate_bsize];
+            idx += SV1_mi_size_high[candidate_bsize];
         }
 
         // Build up the compound mv predictor
@@ -784,7 +784,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
                     }
                 }
             }
-            idx += mi_size_wide[candidate_bsize];
+            idx += SV1_mi_size_wide[candidate_bsize];
         }
 
         //CHKn if count is still < 2, re-scan COL=-1 with less constraints. the added candidates are stored as we go at the bottom of the Stack.
@@ -820,7 +820,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
                     }
                 }
             }
-            idx += mi_size_high[candidate_bsize];
+            idx += SV1_mi_size_high[candidate_bsize];
         }
 
         for (uint8_t idx = *refmv_count; idx < MAX_MV_REF_CANDIDATES; ++idx) {
@@ -894,8 +894,8 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     const int32_t         has_tr         = has_top_right(pcs->scs->seq_header.sb_size, xd, mi_row, mi_col, bs);
     const SV1_TileInfo* const tile           = &xd->tile;
     int32_t               max_row_offset = 0, max_col_offset = 0;
-    const int32_t         row_adj        = (xd->n8_h < mi_size_high[SV1_BLOCK_8X8]) && (mi_row & 0x01);
-    const int32_t         col_adj        = (xd->n8_w < mi_size_wide[SV1_BLOCK_8X8]) && (mi_col & 0x01);
+    const int32_t         row_adj        = (xd->n8_h < SV1_mi_size_high[SV1_BLOCK_8X8]) && (mi_row & 0x01);
+    const int32_t         col_adj        = (xd->n8_w < SV1_mi_size_wide[SV1_BLOCK_8X8]) && (mi_col & 0x01);
     int32_t               processed_rows = 0;
     int32_t               processed_cols = 0;
 
@@ -908,7 +908,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     if (xd->up_available) {
         max_row_offset = -(MVREF_ROWS << 1) + row_adj;
 
-        if (xd->n8_h < mi_size_high[SV1_BLOCK_8X8]) {
+        if (xd->n8_h < SV1_mi_size_high[SV1_BLOCK_8X8]) {
             max_row_offset = -(2 << 1) + row_adj;
         }
 
@@ -918,7 +918,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     if (xd->left_available) {
         max_col_offset = -(MVREF_COLS << 1) + col_adj;
 
-        if (xd->n8_w < mi_size_wide[SV1_BLOCK_8X8]) {
+        if (xd->n8_w < SV1_mi_size_wide[SV1_BLOCK_8X8]) {
             max_col_offset = -(2 << 1) + col_adj;
         }
 
@@ -1032,14 +1032,14 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
             step_h          = step_w;
             allow_extension = (xd->n4_w >= MI_SIZE_W_8X8) && (xd->n4_w < MI_SIZE_W_64X64);
         } else {
-            blk_row_end     = AOMMIN(xd->n4_h, mi_size_high[SV1_BLOCK_64X64]);
-            blk_col_end     = AOMMIN(xd->n4_w, mi_size_wide[SV1_BLOCK_64X64]);
-            allow_extension = (xd->n4_h >= mi_size_high[SV1_BLOCK_8X8]) && (xd->n4_h < mi_size_high[SV1_BLOCK_64X64]) &&
-                (xd->n4_w >= mi_size_wide[SV1_BLOCK_8X8]) && (xd->n4_w < mi_size_wide[SV1_BLOCK_64X64]);
-            step_h = (xd->n4_h >= mi_size_high[SV1_BLOCK_64X64]) ? mi_size_high[SV1_BLOCK_16X16]
-                                                                 : mi_size_high[SV1_BLOCK_8X8];
-            step_w = (xd->n4_w >= mi_size_wide[SV1_BLOCK_64X64]) ? mi_size_wide[SV1_BLOCK_16X16]
-                                                                 : mi_size_high[SV1_BLOCK_8X8];
+            blk_row_end     = AOMMIN(xd->n4_h, SV1_mi_size_high[SV1_BLOCK_64X64]);
+            blk_col_end     = AOMMIN(xd->n4_w, SV1_mi_size_wide[SV1_BLOCK_64X64]);
+            allow_extension = (xd->n4_h >= SV1_mi_size_high[SV1_BLOCK_8X8]) && (xd->n4_h < SV1_mi_size_high[SV1_BLOCK_64X64]) &&
+                (xd->n4_w >= SV1_mi_size_wide[SV1_BLOCK_8X8]) && (xd->n4_w < SV1_mi_size_wide[SV1_BLOCK_64X64]);
+            step_h = (xd->n4_h >= SV1_mi_size_high[SV1_BLOCK_64X64]) ? SV1_mi_size_high[SV1_BLOCK_16X16]
+                                                                 : SV1_mi_size_high[SV1_BLOCK_8X8];
+            step_w = (xd->n4_w >= SV1_mi_size_wide[SV1_BLOCK_64X64]) ? SV1_mi_size_wide[SV1_BLOCK_16X16]
+                                                                 : SV1_mi_size_high[SV1_BLOCK_8X8];
         }
 
         int     cur_offset_0;
@@ -1092,8 +1092,8 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
         }
 
         if (allow_extension) {
-            int voffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(mi_size_high[SV1_BLOCK_8X8], xd->n4_h);
-            int hoffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(mi_size_wide[SV1_BLOCK_8X8], xd->n4_w);
+            int voffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(SV1_mi_size_high[SV1_BLOCK_8X8], xd->n4_h);
+            int hoffset = ctx->sb64_sq_no4xn_geom ? xd->n4_h : AOMMAX(SV1_mi_size_wide[SV1_BLOCK_8X8], xd->n4_w);
 
             const int tpl_sample_pos[3][2] = {
                 {voffset, -2},
@@ -1325,12 +1325,12 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
 }
 
 static INLINE int block_center_x(int mi_col, BlockSize bs) {
-    const int bw = block_size_wide[bs];
+    const int bw = SV1_block_size_wide[bs];
     return mi_col * MI_SIZE + bw / 2 - 1;
 }
 
 static INLINE int block_center_y(int mi_row, BlockSize bs) {
-    const int bh = block_size_high[bs];
+    const int bh = SV1_block_size_high[bs];
     return mi_row * MI_SIZE + bh / 2 - 1;
 }
 
@@ -1397,8 +1397,8 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     Av1Common*    cm     = pcs->ppcs->av1_cm;
     MacroBlockD*  xd     = ctx->blk_ptr->av1xd;
     BlockSize     bsize  = ctx->blk_geom->bsize;
-    const int32_t bw     = mi_size_wide[bsize];
-    const int32_t bh     = mi_size_high[bsize];
+    const int32_t bw     = SV1_mi_size_wide[bsize];
+    const int32_t bh     = SV1_mi_size_high[bsize];
 
     xd->n4_w = ctx->blk_geom->bwidth >> MI_SIZE_LOG2;
     xd->n4_h = ctx->blk_geom->bheight >> MI_SIZE_LOG2;
@@ -1448,9 +1448,9 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     xd->left_mbmi  = (xd->left_available) ? xd->mi[-1] : NULL;
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         const uint8_t ss_x = 1, ss_y = 1;
-        xd->chroma_up_available   = bh < 2 /*mi_size_wide[SV1_BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
+        xd->chroma_up_available   = bh < 2 /*SV1_mi_size_wide[SV1_BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
                                                                            : xd->up_available;
-        xd->chroma_left_available = bw < 2 /*mi_size_high[SV1_BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
+        xd->chroma_left_available = bw < 2 /*SV1_mi_size_high[SV1_BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
                                                                            : xd->left_available;
 
         const int chroma_ref = ((mi_row & 0x01) || !(bh & 0x01)) && ((mi_col & 0x01) || !(bw & 0x01));
@@ -1724,8 +1724,8 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     const uint32_t mi_stride = pcs->mi_stride;
     const int      blk_org_y = mi_row << MI_SIZE_LOG2;
     const int      blk_org_x = mi_col << MI_SIZE_LOG2;
-    const int      bwidth    = block_size_wide[bsize];
-    const int      bheight   = block_size_high[bsize];
+    const int      bwidth    = SV1_block_size_wide[bsize];
+    const int      bheight   = SV1_block_size_high[bsize];
 
     const int32_t offset = mi_row * mi_stride + mi_col;
 
@@ -1778,8 +1778,8 @@ static INLINE void record_samples(MbModeInfo* mbmi, int ref, int* pts, int* pts_
 static INLINE void record_samples(MbModeInfo* mbmi, int* pts, int* pts_inref, int row_offset, int sign_r,
                                   int col_offset, int sign_c) {
 #endif
-    uint8_t bw = block_size_wide[mbmi->bsize];
-    uint8_t bh = block_size_high[mbmi->bsize];
+    uint8_t bw = SV1_block_size_wide[mbmi->bsize];
+    uint8_t bh = SV1_block_size_high[mbmi->bsize];
     int     x  = col_offset * MI_SIZE + sign_c * AOMMAX(bw, MI_SIZE) / 2 - 1;
     int     y  = row_offset * MI_SIZE + sign_r * AOMMAX(bh, MI_SIZE) / 2 - 1;
 
@@ -1813,7 +1813,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
     if (up_available) {
         int         mi_row_offset = -1;
         MbModeInfo* mbmi          = xd->mi[mi_row_offset * xd->mi_stride];
-        uint8_t     n4_w          = mi_size_wide[mbmi->bsize];
+        uint8_t     n4_w          = SV1_mi_size_wide[mbmi->bsize];
 
         if (xd->n4_w <= n4_w) {
             // Handle "current block width <= above block width" case.
@@ -1854,7 +1854,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
             for (i = 0; i < AOMMIN(xd->n4_w, cm->mi_cols - mi_col); i += mi_step) {
                 int mi_col_offset = i;
                 mbmi              = xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride];
-                n4_w              = mi_size_wide[mbmi->bsize];
+                n4_w              = SV1_mi_size_wide[mbmi->bsize];
                 mi_step           = AOMMIN(xd->n4_w, n4_w);
 
 #if CONFIG_COMPOUND_WARP_SAMPLES
@@ -1888,7 +1888,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
     if (left_available) {
         int         mi_col_offset = -1;
         MbModeInfo* mbmi          = xd->mi[mi_col_offset];
-        uint8_t     n4_h          = mi_size_high[mbmi->bsize];
+        uint8_t     n4_h          = SV1_mi_size_high[mbmi->bsize];
 
         if (xd->n4_h <= n4_h) {
             // Handle "current block height <= above block height" case.
@@ -1925,7 +1925,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
             for (i = 0; i < AOMMIN(xd->n4_h, cm->mi_rows - mi_row); i += mi_step) {
                 int mi_row_offset = i;
                 mbmi              = xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride];
-                n4_h              = mi_size_high[mbmi->bsize];
+                n4_h              = SV1_mi_size_high[mbmi->bsize];
                 mi_step           = AOMMIN(xd->n4_h, n4_h);
 #if CONFIG_COMPOUND_WARP_SAMPLES
                 for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
@@ -2114,7 +2114,7 @@ static uint32_t count_overlappable_nb_above(const Av1Common* cm, MacroBlockD* xd
 
     for (int above_mi_col = mi_col; above_mi_col < end_col && nb_count < nb_max; above_mi_col += mi_step) {
         MbModeInfo** above_mi = prev_row_mi + above_mi_col;
-        mi_step               = MIN(mi_size_wide[above_mi[0]->bsize], mi_size_wide[SV1_BLOCK_64X64]);
+        mi_step               = MIN(SV1_mi_size_wide[above_mi[0]->bsize], SV1_mi_size_wide[SV1_BLOCK_64X64]);
 
         // If we're considering a block with width 4, it should be treated as
         // half of a pair of blocks with chroma information in the second. Move
@@ -2148,7 +2148,7 @@ static uint32_t count_overlappable_nb_left(const Av1Common* cm, MacroBlockD* xd,
 
     for (int left_mi_row = mi_row; left_mi_row < end_row && nb_count < nb_max; left_mi_row += mi_step) {
         MbModeInfo** left_mi = prev_col_mi + left_mi_row * xd->mi_stride;
-        mi_step              = MIN(mi_size_high[left_mi[0]->bsize], mi_size_high[SV1_BLOCK_64X64]);
+        mi_step              = MIN(SV1_mi_size_high[left_mi[0]->bsize], SV1_mi_size_high[SV1_BLOCK_64X64]);
         if (mi_step == 1) {
             left_mi_row &= ~1;
             left_mi = prev_col_mi + (left_mi_row + 1) * xd->mi_stride;
@@ -2180,8 +2180,8 @@ void svt_av2_count_overlappable_neighbors(const PictureControlSet* pcs, BlkStruc
 
 int svt_aom_is_dv_valid(const Mv dv, const MacroBlockD* xd, int mi_row, int mi_col, BlockSize bsize,
                         int mib_size_log2) {
-    const int bw             = block_size_wide[bsize];
-    const int bh             = block_size_high[bsize];
+    const int bw             = SV1_block_size_wide[bsize];
+    const int bh             = SV1_block_size_high[bsize];
     const int scale_px_to_mv = 8;
     // Disallow subpixel for now
     // SUBPEL_MASK is not the correct scale
