@@ -1249,8 +1249,8 @@ EbErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
 
 static void  init_av2_cm_data (AV2_COMMON *cm){
     cm->sb_size = BLOCK_64X64;
-    cm->mib_size = av2_mi_size_wide[cm->sb_size];            
-    cm->mib_size_log2 = av2_mi_size_wide_log2[cm->sb_size];
+    cm->mib_size = mi_size_wide[cm->sb_size];            
+    cm->mib_size_log2 = mi_size_wide_log2[cm->sb_size];
 }
 
 static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, EbPtr object_init_data_ptr) {
