@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright(c) 2024 Intel Corporation
  * Copyright (c) 2024, Alliance for Open Media. All rights reserved
  *
