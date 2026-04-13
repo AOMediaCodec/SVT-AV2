@@ -1,4 +1,4 @@
-﻿// clang-format off
+// clang-format off
 /*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved

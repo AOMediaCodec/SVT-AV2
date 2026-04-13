@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright(c) 2019 Netflix, Inc.
  * Copyright (c) 2019, Alliance for Open Media. All rights reserved
  *
