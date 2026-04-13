@@ -103,7 +103,7 @@ static INLINE int derive_color_index_ctx(uint8_t* color_order, int* color_idx, c
     return color_index_ctx;
 }
 
-int av2_get_palette_color_index_context(const uint8_t* color_map, int stride, int r, int c, uint8_t* color_order,
+int svt_av2_get_palette_color_index_context(const uint8_t* color_map, int stride, int r, int c, uint8_t* color_order,
                                         int* color_idx) {
     assert(r > 0 || c > 0);
 
@@ -302,7 +302,7 @@ static void shift_nmv(nmv_context* nmv_ptr, int total_tiles_log2) {
 }
 
 // This function facilitates the shift of CDFs from number of tiles.
-void av2_shift_cdf_symbols(FRAME_CONTEXT* ctx_ptr, unsigned int total_tiles_log2) {
+void svt_av2_shift_cdf_symbols(FRAME_CONTEXT* ctx_ptr, unsigned int total_tiles_log2) {
     SHIFT_CDF(ctx_ptr->txb_skip_cdf, 2);
     SHIFT_CDF(ctx_ptr->v_txb_skip_cdf, 2);
     SHIFT_CDF(ctx_ptr->eob_extra_cdf, 2);
@@ -542,7 +542,7 @@ static void avg_nmv(nmv_context* nmv_left, nmv_context* nmv_tr, int wt_left, int
 // the left SB's CDFs and use the same for current SB's encoding to
 // improve the performance. This function facilitates the averaging
 // of CDF and used only when row-mt is enabled in encoder.
-void av2_avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx_tr, int wt_left, int wt_tr) {
+void svt_av2_avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx_tr, int wt_left, int wt_tr) {
     unsigned int shift = compute_log2(wt_left + wt_tr);
     assert(shift - 1 < 32);
     unsigned int offset = 1 << (shift - 1);
@@ -738,33 +738,8 @@ void av2_avg_cdf_symbols(FRAME_CONTEXT* ctx_left, FRAME_CONTEXT* ctx_tr, int wt_
     AVERAGE_CDF(ctx_left->cctx_type_cdf, ctx_tr->cctx_type_cdf, CCTX_TYPES);
 }
 
-void av2_setup_frame_contexts(AV2_COMMON* cm) {
-    // Store the frame context into a special slot (not associated with any
-    // reference buffer), so that we can set up cm->pre_fc correctly later
-    // This function must ONLY be called when cm->fc has been initialized with
-    // default probs, either by av2_setup_past_independence or after manually
-    // initializing them
-    *cm->default_frame_context = *cm->fc;
-}
-
-void av2_setup_past_independence(AV2_COMMON* cm) {
-    // Reset the segment feature data to the default stats:
-    // Features disabled, 0, with delta coding (Default state).
-    av2_clearall_segfeatures(&cm->seg);
-
-    if (cm->cur_frame->seg_map) {
-        memset(cm->cur_frame->seg_map, 0, (cm->cur_frame->mi_rows * cm->cur_frame->mi_cols));
-    }
-
-    av2_default_coef_probs(cm);
-    init_mode_probs(cm->fc, &cm->seq_params);
-    av2_init_mv_probs(cm);
-    cm->fc->initialized = 1;
-    //av2_setup_frame_contexts(cm);
-}
-
-void av2_set_default_frame_contexts(AV2_COMMON* cm) {
-    av2_default_coef_probs(cm);
+void svt_av2_set_default_frame_contexts(AV2_COMMON* cm) {
+    svt_av2_default_coef_probs(cm);
     init_mode_probs(cm->fc, &cm->seq_params);
     av2_init_mv_probs(cm);
     cm->fc->initialized = 1;

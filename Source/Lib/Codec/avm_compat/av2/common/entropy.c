@@ -37,7 +37,7 @@ static int get_q_ctx(int q) {
     return 3;
 }
 
-void av2_default_coef_probs(AV2_COMMON* cm) {
+void svt_av2_default_coef_probs(AV2_COMMON* cm) {
     const int index = get_q_ctx(cm->quant_params.base_qindex);
 #if CONFIG_ENTROPY_STATS
     cm->coef_cdf_category = index;
@@ -117,7 +117,7 @@ static AVM_INLINE void reset_nmv_counter(nmv_context* nmv) {
     }
 }
 
-void av2_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
+void svt_av2_reset_cdf_symbol_counters(FRAME_CONTEXT* fc) {
     RESET_CDF_COUNTER(fc->txb_skip_cdf, 2);
     RESET_CDF_COUNTER(fc->v_txb_skip_cdf, 2);
     RESET_CDF_COUNTER(fc->eob_extra_cdf, 2);

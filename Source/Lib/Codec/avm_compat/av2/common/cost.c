@@ -16,7 +16,7 @@
 #include "entropy.h"
 
 // round(-log2(i/256.) * (1 << AV2_PROB_COST_SHIFT)); i = 128~255.
-const uint16_t av2_prob_cost[128] = {
+const uint16_t svt_av2_prob_cost[128] = {
     512, 506, 501, 495, 489, 484, 478, 473, 467, 462, 456, 451, 446, 441, 435, 430, 425, 420, 415, 410, 405, 400,
     395, 390, 385, 380, 375, 371, 366, 361, 356, 352, 347, 343, 338, 333, 329, 324, 320, 316, 311, 307, 302, 298,
     294, 289, 285, 281, 277, 273, 268, 264, 260, 256, 252, 248, 244, 240, 236, 232, 228, 224, 220, 216, 212, 209,
@@ -25,7 +25,7 @@ const uint16_t av2_prob_cost[128] = {
     54,  51,  48,  45,  42,  38,  35,  32,  29,  26,  23,  20,  18,  15,  12,  9,   6,   3,
 };
 
-void av2_cost_tokens_from_cdf(int* costs, const avm_cdf_prob* cdf, const int nsym, const int* inv_map) {
+void svt_av2_cost_tokens_from_cdf(int* costs, const avm_cdf_prob* cdf, const int nsym, const int* inv_map) {
     avm_cdf_prob p0 = CDF_PROB_TOP;
     for (int i = 0; i < nsym; i++) {
         avm_cdf_prob p1  = get_adjusted_prob(cdf[i], i, nsym);

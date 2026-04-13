@@ -55,19 +55,19 @@ extern "C" {
 //   reduced_tx_set  - whether reduced tx set is used
 //   mode_costs      - output mode cost arrays (ModeCosts aka MdRateEstimationContext)
 //   fc              - frame context containing CDFs
-void av2_fill_mode_rates(AV2_COMMON* const cm, ModeCosts* mode_costs, FRAME_CONTEXT* fc);
+void svt_av2_fill_mode_rates(AV2_COMMON* const cm, ModeCosts* mode_costs, FRAME_CONTEXT* fc);
 
 // Populate loop restoration costs from CDFs.
-void av2_fill_lr_rates(ModeCosts* mode_costs, FRAME_CONTEXT* fc);
+void svt_av2_fill_lr_rates(ModeCosts* mode_costs, FRAME_CONTEXT* fc);
 
 // Populate coefficient costs from CDFs.
-void av2_fill_coeff_costs(CoeffCosts* coeff_costs, FRAME_CONTEXT* fc, int num_planes);
+void svt_av2_fill_coeff_costs(CoeffCosts* coeff_costs, FRAME_CONTEXT* fc, int num_planes);
 
 // Populate intraBC (DV) motion vector costs from CDFs.
-void av2_fill_dv_costs(IntraBCMvCosts* dv_costs, const FRAME_CONTEXT* fc, MvCosts* mv_costs);
+void svt_av2_fill_dv_costs(IntraBCMvCosts* dv_costs, const FRAME_CONTEXT* fc, MvCosts* mv_costs);
 
 // Populate inter motion vector costs from CDFs.
-void av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision, MvCosts* mv_costs);
+void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision, MvCosts* mv_costs);
 
 #ifdef __cplusplus
 } // extern "C"

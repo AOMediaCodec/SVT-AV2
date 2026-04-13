@@ -20,8 +20,8 @@
 extern "C" {
 #endif
 
-void av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx);
-void av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, MvSubpelPrecision precision,
+void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx);
+void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, MvSubpelPrecision precision,
                                  IntraBCMvCosts* dv_costs, int is_ibc);
 
 static INLINE MV_JOINT_TYPE av2_get_mv_joint(const Mv* mv) {
