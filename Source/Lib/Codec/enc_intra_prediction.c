@@ -613,14 +613,8 @@ EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
     const uint32_t sb_size_luma   = pcs->ppcs->scs->sb_size;
     const uint32_t sb_size_chroma = pcs->ppcs->scs->sb_size / 2;
     const bool     is_16bit       = !!hbd_md;
-
-    ctx->pred_stride16 = 64;
-
-    AV2_COMMON    cms; 
-    AV2_COMMON    *cm = &cms;
-    cm->sb_size = BLOCK_64X64;
-    cm->mib_size = av2_mi_size_wide[cm->sb_size];            
-    cm->mib_size_log2 = av2_mi_size_wide_log2[cm->sb_size];
+ 
+    AV2_COMMON    *cm = pcs->ppcs->av2_cm;
 
     MACROBLOCKD xds;
     memset(&xds, 0, sizeof(xds));

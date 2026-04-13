@@ -32,6 +32,7 @@
 #include "hash_motion.h"
 #include "firstpass.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/common/av2_common_int.h"
 
 #ifdef __cplusplus
 extern "C" {
