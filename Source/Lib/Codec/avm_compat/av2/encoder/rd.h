@@ -67,7 +67,8 @@ void svt_av2_fill_coeff_costs(CoeffCosts* coeff_costs, FRAME_CONTEXT* fc, int nu
 void svt_av2_fill_dv_costs(IntraBCMvCosts* dv_costs, const FRAME_CONTEXT* fc, MvCosts* mv_costs);
 
 // Populate inter motion vector costs from CDFs.
-void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision, MvCosts* mv_costs);
+void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision,
+                           MvCosts* mv_costs);
 
 #ifdef __cplusplus
 } // extern "C"

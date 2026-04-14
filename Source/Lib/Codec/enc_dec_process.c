@@ -2642,8 +2642,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     svt_av2_fill_mv_costs(&pcs->md_frame_context, 0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                     if (ppcs->av2_cm->features.allow_intrabc) {
                         svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                          &pcs->md_frame_context,
-                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                              &pcs->md_frame_context,
+                                              &ed_ctx->md_ctx->rate_est_table->mv_costs);
                     }
                 }
                 if (!pcs->cdf_ctrl.update_se) {
@@ -2652,8 +2652,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                 }
                 if (!pcs->cdf_ctrl.update_coef) {
                     svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
-                                         &pcs->md_frame_context,
-                                         av2_num_planes(ppcs->av2_cm));
+                                             &pcs->md_frame_context,
+                                             av2_num_planes(ppcs->av2_cm));
                 }
             }
             // Segment-loop
@@ -2730,16 +2730,16 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                 } else {
                                     pcs->ec_ctx_array[sb_index] = pcs->ec_ctx_array[sb_index - 1];
                                     svt_av2_avg_cdf_symbols(&pcs->ec_ctx_array[sb_index],
-                                                        &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
-                                                        AVG_CDF_WEIGHT_LEFT,
-                                                        AVG_CDF_WEIGHT_TOP);
+                                                            &pcs->ec_ctx_array[sb_index - pic_width_in_sb + 1],
+                                                            AVG_CDF_WEIGHT_LEFT,
+                                                            AVG_CDF_WEIGHT_TOP);
                                 }
                             }
                             // Initial Rate Estimation of the syntax elements
                             if (pcs->cdf_ctrl.update_se) {
                                 svt_av2_fill_mode_rates(ppcs->av2_cm,
-                                                    &ed_ctx->md_ctx->rate_est_table->mode_costs,
-                                                    &pcs->ec_ctx_array[sb_index]);
+                                                        &ed_ctx->md_ctx->rate_est_table->mode_costs,
+                                                        &pcs->ec_ctx_array[sb_index]);
                             }
                             // Initial Rate Estimation of the Motion vectors
                             if (pcs->cdf_ctrl.update_mv) {
@@ -2747,15 +2747,15 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                     &pcs->ec_ctx_array[sb_index], 0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                                 if (ppcs->av2_cm->features.allow_intrabc) {
                                     svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
-                                                      &pcs->ec_ctx_array[sb_index],
-                                                      &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                                          &pcs->ec_ctx_array[sb_index],
+                                                          &ed_ctx->md_ctx->rate_est_table->mv_costs);
                                 }
                             }
 
                             if (pcs->cdf_ctrl.update_coef) {
                                 svt_av2_fill_coeff_costs(&ed_ctx->md_ctx->rate_est_table->coeff_costs,
-                                                     &pcs->ec_ctx_array[sb_index],
-                                                     av2_num_planes(ppcs->av2_cm));
+                                                         &pcs->ec_ctx_array[sb_index],
+                                                         av2_num_planes(ppcs->av2_cm));
                             }
                             ed_ctx->md_ctx->md_rate_est_ctx = ed_ctx->md_ctx->rate_est_table;
                         }

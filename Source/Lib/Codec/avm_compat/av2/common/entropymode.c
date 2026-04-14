@@ -104,7 +104,7 @@ static INLINE int derive_color_index_ctx(uint8_t* color_order, int* color_idx, c
 }
 
 int svt_av2_get_palette_color_index_context(const uint8_t* color_map, int stride, int r, int c, uint8_t* color_order,
-                                        int* color_idx) {
+                                            int* color_idx) {
     assert(r > 0 || c > 0);
 
     int color_index_ctx = derive_color_index_ctx(color_order, color_idx, color_map, stride, r, c);

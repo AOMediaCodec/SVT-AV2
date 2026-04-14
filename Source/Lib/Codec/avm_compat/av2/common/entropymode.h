@@ -402,7 +402,7 @@ static const int comp_mode_signal_idx_to_mode_idx[INTER_COMPOUND_SAME_REFS_TYPES
 // along with the 'color_order' of neighbors and the 'color_idx'.
 // The 'color_map' is a 2D array with the given 'stride'.
 int svt_av2_get_palette_color_index_context(const uint8_t* color_map, int stride, int r, int c, uint8_t* color_order,
-                                        int* color_idx);
+                                            int* color_idx);
 
 #ifdef __cplusplus
 } // extern "C"
