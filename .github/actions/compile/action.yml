@@ -1,4 +1,4 @@
-﻿name: "linux-compile"
+name: "linux-compile"
 description: "Composite action to configure and build the project with CMake/Ninja on Ubuntu runners."
 inputs:
   cc:
