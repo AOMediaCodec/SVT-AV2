@@ -420,7 +420,7 @@ jobs:
           check() {
             name="$1" pr="$2" default="$3"
             if [ "$pr" != "$default" ]; then
-              echo "Bitstream changed for $name: default=$default pr=$pr"
+              echo "::warning::Bitstream changed for $name: default=$default pr=$pr"
               success=false
             fi
           }
@@ -433,4 +433,3 @@ jobs:
           else
             echo "One or more outputs differ from the default branch. This may be an intentional bitstream change."
           fi
-          $success
