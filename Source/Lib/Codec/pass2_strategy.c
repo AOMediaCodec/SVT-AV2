@@ -320,7 +320,7 @@ static INLINE void set_baseline_gf_interval(PictureParentControlSet* pcs, int ar
     SequenceControlSet* scs     = pcs->scs;
     EncodeContext*      enc_ctx = scs->enc_ctx;
     RATE_CONTROL*       rc      = &enc_ctx->rc;
-    if (frame_is_intra_only(pcs) && pcs->idr_flag) {
+    if (SV1_frame_is_intra_only(pcs) && pcs->idr_flag) {
         rc->baseline_gf_interval = MAX(arf_position - 1, 1);
     } else {
         rc->baseline_gf_interval = pcs->gf_interval;
@@ -362,7 +362,7 @@ static void calculate_gf_stats(PictureParentControlSet* ppcs, GF_GROUP_STATS* gf
     // If this is a key frame or the overlay from a previous arf then
     // the error score / cost of this frame has already been accounted for.
     // There is no overlay support for now
-    if (frame_is_intra_only(ppcs)) {
+    if (SV1_frame_is_intra_only(ppcs)) {
         gf_stats->gf_group_err -= mod_frame_err;
         gf_stats->gf_group_raw_error -= this_frame->coded_error;
     }
@@ -857,7 +857,7 @@ void svt_aom_process_rc_stat(PictureParentControlSet* pcs) {
     process_first_pass_stats(pcs, &this_frame);
 
     // Keyframe and section processing.
-    if (frame_is_intra_only(pcs) && pcs->idr_flag) {
+    if (SV1_frame_is_intra_only(pcs) && pcs->idr_flag) {
         if (scs->lap_rc) {
             lap_rc_init(pcs, this_frame);
         }
@@ -869,7 +869,7 @@ void svt_aom_process_rc_stat(PictureParentControlSet* pcs) {
     if (pcs->is_new_gf_group) {
         // For 1 pass VBR, as the look ahead moves, the kf_group_error_left changes. It is because in modified_error calculation, av_weight and av_err depand on total_stats, which gets updated.
         // So, we recalculate kf_group_error_left for each mini gop except the first one after KF
-        if (!(frame_is_intra_only(pcs) && pcs->idr_flag) && scs->lap_rc) {
+        if (!(SV1_frame_is_intra_only(pcs) && pcs->idr_flag) && scs->lap_rc) {
             twopass->kf_group_error_left = (int)lap_rc_group_error_calc(pcs, this_frame);
         }
 

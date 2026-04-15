@@ -196,7 +196,7 @@ static void adjust_active_best_and_worst_quality(PictureParentControlSet* ppcs, 
     int                 bit_depth            = scs->static_config.encoder_bit_depth;
 
     // Static forced key frames Q restrictions dealt with elsewhere.
-    if (!frame_is_intra_only(ppcs)) {
+    if (!SV1_frame_is_intra_only(ppcs)) {
         int qdelta = svt_av2_frame_type_qdelta(rc, rf_level, active_worst_quality, bit_depth, ppcs->sc_class1);
         active_worst_quality = AOMMAX(active_worst_quality + qdelta, active_best_quality);
     }
@@ -226,7 +226,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
     int     leaf_frame          = ppcs->is_highest_layer;
     int     is_intrl_arf_boost  = (temporal_layer > 0 && !leaf_frame);
 
-    rate_factor_level rf_level = (frame_is_intra_only(ppcs)) ? KF_STD
+    rate_factor_level rf_level = (SV1_frame_is_intra_only(ppcs)) ? KF_STD
         : (temporal_layer == 0)                              ? GF_ARF_STD
         : !leaf_frame                                        ? GF_ARF_LOW
                                                              : INTER_NORMAL;
@@ -255,7 +255,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
     // r0 scaling
     // TPL may only look at a subset of available pictures in tpl group, which may affect the r0 calcuation.
     // As a result, we defined a factor to adjust r0 (to compensate for TPL not using all available frames).
-    if (frame_is_intra_only(ppcs)) {
+    if (SV1_frame_is_intra_only(ppcs)) {
         if (ppcs->tpl_ctrls.r0_adjust_factor) {
             ppcs->r0 /= ppcs->tpl_ctrls.r0_adjust_factor;
         }
@@ -301,11 +301,11 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
     }
 
     if (use_qstep_based_q_calc) {
-        unsigned int r0_weight_idx = !frame_is_intra_only(ppcs) + !!temporal_layer;
+        unsigned int r0_weight_idx = !SV1_frame_is_intra_only(ppcs) + !!temporal_layer;
         assert(r0_weight_idx <= 2);
         double weight = svt_av2_r0_weight[r0_weight_idx];
         // adjust the weight for base layer frames with shorter minigops
-        if (scs->lad_mg && !frame_is_intra_only(ppcs) &&
+        if (scs->lad_mg && !SV1_frame_is_intra_only(ppcs) &&
             (ppcs->tpl_group_size < (uint32_t)(2 << hierarchical_levels))) {
             weight = MIN(weight + 0.1, 1);
         }
@@ -324,7 +324,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
                   qstep_ratio,
                   qindex_from_qstep_ratio);
 #endif
-        if (!frame_is_intra_only(ppcs)) {
+        if (!SV1_frame_is_intra_only(ppcs)) {
             rc->arf_q = qindex_from_qstep_ratio;
         }
         active_best_quality  = clamp(qindex_from_qstep_ratio, rc->best_quality, qindex);
@@ -332,7 +332,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
     } else {
         active_best_quality = cq_level;
 
-        if (is_intrl_arf_boost && !frame_is_intra_only(ppcs) && !leaf_frame) {
+        if (is_intrl_arf_boost && !SV1_frame_is_intra_only(ppcs) && !leaf_frame) {
             EbReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
             EbReferenceObject* ref_obj_l1 = NULL;
             if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
@@ -531,7 +531,7 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
             if (scs->static_config.use_fixed_qindex_offsets == 1) {
                 new_qindex = scs_qindex;
             }
-            if (!frame_is_intra_only(ppcs)) {
+            if (!SV1_frame_is_intra_only(ppcs)) {
                 new_qindex += scs->static_config.qindex_offsets[pcs->temporal_layer_index];
             } else {
                 new_qindex += scs->static_config.key_frame_qindex_offset;
@@ -576,7 +576,7 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
 
     // Calculate chroma qindex
     int32_t chroma_qindex = new_qindex;
-    if (frame_is_intra_only(ppcs)) {
+    if (SV1_frame_is_intra_only(ppcs)) {
         chroma_qindex += scs->static_config.key_frame_chroma_qindex_offset;
     } else {
         chroma_qindex += scs->static_config.chroma_qindex_offsets[pcs->temporal_layer_index];

@@ -345,7 +345,7 @@ void svt_av2_fill_mode_rates(AV2_COMMON* const cm, ModeCosts* mode_costs, FRAME_
 
     svt_av2_cost_tokens_from_cdf(mode_costs->cctx_type_cost, fc->cctx_type_cdf, CCTX_TYPES, NULL);
 
-    if (!av2_frame_is_intra_only(cm)) {
+    if (!frame_is_intra_only(cm)) {
         for (i = 0; i < COMP_INTER_CONTEXTS; ++i) {
             svt_av2_cost_tokens_from_cdf(mode_costs->comp_inter_cost[i], fc->comp_inter_cdf[i], 2, NULL);
         }

@@ -108,7 +108,7 @@ void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
     uint32_t* ref_order_hint = pcs->ref_order_hint;
 
     // If these conditions are true, skip mode is not allowed, so return early
-    if (!order_hint_info->enable_order_hint || pcs->slice_type == I_SLICE /*frame_is_intra_only(cm)*/ ||
+    if (!order_hint_info->enable_order_hint || pcs->slice_type == I_SLICE /*SV1_frame_is_intra_only(cm)*/ ||
         frm_hdr->reference_mode == SINGLE_REFERENCE) {
         return;
     }
