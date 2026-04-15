@@ -13,7 +13,6 @@
 #include <emmintrin.h> // SSE2
 #include <stdint.h>
 #include "definitions.h"
-#include "cabac_context_model.h"
 #include "common_utils.h"
 #include "full_loop.h"
 

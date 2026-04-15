@@ -14,7 +14,7 @@
 #define EbEntropyCodingObject_h
 
 #include "definitions.h"
-#include "cabac_context_model.h"
+#include "avm_compat/av2/common/entropymode.h"
 #include "bitstream_unit.h"
 #include "object.h"
 #include "avm_compat/avm_dsp/bitwriter.h"

@@ -15,7 +15,6 @@
 
 #include "definitions.h"
 #include "block_structures.h"
-#include "cabac_context_model.h"
 
 #ifdef __cplusplus
 extern "C" {

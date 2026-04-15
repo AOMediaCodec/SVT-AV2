@@ -14,7 +14,6 @@
 
 #include "definitions.h"
 #include "object.h"
-#include "cabac_context_model.h"
 #include "coding_unit.h"
 #include "sequence_control_set.h"
 

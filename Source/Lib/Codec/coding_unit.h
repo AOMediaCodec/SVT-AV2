@@ -14,7 +14,6 @@
 #include "block_structures.h"
 #include "me_sb_results.h"
 #include "pic_buffer_desc.h"
-#include "cabac_context_model.h"
 #include "hash.h"
 #include "definitions.h"
 #include "mv.h"

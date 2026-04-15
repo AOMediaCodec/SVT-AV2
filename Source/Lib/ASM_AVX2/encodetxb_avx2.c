@@ -15,7 +15,6 @@
 #include "synonyms.h"
 #include "synonyms_avx2.h"
 
-#include "cabac_context_model.h"
 #include "full_loop.h"
 
 static INLINE __m256i txb_init_levels_avx2(const TranLow* const coeff) {
