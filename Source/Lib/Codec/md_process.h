@@ -864,53 +864,6 @@ typedef struct MdScan {
     bool     is_child; // does is it belong to the child depth(s); relative to PRED (the output of PD0)
 } MdScan;
 
-// /* Stores partition structure of the current block. */
-// typedef struct PARTITION_TREE {
-//     // Pointers to the children if the current block is further split.
-//     struct PARTITION_TREE* sub_tree[4];
-//     // Pointers to the EcBlkStruct holding the block's data for entropy coding
-//     EcBlkStruct* blk_data[4];
-//     // The partition type used to split the current block.
-//     PartitionType partition1;
-//     // Block size of the current depth.
-//     BlockSize bsize; // should be written once when struct is initialized, then never overwritten
-//     // The index of current node among its siblings
-//     int index; // should be written once when struct is initialized, then never overwritten
-
-//   /*! \brief Pointer to the parent node. */
-//   struct PARTITION_TREE *parent;
-//   /*! \brief Pointers to the children if the current block is further split. */
-//   //struct PARTITION_TREE *sub_tree[4];
-//   /*! \brief The partition type used to split the current block. */
-//   PARTITION_TYPE partition;
-//   /*! \brief The region type used for the current block. */
-//   REGION_TYPE region_type;
-//   /*! \brief Whethe SDP is allowed for one block in inter frame. */
-//   int extended_sdp_allowed_flag;
-//   /*! \brief Block size of the current block. */
-//   //BLOCK_SIZE bsize;
-//   /*! \brief Whether the chroma block info is ready. */
-//   int is_settled;
-//   /*! \brief The row coordinate of the current block in units of mi. */
-//   int mi_row;
-//   /*! \brief The col coordinate of the current block in units of mi. */
-//   int mi_col;
-//   /*! \brief The index of current node among its siblings. i.e. current ==
-//    * current->parent->sub_tree[current->index]. */
-//   //int index;
-//   /*! \brief Data related to the chroma block that the current luma block
-//    * corresponds to. */
-//   CHROMA_REF_INFO chroma_ref_info;
-//   /*! \brief Flag to decide whether CFL is allowed for a particular chroma
-//    * tree or not in SDP */
-//   CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_this_chroma_partition;
-//   /*! \brief Which partition the superblock used. */
-//   int sb_root_partition_info;
-
-
-
-// } PARTITION_TREE;
-
 typedef struct RD_STATS {
     int64_t rd_cost;
     bool    valid;

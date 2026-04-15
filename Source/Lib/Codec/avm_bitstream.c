@@ -210,7 +210,7 @@ static void write_profile(BITSTREAM_PROFILE profile, struct avm_write_bit_buffer
 }
 
 static void write_bitstream_level(AV2_LEVEL seq_level_idx, struct avm_write_bit_buffer* wb) {
-    assert(SV2_is_valid_seq_level_idx(seq_level_idx));
+    assert(is_valid_seq_level_idx(seq_level_idx));
     avm_wb_write_literal(wb, (int)seq_level_idx, LEVEL_BITS);
 }
 

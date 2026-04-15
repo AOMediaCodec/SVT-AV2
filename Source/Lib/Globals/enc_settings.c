@@ -237,7 +237,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         } else {
             // Some levels in the allowable range are undefined by the spec.
             const uint8_t seq_level_idx = major_minor_to_seq_level_idx(bl);
-            if (!is_valid_seq_level_idx(seq_level_idx)) {
+            if (!SV1_is_valid_seq_level_idx(seq_level_idx)) {
                 SVT_ERROR("Invalid or undefined level specified: %d.%d. See AV1 spec Annex A for defined levels.\n",
                           bl.major,
                           bl.minor);
