@@ -254,6 +254,9 @@ typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 
 
 
+#define MAX_PR_NUM 16
+#define MAX_DR_STACK_SIZE 4
+#define MAX_DR_PR_NUM 2
 #define MAX_SEQ_NUM 16
 
 // Macros related to joint shell signaling
@@ -1130,6 +1133,13 @@ enum {
   UV_MODE_INVALID,  // For uv_mode in inter blocks
 } UENUM1BYTE(UV_PREDICTION_MODE);
 typedef UV_PREDICTION_MODE UvPredictionMode;
+
+// enum {
+//   CFL_EXPLICIT,       // av2 cfl
+//   CFL_DERIVED_ALPHA,  // implicit CfL mode with derived scaling factor
+//   CFL_MULTI_PARAM,    // multi hypothesis cross component prediction
+//   CFL_TYPE_COUNT,     // CfL mode type count
+// } UENUM1BYTE(CFL_TYPE);
 // Number of top model rd to store for pruning y modes in intra mode decision
 #define TOP_INTRA_MODEL_COUNT 6
 #define TOP_TX_PART_COUNT 4
