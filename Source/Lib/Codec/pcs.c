@@ -362,10 +362,6 @@ uint32_t svt_aom_get_out_buffer_size(uint32_t picture_width, uint32_t picture_he
     }
 }
 
-// static INLINE int calc_mi_size(int len) {
-//   // len is in mi units. Align to a multiple of SBs.
-//   return ALIGN_POWER_OF_TWO(len, MAX_MIB_SIZE_LOG2);
-// }
 
 static AVM_INLINE void set_mb_mi(CommonModeInfoParams *mi_params, int width,
                                  int height) {
@@ -379,7 +375,7 @@ static AVM_INLINE void set_mb_mi(CommonModeInfoParams *mi_params, int width,
 
   mi_params->mi_cols = aligned_width >> MI_SIZE_LOG2;
   mi_params->mi_rows = aligned_height >> MI_SIZE_LOG2;
-  //mi_params->mi_stride = calc_mi_size(mi_params->mi_cols);
+  mi_params->mi_stride = calc_mi_size(mi_params->mi_cols);
 
   mi_params->mb_cols = (mi_params->mi_cols + 2) >> 2;
   mi_params->mb_rows = (mi_params->mi_rows + 2) >> 2;

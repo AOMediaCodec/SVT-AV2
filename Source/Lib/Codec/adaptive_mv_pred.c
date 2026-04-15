@@ -1390,522 +1390,58 @@ Mv svt_aom_gm_get_motion_vector_enc(const WarpedMotionParams* gm, int32_t allow_
 }
 
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
-// static INLINE int get_mi_grid_idx(const CommonModeInfoParams *const mi_params,
-//                                   int mi_row, int mi_col) {
-//   return mi_row * mi_params->mi_stride + mi_col;
-// }
+#include "avm_compat/av2/common/av2_common_int.h"
 
-// static INLINE int get_alloc_mi_idx(const CommonModeInfoParams *const mi_params,
-//                                    int mi_row, int mi_col) {
-//   const int mi_alloc_size_1dl = mi_size_wide_log2[mi_params->mi_alloc_bsize];
-//   const int mi_alloc_row = mi_row >> mi_alloc_size_1dl;
-//   const int mi_alloc_col = mi_col >> mi_alloc_size_1dl;
+static AVM_INLINE void set_offsets(AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                                   BLOCK_SIZE bsize, int mi_row, int mi_col,
+                                   int bw, int bh, int x_inside_boundary,
+                                   int y_inside_boundary,
+                                   PARTITION_TREE *parent, int index) {
+  const int num_planes = av2_num_planes(cm);
+  const CommonModeInfoParams *const mi_params = &cm->mi_params;
+  const TileInfo *const tile = &xd->tile;
 
-//   return mi_alloc_row * mi_params->mi_alloc_stride + mi_alloc_col;
-// }
+  set_mi_offsets(mi_params, xd, mi_row, mi_col, x_inside_boundary,
+                 y_inside_boundary);
+  xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] = bsize;
+  if (xd->tree_type != CHROMA_PART) {
+    xd->mi[0]->mi_row_start = mi_row;
+    xd->mi[0]->mi_col_start = mi_col;
+  }
+#if CONFIG_RD_DEBUG
+  xd->mi[0]->mi_row = mi_row;
+  xd->mi[0]->mi_col = mi_col;
+#endif
 
-// // For this partition block, set pointers in mi_params->mi_grid_base and xd->mi.
-// static INLINE void set_mi_offsets(const CommonModeInfoParams *const mi_params,
-//                                   MACROBLOCKD *const xd, int mi_row, int mi_col,
-//                                   int x_inside_boundary,
-//                                   int y_inside_boundary) {
-//   // 'mi_grid_base' should point to appropriate memory in 'mi'.
-//   const int mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
-//   const int mi_alloc_idx = get_alloc_mi_idx(mi_params, mi_row, mi_col);
-//   mi_params->mi_grid_base[mi_grid_idx] = &mi_params->mi_alloc[mi_alloc_idx];
-//   // 'xd->mi' should point to an offset in 'mi_grid_base';
-//   xd->mi = mi_params->mi_grid_base + mi_grid_idx;
-//   //mi_params->submi_grid_base[mi_grid_idx] =
-//   //    &mi_params->mi_alloc_sub[mi_alloc_idx];
-//  // xd->submi = mi_params->submi_grid_base + mi_grid_idx;
-//   for (int y = 0; y < y_inside_boundary; y++) {
-//     for (int x = 0; x < x_inside_boundary; x++) {
-//       if (x == 0 && y == 0) continue;
-//       const int mi_alloc_sub_idx =
-//           get_alloc_mi_idx(mi_params, mi_row + y, mi_col + x);
-//       //xd->submi[y * mi_params->mi_stride + x] =
-//       //    &mi_params->mi_alloc_sub[mi_alloc_sub_idx];
-//     }
-//   }
-//   // 'xd->tx_type_map' should point to an offset in 'mi_params->tx_type_map'.
-//   if (xd->tree_type != CHROMA_PART) {
-//     xd->tx_type_map = mi_params->tx_type_map + mi_grid_idx;
-//   }
-//   xd->tx_type_map_stride = mi_params->mi_stride;
-//   if (xd->tree_type != LUMA_PART) {
-//     xd->cctx_type_map = mi_params->cctx_type_map + mi_grid_idx;
-//   }
-//   xd->cctx_type_map_stride = mi_params->mi_stride;
-// }
+  if (xd->tree_type == SHARED_PART) {
+    assert(x_inside_boundary && y_inside_boundary);
+    for (int x = 1; x < x_inside_boundary; ++x) xd->mi[x] = xd->mi[0];
+    int idx = mi_params->mi_stride;
+    for (int y = 1; y < y_inside_boundary; ++y) {
+      memcpy(&xd->mi[idx], &xd->mi[0], x_inside_boundary * sizeof(xd->mi[0]));
+      idx += mi_params->mi_stride;
+    }
+  }
 
+  CHROMA_REF_INFO *chroma_ref_info = &xd->mi[0]->chroma_ref_info;
+  set_chroma_ref_info(xd->tree_type, mi_row, mi_col, index, bsize,
+                      chroma_ref_info, parent ? &parent->chroma_ref_info : NULL,
+                      parent ? parent->bsize : BLOCK_INVALID,
+                      parent ? parent->partition : PARTITION_NONE,
+                      xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
+  set_plane_n4(xd, bw, bh, num_planes, chroma_ref_info);
+  set_entropy_context(xd, mi_row, mi_col, num_planes, chroma_ref_info);
 
-// static INLINE int is_partition_point(BLOCK_SIZE bsize) {
-//   return bsize != BLOCK_4X4 && bsize < BLOCK_SIZES;
-// }
-// // For a block size 'bsize', returns the size of the sub-blocks used by the
-// // given partition type. If the partition produces sub-blocks of different
-// // sizes, then the function returns the size of the first sub-block. If given
-// // partition type is not allowed for given block size, returns
-// // PARTITION_INVALID.
-// static INLINE BLOCK_SIZE get_partition_subsize(BLOCK_SIZE bsize,
-//                                                PARTITION_TYPE partition) {
-//   if (partition == PARTITION_INVALID) {
-//     return BLOCK_INVALID;
-//   } else {
-//     if (is_partition_point(bsize))
-//       return subsize_lookup[partition][bsize];
-//     else
-//       return partition == PARTITION_NONE ? bsize : BLOCK_INVALID;
-//   }
-// }
+  // Distance of Mb to the various image edges. These are specified to 8th pel
+  // as they are always compared to values that are in 1/8th pel units
+  set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
+                 mi_params->mi_cols, chroma_ref_info);
+  xd->mi[0]->chroma_mi_row_start = mi_row;
+  xd->mi[0]->chroma_mi_col_start = mi_col;
 
-
-// // Decide whether a block needs coding multiple chroma coding blocks in it at
-// // once to get around sub-4x4 coding.
-// static INLINE int have_nz_chroma_ref_offset(BLOCK_SIZE bsize,
-//                                             PARTITION_TYPE partition,
-//                                             int subsampling_x,
-//                                             int subsampling_y) {
-//   const int bw = block_size_wide[bsize] >> subsampling_x;
-//   const int bh = block_size_high[bsize] >> subsampling_y;
-//   // Check if block width/height is less than 4.
-//   const int bw_less_than_4 = bw < 4;
-//   const int bh_less_than_4 = bh < 4;
-//   // Check if half block width/height is less than 8.
-//   const int hbw_less_than_4 = bw < 8;
-//   const int hbh_less_than_4 = bh < 8;
-//   // Check if quarter block width/height is less than 16.
-//   const int qbw_less_than_4 = bw < 16;
-//   const int qbh_less_than_4 = bh < 16;
-//   // Check if one-eighth block width/height is less than 32.
-//   const int ebw_less_than_4 = bw < 32;
-//   const int ebh_less_than_4 = bh < 32;
-//   switch (partition) {
-//     case PARTITION_NONE: return bw_less_than_4 || bh_less_than_4;
-//     case PARTITION_HORZ: return bw_less_than_4 || hbh_less_than_4;
-//     case PARTITION_VERT: return hbw_less_than_4 || bh_less_than_4;
-//     case PARTITION_SPLIT: return hbw_less_than_4 || hbh_less_than_4;
-//     case PARTITION_HORZ_4A:
-//     case PARTITION_HORZ_4B: return bw_less_than_4 || ebh_less_than_4;
-//     case PARTITION_VERT_4A:
-//     case PARTITION_VERT_4B: return ebw_less_than_4 || bh_less_than_4;
-//     case PARTITION_HORZ_3: return hbw_less_than_4 || qbh_less_than_4;
-//     case PARTITION_VERT_3: return qbw_less_than_4 || hbh_less_than_4;
-//     default:
-//       assert(0 && "Invalid partition type!");
-//       return 0;
-//       break;
-//   }
-// }
-
-// // Decide whether a subblock is the main chroma reference when its parent block
-// // needs coding multiple chroma coding blocks at once. The function returns a
-// // flag indicating whether the mode info used for the combined chroma block is
-// // located in the subblock.
-// static INLINE int is_sub_partition_chroma_ref(PARTITION_TYPE partition,
-//                                               int index, BLOCK_SIZE bsize,
-//                                               BLOCK_SIZE parent_bsize, int ss_x,
-//                                               int ss_y, int is_offset_started) {
-//   (void)is_offset_started;
-//   (void)parent_bsize;
-//   const int bw = block_size_wide[bsize];
-//   const int bh = block_size_high[bsize];
-//   const int plane_w = bw >> ss_x;
-//   const int plane_h = bh >> ss_y;
-//   const int plane_w_less_than_4 = plane_w < 4;
-//   const int plane_h_less_than_4 = plane_h < 4;
-//   switch (partition) {
-//     case PARTITION_NONE: return 1;
-//     case PARTITION_HORZ:
-//     case PARTITION_VERT: return index == 1;
-//     case PARTITION_SPLIT:
-//       if (is_offset_started) {
-//         return index == 3;
-//       } else {
-//         if (plane_w_less_than_4 && plane_h_less_than_4)
-//           return index == 3;
-//         else if (plane_w_less_than_4)
-//           return index == 1 || index == 3;
-//         else if (plane_h_less_than_4)
-//           return index == 2 || index == 3;
-//         else
-//           return 1;
-//       }
-//     case PARTITION_HORZ_4A:
-//     case PARTITION_HORZ_4B:
-//     case PARTITION_VERT_4A:
-//     case PARTITION_VERT_4B: return index == 3;
-//     case PARTITION_HORZ_3:
-//       if (parent_bsize == BLOCK_8X32) {  // Special case: multiple chroma refs.
-//         assert(is_offset_started == 0);
-//         return index != 1;
-//       } else {
-//         return index == 3;
-//       }
-//     case PARTITION_VERT_3:
-//       if (parent_bsize == BLOCK_32X8) {  // Special case: multiple chroma refs.
-//         assert(is_offset_started == 0);
-//         return index != 1;
-//       } else {
-//         return index == 3;
-//       }
-//     default:
-//       assert(0 && "Invalid partition type!");
-//       return 0;
-//       break;
-//   }
-// }
-
-// static INLINE void set_chroma_ref_offset_size(
-//     int mi_row, int mi_col, PARTITION_TYPE partition, BLOCK_SIZE bsize,
-//     BLOCK_SIZE parent_bsize, int ss_x, int ss_y, CHROMA_REF_INFO *info,
-//     const CHROMA_REF_INFO *parent_info) {
-//   const int plane_w = block_size_wide[bsize] >> ss_x;
-//   const int plane_h = block_size_high[bsize] >> ss_y;
-//   const int plane_w_less_than_4 = plane_w < 4;
-//   const int plane_h_less_than_4 = plane_h < 4;
-//   assert(parent_info->offset_started == 0);
-//   switch (partition) {
-//     case PARTITION_NONE:
-//     case PARTITION_HORZ:
-//     case PARTITION_VERT:
-//     case PARTITION_HORZ_4A:
-//     case PARTITION_HORZ_4B:
-//     case PARTITION_VERT_4A:
-//     case PARTITION_VERT_4B:
-//       info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//       info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//       info->bsize_base = parent_bsize;
-//       break;
-//     case PARTITION_HORZ_3:
-//       if (parent_bsize == BLOCK_8X32) {
-//         // Special case: BLOCK_8X32 has multiple chroma refs:
-//         // - 8x8 block at index 0 (by itself)
-//         // - 4x16 block at index 2 (to be combined with 4x16 block at index 1)
-//         // - 8x8 block at index 3
-//         if (bsize == BLOCK_4X16) {
-//           info->mi_row_chroma_base =
-//               parent_info->mi_row_chroma_base + mi_size_high[BLOCK_8X8];
-//           info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//           info->bsize_base = BLOCK_8X16;
-//         } else {
-//           assert(bsize == BLOCK_8X8);
-//           info->offset_started = 0;  // as block is a chroma ref by itself
-//         }
-//       } else {
-//         info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//         info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//         info->bsize_base = parent_bsize;
-//       }
-//       break;
-//     case PARTITION_VERT_3:
-//       if (parent_bsize == BLOCK_32X8) {
-//         // Special case similar to HORZ_3 above.
-//         if (bsize == BLOCK_16X4) {
-//           info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//           info->mi_col_chroma_base =
-//               parent_info->mi_col_chroma_base + mi_size_wide[BLOCK_8X8];
-//           info->bsize_base = BLOCK_16X8;
-//         } else {
-//           assert(bsize == BLOCK_8X8);
-//           info->offset_started = 0;  // as block is a chroma ref by itself
-//         }
-//       } else {
-//         info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//         info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//         info->bsize_base = parent_bsize;
-//       }
-//       break;
-//     case PARTITION_SPLIT:
-//       if (plane_w_less_than_4 && plane_h_less_than_4) {
-//         info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//         info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//         info->bsize_base = parent_bsize;
-//       } else if (plane_w_less_than_4) {
-//         info->bsize_base = get_partition_subsize(parent_bsize, PARTITION_HORZ);
-//         info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//         if (mi_row == parent_info->mi_row_chroma_base) {
-//           info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//         } else {
-//           info->mi_row_chroma_base =
-//               parent_info->mi_row_chroma_base + mi_size_high[bsize];
-//         }
-//       } else {
-//         assert(plane_h_less_than_4);
-//         info->bsize_base = get_partition_subsize(parent_bsize, PARTITION_VERT);
-//         info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//         if (mi_col == parent_info->mi_col_chroma_base) {
-//           info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//         } else {
-//           info->mi_col_chroma_base =
-//               parent_info->mi_col_chroma_base + mi_size_wide[bsize];
-//         }
-//       }
-//       break;
-//     default: assert(0 && "Invalid partition type!"); break;
-//   }
-// }
-// static INLINE void set_chroma_ref_info(TREE_TYPE tree_type, int mi_row,
-//                                        int mi_col, int index, BLOCK_SIZE bsize,
-//                                        CHROMA_REF_INFO *info,
-//                                        const CHROMA_REF_INFO *parent_info,
-//                                        BLOCK_SIZE parent_bsize,
-//                                        PARTITION_TYPE parent_partition,
-//                                        int ss_x, int ss_y) {
-//   assert(bsize < BLOCK_SIZES_ALL);
-//   initialize_chroma_ref_info(mi_row, mi_col, bsize, info);
-//   if (tree_type == LUMA_PART) {
-//     info->is_chroma_ref = 0;
-//     return;
-//   }
-//   if (tree_type == CHROMA_PART) {
-//     info->is_chroma_ref = 1;
-//     return;
-//   }
-//   if (parent_info == NULL) return;
-//   if (parent_info->is_chroma_ref) {
-//     if (parent_info->offset_started) {
-//       if (is_sub_partition_chroma_ref(parent_partition, index, bsize,
-//                                       parent_bsize, ss_x, ss_y, 1)) {
-//         info->is_chroma_ref = 1;
-//       } else {
-//         info->is_chroma_ref = 0;
-//       }
-//       info->offset_started = 1;
-//       info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//       info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//       info->bsize_base = parent_info->bsize_base;
-//     } else if (have_nz_chroma_ref_offset(parent_bsize, parent_partition, ss_x,
-//                                          ss_y)) {
-//       info->offset_started = 1;
-//       info->is_chroma_ref = is_sub_partition_chroma_ref(
-//           parent_partition, index, bsize, parent_bsize, ss_x, ss_y, 0);
-//       set_chroma_ref_offset_size(mi_row, mi_col, parent_partition, bsize,
-//                                  parent_bsize, ss_x, ss_y, info, parent_info);
-//     }
-//   } else {
-//     info->is_chroma_ref = 0;
-//     info->offset_started = 1;
-//     info->mi_row_chroma_base = parent_info->mi_row_chroma_base;
-//     info->mi_col_chroma_base = parent_info->mi_col_chroma_base;
-//     info->bsize_base = parent_info->bsize_base;
-//   }
-// }
-// static INLINE void set_plane_n4(MACROBLOCKD *const xd, int bw, int bh,
-//                                 const int num_planes,
-//                                 const CHROMA_REF_INFO *chroma_ref_info) {
-//   int i;
-//   for (i = (xd->tree_type == CHROMA_PART); i < num_planes; i++) {
-//     if (chroma_ref_info && i > 0) {
-//       const BLOCK_SIZE plane_bsize = chroma_ref_info->bsize_base;
-//       assert(plane_bsize < BLOCK_SIZES_ALL);
-
-//       xd->plane[i].width =
-//           block_size_wide[plane_bsize] >> xd->plane[i].subsampling_x;
-//       xd->plane[i].height =
-//           block_size_high[plane_bsize] >> xd->plane[i].subsampling_y;
-//     } else {
-//       xd->plane[i].width = (bw * MI_SIZE) >> xd->plane[i].subsampling_x;
-//       xd->plane[i].height = (bh * MI_SIZE) >> xd->plane[i].subsampling_y;
-//     }
-
-//     xd->plane[i].width = AVMMAX(xd->plane[i].width, 4);
-//     xd->plane[i].height = AVMMAX(xd->plane[i].height, 4);
-//   }
-// }
-// static INLINE void set_entropy_context(MACROBLOCKD *xd, int mi_row, int mi_col,
-//                                        const int num_planes,
-//                                        const CHROMA_REF_INFO *chroma_ref_info) {
-//   for (int i = (xd->tree_type == CHROMA_PART); i < num_planes; ++i) {
-//     struct macroblockd_plane *const pd = &xd->plane[i];
-//     // Offset the buffer pointer
-//     const int row_offset =
-//         i && chroma_ref_info ? chroma_ref_info->mi_row_chroma_base : mi_row;
-//     const int col_offset =
-//         i && chroma_ref_info ? chroma_ref_info->mi_col_chroma_base : mi_col;
-//     assert(row_offset >= 0);
-//     assert(col_offset >= 0);
-//     const int above_idx = col_offset;
-//     const int left_idx = row_offset & MAX_MIB_MASK;
-//     //pd->above_entropy_context =
-//     //    &xd->above_entropy_context[i][above_idx >> pd->subsampling_x];
-//     //pd->left_entropy_context =
-//     //    &xd->left_entropy_context[i][left_idx >> pd->subsampling_y];
-//   }
-// }
-
-// static INLINE void set_mi_row_col(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                                   const TileInfo *const tile, int mi_row,
-//                                   int bh, int mi_col, int bw, int mi_rows,
-//                                   int mi_cols,
-//                                   const CHROMA_REF_INFO *chroma_ref_info) {
-//   xd->mb_to_top_edge = -GET_MV_SUBPEL(mi_row * MI_SIZE);
-//   xd->mb_to_bottom_edge = GET_MV_SUBPEL((mi_rows - bh - mi_row) * MI_SIZE);
-//   xd->mb_to_left_edge = -GET_MV_SUBPEL((mi_col * MI_SIZE));
-//   xd->mb_to_right_edge = GET_MV_SUBPEL((mi_cols - bw - mi_col) * MI_SIZE);
-
-//   xd->mi_row = mi_row;
-//   xd->mi_col = mi_col;
-
-//   xd->tile.mi_col_start = tile->mi_col_start;
-//   xd->tile.mi_col_end = tile->mi_col_end;
-//   xd->tile.mi_row_start = tile->mi_row_start;
-//   xd->tile.mi_row_end = tile->mi_row_end;
-
-//   // Are edges available for intra prediction?
-//   xd->up_available = (mi_row > tile->mi_row_start);
-//   xd->left_available = (mi_col > tile->mi_col_start);
-//   xd->chroma_up_available = xd->up_available;
-//   xd->chroma_left_available = xd->left_available;
-
-//   xd->tile.tile_active_mode = tile->tile_active_mode;
-//   //xd->mi[0]->sb_active_mode = xd->sbi ? xd->sbi->sb_active_mode : BRU_ACTIVE_SB;
-//   if (xd->up_available) {
-//     xd->above_mbmi = xd->mi[-xd->mi_stride];
-//   } else {
-//     xd->above_mbmi = NULL;
-//   }
-
-//   if (xd->left_available) {
-//     xd->left_mbmi = xd->mi[-1];
-//   } else {
-//     xd->left_mbmi = NULL;
-//   }
-
-//   if (xd->up_available) {
-//     xd->above_right_mbmi = xd->mi[-xd->mi_stride + bw - 1];
-//   } else {
-//     xd->above_right_mbmi = NULL;
-//   }
-//   if (xd->left_available) {
-//     xd->bottom_left_mbmi = xd->mi[-1 + xd->mi_stride * (bh - 1)];
-//   } else {
-//     xd->bottom_left_mbmi = NULL;
-//   }
-
-//   fetch_spatial_neighbors(xd, cm->mib_size);
-//   fetch_spatial_neighbors_with_line_buffer(xd);
-
-//   if (chroma_ref_info) {
-//     xd->is_chroma_ref = chroma_ref_info->is_chroma_ref;
-//     xd->chroma_left_available =
-//         chroma_ref_info->mi_col_chroma_base > tile->mi_col_start;
-//     xd->chroma_up_available =
-//         chroma_ref_info->mi_row_chroma_base > tile->mi_row_start;
-//     if (xd->is_chroma_ref) {
-//       // To help calculate the "above" and "left" chroma blocks, note that the
-//       // current block may cover multiple luma blocks (eg, if partitioned into
-//       // 4x4 luma blocks).
-//       // First, find the top-left-most luma block covered by this chroma block
-//       const int mi_row_offset = mi_row - chroma_ref_info->mi_row_chroma_base;
-//       const int mi_col_offset = mi_col - chroma_ref_info->mi_col_chroma_base;
-//       MB_MODE_INFO **base_mi =
-//           &xd->mi[-mi_row_offset * xd->mi_stride - mi_col_offset];
-
-//       // Then, we consider the luma region covered by the left or above 4x4
-//       // chroma prediction. We want to point to the chroma reference block in
-//       // that region, which is the bottom-right-most mi unit. This leads to the
-//       // following offsets:
-//       if (xd->chroma_up_available) {
-//         MB_MODE_INFO *const chroma_above_base_mi = base_mi[-xd->mi_stride];
-//         const bool above_mi_uses_decoupled_tree =
-//             chroma_above_base_mi->tree_type != SHARED_PART;
-//         const CHROMA_REF_INFO *const above_base_chroma_ref_info =
-//             &chroma_above_base_mi->chroma_ref_info;
-//         if (above_mi_uses_decoupled_tree ||
-//             above_base_chroma_ref_info->is_chroma_ref) {
-//           xd->chroma_above_mbmi = chroma_above_base_mi;
-//         } else {
-//           const int first_col = above_base_chroma_ref_info->mi_col_chroma_base;
-//           const int last_col = AVMMIN(
-//               first_col + mi_size_wide[above_base_chroma_ref_info->bsize_base] -
-//                   1,
-//               mi_cols - 1);
-//           const int col_offset = last_col - chroma_ref_info->mi_col_chroma_base;
-//           xd->chroma_above_mbmi = base_mi[-xd->mi_stride + col_offset];
-//         }
-//       } else {
-//         xd->chroma_above_mbmi = NULL;
-//       }
-//       if (xd->chroma_left_available) {
-//         MB_MODE_INFO *const chroma_left_base_mi = base_mi[-1];
-//         const CHROMA_REF_INFO *const left_base_chroma_ref_info =
-//             &chroma_left_base_mi->chroma_ref_info;
-//         const bool left_mi_uses_decoupled_tree =
-//             chroma_left_base_mi->tree_type != SHARED_PART;
-//         if (left_mi_uses_decoupled_tree ||
-//             left_base_chroma_ref_info->is_chroma_ref) {
-//           xd->chroma_left_mbmi = chroma_left_base_mi;
-//         } else {
-//           const int first_row = left_base_chroma_ref_info->mi_row_chroma_base;
-//           const int last_row = AVMMIN(
-//               first_row + mi_size_high[left_base_chroma_ref_info->bsize_base] -
-//                   1,
-//               mi_rows - 1);
-//           const int row_offset = last_row - chroma_ref_info->mi_row_chroma_base;
-//           xd->chroma_left_mbmi = base_mi[row_offset * xd->mi_stride - 1];
-//         }
-//       } else {
-//         xd->chroma_left_mbmi = NULL;
-//       }
-//     }
-//   } else {
-//     xd->is_chroma_ref = 1;
-//   }
-
-//   xd->height = bh;
-//   xd->width = bw;
-// }
-// static AVM_INLINE void set_offsets(AV2_COMMON *const cm, MACROBLOCKD *const xd,
-//                                    BLOCK_SIZE bsize, int mi_row, int mi_col,
-//                                    int bw, int bh, int x_inside_boundary,
-//                                    int y_inside_boundary,
-//                                    PARTITION_TREE *parent, int index) {
-//   const int num_planes = av2_num_planes(cm);
-//   const CommonModeInfoParams *const mi_params = &cm->mi_params;
-//   const TileInfo *const tile = &xd->tile;
-
-//   set_mi_offsets(mi_params, xd, mi_row, mi_col, x_inside_boundary,
-//                  y_inside_boundary);
-//   xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] = bsize;
-//   if (xd->tree_type != CHROMA_PART) {
-//     xd->mi[0]->mi_row_start = mi_row;
-//     xd->mi[0]->mi_col_start = mi_col;
-//   }
-// #if CONFIG_RD_DEBUG
-//   xd->mi[0]->mi_row = mi_row;
-//   xd->mi[0]->mi_col = mi_col;
-// #endif
-
-//   if (xd->tree_type == SHARED_PART) {
-//     assert(x_inside_boundary && y_inside_boundary);
-//     for (int x = 1; x < x_inside_boundary; ++x) xd->mi[x] = xd->mi[0];
-//     int idx = mi_params->mi_stride;
-//     for (int y = 1; y < y_inside_boundary; ++y) {
-//       memcpy(&xd->mi[idx], &xd->mi[0], x_inside_boundary * sizeof(xd->mi[0]));
-//       idx += mi_params->mi_stride;
-//     }
-//   }
-
-//   CHROMA_REF_INFO *chroma_ref_info = &xd->mi[0]->chroma_ref_info;
-//   set_chroma_ref_info(xd->tree_type, mi_row, mi_col, index, bsize,
-//                       chroma_ref_info, parent ? &parent->chroma_ref_info : NULL,
-//                       parent ? parent->bsize : BLOCK_INVALID,
-//                       parent ? parent->partition : PARTITION_NONE,
-//                       xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
-//   set_plane_n4(xd, bw, bh, num_planes, chroma_ref_info);
-//   set_entropy_context(xd, mi_row, mi_col, num_planes, chroma_ref_info);
-
-//   // Distance of Mb to the various image edges. These are specified to 8th pel
-//   // as they are always compared to values that are in 1/8th pel units
-//   set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
-//                  mi_params->mi_cols, chroma_ref_info);
-//   xd->mi[0]->chroma_mi_row_start = mi_row;
-//   xd->mi[0]->chroma_mi_col_start = mi_col;
-
-//   //av2_setup_dst_planes(xd->plane, &cm->cur_frame->buf, mi_row, mi_col, 0,
-//   //                     num_planes, chroma_ref_info);
-// }
+  //av2_setup_dst_planes(xd->plane, &cm->cur_frame->buf, mi_row, mi_col, 0,
+  //                     num_planes, chroma_ref_info);
+}
 void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
 
     
@@ -1921,8 +1457,8 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         const int y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         MACROBLOCKD *const xd = ctx->blk_ptr->av2xd;
         PARTITION_TREE *parent = 0;// TODO
-       // set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
-       //             0);
+        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
+                    0);
 
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;

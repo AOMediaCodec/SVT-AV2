@@ -734,7 +734,7 @@ int svt_aom_allow_intrabc(const FrameHeader* frm_hdr, SliceType slice_type) {
     return (slice_type == I_SLICE && frm_hdr->allow_screen_content_tools && frm_hdr->allow_intrabc);
 }
 
-void set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, SV1_TileInfo* tile, int mi_row, int bh, int mi_col, int bw,
+void SV1_set_mi_row_col(PictureControlSet* pcs, MacroBlockD* xd, SV1_TileInfo* tile, int mi_row, int bh, int mi_col, int bw,
                     uint32_t mi_stride, int mi_rows, int mi_cols) {
     xd->mb_to_top_edge    = -((mi_row * MI_SIZE) * 8);
     xd->mb_to_bottom_edge = ((mi_rows - bh - mi_row) * MI_SIZE) * 8;
@@ -950,7 +950,7 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
 
     const int32_t bw = SV1_mi_size_wide[bsize];
     const int32_t bh = SV1_mi_size_high[bsize];
-    set_mi_row_col(pcs,
+    SV1_set_mi_row_col(pcs,
                    blk_ptr->av1xd,
                    &blk_ptr->av1xd->tile,
                    mi_row,
