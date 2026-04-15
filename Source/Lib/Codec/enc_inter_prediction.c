@@ -652,7 +652,7 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, ModeDecisionContext* c
 
     for (int plane = plane_from; plane <= plane_to; ++plane) {
         int32_t         subsampling = plane == 0 ? 0 : 1;
-        const BlockSize plane_bsize = get_plane_block_size(bsize, subsampling, subsampling);
+        const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling, subsampling);
         int64_t         dist, sse;
         int             rate;
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -2252,7 +2252,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         const int       ssx         = plane ? 1 : 0;
         const int       ssy         = plane ? 1 : 0;
-        const BlockSize plane_bsize = get_plane_block_size(bsize, ssx, ssy);
+        const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, ssx, ssy);
         const int       bwidth_uv   = SV1_block_size_wide[plane_bsize];
         const int       bheight_uv  = SV1_block_size_high[plane_bsize];
         //av1_build_interintra_predictors_sbp
@@ -3351,7 +3351,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
         ConvolveParams  conv_params_cr     = get_conv_params_no_round(0, 0, 0, tmp_dst_cr, 64, is_compound, bit_depth);
         const uint8_t   ss_x               = 1; // pd->subsampling_x;
         const uint8_t   ss_y               = 1; //pd->subsampling_y;
-        const BlockSize bsize_uv           = get_plane_block_size(bsize, ss_x, ss_y);
+        const BlockSize bsize_uv           = SV1_get_plane_block_size(bsize, ss_x, ss_y);
         const int       bwidth_uv          = SV1_block_size_wide[bsize_uv];
         const int       bheight_uv         = SV1_block_size_high[bsize_uv];
         const int16_t   pu_origin_y_chroma = ROUND_UV(ref_origin_y) / 2;

@@ -2405,7 +2405,7 @@ void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_siz
 int svt_av2_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, int subsampling_y) {
     assert(is_motion_variation_allowed_bsize(bsize));
 
-    const BlockSize bsize_plane = get_plane_block_size(bsize, subsampling_x, subsampling_y);
+    const BlockSize bsize_plane = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
     switch (bsize_plane) {
 #if DISABLE_CHROMA_U8X8_OBMC
     case SV1_BLOCK_4X4:

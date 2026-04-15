@@ -25,8 +25,8 @@
 #include "../../av2/common/common_data.h"
 #include "quant_common.h"
 //#include "av2/common/entropy.h"
-//#include "av2/common/entropymode.h"
-//#include "mv.h"
+#include "../../av2/common/entropymode.h"
+#include "mv.h"
 //#include "av2/common/scale.h"
 #include "seg_common.h"
 #include "tile_common.h"
@@ -291,11 +291,11 @@ enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
 // #define TXB_COEFF_COST_MAP_SIZE (MAX_MIB_SIZE)
 // #endif
 
-// typedef enum {
-//   BRU_INACTIVE_SB = 0,  //'00'
-//   BRU_SUPPORT_SB = 1,   //'01'
-//   BRU_ACTIVE_SB = 2,    //'10'
-// } BruActiveMode;
+ typedef enum {
+   BRU_INACTIVE_SB = 0,  //'00'
+   BRU_SUPPORT_SB = 1,   //'01'
+   BRU_ACTIVE_SB = 2,    //'10'
+ } BruActiveMode;
 
 // typedef enum {
 //   INVALID_INTRABC_SB_PARTITION = 0,
@@ -767,13 +767,13 @@ typedef struct PARTITION_TREE {
 // PARTITION_TREE *av2_alloc_ptree_node(PARTITION_TREE *parent, int index);
 // void av2_free_ptree_recursive(PARTITION_TREE *ptree);
 
-// typedef struct SB_INFO {
-//   int mi_row;
-//   int mi_col;
-//   BruActiveMode sb_active_mode;
-//   PARTITION_TREE *ptree_root[2];
-//   MvSubpelPrecision sb_mv_precision;
-// } SB_INFO;
+ typedef struct SB_INFO {
+   int mi_row;
+   int mi_col;
+   BruActiveMode sb_active_mode;
+   PARTITION_TREE *ptree_root[2];
+   MvSubpelPrecision sb_mv_precision;
+ } SB_INFO;
 
 // void av2_reset_ptree_in_sbi(SB_INFO *sbi, TREE_TYPE tree_type);
 
@@ -855,197 +855,197 @@ static INLINE PREDICTION_MODE get_uv_mode(UV_PREDICTION_MODE mode) {
 //     mv->col = ref_mv.col + modified_mvd_comp;
 // }
 
-// /*!\brief Returns whether the current block size is square */
-// static INLINE int is_square_block(BLOCK_SIZE bsize) {
-//   return block_size_high[bsize] == block_size_wide[bsize];
-// }
+ /*!\brief Returns whether the current block size is square */
+ static INLINE int is_square_block(BLOCK_SIZE bsize) {
+   return block_size_high[bsize] == block_size_wide[bsize];
+ }
 
-// /*!\brief Returns whether the current block size has height > width. */
-// static INLINE bool is_tall_block(BLOCK_SIZE bsize) {
-//   return block_size_high[bsize] > block_size_wide[bsize];
-// }
+ /*!\brief Returns whether the current block size has height > width. */
+ static INLINE bool is_tall_block(BLOCK_SIZE bsize) {
+   return block_size_high[bsize] > block_size_wide[bsize];
+ }
 
-// /*!\brief Returns whether the current block size has width > height. */
-// static INLINE bool is_wide_block(BLOCK_SIZE bsize) {
-//   return block_size_high[bsize] < block_size_wide[bsize];
-// }
+ /*!\brief Returns whether the current block size has width > height. */
+ static INLINE bool is_wide_block(BLOCK_SIZE bsize) {
+   return block_size_high[bsize] < block_size_wide[bsize];
+ }
 
-// /*!\brief Checks whether extended partition is allowed for current bsize. */
-// static AVM_INLINE bool is_ext_partition_allowed_at_bsize(BLOCK_SIZE bsize,
-//                                                          TREE_TYPE tree_type) {
-//   if (bsize >= BLOCK_SIZES) return false;
-//   // Extended partition is disabled above BLOCK_64X64 to avoid crossing the
-//   // 64X64 boundary.
-//   if (bsize > BLOCK_64X64 && bsize <= BLOCK_LARGEST) {
-//     return false;
-//   }
-//   // At bsize <= 8X8, extended partitions will lead to dimension < 2.
-//   if (bsize <= BLOCK_8X8) {
-//     return false;
-//   }
-//   // For chroma part, we do not allow dimension 4. So anything smaller than
-//   // 16X16 is not allowed.
-//   if (tree_type == CHROMA_PART && bsize <= BLOCK_16X16) {
-//     return false;
-//   }
+ /*!\brief Checks whether extended partition is allowed for current bsize. */
+ static AVM_INLINE bool is_ext_partition_allowed_at_bsize(BLOCK_SIZE bsize,
+                                                          TREE_TYPE tree_type) {
+   if (bsize >= BLOCK_SIZES) return false;
+   // Extended partition is disabled above BLOCK_64X64 to avoid crossing the
+   // 64X64 boundary.
+   if (bsize > BLOCK_64X64 && bsize <= BLOCK_LARGEST) {
+     return false;
+   }
+   // At bsize <= 8X8, extended partitions will lead to dimension < 2.
+   if (bsize <= BLOCK_8X8) {
+     return false;
+   }
+   // For chroma part, we do not allow dimension 4. So anything smaller than
+   // 16X16 is not allowed.
+   if (tree_type == CHROMA_PART && bsize <= BLOCK_16X16) {
+     return false;
+   }
 
-//   // At any dim less than 8, extended partitions will lead to dimension < 2.
-//   if (bsize == BLOCK_4X16 || bsize == BLOCK_16X4) {
-//     return false;
-//   }
-//   // For chroma part, we do not allow dimension 4. So any dimension smaller than
-//   // 16 is not allowed.
-//   if (tree_type == CHROMA_PART &&
-//       (bsize == BLOCK_8X32 || bsize == BLOCK_32X8)) {
-//     return false;
-//   }
-//   return true;
-// }
+   // At any dim less than 8, extended partitions will lead to dimension < 2.
+   if (bsize == BLOCK_4X16 || bsize == BLOCK_16X4) {
+     return false;
+   }
+   // For chroma part, we do not allow dimension 4. So any dimension smaller than
+   // 16 is not allowed.
+   if (tree_type == CHROMA_PART &&
+       (bsize == BLOCK_8X32 || bsize == BLOCK_32X8)) {
+     return false;
+   }
+   return true;
+ }
 
-// /*!\brief Checks whether extended partition is allowed for current bsize and
-//  * rect_type. */
-// static AVM_INLINE bool is_ext_partition_allowed(BLOCK_SIZE bsize,
-//                                                 RECT_PART_TYPE rect_type,
-//                                                 TREE_TYPE tree_type) {
-//   if (!is_ext_partition_allowed_at_bsize(bsize, tree_type)) {
-//     return false;
-//   }
-//   // If 16x8 block performs HORZ_3 split, we'll get a block size 16x2, which is
-//   // invalid. So, extended partitions are disabled. Same goes for tall blocks.
-//   if ((bsize == BLOCK_16X8 && rect_type == HORZ) ||
-//       (bsize == BLOCK_8X16 && rect_type == VERT)) {
-//     return false;
-//   }
-//   // If a 32x16 luma block performs HORZ_3 split, we'll get luma block size of
-//   // 32x4, which implies chroma block size of 16x2, which is invalid. So,
-//   // extended partitions are disabled. Same goes for tall blocks.
-//   if (tree_type == CHROMA_PART &&
-//       ((bsize == BLOCK_32X16 && rect_type == HORZ) ||
-//        (bsize == BLOCK_16X32 && rect_type == VERT))) {
-//     return false;
-//   }
-//   // If 32x8 block performs HORZ_3 split, we'll get a block size 32x2, which is
-//   // invalid. So, extended partitions are disabled. Same goes for tall blocks.
-//   if ((bsize == BLOCK_32X8 && rect_type == HORZ) ||
-//       (bsize == BLOCK_8X32 && rect_type == VERT)) {
-//     return false;
-//   }
-//   // If a 64x16 luma block performs HORZ_3 split, we'll get luma block size of
-//   // 64x4, which invalid. So, extended partitions are disabled. Same goes for
-//   // tall blocks.
-//   if ((bsize == BLOCK_64X16 && rect_type == HORZ) ||
-//       (bsize == BLOCK_16X64 && rect_type == VERT)) {
-//     return false;
-//   }
-//   assert(IMPLIES(rect_type == HORZ,
-//                  subsize_lookup[PARTITION_HORZ_3][bsize] != BLOCK_INVALID));
-//   assert(IMPLIES(rect_type == VERT,
-//                  subsize_lookup[PARTITION_VERT_3][bsize] != BLOCK_INVALID));
-//   return true;
-// }
+ /*!\brief Checks whether extended partition is allowed for current bsize and
+  * rect_type. */
+ static AVM_INLINE bool is_ext_partition_allowed(BLOCK_SIZE bsize,
+                                                 RECT_PART_TYPE rect_type,
+                                                 TREE_TYPE tree_type) {
+   if (!is_ext_partition_allowed_at_bsize(bsize, tree_type)) {
+     return false;
+   }
+   // If 16x8 block performs HORZ_3 split, we'll get a block size 16x2, which is
+   // invalid. So, extended partitions are disabled. Same goes for tall blocks.
+   if ((bsize == BLOCK_16X8 && rect_type == HORZ) ||
+       (bsize == BLOCK_8X16 && rect_type == VERT)) {
+     return false;
+   }
+   // If a 32x16 luma block performs HORZ_3 split, we'll get luma block size of
+   // 32x4, which implies chroma block size of 16x2, which is invalid. So,
+   // extended partitions are disabled. Same goes for tall blocks.
+   if (tree_type == CHROMA_PART &&
+       ((bsize == BLOCK_32X16 && rect_type == HORZ) ||
+        (bsize == BLOCK_16X32 && rect_type == VERT))) {
+     return false;
+   }
+   // If 32x8 block performs HORZ_3 split, we'll get a block size 32x2, which is
+   // invalid. So, extended partitions are disabled. Same goes for tall blocks.
+   if ((bsize == BLOCK_32X8 && rect_type == HORZ) ||
+       (bsize == BLOCK_8X32 && rect_type == VERT)) {
+     return false;
+   }
+   // If a 64x16 luma block performs HORZ_3 split, we'll get luma block size of
+   // 64x4, which invalid. So, extended partitions are disabled. Same goes for
+   // tall blocks.
+   if ((bsize == BLOCK_64X16 && rect_type == HORZ) ||
+       (bsize == BLOCK_16X64 && rect_type == VERT)) {
+     return false;
+   }
+   assert(IMPLIES(rect_type == HORZ,
+                  subsize_lookup[PARTITION_HORZ_3][bsize] != BLOCK_INVALID));
+   assert(IMPLIES(rect_type == VERT,
+                  subsize_lookup[PARTITION_VERT_3][bsize] != BLOCK_INVALID));
+   return true;
+ }
 
-// /*!\brief Checks whether uneven 4-way partition is allowed for current bsize.*/
-// // TODO(now): Refactor with is_uneven_4way_partition_allowed().
-// static AVM_INLINE bool is_uneven_4way_partition_allowed_at_bsize(
-//     BLOCK_SIZE bsize, TREE_TYPE tree_type) {
-//   if (!is_ext_partition_allowed_at_bsize(bsize, tree_type)) return false;
-//   if (bsize > BLOCK_LARGEST) {
-//     if (bsize >= BLOCK_16X64) {  // 16x64, 64x16
-//       assert(bsize <= BLOCK_64X16);
-//       return true;
-//     }
-//     if (tree_type != CHROMA_PART && bsize >= BLOCK_8X32) {  // 8x32, 32x8
-//       assert(bsize <= BLOCK_32X8);
-//       return true;
-//     }
-//     return false;
-//   }
-//   if (bsize >= BLOCK_32X64) {  // 32x64, 64x32, 64x64
-//     assert(bsize <= BLOCK_64X64);
-//     return true;
-//   }
-//   if (tree_type != CHROMA_PART &&
-//       bsize >= BLOCK_16X32) {  // 16x32, 32x16, 32x32
-//     assert(bsize <= BLOCK_32X32);
-//     return true;
-//   }
-//   return false;
-// }
+ /*!\brief Checks whether uneven 4-way partition is allowed for current bsize.*/
+ // TODO(now): Refactor with is_uneven_4way_partition_allowed().
+ static AVM_INLINE bool is_uneven_4way_partition_allowed_at_bsize(
+     BLOCK_SIZE bsize, TREE_TYPE tree_type) {
+   if (!is_ext_partition_allowed_at_bsize(bsize, tree_type)) return false;
+   if (bsize > BLOCK_LARGEST) {
+     if (bsize >= BLOCK_16X64) {  // 16x64, 64x16
+       assert(bsize <= BLOCK_64X16);
+       return true;
+     }
+     if (tree_type != CHROMA_PART && bsize >= BLOCK_8X32) {  // 8x32, 32x8
+       assert(bsize <= BLOCK_32X8);
+       return true;
+     }
+     return false;
+   }
+   if (bsize >= BLOCK_32X64) {  // 32x64, 64x32, 64x64
+     assert(bsize <= BLOCK_64X64);
+     return true;
+   }
+   if (tree_type != CHROMA_PART &&
+       bsize >= BLOCK_16X32) {  // 16x32, 32x16, 32x32
+     assert(bsize <= BLOCK_32X32);
+     return true;
+   }
+   return false;
+ }
 
-// /*!\brief Checks whether uneven 4-way partition is allowed for current bsize and
-//  * rect_type. */
-// static AVM_INLINE bool is_uneven_4way_partition_allowed(
-//     BLOCK_SIZE bsize, RECT_PART_TYPE rect_type, TREE_TYPE tree_type) {
-//   if (!is_ext_partition_allowed(bsize, rect_type, tree_type)) {
-//     return false;
-//   }
-//   if (!is_uneven_4way_partition_allowed_at_bsize(bsize, tree_type)) {
-//     return false;
-//   }
-//   const int bw = block_size_wide[bsize];
-//   const int bh = block_size_high[bsize];
-//   assert(bw <= 64 && bh <= 64);
-//   if (rect_type == HORZ) {
-//     if (bh == 64) return true;
-//     if (bh >= 32 && tree_type != CHROMA_PART) return true;
-//   } else {
-//     assert(rect_type == VERT);
-//     if (bw == 64) return true;
-//     if (bw >= 32 && tree_type != CHROMA_PART) return true;
-//   }
-//   return false;
-// }
+ /*!\brief Checks whether uneven 4-way partition is allowed for current bsize and
+  * rect_type. */
+ static AVM_INLINE bool is_uneven_4way_partition_allowed(
+     BLOCK_SIZE bsize, RECT_PART_TYPE rect_type, TREE_TYPE tree_type) {
+   if (!is_ext_partition_allowed(bsize, rect_type, tree_type)) {
+     return false;
+   }
+   if (!is_uneven_4way_partition_allowed_at_bsize(bsize, tree_type)) {
+     return false;
+   }
+   const int bw = block_size_wide[bsize];
+   const int bh = block_size_high[bsize];
+   assert(bw <= 64 && bh <= 64);
+   if (rect_type == HORZ) {
+     if (bh == 64) return true;
+     if (bh >= 32 && tree_type != CHROMA_PART) return true;
+   } else {
+     assert(rect_type == VERT);
+     if (bw == 64) return true;
+     if (bw >= 32 && tree_type != CHROMA_PART) return true;
+   }
+   return false;
+ }
 
-// /*!\brief Returns the rect_type that's implied by the bsize. If the rect_type
-//  * cannot be derived from bsize, returns RECT_INVALID. */
-// static AVM_INLINE RECT_PART_TYPE
-// rect_type_implied_by_bsize(BLOCK_SIZE bsize, TREE_TYPE tree_type) {
-//   // Handle luma part first
-//   if (bsize == BLOCK_128X256) {
-//     return HORZ;
-//   }
-//   if (bsize == BLOCK_256X128) {
-//     return VERT;
-//   }
-//   if (bsize == BLOCK_4X8 || bsize == BLOCK_64X128 || bsize == BLOCK_4X16) {
-//     return HORZ;
-//   }
-//   if (bsize == BLOCK_8X4 || bsize == BLOCK_128X64 || bsize == BLOCK_16X4) {
-//     return VERT;
-//   }
-//   // For chroma, we do not allow dimension of 4. If If we have BLOCK_8X16, we
-//   // can only do HORZ.
-//   if (tree_type == CHROMA_PART) {
-//     if (bsize == BLOCK_8X16 || bsize == BLOCK_8X32) {
-//       return HORZ;
-//     }
-//     if (bsize == BLOCK_16X8 || bsize == BLOCK_32X8) {
-//       return VERT;
-//     }
-//   }
-//   return RECT_INVALID;
-// }
+ /*!\brief Returns the rect_type that's implied by the bsize. If the rect_type
+  * cannot be derived from bsize, returns RECT_INVALID. */
+ static AVM_INLINE RECT_PART_TYPE
+ rect_type_implied_by_bsize(BLOCK_SIZE bsize, TREE_TYPE tree_type) {
+   // Handle luma part first
+   if (bsize == BLOCK_128X256) {
+     return HORZ;
+   }
+   if (bsize == BLOCK_256X128) {
+     return VERT;
+   }
+   if (bsize == BLOCK_4X8 || bsize == BLOCK_64X128 || bsize == BLOCK_4X16) {
+     return HORZ;
+   }
+   if (bsize == BLOCK_8X4 || bsize == BLOCK_128X64 || bsize == BLOCK_16X4) {
+     return VERT;
+   }
+   // For chroma, we do not allow dimension of 4. If If we have BLOCK_8X16, we
+   // can only do HORZ.
+   if (tree_type == CHROMA_PART) {
+     if (bsize == BLOCK_8X16 || bsize == BLOCK_8X32) {
+       return HORZ;
+     }
+     if (bsize == BLOCK_16X8 || bsize == BLOCK_32X8) {
+       return VERT;
+     }
+   }
+   return RECT_INVALID;
+ }
 
-// /*!\brief Returns whether square split is allowed for current bsize. */
-// static AVM_INLINE bool is_square_split_eligible(BLOCK_SIZE bsize,
-//                                                 BLOCK_SIZE sb_size) {
-//   (void)sb_size;
-//   return bsize == BLOCK_128X128 || bsize == BLOCK_256X256;
-// }
+ /*!\brief Returns whether square split is allowed for current bsize. */
+ static AVM_INLINE bool is_square_split_eligible(BLOCK_SIZE bsize,
+                                                 BLOCK_SIZE sb_size) {
+   (void)sb_size;
+   return bsize == BLOCK_128X128 || bsize == BLOCK_256X256;
+ }
 
-// /*!\brief Returns whether the current partition is horizontal type or vertical
-//  * type. */
-// static AVM_INLINE RECT_PART_TYPE get_rect_part_type(PARTITION_TYPE partition) {
-//   if (partition == PARTITION_HORZ || partition == PARTITION_HORZ_3 ||
-//       partition == PARTITION_HORZ_4A || partition == PARTITION_HORZ_4B) {
-//     return HORZ;
-//   } else if (partition == PARTITION_VERT || partition == PARTITION_VERT_3 ||
-//              partition == PARTITION_VERT_4A || partition == PARTITION_VERT_4B) {
-//     return VERT;
-//   }
-//   assert(0 && "Rectangular partition expected!");
-//   return NUM_RECT_PARTS;
-// }
+ /*!\brief Returns whether the current partition is horizontal type or vertical
+  * type. */
+ static AVM_INLINE RECT_PART_TYPE get_rect_part_type(PARTITION_TYPE partition) {
+   if (partition == PARTITION_HORZ || partition == PARTITION_HORZ_3 ||
+       partition == PARTITION_HORZ_4A || partition == PARTITION_HORZ_4B) {
+     return HORZ;
+   } else if (partition == PARTITION_VERT || partition == PARTITION_VERT_3 ||
+              partition == PARTITION_VERT_4A || partition == PARTITION_VERT_4B) {
+     return VERT;
+   }
+   assert(0 && "Rectangular partition expected!");
+   return NUM_RECT_PARTS;
+ }
 
 // static INLINE int has_second_ref(const MB_MODE_INFO *mbmi) {
 //   return is_inter_ref_frame(mbmi->ref_frame[1]);
@@ -1190,12 +1190,12 @@ static INLINE BLOCK_SIZE get_partition_subsize(BLOCK_SIZE bsize,
 //   }
 // }
 
-// static INLINE int is_partition_valid(BLOCK_SIZE bsize, PARTITION_TYPE p) {
-//   if (is_partition_point(bsize))
-//     return get_partition_subsize(bsize, p) < BLOCK_SIZES_ALL;
-//   else
-//     return p == PARTITION_NONE;
-// }
+ static INLINE int is_partition_valid(BLOCK_SIZE bsize, PARTITION_TYPE p) {
+   if (is_partition_point(bsize))
+     return get_partition_subsize(bsize, p) < BLOCK_SIZES_ALL;
+   else
+     return p == PARTITION_NONE;
+ }
 
 static INLINE void initialize_chroma_ref_info(int mi_row, int mi_col,
                                               BLOCK_SIZE bsize,
@@ -2141,14 +2141,14 @@ typedef struct macroblockd {
    * ith mi column of the plane pth in this *frame*, wrt current 'mi_row'. This
    * is a pointer into 'cm->above_contexts.partition'.
    */
-  //PARTITION_CONTEXT *above_partition_context[MAX_MB_PLANE];
+  PARTITION_CONTEXT *above_partition_context[MAX_MB_PLANE];
   /*!
    * Partition contexts for the left blocks.
    * left_partition_context[p][i] corresponds to left partition context for ith
    * mi row of pth plane in this *superblock*, wrt current 'mi_col'.
    * Note: These contain actual data, NOT pointers.
    */
-  //PARTITION_CONTEXT left_partition_context[MAX_MB_PLANE][MAX_MIB_SIZE];
+  PARTITION_CONTEXT left_partition_context[MAX_MB_PLANE][MAX_MIB_SIZE];
 
   /**
    * \name Default values for the two restoration filters for each plane.
@@ -2210,7 +2210,7 @@ typedef struct macroblockd {
   /*!
    * Current CDFs of all the symbols for the current tile.
    */
-  //FRAME_CONTEXT *tile_ctx;
+  FRAME_CONTEXT *tile_ctx;
 
   /*!
    * Bit depth: copied from cm->seq_params.bit_depth for convenience.
@@ -2628,16 +2628,16 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   return intra_mode_to_tx_type(mbmi, plane_type);
 // }
 
-// // Implements the get_plane_residual_size() function in the spec (Section
-// // 5.11.38. Get plane residual size function).
-// static INLINE BLOCK_SIZE get_plane_block_size(BLOCK_SIZE bsize,
-//                                               int subsampling_x,
-//                                               int subsampling_y) {
-//   assert(bsize < BLOCK_SIZES_ALL);
-//   assert(subsampling_x >= 0 && subsampling_x < 2);
-//   assert(subsampling_y >= 0 && subsampling_y < 2);
-//   return ss_size_lookup[bsize][subsampling_x][subsampling_y];
-// }
+ // Implements the get_plane_residual_size() function in the spec (Section
+ // 5.11.38. Get plane residual size function).
+ static INLINE BLOCK_SIZE get_plane_block_size(BLOCK_SIZE bsize,
+                                               int subsampling_x,
+                                               int subsampling_y) {
+   assert(bsize < BLOCK_SIZES_ALL);
+   assert(subsampling_x >= 0 && subsampling_x < 2);
+   assert(subsampling_y >= 0 && subsampling_y < 2);
+   return ss_size_lookup[bsize][subsampling_x][subsampling_y];
+ }
 
 // static INLINE int skip_parsing_recon(int row, int col, int subsampling_x,
 //                                      int subsampling_y, bool lossless) {

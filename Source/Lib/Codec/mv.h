@@ -12,7 +12,16 @@
 #ifndef AOM_AV1_COMMON_MV_H_
 #define AOM_AV1_COMMON_MV_H_
 
-#include "definitions.h"
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stddef.h>
+#include <assert.h>
+#include "avm_definitions.h"
+#include "avm_compat/config/avm_config.h"
+#include "avm_compat/avm_ports/mem.h"
+#include "avm_compat/av2/common/common_data.h"
+#include "avm_compat/avm_dsp/avm_dsp_common.h"
 
 #ifdef __cplusplus
 extern "C" {

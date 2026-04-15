@@ -310,6 +310,7 @@ set(all_files
 set(avm_compat_files
         avm_compat/av2/common/av2_common_int.h
         avm_compat/av2/common/enums.h
+        avm_compat/av2/common/bru.h
         avm_compat/av2/common/blockd.h
         avm_compat/av2/common/common.h
         avm_compat/av2/common/common_data.h

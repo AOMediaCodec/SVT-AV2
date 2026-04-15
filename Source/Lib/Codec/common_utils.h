@@ -127,7 +127,7 @@ static INLINE PredictionMode SV1_get_uv_mode(UvPredictionMode mode) {
     return g_uv2y[mode];
 }
 
-static INLINE BlockSize get_plane_block_size(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
+static INLINE BlockSize SV1_get_plane_block_size(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
     if (bsize == SV1_BLOCK_INVALID) {
         return SV1_BLOCK_INVALID;
     }
@@ -135,7 +135,7 @@ static INLINE BlockSize get_plane_block_size(BlockSize bsize, int32_t subsamplin
 }
 
 static INLINE TxSize av1_get_max_uv_txsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y) {
-    const BlockSize plane_bsize = get_plane_block_size(bsize, subsampling_x, subsampling_y);
+    const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
     TxSize          uv_tx       = SV1_TX_INVALID;
     if (plane_bsize < SV1_BLOCK_SIZES_ALL) {
         uv_tx = blocksize_to_txsize[plane_bsize];

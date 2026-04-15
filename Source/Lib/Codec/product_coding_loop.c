@@ -153,7 +153,7 @@ static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDec
     const int       org_y           = mi_row << MI_SIZE_LOG2;
     const int       blk_origin_x_uv = ROUND_UV(org_x) >> 1;
     const int       blk_origin_y_uv = ROUND_UV(org_y) >> 1;
-    const BlockSize bsize_uv        = get_plane_block_size(bsize, 1, 1);
+    const BlockSize bsize_uv        = SV1_get_plane_block_size(bsize, 1, 1);
     const int       bwidth_uv       = SV1_block_size_wide[bsize_uv];
     const int       bheight_uv      = SV1_block_size_high[bsize_uv];
     const bool      has_chroma      = is_chroma_reference(mi_row, mi_col, bsize, 1, 1);
@@ -423,7 +423,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
     const int       blk_org_y    = mi_row << MI_SIZE_LOG2;
     const int       blk_org_x_uv = ROUND_UV(blk_org_x) >> 1;
     const int       blk_org_y_uv = ROUND_UV(blk_org_y) >> 1;
-    const BlockSize bsize_uv     = get_plane_block_size(bsize, 1, 1);
+    const BlockSize bsize_uv     = SV1_get_plane_block_size(bsize, 1, 1);
     const int       bwidth_uv    = SV1_block_size_wide[bsize_uv];
     const int       bheight_uv   = SV1_block_size_high[bsize_uv];
     const bool      has_chroma   = is_chroma_reference(mi_row, mi_col, bsize, 1, 1);
@@ -10389,7 +10389,9 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
             ctx->blk_geom                   = get_blk_geom_mds(scs->blk_geom_mds, blk_idx_mds);
             pc_tree->block_data[shape][nsi] = ctx->blk_ptr = &ctx->md_blk_arr_nsq[blk_idx_mds];
 
-#if USE_32X32_ONLY
+#if USE_64X64_ONLY
+            assert(ctx->blk_geom->bwidth == 64 && ctx->blk_geom->bheight == 64);
+#elif USE_32X32_ONLY
             assert(ctx->blk_geom->bwidth == 32 && ctx->blk_geom->bheight == 32);
 #endif
             // Get the origin of the current block (within the NSQ shape). Don't want to overwrite
