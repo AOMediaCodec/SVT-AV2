@@ -24,7 +24,6 @@
 #include "definitions.h"
 #include "transforms.h"
 #include "TxfmCommon.h"
-#include "cabac_context_model.h"  // use tx_type_to_class
 #include "util.h"
 #include "random.h"
 

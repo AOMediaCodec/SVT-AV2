@@ -18,7 +18,6 @@
 #include "enc_dec_results.h"
 #include "ec_results.h"
 #include "rc_tasks.h"
-#include "cabac_context_model.h"
 #include "svt_log.h"
 #include "common_dsp_rtcd.h"
 #include "avm_compat/av2/common/entropymode.h"

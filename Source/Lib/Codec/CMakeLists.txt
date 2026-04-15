@@ -83,8 +83,6 @@ set(all_files
         blend_a64_mask.c
         block_structures.c
         block_structures.h
-        cabac_context_model.c
-        cabac_context_model.h
         cdef.c
         cdef.h
         cdef_process.c

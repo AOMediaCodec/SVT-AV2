@@ -19,7 +19,6 @@
 #include "pic_buffer_desc.h"
 #include "sequence_control_set.h"
 #include "pcs.h"
-#include "cabac_context_model.h"
 #include "mode_decision.h"
 #include "enc_intra_prediction.h"
 #include "bitstream_unit.h"

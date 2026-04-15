@@ -13,7 +13,7 @@
 #define EncodeTxbRef_h
 
 #include <stdint.h>
-#include "cabac_context_model.h"
+#include "avm_compat/av2/common/entropymode.h"
 
 #ifdef __cplusplus
 extern "C" {

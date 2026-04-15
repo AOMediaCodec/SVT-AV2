@@ -15,7 +15,6 @@
 #include "definitions.h"
 #include "synonyms.h"
 
-#include "cabac_context_model.h"
 #include "full_loop.h"
 #include "motion_estimation.h" //svt_aom_downsample_2d_c()
 

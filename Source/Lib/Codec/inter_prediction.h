@@ -17,7 +17,6 @@
 #include "object.h"
 #include "filter.h"
 #include "convolve.h"
-#include "cabac_context_model.h"
 #include "common_utils.h"
 
 #ifdef __cplusplus

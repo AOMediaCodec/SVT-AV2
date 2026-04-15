@@ -16,7 +16,6 @@
 #include "sys_resource_manager.h"
 #include "pred_structure.h"
 #include "object.h"
-#include "cabac_context_model.h"
 
 #ifdef __cplusplus
 extern "C" {

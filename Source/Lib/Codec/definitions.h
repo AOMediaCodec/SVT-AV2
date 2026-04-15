@@ -74,6 +74,15 @@ void svt_aom_assert_err(uint32_t condition, char* err_msg);
 
 #define NEAREST_NEAR_MV_CNT 4 // 1 nearest + 3 near
 
+typedef struct {
+    avm_cdf_prob* color_map_cdf;
+    uint8_t token;
+#if CONFIG_NEW_COLOR_MAP_CODING
+    avm_cdf_prob* identity_row_cdf;
+    uint8_t identity_row_flag;
+#endif
+} TOKENEXTRA;
+
 typedef struct SharpnessCtrls {
     uint8_t scene_transition;
     uint8_t tf;
