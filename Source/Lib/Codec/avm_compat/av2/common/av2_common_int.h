@@ -3800,7 +3800,7 @@ static INLINE void set_entropy_context(MACROBLOCKD *xd, int mi_row, int mi_col,
     assert(row_offset >= 0);
     assert(col_offset >= 0);
     const int above_idx = col_offset;
-    const int left_idx = row_offset & MAX_MIB_MASK;
+    //const int left_idx = row_offset & MAX_MIB_MASK;
     // pd->above_entropy_context =
     //     &xd->above_entropy_context[i][above_idx >> pd->subsampling_x];
     // pd->left_entropy_context =
