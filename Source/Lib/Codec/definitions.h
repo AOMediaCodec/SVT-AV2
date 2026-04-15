@@ -1213,9 +1213,7 @@ typedef enum FrameContextIndex {
 #endif
 #define MIN_QP_VALUE 0
 #define MAX_QP_VALUE 63
-// Total number of QM sets stored
-#define QM_LEVEL_BITS 4
-#define NUM_QM_LEVELS (1 << QM_LEVEL_BITS)
+
 // av1_loopfilter.h
 #define MAX_LOOP_FILTER 63
 #define SIMD_WIDTH 16

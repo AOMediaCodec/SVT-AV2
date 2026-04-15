@@ -39,8 +39,8 @@ extern "C" {
 #define QINDEX_RANGE_10_BITS (MAXQ_10_BITS - MINQ + 1)
 
 // Total number of QM sets stored
-#define AV2_QM_LEVEL_BITS 4
-#define AV2_NUM_QM_LEVELS (1 << QM_LEVEL_BITS)
+#define QM_LEVEL_BITS 4
+#define NUM_QM_LEVELS (1 << QM_LEVEL_BITS)
 #define NUM_CUSTOM_QMS (NUM_QM_LEVELS - 1)
 #define QM_TOTAL_SIZE (4 * 4 + 8 * 8 + 16 * 16 + 32 * 32 + 2 * (4 * 8 + 8 * 16 + 16 * 32 + 4 * 16 + 8 * 32 + 4 * 32))
 
