@@ -362,6 +362,39 @@ uint32_t svt_aom_get_out_buffer_size(uint32_t picture_width, uint32_t picture_he
     }
 }
 
+// static INLINE int calc_mi_size(int len) {
+//   // len is in mi units. Align to a multiple of SBs.
+//   return ALIGN_POWER_OF_TWO(len, MAX_MIB_SIZE_LOG2);
+// }
+
+static AVM_INLINE void set_mb_mi(CommonModeInfoParams *mi_params, int width,
+                                 int height) {
+  // Ensure that the decoded width and height are both multiples of
+  // 8 luma pixels (note: this may only be a multiple of 4 chroma pixels if
+  // subsampling is used).
+  // This simplifies the implementation of various experiments,
+  // eg. cdef, which operates on units of 8x8 luma pixels.
+  const int aligned_width = ALIGN_POWER_OF_TWO(width, 3);
+  const int aligned_height = ALIGN_POWER_OF_TWO(height, 3);
+
+  mi_params->mi_cols = aligned_width >> MI_SIZE_LOG2;
+  mi_params->mi_rows = aligned_height >> MI_SIZE_LOG2;
+  //mi_params->mi_stride = calc_mi_size(mi_params->mi_cols);
+
+  mi_params->mb_cols = (mi_params->mi_cols + 2) >> 2;
+  mi_params->mb_rows = (mi_params->mi_rows + 2) >> 2;
+  mi_params->MBs = mi_params->mb_rows * mi_params->mb_cols;
+  
+  mi_params->mi_alloc_bsize = BLOCK_4X4;
+
+  const int mi_alloc_size_1d = mi_size_wide[mi_params->mi_alloc_bsize];
+  mi_params->mi_alloc_stride =
+      (mi_params->mi_stride + mi_alloc_size_1d - 1) / mi_alloc_size_1d;
+
+  assert(mi_size_wide[mi_params->mi_alloc_bsize] ==
+         mi_size_high[mi_params->mi_alloc_bsize]);
+}
+
 /*
 pcs_update_param: update the parameters in PictureParentControlSet for changing the resolution on the fly
 */
@@ -1377,8 +1410,9 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
     object_ptr->av1_cm->byte_alignment = 0;
     memset(&object_ptr->av1_cm->rst_frame, 0, sizeof(Yv12BufferConfig));
 
-    init_av2_cm_data(object_ptr->av2_cm);
-   
+    init_av2_cm_data(object_ptr->av2_cm);       
+    set_mb_mi(&object_ptr->av2_cm->mi_params, init_data_ptr->picture_width,
+                                 init_data_ptr->picture_height);
 
 
     EB_MALLOC_ARRAY(object_ptr->av1x, 1);

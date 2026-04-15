@@ -85,6 +85,150 @@ static const int tx_size_high_unit[TX_SIZES_ALL] = {
 };
 
 
+/* clang-format off */
+// This table covers all block sizes.
+static const BLOCK_SIZE
+    subsize_lookup[ALL_PARTITION_TYPES][BLOCK_SIZES_ALL] = { {
+    // PARTITION_NONE
+    BLOCK_4X4,                                   // 4
+    BLOCK_4X8,     BLOCK_8X4,     BLOCK_8X8,     // 8
+    BLOCK_8X16,    BLOCK_16X8,    BLOCK_16X16,   // 16
+    BLOCK_16X32,   BLOCK_32X16,   BLOCK_32X32,   // 32
+    BLOCK_32X64,   BLOCK_64X32,   BLOCK_64X64,   // 64
+    BLOCK_64X128,  BLOCK_128X64,  BLOCK_128X128, // 128
+    BLOCK_128X256, BLOCK_256X128, BLOCK_256X256, // 256
+    BLOCK_4X16,    BLOCK_16X4,                   // 4,16
+    BLOCK_8X32,    BLOCK_32X8,                   // 8,32
+    BLOCK_16X64,   BLOCK_64X16,                  // 16,64
+    BLOCK_4X32,    BLOCK_32X4,                   // 4, 32
+    BLOCK_8X64,    BLOCK_64X8,                   // 8, 64
+  }, {
+    // PARTITION_HORZ
+    BLOCK_INVALID,                               // 4
+    BLOCK_4X4,     BLOCK_INVALID, BLOCK_8X4,     // 8
+    BLOCK_8X8,     BLOCK_16X4,    BLOCK_16X8,    // 16
+    BLOCK_16X16,   BLOCK_32X8,    BLOCK_32X16,   // 32
+    BLOCK_32X32,   BLOCK_64X16,   BLOCK_64X32,   // 64
+    BLOCK_64X64,   BLOCK_INVALID, BLOCK_128X64,  // 128
+    BLOCK_128X128, BLOCK_INVALID, BLOCK_256X128, // 256
+    BLOCK_4X8,     BLOCK_INVALID,                // 4,16
+    BLOCK_8X16,    BLOCK_32X4,                   // 8,32
+    BLOCK_16X32,   BLOCK_64X8,                   // 16,64
+    BLOCK_4X16,    BLOCK_INVALID,                // 4, 32
+    BLOCK_8X32,    BLOCK_INVALID,                // 8, 64
+  }, {
+    // PARTITION_VERT
+    BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_4X4,     BLOCK_4X8,     // 8
+    BLOCK_4X16,    BLOCK_8X8,     BLOCK_8X16,    // 16
+    BLOCK_8X32,    BLOCK_16X16,   BLOCK_16X32,   // 32
+    BLOCK_16X64,   BLOCK_32X32,   BLOCK_32X64,   // 64
+    BLOCK_INVALID, BLOCK_64X64,   BLOCK_64X128,  // 128
+    BLOCK_INVALID, BLOCK_128X128, BLOCK_128X256, // 256
+    BLOCK_INVALID, BLOCK_8X4,                    // 4,16
+    BLOCK_4X32,    BLOCK_16X8,                   // 8,32
+    BLOCK_8X64,    BLOCK_32X16,                  // 16,64
+    BLOCK_INVALID, BLOCK_16X4,                   // 4, 32
+    BLOCK_INVALID, BLOCK_32X8,                   // 8, 64
+  }, {
+    // PARTITION_HORZ_3
+    BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 8
+    BLOCK_8X4,     BLOCK_INVALID, BLOCK_16X4,    // 16
+    BLOCK_16X8,    BLOCK_32X4, BLOCK_32X8,       // 32
+    BLOCK_32X16,   BLOCK_64X8, BLOCK_64X16,      // 64
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 128
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 256
+    BLOCK_INVALID, BLOCK_INVALID,                // 4,16
+    BLOCK_8X8,     BLOCK_INVALID,                // 8,32
+    BLOCK_16X16,   BLOCK_INVALID,                // 16,64
+    BLOCK_INVALID, BLOCK_INVALID,                // 4, 32
+    BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
+  }, {
+    // PARTITION_VERT_3
+    BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 8
+    BLOCK_INVALID, BLOCK_4X8,     BLOCK_4X16,    // 16
+    BLOCK_4X32,    BLOCK_8X16,    BLOCK_8X32,    // 32
+    BLOCK_8X64,    BLOCK_16X32,   BLOCK_16X64,   // 64
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 128
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 256
+    BLOCK_INVALID, BLOCK_INVALID,                // 4,16
+    BLOCK_INVALID, BLOCK_8X8,                    // 8,32
+    BLOCK_INVALID, BLOCK_16X16,                  // 16,64
+    BLOCK_INVALID, BLOCK_INVALID,                // 4, 32
+    BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
+  }, {  // PARTITION_HORZ_4A
+    BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 8
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 16
+    BLOCK_16X4,    BLOCK_INVALID, BLOCK_32X4,    // 32
+    BLOCK_32X8,    BLOCK_INVALID, BLOCK_64X8,    // 64
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 128
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 256
+    BLOCK_INVALID, BLOCK_INVALID,                // 4,16
+    BLOCK_8X4,     BLOCK_INVALID,                // 8,32
+    BLOCK_16X8,    BLOCK_INVALID,                // 16,64
+    BLOCK_INVALID, BLOCK_INVALID,                // 4, 32
+    BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
+  }, {  // PARTITION_HORZ_4B
+    BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 8
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 16
+    BLOCK_16X4,    BLOCK_INVALID, BLOCK_32X4,    // 32
+    BLOCK_32X8,    BLOCK_INVALID, BLOCK_64X8,    // 64
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 128
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 256
+    BLOCK_INVALID, BLOCK_INVALID,                // 4,16
+    BLOCK_8X4,     BLOCK_INVALID,                // 8,32
+    BLOCK_16X8,    BLOCK_INVALID,                // 16,64
+    BLOCK_INVALID, BLOCK_INVALID,                // 4, 32
+    BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
+  }, {  // PARTITION_VERT_4A
+    BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 8
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 16
+    BLOCK_INVALID, BLOCK_4X16,    BLOCK_4X32,    // 32
+    BLOCK_INVALID, BLOCK_8X32,    BLOCK_8X64,    // 64
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 128
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 256
+    BLOCK_INVALID, BLOCK_INVALID,                // 4,16
+    BLOCK_INVALID, BLOCK_4X8,                    // 8,32
+    BLOCK_INVALID, BLOCK_8X16,                   // 16,64
+    BLOCK_INVALID, BLOCK_INVALID,                // 4, 32
+    BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
+  }, {  // PARTITION_VERT_4B
+     BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 8
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 16
+    BLOCK_INVALID, BLOCK_4X16,    BLOCK_4X32,    // 32
+    BLOCK_INVALID, BLOCK_8X32,    BLOCK_8X64,    // 64
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 128
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_INVALID, // 256
+    BLOCK_INVALID, BLOCK_INVALID,                // 4,16
+    BLOCK_INVALID, BLOCK_4X8,                    // 8,32
+    BLOCK_INVALID, BLOCK_8X16,                   // 16,64
+    BLOCK_INVALID, BLOCK_INVALID,                // 4, 32
+    BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
+  }, {
+    // PARTITION_SPLIT
+    BLOCK_INVALID,                               // 4
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_4X4,     // 8
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_8X8,     // 16
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_16X16,   // 32
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_32X32,   // 64
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_64X64,   // 128
+    BLOCK_INVALID, BLOCK_INVALID, BLOCK_128X128, // 256
+    BLOCK_INVALID, BLOCK_INVALID,                // 4,16
+    BLOCK_INVALID, BLOCK_INVALID,                // 8,32
+    BLOCK_INVALID, BLOCK_INVALID,                // 16,64
+    BLOCK_INVALID, BLOCK_INVALID,                // 4, 32
+    BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
+  },
+};
+/* clang-format on */
+
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

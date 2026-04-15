@@ -205,7 +205,7 @@ static INLINE int get_sqr_bsize_idx(BlockSize bsize) {
 // Conversion tables).
 // Note: the input block size should be square.
 // Otherwise it's considered invalid.
-static INLINE BlockSize get_partition_subsize(BlockSize bsize,
+static INLINE BlockSize SV1_get_partition_subsize(BlockSize bsize,
     PartitionType partition) {
     if (partition == SV1_PARTITION_INVALID) {
         return SV1_BLOCK_INVALID;
@@ -305,7 +305,7 @@ static INLINE BlockSize partition_mi_offset(const BlockSize bsize, const Part sh
     default:
         assert(0 && "invalid shape");
     }
-    return get_partition_subsize(bsize, sub_bsize_part);
+    return SV1_get_partition_subsize(bsize, sub_bsize_part);
 }
 
 static INLINE bool is_chroma_reference(int mi_row, int mi_col, BlockSize bsize, int ss_x, int ss_y) {
