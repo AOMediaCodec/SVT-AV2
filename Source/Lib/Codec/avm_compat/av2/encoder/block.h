@@ -17,6 +17,8 @@
 #define AVM_AV2_ENCODER_BLOCK_H_
 
 #include "../common/entropymode.h"
+#include "../common/enums.h"
+#include "../common/blockd.h"
 
 #ifdef __cplusplus
 extern "C" {

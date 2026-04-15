@@ -29,6 +29,7 @@
 #include "mode_decision.h"
 #include "restoration.h"
 #include "avm_compat/av2/common/entropymode.h"
+#include "avm_compat/av2/common/bru.h"
 #include "avm_compat/avm_dsp/bitwriter_buffer.h"
 
 const uint8_t eob_to_pos_small[33] = {
@@ -677,7 +678,7 @@ static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec
                                                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
         if (has_uv) {
-            const BlockSize bsize_uv   = get_plane_block_size(bsize, 1, 1);
+            const BlockSize bsize_uv   = SV1_get_plane_block_size(bsize, 1, 1);
             const int       bwidth_uv  = SV1_block_size_wide[bsize_uv];
             const int       bheight_uv = SV1_block_size_high[bsize_uv];
             svt_aom_neighbor_array_unit_mode_write(cb_dc_sign_level_coeff_na,
@@ -978,6 +979,126 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
     return return_error;
 }
 
+static AVM_INLINE PARTITION_TYPE write_partition(
+    const AV2_COMMON* const cm, const MACROBLOCKD* const xd, int mi_row,
+    int mi_col, PARTITION_TYPE p, BLOCK_SIZE bsize, const PARTITION_TREE* ptree,
+    const PARTITION_TREE* ptree_luma, avm_writer* w) {
+    const int plane = xd->tree_type == CHROMA_PART;
+
+    const int ssx = cm->seq_params.subsampling_x;
+    const int ssy = cm->seq_params.subsampling_y;
+    PARTITION_TYPE derived_partition = av2_get_normative_forced_partition_type(
+        &cm->mi_params, xd->tree_type, ssx, ssy, mi_row, mi_col, bsize,
+        ptree_luma);
+
+    bool partition_allowed[ALL_PARTITION_TYPES];
+    init_allowed_partitions_for_signaling(
+        partition_allowed, cm, xd->tree_type,
+        (ptree->parent ? ptree->parent->region_type : INTRA_REGION), mi_row,
+        mi_col, ssx, ssy, bsize, &ptree->chroma_ref_info);
+    if (derived_partition != PARTITION_INVALID &&
+        partition_allowed[derived_partition]) {
+        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
+            !cm->bridge_frame_info.is_bridge_frame,
+            p == derived_partition));
+        return derived_partition;
+    }
+
+    derived_partition = only_allowed_partition(partition_allowed);
+    if (derived_partition != PARTITION_INVALID) {
+        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
+            !cm->bridge_frame_info.is_bridge_frame,
+            p == derived_partition));
+        return derived_partition;
+    }
+    FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+
+    bool do_split = p != PARTITION_NONE;
+    bool implied_do_split;
+    if (is_do_split_implied(partition_allowed, &implied_do_split)) {
+        // BRU inactive won't go futher implied partition
+        if (!bru_is_sb_active(cm, mi_col, mi_row)) {
+            do_split = false;
+        }
+        else
+            assert(do_split == implied_do_split);
+    }
+    else {
+        // if not derived partition, based on inactive/support set do_split to false
+        if (!bru_is_sb_active(cm, mi_col, mi_row)) {
+            do_split = false;
+        }
+        else {
+            const int ctx =
+                partition_plane_context(xd, mi_row, mi_col, bsize, 0, SPLIT_CTX_MODE);
+            avm_write_symbol(w, do_split, ec_ctx->do_split_cdf[plane][ctx], 2);
+        }
+    }
+    if (!do_split) {
+        return PARTITION_NONE;
+    }
+
+    const bool do_square_split = p == PARTITION_SPLIT;
+    if (partition_allowed[PARTITION_SPLIT]) {
+        const int square_split_ctx = partition_plane_context(
+            xd, mi_row, mi_col, bsize, 0, SQUARE_SPLIT_CTX_MODE);
+        avm_write_symbol(w, do_square_split,
+            ec_ctx->do_square_split_cdf[plane][square_split_ctx], 2);
+    }
+    if (do_square_split) {
+        return PARTITION_SPLIT;
+    }
+
+    RECT_PART_TYPE rect_type = rect_type_implied_by_bsize(bsize, xd->tree_type);
+    if (rect_type == RECT_INVALID) {
+        rect_type = only_allowed_rect_type(partition_allowed);
+    }
+    if (rect_type == RECT_INVALID) {
+        rect_type = get_rect_part_type(p);
+        const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize, 0,
+            RECT_TYPE_CTX_MODE);
+        avm_write_symbol(w, rect_type, ec_ctx->rect_type_cdf[plane][ctx],
+            NUM_RECT_PARTS);
+    }
+    else {
+        assert(rect_type == get_rect_part_type(p));
+    }
+
+    bool do_ext_partition = (p >= PARTITION_HORZ_3);
+    bool implied_do_ext;
+    if (is_do_ext_partition_implied(partition_allowed, rect_type,
+        &implied_do_ext)) {
+        assert(do_ext_partition == implied_do_ext);
+    }
+    else {
+        const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize,
+            rect_type, EXT_PART_CTX_MODE);
+        avm_write_symbol(w, do_ext_partition,
+            ec_ctx->do_ext_partition_cdf[plane][0][ctx], 2);
+    }
+    if (do_ext_partition) {
+        const bool do_uneven_4way_partition = (p >= PARTITION_HORZ_4A);
+        bool implied_do_uneven_4way;
+        if (is_do_uneven_4way_partition_implied(partition_allowed, rect_type,
+            &implied_do_uneven_4way)) {
+            assert(do_uneven_4way_partition == implied_do_uneven_4way);
+        }
+        else {
+            const int ctx = partition_plane_context(xd, mi_row, mi_col, bsize,
+                rect_type, FOUR_WAY_CTX_MODE);
+            avm_write_symbol(w, do_uneven_4way_partition,
+                ec_ctx->do_uneven_4way_partition_cdf[plane][0][ctx], 2);
+        }
+        if (do_uneven_4way_partition) {
+            const UNEVEN_4WAY_PART_TYPE uneven_4way_type =
+                (p == PARTITION_HORZ_4A || p == PARTITION_VERT_4A) ? UNEVEN_4A
+                : UNEVEN_4B;
+            avm_write_bit(w, uneven_4way_type);
+        }
+    }
+    return p;
+}
+
 /**********************************************
  * Write sb
  **********************************************/
@@ -998,6 +1119,35 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
     const int           quarter_step = SV1_mi_size_wide[bsize] >> 2;
     const PartitionType partition    = ptree->partition1;
     Av1Common*          cm           = pcs->ppcs->av1_cm;
+
+    MACROBLOCKD xdc;
+    MACROBLOCKD* xd = &xdc;
+    xd->tree_type = SHARED_PART;
+    xd->tile_ctx = ec->fc;
+    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
+    av2cm->current_frame.frame_type = KEY_FRAME;
+    av2cm->bridge_frame_info.is_bridge_frame = 0;
+    av2cm->bru.enabled = 0;
+    av2cm->mi_params.mi_rows = cm->mi_rows;
+    av2cm->mi_params.mi_cols = cm->mi_cols;
+    av2cm->seq_params.subsampling_x = 1;
+    av2cm->seq_params.subsampling_y = 1;
+    if (!frame_is_intra_only(av2cm)) {
+        ptree->region_type = MIXED_INTER_INTRA_REGION;
+    }
+    else {
+        ptree->region_type = INTRA_REGION;
+    }
+    ptree->chroma_ref_info.is_chroma_ref = true;
+
+    xd->above_partition_context[/*plane*/0] = pcs->partition_context_na[tile_idx]->top_array;
+    uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx], mi_row << 2);
+    svt_memcpy(&xd->left_partition_context[/*plane*/0][0],
+        pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx,
+        sizeof(PARTITION_CONTEXT) * (64 >> MI_SIZE_LOG2));
+
+    const PARTITION_TYPE p = write_partition(av2cm, xd, mi_row, mi_col, /*partition*/PARTITION_NONE,
+        bsize, ptree, /*ptree_luma*/NULL/*no SDP*/, &ec->ec_writer);
 
     assert(IMPLIES(bsize == SV1_BLOCK_4X4, partition == SV1_PARTITION_NONE));
     assert(IMPLIES(partition != SV1_PARTITION_SPLIT, (mi_row + hbs < cm->mi_rows) || (mi_col + hbs < cm->mi_cols)));

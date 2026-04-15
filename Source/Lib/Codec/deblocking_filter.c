@@ -299,7 +299,7 @@ static TxSize set_lpf_parameters(Av1DeblockingParameters* const params, const ui
                                        [mode_lf_lut[mode]];
                 }
 
-                const BlockSize bsize = get_plane_block_size(
+                const BlockSize bsize = SV1_get_plane_block_size(
                     mbmi->bsize, plane_ptr->subsampling_x, plane_ptr->subsampling_y);
                 assert(bsize < SV1_BLOCK_SIZES_ALL);
                 const int32_t prediction_masks = (edge_dir == VERT_EDGE) ? SV1_block_size_wide[bsize] - 1

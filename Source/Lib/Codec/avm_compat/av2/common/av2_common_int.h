@@ -435,7 +435,7 @@ typedef struct RefCntBuffer {
   // the sizes that can be derived from the buf structure)
   int width;
   int height;
-  WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
+  //WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
   /*!
    * Specifies whether the current picture is immediately queued for output
    * or not after decoding.
@@ -1854,7 +1854,7 @@ typedef struct CommonSBInfoParams {
   /*!
    * Grid of pointers to SB_INFO structs.
    */
-  //SB_INFO *sbi_grid_base;
+  SB_INFO *sbi_grid_base;
   /*!
    * Stride for 'sbi_grid_base'.
    */
@@ -2611,12 +2611,12 @@ typedef struct AV2Common {
    * remapped reference index 'j' (that is, original reference type 'i') to
    * a pointer to the buffer in the buffer pool 'cm->buffer_pool.frame_bufs'.
    */
-  RefCntBuffer *ref_frame_map[REF_FRAMES];
+  //RefCntBuffer *ref_frame_map[REF_FRAMES];
 
   /*!
    * Ref frame data.
    */
-  RefFrameMapPair ref_frame_map_pairs[REF_FRAMES];
+  //RefFrameMapPair ref_frame_map_pairs[REF_FRAMES];
 
   /*!
    * Specifies whether the current picture is immediately queued for output
@@ -2761,7 +2761,7 @@ typedef struct AV2Common {
   /*!
    * Base model used for delta-coding global motion parameters
    */
-  WarpedMotionParams base_global_motion_model;
+  //WarpedMotionParams base_global_motion_model;
 
   /*!
    * Temporal length of `base_global_motion_model`
@@ -2771,7 +2771,7 @@ typedef struct AV2Common {
   /*!
    * Global motion parameters for each reference frame.
    */
-  WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
+  //WarpedMotionParams global_motion[INTER_REFS_PER_FRAME];
 
   /*!
    * Frame level MV for TIP direct frames.
@@ -4217,41 +4217,41 @@ static INLINE int partition_plane_context_helper(int raw_context,
   return ctx;
 }
 
-// static INLINE int partition_plane_context(const MACROBLOCKD *xd, int mi_row,
-//                                           int mi_col, BLOCK_SIZE bsize,
-//                                           RECT_PART_TYPE rect_type,
-//                                           PART_CTX_MODE ctx_mode) {
-//   const int plane = xd->tree_type == CHROMA_PART;
-//   const PARTITION_CONTEXT *above_ctx =
-//        xd->above_partition_context[plane] + mi_col;
-//   const PARTITION_CONTEXT *left_ctx =
-//        xd->left_partition_context[plane] + (mi_row & MAX_MIB_MASK);
-//   assert(bsize < BLOCK_SIZES);
-//   int ctx, ctx1, ctx2;
-//   const int bw_mi = mi_size_wide[bsize];
-//   const int bh_mi = mi_size_high[bsize];
-//   const int bsl_w = mi_size_wide_log2[bsize];
-//   const int bsl_h = mi_size_high_log2[bsize];
-//    if (ctx_mode == EXT_PART_CTX_MODE || ctx_mode == FOUR_WAY_CTX_MODE) {
-//      if (rect_type == HORZ) {
-//        const PARTITION_CONTEXT *left_mid_ctx = left_ctx + bh_mi / 2;
-//        ctx1 = (*left_ctx >> AVMMAX(bsl_h - 2, 0)) & 1;
-//        ctx2 = (*left_mid_ctx >> AVMMAX(bsl_h - 2, 0)) & 1;
-//      } else {
-//        const PARTITION_CONTEXT *above_mid_ctx = above_ctx + bw_mi / 2;
-//        ctx1 = (*above_ctx >> AVMMAX(bsl_w - 2, 0)) & 1;
-//        ctx2 = (*above_mid_ctx >> AVMMAX(bsl_w - 2, 0)) & 1;
-//      }
-//      ctx = ctx1 * 2 + ctx2;
-//    } else {
-//      assert(ctx_mode == SPLIT_CTX_MODE || ctx_mode == SQUARE_SPLIT_CTX_MODE ||
-//             ctx_mode == RECT_TYPE_CTX_MODE);
-//      const int above = (*above_ctx >> AVMMAX(bsl_w - 1, 0)) & 1;
-//      const int left = (*left_ctx >> AVMMAX(bsl_h - 1, 0)) & 1;
-//      ctx = left * 2 + above;
-//    }
-//   return partition_plane_context_helper(ctx, bsize, ctx_mode);
-// }
+ static INLINE int partition_plane_context(const MACROBLOCKD *xd, int mi_row,
+                                           int mi_col, BLOCK_SIZE bsize,
+                                           RECT_PART_TYPE rect_type,
+                                           PART_CTX_MODE ctx_mode) {
+   const int plane = xd->tree_type == CHROMA_PART;
+   const PARTITION_CONTEXT *above_ctx =
+        xd->above_partition_context[plane] + mi_col;
+   const PARTITION_CONTEXT *left_ctx =
+        xd->left_partition_context[plane] + (mi_row & MAX_MIB_MASK);
+   assert(bsize < BLOCK_SIZES);
+   int ctx, ctx1, ctx2;
+   const int bw_mi = mi_size_wide[bsize];
+   const int bh_mi = mi_size_high[bsize];
+   const int bsl_w = mi_size_wide_log2[bsize];
+   const int bsl_h = mi_size_high_log2[bsize];
+    if (ctx_mode == EXT_PART_CTX_MODE || ctx_mode == FOUR_WAY_CTX_MODE) {
+      if (rect_type == HORZ) {
+        const PARTITION_CONTEXT *left_mid_ctx = left_ctx + bh_mi / 2;
+        ctx1 = (*left_ctx >> AVMMAX(bsl_h - 2, 0)) & 1;
+        ctx2 = (*left_mid_ctx >> AVMMAX(bsl_h - 2, 0)) & 1;
+      } else {
+        const PARTITION_CONTEXT *above_mid_ctx = above_ctx + bw_mi / 2;
+        ctx1 = (*above_ctx >> AVMMAX(bsl_w - 2, 0)) & 1;
+        ctx2 = (*above_mid_ctx >> AVMMAX(bsl_w - 2, 0)) & 1;
+      }
+      ctx = ctx1 * 2 + ctx2;
+    } else {
+      assert(ctx_mode == SPLIT_CTX_MODE || ctx_mode == SQUARE_SPLIT_CTX_MODE ||
+             ctx_mode == RECT_TYPE_CTX_MODE);
+      const int above = (*above_ctx >> AVMMAX(bsl_w - 1, 0)) & 1;
+      const int left = (*left_ctx >> AVMMAX(bsl_h - 1, 0)) & 1;
+      ctx = left * 2 + above;
+    }
+   return partition_plane_context_helper(ctx, bsize, ctx_mode);
+ }
 
 // static INLINE void av2_zero_above_context(AV2_COMMON *const cm,
 //                                           const MACROBLOCKD *xd,
@@ -4446,10 +4446,10 @@ static INLINE void set_blk_offsets(const CommonModeInfoParams *const mi_params,
 //   }
 // }
 
-// static AVM_INLINE int is_sdp_enabled_in_keyframe(const AV2_COMMON *const cm) {
-//   return (frame_is_intra_only(cm) && !cm->seq_params.monochrome &&
-//           cm->seq_params.enable_sdp);
-// }
+ static AVM_INLINE int is_sdp_enabled_in_keyframe(const AV2_COMMON *const cm) {
+   return (frame_is_intra_only(cm) && !cm->seq_params.monochrome &&
+           cm->seq_params.enable_sdp);
+ }
 
 // The blocksize above which chroma and luma partitions will stayed coupled.
 // Currently this is set to BLOCK_128X128 (e.g. chroma always follows luma at
@@ -4546,9 +4546,7 @@ static AVM_INLINE bool is_luma_chroma_share_same_partition(
 // partition luma partition is the collocated luma partition When luma and cfl
 // partitions are in the same direction CFL is allowed If they are in the
 // oppositte direction CFL is disallowed
-
 static AVM_INLINE CFL_ALLOWED_FOR_SDP_TYPE
-
 is_cfl_allowed_for_this_luma_partition(bool seq_enable_cfl_intra,
                                        PARTITION_TYPE luma_partition,
                                        PARTITION_TYPE current_partition) {
@@ -4617,513 +4615,513 @@ is_cfl_allowed_for_this_luma_partition(bool seq_enable_cfl_intra,
 //   return CFL_DISALLOWED_FOR_CHROMA;
 // }
 
-// static INLINE int check_is_chroma_size_valid(
-//     const AV2_COMMON *const cm, TREE_TYPE tree_type, PARTITION_TYPE partition,
-//     BLOCK_SIZE bsize, int mi_row, int mi_col, int ss_x, int ss_y,
-//     const CHROMA_REF_INFO *parent_chroma_ref_info) {
-//   const int intra_sdp_enabled = is_sdp_enabled_in_keyframe(cm);
-//   bool sdp_tree_type = ((tree_type == LUMA_PART) ||
-//                         (intra_sdp_enabled && tree_type == SHARED_PART));
-//   // After interleave luma and chroma at 64X64
-//   // tree type will be set to SHARED_PART for blocks
-//   // greater than 64x64 in key frames
-//   if (sdp_tree_type) {
-//     // If we handling luma tree and the current luma tree is decoupled from
-//     // chroma tree, we don't need to concern with chroma bsize. But if they are
-//     // still coupled, then we need to make sure the corresponding chroma bsize
-//     // is valid.
-//     if (is_bsize_above_decoupled_thresh(bsize)) {
-//       const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
-//       if (subsize == BLOCK_INVALID) {
-//         return false;
-//       }
-//       return get_plane_block_size(subsize, ss_x, ss_y) != BLOCK_INVALID;
-//     }
+ static INLINE int check_is_chroma_size_valid(
+     const AV2_COMMON *const cm, TREE_TYPE tree_type, PARTITION_TYPE partition,
+     BLOCK_SIZE bsize, int mi_row, int mi_col, int ss_x, int ss_y,
+     const CHROMA_REF_INFO *parent_chroma_ref_info) {
+   const int intra_sdp_enabled = is_sdp_enabled_in_keyframe(cm);
+   bool sdp_tree_type = ((tree_type == LUMA_PART) ||
+                         (intra_sdp_enabled && tree_type == SHARED_PART));
+   // After interleave luma and chroma at 64X64
+   // tree type will be set to SHARED_PART for blocks
+   // greater than 64x64 in key frames
+   if (sdp_tree_type) {
+     // If we handling luma tree and the current luma tree is decoupled from
+     // chroma tree, we don't need to concern with chroma bsize. But if they are
+     // still coupled, then we need to make sure the corresponding chroma bsize
+     // is valid.
+     if (is_bsize_above_decoupled_thresh(bsize)) {
+       const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
+       if (subsize == BLOCK_INVALID) {
+         return false;
+       }
+       return get_plane_block_size(subsize, ss_x, ss_y) != BLOCK_INVALID;
+     }
 
-//     return true;
-//   }
-//   const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
-//   int is_valid = 0;
-//   if (subsize < BLOCK_SIZES_ALL) {
-//     CHROMA_REF_INFO tmp_chroma_ref_info = { 1,      0,       mi_row,
-//                                             mi_col, subsize, subsize };
-//     set_chroma_ref_info(tree_type, mi_row, mi_col, 0, subsize,
-//                         &tmp_chroma_ref_info, parent_chroma_ref_info, bsize,
-//                         partition, ss_x, ss_y);
-//     is_valid = get_plane_block_size(tmp_chroma_ref_info.bsize_base, ss_x,
-//                                     ss_y) != BLOCK_INVALID;
-//   }
-//   return is_valid;
-// }
+     return true;
+   }
+   const BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
+   int is_valid = 0;
+   if (subsize < BLOCK_SIZES_ALL) {
+     CHROMA_REF_INFO tmp_chroma_ref_info = { 1,      0,       mi_row,
+                                             mi_col, subsize, subsize };
+     set_chroma_ref_info(tree_type, mi_row, mi_col, 0, subsize,
+                         &tmp_chroma_ref_info, parent_chroma_ref_info, bsize,
+                         partition, ss_x, ss_y);
+     is_valid = get_plane_block_size(tmp_chroma_ref_info.bsize_base, ss_x,
+                                     ss_y) != BLOCK_INVALID;
+   }
+   return is_valid;
+ }
 
-// // Returns true if partition is implied for blocks near bottom/right
-// // border, and not signaled in the bitstream. And when it returns true, it also
-// // sets `implied_partition` appropriately.
-// // Note: `implied_partition` can be passed NULL.
-// static AVM_INLINE bool is_partition_implied_at_boundary(
-//     const CommonModeInfoParams *const mi_params, int mi_row, int mi_col,
-//     BLOCK_SIZE bsize, PARTITION_TYPE *implied_partition) {
-//   if (bsize >= BLOCK_SIZES_ALL) return false;
-//   bool is_implied = false;
-//   PARTITION_TYPE tmp_implied_partition = PARTITION_INVALID;
-//   if (implied_partition) *implied_partition = PARTITION_INVALID;
+ // Returns true if partition is implied for blocks near bottom/right
+ // border, and not signaled in the bitstream. And when it returns true, it also
+ // sets `implied_partition` appropriately.
+ // Note: `implied_partition` can be passed NULL.
+ static AVM_INLINE bool is_partition_implied_at_boundary(
+     const CommonModeInfoParams *const mi_params, int mi_row, int mi_col,
+     BLOCK_SIZE bsize, PARTITION_TYPE *implied_partition) {
+   if (bsize >= BLOCK_SIZES_ALL) return false;
+   bool is_implied = false;
+   PARTITION_TYPE tmp_implied_partition = PARTITION_INVALID;
+   if (implied_partition) *implied_partition = PARTITION_INVALID;
 
-//   const int hbs_w = mi_size_wide[bsize] / 2;
-//   const int hbs_h = mi_size_high[bsize] / 2;
-//   const int has_rows = (mi_row + hbs_h) < mi_params->mi_rows;
-//   const int has_cols = (mi_col + hbs_w) < mi_params->mi_cols;
+   const int hbs_w = mi_size_wide[bsize] / 2;
+   const int hbs_h = mi_size_high[bsize] / 2;
+   const int has_rows = (mi_row + hbs_h) < mi_params->mi_rows;
+   const int has_cols = (mi_col + hbs_w) < mi_params->mi_cols;
 
-//   if (has_rows && has_cols) return false;  // Not at boundary.
-//   assert(!has_rows || !has_cols);
+   if (has_rows && has_cols) return false;  // Not at boundary.
+   assert(!has_rows || !has_cols);
 
-//   if (is_square_block(bsize)) {
-//     is_implied = true;
-//     if (has_rows && !has_cols) {
-//       tmp_implied_partition = PARTITION_VERT;
-//     } else {
-//       tmp_implied_partition = PARTITION_HORZ;
-//     }
-//   } else if (is_tall_block(bsize)) {
-//     // Force PARTITION_HORZ if
-//     //  * We are missing rows, OR
-//     //  * We are missing cols and PARTITION_VERT will produce 1:4 block that is
-//     //    still missing cols.
-//     if (!has_rows) {
-//       is_implied = true;
-//       tmp_implied_partition = PARTITION_HORZ;
-//     } else {
-//       assert(!has_cols);
-//       const bool sub_has_cols =
-//           (mi_col + mi_size_wide[bsize] / 4) < mi_params->mi_cols;
-//       if (mi_size_wide[bsize] >= 4 && !sub_has_cols) {
-//         is_implied = true;
-//         tmp_implied_partition = PARTITION_HORZ;
-//       }
-//     }
-//   } else {
-//     assert(is_wide_block(bsize));
-//     // Force PARTITION_VERT if
-//     //  * We are missing cols, OR
-//     //  * We are missing rows and PARTITION_HORZ will produce 1:4 block that is
-//     //    still missing rows.
-//     if (!has_cols) {
-//       is_implied = true;
-//       tmp_implied_partition = PARTITION_VERT;
-//     } else {
-//       assert(!has_rows);
-//       const bool sub_has_rows =
-//           (mi_row + mi_size_high[bsize] / 4) < mi_params->mi_rows;
-//       if (mi_size_high[bsize] >= 4 && !sub_has_rows) {
-//         is_implied = true;
-//         tmp_implied_partition = PARTITION_VERT;
-//       }
-//     }
-//   }
-//   assert(IMPLIES(is_implied && implied_partition,
-//                  tmp_implied_partition == PARTITION_HORZ ||
-//                      tmp_implied_partition == PARTITION_VERT));
-//   if (implied_partition) {
-//     *implied_partition = tmp_implied_partition;
-//   }
-//   return is_implied;
-// }
+   if (is_square_block(bsize)) {
+     is_implied = true;
+     if (has_rows && !has_cols) {
+       tmp_implied_partition = PARTITION_VERT;
+     } else {
+       tmp_implied_partition = PARTITION_HORZ;
+     }
+   } else if (is_tall_block(bsize)) {
+     // Force PARTITION_HORZ if
+     //  * We are missing rows, OR
+     //  * We are missing cols and PARTITION_VERT will produce 1:4 block that is
+     //    still missing cols.
+     if (!has_rows) {
+       is_implied = true;
+       tmp_implied_partition = PARTITION_HORZ;
+     } else {
+       assert(!has_cols);
+       const bool sub_has_cols =
+           (mi_col + mi_size_wide[bsize] / 4) < mi_params->mi_cols;
+       if (mi_size_wide[bsize] >= 4 && !sub_has_cols) {
+         is_implied = true;
+         tmp_implied_partition = PARTITION_HORZ;
+       }
+     }
+   } else {
+     assert(is_wide_block(bsize));
+     // Force PARTITION_VERT if
+     //  * We are missing cols, OR
+     //  * We are missing rows and PARTITION_HORZ will produce 1:4 block that is
+     //    still missing rows.
+     if (!has_cols) {
+       is_implied = true;
+       tmp_implied_partition = PARTITION_VERT;
+     } else {
+       assert(!has_rows);
+       const bool sub_has_rows =
+           (mi_row + mi_size_high[bsize] / 4) < mi_params->mi_rows;
+       if (mi_size_high[bsize] >= 4 && !sub_has_rows) {
+         is_implied = true;
+         tmp_implied_partition = PARTITION_VERT;
+       }
+     }
+   }
+   assert(IMPLIES(is_implied && implied_partition,
+                  tmp_implied_partition == PARTITION_HORZ ||
+                      tmp_implied_partition == PARTITION_VERT));
+   if (implied_partition) {
+     *implied_partition = tmp_implied_partition;
+   }
+   return is_implied;
+ }
 
 /*!\brief Returns the partition type forced by the bitstream constraint.
  *
  * \return A \ref PARTITION_TYPE that corresponds to the one forced by the
  * bitstream. If no partition type is forced, returns \ref PARTITION_INVALID.
  */
-// static AVM_INLINE PARTITION_TYPE av2_get_normative_forced_partition_type(
-//     const CommonModeInfoParams *const mi_params, TREE_TYPE tree_type, int ss_x,
-//     int ss_y, int mi_row, int mi_col, BLOCK_SIZE bsize,
-//     const PARTITION_TREE *ptree_luma) {
-//   // Return NONE if this block size is not splittable
-//   if (!is_partition_point(bsize)) {
-//     return PARTITION_NONE;
-//   }
+ static AVM_INLINE PARTITION_TYPE av2_get_normative_forced_partition_type(
+     const CommonModeInfoParams *const mi_params, TREE_TYPE tree_type, int ss_x,
+     int ss_y, int mi_row, int mi_col, BLOCK_SIZE bsize,
+     const PARTITION_TREE *ptree_luma) {
+   // Return NONE if this block size is not splittable
+   if (!is_partition_point(bsize)) {
+     return PARTITION_NONE;
+   }
 
-//   // Special case where 8x8 chroma blocks are not splittable.
-//   // TODO(chiyotsai@google.com): This should be moved into `is_partition_point`,
-//   // but this will require too many lines of change to do right now.
-//   if (tree_type == CHROMA_PART && bsize == BLOCK_8X8) {
-//     return PARTITION_NONE;
-//   }
+   // Special case where 8x8 chroma blocks are not splittable.
+   // TODO(chiyotsai@google.com): This should be moved into `is_partition_point`,
+   // but this will require too many lines of change to do right now.
+   if (tree_type == CHROMA_PART && bsize == BLOCK_8X8) {
+     return PARTITION_NONE;
+   }
 
-//   // Partitions forced by SDP
-//   if (is_luma_chroma_share_same_partition(tree_type, ptree_luma, bsize)) {
-//     assert(ptree_luma);
-//     return sdp_chroma_part_from_luma(bsize, ptree_luma->partition, ss_x, ss_y);
-//   }
+   // Partitions forced by SDP
+   if (is_luma_chroma_share_same_partition(tree_type, ptree_luma, bsize)) {
+     assert(ptree_luma);
+     return sdp_chroma_part_from_luma(bsize, ptree_luma->partition, ss_x, ss_y);
+   }
 
-//   // Partitions forced by boundary
-//   PARTITION_TYPE implied_partition;
-//   const bool is_part_implied = is_partition_implied_at_boundary(
-//       mi_params, mi_row, mi_col, bsize, &implied_partition);
-//   if (is_part_implied) return implied_partition;
+   // Partitions forced by boundary
+   PARTITION_TYPE implied_partition;
+   const bool is_part_implied = is_partition_implied_at_boundary(
+       mi_params, mi_row, mi_col, bsize, &implied_partition);
+   if (is_part_implied) return implied_partition;
 
-//   // No forced partitions
-//   return PARTITION_INVALID;
-// }
+   // No forced partitions
+   return PARTITION_INVALID;
+ }
 
-// static AVM_INLINE void get_chroma_ref_offsets(BLOCK_SIZE bsize,
-//                                               PARTITION_TYPE partition,
-//                                               int *chroma_ref_row_offset,
-//                                               int *chroma_ref_col_offset) {
-//   *chroma_ref_row_offset = 0;
-//   *chroma_ref_col_offset = 0;
-//   switch (partition) {
-//     case PARTITION_NONE: break;
-//     case PARTITION_HORZ:
-//       *chroma_ref_row_offset = mi_size_high[bsize] / 2;
-//       break;
-//     case PARTITION_VERT:
-//       *chroma_ref_col_offset = mi_size_wide[bsize] / 2;
-//       break;
-//     case PARTITION_HORZ_3:
-//       if (bsize == BLOCK_8X32) {
-//         // Special case: 3 subblocks are chroma refs:
-//         // 1st subblock of size 8x8,
-//         // 3rd subblock of size 4x16 (covering 2nd and 3rd luma subblocks) and
-//         // 4th subblock of size 8x8.
-//         // So, we only need to check if 3rd subblock is completely outside
-//         // the boundary.
-//         *chroma_ref_col_offset = mi_size_wide[bsize] / 2;
-//       } else {
-//         *chroma_ref_row_offset = 3 * mi_size_high[bsize] / 4;
-//       }
-//       break;
-//     case PARTITION_VERT_3:
-//       if (bsize == BLOCK_32X8) {
-//         // Special case (similar to HORZ_3 above).
-//         *chroma_ref_row_offset = mi_size_high[bsize] / 2;
-//       } else {
-//         *chroma_ref_col_offset = 3 * mi_size_wide[bsize] / 4;
-//       }
-//       break;
-//     case PARTITION_HORZ_4A:
-//     case PARTITION_HORZ_4B:
-//       *chroma_ref_row_offset = 7 * mi_size_high[bsize] / 8;
-//       break;
-//     case PARTITION_VERT_4A:
-//     case PARTITION_VERT_4B:
-//       *chroma_ref_col_offset = 7 * mi_size_wide[bsize] / 8;
-//       break;
-//     case PARTITION_SPLIT:
-//     default: assert(0);
-//   }
-// }
+ static AVM_INLINE void get_chroma_ref_offsets(BLOCK_SIZE bsize,
+                                               PARTITION_TYPE partition,
+                                               int *chroma_ref_row_offset,
+                                               int *chroma_ref_col_offset) {
+   *chroma_ref_row_offset = 0;
+   *chroma_ref_col_offset = 0;
+   switch (partition) {
+     case PARTITION_NONE: break;
+     case PARTITION_HORZ:
+       *chroma_ref_row_offset = mi_size_high[bsize] / 2;
+       break;
+     case PARTITION_VERT:
+       *chroma_ref_col_offset = mi_size_wide[bsize] / 2;
+       break;
+     case PARTITION_HORZ_3:
+       if (bsize == BLOCK_8X32) {
+         // Special case: 3 subblocks are chroma refs:
+         // 1st subblock of size 8x8,
+         // 3rd subblock of size 4x16 (covering 2nd and 3rd luma subblocks) and
+         // 4th subblock of size 8x8.
+         // So, we only need to check if 3rd subblock is completely outside
+         // the boundary.
+         *chroma_ref_col_offset = mi_size_wide[bsize] / 2;
+       } else {
+         *chroma_ref_row_offset = 3 * mi_size_high[bsize] / 4;
+       }
+       break;
+     case PARTITION_VERT_3:
+       if (bsize == BLOCK_32X8) {
+         // Special case (similar to HORZ_3 above).
+         *chroma_ref_row_offset = mi_size_high[bsize] / 2;
+       } else {
+         *chroma_ref_col_offset = 3 * mi_size_wide[bsize] / 4;
+       }
+       break;
+     case PARTITION_HORZ_4A:
+     case PARTITION_HORZ_4B:
+       *chroma_ref_row_offset = 7 * mi_size_high[bsize] / 8;
+       break;
+     case PARTITION_VERT_4A:
+     case PARTITION_VERT_4B:
+       *chroma_ref_col_offset = 7 * mi_size_wide[bsize] / 8;
+       break;
+     case PARTITION_SPLIT:
+     default: assert(0);
+   }
+ }
 
-// static AVM_INLINE bool is_chroma_ref_within_boundary(
-//     const AV2_COMMON *const cm, TREE_TYPE tree_type, bool is_chroma_ref,
-//     int mi_row, int mi_col, BLOCK_SIZE bsize, PARTITION_TYPE partition,
-//     int subsampling_x, int subsampling_y) {
-//   if ((tree_type != SHARED_PART) || cm->seq_params.monochrome ||
-//       !is_chroma_ref ||
-//       !have_nz_chroma_ref_offset(bsize, partition, subsampling_x,
-//                                  subsampling_y)) {
-//     return true;
-//   }
-//   int chroma_ref_row_offset;
-//   int chroma_ref_col_offset;
-//   get_chroma_ref_offsets(bsize, partition, &chroma_ref_row_offset,
-//                          &chroma_ref_col_offset);
-//   return (mi_row + chroma_ref_row_offset < cm->mi_params.mi_rows &&
-//           mi_col + chroma_ref_col_offset < cm->mi_params.mi_cols);
-// }
+ static AVM_INLINE bool is_chroma_ref_within_boundary(
+     const AV2_COMMON *const cm, TREE_TYPE tree_type, bool is_chroma_ref,
+     int mi_row, int mi_col, BLOCK_SIZE bsize, PARTITION_TYPE partition,
+     int subsampling_x, int subsampling_y) {
+   if ((tree_type != SHARED_PART) || cm->seq_params.monochrome ||
+       !is_chroma_ref ||
+       !have_nz_chroma_ref_offset(bsize, partition, subsampling_x,
+                                  subsampling_y)) {
+     return true;
+   }
+   int chroma_ref_row_offset;
+   int chroma_ref_col_offset;
+   get_chroma_ref_offsets(bsize, partition, &chroma_ref_row_offset,
+                          &chroma_ref_col_offset);
+   return (mi_row + chroma_ref_row_offset < cm->mi_params.mi_rows &&
+           mi_col + chroma_ref_col_offset < cm->mi_params.mi_cols);
+ }
 
-// // 4x4 block partition is not allowed in mixed_intra_inter_region.
-// // Therefore, any block partition resulting in 4x4 blocks are be
-// // regarded as invalid block partition.
-// static INLINE int is_valid_partition_in_mixed_region(
-//     BLOCK_SIZE bsize, PARTITION_TYPE p, REGION_TYPE cur_region_type) {
-//   if (cur_region_type == INTRA_REGION) return 1;
-//   if (is_partition_point(bsize) && get_partition_subsize(bsize, p) == BLOCK_4X4)
-//     return 0;
-//   else
-//     return 1;
-// }
+ // 4x4 block partition is not allowed in mixed_intra_inter_region.
+ // Therefore, any block partition resulting in 4x4 blocks are be
+ // regarded as invalid block partition.
+ static INLINE int is_valid_partition_in_mixed_region(
+     BLOCK_SIZE bsize, PARTITION_TYPE p, REGION_TYPE cur_region_type) {
+   if (cur_region_type == INTRA_REGION) return 1;
+   if (is_partition_point(bsize) && get_partition_subsize(bsize, p) == BLOCK_4X4)
+     return 0;
+   else
+     return 1;
+ }
 
-// static bool check_partition_aspect_ratio(BLOCK_SIZE bsize,
-//                                          PARTITION_TYPE partition,
-//                                          int max_aspect_ratio) {
-//   const BLOCK_SIZE sub_bsize = get_partition_subsize(bsize, partition);
-//   if (sub_bsize == BLOCK_INVALID) return false;
-//   const int bw = block_size_wide[sub_bsize];
-//   const int bh = block_size_high[sub_bsize];
-//   if (bw > bh * max_aspect_ratio || bh > bw * max_aspect_ratio) {
-//     if (partition == PARTITION_NONE) return false;
-//     // 8:1 are not splittable.
-//     if (bw >= bh * 8 || bh >= bw * 8) return false;
-//   }
-//   return true;
-// }
+ static bool check_partition_aspect_ratio(BLOCK_SIZE bsize,
+                                          PARTITION_TYPE partition,
+                                          int max_aspect_ratio) {
+   const BLOCK_SIZE sub_bsize = get_partition_subsize(bsize, partition);
+   if (sub_bsize == BLOCK_INVALID) return false;
+   const int bw = block_size_wide[sub_bsize];
+   const int bh = block_size_high[sub_bsize];
+   if (bw > bh * max_aspect_ratio || bh > bw * max_aspect_ratio) {
+     if (partition == PARTITION_NONE) return false;
+     // 8:1 are not splittable.
+     if (bw >= bh * 8 || bh >= bw * 8) return false;
+   }
+   return true;
+ }
 
-// Initialize allowed partition types for the coding block.
-// static AVM_INLINE void init_allowed_partitions_for_signaling(
-//     bool *partition_allowed, const AV2_COMMON *const cm, TREE_TYPE tree_type,
-//     REGION_TYPE parent_region_type, int mi_row, int mi_col, int ss_x, int ss_y,
-//     BLOCK_SIZE bsize, const CHROMA_REF_INFO *chroma_ref_info) {
-//   const int hbs_w = mi_size_wide[bsize] / 2;
-//   const int hbs_h = mi_size_high[bsize] / 2;
-//   const int has_rows = (mi_row + hbs_h) < cm->mi_params.mi_rows;
-//   const int has_cols = (mi_col + hbs_w) < cm->mi_params.mi_cols;
-//   const bool is_chroma_ref =
-//       chroma_ref_info ? chroma_ref_info->is_chroma_ref : true;
-//   const RECT_PART_TYPE implied_rect_type =
-//       rect_type_implied_by_bsize(bsize, tree_type);
+ // Initialize allowed partition types for the coding block.
+ static AVM_INLINE void init_allowed_partitions_for_signaling(
+     bool *partition_allowed, const AV2_COMMON *const cm, TREE_TYPE tree_type,
+     REGION_TYPE parent_region_type, int mi_row, int mi_col, int ss_x, int ss_y,
+     BLOCK_SIZE bsize, const CHROMA_REF_INFO *chroma_ref_info) {
+   const int hbs_w = mi_size_wide[bsize] / 2;
+   const int hbs_h = mi_size_high[bsize] / 2;
+   const int has_rows = (mi_row + hbs_h) < cm->mi_params.mi_rows;
+   const int has_cols = (mi_col + hbs_w) < cm->mi_params.mi_cols;
+   const bool is_chroma_ref =
+       chroma_ref_info ? chroma_ref_info->is_chroma_ref : true;
+   const RECT_PART_TYPE implied_rect_type =
+       rect_type_implied_by_bsize(bsize, tree_type);
 
-//   const int is_horz_size_valid =
-//       is_partition_valid(bsize, PARTITION_HORZ) && implied_rect_type != VERT &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ, bsize, mi_row,
-//                                  mi_col, ss_x, ss_y, chroma_ref_info);
+   const int is_horz_size_valid =
+       is_partition_valid(bsize, PARTITION_HORZ) && implied_rect_type != VERT &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ, bsize, mi_row,
+                                  mi_col, ss_x, ss_y, chroma_ref_info);
 
-//   const int is_vert_size_valid =
-//       is_partition_valid(bsize, PARTITION_VERT) && implied_rect_type != HORZ &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT, bsize, mi_row,
-//                                  mi_col, ss_x, ss_y, chroma_ref_info);
+   const int is_vert_size_valid =
+       is_partition_valid(bsize, PARTITION_VERT) && implied_rect_type != HORZ &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT, bsize, mi_row,
+                                  mi_col, ss_x, ss_y, chroma_ref_info);
 
-//   const bool is_block_splittable = is_partition_point(bsize);
-//   partition_allowed[PARTITION_NONE] =
-//       (tree_type == CHROMA_PART && bsize == BLOCK_8X8) ||
-//       (has_rows && has_cols);
+   const bool is_block_splittable = is_partition_point(bsize);
+   partition_allowed[PARTITION_NONE] =
+       (tree_type == CHROMA_PART && bsize == BLOCK_8X8) ||
+       (has_rows && has_cols);
 
-//   partition_allowed[PARTITION_HORZ] =
-//       is_block_splittable && is_horz_size_valid &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ,
-//                                          parent_region_type) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_HORZ, ss_x, ss_y);
-//   partition_allowed[PARTITION_VERT] =
-//       is_block_splittable && is_vert_size_valid &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT,
-//                                          parent_region_type) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_VERT, ss_x, ss_y);
+   partition_allowed[PARTITION_HORZ] =
+       is_block_splittable && is_horz_size_valid &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ,
+                                          parent_region_type) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_HORZ, ss_x, ss_y);
+   partition_allowed[PARTITION_VERT] =
+       is_block_splittable && is_vert_size_valid &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT,
+                                          parent_region_type) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_VERT, ss_x, ss_y);
 
-//   const bool ext_partition_allowed =
-//       is_block_splittable && cm->seq_params.enable_ext_partitions;
+   const bool ext_partition_allowed =
+       is_block_splittable && cm->seq_params.enable_ext_partitions;
 
-//   partition_allowed[PARTITION_HORZ_3] =
-//       ext_partition_allowed && implied_rect_type != VERT &&
-//       is_ext_partition_allowed(bsize, HORZ, tree_type) &&
-//       get_partition_subsize(bsize, PARTITION_HORZ_3) != BLOCK_INVALID &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ_3,
-//                                          parent_region_type) &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ_3, bsize, mi_row,
-//                                  mi_col, ss_x, ss_y, chroma_ref_info) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_HORZ_3, ss_x,
-//                                     ss_y);
+   partition_allowed[PARTITION_HORZ_3] =
+       ext_partition_allowed && implied_rect_type != VERT &&
+       is_ext_partition_allowed(bsize, HORZ, tree_type) &&
+       get_partition_subsize(bsize, PARTITION_HORZ_3) != BLOCK_INVALID &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ_3,
+                                          parent_region_type) &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ_3, bsize, mi_row,
+                                  mi_col, ss_x, ss_y, chroma_ref_info) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_HORZ_3, ss_x,
+                                     ss_y);
 
-//   partition_allowed[PARTITION_VERT_3] =
-//       ext_partition_allowed && implied_rect_type != HORZ &&
-//       is_ext_partition_allowed(bsize, VERT, tree_type) &&
-//       get_partition_subsize(bsize, PARTITION_VERT_3) != BLOCK_INVALID &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT_3,
-//                                          parent_region_type) &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT_3, bsize, mi_row,
-//                                  mi_col, ss_x, ss_y, chroma_ref_info) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_VERT_3, ss_x,
-//                                     ss_y);
+   partition_allowed[PARTITION_VERT_3] =
+       ext_partition_allowed && implied_rect_type != HORZ &&
+       is_ext_partition_allowed(bsize, VERT, tree_type) &&
+       get_partition_subsize(bsize, PARTITION_VERT_3) != BLOCK_INVALID &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT_3,
+                                          parent_region_type) &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT_3, bsize, mi_row,
+                                  mi_col, ss_x, ss_y, chroma_ref_info) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_VERT_3, ss_x,
+                                     ss_y);
 
-//   const bool uneven_4way_partition_allowed =
-//       ext_partition_allowed && cm->seq_params.enable_uneven_4way_partitions;
-//   partition_allowed[PARTITION_HORZ_4A] =
-//       uneven_4way_partition_allowed && implied_rect_type != VERT &&
-//       is_uneven_4way_partition_allowed(bsize, HORZ, tree_type) &&
-//       get_partition_subsize(bsize, PARTITION_HORZ_4A) != BLOCK_INVALID &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ_4A,
-//                                          parent_region_type) &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ_4A, bsize,
-//                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_HORZ_4A, ss_x,
-//                                     ss_y);
+   const bool uneven_4way_partition_allowed =
+       ext_partition_allowed && cm->seq_params.enable_uneven_4way_partitions;
+   partition_allowed[PARTITION_HORZ_4A] =
+       uneven_4way_partition_allowed && implied_rect_type != VERT &&
+       is_uneven_4way_partition_allowed(bsize, HORZ, tree_type) &&
+       get_partition_subsize(bsize, PARTITION_HORZ_4A) != BLOCK_INVALID &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ_4A,
+                                          parent_region_type) &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ_4A, bsize,
+                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_HORZ_4A, ss_x,
+                                     ss_y);
 
-//   partition_allowed[PARTITION_HORZ_4B] =
-//       uneven_4way_partition_allowed && implied_rect_type != VERT &&
-//       is_uneven_4way_partition_allowed(bsize, HORZ, tree_type) &&
-//       get_partition_subsize(bsize, PARTITION_HORZ_4B) != BLOCK_INVALID &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ_4B,
-//                                          parent_region_type) &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ_4B, bsize,
-//                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_HORZ_4B, ss_x,
-//                                     ss_y);
+   partition_allowed[PARTITION_HORZ_4B] =
+       uneven_4way_partition_allowed && implied_rect_type != VERT &&
+       is_uneven_4way_partition_allowed(bsize, HORZ, tree_type) &&
+       get_partition_subsize(bsize, PARTITION_HORZ_4B) != BLOCK_INVALID &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_HORZ_4B,
+                                          parent_region_type) &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_HORZ_4B, bsize,
+                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_HORZ_4B, ss_x,
+                                     ss_y);
 
-//   partition_allowed[PARTITION_VERT_4A] =
-//       uneven_4way_partition_allowed && implied_rect_type != HORZ &&
-//       is_uneven_4way_partition_allowed(bsize, VERT, tree_type) &&
-//       get_partition_subsize(bsize, PARTITION_VERT_4A) != BLOCK_INVALID &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT_4A,
-//                                          parent_region_type) &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT_4A, bsize,
-//                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_VERT_4A, ss_x,
-//                                     ss_y);
+   partition_allowed[PARTITION_VERT_4A] =
+       uneven_4way_partition_allowed && implied_rect_type != HORZ &&
+       is_uneven_4way_partition_allowed(bsize, VERT, tree_type) &&
+       get_partition_subsize(bsize, PARTITION_VERT_4A) != BLOCK_INVALID &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT_4A,
+                                          parent_region_type) &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT_4A, bsize,
+                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_VERT_4A, ss_x,
+                                     ss_y);
 
-//   partition_allowed[PARTITION_VERT_4B] =
-//       uneven_4way_partition_allowed && implied_rect_type != HORZ &&
-//       is_uneven_4way_partition_allowed(bsize, VERT, tree_type) &&
-//       get_partition_subsize(bsize, PARTITION_VERT_4B) != BLOCK_INVALID &&
-//       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT_4B,
-//                                          parent_region_type) &&
-//       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT_4B, bsize,
-//                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
-//       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
-//                                     mi_col, bsize, PARTITION_VERT_4B, ss_x,
-//                                     ss_y);
+   partition_allowed[PARTITION_VERT_4B] =
+       uneven_4way_partition_allowed && implied_rect_type != HORZ &&
+       is_uneven_4way_partition_allowed(bsize, VERT, tree_type) &&
+       get_partition_subsize(bsize, PARTITION_VERT_4B) != BLOCK_INVALID &&
+       is_valid_partition_in_mixed_region(bsize, PARTITION_VERT_4B,
+                                          parent_region_type) &&
+       check_is_chroma_size_valid(cm, tree_type, PARTITION_VERT_4B, bsize,
+                                  mi_row, mi_col, ss_x, ss_y, chroma_ref_info) &&
+       is_chroma_ref_within_boundary(cm, tree_type, is_chroma_ref, mi_row,
+                                     mi_col, bsize, PARTITION_VERT_4B, ss_x,
+                                     ss_y);
 
-//   assert(partition_allowed[PARTITION_HORZ_4A] ==
-//          partition_allowed[PARTITION_HORZ_4B]);
-//   assert(partition_allowed[PARTITION_VERT_4A] ==
-//          partition_allowed[PARTITION_VERT_4B]);
+   assert(partition_allowed[PARTITION_HORZ_4A] ==
+          partition_allowed[PARTITION_HORZ_4B]);
+   assert(partition_allowed[PARTITION_VERT_4A] ==
+          partition_allowed[PARTITION_VERT_4B]);
 
-//   partition_allowed[PARTITION_SPLIT] =
-//       is_square_split_eligible(bsize, cm->sb_size);
+   partition_allowed[PARTITION_SPLIT] =
+       is_square_split_eligible(bsize, cm->sb_size);
 
-//   // Validate partition modes based on aspect ratio constraints.
-//   const int max_aspect_ratio =
-//       1 << (cm->seq_params.max_pb_aspect_ratio_log2_m1 + 1);
-//   assert(max_aspect_ratio == 2 || max_aspect_ratio == 4 ||
-//          max_aspect_ratio == 8);
-//   int num_allowed_partitions = 0;
-//   for (PARTITION_TYPE p = PARTITION_NONE; p < ALL_PARTITION_TYPES; ++p) {
-//     partition_allowed[p] =
-//         partition_allowed[p] &&
-//         check_partition_aspect_ratio(bsize, p, max_aspect_ratio);
-//     num_allowed_partitions += partition_allowed[p];
-//   }
+   // Validate partition modes based on aspect ratio constraints.
+   const int max_aspect_ratio =
+       1 << (cm->seq_params.max_pb_aspect_ratio_log2_m1 + 1);
+   assert(max_aspect_ratio == 2 || max_aspect_ratio == 4 ||
+          max_aspect_ratio == 8);
+   int num_allowed_partitions = 0;
+   for (PARTITION_TYPE p = PARTITION_NONE; p < ALL_PARTITION_TYPES; ++p) {
+     partition_allowed[p] =
+         partition_allowed[p] &&
+         check_partition_aspect_ratio(bsize, p, max_aspect_ratio);
+     num_allowed_partitions += partition_allowed[p];
+   }
 
-//   if (num_allowed_partitions == 0) {
-//     partition_allowed[PARTITION_NONE] = true;
-//   }
-// }
+   if (num_allowed_partitions == 0) {
+     partition_allowed[PARTITION_NONE] = true;
+   }
+ }
 
-// // Returns true if only one partition type is allowed and sets
-// // `implied_partition` accordingly. Otherwise returns false.
-// static AVM_INLINE PARTITION_TYPE
-// only_allowed_partition(const bool *partition_allowed) {
-//   int num_allowed_partition_types = 0;
-//   PARTITION_TYPE last_allowed_partition = PARTITION_INVALID;
-//   for (int p = PARTITION_NONE; p < ALL_PARTITION_TYPES; ++p) {
-//     if (partition_allowed[p]) {
-//       last_allowed_partition = p;
-//       ++num_allowed_partition_types;
-//       if (num_allowed_partition_types > 1) {
-//         return PARTITION_INVALID;
-//       }
-//     }
-//   }
-//   assert(num_allowed_partition_types == 1);
-//   return last_allowed_partition;
-// }
+ // Returns true if only one partition type is allowed and sets
+ // `implied_partition` accordingly. Otherwise returns false.
+ static AVM_INLINE PARTITION_TYPE
+ only_allowed_partition(const bool *partition_allowed) {
+   int num_allowed_partition_types = 0;
+   PARTITION_TYPE last_allowed_partition = PARTITION_INVALID;
+   for (int p = PARTITION_NONE; p < ALL_PARTITION_TYPES; ++p) {
+     if (partition_allowed[p]) {
+       last_allowed_partition = p;
+       ++num_allowed_partition_types;
+       if (num_allowed_partition_types > 1) {
+         return PARTITION_INVALID;
+       }
+     }
+   }
+   assert(num_allowed_partition_types == 1);
+   return last_allowed_partition;
+ }
 
-// static AVM_INLINE bool is_do_split_implied(const bool *partition_allowed,
-//                                            bool *implied_do_split) {
-//   const bool none_allowed = partition_allowed[PARTITION_NONE];
-//   if (!none_allowed) {
-//     *implied_do_split = true;
-//     return true;
-//   }
+ static AVM_INLINE bool is_do_split_implied(const bool *partition_allowed,
+                                            bool *implied_do_split) {
+   const bool none_allowed = partition_allowed[PARTITION_NONE];
+   if (!none_allowed) {
+     *implied_do_split = true;
+     return true;
+   }
 
-//   // We have already checked before that more than one partition is allowed.
-//   // So, as PARTITION_NONE is allowed, there must be 1 other non-none partition
-//   // that is allowed.
-//   // Hence do_split is NOT implied.
-//   assert(only_allowed_partition(partition_allowed) == PARTITION_INVALID);
-// #ifndef NDEBUG
-//   bool non_none_allowed = false;
-//   for (int p = PARTITION_NONE + 1; p < ALL_PARTITION_TYPES; ++p) {
-//     if (partition_allowed[p]) {
-//       non_none_allowed = true;
-//       break;
-//     }
-//   }
-//   assert(non_none_allowed);
-// #endif  // NDEBUG
-//   return false;
-// }
+   // We have already checked before that more than one partition is allowed.
+   // So, as PARTITION_NONE is allowed, there must be 1 other non-none partition
+   // that is allowed.
+   // Hence do_split is NOT implied.
+   assert(only_allowed_partition(partition_allowed) == PARTITION_INVALID);
+ #ifndef NDEBUG
+   bool non_none_allowed = false;
+   for (int p = PARTITION_NONE + 1; p < ALL_PARTITION_TYPES; ++p) {
+     if (partition_allowed[p]) {
+       non_none_allowed = true;
+       break;
+     }
+   }
+   assert(non_none_allowed);
+ #endif  // NDEBUG
+   return false;
+ }
 
-// static AVM_INLINE RECT_PART_TYPE
-// only_allowed_rect_type(const bool *partition_allowed) {
-//   const bool horz_allowed = partition_allowed[PARTITION_HORZ] ||
-//                             partition_allowed[PARTITION_HORZ_3] ||
-//                             partition_allowed[PARTITION_HORZ_4A] ||
-//                             partition_allowed[PARTITION_HORZ_4B];
-//   const bool vert_allowed = partition_allowed[PARTITION_VERT] ||
-//                             partition_allowed[PARTITION_VERT_3] ||
-//                             partition_allowed[PARTITION_VERT_4A] ||
-//                             partition_allowed[PARTITION_VERT_4B];
-//   assert(horz_allowed || vert_allowed);
-//   if (horz_allowed && vert_allowed) return RECT_INVALID;
-//   if (horz_allowed) {
-//     assert(!vert_allowed);
-//     return HORZ;
-//   }
-//   assert(vert_allowed);
-//   assert(!horz_allowed);
-//   return VERT;
-// }
+ static AVM_INLINE RECT_PART_TYPE
+ only_allowed_rect_type(const bool *partition_allowed) {
+   const bool horz_allowed = partition_allowed[PARTITION_HORZ] ||
+                             partition_allowed[PARTITION_HORZ_3] ||
+                             partition_allowed[PARTITION_HORZ_4A] ||
+                             partition_allowed[PARTITION_HORZ_4B];
+   const bool vert_allowed = partition_allowed[PARTITION_VERT] ||
+                             partition_allowed[PARTITION_VERT_3] ||
+                             partition_allowed[PARTITION_VERT_4A] ||
+                             partition_allowed[PARTITION_VERT_4B];
+   assert(horz_allowed || vert_allowed);
+   if (horz_allowed && vert_allowed) return RECT_INVALID;
+   if (horz_allowed) {
+     assert(!vert_allowed);
+     return HORZ;
+   }
+   assert(vert_allowed);
+   assert(!horz_allowed);
+   return VERT;
+ }
 
-// static AVM_INLINE bool is_do_ext_partition_implied(
-//     const bool *partition_allowed, const RECT_PART_TYPE rect_type,
-//     bool *implied_do_ext) {
-//   bool non_ext_allowed;
-//   bool ext_allowed;
-//   if (rect_type == HORZ) {
-//     non_ext_allowed = partition_allowed[PARTITION_HORZ];
-//     ext_allowed = partition_allowed[PARTITION_HORZ_3] ||
-//                   partition_allowed[PARTITION_HORZ_4A] ||
-//                   partition_allowed[PARTITION_HORZ_4B];
-//   } else {
-//     assert(rect_type == VERT);
-//     non_ext_allowed = partition_allowed[PARTITION_VERT];
-//     ext_allowed = partition_allowed[PARTITION_VERT_3] ||
-//                   partition_allowed[PARTITION_VERT_4A] ||
-//                   partition_allowed[PARTITION_VERT_4B];
-//   }
-//   if (non_ext_allowed && ext_allowed) return false;
-//   if (non_ext_allowed) {
-//     assert(!ext_allowed);
-//     *implied_do_ext = false;
-//     return true;
-//   }
-//   assert(ext_allowed);
-//   assert(!non_ext_allowed);
-//   *implied_do_ext = true;
-//   return true;
-// }
+ static AVM_INLINE bool is_do_ext_partition_implied(
+     const bool *partition_allowed, const RECT_PART_TYPE rect_type,
+     bool *implied_do_ext) {
+   bool non_ext_allowed;
+   bool ext_allowed;
+   if (rect_type == HORZ) {
+     non_ext_allowed = partition_allowed[PARTITION_HORZ];
+     ext_allowed = partition_allowed[PARTITION_HORZ_3] ||
+                   partition_allowed[PARTITION_HORZ_4A] ||
+                   partition_allowed[PARTITION_HORZ_4B];
+   } else {
+     assert(rect_type == VERT);
+     non_ext_allowed = partition_allowed[PARTITION_VERT];
+     ext_allowed = partition_allowed[PARTITION_VERT_3] ||
+                   partition_allowed[PARTITION_VERT_4A] ||
+                   partition_allowed[PARTITION_VERT_4B];
+   }
+   if (non_ext_allowed && ext_allowed) return false;
+   if (non_ext_allowed) {
+     assert(!ext_allowed);
+     *implied_do_ext = false;
+     return true;
+   }
+   assert(ext_allowed);
+   assert(!non_ext_allowed);
+   *implied_do_ext = true;
+   return true;
+ }
 
-// static AVM_INLINE bool is_do_uneven_4way_partition_implied(
-//     const bool *partition_allowed, const RECT_PART_TYPE rect_type,
-//     bool *implied_do_uneven_4way) {
-//   bool part_3_allowed;
-//   bool part_uneven_4way_allowed;
-//   if (rect_type == HORZ) {
-//     part_3_allowed = partition_allowed[PARTITION_HORZ_3];
-//     part_uneven_4way_allowed = partition_allowed[PARTITION_HORZ_4A] ||
-//                                partition_allowed[PARTITION_HORZ_4B];
-//   } else {
-//     assert(rect_type == VERT);
-//     part_3_allowed = partition_allowed[PARTITION_VERT_3];
-//     part_uneven_4way_allowed = partition_allowed[PARTITION_VERT_4A] ||
-//                                partition_allowed[PARTITION_VERT_4B];
-//   }
-//   if (part_3_allowed && part_uneven_4way_allowed) return false;
-//   if (part_3_allowed) {
-//     assert(!part_uneven_4way_allowed);
-//     *implied_do_uneven_4way = false;
-//     return true;
-//   }
-//   assert(part_uneven_4way_allowed);
-//   assert(!part_3_allowed);
-//   *implied_do_uneven_4way = true;
-//   return true;
-// }
+ static AVM_INLINE bool is_do_uneven_4way_partition_implied(
+     const bool *partition_allowed, const RECT_PART_TYPE rect_type,
+     bool *implied_do_uneven_4way) {
+   bool part_3_allowed;
+   bool part_uneven_4way_allowed;
+   if (rect_type == HORZ) {
+     part_3_allowed = partition_allowed[PARTITION_HORZ_3];
+     part_uneven_4way_allowed = partition_allowed[PARTITION_HORZ_4A] ||
+                                partition_allowed[PARTITION_HORZ_4B];
+   } else {
+     assert(rect_type == VERT);
+     part_3_allowed = partition_allowed[PARTITION_VERT_3];
+     part_uneven_4way_allowed = partition_allowed[PARTITION_VERT_4A] ||
+                                partition_allowed[PARTITION_VERT_4B];
+   }
+   if (part_3_allowed && part_uneven_4way_allowed) return false;
+   if (part_3_allowed) {
+     assert(!part_uneven_4way_allowed);
+     *implied_do_uneven_4way = false;
+     return true;
+   }
+   assert(part_uneven_4way_allowed);
+   assert(!part_3_allowed);
+   *implied_do_uneven_4way = true;
+   return true;
+ }
 
 // static INLINE void txfm_partition_update(TXFM_CONTEXT *above_ctx,
 //                                          TXFM_CONTEXT *left_ctx,
@@ -5544,15 +5542,15 @@ horizontal partitions.
 //   fea_params->lr_frame_tools_count[plane] = tools_count + 1;
 // }
 
-// static INLINE SB_INFO *av2_get_sb_info(const AV2_COMMON *cm, int mi_row,
-//                                        int mi_col) {
-//   const int sb_row = mi_row >> cm->mib_size_log2;
-//   const int sb_col = mi_col >> cm->mib_size_log2;
-//   assert(sb_row < cm->sbi_params.sb_rows);
-//   assert(sb_col < cm->sbi_params.sb_cols);
-//   return cm->sbi_params.sbi_grid_base + sb_row * cm->sbi_params.sbi_stride +
-//          sb_col;
-// }
+ static INLINE SB_INFO *av2_get_sb_info(const AV2_COMMON *cm, int mi_row,
+                                        int mi_col) {
+   const int sb_row = mi_row >> cm->mib_size_log2;
+   const int sb_col = mi_col >> cm->mib_size_log2;
+   assert(sb_row < cm->sbi_params.sb_rows);
+   assert(sb_col < cm->sbi_params.sb_cols);
+   return cm->sbi_params.sbi_grid_base + sb_row * cm->sbi_params.sbi_stride +
+          sb_col;
+ }
 
 // static INLINE void av2_set_sb_info(AV2_COMMON *cm, MACROBLOCKD *xd, int mi_row,
 //                                    int mi_col, BruActiveMode sb_active_mode) {
@@ -5687,8 +5685,8 @@ static const int is_ibp_enabled[16] = { 0, 1, 0, 0, 1, 0, 1, 0,
 
 #define DISPLAY_ORDER_HINT_BITS 30
 #define RELATIVE_DIST_BITS 8
-#define REF_RESTRICTED_DOH \
-  ((1 << (DISPLAY_ORDER_HINT_BITS - 1)) - 1 - REF_FRAMES)
+//#define REF_RESTRICTED_DOH \
+//  ((1 << (DISPLAY_ORDER_HINT_BITS - 1)) - 1 - REF_FRAMES)
 
 // static INLINE int get_relative_dist(const SV2_OrderHintInfo *oh, int a, int b) {
 //   if (oh->order_hint_bits_minus_1 < 0) return 0;

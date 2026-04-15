@@ -1471,7 +1471,10 @@ static void set_blocks_to_be_tested(SequenceControlSet* scs, PictureControlSet* 
     }
     // Safety check: Restrict min sq size so mode decision can always find at least one valid partition scheme
     min_sq_size = MIN(min_sq_size, scs->static_config.max_tx_size);
-#if USE_32X32_ONLY
+#if USE_64X64_ONLY
+    min_sq_size = 64;
+    max_sq_size = 64;
+#elif USE_32X32_ONLY
     min_sq_size = 32;
     max_sq_size = 32;
 #endif

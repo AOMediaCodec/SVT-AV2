@@ -328,10 +328,6 @@ enum {
 #define CONFIG_COEFFICIENT_RANGE_CHECKING 0
 #define CONFIG_ENTROPY_STATS 0
 
-// Max superblock size
-#define MAX_SB_SIZE_LOG2 7
-#define MAX_SB_SIZE (1 << MAX_SB_SIZE_LOG2)
-#define MAX_SB_SQUARE (MAX_SB_SIZE * MAX_SB_SIZE)
 #define SB_STRIDE_Y MAX_SB_SIZE
 #define SB_STRIDE_UV (MAX_SB_SIZE >> 1)
 
@@ -485,14 +481,6 @@ typedef int16_t InterpKernel[SUBPEL_TAPS];
 #define AOM_FALLTHROUGH_INTENDED \
     do {                         \
     } while (0)
-#endif
-
-#ifdef _MSC_VER
-#define AOM_FORCE_INLINE __forceinline
-#define AOM_INLINE __inline
-#else
-#define AOM_FORCE_INLINE __inline__ __attribute__((always_inline))
-#define AOM_INLINE inline
 #endif
 
 #define SIMD_INLINE static AOM_FORCE_INLINE
@@ -1022,7 +1010,7 @@ typedef enum ATTRIBUTE_PACKED {
 
 #define MAX_NUM_TEMPORAL_LAYERS 8
 #define MAX_NUM_SPATIAL_LAYERS 4
-#define MAX_NUM_OPERATING_POINTS (MAX_NUM_TEMPORAL_LAYERS * MAX_NUM_SPATIAL_LAYERS)
+//#define MAX_NUM_OPERATING_POINTS (MAX_NUM_TEMPORAL_LAYERS * MAX_NUM_SPATIAL_LAYERS)
 
 /* clang-format off */
 static INLINE int32_t SV1_is_valid_seq_level_idx(uint8_t seq_level_idx) {

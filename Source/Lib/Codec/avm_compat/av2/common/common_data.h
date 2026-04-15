@@ -329,66 +329,66 @@ static const BLOCK_SIZE
 };
 /* clang-format on */
 
-// static AVM_INLINE PARTITION_TYPE sdp_chroma_part_from_luma(
-//     BLOCK_SIZE bsize, PARTITION_TYPE luma_part, int ssx, int ssy) {
-//   const int bh_chr = block_size_high[bsize] >> ssy;
-//   const int bw_chr = block_size_wide[bsize] >> ssx;
-//   assert(bh_chr >= 16 && bw_chr >= 16 &&
-//          "Current implementation cannot handle SDP for sub 16x16 blocks!");
+ static AVM_INLINE PARTITION_TYPE sdp_chroma_part_from_luma(
+     BLOCK_SIZE bsize, PARTITION_TYPE luma_part, int ssx, int ssy) {
+   const int bh_chr = block_size_high[bsize] >> ssy;
+   const int bw_chr = block_size_wide[bsize] >> ssx;
+   assert(bh_chr >= 16 && bw_chr >= 16 &&
+          "Current implementation cannot handle SDP for sub 16x16 blocks!");
 
-//   switch (luma_part) {
-//     case PARTITION_NONE: return PARTITION_NONE;
-//     case PARTITION_HORZ: return (bh_chr < 8) ? PARTITION_NONE : PARTITION_HORZ;
-//     case PARTITION_VERT: return (bw_chr < 8) ? PARTITION_NONE : PARTITION_VERT;
-//     case PARTITION_HORZ_4A:
-//       if (bh_chr >= 32) {
-//         return PARTITION_HORZ_4A;
-//       } else if (bh_chr >= 8) {
-//         return PARTITION_HORZ;
-//       } else {
-//         return PARTITION_NONE;
-//       }
-//     case PARTITION_HORZ_4B:
-//       if (bh_chr >= 32) {
-//         return PARTITION_HORZ_4B;
-//       } else if (bh_chr >= 8) {
-//         return PARTITION_HORZ;
-//       } else {
-//         return PARTITION_NONE;
-//       }
-//     case PARTITION_VERT_4A:
-//       if (bw_chr >= 32) {
-//         return PARTITION_VERT_4A;
-//       } else if (bw_chr >= 8) {
-//         return PARTITION_VERT;
-//       } else {
-//         return PARTITION_NONE;
-//       }
-//     case PARTITION_VERT_4B:
-//       if (bw_chr >= 32) {
-//         return PARTITION_VERT_4B;
-//       } else if (bw_chr >= 8) {
-//         return PARTITION_VERT;
-//       } else {
-//         return PARTITION_NONE;
-//       }
-//     case PARTITION_HORZ_3:
-//       if (bh_chr >= 16)
-//         return PARTITION_HORZ_3;
-//       else
-//         return (bh_chr < 8) ? PARTITION_NONE : PARTITION_HORZ;
-//     case PARTITION_VERT_3:
-//       if (bw_chr >= 16)
-//         return PARTITION_VERT_3;
-//       else
-//         return (bw_chr < 8) ? PARTITION_NONE : PARTITION_VERT;
-//     case PARTITION_SPLIT:
-//       return (bh_chr < 8 || bw_chr < 8) ? PARTITION_NONE : PARTITION_SPLIT;
-//     case PARTITION_INVALID: return PARTITION_INVALID;
-//     default: assert(0);
-//   }
-//   return PARTITION_INVALID;
-// }
+   switch (luma_part) {
+     case PARTITION_NONE: return PARTITION_NONE;
+     case PARTITION_HORZ: return (bh_chr < 8) ? PARTITION_NONE : PARTITION_HORZ;
+     case PARTITION_VERT: return (bw_chr < 8) ? PARTITION_NONE : PARTITION_VERT;
+     case PARTITION_HORZ_4A:
+       if (bh_chr >= 32) {
+         return PARTITION_HORZ_4A;
+       } else if (bh_chr >= 8) {
+         return PARTITION_HORZ;
+       } else {
+         return PARTITION_NONE;
+       }
+     case PARTITION_HORZ_4B:
+       if (bh_chr >= 32) {
+         return PARTITION_HORZ_4B;
+       } else if (bh_chr >= 8) {
+         return PARTITION_HORZ;
+       } else {
+         return PARTITION_NONE;
+       }
+     case PARTITION_VERT_4A:
+       if (bw_chr >= 32) {
+         return PARTITION_VERT_4A;
+       } else if (bw_chr >= 8) {
+         return PARTITION_VERT;
+       } else {
+         return PARTITION_NONE;
+       }
+     case PARTITION_VERT_4B:
+       if (bw_chr >= 32) {
+         return PARTITION_VERT_4B;
+       } else if (bw_chr >= 8) {
+         return PARTITION_VERT;
+       } else {
+         return PARTITION_NONE;
+       }
+     case PARTITION_HORZ_3:
+       if (bh_chr >= 16)
+         return PARTITION_HORZ_3;
+       else
+         return (bh_chr < 8) ? PARTITION_NONE : PARTITION_HORZ;
+     case PARTITION_VERT_3:
+       if (bw_chr >= 16)
+         return PARTITION_VERT_3;
+       else
+         return (bw_chr < 8) ? PARTITION_NONE : PARTITION_VERT;
+     case PARTITION_SPLIT:
+       return (bh_chr < 8 || bw_chr < 8) ? PARTITION_NONE : PARTITION_SPLIT;
+     case PARTITION_INVALID: return PARTITION_INVALID;
+     default: assert(0);
+   }
+   return PARTITION_INVALID;
+ }
 // /* clang-format off */
 // static const TX_SIZE max_txsize_lookup[BLOCK_SIZES_ALL] = {
 //   //                   4X4
@@ -683,41 +683,41 @@ static const int tx_size_high_unit[TX_SIZES_ALL] = {
 //   TX_64X64,  // TX_MODE_LARGEST
 //   TX_64X64,  // TX_MODE_SELECT
 // };
-// // The Subsampled_Size table in the spec (Section 5.11.38. Get plane residual
-// // size function).
-// static const BLOCK_SIZE ss_size_lookup[BLOCK_SIZES_ALL][2][2] = {
-//   //  ss_x == 0      ss_x == 0          ss_x == 1      ss_x == 1
-//   //  ss_y == 0      ss_y == 1          ss_y == 0      ss_y == 1
-//   { { BLOCK_4X4,     BLOCK_4X4 },     { BLOCK_4X4,     BLOCK_4X4 } },
-//   { { BLOCK_4X8,     BLOCK_4X4 },     { BLOCK_INVALID, BLOCK_4X4 } },
-//   { { BLOCK_8X4,     BLOCK_INVALID }, { BLOCK_4X4,     BLOCK_4X4 } },
-//   { { BLOCK_8X8,     BLOCK_8X4 },     { BLOCK_4X8,     BLOCK_4X4 } },
-//   { { BLOCK_8X16,    BLOCK_8X8 },     { BLOCK_4X16,    BLOCK_4X8 } },
-//   { { BLOCK_16X8,    BLOCK_16X4 },    { BLOCK_8X8,     BLOCK_8X4 } },
-//   { { BLOCK_16X16,   BLOCK_16X8 },    { BLOCK_8X16,    BLOCK_8X8 } },
-//   { { BLOCK_16X32,   BLOCK_16X16 },   { BLOCK_8X32,    BLOCK_8X16 } },
-//   { { BLOCK_32X16,   BLOCK_32X8 },    { BLOCK_16X16,   BLOCK_16X8 } },
-//   { { BLOCK_32X32,   BLOCK_32X16 },   { BLOCK_16X32,   BLOCK_16X16 } },
-//   { { BLOCK_32X64,   BLOCK_32X32 },   { BLOCK_16X64,   BLOCK_16X32 } },
-//   { { BLOCK_64X32,   BLOCK_64X16 },   { BLOCK_32X32,   BLOCK_32X16 } },
-//   { { BLOCK_64X64,   BLOCK_64X32 },   { BLOCK_32X64,   BLOCK_32X32 } },
-//   { { BLOCK_64X128,  BLOCK_64X64 },   { BLOCK_INVALID, BLOCK_32X64 } },
-//   { { BLOCK_128X64,  BLOCK_INVALID }, { BLOCK_64X64,   BLOCK_64X32 } },
-//   { { BLOCK_128X128, BLOCK_128X64 },  { BLOCK_64X128,  BLOCK_64X64 } },
-//   { { BLOCK_128X256, BLOCK_128X128 }, { BLOCK_INVALID, BLOCK_64X128 } },
-//   { { BLOCK_256X128, BLOCK_INVALID }, { BLOCK_128X128, BLOCK_128X64 } },
-//   { { BLOCK_256X256, BLOCK_256X128 }, { BLOCK_128X256, BLOCK_128X128 } },
-//   { { BLOCK_4X16,    BLOCK_4X8 },     { BLOCK_INVALID, BLOCK_4X8 } },
-//   { { BLOCK_16X4,    BLOCK_INVALID }, { BLOCK_8X4,     BLOCK_8X4 } },
-//   { { BLOCK_8X32,    BLOCK_8X16 },    { BLOCK_4X32,    BLOCK_4X16 } },
-//   { { BLOCK_32X8,    BLOCK_32X4 },    { BLOCK_16X8,    BLOCK_16X4 } },
-//   { { BLOCK_16X64,   BLOCK_16X32 },   { BLOCK_8X64,    BLOCK_8X32 } },
-//   { { BLOCK_64X16,   BLOCK_64X8 },    { BLOCK_32X16,   BLOCK_32X8 } },
-//   { { BLOCK_4X32, BLOCK_4X16}, { BLOCK_INVALID, BLOCK_4X16 } },
-//   { { BLOCK_32X4, BLOCK_INVALID }, { BLOCK_16X4, BLOCK_16X4 } },
-//   { { BLOCK_8X64, BLOCK_8X32 }, { BLOCK_INVALID, BLOCK_4X32 } },
-//   { { BLOCK_64X8, BLOCK_INVALID }, { BLOCK_32X8, BLOCK_32X4 } },
-// };
+ // The Subsampled_Size table in the spec (Section 5.11.38. Get plane residual
+ // size function).
+ static const BLOCK_SIZE ss_size_lookup[BLOCK_SIZES_ALL][2][2] = {
+   //  ss_x == 0      ss_x == 0          ss_x == 1      ss_x == 1
+   //  ss_y == 0      ss_y == 1          ss_y == 0      ss_y == 1
+   { { BLOCK_4X4,     BLOCK_4X4 },     { BLOCK_4X4,     BLOCK_4X4 } },
+   { { BLOCK_4X8,     BLOCK_4X4 },     { BLOCK_INVALID, BLOCK_4X4 } },
+   { { BLOCK_8X4,     BLOCK_INVALID }, { BLOCK_4X4,     BLOCK_4X4 } },
+   { { BLOCK_8X8,     BLOCK_8X4 },     { BLOCK_4X8,     BLOCK_4X4 } },
+   { { BLOCK_8X16,    BLOCK_8X8 },     { BLOCK_4X16,    BLOCK_4X8 } },
+   { { BLOCK_16X8,    BLOCK_16X4 },    { BLOCK_8X8,     BLOCK_8X4 } },
+   { { BLOCK_16X16,   BLOCK_16X8 },    { BLOCK_8X16,    BLOCK_8X8 } },
+   { { BLOCK_16X32,   BLOCK_16X16 },   { BLOCK_8X32,    BLOCK_8X16 } },
+   { { BLOCK_32X16,   BLOCK_32X8 },    { BLOCK_16X16,   BLOCK_16X8 } },
+   { { BLOCK_32X32,   BLOCK_32X16 },   { BLOCK_16X32,   BLOCK_16X16 } },
+   { { BLOCK_32X64,   BLOCK_32X32 },   { BLOCK_16X64,   BLOCK_16X32 } },
+   { { BLOCK_64X32,   BLOCK_64X16 },   { BLOCK_32X32,   BLOCK_32X16 } },
+   { { BLOCK_64X64,   BLOCK_64X32 },   { BLOCK_32X64,   BLOCK_32X32 } },
+   { { BLOCK_64X128,  BLOCK_64X64 },   { BLOCK_INVALID, BLOCK_32X64 } },
+   { { BLOCK_128X64,  BLOCK_INVALID }, { BLOCK_64X64,   BLOCK_64X32 } },
+   { { BLOCK_128X128, BLOCK_128X64 },  { BLOCK_64X128,  BLOCK_64X64 } },
+   { { BLOCK_128X256, BLOCK_128X128 }, { BLOCK_INVALID, BLOCK_64X128 } },
+   { { BLOCK_256X128, BLOCK_INVALID }, { BLOCK_128X128, BLOCK_128X64 } },
+   { { BLOCK_256X256, BLOCK_256X128 }, { BLOCK_128X256, BLOCK_128X128 } },
+   { { BLOCK_4X16,    BLOCK_4X8 },     { BLOCK_INVALID, BLOCK_4X8 } },
+   { { BLOCK_16X4,    BLOCK_INVALID }, { BLOCK_8X4,     BLOCK_8X4 } },
+   { { BLOCK_8X32,    BLOCK_8X16 },    { BLOCK_4X32,    BLOCK_4X16 } },
+   { { BLOCK_32X8,    BLOCK_32X4 },    { BLOCK_16X8,    BLOCK_16X4 } },
+   { { BLOCK_16X64,   BLOCK_16X32 },   { BLOCK_8X64,    BLOCK_8X32 } },
+   { { BLOCK_64X16,   BLOCK_64X8 },    { BLOCK_32X16,   BLOCK_32X8 } },
+   { { BLOCK_4X32, BLOCK_4X16}, { BLOCK_INVALID, BLOCK_4X16 } },
+   { { BLOCK_32X4, BLOCK_INVALID }, { BLOCK_16X4, BLOCK_16X4 } },
+   { { BLOCK_8X64, BLOCK_8X32 }, { BLOCK_INVALID, BLOCK_4X32 } },
+   { { BLOCK_64X8, BLOCK_INVALID }, { BLOCK_32X8, BLOCK_32X4 } },
+ };
 /* clang-format on */
 // Generates 6 bit field in which each bit set to 1 represents
 // a blocksize partition. For example:
