@@ -65,7 +65,7 @@ static INLINE int32_t frame_is_sframe(const PictureParentControlSet* pcs) {
 
 // Returns 1 if this frame might allow mvs from some reference frame.
 
-static INLINE int32_t frame_might_allow_ref_frame_mvs(const PictureParentControlSet* pcs, SequenceControlSet* scs) {
+static INLINE int32_t SV1_frame_might_allow_ref_frame_mvs(const PictureParentControlSet* pcs, SequenceControlSet* scs) {
     return !pcs->frm_hdr.error_resilient_mode && scs->seq_header.order_hint_info.enable_ref_frame_mvs &&
         scs->seq_header.order_hint_info.enable_order_hint && !frame_is_intra_only(pcs);
 }

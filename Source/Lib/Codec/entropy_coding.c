@@ -996,7 +996,7 @@ void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, Pi
     assert(bsize < SV1_BLOCK_SIZES_ALL);
     const int           hbs          = SV1_mi_size_wide[bsize] >> 1;
     const int           quarter_step = SV1_mi_size_wide[bsize] >> 2;
-    const PartitionType partition    = ptree->partition;
+    const PartitionType partition    = ptree->partition1;
     Av1Common*          cm           = pcs->ppcs->av1_cm;
 
     assert(IMPLIES(bsize == SV1_BLOCK_4X4, partition == SV1_PARTITION_NONE));

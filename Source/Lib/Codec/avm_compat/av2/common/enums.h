@@ -373,6 +373,9 @@ typedef enum ATTRIBUTE_PACKED {
 #define MAX_MIB_SIZE_LOG2 (MAX_SB_SIZE_LOG2 - MI_SIZE_LOG2)
 #define MAX_MIB_SIZE (1 << MAX_MIB_SIZE_LOG2)
 
+// Mask to extract MI offset within max MIB
+#define MAX_MIB_MASK (MAX_MIB_SIZE - 1)
+
 // MI-units per min superblock
 #define SB64_MIB_SIZE 16
 

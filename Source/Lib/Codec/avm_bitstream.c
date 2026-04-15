@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright(c) 2019 Intel Corporation
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -210,7 +210,7 @@ static void write_profile(BITSTREAM_PROFILE profile, struct avm_write_bit_buffer
 }
 
 static void write_bitstream_level(AV2_LEVEL seq_level_idx, struct avm_write_bit_buffer* wb) {
-    assert(av2_is_valid_seq_level_idx(seq_level_idx));
+    assert(SV2_is_valid_seq_level_idx(seq_level_idx));
     avm_wb_write_literal(wb, (int)seq_level_idx, LEVEL_BITS);
 }
 
@@ -2120,16 +2120,16 @@ static AVM_INLINE void write_uncompressed_header(
 
                 if (features->tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
                     avm_wb_write_bit(wb, cm->tip_global_motion.as_int == 0);
-                    if (cm->tip_global_motion.as_int != 0) {
-                        avm_wb_write_literal(wb, abs(cm->tip_global_motion.y), 4);
-                        avm_wb_write_literal(wb, abs(cm->tip_global_motion.x), 4);
-                        if (cm->tip_global_motion.y != 0) {
-                            avm_wb_write_bit(wb, cm->tip_global_motion.y < 0);
-                        }
-                        if (cm->tip_global_motion.x != 0) {
-                            avm_wb_write_bit(wb, cm->tip_global_motion.x < 0);
-                        }
-                    }
+                    // if (cm->tip_global_motion.as_int != 0) {
+                    //     avm_wb_write_literal(wb, abs(cm->tip_global_motion.y), 4);
+                    //     avm_wb_write_literal(wb, abs(cm->tip_global_motion.x), 4);
+                    //     if (cm->tip_global_motion.y != 0) {
+                    //         avm_wb_write_bit(wb, cm->tip_global_motion.y < 0);
+                    //     }
+                    //     if (cm->tip_global_motion.x != 0) {
+                    //         avm_wb_write_bit(wb, cm->tip_global_motion.x < 0);
+                    //     }
+                    // }
                     avm_wb_write_bit(wb, cm->tip_interp_filter == MULTITAP_SHARP);
                     if (cm->tip_interp_filter != MULTITAP_SHARP) {
                         avm_wb_write_bit(wb, cm->tip_interp_filter == EIGHTTAP_REGULAR);
