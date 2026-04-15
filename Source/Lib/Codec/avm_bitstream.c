@@ -275,10 +275,18 @@ static void av2_write_mlayer_dependency_info(struct avm_write_bit_buffer* wb, co
  * =================================================================== */
 
 static void write_sb_size(const SequenceHeader* seq_params, struct avm_write_bit_buffer* wb) {
-    UNUSED(seq_params);
-    //force 64x64 for now
-    avm_wb_write_bit(wb, 0);
-    avm_wb_write_bit(wb, 0);
+    assert(seq_params->mib_size == mi_size_wide[seq_params->sb_size]);
+    assert(seq_params->mib_size == 1 << seq_params->mib_size_log2);
+
+    assert(seq_params->sb_size == BLOCK_256X256 ||
+        seq_params->sb_size == BLOCK_128X128 ||
+        seq_params->sb_size == BLOCK_64X64);
+    const bool is_256 = seq_params->sb_size == BLOCK_256X256;
+    avm_wb_write_bit(wb, is_256);
+    if (is_256) {
+        return;
+    }
+    avm_wb_write_bit(wb, seq_params->sb_size == BLOCK_128X128);
 }
 
 static void write_sequence_partition_group_tool_flags(const SequenceHeader*        seq_params,
@@ -621,7 +629,7 @@ static void write_sequence_tile_config(const SequenceHeader* seq_params, struct 
     }
 }
 
-static void write_sequence_header_flags(const SequenceHeader* seq_params, struct avm_write_bit_buffer* wb) {
+static void write_sequence_header(const SequenceHeader* seq_params, struct avm_write_bit_buffer* wb) {
     write_sequence_partition_group_tool_flags(seq_params, wb);
     write_sequence_segment_tool_flags(seq_params, wb);
     write_sequence_intra_group_tool_flags(seq_params, wb);
@@ -653,12 +661,13 @@ static uint32_t av2_write_sequence_header_obu(const SequenceHeader* seq_params, 
     if (!seq_params->single_picture_header_flag) {
         avm_wb_write_literal(&wb, seq_params->seq_lcr_id, 3);
         avm_wb_write_bit(&wb, seq_params->still_picture);
-        avm_wb_write_literal(&wb, seq_params->max_tlayer_id, 2);
-        avm_wb_write_literal(&wb, seq_params->max_mlayer_id, 3);
+        avm_wb_write_literal(&wb, seq_params->max_tlayer_id, TLAYER_BITS);
+        avm_wb_write_literal(&wb, seq_params->max_mlayer_id, MLAYER_BITS);
         if (seq_params->max_mlayer_id > 0) {
             int n = av2_seq_ceil_log2(seq_params->max_mlayer_id + 1);
             avm_wb_write_literal(&wb, seq_params->seq_max_mlayer_cnt - 1, n);
         }
+        avm_wb_write_bit(&wb, seq_params->monotonic_output_order_flag);
     }
 
     avm_wb_write_literal(&wb, seq_params->num_bits_width - 1, 4);
@@ -705,7 +714,7 @@ static uint32_t av2_write_sequence_header_obu(const SequenceHeader* seq_params, 
         }
     }
 
-    write_sequence_header_flags(seq_params, &wb);
+    write_sequence_header(seq_params, &wb);
 
     avm_wb_write_bit(&wb, seq_params->film_grain_params_present);
     avm_wb_write_bit(&wb, seq_params->seq_extension_present_flag);
@@ -761,13 +770,22 @@ static inline void av2_fill_sequence_header_defaults(SequenceHeader* p, Sequence
     p->bit_depth                               = 8;
     p->subsampling_x                           = 1; /* 4:2:0 */
     p->subsampling_y                           = 1;
-    p->num_bits_width                          = 8;
-    p->num_bits_height                         = 8;
+    //p->num_bits_width                          = 8;
+    //p->num_bits_height                         = 8;
     p->max_frame_width                         = (int)scs->seq_header.max_frame_width;
     p->max_frame_height                        = (int)scs->seq_header.max_frame_height;
-    p->sb_size                                 = 77; //dummy - NOT USED//AV2_BLOCK_64X64;
+    p->num_bits_width =
+        (p->max_frame_width > 1) ? get_msb(p->max_frame_width - 1) + 1 : 1;
+    p->num_bits_height =
+        (p->max_frame_height > 1) ? get_msb(p->max_frame_height - 1) + 1 : 1;
+    assert(p->num_bits_width <= 16);
+    assert(p->num_bits_height <= 16);
+    p->sb_size                                 = BLOCK_64X64;
+    p->mib_size                                = mi_size_wide[p->sb_size];
+    p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
     p->ref_frames                              = 8;
     p->order_hint_info.order_hint_bits_minus_1 = 6;
+    p->monotonic_output_order_flag             = 0;
     p->enable_drl_reorder                      = (uint8_t)DRL_REORDER_ALWAYS; /* 2 */
     p->def_max_drl_bits                        = 3;
     p->def_max_bvp_drl_bits                    = 3;
