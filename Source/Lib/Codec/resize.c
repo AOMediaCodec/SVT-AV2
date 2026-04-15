@@ -1359,7 +1359,7 @@ static void calc_superres_params(superres_params_type* spr_params, SequenceContr
 #else
         const int q = quantizer_to_qindex[pcs->picture_qp];
 #endif
-        const int qthresh = frame_is_intra_only(pcs) ? superres_kf_qthres : superres_qthres;
+        const int qthresh = SV1_frame_is_intra_only(pcs) ? superres_kf_qthres : superres_qthres;
         if (q <= qthresh) {
             spr_params->superres_denom = SCALE_NUMERATOR;
         } else {

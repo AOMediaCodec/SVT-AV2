@@ -49,7 +49,7 @@ static uint8_t NOINLINE clamp_qp(SequenceControlSet* scs, int qp) {
 }
 
 int svt_aom_frame_is_kf_gf_arf(PictureParentControlSet* ppcs) {
-    return frame_is_intra_only(ppcs) || ppcs->update_type == SVT_AV2_ARF_UPDATE ||
+    return SV1_frame_is_intra_only(ppcs) || ppcs->update_type == SVT_AV2_ARF_UPDATE ||
         ppcs->update_type == SVT_AV2_GF_UPDATE;
 }
 

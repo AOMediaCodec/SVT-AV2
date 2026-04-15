@@ -54,11 +54,11 @@ EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, 
 
 //**********************************************************************************************************//
 // onyxc_int.h
-static INLINE int32_t frame_is_intra_only(const PictureParentControlSet* const pcs) {
+static INLINE int32_t SV1_frame_is_intra_only(const PictureParentControlSet* const pcs) {
     return pcs->frm_hdr.frame_type == KEY_FRAME || pcs->frm_hdr.frame_type == INTRA_ONLY_FRAME;
 }
 
-static INLINE int32_t frame_is_sframe(const PictureParentControlSet* pcs) {
+static INLINE int32_t SV1_frame_is_sframe(const PictureParentControlSet* pcs) {
     return pcs->frm_hdr.frame_type == S_FRAME;
 }
 
@@ -66,12 +66,12 @@ static INLINE int32_t frame_is_sframe(const PictureParentControlSet* pcs) {
 
 static INLINE int32_t SV1_frame_might_allow_ref_frame_mvs(const PictureParentControlSet* pcs, SequenceControlSet* scs) {
     return !pcs->frm_hdr.error_resilient_mode && scs->seq_header.order_hint_info.enable_ref_frame_mvs &&
-        scs->seq_header.order_hint_info.enable_order_hint && !frame_is_intra_only(pcs);
+        scs->seq_header.order_hint_info.enable_order_hint && !SV1_frame_is_intra_only(pcs);
 }
 
 // Returns 1 if this frame might use warped_motion
 static INLINE int32_t frame_might_allow_warped_motion(const PictureParentControlSet* pcs, SequenceControlSet* scs) {
-    return !pcs->frm_hdr.error_resilient_mode && !frame_is_intra_only(pcs) && scs->seq_header.enable_warped_motion;
+    return !pcs->frm_hdr.error_resilient_mode && !SV1_frame_is_intra_only(pcs) && scs->seq_header.enable_warped_motion;
 }
 
 static INLINE uint8_t major_minor_to_seq_level_idx(BitstreamLevel bl) {

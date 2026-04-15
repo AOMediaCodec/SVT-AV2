@@ -3666,7 +3666,7 @@ static INLINE void assign_output_frame_buffer_p(RefCntBuffer **lhs_ptr,
   ++rhs_ptr->ref_count;
 }
 
- static INLINE int av2_frame_is_intra_only(const AV2_COMMON *const cm) {
+ static INLINE int frame_is_intra_only(const AV2_COMMON *const cm) {
    return cm->current_frame.frame_type == KEY_FRAME ||
           cm->current_frame.frame_type == INTRA_ONLY_FRAME;
  }
@@ -3679,7 +3679,7 @@ static INLINE void assign_output_frame_buffer_p(RefCntBuffer **lhs_ptr,
 //          cur_tree_type == CHROMA_PART;
 // }
 
-static INLINE int av2_frame_is_sframe(const AV2_COMMON *cm) {
+static INLINE int frame_is_sframe(const AV2_COMMON *cm) {
    return cm->current_frame.frame_type == S_FRAME;
 }
 
@@ -3966,11 +3966,11 @@ static INLINE int is_mlayer_transitively_dependent(
 // }
 
 // Returns 1 if this frame might allow mvs from some reference frame.
-static INLINE int av2_frame_might_allow_ref_frame_mvs(const AV2_COMMON *cm) {
-  return !av2_frame_is_sframe(cm) &&
+static INLINE int frame_might_allow_ref_frame_mvs(const AV2_COMMON *cm) {
+  return !frame_is_sframe(cm) &&
          cm->seq_params.order_hint_info.enable_ref_frame_mvs &&
          !cm->bridge_frame_info.is_bridge_frame &&
-         !cm->bru.frame_inactive_flag && !av2_frame_is_intra_only(cm);
+         !cm->bru.frame_inactive_flag && !frame_is_intra_only(cm);
 }
 
 // static INLINE void ensure_mv_buffer(RefCntBuffer *buf, AV2_COMMON *cm) {

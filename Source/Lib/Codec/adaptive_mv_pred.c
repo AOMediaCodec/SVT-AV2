@@ -1457,8 +1457,8 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         const int y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         MACROBLOCKD *const xd = ctx->blk_ptr->av2xd;
         PARTITION_TREE *parent = 0;// TODO
-        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
-                    0);
+        //set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
+        //           0);
 
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;

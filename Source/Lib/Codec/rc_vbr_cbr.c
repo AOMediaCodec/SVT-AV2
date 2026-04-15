@@ -629,7 +629,7 @@ static void svt_aom_one_pass_rt_rate_alloc(PictureParentControlSet* pcs) {
     RATE_CONTROL*       rc      = &enc_ctx->rc;
     int                 target  = 0;
     // Set frame type.
-    if (frame_is_intra_only(pcs)) {
+    if (SV1_frame_is_intra_only(pcs)) {
         rc->kf_boost              = DEFAULT_KF_BOOST_RT;
         rc->this_key_frame_forced = pcs->picture_number != 0 && rc->frames_to_key == 0;
         rc->frames_to_key         = scs->static_config.intra_period_length + 1;
@@ -701,7 +701,7 @@ static void process_tpl_stats_frame_kf_gfu_boost(PictureControlSet* pcs) {
     RATE_CONTROL*            rc                  = &enc_ctx->rc;
     // The new tpl only looks at pictures in tpl group, which is fewer than before,
     // As a results, we defined a factor to adjust r0
-    if (!frame_is_intra_only(ppcs)) {
+    if (!SV1_frame_is_intra_only(ppcs)) {
         if (ppcs->tpl_ctrls.r0_adjust_factor) {
             ppcs->r0 /= ppcs->tpl_ctrls.r0_adjust_factor;
             // Further scale r0 based on the GOP structure
@@ -900,7 +900,7 @@ static int calc_active_best_quality_no_stats_cbr(PictureControlSet* pcs, int act
     int                      active_best_quality = rc->best_quality;
     ASSIGN_MINQ_TABLE(bit_depth, rtc_minq);
 
-    if (frame_is_intra_only(ppcs)) {
+    if (SV1_frame_is_intra_only(ppcs)) {
         if (ppcs->frame_offset > 0) {
             // not first frame of one pass and kf_boost is set
             double q_adj_factor = 1.0;
@@ -1126,7 +1126,7 @@ static void adjust_active_best_and_worst_quality_org(PictureControlSet* pcs, RAT
     // Extension to max or min Q if undershoot or overshoot is outside
     // the permitted range.
     if (ppcs->transition_present != 1) {
-        if (frame_is_intra_only(ppcs) || (scs->static_config.gop_constraint_rc && ppcs->is_ref) ||
+        if (SV1_frame_is_intra_only(ppcs) || (scs->static_config.gop_constraint_rc && ppcs->is_ref) ||
             (ppcs->temporal_layer_index < 2 && scs->is_short_clip) || (ppcs->is_ref && !scs->is_short_clip)) {
             active_best_quality -= twopass->extend_minq + twopass->extend_minq_fast;
             active_worst_quality += twopass->extend_maxq / 2;
@@ -1155,7 +1155,7 @@ static int get_q(PictureControlSet* pcs, int active_worst_quality, int active_be
     int                      width   = ppcs->av1_cm->frm_size.frame_width;
     int                      height  = ppcs->av1_cm->frm_size.frame_height;
     int                      q;
-    if (frame_is_intra_only(ppcs) && twopass->kf_zeromotion_pct >= STATIC_KF_GROUP_THRESH && rc->frames_to_key > 1) {
+    if (SV1_frame_is_intra_only(ppcs) && twopass->kf_zeromotion_pct >= STATIC_KF_GROUP_THRESH && rc->frames_to_key > 1) {
         q = active_best_quality;
     } else {
         q = av1_rc_regulate_q(ppcs, active_best_quality, active_worst_quality, width, height);
@@ -1190,7 +1190,7 @@ static int rc_pick_q_and_bounds(PictureControlSet* pcs) {
 
     // Calculated qindex based on r0 using qstep calculation
     if (ppcs->temporal_layer_index == 0) {
-        unsigned int r0_weight_idx = !frame_is_intra_only(ppcs);
+        unsigned int r0_weight_idx = !SV1_frame_is_intra_only(ppcs);
         assert(r0_weight_idx <= 2);
         double weight      = svt_av2_r0_weight[r0_weight_idx];
         double qstep_ratio = sqrt(ppcs->r0) * weight *
@@ -1201,10 +1201,10 @@ static int rc_pick_q_and_bounds(PictureControlSet* pcs) {
         }
         int qindex_from_qstep_ratio = svt_av2_get_q_index_from_qstep_ratio(
             rc->active_worst_quality, qstep_ratio, scs->static_config.encoder_bit_depth);
-        if (ppcs->sc_class1 && scs->passes == 1 && frame_is_intra_only(ppcs)) {
+        if (ppcs->sc_class1 && scs->passes == 1 && SV1_frame_is_intra_only(ppcs)) {
             qindex_from_qstep_ratio /= 2;
         }
-        if (!frame_is_intra_only(ppcs)) {
+        if (!SV1_frame_is_intra_only(ppcs)) {
             rc->arf_q = qindex_from_qstep_ratio;
         }
         active_best_quality  = clamp(qindex_from_qstep_ratio, rc->best_quality, rc->active_worst_quality);
@@ -1849,11 +1849,11 @@ void recode_loop_update_q(PictureParentControlSet* ppcs, bool* const loop, int* 
             // Raise Qlow as to at least the current value
             *q_low = AOMMIN(*q + 1, *q_high);
 
-            if (*undershoot_seen || loop_count > 2 || (loop_count == 2 && !frame_is_intra_only(ppcs))) {
+            if (*undershoot_seen || loop_count > 2 || (loop_count == 2 && !SV1_frame_is_intra_only(ppcs))) {
                 av1_rc_update_rate_correction_factors(ppcs, width, height);
 
                 *q = (*q_high + *q_low + 1) / 2;
-            } else if (loop_count == 2 && frame_is_intra_only(ppcs)) {
+            } else if (loop_count == 2 && SV1_frame_is_intra_only(ppcs)) {
                 int q_mid       = (*q_high + *q_low + 1) / 2;
                 int q_regulated = get_regulated_q_overshoot(ppcs, *q_low, *q_high, top_index, bottom_index);
                 // Get 'q' in-between 'q_mid' and 'q_regulated' for a smooth
@@ -1868,10 +1868,10 @@ void recode_loop_update_q(PictureParentControlSet* ppcs, bool* const loop, int* 
             // Frame is too small
             *q_high = AOMMAX(*q - 1, *q_low);
 
-            if (*overshoot_seen || loop_count > 2 || (loop_count == 2 && !frame_is_intra_only(ppcs))) {
+            if (*overshoot_seen || loop_count > 2 || (loop_count == 2 && !SV1_frame_is_intra_only(ppcs))) {
                 av1_rc_update_rate_correction_factors(ppcs, width, height);
                 *q = (*q_high + *q_low) / 2;
-            } else if (loop_count == 2 && frame_is_intra_only(ppcs)) {
+            } else if (loop_count == 2 && SV1_frame_is_intra_only(ppcs)) {
                 int q_mid       = (*q_high + *q_low) / 2;
                 int q_regulated = get_regulated_q_undershoot(ppcs, *q_high, top_index, bottom_index);
                 // Get 'q' in-between 'q_mid' and 'q_regulated' for a smooth

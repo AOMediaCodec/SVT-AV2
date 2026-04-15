@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright(c) 2019 Intel Corporation
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -1226,7 +1226,7 @@ static AVM_INLINE void encode_restoration_mode(AV2_COMMON* cm, struct avm_write_
     //                avm_wb_write_literal(wb, rsi->frame_filters_on, 1);
     //                if (rsi->frame_filters_on) {
     //                    const int num_ref_frames =
-    //                        (av2_frame_is_intra_only(cm) || av2_frame_is_sframe(cm))
+    //                        (frame_is_intra_only(cm) || frame_is_sframe(cm))
     //                        ? 0
     //                        // NOTE: at the encoder num_total_refs may not include
     //                        // restricted references
@@ -1335,7 +1335,7 @@ static AVM_INLINE void encode_ccso(const AV2_COMMON* cm, struct avm_write_bit_bu
     }
     const int ccso_offset[8] = {0, 1, -1, 3, -3, 7, -7, -10};
     const int ccso_scale[4]  = {1, 2, 3, 4};
-    const int num_ref_frames = (av2_frame_is_intra_only(cm) || av2_frame_is_sframe(cm))
+    const int num_ref_frames = (frame_is_intra_only(cm) || frame_is_sframe(cm))
         ? 0
         // NOTE: at the encoder num_total_refs may not include restricted
         // references
@@ -1351,7 +1351,7 @@ static AVM_INLINE void encode_ccso(const AV2_COMMON* cm, struct avm_write_bit_bu
         for (int plane = 0; plane < av2_num_planes(cm); plane++) {
             avm_wb_write_literal(wb, cm->ccso_info.ccso_enable[plane], 1);
             if (cm->ccso_info.ccso_enable[plane]) {
-                if (!av2_frame_is_intra_only(cm) && !av2_frame_is_sframe(cm)) {
+                if (!frame_is_intra_only(cm) && !frame_is_sframe(cm)) {
                     avm_wb_write_literal(wb, cm->ccso_info.reuse_ccso[plane], 1);
                     avm_wb_write_literal(wb, cm->ccso_info.sb_reuse_ccso[plane], 1);
                 } else {
@@ -1671,8 +1671,8 @@ static AVM_INLINE void write_global_motion(AV2_COMMON* const cm, struct avm_writ
 
     //int our_ref = cpi->gm_info.base_model_our_ref;
     //int their_ref = cpi->gm_info.base_model_their_ref;
-    //assert(IMPLIES(frame_is_sframe(cm), our_ref == num_total_refs));
-    //if (!frame_is_sframe(cm))
+    //assert(IMPLIES(SV1_frame_is_sframe(cm), our_ref == num_total_refs));
+    //if (!SV1_frame_is_sframe(cm))
     //    avm_wb_write_primitive_quniform(wb, num_total_refs + 1, our_ref);
     //if (our_ref >= num_total_refs) {
     //    // Special case: Use IDENTITY model
@@ -1885,17 +1885,17 @@ static AVM_INLINE void write_uncompressed_header(
             //    //    "Bridge frame frame_number is not equal to ref_buf order_hint");
             //}
         } else {
-            frame_size_override_flag = av2_frame_is_sframe(cm)
+            frame_size_override_flag = frame_is_sframe(cm)
                 ? 1
                 : (cm->width != seq_params->max_frame_width || cm->height != seq_params->max_frame_height);
-            if (!av2_frame_is_sframe(cm)) {
+            if (!frame_is_sframe(cm)) {
                 avm_wb_write_bit(wb, frame_size_override_flag);
             }
             avm_wb_write_literal(
                 wb, current_frame->order_hint, seq_params->order_hint_info.order_hint_bits_minus_1 + 1);
         }
 
-        if (!av2_frame_is_sframe(cm) && !av2_frame_is_intra_only(cm)) {
+        if (!frame_is_sframe(cm) && !frame_is_intra_only(cm)) {
             if (cm->bridge_frame_info.is_bridge_frame) {
                 //if (cpi->signal_primary_ref_frame != 0) {
                 //    assert(0 && "Bridge frame signal_primary_ref_frame is not 0");
@@ -2000,7 +2000,7 @@ static AVM_INLINE void write_uncompressed_header(
             //    if (cm->seq_params.enable_short_refresh_frame_flags &&
             //        !(current_frame->frame_type == KEY_FRAME &&
             //            !cm->immediate_output_picture) &&
-            //        !av2_frame_is_sframe(cm)) {
+            //        !frame_is_sframe(cm)) {
             //        const bool has_refresh_frame_flags =
             //            current_frame->refresh_frame_flags != 0;
             //        avm_wb_write_literal(wb, has_refresh_frame_flags, 1);
@@ -2032,17 +2032,17 @@ static AVM_INLINE void write_uncompressed_header(
             write_frame_size(cm, frame_size_override_flag, wb);
             write_screen_content_params(cm, wb);
             write_intrabc_params(cm, wb);
-        } else if (current_frame->frame_type == INTER_FRAME || av2_frame_is_sframe(cm)) {
+        } else if (current_frame->frame_type == INTER_FRAME || frame_is_sframe(cm)) {
             //MV_REFERENCE_FRAME ref_frame;
             // By default, no need to signal ref mapping indices in NRS because
             // decoder can derive them unless order_hint is not available. Explicit
             // signaling happens only when enabled by the command line flag or in
             // error resilient mode
             //const int explicit_ref_frame_map =
-            //    (cpi->is_ras_frame == 1 || av2_frame_is_sframe(cm) ||
+            //    (cpi->is_ras_frame == 1 || frame_is_sframe(cm) ||
             //        seq_params->enable_explicit_ref_frame_map) &&
             //    !cm->bridge_frame_info.is_bridge_frame;
-            //if (!av2_frame_is_intra_only(cm) && !av2_frame_is_sframe(cm) &&
+            //if (!frame_is_intra_only(cm) && !frame_is_sframe(cm) &&
             //    seq_params->enable_explicit_ref_frame_map &&
             //    !cm->bridge_frame_info.is_bridge_frame)
             //    avm_wb_write_bit(wb, explicit_ref_frame_map);
@@ -2062,7 +2062,7 @@ static AVM_INLINE void write_uncompressed_header(
             //            cm->seq_params.ref_frames_log2);
             //}
 
-            if (!av2_frame_is_sframe(cm) && frame_size_override_flag && !cm->bridge_frame_info.is_bridge_frame) {
+            if (!frame_is_sframe(cm) && frame_size_override_flag && !cm->bridge_frame_info.is_bridge_frame) {
                 // TODO: Port this
                 //write_frame_size_with_refs(cm, explicit_ref_frame_map, wb);
             } else {
@@ -2081,7 +2081,7 @@ static AVM_INLINE void write_uncompressed_header(
             //    assert(get_ref_frame_map_idx(cm, ref_frame) != INVALID_IDX);
             //}
 
-            if (av2_frame_might_allow_ref_frame_mvs(cm)) {
+            if (frame_might_allow_ref_frame_mvs(cm)) {
                 avm_wb_write_bit(wb, features->allow_ref_frame_mvs);
             } else {
                 assert(features->allow_ref_frame_mvs == 0);
@@ -2305,7 +2305,7 @@ static AVM_INLINE void write_uncompressed_header(
         avm_wb_write_bit(wb, features->tx_mode == TX_MODE_SELECT);
     }
 
-    if (!av2_frame_is_intra_only(cm)) {
+    if (!frame_is_intra_only(cm)) {
         const int use_hybrid_pred = current_frame->reference_mode == REFERENCE_MODE_SELECT;
 
         avm_wb_write_bit(wb, use_hybrid_pred);
@@ -2315,19 +2315,19 @@ static AVM_INLINE void write_uncompressed_header(
         avm_wb_write_bit(wb, current_frame->skip_mode_info.skip_mode_flag);
     }
 
-    if (!av2_frame_is_intra_only(cm) && seq_params->enable_bawp) {
+    if (!frame_is_intra_only(cm) && seq_params->enable_bawp) {
         avm_wb_write_bit(wb, features->enable_bawp);
     }
 
-    if (!av2_frame_is_intra_only(cm) && (features->enabled_motion_modes & (1 << WARP_DELTA)) != 0) {
+    if (!frame_is_intra_only(cm) && (features->enabled_motion_modes & (1 << WARP_DELTA)) != 0) {
         avm_wb_write_bit(wb, features->allow_warpmv_mode);
     } else {
-        assert(IMPLIES(!av2_frame_is_intra_only(cm), !features->allow_warpmv_mode));
+        assert(IMPLIES(!frame_is_intra_only(cm), !features->allow_warpmv_mode));
     }
 
     avm_wb_write_literal(wb, features->reduced_tx_set_used, 2);
 
-    if (!av2_frame_is_intra_only(cm)) {
+    if (!frame_is_intra_only(cm)) {
         write_global_motion(cm, wb);
     }
 
@@ -2458,7 +2458,7 @@ static uint32_t write_tilegroup_header(AV2_COMMON* cm, ObuType obu_type, struct 
         avm_wb_write_bit(&wb, first_tile_group_in_frame);
     }
 
-    const int send_uncompressed_header_flag = av2_frame_is_sframe(cm);
+    const int send_uncompressed_header_flag = frame_is_sframe(cm);
     if (!first_tile_group_in_frame) {
         avm_wb_write_bit(&wb, send_uncompressed_header_flag);
     }
