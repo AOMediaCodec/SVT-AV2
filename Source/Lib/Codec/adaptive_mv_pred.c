@@ -69,7 +69,7 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
                                  CandidateMv* derived_mv_stack, uint8_t* derived_mv_count,
 #endif
                                  int32_t weight) {
-    if (!is_inter_block(&candidate->block_mi)) {
+    if (!SV1_is_inter_block(&candidate->block_mi)) {
         return; // for intrabc
     }
     assert(weight % 2 == 0);
@@ -1898,7 +1898,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
             }
 
 #if CONFIG_COMPOUND_WARP_SAMPLES
-            for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
+            for (int ref = 0; ref < 1 + SV1_has_second_ref(&mbmi->block_mi); ++ref) {
                 if (mbmi->block_mi.ref_frame[ref] == rf0) {
                     record_samples(mbmi, ref, pts, pts_inref, 0, -1, col_offset, 1);
                     pts += 2;
@@ -1929,7 +1929,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
                 mi_step           = AOMMIN(xd->n4_w, n4_w);
 
 #if CONFIG_COMPOUND_WARP_SAMPLES
-                for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
+                for (int ref = 0; ref < 1 + SV1_has_second_ref(&mbmi->block_mi); ++ref) {
                     if (mbmi->block_mi.ref_frame[ref] == rf0) {
                         record_samples(mbmi, ref, pts, pts_inref, 0, -1, i, 1);
                         pts += 2;
@@ -1969,7 +1969,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
             }
 
 #if CONFIG_COMPOUND_WARP_SAMPLES
-            for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
+            for (int ref = 0; ref < 1 + SV1_has_second_ref(&mbmi->block_mi); ++ref) {
                 if (mbmi->block_mi.ref_frame[ref] == rf0) {
                     record_samples(mbmi, ref, pts, pts_inref, row_offset, 1, 0, -1);
                     pts += 2;
@@ -1999,7 +1999,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
                 n4_h              = SV1_mi_size_high[mbmi->bsize];
                 mi_step           = AOMMIN(xd->n4_h, n4_h);
 #if CONFIG_COMPOUND_WARP_SAMPLES
-                for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
+                for (int ref = 0; ref < 1 + SV1_has_second_ref(&mbmi->block_mi); ++ref) {
                     if (mbmi->block_mi.ref_frame[ref] == rf0) {
                         record_samples(mbmi, ref, pts, pts_inref, i, 1, 0, -1);
                         pts += 2;
@@ -2032,7 +2032,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
         MbModeInfo* mbmi          = xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride];
 
 #if CONFIG_COMPOUND_WARP_SAMPLES
-        for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
+        for (int ref = 0; ref < 1 + SV1_has_second_ref(&mbmi->block_mi); ++ref) {
             if (mbmi->block_mi.ref_frame[ref] == rf0) {
                 record_samples(mbmi, ref, pts, pts_inref, 0, -1, 0, -1);
                 pts += 2;
@@ -2067,7 +2067,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
             MbModeInfo* mbmi = xd->mi[mi_col_offset + mi_row_offset * xd->mi_stride];
 
 #if CONFIG_COMPOUND_WARP_SAMPLES
-            for (int ref = 0; ref < 1 + has_second_ref(&mbmi->block_mi); ++ref) {
+            for (int ref = 0; ref < 1 + SV1_has_second_ref(&mbmi->block_mi); ++ref) {
                 if (mbmi->block_mi.ref_frame[ref] == rf0) {
                     record_samples(mbmi, ref, pts, pts_inref, 0, -1, xd->n4_w, 1);
                     pts += 2;

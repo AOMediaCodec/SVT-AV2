@@ -345,7 +345,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
     const uint32_t       bit_depth     = ed_ctx->bit_depth;
     EbPictureBufferDesc* input_samples = is_16bit ? ed_ctx->input_sample16bit_buffer : ed_ctx->input_samples;
 
-    const bool     is_inter       = is_inter_block(&blk_ptr->block_mi);
+    const bool     is_inter       = SV1_is_inter_block(&blk_ptr->block_mi);
     const uint32_t round_origin_x = ROUND_UV(org_x); // for Chroma blocks with size of 4
     const uint32_t round_origin_y = ROUND_UV(org_y); // for Chroma blocks with size of 4
     const uint8_t  tx_depth       = blk_ptr->block_mi.tx_depth;
@@ -1205,7 +1205,7 @@ static void perform_inter_coding_loop(PictureControlSet* pcs, EncDecContext* ctx
     EbPictureBufferDesc* recon_buffer;
     EbPictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
-    const int            is_inter        = is_inter_block(&blk_ptr->block_mi);
+    const int            is_inter        = SV1_is_inter_block(&blk_ptr->block_mi);
     assert(is_inter);
 
     // Dereferencing early
@@ -1538,7 +1538,7 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     const uint8_t        txb_itr         = ctx->txb_itr;
     const uint8_t        uv_pass         = tx_depth && ctx->txb_itr ? 0 : 1; //NM: 128x128 exeption
     const uint16_t       tile_idx        = ctx->tile_index;
-    const int            is_inter        = is_inter_block(&blk_ptr->block_mi);
+    const int            is_inter        = SV1_is_inter_block(&blk_ptr->block_mi);
     const TxSize         tx_size         = tx_depth_to_tx_size[tx_depth][blk_geom->bsize];
     const int            tx_width        = SV1_tx_size_wide[tx_size];
     const int            tx_height       = SV1_tx_size_high[tx_size];
@@ -1672,7 +1672,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         } else {
             if (pcs->ppcs->frm_hdr.allow_high_precision_mv) {
                 bool hp = (blk_ptr->block_mi.mv[0].x % 2 != 0 || blk_ptr->block_mi.mv[0].y % 2 != 0);
-                if (!hp && has_second_ref(&blk_ptr->block_mi)) {
+                if (!hp && SV1_has_second_ref(&blk_ptr->block_mi)) {
                     hp = (blk_ptr->block_mi.mv[1].x % 2 != 0 || blk_ptr->block_mi.mv[1].y % 2 != 0);
                 }
                 if (hp) {
@@ -1683,7 +1683,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             if (abs(blk_ptr->block_mi.mv[0].x) < 8 && abs(blk_ptr->block_mi.mv[0].y) < 8) {
                 is_zero_mv = 1;
             }
-            if (has_second_ref(&blk_ptr->block_mi)) {
+            if (SV1_has_second_ref(&blk_ptr->block_mi)) {
                 if (abs(blk_ptr->block_mi.mv[1].x) < 8 && abs(blk_ptr->block_mi.mv[1].y) < 8) {
                     is_zero_mv = 1;
                 }
@@ -1874,7 +1874,7 @@ static void encode_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
                 : 0;
     blk_ptr->block_has_coeff = 0;
 
-    if (is_inter_block(&blk_ptr->block_mi)) {
+    if (SV1_is_inter_block(&blk_ptr->block_mi)) {
         perform_inter_coding_loop(pcs, ctx);
     } else if (is_intra_mode(blk_ptr->block_mi.mode)) {
         if (pcs->scs->static_config.encoder_bit_depth > EB_EIGHT_BIT && pcs->hbd_md == 0 &&

@@ -3940,7 +3940,7 @@ void svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, ModeDe
 
         // Set MVs
         blk_ptr->predmv[0].as_int = cand->pred_mv[0].as_int;
-        if (has_second_ref(&blk_ptr->block_mi)) {
+        if (SV1_has_second_ref(&blk_ptr->block_mi)) {
             blk_ptr->predmv[1].as_int = cand->pred_mv[1].as_int;
         }
 
@@ -4132,7 +4132,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used
-    if (is_inter_block(&blk_ptr->block_mi)) {
+    if (SV1_is_inter_block(&blk_ptr->block_mi)) {
         blk_ptr->drl_index = cand->drl_index;
 #if CONFIG_REMOVE_DIST_WTD_COMP
         assert(IMPLIES(
@@ -4147,7 +4147,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         blk_ptr->palette_size[0] = blk_ptr->palette_size[1] = 0;
         // Set MVs
         blk_ptr->predmv[0].as_int = cand->pred_mv[0].as_int;
-        if (has_second_ref(&blk_ptr->block_mi)) {
+        if (SV1_has_second_ref(&blk_ptr->block_mi)) {
             blk_ptr->predmv[1].as_int = cand->pred_mv[1].as_int;
         }
         if (blk_ptr->block_mi.motion_mode == SV1_WARPED_CAUSAL ||

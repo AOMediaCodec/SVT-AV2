@@ -2165,7 +2165,7 @@ static void lpd1_detector_post_pd0(PictureControlSet* pcs, ModeDecisionContext* 
                     if (blk_ptr->block_mi.mv[0].x > max_mv_length || blk_ptr->block_mi.mv[0].y > max_mv_length) {
                         md_ctx->lpd1_ctrls.pd1_level = pd1_lvl - 1;
                     }
-                    if (has_second_ref(&blk_ptr->block_mi)) {
+                    if (SV1_has_second_ref(&blk_ptr->block_mi)) {
                         if (blk_ptr->block_mi.mv[1].x > max_mv_length || blk_ptr->block_mi.mv[1].y > max_mv_length) {
                             md_ctx->lpd1_ctrls.pd1_level = pd1_lvl - 1;
                         }

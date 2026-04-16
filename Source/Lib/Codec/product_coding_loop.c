@@ -158,7 +158,7 @@ static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDec
     const int       bheight_uv      = SV1_block_size_high[bsize_uv];
     const bool      has_chroma      = is_chroma_reference(mi_row, mi_col, bsize, 1, 1);
 
-    const int is_inter = is_inter_block(&ctx->blk_ptr->block_mi);
+    const int is_inter = SV1_is_inter_block(&ctx->blk_ptr->block_mi);
 
     const uint16_t tile_idx = ctx->tile_index;
 
@@ -7657,7 +7657,7 @@ static uint8_t is_intra_bordered(const ModeDecisionContext* ctx) {
     const int               has_left   = xd->left_available;
 
     if (has_above && has_left) {
-        if ((!is_inter_block(&above_mbmi->block_mi)) && (!is_inter_block(&left_mbmi->block_mi))) {
+        if ((!SV1_is_inter_block(&above_mbmi->block_mi)) && (!SV1_is_inter_block(&left_mbmi->block_mi))) {
             return 1;
         } else {
             return 0;
@@ -7836,7 +7836,7 @@ static void md_encode_block_light_pd0(PictureControlSet* pcs, ModeDecisionContex
                 blk_ptr->block_mi.ref_frame[1] = cand->block_mi.ref_frame[1];
                 // Set MVs
                 blk_ptr->block_mi.mv[0].as_int = cand->block_mi.mv[0].as_int;
-                if (has_second_ref(&blk_ptr->block_mi)) {
+                if (SV1_has_second_ref(&blk_ptr->block_mi)) {
                     blk_ptr->block_mi.mv[1].as_int = cand->block_mi.mv[1].as_int;
                 }
             }

@@ -3148,7 +3148,7 @@ EbErrorType svt_aom_inv_transform_recon8bit(int32_t* coeff_buffer, //1D buffer
     txfm_param.lossless = lossless;
     txfm_param.bd       = 8;
     txfm_param.is_hbd   = 1;
-    //TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, is_inter_block(xd->mi[0]), reduced_tx_set);
+    //TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, SV1_is_inter_block(xd->mi[0]), reduced_tx_set);
 
     if (recon_buffer_r != recon_buffer_w) {
         /* When output pointers to read and write are differents,
@@ -3248,7 +3248,7 @@ EbErrorType svt_aom_inv_transform_recon(int32_t* coeff_buffer, //1D buffer
     txfm_param.lossless = lossless;
     txfm_param.bd       = bit_depth;
     txfm_param.is_hbd   = 1;
-    //TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, is_inter_block(xd->mi[0]), reduced_tx_set);
+    //TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, SV1_is_inter_block(xd->mi[0]), reduced_tx_set);
 
     if (recon_buffer_r != recon_buffer_w) {
         /* When output pointers to read and write are differents,

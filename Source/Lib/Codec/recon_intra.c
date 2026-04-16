@@ -793,7 +793,7 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
       !use_intra_dip ? extend_modes[mode] & NEED_BOTTOMLEFT : 1;
 
   const uint8_t mrl_index = 0;//
-    //   (plane == PLANE_TYPE_Y && is_inter_block(mbmi, xd->tree_type) == 0)
+    //   (plane == PLANE_TYPE_Y && SV1_is_inter_block(mbmi, xd->tree_type) == 0)
     //       ? mbmi->mrl_index
     //       : 0;
   int p_angle = 0;
@@ -806,7 +806,7 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
     // assert(mrl_index < 4);
     // p_angle += mrl_index_to_delta[mrl_index];
     // assert(p_angle > 0 && p_angle < 270);
-    // if (!is_inter_block(mbmi, xd->tree_type)) {
+    // if (!SV1_is_inter_block(mbmi, xd->tree_type)) {
     //   p_angle =
     //       wide_angle_mapping(xd->mi[0], angle_delta, tx_size, mode, plane);
     // }

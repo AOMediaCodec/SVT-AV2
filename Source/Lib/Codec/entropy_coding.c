@@ -205,13 +205,13 @@ void svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uint8_
     PredictionMode intra_luma_top_mode  = SV1_DC_PRED;
     if (xd->left_available) {
         // When called for key frame, neighbouring mode should be intra
-        assert(!is_inter_block(&xd->mi[-1]->block_mi) || is_intrabc_block(&xd->mi[-1]->block_mi));
+        assert(!SV1_is_inter_block(&xd->mi[-1]->block_mi) || SV1_is_intrabc_block(&xd->mi[-1]->block_mi));
         intra_luma_left_mode = xd->mi[-1]->block_mi.mode;
     }
     if (xd->up_available) {
         // When called for key frame, neighbouring mode should be intra
-        assert(!is_inter_block(&xd->mi[-xd->mi_stride]->block_mi) ||
-               is_intrabc_block(&xd->mi[-xd->mi_stride]->block_mi));
+        assert(!SV1_is_inter_block(&xd->mi[-xd->mi_stride]->block_mi) ||
+               SV1_is_intrabc_block(&xd->mi[-xd->mi_stride]->block_mi));
         intra_luma_top_mode = xd->mi[-xd->mi_stride]->block_mi.mode;
     }
 
@@ -243,11 +243,11 @@ uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd) {
     const int               has_left   = xd->left_available;
 
     if (has_above && has_left) { // both edges available
-        const int above_intra = !is_inter_block(&above_mbmi->block_mi);
-        const int left_intra  = !is_inter_block(&left_mbmi->block_mi);
+        const int above_intra = !SV1_is_inter_block(&above_mbmi->block_mi);
+        const int left_intra  = !SV1_is_inter_block(&left_mbmi->block_mi);
         return left_intra && above_intra ? 3 : left_intra || above_intra;
     } else if (has_above || has_left) { // one edge available
-        return 2 * !is_inter_block(has_above ? &above_mbmi->block_mi : &left_mbmi->block_mi);
+        return 2 * !SV1_is_inter_block(has_above ? &above_mbmi->block_mi : &left_mbmi->block_mi);
     } else {
         return 0;
     }
@@ -386,17 +386,17 @@ void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd) {
     const int               left_in_image  = xd->left_available;
 
     // Above neighbor
-    if (above_in_image && is_inter_block(&above_mbmi->block_mi)) {
+    if (above_in_image && SV1_is_inter_block(&above_mbmi->block_mi)) {
         ref_counts[above_mbmi->block_mi.ref_frame[0]]++;
-        if (has_second_ref(&above_mbmi->block_mi)) {
+        if (SV1_has_second_ref(&above_mbmi->block_mi)) {
             ref_counts[above_mbmi->block_mi.ref_frame[1]]++;
         }
     }
 
     // Left neighbor
-    if (left_in_image && is_inter_block(&left_mbmi->block_mi)) {
+    if (left_in_image && SV1_is_inter_block(&left_mbmi->block_mi)) {
         ref_counts[left_mbmi->block_mi.ref_frame[0]]++;
-        if (has_second_ref(&left_mbmi->block_mi)) {
+        if (SV1_has_second_ref(&left_mbmi->block_mi)) {
             ref_counts[left_mbmi->block_mi.ref_frame[1]]++;
         }
     }

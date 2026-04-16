@@ -2091,7 +2091,7 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
     // The interpolation filter does not affect the prediction for fullpel MVs (when scaling is not used). Therefore,
     // we will bypass the prediction and select the filter based on filter rate only.  The luma prediction will remain valid.
     const bool is_fp = (cand_bf->cand->block_mi.mv[0].x % 8 == 0) && (cand_bf->cand->block_mi.mv[0].y % 8 == 0) &&
-        IMPLIES(has_second_ref(&cand_bf->cand->block_mi),
+        IMPLIES(SV1_has_second_ref(&cand_bf->cand->block_mi),
                 (cand_bf->cand->block_mi.mv[1].x % 8 == 0) && (cand_bf->cand->block_mi.mv[1].y % 8 == 0)) &&
         pcs->ppcs->is_not_scaled;
 
@@ -2734,7 +2734,7 @@ static void av1_inter_prediction_light_pd0(SequenceControlSet* scs, ModeDecision
     const uint16_t   dst_origin_y = 0;
     const uint8_t    bwidth       = blk_geom->bwidth;
     const uint8_t    bheight      = blk_geom->bheight;
-    const uint8_t    is_compound  = has_second_ref(block_mi);
+    const uint8_t    is_compound  = SV1_has_second_ref(block_mi);
     DECLARE_ALIGNED(32, uint16_t, tmp_dstY[64 * 64]);
     uint8_t*       dst_ptr     = pred->y_buffer + ((dst_origin_x + (dst_origin_y)*pred->y_stride));
     int32_t        dst_stride  = pred->y_stride;
@@ -2794,7 +2794,7 @@ static void av1_inter_prediction_light_pd1(SequenceControlSet* scs, ModeDecision
     const uint8_t    bheight      = blk_geom->bheight;
     const int32_t    bit_depth    = hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT;
     const uint8_t    is_16bit     = hbd_md ? 1 : 0;
-    const uint8_t    is_compound  = has_second_ref(block_mi);
+    const uint8_t    is_compound  = SV1_has_second_ref(block_mi);
     DECLARE_ALIGNED(32, uint16_t, tmp_dst_y[64 * 64]);
     uint8_t* src_mod;
     uint8_t* src_mod_2b;
@@ -3043,7 +3043,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
     mbmi->block_mi.ref_frame[0]   = block_mi->ref_frame[0];
     mbmi->block_mi.interp_filters = block_mi->interp_filters;
     mbmi->block_mi.mv[0].as_int   = block_mi->mv[0].as_int;
-    if (has_second_ref(block_mi)) {
+    if (SV1_has_second_ref(block_mi)) {
         mbmi->block_mi.mv[1].as_int = block_mi->mv[0].as_int;
     }
 
@@ -3063,7 +3063,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
     for (int32_t row = row_start; row <= 0; ++row) {
         for (int32_t col = col_start; col <= 0; ++col) {
             const MbModeInfo* this_mbmi = xd->mi[row * xd->mi_stride + col];
-            if (!is_inter_block(&this_mbmi->block_mi)) {
+            if (!SV1_is_inter_block(&this_mbmi->block_mi)) {
                 return 0;
             }
         }
@@ -3216,7 +3216,7 @@ EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet*
                                      EbPictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
                                      uint32_t component_mask, uint8_t bit_depth, uint8_t is_16bit_pipeline) {
     const uint8_t is16bit     = bit_depth > EB_EIGHT_BIT || is_16bit_pipeline;
-    const uint8_t is_compound = has_second_ref(block_mi);
+    const uint8_t is_compound = SV1_has_second_ref(block_mi);
 
     // Move these to context if stack does not hold.
     // Process chroma after luma to re-use buffer.
