@@ -620,7 +620,7 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
                               MacroBlockD* xd, const MbModeInfo* mbmi, TxSize tx_size, TxMode tx_mode, BlockSize bsize,
                               uint8_t skip, FRAME_CONTEXT* ec_ctx, uint8_t allow_update_cdf) {
     uint64_t bits        = 0;
-    int      is_inter_tx = is_inter_block(&mbmi->block_mi);
+    int      is_inter_tx = SV1_is_inter_block(&mbmi->block_mi);
     if (tx_mode == TX_MODE_SELECT && block_signals_txsize(bsize) && !(is_inter_tx && skip) &&
         !svt_av2_is_lossless_segment(pcs, segment_id)) {
         if (is_inter_tx) { // This implies skip flag is 0.
@@ -641,7 +641,7 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
             set_txfm_ctxs(tx_size, xd->n8_w, xd->n8_h, 0, xd);
         }
     } else {
-        set_txfm_ctxs(tx_size, xd->n8_w, xd->n8_h, skip && is_inter_block(&mbmi->block_mi), xd);
+        set_txfm_ctxs(tx_size, xd->n8_w, xd->n8_h, skip && SV1_is_inter_block(&mbmi->block_mi), xd);
     }
 
     return bits;

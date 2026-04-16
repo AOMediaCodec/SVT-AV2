@@ -132,7 +132,7 @@ int svt_aom_is_smooth(const BlockModeInfo* block_mi, int plane) {
     } else {
         // uv_mode is not set for inter blocks, so need to explicitly
         // detect that case.
-        if (is_inter_block(block_mi)) {
+        if (SV1_is_inter_block(block_mi)) {
             return 0;
         }
 

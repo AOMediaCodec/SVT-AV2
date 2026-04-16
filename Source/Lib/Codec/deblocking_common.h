@@ -53,7 +53,7 @@ uint8_t svt_aom_get_filter_level_delta_lf(FrameHeader* frm_hdr, const int32_t di
                                           MvReferenceFrame ref_frame_0);
 
 static INLINE int32_t is_inter_block_no_intrabc(MvReferenceFrame ref_frame_0) {
-    return /*is_intrabc_block(mbmi) ||*/ ref_frame_0 > INTRA_FRAME;
+    return /*SV1_is_intrabc_block(mbmi) ||*/ ref_frame_0 > INTRA_FRAME;
 }
 
 void svt_av2_loop_filter_frame_init(FrameHeader* frm_hdr, LoopFilterInfoN* lf_info, int32_t plane_start,
