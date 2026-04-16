@@ -72,7 +72,7 @@ uint8_t svt_aom_get_filter_level_delta_lf(FrameHeader* frm_hdr, const int32_t di
     if (frm_hdr->loop_filter_params.mode_ref_delta_enabled) {
         const int32_t scale = 1 << (lvl_seg >> 5);
         lvl_seg += frm_hdr->loop_filter_params.ref_deltas[ref_frame_0] * scale;
-        if (ref_frame_0 > INTRA_FRAME) {
+        if (ref_frame_0 > SV1_INTRA_FRAME) {
             lvl_seg += frm_hdr->loop_filter_params.mode_deltas[mode_lf_lut[pred_mode]] * scale;
         }
         lvl_seg = clamp(lvl_seg, 0, MAX_LOOP_FILTER);
@@ -132,10 +132,10 @@ void svt_av2_loop_filter_frame_init(FrameHeader* frm_hdr, LoopFilterInfoN* lfi, 
                 } else {
                     int32_t       ref, mode;
                     const int32_t scale                          = 1 << (lvl_seg >> 5);
-                    const int32_t intra_lvl                      = lvl_seg + lf->ref_deltas[INTRA_FRAME] * scale;
-                    lfi->lvl[plane][seg_id][dir][INTRA_FRAME][0] = (uint8_t)clamp(intra_lvl, 0, MAX_LOOP_FILTER);
+                    const int32_t intra_lvl                      = lvl_seg + lf->ref_deltas[SV1_INTRA_FRAME] * scale;
+                    lfi->lvl[plane][seg_id][dir][SV1_INTRA_FRAME][0] = (uint8_t)clamp(intra_lvl, 0, MAX_LOOP_FILTER);
 
-                    for (ref = LAST_FRAME; ref < REF_FRAMES; ++ref) {
+                    for (ref = SV1_LAST_FRAME; ref < SV1_REF_FRAMES; ++ref) {
                         for (mode = 0; mode < MAX_MODE_LF_DELTAS; ++mode) {
                             const int32_t inter_lvl = lvl_seg + lf->ref_deltas[ref] * scale +
                                 lf->mode_deltas[mode] * scale;

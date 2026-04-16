@@ -101,7 +101,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
         const uint8_t primary_ref_frame = frm_hdr->primary_ref_frame;
         if (primary_ref_frame != PRIMARY_REF_NONE) {
             // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
-            // Therefore, add 1 to the primary ref frame (e.g. LAST --> LAST_FRAME)
+            // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
             const uint8_t      list_idx = get_list_idx(primary_ref_frame + 1);
             const uint8_t      ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
             EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;

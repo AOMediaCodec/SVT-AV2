@@ -44,7 +44,7 @@ void svt_aom_get_recon_pic(PictureControlSet* pcs, EbPictureBufferDesc** recon_p
 }
 
 EbPictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
-    if (rf <= INTRA_FRAME || rf >= REF_FRAMES) {
+    if (rf <= SV1_INTRA_FRAME || rf >= SV1_REF_FRAMES) {
         return NULL;
     }
     const uint8_t list_idx = get_list_idx(rf);
@@ -3078,7 +3078,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
     const int32_t b8_w = SV1_block_size_wide[plane_bsize] >> ss_x;
     const int32_t b8_h = SV1_block_size_high[plane_bsize] >> ss_y;
 
-    ScaleFactors scale_factors[REF_FRAMES];
+    ScaleFactors scale_factors[SV1_REF_FRAMES];
     if (!block_mi->use_intrabc && !pcs->ppcs->is_not_scaled) {
         // Generate all possible scale factors since we will loop over the neighbours, which could use any of the ref pics
         // TODO: generate scale factors in the loop only for needed refs, and save results to avoid redoing
@@ -3087,7 +3087,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
             MvReferenceFrame rf[2];
             av1_set_ref_frame(rf, ref_pair);
             //single ref/list
-            if (rf[1] != NONE_FRAME) {
+            if (rf[1] != SV1_NONE_FRAME) {
                 continue;
             }
             EbPictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
@@ -3105,7 +3105,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
         int32_t col = col_start;
         for (int32_t x = 0; x < b8_w; x += b4_w) {
             const MbModeInfo* this_mbmi = xd->mi[row * xd->mi_stride + col];
-            // bipred disallowed when a block dimension is <8, so rf[1] is NONE_FRAME
+            // bipred disallowed when a block dimension is <8, so rf[1] is SV1_NONE_FRAME
             EbPictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, this_mbmi->block_mi.ref_frame[0]);
 
             const struct ScaleFactors* const sf = (block_mi->use_intrabc || pcs->ppcs->is_not_scaled)
@@ -3578,7 +3578,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
         // Generate unipred prediction for the first ref. Therefore, copy settings from candidate and force
         // it to be a unipred candidate.
         BlockModeInfo block_mi      = cand->block_mi;
-        block_mi.ref_frame[1]       = NONE_FRAME;
+        block_mi.ref_frame[1]       = SV1_NONE_FRAME;
         block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
         block_mi.is_interintra_used = 0;
         block_mi.interp_filters     = 0;
@@ -3634,7 +3634,7 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
         BlockModeInfo block_mi      = cand->block_mi;
         block_mi.mv[0]              = block_mi.mv[1];
         block_mi.ref_frame[0]       = block_mi.ref_frame[1];
-        block_mi.ref_frame[1]       = NONE_FRAME;
+        block_mi.ref_frame[1]       = SV1_NONE_FRAME;
         block_mi.mode               = cand->block_mi.mode == SV1_GLOBAL_GLOBALMV ? SV1_GLOBALMV : SV1_NEWMV;
         block_mi.is_interintra_used = 0;
         block_mi.interp_filters     = 0;

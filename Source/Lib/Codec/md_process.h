@@ -989,7 +989,7 @@ typedef struct ModeDecisionContext {
     uint8_t intra_luma_left_ctx;
     uint8_t intra_luma_top_ctx;
 
-    WarpSampleInfo wm_sample_info[REF_FRAMES];
+    WarpSampleInfo wm_sample_info[SV1_REF_FRAMES];
     int16_t*       pred_buf_q3;
     // Track all MVs that are prepared for candidates prior to MDS0. Used to avoid MV duplication.
     Mv** injected_mvs;
@@ -1164,7 +1164,7 @@ typedef struct ModeDecisionContext {
     uint8_t         inject_new_me;
     uint8_t         inject_new_pme;
     TxShortcutCtrls tx_shortcut_ctrls;
-    // [TOTAL_REFS_PER_FRAME + 1]
+    // [SV1_TOTAL_REFS_PER_FRAME + 1]
     uint64_t estimate_ref_frames_num_bits[MODE_CTX_REF_FRAMES];
     // Maximum number of candidates MD can support
     uint32_t max_nics;

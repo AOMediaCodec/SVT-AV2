@@ -566,10 +566,10 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             // it.
             // When we force decode order processing, we have the appropriate number
             // of reference buffers. This check on scs->enable_dec_order is added to reduce
-            // the ref buffers below REF_FRAMES for LD when aggressive MRP is used.
+            // the ref buffers below SV1_REF_FRAMES for LD when aggressive MRP is used.
             if (!scs->enable_dec_order &&
                 entry_ppcs->decode_order >
-                    (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - REF_FRAMES)) {
+                    (context_ptr->consecutive_dec_order + scs->reference_picture_buffer_init_count - SV1_REF_FRAMES)) {
                 continue;
             }
 
@@ -828,10 +828,10 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                             max_temporal_index = (int8_t)ref_entry->temporal_layer_index;
 
                             // Note the ref_index (used for primary ref frame) is stored as a REF_FRAME_MINUS1 type, rather than the
-                            // LAST_FRAME type used elsewhere in the encoder
-                            ref_index = svt_get_ref_frame_type(list_idx, ref_idx) - LAST_FRAME;
+                            // SV1_LAST_FRAME type used elsewhere in the encoder
+                            ref_index = svt_get_ref_frame_type(list_idx, ref_idx) - SV1_LAST_FRAME;
                             assert(ref_index == (int)ref);
-                            for (int frame = LAST_FRAME; frame <= ALTREF_FRAME; ++frame) {
+                            for (int frame = SV1_LAST_FRAME; frame <= SV1_ALTREF_FRAME; ++frame) {
                                 EbReferenceObject* ref_obj = (EbReferenceObject*)
                                                                  ref_entry->reference_object_ptr->object_ptr;
 

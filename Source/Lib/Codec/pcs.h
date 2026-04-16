@@ -376,14 +376,14 @@ typedef struct PictureControlSet {
     FRAME_CONTEXT*                  ec_ctx_array;
     FRAME_CONTEXT                   md_frame_context;
     CdfControls                     cdf_ctrl;
-    WarpedMotionParams              ref_global_motion[TOTAL_REFS_PER_FRAME];
+    WarpedMotionParams              ref_global_motion[SV1_TOTAL_REFS_PER_FRAME];
     struct MdRateEstimationContext* md_rate_est_ctx;
-    int8_t                          ref_frame_side[REF_FRAMES];
+    int8_t                          ref_frame_side[SV1_REF_FRAMES];
 #if CONFIG_SMVP_IMPROVEMENT
     /*!
      * relative distance between reference 'k' and current frame.
      */
-    int8_t ref_frame_relative_dist[REF_FRAMES];
+    int8_t ref_frame_relative_dist[SV1_REF_FRAMES];
 #endif
     TPL_MV_REF* tpl_mvs;
     uint8_t     pic_filter_intra_level;
@@ -799,7 +799,7 @@ typedef struct PictureParentControlSet {
     // Each picture can release up to 8 references from the DPB (8 is the max number of entries in
     // the DPB). Each frame may also release itself at EOS, which is only done in the encoder to
     // satisfy CI unit tests for MacOS.
-    uint64_t released_pics[REF_FRAMES + 1];
+    uint64_t released_pics[SV1_REF_FRAMES + 1];
     uint8_t  released_pics_count;
     bool     is_ref;
     bool     is_highest_layer;
@@ -902,7 +902,7 @@ typedef struct PictureParentControlSet {
     Av1RpsNode av1_ref_signal;
     bool       has_show_existing;
     /* maps fb_idx to reference slot */
-    int32_t ref_frame_map[REF_FRAMES];
+    int32_t ref_frame_map[SV1_REF_FRAMES];
     // index of picture in the mg
     uint32_t pic_idx_in_mg;
 
@@ -925,7 +925,7 @@ typedef struct PictureParentControlSet {
     // a frame decode
     RefreshFrameContextMode refresh_frame_context;
     uint32_t                frame_context_idx; /* Context to use/update */
-    int32_t                 fb_of_context_type[REF_FRAMES];
+    int32_t                 fb_of_context_type[SV1_REF_FRAMES];
     uint64_t                frame_offset;
     uint32_t                large_scale_tile;
     int32_t                 nb_cdef_strengths;
@@ -960,7 +960,7 @@ typedef struct PictureParentControlSet {
     // Resolution of delta quant
     // int32_t delta_q_res;
     int32_t            allow_comp_inter_inter;
-    WarpedMotionParams global_motion[TOTAL_REFS_PER_FRAME];
+    WarpedMotionParams global_motion[SV1_TOTAL_REFS_PER_FRAME];
     PictureControlSet* child_pcs;
     EncDecSet*         enc_dec_ptr;
     Macroblock*        av1x;
@@ -1138,7 +1138,7 @@ typedef struct PictureParentControlSet {
     bool             r0_qps;
     bool             r0_delta_qp_md;
     bool             r0_delta_qp_quant;
-    uint32_t         dpb_order_hint[REF_FRAMES]; // spec 6.8.2. ref_order_hint[]
+    uint32_t         dpb_order_hint[SV1_REF_FRAMES]; // spec 6.8.2. ref_order_hint[]
     DGDetectorSeg*   dg_detector; // dg detector segments control struct
     SvtAv2RoiMapEvt* roi_map_evt;
     uint32_t         filt_to_unfilt_diff;

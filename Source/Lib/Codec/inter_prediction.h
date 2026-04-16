@@ -271,14 +271,14 @@ static INLINE int check_sb_border(const int mi_row, const int mi_col, const int 
 // overlappable neighbours not relevant for intra frames (i.e. where intra_bc is allowed)
 // because no warp/obmc in intra frames.
 static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
-    return mbmi->block_mi.ref_frame[0] > INTRA_FRAME;
+    return mbmi->block_mi.ref_frame[0] > SV1_INTRA_FRAME;
 }
 
 static INLINE int32_t is_mv_valid(const Mv* mv) {
     return mv->y > MV_LOW && mv->y < MV_UPP && mv->x > MV_LOW && mv->x < MV_UPP;
 }
 
-#define CHECK_BACKWARD_REFS(ref_frame) (((ref_frame) >= BWDREF_FRAME) && ((ref_frame) <= ALTREF_FRAME))
+#define CHECK_BACKWARD_REFS(ref_frame) (((ref_frame) >= SV1_BWDREF_FRAME) && ((ref_frame) <= SV1_ALTREF_FRAME))
 #define IS_BACKWARD_REF_FRAME(ref_frame) CHECK_BACKWARD_REFS(ref_frame)
 
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);
@@ -452,15 +452,15 @@ static INLINE uint32_t have_nearmv_in_inter_mode(PredictionMode mode) {
 
 static INLINE MvReferenceFrame comp_ref0(int32_t ref_idx) {
     static const MvReferenceFrame lut[] = {
-        LAST_FRAME, // LAST_LAST2_FRAMES,
-        LAST_FRAME, // LAST_LAST3_FRAMES,
-        LAST_FRAME, // LAST_GOLDEN_FRAMES,
-        BWDREF_FRAME, // BWDREF_ALTREF_FRAMES,
-        LAST2_FRAME, // LAST2_LAST3_FRAMES
-        LAST2_FRAME, // LAST2_GOLDEN_FRAMES,
-        LAST3_FRAME, // LAST3_GOLDEN_FRAMES,
-        BWDREF_FRAME, // BWDREF_ALTREF2_FRAMES,
-        ALTREF2_FRAME, // ALTREF2_ALTREF_FRAMES,
+        SV1_LAST_FRAME, // LAST_LAST2_FRAMES,
+        SV1_LAST_FRAME, // LAST_LAST3_FRAMES,
+        SV1_LAST_FRAME, // LAST_GOLDEN_FRAMES,
+        SV1_BWDREF_FRAME, // BWDREF_ALTREF_FRAMES,
+        SV1_LAST2_FRAME, // LAST2_LAST3_FRAMES
+        SV1_LAST2_FRAME, // LAST2_GOLDEN_FRAMES,
+        SV1_LAST3_FRAME, // LAST3_GOLDEN_FRAMES,
+        SV1_BWDREF_FRAME, // BWDREF_ALTREF2_FRAMES,
+        SV1_ALTREF2_FRAME, // ALTREF2_ALTREF_FRAMES,
     };
     assert(n_elements(lut) == TOTAL_UNIDIR_COMP_REFS);
     return lut[ref_idx];
@@ -468,15 +468,15 @@ static INLINE MvReferenceFrame comp_ref0(int32_t ref_idx) {
 
 static INLINE MvReferenceFrame comp_ref1(int32_t ref_idx) {
     static const MvReferenceFrame lut[] = {
-        LAST2_FRAME, // LAST_LAST2_FRAMES,
-        LAST3_FRAME, // LAST_LAST3_FRAMES,
-        GOLDEN_FRAME, // LAST_GOLDEN_FRAMES,
-        ALTREF_FRAME, // BWDREF_ALTREF_FRAMES,
-        LAST3_FRAME, // LAST2_LAST3_FRAMES
-        GOLDEN_FRAME, // LAST2_GOLDEN_FRAMES,
-        GOLDEN_FRAME, // LAST3_GOLDEN_FRAMES,
-        ALTREF2_FRAME, // BWDREF_ALTREF2_FRAMES,
-        ALTREF_FRAME, // ALTREF2_ALTREF_FRAMES,
+        SV1_LAST2_FRAME, // LAST_LAST2_FRAMES,
+        SV1_LAST3_FRAME, // LAST_LAST3_FRAMES,
+        SV1_GOLDEN_FRAME, // LAST_GOLDEN_FRAMES,
+        SV1_ALTREF_FRAME, // BWDREF_ALTREF_FRAMES,
+        SV1_LAST3_FRAME, // LAST2_LAST3_FRAMES
+        SV1_GOLDEN_FRAME, // LAST2_GOLDEN_FRAMES,
+        SV1_GOLDEN_FRAME, // LAST3_GOLDEN_FRAMES,
+        SV1_ALTREF2_FRAME, // BWDREF_ALTREF2_FRAMES,
+        SV1_ALTREF_FRAME, // ALTREF2_ALTREF_FRAMES,
     };
     assert(n_elements(lut) == TOTAL_UNIDIR_COMP_REFS);
     return lut[ref_idx];
@@ -484,12 +484,12 @@ static INLINE MvReferenceFrame comp_ref1(int32_t ref_idx) {
 
 static INLINE int8_t get_uni_comp_ref_idx(const MvReferenceFrame* const rf) {
     // Single ref pred
-    if (rf[1] <= INTRA_FRAME) {
+    if (rf[1] <= SV1_INTRA_FRAME) {
         return -1;
     }
 
     // Bi-directional comp ref pred
-    if ((rf[0] < BWDREF_FRAME) && (rf[1] >= BWDREF_FRAME)) {
+    if ((rf[0] < SV1_BWDREF_FRAME) && (rf[1] >= SV1_BWDREF_FRAME)) {
         return -1;
     }
 
@@ -502,13 +502,13 @@ static INLINE int8_t get_uni_comp_ref_idx(const MvReferenceFrame* const rf) {
 }
 
 static INLINE int8_t av1_ref_frame_type(const MvReferenceFrame* const rf) {
-    if (rf[1] > INTRA_FRAME) {
+    if (rf[1] > SV1_INTRA_FRAME) {
         const int8_t uni_comp_ref_idx = get_uni_comp_ref_idx(rf);
         if (uni_comp_ref_idx >= 0) {
-            assert((TOTAL_REFS_PER_FRAME + FWD_REFS * BWD_REFS + uni_comp_ref_idx) < MODE_CTX_REF_FRAMES);
-            return TOTAL_REFS_PER_FRAME + FWD_REFS * BWD_REFS + uni_comp_ref_idx;
+            assert((SV1_TOTAL_REFS_PER_FRAME + SV1_FWD_REFS * SV1_BWD_REFS + uni_comp_ref_idx) < MODE_CTX_REF_FRAMES);
+            return SV1_TOTAL_REFS_PER_FRAME + SV1_FWD_REFS * SV1_BWD_REFS + uni_comp_ref_idx;
         } else {
-            return TOTAL_REFS_PER_FRAME + FWD_RF_OFFSET(rf[0]) + BWD_RF_OFFSET(rf[1]) * FWD_REFS;
+            return SV1_TOTAL_REFS_PER_FRAME + FWD_RF_OFFSET(rf[0]) + BWD_RF_OFFSET(rf[1]) * SV1_FWD_REFS;
         }
     }
 
@@ -516,39 +516,39 @@ static INLINE int8_t av1_ref_frame_type(const MvReferenceFrame* const rf) {
 }
 
 static MvReferenceFrame ref_frame_map[TOTAL_COMP_REFS][2] = {
-    {LAST_FRAME, BWDREF_FRAME},
-    {LAST2_FRAME, BWDREF_FRAME},
-    {LAST3_FRAME, BWDREF_FRAME},
-    {GOLDEN_FRAME, BWDREF_FRAME},
-    {LAST_FRAME, ALTREF2_FRAME},
-    {LAST2_FRAME, ALTREF2_FRAME},
-    {LAST3_FRAME, ALTREF2_FRAME},
-    {GOLDEN_FRAME, ALTREF2_FRAME},
-    {LAST_FRAME, ALTREF_FRAME},
-    {LAST2_FRAME, ALTREF_FRAME},
-    {LAST3_FRAME, ALTREF_FRAME},
-    {GOLDEN_FRAME, ALTREF_FRAME},
-    {LAST_FRAME, LAST2_FRAME},
-    {LAST_FRAME, LAST3_FRAME},
-    {LAST_FRAME, GOLDEN_FRAME},
-    {BWDREF_FRAME, ALTREF_FRAME},
+    {SV1_LAST_FRAME, SV1_BWDREF_FRAME},
+    {SV1_LAST2_FRAME, SV1_BWDREF_FRAME},
+    {SV1_LAST3_FRAME, SV1_BWDREF_FRAME},
+    {SV1_GOLDEN_FRAME, SV1_BWDREF_FRAME},
+    {SV1_LAST_FRAME, SV1_ALTREF2_FRAME},
+    {SV1_LAST2_FRAME, SV1_ALTREF2_FRAME},
+    {SV1_LAST3_FRAME, SV1_ALTREF2_FRAME},
+    {SV1_GOLDEN_FRAME, SV1_ALTREF2_FRAME},
+    {SV1_LAST_FRAME, SV1_ALTREF_FRAME},
+    {SV1_LAST2_FRAME, SV1_ALTREF_FRAME},
+    {SV1_LAST3_FRAME, SV1_ALTREF_FRAME},
+    {SV1_GOLDEN_FRAME, SV1_ALTREF_FRAME},
+    {SV1_LAST_FRAME, SV1_LAST2_FRAME},
+    {SV1_LAST_FRAME, SV1_LAST3_FRAME},
+    {SV1_LAST_FRAME, SV1_GOLDEN_FRAME},
+    {SV1_BWDREF_FRAME, SV1_ALTREF_FRAME},
     // NOTE: Following reference frame pairs are not supported to be explicitly
     //       signalled, but they are possibly chosen by the use of skip_mode,
     //       which may use the most recent one-sided reference frame pair.
-    {LAST2_FRAME, LAST3_FRAME},
-    {LAST2_FRAME, GOLDEN_FRAME},
-    {LAST3_FRAME, GOLDEN_FRAME},
-    {BWDREF_FRAME, ALTREF2_FRAME},
-    {ALTREF2_FRAME, ALTREF_FRAME}};
+    {SV1_LAST2_FRAME, SV1_LAST3_FRAME},
+    {SV1_LAST2_FRAME, SV1_GOLDEN_FRAME},
+    {SV1_LAST3_FRAME, SV1_GOLDEN_FRAME},
+    {SV1_BWDREF_FRAME, SV1_ALTREF2_FRAME},
+    {SV1_ALTREF2_FRAME, SV1_ALTREF_FRAME}};
 
 static INLINE void av1_set_ref_frame(MvReferenceFrame* rf, int8_t ref_frame_type) {
-    if (ref_frame_type >= TOTAL_REFS_PER_FRAME) {
-        rf[0] = ref_frame_map[ref_frame_type - TOTAL_REFS_PER_FRAME][0];
-        rf[1] = ref_frame_map[ref_frame_type - TOTAL_REFS_PER_FRAME][1];
+    if (ref_frame_type >= SV1_TOTAL_REFS_PER_FRAME) {
+        rf[0] = ref_frame_map[ref_frame_type - SV1_TOTAL_REFS_PER_FRAME][0];
+        rf[1] = ref_frame_map[ref_frame_type - SV1_TOTAL_REFS_PER_FRAME][1];
     } else {
         rf[0] = ref_frame_type;
-        rf[1] = NONE_FRAME;
-        // assert(ref_frame_type > NONE_FRAME); AMIR
+        rf[1] = SV1_NONE_FRAME;
+        // assert(ref_frame_type > SV1_NONE_FRAME); AMIR
     }
 }
 

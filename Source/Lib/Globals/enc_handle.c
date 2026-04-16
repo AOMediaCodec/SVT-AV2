@@ -352,7 +352,7 @@ static EbErrorType load_default_buffer_configuration_settings(SequenceControlSet
         1; //+1: to accomodate one for a delayed-I
     const uint16_t num_ref_lad_mgs = num_ref_from_cur_mg * scs->lad_mg;
     const uint8_t  dpb_frames =
-        REF_FRAMES; // up to dpb_frame refs from prev MGs can be used (AV1 spec allows holding up to 8 frames for references)
+        SV1_REF_FRAMES; // up to dpb_frame refs from prev MGs can be used (AV1 spec allows holding up to 8 frames for references)
     min_ref     = (scs->enable_dec_order) ? dpb_frames + 1 : num_ref_from_cur_mg + num_ref_lad_mgs + dpb_frames;
     min_tpl_ref = scs->tpl ? dpb_frames + 1 : 0; // TPL pictures are processed in decode order
     if (scs->tpl) {

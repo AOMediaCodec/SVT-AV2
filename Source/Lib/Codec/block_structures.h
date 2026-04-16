@@ -121,12 +121,12 @@ typedef struct MbModeInfo {
 
 
 static AOM_INLINE int SV1_has_second_ref(const BlockModeInfo* block_mi) {
-    return block_mi->ref_frame[1] > INTRA_FRAME;
+    return block_mi->ref_frame[1] > SV1_INTRA_FRAME;
 }
 
 static AOM_INLINE int has_uni_comp_refs(const BlockModeInfo* block_mi) {
     return SV1_has_second_ref(block_mi) &&
-        (!((block_mi->ref_frame[0] >= BWDREF_FRAME) ^ (block_mi->ref_frame[1] >= BWDREF_FRAME)));
+        (!((block_mi->ref_frame[0] >= SV1_BWDREF_FRAME) ^ (block_mi->ref_frame[1] >= SV1_BWDREF_FRAME)));
 }
 
 static AOM_INLINE int SV1_is_intrabc_block(const BlockModeInfo* block_mi) {
@@ -134,7 +134,7 @@ static AOM_INLINE int SV1_is_intrabc_block(const BlockModeInfo* block_mi) {
 }
 
 static AOM_INLINE int SV1_is_inter_block(const BlockModeInfo* block_mi) {
-    return SV1_is_intrabc_block(block_mi) || block_mi->ref_frame[0] > INTRA_FRAME;
+    return SV1_is_intrabc_block(block_mi) || block_mi->ref_frame[0] > SV1_INTRA_FRAME;
 }
 
 void svt_av2_tile_set_col(SV1_TileInfo* tile, const TilesInfo* tiles_info, int32_t mi_cols, int col);

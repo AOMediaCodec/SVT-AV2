@@ -978,7 +978,7 @@ static void me_based_dlf_skip(PictureControlSet* pcs, uint16_t prev_dlf_dist_th,
             MvReferenceFrame rf[2];
             av1_set_ref_frame(rf, ref_pair);
 
-            if (rf[1] == NONE_FRAME) {
+            if (rf[1] == SV1_NONE_FRAME) {
                 uint8_t            list_idx = get_list_idx(rf[0]);
                 uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
                 EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
@@ -1028,7 +1028,7 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
         MvReferenceFrame rf[2];
         av1_set_ref_frame(rf, ref_pair);
 
-        if (rf[1] == NONE_FRAME) {
+        if (rf[1] == SV1_NONE_FRAME) {
             uint8_t            list_idx = get_list_idx(rf[0]);
             uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
             EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
@@ -1182,7 +1182,7 @@ EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source 
                 MvReferenceFrame rf[2];
                 av1_set_ref_frame(rf, ref_pair);
 
-                if (rf[1] == NONE_FRAME) {
+                if (rf[1] == SV1_NONE_FRAME) {
                     uint8_t            list_idx = get_list_idx(rf[0]);
                     uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
                     EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
@@ -1229,7 +1229,7 @@ EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source 
                 MvReferenceFrame rf[2];
                 av1_set_ref_frame(rf, ref_pair);
 
-                if (rf[1] == NONE_FRAME) {
+                if (rf[1] == SV1_NONE_FRAME) {
                     uint8_t            list_idx = get_list_idx(rf[0]);
                     uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
                     EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;

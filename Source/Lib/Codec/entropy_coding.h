@@ -110,7 +110,7 @@ static INLINE int get_eob_pos_token(const int eob, int* const extra) {
 //**********************************************************************************************************//
 //encoder.h
 static INLINE int32_t get_ref_frame_map_idx(const PictureParentControlSet* pcs, MvReferenceFrame ref_frame) {
-    return pcs->av1_ref_signal.ref_dpb_index[ref_frame - LAST_FRAME]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
+    return pcs->av1_ref_signal.ref_dpb_index[ref_frame - SV1_LAST_FRAME]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
 }
 
 static INLINE TxSize get_txsize_entropy_ctx(TxSize txsize) {

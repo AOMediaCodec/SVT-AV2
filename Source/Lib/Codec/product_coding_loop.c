@@ -93,7 +93,7 @@ static void determine_best_references(PictureControlSet* pcs, ModeDecisionContex
 
             {
                 ref_arr[ri++]     = av1_ref_frame_type(rf);
-                is_last_bwd_added = (rf[0] == LAST_FRAME && rf[1] == BWDREF_FRAME) ? 1 : is_last_bwd_added;
+                is_last_bwd_added = (rf[0] == SV1_LAST_FRAME && rf[1] == SV1_BWDREF_FRAME) ? 1 : is_last_bwd_added;
             }
         } else {
             svt_aom_assert_err(0, "corrupted me resutls");
@@ -102,10 +102,10 @@ static void determine_best_references(PictureControlSet* pcs, ModeDecisionContex
 
     if (pcs->slice_type == B_SLICE) {
         if (!is_last_added && pcs->ppcs->ref_list0_count_try) {
-            ref_arr[ri++] = LAST_FRAME;
+            ref_arr[ri++] = SV1_LAST_FRAME;
         }
         if (!is_bwd_added && pcs->ppcs->ref_list1_count_try) {
-            ref_arr[ri++] = BWDREF_FRAME;
+            ref_arr[ri++] = SV1_BWDREF_FRAME;
         }
         if (!is_last_bwd_added && pcs->ppcs->ref_list0_count_try && pcs->ppcs->ref_list1_count_try) {
             ref_arr[ri++] = LAST_BWD_FRAME;
@@ -966,7 +966,7 @@ static void fast_loop_core_light_pd0(ModeDecisionCandidateBuffer* cand_bf, Pictu
     if (ctx->lpd0_ctrls.pd0_level == VERY_LIGHT_PD0) {
         MvReferenceFrame rf[2] = {cand->block_mi.ref_frame[0], cand->block_mi.ref_frame[1]};
 
-        assert(rf[1] == NONE_FRAME);
+        assert(rf[1] == SV1_NONE_FRAME);
         const int8_t ref_idx_first  = get_ref_frame_idx(rf[0]);
         const int8_t list_idx_first = get_list_idx(rf[0]);
 
@@ -1072,7 +1072,7 @@ static void obmc_trans_face_off(ModeDecisionCandidateBuffer* cand_bf, PictureCon
         MvReferenceFrame rf[2] = {cand->block_mi.ref_frame[0], cand->block_mi.ref_frame[1]};
 
         uint8_t is_obmc_allowed = svt_aom_obmc_motion_mode_allowed(
-                                      pcs, ctx, ctx->blk_geom->bsize, 2, rf[0], NONE_FRAME, cand->block_mi.mode) ==
+                                      pcs, ctx, ctx->blk_geom->bsize, 2, rf[0], SV1_NONE_FRAME, cand->block_mi.mode) ==
             SV1_OBMC_CAUSAL;
 
         if (is_inter_mode(cand_bf->cand->block_mi.mode) && is_obmc_allowed &&
@@ -2041,7 +2041,7 @@ static void derive_me_offsets(const SequenceControlSet* scs, PictureControlSet* 
 static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictureBufferDesc* input_pic,
                                  uint32_t input_origin_index, MvReferenceFrame rf, const MeSbResults* me_results,
                                  int16_t* me_mv_x, int16_t* me_mv_y) {
-    assert(rf < REF_FRAMES); // Must be unipred
+    assert(rf < SV1_REF_FRAMES); // Must be unipred
     const uint8_t list_idx = get_list_idx(rf);
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
     // Step 0: derive the MVC list for the NSQ search; 1 SQ MV (default MV for NSQ) and up to 4 sub-block MV(s) (e.g. if 16x8 then 2 8x8, if 32x8 then 4 8x8)
@@ -2292,7 +2292,7 @@ static uint8_t check_temporal_mv_size(PictureControlSet* pcs, ModeDecisionContex
 static void md_sq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictureBufferDesc* input_pic,
                                 uint32_t input_origin_index, MvReferenceFrame rf, int16_t* me_mv_x, int16_t* me_mv_y) {
     uint8_t hbd_md = EB_8_BIT_MD;
-    assert(rf < REF_FRAMES); // Must be unipred
+    assert(rf < SV1_REF_FRAMES); // Must be unipred
     const uint8_t        list_idx = get_list_idx(rf);
     const uint8_t        ref_idx  = get_ref_frame_idx(rf);
     EbReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
@@ -2486,7 +2486,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     int16_t              me_mv_x   = me_mv->x;
     int16_t              me_mv_y   = me_mv->y;
     EbPictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
-    assert(rf < REF_FRAMES); // Must be unipred
+    assert(rf < SV1_REF_FRAMES); // Must be unipred
     const uint8_t list_idx = get_list_idx(rf);
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
     FrameHeader*  frm_hdr  = &pcs->ppcs->frm_hdr;
@@ -2617,7 +2617,7 @@ static void read_refine_me_mvs_light_pd1(PictureControlSet* pcs, EbPictureBuffer
         MvReferenceFrame       rf[2];
         av1_set_ref_frame(rf, ref_pair);
 
-        if (rf[1] == NONE_FRAME) {
+        if (rf[1] == SV1_NONE_FRAME) {
             const uint8_t list = get_list_idx(rf[0]);
             const uint8_t ref  = get_ref_frame_idx(rf[0]);
 
@@ -2707,7 +2707,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
         MvReferenceFrame       rf[2];
         av1_set_ref_frame(rf, ref_pair);
 
-        if (rf[1] == NONE_FRAME) {
+        if (rf[1] == SV1_NONE_FRAME) {
             const uint8_t        list    = get_list_idx(rf[0]);
             const uint8_t        ref     = get_ref_frame_idx(rf[0]);
             EbReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list][ref]->object_ptr;
@@ -2903,7 +2903,7 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
         MvReferenceFrame rf[2];
         av1_set_ref_frame(rf, ref_pair);
 
-        if (rf[1] == NONE_FRAME) {
+        if (rf[1] == SV1_NONE_FRAME) {
             uint32_t best_mvp_distortion = (int32_t)~0;
             uint8_t  list_idx            = get_list_idx(rf[0]);
             uint8_t  ref_idx             = get_ref_frame_idx(rf[0]);
@@ -2988,7 +2988,7 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
         MvReferenceFrame rf[2];
         av1_set_ref_frame(rf, ref_pair);
         // Single ref
-        if (rf[1] == NONE_FRAME) {
+        if (rf[1] == SV1_NONE_FRAME) {
             const MvReferenceFrame frame_type = rf[0];
             const uint8_t          list       = get_list_idx(rf[0]);
             const uint8_t          ref        = get_ref_frame_idx(rf[0]);
@@ -3112,7 +3112,7 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, EbPictu
         uint32_t me_mv_cost              = (int32_t)~0;
         uint32_t post_subpel_pme_mv_cost = (int32_t)~0;
 
-        if (rf[1] == NONE_FRAME) {
+        if (rf[1] == SV1_NONE_FRAME) {
             uint8_t list_idx                     = get_list_idx(rf[0]);
             uint8_t ref_idx                      = get_ref_frame_idx(rf[0]);
             ctx->valid_pme_mv[list_idx][ref_idx] = 0;
@@ -6968,8 +6968,8 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, EbPictureBufferDesc
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = DCT_DCT;
-        cand_array[uv_mode_total_count].block_mi.ref_frame[0]              = INTRA_FRAME;
-        cand_array[uv_mode_total_count].block_mi.ref_frame[1]              = NONE_FRAME;
+        cand_array[uv_mode_total_count].block_mi.ref_frame[0]              = SV1_INTRA_FRAME;
+        cand_array[uv_mode_total_count].block_mi.ref_frame[1]              = SV1_NONE_FRAME;
         cand_array[uv_mode_total_count].block_mi.motion_mode               = SV1_SIMPLE_TRANSLATION;
         cand_array[uv_mode_total_count].transform_type_uv                  = svt_aom_get_intra_uv_tx_type(
             cand_array[uv_mode_total_count].block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
@@ -7176,8 +7176,8 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, EbPictureBuf
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
                 cand_array[uv_mode_total_count].transform_type[0]                   = DCT_DCT;
-                cand_array[uv_mode_total_count].block_mi.ref_frame[0]               = INTRA_FRAME;
-                cand_array[uv_mode_total_count].block_mi.ref_frame[1]               = NONE_FRAME;
+                cand_array[uv_mode_total_count].block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
+                cand_array[uv_mode_total_count].block_mi.ref_frame[1]               = SV1_NONE_FRAME;
                 cand_array[uv_mode_total_count].block_mi.motion_mode                = SV1_SIMPLE_TRANSLATION;
                 cand_array[uv_mode_total_count].transform_type_uv                   = svt_aom_get_intra_uv_tx_type(
                     uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
@@ -8450,7 +8450,7 @@ static void lpd1_tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCand
                         use_tx_shortcuts_mds3_mult  = 4;
                         lpd1_allow_skipping_tx_mult = 3;
                         if (is_inter_mode(cand->block_mi.mode)) {
-                            if (rf[1] > INTRA_FRAME) { // BI_PRED
+                            if (rf[1] > SV1_INTRA_FRAME) { // BI_PRED
                                 if (left_mi->mv[0].as_int == cand->block_mi.mv[0].as_int &&
                                     left_mi->mv[1].as_int == cand->block_mi.mv[1].as_int &&
                                     above_mi->mv[0].as_int == cand->block_mi.mv[0].as_int &&
@@ -8847,7 +8847,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
         // Generate MVP(s)
         if (frm_hdr->allow_intrabc) { // pcs->slice_type == I_SLICE
-            MvReferenceFrame ref_frame = INTRA_FRAME;
+            MvReferenceFrame ref_frame = SV1_INTRA_FRAME;
             svt_aom_generate_av1_mvp_table(
                 ctx, ctx->blk_ptr, ctx->blk_geom, ctx->blk_org_x, ctx->blk_org_y, &ref_frame, 1, pcs);
         } else if (pcs->slice_type != I_SLICE) {

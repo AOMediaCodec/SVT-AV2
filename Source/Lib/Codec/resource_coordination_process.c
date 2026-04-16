@@ -410,7 +410,7 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->reduced_tx_set = 0;
     frm_hdr->reference_mode = SINGLE_REFERENCE;
     pcs->frame_context_idx  = 0; /* Context to use/update */
-    for (int32_t i = 0; i < REF_FRAMES; i++) {
+    for (int32_t i = 0; i < SV1_REF_FRAMES; i++) {
         pcs->fb_of_context_type[i] = 0;
     }
     frm_hdr->primary_ref_frame = PRIMARY_REF_NONE;

@@ -70,7 +70,7 @@ static void encode_context_dctor(EbPtr p) {
     obj->pic_mgr_input_pic_list_size = 0;
     EB_DELETE_PTR_ARRAY(obj->ref_pic_list, obj->ref_pic_list_length);
     EB_DESTROY_MUTEX(obj->ref_pic_list_mutex);
-    EB_DELETE_PTR_ARRAY(obj->pd_dpb, REF_FRAMES);
+    EB_DELETE_PTR_ARRAY(obj->pd_dpb, SV1_REF_FRAMES);
     EB_DESTROY_MUTEX(obj->pd_dpb_mutex);
     EB_DELETE_PTR_ARRAY(obj->packetization_reorder_queue, obj->packetization_reorder_queue_size);
     obj->packetization_reorder_queue_size = 0;
@@ -101,8 +101,8 @@ EbErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_ini
     // input pic list allocated in svt_av2_enc_init based on number of ppcs
     enc_ctx->pic_mgr_input_pic_list_size = 0;
 
-    EB_ALLOC_PTR_ARRAY(enc_ctx->pd_dpb, REF_FRAMES);
-    for (picture_index = 0; picture_index < REF_FRAMES; ++picture_index) {
+    EB_ALLOC_PTR_ARRAY(enc_ctx->pd_dpb, SV1_REF_FRAMES);
+    for (picture_index = 0; picture_index < SV1_REF_FRAMES; ++picture_index) {
         EB_NEW(enc_ctx->pd_dpb[picture_index], svt_aom_pa_reference_queue_entry_ctor);
     }
     EB_CREATE_MUTEX(enc_ctx->pd_dpb_mutex);

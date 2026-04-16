@@ -911,34 +911,34 @@ static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {
 
 // frame types
 enum {
-    NONE_FRAME = -1,
-    INTRA_FRAME,
-    LAST_FRAME,
-    LAST2_FRAME,
-    LAST3_FRAME,
-    GOLDEN_FRAME,
-    BWDREF_FRAME,
-    ALTREF2_FRAME,
-    ALTREF_FRAME,
-    REF_FRAMES,
+    SV1_NONE_FRAME = -1,
+    SV1_INTRA_FRAME,
+    SV1_LAST_FRAME,
+    SV1_LAST2_FRAME,
+    SV1_LAST3_FRAME,
+    SV1_GOLDEN_FRAME,
+    SV1_BWDREF_FRAME,
+    SV1_ALTREF2_FRAME,
+    SV1_ALTREF_FRAME,
+    SV1_REF_FRAMES,
 
     // Extra/scratch reference frame. It may be:
-    // - used to update the ALTREF2_FRAME ref (see lshift_bwd_ref_frames()), or
-    // - updated from ALTREF2_FRAME ref (see rshift_bwd_ref_frames()).
-    EXTREF_FRAME = REF_FRAMES,
+    // - used to update the SV1_ALTREF2_FRAME ref (see lshift_bwd_ref_frames()), or
+    // - updated from SV1_ALTREF2_FRAME ref (see rshift_bwd_ref_frames()).
+    SV1_EXTREF_FRAME = SV1_REF_FRAMES,
 
     // Number of inter (non-intra) reference types.
-    //INTER_REFS_PER_FRAME = ALTREF_FRAME - LAST_FRAME + 1,
+    //INTER_REFS_PER_FRAME = SV1_ALTREF_FRAME - SV1_LAST_FRAME + 1,
 
-    TOTAL_REFS_PER_FRAME = ALTREF_FRAME - INTRA_FRAME + 1,
+    SV1_TOTAL_REFS_PER_FRAME = SV1_ALTREF_FRAME - SV1_INTRA_FRAME + 1,
 
     // Number of forward (aka past) reference types.
-    FWD_REFS = GOLDEN_FRAME - LAST_FRAME + 1,
+    SV1_FWD_REFS = SV1_GOLDEN_FRAME - SV1_LAST_FRAME + 1,
 
     // Number of backward (aka future) reference types.
-    BWD_REFS = ALTREF_FRAME - BWDREF_FRAME + 1,
+    SV1_BWD_REFS = SV1_ALTREF_FRAME - SV1_BWDREF_FRAME + 1,
 
-    SINGLE_REFS = FWD_REFS + BWD_REFS,
+    SV1_SINGLE_REFS = SV1_FWD_REFS + SV1_BWD_REFS,
 };
 
 #define REF_FRAMES_LOG2 3
@@ -946,33 +946,33 @@ enum {
 
 #define LAST_BWD_FRAME 8
 
-#define FWD_RF_OFFSET(ref) (ref - LAST_FRAME)
-#define BWD_RF_OFFSET(ref) (ref - BWDREF_FRAME)
+#define FWD_RF_OFFSET(ref) (ref - SV1_LAST_FRAME)
+#define BWD_RF_OFFSET(ref) (ref - SV1_BWDREF_FRAME)
 
 typedef enum ATTRIBUTE_PACKED {
-    LAST_LAST2_FRAMES, // { LAST_FRAME, LAST2_FRAME }
-    LAST_LAST3_FRAMES, // { LAST_FRAME, LAST3_FRAME }
-    LAST_GOLDEN_FRAMES, // { LAST_FRAME, GOLDEN_FRAME }
-    BWDREF_ALTREF_FRAMES, // { BWDREF_FRAME, ALTREF_FRAME }
-    LAST2_LAST3_FRAMES, // { LAST2_FRAME, LAST3_FRAME }
-    LAST2_GOLDEN_FRAMES, // { LAST2_FRAME, GOLDEN_FRAME }
-    LAST3_GOLDEN_FRAMES, // { LAST3_FRAME, GOLDEN_FRAME }
-    BWDREF_ALTREF2_FRAMES, // { BWDREF_FRAME, ALTREF2_FRAME }
-    ALTREF2_ALTREF_FRAMES, // { ALTREF2_FRAME, ALTREF_FRAME }
+    LAST_LAST2_FRAMES, // { SV1_LAST_FRAME, SV1_LAST2_FRAME }
+    LAST_LAST3_FRAMES, // { SV1_LAST_FRAME, SV1_LAST3_FRAME }
+    LAST_GOLDEN_FRAMES, // { SV1_LAST_FRAME, SV1_GOLDEN_FRAME }
+    BWDREF_ALTREF_FRAMES, // { SV1_BWDREF_FRAME, SV1_ALTREF_FRAME }
+    LAST2_LAST3_FRAMES, // { SV1_LAST2_FRAME, SV1_LAST3_FRAME }
+    LAST2_GOLDEN_FRAMES, // { SV1_LAST2_FRAME, SV1_GOLDEN_FRAME }
+    LAST3_GOLDEN_FRAMES, // { SV1_LAST3_FRAME, SV1_GOLDEN_FRAME }
+    BWDREF_ALTREF2_FRAMES, // { SV1_BWDREF_FRAME, SV1_ALTREF2_FRAME }
+    ALTREF2_ALTREF_FRAMES, // { SV1_ALTREF2_FRAME, SV1_ALTREF_FRAME }
     TOTAL_UNIDIR_COMP_REFS,
     // NOTE: UNIDIR_COMP_REFS is the number of uni-directional reference pairs
     //       that are explicitly signaled.
     UNIDIR_COMP_REFS = BWDREF_ALTREF_FRAMES + 1,
 } UniDirCompRef;
 
-#define TOTAL_COMP_REFS (FWD_REFS * BWD_REFS + TOTAL_UNIDIR_COMP_REFS)
+#define TOTAL_COMP_REFS (SV1_FWD_REFS * SV1_BWD_REFS + TOTAL_UNIDIR_COMP_REFS)
 
-#define COMP_REFS (FWD_REFS * BWD_REFS + UNIDIR_COMP_REFS)
+#define COMP_REFS (SV1_FWD_REFS * SV1_BWD_REFS + UNIDIR_COMP_REFS)
 
 // NOTE: A limited number of unidirectional reference pairs can be signalled for
 //       compound prediction. The use of skip mode, on the other hand, makes it
 //       possible to have a reference pair not listed for explicit signaling.
-#define MODE_CTX_REF_FRAMES (TOTAL_REFS_PER_FRAME + TOTAL_COMP_REFS)
+#define MODE_CTX_REF_FRAMES (SV1_TOTAL_REFS_PER_FRAME + TOTAL_COMP_REFS)
 
 typedef enum ATTRIBUTE_PACKED {
     RESTORE_NONE,
@@ -994,7 +994,7 @@ typedef enum ATTRIBUTE_PACKED {
 //**********************************************************************************************************************//
 // onyxc_int.h
 
-#define UNDISP_QUEUE_SIZE (REF_FRAMES * 10)
+#define UNDISP_QUEUE_SIZE (SV1_REF_FRAMES * 10)
 
 /* Constant values while waiting for the sequence header */
 #define FRAME_ID_LENGTH 15
@@ -1218,7 +1218,7 @@ typedef struct LoopFilter {
 
     // 0 = Intra, Last, Last2+Last3,
     // GF, BRF, ARF2, ARF
-    int8_t ref_deltas[REF_FRAMES];
+    int8_t ref_deltas[SV1_REF_FRAMES];
 
     // 0 = ZERO_MV, MV
     int8_t  mode_deltas[MAX_MODE_LF_DELTAS];
@@ -1235,7 +1235,7 @@ typedef struct LoopFilterThresh {
 
 typedef struct LoopFilterInfoN {
     LoopFilterThresh lfthr[MAX_LOOP_FILTER + 1];
-    uint8_t          lvl[MAX_PLANES][MAX_SEGMENTS][2][REF_FRAMES][MAX_MODE_LF_DELTAS];
+    uint8_t          lvl[MAX_PLANES][MAX_SEGMENTS][2][SV1_REF_FRAMES][MAX_MODE_LF_DELTAS];
 } LoopFilterInfoN;
 
 #define CDEF_PRI_STRENGTHS 16

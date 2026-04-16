@@ -35,6 +35,9 @@
 #endif
 #endif /* ATTRIBUTE_PACKED */
 
+// from alloccommon.h
+#define INVALID_IDX -1  // Invalid buffer index.
+
 // block transform size
 #ifdef _MSC_VER
 typedef uint8_t TxSize;
@@ -1311,7 +1314,7 @@ typedef uint8_t TXFM_CONTEXT;
 // log2(INTER_REFS_PER_FRAME + 1)
 #define MAX_REFS_PER_FRAME_LOG2 3
 
-//#define REF_FRAMES 16
+#define REF_FRAMES 16
 
 // NOTE: A limited number of unidirectional reference pairs can be signalled for
 //       compound prediction. The use of skip mode, on the other hand, makes it
@@ -1324,9 +1327,9 @@ typedef uint8_t TXFM_CONTEXT;
 // references. The next k(k-1)/2 indices are left for compound reference types
 // (there are k choose 2 compound combinations). Then, index for intra frame is
 // defined as k+k(k-1)/2.
-// #define INTRA_FRAME                                    \
-//   (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 3) / \
-//    2)  // additional combinations for the same reference of compound mode
+ #define INTRA_FRAME                                    \
+   (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 3) / \
+    2)  // additional combinations for the same reference of compound mode
 // Used for indexing into arrays that contain reference data for
 // inter and intra.
 #define INTRA_FRAME_INDEX INTER_REFS_PER_FRAME

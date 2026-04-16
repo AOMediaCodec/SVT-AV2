@@ -1074,11 +1074,11 @@ static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm
     for (h = 0; h < y_mis; h++) {
         MV_REF* mv = frame_mvs;
         for (w = 0; w < x_mis; w++) {
-            mv->ref_frame = NONE_FRAME;
+            mv->ref_frame = SV1_NONE_FRAME;
             mv->mv.as_int = 0;
 
 #if CONFIG_TMVP_IMPROVEMENT
-            if (mi.block_mi.ref_frame[0] > INTRA_FRAME && mi.block_mi.ref_frame[1] == NONE_FRAME) {
+            if (mi.block_mi.ref_frame[0] > SV1_INTRA_FRAME && mi.block_mi.ref_frame[1] == SV1_NONE_FRAME) {
                 if ((abs(mi.block_mi.mv[0].y) <= REFMVS_LIMIT) &&
 
                     (abs(mi.block_mi.mv[0].x) <= REFMVS_LIMIT)) {
@@ -1089,7 +1089,7 @@ static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm
 #endif
                 for (int idx = 0; idx < 2; ++idx) {
                     MvReferenceFrame ref_frame = mi.block_mi.ref_frame[idx];
-                    if (ref_frame > INTRA_FRAME) {
+                    if (ref_frame > SV1_INTRA_FRAME) {
                         int8_t ref_idx = pcs->ref_frame_side[ref_frame];
                         if (ref_idx) {
                             continue;
@@ -1125,7 +1125,7 @@ static void av1_copy_frame_intra_mvs(PictureControlSet* pcs, const Av1Common* co
     for (h = 0; h < y_mis; h++) {
         MV_REF* mv = frame_mvs;
         for (w = 0; w < x_mis; w++) {
-            mv->ref_frame = NONE_FRAME;
+            mv->ref_frame = SV1_NONE_FRAME;
             mv->mv.as_int = 0;
             mv++;
         }

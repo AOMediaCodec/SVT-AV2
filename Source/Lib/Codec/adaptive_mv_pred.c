@@ -77,7 +77,7 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
     const Mv zero = {.as_int = 0};
 #endif
 
-    if (rf[1] == NONE_FRAME) {
+    if (rf[1] == SV1_NONE_FRAME) {
         // single reference frame
         for (int32_t ref = 0; ref < 2; ++ref) {
             if (candidate->block_mi.ref_frame[ref] == rf[0]) {
@@ -106,7 +106,7 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
                 ++*ref_match_count;
             }
 #if CONFIG_SMVP_IMPROVEMENT
-            else if (add_more_mvs && candidate->block_mi.ref_frame[ref] > INTRA_FRAME &&
+            else if (add_more_mvs && candidate->block_mi.ref_frame[ref] > SV1_INTRA_FRAME &&
                      cm->child_pcs->scs->seq_header.order_hint_info.enable_order_hint) {
                 const int cur_blk_ref_side  = cm->child_pcs->ref_frame_side[rf[0]];
                 const int cand_blk_ref_side = cm->child_pcs->ref_frame_side[candidate->block_mi.ref_frame[ref]];
@@ -123,7 +123,7 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
                                                                candidate->bsize,
                                                                gm_params[candidate->block_mi.ref_frame[ref]].wmtype);
                     const Mv  cand_refmv  = is_gm_block                                   ? gm_mv_candidates[0]
-                          : (candidate->block_mi.ref_frame[1] <= INTRA_FRAME && ref == 1) ? zero
+                          : (candidate->block_mi.ref_frame[1] <= SV1_INTRA_FRAME && ref == 1) ? zero
                                                                                           : get_block_mv(candidate, ref);
 
                     const int allow_hp_mv      = cm->child_pcs->ppcs->frm_hdr.allow_high_precision_mv;
@@ -203,7 +203,7 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
                     candidate->block_mi.mode, candidate->bsize, gm_params[rf[candidate_ref_idx0]].wmtype);
                 this_refmv[candidate_ref_idx0] = is_gm_block
                     ? gm_mv_candidates[candidate_ref_idx0]
-                    : ((candidate->block_mi.ref_frame[1] <= INTRA_FRAME && candidate_ref_idx0 == 1)
+                    : ((candidate->block_mi.ref_frame[1] <= SV1_INTRA_FRAME && candidate_ref_idx0 == 1)
                            ? zero
                            : get_block_mv(candidate, candidate_ref_idx0));
 
@@ -542,13 +542,13 @@ static int add_tpl_ref_mv(const Av1Common* cm, PictureControlSet* pcs, const Mac
     Mv this_refmv;
 
     if (two_symetric_refs) {
-        if (ref_frame == LAST_FRAME) {
+        if (ref_frame == SV1_LAST_FRAME) {
             get_mv_projection(&this_refmv, prev_frame_mvs->mfmv0, cur_offset_0, prev_frame_mvs->ref_frame_offset);
             lower_mv_precision(&this_refmv, pcs->ppcs->frm_hdr.allow_high_precision_mv, 0);
             //store for future use
             (*mv_ref0) = this_refmv;
         } else {
-            if (ref_frame == BWDREF_FRAME) {
+            if (ref_frame == SV1_BWDREF_FRAME) {
                 this_refmv.y = -mv_ref0->y;
                 this_refmv.x = -mv_ref0->x;
             } else {
@@ -643,7 +643,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
     uint8_t mi_size   = AOMMIN(mi_width, mi_height);
 
     // Multiple ref frames path
-    if (rf[1] > NONE_FRAME) {
+    if (rf[1] > SV1_NONE_FRAME) {
         //CHKN we get here only when refMVCount=0 or 1
         Mv      ref_id[2][2], ref_diff[2][2];
         uint8_t ref_id_count[2] = {0}, ref_diff_count[2] = {0};
@@ -660,7 +660,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
                     if (can_rf == rf[cmp_idx] && ref_id_count[cmp_idx] < 2) {
                         ref_id[cmp_idx][ref_id_count[cmp_idx]] = candidate->block_mi.mv[rf_idx];
                         ++ref_id_count[cmp_idx];
-                    } else if (can_rf > INTRA_FRAME && ref_diff_count[cmp_idx] < 2) {
+                    } else if (can_rf > SV1_INTRA_FRAME && ref_diff_count[cmp_idx] < 2) {
                         Mv this_mv = candidate->block_mi.mv[rf_idx];
                         if (cm->ref_frame_sign_bias[can_rf] != cm->ref_frame_sign_bias[rf[cmp_idx]]) {
                             this_mv.y = -this_mv.y;
@@ -686,7 +686,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
                     if (can_rf == rf[cmp_idx] && ref_id_count[cmp_idx] < 2) {
                         ref_id[cmp_idx][ref_id_count[cmp_idx]] = candidate->block_mi.mv[rf_idx];
                         ++ref_id_count[cmp_idx];
-                    } else if (can_rf > INTRA_FRAME && ref_diff_count[cmp_idx] < 2) {
+                    } else if (can_rf > SV1_INTRA_FRAME && ref_diff_count[cmp_idx] < 2) {
                         Mv this_mv = candidate->block_mi.mv[rf_idx];
                         if (cm->ref_frame_sign_bias[can_rf] != cm->ref_frame_sign_bias[rf[cmp_idx]]) {
                             this_mv.y = -this_mv.y;
@@ -757,7 +757,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
             const int32_t           candidate_bsize = candidate->bsize;
 
             for (int32_t rf_idx = 0; rf_idx < 2; ++rf_idx) {
-                if (candidate->block_mi.ref_frame[rf_idx] > INTRA_FRAME) {
+                if (candidate->block_mi.ref_frame[rf_idx] > SV1_INTRA_FRAME) {
                     Mv this_mv = candidate->block_mi.mv[rf_idx];
                     if (cm->ref_frame_sign_bias[candidate->block_mi.ref_frame[rf_idx]] !=
                         cm->ref_frame_sign_bias[rf[0]]) {
@@ -793,7 +793,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
             const int32_t           candidate_bsize = candidate->bsize;
 
             for (uint8_t rf_idx = 0; rf_idx < 2; ++rf_idx) {
-                if (candidate->block_mi.ref_frame[rf_idx] > INTRA_FRAME) {
+                if (candidate->block_mi.ref_frame[rf_idx] > SV1_INTRA_FRAME) {
                     Mv this_mv = candidate->block_mi.mv[rf_idx];
                     if (cm->ref_frame_sign_bias[candidate->block_mi.ref_frame[rf_idx]] !=
                         cm->ref_frame_sign_bias[rf[0]]) {
@@ -832,7 +832,7 @@ void scan_row_col_light(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_r
         for (uint8_t idx = 0; idx < *refmv_count; ++idx) {
             clamp_mv_ref(&ref_mv_stack[idx].this_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
 
-            if (rf[1] > NONE_FRAME) {
+            if (rf[1] > SV1_NONE_FRAME) {
                 clamp_mv_ref(&ref_mv_stack[idx].comp_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
             }
         }
@@ -849,7 +849,7 @@ static AOM_INLINE void fill_mvp_from_derived_smvp(const MvReferenceFrame rf[2], 
     int index       = 0;
     int derived_idx = 0;
 
-    if (rf[1] == NONE_FRAME) {
+    if (rf[1] == SV1_NONE_FRAME) {
         for (derived_idx = 0; derived_idx < derived_mv_count; ++derived_idx) {
             for (index = 0; index < *refmv_count; ++index) {
                 if (ref_mv_stack[index].this_mv.as_int == derived_mv_stack[derived_idx].this_mv.as_int) {
@@ -1052,7 +1052,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
             ((EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr)->order_hint;
         cur_offset_0 = get_relative_dist(&pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame0_index);
 
-        if (rf[1] != NONE_FRAME) {
+        if (rf[1] != SV1_NONE_FRAME) {
             uint8_t   list_idx1  = get_list_idx(rf[1]);
             uint8_t   ref_idx_l1 = get_ref_frame_idx(rf[1]);
             const int frame1_index =
@@ -1284,14 +1284,14 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     for (uint8_t idx = 0; idx < *refmv_count; ++idx) {
         clamp_mv_ref(&ref_mv_stack[idx].this_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
 
-        if (rf[1] > NONE_FRAME) {
+        if (rf[1] > SV1_NONE_FRAME) {
             clamp_mv_ref(&ref_mv_stack[idx].comp_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
         }
     }
 #endif
 
 #if CONFIG_NEW_INTER_MODES
-    if (rf[1] == NONE_FRAME) {
+    if (rf[1] == SV1_NONE_FRAME) {
         // If there is extra space in the stack, copy the SV1_GLOBALMV vector into it.
         // This also guarantees the existence of at least one vector to search.
         if (*refmv_count < MAX_REF_MV_STACK_SIZE) {
@@ -1317,7 +1317,7 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
     for (uint8_t idx = 0; idx < *refmv_count; ++idx) {
         clamp_mv_ref(&ref_mv_stack[idx].this_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
 
-        if (rf[1] > NONE_FRAME) {
+        if (rf[1] > SV1_NONE_FRAME) {
             clamp_mv_ref(&ref_mv_stack[idx].comp_mv, xd->n8_w << MI_SIZE_LOG2, xd->n8_h << MI_SIZE_LOG2, xd);
         }
     }
@@ -1561,7 +1561,7 @@ void svt_aom_generate_av1_mvp_table(ModeDecisionContext* ctx, BlkStruct* blk_ptr
     Mv      mv_ref0[64];
     if (pcs->temporal_layer_index > 0) {
         if (pcs->ppcs->scs->static_config.pred_structure == RANDOM_ACCESS) {
-            if (tot_refs == 3 && ref_frames[0] == LAST_FRAME && ref_frames[1] == BWDREF_FRAME &&
+            if (tot_refs == 3 && ref_frames[0] == SV1_LAST_FRAME && ref_frames[1] == SV1_BWDREF_FRAME &&
                 ref_frames[2] == LAST_BWD_FRAME) {
                 symteric_refs = 1;
             }
@@ -1585,10 +1585,10 @@ void svt_aom_generate_av1_mvp_table(ModeDecisionContext* ctx, BlkStruct* blk_ptr
 
         Mv gm_mv[2];
 
-        if (ref_frame == INTRA_FRAME) {
+        if (ref_frame == SV1_INTRA_FRAME) {
             gm_mv[0].as_int = gm_mv[1].as_int = 0;
         } else {
-            if (ref_frame < REF_FRAMES) {
+            if (ref_frame < SV1_REF_FRAMES) {
                 gm_mv[0]        = svt_aom_gm_get_motion_vector_enc(&pcs->ppcs->global_motion[ref_frame],
                                                             frm_hdr->allow_high_precision_mv,
                                                             bsize,
@@ -1824,7 +1824,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
 
     mbmi->bsize     = bsize;
     mbmi->partition = part;
-    assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == INTRA_FRAME));
+    assert(IMPLIES(blk_ptr->block_mi.is_interintra_used, block_mi->ref_frame[1] == SV1_INTRA_FRAME));
     if (ctx->bypass_encdec && pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         if (!blk_ptr->block_has_coeff) {
             // predict and update segment id if current coding block has no ceoff
@@ -1910,7 +1910,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
                 }
             }
 #else
-            if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
+            if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == SV1_NONE_FRAME) {
                 record_samples(mbmi, pts, pts_inref, 0, -1, col_offset, 1);
                 pts += 2;
                 pts_inref += 2;
@@ -1941,7 +1941,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
                     }
                 }
 #else
-                if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
+                if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == SV1_NONE_FRAME) {
                     record_samples(mbmi, pts, pts_inref, 0, -1, i, 1);
                     pts += 2;
                     pts_inref += 2;
@@ -1981,7 +1981,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
                 }
             }
 #else
-            if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
+            if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == SV1_NONE_FRAME) {
                 record_samples(mbmi, pts, pts_inref, row_offset, 1, 0, -1);
                 pts += 2;
                 pts_inref += 2;
@@ -2011,7 +2011,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
                     }
                 }
 #else
-                if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
+                if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == SV1_NONE_FRAME) {
                     record_samples(mbmi, pts, pts_inref, i, 1, 0, -1);
                     pts += 2;
                     pts_inref += 2;
@@ -2044,7 +2044,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
             }
         }
 #else
-        if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
+        if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == SV1_NONE_FRAME) {
             record_samples(mbmi, pts, pts_inref, 0, -1, 0, -1);
             pts += 2;
             pts_inref += 2;
@@ -2079,7 +2079,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
                 }
             }
 #else
-            if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == NONE_FRAME) {
+            if (mbmi->block_mi.ref_frame[0] == rf0 && mbmi->block_mi.ref_frame[1] == SV1_NONE_FRAME) {
                 record_samples(mbmi, pts, pts_inref, 0, -1, xd->n4_w, 1);
                 np++;
                 if (np >= LEAST_SQUARES_SAMPLES_MAX) {
@@ -2101,7 +2101,7 @@ void svt_aom_init_wm_samples(PictureControlSet* pcs, ModeDecisionContext* ctx) {
             MvReferenceFrame rf[2];
             av1_set_ref_frame(rf, ref_pair);
             //single ref/list
-            if (rf[1] == NONE_FRAME) {
+            if (rf[1] == SV1_NONE_FRAME) {
                 ctx->wm_sample_info[rf[0]].num = av1_find_samples(pcs->ppcs->av1_cm,
                                                                   pcs->scs->seq_header.sb_size,
                                                                   ctx->blk_ptr->av1xd,
@@ -2111,7 +2111,7 @@ void svt_aom_init_wm_samples(PictureControlSet* pcs, ModeDecisionContext* ctx) {
             }
         }
     } else {
-        for (int i = 0; i < REF_FRAMES; i++) {
+        for (int i = 0; i < SV1_REF_FRAMES; i++) {
             ctx->wm_sample_info[i].num = 0;
         }
     }
@@ -2135,7 +2135,7 @@ bool svt_aom_warped_motion_parameters(ModeDecisionContext* ctx, const Mv mv, con
         return apply_wm;
     }
 
-    assert(ref_frame < TOTAL_REFS_PER_FRAME);
+    assert(ref_frame < SV1_TOTAL_REFS_PER_FRAME);
     // samples are precomputed in svt_aom_init_wm_samples to avoid the following call
     // for each search:
     //uint8_t nsamples = av1_find_samples(pcs->ppcs->av1_cm,
@@ -2352,7 +2352,7 @@ Mv svt_av2_get_ref_mv_from_stack(int ref_idx, const MvReferenceFrame* ref_frame,
     Mv ref_mv;
     ref_mv.as_int = INVALID_MV;
 
-    if (ref_frame[1] > INTRA_FRAME) {
+    if (ref_frame[1] > SV1_INTRA_FRAME) {
         if (ref_idx == 0) {
             ref_mv = curr_ref_mv_stack[ref_mv_idx].this_mv;
         } else {
@@ -2376,7 +2376,7 @@ void svt_av2_find_best_ref_mvs_from_stack(int allow_hp,
                                           CandidateMv ref_mv_stack[][MAX_REF_MV_STACK_SIZE], MacroBlockD* xd,
                                           MvReferenceFrame ref_frame, Mv* nearest_mv, Mv* near_mv, int is_integer) {
     const int        ref_idx       = 0;
-    MvReferenceFrame ref_frames[2] = {ref_frame, NONE_FRAME};
+    MvReferenceFrame ref_frames[2] = {ref_frame, SV1_NONE_FRAME};
     *nearest_mv = svt_av2_get_ref_mv_from_stack(ref_idx, ref_frames, 0, ref_mv_stack /*mbmi_ext*/, xd);
     lower_mv_precision(nearest_mv, allow_hp, is_integer);
     *near_mv = svt_av2_get_ref_mv_from_stack(ref_idx, ref_frames, 1, ref_mv_stack /*mbmi_ext*/, xd);
