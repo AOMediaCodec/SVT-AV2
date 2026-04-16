@@ -273,8 +273,8 @@ MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t nu
             return SV1_SIMPLE_TRANSLATION;
         }
     }
-    if (is_motion_variation_allowed_bsize(bsize) && is_inter_singleref_mode(mode) && rf1 != INTRA_FRAME &&
-        !(rf1 > INTRA_FRAME)) // is_motion_variation_allowed_compound
+    if (is_motion_variation_allowed_bsize(bsize) && is_inter_singleref_mode(mode) && rf1 != SV1_INTRA_FRAME &&
+        !(rf1 > SV1_INTRA_FRAME)) // is_motion_variation_allowed_compound
     {
         if (overlappable_neighbors == 0) {
             return SV1_SIMPLE_TRANSLATION;

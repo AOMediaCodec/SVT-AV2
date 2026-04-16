@@ -1847,8 +1847,8 @@ static EbErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, 
     pcs->tpl_is_valid = 0;
     init_tpl_buffers(enc_ctx);
 
-    TplRefList tpl_ref_list[REF_FRAMES + 1]; // Buffer for each ref pic and current pic
-    memset(tpl_ref_list, 0, sizeof(tpl_ref_list[0]) * (REF_FRAMES + 1));
+    TplRefList tpl_ref_list[SV1_REF_FRAMES + 1]; // Buffer for each ref pic and current pic
+    memset(tpl_ref_list, 0, sizeof(tpl_ref_list[0]) * (SV1_REF_FRAMES + 1));
 
     if (pcs->tpl_group[0]->tpl_data.tpl_temporal_layer_index == 0) {
         // no Tiles path
@@ -1875,7 +1875,7 @@ static EbErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, 
             // Give the new Reference a nominal live_count of 1
             svt_object_inc_live_count(ref_pic_wrapper, 1);
 
-            for (int i = 0; i < (REF_FRAMES + 1); i++) {
+            for (int i = 0; i < (SV1_REF_FRAMES + 1); i++) {
                 // Get empty list entry
                 if (!tpl_ref_list[i].is_valid) {
                     tpl_ref_list[i].ref                = ref_pic_wrapper;
@@ -1911,7 +1911,7 @@ static EbErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, 
             }
 
             // Release references
-            for (int i = 0; i < (REF_FRAMES + 1); i++) {
+            for (int i = 0; i < (SV1_REF_FRAMES + 1); i++) {
                 // Get empty list entry
                 if (tpl_ref_list[i].is_valid &&
                     (frame_idx != tpl_ref_list[i].frame_idx || tpl_ref_list[i].refresh_frame_mask == 0)) {
@@ -1978,7 +1978,7 @@ static EbErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, 
     }
 #endif
     // Release un-released tpl references
-    for (int i = 0; i < (REF_FRAMES + 1); i++) {
+    for (int i = 0; i < (SV1_REF_FRAMES + 1); i++) {
         // Get empty list entry
         if (tpl_ref_list[i].is_valid) {
             svt_release_object(tpl_ref_list[i].ref);

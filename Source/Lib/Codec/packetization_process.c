@@ -384,7 +384,7 @@ void release_references_eos(SequenceControlSet* scs) {
     EncodeContext* enc_ctx = scs->enc_ctx;
     // At the end of the sequence release all the refs (needed for MacOS CI tests)
     svt_block_on_mutex(enc_ctx->pd_dpb_mutex);
-    for (uint8_t i = 0; i < REF_FRAMES; i++) {
+    for (uint8_t i = 0; i < SV1_REF_FRAMES; i++) {
         // Get the current entry at that spot in the DPB
         PaReferenceEntry* input_entry = enc_ctx->pd_dpb[i];
 

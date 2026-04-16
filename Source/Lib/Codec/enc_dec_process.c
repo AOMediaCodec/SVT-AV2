@@ -3114,7 +3114,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     // have the feature off, while NREF frames can have it on.  Used for
                     // multi-threading.
                     if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
-                        for (int frame = LAST_FRAME; frame <= ALTREF_FRAME; ++frame) {
+                        for (int frame = SV1_LAST_FRAME; frame <= SV1_ALTREF_FRAME; ++frame) {
                             ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->global_motion[frame] =
                                 pcs->ppcs->global_motion[frame];
                         }

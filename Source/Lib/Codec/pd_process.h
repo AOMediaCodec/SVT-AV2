@@ -94,7 +94,7 @@ typedef struct PictureDecisionContext {
     uint8_t                  lay0_toggle; //3 way toggle 0->1->2
     uint8_t                  lay1_toggle; //2 way toggle 0->1
     uint8_t                  cut_short_ra_mg;
-    DpbEntry                 dpb[REF_FRAMES];
+    DpbEntry                 dpb[SV1_REF_FRAMES];
     bool                     mini_gop_toggle; //mini GOP toggling since last Key Frame  K-0-1-0-1-0-K-0-1-0-1-K-0-1.....
     uint8_t                  last_i_picture_sc_class0;
     uint8_t                  last_i_picture_sc_class1;
@@ -118,7 +118,7 @@ typedef struct PictureDecisionContext {
     double  last_i_noise_levels[MAX_PLANES];
 
     // for switch frame feature
-    uint32_t ref_order_hint[REF_FRAMES]; // spec 6.8.2
+    uint32_t ref_order_hint[SV1_REF_FRAMES]; // spec 6.8.2
     uint64_t sframe_poc;
     int32_t  sframe_due; // The flag indicates whether the next ARF will be made an s-frame
     uint8_t* sixteenth_b64_buffer;

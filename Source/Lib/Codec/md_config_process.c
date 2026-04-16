@@ -38,7 +38,7 @@
 static void set_global_motion_field(PictureControlSet* pcs) {
     // Init Global Motion Vector
     uint8_t frame_index;
-    for (frame_index = INTRA_FRAME; frame_index <= ALTREF_FRAME; ++frame_index) {
+    for (frame_index = SV1_INTRA_FRAME; frame_index <= SV1_ALTREF_FRAME; ++frame_index) {
         pcs->ppcs->global_motion[frame_index].wmtype   = IDENTITY;
         pcs->ppcs->global_motion[frame_index].alpha    = 0;
         pcs->ppcs->global_motion[frame_index].beta     = 0;
@@ -55,7 +55,7 @@ static void set_global_motion_field(PictureControlSet* pcs) {
 
     //Update MV
     PictureParentControlSet* ppcs = pcs->ppcs;
-    for (frame_index = INTRA_FRAME; frame_index <= ALTREF_FRAME; ++frame_index) {
+    for (frame_index = SV1_INTRA_FRAME; frame_index <= SV1_ALTREF_FRAME; ++frame_index) {
         const uint8_t list_idx = get_list_idx(frame_index);
         const uint8_t ref_idx  = get_ref_frame_idx(frame_index);
         if (!ppcs->is_global_motion[list_idx][ref_idx]) {
@@ -373,7 +373,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     if (frm_hdr->primary_ref_frame != PRIMARY_REF_NONE) {
         const uint8_t primary_ref_frame = frm_hdr->primary_ref_frame;
         // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
-        // Therefore, add 1 to the primary ref frame (e.g. LAST --> LAST_FRAME)
+        // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
         const uint8_t      list_idx = get_list_idx(primary_ref_frame + 1);
         const uint8_t      ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
         EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
@@ -503,7 +503,7 @@ static int get_block_position(Av1Common* cm, int* mi_r, int* mi_c, int blk_row, 
 #if CONFIG_TMVP_IMPROVEMENT
 static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, MvReferenceFrame start_frame, int dir) {
     TPL_MV_REF* tpl_mvs_base           = pcs->tpl_mvs;
-    int         ref_offset[REF_FRAMES] = {0};
+    int         ref_offset[SV1_REF_FRAMES] = {0};
 
     uint8_t list_idx0, ref_idx_l0;
     list_idx0                          = get_list_idx(start_frame);
@@ -527,9 +527,9 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
     int                       start_to_current_frame_offset = get_relative_dist(
         &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, cur_order_hint);
 
-    for (MvReferenceFrame rf = LAST_FRAME; rf <= INTER_REFS_PER_FRAME; ++rf) {
+    for (MvReferenceFrame rf = SV1_LAST_FRAME; rf <= INTER_REFS_PER_FRAME; ++rf) {
         ref_offset[rf] = get_relative_dist(
-            &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[rf - LAST_FRAME]);
+            &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[rf - SV1_LAST_FRAME]);
     }
 
     if (dir == 2) {
@@ -545,7 +545,7 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
             MV_REF* mv_ref = &mv_ref_base[blk_row * mvs_cols + blk_col];
             Mv      fwd_mv = mv_ref->mv;
 
-            if (mv_ref->ref_frame > INTRA_FRAME) {
+            if (mv_ref->ref_frame > SV1_INTRA_FRAME) {
                 Mv  this_mv;
                 int mi_r, mi_c;
                 int ref_frame_offset = ref_offset[mv_ref->ref_frame];
@@ -584,7 +584,7 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
 // frames.
 static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvReferenceFrame start_frame, int dir) {
     TPL_MV_REF* tpl_mvs_base           = pcs->tpl_mvs;
-    int         ref_offset[REF_FRAMES] = {0};
+    int         ref_offset[SV1_REF_FRAMES] = {0};
 
     uint8_t list_idx0, ref_idx_l0;
     list_idx0                          = get_list_idx(start_frame);
@@ -610,9 +610,9 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
     int                       start_to_current_frame_offset = get_relative_dist(
         &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, pcs->ppcs->cur_order_hint);
 
-    for (int i = LAST_FRAME; i <= INTER_REFS_PER_FRAME; ++i) {
+    for (int i = SV1_LAST_FRAME; i <= INTER_REFS_PER_FRAME; ++i) {
         ref_offset[i] = get_relative_dist(
-            &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[i - LAST_FRAME]);
+            &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[i - SV1_LAST_FRAME]);
     }
 
     if (dir == 2) {
@@ -628,7 +628,7 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
             const MV_REF* const mv_ref = &mv_ref_base[blk_row * mvs_cols + blk_col];
             Mv                  fwd_mv = mv_ref->mv;
 
-            if (mv_ref->ref_frame > INTRA_FRAME) {
+            if (mv_ref->ref_frame > SV1_INTRA_FRAME) {
                 Mv        this_mv;
                 int       mi_r, mi_c;
                 const int ref_frame_offset = ref_offset[mv_ref->ref_frame];
@@ -677,8 +677,8 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     int has_bwd_ref = 0;
 #endif
 
-    for (int ref_frame = LAST_FRAME; ref_frame <= ALTREF_FRAME; ref_frame++) {
-        const int ref_idx    = ref_frame - LAST_FRAME;
+    for (int ref_frame = SV1_LAST_FRAME; ref_frame <= SV1_ALTREF_FRAME; ref_frame++) {
+        const int ref_idx    = ref_frame - SV1_LAST_FRAME;
         int       order_hint = 0;
         uint8_t   list_idx0, ref_idx_l0;
         list_idx0              = get_list_idx(ref_frame);
@@ -720,69 +720,69 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     int ref_stamp = MFMV_STACK_SIZE - 1;
 #if CONFIG_TMVP_IMPROVEMENT
     if (has_bwd_ref) {
-        if (ref_buf[0 /*LAST_FRAME - LAST_FRAME*/] != NULL) {
+        if (ref_buf[0 /*SV1_LAST_FRAME - SV1_LAST_FRAME*/] != NULL) {
             const int alt_of_lst_order_hint =
-                ref_buf[0 /* LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
+                ref_buf[0 /* SV1_LAST_FRAME - SV1_LAST_FRAME*/]->ref_order_hint[SV1_ALTREF_FRAME - SV1_LAST_FRAME];
 
-            const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[GOLDEN_FRAME - LAST_FRAME]);
+            const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[SV1_GOLDEN_FRAME - SV1_LAST_FRAME]);
             if (!is_lst_overlay) {
-                motion_field_projection_bwd(cm, pcs, LAST_FRAME, 2);
+                motion_field_projection_bwd(cm, pcs, SV1_LAST_FRAME, 2);
             }
         }
     }
 #else
-    if (ref_buf[0 /*LAST_FRAME - LAST_FRAME*/] != NULL) {
+    if (ref_buf[0 /*SV1_LAST_FRAME - SV1_LAST_FRAME*/] != NULL) {
         const int alt_of_lst_order_hint =
-            ref_buf[0 /*LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
-        const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[GOLDEN_FRAME - LAST_FRAME]);
+            ref_buf[0 /*SV1_LAST_FRAME - SV1_LAST_FRAME*/]->ref_order_hint[SV1_ALTREF_FRAME - SV1_LAST_FRAME];
+        const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[SV1_GOLDEN_FRAME - SV1_LAST_FRAME]);
         if (!is_lst_overlay) {
-            motion_field_projection(cm, pcs, LAST_FRAME, 2);
+            motion_field_projection(cm, pcs, SV1_LAST_FRAME, 2);
         }
 
         --ref_stamp;
     }
 #endif
 
-    if (get_relative_dist(order_hint_info, ref_order_hint[BWDREF_FRAME - LAST_FRAME], cur_order_hint) > 0) {
-        if (motion_field_projection(cm, pcs, BWDREF_FRAME, 0)) {
+    if (get_relative_dist(order_hint_info, ref_order_hint[SV1_BWDREF_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0) {
+        if (motion_field_projection(cm, pcs, SV1_BWDREF_FRAME, 0)) {
             --ref_stamp;
         }
     }
 
-    if (get_relative_dist(order_hint_info, ref_order_hint[ALTREF2_FRAME - LAST_FRAME], cur_order_hint) > 0) {
-        if (motion_field_projection(cm, pcs, ALTREF2_FRAME, 0)) {
+    if (get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF2_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0) {
+        if (motion_field_projection(cm, pcs, SV1_ALTREF2_FRAME, 0)) {
             --ref_stamp;
         }
     }
 
 #if CONFIG_TMVP_IMPROVEMENT
-    if (ref_buf[0 /*LAST_FRAME - LAST_FRAME*/] != NULL) {
+    if (ref_buf[0 /*SV1_LAST_FRAME - SV1_LAST_FRAME*/] != NULL) {
         const int alt_of_lst_order_hint =
-            ref_buf[0 /*LAST_FRAME - LAST_FRAME*/]->ref_order_hint[ALTREF_FRAME - LAST_FRAME];
+            ref_buf[0 /*SV1_LAST_FRAME - SV1_LAST_FRAME*/]->ref_order_hint[SV1_ALTREF_FRAME - SV1_LAST_FRAME];
 
-        const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[GOLDEN_FRAME - LAST_FRAME]);
+        const int is_lst_overlay = (alt_of_lst_order_hint == ref_order_hint[SV1_GOLDEN_FRAME - SV1_LAST_FRAME]);
         if (!is_lst_overlay) {
-            motion_field_projection(cm, pcs, LAST_FRAME, 2);
+            motion_field_projection(cm, pcs, SV1_LAST_FRAME, 2);
         }
         --ref_stamp;
     }
 #endif
 
-    if (get_relative_dist(order_hint_info, ref_order_hint[ALTREF_FRAME - LAST_FRAME], cur_order_hint) > 0 &&
+    if (get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0 &&
         ref_stamp >= 0) {
-        if (motion_field_projection(cm, pcs, ALTREF_FRAME, 0)) {
+        if (motion_field_projection(cm, pcs, SV1_ALTREF_FRAME, 0)) {
             --ref_stamp;
         }
     }
 
 #if CONFIG_TMVP_IMPROVEMENT
     if (has_bwd_ref && ref_stamp >= 0) {
-        motion_field_projection_bwd(cm, pcs, LAST2_FRAME, 2);
+        motion_field_projection_bwd(cm, pcs, SV1_LAST2_FRAME, 2);
     }
 #endif
 
     if (ref_stamp >= 0) {
-        motion_field_projection(cm, pcs, LAST2_FRAME, 2);
+        motion_field_projection(cm, pcs, SV1_LAST2_FRAME, 2);
     }
 }
 
@@ -797,7 +797,7 @@ static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
 
     const int cur_order_hint = pcs->ppcs->cur_order_hint;
 
-    for (int ref_frame = LAST_FRAME; ref_frame <= ALTREF_FRAME; ref_frame++) {
+    for (int ref_frame = SV1_LAST_FRAME; ref_frame <= SV1_ALTREF_FRAME; ref_frame++) {
         int     order_hint = 0;
         uint8_t list_idx0, ref_idx_l0;
         list_idx0              = get_list_idx(ref_frame);
@@ -1067,7 +1067,7 @@ static bool me_based_cdef_skip(PictureControlSet* pcs) {
             MvReferenceFrame rf[2];
             av1_set_ref_frame(rf, ref_pair);
 
-            if (rf[1] == NONE_FRAME) {
+            if (rf[1] == SV1_NONE_FRAME) {
                 uint8_t            list_idx = get_list_idx(rf[0]);
                 uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
                 EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;

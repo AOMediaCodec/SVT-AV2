@@ -2571,7 +2571,7 @@ int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFra
         {4, 4, 5, 6, 7},
     };
 
-    if (rf[1] <= INTRA_FRAME) {
+    if (rf[1] <= SV1_INTRA_FRAME) {
         return mode_context;
     }
 

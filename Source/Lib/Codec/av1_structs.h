@@ -490,7 +490,7 @@ typedef struct FrameHeader {
     uint8_t refresh_frame_flags;
 
     /*!< Specifies the expected output order hint for each reference frame */
-    uint32_t ref_order_hint[REF_FRAMES];
+    uint32_t ref_order_hint[SV1_REF_FRAMES];
 
     /*!< 1: Indicates that intra block copy may be used in this frame.
      *   0: Indicates that intra block copy is not allowed in this frame */
@@ -504,17 +504,17 @@ typedef struct FrameHeader {
 #endif
 
     /*!< Specifies which reference frames are used by inter frames */
-    uint8_t ref_frame_idx[REF_FRAMES];
+    uint8_t ref_frame_idx[SV1_REF_FRAMES];
 
     /*!< An array which is indexed by a reference picture slot number
      *  1: Signifies that the corresponding reference picture slot is valid for
      *     use as a reference picture
      *  0: Signifies that the corresponding reference picture slot is not valid
      *     for use as a reference picture*/
-    uint32_t ref_valid[REF_FRAMES];
+    uint32_t ref_valid[SV1_REF_FRAMES];
 
     /*!< Specifies the frame id for each reference frame */
-    uint32_t ref_frame_id[REF_FRAMES];
+    uint32_t ref_frame_id[SV1_REF_FRAMES];
 
     /*!< Frame Size structure */
     FrameSize frame_size;
@@ -536,7 +536,7 @@ typedef struct FrameHeader {
 
     /*!< 1: Indicates that the end of frame CDF update is disabled
      *   0: Indicates that the end of frame CDF update is enabled */
-    uint32_t ref_frame_sign_bias[TOTAL_REFS_PER_FRAME];
+    uint32_t ref_frame_sign_bias[SV1_TOTAL_REFS_PER_FRAME];
 
     /*!< 1: Indicates that the end of frame CDF update is disabled
      *   0: Indicates that the end of frame CDF update is enabled */
@@ -603,7 +603,7 @@ typedef struct FrameHeader {
     uint8_t reduced_tx_set;
 
     /*!< Global Motion Paramters */
-    //GlobalMotionParams      global_motion_params[ALTREF_FRAME + 1];
+    //GlobalMotionParams      global_motion_params[SV1_ALTREF_FRAME + 1];
 
     /*!< Film Grain Parameters */
     AomFilmGrain film_grain_params;
