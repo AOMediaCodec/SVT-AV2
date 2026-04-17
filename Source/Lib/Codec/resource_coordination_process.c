@@ -337,6 +337,95 @@ static void assign_avm_parameters(PictureParentControlSet* pcs) {
 }
 #endif
 
+void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs) {
+    memset(p, 0, sizeof(*p));
+
+    p->seq_profile_idc                         = MAIN_420_10_IP0; /* 0 */
+    p->seq_max_level_idx                       = SEQ_LEVEL_2_0; /* 0 */
+    p->bit_depth                               = 8;
+    p->subsampling_x                           = 1; /* 4:2:0 */
+    p->subsampling_y                           = 1;
+    //p->num_bits_width                          = 8;
+    //p->num_bits_height                         = 8;
+    p->max_frame_width                         = (int)scs->seq_header.max_frame_width;
+    p->max_frame_height                        = (int)scs->seq_header.max_frame_height;
+    p->num_bits_width =
+        (p->max_frame_width > 1) ? get_msb(p->max_frame_width - 1) + 1 : 1;
+    p->num_bits_height =
+        (p->max_frame_height > 1) ? get_msb(p->max_frame_height - 1) + 1 : 1;
+    assert(p->num_bits_width <= 16);
+    assert(p->num_bits_height <= 16);
+    p->sb_size                                 = BLOCK_64X64;
+    p->mib_size                                = mi_size_wide[p->sb_size];
+    p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
+    p->ref_frames                              = 8;
+    p->order_hint_info.order_hint_bits_minus_1 = 6;
+    p->monotonic_output_order_flag             = 0;
+    p->enable_drl_reorder                      = (uint8_t)DRL_REORDER_ALWAYS; /* 2 */
+    p->def_max_drl_bits                        = 3;
+    p->def_max_bvp_drl_bits                    = 3;
+    p->num_same_ref_compound                   = 2;
+    p->force_screen_content_tools              = 2; /* adaptive */
+    p->force_integer_mv                        = 2; /* adaptive */
+    //p->seq_seg_info_present_flag                = 1;
+    p->enable_intra_edge_filter         = 1;
+    p->cfl_ds_filter_index              = 2;
+    p->max_pb_aspect_ratio_log2_m1      = 2;
+    p->enable_cdef_on_skip_txfm         = (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON;
+    p->df_par_bits_minus2               = 1;
+    p->equal_ac_dc_q                    = 1;
+    p->enable_short_refresh_frame_flags = 1;
+    p->number_of_bits_for_lt_frame_id   = 3;
+    /* SIMPLE_TRANSLATION must be set to pass the assert in
+     * write_sequence_inter_group_tool_flags; all other modes remain off. */
+    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
+}
+
+
+ void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height) ;
+
+
+static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* ppcs, SequenceControlSet* scs) {
+    //memset(cm, 0, sizeof(*cm));
+
+    /* Sequence-level defaults (profile, level, tool flags, order-hint…
+     * max_frame_width/height are set from scs inside this call). */
+    av2_fill_sequence_header_defaults(&cm->seq_params, scs);
+
+    /* Frame dimensions — set equal to seq max so frame_size_override_flag = 0 */
+    cm->width  = cm->seq_params.max_frame_width;
+    cm->height = cm->seq_params.max_frame_height;
+
+    /* Current frame */
+    cm->current_frame.frame_type = KEY_FRAME;
+    cm->current_frame.order_hint = 0;
+    /* CLK + max_mlayer_id=0: refresh_frame_flags is implicit, not written */
+    cm->current_frame.refresh_frame_flags = (uint8_t)((1 << cm->seq_params.ref_frames) - 1);
+    cm->current_frame.long_term_id        = 0;
+
+    /* Output/display flags */
+    cm->immediate_output_picture = 1;
+    cm->implicit_output_picture  = 0;
+
+    /* Multi-frame header: single stream */
+    cm->cur_mfh_id = 0;
+
+    /* Tile grid: 1×1 — populate both seq_params.tile_params (for reuse check
+     * in write_tile_info) and cm->tiles (for write_tile_indices / tile data). */
+    av2_set_seq_tile_info(&cm->seq_params, cm->width, cm->height);
+    cm->tiles = cm->seq_params.tile_params.tile_info;
+
+    /* Quantisation */
+    cm->quant_params.base_qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
+
+    /* Feature flags — all tools off for initial port */
+    cm->features.tx_mode            = TX_MODE_SELECT;
+    cm->features.disable_cdf_update = 0;
+    cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
+    cm->features.coded_lossless     = 0;
+    cm->features.all_lossless       = 0;
+}
+
 static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     FrameHeader* frm_hdr     = &pcs->frm_hdr;
     Av1Common*   cm          = pcs->av1_cm;
@@ -482,6 +571,8 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
 
     // Assign the film-grain random-seed
     assign_film_grain_random_seed(pcs);
+
+    av2_fill_common_from_svt2(pcs->av2_cm, pcs, pcs->scs);
 
     return EB_ErrorNone;
 }
