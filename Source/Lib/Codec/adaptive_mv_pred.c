@@ -1391,6 +1391,7 @@ Mv svt_aom_gm_get_motion_vector_enc(const WarpedMotionParams* gm, int32_t allow_
 
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/av2/common/av2_common_int.h"
+void av2_tile_init(TileInfo *tile, const AV2_COMMON *cm, int row, int col);
 
 static AVM_INLINE void set_offsets(AV2_COMMON *const cm, MACROBLOCKD *const xd,
                                    BLOCK_SIZE bsize, int mi_row, int mi_col,
@@ -1448,7 +1449,6 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     
     {
         AV2_COMMON *const cm = pcs->ppcs->av2_cm;
-
         int32_t       mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t       mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;  
         BLOCK_SIZE     bsize  = ctx->blk_geom->bsize;  //TODO: ok, for 64x64/32x32/16x16/8x8
@@ -1458,6 +1458,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         const int y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         MACROBLOCKD *const xd = ctx->blk_ptr->av2xd;
         xd->tree_type = SHARED_PART;
+        av2_tile_init(&xd->tile, cm, 0, 0);  //TODO: get from sb
         PARTITION_TREE *parent = 0;//CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
                   0);
