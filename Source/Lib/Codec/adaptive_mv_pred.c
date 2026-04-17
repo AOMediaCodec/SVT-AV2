@@ -1414,6 +1414,7 @@ static AVM_INLINE void set_offsets(AV2_COMMON *const cm, MACROBLOCKD *const xd,
 #endif
 
   if (xd->tree_type == SHARED_PART) {
+    // all 4x4 mi in a block point to the top-left of the block
     assert(x_inside_boundary && y_inside_boundary);
     for (int x = 1; x < x_inside_boundary; ++x) xd->mi[x] = xd->mi[0];
     int idx = mi_params->mi_stride;
@@ -1450,15 +1451,16 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
 
         int32_t       mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t       mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;  
-        BlockSize     bsize  = ctx->blk_geom->bsize;
+        BLOCK_SIZE     bsize  = ctx->blk_geom->bsize;  //TODO: ok, for 64x64/32x32/16x16/8x8
         const int bw = mi_size_wide[bsize];
         const int bh = mi_size_high[bsize];
         const int x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         MACROBLOCKD *const xd = ctx->blk_ptr->av2xd;
-        PARTITION_TREE *parent = 0;// TODO
-        //set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
-        //           0);
+        xd->tree_type = SHARED_PART;
+        PARTITION_TREE *parent = 0;//CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
+        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
+                  0);
 
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;
