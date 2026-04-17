@@ -485,7 +485,7 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
     ctx->md_blk_arr_nsq[0].av1xd = NULL;
     EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av1xd, block_max_count_sb);
     ctx->md_blk_arr_nsq[0].av2xd = NULL;
-    EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av2xd, block_max_count_sb);
+    EB_CALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av2xd, block_max_count_sb);
 
     // Alloc mds and pc_tree, which are used to track tested blocks in MD
     bool    disallow_4x4     = allintra ? svt_aom_get_disallow_4x4_allintra(enc_mode)
