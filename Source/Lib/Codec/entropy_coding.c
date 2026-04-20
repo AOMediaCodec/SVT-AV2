@@ -31,6 +31,7 @@
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/av2/common/bru.h"
 #include "avm_compat/avm_dsp/bitwriter_buffer.h"
+#include "recon_intra.h"
 
 const uint8_t eob_to_pos_small[33] = {
     0, 1, 2, // 0-2
@@ -656,8 +657,8 @@ static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec
     PartitionContext   partition;
 
     // Update the Leaf Depth Neighbor Array
-    partition.above = partition_context_lookup[bsize].above;
-    partition.left  = partition_context_lookup[bsize].left;
+    partition.above = SV1_partition_context_lookup[bsize].above;
+    partition.left  = SV1_partition_context_lookup[bsize].left;
 
     svt_aom_neighbor_array_unit_mode_write(partition_context_na,
                                            (uint8_t*)&partition,
@@ -898,75 +899,520 @@ int svt_aom_is_interintra_allowed(const MbModeInfo* mbmi) {
 
 int svt_aom_is_interintra_wedge_used(BlockSize bsize);
 
-static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* ec_ctx, EntropyCoder* ec,
-                                 SuperBlock* sb_ptr, EcBlkStruct* blk_ptr, uint16_t tile_idx,
-                                 EbPictureBufferDesc* coeff_ptr, const int mi_row, const int mi_col) {
-    EbErrorType    return_error  = EB_ErrorNone;
-    FRAME_CONTEXT* frame_context = ec->fc;
-    UNUSED(coeff_ptr);
-    // Temporarily unused - commented out to avoid build warnings
-    //avm_writer*         ec_writer     = &ec->ec_writer;
-    //SequenceControlSet* scs = pcs->scs;
-    //FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
+//static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* ec_ctx, EntropyCoder* ec,
+//                                 SuperBlock* sb_ptr, EcBlkStruct* blk_ptr, uint16_t tile_idx,
+//                                 EbPictureBufferDesc* coeff_ptr, const int mi_row, const int mi_col) {
+//    EbErrorType    return_error  = EB_ErrorNone;
+//    FRAME_CONTEXT* frame_context = ec->fc;
+//    UNUSED(coeff_ptr);
+//    // Temporarily unused - commented out to avoid build warnings
+//    //avm_writer*         ec_writer     = &ec->ec_writer;
+//    //SequenceControlSet* scs = pcs->scs;
+//    //FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
+//
+//    //NeighborArrayUnit* luma_dc_sign_level_coeff_na = pcs->luma_dc_sign_level_coeff_na[tile_idx];
+//    //NeighborArrayUnit* cr_dc_sign_level_coeff_na = pcs->cr_dc_sign_level_coeff_na[tile_idx];
+//    //NeighborArrayUnit* cb_dc_sign_level_coeff_na = pcs->cb_dc_sign_level_coeff_na[tile_idx];
+//    //NeighborArrayUnit* txfm_context_array = pcs->txfm_context_array[tile_idx];
+//    const uint32_t  blk_org_x = mi_col << MI_SIZE_LOG2;
+//    const uint32_t  blk_org_y = mi_row << MI_SIZE_LOG2;
+//    MbModeInfo*     mbmi      = get_mbmi(pcs, blk_org_x, blk_org_y);
+//    const BlockSize bsize     = mbmi->bsize;
+//    const int       bwidth    = SV1_block_size_wide[bsize];
+//    const int       bheight   = SV1_block_size_high[bsize];
+//    // Temporarily unused - commented out to avoid build warnings
+//    //bool               skip_coeff                  = mbmi->block_mi.skip;
+//    //const bool         has_uv                      = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
+//    ec_ctx->mbmi = mbmi;
+//
+//    // Temporarily unused - commented out to avoid build warnings
+//    //const uint8_t skip_mode = mbmi->block_mi.skip_mode;
+//
+//    assert(bsize < SV1_BLOCK_SIZES_ALL);
+//    int           mi_stride           = pcs->ppcs->av1_cm->mi_stride;
+//    const int32_t offset              = mi_row * mi_stride + mi_col;
+//    blk_ptr->av1xd->mi                = pcs->mi_grid_base + offset;
+//    blk_ptr->av1xd->tile.mi_col_start = sb_ptr->tile_info.mi_col_start;
+//    blk_ptr->av1xd->tile.mi_col_end   = sb_ptr->tile_info.mi_col_end;
+//    blk_ptr->av1xd->tile.mi_row_start = sb_ptr->tile_info.mi_row_start;
+//    blk_ptr->av1xd->tile.mi_row_end   = sb_ptr->tile_info.mi_row_end;
+//    blk_ptr->av1xd->up_available      = (mi_row > sb_ptr->tile_info.mi_row_start);
+//    blk_ptr->av1xd->left_available    = (mi_col > sb_ptr->tile_info.mi_col_start);
+//    if (blk_ptr->av1xd->up_available) {
+//        blk_ptr->av1xd->above_mbmi = blk_ptr->av1xd->mi[-mi_stride];
+//    } else {
+//        blk_ptr->av1xd->above_mbmi = NULL;
+//    }
+//    if (blk_ptr->av1xd->left_available) {
+//        blk_ptr->av1xd->left_mbmi = blk_ptr->av1xd->mi[-1];
+//    } else {
+//        blk_ptr->av1xd->left_mbmi = NULL;
+//    }
+//    blk_ptr->av1xd->tile_ctx = frame_context;
+//
+//    const int32_t bw = SV1_mi_size_wide[bsize];
+//    const int32_t bh = SV1_mi_size_high[bsize];
+//    SV1_set_mi_row_col(pcs,
+//                   blk_ptr->av1xd,
+//                   &blk_ptr->av1xd->tile,
+//                   mi_row,
+//                   bh,
+//                   mi_col,
+//                   bw,
+//                   mi_stride,
+//                   pcs->ppcs->av1_cm->mi_rows,
+//                   pcs->ppcs->av1_cm->mi_cols);
+//
+//
+//
+//    svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
+//    pcs->ppcs->tot_qindex += blk_ptr->qindex * bwidth * bheight;
+//    pcs->ppcs->valid_qindex_area += bwidth * bheight;
+//    svt_release_mutex(pcs->entropy_coding_pic_mutex);
+//    // Update the neighbors
+//    ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, bsize);
+//
+//    if (svt_av2_allow_palette(pcs->ppcs->palette_level, bsize)) {
+//        // free ENCDEC palette info buffer
+//        assert(blk_ptr->palette_info->color_idx_map != NULL && "free palette:Null");
+//        EB_FREE(blk_ptr->palette_info->color_idx_map);
+//        blk_ptr->palette_info->color_idx_map = NULL;
+//        EB_FREE(blk_ptr->palette_info);
+//    }
+//
+//    return return_error;
+//}
 
-    //NeighborArrayUnit* luma_dc_sign_level_coeff_na = pcs->luma_dc_sign_level_coeff_na[tile_idx];
-    //NeighborArrayUnit* cr_dc_sign_level_coeff_na = pcs->cr_dc_sign_level_coeff_na[tile_idx];
-    //NeighborArrayUnit* cb_dc_sign_level_coeff_na = pcs->cb_dc_sign_level_coeff_na[tile_idx];
-    //NeighborArrayUnit* txfm_context_array = pcs->txfm_context_array[tile_idx];
-    const uint32_t  blk_org_x = mi_col << MI_SIZE_LOG2;
-    const uint32_t  blk_org_y = mi_row << MI_SIZE_LOG2;
-    MbModeInfo*     mbmi      = get_mbmi(pcs, blk_org_x, blk_org_y);
-    const BlockSize bsize     = mbmi->bsize;
-    const int       bwidth    = SV1_block_size_wide[bsize];
-    const int       bheight   = SV1_block_size_high[bsize];
-    // Temporarily unused - commented out to avoid build warnings
-    //bool               skip_coeff                  = mbmi->block_mi.skip;
-    //const bool         has_uv                      = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
-    ec_ctx->mbmi = mbmi;
+static AVM_INLINE void write_intra_uv_mode(MACROBLOCKD* const xd,
+    CFL_ALLOWED_TYPE cfl_allowed,
+    avm_writer* w) {
+    FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    //if (cfl_allowed) {
+    //    const int cfl_ctx = get_cfl_ctx(xd);
+    //    avm_write_symbol(w, mbmi->uv_mode == UV_CFL_PRED, ec_ctx->cfl_cdf[cfl_ctx],
+    //        2);
+    //    if (mbmi->uv_mode == UV_CFL_PRED) return;
+    //}
 
-    // Temporarily unused - commented out to avoid build warnings
-    //const uint8_t skip_mode = mbmi->block_mi.skip_mode;
+    const int uv_mode_idx = mbmi->uv_mode_idx;
+    assert(uv_mode_idx >= 0 && uv_mode_idx < UV_INTRA_MODES);
+    const int context = 0;// av2_is_directional_mode(mbmi->mode) ? 1 : 0;
+    int mode_set_low = AVMMIN(uv_mode_idx, CHROMA_INTRA_MODE_INDEX_COUNT - 1);
+    avm_write_symbol(w, mode_set_low, ec_ctx->uv_mode_cdf[context],
+        CHROMA_INTRA_MODE_INDEX_COUNT);
+    if (mode_set_low == (CHROMA_INTRA_MODE_INDEX_COUNT - 1))
+        avm_write_literal(w, uv_mode_idx - mode_set_low, 3);
+}
 
-    assert(bsize < SV1_BLOCK_SIZES_ALL);
-    int           mi_stride           = pcs->ppcs->av1_cm->mi_stride;
-    const int32_t offset              = mi_row * mi_stride + mi_col;
-    blk_ptr->av1xd->mi                = pcs->mi_grid_base + offset;
-    blk_ptr->av1xd->tile.mi_col_start = sb_ptr->tile_info.mi_col_start;
-    blk_ptr->av1xd->tile.mi_col_end   = sb_ptr->tile_info.mi_col_end;
-    blk_ptr->av1xd->tile.mi_row_start = sb_ptr->tile_info.mi_row_start;
-    blk_ptr->av1xd->tile.mi_row_end   = sb_ptr->tile_info.mi_row_end;
-    blk_ptr->av1xd->up_available      = (mi_row > sb_ptr->tile_info.mi_row_start);
-    blk_ptr->av1xd->left_available    = (mi_col > sb_ptr->tile_info.mi_col_start);
-    if (blk_ptr->av1xd->up_available) {
-        blk_ptr->av1xd->above_mbmi = blk_ptr->av1xd->mi[-mi_stride];
-    } else {
-        blk_ptr->av1xd->above_mbmi = NULL;
+// write mode set index and mode index in set for y component
+static AVM_INLINE void write_intra_luma_mode(MACROBLOCKD* const xd,
+    avm_writer* w) {
+    FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    const int mode_idx = mbmi->y_mode_idx;
+    assert(mode_idx >= 0 && mode_idx < LUMA_MODE_COUNT);
+    assert(mbmi->joint_y_mode_delta_angle >= 0 &&
+        mbmi->joint_y_mode_delta_angle < LUMA_MODE_COUNT);
+    if (mbmi->joint_y_mode_delta_angle < NON_DIRECTIONAL_MODES_COUNT)
+        assert(mbmi->joint_y_mode_delta_angle == mbmi->y_mode_idx);
+    const int context = get_y_mode_idx_ctx(xd);
+    int mode_set_index = mode_idx < FIRST_MODE_COUNT ? 0 : 1;
+    mode_set_index += ((mode_idx - FIRST_MODE_COUNT) / SECOND_MODE_COUNT);
+    avm_write_symbol(w, mode_set_index, ec_ctx->y_mode_set_cdf, INTRA_MODE_SETS);
+    if (mode_set_index == 0) {
+        int mode_set_low = AVMMIN(mode_idx, LUMA_INTRA_MODE_INDEX_COUNT - 1);
+        avm_write_symbol(w, mode_set_low, ec_ctx->y_mode_idx_cdf[context],
+            LUMA_INTRA_MODE_INDEX_COUNT);
+        if (mode_set_low == (LUMA_INTRA_MODE_INDEX_COUNT - 1))
+            avm_write_symbol(w, mode_idx - mode_set_low,
+                ec_ctx->y_mode_idx_offset_cdf[context],
+                LUMA_INTRA_MODE_OFFSET_COUNT);
     }
-    if (blk_ptr->av1xd->left_available) {
-        blk_ptr->av1xd->left_mbmi = blk_ptr->av1xd->mi[-1];
-    } else {
-        blk_ptr->av1xd->left_mbmi = NULL;
+    else {
+        avm_write_literal(
+            w,
+            mode_idx - FIRST_MODE_COUNT - (mode_set_index - 1) * SECOND_MODE_COUNT,
+            4);
     }
-    blk_ptr->av1xd->tile_ctx = frame_context;
+    if (mbmi->joint_y_mode_delta_angle < NON_DIRECTIONAL_MODES_COUNT)
+        assert(mbmi->joint_y_mode_delta_angle == mbmi->y_mode_idx);
+}
 
-    const int32_t bw = SV1_mi_size_wide[bsize];
-    const int32_t bh = SV1_mi_size_high[bsize];
-    SV1_set_mi_row_col(pcs,
-                   blk_ptr->av1xd,
-                   &blk_ptr->av1xd->tile,
-                   mi_row,
-                   bh,
-                   mi_col,
-                   bw,
-                   mi_stride,
-                   pcs->ppcs->av1_cm->mi_rows,
-                   pcs->ppcs->av1_cm->mi_cols);
+static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, MACROBLOCKD* const xd,
+    int is_keyframe,
+    avm_writer* w) {
+    //const AV2_COMMON* const cm = &cpi->common;
+    //MACROBLOCK* const x = &cpi->td.mb;
+    //MACROBLOCKD* const xd = &x->e_mbd;
+    //FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    //const PREDICTION_MODE mode = mbmi->mode;
+    //const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+
+    // Y mode.
+    if (xd->tree_type != CHROMA_PART) {
+        //if (xd->lossless[mbmi->segment_id]) {
+        //    write_dpcm_index(ec_ctx, mbmi->use_dpcm_y, w);
+        //}
+        //if (xd->lossless[mbmi->segment_id]) {
+        //    if (mbmi->use_dpcm_y == 0) {
+        //        write_intra_luma_mode(xd, w);
+        //    }
+        //    else {
+        //        write_dpcm_vert_horz_mode(ec_ctx, mbmi->dpcm_mode_y, w);
+        //    }
+        //}
+        //else {
+            write_intra_luma_mode(xd, w);
+        //}
+
+        //if (allow_fsc_intra(cm, bsize, mbmi) && xd->tree_type != CHROMA_PART) {
+        //    avm_cdf_prob* fsc_cdf = get_fsc_mode_cdf(xd, bsize, is_keyframe);
+        //    write_fsc_mode(mbmi->fsc_mode[xd->tree_type == CHROMA_PART], w, fsc_cdf);
+        //}
+
+        //// Encoding reference line index
+        //if (cm->seq_params.enable_mrls && av2_is_directional_mode(mode)) {
+        //    if (xd->lossless[mbmi->segment_id]) {
+        //        if (mbmi->use_dpcm_y == 0) {
+        //            write_mrl_index(ec_ctx, xd->neighbors[0], xd->neighbors[1],
+        //                mbmi->mrl_index, w);
+        //            if (mbmi->mrl_index) {
+        //                write_multi_line_mrl(ec_ctx, xd->neighbors[0], xd->neighbors[1],
+        //                    mbmi->multi_line_mrl, w);
+        //            }
+        //        }
+        //    }
+        //    else {
+        //        write_mrl_index(ec_ctx, xd->neighbors[0], xd->neighbors[1],
+        //            mbmi->mrl_index, w);
+        //        if (mbmi->mrl_index) {
+        //            write_multi_line_mrl(ec_ctx, xd->neighbors[0], xd->neighbors[1],
+        //                mbmi->multi_line_mrl, w);
+        //        }
+        //    }
+        //}
+    }
+
+    // UV mode and UV angle delta.
+    if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
+        xd->tree_type != LUMA_PART) {
+        const UV_PREDICTION_MODE uv_mode = mbmi->uv_mode;
+        //if (xd->lossless[mbmi->segment_id]) {
+        //    write_dpcm_uv_index(ec_ctx, mbmi->use_dpcm_uv, w);
+        //    if (mbmi->use_dpcm_uv == 0) {
+        //        write_intra_uv_mode(
+        //            xd,
+        //            is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd) ||
+        //            is_mhccp_allowed(cm, xd),
+        //            w);
+        //    }
+        //    else {
+        //        write_dpcm_uv_vert_horz_mode(ec_ctx, mbmi->dpcm_mode_uv, w);
+        //    }
+        //}
+        //else {
+            write_intra_uv_mode(xd,
+                0,
+                //is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd) ||
+                //is_mhccp_allowed(cm, xd),
+                w);
+        //}
+
+        //if (uv_mode == UV_CFL_PRED) {
+        //    if (is_mhccp_allowed(cm, xd)) {
+        //        if (cm->seq_params.enable_cfl_intra)
+        //            write_cfl_mhccp_switch(ec_ctx, mbmi->cfl_idx == CFL_MULTI_PARAM, w);
+        //        if (mbmi->cfl_idx != CFL_MULTI_PARAM) {
+        //            write_cfl_index(ec_ctx, mbmi->cfl_idx, w);
+        //        }
+        //    }
+        //    else if (cm->seq_params.enable_cfl_intra) {
+        //        write_cfl_index(ec_ctx, mbmi->cfl_idx, w);
+        //    }
+        //    if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
+        //        const uint8_t mh_size_group = size_group_lookup[bsize];
+        //        avm_cdf_prob* mh_dir_cdf = ec_ctx->filter_dir_cdf[mh_size_group];
+        //        write_mh_dir(mh_dir_cdf, mbmi->mh_dir, w);
+        //    }
+        //    if (mbmi->cfl_idx == 0)
+        //        write_cfl_alphas(ec_ctx, mbmi->cfl_alpha_idx, mbmi->cfl_alpha_signs, w);
+        //}
+    }
+    //// Palette.
+    //if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools,
+    //    bsize)) {
+    //    write_palette_mode_info(cm, xd, mbmi, w);
+    //}
+    //// Intra ML prediction
+    //write_intra_dip_mode_info(cm, xd, mbmi, w);
+}
+
+static AVM_INLINE void write_mb_modes_kf(
+    AV2_COMMON* const cm, MACROBLOCKD* xd,
+    /*const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame,*/ avm_writer* w) {
+    //AV2_COMMON* const cm = &cpi->common;
+    //FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+    //const struct segmentation* const seg = &cm->seg;
+    //struct segmentation_probs* const segp = &ec_ctx->seg;
+    //const MB_MODE_INFO* const mbmi = xd->mi[0];
+
+    //if (seg->segid_preskip && xd->tree_type != CHROMA_PART)
+    //    write_segment_id(cpi, mbmi, w, seg, segp, 0);
+
+    //if (av2_allow_intrabc(cm, xd, mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
+    //    xd->tree_type != CHROMA_PART) {
+    //    const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+    //    if (xd->tree_type == CHROMA_PART) assert(use_intrabc == 0);
+    //    const int intrabc_ctx = get_intrabc_ctx(xd);
+    //    avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
+    //}
+
+    //int skip = 0;
+    //if (is_intrabc_block(mbmi, xd->tree_type)) {
+    //    skip = write_skip(cm, xd, mbmi->segment_id, mbmi, w);
+    //}
+
+    //if (!seg->segid_preskip && seg->update_map && xd->tree_type != CHROMA_PART)
+    //    write_segment_id(cpi, mbmi, w, seg, segp, skip);
+
+    //if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
+
+    //if (xd->tree_type != CHROMA_PART) write_cdef(cm, xd, w, skip);
+
+    //if (cm->seq_params.enable_ccso && xd->tree_type != CHROMA_PART)
+    //    write_ccso(cm, xd, w);
+
+    //if (xd->tree_type != CHROMA_PART) write_delta_q_params(cpi, skip, w);
+    //assert(IMPLIES(xd->lossless[mbmi->segment_id],
+    //    !cpi->common.delta_q_info.delta_q_present_flag));
+    //const int seg_qindex =
+    //    av2_get_qindex(&cm->seg, mbmi->segment_id,
+    //        cpi->common.delta_q_info.delta_q_present_flag
+    //        ? xd->current_base_qindex
+    //        : cpi->common.quant_params.base_qindex,
+    //        cm->seq_params.bit_depth);
+    //get_qindex_with_offsets(cm, seg_qindex,
+    //    ((MB_MODE_INFO*)mbmi)->final_qindex_dc,
+    //    ((MB_MODE_INFO*)mbmi)->final_qindex_ac);
+//#ifndef NDEBUG
+//    const CommonQuantParams* const quant_params = &cm->quant_params;
+//    for (int k = 0; k < av2_num_planes(cm); k++) {
+//        assert(IMPLIES(
+//            xd->lossless[mbmi->segment_id],
+//            mbmi->final_qindex_dc[k] == 0 && mbmi->final_qindex_ac[k] == 0));
+//        assert(
+//            IMPLIES(!cpi->common.delta_q_info.delta_q_present_flag && !seg->enabled,
+//                mbmi->final_qindex_dc[k] == cm->quant_params.base_qindex &&
+//                mbmi->final_qindex_ac[k] == cm->quant_params.base_qindex));
+//
+//        if (cpi->common.delta_q_info.delta_q_present_flag) {
+//            const int dc_delta_q = k == 0 ? quant_params->y_dc_delta_q
+//                : (k == 1 ? quant_params->u_dc_delta_q
+//                    : quant_params->v_dc_delta_q);
+//            const int ac_delta_q = k == 0 ? 0
+//                : (k == 1 ? quant_params->u_ac_delta_q
+//                    : quant_params->v_ac_delta_q);
+//            assert(mbmi->final_qindex_dc[k] ==
+//                av2_q_clamped(seg_qindex, dc_delta_q,
+//                    k == 0 ? cm->seq_params.base_y_dc_delta_q
+//                    : cm->seq_params.base_uv_dc_delta_q,
+//                    cm->seq_params.bit_depth));
+//
+//            assert(mbmi->final_qindex_ac[k] ==
+//                av2_q_clamped(seg_qindex, ac_delta_q,
+//                    k == 0 ? 0 : cm->seq_params.base_uv_ac_delta_q,
+//                    cm->seq_params.bit_depth));
+//        }
+//    }
+//#endif  // NDEBUG
+//
+//    if (av2_allow_intrabc(cm, xd, mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
+//        xd->tree_type != CHROMA_PART) {
+//        write_intrabc_info(cm->features.max_bvp_drl_bits, cm, xd, mbmi_ext_frame,
+//            w);
+//        if (is_intrabc_block(mbmi, xd->tree_type)) return;
+//    }
+
+    write_intra_prediction_modes(cm, xd, 1, w);
+}
+
+static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCKD* const xd, avm_writer* w) {
+    //AV2_COMMON* const cm = &cpi->common;
+    //MACROBLOCKD* const xd = &cpi->td.mb.e_mbd;
+    //MB_MODE_INFO* m = xd->mi[0];
+
+    if (frame_is_intra_only(cm)) {
+        write_mb_modes_kf(cm, xd, /*cpi->td.mb.mbmi_ext_frame,*/ w);
+    }
+//    else {
+//        // has_subpel_mv_component needs the ref frame buffers set up to look
+//        // up if they are scaled. has_subpel_mv_component is in turn needed by
+//        // write_switchable_interp_filter, which is called by pack_inter_mode_mvs.
+//        set_ref_ptrs(cm, xd, m->ref_frame[0], m->ref_frame[1]);
+//
+//#if ENC_MISMATCH_DEBUG
+//        enc_dump_logs(cm, &cpi->mbmi_ext_info, xd->mi_row, xd->mi_col);
+//#endif  // ENC_MISMATCH_DEBUG
+//
+//        pack_inter_mode_mvs(cpi, w);
+//    }
+}
+
+static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMMON* cm, MACROBLOCKD* xd, const TileInfo* const tile,
+    avm_writer* w, /*const TokenExtra** tok,
+    const TokenExtra* const tok_end,*/
+    int mi_row, int mi_col) {
+    //const AV2_COMMON* cm = &cpi->common;
+    const CommonModeInfoParams* const mi_params = &cm->mi_params;
+    //MACROBLOCKD* xd = &cpi->td.mb.e_mbd;
+    //const int grid_idx = mi_row * mi_params->mi_stride + mi_col;
+    //xd->mi = mi_params->mi_grid_base + grid_idx;
+    //cpi->td.mb.mbmi_ext_frame =
+    //    cpi->mbmi_ext_info.frame_base +
+    //    get_mi_ext_idx(mi_row, mi_col, cm->mi_params.mi_alloc_bsize,
+    //        cpi->mbmi_ext_info.stride);
+    //xd->tx_type_map = mi_params->tx_type_map + grid_idx;
+    //xd->tx_type_map_stride = mi_params->mi_stride;
+    //xd->cctx_type_map = mi_params->cctx_type_map + grid_idx;
+    //xd->cctx_type_map_stride = mi_params->mi_stride;
+
+    MB_MODE_INFO* mbmi = xd->mi[0];
+    const BLOCK_SIZE bsize = BLOCK_64X64;// mbmi->sb_type[xd->tree_type == CHROMA_PART];
+    assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
+        mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
+    assert(bsize <= cm->sb_size ||
+        (bsize > BLOCK_LARGEST && bsize < BLOCK_SIZES_ALL));
+
+    const int bh = mi_size_high[bsize];
+    const int bw = mi_size_wide[bsize];
+    //set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
+    //    mi_params->mi_cols, &mbmi->chroma_ref_info);
+
+    // For skip blocks, reset the corresponding area in cctx_type_map to
+    // CCTX_NONE, which will be used as contexts for later blocks. No need to use
+    // av2_get_adjusted_tx_size because uv_txsize is intended to cover the entire
+    // prediction block area
+    //if (is_cctx_enabled(cm, xd) &&
+    //    mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
+    //    xd->tree_type != LUMA_PART && xd->is_chroma_ref) {
+    //    struct macroblockd_plane* const pd = &xd->plane[AVM_PLANE_U];
+    //    const BLOCK_SIZE uv_bsize = get_mb_plane_block_size(
+    //        xd, mbmi, AVM_PLANE_U, pd->subsampling_x, pd->subsampling_y);
+    //    const TX_SIZE uv_txsize = max_txsize_rect_lookup[uv_bsize];
+    //    int row_offset, col_offset;
+    //    get_chroma_mi_offsets(xd, &row_offset, &col_offset);
+    //    update_cctx_array(xd, 0, 0, row_offset, col_offset, uv_txsize, CCTX_NONE);
+    //}
+
+    // move write ccso to here in order to make get_ccso_context match
+    // enc need to update part ctx on inactive and ext
+    // but only inactive need to return.
+    //if (!bru_is_sb_active(cm, mi_col, mi_row) ||
+    //    cm->bridge_frame_info.is_bridge_frame) {
+    //    if (!is_inter_block(mbmi, xd->tree_type)) {
+    //        avm_internal_error(&cpi->common.error, AVM_CODEC_ERROR,
+    //            "BRU: intra prediction on inactive/support SB");
+    //    }
+    //    if (!cm->bru.frame_inactive_flag &&
+    //        !cm->bridge_frame_info.is_bridge_frame) {
+    //        if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
+    //        if (cm->seq_params.enable_ccso && xd->tree_type != CHROMA_PART) {
+    //            write_ccso(cm, xd, w);
+    //        }
+    //    }
+    //    return;
+    //}
+    //else
+        write_mbmi_b(cm, xd, w);
+
+    //const int plane_start = get_partition_plane_start(xd->tree_type);
+    //const int plane_end =
+    //    get_partition_plane_end(xd->tree_type, AVMMIN(2, av2_num_planes(cm)));
+    //for (int plane = plane_start; plane < plane_end; ++plane) {
+    //    const uint8_t palette_size_plane =
+    //        mbmi->palette_mode_info.palette_size[plane];
+    //    assert(!mbmi->skip_mode || !palette_size_plane);
+    //    if (palette_size_plane > 0) {
+    //        assert(mbmi->use_intrabc[plane] == 0);
+    //        assert(av2_allow_palette(plane, cm->features.allow_screen_content_tools,
+    //            mbmi->sb_type[plane]));
+    //        assert(!plane || xd->is_chroma_ref);
+    //        int rows, cols;
+    //        av2_get_block_dimensions(mbmi->sb_type[plane], plane, xd, NULL, NULL,
+    //            &rows, &cols);
+    //        assert(*tok < tok_end);
+
+    //        const struct macroblockd_plane* const pd = &xd->plane[plane];
+    //        assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_x == 0));
+    //        assert(IMPLIES(plane == PLANE_TYPE_Y, pd->subsampling_y == 0));
+    //        const int block_height = block_size_high[bsize];
+    //        const int block_width = block_size_wide[bsize];
+    //        const int plane_block_width = block_width >> pd->subsampling_x;
+    //        const int plane_block_height = block_height >> pd->subsampling_y;
+    //        const bool direction_allowed =
+    //            plane_block_width < 64 && plane_block_height < 64;
+    //        pack_map_tokens(xd, w, tok, palette_size_plane, cols, rows, plane,
+    //            direction_allowed);
+    //    }
+    //}
+
+    //xd->reduced_tx_part_set = cm->seq_params.reduced_tx_part_set;
+    //const int is_inter_tx = is_inter_block(mbmi, xd->tree_type);
+    //const int skip_txfm = mbmi->skip_txfm[xd->tree_type == CHROMA_PART];
+    //const int segment_id = mbmi->segment_id;
+    //if (xd->tree_type != CHROMA_PART) {
+    //    if (cm->features.tx_mode == TX_MODE_SELECT && block_signals_txsize(bsize) &&
+    //        !(is_inter_tx && skip_txfm) && !xd->lossless[segment_id]) {
+    //        const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
+    //        if (is_inter_tx) {  // This implies skip flag is 0.
+    //            const int txbh = tx_size_high_unit[max_tx_size];
+    //            const int txbw = tx_size_wide_unit[max_tx_size];
+    //            const int width = mi_size_wide[bsize];
+    //            const int height = mi_size_high[bsize];
+    //            for (int idy = 0; idy < height; idy += txbh) {
+    //                for (int idx = 0; idx < width; idx += txbw) {
+    //                    write_tx_partition(xd, mbmi, max_tx_size, idy, idx, w);
+    //                }
+    //            }
+    //        }
+    //        else {
+    //            write_tx_partition(xd, mbmi, max_tx_size, 0, 0, w);
+    //        }
+    //    }
+    //    if (xd->lossless[segment_id]) {
+    //        const int is_fsc = xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART];
+    //        if (bsize > BLOCK_4X4 && (is_inter_tx || (!is_inter_tx && is_fsc)) &&
+    //            !skip_txfm) {
+    //            const int bsize_group = size_group_lookup[bsize];
+    //            avm_write_symbol(
+    //                w, mbmi->tx_size != TX_4X4,
+    //                xd->tile_ctx->lossless_tx_size_cdf[bsize_group][is_inter_tx], 2);
+    //        }
+    //    }
+    //}
+
+    //if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]) {
+    //    write_tokens_b(cpi, w, tok, tok_end);
+    //}
+    //else if (!cm->features.coded_lossless) {
+    //    // Assert only when LR is enabled.
+    //    assert(1 == av2_get_txk_skip(cm, xd->mi_row, xd->mi_col, xd->tree_type,
+    //        &xd->mi[0]->chroma_ref_info, 0, 0, 0));
+    //}
+
+    //av2_mark_block_as_coded(xd, bsize, cm->sb_size);
+
+
     svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
-    pcs->ppcs->tot_qindex += blk_ptr->qindex * bwidth * bheight;
-    pcs->ppcs->valid_qindex_area += bwidth * bheight;
+    pcs->ppcs->tot_qindex += blk_ptr->qindex * bw * bh;
+    pcs->ppcs->valid_qindex_area += bw * bh;
     svt_release_mutex(pcs->entropy_coding_pic_mutex);
     // Update the neighbors
-    ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, bsize);
+    //int blk_org_x = mi_col << 2;
+    //int blk_org_y = mi_row << 2;
+    //ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, bsize);
 
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, bsize)) {
         // free ENCDEC palette info buffer
@@ -975,8 +1421,6 @@ static EbErrorType write_modes_b(PictureControlSet* pcs, EntropyCodingContext* e
         blk_ptr->palette_info->color_idx_map = NULL;
         EB_FREE(blk_ptr->palette_info);
     }
-
-    return return_error;
 }
 
 static AVM_INLINE PARTITION_TYPE write_partition(
@@ -1102,127 +1546,314 @@ static AVM_INLINE PARTITION_TYPE write_partition(
 /**********************************************
  * Write sb
  **********************************************/
-void svt_aom_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, PictureControlSet* pcs, uint16_t tile_idx,
-                            EntropyCoder* ec, EbPictureBufferDesc* coeff_ptr, PARTITION_TREE* ptree, int mi_row,
-                            int mi_col) {
-    if (mi_row >= pcs->ppcs->av1_cm->mi_rows || mi_col >= pcs->ppcs->av1_cm->mi_cols) {
-        return;
-    }
+void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd,
+    /*EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr,*/ PictureControlSet* pcs, uint16_t tile_idx,
+                            EntropyCoder* ec, /*EbPictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row,
+                            int mi_col, BLOCK_SIZE bsize) {
+
     // Temporarily unused - commented out to avoid build warnings
     //FRAME_CONTEXT*     frame_context        = ec->fc;
-    //avm_writer*        ec_writer            = &ec->ec_writer;
+    avm_writer*        ec_writer            = &ec->ec_writer;
     //NeighborArrayUnit* partition_context_na = pcs->partition_context_na[tile_idx];
 
-    const BlockSize bsize = ptree->bsize;
-    assert(bsize < SV1_BLOCK_SIZES_ALL);
-    const int           hbs          = SV1_mi_size_wide[bsize] >> 1;
-    const int           quarter_step = SV1_mi_size_wide[bsize] >> 2;
-    const PartitionType partition    = ptree->partition1;
-    Av1Common*          cm           = pcs->ppcs->av1_cm;
+    //AV2_COMMON* cm = &cpi->common;
+    const CommonModeInfoParams* const mi_params = &cm->mi_params;
+    //MACROBLOCKD* const xd = &cpi->td.mb.e_mbd;
+    assert(bsize < BLOCK_SIZES_ALL);
+    const int hbs_w = mi_size_wide[bsize] / 2;
+    const int hbs_h = mi_size_high[bsize] / 2;
+    const int ebs_w = mi_size_wide[bsize] / 8;
+    const int ebs_h = mi_size_high[bsize] / 8;
+    assert(ptree);
 
-    MACROBLOCKD xdc;
-    MACROBLOCKD* xd = &xdc;
-    xd->tree_type = SHARED_PART;
-    xd->tile_ctx = ec->fc;
-    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
-    av2cm->current_frame.frame_type = KEY_FRAME;
-    av2cm->bridge_frame_info.is_bridge_frame = 0;
-    av2cm->bru.enabled = 0;
-    av2cm->mi_params.mi_rows = cm->mi_rows;
-    av2cm->mi_params.mi_cols = cm->mi_cols;
-    av2cm->seq_params.subsampling_x = 1;
-    av2cm->seq_params.subsampling_y = 1;
-    if (!frame_is_intra_only(av2cm)) {
-        ptree->region_type = MIXED_INTER_INTRA_REGION;
+    if (mi_row >= mi_params->mi_rows || mi_col >= mi_params->mi_cols) {
+        //av2_mark_block_as_pseudo_coded(xd, mi_row, mi_col, bsize, cm->sb_size);
+        return;
     }
-    else {
-        ptree->region_type = INTRA_REGION;
+    PARTITION_TYPE partition = ptree->partition;
+    BLOCK_SIZE subsize = get_partition_subsize(bsize, partition);
+    // special treatment for bru boundary inactive SBs
+    //  there are possible that the bsize is chagned
+    if (!bru_is_sb_active(cm, mi_col, mi_row)) {
+        const int grid_idx = mi_row * mi_params->mi_stride + mi_col;
+        xd->mi = mi_params->mi_grid_base + grid_idx;
+        xd->mi[0]->sb_type[0] = bsize;
+        xd->mi[0]->sb_type[1] = bsize;
     }
-    ptree->chroma_ref_info.is_chroma_ref = true;
+    if (subsize == BLOCK_INVALID) return;
 
-    xd->above_partition_context[/*plane*/0] = pcs->partition_context_na[tile_idx]->top_array;
-    uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx], mi_row << 2);
-    svt_memcpy(&xd->left_partition_context[/*plane*/0][0],
-        pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx,
-        sizeof(PARTITION_CONTEXT) * (64 >> MI_SIZE_LOG2));
+//    // only signal for the first PARTITION_NONE and not implied partition
+//    if (cm->bru.enabled) {
+//#ifndef NDEBUG
+//        BruActiveMode sb_active_mode = xd->sbi->sb_active_mode;
+//        assert(sb_active_mode == enc_get_cur_sb_active_mode(cm, mi_col, mi_row));
+//#endif
+//        if (bsize == cm->seq_params.sb_size) {
+//            write_bru_mode(cm, tile, mi_col, mi_row, xd->tile_ctx, w);
+//        }
+//    }
+//
+//    const int intra_sdp_enabled = is_sdp_enabled_in_keyframe(cm);
+//    const int total_loop_num =
+//        (intra_sdp_enabled && bsize == BLOCK_64X64) ? 2 : 1;
+//    if (total_loop_num == 2 && xd->tree_type == SHARED_PART) {
+//        xd->tree_type = LUMA_PART;
+//        write_modes_sb(cpi, tile, w, tok, tok_end, tok_chroma, tok_chroma_end,
+//            ptree, ptree_luma, mi_row, mi_col, bsize);
+//        xd->tree_type = CHROMA_PART;
+//        assert(ptree_luma);
+//
+//        write_modes_sb(cpi, tile, w, tok, tok_end, tok_chroma, tok_chroma_end,
+//            ptree_luma, ptree, mi_row, mi_col, bsize);
+//        xd->tree_type = SHARED_PART;
+//        return;
+//    }
 
-    const PARTITION_TYPE p = write_partition(av2cm, xd, mi_row, mi_col, /*partition*/PARTITION_NONE,
+    //const int plane_start = get_partition_plane_start(xd->tree_type);
+    //const int plane_end =
+    //    get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+    //for (int plane = plane_start; plane < plane_end; ++plane) {
+    //    int rcol0, rcol1, rrow0, rrow1;
+    //    if (cm->rst_info[plane].frame_restoration_type != RESTORE_NONE &&
+    //        !cm->bru.frame_inactive_flag &&
+    //        !cm->bridge_frame_info.is_bridge_frame &&
+    //        av2_loop_restoration_corners_in_sb(cm, plane, mi_row, mi_col, bsize,
+    //            &rcol0, &rcol1, &rrow0, &rrow1)) {
+    //        const int rstride = cm->rst_info[plane].horz_units_per_frame;
+    //        for (int rrow = rrow0; rrow < rrow1; ++rrow) {
+    //            for (int rcol = rcol0; rcol < rcol1; ++rcol) {
+    //                const int runit_idx = rcol + rrow * rstride;
+    //                const RestorationUnitInfo* rui =
+    //                    &cm->rst_info[plane].unit_info[runit_idx];
+    //                loop_restoration_write_sb_coeffs(cm, xd, rui, w, plane,
+    //                    cpi->td.counts);
+    //            }
+    //        }
+    //    }
+    //}
+
+    const PARTITION_TYPE p = write_partition(cm, xd, mi_row, mi_col, /*partition*/PARTITION_NONE,
         bsize, ptree, /*ptree_luma*/NULL/*no SDP*/, &ec->ec_writer);
 
-    assert(IMPLIES(bsize == SV1_BLOCK_4X4, partition == SV1_PARTITION_NONE));
-    assert(IMPLIES(partition != SV1_PARTITION_SPLIT, (mi_row + hbs < cm->mi_rows) || (mi_col + hbs < cm->mi_cols)));
+    //if (partition == PARTITION_NONE)
+    //    xd->is_cfl_allowed_in_sdp =
+    //    ptree->is_cfl_allowed_for_this_chroma_partition |
+    //    is_cfl_allowed_for_sdp(cm, xd, ptree_luma, partition, bsize);
+    //const int is_sb_root = bsize == cm->sb_size;
+    //PARTITION_TREE* parent = ptree->parent;
+    //if (!is_sb_root && !frame_is_intra_only(cm) && parent && partition &&
+    //    parent->region_type != INTRA_REGION && ptree->extended_sdp_allowed_flag &&
+    //    is_extended_sdp_allowed(cm->seq_params.enable_extended_sdp, parent->bsize,
+    //        parent->partition) &&
+    //    is_bsize_allowed_for_extended_sdp(bsize, ptree->partition)) {
+    //    const int ctx = get_intra_region_context(bsize);
+    //    assert(xd->tree_type != CHROMA_PART);
+    //    avm_write_symbol(w, ptree->region_type, xd->tile_ctx->region_type_cdf[ctx],
+    //        REGION_TYPES);
+    //    if (ptree->region_type == INTRA_REGION) {
+    //        xd->tree_type = LUMA_PART;
+    //    }
+    //}
+    //// on BRU, the border SB are set to paritition non
+    //// but for decoding correclly, use the implied logic
+    //// change the partition accordingly
+    //if (!bru_is_sb_active(cm, mi_col, mi_row)) {
+    //    if (ptree->partition != p) {
+    //        // if partition tree changes, rebuild recursive tree
+    //        ptree->partition = p;
+    //        partition = p;
+    //        subsize = get_partition_subsize(bsize, partition);
+    //        switch (p) {
+    //        case PARTITION_HORZ_4A:
+    //        case PARTITION_HORZ_4B:
+    //        case PARTITION_VERT_4A:
+    //        case PARTITION_VERT_4B:
+    //        case PARTITION_SPLIT:
+    //            ptree->sub_tree[0] = av2_alloc_ptree_node(ptree, 0);
+    //            ptree->sub_tree[0]->partition = PARTITION_NONE;
+    //            ptree->sub_tree[1] = av2_alloc_ptree_node(ptree, 1);
+    //            ptree->sub_tree[1]->partition = PARTITION_NONE;
+    //            ptree->sub_tree[2] = av2_alloc_ptree_node(ptree, 2);
+    //            ptree->sub_tree[2]->partition = PARTITION_NONE;
+    //            ptree->sub_tree[3] = av2_alloc_ptree_node(ptree, 3);
+    //            ptree->sub_tree[3]->partition = PARTITION_NONE;
+    //            break;
+    //        case PARTITION_HORZ:
+    //        case PARTITION_VERT:
+    //            ptree->sub_tree[0] = av2_alloc_ptree_node(ptree, 0);
+    //            ptree->sub_tree[0]->partition = PARTITION_NONE;
+    //            ptree->sub_tree[1] = av2_alloc_ptree_node(ptree, 1);
+    //            ptree->sub_tree[1]->partition = PARTITION_NONE;
+    //            break;
+    //        case PARTITION_HORZ_3:
+    //        case PARTITION_VERT_3:
+    //            ptree->sub_tree[0] = av2_alloc_ptree_node(ptree, 0);
+    //            ptree->sub_tree[0]->partition = PARTITION_NONE;
+    //            ptree->sub_tree[1] = av2_alloc_ptree_node(ptree, 1);
+    //            ptree->sub_tree[1]->partition = PARTITION_NONE;
+    //            ptree->sub_tree[2] = av2_alloc_ptree_node(ptree, 2);
+    //            ptree->sub_tree[2]->partition = PARTITION_NONE;
+    //            ptree->sub_tree[3] = av2_alloc_ptree_node(ptree, 3);
+    //            ptree->sub_tree[3]->partition = PARTITION_NONE;
+    //            break;
+    //        default: break;
+    //        }
+    //    }
+    //}
+
     switch (partition) {
-    case SV1_PARTITION_NONE:
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
+    case PARTITION_NONE:
+        write_modes_b(
+            pcs, ptree->blk_data[0], cm, xd, &xd->tile, ec_writer,
+            //(intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma
+            //: tok,
+            //(intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma_end
+            //: tok_end,
+            mi_row, mi_col);
         break;
-    case SV1_PARTITION_HORZ:
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
-        if (mi_row + hbs < cm->mi_rows) {
-            write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
-        }
+    case PARTITION_HORZ:
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[0],
+            /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row, mi_col,
+            subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[1],
+            /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row + hbs_h,
+            mi_col, subsize);
         break;
-    case SV1_PARTITION_VERT:
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
-        if (mi_col + hbs < cm->mi_cols) {
-            write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
-        }
+    case PARTITION_VERT:
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[0],
+            /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row, mi_col,
+            subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[1],
+            /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+            mi_col + hbs_w, subsize);
         break;
-    case SV1_PARTITION_SPLIT:
-        for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
-            const int x_idx = (i & 1) * hbs;
-            const int y_idx = (i >> 1) * hbs;
-            if (mi_row + y_idx >= cm->mi_rows || mi_col + x_idx >= cm->mi_cols) {
-                continue;
-            }
-            svt_aom_write_modes_sb(
-                ec_ctx, sb_ptr, pcs, tile_idx, ec, coeff_ptr, ptree->sub_tree[i], mi_row + y_idx, mi_col + x_idx);
-        }
+    case PARTITION_HORZ_4A: {
+        const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_HORZ);
+        const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
+        assert(subsize == subsize_lookup[PARTITION_HORZ][bsize_med]);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[0],
+            /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row, mi_col,
+            subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[1],
+            /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row + ebs_h,
+            mi_col, bsize_med);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[2],
+            //get_partition_subtree_const(ptree_luma, 2),
+            mi_row + 3 * ebs_h, mi_col, bsize_big);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[3],
+            //get_partition_subtree_const(ptree_luma, 3),
+            mi_row + 7 * ebs_h, mi_col, subsize);
         break;
-    case SV1_PARTITION_HORZ_A:
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
-        break;
-    case SV1_PARTITION_HORZ_B:
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row + hbs, mi_col + hbs);
-        break;
-    case SV1_PARTITION_VERT_A:
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row + hbs, mi_col);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
-        break;
-    case SV1_PARTITION_VERT_B:
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[0], tile_idx, coeff_ptr, mi_row, mi_col);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[1], tile_idx, coeff_ptr, mi_row, mi_col + hbs);
-        write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[2], tile_idx, coeff_ptr, mi_row + hbs, mi_col + hbs);
-        break;
-    case SV1_PARTITION_HORZ_4:
-        for (int i = 0; i < SUB_PARTITIONS_PART4; ++i) {
-            int this_mi_row = mi_row + i * quarter_step;
-            if (i > 0 && this_mi_row >= cm->mi_rows) {
-                // Only the last block is able to be outside the picture boundary. If one of the first
-                // 3 blocks is outside the boundary, H4 is not a valid partition (see AV1 spec 5.11.4)
-                assert(i == 3);
-                break;
-            }
-            write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[i], tile_idx, coeff_ptr, this_mi_row, mi_col);
-        }
-        break;
-    case SV1_PARTITION_VERT_4:
-        for (int i = 0; i < SUB_PARTITIONS_PART4; ++i) {
-            int this_mi_col = mi_col + i * quarter_step;
-            if (i > 0 && this_mi_col >= cm->mi_cols) {
-                // Only the last block is able to be outside the picture boundary. If one of the first
-                // 3 blocks is outside the boundary, H4 is not a valid partition (see AV1 spec 5.11.4)
-                assert(i == 3);
-                break;
-            }
-            write_modes_b(pcs, ec_ctx, ec, sb_ptr, ptree->blk_data[i], tile_idx, coeff_ptr, mi_row, this_mi_col);
-        }
-        break;
-    default:
-        assert(0);
     }
+    case PARTITION_HORZ_4B: {
+        const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_HORZ);
+        const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
+        assert(subsize == subsize_lookup[PARTITION_HORZ][bsize_med]);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[0],
+            /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row, mi_col,
+            subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[1],
+            /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row + ebs_h,
+            mi_col, bsize_big);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[2],
+            //get_partition_subtree_const(ptree_luma, 2),
+            mi_row + 5 * ebs_h, mi_col, bsize_med);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[3],
+            //get_partition_subtree_const(ptree_luma, 3),
+            mi_row + 7 * ebs_h, mi_col, subsize);
+        break;
+    }
+    case PARTITION_VERT_4A: {
+        const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_VERT);
+        const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
+        assert(subsize == subsize_lookup[PARTITION_VERT][bsize_med]);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[0],
+            /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row, mi_col,
+            subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[1],
+            /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+            mi_col + ebs_w, bsize_med);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[2],
+            /*get_partition_subtree_const(ptree_luma, 2),*/ mi_row,
+            mi_col + 3 * ebs_w, bsize_big);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[3],
+            /*get_partition_subtree_const(ptree_luma, 3),*/ mi_row,
+            mi_col + 7 * ebs_w, subsize);
+        break;
+    }
+    case PARTITION_VERT_4B: {
+        const BLOCK_SIZE bsize_big = get_partition_subsize(bsize, PARTITION_VERT);
+        const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
+        assert(subsize == subsize_lookup[PARTITION_VERT][bsize_med]);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[0],
+            /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row, mi_col,
+            subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[1],
+            /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+            mi_col + ebs_w, bsize_big);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[2],
+            /*get_partition_subtree_const(ptree_luma, 2),*/ mi_row,
+            mi_col + 5 * ebs_w, bsize_med);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[3],
+            /*get_partition_subtree_const(ptree_luma, 3),*/ mi_row,
+            mi_col + 7 * ebs_w, subsize);
+        break;
+    }
+    case PARTITION_HORZ_3:
+    case PARTITION_VERT_3:
+        for (int i = 0; i < 4; ++i) {
+            BLOCK_SIZE this_bsize = get_h_partition_subsize(bsize, i, partition);
+            const int offset_r = get_h_partition_offset_mi_row(bsize, i, partition);
+            const int offset_c = get_h_partition_offset_mi_col(bsize, i, partition);
+
+            assert(this_bsize != BLOCK_INVALID);
+            assert(offset_r >= 0 && offset_c >= 0);
+
+            const int this_mi_row = mi_row + offset_r;
+            const int this_mi_col = mi_col + offset_c;
+
+            svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[i],
+                /*get_partition_subtree_const(ptree_luma, i),*/ this_mi_row,
+                this_mi_col, this_bsize);
+        }
+        break;
+    case PARTITION_SPLIT:
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[0],
+            /*get_partition_subtree_const(ptree_luma, 0),*/ mi_row, mi_col,
+            subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[1],
+            /*get_partition_subtree_const(ptree_luma, 1),*/ mi_row,
+            mi_col + hbs_w, subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[2],
+            /*get_partition_subtree_const(ptree_luma, 2),*/ mi_row + hbs_h,
+            mi_col, subsize);
+        svt_avm_write_modes_sb(cm, xd, pcs, tile_idx, ec, ptree->sub_tree[3],
+            /*get_partition_subtree_const(ptree_luma, 3),*/ mi_row + hbs_h,
+            mi_col + hbs_w, subsize);
+        break;
+    default: assert(0); break;
+    }
+
+    //if (!is_sb_root && !frame_is_intra_only(cm) && !cm->seq_params.monochrome &&
+    //    parent && partition && parent->region_type != INTRA_REGION &&
+    //    ptree->region_type == INTRA_REGION) {
+    //    // run chroma part in luma region
+    //    xd->tree_type = CHROMA_PART;
+    //    write_modes_b(
+    //        cpi, tile, w,
+    //        (intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma : tok,
+    //        (intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma_end
+    //        : tok_end,
+    //        mi_row, mi_col);
+    //    // reset back to shared part
+    //    xd->tree_type = SHARED_PART;
+    //}
+
+    // update partition context
+    update_ext_partition_context(xd, mi_row, mi_col, subsize, bsize, partition);
+    //if (intra_sdp_enabled && xd->tree_type == SHARED_PART) {
+    //    xd->tree_type = CHROMA_PART;
+    //    update_ext_partition_context(xd, mi_row, mi_col, subsize, bsize, partition);
+    //    xd->tree_type = SHARED_PART;
+    //}
 }

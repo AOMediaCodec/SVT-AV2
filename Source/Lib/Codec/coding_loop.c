@@ -1760,8 +1760,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     if (pcs->cdf_ctrl.update_se) {
         // Update the partition Neighbor Array
         PartitionContext partition;
-        partition.above = partition_context_lookup[blk_geom->bsize].above;
-        partition.left  = partition_context_lookup[blk_geom->bsize].left;
+        partition.above = SV1_partition_context_lookup[blk_geom->bsize].above;
+        partition.left  = SV1_partition_context_lookup[blk_geom->bsize].left;
 
         svt_aom_neighbor_array_unit_mode_write(pcs->ep_partition_context_na[tile_idx],
                                                (uint8_t*)&partition,

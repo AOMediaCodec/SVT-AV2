@@ -2342,8 +2342,6 @@ static uint32_t write_tile_indices_in_tilegroup(const AV2_COMMON* const cm, stru
     return size;
 }
 
-
-
 /* =========================================================================
  * write_tilegroup_header
  * Ported from avm-a/av2/encoder/bitstream.c.

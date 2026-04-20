@@ -481,11 +481,11 @@ void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecision
     ctx->skip_coeff_ctx = ctx->rate_est_ctrls.update_skip_coeff_ctx ? av1_get_skip_context(xd) : 0;
 }
 
-static INLINE int block_signals_txsize(BlockSize bsize) {
+static INLINE int SV1_block_signals_txsize(BlockSize bsize) {
     return bsize > SV1_BLOCK_4X4;
 }
 
-static INLINE int get_vartx_max_txsize(/*const MbModeInfo *xd,*/ BlockSize bsize, int plane) {
+static INLINE int SV1_get_vartx_max_txsize(/*const MbModeInfo *xd,*/ BlockSize bsize, int plane) {
     /* if (xd->lossless[xd->mi[0]->segment_id]) return SV1_TX_4X4;*/
     const TxSize max_txsize = blocksize_to_txsize[bsize];
     if (plane == 0) {
@@ -621,10 +621,10 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
                               uint8_t skip, FRAME_CONTEXT* ec_ctx, uint8_t allow_update_cdf) {
     uint64_t bits        = 0;
     int      is_inter_tx = SV1_is_inter_block(&mbmi->block_mi);
-    if (tx_mode == TX_MODE_SELECT && block_signals_txsize(bsize) && !(is_inter_tx && skip) &&
+    if (tx_mode == TX_MODE_SELECT && SV1_block_signals_txsize(bsize) && !(is_inter_tx && skip) &&
         !svt_av2_is_lossless_segment(pcs, segment_id)) {
         if (is_inter_tx) { // This implies skip flag is 0.
-            const TxSize max_tx_size = get_vartx_max_txsize(/*xd,*/ bsize, 0);
+            const TxSize max_tx_size = SV1_get_vartx_max_txsize(/*xd,*/ bsize, 0);
             const int    txbh        = eb_tx_size_high_unit[max_tx_size];
             const int    txbw        = eb_tx_size_wide_unit[max_tx_size];
             const int    width       = SV1_block_size_wide[bsize] >> tx_size_wide_log2[0];

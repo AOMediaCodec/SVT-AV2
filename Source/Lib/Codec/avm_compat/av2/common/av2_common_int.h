@@ -4106,31 +4106,31 @@ enum {
   FOUR_WAY_CTX_MODE,
 } UENUM1BYTE(PART_CTX_MODE);
 
-// static INLINE void update_partition_context(MACROBLOCKD *xd, int mi_row,
-//                                             int mi_col, BLOCK_SIZE subsize,
-//                                             BLOCK_SIZE bsize) {
-//   const int plane = xd->tree_type == CHROMA_PART;
-//   PARTITION_CONTEXT *const above_ctx =
-//       xd->above_partition_context[plane] + mi_col;
-//   PARTITION_CONTEXT *const left_ctx =
-//       xd->left_partition_context[plane] + (mi_row & MAX_MIB_MASK);
-//   assert(bsize < BLOCK_SIZES_ALL);
+ static INLINE void update_partition_context(MACROBLOCKD *xd, int mi_row,
+                                             int mi_col, BLOCK_SIZE subsize,
+                                             BLOCK_SIZE bsize) {
+   const int plane = xd->tree_type == CHROMA_PART;
+   PARTITION_CONTEXT *const above_ctx =
+       xd->above_partition_context[plane] + mi_col;
+   PARTITION_CONTEXT *const left_ctx =
+       xd->left_partition_context[plane] + (mi_row & MAX_MIB_MASK);
+   assert(bsize < BLOCK_SIZES_ALL);
 
-//   const int bw = mi_size_wide[bsize];
-//   const int bh = mi_size_high[bsize];
-//   memset(above_ctx, partition_context_lookup[subsize].above, bw);
-//   memset(left_ctx, partition_context_lookup[subsize].left, bh);
-// }
+   const int bw = mi_size_wide[bsize];
+   const int bh = mi_size_high[bsize];
+   memset(above_ctx, partition_context_lookup[subsize].above, bw);
+   memset(left_ctx, partition_context_lookup[subsize].left, bh);
+ }
 
-// static INLINE void update_ext_partition_context(MACROBLOCKD *xd, int mi_row,
-//                                                 int mi_col, BLOCK_SIZE subsize,
-//                                                 BLOCK_SIZE bsize,
-//                                                 PARTITION_TYPE partition) {
-//   if (partition == PARTITION_NONE) {
-//     assert(bsize == subsize);
-//     update_partition_context(xd, mi_row, mi_col, subsize, bsize);
-//   }
-// }
+ static INLINE void update_ext_partition_context(MACROBLOCKD *xd, int mi_row,
+                                                 int mi_col, BLOCK_SIZE subsize,
+                                                 BLOCK_SIZE bsize,
+                                                 PARTITION_TYPE partition) {
+   if (partition == PARTITION_NONE) {
+     assert(bsize == subsize);
+     update_partition_context(xd, mi_row, mi_col, subsize, bsize);
+   }
+ }
 
 static INLINE int get_intra_region_context(BLOCK_SIZE bsize) {
   const int width = block_size_wide[bsize];

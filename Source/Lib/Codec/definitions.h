@@ -1099,7 +1099,7 @@ static const struct
 {
     PartitionContextType above;
     PartitionContextType left;
-} partition_context_lookup[SV1_BLOCK_SIZES_ALL] = {
+} SV1_partition_context_lookup[SV1_BLOCK_SIZES_ALL] = {
     { 31, 31 },  // 4X4   - {0b11111, 0b11111}
     { 31, 30 },  // 4X8   - {0b11111, 0b11110}
     { 30, 31 },  // 8X4   - {0b11110, 0b11111}
