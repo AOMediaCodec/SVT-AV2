@@ -31,240 +31,240 @@
 
 
 
-static int has_top_right(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-                         BLOCK_SIZE bsize, int mi_row, int mi_col,
-                         int top_available, int right_available, TX_SIZE txsz,
-                         int plane, int row_off, int col_off, int ss_x,
-                         int ss_y, int px_to_right_edge, int *px_top_right,
-                         int is_bsize_altered_for_chroma) {
-
-  if (!top_available || !right_available) return 0;
-#if 0
-  const int bw_unit = mi_size_wide[bsize];
-  const int plane_bw_unit = AVMMAX(bw_unit >> ss_x, 1);
-  const int top_right_count_unit = tx_size_wide_unit[txsz];
-  const int px_tr_common = AVMMIN(SV1_tx_size_wide[txsz], px_to_right_edge);
-
-  if (px_tr_common <= 0) return 0;
-
-  // Do not allow more than 64 top reference samples for intra prediction
-  if (plane != AVM_PLANE_Y && SV1_tx_size_wide[txsz] > 32) return 0;
-
-  *px_top_right = px_tr_common;
-
-  if (plane == AVM_PLANE_Y) {
-    int txb_idx = xd->mi[0]->txb_idx;
-    TX_PARTITION_TYPE partition = xd->mi[0]->tx_partition_type[0];
-    if (partition == TX_PARTITION_HORZ5 || partition == TX_PARTITION_VERT5) {
-      if (txb_idx >= 1) return 0;
-    }
-  }
-
-  if (row_off > 0) {  // Just need to check if enough pixels on the right.
-    const int plane_bw_unit_64 = mi_size_wide[BLOCK_64X64] >> ss_x;
-    if (block_size_wide[bsize] > block_size_wide[BLOCK_64X64]) {
-      // Special case: For 256 and 128 blocks, if the tx unit's top right center
-      // is aligned with 64x64 boundary and we are not at the right most column,
-      // then the tx unit may have pixels available at its top-right corner.
-      const int tr_col = col_off + top_right_count_unit;
-      const int plane_bh_unit_64 = mi_size_high[BLOCK_64X64] >> ss_y;
-      if (tr_col != plane_bw_unit && tr_col % plane_bw_unit_64 == 0 &&
-          row_off % plane_bh_unit_64 == 0) {
-        const int plane_bw_unit_128 = mi_size_wide[BLOCK_128X128] >> ss_x;
-        const int plane_bh_unit_128 = mi_size_high[BLOCK_128X128] >> ss_y;
-        // Since 64x64 TUs are decoded in 128x128 units, the top-right reference
-        // samples of the top-right transform block in the bottom-right 64x64
-        // transform block within a 128x128 block, i.e., ((row_off %
-        // plane_bh_unit_128) && !(tr_col % plane_bw_unit_128)), are unavailable
-        return ((row_off % plane_bh_unit_128) && !(tr_col % plane_bw_unit_128))
-                   ? 0
-                   : 1;
-      }
-      const int col_off_64 = col_off % plane_bw_unit_64;
-      return col_off_64 + top_right_count_unit < plane_bw_unit_64;
-    }
-    return col_off + top_right_count_unit < plane_bw_unit;
-  } else {
-    // All top-right pixels are in the block above, which is already available.
-    if (col_off + top_right_count_unit < plane_bw_unit) return 1;
-
-    // Handle the top-right intra tx block of the coding block
-    const int sb_mi_size = mi_size_wide[cm->sb_size];
-    const int mi_row_aligned =
-        is_bsize_altered_for_chroma
-            ? xd->mi[0]->chroma_ref_info.mi_row_chroma_base
-            : mi_row;
-    const int mi_col_aligned =
-        is_bsize_altered_for_chroma
-            ? xd->mi[0]->chroma_ref_info.mi_col_chroma_base
-            : mi_col;
-    const int tr_mask_row = (mi_row_aligned & (sb_mi_size - 1)) - 1;
-    const int tr_mask_col =
-        (mi_col_aligned & (sb_mi_size - 1)) + mi_size_wide[bsize];
-
-    if (tr_mask_row < 0) {
-      return 1;
-    } else if (tr_mask_col >= sb_mi_size) {
-      return 0;
-    } else {  // Handle the general case: the top_right mi is in the same SB
-      const int tr_offset = tr_mask_row * xd->is_mi_coded_stride + tr_mask_col;
-      // As long as the first mi is available, we determine tr is available
-      int has_tr =
-          (xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][tr_offset] == 1);
-
-      // Calculate px_top_right: how many top-right pixels are available. If it
-      // is less than SV1_tx_size_wide[txsz], px_top_right will be used to
-      // determine the location of the last available pixel, which will be used
-      // for padding.
-      if (has_tr) {
-        int mi_tr = 0;
-        for (int i = 0; i < top_right_count_unit << ss_x; ++i) {
-          if ((tr_mask_col + i) >= sb_mi_size ||
-              xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][tr_offset + i] !=
-                  1) {
-            break;
-          } else {
-            mi_tr++;
-          }
-        }
-
-        *px_top_right = AVMMIN((mi_tr << MI_SIZE_LOG2) >> ss_x, px_tr_common);
-      }
-
-      return has_tr;
-    }
-  }
-#endif    
-}
-
-static int has_bottom_left(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-                           BLOCK_SIZE bsize, int mi_row, int mi_col,
-                           int bottom_available, int left_available,
-                           TX_SIZE txsz, int plane, int row_off, int col_off,
-                           int ss_x, int ss_y, int px_to_bottom_edge,
-                           int *px_bottom_left,
-                           int is_bsize_altered_for_chroma) {
-  if (!bottom_available || !left_available) return 0;
-#if 0
-  const int px_bl_common = AVMMIN(SV1_tx_size_high[txsz], px_to_bottom_edge);
-
-  if (px_bl_common <= 0) return 0;
-
-  // Do not allow more than 64 left reference samples for intra prediction
-  if (plane != AVM_PLANE_Y && SV1_tx_size_high[txsz] > 32) return 0;
-
-  if (plane == AVM_PLANE_Y) {
-    int txb_idx = xd->mi[0]->txb_idx;
-    TX_PARTITION_TYPE partition = xd->mi[0]->tx_partition_type[0];
-    if (partition == TX_PARTITION_HORZ5 || partition == TX_PARTITION_VERT5) {
-      if (txb_idx >= 1) return 0;
-    }
-  }
-  *px_bottom_left = px_bl_common;
-
-  // Special case for 256x* and 128x* coding blocks. This is needed because
-  // 256x* and 128x* coding blocks are divided into 64x* blocks, and each 64x*
-  // block is coded in 128x* unit. For example, for a 256x256 coding block, the
-  // coding order of 64x64 residual blocks are following
-  // A B E F
-  // C D G H
-  // I J M N
-  // K L O P
-  if (block_size_wide[bsize] > block_size_wide[BLOCK_64X64] && col_off > 0) {
-    const int plane_bw_unit_64 = mi_size_wide[BLOCK_64X64] >> ss_x;
-    const int col_off_64 = col_off % plane_bw_unit_64;
-    if (col_off_64 == 0) {
-      // We are at the left edge of top-right or bottom-right 64x* block.
-      const int plane_bh_unit_64 = mi_size_high[BLOCK_64X64] >> ss_y;
-      const int row_off_64 = row_off % plane_bh_unit_64;
-      const int plane_bh_unit =
-          AVMMIN(mi_size_high[bsize] >> ss_y, plane_bh_unit_64);
-      // Check if all bottom-left pixels are in the left 64x* block (which is
-      // already coded).
-      const int plane_bw_unit_128 = mi_size_wide[BLOCK_128X128] >> ss_x;
-      const int col_off_128 = col_off % plane_bw_unit_128;
-      if (col_off_128 == 0) {
-        // Since 64x64 TUs are decoded in 128x128 units, the bottom-left
-        // reference samples of the top-left 64x64 transform block within a
-        // 128x128 block, i.e., (col_off_64 == 0 && row_off_128 +
-        // tx_size_high_unit[txsz] < plane_bh_unit_128), become available
-        const int plane_bh_unit_128 = mi_size_high[BLOCK_128X128] >> ss_y;
-        const int row_off_128 = row_off % plane_bh_unit_128;
-        return row_off_128 + tx_size_high_unit[txsz] < plane_bh_unit_128;
-      } else
-        return row_off_64 + tx_size_high_unit[txsz] < plane_bh_unit;
-    }
-  }
-
-  if (col_off > 0) {
-    // Bottom-left pixels are in the bottom-left block, which is not available.
-    return 0;
-  } else {
-    const int bh_unit = mi_size_high[bsize];
-    const int plane_bh_unit = AVMMAX(bh_unit >> ss_y, 1);
-    const int bottom_left_count_unit = tx_size_high_unit[txsz];
-
-    // All bottom-left pixels are in the left block, which is already available.
-    if (row_off + bottom_left_count_unit < plane_bh_unit) return 1;
-
-    // The general case: neither the leftmost column nor the bottom row. The
-    // bottom-left mi is in the same SB
-    const int sb_mi_size = mi_size_high[cm->sb_size];
-    const int mi_row_aligned =
-        is_bsize_altered_for_chroma
-            ? xd->mi[0]->chroma_ref_info.mi_row_chroma_base
-            : mi_row;
-    const int mi_col_aligned =
-        is_bsize_altered_for_chroma
-            ? xd->mi[0]->chroma_ref_info.mi_col_chroma_base
-            : mi_col;
-    const int bl_mask_row =
-        (mi_row_aligned & (sb_mi_size - 1)) + mi_size_high[bsize];
-    const int bl_mask_col = (mi_col_aligned & (sb_mi_size - 1)) - 1;
-
-    if (bl_mask_col < 0) {
-      const int plane_sb_height = block_size_high[cm->sb_size] >> ss_y;
-      const int plane_bottom_row =
-          (((mi_row_aligned & (sb_mi_size - 1)) << MI_SIZE_LOG2) +
-           block_size_high[bsize]) >>
-          ss_y;
-      *px_bottom_left =
-          AVMMIN(plane_sb_height - plane_bottom_row, px_bl_common);
-
-      return *px_bottom_left > 0;
-    } else if (bl_mask_row >= sb_mi_size) {
-      return 0;
-    } else {
-      const int bl_offset = bl_mask_row * xd->is_mi_coded_stride + bl_mask_col;
-      // As long as there is one bottom-left mi available, we determine bl is
-      // available
-      int has_bl =
-          (xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][bl_offset] == 1);
-
-      // Calculate px_bottom_left: how many bottom-left pixels are available. If
-      // it is less than SV1_tx_size_high[txsz], px_bottom_left will be used to
-      // determine the location of the last available pixel, which will be used
-      // for padding.
-      if (has_bl) {
-        int mi_bl = 0;
-        for (int i = 0; i < bottom_left_count_unit << ss_y; ++i) {
-          if ((bl_mask_row + i) >= sb_mi_size ||
-              xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)]
-                             [bl_offset + i * xd->is_mi_coded_stride] != 1) {
-            break;
-          } else {
-            mi_bl++;
-          }
-        }
-
-        *px_bottom_left = AVMMIN((mi_bl << MI_SIZE_LOG2) >> ss_y, px_bl_common);
-      }
-
-      return has_bl;
-    }
-  }
-#endif
-}
+//static int has_top_right(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+//                         BLOCK_SIZE bsize, int mi_row, int mi_col,
+//                         int top_available, int right_available, TX_SIZE txsz,
+//                         int plane, int row_off, int col_off, int ss_x,
+//                         int ss_y, int px_to_right_edge, int *px_top_right,
+//                         int is_bsize_altered_for_chroma) {
+//
+//  if (!top_available || !right_available) return 0;
+//#if 0
+//  const int bw_unit = mi_size_wide[bsize];
+//  const int plane_bw_unit = AVMMAX(bw_unit >> ss_x, 1);
+//  const int top_right_count_unit = tx_size_wide_unit[txsz];
+//  const int px_tr_common = AVMMIN(SV1_tx_size_wide[txsz], px_to_right_edge);
+//
+//  if (px_tr_common <= 0) return 0;
+//
+//  // Do not allow more than 64 top reference samples for intra prediction
+//  if (plane != AVM_PLANE_Y && SV1_tx_size_wide[txsz] > 32) return 0;
+//
+//  *px_top_right = px_tr_common;
+//
+//  if (plane == AVM_PLANE_Y) {
+//    int txb_idx = xd->mi[0]->txb_idx;
+//    TX_PARTITION_TYPE partition = xd->mi[0]->tx_partition_type[0];
+//    if (partition == TX_PARTITION_HORZ5 || partition == TX_PARTITION_VERT5) {
+//      if (txb_idx >= 1) return 0;
+//    }
+//  }
+//
+//  if (row_off > 0) {  // Just need to check if enough pixels on the right.
+//    const int plane_bw_unit_64 = mi_size_wide[BLOCK_64X64] >> ss_x;
+//    if (block_size_wide[bsize] > block_size_wide[BLOCK_64X64]) {
+//      // Special case: For 256 and 128 blocks, if the tx unit's top right center
+//      // is aligned with 64x64 boundary and we are not at the right most column,
+//      // then the tx unit may have pixels available at its top-right corner.
+//      const int tr_col = col_off + top_right_count_unit;
+//      const int plane_bh_unit_64 = mi_size_high[BLOCK_64X64] >> ss_y;
+//      if (tr_col != plane_bw_unit && tr_col % plane_bw_unit_64 == 0 &&
+//          row_off % plane_bh_unit_64 == 0) {
+//        const int plane_bw_unit_128 = mi_size_wide[BLOCK_128X128] >> ss_x;
+//        const int plane_bh_unit_128 = mi_size_high[BLOCK_128X128] >> ss_y;
+//        // Since 64x64 TUs are decoded in 128x128 units, the top-right reference
+//        // samples of the top-right transform block in the bottom-right 64x64
+//        // transform block within a 128x128 block, i.e., ((row_off %
+//        // plane_bh_unit_128) && !(tr_col % plane_bw_unit_128)), are unavailable
+//        return ((row_off % plane_bh_unit_128) && !(tr_col % plane_bw_unit_128))
+//                   ? 0
+//                   : 1;
+//      }
+//      const int col_off_64 = col_off % plane_bw_unit_64;
+//      return col_off_64 + top_right_count_unit < plane_bw_unit_64;
+//    }
+//    return col_off + top_right_count_unit < plane_bw_unit;
+//  } else {
+//    // All top-right pixels are in the block above, which is already available.
+//    if (col_off + top_right_count_unit < plane_bw_unit) return 1;
+//
+//    // Handle the top-right intra tx block of the coding block
+//    const int sb_mi_size = mi_size_wide[cm->sb_size];
+//    const int mi_row_aligned =
+//        is_bsize_altered_for_chroma
+//            ? xd->mi[0]->chroma_ref_info.mi_row_chroma_base
+//            : mi_row;
+//    const int mi_col_aligned =
+//        is_bsize_altered_for_chroma
+//            ? xd->mi[0]->chroma_ref_info.mi_col_chroma_base
+//            : mi_col;
+//    const int tr_mask_row = (mi_row_aligned & (sb_mi_size - 1)) - 1;
+//    const int tr_mask_col =
+//        (mi_col_aligned & (sb_mi_size - 1)) + mi_size_wide[bsize];
+//
+//    if (tr_mask_row < 0) {
+//      return 1;
+//    } else if (tr_mask_col >= sb_mi_size) {
+//      return 0;
+//    } else {  // Handle the general case: the top_right mi is in the same SB
+//      const int tr_offset = tr_mask_row * xd->is_mi_coded_stride + tr_mask_col;
+//      // As long as the first mi is available, we determine tr is available
+//      int has_tr =
+//          (xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][tr_offset] == 1);
+//
+//      // Calculate px_top_right: how many top-right pixels are available. If it
+//      // is less than SV1_tx_size_wide[txsz], px_top_right will be used to
+//      // determine the location of the last available pixel, which will be used
+//      // for padding.
+//      if (has_tr) {
+//        int mi_tr = 0;
+//        for (int i = 0; i < top_right_count_unit << ss_x; ++i) {
+//          if ((tr_mask_col + i) >= sb_mi_size ||
+//              xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][tr_offset + i] !=
+//                  1) {
+//            break;
+//          } else {
+//            mi_tr++;
+//          }
+//        }
+//
+//        *px_top_right = AVMMIN((mi_tr << MI_SIZE_LOG2) >> ss_x, px_tr_common);
+//      }
+//
+//      return has_tr;
+//    }
+//  }
+//#endif    
+//}
+//
+//static int has_bottom_left(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+//                           BLOCK_SIZE bsize, int mi_row, int mi_col,
+//                           int bottom_available, int left_available,
+//                           TX_SIZE txsz, int plane, int row_off, int col_off,
+//                           int ss_x, int ss_y, int px_to_bottom_edge,
+//                           int *px_bottom_left,
+//                           int is_bsize_altered_for_chroma) {
+//  if (!bottom_available || !left_available) return 0;
+//#if 0
+//  const int px_bl_common = AVMMIN(SV1_tx_size_high[txsz], px_to_bottom_edge);
+//
+//  if (px_bl_common <= 0) return 0;
+//
+//  // Do not allow more than 64 left reference samples for intra prediction
+//  if (plane != AVM_PLANE_Y && SV1_tx_size_high[txsz] > 32) return 0;
+//
+//  if (plane == AVM_PLANE_Y) {
+//    int txb_idx = xd->mi[0]->txb_idx;
+//    TX_PARTITION_TYPE partition = xd->mi[0]->tx_partition_type[0];
+//    if (partition == TX_PARTITION_HORZ5 || partition == TX_PARTITION_VERT5) {
+//      if (txb_idx >= 1) return 0;
+//    }
+//  }
+//  *px_bottom_left = px_bl_common;
+//
+//  // Special case for 256x* and 128x* coding blocks. This is needed because
+//  // 256x* and 128x* coding blocks are divided into 64x* blocks, and each 64x*
+//  // block is coded in 128x* unit. For example, for a 256x256 coding block, the
+//  // coding order of 64x64 residual blocks are following
+//  // A B E F
+//  // C D G H
+//  // I J M N
+//  // K L O P
+//  if (block_size_wide[bsize] > block_size_wide[BLOCK_64X64] && col_off > 0) {
+//    const int plane_bw_unit_64 = mi_size_wide[BLOCK_64X64] >> ss_x;
+//    const int col_off_64 = col_off % plane_bw_unit_64;
+//    if (col_off_64 == 0) {
+//      // We are at the left edge of top-right or bottom-right 64x* block.
+//      const int plane_bh_unit_64 = mi_size_high[BLOCK_64X64] >> ss_y;
+//      const int row_off_64 = row_off % plane_bh_unit_64;
+//      const int plane_bh_unit =
+//          AVMMIN(mi_size_high[bsize] >> ss_y, plane_bh_unit_64);
+//      // Check if all bottom-left pixels are in the left 64x* block (which is
+//      // already coded).
+//      const int plane_bw_unit_128 = mi_size_wide[BLOCK_128X128] >> ss_x;
+//      const int col_off_128 = col_off % plane_bw_unit_128;
+//      if (col_off_128 == 0) {
+//        // Since 64x64 TUs are decoded in 128x128 units, the bottom-left
+//        // reference samples of the top-left 64x64 transform block within a
+//        // 128x128 block, i.e., (col_off_64 == 0 && row_off_128 +
+//        // tx_size_high_unit[txsz] < plane_bh_unit_128), become available
+//        const int plane_bh_unit_128 = mi_size_high[BLOCK_128X128] >> ss_y;
+//        const int row_off_128 = row_off % plane_bh_unit_128;
+//        return row_off_128 + tx_size_high_unit[txsz] < plane_bh_unit_128;
+//      } else
+//        return row_off_64 + tx_size_high_unit[txsz] < plane_bh_unit;
+//    }
+//  }
+//
+//  if (col_off > 0) {
+//    // Bottom-left pixels are in the bottom-left block, which is not available.
+//    return 0;
+//  } else {
+//    const int bh_unit = mi_size_high[bsize];
+//    const int plane_bh_unit = AVMMAX(bh_unit >> ss_y, 1);
+//    const int bottom_left_count_unit = tx_size_high_unit[txsz];
+//
+//    // All bottom-left pixels are in the left block, which is already available.
+//    if (row_off + bottom_left_count_unit < plane_bh_unit) return 1;
+//
+//    // The general case: neither the leftmost column nor the bottom row. The
+//    // bottom-left mi is in the same SB
+//    const int sb_mi_size = mi_size_high[cm->sb_size];
+//    const int mi_row_aligned =
+//        is_bsize_altered_for_chroma
+//            ? xd->mi[0]->chroma_ref_info.mi_row_chroma_base
+//            : mi_row;
+//    const int mi_col_aligned =
+//        is_bsize_altered_for_chroma
+//            ? xd->mi[0]->chroma_ref_info.mi_col_chroma_base
+//            : mi_col;
+//    const int bl_mask_row =
+//        (mi_row_aligned & (sb_mi_size - 1)) + mi_size_high[bsize];
+//    const int bl_mask_col = (mi_col_aligned & (sb_mi_size - 1)) - 1;
+//
+//    if (bl_mask_col < 0) {
+//      const int plane_sb_height = block_size_high[cm->sb_size] >> ss_y;
+//      const int plane_bottom_row =
+//          (((mi_row_aligned & (sb_mi_size - 1)) << MI_SIZE_LOG2) +
+//           block_size_high[bsize]) >>
+//          ss_y;
+//      *px_bottom_left =
+//          AVMMIN(plane_sb_height - plane_bottom_row, px_bl_common);
+//
+//      return *px_bottom_left > 0;
+//    } else if (bl_mask_row >= sb_mi_size) {
+//      return 0;
+//    } else {
+//      const int bl_offset = bl_mask_row * xd->is_mi_coded_stride + bl_mask_col;
+//      // As long as there is one bottom-left mi available, we determine bl is
+//      // available
+//      int has_bl =
+//          (xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)][bl_offset] == 1);
+//
+//      // Calculate px_bottom_left: how many bottom-left pixels are available. If
+//      // it is less than SV1_tx_size_high[txsz], px_bottom_left will be used to
+//      // determine the location of the last available pixel, which will be used
+//      // for padding.
+//      if (has_bl) {
+//        int mi_bl = 0;
+//        for (int i = 0; i < bottom_left_count_unit << ss_y; ++i) {
+//          if ((bl_mask_row + i) >= sb_mi_size ||
+//              xd->is_mi_coded[av2_get_sdp_idx(xd->tree_type)]
+//                             [bl_offset + i * xd->is_mi_coded_stride] != 1) {
+//            break;
+//          } else {
+//            mi_bl++;
+//          }
+//        }
+//
+//        *px_bottom_left = AVMMIN((mi_bl << MI_SIZE_LOG2) >> ss_y, px_bl_common);
+//      }
+//
+//      return has_bl;
+//    }
+//  }
+//#endif
+//}
 
 
 
@@ -361,15 +361,19 @@ void av2_build_intra_predictors_high_default(
     //const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
     uint8_t mrl_index, uint16_t* top_neigh_array, uint16_t* left_neigh_array ) {
   (void)mrl_index;
-  MB_MODE_INFO *const mbmi = xd->mi[0];
+  UNUSED(ref);
+  UNUSED(angle_delta);
+  UNUSED(disable_edge_filter);
+  UNUSED(plane);
+  //MB_MODE_INFO *const mbmi = xd->mi[0];
   int i;
 
   DECLARE_ALIGNED(16, uint16_t, left_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
   DECLARE_ALIGNED(16, uint16_t, above_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
-  DECLARE_ALIGNED(16, uint16_t, second_pred_data[MAX_TX_SQUARE + 32]);
+  //DECLARE_ALIGNED(16, uint16_t, second_pred_data[MAX_TX_SQUARE + 32]);
   uint16_t *const above_row_1st = above_data_1st + 32;
   uint16_t *const left_col_1st = left_data_1st + 32;
-  uint16_t *const second_pred = second_pred_data + 16;
+  //uint16_t *const second_pred = second_pred_data + 16;
 
   const int txwpx = tx_size_wide[tx_size];
   const int txhpx = tx_size_high[tx_size];
@@ -625,113 +629,6 @@ void av2_build_intra_predictors_high_default(
   }
 }
 
-static void av2_build_intra_predictors_high_default_OLD( 
-    const MACROBLOCKD *xd, const uint16_t *ref, int ref_stride, uint16_t *dst,
-    int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,
-    TX_SIZE tx_size, int disable_edge_filter, int n_top_px, int n_topright_px,
-    int n_left_px, int n_bottomleft_px, int plane, int apply_ibp,
-    //const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
-    uint8_t mrl_index, uint16_t* top_neigh_array, uint16_t* left_neigh_array) 
-{
-
-    int i;
-
-    /* Aligned neighbour scratch buffers.
-     * +32 offset gives space for the above-left pixel at index [-1]. */
-    DECLARE_ALIGNED(16, uint16_t, left_data[NUM_INTRA_NEIGHBOUR_PIXELS]);
-    DECLARE_ALIGNED(16, uint16_t, above_data[NUM_INTRA_NEIGHBOUR_PIXELS]);
-    uint16_t *const above_row = above_data + 32;
-    uint16_t *const left_col  = left_data  + 32;
-
-    const int txwpx = tx_size_wide[tx_size];
-    const int txhpx = tx_size_high[tx_size];
-
-    /* Neighbour pointers in the reconstructed buffer. */
-#if 1
-    const uint16_t *const above_ref = top_neigh_array;  /* row above  */
-    const uint16_t *const left_ref  = left_neigh_array; /* left pixel */
-#else
-    const uint16_t *const above_ref = ref - ref_stride;  /* row above  */
-    const uint16_t *const left_ref  = ref - 1;           /* left pixel */
-#endif
-    /* Default fill values (used when neighbours are unavailable). */
-    const int base = 128 << (xd->bd - 8);
-
-    /* Initialise with defaults; real pixels overwrite below. */
-    avm_memset16(left_data,  base + 1, (size_t)NUM_INTRA_NEIGHBOUR_PIXELS);
-    avm_memset16(above_data, base - 1, (size_t)NUM_INTRA_NEIGHBOUR_PIXELS);
-
-    /* ------------------------------------------------------------------
-     * DC_PRED always needs left, above, and above-left neighbours.
-     * need_left = 1,  need_above = 1,  need_above_left = 1.
-     * multi_line_mrl = 0  Ã¢â€ â€™  no early-exit check needed.
-     * ------------------------------------------------------------------ */
-
-    /* --- NEED_LEFT --- */
-    {
-        /* How many left-column pixels we must provide (incl. possible
-         * bottom-left overhang if n_bottomleft_px >= 0). */
-        const int num_left = txhpx + (n_bottomleft_px >= 0 ? txwpx : 3);
-        i = 0;
-        if (n_left_px > 0) {
-            for (; i < n_left_px; i++)
-                left_col[i] = left_ref[i * ref_stride];
-            if (n_bottomleft_px > 0) {
-                assert(i == txhpx);
-                for (; i < txhpx + n_bottomleft_px; i++)
-                    left_col[i] = left_ref[i * ref_stride];
-            }
-            if (i < num_left)
-                avm_memset16(&left_col[i], left_col[i - 1],
-                             (size_t)(num_left - i));
-        } else if (n_top_px > 0) {
-            /* No left neighbour: use the first above pixel as fill. */
-            avm_memset16(left_col, above_ref[0], (size_t)num_left);
-        } else {
-            /* No neighbours at all: fall back to default. */
-            avm_memset16(left_col, (uint16_t)(base + 1), (size_t)num_left);
-        }
-    }
-
-    /* --- NEED_ABOVE --- */
-    {
-        const int num_top = txwpx + (n_topright_px >= 0 ? txhpx : 0);
-        if (n_top_px > 0) {
-            memcpy(above_row, above_ref,
-                   (size_t)n_top_px * sizeof(*above_ref));
-            i = n_top_px;
-            if (n_topright_px > 0) {
-                assert(n_top_px == txwpx);
-                memcpy(above_row + txwpx, above_ref + txwpx,
-                       (size_t)n_topright_px * sizeof(*above_ref));
-                i += n_topright_px;
-            }
-            if (i < num_top)
-                avm_memset16(&above_row[i], above_row[i - 1],
-                             (size_t)(num_top - i));
-        } else if (n_left_px > 0) {
-            avm_memset16(above_row, left_ref[0], (size_t)num_top);
-        } else {
-            avm_memset16(above_row, (uint16_t)(base - 1), (size_t)num_top);
-        }
-    }
-
-    /* --- NEED_ABOVE_LEFT --- */
-    if (n_top_px > 0 && n_left_px > 0) {
-        above_row[-1] = above_ref[-1];
-        left_col[-1]  = left_ref[-ref_stride];
-    } else if (n_top_px > 0) {
-        above_row[-1] = left_col[-1] = above_ref[0];
-    } else if (n_left_px > 0) {
-        above_row[-1] = left_col[-1] = left_ref[0];
-    } else {
-        above_row[-1] = left_col[-1] = (uint16_t)base;
-    }
-
-    dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](
-        dst, dst_stride, above_row, left_col, xd->bd);
-}
-
 #define ARITHMETIC_LEFT_SHIFT(x, shift) \
   (((x) >= 0) ? ((x) << (shift)) : (-((-(x)) << (shift))))
 
@@ -742,7 +639,7 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                              int ref_stride, uint16_t *dst, int dst_stride,
                              int col_off, int row_off, int plane, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
 
-
+    UNUSED(cm);
   const MB_MODE_INFO *const mbmi = xd->mi[0];
   const int txwpx = tx_size_wide[tx_size];
   const int txhpx = tx_size_high[tx_size];
@@ -765,8 +662,8 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   }
 
   const struct macroblockd_plane *const pd = &xd->plane[plane];
-  const int txw = tx_size_wide_unit[tx_size];
-  const int txh = tx_size_high_unit[tx_size];
+  //const int txw = tx_size_wide_unit[tx_size];
+  //const int txh = tx_size_high_unit[tx_size];
   const int ss_x = pd->subsampling_x;
   const int ss_y = pd->subsampling_y;
   int have_top = 0, have_left = 0;
@@ -780,7 +677,7 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                            : -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
 
   BLOCK_SIZE bsize = mbmi->sb_type[plane > 0];
-  const BLOCK_SIZE init_bsize = bsize;
+  //const BLOCK_SIZE init_bsize = bsize;
   // force 4x4 chroma component block size.
   if (ss_x || ss_y) {
     bsize = mbmi->chroma_ref_info.bsize_base;
@@ -798,19 +695,19 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   const int yd =
       ARITHMETIC_LEFT_SHIFT(xd->tile.mi_row_end - mi_row - mi_high, 2 - ss_y) +
       hpx - y - txhpx;
-  const int right_available =
-      mi_col + ((col_off + txw) << ss_x) < xd->tile.mi_col_end;
-  const int bottom_available =
-      (yd > 0) && (mi_row + ((row_off + txh) << ss_y) < xd->tile.mi_row_end);
+  //const int right_available =
+  //    mi_col + ((col_off + txw) << ss_x) < xd->tile.mi_col_end;
+  //const int bottom_available =
+  //    (yd > 0) && (mi_row + ((row_off + txh) << ss_y) < xd->tile.mi_row_end);
 
-  const bool is_ibp_allowed_blk_sz = tx_size != TX_4X4;
+  //const bool is_ibp_allowed_blk_sz = tx_size != TX_4X4;
   const int apply_ibp = 0;//cm->seq_params.enable_ibp && is_ibp_allowed_blk_sz;
   const int is_dr_mode = 0;//av2_is_directional_mode(mode);
-  const int use_intra_dip = 0;// mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
-  int need_top_right =
-      !use_intra_dip ? extend_modes[mode] & NEED_ABOVERIGHT : 1;
-  int need_bottom_left =
-      !use_intra_dip ? extend_modes[mode] & NEED_BOTTOMLEFT : 1;
+  //const int use_intra_dip = 0;// mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
+  //int need_top_right =
+  //    !use_intra_dip ? extend_modes[mode] & NEED_ABOVERIGHT : 1;
+  //int need_bottom_left =
+  //    !use_intra_dip ? extend_modes[mode] & NEED_BOTTOMLEFT : 1;
 
   const uint8_t mrl_index = 0;//
     //   (plane == PLANE_TYPE_Y && SV1_is_inter_block(mbmi, xd->tree_type) == 0)
@@ -858,8 +755,8 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 
   const int disable_edge_filter = 1;// !cm->seq_params.enable_intra_edge_filter;
 
-  const int is_sb_boundary =
-      (mi_row % cm->mib_size == 0 && row_off == 0) ? 1 : 0;
+  //const int is_sb_boundary =
+  //    (mi_row % cm->mib_size == 0 && row_off == 0) ? 1 : 0;
 
   if (mrl_index) {
     // const int n_topright_px = have_top_right ? px_top_right : 0;

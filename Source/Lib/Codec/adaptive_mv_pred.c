@@ -1455,7 +1455,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         AV2_COMMON *const cm = pcs->ppcs->av2_cm;
         int32_t       mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t       mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;  
-        BLOCK_SIZE     bsize  = ctx->blk_geom->bsize;  //TODO: ok, for 64x64/32x32/16x16/8x8
+        BLOCK_SIZE     bsize  = (BLOCK_SIZE)ctx->blk_geom->bsize;  //TODO: ok, for 64x64/32x32/16x16/8x8
         const int bw = mi_size_wide[bsize];
         const int bh = mi_size_high[bsize];
         const int x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);

@@ -811,7 +811,7 @@ typedef struct PictureParentControlSet {
     uint8_t ref_list0_count_try;
     // The number of references to try (in ME/MD) in list1. Should be <= ref_list1_count.
     uint8_t          ref_list1_count_try;
-    MvReferenceFrame ref_frame_type_arr[MODE_CTX_REF_FRAMES];
+    MvReferenceFrame ref_frame_type_arr[SV1_MODE_CTX_REF_FRAMES];
     uint8_t          tot_ref_frame_types;
     // Rate Control
     uint64_t                                total_num_bits;

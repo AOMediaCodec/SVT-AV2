@@ -395,6 +395,8 @@ static AVM_INLINE void set_mb_mi(CommonModeInfoParams *mi_params, int width,
 // the struct members.
 static int alloc_mi(CommonModeInfoParams *mi_params, AV2_COMMON *cm,
                     int height) {
+    UNUSED(cm);
+    UNUSED(height);
   const int aligned_mi_rows = calc_mi_size(mi_params->mi_rows);
   const int mi_grid_size = mi_params->mi_stride * aligned_mi_rows;
   const int alloc_size_1d = mi_size_wide[mi_params->mi_alloc_bsize];

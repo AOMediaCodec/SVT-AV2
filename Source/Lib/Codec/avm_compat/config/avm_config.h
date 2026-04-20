@@ -79,4 +79,7 @@
 #define EB_LINE_NUM __LINE__
 #endif
 
+// Common Macros
+#define UNUSED(x) (void)(x)
+
 #endif /* AVM_CONFIG_AVM_CONFIG_H_ */

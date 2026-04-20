@@ -201,7 +201,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                         context_ptr->tok = pcs->tile_tok[tile_row][tile_col];
                     }
 
-                    EbPictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
+                    //EbPictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
                     context_ptr->coded_area_sb             = 0;
                     context_ptr->coded_area_sb_uv          = 0;
 
@@ -223,16 +223,16 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     MB_MODE_INFO* mbmi_ptr = &mbmi;
                     xd->mi = &mbmi_ptr;
                     xd->mi[0] = &mbmi;
-                    AV2_COMMON* cm = pcs->ppcs->av2_cm;
-                    cm->current_frame.frame_type = KEY_FRAME;
-                    cm->bridge_frame_info.is_bridge_frame = 0;
-                    cm->bru.enabled = 0;
-                    cm->mi_params.mi_rows = pcs->ppcs->av1_cm->mi_rows;
-                    cm->mi_params.mi_cols = pcs->ppcs->av1_cm->mi_cols;
-                    cm->seq_params.subsampling_x = 1;
-                    cm->seq_params.subsampling_y = 1;
-                    cm->sb_size = BLOCK_64X64;
-                    if (!frame_is_intra_only(cm)) {
+                    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
+                    av2cm->current_frame.frame_type = KEY_FRAME;
+                    av2cm->bridge_frame_info.is_bridge_frame = 0;
+                    av2cm->bru.enabled = 0;
+                    av2cm->mi_params.mi_rows = pcs->ppcs->av1_cm->mi_rows;
+                    av2cm->mi_params.mi_cols = pcs->ppcs->av1_cm->mi_cols;
+                    av2cm->seq_params.subsampling_x = 1;
+                    av2cm->seq_params.subsampling_y = 1;
+                    av2cm->sb_size = BLOCK_64X64;
+                    if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;
                     }
                     else {
@@ -240,7 +240,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     }
                     sb_ptr->ptree->chroma_ref_info.is_chroma_ref = true;
 
-                    xd->above_partition_context[/*plane*/0] = pcs->partition_context_na[tile_idx]->top_array;
+                    xd->above_partition_context[/*plane*/0] = (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
                     uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx], mi_row << 2);
                     svt_memcpy(&xd->left_partition_context[/*plane*/0][0],
                         pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx,
@@ -254,8 +254,9 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // End temporary initializations
 #endif
 
-                    svt_avm_write_modes_sb(cm,
+                    svt_avm_write_modes_sb(av2cm,
                         xd,
+                        context_ptr,
                         pcs,
                         tile_idx,
                         pcs->ec_info[tile_idx]->ec,
@@ -263,7 +264,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                         sb_ptr->ptree,
                         sb_origin_y >> MI_SIZE_LOG2,
                         sb_origin_x >> MI_SIZE_LOG2,
-                        cm->sb_size);
+                        av2cm->sb_size);
                 }
             }
         }

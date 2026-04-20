@@ -34,7 +34,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
+    /* clang-format off */
 //--from tile_common.h
 typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
   int mi_row_start, mi_row_end;
@@ -348,15 +348,15 @@ enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
 //   uint8_t enable_bacp;  // enable boundary aware compound prediction
 //   BacpBlockData *bacp_block_data;
 // } INTERINTER_COMPOUND_BORDER_DATA;
+ /*
+#define REF_BUFFER_WIDTH                                                   \
+    (REFINEMV_SUBBLOCK_WIDTH + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
+    2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
 
-// #define REF_BUFFER_WIDTH                                                   \
-//   (REFINEMV_SUBBLOCK_WIDTH + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
-//    2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
-
-// #define REF_BUFFER_HEIGHT                                                   \
-//   (REFINEMV_SUBBLOCK_HEIGHT + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
-//    2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
-
+#define REF_BUFFER_HEIGHT                                                   \
+    (REFINEMV_SUBBLOCK_HEIGHT + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
+    2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
+*/
 // typedef struct PadOffset {
 //   int left;
 //   int right;
@@ -3545,7 +3545,7 @@ static INLINE PLANE_TYPE get_plane_type(int plane) {
 // }
 
 /*!\endcond */
-
+/* clang-format on */
 #ifdef __cplusplus
 } // extern "C"
 #endif
