@@ -312,20 +312,20 @@ PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO *mi) {
 //         sizeof(to_info->bank_ref_for_class));
 //}
 //
-//void av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
-//                            const int num_planes) {
-//  int i;
-//
-//  for (i = 0; i < num_planes; i++) {
-//    xd->plane[i].plane_type = get_plane_type(i);
-//    xd->plane[i].subsampling_x = i ? ss_x : 0;
-//    xd->plane[i].subsampling_y = i ? ss_y : 0;
-//  }
-//  for (i = num_planes; i < MAX_MB_PLANE; i++) {
-//    xd->plane[i].subsampling_x = 1;
-//    xd->plane[i].subsampling_y = 1;
-//  }
-//}
+void av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
+                           const int num_planes) {
+ int i;
+
+ for (i = 0; i < num_planes; i++) {
+   xd->plane[i].plane_type = get_plane_type(i);
+   xd->plane[i].subsampling_x = i ? ss_x : 0;
+   xd->plane[i].subsampling_y = i ? ss_y : 0;
+ }
+ for (i = num_planes; i < MAX_MB_PLANE; i++) {
+   xd->plane[i].subsampling_x = 1;
+   xd->plane[i].subsampling_y = 1;
+ }
+}
 //
 //int max_dictionary_size(int nopcw) {
 //  const int max_num_predictors =

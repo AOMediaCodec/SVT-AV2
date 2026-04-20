@@ -2735,15 +2735,15 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
    return bsize_base;
  }
 
-// static INLINE BLOCK_SIZE get_mb_plane_block_size(const MACROBLOCKD *xd,
-//                                                  const MB_MODE_INFO *mbmi,
-//                                                  int plane, int subsampling_x,
-//                                                  int subsampling_y) {
-//   assert(subsampling_x >= 0 && subsampling_x < 2);
-//   assert(subsampling_y >= 0 && subsampling_y < 2);
-//   const BLOCK_SIZE bsize_base = get_bsize_base(xd, mbmi, plane);
-//   return get_plane_block_size(bsize_base, subsampling_x, subsampling_y);
-// }
+static INLINE BLOCK_SIZE get_mb_plane_block_size(const MACROBLOCKD *xd,
+                                                 const MB_MODE_INFO *mbmi,
+                                                 int plane, int subsampling_x,
+                                                 int subsampling_y) {
+  assert(subsampling_x >= 0 && subsampling_x < 2);
+  assert(subsampling_y >= 0 && subsampling_y < 2);
+  const BLOCK_SIZE bsize_base = get_bsize_base(xd, mbmi, plane);
+  return get_plane_block_size(bsize_base, subsampling_x, subsampling_y);
+}
 
 // // These are only needed to support lpf multi-thread.
 // // Because xd is shared among all the threads workers, xd->tree_type does not
@@ -3203,8 +3203,8 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   return tx_type;
 // }
 
-// void av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
-//                             const int num_planes);
+void av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
+                            const int num_planes);
 
 // static INLINE TX_SIZE av2_get_adjusted_tx_size(TX_SIZE tx_size) {
 //   switch (tx_size) {
@@ -3233,14 +3233,14 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
      return mbmi->tx_size;
  }
 
-// static INLINE TX_SIZE av2_get_max_uv_txsize(BLOCK_SIZE bsize, int subsampling_x,
-//                                             int subsampling_y) {
-//   const BLOCK_SIZE plane_bsize =
-//       get_plane_block_size(bsize, subsampling_x, subsampling_y);
-//   assert(plane_bsize < BLOCK_SIZES_ALL);
-//   const TX_SIZE uv_tx = max_txsize_rect_lookup[plane_bsize];
-//   return uv_tx;
-// }
+static INLINE TX_SIZE av2_get_max_uv_txsize(BLOCK_SIZE bsize, int subsampling_x,
+                                            int subsampling_y) {
+  const BLOCK_SIZE plane_bsize =
+      get_plane_block_size(bsize, subsampling_x, subsampling_y);
+  assert(plane_bsize < BLOCK_SIZES_ALL);
+  const TX_SIZE uv_tx = max_txsize_rect_lookup[plane_bsize];
+  return uv_tx;
+}
 
 // // This function is required for MHCCP mode because its applicable coding block
 // // size differs from CfL. In CfL, the maximum chroma transform block size is set
@@ -3255,19 +3255,19 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   return av2_get_adjusted_tx_size(uv_tx);
 // }
 
-// static INLINE TX_SIZE av2_get_tx_size(int plane, const MACROBLOCKD *xd) {
-//   const MB_MODE_INFO *mbmi = xd->mi[0];
+static INLINE TX_SIZE av2_get_tx_size(int plane, const MACROBLOCKD *xd) {
+  const MB_MODE_INFO *mbmi = xd->mi[0];
 
-//   if (xd->lossless[mbmi->segment_id]) {
-//     return get_lossless_tx_size(xd, mbmi, plane);
-//   }
+  if (xd->lossless[mbmi->segment_id]) {
+    return get_lossless_tx_size(xd, mbmi, plane);
+  }
 
-//   if (plane == 0) return mbmi->tx_size;
-//   const MACROBLOCKD_PLANE *pd = &xd->plane[plane];
-//   const BLOCK_SIZE bsize_base = get_bsize_base(xd, mbmi, plane);
-//   return av2_get_max_uv_txsize(bsize_base, pd->subsampling_x,
-//                                pd->subsampling_y);
-// }
+  if (plane == 0) return mbmi->tx_size;
+  const MACROBLOCKD_PLANE *pd = &xd->plane[plane];
+  const BLOCK_SIZE bsize_base = get_bsize_base(xd, mbmi, plane);
+  return av2_get_max_uv_txsize(bsize_base, pd->subsampling_x,
+                               pd->subsampling_y);
+}
 
 // void av2_reset_entropy_context(MACROBLOCKD *xd, BLOCK_SIZE bsize,
 //                                const int num_planes);
@@ -3498,9 +3498,9 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   return 1;
 // }
 
-// static INLINE PLANE_TYPE get_plane_type(int plane) {
-//   return (plane == 0) ? PLANE_TYPE_Y : PLANE_TYPE_UV;
-// }
+static INLINE PLANE_TYPE get_plane_type(int plane) {
+  return (plane == 0) ? PLANE_TYPE_Y : PLANE_TYPE_UV;
+}
 
 // static INLINE int av2_get_max_eob(TX_SIZE tx_size) {
 //   if (tx_size == TX_64X64 || tx_size == TX_64X32 || tx_size == TX_32X64) {

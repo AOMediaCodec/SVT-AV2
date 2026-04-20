@@ -102,25 +102,30 @@ static INLINE void highbd_dc_predictor(uint16_t *dst, ptrdiff_t stride,
 
 /* -------------------------------------------------------------------------
  * Active instantiations: only the sizes used in this port.
- *   TX_32X32 → luma
  *   TX_16X16 → chroma
+ *   TX_32X32 → luma
+ *   TX_64X64 → luma large block
  * ----------------------------------------------------------------------- */
 
 /* has_left=0, has_top=0: fill with 128<<(bd-8) */
 intra_pred_highbd_sized(dc_128, 16, 16)
 intra_pred_highbd_sized(dc_128, 32, 32)
+intra_pred_highbd_sized(dc_128, 64, 64)
 
 /* has_left=1, has_top=0: average left column */
 intra_pred_highbd_sized(dc_left, 16, 16)
 intra_pred_highbd_sized(dc_left, 32, 32)
+intra_pred_highbd_sized(dc_left, 64, 64)
 
 /* has_left=0, has_top=1: average above row */
 intra_pred_highbd_sized(dc_top, 16, 16)
 intra_pred_highbd_sized(dc_top, 32, 32)
+intra_pred_highbd_sized(dc_top, 64, 64)
 
 /* has_left=1, has_top=1: average both */
 intra_pred_highbd_sized(dc, 16, 16)
 intra_pred_highbd_sized(dc, 32, 32)
+intra_pred_highbd_sized(dc, 64, 64)
 
 #undef intra_pred_highbd_sized
 
