@@ -333,6 +333,22 @@ void av2_init_intra_predictors(void) {
         g_intra_predictors_initialized = 1;
     }
 }
+
+// get the context for y_mode_idx
+// the context of y_mode_idx depends on the count of directional neighboring
+// modes
+int get_y_mode_idx_ctx(MACROBLOCKD* const xd) {
+    const PREDICTION_MODE above_joint_mode =
+        av2_get_joint_mode(xd->above_right_mbmi);
+    const PREDICTION_MODE left_joint_mode =
+        av2_get_joint_mode(xd->bottom_left_mbmi);
+    const int is_above_angular =
+        above_joint_mode >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
+    const int is_left_angular =
+        left_joint_mode >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
+    return is_above_angular + is_left_angular;
+}
+
 void av2_build_intra_predictors_high_default(
     const MACROBLOCKD *xd, const uint16_t *ref, int ref_stride, uint16_t *dst,
     int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,

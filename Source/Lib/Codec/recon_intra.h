@@ -34,7 +34,7 @@ extern "C" {
 #endif
 
 
-
+int get_y_mode_idx_ctx(MACROBLOCKD* const xd);
 
 static AVM_INLINE void set_have_top_and_left(int *have_top, int *have_left,
                                              const MACROBLOCKD *xd, int row_off,

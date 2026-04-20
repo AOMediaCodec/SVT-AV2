@@ -777,9 +777,9 @@ typedef struct PARTITION_TREE {
 
 // void av2_reset_ptree_in_sbi(SB_INFO *sbi, TREE_TYPE tree_type);
 
-// static INLINE int is_intrabc_block(const MB_MODE_INFO *mbmi, int tree_type) {
-//   return mbmi->use_intrabc[tree_type == CHROMA_PART];
-// }
+ static INLINE int is_intrabc_block(const MB_MODE_INFO *mbmi, int tree_type) {
+   return mbmi->use_intrabc[tree_type == CHROMA_PART];
+ }
 
 static INLINE PREDICTION_MODE get_uv_mode(UV_PREDICTION_MODE mode) {
   assert(mode < UV_INTRA_MODES);
@@ -804,19 +804,19 @@ static INLINE PREDICTION_MODE get_uv_mode(UV_PREDICTION_MODE mode) {
   return uv2y[mode];
 }
 
-// static INLINE int is_inter_ref_frame(MV_REFERENCE_FRAME ref_frame) {
-//   return ref_frame != INTRA_FRAME && ref_frame != INTRA_FRAME_INDEX &&
-//          ref_frame != NONE_FRAME;
-// }
+ static INLINE int is_inter_ref_frame(MV_REFERENCE_FRAME ref_frame) {
+   return ref_frame != INTRA_FRAME && ref_frame != INTRA_FRAME_INDEX &&
+          ref_frame != NONE_FRAME;
+ }
 
 // static INLINE int is_tip_ref_frame(MV_REFERENCE_FRAME ref_frame) {
 //   return ref_frame == TIP_FRAME;
 // }
 
-// static INLINE int is_inter_block(const MB_MODE_INFO *mbmi, int tree_type) {
-//   return is_intrabc_block(mbmi, tree_type) ||
-//          is_inter_ref_frame(mbmi->ref_frame[0]);
-// }
+ static INLINE int is_inter_block(const MB_MODE_INFO *mbmi, int tree_type) {
+   return is_intrabc_block(mbmi, tree_type) ||
+          is_inter_ref_frame(mbmi->ref_frame[0]);
+ }
 
 // Get the intra mode for luma or chroma plane depending on whether it needs to
 // be mapped.
@@ -1063,7 +1063,7 @@ static INLINE PREDICTION_MODE get_uv_mode(UV_PREDICTION_MODE mode) {
 //   return has_second_drl(mbmi) ? mbmi->ref_mv_idx[ref_idx] : mbmi->ref_mv_idx[0];
 // }
 
-// PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO *mi);
+ PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO *mi);
 
 // static INLINE int is_global_mv_block(const MB_MODE_INFO *const mbmi,
 //                                      TransformationType type) {
@@ -1096,99 +1096,99 @@ static INLINE BLOCK_SIZE get_partition_subsize(BLOCK_SIZE bsize,
   }
 }
 
-// // Get the block size of the ith sub-block in a block partitioned via an
-// // h-partition mode.
-// static INLINE BLOCK_SIZE get_h_partition_subsize(BLOCK_SIZE bsize, int index,
-//                                                  PARTITION_TYPE partition) {
-//   assert(partition == PARTITION_HORZ_3 || partition == PARTITION_VERT_3);
-//   assert(index >= 0 && index <= 3);
-//   if (!is_partition_point(bsize) ||
-//       subsize_lookup[partition][bsize] == BLOCK_INVALID) {
-//     return BLOCK_INVALID;
-//   }
+ // Get the block size of the ith sub-block in a block partitioned via an
+ // h-partition mode.
+ static INLINE BLOCK_SIZE get_h_partition_subsize(BLOCK_SIZE bsize, int index,
+                                                  PARTITION_TYPE partition) {
+   assert(partition == PARTITION_HORZ_3 || partition == PARTITION_VERT_3);
+   assert(index >= 0 && index <= 3);
+   if (!is_partition_point(bsize) ||
+       subsize_lookup[partition][bsize] == BLOCK_INVALID) {
+     return BLOCK_INVALID;
+   }
 
-//   if (index == 0 || index == 3) {
-//     return subsize_lookup[partition][bsize];
-//   } else {
-//     static const BLOCK_SIZE mid_sub_block_hpart[BLOCK_SIZES] = {
-//       BLOCK_INVALID,  // BLOCK_4X4
-//       BLOCK_INVALID,  // BLOCK_4X8
-//       BLOCK_INVALID,  // BLOCK_8X4
-//       BLOCK_INVALID,  // BLOCK_8X8
-//       BLOCK_4X8,      // BLOCK_8X16
-//       BLOCK_8X4,      // BLOCK_16X8
-//       BLOCK_8X8,      // BLOCK_16X16
-//       BLOCK_8X16,     // BLOCK_16X32
-//       BLOCK_16X8,     // BLOCK_32X16
-//       BLOCK_16X16,    // BLOCK_32X32
-//       BLOCK_16X32,    // BLOCK_32X64
-//       BLOCK_32X16,    // BLOCK_64X32
-//       BLOCK_32X32,    // BLOCK_64X64
-//       BLOCK_INVALID,  // BLOCK_64X128
-//       BLOCK_INVALID,  // BLOCK_128X64
-//       BLOCK_INVALID,  // BLOCK_128X128
-//       BLOCK_INVALID,  // BLOCK_128X256
-//       BLOCK_INVALID,  // BLOCK_256X128
-//       BLOCK_INVALID,  // BLOCK_256X256
-//       BLOCK_INVALID,  // BLOCK_4X16
-//       BLOCK_INVALID,  // BLOCK_16X4
-//       BLOCK_4X16,     // BLOCK_8X32
-//       BLOCK_16X4,     // BLOCK_32X8
-//       BLOCK_8X32,     // BLOCK_16X64
-//       BLOCK_32X8,     // BLOCK_64X16
-//     };
+   if (index == 0 || index == 3) {
+     return subsize_lookup[partition][bsize];
+   } else {
+     static const BLOCK_SIZE mid_sub_block_hpart[BLOCK_SIZES] = {
+       BLOCK_INVALID,  // BLOCK_4X4
+       BLOCK_INVALID,  // BLOCK_4X8
+       BLOCK_INVALID,  // BLOCK_8X4
+       BLOCK_INVALID,  // BLOCK_8X8
+       BLOCK_4X8,      // BLOCK_8X16
+       BLOCK_8X4,      // BLOCK_16X8
+       BLOCK_8X8,      // BLOCK_16X16
+       BLOCK_8X16,     // BLOCK_16X32
+       BLOCK_16X8,     // BLOCK_32X16
+       BLOCK_16X16,    // BLOCK_32X32
+       BLOCK_16X32,    // BLOCK_32X64
+       BLOCK_32X16,    // BLOCK_64X32
+       BLOCK_32X32,    // BLOCK_64X64
+       BLOCK_INVALID,  // BLOCK_64X128
+       BLOCK_INVALID,  // BLOCK_128X64
+       BLOCK_INVALID,  // BLOCK_128X128
+       BLOCK_INVALID,  // BLOCK_128X256
+       BLOCK_INVALID,  // BLOCK_256X128
+       BLOCK_INVALID,  // BLOCK_256X256
+       BLOCK_INVALID,  // BLOCK_4X16
+       BLOCK_INVALID,  // BLOCK_16X4
+       BLOCK_4X16,     // BLOCK_8X32
+       BLOCK_16X4,     // BLOCK_32X8
+       BLOCK_8X32,     // BLOCK_16X64
+       BLOCK_32X8,     // BLOCK_64X16
+     };
 
-//     return mid_sub_block_hpart[bsize];
-//   }
-// }
+     return mid_sub_block_hpart[bsize];
+   }
+ }
 
-// // Get the mi_row offset of the ith sub-block in a block partitioned via an
-// // h-partition mode.
-// static INLINE int get_h_partition_offset_mi_row(BLOCK_SIZE bsize, int index,
-//                                                 PARTITION_TYPE partition) {
-//   assert(get_h_partition_subsize(bsize, index, partition) != BLOCK_INVALID);
+ // Get the mi_row offset of the ith sub-block in a block partitioned via an
+ // h-partition mode.
+ static INLINE int get_h_partition_offset_mi_row(BLOCK_SIZE bsize, int index,
+                                                 PARTITION_TYPE partition) {
+   assert(get_h_partition_subsize(bsize, index, partition) != BLOCK_INVALID);
 
-//   const int hbh = mi_size_high[bsize] >> 1;
-//   assert(hbh > 0);
-//   if (partition == PARTITION_VERT_3) {
-//     return index == 2 ? hbh : 0;
-//   } else {
-//     const int qbh = hbh >> 1;
-//     assert(qbh > 0);
+   const int hbh = mi_size_high[bsize] >> 1;
+   assert(hbh > 0);
+   if (partition == PARTITION_VERT_3) {
+     return index == 2 ? hbh : 0;
+   } else {
+     const int qbh = hbh >> 1;
+     assert(qbh > 0);
 
-//     switch (index) {
-//       case 0: return 0;
-//       case 1:
-//       case 2: return qbh;
-//       case 3: return 3 * qbh;
-//       default: assert(0); return -1;
-//     }
-//   }
-// }
+     switch (index) {
+       case 0: return 0;
+       case 1:
+       case 2: return qbh;
+       case 3: return 3 * qbh;
+       default: assert(0); return -1;
+     }
+   }
+ }
 
-// // Get the mi_col offset of the ith sub-block in a block partitioned via an
-// // h-partition mode.
-// static INLINE int get_h_partition_offset_mi_col(BLOCK_SIZE bsize, int index,
-//                                                 PARTITION_TYPE partition) {
-//   assert(get_h_partition_subsize(bsize, index, partition) != BLOCK_INVALID);
+ // Get the mi_col offset of the ith sub-block in a block partitioned via an
+ // h-partition mode.
+ static INLINE int get_h_partition_offset_mi_col(BLOCK_SIZE bsize, int index,
+                                                 PARTITION_TYPE partition) {
+   assert(get_h_partition_subsize(bsize, index, partition) != BLOCK_INVALID);
 
-//   const int hbw = mi_size_wide[bsize] >> 1;
-//   assert(hbw > 0);
-//   if (partition == PARTITION_HORZ_3) {
-//     return index == 2 ? hbw : 0;
-//   } else {
-//     const int qbw = hbw >> 1;
-//     assert(qbw > 0);
+   const int hbw = mi_size_wide[bsize] >> 1;
+   assert(hbw > 0);
+   if (partition == PARTITION_HORZ_3) {
+     return index == 2 ? hbw : 0;
+   } else {
+     const int qbw = hbw >> 1;
+     assert(qbw > 0);
 
-//     switch (index) {
-//       case 0: return 0;
-//       case 1:
-//       case 2: return qbw;
-//       case 3: return 3 * qbw;
-//       default: assert(0); return -1;
-//     }
-//   }
-// }
+     switch (index) {
+       case 0: return 0;
+       case 1:
+       case 2: return qbw;
+       case 3: return 3 * qbw;
+       default: assert(0); return -1;
+     }
+   }
+ }
 
  static INLINE int is_partition_valid(BLOCK_SIZE bsize, PARTITION_TYPE p) {
    if (is_partition_point(bsize))
@@ -2432,9 +2432,9 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 
 // static INLINE int is_rect_tx(TX_SIZE tx_size) { return tx_size >= TX_SIZES; }
 
-// static INLINE int block_signals_txsize(BLOCK_SIZE bsize) {
-//   return bsize > BLOCK_4X4;
-// }
+ static INLINE int block_signals_txsize(BLOCK_SIZE bsize) {
+   return bsize > BLOCK_4X4;
+ }
 
 // Number of transform types in each set type for intra blocks
 // static const int av2_num_ext_tx_set_intra[EXT_TX_SET_TYPES] = { 1, 1, 7,  12,
@@ -2701,39 +2701,39 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   return AVMMIN(mu_plane_blocks_wide + (col >> ss_x), max_plane_blocks_wide);
 // }
 
-// /*!\brief Returns the index of luma/chroma based on the current partition tree
-//  * type.
-//  *
-//  * If the tree_type includes luma, returns 0, else returns 1. */
-// static INLINE int av2_get_sdp_idx(TREE_TYPE tree_type) {
-//   switch (tree_type) {
-//     case SHARED_PART:
-//     case LUMA_PART: return 0;
-//     case CHROMA_PART: return 1; break;
-//     default: assert(0 && "Invalid tree type"); return 0;
-//   }
-// }
+ /*!\brief Returns the index of luma/chroma based on the current partition tree
+  * type.
+  *
+  * If the tree_type includes luma, returns 0, else returns 1. */
+ static INLINE int av2_get_sdp_idx(TREE_TYPE tree_type) {
+   switch (tree_type) {
+     case SHARED_PART:
+     case LUMA_PART: return 0;
+     case CHROMA_PART: return 1; break;
+     default: assert(0 && "Invalid tree type"); return 0;
+   }
+ }
 
-// /*!\brief Returns bsize at which the current block needs to be coded.
-//  *
-//  * If the current plane is AVM_PLANE_Y, returns the current block size.
-//  * If the luma and chroma trees are shared, and the current plane is chroma,
-//  * then the corresponding luma block size is stored in
-//  * CHROMA_REF_INFO::bsize_base.
-//  * If the luma and chroma trees are decoupled, then the bsize is stored in
-//  * MB_BLOCK_INFO::sb_type with the appropriate index.
-//  * */
-// static INLINE BLOCK_SIZE get_bsize_base(const MACROBLOCKD *xd,
-//                                         const MB_MODE_INFO *mbmi, int plane) {
-//   BLOCK_SIZE bsize_base = BLOCK_INVALID;
-//   if (xd->tree_type == SHARED_PART) {
-//     bsize_base =
-//         plane ? mbmi->chroma_ref_info.bsize_base : mbmi->sb_type[PLANE_TYPE_Y];
-//   } else {
-//     bsize_base = mbmi->sb_type[av2_get_sdp_idx(xd->tree_type)];
-//   }
-//   return bsize_base;
-// }
+ /*!\brief Returns bsize at which the current block needs to be coded.
+  *
+  * If the current plane is AVM_PLANE_Y, returns the current block size.
+  * If the luma and chroma trees are shared, and the current plane is chroma,
+  * then the corresponding luma block size is stored in
+  * CHROMA_REF_INFO::bsize_base.
+  * If the luma and chroma trees are decoupled, then the bsize is stored in
+  * MB_BLOCK_INFO::sb_type with the appropriate index.
+  * */
+ static INLINE BLOCK_SIZE get_bsize_base(const MACROBLOCKD *xd,
+                                         const MB_MODE_INFO *mbmi, int plane) {
+   BLOCK_SIZE bsize_base = BLOCK_INVALID;
+   if (xd->tree_type == SHARED_PART) {
+     bsize_base =
+         plane ? mbmi->chroma_ref_info.bsize_base : mbmi->sb_type[PLANE_TYPE_Y];
+   } else {
+     bsize_base = mbmi->sb_type[av2_get_sdp_idx(xd->tree_type)];
+   }
+   return bsize_base;
+ }
 
 // static INLINE BLOCK_SIZE get_mb_plane_block_size(const MACROBLOCKD *xd,
 //                                                  const MB_MODE_INFO *mbmi,
@@ -3221,17 +3221,17 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   }
 // }
 
-// static INLINE TX_SIZE get_lossless_tx_size(const MACROBLOCKD *xd,
-//                                            const MB_MODE_INFO *const mbmi,
-//                                            int plane) {
-//   const bool is_fsc = mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && !plane;
-//   const int is_inter = is_inter_block(mbmi, xd->tree_type);
-//   const BLOCK_SIZE bsize_base = get_bsize_base(xd, mbmi, plane);
-//   if (bsize_base == BLOCK_4X4 || plane || (!is_inter && !is_fsc))
-//     return TX_4X4;
-//   else
-//     return mbmi->tx_size;
-// }
+ static INLINE TX_SIZE get_lossless_tx_size(const MACROBLOCKD *xd,
+                                            const MB_MODE_INFO *const mbmi,
+                                            int plane) {
+   const bool is_fsc = mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && !plane;
+   const int is_inter = is_inter_block(mbmi, xd->tree_type);
+   const BLOCK_SIZE bsize_base = get_bsize_base(xd, mbmi, plane);
+   if (bsize_base == BLOCK_4X4 || plane || (!is_inter && !is_fsc))
+     return TX_4X4;
+   else
+     return mbmi->tx_size;
+ }
 
 // static INLINE TX_SIZE av2_get_max_uv_txsize(BLOCK_SIZE bsize, int subsampling_x,
 //                                             int subsampling_y) {
@@ -3369,15 +3369,15 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   return is_interintra_mode(mbmi);
 // }
 
-// static INLINE int get_vartx_max_txsize(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
-//                                        int plane) {
-//   if (xd->lossless[xd->mi[0]->segment_id]) {
-//     return get_lossless_tx_size(xd, xd->mi[0], plane);
-//   }
+ static INLINE int get_vartx_max_txsize(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                                        int plane) {
+   if (xd->lossless[xd->mi[0]->segment_id]) {
+     return get_lossless_tx_size(xd, xd->mi[0], plane);
+   }
 
-//   const TX_SIZE max_txsize = max_txsize_rect_lookup[bsize];
-//   return max_txsize;
-// }
+   const TX_SIZE max_txsize = max_txsize_rect_lookup[bsize];
+   return max_txsize;
+ }
 
 // static INLINE int is_motion_variation_allowed_bsize(BLOCK_SIZE bsize,
 //                                                     int mi_row, int mi_col) {
