@@ -607,60 +607,26 @@ is the main function to compute intra prediction for a PU
 */
 EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                      ModeDecisionCandidateBuffer* cand_bf) {
-    EbErrorType    return_error   = EB_ErrorNone;
-    const TxSize   tx_size        = tx_depth_to_tx_size[cand_bf->cand->block_mi.tx_depth][ctx->blk_geom->bsize];
-    const TxSize   tx_size_chroma = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-    const uint32_t sb_size_luma   = pcs->ppcs->scs->sb_size;
-    const uint32_t sb_size_chroma = pcs->ppcs->scs->sb_size / 2;
-    const bool     is_16bit       = !!hbd_md;
- 
-    AV2_COMMON    *cm = pcs->ppcs->av2_cm;
-
-    MACROBLOCKD xds;
-    memset(&xds, 0, sizeof(xds));
-    MACROBLOCKD *xd = &xds;
-    MB_MODE_INFO miA;
-    memset(&miA, 0, sizeof(MB_MODE_INFO));    
-    const BLOCK_SIZE av2_bsize = svt2_to_av2_block_size(ctx->blk_geom->bsize);
-    miA.sb_type[0] = av2_bsize;
-    miA.sb_type[1] = av2_bsize;
-    miA.mode = DC_PRED;
-    miA.uv_mode = UV_DC_PRED;
-
-    MB_MODE_INFO *mip = &miA;
-    xd->mi = &mip;
-    /* Copy exact-match fields from SVT2 MacroBlockD (identical field names). */
-    xd->up_available      = ctx->blk_ptr->av1xd->up_available;
-    xd->left_available    = ctx->blk_ptr->av1xd->left_available;
-    xd->mb_to_right_edge  = ctx->blk_ptr->av1xd->mb_to_right_edge;
-    xd->mb_to_bottom_edge = ctx->blk_ptr->av1xd->mb_to_bottom_edge;
-    xd->tile.mi_col_end = ctx->blk_ptr->av1xd->tile.mi_col_end; 
-    xd->tile.mi_row_end = ctx->blk_ptr->av1xd->tile.mi_row_end;
-    xd->bd = 8;   
-    for (int32_t plane = 0; plane < 3; ++plane) {
-        xd->plane[plane].dst.buf    = ctx->pred_buf16;
-        xd->plane[plane].dst.stride = ctx->pred_stride16;
-        xd->plane[plane].width  = xd->plane[plane].dst.width  = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth ;
-        xd->plane[plane].height = xd->plane[plane].dst.height = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight ;   
-    }   
-    xd->plane[0].subsampling_x = 0;  xd->plane[0].subsampling_y = 0;
-    xd->plane[1].subsampling_x = 1;  xd->plane[1].subsampling_y = 1;
-    xd->plane[2].subsampling_x = 1;  xd->plane[2].subsampling_y = 1;
-    const uint32_t         mi_row      = ctx->blk_org_y >> MI_SIZE_LOG2;
-    const uint32_t         mi_col      = ctx->blk_org_x >> MI_SIZE_LOG2;   
-    initialize_chroma_ref_info( mi_row,  mi_col, av2_bsize, &xd->mi[0]->chroma_ref_info);
-
+    EbErrorType    return_error   = EB_ErrorNone;    
+    MACROBLOCKD *xd = ctx->blk_ptr->av2xd;
+    xd->mi[0]->mode = cand_bf->cand->block_mi.mode;       //TODO HOW SHOULD WE FEED the XD MBMODEINFO?
+    xd->mi[0]->uv_mode = cand_bf->cand->block_mi.uv_mode;
+   
     int call_new_intra_pred = 1;
     if(call_new_intra_pred){  
         svt2_build_av2_intra_prediction(
             ctx,
-            cm,
+            pcs->ppcs->av2_cm,
             xd,
             cand_bf);
         return return_error;
     }
 
-
+    const TxSize   tx_size        = tx_depth_to_tx_size[cand_bf->cand->block_mi.tx_depth][ctx->blk_geom->bsize];
+    const TxSize   tx_size_chroma = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
+    const uint32_t sb_size_luma   = pcs->ppcs->scs->sb_size;
+    const uint32_t sb_size_chroma = pcs->ppcs->scs->sb_size / 2;
+    const bool     is_16bit       = !!hbd_md;
     uint8_t        top_neigh_array[(64 * 2 + 1) << 1];
     uint8_t        left_neigh_array[(64 * 2 + 1) << 1];
     PredictionMode mode;
@@ -995,6 +961,7 @@ void svt2_build_av2_intra_prediction(
     MACROBLOCKD   *xd,
     ModeDecisionCandidateBuffer* cand_bf)
 {   
+    const MB_MODE_INFO *const mbmi = xd->mi[0];
     uint16_t        top_neigh_array[(64 * 2 + 1)*2];
     uint16_t        left_neigh_array[(64 * 2 + 1)*2];
     const int       is_16bit = 0;
@@ -1002,7 +969,18 @@ void svt2_build_av2_intra_prediction(
     int32_t end_plane   = ctx->mds_do_chroma ? MAX_PLANES : 1;
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
 
-        int tx_size = plane ? TX_16X16 : TX_32X32;   //----- TODO TEMPORARY
+        TX_SIZE tx_size;
+        if(plane == AVM_PLANE_Y){
+            const struct macroblockd_plane *const pd = &xd->plane[plane];
+            const int ss_x = pd->subsampling_x;
+            const int ss_y = pd->subsampling_y;
+            const BLOCK_SIZE plane_bsize = 
+            get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+            const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
+            tx_size = max_tx_size;//CHKN TODO: TXS is off now
+        }else{
+             tx_size = av2_get_tx_size(plane, xd);
+        } 
 
         const int          bwidth      = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
         const int          bheight     = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;

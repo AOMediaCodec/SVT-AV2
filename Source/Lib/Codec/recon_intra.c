@@ -312,18 +312,22 @@ intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
  *  unsupported paths early).
  * ----------------------------------------------------------------------- */
 static void init_intra_predictors_internal(void) {
-    /* TX_16X16 Ã¢â‚¬â€ chroma plane */
+    /* TX_16X16  chroma plane */
     dc_pred_high[0][0][TX_16X16] = avm_highbd_dc_128_predictor_16x16_c;
     dc_pred_high[0][1][TX_16X16] = avm_highbd_dc_top_predictor_16x16_c;
     dc_pred_high[1][0][TX_16X16] = avm_highbd_dc_left_predictor_16x16_c;
     dc_pred_high[1][1][TX_16X16] = avm_highbd_dc_predictor_16x16_c;
 
-    /* TX_32X32 Ã¢â‚¬â€ luma plane */
+    /* TX_32X32  luma plane */
     dc_pred_high[0][0][TX_32X32] = avm_highbd_dc_128_predictor_32x32_c;
     dc_pred_high[0][1][TX_32X32] = avm_highbd_dc_top_predictor_32x32_c;
     dc_pred_high[1][0][TX_32X32] = avm_highbd_dc_left_predictor_32x32_c;
     dc_pred_high[1][1][TX_32X32] = avm_highbd_dc_predictor_32x32_c;
-}
+    /* TX_64X64 — luma large block */
+    dc_pred_high[0][0][TX_64X64] = avm_highbd_dc_128_predictor_64x64_c;
+    dc_pred_high[0][1][TX_64X64] = avm_highbd_dc_top_predictor_64x64_c;
+    dc_pred_high[1][0][TX_64X64] = avm_highbd_dc_left_predictor_64x64_c;
+    dc_pred_high[1][1][TX_64X64] = avm_highbd_dc_predictor_64x64_c;}
 
 static int g_intra_predictors_initialized = 0;
 

@@ -1402,6 +1402,10 @@ static AVM_INLINE void set_offsets(AV2_COMMON *const cm, MACROBLOCKD *const xd,
   const CommonModeInfoParams *const mi_params = &cm->mi_params;
   const TileInfo *const tile = &xd->tile;
 
+  xd->bd = cm->seq_params.bit_depth;
+  av2_setup_block_planes(xd, cm->seq_params.subsampling_x,
+                         cm->seq_params.subsampling_y, num_planes);
+
   set_mi_offsets(mi_params, xd, mi_row, mi_col, x_inside_boundary,
                  y_inside_boundary);
   xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] = bsize;
@@ -1462,6 +1466,10 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         PARTITION_TREE *parent = 0;//CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
                   0);
+        for (int32_t plane = 0; plane < 3; ++plane) {
+          xd->plane[plane].dst.buf    = ctx->pred_buf16;
+          xd->plane[plane].dst.stride = ctx->pred_stride16;        
+        }
 
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;

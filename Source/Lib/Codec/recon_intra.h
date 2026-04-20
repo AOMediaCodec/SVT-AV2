@@ -88,6 +88,20 @@ void avm_highbd_dc_predictor_32x32_c(uint16_t *dst, ptrdiff_t stride,
                                      const uint16_t *above,
                                      const uint16_t *left, int bd);
 
+/* TX_64X64 (luma large block) */
+void avm_highbd_dc_128_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
+                                         const uint16_t *above,
+                                         const uint16_t *left, int bd);
+void avm_highbd_dc_top_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
+                                         const uint16_t *above,
+                                         const uint16_t *left, int bd);
+void avm_highbd_dc_left_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
+                                          const uint16_t *above,
+                                          const uint16_t *left, int bd);
+void avm_highbd_dc_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
+                                     const uint16_t *above,
+                                     const uint16_t *left, int bd);
+
 /* -------------------------------------------------------------------------
  * Public API
  * ----------------------------------------------------------------------- */
