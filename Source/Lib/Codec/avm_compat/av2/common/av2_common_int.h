@@ -61,7 +61,7 @@ extern "C" {
   do {                           \
   } while (0)
 #endif
-
+    /* clang-format off */
 //--- From timing.h
 typedef struct {
     uint32_t num_units_in_decoding_tick;
@@ -3221,23 +3221,23 @@ void av2_dealloc_class_id_array(CommonModeInfoParams *mi_params);
 int get_ccso_unit_size_log2_adaptive_tile(const AV2_COMMON *cm,
                                           int sb_size_log2, int unit_size_log2);
 
-// TODO(hkuang): Don't need to lock the whole pool after implementing atomic
-// frame reference count.
-static void lock_buffer_pool(BufferPool *const pool) {
-#if CONFIG_MULTITHREAD
-  pthread_mutex_lock(&pool->pool_mutex);
-#else
-  (void)pool;
-#endif
-}
-
-static void unlock_buffer_pool(BufferPool *const pool) {
-#if CONFIG_MULTITHREAD
-  pthread_mutex_unlock(&pool->pool_mutex);
-#else
-  (void)pool;
-#endif
-}
+//// TODO(hkuang): Don't need to lock the whole pool after implementing atomic
+//// frame reference count.
+//static void lock_buffer_pool(BufferPool *const pool) {
+//#if CONFIG_MULTITHREAD
+//  pthread_mutex_lock(&pool->pool_mutex);
+//#else
+//  (void)pool;
+//#endif
+//}
+//
+//static void unlock_buffer_pool(BufferPool *const pool) {
+//#if CONFIG_MULTITHREAD
+//  pthread_mutex_unlock(&pool->pool_mutex);
+//#else
+//  (void)pool;
+//#endif
+//}
 
 // static INLINE YV12_BUFFER_CONFIG *get_ref_frame(AV2_COMMON *cm, int index) {
 //   if (is_tip_ref_frame(index)) return &cm->tip_ref.tip_frame->buf;
@@ -3751,6 +3751,9 @@ static INLINE int av2_num_planes(const AV2_COMMON *cm) {
 static INLINE void av2_init_above_context(CommonContexts *above_contexts,
                                           int num_planes, int tile_row,
                                           MACROBLOCKD *xd) {
+    UNUSED(xd);
+    UNUSED(tile_row);
+    UNUSED(above_contexts);
   for (int i = 0; i < num_planes; ++i) {
     // xd->above_entropy_context[i] = above_contexts->entropy[i][tile_row];
     // xd->above_partition_context[i] = above_contexts->partition[i][tile_row];
@@ -3759,7 +3762,7 @@ static INLINE void av2_init_above_context(CommonContexts *above_contexts,
 
 static INLINE void av2_init_macroblockd(AV2_COMMON *cm, MACROBLOCKD *xd) {
   const int num_planes = av2_num_planes(cm);
-  const CommonQuantParams *const quant_params = &cm->quant_params;
+  //const CommonQuantParams *const quant_params = &cm->quant_params;
 
   for (int i = 0; i < num_planes; ++i) {
     if (xd->plane[i].plane_type == PLANE_TYPE_Y) {
@@ -3800,6 +3803,9 @@ static INLINE void set_entropy_context(MACROBLOCKD *xd, int mi_row, int mi_col,
     assert(row_offset >= 0);
     assert(col_offset >= 0);
     const int above_idx = col_offset;
+    UNUSED(pd);
+    UNUSED(row_offset);
+    UNUSED(above_idx);
     //const int left_idx = row_offset & MAX_MIB_MASK;
     // pd->above_entropy_context =
     //     &xd->above_entropy_context[i][above_idx >> pd->subsampling_x];
@@ -4333,6 +4339,8 @@ static INLINE void set_mi_offsets(const CommonModeInfoParams *const mi_params,
                                   MACROBLOCKD *const xd, int mi_row, int mi_col,
                                   int x_inside_boundary,
                                   int y_inside_boundary) {
+    UNUSED(x_inside_boundary);
+    UNUSED(y_inside_boundary);
   // 'mi_grid_base' should point to appropriate memory in 'mi'.
   const int mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
   const int mi_alloc_idx = get_alloc_mi_idx(mi_params, mi_row, mi_col);
@@ -4342,15 +4350,15 @@ static INLINE void set_mi_offsets(const CommonModeInfoParams *const mi_params,
   //mi_params->submi_grid_base[mi_grid_idx] =
   //    &mi_params->mi_alloc_sub[mi_alloc_idx];
   //xd->submi = mi_params->submi_grid_base + mi_grid_idx;
-  for (int y = 0; y < y_inside_boundary; y++) {
-    for (int x = 0; x < x_inside_boundary; x++) {
-      if (x == 0 && y == 0) continue;
-      const int mi_alloc_sub_idx =
-          get_alloc_mi_idx(mi_params, mi_row + y, mi_col + x);
-      //xd->submi[y * mi_params->mi_stride + x] =
-      //    &mi_params->mi_alloc_sub[mi_alloc_sub_idx];
-    }
-  }
+  //for (int y = 0; y < y_inside_boundary; y++) {
+  //  for (int x = 0; x < x_inside_boundary; x++) {
+  //    if (x == 0 && y == 0) continue;
+  //    //const int mi_alloc_sub_idx =
+  //    //    get_alloc_mi_idx(mi_params, mi_row + y, mi_col + x);
+  //    //xd->submi[y * mi_params->mi_stride + x] =
+  //    //    &mi_params->mi_alloc_sub[mi_alloc_sub_idx];
+  //  }
+  //}
   // 'xd->tx_type_map' should point to an offset in 'mi_params->tx_type_map'.
   if (xd->tree_type != CHROMA_PART) {
     xd->tx_type_map = mi_params->tx_type_map + mi_grid_idx;
@@ -4458,24 +4466,24 @@ static AVM_INLINE bool is_bsize_above_decoupled_thresh(BLOCK_SIZE bsize) {
   return bsize >= BLOCK_64X64 && bsize <= BLOCK_LARGEST;
 }
 
-// Whether the partition tree contains a block size that is strictly smaller
-// than width x height.
-static AVM_INLINE bool tree_has_bsize_smaller_than(const PARTITION_TREE *ptree,
-                                                   int width, int height) {
-  if (!ptree || ptree->partition == PARTITION_INVALID) {
-    return false;
-  }
-  const BLOCK_SIZE bsize = ptree->bsize;
-  if (ptree->partition == PARTITION_NONE) {
-    return block_size_wide[bsize] < width && block_size_high[bsize] < height;
-  }
-  for (int idx = 0; idx < 4; idx++) {
-    if (tree_has_bsize_smaller_than(ptree->sub_tree[idx], width, height)) {
-      return true;
-    }
-  }
-  return false;
-}
+//// Whether the partition tree contains a block size that is strictly smaller
+//// than width x height.
+//static AVM_INLINE bool tree_has_bsize_smaller_than(const PARTITION_TREE *ptree,
+//                                                   int width, int height) {
+//  if (!ptree || ptree->partition == PARTITION_INVALID) {
+//    return false;
+//  }
+//  const BLOCK_SIZE bsize = ptree->bsize;
+//  if (ptree->partition == PARTITION_NONE) {
+//    return block_size_wide[bsize] < width && block_size_high[bsize] < height;
+//  }
+//  for (int idx = 0; idx < 4; idx++) {
+//    if (tree_has_bsize_smaller_than(ptree->sub_tree[idx], width, height)) {
+//      return true;
+//    }
+//  }
+//  return false;
+//}
 
 static AVM_INLINE bool is_sdp_share_partition(PARTITION_TYPE luma_partition,
                                               PARTITION_TYPE child_partition) {
@@ -5685,8 +5693,8 @@ static const int is_ibp_enabled[16] = { 0, 1, 0, 0, 1, 0, 1, 0,
 
 #define DISPLAY_ORDER_HINT_BITS 30
 #define RELATIVE_DIST_BITS 8
-//#define REF_RESTRICTED_DOH \
-//  ((1 << (DISPLAY_ORDER_HINT_BITS - 1)) - 1 - REF_FRAMES)
+#define REF_RESTRICTED_DOH \
+  ((1 << (DISPLAY_ORDER_HINT_BITS - 1)) - 1 - REF_FRAMES)
 
 // static INLINE int get_relative_dist(const SV2_OrderHintInfo *oh, int a, int b) {
 //   if (oh->order_hint_bits_minus_1 < 0) return 0;
@@ -6282,6 +6290,7 @@ static INLINE bool av2_skip_reference_buffer_update(
     bool clear_multiple_insert_in_one, int ref_index, int first_ref_index) {
   return clear_multiple_insert_in_one && ref_index != first_ref_index;
 }
+/* clang-format on */
 
 #ifdef __cplusplus
 }  // extern "C"

@@ -972,7 +972,7 @@ typedef enum ATTRIBUTE_PACKED {
 // NOTE: A limited number of unidirectional reference pairs can be signalled for
 //       compound prediction. The use of skip mode, on the other hand, makes it
 //       possible to have a reference pair not listed for explicit signaling.
-#define MODE_CTX_REF_FRAMES (SV1_TOTAL_REFS_PER_FRAME + TOTAL_COMP_REFS)
+#define SV1_MODE_CTX_REF_FRAMES (SV1_TOTAL_REFS_PER_FRAME + TOTAL_COMP_REFS)
 
 typedef enum ATTRIBUTE_PACKED {
     RESTORE_NONE,
@@ -1561,9 +1561,6 @@ void(*error_handler)(
     EbPtr handle,
     uint32_t errorCode);
 } EbCallback;
-
-// Common Macros
-#define UNUSED(x) (void)(x)
 
 //***Encoding Parameters***
 #define BLOCK_SIZE_64                               64u

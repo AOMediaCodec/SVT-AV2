@@ -8525,7 +8525,7 @@ static void md_encode_block_light_pd1(PictureControlSet* pcs, ModeDecisionContex
     ctx->me_cand_offset = ctx->me_block_offset * pcs->ppcs->pa_me_data->max_cand;
 
     ctx->tot_ref_frame_types = pcs->ppcs->tot_ref_frame_types;
-    memcpy(ctx->ref_frame_type_arr, pcs->ppcs->ref_frame_type_arr, sizeof(MvReferenceFrame) * MODE_CTX_REF_FRAMES);
+    memcpy(ctx->ref_frame_type_arr, pcs->ppcs->ref_frame_type_arr, sizeof(MvReferenceFrame) * SV1_MODE_CTX_REF_FRAMES);
 
     // ref_frame_type_arr is pruned in PD for S-Frame RA mode,
     // determine_best_references() may add back some ref frame types
@@ -8832,7 +8832,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         aom_av1_set_ssim_rdmult(ctx, pcs, mi_row, mi_col);
     }
     ctx->tot_ref_frame_types = pcs->ppcs->tot_ref_frame_types;
-    memcpy(ctx->ref_frame_type_arr, pcs->ppcs->ref_frame_type_arr, sizeof(MvReferenceFrame) * MODE_CTX_REF_FRAMES);
+    memcpy(ctx->ref_frame_type_arr, pcs->ppcs->ref_frame_type_arr, sizeof(MvReferenceFrame) * SV1_MODE_CTX_REF_FRAMES);
 
     derive_me_offsets(pcs->ppcs->scs, pcs, ctx);
 

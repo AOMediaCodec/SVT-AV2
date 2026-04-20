@@ -82,7 +82,7 @@ typedef struct MacroBlockD {
     // block dimension in the unit of mode_info.
     uint8_t n8_w, n8_h;
     uint8_t n4_w, n4_h; // for warped motion
-    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
+    uint8_t ref_mv_count[SV1_MODE_CTX_REF_FRAMES];
 #if CONFIG_SMVP_IMPROVEMENT
     SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE];
     CandidateMv         derived_mv_stack[MAX_REF_MV_STACK_SIZE];

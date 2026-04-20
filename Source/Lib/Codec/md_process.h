@@ -910,7 +910,7 @@ typedef struct ModeDecisionContext {
     // Used to store results of MD
     PC_TREE*         pc_tree;
     bool             copied_neigh_arrays;
-    MvReferenceFrame ref_frame_type_arr[MODE_CTX_REF_FRAMES];
+    MvReferenceFrame ref_frame_type_arr[SV1_MODE_CTX_REF_FRAMES];
     uint8_t          tot_ref_frame_types;
 
     NeighborArrayUnit* recon_neigh_y;
@@ -1032,9 +1032,9 @@ typedef struct ModeDecisionContext {
     Mv       best_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
     int8_t   valid_pme_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
     // Store MVP during MD search - only results are forwarded to encdec
-    CandidateMv ref_mv_stack[MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
+    CandidateMv ref_mv_stack[SV1_MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
     // Store inter_mode_ctx for each reference during MD search - only ctx for winning ref frame is forwarded to encdec
-    int16_t              inter_mode_ctx[MODE_CTX_REF_FRAMES];
+    int16_t              inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
     EbPictureBufferDesc* input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
@@ -1165,7 +1165,7 @@ typedef struct ModeDecisionContext {
     uint8_t         inject_new_pme;
     TxShortcutCtrls tx_shortcut_ctrls;
     // [SV1_TOTAL_REFS_PER_FRAME + 1]
-    uint64_t estimate_ref_frames_num_bits[MODE_CTX_REF_FRAMES];
+    uint64_t estimate_ref_frames_num_bits[SV1_MODE_CTX_REF_FRAMES];
     // Maximum number of candidates MD can support
     uint32_t max_nics;
     // Maximum number of candidates MD can support

@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-
+    /* clang-format off */
 //----From enums.h----
 typedef char PARTITION_CONTEXT;
 //----From enums.h----
@@ -878,6 +878,7 @@ static const int tx_size_high_unit[TX_SIZES_ALL] = {
 //   DCT8,  // V_FLIPADST,         // FLIPADST in vertical, identity in horizontal
 //   IDT,   // H_FLIPADST,         // Identity in vertical, FLIPADST in horizontal
 // };
+/* clang-format on */
 #ifdef __cplusplus
 } // extern "C"
 #endif

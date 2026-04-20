@@ -3188,6 +3188,7 @@ static INLINE int mv_check_bounds(const MvLimits* mv_limits, const Mv* mv) {
         (mv->x >> 3) < mv_limits->col_min || (mv->x >> 3) > mv_limits->col_max;
 }
 
+#if !INTRA_DC_ONLY
 static void assert_release(int statement) {
     if (statement == 0) {
         SVT_LOG("ASSERT_ERRRR\n");
@@ -3382,6 +3383,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         INC_MD_CAND_CNT((*cand_cnt), pcs->ppcs->max_can_count);
     }
 }
+#endif
 
 static void inject_intra_candidates_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                               uint32_t* candidate_total_cnt) {
@@ -3480,6 +3482,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     return;
 }
 
+#if !INTRA_DC_ONLY
 static void inject_filter_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            uint32_t* candidate_total_cnt) {
     FilterIntraMode intra_mode_start = FILTER_DC_PRED;
@@ -3531,6 +3534,7 @@ static void inject_filter_intra_candidates(PictureControlSet* pcs, ModeDecisionC
 
     return;
 }
+#endif
 
 static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                        uint32_t* candidate_total_cnt) {
@@ -3574,6 +3578,7 @@ int svt_av2_allow_palette(int allow_palette, BlockSize bsize) {
     return allow_palette && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 && bsize >= SV1_BLOCK_8X8;
 }
 
+#if !INTRA_DC_ONLY
 void search_palette_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, PaletteInfo* palette_cand,
                          uint8_t* palette_size_array, uint32_t* tot_palette_cands);
 
@@ -3628,6 +3633,7 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
 
     return;
 }
+#endif
 
 static INLINE void eliminate_candidate_based_on_pme_me_results(ModeDecisionContext* ctx, uint8_t* dc_cand_only_flag) {
     if (ctx->md_pme_dist != (uint32_t)~0 || ctx->md_me_dist != (uint32_t)~0) {
@@ -3758,7 +3764,18 @@ void generate_md_stage_0_cand_light_pd1(ModeDecisionContext* ctx, uint32_t* cand
     ctx->injected_mv_count = 0;
     ctx->inject_new_me     = 1;
     if (slice_type != I_SLICE) {
+#if INTRA_DC_ONLY
+        if (ctx->lpd1_ctrls.pd1_level == REGULAR_PD1) {
+            // Should never get here; only to avoid build warning when this debugging macro is on
+            assert(0);
+            svt_aom_inject_inter_candidates(pcs, ctx, &cand_total_cnt);
+        }
+        else{
+            inject_inter_candidates_light_pd1(pcs, ctx, &cand_total_cnt);
+        }
+#else
         inject_inter_candidates_light_pd1(pcs, ctx, &cand_total_cnt);
+#endif
     }
     //----------------------
     // Intra
@@ -3790,7 +3807,11 @@ void generate_md_stage_0_cand_light_pd1(ModeDecisionContext* ctx, uint32_t* cand
 
 EbErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                                      uint32_t* candidate_total_count_ptr) {
+#if INTRA_DC_ONLY
+    UNUSED(pc_tree);
+#else
     const SequenceControlSet* scs            = pcs->scs;
+#endif
     const SliceType           slice_type     = pcs->slice_type;
     uint32_t                  cand_total_cnt = 0;
     // Reset duplicates variables

@@ -804,7 +804,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             metadata_sz                    = svt_metadata_size(temp_entry->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
         }
 
-        svt_avm_write_frame_obu(pcs->bitstream_ptr, scs, pcs, 0);
+        svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0);
 
         output_stream_ptr->n_alloc_len = (uint32_t)(svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) + TD_SIZE +
                                                     metadata_sz);
@@ -831,7 +831,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             svt_aom_bitstream_reset(queue_entry_ptr->bitstream_ptr);
             svt_aom_write_metadata_av1(
                 queue_entry_ptr->bitstream_ptr, temp_entry->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
-            svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, scs, pcs, 1);
+            svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1);
             svt_metadata_array_free(&temp_entry->metadata);
         }
 

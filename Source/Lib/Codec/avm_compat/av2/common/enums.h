@@ -1319,9 +1319,9 @@ typedef uint8_t TXFM_CONTEXT;
 // NOTE: A limited number of unidirectional reference pairs can be signalled for
 //       compound prediction. The use of skip mode, on the other hand, makes it
 //       possible to have a reference pair not listed for explicit signaling.
-// #define MODE_CTX_REF_FRAMES                                \
-//   (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 3) / 2 + \
-//    2)  // additional combinations for the same reference of compound mode
+ #define MODE_CTX_REF_FRAMES                                \
+   (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 3) / 2 + \
+    2)  // additional combinations for the same reference of compound mode
 
 // With k=INTER_REFS_PER_FRAMES, indices 0 to k-1 represent rank 1 to rank k
 // references. The next k(k-1)/2 indices are left for compound reference types
@@ -1340,8 +1340,8 @@ typedef uint8_t TXFM_CONTEXT;
 // frame in cm->cur_frame, INTER_REFS_PER_FRAME for scaled references on the
 // encoder in the cpi->scaled_ref_buf array.
 // Each substream has its own sub-DPB.
-// #define FRAME_BUFFERS \
-//   (REF_FRAMES + 1 + INTER_REFS_PER_FRAME) * AVM_MAX_NUM_STREAMS
+ #define FRAME_BUFFERS \
+   (REF_FRAMES + 1 + INTER_REFS_PER_FRAME) * AVM_MAX_NUM_STREAMS
 
 //#define TIP_FRAME (MODE_CTX_REF_FRAMES - 1)
 //#define TIP_FRAME_INDEX (INTER_REFS_PER_FRAME + 1)

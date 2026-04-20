@@ -38,7 +38,7 @@ extern "C" {
 //                            EntropyCoder* ec, EbPictureBufferDesc* coeff_ptr, struct PARTITION_TREE* ptree, int mi_row,
 //                            int mi_col);
 void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd,
-    /*EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr,*/ PictureControlSet* pcs, uint16_t tile_idx,
+    EntropyCodingContext* ec_ctx, /*SuperBlock* sb_ptr, */ PictureControlSet * pcs, uint16_t tile_idx,
     EntropyCoder* ec, /*EbPictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row,
     int mi_col, BLOCK_SIZE bsize);
 

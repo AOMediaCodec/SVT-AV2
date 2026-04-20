@@ -2419,7 +2419,7 @@ static uint32_t write_tilegroup_header(AV2_COMMON* cm, ObuType obu_type, struct 
  *   [write_tilegroup_header]  first_tile_group_in_frame + frame_header + tile_indices
  *   [tile data]               tile_size_prefix? + entropy-coded tile bytes
  */
-EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, SequenceControlSet* scs, PictureControlSet* pcs,
+EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs,
                                     uint8_t show_existing) {
     OutputBitstreamUnit*     output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
     PictureParentControlSet* ppcs                 = pcs->ppcs;
