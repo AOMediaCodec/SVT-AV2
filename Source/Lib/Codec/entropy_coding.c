@@ -1326,23 +1326,26 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
     //av2_mark_block_as_coded(xd, bsize, cm->sb_size);
 
+    // Temporary check that blk_ptr is non-null since we for PARTITION_NONE, which may not
+    // be accurate for incomplete blocks
+    if (blk_ptr) {
+        svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
+        pcs->ppcs->tot_qindex += blk_ptr->qindex * bw * bh;
+        pcs->ppcs->valid_qindex_area += bw * bh;
+        svt_release_mutex(pcs->entropy_coding_pic_mutex);
+        // Update the neighbors
+        //int blk_org_x = mi_col << 2;
+        //int blk_org_y = mi_row << 2;
+        //ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, bsize);
 
-    svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
-    pcs->ppcs->tot_qindex += blk_ptr->qindex * bw * bh;
-    pcs->ppcs->valid_qindex_area += bw * bh;
-    svt_release_mutex(pcs->entropy_coding_pic_mutex);
-    // Update the neighbors
-    //int blk_org_x = mi_col << 2;
-    //int blk_org_y = mi_row << 2;
-    //ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, bsize);
-
-    // TODO: Remove casting
-    if (svt_av2_allow_palette(pcs->ppcs->palette_level, (BlockSize)bsize)) {
-        // free ENCDEC palette info buffer
-        assert(blk_ptr->palette_info->color_idx_map != NULL && "free palette:Null");
-        EB_FREE(blk_ptr->palette_info->color_idx_map);
-        blk_ptr->palette_info->color_idx_map = NULL;
-        EB_FREE(blk_ptr->palette_info);
+        // TODO: Remove casting
+        if (svt_av2_allow_palette(pcs->ppcs->palette_level, (BlockSize)bsize)) {
+            // free ENCDEC palette info buffer
+            assert(blk_ptr->palette_info->color_idx_map != NULL && "free palette:Null");
+            EB_FREE(blk_ptr->palette_info->color_idx_map);
+            blk_ptr->palette_info->color_idx_map = NULL;
+            EB_FREE(blk_ptr->palette_info);
+        }
     }
 }
 
