@@ -612,7 +612,7 @@ EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
     xd->mi[0]->mode = cand_bf->cand->block_mi.mode;       //TODO HOW SHOULD WE FEED the XD MBMODEINFO?
     xd->mi[0]->uv_mode = cand_bf->cand->block_mi.uv_mode;
    
-    int call_new_intra_pred = !hbd_md;
+    int call_new_intra_pred = 0;
     if(call_new_intra_pred){  
         svt2_build_av2_intra_prediction(
             ctx,
@@ -1000,17 +1000,17 @@ void svt2_build_av2_intra_prediction(
         // Copy neighbour arrays
         if (blk_org_y != 0) {          
             for(int i=0; i<(bwidth * 2); i++){
-                top_neigh_array[i] = (uint16_t) recon_neigh->top_array[blk_org_x + i];
+                top_neigh_array[1 + i] = (uint16_t)(recon_neigh->top_array[blk_org_x + i]);
             }
         }
         if (blk_org_x != 0) {  
             for(int i=0; i<(bheight * 2); i++){
-                left_neigh_array[i] = (uint16_t) recon_neigh->left_array[blk_org_y + i];
+                left_neigh_array[1 + i] = (uint16_t)(recon_neigh->left_array[blk_org_y + i]);
             }      
         }
         if (blk_org_y != 0 && blk_org_x != 0) { 
             top_neigh_array[0] = left_neigh_array[0] =
-                    (uint16_t)recon_neigh->top_left_array[recon_neigh->max_pic_h + blk_org_x - blk_org_y];            
+                    (uint16_t)(recon_neigh->top_left_array[recon_neigh->max_pic_h + blk_org_x - blk_org_y]);
         }
 
 

@@ -215,11 +215,13 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->tile_ctx = pcs->ec_info[tile_idx]->ec->fc;
                     xd->above_right_mbmi = NULL;
                     xd->bottom_left_mbmi = NULL;
+                    xd->is_chroma_ref = 1;
                     MB_MODE_INFO mbmi;
                     mbmi.y_mode_idx = 0;
                     mbmi.joint_y_mode_delta_angle = 0;
                     mbmi.uv_mode = 0;
                     mbmi.uv_mode_idx = 0;
+                    mbmi.sb_type[PLANE_TYPE_Y] = mbmi.sb_type[PLANE_TYPE_UV] = BLOCK_64X64;
                     MB_MODE_INFO* mbmi_ptr = &mbmi;
                     xd->mi = &mbmi_ptr;
                     xd->mi[0] = &mbmi;
@@ -231,6 +233,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     av2cm->mi_params.mi_cols = pcs->ppcs->av1_cm->mi_cols;
                     av2cm->seq_params.subsampling_x = 1;
                     av2cm->seq_params.subsampling_y = 1;
+                    av2cm->seq_params.monochrome = 0;
                     av2cm->sb_size = BLOCK_64X64;
                     if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;

@@ -2803,7 +2803,14 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             }
                         }
                         // PD0 is only skipped if there is a single depth to test
+#if SHUT_PD0
+                        if (pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_OFF) {
+                            md_ctx->pred_depth_only = 0;
+                        }
+                        else if (skip_pd_pass_0) {
+#else
                         if (skip_pd_pass_0) {
+#endif
                             md_ctx->pred_depth_only = 1;
                         }
 
