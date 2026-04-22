@@ -133,7 +133,7 @@ static INLINE int32_t av1_get_max_eob(TxSize tx_size) {
     if (tx_size == SV1_TX_16X64 || tx_size == SV1_TX_64X16) {
         return 512;
     }
-    return tx_size_2d[tx_size];
+    return SV1_tx_size_2d[tx_size];
 }
 
 static INLINE void get_flip_cfg(TxType tx_type, int32_t* ud_flip, int32_t* lr_flip) {
@@ -181,11 +181,11 @@ static INLINE void set_flip_cfg(TxType tx_type, Txfm2dFlipCfg* cfg) {
 }
 
 static INLINE int32_t get_txw_idx(TxSize tx_size) {
-    return tx_size_wide_log2[tx_size] - tx_size_wide_log2[0];
+    return SV1_tx_size_wide_log2[tx_size] - SV1_tx_size_wide_log2[0];
 }
 
 static INLINE int32_t get_txh_idx(TxSize tx_size) {
-    return tx_size_high_log2[tx_size] - tx_size_high_log2[0];
+    return SV1_tx_size_high_log2[tx_size] - SV1_tx_size_high_log2[0];
 }
 
 static const TxfmType av1_txfm_type_ls[5][TX_TYPES_1D] = {

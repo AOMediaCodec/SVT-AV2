@@ -710,7 +710,7 @@ int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t 
         return 0;
     }
 
-    const int32_t bw_unit              = SV1_block_size_wide[bsize] >> tx_size_wide_log2[0];
+    const int32_t bw_unit              = SV1_block_size_wide[bsize] >> SV1_tx_size_wide_log2[0];
     const int32_t plane_bw_unit        = AOMMAX(bw_unit >> ss_x, 1);
     const int32_t top_right_count_unit = eb_tx_size_wide_unit[txsz];
 
@@ -994,7 +994,7 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
         // Bottom-left pixels are in the bottom-left block, which is not available.
         return 0;
     } else {
-        const int32_t bh_unit                = SV1_block_size_high[bsize] >> tx_size_high_log2[0];
+        const int32_t bh_unit                = SV1_block_size_high[bsize] >> SV1_tx_size_high_log2[0];
         const int32_t plane_bh_unit          = AOMMAX(bh_unit >> ss_y, 1);
         const int32_t bottom_left_count_unit = eb_tx_size_high_unit[txsz];
 
@@ -1013,7 +1013,7 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
         // and/or bottom-left superblocks. But only the left superblock is
         // available, so check if all required pixels fall in that superblock.
         if (blk_col_in_sb == 0) {
-            const int32_t blk_start_row_off = blk_row_in_sb << (bh_in_mi_log2 + MI_SIZE_LOG2 - tx_size_wide_log2[0]) >>
+            const int32_t blk_start_row_off = blk_row_in_sb << (bh_in_mi_log2 + MI_SIZE_LOG2 - SV1_tx_size_wide_log2[0]) >>
                 ss_y;
             const int32_t row_off_in_sb  = blk_start_row_off + row_off;
             const int32_t sb_height_unit = sb_mi_size >> ss_y;

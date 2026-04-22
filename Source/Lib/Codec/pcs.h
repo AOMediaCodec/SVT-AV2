@@ -133,11 +133,11 @@ typedef struct Quants {
 #endif
 } Quants;
 
-// The Dequants structure is used only for internal quantizer setup in
+// The SV1_Dequants structure is used only for internal quantizer setup in
 // av1_quantize.c.
 // Fields are sufffixed according to whether or not they're expressed in
 // the same coefficient shift/precision as TX or a fixed Q3 format.
-typedef struct Dequants {
+typedef struct SV1_Dequants {
 #if CONFIG_EXTQUANT
     DECLARE_ALIGNED(32, int32_t, y_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
     DECLARE_ALIGNED(32, int32_t, u_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
@@ -147,7 +147,7 @@ typedef struct Dequants {
     DECLARE_ALIGNED(16, int16_t, u_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
     DECLARE_ALIGNED(16, int16_t, v_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
 #endif
-} Dequants;
+} SV1_Dequants;
 
 typedef struct MacroblockdPlane {
     // TranLow *dqcoeff;

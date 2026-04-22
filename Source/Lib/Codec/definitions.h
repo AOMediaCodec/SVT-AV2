@@ -1,4 +1,4 @@
-/*
+﻿/*
 * Copyright(c) 2019 Intel Corporation
 * Copyright (c) 2016, Alliance for Open Media. All rights reserved
 *
@@ -212,7 +212,7 @@ typedef struct TfControls {
     // Full-Pel search)
     uint32_t me_exit_th;
     // Specifies whether to perform Sub-Pel search for only the 64x64 block or to use default
-    // size(s) (32x32 or/ and 16x16) (∞: perform Sub-Pel search for default size(s), else if the
+    // size(s) (32x32 or/ and 16x16) (8: perform Sub-Pel search for default size(s), else if the
     // deviation between the 64x64 ME distortion and the sum of the 4 32x32 ME distortions is less
     // than use_pred_64x64_only_th then perform Sub - Pel search for only the 64x64 block
     uint8_t use_pred_64x64_only_th;
@@ -379,16 +379,16 @@ one more than the minimum. */
 #define MAX_TX_SQUARE (MAX_TX_SIZE * MAX_TX_SIZE)
 
 // Pad 4 extra columns to remove horizontal availability check.
-#define TX_PAD_HOR_LOG2 2
-#define TX_PAD_HOR 4
+#define SV1_TX_PAD_HOR_LOG2 2
+#define SV1_TX_PAD_HOR 4
 // Pad 6 extra rows (2 on top and 4 on bottom) to remove vertical availability
 // check.
-#define TX_PAD_TOP 2
-#define TX_PAD_BOTTOM 4
-#define TX_PAD_VER (TX_PAD_TOP + TX_PAD_BOTTOM)
+#define SV1_TX_PAD_TOP 2
+#define SV1_TX_PAD_BOTTOM 4
+#define SV1_TX_PAD_VER (SV1_TX_PAD_TOP + SV1_TX_PAD_BOTTOM)
 // Pad 16 extra bytes to avoid reading overflow in SIMD optimization.
-#define TX_PAD_END 16
-#define TX_PAD_2D ((MAX_TX_SIZE + TX_PAD_HOR) * (MAX_TX_SIZE + TX_PAD_VER) + TX_PAD_END)
+#define SV1_TX_PAD_END 16
+#define SV1_TX_PAD_2D ((MAX_TX_SIZE + SV1_TX_PAD_HOR) * (MAX_TX_SIZE + SV1_TX_PAD_VER) + SV1_TX_PAD_END)
 #define DIST_PRECISION_BITS 4
 
 // AV1 Loop Filter
@@ -766,21 +766,21 @@ static const TxType tx_type_group[MAX_TX_TYPE_GROUP][TX_TYPES] = {{DCT_DCT, INVA
 
 typedef enum ATTRIBUTE_PACKED {
     // DCT only
-    EXT_TX_SET_DCTONLY,
+    SV1_EXT_TX_SET_DCTONLY,
     // DCT + Identity only
-    EXT_TX_SET_DCT_IDTX,
+    SV1_EXT_TX_SET_DCT_IDTX,
     // Discrete Trig transforms w/o flip (4) + Identity (1)
-    EXT_TX_SET_DTT4_IDTX,
+    SV1_EXT_TX_SET_DTT4_IDTX,
     // Discrete Trig transforms w/o flip (4) + Identity (1) + 1D Hor/vert DCT (2)
-    EXT_TX_SET_DTT4_IDTX_1DDCT,
+    SV1_EXT_TX_SET_DTT4_IDTX_1DDCT,
     // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver DCT (2)
-    EXT_TX_SET_DTT9_IDTX_1DDCT,
+    SV1_EXT_TX_SET_DTT9_IDTX_1DDCT,
     // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver (6)
-    EXT_TX_SET_ALL16,
-    EXT_TX_SET_TYPES
-} TxSetType;
+    SV1_EXT_TX_SET_ALL16,
+    SV1_EXT_TX_SET_TYPES
+} SV1_TxSetType;
 
-typedef struct TxfmParam {
+typedef struct SV1_TxfmParam {
     // for both forward and inverse transforms
     TxType  tx_type;
     TxSize  tx_size;
@@ -789,10 +789,10 @@ typedef struct TxfmParam {
     // are the pixel buffers octets or shorts?  This should collapse to
     // bd==8 implies !is_hbd, but that's not certain right now.
     int32_t   is_hbd;
-    TxSetType tx_set_type;
+    SV1_TxSetType tx_set_type;
     // for inverse transforms only
     int32_t eob;
-} TxfmParam;
+} SV1_TxfmParam;
 
 #define IS_2D_TRANSFORM(tx_type) (tx_type < IDTX)
 

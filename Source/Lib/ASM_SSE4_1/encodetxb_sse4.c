@@ -20,7 +20,7 @@
 
 void svt_av2_txb_init_levels_sse4_1(const TranLow* const coeff, const int32_t width, const int32_t height,
                                     uint8_t* const levels) {
-    const int     stride = width + TX_PAD_HOR;
+    const int     stride = width + SV1_TX_PAD_HOR;
     const __m128i zeros  = _mm_setzero_si128();
 
     int            i  = 0;

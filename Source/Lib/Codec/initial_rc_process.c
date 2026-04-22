@@ -805,7 +805,7 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
             // then adjusted per TU prior of the quantization at svt_aom_quantize_inv_quantize() depending on the qindex offset(s)
             if (pcs->picture_number == 0) {
                 Quants* const   quants_8bit = &scs->enc_ctx->quants_8bit;
-                Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
+                SV1_Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
 #if CONFIG_EXTQUANT
                 svt_av2_build_quantizer(EB_EIGHT_BIT,
                                         0,
@@ -823,7 +823,7 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
 
                 if (scs->static_config.encoder_bit_depth == EB_TEN_BIT) {
                     Quants* const   quants_bd = &scs->enc_ctx->quants_bd;
-                    Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
+                    SV1_Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
 #if CONFIG_EXTQUANT
                     svt_av2_build_quantizer(
                         EB_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);

@@ -82,7 +82,7 @@ static INLINE __m128i get_coeff_contexts_kernel_sse2(__m128i* const level) {
 
 static INLINE void get_4_nz_map_contexts_2d(const uint8_t* levels, const int32_t height, const ptrdiff_t* const offsets,
                                             int8_t* const coeff_contexts) {
-    const int32_t stride              = 4 + TX_PAD_HOR;
+    const int32_t stride              = 4 + SV1_TX_PAD_HOR;
     const __m128i pos_to_offset_large = _mm_set1_epi8(21);
     __m128i       pos_to_offset = (height == 4) ? _mm_setr_epi8(0, 1, 6, 6, 1, 6, 6, 21, 6, 6, 21, 21, 6, 21, 21, 21)
                                                 : _mm_setr_epi8(0, 11, 11, 11, 11, 11, 11, 11, 6, 6, 21, 21, 6, 21, 21, 21);
@@ -109,7 +109,7 @@ static INLINE void get_4_nz_map_contexts_2d(const uint8_t* levels, const int32_t
 
 static INLINE void get_8_coeff_contexts_2d(const uint8_t* levels, const int32_t height, const ptrdiff_t* const offsets,
                                            int8_t* coeff_contexts) {
-    const int32_t stride = 8 + TX_PAD_HOR;
+    const int32_t stride = 8 + SV1_TX_PAD_HOR;
     int8_t*       cc     = coeff_contexts;
     int32_t       row    = height;
     __m128i       count;
@@ -148,7 +148,7 @@ static INLINE void get_8_coeff_contexts_2d(const uint8_t* levels, const int32_t 
 static INLINE void get_16n_coeff_contexts_2d(const uint8_t* levels, const int32_t real_width, const int32_t real_height,
                                              const int32_t width, const int32_t height, const ptrdiff_t* const offsets,
                                              int8_t* coeff_contexts) {
-    const int32_t stride = width + TX_PAD_HOR;
+    const int32_t stride = width + SV1_TX_PAD_HOR;
     int8_t*       cc     = coeff_contexts;
     int32_t       row    = height;
     __m128i       pos_to_offset[5];
@@ -200,7 +200,7 @@ static INLINE void get_16n_coeff_contexts_2d(const uint8_t* levels, const int32_
         pos_to_offset[3]       = pos_to_offset[4];
         pos_to_offset_large[0] = pos_to_offset_large[1];
         pos_to_offset_large[1] = pos_to_offset_large[2];
-        levels += TX_PAD_HOR;
+        levels += SV1_TX_PAD_HOR;
     } while (--row);
 
     coeff_contexts[0] = 0;
@@ -208,7 +208,7 @@ static INLINE void get_16n_coeff_contexts_2d(const uint8_t* levels, const int32_
 
 static INLINE void get_4_nz_map_contexts_hor(const uint8_t* levels, const int32_t height,
                                              const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
-    const int32_t stride        = 4 + TX_PAD_HOR;
+    const int32_t stride        = 4 + SV1_TX_PAD_HOR;
     const __m128i pos_to_offset = _mm_setr_epi8(SIG_COEF_CONTEXTS_2D + 0,
                                                 SIG_COEF_CONTEXTS_2D + 5,
                                                 SIG_COEF_CONTEXTS_2D + 10,
@@ -244,7 +244,7 @@ static INLINE void get_4_nz_map_contexts_hor(const uint8_t* levels, const int32_
 
 static INLINE void get_4_nz_map_contexts_ver(const uint8_t* levels, const int32_t height,
                                              const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
-    const int32_t stride              = 4 + TX_PAD_HOR;
+    const int32_t stride              = 4 + SV1_TX_PAD_HOR;
     const __m128i pos_to_offset_large = _mm_set1_epi8(SIG_COEF_CONTEXTS_2D + 10);
     __m128i       pos_to_offset       = _mm_setr_epi8(SIG_COEF_CONTEXTS_2D + 0,
                                           SIG_COEF_CONTEXTS_2D + 0,
@@ -282,7 +282,7 @@ static INLINE void get_4_nz_map_contexts_ver(const uint8_t* levels, const int32_
 
 static INLINE void get_8_coeff_contexts_hor(const uint8_t* levels, const int32_t height, const ptrdiff_t* const offsets,
                                             int8_t* coeff_contexts) {
-    const int32_t stride        = 8 + TX_PAD_HOR;
+    const int32_t stride        = 8 + SV1_TX_PAD_HOR;
     const __m128i pos_to_offset = _mm_setr_epi8(SIG_COEF_CONTEXTS_2D + 0,
                                                 SIG_COEF_CONTEXTS_2D + 5,
                                                 SIG_COEF_CONTEXTS_2D + 10,
@@ -318,7 +318,7 @@ static INLINE void get_8_coeff_contexts_hor(const uint8_t* levels, const int32_t
 
 static INLINE void get_8_coeff_contexts_ver(const uint8_t* levels, const int32_t height, const ptrdiff_t* const offsets,
                                             int8_t* coeff_contexts) {
-    const int32_t stride              = 8 + TX_PAD_HOR;
+    const int32_t stride              = 8 + SV1_TX_PAD_HOR;
     const __m128i pos_to_offset_large = _mm_set1_epi8(SIG_COEF_CONTEXTS_2D + 10);
     __m128i       pos_to_offset       = _mm_setr_epi8(SIG_COEF_CONTEXTS_2D + 0,
                                           SIG_COEF_CONTEXTS_2D + 0,
@@ -356,7 +356,7 @@ static INLINE void get_8_coeff_contexts_ver(const uint8_t* levels, const int32_t
 
 static INLINE void get_16n_coeff_contexts_hor(const uint8_t* levels, const int32_t width, const int32_t height,
                                               const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
-    const int32_t stride              = width + TX_PAD_HOR;
+    const int32_t stride              = width + SV1_TX_PAD_HOR;
     const __m128i pos_to_offset_large = _mm_setr_epi8(SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10,
                                                       SIG_COEF_CONTEXTS_2D + 10,
@@ -409,13 +409,13 @@ static INLINE void get_16n_coeff_contexts_hor(const uint8_t* levels, const int32
             w -= 16;
         } while (w);
 
-        levels += TX_PAD_HOR;
+        levels += SV1_TX_PAD_HOR;
     } while (--row);
 }
 
 static INLINE void get_16n_coeff_contexts_ver(const uint8_t* levels, const int32_t width, const int32_t height,
                                               const ptrdiff_t* const offsets, int8_t* coeff_contexts) {
-    const int32_t stride = width + TX_PAD_HOR;
+    const int32_t stride = width + SV1_TX_PAD_HOR;
     __m128i       pos_to_offset[3];
     __m128i       count;
     __m128i       level[5];
@@ -442,7 +442,7 @@ static INLINE void get_16n_coeff_contexts_ver(const uint8_t* levels, const int32
 
         pos_to_offset[0] = pos_to_offset[1];
         pos_to_offset[1] = pos_to_offset[2];
-        levels += TX_PAD_HOR;
+        levels += SV1_TX_PAD_HOR;
     } while (--row);
 }
 
@@ -459,7 +459,7 @@ void svt_av2_get_nz_map_contexts_sse2(const uint8_t* const levels, const int16_t
     const int32_t width       = get_txb_wide(tx_size);
     const int32_t height      = get_txb_high(tx_size);
 
-    const int32_t stride = width + TX_PAD_HOR;
+    const int32_t stride = width + SV1_TX_PAD_HOR;
 
     ptrdiff_t offsets[3];
 
