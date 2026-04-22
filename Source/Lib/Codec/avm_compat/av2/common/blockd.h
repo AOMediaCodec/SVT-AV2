@@ -1063,7 +1063,7 @@ static INLINE PREDICTION_MODE get_uv_mode(UV_PREDICTION_MODE mode) {
 //   return has_second_drl(mbmi) ? mbmi->ref_mv_idx[ref_idx] : mbmi->ref_mv_idx[0];
 // }
 
- PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO *mi);
+ PREDICTION_MODE svt_av2_get_joint_mode(const MB_MODE_INFO *mi);
 
 // static INLINE int is_global_mv_block(const MB_MODE_INFO *const mbmi,
 //                                      TransformationType type) {
@@ -3203,7 +3203,7 @@ static INLINE BLOCK_SIZE get_mb_plane_block_size(const MACROBLOCKD *xd,
 //   return tx_type;
 // }
 
-void av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
+void svt_av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
                             const int num_planes);
 
 // static INLINE TX_SIZE av2_get_adjusted_tx_size(TX_SIZE tx_size) {

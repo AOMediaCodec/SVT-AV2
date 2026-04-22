@@ -1698,7 +1698,7 @@ EbErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common*
     int32_t num_stripes = 0;
     for (int32_t i = 0; i < 1 /*cm->tile_rows*/; ++i) {
         //SV1_TileInfo tile_info;
-        //svt_av2_tile_set_row(&tile_info, cm, i);
+        //svt_aom_tile_set_row(&tile_info, cm, i);
 
         const int32_t mi_h         = cm->mi_rows; // tile_info.mi_row_end - tile_info.mi_row_start;
         const int32_t ext_h        = RESTORATION_UNIT_OFFSET + (mi_h << MI_SIZE_LOG2);

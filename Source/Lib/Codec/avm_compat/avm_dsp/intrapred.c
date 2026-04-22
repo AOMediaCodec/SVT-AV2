@@ -94,7 +94,7 @@ static INLINE void highbd_dc_predictor(uint16_t *dst, ptrdiff_t stride,
  * function — identical to AVM's intra_pred_highbd_sized.
  * ----------------------------------------------------------------------- */
 #define intra_pred_highbd_sized(type, width, height)                           \
-    void avm_highbd_##type##_predictor_##width##x##height##_c(                 \
+    void svt_avm_highbd_##type##_predictor_##width##x##height##_c(                 \
         uint16_t *dst, ptrdiff_t stride,                                       \
         const uint16_t *above, const uint16_t *left, int bd) {                 \
         highbd_##type##_predictor(dst, stride, width, height, above, left, bd); \

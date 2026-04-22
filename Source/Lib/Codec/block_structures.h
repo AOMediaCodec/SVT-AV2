@@ -137,8 +137,8 @@ static AOM_INLINE int SV1_is_inter_block(const BlockModeInfo* block_mi) {
     return SV1_is_intrabc_block(block_mi) || block_mi->ref_frame[0] > SV1_INTRA_FRAME;
 }
 
-void svt_av2_tile_set_col(SV1_TileInfo* tile, const TilesInfo* tiles_info, int32_t mi_cols, int col);
-void svt_av2_tile_set_row(SV1_TileInfo* tile, TilesInfo* tiles_info, int32_t mi_rows, int row);
+void svt_aom_tile_set_col(SV1_TileInfo* tile, const TilesInfo* tiles_info, int32_t mi_cols, int col);
+void svt_aom_tile_set_row(SV1_TileInfo* tile, TilesInfo* tiles_info, int32_t mi_rows, int row);
 
 #ifdef __cplusplus
 }

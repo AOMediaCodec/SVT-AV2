@@ -407,7 +407,7 @@ void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd) {
 
 /***************************************************************************************/
 
-void svt_av2_get_tile_limits(PictureParentControlSet* pcs) {
+void svt_aom_get_tile_limits(PictureParentControlSet* pcs) {
     Av1Common* cm = pcs->av1_cm;
 
     //int32_t mi_cols                  = ALIGN_POWER_OF_TWO(cm->mi_cols, pcs->log2_sb_size);
@@ -426,7 +426,7 @@ void svt_av2_get_tile_limits(PictureParentControlSet* pcs) {
     cm->tiles_info.min_log2_tiles     = AOMMAX(cm->tiles_info.min_log2_tiles, cm->tiles_info.min_log2_tile_cols);
 }
 
-void svt_av2_calculate_tile_cols(PictureParentControlSet* pcs) {
+void svt_aom_calculate_tile_cols(PictureParentControlSet* pcs) {
     Av1Common* const cm = pcs->av1_cm;
 
     const int mi_cols      = ALIGN_POWER_OF_TWO(cm->mi_cols, pcs->log2_sb_size);
@@ -468,7 +468,7 @@ void svt_av2_calculate_tile_cols(PictureParentControlSet* pcs) {
     }
 }
 
-void svt_av2_calculate_tile_rows(PictureParentControlSet* pcs) {
+void svt_aom_calculate_tile_rows(PictureParentControlSet* pcs) {
     Av1Common* const cm = pcs->av1_cm;
 
     int mi_rows      = ALIGN_POWER_OF_TWO(cm->mi_rows, pcs->log2_sb_size);
@@ -510,14 +510,14 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs) {
     Av1Common* cm = pcs->av1_cm;
     //to connect later if non uniform tile spacing is needed.
 
-    svt_av2_get_tile_limits(pcs);
+    svt_aom_get_tile_limits(pcs);
 
     // configure tile columns
     cm->tiles_info.uniform_tile_spacing_flag = 1;
     cm->log2_tile_cols                       = AOMMAX(pcs->log2_tile_cols, cm->tiles_info.min_log2_tile_cols);
     cm->log2_tile_cols                       = AOMMIN(cm->log2_tile_cols, cm->tiles_info.max_log2_tile_cols);
 
-    svt_av2_calculate_tile_cols(pcs);
+    svt_aom_calculate_tile_cols(pcs);
 
     // configure tile rows
     if (cm->tiles_info.uniform_tile_spacing_flag) {
@@ -535,7 +535,7 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs) {
         cm->tiles_info.tile_rows            = i;
         cm->tiles_info.tile_row_start_mi[i] = sb_rows << sb_size_log2;
     }
-    svt_av2_calculate_tile_rows(pcs);
+    svt_aom_calculate_tile_rows(pcs);
 }
 
 static uint32_t write_obu_header(ObuType obu_type, int32_t obuExtension, uint8_t* const dst) {
@@ -933,7 +933,7 @@ static AVM_INLINE void write_intra_luma_mode(MACROBLOCKD* const xd,
         mbmi->joint_y_mode_delta_angle < LUMA_MODE_COUNT);
     if (mbmi->joint_y_mode_delta_angle < NON_DIRECTIONAL_MODES_COUNT)
         assert(mbmi->joint_y_mode_delta_angle == mbmi->y_mode_idx);
-    const int context = get_y_mode_idx_ctx(xd);
+    const int context = svt_av2_get_y_mode_idx_ctx(xd);
     int mode_set_index = mode_idx < FIRST_MODE_COUNT ? 0 : 1;
     mode_set_index += ((mode_idx - FIRST_MODE_COUNT) / SECOND_MODE_COUNT);
     avm_write_symbol(w, mode_set_index, ec_ctx->y_mode_set_cdf, INTRA_MODE_SETS);

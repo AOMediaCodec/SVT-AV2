@@ -829,7 +829,7 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
             }
         }
 
-        svt_av2_predict_intra_block(blk_ptr->av1xd,
+        svt_aom_predict_intra_block(blk_ptr->av1xd,
                                     ed_ctx->blk_geom->bsize,
                                     tx_size,
                                     mode,
@@ -975,7 +975,7 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
                 }
             }
 
-            svt_av2_predict_intra_block(blk_ptr->av1xd,
+            svt_aom_predict_intra_block(blk_ptr->av1xd,
                                         ed_ctx->blk_geom->bsize,
                                         tx_size_uv,
                                         mode,
