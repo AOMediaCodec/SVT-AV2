@@ -2506,8 +2506,8 @@ void svt_av2_inv_txfm2d_add_64x64_sse4_1(const int32_t* input, uint16_t* output_
                                          int32_t stride_w, TxType tx_type, int32_t bd) {
     __m128i       in[64 * 64 / 4], out[64 * 64 / 4];
     const int8_t* shift   = svt_aom_inv_txfm_shift_ls[SV1_TX_64X64];
-    const int32_t txw_idx = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
+    const int32_t txw_idx = SV1_tx_size_wide_log2[SV1_TX_64X64] - SV1_tx_size_wide_log2[0];
+    const int32_t txh_idx = SV1_tx_size_high_log2[SV1_TX_64X64] - SV1_tx_size_high_log2[0];
 
     switch (tx_type) {
     case DCT_DCT:

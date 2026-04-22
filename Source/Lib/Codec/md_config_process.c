@@ -104,7 +104,7 @@ void svt_av2_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth,
 #if CONFIG_EXTQUANT
                              int base_y_dc_delta_q, int base_uv_dc_delta_q,
 #endif
-                             Quants* const quants, Dequants* const deq) {
+                             Quants* const quants, SV1_Dequants* const deq) {
     int32_t i, q, quant_qtx;
 
 #if CONFIG_EXTQUANT
@@ -291,7 +291,7 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
         for (c = 0; c < num_planes; ++c) {
             current = 0;
             for (t = 0; t < SV1_TX_SIZES_ALL; ++t) {
-                const int32_t size       = tx_size_2d[t];
+                const int32_t size       = SV1_tx_size_2d[t];
                 const TxSize  qm_tx_size = av1_get_adjusted_tx_size(t);
                 if (q == NUM_QM_LEVELS - 1) {
                     pcs->gqmatrix[q][c][t]  = NULL;

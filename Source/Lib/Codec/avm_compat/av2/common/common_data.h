@@ -583,71 +583,71 @@ static const int tx_size_high_unit[TX_SIZES_ALL] = {
   4, 1, 8, 2, 16, 4, 8, 1, 16, 2, 16, 1,
 };
 // Transform block width in log2
-// static const int tx_size_wide_log2[TX_SIZES_ALL] = {
-//   2, 3, 4, 5, 6, 2, 3, 3, 4, 4, 5, 5, 6, 2, 4, 3, 5, 4, 6, 2, 5, 3, 6, 2, 6,
-// };
+static const int tx_size_wide_log2[TX_SIZES_ALL] = {
+  2, 3, 4, 5, 6, 2, 3, 3, 4, 4, 5, 5, 6, 2, 4, 3, 5, 4, 6, 2, 5, 3, 6, 2, 6,
+};
 // Transform block height in log2
-// static const int tx_size_high_log2[TX_SIZES_ALL] = {
-//   2, 3, 4, 5, 6, 3, 2, 4, 3, 5, 4, 6, 5, 4, 2, 5, 3, 6, 4, 5, 2, 6, 3, 6, 2,
-// };
-// static const int tx_size_2d[TX_SIZES_ALL + 1] = {
-//   16, 64, 256, 1024, 4096, 32,   32,  128, 128, 512, 512, 2048, 2048,
-//   64, 64, 256, 256,  1024, 1024, 128, 128, 512, 512, 256, 256,
-// };
-// static const TX_SIZE txsize_sqr_map[TX_SIZES_ALL] = {
-//   TX_4X4,    // TX_4X4
-//   TX_8X8,    // TX_8X8
-//   TX_16X16,  // TX_16X16
-//   TX_32X32,  // TX_32X32
-//   TX_64X64,  // TX_64X64
-//   TX_4X4,    // TX_4X8
-//   TX_4X4,    // TX_8X4
-//   TX_8X8,    // TX_8X16
-//   TX_8X8,    // TX_16X8
-//   TX_16X16,  // TX_16X32
-//   TX_16X16,  // TX_32X16
-//   TX_32X32,  // TX_32X64
-//   TX_32X32,  // TX_64X32
-//   TX_4X4,    // TX_4X16
-//   TX_4X4,    // TX_16X4
-//   TX_8X8,    // TX_8X32
-//   TX_8X8,    // TX_32X8
-//   TX_16X16,  // TX_16X64
-//   TX_16X16,  // TX_64X16
-//   TX_4X4,    // TX_4X32
-//   TX_4X4,    // TX_32X4
-//   TX_8X8,    // TX_8X64
-//   TX_8X8,    // TX_64X8
-//   TX_4X4,    // TX_4X64
-//   TX_4X4,    // TX_64X4
-// };
-// static const TX_SIZE txsize_sqr_up_map[TX_SIZES_ALL] = {
-//   TX_4X4,    // TX_4X4
-//   TX_8X8,    // TX_8X8
-//   TX_16X16,  // TX_16X16
-//   TX_32X32,  // TX_32X32
-//   TX_64X64,  // TX_64X64
-//   TX_8X8,    // TX_4X8
-//   TX_8X8,    // TX_8X4
-//   TX_16X16,  // TX_8X16
-//   TX_16X16,  // TX_16X8
-//   TX_32X32,  // TX_16X32
-//   TX_32X32,  // TX_32X16
-//   TX_64X64,  // TX_32X64
-//   TX_64X64,  // TX_64X32
-//   TX_16X16,  // TX_4X16
-//   TX_16X16,  // TX_16X4
-//   TX_32X32,  // TX_8X32
-//   TX_32X32,  // TX_32X8
-//   TX_64X64,  // TX_16X64
-//   TX_64X64,  // TX_64X16
-//   TX_32X32,  // TX_4X32
-//   TX_32X32,  // TX_32X4
-//   TX_64X64,  // TX_8X64
-//   TX_64X64,  // TX_64X8
-//   TX_64X64,  // TX_4X64
-//   TX_64X64,  // TX_64X4
-// };
+static const int tx_size_high_log2[TX_SIZES_ALL] = {
+  2, 3, 4, 5, 6, 3, 2, 4, 3, 5, 4, 6, 5, 4, 2, 5, 3, 6, 4, 5, 2, 6, 3, 6, 2,
+};
+static const int tx_size_2d[TX_SIZES_ALL + 1] = {
+  16, 64, 256, 1024, 4096, 32,   32,  128, 128, 512, 512, 2048, 2048,
+  64, 64, 256, 256,  1024, 1024, 128, 128, 512, 512, 256, 256,
+};
+static const TX_SIZE txsize_sqr_map[TX_SIZES_ALL] = {
+  TX_4X4,    // TX_4X4
+  TX_8X8,    // TX_8X8
+  TX_16X16,  // TX_16X16
+  TX_32X32,  // TX_32X32
+  TX_64X64,  // TX_64X64
+  TX_4X4,    // TX_4X8
+  TX_4X4,    // TX_8X4
+  TX_8X8,    // TX_8X16
+  TX_8X8,    // TX_16X8
+  TX_16X16,  // TX_16X32
+  TX_16X16,  // TX_32X16
+  TX_32X32,  // TX_32X64
+  TX_32X32,  // TX_64X32
+  TX_4X4,    // TX_4X16
+  TX_4X4,    // TX_16X4
+  TX_8X8,    // TX_8X32
+  TX_8X8,    // TX_32X8
+  TX_16X16,  // TX_16X64
+  TX_16X16,  // TX_64X16
+  TX_4X4,    // TX_4X32
+  TX_4X4,    // TX_32X4
+  TX_8X8,    // TX_8X64
+  TX_8X8,    // TX_64X8
+  TX_4X4,    // TX_4X64
+  TX_4X4,    // TX_64X4
+};
+static const TX_SIZE txsize_sqr_up_map[TX_SIZES_ALL] = {
+  TX_4X4,    // TX_4X4
+  TX_8X8,    // TX_8X8
+  TX_16X16,  // TX_16X16
+  TX_32X32,  // TX_32X32
+  TX_64X64,  // TX_64X64
+  TX_8X8,    // TX_4X8
+  TX_8X8,    // TX_8X4
+  TX_16X16,  // TX_8X16
+  TX_16X16,  // TX_16X8
+  TX_32X32,  // TX_16X32
+  TX_32X32,  // TX_32X16
+  TX_64X64,  // TX_32X64
+  TX_64X64,  // TX_64X32
+  TX_16X16,  // TX_4X16
+  TX_16X16,  // TX_16X4
+  TX_32X32,  // TX_8X32
+  TX_32X32,  // TX_32X8
+  TX_64X64,  // TX_16X64
+  TX_64X64,  // TX_64X16
+  TX_32X32,  // TX_4X32
+  TX_32X32,  // TX_32X4
+  TX_64X64,  // TX_8X64
+  TX_64X64,  // TX_64X8
+  TX_64X64,  // TX_4X64
+  TX_64X64,  // TX_64X4
+};
 // static const int8_t txsize_log2_minus4[TX_SIZES_ALL] = {
 //   0,  // TX_4X4
 //   2,  // TX_8X8
@@ -816,70 +816,70 @@ static const int tx_size_high_unit[TX_SIZES_ALL] = {
 //   { 1, 12 },  // TX_4X64,   // 4x64 transform
 //   { 1, 12 },  // TX_64X4,   // 64x4 transform
 // };
-// static const int inv_tx_shift[TX_SIZES_ALL][2] = {
-//   { 7, 10 },  // TX_4X4,    // 4x4 transform
-//   { 7, 11 },  // TX_8X8,    // 8x8 transform
-//   { 6, 13 },  // TX_16X16,  // 16x16 transform
-//   { 6, 13 },  // TX_32X32,  // 32x32 transform
-//   { 6, 13 },  // TX_64X64,  // 64x64 transform
-//   { 7, 10 },  // TX_4X8,    // 4x8 transform
-//   { 7, 10 },  // TX_8X4,    // 8x4 transform
-//   { 7, 11 },  // TX_8X16,   // 8x16 transform
-//   { 7, 11 },  // TX_16X8,   // 16x8 transform
-//   { 6, 12 },  // TX_16X32,  // 16x32 transform
-//   { 6, 12 },  // TX_32X16,  // 32x16 transform
-//   { 6, 12 },  // TX_32X64,  // 32x64 transform
-//   { 6, 12 },  // TX_64X32,  // 64x32 transform
-//   { 6, 12 },  // TX_4X16,   // 4x16 transform
-//   { 6, 12 },  // TX_16X4,   // 16x4 transform
-//   { 6, 13 },  // TX_8X32,   // 8x32 transform
-//   { 6, 13 },  // TX_32X8,   // 32x8 transform
-//   { 6, 13 },  // TX_16X64,  // 16x64 transform
-//   { 6, 13 },  // TX_64X16,  // 64x16 transform
-//   { 7, 11 },  // TX_4X32,   // 4x32 transform
-//   { 7, 11 },  // TX_32X4,   // 32x4 transform
-//   { 6, 12 },  // TX_8X64,   // 8x64 transform
-//   { 6, 12 },  // TX_64X8,   // 64x8 transform
-//   { 6, 13 },  // TX_4X64,   // 4x64 transform
-//   { 6, 13 },  // TX_64X4,   // 64x4 transform
-// };
-// static const int g_hor_tx_type[TX_TYPES] = {
-//   DCT2,  // DCT_DCT,            // DCT in both horizontal and vertical
-//   DCT2,  // ADST_DCT,           // ADST in vertical, DCT in horizontal
-//   DST7,  // DCT_ADST,           // DCT in vertical, ADST in horizontal
-//   DST7,  // ADST_ADST,          // ADST in both directions
-//   DCT2,  // FLIPADST_DCT,       // FLIPADST in vertical, DCT in horizontal
-//   DCT8,  // DCT_FLIPADST,       // DCT in vertical, FLIPADST in horizontal
-//   DCT8,  // FLIPADST_FLIPADST,  // FLIPADST in both directions
-//   DCT8,  // ADST_FLIPADST,      // ADST in vertical, FLIPADST in horizontal
-//   DST7,  // FLIPADST_ADST,      // FLIPADST in vertical, ADST in horizontal
-//   IDT,   // IDTX,               // Identity in both directions
-//   IDT,   // V_DCT,              // DCT in vertical, identity in horizontal
-//   DCT2,  // H_DCT,              // Identity in vertical, DCT in horizontal
-//   IDT,   // V_ADST,             // ADST in vertical, identity in horizontal
-//   DST7,  // H_ADST,             // Identity in vertical, ADST in horizontal
-//   IDT,   // V_FLIPADST,         // FLIPADST in vertical, identity in horizontal
-//   DCT8,  // H_FLIPADST,         // Identity in vertical, FLIPADST in horizontal
-// };
-// static const int g_ver_tx_type[TX_TYPES] = {
-//   DCT2,  // DCT_DCT,            // DCT in both horizontal and vertical
-//   DST7,  // ADST_DCT,           // ADST in vertical, DCT in horizontal
-//   DCT2,  // DCT_ADST,           // DCT in vertical, ADST in horizontal
-//   DST7,  // ADST_ADST,          // ADST in both directions
-//   DCT8,  // FLIPADST_DCT,       // FLIPADST in vertical, DCT in horizontal
-//   DCT2,  // DCT_FLIPADST,       // DCT in vertical, FLIPADST in horizontal
-//   DCT8,  // FLIPADST_FLIPADST,  // FLIPADST in both directions
-//   DST7,  // ADST_FLIPADST,      // ADST in vertical, FLIPADST in horizontal
-//   DCT8,  // FLIPADST_ADST,      // FLIPADST in vertical, ADST in horizontal
-//   IDT,   // IDTX,               // Identity in both directions
-//   DCT2,  // V_DCT,              // DCT in vertical, identity in horizontal
-//   IDT,   // H_DCT,              // Identity in vertical, DCT in horizontal
-//   DST7,  // V_ADST,             // ADST in vertical, identity in horizontal
-//   IDT,   // H_ADST,             // Identity in vertical, ADST in horizontal
-//   DCT8,  // V_FLIPADST,         // FLIPADST in vertical, identity in horizontal
-//   IDT,   // H_FLIPADST,         // Identity in vertical, FLIPADST in horizontal
-// };
-/* clang-format on */
+
+static const int inv_tx_shift[TX_SIZES_ALL][2] = {
+{ 7, 10 },  // TX_4X4,    // 4x4 transform
+{ 7, 11 },  // TX_8X8,    // 8x8 transform
+{ 6, 13 },  // TX_16X16,  // 16x16 transform
+{ 6, 13 },  // TX_32X32,  // 32x32 transform
+{ 6, 13 },  // TX_64X64,  // 64x64 transform
+{ 7, 10 },  // TX_4X8,    // 4x8 transform
+{ 7, 10 },  // TX_8X4,    // 8x4 transform
+{ 7, 11 },  // TX_8X16,   // 8x16 transform
+{ 7, 11 },  // TX_16X8,   // 16x8 transform
+{ 6, 12 },  // TX_16X32,  // 16x32 transform
+{ 6, 12 },  // TX_32X16,  // 32x16 transform
+{ 6, 12 },  // TX_32X64,  // 32x64 transform
+{ 6, 12 },  // TX_64X32,  // 64x32 transform
+{ 6, 12 },  // TX_4X16,   // 4x16 transform
+{ 6, 12 },  // TX_16X4,   // 16x4 transform
+{ 6, 13 },  // TX_8X32,   // 8x32 transform
+{ 6, 13 },  // TX_32X8,   // 32x8 transform
+{ 6, 13 },  // TX_16X64,  // 16x64 transform
+{ 6, 13 },  // TX_64X16,  // 64x16 transform
+{ 7, 11 },  // TX_4X32,   // 4x32 transform
+{ 7, 11 },  // TX_32X4,   // 32x4 transform
+{ 6, 12 },  // TX_8X64,   // 8x64 transform
+{ 6, 12 },  // TX_64X8,   // 64x8 transform
+{ 6, 13 },  // TX_4X64,   // 4x64 transform
+{ 6, 13 },  // TX_64X4,   // 64x4 transform
+};
+static const int g_hor_tx_type[TX_TYPES] = {
+DCT2,  // DCT_DCT,            // DCT in both horizontal and vertical
+DCT2,  // ADST_DCT,           // ADST in vertical, DCT in horizontal
+DST7,  // DCT_ADST,           // DCT in vertical, ADST in horizontal
+DST7,  // ADST_ADST,          // ADST in both directions
+DCT2,  // FLIPADST_DCT,       // FLIPADST in vertical, DCT in horizontal
+DCT8,  // DCT_FLIPADST,       // DCT in vertical, FLIPADST in horizontal
+DCT8,  // FLIPADST_FLIPADST,  // FLIPADST in both directions
+DCT8,  // ADST_FLIPADST,      // ADST in vertical, FLIPADST in horizontal
+DST7,  // FLIPADST_ADST,      // FLIPADST in vertical, ADST in horizontal
+IDT,   // IDTX,               // Identity in both directions
+IDT,   // V_DCT,              // DCT in vertical, identity in horizontal
+DCT2,  // H_DCT,              // Identity in vertical, DCT in horizontal
+IDT,   // V_ADST,             // ADST in vertical, identity in horizontal
+DST7,  // H_ADST,             // Identity in vertical, ADST in horizontal
+IDT,   // V_FLIPADST,         // FLIPADST in vertical, identity in horizontal
+DCT8,  // H_FLIPADST,         // Identity in vertical, FLIPADST in horizontal
+};
+static const int g_ver_tx_type[TX_TYPES] = {
+DCT2,  // DCT_DCT,            // DCT in both horizontal and vertical
+DST7,  // ADST_DCT,           // ADST in vertical, DCT in horizontal
+DCT2,  // DCT_ADST,           // DCT in vertical, ADST in horizontal
+DST7,  // ADST_ADST,          // ADST in both directions
+DCT8,  // FLIPADST_DCT,       // FLIPADST in vertical, DCT in horizontal
+DCT2,  // DCT_FLIPADST,       // DCT in vertical, FLIPADST in horizontal
+DCT8,  // FLIPADST_FLIPADST,  // FLIPADST in both directions
+DST7,  // ADST_FLIPADST,      // ADST in vertical, FLIPADST in horizontal
+DCT8,  // FLIPADST_ADST,      // FLIPADST in vertical, ADST in horizontal
+IDT,   // IDTX,               // Identity in both directions
+DCT2,  // V_DCT,              // DCT in vertical, identity in horizontal
+IDT,   // H_DCT,              // Identity in vertical, DCT in horizontal
+DST7,  // V_ADST,             // ADST in vertical, identity in horizontal
+IDT,   // H_ADST,             // Identity in vertical, ADST in horizontal
+DCT8,  // V_FLIPADST,         // FLIPADST in vertical, identity in horizontal
+IDT,   // H_FLIPADST,         // Identity in vertical, FLIPADST in horizontal
+};
 #ifdef __cplusplus
 } // extern "C"
 #endif

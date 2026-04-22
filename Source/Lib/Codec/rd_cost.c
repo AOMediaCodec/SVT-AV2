@@ -78,17 +78,17 @@ int32_t svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mvjcost,
 
 void svt_av2_txb_init_levels_c(const TranLow* const coeff, const int32_t width, const int32_t height,
                                uint8_t* const levels) {
-    const int32_t stride = width + TX_PAD_HOR;
+    const int32_t stride = width + SV1_TX_PAD_HOR;
     uint8_t*      ls     = levels;
 
-    memset(levels - TX_PAD_TOP * stride, 0, sizeof(*levels) * TX_PAD_TOP * stride);
+    memset(levels - SV1_TX_PAD_TOP * stride, 0, sizeof(*levels) * SV1_TX_PAD_TOP * stride);
     memset(levels + stride * height, 0, sizeof(*levels) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
 
     for (int32_t i = 0; i < height; i++) {
         for (int32_t j = 0; j < width; j++) {
             *ls++ = (uint8_t)clamp(abs(coeff[i * width + j]), 0, INT8_MAX);
         }
-        for (int32_t j = 0; j < TX_PAD_HOR; j++) {
+        for (int32_t j = 0; j < SV1_TX_PAD_HOR; j++) {
             *ls++ = 0;
         }
     }
@@ -502,7 +502,7 @@ static INLINE int max_block_wide(const MacroBlockD* xd, BlockSize bsize, int pla
     }
 
     // Scale the width in the transform block unit.
-    return max_blocks_wide >> tx_size_wide_log2[0];
+    return max_blocks_wide >> SV1_tx_size_wide_log2[0];
 }
 
 static INLINE int max_block_high(const MacroBlockD* xd, BlockSize bsize, int plane) {
@@ -513,7 +513,7 @@ static INLINE int max_block_high(const MacroBlockD* xd, BlockSize bsize, int pla
     }
 
     // Scale the height in the transform block unit.
-    return max_blocks_high >> tx_size_high_log2[0];
+    return max_blocks_high >> SV1_tx_size_high_log2[0];
 }
 
 static INLINE void txfm_partition_update(TXFM_CONTEXT* above_ctx, TXFM_CONTEXT* left_ctx, TxSize tx_size,
@@ -627,8 +627,8 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
             const TxSize max_tx_size = SV1_get_vartx_max_txsize(/*xd,*/ bsize, 0);
             const int    txbh        = eb_tx_size_high_unit[max_tx_size];
             const int    txbw        = eb_tx_size_wide_unit[max_tx_size];
-            const int    width       = SV1_block_size_wide[bsize] >> tx_size_wide_log2[0];
-            const int    height      = SV1_block_size_high[bsize] >> tx_size_high_log2[0];
+            const int    width       = SV1_block_size_wide[bsize] >> SV1_tx_size_wide_log2[0];
+            const int    height      = SV1_block_size_high[bsize] >> SV1_tx_size_high_log2[0];
             int          idx, idy;
             for (idy = 0; idy < height; idy += txbh) {
                 for (idx = 0; idx < width; idx += txbw) {

@@ -40,12 +40,12 @@ static inline const ScanOrder* get_scan_order(const int tx_size, const int tx_ty
     return &eb_av1_scan_orders[tx_size][tx_type_to_scan_index[tx_type]];
 }
 
-static const int32_t tx_size_2d[SV1_TX_SIZES_ALL + 1] = {
+static const int32_t SV1_tx_size_2d[SV1_TX_SIZES_ALL + 1] = {
     16, 64, 256, 1024, 4096, 32, 32, 128, 128, 512, 512, 2048, 2048, 64, 64, 256, 256, 1024, 1024,
 };
 
 static inline int32_t av1_get_tx_scale(const TxSize tx_size) {
-    const int32_t pels = tx_size_2d[tx_size];
+    const int32_t pels = SV1_tx_size_2d[tx_size];
     // Largest possible pels is 4096 (64x64).
     return (pels > 256) + (pels > 1024);
 }
@@ -84,7 +84,7 @@ static AOM_FORCE_INLINE int get_br_ctx(const uint8_t* const levels,
                                        const int bwl, const TxClass tx_class) {
     const int row    = c >> bwl;
     const int col    = c - (row << bwl);
-    const int stride = (1 << bwl) + TX_PAD_HOR;
+    const int stride = (1 << bwl) + SV1_TX_PAD_HOR;
     const int pos    = row * stride + col;
     int       mag    = levels[pos + 1];
     mag += levels[pos + stride];
@@ -135,7 +135,7 @@ static const uint8_t clip_max3[256] = {
     3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
 
 static INLINE int get_padded_idx(const int idx, const int bwl) {
-    return idx + ((idx >> bwl) << TX_PAD_HOR_LOG2);
+    return idx + ((idx >> bwl) << SV1_TX_PAD_HOR_LOG2);
 }
 
 static AOM_FORCE_INLINE int get_nz_mag(const uint8_t* const levels, const int bwl, const TxClass tx_class) {
@@ -143,16 +143,16 @@ static AOM_FORCE_INLINE int get_nz_mag(const uint8_t* const levels, const int bw
 
     // Note: AOMMIN(level, 3) is useless for decoder since level < 3.
     mag = clip_max3[levels[1]]; // { 0, 1 }
-    mag += clip_max3[levels[(1 << bwl) + TX_PAD_HOR]]; // { 1, 0 }
+    mag += clip_max3[levels[(1 << bwl) + SV1_TX_PAD_HOR]]; // { 1, 0 }
 
     if (tx_class == TX_CLASS_2D) {
-        mag += clip_max3[levels[(1 << bwl) + TX_PAD_HOR + 1]]; // { 1, 1 }
+        mag += clip_max3[levels[(1 << bwl) + SV1_TX_PAD_HOR + 1]]; // { 1, 1 }
         mag += clip_max3[levels[2]]; // { 0, 2 }
-        mag += clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]]; // { 2, 0 }
+        mag += clip_max3[levels[(2 << bwl) + (2 << SV1_TX_PAD_HOR_LOG2)]]; // { 2, 0 }
     } else if (tx_class == TX_CLASS_VERT) {
-        mag += clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]]; // { 2, 0 }
-        mag += clip_max3[levels[(3 << bwl) + (3 << TX_PAD_HOR_LOG2)]]; // { 3, 0 }
-        mag += clip_max3[levels[(4 << bwl) + (4 << TX_PAD_HOR_LOG2)]]; // { 4, 0 }
+        mag += clip_max3[levels[(2 << bwl) + (2 << SV1_TX_PAD_HOR_LOG2)]]; // { 2, 0 }
+        mag += clip_max3[levels[(3 << bwl) + (3 << SV1_TX_PAD_HOR_LOG2)]]; // { 3, 0 }
+        mag += clip_max3[levels[(4 << bwl) + (4 << SV1_TX_PAD_HOR_LOG2)]]; // { 4, 0 }
     } else {
         mag += clip_max3[levels[2]]; // { 0, 2 }
         mag += clip_max3[levels[3]]; // { 0, 3 }

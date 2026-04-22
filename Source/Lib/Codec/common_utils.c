@@ -124,12 +124,12 @@ const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL] = {
 };
 
 // Transform block width in log2
-const int32_t tx_size_wide_log2[SV1_TX_SIZES_ALL] = {
+const int32_t SV1_tx_size_wide_log2[SV1_TX_SIZES_ALL] = {
     2, 3, 4, 5, 6, 2, 3, 3, 4, 4, 5, 5, 6, 2, 4, 3, 5, 4, 6,
 };
 
 // Transform block height in log2
-const int32_t tx_size_high_log2[SV1_TX_SIZES_ALL] = {
+const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL] = {
     2, 3, 4, 5, 6, 3, 2, 4, 3, 5, 4, 6, 5, 4, 2, 5, 3, 6, 4,
 };
 
@@ -149,7 +149,7 @@ const uint8_t intra_mode_context[SV1_INTRA_MODES] = {
     0,
 };
 
-const TxSize txsize_sqr_map[SV1_TX_SIZES_ALL] = {
+const TxSize SV1_txsize_sqr_map[SV1_TX_SIZES_ALL] = {
     SV1_TX_4X4, // SV1_TX_4X4
     SV1_TX_8X8, // SV1_TX_8X8
     SV1_TX_16X16, // SV1_TX_16X16
@@ -171,7 +171,7 @@ const TxSize txsize_sqr_map[SV1_TX_SIZES_ALL] = {
     SV1_TX_16X16, // SV1_TX_64X16
 };
 
-const TxSize txsize_sqr_up_map[SV1_TX_SIZES_ALL] = {
+const TxSize SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL] = {
     SV1_TX_4X4, // SV1_TX_4X4
     SV1_TX_8X8, // SV1_TX_8X8
     SV1_TX_16X16, // SV1_TX_16X16
@@ -194,9 +194,9 @@ const TxSize txsize_sqr_up_map[SV1_TX_SIZES_ALL] = {
 };
 
 // Number of transform types in each set type
-const int32_t av1_num_ext_tx_set[EXT_TX_SET_TYPES] = {1, 2, 5, 7, 12, 16};
+const int32_t av1_num_ext_tx_set[SV1_EXT_TX_SET_TYPES] = {1, 2, 5, 7, 12, 16};
 
-const int32_t av1_ext_tx_used[EXT_TX_SET_TYPES][TX_TYPES] = {
+const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0},
     {1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0},
@@ -205,7 +205,7 @@ const int32_t av1_ext_tx_used[EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 };
 
-const int32_t ext_tx_set_index[2][EXT_TX_SET_TYPES] = {
+const int32_t ext_tx_set_index[2][SV1_EXT_TX_SET_TYPES] = {
     {0, -1, 2, 1, -1, -1}, // Intra
     {0, 3, -1, -1, 2, 1} // Inter
 };

@@ -24,6 +24,10 @@
 #ifndef AVM_COMPAT_AV2_COMMON_ENUMS_H_
 #define AVM_COMPAT_AV2_COMMON_ENUMS_H_
 
+#include <stdint.h>
+#include "../../avm/avm_integer.h"
+#include "../../avm_ports/mem.h"
+
 /*!\brief Decorator indicating that given struct/union/enum is packed */
 #ifndef ATTRIBUTE_PACKED
 #if defined(__GNUC__) && __GNUC__
@@ -885,15 +889,15 @@ enum {
 #define MAX_TX_SQUARE (MAX_TX_SIZE * MAX_TX_SIZE)
 #define MAX_TRELLIS 1024
 
-// #define TX_PAD_HOR_LOG2 2
-// #define TX_PAD_HOR 4
-// #define TX_PAD_LEFT 4
-// #define TX_PAD_TOP 4
-// #define TX_PAD_BOTTOM 4
-// #define TX_PAD_VER (TX_PAD_TOP + TX_PAD_BOTTOM)
-// Pad 16 extra bytes to avoid reading overflow in SIMD optimization.
-//#define TX_PAD_END 16
-//#define TX_PAD_2D ((32 + TX_PAD_HOR) * (32 + TX_PAD_VER) + TX_PAD_END)
+#define TX_PAD_HOR_LOG2 2
+#define TX_PAD_HOR 4
+#define TX_PAD_LEFT 4
+#define TX_PAD_TOP 4
+#define TX_PAD_BOTTOM 4
+#define TX_PAD_VER (TX_PAD_TOP + TX_PAD_BOTTOM)
+//Pad 16 extra bytes to avoid reading overflow in SIMD optimization.
+#define TX_PAD_END 16
+#define TX_PAD_2D ((32 + TX_PAD_HOR) * (32 + TX_PAD_VER) + TX_PAD_END)
 
 // Number of maxium size transform blocks in the maximum size superblock
 //#define MAX_TX_BLOCKS_IN_MAX_SB_LOG2 ((MAX_SB_SIZE_LOG2 - MAX_TX_SIZE_LOG2) * 2)
@@ -963,30 +967,30 @@ enum {
 
 enum { FWD_TXFM, INV_TXFM, TXFM_DIRECTIONS } UENUM1BYTE(TXFM_DIRECTION);
 
-// enum {
-//   // DCT only
-//   EXT_TX_SET_DCTONLY,
-//   // DCT + Identity only
-//   EXT_TX_SET_DCT_IDTX,
-//   // DCT_DCT + ADST_DCT/DCT_ADST + FLIPADST_DCT/DCT_FLIPADST + H_DCT/V_DCT
-//   EXT_TX_SET_LONG_SIDE_64,
-//   // DCT_DCT + Identity + ADST_DCT/DCT_ADST + FLIPADST_DCT/DCT_FLIPADST +
-//   // H_DCT/V_DCT
-//   EXT_TX_SET_LONG_SIDE_32,
+enum {
+  // DCT only
+  EXT_TX_SET_DCTONLY,
+  // DCT + Identity only
+  EXT_TX_SET_DCT_IDTX,
+  // DCT_DCT + ADST_DCT/DCT_ADST + FLIPADST_DCT/DCT_FLIPADST + H_DCT/V_DCT
+  EXT_TX_SET_LONG_SIDE_64,
+  // DCT_DCT + Identity + ADST_DCT/DCT_ADST + FLIPADST_DCT/DCT_FLIPADST +
+  // H_DCT/V_DCT
+  EXT_TX_SET_LONG_SIDE_32,
 
-//   // Discrete Trig transforms w/o flip (4) + Identity (1)
-//   EXT_TX_SET_DTT4_IDTX,
-//   // Discrete Trig transforms w/o flip (4) + Identity (1) + 1D Hor/vert DCT (2)
-//   EXT_TX_SET_DTT4_IDTX_1DDCT,
-//   // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver DCT (2)
-//   EXT_TX_SET_DTT9_IDTX_1DDCT,
-//   // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver (6)
-//   EXT_TX_SET_ALL16,
-//   EXT_NEW_TX_SET,
-//   // DCT + Identity (1) + 1D Hor/vert DCT (2)
-//   EXT_TX_SET_DCT_IDTX_IDDCT,
-//   EXT_TX_SET_TYPES
-// } UENUM1BYTE(TxSetType);
+  // Discrete Trig transforms w/o flip (4) + Identity (1)
+  EXT_TX_SET_DTT4_IDTX,
+  // Discrete Trig transforms w/o flip (4) + Identity (1) + 1D Hor/vert DCT (2)
+  EXT_TX_SET_DTT4_IDTX_1DDCT,
+  // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver DCT (2)
+  EXT_TX_SET_DTT9_IDTX_1DDCT,
+  // Discrete Trig transforms w/ flip (9) + Identity (1) + 1D Hor/Ver (6)
+  EXT_TX_SET_ALL16,
+  EXT_NEW_TX_SET,
+  // DCT + Identity (1) + 1D Hor/vert DCT (2)
+  EXT_TX_SET_DCT_IDTX_IDDCT,
+  EXT_TX_SET_TYPES
+} UENUM1BYTE(TxSetType);
 
 #define EOB_TX_CTXS 3
 #define EXT_TX_SIZES 4  // number of sizes that use extended transforms

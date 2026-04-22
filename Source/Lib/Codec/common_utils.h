@@ -35,16 +35,16 @@ extern const int32_t eb_tx_size_wide_unit[SV1_TX_SIZES_ALL];
 extern const int32_t eb_tx_size_high_unit[SV1_TX_SIZES_ALL];
 
 extern const TxSize  eb_sub_tx_size_map[SV1_TX_SIZES_ALL];
-extern const TxSize  txsize_sqr_map[SV1_TX_SIZES_ALL];
-extern const TxSize  txsize_sqr_up_map[SV1_TX_SIZES_ALL];
+extern const TxSize  SV1_txsize_sqr_map[SV1_TX_SIZES_ALL];
+extern const TxSize  SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL];
 extern const TxSize  tx_depth_to_tx_size[3][SV1_BLOCK_SIZES_ALL];
 extern const int32_t SV1_tx_size_wide[SV1_TX_SIZES_ALL];
 // Transform block height in pixels
 extern const int32_t SV1_tx_size_high[SV1_TX_SIZES_ALL];
 // Transform block width in log2
-extern const int32_t tx_size_wide_log2[SV1_TX_SIZES_ALL];
+extern const int32_t SV1_tx_size_wide_log2[SV1_TX_SIZES_ALL];
 // Transform block height in log2
-extern const int32_t tx_size_high_log2[SV1_TX_SIZES_ALL];
+extern const int32_t SV1_tx_size_high_log2[SV1_TX_SIZES_ALL];
 
 extern const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL];
 extern const uint8_t SV1_mi_size_high_log2[SV1_BLOCK_SIZES_ALL];
@@ -52,26 +52,26 @@ extern const TxSize  blocksize_to_txsize[SV1_BLOCK_SIZES_ALL];
 
 extern const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2];
 
-extern const int32_t av1_num_ext_tx_set[EXT_TX_SET_TYPES];
-extern const int32_t av1_ext_tx_used[EXT_TX_SET_TYPES][TX_TYPES];
+extern const int32_t av1_num_ext_tx_set[SV1_EXT_TX_SET_TYPES];
+extern const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES];
 
-static INLINE TxSetType get_ext_tx_set_type(TxSize tx_size, int32_t is_inter, int32_t use_reduced_set) {
-    const TxSize tx_size_sqr_up = txsize_sqr_up_map[tx_size];
+static INLINE SV1_TxSetType get_ext_tx_set_type(TxSize tx_size, int32_t is_inter, int32_t use_reduced_set) {
+    const TxSize tx_size_sqr_up = SV1_txsize_sqr_up_map[tx_size];
 
     if (tx_size_sqr_up > SV1_TX_32X32) {
-        return EXT_TX_SET_DCTONLY;
+        return SV1_EXT_TX_SET_DCTONLY;
     }
     if (tx_size_sqr_up == SV1_TX_32X32) {
-        return is_inter ? EXT_TX_SET_DCT_IDTX : EXT_TX_SET_DCTONLY;
+        return is_inter ? SV1_EXT_TX_SET_DCT_IDTX : SV1_EXT_TX_SET_DCTONLY;
     }
     if (use_reduced_set) {
-        return is_inter ? EXT_TX_SET_DCT_IDTX : EXT_TX_SET_DTT4_IDTX;
+        return is_inter ? SV1_EXT_TX_SET_DCT_IDTX : SV1_EXT_TX_SET_DTT4_IDTX;
     }
-    const TxSize tx_size_sqr = txsize_sqr_map[tx_size];
+    const TxSize tx_size_sqr = SV1_txsize_sqr_map[tx_size];
     if (is_inter) {
-        return (tx_size_sqr == SV1_TX_16X16 ? EXT_TX_SET_DTT9_IDTX_1DDCT : EXT_TX_SET_ALL16);
+        return (tx_size_sqr == SV1_TX_16X16 ? SV1_EXT_TX_SET_DTT9_IDTX_1DDCT : SV1_EXT_TX_SET_ALL16);
     } else {
-        return (tx_size_sqr == SV1_TX_16X16 ? EXT_TX_SET_DTT4_IDTX : EXT_TX_SET_DTT4_IDTX_1DDCT);
+        return (tx_size_sqr == SV1_TX_16X16 ? SV1_EXT_TX_SET_DTT4_IDTX : SV1_EXT_TX_SET_DTT4_IDTX_1DDCT);
     }
 }
 
@@ -81,15 +81,15 @@ static INLINE int32_t get_ext_tx_types(TxSize tx_size, int32_t is_inter, int32_t
 }
 
 // Maps tx set types to the indices.
-extern const int32_t ext_tx_set_index[2][EXT_TX_SET_TYPES];
+extern const int32_t ext_tx_set_index[2][SV1_EXT_TX_SET_TYPES];
 
 static INLINE int32_t get_ext_tx_set(TxSize tx_size, int32_t is_inter, int32_t use_reduced_set) {
-    const TxSetType set_type = get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
+    const SV1_TxSetType set_type = get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
     return ext_tx_set_index[is_inter][set_type];
 }
 
 static INLINE uint8_t* set_levels(uint8_t* const levels_buf, const int32_t width) {
-    return levels_buf + TX_PAD_TOP * (width + TX_PAD_HOR);
+    return levels_buf + SV1_TX_PAD_TOP * (width + SV1_TX_PAD_HOR);
 }
 
 static INLINE TxSize av1_get_adjusted_tx_size(TxSize tx_size) {
@@ -109,7 +109,7 @@ static INLINE TxSize av1_get_adjusted_tx_size(TxSize tx_size) {
 
 static INLINE int get_txb_bwl(TxSize tx_size) {
     tx_size = av1_get_adjusted_tx_size(tx_size);
-    return tx_size_wide_log2[tx_size];
+    return SV1_tx_size_wide_log2[tx_size];
 }
 
 static INLINE int get_txb_wide(TxSize tx_size) {

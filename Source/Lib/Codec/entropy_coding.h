@@ -118,7 +118,7 @@ static INLINE int32_t get_ref_frame_map_idx(const PictureParentControlSet* pcs, 
 }
 
 static INLINE TxSize get_txsize_entropy_ctx(TxSize txsize) {
-    return (TxSize)((txsize_sqr_map[txsize] + txsize_sqr_up_map[txsize] + 1) >> 1);
+    return (TxSize)((SV1_txsize_sqr_map[txsize] + SV1_txsize_sqr_up_map[txsize] + 1) >> 1);
 }
 
 //*******************************************************************************************//

@@ -358,11 +358,24 @@ set(avm_compat_files
         avm_compat/avm_ports/mem.h
         avm_compat/avm_ports/msvc.h
         avm_compat/config/avm_config.h
+        avm_compat/config/av2_rtcd.h
+        avm_compat/av2/common/av2_txfm.h
+        avm_compat/av2/common/scan.h
+        avm_compat/av2/common/secondary_tx.h
+        avm_compat/av2/common/txb_common.h
+        avm_compat/av2/common/txb_common.c
+        avm_compat/av2/common/idct.h
+        avm_compat/av2/common/idct.c
+        avm_compat/av2/common/scan.h
+        avm_compat/av2/common/scan.c
+        avm_compat/av2/common/av2_txfm.h
+        avm_compat/av2/common/av2_txfm.c
+        avm_compat/av2/common/av2_inv_txfm2d.c
         avm_compat/av2/encoder/encodemv.h
         avm_compat/av2/encoder/encodemv.c
         avm_compat/av2/encoder/rd.h
         avm_compat/av2/encoder/rd.c
-        avm_compat/av2/encoder/block.h
-        )
+        avm_compat/av2/encoder/block.h        avm_compat/av2/encoder/encodemb.h
+        avm_compat/av2/encoder/encodemb.c        )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

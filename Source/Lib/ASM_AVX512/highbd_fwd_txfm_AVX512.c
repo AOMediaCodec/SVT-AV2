@@ -1665,8 +1665,8 @@ void svt_av2_fwd_txfm2d_64x64_avx512(int16_t* input, int32_t* output, uint32_t s
     (void)bd;
     __m512i       in[256];
     __m512i*      out     = (__m512i*)output;
-    const int32_t txw_idx = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
+    const int32_t txw_idx = SV1_tx_size_wide_log2[SV1_TX_64X64] - SV1_tx_size_wide_log2[0];
+    const int32_t txh_idx = SV1_tx_size_high_log2[SV1_TX_64X64] - SV1_tx_size_high_log2[0];
     const int8_t* shift   = fwd_txfm_shift_ls[SV1_TX_64X64];
 
     switch (tx_type) {
@@ -3178,8 +3178,8 @@ void av1_fwd_txfm2d_64x64_N2_avx512(int16_t* input, int32_t* output, uint32_t st
     (void)bd;
     __m512i       in[256];
     __m512i*      out         = (__m512i*)output;
-    const int32_t txw_idx     = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx     = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
+    const int32_t txw_idx     = SV1_tx_size_wide_log2[SV1_TX_64X64] - SV1_tx_size_wide_log2[0];
+    const int32_t txh_idx     = SV1_tx_size_high_log2[SV1_TX_64X64] - SV1_tx_size_high_log2[0];
     const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_64X64];
     const int32_t txfm_size   = 64;
     const int32_t num_per_512 = 16;
@@ -3890,8 +3890,8 @@ void av1_fwd_txfm2d_64x64_N4_avx512(int16_t* input, int32_t* output, uint32_t st
     (void)bd;
     __m512i       in[256];
     __m512i*      out         = (__m512i*)output;
-    const int32_t txw_idx     = tx_size_wide_log2[SV1_TX_64X64] - tx_size_wide_log2[0];
-    const int32_t txh_idx     = tx_size_high_log2[SV1_TX_64X64] - tx_size_high_log2[0];
+    const int32_t txw_idx     = SV1_tx_size_wide_log2[SV1_TX_64X64] - SV1_tx_size_wide_log2[0];
+    const int32_t txh_idx     = SV1_tx_size_high_log2[SV1_TX_64X64] - SV1_tx_size_high_log2[0];
     const int8_t* shift       = fwd_txfm_shift_ls[SV1_TX_64X64];
     const int32_t txfm_size   = 64;
     const int32_t num_per_512 = 16;

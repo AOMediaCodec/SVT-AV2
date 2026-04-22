@@ -980,7 +980,7 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     }
     const int64_t rdmult =
         (((((int64_t)lambda * plane_rd_mult[allintra || rtc][is_inter][plane_type]) * rweight) / 100) + 2) >> rshift;
-    uint8_t        levels_buf[TX_PAD_2D];
+    uint8_t        levels_buf[SV1_TX_PAD_2D];
     uint8_t* const levels = set_levels(levels_buf, width);
 
     if (*eob > 1) {

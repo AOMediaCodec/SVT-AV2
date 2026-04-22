@@ -323,11 +323,11 @@ static void model_rd_with_curvfit(PictureControlSet* pcs, BlockSize plane_bsize,
 #endif
     int32_t             current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
     SequenceControlSet* scs             = pcs->scs;
-    Dequants* const     dequants        = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
+    SV1_Dequants* const     SV1_Dequants        = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
 #if CONFIG_EXTQUANT
-    int32_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+    int32_t quantizer = SV1_Dequants->y_dequant_qtx[current_q_index][1];
 #else
-    int16_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+    int16_t quantizer = SV1_Dequants->y_dequant_qtx[current_q_index][1];
 #endif
 
     const int qstep = AOMMAX(quantizer >> dequant_shift, 1);
@@ -2037,11 +2037,11 @@ static void model_rd_for_sb(PictureControlSet* pcs, EbPictureBufferDesc* predict
 #else
         const uint8_t current_q_index = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
 #endif
-        Dequants* const dequants = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
+        SV1_Dequants* const SV1_Dequants = ctx->hbd_md ? &scs->enc_ctx->deq_bd : &scs->enc_ctx->deq_8bit;
 #if CONFIG_EXTQUANT
-        int32_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+        int32_t quantizer = SV1_Dequants->y_dequant_qtx[current_q_index][1];
 #else
-        int16_t quantizer = dequants->y_dequant_qtx[current_q_index][1];
+        int16_t quantizer = SV1_Dequants->y_dequant_qtx[current_q_index][1];
 #endif
         model_rd_from_sse(plane == 0 ? ctx->blk_geom->bsize : ctx->blk_geom->bsize_uv,
                           quantizer,

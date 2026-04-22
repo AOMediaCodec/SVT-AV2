@@ -3169,7 +3169,7 @@ static INLINE TxType intra_mode_to_tx_type(PredictionMode pred_mode, UvPredictio
 This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode.
 Refer to section 5.11.40 of the AV1 spec (compute_tx_type). */
 TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set) {
-    if (txsize_sqr_up_map[tx_size] > SV1_TX_32X32) {
+    if (SV1_txsize_sqr_up_map[tx_size] > SV1_TX_32X32) {
         return DCT_DCT;
     }
 
@@ -3178,7 +3178,7 @@ TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_siz
     // will not be used.
     TxType tx_type = intra_mode_to_tx_type(SV1_DC_PRED, pred_mode_uv, PLANE_TYPE_UV);
     assert(tx_type < TX_TYPES);
-    const TxSetType tx_set_type = get_ext_tx_set_type(tx_size, /*is_inter*/ 0, reduced_tx_set);
+    const SV1_TxSetType tx_set_type = get_ext_tx_set_type(tx_size, /*is_inter*/ 0, reduced_tx_set);
     return !av1_ext_tx_used[tx_set_type][tx_type] ? DCT_DCT : tx_type;
 }
 

@@ -45,7 +45,7 @@ void svt_av2_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth,
 #if CONFIG_EXTQUANT
                              int base_y_dc_delta_q, int base_uv_dc_delta_q,
 #endif
-                             Quants* const quants, Dequants* const deq);
+                             Quants* const quants, SV1_Dequants* const deq);
 
 void* svt_aom_mode_decision_configuration_kernel(void* input_ptr);
 

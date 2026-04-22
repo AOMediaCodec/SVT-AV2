@@ -2881,7 +2881,7 @@ static void highbd_iwht4x4_add(const TranLow* input, uint8_t* dest_r, int32_t st
 }
 
 void svt_av2_highbd_inv_txfm_add_4x4(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                     int32_t stride_w, const TxfmParam* txfm_param) {
+                                     int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     // assert(av1_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
     int32_t        eob      = txfm_param->eob;
     int32_t        bd       = txfm_param->bd;
@@ -2898,7 +2898,7 @@ void svt_av2_highbd_inv_txfm_add_4x4(const TranLow* input, uint8_t* dest_r, int3
 }
 
 static void highbd_inv_txfm_add_8x8(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                    int32_t stride_w, const TxfmParam* txfm_param) {
+                                    int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     int32_t        bd      = txfm_param->bd;
     const TxType   tx_type = txfm_param->tx_type;
     const int32_t* src     = cast_to_int32(input);
@@ -2907,7 +2907,7 @@ static void highbd_inv_txfm_add_8x8(const TranLow* input, uint8_t* dest_r, int32
 }
 
 static void highbd_inv_txfm_add_16x16(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     int32_t        bd      = txfm_param->bd;
     const TxType   tx_type = txfm_param->tx_type;
     const int32_t* src     = cast_to_int32(input);
@@ -2916,7 +2916,7 @@ static void highbd_inv_txfm_add_16x16(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_32x32(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t  bd      = txfm_param->bd;
     const TxType   tx_type = txfm_param->tx_type;
     const int32_t* src     = cast_to_int32(input);
@@ -2932,7 +2932,7 @@ static void highbd_inv_txfm_add_32x32(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_64x64(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t  bd      = txfm_param->bd;
     const TxType   tx_type = txfm_param->tx_type;
     const int32_t* src     = cast_to_int32(input);
@@ -2942,7 +2942,7 @@ static void highbd_inv_txfm_add_64x64(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_4x8(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                    int32_t stride_w, const TxfmParam* txfm_param) {
+                                    int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     //TODO: add this assert once we fill tx_set_type    assert(av1_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_4x8(src,
@@ -2956,7 +2956,7 @@ static void highbd_inv_txfm_add_4x8(const TranLow* input, uint8_t* dest_r, int32
 }
 
 static void highbd_inv_txfm_add_8x4(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                    int32_t stride_w, const TxfmParam* txfm_param) {
+                                    int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     //TODO: add this assert once we fill tx_set_type    assert(av1_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_8x4(src,
@@ -2970,7 +2970,7 @@ static void highbd_inv_txfm_add_8x4(const TranLow* input, uint8_t* dest_r, int32
 }
 
 static void highbd_inv_txfm_add_8x16(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                     int32_t stride_w, const TxfmParam* txfm_param) {
+                                     int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_8x16(src,
                                 CONVERT_TO_SHORTPTR(dest_r),
@@ -2984,7 +2984,7 @@ static void highbd_inv_txfm_add_8x16(const TranLow* input, uint8_t* dest_r, int3
 }
 
 static void highbd_inv_txfm_add_16x8(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                     int32_t stride_w, const TxfmParam* txfm_param) {
+                                     int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_16x8(src,
                                 CONVERT_TO_SHORTPTR(dest_r),
@@ -2998,7 +2998,7 @@ static void highbd_inv_txfm_add_16x8(const TranLow* input, uint8_t* dest_r, int3
 }
 
 static void highbd_inv_txfm_add_16x32(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_16x32(src,
                                  CONVERT_TO_SHORTPTR(dest_r),
@@ -3012,7 +3012,7 @@ static void highbd_inv_txfm_add_16x32(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_32x16(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_32x16(src,
                                  CONVERT_TO_SHORTPTR(dest_r),
@@ -3026,7 +3026,7 @@ static void highbd_inv_txfm_add_32x16(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_16x4(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                     int32_t stride_w, const TxfmParam* txfm_param) {
+                                     int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_16x4(src,
                                 CONVERT_TO_SHORTPTR(dest_r),
@@ -3039,7 +3039,7 @@ static void highbd_inv_txfm_add_16x4(const TranLow* input, uint8_t* dest_r, int3
 }
 
 static void highbd_inv_txfm_add_4x16(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                     int32_t stride_w, const TxfmParam* txfm_param) {
+                                     int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_4x16(src,
                                 CONVERT_TO_SHORTPTR(dest_r),
@@ -3052,7 +3052,7 @@ static void highbd_inv_txfm_add_4x16(const TranLow* input, uint8_t* dest_r, int3
 }
 
 static void highbd_inv_txfm_add_32x8(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                     int32_t stride_w, const TxfmParam* txfm_param) {
+                                     int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_32x8(src,
                                 CONVERT_TO_SHORTPTR(dest_r),
@@ -3066,7 +3066,7 @@ static void highbd_inv_txfm_add_32x8(const TranLow* input, uint8_t* dest_r, int3
 }
 
 static void highbd_inv_txfm_add_8x32(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                     int32_t stride_w, const TxfmParam* txfm_param) {
+                                     int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_8x32(src,
                                 CONVERT_TO_SHORTPTR(dest_r),
@@ -3080,7 +3080,7 @@ static void highbd_inv_txfm_add_8x32(const TranLow* input, uint8_t* dest_r, int3
 }
 
 static void highbd_inv_txfm_add_32x64(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_32x64(src,
                                  CONVERT_TO_SHORTPTR(dest_r),
@@ -3094,7 +3094,7 @@ static void highbd_inv_txfm_add_32x64(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_64x32(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_64x32(src,
                                  CONVERT_TO_SHORTPTR(dest_r),
@@ -3108,7 +3108,7 @@ static void highbd_inv_txfm_add_64x32(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_16x64(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_16x64(src,
                                  CONVERT_TO_SHORTPTR(dest_r),
@@ -3122,7 +3122,7 @@ static void highbd_inv_txfm_add_16x64(const TranLow* input, uint8_t* dest_r, int
 }
 
 static void highbd_inv_txfm_add_64x16(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                      int32_t stride_w, const TxfmParam* txfm_param) {
+                                      int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     const int32_t* src = cast_to_int32(input);
     svt_av2_inv_txfm2d_add_64x16(src,
                                  CONVERT_TO_SHORTPTR(dest_r),
@@ -3141,14 +3141,14 @@ EbErrorType svt_aom_inv_transform_recon8bit(int32_t* coeff_buffer, //1D buffer
                                             PlaneType component_type, uint32_t eob, uint8_t lossless) {
     UNUSED(component_type);
     EbErrorType return_error = EB_ErrorNone;
-    TxfmParam   txfm_param;
+    SV1_TxfmParam   txfm_param;
     txfm_param.tx_type  = transform_type;
     txfm_param.tx_size  = txsize;
     txfm_param.eob      = eob;
     txfm_param.lossless = lossless;
     txfm_param.bd       = 8;
     txfm_param.is_hbd   = 1;
-    //TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, SV1_is_inter_block(xd->mi[0]), reduced_tx_set);
+    //SV1_TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, SV1_is_inter_block(xd->mi[0]), reduced_tx_set);
 
     if (recon_buffer_r != recon_buffer_w) {
         /* When output pointers to read and write are differents,
@@ -3164,7 +3164,7 @@ EbErrorType svt_aom_inv_transform_recon8bit(int32_t* coeff_buffer, //1D buffer
 }
 
 static void highbd_inv_txfm_add(const TranLow* input, uint8_t* dest_r, int32_t stride_r, uint8_t* dest_w,
-                                int32_t stride_w, const TxfmParam* txfm_param) {
+                                int32_t stride_w, const SV1_TxfmParam* txfm_param) {
     //assert(av1_ext_tx_used[txfm_param->tx_set_type][txfm_param->tx_type]);
     const TxSize tx_size = txfm_param->tx_size;
     switch (tx_size) {
@@ -3241,14 +3241,14 @@ EbErrorType svt_aom_inv_transform_recon(int32_t* coeff_buffer, //1D buffer
                                         uint8_t lossless) {
     UNUSED(component_type);
     EbErrorType return_error = EB_ErrorNone;
-    TxfmParam   txfm_param;
+    SV1_TxfmParam   txfm_param;
     txfm_param.tx_type  = transform_type;
     txfm_param.tx_size  = txsize;
     txfm_param.eob      = eob;
     txfm_param.lossless = lossless;
     txfm_param.bd       = bit_depth;
     txfm_param.is_hbd   = 1;
-    //TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, SV1_is_inter_block(xd->mi[0]), reduced_tx_set);
+    //SV1_TxfmParam.tx_set_type = av1_get_ext_tx_set_type(   txfm_param->tx_size, SV1_is_inter_block(xd->mi[0]), reduced_tx_set);
 
     if (recon_buffer_r != recon_buffer_w) {
         /* When output pointers to read and write are differents,
@@ -3264,7 +3264,7 @@ EbErrorType svt_aom_inv_transform_recon(int32_t* coeff_buffer, //1D buffer
 }
 
 void svt_av2_inv_txfm_add_c(const TranLow* dqcoeff, uint8_t* dst_r, int32_t stride_r, uint8_t* dst_w, int32_t stride_w,
-                            const TxfmParam* txfm_param) {
+                            const SV1_TxfmParam* txfm_param) {
     const TxSize tx_size = txfm_param->tx_size;
     DECLARE_ALIGNED(32, uint16_t, tmp[MAX_TX_SQUARE]);
     int32_t tmp_stride = MAX_TX_SIZE;
