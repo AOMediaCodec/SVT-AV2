@@ -320,10 +320,10 @@ void superres_setup_child_pcs(SequenceControlSet* entry_scs_ptr, PictureParentCo
     uint16_t         tile_row, tile_col;
     SV1_TileInfo         tile_info;
     for (tile_row = 0; tile_row < tile_rows; tile_row++) {
-        svt_av2_tile_set_row(&tile_info, &cm->tiles_info, cm->mi_rows, tile_row);
+        svt_aom_tile_set_row(&tile_info, &cm->tiles_info, cm->mi_rows, tile_row);
 
         for (tile_col = 0; tile_col < tile_cols; tile_col++) {
-            svt_av2_tile_set_col(&tile_info, &cm->tiles_info, cm->mi_cols, tile_col);
+            svt_aom_tile_set_col(&tile_info, &cm->tiles_info, cm->mi_cols, tile_col);
             tile_info.tile_rs_index = tile_col + tile_row * tile_cols;
 
             for ((y_sb_index = cm->tiles_info.tile_row_start_mi[tile_row] >> sb_size_log2);
@@ -775,10 +775,10 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             unsigned int tile_tok = 0;
             // Tile Loop
             for (tile_row = 0; tile_row < tile_rows; tile_row++) {
-                svt_av2_tile_set_row(&tile_info, &cm->tiles_info, cm->mi_rows, tile_row);
+                svt_aom_tile_set_row(&tile_info, &cm->tiles_info, cm->mi_rows, tile_row);
 
                 for (tile_col = 0; tile_col < tile_cols; tile_col++) {
-                    svt_av2_tile_set_col(&tile_info, &cm->tiles_info, cm->mi_cols, tile_col);
+                    svt_aom_tile_set_col(&tile_info, &cm->tiles_info, cm->mi_cols, tile_col);
                     tile_info.tile_rs_index = tile_col + tile_row * tile_cols;
 
                     // Palette

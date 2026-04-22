@@ -259,7 +259,7 @@ void svt_av2_upscale_normative_rows(const Av1Common* cm, const uint8_t* src, int
     const int32_t x_step_qn = av1_get_upscale_convolve_step(downscaled_plane_width, upscaled_plane_width);
     int32_t       x0_qn     = get_upscale_convolve_x0(downscaled_plane_width, upscaled_plane_width, x_step_qn);
     for (int j = 0; j < cm->tiles_info.tile_cols; j++) {
-        svt_av2_tile_set_col(&tile_col, &cm->tiles_info, cm->mi_cols, j);
+        svt_aom_tile_set_col(&tile_col, &cm->tiles_info, cm->mi_cols, j);
 
         /*Determine the limits of this tile column in both the source
         and destination images.

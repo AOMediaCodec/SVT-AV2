@@ -3938,7 +3938,7 @@ static void av1_intra_luma_prediction(ModeDecisionContext* ctx, PictureControlSe
         }
     }
 
-    svt_av2_predict_intra_block(ctx->blk_ptr->av1xd,
+    svt_aom_predict_intra_block(ctx->blk_ptr->av1xd,
                                 ctx->blk_geom->bsize,
                                 tx_size,
                                 mode,

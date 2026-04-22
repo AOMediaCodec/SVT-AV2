@@ -37,19 +37,19 @@ static INLINE int tile_log2(int blk_size, int target) {
 }
 
 /* Populate tile-grid bounds (sb_cols/rows, log2 limits) from MI dimensions. */
-void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2);
+void svt_av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2);
 
 /* Convenience wrapper: converts frame pixel dimensions to MI units then
- * calls av2_get_tile_limits on tiles->tile_info.
- * Mirrors avm-a/av2/common/tile_common.h:av2_get_seq_tile_limits
+ * calls svt_av2_get_tile_limits on tiles->tile_info.
+ * Mirrors avm-a/av2/common/tile_common.h:svt_av2_get_seq_tile_limits
  * (simplified: no seq_mib_size_log2 / level / tier args). */
-void av2_get_seq_tile_limits(struct TileInfoSyntax* tiles, int frame_height, int frame_width, int mib_size_log2);
+void svt_av2_get_seq_tile_limits(struct TileInfoSyntax* tiles, int frame_height, int frame_width, int mib_size_log2);
 
 /* Fill col_start_sb[] / tiles->cols from the current log2_cols setting. */
-void av2_calculate_tile_cols(struct CommonTileParams* tiles);
+void svt_av2_calculate_tile_cols(struct CommonTileParams* tiles);
 
 /* Fill row_start_sb[] / tiles->rows from the current log2_rows setting. */
-void av2_calculate_tile_rows(struct CommonTileParams* tiles);
+void svt_av2_calculate_tile_rows(struct CommonTileParams* tiles);
 
 #ifdef __cplusplus
 } /* extern "C" */

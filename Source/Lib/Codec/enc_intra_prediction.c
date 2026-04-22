@@ -435,7 +435,7 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
 
 // bsize is luma bsize.
 // tx_size should be the proper size for the plane (chroma size for UV plane, luma size for Y plane).
-void svt_av2_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
+void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
                                  int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
                                  FilterIntraMode filter_intra_mode, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                  EbPictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
@@ -681,7 +681,7 @@ EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
             }
         }
 
-        svt_av2_predict_intra_block(
+        svt_aom_predict_intra_block(
             ctx->blk_ptr->av1xd,
             ctx->blk_geom->bsize,
             plane ? tx_size_chroma : tx_size,
@@ -747,7 +747,7 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
                 recon_neigh->top_left_array[recon_neigh->max_pic_h + ctx->blk_org_x - ctx->blk_org_y];
         }
     }
-    svt_av2_predict_intra_block(ctx->blk_ptr->av1xd,
+    svt_aom_predict_intra_block(ctx->blk_ptr->av1xd,
                                 ctx->blk_geom->bsize,
                                 tx_size,
                                 mode,
@@ -1015,11 +1015,11 @@ void svt2_build_av2_intra_prediction(
 
 
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
-        av2_init_intra_predictors();
+        svt_av2_init_intra_predictors();
 
         int  blk_col = 0;  //0 for no TU splitting
         int  blk_row = 0;  //0 for no TU splitting
-        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
+        svt_svt_av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
         //convert from pred_buf16 to pred_buf
         for (int r = 0; r < tx_size_high[tx_size]; ++r) {

@@ -2342,7 +2342,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
         const TxSize tx_size_uv = av1_get_max_uv_txsize(bsize, 1, 1);
 
         if (!use_precomputed_intra || plane) {
-            svt_av2_predict_intra_block(blk_ptr->av1xd,
+            svt_aom_predict_intra_block(blk_ptr->av1xd,
                                         bsize,
                                         plane ? tx_size_uv : tx_size,
                                         interintra_to_intra_mode[interintra_mode],
