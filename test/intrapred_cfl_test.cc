@@ -220,8 +220,8 @@ class AomUpsampledPredTest
         int subpel_search = TEST_GET_PARAM(2);
         int subpel_x_q3 = TEST_GET_PARAM(3);
         int subpel_y_q3 = TEST_GET_PARAM(4);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, ref_[MAX_SB_SQUARE * 2]);
         DECLARE_ALIGNED(16, uint8_t, comp_pred_ref_[MAX_SB_SQUARE * 2]);
         DECLARE_ALIGNED(16, uint8_t, comp_pred_tst_[MAX_SB_SQUARE * 2]);
@@ -346,8 +346,8 @@ class CflLumaSubsamplingLbdTest
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         CflLumaSubsamplingLbdFunc test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         // CFL prediction only operates on blocks where
         // max(width, height) <= 32.
         if (width > 32 || height > 32)
@@ -420,8 +420,8 @@ class CflLumaSubsamplingHbdTest
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         CflLumaSubsamplingHbdFunc test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         // CFL prediction only operates on blocks where
         // max(width, height) <= 32.
         if (width > 32 || height > 32)

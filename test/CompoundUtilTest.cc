@@ -93,8 +93,8 @@ class CompBlendTest : public ::testing::TestWithParam<BlendTestParam> {
             for (int block_size = SV1_BLOCK_4X4;
                  block_size < SV1_BLOCK_SIZES_ALL;
                  block_size += 1) {
-                w_ = block_size_wide[block_size];
-                h_ = block_size_high[block_size];
+                w_ = SV1_block_size_wide[block_size];
+                h_ = SV1_block_size_high[block_size];
 
                 // initial the input data
                 for (int i = 0; i < h_; ++i) {
@@ -756,8 +756,8 @@ class BuildCompDiffwtdMaskTest
     void run_test(const DIFFWTD_MASK_TYPE type) {
         const int block_size = TEST_GET_PARAM(0);
         BuildCompDiffwtdMaskedFunc test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, mask_ref[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, mask_test[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, src0[MAX_SB_SQUARE]);
@@ -834,8 +834,8 @@ class BuildCompDiffwtdMaskHighbdTest
     void run_test(const DIFFWTD_MASK_TYPE type, int bd) {
         const int block_size = TEST_GET_PARAM(0);
         BuildCompDiffwtdMaskedHighbdFunc test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, mask_ref[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, mask_test[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint16_t, src0[MAX_SB_SQUARE]);
@@ -935,8 +935,8 @@ class BuildCompDiffwtdMaskD16Test
         BuildCompDiffwtdMaskD16Func tst_func = TEST_GET_PARAM(1);
         const int block_size = TEST_GET_PARAM(2);
         const int bd = TEST_GET_PARAM(0);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, mask_ref[2 * MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, mask_test[2 * MAX_SB_SQUARE]);
         DECLARE_ALIGNED(32, uint16_t, src0[MAX_SB_SQUARE]);
@@ -1038,8 +1038,8 @@ class AomSseTest : public ::testing::TestWithParam<AomSseParam> {
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomSseFunc test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, uint8_t, a_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, b_[MAX_SB_SQUARE]);
         const int run_times = 100;
@@ -1106,8 +1106,8 @@ class AomSseHighbdTest : public ::testing::TestWithParam<AomSseParam> {
         int width;
         int height;
         if (block_size < SV1_BLOCK_SIZES_ALL) {
-            width = block_size_wide[block_size];
-            height = block_size_high[block_size];
+            width = SV1_block_size_wide[block_size];
+            height = SV1_block_size_high[block_size];
         } else {
             run_times = 10;
             // unusual sizes
@@ -1194,8 +1194,8 @@ class AomSubtractBlockTest
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomSubtractBlockFunc test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, int16_t, diff_ref_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, int16_t, diff_tst_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint8_t, src_[MAX_SB_SQUARE]);
@@ -1268,8 +1268,8 @@ class AomHighbdSubtractBlockTest
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomHighbdSubtractBlockFunc test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, int16_t, diff_ref_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, int16_t, diff_tst_[MAX_SB_SQUARE]);
         DECLARE_ALIGNED(16, uint16_t, src_[MAX_SB_SQUARE]);
