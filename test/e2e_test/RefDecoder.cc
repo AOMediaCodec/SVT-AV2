@@ -21,17 +21,20 @@
 #include <stdlib.h>
 #include <cmath>
 #include <algorithm>
-#include "aom/aom_decoder.h"
-#include "aom/aomdx.h"
-#include "av1/common/blockd.h"
-#include "av1/decoder/inspection.h"
+#ifdef _WIN32
+#define NOMINMAX
+#endif
+#include "avm/avm_decoder.h"
+#include "avm/avmdx.h"
+#include "av2/common/blockd.h"
+#include "av2/decoder/inspection.h"
 #include "gtest/gtest.h"
 #include "RefDecoder.h"
 #include "ParseUtil.h"
 #ifdef _MSC_VER
 // The given function is local and not referenced in the body of the module;
 // therefore, the function is dead code.
-// Disable it since the aom_codec_control_xxx is not used.
+// Disable it since the avm_codec_control_xxx is not used.
 #pragma warning(disable : 4505)
 #endif
 
@@ -180,24 +183,22 @@ void RefDecoder::parse_frame_info() {
         get_max_intra_period_length(stream_info_.frame_type_list);
 }
 
-static VideoColorFormat trans_video_format(aom_img_fmt_t fmt) {
+static VideoColorFormat trans_video_format(avm_img_fmt_t fmt) {
     switch (fmt) {
-    case AOM_IMG_FMT_YV12: return IMG_FMT_YV12;
-    case AOM_IMG_FMT_I420: return IMG_FMT_I420;
-    case AOM_IMG_FMT_AOMYV12: return IMG_FMT_YV12_CUSTOM_COLOR_SPACE;
-    case AOM_IMG_FMT_AOMI420: return IMG_FMT_I420_CUSTOM_COLOR_SPACE;
-    case AOM_IMG_FMT_I422: return IMG_FMT_422;
-    case AOM_IMG_FMT_I444: return IMG_FMT_444;
-    case AOM_IMG_FMT_I42016: return IMG_FMT_420;
-    case AOM_IMG_FMT_I42216: return IMG_FMT_422;
-    case AOM_IMG_FMT_I44416: return IMG_FMT_444;
+    case AVM_IMG_FMT_YV12: return IMG_FMT_YV12;
+    case AVM_IMG_FMT_I420: return IMG_FMT_I420;
+    case AVM_IMG_FMT_I422: return IMG_FMT_422;
+    case AVM_IMG_FMT_I444: return IMG_FMT_444;
+    case AVM_IMG_FMT_I42016: return IMG_FMT_420;
+    case AVM_IMG_FMT_I42216: return IMG_FMT_422;
+    case AVM_IMG_FMT_I44416: return IMG_FMT_444;
     default: break;
     }
     return IMG_FMT_422;
 }
 
 RefDecoder::RefDecoder(RefDecoder::RefDecoderErr& ret, bool enable_analyzer)
-    : codec_handle_(new aom_codec_ctx_t()),
+    : codec_handle_(new avm_codec_ctx_t()),
       dec_frame_cnt_(0),
       init_timestamp_(0),
       frame_interval_(1),
@@ -206,10 +207,10 @@ RefDecoder::RefDecoder(RefDecoder::RefDecoderErr& ret, bool enable_analyzer)
       parser_(nullptr),
       enc_bytes_(0),
       burst_bytes_(0) {
-    aom_codec_ctx_t* codec_ = (aom_codec_ctx_t*)codec_handle_;
-    aom_codec_err_t err =
-        aom_codec_dec_init(codec_, aom_codec_av1_dx(), nullptr, 0);
-    if (err != AOM_CODEC_OK) {
+    avm_codec_ctx_t* codec_ = (avm_codec_ctx_t*)codec_handle_;
+    avm_codec_err_t err =
+        avm_codec_dec_init(codec_, avm_codec_av2_dx(), nullptr, 0);
+    if (err != AVM_CODEC_OK) {
         printf("can not create refernece decoder!!\n");
     }
     ret = (RefDecoderErr)(0 - err);
@@ -222,12 +223,12 @@ RefDecoder::RefDecoder(RefDecoder::RefDecoderErr& ret, bool enable_analyzer)
             printf("parser create failed!\n");
 
         // setup inspection callback
-        aom_inspect_init ii;
+        avm_inspect_init ii;
         ii.inspect_cb = inspect_cb;
         ii.inspect_ctx = this;
-        err = aom_codec_control(
-            (aom_codec_ctx_t*)codec_handle_, AV1_SET_INSPECTION_CALLBACK, &ii);
-        if (err != AOM_CODEC_OK)
+        err = avm_codec_control(
+            (avm_codec_ctx_t*)codec_handle_, AV2_SET_INSPECTION_CALLBACK, &ii);
+        if (err != AVM_CODEC_OK)
             printf("inspection watch create failed!!\n");
     }
 }
@@ -243,8 +244,8 @@ RefDecoder::~RefDecoder() {
         parser_ = nullptr;
     }
 
-    aom_codec_ctx_t* codec_ = (aom_codec_ctx_t*)codec_handle_;
-    aom_codec_destroy(codec_);
+    avm_codec_ctx_t* codec_ = (avm_codec_ctx_t*)codec_handle_;
+    avm_codec_destroy(codec_);
     free(codec_handle_);
 }
 
@@ -256,9 +257,9 @@ RefDecoder::RefDecoderErr RefDecoder::decode(const uint8_t* data,
             ->input_obu_data(data, size, &stream_info_);
     }
 
-    aom_codec_ctx_t* codec_ = (aom_codec_ctx_t*)codec_handle_;
-    aom_codec_err_t err = aom_codec_decode(codec_, data, size, nullptr);
-    if (err != AOM_CODEC_OK) {
+    avm_codec_ctx_t* codec_ = (avm_codec_ctx_t*)codec_handle_;
+    avm_codec_err_t err = avm_codec_decode(codec_, data, size, nullptr);
+    if (err != AVM_CODEC_OK) {
         printf("decoder decode error: %d!", err);
         return (RefDecoderErr)(0 - err);
     }
@@ -268,10 +269,10 @@ RefDecoder::RefDecoderErr RefDecoder::decode(const uint8_t* data,
 }
 
 RefDecoder::RefDecoderErr RefDecoder::get_frame(VideoFrame& frame) {
-    aom_codec_ctx_t* codec_ = (aom_codec_ctx_t*)codec_handle_;
+    avm_codec_ctx_t* codec_ = (avm_codec_ctx_t*)codec_handle_;
 
-    aom_image_t* img =
-        aom_codec_get_frame(codec_, (aom_codec_iter_t*)&frame.context);
+    avm_image_t* img =
+        avm_codec_get_frame(codec_, (avm_codec_iter_t*)&frame.context);
     if (img == nullptr)
         return REF_CODEC_NEED_MORE_INPUT;
 
@@ -288,7 +289,7 @@ void RefDecoder::trans_video_frame(const void* image_handle,
     if (image_handle == nullptr)
         return;
 
-    const aom_image_t* image = (const aom_image_t*)image_handle;
+    const avm_image_t* image = (const avm_image_t*)image_handle;
     frame.format = trans_video_format(image->fmt);
     frame.width = image->w;
     frame.height = image->h;
@@ -298,21 +299,18 @@ void RefDecoder::trans_video_frame(const void* image_handle,
     memcpy(frame.planes, image->planes, sizeof(frame.planes));
     frame.bits_per_sample = image->bit_depth;
     // there is mismatch between "bit_depth" and "fmt", following is a patch
-    if (image->fmt & AOM_IMG_FMT_HIGHBITDEPTH)
+    if (image->fmt & AVM_IMG_FMT_HIGHBITDEPTH)
         frame.bits_per_sample = 10;
     frame.timestamp =
         init_timestamp_ + ((uint64_t)dec_frame_cnt_ * frame_interval_);
 }
 
 void RefDecoder::control(int ctrl_id, int arg) {
-    const aom_codec_err_t res =
-        aom_codec_control((aom_codec_ctx_t*)codec_handle_, ctrl_id, arg);
-    ASSERT_EQ(AOM_CODEC_OK, res) << RefDecoderErr();
+    const avm_codec_err_t res =
+        avm_codec_control((avm_codec_ctx_t*)codec_handle_, ctrl_id, arg);
+    ASSERT_EQ(AVM_CODEC_OK, res) << RefDecoderErr();
 }
 
 void RefDecoder::set_invert_tile_decoding_order() {
-    this->control(AV1_INVERT_TILE_DECODE_ORDER, 1);
-    this->control(AV1_SET_DECODE_TILE_ROW, -1);
-    this->control(AV1_SET_DECODE_TILE_COL, -1);
-    this->control(AV1_SET_TILE_MODE, 0);
+    this->control(AV2_INVERT_TILE_DECODE_ORDER, 1);
 }
