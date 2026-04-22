@@ -42,7 +42,7 @@ if(SVT_AV2_TEST_VECTORS_ONLY)
     return()
 endif()
 
-include(libaom_dependency.cmake)
+include(libavm_dependency.cmake)
 
 set(all_files
     ../../Source/App/app_input_y4m.c
@@ -75,7 +75,7 @@ set(all_files
     dec_bitstream.h
     dec_bitstream.c)
 
-set(lib_list SvtAv2Enc gtest_all aom)
+set(lib_list SvtAv2Enc gtest_all avm)
 
 if(TARGET safestringlib)
     list(APPEND lib_list $<TARGET_OBJECTS:safestringlib>)
@@ -99,9 +99,8 @@ target_include_directories(
     SvtAv2E2ETests
     PRIVATE ${PROJECT_SOURCE_DIR}/Source/API
             ${PROJECT_SOURCE_DIR}/test
-            ${CMAKE_BINARY_DIR}/libaom/install/include
-            ${CMAKE_BINARY_DIR}/libaom/src/DepLibAom-build
-            ${CMAKE_BINARY_DIR}/libaom/src/DepLibAom
+            ${CMAKE_BINARY_DIR}/libavm/src/DepLibAvm-build
+            ${CMAKE_BINARY_DIR}/libavm/src/DepLibAvm
             ${PROJECT_SOURCE_DIR}/third_party/googletest/include
             ${PROJECT_SOURCE_DIR}/third_party/googletest/src)
 
