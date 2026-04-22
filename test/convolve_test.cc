@@ -351,8 +351,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
         svt_aom_setup_common_rtcd_internal(svt_aom_get_cpu_flags_to_use());
 
         // loop the filter type and subpixel position
-        const int output_w = block_size_wide[block_idx_];
-        const int output_h = block_size_high[block_idx_];
+        const int output_w = SV1_block_size_wide[block_idx_];
+        const int output_h = SV1_block_size_high[block_idx_];
         const InterpFilter max_hfilter =
             has_subx_ ? INTERP_FILTERS_ALL : EIGHTTAP_SMOOTH;
         const InterpFilter max_vfilter =
@@ -482,8 +482,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
         reset_output();
 
         // loop the filter type and subpixel position
-        const int output_w = block_size_wide[block_idx_];
-        const int output_h = block_size_high[block_idx_];
+        const int output_w = SV1_block_size_wide[block_idx_];
+        const int output_h = SV1_block_size_high[block_idx_];
         const InterpFilter max_hfilter =
             has_subx_ ? INTERP_FILTERS_ALL : EIGHTTAP_SMOOTH;
         const InterpFilter max_vfilter =

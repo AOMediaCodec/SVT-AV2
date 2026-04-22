@@ -106,8 +106,8 @@ class av1_compute_stats_test
         int width;
         int height;
         if (block_size < SV1_BLOCK_SIZES_ALL) {
-            width = block_size_wide[block_size];
-            height = block_size_high[block_size];
+            width = SV1_block_size_wide[block_size];
+            height = SV1_block_size_high[block_size];
         } else {
             if (block_size == SV1_BLOCK_SIZES_ALL) {
                 width = 308;
@@ -395,8 +395,8 @@ class av1_compute_stats_test_hbd
         int width;
         int height;
         if (block_size < SV1_BLOCK_SIZES_ALL) {
-            width = block_size_wide[block_size];
-            height = block_size_high[block_size];
+            width = SV1_block_size_wide[block_size];
+            height = SV1_block_size_high[block_size];
         } else {
             if (block_size == SV1_BLOCK_SIZES_ALL) {
                 width = 308;

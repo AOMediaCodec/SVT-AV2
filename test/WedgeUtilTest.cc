@@ -395,8 +395,8 @@ class AomSumSquaresTest : public ::testing::TestWithParam<AomHSumSquaresParam> {
     void run_test() {
         const int block_size = TEST_GET_PARAM(0);
         AomSumSquaresI16Func test_impl = TEST_GET_PARAM(1);
-        const int width = block_size_wide[block_size];
-        const int height = block_size_high[block_size];
+        const int width = SV1_block_size_wide[block_size];
+        const int height = SV1_block_size_high[block_size];
         DECLARE_ALIGNED(16, uint16_t, src_[MAX_SB_SQUARE]);
         const int run_times = 100;
         for (int i = 0; i < run_times; ++i) {
