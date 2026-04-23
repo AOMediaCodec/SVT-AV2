@@ -255,7 +255,7 @@ void svt_av2_upscale_normative_rows(const Av1Common* cm, const uint8_t* src, int
     const int upscaled_plane_width   = ROUND_POWER_OF_TWO(cm->frm_size.superres_upscaled_width, sub_x);
     const int superres_denom         = cm->frm_size.superres_denominator;
 
-    SV1_TileInfo      tile_col;
+    SV1_TileInfo  tile_col;
     const int32_t x_step_qn = av1_get_upscale_convolve_step(downscaled_plane_width, upscaled_plane_width);
     int32_t       x0_qn     = get_upscale_convolve_x0(downscaled_plane_width, upscaled_plane_width, x_step_qn);
     for (int j = 0; j < cm->tiles_info.tile_cols; j++) {

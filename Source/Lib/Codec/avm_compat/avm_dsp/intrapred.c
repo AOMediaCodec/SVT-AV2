@@ -23,17 +23,15 @@
 #include <stdint.h>
 
 #include "../config/avm_config.h"
-#include "avm_dsp_common.h"   /* avm_memset16, INLINE */
+#include "avm_dsp_common.h" /* avm_memset16, INLINE */
 
 /* -------------------------------------------------------------------------
  * Highbd DC helper predictors (static inline — never generate object code
  * for unused sizes because they are only referenced via the macro below).
  * ----------------------------------------------------------------------- */
 
-static INLINE void highbd_dc_128_predictor(uint16_t *dst, ptrdiff_t stride,
-                                           int bw, int bh,
-                                           const uint16_t *above,
-                                           const uint16_t *left, int bd) {
+static INLINE void highbd_dc_128_predictor(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
+                                           const uint16_t* left, int bd) {
     int r;
     (void)above;
     (void)left;
@@ -43,14 +41,14 @@ static INLINE void highbd_dc_128_predictor(uint16_t *dst, ptrdiff_t stride,
     }
 }
 
-static INLINE void highbd_dc_left_predictor(uint16_t *dst, ptrdiff_t stride,
-                                            int bw, int bh,
-                                            const uint16_t *above,
-                                            const uint16_t *left, int bd) {
+static INLINE void highbd_dc_left_predictor(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
+                                            const uint16_t* left, int bd) {
     int i, r, expected_dc, sum = 0;
     (void)above;
     (void)bd;
-    for (i = 0; i < bh; i++) sum += left[i];
+    for (i = 0; i < bh; i++) {
+        sum += left[i];
+    }
     expected_dc = (sum + (bh >> 1)) / bh;
     for (r = 0; r < bh; r++) {
         avm_memset16(dst, expected_dc, (size_t)bw);
@@ -58,14 +56,14 @@ static INLINE void highbd_dc_left_predictor(uint16_t *dst, ptrdiff_t stride,
     }
 }
 
-static INLINE void highbd_dc_top_predictor(uint16_t *dst, ptrdiff_t stride,
-                                           int bw, int bh,
-                                           const uint16_t *above,
-                                           const uint16_t *left, int bd) {
+static INLINE void highbd_dc_top_predictor(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
+                                           const uint16_t* left, int bd) {
     int i, r, expected_dc, sum = 0;
     (void)left;
     (void)bd;
-    for (i = 0; i < bw; i++) sum += above[i];
+    for (i = 0; i < bw; i++) {
+        sum += above[i];
+    }
     expected_dc = (sum + (bw >> 1)) / bw;
     for (r = 0; r < bh; r++) {
         avm_memset16(dst, expected_dc, (size_t)bw);
@@ -73,15 +71,17 @@ static INLINE void highbd_dc_top_predictor(uint16_t *dst, ptrdiff_t stride,
     }
 }
 
-static INLINE void highbd_dc_predictor(uint16_t *dst, ptrdiff_t stride,
-                                       int bw, int bh,
-                                       const uint16_t *above,
-                                       const uint16_t *left, int bd) {
-    int i, r, expected_dc, sum = 0;
+static INLINE void highbd_dc_predictor(uint16_t* dst, ptrdiff_t stride, int bw, int bh, const uint16_t* above,
+                                       const uint16_t* left, int bd) {
+    int       i, r, expected_dc, sum = 0;
     const int count = bw + bh;
     (void)bd;
-    for (i = 0; i < bw; i++) sum += above[i];
-    for (i = 0; i < bh; i++) sum += left[i];
+    for (i = 0; i < bw; i++) {
+        sum += above[i];
+    }
+    for (i = 0; i < bh; i++) {
+        sum += left[i];
+    }
     expected_dc = (sum + (count >> 1)) / count;
     for (r = 0; r < bh; r++) {
         avm_memset16(dst, expected_dc, (size_t)bw);
@@ -93,11 +93,10 @@ static INLINE void highbd_dc_predictor(uint16_t *dst, ptrdiff_t stride,
  * Macro: expand one (type, width, height) combination into a named C
  * function — identical to AVM's intra_pred_highbd_sized.
  * ----------------------------------------------------------------------- */
-#define intra_pred_highbd_sized(type, width, height)                           \
-    void svt_avm_highbd_##type##_predictor_##width##x##height##_c(                 \
-        uint16_t *dst, ptrdiff_t stride,                                       \
-        const uint16_t *above, const uint16_t *left, int bd) {                 \
-        highbd_##type##_predictor(dst, stride, width, height, above, left, bd); \
+#define intra_pred_highbd_sized(type, width, height)                                            \
+    void svt_avm_highbd_##type##_predictor_##width##x##height##_c(                              \
+        uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left, int bd) { \
+        highbd_##type##_predictor(dst, stride, width, height, above, left, bd);                 \
     }
 
 /* -------------------------------------------------------------------------
@@ -108,28 +107,22 @@ static INLINE void highbd_dc_predictor(uint16_t *dst, ptrdiff_t stride,
  * ----------------------------------------------------------------------- */
 
 /* has_left=0, has_top=0: fill with 128<<(bd-8) */
-intra_pred_highbd_sized(dc_128, 16, 16)
-intra_pred_highbd_sized(dc_128, 32, 32)
-intra_pred_highbd_sized(dc_128, 64, 64)
+intra_pred_highbd_sized(dc_128, 16, 16) intra_pred_highbd_sized(dc_128, 32, 32) intra_pred_highbd_sized(dc_128, 64, 64)
 
-/* has_left=1, has_top=0: average left column */
-intra_pred_highbd_sized(dc_left, 16, 16)
-intra_pred_highbd_sized(dc_left, 32, 32)
-intra_pred_highbd_sized(dc_left, 64, 64)
+    /* has_left=1, has_top=0: average left column */
+    intra_pred_highbd_sized(dc_left, 16, 16) intra_pred_highbd_sized(dc_left, 32, 32)
+        intra_pred_highbd_sized(dc_left, 64, 64)
 
-/* has_left=0, has_top=1: average above row */
-intra_pred_highbd_sized(dc_top, 16, 16)
-intra_pred_highbd_sized(dc_top, 32, 32)
-intra_pred_highbd_sized(dc_top, 64, 64)
+    /* has_left=0, has_top=1: average above row */
+    intra_pred_highbd_sized(dc_top, 16, 16) intra_pred_highbd_sized(dc_top, 32, 32)
+        intra_pred_highbd_sized(dc_top, 64, 64)
 
-/* has_left=1, has_top=1: average both */
-intra_pred_highbd_sized(dc, 16, 16)
-intra_pred_highbd_sized(dc, 32, 32)
-intra_pred_highbd_sized(dc, 64, 64)
+    /* has_left=1, has_top=1: average both */
+    intra_pred_highbd_sized(dc, 16, 16) intra_pred_highbd_sized(dc, 32, 32) intra_pred_highbd_sized(dc, 64, 64)
 
 #undef intra_pred_highbd_sized
 
-/* =========================================================================
+    /* =========================================================================
  * Everything below this line is intentionally omitted (not #if 0, simply
  * not ported).  Inactive code lives only in the reference AVM source at
  * avm-a/avm_dsp/intrapred.c.

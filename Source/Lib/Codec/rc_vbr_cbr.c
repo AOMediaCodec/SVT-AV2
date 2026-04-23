@@ -1155,7 +1155,8 @@ static int get_q(PictureControlSet* pcs, int active_worst_quality, int active_be
     int                      width   = ppcs->av1_cm->frm_size.frame_width;
     int                      height  = ppcs->av1_cm->frm_size.frame_height;
     int                      q;
-    if (SV1_frame_is_intra_only(ppcs) && twopass->kf_zeromotion_pct >= STATIC_KF_GROUP_THRESH && rc->frames_to_key > 1) {
+    if (SV1_frame_is_intra_only(ppcs) && twopass->kf_zeromotion_pct >= STATIC_KF_GROUP_THRESH &&
+        rc->frames_to_key > 1) {
         q = active_best_quality;
     } else {
         q = av1_rc_regulate_q(ppcs, active_best_quality, active_worst_quality, width, height);

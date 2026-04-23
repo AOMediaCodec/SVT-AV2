@@ -50,18 +50,18 @@ extern "C" {
 
 #if defined(__clang__) && defined(__has_warning)
 #if __has_feature(cxx_attributes) && __has_warning("-Wimplicit-fallthrough")
-#define AVM_FALLTHROUGH_INTENDED [[clang::fallthrough]]  // NOLINT
+#define AVM_FALLTHROUGH_INTENDED [[clang::fallthrough]] // NOLINT
 #endif
 #elif defined(__GNUC__) && __GNUC__ >= 7
-#define AVM_FALLTHROUGH_INTENDED __attribute__((fallthrough))  // NOLINT
+#define AVM_FALLTHROUGH_INTENDED __attribute__((fallthrough)) // NOLINT
 #endif
 
 #ifndef AVM_FALLTHROUGH_INTENDED
 #define AVM_FALLTHROUGH_INTENDED \
-  do {                           \
-  } while (0)
+    do {                         \
+    } while (0)
 #endif
-    /* clang-format off */
+/* clang-format off */
 //--- From timing.h
 typedef struct {
     uint32_t num_units_in_decoding_tick;
@@ -1070,7 +1070,7 @@ typedef struct OpsDecoderModelInfo {
 } OpsDecoderModelInfo;
 
 typedef struct OpsMLayerInfo {
-  int dummy; 
+  int dummy;
   // mlayer
   // int ops_mlayer_map[MAX_NUM_XLAYERS];
   // int OPMLayerCount[MAX_NUM_XLAYERS];
@@ -3389,32 +3389,28 @@ static INLINE int is_tlayer_scalable_and_dependent(
   The following lines can be replaced with a single line of code:
        `return seq->tlayer_dependency_map[curr_layer_id][ref_layer_id];`
   */
-  // clang-format on
-  if (seq->tlayer_dependency_present_flag) {
-    return seq
-        ->tlayer_dependency_map[curr_mlayer_id][curr_tlayer_id][ref_tlayer_id];
-  } else {
-    return curr_tlayer_id >= ref_tlayer_id;
-  }
-}
-
-static INLINE void setup_default_embedded_layer_dependency_structure(
-    SequenceHeader *const seq) {
-  const int max_layer_id = seq->max_mlayer_id;
-  memset(seq->mlayer_dependency_map, 0, sizeof seq->mlayer_dependency_map);
-  for (int curr_layer_id = 0; curr_layer_id <= max_layer_id; curr_layer_id++) {
-    for (int ref_layer_id = 0; ref_layer_id <= curr_layer_id; ref_layer_id++) {
-      seq->mlayer_dependency_map[curr_layer_id][ref_layer_id] = 1;
+    // clang-format on
+    if (seq->tlayer_dependency_present_flag) {
+        return seq->tlayer_dependency_map[curr_mlayer_id][curr_tlayer_id][ref_tlayer_id];
+    } else {
+        return curr_tlayer_id >= ref_tlayer_id;
     }
-  }
 }
 
-static INLINE int is_mlayer_scalable_and_dependent(
-    const SequenceHeader *const seq, const int curr_layer_id,
-    const int ref_layer_id) {
-  assert(seq->max_mlayer_id >= curr_layer_id &&
-         seq->max_mlayer_id >= ref_layer_id);
-  // clang-format off
+static INLINE void setup_default_embedded_layer_dependency_structure(SequenceHeader* const seq) {
+    const int max_layer_id = seq->max_mlayer_id;
+    memset(seq->mlayer_dependency_map, 0, sizeof seq->mlayer_dependency_map);
+    for (int curr_layer_id = 0; curr_layer_id <= max_layer_id; curr_layer_id++) {
+        for (int ref_layer_id = 0; ref_layer_id <= curr_layer_id; ref_layer_id++) {
+            seq->mlayer_dependency_map[curr_layer_id][ref_layer_id] = 1;
+        }
+    }
+}
+
+static INLINE int is_mlayer_scalable_and_dependent(const SequenceHeader* const seq, const int curr_layer_id,
+                                                   const int ref_layer_id) {
+    assert(seq->max_mlayer_id >= curr_layer_id && seq->max_mlayer_id >= ref_layer_id);
+    // clang-format off
   /*
   The additional conditional check based on 'mlayer_dependency_present_flag' is
   redundant, since mlayer_dependency_map[][] equivalently implements
@@ -3429,14 +3425,15 @@ static INLINE int is_mlayer_scalable_and_dependent(
   The following lines can be replaced with a single line of code:
        `return seq->mlayer_dependency_map[curr_layer_id][ref_layer_id];`
   */
-  // clang-format on
-  if (seq->mlayer_dependency_present_flag) {
-    return seq->mlayer_dependency_map[curr_layer_id][ref_layer_id];
-  } else {
-    return curr_layer_id >= ref_layer_id;
-  }
+    // clang-format on
+    if (seq->mlayer_dependency_present_flag) {
+        return seq->mlayer_dependency_map[curr_layer_id][ref_layer_id];
+    } else {
+        return curr_layer_id >= ref_layer_id;
+    }
 }
 
+/* clang-format off */
 // Returns true if mlayer `layer_a` transitively depends on mlayer
 // `layer_b`. Also returns true if both layer IDs are the same.
 // Otherwise, returns false.
@@ -6290,10 +6287,11 @@ static INLINE bool av2_skip_reference_buffer_update(
     bool clear_multiple_insert_in_one, int ref_index, int first_ref_index) {
   return clear_multiple_insert_in_one && ref_index != first_ref_index;
 }
+
 /* clang-format on */
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_AV2_COMMON_INT_H_
+#endif // AVM_AV2_COMMON_AV2_COMMON_INT_H_

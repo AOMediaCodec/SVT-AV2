@@ -227,7 +227,7 @@ static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDec
         }
     }
     if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-        uint8_t tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][bsize];
+        uint8_t      tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][bsize];
         TXFM_CONTEXT bw      = SV1_tx_size_wide[tx_size];
         TXFM_CONTEXT bh      = SV1_tx_size_high[tx_size];
 
@@ -10123,7 +10123,7 @@ void svt_aom_pick_partition_lpd1(SequenceControlSet* scs, PictureControlSet* pcs
                                                NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
         // If TXS enabled at picture level, there are necessary context updates
         if (pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-            uint8_t tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
+            uint8_t      tx_size = tx_depth_to_tx_size[ctx->blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
             TXFM_CONTEXT bw      = SV1_tx_size_wide[tx_size];
             TXFM_CONTEXT bh      = SV1_tx_size_high[tx_size];
 

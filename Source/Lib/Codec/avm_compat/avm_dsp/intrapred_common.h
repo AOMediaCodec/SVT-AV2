@@ -45,4 +45,4 @@ static const uint8_t sm_weight_arrays[2 * MAX_BLOCK_DIM] = {
 };
 /* clang-format on */
 
-#endif  // AVM_AVM_DSP_INTRAPRED_COMMON_H_
+#endif // AVM_AVM_DSP_INTRAPRED_COMMON_H_

@@ -211,9 +211,9 @@ const int32_t ext_tx_set_index[2][EXT_TX_SET_TYPES] = {
 };
 
 const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL] = {0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3,
-                                                        4, 4, 4, 5, 5, 0, 2, 1, 3, 2, 4};
+                                                            4, 4, 4, 5, 5, 0, 2, 1, 3, 2, 4};
 const uint8_t SV1_mi_size_high_log2[SV1_BLOCK_SIZES_ALL] = {0, 1, 0, 1, 2, 1, 2, 3, 2, 3, 4,
-                                                        3, 4, 5, 4, 5, 2, 0, 3, 1, 4, 2};
+                                                            3, 4, 5, 4, 5, 2, 0, 3, 1, 4, 2};
 
 const TxSize blocksize_to_txsize[SV1_BLOCK_SIZES_ALL] = {
     SV1_TX_4X4, // SV1_BLOCK_4X4
@@ -288,15 +288,15 @@ const Part          from_part_to_shape[PART_S + 1]              = {
 
 // Width/height lookup tables in units of various block sizes
 const uint8_t SV1_block_size_wide[SV1_BLOCK_SIZES_ALL] = {4,  4,  8,  8,   8,   16, 16, 16, 32, 32, 32,
-                                                      64, 64, 64, 128, 128, 4,  16, 8,  32, 16, 64};
+                                                          64, 64, 64, 128, 128, 4,  16, 8,  32, 16, 64};
 
 const uint8_t SV1_block_size_high[SV1_BLOCK_SIZES_ALL] = {4,  8,  4,   8,  16,  8,  16, 32, 16, 32, 64,
-                                                      32, 64, 128, 64, 128, 16, 4,  32, 8,  64, 16};
+                                                          32, 64, 128, 64, 128, 16, 4,  32, 8,  64, 16};
 
 const uint8_t SV1_mi_size_wide[SV1_BLOCK_SIZES_ALL] = {1,  1,  2,  2,  2,  4, 4, 4, 8, 8, 8,
-                                                   16, 16, 16, 32, 32, 1, 4, 2, 8, 4, 16};
+                                                       16, 16, 16, 32, 32, 1, 4, 2, 8, 4, 16};
 const uint8_t SV1_mi_size_high[SV1_BLOCK_SIZES_ALL] = {1, 2,  1,  2,  4,  2, 4, 8, 4, 8,  16,
-                                                   8, 16, 32, 16, 32, 4, 1, 8, 2, 16, 4};
+                                                       8, 16, 32, 16, 32, 4, 1, 8, 2, 16, 4};
 
 // 4X4, 8X8, 16X16, 32X32, 64X64, 128X128
 #define SQR_BLOCK_SIZES 6

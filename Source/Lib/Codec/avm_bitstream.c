@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright(c) 2019 Intel Corporation
  *
  * This source code is subject to the terms of the BSD 2 Clause License and
@@ -278,9 +278,8 @@ static void write_sb_size(const SequenceHeader* seq_params, struct avm_write_bit
     assert(seq_params->mib_size == mi_size_wide[seq_params->sb_size]);
     assert(seq_params->mib_size == 1 << seq_params->mib_size_log2);
 
-    assert(seq_params->sb_size == BLOCK_256X256 ||
-        seq_params->sb_size == BLOCK_128X128 ||
-        seq_params->sb_size == BLOCK_64X64);
+    assert(seq_params->sb_size == BLOCK_256X256 || seq_params->sb_size == BLOCK_128X128 ||
+           seq_params->sb_size == BLOCK_64X64);
     const bool is_256 = seq_params->sb_size == BLOCK_256X256;
     avm_wb_write_bit(wb, is_256);
     if (is_256) {
@@ -724,12 +723,12 @@ static uint32_t av2_write_sequence_header_obu(const SequenceHeader* seq_params, 
     return avm_wb_bytes_written(&wb);
 }
 
-/* 
+/*
  * No TileConfig/AV2EncoderConfig needed: we construct a minimal local
  * config that results in log2_cols = log2_rows = 0 (tiles effectively off).
  *
   */
- void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height) {
+void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height) {
     /* mib_size_log2 = 3 corresponds to 8×8 MI units per SB (SB64) */
     const int mib_size_log2 = seq_params->mib_size_log2 ? seq_params->mib_size_log2 : 3;
 
@@ -752,8 +751,8 @@ static uint32_t av2_write_sequence_header_obu(const SequenceHeader* seq_params, 
     seq_params->seq_tile_info_present_flag = 1;
 }
 
-
 void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs);
+
 /*
  * AV2 Sequence Header OBU.
  *
@@ -2419,8 +2418,7 @@ static uint32_t write_tilegroup_header(AV2_COMMON* cm, ObuType obu_type, struct 
  *   [write_tilegroup_header]  first_tile_group_in_frame + frame_header + tile_indices
  *   [tile data]               tile_size_prefix? + entropy-coded tile bytes
  */
-EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs,
-                                    uint8_t show_existing) {
+EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing) {
     OutputBitstreamUnit*     output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
     PictureParentControlSet* ppcs                 = pcs->ppcs;
     Av1Common* const         cm                   = ppcs->av1_cm;
@@ -2434,9 +2432,9 @@ EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet*
     const uint32_t obu_header_size = write_obu_header_avm(obu_type, 0, data);
     int32_t        curr_data_size  = (int32_t)obu_header_size;
 
-    /* Tile-group header: first_tile_group_in_frame + frame header + tile indices */ 
+    /* Tile-group header: first_tile_group_in_frame + frame header + tile indices */
     struct avm_write_bit_buffer saved_wb = {data, 0};
-   
+
     curr_data_size += (int32_t)write_tilegroup_header(ppcs->av2_cm,
                                                       obu_type,
                                                       &saved_wb,

@@ -227,9 +227,9 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
     int     is_intrl_arf_boost  = (temporal_layer > 0 && !leaf_frame);
 
     rate_factor_level rf_level = (SV1_frame_is_intra_only(ppcs)) ? KF_STD
-        : (temporal_layer == 0)                              ? GF_ARF_STD
-        : !leaf_frame                                        ? GF_ARF_LOW
-                                                             : INTER_NORMAL;
+        : (temporal_layer == 0)                                  ? GF_ARF_STD
+        : !leaf_frame                                            ? GF_ARF_LOW
+                                                                 : INTER_NORMAL;
 
     int bit_depth = scs->static_config.encoder_bit_depth;
 

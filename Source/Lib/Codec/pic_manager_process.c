@@ -318,7 +318,7 @@ void superres_setup_child_pcs(SequenceControlSet* entry_scs_ptr, PictureParentCo
     const int        tile_rows    = entry_ppcs->av1_cm->tiles_info.tile_rows;
     uint32_t         x_sb_index, y_sb_index;
     uint16_t         tile_row, tile_col;
-    SV1_TileInfo         tile_info;
+    SV1_TileInfo     tile_info;
     for (tile_row = 0; tile_row < tile_rows; tile_row++) {
         svt_aom_tile_set_row(&tile_info, &cm->tiles_info, cm->mi_rows, tile_row);
 
@@ -725,7 +725,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             Av1Common* const         cm           = ppcs->av1_cm;
             uint16_t                 tile_row, tile_col;
             uint32_t                 x_sb_index, y_sb_index;
-            SV1_TileInfo                 tile_info;
+            SV1_TileInfo             tile_info;
 
             child_pcs->sb_total_count = pic_width_in_sb * pic_height_in_sb;
 

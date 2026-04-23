@@ -131,8 +131,8 @@ void svt_av2_loop_filter_frame_init(FrameHeader* frm_hdr, LoopFilterInfoN* lfi, 
                     memset(lfi->lvl[plane][seg_id][dir], lvl_seg, sizeof(lfi->lvl[plane][seg_id][dir]));
                 } else {
                     int32_t       ref, mode;
-                    const int32_t scale                          = 1 << (lvl_seg >> 5);
-                    const int32_t intra_lvl                      = lvl_seg + lf->ref_deltas[SV1_INTRA_FRAME] * scale;
+                    const int32_t scale     = 1 << (lvl_seg >> 5);
+                    const int32_t intra_lvl = lvl_seg + lf->ref_deltas[SV1_INTRA_FRAME] * scale;
                     lfi->lvl[plane][seg_id][dir][SV1_INTRA_FRAME][0] = (uint8_t)clamp(intra_lvl, 0, MAX_LOOP_FILTER);
 
                     for (ref = SV1_LAST_FRAME; ref < SV1_REF_FRAMES; ++ref) {

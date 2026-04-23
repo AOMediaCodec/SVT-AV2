@@ -35,6 +35,7 @@
 #endif
 #endif /* ATTRIBUTE_PACKED */
 
+/* clang-format off */
 // from alloccommon.h
 #define INVALID_IDX -1  // Invalid buffer index.
 
@@ -69,14 +70,13 @@ typedef enum ATTRIBUTE_PACKED {
     SV1_TX_SIZES         = SV1_TX_4X8, // Does NOT include rectangular transforms
     SV1_TX_SIZES_LARGEST = SV1_TX_64X64,
     SV1_TX_INVALID       = 255 // Invalid transform size
-	
 #ifdef _MSC_VER
 };
 #else
 } TxSize;
 #endif
 
-//-- From filter.h 
+//-- From filter.h
 typedef enum ATTRIBUTE_PACKED {
     EIGHTTAP_REGULAR,
     EIGHTTAP_SMOOTH,
@@ -92,7 +92,7 @@ typedef enum ATTRIBUTE_PACKED {
 #define SWITCHABLE_FILTER_CONTEXTS ((SWITCHABLE_FILTERS + 1) * 4)
 #define INTER_FILTER_COMP_OFFSET (SWITCHABLE_FILTERS + 1)
 #define INTER_FILTER_DIR_OFFSET ((SWITCHABLE_FILTERS + 1) * 2)
-//-- From filter.h 
+//-- From filter.h
 
 /* MI_SIZE_LOG2: log2 of the 4x4 MI coding unit (MI_SIZE = 4 pixels). */
 // Min superblock size
@@ -250,7 +250,7 @@ typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 #define AVM_PLANE_V 2       /**< V (Chroma) plane */#endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */
 //--From avm_image.h
 
-//-------all outside includes should come above this line 
+//-------all outside includes should come above this line
 
 
 
@@ -906,7 +906,7 @@ enum {
   TX_MODE_SELECT,   // transform specified for each block
   TX_MODES,
 } UENUM1BYTE(TX_MODE);
-typedef TX_MODE TxMode; 
+typedef TX_MODE TxMode;
 // 1D tx types
 // enum {
 //   DCT_1D,
@@ -1408,4 +1408,6 @@ typedef enum {
   PROJ_DEFAULT,        /**< Default values */
   WARP_PROJ_TYPES = 4, /**< Num projection types */
 } WarpProjectionType;
+
+/* clang-format on */
 #endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */

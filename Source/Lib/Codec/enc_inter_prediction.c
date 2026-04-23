@@ -1167,8 +1167,9 @@ static INLINE void build_prediction_by_above_pred(uint8_t is16bit, MacroBlockD* 
         int subsampling_y = j > 0 ? ctxt->ss_y : 0;
 
         int bw = (above_mi_width * MI_SIZE) >> subsampling_x;
-        int bh = clamp(
-            SV1_block_size_high[bsize] >> (subsampling_y + 1), 4, SV1_block_size_high[SV1_BLOCK_64X64] >> (subsampling_y + 1));
+        int bh = clamp(SV1_block_size_high[bsize] >> (subsampling_y + 1),
+                       4,
+                       SV1_block_size_high[SV1_BLOCK_64X64] >> (subsampling_y + 1));
 
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
             continue;
@@ -1269,8 +1270,9 @@ static INLINE void build_prediction_by_left_pred(uint8_t is16bit, MacroBlockD* x
         int subsampling_x = j > 0 ? ctxt->ss_x : 0;
         int subsampling_y = j > 0 ? ctxt->ss_y : 0;
 
-        int bw = clamp(
-            SV1_block_size_wide[bsize] >> (subsampling_x + 1), 4, SV1_block_size_wide[SV1_BLOCK_64X64] >> (subsampling_x + 1));
+        int bw = clamp(SV1_block_size_wide[bsize] >> (subsampling_x + 1),
+                       4,
+                       SV1_block_size_wide[SV1_BLOCK_64X64] >> (subsampling_x + 1));
         int bh = (left_mi_height << MI_SIZE_LOG2) >> subsampling_y;
 
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
@@ -1487,11 +1489,11 @@ static INLINE void build_obmc_inter_pred_above(uint8_t is16bit, MacroBlockD* xd,
 static INLINE void build_obmc_inter_pred_left(uint8_t is16bit, MacroBlockD* xd, int rel_mi_row, uint8_t left_mi_height,
                                               MbModeInfo* left_mi, void* fun_ctxt) {
     (void)left_mi;
-    struct obmc_inter_pred_ctxt* ctxt        = (struct obmc_inter_pred_ctxt*)fun_ctxt;
-    const BlockSize              bsize       = xd->bsize;
-    const int                    overlap     = AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_wide[SV1_BLOCK_64X64]) >> 1;
-    int                          start_plane = (ctxt->component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
-    int                          end_plane   = (ctxt->component_mask & PICTURE_BUFFER_DESC_CHROMA_MASK) ? 3 : 1;
+    struct obmc_inter_pred_ctxt* ctxt  = (struct obmc_inter_pred_ctxt*)fun_ctxt;
+    const BlockSize              bsize = xd->bsize;
+    const int overlap                  = AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_wide[SV1_BLOCK_64X64]) >> 1;
+    int       start_plane              = (ctxt->component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) ? 0 : 1;
+    int       end_plane                = (ctxt->component_mask & PICTURE_BUFFER_DESC_CHROMA_MASK) ? 3 : 1;
     for (int plane = start_plane; plane < end_plane; ++plane) {
         int subsampling_x = plane > 0 ? 1 : 0;
         int subsampling_y = plane > 0 ? 1 : 0;

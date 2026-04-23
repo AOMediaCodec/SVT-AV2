@@ -505,7 +505,8 @@ static INLINE int8_t av1_ref_frame_type(const MvReferenceFrame* const rf) {
     if (rf[1] > SV1_INTRA_FRAME) {
         const int8_t uni_comp_ref_idx = get_uni_comp_ref_idx(rf);
         if (uni_comp_ref_idx >= 0) {
-            assert((SV1_TOTAL_REFS_PER_FRAME + SV1_FWD_REFS * SV1_BWD_REFS + uni_comp_ref_idx) < SV1_MODE_CTX_REF_FRAMES);
+            assert((SV1_TOTAL_REFS_PER_FRAME + SV1_FWD_REFS * SV1_BWD_REFS + uni_comp_ref_idx) <
+                   SV1_MODE_CTX_REF_FRAMES);
             return SV1_TOTAL_REFS_PER_FRAME + SV1_FWD_REFS * SV1_BWD_REFS + uni_comp_ref_idx;
         } else {
             return SV1_TOTAL_REFS_PER_FRAME + FWD_RF_OFFSET(rf[0]) + BWD_RF_OFFSET(rf[1]) * SV1_FWD_REFS;

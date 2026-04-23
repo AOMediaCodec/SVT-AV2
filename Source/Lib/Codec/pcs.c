@@ -362,65 +362,61 @@ uint32_t svt_aom_get_out_buffer_size(uint32_t picture_width, uint32_t picture_he
     }
 }
 
+static AVM_INLINE void set_mb_mi(CommonModeInfoParams* mi_params, int width, int height) {
+    // Ensure that the decoded width and height are both multiples of
+    // 8 luma pixels (note: this may only be a multiple of 4 chroma pixels if
+    // subsampling is used).
+    // This simplifies the implementation of various experiments,
+    // eg. cdef, which operates on units of 8x8 luma pixels.
+    const int aligned_width  = ALIGN_POWER_OF_TWO(width, 3);
+    const int aligned_height = ALIGN_POWER_OF_TWO(height, 3);
 
-static AVM_INLINE void set_mb_mi(CommonModeInfoParams *mi_params, int width,
-                                 int height) {
-  // Ensure that the decoded width and height are both multiples of
-  // 8 luma pixels (note: this may only be a multiple of 4 chroma pixels if
-  // subsampling is used).
-  // This simplifies the implementation of various experiments,
-  // eg. cdef, which operates on units of 8x8 luma pixels.
-  const int aligned_width = ALIGN_POWER_OF_TWO(width, 3);
-  const int aligned_height = ALIGN_POWER_OF_TWO(height, 3);
+    mi_params->mi_cols   = aligned_width >> MI_SIZE_LOG2;
+    mi_params->mi_rows   = aligned_height >> MI_SIZE_LOG2;
+    mi_params->mi_stride = calc_mi_size(mi_params->mi_cols);
 
-  mi_params->mi_cols = aligned_width >> MI_SIZE_LOG2;
-  mi_params->mi_rows = aligned_height >> MI_SIZE_LOG2;
-  mi_params->mi_stride = calc_mi_size(mi_params->mi_cols);
+    mi_params->mb_cols = (mi_params->mi_cols + 2) >> 2;
+    mi_params->mb_rows = (mi_params->mi_rows + 2) >> 2;
+    mi_params->MBs     = mi_params->mb_rows * mi_params->mb_cols;
 
-  mi_params->mb_cols = (mi_params->mi_cols + 2) >> 2;
-  mi_params->mb_rows = (mi_params->mi_rows + 2) >> 2;
-  mi_params->MBs = mi_params->mb_rows * mi_params->mb_cols;
-  
-  mi_params->mi_alloc_bsize = BLOCK_4X4; //or 8x8 if we know 4x4 are OFF
+    mi_params->mi_alloc_bsize = BLOCK_4X4; //or 8x8 if we know 4x4 are OFF
 
-  const int mi_alloc_size_1d = mi_size_wide[mi_params->mi_alloc_bsize];
-  mi_params->mi_alloc_stride =
-      (mi_params->mi_stride + mi_alloc_size_1d - 1) / mi_alloc_size_1d;
+    const int mi_alloc_size_1d = mi_size_wide[mi_params->mi_alloc_bsize];
+    mi_params->mi_alloc_stride = (mi_params->mi_stride + mi_alloc_size_1d - 1) / mi_alloc_size_1d;
 
-  assert(mi_size_wide[mi_params->mi_alloc_bsize] ==
-         mi_size_high[mi_params->mi_alloc_bsize]);
+    assert(mi_size_wide[mi_params->mi_alloc_bsize] == mi_size_high[mi_params->mi_alloc_bsize]);
 }
+
 // Allocate the dynamically allocated arrays in 'mi_params' assuming
 // 'mi_params->set_mb_mi()' was already called earlier to initialize the rest of
 // the struct members.
-static int alloc_mi(CommonModeInfoParams *mi_params, AV2_COMMON *cm,
-                    int height) {
+static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height) {
     UNUSED(cm);
     UNUSED(height);
-  const int aligned_mi_rows = calc_mi_size(mi_params->mi_rows);
-  const int mi_grid_size = mi_params->mi_stride * aligned_mi_rows;
-  const int alloc_size_1d = mi_size_wide[mi_params->mi_alloc_bsize];
-  const int alloc_mi_size =
-      mi_params->mi_alloc_stride * (aligned_mi_rows / alloc_size_1d);
+    const int aligned_mi_rows = calc_mi_size(mi_params->mi_rows);
+    const int mi_grid_size    = mi_params->mi_stride * aligned_mi_rows;
+    const int alloc_size_1d   = mi_size_wide[mi_params->mi_alloc_bsize];
+    const int alloc_mi_size   = mi_params->mi_alloc_stride * (aligned_mi_rows / alloc_size_1d);
 
-   if (mi_params->mi_alloc_size < alloc_mi_size ||
-       mi_params->mi_grid_size < mi_grid_size) {
-    
+    if (mi_params->mi_alloc_size < alloc_mi_size || mi_params->mi_grid_size < mi_grid_size) {
         //mi_params->free_mi(mi_params);
 
         //mi_params->mi_alloc =
         //    avm_calloc(alloc_mi_size, sizeof(*mi_params->mi_alloc));
         EB_CALLOC_ARRAY(mi_params->mi_alloc, alloc_mi_size);
-        
 
-        if (!mi_params->mi_alloc) return 1;
+        if (!mi_params->mi_alloc) {
+            return 1;
+        }
         mi_params->mi_alloc_size = alloc_mi_size;
 
         // mi_params->mi_grid_base = (MB_MODE_INFO **)avm_calloc(
         //     mi_grid_size, sizeof(*mi_params->mi_grid_base));
         EB_CALLOC_ARRAY(mi_params->mi_grid_base, mi_grid_size);
-        
-        if (!mi_params->mi_grid_base) return 1;
+
+        if (!mi_params->mi_grid_base) {
+            return 1;
+        }
         mi_params->mi_grid_size = mi_grid_size;
         //av2_alloc_txk_skip_array(mi_params, cm);
         //av2_alloc_class_id_array(mi_params, cm, height);
@@ -437,13 +433,13 @@ static int alloc_mi(CommonModeInfoParams *mi_params, AV2_COMMON *cm,
         // mi_params->cctx_type_map =
         //     avm_calloc(mi_grid_size, sizeof(*mi_params->cctx_type_map));
         // if (!mi_params->cctx_type_map) return 1;
-  } else {
-    // Set only the strides corresponding to the current frame dims
-    //av2_set_txk_skip_array_stride(mi_params, cm);
-    //av2_set_class_id_array_stride(mi_params, cm, height);
-  }
+    } else {
+        // Set only the strides corresponding to the current frame dims
+        //av2_set_txk_skip_array_stride(mi_params, cm);
+        //av2_set_class_id_array_stride(mi_params, cm, height);
+    }
 
-  return 0;
+    return 0;
 }
 
 /*
@@ -1270,7 +1266,6 @@ static void picture_parent_control_set_dctor(EbPtr ptr) {
     EB_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
     EB_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);
     EB_FREE_ARRAY(obj->av2_cm);
- 
 
     EB_FREE_ARRAY(obj->av1x);
     EB_DESTROY_MUTEX(obj->me_processed_b64_mutex);
@@ -1334,14 +1329,14 @@ EbErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     return return_error;
 }
 
-static void  init_av2_cm_data (AV2_COMMON *cm){
-    cm->sb_size = BLOCK_64X64;
-    cm->mib_size = mi_size_wide[cm->sb_size];            
+static void init_av2_cm_data(AV2_COMMON* cm) {
+    cm->sb_size       = BLOCK_64X64;
+    cm->mib_size      = mi_size_wide[cm->sb_size];
     cm->mib_size_log2 = mi_size_wide_log2[cm->sb_size];
 
-    cm->seq_params.enable_ext_partitions = 0;
+    cm->seq_params.enable_ext_partitions         = 0;
     cm->seq_params.enable_uneven_4way_partitions = 0;
-    cm->seq_params.max_pb_aspect_ratio_log2_m1 = 2;
+    cm->seq_params.max_pb_aspect_ratio_log2_m1   = 2;
 }
 
 static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, EbPtr object_init_data_ptr) {
@@ -1468,12 +1463,9 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
     object_ptr->av1_cm->byte_alignment = 0;
     memset(&object_ptr->av1_cm->rst_frame, 0, sizeof(Yv12BufferConfig));
 
-    init_av2_cm_data(object_ptr->av2_cm);       
-    set_mb_mi(&object_ptr->av2_cm->mi_params, init_data_ptr->picture_width,
-                                 init_data_ptr->picture_height);
-    alloc_mi(&object_ptr->av2_cm->mi_params, object_ptr->av2_cm,
-                    init_data_ptr->picture_height);
-
+    init_av2_cm_data(object_ptr->av2_cm);
+    set_mb_mi(&object_ptr->av2_cm->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
+    alloc_mi(&object_ptr->av2_cm->mi_params, object_ptr->av2_cm, init_data_ptr->picture_height);
 
     EB_MALLOC_ARRAY(object_ptr->av1x, 1);
 

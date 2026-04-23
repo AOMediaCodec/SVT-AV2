@@ -4448,7 +4448,7 @@ static void set_ref_frame_sign_bias(SequenceControlSet* scs, PictureParentContro
 static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
     FrameHeader* frm_hdr        = &pcs->frm_hdr;
     pcs->allow_comp_inter_inter = pcs->slice_type != I_SLICE;
-    frm_hdr->reference_mode     = pcs->slice_type == I_SLICE ? (/*ReferenceMode*/int)0xFF
+    frm_hdr->reference_mode     = pcs->slice_type == I_SLICE ? (/*ReferenceMode*/ int)0xFF
             : svt_aom_is_incomp_mg_frame(pcs)                ? SINGLE_REFERENCE
                                                              : REFERENCE_MODE_SELECT;
 

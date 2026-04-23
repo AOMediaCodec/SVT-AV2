@@ -502,7 +502,7 @@ static int get_block_position(Av1Common* cm, int* mi_r, int* mi_c, int blk_row, 
 
 #if CONFIG_TMVP_IMPROVEMENT
 static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, MvReferenceFrame start_frame, int dir) {
-    TPL_MV_REF* tpl_mvs_base           = pcs->tpl_mvs;
+    TPL_MV_REF* tpl_mvs_base               = pcs->tpl_mvs;
     int         ref_offset[SV1_REF_FRAMES] = {0};
 
     uint8_t list_idx0, ref_idx_l0;
@@ -583,7 +583,7 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
 // Call ref_offset as frame distances between start frame and its reference
 // frames.
 static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvReferenceFrame start_frame, int dir) {
-    TPL_MV_REF* tpl_mvs_base           = pcs->tpl_mvs;
+    TPL_MV_REF* tpl_mvs_base               = pcs->tpl_mvs;
     int         ref_offset[SV1_REF_FRAMES] = {0};
 
     uint8_t list_idx0, ref_idx_l0;

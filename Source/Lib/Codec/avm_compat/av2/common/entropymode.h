@@ -127,6 +127,7 @@ typedef struct {
     const int16_t* scan;
     const int16_t* iscan;
 } SCAN_ORDER;
+
 typedef SCAN_ORDER ScanOrder;
 
 typedef struct frame_contexts {

@@ -40,7 +40,7 @@ static void setup_ptree(PARTITION_TREE* pc_tree, int index, BlockSize bsize, con
         }
 
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
-            pc_tree->sub_tree[i] = pc_tree + i * blocks_to_skip + 1;
+            pc_tree->sub_tree[i]         = pc_tree + i * blocks_to_skip + 1;
             pc_tree->sub_tree[i]->parent = pc_tree;
             setup_ptree(pc_tree->sub_tree[i], i, subsize, min_sq_size);
         }

@@ -122,9 +122,10 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
                     const int is_gm_block = is_global_mv_block(candidate->block_mi.mode,
                                                                candidate->bsize,
                                                                gm_params[candidate->block_mi.ref_frame[ref]].wmtype);
-                    const Mv  cand_refmv  = is_gm_block                                   ? gm_mv_candidates[0]
-                          : (candidate->block_mi.ref_frame[1] <= SV1_INTRA_FRAME && ref == 1) ? zero
-                                                                                          : get_block_mv(candidate, ref);
+                    const Mv  cand_refmv  = is_gm_block ? gm_mv_candidates[0]
+                          : (candidate->block_mi.ref_frame[1] <= SV1_INTRA_FRAME && ref == 1)
+                          ? zero
+                          : get_block_mv(candidate, ref);
 
                     const int allow_hp_mv      = cm->child_pcs->ppcs->frm_hdr.allow_high_precision_mv;
                     const int force_integer_mv = cm->child_pcs->ppcs->frm_hdr.force_integer_mv;
@@ -403,7 +404,7 @@ static void scan_blk_mbmi(const MacroBlockD* xd, const int32_t mi_row, const int
 #endif
 ) {
     const SV1_TileInfo* const tile   = &xd->tile;
-    Pos                   mi_pos = {row_offset, col_offset};
+    Pos                       mi_pos = {row_offset, col_offset};
 
     // Analyze a single 8x8 block motion information.
     if (is_inside(tile, mi_col, mi_row, &mi_pos)) {
@@ -890,14 +891,14 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
                        uint8_t* refmv_count, CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], Mv* gm_mv_candidates,
                        const WarpedMotionParams* gm_params, int32_t mi_row, int32_t mi_col, ModeDecisionContext* ctx,
                        uint8_t symteric_refs, Mv* mv_ref0, int16_t* mode_context) {
-    const int32_t         bs             = AOMMAX(xd->n8_w, xd->n8_h);
-    const int32_t         has_tr         = has_top_right(pcs->scs->seq_header.sb_size, xd, mi_row, mi_col, bs);
+    const int32_t             bs             = AOMMAX(xd->n8_w, xd->n8_h);
+    const int32_t             has_tr         = has_top_right(pcs->scs->seq_header.sb_size, xd, mi_row, mi_col, bs);
     const SV1_TileInfo* const tile           = &xd->tile;
-    int32_t               max_row_offset = 0, max_col_offset = 0;
-    const int32_t         row_adj        = (xd->n8_h < SV1_mi_size_high[SV1_BLOCK_8X8]) && (mi_row & 0x01);
-    const int32_t         col_adj        = (xd->n8_w < SV1_mi_size_wide[SV1_BLOCK_8X8]) && (mi_col & 0x01);
-    int32_t               processed_rows = 0;
-    int32_t               processed_cols = 0;
+    int32_t                   max_row_offset = 0, max_col_offset = 0;
+    const int32_t             row_adj        = (xd->n8_h < SV1_mi_size_high[SV1_BLOCK_8X8]) && (mi_row & 0x01);
+    const int32_t             col_adj        = (xd->n8_w < SV1_mi_size_wide[SV1_BLOCK_8X8]) && (mi_col & 0x01);
+    int32_t                   processed_rows = 0;
+    int32_t                   processed_cols = 0;
 
     MvReferenceFrame rf[2];
     av1_set_ref_frame(rf, ref_frame);
@@ -1034,12 +1035,13 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
         } else {
             blk_row_end     = AOMMIN(xd->n4_h, SV1_mi_size_high[SV1_BLOCK_64X64]);
             blk_col_end     = AOMMIN(xd->n4_w, SV1_mi_size_wide[SV1_BLOCK_64X64]);
-            allow_extension = (xd->n4_h >= SV1_mi_size_high[SV1_BLOCK_8X8]) && (xd->n4_h < SV1_mi_size_high[SV1_BLOCK_64X64]) &&
-                (xd->n4_w >= SV1_mi_size_wide[SV1_BLOCK_8X8]) && (xd->n4_w < SV1_mi_size_wide[SV1_BLOCK_64X64]);
+            allow_extension = (xd->n4_h >= SV1_mi_size_high[SV1_BLOCK_8X8]) &&
+                (xd->n4_h < SV1_mi_size_high[SV1_BLOCK_64X64]) && (xd->n4_w >= SV1_mi_size_wide[SV1_BLOCK_8X8]) &&
+                (xd->n4_w < SV1_mi_size_wide[SV1_BLOCK_64X64]);
             step_h = (xd->n4_h >= SV1_mi_size_high[SV1_BLOCK_64X64]) ? SV1_mi_size_high[SV1_BLOCK_16X16]
-                                                                 : SV1_mi_size_high[SV1_BLOCK_8X8];
+                                                                     : SV1_mi_size_high[SV1_BLOCK_8X8];
             step_w = (xd->n4_w >= SV1_mi_size_wide[SV1_BLOCK_64X64]) ? SV1_mi_size_wide[SV1_BLOCK_16X16]
-                                                                 : SV1_mi_size_high[SV1_BLOCK_8X8];
+                                                                     : SV1_mi_size_high[SV1_BLOCK_8X8];
         }
 
         int     cur_offset_0;
@@ -1391,86 +1393,86 @@ Mv svt_aom_gm_get_motion_vector_enc(const WarpedMotionParams* gm, int32_t allow_
 
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/av2/common/av2_common_int.h"
-void svt_av2_tile_init(TileInfo *tile, const AV2_COMMON *cm, int row, int col);
+void svt_av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
 
-static AVM_INLINE void set_offsets(AV2_COMMON *const cm, MACROBLOCKD *const xd,
-                                   BLOCK_SIZE bsize, int mi_row, int mi_col,
-                                   int bw, int bh, int x_inside_boundary,
-                                   int y_inside_boundary,
-                                   PARTITION_TREE *parent, int index) {
-  const int num_planes = av2_num_planes(cm);
-  const CommonModeInfoParams *const mi_params = &cm->mi_params;
-  const TileInfo *const tile = &xd->tile;
+static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, BLOCK_SIZE bsize, int mi_row,
+                                   int mi_col, int bw, int bh, int x_inside_boundary, int y_inside_boundary,
+                                   PARTITION_TREE* parent, int index) {
+    const int                         num_planes = av2_num_planes(cm);
+    const CommonModeInfoParams* const mi_params  = &cm->mi_params;
+    const TileInfo* const             tile       = &xd->tile;
 
-  xd->bd = cm->seq_params.bit_depth;
-  svt_av2_setup_block_planes(xd, cm->seq_params.subsampling_x,
-                         cm->seq_params.subsampling_y, num_planes);
+    xd->bd = cm->seq_params.bit_depth;
+    svt_av2_setup_block_planes(xd, cm->seq_params.subsampling_x, cm->seq_params.subsampling_y, num_planes);
 
-  set_mi_offsets(mi_params, xd, mi_row, mi_col, x_inside_boundary,
-                 y_inside_boundary);
-  xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] = bsize;
-  if (xd->tree_type != CHROMA_PART) {
-    xd->mi[0]->mi_row_start = mi_row;
-    xd->mi[0]->mi_col_start = mi_col;
-  }
+    set_mi_offsets(mi_params, xd, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
+    xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] = bsize;
+    if (xd->tree_type != CHROMA_PART) {
+        xd->mi[0]->mi_row_start = mi_row;
+        xd->mi[0]->mi_col_start = mi_col;
+    }
 #if CONFIG_RD_DEBUG
-  xd->mi[0]->mi_row = mi_row;
-  xd->mi[0]->mi_col = mi_col;
+    xd->mi[0]->mi_row = mi_row;
+    xd->mi[0]->mi_col = mi_col;
 #endif
 
-  if (xd->tree_type == SHARED_PART) {
-    // all 4x4 mi in a block point to the top-left of the block
-    assert(x_inside_boundary && y_inside_boundary);
-    for (int x = 1; x < x_inside_boundary; ++x) xd->mi[x] = xd->mi[0];
-    int idx = mi_params->mi_stride;
-    for (int y = 1; y < y_inside_boundary; ++y) {
-      memcpy(&xd->mi[idx], &xd->mi[0], x_inside_boundary * sizeof(xd->mi[0]));
-      idx += mi_params->mi_stride;
-    }
-  }
-
-  CHROMA_REF_INFO *chroma_ref_info = &xd->mi[0]->chroma_ref_info;
-  set_chroma_ref_info(xd->tree_type, mi_row, mi_col, index, bsize,
-                      chroma_ref_info, parent ? &parent->chroma_ref_info : NULL,
-                      parent ? parent->bsize : BLOCK_INVALID,
-                      parent ? parent->partition : PARTITION_NONE,
-                      xd->plane[1].subsampling_x, xd->plane[1].subsampling_y);
-  set_plane_n4(xd, bw, bh, num_planes, chroma_ref_info);
-  set_entropy_context(xd, mi_row, mi_col, num_planes, chroma_ref_info);
-
-  // Distance of Mb to the various image edges. These are specified to 8th pel
-  // as they are always compared to values that are in 1/8th pel units
-  set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
-                 mi_params->mi_cols, chroma_ref_info);
-  xd->mi[0]->chroma_mi_row_start = mi_row;
-  xd->mi[0]->chroma_mi_col_start = mi_col;
-
-  //av2_setup_dst_planes(xd->plane, &cm->cur_frame->buf, mi_row, mi_col, 0,
-  //                     num_planes, chroma_ref_info);
-}
-void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-
-    
-    {
-        AV2_COMMON *const cm = pcs->ppcs->av2_cm;
-        int32_t       mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
-        int32_t       mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;  
-        BLOCK_SIZE     bsize  = (BLOCK_SIZE)ctx->blk_geom->bsize;  //TODO: ok, for 64x64/32x32/16x16/8x8
-        const int bw = mi_size_wide[bsize];
-        const int bh = mi_size_high[bsize];
-        const int x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
-        const int y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
-        MACROBLOCKD *const xd = ctx->blk_ptr->av2xd;
-        xd->tree_type = SHARED_PART;
-        svt_av2_tile_init(&xd->tile, cm, 0, 0);  //TODO: get from sb
-        PARTITION_TREE *parent = 0;//CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
-        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent,
-                  0);
-        for (int32_t plane = 0; plane < 3; ++plane) {
-          xd->plane[plane].dst.buf    = ctx->pred_buf16;
-          xd->plane[plane].dst.stride = ctx->pred_stride16;        
+    if (xd->tree_type == SHARED_PART) {
+        // all 4x4 mi in a block point to the top-left of the block
+        assert(x_inside_boundary && y_inside_boundary);
+        for (int x = 1; x < x_inside_boundary; ++x) {
+            xd->mi[x] = xd->mi[0];
         }
+        int idx = mi_params->mi_stride;
+        for (int y = 1; y < y_inside_boundary; ++y) {
+            memcpy(&xd->mi[idx], &xd->mi[0], x_inside_boundary * sizeof(xd->mi[0]));
+            idx += mi_params->mi_stride;
+        }
+    }
 
+    CHROMA_REF_INFO* chroma_ref_info = &xd->mi[0]->chroma_ref_info;
+    set_chroma_ref_info(xd->tree_type,
+                        mi_row,
+                        mi_col,
+                        index,
+                        bsize,
+                        chroma_ref_info,
+                        parent ? &parent->chroma_ref_info : NULL,
+                        parent ? parent->bsize : BLOCK_INVALID,
+                        parent ? parent->partition : PARTITION_NONE,
+                        xd->plane[1].subsampling_x,
+                        xd->plane[1].subsampling_y);
+    set_plane_n4(xd, bw, bh, num_planes, chroma_ref_info);
+    set_entropy_context(xd, mi_row, mi_col, num_planes, chroma_ref_info);
+
+    // Distance of Mb to the various image edges. These are specified to 8th pel
+    // as they are always compared to values that are in 1/8th pel units
+    set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, chroma_ref_info);
+    xd->mi[0]->chroma_mi_row_start = mi_row;
+    xd->mi[0]->chroma_mi_col_start = mi_col;
+
+    //av2_setup_dst_planes(xd->plane, &cm->cur_frame->buf, mi_row, mi_col, 0,
+    //                     num_planes, chroma_ref_info);
+}
+
+void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    {
+        AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
+        int32_t            mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
+        int32_t            mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
+        BLOCK_SIZE         bsize  = (BLOCK_SIZE)ctx->blk_geom->bsize; //TODO: ok, for 64x64/32x32/16x16/8x8
+        const int          bw     = mi_size_wide[bsize];
+        const int          bh     = mi_size_high[bsize];
+        const int          x_mis  = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
+        const int          y_mis  = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
+        MACROBLOCKD* const xd     = ctx->blk_ptr->av2xd;
+        xd->tree_type             = SHARED_PART;
+        svt_av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
+        PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
+        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
+        for (int32_t plane = 0; plane < 3; ++plane) {
+            xd->plane[plane].dst.buf    = ctx->pred_buf16;
+            xd->plane[plane].dst.stride = ctx->pred_stride16;
+        }
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;
 
@@ -1531,9 +1533,9 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
         const uint8_t ss_x = 1, ss_y = 1;
         xd->chroma_up_available   = bh < 2 /*SV1_mi_size_wide[SV1_BLOCK_8X8]*/ ? (mi_row - 1) > xd->tile.mi_row_start
-                                                                           : xd->up_available;
+                                                                               : xd->up_available;
         xd->chroma_left_available = bw < 2 /*SV1_mi_size_high[SV1_BLOCK_8X8]*/ ? (mi_col - 1) > xd->tile.mi_col_start
-                                                                           : xd->left_available;
+                                                                               : xd->left_available;
 
         const int chroma_ref = ((mi_row & 0x01) || !(bh & 0x01)) && ((mi_col & 0x01) || !(bw & 0x01));
 
@@ -1888,8 +1890,8 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
     int       i, mi_step = 1, np = 0;
 
     const SV1_TileInfo* const tile  = &xd->tile;
-    int                   do_tl = 1;
-    int                   do_tr = 1;
+    int                       do_tl = 1;
+    int                       do_tr = 1;
 
     // scan the nearest above rows
     if (up_available) {

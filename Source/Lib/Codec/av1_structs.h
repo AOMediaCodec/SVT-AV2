@@ -589,7 +589,7 @@ typedef struct FrameHeader {
     TxMode tx_mode;
 
     /*!< Reference Mode structure */
-    /*ReferenceMode */int reference_mode;
+    /*ReferenceMode */ int reference_mode;
 
     /*!< Skip Mode Parameters*/
     SkipModeInfo skip_mode_params;

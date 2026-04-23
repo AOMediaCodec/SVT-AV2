@@ -3213,7 +3213,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     MvReferenceFrame       ref_frame  = SV1_INTRA_FRAME;
     const int              num_planes = 3;
     MacroBlockD*           xd         = blk_ptr->av1xd;
-    const SV1_TileInfo*        tile       = &xd->tile;
+    const SV1_TileInfo*    tile       = &xd->tile;
     const int              mi_row     = -xd->mb_to_top_edge / (8 * MI_SIZE);
     const int              mi_col     = -xd->mb_to_left_edge / (8 * MI_SIZE);
     const int              w          = SV1_block_size_wide[bsize];
@@ -3575,7 +3575,8 @@ static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionConte
 
 int svt_av2_allow_palette(int allow_palette, BlockSize bsize) {
     assert(bsize < SV1_BLOCK_SIZES_ALL);
-    return allow_palette && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 && bsize >= SV1_BLOCK_8X8;
+    return allow_palette && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 &&
+        bsize >= SV1_BLOCK_8X8;
 }
 
 #if !INTRA_DC_ONLY
@@ -3769,8 +3770,7 @@ void generate_md_stage_0_cand_light_pd1(ModeDecisionContext* ctx, uint32_t* cand
             // Should never get here; only to avoid build warning when this debugging macro is on
             assert(0);
             svt_aom_inject_inter_candidates(pcs, ctx, &cand_total_cnt);
-        }
-        else{
+        } else {
             inject_inter_candidates_light_pd1(pcs, ctx, &cand_total_cnt);
         }
 #else
@@ -3810,10 +3810,10 @@ EbErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext
 #if INTRA_DC_ONLY
     UNUSED(pc_tree);
 #else
-    const SequenceControlSet* scs            = pcs->scs;
+    const SequenceControlSet* scs = pcs->scs;
 #endif
-    const SliceType           slice_type     = pcs->slice_type;
-    uint32_t                  cand_total_cnt = 0;
+    const SliceType slice_type     = pcs->slice_type;
+    uint32_t        cand_total_cnt = 0;
     // Reset duplicates variables
     ctx->injected_mv_count = 0;
     ctx->inject_new_me     = 1;

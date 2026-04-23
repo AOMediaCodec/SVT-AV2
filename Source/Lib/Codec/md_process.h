@@ -1253,12 +1253,12 @@ typedef struct ModeDecisionContext {
     // SSIM_LVL_2: addition to level 1, also use ssim cost to find best tx type in tx_type_search()
     SsimLevel tune_ssim_level;
     // OBMC control signals (flags related to OBMC prediction readiness and bit depth)
-    bool obmc_weighted_pred_ready; // Flag indicating if weighted prediction is prepared
-    bool obmc_neighbor_luma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
-    bool obmc_neighbor_chroma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
-    bool obmc_is_luma_neigh_10bit; // Flag indicating if neighbor uses 10-bit data
-    uint16_t      pred_buf16[64*64];
-    int           pred_stride16;
+    bool     obmc_weighted_pred_ready; // Flag indicating if weighted prediction is prepared
+    bool     obmc_neighbor_luma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
+    bool     obmc_neighbor_chroma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
+    bool     obmc_is_luma_neigh_10bit; // Flag indicating if neighbor uses 10-bit data
+    uint16_t pred_buf16[64 * 64];
+    int      pred_stride16;
 } ModeDecisionContext;
 
 /**************************************

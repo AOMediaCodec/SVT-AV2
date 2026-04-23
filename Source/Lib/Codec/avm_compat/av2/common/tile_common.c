@@ -27,13 +27,13 @@
 #include "av2_common_int.h"
 #include "tile_common.h"
 
-void svt_av2_tile_set_row(TileInfo *tile, const AV2_COMMON *cm, int row);
-void svt_av2_tile_set_col(TileInfo *tile, const AV2_COMMON *cm, int col);
+void svt_av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row);
+void svt_av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col);
 
 /* ---------------------------------------------------------------------- */
-void svt_av2_tile_init(TileInfo *tile, const AV2_COMMON *cm, int row, int col) {
-  svt_av2_tile_set_row(tile, cm, row);
-  svt_av2_tile_set_col(tile, cm, col);
+void svt_av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col) {
+    svt_av2_tile_set_row(tile, cm, row);
+    svt_av2_tile_set_col(tile, cm, col);
 }
 
 void svt_av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2) {
@@ -104,22 +104,22 @@ void svt_av2_calculate_tile_rows(struct CommonTileParams* tiles) {
     /* AVM_FUTURE: non-uniform path. */
 }
 
-void svt_av2_tile_set_row(TileInfo *tile, const AV2_COMMON *cm, int row) {
-  assert(row < cm->tiles.rows);
-  int mi_row_start = cm->tiles.row_start_sb[row] << cm->mib_size_log2;
-  int mi_row_end = cm->tiles.row_start_sb[row + 1] << cm->mib_size_log2;
-  tile->tile_row = row;
-  tile->mi_row_start = mi_row_start;
-  tile->mi_row_end = AVMMIN(mi_row_end, cm->mi_params.mi_rows);
-  assert(tile->mi_row_end > tile->mi_row_start);
+void svt_av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row) {
+    assert(row < cm->tiles.rows);
+    int mi_row_start   = cm->tiles.row_start_sb[row] << cm->mib_size_log2;
+    int mi_row_end     = cm->tiles.row_start_sb[row + 1] << cm->mib_size_log2;
+    tile->tile_row     = row;
+    tile->mi_row_start = mi_row_start;
+    tile->mi_row_end   = AVMMIN(mi_row_end, cm->mi_params.mi_rows);
+    assert(tile->mi_row_end > tile->mi_row_start);
 }
 
-void svt_av2_tile_set_col(TileInfo *tile, const AV2_COMMON *cm, int col) {
-  assert(col < cm->tiles.cols);
-  int mi_col_start = cm->tiles.col_start_sb[col] << cm->mib_size_log2;
-  int mi_col_end = cm->tiles.col_start_sb[col + 1] << cm->mib_size_log2;
-  tile->tile_col = col;
-  tile->mi_col_start = mi_col_start;
-  tile->mi_col_end = AVMMIN(mi_col_end, cm->mi_params.mi_cols);
-  assert(tile->mi_col_end > tile->mi_col_start);
+void svt_av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col) {
+    assert(col < cm->tiles.cols);
+    int mi_col_start   = cm->tiles.col_start_sb[col] << cm->mib_size_log2;
+    int mi_col_end     = cm->tiles.col_start_sb[col + 1] << cm->mib_size_log2;
+    tile->tile_col     = col;
+    tile->mi_col_start = mi_col_start;
+    tile->mi_col_end   = AVMMIN(mi_col_end, cm->mi_params.mi_cols);
+    assert(tile->mi_col_end > tile->mi_col_start);
 }
