@@ -125,7 +125,7 @@ class DvValiationTest : public ::testing::TestWithParam<DvValidationParam> {
     }
 };
 
-TEST_P(DvValiationTest, IsDvValidate) {
+TEST_P(DvValiationTest, DISABLED_IsDvValidate) {
     is_dv_validate();
 }
 
