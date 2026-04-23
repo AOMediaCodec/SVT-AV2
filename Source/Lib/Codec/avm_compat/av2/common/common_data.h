@@ -24,11 +24,7 @@
 extern "C" {
 #endif
 
-    /* clang-format off */
-//----From enums.h----
-typedef char PARTITION_CONTEXT;
-//----From enums.h----
-
+/* clang-format off */
 //--- all outside items should go above this line ---
 
 
@@ -329,6 +325,7 @@ static const BLOCK_SIZE
 };
 /* clang-format on */
 
+/* clang-format off */
  static AVM_INLINE PARTITION_TYPE sdp_chroma_part_from_luma(
      BLOCK_SIZE bsize, PARTITION_TYPE luma_part, int ssx, int ssy) {
    const int bh_chr = block_size_high[bsize] >> ssy;
@@ -483,6 +480,7 @@ static const BLOCK_SIZE
 //   IDTX_1D, DCT_1D,      IDTX_1D,     ADST_1D,     IDTX_1D, FLIPADST_1D,
 // };
 /* clang-format on */
+/* clang-format off */
 #if CONFIG_INSPECTION
 // Smallest sub_tx size units. Used to compute the index in the
 // tx type map.
@@ -719,6 +717,7 @@ static const int tx_size_high_unit[TX_SIZES_ALL] = {
    { { BLOCK_64X8, BLOCK_INVALID }, { BLOCK_32X8, BLOCK_32X4 } },
  };
 /* clang-format on */
+
 // Generates 6 bit field in which each bit set to 1 represents
 // a blocksize partition. For example:
 // - 111111 means we split 256x256, 128x128, 64x64, 32x32, 16x16 and 8x8 to 4x4.
@@ -759,7 +758,9 @@ static const int tx_size_high_unit[TX_SIZES_ALL] = {
    { 32 + 30, 32 + 16 },  // 8X64  - {0b111110, 0b110000}
    { 32 + 16, 32 + 30 },  // 64X8  - {0b110000, 0b111110}
  };
+
 /* clang-format on */
+/* clang-format off */
 // static const int quant_dist_lookup_table[4][2] = {
 //   { 9, 7 },
 //   { 11, 5 },

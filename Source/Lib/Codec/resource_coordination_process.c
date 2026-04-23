@@ -340,19 +340,17 @@ static void assign_avm_parameters(PictureParentControlSet* pcs) {
 void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs) {
     memset(p, 0, sizeof(*p));
 
-    p->seq_profile_idc                         = MAIN_420_10_IP0; /* 0 */
-    p->seq_max_level_idx                       = SEQ_LEVEL_2_0; /* 0 */
-    p->bit_depth                               = 8;
-    p->subsampling_x                           = 1; /* 4:2:0 */
-    p->subsampling_y                           = 1;
+    p->seq_profile_idc   = MAIN_420_10_IP0; /* 0 */
+    p->seq_max_level_idx = SEQ_LEVEL_2_0; /* 0 */
+    p->bit_depth         = 8;
+    p->subsampling_x     = 1; /* 4:2:0 */
+    p->subsampling_y     = 1;
     //p->num_bits_width                          = 8;
     //p->num_bits_height                         = 8;
-    p->max_frame_width                         = (int)scs->seq_header.max_frame_width;
-    p->max_frame_height                        = (int)scs->seq_header.max_frame_height;
-    p->num_bits_width =
-        (p->max_frame_width > 1) ? get_msb(p->max_frame_width - 1) + 1 : 1;
-    p->num_bits_height =
-        (p->max_frame_height > 1) ? get_msb(p->max_frame_height - 1) + 1 : 1;
+    p->max_frame_width  = (int)scs->seq_header.max_frame_width;
+    p->max_frame_height = (int)scs->seq_header.max_frame_height;
+    p->num_bits_width   = (p->max_frame_width > 1) ? get_msb(p->max_frame_width - 1) + 1 : 1;
+    p->num_bits_height  = (p->max_frame_height > 1) ? get_msb(p->max_frame_height - 1) + 1 : 1;
     assert(p->num_bits_width <= 16);
     assert(p->num_bits_height <= 16);
     p->sb_size                                 = BLOCK_64X64;
@@ -381,9 +379,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
 }
 
-
- void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height) ;
-
+void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
 
 static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* ppcs, SequenceControlSet* scs) {
     //memset(cm, 0, sizeof(*cm));

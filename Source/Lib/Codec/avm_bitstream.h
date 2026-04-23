@@ -57,8 +57,7 @@ EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs
  * show_existing = 1 for show-existing companion frames.
  * TODO: embed write_tilegroup_header_avm (first_tile_group + uncompressed_header).
  */
-EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs,
-                                    uint8_t show_existing);
+EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing);
 
 #ifdef __cplusplus
 }

@@ -17,7 +17,7 @@
 #include "hash.h"
 #include "definitions.h"
 #include "mv.h"
-#include "avm_compat/av2/common/enums.h" 
+#include "avm_compat/av2/common/enums.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -92,7 +92,7 @@ typedef struct MacroBlockD {
     int8_t       left_available;
     int8_t       chroma_up_available;
     int8_t       chroma_left_available;
-    SV1_TileInfo     tile;
+    SV1_TileInfo tile;
     int32_t      mi_stride;
     MbModeInfo** mi;
 
@@ -113,9 +113,6 @@ typedef struct MacroBlockD {
     TXFM_CONTEXT*  left_txfm_context;
     BlockSize      bsize;
 } MacroBlockD;
-   
-
-
 
 typedef struct Macroblock {
     int32_t rdmult;
@@ -289,7 +286,7 @@ typedef struct SuperBlock {
     uint8_t qindex;
 #endif
     SV1_TileInfo tile_info;
-    uint16_t final_blk_cnt; // number of block(s) posted from EncDec to EC
+    uint16_t     final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;
 
 EbErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint8_t sb_size, uint16_t sb_origin_x,

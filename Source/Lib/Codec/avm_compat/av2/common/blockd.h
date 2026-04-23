@@ -34,7 +34,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-    /* clang-format off */
+/* clang-format off */
 //--from tile_common.h
 typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
   int mi_row_start, mi_row_end;
@@ -1501,7 +1501,7 @@ static INLINE void mi_to_pixel_loc(int *pixel_c, int *pixel_r, int mi_col,
 }
 #endif  // CONFIG_MISMATCH_DEBUG
 
-struct buf_2d {   
+struct buf_2d {
   uint16_t *buf;
   uint16_t *buf0;
   int width;
@@ -1533,7 +1533,7 @@ struct buf_2d {
 //   DECLARE_ALIGNED(16, uint8_t, color_index_map[2][MAX_SB_SQUARE]);
 // } CB_BUFFER;
 typedef struct macroblockd_plane {
-  PLANE_TYPE plane_type;  
+  PLANE_TYPE plane_type;
   int subsampling_x;
   int subsampling_y;
   struct buf_2d dst;
@@ -3461,7 +3461,7 @@ static INLINE TX_SIZE av2_get_tx_size(int plane, const MACROBLOCKD *xd) {
 // typedef const int (*ColorCost)[PALETTE_SIZES][PALETTE_COLOR_INDEX_CONTEXTS]
 //                               [PALETTE_COLORS];
 // /* clang-format on */
-
+ /* clang-format off */
 // typedef avm_cdf_prob (*IdentityRowCdf)[CDF_SIZE(3)];
 // typedef const int (*IdentityRowCost)[PALETTE_ROW_FLAG_CONTEXTS][3];
 

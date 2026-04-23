@@ -14,6 +14,7 @@
 #include "av2_common_int.h"
 //#include "av2/common/pred_common.h"
 #include "blockd.h"
+
 // Encoder only macros for BRU
 //#ifndef BRU_OFF_RATIO
 //#define BRU_OFF_RATIO 50
@@ -151,13 +152,16 @@
 //}
 
 /* Return SB activity based on SB_INFO */
-static INLINE int bru_is_sb_active(const AV2_COMMON *cm, const int mi_col,
-                                   const int mi_row) {
-  if (!cm->bru.enabled) return 1;
-  // treat padding region as active
-  if (mi_col < 0 || mi_row < 0) return 1;
-  SB_INFO *sbi = av2_get_sb_info(cm, mi_row, mi_col);
-  return (sbi->sb_active_mode == BRU_ACTIVE_SB);
+static INLINE int bru_is_sb_active(const AV2_COMMON* cm, const int mi_col, const int mi_row) {
+    if (!cm->bru.enabled) {
+        return 1;
+    }
+    // treat padding region as active
+    if (mi_col < 0 || mi_row < 0) {
+        return 1;
+    }
+    SB_INFO* sbi = av2_get_sb_info(cm, mi_row, mi_col);
+    return (sbi->sb_active_mode == BRU_ACTIVE_SB);
 }
 
 ///* Check is SB pixels available. active and support SBs are available. */
@@ -685,4 +689,4 @@ static INLINE int bru_is_sb_active(const AV2_COMMON *cm, const int mi_col,
 //  return overall_valid;
 //}
 
-#endif  // AVM_AV2_COMMON_ARD_H_
+#endif // AVM_AV2_COMMON_ARD_H_

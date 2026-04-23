@@ -26,30 +26,26 @@
 #define SVT2_RECON_INTRA_H_
 
 #include <stdint.h>
-#include "definitions.h"    /* TxSize, TX_SIZES_ALL, PredictionMode, MI_SIZE_LOG2 */
-#include "coding_unit.h"    /* MacroBlockDPlane, MacroBlockD */
+#include "definitions.h" /* TxSize, TX_SIZES_ALL, PredictionMode, MI_SIZE_LOG2 */
+#include "coding_unit.h" /* MacroBlockDPlane, MacroBlockD */
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-
 int svt_av2_get_y_mode_idx_ctx(MACROBLOCKD* const xd);
 
-static AVM_INLINE void set_have_top_and_left(int *have_top, int *have_left,
-                                             const MACROBLOCKD *xd, int row_off,
+static AVM_INLINE void set_have_top_and_left(int* have_top, int* have_left, const MACROBLOCKD* xd, int row_off,
                                              int col_off, int plane) {
-  *have_top = row_off || (plane ? xd->chroma_up_available : xd->up_available);
-  *have_left =
-      col_off || (plane ? xd->chroma_left_available : xd->left_available);
+    *have_top  = row_off || (plane ? xd->chroma_up_available : xd->up_available);
+    *have_left = col_off || (plane ? xd->chroma_left_available : xd->left_available);
 }
 
 /* -------------------------------------------------------------------------
  * Function pointer type for highbd intra predictors (matches AVM).
  * ----------------------------------------------------------------------- */
-typedef void (*intra_high_pred_fn)(uint16_t *dst, ptrdiff_t stride,
-                                   const uint16_t *above,
-                                   const uint16_t *left, int bd);
+typedef void (*intra_high_pred_fn)(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                   int bd);
 
 /* DC predictor dispatch tables — indexed [has_left][has_top][tx_size].
  * Defined in recon_intra.c; filled by svt_av2_init_intra_predictors(). */
@@ -61,46 +57,34 @@ extern intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
  * ----------------------------------------------------------------------- */
 
 /* TX_16X16 (chroma) */
-void svt_avm_highbd_dc_128_predictor_16x16_c(uint16_t *dst, ptrdiff_t stride,
-                                         const uint16_t *above,
-                                         const uint16_t *left, int bd);
-void svt_avm_highbd_dc_top_predictor_16x16_c(uint16_t *dst, ptrdiff_t stride,
-                                         const uint16_t *above,
-                                         const uint16_t *left, int bd);
-void svt_avm_highbd_dc_left_predictor_16x16_c(uint16_t *dst, ptrdiff_t stride,
-                                          const uint16_t *above,
-                                          const uint16_t *left, int bd);
-void svt_avm_highbd_dc_predictor_16x16_c(uint16_t *dst, ptrdiff_t stride,
-                                     const uint16_t *above,
-                                     const uint16_t *left, int bd);
+void svt_avm_highbd_dc_128_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                             const uint16_t* left, int bd);
+void svt_avm_highbd_dc_top_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                             const uint16_t* left, int bd);
+void svt_avm_highbd_dc_left_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                              const uint16_t* left, int bd);
+void svt_avm_highbd_dc_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                         int bd);
 
 /* TX_32X32 (luma) */
-void svt_avm_highbd_dc_128_predictor_32x32_c(uint16_t *dst, ptrdiff_t stride,
-                                         const uint16_t *above,
-                                         const uint16_t *left, int bd);
-void svt_avm_highbd_dc_top_predictor_32x32_c(uint16_t *dst, ptrdiff_t stride,
-                                         const uint16_t *above,
-                                         const uint16_t *left, int bd);
-void svt_avm_highbd_dc_left_predictor_32x32_c(uint16_t *dst, ptrdiff_t stride,
-                                          const uint16_t *above,
-                                          const uint16_t *left, int bd);
-void svt_avm_highbd_dc_predictor_32x32_c(uint16_t *dst, ptrdiff_t stride,
-                                     const uint16_t *above,
-                                     const uint16_t *left, int bd);
+void svt_avm_highbd_dc_128_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                             const uint16_t* left, int bd);
+void svt_avm_highbd_dc_top_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                             const uint16_t* left, int bd);
+void svt_avm_highbd_dc_left_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                              const uint16_t* left, int bd);
+void svt_avm_highbd_dc_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                         int bd);
 
 /* TX_64X64 (luma large block) */
-void svt_avm_highbd_dc_128_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
-                                         const uint16_t *above,
-                                         const uint16_t *left, int bd);
-void svt_avm_highbd_dc_top_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
-                                         const uint16_t *above,
-                                         const uint16_t *left, int bd);
-void svt_avm_highbd_dc_left_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
-                                          const uint16_t *above,
-                                          const uint16_t *left, int bd);
-void svt_avm_highbd_dc_predictor_64x64_c(uint16_t *dst, ptrdiff_t stride,
-                                     const uint16_t *above,
-                                     const uint16_t *left, int bd);
+void svt_avm_highbd_dc_128_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                             const uint16_t* left, int bd);
+void svt_avm_highbd_dc_top_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                             const uint16_t* left, int bd);
+void svt_avm_highbd_dc_left_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above,
+                                              const uint16_t* left, int bd);
+void svt_avm_highbd_dc_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                         int bd);
 
 /* -------------------------------------------------------------------------
  * Public API
@@ -114,9 +98,8 @@ void svt_av2_init_intra_predictors(void);
 /*! @brief Perform AV2 intra prediction for one highbd transform block.
  *
  */
-void svt_svt_av2_predict_intra_block_facade(AV2_COMMON *cm, const MACROBLOCKD *xd, int plane,
-                                    int blk_col, int blk_row, TxSize tx_size,
-                                    uint16_t *top_neigh_array, uint16_t *left_neigh_array);
+void svt_svt_av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
+                                            TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 
 #ifdef __cplusplus
 }

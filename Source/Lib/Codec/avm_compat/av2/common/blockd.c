@@ -18,11 +18,14 @@
 #include "blockd.h"
 #include "enums.h"
 
-PREDICTION_MODE svt_av2_get_joint_mode(const MB_MODE_INFO *mi) {
-  if (!mi) return DC_PRED;
-  if (is_inter_block(mi, SHARED_PART) || is_intrabc_block(mi, SHARED_PART))
-    return DC_PRED;
-  return mi->joint_y_mode_delta_angle;
+PREDICTION_MODE svt_av2_get_joint_mode(const MB_MODE_INFO* mi) {
+    if (!mi) {
+        return DC_PRED;
+    }
+    if (is_inter_block(mi, SHARED_PART) || is_intrabc_block(mi, SHARED_PART)) {
+        return DC_PRED;
+    }
+    return mi->joint_y_mode_delta_angle;
 }
 
 //void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride) {
@@ -312,20 +315,20 @@ PREDICTION_MODE svt_av2_get_joint_mode(const MB_MODE_INFO *mi) {
 //         sizeof(to_info->bank_ref_for_class));
 //}
 //
-void svt_av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
-                           const int num_planes) {
- int i;
+void svt_av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_planes) {
+    int i;
 
- for (i = 0; i < num_planes; i++) {
-   xd->plane[i].plane_type = get_plane_type(i);
-   xd->plane[i].subsampling_x = i ? ss_x : 0;
-   xd->plane[i].subsampling_y = i ? ss_y : 0;
- }
- for (i = num_planes; i < MAX_MB_PLANE; i++) {
-   xd->plane[i].subsampling_x = 1;
-   xd->plane[i].subsampling_y = 1;
- }
+    for (i = 0; i < num_planes; i++) {
+        xd->plane[i].plane_type    = get_plane_type(i);
+        xd->plane[i].subsampling_x = i ? ss_x : 0;
+        xd->plane[i].subsampling_y = i ? ss_y : 0;
+    }
+    for (i = num_planes; i < MAX_MB_PLANE; i++) {
+        xd->plane[i].subsampling_x = 1;
+        xd->plane[i].subsampling_y = 1;
+    }
 }
+
 //
 //int max_dictionary_size(int nopcw) {
 //  const int max_num_predictors =

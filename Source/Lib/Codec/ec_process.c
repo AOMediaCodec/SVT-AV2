@@ -202,72 +202,75 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     }
 
                     //EbPictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
-                    context_ptr->coded_area_sb             = 0;
-                    context_ptr->coded_area_sb_uv          = 0;
+                    context_ptr->coded_area_sb    = 0;
+                    context_ptr->coded_area_sb_uv = 0;
 
 #if 1
                     // Start temporary initializations
-                    int mi_row = sb_origin_y >> MI_SIZE_LOG2;
-                    int mi_col = sb_origin_x >> MI_SIZE_LOG2;
-                    MACROBLOCKD xdc;
-                    MACROBLOCKD* xd = &xdc;
-                    xd->tree_type = SHARED_PART;
-                    xd->tile_ctx = pcs->ec_info[tile_idx]->ec->fc;
+                    int          mi_row = sb_origin_y >> MI_SIZE_LOG2;
+                    int          mi_col = sb_origin_x >> MI_SIZE_LOG2;
+                    MACROBLOCKD  xdc;
+                    MACROBLOCKD* xd      = &xdc;
+                    xd->tree_type        = SHARED_PART;
+                    xd->tile_ctx         = pcs->ec_info[tile_idx]->ec->fc;
                     xd->above_right_mbmi = NULL;
                     xd->bottom_left_mbmi = NULL;
-                    xd->is_chroma_ref = 1;
+                    xd->is_chroma_ref    = 1;
                     MB_MODE_INFO mbmi;
-                    mbmi.y_mode_idx = 0;
+                    mbmi.y_mode_idx               = 0;
                     mbmi.joint_y_mode_delta_angle = 0;
-                    mbmi.uv_mode = 0;
-                    mbmi.uv_mode_idx = 0;
+                    mbmi.uv_mode                  = 0;
+                    mbmi.uv_mode_idx              = 0;
                     mbmi.sb_type[PLANE_TYPE_Y] = mbmi.sb_type[PLANE_TYPE_UV] = BLOCK_64X64;
-                    MB_MODE_INFO* mbmi_ptr = &mbmi;
-                    xd->mi = &mbmi_ptr;
-                    xd->mi[0] = &mbmi;
-                    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
-                    av2cm->current_frame.frame_type = KEY_FRAME;
-                    av2cm->bridge_frame_info.is_bridge_frame = 0;
-                    av2cm->bru.enabled = 0;
-                    av2cm->mi_params.mi_rows = pcs->ppcs->av1_cm->mi_rows;
-                    av2cm->mi_params.mi_cols = pcs->ppcs->av1_cm->mi_cols;
-                    av2cm->seq_params.subsampling_x = 1;
-                    av2cm->seq_params.subsampling_y = 1;
-                    av2cm->seq_params.monochrome = 0;
-                    av2cm->sb_size = BLOCK_64X64;
+                    MB_MODE_INFO* mbmi_ptr                                   = &mbmi;
+                    xd->mi                                                   = &mbmi_ptr;
+                    xd->mi[0]                                                = &mbmi;
+                    AV2_COMMON* av2cm                                        = pcs->ppcs->av2_cm;
+                    av2cm->current_frame.frame_type                          = KEY_FRAME;
+                    av2cm->bridge_frame_info.is_bridge_frame                 = 0;
+                    av2cm->bru.enabled                                       = 0;
+                    av2cm->mi_params.mi_rows                                 = pcs->ppcs->av1_cm->mi_rows;
+                    av2cm->mi_params.mi_cols                                 = pcs->ppcs->av1_cm->mi_cols;
+                    av2cm->seq_params.subsampling_x                          = 1;
+                    av2cm->seq_params.subsampling_y                          = 1;
+                    av2cm->seq_params.monochrome                             = 0;
+                    av2cm->sb_size                                           = BLOCK_64X64;
                     if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;
-                    }
-                    else {
+                    } else {
                         sb_ptr->ptree->region_type = INTRA_REGION;
                     }
                     sb_ptr->ptree->chroma_ref_info.is_chroma_ref = true;
 
-                    xd->above_partition_context[/*plane*/0] = (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
-                    uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx], mi_row << 2);
-                    svt_memcpy(&xd->left_partition_context[/*plane*/0][0],
-                        pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx,
-                        sizeof(PARTITION_CONTEXT) * (64 >> MI_SIZE_LOG2));
+                    xd->above_partition_context[/*plane*/ 0] =
+                        (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
+                    uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx],
+                                                                                 mi_row << 2);
+                    svt_memcpy(&xd->left_partition_context[/*plane*/ 0][0],
+                               pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx,
+                               sizeof(PARTITION_CONTEXT) * (64 >> MI_SIZE_LOG2));
                     if (mi_row == 0) {
-                        memset(xd->above_partition_context[/*plane*/0], 0, sizeof(PARTITION_CONTEXT) * pcs->partition_context_na[tile_idx]->top_array_size);
+                        memset(xd->above_partition_context[/*plane*/ 0],
+                               0,
+                               sizeof(PARTITION_CONTEXT) * pcs->partition_context_na[tile_idx]->top_array_size);
                     }
                     if (mi_col == 0) {
-                        memset(xd->left_partition_context[/*plane*/0], 0, sizeof(PARTITION_CONTEXT) * 64);
+                        memset(xd->left_partition_context[/*plane*/ 0], 0, sizeof(PARTITION_CONTEXT) * 64);
                     }
                     // End temporary initializations
 #endif
 
                     svt_avm_write_modes_sb(av2cm,
-                        xd,
-                        context_ptr,
-                        pcs,
-                        tile_idx,
-                        pcs->ec_info[tile_idx]->ec,
-                        //coeff_picture_ptr,
-                        sb_ptr->ptree,
-                        sb_origin_y >> MI_SIZE_LOG2,
-                        sb_origin_x >> MI_SIZE_LOG2,
-                        av2cm->sb_size);
+                                           xd,
+                                           context_ptr,
+                                           pcs,
+                                           tile_idx,
+                                           pcs->ec_info[tile_idx]->ec,
+                                           //coeff_picture_ptr,
+                                           sb_ptr->ptree,
+                                           sb_origin_y >> MI_SIZE_LOG2,
+                                           sb_origin_x >> MI_SIZE_LOG2,
+                                           av2cm->sb_size);
                 }
             }
         }

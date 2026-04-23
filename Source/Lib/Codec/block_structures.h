@@ -114,12 +114,6 @@ typedef struct MbModeInfo {
     int8_t              cdef_strength;
 } MbModeInfo;
 
-
-
-
-
-
-
 static AOM_INLINE int SV1_has_second_ref(const BlockModeInfo* block_mi) {
     return block_mi->ref_frame[1] > SV1_INTRA_FRAME;
 }

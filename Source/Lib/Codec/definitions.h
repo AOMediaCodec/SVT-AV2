@@ -76,10 +76,10 @@ void svt_aom_assert_err(uint32_t condition, char* err_msg);
 
 typedef struct {
     avm_cdf_prob* color_map_cdf;
-    uint8_t token;
+    uint8_t       token;
 #if CONFIG_NEW_COLOR_MAP_CODING
     avm_cdf_prob* identity_row_cdf;
-    uint8_t identity_row_flag;
+    uint8_t       identity_row_flag;
 #endif
 } TOKENEXTRA;
 
@@ -1006,10 +1006,9 @@ typedef enum ATTRIBUTE_PACKED {
 #define DELTA_DCQUANT_MIN (DELTA_DCQUANT_MAX - (1 << DELTA_DCQUANT_BITS) + 1)
 #endif
 
-
-
 #define MAX_NUM_TEMPORAL_LAYERS 8
 #define MAX_NUM_SPATIAL_LAYERS 4
+
 //#define MAX_NUM_OPERATING_POINTS (MAX_NUM_TEMPORAL_LAYERS * MAX_NUM_SPATIAL_LAYERS)
 
 /* clang-format off */
