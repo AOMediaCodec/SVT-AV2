@@ -296,7 +296,7 @@ static const uint8_t extend_modes[INTRA_MODES] = {
  * dc_pred_high dispatch table
  * Indexed [has_left][has_top][tx_size].
  * Populated once by init_intra_predictors_internal() via
- * svt_av2_init_intra_predictors().
+ * av2_init_intra_predictors().
  * ========================================================================= */
 intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
 
@@ -308,26 +308,26 @@ intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
  * ----------------------------------------------------------------------- */
 static void init_intra_predictors_internal(void) {
     /* TX_16X16  chroma plane */
-    dc_pred_high[0][0][TX_16X16] = svt_avm_highbd_dc_128_predictor_16x16_c;
-    dc_pred_high[0][1][TX_16X16] = svt_avm_highbd_dc_top_predictor_16x16_c;
-    dc_pred_high[1][0][TX_16X16] = svt_avm_highbd_dc_left_predictor_16x16_c;
-    dc_pred_high[1][1][TX_16X16] = svt_avm_highbd_dc_predictor_16x16_c;
+    dc_pred_high[0][0][TX_16X16] = avm_highbd_dc_128_predictor_16x16_c;
+    dc_pred_high[0][1][TX_16X16] = avm_highbd_dc_top_predictor_16x16_c;
+    dc_pred_high[1][0][TX_16X16] = avm_highbd_dc_left_predictor_16x16_c;
+    dc_pred_high[1][1][TX_16X16] = avm_highbd_dc_predictor_16x16_c;
 
     /* TX_32X32  luma plane */
-    dc_pred_high[0][0][TX_32X32] = svt_avm_highbd_dc_128_predictor_32x32_c;
-    dc_pred_high[0][1][TX_32X32] = svt_avm_highbd_dc_top_predictor_32x32_c;
-    dc_pred_high[1][0][TX_32X32] = svt_avm_highbd_dc_left_predictor_32x32_c;
-    dc_pred_high[1][1][TX_32X32] = svt_avm_highbd_dc_predictor_32x32_c;
+    dc_pred_high[0][0][TX_32X32] = avm_highbd_dc_128_predictor_32x32_c;
+    dc_pred_high[0][1][TX_32X32] = avm_highbd_dc_top_predictor_32x32_c;
+    dc_pred_high[1][0][TX_32X32] = avm_highbd_dc_left_predictor_32x32_c;
+    dc_pred_high[1][1][TX_32X32] = avm_highbd_dc_predictor_32x32_c;
     /* TX_64X64 — luma large block */
-    dc_pred_high[0][0][TX_64X64] = svt_avm_highbd_dc_128_predictor_64x64_c;
-    dc_pred_high[0][1][TX_64X64] = svt_avm_highbd_dc_top_predictor_64x64_c;
-    dc_pred_high[1][0][TX_64X64] = svt_avm_highbd_dc_left_predictor_64x64_c;
-    dc_pred_high[1][1][TX_64X64] = svt_avm_highbd_dc_predictor_64x64_c;
+    dc_pred_high[0][0][TX_64X64] = avm_highbd_dc_128_predictor_64x64_c;
+    dc_pred_high[0][1][TX_64X64] = avm_highbd_dc_top_predictor_64x64_c;
+    dc_pred_high[1][0][TX_64X64] = avm_highbd_dc_left_predictor_64x64_c;
+    dc_pred_high[1][1][TX_64X64] = avm_highbd_dc_predictor_64x64_c;
 }
 
 static int g_intra_predictors_initialized = 0;
 
-void svt_av2_init_intra_predictors(void) {
+void av2_init_intra_predictors(void) {
     if (!g_intra_predictors_initialized) {
         init_intra_predictors_internal();
         g_intra_predictors_initialized = 1;
@@ -337,22 +337,20 @@ void svt_av2_init_intra_predictors(void) {
 // get the context for y_mode_idx
 // the context of y_mode_idx depends on the count of directional neighboring
 // modes
-int svt_av2_get_y_mode_idx_ctx(MACROBLOCKD* const xd) {
-    const PREDICTION_MODE above_joint_mode = svt_av2_get_joint_mode(xd->above_right_mbmi);
-    const PREDICTION_MODE left_joint_mode  = svt_av2_get_joint_mode(xd->bottom_left_mbmi);
+int get_y_mode_idx_ctx(MACROBLOCKD* const xd) {
+    const PREDICTION_MODE above_joint_mode = av2_get_joint_mode(xd->above_right_mbmi);
+    const PREDICTION_MODE left_joint_mode  = av2_get_joint_mode(xd->bottom_left_mbmi);
     const int             is_above_angular = above_joint_mode >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
     const int             is_left_angular  = left_joint_mode >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
     return is_above_angular + is_left_angular;
 }
 
-void svt_av2_build_intra_predictors_high_default(const MACROBLOCKD* xd, const uint16_t* ref, int ref_stride,
-                                                 uint16_t* dst, int dst_stride, PREDICTION_MODE mode, int p_angle,
-                                                 int angle_delta, TX_SIZE tx_size, int disable_edge_filter,
-                                                 int n_top_px, int n_topright_px, int n_left_px, int n_bottomleft_px,
-                                                 int plane, int apply_ibp,
-                                                 //const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
-                                                 uint8_t mrl_index, uint16_t* top_neigh_array,
-                                                 uint16_t* left_neigh_array) {
+void av2_build_intra_predictors_high_default(const MACROBLOCKD* xd, const uint16_t* ref, int ref_stride, uint16_t* dst,
+                                             int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,
+                                             TX_SIZE tx_size, int disable_edge_filter, int n_top_px, int n_topright_px,
+                                             int n_left_px, int n_bottomleft_px, int plane, int apply_ibp,
+                                             //const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
+                                             uint8_t mrl_index, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
     (void)mrl_index;
     UNUSED(ref);
     UNUSED(angle_delta);
@@ -622,10 +620,10 @@ void svt_av2_build_intra_predictors_high_default(const MACROBLOCKD* xd, const ui
 
 #define ARITHMETIC_LEFT_SHIFT(x, shift) (((x) >= 0) ? ((x) << (shift)) : (-((-(x)) << (shift))))
 
-void svt_av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wpx, int hpx, TX_SIZE tx_size,
-                                 PREDICTION_MODE mode, int angle_delta, int use_palette, const uint16_t* ref,
-                                 int ref_stride, uint16_t* dst, int dst_stride, int col_off, int row_off, int plane,
-                                 uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
+void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wpx, int hpx, TX_SIZE tx_size,
+                             PREDICTION_MODE mode, int angle_delta, int use_palette, const uint16_t* ref,
+                             int ref_stride, uint16_t* dst, int dst_stride, int col_off, int row_off, int plane,
+                             uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
     UNUSED(cm);
     const MB_MODE_INFO* const mbmi  = xd->mi[0];
     const int                 txwpx = tx_size_wide[tx_size];
@@ -752,30 +750,30 @@ void svt_av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, in
     } else {
         const int n_topright_px   = have_top_right > 0 ? px_top_right : have_top_right;
         const int n_bottomleft_px = have_bottom_left > 0 ? px_bottom_left : have_bottom_left;
-        svt_av2_build_intra_predictors_high_default(xd,
-                                                    ref,
-                                                    ref_stride,
-                                                    dst,
-                                                    dst_stride,
-                                                    mode,
-                                                    p_angle,
-                                                    angle_delta,
-                                                    tx_size,
-                                                    disable_edge_filter,
-                                                    have_top ? AVMMIN(txwpx, xr + txwpx) : 0,
-                                                    n_topright_px,
-                                                    have_left ? AVMMIN(txhpx, yd + txhpx) : 0,
-                                                    n_bottomleft_px,
-                                                    plane,
-                                                    apply_ibp, //0,
-                                                    0 /* mrl_index */,
-                                                    top_neigh_array,
-                                                    left_neigh_array);
+        av2_build_intra_predictors_high_default(xd,
+                                                ref,
+                                                ref_stride,
+                                                dst,
+                                                dst_stride,
+                                                mode,
+                                                p_angle,
+                                                angle_delta,
+                                                tx_size,
+                                                disable_edge_filter,
+                                                have_top ? AVMMIN(txwpx, xr + txwpx) : 0,
+                                                n_topright_px,
+                                                have_left ? AVMMIN(txhpx, yd + txhpx) : 0,
+                                                n_bottomleft_px,
+                                                plane,
+                                                apply_ibp, //0,
+                                                0 /* mrl_index */,
+                                                top_neigh_array,
+                                                left_neigh_array);
     }
 }
 
-void svt_svt_av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
-                                            TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
+void av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
+                                    TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array) {
     MB_MODE_INFO* const             mbmi        = xd->mi[0];
     const struct macroblockd_plane* pd          = &xd->plane[plane];
     const int                       dst_stride  = pd->dst.stride;
@@ -786,21 +784,21 @@ void svt_svt_av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* x
 
     //if (plane != AVM_PLANE_Y) mbmi->txb_idx = 0;
 
-    svt_av2_predict_intra_block(cm,
-                                xd,
-                                pd->width,
-                                pd->height,
-                                tx_size,
-                                mode,
-                                angle_delta,
-                                use_palette,
-                                NULL,
-                                1,
-                                dst,
-                                dst_stride,
-                                blk_col,
-                                blk_row,
-                                plane,
-                                top_neigh_array,
-                                left_neigh_array);
+    av2_predict_intra_block(cm,
+                            xd,
+                            pd->width,
+                            pd->height,
+                            tx_size,
+                            mode,
+                            angle_delta,
+                            use_palette,
+                            NULL,
+                            1,
+                            dst,
+                            dst_stride,
+                            blk_col,
+                            blk_row,
+                            plane,
+                            top_neigh_array,
+                            left_neigh_array);
 }

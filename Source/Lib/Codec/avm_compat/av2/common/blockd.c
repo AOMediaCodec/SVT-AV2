@@ -18,7 +18,7 @@
 #include "blockd.h"
 #include "enums.h"
 
-PREDICTION_MODE svt_av2_get_joint_mode(const MB_MODE_INFO* mi) {
+PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO* mi) {
     if (!mi) {
         return DC_PRED;
     }
@@ -315,7 +315,7 @@ PREDICTION_MODE svt_av2_get_joint_mode(const MB_MODE_INFO* mi) {
 //         sizeof(to_info->bank_ref_for_class));
 //}
 //
-void svt_av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_planes) {
+void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_planes) {
     int i;
 
     for (i = 0; i < num_planes; i++) {
