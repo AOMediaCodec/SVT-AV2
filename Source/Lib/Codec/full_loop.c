@@ -952,8 +952,8 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const TxSize           txs_ctx    = get_txsize_entropy_ctx(tx_size);
     const TxClass          tx_class   = tx_type_to_class[tx_type];
     const int              bwl        = get_txb_bwl(tx_size);
-    const int              width      = get_txb_wide(tx_size);
-    const int              height     = get_txb_high(tx_size);
+    const int              width      = SV1_get_txb_wide(tx_size);
+    const int              height     = SV1_get_txb_high(tx_size);
     assert(width == (1 << bwl));
     assert(txs_ctx < SV1_TX_SIZES);
     UNUSED(txs_ctx);

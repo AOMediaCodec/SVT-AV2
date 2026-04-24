@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -251,9 +251,13 @@ typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 #define AVM_PLANE_PACKED 0  /**< To be used for all packed formats */
 #define AVM_PLANE_Y 0       /**< Y (Luminance) plane */
 #define AVM_PLANE_U 1       /**< U (Chroma) plane */
-#define AVM_PLANE_V 2       /**< V (Chroma) plane */#endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */
+#define AVM_PLANE_V 2       /**< V (Chroma) plane *///#endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */
 //--From avm_image.h
 
+typedef int avm_bit_depth_t;
+#define AVM_BITS_8 8
+#define AVM_BITS_10 10
+#define AVM_BITS_12 12
 //-------all outside includes should come above this line
 
 

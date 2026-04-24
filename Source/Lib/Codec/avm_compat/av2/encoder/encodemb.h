@@ -17,7 +17,7 @@
 #include "config/avm_config.h"
 
 #include "av2/common/av2_common_int.h"
-// #include "av2/common/txb_common.h"   
+#include "av2/common/txb_common.h"   
 #include "av2/encoder/av2_quantize.h" 
 #include "av2/encoder/block.h"
 // #include "av2/encoder/tokenize.h"   
@@ -95,13 +95,13 @@ void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx,
 // void av2_xform_dc_only(MACROBLOCK *x, int plane, int block,
 //                        TxfmParam *txfm_param, int64_t per_px_mean);
 
-// void av2_xform_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane, int block,
-//                      int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
-//                      TxfmParam *txfm_param, QUANT_PARAM *qparam);
+void av2_xform_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane, int block,
+                     int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
+                     TxfmParam *txfm_param, QUANT_PARAM *qparam);
 
-// void av2_xform(MACROBLOCK *x, int plane, int block, int blk_row, int blk_col,
-//                BLOCK_SIZE plane_bsize, TxfmParam *txfm_param, const int reuse,
-//                int64_t *sec_tx_sse);
+void av2_xform(MACROBLOCK *x, int plane, int block, int blk_row, int blk_col,
+               BLOCK_SIZE plane_bsize, TxfmParam *txfm_param, const int reuse,
+               int64_t *sec_tx_sse);
 
 void forward_cross_chroma_transform(MACROBLOCK *x, int block, TX_SIZE tx_size,
                                     CctxType cctx_type);
@@ -110,8 +110,8 @@ void forward_cross_chroma_transform(MACROBLOCK *x, int block, TX_SIZE tx_size,
 void set_bob(MACROBLOCK *x, int plane, int block, TX_SIZE tx_size,
              TX_TYPE tx_type);
 
-// void av2_quant(MACROBLOCK *x, int plane, int block, TxfmParam *txfm_param,
-//                QUANT_PARAM *qparam);
+void av2_quant(MACROBLOCK *x, int plane, int block, TxfmParam *txfm_param,
+               QUANT_PARAM *qparam);
 
 // int av2_optimize_fsc(const struct AV2_COMP *cpi, MACROBLOCK *mb, int plane,
 //                      int block, TX_SIZE tx_size, TX_TYPE tx_type,

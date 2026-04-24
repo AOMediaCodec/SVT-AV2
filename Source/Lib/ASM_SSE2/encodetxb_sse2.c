@@ -456,8 +456,8 @@ void svt_av2_get_nz_map_contexts_sse2(const uint8_t* const levels, const int16_t
 
     const int32_t real_width  = SV1_tx_size_wide[tx_size];
     const int32_t real_height = SV1_tx_size_high[tx_size];
-    const int32_t width       = get_txb_wide(tx_size);
-    const int32_t height      = get_txb_high(tx_size);
+    const int32_t width       = SV1_get_txb_wide(tx_size);
+    const int32_t height      = SV1_get_txb_high(tx_size);
 
     const int32_t stride = width + SV1_TX_PAD_HOR;
 
