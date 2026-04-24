@@ -27,16 +27,16 @@
 #include "av2_common_int.h"
 #include "tile_common.h"
 
-void svt_av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row);
-void svt_av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col);
+void av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row);
+void av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col);
 
 /* ---------------------------------------------------------------------- */
-void svt_av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col) {
-    svt_av2_tile_set_row(tile, cm, row);
-    svt_av2_tile_set_col(tile, cm, col);
+void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col) {
+    av2_tile_set_row(tile, cm, row);
+    av2_tile_set_col(tile, cm, col);
 }
 
-void svt_av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2) {
+void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2) {
     tiles->mib_size_log2 = mib_size_log2;
     tiles->mi_rows       = mi_rows;
     tiles->mi_cols       = mi_cols;
@@ -60,15 +60,15 @@ void svt_av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi
     tiles->min_log2_rows = AVMMAX(tiles->min_log2 - tiles->max_log2_cols, 0);
 }
 
-/* Mirrors avm-a/av2/common/tile_common.c:svt_av2_get_seq_tile_limits.
+/* Mirrors avm-a/av2/common/tile_common.c:av2_get_seq_tile_limits.
  * Simplified signature: no seq_mib_size_log2 / seq_level_idx / seq_tier. */
-void svt_av2_get_seq_tile_limits(struct TileInfoSyntax* tiles, int frame_height, int frame_width, int mib_size_log2) {
+void av2_get_seq_tile_limits(struct TileInfoSyntax* tiles, int frame_height, int frame_width, int mib_size_log2) {
     const int cm_mi_rows = ALIGN_POWER_OF_TWO(frame_height, 3) >> MI_SIZE_LOG2;
     const int cm_mi_cols = ALIGN_POWER_OF_TWO(frame_width, 3) >> MI_SIZE_LOG2;
-    svt_av2_get_tile_limits(&tiles->tile_info, cm_mi_rows, cm_mi_cols, mib_size_log2);
+    av2_get_tile_limits(&tiles->tile_info, cm_mi_rows, cm_mi_cols, mib_size_log2);
 }
 
-void svt_av2_calculate_tile_cols(struct CommonTileParams* tiles) {
+void av2_calculate_tile_cols(struct CommonTileParams* tiles) {
     if (tiles->uniform_spacing) {
         const int tile_cols = 1 << tiles->log2_cols;
         const int size_sb   = (tiles->sb_cols + tile_cols - 1) >> tiles->log2_cols;
@@ -88,7 +88,7 @@ void svt_av2_calculate_tile_cols(struct CommonTileParams* tiles) {
     /* AVM_FUTURE: non-uniform (explicit widths) path. */
 }
 
-void svt_av2_calculate_tile_rows(struct CommonTileParams* tiles) {
+void av2_calculate_tile_rows(struct CommonTileParams* tiles) {
     if (tiles->uniform_spacing) {
         const int tile_rows = 1 << tiles->log2_rows;
         const int size_sb   = (tiles->sb_rows + tile_rows - 1) >> tiles->log2_rows;
@@ -104,7 +104,7 @@ void svt_av2_calculate_tile_rows(struct CommonTileParams* tiles) {
     /* AVM_FUTURE: non-uniform path. */
 }
 
-void svt_av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row) {
+void av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row) {
     assert(row < cm->tiles.rows);
     int mi_row_start   = cm->tiles.row_start_sb[row] << cm->mib_size_log2;
     int mi_row_end     = cm->tiles.row_start_sb[row + 1] << cm->mib_size_log2;
@@ -114,7 +114,7 @@ void svt_av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row) {
     assert(tile->mi_row_end > tile->mi_row_start);
 }
 
-void svt_av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col) {
+void av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col) {
     assert(col < cm->tiles.cols);
     int mi_col_start   = cm->tiles.col_start_sb[col] << cm->mib_size_log2;
     int mi_col_end     = cm->tiles.col_start_sb[col + 1] << cm->mib_size_log2;

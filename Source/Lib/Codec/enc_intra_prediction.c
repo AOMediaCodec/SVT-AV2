@@ -1022,12 +1022,11 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         }
 
         /* Ensure predictor dispatch tables are initialised (lazy, idempotent). */
-        svt_av2_init_intra_predictors();
+        av2_init_intra_predictors();
 
         int blk_col = 0; //0 for no TU splitting
         int blk_row = 0; //0 for no TU splitting
-        svt_svt_av2_predict_intra_block_facade(
-            cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
+        av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
         //convert from pred_buf16 to pred_buf
         for (int r = 0; r < tx_size_high[tx_size]; ++r) {

@@ -738,15 +738,15 @@ void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int fram
     /* allow_tile_info_change = 0: decoder always reuses this config */
     tile_params->allow_tile_info_change = 0;
 
-    svt_av2_get_seq_tile_limits(tile_params, frame_height, frame_width, mib_size_log2);
+    av2_get_seq_tile_limits(tile_params, frame_height, frame_width, mib_size_log2);
 
     /* Uniform spacing, 1×1 grid (log2_cols = log2_rows = 0) */
     tiles->uniform_spacing = 1;
     tiles->log2_cols       = 0;
     tiles->log2_rows       = 0;
 
-    svt_av2_calculate_tile_cols(tiles);
-    svt_av2_calculate_tile_rows(tiles);
+    av2_calculate_tile_cols(tiles);
+    av2_calculate_tile_rows(tiles);
 
     seq_params->seq_tile_info_present_flag = 1;
 }

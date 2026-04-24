@@ -930,7 +930,7 @@ static AVM_INLINE void write_intra_luma_mode(MACROBLOCKD* const xd, avm_writer* 
     if (mbmi->joint_y_mode_delta_angle < NON_DIRECTIONAL_MODES_COUNT) {
         assert(mbmi->joint_y_mode_delta_angle == mbmi->y_mode_idx);
     }
-    const int context        = svt_av2_get_y_mode_idx_ctx(xd);
+    const int context        = get_y_mode_idx_ctx(xd);
     int       mode_set_index = mode_idx < FIRST_MODE_COUNT ? 0 : 1;
     mode_set_index += ((mode_idx - FIRST_MODE_COUNT) / SECOND_MODE_COUNT);
     avm_write_symbol(w, mode_set_index, ec_ctx->y_mode_set_cdf, INTRA_MODE_SETS);
