@@ -494,7 +494,7 @@ static INLINE int SV1_get_vartx_max_txsize(/*const MbModeInfo *xd,*/ BlockSize b
     return av1_get_adjusted_tx_size(max_txsize); // chroma
 }
 
-static INLINE int max_block_wide(const MacroBlockD* xd, BlockSize bsize, int plane) {
+static INLINE int SV1_max_block_wide(const MacroBlockD* xd, BlockSize bsize, int plane) {
     int max_blocks_wide = SV1_block_size_wide[bsize];
 
     if (xd->mb_to_right_edge < 0) {
@@ -505,7 +505,7 @@ static INLINE int max_block_wide(const MacroBlockD* xd, BlockSize bsize, int pla
     return max_blocks_wide >> SV1_tx_size_wide_log2[0];
 }
 
-static INLINE int max_block_high(const MacroBlockD* xd, BlockSize bsize, int plane) {
+static INLINE int SV1_max_block_high(const MacroBlockD* xd, BlockSize bsize, int plane) {
     int max_blocks_high = SV1_block_size_high[bsize];
 
     if (xd->mb_to_bottom_edge < 0) {
@@ -537,8 +537,8 @@ static uint64_t cost_tx_size_vartx(MacroBlockD* xd, const MbModeInfo* mbmi, TxSi
                                    int blk_col, MdRateEstimationContext* md_rate_est_ctx, FRAME_CONTEXT* ec_ctx,
                                    uint8_t allow_update_cdf) {
     uint64_t  bits            = 0;
-    const int max_blocks_high = max_block_high(xd, mbmi->bsize, 0);
-    const int max_blocks_wide = max_block_wide(xd, mbmi->bsize, 0);
+    const int max_blocks_high = SV1_max_block_high(xd, mbmi->bsize, 0);
+    const int max_blocks_wide = SV1_max_block_wide(xd, mbmi->bsize, 0);
 
     if (blk_row >= max_blocks_high || blk_col >= max_blocks_wide) {
         return bits;
