@@ -789,33 +789,33 @@ static const TX_SIZE txsize_sqr_up_map[TX_SIZES_ALL] = {
 //   return block_size_wide[bsize1] > block_size_wide[bsize2] &&
 //          block_size_high[bsize1] > block_size_high[bsize2];
 // }
-// static const int fwd_tx_shift[TX_SIZES_ALL][2] = {
-//   { 1, 10 },  // TX_4X4,    // 4x4 transform
-//   { 2, 10 },  // TX_8X8,    // 8x8 transform
-//   { 2, 11 },  // TX_16X16,  // 16x16 transform
-//   { 3, 12 },  // TX_32X32,  // 32x32 transform
-//   { 3, 14 },  // TX_64X64,  // 64x64 transform
-//   { 1, 11 },  // TX_4X8,    // 4x8 transform
-//   { 1, 11 },  // TX_8X4,    // 8x4 transform
-//   { 1, 12 },  // TX_8X16,   // 8x16 transform
-//   { 2, 11 },  // TX_16X8,   // 16x8 transform
-//   { 2, 13 },  // TX_16X32,  // 16x32 transform
-//   { 3, 12 },  // TX_32X16,  // 32x16 transform
-//   { 3, 14 },  // TX_32X64,  // 32x64 transform
-//   { 3, 14 },  // TX_64X32,  // 64x32 transform
-//   { 1, 11 },  // TX_4X16,   // 4x16 transform
-//   { 1, 11 },  // TX_16X4,   // 16x4 transform
-//   { 1, 12 },  // TX_8X32,   // 8x32 transform
-//   { 3, 10 },  // TX_32X8,   // 32x8 transform
-//   { 2, 13 },  // TX_16X64,  // 16x64 transform
-//   { 3, 12 },  // TX_64X16,  // 64x16 transform
-//   { 1, 12 },  // TX_4X32,   // 4x32 transform
-//   { 1, 12 },  // TX_32X4,   // 32x4 transform
-//   { 2, 13 },  // TX_8X64,   // 8x64 transform
-//   { 4, 11 },  // TX_64X8,   // 64x8 transform
-//   { 1, 12 },  // TX_4X64,   // 4x64 transform
-//   { 1, 12 },  // TX_64X4,   // 64x4 transform
-// };
+static const int fwd_tx_shift[TX_SIZES_ALL][2] = {
+  { 1, 10 },  // TX_4X4,    // 4x4 transform
+  { 2, 10 },  // TX_8X8,    // 8x8 transform
+  { 2, 11 },  // TX_16X16,  // 16x16 transform
+  { 3, 12 },  // TX_32X32,  // 32x32 transform
+  { 3, 14 },  // TX_64X64,  // 64x64 transform
+  { 1, 11 },  // TX_4X8,    // 4x8 transform
+  { 1, 11 },  // TX_8X4,    // 8x4 transform
+  { 1, 12 },  // TX_8X16,   // 8x16 transform
+  { 2, 11 },  // TX_16X8,   // 16x8 transform
+  { 2, 13 },  // TX_16X32,  // 16x32 transform
+  { 3, 12 },  // TX_32X16,  // 32x16 transform
+  { 3, 14 },  // TX_32X64,  // 32x64 transform
+  { 3, 14 },  // TX_64X32,  // 64x32 transform
+  { 1, 11 },  // TX_4X16,   // 4x16 transform
+  { 1, 11 },  // TX_16X4,   // 16x4 transform
+  { 1, 12 },  // TX_8X32,   // 8x32 transform
+  { 3, 10 },  // TX_32X8,   // 32x8 transform
+  { 2, 13 },  // TX_16X64,  // 16x64 transform
+  { 3, 12 },  // TX_64X16,  // 64x16 transform
+  { 1, 12 },  // TX_4X32,   // 4x32 transform
+  { 1, 12 },  // TX_32X4,   // 32x4 transform
+  { 2, 13 },  // TX_8X64,   // 8x64 transform
+  { 4, 11 },  // TX_64X8,   // 64x8 transform
+  { 1, 12 },  // TX_4X64,   // 4x64 transform
+  { 1, 12 },  // TX_64X4,   // 64x4 transform
+};
 
 static const int inv_tx_shift[TX_SIZES_ALL][2] = {
 { 7, 10 },  // TX_4X4,    // 4x4 transform

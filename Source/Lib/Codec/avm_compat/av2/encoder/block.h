@@ -341,7 +341,7 @@ typedef struct macroblock {
    * A syntax element of the segmentation mode. In skip_block mode, all mvs are
    * set 0 and all txfms are skipped.
    */
-  //int seg_skip_block;
+  int seg_skip_block;
   /**@}*/
 
   /*****************************************************************************

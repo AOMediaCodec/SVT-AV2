@@ -20,7 +20,7 @@
 
 #ifndef AVM_COMPAT_AV2_COMMON_QUANT_COMMON_H_
 #define AVM_COMPAT_AV2_COMMON_QUANT_COMMON_H_
-
+#include "enums.h"
 #include "seg_common.h"
 
 #ifdef __cplusplus
@@ -44,6 +44,10 @@ extern "C" {
 #define NUM_CUSTOM_QMS (NUM_QM_LEVELS - 1)
 #define QM_TOTAL_SIZE (4 * 4 + 8 * 8 + 16 * 16 + 32 * 32 + 2 * (4 * 8 + 8 * 16 + 16 * 32 + 4 * 16 + 8 * 32 + 4 * 32))
 
+#define TCQ_N_STATES_LOG 3
+#define TCQ_N_STATES (1 << TCQ_N_STATES_LOG)
+#define TCQ_MAX_STATES 8
+
 /* -------------------------------------------------------------------------
  * Trellis coded quantization modes
  * ----------------------------------------------------------------------- */
@@ -52,6 +56,11 @@ enum {
     TCQ_8ST     = 1, /* tcq on for every frame */
     TCQ_8ST_FR  = 2 /* tcq on for key/altref frames */
 };
+
+int32_t av2_dc_quant_QTX(int qindex, int delta, int base_dc_delta_q,
+                         avm_bit_depth_t bit_depth);
+int32_t av2_ac_quant_QTX(int qindex, int delta, int base_ac_delta_q,
+                         avm_bit_depth_t bit_depth);
 
 // TODO: remove static INLINE and move func defn to quant_common.c
 static INLINE int av2_get_qindex(const struct segmentation* seg, int segment_id, int base_qindex,

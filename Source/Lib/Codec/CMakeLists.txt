@@ -318,6 +318,7 @@ set(avm_compat_files
         avm_compat/av2/common/tile_common.h
         avm_compat/av2/common/tile_common.c
         avm_compat/av2/common/quant_common.h
+        avm_compat/av2/common/quant_common.c
         avm_compat/av2/common/seg_common.c
         avm_compat/av2/common/seg_common.h
         avm_compat/av2/common/av2_loopfilter.h
@@ -339,6 +340,8 @@ set(avm_compat_files
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h
+        avm_compat/avm_dsp/quantize.h
+        avm_compat/avm_dsp/quantize.c
         avm_compat/avm_dsp/intrapred_common.h
         avm_compat/avm_dsp/intrapred.c
         avm_compat/avm_dsp/binary_codes_writer.h
@@ -371,11 +374,16 @@ set(avm_compat_files
         avm_compat/av2/common/av2_txfm.h
         avm_compat/av2/common/av2_txfm.c
         avm_compat/av2/common/av2_inv_txfm2d.c
+        avm_compat/av2/encoder/av2_fwd_txfm2d.c
+        avm_compat/av2/encoder/av2_quantize.c
         avm_compat/av2/encoder/encodemv.h
         avm_compat/av2/encoder/encodemv.c
         avm_compat/av2/encoder/rd.h
         avm_compat/av2/encoder/rd.c
-        avm_compat/av2/encoder/block.h        avm_compat/av2/encoder/encodemb.h
-        avm_compat/av2/encoder/encodemb.c        )
+        avm_compat/av2/encoder/block.h
+        avm_compat/av2/encoder/encodemb.h
+        avm_compat/av2/encoder/encodemb.c
+        avm_compat/av2/encoder/hybrid_fwd_txfm.h
+        avm_compat/av2/encoder/hybrid_fwd_txfm.c)
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

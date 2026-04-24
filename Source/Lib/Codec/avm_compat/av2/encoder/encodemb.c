@@ -24,15 +24,16 @@
 #endif  // CONFIG_BITSTREAM_DEBUG || CONFIG_MISMATCH_DEBUG
 
 // #include "av2/common/cfl.h"          
-// #include "av2/common/idct.h"        
+#include "av2/common/idct.h"        
+#include "av2/common/pred_common.h"
 // #include "av2/common/reconinter.h"   
 // #include "av2/common/reconintra.h"   
-// #include "av2/common/scan.h"        
+#include "av2/common/scan.h"        
 
 // #include "av2/encoder/av2_quantize.h"    
 #include "av2/encoder/encodemb.h"
 // #include "av2/encoder/encodetxb.h"       
-// #include "av2/encoder/hybrid_fwd_txfm.h" 
+#include "av2/encoder/hybrid_fwd_txfm.h"
 #include "av2/encoder/rd.h"
 // #include "av2/encoder/rdopt.h"           
 // #include "av2/encoder/rdopt_utils.h"     
@@ -576,10 +577,12 @@ const int DROPOUT_MULTIPLIER_Q_BASE = 32;  // Base Q to compute multiplier.
 //   }
 // }
 //
-// static AV2_QUANT_FACADE quant_func_list[AV2_XFORM_QUANT_TYPES] = {
-//   av2_highbd_quantize_fp_facade, av2_highbd_quantize_b_facade,
-//   av2_highbd_quantize_dc_facade, NULL
-// };
+static AV2_QUANT_FACADE quant_func_list[AV2_XFORM_QUANT_TYPES] = {
+  av2_highbd_quantize_fp_facade,
+  av2_highbd_quantize_b_facade,
+  av2_highbd_quantize_dc_facade,
+  NULL,
+};
 //
 // // Computes the transform for DC only blocks
 // void av2_xform_dc_only(MACROBLOCK *x, int plane, int block,
@@ -594,89 +597,89 @@ const int DROPOUT_MULTIPLIER_Q_BASE = 32;  // Base Q to compute multiplier.
 //       (tran_low_t)((per_px_mean * dc_coeff_scale[txfm_param->tx_size]) >> 12);
 // }
 //
-// void av2_xform_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane, int block,
-//                      int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
-//                      TxfmParam *txfm_param, QUANT_PARAM *qparam) {
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//   MB_MODE_INFO *const mbmi = xd->mi[0];
-//   const struct macroblock_plane *const p = &x->plane[plane];
-//   const int is_inter = is_inter_block(mbmi, xd->tree_type);
-//   if (is_cctx_allowed(cm, xd)) {
-//     // In the pipeline of cross-chroma transform, the forward transform for
-//     // plane V is done earlier in plane U, followed by forward cross chroma
-//     // transform, in order to obtain the quantized coefficients of the second
-//     // channel.
-//     if (plane != AVM_PLANE_V) {
-//       av2_xform(x, plane, block, blk_row, blk_col, plane_bsize, txfm_param, 0,
-//                 NULL);
-//     }
-//     if (plane == AVM_PLANE_U) {
-//       av2_xform(x, AVM_PLANE_V, block, blk_row, blk_col, plane_bsize,
-//                 txfm_param, 0, NULL);
-//       forward_cross_chroma_transform(x, block, txfm_param->tx_size,
-//                                      txfm_param->cctx_type);
-//     }
-//   } else {
-//     av2_xform(x, plane, block, blk_row, blk_col, plane_bsize, txfm_param, 0,
-//               NULL);
-//   }
-//   const uint8_t fsc_mode =
-//       ((cm->seq_params.enable_fsc &&
-//         mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-//         plane == PLANE_TYPE_Y) ||
-//        use_inter_fsc(cm, plane, txfm_param->tx_type, is_inter));
-//   av2_quant(x, plane, block, txfm_param, qparam);
-//   if (fsc_mode) {
-//     if (get_primary_tx_type(txfm_param->tx_type) == IDTX) {
-//       uint16_t *const eob = &p->eobs[block];
-//       if (*eob != 0) *eob = av2_get_max_eob(txfm_param->tx_size);
-//     }
-//   }
-// }
-//
-// void av2_xform(MACROBLOCK *x, int plane, int block, int blk_row, int blk_col,
-//                BLOCK_SIZE plane_bsize, TxfmParam *txfm_param, const int reuse,
-//                int64_t *sec_tx_sse) {
-//   struct macroblock_plane *const p = &x->plane[plane];
-//   const int block_offset = BLOCK_OFFSET(block);
-//   tran_low_t *const coeff = p->coeff + block_offset;
-//   const int diff_stride = block_size_wide[plane_bsize];
-//
-//   const int src_offset = (blk_row * diff_stride + blk_col);
-//   const int16_t *src_diff = &p->src_diff[src_offset << MI_SIZE_LOG2];
-//
-//   if (reuse == 0) {
-//     av2_fwd_txfm(src_diff, coeff, diff_stride, txfm_param);
-//   } else {
-//     const int tr_width = tx_size_wide[txfm_param->tx_size] <= 32
-//                              ? tx_size_wide[txfm_param->tx_size]
-//                              : 32;
-//     const int tr_height = tx_size_high[txfm_param->tx_size] <= 32
-//                               ? tx_size_high[txfm_param->tx_size]
-//                               : 32;
-//     // perform fwd tx only once (and save the result in temp buff) during the
-//     // search loop for IST Set (IST_SET_SIZE sets) and its kenerls (3 tx kernels
-//     // per set) Set 0 ~ IST_SET_SIZE-1 for DCT_DCT, and Set IST_SET_SIZE ~
-//     // IST_SET_SIZE+IST_REDUCED_SET_SIZE-1 for ADST_ADST
-//     if (txfm_param->sec_tx_type == 0 && txfm_param->sec_tx_set_idx == 0) {
-//       av2_fwd_txfm(src_diff, coeff, diff_stride, txfm_param);
-//       if (plane == 0) {
-//         memcpy(p->temp_coeff, coeff, tr_width * tr_height * sizeof(tran_low_t));
-//       }
-//     } else {
-//       if (plane == 0)
-//         memcpy(coeff, p->temp_coeff, tr_width * tr_height * sizeof(tran_low_t));
-//     }
-//   }
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//   MB_MODE_INFO *const mbmi = xd->mi[0];
-//   const PREDICTION_MODE intra_mode = get_intra_mode(mbmi, plane);
-//   if (!is_inter_block(mbmi, xd->tree_type))
-//     assert((intra_mode >= PAETH_PRED && txfm_param->sec_tx_type) == 0);
-//   (void)intra_mode;
-//   av2_fwd_stxfm(coeff, txfm_param, sec_tx_sse);
-// }
-//
+void av2_xform_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane, int block,
+                     int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
+                     TxfmParam *txfm_param, QUANT_PARAM *qparam) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  const struct macroblock_plane *const p = &x->plane[plane];
+  const int is_inter = is_inter_block(mbmi, xd->tree_type);
+  if (is_cctx_allowed(cm, xd)) {
+    // In the pipeline of cross-chroma transform, the forward transform for
+    // plane V is done earlier in plane U, followed by forward cross chroma
+    // transform, in order to obtain the quantized coefficients of the second
+    // channel.
+    if (plane != AVM_PLANE_V) {
+      av2_xform(x, plane, block, blk_row, blk_col, plane_bsize, txfm_param, 0,
+                NULL);
+    }
+    if (plane == AVM_PLANE_U) {
+      av2_xform(x, AVM_PLANE_V, block, blk_row, blk_col, plane_bsize,
+                txfm_param, 0, NULL);
+      //forward_cross_chroma_transform(x, block, txfm_param->tx_size,
+      //                               txfm_param->cctx_type);
+    }
+  } else {
+    av2_xform(x, plane, block, blk_row, blk_col, plane_bsize, txfm_param, 0,
+              NULL);
+  }
+  // const uint8_t fsc_mode =
+  //     ((cm->seq_params.enable_fsc &&
+  //       mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+  //       plane == PLANE_TYPE_Y) ||
+  //      use_inter_fsc(cm, plane, txfm_param->tx_type, is_inter));
+  av2_quant(x, plane, block, txfm_param, qparam);
+  // if (fsc_mode) {
+  //   if (get_primary_tx_type(txfm_param->tx_type) == IDTX) {
+  //     uint16_t *const eob = &p->eobs[block];
+  //     if (*eob != 0) *eob = av2_get_max_eob(txfm_param->tx_size);
+  //   }
+  // }
+}
+
+void av2_xform(MACROBLOCK *x, int plane, int block, int blk_row, int blk_col,
+               BLOCK_SIZE plane_bsize, TxfmParam *txfm_param, const int reuse,
+               int64_t *sec_tx_sse) {
+  struct macroblock_plane *const p = &x->plane[plane];
+  const int block_offset = BLOCK_OFFSET(block);
+  tran_low_t *const coeff = p->coeff + block_offset;
+  const int diff_stride = block_size_wide[plane_bsize];
+
+  const int src_offset = (blk_row * diff_stride + blk_col);
+  const int16_t *src_diff = &p->src_diff[src_offset << MI_SIZE_LOG2];
+
+  if (reuse == 0) {
+    av2_fwd_txfm(src_diff, coeff, diff_stride, txfm_param);
+  } else {
+    const int tr_width = tx_size_wide[txfm_param->tx_size] <= 32
+                             ? tx_size_wide[txfm_param->tx_size]
+                             : 32;
+    const int tr_height = tx_size_high[txfm_param->tx_size] <= 32
+                              ? tx_size_high[txfm_param->tx_size]
+                              : 32;
+    // perform fwd tx only once (and save the result in temp buff) during the
+    // search loop for IST Set (IST_SET_SIZE sets) and its kenerls (3 tx kernels
+    // per set) Set 0 ~ IST_SET_SIZE-1 for DCT_DCT, and Set IST_SET_SIZE ~
+    // IST_SET_SIZE+IST_REDUCED_SET_SIZE-1 for ADST_ADST
+    if (txfm_param->sec_tx_type == 0 && txfm_param->sec_tx_set_idx == 0) {
+      av2_fwd_txfm(src_diff, coeff, diff_stride, txfm_param);
+      if (plane == 0) {
+        memcpy(p->temp_coeff, coeff, tr_width * tr_height * sizeof(tran_low_t));
+      }
+    } else {
+      if (plane == 0)
+        memcpy(coeff, p->temp_coeff, tr_width * tr_height * sizeof(tran_low_t));
+    }
+  }
+  MACROBLOCKD *const xd = &x->e_mbd;
+  MB_MODE_INFO *const mbmi = xd->mi[0];
+  const PREDICTION_MODE intra_mode = get_intra_mode(mbmi, plane);
+  if (!is_inter_block(mbmi, xd->tree_type))
+    assert((intra_mode >= PAETH_PRED && txfm_param->sec_tx_type) == 0);
+  (void)intra_mode;
+  //av2_fwd_stxfm(coeff, txfm_param, sec_tx_sse);
+}
+
 // // Facade function for forward cross chroma component transform
 // void forward_cross_chroma_transform(MACROBLOCK *x, int block, TX_SIZE tx_size,
 //                                     CctxType cctx_type) {
@@ -688,79 +691,79 @@ const int DROPOUT_MULTIPLIER_Q_BASE = 32;  // Base Q to compute multiplier.
 //   av2_fwd_cross_chroma_tx_block(coeff_c1, coeff_c2, tx_size, cctx_type,
 //                                 x->e_mbd.bd);
 // }
-//
-// // Finds and sets the first position (BOB) index.
-// // To make sure the BOB value is statistically similar to EOB
-// // for arithmetic coding efficiency performs a simple rotation.
-// void set_bob(MACROBLOCK *x, int plane, int block, TX_SIZE tx_size,
-//              TX_TYPE tx_type) {
-//   const struct macroblock_plane *const p = &x->plane[plane];
-//   const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-//   const int block_offset = BLOCK_OFFSET(block);
-//   tran_low_t *const qcoeff = p->qcoeff + block_offset;
-//   uint16_t *const eob = &p->eobs[block];
-//   uint16_t *const bob_ptr = &p->bobs[block];
-//   int bob = 0;
-//   for (int c = 0; c < *eob; ++c) {
-//     const int pos = scan_order->scan[c];
-//     const tran_low_t v = qcoeff[pos];
-//     const tran_low_t level = abs(v);
-//     if (level != 0) {
-//       break;
-//     }
-//     bob++;
-//   }
-//   *bob_ptr = av2_get_max_eob(tx_size) - bob;
-// }
-//
-// void av2_quant(MACROBLOCK *x, int plane, int block, TxfmParam *txfm_param,
-//                QUANT_PARAM *qparam) {
-//   const struct macroblock_plane *const p = &x->plane[plane];
-//   const SCAN_ORDER *const scan_order =
-//       get_scan(txfm_param->tx_size, txfm_param->tx_type);
-//   const int block_offset = BLOCK_OFFSET(block);
-//   tran_low_t *const coeff = p->coeff + block_offset;
-//   tran_low_t *const qcoeff = p->qcoeff + block_offset;
-//   tran_low_t *const dqcoeff = p->dqcoeff + block_offset;
-//   uint16_t *const eob = &p->eobs[block];
-//
-//   if (qparam->xform_quant_idx != AV2_XFORM_QUANT_SKIP_QUANT) {
-//     const int n_coeffs = av2_get_max_eob(txfm_param->tx_size);
-//     if (LIKELY(!x->seg_skip_block)) {
-//       quant_func_list[qparam->xform_quant_idx](
-//           coeff, n_coeffs, p, qcoeff, dqcoeff, eob, scan_order, qparam);
-//     } else {
-//       av2_quantize_skip(n_coeffs, qcoeff, dqcoeff, eob);
-//     }
-//   }
-//
-//   set_bob(x, plane, block, txfm_param->tx_size, txfm_param->tx_type);
-//
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//   const int16_t *const scan = scan_order->scan;
-//   if (plane == AVM_PLANE_V) {
-//     tran_low_t *const qcoeff_u = x->plane[AVM_PLANE_U].qcoeff + block_offset;
-//     xd->eob_u_flag = x->plane[AVM_PLANE_U].eobs[block] ? 1 : 0;
-//     const int width = get_txb_wide(txfm_param->tx_size);
-//     const int height = get_txb_high(txfm_param->tx_size);
-//     memset(xd->tmp_sign, 0, width * height * sizeof(int32_t));
-//     for (int c = 0; c < x->plane[AVM_PLANE_U].eobs[block]; ++c) {
-//       const int pos = scan[c];
-//       int sign = (qcoeff_u[pos] < 0) ? 1 : 0;
-//       if (abs(qcoeff_u[pos])) xd->tmp_sign[pos] = (sign ? 2 : 1);
-//     }
-//   }
-//
-//   // use_optimize_b is true means av2_optimze_b will be called,
-//   // thus cannot update entropy ctx now (performed in optimize_b)
-//   if (qparam->use_optimize_b) {
-//     p->txb_entropy_ctx[block] = 0;
-//   } else {
-//     p->txb_entropy_ctx[block] =
-//         av2_get_txb_entropy_context(qcoeff, scan_order, *eob);
-//   }
-// }
-//
+
+// Finds and sets the first position (BOB) index.
+// To make sure the BOB value is statistically similar to EOB
+// for arithmetic coding efficiency performs a simple rotation.
+void set_bob(MACROBLOCK *x, int plane, int block, TX_SIZE tx_size,
+             TX_TYPE tx_type) {
+  const struct macroblock_plane *const p = &x->plane[plane];
+  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
+  const int block_offset = BLOCK_OFFSET(block);
+  tran_low_t *const qcoeff = p->qcoeff + block_offset;
+  uint16_t *const eob = &p->eobs[block];
+  uint16_t *const bob_ptr = &p->bobs[block];
+  int bob = 0;
+  for (int c = 0; c < *eob; ++c) {
+    const int pos = scan_order->scan[c];
+    const tran_low_t v = qcoeff[pos];
+    const tran_low_t level = abs(v);
+    if (level != 0) {
+      break;
+    }
+    bob++;
+  }
+  *bob_ptr = av2_get_max_eob(tx_size) - bob;
+}
+
+void av2_quant(MACROBLOCK *x, int plane, int block, TxfmParam *txfm_param,
+               QUANT_PARAM *qparam) {
+  const struct macroblock_plane *const p = &x->plane[plane];
+  const SCAN_ORDER *const scan_order =
+      get_scan(txfm_param->tx_size, txfm_param->tx_type);
+  const int block_offset = BLOCK_OFFSET(block);
+  tran_low_t *const coeff = p->coeff + block_offset;
+  tran_low_t *const qcoeff = p->qcoeff + block_offset;
+  tran_low_t *const dqcoeff = p->dqcoeff + block_offset;
+  uint16_t *const eob = &p->eobs[block];
+
+  if (qparam->xform_quant_idx != AV2_XFORM_QUANT_SKIP_QUANT) {
+    const int n_coeffs = av2_get_max_eob(txfm_param->tx_size);
+    if (LIKELY(!x->seg_skip_block)) {
+      quant_func_list[qparam->xform_quant_idx](
+          coeff, n_coeffs, p, qcoeff, dqcoeff, eob, scan_order, qparam);
+    } else {
+      av2_quantize_skip(n_coeffs, qcoeff, dqcoeff, eob);
+    }
+  }
+
+  set_bob(x, plane, block, txfm_param->tx_size, txfm_param->tx_type);
+
+  MACROBLOCKD *const xd = &x->e_mbd;
+  const int16_t *const scan = scan_order->scan;
+  if (plane == AVM_PLANE_V) {
+    tran_low_t *const qcoeff_u = x->plane[AVM_PLANE_U].qcoeff + block_offset;
+    xd->eob_u_flag = x->plane[AVM_PLANE_U].eobs[block] ? 1 : 0;
+    const int width = get_txb_wide(txfm_param->tx_size);
+    const int height = get_txb_high(txfm_param->tx_size);
+    memset(xd->tmp_sign, 0, width * height * sizeof(int32_t));
+    for (int c = 0; c < x->plane[AVM_PLANE_U].eobs[block]; ++c) {
+      const int pos = scan[c];
+      int sign = (qcoeff_u[pos] < 0) ? 1 : 0;
+      if (abs(qcoeff_u[pos])) xd->tmp_sign[pos] = (sign ? 2 : 1);
+    }
+  }
+
+  // use_optimize_b is true means av2_optimze_b will be called,
+  // thus cannot update entropy ctx now (performed in optimize_b)
+  if (qparam->use_optimize_b) {
+    p->txb_entropy_ctx[block] = 0;
+  } else {
+    //p->txb_entropy_ctx[block] =   //TODO
+    //    av2_get_txb_entropy_context(qcoeff, scan_order, *eob);
+  }
+}
+
 void av2_setup_xform(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
                      TX_SIZE tx_size, TX_TYPE tx_type, CctxType cctx_type,
                      TxfmParam *txfm_param) {
@@ -820,7 +823,8 @@ void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx,
   // use_optimize_b = 0  
   // xform_quant_idx = AV2_XFORM_QUANT_FP;
   // use_quant_b_adapt  = 0            
-  //qparam->log_scale = av2_get_tx_scale(tx_size);
+  
+  qparam->log_scale = av2_get_tx_scale(tx_size);
   qparam->tx_size = tx_size;
 
   qparam->use_quant_b_adapt = use_quant_b_adapt;

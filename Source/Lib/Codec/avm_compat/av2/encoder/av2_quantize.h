@@ -36,12 +36,12 @@ typedef struct QUANT_PARAM {
   int xform_quant_idx;
 } QUANT_PARAM;
 
-// typedef void (*AV2_QUANT_FACADE)(const tran_low_t *coeff_ptr, intptr_t n_coeffs,
-//                                  const MACROBLOCK_PLANE *p,
-//                                  tran_low_t *qcoeff_ptr,
-//                                  tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
-//                                  const SCAN_ORDER *sc,
-//                                  const QUANT_PARAM *qparam);
+typedef void (*AV2_QUANT_FACADE)(const tran_low_t *coeff_ptr, intptr_t n_coeffs,
+                                 const MACROBLOCK_PLANE *p,
+                                 tran_low_t *qcoeff_ptr,
+                                 tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
+                                 const SCAN_ORDER *sc,
+                                 const QUANT_PARAM *qparam);
 
 static const int qindex_10b_offset[] = {
   0,
@@ -109,11 +109,11 @@ struct AV2Common;
 // void av2_init_plane_quantizers(const struct AV2_COMP *cpi, MACROBLOCK *x,
 //                                int segment_id);
 
-// void av2_build_quantizer(avm_bit_depth_t bit_depth, int y_dc_delta_q,
-//                          int u_dc_delta_q, int u_ac_delta_q, int v_dc_delta_q,
-//                          int v_ac_delta_q, int base_y_dc_delta_q,
-//                          int base_uv_dc_delta_q, int base_uv_ac_delta_q,
-//                          QUANTS *const quants, Dequants *const deq);
+void av2_build_quantizer(avm_bit_depth_t bit_depth, int y_dc_delta_q,
+                         int u_dc_delta_q, int u_ac_delta_q, int v_dc_delta_q,
+                         int v_ac_delta_q, int base_y_dc_delta_q,
+                         int base_uv_dc_delta_q, int base_uv_ac_delta_q,
+                         QUANTS *const quants, Dequants *const deq);
 
 // void av2_init_quantizer(SequenceHeader *seq_params,
 //                         EncQuantDequantParams *const enc_quant_dequant_params,
@@ -129,26 +129,29 @@ struct AV2Common;
 void av2_quantize_skip(intptr_t n_coeffs, tran_low_t *qcoeff_ptr,
                        tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr);
 
-// void av2_highbd_quantize_fp_facade(const tran_low_t *coeff_ptr,
-//                                    intptr_t n_coeffs, const MACROBLOCK_PLANE *p,
-//                                    tran_low_t *qcoeff_ptr,
-//                                    tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
-//                                    const SCAN_ORDER *sc,
-//                                    const QUANT_PARAM *qparam);
+void av2_highbd_quantize_fp_facade(const tran_low_t *coeff_ptr,
+                                   intptr_t n_coeffs,
+                                   const MACROBLOCK_PLANE *p,
+                                   tran_low_t *qcoeff_ptr,
+                                   tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
+                                   const SCAN_ORDER *sc,
+                                   const QUANT_PARAM *qparam);
 
-// void av2_highbd_quantize_b_facade(const tran_low_t *coeff_ptr,
-//                                   intptr_t n_coeffs, const MACROBLOCK_PLANE *p,
-//                                   tran_low_t *qcoeff_ptr,
-//                                   tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
-//                                   const SCAN_ORDER *sc,
-//                                   const QUANT_PARAM *qparam);
+void av2_highbd_quantize_b_facade(const tran_low_t *coeff_ptr,
+                                  intptr_t n_coeffs,
+                                  const MACROBLOCK_PLANE *p,
+                                  tran_low_t *qcoeff_ptr,
+                                  tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
+                                  const SCAN_ORDER *sc,
+                                  const QUANT_PARAM *qparam);
 
-// void av2_highbd_quantize_dc_facade(const tran_low_t *coeff_ptr,
-//                                    intptr_t n_coeffs, const MACROBLOCK_PLANE *p,
-//                                    tran_low_t *qcoeff_ptr,
-//                                    tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
-//                                    const SCAN_ORDER *sc,
-//                                    const QUANT_PARAM *qparam);
+void av2_highbd_quantize_dc_facade(const tran_low_t *coeff_ptr,
+                                   intptr_t n_coeffs,
+                                   const MACROBLOCK_PLANE *p,
+                                   tran_low_t *qcoeff_ptr,
+                                   tran_low_t *dqcoeff_ptr, uint16_t *eob_ptr,
+                                   const SCAN_ORDER *sc,
+                                   const QUANT_PARAM *qparam);
 
 #ifdef __cplusplus
 }  // extern "C"
