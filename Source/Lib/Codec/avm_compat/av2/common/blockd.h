@@ -483,7 +483,7 @@ typedef struct MB_MODE_INFO {
   /*! \brief The reference frames for the MV */
   MV_REFERENCE_FRAME ref_frame[2];
   /*! \brief Transform partition type. */
-  //TX_PARTITION_TYPE tx_partition_type[TX_PARTITION_BUF];
+  TX_PARTITION_TYPE tx_partition_type[TX_PARTITION_BUF];
   /*! \brief Filter used in subpel interpolation. */
   int interp_fltr;
   /*! The maximum mv_precision allowed for the given partition block. */
@@ -708,14 +708,14 @@ typedef struct MB_MODE_INFO {
 
 /*!\cond */
 // Get the start plane for semi-decoupled partitioning
-// static INLINE int get_partition_plane_start(int tree_type) {
-//   return tree_type == CHROMA_PART;
-// }
+ static INLINE int get_partition_plane_start(int tree_type) {
+   return tree_type == CHROMA_PART;
+ }
 
 // Get the end plane for semi-decoupled partitioning
-// static INLINE int get_partition_plane_end(int tree_type, int num_planes) {
-//   return (tree_type == LUMA_PART) ? 1 : num_planes;
-// }
+ static INLINE int get_partition_plane_end(int tree_type, int num_planes) {
+   return (tree_type == LUMA_PART) ? 1 : num_planes;
+ }
 
 
 /* Stores partition structure of the current block. */
@@ -2408,27 +2408,27 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 //   return is_inter_block(xd->mi[0], xd->tree_type);
 // }
 
-// static TX_TYPE intra_mode_to_tx_type(const MB_MODE_INFO *mbmi,
-//                                      PLANE_TYPE plane_type) {
-//   static const TX_TYPE _intra_mode_to_tx_type[INTRA_MODES] = {
-//     DCT_DCT,    // DC_PRED
-//     ADST_DCT,   // V_PRED
-//     DCT_ADST,   // H_PRED
-//     DCT_DCT,    // D45_PRED
-//     ADST_ADST,  // D135_PRED
-//     ADST_DCT,   // D113_PRED
-//     DCT_ADST,   // D157_PRED
-//     DCT_ADST,   // D203_PRED
-//     ADST_DCT,   // D67_PRED
-//     ADST_ADST,  // SMOOTH_PRED
-//     ADST_DCT,   // SMOOTH_V_PRED
-//     DCT_ADST,   // SMOOTH_H_PRED
-//     ADST_ADST,  // PAETH_PRED
-//   };
-//   const PREDICTION_MODE mode = get_intra_mode(mbmi, plane_type);
-//   assert(mode < INTRA_MODES);
-//   return _intra_mode_to_tx_type[mode];
-// }
+ static TX_TYPE intra_mode_to_tx_type(const MB_MODE_INFO *mbmi,
+                                      PLANE_TYPE plane_type) {
+   static const TX_TYPE _intra_mode_to_tx_type[INTRA_MODES] = {
+     DCT_DCT,    // DC_PRED
+     ADST_DCT,   // V_PRED
+     DCT_ADST,   // H_PRED
+     DCT_DCT,    // D45_PRED
+     ADST_ADST,  // D135_PRED
+     ADST_DCT,   // D113_PRED
+     DCT_ADST,   // D157_PRED
+     DCT_ADST,   // D203_PRED
+     ADST_DCT,   // D67_PRED
+     ADST_ADST,  // SMOOTH_PRED
+     ADST_DCT,   // SMOOTH_V_PRED
+     DCT_ADST,   // SMOOTH_H_PRED
+     ADST_ADST,  // PAETH_PRED
+   };
+   const PREDICTION_MODE mode = get_intra_mode(mbmi, plane_type);
+   assert(mode < INTRA_MODES);
+   return _intra_mode_to_tx_type[mode];
+ }
 
 // static INLINE int is_rect_tx(TX_SIZE tx_size) { return tx_size >= TX_SIZES; }
 
@@ -2475,18 +2475,18 @@ static const int av2_ext_tx_used[EXT_TX_SET_TYPES][TX_TYPES] = {
 //   0x0C0E,  // PAETH_PRED:    0000 1100 0000 1110
 // };
 
-// static const uint16_t av2_ext_tx_used_flag[EXT_TX_SET_TYPES] = {
-//   0x0001,  // 0000 0000 0000 0001
-//   0x0201,  // 0000 0010 0000 0001
-//   0x0C37,  // 0000 1100 0011 0111
-//   0xFE37,  // 1111 1110 0011 0111
-//   0x020F,  // 0000 0010 0000 1111
-//   0x0E0F,  // 0000 1110 0000 1111
-//   0x0FFF,  // 0000 1111 1111 1111
-//   0xFFFF,  // 1111 1111 1111 1111
-//   0xFFFF,  // 1111 1111 1111 1111
-//   0x0E01,  // 0000 1110 0000 0001
-// };
+ static const uint16_t av2_ext_tx_used_flag[EXT_TX_SET_TYPES] = {
+   0x0001,  // 0000 0000 0000 0001
+   0x0201,  // 0000 0010 0000 0001
+   0x0C37,  // 0000 1100 0011 0111
+   0xFE37,  // 1111 1110 0011 0111
+   0x020F,  // 0000 0010 0000 1111
+   0x0E0F,  // 0000 1110 0000 1111
+   0x0FFF,  // 0000 1111 1111 1111
+   0xFFFF,  // 1111 1111 1111 1111
+   0xFFFF,  // 1111 1111 1111 1111
+   0x0E01,  // 0000 1110 0000 0001
+ };
 
 // static const uint16_t av2_md_trfm_used_flag[EXT_TX_SIZES][INTRA_MODES] = {
 //   {
@@ -2650,56 +2650,56 @@ static INLINE TxSetType av2_get_ext_tx_set_type(TX_SIZE tx_size, int is_inter,
 //          !lossless;
 // }
 
-// static INLINE int max_block_wide(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
-//                                  int plane) {
-//   assert(bsize < BLOCK_SIZES_ALL);
-//   int max_blocks_wide = block_size_wide[bsize];
+ static INLINE int max_block_wide(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                                  int plane) {
+   assert(bsize < BLOCK_SIZES_ALL);
+   int max_blocks_wide = block_size_wide[bsize];
 
-//   if (xd->mb_to_right_edge < 0) {
-//     const struct macroblockd_plane *const pd = &xd->plane[plane];
-//     max_blocks_wide += xd->mb_to_right_edge >> (3 + pd->subsampling_x);
-//   }
+   if (xd->mb_to_right_edge < 0) {
+     const struct macroblockd_plane *const pd = &xd->plane[plane];
+     max_blocks_wide += xd->mb_to_right_edge >> (3 + pd->subsampling_x);
+   }
 
-//   // Scale the width in the transform block unit.
-//   return max_blocks_wide >> MI_SIZE_LOG2;
-// }
+   // Scale the width in the transform block unit.
+   return max_blocks_wide >> MI_SIZE_LOG2;
+ }
 
-// static INLINE int max_block_high(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
-//                                  int plane) {
-//   int max_blocks_high = block_size_high[bsize];
+ static INLINE int max_block_high(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                                  int plane) {
+   int max_blocks_high = block_size_high[bsize];
 
-//   if (xd->mb_to_bottom_edge < 0) {
-//     const struct macroblockd_plane *const pd = &xd->plane[plane];
-//     max_blocks_high += xd->mb_to_bottom_edge >> (3 + pd->subsampling_y);
-//   }
+   if (xd->mb_to_bottom_edge < 0) {
+     const struct macroblockd_plane *const pd = &xd->plane[plane];
+     max_blocks_high += xd->mb_to_bottom_edge >> (3 + pd->subsampling_y);
+   }
 
-//   // Scale the height in the transform block unit.
-//   return max_blocks_high >> MI_SIZE_LOG2;
-// }
+   // Scale the height in the transform block unit.
+   return max_blocks_high >> MI_SIZE_LOG2;
+ }
 
-// static INLINE int get_plane_tx_unit_height(const MACROBLOCKD *xd,
-//                                            BLOCK_SIZE plane_bsize, int plane,
-//                                            int row, int ss_y) {
-//   const MB_MODE_INFO *mbmi = xd->mi[0];
-//   const bool lossless = xd->lossless[mbmi->segment_id];
-//   const int max_plane_blocks_high = max_block_high(xd, plane_bsize, plane);
-//   const int mu_plane_blocks_high =
-//       AVMMIN(mi_size_high[BLOCK_64X64] >> (lossless ? ss_y : 0),
-//              max_plane_blocks_high);
-//   return AVMMIN(mu_plane_blocks_high + (row >> ss_y), max_plane_blocks_high);
-// }
+ static INLINE int get_plane_tx_unit_height(const MACROBLOCKD *xd,
+                                            BLOCK_SIZE plane_bsize, int plane,
+                                            int row, int ss_y) {
+   const MB_MODE_INFO *mbmi = xd->mi[0];
+   const bool lossless = xd->lossless[mbmi->segment_id];
+   const int max_plane_blocks_high = max_block_high(xd, plane_bsize, plane);
+   const int mu_plane_blocks_high =
+       AVMMIN(mi_size_high[BLOCK_64X64] >> (lossless ? ss_y : 0),
+              max_plane_blocks_high);
+   return AVMMIN(mu_plane_blocks_high + (row >> ss_y), max_plane_blocks_high);
+ }
 
-// static INLINE int get_plane_tx_unit_width(const MACROBLOCKD *xd,
-//                                           BLOCK_SIZE plane_bsize, int plane,
-//                                           int col, int ss_x) {
-//   const MB_MODE_INFO *mbmi = xd->mi[0];
-//   const bool lossless = xd->lossless[mbmi->segment_id];
-//   const int max_plane_blocks_wide = max_block_wide(xd, plane_bsize, plane);
-//   const int mu_plane_blocks_wide =
-//       AVMMIN(mi_size_wide[BLOCK_64X64] >> (lossless ? ss_x : 0),
-//              max_plane_blocks_wide);
-//   return AVMMIN(mu_plane_blocks_wide + (col >> ss_x), max_plane_blocks_wide);
-// }
+ static INLINE int get_plane_tx_unit_width(const MACROBLOCKD *xd,
+                                           BLOCK_SIZE plane_bsize, int plane,
+                                           int col, int ss_x) {
+   const MB_MODE_INFO *mbmi = xd->mi[0];
+   const bool lossless = xd->lossless[mbmi->segment_id];
+   const int max_plane_blocks_wide = max_block_wide(xd, plane_bsize, plane);
+   const int mu_plane_blocks_wide =
+       AVMMIN(mi_size_wide[BLOCK_64X64] >> (lossless ? ss_x : 0),
+              max_plane_blocks_wide);
+   return AVMMIN(mu_plane_blocks_wide + (col >> ss_x), max_plane_blocks_wide);
+ }
 
  /*!\brief Returns the index of luma/chroma based on the current partition tree
   * type.
@@ -2884,24 +2884,24 @@ static INLINE BLOCK_SIZE get_mb_plane_block_size(const MACROBLOCKD *xd,
 #define SECONDARY_TX_SET_MASK ((1 << SECONDARY_TX_SET_BITS) - 1)
 #define SECONDARY_TX_MASK ((1 << SECONDARY_TX_BITS) - 1)
 
-// /*
-//  * If secondary transform is enabled (IST) :
-//  * Bits 6~9 of tx_type stores secondary tx_set
-//  * Bits 4~5 of tx_type stores secondary tx_type
-//  * Bits 0~3 of tx_type stores primary tx_type
-//  *
-//  * This function masks secondary transform type used by the transform block
-//  *
-//  */
-// static INLINE void disable_secondary_tx_type(TX_TYPE *tx_type) {
-//   *tx_type &= 0x000f;
-// }
-// /*
-//  * This function masks primary transform type used by the transform block
-//  */
-// static INLINE void disable_primary_tx_type(TX_TYPE *tx_type) {
-//   *tx_type &= 0xfff0;
-// }
+ /*
+  * If secondary transform is enabled (IST) :
+  * Bits 6~9 of tx_type stores secondary tx_set
+  * Bits 4~5 of tx_type stores secondary tx_type
+  * Bits 0~3 of tx_type stores primary tx_type
+  *
+  * This function masks secondary transform type used by the transform block
+  *
+  */
+ static INLINE void disable_secondary_tx_type(TX_TYPE *tx_type) {
+   *tx_type &= 0x000f;
+ }
+ /*
+  * This function masks primary transform type used by the transform block
+  */
+ static INLINE void disable_primary_tx_type(TX_TYPE *tx_type) {
+   *tx_type &= 0xfff0;
+ }
 /*
  * This function returns primary transform type used by the transform block
  */
@@ -3068,140 +3068,140 @@ static INLINE int block_signals_sec_tx_type(const MACROBLOCKD *xd,
   return code_stx;
 }
 
-// static INLINE void adjust_ext_tx_used_flag(TX_SIZE tx_size,
-//                                            const TxSetType tx_set_type,
-//                                            uint16_t *ext_tx_used_flag) {
-//   const int txw = tx_size_wide[tx_size];
-//   const int txh = tx_size_high[tx_size];
+ static INLINE void adjust_ext_tx_used_flag(TX_SIZE tx_size,
+                                            const TxSetType tx_set_type,
+                                            uint16_t *ext_tx_used_flag) {
+   const int txw = tx_size_wide[tx_size];
+   const int txh = tx_size_high[tx_size];
 
-//   const int is_rect_horz = txw > txh;
+   const int is_rect_horz = txw > txh;
 
-//   if (tx_set_type == EXT_TX_SET_LONG_SIDE_64) {
-//     if (is_rect_horz) {
-//       (*ext_tx_used_flag) &=
-//           ~((1 << DCT_ADST) | (1 << DCT_FLIPADST) | (1 << V_DCT));
-//     } else {
-//       (*ext_tx_used_flag) &=
-//           ~((1 << ADST_DCT) | (1 << FLIPADST_DCT) | (1 << H_DCT));
-//     }
-//   } else {
-//     assert(tx_set_type == EXT_TX_SET_LONG_SIDE_32);
+   if (tx_set_type == EXT_TX_SET_LONG_SIDE_64) {
+     if (is_rect_horz) {
+       (*ext_tx_used_flag) &=
+           ~((1 << DCT_ADST) | (1 << DCT_FLIPADST) | (1 << V_DCT));
+     } else {
+       (*ext_tx_used_flag) &=
+           ~((1 << ADST_DCT) | (1 << FLIPADST_DCT) | (1 << H_DCT));
+     }
+   } else {
+     assert(tx_set_type == EXT_TX_SET_LONG_SIDE_32);
 
-//     if (is_rect_horz) {
-//       (*ext_tx_used_flag) &= ~((1 << DCT_ADST) | (1 << DCT_FLIPADST) |
-//                                (1 << H_ADST) | (1 << H_FLIPADST));
-//     } else {
-//       (*ext_tx_used_flag) &= ~((1 << ADST_DCT) | (1 << FLIPADST_DCT) |
-//                                (1 << V_ADST) | (1 << V_FLIPADST));
-//     }
-//   }
-// }
-// /*
-//  * This function returns the tx_type used by the transform block
-//  *
-//  * If secondary transform is enabled (IST) :
-//  * Bits 6~9 of tx_type stores secondary tx_set
-//  * Bits 4~5 of tx_type stores secondary tx_type
-//  * Bits 0~3 of tx_type stores primary tx_type
-//  */
-// static INLINE TX_TYPE av2_get_tx_type(const MACROBLOCKD *xd,
-//                                       PLANE_TYPE plane_type, int blk_row,
-//                                       int blk_col, TX_SIZE tx_size,
-//                                       int reduced_tx_set) {
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   const bool is_fsc = xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
-//                       !is_inter_block(mbmi, xd->tree_type) &&
-//                       plane_type == PLANE_TYPE_Y;
-//   if (is_fsc) {
-//     return IDTX;
-//   }
-//   const int is_inter = is_inter_block(mbmi, xd->tree_type);
-//   if (xd->lossless[mbmi->segment_id]) {
-//     TX_TYPE lossless_inter_tx_type = TX_TYPES;
-//     const bool fsc_flag = xd->mi[0]->fsc_mode[PLANE_TYPE_Y];
-//     if (!is_inter && plane_type == PLANE_TYPE_Y) {
-//       return DCT_DCT;
-//     } else if (!is_inter && plane_type == PLANE_TYPE_UV) {
-//       if (fsc_flag)
-//         return IDTX;
-//       else
-//         return DCT_DCT;
-//     } else if (is_inter && plane_type == PLANE_TYPE_Y) {
-//       if (tx_size != TX_4X4) {
-//         return IDTX;
-//       } else {
-//         lossless_inter_tx_type =
-//             xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
-//       }
-//     } else if (is_inter && plane_type == PLANE_TYPE_UV) {
-//       if (mbmi->tx_size != TX_4X4) {
-//         return IDTX;
-//       } else {
-//         blk_row <<= xd->plane[plane_type].subsampling_y;
-//         blk_col <<= xd->plane[plane_type].subsampling_x;
-//         lossless_inter_tx_type = xd->tx_type_map[0];
-//         assert(xd->is_chroma_ref);
-//         if (mbmi->region_type != INTRA_REGION &&
-//             xd->mi_row == mbmi->chroma_ref_info.mi_row_chroma_base &&
-//             xd->mi_col == mbmi->chroma_ref_info.mi_col_chroma_base)
-//           lossless_inter_tx_type =
-//               xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
-//       }
-//     }
-//     // Secondary transforms are disabled for chroma
-//     lossless_inter_tx_type = get_primary_tx_type(lossless_inter_tx_type);
-//     assert(lossless_inter_tx_type == DCT_DCT || lossless_inter_tx_type == IDTX);
-//     return lossless_inter_tx_type;
-//   }
+     if (is_rect_horz) {
+       (*ext_tx_used_flag) &= ~((1 << DCT_ADST) | (1 << DCT_FLIPADST) |
+                                (1 << H_ADST) | (1 << H_FLIPADST));
+     } else {
+       (*ext_tx_used_flag) &= ~((1 << ADST_DCT) | (1 << FLIPADST_DCT) |
+                                (1 << V_ADST) | (1 << V_FLIPADST));
+     }
+   }
+ }
+ /*
+  * This function returns the tx_type used by the transform block
+  *
+  * If secondary transform is enabled (IST) :
+  * Bits 6~9 of tx_type stores secondary tx_set
+  * Bits 4~5 of tx_type stores secondary tx_type
+  * Bits 0~3 of tx_type stores primary tx_type
+  */
+ static INLINE TX_TYPE av2_get_tx_type(const MACROBLOCKD *xd,
+                                       PLANE_TYPE plane_type, int blk_row,
+                                       int blk_col, TX_SIZE tx_size,
+                                       int reduced_tx_set) {
+   const MB_MODE_INFO *const mbmi = xd->mi[0];
+   const bool is_fsc = xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                       !is_inter_block(mbmi, xd->tree_type) &&
+                       plane_type == PLANE_TYPE_Y;
+   if (is_fsc) {
+     return IDTX;
+   }
+   const int is_inter = is_inter_block(mbmi, xd->tree_type);
+   if (xd->lossless[mbmi->segment_id]) {
+     TX_TYPE lossless_inter_tx_type = TX_TYPES;
+     const bool fsc_flag = xd->mi[0]->fsc_mode[PLANE_TYPE_Y];
+     if (!is_inter && plane_type == PLANE_TYPE_Y) {
+       return DCT_DCT;
+     } else if (!is_inter && plane_type == PLANE_TYPE_UV) {
+       if (fsc_flag)
+         return IDTX;
+       else
+         return DCT_DCT;
+     } else if (is_inter && plane_type == PLANE_TYPE_Y) {
+       if (tx_size != TX_4X4) {
+         return IDTX;
+       } else {
+         lossless_inter_tx_type =
+             xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
+       }
+     } else if (is_inter && plane_type == PLANE_TYPE_UV) {
+       if (mbmi->tx_size != TX_4X4) {
+         return IDTX;
+       } else {
+         blk_row <<= xd->plane[plane_type].subsampling_y;
+         blk_col <<= xd->plane[plane_type].subsampling_x;
+         lossless_inter_tx_type = xd->tx_type_map[0];
+         assert(xd->is_chroma_ref);
+         if (mbmi->region_type != INTRA_REGION &&
+             xd->mi_row == mbmi->chroma_ref_info.mi_row_chroma_base &&
+             xd->mi_col == mbmi->chroma_ref_info.mi_col_chroma_base)
+           lossless_inter_tx_type =
+               xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
+       }
+     }
+     // Secondary transforms are disabled for chroma
+     lossless_inter_tx_type = get_primary_tx_type(lossless_inter_tx_type);
+     assert(lossless_inter_tx_type == DCT_DCT || lossless_inter_tx_type == IDTX);
+     return lossless_inter_tx_type;
+   }
 
-//   TX_TYPE tx_type;
-//   if (plane_type == PLANE_TYPE_Y) {
-//     tx_type = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
-//   } else {
-//     if (reduced_tx_set) {
-//       tx_type = DCT_DCT;
-//     } else {
-//       if (is_inter_block(mbmi, xd->tree_type)) {
-//         // scale back to y plane's coordinate
-//         const struct macroblockd_plane *const pd = &xd->plane[plane_type];
-//         blk_row <<= pd->subsampling_y;
-//         blk_col <<= pd->subsampling_x;
-//         tx_type = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
-//         // Secondary transforms are disabled for chroma
-//         disable_secondary_tx_type(&tx_type);
-//       } else {
-//         // In intra mode, uv planes don't share the same prediction mode as y
-//         // plane, so the tx_type should not be shared
-//         tx_type = intra_mode_to_tx_type(mbmi, PLANE_TYPE_UV);
-//       }
-//       const TxSetType tx_set_type = av2_get_ext_tx_set_type(
-//           tx_size, is_inter_block(mbmi, xd->tree_type), reduced_tx_set);
-//       if (!av2_ext_tx_used[tx_set_type][get_primary_tx_type(tx_type)])
-//         tx_type = DCT_DCT;
-//       if (tx_set_type == EXT_TX_SET_LONG_SIDE_64 ||
-//           tx_set_type == EXT_TX_SET_LONG_SIDE_32) {
-//         uint16_t ext_tx_used_flag = av2_ext_tx_used_flag[tx_set_type];
-//         adjust_ext_tx_used_flag(tx_size, tx_set_type, &ext_tx_used_flag);
+   TX_TYPE tx_type;
+   if (plane_type == PLANE_TYPE_Y) {
+       tx_type = DCT_DCT;// xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
+   } else {
+     if (reduced_tx_set) {
+       tx_type = DCT_DCT;
+     } else {
+       if (is_inter_block(mbmi, xd->tree_type)) {
+         // scale back to y plane's coordinate
+         const struct macroblockd_plane *const pd = &xd->plane[plane_type];
+         blk_row <<= pd->subsampling_y;
+         blk_col <<= pd->subsampling_x;
+         tx_type = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
+         // Secondary transforms are disabled for chroma
+         disable_secondary_tx_type(&tx_type);
+       } else {
+         // In intra mode, uv planes don't share the same prediction mode as y
+         // plane, so the tx_type should not be shared
+         tx_type = intra_mode_to_tx_type(mbmi, PLANE_TYPE_UV);
+       }
+       const TxSetType tx_set_type = av2_get_ext_tx_set_type(
+           tx_size, is_inter_block(mbmi, xd->tree_type), reduced_tx_set);
+       if (!av2_ext_tx_used[tx_set_type][get_primary_tx_type(tx_type)])
+         tx_type = DCT_DCT;
+       if (tx_set_type == EXT_TX_SET_LONG_SIDE_64 ||
+           tx_set_type == EXT_TX_SET_LONG_SIDE_32) {
+         uint16_t ext_tx_used_flag = av2_ext_tx_used_flag[tx_set_type];
+         adjust_ext_tx_used_flag(tx_size, tx_set_type, &ext_tx_used_flag);
 
-//         if (!(ext_tx_used_flag & (1 << get_primary_tx_type(tx_type)))) {
-//           tx_type = DCT_DCT;
-//         }
-//       }
-//     }
-//   }
-//   assert(av2_ext_tx_used[av2_get_ext_tx_set_type(
-//       tx_size, is_inter_block(mbmi, xd->tree_type), reduced_tx_set)]
-//                         [get_primary_tx_type(tx_type)]);
-//   if (txsize_sqr_up_map[tx_size] > TX_32X32 &&
-//       txsize_sqr_map[tx_size] >= TX_32X32) {
-//     // secondary transforms are enabled for txsize_sqr_up_map[tx_size] >
-//     // TX_32X32 while tx_type is by default DCT_DCT.
-//     disable_primary_tx_type(&tx_type);
-//   }
-//   assert(tx_type <
-//          (1 << (PRIMARY_TX_BITS + SECONDARY_TX_BITS + SECONDARY_TX_SET_BITS)));
-//   return tx_type;
-// }
+         if (!(ext_tx_used_flag & (1 << get_primary_tx_type(tx_type)))) {
+           tx_type = DCT_DCT;
+         }
+       }
+     }
+   }
+   assert(av2_ext_tx_used[av2_get_ext_tx_set_type(
+       tx_size, is_inter_block(mbmi, xd->tree_type), reduced_tx_set)]
+                         [get_primary_tx_type(tx_type)]);
+   if (txsize_sqr_up_map[tx_size] > TX_32X32 &&
+       txsize_sqr_map[tx_size] >= TX_32X32) {
+     // secondary transforms are enabled for txsize_sqr_up_map[tx_size] >
+     // TX_32X32 while tx_type is by default DCT_DCT.
+     disable_primary_tx_type(&tx_type);
+   }
+   assert(tx_type <
+          (1 << (PRIMARY_TX_BITS + SECONDARY_TX_BITS + SECONDARY_TX_SET_BITS)));
+   return tx_type;
+ }
 
 void av2_setup_block_planes(MACROBLOCKD *xd, int ss_x, int ss_y,
                             const int num_planes);

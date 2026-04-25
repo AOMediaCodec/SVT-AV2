@@ -28,13 +28,13 @@ static INLINE int get_nz_map_ctx(const uint8_t* const levels, const int coeff_id
         }
         return 3;
     }
-    const int stats = get_nz_mag(levels + get_padded_idx(coeff_idx, bwl), bwl, tx_class);
-    return get_nz_map_ctx_from_stats(stats, coeff_idx, bwl, tx_size, tx_class);
+    const int stats = SV1_get_nz_mag(levels + SV1_get_padded_idx(coeff_idx, bwl), bwl, tx_class);
+    return SV1_get_nz_map_ctx_from_stats(stats, coeff_idx, bwl, tx_size, tx_class);
 }
 
 void svt_av2_get_nz_map_contexts_c(const uint8_t* const levels, const int16_t* const scan, const uint16_t eob,
                                    const TxSize tx_size, const TxClass tx_class, int8_t* const coeff_contexts) {
-    const int bwl    = get_txb_bwl(tx_size);
+    const int bwl    = SV1_get_txb_bwl(tx_size);
     const int height = SV1_get_txb_high(tx_size);
     for (int i = 0; i < eob; ++i) {
         const int pos       = scan[i];

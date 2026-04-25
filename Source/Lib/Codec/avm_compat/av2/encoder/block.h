@@ -193,6 +193,78 @@ typedef struct {
     LV_MAP_EOB_COST eob_costs[7][2];
 } CoeffCosts;
 
+/*! \brief Stores the transforms coefficients for the whole superblock.
+ */
+typedef struct {
+    //! The transformed coefficients.
+    tran_low_t tcoeff[MAX_MB_PLANE][MAX_SB_SQUARE];
+    //! Where the transformed coefficients end.
+    uint16_t eobs[MAX_MB_PLANE][MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
+    //! Where the transformed coefficients begin.
+    uint16_t bobs[MAX_MB_PLANE][MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
+    /*! \brief Transform block entropy contexts.
+     *
+     * Each element is used as a bit field.
+     * - Bits 0~3: txb_skip_ctx
+     * - Bits 4~5: dc_sign_ctx.
+     */
+    uint8_t entropy_ctx[MAX_MB_PLANE]
+        [MAX_SB_SQUARE / (TX_SIZE_W_MIN * TX_SIZE_H_MIN)];
+} CB_COEFF_BUFFER;
+
+/*! \brief Extended mode info derived from mbmi.
+ */
+//typedef struct {
+//    // TODO(angiebird): Reduce the buffer size according to sb_type
+//    //! The reference mv list for the current block.
+//    CANDIDATE_MV ref_mv_stack[MODE_CTX_REF_FRAMES][USABLE_REF_MV_STACK_SIZE];
+//    //! The weights used to compute the ref mvs.
+//    uint16_t weight[MODE_CTX_REF_FRAMES][USABLE_REF_MV_STACK_SIZE];
+//    //! Number of ref mvs in the drl.
+//    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
+//    //! Global mvs
+//    int_mv global_mvs[INTER_REFS_PER_FRAME];
+//    //! skip_mvp_candidate_list is the MVP list for skip mode.
+//    SKIP_MODE_MVP_LIST skip_mvp_candidate_list;
+//
+//    //! Context used to encode the current mode.
+//    int16_t mode_context[MODE_CTX_REF_FRAMES];
+//
+//    /*!
+//     * warp_param_stack is the warp candidate list.
+//     */
+//    WARP_CANDIDATE warp_param_stack[INTER_REFS_PER_FRAME]
+//        [MAX_WARP_REF_CANDIDATES];
+//
+//} MB_MODE_INFO_EXT;
+
+/*! \brief Stores best extended mode information at frame level.
+ *
+ * The frame level in here is used in bitstream preparation stage. The
+ * information in \ref MB_MODE_INFO_EXT are copied to this struct to save
+ * memory.
+ */
+typedef struct {
+    //! \copydoc MB_MODE_INFO_EXT::ref_mv_stack
+    //CANDIDATE_MV ref_mv_stack[2][USABLE_REF_MV_STACK_SIZE];
+    //! \copydoc MB_MODE_INFO_EXT::weight
+    //uint16_t weight[2][USABLE_REF_MV_STACK_SIZE];
+    //! \copydoc MB_MODE_INFO_EXT::ref_mv_count
+    //uint8_t ref_mv_count[2];
+    //! skip_mvp_candidate_list is the MVP list for skip mode.
+    //SKIP_MODE_MVP_LIST skip_mvp_candidate_list;
+    // TODO(Ravi/Remya): Reduce the buffer size of global_mvs
+    //! \copydoc MB_MODE_INFO_EXT::global_mvs
+    //int_mv global_mvs[INTER_REFS_PER_FRAME];
+    //! \copydoc MB_MODE_INFO_EXT::mode_context
+    //int16_t mode_context;
+    //! Offset of current coding block's coeff buffer relative to the sb.
+    int cb_offset[MAX_MB_PLANE];
+
+    //! warp_param_stack is the warp candidate list.
+    //WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES];
+
+} MB_MODE_INFO_EXT_FRAME;
 
 /*! \brief Encoder's parameters related to the current coding block.
  *
@@ -233,7 +305,7 @@ typedef struct macroblock {
    * Contains the finalized info in mbmi_ext that gets used at the frame level
    * for bitstream packing.
    */
- // MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame;
+  MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame;
 
   //! Entropy context for the current row.
   //FRAME_CONTEXT *row_ctx;
@@ -246,7 +318,7 @@ typedef struct macroblock {
    * superblock level, we need to combine it with cb_offset to get the proper
    * position for the current coding block.
    */
-  //CB_COEFF_BUFFER *cb_coef_buff;
+  CB_COEFF_BUFFER *cb_coef_buff;
   //! Offset of current coding block's coeff buffer relative to the sb.
   //int cb_offset[MAX_MB_PLANE];
 

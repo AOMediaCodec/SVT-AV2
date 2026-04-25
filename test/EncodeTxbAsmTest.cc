@@ -43,12 +43,12 @@ extern "C" void reset_test_env();
 
 namespace {
 
-static INLINE uint8_t *set_levels(uint8_t *const levels_buf,
+static INLINE uint8_t * SV1_set_levels(uint8_t *const levels_buf,
                                   const int32_t width) {
     return levels_buf + TX_PAD_TOP * (width + TX_PAD_HOR);
 }
 
-static INLINE int get_padded_idx(const int idx, const int bwl) {
+static INLINE int SV1_get_padded_idx(const int idx, const int bwl) {
     return idx + ((idx >> bwl) << TX_PAD_HOR_LOG2);
 }
 
@@ -80,14 +80,14 @@ class EncodeTxbTest : public ::testing::TestWithParam<GetNzMapContextParam> {
         const int num_tests = 10;
         const TxClass tx_class = tx_type_to_class[tx_type];
 
-        const int bwl = get_txb_bwl((TxSize)tx_size);
-        const int width = get_txb_wide((TxSize)tx_size);
-        const int height = get_txb_high((TxSize)tx_size);
+        const int bwl = SV1_get_txb_bwl((TxSize)tx_size);
+        const int width = SV1_get_txb_wide((TxSize)tx_size);
+        const int height = SV1_get_txb_high((TxSize)tx_size);
         const int real_width = tx_size_wide[tx_size];
         const int real_height = tx_size_high[tx_size];
         const int16_t *const scan = get_scan_order(tx_size, tx_type)->scan;
 
-        levels_ = set_levels(levels_buf_, width);
+        levels_ = SV1_set_levels(levels_buf_, width);
         for (int i = 0; i < num_tests; ++i) {
             for (int eob = 1; eob <= width * height; ++eob) {
                 init_levels(scan, bwl, eob);
@@ -121,7 +121,7 @@ class EncodeTxbTest : public ::testing::TestWithParam<GetNzMapContextParam> {
     void init_levels(const int16_t *const scan, const int bwl, const int eob) {
         memset(levels_buf_, 0, sizeof(levels_buf_));
         for (int c = 0; c < eob; ++c) {
-            levels_[get_padded_idx(scan[c], bwl)] =
+            levels_[SV1_get_padded_idx(scan[c], bwl)] =
                 static_cast<uint8_t>(level_rnd_.random());
         }
     }
@@ -223,8 +223,8 @@ class EncodeTxbInitLevelTest
 
     void run_test(const TxbInitLevelsFunc test_func, const int tx_size,
                   const bool is_speed) {
-        const int width = get_txb_wide((TxSize)tx_size);
-        const int height = get_txb_high((TxSize)tx_size);
+        const int width = SV1_get_txb_wide((TxSize)tx_size);
+        const int height = SV1_get_txb_high((TxSize)tx_size);
         const uint64_t num_loop =
             is_speed ? (50000000000 / (width * height)) : 1;
         double time_c, time_o;
@@ -279,16 +279,16 @@ class EncodeTxbInitLevelTest
 
   private:
     void prepare_data(int tx_size) {
-        const int width = get_txb_wide((TxSize)tx_size);
-        const int height = get_txb_high((TxSize)tx_size);
+        const int width = SV1_get_txb_wide((TxSize)tx_size);
+        const int height = SV1_get_txb_high((TxSize)tx_size);
 
         // make output different by default
         memset(levels_buf_test_, 111, sizeof(levels_buf_test_));
         memset(levels_buf_ref_, 128, sizeof(levels_buf_test_));
 
         // fill the input buffer with random
-        levels_test_ = set_levels(levels_buf_test_, width);
-        levels_ref_ = set_levels(levels_buf_ref_, width);
+        levels_test_ = SV1_set_levels(levels_buf_test_, width);
+        levels_ref_ = SV1_set_levels(levels_buf_ref_, width);
 
         for (int i = 0; i < width * height; i++) {
             input_coeff_[i] = rnd_->random();
