@@ -949,9 +949,9 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int16_t*         scan       = scan_order->scan;
     const int              shift      = av1_get_tx_scale_tab[tx_size];
     const PlaneType        plane_type = plane;
-    const TxSize           txs_ctx    = get_txsize_entropy_ctx(tx_size);
+    const TxSize           txs_ctx    = SV1_get_txsize_entropy_ctx(tx_size);
     const TxClass          tx_class   = tx_type_to_class[tx_type];
-    const int              bwl        = get_txb_bwl(tx_size);
+    const int              bwl        = SV1_get_txb_bwl(tx_size);
     const int              width      = SV1_get_txb_wide(tx_size);
     const int              height     = SV1_get_txb_high(tx_size);
     assert(width == (1 << bwl));
@@ -981,7 +981,7 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int64_t rdmult =
         (((((int64_t)lambda * plane_rd_mult[allintra || rtc][is_inter][plane_type]) * rweight) / 100) + 2) >> rshift;
     uint8_t        levels_buf[SV1_TX_PAD_2D];
-    uint8_t* const levels = set_levels(levels_buf, width);
+    uint8_t* const levels = SV1_set_levels(levels_buf, width);
 
     if (*eob > 1) {
         svt_av2_txb_init_levels(qcoeff_ptr, width, height, levels);
@@ -1020,7 +1020,7 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
         --si;
     } else {
         assert(abs_qc == 1);
-        const int coeff_ctx = get_lower_levels_ctx_eob(bwl, height, si);
+        const int coeff_ctx = SV1_get_lower_levels_ctx_eob(bwl, height, si);
         accu_rate += get_coeff_cost_eob(ci, abs_qc, sign, coeff_ctx, dc_sign_context, txb_costs, bwl, tx_class);
 
         const TranLow tqc   = coeff_ptr[ci];
@@ -1276,7 +1276,7 @@ uint8_t svt_av2_compute_cul_level_c(const int16_t* const scan, const int32_t* co
 
     cul_level = AOMMIN(COEFF_CONTEXT_MASK, cul_level);
     // DC value
-    set_dc_sign(&cul_level, quant_coeff[0]);
+    SV1_set_dc_sign(&cul_level, quant_coeff[0]);
     return (uint8_t)cul_level;
 }
 

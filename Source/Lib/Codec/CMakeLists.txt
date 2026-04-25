@@ -384,6 +384,9 @@ set(avm_compat_files
         avm_compat/av2/encoder/encodemb.h
         avm_compat/av2/encoder/encodemb.c
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
-        avm_compat/av2/encoder/hybrid_fwd_txfm.c)
+        avm_compat/av2/encoder/hybrid_fwd_txfm.c
+        avm_compat/av2/encoder/encodetxb.h
+        avm_compat/av2/encoder/encodetxb.c
+        )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

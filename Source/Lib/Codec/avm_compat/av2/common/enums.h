@@ -251,7 +251,7 @@ typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 #define AVM_PLANE_PACKED 0  /**< To be used for all packed formats */
 #define AVM_PLANE_Y 0       /**< Y (Luminance) plane */
 #define AVM_PLANE_U 1       /**< U (Chroma) plane */
-#define AVM_PLANE_V 2       /**< V (Chroma) plane *///#endif /* AVM_COMPAT_AV2_COMMON_ENUMS_H_ */
+#define AVM_PLANE_V 2       /**< V (Chroma) plane */
 //--From avm_image.h
 
 typedef int avm_bit_depth_t;

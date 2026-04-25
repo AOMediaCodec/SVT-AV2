@@ -54,9 +54,9 @@ static bool valid_scan(const int16_t *scan, const int16_t *iscan, int si,
  */
 TEST(AdaptiveScanTest, scan_tables_test) {
     for (int tx_size = SV1_TX_4X4; tx_size < SV1_TX_SIZES_ALL; ++tx_size) {
-        const int txb_height = get_txb_high((TxSize)tx_size);
-        const int txb_width = get_txb_wide((TxSize)tx_size);
-        const int bwl = get_txb_bwl((TxSize)tx_size);
+        const int txb_height = SV1_get_txb_high((TxSize)tx_size);
+        const int txb_width = SV1_get_txb_wide((TxSize)tx_size);
+        const int bwl = SV1_get_txb_bwl((TxSize)tx_size);
 
         for (int tx_type = DCT_DCT; tx_type < TX_TYPES; ++tx_type) {
             if (!is_txfm_allowed((TxType)tx_type, (TxSize)tx_size))
@@ -158,8 +158,8 @@ class CopyMiMapGridTest : public ::testing::TestWithParam<CopyMiMapGridParam> {
         MbModeInfo *mi_grid_ref[max_size * max_size];
         MbModeInfo *mi_grid_tst[max_size * max_size];
 
-        const int txb_height = get_txb_high((TxSize)tx_size_);
-        const int txb_width = get_txb_wide((TxSize)tx_size_);
+        const int txb_height = SV1_get_txb_high((TxSize)tx_size_);
+        const int txb_width = SV1_get_txb_wide((TxSize)tx_size_);
         uint32_t stride = txb_width + rnd.random() % 10;
 
         memset(mi_grid_ref, 0xcd, sizeof(mi_grid_ref));

@@ -52,7 +52,7 @@ static inline int32_t av1_get_tx_scale(const TxSize tx_size) {
 
 extern const int8_t* eb_av1_nz_map_ctx_offset[19];
 
-static INLINE int get_lower_levels_ctx_eob(int bwl, int height, int scan_idx) {
+static INLINE int SV1_get_lower_levels_ctx_eob(int bwl, int height, int scan_idx) {
     if (scan_idx == 0) {
         return 0;
     }
@@ -134,11 +134,11 @@ static const uint8_t clip_max3[256] = {
     3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
     3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
 
-static INLINE int get_padded_idx(const int idx, const int bwl) {
+static INLINE int SV1_get_padded_idx(const int idx, const int bwl) {
     return idx + ((idx >> bwl) << SV1_TX_PAD_HOR_LOG2);
 }
 
-static AOM_FORCE_INLINE int get_nz_mag(const uint8_t* const levels, const int bwl, const TxClass tx_class) {
+static AOM_FORCE_INLINE int SV1_get_nz_mag(const uint8_t* const levels, const int bwl, const TxClass tx_class) {
     int mag;
 
     // Note: AOMMIN(level, 3) is useless for decoder since level < 3.
@@ -162,7 +162,7 @@ static AOM_FORCE_INLINE int get_nz_mag(const uint8_t* const levels, const int bw
     return mag;
 }
 
-static AOM_FORCE_INLINE int get_nz_map_ctx_from_stats(const int stats,
+static AOM_FORCE_INLINE int SV1_get_nz_map_ctx_from_stats(const int stats,
                                                       const int coeff_idx, // raster order
                                                       const int bwl, const TxSize tx_size, const TxClass tx_class) {
     // tx_class == 0(TX_CLASS_2D)
@@ -201,10 +201,10 @@ static AOM_FORCE_INLINE int get_nz_map_ctx_from_stats(const int stats,
     return 0;
 }
 
-static AOM_FORCE_INLINE int get_lower_levels_ctx(const uint8_t* levels, int coeff_idx, int bwl, TxSize tx_size,
+static AOM_FORCE_INLINE int SV1_get_lower_levels_ctx(const uint8_t* levels, int coeff_idx, int bwl, TxSize tx_size,
                                                  TxClass tx_class) {
-    const int stats = get_nz_mag(levels + get_padded_idx(coeff_idx, bwl), bwl, tx_class);
-    return get_nz_map_ctx_from_stats(stats, coeff_idx, bwl, tx_size, tx_class);
+    const int stats = SV1_get_nz_mag(levels + SV1_get_padded_idx(coeff_idx, bwl), bwl, tx_class);
+    return SV1_get_nz_map_ctx_from_stats(stats, coeff_idx, bwl, tx_size, tx_class);
 }
 
 #ifdef __cplusplus

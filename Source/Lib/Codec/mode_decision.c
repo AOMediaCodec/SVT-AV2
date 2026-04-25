@@ -3158,7 +3158,7 @@ static const TxType g_intra_mode_to_tx_type[SV1_INTRA_MODES] = {
     ADST_ADST, // PAETH
 };
 
-static INLINE TxType intra_mode_to_tx_type(PredictionMode pred_mode, UvPredictionMode pred_mode_uv,
+static INLINE TxType SV1_intra_mode_to_tx_type(PredictionMode pred_mode, UvPredictionMode pred_mode_uv,
                                            PlaneType plane_type) {
     const PredictionMode mode = (plane_type == PLANE_TYPE_Y) ? pred_mode : SV1_get_uv_mode(pred_mode_uv);
     assert(mode < SV1_INTRA_MODES);
@@ -3176,7 +3176,7 @@ TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_siz
     // In intra mode, uv planes don't share the same prediction mode as y
     // plane, so the tx_type should not be shared. Pass SV1_DC_PRED as luma mode because the argument
     // will not be used.
-    TxType tx_type = intra_mode_to_tx_type(SV1_DC_PRED, pred_mode_uv, PLANE_TYPE_UV);
+    TxType tx_type = SV1_intra_mode_to_tx_type(SV1_DC_PRED, pred_mode_uv, PLANE_TYPE_UV);
     assert(tx_type < TX_TYPES);
     const SV1_TxSetType tx_set_type = get_ext_tx_set_type(tx_size, /*is_inter*/ 0, reduced_tx_set);
     return !av1_ext_tx_used[tx_set_type][tx_type] ? DCT_DCT : tx_type;

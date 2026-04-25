@@ -88,7 +88,7 @@ static INLINE int32_t get_ext_tx_set(TxSize tx_size, int32_t is_inter, int32_t u
     return ext_tx_set_index[is_inter][set_type];
 }
 
-static INLINE uint8_t* set_levels(uint8_t* const levels_buf, const int32_t width) {
+static INLINE uint8_t* SV1_set_levels(uint8_t* const levels_buf, const int32_t width) {
     return levels_buf + SV1_TX_PAD_TOP * (width + SV1_TX_PAD_HOR);
 }
 
@@ -107,7 +107,7 @@ static INLINE TxSize av1_get_adjusted_tx_size(TxSize tx_size) {
     }
 }
 
-static INLINE int get_txb_bwl(TxSize tx_size) {
+static INLINE int SV1_get_txb_bwl(TxSize tx_size) {
     tx_size = av1_get_adjusted_tx_size(tx_size);
     return SV1_tx_size_wide_log2[tx_size];
 }

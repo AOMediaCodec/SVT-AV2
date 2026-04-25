@@ -5140,70 +5140,70 @@ is_cfl_allowed_for_this_luma_partition(bool seq_enable_cfl_intra,
 //   for (i = 0; i < bw; ++i) above_ctx[i] = txw;
 // }
 
-// static INLINE TX_SIZE get_sqr_tx_size(int tx_dim) {
-//   switch (tx_dim) {
-//     case 256:
-//     case 128:
-//     case 64: return TX_64X64; break;
-//     case 32: return TX_32X32; break;
-//     case 16: return TX_16X16; break;
-//     case 8: return TX_8X8; break;
-//     case 4: return TX_4X4; break;
-//     default: return TX_INVALID;
-//   }
-// }
+ static INLINE TX_SIZE get_sqr_tx_size(int tx_dim) {
+   switch (tx_dim) {
+     case 256:
+     case 128:
+     case 64: return TX_64X64; break;
+     case 32: return TX_32X32; break;
+     case 16: return TX_16X16; break;
+     case 8: return TX_8X8; break;
+     case 4: return TX_4X4; break;
+     default: return TX_INVALID;
+   }
+ }
 
-// static INLINE TX_SIZE get_tx_size(int width, int height) {
-//   if (width == height) {
-//     return get_sqr_tx_size(width);
-//   }
-//   if (width < height) {
-//     if (width + width == height) {
-//       switch (width) {
-//         case 4: return (height == 8) ? TX_4X8 : TX_INVALID;
-//         case 8: return (height == 16) ? TX_8X16 : TX_INVALID;
-//         case 16: return (height == 32) ? TX_16X32 : TX_INVALID;
-//         case 32: return (height == 64) ? TX_32X64 : TX_INVALID;
-//       }
-//     } else if ((4 * width) < height) {
-//       switch (width) {
-//         case 4:
-//           return (height == 32)   ? TX_4X32
-//                  : (height == 64) ? TX_4X64
-//                                   : TX_INVALID;
-//         case 8: return (height == 64) ? TX_8X64 : TX_INVALID;
-//       }
-//     } else {
-//       switch (width) {
-//         case 4: return (height == 16) ? TX_4X16 : TX_INVALID;
-//         case 8: return (height == 32) ? TX_8X32 : TX_INVALID;
-//         case 16: return (height == 64) ? TX_16X64 : TX_INVALID;
-//       }
-//     }
-//   } else {
-//     if (height + height == width) {
-//       switch (height) {
-//         case 4: return (width == 8) ? TX_8X4 : TX_INVALID;
-//         case 8: return (width == 16) ? TX_16X8 : TX_INVALID;
-//         case 16: return (width == 32) ? TX_32X16 : TX_INVALID;
-//         case 32: return (width == 64) ? TX_64X32 : TX_INVALID;
-//       }
-//     } else if ((4 * height) < width) {
-//       switch (height) {
-//         case 4:
-//           return (width == 32) ? TX_32X4 : (width == 64) ? TX_64X4 : TX_INVALID;
-//         case 8: return (width == 64) ? TX_64X8 : TX_INVALID;
-//       }
-//     } else {
-//       switch (height) {
-//         case 4: return (width == 16) ? TX_16X4 : TX_INVALID;
-//         case 8: return (width == 32) ? TX_32X8 : TX_INVALID;
-//         case 16: return (width == 64) ? TX_64X16 : TX_INVALID;
-//       }
-//     }
-//   }
-//   return TX_INVALID;
-// }
+ static INLINE TX_SIZE get_tx_size(int width, int height) {
+   if (width == height) {
+     return get_sqr_tx_size(width);
+   }
+   if (width < height) {
+     if (width + width == height) {
+       switch (width) {
+         case 4: return (height == 8) ? TX_4X8 : TX_INVALID;
+         case 8: return (height == 16) ? TX_8X16 : TX_INVALID;
+         case 16: return (height == 32) ? TX_16X32 : TX_INVALID;
+         case 32: return (height == 64) ? TX_32X64 : TX_INVALID;
+       }
+     } else if ((4 * width) < height) {
+       switch (width) {
+         case 4:
+           return (height == 32)   ? TX_4X32
+                  : (height == 64) ? TX_4X64
+                                   : TX_INVALID;
+         case 8: return (height == 64) ? TX_8X64 : TX_INVALID;
+       }
+     } else {
+       switch (width) {
+         case 4: return (height == 16) ? TX_4X16 : TX_INVALID;
+         case 8: return (height == 32) ? TX_8X32 : TX_INVALID;
+         case 16: return (height == 64) ? TX_16X64 : TX_INVALID;
+       }
+     }
+   } else {
+     if (height + height == width) {
+       switch (height) {
+         case 4: return (width == 8) ? TX_8X4 : TX_INVALID;
+         case 8: return (width == 16) ? TX_16X8 : TX_INVALID;
+         case 16: return (width == 32) ? TX_32X16 : TX_INVALID;
+         case 32: return (width == 64) ? TX_64X32 : TX_INVALID;
+       }
+     } else if ((4 * height) < width) {
+       switch (height) {
+         case 4:
+           return (width == 32) ? TX_32X4 : (width == 64) ? TX_64X4 : TX_INVALID;
+         case 8: return (width == 64) ? TX_64X8 : TX_INVALID;
+       }
+     } else {
+       switch (height) {
+         case 4: return (width == 16) ? TX_16X4 : TX_INVALID;
+         case 8: return (width == 32) ? TX_32X8 : TX_INVALID;
+         case 16: return (width == 64) ? TX_64X16 : TX_INVALID;
+       }
+     }
+   }
+   return TX_INVALID;
+ }
 typedef struct {
   int rows[MAX_TX_PARTITIONS];
   int cols[MAX_TX_PARTITIONS];
@@ -5249,43 +5249,44 @@ static const TX_PARTITION_BIT_SHIFT partition_shift_bits[TX_PARTITION_TYPES] = {
 
 // Get txfm sub_txs information, # of txfm partitions with a given partition
 // type within max_tx_size.
-// static INLINE int get_tx_partition_sizes(
-//     TX_PARTITION_TYPE partition, TX_SIZE max_tx_size, TXB_POS_INFO *txb_pos,
-//     TX_SIZE sub_txs[MAX_TX_PARTITIONS],
-//     struct avm_internal_error_info *error_info) {
-//   const int txw = tx_size_wide[max_tx_size];
-//   const int txh = tx_size_high[max_tx_size];
-//   int sub_txw = 0, sub_txh = 0;
+ static INLINE int get_tx_partition_sizes(
+     TX_PARTITION_TYPE partition, TX_SIZE max_tx_size, TXB_POS_INFO *txb_pos,
+     TX_SIZE sub_txs[MAX_TX_PARTITIONS]/*,
+     struct avm_internal_error_info *error_info*/) {
+   const int txw = tx_size_wide[max_tx_size];
+   const int txh = tx_size_high[max_tx_size];
+   int sub_txw = 0, sub_txh = 0;
 
-//   int txw_step = txw / 8;  // 8 is tx_size_wide[BLOCK_4X4] * 2. txw_step is the
-//                            // step size in width in terms of blk_size.
-//   int txh_step = txh / 8;  // 8 is tx_size_high[BLOCK_4X4] * 2. txh_step is the
-//                            // step size in height in terms of blk_size.
-//   if (partition == TX_PARTITION_HORZ5) txh_step /= 2;
-//   if (partition == TX_PARTITION_VERT5) txw_step /= 2;
+   int txw_step = txw / 8;  // 8 is tx_size_wide[BLOCK_4X4] * 2. txw_step is the
+                            // step size in width in terms of blk_size.
+   int txh_step = txh / 8;  // 8 is tx_size_high[BLOCK_4X4] * 2. txh_step is the
+                            // step size in height in terms of blk_size.
+   if (partition == TX_PARTITION_HORZ5) txh_step /= 2;
+   if (partition == TX_PARTITION_VERT5) txw_step /= 2;
 
-//   if (partition == TX_PARTITION_HORZ4 || partition == TX_PARTITION_VERT4) {
-//     txw_step /= 2;
-//     txh_step /= 2;
-//   }
-//   const TX_PARTITION_BIT_SHIFT *const subtx_shift =
-//       &partition_shift_bits[partition];
-//   const int n_partitions = subtx_shift->n_partitions;
+   if (partition == TX_PARTITION_HORZ4 || partition == TX_PARTITION_VERT4) {
+     txw_step /= 2;
+     txh_step /= 2;
+   }
+   const TX_PARTITION_BIT_SHIFT *const subtx_shift =
+       &partition_shift_bits[partition];
+   const int n_partitions = subtx_shift->n_partitions;
 
-//   txb_pos->n_partitions = n_partitions;
-//   for (int i = 0; i < n_partitions; i++) {
-//     sub_txw = txw >> subtx_shift->cols[i];
-//     sub_txh = txh >> subtx_shift->rows[i];
-//     sub_txs[i] = get_tx_size(sub_txw, sub_txh);
+   txb_pos->n_partitions = n_partitions;
+   for (int i = 0; i < n_partitions; i++) {
+     sub_txw = txw >> subtx_shift->cols[i];
+     sub_txh = txh >> subtx_shift->rows[i];
+     sub_txs[i] = get_tx_size(sub_txw, sub_txh);
 
-//     txb_pos->row_offset[i] = subtx_shift->row_offsets[i] * txh_step;
-//     txb_pos->col_offset[i] = subtx_shift->col_offsets[i] * txw_step;
-//     if (sub_txs[i] == TX_INVALID) {
-//       avm_internal_error(error_info, AVM_CODEC_ERROR, "Invalid sub_txs.");
-//     }
-//   }
-//   return n_partitions;
-// }
+     txb_pos->row_offset[i] = subtx_shift->row_offsets[i] * txh_step;
+     txb_pos->col_offset[i] = subtx_shift->col_offsets[i] * txw_step;
+     if (sub_txs[i] == TX_INVALID) {
+       //avm_internal_error(error_info, AVM_CODEC_ERROR, "Invalid sub_txs.");
+         assert(0 && "Invalid sub_txs.");
+     }
+   }
+   return n_partitions;
+ }
 
 // A simplified version of "get_tx_partition_sizes" when all sub_txs sizes are
 // all the same. It can speed up the txfm partition derivation in loop filter
@@ -6071,13 +6072,13 @@ static INLINE int compute_log2(int value) {
 //   return AVMMIN(total_tiles_log2, MAX_NUM_TILES_FOR_CDFS_AVG_LOG2);
 // }
 
-// static INLINE int is_reduced_tx_set_used(const AV2_COMMON *const cm,
-//                                          const PLANE_TYPE plane_type) {
-//   const uint8_t reduced_tx_set_used =
-//       plane_type == PLANE_TYPE_Y ? cm->features.reduced_tx_set_used
-//                                  : cm->seq_params.enable_chroma_dctonly;
-//   return reduced_tx_set_used;
-// }
+ static INLINE int is_reduced_tx_set_used(const AV2_COMMON *const cm,
+                                          const PLANE_TYPE plane_type) {
+   const uint8_t reduced_tx_set_used =
+       plane_type == PLANE_TYPE_Y ? cm->features.reduced_tx_set_used
+                                  : cm->seq_params.enable_chroma_dctonly;
+   return reduced_tx_set_used;
+ }
 
 // This function is required because, for chroma plane in particular,
 // the actual 'mi' location maybe at an offset from the mi_row/mi_col.

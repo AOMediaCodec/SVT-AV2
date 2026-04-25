@@ -209,32 +209,55 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // Start temporary initializations
                     int          mi_row = sb_origin_y >> MI_SIZE_LOG2;
                     int          mi_col = sb_origin_x >> MI_SIZE_LOG2;
-                    MACROBLOCKD  xdc;
-                    MACROBLOCKD* xd      = &xdc;
+                    MACROBLOCK  xc = { 0 };
+                    MACROBLOCK*  x = &xc;
+                    //MACROBLOCKD  xdc;
+                    MACROBLOCKD* xd      = &x->e_mbd;
+                    CB_COEFF_BUFFER* cb_coef_buff = calloc(1, sizeof(CB_COEFF_BUFFER));
+                    x->cb_coef_buff = cb_coef_buff;
                     xd->tree_type        = SHARED_PART;
                     xd->tile_ctx         = pcs->ec_info[tile_idx]->ec->fc;
                     xd->above_right_mbmi = NULL;
                     xd->bottom_left_mbmi = NULL;
                     xd->is_chroma_ref    = 1;
-                    MB_MODE_INFO mbmi;
+                    xd->plane[0].subsampling_x = 0;
+                    xd->plane[0].subsampling_y = 0;
+                    xd->plane[1].subsampling_x = 1;
+                    xd->plane[1].subsampling_y = 1;
+                    xd->plane[2].subsampling_x = 1;
+                    xd->plane[2].subsampling_y = 1;
+                    xd->lossless[0] = 0;
+                    xd->eob_u_flag = 0;
+                    MB_MODE_INFO mbmi = { 0 };
                     mbmi.y_mode_idx               = 0;
                     mbmi.joint_y_mode_delta_angle = 0;
                     mbmi.uv_mode                  = 0;
                     mbmi.uv_mode_idx              = 0;
-                    mbmi.sb_type[PLANE_TYPE_Y] = mbmi.sb_type[PLANE_TYPE_UV] = BLOCK_64X64;
-                    MB_MODE_INFO* mbmi_ptr                                   = &mbmi;
-                    xd->mi                                                   = &mbmi_ptr;
-                    xd->mi[0]                                                = &mbmi;
-                    AV2_COMMON* av2cm                                        = pcs->ppcs->av2_cm;
-                    av2cm->current_frame.frame_type                          = KEY_FRAME;
-                    av2cm->bridge_frame_info.is_bridge_frame                 = 0;
-                    av2cm->bru.enabled                                       = 0;
-                    av2cm->mi_params.mi_rows                                 = pcs->ppcs->av1_cm->mi_rows;
-                    av2cm->mi_params.mi_cols                                 = pcs->ppcs->av1_cm->mi_cols;
-                    av2cm->seq_params.subsampling_x                          = 1;
-                    av2cm->seq_params.subsampling_y                          = 1;
-                    av2cm->seq_params.monochrome                             = 0;
-                    av2cm->sb_size                                           = BLOCK_64X64;
+                    mbmi.sb_type[PLANE_TYPE_Y] = BLOCK_64X64;
+                    mbmi.sb_type[PLANE_TYPE_UV] = BLOCK_64X64;
+                    mbmi.segment_id = 0;
+                    mbmi.tx_partition_type[0] = 0;
+                    mbmi.txb_idx = 0;
+                    mbmi.fsc_mode[0] = 0;
+                    mbmi.fsc_mode[1] = 0;
+                    mbmi.ref_frame[0] = INTRA_FRAME;
+                    mbmi.ref_frame[1] = NONE_FRAME;
+                    mbmi.chroma_ref_info.bsize_base = BLOCK_64X64;
+                    MB_MODE_INFO* mbmi_ptr = &mbmi;
+                    xd->mi = &mbmi_ptr;
+                    xd->mi[0] = &mbmi;
+                    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
+                    av2cm->current_frame.frame_type = KEY_FRAME;
+                    av2cm->bridge_frame_info.is_bridge_frame = 0;
+                    av2cm->bru.enabled = 0;
+                    av2cm->mi_params.mi_rows = pcs->ppcs->av1_cm->mi_rows;
+                    av2cm->mi_params.mi_cols = pcs->ppcs->av1_cm->mi_cols;
+                    av2cm->seq_params.subsampling_x = 1;
+                    av2cm->seq_params.subsampling_y = 1;
+                    av2cm->seq_params.monochrome = 0;
+                    av2cm->seq_params.enable_fsc = 0;
+                    av2cm->sb_size = BLOCK_64X64;
+                    av2cm->features.tx_mode = TX_MODE_LARGEST;
                     if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;
                     } else {
@@ -261,7 +284,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 #endif
 
                     svt_avm_write_modes_sb(av2cm,
-                                           xd,
+                                           x,
                                            context_ptr,
                                            pcs,
                                            tile_idx,
@@ -271,6 +294,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                                            sb_origin_y >> MI_SIZE_LOG2,
                                            sb_origin_x >> MI_SIZE_LOG2,
                                            av2cm->sb_size);
+                    free(cb_coef_buff);
                 }
             }
         }

@@ -37,7 +37,7 @@ extern "C" {
 //void svt_avm_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, PictureControlSet* pcs, uint16_t tile_idx,
 //                            EntropyCoder* ec, EbPictureBufferDesc* coeff_ptr, struct PARTITION_TREE* ptree, int mi_row,
 //                            int mi_col);
-void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContext* ec_ctx,
+void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext* ec_ctx,
                             /*SuperBlock* sb_ptr, */ PictureControlSet* pcs, uint16_t tile_idx, EntropyCoder* ec,
                             /*EbPictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
                             BLOCK_SIZE bsize);
@@ -83,7 +83,7 @@ static INLINE uint8_t major_minor_to_seq_level_idx(BitstreamLevel bl) {
     return ((bl.major - LEVEL_MAJOR_MIN) << LEVEL_MINOR_BITS) + bl.minor;
 }
 
-static INLINE void set_dc_sign(int32_t* cul_level, int32_t dc_val) {
+static INLINE void SV1_set_dc_sign(int32_t* cul_level, int32_t dc_val) {
     if (dc_val < 0) {
         *cul_level |= 1 << COEFF_CONTEXT_BITS;
     } else if (dc_val > 0) {
@@ -117,7 +117,7 @@ static INLINE int32_t get_ref_frame_map_idx(const PictureParentControlSet* pcs, 
     return pcs->av1_ref_signal.ref_dpb_index[ref_frame - SV1_LAST_FRAME]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
 }
 
-static INLINE TxSize get_txsize_entropy_ctx(TxSize txsize) {
+static INLINE TxSize SV1_get_txsize_entropy_ctx(TxSize txsize) {
     return (TxSize)((SV1_txsize_sqr_map[txsize] + SV1_txsize_sqr_up_map[txsize] + 1) >> 1);
 }
 

@@ -32,6 +32,7 @@
 #include "avm_compat/av2/common/bru.h"
 #include "avm_compat/avm_dsp/bitwriter_buffer.h"
 #include "recon_intra.h"
+#include "avm_compat/av2/encoder/encodetxb.h"
 
 const uint8_t eob_to_pos_small[33] = {
     0, 1, 2, // 0-2
@@ -1146,9 +1147,10 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
     write_intra_prediction_modes(cm, xd, 1, w);
 }
 
-static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCKD* const xd, avm_writer* w) {
+static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w) {
     //AV2_COMMON* const cm = &cpi->common;
     //MACROBLOCKD* const xd = &cpi->td.mb.e_mbd;
+    MACROBLOCKD* const xd = &x->e_mbd;
     //MB_MODE_INFO* m = xd->mi[0];
 
     if (frame_is_intra_only(cm)) {
@@ -1168,8 +1170,232 @@ static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCKD* const xd,
     //    }
 }
 
-static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMMON* cm, MACROBLOCKD* xd,
-                          const TileInfo* const tile, avm_writer* w, /*const TokenExtra** tok,
+void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
+    avm_writer* w, BLOCK_SIZE bsize) {
+    MACROBLOCKD* xd = &x->e_mbd;
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    int block[MAX_MB_PLANE] = { 0 };
+    int row, col;
+    assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x,
+        xd->plane[0].subsampling_y));
+    const int max_blocks_wide = max_block_wide(xd, bsize, 0);
+    const int max_blocks_high = max_block_high(xd, bsize, 0);
+    const BLOCK_SIZE max_unit_bsize = BLOCK_64X64;
+    int mu_blocks_wide = mi_size_wide[max_unit_bsize];
+    int mu_blocks_high = mi_size_high[max_unit_bsize];
+    mu_blocks_wide = AVMMIN(max_blocks_wide, mu_blocks_wide);
+    mu_blocks_high = AVMMIN(max_blocks_high, mu_blocks_high);
+
+    const int mu128_wide = mi_size_wide[BLOCK_128X128];
+    const int mu128_high = mi_size_high[BLOCK_128X128];
+    // Loop through each 128x128 block within the current coding block
+    for (int row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
+        for (int col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
+            // Loop through each 64x64 block within the current 128x128 block
+            for (row = row128; row < AVMMIN(row128 + mu128_high, max_blocks_high);
+                row += mu_blocks_high) {
+                for (col = col128; col < AVMMIN(col128 + mu128_wide, max_blocks_wide);
+                    col += mu_blocks_wide) {
+                    const int plane_start = get_partition_plane_start(xd->tree_type);
+                    const int plane_end =
+                        get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+                    for (int plane = plane_start; plane < plane_end; ++plane) {
+                        if (plane == AVM_PLANE_Y && !xd->lossless[mbmi->segment_id]) {
+                            const struct macroblockd_plane* const pd = &xd->plane[plane];
+                            const int ss_x = pd->subsampling_x;
+                            const int ss_y = pd->subsampling_y;
+                            const BLOCK_SIZE plane_bsize =
+                                get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+                            const int plane_unit_height =
+                                get_plane_tx_unit_height(xd, plane_bsize, plane, row, ss_y);
+                            const int plane_unit_width =
+                                get_plane_tx_unit_width(xd, plane_bsize, plane, col, ss_x);
+
+                            const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
+                            TXB_POS_INFO txb_pos;
+                            TX_SIZE sub_txs[MAX_TX_PARTITIONS];
+                            get_tx_partition_sizes(mbmi->tx_partition_type[0], max_tx_size,
+                                &txb_pos, sub_txs/*, xd->error_info*/);
+                            for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
+                                TX_SIZE tx_size = sub_txs[txb_idx];
+                                const int stepr = tx_size_high_unit[tx_size];
+                                const int stepc = tx_size_wide_unit[tx_size];
+                                const int step = stepr * stepc;
+                                int blk_row = row + txb_pos.row_offset[txb_idx];
+                                int blk_col = col + txb_pos.col_offset[txb_idx];
+                                xd->mi[0]->txb_idx = txb_idx;
+                                if (blk_row >= plane_unit_height || blk_col >= plane_unit_width)
+                                    continue;
+
+                                const int code_rest = av2_write_sig_txtype(
+                                    cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
+                                const TX_TYPE tx_type = av2_get_tx_type(
+                                    xd, get_plane_type(plane), blk_row, blk_col, tx_size,
+                                    is_reduced_tx_set_used(cm, get_plane_type(plane)));
+                                //if (code_rest) {
+                                //    if (((cm->seq_params.enable_fsc &&
+                                //        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                //        get_primary_tx_type(tx_type) == IDTX &&
+                                //        plane == PLANE_TYPE_Y) ||
+                                //        use_inter_fsc(cm, plane, tx_type, is_inter))) {
+                                //        av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane,
+                                //            block[plane], tx_size);
+                                //    }
+                                //    else {
+                                //        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
+                                //            block[plane], tx_size);
+                                //    }
+                                //}
+                                block[plane] += step;
+                            }
+                        }
+                        else {
+                            if (plane && !xd->is_chroma_ref) break;
+                            //if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
+                            const TX_SIZE tx_size = av2_get_tx_size(plane, xd);
+                            const int stepr = tx_size_high_unit[tx_size];
+                            const int stepc = tx_size_wide_unit[tx_size];
+                            const int step = stepr * stepc;
+                            const struct macroblockd_plane* const pd = &xd->plane[plane];
+                            const int ss_x = pd->subsampling_x;
+                            const int ss_y = pd->subsampling_y;
+                            const BLOCK_SIZE plane_bsize =
+                                get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+                            const int plane_unit_height =
+                                get_plane_tx_unit_height(xd, plane_bsize, plane, row, ss_y);
+                            const int plane_unit_width =
+                                get_plane_tx_unit_width(xd, plane_bsize, plane, col, ss_x);
+
+                            const bool lossless = xd->lossless[mbmi->segment_id];
+                            if (plane != AVM_PLANE_Y && !lossless &&
+                                ((ss_x && (col & 16)) || (ss_y && (row & 16)))) {
+                                continue;
+                            }
+
+                            for (int blk_row = row >> ss_y; blk_row < plane_unit_height;
+                                blk_row += stepr) {
+                                for (int blk_col = col >> ss_x; blk_col < plane_unit_width;
+                                    blk_col += stepc) {
+                                    // Loop order for the two chroma planes is changed for CCTX
+                                    // because the transform information for both planes are
+                                    // needed at once at the decoder side.
+                                    //if (plane == AVM_PLANE_V && is_cctx_allowed(cm, xd)) {
+                                    //    const int code_rest = av2_write_sig_txtype(
+                                    //        cm, x, w, blk_row, blk_col, AVM_PLANE_U,
+                                    //        block[AVM_PLANE_U], tx_size);
+                                    //    if (code_rest)
+                                    //        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col,
+                                    //            AVM_PLANE_U, block[AVM_PLANE_U],
+                                    //            tx_size);
+                                    //    block[AVM_PLANE_U] += step;
+                                    //}
+
+                                    const int code_rest = av2_write_sig_txtype(
+                                        cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
+                                    const TX_TYPE tx_type = av2_get_tx_type(
+                                        xd, get_plane_type(plane), blk_row, blk_col, tx_size,
+                                        is_reduced_tx_set_used(cm, get_plane_type(plane)));
+                                    //if (code_rest) {
+                                    //    if (((cm->seq_params.enable_fsc &&
+                                    //        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                    //        get_primary_tx_type(tx_type) == IDTX &&
+                                    //        plane == PLANE_TYPE_Y) ||
+                                    //        use_inter_fsc(cm, plane, tx_type, is_inter))) {
+                                    //        av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col,
+                                    //            plane, block[plane], tx_size);
+                                    //    }
+                                    //    else {
+                                    //        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
+                                    //            block[plane], tx_size);
+                                    //    }
+                                    //}
+                                    block[plane] += step;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+static AVM_INLINE void write_tokens_b(AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w/*,
+    const TokenExtra** tok,
+    const TokenExtra* const tok_end*/) {
+    //AV2_COMMON* const cm = &cpi->common;
+    //MACROBLOCK* const x = &cpi->td.mb;
+    MACROBLOCKD* const xd = &x->e_mbd;
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    const BLOCK_SIZE bsize = get_bsize_base(xd, mbmi, AVM_PLANE_Y);
+    assert(!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]);
+    const int is_inter = is_inter_block(mbmi, xd->tree_type);
+
+    if (!is_inter) {
+        av2_write_intra_coeffs_mb(cm, x, w, bsize);
+    }
+//    else {
+//        int block[MAX_MB_PLANE] = { 0 };
+//        assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x,
+//            xd->plane[0].subsampling_y));
+//        const int num_4x4_w = mi_size_wide[bsize];
+//        const int num_4x4_h = mi_size_high[bsize];
+//        TOKEN_STATS token_stats;
+//        init_token_stats(&token_stats);
+//
+//        const BLOCK_SIZE max_unit_bsize = BLOCK_64X64;
+//        assert(max_unit_bsize == get_plane_block_size(BLOCK_64X64,
+//            xd->plane[0].subsampling_x,
+//            xd->plane[0].subsampling_y));
+//        int mu_blocks_wide = mi_size_wide[max_unit_bsize];
+//        int mu_blocks_high = mi_size_high[max_unit_bsize];
+//        mu_blocks_wide = AVMMIN(num_4x4_w, mu_blocks_wide);
+//        mu_blocks_high = AVMMIN(num_4x4_h, mu_blocks_high);
+//
+//        const int mu128_wide = mi_size_wide[BLOCK_128X128];
+//        const int mu128_high = mi_size_high[BLOCK_128X128];
+//        // Loop through each 128x128 block within the current coding block
+//        for (int row128 = 0; row128 < num_4x4_h; row128 += mu128_high) {
+//            for (int col128 = 0; col128 < num_4x4_w; col128 += mu128_wide) {
+//                // Loop through each 64x64 block within the current 128x128 block
+//                for (int row = row128; row < AVMMIN(row128 + mu128_high, num_4x4_h);
+//                    row += mu_blocks_high) {
+//                    for (int col = col128; col < AVMMIN(col128 + mu128_wide, num_4x4_w);
+//                        col += mu_blocks_wide) {
+//                        const int plane_start = get_partition_plane_start(xd->tree_type);
+//                        const int plane_end =
+//                            get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+//                        for (int plane = plane_start; plane < plane_end; ++plane) {
+//                            if (plane && !xd->is_chroma_ref) break;
+//                            if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
+//                            const int ss_x = xd->plane[plane].subsampling_x;
+//                            const int ss_y = xd->plane[plane].subsampling_y;
+//                            const bool lossless = xd->lossless[mbmi->segment_id];
+//                            if (skip_parsing_recon(row, col, ss_x, ss_y, lossless)) {
+//                                continue;
+//                            }
+//                            write_inter_txb_coeff(cm, x, mbmi, w, tok, tok_end, &token_stats,
+//                                row, col, block, plane);
+//                        }
+//                    }
+//                }
+//            }
+//        }
+//#if CONFIG_RD_DEBUG
+//        for (int plane = 0; plane < av2_num_planes(cm); ++plane) {
+//            if (mbmi->sb_type[xd->tree_type == CHROMA_PART] >= BLOCK_8X8 &&
+//                rd_token_stats_mismatch(&mbmi->rd_stats, &token_stats, plane)) {
+//                dump_mode_info(mbmi);
+//                assert(0);
+//            }
+//        }
+//#endif  // CONFIG_RD_DEBUG
+//    }
+}
+
+static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMMON* cm, MACROBLOCK* const x,
+    const TileInfo* const tile, avm_writer* w, /*const TokenExtra** tok,
     const TokenExtra* const tok_end,*/
                           int mi_row, int mi_col) {
     UNUSED(mi_row);
@@ -1177,7 +1403,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     UNUSED(tile);
     //const AV2_COMMON* cm = &cpi->common;
     //const CommonModeInfoParams* const mi_params = &cm->mi_params;
-    //MACROBLOCKD* xd = &cpi->td.mb.e_mbd;
+    MACROBLOCKD* xd = &x->e_mbd;
     //const int grid_idx = mi_row * mi_params->mi_stride + mi_col;
     //xd->mi = mi_params->mi_grid_base + grid_idx;
     //cpi->td.mb.mbmi_ext_frame =
@@ -1236,7 +1462,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //    return;
     //}
     //else
-    write_mbmi_b(cm, xd, w);
+    write_mbmi_b(cm, x, w);
 
     //const int plane_start = get_partition_plane_start(xd->tree_type);
     //const int plane_end =
@@ -1304,9 +1530,9 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //    }
     //}
 
-    //if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]) {
-    //    write_tokens_b(cpi, w, tok, tok_end);
-    //}
+    if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]) {
+        write_tokens_b(cm, x, w/*, tok, tok_end*/);
+    }
     //else if (!cm->features.coded_lossless) {
     //    // Assert only when LR is enabled.
     //    assert(1 == av2_get_txk_skip(cm, xd->mi_row, xd->mi_col, xd->tree_type,
@@ -1451,7 +1677,7 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
 /**********************************************
  * Write sb
  **********************************************/
-void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContext* ec_ctx,
+void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext* ec_ctx,
                             /*SuperBlock* sb_ptr, */ PictureControlSet* pcs, uint16_t tile_idx, EntropyCoder* ec,
                             /*EbPictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
                             BLOCK_SIZE bsize) {
@@ -1462,7 +1688,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
 
     //AV2_COMMON* cm = &cpi->common;
     const CommonModeInfoParams* const mi_params = &cm->mi_params;
-    //MACROBLOCKD* const xd = &cpi->td.mb.e_mbd;
+    MACROBLOCKD* const xd = &x->e_mbd;
     assert(bsize < BLOCK_SIZES_ALL);
     const int hbs_w = mi_size_wide[bsize] / 2;
     const int hbs_h = mi_size_high[bsize] / 2;
@@ -1619,7 +1845,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         write_modes_b(pcs,
                       ptree->blk_data[0],
                       cm,
-                      xd,
+                      x,
                       &xd->tile,
                       ec_writer,
                       //(intra_sdp_enabled && xd->tree_type == CHROMA_PART) ? tok_chroma
@@ -1636,7 +1862,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         break;
     case PARTITION_HORZ:
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1646,7 +1872,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1658,7 +1884,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         break;
     case PARTITION_VERT:
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1668,7 +1894,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1683,7 +1909,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_HORZ][bsize_med]);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1693,7 +1919,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1703,7 +1929,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                bsize_med);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1714,7 +1940,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                bsize_big);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1731,7 +1957,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_HORZ][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_HORZ][bsize_med]);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1741,7 +1967,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1751,7 +1977,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                bsize_big);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1762,7 +1988,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                bsize_med);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1779,7 +2005,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_VERT][bsize_med]);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1789,7 +2015,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1799,7 +2025,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col + ebs_w,
                                bsize_med);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1809,7 +2035,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col + 3 * ebs_w,
                                bsize_big);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1825,7 +2051,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         const BLOCK_SIZE bsize_med = subsize_lookup[PARTITION_VERT][bsize_big];
         assert(subsize == subsize_lookup[PARTITION_VERT][bsize_med]);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1835,7 +2061,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1845,7 +2071,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col + ebs_w,
                                bsize_big);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1855,7 +2081,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col + 5 * ebs_w,
                                bsize_med);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1880,7 +2106,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
             const int this_mi_col = mi_col + offset_c;
 
             svt_avm_write_modes_sb(cm,
-                                   xd,
+                                   x,
                                    ec_ctx,
                                    pcs,
                                    tile_idx,
@@ -1893,7 +2119,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
         break;
     case PARTITION_SPLIT:
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1903,7 +2129,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1913,7 +2139,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col + hbs_w,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
@@ -1923,7 +2149,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCKD* xd, EntropyCodingContex
                                mi_col,
                                subsize);
         svt_avm_write_modes_sb(cm,
-                               xd,
+                               x,
                                ec_ctx,
                                pcs,
                                tile_idx,
