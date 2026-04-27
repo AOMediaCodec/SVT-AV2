@@ -27,6 +27,12 @@
 extern "C" {
 #endif
 
+#define QINDEX_INCR 2       // tunable general QP index increment
+#define TCQ_N_STATES_LOG 3  // only 8-states version is supported
+#define TCQ_N_STATES (1 << TCQ_N_STATES_LOG)
+#define TCQ_MAX_STATES 8
+
+#define PHTHRESH 4
 #define MINQ 0
 #define QINDEX_BITS 9
 #define QINDEX_BITS_UNEXT 8
@@ -42,43 +48,106 @@ extern "C" {
 #define QM_LEVEL_BITS 4
 #define NUM_QM_LEVELS (1 << QM_LEVEL_BITS)
 #define NUM_CUSTOM_QMS (NUM_QM_LEVELS - 1)
-#define QM_TOTAL_SIZE (4 * 4 + 8 * 8 + 16 * 16 + 32 * 32 + 2 * (4 * 8 + 8 * 16 + 16 * 32 + 4 * 16 + 8 * 32 + 4 * 32))
+#define QM_TOTAL_SIZE                  \
+  (4 * 4 + 8 * 8 + 16 * 16 + 32 * 32 + \
+   2 * (4 * 8 + 8 * 16 + 16 * 32 + 4 * 16 + 8 * 32 + 4 * 32))
+/* Range of QMS is between first and last value, with offset applied to inter
+ * blocks*/
+#define DEFAULT_QM_Y 10
+#define DEFAULT_QM_U 11
+#define DEFAULT_QM_V 12
+#define DEFAULT_QM_FIRST 5
+#define DEFAULT_QM_LAST 9
 
-#define TCQ_N_STATES_LOG 3
-#define TCQ_N_STATES (1 << TCQ_N_STATES_LOG)
-#define TCQ_MAX_STATES 8
+struct AV2Common;
+struct CommonQuantParams;
+struct macroblockd;
 
-/* -------------------------------------------------------------------------
- * Trellis coded quantization modes
- * ----------------------------------------------------------------------- */
+// Trellis codec quant modes, only 8-state scheme is supported
 enum {
-    TCQ_DISABLE = 0, /* tcq off */
-    TCQ_8ST     = 1, /* tcq on for every frame */
-    TCQ_8ST_FR  = 2 /* tcq on for key/altref frames */
+  TCQ_DISABLE = 0,  // tcq off
+  TCQ_8ST = 1,      // tcq on for every frame
+  TCQ_8ST_FR = 2    // tcq on for key/altref frames
 };
 
+// Determine the quantizer to use based on the state
+// In 8-state scheme, state 0/1/4/5 are Q0 and 2/3/6/7 are Q1.
+//static INLINE bool tcq_quant(const int state) { return state & 2; }
+
+// Determine whether to run tcq or regular quant in a block
+// static INLINE bool tcq_enable(int enable_tcq, int lossless, int plane,
+//                               TX_CLASS tx_class) {
+//   int dq_en = (!lossless && enable_tcq != 0);
+//   dq_en &= plane == 0;
+//   dq_en &= tx_class == TX_CLASS_2D;
+//   return dq_en;
+// }
+
+// Find parity of absLevel. Used to find the next state in trellis coded quant
+int tcq_parity(int absLevel);
+// Set the initial state at beginning of trellis coding
+int tcq_init_state(int tcq_mode);
+// Find the next state in trellis codec quant
+int tcq_next_state(const int curState, const int absLevel);
 int32_t av2_dc_quant_QTX(int qindex, int delta, int base_dc_delta_q,
                          avm_bit_depth_t bit_depth);
 int32_t av2_ac_quant_QTX(int qindex, int delta, int base_ac_delta_q,
                          avm_bit_depth_t bit_depth);
 
-// TODO: remove static INLINE and move func defn to quant_common.c
-static INLINE int av2_get_qindex(const struct segmentation* seg, int segment_id, int base_qindex,
-                                 /*avm_bit_depth_t*/ int bit_depth) {
-    if (segfeature_active(seg, segment_id, SEG_LVL_ALT_Q)) {
-        const int data       = av2_get_segdata(seg, segment_id, SEG_LVL_ALT_Q);
-        const int seg_qindex = base_qindex + data;
+int av2_q_clamped(int qindex, int delta, int base_dc_delta_q,
+                  avm_bit_depth_t bit_depth);
+void get_qindex_with_offsets(const struct AV2Common *cm, int current_qindex,
+                             int final_qindex_dc[3], int final_qindex_ac[3]);
 
-        // TODO: import bitdepth properly (move definition to another file)
-        return clamp(seg_qindex, 0, bit_depth == 8 ? MAXQ_8_BITS : bit_depth == 10 ? MAXQ_10_BITS : MAXQ);
-        //return clamp(seg_qindex, 0,
-        //    bit_depth == AVM_BITS_8 ? MAXQ_8_BITS
-        //    : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-        //    : MAXQ);
-    } else {
-        return base_qindex;
-    }
+int av2_get_qindex(const struct segmentation *seg, int segment_id,
+                   int base_qindex, avm_bit_depth_t bit_depth);
+
+// Returns true if we are using quantization matrix.
+// bool av2_use_qmatrix(const struct CommonQuantParams *quant_params,
+//                      const struct macroblockd *xd, int segment_id);
+
+// Reduce the large number of quantizers to a smaller number of levels for which
+// different matrices may be defined
+static INLINE int avm_get_qmlevel(int qindex, int first, int last,
+                                  avm_bit_depth_t bit_depth) {
+  return first + (qindex * (last + 1 - first)) /
+                     (bit_depth == AVM_BITS_8    ? QINDEX_RANGE_8_BITS
+                      : bit_depth == AVM_BITS_10 ? QINDEX_RANGE_10_BITS
+                                                 : QINDEX_RANGE);
 }
+
+// void av2_free_qmset(qm_val_t ***mat);
+// qm_val_t ***av2_alloc_qmset();
+// // Initialize all global quant/dequant matrices. Used by the encoder.
+// void av2_qm_frame_update(struct CommonQuantParams *quant_params, int num_planes,
+//                          int qm_id, qm_val_t ***matrix_set);
+// void av2_qm_init(struct CommonQuantParams *quant_params, int num_planes);
+
+// void av2_qm_replace_level(struct CommonQuantParams *quant_params, int level,
+//                           int num_planes, qm_val_t ***fund_matrices);
+// void scale_tx(const int txsize, const int plane, qm_val_t *output,
+//               qm_val_t ***fund_matrices);
+// // Get global dequant matrix.
+// const qm_val_t *av2_iqmatrix(const struct CommonQuantParams *quant_params,
+//                              int qmlevel, int plane, TX_SIZE tx_size);
+// // Get global quant matrix.
+// const qm_val_t *av2_qmatrix(const struct CommonQuantParams *quant_params,
+//                             int qmlevel, int plane, TX_SIZE tx_size);
+
+// // Get either local / global dequant matrix as appropriate.
+// const qm_val_t *av2_get_iqmatrix(const struct CommonQuantParams *quant_params,
+//                                  const struct macroblockd *xd, int plane,
+//                                  TX_SIZE tx_size, TX_TYPE tx_type);
+// // Get either local / global quant matrix as appropriate.
+// const qm_val_t *av2_get_qmatrix(const struct CommonQuantParams *quant_params,
+//                                 const struct macroblockd *xd, int plane,
+//                                 TX_SIZE tx_size, TX_TYPE tx_type);
+
+// extern const qm_val_t predefined_iwt_matrix_ref[NUM_QM_LEVELS - 1][2]
+//                                                [QM_TOTAL_SIZE];
+// extern const qm_val_t predefined_wt_matrix_ref[NUM_QM_LEVELS - 1][2]
+//                                               [QM_TOTAL_SIZE];
+
 
 #ifdef __cplusplus
 } // extern "C"

@@ -18,12 +18,21 @@
 
 #include "av2/common/av2_common_int.h"
 #include "av2/common/txb_common.h"   
+#include "av2_comp.h"
 #include "av2/encoder/av2_quantize.h" 
 #include "av2/encoder/block.h"
 // #include "av2/encoder/tokenize.h"   
 
-
 #include "avm_dsp/txfm_common.h" //CHKN TEMP
+
+// Minimal RUN_TYPE subset for avm_compat paths that still reference dry-run
+// mode checks.
+enum {
+  OUTPUT_ENABLED = 0,
+  DRY_RUN_NORMAL,
+  DRY_RUN_COSTCOEFFS,
+} UENUM1BYTE(RUN_TYPE);
+
 
 #ifdef __cplusplus
 extern "C" {
@@ -58,16 +67,16 @@ struct optimize_ctx {
   ENTROPY_CONTEXT tl[MAX_MB_PLANE][MAX_MIB_SIZE];
 };
 
-// struct encode_b_args {
-//   const struct AV2_COMP *cpi;
-//   MACROBLOCK *x;
-//   struct optimize_ctx *ctx;
-//   int8_t *skip;
-//   ENTROPY_CONTEXT *ta;
-//   ENTROPY_CONTEXT *tl;
-//   RUN_TYPE dry_run;
-//   TRELLIS_OPT_TYPE enable_optimize_b;
-// };
+struct encode_b_args {
+  const struct AV2_COMP *cpi;
+  MACROBLOCK *x;
+  struct optimize_ctx *ctx;
+  int8_t *skip;
+  ENTROPY_CONTEXT *ta;
+  ENTROPY_CONTEXT *tl;
+  RUN_TYPE dry_run;
+  TRELLIS_OPT_TYPE enable_optimize_b;
+};
 
 // void av2_encode_sb(const struct AV2_COMP *cpi, MACROBLOCK *x, BLOCK_SIZE bsize,
 //                    RUN_TYPE dry_run, int plane_start, int plane_end);
@@ -203,13 +212,13 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col,
 //                                      BLOCK_SIZE bsize, RUN_TYPE dry_run,
 //                                      TRELLIS_OPT_TYPE enable_optimize_b);
 
-// static INLINE int is_trellis_used(TRELLIS_OPT_TYPE optimize_b,
-//                                   RUN_TYPE dry_run) {
-//   if (optimize_b == NO_TRELLIS_OPT) return false;
-//   if (optimize_b == FINAL_PASS_TRELLIS_OPT && dry_run != OUTPUT_ENABLED)
-//     return false;
-//   return true;
-// }
+static INLINE int is_trellis_used(TRELLIS_OPT_TYPE optimize_b,
+                                  RUN_TYPE dry_run) {
+  if (optimize_b == NO_TRELLIS_OPT) return 0;
+  if (optimize_b == FINAL_PASS_TRELLIS_OPT && dry_run != OUTPUT_ENABLED)
+    return 0;
+  return 1;
+}
 
 // Scaling terms (precision of 12 bits) to perform tx-size specific
 // normalization that is used in DCT_DCT forward transform.

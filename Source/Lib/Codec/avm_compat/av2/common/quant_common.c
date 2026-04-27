@@ -280,21 +280,22 @@ int32_t av2_ac_quant_QTX(int qindex, int delta, int base_ac_delta_q,
   }
 }
 
-// int av2_get_qindex(const struct segmentation *seg, int segment_id,
-//                    int base_qindex, avm_bit_depth_t bit_depth) {
-//   if (segfeature_active(seg, segment_id, SEG_LVL_ALT_Q)) {
-//     const int data = get_segdata(seg, segment_id, SEG_LVL_ALT_Q);
-//     const int seg_qindex = base_qindex + data;
-// 
-//     return clamp(seg_qindex, 0,
-//                  bit_depth == AVM_BITS_8    ? MAXQ_8_BITS
-//                  : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-//                                             : MAXQ);
-//   } else {
-//     return base_qindex;
-//   }
-// }
-// 
+int av2_get_qindex(const struct segmentation *seg, int segment_id,
+                   int base_qindex, avm_bit_depth_t bit_depth) {
+  // if (segfeature_active(seg, segment_id, SEG_LVL_ALT_Q)) {
+  //   const int data = get_segdata(seg, segment_id, SEG_LVL_ALT_Q);
+  //   const int seg_qindex = base_qindex + data;
+
+  //   return clamp(seg_qindex, 0,
+  //                bit_depth == AVM_BITS_8    ? MAXQ_8_BITS
+  //                : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
+  //                                           : MAXQ);
+  // } else 
+  {
+    return base_qindex;
+  }
+}
+
 // bool av2_use_qmatrix(const CommonQuantParams *quant_params,
 //                      const struct macroblockd *xd, int segment_id) {
 //   // True if explicit Q matrix levels and this is not a lossless segment.
