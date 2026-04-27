@@ -44,7 +44,7 @@ static INLINE int is_rect_tx(TxSize tx_size) {
     return tx_size >= SV1_TX_SIZES;
 }
 
-static INLINE int is_rect_tx_allowed_bsize(BlockSize bsize) {
+static INLINE int SV1_is_rect_tx_allowed_bsize(BlockSize bsize) {
     static const char lut[SV1_BLOCK_SIZES_ALL] = {
         0, // SV1_BLOCK_4X4
         1, // SV1_BLOCK_4X8
@@ -73,9 +73,9 @@ static INLINE int is_rect_tx_allowed_bsize(BlockSize bsize) {
     return lut[bsize];
 }
 
-static INLINE int is_rect_tx_allowed(/*const MacroBlockD *xd,*/
+static INLINE int SV1_is_rect_tx_allowed(/*const MacroBlockD *xd,*/
                                      const MbModeInfo* mbmi) {
-    return is_rect_tx_allowed_bsize(mbmi->bsize) /*&&
+    return SV1_is_rect_tx_allowed_bsize(mbmi->bsize) /*&&
             !xd->lossless[mbmi->segment_id]*/
         ;
 }
