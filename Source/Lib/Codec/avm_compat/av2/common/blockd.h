@@ -3301,10 +3301,10 @@ static INLINE TX_SIZE av2_get_tx_size(int plane, const MACROBLOCKD *xd) {
 // void av2_reset_loop_restoration(MACROBLOCKD *xd, int plane_start, int plane_end,
 //                                 const int *num_filter_classes);
 
-// typedef void (*foreach_transformed_block_visitor)(int plane, int block,
-//                                                   int blk_row, int blk_col,
-//                                                   BLOCK_SIZE plane_bsize,
-//                                                   TX_SIZE tx_size, void *arg);
+typedef void (*foreach_transformed_block_visitor)(int plane, int block,
+                                                  int blk_row, int blk_col,
+                                                  BLOCK_SIZE plane_bsize,
+                                                  TX_SIZE tx_size, void *arg);
 
 // void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride);
 
