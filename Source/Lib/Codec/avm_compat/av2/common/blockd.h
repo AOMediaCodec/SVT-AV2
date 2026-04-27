@@ -596,9 +596,9 @@ typedef struct MB_MODE_INFO {
   /*! \brief Transform size when fixed size txfm is used (e.g. intra modes). */
   TX_SIZE tx_size;
   /*! \brief Transform block relative position information. */
-  //struct TXB_POS_INFO txb_pos;
+  struct TXB_POS_INFO txb_pos;
   /*! \brief Transform size stored for each txfm partition sub-block. */
-  //TX_SIZE sub_txs[MAX_TX_PARTITIONS];
+  TX_SIZE sub_txs[MAX_TX_PARTITIONS];
   /*! \brief Transform partition sub-block indexes. */
   int txb_idx;
   /**@}*/
@@ -2399,14 +2399,14 @@ static const int ph_allowed_tx_types[TX_TYPES] = {
 };
 
 // Determine whether to replace ADST by DDT or not
-// static INLINE int replace_adst_by_ddt(const int enable_inter_ddt,
-//                                       const int allow_scc_tools,
-//                                       const MACROBLOCKD *xd) {
-//   if (!enable_inter_ddt) return 0;
-//   (void)allow_scc_tools;
-//   if (is_intrabc_block(xd->mi[0], xd->tree_type)) return 0;
-//   return is_inter_block(xd->mi[0], xd->tree_type);
-// }
+static INLINE int replace_adst_by_ddt(const int enable_inter_ddt,
+                                      const int allow_scc_tools,
+                                      const MACROBLOCKD *xd) {
+  if (!enable_inter_ddt) return 0;
+  (void)allow_scc_tools;
+  if (is_intrabc_block(xd->mi[0], xd->tree_type)) return 0;
+  return is_inter_block(xd->mi[0], xd->tree_type);
+}
 
  static TX_TYPE intra_mode_to_tx_type(const MB_MODE_INFO *mbmi,
                                       PLANE_TYPE plane_type) {
@@ -2650,32 +2650,32 @@ static INLINE TxSetType av2_get_ext_tx_set_type(TX_SIZE tx_size, int is_inter,
 //          !lossless;
 // }
 
- static INLINE int max_block_wide(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
-                                  int plane) {
-   assert(bsize < BLOCK_SIZES_ALL);
-   int max_blocks_wide = block_size_wide[bsize];
+static INLINE int max_block_wide(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                                 int plane) {
+  assert(bsize < BLOCK_SIZES_ALL);
+  int max_blocks_wide = block_size_wide[bsize];
 
-   if (xd->mb_to_right_edge < 0) {
-     const struct macroblockd_plane *const pd = &xd->plane[plane];
-     max_blocks_wide += xd->mb_to_right_edge >> (3 + pd->subsampling_x);
-   }
+  if (xd->mb_to_right_edge < 0) {
+    const struct macroblockd_plane *const pd = &xd->plane[plane];
+    max_blocks_wide += xd->mb_to_right_edge >> (3 + pd->subsampling_x);
+  }
 
-   // Scale the width in the transform block unit.
-   return max_blocks_wide >> MI_SIZE_LOG2;
- }
+  // Scale the width in the transform block unit.
+  return max_blocks_wide >> MI_SIZE_LOG2;
+}
 
- static INLINE int max_block_high(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
-                                  int plane) {
-   int max_blocks_high = block_size_high[bsize];
+static INLINE int max_block_high(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                                 int plane) {
+  int max_blocks_high = block_size_high[bsize];
 
-   if (xd->mb_to_bottom_edge < 0) {
-     const struct macroblockd_plane *const pd = &xd->plane[plane];
-     max_blocks_high += xd->mb_to_bottom_edge >> (3 + pd->subsampling_y);
-   }
+  if (xd->mb_to_bottom_edge < 0) {
+    const struct macroblockd_plane *const pd = &xd->plane[plane];
+    max_blocks_high += xd->mb_to_bottom_edge >> (3 + pd->subsampling_y);
+  }
 
-   // Scale the height in the transform block unit.
-   return max_blocks_high >> MI_SIZE_LOG2;
- }
+  // Scale the height in the transform block unit.
+  return max_blocks_high >> MI_SIZE_LOG2;
+}
 
  static INLINE int get_plane_tx_unit_height(const MACROBLOCKD *xd,
                                             BLOCK_SIZE plane_bsize, int plane,

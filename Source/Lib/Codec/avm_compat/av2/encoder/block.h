@@ -631,6 +631,76 @@ typedef struct macroblock {
   //                            [TOP_INTER_TX_PART_COUNT];
 } MACROBLOCK;
 
+static INLINE int is_rect_tx_allowed_bsize(BLOCK_SIZE bsize) {
+  static const char LUT[BLOCK_SIZES_ALL] = {
+    0,  // BLOCK_4X4
+    1,  // BLOCK_4X8
+    1,  // BLOCK_8X4
+    1,  // BLOCK_8X8
+    1,  // BLOCK_8X16
+    1,  // BLOCK_16X8
+    1,  // BLOCK_16X16
+    1,  // BLOCK_16X32
+    1,  // BLOCK_32X16
+    1,  // BLOCK_32X32
+    1,  // BLOCK_32X64
+    1,  // BLOCK_64X32
+    1,  // BLOCK_64X64
+    1,  // BLOCK_64X128
+    1,  // BLOCK_128X64
+    1,  // BLOCK_128X128
+    1,  // BLOCK_128X256
+    1,  // BLOCK_256X128
+    1,  // BLOCK_256X256
+    1,  // BLOCK_4X16
+    1,  // BLOCK_16X4
+    1,  // BLOCK_8X32
+    1,  // BLOCK_32X8
+    1,  // BLOCK_16X64
+    1,  // BLOCK_64X16
+
+    1,  // BLOCK_4X32
+    1,  // BLOCK_32X4
+    1,  // BLOCK_8X64
+    1,  // BLOCK_64X8
+  };
+
+  return LUT[bsize];
+}
+
+static INLINE int is_rect_tx_allowed(const MACROBLOCKD *xd,
+                                     const MB_MODE_INFO *mbmi) {
+  return is_rect_tx_allowed_bsize(
+             mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
+         !xd->lossless[mbmi->segment_id];
+}
+
+static INLINE void set_blk_skip(uint8_t txb_skip[], int blk_idx, int skip) {
+  if (skip)
+    txb_skip[blk_idx] |= 1UL;
+  else
+    txb_skip[blk_idx] &= ~(1UL);
+#ifndef NDEBUG
+  // Mark this block as initialized (0).
+  txb_skip[blk_idx] &= ~(1UL << 4);
+#endif
+}
+
+static INLINE int is_blk_skip(uint8_t *txb_skip, int blk_idx) {
+#ifndef NDEBUG
+  // Ensure that this block is initialized.
+  assert((txb_skip[blk_idx] & (1U << 4)) == 0);
+  // These were initialized to fixed pattern 0x11 in `av2_rd_pick_partition`.
+  // Ensure other bits are 0 to make sure there is no garbage data.
+  assert((txb_skip[blk_idx] & 0xEE) == 0);
+#endif
+  return txb_skip[blk_idx] & 1;
+}
+
+// static INLINE int should_reuse_mode(const MACROBLOCK *x, int mode_flag) {
+//   return x->reuse_inter_mode_cache_type & mode_flag;
+// }
+
 
 /*! \brief Holds the entropy costs for various modes sent to the bitstream.
  *
