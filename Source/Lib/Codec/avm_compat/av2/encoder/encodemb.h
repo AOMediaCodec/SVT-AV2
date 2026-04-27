@@ -81,9 +81,9 @@ struct encode_b_args {
 // void av2_encode_sb(const struct AV2_COMP *cpi, MACROBLOCK *x, BLOCK_SIZE bsize,
 //                    RUN_TYPE dry_run, int plane_start, int plane_end);
 
-// void av2_foreach_transformed_block_in_plane(
-//     const MACROBLOCKD *const xd, BLOCK_SIZE plane_bsize, int plane,
-//     foreach_transformed_block_visitor visit, void *arg);
+void av2_foreach_transformed_block_in_plane(
+    const MACROBLOCKD *const xd, BLOCK_SIZE plane_bsize, int plane,
+    foreach_transformed_block_visitor visit, void *arg);
 
 // void av2_encode_sby_pass1(struct AV2_COMP *cpi, MACROBLOCK *x,
 //                           BLOCK_SIZE bsize);

@@ -39,6 +39,26 @@
 // #include "av2/encoder/rdopt_utils.h"     
 // #include "av2/encoder/trellis_quant.h"  
 
+//---From subtract.c
+void avm_highbd_subtract_block_c(int rows, int cols, int16_t *diff,
+                                 ptrdiff_t diff_stride, const uint16_t *src,
+                                 ptrdiff_t src_stride, const uint16_t *pred,
+                                 ptrdiff_t pred_stride, int bd) {
+  int r, c;
+  (void)bd;
+
+  for (r = 0; r < rows; r++) {
+    for (c = 0; c < cols; c++) {
+      diff[c] = src[c] - pred[c];
+    }
+
+    diff += diff_stride;
+    pred += pred_stride;
+    src += src_stride;
+  }
+}
+//---From subtract.c
+
 // Compute the average value of the wxh block.
 static AVM_INLINE int16_t avg_wxh_block_c(const int16_t *diff,
                                           ptrdiff_t diff_stride, int w, int h) {
@@ -170,25 +190,25 @@ static const uint8_t
       { 2, 1, 3, 0 },  // SMOOTH_PRED
     };
 
-// void av2_subtract_block(const MACROBLOCKD *xd, int rows, int cols,
-//                         int16_t *diff, ptrdiff_t diff_stride,
-//                         const uint16_t *src, ptrdiff_t src_stride,
-//                         const uint16_t *pred, ptrdiff_t pred_stride, int plane,
-//                         int blk_col, int blk_row, int frame_width,
-//                         int frame_height, TX_TYPE tx_type) {
-//   assert(rows >= 4 && cols >= 4);
-//   avm_highbd_subtract_block(rows, cols, diff, diff_stride, src, src_stride,
-//                             pred, pred_stride, xd->bd);
-//   int visible_tx_cols, visible_tx_rows;
-//   const int is_border_block = get_visible_dimensions(
-//       xd, plane, blk_col, blk_row, cols, rows, frame_width, frame_height,
-//       &visible_tx_cols, &visible_tx_rows);
+void av2_subtract_block(const MACROBLOCKD *xd, int rows, int cols,
+                        int16_t *diff, ptrdiff_t diff_stride,
+                        const uint16_t *src, ptrdiff_t src_stride,
+                        const uint16_t *pred, ptrdiff_t pred_stride, int plane,
+                        int blk_col, int blk_row, int frame_width,
+                        int frame_height, TX_TYPE tx_type) {
+  assert(rows >= 4 && cols >= 4);
+  avm_highbd_subtract_block_c(rows, cols, diff, diff_stride, src, src_stride,
+                            pred, pred_stride, xd->bd);
+  // int visible_tx_cols, visible_tx_rows;
+  // const int is_border_block = get_visible_dimensions(
+  //     xd, plane, blk_col, blk_row, cols, rows, frame_width, frame_height,
+  //     &visible_tx_cols, &visible_tx_rows);
 
-//   if (is_border_block) {
-//     fill_residue_outside_frame(diff, diff_stride, cols, rows, visible_tx_cols,
-//                                visible_tx_rows, tx_type);
-//   }
-// }
+  // if (is_border_block) {
+  //   fill_residue_outside_frame(diff, diff_stride, cols, rows, visible_tx_cols,
+  //                              visible_tx_rows, tx_type);
+  // }
+}
 
 // subtraction for residue calculation of DPCM mode
 // void av2_subtract_block_dpcm(const MACROBLOCKD *xd, int rows, int cols,
@@ -251,32 +271,33 @@ static const uint8_t
 //                                  pred, pred_stride, xd->bd);
 // }
 
-// void av2_subtract_txb(MACROBLOCK *x, int plane, BLOCK_SIZE plane_bsize,
-//                       int blk_col, int blk_row, TX_SIZE tx_size,
-//                       int frame_width, int frame_height, TX_TYPE tx_type) {
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//   struct macroblock_plane *const p = &x->plane[plane];
-//   const struct macroblockd_plane *const pd = &x->e_mbd.plane[plane];
-//   const int diff_stride = block_size_wide[plane_bsize];
-//   const int src_stride = p->src.stride;
-//   const int dst_stride = pd->dst.stride;
-//   const int tx1d_width = tx_size_wide[tx_size];
-//   const int tx1d_height = tx_size_high[tx_size];
-//   uint16_t *dst =
-//       &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-//   uint16_t *src = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
-//   int16_t *src_diff =
-//       &p->src_diff[(blk_row * diff_stride + blk_col) << MI_SIZE_LOG2];
-//   if (xd->lossless[xd->mi[0]->segment_id]) {
-//     av2_subtract_block_dpcm(xd, tx1d_height, tx1d_width, src_diff, diff_stride,
-//                             src, src_stride, dst, dst_stride, plane, blk_col,
-//                             blk_row, frame_width, frame_height, tx_type);
-//   } else {
-//     av2_subtract_block(xd, tx1d_height, tx1d_width, src_diff, diff_stride, src,
-//                        src_stride, dst, dst_stride, plane, blk_col, blk_row,
-//                        frame_width, frame_height, tx_type);
-//   }
-// }
+void av2_subtract_txb(MACROBLOCK *x, int plane, BLOCK_SIZE plane_bsize,
+                      int blk_col, int blk_row, TX_SIZE tx_size,
+                      int frame_width, int frame_height, TX_TYPE tx_type) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+  struct macroblock_plane *const p = &x->plane[plane];
+  const struct macroblockd_plane *const pd = &x->e_mbd.plane[plane];
+  const int diff_stride = block_size_wide[plane_bsize];
+  const int src_stride = p->src.stride;
+  const int dst_stride = pd->dst.stride;
+  const int tx1d_width = tx_size_wide[tx_size];
+  const int tx1d_height = tx_size_high[tx_size];
+  uint16_t *dst =
+      &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
+  uint16_t *src = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
+  int16_t *src_diff =
+      &p->src_diff[(blk_row * diff_stride + blk_col) << MI_SIZE_LOG2];
+  // if (xd->lossless[xd->mi[0]->segment_id]) {
+  //   av2_subtract_block_dpcm(xd, tx1d_height, tx1d_width, src_diff, diff_stride,
+  //                           src, src_stride, dst, dst_stride, plane, blk_col,
+  //                           blk_row, frame_width, frame_height, tx_type);
+  // } else 
+  {
+    av2_subtract_block(xd, tx1d_height, tx1d_width, src_diff, diff_stride, src,
+                       src_stride, dst, dst_stride, plane, blk_col, blk_row,
+                       frame_width, frame_height, tx_type);
+  }
+}
 //
 // void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
 //                         int frame_width, int frame_height) {
@@ -1136,60 +1157,60 @@ void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx,
 //   }
 // }
 //
-// void av2_foreach_transformed_block_in_plane(
-//     const MACROBLOCKD *const xd, BLOCK_SIZE plane_bsize, int plane,
-//     foreach_transformed_block_visitor visit, void *arg) {
-//   const struct macroblockd_plane *const pd = &xd->plane[plane];
-//   // block and transform sizes, in number of 4x4 blocks log 2 ("*_b")
-//   // 4x4=0, 8x8=2, 16x16=4, 32x32=6, 64x64=8
-//   // transform size varies per plane, look it up in a common way.
-//   const TX_SIZE tx_size = av2_get_tx_size(plane, xd);
-//   const uint8_t txw_unit = tx_size_wide_unit[tx_size];
-//   const uint8_t txh_unit = tx_size_high_unit[tx_size];
-//   const int step = txw_unit * txh_unit;
-//
-//   // If mb_to_right_edge is < 0 we are in a situation in which
-//   // the current block size extends into the UMV and we won't
-//   // visit the sub blocks that are wholly within the UMV.
-//   const int max_blocks_wide = max_block_wide(xd, plane_bsize, plane);
-//   const int max_blocks_high = max_block_high(xd, plane_bsize, plane);
-//   const MB_MODE_INFO *mbmi = xd->mi[0];
-//   const int lossless = xd->lossless[mbmi->segment_id];
-//   const BLOCK_SIZE max_unit_bsize =
-//       get_plane_block_size(BLOCK_64X64, lossless ? pd->subsampling_x : 0,
-//                            lossless ? pd->subsampling_y : 0);
-//   const int mu_blocks_wide =
-//       AVMMIN(mi_size_wide[max_unit_bsize], max_blocks_wide);
-//   const int mu_blocks_high =
-//       AVMMIN(mi_size_high[max_unit_bsize], max_blocks_high);
-//
-//   // Keep track of the row and column of the blocks we use so that we know
-//   // if we are in the unrestricted motion border.
-//   int i = 0;
-//   const int mu128_wide = mi_size_wide[BLOCK_128X128] >> pd->subsampling_x;
-//   const int mu128_high = mi_size_high[BLOCK_128X128] >> pd->subsampling_y;
-//   // Loop through each 128x128 block within the current coding block
-//   for (int row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
-//     for (int col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
-//       // Loop through each 64x64 block within the current 128x128 block
-//       for (int r = row128; r < AVMMIN(row128 + mu128_high, max_blocks_high);
-//            r += mu_blocks_high) {
-//         const int unit_height = AVMMIN(mu_blocks_high + r, max_blocks_high);
-//         for (int c = col128; c < AVMMIN(col128 + mu128_wide, max_blocks_wide);
-//              c += mu_blocks_wide) {
-//           const int unit_width = AVMMIN(mu_blocks_wide + c, max_blocks_wide);
-//           for (int blk_row = r; blk_row < unit_height; blk_row += txh_unit) {
-//             for (int blk_col = c; blk_col < unit_width; blk_col += txw_unit) {
-//               visit(plane, i, blk_row, blk_col, plane_bsize, tx_size, arg);
-//               i += step;
-//             }
-//           }
-//         }
-//       }
-//     }
-//   }
-// }
-//
+void av2_foreach_transformed_block_in_plane(
+    const MACROBLOCKD *const xd, BLOCK_SIZE plane_bsize, int plane,
+    foreach_transformed_block_visitor visit, void *arg) {
+  const struct macroblockd_plane *const pd = &xd->plane[plane];
+  // block and transform sizes, in number of 4x4 blocks log 2 ("*_b")
+  // 4x4=0, 8x8=2, 16x16=4, 32x32=6, 64x64=8
+  // transform size varies per plane, look it up in a common way.
+  const TX_SIZE tx_size = av2_get_tx_size(plane, xd);
+  const uint8_t txw_unit = tx_size_wide_unit[tx_size];
+  const uint8_t txh_unit = tx_size_high_unit[tx_size];
+  const int step = txw_unit * txh_unit;
+
+  // If mb_to_right_edge is < 0 we are in a situation in which
+  // the current block size extends into the UMV and we won't
+  // visit the sub blocks that are wholly within the UMV.
+  const int max_blocks_wide = max_block_wide(xd, plane_bsize, plane);
+  const int max_blocks_high = max_block_high(xd, plane_bsize, plane);
+  const MB_MODE_INFO *mbmi = xd->mi[0];
+  const int lossless = xd->lossless[mbmi->segment_id];
+  const BLOCK_SIZE max_unit_bsize =
+      get_plane_block_size(BLOCK_64X64, lossless ? pd->subsampling_x : 0,
+                           lossless ? pd->subsampling_y : 0);
+  const int mu_blocks_wide =
+      AVMMIN(mi_size_wide[max_unit_bsize], max_blocks_wide);
+  const int mu_blocks_high =
+      AVMMIN(mi_size_high[max_unit_bsize], max_blocks_high);
+
+  // Keep track of the row and column of the blocks we use so that we know
+  // if we are in the unrestricted motion border.
+  int i = 0;
+  const int mu128_wide = mi_size_wide[BLOCK_128X128] >> pd->subsampling_x;
+  const int mu128_high = mi_size_high[BLOCK_128X128] >> pd->subsampling_y;
+  // Loop through each 128x128 block within the current coding block
+  for (int row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
+    for (int col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
+      // Loop through each 64x64 block within the current 128x128 block
+      for (int r = row128; r < AVMMIN(row128 + mu128_high, max_blocks_high);
+           r += mu_blocks_high) {
+        const int unit_height = AVMMIN(mu_blocks_high + r, max_blocks_high);
+        for (int c = col128; c < AVMMIN(col128 + mu128_wide, max_blocks_wide);
+             c += mu_blocks_wide) {
+          const int unit_width = AVMMIN(mu_blocks_wide + c, max_blocks_wide);
+          for (int blk_row = r; blk_row < unit_height; blk_row += txh_unit) {
+            for (int blk_col = c; blk_col < unit_width; blk_col += txw_unit) {
+              visit(plane, i, blk_row, blk_col, plane_bsize, tx_size, arg);
+              i += step;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 // typedef struct encode_block_pass1_args {
 //   AV2_COMP *cpi;
 //   MACROBLOCK *x;
@@ -1416,8 +1437,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col,
                               is_reduced_tx_set_used(cm, plane_type));
     TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
         //is_stat_generation_stage(cpi) ? DCT_DCT : get_primary_tx_type(tx_type);
-    //av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size,
-    //                 cm->width, cm->height, primary_tx_type);
+    av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size,
+                    cm->width, cm->height, primary_tx_type);
 
     TxfmParam txfm_param;
     QUANT_PARAM quant_param;
@@ -1659,8 +1680,8 @@ void av2_encode_intra_block_plane(const struct AV2_COMP *cpi, MACROBLOCK *x,
       }
     }
   } else {
-    //av2_foreach_transformed_block_in_plane(
-    //    xd, plane_bsize, plane, encode_block_intra_and_set_context, &arg);
+    av2_foreach_transformed_block_in_plane(
+        xd, plane_bsize, plane, encode_block_intra_and_set_context, &arg);
   }
 }
 //
