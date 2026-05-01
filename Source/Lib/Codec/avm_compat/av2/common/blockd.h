@@ -1538,8 +1538,8 @@ typedef struct macroblockd_plane {
   int subsampling_y;
   struct buf_2d dst;
   struct buf_2d pre[2];
-  //ENTROPY_CONTEXT *above_entropy_context;
-  //ENTROPY_CONTEXT *left_entropy_context;
+  ENTROPY_CONTEXT *above_entropy_context;
+  ENTROPY_CONTEXT *left_entropy_context;
 
   // The dequantizers below are true dequantizers used only in the
   // dequantization process.  They have the same coefficient
@@ -2130,15 +2130,23 @@ typedef struct macroblockd {
    * above_entropy_context[i][j] corresponds to above entropy context for ith
    * plane and jth mi column of this *frame*, wrt current 'mi_row'.
    * These are pointers into 'cm->above_contexts.entropy'.
+   *
+   * Base pointers for the above entropy context rows, one per plane.
+   * Each pointer is set to SVT's NeighborArrayUnit::top_array so that
+   * pd->above_entropy_context can be offset into it per block.
    */
-  //ENTROPY_CONTEXT *above_entropy_context[MAX_MB_PLANE];
+  ENTROPY_CONTEXT *above_entropy_context[MAX_MB_PLANE];
   /*!
    * Entropy contexts for the left blocks.
    * left_entropy_context[i][j] corresponds to left entropy context for ith
    * plane and jth mi row of this *superblock*, wrt current 'mi_col'.
    * Note: These contain actual data, NOT pointers.
+   *
+   * Base pointers for the left entropy context columns, one per plane.
+   * Each pointer is set to SVT's NeighborArrayUnit::left_array, and should be
+   * indexed relative to the SB origin to match the libavm usage.
    */
-  //ENTROPY_CONTEXT left_entropy_context[MAX_MB_PLANE][MAX_MIB_SIZE];
+  ENTROPY_CONTEXT *left_entropy_context[MAX_MB_PLANE];
 
   /*!
    * Partition contexts for the above blocks.
@@ -3269,8 +3277,8 @@ static INLINE TX_SIZE av2_get_tx_size(int plane, const MACROBLOCKD *xd) {
                                pd->subsampling_y);
 }
 
-// void av2_reset_entropy_context(MACROBLOCKD *xd, BLOCK_SIZE bsize,
-//                                const int num_planes);
+void av2_reset_entropy_context(MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                               const int num_planes);
 
 // // Resets the bank data structure holding LR_BANK_SIZE nonseparable Wiener
 // // filters. The bank holds a rootating buffer of filters.
@@ -3308,10 +3316,10 @@ typedef void (*foreach_transformed_block_visitor)(int plane, int block,
 
 // void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride);
 
-// void av2_set_entropy_contexts(const MACROBLOCKD *xd,
-//                               struct macroblockd_plane *pd, int plane,
-//                               BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
-//                               int has_eob, int aoff, int loff);
+void av2_set_entropy_contexts(const MACROBLOCKD *xd,
+                              struct macroblockd_plane *pd, int plane,
+                              BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
+                              int has_eob, int aoff, int loff);
 
 // void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride);
 // void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,

@@ -1228,6 +1228,19 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                 if (blk_row >= plane_unit_height || blk_col >= plane_unit_width)
                                     continue;
 
+                                // Update the entropy context for this TXB. In libavm this is done at an
+                                // earlier stage.
+                                TXB_CTX txb_ctx;
+                                get_txb_ctx(plane_bsize, tx_size, plane, pd->above_entropy_context + col,
+                                    pd->left_entropy_context + row, &txb_ctx,
+                                    mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                    cm->seq_params.enable_fsc);
+                                CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
+                                const int txb_offset =
+                                    x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+                                uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
+                                entropy_ctx[block[plane]] = txb_ctx.txb_skip_ctx;
+
                                 const int code_rest = av2_write_sig_txtype(
                                     cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
                                 const TX_TYPE tx_type = av2_get_tx_type(
@@ -1247,6 +1260,10 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                 //            block[plane], tx_size);
                                 //    }
                                 //}
+
+                                // Update neighbour arrays
+                                av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col, blk_row);
+
                                 block[plane] += step;
                             }
                         }
@@ -1291,6 +1308,19 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                     //    block[AVM_PLANE_U] += step;
                                     //}
 
+                                    // Update the entropy context for this TXB. In libavm this is done during encdec.
+                                    // See av2_update_and_record_txb_context.
+                                    TXB_CTX txb_ctx;
+                                    get_txb_ctx(plane_bsize, tx_size, plane, pd->above_entropy_context + col,
+                                        pd->left_entropy_context + row, &txb_ctx,
+                                        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                        cm->seq_params.enable_fsc);
+                                    CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
+                                    const int txb_offset =
+                                        x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+                                    uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
+                                    entropy_ctx[block[plane]] = txb_ctx.txb_skip_ctx;
+
                                     const int code_rest = av2_write_sig_txtype(
                                         cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
                                     const TX_TYPE tx_type = av2_get_tx_type(
@@ -1310,6 +1340,10 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                     //            block[plane], tx_size);
                                     //    }
                                     //}
+
+                                    // Update neighbour arrays
+                                    av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col, blk_row);
+
                                     block[plane] += step;
                                 }
                             }
@@ -1317,6 +1351,18 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                     }
                 }
             }
+        }
+    }
+
+    // below update of cb_offset done in encode_b() in libavm.
+    for (int plane = 0; plane < 3; ++plane) {
+        if (plane == 0) {
+            x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
+        }
+        else if (xd->is_chroma_ref) {
+            const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
+            x->mbmi_ext_frame->cb_offset[plane] +=
+                block_size_wide[bsize_base] * block_size_high[bsize_base];
         }
     }
 }

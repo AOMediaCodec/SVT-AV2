@@ -137,65 +137,66 @@ PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO* mi) {
 //  sbi->ptree_root[idx] = av2_alloc_ptree_node(NULL, 0);
 //}
 //
-//void av2_set_entropy_contexts(const MACROBLOCKD *xd,
-//                              struct macroblockd_plane *pd, int plane,
-//                              BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
-//                              int has_eob, int aoff, int loff) {
-//  ENTROPY_CONTEXT *const a = pd->above_entropy_context + aoff;
-//  ENTROPY_CONTEXT *const l = pd->left_entropy_context + loff;
-//  const int txs_wide = tx_size_wide_unit[tx_size];
-//  const int txs_high = tx_size_high_unit[tx_size];
-//
-//  // above
-//  if (has_eob && xd->mb_to_right_edge < 0) {
-//    const int blocks_wide = max_block_wide(xd, plane_bsize, plane);
-//    const int above_contexts = AVMMIN(txs_wide, blocks_wide - aoff);
-//    memset(a, has_eob, sizeof(*a) * above_contexts);
-//    memset(a + above_contexts, 0, sizeof(*a) * (txs_wide - above_contexts));
-//  } else {
-//    memset(a, has_eob, sizeof(*a) * txs_wide);
-//  }
-//
-//  // left
-//  if (has_eob && xd->mb_to_bottom_edge < 0) {
-//    const int blocks_high = max_block_high(xd, plane_bsize, plane);
-//    const int left_contexts = AVMMIN(txs_high, blocks_high - loff);
-//    memset(l, has_eob, sizeof(*l) * left_contexts);
-//    memset(l + left_contexts, 0, sizeof(*l) * (txs_high - left_contexts));
-//  } else {
-//    memset(l, has_eob, sizeof(*l) * txs_high);
-//  }
-//}
-//
-//void av2_reset_entropy_context(MACROBLOCKD *xd, BLOCK_SIZE bsize,
-//                               const int num_planes) {
-//  // TODO(chiyotsai): This part is needed to avoid encoder/decoder mismatch.
-//  // Investigate why this is the case. It seems like on the decoder side, the
-//  // decoder is failing to clear the context after encoding a skip_txfm chroma
-//  // block.
-//  const int plane_start = (xd->tree_type == CHROMA_PART);
-//  int plane_end = 0;
-//  switch (xd->tree_type) {
-//    case LUMA_PART: plane_end = 1; break;
-//    case CHROMA_PART: plane_end = num_planes; break;
-//    case SHARED_PART:
-//      plane_end = 1 + (num_planes - 1) * xd->is_chroma_ref;
-//      break;
-//    default: assert(0);
-//  }
-//  for (int i = plane_start; i < plane_end; ++i) {
-//    struct macroblockd_plane *const pd = &xd->plane[i];
-//    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
-//        xd, xd->mi[0], i, pd->subsampling_x, pd->subsampling_y);
-//    (void)bsize;
-//    const int txs_wide = mi_size_wide[plane_bsize];
-//    const int txs_high = mi_size_high[plane_bsize];
-//    memset(pd->above_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_wide);
-//    memset(pd->left_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_high);
-//  }
-//}
-//
-//// Resets the LR decoding state before decoding each coded tile and
+
+void av2_set_entropy_contexts(const MACROBLOCKD *xd,
+                              struct macroblockd_plane *pd, int plane,
+                              BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
+                              int has_eob, int aoff, int loff) {
+  ENTROPY_CONTEXT *const a = pd->above_entropy_context + aoff;
+  ENTROPY_CONTEXT *const l = pd->left_entropy_context + loff;
+  const int txs_wide = tx_size_wide_unit[tx_size];
+  const int txs_high = tx_size_high_unit[tx_size];
+
+  // above
+  if (has_eob && xd->mb_to_right_edge < 0) {
+    const int blocks_wide = max_block_wide(xd, plane_bsize, plane);
+    const int above_contexts = AVMMIN(txs_wide, blocks_wide - aoff);
+    memset(a, has_eob, sizeof(*a) * above_contexts);
+    memset(a + above_contexts, 0, sizeof(*a) * (txs_wide - above_contexts));
+  } else {
+    memset(a, has_eob, sizeof(*a) * txs_wide);
+  }
+
+  // left
+  if (has_eob && xd->mb_to_bottom_edge < 0) {
+    const int blocks_high = max_block_high(xd, plane_bsize, plane);
+    const int left_contexts = AVMMIN(txs_high, blocks_high - loff);
+    memset(l, has_eob, sizeof(*l) * left_contexts);
+    memset(l + left_contexts, 0, sizeof(*l) * (txs_high - left_contexts));
+  } else {
+    memset(l, has_eob, sizeof(*l) * txs_high);
+  }
+}
+
+void av2_reset_entropy_context(MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                               const int num_planes) {
+  // TODO(chiyotsai): This part is needed to avoid encoder/decoder mismatch.
+  // Investigate why this is the case. It seems like on the decoder side, the
+  // decoder is failing to clear the context after encoding a skip_txfm chroma
+  // block.
+  const int plane_start = (xd->tree_type == CHROMA_PART);
+  int plane_end = 0;
+  switch (xd->tree_type) {
+    case LUMA_PART: plane_end = 1; break;
+    case CHROMA_PART: plane_end = num_planes; break;
+    case SHARED_PART:
+      plane_end = 1 + (num_planes - 1) * xd->is_chroma_ref;
+      break;
+    default: assert(0);
+  }
+  for (int i = plane_start; i < plane_end; ++i) {
+    struct macroblockd_plane *const pd = &xd->plane[i];
+    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
+        xd, xd->mi[0], i, pd->subsampling_x, pd->subsampling_y);
+    (void)bsize;
+    const int txs_wide = mi_size_wide[plane_bsize];
+    const int txs_high = mi_size_high[plane_bsize];
+    memset(pd->above_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_wide);
+    memset(pd->left_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_high);
+  }
+}
+
+// Resets the LR decoding state before decoding each coded tile and
 //// associated LR coefficients
 //void av2_reset_loop_restoration(MACROBLOCKD *xd, int plane_start, int plane_end,
 //                                const int *num_filter_classes) {

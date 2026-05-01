@@ -697,8 +697,8 @@ int av2_write_sig_txtype(const AV2_COMMON *const cm, MACROBLOCK *const x,
                          int block, TX_SIZE tx_size) {
   MACROBLOCKD *xd = &x->e_mbd;
   const CB_COEFF_BUFFER *cb_coef_buff = x->cb_coef_buff;
-  const int txb_offset = 0;
-      //x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+  const int txb_offset =
+      x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
 
   const int width = get_txb_wide(tx_size);
   const int height = get_txb_high(tx_size);
@@ -711,8 +711,7 @@ int av2_write_sig_txtype(const AV2_COMMON *const cm, MACROBLOCK *const x,
   const uint16_t bob_code = bob_txb[block];
   const uint8_t *entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
 
-  // TODO: update how contexts are handled
-  int txb_skip_ctx = plane == 1? 6 : 0; //(entropy_ctx[block] & TXB_SKIP_CTX_MASK);
+  int txb_skip_ctx = (entropy_ctx[block] & TXB_SKIP_CTX_MASK);
   if (plane == AVM_PLANE_V) {
     txb_skip_ctx += (xd->eob_u_flag ? V_TXB_SKIP_CONTEXT_OFFSET : 0);
   }

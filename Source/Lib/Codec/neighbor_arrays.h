@@ -79,6 +79,8 @@ EbErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uin
                                              uint8_t type_mask);
 
 void svt_aom_neighbor_array_unit_reset(NeighborArrayUnit* na_unit_ptr);
+// Zero-initialise top/left/top-left arrays (context value 0 = no neighbour).
+void svt_aom_neighbor_array_unit_reset_zero(NeighborArrayUnit* na_unit_ptr);
 
 void svt_aom_neighbor_array_unit_reset32(NeighborArrayUnit32* na_unit_ptr);
 
