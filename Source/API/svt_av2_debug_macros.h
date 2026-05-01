@@ -42,6 +42,7 @@ extern "C" {
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
+#define SHUT_DUAL_FILTER    1 // remove the dual filter interpolation
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
