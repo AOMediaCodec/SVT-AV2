@@ -56,9 +56,11 @@ EbErrorType svt_aom_entropy_coding_context_ctor(EbThreadContext* thread_ctx, con
 static void entropy_coding_reset_neighbor_arrays(PictureControlSet* pcs, uint16_t tile_idx) {
     svt_aom_neighbor_array_unit_reset(pcs->partition_context_na[tile_idx]);
 
-    svt_aom_neighbor_array_unit_reset(pcs->luma_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->cb_dc_sign_level_coeff_na[tile_idx]);
-    svt_aom_neighbor_array_unit_reset(pcs->cr_dc_sign_level_coeff_na[tile_idx]);
+    // Zero-init so libavm's get_txb_ctx reads 0 (no-neighbour) at boundaries
+    // instead of the 0xFF sentinel used by SVT's svt_aom_get_txb_ctx.
+    svt_aom_neighbor_array_unit_reset_zero(pcs->luma_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->cb_dc_sign_level_coeff_na[tile_idx]);
+    svt_aom_neighbor_array_unit_reset_zero(pcs->cr_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->txfm_context_array[tile_idx]);
     svt_aom_neighbor_array_unit_reset(pcs->segmentation_id_pred_array[tile_idx]);
     return;
@@ -214,7 +216,12 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //MACROBLOCKD  xdc;
                     MACROBLOCKD* xd      = &x->e_mbd;
                     CB_COEFF_BUFFER* cb_coef_buff = calloc(1, sizeof(CB_COEFF_BUFFER));
+                    MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
                     x->cb_coef_buff = cb_coef_buff;
+                    x->mbmi_ext_frame = &mbmi_ext_frame;
+                    x->mbmi_ext_frame->cb_offset[0] = 0;
+                    x->mbmi_ext_frame->cb_offset[1] = 0;
+                    x->mbmi_ext_frame->cb_offset[2] = 0;
                     xd->tree_type        = SHARED_PART;
                     xd->tile_ctx         = pcs->ec_info[tile_idx]->ec->fc;
                     xd->above_right_mbmi = NULL;
@@ -280,6 +287,30 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     if (mi_col == 0) {
                         memset(xd->left_partition_context[/*plane*/ 0], 0, sizeof(PARTITION_CONTEXT) * 64);
                     }
+
+                    // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
+                    // The left entropy context is with respect to the superblock (hence we apply an offset).
+                    left_neigh_idx = get_neighbor_array_unit_left_index(pcs->luma_dc_sign_level_coeff_na[tile_idx],
+                        mi_row << 2);
+                    xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
+                    xd->left_entropy_context[0]= (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+
+                    left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cb_dc_sign_level_coeff_na[tile_idx],
+                        mi_row << 2);
+                    xd->above_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
+                    xd->left_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+
+                    left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cr_dc_sign_level_coeff_na[tile_idx],
+                        mi_row << 2);
+                    xd->above_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
+                    xd->left_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+
+                    xd->plane[0].above_entropy_context = xd->above_entropy_context[0];
+                    xd->plane[0].left_entropy_context = xd->left_entropy_context[0];
+                    xd->plane[1].above_entropy_context = xd->above_entropy_context[1];
+                    xd->plane[1].left_entropy_context = xd->left_entropy_context[1];
+                    xd->plane[2].above_entropy_context = xd->above_entropy_context[2];
+                    xd->plane[2].left_entropy_context = xd->left_entropy_context[2];
                     // End temporary initializations
 #endif
 
