@@ -2059,6 +2059,7 @@ static void model_rd_for_sb(PictureControlSet* pcs, EbPictureBufferDesc* predict
     *out_dist_sum = dist_sum;
 }
 
+#if !SHUT_DUAL_FILTER
 #define DUAL_FILTER_SET_SIZE (SWITCHABLE_FILTERS * SWITCHABLE_FILTERS)
 static const int32_t filter_sets[DUAL_FILTER_SET_SIZE][2] = {
     {0, 0},
@@ -2071,6 +2072,7 @@ static const int32_t filter_sets[DUAL_FILTER_SET_SIZE][2] = {
     {2, 1},
     {2, 2},
 };
+#endif
 
 // Search for the best interpolation filter; updates the interp filter under the candidate.
 // For fullpel candidates, interp filter doesn't impact the prediction, but the filter with the
@@ -2080,7 +2082,9 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
                                         ModeDecisionCandidateBuffer* cand_bf, EbPictureBufferDesc* ref_pic_list0,
                                         EbPictureBufferDesc* ref_pic_list1, uint8_t hbd_md, uint8_t bit_depth) {
     SequenceControlSet* scs                = pcs->scs;
+#if !SHUT_DUAL_FILTER
     const uint8_t       enable_dual_filter = scs->seq_header.enable_dual_filter;
+#endif
     const uint32_t      encoder_bit_depth  = scs->static_config.encoder_bit_depth;
 
     /* Save the original interp filter because the compensation is likely available
@@ -2116,14 +2120,22 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
     uint32_t best_filters    = 0;
 
     // Loop over allowable filter combinations and select the best one
+#if SHUT_DUAL_FILTER
+    for (InterpFilter filter = EIGHTTAP_REGULAR; filter < SWITCHABLE_FILTERS; filter++) {
+#else
     for (unsigned int i = 0; i < DUAL_FILTER_SET_SIZE; i++) {
         // If dual filter is disabled, only test combos that use the same horizontal and vertical filter
         if (enable_dual_filter == 0 && (filter_sets[i][0] != filter_sets[i][1])) {
             continue;
         }
+#endif
 
+#if SHUT_DUAL_FILTER
+        cand_bf->cand->block_mi.interp_filters = av1_broadcast_interp_filter(filter);
+#else
         cand_bf->cand->block_mi.interp_filters = av1_make_interp_filters((InterpFilter)filter_sets[i][0],
                                                                          (InterpFilter)filter_sets[i][1]);
+#endif
 
         // TODO: Update switchable rate
         const int32_t tmp_rs = 0;
@@ -2186,11 +2198,19 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
             tmp_rd = RDCOST(full_lambda_divided, tmp_rs + tmp_rate, tmp_dist);
         }
 
+#if SHUT_DUAL_FILTER
+        if (scs->vq_ctrls.sharpness_ctrls.ifs && pcs->ppcs->is_noise_level) {
+            if (filter == EIGHTTAP_SMOOTH) {
+                tmp_rd = (tmp_rd * ifs_smooth_bias[pcs->ppcs->picture_qp]) / 100;
+            }
+        }
+#else
         if (scs->vq_ctrls.sharpness_ctrls.ifs && pcs->ppcs->is_noise_level) {
             if (filter_sets[i][0] == 1 || filter_sets[i][1] == 1) {
                 tmp_rd = (tmp_rd * ifs_smooth_bias[pcs->ppcs->picture_qp]) / 100;
             }
         }
+#endif
 
         // Update best interpoaltion filter
         if (tmp_rd < rd) {

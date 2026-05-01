@@ -88,7 +88,9 @@ EbErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, EbPtr object_
 
     // 0 - disable dual interpolation filter
     // 1 - enable vertical and horiz filter selection
+#if !SHUT_DUAL_FILTER
     scs->seq_header.enable_dual_filter = 0;
+#endif
 
     // 0 - force off
     // 1 - force on

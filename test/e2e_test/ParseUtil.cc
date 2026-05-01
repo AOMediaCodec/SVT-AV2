@@ -338,7 +338,9 @@ EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
         seq_header->enable_interintra_compound = 0;
         seq_header->enable_masked_compound = 0;
         seq_header->enable_warped_motion = 0;
+#if !SHUT_DUAL_FILTER
         seq_header->enable_dual_filter = 0;
+#endif
         seq_header->order_hint_info.enable_jnt_comp = 0;
         seq_header->order_hint_info.enable_ref_frame_mvs = 0;
         seq_header->seq_force_screen_content_tools = 2;
@@ -348,7 +350,11 @@ EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
         seq_header->enable_interintra_compound = svt_aom_dec_get_bits(bs, 1);
         seq_header->enable_masked_compound = svt_aom_dec_get_bits(bs, 1);
         seq_header->enable_warped_motion = svt_aom_dec_get_bits(bs, 1);
+#if !SHUT_DUAL_FILTER
         seq_header->enable_dual_filter = svt_aom_dec_get_bits(bs, 1);
+#else
+        svt_aom_dec_get_bits(bs, 1);
+#endif
         seq_header->order_hint_info.enable_order_hint =
             svt_aom_dec_get_bits(bs, 1);
         if (seq_header->order_hint_info.enable_order_hint) {
@@ -435,7 +441,9 @@ void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
     seg_header.seq_force_integer_mv = SELECT_INTEGER_MV;
     seg_header.order_hint_info.enable_ref_frame_mvs = 0;
     seg_header.order_hint_info.enable_jnt_comp = 0;
+#if !SHUT_DUAL_FILTER
     seg_header.enable_dual_filter = 0;
+#endif
     seg_header.enable_warped_motion = 0;
     seg_header.enable_masked_compound = 0;
     seg_header.enable_intra_edge_filter = 0;
@@ -463,7 +471,9 @@ void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
         stream_info->enable_intra_edge_filter =
             seg_header.enable_intra_edge_filter;
         stream_info->enable_masked_compound = seg_header.enable_masked_compound;
+#if !SHUT_DUAL_FILTER
         stream_info->enable_dual_filter = seg_header.enable_dual_filter;
+#endif
         stream_info->enable_jnt_comp =
             seg_header.order_hint_info.enable_jnt_comp;
         stream_info->enable_ref_frame_mvs =

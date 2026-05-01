@@ -109,7 +109,9 @@ class RefDecoder {
         int enable_filter_intra;
         int enable_intra_edge_filter;
         int enable_masked_compound;
+#if !SHUT_DUAL_FILTER
         int enable_dual_filter;
+#endif
         int enable_jnt_comp;
         int enable_ref_frame_mvs;
         int enable_warped_motion;
