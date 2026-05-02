@@ -966,10 +966,18 @@ typedef struct SvtAv2EncConfiguration {
      */
     double ac_bias;
 
+    /**
+     * @brief Enable MCTF for key frames.
+     * 0 = off
+     * 1 = on
+     * Default is 1. */
+    bool enable_tf_key;
+
     // clang-format off
     /* Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct */
     uint8_t padding[128
         - sizeof(PredStructure) + sizeof (uint8_t) // pred_strucutre type was changed from uint8_t to PredStructure
+        - sizeof(bool) // add the ability to shut MCTF for key frames
     ];
 
     // AV2 related encoder configs
