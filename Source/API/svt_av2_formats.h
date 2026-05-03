@@ -10,8 +10,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbSvtAv2Formats_h
-#define EbSvtAv2Formats_h
+#ifndef SVT_AV2_FORMATS_H
+#define SVT_AV2_FORMATS_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -122,4 +122,4 @@ typedef enum EbChromaSamplePosition {
 }
 #endif // __cplusplus
 
-#endif // EbSvtAv2Formats_h
+#endif // SVT_AV2_FORMATS_H

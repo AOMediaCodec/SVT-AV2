@@ -16,13 +16,13 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/)
 
 set(all_files
     ../API/avm_definitions.h
-    ../API/EbConfigMacros.h
-    ../API/EbDebugMacros.h
-    ../API/EbSvtAv2.h
-    ../API/EbSvtAv2Enc.h
-    ../API/EbSvtAv2ErrorCodes.h
-    ../API/EbSvtAv2Formats.h
-    ../API/EbSvtAv2Metadata.h
+    ../API/config_macros.h
+    ../API/debug_macros.h
+    ../API/svt_av2.h
+    ../API/svt_av2_enc.h
+    ../API/svt_av2_error_codes.h
+    ../API/svt_av2_formats.h
+    ../API/svt_av2_metadata.h
     app_config.c
     app_config.h
     app_context.c

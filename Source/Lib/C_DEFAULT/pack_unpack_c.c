@@ -10,7 +10,7 @@
 */
 
 #include "pack_unpack_c.h"
-#include "EbSvtAv2.h"
+#include "svt_av2.h"
 
 /************************************************
 * pack 8 and 2 bit 2D data into 10 bit data

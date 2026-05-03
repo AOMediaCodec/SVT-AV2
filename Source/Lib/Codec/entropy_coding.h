@@ -25,7 +25,7 @@
 #include "packetization_process.h"
 #include "md_process.h"
 #include "inter_prediction.h"
-#include "EbSvtAv2Metadata.h"
+#include "svt_av2_metadata.h"
 #include "common_utils.h"
 #ifdef __cplusplus
 extern "C" {

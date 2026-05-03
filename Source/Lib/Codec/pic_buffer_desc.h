@@ -15,7 +15,7 @@
 #include <stdio.h>
 
 #include "definitions.h"
-#include "EbSvtAv2Formats.h"
+#include "svt_av2_formats.h"
 #include "object.h"
 #ifdef __cplusplus
 extern "C" {

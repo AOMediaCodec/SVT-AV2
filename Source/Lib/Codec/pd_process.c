@@ -24,7 +24,7 @@
 #include "pic_analysis_results.h"
 #include "pd_results.h"
 #include "reference_object.h"
-#include "EbSvtAv2ErrorCodes.h"
+#include "svt_av2_error_codes.h"
 #include "temporal_filtering.h"
 #include "object.h"
 #include "utility.h"

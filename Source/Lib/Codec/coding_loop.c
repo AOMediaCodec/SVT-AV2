@@ -18,7 +18,7 @@
 #include "pic_operators.h"
 #include "segmentation.h"
 #include "enc_dec_process.h"
-#include "EbSvtAv2ErrorCodes.h"
+#include "svt_av2_error_codes.h"
 #include "transforms.h"
 #include "inv_transforms.h"
 #include "md_config_process.h"

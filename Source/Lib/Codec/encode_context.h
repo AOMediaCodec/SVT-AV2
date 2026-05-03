@@ -15,7 +15,7 @@
 #include <stdio.h>
 
 #include "definitions.h"
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "pd_reorder_queue.h"
 #include "pd_queue.h"
 #include "pic_manager_queue.h"

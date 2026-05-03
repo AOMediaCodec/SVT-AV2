@@ -25,8 +25,8 @@
 * - #if 0 / #if 1 are not to be used
 */
 
-#ifndef EbDebugMacros_h
-#define EbDebugMacros_h
+#ifndef DEBUG_MACROS_H
+#define DEBUG_MACROS_H
 
 // clang-format off
 
@@ -95,4 +95,4 @@ extern "C" {
 
 // clang-format on
 
-#endif // EbDebugMacros_h
+#endif // DEBUG_MACROS_H

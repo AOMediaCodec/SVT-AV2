@@ -13,7 +13,7 @@
 #define EbEncHandle_h
 
 #include "definitions.h"
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "pic_buffer_desc.h"
 #include "sys_resource_manager.h"
 #include "sequence_control_set.h"

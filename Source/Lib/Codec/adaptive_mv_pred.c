@@ -14,7 +14,7 @@
 
 #include "definitions.h"
 #include "adaptive_mv_pred.h"
-#include "EbSvtAv2.h"
+#include "svt_av2.h"
 #include "md_process.h"
 #include "common_utils.h"
 #include "entropy_coding.h"

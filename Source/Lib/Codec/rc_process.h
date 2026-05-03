@@ -12,10 +12,10 @@
 #ifndef EbRateControl_h
 #define EbRateControl_h
 
-#include "EbDebugMacros.h"
+#include "debug_macros.h"
 #include "definitions.h"
 #include "sys_resource_manager.h"
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "pcs.h"
 #include "object.h"
 

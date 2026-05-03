@@ -13,7 +13,7 @@
 #ifndef EbIntraPrediction_h
 #define EbIntraPrediction_h
 
-#include "EbSvtAv2.h"
+#include "svt_av2.h"
 #include "object.h"
 #include "block_structures.h"
 #include "common_utils.h"

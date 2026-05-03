@@ -17,8 +17,8 @@
 * - all macros must be prefixed with CONFIG_
 */
 
-#ifndef EbConfigMacros_h
-#define EbConfigMacros_h
+#ifndef CONFIG_MACROS_H
+#define CONFIG_MACROS_H
 
 // clang-format off
 
@@ -81,4 +81,4 @@
 
 // clang-format on
 
-#endif // EbConfigMacros_h
+#endif // CONFIG_MACROS_H

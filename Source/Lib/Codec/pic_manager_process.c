@@ -22,7 +22,7 @@
 #include "pic_manager_queue.h"
 #include "pred_structure.h"
 #include "rc_tasks.h"
-#include "EbSvtAv2ErrorCodes.h"
+#include "svt_av2_error_codes.h"
 #include "entropy_coding.h"
 #include "svt_log.h"
 #include "pic_operators.h"

@@ -14,8 +14,8 @@
 #include <math.h>
 #include <string.h>
 
-#include "EbSvtAv2Metadata.h"
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_metadata.h"
+#include "svt_av2_enc.h"
 #include "svt_log.h"
 #include "svt_malloc.h"
 

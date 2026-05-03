@@ -26,7 +26,7 @@
 #include <math.h>
 #include <float.h>
 #include "FrameQueue.h"
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 
 namespace svt_av2_e2e_tools {
 static inline bool compare_image(const VideoFrame *recon,

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbSvtAv2Metadata_h
-#define EbSvtAv2Metadata_h
+#ifndef SVT_AV2_METADATA_H
+#define SVT_AV2_METADATA_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,8 +18,8 @@ extern "C" {
 
 #include <stdio.h>
 #include <string.h> //for 'memcpy'
-#include "EbSvtAv2.h"
-#include "EbSvtAv2Enc.h"
+#include "svt_av2.h"
+#include "svt_av2_enc.h"
 
 struct EbBufferHeaderType;
 
@@ -153,4 +153,4 @@ EB_API int svt_aom_parse_content_light_level(struct EbContentLightLevel* cll, co
 }
 #endif // __cplusplus
 
-#endif // EbSvtAv2Metadata_h
+#endif // SVT_AV2_METADATA_H

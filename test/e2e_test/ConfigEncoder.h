@@ -12,8 +12,8 @@
 
 #ifndef _SVT_AV2_CONFIG_ENCODER_H_
 #define _SVT_AV2_CONFIG_ENCODER_H_
-#include "EbSvtAv2.h"
-#include "EbSvtAv2Enc.h"
+#include "svt_av2.h"
+#include "svt_av2_enc.h"
 #include "app_config.h"
 #include <string>
 #include <memory>
