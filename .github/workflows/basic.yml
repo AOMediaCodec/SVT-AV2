@@ -56,7 +56,7 @@ jobs:
           cmake_version=$(grep 'PROJECT_VERSION:' ver/CMakeCache.txt | cut -d '=' -f2)
           header_version=$(
           cc -E -P -x c -I Source/API/ - <<'eof' | tail -n 1
-          #include <EbSvtAv2.h>
+          #include <svt_av2.h>
           #define concat(a, b, c) a ## . ## b ## . ## c
           #define concat2(a, b, c) concat(a, b, c)
           concat2(SVT_AV2_VERSION_MAJOR, SVT_AV2_VERSION_MINOR, SVT_AV2_VERSION_PATCHLEVEL)
