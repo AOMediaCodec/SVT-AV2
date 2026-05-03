@@ -20,7 +20,7 @@
  ******************************************************************************/
 #include <algorithm>
 
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "Y4mVideoSource.h"
 #include "YuvVideoSource.h"
 #include "DummyVideoSource.h"
@@ -30,7 +30,7 @@
 #include "SvtAv2E2EFramework.h"
 #include "CompareTools.h"
 #include "ConfigEncoder.h"
-#include "EbSvtAv2Metadata.h"
+#include "svt_av2_metadata.h"
 
 #ifdef _WIN32
 #define fseeko _fseeki64

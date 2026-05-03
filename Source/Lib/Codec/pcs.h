@@ -12,7 +12,7 @@
 #ifndef EbPictureControlSet_h
 #define EbPictureControlSet_h
 
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "definitions.h"
 #include "sys_resource_manager.h"
 #include "pic_buffer_desc.h"

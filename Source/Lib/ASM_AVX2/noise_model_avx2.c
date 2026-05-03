@@ -9,7 +9,7 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#include "EbConfigMacros.h"
+#include "config_macros.h"
 
 #if CONFIG_ENABLE_FILM_GRAIN
 

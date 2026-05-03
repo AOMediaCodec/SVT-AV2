@@ -12,8 +12,8 @@
 #ifndef EbMetadataHandle_h
 #define EbMetadataHandle_h
 
-#include "EbSvtAv2.h"
-#include "EbSvtAv2Metadata.h"
+#include "svt_av2.h"
+#include "svt_av2_metadata.h"
 
 EbErrorType svt_aom_copy_metadata_buffer(EbBufferHeaderType* dst, const SvtMetadataArrayT* const src);
 

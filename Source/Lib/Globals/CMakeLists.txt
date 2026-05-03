@@ -47,4 +47,4 @@ if (BUILD_SHARED_LIBS)
                 PUBLIC EB_DLL
                 PRIVATE EB_BUILDING_SHARED_LIBS)
 endif()
-add_dependencies(GLOBALS EbVersionHeaderGen)
+add_dependencies(GLOBALS VersionHeaderGen)

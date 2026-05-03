@@ -20,7 +20,7 @@
 #include <ctype.h>
 #include <sys/stat.h>
 
-#include "EbSvtAv2Metadata.h"
+#include "svt_av2_metadata.h"
 #include "app_config.h"
 #include "app_context.h"
 #include "app_input_y4m.h"

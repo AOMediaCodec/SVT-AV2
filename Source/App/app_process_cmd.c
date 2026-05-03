@@ -20,7 +20,7 @@
 #include <ctype.h>
 #include "app_context.h"
 #include "app_config.h"
-#include "EbSvtAv2ErrorCodes.h"
+#include "svt_av2_error_codes.h"
 #include "app_input_y4m.h"
 #include "svt_time.h"
 

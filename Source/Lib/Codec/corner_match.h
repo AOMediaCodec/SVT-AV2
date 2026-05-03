@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <memory.h>
-#include "EbDebugMacros.h"
+#include "debug_macros.h"
 #include "definitions.h"
 #include "global_motion.h"
 

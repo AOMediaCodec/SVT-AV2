@@ -12,7 +12,7 @@
 #include <stdlib.h>
 
 #include "encode_context.h"
-#include "EbSvtAv2ErrorCodes.h"
+#include "svt_av2_error_codes.h"
 #include "svt_threads.h"
 
 static EbErrorType create_stats_buffer(FIRSTPASS_STATS** frame_stats_buffer, STATS_BUFFER_CTX* stats_buf_context,

@@ -18,7 +18,7 @@
 #include "enc_dec_tasks.h"
 #include "enc_dec_results.h"
 #include "coding_loop.h"
-#include "EbSvtAv2ErrorCodes.h"
+#include "svt_av2_error_codes.h"
 #include "utility.h"
 //To fix warning C4013: 'svt_convert_16bit_to_8bit' undefined; assuming extern returning int
 #include "common_dsp_rtcd.h"

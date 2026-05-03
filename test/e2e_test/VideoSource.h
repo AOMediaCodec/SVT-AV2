@@ -23,7 +23,7 @@
 #define _SVT_TEST_VIDEO_SOURCE_H_
 #include <string>
 #include <vector>
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "VideoFrame.h"
 #ifdef ENABLE_DEBUG_MONITOR
 #include "VideoMonitor.h"

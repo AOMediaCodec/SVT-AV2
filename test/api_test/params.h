@@ -27,7 +27,7 @@
 #define _TEST_PARAMS_H_
 
 #include <vector>
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "gtest/gtest.h"
 #include "definitions.h"
 
@@ -149,7 +149,7 @@ static const vector<uint32_t> invalid_hierarchical_levels = {
  * reference picture list 0 and the reference picture list 1 will contain the
  * same reference picture.
  *
- * Following values are supported and defined in EbSvtAv2Enc.h
+ * Following values are supported and defined in svt_av2_enc.h
  * ALL_INTRA       0
  * LOW_DELAY       1
  * RANDOM_ACCESS   2

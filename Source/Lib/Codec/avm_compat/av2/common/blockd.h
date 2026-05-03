@@ -14,7 +14,7 @@
 #define AVM_AV2_COMMON_BLOCKD_H_
 #include <stdbool.h>
 #include "../../config/avm_config.h"
-#include "../../../../../API/EbDebugMacros.h"
+#include "../../../../../API/debug_macros.h"
 #include "../../avm_ports/mem.h"
 #include "../../av2/common/enums.h"
 #include "../../avm_dsp/avm_dsp_common.h"

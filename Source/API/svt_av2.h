@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbSvtAv2_h
-#define EbSvtAv2_h
+#ifndef SVT_AV2_H
+#define SVT_AV2_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,9 +18,9 @@ extern "C" {
 
 #include <stdbool.h>
 #include <stdint.h>
-#include "EbSvtAv2Formats.h"
-#include "EbConfigMacros.h"
-#include "EbDebugMacros.h"
+#include "svt_av2_formats.h"
+#include "config_macros.h"
+#include "debug_macros.h"
 
 struct SvtMetadataArray;
 
@@ -425,4 +425,4 @@ typedef uint64_t EbCpuFlags;
 }
 #endif // __cplusplus
 
-#endif // EbSvtAv2_h
+#endif // SVT_AV2_H

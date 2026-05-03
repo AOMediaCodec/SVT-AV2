@@ -12,8 +12,8 @@
 #ifndef EbEncSettings_h
 #define EbEncSettings_h
 
-#include "EbSvtAv2Enc.h"
-#include "EbDebugMacros.h"
+#include "svt_av2_enc.h"
+#include "debug_macros.h"
 #include "sequence_control_set.h"
 
 /**************************************

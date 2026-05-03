@@ -19,7 +19,7 @@
  *
  ******************************************************************************/
 
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "gtest/gtest.h"
 #include "SvtAv2E2EFramework.h"
 

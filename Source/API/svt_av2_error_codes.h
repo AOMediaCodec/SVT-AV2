@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbSvtAv2ErrorCodes_h
-#define EbSvtAv2ErrorCodes_h
+#ifndef SVT_AV2_ERROR_CODES_H
+#define SVT_AV2_ERROR_CODES_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -58,4 +58,4 @@ typedef enum ENCODER_ERROR_CODES {
 }
 #endif // __cplusplus
 
-#endif // EbSvtAv2ErrorCodes_h
+#endif // SVT_AV2_ERROR_CODES_H

@@ -18,7 +18,7 @@
  * @author Cidana-Edmond
  *
  ******************************************************************************/
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 #include "gtest/gtest.h"
 
 /** @defgroup svt_av2_test Enums and Structures definition of encoder api test

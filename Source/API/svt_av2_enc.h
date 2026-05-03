@@ -9,15 +9,15 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbSvtAv2Enc_h
-#define EbSvtAv2Enc_h
+#ifndef SVT_AV2_ENC_H
+#define SVT_AV2_ENC_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
 
 #include <stdint.h>
-#include "EbSvtAv2.h"
+#include "svt_av2.h"
 #include <stdlib.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -1141,4 +1141,4 @@ EB_API EbErrorType svt_av2_enc_deinit_handle(EbComponentType* svt_enc_component)
 }
 #endif // __cplusplus
 
-#endif // EbSvtAv2Enc_h
+#endif // SVT_AV2_ENC_H

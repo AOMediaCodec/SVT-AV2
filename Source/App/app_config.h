@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 
-#include "EbSvtAv2Enc.h"
+#include "svt_av2_enc.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN

@@ -21,7 +21,7 @@
 #include "md_process.h"
 #include "pic_demux_results.h"
 #include "svt_log.h"
-#include "EbSvtAv2ErrorCodes.h"
+#include "svt_av2_error_codes.h"
 #include "pd_results.h"
 #include "rc_process.h"
 #include "enc_mode_config.h"

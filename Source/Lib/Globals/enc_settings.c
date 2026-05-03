@@ -18,10 +18,10 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
-#include "EbVersion.h"
+#include "version.h"
 #include "definitions.h"
-#include "EbSvtAv2Enc.h"
-#include "EbSvtAv2Metadata.h"
+#include "svt_av2_enc.h"
+#include "svt_av2_metadata.h"
 #include "enc_settings.h"
 #include "entropy_coding.h"
 

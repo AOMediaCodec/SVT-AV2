@@ -18,7 +18,7 @@
 #include <string.h>
 #include <limits.h>
 
-#include "EbSvtAv2.h"
+#include "svt_av2.h"
 #include "app_context.h"
 #include "app_config.h"
 #if DEBUG_ROI

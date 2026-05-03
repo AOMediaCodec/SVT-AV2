@@ -14,7 +14,7 @@
 #include <string.h>
 #include <math.h>
 
-#include "EbSvtAv2.h"
+#include "svt_av2.h"
 #include "entropy_coding.h"
 #include "utility.h"
 #include "transforms.h"

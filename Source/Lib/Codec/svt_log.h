@@ -11,8 +11,8 @@
 #ifndef EbLog_h
 #define EbLog_h
 
-#include "EbConfigMacros.h"
-#include "EbSvtAv2Enc.h"
+#include "config_macros.h"
+#include "svt_av2_enc.h"
 
 #ifndef LOG_TAG
 #define LOG_TAG "Svt"
