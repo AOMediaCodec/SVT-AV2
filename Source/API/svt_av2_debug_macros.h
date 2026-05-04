@@ -25,8 +25,8 @@
 * - #if 0 / #if 1 are not to be used
 */
 
-#ifndef DEBUG_MACROS_H
-#define DEBUG_MACROS_H
+#ifndef SVT_AV2_DEBUG_MACROS_H
+#define SVT_AV2_DEBUG_MACROS_H
 
 // clang-format off
 
@@ -95,4 +95,4 @@ extern "C" {
 
 // clang-format on
 
-#endif // DEBUG_MACROS_H
+#endif // SVT_AV2_DEBUG_MACROS_H

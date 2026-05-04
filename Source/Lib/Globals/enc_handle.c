@@ -18,7 +18,7 @@
 #include <stdio.h>
 #include <stdint.h>
 
-#include "version.h"
+#include "svt_av2_version.h"
 #include "svt_threads.h"
 #include "utility.h"
 #include "enc_handle.h"

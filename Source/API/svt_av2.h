@@ -19,8 +19,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 #include "svt_av2_formats.h"
-#include "config_macros.h"
-#include "debug_macros.h"
+#include "svt_av2_config_macros.h"
+#include "svt_av2_debug_macros.h"
 
 struct SvtMetadataArray;
 

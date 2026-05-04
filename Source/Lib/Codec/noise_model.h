@@ -12,7 +12,7 @@
 #ifndef AOM_AOM_DSP_NOISE_MODEL_H_
 #define AOM_AOM_DSP_NOISE_MODEL_H_
 
-#include "config_macros.h"
+#include "svt_av2_config_macros.h"
 
 #if CONFIG_ENABLE_FILM_GRAIN
 

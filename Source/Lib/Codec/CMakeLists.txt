@@ -13,17 +13,17 @@
 
 if(EXCLUDE_HASH)
     set(PACKAGE_VERSION_STRING ${PROJECT_VERSION}${VERSION_TAG})
-    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/version.h.in version.h @ONLY)
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in svt_av2_version.h @ONLY)
     add_custom_target(VersionHeaderGen)
 else()
     add_custom_target(VersionHeaderGen
         ${CMAKE_COMMAND}
-            -D INPUT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/version.h.in
-            -D OUTPUT_FILE=version.h
+            -D INPUT_FILE=${CMAKE_CURRENT_SOURCE_DIR}/svt_av2_version.h.in
+            -D OUTPUT_FILE=svt_av2_version.h
             -D GIT_ROOT_DIR=${PROJECT_SOURCE_DIR}
             -D PACKAGE_VERSION_STRING=${PROJECT_VERSION}${VERSION_TAG}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/ConfigureGitVersion.cmake
-        BYPRODUCTS version.h
+        BYPRODUCTS svt_av2_version.h
         COMMENT "Generating version header"
         VERBATIM)
 endif()

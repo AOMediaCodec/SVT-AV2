@@ -12,7 +12,7 @@
 #ifndef EbRateControl_h
 #define EbRateControl_h
 
-#include "debug_macros.h"
+#include "svt_av2_debug_macros.h"
 #include "definitions.h"
 #include "sys_resource_manager.h"
 #include "svt_av2_enc.h"
