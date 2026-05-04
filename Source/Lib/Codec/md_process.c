@@ -16,6 +16,7 @@
 #include "lambda_rate_tables.h"
 #include "rc_process.h"
 #include "enc_mode_config.h"
+#include "avm_compat/av2/encoder/block.h"
 
 #if CONFIG_EXTQUANT
 static const uint8_t quantizer_to_qindex[64] = {
@@ -96,7 +97,7 @@ static void mode_decision_context_dctor(EbPtr p) {
     }
     if (obj->md_blk_arr_nsq) {
         EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].av1xd);
-        EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].av2xd);
+        EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].av2x);
     }
     EB_FREE_ARRAY(obj->mds);
     EB_FREE_ARRAY(obj->pc_tree);
@@ -485,8 +486,8 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
     }
     ctx->md_blk_arr_nsq[0].av1xd = NULL;
     EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av1xd, block_max_count_sb);
-    ctx->md_blk_arr_nsq[0].av2xd = NULL;
-    EB_CALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av2xd, block_max_count_sb);
+    ctx->md_blk_arr_nsq[0].av2x = NULL;
+    EB_CALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av2x, block_max_count_sb);
 
     // Alloc mds and pc_tree, which are used to track tested blocks in MD
     bool    disallow_4x4     = allintra ? svt_aom_get_disallow_4x4_allintra(enc_mode)
@@ -515,7 +516,7 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
                                   : svt_aom_get_bypass_encdec_default(enc_mode, encoder_bit_depth);
     for (coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
         ctx->md_blk_arr_nsq[coded_leaf_index].av1xd      = ctx->md_blk_arr_nsq[0].av1xd + coded_leaf_index;
-        ctx->md_blk_arr_nsq[coded_leaf_index].av2xd      = ctx->md_blk_arr_nsq[0].av2xd + coded_leaf_index;
+        ctx->md_blk_arr_nsq[coded_leaf_index].av2x       = ctx->md_blk_arr_nsq[0].av2x + coded_leaf_index;
         ctx->md_blk_arr_nsq[coded_leaf_index].segment_id = 0;
         const BlockGeom* blk_geom                        = get_blk_geom_mds(scs->blk_geom_mds, coded_leaf_index);
         if (bypass_encdec) {
