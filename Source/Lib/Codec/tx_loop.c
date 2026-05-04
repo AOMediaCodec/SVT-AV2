@@ -261,6 +261,12 @@ static void av2_encode_intra_planes(PictureControlSet* pcs,
         av2_encode_intra_block_plane(pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
     }
     copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
+ 
+    cand_bf->y_has_coeff   = cand_bf->eob2.y[0] ? 1 : 0;
+    cand_bf->u_has_coeff   = cand_bf->eob2.u[0] ? 1 : 0;
+    cand_bf->v_has_coeff   = cand_bf->eob2.v[0] ? 1 : 0;
+    cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
+      
 
 #if 0
     dump_8bit_block_to_file("av2_pred_block",
@@ -340,11 +346,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
     if (!is_inter) {
         av2_encode_intra_planes(pcs, ctx, cand_bf, loc);
-        //TODO: temp get right values from Tx path
-        cand_bf->y_has_coeff   = 1;
-        cand_bf->u_has_coeff   = 1;
-        cand_bf->v_has_coeff   = 1;
-        cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
+       
         return;
     }
 
