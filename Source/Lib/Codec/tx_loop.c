@@ -188,28 +188,8 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
     fclose(f);
 }
 
-static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                    BlockLocation* loc) {
-
-    (void)pcs;
-    (void)loc;
-
-    memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
-    memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx));
-
-
-    {
-        MACROBLOCKD *xd = &ctx->blk_ptr->av2x->e_mbd;
-        MB_MODE_INFO *mbmi = xd->mi[0];
-        mbmi->ref_frame[0] = INTRA_FRAME;
-        mbmi->ref_frame[1] = NONE_FRAME;
-    }
-
-    EncodeContext* enc_ctx = pcs->ppcs->scs->enc_ctx;
-    AV2_COMMON     cm      = *pcs->ppcs->av2_cm;
-    MACROBLOCK*    x       = ctx->blk_ptr->av2x;
-
-   
+static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx,
+                                 ModeDecisionCandidateBuffer* cand_bf) {
     x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
     x->plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
     x->plane[0].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->y_buffer;
@@ -230,12 +210,23 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     x->plane[2].eobs            = cand_bf->eob2.v;
     x->plane[2].bobs            = cand_bf->bob.v;
     x->plane[2].txb_entropy_ctx = cand_bf->txb_ctx.v;
- 
-    const int start_plane =  0;
+}
+
+static void av2_encode_intra_planes(PictureControlSet* pcs,
+     ModeDecisionContext* ctx, 
+     ModeDecisionCandidateBuffer* cand_bf) {
+  
+    MACROBLOCK*x  = ctx->blk_ptr->av2x;   
+    MACROBLOCKD *xd = &x->e_mbd;
+    MB_MODE_INFO *mbmi = xd->mi[0];
+    mbmi->ref_frame[0] = INTRA_FRAME;
+    mbmi->ref_frame[1] = NONE_FRAME;
+    memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
+    memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx)); 
+    const int start_plane = 0;
     const int end_plane   = MAX_MB_PLANE;
     const BLOCK_SIZE bsize = (BLOCK_SIZE)ctx->blk_geom->bsize;
 
-    av2_frame_init_quantizer(&cm, enc_ctx->enc_quant_dequant_params, x);
 #if 0    
     static uint32_t debug_dump_idx = 0;
     const uint32_t  cur_dump_idx   = debug_dump_idx++;
@@ -267,9 +258,9 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bheight_uv);
 #endif
     for (int plane = start_plane; plane < end_plane; ++plane) {
-        av2_encode_intra_block_plane(&cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
+        av2_encode_intra_block_plane(pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
     }
-    copy_xd_recon_to_cand_buffer(&x->e_mbd, ctx, cand_bf);
+    copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
 #if 0
     dump_8bit_block_to_file("av2_pred_block",
@@ -309,6 +300,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     const uint32_t         input_origin_index       = loc->input_origin_index;
     const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
 
+    init_x_from_cand_bf(ctx->blk_ptr->av2x, ctx, cand_bf);
+
     uint64_t y_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
     uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
     uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
@@ -347,15 +340,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 
     if (!is_inter) {
         av2_encode_intra_planes(pcs, ctx, cand_bf, loc);
-
+        //TODO: temp get right values from Tx path
         cand_bf->y_has_coeff   = 1;
         cand_bf->u_has_coeff   = 1;
         cand_bf->v_has_coeff   = 1;
-
         cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
-  
-
-
         return;
     }
 
