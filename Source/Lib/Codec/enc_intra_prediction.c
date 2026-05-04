@@ -18,6 +18,7 @@
 #include "transforms.h"
 #include "recon_intra.h"
 #include "common_utils.h"
+#include "avm_compat/av2/encoder/block.h"
 
 static int get_filt_type(const MacroBlockD* xd, int plane) {
     int ab_sm, le_sm;
@@ -628,7 +629,7 @@ is the main function to compute intra prediction for a PU
 EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     EbErrorType  return_error = EB_ErrorNone;
-    MACROBLOCKD* xd           = ctx->blk_ptr->av2xd;
+    MACROBLOCKD* xd           = &ctx->blk_ptr->av2x->e_mbd;
     xd->mi[0]->mode           = cand_bf->cand->block_mi.mode; //TODO HOW SHOULD WE FEED the XD MBMODEINFO?
     xd->mi[0]->uv_mode        = cand_bf->cand->block_mi.uv_mode;
 

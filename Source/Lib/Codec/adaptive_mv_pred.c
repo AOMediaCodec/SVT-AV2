@@ -21,6 +21,7 @@
 #include "inter_prediction.h"
 #include "aom_dsp_rtcd.h"
 #include "md_process.h"
+#include "avm_compat/av2/encoder/block.h"
 
 int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                         int* cdf_index);
@@ -1454,9 +1455,34 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
     //                     num_planes, chroma_ref_info);
 }
 
+static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    MACROBLOCK* const    x             = ctx->blk_ptr->av2x;
+    EbPictureBufferDesc* input_pic16b  = pcs->input_frame16bit;
+    const uint32_t       y_origin_index =
+        (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
+    const uint32_t uv_origin_index =
+        ((uint32_t)ctx->round_origin_x >> 1) + ((uint32_t)ctx->round_origin_y >> 1) * input_pic16b->u_stride;
+
+    for (int32_t plane = 0; plane < 3; ++plane) {
+        const uint32_t origin_index = (plane == 0) ? y_origin_index : uv_origin_index;
+        const uint32_t width        = input_pic16b->width >> (plane != 0);
+        const uint32_t height       = input_pic16b->height >> (plane != 0);
+        uint16_t*      src_base     = (uint16_t*)input_pic16b->buffer[plane];
+
+        x->plane[plane].src.buf         = src_base + origin_index;
+        x->plane[plane].src.buf0        = src_base;
+        x->plane[plane].src.stride      = input_pic16b->stride[plane];
+        x->plane[plane].src.width       = width;
+        x->plane[plane].src.height      = height;
+        x->plane[plane].src.crop_width  = width;
+        x->plane[plane].src.crop_height = height;
+    }
+}
+
 void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     {
         AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
+        MACROBLOCK* const  x      = ctx->blk_ptr->av2x;
         int32_t            mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t            mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
         BLOCK_SIZE         bsize  = (BLOCK_SIZE)ctx->blk_geom->bsize; //TODO: ok, for 64x64/32x32/16x16/8x8
@@ -1464,7 +1490,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         const int          bh     = mi_size_high[bsize];
         const int          x_mis  = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int          y_mis  = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
-        MACROBLOCKD* const xd     = ctx->blk_ptr->av2xd;
+        MACROBLOCKD* const xd     = &x->e_mbd;
         xd->tree_type             = SHARED_PART;
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
@@ -1473,6 +1499,8 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
             xd->plane[plane].dst.buf    = ctx->pred_buf16[plane];
             xd->plane[plane].dst.stride = ctx->pred_stride16;
         }
+       
+        setup_src_planes(pcs, ctx);
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;
 

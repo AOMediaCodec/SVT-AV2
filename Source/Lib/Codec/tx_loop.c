@@ -189,7 +189,7 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
 }
 
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                    EbPictureBufferDesc* input_pic16b, BlockLocation* loc) {
+                                    BlockLocation* loc) {
 
     (void)pcs;
     (void)loc;
@@ -199,7 +199,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 
 
     {
-        MACROBLOCKD *xd = ctx->blk_ptr->av2xd;
+        MACROBLOCKD *xd = &ctx->blk_ptr->av2x->e_mbd;
         MB_MODE_INFO *mbmi = xd->mi[0];
         mbmi->ref_frame[0] = INTRA_FRAME;
         mbmi->ref_frame[1] = NONE_FRAME;
@@ -207,71 +207,35 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 
     EncodeContext* enc_ctx = pcs->ppcs->scs->enc_ctx;
     AV2_COMMON     cm      = *pcs->ppcs->av2_cm;
-    MACROBLOCK     x       = {0};
-    x.e_mbd                = *ctx->blk_ptr->av2xd;
+    MACROBLOCK*    x       = ctx->blk_ptr->av2x;
 
    
-    x.plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
-    x.plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
-    x.plane[0].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->y_buffer;
-    x.plane[0].eobs            = cand_bf->eob2.y;
-    x.plane[0].bobs            = cand_bf->bob.y;
-    x.plane[0].txb_entropy_ctx = cand_bf->txb_ctx.y;
+    x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
+    x->plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
+    x->plane[0].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->y_buffer;
+    x->plane[0].eobs            = cand_bf->eob2.y;
+    x->plane[0].bobs            = cand_bf->bob.y;
+    x->plane[0].txb_entropy_ctx = cand_bf->txb_ctx.y;
 
-    x.plane[1].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->u_buffer)[0]);
-    x.plane[1].qcoeff          = (tran_low_t*)cand_bf->quant->u_buffer;
-    x.plane[1].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
-    x.plane[1].eobs            = cand_bf->eob2.u;
-    x.plane[1].bobs            = cand_bf->bob.u;
-    x.plane[1].txb_entropy_ctx = cand_bf->txb_ctx.u;
+    x->plane[1].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->u_buffer)[0]);
+    x->plane[1].qcoeff          = (tran_low_t*)cand_bf->quant->u_buffer;
+    x->plane[1].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->u_buffer;
+    x->plane[1].eobs            = cand_bf->eob2.u;
+    x->plane[1].bobs            = cand_bf->bob.u;
+    x->plane[1].txb_entropy_ctx = cand_bf->txb_ctx.u;
 
-    x.plane[2].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->v_buffer)[0]);
-    x.plane[2].qcoeff          = (tran_low_t*)cand_bf->quant->v_buffer;
-    x.plane[2].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
-    x.plane[2].eobs            = cand_bf->eob2.v;
-    x.plane[2].bobs            = cand_bf->bob.v;
-    x.plane[2].txb_entropy_ctx = cand_bf->txb_ctx.v;
+    x->plane[2].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->v_buffer)[0]);
+    x->plane[2].qcoeff          = (tran_low_t*)cand_bf->quant->v_buffer;
+    x->plane[2].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->v_buffer;
+    x->plane[2].eobs            = cand_bf->eob2.v;
+    x->plane[2].bobs            = cand_bf->bob.v;
+    x->plane[2].txb_entropy_ctx = cand_bf->txb_ctx.v;
  
-    // Follow AVM semantics: buf points to current block origin, buf0 points to plane base.
-    const uint32_t y_origin_index = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
-    const uint32_t uv_origin_index =
-        ((uint32_t)ctx->round_origin_x >> 1) + ((uint32_t)ctx->round_origin_y >> 1) * input_pic16b->u_stride;
-
-    uint16_t* src_y_base = (uint16_t*)input_pic16b->y_buffer;
-    uint16_t* src_y      = src_y_base + y_origin_index;
-    x.plane[0].src.buf         = src_y;
-    x.plane[0].src.buf0        = src_y_base;
-    x.plane[0].src.stride      = input_pic16b->y_stride;
-    x.plane[0].src.width       = input_pic16b->width;
-    x.plane[0].src.height      = input_pic16b->height;
-    x.plane[0].src.crop_width  = input_pic16b->width;
-    x.plane[0].src.crop_height = input_pic16b->height;
-
-    uint16_t* src_u_base = (uint16_t*)input_pic16b->u_buffer;
-    uint16_t* src_u      = src_u_base + uv_origin_index;
-    x.plane[1].src.buf         = src_u;
-    x.plane[1].src.buf0        = src_u_base;
-    x.plane[1].src.stride      = input_pic16b->u_stride;
-    x.plane[1].src.width       = input_pic16b->width >> 1;
-    x.plane[1].src.height      = input_pic16b->height >> 1;
-    x.plane[1].src.crop_width  = input_pic16b->width >> 1;
-    x.plane[1].src.crop_height = input_pic16b->height >> 1;
-
-    uint16_t* src_v_base = (uint16_t*)input_pic16b->v_buffer;
-    uint16_t* src_v      = src_v_base + uv_origin_index;
-    x.plane[2].src.buf         = src_v;
-    x.plane[2].src.buf0        = src_v_base;
-    x.plane[2].src.stride      = input_pic16b->v_stride;
-    x.plane[2].src.width       = input_pic16b->width >> 1;
-    x.plane[2].src.height      = input_pic16b->height >> 1;
-    x.plane[2].src.crop_width  = input_pic16b->width >> 1;
-    x.plane[2].src.crop_height = input_pic16b->height >> 1;
-
     const int start_plane =  0;
     const int end_plane   = MAX_MB_PLANE;
     const BLOCK_SIZE bsize = (BLOCK_SIZE)ctx->blk_geom->bsize;
 
-    av2_frame_init_quantizer(&cm, enc_ctx->enc_quant_dequant_params, &x);
+    av2_frame_init_quantizer(&cm, enc_ctx->enc_quant_dequant_params, x);
 #if 0    
     static uint32_t debug_dump_idx = 0;
     const uint32_t  cur_dump_idx   = debug_dump_idx++;
@@ -303,9 +267,9 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bheight_uv);
 #endif
     for (int plane = start_plane; plane < end_plane; ++plane) {
-        av2_encode_intra_block_plane(&cm, &x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
+        av2_encode_intra_block_plane(&cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
     }
-    copy_xd_recon_to_cand_buffer(&x.e_mbd, ctx, cand_bf);
+    copy_xd_recon_to_cand_buffer(&x->e_mbd, ctx, cand_bf);
 
 #if 0
     dump_8bit_block_to_file("av2_pred_block",
@@ -382,7 +346,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->v_has_coeff   = 0;
 
     if (!is_inter) {
-        av2_encode_intra_planes(pcs, ctx, cand_bf, pcs->input_frame16bit, loc);
+        av2_encode_intra_planes(pcs, ctx, cand_bf, loc);
 
         cand_bf->y_has_coeff   = 1;
         cand_bf->u_has_coeff   = 1;
