@@ -22,6 +22,7 @@
 #include "aom_dsp_rtcd.h"
 #include "md_process.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/encoder/av2_quantize.h"
 
 int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                         int* cdf_index);
@@ -1501,6 +1502,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         }
        
         setup_src_planes(pcs, ctx);
+        av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;
 
