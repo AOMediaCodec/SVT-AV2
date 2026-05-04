@@ -18,7 +18,6 @@
 
 #include "av2/common/av2_common_int.h"
 #include "av2/common/txb_common.h"   
-#include "av2_comp.h"
 #include "av2/encoder/av2_quantize.h" 
 #include "av2/encoder/block.h"
 // #include "av2/encoder/tokenize.h"   
@@ -68,7 +67,7 @@ struct optimize_ctx {
 };
 
 struct encode_b_args {
-  const struct AV2_COMP *cpi;
+  const AV2_COMMON *cm;
   MACROBLOCK *x;
   struct optimize_ctx *ctx;
   int8_t *skip;
@@ -131,9 +130,8 @@ void av2_quant(MACROBLOCK *x, int plane, int block, TxfmParam *txfm_param,
 //                    CctxType cctx_type, const TXB_CTX *const txb_ctx,
 //                    int *rate_cost);
 // This function tunes the coefficients when trellis quantization is off.
-void parity_hiding_trellis_off(const struct AV2_COMP *cpi, MACROBLOCK *mb,
-                               const int plane_type, int block, TX_SIZE tx_size,
-                               TX_TYPE tx_type);
+// void parity_hiding_trellis_off(MACROBLOCK *mb, const int plane_type, int block,
+//                                TX_SIZE tx_size, TX_TYPE tx_type);
 
 // This function can be used as (i) a further optimization to reduce the
 // redundancy of quantized coefficients (a.k.a., `qcoeff`) after trellis
@@ -204,9 +202,9 @@ static INLINE void av2_set_txb_context(MACROBLOCK *x, int plane, int block,
 void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col,
                             BLOCK_SIZE plane_bsize, TX_SIZE tx_size, void *arg);
 
-// void av2_encode_intra_block_plane(const struct AV2_COMP *cpi, MACROBLOCK *x,
-//                                   BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
-//                                   TRELLIS_OPT_TYPE enable_optimize_b);
+void av2_encode_intra_block_plane(const AV2_COMMON *cm, MACROBLOCK *x,
+                                  BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
+                                  TRELLIS_OPT_TYPE enable_optimize_b);
 
 // void av2_encode_intra_block_joint_uv(const struct AV2_COMP *cpi, MACROBLOCK *x,
 //                                      BLOCK_SIZE bsize, RUN_TYPE dry_run,

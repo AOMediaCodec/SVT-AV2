@@ -13,10 +13,9 @@
 #ifndef AVM_AV2_ENCODER_AV2_QUANTIZE_H_
 #define AVM_AV2_ENCODER_AV2_QUANTIZE_H_
 
-#include "config/avm_config.h"
-
+#include "av2/common/av2_common_int.h"
 #include "av2/common/quant_common.h"
-// #include "av2/common/scan.h"
+#include "av2/common/scan.h"
 #include "av2/encoder/block.h"
 
 #ifdef __cplusplus
@@ -94,20 +93,20 @@ typedef struct {
                   v_dequant_QTX[QINDEX_RANGE][8]);  // 8: SIMD width
 } Dequants;
 
-typedef struct {
+typedef struct EncQuantDequantParams {
   // Quantization parameters for internal quantizer setup.
   QUANTS quants;
   // Dequantization parameters for internal quantizer setup.
   Dequants dequants;
 } EncQuantDequantParams;
 
-struct AV2_COMP;
-struct AV2Common;
+void av2_frame_init_quantizer(const AV2_COMMON *cm,
+                              const EncQuantDequantParams *enc_quant_dequant_params,
+                              MACROBLOCK *x);
 
-// void av2_frame_init_quantizer(struct AV2_COMP *cpi);
-
-// void av2_init_plane_quantizers(const struct AV2_COMP *cpi, MACROBLOCK *x,
-//                                int segment_id);
+void av2_init_plane_quantizers(const AV2_COMMON *cm,
+                               const EncQuantDequantParams *enc_quant_dequant_params,
+                               MACROBLOCK *x, int segment_id);
 
 void av2_build_quantizer(avm_bit_depth_t bit_depth, int y_dc_delta_q,
                          int u_dc_delta_q, int u_ac_delta_q, int v_dc_delta_q,
@@ -115,9 +114,9 @@ void av2_build_quantizer(avm_bit_depth_t bit_depth, int y_dc_delta_q,
                          int base_uv_dc_delta_q, int base_uv_ac_delta_q,
                          QUANTS *const quants, Dequants *const deq);
 
-// void av2_init_quantizer(SequenceHeader *seq_params,
-//                         EncQuantDequantParams *const enc_quant_dequant_params,
-//                         const AV2_COMMON *const cm);
+void av2_init_quantizer(SequenceHeader *seq_params,
+                        EncQuantDequantParams *const enc_quant_dequant_params,
+                        const AV2_COMMON *const cm);
 
 // void av2_set_quantizer(struct AV2_COMP *const cpi, int min_qmlevel,
 //                        int max_qmlevel, int q, int enable_chroma_deltaq);

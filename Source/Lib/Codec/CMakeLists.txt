@@ -298,6 +298,8 @@ set(all_files
         temporal_filtering.h
         transforms.c
         transforms.h
+        tx_loop.c
+        tx_loop.h
         utility.c
         utility.h
         vector.c

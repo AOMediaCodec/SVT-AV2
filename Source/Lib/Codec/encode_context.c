@@ -14,6 +14,7 @@
 #include "encode_context.h"
 #include "svt_av2_error_codes.h"
 #include "svt_threads.h"
+#include "avm_compat/av2/encoder/av2_quantize.h"
 
 static EbErrorType create_stats_buffer(FIRSTPASS_STATS** frame_stats_buffer, STATS_BUFFER_CTX* stats_buf_context,
                                        int num_lap_buffers) {
@@ -77,6 +78,7 @@ static void encode_context_dctor(EbPtr p) {
     EB_FREE(obj->stats_out.stat);
     destroy_stats_buffer(&obj->stats_buf_context, obj->frame_stats_buffer);
     EB_DELETE_PTR_ARRAY(obj->rc.coded_frames_stat_queue, CODED_FRAMES_STAT_QUEUE_MAX_DEPTH);
+    EB_FREE_ARRAY(obj->enc_quant_dequant_params);
 
     if (obj->rc_param_queue) {
         EB_FREE_2D(obj->rc_param_queue);
@@ -95,6 +97,7 @@ EbErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_ini
 
     EB_CREATE_MUTEX(enc_ctx->total_number_of_recon_frame_mutex);
     EB_CREATE_MUTEX(enc_ctx->frame_updated_mutex);
+    EB_CALLOC_ARRAY(enc_ctx->enc_quant_dequant_params, 1);
     enc_ctx->picture_decision_reorder_queue_size = 0;
     EB_ALLOC_PTR_ARRAY(enc_ctx->pre_assignment_buffer, PRE_ASSIGNMENT_MAX_DEPTH);
 

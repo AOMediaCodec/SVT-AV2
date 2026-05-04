@@ -841,9 +841,8 @@ void av2_setup_xform(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
 
 void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx,
                      int use_quant_b_adapt, QUANT_PARAM *qparam) {
-  // use_optimize_b = 0  
-  // xform_quant_idx = AV2_XFORM_QUANT_FP;
-  // use_quant_b_adapt  = 0            
+  
+  xform_quant_idx = AV2_XFORM_QUANT_FP; //TODO: FORCING FP for now    
   
   qparam->log_scale = av2_get_tx_scale(tx_size);
   qparam->tx_size = tx_size;
@@ -1383,8 +1382,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col,
                             BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
                             void *arg) {
   struct encode_b_args *const args = arg;
-  const AV2_COMP *const cpi = args->cpi;
-  const AV2_COMMON *const cm = &cpi->common;
+  const AV2_COMMON *const cm = args->cm;
   MACROBLOCK *const x = args->x;
   MACROBLOCKD *const xd = &x->e_mbd;
   MB_MODE_INFO *const mbmi = xd->mi[0];
@@ -1602,7 +1600,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col,
   *(args->skip) = 0;
 }
 
-void av2_encode_intra_block_plane(const struct AV2_COMP *cpi, MACROBLOCK *x,
+void av2_encode_intra_block_plane(const AV2_COMMON *cm, MACROBLOCK *x,
                                   BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
                                   TRELLIS_OPT_TYPE enable_optimize_b) {
   const MACROBLOCKD *const xd = &x->e_mbd;
@@ -1615,7 +1613,7 @@ void av2_encode_intra_block_plane(const struct AV2_COMP *cpi, MACROBLOCK *x,
   ENTROPY_CONTEXT tl[MAX_MIB_SIZE] = { 0 };
   int8_t *skip_txfm = &(xd->mi[0]->skip_txfm[xd->tree_type == CHROMA_PART]);
 
-  struct encode_b_args arg = { cpi, x,  NULL,    skip_txfm,
+  struct encode_b_args arg = { cm,  x,  NULL,    skip_txfm,
                                ta,  tl, dry_run, enable_optimize_b };
   const BLOCK_SIZE plane_bsize =
       get_mb_plane_block_size(xd, xd->mi[0], plane, ss_x, ss_y);

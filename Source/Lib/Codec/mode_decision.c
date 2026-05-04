@@ -4309,6 +4309,38 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 txb_1d_offset_uv += tx_width_uv * tx_height_uv;
             }
         }
+
+        //CHKN revisit after creating the iTxfm function
+        {
+            // Copy reconstruction pixels from cand_bf->recon to ctx->blk_ptr->recon_tmp
+            const int y_w = ctx->blk_geom->bwidth;
+            const int y_h = ctx->blk_geom->bheight;
+            const int uv_w = ctx->blk_geom->bwidth_uv;
+            const int uv_h = ctx->blk_geom->bheight_uv;
+
+            // Copy Y plane recon
+            for (int row = 0; row < y_h; ++row) {
+                svt_memcpy(ctx->blk_ptr->recon_tmp->y_buffer + row * ctx->blk_ptr->recon_tmp->y_stride,
+                        cand_bf->recon->y_buffer + row * cand_bf->recon->y_stride,
+                        y_w * sizeof(uint8_t));
+            }
+
+            // Copy U plane recon
+            if (ctx->has_uv) {
+                for (int row = 0; row < uv_h; ++row) {
+                    svt_memcpy(ctx->blk_ptr->recon_tmp->u_buffer + row * ctx->blk_ptr->recon_tmp->u_stride,
+                            cand_bf->recon->u_buffer + row * cand_bf->recon->u_stride,
+                            uv_w * sizeof(uint8_t));
+                }
+
+                // Copy V plane recon
+                for (int row = 0; row < uv_h; ++row) {
+                    svt_memcpy(ctx->blk_ptr->recon_tmp->v_buffer + row * ctx->blk_ptr->recon_tmp->v_stride,
+                            cand_bf->recon->v_buffer + row * cand_bf->recon->v_stride,
+                            uv_w * sizeof(uint8_t));
+                }
+            }
+        }
     }
 
     return lowest_cost_index;

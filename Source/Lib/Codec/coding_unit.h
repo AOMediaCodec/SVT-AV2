@@ -152,6 +152,18 @@ typedef struct EobData {
     uint16_t v[MAX_TXB_COUNT_UV];
 } EobData;
 
+typedef struct BobData {
+    uint16_t y[MAX_TXB_COUNT];
+    uint16_t u[MAX_TXB_COUNT_UV];
+    uint16_t v[MAX_TXB_COUNT_UV];
+} BobData;
+
+typedef struct TxbCtxData {
+    uint8_t y[MAX_TXB_COUNT];
+    uint8_t u[MAX_TXB_COUNT_UV];
+    uint8_t v[MAX_TXB_COUNT_UV];
+} TxbCtxData;
+
 typedef struct QuantDcData {
     uint8_t y[MAX_TXB_COUNT];
     uint8_t u[MAX_TXB_COUNT_UV];
