@@ -17,8 +17,8 @@
 * - all macros must be prefixed with CONFIG_
 */
 
-#ifndef CONFIG_MACROS_H
-#define CONFIG_MACROS_H
+#ifndef SVT_AV2_CONFIG_MACROS_H
+#define SVT_AV2_CONFIG_MACROS_H
 
 // clang-format off
 
@@ -81,4 +81,4 @@
 
 // clang-format on
 
-#endif // CONFIG_MACROS_H
+#endif // SVT_AV2_CONFIG_MACROS_H

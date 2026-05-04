@@ -13,7 +13,7 @@
 #define AV1_COMMON_FILTER_H_
 
 #include <assert.h>
-#include "debug_macros.h"
+#include "svt_av2_debug_macros.h"
 #include "avm_compat/av2/common/enums.h"
 
 #ifdef __cplusplus

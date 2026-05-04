@@ -18,7 +18,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
-#include "version.h"
+#include "svt_av2_version.h"
 #include "definitions.h"
 #include "svt_av2_enc.h"
 #include "svt_av2_metadata.h"
