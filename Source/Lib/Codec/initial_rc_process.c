@@ -24,6 +24,7 @@
 #include "svt_log.h"
 #include "pd_process.h"
 #include "firstpass.h"
+#include "avm_compat/av2/encoder/av2_quantize.h"
 
 /**************************************
  * Context
@@ -831,6 +832,14 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
                     svt_av2_build_quantizer(pcs, EB_TEN_BIT, 0, 0, 0, 0, 0, quants_bd, deq_bd);
 #endif
                 }
+
+                {
+                    AV2_COMMON* cm = pcs->av2_cm;
+                    av2_init_quantizer(&cm->seq_params, scs->enc_ctx->enc_quant_dequant_params, cm);
+                }
+
+
+
             }
             // Set the one pass VBR parameters based on the look ahead data
             if (scs->lap_rc) {

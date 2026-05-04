@@ -1257,8 +1257,9 @@ typedef struct ModeDecisionContext {
     bool     obmc_neighbor_luma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
     bool     obmc_neighbor_chroma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
     bool     obmc_is_luma_neigh_10bit; // Flag indicating if neighbor uses 10-bit data
-    uint16_t pred_buf16[64 * 64];
+    uint16_t pred_buf16[3][MAX_SB_SQUARE];
     int      pred_stride16;
+
 } ModeDecisionContext;
 
 /**************************************

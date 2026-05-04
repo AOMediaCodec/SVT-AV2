@@ -27,6 +27,8 @@
 #include "firstpass.h"
 #include "rc_process.h"
 
+typedef struct EncQuantDequantParams EncQuantDequantParams;
+
 // *Note - the queues are small for testing purposes.  They should be increased when they are done.
 #define PRE_ASSIGNMENT_MAX_DEPTH 128 // should be large enough to hold an entire prediction period
 
@@ -181,6 +183,7 @@ typedef struct EncodeContext {
     //Superblock end index for cycling refresh through the frame.
     uint32_t         cr_sb_end;
     SvtAv2RoiMapEvt* roi_map_evt;
+    EncQuantDequantParams* enc_quant_dequant_params;
     Quants           quants_bd; // follows input bit depth
     SV1_Dequants         deq_bd; // follows input bit depth
     Quants           quants_8bit; // 8bit

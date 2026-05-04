@@ -632,7 +632,7 @@ EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
     xd->mi[0]->mode           = cand_bf->cand->block_mi.mode; //TODO HOW SHOULD WE FEED the XD MBMODEINFO?
     xd->mi[0]->uv_mode        = cand_bf->cand->block_mi.uv_mode;
 
-    int call_new_intra_pred = 0;
+    int call_new_intra_pred = 1;
     if (call_new_intra_pred) {
         svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
         return return_error;
@@ -1031,7 +1031,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         //convert from pred_buf16 to pred_buf
         for (int r = 0; r < tx_size_high[tx_size]; ++r) {
             for (int c = 0; c < tx_size_wide[tx_size]; ++c) {
-                dst[r * dst_stride + c] = (uint8_t)ctx->pred_buf16[r * ctx->pred_stride16 + c];
+                dst[r * dst_stride + c] = (uint8_t)ctx->pred_buf16[plane][r * ctx->pred_stride16 + c];
             }
         }
     }

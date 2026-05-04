@@ -596,7 +596,8 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
         EB_CALLOC_ARRAY(object_ptr->rusi_picture[2], ntiles[1]);
     }
 
-    if ((is_16bit) || (init_data_ptr->is_16bit_pipeline)) {
+    //if ((is_16bit) || (init_data_ptr->is_16bit_pipeline))
+    {
         EB_NEW(object_ptr->input_frame16bit, svt_picture_buffer_desc_ctor, (EbPtr)&coeff_buffer_desc_init_data);
     }
     // Entropy Coder

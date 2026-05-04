@@ -370,8 +370,10 @@ void av2_build_intra_predictors_high_default(const MACROBLOCKD* xd, const uint16
     const int txhpx = tx_size_high[tx_size];
 
 #if 1
-    const uint16_t* const above_ref_1st = top_neigh_array; /* row above  */
-    const uint16_t* const left_ref_1st  = left_neigh_array; /* left pixel */
+    // SVT neighbor arrays are laid out as:
+    // [0] = top-left, [1..] = top/left reference samples.
+    const uint16_t* const above_ref_1st = top_neigh_array + 1; /* row above */
+    const uint16_t* const left_ref_1st  = left_neigh_array + 1; /* left col */
 #else
     const uint16_t* above_ref_1st = ref - ref_stride;
     const uint16_t* left_ref_1st  = ref - 1;

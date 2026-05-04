@@ -391,137 +391,138 @@ void av2_build_quantizer(avm_bit_depth_t bit_depth, int y_dc_delta_q,
   }
 }
 
-// void av2_init_quantizer(SequenceHeader *seq_params,
-//                         EncQuantDequantParams *const enc_quant_dequant_params,
-//                         const AV2_COMMON *const cm) {
-//   const CommonQuantParams *quant_params = &cm->quant_params;
-//   QUANTS *const quants = &enc_quant_dequant_params->quants;
-//   Dequants *const dequants = &enc_quant_dequant_params->dequants;
-//   av2_build_quantizer(seq_params->bit_depth, quant_params->y_dc_delta_q,
-//                       quant_params->u_dc_delta_q, quant_params->u_ac_delta_q,
-//                       quant_params->v_dc_delta_q, quant_params->v_ac_delta_q,
-//                       seq_params->base_y_dc_delta_q,
-//                       seq_params->base_uv_dc_delta_q,
-//                       seq_params->base_uv_ac_delta_q, quants, dequants);
-// }
-// 
-// void av2_init_plane_quantizers(const AV2_COMP *cpi, MACROBLOCK *x,
-//                                int segment_id) {
-//   const AV2_COMMON *const cm = &cpi->common;
-//   const CommonQuantParams *const quant_params = &cm->quant_params;
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//   const QUANTS *const quants = &cpi->enc_quant_dequant_params.quants;
-//   const Dequants *const dequants = &cpi->enc_quant_dequant_params.dequants;
-// 
-//   int current_qindex = AVMMAX(
-//       0, AVMMIN(cm->seq_params.bit_depth == AVM_BITS_8 ? QINDEX_RANGE_8_BITS - 1
-//                 : cm->seq_params.bit_depth == AVM_BITS_10
-//                     ? QINDEX_RANGE_10_BITS - 1
-//                     : QINDEX_RANGE - 1,
-//                 cm->delta_q_info.delta_q_present_flag
-//                     ? quant_params->base_qindex + x->delta_qindex
-//                     : quant_params->base_qindex));
-// 
-//   x->qindex_without_seg_delta = current_qindex;
-//   const int qindex = av2_get_qindex(&cm->seg, segment_id, current_qindex,
-//                                     cm->seq_params.bit_depth);
-// 
-//   const int rdmult =
-//       av2_compute_rd_mult(cpi, qindex + quant_params->y_dc_delta_q);
-//   const int use_qmatrix = av2_use_qmatrix(quant_params, xd, segment_id);
-// 
-//   // Y
-//   x->plane[0].quant_QTX = quants->y_quant[qindex];
-//   x->plane[0].quant_fp_QTX = quants->y_quant_fp[qindex];
-//   x->plane[0].round_fp_QTX = quants->y_round_fp[qindex];
-//   x->plane[0].quant_shift_QTX = quants->y_quant_shift[qindex];
-//   x->plane[0].zbin_QTX = quants->y_zbin[qindex];
-//   x->plane[0].round_QTX = quants->y_round[qindex];
-//   x->plane[0].dequant_QTX = dequants->y_dequant_QTX[qindex];
-//   const int qm_index = quant_params->qm_index[segment_id];
-//   const int qmlevel_y =
-//       use_qmatrix ? quant_params->qm_y[qm_index] : NUM_QM_LEVELS - 1;
-//   const int qmlevel_y0 =
-//       use_qmatrix ? quant_params->qm_y[0] : NUM_QM_LEVELS - 1;
-//   for (int j = 0; j < TX_SIZES_ALL; ++j) {
-//     if (j > TX_8X8 && j != TX_4X8 && j != TX_8X4) {
-//       xd->plane[0].seg_qmatrix[segment_id][j] =
-//           quant_params->gqmatrix[qmlevel_y0][0][j];
-//       xd->plane[0].seg_iqmatrix[segment_id][j] =
-//           quant_params->giqmatrix[qmlevel_y0][0][j];
-//     } else {
-//       xd->plane[0].seg_qmatrix[segment_id][j] =
-//           quant_params->gqmatrix[qmlevel_y][0][j];
-//       xd->plane[0].seg_iqmatrix[segment_id][j] =
-//           quant_params->giqmatrix[qmlevel_y][0][j];
-//     }
-//   }
-//   // U
-//   x->plane[1].quant_QTX = quants->u_quant[qindex];
-//   x->plane[1].quant_fp_QTX = quants->u_quant_fp[qindex];
-//   x->plane[1].round_fp_QTX = quants->u_round_fp[qindex];
-//   x->plane[1].quant_shift_QTX = quants->u_quant_shift[qindex];
-//   x->plane[1].zbin_QTX = quants->u_zbin[qindex];
-//   x->plane[1].round_QTX = quants->u_round[qindex];
-//   x->plane[1].dequant_QTX = dequants->u_dequant_QTX[qindex];
-//   const int qmlevel_u =
-//       use_qmatrix ? quant_params->qm_u[qm_index] : NUM_QM_LEVELS - 1;
-//   const int qmlevel_u0 =
-//       use_qmatrix ? quant_params->qm_u[0] : NUM_QM_LEVELS - 1;
-//   for (int j = 0; j < TX_SIZES_ALL; ++j) {
-//     if (j > TX_8X8 && j != TX_4X8 && j != TX_8X4) {
-//       xd->plane[1].seg_qmatrix[segment_id][j] =
-//           quant_params->gqmatrix[qmlevel_u0][1][j];
-//       xd->plane[1].seg_iqmatrix[segment_id][j] =
-//           quant_params->giqmatrix[qmlevel_u0][1][j];
-//     } else {
-//       xd->plane[1].seg_qmatrix[segment_id][j] =
-//           quant_params->gqmatrix[qmlevel_u][1][j];
-//       xd->plane[1].seg_iqmatrix[segment_id][j] =
-//           quant_params->giqmatrix[qmlevel_u][1][j];
-//     }
-//   }
-//   // V
-//   x->plane[2].quant_QTX = quants->v_quant[qindex];
-//   x->plane[2].quant_fp_QTX = quants->v_quant_fp[qindex];
-//   x->plane[2].round_fp_QTX = quants->v_round_fp[qindex];
-//   x->plane[2].quant_shift_QTX = quants->v_quant_shift[qindex];
-//   x->plane[2].zbin_QTX = quants->v_zbin[qindex];
-//   x->plane[2].round_QTX = quants->v_round[qindex];
-//   x->plane[2].dequant_QTX = dequants->v_dequant_QTX[qindex];
-//   const int qmlevel_v =
-//       use_qmatrix ? quant_params->qm_v[qm_index] : NUM_QM_LEVELS - 1;
-//   const int qmlevel_v0 =
-//       use_qmatrix ? quant_params->qm_v[0] : NUM_QM_LEVELS - 1;
-//   for (int j = 0; j < TX_SIZES_ALL; ++j) {
-//     if (j > TX_8X8 && j != TX_4X8 && j != TX_8X4) {
-//       xd->plane[2].seg_qmatrix[segment_id][j] =
-//           quant_params->gqmatrix[qmlevel_v0][2][j];
-//       xd->plane[2].seg_iqmatrix[segment_id][j] =
-//           quant_params->giqmatrix[qmlevel_v0][2][j];
-//     } else {
-//       xd->plane[2].seg_qmatrix[segment_id][j] =
-//           quant_params->gqmatrix[qmlevel_v][2][j];
-//       xd->plane[2].seg_iqmatrix[segment_id][j] =
-//           quant_params->giqmatrix[qmlevel_v][2][j];
-//     }
-//   }
-//   x->seg_skip_block = segfeature_active(&cm->seg, segment_id, SEG_LVL_SKIP);
-//   x->qindex = qindex;
-//   get_qindex_with_offsets(cm, x->qindex, xd->mi[0]->final_qindex_dc,
-//                           xd->mi[0]->final_qindex_ac);
-// 
-//   MvCosts *mv_costs = &x->mv_costs;
-//   av2_set_error_per_bit(mv_costs, rdmult);
-//   av2_set_sad_per_bit(cpi, mv_costs, qindex);
-// }
-// 
-// void av2_frame_init_quantizer(AV2_COMP *cpi) {
-//   MACROBLOCK *const x = &cpi->td.mb;
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//   av2_init_plane_quantizers(cpi, x, xd->mi[0]->segment_id);
-// }
-// 
+void av2_init_quantizer(SequenceHeader *seq_params,
+                        EncQuantDequantParams *const enc_quant_dequant_params,
+                        const AV2_COMMON *const cm) {
+  const CommonQuantParams *quant_params = &cm->quant_params;
+  QUANTS *const quants = &enc_quant_dequant_params->quants;
+  Dequants *const dequants = &enc_quant_dequant_params->dequants;
+  av2_build_quantizer(seq_params->bit_depth, quant_params->y_dc_delta_q,
+                      quant_params->u_dc_delta_q, quant_params->u_ac_delta_q,
+                      quant_params->v_dc_delta_q, quant_params->v_ac_delta_q,
+                      seq_params->base_y_dc_delta_q,
+                      seq_params->base_uv_dc_delta_q,
+                      seq_params->base_uv_ac_delta_q, quants, dequants);
+}
+
+void av2_init_plane_quantizers(const AV2_COMMON *cm,
+                               const EncQuantDequantParams *enc_quant_dequant_params,
+                               MACROBLOCK *x, int segment_id) {
+  const CommonQuantParams *const quant_params = &cm->quant_params;
+  MACROBLOCKD *const xd = &x->e_mbd;
+  const QUANTS *const quants = &enc_quant_dequant_params->quants;
+  const Dequants *const dequants = &enc_quant_dequant_params->dequants;
+
+  int current_qindex = AVMMAX(
+      0, AVMMIN(cm->seq_params.bit_depth == AVM_BITS_8 ? QINDEX_RANGE_8_BITS - 1
+                : cm->seq_params.bit_depth == AVM_BITS_10
+                    ? QINDEX_RANGE_10_BITS - 1
+                    : QINDEX_RANGE - 1,
+                cm->delta_q_info.delta_q_present_flag
+                    ? quant_params->base_qindex + x->delta_qindex
+                    : quant_params->base_qindex));
+
+  x->qindex_without_seg_delta = current_qindex;
+  const int qindex = av2_get_qindex(&cm->seg, segment_id, current_qindex,
+                                    cm->seq_params.bit_depth);
+
+  //const int rdmult =
+  //    av2_compute_rd_mult(cpi, qindex + quant_params->y_dc_delta_q);
+  const int use_qmatrix = 0;//av2_use_qmatrix(quant_params, xd, segment_id);
+
+  // Y
+  x->plane[0].quant_QTX = quants->y_quant[qindex];
+  x->plane[0].quant_fp_QTX = quants->y_quant_fp[qindex];
+  x->plane[0].round_fp_QTX = quants->y_round_fp[qindex];
+  x->plane[0].quant_shift_QTX = quants->y_quant_shift[qindex];
+  x->plane[0].zbin_QTX = quants->y_zbin[qindex];
+  x->plane[0].round_QTX = quants->y_round[qindex];
+  x->plane[0].dequant_QTX = dequants->y_dequant_QTX[qindex];
+  const int qm_index = quant_params->qm_index[segment_id];
+  const int qmlevel_y =
+      use_qmatrix ? quant_params->qm_y[qm_index] : NUM_QM_LEVELS - 1;
+  const int qmlevel_y0 =
+      use_qmatrix ? quant_params->qm_y[0] : NUM_QM_LEVELS - 1;
+  // for (int j = 0; j < TX_SIZES_ALL; ++j) {
+  //   if (j > TX_8X8 && j != TX_4X8 && j != TX_8X4) {
+  //     xd->plane[0].seg_qmatrix[segment_id][j] =
+  //         quant_params->gqmatrix[qmlevel_y0][0][j];
+  //     xd->plane[0].seg_iqmatrix[segment_id][j] =
+  //         quant_params->giqmatrix[qmlevel_y0][0][j];
+  //   } else {
+  //     xd->plane[0].seg_qmatrix[segment_id][j] =
+  //         quant_params->gqmatrix[qmlevel_y][0][j];
+  //     xd->plane[0].seg_iqmatrix[segment_id][j] =
+  //         quant_params->giqmatrix[qmlevel_y][0][j];
+  //   }
+  // }
+  // U
+  x->plane[1].quant_QTX = quants->u_quant[qindex];
+  x->plane[1].quant_fp_QTX = quants->u_quant_fp[qindex];
+  x->plane[1].round_fp_QTX = quants->u_round_fp[qindex];
+  x->plane[1].quant_shift_QTX = quants->u_quant_shift[qindex];
+  x->plane[1].zbin_QTX = quants->u_zbin[qindex];
+  x->plane[1].round_QTX = quants->u_round[qindex];
+  x->plane[1].dequant_QTX = dequants->u_dequant_QTX[qindex];
+  const int qmlevel_u =
+      use_qmatrix ? quant_params->qm_u[qm_index] : NUM_QM_LEVELS - 1;
+  const int qmlevel_u0 =
+      use_qmatrix ? quant_params->qm_u[0] : NUM_QM_LEVELS - 1;
+  // for (int j = 0; j < TX_SIZES_ALL; ++j) {
+  //   if (j > TX_8X8 && j != TX_4X8 && j != TX_8X4) {
+  //     xd->plane[1].seg_qmatrix[segment_id][j] =
+  //         quant_params->gqmatrix[qmlevel_u0][1][j];
+  //     xd->plane[1].seg_iqmatrix[segment_id][j] =
+  //         quant_params->giqmatrix[qmlevel_u0][1][j];
+  //   } else {
+  //     xd->plane[1].seg_qmatrix[segment_id][j] =
+  //         quant_params->gqmatrix[qmlevel_u][1][j];
+  //     xd->plane[1].seg_iqmatrix[segment_id][j] =
+  //         quant_params->giqmatrix[qmlevel_u][1][j];
+  //   }
+  // }
+  // V
+  x->plane[2].quant_QTX = quants->v_quant[qindex];
+  x->plane[2].quant_fp_QTX = quants->v_quant_fp[qindex];
+  x->plane[2].round_fp_QTX = quants->v_round_fp[qindex];
+  x->plane[2].quant_shift_QTX = quants->v_quant_shift[qindex];
+  x->plane[2].zbin_QTX = quants->v_zbin[qindex];
+  x->plane[2].round_QTX = quants->v_round[qindex];
+  x->plane[2].dequant_QTX = dequants->v_dequant_QTX[qindex];
+  const int qmlevel_v =
+      use_qmatrix ? quant_params->qm_v[qm_index] : NUM_QM_LEVELS - 1;
+  const int qmlevel_v0 =
+      use_qmatrix ? quant_params->qm_v[0] : NUM_QM_LEVELS - 1;
+  // for (int j = 0; j < TX_SIZES_ALL; ++j) {
+  //   if (j > TX_8X8 && j != TX_4X8 && j != TX_8X4) {
+  //     xd->plane[2].seg_qmatrix[segment_id][j] =
+  //         quant_params->gqmatrix[qmlevel_v0][2][j];
+  //     xd->plane[2].seg_iqmatrix[segment_id][j] =
+  //         quant_params->giqmatrix[qmlevel_v0][2][j];
+  //   } else {
+  //     xd->plane[2].seg_qmatrix[segment_id][j] =
+  //         quant_params->gqmatrix[qmlevel_v][2][j];
+  //     xd->plane[2].seg_iqmatrix[segment_id][j] =
+  //         quant_params->giqmatrix[qmlevel_v][2][j];
+  //   }
+  // }
+  x->seg_skip_block = segfeature_active(&cm->seg, segment_id, SEG_LVL_SKIP);
+  x->qindex = qindex;
+  get_qindex_with_offsets(cm, x->qindex, xd->mi[0]->final_qindex_dc,
+                          xd->mi[0]->final_qindex_ac);
+
+  //MvCosts *mv_costs = &x->mv_costs;
+  //av2_set_error_per_bit(mv_costs, rdmult);
+  //av2_set_sad_per_bit(cpi, mv_costs, qindex);
+}
+
+void av2_frame_init_quantizer(const AV2_COMMON *cm,
+                              const EncQuantDequantParams *enc_quant_dequant_params,
+                              MACROBLOCK *x) {
+  MACROBLOCKD *const xd = &x->e_mbd;
+  av2_init_plane_quantizers(cm, enc_quant_dequant_params, x,
+                            xd->mi[0]->segment_id);
+}
 // void set_frame_dc_delta_q(const AV2_COMMON *const cm, int *y_dc_delta_q,
 //                           int enable_chroma_deltaq, int *u_dc_delta_q,
 //                           int *v_dc_delta_q, int *u_ac_delta_q,

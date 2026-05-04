@@ -13,11 +13,9 @@
 #ifndef AVM_AV2_ENCODER_AV2_COMP_H_
 #define AVM_AV2_ENCODER_AV2_COMP_H_
 
-#include "av2/common/av2_common_int.h"
-
-// Minimal AV2_COMP shim used by avm_compat encoder code paths.
-typedef struct AV2_COMP {
-  AV2_COMMON common;
-} AV2_COMP;
+// AV2_COMP is intentionally not ported as an owning encoder object in SVT.
+// Its live fields are placed directly on the SVT owners that match their
+// lifetime, for example EncodeContext, PictureControlSet, and per-thread
+// scratch contexts.
 
 #endif  // AVM_AV2_ENCODER_AV2_COMP_H_

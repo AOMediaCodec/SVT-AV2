@@ -229,7 +229,8 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
     ctx->sb_size = sb_size;
     (void)color_format;
 
-    ctx->pred_stride16 = 64;
+    ctx->pred_stride16 = MAX_SB_SIZE;
+    
 
     ctx->dctor  = mode_decision_context_dctor;
     ctx->hbd_md = enable_hbd_mode_decision;

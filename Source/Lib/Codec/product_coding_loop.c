@@ -27,6 +27,7 @@
 #include "svt_log.h"
 #include "common_utils.h"
 #include "resize.h"
+#include "tx_loop.h"
 #include "mv.h"
 #include "mcomp.h"
 #include "av1me.h"
@@ -6410,6 +6411,16 @@ static INLINE void opt_non_translation_motion_mode(PictureControlSet* pcs, ModeD
 
 static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            EbPictureBufferDesc* input_pic, BlockLocation* loc) {
+
+
+
+    int use_new_full_loop = 1;   
+    if(use_new_full_loop){
+        av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
+        return;
+    }
+
+
     ModeDecisionCandidate* cand                     = cand_bf->cand;
     const uint32_t         input_origin_index       = loc->input_origin_index;
     const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
@@ -6430,7 +6441,7 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     // Set Skip Flag
     cand->block_mi.skip_mode = false;
     if (is_inter_mode(cand->block_mi.mode)) {
-        opt_non_translation_motion_mode(pcs, ctx, cand_bf, cand);
+    opt_non_translation_motion_mode(pcs, ctx, cand_bf, cand);
         if (ctx->mds_do_chroma || ctx->mds_do_ifs || cand_bf->valid_luma_pred == 0 || ctx->need_hbd_comp_mds3) {
             // Perform INTER prediction
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
@@ -6456,7 +6467,7 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
         ctx->is_subres_safe == (uint8_t)~0 /* only if invalid*/ && ctx->blk_geom->bheight == 64 &&
         ctx->blk_geom->bwidth == 64) {
         check_is_subres_safe(ctx, cand_bf, input_pic, input_origin_index, 0);
-    }
+}
 
     ctx->mds_subres_step = (ctx->is_subres_safe == 1) ? ctx->mds_subres_step : 0;
     //Y Residual: residual for INTRA is computed inside the TU loop
@@ -6504,7 +6515,7 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     cand_bf->cnt_nz_coeff    = 0;
     for (uint8_t txb_itr = 0; txb_itr < txb_count; txb_itr++) {
         cand_bf->cnt_nz_coeff += cand_bf->eob.y[txb_itr];
-    }
+}
     //CHROMA
     if (ctx->mds_do_chroma) {
         assert(ctx->has_uv && ctx->uv_ctrls.uv_mode <= CHROMA_MODE_1);
@@ -6528,7 +6539,7 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                 cfl_prediction(pcs, cand_bf, ctx, input_pic, input_cb_origin_in_index, 0);
 
                 cfl_performed = true;
-            }
+}
         }
         //Cb Residual
         svt_aom_residual_kernel(input_pic->u_buffer,
@@ -6575,18 +6586,18 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
             if (ctx->ind_uv_avail) {
                 // If palette is used for the chroma mode (currently not supported) the intra_chroma_mode must be UV_DC_PRED
                 assert(cand->palette_info == NULL || cand->palette_size[1] == 0);
-                check_best_indepedant_cfl(pcs,
-                                          input_pic,
-                                          ctx,
-                                          input_cb_origin_in_index,
+    check_best_indepedant_cfl(pcs,
+                              input_pic,
+                              ctx,
+                              input_cb_origin_in_index,
                                           0,
-                                          cand_bf,
+                              cand_bf,
                                           (uint8_t)cb_qindex,
-                                          cb_full_distortion,
-                                          cr_full_distortion,
+                              cb_full_distortion,
+                              cr_full_distortion,
                                           &cb_coeff_bits,
                                           &cr_coeff_bits);
-            } else {
+} else {
                 cand_bf->fast_chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
             }
         }
