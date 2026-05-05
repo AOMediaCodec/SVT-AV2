@@ -2445,14 +2445,14 @@ static INLINE int replace_adst_by_ddt(const int enable_inter_ddt,
  }
 
 // Number of transform types in each set type for intra blocks
-// static const int av2_num_ext_tx_set_intra[EXT_TX_SET_TYPES] = { 1, 1, 7,  12,
-//                                                                 4, 6, 11, 15,
-//                                                                 7, 3 };
-// static const int av2_num_reduced_tx_set[EXT_TX_SETS_INTRA] = { 2, 1, 2 };
+ static const int av2_num_ext_tx_set_intra[EXT_TX_SET_TYPES] = { 1, 1, 7,  12,
+                                                                 4, 6, 11, 15,
+                                                                 7, 3 };
+ static const int av2_num_reduced_tx_set[EXT_TX_SETS_INTRA] = { 2, 1, 2 };
 
-// // Number of transform types in each set type
-// static const int av2_num_ext_tx_set[EXT_TX_SET_TYPES] = { 1, 2,  7,  12, 5,
-//                                                           7, 12, 16, -1, 4 };
+ // Number of transform types in each set type
+ static const int av2_num_ext_tx_set[EXT_TX_SET_TYPES] = { 1, 2,  7,  12, 5,
+                                                           7, 12, 16, -1, 4 };
 
 static const int av2_ext_tx_used[EXT_TX_SET_TYPES][TX_TYPES] = {
   { 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -2874,13 +2874,13 @@ static INLINE BLOCK_SIZE get_mb_plane_block_size(const MACROBLOCKD *xd,
 //            txw * sizeof(xd->cctx_type_map[0]));
 // }
 
-// static INLINE CctxType av2_get_cctx_type(const MACROBLOCKD *xd, int blk_row,
-//                                          int blk_col) {
-//   const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_U];
-//   const int br = blk_row << pd->subsampling_y;
-//   const int bc = blk_col << pd->subsampling_x;
-//   return xd->cctx_type_map[br * xd->cctx_type_map_stride + bc];
-// }
+ static INLINE CctxType av2_get_cctx_type(const MACROBLOCKD *xd, int blk_row,
+                                          int blk_col) {
+   const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_U];
+   const int br = blk_row << pd->subsampling_y;
+   const int bc = blk_col << pd->subsampling_x;
+   return xd->cctx_type_map[br * xd->cctx_type_map_stride + bc];
+ }
 
 #define PRIMARY_TX_BITS 4  // # of bits for primary tx
 
@@ -2917,47 +2917,47 @@ static INLINE TX_TYPE get_primary_tx_type(TX_TYPE tx_type) {
   return tx_type & 0x000f;
 }
 
-// // Maps tx type to the indices.
-// //[0: EXT_TX_SET_LONG_SIDE_32, 1: EXT_TX_SET_LONG_SIDE_64][0:
-// // is_long_side_dct==true, 1:is_long_side_dct==false][tx_type]
-// static const int ext_tx_type_to_index_large_txfm[2][2][TX_TYPES] = {
-//   {
-//       // EXT_TX_SET_LONG_SIDE_32
-//       { // is_long_side_dct = true
-//         0, 1, 1, -1, 2, 2, -1, -1, -1, -1, 3, 3, -1, -1, -1, -1 },
-//       { // is_long_side_dct = false
-//         -1, -1, -1, -1, -1, -1, -1, -1, -1, 3, 0, 0, 1, 1, 2, 2 },
-//   },
-//   {
-//       // EXT_TX_SET_LONG_SIDE_64
-//       { // is_long_side_dct = true
-//         0, 1, 1, -1, 2, 2, -1, -1, -1, -1, 3, 3, -1, -1, -1, -1 },
-//       { // unused
-//         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-//   },
-// };
+ // Maps tx type to the indices.
+ //[0: EXT_TX_SET_LONG_SIDE_32, 1: EXT_TX_SET_LONG_SIDE_64][0:
+ // is_long_side_dct==true, 1:is_long_side_dct==false][tx_type]
+ static const int ext_tx_type_to_index_large_txfm[2][2][TX_TYPES] = {
+   {
+       // EXT_TX_SET_LONG_SIDE_32
+       { // is_long_side_dct = true
+         0, 1, 1, -1, 2, 2, -1, -1, -1, -1, 3, 3, -1, -1, -1, -1 },
+       { // is_long_side_dct = false
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, 3, 0, 0, 1, 1, 2, 2 },
+   },
+   {
+       // EXT_TX_SET_LONG_SIDE_64
+       { // is_long_side_dct = true
+         0, 1, 1, -1, 2, 2, -1, -1, -1, -1, 3, 3, -1, -1, -1, -1 },
+       { // unused
+         -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
+   },
+ };
 
-// static INLINE int get_idx_from_txtype_for_large_txfm(
-//     const TxSetType tx_set_type, TX_TYPE tx_type, bool is_long_side_dct) {
-//   return ext_tx_type_to_index_large_txfm[tx_set_type == EXT_TX_SET_LONG_SIDE_64]
-//                                         [!is_long_side_dct][tx_type];
-// }
+ static INLINE int get_idx_from_txtype_for_large_txfm(
+     const TxSetType tx_set_type, TX_TYPE tx_type, bool is_long_side_dct) {
+   return ext_tx_type_to_index_large_txfm[tx_set_type == EXT_TX_SET_LONG_SIDE_64]
+                                         [!is_long_side_dct][tx_type];
+ }
 
-// static const int is_dct_type_large_txfm[2][TX_TYPES] = {
-//   { // txw == 32
-//     1, 1, -1, -1, 1, -1, -1, -1, -1, 0, 0, 1, 0, -1, 0, -1 },
-//   { // txw != 32
-//     1, -1, 1, -1, -1, 1, -1, -1, -1, 0, 1, 0, -1, 0, -1, 0 },
-// };
+ static const int is_dct_type_large_txfm[2][TX_TYPES] = {
+   { // txw == 32
+     1, 1, -1, -1, 1, -1, -1, -1, -1, 0, 0, 1, 0, -1, 0, -1 },
+   { // txw != 32
+     1, -1, 1, -1, -1, 1, -1, -1, -1, 0, 1, 0, -1, 0, -1, 0 },
+ };
 
-// static INLINE bool is_dct_type(TX_SIZE tx_size, TX_TYPE tx_type) {
-//   uint8_t txw = tx_size_wide[tx_size];
-//   uint8_t txh = tx_size_high[tx_size];
+ static INLINE bool is_dct_type(TX_SIZE tx_size, TX_TYPE tx_type) {
+   uint8_t txw = tx_size_wide[tx_size];
+   uint8_t txh = tx_size_high[tx_size];
 
-//   if (txw == 64 || txh == 64) return 1;
+   if (txw == 64 || txh == 64) return 1;
 
-//   return is_dct_type_large_txfm[txw != 32][tx_type];
-// }
+   return is_dct_type_large_txfm[txw != 32][tx_type];
+ }
 
 // // Maps the indices to tx type.
 // //[0: EXT_TX_SET_LONG_SIDE_32, 1: EXT_TX_SET_LONG_SIDE_64][0:

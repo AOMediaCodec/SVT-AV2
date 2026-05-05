@@ -959,7 +959,7 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     UNUSED(txs_ctx);
     UNUSED(txb_skip_context);
     const LvMapCoeffCost* txb_costs = NULL;
-    //const int             eob_multi_size = txsize_log2_minus4[tx_size];
+    //const int             eob_multi_size = SV1_txsize_log2_minus4[tx_size];
     const LvMapEobCost* txb_eob_costs = NULL;
     const int           non_skip_cost = 0;
     const int           skip_cost     = 0;

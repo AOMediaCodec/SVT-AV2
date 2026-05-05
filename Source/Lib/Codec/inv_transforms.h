@@ -338,7 +338,7 @@ static const BlockSize txsize_to_bsize[SV1_TX_SIZES_ALL] = {
     SV1_BLOCK_64X16, // SV1_TX_64X16
 };
 
-static const int8_t txsize_log2_minus4[SV1_TX_SIZES_ALL] = {
+static const int8_t SV1_txsize_log2_minus4[SV1_TX_SIZES_ALL] = {
     0, // SV1_TX_4X4
     2, // SV1_TX_8X8
     4, // SV1_TX_16X16

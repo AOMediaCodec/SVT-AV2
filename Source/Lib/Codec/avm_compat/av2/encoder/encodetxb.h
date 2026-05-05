@@ -194,9 +194,9 @@ extern "C" {
  * the currernt transform block
  * \param[in]    tx_size        The given transform size
  */
-//void av2_write_coeffs_txb(const AV2_COMMON *const cm, MACROBLOCK *const x,
-//                          avm_writer *w, int blk_row, int blk_col, int plane,
-//                          int block, TX_SIZE tx_size);
+void av2_write_coeffs_txb(const AV2_COMMON *const cm, MACROBLOCK *const x,
+                          avm_writer *w, int blk_row, int blk_col, int plane,
+                          int block, TX_SIZE tx_size);
 
 /*!\brief Write the transform unit skip flag and the transform type for Luma
  *

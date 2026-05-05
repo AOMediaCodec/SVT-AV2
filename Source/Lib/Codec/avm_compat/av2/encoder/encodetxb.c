@@ -13,13 +13,13 @@
 #include "encodetxb.h"
 #include "../../avm_ports/mem.h"
 #include "../common/blockd.h"
-//#include "av2/common/hr_coding.h"
+#include "../common/hr_coding.h"
 #include "../common/idct.h"
-//#include "av2/common/pred_common.h"
+#include "../common/pred_common.h"
 #include "recon_intra.h"
 #include "av2/common/scan.h"
 //#include "av2/common/secondary_tx.h"
-//#include "av2/encoder/bitstream.h"
+#include "avm_bitstream.h"
 #include "../common/cost.h"
 //#include "av2/encoder/encodeframe.h"
 //#include "av2/encoder/hash.h"
@@ -95,16 +95,16 @@
  * \param[in]    k         Order of Exp-Golomb coding
  *
  */
-//static void write_exp_golomb(avm_writer *w, int level, int k) {
-//  int x = level + (1 << k);
-//  int length = 0;
-//
-//  length = get_msb(x) + 1;
-//  assert(length > k);
-//
-//  avm_write_literal(w, 0, length - 1 - k);
-//  avm_write_literal(w, x, length);
-//}
+static void write_exp_golomb(avm_writer *w, int level, int k) {
+  int x = level + (1 << k);
+  int length = 0;
+
+  length = get_msb(x) + 1;
+  assert(length > k);
+
+  avm_write_literal(w, 0, length - 1 - k);
+  avm_write_literal(w, x, length);
+}
 
 /*!\brief Encode an input integer value using Truncated-Rice coding and write
  * to bitstream
@@ -131,20 +131,20 @@
  *                         is used instead of Golomb-Rice coding
  *
  */
-//static void write_truncated_rice(avm_writer *w, int level, int m, int k,
-//                                 int cmax) {
-//  int q = level >> m;
-//
-//  if (q >= cmax) {
-//    avm_write_literal(w, 0, cmax);
-//    write_exp_golomb(w, level - (cmax << m), k);
-//  } else {
-//    const int mask = (1 << m) - 1;
-//    avm_write_literal(w, 0, q);
-//    avm_write_literal(w, 1, 1);
-//    avm_write_literal(w, level & mask, m);
-//  }
-//}
+static void write_truncated_rice(avm_writer *w, int level, int m, int k,
+                                 int cmax) {
+  int q = level >> m;
+
+  if (q >= cmax) {
+    avm_write_literal(w, 0, cmax);
+    write_exp_golomb(w, level - (cmax << m), k);
+  } else {
+    const int mask = (1 << m) - 1;
+    avm_write_literal(w, 0, q);
+    avm_write_literal(w, 1, 1);
+    avm_write_literal(w, level & mask, m);
+  }
+}
 
 /*!\brief Encode and write to bitstream the input high range (HR) value of the
  * coefficient level using adaptive Truncated-Rice coding .
@@ -165,50 +165,50 @@
  * \param[in]    ctx       Context value
  *
  */
-//static void write_adaptive_hr(avm_writer *w, int level, int ctx) {
-//  int m = get_adaptive_param(ctx);
-//  write_truncated_rice(w, level, m, m + 1, AVMMIN(m + 4, 6));
-//}
-//
+static void write_adaptive_hr(avm_writer *w, int level, int ctx) {
+  int m = get_adaptive_param(ctx);
+  write_truncated_rice(w, level, m, m + 1, AVMMIN(m + 4, 6));
+}
+
 //static AVM_FORCE_INLINE int64_t get_coeff_dist(tran_low_t tcoeff,
 //                                               tran_low_t dqcoeff, int shift) {
 //  const int64_t diff = (tcoeff - dqcoeff) * (1 << shift);
 //  const int64_t error = diff * diff;
 //  return error;
 //}
-//
-//static const int8_t eob_to_pos_small[33] = {
-//  0, 1, 2,                                        // 0-2
-//  3, 3,                                           // 3-4
-//  4, 4, 4, 4,                                     // 5-8
-//  5, 5, 5, 5, 5, 5, 5, 5,                         // 9-16
-//  6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6  // 17-32
-//};
-//
-//static const int8_t eob_to_pos_large[17] = {
-//  6,                               // place holder
-//  7,                               // 33-64
-//  8,  8,                           // 65-128
-//  9,  9,  9,  9,                   // 129-256
-//  10, 10, 10, 10, 10, 10, 10, 10,  // 257-512
-//  11                               // 513-
-//};
-//
-//static AVM_FORCE_INLINE int get_eob_pos_token(const int eob, int *const extra) {
-//  int t;
-//
-//  if (eob < 33) {
-//    t = eob_to_pos_small[eob];
-//  } else {
-//    const int e = AVMMIN((eob - 1) >> 5, 16);
-//    t = eob_to_pos_large[e];
-//  }
-//
-//  *extra = eob - av2_eob_group_start[t];
-//
-//  return t;
-//}
-//
+
+static const int8_t eob_to_pos_small[33] = {
+  0, 1, 2,                                        // 0-2
+  3, 3,                                           // 3-4
+  4, 4, 4, 4,                                     // 5-8
+  5, 5, 5, 5, 5, 5, 5, 5,                         // 9-16
+  6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6  // 17-32
+};
+
+static const int8_t eob_to_pos_large[17] = {
+  6,                               // place holder
+  7,                               // 33-64
+  8,  8,                           // 65-128
+  9,  9,  9,  9,                   // 129-256
+  10, 10, 10, 10, 10, 10, 10, 10,  // 257-512
+  11                               // 513-
+};
+
+static AVM_FORCE_INLINE int get_eob_pos_token(const int eob, int *const extra) {
+  int t;
+
+  if (eob < 33) {
+    t = eob_to_pos_small[eob];
+  } else {
+    const int e = AVMMIN((eob - 1) >> 5, 16);
+    t = eob_to_pos_large[e];
+  }
+
+  *extra = eob - av2_eob_group_start[t];
+
+  return t;
+}
+
 //#if CONFIG_ENTROPY_STATS
 //void av2_update_eob_context(int cdf_idx, int eob, TX_SIZE tx_size, int is_inter,
 //                            PLANE_TYPE plane, FRAME_CONTEXT *ec_ctx,
@@ -442,86 +442,86 @@
 //
 //  return cost;
 //}
-//
-//static INLINE int get_low_range(int abs_qc, int lf) {
-//  int base_levels = lf ? 6 : 4;
-//  int parity = abs_qc & 1;
-//#if ((COEFF_BASE_RANGE & 1) == 1)
-//  int br_max = COEFF_BASE_RANGE + base_levels - 1 - parity;
-//  int low = AVMMIN(abs_qc, br_max);
-//  low -= base_levels - 1;
-//#else
-//  int abs2 = abs_qc & ~1;
-//  int low = AVMMIN(abs2, COEFF_BASE_RANGE + base_levels - 2) + parity;
-//  low -= base_levels - 1;
-//#endif
-//  return low;
-//}
-//
-//static INLINE int get_high_range_uv(int abs_qc, int lf) {
-//  int base_levels = lf ? 6 : 4;
-//  int parity = abs_qc & 1;
-//  // int br_max = base_levels - 1 - parity;
-//  int high_range = (abs_qc - parity - (base_levels - 1)) >> 1;
-//  return high_range;
-//}
-//
-//static INLINE int get_high_range(int abs_qc, int lf) {
-//  int base_levels = lf ? 6 : 4;
-//  int low_range = get_low_range(abs_qc, lf);
-//  int high_range = (abs_qc - low_range - (base_levels - 1)) >> 1;
-//  return high_range;
-//}
-//
-//static INLINE int get_nz_map_ctx_chroma(const uint8_t *const levels,
-//                                        const int coeff_idx, const int bwl,
-//                                        const int height, const int scan_idx,
-//                                        const int is_eob,
-//                                        const TX_CLASS tx_class,
-//                                        const int plane) {
-//  if (is_eob) {
-//    return get_lower_levels_ctx_eob(bwl, height, scan_idx);
-//  }
-//  int stats = 0;
-//  const int row = coeff_idx >> bwl;
-//  const int col = coeff_idx - (row << bwl);
-//  int limits = get_lf_limits(row, col, tx_class, plane);
-//  if (limits) {
-//    stats = get_nz_mag_lf_chroma(levels + get_padded_idx(coeff_idx, bwl), bwl,
-//                                 tx_class);
-//    return get_nz_map_ctx_from_stats_lf_chroma(stats, tx_class, plane);
-//  } else {
-//    stats = get_nz_mag_chroma(levels + get_padded_idx(coeff_idx, bwl), bwl,
-//                              tx_class);
-//    return get_nz_map_ctx_from_stats_chroma(stats, coeff_idx, tx_class, plane);
-//  }
-//}
-//
-//static INLINE int get_nz_map_ctx(const uint8_t *const levels,
-//                                 const int coeff_idx, const int bwl,
-//                                 const int height, const int scan_idx,
-//                                 const int is_eob, const TX_CLASS tx_class,
-//                                 const int plane) {
-//  if (is_eob) {
-//    if (scan_idx == 0) return 0;
-//    if (scan_idx <= (height << bwl) / 8) return 1;
-//    if (scan_idx <= (height << bwl) / 4) return 2;
-//    return 3;
-//  }
-//  int stats = 0;
-//  const int row = coeff_idx >> bwl;
-//  const int col = coeff_idx - (row << bwl);
-//  int limits = get_lf_limits(row, col, tx_class, plane);
-//  if (limits) {
-//    stats =
-//        get_nz_mag_lf(levels + get_padded_idx(coeff_idx, bwl), bwl, tx_class);
-//    return get_nz_map_ctx_from_stats_lf(stats, coeff_idx, bwl, tx_class);
-//  } else {
-//    stats = get_nz_mag(levels + get_padded_idx(coeff_idx, bwl), bwl, tx_class);
-//    return get_nz_map_ctx_from_stats(stats, coeff_idx, bwl, tx_class, plane);
-//  }
-//}
-//
+
+static INLINE int get_low_range(int abs_qc, int lf) {
+  int base_levels = lf ? 6 : 4;
+  int parity = abs_qc & 1;
+#if ((COEFF_BASE_RANGE & 1) == 1)
+  int br_max = COEFF_BASE_RANGE + base_levels - 1 - parity;
+  int low = AVMMIN(abs_qc, br_max);
+  low -= base_levels - 1;
+#else
+  int abs2 = abs_qc & ~1;
+  int low = AVMMIN(abs2, COEFF_BASE_RANGE + base_levels - 2) + parity;
+  low -= base_levels - 1;
+#endif
+  return low;
+}
+
+static INLINE int get_high_range_uv(int abs_qc, int lf) {
+  int base_levels = lf ? 6 : 4;
+  int parity = abs_qc & 1;
+  // int br_max = base_levels - 1 - parity;
+  int high_range = (abs_qc - parity - (base_levels - 1)) >> 1;
+  return high_range;
+}
+
+static INLINE int get_high_range(int abs_qc, int lf) {
+  int base_levels = lf ? 6 : 4;
+  int low_range = get_low_range(abs_qc, lf);
+  int high_range = (abs_qc - low_range - (base_levels - 1)) >> 1;
+  return high_range;
+}
+
+static INLINE int get_nz_map_ctx_chroma(const uint8_t *const levels,
+                                        const int coeff_idx, const int bwl,
+                                        const int height, const int scan_idx,
+                                        const int is_eob,
+                                        const TX_CLASS tx_class,
+                                        const int plane) {
+  if (is_eob) {
+    return get_lower_levels_ctx_eob(bwl, height, scan_idx);
+  }
+  int stats = 0;
+  const int row = coeff_idx >> bwl;
+  const int col = coeff_idx - (row << bwl);
+  int limits = get_lf_limits(row, col, tx_class, plane);
+  if (limits) {
+    stats = get_nz_mag_lf_chroma(levels + get_padded_idx(coeff_idx, bwl), bwl,
+                                 tx_class);
+    return get_nz_map_ctx_from_stats_lf_chroma(stats, tx_class, plane);
+  } else {
+    stats = get_nz_mag_chroma(levels + get_padded_idx(coeff_idx, bwl), bwl,
+                              tx_class);
+    return get_nz_map_ctx_from_stats_chroma(stats, coeff_idx, tx_class, plane);
+  }
+}
+
+static INLINE int get_nz_map_ctx(const uint8_t *const levels,
+                                 const int coeff_idx, const int bwl,
+                                 const int height, const int scan_idx,
+                                 const int is_eob, const TX_CLASS tx_class,
+                                 const int plane) {
+  if (is_eob) {
+    if (scan_idx == 0) return 0;
+    if (scan_idx <= (height << bwl) / 8) return 1;
+    if (scan_idx <= (height << bwl) / 4) return 2;
+    return 3;
+  }
+  int stats = 0;
+  const int row = coeff_idx >> bwl;
+  const int col = coeff_idx - (row << bwl);
+  int limits = get_lf_limits(row, col, tx_class, plane);
+  if (limits) {
+    stats =
+        get_nz_mag_lf(levels + get_padded_idx(coeff_idx, bwl), bwl, tx_class);
+    return get_nz_map_ctx_from_stats_lf(stats, coeff_idx, bwl, tx_class);
+  } else {
+    stats = get_nz_mag(levels + get_padded_idx(coeff_idx, bwl), bwl, tx_class);
+    return get_nz_map_ctx_from_stats(stats, coeff_idx, bwl, tx_class, plane);
+  }
+}
+
 //static INLINE int get_nz_map_ctx_skip(const uint8_t *const levels,
 //                                      const int height, const int scan_idx,
 //                                      const int is_bob, const int coeff_idx,
@@ -581,103 +581,103 @@
 //    }
 //  }
 //}
-//
-//void av2_txb_init_levels_c(const tran_low_t *const coeff, const int width,
-//                           const int height, uint8_t *const levels) {
-//  const int stride = width + TX_PAD_HOR;
-//  uint8_t *ls = levels;
-//
-//  memset(levels + stride * height, 0,
-//         sizeof(*levels) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
-//
-//  for (int i = 0; i < height; i++) {
-//    for (int j = 0; j < width; j++) {
-//      *ls++ = (uint8_t)clamp(abs(coeff[i * width + j]), 0, INT8_MAX);
-//    }
-//    for (int j = 0; j < TX_PAD_HOR; j++) {
-//      *ls++ = 0;
-//    }
-//  }
-//}
-//
-//void av2_get_nz_map_contexts_c(const uint8_t *const levels,
-//                               const int16_t *const scan, const uint16_t eob,
-//                               const TX_SIZE tx_size, const TX_CLASS tx_class,
-//                               int8_t *const coeff_contexts, const int plane) {
-//  const int bwl = get_txb_bwl(tx_size);
-//  const int height = get_txb_high(tx_size);
-//  for (int i = 0; i < eob; ++i) {
-//    const int pos = scan[i];
-//    if (plane > 0) {
-//      coeff_contexts[pos] = get_nz_map_ctx_chroma(
-//          levels, pos, bwl, height, i, i == eob - 1, tx_class, plane);
-//    } else {
-//      coeff_contexts[pos] = get_nz_map_ctx(levels, pos, bwl, height, i,
-//                                           i == eob - 1, tx_class, plane);
-//    }
-//  }
-//}
-//
-//// Encodes the EOB syntax in the bitstream.
-//static INLINE void code_eob(MACROBLOCK *const x, avm_writer *w, int plane,
-//                            TX_SIZE tx_size, int eob) {
-//  MACROBLOCKD *xd = &x->e_mbd;
-//  FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-//  const int is_inter = is_inter_block(xd->mi[0], xd->tree_type);
-//  const int pl_ctx = get_eob_plane_ctx(plane, is_inter);
-//
-//  // test
-//  int eob_multi_size = txsize_log2_minus4[tx_size];
-//  int eob_extra;
-//  const int eob_pt = get_eob_pos_token(eob, &eob_extra);
-//  int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
-//  switch (eob_multi_size) {
-//    case 0:
-//      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf16[pl_ctx],
-//                       EOB_MAX_SYMS - 6);
-//      break;
-//    case 1:
-//      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf32[pl_ctx],
-//                       EOB_MAX_SYMS - 5);
-//      break;
-//    case 2:
-//      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf64[pl_ctx],
-//                       EOB_MAX_SYMS - 4);
-//      break;
-//    case 3:
-//      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf128[pl_ctx],
-//                       EOB_MAX_SYMS - 3);
-//      break;
-//    case 4:
-//      avm_write_symbol(w, eob_pt_low, ec_ctx->eob_flag_cdf256[pl_ctx],
-//                       EOB_MAX_SYMS - 3);
-//      if (eob_pt_low == EOB_PT_INDEX_COUNT - 1)
-//        avm_write_literal(w, eob_pt - 1 - eob_pt_low, 1);
-//      break;
-//    case 5:
-//      avm_write_symbol(w, eob_pt_low, ec_ctx->eob_flag_cdf512[pl_ctx],
-//                       EOB_MAX_SYMS - 3);
-//      if (eob_pt_low == EOB_PT_INDEX_COUNT - 1)
-//        avm_write_literal(w, eob_pt - 1 - eob_pt_low, 2);
-//      break;
-//    default:
-//      avm_write_symbol(w, eob_pt_low, ec_ctx->eob_flag_cdf1024[pl_ctx],
-//                       EOB_MAX_SYMS - 3);
-//      if (eob_pt_low == EOB_PT_INDEX_COUNT - 1)
-//        avm_write_literal(w, eob_pt - 1 - eob_pt_low, 2);
-//      break;
-//  }
-//  const int eob_offset_bits = av2_eob_offset_bits[eob_pt];
-//  if (eob_offset_bits > 0) {
-//    int eob_shift = eob_offset_bits - 1;
-//    int bit = (eob_extra & (1 << eob_shift)) ? 1 : 0;
-//    avm_write_symbol(w, bit, ec_ctx->eob_extra_cdf, 2);
-//    // Zero out top bit; write (eob_offset_bits - 1) lsb bits.
-//    eob_extra &= (1 << (eob_offset_bits - 1)) - 1;
-//    avm_write_literal(w, eob_extra, eob_offset_bits - 1);
-//  }
-//}
-//
+
+void av2_txb_init_levels_c(const tran_low_t *const coeff, const int width,
+                           const int height, uint8_t *const levels) {
+  const int stride = width + TX_PAD_HOR;
+  uint8_t *ls = levels;
+
+  memset(levels + stride * height, 0,
+         sizeof(*levels) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
+
+  for (int i = 0; i < height; i++) {
+    for (int j = 0; j < width; j++) {
+      *ls++ = (uint8_t)clamp(abs(coeff[i * width + j]), 0, INT8_MAX);
+    }
+    for (int j = 0; j < TX_PAD_HOR; j++) {
+      *ls++ = 0;
+    }
+  }
+}
+
+void av2_get_nz_map_contexts_c(const uint8_t *const levels,
+                               const int16_t *const scan, const uint16_t eob,
+                               const TX_SIZE tx_size, const TX_CLASS tx_class,
+                               int8_t *const coeff_contexts, const int plane) {
+  const int bwl = get_txb_bwl(tx_size);
+  const int height = get_txb_high(tx_size);
+  for (int i = 0; i < eob; ++i) {
+    const int pos = scan[i];
+    if (plane > 0) {
+      coeff_contexts[pos] = get_nz_map_ctx_chroma(
+          levels, pos, bwl, height, i, i == eob - 1, tx_class, plane);
+    } else {
+      coeff_contexts[pos] = get_nz_map_ctx(levels, pos, bwl, height, i,
+                                           i == eob - 1, tx_class, plane);
+    }
+  }
+}
+
+// Encodes the EOB syntax in the bitstream.
+static INLINE void code_eob(MACROBLOCK *const x, avm_writer *w, int plane,
+                            TX_SIZE tx_size, int eob) {
+  MACROBLOCKD *xd = &x->e_mbd;
+  FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+  const int is_inter = is_inter_block(xd->mi[0], xd->tree_type);
+  const int pl_ctx = get_eob_plane_ctx(plane, is_inter);
+
+  // test
+  int eob_multi_size = txsize_log2_minus4[tx_size];
+  int eob_extra;
+  const int eob_pt = get_eob_pos_token(eob, &eob_extra);
+  int eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
+  switch (eob_multi_size) {
+    case 0:
+      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf16[pl_ctx],
+                       EOB_MAX_SYMS - 6);
+      break;
+    case 1:
+      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf32[pl_ctx],
+                       EOB_MAX_SYMS - 5);
+      break;
+    case 2:
+      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf64[pl_ctx],
+                       EOB_MAX_SYMS - 4);
+      break;
+    case 3:
+      avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf128[pl_ctx],
+                       EOB_MAX_SYMS - 3);
+      break;
+    case 4:
+      avm_write_symbol(w, eob_pt_low, ec_ctx->eob_flag_cdf256[pl_ctx],
+                       EOB_MAX_SYMS - 3);
+      if (eob_pt_low == EOB_PT_INDEX_COUNT - 1)
+        avm_write_literal(w, eob_pt - 1 - eob_pt_low, 1);
+      break;
+    case 5:
+      avm_write_symbol(w, eob_pt_low, ec_ctx->eob_flag_cdf512[pl_ctx],
+                       EOB_MAX_SYMS - 3);
+      if (eob_pt_low == EOB_PT_INDEX_COUNT - 1)
+        avm_write_literal(w, eob_pt - 1 - eob_pt_low, 2);
+      break;
+    default:
+      avm_write_symbol(w, eob_pt_low, ec_ctx->eob_flag_cdf1024[pl_ctx],
+                       EOB_MAX_SYMS - 3);
+      if (eob_pt_low == EOB_PT_INDEX_COUNT - 1)
+        avm_write_literal(w, eob_pt - 1 - eob_pt_low, 2);
+      break;
+  }
+  const int eob_offset_bits = av2_eob_offset_bits[eob_pt];
+  if (eob_offset_bits > 0) {
+    int eob_shift = eob_offset_bits - 1;
+    int bit = (eob_extra & (1 << eob_shift)) ? 1 : 0;
+    avm_write_symbol(w, bit, ec_ctx->eob_extra_cdf, 2);
+    // Zero out top bit; write (eob_offset_bits - 1) lsb bits.
+    eob_extra &= (1 << (eob_offset_bits - 1)) - 1;
+    avm_write_literal(w, eob_extra, eob_offset_bits - 1);
+  }
+}
+
 //void av2_get_nz_map_contexts_skip_c(const uint8_t *const levels,
 //                                    const int16_t *const scan,
 //                                    const uint16_t bob, const uint16_t eob,
@@ -745,40 +745,40 @@ int av2_write_sig_txtype(const AV2_COMMON *const cm, MACROBLOCK *const x,
   if (eob == 0) {
     return 0;
   }
-  //int esc_eob = is_fsc ? bob_code : eob;
-  //const int dc_skip = (eob == 1) && !is_inter;
-  //code_eob(x, w, plane, tx_size, esc_eob);
-  //av2_write_tx_type(cm, xd, tx_type, tx_size, w, plane, esc_eob, dc_skip);
-  //if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) {
-  //  const int skip_cctx = is_inter ? 0 : (eob == 1);
-  //  CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
-  //  if (eob > 0 && !skip_cctx) {
-  //    av2_write_cctx_type(cm, xd, cctx_type, tx_size, w);
-  //  }
-  //}
+  int esc_eob = is_fsc ? bob_code : eob;
+  const int dc_skip = (eob == 1) && !is_inter;
+  code_eob(x, w, plane, tx_size, esc_eob);
+  av2_write_tx_type(cm, xd, tx_type, tx_size, w, plane, esc_eob, dc_skip);
+  if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) {
+    const int skip_cctx = is_inter ? 0 : (eob == 1);
+    CctxType cctx_type = av2_get_cctx_type(xd, blk_row, blk_col);
+    if (eob > 0 && !skip_cctx) {
+      av2_write_cctx_type(cm, xd, cctx_type, tx_size, w);
+    }
+  }
   return 1;
 }
 
-//static void write_low_range(avm_writer *w, avm_cdf_prob *cdf, int level, int lf,
-//                            int enable_tcq) {
-//  if (enable_tcq) {
-//    int br = get_low_range(level, lf);
-//    for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//      const int k = AVMMIN(br, BR_CDF_SIZE - 1);
-//      br -= k;
-//      avm_write_symbol(w, k, cdf, BR_CDF_SIZE);
-//      if (k < BR_CDF_SIZE - 1) break;
-//    }
-//  } else {
-//    const int base_range =
-//        level - 1 - (lf ? LF_NUM_BASE_LEVELS : NUM_BASE_LEVELS);
-//    for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
-//      const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
-//      avm_write_symbol(w, k, cdf, BR_CDF_SIZE);
-//      if (k < BR_CDF_SIZE - 1) break;
-//    }
-//  }
-//}
+static void write_low_range(avm_writer *w, avm_cdf_prob *cdf, int level, int lf,
+                            int enable_tcq) {
+  if (enable_tcq) {
+    int br = get_low_range(level, lf);
+    for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+      const int k = AVMMIN(br, BR_CDF_SIZE - 1);
+      br -= k;
+      avm_write_symbol(w, k, cdf, BR_CDF_SIZE);
+      if (k < BR_CDF_SIZE - 1) break;
+    }
+  } else {
+    const int base_range =
+        level - 1 - (lf ? LF_NUM_BASE_LEVELS : NUM_BASE_LEVELS);
+    for (int idx = 0; idx < COEFF_BASE_RANGE; idx += BR_CDF_SIZE - 1) {
+      const int k = AVMMIN(base_range - idx, BR_CDF_SIZE - 1);
+      avm_write_symbol(w, k, cdf, BR_CDF_SIZE);
+      if (k < BR_CDF_SIZE - 1) break;
+    }
+  }
+}
 
 //void av2_write_coeffs_txb_skip(const AV2_COMMON *const cm, MACROBLOCK *const x,
 //                               avm_writer *w, int blk_row, int blk_col,
@@ -854,348 +854,348 @@ int av2_write_sig_txtype(const AV2_COMMON *const cm, MACROBLOCK *const x,
 //    }
 //  }
 //}
-//
-//static INLINE void write_coeff_hidden(avm_writer *w, TX_CLASS tx_class,
-//                                      const int16_t *scan, int bwl,
-//                                      uint8_t *levels, const int level,
-//                                      base_ph_cdf_arr base_cdf_ph) {
-//  const int q_index = (level >> 1);
-//  const int pos = scan[0];
-//
-//  int ctx_id = get_base_ctx_ph(levels, pos, bwl, tx_class);
-//  avm_write_symbol(w, AVMMIN(q_index, 3), base_cdf_ph[ctx_id], 4);
-//}
-//
-//static void write_high_range(avm_writer *w, int enable_tcq, int level, int lf,
-//                             int *hr_avg, int plane) {
-//  int max = lf ? (plane == 0 ? (COEFF_BASE_RANGE + LF_NUM_BASE_LEVELS)
-//                             : LF_NUM_BASE_LEVELS)
-//               : COEFF_BASE_RANGE + NUM_BASE_LEVELS;
-//  max -= enable_tcq ? 1 : 0;
-//  if (level > max) {
-//    int hr = 0;
-//    if (enable_tcq) {
-//      if (lf && (plane != 0)) {
-//        hr = get_high_range_uv(level, lf);
-//      } else {
-//        hr = get_high_range(level, lf);
-//      }
-//    } else {
-//      hr = level - max - 1;
-//    }
-//    int hr_level_avg = *hr_avg;
-//    write_adaptive_hr(w, hr, hr_level_avg);
-//    *hr_avg = (hr_level_avg + hr) >> 1;
-//  }
-//}
-//
-//void av2_write_coeffs_txb(const AV2_COMMON *const cm, MACROBLOCK *const x,
-//                          avm_writer *w, int blk_row, int blk_col, int plane,
-//                          int block, TX_SIZE tx_size) {
-//  MACROBLOCKD *xd = &x->e_mbd;
-//  const CB_COEFF_BUFFER *cb_coef_buff = x->cb_coef_buff;
-//  const int width = get_txb_wide(tx_size);
-//  const int height = get_txb_high(tx_size);
-//  if (plane == AVM_PLANE_U)
-//    memset(xd->tmp_sign, 0, width * height * sizeof(int32_t));
-//  const int txb_offset =
-//      x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-//  const uint16_t *eob_txb = cb_coef_buff->eobs[plane] + txb_offset;
-//  const uint16_t eob = eob_txb[block];
-//  const uint8_t *entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
-//  const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
-//  FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-//  if (!cm->features.coded_lossless) {
-//    // Assert only when LR is enabled.
-//    assert((eob == 0) == av2_get_txk_skip(cm, xd->mi_row, xd->mi_col,
-//                                          xd->tree_type,
-//                                          &xd->mi[0]->chroma_ref_info, plane,
-//                                          blk_row, blk_col));
-//  }
-//  if (eob == 0) return;
-//
-//  const PLANE_TYPE plane_type = get_plane_type(plane);
-//  const TX_TYPE tx_type =
-//      av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
-//                      is_reduced_tx_set_used(cm, plane_type));
-//
-//  const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-//  const int tcq_mode =
-//      tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id],
-//                 plane, tx_class);
-//
-//  // write sec_tx_type here
-//  // Only y plane's sec_tx_type is transmitted
-//  if ((plane == AVM_PLANE_Y) &&
-//      (is_inter_block(xd->mi[0], xd->tree_type)
-//           ? (eob > 3 && cm->seq_params.enable_inter_ist)
-//           : (eob != 1 && cm->seq_params.enable_ist &&
-//              !xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART]))) {
-//    av2_write_sec_tx_type(cm, xd, tx_type, tx_size, eob, w);
-//  }
-//
-//  uint8_t levels_buf[TX_PAD_2D];
-//  uint8_t *const levels = set_levels(levels_buf, width);
-//  const tran_low_t *tcoeff_txb =
-//      cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
-//  const tran_low_t *tcoeff = tcoeff_txb + BLOCK_OFFSET(block);
-//  av2_txb_init_levels(tcoeff, width, height, levels);
-//  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-//  const int16_t *const scan = scan_order->scan;
-//  DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
-//  av2_get_nz_map_contexts(levels, scan, eob, tx_size, tx_class, coeff_contexts,
-//                          plane);
-//
-//  const int bwl = get_txb_bwl(tx_size);
-//
-//  bool enable_parity_hiding =
-//      cm->features.allow_parity_hiding &&
-//      !xd->lossless[xd->mi[0]->segment_id] && plane == PLANE_TYPE_Y &&
-//      ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (eob > PHTHRESH);
-//
-//  int state = tcq_init_state(tcq_mode);
-//  // Loop to code AC coefficient magnitudes
-//  for (int c = eob - 1; c > 0; --c) {
-//    const int pos = scan[c];
-//    const int coeff_ctx = coeff_contexts[pos];
-//    const tran_low_t v = tcoeff[pos];
-//    const tran_low_t level = abs(v);
-//    int q_i = tcq_quant(state);
-//
-//    if (c == eob - 1) {
-//      const int row = pos >> bwl;
-//      const int col = pos - (row << bwl);
-//      int limits = get_lf_limits(row, col, tx_class, plane);
-//      if (plane > 0) {
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                           ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
-//                           LF_BASE_SYMBOLS - 1);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3) - 1,
-//                           ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx], 3);
-//        }
-//      } else {
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                           ec_ctx->coeff_base_lf_eob_cdf[txs_ctx][coeff_ctx],
-//                           LF_BASE_SYMBOLS - 1);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3) - 1,
-//                           ec_ctx->coeff_base_eob_cdf[txs_ctx][coeff_ctx], 3);
-//        }
-//      }
-//    } else {
-//      const int row = pos >> bwl;
-//      const int col = pos - (row << bwl);
-//      int limits = get_lf_limits(row, col, tx_class, plane);
-//      if (plane > 0) {
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
-//                           ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
-//                           LF_BASE_SYMBOLS);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3),
-//                           ec_ctx->coeff_base_uv_cdf[coeff_ctx], 4);
-//        }
-//      } else {
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
-//                           ec_ctx->coeff_base_lf_cdf[txs_ctx][coeff_ctx][q_i],
-//                           LF_BASE_SYMBOLS);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3),
-//                           ec_ctx->coeff_base_cdf[txs_ctx][coeff_ctx][q_i], 4);
-//        }
-//      }
-//    }
-//
-//    const int row = pos >> bwl;
-//    const int col = pos - (row << bwl);
-//    int limits = get_lf_limits(row, col, tx_class, plane);
-//    if (plane > 0) {
-//      if (!limits) {
-//        if (level > NUM_BASE_LEVELS) {
-//          const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
-//          avm_cdf_prob *cdf = ec_ctx->coeff_br_uv_cdf[br_ctx];
-//          write_low_range(w, cdf, level, 0, tcq_mode);
-//        }
-//      }
-//    } else {
-//      if (limits) {
-//        if (level > LF_NUM_BASE_LEVELS) {
-//          const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
-//          avm_cdf_prob *cdf = ec_ctx->coeff_br_lf_cdf[br_ctx];
-//          write_low_range(w, cdf, level, 1, tcq_mode);
-//        }
-//      } else {
-//        if (level > NUM_BASE_LEVELS) {
-//          const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
-//          avm_cdf_prob *cdf = ec_ctx->coeff_br_cdf[br_ctx];
-//          write_low_range(w, cdf, level, 0, tcq_mode);
-//        }
-//      }
-//    }
-//    state = tcq_next_state(state, level);
-//  }
-//
-//  // Code DC coefficient magnitude
-//  int num_nz = 0;
-//  bool is_hidden = false;
-//  if (enable_parity_hiding) {
-//    for (int c = eob - 1; c > 0; --c) {
-//      const int pos = scan[c];
-//      num_nz += !!tcoeff[pos];
-//    }
-//    is_hidden = num_nz >= PHTHRESH;
-//  }
-//  if (is_hidden) {
-//    const int pos = scan[0];
-//    const tran_low_t v = tcoeff[pos];
-//    const tran_low_t level = abs(v);
-//    write_coeff_hidden(w, tx_class, scan, bwl, levels, level,
-//                       ec_ctx->coeff_base_ph_cdf);
-//  } else {
-//    const int c = 0;
-//    const int pos = scan[c];
-//    const int coeff_ctx = coeff_contexts[pos];
-//    const tran_low_t v = tcoeff[pos];
-//    const tran_low_t level = abs(v);
-//    int q_i = tcq_quant(state);
-//
-//    if (plane > 0) {
-//      if (c == eob - 1) {
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                           ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
-//                           LF_BASE_SYMBOLS - 1);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3) - 1,
-//                           ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx], 3);
-//        }
-//      } else {
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
-//                           ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
-//                           LF_BASE_SYMBOLS);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3),
-//                           ec_ctx->coeff_base_uv_cdf[coeff_ctx], 4);
-//        }
-//      }
-//    } else {
-//      if (c == eob - 1) {
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
-//                           ec_ctx->coeff_base_lf_eob_cdf[txs_ctx][coeff_ctx],
-//                           LF_BASE_SYMBOLS - 1);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3) - 1,
-//                           ec_ctx->coeff_base_eob_cdf[txs_ctx][coeff_ctx], 3);
-//        }
-//      } else {
-//        const int row = pos >> bwl;
-//        const int col = pos - (row << bwl);
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        if (limits) {
-//          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
-//                           ec_ctx->coeff_base_lf_cdf[txs_ctx][coeff_ctx][q_i],
-//                           LF_BASE_SYMBOLS);
-//        } else {
-//          avm_write_symbol(w, AVMMIN(level, 3),
-//                           ec_ctx->coeff_base_cdf[txs_ctx][coeff_ctx][q_i], 4);
-//        }
-//      }
-//    }
-//
-//    const int row = pos >> bwl;
-//    const int col = pos - (row << bwl);
-//    int limits = get_lf_limits(row, col, tx_class, plane);
-//    if (plane > 0) {
-//      if (!limits) {
-//        if (level > NUM_BASE_LEVELS) {
-//          const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
-//          avm_cdf_prob *cdf = ec_ctx->coeff_br_uv_cdf[br_ctx];
-//          write_low_range(w, cdf, level, 0, tcq_mode);
-//        }
-//      }
-//    } else {
-//      if (limits) {
-//        if (level > LF_NUM_BASE_LEVELS) {
-//          const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
-//          avm_cdf_prob *cdf = ec_ctx->coeff_br_lf_cdf[br_ctx];
-//          write_low_range(w, cdf, level, 1, tcq_mode);
-//        }
-//      } else {
-//        if (level > NUM_BASE_LEVELS) {
-//          const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
-//          avm_cdf_prob *cdf = ec_ctx->coeff_br_cdf[br_ctx];
-//          write_low_range(w, cdf, level, 0, tcq_mode);
-//        }
-//      }
-//    }
-//  }
-//
-//  int hr_level_avg = 0;
-//  // Loop to code all signs in the transform block,
-//  // starting with the sign of DC (if applicable)
-//  for (int c = eob - 1; c >= 0; --c) {
-//    const tran_low_t v = tcoeff[scan[c]];
-//    const tran_low_t level = abs(v);
-//    const int sign = (v < 0) ? 1 : 0;
-//    if (level) {
-//      const int pos = scan[c];
-//      const int row = pos >> bwl;
-//      const int col = pos - (row << bwl);
-//      const bool dc_2dtx = (c == 0);
-//      const bool dc_hor = (col == 0) && tx_class == TX_CLASS_HORIZ;
-//      const bool dc_ver = (row == 0) && tx_class == TX_CLASS_VERT;
-//      if (dc_2dtx || dc_hor || dc_ver) {
-//        const int dc_sign_ctx =
-//            dc_2dtx
-//                ? (entropy_ctx[block] >> DC_SIGN_CTX_SHIFT) & DC_SIGN_CTX_MASK
-//                : 0;
-//        const int tmp_sign_idx = pos;
-//        if (plane == AVM_PLANE_U) xd->tmp_sign[tmp_sign_idx] = (sign ? 2 : 1);
-//        if (plane == AVM_PLANE_V) {
-//          avm_write_literal(w, sign, 1);
-//        } else {
-//          if (plane == AVM_PLANE_Y) {
-//            avm_write_symbol(
-//                w, sign,
-//                ec_ctx->dc_sign_cdf[plane_type][is_hidden ? 1 : 0][dc_sign_ctx],
-//                2);
-//          } else {
-//            avm_write_literal(w, sign, 1);
-//          }
-//        }
-//      } else {
-//        avm_write_bit(w, sign);
-//      }
-//      if (is_hidden && c == 0) {
-//        int q_index = level >> 1;
-//        if (q_index > NUM_BASE_LEVELS) {
-//          int hr_level = q_index - 1 - NUM_BASE_LEVELS;
-//          write_adaptive_hr(w, hr_level, hr_level_avg >> 1);
-//          hr_level_avg = (hr_level_avg + hr_level) >> 1;
-//        }
-//      } else {
-//        int limits = get_lf_limits(row, col, tx_class, plane);
-//        write_high_range(w, tcq_mode, level, limits, &hr_level_avg, plane);
-//      }
-//    }
-//  }
-//}
-//
+
+static INLINE void write_coeff_hidden(avm_writer *w, TX_CLASS tx_class,
+                                      const int16_t *scan, int bwl,
+                                      uint8_t *levels, const int level,
+                                      base_ph_cdf_arr base_cdf_ph) {
+  const int q_index = (level >> 1);
+  const int pos = scan[0];
+
+  int ctx_id = get_base_ctx_ph(levels, pos, bwl, tx_class);
+  avm_write_symbol(w, AVMMIN(q_index, 3), base_cdf_ph[ctx_id], 4);
+}
+
+static void write_high_range(avm_writer *w, int enable_tcq, int level, int lf,
+                             int *hr_avg, int plane) {
+  int max = lf ? (plane == 0 ? (COEFF_BASE_RANGE + LF_NUM_BASE_LEVELS)
+                             : LF_NUM_BASE_LEVELS)
+               : COEFF_BASE_RANGE + NUM_BASE_LEVELS;
+  max -= enable_tcq ? 1 : 0;
+  if (level > max) {
+    int hr = 0;
+    if (enable_tcq) {
+      if (lf && (plane != 0)) {
+        hr = get_high_range_uv(level, lf);
+      } else {
+        hr = get_high_range(level, lf);
+      }
+    } else {
+      hr = level - max - 1;
+    }
+    int hr_level_avg = *hr_avg;
+    write_adaptive_hr(w, hr, hr_level_avg);
+    *hr_avg = (hr_level_avg + hr) >> 1;
+  }
+}
+
+void av2_write_coeffs_txb(const AV2_COMMON *const cm, MACROBLOCK *const x,
+                          avm_writer *w, int blk_row, int blk_col, int plane,
+                          int block, TX_SIZE tx_size) {
+  MACROBLOCKD *xd = &x->e_mbd;
+  const CB_COEFF_BUFFER *cb_coef_buff = x->cb_coef_buff;
+  const int width = get_txb_wide(tx_size);
+  const int height = get_txb_high(tx_size);
+  if (plane == AVM_PLANE_U)
+    memset(xd->tmp_sign, 0, width * height * sizeof(int32_t));
+  const int txb_offset =
+      x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+  const uint16_t *eob_txb = cb_coef_buff->eobs[plane] + txb_offset;
+  const uint16_t eob = eob_txb[block];
+  const uint8_t *entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
+  const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
+  FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+  if (!cm->features.coded_lossless) {
+    // Assert only when LR is enabled.
+    assert((eob == 0) == av2_get_txk_skip(cm, xd->mi_row, xd->mi_col,
+                                          xd->tree_type,
+                                          &xd->mi[0]->chroma_ref_info, plane,
+                                          blk_row, blk_col));
+  }
+  if (eob == 0) return;
+
+  const PLANE_TYPE plane_type = get_plane_type(plane);
+  const TX_TYPE tx_type =
+      av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
+                      is_reduced_tx_set_used(cm, plane_type));
+
+  const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+  const int tcq_mode =
+      tcq_enable(cm->features.tcq_mode, xd->lossless[xd->mi[0]->segment_id],
+                 plane, tx_class);
+
+  // write sec_tx_type here
+  // Only y plane's sec_tx_type is transmitted
+  //if ((plane == AVM_PLANE_Y) &&
+  //    (is_inter_block(xd->mi[0], xd->tree_type)
+  //         ? (eob > 3 && cm->seq_params.enable_inter_ist)
+  //         : (eob != 1 && cm->seq_params.enable_ist &&
+  //            !xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART]))) {
+  //  av2_write_sec_tx_type(cm, xd, tx_type, tx_size, eob, w);
+  //}
+
+  uint8_t levels_buf[TX_PAD_2D];
+  uint8_t *const levels = set_levels(levels_buf, width);
+  const tran_low_t *tcoeff_txb =
+      cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
+  const tran_low_t *tcoeff = tcoeff_txb + BLOCK_OFFSET(block);
+  av2_txb_init_levels_c(tcoeff, width, height, levels);
+  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
+  const int16_t *const scan = scan_order->scan;
+  DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
+  av2_get_nz_map_contexts_c(levels, scan, eob, tx_size, tx_class, coeff_contexts,
+                          plane);
+
+  const int bwl = get_txb_bwl(tx_size);
+
+  bool enable_parity_hiding =
+      cm->features.allow_parity_hiding &&
+      !xd->lossless[xd->mi[0]->segment_id] && plane == PLANE_TYPE_Y &&
+      ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (eob > PHTHRESH);
+
+  int state = tcq_init_state(tcq_mode);
+  // Loop to code AC coefficient magnitudes
+  for (int c = eob - 1; c > 0; --c) {
+    const int pos = scan[c];
+    const int coeff_ctx = coeff_contexts[pos];
+    const tran_low_t v = tcoeff[pos];
+    const tran_low_t level = abs(v);
+    int q_i = tcq_quant(state);
+
+    if (c == eob - 1) {
+      const int row = pos >> bwl;
+      const int col = pos - (row << bwl);
+      int limits = get_lf_limits(row, col, tx_class, plane);
+      if (plane > 0) {
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                           ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
+                           LF_BASE_SYMBOLS - 1);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3) - 1,
+                           ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx], 3);
+        }
+      } else {
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                           ec_ctx->coeff_base_lf_eob_cdf[txs_ctx][coeff_ctx],
+                           LF_BASE_SYMBOLS - 1);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3) - 1,
+                           ec_ctx->coeff_base_eob_cdf[txs_ctx][coeff_ctx], 3);
+        }
+      }
+    } else {
+      const int row = pos >> bwl;
+      const int col = pos - (row << bwl);
+      int limits = get_lf_limits(row, col, tx_class, plane);
+      if (plane > 0) {
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
+                           ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
+                           LF_BASE_SYMBOLS);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3),
+                           ec_ctx->coeff_base_uv_cdf[coeff_ctx], 4);
+        }
+      } else {
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
+                           ec_ctx->coeff_base_lf_cdf[txs_ctx][coeff_ctx][q_i],
+                           LF_BASE_SYMBOLS);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3),
+                           ec_ctx->coeff_base_cdf[txs_ctx][coeff_ctx][q_i], 4);
+        }
+      }
+    }
+
+    const int row = pos >> bwl;
+    const int col = pos - (row << bwl);
+    int limits = get_lf_limits(row, col, tx_class, plane);
+    if (plane > 0) {
+      if (!limits) {
+        if (level > NUM_BASE_LEVELS) {
+          const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
+          avm_cdf_prob *cdf = ec_ctx->coeff_br_uv_cdf[br_ctx];
+          write_low_range(w, cdf, level, 0, tcq_mode);
+        }
+      }
+    } else {
+      if (limits) {
+        if (level > LF_NUM_BASE_LEVELS) {
+          const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
+          avm_cdf_prob *cdf = ec_ctx->coeff_br_lf_cdf[br_ctx];
+          write_low_range(w, cdf, level, 1, tcq_mode);
+        }
+      } else {
+        if (level > NUM_BASE_LEVELS) {
+          const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
+          avm_cdf_prob *cdf = ec_ctx->coeff_br_cdf[br_ctx];
+          write_low_range(w, cdf, level, 0, tcq_mode);
+        }
+      }
+    }
+    state = tcq_next_state(state, level);
+  }
+
+  // Code DC coefficient magnitude
+  int num_nz = 0;
+  bool is_hidden = false;
+  if (enable_parity_hiding) {
+    for (int c = eob - 1; c > 0; --c) {
+      const int pos = scan[c];
+      num_nz += !!tcoeff[pos];
+    }
+    is_hidden = num_nz >= PHTHRESH;
+  }
+  if (is_hidden) {
+    const int pos = scan[0];
+    const tran_low_t v = tcoeff[pos];
+    const tran_low_t level = abs(v);
+    write_coeff_hidden(w, tx_class, scan, bwl, levels, level,
+                       ec_ctx->coeff_base_ph_cdf);
+  } else {
+    const int c = 0;
+    const int pos = scan[c];
+    const int coeff_ctx = coeff_contexts[pos];
+    const tran_low_t v = tcoeff[pos];
+    const tran_low_t level = abs(v);
+    int q_i = tcq_quant(state);
+
+    if (plane > 0) {
+      if (c == eob - 1) {
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                           ec_ctx->coeff_base_lf_eob_uv_cdf[coeff_ctx],
+                           LF_BASE_SYMBOLS - 1);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3) - 1,
+                           ec_ctx->coeff_base_eob_uv_cdf[coeff_ctx], 3);
+        }
+      } else {
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
+                           ec_ctx->coeff_base_lf_uv_cdf[coeff_ctx],
+                           LF_BASE_SYMBOLS);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3),
+                           ec_ctx->coeff_base_uv_cdf[coeff_ctx], 4);
+        }
+      }
+    } else {
+      if (c == eob - 1) {
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1) - 1,
+                           ec_ctx->coeff_base_lf_eob_cdf[txs_ctx][coeff_ctx],
+                           LF_BASE_SYMBOLS - 1);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3) - 1,
+                           ec_ctx->coeff_base_eob_cdf[txs_ctx][coeff_ctx], 3);
+        }
+      } else {
+        const int row = pos >> bwl;
+        const int col = pos - (row << bwl);
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        if (limits) {
+          avm_write_symbol(w, AVMMIN(level, LF_BASE_SYMBOLS - 1),
+                           ec_ctx->coeff_base_lf_cdf[txs_ctx][coeff_ctx][q_i],
+                           LF_BASE_SYMBOLS);
+        } else {
+          avm_write_symbol(w, AVMMIN(level, 3),
+                           ec_ctx->coeff_base_cdf[txs_ctx][coeff_ctx][q_i], 4);
+        }
+      }
+    }
+
+    const int row = pos >> bwl;
+    const int col = pos - (row << bwl);
+    int limits = get_lf_limits(row, col, tx_class, plane);
+    if (plane > 0) {
+      if (!limits) {
+        if (level > NUM_BASE_LEVELS) {
+          const int br_ctx = get_br_ctx_chroma(levels, pos, bwl, tx_class);
+          avm_cdf_prob *cdf = ec_ctx->coeff_br_uv_cdf[br_ctx];
+          write_low_range(w, cdf, level, 0, tcq_mode);
+        }
+      }
+    } else {
+      if (limits) {
+        if (level > LF_NUM_BASE_LEVELS) {
+          const int br_ctx = get_br_lf_ctx(levels, pos, bwl, tx_class);
+          avm_cdf_prob *cdf = ec_ctx->coeff_br_lf_cdf[br_ctx];
+          write_low_range(w, cdf, level, 1, tcq_mode);
+        }
+      } else {
+        if (level > NUM_BASE_LEVELS) {
+          const int br_ctx = get_br_ctx(levels, pos, bwl, tx_class);
+          avm_cdf_prob *cdf = ec_ctx->coeff_br_cdf[br_ctx];
+          write_low_range(w, cdf, level, 0, tcq_mode);
+        }
+      }
+    }
+  }
+
+  int hr_level_avg = 0;
+  // Loop to code all signs in the transform block,
+  // starting with the sign of DC (if applicable)
+  for (int c = eob - 1; c >= 0; --c) {
+    const tran_low_t v = tcoeff[scan[c]];
+    const tran_low_t level = abs(v);
+    const int sign = (v < 0) ? 1 : 0;
+    if (level) {
+      const int pos = scan[c];
+      const int row = pos >> bwl;
+      const int col = pos - (row << bwl);
+      const bool dc_2dtx = (c == 0);
+      const bool dc_hor = (col == 0) && tx_class == TX_CLASS_HORIZ;
+      const bool dc_ver = (row == 0) && tx_class == TX_CLASS_VERT;
+      if (dc_2dtx || dc_hor || dc_ver) {
+        const int dc_sign_ctx =
+            dc_2dtx
+                ? (entropy_ctx[block] >> DC_SIGN_CTX_SHIFT) & DC_SIGN_CTX_MASK
+                : 0;
+        const int tmp_sign_idx = pos;
+        if (plane == AVM_PLANE_U) xd->tmp_sign[tmp_sign_idx] = (sign ? 2 : 1);
+        if (plane == AVM_PLANE_V) {
+          avm_write_literal(w, sign, 1);
+        } else {
+          if (plane == AVM_PLANE_Y) {
+            avm_write_symbol(
+                w, sign,
+                ec_ctx->dc_sign_cdf[plane_type][is_hidden ? 1 : 0][dc_sign_ctx],
+                2);
+          } else {
+            avm_write_literal(w, sign, 1);
+          }
+        }
+      } else {
+        avm_write_bit(w, sign);
+      }
+      if (is_hidden && c == 0) {
+        int q_index = level >> 1;
+        if (q_index > NUM_BASE_LEVELS) {
+          int hr_level = q_index - 1 - NUM_BASE_LEVELS;
+          write_adaptive_hr(w, hr_level, hr_level_avg >> 1);
+          hr_level_avg = (hr_level_avg + hr_level) >> 1;
+        }
+      } else {
+        int limits = get_lf_limits(row, col, tx_class, plane);
+        write_high_range(w, tcq_mode, level, limits, &hr_level_avg, plane);
+      }
+    }
+  }
+}
+
 //void av2_write_intra_coeffs_mb(const AV2_COMMON *const cm, MACROBLOCK *x,
 //                               avm_writer *w, BLOCK_SIZE bsize) {
 //  MACROBLOCKD *xd = &x->e_mbd;

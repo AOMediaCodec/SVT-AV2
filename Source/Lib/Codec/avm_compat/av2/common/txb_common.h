@@ -233,7 +233,7 @@ static AVM_FORCE_INLINE int get_br_lf_ctx(const uint8_t *const levels,
 // This function returns the low range context index/increment for the
 // coefficients residing in the higher-frequency default region
 // for 1D and 2D transforms.
-static AVM_FORCE_INLINE int SV1_get_br_ctx(const uint8_t *const levels,
+static AVM_FORCE_INLINE int get_br_ctx(const uint8_t *const levels,
                                        const int c,  // raster order
                                        const int bwl, const TX_CLASS tx_class) {
   const int row = c >> bwl;

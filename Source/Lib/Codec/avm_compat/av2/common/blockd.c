@@ -709,32 +709,32 @@ void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_p
 //           cols * sizeof(cm->mi_params.tx_skip[plane][idx]));
 //  }
 //}
-//
-//uint8_t av2_get_txk_skip(const AV2_COMMON *cm, int mi_row, int mi_col,
-//                         TREE_TYPE tree_type,
-//                         const CHROMA_REF_INFO *chroma_ref_info, int plane,
-//                         int blk_row, int blk_col) {
-//  blk_row *= 4;
-//  blk_col *= 4;
-//  mi_row = (tree_type == SHARED_PART && plane)
-//               ? chroma_ref_info->mi_row_chroma_base
-//               : mi_row;
-//  mi_col = (tree_type == SHARED_PART && plane)
-//               ? chroma_ref_info->mi_col_chroma_base
-//               : mi_col;
-//  int stride = cm->mi_params.tx_skip_stride[plane];
-//  int x = (mi_col << MI_SIZE_LOG2) >>
-//          ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
-//  int y = (mi_row << MI_SIZE_LOG2) >>
-//          ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
-//  x = (x + blk_col) >> MIN_TX_SIZE_LOG2;
-//  y = (y + blk_row) >> MIN_TX_SIZE_LOG2;
-//  uint32_t idx = y * stride + x;
-//  assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
-//  assert(cm->mi_params.tx_skip[plane][idx] != ILLEGAL_TXK_SKIP_VALUE);
-//  return cm->mi_params.tx_skip[plane][idx];
-//}
-//
+
+uint8_t av2_get_txk_skip(const AV2_COMMON *cm, int mi_row, int mi_col,
+                         TREE_TYPE tree_type,
+                         const CHROMA_REF_INFO *chroma_ref_info, int plane,
+                         int blk_row, int blk_col) {
+  blk_row *= 4;
+  blk_col *= 4;
+  mi_row = (tree_type == SHARED_PART && plane)
+               ? chroma_ref_info->mi_row_chroma_base
+               : mi_row;
+  mi_col = (tree_type == SHARED_PART && plane)
+               ? chroma_ref_info->mi_col_chroma_base
+               : mi_col;
+  int stride = cm->mi_params.tx_skip_stride[plane];
+  int x = (mi_col << MI_SIZE_LOG2) >>
+          ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
+  int y = (mi_row << MI_SIZE_LOG2) >>
+          ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
+  x = (x + blk_col) >> MIN_TX_SIZE_LOG2;
+  y = (y + blk_row) >> MIN_TX_SIZE_LOG2;
+  uint32_t idx = y * stride + x;
+  assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
+  assert(cm->mi_params.tx_skip[plane][idx] != ILLEGAL_TXK_SKIP_VALUE);
+  return cm->mi_params.tx_skip[plane][idx];
+}
+
 //void av2_alloc_class_id_array(CommonModeInfoParams *mi_params, AV2_COMMON *cm,
 //                              int height) {
 //  (void)cm;

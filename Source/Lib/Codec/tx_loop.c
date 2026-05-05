@@ -345,7 +345,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->v_has_coeff   = 0;
 
     if (!is_inter) {
-        av2_encode_intra_planes(pcs, ctx, cand_bf, loc);
+        av2_encode_intra_planes(pcs, ctx, cand_bf);
        
         return;
     }
