@@ -648,34 +648,34 @@ static const TX_SIZE txsize_sqr_up_map[TX_SIZES_ALL] = {
   TX_64X64,  // TX_4X64
   TX_64X64,  // TX_64X4
 };
-// static const int8_t txsize_log2_minus4[TX_SIZES_ALL] = {
-//   0,  // TX_4X4
-//   2,  // TX_8X8
-//   4,  // TX_16X16
-//   6,  // TX_32X32
-//   6,  // TX_64X64
-//   1,  // TX_4X8
-//   1,  // TX_8X4
-//   3,  // TX_8X16
-//   3,  // TX_16X8
-//   5,  // TX_16X32
-//   5,  // TX_32X16
-//   6,  // TX_32X64
-//   6,  // TX_64X32
-//   2,  // TX_4X16
-//   2,  // TX_16X4
-//   4,  // TX_8X32
-//   4,  // TX_32X8
-//   5,  // TX_16X64
-//   5,  // TX_64X16
-//   3,  // TX_4X32
-//   3,  // TX_32X4
-//   4,  // TX_8X64
-//   4,  // TX_64X8
-//   3,  // TX_4X64
-//   3,  // TX_64X4
-// };
-// /* clang-format off */
+ static const int8_t txsize_log2_minus4[TX_SIZES_ALL] = {
+   0,  // TX_4X4
+   2,  // TX_8X8
+   4,  // TX_16X16
+   6,  // TX_32X32
+   6,  // TX_64X64
+   1,  // TX_4X8
+   1,  // TX_8X4
+   3,  // TX_8X16
+   3,  // TX_16X8
+   5,  // TX_16X32
+   5,  // TX_32X16
+   6,  // TX_32X64
+   6,  // TX_64X32
+   2,  // TX_4X16
+   2,  // TX_16X4
+   4,  // TX_8X32
+   4,  // TX_32X8
+   5,  // TX_16X64
+   5,  // TX_64X16
+   3,  // TX_4X32
+   3,  // TX_32X4
+   4,  // TX_8X64
+   4,  // TX_64X8
+   3,  // TX_4X64
+   3,  // TX_64X4
+ };
+ /* clang-format off */
 // static const TX_SIZE tx_mode_to_biggest_tx_size[TX_MODES] = {
 //   TX_4X4,    // ONLY_4X4
 //   TX_64X64,  // TX_MODE_LARGEST
@@ -767,14 +767,14 @@ static const TX_SIZE txsize_sqr_up_map[TX_SIZES_ALL] = {
 //   { 12, 4 },
 //   { 13, 3 },
 // };
-// // Mapping of mode dependent TX  based on intra modes.
-// static const int av2_md_class[INTRA_MODES] = {
-//   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-// };
-// // Mapping between mode dependent TX size groups based on allowed TX sizes.
-// static const int av2_size_class[TX_SIZES_ALL] = { 0, 1, 2, 3, 3, 0, 0, 1, 1,
-//                                                   3, 3, 3, 3, 1, 1, 3, 3, 3,
-//                                                   3, 3, 3, 3, 3, 3, 3 };
+ // Mapping of mode dependent TX  based on intra modes.
+ static const int av2_md_class[INTRA_MODES] = {
+   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+ };
+ // Mapping between mode dependent TX size groups based on allowed TX sizes.
+ static const int av2_size_class[TX_SIZES_ALL] = { 0, 1, 2, 3, 3, 0, 0, 1, 1,
+                                                   3, 3, 3, 3, 1, 1, 3, 3, 3,
+                                                   3, 3, 3, 3, 3, 3, 3 };
 // static AVM_INLINE bool is_bsize_geq(BLOCK_SIZE bsize1, BLOCK_SIZE bsize2) {
 //   if (bsize1 == BLOCK_INVALID || bsize2 == BLOCK_INVALID) {
 //     return false;

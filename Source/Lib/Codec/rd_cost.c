@@ -97,7 +97,7 @@ void svt_av2_txb_init_levels_c(const TranLow* const coeff, const int32_t width, 
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class) {
     int       eob_extra;
-    const int eob_pt        = get_eob_pos_token(eob, &eob_extra);
+    const int eob_pt        = SV1_get_eob_pos_token(eob, &eob_extra);
     const int eob_multi_ctx = (tx_class == TX_CLASS_2D) ? 0 : 1;
     int       eob_cost      = txb_eob_costs->eob_cost[eob_multi_ctx][eob_pt - 1];
 

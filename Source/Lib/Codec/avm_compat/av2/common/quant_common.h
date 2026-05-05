@@ -22,6 +22,7 @@
 #define AVM_COMPAT_AV2_COMMON_QUANT_COMMON_H_
 #include "enums.h"
 #include "seg_common.h"
+#include "entropy.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -72,16 +73,16 @@ enum {
 
 // Determine the quantizer to use based on the state
 // In 8-state scheme, state 0/1/4/5 are Q0 and 2/3/6/7 are Q1.
-//static INLINE bool tcq_quant(const int state) { return state & 2; }
+static INLINE bool tcq_quant(const int state) { return state & 2; }
 
 // Determine whether to run tcq or regular quant in a block
-// static INLINE bool tcq_enable(int enable_tcq, int lossless, int plane,
-//                               TX_CLASS tx_class) {
-//   int dq_en = (!lossless && enable_tcq != 0);
-//   dq_en &= plane == 0;
-//   dq_en &= tx_class == TX_CLASS_2D;
-//   return dq_en;
-// }
+ static INLINE bool tcq_enable(int enable_tcq, int lossless, int plane,
+                               TX_CLASS tx_class) {
+   int dq_en = (!lossless && enable_tcq != 0);
+   dq_en &= plane == 0;
+   dq_en &= tx_class == TX_CLASS_2D;
+   return dq_en;
+ }
 
 // Find parity of absLevel. Used to find the next state in trellis coded quant
 int tcq_parity(int absLevel);

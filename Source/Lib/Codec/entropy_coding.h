@@ -91,19 +91,19 @@ static INLINE void SV1_set_dc_sign(int32_t* cul_level, int32_t dc_val) {
     }
 }
 
-extern const uint8_t eob_to_pos_small[33];
+extern const uint8_t SV1_eob_to_pos_small[33];
 extern const int16_t eob_group_start[12];
 extern const int16_t svt_aom_eob_offset_bits[12];
-extern const uint8_t eob_to_pos_large[17];
+extern const uint8_t SV1_eob_to_pos_large[17];
 
-static INLINE int get_eob_pos_token(const int eob, int* const extra) {
+static INLINE int SV1_get_eob_pos_token(const int eob, int* const extra) {
     int t;
 
     if (eob < 33) {
-        t = eob_to_pos_small[eob];
+        t = SV1_eob_to_pos_small[eob];
     } else {
         const int e = MIN((eob - 1) >> 5, 16);
-        t           = eob_to_pos_large[e];
+        t           = SV1_eob_to_pos_large[e];
     }
 
     *extra = eob - eob_group_start[t];

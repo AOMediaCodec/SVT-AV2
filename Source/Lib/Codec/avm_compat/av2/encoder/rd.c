@@ -21,33 +21,6 @@
 #include "encodemv.h"
 #include "rd.h"
 
-// avm has additional TxSetType values not present in SVT-AV2.
-// Define them locally with the avm enum ordering for cost tables.
-#define AVM_EXT_TX_SET_DCTONLY 0
-#define AVM_EXT_TX_SET_DCT_IDTX 1
-#define AVM_EXT_TX_SET_LONG_SIDE_64 2
-#define AVM_EXT_TX_SET_LONG_SIDE_32 3
-#define AVM_EXT_TX_SET_DTT4_IDTX 4
-#define AVM_EXT_TX_SET_DTT4_IDTX_1DDCT 5
-#define AVM_EXT_TX_SET_DTT9_IDTX_1DDCT 6
-#define AVM_EXT_TX_SET_ALL16 7
-#define AVM_EXT_NEW_TX_SET 8
-#define AVM_EXT_TX_SET_DCT_IDTX_IDDCT 9
-#define AVM_EXT_TX_SET_TYPES 10
-
-static const int av2_ext_tx_inv[AVM_EXT_TX_SET_TYPES][TX_TYPES] = {
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 1, 2, 4, 5, 10, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {9, 0, 1, 2, 4, 5, 10, 11, 12, 13, 14, 15, 0, 0, 0, 0},
-    {9, 0, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {9, 0, 10, 11, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {9, 10, 11, 0, 1, 2, 4, 5, 3, 6, 7, 8, 0, 0, 0, 0},
-    {9, 10, 11, 12, 13, 14, 15, 0, 1, 2, 4, 5, 3, 6, 7, 8},
-    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {0, 10, 11, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-};
-
 static const int use_intra_ext_tx_for_txsize[EXT_TX_SETS_INTRA][EXT_TX_SIZES] = {{1, 1, 1, 1}, // unused
                                                                                  {1, 1, 1, 0},
                                                                                  {1, 1, 1, 1}};
@@ -62,16 +35,16 @@ static const int use_inter_ext_tx_for_txsize[EXT_TX_SETS_INTER][EXT_TX_SIZES] = 
 static const int av2_ext_tx_set_idx_to_type[2][AVMMAX(EXT_TX_SETS_INTRA, EXT_TX_SETS_INTER)] = {
     {
         // Intra
-        AVM_EXT_TX_SET_DCTONLY,
-        AVM_EXT_NEW_TX_SET,
+        EXT_TX_SET_DCTONLY,
+        EXT_NEW_TX_SET,
     },
     {
         // Inter
-        AVM_EXT_TX_SET_DCTONLY,
-        AVM_EXT_TX_SET_ALL16,
-        AVM_EXT_TX_SET_DTT9_IDTX_1DDCT,
-        AVM_EXT_TX_SET_DCT_IDTX,
-        AVM_EXT_TX_SET_DCT_IDTX_IDDCT,
+        EXT_TX_SET_DCTONLY,
+        EXT_TX_SET_ALL16,
+        EXT_TX_SET_DTT9_IDTX_1DDCT,
+        EXT_TX_SET_DCT_IDTX,
+        EXT_TX_SET_DCT_IDTX_IDDCT,
     },
 };
 

@@ -323,6 +323,8 @@ set(avm_compat_files
         avm_compat/av2/common/quant_common.c
         avm_compat/av2/common/seg_common.c
         avm_compat/av2/common/seg_common.h
+        avm_compat/av2/common/hr_coding.c
+        avm_compat/av2/common/hr_coding.h
         avm_compat/av2/common/av2_loopfilter.h
         avm_compat/av2/common/ccso.h
         avm_compat/av2/common/gdf.h

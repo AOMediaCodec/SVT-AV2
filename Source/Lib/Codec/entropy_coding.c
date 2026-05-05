@@ -34,7 +34,7 @@
 #include "recon_intra.h"
 #include "avm_compat/av2/encoder/encodetxb.h"
 
-const uint8_t eob_to_pos_small[33] = {
+const uint8_t SV1_eob_to_pos_small[33] = {
     0, 1, 2, // 0-2
     3, 3, // 3-4
     4, 4, 4, 4, // 5-8
@@ -45,7 +45,7 @@ const uint8_t eob_to_pos_small[33] = {
 const int16_t eob_group_start[12]         = {0, 1, 2, 3, 5, 9, 17, 33, 65, 129, 257, 513};
 const int16_t svt_aom_eob_offset_bits[12] = {0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
 
-const uint8_t eob_to_pos_large[17] = {
+const uint8_t SV1_eob_to_pos_large[17] = {
     6, // place holder
     7, // 33-64
     8,
@@ -1246,20 +1246,20 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                 const TX_TYPE tx_type = av2_get_tx_type(
                                     xd, get_plane_type(plane), blk_row, blk_col, tx_size,
                                     is_reduced_tx_set_used(cm, get_plane_type(plane)));
-                                //if (code_rest) {
-                                //    if (((cm->seq_params.enable_fsc &&
-                                //        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                                //        get_primary_tx_type(tx_type) == IDTX &&
-                                //        plane == PLANE_TYPE_Y) ||
-                                //        use_inter_fsc(cm, plane, tx_type, is_inter))) {
-                                //        av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane,
-                                //            block[plane], tx_size);
-                                //    }
-                                //    else {
-                                //        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
-                                //            block[plane], tx_size);
-                                //    }
-                                //}
+                                if (code_rest) {
+                                    //if (((cm->seq_params.enable_fsc &&
+                                    //    mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                    //    get_primary_tx_type(tx_type) == IDTX &&
+                                    //    plane == PLANE_TYPE_Y) ||
+                                    //    use_inter_fsc(cm, plane, tx_type, is_inter))) {
+                                    //    av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane,
+                                    //        block[plane], tx_size);
+                                    //}
+                                    //else {
+                                        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
+                                            block[plane], tx_size);
+                                    //}
+                                }
 
                                 // Update neighbour arrays
                                 av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col, blk_row);
@@ -1326,20 +1326,20 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                     const TX_TYPE tx_type = av2_get_tx_type(
                                         xd, get_plane_type(plane), blk_row, blk_col, tx_size,
                                         is_reduced_tx_set_used(cm, get_plane_type(plane)));
-                                    //if (code_rest) {
-                                    //    if (((cm->seq_params.enable_fsc &&
-                                    //        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                                    //        get_primary_tx_type(tx_type) == IDTX &&
-                                    //        plane == PLANE_TYPE_Y) ||
-                                    //        use_inter_fsc(cm, plane, tx_type, is_inter))) {
-                                    //        av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col,
-                                    //            plane, block[plane], tx_size);
-                                    //    }
-                                    //    else {
-                                    //        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
-                                    //            block[plane], tx_size);
-                                    //    }
-                                    //}
+                                    if (code_rest) {
+                                        //if (((cm->seq_params.enable_fsc &&
+                                        //    mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                                        //    get_primary_tx_type(tx_type) == IDTX &&
+                                        //    plane == PLANE_TYPE_Y) ||
+                                        //    use_inter_fsc(cm, plane, tx_type, is_inter))) {
+                                        //    av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col,
+                                        //        plane, block[plane], tx_size);
+                                        //}
+                                        //else {
+                                            av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
+                                                block[plane], tx_size);
+                                        //}
+                                    }
 
                                     // Update neighbour arrays
                                     av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, 0, blk_col, blk_row);
