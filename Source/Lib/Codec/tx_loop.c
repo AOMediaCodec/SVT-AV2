@@ -261,7 +261,8 @@ static void av2_encode_intra_planes(PictureControlSet* pcs,
         av2_encode_intra_block_plane(pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
     }
     copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
- 
+    
+    cand_bf->eob = cand_bf->eob2; 
     cand_bf->y_has_coeff   = cand_bf->eob2.y[0] ? 1 : 0;
     cand_bf->u_has_coeff   = cand_bf->eob2.u[0] ? 1 : 0;
     cand_bf->v_has_coeff   = cand_bf->eob2.v[0] ? 1 : 0;

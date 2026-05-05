@@ -9651,9 +9651,9 @@ static INLINE void update_neighbour_arrays_light_pd0(PictureControlSet* pcs, Mod
 }
 
 /*
- * Update the neighbour arrays before starting block processing.
+ * Initialize context neighbour array pointers from picture control set [0].
  */
-static void update_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const uint16_t tile_idx = ctx->tile_index;
     ctx->leaf_partition_na  = pcs->mdleaf_partition_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
     if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
@@ -10209,7 +10209,7 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
             update_neighbour_arrays_light_pd0(pcs, ctx);
         }
     } else {
-        update_neighbour_arrays(pcs, ctx);
+        init_ctx_na_ptrs_from_pcs(pcs, ctx);
     }
 
     // If high bit-depth, pad the input pic. Done once for SB.

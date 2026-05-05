@@ -2816,7 +2816,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         // Multi-Pass PD
                         if (!skip_pd_pass_0 && pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_ON) {
                             // [PD_PASS_0]
-                            // Input : mdc_blk_ptr built @ mdc process (up to 4421)
+                           
                             // Output: md_blk_arr_nsq reduced set of block(s)
                             ed_ctx->md_ctx->pd_pass = PD_PASS_0;
                             // PD0 doesn't have a fixed partition structure, as the main purpose of PD0
@@ -2845,7 +2845,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                             md_ctx->pc_tree,
                                                             md_ctx->sb_origin_y >> 2,
                                                             md_ctx->sb_origin_x >> 2);
-                                // Re-build mdc_blk_ptr for the 2nd PD Pass [PD_PASS_1]
+                                
                                 // Reset neighbor information to current SB @ position (0,0)
                                 if (!ed_ctx->md_ctx->skip_intra) {
                                     copy_neighbour_arrays_light_pd0(pcs,
@@ -2865,7 +2865,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                     svt_aom_sig_deriv_enc_dec_default(pcs, ed_ctx->md_ctx);
                                 }
 
-                                // Save a clean copy of the neighbor arrays
+                                // Save a clean copy of the neighbor arrays [0]->[2]
                                 svt_aom_copy_neighbour_arrays(pcs,
                                                               ed_ctx->md_ctx,
                                                               MD_NEIGHBOR_ARRAY_INDEX,
@@ -2885,8 +2885,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                        md_ctx->pc_tree,
                                                        md_ctx->sb_origin_y >> 2,
                                                        md_ctx->sb_origin_x >> 2);
-                                // Re-build mdc_blk_ptr for the 2nd PD Pass [PD_PASS_1]
-                                // Reset neighbor information to current SB @ position (0,0)
+                                
+                                // Restore neighbor arrays from the clean copy for use in PD1 [0]<-[2]
                                 svt_aom_copy_neighbour_arrays(pcs,
                                                               ed_ctx->md_ctx,
                                                               MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX,
@@ -2947,9 +2947,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             md_ctx->mds,
                             !(skip_pd_pass_0 || pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_OFF));
                         // [PD_PASS_1] Mode Decision - Obtain the final partitioning decision using more accurate info
-                        // than previous stages.  Reduce the total number of partitions to 1.
-                        // Input : mdc_blk_ptr built @ PD0 refinement
-                        // Output: md_blk_arr_nsq reduced set of block(s)
+                        // than previous stages.  Reduce the total number of partitions to 1. 
 
                         // PD1 MD Tool(s): default MD Tool(s)
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
