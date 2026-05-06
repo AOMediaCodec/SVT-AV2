@@ -418,7 +418,7 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
             return 1;
         }
         mi_params->mi_grid_size = mi_grid_size;
-        //av2_alloc_txk_skip_array(mi_params, cm);
+        av2_alloc_txk_skip_array(mi_params, cm);
         //av2_alloc_class_id_array(mi_params, cm, height);
         //mi_params->mi_alloc_sub =
         //    avm_calloc(alloc_mi_size, sizeof(*mi_params->mi_alloc_sub));
@@ -1263,6 +1263,9 @@ static void picture_parent_control_set_dctor(EbPtr ptr) {
             EB_FREE_ARRAY(obj->av1_cm->rst_frame.buffer_alloc);
         }
         EB_FREE_ARRAY(obj->av1_cm);
+    }
+    for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
+        EB_FREE_ARRAY(obj->av2_cm->mi_params.tx_skip[plane]);
     }
     EB_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
     EB_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);

@@ -334,8 +334,8 @@ int av2_write_sig_txtype(const AV2_COMMON *const cm, MACROBLOCK *const x,
  * \param[in]    eob            The scan index of last non-zero coefficient plus
  * one
  */
-//uint8_t av2_get_txb_entropy_context(const tran_low_t *qcoeff,
-//                                    const SCAN_ORDER *scan_order, int eob);
+uint8_t av2_get_txb_entropy_context(const tran_low_t *qcoeff,
+                                    const SCAN_ORDER *scan_order, int eob);
 
 /*!\brief Update the probability model (cdf) and the entropy context related to
  * coefficient coding for all transform blocks in the intra macroblock.

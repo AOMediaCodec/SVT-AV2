@@ -833,7 +833,7 @@ static INLINE void get_txb_ctx(const BLOCK_SIZE plane_bsize,
       txb_ctx->txb_skip_ctx = skip_contexts[top][left];
     }
   } else {
-    const int ctx_base = 0;//TODO  get_entropy_context(tx_size, a, l);
+    const int ctx_base = get_entropy_context(tx_size, a, l);
     int ctx_offset = 0;
     if (plane == AVM_PLANE_U) {
       ctx_offset = 6;

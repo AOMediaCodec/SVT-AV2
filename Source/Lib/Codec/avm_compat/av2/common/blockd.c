@@ -11,6 +11,7 @@
  */
 
 #include <math.h>
+#include "svt_malloc.h"
 
 //#include "avm_ports/system_state.h"
 
@@ -563,26 +564,26 @@ void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_p
 //    match_filter[i] = wienerns_filter[i];
 //  }
 //}
-//
-//void av2_alloc_txk_skip_array(CommonModeInfoParams *mi_params, AV2_COMMON *cm) {
-//  // Allocate based on the MIN_TX_SIZE, which is a 4x4 block.
-//  (void)cm;
-//  for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
-//    int w = mi_params->mi_cols << MI_SIZE_LOG2;
-//    int h = mi_params->mi_rows << MI_SIZE_LOG2;
-//    w = ((w + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
-//    h = ((h + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
-//    int stride = (w + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
-//    int rows = (h + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
-//    mi_params->tx_skip[plane] = avm_calloc(rows * stride, sizeof(uint8_t));
-//    mi_params->tx_skip_buf_size[plane] = rows * stride;
-//    mi_params->tx_skip_stride[plane] = stride;
-//  }
+
+void av2_alloc_txk_skip_array(CommonModeInfoParams *mi_params, AV2_COMMON *cm) {
+  // Allocate based on the MIN_TX_SIZE, which is a 4x4 block.
+  (void)cm;
+  for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
+    int w = mi_params->mi_cols << MI_SIZE_LOG2;
+    int h = mi_params->mi_rows << MI_SIZE_LOG2;
+    w = ((w + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
+    h = ((h + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
+    int stride = (w + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
+    int rows = (h + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
+    EB_CALLOC_ARRAY_NO_CHECK(mi_params->tx_skip[plane], rows * stride);
+    mi_params->tx_skip_buf_size[plane] = rows * stride;
+    mi_params->tx_skip_stride[plane] = stride;
+  }
 //#ifndef NDEBUG
 //  av2_reset_txk_skip_array(cm);
 //#endif  // NDEBUG
-//}
-//
+}
+
 //void av2_set_txk_skip_array_stride(CommonModeInfoParams *mi_params,
 //                                   AV2_COMMON *cm) {
 //  (void)cm;
@@ -608,7 +609,7 @@ void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_p
 //    mi_params->tx_skip[plane] = NULL;
 //  }
 //}
-//
+
 //void av2_reset_txk_skip_array(AV2_COMMON *cm) {
 //  // Allocate based on the MIN_TX_SIZE, which is a 4x4 block.
 //  for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
@@ -620,7 +621,7 @@ void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_p
 //    memset(cm->mi_params.tx_skip[plane], ILLEGAL_TXK_SKIP_VALUE, rows * stride);
 //  }
 //}
-//
+
 //void av2_reset_txk_skip_array_using_mi_params(CommonModeInfoParams *mi_params) {
 //  for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
 //    memset(mi_params->tx_skip[plane], ILLEGAL_TXK_SKIP_VALUE,

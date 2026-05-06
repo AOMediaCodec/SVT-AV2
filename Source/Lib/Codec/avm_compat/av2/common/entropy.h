@@ -144,38 +144,38 @@ typedef char ENTROPY_CONTEXT;
 
 #define EOB_PLANE_CTXS 3
 
-//static INLINE int combine_entropy_contexts(ENTROPY_CONTEXT a,
-//    ENTROPY_CONTEXT b) {
-//    return (a != 0) + (b != 0);
-//}
-//
-//static INLINE ENTROPY_CONTEXT get_entropy_context_1d(const ENTROPY_CONTEXT* ctx,
-//    int size) {
-//    switch (size) {
-//    case 4: return ctx[0] != 0;
-//    case 8: return ctx[0] != 0 || ctx[1] != 0;
-//    case 16: return ctx[0] != 0 || ctx[1] != 0 || ctx[2] != 0 || ctx[3] != 0;
-//    case 32:
-//        return !!(*(const uint16_t*)ctx | *(const uint16_t*)(ctx + 2) |
-//            *(const uint16_t*)(ctx + 4) | *(const uint16_t*)(ctx + 6));
-//    case 64: return !!(*(const uint64_t*)ctx | *(const uint64_t*)(ctx + 8));
-//    default: assert(0 && "Invalid transform 1d size."); break;
-//    }
-//
-//    return 0;
-//}
-//
-//static INLINE int get_entropy_context(TX_SIZE tx_size, const ENTROPY_CONTEXT* a,
-//    const ENTROPY_CONTEXT* l) {
-//    assert(tx_size < TX_SIZES_ALL);
-//    const int txw = tx_size_wide[tx_size];
-//    const int txh = tx_size_high[tx_size];
-//    ENTROPY_CONTEXT above_ec = 0, left_ec = 0;
-//
-//    above_ec = get_entropy_context_1d(a, txw);
-//    left_ec = get_entropy_context_1d(l, txh);
-//    return combine_entropy_contexts(above_ec, left_ec);
-//}
+static INLINE int combine_entropy_contexts(ENTROPY_CONTEXT a,
+    ENTROPY_CONTEXT b) {
+    return (a != 0) + (b != 0);
+}
+
+static INLINE ENTROPY_CONTEXT get_entropy_context_1d(const ENTROPY_CONTEXT* ctx,
+    int size) {
+    switch (size) {
+    case 4: return ctx[0] != 0;
+    case 8: return ctx[0] != 0 || ctx[1] != 0;
+    case 16: return ctx[0] != 0 || ctx[1] != 0 || ctx[2] != 0 || ctx[3] != 0;
+    case 32:
+        return !!(*(const uint16_t*)ctx | *(const uint16_t*)(ctx + 2) |
+            *(const uint16_t*)(ctx + 4) | *(const uint16_t*)(ctx + 6));
+    case 64: return !!(*(const uint64_t*)ctx | *(const uint64_t*)(ctx + 8));
+    default: assert(0 && "Invalid transform 1d size."); break;
+    }
+
+    return 0;
+}
+
+static INLINE int get_entropy_context(TX_SIZE tx_size, const ENTROPY_CONTEXT* a,
+    const ENTROPY_CONTEXT* l) {
+    assert(tx_size < TX_SIZES_ALL);
+    const int txw = tx_size_wide[tx_size];
+    const int txh = tx_size_high[tx_size];
+    ENTROPY_CONTEXT above_ec = 0, left_ec = 0;
+
+    above_ec = get_entropy_context_1d(a, txw);
+    left_ec = get_entropy_context_1d(l, txh);
+    return combine_entropy_contexts(above_ec, left_ec);
+}
 
 static INLINE TX_SIZE get_txsize_entropy_ctx(TX_SIZE txsize) {
     return (TX_SIZE)((txsize_sqr_map[txsize] + txsize_sqr_up_map[txsize] + 1) >>
