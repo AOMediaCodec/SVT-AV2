@@ -79,7 +79,7 @@ static AOM_FORCE_INLINE int get_br_ctx_eob(const int c, // raster order
     return 14;
 }
 
-static const uint8_t clip_max3[256] = {
+static const uint8_t SV1_clip_max3[256] = {
     0, 1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
     3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
     3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
@@ -96,21 +96,21 @@ static AOM_FORCE_INLINE int SV1_get_nz_mag(const uint8_t* const levels, const in
     int mag;
 
     // Note: AOMMIN(level, 3) is useless for decoder since level < 3.
-    mag = clip_max3[levels[1]]; // { 0, 1 }
-    mag += clip_max3[levels[(1 << bwl) + SV1_TX_PAD_HOR]]; // { 1, 0 }
+    mag = SV1_clip_max3[levels[1]]; // { 0, 1 }
+    mag += SV1_clip_max3[levels[(1 << bwl) + SV1_TX_PAD_HOR]]; // { 1, 0 }
 
     if (tx_class == TX_CLASS_2D) {
-        mag += clip_max3[levels[(1 << bwl) + SV1_TX_PAD_HOR + 1]]; // { 1, 1 }
-        mag += clip_max3[levels[2]]; // { 0, 2 }
-        mag += clip_max3[levels[(2 << bwl) + (2 << SV1_TX_PAD_HOR_LOG2)]]; // { 2, 0 }
+        mag += SV1_clip_max3[levels[(1 << bwl) + SV1_TX_PAD_HOR + 1]]; // { 1, 1 }
+        mag += SV1_clip_max3[levels[2]]; // { 0, 2 }
+        mag += SV1_clip_max3[levels[(2 << bwl) + (2 << SV1_TX_PAD_HOR_LOG2)]]; // { 2, 0 }
     } else if (tx_class == TX_CLASS_VERT) {
-        mag += clip_max3[levels[(2 << bwl) + (2 << SV1_TX_PAD_HOR_LOG2)]]; // { 2, 0 }
-        mag += clip_max3[levels[(3 << bwl) + (3 << SV1_TX_PAD_HOR_LOG2)]]; // { 3, 0 }
-        mag += clip_max3[levels[(4 << bwl) + (4 << SV1_TX_PAD_HOR_LOG2)]]; // { 4, 0 }
+        mag += SV1_clip_max3[levels[(2 << bwl) + (2 << SV1_TX_PAD_HOR_LOG2)]]; // { 2, 0 }
+        mag += SV1_clip_max3[levels[(3 << bwl) + (3 << SV1_TX_PAD_HOR_LOG2)]]; // { 3, 0 }
+        mag += SV1_clip_max3[levels[(4 << bwl) + (4 << SV1_TX_PAD_HOR_LOG2)]]; // { 4, 0 }
     } else {
-        mag += clip_max3[levels[2]]; // { 0, 2 }
-        mag += clip_max3[levels[3]]; // { 0, 3 }
-        mag += clip_max3[levels[4]]; // { 0, 4 }
+        mag += SV1_clip_max3[levels[2]]; // { 0, 2 }
+        mag += SV1_clip_max3[levels[3]]; // { 0, 3 }
+        mag += SV1_clip_max3[levels[4]]; // { 0, 4 }
     }
 
     return mag;
