@@ -216,6 +216,26 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //MACROBLOCKD  xdc;
                     MACROBLOCKD* xd      = &x->e_mbd;
                     CB_COEFF_BUFFER* cb_coef_buff = calloc(1, sizeof(CB_COEFF_BUFFER));
+                    // Dummy non-zero coefficients for DC + a few AC positions.
+                    // The dummy SB uses BLOCK_64X64 with TX_MODE_LARGEST:
+                    //   luma   -> TX_64X64, but 64x64 uses tx32's scan order (see av2_scan_orders), default diagonal scan: scan[1]=32, scan[2]=1, scan[3]=64
+                    //   chroma -> TX_32X32, default diagonal scan: scan[1]=32, scan[2]=1, scan[3]=64
+                    // tcoeff is stored in raster order; scan[i] gives the raster index.
+                    cb_coef_buff->eobs[0][0]    = 4;
+                    cb_coef_buff->tcoeff[0][0]  = 11;   // luma DC   (scan[0]=0)
+                    cb_coef_buff->tcoeff[0][32] = 3;   // luma AC   (scan[1]=32)
+                    cb_coef_buff->tcoeff[0][1]  = 7;   // luma AC   (scan[2]=1)
+                    cb_coef_buff->tcoeff[0][64] = 1;   // luma AC   (scan[3]=64)
+                    cb_coef_buff->eobs[1][0]    = 3;
+                    cb_coef_buff->tcoeff[1][0]  = 9;   // Cb DC     (scan[0]=0)
+                    cb_coef_buff->tcoeff[1][32] = 5;   // Cb AC     (scan[1]=32)
+                    cb_coef_buff->tcoeff[1][1]  = 2;   // Cb AC     (scan[2]=1)
+                    //cb_coef_buff->tcoeff[1][64] = 1;   // Cb AC     (scan[3]=64)
+                    cb_coef_buff->eobs[2][0]    = 4;
+                    cb_coef_buff->tcoeff[2][0]  = 8;   // Cr DC     (scan[0]=0)
+                    cb_coef_buff->tcoeff[2][32] = 6;   // Cr AC     (scan[1]=32)
+                    cb_coef_buff->tcoeff[2][1]  = 0;   // Cr AC     (scan[2]=1)
+                    cb_coef_buff->tcoeff[2][64] = 4;   // Cr AC     (scan[3]=64)
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
                     x->cb_coef_buff = cb_coef_buff;
                     x->mbmi_ext_frame = &mbmi_ext_frame;
@@ -265,6 +285,11 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     av2cm->seq_params.enable_fsc = 0;
                     av2cm->sb_size = BLOCK_64X64;
                     av2cm->features.tx_mode = TX_MODE_LARGEST;
+                    av2cm->features.coded_lossless = 0;
+                    av2cm->features.tcq_mode = 0;
+                    av2cm->features.allow_parity_hiding = 0;
+                    av2cm->features.reduced_tx_set_used = 0;
+
                     if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;
                     } else {
@@ -292,19 +317,22 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // The left entropy context is with respect to the superblock (hence we apply an offset).
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->luma_dc_sign_level_coeff_na[tile_idx],
                         mi_row << 2);
-                    xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
+                    xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array + mi_col; // offset by column position
                     xd->left_entropy_context[0]= (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cb_dc_sign_level_coeff_na[tile_idx],
                         mi_row << 2);
-                    xd->above_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
+                    xd->above_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array + (mi_col >> 1); // chroma offset
                     xd->left_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cr_dc_sign_level_coeff_na[tile_idx],
                         mi_row << 2);
-                    xd->above_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
+                    xd->above_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array + (mi_col >> 1); // chroma offset
                     xd->left_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
+                    // the contexts under the pd should point to the correct block. Typically, they would be assigned from xd->above/left_entropy_context
+                    // using an offset (see set_entropy_context). In that case, the contexts under xd would point to the start of the frame/sb. Here the
+                    // offset are applied before setting the contexts under pd, so no additional offsets are necessary (they are essentially applied above).
                     xd->plane[0].above_entropy_context = xd->above_entropy_context[0];
                     xd->plane[0].left_entropy_context = xd->left_entropy_context[0];
                     xd->plane[1].above_entropy_context = xd->above_entropy_context[1];

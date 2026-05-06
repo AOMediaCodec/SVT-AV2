@@ -3697,25 +3697,25 @@ void av2_write_coeffs_txb(const AV2_COMMON *const cm, MACROBLOCK *const x,
 //  *rate_cost = accu_rate;
 //  return eob;
 //}
-//
-//uint8_t av2_get_txb_entropy_context(const tran_low_t *qcoeff,
-//                                    const SCAN_ORDER *scan_order, int eob) {
-//  const int16_t *const scan = scan_order->scan;
-//  int cul_level = 0;
-//  int c;
-//
-//  if (eob == 0) return 0;
-//  for (c = 0; c < eob; ++c) {
-//    cul_level += abs(qcoeff[scan[c]]);
-//    if (cul_level > COEFF_CONTEXT_MASK) break;
-//  }
-//
-//  cul_level = AVMMIN(COEFF_CONTEXT_MASK, cul_level);
-//  set_dc_sign(&cul_level, qcoeff[0]);
-//
-//  return (uint8_t)cul_level;
-//}
-//
+
+uint8_t av2_get_txb_entropy_context(const tran_low_t *qcoeff,
+                                    const SCAN_ORDER *scan_order, int eob) {
+  const int16_t *const scan = scan_order->scan;
+  int cul_level = 0;
+  int c;
+
+  if (eob == 0) return 0;
+  for (c = 0; c < eob; ++c) {
+    cul_level += abs(qcoeff[scan[c]]);
+    if (cul_level > COEFF_CONTEXT_MASK) break;
+  }
+
+  cul_level = AVMMIN(COEFF_CONTEXT_MASK, cul_level);
+  set_dc_sign(&cul_level, qcoeff[0]);
+
+  return (uint8_t)cul_level;
+}
+
 //// Update counts of cctx types
 //static void update_cctx_type_count(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                                   int blk_row, int blk_col, TX_SIZE tx_size,
