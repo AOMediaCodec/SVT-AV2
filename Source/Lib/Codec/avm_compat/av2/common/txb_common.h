@@ -266,7 +266,7 @@ static const uint8_t clip_max5[256] = {
   5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
 };
 
-static const uint8_t SV1_clip_max3[256] = {
+static const uint8_t clip_max3[256] = {
   0, 1, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
   3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
   3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
@@ -282,8 +282,8 @@ static const uint8_t SV1_clip_max3[256] = {
 // This function returns the neighboring left + above levels with clipping.
 static AVM_FORCE_INLINE int get_nz_mag_skip(const uint8_t *const levels,
                                             const int bwl) {
-  int mag = SV1_clip_max3[levels[-1]];                      // { 0, -1 }
-  mag += SV1_clip_max3[levels[-(1 << bwl) - TX_PAD_LEFT]];  // { -1, 0 }
+  int mag = clip_max3[levels[-1]];                      // { 0, -1 }
+  mag += clip_max3[levels[-(1 << bwl) - TX_PAD_LEFT]];  // { -1, 0 }
   const int ctx = AVMMIN(mag, 6);
   return ctx;
 }
@@ -342,10 +342,10 @@ static AVM_FORCE_INLINE int get_nz_mag_chroma(const uint8_t *const levels,
                                               const TX_CLASS tx_class) {
   int mag;
   // Note: AVMMIN(level, 3) is useless for decoder since level < 3.
-  mag = SV1_clip_max3[levels[1]];                         // { 0, 1 }
-  mag += SV1_clip_max3[levels[(1 << bwl) + TX_PAD_HOR]];  // { 1, 0 }
+  mag = clip_max3[levels[1]];                         // { 0, 1 }
+  mag += clip_max3[levels[(1 << bwl) + TX_PAD_HOR]];  // { 1, 0 }
   if (tx_class == TX_CLASS_2D) {
-    mag += SV1_clip_max3[levels[(1 << bwl) + TX_PAD_HOR + 1]];  // { 1, 1 }
+    mag += clip_max3[levels[(1 << bwl) + TX_PAD_HOR + 1]];  // { 1, 1 }
   }
   return mag;
 }
@@ -365,13 +365,13 @@ static AVM_FORCE_INLINE int get_nz_mag_lf(const uint8_t *const levels,
     mag += clip_max5[levels[2]];                                    // { 0, 2 }
     mag += clip_max5[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]];  // { 2, 0 }
   } else if (tx_class == TX_CLASS_VERT) {
-    mag += SV1_clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]];  // { 2, 0 }
-    mag += SV1_clip_max3[levels[(3 << bwl) + (3 << TX_PAD_HOR_LOG2)]];  // { 3, 0 }
-    mag += SV1_clip_max3[levels[(4 << bwl) + (4 << TX_PAD_HOR_LOG2)]];  // { 4, 0 }
+    mag += clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]];  // { 2, 0 }
+    mag += clip_max3[levels[(3 << bwl) + (3 << TX_PAD_HOR_LOG2)]];  // { 3, 0 }
+    mag += clip_max3[levels[(4 << bwl) + (4 << TX_PAD_HOR_LOG2)]];  // { 4, 0 }
   } else {
-    mag += SV1_clip_max3[levels[2]];  // { 0, 2 }
-    mag += SV1_clip_max3[levels[3]];  // { 0, 3 }
-    mag += SV1_clip_max3[levels[4]];  // { 0, 4 }
+    mag += clip_max3[levels[2]];  // { 0, 2 }
+    mag += clip_max3[levels[3]];  // { 0, 3 }
+    mag += clip_max3[levels[4]];  // { 0, 4 }
   }
   return mag;
 }
@@ -383,21 +383,21 @@ static AVM_FORCE_INLINE int get_nz_mag(const uint8_t *const levels,
   int mag = 0;
 
   // Note: AVMMIN(level, 3) is useless for decoder since level < 3.
-  mag = SV1_clip_max3[levels[1]];                         // { 0, 1 }
-  mag += SV1_clip_max3[levels[(1 << bwl) + TX_PAD_HOR]];  // { 1, 0 }
+  mag = clip_max3[levels[1]];                         // { 0, 1 }
+  mag += clip_max3[levels[(1 << bwl) + TX_PAD_HOR]];  // { 1, 0 }
 
   if (tx_class == TX_CLASS_2D) {
-    mag += SV1_clip_max3[levels[(1 << bwl) + TX_PAD_HOR + 1]];          // { 1, 1 }
-    mag += SV1_clip_max3[levels[2]];                                    // { 0, 2 }
-    mag += SV1_clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]];  // { 2, 0 }
+    mag += clip_max3[levels[(1 << bwl) + TX_PAD_HOR + 1]];          // { 1, 1 }
+    mag += clip_max3[levels[2]];                                    // { 0, 2 }
+    mag += clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]];  // { 2, 0 }
   } else if (tx_class == TX_CLASS_VERT) {
-    mag += SV1_clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]];  // { 2, 0 }
-    mag += SV1_clip_max3[levels[(3 << bwl) + (3 << TX_PAD_HOR_LOG2)]];  // { 3, 0 }
-    mag += SV1_clip_max3[levels[(4 << bwl) + (4 << TX_PAD_HOR_LOG2)]];  // { 4, 0 }
+    mag += clip_max3[levels[(2 << bwl) + (2 << TX_PAD_HOR_LOG2)]];  // { 2, 0 }
+    mag += clip_max3[levels[(3 << bwl) + (3 << TX_PAD_HOR_LOG2)]];  // { 3, 0 }
+    mag += clip_max3[levels[(4 << bwl) + (4 << TX_PAD_HOR_LOG2)]];  // { 4, 0 }
   } else {
-    mag += SV1_clip_max3[levels[2]];  // { 0, 2 }
-    mag += SV1_clip_max3[levels[3]];  // { 0, 3 }
-    mag += SV1_clip_max3[levels[4]];  // { 0, 4 }
+    mag += clip_max3[levels[2]];  // { 0, 2 }
+    mag += clip_max3[levels[3]];  // { 0, 3 }
+    mag += clip_max3[levels[4]];  // { 0, 4 }
   }
 
   return mag;
