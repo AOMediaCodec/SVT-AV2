@@ -216,26 +216,26 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //MACROBLOCKD  xdc;
                     MACROBLOCKD* xd      = &x->e_mbd;
                     CB_COEFF_BUFFER* cb_coef_buff = calloc(1, sizeof(CB_COEFF_BUFFER));
-                    // Dummy non-zero coefficients for DC + a few AC positions.
+                    // Dummy non-zero coefficients for DC + a few AC positions. - replaced with actual coeffs below
                     // The dummy SB uses BLOCK_64X64 with TX_MODE_LARGEST:
                     //   luma   -> TX_64X64, but 64x64 uses tx32's scan order (see av2_scan_orders), default diagonal scan: scan[1]=32, scan[2]=1, scan[3]=64
                     //   chroma -> TX_32X32, default diagonal scan: scan[1]=32, scan[2]=1, scan[3]=64
                     // tcoeff is stored in raster order; scan[i] gives the raster index.
-                    cb_coef_buff->eobs[0][0]    = 4;
-                    cb_coef_buff->tcoeff[0][0]  = 11;   // luma DC   (scan[0]=0)
-                    cb_coef_buff->tcoeff[0][32] = 3;   // luma AC   (scan[1]=32)
-                    cb_coef_buff->tcoeff[0][1]  = 7;   // luma AC   (scan[2]=1)
-                    cb_coef_buff->tcoeff[0][64] = 1;   // luma AC   (scan[3]=64)
-                    cb_coef_buff->eobs[1][0]    = 3;
-                    cb_coef_buff->tcoeff[1][0]  = 9;   // Cb DC     (scan[0]=0)
-                    cb_coef_buff->tcoeff[1][32] = 5;   // Cb AC     (scan[1]=32)
-                    cb_coef_buff->tcoeff[1][1]  = 2;   // Cb AC     (scan[2]=1)
-                    //cb_coef_buff->tcoeff[1][64] = 1;   // Cb AC     (scan[3]=64)
-                    cb_coef_buff->eobs[2][0]    = 4;
-                    cb_coef_buff->tcoeff[2][0]  = 8;   // Cr DC     (scan[0]=0)
-                    cb_coef_buff->tcoeff[2][32] = 6;   // Cr AC     (scan[1]=32)
-                    cb_coef_buff->tcoeff[2][1]  = 0;   // Cr AC     (scan[2]=1)
-                    cb_coef_buff->tcoeff[2][64] = 4;   // Cr AC     (scan[3]=64)
+                    //cb_coef_buff->eobs[0][0]    = 4;
+                    //cb_coef_buff->tcoeff[0][0]  = 11;   // luma DC   (scan[0]=0)
+                    //cb_coef_buff->tcoeff[0][32] = 3;   // luma AC   (scan[1]=32)
+                    //cb_coef_buff->tcoeff[0][1]  = 7;   // luma AC   (scan[2]=1)
+                    //cb_coef_buff->tcoeff[0][64] = 1;   // luma AC   (scan[3]=64)
+                    //cb_coef_buff->eobs[1][0]    = 3;
+                    //cb_coef_buff->tcoeff[1][0]  = 9;   // Cb DC     (scan[0]=0)
+                    //cb_coef_buff->tcoeff[1][32] = 5;   // Cb AC     (scan[1]=32)
+                    //cb_coef_buff->tcoeff[1][1]  = 2;   // Cb AC     (scan[2]=1)
+                    ////cb_coef_buff->tcoeff[1][64] = 1;   // Cb AC     (scan[3]=64)
+                    //cb_coef_buff->eobs[2][0]    = 4;
+                    //cb_coef_buff->tcoeff[2][0]  = 8;   // Cr DC     (scan[0]=0)
+                    //cb_coef_buff->tcoeff[2][32] = 6;   // Cr AC     (scan[1]=32)
+                    //cb_coef_buff->tcoeff[2][1]  = 0;   // Cr AC     (scan[2]=1)
+                    //cb_coef_buff->tcoeff[2][64] = 4;   // Cr AC     (scan[3]=64)
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
                     x->cb_coef_buff = cb_coef_buff;
                     x->mbmi_ext_frame = &mbmi_ext_frame;
@@ -339,6 +339,16 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->plane[1].left_entropy_context = xd->left_entropy_context[1];
                     xd->plane[2].above_entropy_context = xd->above_entropy_context[2];
                     xd->plane[2].left_entropy_context = xd->left_entropy_context[2];
+
+                    // Copy coeffs from encdec
+                    cb_coef_buff->eobs[0][0] = sb_ptr->ptree->blk_data[0]->eob.y[0];
+                    cb_coef_buff->eobs[1][0] = sb_ptr->ptree->blk_data[0]->eob.u[0];
+                    cb_coef_buff->eobs[2][0] = sb_ptr->ptree->blk_data[0]->eob.v[0];
+
+                    svt_memcpy(cb_coef_buff->tcoeff[0], pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->y_buffer, 64 * 64 * sizeof(tran_low_t));
+                    svt_memcpy(cb_coef_buff->tcoeff[1], pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->u_buffer, 64 * 64 * sizeof(tran_low_t));
+                    svt_memcpy(cb_coef_buff->tcoeff[2], pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer, 64 * 64 * sizeof(tran_low_t));
+
                     // End temporary initializations
 #endif
 
