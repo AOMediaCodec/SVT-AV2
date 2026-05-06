@@ -521,7 +521,7 @@ static void write_sequence_inter_group_tool_flags(const SequenceHeader* seq_para
         if (seq_params->order_hint_info.enable_ref_frame_mvs) {
             avm_wb_write_bit(wb, seq_params->order_hint_info.reduced_ref_frame_mvs_mode);
         }
-        avm_wb_write_literal(wb, seq_params->order_hint_info.order_hint_bits_minus_1, 3);
+        avm_wb_write_literal(wb, seq_params->order_hint_info.order_hint_bits_minus_1, 4);
     }
 
     avm_wb_write_bit(wb, seq_params->enable_refmvbank);
