@@ -9134,10 +9134,12 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     uint32_t candidate_index = svt_aom_product_full_mode_decision(
         pcs, ctx, cand_bf_ptr_array, ctx->md_stage_3_total_count, ctx->best_candidate_index_array);
     ModeDecisionCandidateBuffer* cand_bf = cand_bf_ptr_array[candidate_index];
+#if !TEMP_NO_RECON
     //perform inverse transform recon when needed
     if (perform_md_recon) {
         av1_perform_inverse_transform_recon(pcs, ctx, cand_bf, ctx->blk_geom);
     }
+#endif
     if (ctx->shape == PART_N &&
         ((!ctx->md_disallow_nsq_search && ctx->nsq_search_ctrls.max_part0_to_part1_dev &&
           ctx->blk_geom->bsize >= SV1_BLOCK_8X8 && ctx->blk_geom->sq_size > ctx->nsq_geom_ctrls.min_nsq_block_size) ||

@@ -4310,6 +4310,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             }
         }
 
+#if TEMP_NO_RECON
         //CHKN revisit after creating the iTxfm function
         {
             // Copy reconstruction pixels from cand_bf->recon to ctx->blk_ptr->recon_tmp
@@ -4318,29 +4319,59 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             const int uv_w = ctx->blk_geom->bwidth_uv;
             const int uv_h = ctx->blk_geom->bheight_uv;
 
-            // Copy Y plane recon
-            for (int row = 0; row < y_h; ++row) {
-                svt_memcpy(ctx->blk_ptr->recon_tmp->y_buffer + row * ctx->blk_ptr->recon_tmp->y_stride,
-                        cand_bf->recon->y_buffer + row * cand_bf->recon->y_stride,
-                        y_w * sizeof(uint8_t));
+            // If bypassing encdec, update the recon pointer to copy the recon directly
+            // into the buffer used for EncDec; avoids copy after this function call.
+            // cand_bf->recon is only used to update other buffers after this point.
+            uint32_t rec_luma_offset = 0;// txb_origin_x + txb_origin_y * cand_bf->recon->y_stride;
+            uint32_t rec_cb_offset = 0;//((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->recon->u_stride) >> 1);
+            uint32_t rec_cr_offset = 0;//((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->recon->v_stride) >> 1);
+            EbPictureBufferDesc* recon_buffer = cand_bf->recon;
+            if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
+                if (ctx->fixed_partition) {
+                    svt_aom_get_recon_pic(pcs, &recon_buffer, ctx->hbd_md);
+                    uint16_t org_x = ctx->blk_org_x;// + tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].x;
+                    uint16_t org_y = ctx->blk_org_y;// + tx_org[ctx->blk_geom->bsize][is_inter][tx_depth][txb_itr].y;
+                    rec_luma_offset = (org_y)*recon_buffer->y_stride + (org_x);
+
+                    uint32_t round_origin_x = ROUND_UV(org_x); // for Chroma blocks with size of 4
+                    uint32_t round_origin_y = ROUND_UV(org_y); // for Chroma blocks with size of 4
+                    rec_cb_offset = (((round_origin_y) >> 1) * recon_buffer->u_stride) +
+                        ((round_origin_x) >> 1);
+                    rec_cr_offset = (((round_origin_y) >> 1) * recon_buffer->v_stride) +
+                        ((round_origin_x) >> 1);
+                }
+                else {
+                    recon_buffer = ctx->blk_ptr->recon_tmp;
+                    rec_luma_offset = 0;// txb_origin_x + (txb_origin_y * recon_buffer->y_stride);
+                    rec_cb_offset = 0;// ROUND_UV((txb_origin_x)+(txb_origin_y * recon_buffer->u_stride)) >> 1;
+                    rec_cr_offset = 0;// ROUND_UV((txb_origin_x)+(txb_origin_y * recon_buffer->v_stride)) >> 1;
+                }
             }
 
-            // Copy U plane recon
+            // Copy Y plane recon
+            for (int row = 0; row < y_h; ++row) {
+                svt_memcpy(recon_buffer->y_buffer + rec_luma_offset + row * recon_buffer->y_stride,
+                    cand_bf->recon->y_buffer + row * cand_bf->recon->y_stride,
+                    y_w * sizeof(uint8_t));
+            }
+
             if (ctx->has_uv) {
+                // Copy U plane recon
                 for (int row = 0; row < uv_h; ++row) {
-                    svt_memcpy(ctx->blk_ptr->recon_tmp->u_buffer + row * ctx->blk_ptr->recon_tmp->u_stride,
-                            cand_bf->recon->u_buffer + row * cand_bf->recon->u_stride,
-                            uv_w * sizeof(uint8_t));
+                    svt_memcpy(recon_buffer->u_buffer + rec_cb_offset + row * recon_buffer->u_stride,
+                        cand_bf->recon->u_buffer + row * cand_bf->recon->u_stride,
+                        uv_w * sizeof(uint8_t));
                 }
 
                 // Copy V plane recon
                 for (int row = 0; row < uv_h; ++row) {
-                    svt_memcpy(ctx->blk_ptr->recon_tmp->v_buffer + row * ctx->blk_ptr->recon_tmp->v_stride,
-                            cand_bf->recon->v_buffer + row * cand_bf->recon->v_stride,
-                            uv_w * sizeof(uint8_t));
+                    svt_memcpy(recon_buffer->v_buffer + rec_cr_offset + row * recon_buffer->v_stride,
+                        cand_bf->recon->v_buffer + row * cand_bf->recon->v_stride,
+                        uv_w * sizeof(uint8_t));
                 }
             }
         }
+#endif
     }
 
     return lowest_cost_index;

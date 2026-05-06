@@ -1582,6 +1582,9 @@ static uint8_t get_dlf_level_default(PictureControlSet* pcs, EncMode enc_mode, u
         dlf_level_modulation(pcs, &dlf_level, modulation_mode);
     }
 
+#if SHUT_FILTERS
+    dlf_level = 0;
+#endif
     return dlf_level;
 }
 
@@ -1617,6 +1620,9 @@ static uint8_t get_dlf_level_rtc(PictureControlSet* pcs, EncMode enc_mode, uint8
         dlf_level_modulation(pcs, &dlf_level, modulation_mode);
     }
 
+#if SHUT_FILTERS
+    dlf_level = 0;
+#endif
     return dlf_level;
 }
 
@@ -1638,6 +1644,9 @@ static uint8_t get_dlf_level_allintra(EncMode enc_mode, uint8_t fast_decode, Res
         }
     }
 
+#if SHUT_FILTERS
+    dlf_level = 0;
+#endif
     return dlf_level;
 }
 
@@ -2812,6 +2821,10 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     } else {
         scs->seq_header.enable_intra_edge_filter = 1;
     }
+#if SHUT_FILTERS
+    scs->seq_header.enable_restoration = 0;
+    scs->seq_header.cdef_level = 0;
+#else
     if (scs->static_config.enable_restoration_filtering == DEFAULT) {
         // As allocation has already happened based on the initial input resolution, the resolution
         // changes should not impact enabling restoration. For some presets, restoration is off for 8K
@@ -2840,6 +2853,7 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     } else {
         scs->seq_header.cdef_level = (uint8_t)(scs->static_config.cdef_level > 0);
     }
+#endif
 
     scs->seq_header.enable_warped_motion = 1;
 
@@ -8230,7 +8244,7 @@ uint8_t svt_aom_get_nsq_geom_level_default(EncMode enc_mode, InputCoeffLvl coeff
     } else {
         nsq_geom_level = 3;
     }
-#if USE_32X32_ONLY // nsq geom default
+#if USE_32X32_ONLY || USE_64X64_ONLY // nsq geom default
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -8244,7 +8258,7 @@ uint8_t svt_aom_get_nsq_geom_level_rtc(EncMode enc_mode) {
         nsq_geom_level = 4;
     }
 
-#if USE_32X32_ONLY // nsq geom rtc
+#if USE_32X32_ONLY || USE_64X64_ONLY // nsq geom rtc
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -8259,7 +8273,7 @@ uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode) {
     } else {
         nsq_geom_level = 0;
     }
-#if USE_32X32_ONLY // nsq geom allintra
+#if USE_32X32_ONLY || USE_64X64_ONLY // nsq geom allintra
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -9502,6 +9516,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             }
         }
     }
+#if USE_32X32_ONLY || USE_64X64_ONLY
+    pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
+#endif
     if (sc_class1) {
         if (enc_mode <= ENC_M4) {
             pcs->pic_lpd1_lvl = 0;
@@ -10002,6 +10019,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
             }
         }
     }
+#if USE_32X32_ONLY || USE_64X64_ONLY
+    pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
+#endif
     if (sc_class1) {
         if (enc_mode <= ENC_M4) {
             pcs->pic_lpd1_lvl = 0;
@@ -10278,6 +10298,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
             pcs->pic_block_based_depth_refinement_level = 10;
         }
     }
+#if USE_32X32_ONLY || USE_64X64_ONLY
+    pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
+#endif
     pcs->pic_lpd1_lvl = 0;
 #if SHUT_LIGHT_PD_PATHS // LPD0 all intra
     pcs->pic_lpd1_lvl = 0;
