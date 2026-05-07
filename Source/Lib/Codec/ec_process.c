@@ -349,6 +349,11 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->plane[2].above_entropy_context = xd->above_entropy_context[2];
                     xd->plane[2].left_entropy_context  = xd->left_entropy_context[2];
 
+#if CODE_ALL_SKIP
+                    cb_coef_buff->eobs[0][0] = 0;
+                    cb_coef_buff->eobs[1][0] = 0;
+                    cb_coef_buff->eobs[2][0] = 0;
+#else
                     // Copy coeffs from encdec
                     cb_coef_buff->eobs[0][0] = sb_ptr->ptree->blk_data[0]->eob.y[0];
                     cb_coef_buff->eobs[1][0] = sb_ptr->ptree->blk_data[0]->eob.u[0];
@@ -363,7 +368,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     svt_memcpy(cb_coef_buff->tcoeff[2],
                                pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer,
                                64 * 64 * sizeof(tran_low_t));
-
+#endif
                     // End temporary initializations
 #endif
 
