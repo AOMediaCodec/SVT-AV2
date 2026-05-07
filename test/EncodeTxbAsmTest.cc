@@ -45,11 +45,11 @@ namespace {
 
 static INLINE uint8_t *SV1_set_levels(uint8_t *const levels_buf,
                                       const int32_t width) {
-    return levels_buf + TX_PAD_TOP * (width + TX_PAD_HOR);
+    return levels_buf + SV1_TX_PAD_TOP * (width + SV1_TX_PAD_HOR);
 }
 
 static INLINE int SV1_get_padded_idx(const int idx, const int bwl) {
-    return idx + ((idx >> bwl) << TX_PAD_HOR_LOG2);
+    return idx + ((idx >> bwl) << SV1_TX_PAD_HOR_LOG2);
 }
 
 // test assembly code of av1_get_nz_map_contexts
@@ -250,8 +250,8 @@ class EncodeTxbInitLevelTest
         svt_av2_get_time(&finish_time_seconds, &finish_time_useconds);
 
         // compare the result
-        const int stride = width + TX_PAD_HOR;
-        for (int r = 0; r < height + TX_PAD_VER; ++r) {
+        const int stride = width + SV1_TX_PAD_HOR;
+        for (int r = 0; r < height + SV1_TX_PAD_VER; ++r) {
             for (int c = 0; c < stride; ++c) {
                 ASSERT_EQ(levels_buf_test_[c + r * stride],
                           levels_buf_ref_[c + r * stride])

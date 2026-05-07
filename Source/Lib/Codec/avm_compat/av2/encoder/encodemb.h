@@ -1,4 +1,3 @@
-﻿
 /*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
