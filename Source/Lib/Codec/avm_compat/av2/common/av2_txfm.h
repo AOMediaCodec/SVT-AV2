@@ -34,11 +34,9 @@ extern "C" {
 #endif
 
 // Secondary transform coeffs in int precision
-extern int32_t ist_4x4_kernel_int32[IST_4x4_SET_SIZE][STX_TYPES - 1][16]
-                                   [IST_4x4_WIDTH];
+extern int32_t ist_4x4_kernel_int32[IST_4x4_SET_SIZE][STX_TYPES - 1][16][IST_4x4_WIDTH];
 
-extern int32_t ist_8x8_kernel_int32[IST_8x8_SET_SIZE][STX_TYPES - 1]
-                                   [IST_8x8_HEIGHT_MAX][IST_8x8_WIDTH];
+extern int32_t ist_8x8_kernel_int32[IST_8x8_SET_SIZE][STX_TYPES - 1][IST_8x8_HEIGHT_MAX][IST_8x8_WIDTH];
 
 #define REPLACE_ADST4 0
 #define REPLACE_ADST8 1
@@ -56,43 +54,44 @@ static const int32_t NewInvSqrt2 = 2896;
 void av2_init_stxfm_kernels(void);
 
 static INLINE int32_t clamp_value(int32_t value, int8_t bit) {
-  if (bit <= 0) return value;  // Do nothing for invalid clamp bit.
-  const int64_t max_value = (1LL << (bit - 1)) - 1;
-  const int64_t min_value = -(1LL << (bit - 1));
-  return (int32_t)clamp64(value, min_value, max_value);
+    if (bit <= 0) {
+        return value; // Do nothing for invalid clamp bit.
+    }
+    const int64_t max_value = (1LL << (bit - 1)) - 1;
+    const int64_t min_value = -(1LL << (bit - 1));
+    return (int32_t)clamp64(value, min_value, max_value);
 }
 
 static INLINE int32_t range_check_value(int32_t value, int8_t bit) {
 #if CONFIG_COEFFICIENT_RANGE_CHECKING
-  const int64_t max_value = (1LL << (bit - 1)) - 1;
-  const int64_t min_value = -(1LL << (bit - 1));
-  if (value < min_value || value > max_value) {
-    fprintf(stderr, "coeff out of bit range, value: %d bit %d\n", value, bit);
+    const int64_t max_value = (1LL << (bit - 1)) - 1;
+    const int64_t min_value = -(1LL << (bit - 1));
+    if (value < min_value || value > max_value) {
+        fprintf(stderr, "coeff out of bit range, value: %d bit %d\n", value, bit);
 #if !CONFIG_AV2_ENCODER
-    assert(0);
+        assert(0);
 #endif
-  }
-#endif  // CONFIG_COEFFICIENT_RANGE_CHECKING
+    }
+#endif // CONFIG_COEFFICIENT_RANGE_CHECKING
 #if DO_RANGE_CHECK_CLAMP
-  bit = AVMMIN(bit, 31);
-  return clamp(value, -(1 << (bit - 1)), (1 << (bit - 1)) - 1);
-#endif  // DO_RANGE_CHECK_CLAMP
-  (void)bit;
-  return value;
+    bit = AVMMIN(bit, 31);
+    return clamp(value, -(1 << (bit - 1)), (1 << (bit - 1)) - 1);
+#endif // DO_RANGE_CHECK_CLAMP
+    (void)bit;
+    return value;
 }
 
 static INLINE int32_t round_shift(int64_t value, int bit) {
-  assert(bit >= 1);
-  return (int32_t)((value + (1ll << (bit - 1))) >> bit);
+    assert(bit >= 1);
+    return (int32_t)((value + (1ll << (bit - 1))) >> bit);
 }
 
-static INLINE uint16_t highbd_clip_pixel_add(uint16_t dest, tran_high_t trans,
-                                             int bd) {
-  return clip_pixel_highbd(dest + (int)trans, bd);
+static INLINE uint16_t highbd_clip_pixel_add(uint16_t dest, tran_high_t trans, int bd) {
+    return clip_pixel_highbd(dest + (int)trans, bd);
 }
 
 #ifdef __cplusplus
 }
-#endif  // __cplusplus
+#endif // __cplusplus
 
-#endif  // AVM_AV2_COMMON_AV2_TXFM_H_
+#endif // AVM_AV2_COMMON_AV2_TXFM_H_

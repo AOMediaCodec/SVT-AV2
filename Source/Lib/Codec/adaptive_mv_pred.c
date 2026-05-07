@@ -1457,12 +1457,11 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
 }
 
 static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    MACROBLOCK* const    x             = ctx->blk_ptr->av2x;
-    EbPictureBufferDesc* input_pic16b  = pcs->input_frame16bit;
-    const uint32_t       y_origin_index =
-        (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
-    const uint32_t uv_origin_index =
-        ((uint32_t)ctx->round_origin_x >> 1) + ((uint32_t)ctx->round_origin_y >> 1) * input_pic16b->u_stride;
+    MACROBLOCK* const    x               = ctx->blk_ptr->av2x;
+    EbPictureBufferDesc* input_pic16b    = pcs->input_frame16bit;
+    const uint32_t       y_origin_index  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
+    const uint32_t       uv_origin_index = ((uint32_t)ctx->round_origin_x >> 1) +
+        ((uint32_t)ctx->round_origin_y >> 1) * input_pic16b->u_stride;
 
     for (int32_t plane = 0; plane < 3; ++plane) {
         const uint32_t origin_index = (plane == 0) ? y_origin_index : uv_origin_index;
@@ -1500,7 +1499,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
             xd->plane[plane].dst.buf    = ctx->pred_buf16[plane];
             xd->plane[plane].dst.stride = ctx->pred_stride16;
         }
-       
+
         setup_src_planes(pcs, ctx);
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
     }

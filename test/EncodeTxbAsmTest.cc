@@ -43,8 +43,8 @@ extern "C" void reset_test_env();
 
 namespace {
 
-static INLINE uint8_t * SV1_set_levels(uint8_t *const levels_buf,
-                                  const int32_t width) {
+static INLINE uint8_t *SV1_set_levels(uint8_t *const levels_buf,
+                                      const int32_t width) {
     return levels_buf + TX_PAD_TOP * (width + TX_PAD_HOR);
 }
 

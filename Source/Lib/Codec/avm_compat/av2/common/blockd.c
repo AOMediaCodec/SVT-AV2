@@ -139,62 +139,63 @@ PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO* mi) {
 //}
 //
 
-void av2_set_entropy_contexts(const MACROBLOCKD *xd,
-                              struct macroblockd_plane *pd, int plane,
-                              BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
-                              int has_eob, int aoff, int loff) {
-  ENTROPY_CONTEXT *const a = pd->above_entropy_context + aoff;
-  ENTROPY_CONTEXT *const l = pd->left_entropy_context + loff;
-  const int txs_wide = tx_size_wide_unit[tx_size];
-  const int txs_high = tx_size_high_unit[tx_size];
+void av2_set_entropy_contexts(const MACROBLOCKD* xd, struct macroblockd_plane* pd, int plane, BLOCK_SIZE plane_bsize,
+                              TX_SIZE tx_size, int has_eob, int aoff, int loff) {
+    ENTROPY_CONTEXT* const a        = pd->above_entropy_context + aoff;
+    ENTROPY_CONTEXT* const l        = pd->left_entropy_context + loff;
+    const int              txs_wide = tx_size_wide_unit[tx_size];
+    const int              txs_high = tx_size_high_unit[tx_size];
 
-  // above
-  if (has_eob && xd->mb_to_right_edge < 0) {
-    const int blocks_wide = max_block_wide(xd, plane_bsize, plane);
-    const int above_contexts = AVMMIN(txs_wide, blocks_wide - aoff);
-    memset(a, has_eob, sizeof(*a) * above_contexts);
-    memset(a + above_contexts, 0, sizeof(*a) * (txs_wide - above_contexts));
-  } else {
-    memset(a, has_eob, sizeof(*a) * txs_wide);
-  }
+    // above
+    if (has_eob && xd->mb_to_right_edge < 0) {
+        const int blocks_wide    = max_block_wide(xd, plane_bsize, plane);
+        const int above_contexts = AVMMIN(txs_wide, blocks_wide - aoff);
+        memset(a, has_eob, sizeof(*a) * above_contexts);
+        memset(a + above_contexts, 0, sizeof(*a) * (txs_wide - above_contexts));
+    } else {
+        memset(a, has_eob, sizeof(*a) * txs_wide);
+    }
 
-  // left
-  if (has_eob && xd->mb_to_bottom_edge < 0) {
-    const int blocks_high = max_block_high(xd, plane_bsize, plane);
-    const int left_contexts = AVMMIN(txs_high, blocks_high - loff);
-    memset(l, has_eob, sizeof(*l) * left_contexts);
-    memset(l + left_contexts, 0, sizeof(*l) * (txs_high - left_contexts));
-  } else {
-    memset(l, has_eob, sizeof(*l) * txs_high);
-  }
+    // left
+    if (has_eob && xd->mb_to_bottom_edge < 0) {
+        const int blocks_high   = max_block_high(xd, plane_bsize, plane);
+        const int left_contexts = AVMMIN(txs_high, blocks_high - loff);
+        memset(l, has_eob, sizeof(*l) * left_contexts);
+        memset(l + left_contexts, 0, sizeof(*l) * (txs_high - left_contexts));
+    } else {
+        memset(l, has_eob, sizeof(*l) * txs_high);
+    }
 }
 
-void av2_reset_entropy_context(MACROBLOCKD *xd, BLOCK_SIZE bsize,
-                               const int num_planes) {
-  // TODO(chiyotsai): This part is needed to avoid encoder/decoder mismatch.
-  // Investigate why this is the case. It seems like on the decoder side, the
-  // decoder is failing to clear the context after encoding a skip_txfm chroma
-  // block.
-  const int plane_start = (xd->tree_type == CHROMA_PART);
-  int plane_end = 0;
-  switch (xd->tree_type) {
-    case LUMA_PART: plane_end = 1; break;
-    case CHROMA_PART: plane_end = num_planes; break;
+void av2_reset_entropy_context(MACROBLOCKD* xd, BLOCK_SIZE bsize, const int num_planes) {
+    // TODO(chiyotsai): This part is needed to avoid encoder/decoder mismatch.
+    // Investigate why this is the case. It seems like on the decoder side, the
+    // decoder is failing to clear the context after encoding a skip_txfm chroma
+    // block.
+    const int plane_start = (xd->tree_type == CHROMA_PART);
+    int       plane_end   = 0;
+    switch (xd->tree_type) {
+    case LUMA_PART:
+        plane_end = 1;
+        break;
+    case CHROMA_PART:
+        plane_end = num_planes;
+        break;
     case SHARED_PART:
-      plane_end = 1 + (num_planes - 1) * xd->is_chroma_ref;
-      break;
-    default: assert(0);
-  }
-  for (int i = plane_start; i < plane_end; ++i) {
-    struct macroblockd_plane *const pd = &xd->plane[i];
-    const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
-        xd, xd->mi[0], i, pd->subsampling_x, pd->subsampling_y);
-    (void)bsize;
-    const int txs_wide = mi_size_wide[plane_bsize];
-    const int txs_high = mi_size_high[plane_bsize];
-    memset(pd->above_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_wide);
-    memset(pd->left_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_high);
-  }
+        plane_end = 1 + (num_planes - 1) * xd->is_chroma_ref;
+        break;
+    default:
+        assert(0);
+    }
+    for (int i = plane_start; i < plane_end; ++i) {
+        struct macroblockd_plane* const pd = &xd->plane[i];
+        const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, xd->mi[0], i, pd->subsampling_x, pd->subsampling_y);
+        (void)bsize;
+        const int txs_wide = mi_size_wide[plane_bsize];
+        const int txs_high = mi_size_high[plane_bsize];
+        memset(pd->above_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_wide);
+        memset(pd->left_entropy_context, 0, sizeof(ENTROPY_CONTEXT) * txs_high);
+    }
 }
 
 // Resets the LR decoding state before decoding each coded tile and
@@ -565,23 +566,23 @@ void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_p
 //  }
 //}
 
-void av2_alloc_txk_skip_array(CommonModeInfoParams *mi_params, AV2_COMMON *cm) {
-  // Allocate based on the MIN_TX_SIZE, which is a 4x4 block.
-  (void)cm;
-  for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
-    int w = mi_params->mi_cols << MI_SIZE_LOG2;
-    int h = mi_params->mi_rows << MI_SIZE_LOG2;
-    w = ((w + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
-    h = ((h + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
-    int stride = (w + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
-    int rows = (h + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
-    EB_CALLOC_ARRAY_NO_CHECK(mi_params->tx_skip[plane], rows * stride);
-    mi_params->tx_skip_buf_size[plane] = rows * stride;
-    mi_params->tx_skip_stride[plane] = stride;
-  }
-//#ifndef NDEBUG
-//  av2_reset_txk_skip_array(cm);
-//#endif  // NDEBUG
+void av2_alloc_txk_skip_array(CommonModeInfoParams* mi_params, AV2_COMMON* cm) {
+    // Allocate based on the MIN_TX_SIZE, which is a 4x4 block.
+    (void)cm;
+    for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
+        int w      = mi_params->mi_cols << MI_SIZE_LOG2;
+        int h      = mi_params->mi_rows << MI_SIZE_LOG2;
+        w          = ((w + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
+        h          = ((h + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
+        int stride = (w + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
+        int rows   = (h + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
+        EB_CALLOC_ARRAY_NO_CHECK(mi_params->tx_skip[plane], rows * stride);
+        mi_params->tx_skip_buf_size[plane] = rows * stride;
+        mi_params->tx_skip_stride[plane]   = stride;
+    }
+    //#ifndef NDEBUG
+    //  av2_reset_txk_skip_array(cm);
+    //#endif  // NDEBUG
 }
 
 //void av2_set_txk_skip_array_stride(CommonModeInfoParams *mi_params,
@@ -711,29 +712,21 @@ void av2_alloc_txk_skip_array(CommonModeInfoParams *mi_params, AV2_COMMON *cm) {
 //  }
 //}
 
-uint8_t av2_get_txk_skip(const AV2_COMMON *cm, int mi_row, int mi_col,
-                         TREE_TYPE tree_type,
-                         const CHROMA_REF_INFO *chroma_ref_info, int plane,
-                         int blk_row, int blk_col) {
-  blk_row *= 4;
-  blk_col *= 4;
-  mi_row = (tree_type == SHARED_PART && plane)
-               ? chroma_ref_info->mi_row_chroma_base
-               : mi_row;
-  mi_col = (tree_type == SHARED_PART && plane)
-               ? chroma_ref_info->mi_col_chroma_base
-               : mi_col;
-  int stride = cm->mi_params.tx_skip_stride[plane];
-  int x = (mi_col << MI_SIZE_LOG2) >>
-          ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
-  int y = (mi_row << MI_SIZE_LOG2) >>
-          ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
-  x = (x + blk_col) >> MIN_TX_SIZE_LOG2;
-  y = (y + blk_row) >> MIN_TX_SIZE_LOG2;
-  uint32_t idx = y * stride + x;
-  assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
-  assert(cm->mi_params.tx_skip[plane][idx] != ILLEGAL_TXK_SKIP_VALUE);
-  return cm->mi_params.tx_skip[plane][idx];
+uint8_t av2_get_txk_skip(const AV2_COMMON* cm, int mi_row, int mi_col, TREE_TYPE tree_type,
+                         const CHROMA_REF_INFO* chroma_ref_info, int plane, int blk_row, int blk_col) {
+    blk_row *= 4;
+    blk_col *= 4;
+    mi_row       = (tree_type == SHARED_PART && plane) ? chroma_ref_info->mi_row_chroma_base : mi_row;
+    mi_col       = (tree_type == SHARED_PART && plane) ? chroma_ref_info->mi_col_chroma_base : mi_col;
+    int stride   = cm->mi_params.tx_skip_stride[plane];
+    int x        = (mi_col << MI_SIZE_LOG2) >> ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
+    int y        = (mi_row << MI_SIZE_LOG2) >> ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
+    x            = (x + blk_col) >> MIN_TX_SIZE_LOG2;
+    y            = (y + blk_row) >> MIN_TX_SIZE_LOG2;
+    uint32_t idx = y * stride + x;
+    assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
+    assert(cm->mi_params.tx_skip[plane][idx] != ILLEGAL_TXK_SKIP_VALUE);
+    return cm->mi_params.tx_skip[plane][idx];
 }
 
 //void av2_alloc_class_id_array(CommonModeInfoParams *mi_params, AV2_COMMON *cm,

@@ -101,12 +101,9 @@ void av2_init_intra_predictors(void);
 void av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
                                     TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 
-static INLINE int use_inter_fsc(const AV2_COMMON *const cm,
-                                PLANE_TYPE plane_type, TX_TYPE tx_type,
-                                int is_inter) {
-  bool allow_fsc = cm->seq_params.enable_fsc && plane_type == PLANE_TYPE_Y &&
-                   is_inter && tx_type == IDTX;
-  return allow_fsc;
+static INLINE int use_inter_fsc(const AV2_COMMON* const cm, PLANE_TYPE plane_type, TX_TYPE tx_type, int is_inter) {
+    bool allow_fsc = cm->seq_params.enable_fsc && plane_type == PLANE_TYPE_Y && is_inter && tx_type == IDTX;
+    return allow_fsc;
 }
 
 #ifdef __cplusplus

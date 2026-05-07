@@ -113,22 +113,23 @@ extern "C" {
 
 /*!\cond */
 typedef struct {
-  // Scoring function for usefulness of references (the lower score, the more
-  // useful)
-  int score;
-  // Index in the reference buffer
-  int index;
-  // Temporal distance to the current frame
-  int distance;
-  // Display order hint
-  int disp_order;
-  // Quality of the reference frame
-  int base_qindex;
-  // Embedded layer id of the reference frame
-  int mlayer_id;
-  // log2 of resolution ratio
-  int res_ratio_log2;
+    // Scoring function for usefulness of references (the lower score, the more
+    // useful)
+    int score;
+    // Index in the reference buffer
+    int index;
+    // Temporal distance to the current frame
+    int distance;
+    // Display order hint
+    int disp_order;
+    // Quality of the reference frame
+    int base_qindex;
+    // Embedded layer id of the reference frame
+    int mlayer_id;
+    // log2 of resolution ratio
+    int res_ratio_log2;
 } RefScoreData;
+
 /*!\endcond */
 
 //void av2_get_past_future_cur_ref_lists(AV2_COMMON *cm, RefScoreData *scores);
@@ -167,38 +168,38 @@ typedef struct {
 //}
 
 // Get the past reference that is temporally closest to the current frame
-static INLINE int get_closest_past_ref_index(const AV2_COMMON *const cm) {
-  int index = NONE_FRAME;
-  int best_dist = INT_MAX;
-  for (int i = 0; i < cm->ref_frames_info.num_past_refs; i++) {
-    const int ref = cm->ref_frames_info.past_refs[i];
-    const int dist = cm->ref_frames_info.ref_frame_distance[ref];
-    if (dist < best_dist) {
-      index = ref;
-      best_dist = dist;
+static INLINE int get_closest_past_ref_index(const AV2_COMMON* const cm) {
+    int index     = NONE_FRAME;
+    int best_dist = INT_MAX;
+    for (int i = 0; i < cm->ref_frames_info.num_past_refs; i++) {
+        const int ref  = cm->ref_frames_info.past_refs[i];
+        const int dist = cm->ref_frames_info.ref_frame_distance[ref];
+        if (dist < best_dist) {
+            index     = ref;
+            best_dist = dist;
+        }
     }
-  }
-  return index;
+    return index;
 }
 
 // Get the temporally closest reference frame:
 // 1. Get current frame if it is available in the reference list.
 // 2. Otherwise get the closest past reference if there is any past reference.
 // 3. Otherwise use ref 0.
-static INLINE int get_closest_pastcur_ref_or_ref0(const AV2_COMMON *const cm) {
-  if (cm->ref_frames_info.num_cur_refs > 0)
-    return cm->ref_frames_info.cur_refs[0];
-  if (cm->ref_frames_info.num_past_refs > 0)
-    return get_closest_past_ref_index(cm);
-  return 0;
+static INLINE int get_closest_pastcur_ref_or_ref0(const AV2_COMMON* const cm) {
+    if (cm->ref_frames_info.num_cur_refs > 0) {
+        return cm->ref_frames_info.cur_refs[0];
+    }
+    if (cm->ref_frames_info.num_past_refs > 0) {
+        return get_closest_past_ref_index(cm);
+    }
+    return 0;
 }
 
-static INLINE int get_best_past_ref_index(const AV2_COMMON *const cm) {
-  const int index = cm->ref_frames_info.num_past_refs > 0
-                        ? cm->ref_frames_info.past_refs[0]
-                        : NONE_FRAME;
-  assert(index < INTER_REFS_PER_FRAME);
-  return index;
+static INLINE int get_best_past_ref_index(const AV2_COMMON* const cm) {
+    const int index = cm->ref_frames_info.num_past_refs > 0 ? cm->ref_frames_info.past_refs[0] : NONE_FRAME;
+    assert(index < INTER_REFS_PER_FRAME);
+    return index;
 }
 
 // Gets directional i.e. past/future ref rank from overall rank
@@ -312,92 +313,80 @@ static INLINE int get_best_past_ref_index(const AV2_COMMON *const cm) {
 //  }
 //}
 
-static INLINE int get_segment_id(const CommonModeInfoParams *const mi_params,
-                                 const uint8_t *segment_ids, BLOCK_SIZE bsize,
-                                 int mi_row, int mi_col) {
-  const int mi_offset = mi_row * mi_params->mi_cols + mi_col;
-  const int bw = mi_size_wide[bsize];
-  const int bh = mi_size_high[bsize];
-  const int xmis = AVMMIN(mi_params->mi_cols - mi_col, bw);
-  const int ymis = AVMMIN(mi_params->mi_rows - mi_row, bh);
-  int segment_id = MAX_SEGMENTS;
+static INLINE int get_segment_id(const CommonModeInfoParams* const mi_params, const uint8_t* segment_ids,
+                                 BLOCK_SIZE bsize, int mi_row, int mi_col) {
+    const int mi_offset  = mi_row * mi_params->mi_cols + mi_col;
+    const int bw         = mi_size_wide[bsize];
+    const int bh         = mi_size_high[bsize];
+    const int xmis       = AVMMIN(mi_params->mi_cols - mi_col, bw);
+    const int ymis       = AVMMIN(mi_params->mi_rows - mi_row, bh);
+    int       segment_id = MAX_SEGMENTS;
 
-  for (int y = 0; y < ymis; ++y) {
-    for (int x = 0; x < xmis; ++x) {
-      segment_id = AVMMIN(segment_id,
-                          segment_ids[mi_offset + y * mi_params->mi_cols + x]);
+    for (int y = 0; y < ymis; ++y) {
+        for (int x = 0; x < xmis; ++x) {
+            segment_id = AVMMIN(segment_id, segment_ids[mi_offset + y * mi_params->mi_cols + x]);
+        }
     }
-  }
 
-  assert(segment_id >= 0 && segment_id < MAX_SEGMENTS);
-  return segment_id;
+    assert(segment_id >= 0 && segment_id < MAX_SEGMENTS);
+    return segment_id;
 }
 
-static INLINE int av2_get_spatial_seg_pred(const AV2_COMMON *const cm,
-                                           const MACROBLOCKD *const xd,
-                                           int *cdf_index, int rd) {
-  int prev_ul = -1;  // top left segment_id
-  int prev_l = -1;   // left segment_id
-  int prev_u = -1;   // top segment_id
-  const int mi_row = xd->mi_row;
-  const int mi_col = xd->mi_col;
-  const CommonModeInfoParams *const mi_params = &cm->mi_params;
-  const uint8_t *seg_map = cm->cur_frame->seg_map;
+static INLINE int av2_get_spatial_seg_pred(const AV2_COMMON* const cm, const MACROBLOCKD* const xd, int* cdf_index,
+                                           int rd) {
+    int                               prev_ul   = -1; // top left segment_id
+    int                               prev_l    = -1; // left segment_id
+    int                               prev_u    = -1; // top segment_id
+    const int                         mi_row    = xd->mi_row;
+    const int                         mi_col    = xd->mi_col;
+    const CommonModeInfoParams* const mi_params = &cm->mi_params;
+    const uint8_t*                    seg_map   = cm->cur_frame->seg_map;
 
-  if ((xd->up_available) && (xd->left_available)) {
-    prev_ul = rd ? mi_params
-                       ->mi_grid_base[(mi_row - 1) * mi_params->mi_stride +
-                                      (mi_col - 1)]
-                       ->segment_id
-                 : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1,
-                                  mi_col - 1);
-  }
-  if (xd->up_available) {
-    prev_u = rd ? mi_params
-                      ->mi_grid_base[(mi_row - 1) * mi_params->mi_stride +
-                                     (mi_col - 0)]
-                      ->segment_id
-                : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1,
-                                 mi_col - 0);
-  }
-  if (xd->left_available) {
-    prev_l = rd ? mi_params
-                      ->mi_grid_base[(mi_row - 0) * mi_params->mi_stride +
-                                     (mi_col - 1)]
-                      ->segment_id
-                : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 0,
-                                 mi_col - 1);
-  }
-  // This property follows from the fact that get_segment_id() returns a
-  // nonnegative value. This allows us to test for all edge cases with a simple
-  // prev_ul < 0 check.
-  assert(IMPLIES(prev_ul >= 0, prev_u >= 0 && prev_l >= 0));
+    if ((xd->up_available) && (xd->left_available)) {
+        prev_ul = rd ? mi_params->mi_grid_base[(mi_row - 1) * mi_params->mi_stride + (mi_col - 1)]->segment_id
+                     : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1, mi_col - 1);
+    }
+    if (xd->up_available) {
+        prev_u = rd ? mi_params->mi_grid_base[(mi_row - 1) * mi_params->mi_stride + (mi_col - 0)]->segment_id
+                    : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1, mi_col - 0);
+    }
+    if (xd->left_available) {
+        prev_l = rd ? mi_params->mi_grid_base[(mi_row - 0) * mi_params->mi_stride + (mi_col - 1)]->segment_id
+                    : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 0, mi_col - 1);
+    }
+    // This property follows from the fact that get_segment_id() returns a
+    // nonnegative value. This allows us to test for all edge cases with a simple
+    // prev_ul < 0 check.
+    assert(IMPLIES(prev_ul >= 0, prev_u >= 0 && prev_l >= 0));
 
-  // Pick CDF index based on number of matching/out-of-bounds segment IDs.
-  if (prev_ul < 0) /* Edge cases */
-    *cdf_index = 0;
-  else if ((prev_ul == prev_u) && (prev_ul == prev_l))
-    *cdf_index = 2;
-  else if ((prev_ul == prev_u) || (prev_ul == prev_l) || (prev_u == prev_l))
-    *cdf_index = 1;
-  else
-    *cdf_index = 0;
+    // Pick CDF index based on number of matching/out-of-bounds segment IDs.
+    if (prev_ul < 0) { /* Edge cases */
+        *cdf_index = 0;
+    } else if ((prev_ul == prev_u) && (prev_ul == prev_l)) {
+        *cdf_index = 2;
+    } else if ((prev_ul == prev_u) || (prev_ul == prev_l) || (prev_u == prev_l)) {
+        *cdf_index = 1;
+    } else {
+        *cdf_index = 0;
+    }
 
-  // If 2 or more are identical returns that as predictor, otherwise prev_l.
-  if (prev_u == -1)  // edge case
-    return prev_l == -1 ? 0 : prev_l;
-  if (prev_l == -1)  // edge case
-    return prev_u;
-  return (prev_ul == prev_u) ? prev_u : prev_l;
+    // If 2 or more are identical returns that as predictor, otherwise prev_l.
+    if (prev_u == -1) { // edge case
+        return prev_l == -1 ? 0 : prev_l;
+    }
+    if (prev_l == -1) { // edge case
+        return prev_u;
+    }
+    return (prev_ul == prev_u) ? prev_u : prev_l;
 }
 
-static INLINE int av2_get_pred_context_seg_id(const MACROBLOCKD *xd) {
-  const MB_MODE_INFO *const above_mi = xd->above_mbmi;
-  const MB_MODE_INFO *const left_mi = xd->left_mbmi;
-  const int above_sip = (above_mi != NULL) ? above_mi->seg_id_predicted : 0;
-  const int left_sip = (left_mi != NULL) ? left_mi->seg_id_predicted : 0;
+static INLINE int av2_get_pred_context_seg_id(const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const above_mi  = xd->above_mbmi;
+    const MB_MODE_INFO* const left_mi   = xd->left_mbmi;
+    const int                 above_sip = (above_mi != NULL) ? above_mi->seg_id_predicted : 0;
+    const int                 left_sip  = (left_mi != NULL) ? left_mi->seg_id_predicted : 0;
 
-  return above_sip + left_sip;
+    return above_sip + left_sip;
 }
 
 //static INLINE int derive_comp_one_ref_context(const AV2_COMMON *cm,
@@ -441,85 +430,86 @@ static INLINE int av2_get_pred_context_seg_id(const MACROBLOCKD *xd) {
 //  return ctxmap[3 * ctx0 + ctx1] + offset * 6;
 //}
 
-static INLINE avm_cdf_prob *av2_get_pred_cdf_seg_id(
-    struct segmentation_probs *segp, const MACROBLOCKD *xd) {
-  return segp->pred_cdf[av2_get_pred_context_seg_id(xd)];
+static INLINE avm_cdf_prob* av2_get_pred_cdf_seg_id(struct segmentation_probs* segp, const MACROBLOCKD* xd) {
+    return segp->pred_cdf[av2_get_pred_context_seg_id(xd)];
 }
 
-static INLINE int av2_get_skip_mode_context(const MACROBLOCKD *xd) {
-  int ctx = 0;
-  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-    const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
-    if (neighbor != NULL) {
-      ctx += neighbor->skip_mode;
+static INLINE int av2_get_skip_mode_context(const MACROBLOCKD* xd) {
+    int ctx = 0;
+    for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+        const MB_MODE_INFO* const neighbor = xd->neighbors_line_buffer[i];
+        if (neighbor != NULL) {
+            ctx += neighbor->skip_mode;
+        }
     }
-  }
 
-  return ctx;
+    return ctx;
 }
 
-static INLINE int av2_get_skip_txfm_context(const MACROBLOCKD *xd) {
-  int ctx = 0;
-  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-    const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
-    if (neighbor != NULL) {
-      ctx += neighbor->skip_txfm[xd->tree_type == CHROMA_PART];
+static INLINE int av2_get_skip_txfm_context(const MACROBLOCKD* xd) {
+    int ctx = 0;
+    for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+        const MB_MODE_INFO* const neighbor = xd->neighbors_line_buffer[i];
+        if (neighbor != NULL) {
+            ctx += neighbor->skip_txfm[xd->tree_type == CHROMA_PART];
+        }
     }
-  }
 
-  if (xd->mi[0]->skip_mode) ctx += (SKIP_CONTEXTS >> 1);
-  return ctx;
-}
-
-static INLINE int get_intrabc_ctx(const MACROBLOCKD *xd) {
-  int ctx = 0;
-  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-    const MB_MODE_INFO *const neighbor = xd->neighbors[i];
-    if (neighbor != NULL) {
-      ctx += is_intrabc_block(neighbor, xd->tree_type);
+    if (xd->mi[0]->skip_mode) {
+        ctx += (SKIP_CONTEXTS >> 1);
     }
-  }
-
-  return ctx;
+    return ctx;
 }
 
-static INLINE int get_morph_pred_ctx(const MACROBLOCKD *xd) {
-  int ctx = 0;
-  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-    const MB_MODE_INFO *const neighbor = xd->neighbors[i];
-    if (neighbor != NULL) {
-      ctx +=
-          (is_intrabc_block(neighbor, xd->tree_type) && neighbor->morph_pred);
+static INLINE int get_intrabc_ctx(const MACROBLOCKD* xd) {
+    int ctx = 0;
+    for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+        const MB_MODE_INFO* const neighbor = xd->neighbors[i];
+        if (neighbor != NULL) {
+            ctx += is_intrabc_block(neighbor, xd->tree_type);
+        }
     }
-  }
-  return ctx;
+
+    return ctx;
 }
 
-static INLINE int is_cctx_enabled(const AV2_COMMON *cm, const MACROBLOCKD *xd) {
-  const MB_MODE_INFO *const mbmi = xd->mi[0];
-  return cm->seq_params.enable_cctx && !xd->lossless[mbmi->segment_id];
+static INLINE int get_morph_pred_ctx(const MACROBLOCKD* xd) {
+    int ctx = 0;
+    for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+        const MB_MODE_INFO* const neighbor = xd->neighbors[i];
+        if (neighbor != NULL) {
+            ctx += (is_intrabc_block(neighbor, xd->tree_type) && neighbor->morph_pred);
+        }
+    }
+    return ctx;
+}
+
+static INLINE int is_cctx_enabled(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    return cm->seq_params.enable_cctx && !xd->lossless[mbmi->segment_id];
 }
 
 // Determine whether to allow cctx or not for a given block
-static INLINE int is_cctx_allowed(const AV2_COMMON *cm, const MACROBLOCKD *xd) {
-  if (!is_cctx_enabled(cm, xd)) return 0;
+static INLINE int is_cctx_allowed(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
+    if (!is_cctx_enabled(cm, xd)) {
+        return 0;
+    }
 
-  if (xd->tree_type == LUMA_PART) {
-    return 0;
-  }
+    if (xd->tree_type == LUMA_PART) {
+        return 0;
+    }
 
-  // Disable cctx for 32x32 or larger blocks in 422/444 formats, in which case
-  // the speed and quality tradeoff is worse.
-  const struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_U];
-  const int ss_x = pd->subsampling_x;
-  const int ss_y = pd->subsampling_y;
-  const BLOCK_SIZE chroma_plane_bsize =
-      get_mb_plane_block_size(xd, xd->mi[0], AVM_PLANE_U, ss_x, ss_y);
-  assert(chroma_plane_bsize <= BLOCK_SIZES_ALL);
-  if (ss_x == 0 || ss_y == 0)
-    return block_size_wide[chroma_plane_bsize] < 32 ||
-           block_size_high[chroma_plane_bsize] < 32;
-  return 1;
+    // Disable cctx for 32x32 or larger blocks in 422/444 formats, in which case
+    // the speed and quality tradeoff is worse.
+    const struct macroblockd_plane* const pd   = &xd->plane[AVM_PLANE_U];
+    const int                             ss_x = pd->subsampling_x;
+    const int                             ss_y = pd->subsampling_y;
+    const BLOCK_SIZE chroma_plane_bsize        = get_mb_plane_block_size(xd, xd->mi[0], AVM_PLANE_U, ss_x, ss_y);
+    assert(chroma_plane_bsize <= BLOCK_SIZES_ALL);
+    if (ss_x == 0 || ss_y == 0) {
+        return block_size_wide[chroma_plane_bsize] < 32 || block_size_high[chroma_plane_bsize] < 32;
+    }
+    return 1;
 }
 
 //int av2_get_pred_context_switchable_interp(const MACROBLOCKD *xd, int dir);
@@ -564,11 +554,9 @@ static INLINE int is_cctx_allowed(const AV2_COMMON *cm, const MACROBLOCKD *xd) {
 // This function checks whether the previously coded reference frame is on the
 // same side as the frame to be coded. The returned value is used as the cdf
 // context.
-static INLINE int av2_get_compound_ref_bit_type(
-    const RefFramesInfo *const ref_frames_info, int i, int j) {
-  const int bit_type = (ref_frames_info->ref_frame_distance[i] >= 0) ^
-                       (ref_frames_info->ref_frame_distance[j] >= 0);
-  return bit_type;
+static INLINE int av2_get_compound_ref_bit_type(const RefFramesInfo* const ref_frames_info, int i, int j) {
+    const int bit_type = (ref_frames_info->ref_frame_distance[i] >= 0) ^ (ref_frames_info->ref_frame_distance[j] >= 0);
+    return bit_type;
 }
 
 // Obtain cdf of reference frame for compound prediction
@@ -586,7 +574,7 @@ static INLINE int av2_get_compound_ref_bit_type(
 //}
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_PRED_COMMON_H_
+#endif // AVM_AV2_COMMON_PRED_COMMON_H_

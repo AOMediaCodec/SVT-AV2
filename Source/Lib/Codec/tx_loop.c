@@ -24,6 +24,7 @@
 #include "avm_compat/av2/encoder/av2_quantize.h"
 
 typedef uint8_t RUN_TYPE;
+
 enum {
     OUTPUT_ENABLED = 0,
     DRY_RUN_NORMAL,
@@ -31,6 +32,7 @@ enum {
 };
 
 typedef uint8_t TRELLIS_OPT_TYPE;
+
 enum {
     NO_TRELLIS_OPT,
     FULL_TRELLIS_OPT,
@@ -38,14 +40,13 @@ enum {
     NO_ESTIMATE_YRD_TRELLIS_OPT,
 };
 
-
 static const EbPredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
-                                                                  svt_aom_inter_pu_prediction_av1};
+                                                                 svt_aom_inter_pu_prediction_av1};
 
+void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
+                                  TRELLIS_OPT_TYPE enable_optimize_b);
 
-void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, int plane,
-                                  RUN_TYPE dry_run, TRELLIS_OPT_TYPE enable_optimize_b);
-
+#if 0 // for debugging
 static void dump_16bit_block_to_file(const char* prefix,
                                      uint32_t    dump_idx,
                                      const uint16_t* y,
@@ -90,7 +91,8 @@ static void dump_16bit_block_to_file(const char* prefix,
     free(v8);
     fclose(f);
 }
-
+#endif
+#if 0 // for debugging
 static void dump_8bit_block_to_file(const char* prefix,
                                     uint32_t    dump_idx,
                                     const uint8_t* y,
@@ -123,14 +125,14 @@ static void dump_8bit_block_to_file(const char* prefix,
 
     fclose(f);
 }
+#endif
 
 static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
-                                          ModeDecisionCandidateBuffer* cand_bf) {
-
-    uint8_t*  dst_y       = cand_bf->recon->y_buffer;
-    uint16_t* src_y       = xd->plane[0].dst.buf;
-    const int y_w         = ctx->blk_geom->bwidth;
-    const int y_h         = ctx->blk_geom->bheight;
+                                         ModeDecisionCandidateBuffer* cand_bf) {
+    uint8_t*  dst_y        = cand_bf->recon->y_buffer;
+    uint16_t* src_y        = xd->plane[0].dst.buf;
+    const int y_w          = ctx->blk_geom->bwidth;
+    const int y_h          = ctx->blk_geom->bheight;
     const int y_src_stride = xd->plane[0].dst.stride;
     const int y_dst_stride = cand_bf->recon->y_stride;
     svt_convert_16bit_to_8bit(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
@@ -150,6 +152,7 @@ static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* c
     svt_convert_16bit_to_8bit(src_v, v_src_stride, dst_v, v_dst_stride, uv_w, uv_h);
 }
 
+#if 0 // for debugging
 static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecisionCandidateBuffer* cand_bf) {
     static uint32_t dump_idx = 0;
 
@@ -187,9 +190,9 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
 
     fclose(f);
 }
+#endif
 
-static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx,
-                                 ModeDecisionCandidateBuffer* cand_bf) {
+static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
     x->plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
     x->plane[0].dqcoeff         = (tran_low_t*)cand_bf->rec_coeff->y_buffer;
@@ -212,22 +215,20 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx,
     x->plane[2].txb_entropy_ctx = cand_bf->txb_ctx.v;
 }
 
-static void av2_encode_intra_planes(PictureControlSet* pcs,
-     ModeDecisionContext* ctx, 
-     ModeDecisionCandidateBuffer* cand_bf) {
-  
-    MACROBLOCK*x  = ctx->blk_ptr->av2x;   
-    MACROBLOCKD *xd = &x->e_mbd;
-    MB_MODE_INFO *mbmi = xd->mi[0];
+static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                    ModeDecisionCandidateBuffer* cand_bf) {
+    MACROBLOCK*   x    = ctx->blk_ptr->av2x;
+    MACROBLOCKD*  xd   = &x->e_mbd;
+    MB_MODE_INFO* mbmi = xd->mi[0];
     mbmi->ref_frame[0] = INTRA_FRAME;
     mbmi->ref_frame[1] = NONE_FRAME;
     memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
-    memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx)); 
-    const int start_plane = 0;
-    const int end_plane   = MAX_MB_PLANE;
-    const BLOCK_SIZE bsize = (BLOCK_SIZE)ctx->blk_geom->bsize;
+    memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx));
+    const int        start_plane = 0;
+    const int        end_plane   = MAX_MB_PLANE;
+    const BLOCK_SIZE bsize       = (BLOCK_SIZE)ctx->blk_geom->bsize;
 
-#if 0    
+#if 0
     static uint32_t debug_dump_idx = 0;
     const uint32_t  cur_dump_idx   = debug_dump_idx++;
 
@@ -261,13 +262,12 @@ static void av2_encode_intra_planes(PictureControlSet* pcs,
         av2_encode_intra_block_plane(pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
     }
     copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
-    
-    cand_bf->eob = cand_bf->eob2; 
-    cand_bf->y_has_coeff   = cand_bf->eob2.y[0] ? 1 : 0;
-    cand_bf->u_has_coeff   = cand_bf->eob2.u[0] ? 1 : 0;
-    cand_bf->v_has_coeff   = cand_bf->eob2.v[0] ? 1 : 0;
+
+    cand_bf->eob             = cand_bf->eob2;
+    cand_bf->y_has_coeff     = cand_bf->eob2.y[0] ? 1 : 0;
+    cand_bf->u_has_coeff     = cand_bf->eob2.u[0] ? 1 : 0;
+    cand_bf->v_has_coeff     = cand_bf->eob2.v[0] ? 1 : 0;
     cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
-      
 
 #if 0
     dump_8bit_block_to_file("av2_pred_block",
@@ -282,7 +282,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs,
                                 ctx->blk_geom->bheight,
                                 ctx->blk_geom->bwidth_uv,
                                 ctx->blk_geom->bheight_uv);
-  
+
     dump_16bit_block_to_file("av2_xd_dst_block",
                              cur_dump_idx,
                              (const uint16_t*)x->e_mbd.plane[0].dst.buf,
@@ -294,15 +294,13 @@ static void av2_encode_intra_planes(PictureControlSet* pcs,
                              ctx->blk_geom->bwidth,
                              ctx->blk_geom->bheight,
                              ctx->blk_geom->bwidth_uv,
-                             ctx->blk_geom->bheight_uv);   
+                             ctx->blk_geom->bheight_uv);
     dump_cand_recon_to_file(ctx, cand_bf);
 #endif
 }
 
 void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                         EbPictureBufferDesc* input_pic, BlockLocation* loc) {
-
-
     ModeDecisionCandidate* cand                     = cand_bf->cand;
     const uint32_t         input_origin_index       = loc->input_origin_index;
     const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
@@ -341,18 +339,18 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
     }
     // Initialize luma CBF
-    cand_bf->y_has_coeff   = 0;
-    cand_bf->u_has_coeff   = 0;
-    cand_bf->v_has_coeff   = 0;
+    cand_bf->y_has_coeff = 0;
+    cand_bf->u_has_coeff = 0;
+    cand_bf->v_has_coeff = 0;
 
     if (!is_inter) {
         av2_encode_intra_planes(pcs, ctx, cand_bf);
-       
+
         return;
     }
 
-    uint8_t start_tx_depth = 0;
-    uint8_t end_tx_depth   = 0;
+    //uint8_t start_tx_depth = 0;
+    //uint8_t end_tx_depth   = 0;
     //get_start_end_tx_depth(pcs, ctx, cand_bf, &start_tx_depth, &end_tx_depth);
     if (ctx->subres_ctrls.odd_to_even_deviation_th && ctx->pd_pass == PD_PASS_0 && ctx->md_stage == MD_STAGE_3 &&
         ctx->is_subres_safe == (uint8_t)~0 /* only if invalid*/ && ctx->blk_geom->bheight == 64 &&
@@ -378,27 +376,27 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                 ctx->blk_geom->bheight >> ctx->mds_subres_step);
     }
     // Check if should perform TX type search
-    if (ctx->blk_geom->sq_size <= 64 && start_tx_depth == 0 && end_tx_depth == 0 ){//&& // TXS off
-        //!pcs->ppcs->sc_class1 && // Can't be SC b/c SC tries DCT_DCT and IDTX when only_dct_dct is 1
-        // search_dct_dct_only(pcs,
-        //                     ctx,
-        //                     cand_bf,
-        //                     0 /*tx_depth*/,
-        //                     is_inter)) { // TXT off
+    //if (ctx->blk_geom->sq_size <= 64 && start_tx_depth == 0 && end_tx_depth == 0 ){//&& // TXS off
+    //!pcs->ppcs->sc_class1 && // Can't be SC b/c SC tries DCT_DCT and IDTX when only_dct_dct is 1
+    // search_dct_dct_only(pcs,
+    //                     ctx,
+    //                     cand_bf,
+    //                     0 /*tx_depth*/,
+    //                     is_inter)) { // TXT off
 
-        uint8_t tx_search_skip_flag = 0;
-        if (ctx->perform_mds1 && ctx->md_stage == MD_STAGE_3 && ctx->tx_shortcut_ctrls.bypass_tx_th &&
-            !cand_bf->block_has_coeff &&
-            ((cand_bf->luma_fast_dist * ctx->tx_shortcut_ctrls.bypass_tx_th) <
-             (uint32_t)(ctx->blk_geom->bheight * ctx->blk_geom->bwidth * ctx->qp_index))) {
-            tx_search_skip_flag = 1;
-        }
-        //perform_dct_dct_tx(
-        //    pcs, ctx, cand_bf, tx_search_skip_flag, ctx->blk_ptr->qindex, &y_coeff_bits, y_full_distortion);
-    } else {
-        //perform_tx_partitioning(
-        //    cand_bf, ctx, pcs, start_tx_depth, end_tx_depth, ctx->blk_ptr->qindex, &y_coeff_bits, y_full_distortion);
-    }
+    //uint8_t tx_search_skip_flag = 0;
+    //if (ctx->perform_mds1 && ctx->md_stage == MD_STAGE_3 && ctx->tx_shortcut_ctrls.bypass_tx_th &&
+    //    !cand_bf->block_has_coeff &&
+    //    ((cand_bf->luma_fast_dist * ctx->tx_shortcut_ctrls.bypass_tx_th) <
+    //     (uint32_t)(ctx->blk_geom->bheight * ctx->blk_geom->bwidth * ctx->qp_index))) {
+    //    tx_search_skip_flag = 1;
+    //}
+    //perform_dct_dct_tx(
+    //    pcs, ctx, cand_bf, tx_search_skip_flag, ctx->blk_ptr->qindex, &y_coeff_bits, y_full_distortion);
+    //} else {
+    //perform_tx_partitioning(
+    //    cand_bf, ctx, pcs, start_tx_depth, end_tx_depth, ctx->blk_ptr->qindex, &y_coeff_bits, y_full_distortion);
+    //}
     // Update coeff info based on luma TX so that chroma can take advantage of most accurate info
     cand_bf->block_has_coeff = (cand_bf->y_has_coeff) ? 1 : 0;
 
@@ -477,19 +475,19 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             if (ctx->ind_uv_avail) {
                 // If palette is used for the chroma mode (currently not supported) the intra_chroma_mode must be UV_DC_PRED
                 assert(cand->palette_info == NULL || cand->palette_size[1] == 0);
-            // check_best_indepedant_cfl(pcs,
-            //                           input_pic,
-            //                           ctx,
-            //                           input_cb_origin_in_index,
-            //                                       0,
-            //                           cand_bf,
-            //                                       (uint8_t)cb_qindex,
-            //                           cb_full_distortion,
-            //                           cr_full_distortion,
-            //                                       &cb_coeff_bits,
-            //                                       &cr_coeff_bits);
+                // check_best_indepedant_cfl(pcs,
+                //                           input_pic,
+                //                           ctx,
+                //                           input_cb_origin_in_index,
+                //                                       0,
+                //                           cand_bf,
+                //                                       (uint8_t)cb_qindex,
+                //                           cb_full_distortion,
+                //                           cr_full_distortion,
+                //                                       &cb_coeff_bits,
+                //                                       &cr_coeff_bits);
             } else {
-                        cand_bf->fast_chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
+                cand_bf->fast_chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
             }
         }
     }

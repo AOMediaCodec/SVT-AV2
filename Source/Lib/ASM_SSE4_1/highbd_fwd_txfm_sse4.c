@@ -14859,7 +14859,7 @@ static inline void transpose_32bit_4x4(const __m128i* const in, __m128i* const o
     out[3] = _mm_unpackhi_epi64(a2, a3);
 }
 
-void svt_av2_fwht4x4_sse4_1(int16_t* input, int32_t* output, uint32_t stride) {
+void svt_av2_fwht4x4_sse4_1(const int16_t* input, int32_t* output, uint32_t stride) {
     __m128i in[4];
     in[0] = _mm_loadl_epi64((const __m128i*)(input + 0 * stride));
     in[1] = _mm_loadl_epi64((const __m128i*)(input + 1 * stride));

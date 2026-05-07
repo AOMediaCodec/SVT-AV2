@@ -19,14 +19,12 @@
 extern "C" {
 #endif
 
-void av2_fwd_txfm(const int16_t *src_diff, tran_low_t *coeff, int diff_stride,
-                  TxfmParam *txfm_param);
+void av2_fwd_txfm(const int16_t* src_diff, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 
-void av2_fwd_stxfm(tran_low_t *coeff, TxfmParam *txfm_param,
-                   int64_t *sec_tx_sse);
+void av2_fwd_stxfm(tran_low_t* coeff, TxfmParam* txfm_param, int64_t* sec_tx_sse);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_HYBRID_FWD_TXFM_H_
+#endif // AVM_AV2_ENCODER_HYBRID_FWD_TXFM_H_

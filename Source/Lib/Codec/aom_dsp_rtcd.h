@@ -197,9 +197,9 @@ void svt_aom_transform_two_d_8x8_N4_c(int16_t *input, int32_t *output, uint32_t 
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_8x8_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 void svt_aom_transform_two_d_4x4_N4_c(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
 RTCD_EXTERN void(*svt_av2_fwd_txfm2d_4x4_N4)(int16_t *input, int32_t *output, uint32_t input_stride, TxType transform_type, uint8_t  bit_depth);
-void svt_av2_fwht4x4_c(int16_t* input, int32_t* output, uint32_t stride);
-void svt_av2_fwht4x4_sse4_1(int16_t* input, int32_t* output, uint32_t stride);
-RTCD_EXTERN void (*svt_av2_fwht4x4)(int16_t* input, int32_t* output, uint32_t stride);
+void svt_av2_fwht4x4_c(const int16_t* input, int32_t* output, uint32_t stride);
+void svt_av2_fwht4x4_sse4_1(const int16_t* input, int32_t* output, uint32_t stride);
+RTCD_EXTERN void (*svt_av2_fwht4x4)(const int16_t* input, int32_t* output, uint32_t stride);
 int svt_aom_satd_c(const TranLow *coeff, int length);
 RTCD_EXTERN int(*svt_aom_satd)(const TranLow *coeff, int length);
 int64_t svt_av2_block_error_c(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz);

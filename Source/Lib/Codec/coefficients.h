@@ -117,8 +117,8 @@ static AOM_FORCE_INLINE int SV1_get_nz_mag(const uint8_t* const levels, const in
 }
 
 static AOM_FORCE_INLINE int SV1_get_nz_map_ctx_from_stats(const int stats,
-                                                      const int coeff_idx, // raster order
-                                                      const int bwl, const TxSize tx_size, const TxClass tx_class) {
+                                                          const int coeff_idx, // raster order
+                                                          const int bwl, const TxSize tx_size, const TxClass tx_class) {
     // tx_class == 0(TX_CLASS_2D)
     if ((tx_class | coeff_idx) == 0) {
         return 0;
@@ -156,7 +156,7 @@ static AOM_FORCE_INLINE int SV1_get_nz_map_ctx_from_stats(const int stats,
 }
 
 static AOM_FORCE_INLINE int SV1_get_lower_levels_ctx(const uint8_t* levels, int coeff_idx, int bwl, TxSize tx_size,
-                                                 TxClass tx_class) {
+                                                     TxClass tx_class) {
     const int stats = SV1_get_nz_mag(levels + SV1_get_padded_idx(coeff_idx, bwl), bwl, tx_class);
     return SV1_get_nz_map_ctx_from_stats(stats, coeff_idx, bwl, tx_size, tx_class);
 }

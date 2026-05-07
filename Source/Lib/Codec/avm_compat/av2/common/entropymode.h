@@ -335,6 +335,7 @@ typedef struct frame_contexts {
     avm_cdf_prob cctx_type_cdf[CDF_SIZE(CCTX_TYPES)];
     int          initialized;
 } FRAME_CONTEXT;
+
 /* clang-format off */
 static const int av2_ext_tx_ind[EXT_TX_SET_TYPES][TX_TYPES] = {
   { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },

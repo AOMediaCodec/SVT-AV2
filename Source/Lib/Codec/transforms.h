@@ -74,7 +74,7 @@ static INLINE int SV1_is_rect_tx_allowed_bsize(BlockSize bsize) {
 }
 
 static INLINE int SV1_is_rect_tx_allowed(/*const MacroBlockD *xd,*/
-                                     const MbModeInfo* mbmi) {
+                                         const MbModeInfo* mbmi) {
     return SV1_is_rect_tx_allowed_bsize(mbmi->bsize) /*&&
             !xd->lossless[mbmi->segment_id]*/
         ;

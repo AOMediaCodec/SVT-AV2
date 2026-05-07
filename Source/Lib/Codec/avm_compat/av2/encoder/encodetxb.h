@@ -194,9 +194,8 @@ extern "C" {
  * the currernt transform block
  * \param[in]    tx_size        The given transform size
  */
-void av2_write_coeffs_txb(const AV2_COMMON *const cm, MACROBLOCK *const x,
-                          avm_writer *w, int blk_row, int blk_col, int plane,
-                          int block, TX_SIZE tx_size);
+void av2_write_coeffs_txb(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w, int blk_row, int blk_col,
+                          int plane, int block, TX_SIZE tx_size);
 
 /*!\brief Write the transform unit skip flag and the transform type for Luma
  *
@@ -226,9 +225,8 @@ void av2_write_coeffs_txb(const AV2_COMMON *const cm, MACROBLOCK *const x,
  * the currernt transform block
  * \param[in]    tx_size   The given transform size
  */
-int av2_write_sig_txtype(const AV2_COMMON *const cm, MACROBLOCK *const x,
-                         avm_writer *w, int blk_row, int blk_col, int plane,
-                         int block, TX_SIZE tx_size);
+int av2_write_sig_txtype(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w, int blk_row, int blk_col,
+                         int plane, int block, TX_SIZE tx_size);
 
 /*!\brief Estimate the entropy cost of 2D IDTX transform coefficients
  * using Laplacian distribution for forward skip residual coding. Unlike
@@ -334,8 +332,7 @@ int av2_write_sig_txtype(const AV2_COMMON *const cm, MACROBLOCK *const x,
  * \param[in]    eob            The scan index of last non-zero coefficient plus
  * one
  */
-uint8_t av2_get_txb_entropy_context(const tran_low_t *qcoeff,
-                                    const SCAN_ORDER *scan_order, int eob);
+uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* scan_order, int eob);
 
 /*!\brief Update the probability model (cdf) and the entropy context related to
  * coefficient coding for all transform blocks in the intra macroblock.
@@ -612,4 +609,4 @@ uint8_t av2_get_txb_entropy_context(const tran_low_t *qcoeff,
 }
 #endif
 
-#endif  // AVM_AV2_ENCODER_ENCODETXB_H_
+#endif // AVM_AV2_ENCODER_ENCODETXB_H_

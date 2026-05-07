@@ -18,4 +18,4 @@
 // lifetime, for example EncodeContext, PictureControlSet, and per-thread
 // scratch contexts.
 
-#endif  // AVM_AV2_ENCODER_AV2_COMP_H_
+#endif // AVM_AV2_ENCODER_AV2_COMP_H_

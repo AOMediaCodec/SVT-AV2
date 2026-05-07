@@ -213,14 +213,6 @@ typedef struct SeqHeader {
      *     present*/
     uint8_t enable_warped_motion;
 
-#if !SHUT_DUAL_FILTER
-    /*!< 1: Indicates that the inter prediction filter type may be specified
-     *      independently in the horizontal and vertical directions.
-     *   0: Indicates only one filter type may be specified, which is then used
-     *      in both directions.*/
-    uint8_t enable_dual_filter;
-#endif
-
     /*!< Order Hint Information structure */
     OrderHintInfo order_hint_info;
 

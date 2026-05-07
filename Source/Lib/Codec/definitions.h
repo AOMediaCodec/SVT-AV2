@@ -788,7 +788,7 @@ typedef struct SV1_TxfmParam {
     int32_t bd;
     // are the pixel buffers octets or shorts?  This should collapse to
     // bd==8 implies !is_hbd, but that's not certain right now.
-    int32_t   is_hbd;
+    int32_t       is_hbd;
     SV1_TxSetType tx_set_type;
     // for inverse transforms only
     int32_t eob;

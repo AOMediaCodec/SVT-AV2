@@ -3140,8 +3140,8 @@ EbErrorType svt_aom_inv_transform_recon8bit(int32_t* coeff_buffer, //1D buffer
                                             uint32_t recon_stride_w, TxSize txsize, TxType transform_type,
                                             PlaneType component_type, uint32_t eob, uint8_t lossless) {
     UNUSED(component_type);
-    EbErrorType return_error = EB_ErrorNone;
-    SV1_TxfmParam   txfm_param;
+    EbErrorType   return_error = EB_ErrorNone;
+    SV1_TxfmParam txfm_param;
     txfm_param.tx_type  = transform_type;
     txfm_param.tx_size  = txsize;
     txfm_param.eob      = eob;
@@ -3240,8 +3240,8 @@ EbErrorType svt_aom_inv_transform_recon(int32_t* coeff_buffer, //1D buffer
                                         TxType transform_type, PlaneType component_type, uint32_t eob,
                                         uint8_t lossless) {
     UNUSED(component_type);
-    EbErrorType return_error = EB_ErrorNone;
-    SV1_TxfmParam   txfm_param;
+    EbErrorType   return_error = EB_ErrorNone;
+    SV1_TxfmParam txfm_param;
     txfm_param.tx_type  = transform_type;
     txfm_param.tx_size  = txsize;
     txfm_param.eob      = eob;

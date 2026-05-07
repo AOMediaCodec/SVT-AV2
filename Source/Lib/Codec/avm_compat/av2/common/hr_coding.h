@@ -33,7 +33,7 @@
  *
  */
 static INLINE int get_exp_golomb_length(int level, int k) {
-  return 2 * get_msb(level + (1 << k)) + 1 - k;
+    return 2 * get_msb(level + (1 << k)) + 1 - k;
 }
 
 /*!\brief Calculate the difference in code length when coding the input integer
@@ -54,15 +54,15 @@ static INLINE int get_exp_golomb_length(int level, int k) {
  *                              coding the symbol as is or reduce it by 1
  *
  */
-static INLINE int get_exp_golomb_length_diff(int level, int k, int *diff) {
-  if (level == 0) {
-    *diff = k + 1;
-    return k + 1;
-  }
+static INLINE int get_exp_golomb_length_diff(int level, int k, int* diff) {
+    if (level == 0) {
+        *diff = k + 1;
+        return k + 1;
+    }
 
-  int x = level + (1 << k);
-  *diff = (x & (x - 1)) == 0 ? 2 : 0;
-  return 2 * get_msb(x) + 1 - k;
+    int x = level + (1 << k);
+    *diff = (x & (x - 1)) == 0 ? 2 : 0;
+    return 2 * get_msb(x) + 1 - k;
 }
 
 /*!\brief Derive the Rice parameter m based on input context value
@@ -110,8 +110,7 @@ int get_truncated_rice_length(int level, int m, int k, int cmax);
  * \param[in]      cmax         maximum length for the unary prefix
  * \param[out]     diff         difference in code length
  */
-int get_truncated_rice_length_diff(int level, int m, int k, int cmax,
-                                   int *diff);
+int get_truncated_rice_length_diff(int level, int m, int k, int cmax, int* diff);
 
 /*!\brief Calculate the code length of an input symbol when it is coded
  * using the adaptive high-range (HR) coding scheme
@@ -148,6 +147,6 @@ int get_adaptive_hr_length(int level, int ctx);
  * \param[out]     diff         difference in code length
  *
  */
-int get_adaptive_hr_length_diff(int level, int ctx, int *diff);
+int get_adaptive_hr_length_diff(int level, int ctx, int* diff);
 
-#endif  // AVM_AV2_COMMON_HR_CODING_H_
+#endif // AVM_AV2_COMMON_HR_CODING_H_

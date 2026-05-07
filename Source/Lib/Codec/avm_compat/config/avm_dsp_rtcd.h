@@ -15,40 +15,32 @@
 
 #include "avm_dsp/txfm_common.h"
 #include "av2/common/enums.h"
-#include "../../../aom_dsp_rtcd.h"
+#include "aom_dsp_rtcd.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-void av2_lossless_fwd_idtx_c(const int16_t *src_diff, tran_low_t *coeff,
-                             int diff_stride, TxfmParam *txfm_param);
+void av2_lossless_fwd_idtx_c(const int16_t* src_diff, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 #define av2_lossless_fwd_idtx av2_lossless_fwd_idtx_c
 
-void fwd_txfm_c(const int16_t *resi, tran_low_t *coeff, int diff_stride,
-                TxfmParam *txfm_param);
+void fwd_txfm_c(const int16_t* resi, tran_low_t* coeff, int diff_stride, TxfmParam* txfm_param);
 #define fwd_txfm fwd_txfm_c
 
-void fwd_stxfm_c(tran_low_t *src, tran_low_t *dst, const PREDICTION_MODE mode,
-                 const uint8_t stx_idx, const int size, const int bd);
+void fwd_stxfm_c(tran_low_t* src, tran_low_t* dst, const PREDICTION_MODE mode, const uint8_t stx_idx, const int size,
+                 const int bd);
 #define fwd_stxfm fwd_stxfm_c
 
 #define av2_highbd_fwht4x4 svt_av2_fwht4x4
 
-void av2_highbd_quantize_fp_c(const tran_low_t *coeff_ptr, intptr_t count,
-                              const int32_t *zbin_ptr,
-                              const int32_t *round_ptr,
-                              const int32_t *quant_ptr,
-                              const int32_t *quant_shift_ptr,
-                              tran_low_t *qcoeff_ptr,
-                              tran_low_t *dqcoeff_ptr,
-                              const int32_t *dequant_ptr,
-                              uint16_t *eob_ptr, const int16_t *scan,
-                              const int16_t *iscan, int log_scale);
+void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
+                              const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                              tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                              uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int log_scale);
 #define av2_highbd_quantize_fp av2_highbd_quantize_fp_c
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_CONFIG_AVM_DSP_RTCD_H_
+#endif // AVM_CONFIG_AVM_DSP_RTCD_H_
