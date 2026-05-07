@@ -45,8 +45,6 @@ extern "C" {
 #define SHUT_FILTERS        1 // Shut DLF, CDEF, Restoration
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 
-#define SHUT_DUAL_FILTER    1 // remove the dual filter interpolation
-
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
 #define DEBUG_TPL               0 // Prints to debug TPL

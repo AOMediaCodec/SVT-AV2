@@ -323,6 +323,7 @@ static const BLOCK_SIZE
     BLOCK_INVALID, BLOCK_INVALID,                // 8, 64
   },
 };
+
 /* clang-format on */
 
 /* clang-format off */
@@ -716,6 +717,7 @@ static const TX_SIZE txsize_sqr_up_map[TX_SIZES_ALL] = {
    { { BLOCK_8X64, BLOCK_8X32 }, { BLOCK_INVALID, BLOCK_4X32 } },
    { { BLOCK_64X8, BLOCK_INVALID }, { BLOCK_32X8, BLOCK_32X4 } },
  };
+
 /* clang-format on */
 
 // Generates 6 bit field in which each bit set to 1 represents

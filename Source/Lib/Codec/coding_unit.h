@@ -171,7 +171,7 @@ typedef struct QuantDcData {
 } QuantDcData;
 
 typedef struct BlkStruct {
-    MacroBlockD* av1xd;
+    MacroBlockD*       av1xd;
     struct macroblock* av2x;
     // only for MD
     uint8_t*  neigh_left_recon[3];

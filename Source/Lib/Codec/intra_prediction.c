@@ -1013,7 +1013,8 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
         // and/or bottom-left superblocks. But only the left superblock is
         // available, so check if all required pixels fall in that superblock.
         if (blk_col_in_sb == 0) {
-            const int32_t blk_start_row_off = blk_row_in_sb << (bh_in_mi_log2 + MI_SIZE_LOG2 - SV1_tx_size_wide_log2[0]) >>
+            const int32_t blk_start_row_off = blk_row_in_sb
+                    << (bh_in_mi_log2 + MI_SIZE_LOG2 - SV1_tx_size_wide_log2[0]) >>
                 ss_y;
             const int32_t row_off_in_sb  = blk_start_row_off + row_off;
             const int32_t sb_height_unit = sb_mi_size >> ss_y;

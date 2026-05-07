@@ -2823,7 +2823,7 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     }
 #if SHUT_FILTERS
     scs->seq_header.enable_restoration = 0;
-    scs->seq_header.cdef_level = 0;
+    scs->seq_header.cdef_level         = 0;
 #else
     if (scs->static_config.enable_restoration_filtering == DEFAULT) {
         // As allocation has already happened based on the initial input resolution, the resolution

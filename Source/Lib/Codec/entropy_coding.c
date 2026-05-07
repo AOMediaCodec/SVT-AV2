@@ -647,15 +647,10 @@ void svt_av2_reset_loop_restoration(EntropyCodingContext* ctx) {
 
 static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec_ctx, uint32_t blk_org_x,
                                 uint32_t blk_org_y, uint16_t tile_idx, BlockSize bsize) {
-    NeighborArrayUnit* partition_context_na        = pcs->partition_context_na[tile_idx];
-    NeighborArrayUnit* luma_dc_sign_level_coeff_na = pcs->luma_dc_sign_level_coeff_na[tile_idx];
-    NeighborArrayUnit* cr_dc_sign_level_coeff_na   = pcs->cr_dc_sign_level_coeff_na[tile_idx];
-    NeighborArrayUnit* cb_dc_sign_level_coeff_na   = pcs->cb_dc_sign_level_coeff_na[tile_idx];
-    MbModeInfo*        mbmi                        = get_mbmi(pcs, blk_org_x, blk_org_y);
-    uint8_t            skip_coeff                  = mbmi->block_mi.skip;
-    const int          bwidth                      = SV1_block_size_wide[bsize];
-    const int          bheight                     = SV1_block_size_high[bsize];
-    const bool         has_uv                      = is_chroma_reference(blk_org_y >> 2, blk_org_x >> 2, bsize, 1, 1);
+    UNUSED(ec_ctx);
+    NeighborArrayUnit* partition_context_na = pcs->partition_context_na[tile_idx];
+    const int          bwidth               = SV1_block_size_wide[bsize];
+    const int          bheight              = SV1_block_size_high[bsize];
     PartitionContext   partition;
 
     // Update the Leaf Depth Neighbor Array
@@ -669,18 +664,6 @@ static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec
                                            bwidth,
                                            bheight,
                                            NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-    if (skip_coeff) {
-        // Coeff context (above/left entropy context) is updated by av2_set_entropy_contexts
-        // in entropy_coding.c for both skip and non-skip blocks. Do NOT overwrite it here
-        // with zero -- that would undo the cul_level update computed for the preceding SB.
-        if (has_uv) {
-            const BlockSize bsize_uv   = SV1_get_plane_block_size(bsize, 1, 1);
-            const int       bwidth_uv  = SV1_block_size_wide[bsize_uv];
-            const int       bheight_uv = SV1_block_size_high[bsize_uv];
-            ec_ctx->coded_area_sb_uv += bwidth_uv * bheight_uv;
-        }
-        ec_ctx->coded_area_sb += bwidth * bheight;
-    }
 }
 
 int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize) {
@@ -1150,22 +1133,20 @@ static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, a
     //    }
 }
 
-void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
-    avm_writer* w, BLOCK_SIZE bsize) {
-    MACROBLOCKD* xd = &x->e_mbd;
+void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_writer* w, BLOCK_SIZE bsize) {
+    MACROBLOCKD*              xd   = &x->e_mbd;
     const MB_MODE_INFO* const mbmi = xd->mi[0];
-    const int is_inter = is_inter_block(mbmi, xd->tree_type);
-    int block[MAX_MB_PLANE] = { 0 };
+    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    int block[MAX_MB_PLANE] = {0};
     int row, col;
-    assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x,
-        xd->plane[0].subsampling_y));
-    const int max_blocks_wide = max_block_wide(xd, bsize, 0);
-    const int max_blocks_high = max_block_high(xd, bsize, 0);
-    const BLOCK_SIZE max_unit_bsize = BLOCK_64X64;
-    int mu_blocks_wide = mi_size_wide[max_unit_bsize];
-    int mu_blocks_high = mi_size_high[max_unit_bsize];
-    mu_blocks_wide = AVMMIN(max_blocks_wide, mu_blocks_wide);
-    mu_blocks_high = AVMMIN(max_blocks_high, mu_blocks_high);
+    assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x, xd->plane[0].subsampling_y));
+    const int        max_blocks_wide = max_block_wide(xd, bsize, 0);
+    const int        max_blocks_high = max_block_high(xd, bsize, 0);
+    const BLOCK_SIZE max_unit_bsize  = BLOCK_64X64;
+    int              mu_blocks_wide  = mi_size_wide[max_unit_bsize];
+    int              mu_blocks_high  = mi_size_high[max_unit_bsize];
+    mu_blocks_wide                   = AVMMIN(max_blocks_wide, mu_blocks_wide);
+    mu_blocks_high                   = AVMMIN(max_blocks_high, mu_blocks_high);
 
     const int mu128_wide = mi_size_wide[BLOCK_128X128];
     const int mu128_high = mi_size_high[BLOCK_128X128];
@@ -1173,60 +1154,63 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
     for (int row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
         for (int col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
             // Loop through each 64x64 block within the current 128x128 block
-            for (row = row128; row < AVMMIN(row128 + mu128_high, max_blocks_high);
-                row += mu_blocks_high) {
-                for (col = col128; col < AVMMIN(col128 + mu128_wide, max_blocks_wide);
-                    col += mu_blocks_wide) {
+            for (row = row128; row < AVMMIN(row128 + mu128_high, max_blocks_high); row += mu_blocks_high) {
+                for (col = col128; col < AVMMIN(col128 + mu128_wide, max_blocks_wide); col += mu_blocks_wide) {
                     const int plane_start = get_partition_plane_start(xd->tree_type);
-                    const int plane_end =
-                        get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+                    const int plane_end   = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
                     for (int plane = plane_start; plane < plane_end; ++plane) {
                         if (plane == AVM_PLANE_Y && !xd->lossless[mbmi->segment_id]) {
-                            const struct macroblockd_plane* const pd = &xd->plane[plane];
-                            const int ss_x = pd->subsampling_x;
-                            const int ss_y = pd->subsampling_y;
-                            const BLOCK_SIZE plane_bsize =
-                                get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
-                            const int plane_unit_height =
-                                get_plane_tx_unit_height(xd, plane_bsize, plane, row, ss_y);
-                            const int plane_unit_width =
-                                get_plane_tx_unit_width(xd, plane_bsize, plane, col, ss_x);
+                            struct macroblockd_plane* const pd   = &xd->plane[plane];
+                            const int                       ss_x = pd->subsampling_x;
+                            const int                       ss_y = pd->subsampling_y;
+                            const BLOCK_SIZE plane_bsize         = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+                            const int plane_unit_height = get_plane_tx_unit_height(xd, plane_bsize, plane, row, ss_y);
+                            const int plane_unit_width  = get_plane_tx_unit_width(xd, plane_bsize, plane, col, ss_x);
 
                             const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
-                            TXB_POS_INFO txb_pos;
-                            TX_SIZE sub_txs[MAX_TX_PARTITIONS];
-                            get_tx_partition_sizes(mbmi->tx_partition_type[0], max_tx_size,
-                                &txb_pos, sub_txs/*, xd->error_info*/);
+                            TXB_POS_INFO  txb_pos;
+                            TX_SIZE       sub_txs[MAX_TX_PARTITIONS];
+                            get_tx_partition_sizes(
+                                mbmi->tx_partition_type[0], max_tx_size, &txb_pos, sub_txs /*, xd->error_info*/);
                             for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
-                                TX_SIZE tx_size = sub_txs[txb_idx];
-                                const int stepr = tx_size_high_unit[tx_size];
-                                const int stepc = tx_size_wide_unit[tx_size];
-                                const int step = stepr * stepc;
-                                int blk_row = row + txb_pos.row_offset[txb_idx];
-                                int blk_col = col + txb_pos.col_offset[txb_idx];
+                                TX_SIZE   tx_size  = sub_txs[txb_idx];
+                                const int stepr    = tx_size_high_unit[tx_size];
+                                const int stepc    = tx_size_wide_unit[tx_size];
+                                const int step     = stepr * stepc;
+                                int       blk_row  = row + txb_pos.row_offset[txb_idx];
+                                int       blk_col  = col + txb_pos.col_offset[txb_idx];
                                 xd->mi[0]->txb_idx = txb_idx;
-                                if (blk_row >= plane_unit_height || blk_col >= plane_unit_width)
+                                if (blk_row >= plane_unit_height || blk_col >= plane_unit_width) {
                                     continue;
+                                }
 
                                 // Update the entropy context for this TXB. In libavm this is done during
                                 // encdec in av2_update_and_record_txb_context. In libavm, the
                                 // entropy_ctx is first assigned the txb_skip_ctx, then later is |= to include
                                 // the dc_sign_ctx. Here it is updated as one shot.
                                 TXB_CTX txb_ctx;
-                                get_txb_ctx(plane_bsize, tx_size, plane, pd->above_entropy_context + col,
-                                    pd->left_entropy_context + row, &txb_ctx,
-                                    mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                                    cm->seq_params.enable_fsc);
+                                get_txb_ctx(plane_bsize,
+                                            tx_size,
+                                            plane,
+                                            pd->above_entropy_context + col,
+                                            pd->left_entropy_context + row,
+                                            &txb_ctx,
+                                            mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
                                 CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
-                                const int txb_offset =
-                                    x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+                                const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] /
+                                    (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
                                 uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
-                                entropy_ctx[block[plane]] = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) | (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+                                entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
+                                                                      (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
                                 const int code_rest = av2_write_sig_txtype(
                                     cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
                                 const TX_TYPE tx_type = av2_get_tx_type(
-                                    xd, get_plane_type(plane), blk_row, blk_col, tx_size,
+                                    xd,
+                                    get_plane_type(plane),
+                                    blk_row,
+                                    blk_col,
+                                    tx_size,
                                     is_reduced_tx_set_used(cm, get_plane_type(plane)));
                                 if (code_rest) {
                                     //if (((cm->seq_params.enable_fsc &&
@@ -1238,55 +1222,50 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                     //        block[plane], tx_size);
                                     //}
                                     //else {
-                                        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
-                                            block[plane], tx_size);
+                                    av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
                                     //}
                                 }
 
                                 // Update neighbour arrays: compute cul_level from actual coefficients
                                 // so neighboring blocks use the correct txb_skip_ctx (matches decoder).
                                 {
-                                    const uint16_t eob = cb_coef_buff->eobs[plane][txb_offset + block[plane]];
-                                    uint8_t cul_level = 0;
+                                    const uint16_t eob       = cb_coef_buff->eobs[plane][txb_offset + block[plane]];
+                                    uint8_t        cul_level = 0;
                                     if (eob > 0) {
                                         const tran_low_t* tc = cb_coef_buff->tcoeff[plane] +
                                             x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block[plane]);
                                         const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type);
                                         cul_level = av2_get_txb_entropy_context(tc, scan_order, eob);
                                     }
-                                    av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
+                                    av2_set_entropy_contexts(
+                                        xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
                                 }
 
                                 block[plane] += step;
                             }
-                        }
-                        else {
-                            if (plane && !xd->is_chroma_ref) break;
+                        } else {
+                            if (plane && !xd->is_chroma_ref) {
+                                break;
+                            }
                             //if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
-                            const TX_SIZE tx_size = av2_get_tx_size(plane, xd);
-                            const int stepr = tx_size_high_unit[tx_size];
-                            const int stepc = tx_size_wide_unit[tx_size];
-                            const int step = stepr * stepc;
-                            const struct macroblockd_plane* const pd = &xd->plane[plane];
-                            const int ss_x = pd->subsampling_x;
-                            const int ss_y = pd->subsampling_y;
-                            const BLOCK_SIZE plane_bsize =
-                                get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
-                            const int plane_unit_height =
-                                get_plane_tx_unit_height(xd, plane_bsize, plane, row, ss_y);
-                            const int plane_unit_width =
-                                get_plane_tx_unit_width(xd, plane_bsize, plane, col, ss_x);
+                            const TX_SIZE                   tx_size = av2_get_tx_size(plane, xd);
+                            const int                       stepr   = tx_size_high_unit[tx_size];
+                            const int                       stepc   = tx_size_wide_unit[tx_size];
+                            const int                       step    = stepr * stepc;
+                            struct macroblockd_plane* const pd      = &xd->plane[plane];
+                            const int                       ss_x    = pd->subsampling_x;
+                            const int                       ss_y    = pd->subsampling_y;
+                            const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+                            const int plane_unit_height  = get_plane_tx_unit_height(xd, plane_bsize, plane, row, ss_y);
+                            const int plane_unit_width   = get_plane_tx_unit_width(xd, plane_bsize, plane, col, ss_x);
 
                             const bool lossless = xd->lossless[mbmi->segment_id];
-                            if (plane != AVM_PLANE_Y && !lossless &&
-                                ((ss_x && (col & 16)) || (ss_y && (row & 16)))) {
+                            if (plane != AVM_PLANE_Y && !lossless && ((ss_x && (col & 16)) || (ss_y && (row & 16)))) {
                                 continue;
                             }
 
-                            for (int blk_row = row >> ss_y; blk_row < plane_unit_height;
-                                blk_row += stepr) {
-                                for (int blk_col = col >> ss_x; blk_col < plane_unit_width;
-                                    blk_col += stepc) {
+                            for (int blk_row = row >> ss_y; blk_row < plane_unit_height; blk_row += stepr) {
+                                for (int blk_col = col >> ss_x; blk_col < plane_unit_width; blk_col += stepc) {
                                     // Loop order for the two chroma planes is changed for CCTX
                                     // because the transform information for both planes are
                                     // needed at once at the decoder side.
@@ -1306,20 +1285,29 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                     // entropy_ctx is first assigned the txb_skip_ctx, then later is |= to include
                                     // the dc_sign_ctx. Here it is updated as one shot.
                                     TXB_CTX txb_ctx;
-                                    get_txb_ctx(plane_bsize, tx_size, plane, pd->above_entropy_context + col,
-                                        pd->left_entropy_context + row, &txb_ctx,
-                                        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                                        cm->seq_params.enable_fsc);
+                                    get_txb_ctx(
+                                        plane_bsize,
+                                        tx_size,
+                                        plane,
+                                        pd->above_entropy_context + col,
+                                        pd->left_entropy_context + row,
+                                        &txb_ctx,
+                                        mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
                                     CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
-                                    const int txb_offset =
-                                        x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+                                    const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] /
+                                        (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
                                     uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
-                                    entropy_ctx[block[plane]] = (uint8_t)((txb_ctx.txb_skip_ctx& TXB_SKIP_CTX_MASK) | (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+                                    entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
+                                                                          (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
                                     const int code_rest = av2_write_sig_txtype(
                                         cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
                                     const TX_TYPE tx_type = av2_get_tx_type(
-                                        xd, get_plane_type(plane), blk_row, blk_col, tx_size,
+                                        xd,
+                                        get_plane_type(plane),
+                                        blk_row,
+                                        blk_col,
+                                        tx_size,
                                         is_reduced_tx_set_used(cm, get_plane_type(plane)));
                                     if (code_rest) {
                                         //if (((cm->seq_params.enable_fsc &&
@@ -1331,23 +1319,23 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
                                         //        plane, block[plane], tx_size);
                                         //}
                                         //else {
-                                            av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane,
-                                                block[plane], tx_size);
+                                        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
                                         //}
                                     }
 
                                     // Update neighbour arrays: compute cul_level from actual coefficients
                                     // so neighboring blocks use the correct txb_skip_ctx (matches decoder).
                                     {
-                                        const uint16_t eob = cb_coef_buff->eobs[plane][txb_offset + block[plane]];
-                                        uint8_t cul_level = 0;
+                                        const uint16_t eob       = cb_coef_buff->eobs[plane][txb_offset + block[plane]];
+                                        uint8_t        cul_level = 0;
                                         if (eob > 0) {
                                             const tran_low_t* tc = cb_coef_buff->tcoeff[plane] +
                                                 x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block[plane]);
                                             const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type);
                                             cul_level = av2_get_txb_entropy_context(tc, scan_order, eob);
                                         }
-                                        av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
+                                        av2_set_entropy_contexts(
+                                            xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
                                     }
 
                                     block[plane] += step;
@@ -1364,11 +1352,9 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x,
     for (int plane = 0; plane < 3; ++plane) {
         if (plane == 0) {
             x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
-        }
-        else if (xd->is_chroma_ref) {
+        } else if (xd->is_chroma_ref) {
             const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
-            x->mbmi_ext_frame->cb_offset[plane] +=
-                block_size_wide[bsize_base] * block_size_high[bsize_base];
+            x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize_base] * block_size_high[bsize_base];
         }
     }
 }
@@ -1378,76 +1364,76 @@ static AVM_INLINE void write_tokens_b(AV2_COMMON* const cm, MACROBLOCK* const x,
     const TokenExtra* const tok_end*/) {
     //AV2_COMMON* const cm = &cpi->common;
     //MACROBLOCK* const x = &cpi->td.mb;
-    MACROBLOCKD* const xd = &x->e_mbd;
-    MB_MODE_INFO* const mbmi = xd->mi[0];
-    const BLOCK_SIZE bsize = get_bsize_base(xd, mbmi, AVM_PLANE_Y);
+    MACROBLOCKD* const  xd    = &x->e_mbd;
+    MB_MODE_INFO* const mbmi  = xd->mi[0];
+    const BLOCK_SIZE    bsize = get_bsize_base(xd, mbmi, AVM_PLANE_Y);
     assert(!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]);
     const int is_inter = is_inter_block(mbmi, xd->tree_type);
 
     if (!is_inter) {
         av2_write_intra_coeffs_mb(cm, x, w, bsize);
     }
-//    else {
-//        int block[MAX_MB_PLANE] = { 0 };
-//        assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x,
-//            xd->plane[0].subsampling_y));
-//        const int num_4x4_w = mi_size_wide[bsize];
-//        const int num_4x4_h = mi_size_high[bsize];
-//        TOKEN_STATS token_stats;
-//        init_token_stats(&token_stats);
-//
-//        const BLOCK_SIZE max_unit_bsize = BLOCK_64X64;
-//        assert(max_unit_bsize == get_plane_block_size(BLOCK_64X64,
-//            xd->plane[0].subsampling_x,
-//            xd->plane[0].subsampling_y));
-//        int mu_blocks_wide = mi_size_wide[max_unit_bsize];
-//        int mu_blocks_high = mi_size_high[max_unit_bsize];
-//        mu_blocks_wide = AVMMIN(num_4x4_w, mu_blocks_wide);
-//        mu_blocks_high = AVMMIN(num_4x4_h, mu_blocks_high);
-//
-//        const int mu128_wide = mi_size_wide[BLOCK_128X128];
-//        const int mu128_high = mi_size_high[BLOCK_128X128];
-//        // Loop through each 128x128 block within the current coding block
-//        for (int row128 = 0; row128 < num_4x4_h; row128 += mu128_high) {
-//            for (int col128 = 0; col128 < num_4x4_w; col128 += mu128_wide) {
-//                // Loop through each 64x64 block within the current 128x128 block
-//                for (int row = row128; row < AVMMIN(row128 + mu128_high, num_4x4_h);
-//                    row += mu_blocks_high) {
-//                    for (int col = col128; col < AVMMIN(col128 + mu128_wide, num_4x4_w);
-//                        col += mu_blocks_wide) {
-//                        const int plane_start = get_partition_plane_start(xd->tree_type);
-//                        const int plane_end =
-//                            get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
-//                        for (int plane = plane_start; plane < plane_end; ++plane) {
-//                            if (plane && !xd->is_chroma_ref) break;
-//                            if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
-//                            const int ss_x = xd->plane[plane].subsampling_x;
-//                            const int ss_y = xd->plane[plane].subsampling_y;
-//                            const bool lossless = xd->lossless[mbmi->segment_id];
-//                            if (skip_parsing_recon(row, col, ss_x, ss_y, lossless)) {
-//                                continue;
-//                            }
-//                            write_inter_txb_coeff(cm, x, mbmi, w, tok, tok_end, &token_stats,
-//                                row, col, block, plane);
-//                        }
-//                    }
-//                }
-//            }
-//        }
-//#if CONFIG_RD_DEBUG
-//        for (int plane = 0; plane < av2_num_planes(cm); ++plane) {
-//            if (mbmi->sb_type[xd->tree_type == CHROMA_PART] >= BLOCK_8X8 &&
-//                rd_token_stats_mismatch(&mbmi->rd_stats, &token_stats, plane)) {
-//                dump_mode_info(mbmi);
-//                assert(0);
-//            }
-//        }
-//#endif  // CONFIG_RD_DEBUG
-//    }
+    //    else {
+    //        int block[MAX_MB_PLANE] = { 0 };
+    //        assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x,
+    //            xd->plane[0].subsampling_y));
+    //        const int num_4x4_w = mi_size_wide[bsize];
+    //        const int num_4x4_h = mi_size_high[bsize];
+    //        TOKEN_STATS token_stats;
+    //        init_token_stats(&token_stats);
+    //
+    //        const BLOCK_SIZE max_unit_bsize = BLOCK_64X64;
+    //        assert(max_unit_bsize == get_plane_block_size(BLOCK_64X64,
+    //            xd->plane[0].subsampling_x,
+    //            xd->plane[0].subsampling_y));
+    //        int mu_blocks_wide = mi_size_wide[max_unit_bsize];
+    //        int mu_blocks_high = mi_size_high[max_unit_bsize];
+    //        mu_blocks_wide = AVMMIN(num_4x4_w, mu_blocks_wide);
+    //        mu_blocks_high = AVMMIN(num_4x4_h, mu_blocks_high);
+    //
+    //        const int mu128_wide = mi_size_wide[BLOCK_128X128];
+    //        const int mu128_high = mi_size_high[BLOCK_128X128];
+    //        // Loop through each 128x128 block within the current coding block
+    //        for (int row128 = 0; row128 < num_4x4_h; row128 += mu128_high) {
+    //            for (int col128 = 0; col128 < num_4x4_w; col128 += mu128_wide) {
+    //                // Loop through each 64x64 block within the current 128x128 block
+    //                for (int row = row128; row < AVMMIN(row128 + mu128_high, num_4x4_h);
+    //                    row += mu_blocks_high) {
+    //                    for (int col = col128; col < AVMMIN(col128 + mu128_wide, num_4x4_w);
+    //                        col += mu_blocks_wide) {
+    //                        const int plane_start = get_partition_plane_start(xd->tree_type);
+    //                        const int plane_end =
+    //                            get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+    //                        for (int plane = plane_start; plane < plane_end; ++plane) {
+    //                            if (plane && !xd->is_chroma_ref) break;
+    //                            if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
+    //                            const int ss_x = xd->plane[plane].subsampling_x;
+    //                            const int ss_y = xd->plane[plane].subsampling_y;
+    //                            const bool lossless = xd->lossless[mbmi->segment_id];
+    //                            if (skip_parsing_recon(row, col, ss_x, ss_y, lossless)) {
+    //                                continue;
+    //                            }
+    //                            write_inter_txb_coeff(cm, x, mbmi, w, tok, tok_end, &token_stats,
+    //                                row, col, block, plane);
+    //                        }
+    //                    }
+    //                }
+    //            }
+    //        }
+    //#if CONFIG_RD_DEBUG
+    //        for (int plane = 0; plane < av2_num_planes(cm); ++plane) {
+    //            if (mbmi->sb_type[xd->tree_type == CHROMA_PART] >= BLOCK_8X8 &&
+    //                rd_token_stats_mismatch(&mbmi->rd_stats, &token_stats, plane)) {
+    //                dump_mode_info(mbmi);
+    //                assert(0);
+    //            }
+    //        }
+    //#endif  // CONFIG_RD_DEBUG
+    //    }
 }
 
 static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMMON* cm, MACROBLOCK* const x,
-    const TileInfo* const tile, avm_writer* w, /*const TokenExtra** tok,
+                          const TileInfo* const tile, avm_writer* w, /*const TokenExtra** tok,
     const TokenExtra* const tok_end,*/
                           int mi_row, int mi_col) {
     UNUSED(mi_row);
@@ -1583,7 +1569,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //}
 
     if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]) {
-        write_tokens_b(cm, x, w/*, tok, tok_end*/);
+        write_tokens_b(cm, x, w /*, tok, tok_end*/);
     }
     //else if (!cm->features.coded_lossless) {
     //    // Assert only when LR is enabled.
@@ -1740,7 +1726,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
 
     //AV2_COMMON* cm = &cpi->common;
     const CommonModeInfoParams* const mi_params = &cm->mi_params;
-    MACROBLOCKD* const xd = &x->e_mbd;
+    MACROBLOCKD* const                xd        = &x->e_mbd;
     assert(bsize < BLOCK_SIZES_ALL);
     const int hbs_w = mi_size_wide[bsize] / 2;
     const int hbs_h = mi_size_high[bsize] / 2;

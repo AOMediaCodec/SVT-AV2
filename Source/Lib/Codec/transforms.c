@@ -3876,7 +3876,7 @@ static EbErrorType av1_estimate_transform_default(int16_t* residual_buffer, uint
    pixel.
    Shared for both high and low bit depth.
  */
-void svt_av2_fwht4x4_c(int16_t* input, int32_t* output, uint32_t stride) {
+void svt_av2_fwht4x4_c(const int16_t* input, int32_t* output, uint32_t stride) {
     int            i;
     int64_t        a1, b1, c1, d1, e1;
     const int16_t* ip_pass0 = input;

@@ -59,12 +59,11 @@ EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs
  */
 EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing);
 
-void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd,
-    TX_TYPE tx_type, TX_SIZE tx_size, avm_writer* w,
-    const int plane, const int eob, const int dc_skip);
+void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,
+                       avm_writer* w, const int plane, const int eob, const int dc_skip);
 
-void av2_write_cctx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd,
-    CctxType cctx_type, TX_SIZE tx_size, avm_writer* w);
+void av2_write_cctx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, CctxType cctx_type, TX_SIZE tx_size,
+                         avm_writer* w);
 
 #ifdef __cplusplus
 }

@@ -24,53 +24,55 @@
  * For context values greater than 64, the Rice parameter stays at m=6.
  *
  */
-static int adaptive_table[] = { 4, 8, 16, 32, 64 };
+static int adaptive_table[] = {4, 8, 16, 32, 64};
 
 int get_adaptive_param(int ctx) {
-  const int table_size = sizeof(adaptive_table) / sizeof(int);
-  int m = 0;
-  while (m < table_size && ctx >= adaptive_table[m]) ++m;
-  return m + 1;
+    const int table_size = sizeof(adaptive_table) / sizeof(int);
+    int       m          = 0;
+    while (m < table_size && ctx >= adaptive_table[m]) {
+        ++m;
+    }
+    return m + 1;
 }
 
 int get_truncated_rice_length(int level, int m, int k, int cmax) {
-  int q = level >> m;
-  if (q >= cmax) return cmax + get_exp_golomb_length(level - (cmax << m), k);
+    int q = level >> m;
+    if (q >= cmax) {
+        return cmax + get_exp_golomb_length(level - (cmax << m), k);
+    }
 
-  return q + 1 + m;
+    return q + 1 + m;
 }
 
-int get_truncated_rice_length_diff(int level, int m, int k, int cmax,
-                                   int *diff) {
-  int q = level >> m;
+int get_truncated_rice_length_diff(int level, int m, int k, int cmax, int* diff) {
+    int q = level >> m;
 
-  if (q >= cmax) {
-    int lshifted = level - (cmax << m);
-    if (lshifted == 0) {
-      int golomb_len0 = k + 1;
-      // diff = (cmax + golomb_len0) - (cmax - 1 + 1 + m)
-      *diff = golomb_len0 - m;
-      return cmax + golomb_len0;
+    if (q >= cmax) {
+        int lshifted = level - (cmax << m);
+        if (lshifted == 0) {
+            int golomb_len0 = k + 1;
+            // diff = (cmax + golomb_len0) - (cmax - 1 + 1 + m)
+            *diff = golomb_len0 - m;
+            return cmax + golomb_len0;
+        }
+        return cmax + get_exp_golomb_length_diff(lshifted, k, diff);
     }
-    return cmax + get_exp_golomb_length_diff(lshifted, k, diff);
-  }
 
-  if (level == 0) {
-    *diff = m + 1;
-    return m + 1;
-  }
+    if (level == 0) {
+        *diff = m + 1;
+        return m + 1;
+    }
 
-  *diff = level == (q << m);
-  return q + 1 + m;
+    *diff = level == (q << m);
+    return q + 1 + m;
 }
 
 int get_adaptive_hr_length(int level, int ctx) {
-  int m = get_adaptive_param(ctx);
-  return get_truncated_rice_length(level, m, m + 1, AVMMIN(m + 4, 6));
+    int m = get_adaptive_param(ctx);
+    return get_truncated_rice_length(level, m, m + 1, AVMMIN(m + 4, 6));
 }
 
-int get_adaptive_hr_length_diff(int level, int ctx, int *diff) {
-  int m = get_adaptive_param(ctx);
-  return get_truncated_rice_length_diff(level, m, m + 1, AVMMIN(m + 4, 6),
-                                        diff);
+int get_adaptive_hr_length_diff(int level, int ctx, int* diff) {
+    int m = get_adaptive_param(ctx);
+    return get_truncated_rice_length_diff(level, m, m + 1, AVMMIN(m + 4, 6), diff);
 }

@@ -90,210 +90,212 @@ static const uint16_t ac_qlookup_QTX_full[QINDEX_RANGE_8_BITS] = {
 // underflow to 0 in the actual quantization routines.
 
 int tcq_parity(int absLevel) {
-  int par = absLevel & 1;
-  return par;
+    int par = absLevel & 1;
+    return par;
 }
 
 int tcq_init_state(int tcq_mode) {
-  int state = tcq_mode << 8;
-  return state;
+    int state = tcq_mode << 8;
+    return state;
 }
 
 int tcq_next_state(const int cur_state, const int abs_level) {
-  const int tcq_mode = cur_state >> 8;
-  int state = cur_state & 0xFF;
-  int next_state = tcq_mode << 8;
+    const int tcq_mode   = cur_state >> 8;
+    int       state      = cur_state & 0xFF;
+    int       next_state = tcq_mode << 8;
 
-  if (tcq_mode != TCQ_8ST) return next_state;
+    if (tcq_mode != TCQ_8ST) {
+        return next_state;
+    }
 
-  static const uint8_t next_state_lut_8st[TCQ_MAX_STATES][2] = {
-    { 0, 4 }, { 4, 0 }, { 1, 5 }, { 5, 1 },
-    { 6, 2 }, { 2, 6 }, { 7, 3 }, { 3, 7 }
-  };
+    static const uint8_t next_state_lut_8st[TCQ_MAX_STATES][2] = {
+        {0, 4}, {4, 0}, {1, 5}, {5, 1}, {6, 2}, {2, 6}, {7, 3}, {3, 7}};
 
-  const int parity = tcq_parity(abs_level);
-  assert(parity < 2);
+    const int parity = tcq_parity(abs_level);
+    assert(parity < 2);
 
-  if (state < 0 || state >= TCQ_MAX_STATES) state = 0;
+    if (state < 0 || state >= TCQ_MAX_STATES) {
+        state = 0;
+    }
 
-  next_state |= next_state_lut_8st[state][parity];
-  return next_state;
+    next_state |= next_state_lut_8st[state][parity];
+    return next_state;
 }
 
 // Clamp the qindex value to minimum and maximum allowed limit
-int av2_q_clamped(int qindex, int delta, int base_dc_delta_q,
-                  avm_bit_depth_t bit_depth) {
-  int q_clamped;
-  if ((qindex == 0) && (delta + base_dc_delta_q <= 0))
-    q_clamped = 0;
-  else
-    q_clamped = clamp(qindex + base_dc_delta_q + delta, 1,
-                      bit_depth == AVM_BITS_8    ? MAXQ_8_BITS
-                      : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-                                                 : MAXQ);
-  return q_clamped;
+int av2_q_clamped(int qindex, int delta, int base_dc_delta_q, avm_bit_depth_t bit_depth) {
+    int q_clamped;
+    if ((qindex == 0) && (delta + base_dc_delta_q <= 0)) {
+        q_clamped = 0;
+    } else {
+        q_clamped = clamp(qindex + base_dc_delta_q + delta,
+                          1,
+                          bit_depth == AVM_BITS_8        ? MAXQ_8_BITS
+                              : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
+                                                         : MAXQ);
+    }
+    return q_clamped;
 }
+
 // Add the deltaq offset value
 // seg_qindex is the frame base QP + superblock delta + segment delta
-void get_qindex_with_offsets(const struct AV2Common *cm, int seg_qindex,
-                             int final_qindex_dc[3], int final_qindex_ac[3]) {
-  const int num_planes = av2_num_planes(cm);
-  const CommonQuantParams *const quant_params = &cm->quant_params;
-  for (int j = 0; j < num_planes; ++j) {
-    const int dc_delta_q = j == 0 ? quant_params->y_dc_delta_q
-                                  : (j == 1 ? quant_params->u_dc_delta_q
-                                            : quant_params->v_dc_delta_q);
-    const int ac_delta_q = j == 0 ? 0
-                                  : (j == 1 ? quant_params->u_ac_delta_q
-                                            : quant_params->v_ac_delta_q);
+void get_qindex_with_offsets(const struct AV2Common* cm, int seg_qindex, int final_qindex_dc[3],
+                             int final_qindex_ac[3]) {
+    const int                      num_planes   = av2_num_planes(cm);
+    const CommonQuantParams* const quant_params = &cm->quant_params;
+    for (int j = 0; j < num_planes; ++j) {
+        const int dc_delta_q = j == 0 ? quant_params->y_dc_delta_q
+                                      : (j == 1 ? quant_params->u_dc_delta_q : quant_params->v_dc_delta_q);
+        const int ac_delta_q = j == 0 ? 0 : (j == 1 ? quant_params->u_ac_delta_q : quant_params->v_ac_delta_q);
 
-    final_qindex_dc[j] =
-        av2_q_clamped(seg_qindex, dc_delta_q,
-                      j == 0 ? cm->seq_params.base_y_dc_delta_q
-                             : cm->seq_params.base_uv_dc_delta_q,
-                      cm->seq_params.bit_depth);
-    final_qindex_ac[j] = av2_q_clamped(
-        seg_qindex, ac_delta_q, j == 0 ? 0 : cm->seq_params.base_uv_ac_delta_q,
-        cm->seq_params.bit_depth);
-  }
+        final_qindex_dc[j] = av2_q_clamped(
+            seg_qindex,
+            dc_delta_q,
+            j == 0 ? cm->seq_params.base_y_dc_delta_q : cm->seq_params.base_uv_dc_delta_q,
+            cm->seq_params.bit_depth);
+        final_qindex_ac[j] = av2_q_clamped(
+            seg_qindex, ac_delta_q, j == 0 ? 0 : cm->seq_params.base_uv_ac_delta_q, cm->seq_params.bit_depth);
+    }
 }
 
-int32_t av2_dc_quant_QTX(int qindex, int delta, int base_dc_delta_q,
-                         avm_bit_depth_t bit_depth) {
-  int q_clamped;
-  if ((qindex == 0) && (delta + base_dc_delta_q <= 0))
-    q_clamped = 0;
-  else
-    q_clamped = clamp(qindex + base_dc_delta_q + delta, 1,
-                      bit_depth == AVM_BITS_8    ? MAXQ_8_BITS
-                      : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-                                                 : MAXQ);
-
-  if (q_clamped == 0) return (int32_t)ac_qlookup_QTX[q_clamped];
-
-  int qindex_offset = MAXQ_OFFSET * (bit_depth - 8);
-
-  // for 8 bit video, Q is calculated as
-  //      64,                                          q_idx = 0
-  // Q =  2^((q_idx + 127)/24)                         q_idx in [1, 24]
-  //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
-  if (q_clamped > MAXQ_8_BITS) {
-    switch (bit_depth) {
-      case AVM_BITS_8: assert(q_clamped <= MAXQ_8_BITS);
-      case AVM_BITS_10: {
-        int32_t Q;
-        if ((q_clamped - qindex_offset) < 25) {
-          Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-        } else {
-          Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1]
-              << ((q_clamped - qindex_offset - 1) / 24);
-          assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
-        }
-        return 4 * Q;
-      }
-      case AVM_BITS_12: {
-        int32_t Q;
-        if ((q_clamped - qindex_offset) < 25) {
-          Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-        } else {
-          Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1]
-              << ((q_clamped - qindex_offset - 1) / 24);
-          assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
-        }
-        return 16 * Q;
-      }
-      default:
-        assert(0 &&
-               "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
-        return -1;
-    }
-  } else {
-    int32_t Q;
-    if (q_clamped < 25) {
-      Q = ac_qlookup_QTX[q_clamped];
+int32_t av2_dc_quant_QTX(int qindex, int delta, int base_dc_delta_q, avm_bit_depth_t bit_depth) {
+    int q_clamped;
+    if ((qindex == 0) && (delta + base_dc_delta_q <= 0)) {
+        q_clamped = 0;
     } else {
-      Q = ac_qlookup_QTX[((q_clamped - 1) % 24) + 1] << ((q_clamped - 1) / 24);
-      assert(Q == ac_qlookup_QTX_full[q_clamped]);
+        q_clamped = clamp(qindex + base_dc_delta_q + delta,
+                          1,
+                          bit_depth == AVM_BITS_8        ? MAXQ_8_BITS
+                              : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
+                                                         : MAXQ);
     }
-    return Q;
-  }
-}
 
-int32_t av2_ac_quant_QTX(int qindex, int delta, int base_ac_delta_q,
-                         avm_bit_depth_t bit_depth) {
-  int q_clamped;
-  if ((qindex == 0) && (delta + base_ac_delta_q <= 0))
-    q_clamped = 0;
-  else
-    q_clamped = clamp(qindex + base_ac_delta_q + delta, 1,
-                      bit_depth == AVM_BITS_8    ? MAXQ_8_BITS
-                      : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-                                                 : MAXQ);
-
-  if (q_clamped == 0) return (int32_t)ac_qlookup_QTX[q_clamped];
-
-  int qindex_offset = MAXQ_OFFSET * (bit_depth - 8);
-
-  // for 8 bit video, Q is calculated as
-  //      64,                                          q_idx = 0
-  // Q =  2^((q_idx + 127)/24)                         q_idx in [1, 24]
-  //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
-  if (q_clamped > MAXQ_8_BITS) {
-    switch (bit_depth) {
-      case AVM_BITS_8: assert(q_clamped <= MAXQ_8_BITS);
-      case AVM_BITS_10: {
-        int32_t Q;
-        if ((q_clamped - qindex_offset) < 25) {
-          Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-        } else {
-          Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1]
-              << ((q_clamped - qindex_offset - 1) / 24);
-          assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
-        }
-        return 4 * Q;
-      }
-      case AVM_BITS_12: {
-        int32_t Q;
-        if ((q_clamped - qindex_offset) < 25) {
-          Q = ac_qlookup_QTX[q_clamped - qindex_offset];
-        } else {
-          Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1]
-              << ((q_clamped - qindex_offset - 1) / 24);
-          assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
-        }
-        return 16 * Q;
-      }
-      default:
-        assert(0 &&
-               "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
-        return -1;
+    if (q_clamped == 0) {
+        return (int32_t)ac_qlookup_QTX[q_clamped];
     }
-  } else {
-    int32_t Q;
-    if (q_clamped < 25) {
-      Q = ac_qlookup_QTX[q_clamped];
+
+    int qindex_offset = MAXQ_OFFSET * (bit_depth - 8);
+
+    // for 8 bit video, Q is calculated as
+    //      64,                                          q_idx = 0
+    // Q =  2^((q_idx + 127)/24)                         q_idx in [1, 24]
+    //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
+    if (q_clamped > MAXQ_8_BITS) {
+        switch (bit_depth) {
+        case AVM_BITS_8:
+            assert(q_clamped <= MAXQ_8_BITS);
+        case AVM_BITS_10: {
+            int32_t Q;
+            if ((q_clamped - qindex_offset) < 25) {
+                Q = ac_qlookup_QTX[q_clamped - qindex_offset];
+            } else {
+                Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
+                assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
+            }
+            return 4 * Q;
+        }
+        case AVM_BITS_12: {
+            int32_t Q;
+            if ((q_clamped - qindex_offset) < 25) {
+                Q = ac_qlookup_QTX[q_clamped - qindex_offset];
+            } else {
+                Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
+                assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
+            }
+            return 16 * Q;
+        }
+        default:
+            assert(0 && "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
+            return -1;
+        }
     } else {
-      Q = ac_qlookup_QTX[((q_clamped - 1) % 24) + 1] << ((q_clamped - 1) / 24);
-      assert(Q == ac_qlookup_QTX_full[q_clamped]);
+        int32_t Q;
+        if (q_clamped < 25) {
+            Q = ac_qlookup_QTX[q_clamped];
+        } else {
+            Q = ac_qlookup_QTX[((q_clamped - 1) % 24) + 1] << ((q_clamped - 1) / 24);
+            assert(Q == ac_qlookup_QTX_full[q_clamped]);
+        }
+        return Q;
     }
-    return Q;
-  }
 }
 
-int av2_get_qindex(const struct segmentation *seg, int segment_id,
-                   int base_qindex, avm_bit_depth_t bit_depth) {
-  // if (segfeature_active(seg, segment_id, SEG_LVL_ALT_Q)) {
-  //   const int data = get_segdata(seg, segment_id, SEG_LVL_ALT_Q);
-  //   const int seg_qindex = base_qindex + data;
+int32_t av2_ac_quant_QTX(int qindex, int delta, int base_ac_delta_q, avm_bit_depth_t bit_depth) {
+    int q_clamped;
+    if ((qindex == 0) && (delta + base_ac_delta_q <= 0)) {
+        q_clamped = 0;
+    } else {
+        q_clamped = clamp(qindex + base_ac_delta_q + delta,
+                          1,
+                          bit_depth == AVM_BITS_8        ? MAXQ_8_BITS
+                              : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
+                                                         : MAXQ);
+    }
 
-  //   return clamp(seg_qindex, 0,
-  //                bit_depth == AVM_BITS_8    ? MAXQ_8_BITS
-  //                : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
-  //                                           : MAXQ);
-  // } else 
-  {
-    return base_qindex;
-  }
+    if (q_clamped == 0) {
+        return (int32_t)ac_qlookup_QTX[q_clamped];
+    }
+
+    int qindex_offset = MAXQ_OFFSET * (bit_depth - 8);
+
+    // for 8 bit video, Q is calculated as
+    //      64,                                          q_idx = 0
+    // Q =  2^((q_idx + 127)/24)                         q_idx in [1, 24]
+    //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
+    if (q_clamped > MAXQ_8_BITS) {
+        switch (bit_depth) {
+        case AVM_BITS_8:
+            assert(q_clamped <= MAXQ_8_BITS);
+        case AVM_BITS_10: {
+            int32_t Q;
+            if ((q_clamped - qindex_offset) < 25) {
+                Q = ac_qlookup_QTX[q_clamped - qindex_offset];
+            } else {
+                Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
+                assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
+            }
+            return 4 * Q;
+        }
+        case AVM_BITS_12: {
+            int32_t Q;
+            if ((q_clamped - qindex_offset) < 25) {
+                Q = ac_qlookup_QTX[q_clamped - qindex_offset];
+            } else {
+                Q = ac_qlookup_QTX[(q_clamped - qindex_offset - 1) % 24 + 1] << ((q_clamped - qindex_offset - 1) / 24);
+                assert(Q == ac_qlookup_QTX_full[q_clamped - qindex_offset]);
+            }
+            return 16 * Q;
+        }
+        default:
+            assert(0 && "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
+            return -1;
+        }
+    } else {
+        int32_t Q;
+        if (q_clamped < 25) {
+            Q = ac_qlookup_QTX[q_clamped];
+        } else {
+            Q = ac_qlookup_QTX[((q_clamped - 1) % 24) + 1] << ((q_clamped - 1) / 24);
+            assert(Q == ac_qlookup_QTX_full[q_clamped]);
+        }
+        return Q;
+    }
+}
+
+int av2_get_qindex(const struct segmentation* seg, int segment_id, int base_qindex, avm_bit_depth_t bit_depth) {
+    UNUSED(seg);
+    UNUSED(segment_id);
+    UNUSED(bit_depth);
+    // if (segfeature_active(seg, segment_id, SEG_LVL_ALT_Q)) {
+    //   const int data = get_segdata(seg, segment_id, SEG_LVL_ALT_Q);
+    //   const int seg_qindex = base_qindex + data;
+
+    //   return clamp(seg_qindex, 0,
+    //                bit_depth == AVM_BITS_8    ? MAXQ_8_BITS
+    //                : bit_depth == AVM_BITS_10 ? MAXQ_10_BITS
+    //                                           : MAXQ);
+    // } else
+    { return base_qindex; }
 }
 
 // bool av2_use_qmatrix(const CommonQuantParams *quant_params,
@@ -301,7 +303,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //   // True if explicit Q matrix levels and this is not a lossless segment.
 //   return quant_params->using_qmatrix && !xd->lossless[segment_id];
 // }
-// 
+//
 // const qm_val_t *av2_iqmatrix(const CommonQuantParams *quant_params, int qmlevel,
 //                              int plane, TX_SIZE tx_size) {
 //   assert(quant_params->giqmatrix[qmlevel][plane][tx_size] != NULL ||
@@ -314,13 +316,13 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //          qmlevel == NUM_QM_LEVELS - 1);
 //   return quant_params->gqmatrix[qmlevel][plane][tx_size];
 // }
-// 
+//
 // Returns true if the tx_type corresponds to non-identity transform in both
 // horizontal and vertical directions.
 // static INLINE bool is_2d_transform(TX_TYPE tx_type) {
 //   return (get_primary_tx_type(tx_type) < IDTX);
 // }
-// 
+//
 // const qm_val_t *av2_get_iqmatrix(const CommonQuantParams *quant_params,
 //                                  const MACROBLOCKD *xd, int plane,
 //                                  TX_SIZE tx_size, TX_TYPE tx_type) {
@@ -333,7 +335,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //              ? pd->seg_iqmatrix[seg_id][qm_tx_size]
 //              : quant_params->giqmatrix[NUM_QM_LEVELS - 1][0][qm_tx_size];
 // }
-// 
+//
 // const qm_val_t *av2_get_qmatrix(const CommonQuantParams *quant_params,
 //                                 const MACROBLOCKD *xd, int plane,
 //                                 TX_SIZE tx_size, TX_TYPE tx_type) {
@@ -346,7 +348,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //              ? pd->seg_qmatrix[seg_id][qm_tx_size]
 //              : quant_params->gqmatrix[NUM_QM_LEVELS - 1][0][qm_tx_size];
 // }
-// 
+//
 // Upsamples base matrix using indexing according to input and output
 // dimensions.
 // static void upsample(const int input_w, const int input_h, const int output_w,
@@ -355,7 +357,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //   assert(input_w <= output_w && input_h <= output_h);
 //   int stride_h = output_h / input_h;
 //   int stride_w = output_w / input_w;
-// 
+//
 //   for (int y = 0; y < output_h; ++y) {
 //     for (int x = 0; x < output_w; ++x) {
 //       int subsample_x = x / stride_w;
@@ -364,7 +366,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //     }
 //   }
 // }
-// 
+//
 // Downsamples base matrix using indexing according to input and output
 // dimensions
 // static void downsample(const int input_w, const int input_h, const int output_w,
@@ -373,7 +375,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //   assert(input_w >= output_w && input_h >= output_h);
 //   const int stride_w = input_w / output_w;
 //   const int stride_h = input_h / output_h;
-// 
+//
 //   for (int j = 0; j < output_h; ++j) {
 //     for (int i = 0; i < output_w; ++i) {
 //       output[j * output_w + i] = input[((j * stride_h + offseth) * input_w) +
@@ -381,7 +383,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //     }
 //   }
 // }
-// 
+//
 // Given output tx size and QM level, output the correctly scaled matrix based
 // on the source matrices.
 // plane: 0:Y, 1:U, 2:V
@@ -389,7 +391,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //               qm_val_t ***fund_matrices) {
 //   int height = tx_size_high[txsize];
 //   int width = tx_size_wide[txsize];
-// 
+//
 //   if (width == 4 && height == 4) {
 //     // TX4X4 is the only case using downsampling
 //     const qm_val_t *input = fund_matrices[0][plane];
@@ -406,7 +408,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //     upsample(4, 8, width, height, input, output);
 //   }
 // }
-// 
+//
 // Inverts the iwt matrix to get the wt matrix.
 // static void calc_wt_matrix(const int txsize, const qm_val_t *iwt_matrix,
 //                            qm_val_t *wt_matrix) {
@@ -418,7 +420,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //     wt_matrix[i] = 1024 / iwt_matrix[i];
 //   }
 // }
-// 
+//
 // qm_val_t ***av2_alloc_qmset() {
 //   int num_planes = 3;
 //   const int num_tx_size = 3;  // 8x8, 8x4, 4x8
@@ -448,7 +450,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //     avm_free(mat);
 //   }
 // }
-// 
+//
 // void av2_qm_frame_update(struct CommonQuantParams *quant_params, int num_planes,
 //                          int qm_id, qm_val_t ***matrix_set) {
 //   // matrix_set[tx_size(3)][color(3)][64,32,32]
@@ -472,7 +474,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //                  matrix_set);
 //         calc_wt_matrix(t, &quant_params->iwt_matrix_ref[qm_id][c][current],
 //                        &quant_params->wt_matrix_ref[qm_id][c][current]);
-// 
+//
 //         quant_params->gqmatrix[qm_id][c][t] =
 //             &quant_params->wt_matrix_ref[qm_id][c][current];
 //         quant_params->giqmatrix[qm_id][c][t] =
@@ -490,7 +492,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //     }
 //   }
 // }
-// 
+//
 // void av2_qm_init(CommonQuantParams *quant_params, int num_planes) {
 //   for (int q = 0; q < NUM_QM_LEVELS; ++q) {
 //     for (int c = 0; c < num_planes; ++c) {
@@ -523,7 +525,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 // }
 // void av2_qm_replace_level(CommonQuantParams *quant_params, int level,
 //                           int num_planes, qm_val_t ***fund_matrices
-// 
+//
 // ) {
 //   const int q = level;
 //   for (int c = 0; c < num_planes; ++c) {
@@ -551,7 +553,7 @@ int av2_get_qindex(const struct segmentation *seg, int segment_id,
 //                  fund_matrices);
 //         calc_wt_matrix(t, &quant_params->iwt_matrix_ref[q][plane][current],
 //                        &quant_params->wt_matrix_ref[q][plane][current]);
-// 
+//
 //         assert(quant_params->gqmatrix[q][c][t] ==
 //                &quant_params->wt_matrix_ref[q][plane][current]);
 //         assert(quant_params->giqmatrix[q][c][t] ==

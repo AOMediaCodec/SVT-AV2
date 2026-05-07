@@ -86,15 +86,15 @@ typedef struct ModeDecisionCandidateBuffer {
     uint16_t    cnt_nz_coeff;
     QuantDcData quant_dc;
     EobData     eob;
-   
-    EobData     eob2;
-    BobData     bob;
-    TxbCtxData  txb_ctx;
-    
-    uint8_t     block_has_coeff;
-    uint8_t     u_has_coeff;
-    uint8_t     v_has_coeff;
-    uint16_t    y_has_coeff;
+
+    EobData    eob2;
+    BobData    bob;
+    TxbCtxData txb_ctx;
+
+    uint8_t  block_has_coeff;
+    uint8_t  u_has_coeff;
+    uint8_t  v_has_coeff;
+    uint16_t y_has_coeff;
     // The prediction of SV1_SIMPLE_TRANSLATION is not valid when OBMC face-off is used (where OBMC will re-use the pred buffer of SV1_SIMPLE_TRANSLATION)
     bool valid_luma_pred;
 } ModeDecisionCandidateBuffer;

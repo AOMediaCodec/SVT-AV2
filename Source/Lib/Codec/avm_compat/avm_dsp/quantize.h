@@ -21,51 +21,41 @@
 extern "C" {
 #endif
 
-void avm_highbd_quantize_b_adaptive_helper_c(
-    const tran_low_t *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-    const int32_t *round_ptr, const int32_t *quant_ptr,
-    const int32_t *quant_shift_ptr, tran_low_t *qcoeff_ptr,
-    tran_low_t *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr,
-    const int16_t *scan, const int16_t *iscan, const qm_val_t *qm_ptr,
-    const qm_val_t *iqm_ptr, const int log_scale);
+void avm_highbd_quantize_b_adaptive_helper_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                             const int32_t* round_ptr, const int32_t* quant_ptr,
+                                             const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr,
+                                             tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                                             const int16_t* scan, const int16_t* iscan, const qm_val_t* qm_ptr,
+                                             const qm_val_t* iqm_ptr, const int log_scale);
 
-void avm_highbd_quantize_b_adaptive_c(
-    const tran_low_t *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-    const int32_t *round_ptr, const int32_t *quant_ptr,
-    const int32_t *quant_shift_ptr, tran_low_t *qcoeff_ptr,
-    tran_low_t *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr,
-    const int16_t *scan, const int16_t *iscan);
+void avm_highbd_quantize_b_adaptive_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                      const int32_t* round_ptr, const int32_t* quant_ptr,
+                                      const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr,
+                                      const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
+                                      const int16_t* iscan);
 
-void avm_highbd_quantize_b_32x32_adaptive_c(
-    const tran_low_t *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-    const int32_t *round_ptr, const int32_t *quant_ptr,
-    const int32_t *quant_shift_ptr, tran_low_t *qcoeff_ptr,
-    tran_low_t *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr,
-    const int16_t *scan, const int16_t *iscan);
+void avm_highbd_quantize_b_32x32_adaptive_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                            const int32_t* round_ptr, const int32_t* quant_ptr,
+                                            const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr,
+                                            tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                                            const int16_t* scan, const int16_t* iscan);
 
-void avm_highbd_quantize_b_64x64_adaptive_c(
-    const tran_low_t *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-    const int32_t *round_ptr, const int32_t *quant_ptr,
-    const int32_t *quant_shift_ptr, tran_low_t *qcoeff_ptr,
-    tran_low_t *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr,
-    const int16_t *scan, const int16_t *iscan);
+void avm_highbd_quantize_b_64x64_adaptive_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                            const int32_t* round_ptr, const int32_t* quant_ptr,
+                                            const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr,
+                                            tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                                            const int16_t* scan, const int16_t* iscan);
 
-void avm_highbd_quantize_b_helper_c(
-    const tran_low_t *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,
-    const int32_t *round_ptr, const int32_t *quant_ptr,
-    const int32_t *quant_shift_ptr, tran_low_t *qcoeff_ptr,
-    tran_low_t *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr,
-    const int16_t *scan, const int16_t *iscan, const qm_val_t *qm_ptr,
-    const qm_val_t *iqm_ptr, const int log_scale);
+void avm_highbd_quantize_b_helper_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                    const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                    tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                    uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan,
+                                    const qm_val_t* qm_ptr, const qm_val_t* iqm_ptr, const int log_scale);
 
-void avm_highbd_quantize_b_c(const tran_low_t *coeff_ptr, intptr_t n_coeffs,
-                             const int32_t *zbin_ptr, const int32_t *round_ptr,
-                             const int32_t *quant_ptr,
-                             const int32_t *quant_shift_ptr,
-                             tran_low_t *qcoeff_ptr, tran_low_t *dqcoeff_ptr,
-                             const int32_t *dequant_ptr, uint16_t *eob_ptr,
-                             const int16_t *scan, const int16_t *iscan,
-                             const int log_scale);
+void avm_highbd_quantize_b_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                             const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                             tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                             uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const int log_scale);
 
 #define avm_highbd_quantize_b_adaptive avm_highbd_quantize_b_adaptive_c
 #define avm_highbd_quantize_b_32x32_adaptive avm_highbd_quantize_b_32x32_adaptive_c
@@ -73,7 +63,7 @@ void avm_highbd_quantize_b_c(const tran_low_t *coeff_ptr, intptr_t n_coeffs,
 #define avm_highbd_quantize_b avm_highbd_quantize_b_c
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AVM_DSP_QUANTIZE_H_
+#endif // AVM_AVM_DSP_QUANTIZE_H_

@@ -17,81 +17,78 @@
 #include "config/avm_config.h"
 
 #include "av2/common/av2_common_int.h"
-#include "av2/common/txb_common.h"   
-#include "av2/encoder/av2_quantize.h" 
+#include "av2/common/txb_common.h"
+#include "av2/encoder/av2_quantize.h"
 #include "av2/encoder/block.h"
-// #include "av2/encoder/tokenize.h"   
+// #include "av2/encoder/tokenize.h"
 
 #include "avm_dsp/txfm_common.h" //CHKN TEMP
 
 // Minimal RUN_TYPE subset for avm_compat paths that still reference dry-run
 // mode checks.
 enum {
-  OUTPUT_ENABLED = 0,
-  DRY_RUN_NORMAL,
-  DRY_RUN_COSTCOEFFS,
+    OUTPUT_ENABLED = 0,
+    DRY_RUN_NORMAL,
+    DRY_RUN_COSTCOEFFS,
 } UENUM1BYTE(RUN_TYPE);
-
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 enum {
-  AV2_XFORM_QUANT_FP = 0,
-  AV2_XFORM_QUANT_B = 1,
-  AV2_XFORM_QUANT_DC = 2,
-  AV2_XFORM_QUANT_SKIP_QUANT,
-  AV2_XFORM_QUANT_TYPES,
+    AV2_XFORM_QUANT_FP = 0,
+    AV2_XFORM_QUANT_B  = 1,
+    AV2_XFORM_QUANT_DC = 2,
+    AV2_XFORM_QUANT_SKIP_QUANT,
+    AV2_XFORM_QUANT_TYPES,
 } UENUM1BYTE(AV2_XFORM_QUANT);
 
 // TODO(any): Merge OPT_TYPe and TRELLLIS_OPT_TYPE
 // Available optimization types to optimize the quantized coefficients.
 enum {
-  NONE_OPT = 0,            // No optimization.
-  TRELLIS_OPT = 1,         // Trellis optimization. See `av2_optimize_b()`.
-  DROPOUT_OPT = 2,         // Dropout optimization. See `av2_dropout_qcoeff()`.
-  TRELLIS_DROPOUT_OPT = 3  // Perform dropout after trellis optimization.
+    NONE_OPT            = 0, // No optimization.
+    TRELLIS_OPT         = 1, // Trellis optimization. See `av2_optimize_b()`.
+    DROPOUT_OPT         = 2, // Dropout optimization. See `av2_dropout_qcoeff()`.
+    TRELLIS_DROPOUT_OPT = 3 // Perform dropout after trellis optimization.
 } UENUM1BYTE(OPT_TYPE);
 
 enum {
-  NO_TRELLIS_OPT,          // No trellis optimization
-  FULL_TRELLIS_OPT,        // Trellis optimization in all stages
-  FINAL_PASS_TRELLIS_OPT,  // Trellis optimization in only the final encode pass
-  NO_ESTIMATE_YRD_TRELLIS_OPT  // Disable trellis in estimate_yrd_for_sb
+    NO_TRELLIS_OPT, // No trellis optimization
+    FULL_TRELLIS_OPT, // Trellis optimization in all stages
+    FINAL_PASS_TRELLIS_OPT, // Trellis optimization in only the final encode pass
+    NO_ESTIMATE_YRD_TRELLIS_OPT // Disable trellis in estimate_yrd_for_sb
 } UENUM1BYTE(TRELLIS_OPT_TYPE);
 
 struct optimize_ctx {
-  ENTROPY_CONTEXT ta[MAX_MB_PLANE][MAX_MIB_SIZE];
-  ENTROPY_CONTEXT tl[MAX_MB_PLANE][MAX_MIB_SIZE];
+    ENTROPY_CONTEXT ta[MAX_MB_PLANE][MAX_MIB_SIZE];
+    ENTROPY_CONTEXT tl[MAX_MB_PLANE][MAX_MIB_SIZE];
 };
 
 struct encode_b_args {
-  const AV2_COMMON *cm;
-  MACROBLOCK *x;
-  struct optimize_ctx *ctx;
-  int8_t *skip;
-  ENTROPY_CONTEXT *ta;
-  ENTROPY_CONTEXT *tl;
-  RUN_TYPE dry_run;
-  TRELLIS_OPT_TYPE enable_optimize_b;
+    const AV2_COMMON*    cm;
+    MACROBLOCK*          x;
+    struct optimize_ctx* ctx;
+    int8_t*              skip;
+    ENTROPY_CONTEXT*     ta;
+    ENTROPY_CONTEXT*     tl;
+    RUN_TYPE             dry_run;
+    TRELLIS_OPT_TYPE     enable_optimize_b;
 };
 
 // void av2_encode_sb(const struct AV2_COMP *cpi, MACROBLOCK *x, BLOCK_SIZE bsize,
 //                    RUN_TYPE dry_run, int plane_start, int plane_end);
 
-void av2_foreach_transformed_block_in_plane(
-    const MACROBLOCKD *const xd, BLOCK_SIZE plane_bsize, int plane,
-    foreach_transformed_block_visitor visit, void *arg);
+void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_SIZE plane_bsize, int plane,
+                                            foreach_transformed_block_visitor visit, void* arg);
 
 // void av2_encode_sby_pass1(struct AV2_COMP *cpi, MACROBLOCK *x,
 //                           BLOCK_SIZE bsize);
 
-void av2_setup_xform(const AV2_COMMON *cm, MACROBLOCK *x, int plane,
-                     TX_SIZE tx_size, TX_TYPE tx_type, CctxType cctx_Type,
-                     TxfmParam *txfm_param);
-void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx,
-                     int use_quant_b_adapt, QUANT_PARAM *qparam);
+void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_size, TX_TYPE tx_type,
+                     CctxType cctx_Type, TxfmParam* txfm_param);
+void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx, int use_quant_b_adapt,
+                     QUANT_PARAM* qparam);
 
 // void av2_update_trellisq(int use_optimize_b, int xform_quant_idx,
 //                          int use_quant_b_adapt, QUANT_PARAM *qparam);
@@ -103,23 +100,18 @@ void av2_setup_quant(TX_SIZE tx_size, int use_optimize_b, int xform_quant_idx,
 // void av2_xform_dc_only(MACROBLOCK *x, int plane, int block,
 //                        TxfmParam *txfm_param, int64_t per_px_mean);
 
-void av2_xform_quant(const AV2_COMMON *cm, MACROBLOCK *x, int plane, int block,
-                     int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
-                     TxfmParam *txfm_param, QUANT_PARAM *qparam);
+void av2_xform_quant(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, int blk_row, int blk_col,
+                     BLOCK_SIZE plane_bsize, TxfmParam* txfm_param, QUANT_PARAM* qparam);
 
-void av2_xform(MACROBLOCK *x, int plane, int block, int blk_row, int blk_col,
-               BLOCK_SIZE plane_bsize, TxfmParam *txfm_param, const int reuse,
-               int64_t *sec_tx_sse);
+void av2_xform(MACROBLOCK* x, int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize,
+               TxfmParam* txfm_param, const int reuse, int64_t* sec_tx_sse);
 
-void forward_cross_chroma_transform(MACROBLOCK *x, int block, TX_SIZE tx_size,
-                                    CctxType cctx_type);
+void forward_cross_chroma_transform(MACROBLOCK* x, int block, TX_SIZE tx_size, CctxType cctx_type);
 
 // This function sets the first position index in a TU.
-void set_bob(MACROBLOCK *x, int plane, int block, TX_SIZE tx_size,
-             TX_TYPE tx_type);
+void set_bob(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_type);
 
-void av2_quant(MACROBLOCK *x, int plane, int block, TxfmParam *txfm_param,
-               QUANT_PARAM *qparam);
+void av2_quant(MACROBLOCK* x, int plane, int block, TxfmParam* txfm_param, QUANT_PARAM* qparam);
 
 // int av2_optimize_fsc(const struct AV2_COMP *cpi, MACROBLOCK *mb, int plane,
 //                      int block, TX_SIZE tx_size, TX_TYPE tx_type,
@@ -191,31 +183,31 @@ void av2_quant(MACROBLOCK *x, int plane, int block, TxfmParam *txfm_param,
 // void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
 //                         int frame_width, int frame_height);
 
-static INLINE void av2_set_txb_context(MACROBLOCK *x, int plane, int block,
-                                       TX_SIZE tx_size, ENTROPY_CONTEXT *a,
-                                       ENTROPY_CONTEXT *l) {
-  const uint8_t ctx = x->plane[plane].txb_entropy_ctx[block];
-  memset(a, ctx, tx_size_wide_unit[tx_size] * sizeof(*a));
-  memset(l, ctx, tx_size_high_unit[tx_size] * sizeof(*l));
+static INLINE void av2_set_txb_context(MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, ENTROPY_CONTEXT* a,
+                                       ENTROPY_CONTEXT* l) {
+    const uint8_t ctx = x->plane[plane].txb_entropy_ctx[block];
+    memset(a, ctx, tx_size_wide_unit[tx_size] * sizeof(*a));
+    memset(l, ctx, tx_size_high_unit[tx_size] * sizeof(*l));
 }
 
-void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col,
-                            BLOCK_SIZE plane_bsize, TX_SIZE tx_size, void *arg);
+void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
+                            void* arg);
 
-void av2_encode_intra_block_plane(const AV2_COMMON *cm, MACROBLOCK *x,
-                                  BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
+void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
                                   TRELLIS_OPT_TYPE enable_optimize_b);
 
 // void av2_encode_intra_block_joint_uv(const struct AV2_COMP *cpi, MACROBLOCK *x,
 //                                      BLOCK_SIZE bsize, RUN_TYPE dry_run,
 //                                      TRELLIS_OPT_TYPE enable_optimize_b);
 
-static INLINE int is_trellis_used(TRELLIS_OPT_TYPE optimize_b,
-                                  RUN_TYPE dry_run) {
-  if (optimize_b == NO_TRELLIS_OPT) return 0;
-  if (optimize_b == FINAL_PASS_TRELLIS_OPT && dry_run != OUTPUT_ENABLED)
-    return 0;
-  return 1;
+static INLINE int is_trellis_used(TRELLIS_OPT_TYPE optimize_b, RUN_TYPE dry_run) {
+    if (optimize_b == NO_TRELLIS_OPT) {
+        return 0;
+    }
+    if (optimize_b == FINAL_PASS_TRELLIS_OPT && dry_run != OUTPUT_ENABLED) {
+        return 0;
+    }
+    return 1;
 }
 
 // Scaling terms (precision of 12 bits) to perform tx-size specific
@@ -225,13 +217,12 @@ static INLINE int is_trellis_used(TRELLIS_OPT_TYPE optimize_b,
 // For transform blocks TX_8x8 and below     - an additional factor of 2 is used
 // For transform blocks max(width,height)=64 - currently not supported
 static const uint16_t dc_coeff_scale[TX_SIZES_ALL] = {
-  1024, 2048, 4096, 4096, 0, 1448, 1448, 2896, 2896, 2896, 2896, 0, 0,
-  2048, 2048, 4096, 4096, 0, 0,    2896, 2896, 0,    0,    0,    0,
+    1024, 2048, 4096, 4096, 0, 1448, 1448, 2896, 2896, 2896, 2896, 0, 0,
+    2048, 2048, 4096, 4096, 0, 0,    2896, 2896, 0,    0,    0,    0,
 };
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_ENCODER_ENCODEMB_H_
-
+#endif // AVM_AV2_ENCODER_ENCODEMB_H_

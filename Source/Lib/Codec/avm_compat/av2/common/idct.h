@@ -25,34 +25,26 @@
 extern "C" {
 #endif
 
-void inv_txfm_c(const tran_low_t *input, uint16_t *dest, int stride,
-                const TxfmParam *txfm_param);
+void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 
 #define MAX_TX_SCALE 1
 int av2_get_tx_scale(const TX_SIZE tx_size);
 
-void av2_inv_cross_chroma_tx_block(tran_low_t *dqcoeff_c1,
-                                   tran_low_t *dqcoeff_c2, TX_SIZE tx_size,
-                                   CctxType cctx_type, const int bd);
+void av2_inv_cross_chroma_tx_block(tran_low_t* dqcoeff_c1, tran_low_t* dqcoeff_c2, TX_SIZE tx_size, CctxType cctx_type,
+                                   const int bd);
 
-void av2_inverse_transform_block(const MACROBLOCKD *xd,
-                                 const tran_low_t *dqcoeff, int plane,
-                                 TX_TYPE tx_type, TX_SIZE tx_size,
-                                 uint16_t *dst, int stride, int eob,
-                                 int use_ddt, int reduced_tx_set);
-void av2_highbd_iwht4x4_add(const tran_low_t *input, uint16_t *dest, int stride,
-                            int eob, int bd);
+void av2_inverse_transform_block(const MACROBLOCKD* xd, const tran_low_t* dqcoeff, int plane, TX_TYPE tx_type,
+                                 TX_SIZE tx_size, uint16_t* dst, int stride, int eob, int use_ddt, int reduced_tx_set);
+void av2_highbd_iwht4x4_add(const tran_low_t* input, uint16_t* dest, int stride, int eob, int bd);
 
-void av2_highbd_iwht4x4_horz_add(const tran_low_t *input, uint16_t *dest,
-                                 int stride, int eob, int bd);
+void av2_highbd_iwht4x4_horz_add(const tran_low_t* input, uint16_t* dest, int stride, int eob, int bd);
 
-void av2_highbd_iwht4x4_vert_add(const tran_low_t *input, uint16_t *dest,
-                                 int stride, int eob, int bd);
+void av2_highbd_iwht4x4_vert_add(const tran_low_t* input, uint16_t* dest, int stride, int eob, int bd);
 
-void av2_inv_stxfm(tran_low_t *coeff, TxfmParam *txfm_param);
+void av2_inv_stxfm(tran_low_t* coeff, TxfmParam* txfm_param);
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_IDCT_H_
+#endif // AVM_AV2_COMMON_IDCT_H_

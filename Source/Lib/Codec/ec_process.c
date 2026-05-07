@@ -204,17 +204,17 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     }
 
                     //EbPictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
-                    context_ptr->coded_area_sb    = 0;
-                    context_ptr->coded_area_sb_uv = 0;
+                    //context_ptr->coded_area_sb    = 0;
+                    //context_ptr->coded_area_sb_uv = 0;
 
 #if 1
                     // Start temporary initializations
-                    int          mi_row = sb_origin_y >> MI_SIZE_LOG2;
-                    int          mi_col = sb_origin_x >> MI_SIZE_LOG2;
-                    MACROBLOCK  xc = { 0 };
-                    MACROBLOCK*  x = &xc;
+                    int         mi_row = sb_origin_y >> MI_SIZE_LOG2;
+                    int         mi_col = sb_origin_x >> MI_SIZE_LOG2;
+                    MACROBLOCK  xc     = {0};
+                    MACROBLOCK* x      = &xc;
                     //MACROBLOCKD  xdc;
-                    MACROBLOCKD* xd      = &x->e_mbd;
+                    MACROBLOCKD*     xd           = &x->e_mbd;
                     CB_COEFF_BUFFER* cb_coef_buff = calloc(1, sizeof(CB_COEFF_BUFFER));
                     // Dummy non-zero coefficients for DC + a few AC positions. - replaced with actual coeffs below
                     // The dummy SB uses BLOCK_64X64 with TX_MODE_LARGEST:
@@ -237,58 +237,58 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //cb_coef_buff->tcoeff[2][1]  = 0;   // Cr AC     (scan[2]=1)
                     //cb_coef_buff->tcoeff[2][64] = 4;   // Cr AC     (scan[3]=64)
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
-                    x->cb_coef_buff = cb_coef_buff;
-                    x->mbmi_ext_frame = &mbmi_ext_frame;
-                    x->mbmi_ext_frame->cb_offset[0] = 0;
-                    x->mbmi_ext_frame->cb_offset[1] = 0;
-                    x->mbmi_ext_frame->cb_offset[2] = 0;
-                    xd->tree_type        = SHARED_PART;
-                    xd->tile_ctx         = pcs->ec_info[tile_idx]->ec->fc;
-                    xd->above_right_mbmi = NULL;
-                    xd->bottom_left_mbmi = NULL;
-                    xd->is_chroma_ref    = 1;
-                    xd->plane[0].subsampling_x = 0;
-                    xd->plane[0].subsampling_y = 0;
-                    xd->plane[1].subsampling_x = 1;
-                    xd->plane[1].subsampling_y = 1;
-                    xd->plane[2].subsampling_x = 1;
-                    xd->plane[2].subsampling_y = 1;
-                    xd->lossless[0] = 0;
-                    xd->eob_u_flag = 0;
-                    MB_MODE_INFO mbmi = { 0 };
-                    mbmi.y_mode_idx               = 0;
-                    mbmi.joint_y_mode_delta_angle = 0;
-                    mbmi.uv_mode                  = 0;
-                    mbmi.uv_mode_idx              = 0;
-                    mbmi.sb_type[PLANE_TYPE_Y] = BLOCK_64X64;
-                    mbmi.sb_type[PLANE_TYPE_UV] = BLOCK_64X64;
-                    mbmi.segment_id = 0;
-                    mbmi.tx_partition_type[0] = 0;
-                    mbmi.txb_idx = 0;
-                    mbmi.fsc_mode[0] = 0;
-                    mbmi.fsc_mode[1] = 0;
-                    mbmi.ref_frame[0] = INTRA_FRAME;
-                    mbmi.ref_frame[1] = NONE_FRAME;
-                    mbmi.chroma_ref_info.bsize_base = BLOCK_64X64;
-                    MB_MODE_INFO* mbmi_ptr = &mbmi;
-                    xd->mi = &mbmi_ptr;
-                    xd->mi[0] = &mbmi;
-                    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
-                    av2cm->current_frame.frame_type = KEY_FRAME;
+                    x->cb_coef_buff                          = cb_coef_buff;
+                    x->mbmi_ext_frame                        = &mbmi_ext_frame;
+                    x->mbmi_ext_frame->cb_offset[0]          = 0;
+                    x->mbmi_ext_frame->cb_offset[1]          = 0;
+                    x->mbmi_ext_frame->cb_offset[2]          = 0;
+                    xd->tree_type                            = SHARED_PART;
+                    xd->tile_ctx                             = pcs->ec_info[tile_idx]->ec->fc;
+                    xd->above_right_mbmi                     = NULL;
+                    xd->bottom_left_mbmi                     = NULL;
+                    xd->is_chroma_ref                        = 1;
+                    xd->plane[0].subsampling_x               = 0;
+                    xd->plane[0].subsampling_y               = 0;
+                    xd->plane[1].subsampling_x               = 1;
+                    xd->plane[1].subsampling_y               = 1;
+                    xd->plane[2].subsampling_x               = 1;
+                    xd->plane[2].subsampling_y               = 1;
+                    xd->lossless[0]                          = 0;
+                    xd->eob_u_flag                           = 0;
+                    MB_MODE_INFO mbmi                        = {0};
+                    mbmi.y_mode_idx                          = 0;
+                    mbmi.joint_y_mode_delta_angle            = 0;
+                    mbmi.uv_mode                             = 0;
+                    mbmi.uv_mode_idx                         = 0;
+                    mbmi.sb_type[PLANE_TYPE_Y]               = BLOCK_64X64;
+                    mbmi.sb_type[PLANE_TYPE_UV]              = BLOCK_64X64;
+                    mbmi.segment_id                          = 0;
+                    mbmi.tx_partition_type[0]                = 0;
+                    mbmi.txb_idx                             = 0;
+                    mbmi.fsc_mode[0]                         = 0;
+                    mbmi.fsc_mode[1]                         = 0;
+                    mbmi.ref_frame[0]                        = INTRA_FRAME;
+                    mbmi.ref_frame[1]                        = NONE_FRAME;
+                    mbmi.chroma_ref_info.bsize_base          = BLOCK_64X64;
+                    MB_MODE_INFO* mbmi_ptr                   = &mbmi;
+                    xd->mi                                   = &mbmi_ptr;
+                    xd->mi[0]                                = &mbmi;
+                    AV2_COMMON* av2cm                        = pcs->ppcs->av2_cm;
+                    av2cm->current_frame.frame_type          = KEY_FRAME;
                     av2cm->bridge_frame_info.is_bridge_frame = 0;
-                    av2cm->bru.enabled = 0;
-                    av2cm->mi_params.mi_rows = pcs->ppcs->av1_cm->mi_rows;
-                    av2cm->mi_params.mi_cols = pcs->ppcs->av1_cm->mi_cols;
-                    av2cm->seq_params.subsampling_x = 1;
-                    av2cm->seq_params.subsampling_y = 1;
-                    av2cm->seq_params.monochrome = 0;
-                    av2cm->seq_params.enable_fsc = 0;
-                    av2cm->sb_size = BLOCK_64X64;
-                    av2cm->features.tx_mode = TX_MODE_LARGEST;
-                    av2cm->features.coded_lossless = 0;
-                    av2cm->features.tcq_mode = 0;
-                    av2cm->features.allow_parity_hiding = 0;
-                    av2cm->features.reduced_tx_set_used = 0;
+                    av2cm->bru.enabled                       = 0;
+                    av2cm->mi_params.mi_rows                 = pcs->ppcs->av1_cm->mi_rows;
+                    av2cm->mi_params.mi_cols                 = pcs->ppcs->av1_cm->mi_cols;
+                    av2cm->seq_params.subsampling_x          = 1;
+                    av2cm->seq_params.subsampling_y          = 1;
+                    av2cm->seq_params.monochrome             = 0;
+                    av2cm->seq_params.enable_fsc             = 0;
+                    av2cm->sb_size                           = BLOCK_64X64;
+                    av2cm->features.tx_mode                  = TX_MODE_LARGEST;
+                    av2cm->features.coded_lossless           = 0;
+                    av2cm->features.tcq_mode                 = 0;
+                    av2cm->features.allow_parity_hiding      = 0;
+                    av2cm->features.reduced_tx_set_used      = 0;
 
                     if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;
@@ -316,38 +316,53 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
                     // The left entropy context is with respect to the superblock (hence we apply an offset).
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->luma_dc_sign_level_coeff_na[tile_idx],
-                        mi_row << 2);
-                    xd->above_entropy_context[0] = (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array + mi_col; // offset by column position
-                    xd->left_entropy_context[0]= (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+                                                                        mi_row << 2);
+                    xd->above_entropy_context[0] =
+                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array +
+                        mi_col; // offset by column position
+                    xd->left_entropy_context[0] =
+                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cb_dc_sign_level_coeff_na[tile_idx],
-                        mi_row << 2);
-                    xd->above_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array + (mi_col >> 1); // chroma offset
-                    xd->left_entropy_context[1] = (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+                                                                        mi_row << 2);
+                    xd->above_entropy_context[1] =
+                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array +
+                        (mi_col >> 1); // chroma offset
+                    xd->left_entropy_context[1] =
+                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cr_dc_sign_level_coeff_na[tile_idx],
-                        mi_row << 2);
-                    xd->above_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array + (mi_col >> 1); // chroma offset
-                    xd->left_entropy_context[2] = (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+                                                                        mi_row << 2);
+                    xd->above_entropy_context[2] =
+                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array +
+                        (mi_col >> 1); // chroma offset
+                    xd->left_entropy_context[2] =
+                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     // the contexts under the pd should point to the correct block. Typically, they would be assigned from xd->above/left_entropy_context
                     // using an offset (see set_entropy_context). In that case, the contexts under xd would point to the start of the frame/sb. Here the
                     // offset are applied before setting the contexts under pd, so no additional offsets are necessary (they are essentially applied above).
                     xd->plane[0].above_entropy_context = xd->above_entropy_context[0];
-                    xd->plane[0].left_entropy_context = xd->left_entropy_context[0];
+                    xd->plane[0].left_entropy_context  = xd->left_entropy_context[0];
                     xd->plane[1].above_entropy_context = xd->above_entropy_context[1];
-                    xd->plane[1].left_entropy_context = xd->left_entropy_context[1];
+                    xd->plane[1].left_entropy_context  = xd->left_entropy_context[1];
                     xd->plane[2].above_entropy_context = xd->above_entropy_context[2];
-                    xd->plane[2].left_entropy_context = xd->left_entropy_context[2];
+                    xd->plane[2].left_entropy_context  = xd->left_entropy_context[2];
 
                     // Copy coeffs from encdec
                     cb_coef_buff->eobs[0][0] = sb_ptr->ptree->blk_data[0]->eob.y[0];
                     cb_coef_buff->eobs[1][0] = sb_ptr->ptree->blk_data[0]->eob.u[0];
                     cb_coef_buff->eobs[2][0] = sb_ptr->ptree->blk_data[0]->eob.v[0];
 
-                    svt_memcpy(cb_coef_buff->tcoeff[0], pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->y_buffer, 64 * 64 * sizeof(tran_low_t));
-                    svt_memcpy(cb_coef_buff->tcoeff[1], pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->u_buffer, 64 * 64 * sizeof(tran_low_t));
-                    svt_memcpy(cb_coef_buff->tcoeff[2], pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer, 64 * 64 * sizeof(tran_low_t));
+                    svt_memcpy(cb_coef_buff->tcoeff[0],
+                               pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->y_buffer,
+                               64 * 64 * sizeof(tran_low_t));
+                    svt_memcpy(cb_coef_buff->tcoeff[1],
+                               pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->u_buffer,
+                               64 * 64 * sizeof(tran_low_t));
+                    svt_memcpy(cb_coef_buff->tcoeff[2],
+                               pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer,
+                               64 * 64 * sizeof(tran_low_t));
 
                     // End temporary initializations
 #endif

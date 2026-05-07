@@ -1095,15 +1095,13 @@ static bool me_based_cdef_skip(PictureControlSet* pcs) {
  * Prepare Input Picture 16b
  *  Convert the 8-bit input picture to 16-bit format
  ******************************************************/
-static void prepare_input_picture16b(SequenceControlSet*  scs,
-                                     PictureControlSet*   pcs,
-                                     EbPictureBufferDesc* input_pic_8bit,
-                                     EbPictureBufferDesc* input_pic_16bit) {
+static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet* pcs,
+                                     EbPictureBufferDesc* input_pic_8bit, EbPictureBufferDesc* input_pic_16bit) {
     (void)scs;
     (void)pcs;
-    
+
     // Convert Y plane (luma)
-    uint8_t* buf_8bit_y  = input_pic_8bit->y_buffer;
+    uint8_t*  buf_8bit_y  = input_pic_8bit->y_buffer;
     uint16_t* buf_16bit_y = (uint16_t*)input_pic_16bit->y_buffer;
     svt_convert_8bit_to_16bit(buf_8bit_y,
                               input_pic_8bit->y_stride,
@@ -1111,9 +1109,9 @@ static void prepare_input_picture16b(SequenceControlSet*  scs,
                               input_pic_16bit->y_stride,
                               input_pic_8bit->width,
                               input_pic_8bit->height);
-    
+
     // Convert U plane (Cb chroma)
-    uint8_t* buf_8bit_u  = input_pic_8bit->u_buffer;
+    uint8_t*  buf_8bit_u  = input_pic_8bit->u_buffer;
     uint16_t* buf_16bit_u = (uint16_t*)input_pic_16bit->u_buffer;
     svt_convert_8bit_to_16bit(buf_8bit_u,
                               input_pic_8bit->u_stride,
@@ -1121,9 +1119,9 @@ static void prepare_input_picture16b(SequenceControlSet*  scs,
                               input_pic_16bit->u_stride,
                               input_pic_8bit->width >> 1,
                               input_pic_8bit->height >> 1);
-    
+
     // Convert V plane (Cr chroma)
-    uint8_t* buf_8bit_v  = input_pic_8bit->v_buffer;
+    uint8_t*  buf_8bit_v  = input_pic_8bit->v_buffer;
     uint16_t* buf_16bit_v = (uint16_t*)input_pic_16bit->v_buffer;
     svt_convert_8bit_to_16bit(buf_8bit_v,
                               input_pic_8bit->v_stride,
@@ -1183,8 +1181,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         pcs->avg_me_clpx               = 0;
 
         //CHKN TODO Revisit after aving 8bit prediction path
-        prepare_input_picture16b(scs, pcs,  pcs->ppcs->enhanced_pic, pcs->input_frame16bit);
-
+        prepare_input_picture16b(scs, pcs, pcs->ppcs->enhanced_pic, pcs->input_frame16bit);
 
         if (pcs->slice_type != I_SLICE) {
             uint32_t b64_idx;

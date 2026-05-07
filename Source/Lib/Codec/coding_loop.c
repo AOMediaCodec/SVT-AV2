@@ -1813,13 +1813,13 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt++].av1xd = sb_ptr->av1xd;
     // MFMV Update
     if (pcs->scs->mfmv_enabled && pcs->slice_type != I_SLICE && pcs->ppcs->is_ref) {
-        uint32_t           mi_stride = pcs->mi_stride;
-        int32_t            mi_row    = ctx->blk_org_y >> MI_SIZE_LOG2;
-        int32_t            mi_col    = ctx->blk_org_x >> MI_SIZE_LOG2;
-        const int32_t      offset    = mi_row * mi_stride + mi_col;
-        MbModeInfo*        mbmi      = pcs->mi_grid_base[offset];
-        const int          x_mis = AOMMIN(ctx->blk_geom->bwidth >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_cols - mi_col);
-        const int          y_mis = AOMMIN(ctx->blk_geom->bheight >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_rows - mi_row);
+        uint32_t      mi_stride = pcs->mi_stride;
+        int32_t       mi_row    = ctx->blk_org_y >> MI_SIZE_LOG2;
+        int32_t       mi_col    = ctx->blk_org_x >> MI_SIZE_LOG2;
+        const int32_t offset    = mi_row * mi_stride + mi_col;
+        MbModeInfo*   mbmi      = pcs->mi_grid_base[offset];
+        const int     x_mis     = AOMMIN(ctx->blk_geom->bwidth >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_cols - mi_col);
+        const int     y_mis     = AOMMIN(ctx->blk_geom->bheight >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_rows - mi_row);
 
         EbReferenceObject* obj_l0 = (EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
 
