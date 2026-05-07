@@ -37,13 +37,14 @@ extern "C" {
 // Debugging macros
 #define SHUT_LIGHT_PD_PATHS 1
 #define SHUT_PD0            1
-#define USE_64X64_ONLY      1 // Assumes picture dimensions can support 64x64 at boundaries. Overrides USE_32X32_ONLY
-#define USE_32X32_ONLY      1 // Assumes picture dimensions can support 32x32 at boundaries
+#define USE_64X64_ONLY      0 // Assumes picture dimensions can support 64x64 at boundaries. Overrides USE_32X32_ONLY
+#define USE_32X32_ONLY      0 // Assumes picture dimensions can support 32x32 at boundaries
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
 #define SHUT_FILTERS        1 // Shut DLF, CDEF, Restoration
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
+#define CODE_ALL_SKIP       1 // Send 0 coeffs to decoder (done to avoid CI issues)
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
