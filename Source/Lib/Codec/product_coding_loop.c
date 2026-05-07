@@ -6412,7 +6412,11 @@ static INLINE void opt_non_translation_motion_mode(PictureControlSet* pcs, ModeD
 
 static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            EbPictureBufferDesc* input_pic, BlockLocation* loc) {
+#if USE_AV2_FULL_LOOP
+    int use_new_full_loop = 1;
+#else
     int use_new_full_loop = 0;
+#endif
     if (use_new_full_loop) {
         av2_full_loop_core(pcs, ctx, cand_bf, input_pic, loc);
         return;

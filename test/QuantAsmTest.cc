@@ -268,7 +268,7 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
 
     SVTRandom *rnd_;          /**< random int for 8bit and 10bit coeffs */
     Quants qtab_quants_;      /**< quant table */
-    Dequants qtab_deq_;       /**< dequant table */
+    SV1_Dequants qtab_deq_;   /**< dequant table */
     TranLow coeff_min_;       /**< min input coeff value */
     TranLow coeff_max_;       /**< max input coeff value */
     QuantizeFunc quant_ref_;  /**< reference quantize function */

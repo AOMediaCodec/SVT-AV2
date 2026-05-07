@@ -732,7 +732,7 @@ INSTANTIATE_TEST_SUITE_P(NEON, InvTxfm2dAsmType2Test,
 using LowbdInvTxfm2dAddFunc = void (*)(const TranLow *dqcoeff, uint8_t *dst_r,
                                        int32_t stride_r, uint8_t *dst_w,
                                        int32_t stride_w,
-                                       const TxfmParam *txfm_param);
+                                       const SV1_TxfmParam *txfm_param);
 
 using InvTxfm2AddParam = std::tuple<LowbdInvTxfm2dAddFunc, int>;
 
@@ -749,7 +749,7 @@ class InvTxfm2dAddTest
     }
 
     void run_svt_av2_inv_txfm_add_test(const TxSize tx_size, int32_t lossless) {
-        TxfmParam txfm_param;
+        SV1_TxfmParam txfm_param;
         txfm_param.bd = bd_;
         txfm_param.lossless = lossless;
         txfm_param.tx_size = tx_size;

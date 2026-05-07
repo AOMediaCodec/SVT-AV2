@@ -44,7 +44,9 @@ extern "C" {
 #define SHUT_TXT_TXS        1
 #define SHUT_FILTERS        1 // Shut DLF, CDEF, Restoration
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
-#define CODE_ALL_SKIP       1 // Send 0 coeffs to decoder (done to avoid CI issues)
+#define USE_REAL_COEFFS     0 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
+#define USE_AV2_INTRA_PRED  0 // Use AV2 intra pred
+#define USE_AV2_FULL_LOOP   0 // Use AV2 full loop
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one

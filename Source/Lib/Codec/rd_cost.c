@@ -82,7 +82,7 @@ void svt_av2_txb_init_levels_c(const TranLow* const coeff, const int32_t width, 
     uint8_t*      ls     = levels;
 
     memset(levels - SV1_TX_PAD_TOP * stride, 0, sizeof(*levels) * SV1_TX_PAD_TOP * stride);
-    memset(levels + stride * height, 0, sizeof(*levels) * (TX_PAD_BOTTOM * stride + TX_PAD_END));
+    memset(levels + stride * height, 0, sizeof(*levels) * (SV1_TX_PAD_BOTTOM * stride + SV1_TX_PAD_END));
 
     for (int32_t i = 0; i < height; i++) {
         for (int32_t j = 0; j < width; j++) {

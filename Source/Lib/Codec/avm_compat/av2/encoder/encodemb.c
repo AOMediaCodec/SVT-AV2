@@ -632,7 +632,7 @@ static AV2_QUANT_FACADE quant_func_list[AV2_XFORM_QUANT_TYPES] = {
 //
 void av2_xform_quant(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, int blk_row, int blk_col,
                      BLOCK_SIZE plane_bsize, TxfmParam* txfm_param, QUANT_PARAM* qparam) {
-    MACROBLOCKD* const  xd   = &x->e_mbd;
+    MACROBLOCKD* const xd = &x->e_mbd;
     //MB_MODE_INFO* const mbmi = xd->mi[0];
     //const struct macroblock_plane *const p = &x->plane[plane];
     //const int is_inter = is_inter_block(mbmi, xd->tree_type);
@@ -1473,7 +1473,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 
         //const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
         //int use_tcq = tcq_enable(cm->features.tcq_mode,
-            //         xd->lossless[mbmi->segment_id], plane, tx_class);
+        //         xd->lossless[mbmi->segment_id], plane, tx_class);
         //if (use_tcq) {
         //    // Dropout setting should be disabled when Trellis Coded Quant is
         //    // enabled.

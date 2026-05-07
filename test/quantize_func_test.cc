@@ -76,7 +76,7 @@ typedef tuple<QuantizeQmFunc, QuantizeQmFunc, TxSize, QuantType, EbBitDepth>
 
 typedef struct {
     Quants quant;
-    Dequants dequant;
+    SV1_Dequants dequant;
 } QuanTable;
 
 const int kTestNum = 1000;
