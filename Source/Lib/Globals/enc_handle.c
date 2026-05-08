@@ -4084,7 +4084,10 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv2EncConfiguration*
 #endif
 
     // Padding Offsets
-    scs->b64_size                          = 64;
+    scs->b64_size = 64;
+#if FORCE_ALL_INTRA
+    config_struct->intra_period_length = 0;
+#endif
     scs->static_config.intra_period_length = config_struct->intra_period_length;
     scs->static_config.avif                = config_struct->avif;
     scs->allintra                          = (scs->static_config.intra_period_length == 0 || scs->static_config.avif ||
