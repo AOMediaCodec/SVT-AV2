@@ -2243,7 +2243,11 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
         break;
     }
     // Set the Multi-Pass PD level
+#if SHUT_PD0
+    pcs->multi_pass_pd_level = MULTI_PASS_PD_OFF;
+#else
     pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
+#endif
 
     // Set intra-bc level
     uint8_t intrabc_level = 0;
@@ -2359,7 +2363,11 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     const uint8_t         fast_decode      = scs->static_config.fast_decode;
     const uint8_t         sc_class1        = pcs->sc_class1;
     // Set the Multi-Pass PD level
+#if SHUT_PD0
+    pcs->multi_pass_pd_level = MULTI_PASS_PD_OFF;
+#else
     pcs->multi_pass_pd_level = MULTI_PASS_PD_ON;
+#endif
 
     // Set intra-bc level
     uint8_t intrabc_level;

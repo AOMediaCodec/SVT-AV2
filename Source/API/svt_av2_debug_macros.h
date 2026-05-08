@@ -47,6 +47,7 @@ extern "C" {
 #define USE_REAL_COEFFS     0 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
 #define USE_AV2_INTRA_PRED  0 // Use AV2 intra pred
 #define USE_AV2_FULL_LOOP   0 // Use AV2 full loop
+#define FORCE_ALL_INTRA     0 // Force every frame to be a keyframe since only keyframes are supported for now
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
