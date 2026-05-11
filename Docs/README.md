@@ -9,6 +9,7 @@
 - [List of All Parameters](Parameters.md)
 - [Build Guide](Build-Guide.md)
 - [SVT-AV2 Contribution Guide](Contribute.md)
+- [Coding Conventions](CodingConventions.md)
 - [Common Questions/Issues](CommonQuestions.md)
 
 ## Design Documents
