@@ -27,18 +27,18 @@
 extern "C" {
 #endif
 
-EbErrorType svt_aom_motion_estimation_b64(PictureParentControlSet* pcs, uint32_t b64_index, uint32_t b64_origin_x,
-                                          uint32_t b64_origin_y, MeContext* me_ctx, EbPictureBufferDesc* input_ptr);
+SvtErrorType svt_aom_motion_estimation_b64(PictureParentControlSet* pcs, uint32_t b64_index, uint32_t b64_origin_x,
+                                           uint32_t b64_origin_y, MeContext* me_ctx, EbPictureBufferDesc* input_ptr);
 
 void svt_aom_downsample_2d_c(uint8_t* input_samples, uint32_t input_stride, uint32_t input_area_width,
                              uint32_t input_area_height, uint8_t* decim_samples, uint32_t decim_stride,
                              uint32_t decim_step);
 
-EbErrorType open_loop_intra_search_sb(PictureParentControlSet* pcs, uint32_t sb_index,
-                                      MotionEstimationContext_t* me_context_ptr, EbPictureBufferDesc* input_ptr);
+SvtErrorType open_loop_intra_search_sb(PictureParentControlSet* pcs, uint32_t sb_index,
+                                       MotionEstimationContext_t* me_context_ptr, EbPictureBufferDesc* input_ptr);
 
-EbErrorType av1_open_loop_intra_search(PictureParentControlSet* pcs, MotionEstimationContext_t* me_context_ptr,
-                                       EbPictureBufferDesc* input_ptr);
+SvtErrorType av1_open_loop_intra_search(PictureParentControlSet* pcs, MotionEstimationContext_t* me_context_ptr,
+                                        EbPictureBufferDesc* input_ptr);
 #define a_b_c 0
 #define a_c_b 1
 #define b_a_c 2

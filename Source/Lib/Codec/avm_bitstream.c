@@ -243,11 +243,11 @@ static size_t obu_mem_move_avm(uint32_t obu_header_size, uint32_t obu_payload_si
  * Byte 0: [ext=0 | type=OBU_TEMPORAL_DELIMITER(2) | temporal=0] = 0x08
  * Byte 1: 0x00  (zero-payload ULEB128)
  */
-EbErrorType svt_avm_encode_td(uint8_t* output_bitstream_ptr) {
+SvtErrorType svt_avm_encode_td(uint8_t* output_bitstream_ptr) {
     assert(output_bitstream_ptr != NULL);
     output_bitstream_ptr[0] = 0x01; // ULEB128(1) — size = 1 byte (header only, no payload)
     output_bitstream_ptr[1] = 0x08;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /* =========================================================================
@@ -875,7 +875,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
  * AV2 Sequence Header OBU.
  *
  */
-EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs) {
+SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs) {
     OutputBitstreamUnit* output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
     uint8_t*             data                 = output_bitstream_ptr->buffer_av1;
 
@@ -897,7 +897,7 @@ EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs
 
     data += obu_header_size + obu_payload_size + length_field_size;
     output_bitstream_ptr->buffer_av1 = data;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // Same function as write_uniform but writing to uncompresses header wb
@@ -1505,7 +1505,7 @@ static AVM_INLINE void encode_quantization(const CommonQuantParams* const quant_
     const /*avm_bit_depth_t*/ int bit_depth           = seq_params->bit_depth;
     bool                          separate_uv_delta_q = seq_params->separate_uv_delta_q;
     avm_wb_write_literal(
-        wb, quant_params->base_qindex, bit_depth == /*AVM_BITS_8*/ EB_EIGHT_BIT ? QINDEX_BITS_UNEXT : QINDEX_BITS);
+        wb, quant_params->base_qindex, bit_depth == /*AVM_BITS_8*/ SVT_EIGHT_BIT ? QINDEX_BITS_UNEXT : QINDEX_BITS);
 
     if (seq_params->y_dc_delta_q_enabled) {
         write_delta_q(wb, quant_params->y_dc_delta_q);
@@ -2341,7 +2341,7 @@ static AVM_INLINE void write_uncompressed_header(
             avm_wb_write_literal(
                 wb,
                 quant_params->base_qindex,
-                cm->seq_params.bit_depth == /*AVM_BITS_8*/ EB_EIGHT_BIT ? QINDEX_BITS_UNEXT : QINDEX_BITS);
+                cm->seq_params.bit_depth == /*AVM_BITS_8*/ SVT_EIGHT_BIT ? QINDEX_BITS_UNEXT : QINDEX_BITS);
             if (av2_num_planes(cm) > 1 && cm->seq_params.uv_ac_delta_q_enabled) {
                 const int diff_uv_delta = (quant_params->u_ac_delta_q != quant_params->v_ac_delta_q);
                 if (cm->seq_params.separate_uv_delta_q) {
@@ -2536,7 +2536,7 @@ static uint32_t write_tilegroup_header(AV2_COMMON* cm, ObuType obu_type, struct 
  *   [write_tilegroup_header]  first_tile_group_in_frame + frame_header + tile_indices
  *   [tile data]               tile_size_prefix? + entropy-coded tile bytes
  */
-EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing) {
+SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing) {
     OutputBitstreamUnit*     output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;
     PictureParentControlSet* ppcs                 = pcs->ppcs;
     Av1Common* const         cm                   = ppcs->av1_cm;
@@ -2598,5 +2598,5 @@ EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet*
     data += curr_data_size;
 
     output_bitstream_ptr->buffer_av1 = data;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

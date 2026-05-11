@@ -65,8 +65,8 @@ static void source_based_operations_context_dctor(EbPtr p) {
 /************************************************
  * Source Based Operation Context Constructor
  ************************************************/
-EbErrorType svt_aom_source_based_operations_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                         int tpl_index, int index) {
+SvtErrorType svt_aom_source_based_operations_context_ctor(EbThreadContext*   thread_ctx,
+                                                          const EbEncHandle* enc_handle_ptr, int tpl_index, int index) {
     SourceBasedOperationsContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
@@ -80,7 +80,7 @@ EbErrorType svt_aom_source_based_operations_context_ctor(EbThreadContext* thread
     context_ptr->picture_demux_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->picture_demux_results_resource_ptr, index);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
@@ -95,8 +95,8 @@ static void tpl_disp_context_dctor(EbPtr p) {
 /*
      TPL dispenser context cctor
 */
-EbErrorType svt_aom_tpl_disp_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
-                                          int tasks_index) {
+SvtErrorType svt_aom_tpl_disp_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+                                           int tasks_index) {
     TplDispenserContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
 
@@ -109,7 +109,7 @@ EbErrorType svt_aom_tpl_disp_context_ctor(EbThreadContext* thread_ctx, const EbE
     context_ptr->tpl_disp_fb_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->tpl_disp_res_srm,
                                                                               tasks_index);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /* this function sets up ME refs for a regular pic*/
@@ -489,13 +489,13 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
         scs->static_config.extended_crf_qindex_offset;
     qIndex          = AOMMIN(MAXQ, qIndex);
     uint32_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(
-                          EB_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
+                          SVT_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
         TPL_RDMULT_SCALING_FACTOR;
 #else
     int32_t qIndex = quantizer_to_qindex[(uint8_t)scs->static_config.qp] +
         scs->static_config.extended_crf_qindex_offset;
     qIndex          = AOMMIN(MAXQ, qIndex);
-    uint32_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(EB_EIGHT_BIT, pcs->update_type, qIndex) /
+    uint32_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(SVT_EIGHT_BIT, pcs->update_type, qIndex) /
         TPL_RDMULT_SCALING_FACTOR;
 #endif
     svt_tpl_init_mv_cost_params(&ms_params->mv_cost_params, &ref_mv, qIndex, rdmult,
@@ -1402,10 +1402,10 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
     }
 #if CONFIG_EXTQUANT
     *base_rdmult = svt_aom_compute_rd_mult_based_on_qindex(
-                       EB_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
+                       SVT_EIGHT_BIT, pcs->update_type, pcs->scs->base_y_dc_delta_q, qIndex) /
         TPL_RDMULT_SCALING_FACTOR;
 #else
-    *base_rdmult = svt_aom_compute_rd_mult_based_on_qindex(EB_EIGHT_BIT, pcs->update_type, qIndex) /
+    *base_rdmult = svt_aom_compute_rd_mult_based_on_qindex(SVT_EIGHT_BIT, pcs->update_type, qIndex) /
         TPL_RDMULT_SCALING_FACTOR;
 #endif
 
@@ -1724,12 +1724,12 @@ void svt_aom_generate_r0beta(PictureParentControlSet* pcs) {
 /************************************************
  * Allocate and initialize buffers needed for tpl
  ************************************************/
-static EbErrorType init_tpl_buffers(EncodeContext* enc_ctx) {
+static SvtErrorType init_tpl_buffers(EncodeContext* enc_ctx) {
     for (int frame_idx = 0; frame_idx < MAX_TPL_LA_SW; frame_idx++) {
         enc_ctx->poc_map_idx[frame_idx]                = -1;
         enc_ctx->mc_flow_rec_picture_buffer[frame_idx] = NULL;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /************************************************
@@ -1827,8 +1827,8 @@ typedef struct TplRefList {
 /************************************************
  * Genrate TPL MC Flow Based on frames in the tpl group
  ************************************************/
-static EbErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, PictureParentControlSet* pcs,
-                               SourceBasedOperationsContext* context_ptr) {
+static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, PictureParentControlSet* pcs,
+                                SourceBasedOperationsContext* context_ptr) {
     int32_t  frames_in_sw         = MIN(MAX_TPL_LA_SW, pcs->tpl_group_size);
     uint32_t picture_width_in_mb  = (pcs->enhanced_pic->width + 16 - 1) / 16;
     uint32_t picture_height_in_mb = (pcs->enhanced_pic->height + 16 - 1) / 16;
@@ -2010,7 +2010,7 @@ static EbErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs, 
         }
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*

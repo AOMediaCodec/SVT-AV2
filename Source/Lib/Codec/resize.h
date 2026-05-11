@@ -60,13 +60,13 @@ void svt_aom_reset_resized_picture(SequenceControlSet* scs, PictureParentControl
 
 uint8_t svt_aom_get_denom_idx(uint8_t scale_denom);
 
-EbErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** picture_ptr,
-                                                       EbPictureBufferDesc*  picture_ptr_for_reference,
-                                                       superres_params_type  spr_params);
+SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** picture_ptr,
+                                                        EbPictureBufferDesc*  picture_ptr_for_reference,
+                                                        superres_params_type  spr_params);
 
-EbErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBufferDesc* dst, int bd, const int num_planes,
-                                 const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
-                                 uint32_t buffer_enable_mask, uint8_t is_2bcompress);
+SvtErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBufferDesc* dst, int bd,
+                                  const int num_planes, const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
+                                  uint32_t buffer_enable_mask, uint8_t is_2bcompress);
 
 static INLINE int coded_to_superres_mi(int mi_col, int denom) {
     return (mi_col * denom + SCALE_NUMERATOR / 2) / SCALE_NUMERATOR;

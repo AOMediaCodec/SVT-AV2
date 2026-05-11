@@ -70,7 +70,7 @@ typedef struct EbReferenceObject {
 typedef struct EbReferenceObjectDescInitData {
     EbPictureBufferDescInitData reference_picture_desc_init_data;
     int8_t                      hbd_md;
-    EbSvtAv2EncConfiguration*   static_config;
+    SvtAv2EncConfiguration*     static_config;
 } EbReferenceObjectDescInitData;
 
 typedef struct EbPaReferenceObject {
@@ -110,14 +110,14 @@ typedef struct EbTplReferenceObjectDescInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-EbErrorType svt_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-EbErrorType svt_reference_object_reset(EbReferenceObject* obj, SequenceControlSet* scs);
+SvtErrorType svt_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_reference_object_reset(EbReferenceObject* obj, SequenceControlSet* scs);
 
-EbErrorType svt_pa_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-EbErrorType svt_tpl_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-void        svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParentControlSet* pcs);
-EbErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj_, SequenceControlSet* scs);
-EbErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, SequenceControlSet* scs);
-EbErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceControlSet* scs);
+SvtErrorType svt_pa_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_tpl_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+void         svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParentControlSet* pcs);
+SvtErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj_, SequenceControlSet* scs);
+SvtErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, SequenceControlSet* scs);
+SvtErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceControlSet* scs);
 
 #endif //EbReferenceObject_h

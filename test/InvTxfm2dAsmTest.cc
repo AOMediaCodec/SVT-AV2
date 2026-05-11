@@ -854,20 +854,20 @@ TEST_P(InvTxfm2dAddTest, svt_av2_inv_txfm_add) {
 INSTANTIATE_TEST_SUITE_P(
     SSSE3, InvTxfm2dAddTest,
     ::testing::Combine(::testing::Values(svt_av2_inv_txfm_add_ssse3),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
-                                         static_cast<int>(EB_TEN_BIT))));
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT),
+                                         static_cast<int>(SVT_TEN_BIT))));
 
 INSTANTIATE_TEST_SUITE_P(
     AVX2, InvTxfm2dAddTest,
     ::testing::Combine(::testing::Values(svt_av2_inv_txfm_add_avx2),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
-                                         static_cast<int>(EB_TEN_BIT))));
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT),
+                                         static_cast<int>(SVT_TEN_BIT))));
 
 INSTANTIATE_TEST_SUITE_P(
     dav1d_AVX2, InvTxfm2dAddTest,
     ::testing::Combine(::testing::Values(svt_dav1d_inv_txfm_add_avx2),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
-                                         static_cast<int>(EB_TEN_BIT))));
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT),
+                                         static_cast<int>(SVT_TEN_BIT))));
 
 #endif  // ARCH_X86_64
 
@@ -875,8 +875,8 @@ INSTANTIATE_TEST_SUITE_P(
 INSTANTIATE_TEST_SUITE_P(
     dav1d_NEON, InvTxfm2dAddTest,
     ::testing::Combine(::testing::Values(svt_dav1d_inv_txfm_add_neon),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT),
-                                         static_cast<int>(EB_TEN_BIT))));
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT),
+                                         static_cast<int>(SVT_TEN_BIT))));
 #endif  // ARCH_AARCH64
 
 using HandleTransformFunc = uint64_t (*)(int32_t *output);

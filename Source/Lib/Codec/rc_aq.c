@@ -21,38 +21,38 @@
 // These functions use formulaic calculations to make playing with the
 // quantizer tables easier. If necessary they can be replaced by lookup
 // tables if and when things settle down in the experimental Bitstream
-int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, EbBitDepth bit_depth) {
+int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, SvtBitDepth bit_depth) {
     // Convert the index to a real Q value (scaled down to match old Q values)
     switch (bit_depth) {
 #if CONFIG_EXTQUANT
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (6 - QUANT_TABLE_BITS);
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (4 - QUANT_TABLE_BITS);
-    case EB_TWELVE_BIT:
+    case SVT_TWELVE_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (3 - QUANT_TABLE_BITS);
 #else
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << 6; // / 4.0;
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << 4; // / 16.0;
-    case EB_TWELVE_BIT:
+    case SVT_TWELVE_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << 3; // / 64.0;
 #endif
     default:
-        assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+        assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1;
     }
 }
 
-int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, EbBitDepth bit_depth) {
+int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, SvtBitDepth bit_depth) {
     int32_t start_index  = MAXQ;
     int32_t target_index = MAXQ;
     int32_t i;
 
     // Convert the average q value to an index.
 #if CONFIG_EXTQUANT
-    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - EB_EIGHT_BIT)); ++i) {
+    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
 #else
     for (i = MINQ; i < MAXQ; ++i) {
 #endif
@@ -64,7 +64,7 @@ int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, EbBit
 
     // Convert the q target to an index
 #if CONFIG_EXTQUANT
-    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - EB_EIGHT_BIT)); ++i) {
+    for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
 #else
     for (i = MINQ; i < MAXQ; ++i) {
 #endif
@@ -92,10 +92,10 @@ int variance_comp_int(const void* a, const void* b) {
 
 #if CONFIG_EXTQUANT
 static int av1_get_deltaq_sb_variance_boost(uint16_t base_q_idx, uint16_t* variances, uint8_t strength,
-                                            EbBitDepth bit_depth, uint8_t octile, uint8_t curve) {
+                                            SvtBitDepth bit_depth, uint8_t octile, uint8_t curve) {
 #else
 static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* variances, uint8_t strength,
-                                            EbBitDepth bit_depth, uint8_t octile, uint8_t curve) {
+                                            SvtBitDepth bit_depth, uint8_t octile, uint8_t curve) {
 #endif
     // boost q_index based on empirical visual testing, strength 2
     // variance     qstep_ratio boost (@ base_q_idx 255)
@@ -414,7 +414,7 @@ static void generate_b64_me_qindex_map(PictureControlSet* pcs) {
     }
 }
 
-static int svt_av2_get_deltaq_offset(EbBitDepth bit_depth, int qindex,
+static int svt_av2_get_deltaq_offset(SvtBitDepth bit_depth, int qindex,
 #if CONFIG_EXTQUANT
                                      int base_y_dc_delta_q,
 #endif
@@ -503,8 +503,8 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
     }
     assert(base_block_count > 0);
 
-    EbBitDepth bit_depth   = pcs->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT;
-    double     orig_rdmult = svt_aom_compute_rd_mult(
+    SvtBitDepth bit_depth   = pcs->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
+    double      orig_rdmult = svt_aom_compute_rd_mult(
         pcs, ppcs->frm_hdr.quantization_params.base_q_idx, ppcs->frm_hdr.quantization_params.base_q_idx, bit_depth);
     double new_rdmult = svt_aom_compute_rd_mult(
         pcs,

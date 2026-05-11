@@ -73,11 +73,11 @@ typedef enum rate_factor_level {
 #define CR_SEGMENT_ID_BOOST1 1
 #define CR_SEGMENT_ID_BOOST2 2
 
-extern const int svt_av2_non_base_qindex_weight_ref[EB_MAX_TEMPORAL_LAYERS];
-extern const int svt_av2_non_base_qindex_weight_wq[EB_MAX_TEMPORAL_LAYERS];
+extern const int svt_av2_non_base_qindex_weight_ref[SVT_MAX_TEMPORAL_LAYERS];
+extern const int svt_av2_non_base_qindex_weight_wq[SVT_MAX_TEMPORAL_LAYERS];
 
-extern const double svt_av2_tpl_hl_islice_div_factor[EB_MAX_TEMPORAL_LAYERS];
-extern const double svt_av2_tpl_hl_base_frame_div_factor[EB_MAX_TEMPORAL_LAYERS];
+extern const double svt_av2_tpl_hl_islice_div_factor[SVT_MAX_TEMPORAL_LAYERS];
+extern const double svt_av2_tpl_hl_base_frame_div_factor[SVT_MAX_TEMPORAL_LAYERS];
 
 extern const double svt_av2_r0_weight[3];
 extern const double svt_av2_qp_scale_compress_weight[4];
@@ -117,8 +117,8 @@ typedef struct {
     uint8_t      resize_denom;
 } ResizePendingParams;
 
-EbErrorType svt_aom_rate_control_coded_frames_stats_context_ctor(coded_frames_stats_entry* entry_ptr,
-                                                                 uint64_t                  picture_number);
+SvtErrorType svt_aom_rate_control_coded_frames_stats_context_ctor(coded_frames_stats_entry* entry_ptr,
+                                                                  uint64_t                  picture_number);
 
 typedef struct RATE_CONTROL {
     int     last_boosted_qindex; // Last boosted GF/KF/ARF q
@@ -246,8 +246,8 @@ void svt_av2_variance_adjust_qp(struct PictureControlSet* pcs);
 void svt_aom_sb_qp_derivation_tpl_la(struct PictureControlSet* pcs);
 void svt_av2_normalize_sb_delta_q(struct PictureControlSet* pcs);
 
-int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, EbBitDepth bit_depth);
-int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, EbBitDepth bit_depth);
+int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, SvtBitDepth bit_depth);
+int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, SvtBitDepth bit_depth);
 
 void svt_aom_cyclic_refresh_init(struct PictureParentControlSet* ppcs);
 
@@ -263,8 +263,8 @@ void svt_av2_rc_postencode_update(struct PictureParentControlSet* ppcs);
 
 // common stuff
 void    svt_av2_rc_init(struct SequenceControlSet* scs);
-int32_t svt_av2_compute_qdelta(double qstart, double qtarget, EbBitDepth bit_depth);
-double  svt_av2_convert_qindex_to_q(int32_t qindex, EbBitDepth bit_depth);
+int32_t svt_av2_compute_qdelta(double qstart, double qtarget, SvtBitDepth bit_depth);
+double  svt_av2_convert_qindex_to_q(int32_t qindex, SvtBitDepth bit_depth);
 int     svt_av2_calculate_boost_bits(int frame_count, int boost, int64_t total_group_bits);
 int     svt_av2_compute_deltaq(struct PictureParentControlSet* ppcs, int q, double rate_ratio_qdelta);
 
@@ -281,36 +281,36 @@ int svt_av2_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, doub
 
 #if CONFIG_EXTQUANT
 uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
-                                 EbBitDepth bit_depth);
+                                 SvtBitDepth bit_depth);
 uint32_t svt_aom_compute_fast_lambda(struct PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
-                                     EbBitDepth bit_depth);
+                                     SvtBitDepth bit_depth);
 #else
 uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
-                                 EbBitDepth bit_depth);
+                                 SvtBitDepth bit_depth);
 uint32_t svt_aom_compute_fast_lambda(struct PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
-                                     EbBitDepth bit_depth);
+                                     SvtBitDepth bit_depth);
 #endif
 
 void capped_crf_reencode(struct PictureParentControlSet* ppcs, int* const q);
 
 #if CONFIG_EXTQUANT
-int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv2FrameUpdateType update_type,
+int svt_aom_compute_rd_mult_based_on_qindex(SvtBitDepth bit_depth, SvtAv2FrameUpdateType update_type,
                                             int base_y_dc_delta_q, int qindex);
 #else
-int svt_aom_compute_rd_mult_based_on_qindex(EbBitDepth bit_depth, SvtAv2FrameUpdateType update_type, int qindex);
+int svt_aom_compute_rd_mult_based_on_qindex(SvtBitDepth bit_depth, SvtAv2FrameUpdateType update_type, int qindex);
 #endif
 void svt_aom_lambda_assign(struct PictureControlSet* pcs, uint32_t* fast_lambda, uint32_t* full_lambda,
 #if CONFIG_EXTQUANT
-                           EbBitDepth bit_depth, uint16_t qp_index, bool multiply_lambda);
+                           SvtBitDepth bit_depth, uint16_t qp_index, bool multiply_lambda);
 #else
-                           EbBitDepth bit_depth, uint8_t qp_index, bool multiply_lambda);
+                           SvtBitDepth bit_depth, uint8_t qp_index, bool multiply_lambda);
 #endif
 void recode_loop_update_q(struct PictureParentControlSet* ppcs, bool* const loop, int* const q, int* const q_low,
                           int* const q_high, const int top_index, const int bottom_index, int* const undershoot_seen,
                           int* const overshoot_seen, int* const low_cr_seen, const int loop_count);
 
-EbErrorType svt_aom_rate_control_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                              int me_port_index);
+SvtErrorType svt_aom_rate_control_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                               int me_port_index);
 
 void* svt_aom_rate_control_kernel(void* input_ptr);
 

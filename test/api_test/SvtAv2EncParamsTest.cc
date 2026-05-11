@@ -36,8 +36,8 @@ namespace {
  * to the encoder and check if encoder return correctly.
  *
  * Expected result:
- * For default value and valid values, encoder should return EB_ErrorNone.
- * For invalid value, encoder should return EB_ErrorBadParameter.
+ * For default value and valid values, encoder should return SVT_ErrorNone.
+ * For invalid value, encoder should return SVT_ErrorBadParameter.
  *
  * Test coverage:
  * Almost all the encoder parameters except frame_rate_numerator and
@@ -75,7 +75,7 @@ class EncParamTestBase : public ::testing::Test {
     // Sets up the test fixture.
     virtual void SetUp() override {
         // initialize encoder and get handle
-        ASSERT_EQ(EB_ErrorNone,
+        ASSERT_EQ(SVT_ErrorNone,
                   svt_av2_enc_init_handle(&ctxt_.enc_handle, &ctxt_.enc_params))
             << "svt_av2_enc_init_handle failed";
         // setup encoder parameters with all default
@@ -98,10 +98,10 @@ class EncParamTestBase : public ::testing::Test {
         // does not call svt_av2_enc_init, but there is huge memory leak if only
         // calls svt_av2_enc_deinit_handle. please remove it after we pass
         // EncApiTest-->repeat_normal_setup
-        ASSERT_EQ(EB_ErrorNone, svt_av2_enc_deinit(ctxt_.enc_handle))
+        ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_deinit(ctxt_.enc_handle))
             << "svt_av2_enc_deinit failed";
         // destroy encoder
-        ASSERT_EQ(EB_ErrorNone, svt_av2_enc_deinit_handle(ctxt_.enc_handle))
+        ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_deinit_handle(ctxt_.enc_handle))
             << "svt_av2_enc_deinit_handle failed";
     }
 
@@ -118,15 +118,15 @@ class EncParamTestBase : public ::testing::Test {
         } else if (!param_name_str_.compare("profile")) {
             if (ctxt_.enc_params.profile == 0) {
                 /** profile(0) requires YUV420 */
-                ctxt_.enc_params.encoder_color_format = EB_YUV420;
+                ctxt_.enc_params.encoder_color_format = SVT_YUV420;
             } else if (ctxt_.enc_params.profile == 1) {
                 /** profile(1) requires 8-bit YUV444 */
                 ctxt_.enc_params.encoder_bit_depth = 8;
-                ctxt_.enc_params.encoder_color_format = EB_YUV444;
+                ctxt_.enc_params.encoder_color_format = SVT_YUV444;
             } else if (ctxt_.enc_params.profile == 2) {
                 /** profile(2) requires 8-bit/10-bit YUV422 */
                 ctxt_.enc_params.encoder_bit_depth = 8;
-                ctxt_.enc_params.encoder_color_format = EB_YUV422;
+                ctxt_.enc_params.encoder_color_format = SVT_YUV422;
             }
         } else if (!param_name_str_.compare("target_bit_rate")) {
             ctxt_.enc_params.rate_control_mode = SVT_AV2_RC_MODE_VBR;
@@ -176,7 +176,7 @@ class EncParamTestBase : public ::testing::Test {
                 EncParamTestBase::SetUp();                                    \
                 ctxt_.enc_params.param_name = GET_VALID_PARAM(param_name, i); \
                 config_enc_param();                                           \
-                EXPECT_EQ(EB_ErrorNone,                                       \
+                EXPECT_EQ(SVT_ErrorNone,                                      \
                           svt_av2_enc_set_parameter(ctxt_.enc_handle,         \
                                                     &ctxt_.enc_params))       \
                 PRINT_PARAM_FATAL(ctxt_.enc_params.param_name);               \
@@ -189,7 +189,7 @@ class EncParamTestBase : public ::testing::Test {
                 ctxt_.enc_params.param_name =                                 \
                     GET_INVALID_PARAM(param_name, i);                         \
                 config_enc_param();                                           \
-                EXPECT_EQ(EB_ErrorBadParameter,                               \
+                EXPECT_EQ(SVT_ErrorBadParameter,                              \
                           svt_av2_enc_set_parameter(ctxt_.enc_handle,         \
                                                     &ctxt_.enc_params))       \
                 PRINT_PARAM_FATAL(ctxt_.enc_params.param_name);               \

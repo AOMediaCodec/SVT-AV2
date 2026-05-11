@@ -1183,7 +1183,7 @@ void svt_aom_quantize_inv_quantize_light(PictureControlSet* pcs, int32_t* coeff,
 
     if (q_matrix == NULL && iq_matrix == NULL) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-        if (bit_depth > EB_EIGHT_BIT) {
+        if (bit_depth > SVT_EIGHT_BIT) {
             svt_aom_highbd_quantize_b((TranLow*)coeff,
                                       n_coeffs,
                                       enc_ctx->quants_bd.y_zbin[q_index],
@@ -1222,7 +1222,7 @@ void svt_aom_quantize_inv_quantize_light(PictureControlSet* pcs, int32_t* coeff,
         }
     } else {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-        if (bit_depth > EB_EIGHT_BIT) {
+        if (bit_depth > SVT_EIGHT_BIT) {
             svt_av2_highbd_quantize_b_qm((TranLow*)coeff,
                                          n_coeffs,
                                          enc_ctx->quants_bd.y_zbin[q_index],
@@ -1320,7 +1320,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
         q_index = (uint32_t)CLIP3(0, 255, (int32_t)q_index);
 #endif
     }
-    if (bit_depth == EB_EIGHT_BIT) {
+    if (bit_depth == SVT_EIGHT_BIT) {
         if (component_type == COMPONENT_LUMA) {
             candidate_plane.quant_qtx       = enc_ctx->quants_8bit.y_quant[q_index];
             candidate_plane.quant_fp_qtx    = enc_ctx->quants_8bit.y_quant_fp[q_index];
@@ -1409,7 +1409,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     }
     if (perform_rdoq) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-        if ((bit_depth > EB_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
+        if ((bit_depth > SVT_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
             svt_av2_highbd_quantize_fp_facade((TranLow*)coeff,
                                               n_coeffs,
                                               &candidate_plane,
@@ -1432,7 +1432,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
         }
     } else {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-        if ((bit_depth > EB_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
+        if ((bit_depth > SVT_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
             svt_av2_highbd_quantize_b_facade((TranLow*)coeff,
                                              n_coeffs,
                                              &candidate_plane,
@@ -1467,7 +1467,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
         }
         if (perform_rdoq == 0) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-            if ((bit_depth > EB_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
+            if ((bit_depth > SVT_EIGHT_BIT) || (is_encode_pass && scs->is_16bit_pipeline)) {
                 svt_av2_highbd_quantize_b_facade((TranLow*)coeff,
                                                  n_coeffs,
                                                  &candidate_plane,
@@ -1532,7 +1532,7 @@ void svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecisionCon
                                     CONVERT_TO_BYTEPTR(((uint16_t*)rec_buffer) + rec_offset),
                                     rec_stride,
                                     txsize,
-                                    EB_TEN_BIT,
+                                    SVT_TEN_BIT,
                                     transform_type,
                                     component_type,
                                     eob,
@@ -1613,7 +1613,7 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
                                    NOT_USED_VALUE,
                                    tx_size_uv,
                                    &ctx->three_quad_energy,
-                                   ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                   ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                    cand_bf->cand->transform_type_uv,
                                    PLANE_TYPE_UV,
                                    pf_shape);
@@ -1627,7 +1627,7 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
                                                                tx_size_uv,
                                                                &cand_bf->eob.u[0],
                                                                COMPONENT_CHROMA_CB,
-                                                               ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                                               ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                                                cand_bf->cand->transform_type_uv,
                                                                0,
                                                                0,
@@ -1695,7 +1695,7 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
                                    NOT_USED_VALUE,
                                    tx_size_uv,
                                    &ctx->three_quad_energy,
-                                   ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                   ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                    cand_bf->cand->transform_type_uv,
                                    PLANE_TYPE_UV,
                                    pf_shape);
@@ -1709,7 +1709,7 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
                                                                tx_size_uv,
                                                                &cand_bf->eob.v[0],
                                                                COMPONENT_CHROMA_CR,
-                                                               ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                                               ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                                                cand_bf->cand->transform_type_uv,
                                                                0,
                                                                0,
@@ -1851,7 +1851,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                        NOT_USED_VALUE,
                                        tx_size_uv,
                                        &ctx->three_quad_energy,
-                                       ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                       ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                        cand_bf->cand->transform_type_uv,
                                        PLANE_TYPE_UV,
                                        pf_shape);
@@ -1870,7 +1870,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 tx_size_uv,
                 &cand_bf->eob.u[txb_itr],
                 COMPONENT_CHROMA_CB,
-                ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                 cand_bf->cand->transform_type_uv,
                 ctx->cb_txb_skip_context,
                 ctx->cb_dc_sign_context,
@@ -2053,7 +2053,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                        NOT_USED_VALUE,
                                        tx_size_uv,
                                        &ctx->three_quad_energy,
-                                       ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                       ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                        cand_bf->cand->transform_type_uv,
                                        PLANE_TYPE_UV,
                                        pf_shape);
@@ -2071,7 +2071,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 tx_size_uv,
                 &cand_bf->eob.v[txb_itr],
                 COMPONENT_CHROMA_CR,
-                ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                 cand_bf->cand->transform_type_uv,
                 ctx->cr_txb_skip_context,
                 ctx->cr_dc_sign_context,

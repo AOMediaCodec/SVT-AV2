@@ -89,13 +89,13 @@ typedef struct EbPictureBufferDesc {
     bool     packed_flag; // Indicates if sample buffers are packed or not
 
     // Picture Parameters
-    uint16_t      border; // Padding applied to top/left/right/bottom of picture (luma dimensions)
-    uint16_t      max_width; // input Luma picture width (excludes the padding)
-    uint16_t      max_height; // input Luma picture height (excludes the padding)
-    uint16_t      width; // Luma picture width (excludes the padding)
-    uint16_t      height; // Luma picture height (excludes the padding)
-    EbBitDepth    bit_depth; // Pixel Bit Depth
-    EbColorFormat color_format; // Chroma Subsumpling
+    uint16_t       border; // Padding applied to top/left/right/bottom of picture (luma dimensions)
+    uint16_t       max_width; // input Luma picture width (excludes the padding)
+    uint16_t       max_height; // input Luma picture height (excludes the padding)
+    uint16_t       width; // Luma picture width (excludes the padding)
+    uint16_t       height; // Luma picture height (excludes the padding)
+    SvtBitDepth    bit_depth; // Pixel Bit Depth
+    SvtColorFormat color_format; // Chroma Subsumpling
 
     uint32_t buffer_enable_mask;
 } EbPictureBufferDesc;
@@ -175,21 +175,21 @@ typedef struct Yv12BufferConfig {
     uint8_t* y_buffer_8bit;
     int32_t  buf_8bit_valid;
 
-    uint8_t*                  buffer_alloc;
-    size_t                    buffer_alloc_sz;
-    int32_t                   border;
-    size_t                    frame_size;
-    int32_t                   subsampling_x;
-    int32_t                   subsampling_y;
-    uint32_t                  bit_depth;
-    EbColorPrimaries          color_primaries;
-    EbTransferCharacteristics transfer_characteristics;
-    EbMatrixCoefficients      matrix_coefficients;
-    int32_t                   monochrome;
-    EbChromaSamplePosition    chroma_sample_position;
-    EbColorRange              color_range;
-    int32_t                   render_width;
-    int32_t                   render_height;
+    uint8_t*                   buffer_alloc;
+    size_t                     buffer_alloc_sz;
+    int32_t                    border;
+    size_t                     frame_size;
+    int32_t                    subsampling_x;
+    int32_t                    subsampling_y;
+    uint32_t                   bit_depth;
+    SvtColorPrimaries          color_primaries;
+    SvtTransferCharacteristics transfer_characteristics;
+    SvtMatrixCoefficients      matrix_coefficients;
+    int32_t                    monochrome;
+    SvtChromaSamplePosition    chroma_sample_position;
+    SvtColorRange              color_range;
+    int32_t                    render_width;
+    int32_t                    render_height;
 
     int32_t corrupted;
     int32_t flags;
@@ -232,14 +232,14 @@ typedef int32_t (*AomGetFrameBufferCbFn)(void* priv, size_t min_size, AomCodecFr
  * EbPictureBufferDesc Init Data
  ************************************/
 typedef struct EbPictureBufferDescInitData {
-    uint16_t      max_width;
-    uint16_t      max_height;
-    EbBitDepth    bit_depth;
-    EbColorFormat color_format;
-    uint32_t      buffer_enable_mask;
-    int32_t       rest_units_per_tile;
-    uint16_t      border;
-    bool          split_mode; //ON: allocate 8bit data separately from nbit data
+    uint16_t       max_width;
+    uint16_t       max_height;
+    SvtBitDepth    bit_depth;
+    SvtColorFormat color_format;
+    uint32_t       buffer_enable_mask;
+    int32_t        rest_units_per_tile;
+    uint16_t       border;
+    bool           split_mode; //ON: allocate 8bit data separately from nbit data
 
     uint8_t mfmv;
     bool    is_16bit_pipeline;
@@ -250,13 +250,14 @@ typedef struct EbPictureBufferDescInitData {
      * Extern Function Declarations
      **************************************/
 
-EbErrorType svt_picture_buffer_desc_ctor_noy8b(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
-EbErrorType svt_picture_buffer_desc_ctor(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_ctor_noy8b(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_ctor(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
 
-EbErrorType svt_recon_picture_buffer_desc_ctor(EbPictureBufferDesc* object_ptr, EbPtr object_init_data_ptr);
-EbErrorType svt_picture_buffer_desc_noy8b_update(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
-EbErrorType svt_picture_buffer_desc_update(EbPictureBufferDesc* pictureBufferDescPtr, const EbPtr object_init_data_ptr);
-EbErrorType svt_recon_picture_buffer_desc_update(EbPictureBufferDesc* object_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_recon_picture_buffer_desc_ctor(EbPictureBufferDesc* object_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_noy8b_update(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_update(EbPictureBufferDesc* pictureBufferDescPtr,
+                                            const EbPtr          object_init_data_ptr);
+SvtErrorType svt_recon_picture_buffer_desc_update(EbPictureBufferDesc* object_ptr, EbPtr object_init_data_ptr);
 
 int32_t svt_aom_realloc_frame_buffer(Yv12BufferConfig* ybf, int32_t width, int32_t height, int32_t ss_x, int32_t ss_y,
                                      int32_t use_highbitdepth, int32_t border, int32_t byte_alignment,

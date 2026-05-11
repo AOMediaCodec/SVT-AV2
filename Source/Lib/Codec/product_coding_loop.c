@@ -239,7 +239,7 @@ static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDec
             ctx->txfm_context_array, (uint8_t*)&bh, org_x, org_y, bwidth, bheight, NEIGHBOR_ARRAY_UNIT_LEFT_MASK);
     }
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
-        if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
+        if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
             // copy HBD
             svt_aom_update_recon_neighbor_array16bit(ctx->luma_recon_na_16bit,
                                                      ctx->blk_ptr->neigh_top_recon_16bit[0],
@@ -438,7 +438,7 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
                            NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
 
     // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
         // Copy 10bit arrays
         svt_aom_copy_neigh_arr(pcs->md_luma_recon_na_16bit[src_idx][tile_idx],
                                pcs->md_luma_recon_na_16bit[dst_idx][tile_idx],
@@ -3957,7 +3957,7 @@ static void av1_intra_luma_prediction(ModeDecisionContext* ctx, PictureControlSe
                                 tx_org[ctx->blk_geom->bsize][is_inter][ctx->tx_depth][ctx->txb_itr].x,
                                 tx_org[ctx->blk_geom->bsize][is_inter][ctx->tx_depth][ctx->txb_itr].y,
                                 &pcs->scs->seq_header,
-                                ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT);
+                                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 }
 
 static void tx_search_update_recon_sample_neighbor_array(NeighborArrayUnit*   lumaReconSampleNeighborArray,
@@ -4255,7 +4255,7 @@ static void perform_tx_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ct
                                NOT_USED_VALUE,
                                tx_size,
                                &ctx->three_quad_energy,
-                               EB_EIGHT_BIT,
+                               SVT_EIGHT_BIT,
                                tx_type,
                                PLANE_TYPE_Y,
                                pf_shape);
@@ -4267,7 +4267,7 @@ static void perform_tx_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ct
                                         MIN(255, qindex + ctx->rate_est_ctrls.lpd0_qp_offset),
                                         tx_size,
                                         &cand_bf->eob.y[0],
-                                        EB_EIGHT_BIT,
+                                        SVT_EIGHT_BIT,
                                         DCT_DCT);
 
     // LUMA DISTORTION
@@ -4525,7 +4525,7 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                                            NOT_USED_VALUE,
                                            tx_size,
                                            &ctx->three_quad_energy,
-                                           ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                            tx_type,
                                            PLANE_TYPE_Y,
                                            pf_shape);
@@ -4556,7 +4556,7 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                     tx_size,
                     &eob_txt[tx_type],
                     COMPONENT_LUMA,
-                    ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                    ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                     tx_type,
                     ctx->luma_txb_skip_context,
                     ctx->luma_dc_sign_context,
@@ -5273,7 +5273,7 @@ static void perform_dct_dct_tx_light_pd1(PictureControlSet* pcs, ModeDecisionCon
                                NOT_USED_VALUE,
                                tx_size,
                                &ctx->three_quad_energy,
-                               ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                               ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                DCT_DCT,
                                PLANE_TYPE_Y,
                                pf_shape);
@@ -5287,7 +5287,7 @@ static void perform_dct_dct_tx_light_pd1(PictureControlSet* pcs, ModeDecisionCon
                                                            tx_size,
                                                            &(cand_bf->eob.y[0]),
                                                            COMPONENT_LUMA,
-                                                           ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                                            DCT_DCT,
                                                            0,
                                                            0,
@@ -5480,7 +5480,7 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                    NOT_USED_VALUE,
                                    tx_size,
                                    &ctx->three_quad_energy,
-                                   ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                   ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                    tx_type,
                                    PLANE_TYPE_Y,
                                    pf_shape);
@@ -5495,7 +5495,7 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
             tx_size,
             &(cand_bf->eob.y[txb_itr]),
             COMPONENT_LUMA,
-            ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+            ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
             tx_type,
             ctx->luma_txb_skip_context,
             ctx->luma_dc_sign_context,
@@ -6875,7 +6875,7 @@ static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ct
     uint16_t bwidth_uv  = ctx->blk_geom->bwidth_uv;
     uint16_t bheight_uv = ctx->blk_geom->bheight_uv;
     // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
-    const bool save_both_recon = ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md &&
+    const bool save_both_recon = ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md &&
         ctx->pd_pass == PD_PASS_1;
     if (save_both_recon || !ctx->hbd_md) {
         svt_memcpy(dst->neigh_left_recon[0], src->neigh_left_recon[0], bheight);
@@ -7912,7 +7912,7 @@ static void copy_recon_md(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
             }
         }
         // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
-        if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
+        if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
             // copy 10bit
             if (ctx->fixed_partition) {
                 svt_aom_get_recon_pic(pcs, &recon_ptr, 1);
@@ -7973,7 +7973,7 @@ static void copy_recon_md(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
         }
     }
     // if using 8bit MD and bypassing encdec, need to save 8bit and 10bit recon
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
         // copy 16bit recon
         if (ctx->fixed_partition) {
             svt_aom_get_recon_pic(pcs, &recon_ptr, 1);
@@ -8222,7 +8222,7 @@ static void copy_recon_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ct
     }
 
     // If bypassing EncDec for 10bit, need to save 8bit and 10bit recon
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec) {
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec) {
         svt_aom_get_recon_pic(pcs, &recon_ptr, 1);
         // Y
         // Copy top and bottom rows
@@ -8611,7 +8611,7 @@ static void md_encode_block_light_pd1(PictureControlSet* pcs, ModeDecisionContex
     // Using the 8bit residual for the TX will cause different streams compared to using the 10bit residual.
     // To generate the same streams, compute the 10bit prediction before computing the recon
 
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && perform_md_recon) {
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && perform_md_recon) {
         ctx->hbd_md = 2;
 
         // Update input pic and offsets
@@ -8631,7 +8631,7 @@ static void md_encode_block_light_pd1(PictureControlSet* pcs, ModeDecisionContex
     }
 
     // Convert 10bit recon (used as final EncDec recon) to 8bit recon (used for MD intra pred)
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && ctx->hbd_md) {
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && ctx->hbd_md) {
         if (!ctx->skip_intra) {
             convert_md_recon_16bit_to_8bit(pcs, ctx);
         }
@@ -8698,7 +8698,7 @@ static void non_normative_txs(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                                            NOT_USED_VALUE,
                                            tx_size,
                                            &ctx->three_quad_energy,
-                                           ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                            DCT_DCT,
                                            PLANE_TYPE_Y,
                                            DEFAULT_SHAPE);
@@ -8711,7 +8711,7 @@ static void non_normative_txs(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                                                     blk_ptr->qindex,
                                                     tx_size,
                                                     &eob_txt,
-                                                    ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                                    ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                                     DCT_DCT);
 
                 ctx->txb_1d_offset += txbwidth * txbheight;
@@ -8756,7 +8756,7 @@ static void non_normative_txs(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                                            NOT_USED_VALUE,
                                            tx_size,
                                            &ctx->three_quad_energy,
-                                           ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                            DCT_DCT,
                                            PLANE_TYPE_Y,
                                            DEFAULT_SHAPE);
@@ -8769,7 +8769,7 @@ static void non_normative_txs(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                                                     blk_ptr->qindex,
                                                     tx_size,
                                                     &eob_txt,
-                                                    ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                                                    ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                                                     DCT_DCT);
 
                 ctx->txb_1d_offset += txbwidth * txbheight;
@@ -9112,7 +9112,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     // Using the 8bit residual for the TX will cause different streams compared to using the 10bit residual.
     // To generate the same streams, compute the 10bit prediction before computing the recon
 
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1 &&
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1 &&
         perform_md_recon) {
         ctx->hbd_md             = 2;
         ctx->need_hbd_comp_mds3 = 1;
@@ -9151,7 +9151,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         calc_scr_to_recon_dist_per_quadrant(
             ctx, input_pic, loc.input_origin_index, loc.input_cb_origin_in_index, cand_bf, 0, 0);
     }
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !org_hbd && ctx->pd_pass == PD_PASS_1 &&
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !org_hbd && ctx->pd_pass == PD_PASS_1 &&
         ctx->hbd_md) {
         if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
             convert_md_recon_16bit_to_8bit(pcs, ctx);
@@ -9182,7 +9182,7 @@ static bool update_skip_nsq_based_on_split_rate(PictureControlSet* pcs, ModeDeci
 
     const BlkStruct* sq_blk_ptr = pc_tree->block_data[PART_N][0];
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
-    const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec &&
+    const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->full_sb_lambda_md[EB_10_BIT_MD]
                                                                           : ctx->full_sb_lambda_md[EB_8_BIT_MD];
@@ -9659,7 +9659,7 @@ static INLINE void update_neighbour_arrays_light_pd0(PictureControlSet* pcs, Mod
 static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const uint16_t tile_idx = ctx->tile_index;
     ctx->leaf_partition_na  = pcs->mdleaf_partition_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && !ctx->hbd_md && ctx->pd_pass == PD_PASS_1) {
         ctx->recon_neigh_y  = pcs->md_luma_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
         ctx->recon_neigh_cb = pcs->md_cb_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
         ctx->recon_neigh_cr = pcs->md_cr_recon_na[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
@@ -9682,11 +9682,11 @@ static void init_ctx_na_ptrs_from_pcs(PictureControlSet* pcs, ModeDecisionContex
     ctx->txfm_context_array          = pcs->md_txfm_context_array[MD_NEIGHBOR_ARRAY_INDEX][tile_idx];
 }
 
-static EbErrorType md_rtime_alloc_palette_info(BlkStruct* md_blk_arr_nsq) {
+static SvtErrorType md_rtime_alloc_palette_info(BlkStruct* md_blk_arr_nsq) {
     EB_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
     EB_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
@@ -9771,7 +9771,7 @@ static bool update_redundant(PictureControlSet* pcs, ModeDecisionContext* ctx, P
         const uint8_t bheight    = blk_geom->bheight;
         const uint8_t bwidth_uv  = blk_geom->bwidth_uv;
         const uint8_t bheight_uv = blk_geom->bheight_uv;
-        uint16_t      sz         = ctx->encoder_bit_depth > EB_EIGHT_BIT ? sizeof(uint16_t) : sizeof(uint8_t);
+        uint16_t      sz         = ctx->encoder_bit_depth > SVT_EIGHT_BIT ? sizeof(uint16_t) : sizeof(uint8_t);
 
         uint32_t dst_stride = blk_ptr->recon_tmp->y_stride;
         uint32_t src_stride = redund_blk_ptr->recon_tmp->y_stride;
@@ -10217,7 +10217,7 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
 
     // If high bit-depth, pad the input pic. Done once for SB.
     // If using 8bit MD but bypassing EncDec, will need the 16bit pic for MDS3.
-    if (ctx->hbd_md || (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1)) {
+    if (ctx->hbd_md || (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1)) {
         pad_hbd_pictures(scs, pcs, ctx, pcs->ppcs->enhanced_pic);
     }
 
@@ -10260,7 +10260,7 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
         return false;
     }
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
-    const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec &&
+    const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->full_sb_lambda_md[EB_10_BIT_MD]
                                                                           : ctx->full_sb_lambda_md[EB_8_BIT_MD];
@@ -10366,7 +10366,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
     const int quarter_step = SV1_mi_size_wide[mds->bsize] >> 2;
 
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
-    const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > EB_EIGHT_BIT && ctx->bypass_encdec &&
+    const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->full_sb_lambda_md[EB_10_BIT_MD]
                                                                           : ctx->full_sb_lambda_md[EB_8_BIT_MD];

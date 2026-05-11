@@ -28,10 +28,10 @@ static void neighbor_array_unit_dctor32(EbPtr p) {
 /*************************************************
  * Neighbor Array Unit Ctor
  *************************************************/
-EbErrorType svt_aom_neighbor_array_unit_ctor32(NeighborArrayUnit32* na_unit_ptr, uint32_t max_picture_width,
-                                               uint32_t max_picture_height, uint32_t unit_size,
-                                               uint8_t granularity_normal, uint8_t granularity_top_left,
-                                               uint8_t type_mask) {
+SvtErrorType svt_aom_neighbor_array_unit_ctor32(NeighborArrayUnit32* na_unit_ptr, uint32_t max_picture_width,
+                                                uint32_t max_picture_height, uint32_t unit_size,
+                                                uint8_t granularity_normal, uint8_t granularity_top_left,
+                                                uint8_t type_mask) {
     na_unit_ptr->dctor                     = neighbor_array_unit_dctor32;
     na_unit_ptr->unit_size                 = (uint8_t)(unit_size);
     na_unit_ptr->granularity_normal        = granularity_normal;
@@ -60,7 +60,7 @@ EbErrorType svt_aom_neighbor_array_unit_ctor32(NeighborArrayUnit32* na_unit_ptr,
     if (na_unit_ptr->top_left_array_size) {
         EB_MALLOC(na_unit_ptr->top_left_array, na_unit_ptr->unit_size * na_unit_ptr->top_left_array_size);
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void neighbor_array_unit_dctor(EbPtr p) {
@@ -70,10 +70,10 @@ static void neighbor_array_unit_dctor(EbPtr p) {
     EB_FREE(obj->top_left_array);
 }
 
-EbErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uint32_t max_picture_width,
-                                             uint32_t max_picture_height, uint32_t unit_size,
-                                             uint8_t granularity_normal, uint8_t granularity_top_left,
-                                             uint8_t type_mask) {
+SvtErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uint32_t max_picture_width,
+                                              uint32_t max_picture_height, uint32_t unit_size,
+                                              uint8_t granularity_normal, uint8_t granularity_top_left,
+                                              uint8_t type_mask) {
     na_unit_ptr->dctor                     = neighbor_array_unit_dctor;
     na_unit_ptr->unit_size                 = (uint8_t)(unit_size);
     na_unit_ptr->granularity_normal        = granularity_normal;
@@ -103,7 +103,7 @@ EbErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uin
     if (na_unit_ptr->top_left_array_size) {
         EB_MALLOC(na_unit_ptr->top_left_array, na_unit_ptr->unit_size * na_unit_ptr->top_left_array_size);
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*************************************************

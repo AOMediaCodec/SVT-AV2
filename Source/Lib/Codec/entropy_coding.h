@@ -44,17 +44,17 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
 
 int svt_aom_get_wedge_params_bits(BlockSize bsize);
 
-EbErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
-                                            PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
-                                            uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
-                                            EbPictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
-                                            uint32_t cr_eob, uint64_t* y_txb_coeff_bits, uint64_t* cb_txb_coeff_bits,
-                                            uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
-                                            TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type);
+SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
+                                             PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
+                                             uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
+                                             EbPictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
+                                             uint32_t cr_eob, uint64_t* y_txb_coeff_bits, uint64_t* cb_txb_coeff_bits,
+                                             uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
+                                             TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type);
 
-EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                                      uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
-                                                      uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize);
+SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                                                       uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
+                                                       uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize);
 
 //**********************************************************************************************************//
 // onyxc_int.h
@@ -137,8 +137,8 @@ void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd);
  * \param[in]    metadata            Metadata array object
  * \param[in]    type                Metadata type descriptor
  */
-EbErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
-                                       const EbAv1MetadataType type);
+SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
+                                        const SvtAv2MetadataType type);
 
 //*******************************************************************************************//
 MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t num_proj_ref,

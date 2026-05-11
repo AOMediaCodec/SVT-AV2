@@ -112,7 +112,7 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
   protected:
     QuantizeBTest()
         : tx_size_(static_cast<TxSize>(TEST_GET_PARAM(0))),
-          bd_(static_cast<EbBitDepth>(TEST_GET_PARAM(1))),
+          bd_(static_cast<SvtBitDepth>(TEST_GET_PARAM(1))),
           log_scale(0) {
         n_coeffs_ = av1_get_max_eob(tx_size_);
         coeff_min_ = -(1 << (7 + bd_)) + 1;
@@ -165,7 +165,7 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
      * @see svt_aom_setup_rtcd_internal() in aom_dsp_rtcd.h
      */
     void setup_func_ptrs() {
-        if (bd_ == EB_EIGHT_BIT) {
+        if (bd_ == SVT_EIGHT_BIT) {
             quant_ref_ = svt_aom_quantize_b_c;
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         } else {
@@ -274,7 +274,7 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
     QuantizeFunc quant_ref_;  /**< reference quantize function */
     QuantizeFunc quant_test_; /**< test target quantize function */
     const TxSize tx_size_;    /**< input param tx_size */
-    const EbBitDepth bd_;     /**< input param 8bit or 10bit */
+    const SvtBitDepth bd_;    /**< input param 8bit or 10bit */
     int n_coeffs_;            /**< coeff number */
     int32_t log_scale;
     uint16_t eob_ref_;  /**< output ref eob */
@@ -374,7 +374,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT)),
                        ::testing::Values(svt_aom_quantize_b_sse4_1)));
 
 INSTANTIATE_TEST_SUITE_P(
@@ -382,7 +382,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT)),
                        ::testing::Values(svt_aom_quantize_b_avx2)));
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -391,7 +391,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_TEN_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_TEN_BIT)),
                        ::testing::Values(svt_aom_highbd_quantize_b_sse4_1)));
 
 INSTANTIATE_TEST_SUITE_P(
@@ -399,7 +399,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_TEN_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_TEN_BIT)),
                        ::testing::Values(svt_aom_highbd_quantize_b_avx2)));
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif  // ARCH_X86_64
@@ -411,7 +411,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT)),
                        ::testing::Values(svt_aom_quantize_b_neon)));
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 INSTANTIATE_TEST_SUITE_P(
@@ -419,7 +419,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_TEN_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_TEN_BIT)),
                        ::testing::Values(svt_aom_highbd_quantize_b_neon)));
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
@@ -644,7 +644,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_EIGHT_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT)),
                        ::testing::Values(svt_av2_quantize_b_qm_avx2)));
 
 INSTANTIATE_TEST_SUITE_P(
@@ -652,7 +652,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
                                          static_cast<int>(SV1_TX_32X32),
                                          static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(EB_TEN_BIT)),
+                       ::testing::Values(static_cast<int>(SVT_TEN_BIT)),
                        ::testing::Values(svt_av2_highbd_quantize_b_qm_avx2)));
 #endif  // ARCH_X86_64
 

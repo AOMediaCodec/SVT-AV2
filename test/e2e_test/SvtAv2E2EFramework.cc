@@ -69,21 +69,22 @@ VideoSource *SvtAv2E2ETestFramework::prepare_video_src(
     return video_src;
 }
 
-EbColorFormat SvtAv2E2ETestFramework::setup_video_format(VideoColorFormat fmt) {
+SvtColorFormat SvtAv2E2ETestFramework::setup_video_format(
+    VideoColorFormat fmt) {
     switch (fmt) {
     case IMG_FMT_420:
-    case IMG_FMT_420P10_PACKED: return EB_YUV420;
+    case IMG_FMT_420P10_PACKED: return SVT_YUV420;
     case IMG_FMT_422:
-    case IMG_FMT_422P10_PACKED: return EB_YUV422;
+    case IMG_FMT_422P10_PACKED: return SVT_YUV422;
     case IMG_FMT_444:
-    case IMG_FMT_444P10_PACKED: return EB_YUV444;
+    case IMG_FMT_444P10_PACKED: return SVT_YUV444;
     default: assert(0); break;
     }
-    return EB_YUV400;
+    return SVT_YUV400;
 }
 
 void SvtAv2E2ETestFramework::setup_src_param(const VideoSource *source,
-                                             EbSvtAv2EncConfiguration &config) {
+                                             SvtAv2EncConfiguration &config) {
     config.encoder_color_format =
         setup_video_format(source->get_image_format());
     config.source_width = source->get_width_with_padding();
@@ -131,7 +132,7 @@ void SvtAv2E2ETestFramework::config_test() {
                 ASSERT_EQ(
                     set_enc_config(
                         enc_config_.get(), x.first.c_str(), x.second.c_str()),
-                    EB_ErrorNone)
+                    SVT_ErrorNone)
                     << "Failed to set encoder config " << x.first
                     << " with value " << x.second;
             }
@@ -169,12 +170,12 @@ void SvtAv2E2ETestFramework::init_test(TestVideoVector &test_vector) {
     video_src_ = prepare_video_src(test_vector);
     psnr_src_ = prepare_video_src(test_vector);
 
-    EbErrorType return_error = EB_ErrorNone;
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // check for video source
     ASSERT_NE(video_src_, nullptr) << "video source create failed!";
     return_error = video_src_->open_source(start_pos_, frames_to_test_);
-    ASSERT_EQ(return_error, EB_ErrorNone)
+    ASSERT_EQ(return_error, SVT_ErrorNone)
         << "open_source return error:" << return_error;
     // Check input parameters
     uint32_t width = video_src_->get_width_with_padding();
@@ -192,7 +193,7 @@ void SvtAv2E2ETestFramework::init_test(TestVideoVector &test_vector) {
     //
     return_error = svt_av2_enc_init_handle(&av1enc_ctx_.enc_handle,
                                            &av1enc_ctx_.enc_params);
-    ASSERT_EQ(return_error, EB_ErrorNone)
+    ASSERT_EQ(return_error, SVT_ErrorNone)
         << "svt_av2_enc_init_handle return error:" << return_error;
     ASSERT_NE(av1enc_ctx_.enc_handle, nullptr)
         << "svt_av2_enc_init_handle return null handle.";
@@ -203,28 +204,28 @@ void SvtAv2E2ETestFramework::init_test(TestVideoVector &test_vector) {
     // Prepare input and output buffer
     //
     // Input Buffer
-    av1enc_ctx_.input_picture_buffer = new EbBufferHeaderType;
+    av1enc_ctx_.input_picture_buffer = new SvtBufferHeaderType;
     ASSERT_NE(av1enc_ctx_.input_picture_buffer, nullptr)
         << "Malloc memory for inputPictureBuffer failed.";
     av1enc_ctx_.input_picture_buffer->p_buffer = nullptr;
-    av1enc_ctx_.input_picture_buffer->size = sizeof(EbBufferHeaderType);
+    av1enc_ctx_.input_picture_buffer->size = sizeof(SvtBufferHeaderType);
     av1enc_ctx_.input_picture_buffer->p_app_private = nullptr;
-    av1enc_ctx_.input_picture_buffer->pic_type = EB_AV1_INVALID_PICTURE;
+    av1enc_ctx_.input_picture_buffer->pic_type = SVT_AV2_INVALID_PICTURE;
     av1enc_ctx_.input_picture_buffer->metadata = nullptr;
 
     // Output buffer
-    av1enc_ctx_.output_stream_buffer = new EbBufferHeaderType;
+    av1enc_ctx_.output_stream_buffer = new SvtBufferHeaderType;
     ASSERT_NE(av1enc_ctx_.output_stream_buffer, nullptr)
         << "Malloc memory for output_stream_buffer failed.";
     av1enc_ctx_.output_stream_buffer->p_buffer =
         new uint8_t[BITSTREAM_BUFFER_SIZE(width * height)];
     ASSERT_NE(av1enc_ctx_.output_stream_buffer->p_buffer, nullptr)
         << "Malloc memory for output_stream_buffer->p_buffer failed.";
-    av1enc_ctx_.output_stream_buffer->size = sizeof(EbBufferHeaderType);
+    av1enc_ctx_.output_stream_buffer->size = sizeof(SvtBufferHeaderType);
     av1enc_ctx_.output_stream_buffer->n_alloc_len =
         BITSTREAM_BUFFER_SIZE(width * height);
     av1enc_ctx_.output_stream_buffer->p_app_private = nullptr;
-    av1enc_ctx_.output_stream_buffer->pic_type = EB_AV1_INVALID_PICTURE;
+    av1enc_ctx_.output_stream_buffer->pic_type = SVT_AV2_INVALID_PICTURE;
     av1enc_ctx_.output_stream_buffer->metadata = nullptr;
 
     // update encoder settings
@@ -246,12 +247,12 @@ void SvtAv2E2ETestFramework::init_test(TestVideoVector &test_vector) {
     // set the parameter to encoder
     return_error = svt_av2_enc_set_parameter(av1enc_ctx_.enc_handle,
                                              &av1enc_ctx_.enc_params);
-    ASSERT_EQ(return_error, EB_ErrorNone)
+    ASSERT_EQ(return_error, SVT_ErrorNone)
         << "svt_av2_enc_set_parameter return error:" << return_error;
 
     // initial encoder
     return_error = svt_av2_enc_init(av1enc_ctx_.enc_handle);
-    ASSERT_EQ(return_error, EB_ErrorNone)
+    ASSERT_EQ(return_error, SVT_ErrorNone)
         << "svt_av2_enc_init return error:" << return_error;
 
     obu_frame_header_size_ = OBU_FRAME_HEADER_SIZE;
@@ -271,18 +272,18 @@ void SvtAv2E2ETestFramework::init_test(TestVideoVector &test_vector) {
     }
 
     ASSERT_NE(psnr_src_, nullptr) << "PSNR source create failed!";
-    EbErrorType err = psnr_src_->open_source(start_pos_, frames_to_test_);
-    ASSERT_EQ(err, EB_ErrorNone) << "open_source return error:" << err;
+    SvtErrorType err = psnr_src_->open_source(start_pos_, frames_to_test_);
+    ASSERT_EQ(err, SVT_ErrorNone) << "open_source return error:" << err;
 }
 
 void SvtAv2E2ETestFramework::deinit_test() {
-    EbErrorType return_error = svt_av2_enc_deinit(av1enc_ctx_.enc_handle);
-    ASSERT_EQ(return_error, EB_ErrorNone)
+    SvtErrorType return_error = svt_av2_enc_deinit(av1enc_ctx_.enc_handle);
+    ASSERT_EQ(return_error, SVT_ErrorNone)
         << "svt_av2_enc_deinit return error:" << return_error;
 
     // Destruct the component
     return_error = svt_av2_enc_deinit_handle(av1enc_ctx_.enc_handle);
-    ASSERT_EQ(return_error, EB_ErrorNone)
+    ASSERT_EQ(return_error, SVT_ErrorNone)
         << "svt_av2_enc_deinit_handle return error:" << return_error;
     av1enc_ctx_.enc_handle = nullptr;
 
@@ -365,25 +366,25 @@ void SvtAv2E2ETestFramework::output_stat() {
 void SvtAv2E2ETestFramework::gen_frame_event(const EncTestSetting &setting,
                                              uint32_t frame_count,
                                              void **head) {
-    EbPrivDataNode *node = nullptr;
+    SvtPrivDataNode *node = nullptr;
     for (const TestFrameEvent &event : setting.event_vector) {
         if (std::get<1>(event) == frame_count) {
             printf("%s param list:\t", std::get<0>(event).c_str());
             for (const std::string &str : std::get<3>(event))
                 printf("%s\t", str.c_str());
             printf("\n");
-            EbPrivDataNode *new_node =
-                (EbPrivDataNode *)malloc(sizeof(EbPrivDataNode));
+            SvtPrivDataNode *new_node =
+                (SvtPrivDataNode *)malloc(sizeof(SvtPrivDataNode));
             ASSERT_NE(new_node, nullptr);
             switch (std::get<2>(event)) {
             case REF_FRAME_SCALING_EVENT: {
-                EbRefFrameScale *data =
-                    (EbRefFrameScale *)malloc(sizeof(EbRefFrameScale));
+                SvtRefFrameScale *data =
+                    (SvtRefFrameScale *)malloc(sizeof(SvtRefFrameScale));
                 ASSERT_NE(data, nullptr);
                 data->scale_mode = std::stoi(std::get<3>(event)[0]);
                 data->scale_denom = std::stoi(std::get<3>(event)[1]);
                 data->scale_kf_denom = std::stoi(std::get<3>(event)[2]);
-                new_node->size = sizeof(EbRefFrameScale);
+                new_node->size = sizeof(SvtRefFrameScale);
                 new_node->node_type = REF_FRAME_SCALING_EVENT;
                 new_node->data = data;
             } break;
@@ -398,7 +399,7 @@ void SvtAv2E2ETestFramework::gen_frame_event(const EncTestSetting &setting,
 
 static void free_private_data_list(void *node_head) {
     while (node_head) {
-        EbPrivDataNode *node = (EbPrivDataNode *)node_head;
+        SvtPrivDataNode *node = (SvtPrivDataNode *)node_head;
         node_head = node->next;
         if (node->data) {
             free(node->data);
@@ -414,7 +415,7 @@ void SvtAv2E2ETestFramework::run_encode_process() {
     static const char RECON[] = "recon";
     static const char CONFORMANCE[] = "conformance";
 
-    EbErrorType return_error = EB_ErrorNone;
+    SvtErrorType return_error = SVT_ErrorNone;
 
     uint32_t frame_count = video_src_->get_frame_count();
     ASSERT_GT(frame_count, 0u) << "video srouce file does not contain frame!!";
@@ -457,12 +458,12 @@ void SvtAv2E2ETestFramework::run_encode_process() {
                     av1enc_ctx_.input_picture_buffer->pts =
                         video_src_->get_frame_index();
                     av1enc_ctx_.input_picture_buffer->pic_type =
-                        EB_AV1_INVALID_PICTURE;
+                        SVT_AV2_INVALID_PICTURE;
                     av1enc_ctx_.input_picture_buffer->qp =
                         video_src_->get_frame_qp(video_src_->get_frame_index());
                     av1enc_ctx_.input_picture_buffer->metadata = nullptr;
                     // Send the picture
-                    EXPECT_EQ(EB_ErrorNone,
+                    EXPECT_EQ(SVT_ErrorNone,
                               return_error = svt_av2_enc_send_picture(
                                   av1enc_ctx_.enc_handle,
                                   av1enc_ctx_.input_picture_buffer))
@@ -473,17 +474,18 @@ void SvtAv2E2ETestFramework::run_encode_process() {
                 // send eos to encoder if this is last frame
                 if (frame_count == 0 || frame == nullptr) {
                     src_file_eos = true;  // send eos only once
-                    EbBufferHeaderType headerPtrLast;
+                    SvtBufferHeaderType headerPtrLast;
                     headerPtrLast.n_alloc_len = 0;
                     headerPtrLast.n_filled_len = 0;
                     headerPtrLast.n_tick_count = 0;
                     headerPtrLast.p_app_private = nullptr;
-                    headerPtrLast.flags = EB_BUFFERFLAG_EOS;
+                    headerPtrLast.flags = SVT_BUFFERFLAG_EOS;
                     headerPtrLast.p_buffer = nullptr;
-                    headerPtrLast.pic_type = EB_AV1_INVALID_PICTURE;
+                    headerPtrLast.pic_type = SVT_AV2_INVALID_PICTURE;
                     headerPtrLast.metadata = nullptr;
-                    av1enc_ctx_.input_picture_buffer->flags = EB_BUFFERFLAG_EOS;
-                    EXPECT_EQ(EB_ErrorNone,
+                    av1enc_ctx_.input_picture_buffer->flags =
+                        SVT_BUFFERFLAG_EOS;
+                    EXPECT_EQ(SVT_ErrorNone,
                               return_error = svt_av2_enc_send_picture(
                                   av1enc_ctx_.enc_handle, &headerPtrLast))
                         << "svt_av2_enc_send_picture EOS error";
@@ -502,20 +504,20 @@ void SvtAv2E2ETestFramework::run_encode_process() {
             // if src_file_eos is true
             do {
                 // non-blocking call if not using low-delay
-                EbBufferHeaderType *enc_out = nullptr;
+                SvtBufferHeaderType *enc_out = nullptr;
                 {
                     TimeAutoCount counter(ENCODING, collect_);
                     uint8_t pic_send_done =
                         (src_file_eos && rec_file_eos) ? 1 : 0;
                     return_error = svt_av2_enc_get_packet(
                         av1enc_ctx_.enc_handle, &enc_out, pic_send_done);
-                    ASSERT_NE(return_error, EB_ErrorMax)
+                    ASSERT_NE(return_error, SVT_ErrorMax)
                         << "Error while encoding, code:" << enc_out->flags;
                 }
 
                 // process the output buffer
-                if (return_error != EB_NoErrorEmptyQueue && enc_out) {
-                    if (enc_out->flags & EB_BUFFERFLAG_EOS) {
+                if (return_error != SVT_NoErrorEmptyQueue && enc_out) {
+                    if (enc_out->flags & SVT_BUFFERFLAG_EOS) {
                         enc_file_eos = true;
                         printf("Encoder EOS\n");
                     } else {
@@ -529,7 +531,7 @@ void SvtAv2E2ETestFramework::run_encode_process() {
                     if (HasFatalFailure())
                         early_termination = true;
                 } else {
-                    if (return_error != EB_NoErrorEmptyQueue) {
+                    if (return_error != SVT_NoErrorEmptyQueue) {
                         enc_file_eos = true;
                         GTEST_FAIL() << "encoder return: " << return_error;
                     }
@@ -636,13 +638,13 @@ static void write_ivf_frame_header(
 }
 
 void SvtAv2E2ETestFramework::write_compress_data(
-    const EbBufferHeaderType *output) {
+    const SvtBufferHeaderType *output) {
     write_ivf_frame_header(output_file_, output->n_filled_len);
     fwrite(output->p_buffer, 1, output->n_filled_len, output_file_->file);
 }
 
 void SvtAv2E2ETestFramework::process_compress_data(
-    const EbBufferHeaderType *data) {
+    const SvtBufferHeaderType *data) {
     ASSERT_NE(data, nullptr);
     if (refer_dec_ == nullptr) {
         if (output_file_)
@@ -682,7 +684,7 @@ void SvtAv2E2ETestFramework::decode_compress_data(const uint8_t *data,
 
 void SvtAv2E2ETestFramework::check_psnr(const VideoFrame &frame) {
     // Calculate psnr with input frame and
-    EbSvtIOFormat *src_frame =
+    SvtIOFormat *src_frame =
         psnr_src_->get_frame_by_index((uint32_t)frame.timestamp);
     if (src_frame) {
         double luma_psnr = 0.0;
@@ -738,18 +740,18 @@ void SvtAv2E2ETestFramework::get_recon_frame(const SvtAv2Context &ctxt,
         ASSERT_NE(new_frame->buffer, nullptr)
             << "can not get new buffer of recon frame!!";
 
-        EbBufferHeaderType recon_frame{};
-        recon_frame.size = sizeof(EbBufferHeaderType);
+        SvtBufferHeaderType recon_frame{};
+        recon_frame.size = sizeof(SvtBufferHeaderType);
         recon_frame.p_buffer = new_frame->buffer;
         recon_frame.n_alloc_len = new_frame->buf_size;
         recon_frame.p_app_private = nullptr;
         recon_frame.metadata = nullptr;
         // non-blocking call until all input frames are sent
-        EbErrorType recon_status =
+        SvtErrorType recon_status =
             svt_av2_get_recon(ctxt.enc_handle, &recon_frame);
-        ASSERT_NE(recon_status, EB_ErrorMax)
+        ASSERT_NE(recon_status, SVT_ErrorMax)
             << "Error while outputing recon, code:" << recon_frame.flags;
-        if (recon_status == EB_NoErrorEmptyQueue) {
+        if (recon_status == SVT_NoErrorEmptyQueue) {
             recon->delete_frame(new_frame);
             break;
         } else {
@@ -760,7 +762,7 @@ void SvtAv2E2ETestFramework::get_recon_frame(const SvtAv2Context &ctxt,
                     SvtMetadataT *metadata =
                         recon_frame.metadata->metadata_array[i];
                     ASSERT_NE(metadata, nullptr);
-                    if (metadata->type == EB_AV1_METADATA_TYPE_FRAME_SIZE) {
+                    if (metadata->type == SVT_AV2_METADATA_TYPE_FRAME_SIZE) {
                         ASSERT_EQ(metadata->sz, sizeof(SvtMetadataFrameSizeT));
                         SvtMetadataFrameSizeT *frame_size =
                             (SvtMetadataFrameSizeT *)metadata->payload;
@@ -780,7 +782,7 @@ void SvtAv2E2ETestFramework::get_recon_frame(const SvtAv2Context &ctxt,
             ASSERT_LE(recon_frame.n_filled_len, new_frame->buf_size)
                 << "recon frame size incorrect@" << recon_frame.pts;
             // mark the recon eos flag
-            if (recon_frame.flags & EB_BUFFERFLAG_EOS)
+            if (recon_frame.flags & SVT_BUFFERFLAG_EOS)
                 is_eos = true;
             transfer_frame_planes(new_frame);
             new_frame->timestamp = recon_frame.pts;

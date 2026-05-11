@@ -320,8 +320,8 @@ static int64_t pick_interintra_wedge(PictureControlSet* pcs, ModeDecisionContext
     DECLARE_ALIGNED(32, int16_t, diff10[MAX_INTERINTRA_SB_SQUARE]); // pred1 - pred0
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     if (ctx->hbd_md) {
-        svt_aom_highbd_subtract_block(bh, bw, residual1, bw, src_buf, src_stride, p1, bw, EB_TEN_BIT);
-        svt_aom_highbd_subtract_block(bh, bw, diff10, bw, p1, bw, p0, bw, EB_TEN_BIT);
+        svt_aom_highbd_subtract_block(bh, bw, residual1, bw, src_buf, src_stride, p1, bw, SVT_TEN_BIT);
+        svt_aom_highbd_subtract_block(bh, bw, diff10, bw, p1, bw, p0, bw, SVT_TEN_BIT);
 
     } else
 #endif
@@ -346,7 +346,7 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     uint16_t* src_buf_hbd = (uint16_t*)src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
     uint8_t*  src_buf     = src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
 
-    uint8_t  bit_depth   = ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT;
+    uint8_t  bit_depth   = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
     uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
 
     uint32_t            bwidth  = ctx->blk_geom->bwidth;
@@ -397,7 +397,7 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                              0, //output org_x,
                              0, //output org_y,
                              PICTURE_BUFFER_DESC_LUMA_MASK,
-                             ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+                             ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                              0); // is_16bit_pipeline
 
     assert(svt_aom_is_interintra_wedge_used(ctx->blk_geom->bsize)); //if not I need to add nowedge path!!
@@ -649,10 +649,10 @@ static void mode_decision_scratch_cand_bf_dctor(EbPtr p) {
 /***************************************
 * Mode Decision Candidate Ctor
 ***************************************/
-EbErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, EbBitDepth max_bitdepth,
-                                               uint8_t sb_size, uint32_t buffer_desc_mask,
-                                               EbPictureBufferDesc* temp_residual, EbPictureBufferDesc* temp_recon_ptr,
-                                               uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim) {
+SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, SvtBitDepth max_bitdepth,
+                                                uint8_t sb_size, uint32_t buffer_desc_mask,
+                                                EbPictureBufferDesc* temp_residual, EbPictureBufferDesc* temp_recon_ptr,
+                                                uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim) {
     EbPictureBufferDescInitData picture_buffer_desc_init_data;
 
     EbPictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
@@ -663,16 +663,16 @@ EbErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buff
     picture_buffer_desc_init_data.max_width          = sb_size;
     picture_buffer_desc_init_data.max_height         = sb_size;
     picture_buffer_desc_init_data.bit_depth          = max_bitdepth;
-    picture_buffer_desc_init_data.color_format       = EB_YUV420;
+    picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     picture_buffer_desc_init_data.buffer_enable_mask = buffer_desc_mask;
     picture_buffer_desc_init_data.border             = 0;
     picture_buffer_desc_init_data.split_mode         = false;
-    picture_buffer_desc_init_data.is_16bit_pipeline  = max_bitdepth > EB_EIGHT_BIT;
+    picture_buffer_desc_init_data.is_16bit_pipeline  = max_bitdepth > SVT_EIGHT_BIT;
 
     thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
-    thirty_two_width_picture_buffer_desc_init_data.bit_depth          = EB_THIRTYTWO_BIT;
-    thirty_two_width_picture_buffer_desc_init_data.color_format       = EB_YUV420;
+    thirty_two_width_picture_buffer_desc_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
+    thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = buffer_desc_mask;
     thirty_two_width_picture_buffer_desc_init_data.border             = 0;
     thirty_two_width_picture_buffer_desc_init_data.split_mode         = false;
@@ -694,11 +694,11 @@ EbErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buff
     buffer_ptr->fast_cost      = fast_cost;
     buffer_ptr->full_cost      = full_cost;
     buffer_ptr->full_cost_ssim = full_cost_ssim;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
-                                                       EbBitDepth max_bitdepth) {
+SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
+                                                        SvtBitDepth max_bitdepth) {
     EbPictureBufferDescInitData picture_buffer_desc_init_data;
     EbPictureBufferDescInitData double_width_picture_buffer_desc_init_data;
     EbPictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
@@ -709,23 +709,23 @@ EbErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuff
     picture_buffer_desc_init_data.max_width                           = sb_size;
     picture_buffer_desc_init_data.max_height                          = sb_size;
     picture_buffer_desc_init_data.bit_depth                           = max_bitdepth;
-    picture_buffer_desc_init_data.color_format                        = EB_YUV420;
+    picture_buffer_desc_init_data.color_format                        = SVT_YUV420;
     picture_buffer_desc_init_data.buffer_enable_mask                  = PICTURE_BUFFER_DESC_FULL_MASK;
     picture_buffer_desc_init_data.border                              = 0;
     picture_buffer_desc_init_data.split_mode                          = false;
-    picture_buffer_desc_init_data.is_16bit_pipeline                   = max_bitdepth > EB_EIGHT_BIT;
+    picture_buffer_desc_init_data.is_16bit_pipeline                   = max_bitdepth > SVT_EIGHT_BIT;
     double_width_picture_buffer_desc_init_data.max_width              = sb_size;
     double_width_picture_buffer_desc_init_data.max_height             = sb_size;
-    double_width_picture_buffer_desc_init_data.bit_depth              = EB_SIXTEEN_BIT;
-    double_width_picture_buffer_desc_init_data.color_format           = EB_YUV420;
+    double_width_picture_buffer_desc_init_data.bit_depth              = SVT_SIXTEEN_BIT;
+    double_width_picture_buffer_desc_init_data.color_format           = SVT_YUV420;
     double_width_picture_buffer_desc_init_data.buffer_enable_mask     = PICTURE_BUFFER_DESC_FULL_MASK;
     double_width_picture_buffer_desc_init_data.border                 = 0;
     double_width_picture_buffer_desc_init_data.split_mode             = false;
     double_width_picture_buffer_desc_init_data.is_16bit_pipeline      = true;
     thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
-    thirty_two_width_picture_buffer_desc_init_data.bit_depth          = EB_THIRTYTWO_BIT;
-    thirty_two_width_picture_buffer_desc_init_data.color_format       = EB_YUV420;
+    thirty_two_width_picture_buffer_desc_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
+    thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     thirty_two_width_picture_buffer_desc_init_data.border             = 0;
     thirty_two_width_picture_buffer_desc_init_data.split_mode         = false;
@@ -741,7 +741,7 @@ EbErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuff
     EB_NEW(buffer_ptr->quant, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
 
     EB_NEW(buffer_ptr->recon, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /***************************************
@@ -2117,7 +2117,7 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
                                      0,
                                      0,
                                      PICTURE_BUFFER_DESC_LUMA_MASK,
-                                     EB_EIGHT_BIT,
+                                     SVT_EIGHT_BIT,
                                      0); // is_16bit_pipeline
 
             int var = fn_ptr->vf(ctx->scratch_prediction_ptr->y_buffer,
@@ -2198,11 +2198,11 @@ static int sad_per_bit_lut_8[QINDEX_RANGE];
 static int sad_per_bit_lut_10[QINDEX_RANGE];
 
 // Get the sad per bit for the relevant qindex and bit depth
-int svt_aom_get_sad_per_bit(int qidx, EbBitDepth is_hbd) {
+int svt_aom_get_sad_per_bit(int qidx, SvtBitDepth is_hbd) {
     return is_hbd ? sad_per_bit_lut_10[qidx] : sad_per_bit_lut_8[qidx];
 }
 
-static void init_me_luts_bd(int* bit16lut, int range, EbBitDepth bit_depth) {
+static void init_me_luts_bd(int* bit16lut, int range, SvtBitDepth bit_depth) {
     int i;
     // Initialize the sad lut tables using a formulaic calculation for now.
     // This is to make it easier to resolve the impact of experimental changes
@@ -2214,8 +2214,8 @@ static void init_me_luts_bd(int* bit16lut, int range, EbBitDepth bit_depth) {
 }
 
 void svt_av2_init_me_luts(void) {
-    init_me_luts_bd(sad_per_bit_lut_8, QINDEX_RANGE, EB_EIGHT_BIT);
-    init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, EB_TEN_BIT);
+    init_me_luts_bd(sad_per_bit_lut_8, QINDEX_RANGE, SVT_EIGHT_BIT);
+    init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, SVT_TEN_BIT);
 }
 
 #if CONFIG_ENABLE_OBMC
@@ -3725,8 +3725,8 @@ static uint32_t reject_candidate_sframe(PictureControlSet* pcs, ModeDecisionCont
     return cand_total_cnt;
 }
 
-EbErrorType generate_md_stage_0_cand_light_pd0(ModeDecisionContext* ctx, uint32_t* candidate_total_count_ptr,
-                                               PictureControlSet* pcs) {
+SvtErrorType generate_md_stage_0_cand_light_pd0(ModeDecisionContext* ctx, uint32_t* candidate_total_count_ptr,
+                                                PictureControlSet* pcs) {
     const SliceType slice_type     = pcs->slice_type;
     uint32_t        cand_total_cnt = 0;
     //----------------------
@@ -3751,7 +3751,7 @@ EbErrorType generate_md_stage_0_cand_light_pd0(ModeDecisionContext* ctx, uint32_
 
     *candidate_total_count_ptr = cand_total_cnt;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
@@ -3805,8 +3805,8 @@ void generate_md_stage_0_cand_light_pd1(ModeDecisionContext* ctx, uint32_t* cand
     *candidate_total_count_ptr = cand_total_cnt;
 }
 
-EbErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
-                                     uint32_t* candidate_total_count_ptr) {
+SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
+                                      uint32_t* candidate_total_count_ptr) {
 #if INTRA_DC_ONLY
     UNUSED(pc_tree);
 #else
@@ -3926,7 +3926,7 @@ EbErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext
             }
         }
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 #if !CONFIG_NEW_INTER_MODES

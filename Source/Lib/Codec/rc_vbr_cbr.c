@@ -54,7 +54,7 @@ static int get_active_quality(int q, int boost, int low, int high, const int* lo
     return low_motion_minq[q] + adjustment;
 }
 
-static int get_kf_active_quality_tpl(RATE_CONTROL* rc, int q, EbBitDepth bit_depth) {
+static int get_kf_active_quality_tpl(RATE_CONTROL* rc, int q, SvtBitDepth bit_depth) {
     const int* kf_low_motion_minq_cqp;
     const int* kf_high_motion_minq;
     ASSIGN_MINQ_TABLE(bit_depth, kf_low_motion_minq_cqp);
@@ -63,7 +63,7 @@ static int get_kf_active_quality_tpl(RATE_CONTROL* rc, int q, EbBitDepth bit_dep
         q, rc->kf_boost, BOOST_KF_LOW, BOOST_KF_HIGH, kf_low_motion_minq_cqp, kf_high_motion_minq);
 }
 
-static int get_gf_active_quality_tpl_la(RATE_CONTROL* rc, int q, EbBitDepth bit_depth) {
+static int get_gf_active_quality_tpl_la(RATE_CONTROL* rc, int q, SvtBitDepth bit_depth) {
     const int* arfgf_low_motion_minq;
     const int* arfgf_high_motion_minq;
     ASSIGN_MINQ_TABLE(bit_depth, arfgf_low_motion_minq);
@@ -72,7 +72,7 @@ static int get_gf_active_quality_tpl_la(RATE_CONTROL* rc, int q, EbBitDepth bit_
         q, rc->gfu_boost, BOOST_GF_LOW_TPL_LA, BOOST_GF_HIGH_TPL_LA, arfgf_low_motion_minq, arfgf_high_motion_minq);
 }
 
-static int get_gf_high_motion_quality(int q, EbBitDepth bit_depth) {
+static int get_gf_high_motion_quality(int q, SvtBitDepth bit_depth) {
     const int* arfgf_high_motion_minq;
     ASSIGN_MINQ_TABLE(bit_depth, arfgf_high_motion_minq);
     return arfgf_high_motion_minq[q];
@@ -1327,7 +1327,7 @@ void svt_av2_rc_calc_qindex_rate_control(PictureControlSet* pcs, SequenceControl
     ppcs->frm_hdr.quantization_params.base_q_idx = clamp_qindex(scs, new_qindex);
 }
 
-static int av1_estimate_bits_at_q(FrameType frame_type, int q, int mbs, double correction_factor, EbBitDepth bit_depth,
+static int av1_estimate_bits_at_q(FrameType frame_type, int q, int mbs, double correction_factor, SvtBitDepth bit_depth,
                                   uint8_t is_screen_content_type) {
     int bpm = svt_av2_rc_bits_per_mb(frame_type, q, correction_factor, bit_depth, is_screen_content_type);
     return AOMMAX(FRAME_OVERHEAD_BITS, (int)((uint64_t)bpm * mbs) >> BPER_MB_NORMBITS);
@@ -1339,7 +1339,7 @@ static void av1_rc_update_rate_correction_factors(PictureParentControlSet* ppcs,
     RATE_CONTROL*       rc                     = &enc_ctx->rc;
     CyclicRefresh*      cr                     = &ppcs->cyclic_refresh;
     FrameType           frame_type             = ppcs->frm_hdr.frame_type;
-    EbBitDepth          bit_depth              = scs->static_config.encoder_bit_depth;
+    SvtBitDepth         bit_depth              = scs->static_config.encoder_bit_depth;
     int                 base_q_idx             = ppcs->frm_hdr.quantization_params.base_q_idx;
     int                 correction_factor      = 100;
     double              rate_correction_factor = get_rate_correction_factor(ppcs, width, height);
@@ -1618,7 +1618,7 @@ void svt_av2_rc_postencode_update(PictureParentControlSet* ppcs) {
 * This function finds the q for a selected active quality for key frame. The functionality is the
 * reverse of get_kf_active_quality_tpl()
 **************************************************************************************************************/
-static int get_kf_q_tpl(RATE_CONTROL* rc, int target_active_quality, EbBitDepth bit_depth) {
+static int get_kf_q_tpl(RATE_CONTROL* rc, int target_active_quality, SvtBitDepth bit_depth) {
     const int* kf_low_motion_minq_cqp;
     const int* kf_high_motion_minq;
     ASSIGN_MINQ_TABLE(bit_depth, kf_low_motion_minq_cqp);
@@ -1643,7 +1643,7 @@ static int get_kf_q_tpl(RATE_CONTROL* rc, int target_active_quality, EbBitDepth 
 * This function finds the q for a selected active quality for base layer frames.
 * The functionality is the reverse of get_kf_active_quality_tpl()
 **************************************************************************************************************/
-static int get_gfu_q_tpl(RATE_CONTROL* rc, int target_active_quality, EbBitDepth bit_depth) {
+static int get_gfu_q_tpl(RATE_CONTROL* rc, int target_active_quality, SvtBitDepth bit_depth) {
     const int* arfgf_low_motion_minq;
     const int* arfgf_high_motion_minq;
     ASSIGN_MINQ_TABLE(bit_depth, arfgf_low_motion_minq);
@@ -1667,13 +1667,13 @@ static int get_gfu_q_tpl(RATE_CONTROL* rc, int target_active_quality, EbBitDepth
 }
 
 static double av1_get_compression_ratio(PictureParentControlSet* ppcs, size_t encoded_frame_size) {
-    int             upscaled_width          = ppcs->av1_cm->frm_size.superres_upscaled_width;
-    int             height                  = ppcs->av1_cm->frm_size.frame_height; //cm->height;
-    int             luma_pic_size           = upscaled_width * height;
-    EbAv1SeqProfile profile                 = ppcs->scs->seq_header.seq_profile;
-    int             pic_size_profile_factor = profile == MAIN_PROFILE ? 15 : (profile == HIGH_PROFILE ? 30 : 36);
-    encoded_frame_size                      = (encoded_frame_size > 129 ? encoded_frame_size - 128 : 1);
-    size_t uncompressed_frame_size          = (luma_pic_size * pic_size_profile_factor) >> 3;
+    int              upscaled_width          = ppcs->av1_cm->frm_size.superres_upscaled_width;
+    int              height                  = ppcs->av1_cm->frm_size.frame_height; //cm->height;
+    int              luma_pic_size           = upscaled_width * height;
+    SvtAv2SeqProfile profile                 = ppcs->scs->seq_header.seq_profile;
+    int              pic_size_profile_factor = profile == MAIN_PROFILE ? 15 : (profile == HIGH_PROFILE ? 30 : 36);
+    encoded_frame_size                       = (encoded_frame_size > 129 ? encoded_frame_size - 128 : 1);
+    size_t uncompressed_frame_size           = (luma_pic_size * pic_size_profile_factor) >> 3;
     return uncompressed_frame_size / (double)encoded_frame_size;
 }
 
@@ -1749,7 +1749,7 @@ static AOM_INLINE int recode_loop_test(PictureParentControlSet* ppcs, int high_l
     return force_recode;
 }
 
-static int av1_find_qindex(double desired_q, EbBitDepth bit_depth, int best_qindex, int worst_qindex) {
+static int av1_find_qindex(double desired_q, SvtBitDepth bit_depth, int best_qindex, int worst_qindex) {
     assert(best_qindex <= worst_qindex);
     int low  = best_qindex;
     int high = worst_qindex;

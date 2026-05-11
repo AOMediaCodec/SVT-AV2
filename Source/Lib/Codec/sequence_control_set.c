@@ -66,7 +66,7 @@ static void svt_sequence_control_set_dctor(EbPtr p) {
     stream.  At the resource coordination kernel, a pointer to the SequenceControlSetInstance
     is saved in the PCS, that is not managed by an SRM.
  ***************************************************************************************************/
-EbErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, EbPtr object_init_data_ptr) {
+SvtErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, EbPtr object_init_data_ptr) {
     UNUSED(object_init_data_ptr);
     scs->dctor = svt_sequence_control_set_dctor;
 
@@ -100,21 +100,21 @@ EbErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, EbPtr object_
     scs->seq_header.order_hint_info.enable_order_hint    = 1;
     scs->seq_header.order_hint_info.order_hint_bits      = 7;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_scs_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_scs_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     SequenceControlSet* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, svt_sequence_control_set_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, uint32_t inputSize) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, uint32_t inputSize) {
+    SvtErrorType return_error = SVT_ErrorNone;
     if (inputSize < INPUT_SIZE_240p_TH) {
         *input_resolution = INPUT_SIZE_240p_RANGE;
     } else if (inputSize < INPUT_SIZE_360p_TH) {
@@ -142,7 +142,7 @@ static void svt_sequence_control_set_instance_dctor(EbPtr p) {
     EB_DELETE(obj->scs);
 }
 
-EbErrorType svt_sequence_control_set_instance_ctor(EbSequenceControlSetInstance* object_ptr) {
+SvtErrorType svt_sequence_control_set_instance_ctor(EbSequenceControlSetInstance* object_ptr) {
     object_ptr->dctor = svt_sequence_control_set_instance_dctor;
 
     EB_NEW(object_ptr->enc_ctx, svt_aom_encode_context_ctor, NULL);
@@ -150,13 +150,13 @@ EbErrorType svt_sequence_control_set_instance_ctor(EbSequenceControlSetInstance*
     object_ptr->scs->enc_ctx = object_ptr->enc_ctx;
 
     EB_CREATE_MUTEX(object_ptr->config_mutex);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /************************************************
  * Sequence Control Set Copy
  ************************************************/
-EbErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSet* src) {
+SvtErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSet* src) {
     if (dst->sb_geom != NULL) {
         free_sb_geoms(dst->sb_geom);
     }
@@ -220,5 +220,5 @@ EbErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSe
 
     // Continue this process for all other pointers within the struct...
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

@@ -16,16 +16,16 @@
 #include "svt_threads.h"
 #include "avm_compat/av2/encoder/av2_quantize.h"
 
-static EbErrorType create_stats_buffer(FIRSTPASS_STATS** frame_stats_buffer, STATS_BUFFER_CTX* stats_buf_context,
-                                       int num_lap_buffers) {
-    EbErrorType res = EB_ErrorNone;
+static SvtErrorType create_stats_buffer(FIRSTPASS_STATS** frame_stats_buffer, STATS_BUFFER_CTX* stats_buf_context,
+                                        int num_lap_buffers) {
+    SvtErrorType res = SVT_ErrorNone;
 
     int size = get_stats_buf_size(num_lap_buffers, MAX_LAG_BUFFERS);
     // *frame_stats_buffer =
     //     (FIRSTPASS_STATS *)aom_calloc(size, sizeof(FIRSTPASS_STATS));
     EB_MALLOC_ARRAY((*frame_stats_buffer), size);
     if (*frame_stats_buffer == NULL) {
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
 
     stats_buf_context->stats_in_start     = *frame_stats_buffer;
@@ -35,12 +35,12 @@ static EbErrorType create_stats_buffer(FIRSTPASS_STATS** frame_stats_buffer, STA
 
     EB_MALLOC_ARRAY(stats_buf_context->total_left_stats, 1);
     if (stats_buf_context->total_left_stats == NULL) {
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     svt_av2_twopass_zero_stats(stats_buf_context->total_left_stats);
     EB_MALLOC_ARRAY(stats_buf_context->total_stats, 1);
     if (stats_buf_context->total_stats == NULL) {
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     svt_av2_twopass_zero_stats(stats_buf_context->total_stats);
     stats_buf_context->last_frame_accumulated = -1;
@@ -87,13 +87,13 @@ static void encode_context_dctor(EbPtr p) {
     EB_DESTROY_MUTEX(obj->rc.rc_mutex);
 }
 
-EbErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_init_data_ptr) {
     uint32_t picture_index;
 
     enc_ctx->dctor = encode_context_dctor;
 
     (void)object_init_data_ptr;
-    CHECK_REPORT_ERROR(1, enc_ctx->app_callback_ptr, EB_ENC_EC_ERROR29);
+    CHECK_REPORT_ERROR(1, enc_ctx->app_callback_ptr, SVT_ENC_EC_ERROR29);
 
     EB_CREATE_MUTEX(enc_ctx->total_number_of_recon_frame_mutex);
     EB_CREATE_MUTEX(enc_ctx->frame_updated_mutex);
@@ -159,5 +159,5 @@ EbErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_ini
     EB_CREATE_MUTEX(enc_ctx->rc_param_queue_mutex);
 
     enc_ctx->roi_map_evt = NULL;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

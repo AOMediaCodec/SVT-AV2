@@ -52,8 +52,8 @@ void svt_av2_loop_filter_frame(
         int32_t partial_frame*/);
 uint64_t picture_sse_calculations(PictureControlSet* pcs, EbPictureBufferDesc* recon_ptr, int32_t plane);
 
-EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
-                                      PictureControlSet* pcs, LpfPickMethod method);
+SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
+                                       PictureControlSet* pcs, LpfPickMethod method);
 #if CONFIG_EXTQUANT
 void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level);
 #else

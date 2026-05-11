@@ -45,26 +45,26 @@ static int is_valid_obu_type(int obu_type) {
 }
 
 // Read OBU header
-static EbErrorType read_obu_header(Bitstrm *bs, ObuHeader *header) {
+static SvtErrorType read_obu_header(Bitstrm *bs, ObuHeader *header) {
     if (!bs || !header)
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
 
     header->size = 1;
 
     if (svt_aom_dec_get_bits(bs, 1) != 0) {
         // obu_forbidden_bit must be set to 0.
-        return EB_Corrupt_Frame;
+        return SVT_Corrupt_Frame;
     }
     header->obu_type = (ObuType)svt_aom_dec_get_bits(bs, 4);
     if (!is_valid_obu_type(header->obu_type))
-        return EB_Corrupt_Frame;
+        return SVT_Corrupt_Frame;
 
     header->obu_extension_flag = svt_aom_dec_get_bits(bs, 1);
     header->obu_has_size_field = svt_aom_dec_get_bits(bs, 1);
 
     if (svt_aom_dec_get_bits(bs, 1) != 0) {
         // obu_reserved_1bit must be set to 0
-        return EB_Corrupt_Frame;
+        return SVT_Corrupt_Frame;
     }
 
     if (header->obu_extension_flag) {
@@ -75,45 +75,45 @@ static EbErrorType read_obu_header(Bitstrm *bs, ObuHeader *header) {
 
         if (svt_aom_dec_get_bits(bs, 3) != 0) {
             // extension_header_reserved_3bits must be set to 0
-            return EB_Corrupt_Frame;
+            return SVT_Corrupt_Frame;
         }
     } else
         header->temporal_id = header->spatial_id = 0;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // Read OBU size
-static EbErrorType read_obu_size(Bitstrm *bs, size_t bytes_available,
-                                 size_t *const obu_size,
-                                 size_t *const length_field_size) {
+static SvtErrorType read_obu_size(Bitstrm *bs, size_t bytes_available,
+                                  size_t *const obu_size,
+                                  size_t *const length_field_size) {
     size_t u_obu_size = 0;
     svt_aom_dec_get_bits_leb128(
         bs, bytes_available, &u_obu_size, length_field_size);
 
     if (u_obu_size > UINT32_MAX)
-        return EB_Corrupt_Frame;
+        return SVT_Corrupt_Frame;
     *obu_size = u_obu_size;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /** Reads OBU header and size */
-static EbErrorType read_obu_header_size(Bitstrm *bs, ObuHeader *header,
-                                        size_t size,
-                                        size_t *const length_size) {
-    EbErrorType status;
+static SvtErrorType read_obu_header_size(Bitstrm *bs, ObuHeader *header,
+                                         size_t size,
+                                         size_t *const length_size) {
+    SvtErrorType status;
 
     status = read_obu_header(bs, header);
-    if (status != EB_ErrorNone)
+    if (status != SVT_ErrorNone)
         return status;
 
     if (header->obu_has_size_field) {
         status = read_obu_size(bs, size, &header->payload_size, length_size);
-        if (status != EB_ErrorNone)
+        if (status != SVT_ErrorNone)
             return status;
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // Read Timing information
@@ -121,12 +121,12 @@ static void read_timing_info(Bitstrm *bs, EbTimingInfo *timing_info) {
     timing_info->num_units_in_display_tick = svt_aom_dec_get_bits(bs, 32);
     timing_info->time_scale = svt_aom_dec_get_bits(bs, 32);
     if (!timing_info->num_units_in_display_tick || !timing_info->time_scale)
-        return;  // EB_DecUnsupportedBitstream;
+        return;  // SVT_DecUnsupportedBitstream;
     timing_info->equal_picture_interval = svt_aom_dec_get_bits(bs, 1);
     if (timing_info->equal_picture_interval) {
         timing_info->num_ticks_per_picture = svt_aom_dec_get_bits_uvlc(bs) + 1;
         if ((timing_info->num_ticks_per_picture) == UINT32_MAX)
-            return;  // EB_DecUnsupportedBitstream;
+            return;  // SVT_DecUnsupportedBitstream;
     }
 }
 
@@ -142,11 +142,11 @@ static void read_decoder_model_info(Bitstrm *bs, DecoderModelInfo *model_info) {
 
 // Read Operating point parameters
 static void read_operating_params_info(Bitstrm *bs,
-                                       EbOperatingParametersInfo *op_info,
+                                       SvtOperatingParametersInfo *op_info,
                                        DecoderModelInfo *model_info,
                                        int index) {
     if (index > MAX_NUM_OPERATING_POINTS)
-        return;  // EB_DecUnsupportedBitstream;
+        return;  // SVT_DecUnsupportedBitstream;
     op_info->decoder_buffer_delay =
         svt_aom_dec_get_bits(bs, model_info->buffer_delay_length_minus_1 + 1);
     op_info->encoder_buffer_delay =
@@ -155,43 +155,43 @@ static void read_operating_params_info(Bitstrm *bs,
 }
 
 // Read bit depth
-static void read_bit_depth(Bitstrm *bs, EbColorConfig *color_info,
+static void read_bit_depth(Bitstrm *bs, SvtColorConfig *color_info,
                            SeqHeader *seq_header) {
     uint8_t high_bitdepth = svt_aom_dec_get_bits(bs, 1);
     if (seq_header->seq_profile == PROFESSIONAL_PROFILE && high_bitdepth) {
         uint8_t twelve_bit = svt_aom_dec_get_bits(bs, 1);
-        color_info->bit_depth = twelve_bit ? EB_TWELVE_BIT : EB_TEN_BIT;
+        color_info->bit_depth = twelve_bit ? SVT_TWELVE_BIT : SVT_TEN_BIT;
     } else if (seq_header->seq_profile <= PROFESSIONAL_PROFILE)
-        color_info->bit_depth = high_bitdepth ? EB_TEN_BIT : EB_EIGHT_BIT;
+        color_info->bit_depth = high_bitdepth ? SVT_TEN_BIT : SVT_EIGHT_BIT;
     else
-        return;  // EB_DecUnsupportedBitstream;
+        return;  // SVT_DecUnsupportedBitstream;
 }
 
 // Read Color configuration
-static void read_color_config(Bitstrm *bs, EbColorConfig *color_info,
+static void read_color_config(Bitstrm *bs, SvtColorConfig *color_info,
                               SeqHeader *seq_header) {
     read_bit_depth(bs, color_info, seq_header);
     color_info->mono_chrome = (seq_header->seq_profile != HIGH_PROFILE)
                                   ? svt_aom_dec_get_bits(bs, 1)
                                   : 0;
-    color_info->color_primaries = EB_CICP_CP_UNSPECIFIED;
-    color_info->transfer_characteristics = EB_CICP_TC_UNSPECIFIED;
-    color_info->matrix_coefficients = EB_CICP_MC_UNSPECIFIED;
+    color_info->color_primaries = SVT_CICP_CP_UNSPECIFIED;
+    color_info->transfer_characteristics = SVT_CICP_TC_UNSPECIFIED;
+    color_info->matrix_coefficients = SVT_CICP_MC_UNSPECIFIED;
     if (color_info->mono_chrome) {
-        color_info->color_range = (EbColorRange)svt_aom_dec_get_bits(bs, 1);
+        color_info->color_range = (SvtColorRange)svt_aom_dec_get_bits(bs, 1);
         color_info->subsampling_y = color_info->subsampling_x = 1;
-        color_info->chroma_sample_position = EB_CSP_UNKNOWN;
+        color_info->chroma_sample_position = SVT_CSP_UNKNOWN;
         color_info->separate_uv_delta_q = 0;
         return;
     }
 
-    color_info->color_range = (EbColorRange)svt_aom_dec_get_bits(bs, 1);
+    color_info->color_range = (SvtColorRange)svt_aom_dec_get_bits(bs, 1);
     if (seq_header->seq_profile == MAIN_PROFILE)
         color_info->subsampling_x = color_info->subsampling_y = 1;  // 420 only
     else if (seq_header->seq_profile == HIGH_PROFILE)
         color_info->subsampling_x = color_info->subsampling_y = 0;  // 444 only
     else {
-        if (color_info->bit_depth == EB_TWELVE_BIT) {
+        if (color_info->bit_depth == SVT_TWELVE_BIT) {
             color_info->subsampling_x = svt_aom_dec_get_bits(bs, 1);
             if (color_info->subsampling_x) {
                 color_info->subsampling_y = svt_aom_dec_get_bits(bs, 1);
@@ -204,7 +204,7 @@ static void read_color_config(Bitstrm *bs, EbColorConfig *color_info,
     }
     if (color_info->subsampling_x && color_info->subsampling_y)
         color_info->chroma_sample_position =
-            (EbChromaSamplePosition)svt_aom_dec_get_bits(bs, 2);
+            (SvtChromaSamplePosition)svt_aom_dec_get_bits(bs, 2);
 
     color_info->separate_uv_delta_q = svt_aom_dec_get_bits(bs, 1);
 }
@@ -216,24 +216,24 @@ static int av1_check_trailing_bits(Bitstrm *bs) {
     int bits_before_alignment = 8 - bs->bit_ofst % 8;
     int trailing = svt_aom_dec_get_bits(bs, bits_before_alignment);
     if (trailing != (1 << (bits_before_alignment - 1)))
-        return EB_Corrupt_Frame;
+        return SVT_Corrupt_Frame;
     return 0;
 }
 
 // Read Sequence header
-EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
-    EbErrorType status;
+SvtErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
+    SvtErrorType status;
 
-    seq_header->seq_profile = (EbAv1SeqProfile)svt_aom_dec_get_bits(bs, 3);
+    seq_header->seq_profile = (SvtAv2SeqProfile)svt_aom_dec_get_bits(bs, 3);
     if (seq_header->seq_profile > CONFIG_MAX_DECODE_PROFILE)
-        return EB_Corrupt_Frame;
+        return SVT_Corrupt_Frame;
 
     seq_header->still_picture = svt_aom_dec_get_bits(bs, 1);
     seq_header->reduced_still_picture_header = svt_aom_dec_get_bits(bs, 1);
 
     // Video must have reduced_still_picture_header = 0
     if (!seq_header->still_picture && seq_header->reduced_still_picture_header)
-        return EB_DecUnsupportedBitstream;
+        return SVT_DecUnsupportedBitstream;
 
     if (seq_header->reduced_still_picture_header) {
         seq_header->timing_info.timing_info_present = 0;
@@ -244,7 +244,7 @@ EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
         seq_header->operating_point[0].seq_level_idx =
             svt_aom_dec_get_bits(bs, LEVEL_BITS);
         if (!is_valid_seq_level_idx(seq_header->operating_point->seq_level_idx))
-            return EB_Corrupt_Frame;
+            return SVT_Corrupt_Frame;
         seq_header->operating_point[0].seq_tier = 0;
         seq_header->operating_point[0].decoder_model_present_for_this_op = 0;
         seq_header->operating_point[0]
@@ -273,7 +273,7 @@ EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
             svt_aom_dec_get_bits(bs, LEVEL_BITS);
         if (!is_valid_seq_level_idx(
                 seq_header->operating_point[i].seq_level_idx))
-            return EB_Corrupt_Frame;
+            return SVT_Corrupt_Frame;
         if (seq_header->operating_point[i].seq_level_idx > 7) {
             seq_header->operating_point[i].seq_tier =
                 svt_aom_dec_get_bits(bs, 1);
@@ -323,7 +323,7 @@ EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
         seq_header->delta_frame_id_length = svt_aom_dec_get_bits(bs, 4) + 2;
         seq_header->frame_id_length = svt_aom_dec_get_bits(bs, 3) + 1;
         if (seq_header->frame_id_length - 1 > 16)
-            return EB_Corrupt_Frame;
+            return SVT_Corrupt_Frame;
     }
 
     seq_header->use_128x128_superblock = svt_aom_dec_get_bits(bs, 1);
@@ -392,19 +392,19 @@ EbErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
 
     read_color_config(bs, &seq_header->color_config, seq_header);
     seq_header->film_grain_params_present = svt_aom_dec_get_bits(bs, 1);
-    status = (EbErrorType)av1_check_trailing_bits(bs);
-    if (status != EB_ErrorNone)
+    status = (SvtErrorType)av1_check_trailing_bits(bs);
+    if (status != SVT_ErrorNone)
         return status;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_get_sequence_info(const uint8_t *obu_data, size_t size,
-                                  SeqHeader *sequence_info) {
+SvtErrorType svt_get_sequence_info(const uint8_t *obu_data, size_t size,
+                                   SeqHeader *sequence_info) {
     if (obu_data == NULL || size == 0 || sequence_info == NULL)
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     const uint8_t *frame_buf = obu_data;
     size_t frame_sz = size;
-    EbErrorType status = EB_ErrorNone;
+    SvtErrorType status = SVT_ErrorNone;
     do {
         Bitstrm bs;
         svt_aom_dec_bits_init(&bs, frame_buf, frame_sz);
@@ -413,7 +413,7 @@ EbErrorType svt_get_sequence_info(const uint8_t *obu_data, size_t size,
         memset(&ou, 0, sizeof(ou));
         size_t length_size = 0;
         status = read_obu_header_size(&bs, &ou, frame_sz, &length_size);
-        if (status != EB_ErrorNone)
+        if (status != SVT_ErrorNone)
             return status;
 
         frame_buf += ou.size + length_size;
@@ -422,14 +422,14 @@ EbErrorType svt_get_sequence_info(const uint8_t *obu_data, size_t size,
         if (ou.obu_type == OBU_SEQUENCE_HEADER) {
             // check the ou type and parse sequence header
             status = read_sequence_header_obu(&bs, sequence_info);
-            if (status == EB_ErrorNone)
+            if (status == SVT_ErrorNone)
                 return status;
         }
 
         frame_buf += ou.payload_size;
         frame_sz -= ou.payload_size;
-    } while (status == EB_ErrorNone && frame_sz > 0);
-    return EB_ErrorUndefined;
+    } while (status == SVT_ErrorNone && frame_sz > 0);
+    return SVT_ErrorUndefined;
 }
 
 namespace svt_av2_e2e_tools {
@@ -450,7 +450,7 @@ void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
     seg_header.filter_intra_level = 0;
     seg_header.decoder_model_info.buffer_delay_length_minus_1 = 0;
 
-    if (svt_get_sequence_info(obu_data, size, &seg_header) == EB_ErrorNone) {
+    if (svt_get_sequence_info(obu_data, size, &seg_header) == SVT_ErrorNone) {
         profile_ = seg_header.seq_profile;
         switch (seg_header.sb_size) {
         case SV1_BLOCK_64X64: sb_size_ = 64; break;

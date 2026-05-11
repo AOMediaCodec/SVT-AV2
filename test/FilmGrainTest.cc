@@ -358,26 +358,26 @@ class DenoiseModelRunTest : public ::testing::Test {
         EbPictureBufferDescInitData pbd_init_data;
         pbd_init_data.max_width = width_;
         pbd_init_data.max_height = height_;
-        pbd_init_data.bit_depth = EB_EIGHT_BIT;
+        pbd_init_data.bit_depth = SVT_EIGHT_BIT;
         // allocate all the components
         pbd_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
         pbd_init_data.border = 0;
-        pbd_init_data.color_format = EB_YUV420;
+        pbd_init_data.color_format = SVT_YUV420;
         pbd_init_data.split_mode = false;
         pbd_init_data.is_16bit_pipeline = false;
 
-        subsampling_x_ = (pbd_init_data.color_format == EB_YUV444 ? 0 : 1);
-        subsampling_y_ = (pbd_init_data.color_format >= EB_YUV422 ? 0 : 1);
+        subsampling_x_ = (pbd_init_data.color_format == SVT_YUV444 ? 0 : 1);
+        subsampling_y_ = (pbd_init_data.color_format >= SVT_YUV422 ? 0 : 1);
 
-        EbErrorType err =
+        SvtErrorType err =
             svt_picture_buffer_desc_ctor(&in_pic_, &pbd_init_data);
         EXPECT_EQ(err, 0) << "create input pic fail";
 
         // create the denoise and noise model
         DenoiseAndModelInitData fg_init_data;
         fg_init_data.adaptive_film_grain = true;
-        fg_init_data.encoder_bit_depth = EB_EIGHT_BIT;
-        fg_init_data.encoder_color_format = EB_YUV420;
+        fg_init_data.encoder_bit_depth = SVT_EIGHT_BIT;
+        fg_init_data.encoder_color_format = SVT_YUV420;
         fg_init_data.noise_level = 4;  // TODO: check the range;
         fg_init_data.denoise_apply = false;
         fg_init_data.width = width_;
@@ -405,9 +405,9 @@ class DenoiseModelRunTest : public ::testing::Test {
         memset(&output_film_grain, 0, sizeof(output_film_grain));
 
 #if defined(ARCH_X86_64) || defined(ARCH_AARCH64)
-        EbCpuFlags cpu_flags = svt_aom_get_cpu_flags_to_use();
+        SvtCpuFlags cpu_flags = svt_aom_get_cpu_flags_to_use();
 #else
-        EbCpuFlags cpu_flags = 0;
+        SvtCpuFlags cpu_flags = 0;
 #endif
         svt_aom_setup_rtcd_internal(cpu_flags);
     }

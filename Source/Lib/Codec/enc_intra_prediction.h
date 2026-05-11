@@ -43,26 +43,26 @@ static const IntraSize svt_aom_intra_unit[] =
 };
 // clang-format on
 
-EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
-                                     ModeDecisionCandidateBuffer* cand_bf);
-EbErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
-                                                               uint8_t update_top_neighbor, uint8_t* above_ref,
-                                                               uint8_t* left_ref, EbPictureBufferDesc* input_ptr,
-                                                               uint32_t stride, uint32_t srcOriginX,
-                                                               uint32_t srcOriginY, uint8_t bwidth, uint8_t bheight);
-EbErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(uint8_t use_top_righ_bottom_left,
-                                                                     uint8_t update_top_neighbor, uint8_t* above_ref,
-                                                                     uint8_t* left_ref, uint8_t* recon_ptr,
-                                                                     uint32_t stride, uint32_t src_origin_x,
-                                                                     uint32_t src_origin_y, uint8_t bwidth,
-                                                                     uint8_t bheight, uint32_t width, uint32_t height);
+SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
+                                      ModeDecisionCandidateBuffer* cand_bf);
+SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
+                                                                uint8_t update_top_neighbor, uint8_t* above_ref,
+                                                                uint8_t* left_ref, EbPictureBufferDesc* input_ptr,
+                                                                uint32_t stride, uint32_t srcOriginX,
+                                                                uint32_t srcOriginY, uint8_t bwidth, uint8_t bheight);
+SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(uint8_t use_top_righ_bottom_left,
+                                                                      uint8_t update_top_neighbor, uint8_t* above_ref,
+                                                                      uint8_t* left_ref, uint8_t* recon_ptr,
+                                                                      uint32_t stride, uint32_t src_origin_x,
+                                                                      uint32_t src_origin_y, uint8_t bwidth,
+                                                                      uint8_t bheight, uint32_t width, uint32_t height);
 
 void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
                                  int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
                                  FilterIntraMode filter_intra_mode, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                  EbPictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
                                  Part shape, uint32_t dst_offset_x, uint32_t dst_offset_y, SeqHeader* seq_header_ptr,
-                                 EbBitDepth bit_depth);
+                                 SvtBitDepth bit_depth);
 void svt_aom_precompute_intra_pred_for_inter_intra(PictureControlSet* pcs, struct ModeDecisionContext* ctx);
 
 #ifdef __cplusplus

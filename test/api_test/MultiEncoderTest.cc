@@ -58,7 +58,7 @@ enum class GeometrySize { SMALL, LARGE };
  *****************************************************************************/
 
 // Log an error message thread-safely and set test failure flag
-static void log_error(int id, const char *msg, EbErrorType err) {
+static void log_error(int id, const char *msg, SvtErrorType err) {
     std::lock_guard<std::mutex> lock(g_log_mutex);
     std::cerr << "[Encoder " << id << "] " << msg << ": " << err << std::endl;
     g_test_failed = true;
@@ -67,13 +67,13 @@ static void log_error(int id, const char *msg, EbErrorType err) {
 // Configure encoder with RTC settings (small block geometry)
 // When geometry_size is LARGE, adjusts settings to enable all block partitions
 static void configure_encoder(
-    EbSvtAv2EncConfiguration &config,
+    SvtAv2EncConfiguration &config,
     GeometrySize geometry_size = GeometrySize::SMALL) {
     // Common settings
     config.screen_content_mode = 0;
     config.fast_decode = 0;
     config.level_of_parallelism = 1;
-    config.use_cpu_flags = EB_CPU_FLAGS_ALL;
+    config.use_cpu_flags = SVT_CPU_FLAGS_ALL;
     config.recon_enabled = false;
     config.enable_dg = false;
 
@@ -85,7 +85,7 @@ static void configure_encoder(
     config.frame_rate_denominator = 1;
 
     config.encoder_bit_depth = 8;
-    config.encoder_color_format = EB_YUV420;
+    config.encoder_color_format = SVT_YUV420;
     config.profile = MAIN_PROFILE;
 
     config.look_ahead_distance = 0;
@@ -124,11 +124,11 @@ static void configure_encoder(
 
 // Initialize encoder: init_handle -> set_parameter -> init
 // Returns true on success, false on failure (logs error and sets g_test_failed)
-static bool init_encoder(EbComponentType **encoder_handle,
-                         EbSvtAv2EncConfiguration *config, int id,
+static bool init_encoder(SvtComponentType **encoder_handle,
+                         SvtAv2EncConfiguration *config, int id,
                          GeometrySize geometry_size = GeometrySize::SMALL) {
-    EbErrorType ret = svt_av2_enc_init_handle(encoder_handle, config);
-    if (ret != EB_ErrorNone) {
+    SvtErrorType ret = svt_av2_enc_init_handle(encoder_handle, config);
+    if (ret != SVT_ErrorNone) {
         log_error(id, "svt_av2_enc_init_handle failed", ret);
         return false;
     }
@@ -136,14 +136,14 @@ static bool init_encoder(EbComponentType **encoder_handle,
     configure_encoder(*config, geometry_size);
 
     ret = svt_av2_enc_set_parameter(*encoder_handle, config);
-    if (ret != EB_ErrorNone) {
+    if (ret != SVT_ErrorNone) {
         log_error(id, "svt_av2_enc_set_parameter failed", ret);
         svt_av2_enc_deinit_handle(*encoder_handle);
         return false;
     }
 
     ret = svt_av2_enc_init(*encoder_handle);
-    if (ret != EB_ErrorNone) {
+    if (ret != SVT_ErrorNone) {
         log_error(id, "svt_av2_enc_init failed", ret);
         svt_av2_enc_deinit_handle(*encoder_handle);
         return false;
@@ -153,7 +153,7 @@ static bool init_encoder(EbComponentType **encoder_handle,
 }
 
 // Shutdown encoder: deinit -> deinit_handle
-static void shutdown_encoder(EbComponentType *encoder_handle) {
+static void shutdown_encoder(SvtComponentType *encoder_handle) {
     if (encoder_handle) {
         svt_av2_enc_deinit(encoder_handle);
         svt_av2_enc_deinit_handle(encoder_handle);
@@ -162,19 +162,20 @@ static void shutdown_encoder(EbComponentType *encoder_handle) {
 
 // Encode frames from video source and drain output
 // Returns true on success, false on failure
-static bool encode_frames(EbComponentType *encoder_handle,
+static bool encode_frames(SvtComponentType *encoder_handle,
                           DummyVideoSource &video_source, int num_frames,
                           int id) {
-    EbBufferHeaderType input_header;
+    SvtBufferHeaderType input_header;
     memset(&input_header, 0, sizeof(input_header));
-    input_header.size = sizeof(EbBufferHeaderType);
+    input_header.size = sizeof(SvtBufferHeaderType);
 
     // Encode frames
     for (int frame_idx = 0; frame_idx < num_frames && !g_test_failed;
          frame_idx++) {
-        EbSvtIOFormat *frame = video_source.get_next_frame();
+        SvtIOFormat *frame = video_source.get_next_frame();
         if (!frame) {
-            log_error(id, "Failed to get frame from video source", EB_ErrorMax);
+            log_error(
+                id, "Failed to get frame from video source", SVT_ErrorMax);
             return false;
         }
 
@@ -183,19 +184,19 @@ static bool encode_frames(EbComponentType *encoder_handle,
         input_header.pts = frame_idx;
         input_header.flags = 0;
         input_header.pic_type =
-            (frame_idx == 0) ? EB_AV1_KEY_PICTURE : EB_AV1_INVALID_PICTURE;
+            (frame_idx == 0) ? SVT_AV2_KEY_PICTURE : SVT_AV2_INVALID_PICTURE;
 
-        EbErrorType ret =
+        SvtErrorType ret =
             svt_av2_enc_send_picture(encoder_handle, &input_header);
-        if (ret != EB_ErrorNone) {
+        if (ret != SVT_ErrorNone) {
             log_error(id, "svt_av2_enc_send_picture failed", ret);
             return false;
         }
 
         // Try to get output (non-blocking)
-        EbBufferHeaderType *output_header = nullptr;
+        SvtBufferHeaderType *output_header = nullptr;
         ret = svt_av2_enc_get_packet(encoder_handle, &output_header, 0);
-        if (ret == EB_ErrorNone && output_header) {
+        if (ret == SVT_ErrorNone && output_header) {
             svt_av2_enc_release_out_buffer(&output_header);
         }
     }
@@ -204,27 +205,27 @@ static bool encode_frames(EbComponentType *encoder_handle,
 }
 
 // Send EOS and drain remaining packets
-static void flush_encoder(EbComponentType *encoder_handle) {
-    EbBufferHeaderType eos_header;
+static void flush_encoder(SvtComponentType *encoder_handle) {
+    SvtBufferHeaderType eos_header;
     memset(&eos_header, 0, sizeof(eos_header));
-    eos_header.size = sizeof(EbBufferHeaderType);
-    eos_header.flags = EB_BUFFERFLAG_EOS;
-    eos_header.pic_type = EB_AV1_INVALID_PICTURE;
+    eos_header.size = sizeof(SvtBufferHeaderType);
+    eos_header.flags = SVT_BUFFERFLAG_EOS;
+    eos_header.pic_type = SVT_AV2_INVALID_PICTURE;
 
     svt_av2_enc_send_picture(encoder_handle, &eos_header);
 
     // Drain remaining packets
     while (!g_test_failed) {
-        EbBufferHeaderType *output_header = nullptr;
-        EbErrorType ret =
+        SvtBufferHeaderType *output_header = nullptr;
+        SvtErrorType ret =
             svt_av2_enc_get_packet(encoder_handle, &output_header, 1);
 
-        if (ret == EB_NoErrorEmptyQueue || ret != EB_ErrorNone) {
+        if (ret == SVT_NoErrorEmptyQueue || ret != SVT_ErrorNone) {
             break;
         }
 
         if (output_header) {
-            bool is_eos = (output_header->flags & EB_BUFFERFLAG_EOS) != 0;
+            bool is_eos = (output_header->flags & SVT_BUFFERFLAG_EOS) != 0;
             svt_av2_enc_release_out_buffer(&output_header);
             if (is_eos) {
                 break;
@@ -280,13 +281,13 @@ TEST(MultiEncoderTest, ConcurrentEncoders) {
     auto encoder_thread = [](int encoder_id) {
         // Each thread has its own video source
         DummyVideoSource video_source(IMG_FMT_420, kWidth, kHeight, 8);
-        if (video_source.open_source(0, kNumFrames) != EB_ErrorNone) {
-            log_error(encoder_id, "Failed to open video source", EB_ErrorMax);
+        if (video_source.open_source(0, kNumFrames) != SVT_ErrorNone) {
+            log_error(encoder_id, "Failed to open video source", SVT_ErrorMax);
             return;
         }
 
-        EbComponentType *encoder_handle = nullptr;
-        EbSvtAv2EncConfiguration config;
+        SvtComponentType *encoder_handle = nullptr;
+        SvtAv2EncConfiguration config;
         memset(&config, 0, sizeof(config));
 
         if (!init_encoder(&encoder_handle, &config, encoder_id)) {
@@ -327,13 +328,13 @@ TEST(MultiEncoderTest, RepeatedInitDeinit) {
 
     auto encoder_thread = [](int encoder_id) {
         DummyVideoSource video_source(IMG_FMT_420, kWidth, kHeight, 8);
-        if (video_source.open_source(0, kNumFrames) != EB_ErrorNone) {
-            log_error(encoder_id, "Failed to open video source", EB_ErrorMax);
+        if (video_source.open_source(0, kNumFrames) != SVT_ErrorNone) {
+            log_error(encoder_id, "Failed to open video source", SVT_ErrorMax);
             return;
         }
 
-        EbComponentType *encoder_handle = nullptr;
-        EbSvtAv2EncConfiguration config;
+        SvtComponentType *encoder_handle = nullptr;
+        SvtAv2EncConfiguration config;
         memset(&config, 0, sizeof(config));
 
         if (!init_encoder(&encoder_handle, &config, encoder_id)) {
@@ -385,14 +386,14 @@ TEST(MultiEncoderTest, UnsynchronizedRecreation) {
         for (int cycle = 0; cycle < kCyclesPerThread && !g_test_failed;
              cycle++) {
             DummyVideoSource video_source(IMG_FMT_420, kWidth, kHeight, 8);
-            if (video_source.open_source(0, kFramesPerCycle) != EB_ErrorNone) {
+            if (video_source.open_source(0, kFramesPerCycle) != SVT_ErrorNone) {
                 log_error(
-                    thread_id, "Failed to open video source", EB_ErrorMax);
+                    thread_id, "Failed to open video source", SVT_ErrorMax);
                 return;
             }
 
-            EbComponentType *encoder_handle = nullptr;
-            EbSvtAv2EncConfiguration config;
+            SvtComponentType *encoder_handle = nullptr;
+            SvtAv2EncConfiguration config;
             memset(&config, 0, sizeof(config));
 
             // Add delay to desynchronize threads
@@ -452,14 +453,14 @@ TEST(MultiEncoderTest, VaryingBlockGeometrySizes) {
         for (int cycle = 0; cycle < kCyclesPerThread && !g_test_failed;
              cycle++) {
             DummyVideoSource video_source(IMG_FMT_420, kWidth, kHeight, 8);
-            if (video_source.open_source(0, kFramesPerCycle) != EB_ErrorNone) {
+            if (video_source.open_source(0, kFramesPerCycle) != SVT_ErrorNone) {
                 log_error(
-                    thread_id, "Failed to open video source", EB_ErrorMax);
+                    thread_id, "Failed to open video source", SVT_ErrorMax);
                 return;
             }
 
-            EbComponentType *encoder_handle = nullptr;
-            EbSvtAv2EncConfiguration config;
+            SvtComponentType *encoder_handle = nullptr;
+            SvtAv2EncConfiguration config;
             memset(&config, 0, sizeof(config));
 
             // Add delay to desynchronize threads

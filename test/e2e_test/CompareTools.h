@@ -226,7 +226,7 @@ static inline double psnr_10bit(const uint16_t *p1, const uint32_t stride1,
     return psnr;
 }
 
-static inline void psnr_frame(const EbSvtIOFormat *src_frame,
+static inline void psnr_frame(const SvtIOFormat *src_frame,
                               const uint32_t src_bit_depth,
                               const VideoFrame &frame, double &luma_psnr,
                               double &cb_psnr, double &cr_psnr) {

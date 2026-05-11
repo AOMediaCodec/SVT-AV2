@@ -186,16 +186,16 @@ typedef struct EbConfig {
      ****************************************/
     bool eos_flag;
 
-    EbSvtAv2EncConfiguration config;
+    SvtAv2EncConfiguration config;
     // Output Ports Active Flags
     AppPortActiveType output_stream_port_active;
 
     // Component Handle
-    EbComponentType* svt_encoder_handle;
+    SvtComponentType* svt_encoder_handle;
 
     // Buffer Pools
-    EbBufferHeaderType* input_buffer_pool;
-    EbBufferHeaderType* recon_buffer;
+    SvtBufferHeaderType* input_buffer_pool;
+    SvtBufferHeaderType* recon_buffer;
 
     FILE*         roi_map_file;
     SvtAv2RoiMap* roi_map;
@@ -205,7 +205,7 @@ typedef struct EbConfig {
 
 typedef struct EncChannel {
     EbConfig*            app_cfg; // Encoder Configuration
-    EbErrorType          return_error; // Error Handling
+    SvtErrorType         return_error; // Error Handling
     AppExitConditionType exit_cond_output; // Processing loop exit condition
     AppExitConditionType exit_cond_recon; // Processing loop exit condition
     AppExitConditionType exit_cond_input; // Processing loop exit condition
@@ -225,14 +225,14 @@ typedef struct EncApp {
 EbConfig* svt_config_ctor();
 void      svt_config_dtor(EbConfig* app_cfg);
 
-EbErrorType     enc_channel_ctor(EncChannel* c);
+SvtErrorType    enc_channel_ctor(EncChannel* c);
 void            enc_channel_dctor(EncChannel* c);
-EbErrorType     read_command_line(int32_t argc, char* const argv[], EncChannel* channel);
+SvtErrorType    read_command_line(int32_t argc, char* const argv[], EncChannel* channel);
 int             get_version(int argc, char* const argv[]);
 extern uint32_t get_help(int32_t argc, char* const argv[]);
 extern uint32_t get_color_help(int32_t argc, char* const argv[]);
 uint32_t        get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_PASS]);
-EbErrorType     handle_stats_file(EbConfig* app_cfg, EncPass pass, const SvtAv2FixedBuf* rc_stats_buffer);
+SvtErrorType    handle_stats_file(EbConfig* app_cfg, EncPass pass, const SvtAv2FixedBuf* rc_stats_buffer);
 
 #ifdef __cplusplus
 }

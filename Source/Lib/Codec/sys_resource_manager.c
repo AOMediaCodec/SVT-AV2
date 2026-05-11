@@ -27,9 +27,9 @@ static void svt_fifo_dctor(EbPtr p) {
 /**************************************
  * svt_fifo_ctor
  **************************************/
-static EbErrorType svt_fifo_ctor(EbFifo* fifoPtr, uint32_t initial_count, uint32_t max_count,
-                                 EbObjectWrapper* firstWrapperPtr, EbObjectWrapper* lastWrapperPtr,
-                                 EbMuxingQueue* queue_ptr) {
+static SvtErrorType svt_fifo_ctor(EbFifo* fifoPtr, uint32_t initial_count, uint32_t max_count,
+                                  EbObjectWrapper* firstWrapperPtr, EbObjectWrapper* lastWrapperPtr,
+                                  EbMuxingQueue* queue_ptr) {
     fifoPtr->dctor = svt_fifo_dctor;
     // Create Counting Semaphore
     EB_CREATE_SEMAPHORE(fifoPtr->counting_semaphore, initial_count, max_count);
@@ -44,14 +44,14 @@ static EbErrorType svt_fifo_ctor(EbFifo* fifoPtr, uint32_t initial_count, uint32
     // Copy the Muxing Queue ptr this Fifo belongs to
     fifoPtr->queue_ptr = queue_ptr;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**************************************
  * svt_fifo_push_back
  **************************************/
-static EbErrorType svt_fifo_push_back(EbFifo* fifoPtr, EbObjectWrapper* wrapper_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_fifo_push_back(EbFifo* fifoPtr, EbObjectWrapper* wrapper_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // If FIFO is empty
     if (fifoPtr->first_ptr == NULL) {
@@ -70,8 +70,8 @@ static EbErrorType svt_fifo_push_back(EbFifo* fifoPtr, EbObjectWrapper* wrapper_
 /**************************************
  * svt_fifo_pop_front
  **************************************/
-static EbErrorType svt_fifo_pop_front(EbFifo* fifoPtr, EbObjectWrapper** wrapper_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_fifo_pop_front(EbFifo* fifoPtr, EbObjectWrapper** wrapper_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Set wrapper_ptr to head of BufferPool
     *wrapper_ptr = fifoPtr->first_ptr;
@@ -85,8 +85,8 @@ static EbErrorType svt_fifo_pop_front(EbFifo* fifoPtr, EbObjectWrapper** wrapper
     return return_error;
 }
 
-static EbErrorType svt_fifo_shutdown(EbFifo* fifo_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_fifo_shutdown(EbFifo* fifo_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Acquire lockout Mutex
     svt_block_on_mutex(fifo_ptr->lockout_mutex);
@@ -107,14 +107,14 @@ static void svt_circular_buffer_dctor(EbPtr p) {
 /**************************************
  * svt_circular_buffer_ctor
  **************************************/
-static EbErrorType svt_circular_buffer_ctor(EbCircularBuffer* bufferPtr, uint32_t buffer_total_count) {
+static SvtErrorType svt_circular_buffer_ctor(EbCircularBuffer* bufferPtr, uint32_t buffer_total_count) {
     bufferPtr->dctor = svt_circular_buffer_dctor;
 
     bufferPtr->buffer_total_count = buffer_total_count;
 
     EB_CALLOC(bufferPtr->array_ptr, bufferPtr->buffer_total_count, sizeof(EbPtr));
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**************************************
@@ -129,8 +129,8 @@ static bool svt_circular_buffer_empty_check(EbCircularBuffer* bufferPtr) {
 /**************************************
  * svt_circular_buffer_pop_front
  **************************************/
-static EbErrorType svt_circular_buffer_pop_front(EbCircularBuffer* bufferPtr, EbPtr* object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_circular_buffer_pop_front(EbCircularBuffer* bufferPtr, EbPtr* object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Copy the head of the buffer into the object_ptr
     *object_ptr                                 = bufferPtr->array_ptr[bufferPtr->head_index];
@@ -149,8 +149,8 @@ static EbErrorType svt_circular_buffer_pop_front(EbCircularBuffer* bufferPtr, Eb
 /**************************************
  * svt_circular_buffer_push_back
  **************************************/
-static EbErrorType svt_circular_buffer_push_back(EbCircularBuffer* bufferPtr, EbPtr object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_circular_buffer_push_back(EbCircularBuffer* bufferPtr, EbPtr object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Copy the pointer into the array
     bufferPtr->array_ptr[bufferPtr->tail_index] = object_ptr;
@@ -168,8 +168,8 @@ static EbErrorType svt_circular_buffer_push_back(EbCircularBuffer* bufferPtr, Eb
 /**************************************
  * svt_circular_buffer_push_front
  **************************************/
-static EbErrorType svt_circular_buffer_push_front(EbCircularBuffer* bufferPtr, EbPtr object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_circular_buffer_push_front(EbCircularBuffer* bufferPtr, EbPtr object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Decrement the head_index
     bufferPtr->head_index = (bufferPtr->head_index == 0) ? bufferPtr->buffer_total_count - 1
@@ -195,10 +195,10 @@ void svt_muxing_queue_dctor(EbPtr p) {
 /**************************************
  * svt_muxing_queue_ctor
  **************************************/
-static EbErrorType svt_muxing_queue_ctor(EbMuxingQueue* queue_ptr, uint32_t object_total_count,
-                                         uint32_t process_total_count) {
-    uint32_t    process_index;
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_muxing_queue_ctor(EbMuxingQueue* queue_ptr, uint32_t object_total_count,
+                                          uint32_t process_total_count) {
+    uint32_t     process_index;
+    SvtErrorType return_error = SVT_ErrorNone;
 
     queue_ptr->dctor               = svt_muxing_queue_dctor;
     queue_ptr->process_total_count = process_total_count;
@@ -229,8 +229,8 @@ static EbErrorType svt_muxing_queue_ctor(EbMuxingQueue* queue_ptr, uint32_t obje
 /**************************************
  * svt_muxing_queue_assignation
  **************************************/
-static EbErrorType svt_muxing_queue_assignation(EbMuxingQueue* queue_ptr) {
-    EbErrorType      return_error = EB_ErrorNone;
+static SvtErrorType svt_muxing_queue_assignation(EbMuxingQueue* queue_ptr) {
+    SvtErrorType     return_error = SVT_ErrorNone;
     EbFifo*          process_fifo_ptr;
     EbObjectWrapper* wrapper_ptr;
 
@@ -262,8 +262,8 @@ static EbErrorType svt_muxing_queue_assignation(EbMuxingQueue* queue_ptr) {
 /**************************************
  * svt_muxing_queue_object_push_back
  **************************************/
-static EbErrorType svt_muxing_queue_object_push_back(EbMuxingQueue* queue_ptr, EbObjectWrapper* object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_muxing_queue_object_push_back(EbMuxingQueue* queue_ptr, EbObjectWrapper* object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_circular_buffer_push_back(queue_ptr->object_queue, object_ptr);
 
@@ -275,8 +275,8 @@ static EbErrorType svt_muxing_queue_object_push_back(EbMuxingQueue* queue_ptr, E
 /**************************************
 * svt_muxing_queue_object_push_front
 **************************************/
-static EbErrorType svt_muxing_queue_object_push_front(EbMuxingQueue* queue_ptr, EbObjectWrapper* object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_muxing_queue_object_push_front(EbMuxingQueue* queue_ptr, EbObjectWrapper* object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_circular_buffer_push_front(queue_ptr->object_queue, object_ptr);
 
@@ -304,8 +304,8 @@ static EbFifo* svt_muxing_queue_get_fifo(EbMuxingQueue* queue_ptr, uint32_t inde
  *   wrapper_ptr
  *      pointer to the EbObjectWrapper to be modified.
  *********************************************************************/
-EbErrorType svt_object_release_enable(EbObjectWrapper* wrapper_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_object_release_enable(EbObjectWrapper* wrapper_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_block_on_mutex(wrapper_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -330,8 +330,8 @@ EbErrorType svt_object_release_enable(EbObjectWrapper* wrapper_ptr) {
  *   wrapper_ptr
  *      pointer to the EbObjectWrapper to be modified.
  *********************************************************************/
-EbErrorType svt_object_release_disable(EbObjectWrapper* wrapper_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_object_release_disable(EbObjectWrapper* wrapper_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_block_on_mutex(wrapper_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -356,8 +356,8 @@ EbErrorType svt_object_release_disable(EbObjectWrapper* wrapper_ptr) {
  *   wrapper_ptr
  *      pointer to the EbObjectWrapper to be modified.
  *********************************************************************/
-EbErrorType svt_object_inc_live_count(EbObjectWrapper* wrapper_ptr, uint32_t increment_number) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_object_inc_live_count(EbObjectWrapper* wrapper_ptr, uint32_t increment_number) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_block_on_mutex(wrapper_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -390,20 +390,20 @@ void svt_object_wrapper_dctor(EbPtr p) {
     }
 }
 
-static EbErrorType svt_object_wrapper_ctor(EbObjectWrapper* wrapper, EbSystemResource* resource,
-                                           EbCreator object_creator, EbPtr object_init_data_ptr,
-                                           EbDctor object_destroyer) {
-    EbErrorType ret;
+static SvtErrorType svt_object_wrapper_ctor(EbObjectWrapper* wrapper, EbSystemResource* resource,
+                                            EbCreator object_creator, EbPtr object_init_data_ptr,
+                                            EbDctor object_destroyer) {
+    SvtErrorType ret;
 
     wrapper->dctor               = svt_object_wrapper_dctor;
     wrapper->release_enable      = true;
     wrapper->system_resource_ptr = resource;
     wrapper->object_destroyer    = object_destroyer;
     ret                          = object_creator(&wrapper->object_ptr, object_init_data_ptr);
-    if (ret != EB_ErrorNone) {
+    if (ret != SVT_ErrorNone) {
         return ret;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void svt_system_resource_dctor(EbPtr p) {
@@ -438,12 +438,12 @@ static void svt_system_resource_dctor(EbPtr p) {
  *   object_destroyer
  *     object destroyer, will call dctor if this is null
  *********************************************************************/
-EbErrorType svt_system_resource_ctor(EbSystemResource* resource_ptr, uint32_t object_total_count,
-                                     uint32_t producer_process_total_count, uint32_t consumer_process_total_count,
-                                     EbCreator object_creator, EbPtr object_init_data_ptr, EbDctor object_destroyer) {
-    uint32_t    wrapper_index;
-    EbErrorType return_error = EB_ErrorNone;
-    resource_ptr->dctor      = svt_system_resource_dctor;
+SvtErrorType svt_system_resource_ctor(EbSystemResource* resource_ptr, uint32_t object_total_count,
+                                      uint32_t producer_process_total_count, uint32_t consumer_process_total_count,
+                                      EbCreator object_creator, EbPtr object_init_data_ptr, EbDctor object_destroyer) {
+    uint32_t     wrapper_index;
+    SvtErrorType return_error = SVT_ErrorNone;
+    resource_ptr->dctor       = svt_system_resource_dctor;
 
     resource_ptr->object_total_count = object_total_count;
 
@@ -499,10 +499,10 @@ EbFifo* svt_system_resource_get_consumer_fifo(const EbSystemResource* resource_p
     return svt_muxing_queue_get_fifo(resource_ptr->full_queue, index);
 }
 
-EbErrorType svt_shutdown_process(const EbSystemResource* resource_ptr) {
+SvtErrorType svt_shutdown_process(const EbSystemResource* resource_ptr) {
     //not fully constructed
     if (!resource_ptr || !resource_ptr->full_queue) {
-        return EB_ErrorNone;
+        return SVT_ErrorNone;
     }
 
     //notify all consumers we are shutting down
@@ -510,14 +510,14 @@ EbErrorType svt_shutdown_process(const EbSystemResource* resource_ptr) {
         EbFifo* fifo_ptr = svt_system_resource_get_consumer_fifo(resource_ptr, i);
         svt_fifo_shutdown(fifo_ptr);
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*********************************************************************
  * EbSystemResourceReleaseProcess
  *********************************************************************/
-static EbErrorType svt_release_process(EbFifo* process_fifo_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType svt_release_process(EbFifo* process_fifo_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_block_on_mutex(process_fifo_ptr->queue_ptr->lockout_mutex);
 
@@ -544,8 +544,8 @@ static EbErrorType svt_release_process(EbFifo* process_fifo_ptr) {
  *   wrapper_ptr
  *      pointer to EbObjectWrapper to be posted.
  *********************************************************************/
-EbErrorType svt_post_full_object(EbObjectWrapper* object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_post_full_object(EbObjectWrapper* object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_block_on_mutex(object_ptr->system_resource_ptr->full_queue->lockout_mutex);
 
@@ -566,8 +566,8 @@ EbErrorType svt_post_full_object(EbObjectWrapper* object_ptr) {
  *   object_ptr
  *      pointer to EbObjectWrapper to be released.
  *********************************************************************/
-EbErrorType svt_release_object(EbObjectWrapper* object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_release_object(EbObjectWrapper* object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_block_on_mutex(object_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -599,8 +599,8 @@ EbErrorType svt_release_object(EbObjectWrapper* object_ptr) {
     return return_error;
 }
 
-EbErrorType svt_release_dual_object(EbObjectWrapper* object_ptr, EbObjectWrapper* sec_object_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_release_dual_object(EbObjectWrapper* object_ptr, EbObjectWrapper* sec_object_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     svt_block_on_mutex(object_ptr->system_resource_ptr->empty_queue->lockout_mutex);
 
@@ -638,8 +638,8 @@ EbErrorType svt_release_dual_object(EbObjectWrapper* object_ptr, EbObjectWrapper
 /*
   dump pictures occuping the SRM
 */
-EbErrorType dump_srm_content(EbSystemResource* resource_ptr, uint8_t log) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType dump_srm_content(EbSystemResource* resource_ptr, uint8_t log) {
+    SvtErrorType return_error = SVT_ErrorNone;
     if (log) {
         SVT_LOG("SRM content:\n\n");
         for (uint32_t wrapper_index = 0; wrapper_index < resource_ptr->object_total_count; ++wrapper_index) {
@@ -664,8 +664,8 @@ EbErrorType dump_srm_content(EbSystemResource* resource_ptr, uint8_t log) {
  *      Double pointer used to pass the pointer to the empty
  *      EbObjectWrapper pointer.
  *********************************************************************/
-EbErrorType svt_get_empty_object(EbFifo* empty_fifo_ptr, EbObjectWrapper** wrapper_dbl_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_get_empty_object(EbFifo* empty_fifo_ptr, EbObjectWrapper** wrapper_dbl_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Queue the Fifo requesting the empty fifo
     svt_release_process(empty_fifo_ptr);
@@ -720,8 +720,8 @@ EbErrorType svt_get_empty_object(EbFifo* empty_fifo_ptr, EbObjectWrapper** wrapp
  *      Double pointer used to pass the pointer to the full
  *      EbObjectWrapper pointer.
  *********************************************************************/
-EbErrorType svt_get_full_object(EbFifo* full_fifo_ptr, EbObjectWrapper** wrapper_dbl_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_get_full_object(EbFifo* full_fifo_ptr, EbObjectWrapper** wrapper_dbl_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Queue the Fifo requesting the full fifo
     svt_release_process(full_fifo_ptr);
@@ -736,7 +736,7 @@ EbErrorType svt_get_full_object(EbFifo* full_fifo_ptr, EbObjectWrapper** wrapper
         svt_fifo_pop_front(full_fifo_ptr, wrapper_dbl_ptr);
     } else {
         *wrapper_dbl_ptr = NULL;
-        return_error     = EB_NoErrorFifoShutdown;
+        return_error     = SVT_NoErrorFifoShutdown;
     }
 
     // Release Mutex
@@ -757,9 +757,9 @@ static bool svt_fifo_peak_front(EbFifo* fifoPtr) {
     }
 }
 
-EbErrorType svt_get_full_object_non_blocking(EbFifo* full_fifo_ptr, EbObjectWrapper** wrapper_dbl_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
-    bool        fifo_empty;
+SvtErrorType svt_get_full_object_non_blocking(EbFifo* full_fifo_ptr, EbObjectWrapper** wrapper_dbl_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
+    bool         fifo_empty;
     // Queue the Fifo requesting the full fifo
     svt_release_process(full_fifo_ptr);
 

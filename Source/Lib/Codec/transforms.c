@@ -3376,12 +3376,12 @@ void svt_av2_fwd_txfm2d_4x8_c(int16_t* input, int32_t* output, uint32_t input_st
         input, input_stride, output, &cfg, intermediate_transform_buffer, bit_depth);
 }
 
-static EbErrorType av1_estimate_transform_N2(int16_t* residual_buffer, uint32_t residual_stride, int32_t* coeff_buffer,
-                                             uint32_t coeff_stride, TxSize transform_size, uint64_t* three_quad_energy,
-                                             uint32_t bit_depth, TxType transform_type, PlaneType component_type)
+static SvtErrorType av1_estimate_transform_N2(int16_t* residual_buffer, uint32_t residual_stride, int32_t* coeff_buffer,
+                                              uint32_t coeff_stride, TxSize transform_size, uint64_t* three_quad_energy,
+                                              uint32_t bit_depth, TxType transform_type, PlaneType component_type)
 
 {
-    EbErrorType return_error = EB_ErrorNone;
+    SvtErrorType return_error = SVT_ErrorNone;
 
     (void)coeff_stride;
     (void)component_type;
@@ -3533,12 +3533,12 @@ static EbErrorType av1_estimate_transform_N2(int16_t* residual_buffer, uint32_t 
     return return_error;
 }
 
-static EbErrorType av1_estimate_transform_N4(int16_t* residual_buffer, uint32_t residual_stride, int32_t* coeff_buffer,
-                                             uint32_t coeff_stride, TxSize transform_size, uint64_t* three_quad_energy,
-                                             uint32_t bit_depth, TxType transform_type, PlaneType component_type)
+static SvtErrorType av1_estimate_transform_N4(int16_t* residual_buffer, uint32_t residual_stride, int32_t* coeff_buffer,
+                                              uint32_t coeff_stride, TxSize transform_size, uint64_t* three_quad_energy,
+                                              uint32_t bit_depth, TxType transform_type, PlaneType component_type)
 
 {
-    EbErrorType return_error = EB_ErrorNone;
+    SvtErrorType return_error = SVT_ErrorNone;
 
     (void)coeff_stride;
     (void)component_type;
@@ -3690,21 +3690,21 @@ static EbErrorType av1_estimate_transform_N4(int16_t* residual_buffer, uint32_t 
     return return_error;
 }
 
-static EbErrorType av1_estimate_transform_ONLY_DC(int16_t* residual_buffer, uint32_t residual_stride,
-                                                  int32_t* coeff_buffer, uint32_t coeff_stride, TxSize transform_size,
-                                                  uint64_t* three_quad_energy, uint32_t bit_depth,
-                                                  TxType transform_type, PlaneType component_type)
+static SvtErrorType av1_estimate_transform_ONLY_DC(int16_t* residual_buffer, uint32_t residual_stride,
+                                                   int32_t* coeff_buffer, uint32_t coeff_stride, TxSize transform_size,
+                                                   uint64_t* three_quad_energy, uint32_t bit_depth,
+                                                   TxType transform_type, PlaneType component_type)
 
 {
-    EbErrorType return_error = av1_estimate_transform_N4(residual_buffer,
-                                                         residual_stride,
-                                                         coeff_buffer,
-                                                         coeff_stride,
-                                                         transform_size,
-                                                         three_quad_energy,
-                                                         bit_depth,
-                                                         transform_type,
-                                                         component_type);
+    SvtErrorType return_error = av1_estimate_transform_N4(residual_buffer,
+                                                          residual_stride,
+                                                          coeff_buffer,
+                                                          coeff_stride,
+                                                          transform_size,
+                                                          three_quad_energy,
+                                                          bit_depth,
+                                                          transform_type,
+                                                          component_type);
 
     for (int i = 1; i < (SV1_tx_size_wide[transform_size] * SV1_tx_size_high[transform_size]); i++) {
         if (i % SV1_tx_size_wide[transform_size] < (SV1_tx_size_wide[transform_size] >> 2) ||
@@ -3715,13 +3715,13 @@ static EbErrorType av1_estimate_transform_ONLY_DC(int16_t* residual_buffer, uint
     return return_error;
 }
 
-static EbErrorType av1_estimate_transform_default(int16_t* residual_buffer, uint32_t residual_stride,
-                                                  int32_t* coeff_buffer, uint32_t coeff_stride, TxSize transform_size,
-                                                  uint64_t* three_quad_energy, uint32_t bit_depth,
-                                                  TxType transform_type, PlaneType component_type)
+static SvtErrorType av1_estimate_transform_default(int16_t* residual_buffer, uint32_t residual_stride,
+                                                   int32_t* coeff_buffer, uint32_t coeff_stride, TxSize transform_size,
+                                                   uint64_t* three_quad_energy, uint32_t bit_depth,
+                                                   TxType transform_type, PlaneType component_type)
 
 {
-    EbErrorType return_error = EB_ErrorNone;
+    SvtErrorType return_error = SVT_ErrorNone;
 
     (void)coeff_stride;
     (void)component_type;
@@ -3935,10 +3935,10 @@ void svt_av2_fwht4x4_c(const int16_t* input, int32_t* output, uint32_t stride) {
 *   Note there is an implicit assumption that TU Size <= PU Size,
 *   which is different than the HEVC requirements.
 *********************************************************************/
-EbErrorType svt_aom_estimate_transform(PictureControlSet* pcs, ModeDecisionContext* ctx, int16_t* residual_buffer,
-                                       uint32_t residual_stride, int32_t* coeff_buffer, uint32_t coeff_stride,
-                                       TxSize transform_size, uint64_t* three_quad_energy, uint32_t bit_depth,
-                                       TxType transform_type, PlaneType component_type, TxCoeffShape trans_coeff_shape)
+SvtErrorType svt_aom_estimate_transform(PictureControlSet* pcs, ModeDecisionContext* ctx, int16_t* residual_buffer,
+                                        uint32_t residual_stride, int32_t* coeff_buffer, uint32_t coeff_stride,
+                                        TxSize transform_size, uint64_t* three_quad_energy, uint32_t bit_depth,
+                                        TxType transform_type, PlaneType component_type, TxCoeffShape trans_coeff_shape)
 
 {
     (void)trans_coeff_shape;
@@ -3955,7 +3955,7 @@ EbErrorType svt_aom_estimate_transform(PictureControlSet* pcs, ModeDecisionConte
                 coeff_buffer[(j << 2) + i] = dst[(i << 2) + j];
             }
         }
-        return EB_ErrorNone;
+        return SVT_ErrorNone;
     }
 
     switch (trans_coeff_shape) {
@@ -4002,7 +4002,7 @@ EbErrorType svt_aom_estimate_transform(PictureControlSet* pcs, ModeDecisionConte
     }
 
     assert(0);
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
 // PF_N4

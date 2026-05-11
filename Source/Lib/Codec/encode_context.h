@@ -178,7 +178,7 @@ typedef struct EncodeContext {
     int32_t                           rc_param_queue_head_index;
     EbHandle                          rc_param_queue_mutex;
     // reference scaling random access event
-    EbRefFrameScale resize_evt;
+    SvtRefFrameScale resize_evt;
     //Superblock end index for cycling refresh through the frame.
     uint32_t               cr_sb_end;
     SvtAv2RoiMapEvt*       roi_map_evt;
@@ -196,5 +196,5 @@ typedef struct EncodeContextInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-EbErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_init_data_ptr);
 #endif // EbEncodeContext_h

@@ -47,9 +47,9 @@
 //1.5 times larger than request.
 #define STATS_CAPABILITY_GROW(s) (s * 3 / 2)
 
-static EbErrorType realloc_stats_out(SequenceControlSet* scs, FirstPassStatsOut* out, uint64_t frame_number) {
+static SvtErrorType realloc_stats_out(SequenceControlSet* scs, FirstPassStatsOut* out, uint64_t frame_number) {
     if (frame_number < out->size) {
-        return EB_ErrorNone;
+        return SVT_ErrorNone;
     }
 
     if ((int64_t)frame_number >= (int64_t)out->capability - 1) {
@@ -77,13 +77,13 @@ static EbErrorType realloc_stats_out(SequenceControlSet* scs, FirstPassStatsOut*
         out->capability = capability;
     }
     out->size = frame_number + 1;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static AOM_INLINE void output_stats(SequenceControlSet* scs, const FIRSTPASS_STATS* stats, uint64_t frame_number) {
     FirstPassStatsOut* stats_out = &scs->enc_ctx->stats_out;
     svt_block_on_mutex(scs->enc_ctx->stat_file_mutex);
-    if (realloc_stats_out(scs, stats_out, frame_number) != EB_ErrorNone) {
+    if (realloc_stats_out(scs, stats_out, frame_number) != SVT_ErrorNone) {
         SVT_ERROR("realloc_stats_out request %d entries failed failed\n", frame_number);
     } else {
         stats_out->stat[frame_number] = *stats;

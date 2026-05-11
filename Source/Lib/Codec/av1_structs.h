@@ -109,7 +109,7 @@ typedef struct EbTimingInfo {
 
 typedef struct SeqHeader {
     /*!< Specifies the features that can be used in the coded video sequence */
-    EbAv1SeqProfile seq_profile;
+    SvtAv2SeqProfile seq_profile;
 
     /*!<1: Specifies that the coded video sequence contains only one coded frame
      *  0: Specifies that the coded video sequence contains one or more coded
@@ -138,7 +138,7 @@ typedef struct SeqHeader {
     uint8_t operating_points_cnt_minus_1;
 
     /*!< Operating Point Param structure*/
-    EbAv1OperatingPoint operating_point[MAX_NUM_OPERATING_POINTS];
+    SvtAv2OperatingPoint operating_point[MAX_NUM_OPERATING_POINTS];
 
     /*!< Specifies the number of bits minus 1 used for transmitting the frame
      * width syntax elements */
@@ -242,7 +242,7 @@ typedef struct SeqHeader {
     uint8_t enable_restoration;
 
     /*!< Colour Configuration structure*/
-    EbColorConfig color_config;
+    SvtColorConfig color_config;
 
     /*!< Specifies whether film grain parameters are present in the coded video sequence*/
     uint8_t film_grain_params_present;

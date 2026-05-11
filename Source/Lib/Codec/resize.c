@@ -419,8 +419,8 @@ static void fill_col_to_arr(uint8_t* img, int stride, int len, uint8_t* arr) {
     }
 }
 
-EbErrorType svt_av2_resize_plane_c(const uint8_t* const input, int height, int width, int in_stride, uint8_t* output,
-                                   int height2, int width2, int out_stride) {
+SvtErrorType svt_av2_resize_plane_c(const uint8_t* const input, int height, int width, int in_stride, uint8_t* output,
+                                    int height2, int width2, int out_stride) {
     int      i;
     uint8_t *intbuf, *tmpbuf, *arrbuf, *arrbuf2;
 
@@ -438,7 +438,7 @@ EbErrorType svt_av2_resize_plane_c(const uint8_t* const input, int height, int w
         EB_FREE_ARRAY(tmpbuf);
         EB_FREE_ARRAY(arrbuf);
         EB_FREE_ARRAY(arrbuf2);
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     for (i = 0; i < height; ++i) {
         resize_multistep(input + in_stride * i, width, intbuf + width2 * i, width2, tmpbuf);
@@ -458,11 +458,11 @@ EbErrorType svt_av2_resize_plane_c(const uint8_t* const input, int height, int w
     EB_FREE_ARRAY(arrbuf);
     EB_FREE_ARRAY(arrbuf2);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_av2_resize_plane_horizontal(const uint8_t* const input, int height, int width, int in_stride,
-                                            uint8_t* output, int height2, int width2, int out_stride) {
+SvtErrorType svt_av2_resize_plane_horizontal(const uint8_t* const input, int height, int width, int in_stride,
+                                             uint8_t* output, int height2, int width2, int out_stride) {
     int      i;
     uint8_t* tmpbuf;
 
@@ -474,7 +474,7 @@ EbErrorType svt_av2_resize_plane_horizontal(const uint8_t* const input, int heig
 
     EB_MALLOC_ARRAY(tmpbuf, AOMMAX(width, height));
     if (tmpbuf == NULL) {
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     for (i = 0; i < height; ++i) {
         resize_multistep(input + in_stride * i, width, output + out_stride * i, width2, tmpbuf);
@@ -482,7 +482,7 @@ EbErrorType svt_av2_resize_plane_horizontal(const uint8_t* const input, int heig
 
     EB_FREE_ARRAY(tmpbuf);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -722,8 +722,8 @@ static void highbd_fill_arr_to_col(uint16_t* img, int stride, int len, uint16_t*
     }
 }
 
-EbErrorType svt_av2_highbd_resize_plane_c(const uint16_t* const input, int height, int width, int in_stride,
-                                          uint16_t* output, int height2, int width2, int out_stride, int bd) {
+SvtErrorType svt_av2_highbd_resize_plane_c(const uint16_t* const input, int height, int width, int in_stride,
+                                           uint16_t* output, int height2, int width2, int out_stride, int bd) {
     int       i;
     uint16_t* intbuf;
     uint16_t* tmpbuf;
@@ -739,7 +739,7 @@ EbErrorType svt_av2_highbd_resize_plane_c(const uint16_t* const input, int heigh
         EB_FREE_ARRAY(tmpbuf);
         EB_FREE_ARRAY(arrbuf);
         EB_FREE_ARRAY(arrbuf2);
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     for (i = 0; i < height; ++i) {
         highbd_resize_multistep(input + in_stride * i, width, intbuf + width2 * i, width2, tmpbuf, bd);
@@ -755,11 +755,11 @@ EbErrorType svt_av2_highbd_resize_plane_c(const uint16_t* const input, int heigh
     EB_FREE_ARRAY(arrbuf);
     EB_FREE_ARRAY(arrbuf2);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_av2_highbd_resize_plane_horizontal(const uint16_t* const input, int height, int width, int in_stride,
-                                                   uint16_t* output, int height2, int width2, int out_stride, int bd) {
+SvtErrorType svt_av2_highbd_resize_plane_horizontal(const uint16_t* const input, int height, int width, int in_stride,
+                                                    uint16_t* output, int height2, int width2, int out_stride, int bd) {
     int       i;
     uint16_t* tmpbuf;
 
@@ -768,14 +768,14 @@ EbErrorType svt_av2_highbd_resize_plane_horizontal(const uint16_t* const input, 
 
     EB_MALLOC_ARRAY(tmpbuf, sizeof(uint16_t) * AOMMAX(width, height));
     if (tmpbuf == NULL) {
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     for (i = 0; i < height; ++i) {
         highbd_resize_multistep(input + in_stride * i, width, output + out_stride * i, width2, tmpbuf, bd);
     }
 
     EB_FREE_ARRAY(tmpbuf);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 #if DEBUG_SCALING
@@ -869,18 +869,18 @@ static void svt_aom_unpack_highbd_pic_2d(uint16_t* buffer_highbd[3], EbPictureBu
 }
 #endif // CONFIG_ENABLE_HIGH_BIT_DEPTH
 
-typedef EbErrorType (*Av1HighbdResizePlane)(const uint16_t* const input, int height, int width, int in_stride,
-                                            uint16_t* output, int height2, int width2, int out_stride, int bd);
-typedef EbErrorType (*Av1ResizePlane)(const uint8_t* const input, int height, int width, int in_stride, uint8_t* output,
-                                      int height2, int width2, int out_stride);
+typedef SvtErrorType (*Av1HighbdResizePlane)(const uint16_t* const input, int height, int width, int in_stride,
+                                             uint16_t* output, int height2, int width2, int out_stride, int bd);
+typedef SvtErrorType (*Av1ResizePlane)(const uint8_t* const input, int height, int width, int in_stride,
+                                       uint8_t* output, int height2, int width2, int out_stride);
 
 /*
  * Resize frame according to dst resolution.
  * Supports 8-bit / 10-bit and either packed or unpacked buffers
  */
-EbErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBufferDesc* dst, int bd, const int num_planes,
-                                 const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
-                                 uint32_t buffer_enable_mask, uint8_t is_2bcompress) {
+SvtErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBufferDesc* dst, int bd,
+                                  const int num_planes, const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
+                                  uint32_t buffer_enable_mask, uint8_t is_2bcompress) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     uint16_t* src_buffer_highbd[MAX_PLANES];
     uint16_t* dst_buffer_highbd[MAX_PLANES];
@@ -1146,7 +1146,7 @@ EbErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBuffer
         EB_FREE(dst_buffer_highbd[2]);
     }
 #endif
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // Compute the horizontal frequency components' energy in a frame
@@ -1173,7 +1173,7 @@ static void analyze_hor_freq(PictureParentControlSet* pcs, double* energy) {
                     src16[ii * 16 + jj] = in[(i + ii) * input_pic->y_stride + (j + jj)];
                 }
             }
-            svt_av2_fwd_txfm2d_16x4(src16, coeff, 16, H_DCT, EB_EIGHT_BIT);
+            svt_av2_fwd_txfm2d_16x4(src16, coeff, 16, H_DCT, SVT_EIGHT_BIT);
             for (int k = 1; k < 16; ++k) {
                 const uint64_t this_energy = ((int64_t)coeff[k] * coeff[k]) + ((int64_t)coeff[k + 16] * coeff[k + 16]) +
                     ((int64_t)coeff[k + 32] * coeff[k + 32]) + ((int64_t)coeff[k + 48] * coeff[k + 48]);
@@ -1221,7 +1221,7 @@ static double get_energy_by_q2_thresh(const RATE_CONTROL* rc, int frame_update_t
 }
 
 static int av1_superres_in_recode_allowed(SequenceControlSet* scs) {
-    const EbSvtAv2EncConfiguration* const static_config = &scs->static_config;
+    const SvtAv2EncConfiguration* const static_config = &scs->static_config;
     // Empirically found to not be beneficial for image coding.
     return static_config->superres_mode == SUPERRES_AUTO &&
         static_config->superres_auto_search_type != SUPERRES_AUTO_SOLO /* &&
@@ -1230,7 +1230,7 @@ static int av1_superres_in_recode_allowed(SequenceControlSet* scs) {
 }
 
 static uint8_t get_superres_denom_from_qindex_energy(int qindex, double* energy, double threshq, double threshp) {
-    const double q      = svt_av2_convert_qindex_to_q(qindex, EB_EIGHT_BIT);
+    const double q      = svt_av2_convert_qindex_to_q(qindex, SVT_EIGHT_BIT);
     const double tq     = threshq * q * q;
     const double tp     = threshp * energy[1];
     const double thresh = AOMMIN(tq, tp);
@@ -1411,9 +1411,9 @@ static void calc_superres_params(superres_params_type* spr_params, SequenceContr
     }
 }
 
-EbErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** picture_ptr,
-                                                       EbPictureBufferDesc*  picture_ptr_for_reference,
-                                                       superres_params_type  spr_params) {
+SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** picture_ptr,
+                                                        EbPictureBufferDesc*  picture_ptr_for_reference,
+                                                        superres_params_type  spr_params) {
     EbPictureBufferDescInitData initData;
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
@@ -1421,7 +1421,7 @@ EbErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** pic
     initData.max_height         = spr_params.encoding_height;
     initData.bit_depth          = picture_ptr_for_reference->bit_depth;
     initData.color_format       = picture_ptr_for_reference->color_format;
-    initData.split_mode         = (picture_ptr_for_reference->bit_depth > EB_EIGHT_BIT &&
+    initData.split_mode         = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT &&
                            picture_ptr_for_reference->packed_flag == false)
                 ? true
                 : false;
@@ -1429,7 +1429,7 @@ EbErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** pic
 
     EB_NEW(*picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
@@ -1515,9 +1515,9 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, sup
 /*
  * Memory allocation for donwscaled reconstructed reference pictures
  */
-static EbErrorType allocate_downscaled_reference_pics(EbPictureBufferDesc**    downscaled_reference_picture_ptr,
-                                                      EbPictureBufferDesc*     picture_ptr_for_reference,
-                                                      PictureParentControlSet* pcs) {
+static SvtErrorType allocate_downscaled_reference_pics(EbPictureBufferDesc**    downscaled_reference_picture_ptr,
+                                                       EbPictureBufferDesc*     picture_ptr_for_reference,
+                                                       PictureParentControlSet* pcs) {
     EbPictureBufferDescInitData ref_pic_buf_desc_init_data;
 
     // Initialize the various Picture types
@@ -1531,13 +1531,13 @@ static EbErrorType allocate_downscaled_reference_pics(EbPictureBufferDesc**    d
     ref_pic_buf_desc_init_data.mfmv   = pcs->scs->mfmv_enabled;
 
     //TODO:12bit
-    if (ref_pic_buf_desc_init_data.bit_depth == EB_TEN_BIT) {
+    if (ref_pic_buf_desc_init_data.bit_depth == SVT_TEN_BIT) {
         // Hsan: set split_mode to 0 to construct the packed reference buffer (used @ EP)
 
         // align with svt_reference_object_ctor()
         // Use 10bit here to use in MD
         ref_pic_buf_desc_init_data.split_mode = true;
-        ref_pic_buf_desc_init_data.bit_depth  = EB_TEN_BIT;
+        ref_pic_buf_desc_init_data.bit_depth  = SVT_TEN_BIT;
         EB_NEW(*downscaled_reference_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&ref_pic_buf_desc_init_data);
     } else {
         // Hsan: set split_mode to 0 to as 8BIT input
@@ -1545,17 +1545,17 @@ static EbErrorType allocate_downscaled_reference_pics(EbPictureBufferDesc**    d
         EB_NEW(*downscaled_reference_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&ref_pic_buf_desc_init_data);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
  * Memory allocation for donwscaled source reference pictures
  */
-static EbErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDesc** input_padded_pic,
-                                                             EbPictureBufferDesc** quarter_downsampled_picture_ptr,
-                                                             EbPictureBufferDesc** sixteenth_downsampled_picture_ptr,
-                                                             EbPictureBufferDesc*  picture_ptr_for_reference,
-                                                             superres_params_type  spr_params) {
+static SvtErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDesc** input_padded_pic,
+                                                              EbPictureBufferDesc** quarter_downsampled_picture_ptr,
+                                                              EbPictureBufferDesc** sixteenth_downsampled_picture_ptr,
+                                                              EbPictureBufferDesc*  picture_ptr_for_reference,
+                                                              superres_params_type  spr_params) {
     EbPictureBufferDescInitData initData;
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
@@ -1563,8 +1563,8 @@ static EbErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDesc
     initData.max_height         = spr_params.encoding_height;
     initData.bit_depth          = picture_ptr_for_reference->bit_depth;
     initData.color_format       = picture_ptr_for_reference->color_format;
-    initData.split_mode         = (picture_ptr_for_reference->bit_depth > EB_EIGHT_BIT) ? true : false;
-    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > EB_EIGHT_BIT) ? true : false;
+    initData.split_mode         = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
+    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border;
 
     EB_NEW(*input_padded_pic, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
@@ -1574,8 +1574,8 @@ static EbErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDesc
     initData.max_height         = spr_params.encoding_height >> 1;
     initData.bit_depth          = picture_ptr_for_reference->bit_depth;
     initData.color_format       = picture_ptr_for_reference->color_format;
-    initData.split_mode         = (picture_ptr_for_reference->bit_depth > EB_EIGHT_BIT) ? true : false;
-    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > EB_EIGHT_BIT) ? true : false;
+    initData.split_mode         = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
+    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border >> 1;
 
     EB_NEW(*quarter_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
@@ -1585,12 +1585,12 @@ static EbErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDesc
     initData.max_height         = spr_params.encoding_height >> 2;
     initData.bit_depth          = picture_ptr_for_reference->bit_depth;
     initData.color_format       = picture_ptr_for_reference->color_format;
-    initData.split_mode         = (picture_ptr_for_reference->bit_depth > EB_EIGHT_BIT) ? true : false;
-    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > EB_EIGHT_BIT) ? true : false;
+    initData.split_mode         = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
+    initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border >> 2;
 
     EB_NEW(*sixteenth_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
@@ -1871,8 +1871,8 @@ static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const 
     // Choose an arbitrary random number
     static unsigned int seed = 56789;
 
-    const EbSvtAv2EncConfiguration* cfg       = &scs->static_config;
-    uint8_t                         new_denom = SCALE_NUMERATOR;
+    const SvtAv2EncConfiguration* cfg       = &scs->static_config;
+    uint8_t                       new_denom = SCALE_NUMERATOR;
 
     // if (reduced_still_picture_hdr) return SCALE_NUMERATOR; // TODO: reduced_still_picture_hdr not supported
     switch (cfg->resize_mode) {

@@ -39,15 +39,15 @@ typedef struct OutputBitstreamUnit {
 /**********************************
      * Extern Function Declarations
      **********************************/
-EbErrorType svt_aom_output_bitstream_unit_ctor(OutputBitstreamUnit* bitstream_ptr, uint32_t buffer_size);
+SvtErrorType svt_aom_output_bitstream_unit_ctor(OutputBitstreamUnit* bitstream_ptr, uint32_t buffer_size);
 
-EbErrorType svt_aom_output_bitstream_reset(OutputBitstreamUnit* bitstream_ptr);
+SvtErrorType svt_aom_output_bitstream_reset(OutputBitstreamUnit* bitstream_ptr);
 
 /********************************************************************************************************************************/
 /********************************************************************************************************************************/
 /********************************************************************************************************************************/
 #include "avm_compat/avm_ports/bitops.h"
-EbErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstream_ptr, uint32_t sz);
+SvtErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstream_ptr, uint32_t sz);
 
 /********************************************************************************************************************************/
 /********************************************************************************************************************************/

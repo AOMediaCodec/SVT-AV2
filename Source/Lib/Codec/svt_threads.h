@@ -30,26 +30,26 @@ extern "C" {
      **************************************/
 EbHandle svt_create_thread(void* thread_function(void*), void* thread_context);
 
-EbErrorType svt_destroy_thread(EbHandle thread_handle);
+SvtErrorType svt_destroy_thread(EbHandle thread_handle);
 
 /**************************************
      * Semaphores
      **************************************/
 EbHandle svt_create_semaphore(uint32_t initial_count, uint32_t max_count);
 
-EbErrorType svt_post_semaphore(EbHandle semaphore_handle);
+SvtErrorType svt_post_semaphore(EbHandle semaphore_handle);
 
-EbErrorType svt_block_on_semaphore(EbHandle semaphore_handle);
+SvtErrorType svt_block_on_semaphore(EbHandle semaphore_handle);
 
-EbErrorType svt_destroy_semaphore(EbHandle semaphore_handle);
+SvtErrorType svt_destroy_semaphore(EbHandle semaphore_handle);
 
 /**************************************
      * Mutex
      **************************************/
-EbHandle    svt_create_mutex(void);
-EbErrorType svt_release_mutex(EbHandle mutex_handle);
-EbErrorType svt_block_on_mutex(EbHandle mutex_handle);
-EbErrorType svt_destroy_mutex(EbHandle mutex_handle);
+EbHandle     svt_create_mutex(void);
+SvtErrorType svt_release_mutex(EbHandle mutex_handle);
+SvtErrorType svt_block_on_mutex(EbHandle mutex_handle);
+SvtErrorType svt_destroy_mutex(EbHandle mutex_handle);
 #ifndef _WIN32
 #ifndef __USE_GNU
 #define __USE_GNU
@@ -106,9 +106,9 @@ typedef struct CondVar {
 #endif
 } CondVar;
 
-EbErrorType svt_set_cond_var(CondVar* cond_var, int32_t newval);
-EbErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input);
-EbErrorType svt_create_cond_var(CondVar* cond_var);
+SvtErrorType svt_set_cond_var(CondVar* cond_var, int32_t newval);
+SvtErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input);
+SvtErrorType svt_create_cond_var(CondVar* cond_var);
 
 // once related functions and macros
 #ifdef _WIN32

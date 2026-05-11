@@ -60,9 +60,9 @@ typedef struct ReferenceQueueEntry {
     bool is_valid;
 } ReferenceQueueEntry;
 
-EbErrorType svt_aom_input_queue_entry_ctor(InputQueueEntry* entry_ptr);
+SvtErrorType svt_aom_input_queue_entry_ctor(InputQueueEntry* entry_ptr);
 
-EbErrorType svt_aom_reference_queue_entry_ctor(ReferenceQueueEntry* entry_ptr);
+SvtErrorType svt_aom_reference_queue_entry_ctor(ReferenceQueueEntry* entry_ptr);
 
 #ifdef __cplusplus
 }

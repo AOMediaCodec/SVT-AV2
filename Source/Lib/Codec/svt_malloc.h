@@ -140,10 +140,10 @@ void svt_remove_mem_entry(void* ptr, EbPtrType type);
             EB_ADD_MEM_ENTRY(p, type, size);                  \
     } while (0)
 
-#define EB_CHECK_MEM(p)                           \
-    do {                                          \
-        if (!p)                                   \
-            return EB_ErrorInsufficientResources; \
+#define EB_CHECK_MEM(p)                            \
+    do {                                           \
+        if (!p)                                    \
+            return SVT_ErrorInsufficientResources; \
     } while (0)
 
 #define EB_ADD_MEM(p, size, type)           \
@@ -308,7 +308,7 @@ void svt_remove_mem_entry(void* ptr, EbPtrType type);
 #define EB_MALLOC_ALIGNED(pointer, size)                            \
     do {                                                            \
         if (posix_memalign((void**)&(pointer), ALVALUE, size) != 0) \
-            return EB_ErrorInsufficientResources;                   \
+            return SVT_ErrorInsufficientResources;                  \
         EB_ADD_MEM(pointer, size, EB_A_PTR);                        \
     } while (0)
 

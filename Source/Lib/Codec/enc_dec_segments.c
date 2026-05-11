@@ -33,8 +33,8 @@ static void enc_dec_segments_dctor(EbPtr p) {
     EB_FREE_ARRAY(obj->x_start_array);
 }
 
-EbErrorType svt_aom_enc_dec_segments_ctor(EncDecSegments* segments_ptr, uint32_t segment_col_count,
-                                          uint32_t segment_row_count) {
+SvtErrorType svt_aom_enc_dec_segments_ctor(EncDecSegments* segments_ptr, uint32_t segment_col_count,
+                                           uint32_t segment_row_count) {
     uint32_t row_index;
 
     segments_ptr->dctor = enc_dec_segments_dctor;
@@ -65,7 +65,7 @@ EbErrorType svt_aom_enc_dec_segments_ctor(EncDecSegments* segments_ptr, uint32_t
         EB_CREATE_MUTEX(segments_ptr->row_array[row_index].assignment_mutex);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_aom_enc_dec_segments_init(EncDecSegments* segments_ptr, uint32_t segColCount, uint32_t segRowCount,

@@ -84,14 +84,14 @@ typedef struct {
 } RateControlCfg;
 
 typedef struct {
-    int        frame_width;
-    int        frame_height;
-    int        mb_rows;
-    int        mb_cols;
-    int        num_mbs;
-    EbBitDepth bit_depth;
-    int        subsampling_x;
-    int        subsampling_y;
+    int         frame_width;
+    int         frame_height;
+    int         mb_rows;
+    int         mb_cols;
+    int         num_mbs;
+    SvtBitDepth bit_depth;
+    int         subsampling_x;
+    int         subsampling_y;
 } FrameInfo;
 
 typedef struct {
@@ -112,7 +112,7 @@ typedef struct SwitchFrameCfg {
     int32_t sframe_dist;
     // 1: the considered frame will be made into an S-Frame only if it is an altref frame.
     // 2: the next altref frame will be made into an S-Frame.
-    EbSFrameMode sframe_mode;
+    SvtSFrameMode sframe_mode;
 } SwitchFrameCfg;
 
 // Function return size of frame stats buffer

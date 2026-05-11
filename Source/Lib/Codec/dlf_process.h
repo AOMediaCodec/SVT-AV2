@@ -28,7 +28,7 @@ typedef struct DlfContext {
 /**************************************
  * Extern Function Declarations
  **************************************/
-EbErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index);
+SvtErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index);
 
 void* svt_aom_dlf_kernel(void* input_ptr);
 

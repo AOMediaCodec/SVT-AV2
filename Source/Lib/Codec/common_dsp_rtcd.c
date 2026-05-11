@@ -71,35 +71,35 @@ int64_t svt_av2_block_error_c(const TranLow *coeff, const TranLow *dqcoeff, intp
  * Instruction Set Support
  **************************************/
 #ifdef ARCH_X86_64
-EbCpuFlags svt_aom_get_cpu_flags() {
-    EbCpuFlags flags     = 0;
+SvtCpuFlags svt_aom_get_cpu_flags() {
+    SvtCpuFlags flags     = 0;
     const int  aom_flags = x86_simd_caps();
 
-    flags |= (aom_flags & HAS_MMX) ? EB_CPU_FLAGS_MMX : 0;
-    flags |= (aom_flags & HAS_SSE) ? EB_CPU_FLAGS_SSE : 0;
-    flags |= (aom_flags & HAS_SSE2) ? EB_CPU_FLAGS_SSE2 : 0;
-    flags |= (aom_flags & HAS_SSE3) ? EB_CPU_FLAGS_SSE3 : 0;
-    flags |= (aom_flags & HAS_SSSE3) ? EB_CPU_FLAGS_SSSE3 : 0;
-    flags |= (aom_flags & HAS_SSE4_1) ? EB_CPU_FLAGS_SSE4_1 : 0;
-    flags |= (aom_flags & HAS_SSE4_2) ? EB_CPU_FLAGS_SSE4_2 : 0;
-    flags |= (aom_flags & HAS_AVX) ? EB_CPU_FLAGS_AVX : 0;
-    flags |= (aom_flags & HAS_AVX2) ? EB_CPU_FLAGS_AVX2 : 0;
+    flags |= (aom_flags & HAS_MMX) ? SVT_CPU_FLAGS_MMX : 0;
+    flags |= (aom_flags & HAS_SSE) ? SVT_CPU_FLAGS_SSE : 0;
+    flags |= (aom_flags & HAS_SSE2) ? SVT_CPU_FLAGS_SSE2 : 0;
+    flags |= (aom_flags & HAS_SSE3) ? SVT_CPU_FLAGS_SSE3 : 0;
+    flags |= (aom_flags & HAS_SSSE3) ? SVT_CPU_FLAGS_SSSE3 : 0;
+    flags |= (aom_flags & HAS_SSE4_1) ? SVT_CPU_FLAGS_SSE4_1 : 0;
+    flags |= (aom_flags & HAS_SSE4_2) ? SVT_CPU_FLAGS_SSE4_2 : 0;
+    flags |= (aom_flags & HAS_AVX) ? SVT_CPU_FLAGS_AVX : 0;
+    flags |= (aom_flags & HAS_AVX2) ? SVT_CPU_FLAGS_AVX2 : 0;
     // aom checks for {f,dq,cd,bw,vl} and also {vbmi,vbmi2,gfni,vaes,vpclmulqdq,vnni,bitalg,popcntdq}
     // for avx512 availability. We have the two sections separated since we still need to be able to
     // test avx512 on skylake, which has only the first set of features.
-    const EbCpuFlags avx512_flags = EB_CPU_FLAGS_AVX512F | EB_CPU_FLAGS_AVX512CD | EB_CPU_FLAGS_AVX512DQ |
-        EB_CPU_FLAGS_AVX512BW | EB_CPU_FLAGS_AVX512VL;
+    const SvtCpuFlags avx512_flags = SVT_CPU_FLAGS_AVX512F | SVT_CPU_FLAGS_AVX512CD | SVT_CPU_FLAGS_AVX512DQ |
+        SVT_CPU_FLAGS_AVX512BW | SVT_CPU_FLAGS_AVX512VL;
     flags |= (aom_flags & HAS_AVX512) ? avx512_flags : 0;
-    flags |= (aom_flags & HAS_AVX512_DL) ? EB_CPU_FLAGS_AVX512ICL : 0;
+    flags |= (aom_flags & HAS_AVX512_DL) ? SVT_CPU_FLAGS_AVX512ICL : 0;
 
     return flags;
 }
 
-EbCpuFlags svt_aom_get_cpu_flags_to_use() {
-    EbCpuFlags flags = svt_aom_get_cpu_flags();
+SvtCpuFlags svt_aom_get_cpu_flags_to_use() {
+    SvtCpuFlags flags = svt_aom_get_cpu_flags();
 #if !EN_AVX512_SUPPORT
     /* Remove AVX512 flags. */
-    flags &= (EB_CPU_FLAGS_AVX512F - 1);
+    flags &= (SVT_CPU_FLAGS_AVX512F - 1);
 #endif
     return flags;
 }
@@ -123,7 +123,7 @@ static inline uint64_t read_midr_el1(void) {
 #define AOM_AARCH64_HWCAP2_SVE2 (1 << 1)
 #define AOM_AARCH64_HWCAP2_I8MM (1 << 13)
 
-EbCpuFlags svt_aom_get_cpu_flags(void) {
+SvtCpuFlags svt_aom_get_cpu_flags(void) {
 #if HAVE_ARM_CRC32 || HAVE_NEON_DOTPROD || HAVE_SVE
 #if HAVE_ELF_AUX_INFO
     unsigned long hwcap = 0;
@@ -142,32 +142,32 @@ EbCpuFlags svt_aom_get_cpu_flags(void) {
 #endif
 
 #if CONFIG_ARM_NEON_IS_GUARANTEED
-    EbCpuFlags flags = EB_CPU_FLAGS_NEON; // Neon is mandatory in Armv8.0-A.
+    SvtCpuFlags flags = SVT_CPU_FLAGS_NEON; // Neon is mandatory in Armv8.0-A.
 #else
-    EbCpuFlags flags = 0;
+    SvtCpuFlags flags = 0;
     if (hwcap & AOM_AARCH64_HWCAP_NEON)
-        flags |= EB_CPU_FLAGS_NEON;
+        flags |= SVT_CPU_FLAGS_NEON;
 #endif
 
 #if HAVE_ARM_CRC32
     if (hwcap & AOM_AARCH64_HWCAP_CRC32)
-        flags |= EB_CPU_FLAGS_ARM_CRC32;
+        flags |= SVT_CPU_FLAGS_ARM_CRC32;
 #endif // HAVE_ARM_CRC32
 #if HAVE_NEON_DOTPROD
     if (hwcap & AOM_AARCH64_HWCAP_ASIMDDP)
-        flags |= EB_CPU_FLAGS_NEON_DOTPROD;
+        flags |= SVT_CPU_FLAGS_NEON_DOTPROD;
 #endif // HAVE_NEON_DOTPROD
 #if HAVE_NEON_I8MM
     if (hwcap2 & AOM_AARCH64_HWCAP2_I8MM)
-        flags |= EB_CPU_FLAGS_NEON_I8MM;
+        flags |= SVT_CPU_FLAGS_NEON_I8MM;
 #endif // HAVE_NEON_I8MM
 #if HAVE_SVE
     if (hwcap & AOM_AARCH64_HWCAP_SVE)
-        flags |= EB_CPU_FLAGS_SVE;
+        flags |= SVT_CPU_FLAGS_SVE;
 #endif // HAVE_SVE
 #if HAVE_SVE2
     if (hwcap2 & AOM_AARCH64_HWCAP2_SVE2)
-        flags |= EB_CPU_FLAGS_SVE2;
+        flags |= SVT_CPU_FLAGS_SVE2;
 #endif // HAVE_SVE2
 
     const uint64_t midr = read_midr_el1();
@@ -175,7 +175,7 @@ EbCpuFlags svt_aom_get_cpu_flags(void) {
     const unsigned partnum     = (midr >> 4)  & 0xFFF;  // [15:4]
 
     if (implementer == 0x41 && partnum == 0xD4F) {
-      flags |= EB_CPU_FLAGS_NEOVERSE_V2;
+      flags |= SVT_CPU_FLAGS_NEOVERSE_V2;
     }
 
     return flags;
@@ -196,25 +196,25 @@ static INLINE bool have_feature(const char *feature) {
 }
 #endif
 
-EbCpuFlags svt_aom_get_cpu_flags(void) {
+SvtCpuFlags svt_aom_get_cpu_flags(void) {
 #if CONFIG_ARM_NEON_IS_GUARANTEED
-    EbCpuFlags flags = EB_CPU_FLAGS_NEON;
+    SvtCpuFlags flags = SVT_CPU_FLAGS_NEON;
 #else
-    EbCpuFlags flags = 0;
+    SvtCpuFlags flags = 0;
     if (have_feature("hw.optional.neon"))
-        flags |= EB_CPU_FLAGS_NEON;
+        flags |= SVT_CPU_FLAGS_NEON;
 #endif
 #if HAVE_ARM_CRC32
     if (have_feature("hw.optional.armv8_crc32"))
-        flags |= EB_CPU_FLAGS_ARM_CRC32;
+        flags |= SVT_CPU_FLAGS_ARM_CRC32;
 #endif // HAVE_ARM_CRC32
 #if HAVE_NEON_DOTPROD
     if (have_feature("hw.optional.arm.FEAT_DotProd"))
-        flags |= EB_CPU_FLAGS_NEON_DOTPROD;
+        flags |= SVT_CPU_FLAGS_NEON_DOTPROD;
 #endif // HAVE_NEON_DOTPROD
 #if HAVE_NEON_I8MM
     if (have_feature("hw.optional.arm.FEAT_I8MM"))
-        flags |= EB_CPU_FLAGS_NEON_I8MM;
+        flags |= SVT_CPU_FLAGS_NEON_I8MM;
 #endif // HAVE_NEON_I8MM
     return flags;
 }
@@ -223,18 +223,18 @@ EbCpuFlags svt_aom_get_cpu_flags(void) {
 
 // IsProcessorFeaturePresent() parameter documentation:
 // https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent#parameters
-EbCpuFlags svt_aom_get_cpu_flags(void) {
+SvtCpuFlags svt_aom_get_cpu_flags(void) {
 #if CONFIG_ARM_NEON_IS_GUARANTEED
-    EbCpuFlags flags = EB_CPU_FLAGS_NEON; // Neon is mandatory in Armv8.0-A.
+    SvtCpuFlags flags = SVT_CPU_FLAGS_NEON; // Neon is mandatory in Armv8.0-A.
 #else
-    EbCpuFlags flags = 0;
+    SvtCpuFlags flags = 0;
     if (IsProcessorFeaturePresent(PF_ARM_V8_INSTRUCTIONS_AVAILABLE)) {
-        flags |= EB_CPU_FLAGS_NEON;
+        flags |= SVT_CPU_FLAGS_NEON;
     }
 #endif
 #if HAVE_ARM_CRC32
     if (IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE)) {
-        flags |= EB_CPU_FLAGS_ARM_CRC32;
+        flags |= SVT_CPU_FLAGS_ARM_CRC32;
     }
 #endif // HAVE_ARM_CRC32
 #if HAVE_NEON_DOTPROD
@@ -242,7 +242,7 @@ EbCpuFlags svt_aom_get_cpu_flags(void) {
 // 20348, supported by Windows 11 and Windows Server 2022.
 #if defined(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)
     if (IsProcessorFeaturePresent(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)) {
-        flags |= EB_CPU_FLAGS_NEON_DOTPROD;
+        flags |= SVT_CPU_FLAGS_NEON_DOTPROD;
     }
 #endif // defined(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE)
 #endif // HAVE_NEON_DOTPROD
@@ -252,13 +252,13 @@ EbCpuFlags svt_aom_get_cpu_flags(void) {
 
 #else // end _MSC_VER
 
-EbCpuFlags svt_aom_get_cpu_flags() {
-    EbCpuFlags flags = 0;
+SvtCpuFlags svt_aom_get_cpu_flags() {
+    SvtCpuFlags flags = 0;
 
     // safe to call multiple times, and threadsafe
 
 #if CONFIG_ARM_NEON_IS_GUARANTEED
-    flags |= EB_CPU_FLAGS_NEON;
+    flags |= SVT_CPU_FLAGS_NEON;
 #endif
 
     return flags;
@@ -266,82 +266,82 @@ EbCpuFlags svt_aom_get_cpu_flags() {
 
 #endif
 
-EbCpuFlags svt_aom_get_cpu_flags_to_use() {
-    EbCpuFlags flags = svt_aom_get_cpu_flags();
+SvtCpuFlags svt_aom_get_cpu_flags_to_use() {
+    SvtCpuFlags flags = svt_aom_get_cpu_flags();
 
     // Restrict flags: FEAT_I8MM assumes that FEAT_DotProd is available.
-    if (!(flags & EB_CPU_FLAGS_NEON_DOTPROD))
-        flags &= ~EB_CPU_FLAGS_NEON_I8MM;
+    if (!(flags & SVT_CPU_FLAGS_NEON_DOTPROD))
+        flags &= ~SVT_CPU_FLAGS_NEON_I8MM;
 
     // Restrict flags: SVE assumes that FEAT_{DotProd,I8MM} are available.
-    if (!(flags & EB_CPU_FLAGS_NEON_DOTPROD))
-        flags &= ~EB_CPU_FLAGS_SVE;
-    if (!(flags & EB_CPU_FLAGS_NEON_I8MM))
-        flags &= ~EB_CPU_FLAGS_SVE;
+    if (!(flags & SVT_CPU_FLAGS_NEON_DOTPROD))
+        flags &= ~SVT_CPU_FLAGS_SVE;
+    if (!(flags & SVT_CPU_FLAGS_NEON_I8MM))
+        flags &= ~SVT_CPU_FLAGS_SVE;
 
     // Restrict flags: SVE2 assumes that FEAT_SVE is available.
-    if (!(flags & EB_CPU_FLAGS_SVE))
-        flags &= ~EB_CPU_FLAGS_SVE2;
+    if (!(flags & SVT_CPU_FLAGS_SVE))
+        flags &= ~SVT_CPU_FLAGS_SVE2;
 
     return flags;
 }
 
 #else
-EbCpuFlags svt_aom_get_cpu_flags_to_use() { return 0; }
+SvtCpuFlags svt_aom_get_cpu_flags_to_use() { return 0; }
 #endif
 #endif
 
-/* Macros SET_* use local variable EbCpuFlags flags and bool check_pointer_was_set */
+/* Macros SET_* use local variable SvtCpuFlags flags and bool check_pointer_was_set */
 #define SET_FUNCTION(ptr, func, flag)                             \
     if ((uintptr_t)NULL != (uintptr_t)(func) && (flags & (flag))) \
         ptr = func;
 
 #ifdef ARCH_X86_64
 #if EN_AVX512_SUPPORT
-#define SET_FUNCTION_AVX512(ptr, avx512) SET_FUNCTION(ptr, avx512, EB_CPU_FLAGS_AVX512F)
+#define SET_FUNCTION_AVX512(ptr, avx512) SET_FUNCTION(ptr, avx512, SVT_CPU_FLAGS_AVX512F)
 #else /* EN_AVX512_SUPPORT */
 #define SET_FUNCTION_AVX512(ptr, avx512)
 #endif /* EN_AVX512_SUPPORT */
 
 #define SET_FUNCTIONS_X86(ptr, mmx, sse, sse2, sse3, ssse3, sse4_1, sse4_2, avx, avx2, avx512) \
-    SET_FUNCTION(ptr, mmx, EB_CPU_FLAGS_MMX)                                                   \
-    SET_FUNCTION(ptr, sse, EB_CPU_FLAGS_SSE)                                                   \
-    SET_FUNCTION(ptr, sse2, EB_CPU_FLAGS_SSE2)                                                 \
-    SET_FUNCTION(ptr, sse3, EB_CPU_FLAGS_SSE3)                                                 \
-    SET_FUNCTION(ptr, ssse3, EB_CPU_FLAGS_SSSE3)                                               \
-    SET_FUNCTION(ptr, sse4_1, EB_CPU_FLAGS_SSE4_1)                                             \
-    SET_FUNCTION(ptr, sse4_2, EB_CPU_FLAGS_SSE4_2)                                             \
-    SET_FUNCTION(ptr, avx, EB_CPU_FLAGS_AVX)                                                   \
-    SET_FUNCTION(ptr, avx2, EB_CPU_FLAGS_AVX2)                                                 \
+    SET_FUNCTION(ptr, mmx, SVT_CPU_FLAGS_MMX)                                                   \
+    SET_FUNCTION(ptr, sse, SVT_CPU_FLAGS_SSE)                                                   \
+    SET_FUNCTION(ptr, sse2, SVT_CPU_FLAGS_SSE2)                                                 \
+    SET_FUNCTION(ptr, sse3, SVT_CPU_FLAGS_SSE3)                                                 \
+    SET_FUNCTION(ptr, ssse3, SVT_CPU_FLAGS_SSSE3)                                               \
+    SET_FUNCTION(ptr, sse4_1, SVT_CPU_FLAGS_SSE4_1)                                             \
+    SET_FUNCTION(ptr, sse4_2, SVT_CPU_FLAGS_SSE4_2)                                             \
+    SET_FUNCTION(ptr, avx, SVT_CPU_FLAGS_AVX)                                                   \
+    SET_FUNCTION(ptr, avx2, SVT_CPU_FLAGS_AVX2)                                                 \
     SET_FUNCTION_AVX512(ptr, avx512)
 #elif defined ARCH_AARCH64
 
 #if HAVE_NEON_DOTPROD
-#define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod) SET_FUNCTION(ptr, neon_dotprod, EB_CPU_FLAGS_NEON_DOTPROD)
+#define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod) SET_FUNCTION(ptr, neon_dotprod, SVT_CPU_FLAGS_NEON_DOTPROD)
 #else // HAVE_NEON_DOTPROD
 #define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)
 #endif // HAVE_NEON_DOTPROD
 
 #if HAVE_NEON_I8MM
-#define SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm) SET_FUNCTION(ptr, neon_i8mm, EB_CPU_FLAGS_NEON_I8MM)
+#define SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm) SET_FUNCTION(ptr, neon_i8mm, SVT_CPU_FLAGS_NEON_I8MM)
 #else // HAVE_NEON_I8MM
 #define SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm)
 #endif // HAVE_NEON_I8MM
 
 #if HAVE_SVE
-#define SET_FUNCTION_SVE(ptr, sve) SET_FUNCTION(ptr, sve, EB_CPU_FLAGS_SVE)
+#define SET_FUNCTION_SVE(ptr, sve) SET_FUNCTION(ptr, sve, SVT_CPU_FLAGS_SVE)
 #else
 #define SET_FUNCTION_SVE(ptr, sve)
 #endif // HAVE_SVE
 
 #if HAVE_SVE2
-#define SET_FUNCTION_SVE2(ptr, sve2) SET_FUNCTION(ptr, sve2, EB_CPU_FLAGS_SVE2)
+#define SET_FUNCTION_SVE2(ptr, sve2) SET_FUNCTION(ptr, sve2, SVT_CPU_FLAGS_SVE2)
 #else
 #define SET_FUNCTION_SVE2(ptr, sve2)
 #endif // HAVE_SVE2
 
 #define SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, neon_i8mm, sve, sve2) \
-    SET_FUNCTION(ptr, neon, EB_CPU_FLAGS_NEON)                               \
+    SET_FUNCTION(ptr, neon, SVT_CPU_FLAGS_NEON)                               \
     SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)                             \
     SET_FUNCTION_NEON_I8MM(ptr, neon_i8mm)                                   \
     SET_FUNCTION_SVE(ptr, sve)                                               \
@@ -452,7 +452,7 @@ EbCpuFlags svt_aom_get_cpu_flags_to_use() { return 0; }
 // Thread-safe RTCD initialization using lazily-initialized mutex
 DEFINE_ONCE_MUTEX(common_rtcd_init_mutex);
 
-void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
+void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     RUN_ONCE_MUTEX(common_rtcd_init_mutex);
     svt_block_on_mutex(common_rtcd_init_mutex);
 
@@ -826,9 +826,9 @@ void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags) {
     SET_SSE41_AVX2(svt_aom_cdef_find_dir_dual, svt_aom_cdef_find_dir_dual_c, svt_aom_cdef_find_dir_dual_sse4_1, svt_aom_cdef_find_dir_dual_avx2);
     SET_SSE41_AVX2(svt_cdef_filter_block, svt_cdef_filter_block_c, svt_av2_cdef_filter_block_sse4_1, svt_cdef_filter_block_avx2);
     /* No C version, use only internal in kerneal: svt_cdef_filter_block_avx2() */
-    if (flags & EB_CPU_FLAGS_AVX2)    svt_cdef_filter_block_8xn_16 = svt_cdef_filter_block_8xn_16_avx2;
+    if (flags & SVT_CPU_FLAGS_AVX2)    svt_cdef_filter_block_8xn_16 = svt_cdef_filter_block_8xn_16_avx2;
 #if EN_AVX512_SUPPORT
-    if (flags & EB_CPU_FLAGS_AVX512F) svt_cdef_filter_block_8xn_16 = svt_cdef_filter_block_8xn_16_avx512;
+    if (flags & SVT_CPU_FLAGS_AVX512F) svt_cdef_filter_block_8xn_16 = svt_cdef_filter_block_8xn_16_avx512;
 #endif
     SET_SSE41_AVX2(svt_aom_copy_rect8_8bit_to_16bit, svt_aom_copy_rect8_8bit_to_16bit_c, svt_aom_copy_rect8_8bit_to_16bit_sse4_1, svt_aom_copy_rect8_8bit_to_16bit_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH

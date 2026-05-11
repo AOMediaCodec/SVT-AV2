@@ -137,7 +137,7 @@ class CodingOptionTest : public SvtAv2E2ETestFramework {
 
   protected:
     void validate_enc_setting(RefDecoder::StreamInfo *stream_info) {
-        EbSvtAv2EncConfiguration *config = &av1enc_ctx_.enc_params;
+        SvtAv2EncConfiguration *config = &av1enc_ctx_.enc_params;
 
         // check profile, level and tier
         EXPECT_EQ(config->profile, stream_info->profile)

@@ -23,8 +23,8 @@
 
 void svt_aom_set_tile_info(PictureParentControlSet* pcs);
 
-EbErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm);
-EbErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
+SvtErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm);
+SvtErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
 
 static void set_restoration_unit_size(int32_t width, int32_t height, int32_t sx, int32_t sy, RestorationInfo* rst) {
     (void)width;
@@ -47,12 +47,12 @@ static void dg_detector_seg_dctor(EbPtr p) {
     EB_DESTROY_MUTEX(obj->metrics_mutex);
 }
 
-EbErrorType svt_aom_dg_detector_seg_ctor(DGDetectorSeg* obj_ptr) {
+SvtErrorType svt_aom_dg_detector_seg_ctor(DGDetectorSeg* obj_ptr) {
     obj_ptr->dctor = dg_detector_seg_dctor;
 
     EB_CREATE_SEMAPHORE(obj_ptr->frame_done_sem, 0, 1);
     EB_CREATE_MUTEX(obj_ptr->metrics_mutex);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void segmentation_map_dctor(EbPtr p) {
@@ -66,14 +66,14 @@ static void svt_pcs_sb_structs_dctor(EbPtr p) {
     free_sb_geoms(obj->sb_geom);
 }
 
-EbErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, uint16_t pic_width, uint16_t pic_height) {
+SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, uint16_t pic_width, uint16_t pic_height) {
     uint32_t num_elements = (pic_width >> MI_SIZE_LOG2) * (pic_height >> MI_SIZE_LOG2);
 
     seg_neighbor_map->dctor = segmentation_map_dctor;
 
     seg_neighbor_map->map_size = num_elements;
     EB_CALLOC_ARRAY(seg_neighbor_map->data, num_elements);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void me_sb_results_dctor(EbPtr p) {
@@ -93,7 +93,7 @@ void svt_aom_get_max_allocated_me_refs(uint8_t ref_count_used_list0, uint8_t ref
         (ref_count_used_list0 - 1) + (ref_count_used_list1 == 3 ? 1 : 0);
 }
 
-EbErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr) {
+SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr) {
     obj_ptr->dctor = me_sb_results_dctor;
 
     uint8_t max_ref_to_alloc, max_cand_to_alloc;
@@ -114,7 +114,7 @@ EbErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetIn
     EB_MALLOC_ARRAY(obj_ptr->me_candidate_array, number_of_pus * max_cand_to_alloc);
 
     EB_MALLOC_ARRAY(obj_ptr->total_me_candidate_index, number_of_pus);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void recon_coef_dctor(EbPtr p) {
@@ -227,7 +227,7 @@ typedef struct InitData {
 
 #define DIM(array) (sizeof(array) / sizeof(array[0]))
 
-static EbErrorType create_neighbor_array_units(InitData* data, size_t count) {
+static SvtErrorType create_neighbor_array_units(InitData* data, size_t count) {
     for (size_t i = 0; i < count; i++) {
         EB_NEW(*data[i].na_unit_dbl_ptr,
                svt_aom_neighbor_array_unit_ctor,
@@ -238,13 +238,13 @@ static EbErrorType create_neighbor_array_units(InitData* data, size_t count) {
                data[i].granularity_top_left,
                data[i].type_mask);
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
 recon_coef_update_param: update the parameters in EncDecSet for changing the resolution on the fly
 */
-EbErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* scs) {
+SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* scs) {
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
     bool                        is_16bit = scs->encoder_bit_depth > 8 ? true : false;
     // Init Picture Init data
@@ -267,7 +267,7 @@ EbErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* s
     } else {
         svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (EbPtr)&input_pic_buf_desc_init_data);
         if (scs->is_16bit_pipeline) {
-            input_pic_buf_desc_init_data.bit_depth = EB_SIXTEEN_BIT;
+            input_pic_buf_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
             svt_recon_picture_buffer_desc_update(object_ptr->recon_pic_16bit, (EbPtr)&input_pic_buf_desc_init_data);
         }
     }
@@ -275,10 +275,10 @@ EbErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* s
     // SB Array
     object_ptr->b64_total_count = scs->b64_total_count;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
@@ -319,7 +319,7 @@ static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data
                svt_recon_picture_buffer_desc_ctor,
                (EbPtr)&input_pic_buf_desc_init_data);
         if (init_data_ptr->is_16bit_pipeline) {
-            input_pic_buf_desc_init_data.bit_depth = EB_SIXTEEN_BIT;
+            input_pic_buf_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
             EB_NEW(
                 object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (EbPtr)&input_pic_buf_desc_init_data);
         }
@@ -339,7 +339,7 @@ static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data
     coeff_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     coeff_init_data.max_width          = init_data_ptr->sb_size;
     coeff_init_data.max_height         = init_data_ptr->sb_size;
-    coeff_init_data.bit_depth          = EB_THIRTYTWO_BIT;
+    coeff_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
     coeff_init_data.color_format       = init_data_ptr->color_format;
     coeff_init_data.border             = 0;
     coeff_init_data.split_mode         = false;
@@ -350,7 +350,7 @@ static EbErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data
                (EbPtr)&coeff_init_data);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 uint32_t svt_aom_get_out_buffer_size(uint32_t picture_width, uint32_t picture_height) {
@@ -445,7 +445,7 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
 /*
 pcs_update_param: update the parameters in PictureParentControlSet for changing the resolution on the fly
 */
-EbErrorType pcs_update_param(PictureControlSet* pcs) {
+SvtErrorType pcs_update_param(PictureControlSet* pcs) {
     SequenceControlSet* scs      = pcs->scs;
     const bool          rtc_tune = scs->static_config.rtc;
     const bool          allintra = scs->allintra;
@@ -463,7 +463,7 @@ EbErrorType pcs_update_param(PictureControlSet* pcs) {
 
     coeff_buffer_desc_init_data.max_width          = scs->max_input_luma_width;
     coeff_buffer_desc_init_data.max_height         = scs->max_input_luma_height;
-    coeff_buffer_desc_init_data.bit_depth          = EB_SIXTEEN_BIT;
+    coeff_buffer_desc_init_data.bit_depth          = SVT_SIXTEEN_BIT;
     coeff_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     coeff_buffer_desc_init_data.color_format       = scs->static_config.encoder_color_format;
 
@@ -518,10 +518,10 @@ EbErrorType pcs_update_param(PictureControlSet* pcs) {
         }
     }
     pcs->mi_stride = picture_sb_w * (scs->sb_size >> MI_SIZE_LOG2);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
     const bool                  allintra = init_data_ptr->allintra;
@@ -533,11 +533,11 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
     uint16_t       sb_index;
     uint16_t       sb_origin_x;
     uint16_t       sb_origin_y;
-    EbErrorType    return_error;
+    SvtErrorType   return_error;
 
     bool           is_16bit      = init_data_ptr->bit_depth > 8 ? true : false;
-    const uint16_t subsampling_x = (init_data_ptr->color_format == EB_YUV444 ? 0 : 1);
-    const uint16_t subsampling_y = (init_data_ptr->color_format >= EB_YUV422 ? 0 : 1);
+    const uint16_t subsampling_x = (init_data_ptr->color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t subsampling_y = (init_data_ptr->color_format >= SVT_YUV422 ? 0 : 1);
 
     uint32_t total_tile_cnt = init_data_ptr->tile_row_count * init_data_ptr->tile_column_count;
     uint32_t tile_idx       = 0;
@@ -558,7 +558,7 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
 
     coeff_buffer_desc_init_data.max_width          = init_data_ptr->picture_width;
     coeff_buffer_desc_init_data.max_height         = init_data_ptr->picture_height;
-    coeff_buffer_desc_init_data.bit_depth          = EB_SIXTEEN_BIT;
+    coeff_buffer_desc_init_data.bit_depth          = SVT_SIXTEEN_BIT;
     coeff_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     coeff_buffer_desc_init_data.color_format       = init_data_ptr->color_format;
 
@@ -749,8 +749,8 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
                 },
             };
             return_error = create_neighbor_array_units(data0, DIM(data0));
-            if (return_error == EB_ErrorInsufficientResources) {
-                return EB_ErrorInsufficientResources;
+            if (return_error == SVT_ErrorInsufficientResources) {
+                return SVT_ErrorInsufficientResources;
             }
             if (init_data_ptr->hbd_md != EB_10_BIT_MD) {
                 InitData data[] = {
@@ -803,8 +803,8 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
 
                 };
                 return_error = create_neighbor_array_units(data, DIM(data));
-                if (return_error == EB_ErrorInsufficientResources) {
-                    return EB_ErrorInsufficientResources;
+                if (return_error == SVT_ErrorInsufficientResources) {
+                    return SVT_ErrorInsufficientResources;
                 }
             }
             if (init_data_ptr->hbd_md > EB_8_BIT_MD) {
@@ -854,8 +854,8 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
                                        NEIGHBOR_ARRAY_UNIT_FULL_MASK,
                                    }};
                 return_error    = create_neighbor_array_units(data, DIM(data));
-                if (return_error == EB_ErrorInsufficientResources) {
-                    return EB_ErrorInsufficientResources;
+                if (return_error == SVT_ErrorInsufficientResources) {
+                    return SVT_ErrorInsufficientResources;
                 }
             }
         }
@@ -1056,8 +1056,8 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
             },
         };
         return_error = create_neighbor_array_units(data0, DIM(data0));
-        if (return_error == EB_ErrorInsufficientResources) {
-            return EB_ErrorInsufficientResources;
+        if (return_error == SVT_ErrorInsufficientResources) {
+            return SVT_ErrorInsufficientResources;
         }
 
         if ((is_16bit) || (init_data_ptr->is_16bit_pipeline)) {
@@ -1091,8 +1091,8 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
                 },
             };
             return_error = create_neighbor_array_units(data, DIM(data));
-            if (return_error == EB_ErrorInsufficientResources) {
-                return EB_ErrorInsufficientResources;
+            if (return_error == SVT_ErrorInsufficientResources) {
+                return SVT_ErrorInsufficientResources;
             }
         } else {
             object_ptr->ep_luma_recon_na_16bit = 0;
@@ -1198,27 +1198,27 @@ static EbErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr
         EB_CALLOC_ALIGNED_ARRAY(object_ptr->tpl_mvs, mem_size);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_recon_coef_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_recon_coef_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     EncDecSet* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, recon_coef_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_picture_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_picture_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     PictureControlSet* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, picture_control_set_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void picture_parent_control_set_dctor(EbPtr ptr) {
@@ -1294,18 +1294,18 @@ static void picture_parent_control_set_dctor(EbPtr ptr) {
 /*
 ppcs_update_param: update the parameters in PictureParentControlSet for changing the resolution on the fly
 */
-EbErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
-    EbErrorType         return_error = EB_ErrorNone;
+SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
+    SvtErrorType        return_error = SVT_ErrorNone;
     SequenceControlSet* scs          = ppcs->scs;
 
-    if (ppcs->av1_cm->color_format >= EB_YUV422) {
+    if (ppcs->av1_cm->color_format >= SVT_YUV422) {
         EbPictureBufferDescInitData input_pic_buf_desc_init_data;
         input_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width;
         input_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height;
         input_pic_buf_desc_init_data.bit_depth          = 8; //Should be 8bit
         input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_CHROMA_MASK;
         input_pic_buf_desc_init_data.border             = scs->border;
-        input_pic_buf_desc_init_data.color_format       = EB_YUV420; //set to 420 for MD
+        input_pic_buf_desc_init_data.color_format       = SVT_YUV420; //set to 420 for MD
         input_pic_buf_desc_init_data.split_mode         = false;
         svt_picture_buffer_desc_update(ppcs->chroma_downsampled_pic, (EbPtr)&input_pic_buf_desc_init_data);
     }
@@ -1341,12 +1341,12 @@ static void init_av2_cm_data(AV2_COMMON* cm) {
     cm->seq_params.max_pb_aspect_ratio_log2_m1   = 2;
 }
 
-static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, EbPtr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
-    EbErrorType    return_error  = EB_ErrorNone;
-    const uint16_t subsampling_x = (init_data_ptr->color_format == EB_YUV444 ? 0 : 1);
-    const uint16_t subsampling_y = (init_data_ptr->color_format >= EB_YUV422 ? 0 : 1);
+    SvtErrorType   return_error  = SVT_ErrorNone;
+    const uint16_t subsampling_x = (init_data_ptr->color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t subsampling_y = (init_data_ptr->color_format >= SVT_YUV422 ? 0 : 1);
 
     object_ptr->dctor = picture_parent_control_set_dctor;
 
@@ -1356,21 +1356,21 @@ static EbErrorType picture_parent_control_set_ctor(PictureParentControlSet* obje
     object_ptr->enhanced_downscaled_pic = NULL;
     object_ptr->enhanced_unscaled_pic   = NULL;
 
-    if (init_data_ptr->color_format >= EB_YUV422) {
+    if (init_data_ptr->color_format >= SVT_YUV422) {
         EbPictureBufferDescInitData input_pic_buf_desc_init_data;
         input_pic_buf_desc_init_data.max_width          = init_data_ptr->picture_width;
         input_pic_buf_desc_init_data.max_height         = init_data_ptr->picture_height;
         input_pic_buf_desc_init_data.bit_depth          = 8; //Should be 8bit
         input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_CHROMA_MASK;
         input_pic_buf_desc_init_data.border             = init_data_ptr->border;
-        input_pic_buf_desc_init_data.color_format       = EB_YUV420; //set to 420 for MD
+        input_pic_buf_desc_init_data.color_format       = SVT_YUV420; //set to 420 for MD
         input_pic_buf_desc_init_data.split_mode         = false;
         EB_NEW(object_ptr->chroma_downsampled_pic, svt_picture_buffer_desc_ctor, (EbPtr)&input_pic_buf_desc_init_data);
         object_ptr->is_chroma_downsampled_picture_ptr_owner = true;
-    } else if (init_data_ptr->color_format == EB_YUV420) {
+    } else if (init_data_ptr->color_format == SVT_YUV420) {
         object_ptr->chroma_downsampled_pic = NULL;
     } else {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     // GOP
     object_ptr->pred_struct_index    = 0;
@@ -1541,18 +1541,18 @@ static void me_dctor(EbPtr p) {
 /*
 me_update_param: update the parameters in MotionEstimationData for changing the resolution on the fly
 */
-EbErrorType me_update_param(MotionEstimationData* me_data, SequenceControlSet* scs) {
-    EbErrorType return_error = EB_ErrorNone;
-    me_data->b64_total_count = scs->b64_total_count;
+SvtErrorType me_update_param(MotionEstimationData* me_data, SequenceControlSet* scs) {
+    SvtErrorType return_error = SVT_ErrorNone;
+    me_data->b64_total_count  = scs->b64_total_count;
 
     return return_error;
 }
 
-static EbErrorType me_ctor(MotionEstimationData* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType me_ctor(MotionEstimationData* object_ptr, EbPtr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
-    EbErrorType return_error = EB_ErrorNone;
-    object_ptr->dctor        = me_dctor;
+    SvtErrorType return_error = SVT_ErrorNone;
+    object_ptr->dctor         = me_dctor;
 
     const uint16_t picture_b64_width = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_width, init_data_ptr->b64_size);
     const uint16_t picture_b64_height = (uint16_t)DIVIDE_AND_CEIL(init_data_ptr->picture_height,
@@ -1610,8 +1610,8 @@ static EbErrorType me_ctor(MotionEstimationData* object_ptr, EbPtr object_init_d
     return return_error;
 }
 
-EbErrorType b64_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t height, B64Geom** b64_geoms) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType b64_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t height, B64Geom** b64_geoms) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     uint8_t  b64_size           = scs->b64_size;
     uint16_t picture_b64_width  = DIVIDE_AND_CEIL(width, b64_size);
@@ -1634,12 +1634,12 @@ EbErrorType b64_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t heig
     return return_error;
 }
 
-EbErrorType alloc_sb_geoms(SbGeom** geom, int width, int height) {
+SvtErrorType alloc_sb_geoms(SbGeom** geom, int width, int height) {
     SbGeom* tmp;
     EB_MALLOC_ARRAY(tmp, width * height);
     *geom = tmp;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void free_sb_geoms(SbGeom* geom) {
@@ -1654,12 +1654,12 @@ void copy_sb_geoms(SbGeom* dst_geom, SbGeom* src_geom, uint16_t width, uint16_t 
     }
 }
 
-EbErrorType sb_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t height, SbGeom** sb_geoms) {
+SvtErrorType sb_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t height, SbGeom** sb_geoms) {
     uint16_t picture_sb_width  = DIVIDE_AND_CEIL(width, scs->sb_size);
     uint16_t picture_sb_height = DIVIDE_AND_CEIL(height, scs->sb_size);
     free_sb_geoms(*sb_geoms);
-    EbErrorType ret = alloc_sb_geoms(sb_geoms, picture_sb_width, picture_sb_height);
-    if (ret != EB_ErrorNone) {
+    SvtErrorType ret = alloc_sb_geoms(sb_geoms, picture_sb_width, picture_sb_height);
+    if (ret != SVT_ErrorNone) {
         return ret;
     }
 
@@ -1673,25 +1673,25 @@ EbErrorType sb_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t heigh
         sb_geom->height    = (uint8_t)MIN(height - sb_geom->org_y, scs->sb_size);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_picture_parent_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_picture_parent_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     PictureParentControlSet* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, picture_parent_control_set_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_me_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_me_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     MotionEstimationData* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, me_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

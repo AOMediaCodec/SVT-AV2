@@ -47,26 +47,26 @@ TEST(EncApiDeathTest, set_parameter_null_pointer) {
     memset(&context, 0, sizeof(context));
 
     // initialize encoder and get handle
-    EXPECT_EQ(EB_ErrorBadParameter,
+    EXPECT_EQ(SVT_ErrorBadParameter,
               svt_av2_enc_init_handle(&context.enc_handle, nullptr));
     // watch out, function down
-    EXPECT_EQ(EB_ErrorBadParameter,
+    EXPECT_EQ(SVT_ErrorBadParameter,
               svt_av2_enc_set_parameter(context.enc_handle, nullptr));
     // destroy encoder handle
-    EXPECT_EQ(EB_ErrorInvalidComponent, svt_av2_enc_deinit_handle(nullptr));
+    EXPECT_EQ(SVT_ErrorInvalidComponent, svt_av2_enc_deinit_handle(nullptr));
     SUCCEED();
 }
 
 /** @brief check_null_pointer is a api test case
  * EncApiTest.check_null_pointer is a api test case for checking null pointer
  * parameters setting into api functions and expect report for a
- * EB_ErrorBadParameter return
+ * SVT_ErrorBadParameter return
  *
  * Test strategy: <br>
  * Input nullptr to the encoder API and check the return value.
  *
  * Expected result: <br>
- * Encoder API should not crash and report EB_ErrorBadParameter.
+ * Encoder API should not crash and report SVT_ErrorBadParameter.
  *
  * Test coverage:
  * All the encoder parameters.
@@ -76,45 +76,45 @@ TEST(EncApiTest, check_null_pointer) {
     memset(&context, 0, sizeof(context));
 
     // initialize encoder and with all null pointer
-    EXPECT_EQ(EB_ErrorBadParameter, svt_av2_enc_init_handle(nullptr, nullptr));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_init_handle(nullptr, nullptr));
     // initialize encoder and with all null pointer and get handle
-    EXPECT_EQ(EB_ErrorBadParameter,
+    EXPECT_EQ(SVT_ErrorBadParameter,
               svt_av2_enc_init_handle(&context.enc_handle, nullptr));
     // setup encoder parameters with null pointer
-    EXPECT_EQ(EB_ErrorBadParameter,
+    EXPECT_EQ(SVT_ErrorBadParameter,
               svt_av2_enc_set_parameter(nullptr, nullptr));
     // TODO: Some function will crash with nullptr input,
     // and it will block test on linux platform. please refer to
     // EncApiDeathTest-->check_null_pointer
-    // EXPECT_EQ(EB_ErrorBadParameter,
+    // EXPECT_EQ(SVT_ErrorBadParameter,
     //          svt_av2_enc_set_parameter(context.enc_handle,
     //          nullptr));
     // open encoder with null pointer
-    EXPECT_EQ(EB_ErrorBadParameter, svt_av2_enc_init(nullptr));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_init(nullptr));
     // get end of sequence NAL with null pointer
-    // EXPECT_EQ(EB_ErrorBadParameter, svt_av2_enc_send_picture(nullptr,
-    // nullptr)); EXPECT_EQ(EB_ErrorBadParameter,
+    // EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_send_picture(nullptr,
+    // nullptr)); EXPECT_EQ(SVT_ErrorBadParameter,
     // svt_av2_enc_get_packet(nullptr, nullptr, 0));
-    // EXPECT_EQ(EB_ErrorBadParameter, svt_av2_get_recon(nullptr, nullptr)); No
+    // EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_get_recon(nullptr, nullptr)); No
     // return value, just feed nullptr as parameter. release output buffer with
     // null pointer
     svt_av2_enc_release_out_buffer(nullptr);
     // close encoder with null pointer
-    EXPECT_EQ(EB_ErrorBadParameter, svt_av2_enc_deinit(nullptr));
+    EXPECT_EQ(SVT_ErrorBadParameter, svt_av2_enc_deinit(nullptr));
     // destroy encoder handle with null pointer
-    EXPECT_EQ(EB_ErrorInvalidComponent, svt_av2_enc_deinit_handle(nullptr));
+    EXPECT_EQ(SVT_ErrorInvalidComponent, svt_av2_enc_deinit_handle(nullptr));
     SUCCEED();
 }
 
 /** @brief check_normal_setup is a api test case
  * EncApiTest.check_normal_setup is a api test case with a normal setup
- * parameters into api functions and expect report for return EB_ErrorNone
+ * parameters into api functions and expect report for return SVT_ErrorNone
  *
  * Test strategy: <br>
  * Input normal parameters to the encoder API and check the return value.
  *
  * Expected result: <br>
- * Encoder API should not crash and report EB_ErrorNone.
+ * Encoder API should not crash and report SVT_ErrorNone.
  *
  * Test coverage:
  * All the encoder parameters.
@@ -131,7 +131,7 @@ TEST(EncApiTest, DISABLED_check_normal_setup) {
     const int height = 720;
 
     // initialize encoder and get handle
-    EXPECT_EQ(EB_ErrorNone,
+    EXPECT_EQ(SVT_ErrorNone,
               svt_av2_enc_init_handle(&context.enc_handle, &context.enc_params))
         << "svt_av2_enc_init_handle failed";
     // setup source width/height with default value
@@ -139,17 +139,17 @@ TEST(EncApiTest, DISABLED_check_normal_setup) {
     context.enc_params.source_height = height;
     // setup encoder parameters with all default
     EXPECT_EQ(
-        EB_ErrorNone,
+        SVT_ErrorNone,
         svt_av2_enc_set_parameter(context.enc_handle, &context.enc_params))
         << "svt_av2_enc_set_parameter failed";
     // open encoder
-    EXPECT_EQ(EB_ErrorNone, svt_av2_enc_init(context.enc_handle))
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_init(context.enc_handle))
         << "svt_av2_enc_init failed";
     // close encoder
-    EXPECT_EQ(EB_ErrorNone, svt_av2_enc_deinit(context.enc_handle))
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_deinit(context.enc_handle))
         << "svt_av2_enc_deinit failed";
     // destroy encoder
-    EXPECT_EQ(EB_ErrorNone, svt_av2_enc_deinit_handle(context.enc_handle))
+    EXPECT_EQ(SVT_ErrorNone, svt_av2_enc_deinit_handle(context.enc_handle))
         << "svt_av2_enc_deinit_handle failed";
 }
 
@@ -180,7 +180,7 @@ TEST(EncApiTest, DISABLED_repeat_normal_setup) {
     for (size_t i = 0; i < 500; ++i) {
         // initialize encoder and get handle
         ASSERT_EQ(
-            EB_ErrorNone,
+            SVT_ErrorNone,
             svt_av2_enc_init_handle(&context.enc_handle, &context.enc_params))
             << "svt_av2_enc_init_handle failed at " << i << " times";
         // setup source width/height with default value
@@ -188,15 +188,15 @@ TEST(EncApiTest, DISABLED_repeat_normal_setup) {
         context.enc_params.source_height = height;
         // setup encoder parameters with all default
         ASSERT_EQ(
-            EB_ErrorNone,
+            SVT_ErrorNone,
             svt_av2_enc_set_parameter(context.enc_handle, &context.enc_params))
             << "svt_av2_enc_set_parameter failed at " << i << " times";
         // TODO:if not calls svt_av2_enc_deinit, there is huge memory leak, fix
         // me
-        // ASSERT_EQ(EB_ErrorNone, svt_av2_enc_deinit(context.enc_handle))
+        // ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_deinit(context.enc_handle))
         //    << "svt_av2_enc_deinit failed";
         // destroy encoder
-        ASSERT_EQ(EB_ErrorNone, svt_av2_enc_deinit_handle(context.enc_handle))
+        ASSERT_EQ(SVT_ErrorNone, svt_av2_enc_deinit_handle(context.enc_handle))
             << "svt_av2_enc_deinit_handle failed at " << i << " times";
     }
 }

@@ -20,8 +20,8 @@
 /***************************************
  * Extern Function Declaration
  ***************************************/
-EbErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                  int index);
+SvtErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                   int index);
 
 void* svt_aom_picture_analysis_kernel(void* input_ptr);
 

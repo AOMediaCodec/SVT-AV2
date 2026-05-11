@@ -26,8 +26,8 @@
 
 void svt_av2_print_lib_params(SequenceControlSet* scs);
 
-EbErrorType svt_av2_verify_settings(struct SequenceControlSet* scs);
+SvtErrorType svt_av2_verify_settings(struct SequenceControlSet* scs);
 
-EbErrorType svt_av2_set_default_params(EbSvtAv2EncConfiguration* config_ptr);
+SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr);
 
 #endif // EbEncSettings_h

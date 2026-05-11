@@ -80,10 +80,10 @@ static void svt_reference_object_dctor(EbPtr p) {
 /*
 svt_reference_param_update: update the parameters in EbReferenceObject for changing the resolution on the fly
 */
-EbErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceControlSet* scs) {
+SvtErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceControlSet* scs) {
     EbPictureBufferDescInitData picture_buffer_desc_init_data_ptr;
 
-    bool is_16bit = scs->static_config.encoder_bit_depth > EB_EIGHT_BIT;
+    bool is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     // Initialize the various Picture types
     picture_buffer_desc_init_data_ptr.max_width           = scs->max_input_luma_width;
     picture_buffer_desc_init_data_ptr.max_height          = scs->max_input_luma_height;
@@ -103,12 +103,12 @@ EbErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceCo
 
     picture_buffer_desc_init_data_ptr.split_mode = false;
     if (is_16bit) {
-        picture_buffer_desc_init_data_ptr.bit_depth = EB_TEN_BIT;
+        picture_buffer_desc_init_data_ptr.bit_depth = SVT_TEN_BIT;
     }
 
     EbPictureBufferDescInitData picture_buffer_desc_init_data_16bit_ptr = picture_buffer_desc_init_data_ptr;
     //TODO:12bit
-    if (picture_buffer_desc_init_data_ptr.bit_depth == EB_TEN_BIT) {
+    if (picture_buffer_desc_init_data_ptr.bit_depth == SVT_TEN_BIT) {
         picture_buffer_desc_init_data_16bit_ptr.split_mode = true;
         svt_picture_buffer_desc_update(ref_object->reference_picture, (EbPtr)&picture_buffer_desc_init_data_16bit_ptr);
     } else {
@@ -121,7 +121,7 @@ EbErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceCo
 
     ref_object->mi_rows = ref_object->reference_picture->height >> MI_SIZE_LOG2;
     ref_object->mi_cols = ref_object->reference_picture->width >> MI_SIZE_LOG2;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*****************************************
@@ -130,18 +130,18 @@ EbErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceCo
  *  values that are fixed for the life of
  *  the descriptor.
  *****************************************/
-EbErrorType svt_reference_object_ctor(EbReferenceObject* ref_object, EbPtr object_init_data_ptr) {
+SvtErrorType svt_reference_object_ctor(EbReferenceObject* ref_object, EbPtr object_init_data_ptr) {
     EbReferenceObjectDescInitData* ref_init_ptr = (EbReferenceObjectDescInitData*)object_init_data_ptr;
     EbPictureBufferDescInitData*   picture_buffer_desc_init_data_ptr = &ref_init_ptr->reference_picture_desc_init_data;
     EbPictureBufferDescInitData    picture_buffer_desc_init_data_16bit_ptr = *picture_buffer_desc_init_data_ptr;
 
     ref_object->dctor = svt_reference_object_dctor;
     //TODO:12bit
-    if (picture_buffer_desc_init_data_16bit_ptr.bit_depth == EB_TEN_BIT) {
+    if (picture_buffer_desc_init_data_16bit_ptr.bit_depth == SVT_TEN_BIT) {
         // Hsan: set split_mode to 0 to construct the packed reference buffer (used @ EP)
         // Use 10bit here to use in MD
         picture_buffer_desc_init_data_16bit_ptr.split_mode = true;
-        picture_buffer_desc_init_data_16bit_ptr.bit_depth  = EB_TEN_BIT;
+        picture_buffer_desc_init_data_16bit_ptr.bit_depth  = SVT_TEN_BIT;
         EB_NEW(ref_object->reference_picture,
                svt_picture_buffer_desc_ctor,
                (EbPtr)&picture_buffer_desc_init_data_16bit_ptr);
@@ -181,24 +181,24 @@ EbErrorType svt_reference_object_ctor(EbReferenceObject* ref_object, EbPtr objec
     EB_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->sb_total_count);
     EB_MALLOC_ARRAY(ref_object->sb_min_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
     EB_MALLOC_ARRAY(ref_object->sb_max_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     EbReferenceObject* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, svt_reference_object_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_reference_object_reset(EbReferenceObject* ref_object, SequenceControlSet* scs) {
+SvtErrorType svt_reference_object_reset(EbReferenceObject* ref_object, SequenceControlSet* scs) {
     ref_object->mi_rows = scs->max_input_luma_height >> MI_SIZE_LOG2;
     ref_object->mi_cols = scs->max_input_luma_width >> MI_SIZE_LOG2;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void svt_pa_reference_object_dctor(EbPtr p) {
@@ -229,7 +229,7 @@ static void svt_tpl_reference_object_dctor(EbPtr p) {
 /*
 svt_pa_reference_param_update: update the parameters in EbPaReferenceObject for changing the resolution on the fly
 */
-EbErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, SequenceControlSet* scs) {
+SvtErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, SequenceControlSet* scs) {
     EbPictureBufferDescInitData ref_pic_buf_desc_init_data;
     EbPictureBufferDescInitData quart_pic_buf_desc_init_data;
     EbPictureBufferDescInitData sixteenth_pic_buf_desc_init_data;
@@ -237,8 +237,8 @@ EbErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, Seque
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height   = scs->max_input_luma_height;
-    ref_pic_buf_desc_init_data.bit_depth    = EB_EIGHT_BIT;
-    ref_pic_buf_desc_init_data.color_format = EB_YUV420; //use 420 for picture analysis
+    ref_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    ref_pic_buf_desc_init_data.color_format = SVT_YUV420; //use 420 for picture analysis
     //No full-resolution pixel data is allocated for PA REF,
     // it points directly to the Luma input samples of the app data
     ref_pic_buf_desc_init_data.buffer_enable_mask = 0;
@@ -251,8 +251,8 @@ EbErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, Seque
 
     quart_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 1;
     quart_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 1;
-    quart_pic_buf_desc_init_data.bit_depth           = EB_EIGHT_BIT;
-    quart_pic_buf_desc_init_data.color_format        = EB_YUV420;
+    quart_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
+    quart_pic_buf_desc_init_data.color_format        = SVT_YUV420;
     quart_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_LUMA_MASK;
     quart_pic_buf_desc_init_data.border              = scs->b64_size >> 1;
     quart_pic_buf_desc_init_data.split_mode          = false;
@@ -262,8 +262,8 @@ EbErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, Seque
 
     sixteenth_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 2;
     sixteenth_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 2;
-    sixteenth_pic_buf_desc_init_data.bit_depth           = EB_EIGHT_BIT;
-    sixteenth_pic_buf_desc_init_data.color_format        = EB_YUV420;
+    sixteenth_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
+    sixteenth_pic_buf_desc_init_data.color_format        = SVT_YUV420;
     sixteenth_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_LUMA_MASK;
     sixteenth_pic_buf_desc_init_data.border              = scs->b64_size >> 2;
     sixteenth_pic_buf_desc_init_data.split_mode          = false;
@@ -277,7 +277,7 @@ EbErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, Seque
     svt_picture_buffer_desc_update(pa_ref_obj->quarter_downsampled_picture_ptr, (EbPtr)&quart_pic_buf_desc_init_data);
     svt_picture_buffer_desc_update(pa_ref_obj->sixteenth_downsampled_picture_ptr,
                                    (EbPtr)&sixteenth_pic_buf_desc_init_data);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*****************************************
@@ -286,7 +286,7 @@ EbErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, Seque
  *  values that are fixed for the life of
  *  the descriptor.
  *****************************************/
-EbErrorType svt_pa_reference_object_ctor(EbPaReferenceObject* pa_ref_obj_, EbPtr object_init_data_ptr) {
+SvtErrorType svt_pa_reference_object_ctor(EbPaReferenceObject* pa_ref_obj_, EbPtr object_init_data_ptr) {
     EbPictureBufferDescInitData* picture_buffer_desc_init_data_ptr = (EbPictureBufferDescInitData*)object_init_data_ptr;
 
     pa_ref_obj_->dctor = svt_pa_reference_object_dctor;
@@ -315,30 +315,30 @@ EbErrorType svt_pa_reference_object_ctor(EbPaReferenceObject* pa_ref_obj_, EbPtr
         }
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_pa_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_pa_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     EbPaReferenceObject* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, svt_pa_reference_object_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
 svt_tpl_reference_param_update: update the parameters in tpl_ref_obj for changing the resolution on the fly
 */
-EbErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, SequenceControlSet* scs) {
+SvtErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, SequenceControlSet* scs) {
     EbPictureBufferDescInitData ref_pic_buf_desc_init_data;
     // PA Reference Picture Buffers
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height   = scs->max_input_luma_height;
-    ref_pic_buf_desc_init_data.bit_depth    = EB_EIGHT_BIT;
-    ref_pic_buf_desc_init_data.color_format = EB_YUV420; //use 420 for picture analysis
+    ref_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    ref_pic_buf_desc_init_data.color_format = SVT_YUV420; //use 420 for picture analysis
 
     // Allocate one ref pic to be used in TPL
     ref_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_Y_FLAG;
@@ -354,10 +354,10 @@ EbErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, Se
     // Reference picture constructor
     svt_picture_buffer_desc_update(tpl_ref_obj->ref_picture_ptr, (EbPtr)&ref_pic_buf_desc_init_data);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_tpl_reference_object_ctor(EbTplReferenceObject* tpl_ref_obj_, EbPtr object_init_data_ptr) {
+SvtErrorType svt_tpl_reference_object_ctor(EbTplReferenceObject* tpl_ref_obj_, EbPtr object_init_data_ptr) {
     EbPictureBufferDescInitData* picture_buffer_desc_init_data_ptr = (EbPictureBufferDescInitData*)object_init_data_ptr;
 
     tpl_ref_obj_->dctor = svt_tpl_reference_object_dctor;
@@ -365,17 +365,17 @@ EbErrorType svt_tpl_reference_object_ctor(EbTplReferenceObject* tpl_ref_obj_, Eb
     // Reference picture constructor
     EB_NEW(tpl_ref_obj_->ref_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)picture_buffer_desc_init_data_ptr);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_tpl_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_tpl_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     EbTplReferenceObject* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, svt_tpl_reference_object_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /************************************************

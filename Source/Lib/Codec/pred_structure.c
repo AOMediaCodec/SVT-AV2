@@ -666,9 +666,9 @@ static void prediction_structure_dctor(EbPtr p) {
  *
  *  The RPS Ctor code follows these construction steps.
  ******************************************************************************************/
-static EbErrorType prediction_structure_ctor(PredictionStructure*             pred_struct,
-                                             const PredictionStructureConfig* pred_struct_cfg,
-                                             const PredStructure              pred_type) {
+static SvtErrorType prediction_structure_ctor(PredictionStructure*             pred_struct,
+                                              const PredictionStructureConfig* pred_struct_cfg,
+                                              const PredStructure              pred_type) {
     pred_struct->dctor = prediction_structure_dctor;
 
     pred_struct->pred_type = pred_type;
@@ -697,7 +697,7 @@ static EbErrorType prediction_structure_ctor(PredictionStructure*             pr
         pred_entry->decode_order = (pred_type == RANDOM_ACCESS) ? cfg_entry->decode_order : entry_idx;
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void prediction_structure_group_dctor(EbPtr p) {
@@ -724,7 +724,7 @@ static void prediction_structure_group_dctor(EbPtr p) {
  *      # Random Access
  *
  *************************************************/
-EbErrorType svt_aom_prediction_structure_group_ctor(PredictionStructureGroup* pred_struct_group_ptr) {
+SvtErrorType svt_aom_prediction_structure_group_ctor(PredictionStructureGroup* pred_struct_group_ptr) {
     pred_struct_group_ptr->dctor = prediction_structure_group_dctor;
 
     pred_struct_group_ptr->prediction_structure_count = MAX_TEMPORAL_LAYERS * PRED_TOTAL_COUNT;
@@ -740,5 +740,5 @@ EbErrorType svt_aom_prediction_structure_group_ctor(PredictionStructureGroup* pr
                    pred_type);
         }
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

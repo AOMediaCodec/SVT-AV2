@@ -32,14 +32,14 @@ typedef struct ModeDecisionConfigurationContext {
 /**************************************
  * Extern Function Declarations
  **************************************/
-EbErrorType svt_aom_mode_decision_configuration_context_ctor(EbThreadContext*   thread_ctx,
-                                                             const EbEncHandle* enc_handle_ptr, int input_index,
-                                                             int output_index);
+SvtErrorType svt_aom_mode_decision_configuration_context_ctor(EbThreadContext*   thread_ctx,
+                                                              const EbEncHandle* enc_handle_ptr, int input_index,
+                                                              int output_index);
 
 #if CONFIG_EXTQUANT
-void svt_av2_build_quantizer(EbBitDepth bit_depth, int32_t y_dc_delta_q,
+void svt_av2_build_quantizer(SvtBitDepth bit_depth, int32_t y_dc_delta_q,
 #else
-void svt_av2_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth, int32_t y_dc_delta_q,
+void svt_av2_build_quantizer(PictureParentControlSet* pcs, SvtBitDepth bit_depth, int32_t y_dc_delta_q,
 #endif
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
 #if CONFIG_EXTQUANT

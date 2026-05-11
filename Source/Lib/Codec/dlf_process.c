@@ -31,7 +31,7 @@ static void dlf_context_dctor(EbPtr p) {
 /******************************************************
  * Dlf Context Constructor
  ******************************************************/
-EbErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index) {
+SvtErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index) {
     DlfContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
@@ -42,7 +42,7 @@ EbErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHan
         enc_handle_ptr->enc_dec_results_resource_ptr, index);
     context_ptr->dlf_output_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->dlf_results_resource_ptr,
                                                                              index);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /******************************************************
@@ -74,7 +74,7 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
         scs                           = pcs->scs;
 
         bool is_16bit = scs->is_16bit_pipeline;
-        if (is_16bit && scs->static_config.encoder_bit_depth == EB_EIGHT_BIT) {
+        if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
             svt_aom_convert_pic_8bit_to_16bit(pcs->ppcs->enhanced_pic,
                                               pcs->input_frame16bit,
                                               pcs->ppcs->scs->subsampling_x,

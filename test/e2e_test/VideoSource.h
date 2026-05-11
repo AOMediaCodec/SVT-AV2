@@ -40,14 +40,14 @@ class VideoSource {
                 const uint32_t height, const uint8_t bit_depth);
     virtual ~VideoSource();
     /*!\brief Prepare stream. */
-    virtual EbErrorType open_source(const uint32_t init_pos,
-                                    const uint32_t frame_count) = 0;
+    virtual SvtErrorType open_source(const uint32_t init_pos,
+                                     const uint32_t frame_count) = 0;
     /*!\brief Close stream. */
     virtual void close_source() = 0;
     /*!\brief Get next frame. */
-    virtual EbSvtIOFormat *get_next_frame() = 0;
+    virtual SvtIOFormat *get_next_frame() = 0;
     /*!\brief Get frame by index. */
-    virtual EbSvtIOFormat *get_frame_by_index(const uint32_t index) = 0;
+    virtual SvtIOFormat *get_frame_by_index(const uint32_t index) = 0;
     /*!\brief Get current frame index. */
     virtual uint32_t get_frame_index() const {
         return current_frame_index_;
@@ -93,7 +93,7 @@ class VideoSource {
     }
 
   protected:
-    virtual EbErrorType init_frame_buffer();
+    virtual SvtErrorType init_frame_buffer();
     void deinit_frame_buffer();
     bool is_10bit_mode();
     void cal_yuv_plane_param();
@@ -109,7 +109,7 @@ class VideoSource {
     uint32_t frame_count_;
     int32_t current_frame_index_;
     uint32_t frame_size_;
-    EbSvtIOFormat *frame_buffer_;
+    SvtIOFormat *frame_buffer_;
     VideoColorFormat image_format_;
     std::vector<uint32_t> frame_qp_list_;
     int width_downsize_;
@@ -137,21 +137,21 @@ class VideoFileSource : public VideoSource {
     static std::string get_vector_dir();
 
     /*!\brief Prepare stream. */
-    EbErrorType open_source(const uint32_t init_pos,
-                            const uint32_t frame_count) override;
+    SvtErrorType open_source(const uint32_t init_pos,
+                             const uint32_t frame_count) override;
     /*!\brief Close stream. */
     void close_source() override;
     /*!\brief Get next frame. */
-    EbSvtIOFormat *get_next_frame() override;
+    SvtIOFormat *get_next_frame() override;
     /*!\brief Get frame by index. */
-    EbSvtIOFormat *get_frame_by_index(const uint32_t index) override;
+    SvtIOFormat *get_frame_by_index(const uint32_t index) override;
 
   protected:
     virtual uint32_t read_input_frame();
     /*!\brief Sub class need to implement this function, file_frames_ and
      * frame_length_ must be init in this function. */
-    virtual EbErrorType parse_file_info() = 0;
-    virtual EbErrorType seek_to_frame(const uint32_t index) = 0;
+    virtual SvtErrorType parse_file_info() = 0;
+    virtual SvtErrorType seek_to_frame(const uint32_t index) = 0;
 
   protected:
     std::string file_name_;

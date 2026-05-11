@@ -304,9 +304,9 @@ static void entropy_tile_info_dctor(EbPtr p) {
     EB_DELETE(obj->ec);
 }
 
-EbErrorType svt_aom_entropy_tile_info_ctor(EntropyTileInfo* eti, uint32_t buf_size) {
-    EbErrorType return_error = EB_ErrorNone;
-    eti->dctor               = entropy_tile_info_dctor;
+SvtErrorType svt_aom_entropy_tile_info_ctor(EntropyTileInfo* eti, uint32_t buf_size) {
+    SvtErrorType return_error = SVT_ErrorNone;
+    eti->dctor                = entropy_tile_info_dctor;
     EB_NEW(eti->ec, svt_aom_entropy_coder_ctor, buf_size);
     eti->entropy_coding_tile_done = false;
     return return_error;
@@ -317,10 +317,10 @@ static void bitstream_dctor(EbPtr p) {
     EB_DELETE(obj->output_bitstream_ptr);
 }
 
-EbErrorType svt_aom_bitstream_ctor(Bitstream* bitstream_ptr, uint32_t buffer_size) {
+SvtErrorType svt_aom_bitstream_ctor(Bitstream* bitstream_ptr, uint32_t buffer_size) {
     bitstream_ptr->dctor = bitstream_dctor;
     EB_NEW(bitstream_ptr->output_bitstream_ptr, svt_aom_output_bitstream_unit_ctor, buffer_size);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_aom_bitstream_reset(Bitstream* bitstream_ptr) {
@@ -345,7 +345,7 @@ static void entropy_coder_dctor(EbPtr p) {
     EB_FREE(obj->fc);
 }
 
-EbErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) {
+SvtErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) {
     OutputBitstreamUnit* output_bitstream_ptr;
 
     ec->dctor = entropy_coder_dctor;
@@ -355,7 +355,7 @@ EbErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) {
     EB_NEW(output_bitstream_ptr, svt_aom_output_bitstream_unit_ctor, buffer_size);
     ec->ec_output_bitstream_ptr = output_bitstream_ptr;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 int svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
@@ -603,11 +603,11 @@ static uint32_t write_obu_metadata(SvtMetadataT* metadata, uint8_t* const dst) {
     return size;
 }
 
-EbErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
-                                       const EbAv1MetadataType type) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
+                                        const SvtAv2MetadataType type) {
+    SvtErrorType return_error = SVT_ErrorNone;
     if (!metadata || !metadata->metadata_array) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     OutputBitstreamUnit* output_bitstream_ptr = (OutputBitstreamUnit*)bitstream_ptr->output_bitstream_ptr;

@@ -50,8 +50,8 @@ static void picture_analysis_context_dctor(EbPtr p) {
 /************************************************
  * Picture Analysis Context Constructor
  ************************************************/
-EbErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                  int index) {
+SvtErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                   int index) {
     PictureAnalysisContext* pa_ctx;
     EB_CALLOC_ARRAY(pa_ctx, 1);
     thread_ctx->priv  = pa_ctx;
@@ -61,17 +61,17 @@ EbErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, c
         enc_handle_ptr->resource_coordination_results_resource_ptr, index);
     pa_ctx->picture_analysis_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->picture_analysis_results_resource_ptr, index);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_aom_down_sample_chroma(EbPictureBufferDesc* input_pic, EbPictureBufferDesc* outputPicturePtr) {
     uint32_t       input_color_format  = input_pic->color_format;
-    const uint16_t input_subsampling_x = (input_color_format == EB_YUV444 ? 0 : 1);
-    const uint16_t input_subsampling_y = (input_color_format >= EB_YUV422 ? 0 : 1);
+    const uint16_t input_subsampling_x = (input_color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t input_subsampling_y = (input_color_format >= SVT_YUV422 ? 0 : 1);
 
     uint32_t       output_color_format  = outputPicturePtr->color_format;
-    const uint16_t output_subsampling_x = (output_color_format == EB_YUV444 ? 0 : 1);
-    const uint16_t output_subsampling_y = (output_color_format >= EB_YUV422 ? 0 : 1);
+    const uint16_t output_subsampling_x = (output_color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t output_subsampling_y = (output_color_format >= SVT_YUV422 ? 0 : 1);
 
     uint32_t stride_in, stride_out;
 
@@ -451,15 +451,15 @@ static int32_t apply_denoise_2d(SequenceControlSet* scs, PictureParentControlSet
     if (svt_aom_denoise_and_model_run(denoise_and_model,
                                       inputPicturePointer,
                                       &pcs->frm_hdr.film_grain_params,
-                                      scs->static_config.encoder_bit_depth > EB_EIGHT_BIT)) {}
+                                      scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT)) {}
 
     EB_DELETE(denoise_and_model);
 
     return 0;
 }
 
-static EbErrorType denoise_estimate_film_grain(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType denoise_estimate_film_grain(SequenceControlSet* scs, PictureParentControlSet* pcs) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     FrameHeader* frm_hdr = &pcs->frm_hdr;
 
@@ -475,7 +475,7 @@ static EbErrorType denoise_estimate_film_grain(SequenceControlSet* scs, PictureP
     return return_error; //todo: add proper error handling
 }
 
-static EbErrorType apply_film_grain_table(SequenceControlSet* scs_ptr, PictureParentControlSet* pcs_ptr) {
+static SvtErrorType apply_film_grain_table(SequenceControlSet* scs_ptr, PictureParentControlSet* pcs_ptr) {
     FrameHeader*  frm_hdr     = &pcs_ptr->frm_hdr;
     AomFilmGrain* dst_grain   = &frm_hdr->film_grain_params;
     uint16_t      random_seed = dst_grain->random_seed;
@@ -492,7 +492,7 @@ static EbErrorType apply_film_grain_table(SequenceControlSet* scs_ptr, PicturePa
     frm_hdr->film_grain_params.random_seed        = random_seed;
     scs_ptr->seq_header.film_grain_params_present = 1;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 #endif
 
@@ -738,11 +738,11 @@ static void pad_2b_compressed_input_picture(uint8_t* src_pic, uint32_t src_strid
  ************************************************/
 void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet*  scs,
                                                                 EbPictureBufferDesc* input_pic) {
-    bool is16_bit_input = scs->static_config.encoder_bit_depth > EB_EIGHT_BIT;
+    bool is16_bit_input = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     uint32_t       color_format  = input_pic->color_format;
-    const uint16_t subsampling_x = (color_format == EB_YUV444 ? 0 : 1);
-    const uint16_t subsampling_y = (color_format >= EB_YUV422 ? 0 : 1);
+    const uint16_t subsampling_x = (color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t subsampling_y = (color_format >= SVT_YUV422 ? 0 : 1);
 
     // Input Picture Padding
     pad_input_picture(input_pic->y_buffer,
@@ -813,11 +813,11 @@ void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlS
  ************************************************/
 void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(SequenceControlSet*  scs,
                                                                       EbPictureBufferDesc* input_pic) {
-    assert(scs->static_config.encoder_bit_depth > EB_EIGHT_BIT);
+    assert(scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
 
     uint32_t      color_format  = input_pic->color_format;
-    const uint8_t subsampling_x = (color_format == EB_YUV444 ? 0 : 1);
-    const uint8_t subsampling_y = ((color_format == EB_YUV444 || color_format == EB_YUV422) ? 0 : 1);
+    const uint8_t subsampling_x = (color_format == SVT_YUV444 ? 0 : 1);
+    const uint8_t subsampling_y = ((color_format == SVT_YUV444 || color_format == SVT_YUV422) ? 0 : 1);
 
     // Input Picture Padding
     uint16_t* y_buffer = (uint16_t*)(input_pic->y_buffer);
@@ -1492,7 +1492,7 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, EbPictureBufferDesc* in
     uint32_t comp_stride_y  = input_pic->y_stride / 4;
     uint32_t comp_stride_uv = input_pic->u_stride / 4;
 
-    if (scs->static_config.encoder_bit_depth > EB_EIGHT_BIT) {
+    if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
         if (input_pic->y_buffer_bit_inc) {
             svt_aom_generate_padding_compressed_10bit(input_pic->y_buffer_bit_inc,
                                                       comp_stride_y,
@@ -1524,7 +1524,7 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, EbPictureBufferDesc* in
     }
 
     // PAD the bit inc buffer in 10bit
-    if (scs->static_config.encoder_bit_depth > EB_EIGHT_BIT) {
+    if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
         if (input_pic->u_buffer_bit_inc) {
             svt_aom_generate_padding_compressed_10bit(input_pic->u_buffer_bit_inc,
                                                       comp_stride_uv,
@@ -1606,7 +1606,7 @@ void* svt_aom_picture_analysis_kernel(void* input_ptr) {
                 // Pre processing operations performed on the input picture
                 svt_aom_picture_pre_processing_operations(pcs, scs);
 
-                if (input_pic->color_format >= EB_YUV422) {
+                if (input_pic->color_format >= SVT_YUV422) {
                     // Jing: Do the conversion of 422/444=>420 here since it's multi-threaded kernel
                     //       Reuse the Y, only add cb/cr in the newly created buffer desc
                     //       NOTE: since denoise may change the src, so this part is after svt_aom_picture_pre_processing_operations()

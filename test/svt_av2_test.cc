@@ -39,50 +39,50 @@ int main(int argc, char **argv) {
     ::testing::InitGoogleTest(&argc, argv);
 
 #if ARCH_AARCH64
-    const EbCpuFlags caps = svt_aom_get_cpu_flags_to_use();
+    const SvtCpuFlags caps = svt_aom_get_cpu_flags_to_use();
     // Note: Disable testing for Neoverse V2-only implementations if the
     // required ISA extensions don't exist on the test platform. Currently the
     // required ISA extensions in the Neoverse V2-only paths are NEON_DOTPROD
     // and SVE.
-    if (!(caps & EB_CPU_FLAGS_ARM_CRC32))
+    if (!(caps & SVT_CPU_FLAGS_ARM_CRC32))
         append_negative_gtest_filter("ARM_CRC32");
-    if (!(caps & EB_CPU_FLAGS_NEON_DOTPROD)) {
+    if (!(caps & SVT_CPU_FLAGS_NEON_DOTPROD)) {
         append_negative_gtest_filter("NEON_DOTPROD");
         append_negative_gtest_filter("NEOVERSE_V2");
     }
-    if (!(caps & EB_CPU_FLAGS_NEON_I8MM))
+    if (!(caps & SVT_CPU_FLAGS_NEON_I8MM))
         append_negative_gtest_filter("NEON_I8MM");
-    if (!(caps & EB_CPU_FLAGS_SVE)) {
+    if (!(caps & SVT_CPU_FLAGS_SVE)) {
         append_negative_gtest_filter("SVE");
         append_negative_gtest_filter("NEOVERSE_V2");
     }
-    if (!(caps & EB_CPU_FLAGS_SVE2))
+    if (!(caps & SVT_CPU_FLAGS_SVE2))
         append_negative_gtest_filter("SVE2");
 #endif  // ARCH_AARCH64
 
 #if ARCH_X86_64
-    const EbCpuFlags simd_caps = svt_aom_get_cpu_flags_to_use();
-    if (!(simd_caps & EB_CPU_FLAGS_MMX))
+    const SvtCpuFlags simd_caps = svt_aom_get_cpu_flags_to_use();
+    if (!(simd_caps & SVT_CPU_FLAGS_MMX))
         append_negative_gtest_filter("MMX");
-    if (!(simd_caps & EB_CPU_FLAGS_SSE))
+    if (!(simd_caps & SVT_CPU_FLAGS_SSE))
         append_negative_gtest_filter("SSE");
-    if (!(simd_caps & EB_CPU_FLAGS_SSE2))
+    if (!(simd_caps & SVT_CPU_FLAGS_SSE2))
         append_negative_gtest_filter("SSE2");
-    if (!(simd_caps & EB_CPU_FLAGS_SSE3))
+    if (!(simd_caps & SVT_CPU_FLAGS_SSE3))
         append_negative_gtest_filter("SSE3");
-    if (!(simd_caps & EB_CPU_FLAGS_SSSE3))
+    if (!(simd_caps & SVT_CPU_FLAGS_SSSE3))
         append_negative_gtest_filter("SSSE3");
-    if (!(simd_caps & EB_CPU_FLAGS_SSE4_1))
+    if (!(simd_caps & SVT_CPU_FLAGS_SSE4_1))
         append_negative_gtest_filter("SSE4_1");
-    if (!(simd_caps & EB_CPU_FLAGS_SSE4_2))
+    if (!(simd_caps & SVT_CPU_FLAGS_SSE4_2))
         append_negative_gtest_filter("SSE4_2");
-    if (!(simd_caps & EB_CPU_FLAGS_AVX))
+    if (!(simd_caps & SVT_CPU_FLAGS_AVX))
         append_negative_gtest_filter("AVX");
-    if (!(simd_caps & EB_CPU_FLAGS_AVX2))
+    if (!(simd_caps & SVT_CPU_FLAGS_AVX2))
         append_negative_gtest_filter("AVX2");
-    if (!(simd_caps & EB_CPU_FLAGS_AVX512F))
+    if (!(simd_caps & SVT_CPU_FLAGS_AVX512F))
         append_negative_gtest_filter("AVX512");
-    if (!(simd_caps & EB_CPU_FLAGS_AVX512ICL))
+    if (!(simd_caps & SVT_CPU_FLAGS_AVX512ICL))
         append_negative_gtest_filter("AVX512ICL");
 #endif  // ARCH_X86_64
 

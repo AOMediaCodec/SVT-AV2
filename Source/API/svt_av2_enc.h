@@ -63,11 +63,11 @@ typedef enum ATTRIBUTE_PACKED {
 
 #define DEFAULT -1
 
-#define EB_BUFFERFLAG_EOS 0x00000001 // signals the last packet of the stream
-#define EB_BUFFERFLAG_SHOW_EXT 0x00000002 // signals that the packet contains a show existing frame at the end
-#define EB_BUFFERFLAG_HAS_TD 0x00000004 // signals that the packet contains a TD
-#define EB_BUFFERFLAG_IS_ALT_REF 0x00000008 // signals that the packet contains an ALT_REF frame
-#define EB_BUFFERFLAG_ERROR_MASK \
+#define SVT_BUFFERFLAG_EOS 0x00000001 // signals the last packet of the stream
+#define SVT_BUFFERFLAG_SHOW_EXT 0x00000002 // signals that the packet contains a show existing frame at the end
+#define SVT_BUFFERFLAG_HAS_TD 0x00000004 // signals that the packet contains a TD
+#define SVT_BUFFERFLAG_IS_ALT_REF 0x00000008 // signals that the packet contains an ALT_REF frame
+#define SVT_BUFFERFLAG_ERROR_MASK \
     0xFFFFFFF0 // mask for signalling error assuming top flags fit in 4 bits. To be changed, if more flags are added.
 
 /*
@@ -75,7 +75,7 @@ typedef enum ATTRIBUTE_PACKED {
  * Values are stored in BE format
  * Refer to the AV1 specification 6.7.3 for more details
  */
-struct EbContentLightLevel {
+struct SvtContentLightLevel {
     uint16_t max_cll;
     uint16_t max_fall;
 };
@@ -83,7 +83,7 @@ struct EbContentLightLevel {
 /*
  * Struct for storing x and y chroma points, values are stored in BE format
  */
-struct EbSvtAv2ChromaPoints {
+struct SvtAv2ChromaPoints {
     uint16_t x;
     uint16_t y;
 };
@@ -93,13 +93,13 @@ struct EbSvtAv2ChromaPoints {
  * values are stored in BE format
  * Refer to the AV1 specification 6.7.4 for more details
  */
-struct EbSvtAv2MasteringDisplayInfo {
-    struct EbSvtAv2ChromaPoints r;
-    struct EbSvtAv2ChromaPoints g;
-    struct EbSvtAv2ChromaPoints b;
-    struct EbSvtAv2ChromaPoints white_point;
-    uint32_t                    max_luma;
-    uint32_t                    min_luma;
+struct SvtAv2MasteringDisplayInfo {
+    struct SvtAv2ChromaPoints r;
+    struct SvtAv2ChromaPoints g;
+    struct SvtAv2ChromaPoints b;
+    struct SvtAv2ChromaPoints white_point;
+    uint32_t                  max_luma;
+    uint32_t                  min_luma;
 };
 
 // super-res modes
@@ -159,7 +159,7 @@ typedef struct SvtAv2FixedBuf {
 
 /** Indicates how an S-Frame should be inserted.
 */
-typedef enum EbSFrameMode {
+typedef enum SvtSFrameMode {
     SFRAME_STRICT_BASE =
         1, /**< The considered frame will be made into an S-Frame only if it is a base layer inter frame */
     SFRAME_NEAREST_BASE =
@@ -168,7 +168,7 @@ typedef enum EbSFrameMode {
         3, /**< If the considered frame is not an altref frame, modify the miniGOP layers to make the considered frame as an altref frame, then it will be made into an S-Frame */
     SFRAME_DEC_POSI_BASE =
         4, /**< If the considered frame in decode order is not an altref frame, modify the mini-GOP structure to promote its previous frame to an altref frame, and set the next altref to an S-Frame */
-} EbSFrameMode;
+} SvtSFrameMode;
 
 /* Indicates what rate control mode is used.
  * Currently, cqp is distinguised by setting aq_mode to 0
@@ -207,7 +207,7 @@ typedef struct SvtAv2SFramePositions {
 
 // Will contain the EbEncApi which will live in the EncHandle class
 // Only modifiable during config-time.
-typedef struct EbSvtAv2EncConfiguration {
+typedef struct SvtAv2EncConfiguration {
     /**
      * @brief Encoder preset used.
      * -2 and -1 are for debug purposes and should not be used.
@@ -316,7 +316,7 @@ typedef struct EbSvtAv2EncConfiguration {
      * Max is YUV444.
      * Default is YUV420.
      */
-    EbColorFormat encoder_color_format;
+    SvtColorFormat encoder_color_format;
     /**
      * @brief Bitstream profile to use.
      * 0: main, 1: high, 2: professional.
@@ -325,7 +325,7 @@ typedef struct EbSvtAv2EncConfiguration {
      * Max is PROFESSIONAL_PROFILE.
      * Default is MAIN_PROFILE.
      */
-    EbAv1SeqProfile profile;
+    SvtAv2SeqProfile profile;
     /* Constraints for bitstream in terms of max bitrate and max buffer size.
      *
      * 0 = Main, for most applications.
@@ -345,39 +345,39 @@ typedef struct EbSvtAv2EncConfiguration {
      */
     uint32_t level;
     /* Color primaries
-    * values are from EbColorPrimaries
+    * values are from SvtColorPrimaries
     Default is 2 (CP_UNSPECIFIED). */
-    EbColorPrimaries color_primaries;
+    SvtColorPrimaries color_primaries;
     /* Transfer characteristics
-    * values are from EbTransferCharacteristics
+    * values are from SvtTransferCharacteristics
     Default is 2 (TC_UNSPECIFIED). */
-    EbTransferCharacteristics transfer_characteristics;
+    SvtTransferCharacteristics transfer_characteristics;
     /* Matrix coefficients
-    * values are from EbMatrixCoefficients
+    * values are from SvtMatrixCoefficients
     Default is 2 (MC_UNSPECIFIED). */
-    EbMatrixCoefficients matrix_coefficients;
+    SvtMatrixCoefficients matrix_coefficients;
     /* Color range
-    * values are from EbColorRange
+    * values are from SvtColorRange
     * 0: studio swing.
     * 1: full swing.
     Default is 0. */
-    EbColorRange color_range;
+    SvtColorRange color_range;
     /* Mastering display metadata
     * values are from set using svt_aom_parse_mastering_display()
     */
-    struct EbSvtAv2MasteringDisplayInfo mastering_display;
+    struct SvtAv2MasteringDisplayInfo mastering_display;
     /* Content light level
     * values are from set using svt_aom_parse_content_light_level()
     */
-    struct EbContentLightLevel content_light_level;
+    struct SvtContentLightLevel content_light_level;
 
     /* Chroma sample position
      * Values as per 6.4.2 of the specification:
-     * EB_CSP_UNKNOWN:   default
-     * EB_CSP_VERTICAL:  value 0 from H.273 AKA "left"
-     * EB_CSP_COLOCATED: value 2 from H.273 AKA "top left"
+     * SVT_CSP_UNKNOWN:   default
+     * SVT_CSP_VERTICAL:  value 0 from H.273 AKA "left"
+     * SVT_CSP_COLOCATED: value 2 from H.273 AKA "top left"
      */
-    EbChromaSamplePosition chroma_sample_position;
+    SvtChromaSamplePosition chroma_sample_position;
 
     // End input info
 
@@ -540,10 +540,10 @@ typedef struct EbSvtAv2EncConfiguration {
     *
     * Default is 0.*/
     uint8_t use_fixed_qindex_offsets;
-    int32_t qindex_offsets[EB_MAX_TEMPORAL_LAYERS];
+    int32_t qindex_offsets[SVT_MAX_TEMPORAL_LAYERS];
     int32_t key_frame_chroma_qindex_offset;
     int32_t key_frame_qindex_offset;
-    int32_t chroma_qindex_offsets[EB_MAX_TEMPORAL_LAYERS];
+    int32_t chroma_qindex_offsets[SVT_MAX_TEMPORAL_LAYERS];
 
     int32_t luma_y_dc_qindex_offset;
     int32_t chroma_u_dc_qindex_offset;
@@ -671,13 +671,13 @@ typedef struct EbSvtAv2EncConfiguration {
     */
     int32_t sframe_dist;
     /* Indicates how an S-Frame should be inserted
-    * values are from EbSFrameMode
+    * values are from SvtSFrameMode
     * SFRAME_STRICT_ARF: the considered frame will be made into an S-Frame only if it is an altref frame
     * SFRAME_NEAREST_ARF: if the considered frame is not an altref frame, the next altref frame will be made into an S-Frame
     * SFRAME_FLEXIBLE_ARF: if the considered frame is not an altref frame, modify the mini-GOP structure to promote it to an altref frame
     * SFRAME_DEC_POSI: if the considered frame in decode order is not an altref frame, modify the mini-GOP structure to promote its previous frame to an altref frame, and set the next altref to an S-Frame
     */
-    EbSFrameMode sframe_mode;
+    SvtSFrameMode sframe_mode;
 
     // End of individual tuning flags
 
@@ -692,8 +692,8 @@ typedef struct EbSvtAv2EncConfiguration {
     uint32_t level_of_parallelism;
 
     /* CPU FLAGS to limit assembly instruction set used by encoder.
-    * Default is EB_CPU_FLAGS_ALL. */
-    EbCpuFlags use_cpu_flags;
+    * Default is SVT_CPU_FLAGS_ALL. */
+    SvtCpuFlags use_cpu_flags;
 
     // Debug tools
     /* Instruct the library to calculate the recon to source for PSNR calculation
@@ -978,19 +978,19 @@ typedef struct EbSvtAv2EncConfiguration {
 #endif
 
     // clang-format on
-} EbSvtAv2EncConfiguration;
+} SvtAv2EncConfiguration;
 
 /**
  * Returns a string containing "v$tag-$commit_count-g$hash${dirty:+-dirty}"
  * @param[out] SVT_AV2_CVS_VERSION
  */
-EB_API const char* svt_av2_get_version(void);
+SVT_API const char* svt_av2_get_version(void);
 
 /**
  * Prints the version header and build information to the file
  * specified by the SVT_LOG_FILE environment variable or stderr
  */
-EB_API void svt_av2_print_version(void);
+SVT_API void svt_av2_print_version(void);
 
 /**
  * @brief Log levels
@@ -1031,7 +1031,7 @@ typedef void (*SvtAv2LogCallback)(void* context, SvtAv2LogLevel level, const cha
  * @param[in] context   Opaque context pointer passed back to the callback. Typically application state or logging context.
  *                      Ignored if callback is NULL.
  */
-EB_API void svt_av2_set_log_callback(SvtAv2LogCallback callback, void* context);
+SVT_API void svt_av2_set_log_callback(SvtAv2LogCallback callback, void* context);
 
 /* STEP 1: Call the library to construct a Component Handle.
      *
@@ -1041,18 +1041,18 @@ EB_API void svt_av2_set_log_callback(SvtAv2LogCallback callback, void* context);
      * @ *p_app_data      Callback data.
      * @ *config_ptr     Pointer passed back to the client during callbacks, it will be
      *                  loaded with default params from the library. */
-EB_API EbErrorType svt_av2_enc_init_handle(
-    EbComponentType**         p_handle,
-    EbSvtAv2EncConfiguration* config_ptr); // config_ptr will be loaded with default params from the library
+SVT_API SvtErrorType svt_av2_enc_init_handle(
+    SvtComponentType**      p_handle,
+    SvtAv2EncConfiguration* config_ptr); // config_ptr will be loaded with default params from the library
 
 /* STEP 2: Set all configuration parameters.
      *
      * Parameter:
      * @ *svt_enc_component              Encoder handler.
      * @ *pComponentParameterStructure  Encoder and buffer configurations will be copied to the library. */
-EB_API EbErrorType svt_av2_enc_set_parameter(
-    EbComponentType* svt_enc_component,
-    EbSvtAv2EncConfiguration*
+SVT_API SvtErrorType svt_av2_enc_set_parameter(
+    SvtComponentType* svt_enc_component,
+    SvtAv2EncConfiguration*
         pComponentParameterStructure); // pComponentParameterStructure contents will be copied to the library
 
 /* OPTIONAL: Set a single configuration parameter.
@@ -1061,61 +1061,61 @@ EB_API EbErrorType svt_av2_enc_set_parameter(
      * @ *pComponentParameterStructure  Encoder parameters structure.
      * @ *name                          Null terminated string containing the parameter name
      * @ *value                         Null terminated string containing the parameter value */
-EB_API EbErrorType svt_av2_enc_parse_parameter(EbSvtAv2EncConfiguration* pComponentParameterStructure, const char* name,
-                                               const char* value);
+SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* pComponentParameterStructure, const char* name,
+                                                 const char* value);
 
 /* STEP 3: Initialize encoder and allocates memory to necessary buffers.
      *
      * Parameter:
      * @ *svt_enc_component  Encoder handler. */
-EB_API EbErrorType svt_av2_enc_init(EbComponentType* svt_enc_component);
+SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component);
 
 /* OPTIONAL: Get stream headers at init time.
      *
      * Parameter:
      * @ *svt_enc_component   Encoder handler.
      * @ **output_stream_ptr  Output buffer. */
-EB_API EbErrorType svt_av2_enc_stream_header(EbComponentType*     svt_enc_component,
-                                             EbBufferHeaderType** output_stream_ptr);
+SVT_API SvtErrorType svt_av2_enc_stream_header(SvtComponentType*     svt_enc_component,
+                                               SvtBufferHeaderType** output_stream_ptr);
 
 /* OPTIONAL: Release stream headers at init time.
      *
      * Parameter:
      * @ *stream_header_ptr  stream header buffer. */
-EB_API EbErrorType svt_av2_enc_stream_header_release(EbBufferHeaderType* stream_header_ptr);
+SVT_API SvtErrorType svt_av2_enc_stream_header_release(SvtBufferHeaderType* stream_header_ptr);
 
 /* STEP 4: Send the picture.
      *
      * Parameter:
      * @ *svt_enc_component  Encoder handler.
      * @ *p_buffer           Header pointer, picture buffer. */
-EB_API EbErrorType svt_av2_enc_send_picture(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer);
+SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer);
 
 /**
  * @brief Step 5: Receive packet.
  * This function will become blocking if either pic_send_done is set to 1 or if we are in low-delay (pred-struct=1).
- * Otherwise, this function is non-blocking and will return EB_NoErrorEmptyQueue if there are no packets available.
+ * Otherwise, this function is non-blocking and will return SVT_NoErrorEmptyQueue if there are no packets available.
  *
  * @param svt_enc_component The encoder handler
  * @param p_buffer Header pointer to return packet with
  * @param pic_send_done Flag to signal that all input pictures have been sent. Should be either 0 or 1.
- * @return EB_API Either EB_ErrorMax for an encode error or EB_NoErrorEmptyQueue if there are no available packets.
+ * @return SVT_API Either SVT_ErrorMax for an encode error or SVT_NoErrorEmptyQueue if there are no available packets.
  */
-EB_API EbErrorType svt_av2_enc_get_packet(EbComponentType* svt_enc_component, EbBufferHeaderType** p_buffer,
-                                          uint8_t pic_send_done);
+SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component, SvtBufferHeaderType** p_buffer,
+                                            uint8_t pic_send_done);
 
 /* STEP 5-1: Release output buffer back into the pool.
      *
      * Parameter:
      * @ **p_buffer          Header pointer that contains the output packet to be released. */
-EB_API void svt_av2_enc_release_out_buffer(EbBufferHeaderType** p_buffer);
+SVT_API void svt_av2_enc_release_out_buffer(SvtBufferHeaderType** p_buffer);
 
 /* OPTIONAL: Fill buffer with reconstructed picture.
      *
      * Parameter:
      * @ *svt_enc_component  Encoder handler.
      * @ *p_buffer           Output buffer. */
-EB_API EbErrorType svt_av2_get_recon(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer);
+SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer);
 
 /* OPTIONAL: get stream information
      *
@@ -1123,19 +1123,20 @@ EB_API EbErrorType svt_av2_get_recon(EbComponentType* svt_enc_component, EbBuffe
      * @ *svt_enc_component  Encoder handler.
      * @ *stream_info_id SVT_AV2_STREAM_INFO_ID.
      * @ *info         output, the type depends on id */
-EB_API EbErrorType svt_av2_enc_get_stream_info(EbComponentType* svt_enc_component, uint32_t stream_info_id, void* info);
+SVT_API SvtErrorType svt_av2_enc_get_stream_info(SvtComponentType* svt_enc_component, uint32_t stream_info_id,
+                                                 void* info);
 
 /* STEP 6: Deinitialize encoder library.
      *
      * Parameter:
      * @ *svt_enc_component  Encoder handler. */
-EB_API EbErrorType svt_av2_enc_deinit(EbComponentType* svt_enc_component);
+SVT_API SvtErrorType svt_av2_enc_deinit(SvtComponentType* svt_enc_component);
 
 /* STEP 7: Deconstruct encoder handler.
      *
      * Parameter:
      * @ *svt_enc_component  Encoder handler. */
-EB_API EbErrorType svt_av2_enc_deinit_handle(EbComponentType* svt_enc_component);
+SVT_API SvtErrorType svt_av2_enc_deinit_handle(SvtComponentType* svt_enc_component);
 
 #ifdef __cplusplus
 }

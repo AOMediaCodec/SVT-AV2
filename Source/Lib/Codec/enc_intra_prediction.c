@@ -441,14 +441,14 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
                                  FilterIntraMode filter_intra_mode, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                  EbPictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
                                  Part shape, uint32_t dst_offset_x, uint32_t dst_offset_y, SeqHeader* seq_header_ptr,
-                                 EbBitDepth bit_depth) {
+                                 SvtBitDepth bit_depth) {
     const int       ss_x        = plane ? 1 : 0;
     const int       ss_y        = plane ? 1 : 0;
     const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, ss_x, ss_y);
     const int       wpx         = SV1_block_size_wide[plane_bsize];
     const int       hpx         = SV1_block_size_high[plane_bsize];
 
-    const int is_16bit = (bit_depth == EB_EIGHT_BIT) ? 0 : 1;
+    const int is_16bit = (bit_depth == SVT_EIGHT_BIT) ? 0 : 1;
 
     assert(plane >= PLANE_Y && plane < MAX_PLANES);
     uint8_t* dst = recon_buffer->buffer[plane] +
@@ -626,9 +626,9 @@ static INLINE BLOCK_SIZE svt2_to_av2_block_size(BlockSize bsize) {
 /** IntraPrediction()
 is the main function to compute intra prediction for a PU
 */
-EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
-                                     ModeDecisionCandidateBuffer* cand_bf) {
-    EbErrorType  return_error = EB_ErrorNone;
+SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
+                                      ModeDecisionCandidateBuffer* cand_bf) {
+    SvtErrorType return_error = SVT_ErrorNone;
     MACROBLOCKD* xd           = &ctx->blk_ptr->av2x->e_mbd;
     xd->mi[0]->mode           = cand_bf->cand->block_mi.mode; //TODO HOW SHOULD WE FEED the XD MBMODEINFO?
     xd->mi[0]->uv_mode        = cand_bf->cand->block_mi.uv_mode;
@@ -722,7 +722,7 @@ EbErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, P
             0,
             0,
             &pcs->scs->seq_header,
-            hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT);
+            hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
     }
 
     return return_error;
@@ -786,7 +786,7 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
                                 0,
                                 0,
                                 &pcs->scs->seq_header,
-                                ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT);
+                                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 }
 
 // For every block, perform DC/V/H/S intra prediction to be used later in inter-intra search
@@ -803,12 +803,13 @@ void svt_aom_precompute_intra_pred_for_inter_intra(PictureControlSet* pcs, ModeD
     }
 }
 
-EbErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
-                                                               uint8_t update_top_neighbor, uint8_t* above_ref,
-                                                               uint8_t* left_ref, EbPictureBufferDesc* input_ptr,
-                                                               uint32_t stride, uint32_t src_origin_x,
-                                                               uint32_t src_origin_y, uint8_t bwidth, uint8_t bheight) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
+                                                                uint8_t update_top_neighbor, uint8_t* above_ref,
+                                                                uint8_t* left_ref, EbPictureBufferDesc* input_ptr,
+                                                                uint32_t stride, uint32_t src_origin_x,
+                                                                uint32_t src_origin_y, uint8_t bwidth,
+                                                                uint8_t bheight) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     uint32_t idx;
     uint8_t* src_ptr;
@@ -890,13 +891,11 @@ EbErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_r
     return return_error;
 }
 
-EbErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(uint8_t use_top_righ_bottom_left,
-                                                                     uint8_t update_top_neighbor, uint8_t* above_ref,
-                                                                     uint8_t* left_ref, uint8_t* recon_ptr,
-                                                                     uint32_t stride, uint32_t src_origin_x,
-                                                                     uint32_t src_origin_y, uint8_t bwidth,
-                                                                     uint8_t bheight, uint32_t width, uint32_t height) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(
+    uint8_t use_top_righ_bottom_left, uint8_t update_top_neighbor, uint8_t* above_ref, uint8_t* left_ref,
+    uint8_t* recon_ptr, uint32_t stride, uint32_t src_origin_x, uint32_t src_origin_y, uint8_t bwidth, uint8_t bheight,
+    uint32_t width, uint32_t height) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     uint32_t idx;
     uint8_t* src_ptr;

@@ -16,7 +16,7 @@
 
 #include "app_config.h"
 
-EbErrorType read_y4m_header(EbConfig* cfg);
+SvtErrorType read_y4m_header(EbConfig* cfg);
 
 void read_and_skip_y4m_header(FILE* input_file);
 

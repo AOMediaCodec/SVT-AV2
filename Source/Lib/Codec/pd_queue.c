@@ -16,9 +16,9 @@ static void pa_reference_queue_entry_dctor(EbPtr p) {
     UNUSED(p);
 }
 
-EbErrorType svt_aom_pa_reference_queue_entry_ctor(PaReferenceEntry* entry_ptr) {
+SvtErrorType svt_aom_pa_reference_queue_entry_ctor(PaReferenceEntry* entry_ptr) {
     entry_ptr->dctor    = pa_reference_queue_entry_dctor;
     entry_ptr->is_valid = 0;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

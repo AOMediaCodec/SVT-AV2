@@ -21,17 +21,17 @@ extern "C" {
 #include "svt_av2.h"
 #include "svt_av2_enc.h"
 
-struct EbBufferHeaderType;
+struct SvtBufferHeaderType;
 
-typedef enum EbAv1MetadataType {
-    EB_AV1_METADATA_TYPE_AOM_RESERVED_0 = 0,
-    EB_AV1_METADATA_TYPE_HDR_CLL        = 1,
-    EB_AV1_METADATA_TYPE_HDR_MDCV       = 2,
-    EB_AV1_METADATA_TYPE_SCALABILITY    = 3,
-    EB_AV1_METADATA_TYPE_ITUT_T35       = 4,
-    EB_AV1_METADATA_TYPE_TIMECODE       = 5,
-    EB_AV1_METADATA_TYPE_FRAME_SIZE     = 6,
-} EbAv1MetadataType;
+typedef enum SvtAv2MetadataType {
+    SVT_AV2_METADATA_TYPE_AOM_RESERVED_0 = 0,
+    SVT_AV2_METADATA_TYPE_HDR_CLL        = 1,
+    SVT_AV2_METADATA_TYPE_HDR_MDCV       = 2,
+    SVT_AV2_METADATA_TYPE_SCALABILITY    = 3,
+    SVT_AV2_METADATA_TYPE_ITUT_T35       = 4,
+    SVT_AV2_METADATA_TYPE_TIMECODE       = 5,
+    SVT_AV2_METADATA_TYPE_FRAME_SIZE     = 6,
+} SvtAv2MetadataType;
 
 /*!\brief Metadata payload. */
 typedef struct SvtMetadata {
@@ -70,7 +70,7 @@ typedef struct SvtMetadataFrameSize {
  * \return Returns the newly allocated SvtMetadataT struct. If data is NULL,
  * sz is 0, or memory allocation fails, it returns NULL.
  */
-EB_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz);
+SVT_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz);
 
 /*!\brief Free metadata struct.
  *
@@ -78,7 +78,7 @@ EB_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data
  *
  * \param[in]    ptr       Metadata struct pointer
  */
-EB_API void svt_metadata_free(void* ptr);
+SVT_API void svt_metadata_free(void* ptr);
 
 /*!\brief Alloc memory for SvtMetadataArrayT struct.
  *
@@ -89,7 +89,7 @@ EB_API void svt_metadata_free(void* ptr);
  *
  * \param[in]    sz       Size of internal metadata list buffer
  */
-EB_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz);
+SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz);
 
 /*!\brief Free metadata array struct.
  *
@@ -97,11 +97,11 @@ EB_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz);
  *
  * \param[in]    arr       Metadata array struct pointer
  */
-EB_API void svt_metadata_array_free(void* arr);
+SVT_API void svt_metadata_array_free(void* arr);
 
 /*!\brief Add metadata to image.
  *
- * Adds metadata to EbBufferHeaderType.
+ * Adds metadata to SvtBufferHeaderType.
  * Function makes a copy of the provided data parameter.
  * Metadata insertion point is controlled by insert_flag.
  *
@@ -113,8 +113,8 @@ EB_API void svt_metadata_array_free(void* arr);
  * \return Returns 0 on success. If buffer or data is NULL, sz is 0, or memory
  * allocation fails, it returns -1.
  */
-EB_API int svt_add_metadata(struct EbBufferHeaderType* buffer, const uint32_t type, const uint8_t* data,
-                            const size_t sz);
+SVT_API int svt_add_metadata(struct SvtBufferHeaderType* buffer, const uint32_t type, const uint8_t* data,
+                             const size_t sz);
 
 /*!\brief Return metadata size.
  *
@@ -123,31 +123,31 @@ EB_API int svt_add_metadata(struct EbBufferHeaderType* buffer, const uint32_t ty
  * \param[in]    metadata       Metadata array struct pointer
  * \param[in]    type           Metadata type descriptor
  */
-EB_API size_t svt_metadata_size(SvtMetadataArrayT* metadata, const EbAv1MetadataType type);
+SVT_API size_t svt_metadata_size(SvtMetadataArrayT* metadata, const SvtAv2MetadataType type);
 
-/*!\brief Parse string into EbSvtAv2MasteringDisplayInfo struct.
+/*!\brief Parse string into SvtAv2MasteringDisplayInfo struct.
  *
  * Splits a string in the format of "G(x,y)B(x,y)R(x,Y)WP(x,y)L(max,min)" into
- * a EbSvtAv2MasteringDisplayInfo struct.
+ * a SvtAv2MasteringDisplayInfo struct.
  *
- * \param[in]    mdi           Pointer to EbSvtAv2MasteringDisplayInfo struct
+ * \param[in]    mdi           Pointer to SvtAv2MasteringDisplayInfo struct
  * \param[in]    md_str       String to parse
  *
  * \return Returns 1 on success. 0 on failure.
  */
-EB_API int svt_aom_parse_mastering_display(struct EbSvtAv2MasteringDisplayInfo* mdi, const char* md_str);
+SVT_API int svt_aom_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* mdi, const char* md_str);
 
-/*!\brief Parse string into EbContentLightLevel struct.
+/*!\brief Parse string into SvtContentLightLevel struct.
  *
  * Splits a string in the format of "max_cll,max_fall" into
- * a EbContentLightLevel struct.
+ * a SvtContentLightLevel struct.
  *
- * \param[in]    cll           Pointer to EbContentLightLevel struct
+ * \param[in]    cll           Pointer to SvtContentLightLevel struct
  * \param[in]    cll_str       String to parse
  *
  * \return Returns 1 on success. 0 on failure.
  */
-EB_API int svt_aom_parse_content_light_level(struct EbContentLightLevel* cll, const char* cll_str);
+SVT_API int svt_aom_parse_content_light_level(struct SvtContentLightLevel* cll, const char* cll_str);
 
 #ifdef __cplusplus
 }

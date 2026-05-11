@@ -29,7 +29,7 @@ static void output_bitstream_unit_dctor(EbPtr p) {
 /**********************************
  * Constructor
  **********************************/
-EbErrorType svt_aom_output_bitstream_unit_ctor(OutputBitstreamUnit* bitstream_ptr, uint32_t buffer_size) {
+SvtErrorType svt_aom_output_bitstream_unit_ctor(OutputBitstreamUnit* bitstream_ptr, uint32_t buffer_size) {
     bitstream_ptr->dctor = output_bitstream_unit_dctor;
     if (buffer_size) {
         bitstream_ptr->size = buffer_size;
@@ -41,14 +41,14 @@ EbErrorType svt_aom_output_bitstream_unit_ctor(OutputBitstreamUnit* bitstream_pt
         bitstream_ptr->buffer_av1       = 0;
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**********************************
  * Reset Bitstream
  **********************************/
-EbErrorType svt_aom_output_bitstream_reset(OutputBitstreamUnit* bitstream_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_aom_output_bitstream_reset(OutputBitstreamUnit* bitstream_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Reset the write ptr to the beginning of the buffer
     bitstream_ptr->buffer_av1 = bitstream_ptr->buffer_begin_av1;
@@ -61,7 +61,7 @@ EbErrorType svt_aom_output_bitstream_reset(OutputBitstreamUnit* bitstream_ptr) {
 /********************************************************************************************************************************/
 /********************************************************************************************************************************/
 /* Realloc when bitstream pointer size is not enough to write data of size sz */
-EbErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstream_ptr, uint32_t sz) {
+SvtErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstream_ptr, uint32_t sz) {
     if (output_bitstream_ptr && sz > 0) {
         // Must add offset to realloc'd buffer to save any previously written bits
         uint64_t offset = output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1;
@@ -70,7 +70,7 @@ EbErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitstr
         EB_REALLOC_ARRAY(output_bitstream_ptr->buffer_begin_av1, output_bitstream_ptr->size);
         output_bitstream_ptr->buffer_av1 = output_bitstream_ptr->buffer_begin_av1 + offset;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /********************************************************************************************************************************/

@@ -28,47 +28,47 @@
  * Instruction Set Support
  **************************************/
 
-/* Macros SET_* use local variable EbCpuFlags flags and bool check_pointer_was_set */
+/* Macros SET_* use local variable SvtCpuFlags flags and bool check_pointer_was_set */
 #define SET_FUNCTION(ptr, func, flag)                             \
     if ((uintptr_t)NULL != (uintptr_t)(func) && (flags & (flag))) \
         ptr = func;
 #ifdef ARCH_X86_64
 
 #if EN_AVX512_SUPPORT
-#define SET_FUNCTION_AVX512(ptr, avx512) SET_FUNCTION(ptr, avx512, EB_CPU_FLAGS_AVX512F)
+#define SET_FUNCTION_AVX512(ptr, avx512) SET_FUNCTION(ptr, avx512, SVT_CPU_FLAGS_AVX512F)
 #else /* EN_AVX512_SUPPORT */
 #define SET_FUNCTION_AVX512(ptr, avx512)
 #endif /* EN_AVX512_SUPPORT */
 
 #define SET_FUNCTIONS_X86(ptr, mmx, sse, sse2, sse3, ssse3, sse4_1, sse4_2, avx, avx2, avx512) \
-    SET_FUNCTION(ptr, mmx, EB_CPU_FLAGS_MMX)                                                   \
-    SET_FUNCTION(ptr, sse, EB_CPU_FLAGS_SSE)                                                   \
-    SET_FUNCTION(ptr, sse2, EB_CPU_FLAGS_SSE2)                                                 \
-    SET_FUNCTION(ptr, sse3, EB_CPU_FLAGS_SSE3)                                                 \
-    SET_FUNCTION(ptr, ssse3, EB_CPU_FLAGS_SSSE3)                                               \
-    SET_FUNCTION(ptr, sse4_1, EB_CPU_FLAGS_SSE4_1)                                             \
-    SET_FUNCTION(ptr, sse4_2, EB_CPU_FLAGS_SSE4_2)                                             \
-    SET_FUNCTION(ptr, avx, EB_CPU_FLAGS_AVX)                                                   \
-    SET_FUNCTION(ptr, avx2, EB_CPU_FLAGS_AVX2)                                                 \
+    SET_FUNCTION(ptr, mmx, SVT_CPU_FLAGS_MMX)                                                   \
+    SET_FUNCTION(ptr, sse, SVT_CPU_FLAGS_SSE)                                                   \
+    SET_FUNCTION(ptr, sse2, SVT_CPU_FLAGS_SSE2)                                                 \
+    SET_FUNCTION(ptr, sse3, SVT_CPU_FLAGS_SSE3)                                                 \
+    SET_FUNCTION(ptr, ssse3, SVT_CPU_FLAGS_SSSE3)                                               \
+    SET_FUNCTION(ptr, sse4_1, SVT_CPU_FLAGS_SSE4_1)                                             \
+    SET_FUNCTION(ptr, sse4_2, SVT_CPU_FLAGS_SSE4_2)                                             \
+    SET_FUNCTION(ptr, avx, SVT_CPU_FLAGS_AVX)                                                   \
+    SET_FUNCTION(ptr, avx2, SVT_CPU_FLAGS_AVX2)                                                 \
     SET_FUNCTION_AVX512(ptr, avx512)
 #elif defined ARCH_AARCH64
 
 #if HAVE_NEON_DOTPROD
-#define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod) SET_FUNCTION(ptr, neon_dotprod, EB_CPU_FLAGS_NEON_DOTPROD)
+#define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod) SET_FUNCTION(ptr, neon_dotprod, SVT_CPU_FLAGS_NEON_DOTPROD)
 #else
 #define SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)
 #endif // HAVE_NEON_DOTPROD
 
 #if HAVE_SVE
-#define SET_FUNCTION_SVE(ptr, sve) SET_FUNCTION(ptr, sve, EB_CPU_FLAGS_SVE)
-#define SET_FUNCTION_NEOVERSE_V2(ptr, neoverse_v2) SET_FUNCTION(ptr, neoverse_v2, EB_CPU_FLAGS_NEOVERSE_V2)
+#define SET_FUNCTION_SVE(ptr, sve) SET_FUNCTION(ptr, sve, SVT_CPU_FLAGS_SVE)
+#define SET_FUNCTION_NEOVERSE_V2(ptr, neoverse_v2) SET_FUNCTION(ptr, neoverse_v2, SVT_CPU_FLAGS_NEOVERSE_V2)
 #else
 #define SET_FUNCTION_SVE(ptr, sve)
 #define SET_FUNCTION_NEOVERSE_V2(ptr, neoverse_v2)
 #endif // HAVE_SVE
 
 #define SET_FUNCTIONS_AARCH64(ptr, neon, neon_dotprod, sve, neoverse_v2) \
-    SET_FUNCTION(ptr, neon, EB_CPU_FLAGS_NEON)                           \
+    SET_FUNCTION(ptr, neon, SVT_CPU_FLAGS_NEON)                           \
     SET_FUNCTION_NEON_DOTPROD(ptr, neon_dotprod)                         \
     SET_FUNCTION_SVE(ptr, sve)                                           \
     SET_FUNCTION_NEOVERSE_V2(ptr, neoverse_v2)
@@ -178,7 +178,7 @@
 // Thread-safe RTCD initialization using lazily-initialized mutex
 DEFINE_ONCE_MUTEX(rtcd_init_mutex);
 
-void svt_aom_setup_rtcd_internal(EbCpuFlags flags) {
+void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     RUN_ONCE_MUTEX(rtcd_init_mutex);
     svt_block_on_mutex(rtcd_init_mutex);
 

@@ -21,7 +21,7 @@ static void me_context_dctor(EbPtr p) {
     EB_FREE_ARRAY(obj->p_eight_pos_sad16x16);
 }
 
-EbErrorType svt_aom_me_context_ctor(MeContext* object_ptr) {
+SvtErrorType svt_aom_me_context_ctor(MeContext* object_ptr) {
     object_ptr->dctor = me_context_dctor;
 
     EB_MALLOC_ARRAY(object_ptr->p_eight_pos_sad16x16,
@@ -33,5 +33,5 @@ EbErrorType svt_aom_me_context_ctor(MeContext* object_ptr) {
     object_ptr->num_of_ref_pic_to_search[0] = 0;
     object_ptr->num_of_ref_pic_to_search[1] = 0;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
