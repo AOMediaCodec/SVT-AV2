@@ -208,10 +208,10 @@
 #define MAX_TX_SIZE_TOKEN "--max-tx-size"
 #define AC_BIAS_TOKEN "--ac-bias"
 
-static EbErrorType validate_error(EbErrorType err, const char* token, const char* value) {
+static SvtErrorType validate_error(SvtErrorType err, const char* token, const char* value) {
     switch (err) {
-    case EB_ErrorNone:
-        return EB_ErrorNone;
+    case SVT_ErrorNone:
+        return SVT_ErrorNone;
     default:
         fprintf(stderr, "Error: Invalid parameter '%s' with value '%s'\n", token, value);
         return err;
@@ -219,35 +219,35 @@ static EbErrorType validate_error(EbErrorType err, const char* token, const char
 }
 
 /* copied from EbEncSettings.c */
-static EbErrorType str_to_int64(const char* token, const char* nptr, int64_t* out) {
+static SvtErrorType str_to_int64(const char* token, const char* nptr, int64_t* out) {
     char*   endptr;
     int64_t val;
 
     val = strtoll(nptr, &endptr, 0);
 
     if (endptr == nptr || *endptr) {
-        return validate_error(EB_ErrorBadParameter, token, nptr);
+        return validate_error(SVT_ErrorBadParameter, token, nptr);
     }
 
     *out = val;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_int(const char* token, const char* nptr, int32_t* out) {
+static SvtErrorType str_to_int(const char* token, const char* nptr, int32_t* out) {
     char*   endptr;
     int32_t val;
 
     val = strtol(nptr, &endptr, 0);
 
     if (endptr == nptr || *endptr) {
-        return validate_error(EB_ErrorBadParameter, token, nptr);
+        return validate_error(SVT_ErrorBadParameter, token, nptr);
     }
 
     *out = val;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_uint(const char* token, const char* nptr, uint32_t* out) {
+static SvtErrorType str_to_uint(const char* token, const char* nptr, uint32_t* out) {
     char*    endptr;
     uint32_t val;
 
@@ -257,20 +257,20 @@ static EbErrorType str_to_uint(const char* token, const char* nptr, uint32_t* ou
                 "values\n",
                 token,
                 nptr);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     val = strtoul(nptr, &endptr, 0);
 
     if (endptr == nptr || *endptr) {
-        return validate_error(EB_ErrorBadParameter, token, nptr);
+        return validate_error(SVT_ErrorBadParameter, token, nptr);
     }
 
     *out = val;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_str(const char* nptr, char** out, const char* token) {
+static SvtErrorType str_to_str(const char* nptr, char** out, const char* token) {
     (void)token;
     if (*out) {
         free(*out);
@@ -279,14 +279,14 @@ static EbErrorType str_to_str(const char* nptr, char** out, const char* token) {
     const size_t len = strlen(nptr) + 1;
     char*        buf = (char*)malloc(len);
     if (!buf) {
-        return validate_error(EB_ErrorInsufficientResources, token, nptr);
+        return validate_error(SVT_ErrorInsufficientResources, token, nptr);
     }
     if (strcpy_s(buf, len, nptr)) {
         free(buf);
-        return validate_error(EB_ErrorInsufficientResources, token, nptr);
+        return validate_error(SVT_ErrorInsufficientResources, token, nptr);
     }
     *out = buf;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 #ifdef _WIN32
@@ -324,9 +324,9 @@ static bool fopen_and_lock(FILE** file, const char* name, bool write) {
     return false;
 }
 
-static EbErrorType open_file(FILE** file, const char* token, const char* name, const char* mode) {
+static SvtErrorType open_file(FILE** file, const char* token, const char* name, const char* mode) {
     if (!file || !name) {
-        return validate_error(EB_ErrorBadParameter, token, "");
+        return validate_error(SVT_ErrorBadParameter, token, "");
     }
 
     if (*file) {
@@ -337,18 +337,18 @@ static EbErrorType open_file(FILE** file, const char* token, const char* name, c
     FILE* f;
     FOPEN(f, name, mode);
     if (!f) {
-        return validate_error(EB_ErrorBadParameter, token, name);
+        return validate_error(SVT_ErrorBadParameter, token, name);
     }
 
     *file = f;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**********************************
  * Set Cfg Functions
  **********************************/
 // file options
-static EbErrorType set_cfg_input_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_input_file(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     if (cfg->input_file && !cfg->input_file_is_fifo) {
         fclose(cfg->input_file);
@@ -356,7 +356,7 @@ static EbErrorType set_cfg_input_file(EbConfig* cfg, const char* token, const ch
 
     if (!value) {
         cfg->input_file = NULL;
-        return validate_error(EB_ErrorBadParameter, token, "");
+        return validate_error(SVT_ErrorBadParameter, token, "");
     }
 
     if (!strcmp(value, "stdin") || !strcmp(value, "-")) {
@@ -367,13 +367,13 @@ static EbErrorType set_cfg_input_file(EbConfig* cfg, const char* token, const ch
     }
 
     if (cfg->input_file == NULL) {
-        return validate_error(EB_ErrorBadParameter, token, value);
+        return validate_error(SVT_ErrorBadParameter, token, value);
     }
     if (cfg->input_file != stdin) {
 #ifdef _WIN32
         HANDLE handle = (HANDLE)_get_osfhandle(_fileno(cfg->input_file));
         if (handle == INVALID_HANDLE_VALUE) {
-            return validate_error(EB_ErrorBadParameter, token, value);
+            return validate_error(SVT_ErrorBadParameter, token, value);
         }
         cfg->input_file_is_fifo = GetFileType(handle) == FILE_TYPE_PIPE;
 #else
@@ -385,10 +385,10 @@ static EbErrorType set_cfg_input_file(EbConfig* cfg, const char* token, const ch
     }
 
     cfg->y4m_input = check_if_y4m(cfg);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType set_allow_mmap_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_allow_mmap_file(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     switch (value ? *value : '1') {
     case '0':
@@ -398,16 +398,16 @@ static EbErrorType set_allow_mmap_file(EbConfig* cfg, const char* token, const c
         cfg->mmap.allow = true;
         break;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType set_cfg_stream_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_stream_file(EbConfig* cfg, const char* token, const char* value) {
     if (!strcmp(value, "stdout") || !strcmp(value, "-")) {
         if (cfg->bitstream_file && cfg->bitstream_file != stdout) {
             fclose(cfg->bitstream_file);
         }
         cfg->bitstream_file = stdout;
-        return EB_ErrorNone;
+        return SVT_ErrorNone;
     }
     const char* ext = strrchr(value, '.');
     if (ext) {
@@ -420,36 +420,36 @@ static EbErrorType set_cfg_stream_file(EbConfig* cfg, const char* token, const c
     return open_file(&cfg->bitstream_file, token, value, "wb");
 }
 
-static EbErrorType set_cfg_error_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_error_file(EbConfig* cfg, const char* token, const char* value) {
     if (!strcmp(value, "stderr")) {
         if (cfg->error_log_file && cfg->error_log_file != stderr) {
             fclose(cfg->error_log_file);
         }
         cfg->error_log_file = stderr;
-        return EB_ErrorNone;
+        return SVT_ErrorNone;
     }
     return open_file(&cfg->error_log_file, token, value, "w+");
 }
 
-static EbErrorType set_cfg_recon_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_recon_file(EbConfig* cfg, const char* token, const char* value) {
     return open_file(&cfg->recon_file, token, value, "wb");
 }
 
-static EbErrorType set_cfg_qp_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_qp_file(EbConfig* cfg, const char* token, const char* value) {
     return open_file(&cfg->qp_file, token, value, "r");
 }
 
-static EbErrorType set_cfg_stat_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_stat_file(EbConfig* cfg, const char* token, const char* value) {
     return open_file(&cfg->stat_file, token, value, "wb");
 }
 
-static EbErrorType set_cfg_roi_map_file(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_roi_map_file(EbConfig* cfg, const char* token, const char* value) {
     return open_file(&cfg->roi_map_file, token, value, "r");
 }
 #if CONFIG_ENABLE_FILM_GRAIN
-static EbErrorType set_cfg_fgs_table_path(EbConfig* cfg, const char* token, const char* value) {
-    EbErrorType ret  = EB_ErrorBadParameter;
-    FILE*       file = NULL;
+static SvtErrorType set_cfg_fgs_table_path(EbConfig* cfg, const char* token, const char* value) {
+    SvtErrorType ret  = SVT_ErrorBadParameter;
+    FILE*        file = NULL;
     if ((ret = open_file(&file, token, value, "r")) < 0) {
         return ret;
     }
@@ -458,35 +458,35 @@ static EbErrorType set_cfg_fgs_table_path(EbConfig* cfg, const char* token, cons
     return str_to_str(value, &cfg->fgs_table_path, token);
 }
 #endif
-static EbErrorType set_two_pass_stats(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_two_pass_stats(EbConfig* cfg, const char* token, const char* value) {
     return str_to_str(value, (char**)&cfg->stats, token);
 }
 
-static EbErrorType set_passes(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_passes(EbConfig* cfg, const char* token, const char* value) {
     (void)cfg;
     (void)token;
     (void)value;
     /* empty function, we will handle passes at higher level*/
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType set_cfg_frames_to_be_encoded(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_frames_to_be_encoded(EbConfig* cfg, const char* token, const char* value) {
     return str_to_int64(token, value, &cfg->frames_to_be_encoded);
 }
 
-static EbErrorType set_cfg_frames_to_be_skipped(EbConfig* cfg, const char* token, const char* value) {
-    EbErrorType ret = str_to_int64(token, value, &cfg->frames_to_be_skipped);
+static SvtErrorType set_cfg_frames_to_be_skipped(EbConfig* cfg, const char* token, const char* value) {
+    SvtErrorType ret = str_to_int64(token, value, &cfg->frames_to_be_skipped);
     if (cfg->frames_to_be_skipped > 0) {
         cfg->need_to_skip = true;
     }
     return ret;
 }
 
-static EbErrorType set_buffered_input(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_buffered_input(EbConfig* cfg, const char* token, const char* value) {
     return str_to_int(token, value, &cfg->buffered_input);
 }
 
-static EbErrorType set_cfg_force_key_frames(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_force_key_frames(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     struct forced_key_frames fkf;
     fkf.specifiers = NULL;
@@ -494,7 +494,7 @@ static EbErrorType set_cfg_force_key_frames(EbConfig* cfg, const char* token, co
     fkf.count      = 0;
 
     if (!value) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     const char* p = value;
     while (p) {
@@ -532,17 +532,17 @@ static EbErrorType set_cfg_force_key_frames(EbConfig* cfg, const char* token, co
     free(cfg->forced_keyframes.frames);
     cfg->forced_keyframes = fkf;
     svt_av2_enc_parse_parameter(&cfg->config, "enable-force-key-frames", "true");
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 err:
     fputs("Error parsing forced key frames list\n", stderr);
     for (size_t i = 0; i < fkf.count; ++i) {
         free(fkf.specifiers[i]);
     }
     free(fkf.specifiers);
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType set_no_progress(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_no_progress(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     switch (value ? *value : '1') {
     case '0':
@@ -552,10 +552,10 @@ static EbErrorType set_no_progress(EbConfig* cfg, const char* token, const char*
         cfg->progress = 0;
         break; // equal to --progress 0
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType set_progress(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_progress(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     switch (value ? *value : '1') {
     case '0':
@@ -568,7 +568,7 @@ static EbErrorType set_progress(EbConfig* cfg, const char* token, const char* va
         cfg->progress = 1;
         break; // default progress
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**
@@ -620,17 +620,17 @@ static struct ParseOpt split_colon_keyequalval_pairs(const char** p) {
     return opt;
 }
 
-static EbErrorType parse_svtav2_params(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType parse_svtav2_params(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
-    const char* p   = value;
-    EbErrorType err = EB_ErrorNone;
+    const char*  p   = value;
+    SvtErrorType err = SVT_ErrorNone;
     while (*p) {
         struct ParseOpt opt = split_colon_keyequalval_pairs(&p);
         if (!opt.key || !opt.val) {
             continue;
         }
-        err = (EbErrorType)(err | svt_av2_enc_parse_parameter(&cfg->config, opt.key, opt.val));
-        if (err != EB_ErrorNone) {
+        err = (SvtErrorType)(err | svt_av2_enc_parse_parameter(&cfg->config, opt.key, opt.val));
+        if (err != SVT_ErrorNone) {
             fprintf(stderr, "Warning: failed to set parameter '%s' with key '%s'\n", opt.key, opt.val);
         }
         free(opt.key);
@@ -639,34 +639,34 @@ static EbErrorType parse_svtav2_params(EbConfig* cfg, const char* token, const c
     return err;
 }
 
-static EbErrorType set_cdef_enable(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cdef_enable(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     // Set CDEF to either DEFAULT or 0
-    int32_t     cdef_enable = DEFAULT;
-    EbErrorType err         = str_to_int(token, value, &cdef_enable);
-    cfg->config.cdef_level  = (cdef_enable == 0) ? 0 : DEFAULT;
+    int32_t      cdef_enable = DEFAULT;
+    SvtErrorType err         = str_to_int(token, value, &cdef_enable);
+    cfg->config.cdef_level   = (cdef_enable == 0) ? 0 : DEFAULT;
     return err;
 };
 
-static EbErrorType set_level(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_level(EbConfig* cfg, const char* token, const char* value) {
     (void)token;
     if (strtoul(value, NULL, 0) != 0 || strcmp(value, "0") == 0) {
         cfg->config.level = (uint32_t)(10 * strtod(value, NULL));
     } else {
         cfg->config.level = 9999999;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 };
 
-static EbErrorType set_injector(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_injector(EbConfig* cfg, const char* token, const char* value) {
     return str_to_uint(token, value, &cfg->injector);
 }
 
-static EbErrorType set_injector_frame_rate(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_injector_frame_rate(EbConfig* cfg, const char* token, const char* value) {
     return str_to_uint(token, value, &cfg->injector_frame_rate);
 }
 
-static EbErrorType set_cfg_generic_token(EbConfig* cfg, const char* token, const char* value) {
+static SvtErrorType set_cfg_generic_token(EbConfig* cfg, const char* token, const char* value) {
     if (!strncmp(token, "--", 2)) {
         token += 2;
     }
@@ -682,7 +682,7 @@ static EbErrorType set_cfg_generic_token(EbConfig* cfg, const char* token, const
 typedef struct config_entry_s {
     const char* token;
     const char* name;
-    EbErrorType (*scf)(EbConfig* cfg, const char* token, const char* value);
+    SvtErrorType (*scf)(EbConfig* cfg, const char* token, const char* value);
 } ConfigEntry;
 
 typedef struct config_description_s {
@@ -1333,10 +1333,10 @@ void svt_config_dtor(EbConfig* app_cfg) {
     return;
 }
 
-EbErrorType enc_channel_ctor(EncChannel* c) {
+SvtErrorType enc_channel_ctor(EncChannel* c) {
     c->app_cfg = svt_config_ctor();
     if (!c->app_cfg) {
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
 
     c->exit_cond        = APP_ExitConditionError;
@@ -1460,37 +1460,37 @@ static char* read_word(FILE* fp) {
     return word;
 }
 
-static EbErrorType set_config_value(EbConfig* app_cfg, const char* word, const char* value) {
+static SvtErrorType set_config_value(EbConfig* app_cfg, const char* word, const char* value) {
     const ConfigEntry* entry = find_entry(word);
     if (!entry) {
         fprintf(stderr, "Error: Config File contains unknown token %s\n", word);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
-    const EbErrorType err = entry->scf(app_cfg, entry->token, value);
-    if (err != EB_ErrorNone) {
+    const SvtErrorType err = entry->scf(app_cfg, entry->token, value);
+    if (err != SVT_ErrorNone) {
         fprintf(stderr, "Error: Config File contains invalid value %s for token %s\n", value, word);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**********************************
 * Read Config File
 **********************************/
-static EbErrorType read_config_file(EbConfig* app_cfg, const char* config_path) {
+static SvtErrorType read_config_file(EbConfig* app_cfg, const char* config_path) {
     FILE* config_file;
 
     // Open the config file
     FOPEN(config_file, config_path, "rb");
     if (!config_file) {
         fprintf(stderr, "Error: Couldn't open Config File: %s\n", config_path);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
-    EbErrorType return_error = EB_ErrorNone;
-    char*       word         = NULL;
-    char*       value        = NULL;
-    while (return_error == EB_ErrorNone && (word = read_word(config_file))) {
+    SvtErrorType return_error = SVT_ErrorNone;
+    char*        word         = NULL;
+    char*        value        = NULL;
+    while (return_error == SVT_ErrorNone && (word = read_word(config_file))) {
         value = read_word(config_file);
         if (value && !strcmp(value, ":")) {
             free(value);
@@ -1498,7 +1498,7 @@ static EbErrorType read_config_file(EbConfig* app_cfg, const char* config_path) 
         }
         if (!value) {
             fprintf(stderr, "Error: Config File: %s is missing a value for %s\n", config_path, word);
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
             break;
         }
         return_error = set_config_value(app_cfg, word, value);
@@ -1511,7 +1511,7 @@ static EbErrorType read_config_file(EbConfig* app_cfg, const char* config_path) 
 
 /* get config->rc_stats_buffer from config->input_stat_file */
 bool load_twopass_stats_in(EbConfig* cfg) {
-    EbSvtAv2EncConfiguration* config = &cfg->config;
+    SvtAv2EncConfiguration* config = &cfg->config;
 #ifdef _WIN32
     int          fd = _fileno(cfg->input_stat_file);
     struct _stat file_stat;
@@ -1538,25 +1538,25 @@ bool load_twopass_stats_in(EbConfig* cfg) {
     return config->rc_stats_buffer.buf != NULL;
 }
 
-EbErrorType handle_stats_file(EbConfig* app_cfg, EncPass enc_pass, const SvtAv2FixedBuf* rc_stats_buffer) {
+SvtErrorType handle_stats_file(EbConfig* app_cfg, EncPass enc_pass, const SvtAv2FixedBuf* rc_stats_buffer) {
     switch (enc_pass) {
     case ENC_SINGLE_PASS: {
         const char* stats = app_cfg->stats ? app_cfg->stats : "svtav2_2pass.log";
         if (app_cfg->config.pass == 1) {
             if (!fopen_and_lock(&app_cfg->output_stat_file, stats, true)) {
                 fprintf(app_cfg->error_log_file, "Error: can't open stats file %s for write \n", stats);
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
         }
         // Final pass
         else if (app_cfg->config.pass == 2) {
             if (!fopen_and_lock(&app_cfg->input_stat_file, stats, false)) {
                 fprintf(app_cfg->error_log_file, "Error: can't read stats file %s for read\n", stats);
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
             if (!load_twopass_stats_in(app_cfg)) {
                 fprintf(app_cfg->error_log_file, "Error: can't load file %s\n", stats);
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
         }
         break;
@@ -1568,7 +1568,7 @@ EbErrorType handle_stats_file(EbConfig* app_cfg, EncPass enc_pass, const SvtAv2F
         if (app_cfg->stats) {
             if (!fopen_and_lock(&app_cfg->output_stat_file, app_cfg->stats, true)) {
                 fprintf(app_cfg->error_log_file, "Error: can't open stats file %s for write \n", app_cfg->stats);
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
         }
         break;
@@ -1576,7 +1576,7 @@ EbErrorType handle_stats_file(EbConfig* app_cfg, EncPass enc_pass, const SvtAv2F
     case ENC_SECOND_PASS: {
         if (!rc_stats_buffer->sz) {
             fprintf(app_cfg->error_log_file, "Error: combined multi passes need stats in for the final pass\n");
-            return EB_ErrorBadParameter;
+            return SVT_ErrorBadParameter;
         }
         app_cfg->config.rc_stats_buffer = *rc_stats_buffer;
         break;
@@ -1587,77 +1587,77 @@ EbErrorType handle_stats_file(EbConfig* app_cfg, EncPass enc_pass, const SvtAv2F
         break;
     }
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /******************************************
 * Verify Settings
 ******************************************/
-static EbErrorType app_verify_config(EbConfig* app_cfg) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType app_verify_config(EbConfig* app_cfg) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     // Check Input File
     if (app_cfg->input_file == NULL) {
         fprintf(app_cfg->error_log_file, "Error: Invalid Input File\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->frames_to_be_encoded <= -1) {
         fprintf(app_cfg->error_log_file, "Error: FrameToBeEncoded must be greater than 0\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->buffered_input == 0) {
         fprintf(app_cfg->error_log_file, "Error: Buffered Input cannot be 0\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->buffered_input < -1) {
         fprintf(app_cfg->error_log_file,
                 "Error: Invalid buffered_input. buffered_input must be -1 or greater "
                 "than or equal to 1\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->buffered_input != -1 && app_cfg->y4m_input) {
         fprintf(app_cfg->error_log_file, "Error: Buffered input is currently not available with y4m inputs\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->buffered_input > app_cfg->frames_to_be_encoded) {
         fprintf(app_cfg->error_log_file,
                 "Error: Invalid buffered_input. buffered_input must be less or equal "
                 "to the number of frames to be encoded\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->config.use_qp_file == true && app_cfg->qp_file == NULL) {
         fprintf(app_cfg->error_log_file, "Error: Could not find QP file, UseQpFile is set to 1\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->injector > 1) {
         fprintf(app_cfg->error_log_file, "Error: Invalid injector [0 - 1]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (app_cfg->injector_frame_rate > 240 && app_cfg->injector) {
         fprintf(app_cfg->error_log_file, "Error: The maximum allowed injector_frame_rate is 240 fps\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     // Check that the injector frame_rate is non-zero
     if (!app_cfg->injector_frame_rate && app_cfg->injector) {
         fprintf(app_cfg->error_log_file, "Error: The injector frame rate should be greater than 0 fps \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (app_cfg->config.frame_rate_numerator == 0 || app_cfg->config.frame_rate_denominator == 0) {
         fprintf(app_cfg->error_log_file,
                 "Error: The frame_rate_numerator and frame_rate_denominator should be "
                 "greater than 0\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     } else if (app_cfg->config.frame_rate_numerator / app_cfg->config.frame_rate_denominator > 240) {
         fprintf(app_cfg->error_log_file, "Error: The maximum allowed frame_rate is 240 fps\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     return return_error;
@@ -2031,10 +2031,10 @@ uint32_t get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_P
 
     if (find_token(argc, argv, INTRA_PERIOD_TOKEN, config_string) == 0 ||
         find_token(argc, argv, KEYINT_TOKEN, config_string) == 0) {
-        const bool               is_keyint  = find_token(argc, argv, KEYINT_TOKEN, NULL) == 0;
-        const int                max_keyint = 2 * ((1 << 30) - 1);
-        int                      ip         = -1;
-        EbSvtAv2EncConfiguration c;
+        const bool             is_keyint  = find_token(argc, argv, KEYINT_TOKEN, NULL) == 0;
+        const int              max_keyint = 2 * ((1 << 30) - 1);
+        int                    ip         = -1;
+        SvtAv2EncConfiguration c;
         c.multiply_keyint = false;
 
         svt_av2_enc_parse_parameter(&c, is_keyint ? "keyint" : "intra-period", config_string);
@@ -2198,14 +2198,14 @@ static bool warn_legacy_token(const char* const token) {
 }
 
 #if CONFIG_ENABLE_FILM_GRAIN
-static EbErrorType read_fgs_table(EbConfig* cfg) {
-    EbErrorType   ret = EB_ErrorBadParameter;
+static SvtErrorType read_fgs_table(EbConfig* cfg) {
+    SvtErrorType  ret = SVT_ErrorBadParameter;
     AomFilmGrain* film_grain;
     FILE*         file;
     FOPEN(file, cfg->fgs_table_path, "r");
 
     if (!file) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     // Read in one extra character as there should be a newline
@@ -2333,7 +2333,7 @@ static EbErrorType read_fgs_table(EbConfig* cfg) {
     film_grain->ignore_ref  = 1;
     cfg->config.fgs_table   = film_grain;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 fail:
     free(film_grain);
 
@@ -2345,12 +2345,12 @@ fail:
 /******************************************
 * Read Command Line
 ******************************************/
-EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* channel) {
-    EbErrorType return_error = EB_ErrorNone;
-    char        config_string[COMMAND_LINE_MAX_SIZE]; // for one input options
-    char*       config_strings; // for multiple input options
-    const char* cmd_copy[MAX_NUM_TOKENS]; // keep track of extra tokens
-    const char* arg_copy[MAX_NUM_TOKENS]; // keep track of extra arguments
+SvtErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* channel) {
+    SvtErrorType return_error = SVT_ErrorNone;
+    char         config_string[COMMAND_LINE_MAX_SIZE]; // for one input options
+    char*        config_strings; // for multiple input options
+    const char*  cmd_copy[MAX_NUM_TOKENS]; // keep track of extra tokens
+    const char*  arg_copy[MAX_NUM_TOKENS]; // keep track of extra arguments
 
     config_strings = (char*)malloc(sizeof(char) * COMMAND_LINE_MAX_SIZE);
     for (int i = 0; i < MAX_NUM_TOKENS; ++i) {
@@ -2378,19 +2378,19 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
     // Find the Config File Path in the command line
     if (find_token_multiple_inputs(argc, argv, CONFIG_FILE_TOKEN, config_strings, cmd_copy, arg_copy)) {
         // Parse the config file
-        channel->return_error = (EbErrorType)read_config_file(channel->app_cfg, config_strings);
-        return_error          = (EbErrorType)(return_error & channel->return_error);
+        channel->return_error = (SvtErrorType)read_config_file(channel->app_cfg, config_strings);
+        return_error          = (SvtErrorType)(return_error & channel->return_error);
     } else if (find_token_multiple_inputs(argc, argv, CONFIG_FILE_LONG_TOKEN, config_strings, cmd_copy, arg_copy)) {
         // Parse the config file
-        channel->return_error = (EbErrorType)read_config_file(channel->app_cfg, config_strings);
-        return_error          = (EbErrorType)(return_error & channel->return_error);
+        channel->return_error = (SvtErrorType)read_config_file(channel->app_cfg, config_strings);
+        return_error          = (SvtErrorType)(return_error & channel->return_error);
     } else {
         if (find_token(argc, argv, CONFIG_FILE_TOKEN, config_string) == 0) {
             fprintf(stderr, "Error: Config File Token Not Found\n");
             free(config_strings);
-            return EB_ErrorBadParameter;
+            return SVT_ErrorBadParameter;
         }
-        return_error = EB_ErrorNone;
+        return_error = SVT_ErrorNone;
     }
 
     /********************************************************************************************************/
@@ -2414,13 +2414,13 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
             // Check removed tokens
             if (warn_legacy_token(*indx)) {
                 free(config_strings);
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
             // exclude single letter tokens
             if ((*indx)[0] == '-' && (*indx)[1] != '-' && (*indx)[2] != '\0') {
                 fprintf(stderr, "[SVT-Error]: single dash long tokens have been removed!\n");
                 free(config_strings);
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
             // argumentless flags don't consume the next value
             if (!strcmp(*indx, OUTPUT_FORMAT_IVF_TOKEN) || !strcmp(*indx, OUTPUT_FORMAT_OBU_TOKEN)) {
@@ -2437,16 +2437,16 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
         }
         if (!strcmp(TOKEN_ERROR_MARKER, config_strings)) {
             free(config_strings);
-            return EB_ErrorBadParameter;
+            return SVT_ErrorBadParameter;
         }
         // When a token is found mark it as found in the temp token buffer
         if (!strcmp(config_strings, " ")) {
             break;
         }
         // Mark the value as found in the temp argument buffer
-        EbErrorType err       = (entry->scf)(channel->app_cfg, entry->token, config_strings);
-        channel->return_error = (EbErrorType)(channel->return_error | err);
-        return_error          = (EbErrorType)(return_error & channel->return_error);
+        SvtErrorType err      = (entry->scf)(channel->app_cfg, entry->token, config_strings);
+        channel->return_error = (SvtErrorType)(channel->return_error | err);
+        return_error          = (SvtErrorType)(return_error & channel->return_error);
     }
 
     // Handle --ivf and --obu flags (argumentless, override auto-detection from extension)
@@ -2466,10 +2466,10 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
     /***************************************************************************************************/
     if (channel->app_cfg->y4m_input == true) {
         int32_t ret_y4m = read_y4m_header(channel->app_cfg);
-        if (ret_y4m == EB_ErrorBadParameter) {
+        if (ret_y4m == SVT_ErrorBadParameter) {
             fprintf(stderr, "Error found when reading the y4m file parameters.\n");
             free(config_strings);
-            return EB_ErrorBadParameter;
+            return SVT_ErrorBadParameter;
         }
     }
 
@@ -2483,25 +2483,25 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
             cfg->config.film_grain_denoise_strength = 0;
         }
         channel->return_error = read_fgs_table(cfg);
-        return_error          = (EbErrorType)(return_error & channel->return_error);
+        return_error          = (SvtErrorType)(return_error & channel->return_error);
     }
 #endif
     /***************************************************************************************************/
     /**************************************   Verify configuration parameters   ************************/
     /***************************************************************************************************/
     // Verify the config values
-    if (return_error == EB_ErrorNone) {
-        return_error = EB_ErrorBadParameter;
-        if (channel->return_error == EB_ErrorNone) {
+    if (return_error == SVT_ErrorNone) {
+        return_error = SVT_ErrorBadParameter;
+        if (channel->return_error == SVT_ErrorNone) {
             EbConfig* app_cfg     = channel->app_cfg;
             channel->return_error = app_verify_config(app_cfg);
             // set inj_frame_rate to q16 format
-            if (channel->return_error == EB_ErrorNone && app_cfg->injector == 1) {
+            if (channel->return_error == SVT_ErrorNone && app_cfg->injector == 1) {
                 app_cfg->injector_frame_rate <<= 16;
             }
 
             // Assuming no errors, add padding to width and height
-            if (channel->return_error == EB_ErrorNone) {
+            if (channel->return_error == SVT_ErrorNone) {
                 app_cfg->input_padded_width  = app_cfg->config.source_width;
                 app_cfg->input_padded_height = app_cfg->config.source_height;
             }
@@ -2510,27 +2510,27 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
             const bool    n_specified       = app_cfg->frames_to_be_encoded != 0;
 
             // Assuming no errors, set the frames to be encoded to the number of frames in the input yuv
-            if (channel->return_error == EB_ErrorNone && !n_specified) {
+            if (channel->return_error == SVT_ErrorNone && !n_specified) {
                 app_cfg->frames_to_be_encoded = input_frame_count - app_cfg->frames_to_be_skipped;
             }
 
             // For pipe input it is fine if we have -1 here (we will update on end of stream)
             if (app_cfg->frames_to_be_encoded == -1 && app_cfg->input_file != stdin && !app_cfg->input_file_is_fifo) {
                 fprintf(app_cfg->error_log_file, "Error: Input yuv does not contain enough frames \n");
-                channel->return_error = EB_ErrorBadParameter;
+                channel->return_error = SVT_ErrorBadParameter;
             }
             if (input_frame_count != -1 && app_cfg->frames_to_be_skipped >= input_frame_count) {
                 fprintf(app_cfg->error_log_file,
                         "Error: FramesToBeSkipped is greater than or equal to the "
                         "number of frames detected\n");
-                channel->return_error = EB_ErrorBadParameter;
+                channel->return_error = SVT_ErrorBadParameter;
             }
             // Force the injector latency mode, and injector frame rate when speed control is on
-            if (channel->return_error == EB_ErrorNone && app_cfg->speed_control_flag == 1) {
+            if (channel->return_error == SVT_ErrorNone && app_cfg->speed_control_flag == 1) {
                 app_cfg->injector = 1;
             }
         }
-        return_error = (EbErrorType)(return_error & channel->return_error);
+        return_error = (SvtErrorType)(return_error & channel->return_error);
     }
 
     bool has_cmd_notread = false;
@@ -2545,7 +2545,7 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
     }
     if (has_cmd_notread) {
         fprintf(stderr, "\n\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     bool has_arg_notread = false;
     bool maybe_token     = false;
@@ -2564,7 +2564,7 @@ EbErrorType read_command_line(int32_t argc, char* const argv[], EncChannel* chan
     }
     if (has_arg_notread) {
         fprintf(stderr, "\n\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     free(config_strings);

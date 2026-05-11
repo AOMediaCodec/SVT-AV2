@@ -11,24 +11,24 @@
 
 #include "definitions.h"
 
-#define ASSIGN_MINQ_TABLE(bit_depth, name)                                                \
-    do {                                                                                  \
-        name = NULL;                                                                      \
-        switch (bit_depth) {                                                              \
-        case EB_TEN_BIT:                                                                  \
-            name = name##_10;                                                             \
-            break;                                                                        \
-        case EB_TWELVE_BIT:                                                               \
-            name = name##_12;                                                             \
-            break;                                                                        \
-        case EB_EIGHT_BIT:                                                                \
-            name = name##_8;                                                              \
-            break;                                                                        \
-        default:                                                                          \
-            assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT"); \
-        }                                                                                 \
-        if (!name)                                                                        \
-            name = name##_8;                                                              \
+#define ASSIGN_MINQ_TABLE(bit_depth, name)                                                   \
+    do {                                                                                     \
+        name = NULL;                                                                         \
+        switch (bit_depth) {                                                                 \
+        case SVT_TEN_BIT:                                                                    \
+            name = name##_10;                                                                \
+            break;                                                                           \
+        case SVT_TWELVE_BIT:                                                                 \
+            name = name##_12;                                                                \
+            break;                                                                           \
+        case SVT_EIGHT_BIT:                                                                  \
+            name = name##_8;                                                                 \
+            break;                                                                           \
+        default:                                                                             \
+            assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT"); \
+        }                                                                                    \
+        if (!name)                                                                           \
+            name = name##_8;                                                                 \
     } while (0)
 
 #if CONFIG_EXTQUANT

@@ -45,12 +45,12 @@ static void enc_dec_context_dctor(EbPtr p) {
 /******************************************************
  * Enc Dec Context Constructor
  ******************************************************/
-EbErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
-                                         int tasks_index) {
-    SequenceControlSet*             scs                      = enc_handle_ptr->scs_instance->scs;
-    const EbSvtAv2EncConfiguration* static_config            = &scs->static_config;
-    EbColorFormat                   color_format             = static_config->encoder_color_format;
-    int8_t                          enable_hbd_mode_decision = scs->enable_hbd_mode_decision;
+SvtErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+                                          int tasks_index) {
+    SequenceControlSet*           scs                      = enc_handle_ptr->scs_instance->scs;
+    const SvtAv2EncConfiguration* static_config            = &scs->static_config;
+    SvtColorFormat                color_format             = static_config->encoder_color_format;
+    int8_t                        enable_hbd_mode_decision = scs->enable_hbd_mode_decision;
 
     EncDecContext* ed_ctx;
     EB_CALLOC_ARRAY(ed_ctx, 1);
@@ -76,7 +76,7 @@ EbErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEn
                    .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
                    .max_width          = scs->super_block_size,
                    .max_height         = scs->super_block_size,
-                   .bit_depth          = EB_SIXTEEN_BIT,
+                   .bit_depth          = SVT_SIXTEEN_BIT,
                    .border             = 0,
                    .split_mode         = false,
                    .color_format       = color_format,
@@ -102,7 +102,7 @@ EbErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEn
 
     ed_ctx->md_ctx->ed_ctx = ed_ctx;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**************************************************
@@ -149,14 +149,14 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
     svt_aom_lambda_assign(pcs,
                           &ed_ctx->pic_fast_lambda[EB_8_BIT_MD],
                           &ed_ctx->pic_full_lambda[EB_8_BIT_MD],
-                          EB_EIGHT_BIT,
+                          SVT_EIGHT_BIT,
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                           true);
 
     svt_aom_lambda_assign(pcs,
                           &ed_ctx->pic_fast_lambda[EB_10_BIT_MD],
                           &ed_ctx->pic_full_lambda[EB_10_BIT_MD],
-                          EB_TEN_BIT,
+                          SVT_TEN_BIT,
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                           true);
     if (segment_index == 0) {
@@ -329,13 +329,13 @@ static void svt_av2_add_film_grain(EbPictureBufferDesc* src, EbPictureBufferDesc
     AomFilmGrain params = *film_grain_ptr;
 
     switch (src->bit_depth) {
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         params.bit_depth   = 8;
         use_high_bit_depth = 0;
         chroma_subsamp_x   = 1;
         chroma_subsamp_y   = 1;
         break;
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         params.bit_depth   = 10;
         use_high_bit_depth = 1;
         chroma_subsamp_x   = 1;
@@ -396,16 +396,16 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
     svt_block_on_mutex(enc_ctx->total_number_of_recon_frame_mutex);
 
     if (!pcs->ppcs->is_alt_ref) {
-        bool             is_16bit = (scs->static_config.encoder_bit_depth > EB_EIGHT_BIT);
+        bool             is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
         EbObjectWrapper* output_recon_wrapper_ptr;
         // Get Recon Buffer
         svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
-        EbBufferHeaderType* output_recon_ptr = (EbBufferHeaderType*)output_recon_wrapper_ptr->object_ptr;
-        output_recon_ptr->flags              = 0;
+        SvtBufferHeaderType* output_recon_ptr = (SvtBufferHeaderType*)output_recon_wrapper_ptr->object_ptr;
+        output_recon_ptr->flags               = 0;
 
         // START READ/WRITE PROTECTED SECTION
         if (enc_ctx->total_number_of_recon_frames == enc_ctx->terminating_picture_number) {
-            output_recon_ptr->flags = EB_BUFFERFLAG_EOS;
+            output_recon_ptr->flags = SVT_BUFFERFLAG_EOS;
         }
 
         enc_ctx->total_number_of_recon_frames++;
@@ -423,8 +423,8 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
             svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
             const uint32_t color_format = recon_ptr->color_format;
-            const uint16_t ss_x         = (color_format == EB_YUV444 ? 0 : 1);
-            const uint16_t ss_y         = (color_format >= EB_YUV422 ? 0 : 1);
+            const uint16_t ss_x         = (color_format == SVT_YUV444 ? 0 : 1);
+            const uint16_t ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
 #if CONFIG_ENABLE_FILM_GRAIN
             // FGN: Create a buffer if needed, copy the reconstructed picture and run the film grain synthesis algorithm
             if (scs->seq_header.film_grain_params_present && pcs->ppcs->frm_hdr.film_grain_params.apply_grain) {
@@ -441,9 +441,9 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
                 temp_recon_desc_init_data.color_format = scs->static_config.encoder_color_format;
 
                 if (is_16bit) {
-                    temp_recon_desc_init_data.bit_depth = EB_SIXTEEN_BIT;
+                    temp_recon_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
                 } else {
-                    temp_recon_desc_init_data.bit_depth = EB_EIGHT_BIT;
+                    temp_recon_desc_init_data.bit_depth = SVT_EIGHT_BIT;
                 }
 
                 EB_NO_THROW_NEW(
@@ -481,7 +481,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
             memset(recon_write_ptr, 0, sample_total_count);
             CHECK_REPORT_ERROR((output_recon_ptr->n_filled_len + sample_total_count <= output_recon_ptr->n_alloc_len),
                                enc_ctx->app_callback_ptr,
-                               EB_ENC_ROB_OF_ERROR);
+                               SVT_ENC_ROB_OF_ERROR);
 
             // Initialize Y recon buffer
             svt_aom_picture_copy_kernel(
@@ -508,7 +508,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
 
             CHECK_REPORT_ERROR((output_recon_ptr->n_filled_len + sample_total_count <= output_recon_ptr->n_alloc_len),
                                enc_ctx->app_callback_ptr,
-                               EB_ENC_ROB_OF_ERROR);
+                               SVT_ENC_ROB_OF_ERROR);
 
             // Initialize U recon buffer
             svt_aom_picture_copy_kernel(recon_ptr->u_buffer,
@@ -530,7 +530,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
             memset(recon_write_ptr, 0, sample_total_count);
             CHECK_REPORT_ERROR((output_recon_ptr->n_filled_len + sample_total_count <= output_recon_ptr->n_alloc_len),
                                enc_ctx->app_callback_ptr,
-                               EB_ENC_ROB_OF_ERROR);
+                               SVT_ENC_ROB_OF_ERROR);
 
             // Initialize V recon buffer
             svt_aom_picture_copy_kernel(recon_ptr->v_buffer,
@@ -554,7 +554,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
                 frame_size.subsampling_x         = ss_x;
                 frame_size.subsampling_y         = ss_y;
                 svt_add_metadata(
-                    output_recon_ptr, EB_AV1_METADATA_TYPE_FRAME_SIZE, (uint8_t*)&frame_size, sizeof(frame_size));
+                    output_recon_ptr, SVT_AV2_METADATA_TYPE_FRAME_SIZE, (uint8_t*)&frame_size, sizeof(frame_size));
             }
 
             if (intermediate_buffer_ptr) {
@@ -725,8 +725,8 @@ void free_temporal_filtering_buffer(PictureControlSet* pcs) {
     EB_DELETE(pcs->ppcs->saved_src_pic);
 }
 
-EbErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory) {
-    bool is_16bit = (scs->static_config.encoder_bit_depth > EB_EIGHT_BIT);
+SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory) {
+    bool is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
 
     const uint32_t ss_x = scs->subsampling_x;
     const uint32_t ss_y = scs->subsampling_y;
@@ -876,7 +876,7 @@ EbErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet
         }
     }
     EB_DELETE(upscaled_recon);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static int64_t get_sse_10bit(const uint8_t* a_hi, int32_t a_hi_stride, const uint8_t* a_lo, int32_t a_lo_stride,
@@ -896,8 +896,8 @@ static int64_t get_sse_10bit(const uint8_t* a_hi, int32_t a_hi_stride, const uin
     return sse;
 }
 
-EbErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory) {
-    bool is_16bit = (scs->static_config.encoder_bit_depth > EB_EIGHT_BIT);
+SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory) {
+    bool is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
 
     const uint32_t ss_x = scs->subsampling_x;
     const uint32_t ss_y = scs->subsampling_y;
@@ -1039,7 +1039,7 @@ EbErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, b
         }
     }
     EB_DELETE(upscaled_recon);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
@@ -1052,10 +1052,10 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
         svt_aom_get_recon_pic(pcs, &ref_pic_ptr, 0);
         svt_aom_get_recon_pic(pcs, &ref_pic_16bit_ptr, 1);
     }
-    const bool     is_16bit     = (scs->static_config.encoder_bit_depth > EB_EIGHT_BIT);
+    const bool     is_16bit     = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
     const uint32_t color_format = ref_pic_ptr->color_format;
-    const uint16_t ss_x         = (color_format == EB_YUV444 ? 0 : 1);
-    const uint16_t ss_y         = (color_format >= EB_YUV422 ? 0 : 1);
+    const uint16_t ss_x         = (color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
 
     if (!is_16bit) {
         svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(scs, ref_pic_ptr);
@@ -1235,7 +1235,7 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
     uint32_t sb_width  = MIN(scs->sb_size, pcs->ppcs->aligned_width - sb_org_x);
     uint32_t sb_height = MIN(scs->sb_size, pcs->ppcs->aligned_height - sb_org_y);
 
-    if (is_16bit && scs->static_config.encoder_bit_depth > EB_EIGHT_BIT) {
+    if (is_16bit && scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
         //SB128_TODO change 10bit SB creation
 
         const uint32_t input_luma_offset = (sb_org_y * input_pic->y_stride) + sb_org_x;
@@ -1305,7 +1305,7 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
         }
     }
 
-    if (is_16bit && scs->static_config.encoder_bit_depth == EB_EIGHT_BIT) {
+    if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
         const uint32_t input_luma_offset = ((sb_org_y)*input_pic->y_stride) + (sb_org_x);
         const uint32_t input_cb_offset   = (((sb_org_y) >> 1) * input_pic->u_stride) + ((sb_org_x) >> 1);
         const uint32_t input_cr_offset   = (((sb_org_y) >> 1) * input_pic->v_stride) + ((sb_org_x) >> 1);
@@ -2013,7 +2013,7 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
             (int32_t)scs->static_config.min_qp_allowed,
             (int32_t)scs->static_config.max_qp_allowed,
             (int32_t)((frm_hdr->quantization_params.base_q_idx + 2 -
-                       MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - EB_EIGHT_BIT)) >>
+                       MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - SVT_EIGHT_BIT)) >>
                       2));
 #else
         frm_hdr->quantization_params.base_q_idx = (uint8_t)CLIP3(
@@ -2485,7 +2485,7 @@ static void lpd0_detector(PictureControlSet* pcs, ModeDecisionContext* md_ctx, u
     assert(IMPLIES(pcs->slice_type == I_SLICE, lpd0_ctrls->pd0_level != VERY_LIGHT_PD0));
 }
 
-static EbErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) {
+static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) {
     if (!ctx->palette_buffer) {
         EB_MALLOC_OBJECT(ctx->palette_buffer);
     }
@@ -2501,7 +2501,7 @@ static EbErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) 
         EB_MALLOC_ARRAY(ctx->palette_size_array_0, MAX_PAL_CAND);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 #define AVG_CDF_WEIGHT_LEFT 3
@@ -3124,7 +3124,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         }
                     }
                     pcs->ppcs->av1x->rdmult =
-                        ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == EB_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD];
+                        ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD];
                     if (pcs->ppcs->superres_total_recode_loop == 0) {
                         svt_release_object(pcs->ppcs->me_data_wrapper);
                         pcs->ppcs->me_data_wrapper = (EbObjectWrapper*)NULL;

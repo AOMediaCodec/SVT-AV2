@@ -39,40 +39,40 @@
 /******************************************
 * Verify Settings
 ******************************************/
-EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
-    EbErrorType               return_error = EB_ErrorNone;
-    EbSvtAv2EncConfiguration* config       = &scs->static_config;
+SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
+    SvtErrorType            return_error = SVT_ErrorNone;
+    SvtAv2EncConfiguration* config       = &scs->static_config;
     if (config->enc_mode > MAX_ENC_PRESET || config->enc_mode < -1) {
         SVT_ERROR("EncoderMode must be in the range of [-1-%d]\n", MAX_ENC_PRESET);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (scs->max_input_luma_width < 4) {
         SVT_ERROR("Source Width must be at least 4\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (scs->max_input_luma_height < 4) {
         SVT_ERROR("Source Height must be at least 4\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->pred_structure > RANDOM_ACCESS) {
         SVT_ERROR("Pred Structure must be [%d (ALL_INTRA), %d (LOW_DELAY), or %d (RANDOM_ACCESS)]\n",
                   ALL_INTRA,
                   LOW_DELAY,
                   RANDOM_ACCESS);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->pred_structure == LOW_DELAY && config->pass > 0) {
         SVT_ERROR("Multi-passes is not support with Low Delay mode \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->maximum_buffer_size_ms < 20 || config->maximum_buffer_size_ms > 10000) {
         SVT_ERROR("The maximum buffer size must be between [20, 10000]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->starting_buffer_level_ms < 20 || config->starting_buffer_level_ms > 10000) {
         SVT_ERROR("The initial buffer size must be between [20, 10000] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     } else if (config->starting_buffer_level_ms >= config->maximum_buffer_size_ms) {
         SVT_WARN(
             "The initial buffer size must be less than maximum buffer size. Defaulting optimal "
@@ -83,7 +83,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 
     if (config->optimal_buffer_level_ms < 20 || config->optimal_buffer_level_ms > 10000) {
         SVT_ERROR("The optimal buffer size must be between [20, 10000]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     } else if (config->optimal_buffer_level_ms >= config->maximum_buffer_size_ms) {
         SVT_WARN(
             "The optimal buffer size must be less than maximum buffer size. Defaulting optimal "
@@ -94,42 +94,42 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 
     if (config->over_shoot_pct > 100) {
         SVT_ERROR("The overshoot percentage must be between [0, 100] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->mbr_over_shoot_pct > 100) {
         SVT_ERROR("The max bitrate overshoot percentage must be between [0, 100] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->under_shoot_pct > 100) {
         SVT_ERROR("The undershoot percentage must be between [0, 100] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->target_bit_rate > 100000000) {
         SVT_ERROR("The target bit rate must be between [0, 100000] kbps \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->max_bit_rate > 100000000) {
         SVT_ERROR("The maximum bit rate must be between [0, 100000] kbps \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->vbr_max_section_pct > 10000) {
         SVT_ERROR("The max section percentage must be between [0, 10000] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->vbr_min_section_pct > 100) {
         SVT_ERROR("he min section percentage must be between [0, 100] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->gop_constraint_rc &&
         ((config->rate_control_mode != SVT_AV2_RC_MODE_VBR) || config->intra_period_length < 119)) {
         SVT_ERROR(
             "Gop constraint rc is only supported with VBR mode when Gop size is "
             "greater than 119 \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->gop_constraint_rc) {
         SVT_WARN(
@@ -148,51 +148,51 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     }
     if (config->force_key_frames && config->rate_control_mode == SVT_AV2_RC_MODE_VBR) {
         SVT_ERROR("Force key frames is not supported for VBR mode \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF && (config->max_bit_rate != 0)) {
         SVT_ERROR("Max Bitrate only supported with CRF mode\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->rate_control_mode == SVT_AV2_RC_MODE_CBR && config->pred_structure != LOW_DELAY) {
         SVT_ERROR("CBR Rate control is currently not supported for RANDOM_ACCESS/ALL_INTRA, use VBR mode\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR && config->pred_structure == LOW_DELAY) {
         SVT_ERROR("VBR Rate control is currently not supported for LOW_DELAY, use CBR mode\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF && config->target_bit_rate != DEFAULT_TBR) {
         SVT_ERROR("Target Bitrate only supported when --rc is  1/2 (VBR/CBR). Current --rc: %d\n",
                   config->rate_control_mode);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (scs->max_input_luma_width > 16384) {
         SVT_ERROR("Source Width must be less than or equal to 16384\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (scs->max_input_luma_height > 8704) {
         SVT_ERROR("Source Height must be less than or equal to 8704)\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (scs->seq_header.max_frame_width < 4) {
         SVT_ERROR("Forced Max Width must be at least 4\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (scs->seq_header.max_frame_height < 4) {
         SVT_ERROR("Forced Max Height must be at least 4\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (scs->seq_header.max_frame_width > 16384) {
         SVT_ERROR("Forced Max Width must be less than or equal to 16384\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (scs->seq_header.max_frame_height > 8704) {
         SVT_ERROR("Forced Max Height must be less than or equal to 8704)\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     // This is not an AV1 spec limitation, but an implementation limitation in the encoder
@@ -221,7 +221,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR(
             "Source Width/Height must be less than or equal to Forced Max "
             "Width/Height\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->level != 0) {
@@ -233,7 +233,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             SVT_ERROR("Invalid or undefined level specified: %d.%d. See AV1 spec Annex A for defined levels.\n",
                       bl.major,
                       bl.minor);
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         } else {
             // Some levels in the allowable range are undefined by the spec.
             const uint8_t seq_level_idx = major_minor_to_seq_level_idx(bl);
@@ -241,173 +241,173 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                 SVT_ERROR("Invalid or undefined level specified: %d.%d. See AV1 spec Annex A for defined levels.\n",
                           bl.major,
                           bl.minor);
-                return_error = EB_ErrorBadParameter;
+                return_error = SVT_ErrorBadParameter;
             }
         }
     }
 
     if (config->qp > MAX_QP_VALUE) {
         SVT_ERROR("%s must be [0 - %d]\n", config->aq_mode ? "CRF" : "QP", MAX_QP_VALUE);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if ((config->qp == MAX_QP_VALUE && config->extended_crf_qindex_offset > (7 * 4))) {
         SVT_ERROR("%s must be [0 - %d]\n", "CRF", 70);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->hierarchical_levels > 5) {
         SVT_ERROR("Hierarchical Levels supported [0-5]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if ((config->intra_period_length < -2 || config->intra_period_length > 2 * ((1 << 30) - 1)) &&
         config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("The intra period must be [-2, 2^31-2]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if ((config->intra_period_length < 0) && config->rate_control_mode == SVT_AV2_RC_MODE_VBR) {
         SVT_ERROR("The intra period must be > 0 for RateControlMode %d\n", config->rate_control_mode);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->intra_refresh_type > 2 || config->intra_refresh_type < 1) {
         SVT_ERROR("Invalid intra Refresh Type [1-2]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->enable_dlf_flag > 2) {
         SVT_ERROR("Invalid LoopFilterEnable. LoopFilterEnable must be [0 - 2]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->rate_control_mode > SVT_AV2_RC_MODE_CBR &&
         (config->pass == ENC_FIRST_PASS || config->rc_stats_buffer.buf)) {
         SVT_ERROR("Only rate control mode 0~2 are supported for 2-pass \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     // Stats file is checked by the app in handle_stats_file, but must be re-checked here since ffmpeg calls
     // the library but not the app
     if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR && config->pass == ENC_SECOND_PASS) {
         if (!config->rc_stats_buffer.buf) {
             SVT_ERROR("RC stats buffer not available \n");
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         } else if (config->rc_stats_buffer.sz == 0) {
             SVT_ERROR("RC stats buffer size is 0 \n");
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         }
     }
     if (config->profile > 2) {
         SVT_ERROR("The maximum allowed profile value is 2 \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     // Check if the current input video is conformant with the Level constraint
     if (scs->frame_rate > 240) {
         SVT_ERROR("The maximum allowed frame rate is 240 fps\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     // Check that the frame_rate is non-zero
     if (!scs->frame_rate) {
         SVT_ERROR("The frame rate should be greater than 0 fps \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (scs->static_config.frame_rate_numerator == 0 || scs->static_config.frame_rate_denominator == 0) {
         SVT_ERROR("The frame_rate_numerator and frame_rate_denominator must be greater than 0\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->recode_loop > 4) {
         SVT_ERROR("The recode_loop must be [0 - 4] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->rate_control_mode > SVT_AV2_RC_MODE_CBR) {
         SVT_ERROR("The rate control mode must be [0 - 2] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->look_ahead_distance > MAX_LAD && config->look_ahead_distance != (uint32_t)~0) {
         SVT_ERROR("The lookahead distance must be [0 - %d] \n", MAX_LAD);
 
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if ((unsigned)config->tile_rows > 6 || (unsigned)config->tile_columns > 6) {
         SVT_ERROR("Log2Tile rows/cols must be [0 - 6] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if ((1u << config->tile_rows) * (1u << config->tile_columns) > 128 || config->tile_columns > 4) {
         SVT_ERROR("MaxTiles is 128 and MaxTileCols is 16 (Annex A.3) \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->max_qp_allowed > MAX_QP_VALUE) {
         SVT_ERROR("MaxQpAllowed must be [0 - %d]\n", MAX_QP_VALUE);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     } else if (config->min_qp_allowed > MAX_QP_VALUE) {
         SVT_ERROR("MinQpAllowed must be [0 - %d]\n", MAX_QP_VALUE);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     } else if (config->min_qp_allowed > config->max_qp_allowed) {
         SVT_ERROR("MinQpAllowed must be smaller than or equal to MaxQpAllowed\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->use_fixed_qindex_offsets > 2) {
         SVT_ERROR("The use_fixed_qindex_offsets must be [0 - 2] \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->key_frame_qindex_offset < -64 || config->key_frame_qindex_offset > 63) {
         SVT_ERROR("Invalid key_frame_qindex_offset. key_frame_qindex_offset must be [-64 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
         if (config->qindex_offsets[i] < -64 || config->qindex_offsets[i] > 63) {
             SVT_ERROR("Invalid qindex_offsets. qindex_offsets must be [-64 - 63]\n");
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         }
     }
     if (config->key_frame_chroma_qindex_offset < -64 || config->key_frame_chroma_qindex_offset > 63) {
         SVT_ERROR(
             "Invalid key_frame_chroma_qindex_offset. key_frame_chroma_qindex_offset "
             "must be [-64 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->luma_y_dc_qindex_offset < -64 || config->luma_y_dc_qindex_offset > 63) {
         SVT_ERROR(
             "Invalid luma_y_dc_qindex_offset. luma_y_dc_qindex_offset "
             "must be [-64 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_u_dc_qindex_offset < -64 || config->chroma_u_dc_qindex_offset > 63) {
         SVT_ERROR(
             "Invalid chroma_u_dc_qindex_offset. chroma_u_dc_qindex_offset "
             "must be [-64 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_u_ac_qindex_offset < -64 || config->chroma_u_ac_qindex_offset > 63) {
         SVT_ERROR(
             "Invalid chroma_u_ac_qindex_offset. chroma_u_ac_qindex_offset "
             "must be [-64 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_v_dc_qindex_offset < -64 || config->chroma_v_dc_qindex_offset > 63) {
         SVT_ERROR(
             "Invalid chroma_v_dc_qindex_offset. chroma_v_dc_qindex_offset "
             "must be [-64 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_v_ac_qindex_offset < -64 || config->chroma_v_ac_qindex_offset > 63) {
         SVT_ERROR(
             "Invalid chroma_v_ac_qindex_offset. chroma_v_ac_qindex_offset "
             "must be [-64 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
         if (config->chroma_qindex_offsets[i] < -64 || config->chroma_qindex_offsets[i] > 63) {
             SVT_ERROR("Invalid chroma_qindex_offsets. chroma_qindex_offsets must be [-64 - 63]\n");
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         }
     }
     if (config->startup_qp_offset < -63 || config->startup_qp_offset > 63) {
         SVT_ERROR("Invalid startup_qp_offset. startup_qp_offset must be [-63 - 63]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->stat_report == 1) {
         SVT_WARN("Enabling StatReport can decrease encoding speed\n");
@@ -415,49 +415,49 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 
     if (config->stat_report > 1) {
         SVT_ERROR("Invalid StatReport. StatReport must be [0 - 1]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->screen_content_mode > 3) {
         SVT_ERROR("Invalid screen_content_mode. screen_content_mode must be [0 - 3]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (scs->static_config.aq_mode > 2) {
         SVT_ERROR("Invalid adaptive quantization (AQ) mode. AQ mode must be [0-2]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if ((config->encoder_bit_depth != 8) && (config->encoder_bit_depth != 10)) {
         SVT_ERROR("Encoder Bit Depth shall be only 8 or 10 \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     // Check if the EncoderBitDepth is conformant with the Profile constraint
     if ((config->profile == 0 || config->profile == 1) && config->encoder_bit_depth > 10) {
         SVT_ERROR("The encoder bit depth shall be equal to 8 or 10 for Main/High Profile\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->encoder_color_format != EB_YUV420) {
+    if (config->encoder_color_format != SVT_YUV420) {
         SVT_ERROR("Only support 420 now \n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->profile == 0 && config->encoder_color_format > EB_YUV420) {
+    if (config->profile == 0 && config->encoder_color_format > SVT_YUV420) {
         SVT_ERROR("Non 420 color format requires profile 1 or 2\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->profile == 1 && config->encoder_color_format != EB_YUV444) {
+    if (config->profile == 1 && config->encoder_color_format != SVT_YUV444) {
         SVT_ERROR("Profile 1 requires 4:4:4 color format\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->profile == 2 && config->encoder_bit_depth <= 10 && config->encoder_color_format != EB_YUV422) {
+    if (config->profile == 2 && config->encoder_bit_depth <= 10 && config->encoder_color_format != SVT_YUV422) {
         SVT_ERROR("Profile 2 bit-depth < 10 requires 4:2:2 color format\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->use_cpu_flags & EB_CPU_FLAGS_INVALID) {
+    if (config->use_cpu_flags & SVT_CPU_FLAGS_INVALID) {
 #ifdef ARCH_AARCH64
         SVT_ERROR(
             "param '--asm' have invalid value.\n"
@@ -468,19 +468,19 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             "Value should be [0 - 11] or [c, mmx, sse, sse2, sse3, ssse3, sse4_1, sse4_2, avx, "
             "avx2, avx512, avx512icl, max]\n");
 #endif
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     // HBD mode decision
     if (scs->enable_hbd_mode_decision < (int8_t)(-1) || scs->enable_hbd_mode_decision > 2) {
         SVT_ERROR("Invalid HBD mode decision flag [-1 - 2], your input: %d\n", scs->enable_hbd_mode_decision);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     // CDEF
     if (config->cdef_level > 4 || config->cdef_level < -1) {
         SVT_ERROR("Invalid CDEF level [0 - 4, -1 for auto], your input: %d\n", config->cdef_level);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     // Restoration Filtering
@@ -488,7 +488,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         config->enable_restoration_filtering != -1) {
         SVT_ERROR("Invalid restoration flag [0 - 1, -1 for auto], your input: %d\n",
                   config->enable_restoration_filtering);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->enable_mfmv != 0 && config->enable_mfmv != 1 && config->enable_mfmv != -1) {
@@ -496,21 +496,21 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             "Invalid motion field motion vector flag [0/1 or -1 for auto], your "
             "input: %d\n",
             config->enable_mfmv);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->fast_decode > 2) {
         SVT_ERROR(
             "Invalid fast decode flag [0 - 2, 0 for no decoder-targeted optimization], your "
             "input: %d\n",
             config->fast_decode);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->tune > TUNE_MS_SSIM) {
         SVT_ERROR(
             "Invalid tune flag [0 - 4, 0 for VQ, 1 for PSNR, 2 for SSIM, 3 for IQ, and 4 for MS_SSIM], your input: "
             "%d\n",
             config->tune);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->tune == TUNE_SSIM || config->tune == TUNE_IQ || config->tune == TUNE_MS_SSIM) {
         if (config->rate_control_mode != 0 || config->pred_structure == LOW_DELAY) {
@@ -518,7 +518,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                       config->tune == TUNE_SSIM     ? "SSIM"
                           : config->tune == TUNE_IQ ? "IQ"
                                                     : "MS_SSIM");
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         }
     }
 
@@ -527,11 +527,11 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->superres_mode,
                   SUPERRES_NONE,
                   SUPERRES_AUTO);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->superres_mode > 0 && ((config->rc_stats_buffer.sz || config->pass == ENC_FIRST_PASS))) {
         SVT_ERROR("superres is not supported for 2-pass\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->superres_qthres > MAX_QP_VALUE) {
@@ -539,7 +539,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->superres_qthres,
                   MIN_QP_VALUE,
                   MAX_QP_VALUE);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->superres_kf_qthres > MAX_QP_VALUE) {
@@ -547,7 +547,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->superres_kf_qthres,
                   MIN_QP_VALUE,
                   MAX_QP_VALUE);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->superres_kf_denom < MIN_SUPERRES_DENOM || config->superres_kf_denom > MAX_SUPERRES_DENOM) {
@@ -555,7 +555,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->superres_kf_denom,
                   MIN_SUPERRES_DENOM,
                   MAX_SUPERRES_DENOM);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->superres_denom < MIN_SUPERRES_DENOM || config->superres_denom > MAX_SUPERRES_DENOM) {
@@ -563,7 +563,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->superres_denom,
                   MIN_SUPERRES_DENOM,
                   MAX_SUPERRES_DENOM);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->resize_mode > RESIZE_RANDOM_ACCESS) {
@@ -571,7 +571,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->resize_mode,
                   RESIZE_NONE,
                   RESIZE_RANDOM_ACCESS);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->resize_kf_denom < MIN_RESIZE_DENOM || config->resize_kf_denom > MAX_RESIZE_DENOM) {
@@ -579,7 +579,7 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->resize_kf_denom,
                   MIN_RESIZE_DENOM,
                   MAX_RESIZE_DENOM);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->resize_denom < MIN_RESIZE_DENOM || config->resize_denom > MAX_RESIZE_DENOM) {
@@ -587,66 +587,66 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->resize_denom,
                   MIN_RESIZE_DENOM,
                   MAX_RESIZE_DENOM);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
-    if (config->matrix_coefficients == 0 && config->encoder_color_format != EB_YUV444) {
+    if (config->matrix_coefficients == 0 && config->encoder_color_format != SVT_YUV444) {
         SVT_ERROR(
             "Identity matrix (matrix_coefficient = 0) may be used only with 4:4:4 "
             "color format.\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->hierarchical_levels < 2 || config->hierarchical_levels > 5) {
         SVT_ERROR("Only hierarchical levels 2-5 is currently supported.\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR && config->intra_period_length == -1) {
         SVT_ERROR(
             "keyint = -1 is not supported for modes other than CRF rate control "
             "encoding modes.\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     // Block the use of M4 or lower for resolutions higher than 4K, unless allintra coding is used (due to memory constraints)
     if (!scs->allintra && (uint64_t)(scs->max_input_luma_width * scs->max_input_luma_height) > INPUT_SIZE_4K_TH &&
         config->enc_mode <= ENC_M4) {
         SVT_ERROR("8k+ resolution support is limited to M5 and faster presets.\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->pass > 0 && scs->static_config.enable_overlays) {
         SVT_ERROR(
             "The overlay frames feature is currently not supported with multi-pass "
             "encoding\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     int pass = config->pass;
 
     if (pass < 0 || pass > 2) {
         SVT_ERROR("%d pass encode is not supported. --pass has a range of [0-2]\n", pass);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->intra_refresh_type != 2 && pass > 0) {
         SVT_ERROR("Multi-pass encode only supports closed-gop configurations.\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->pass > 1 && config->rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("CRF does not support multi-pass. Use single pass.\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->aq_mode == 0 && config->rate_control_mode) {
         SVT_ERROR("Adaptive quantization can not be turned OFF when RC ON\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->sframe_dist < 0) {
         SVT_ERROR("Switch frame interval must be >= 0\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->sframe_dist > 0 && config->hierarchical_levels == 0) {
         SVT_ERROR("Switch frame feature does not support flat IPPP\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->sframe_dist > 0 &&
         (config->sframe_mode < SFRAME_STRICT_BASE || config->sframe_mode > SFRAME_DEC_POSI_BASE)) {
@@ -654,20 +654,20 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                   config->sframe_mode,
                   SFRAME_STRICT_BASE,
                   SFRAME_DEC_POSI_BASE);
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->sframe_posi.sframe_posis && !IS_SFRAME_FLEXIBLE_INSERT(config->sframe_mode)) {
         SVT_ERROR("S-Frame positions are only supported in S-Frame Flexible ARF mode\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->sframe_posi.sframe_qp_num && config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("S-Frame QP feature only supports CRF/CQP rate control mode\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if ((config->sframe_posi.sframe_qps && config->sframe_posi.sframe_qp_offsets) ||
         (config->sframe_qp > 0 && config->sframe_qp_offset != 0)) {
         SVT_ERROR("S-Frame QP feature cannot support QP value and QP offset at same time\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     /* Warnings about the use of features that are incomplete */
@@ -694,10 +694,10 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
                  config->matrix_coefficients);
     }
 
-    if (config->chroma_sample_position < EB_CSP_UNKNOWN || config->chroma_sample_position > EB_CSP_COLOCATED) {
-        if (config->chroma_sample_position != EB_CSP_RESERVED) {
+    if (config->chroma_sample_position < SVT_CSP_UNKNOWN || config->chroma_sample_position > SVT_CSP_COLOCATED) {
+        if (config->chroma_sample_position != SVT_CSP_RESERVED) {
             SVT_ERROR("Chroma sample position %d is unknown.\n", config->chroma_sample_position);
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         } else {
             SVT_WARN(
                 "Value %d for chroma_sample_position is reserved "
@@ -717,12 +717,12 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR(
             "Film grain denoise strength is only supported for values between "
             "[0,50]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->film_grain_denoise_apply != 0 && config->film_grain_denoise_apply != 1) {
         SVT_ERROR("The film grain denoise apply signal can only have a value of 0 or 1\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     // Limit 8K & 16K support
@@ -741,12 +741,12 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 
         if (config->superres_mode != 0) {
             SVT_ERROR("Superres is not supported for low-delay.\n");
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         }
 
         if (config->enable_overlays) {
             SVT_ERROR("Overlay is not supported for low-delay.\n");
-            return_error = EB_ErrorBadParameter;
+            return_error = SVT_ErrorBadParameter;
         }
     }
 
@@ -775,73 +775,73 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     }
     if (config->enable_qm && config->min_qm_level > config->max_qm_level) {
         SVT_ERROR("Min quant matrix level must not greater than max quant matrix level\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->enable_qm && config->min_chroma_qm_level > config->max_chroma_qm_level) {
         SVT_ERROR("Min chroma quant matrix level must not greater than max chroma quant matrix level\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->startup_mg_size != 0 && config->startup_mg_size != 2 && config->startup_mg_size != 3 &&
         config->startup_mg_size != 4) {
         SVT_ERROR("Startup MG size supported [0, 2, 3, 4]\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->startup_mg_size > config->hierarchical_levels) {
         SVT_ERROR("Startup MG size must less than or equal to hierarchical levels\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->startup_mg_size != 0 && config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF) {
         SVT_ERROR("Startup MG size feature only supports CRF/CQP rate control mode\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
     if (config->startup_qp_offset != 0 && config->rate_control_mode != 0) {
         SVT_ERROR("Startup QP offset only supports CRF/CQP rate control mode\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->variance_boost_strength < 1 || config->variance_boost_strength > 4) {
         SVT_ERROR("Variance Boost strength must be between 1 and 4\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->variance_octile < 1 || config->variance_octile > 8) {
         SVT_ERROR("Variance Boost octile must be between 1 and 8\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->tf_strength > 4) {
         SVT_ERROR("Temporal filtering strength must be between 0 and 4\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->variance_boost_curve > 2) {
         SVT_ERROR("Variance Boost curve must be between 0 and 2\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->luminance_qp_bias > 100) {
         SVT_ERROR("Luminance-based QP bias value must be between 0 and 100\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->sharpness > 7 || config->sharpness < -7) {
         SVT_ERROR("Sharpness level must be between -7 and 7\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->qp_scale_compress_strength > 3) {
         SVT_ERROR("QP scale compress strength must be between 0 and 3\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->max_tx_size != 32 && config->max_tx_size != 64) {
         SVT_ERROR("Supported Max TX size values are 32 and 64\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     if (config->ac_bias > 8.0 || config->ac_bias < 0.0) {
         SVT_ERROR("AC bias strength must be between 0.0 and 8.0\n");
-        return_error = EB_ErrorBadParameter;
+        return_error = SVT_ErrorBadParameter;
     }
 
     return return_error;
@@ -850,12 +850,12 @@ EbErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
 /**********************************
 Set Default Library Params
 **********************************/
-EbErrorType svt_av2_set_default_params(EbSvtAv2EncConfiguration* config_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     if (!config_ptr) {
-        SVT_ERROR("The EbSvtAv2EncConfiguration structure is empty!\n");
-        return EB_ErrorBadParameter;
+        SVT_ERROR("The SvtAv2EncConfiguration structure is empty!\n");
+        return SVT_ErrorBadParameter;
     }
     config_ptr->frame_rate_numerator     = 60000;
     config_ptr->frame_rate_denominator   = 1000;
@@ -904,7 +904,7 @@ EbErrorType svt_av2_set_default_params(EbSvtAv2EncConfiguration* config_ptr) {
     config_ptr->enable_mfmv                  = DEFAULT;
     config_ptr->enable_dg                    = 1;
     config_ptr->fast_decode                  = 0;
-    config_ptr->encoder_color_format         = EB_YUV420;
+    config_ptr->encoder_color_format         = SVT_YUV420;
     config_ptr->rtc                          = 0;
     // Rate control options
     // Set the default value toward more flexible rate allocation
@@ -930,7 +930,7 @@ EbErrorType svt_av2_set_default_params(EbSvtAv2EncConfiguration* config_ptr) {
     config_ptr->film_grain_denoise_apply    = 0;
 
     // CPU Flags
-    config_ptr->use_cpu_flags = EB_CPU_FLAGS_ALL;
+    config_ptr->use_cpu_flags = SVT_CPU_FLAGS_ALL;
 
     // Channel info
     config_ptr->level_of_parallelism = 0;
@@ -958,8 +958,8 @@ EbErrorType svt_av2_set_default_params(EbSvtAv2EncConfiguration* config_ptr) {
     config_ptr->color_primaries          = 2;
     config_ptr->transfer_characteristics = 2;
     config_ptr->matrix_coefficients      = 2;
-    config_ptr->color_range              = EB_CR_STUDIO_RANGE;
-    config_ptr->chroma_sample_position   = EB_CSP_UNKNOWN;
+    config_ptr->color_range              = SVT_CR_STUDIO_RANGE;
+    config_ptr->chroma_sample_position   = SVT_CSP_UNKNOWN;
     config_ptr->pass                     = 0;
     memset(&config_ptr->mastering_display, 0, sizeof(config_ptr->mastering_display));
     memset(&config_ptr->content_light_level, 0, sizeof(config_ptr->content_light_level));
@@ -1029,13 +1029,13 @@ static const char* level_to_str(unsigned in) {
     return ret;
 }
 
-static double get_extended_crf(EbSvtAv2EncConfiguration* config_ptr) {
+static double get_extended_crf(SvtAv2EncConfiguration* config_ptr) {
     return (double)config_ptr->qp + (double)config_ptr->extended_crf_qindex_offset / 4;
 }
 
 //#define DEBUG_BUFFERS
 void svt_av2_print_lib_params(SequenceControlSet* scs) {
-    EbSvtAv2EncConfiguration* config = &scs->static_config;
+    SvtAv2EncConfiguration* config = &scs->static_config;
 
     SVT_INFO("-------------------------------------------\n");
     if (config->pass == ENC_FIRST_PASS) {
@@ -1059,11 +1059,11 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
             "SVT [config]: bit-depth / color format \t\t\t\t\t: %d / "
             "%s\n",
             config->encoder_bit_depth,
-            config->encoder_color_format == EB_YUV400       ? "YUV400"
-                : config->encoder_color_format == EB_YUV420 ? "YUV420"
-                : config->encoder_color_format == EB_YUV422 ? "YUV422"
-                : config->encoder_color_format == EB_YUV444 ? "YUV444"
-                                                            : "Unknown color format");
+            config->encoder_color_format == SVT_YUV400       ? "YUV400"
+                : config->encoder_color_format == SVT_YUV420 ? "YUV420"
+                : config->encoder_color_format == SVT_YUV422 ? "YUV422"
+                : config->encoder_color_format == SVT_YUV444 ? "YUV444"
+                                                             : "Unknown color format");
 
         SVT_INFO("SVT [config]: preset / tune / pred struct \t\t\t\t\t: %d / %s / %s\n",
                  config->enc_mode,
@@ -1207,177 +1207,177 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
 * Parse Single Parameter
 **********************************/
 
-static EbErrorType str_to_int64(const char* nptr, int64_t* out, char** nextptr) {
+static SvtErrorType str_to_int64(const char* nptr, int64_t* out, char** nextptr) {
     char*   endptr;
     int64_t val;
 
     val = strtoll(nptr, &endptr, 0);
 
     if (endptr == nptr || (!nextptr && *endptr)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = val;
     if (nextptr) {
         *nextptr = endptr;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_int(const char* nptr, int32_t* out, char** nextptr) {
+static SvtErrorType str_to_int(const char* nptr, int32_t* out, char** nextptr) {
     char*   endptr;
     int32_t val;
 
     val = strtol(nptr, &endptr, 0);
 
     if (endptr == nptr || (!nextptr && *endptr)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = val;
     if (nextptr) {
         *nextptr = endptr;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_uint64(const char* nptr, uint64_t* out, char** nextptr) {
+static SvtErrorType str_to_uint64(const char* nptr, uint64_t* out, char** nextptr) {
     char*    endptr;
     uint64_t val;
 
     if (strtoll(nptr, NULL, 0) < 0) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     val = strtoull(nptr, &endptr, 0);
 
     if (endptr == nptr || (!nextptr && *endptr)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = val;
     if (nextptr) {
         *nextptr = endptr;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_uint(const char* nptr, uint32_t* out, char** nextptr) {
+static SvtErrorType str_to_uint(const char* nptr, uint32_t* out, char** nextptr) {
     char*    endptr;
     uint32_t val;
 
     if (strtol(nptr, NULL, 0) < 0) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     val = strtoul(nptr, &endptr, 0);
 
     if (endptr == nptr || (!nextptr && *endptr)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = val;
     if (nextptr) {
         *nextptr = endptr;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_int8(const char* nptr, int8_t* out, char** nextptr) {
+static SvtErrorType str_to_int8(const char* nptr, int8_t* out, char** nextptr) {
     char*   endptr;
     int32_t val;
 
     val = strtol(nptr, &endptr, 0);
 
     if (endptr == nptr || (!nextptr && *endptr)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     // check for the range
     if (val < INT8_MIN || val > INT8_MAX) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = (int8_t)val;
     if (nextptr) {
         *nextptr = endptr;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_uint8(const char* nptr, uint8_t* out, char** nextptr) {
+static SvtErrorType str_to_uint8(const char* nptr, uint8_t* out, char** nextptr) {
     char*    endptr;
     uint32_t val;
 
     if (strtol(nptr, NULL, 0) < 0) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     val = strtoul(nptr, &endptr, 0);
 
     if (endptr == nptr || (!nextptr && *endptr)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     // check for the range
     if (val > UINT8_MAX) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = (uint8_t)val;
     if (nextptr) {
         *nextptr = endptr;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 #define str_to_int32 str_to_int
 #define str_to_uint32 str_to_uint
 
-static EbErrorType str_to_double(const char* nptr, double* out, char** nextptr) {
+static SvtErrorType str_to_double(const char* nptr, double* out, char** nextptr) {
     char*  endptr;
     double val;
 
     val = strtod(nptr, &endptr);
 
     if (endptr == nptr || (!nextptr && *endptr)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = val;
     if (nextptr) {
         *nextptr = endptr;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 //assume the input list of values are in the format of "[v1,v2,v3,...]"
-#define PARSE_LIST(list_type)                                                                    \
-    static EbErrorType parse_list_##list_type(const char* nptr, list_type##_t* list, size_t n) { \
-        const char* ptr = nptr;                                                                  \
-        char*       endptr;                                                                      \
-        size_t      i = 0;                                                                       \
-        memset(list, 0, n * sizeof(*list));                                                      \
-        while (*ptr) {                                                                           \
-            if (*ptr == '[' || *ptr == ']') {                                                    \
-                ptr++;                                                                           \
-                continue;                                                                        \
-            }                                                                                    \
-            list_type##_t rawval;                                                                \
-            EbErrorType   err = str_to_##list_type(ptr, &rawval, &endptr);                       \
-            if (err != EB_ErrorNone)                                                             \
-                return err;                                                                      \
-            if (i >= n) {                                                                        \
-                return EB_ErrorBadParameter;                                                     \
-            } else if (*endptr == ',' || *endptr == ']') {                                       \
-                endptr++;                                                                        \
-            } else if (*endptr) {                                                                \
-                return EB_ErrorBadParameter;                                                     \
-            }                                                                                    \
-            list[i++] = rawval;                                                                  \
-            ptr       = endptr;                                                                  \
-        }                                                                                        \
-        return EB_ErrorNone;                                                                     \
+#define PARSE_LIST(list_type)                                                                     \
+    static SvtErrorType parse_list_##list_type(const char* nptr, list_type##_t* list, size_t n) { \
+        const char* ptr = nptr;                                                                   \
+        char*       endptr;                                                                       \
+        size_t      i = 0;                                                                        \
+        memset(list, 0, n * sizeof(*list));                                                       \
+        while (*ptr) {                                                                            \
+            if (*ptr == '[' || *ptr == ']') {                                                     \
+                ptr++;                                                                            \
+                continue;                                                                         \
+            }                                                                                     \
+            list_type##_t rawval;                                                                 \
+            SvtErrorType  err = str_to_##list_type(ptr, &rawval, &endptr);                        \
+            if (err != SVT_ErrorNone)                                                             \
+                return err;                                                                       \
+            if (i >= n) {                                                                         \
+                return SVT_ErrorBadParameter;                                                     \
+            } else if (*endptr == ',' || *endptr == ']') {                                        \
+                endptr++;                                                                         \
+            } else if (*endptr) {                                                                 \
+                return SVT_ErrorBadParameter;                                                     \
+            }                                                                                     \
+            list[i++] = rawval;                                                                   \
+            ptr       = endptr;                                                                   \
+        }                                                                                         \
+        return SVT_ErrorNone;                                                                     \
     }
 PARSE_LIST(int8)
 PARSE_LIST(uint8)
@@ -1410,31 +1410,31 @@ static uint32_t count_params(const char* nptr) {
 #ifdef _MSC_VER
 #define strcasecmp _stricmp
 #endif
-static EbErrorType str_to_bool(const char* nptr, bool* out) {
+static SvtErrorType str_to_bool(const char* nptr, bool* out) {
     bool val;
     if (!strcmp(nptr, "1") || !strcasecmp(nptr, "true") || !strcasecmp(nptr, "yes")) {
         val = true;
     } else if (!strcmp(nptr, "0") || !strcasecmp(nptr, "false") || !strcasecmp(nptr, "no")) {
         val = false;
     } else {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     *out = val;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_crf(const char* nptr, EbSvtAv2EncConfiguration* config_struct) {
-    double      crf;
-    EbErrorType return_error;
+static SvtErrorType str_to_crf(const char* nptr, SvtAv2EncConfiguration* config_struct) {
+    double       crf;
+    SvtErrorType return_error;
 
     return_error = str_to_double(nptr, &crf, NULL);
 
-    if (return_error == EB_ErrorBadParameter) {
+    if (return_error == SVT_ErrorBadParameter) {
         return return_error;
     }
     if (crf < 0) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     uint32_t extended_q_index           = (uint32_t)(crf * 4);
@@ -1446,15 +1446,15 @@ static EbErrorType str_to_crf(const char* nptr, EbSvtAv2EncConfiguration* config
     config_struct->aq_mode                    = 2;
     config_struct->extended_crf_qindex_offset = extended_crf_qindex_offset;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_keyint(const char* nptr, int32_t* out, bool* multi) {
+static SvtErrorType str_to_keyint(const char* nptr, int32_t* out, bool* multi) {
     char*      suff;
     const long keyint = strtol(nptr, &suff, 0);
 
     if (keyint > INT32_MAX || keyint < -2) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     switch (*suff) {
@@ -1470,19 +1470,19 @@ static EbErrorType str_to_keyint(const char* nptr, int32_t* out, bool* multi) {
     default:
         // else leave as untouched, we have an invalid keyint
         SVT_ERROR("Invalid keyint value: %s\n", nptr);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_bitrate(const char* nptr, uint32_t* out) {
+static SvtErrorType str_to_bitrate(const char* nptr, uint32_t* out) {
     char*        suff;
     const double bitrate = strtod(nptr, &suff);
 
     if (bitrate < 0 || bitrate > UINT32_MAX) {
         SVT_ERROR("Invalid bitrate value: %s\n", nptr);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     switch (*suff) {
@@ -1500,19 +1500,19 @@ static EbErrorType str_to_bitrate(const char* nptr, uint32_t* out) {
         *out = (uint32_t)(1000000 * bitrate);
         break;
     default:
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (*out > 100000000) {
         *out = 100000000;
         SVT_WARN("Bitrate value: %s has been set to 100000000\n", nptr);
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_profile(const char* nptr, EbAv1SeqProfile* out) {
+static SvtErrorType str_to_profile(const char* nptr, SvtAv2SeqProfile* out) {
     const struct {
-        const char*     name;
-        EbAv1SeqProfile profile;
+        const char*      name;
+        SvtAv2SeqProfile profile;
     } profiles[] = {
         {"main", MAIN_PROFILE},
         {"high", HIGH_PROFILE},
@@ -1524,23 +1524,23 @@ static EbErrorType str_to_profile(const char* nptr, EbAv1SeqProfile* out) {
     for (size_t i = 0; i < profiles_size; i++) {
         if (!strcmp(nptr, profiles[i].name)) {
             *out = profiles[i].profile;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_color_fmt(const char* nptr, EbColorFormat* out) {
+static SvtErrorType str_to_color_fmt(const char* nptr, SvtColorFormat* out) {
     const struct {
-        const char*   name;
-        EbColorFormat fmt;
+        const char*    name;
+        SvtColorFormat fmt;
     } color_formats[] = {
-        {"mono", EB_YUV400},
-        {"400", EB_YUV400},
-        {"420", EB_YUV420},
-        {"422", EB_YUV422},
-        {"444", EB_YUV444},
+        {"mono", SVT_YUV400},
+        {"400", SVT_YUV400},
+        {"420", SVT_YUV420},
+        {"422", SVT_YUV422},
+        {"444", SVT_YUV444},
     };
 
     const size_t color_format_size = sizeof(color_formats) / sizeof(color_formats[0]);
@@ -1548,14 +1548,14 @@ static EbErrorType str_to_color_fmt(const char* nptr, EbColorFormat* out) {
     for (size_t i = 0; i < color_format_size; i++) {
         if (!strcmp(nptr, color_formats[i].name)) {
             *out = color_formats[i].fmt;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_intra_rt(const char* nptr, SvtAv2IntraRefreshType* out) {
+static SvtErrorType str_to_intra_rt(const char* nptr, SvtAv2IntraRefreshType* out) {
     const struct {
         const char*            name;
         SvtAv2IntraRefreshType type;
@@ -1571,92 +1571,92 @@ static EbErrorType str_to_intra_rt(const char* nptr, SvtAv2IntraRefreshType* out
     for (size_t i = 0; i < refresh_type_size; i++) {
         if (!strcmp(nptr, refresh_types[i].name)) {
             *out = refresh_types[i].type;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_asm(const char* nptr, EbCpuFlags* out) {
+static SvtErrorType str_to_asm(const char* nptr, SvtCpuFlags* out) {
     // need to handle numbers in here since the numbers to no match the
     // internal representation
     const struct {
         const char* name;
-        EbCpuFlags  flag;
+        SvtCpuFlags flag;
     } simds[] = {
         {"c", 0},
         {"0", 0},
 #ifdef ARCH_X86_64
-        {"mmx", (EB_CPU_FLAGS_MMX << 1) - 1},
-        {"1", (EB_CPU_FLAGS_MMX << 1) - 1},
-        {"sse", (EB_CPU_FLAGS_SSE << 1) - 1},
-        {"2", (EB_CPU_FLAGS_SSE << 1) - 1},
-        {"sse2", (EB_CPU_FLAGS_SSE2 << 1) - 1},
-        {"3", (EB_CPU_FLAGS_SSE2 << 1) - 1},
-        {"sse3", (EB_CPU_FLAGS_SSE3 << 1) - 1},
-        {"4", (EB_CPU_FLAGS_SSE3 << 1) - 1},
-        {"ssse3", (EB_CPU_FLAGS_SSSE3 << 1) - 1},
-        {"5", (EB_CPU_FLAGS_SSSE3 << 1) - 1},
-        {"sse4_1", (EB_CPU_FLAGS_SSE4_1 << 1) - 1},
-        {"6", (EB_CPU_FLAGS_SSE4_1 << 1) - 1},
-        {"sse4_2", (EB_CPU_FLAGS_SSE4_2 << 1) - 1},
-        {"7", (EB_CPU_FLAGS_SSE4_2 << 1) - 1},
-        {"avx", (EB_CPU_FLAGS_AVX << 1) - 1},
-        {"8", (EB_CPU_FLAGS_AVX << 1) - 1},
-        {"avx2", (EB_CPU_FLAGS_AVX2 << 1) - 1},
-        {"9", (EB_CPU_FLAGS_AVX2 << 1) - 1},
-        {"avx512", (EB_CPU_FLAGS_AVX512VL << 1) - 1},
-        {"10", (EB_CPU_FLAGS_AVX512VL << 1) - 1},
-        {"avx512icl", (EB_CPU_FLAGS_AVX512ICL << 1) - 1},
-        {"11", (EB_CPU_FLAGS_AVX512ICL << 1) - 1},
+        {"mmx", (SVT_CPU_FLAGS_MMX << 1) - 1},
+        {"1", (SVT_CPU_FLAGS_MMX << 1) - 1},
+        {"sse", (SVT_CPU_FLAGS_SSE << 1) - 1},
+        {"2", (SVT_CPU_FLAGS_SSE << 1) - 1},
+        {"sse2", (SVT_CPU_FLAGS_SSE2 << 1) - 1},
+        {"3", (SVT_CPU_FLAGS_SSE2 << 1) - 1},
+        {"sse3", (SVT_CPU_FLAGS_SSE3 << 1) - 1},
+        {"4", (SVT_CPU_FLAGS_SSE3 << 1) - 1},
+        {"ssse3", (SVT_CPU_FLAGS_SSSE3 << 1) - 1},
+        {"5", (SVT_CPU_FLAGS_SSSE3 << 1) - 1},
+        {"sse4_1", (SVT_CPU_FLAGS_SSE4_1 << 1) - 1},
+        {"6", (SVT_CPU_FLAGS_SSE4_1 << 1) - 1},
+        {"sse4_2", (SVT_CPU_FLAGS_SSE4_2 << 1) - 1},
+        {"7", (SVT_CPU_FLAGS_SSE4_2 << 1) - 1},
+        {"avx", (SVT_CPU_FLAGS_AVX << 1) - 1},
+        {"8", (SVT_CPU_FLAGS_AVX << 1) - 1},
+        {"avx2", (SVT_CPU_FLAGS_AVX2 << 1) - 1},
+        {"9", (SVT_CPU_FLAGS_AVX2 << 1) - 1},
+        {"avx512", (SVT_CPU_FLAGS_AVX512VL << 1) - 1},
+        {"10", (SVT_CPU_FLAGS_AVX512VL << 1) - 1},
+        {"avx512icl", (SVT_CPU_FLAGS_AVX512ICL << 1) - 1},
+        {"11", (SVT_CPU_FLAGS_AVX512ICL << 1) - 1},
 #elif defined(ARCH_AARCH64)
-        {"neon", (EB_CPU_FLAGS_NEON << 1) - 1},
-        {"1", (EB_CPU_FLAGS_NEON << 1) - 1},
-        {"crc32", (EB_CPU_FLAGS_ARM_CRC32 << 1) - 1},
-        {"2", (EB_CPU_FLAGS_ARM_CRC32 << 1) - 1},
-        {"neon_dotprod", (EB_CPU_FLAGS_NEON_DOTPROD << 1) - 1},
-        {"3", (EB_CPU_FLAGS_NEON_DOTPROD << 1) - 1},
-        {"neon_i8mm", (EB_CPU_FLAGS_NEON_I8MM << 1) - 1},
-        {"4", (EB_CPU_FLAGS_NEON_I8MM << 1) - 1},
-        {"sve", (EB_CPU_FLAGS_SVE << 1) - 1},
-        {"5", (EB_CPU_FLAGS_SVE << 1) - 1},
-        {"sve2", (EB_CPU_FLAGS_SVE2 << 1) - 1},
-        {"6", (EB_CPU_FLAGS_SVE2 << 1) - 1},
+        {"neon", (SVT_CPU_FLAGS_NEON << 1) - 1},
+        {"1", (SVT_CPU_FLAGS_NEON << 1) - 1},
+        {"crc32", (SVT_CPU_FLAGS_ARM_CRC32 << 1) - 1},
+        {"2", (SVT_CPU_FLAGS_ARM_CRC32 << 1) - 1},
+        {"neon_dotprod", (SVT_CPU_FLAGS_NEON_DOTPROD << 1) - 1},
+        {"3", (SVT_CPU_FLAGS_NEON_DOTPROD << 1) - 1},
+        {"neon_i8mm", (SVT_CPU_FLAGS_NEON_I8MM << 1) - 1},
+        {"4", (SVT_CPU_FLAGS_NEON_I8MM << 1) - 1},
+        {"sve", (SVT_CPU_FLAGS_SVE << 1) - 1},
+        {"5", (SVT_CPU_FLAGS_SVE << 1) - 1},
+        {"sve2", (SVT_CPU_FLAGS_SVE2 << 1) - 1},
+        {"6", (SVT_CPU_FLAGS_SVE2 << 1) - 1},
 #endif
-        {"max", EB_CPU_FLAGS_ALL},
-        {"100", EB_CPU_FLAGS_ALL},
+        {"max", SVT_CPU_FLAGS_ALL},
+        {"100", SVT_CPU_FLAGS_ALL},
     };
     const size_t simds_size = sizeof(simds) / sizeof(simds[0]);
 
     for (size_t i = 0; i < simds_size; i++) {
         if (!strcmp(nptr, simds[i].name)) {
             *out = simds[i].flag;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    *out = EB_CPU_FLAGS_INVALID;
+    *out = SVT_CPU_FLAGS_INVALID;
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_color_primaries(const char* nptr, EbColorPrimaries* out) {
+static SvtErrorType str_to_color_primaries(const char* nptr, SvtColorPrimaries* out) {
     const struct {
-        const char*      name;
-        EbColorPrimaries primaries;
+        const char*       name;
+        SvtColorPrimaries primaries;
     } color_primaries[] = {
-        {"bt709", EB_CICP_CP_BT_709},
-        {"bt470m", EB_CICP_CP_BT_470_M},
-        {"bt470bg", EB_CICP_CP_BT_470_B_G},
-        {"bt601", EB_CICP_CP_BT_601},
-        {"smpte240", EB_CICP_CP_SMPTE_240},
-        {"film", EB_CICP_CP_GENERIC_FILM},
-        {"bt2020", EB_CICP_CP_BT_2020},
-        {"xyz", EB_CICP_CP_XYZ},
-        {"smpte431", EB_CICP_CP_SMPTE_431},
-        {"smpte432", EB_CICP_CP_SMPTE_432},
-        {"ebu3213", EB_CICP_CP_EBU_3213},
+        {"bt709", SVT_CICP_CP_BT_709},
+        {"bt470m", SVT_CICP_CP_BT_470_M},
+        {"bt470bg", SVT_CICP_CP_BT_470_B_G},
+        {"bt601", SVT_CICP_CP_BT_601},
+        {"smpte240", SVT_CICP_CP_SMPTE_240},
+        {"film", SVT_CICP_CP_GENERIC_FILM},
+        {"bt2020", SVT_CICP_CP_BT_2020},
+        {"xyz", SVT_CICP_CP_XYZ},
+        {"smpte431", SVT_CICP_CP_SMPTE_431},
+        {"smpte432", SVT_CICP_CP_SMPTE_432},
+        {"ebu3213", SVT_CICP_CP_EBU_3213},
     };
 
     const size_t color_primaries_size = sizeof(color_primaries) / sizeof(color_primaries[0]);
@@ -1664,34 +1664,34 @@ static EbErrorType str_to_color_primaries(const char* nptr, EbColorPrimaries* ou
     for (size_t i = 0; i < color_primaries_size; i++) {
         if (!strcmp(nptr, color_primaries[i].name)) {
             *out = color_primaries[i].primaries;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_transfer_characteristics(const char* nptr, EbTransferCharacteristics* out) {
+static SvtErrorType str_to_transfer_characteristics(const char* nptr, SvtTransferCharacteristics* out) {
     const struct {
-        const char*               name;
-        EbTransferCharacteristics tfc;
+        const char*                name;
+        SvtTransferCharacteristics tfc;
     } transfer_characteristics[] = {
-        {"bt709", EB_CICP_TC_BT_709},
-        {"bt470m", EB_CICP_TC_BT_470_M},
-        {"bt470bg", EB_CICP_TC_BT_470_B_G},
-        {"bt601", EB_CICP_TC_BT_601},
-        {"smpte240", EB_CICP_TC_SMPTE_240},
-        {"linear", EB_CICP_TC_LINEAR},
-        {"log100", EB_CICP_TC_LOG_100},
-        {"log100-sqrt10", EB_CICP_TC_LOG_100_SQRT10},
-        {"iec61966", EB_CICP_TC_IEC_61966},
-        {"bt1361", EB_CICP_TC_BT_1361},
-        {"srgb", EB_CICP_TC_SRGB},
-        {"bt2020-10", EB_CICP_TC_BT_2020_10_BIT},
-        {"bt2020-12", EB_CICP_TC_BT_2020_12_BIT},
-        {"smpte2084", EB_CICP_TC_SMPTE_2084},
-        {"smpte428", EB_CICP_TC_SMPTE_428},
-        {"hlg", EB_CICP_TC_HLG},
+        {"bt709", SVT_CICP_TC_BT_709},
+        {"bt470m", SVT_CICP_TC_BT_470_M},
+        {"bt470bg", SVT_CICP_TC_BT_470_B_G},
+        {"bt601", SVT_CICP_TC_BT_601},
+        {"smpte240", SVT_CICP_TC_SMPTE_240},
+        {"linear", SVT_CICP_TC_LINEAR},
+        {"log100", SVT_CICP_TC_LOG_100},
+        {"log100-sqrt10", SVT_CICP_TC_LOG_100_SQRT10},
+        {"iec61966", SVT_CICP_TC_IEC_61966},
+        {"bt1361", SVT_CICP_TC_BT_1361},
+        {"srgb", SVT_CICP_TC_SRGB},
+        {"bt2020-10", SVT_CICP_TC_BT_2020_10_BIT},
+        {"bt2020-12", SVT_CICP_TC_BT_2020_12_BIT},
+        {"smpte2084", SVT_CICP_TC_SMPTE_2084},
+        {"smpte428", SVT_CICP_TC_SMPTE_428},
+        {"hlg", SVT_CICP_TC_HLG},
     };
 
     const size_t transfer_characteristics_size = sizeof(transfer_characteristics) / sizeof(transfer_characteristics[0]);
@@ -1699,31 +1699,31 @@ static EbErrorType str_to_transfer_characteristics(const char* nptr, EbTransferC
     for (size_t i = 0; i < transfer_characteristics_size; i++) {
         if (!strcmp(nptr, transfer_characteristics[i].name)) {
             *out = transfer_characteristics[i].tfc;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_matrix_coefficients(const char* nptr, EbMatrixCoefficients* out) {
+static SvtErrorType str_to_matrix_coefficients(const char* nptr, SvtMatrixCoefficients* out) {
     const struct {
-        const char*          name;
-        EbMatrixCoefficients coeff;
+        const char*           name;
+        SvtMatrixCoefficients coeff;
     } matrix_coefficients[] = {
-        {"identity", EB_CICP_MC_IDENTITY},
-        {"bt709", EB_CICP_MC_BT_709},
-        {"fcc", EB_CICP_MC_FCC},
-        {"bt470bg", EB_CICP_MC_BT_470_B_G},
-        {"bt601", EB_CICP_MC_BT_601},
-        {"smpte240", EB_CICP_MC_SMPTE_240},
-        {"ycgco", EB_CICP_MC_SMPTE_YCGCO},
-        {"bt2020-ncl", EB_CICP_MC_BT_2020_NCL},
-        {"bt2020-cl", EB_CICP_MC_BT_2020_CL},
-        {"smpte2085", EB_CICP_MC_SMPTE_2085},
-        {"chroma-ncl", EB_CICP_MC_CHROMAT_NCL},
-        {"chroma-cl", EB_CICP_MC_CHROMAT_CL},
-        {"ictcp", EB_CICP_MC_ICTCP},
+        {"identity", SVT_CICP_MC_IDENTITY},
+        {"bt709", SVT_CICP_MC_BT_709},
+        {"fcc", SVT_CICP_MC_FCC},
+        {"bt470bg", SVT_CICP_MC_BT_470_B_G},
+        {"bt601", SVT_CICP_MC_BT_601},
+        {"smpte240", SVT_CICP_MC_SMPTE_240},
+        {"ycgco", SVT_CICP_MC_SMPTE_YCGCO},
+        {"bt2020-ncl", SVT_CICP_MC_BT_2020_NCL},
+        {"bt2020-cl", SVT_CICP_MC_BT_2020_CL},
+        {"smpte2085", SVT_CICP_MC_SMPTE_2085},
+        {"chroma-ncl", SVT_CICP_MC_CHROMAT_NCL},
+        {"chroma-cl", SVT_CICP_MC_CHROMAT_CL},
+        {"ictcp", SVT_CICP_MC_ICTCP},
     };
 
     const size_t matrix_coefficients_size = sizeof(matrix_coefficients) / sizeof(matrix_coefficients[0]);
@@ -1731,20 +1731,20 @@ static EbErrorType str_to_matrix_coefficients(const char* nptr, EbMatrixCoeffici
     for (size_t i = 0; i < matrix_coefficients_size; i++) {
         if (!strcmp(nptr, matrix_coefficients[i].name)) {
             *out = matrix_coefficients[i].coeff;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_color_range(const char* nptr, EbColorRange* out) {
+static SvtErrorType str_to_color_range(const char* nptr, SvtColorRange* out) {
     const struct {
-        const char*  name;
-        EbColorRange range;
+        const char*   name;
+        SvtColorRange range;
     } color_range[] = {
-        {"studio", EB_CR_STUDIO_RANGE},
-        {"full", EB_CR_FULL_RANGE},
+        {"studio", SVT_CR_STUDIO_RANGE},
+        {"full", SVT_CR_FULL_RANGE},
     };
 
     const size_t color_range_size = sizeof(color_range) / sizeof(color_range[0]);
@@ -1752,23 +1752,23 @@ static EbErrorType str_to_color_range(const char* nptr, EbColorRange* out) {
     for (size_t i = 0; i < color_range_size; i++) {
         if (!strcmp(nptr, color_range[i].name)) {
             *out = color_range[i].range;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_chroma_sample_position(const char* nptr, EbChromaSamplePosition* out) {
+static SvtErrorType str_to_chroma_sample_position(const char* nptr, SvtChromaSamplePosition* out) {
     const struct {
-        const char*            name;
-        EbChromaSamplePosition pos;
+        const char*             name;
+        SvtChromaSamplePosition pos;
     } chroma_sample_positions[] = {
-        {"unknown", EB_CSP_UNKNOWN},
-        {"vertical", EB_CSP_VERTICAL},
-        {"left", EB_CSP_VERTICAL},
-        {"colocated", EB_CSP_COLOCATED},
-        {"topleft", EB_CSP_COLOCATED},
+        {"unknown", SVT_CSP_UNKNOWN},
+        {"vertical", SVT_CSP_VERTICAL},
+        {"left", SVT_CSP_VERTICAL},
+        {"colocated", SVT_CSP_COLOCATED},
+        {"topleft", SVT_CSP_COLOCATED},
     };
 
     const size_t chroma_sample_positions_size = sizeof(chroma_sample_positions) / sizeof(chroma_sample_positions[0]);
@@ -1776,17 +1776,17 @@ static EbErrorType str_to_chroma_sample_position(const char* nptr, EbChromaSampl
     for (size_t i = 0; i < chroma_sample_positions_size; i++) {
         if (!strcmp(nptr, chroma_sample_positions[i].name)) {
             *out = chroma_sample_positions[i].pos;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_sframe_mode(const char* nptr, EbSFrameMode* out) {
+static SvtErrorType str_to_sframe_mode(const char* nptr, SvtSFrameMode* out) {
     const struct {
-        const char*  name;
-        EbSFrameMode mode;
+        const char*   name;
+        SvtSFrameMode mode;
     } sframe_mode[] = {
         {"strict", SFRAME_STRICT_BASE},
         {"nearest", SFRAME_NEAREST_BASE},
@@ -1799,14 +1799,14 @@ static EbErrorType str_to_sframe_mode(const char* nptr, EbSFrameMode* out) {
     for (size_t i = 0; i < sframe_mode_size; i++) {
         if (!strcmp(nptr, sframe_mode[i].name)) {
             *out = sframe_mode[i].mode;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_rc_mode(const char* nptr, uint8_t* out, uint8_t* aq_mode) {
+static SvtErrorType str_to_rc_mode(const char* nptr, uint8_t* out, uint8_t* aq_mode) {
     // separate rc mode enum to distinguish between cqp and crf modes
     enum rc_modes {
         RC_MODE_ZERO = 0, // unique mode in case user passes a literal 0
@@ -1861,12 +1861,12 @@ static EbErrorType str_to_rc_mode(const char* nptr, uint8_t* out, uint8_t* aq_mo
         break;
     default:
         SVT_ERROR("Invalid rc mode: %s\n", nptr);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType str_to_pred_struct(const char* nptr, PredStructure* pred_structure) {
+static SvtErrorType str_to_pred_struct(const char* nptr, PredStructure* pred_structure) {
     const struct {
         const char*   name;
         PredStructure mode;
@@ -1885,19 +1885,19 @@ static EbErrorType str_to_pred_struct(const char* nptr, PredStructure* pred_stru
     for (size_t i = 0; i < pred_structs_size; i++) {
         if (!strcmp(nptr, pred_structs[i].name)) {
             *pred_structure = pred_structs[i].mode;
-            return EB_ErrorNone;
+            return SVT_ErrorNone;
         }
     }
 
     SVT_ERROR("Invalid pred struct: %s\n", nptr);
-    return EB_ErrorBadParameter;
+    return SVT_ErrorBadParameter;
 }
 
-static EbErrorType str_to_frm_resz_evts(const char* nptr, SvtAv2FrameScaleEvts* evts) {
+static SvtErrorType str_to_frm_resz_evts(const char* nptr, SvtAv2FrameScaleEvts* evts) {
     const uint32_t param_count = count_params(nptr);
     if ((evts->evt_num != 0 && evts->evt_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "frame-resz-events", evts->evt_num);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (evts->start_frame_nums) {
         EB_FREE(evts->start_frame_nums);
@@ -1907,11 +1907,11 @@ static EbErrorType str_to_frm_resz_evts(const char* nptr, SvtAv2FrameScaleEvts* 
     return parse_list_uint64(nptr, evts->start_frame_nums, param_count);
 }
 
-static EbErrorType str_to_resz_kf_denoms(const char* nptr, SvtAv2FrameScaleEvts* evts) {
+static SvtErrorType str_to_resz_kf_denoms(const char* nptr, SvtAv2FrameScaleEvts* evts) {
     const uint32_t param_count = count_params(nptr);
     if ((evts->evt_num != 0 && evts->evt_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "frame-resz-kf-denoms", evts->evt_num);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (evts->resize_kf_denoms) {
         EB_FREE(evts->resize_kf_denoms);
@@ -1921,11 +1921,11 @@ static EbErrorType str_to_resz_kf_denoms(const char* nptr, SvtAv2FrameScaleEvts*
     return parse_list_uint32(nptr, evts->resize_kf_denoms, param_count);
 }
 
-static EbErrorType str_to_resz_denoms(const char* nptr, SvtAv2FrameScaleEvts* evts) {
+static SvtErrorType str_to_resz_denoms(const char* nptr, SvtAv2FrameScaleEvts* evts) {
     const uint32_t param_count = count_params(nptr);
     if ((evts->evt_num != 0 && evts->evt_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "frame-resz-denoms", evts->evt_num);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (evts->resize_denoms) {
         EB_FREE(evts->resize_denoms);
@@ -1935,11 +1935,11 @@ static EbErrorType str_to_resz_denoms(const char* nptr, SvtAv2FrameScaleEvts* ev
     return parse_list_uint32(nptr, evts->resize_denoms, param_count);
 }
 
-static EbErrorType str_to_sframe_posi(const char* nptr, SvtAv2SFramePositions* posis) {
+static SvtErrorType str_to_sframe_posi(const char* nptr, SvtAv2SFramePositions* posis) {
     const uint32_t param_count = count_params(nptr);
     if ((posis->sframe_num != 0 && posis->sframe_num != param_count) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "sframe-posi", posis->sframe_num);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (posis->sframe_posis) {
         EB_FREE(posis->sframe_posis);
@@ -1949,57 +1949,57 @@ static EbErrorType str_to_sframe_posi(const char* nptr, SvtAv2SFramePositions* p
     return parse_list_uint64(nptr, posis->sframe_posis, param_count);
 }
 
-static EbErrorType str_to_sframe_qp(const char* nptr, SvtAv2SFramePositions* posis, uint8_t* qp) {
+static SvtErrorType str_to_sframe_qp(const char* nptr, SvtAv2SFramePositions* posis, uint8_t* qp) {
     const uint32_t param_count = count_params(nptr);
     if ((posis->sframe_num != 0 && posis->sframe_num != param_count && param_count != 1) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "sframe-qp", posis->sframe_num);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (posis->sframe_qps) {
         EB_FREE(posis->sframe_qps);
     }
     EB_MALLOC(posis->sframe_qps, param_count * sizeof(uint8_t));
     posis->sframe_qp_num = param_count;
-    EbErrorType err      = parse_list_uint8(nptr, posis->sframe_qps, param_count);
+    SvtErrorType err     = parse_list_uint8(nptr, posis->sframe_qps, param_count);
     // check if the QP values are valid
     for (uint32_t i = 0; i < posis->sframe_qp_num; ++i) {
         if (posis->sframe_qps[i] < 1 || posis->sframe_qps[i] > 63) {
             SVT_ERROR("Error: Invalid S-Frame QP value. QPs must be [1 - 63]\n");
             EB_FREE(posis->sframe_qps);
             posis->sframe_qp_num = 0;
-            err                  = EB_ErrorBadParameter;
+            err                  = SVT_ErrorBadParameter;
         }
     }
     // If sframe-qp parameter contains only one value, apply it to all S-frames
-    if (err == EB_ErrorNone && param_count == 1) {
+    if (err == SVT_ErrorNone && param_count == 1) {
         *qp = posis->sframe_qps[0];
     }
     return err;
 }
 
-static EbErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv2SFramePositions* posis, int8_t* qp_offset) {
+static SvtErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv2SFramePositions* posis, int8_t* qp_offset) {
     const uint32_t param_count = count_params(nptr);
     if ((posis->sframe_num != 0 && posis->sframe_num != param_count && param_count != 1) || param_count == 0) {
         SVT_ERROR("Error: Size for the list passed to %s doesn't match %u\n", "sframe-qp-offset", posis->sframe_num);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (posis->sframe_qp_offsets) {
         EB_FREE(posis->sframe_qp_offsets);
     }
     EB_MALLOC(posis->sframe_qp_offsets, param_count * sizeof(int8_t));
     posis->sframe_qp_num = param_count;
-    EbErrorType err      = parse_list_int8(nptr, posis->sframe_qp_offsets, param_count);
+    SvtErrorType err     = parse_list_int8(nptr, posis->sframe_qp_offsets, param_count);
     // check if the QP offset values are valid
     for (uint32_t i = 0; i < posis->sframe_qp_num; ++i) {
         if (posis->sframe_qp_offsets[i] < -63 || posis->sframe_qp_offsets[i] > 63) {
             SVT_ERROR("Error: Invalid S-Frame QP offset value. QP offsets must be [-63 - 63]\n");
             EB_FREE(posis->sframe_qp_offsets);
             posis->sframe_qp_num = 0;
-            err                  = EB_ErrorBadParameter;
+            err                  = SVT_ErrorBadParameter;
         }
     }
     // If sframe-qp-offset parameter contains only one value, apply it to all S-frames
-    if (err == EB_ErrorNone && param_count == 1) {
+    if (err == SVT_ErrorNone && param_count == 1) {
         *qp_offset = posis->sframe_qp_offsets[0];
     }
     return err;
@@ -2009,29 +2009,29 @@ static EbErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv2SFramePositio
     do {                                                             \
         if (!strcmp(name, par)) {                                    \
             return_error = str_to_##opt(value, &config_struct->opt); \
-            if (return_error == EB_ErrorNone)                        \
+            if (return_error == SVT_ErrorNone)                       \
                 return return_error;                                 \
             uint32_t val;                                            \
             return_error = str_to_uint(value, &val, NULL);           \
-            if (return_error == EB_ErrorNone)                        \
+            if (return_error == SVT_ErrorNone)                       \
                 config_struct->opt = val;                            \
             return return_error;                                     \
         }                                                            \
     } while (0)
 
-#define COLOR_METADATA_OPT(par, opt)                                                                      \
-    do {                                                                                                  \
-        if (!strcmp(name, par))                                                                           \
-            return svt_aom_parse_##opt(&config_struct->opt, value) ? EB_ErrorNone : EB_ErrorBadParameter; \
+#define COLOR_METADATA_OPT(par, opt)                                                                        \
+    do {                                                                                                    \
+        if (!strcmp(name, par))                                                                             \
+            return svt_aom_parse_##opt(&config_struct->opt, value) ? SVT_ErrorNone : SVT_ErrorBadParameter; \
     } while (0)
 
-EB_API EbErrorType svt_av2_enc_parse_parameter(EbSvtAv2EncConfiguration* config_struct, const char* name,
-                                               const char* value) {
+SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_struct, const char* name,
+                                                 const char* value) {
     if (config_struct == NULL || name == NULL || value == NULL) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
-    EbErrorType return_error = EB_ErrorBadParameter;
+    SvtErrorType return_error = SVT_ErrorBadParameter;
 
     if (!strcmp(name, "keyint")) {
         return str_to_keyint(value, &config_struct->intra_period_length, &config_struct->multiply_keyint);
@@ -2056,27 +2056,27 @@ EB_API EbErrorType svt_av2_enc_parse_parameter(EbSvtAv2EncConfiguration* config_
 
     // custom enum fields
     if (!strcmp(name, "profile")) {
-        return str_to_profile(value, &config_struct->profile) == EB_ErrorBadParameter
+        return str_to_profile(value, &config_struct->profile) == SVT_ErrorBadParameter
             ? str_to_uint(value, (uint32_t*)&config_struct->profile, NULL)
-            : EB_ErrorNone;
+            : SVT_ErrorNone;
     }
 
     if (!strcmp(name, "color-format")) {
-        return str_to_color_fmt(value, &config_struct->encoder_color_format) == EB_ErrorBadParameter
+        return str_to_color_fmt(value, &config_struct->encoder_color_format) == SVT_ErrorBadParameter
             ? str_to_uint(value, (uint32_t*)&config_struct->encoder_color_format, NULL)
-            : EB_ErrorNone;
+            : SVT_ErrorNone;
     }
 
     if (!strcmp(name, "irefresh-type")) {
-        return str_to_intra_rt(value, &config_struct->intra_refresh_type) == EB_ErrorBadParameter
+        return str_to_intra_rt(value, &config_struct->intra_refresh_type) == SVT_ErrorBadParameter
             ? str_to_uint(value, (uint32_t*)&config_struct->intra_refresh_type, NULL)
-            : EB_ErrorNone;
+            : SVT_ErrorNone;
     }
 
     if (!strcmp(name, "sframe-mode")) {
-        return str_to_sframe_mode(value, &config_struct->sframe_mode) == EB_ErrorBadParameter
+        return str_to_sframe_mode(value, &config_struct->sframe_mode) == SVT_ErrorBadParameter
             ? str_to_uint(value, (uint32_t*)&config_struct->sframe_mode, NULL)
-            : EB_ErrorNone;
+            : SVT_ErrorNone;
     }
 
     if (!strcmp(name, "asm")) {
@@ -2099,11 +2099,11 @@ EB_API EbErrorType svt_av2_enc_parse_parameter(EbSvtAv2EncConfiguration* config_
 
     // arrays
     if (!strcmp(name, "qindex-offsets")) {
-        return parse_list_int32(value, config_struct->qindex_offsets, EB_MAX_TEMPORAL_LAYERS);
+        return parse_list_int32(value, config_struct->qindex_offsets, SVT_MAX_TEMPORAL_LAYERS);
     }
 
     if (!strcmp(name, "chroma-qindex-offsets")) {
-        return parse_list_int32(value, config_struct->chroma_qindex_offsets, EB_MAX_TEMPORAL_LAYERS);
+        return parse_list_int32(value, config_struct->chroma_qindex_offsets, SVT_MAX_TEMPORAL_LAYERS);
     }
 
     if (!strcmp(name, "lambda-scale-factors")) {
@@ -2217,10 +2217,10 @@ EB_API EbErrorType svt_av2_enc_parse_parameter(EbSvtAv2EncConfiguration* config_
         if (!strcmp(name, uint8_opts[i].name)) {
             uint32_t val;
             return_error = str_to_uint(value, &val, NULL);
-            if (return_error == EB_ErrorNone) {
+            if (return_error == SVT_ErrorNone) {
                 // add protection if the input param is roll-over
                 if (val > 255) {
-                    return EB_ErrorBadParameter;
+                    return SVT_ErrorBadParameter;
                 }
                 *uint8_opts[i].out = val;
             }
@@ -2308,10 +2308,10 @@ EB_API EbErrorType svt_av2_enc_parse_parameter(EbSvtAv2EncConfiguration* config_
         if (!strcmp(name, int8_opts[i].name)) {
             int32_t val;
             return_error = str_to_int(value, &val, NULL);
-            if (return_error == EB_ErrorNone) {
+            if (return_error == SVT_ErrorNone) {
                 // add protection if the input param is roll-over
                 if (val > 127 || val < -128) {
-                    return EB_ErrorBadParameter;
+                    return SVT_ErrorBadParameter;
                 }
                 *int8_opts[i].out = val;
             }

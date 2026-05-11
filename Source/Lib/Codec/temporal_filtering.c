@@ -2589,11 +2589,11 @@ static void set_hme_search_params_mctf(MeContext* ctx, uint8_t hme_search_level)
 
 // Produce the filtered alt-ref picture
 // - core function
-static EbErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs_list,
-                                                   EbPictureBufferDesc** list_input_picture_ptr, uint8_t index_center,
-                                                   MotionEstimationContext_t* me_context_ptr,
-                                                   const int32_t* noise_levels_log1p_fp16, int32_t segment_index,
-                                                   bool is_highbd) {
+static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs_list,
+                                                    EbPictureBufferDesc** list_input_picture_ptr, uint8_t index_center,
+                                                    MotionEstimationContext_t* me_context_ptr,
+                                                    const int32_t* noise_levels_log1p_fp16, int32_t segment_index,
+                                                    bool is_highbd) {
     DECLARE_ALIGNED(16, uint32_t, accumulator[BLK_PELS * MAX_PLANES]);
     DECLARE_ALIGNED(16, uint16_t, counter[BLK_PELS * MAX_PLANES]);
     uint32_t* accum[MAX_PLANES] = {accumulator, accumulator + BLK_PELS, accumulator + (BLK_PELS << 1)};
@@ -2948,20 +2948,21 @@ static EbErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs
 
                         if (ctx->tf_use_pred_64x64_only_th &&
                             (ctx->tf_use_pred_64x64_only_th == (uint8_t)~0 || tf_use_64x64_pred(ctx))) {
-                            tf_64x64_sub_pel_search(centre_pcs,
-                                                    ctx,
-                                                    pcs_list[frame_index],
-                                                    list_input_picture_ptr[frame_index],
-                                                    pred,
-                                                    pred_16bit,
-                                                    stride_pred,
-                                                    src_center_ptr,
-                                                    altref_buffer_highbd_ptr,
-                                                    stride,
-                                                    (uint32_t)blk_col * TF_BW,
-                                                    (uint32_t)blk_row * TF_BH,
-                                                    ss_x,
-                                                    (ctx->tf_ctrls.use_8bit_subpel) ? EB_EIGHT_BIT : encoder_bit_depth);
+                            tf_64x64_sub_pel_search(
+                                centre_pcs,
+                                ctx,
+                                pcs_list[frame_index],
+                                list_input_picture_ptr[frame_index],
+                                pred,
+                                pred_16bit,
+                                stride_pred,
+                                src_center_ptr,
+                                altref_buffer_highbd_ptr,
+                                stride,
+                                (uint32_t)blk_col * TF_BW,
+                                (uint32_t)blk_row * TF_BH,
+                                ss_x,
+                                (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth);
 
                             // Perform MC using the information acquired using the ME step
                             tf_64x64_inter_prediction(centre_pcs,
@@ -2985,20 +2986,21 @@ static EbErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs
                                                              is_highbd);
                         } else {
                             // 64x64 Sub-Pel search
-                            tf_64x64_sub_pel_search(centre_pcs,
-                                                    ctx,
-                                                    pcs_list[frame_index],
-                                                    list_input_picture_ptr[frame_index],
-                                                    pred,
-                                                    pred_16bit,
-                                                    stride_pred,
-                                                    src_center_ptr,
-                                                    altref_buffer_highbd_ptr,
-                                                    stride,
-                                                    (uint32_t)blk_col * TF_BW,
-                                                    (uint32_t)blk_row * TF_BH,
-                                                    ss_x,
-                                                    (ctx->tf_ctrls.use_8bit_subpel) ? EB_EIGHT_BIT : encoder_bit_depth);
+                            tf_64x64_sub_pel_search(
+                                centre_pcs,
+                                ctx,
+                                pcs_list[frame_index],
+                                list_input_picture_ptr[frame_index],
+                                pred,
+                                pred_16bit,
+                                stride_pred,
+                                src_center_ptr,
+                                altref_buffer_highbd_ptr,
+                                stride,
+                                (uint32_t)blk_col * TF_BW,
+                                (uint32_t)blk_row * TF_BH,
+                                ss_x,
+                                (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth);
 
                             // 32x32 Sub-Pel search
                             for (int block_row = 0; block_row < 2; block_row++) {
@@ -3019,7 +3021,7 @@ static EbErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs
                                         (uint32_t)blk_col * TF_BW,
                                         (uint32_t)blk_row * TF_BH,
                                         ss_x,
-                                        (ctx->tf_ctrls.use_8bit_subpel) ? EB_EIGHT_BIT : encoder_bit_depth);
+                                        (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth);
                                 }
                             }
 
@@ -3073,24 +3075,25 @@ static EbErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs
                                                 (uint32_t)blk_col * TF_BW,
                                                 (uint32_t)blk_row * TF_BH,
                                                 ss_x,
-                                                (ctx->tf_ctrls.use_8bit_subpel) ? EB_EIGHT_BIT : encoder_bit_depth);
+                                                (ctx->tf_ctrls.use_8bit_subpel) ? SVT_EIGHT_BIT : encoder_bit_depth);
 
                                             if (ctx->tf_ctrls.enable_8x8_pred) {
-                                                tf_8x8_sub_pel_search(
-                                                    centre_pcs,
-                                                    ctx,
-                                                    pcs_list[frame_index],
-                                                    list_input_picture_ptr[frame_index],
-                                                    pred,
-                                                    pred_16bit,
-                                                    stride_pred,
-                                                    src_center_ptr,
-                                                    altref_buffer_highbd_ptr,
-                                                    stride,
-                                                    (uint32_t)blk_col * TF_BW,
-                                                    (uint32_t)blk_row * TF_BH,
-                                                    ss_x,
-                                                    (ctx->tf_ctrls.use_8bit_subpel) ? EB_EIGHT_BIT : encoder_bit_depth);
+                                                tf_8x8_sub_pel_search(centre_pcs,
+                                                                      ctx,
+                                                                      pcs_list[frame_index],
+                                                                      list_input_picture_ptr[frame_index],
+                                                                      pred,
+                                                                      pred_16bit,
+                                                                      stride_pred,
+                                                                      src_center_ptr,
+                                                                      altref_buffer_highbd_ptr,
+                                                                      stride,
+                                                                      (uint32_t)blk_col * TF_BW,
+                                                                      (uint32_t)blk_row * TF_BH,
+                                                                      ss_x,
+                                                                      (ctx->tf_ctrls.use_8bit_subpel)
+                                                                          ? SVT_EIGHT_BIT
+                                                                          : encoder_bit_depth);
                                             }
 
                                             // Derive tf_32x32_block_split_flag
@@ -3161,16 +3164,16 @@ static EbErrorType produce_temporally_filtered_pic(PictureParentControlSet** pcs
     if (is_highbd) {
         EB_FREE_ALIGNED_ARRAY(predictor_16bit);
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // Produce the filtered alt-ref picture for low delay mode
 // - core function
-static EbErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet** pcs_list,
-                                                      EbPictureBufferDesc**     list_input_picture_ptr,
-                                                      uint8_t index_center, MotionEstimationContext_t* me_context_ptr,
-                                                      const int32_t* noise_levels_log1p_fp16, int32_t segment_index,
-                                                      bool is_highbd) {
+static SvtErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet** pcs_list,
+                                                       EbPictureBufferDesc**     list_input_picture_ptr,
+                                                       uint8_t index_center, MotionEstimationContext_t* me_context_ptr,
+                                                       const int32_t* noise_levels_log1p_fp16, int32_t segment_index,
+                                                       bool is_highbd) {
     DECLARE_ALIGNED(16, uint32_t, accumulator[BLK_PELS * MAX_PLANES]);
     DECLARE_ALIGNED(16, uint16_t, counter[BLK_PELS * MAX_PLANES]);
     uint32_t* accum[MAX_PLANES] = {accumulator, accumulator + BLK_PELS, accumulator + (BLK_PELS << 1)};
@@ -3536,7 +3539,7 @@ static EbErrorType produce_temporally_filtered_pic_ld(PictureParentControlSet** 
     if (is_highbd) {
         EB_FREE_ALIGNED_ARRAY(predictor_16bit);
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // This is an adaptation of the mehtod in the following paper:
@@ -3655,22 +3658,22 @@ void pad_and_decimate_filtered_pic(PictureParentControlSet* centre_pcs) {
                                                src_object->sixteenth_downsampled_picture_ptr);
 }
 
-static EbErrorType save_src_pic_buffers(PictureParentControlSet* centre_pcs) {
+static SvtErrorType save_src_pic_buffers(PictureParentControlSet* centre_pcs) {
     // save buffer from full size frame enhanced_unscaled_pic
     EbPictureBufferDesc* src_pic_ptr = centre_pcs->enhanced_unscaled_pic;
 
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv2EncConfiguration*   config   = &centre_pcs->scs->static_config;
+    SvtAv2EncConfiguration*     config   = &centre_pcs->scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
-    const uint8_t ss_x = (config->encoder_color_format == EB_YUV444) ? 0 : 1;
-    const uint8_t ss_y = (config->encoder_color_format >= EB_YUV422) ? 0 : 1;
+    const uint8_t ss_x = (config->encoder_color_format == SVT_YUV444) ? 0 : 1;
+    const uint8_t ss_y = (config->encoder_color_format >= SVT_YUV422) ? 0 : 1;
 
     input_pic_buf_desc_init_data.max_width  = src_pic_ptr->width;
     input_pic_buf_desc_init_data.max_height = src_pic_ptr->height;
 
-    input_pic_buf_desc_init_data.bit_depth    = (EbBitDepth)config->encoder_bit_depth;
-    input_pic_buf_desc_init_data.color_format = (EbColorFormat)config->encoder_color_format;
+    input_pic_buf_desc_init_data.bit_depth    = (SvtBitDepth)config->encoder_bit_depth;
+    input_pic_buf_desc_init_data.color_format = (SvtColorFormat)config->encoder_color_format;
     input_pic_buf_desc_init_data.border       = 0;
     input_pic_buf_desc_init_data.split_mode   = is_16bit ? true : false;
 
@@ -3736,23 +3739,23 @@ static EbErrorType save_src_pic_buffers(PictureParentControlSet* centre_pcs) {
                                       height_uv);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType save_y_src_pic_buffers(PictureParentControlSet* centre_pcs) {
+static SvtErrorType save_y_src_pic_buffers(PictureParentControlSet* centre_pcs) {
     // save buffer from full size frame enhanced_unscaled_pic
     EbPictureBufferDesc* src_pic_ptr = centre_pcs->enhanced_unscaled_pic;
     assert(src_pic_ptr != NULL);
 
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv2EncConfiguration*   config   = &centre_pcs->scs->static_config;
+    SvtAv2EncConfiguration*     config   = &centre_pcs->scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width  = src_pic_ptr->width;
     input_pic_buf_desc_init_data.max_height = src_pic_ptr->height;
 
-    input_pic_buf_desc_init_data.bit_depth    = (EbBitDepth)config->encoder_bit_depth;
-    input_pic_buf_desc_init_data.color_format = (EbColorFormat)config->encoder_color_format;
+    input_pic_buf_desc_init_data.bit_depth    = (SvtBitDepth)config->encoder_bit_depth;
+    input_pic_buf_desc_init_data.color_format = (SvtColorFormat)config->encoder_color_format;
     input_pic_buf_desc_init_data.border       = 0;
     input_pic_buf_desc_init_data.split_mode   = is_16bit ? true : false;
 
@@ -3784,7 +3787,7 @@ static EbErrorType save_y_src_pic_buffers(PictureParentControlSet* centre_pcs) {
                                       height_y);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static uint32_t filt_unfilt_dist(PictureParentControlSet* ppcs, EbPictureBufferDesc* filt,
@@ -3816,8 +3819,8 @@ static uint32_t filt_unfilt_dist(PictureParentControlSet* ppcs, EbPictureBufferD
     return (dist / (pic_width_in_b64 * pic_height_in_b64));
 }
 
-EbErrorType svt_av2_init_temporal_filtering(PictureParentControlSet** pcs_list, PictureParentControlSet* centre_pcs,
-                                            MotionEstimationContext_t* me_context_ptr, int32_t segment_index) {
+SvtErrorType svt_av2_init_temporal_filtering(PictureParentControlSet** pcs_list, PictureParentControlSet* centre_pcs,
+                                             MotionEstimationContext_t* me_context_ptr, int32_t segment_index) {
     uint8_t              index_center;
     EbPictureBufferDesc* central_picture_ptr;
     me_context_ptr->me_ctx->tf_ctrls = centre_pcs->tf_ctrls;
@@ -3982,5 +3985,5 @@ EbErrorType svt_av2_init_temporal_filtering(PictureParentControlSet** pcs_list, 
 
     svt_release_mutex(centre_pcs->temp_filt_mutex);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

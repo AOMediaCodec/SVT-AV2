@@ -654,7 +654,7 @@ class SubpelVarianceTest : public ::testing::TestWithParam<TestParams> {
         if (use_high_bit_depth) {
             mask = (1u << static_cast<unsigned>(use_high_bit_depth)) - 1;
         } else {
-            mask = (1u << EB_EIGHT_BIT) - 1;
+            mask = (1u << SVT_EIGHT_BIT) - 1;
         }
 
         if (!use_high_bit_depth) {
@@ -707,7 +707,7 @@ void SubpelVarianceTest::RefTest() {
 #if ARCH_AARCH64
     // Neon implementation of sub_pixel variance functions call variance
     // functions through the pointers setup by rtcd, so set them up properly.
-    svt_aom_setup_rtcd_internal(EB_CPU_FLAGS_NEON);
+    svt_aom_setup_rtcd_internal(SVT_CPU_FLAGS_NEON);
 #endif
     SVTRandom rnd_(0, mask);
 
@@ -744,7 +744,7 @@ void SubpelVarianceTest::ExtremeRefTest() {
 #if ARCH_AARCH64
     // Neon implementation of sub_pixel variance functions call variance
     // functions through the pointers setup by rtcd, so set them up properly.
-    svt_aom_setup_rtcd_internal(EB_CPU_FLAGS_NEON);
+    svt_aom_setup_rtcd_internal(SVT_CPU_FLAGS_NEON);
 #endif
     SVTRandom rnd_(0, mask);
     // Compare against reference.

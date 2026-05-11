@@ -107,19 +107,19 @@ void VideoSource::deinit_frame_buffer() {
     frame_size_ = 0;
 }
 
-EbErrorType VideoSource::init_frame_buffer() {
+SvtErrorType VideoSource::init_frame_buffer() {
     uint32_t luma_size =
         width_with_padding_ * height_with_padding_ * bytes_per_sample_;
     uint32_t chroma_size = luma_size >> (width_downsize_ + height_downsize_);
 
     // Determine
     if (frame_buffer_ == nullptr) {
-        frame_buffer_ = (EbSvtIOFormat *)malloc(sizeof(EbSvtIOFormat));
+        frame_buffer_ = (SvtIOFormat *)malloc(sizeof(SvtIOFormat));
         if (frame_buffer_ == nullptr)
-            return EB_ErrorInsufficientResources;
+            return SVT_ErrorInsufficientResources;
     }
 
-    memset(frame_buffer_, 0, sizeof(EbSvtIOFormat));
+    memset(frame_buffer_, 0, sizeof(SvtIOFormat));
     // SVT-AV2 use pixel size as stride?
     frame_buffer_->y_stride = width_with_padding_;
     frame_buffer_->cb_stride = (width_with_padding_ >> width_downsize_);
@@ -129,7 +129,7 @@ EbErrorType VideoSource::init_frame_buffer() {
     frame_buffer_->luma = (uint8_t *)malloc(luma_size);
     if (frame_buffer_->luma == nullptr) {
         deinit_frame_buffer();
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     memset(frame_buffer_->luma, 0, luma_size);
 
@@ -137,7 +137,7 @@ EbErrorType VideoSource::init_frame_buffer() {
     frame_buffer_->cb = (uint8_t *)malloc(chroma_size);
     if (frame_buffer_->cb == nullptr) {
         deinit_frame_buffer();
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     memset(frame_buffer_->cb, 0, chroma_size);
 
@@ -145,11 +145,11 @@ EbErrorType VideoSource::init_frame_buffer() {
     frame_buffer_->cr = (uint8_t *)malloc(chroma_size);
     if (frame_buffer_->cr == nullptr) {
         deinit_frame_buffer();
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     memset(frame_buffer_->cr, 0, chroma_size);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 VideoFileSource::VideoFileSource(const std::string &file_name,
@@ -270,11 +270,11 @@ uint32_t VideoFileSource::read_input_frame() {
 }
 
 /*!\brief Prepare stream. */
-EbErrorType VideoFileSource::open_source(const uint32_t init_pos,
-                                         const uint32_t frame_count) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType VideoFileSource::open_source(const uint32_t init_pos,
+                                          const uint32_t frame_count) {
+    SvtErrorType return_error = SVT_ErrorNone;
     if (file_handle_ != nullptr)
-        return EB_ErrorNone;
+        return SVT_ErrorNone;
     std::string full_path = get_vector_dir() + "/" + file_name_.c_str();
 
     FOPEN(file_handle_, full_path.c_str(), "rb");
@@ -287,7 +287,7 @@ EbErrorType VideoFileSource::open_source(const uint32_t init_pos,
             "    For unix like system, run 'make TestVectors', or build "
             "TestVectors project on "
             "VisualStudio.\r\n");
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     // Seek to begin
@@ -295,17 +295,17 @@ EbErrorType VideoFileSource::open_source(const uint32_t init_pos,
 
     // Get file info before prepare buffer
     return_error = parse_file_info();
-    if (return_error != EB_ErrorNone) {
+    if (return_error != SVT_ErrorNone) {
         fclose(file_handle_);
         file_handle_ = nullptr;
         return return_error;
     }
 
     // Prepare buffer
-    if (EB_ErrorNone != init_frame_buffer()) {
+    if (SVT_ErrorNone != init_frame_buffer()) {
         fclose(file_handle_);
         file_handle_ = nullptr;
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     if (init_pos_ < file_frames_)
         init_pos_ = init_pos;
@@ -324,10 +324,10 @@ EbErrorType VideoFileSource::open_source(const uint32_t init_pos,
         }
     }
 
-    if (seek_to_frame(init_pos_) != EB_ErrorNone) {
+    if (seek_to_frame(init_pos_) != SVT_ErrorNone) {
         fclose(file_handle_);
         file_handle_ = nullptr;
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
 
     current_frame_index_ = -1;
@@ -341,7 +341,7 @@ EbErrorType VideoFileSource::open_source(const uint32_t init_pos,
             "Y4M Source");
     }
 #endif
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 /*!\brief Close stream. */
 void VideoFileSource::close_source() {
@@ -362,12 +362,12 @@ void VideoFileSource::close_source() {
     file_frames_ = 0;
 }
 
-EbSvtIOFormat *VideoFileSource::get_frame_by_index(const uint32_t index) {
+SvtIOFormat *VideoFileSource::get_frame_by_index(const uint32_t index) {
     if (index >= frame_count_)
         return nullptr;
 
     // Seek to frame by index
-    if (seek_to_frame(index) != EB_ErrorNone)
+    if (seek_to_frame(index) != SVT_ErrorNone)
         return nullptr;
 
     frame_size_ = read_input_frame();
@@ -384,7 +384,7 @@ EbSvtIOFormat *VideoFileSource::get_frame_by_index(const uint32_t index) {
     return frame_buffer_;
 }
 
-EbSvtIOFormat *VideoFileSource::get_next_frame() {
+SvtIOFormat *VideoFileSource::get_next_frame() {
     // printf("Get Next Frame:%d\r\n", current_frame_index_ + 1);
     if ((uint32_t)(current_frame_index_ + 1) >= frame_count_)
         return nullptr;
@@ -392,7 +392,7 @@ EbSvtIOFormat *VideoFileSource::get_next_frame() {
     if (init_pos_ + (current_frame_index_ + 1) >= file_frames_ &&
         current_frame_index_ != -1) {
         // Seek to frame by index
-        if (seek_to_frame(current_frame_index_ + 1) != EB_ErrorNone)
+        if (seek_to_frame(current_frame_index_ + 1) != SVT_ErrorNone)
             return nullptr;
     }
 

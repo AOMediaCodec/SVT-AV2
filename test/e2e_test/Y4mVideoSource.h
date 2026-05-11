@@ -30,9 +30,9 @@ class Y4MVideoSource : public VideoFileSource {
     ~Y4MVideoSource();
 
   protected:
-    EbErrorType parse_file_info() override;
+    SvtErrorType parse_file_info() override;
     uint32_t read_input_frame() override;
-    EbErrorType seek_to_frame(const uint32_t index) override;
+    SvtErrorType seek_to_frame(const uint32_t index) override;
 
   private:
     uint32_t header_length_;

@@ -30,8 +30,8 @@ class YuvVideoSource : public VideoFileSource {
     ~YuvVideoSource();
 
   protected:
-    EbErrorType parse_file_info() override;
-    EbErrorType seek_to_frame(const uint32_t index) override;
+    SvtErrorType parse_file_info() override;
+    SvtErrorType seek_to_frame(const uint32_t index) override;
 };
 }  // namespace svt_av2_video_source
 #endif  //_SVT_TEST_VIDEO_SOURCE_H_

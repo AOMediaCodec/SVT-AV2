@@ -33,7 +33,7 @@ static void set_unscaled_input_16bit(PictureControlSet* pcs) {
     uint16_t             ss_x       = pcs->ppcs->scs->subsampling_x;
     uint16_t             ss_y       = pcs->ppcs->scs->subsampling_y;
     svt_aom_copy_buffer_info(input_pic, pcs->input_frame16bit);
-    if (input_pic->bit_depth == EB_EIGHT_BIT) {
+    if (input_pic->bit_depth == SVT_EIGHT_BIT) {
         svt_aom_convert_pic_8bit_to_16bit(input_pic, output_pic, ss_x, ss_y);
     } else {
         uint16_t* planes[3] = {
@@ -42,8 +42,8 @@ static void set_unscaled_input_16bit(PictureControlSet* pcs) {
     }
 }
 
-static EbErrorType copy_recon_enc(SequenceControlSet* scs, EbPictureBufferDesc* recon_picture_src,
-                                  EbPictureBufferDesc* recon_picture_dst, int num_planes, int skip_copy) {
+static SvtErrorType copy_recon_enc(SequenceControlSet* scs, EbPictureBufferDesc* recon_picture_src,
+                                   EbPictureBufferDesc* recon_picture_dst, int num_planes, int skip_copy) {
     recon_picture_dst->border       = recon_picture_src->border;
     recon_picture_dst->width        = recon_picture_src->width;
     recon_picture_dst->height       = recon_picture_src->height;
@@ -145,7 +145,7 @@ static EbErrorType copy_recon_enc(SequenceControlSet* scs, EbPictureBufferDesc* 
         }
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlSet* pcs, SequenceControlSet* scs) {
@@ -164,9 +164,9 @@ static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlS
     EbPictureBufferDesc* ps_recon_pic_temp;
     ps_recon_pic_temp = &recon_pic_temp;
 
-    EbErrorType return_error = copy_recon_enc(scs, recon_ptr, ps_recon_pic_temp, num_planes, 0);
+    SvtErrorType return_error = copy_recon_enc(scs, recon_ptr, ps_recon_pic_temp, num_planes, 0);
 
-    if (return_error != EB_ErrorNone) {
+    if (return_error != SVT_ErrorNone) {
         ps_recon_pic_temp = NULL;
         assert(0);
     }
@@ -221,7 +221,7 @@ static void cdef_context_dctor(EbPtr p) {
 /******************************************************
  * Cdef Context Constructor
  ******************************************************/
-EbErrorType svt_aom_cdef_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index) {
+SvtErrorType svt_aom_cdef_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index) {
     CdefContext* cdef_ctx;
     EB_CALLOC_ARRAY(cdef_ctx, 1);
     thread_ctx->priv  = cdef_ctx;
@@ -233,7 +233,7 @@ EbErrorType svt_aom_cdef_context_ctor(EbThreadContext* thread_ctx, const EbEncHa
     cdef_ctx->cdef_output_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->cdef_results_resource_ptr,
                                                                            index);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 #define default_mse_uv 1040400

@@ -32,15 +32,15 @@ YuvVideoSource::YuvVideoSource(const std::string &file_name,
 YuvVideoSource::~YuvVideoSource() {
 }
 
-EbErrorType YuvVideoSource::parse_file_info() {
+SvtErrorType YuvVideoSource::parse_file_info() {
     if (file_handle_ == nullptr)
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
 
     // Prepare buffer
-    if (EB_ErrorNone != init_frame_buffer()) {
+    if (SVT_ErrorNone != init_frame_buffer()) {
         fclose(file_handle_);
         file_handle_ = nullptr;
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
 
     cal_yuv_plane_param();
@@ -58,16 +58,16 @@ EbErrorType YuvVideoSource::parse_file_info() {
 
     // Calculate frame count
     file_frames_ = file_length_ / frame_length_;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType YuvVideoSource::seek_to_frame(const uint32_t index) {
+SvtErrorType YuvVideoSource::seek_to_frame(const uint32_t index) {
     if (file_handle_ == nullptr)
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     uint32_t real_index = init_pos_ + index;
     if (real_index >= file_frames_)
         real_index = real_index % file_frames_;
     if (fseek(file_handle_, real_index * frame_length_, SEEK_SET) != 0)
-        return EB_ErrorInsufficientResources;
-    return EB_ErrorNone;
+        return SVT_ErrorInsufficientResources;
+    return SVT_ErrorNone;
 }

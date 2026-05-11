@@ -42,15 +42,15 @@ typedef struct RestContext {
     int32_t* rst_tmpbuf;
 } RestContext;
 
-void        svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs);
-void        svt_av2_loop_restoration_filter_frame(int32_t* rst_tmpbuf, Yv12BufferConfig* frame, Av1Common* cm,
-                                                  int32_t optimized_lr);
-EbErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
-EbErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
-void        pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs);
-void        restoration_seg_search(int32_t* rst_tmpbuf, Yv12BufferConfig* org_fts, const Yv12BufferConfig* src,
-                                   Yv12BufferConfig* trial_frame_rst, PictureControlSet* pcs, uint32_t segment_index);
-void        rest_finish_search(PictureControlSet* pcs);
+void         svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs);
+void         svt_av2_loop_restoration_filter_frame(int32_t* rst_tmpbuf, Yv12BufferConfig* frame, Av1Common* cm,
+                                                   int32_t optimized_lr);
+SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
+SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
+void         pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs);
+void         restoration_seg_search(int32_t* rst_tmpbuf, Yv12BufferConfig* org_fts, const Yv12BufferConfig* src,
+                                    Yv12BufferConfig* trial_frame_rst, PictureControlSet* pcs, uint32_t segment_index);
+void         rest_finish_search(PictureControlSet* pcs);
 
 static void rest_context_dctor(EbPtr p) {
     EbThreadContext* thread_ctx = (EbThreadContext*)p;
@@ -68,13 +68,13 @@ static void rest_context_dctor(EbPtr p) {
 /******************************************************
  * Rest Context Constructor
  ******************************************************/
-EbErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
-                                      int demux_index) {
-    const SequenceControlSet*       scs    = enc_handle_ptr->scs_instance->scs;
-    const EbSvtAv2EncConfiguration* config = &scs->static_config;
-    RestContext*                    context_ptr;
-    const bool                      allintra = scs->allintra;
-    const bool                      rtc_tune = scs->static_config.rtc;
+SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+                                       int demux_index) {
+    const SequenceControlSet*     scs    = enc_handle_ptr->scs_instance->scs;
+    const SvtAv2EncConfiguration* config = &scs->static_config;
+    RestContext*                  context_ptr;
+    const bool                    allintra = scs->allintra;
+    const bool                    rtc_tune = scs->static_config.rtc;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = rest_context_dctor;
@@ -106,7 +106,7 @@ EbErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHa
         init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
         init_data.max_width          = (uint16_t)scs->max_input_luma_width;
         init_data.max_height         = (uint16_t)scs->max_input_luma_height;
-        init_data.bit_depth          = is_16bit ? EB_SIXTEEN_BIT : EB_EIGHT_BIT;
+        init_data.bit_depth          = is_16bit ? SVT_SIXTEEN_BIT : SVT_EIGHT_BIT;
         init_data.color_format       = config->encoder_color_format;
         init_data.border             = AOM_RESTORATION_FRAME_BORDER;
         init_data.split_mode         = false;
@@ -119,9 +119,9 @@ EbErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHa
             context_ptr->org_rec_frame = NULL;
         }
         if (!is_16bit) {
-            context_ptr->trial_frame_rst->bit_depth = EB_EIGHT_BIT;
+            context_ptr->trial_frame_rst->bit_depth = SVT_EIGHT_BIT;
             if (scs->use_boundaries_in_rest_search) {
-                context_ptr->org_rec_frame->bit_depth = EB_EIGHT_BIT;
+                context_ptr->org_rec_frame->bit_depth = SVT_EIGHT_BIT;
             }
         }
         context_ptr->rst_tmpbuf = NULL;
@@ -131,7 +131,7 @@ EbErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHa
         }
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // If using boundaries during the filter search, copy the recon pic to a new buffer (to
@@ -366,7 +366,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 } else {
                     // convert non-reference frame buffer from 16-bit to 8-bit, to export recon and
                     // psnr/ssim calculation
-                    if (is_16bit && scs->static_config.encoder_bit_depth == EB_EIGHT_BIT) {
+                    if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
                         EbPictureBufferDesc* ref_pic_ptr       = ppcs->enc_dec_ptr->recon_pic;
                         EbPictureBufferDesc* ref_pic_16bit_ptr = ppcs->enc_dec_ptr->recon_pic_16bit;
                         // Y
@@ -417,18 +417,18 @@ void* svt_aom_rest_kernel(void* input_ptr) {
             // PSNR and SSIM Calculation.
             if (superres_recode) { // superres needs psnr to compute rdcost
                 // Note: if superres recode is actived, memory needs to be freed in packetization process by calling free_temporal_filtering_buffer()
-                EbErrorType return_error = psnr_calculations(pcs, scs, false);
-                if (return_error != EB_ErrorNone) {
+                SvtErrorType return_error = psnr_calculations(pcs, scs, false);
+                if (return_error != SVT_ErrorNone) {
                     svt_aom_assert_err(0,
                                        "Couldn't allocate memory for uncompressed 10bit buffers for PSNR "
                                        "calculations");
                 }
             } else {
-                EbErrorType return_error = EB_ErrorNone;
+                SvtErrorType return_error = SVT_ErrorNone;
                 if (pcs->ppcs->compute_psnr) {
                     // Note: if temporal_filtering is used, memory needs to be freed in the last of these calls
                     return_error = psnr_calculations(pcs, scs, !pcs->ppcs->compute_ssim);
-                    if (return_error != EB_ErrorNone) {
+                    if (return_error != SVT_ErrorNone) {
                         svt_aom_assert_err(0,
                                            "Couldn't allocate memory for uncompressed 10bit buffers for PSNR "
                                            "calculations");
@@ -436,7 +436,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 }
                 if (pcs->ppcs->compute_ssim) {
                     return_error = svt_aom_ssim_calculations(pcs, scs, true /* free memory here */);
-                    if (return_error != EB_ErrorNone) {
+                    if (return_error != SVT_ErrorNone) {
                         svt_aom_assert_err(0,
                                            "Couldn't allocate memory for uncompressed 10bit buffers for SSIM "
                                            "calculations");

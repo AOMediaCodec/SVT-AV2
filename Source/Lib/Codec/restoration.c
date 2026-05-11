@@ -72,7 +72,7 @@ static int32_t count_units_in_tile(int32_t unit_size, int32_t tile_size) {
     return AOMMAX((tile_size + (unit_size >> 1)) / unit_size, 1);
 }
 
-EbErrorType svt_av2_alloc_restoration_struct(struct Av1Common* cm, RestorationInfo* rsi, int32_t is_uv) {
+SvtErrorType svt_av2_alloc_restoration_struct(struct Av1Common* cm, RestorationInfo* rsi, int32_t is_uv) {
     // We need to allocate enough space for restoration units to cover the
     // largest tile. Without CONFIG_MAX_TILE, this is always the tile at the
     // top-left and we can use av1_get_tile_rect(). With CONFIG_MAX_TILE, we have
@@ -104,7 +104,7 @@ EbErrorType svt_av2_alloc_restoration_struct(struct Av1Common* cm, RestorationIn
 
     EB_MALLOC_ARRAY(rsi->unit_info, nunits);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void extend_frame_lowbd(uint8_t* data, int32_t width, int32_t height, int32_t stride, int32_t border_horz,
@@ -1682,8 +1682,8 @@ void svt_av2_loop_restoration_save_boundary_lines(const Yv12BufferConfig* frame,
 }
 
 // Assumes cm->rst_info[p].restoration_unit_size is already initialized
-EbErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm) {
-    EbErrorType   return_error = EB_ErrorNone;
+SvtErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm) {
+    SvtErrorType  return_error = SVT_ErrorNone;
     const int32_t num_planes   = 3; // av1_num_planes(cm);
     for (int32_t p = 0; p < num_planes; ++p) {
         return_error = svt_av2_alloc_restoration_struct(cm, &pcs->rst_info[p], p > 0);

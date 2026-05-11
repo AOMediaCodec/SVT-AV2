@@ -52,12 +52,12 @@ using namespace svt_av2_video_source;
 
 /** SvtAv2Context is a set of test contexts in whole test progress */
 typedef struct {
-    EbComponentType
+    SvtComponentType
         *enc_handle; /**< encoder handle, created from encoder library */
-    EbSvtAv2EncConfiguration enc_params; /**< encoder parameter set */
-    EbBufferHeaderType
+    SvtAv2EncConfiguration enc_params; /**< encoder parameter set */
+    SvtBufferHeaderType
         *output_stream_buffer; /**< output buffer of encoder in test */
-    EbBufferHeaderType
+    SvtBufferHeaderType
         *input_picture_buffer; /**< input buffer of encoder in test */
 } SvtAv2Context;
 
@@ -133,9 +133,9 @@ class SvtAv2E2ETestFramework : public ::testing::TestWithParam<EncTestSetting> {
 
   public:
     static VideoSource *prepare_video_src(const TestVideoVector &vector);
-    static EbColorFormat setup_video_format(VideoColorFormat fmt);
+    static SvtColorFormat setup_video_format(VideoColorFormat fmt);
     static void setup_src_param(const VideoSource *source,
-                                EbSvtAv2EncConfiguration &config);
+                                SvtAv2EncConfiguration &config);
     /** get reconstructed frame from encoder, it should call after send data
      * @param ctxt  context of encoder
      * @param recon  video frame queue of reconstructed
@@ -150,11 +150,11 @@ class SvtAv2E2ETestFramework : public ::testing::TestWithParam<EncTestSetting> {
     /** write compressed data into file
      * @param output  compressed data from encoder
      */
-    void write_compress_data(const EbBufferHeaderType *output);
+    void write_compress_data(const SvtBufferHeaderType *output);
     /** process compressed data by write to file for send to decoder
      * @param data  compressed data from encoder
      */
-    void process_compress_data(const EbBufferHeaderType *data);
+    void process_compress_data(const SvtBufferHeaderType *data);
     /** send compressed data to decoder
      * @param data  compressed data from encoder, single OBU
      * @param size  size of compressed data

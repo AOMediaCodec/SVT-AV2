@@ -56,9 +56,9 @@ Tasks & Questions
     -Need a ReconPicture for each candidate.
     -I don't see a way around doing the copies in temp memory and then copying it in...
 */
-EbErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint8_t sb_size_pix,
-                                             uint16_t sb_origin_x, uint16_t sb_origin_y, uint16_t sb_index,
-                                             EncMode enc_mode, bool rtc, bool allintra, PictureControlSet* pcs) {
+SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr, uint8_t sb_size_pix,
+                                              uint16_t sb_origin_x, uint16_t sb_origin_y, uint16_t sb_index,
+                                              EncMode enc_mode, bool rtc, bool allintra, PictureControlSet* pcs) {
     larget_coding_unit_ptr->dctor = svt_aom_largest_coding_unit_dctor;
 
     // ************ SB ***************
@@ -133,5 +133,5 @@ EbErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr,
     EB_CALLOC_ARRAY(larget_coding_unit_ptr->ptree, blocks_to_alloc);
     setup_ptree(larget_coding_unit_ptr->ptree, 0, sb_size_pix == 128 ? SV1_BLOCK_128X128 : SV1_BLOCK_64X64, min_bsize);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

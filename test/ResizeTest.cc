@@ -44,10 +44,10 @@ static const uint8_t TST_STUFF = 0xBB;
 extern "C" void setup_test_env();
 extern "C" void reset_test_env();
 
-extern "C" EbErrorType svt_av2_resize_plane_horizontal(
+extern "C" SvtErrorType svt_av2_resize_plane_horizontal(
     const uint8_t *const input, int height, int width, int in_stride,
     uint8_t *output, int height2, int width2, int out_stride);
-extern "C" EbErrorType svt_av2_highbd_resize_plane_horizontal(
+extern "C" SvtErrorType svt_av2_highbd_resize_plane_horizontal(
     const uint16_t *const input, int height, int width, int in_stride,
     uint16_t *output, int height2, int width2, int out_stride, int bd);
 

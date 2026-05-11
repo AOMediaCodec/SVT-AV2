@@ -96,9 +96,9 @@ static void set_global_motion_field(PictureControlSet* pcs) {
 }
 
 #if CONFIG_EXTQUANT
-void svt_av2_build_quantizer(EbBitDepth bit_depth, int32_t y_dc_delta_q,
+void svt_av2_build_quantizer(SvtBitDepth bit_depth, int32_t y_dc_delta_q,
 #else
-void svt_av2_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth, int32_t y_dc_delta_q,
+void svt_av2_build_quantizer(PictureParentControlSet* pcs, SvtBitDepth bit_depth, int32_t y_dc_delta_q,
 #endif
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
 #if CONFIG_EXTQUANT
@@ -108,9 +108,9 @@ void svt_av2_build_quantizer(PictureParentControlSet* pcs, EbBitDepth bit_depth,
     int32_t i, q, quant_qtx;
 
 #if CONFIG_EXTQUANT
-    int qindex_range = (bit_depth == EB_EIGHT_BIT     ? QINDEX_RANGE_8_BITS
-                            : bit_depth == EB_TEN_BIT ? QINDEX_RANGE_10_BITS
-                                                      : QINDEX_RANGE);
+    int qindex_range = (bit_depth == SVT_EIGHT_BIT     ? QINDEX_RANGE_8_BITS
+                            : bit_depth == SVT_TEN_BIT ? QINDEX_RANGE_10_BITS
+                                                       : QINDEX_RANGE);
     for (q = 0; q < qindex_range; q++) {
         const int qrounding_factor = q == 0 ? 64 : 48;
         const int qzbin_factor     = svt_aom_get_qzbin_factor(q, base_y_dc_delta_q, bit_depth);
@@ -436,9 +436,9 @@ static void mode_decision_configuration_context_dctor(EbPtr p) {
 /******************************************************
  * Mode Decision Configuration Context Constructor
  ******************************************************/
-EbErrorType svt_aom_mode_decision_configuration_context_ctor(EbThreadContext*   thread_ctx,
-                                                             const EbEncHandle* enc_handle_ptr, int input_index,
-                                                             int output_index) {
+SvtErrorType svt_aom_mode_decision_configuration_context_ctor(EbThreadContext*   thread_ctx,
+                                                              const EbEncHandle* enc_handle_ptr, int input_index,
+                                                              int output_index) {
     ModeDecisionConfigurationContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
@@ -449,7 +449,7 @@ EbErrorType svt_aom_mode_decision_configuration_context_ctor(EbThreadContext*   
         enc_handle_ptr->rate_control_results_resource_ptr, input_index);
     context_ptr->mode_decision_configuration_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->enc_dec_tasks_resource_ptr, output_index);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /******************************************************
@@ -818,8 +818,8 @@ static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
 }
 #endif // CONFIG_SMVP_IMPROVEMENT
 
-EbErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
-int32_t     svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
+SvtErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
+int32_t      svt_aom_noise_log1p_fp16(int32_t noise_level_fp16);
 
 static void generate_ibc_data(PictureControlSet* pcs) {
     const int pic_width  = pcs->ppcs->aligned_width;
@@ -1350,7 +1350,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             pcs->pic_block_based_depth_refinement_level = 0;
             pcs->pic_lpd0_lvl                           = 0;
             pcs->pic_lpd1_lvl                           = 0;
-            pcs->pic_bypass_encdec = scs->static_config.encoder_bit_depth != EB_EIGHT_BIT ? 0 : pcs->pic_bypass_encdec;
+            pcs->pic_bypass_encdec = scs->static_config.encoder_bit_depth != SVT_EIGHT_BIT ? 0 : pcs->pic_bypass_encdec;
         }
         // Post the results to the MD processes
         uint16_t tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;

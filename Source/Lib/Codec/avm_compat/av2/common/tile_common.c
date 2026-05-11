@@ -21,7 +21,7 @@
 /* av2_common_int.h brings in CommonTileParams, TileInfoSyntax,
  * AVMMIN/AVMMAX, ALIGN_POWER_OF_TWO, AV2_MAX_TILE_COLS/ROWS,
  * MI_SIZE_LOG2 (via enums.h). */
-/* definitions.h must come first — it defines EbBitDepth (EB_EIGHT_BIT etc.)
+/* definitions.h must come first — it defines SvtBitDepth (SVT_EIGHT_BIT etc.)
  * which quant_common.h references through av2_common_int.h -> blockd.h. */
 #include "definitions.h"
 #include "av2_common_int.h"

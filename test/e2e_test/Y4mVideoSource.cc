@@ -43,9 +43,9 @@ Y4MVideoSource::Y4MVideoSource(const std::string& file_name,
 Y4MVideoSource::~Y4MVideoSource() {
 }
 
-EbErrorType Y4MVideoSource::parse_file_info() {
+SvtErrorType Y4MVideoSource::parse_file_info() {
     if (file_handle_ == nullptr)
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
 
     // Get file length
     fseek(file_handle_, 0, SEEK_END);
@@ -57,7 +57,7 @@ EbErrorType Y4MVideoSource::parse_file_info() {
     EbConfig cfg{};
     cfg.input_file = file_handle_;
     if (check_if_y4m(&cfg) != true)
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     read_y4m_header(&cfg);
 
     width_ = cfg.config.source_width;
@@ -79,7 +79,7 @@ EbErrorType Y4MVideoSource::parse_file_info() {
     // Calculate frame count
     file_frames_ = (file_length_ - header_length_) / frame_length_;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 uint32_t Y4MVideoSource::read_input_frame() {
@@ -108,10 +108,10 @@ uint32_t Y4MVideoSource::read_input_frame() {
     return VideoFileSource::read_input_frame();
 }
 
-EbErrorType Y4MVideoSource::seek_to_frame(const uint32_t index) {
+SvtErrorType Y4MVideoSource::seek_to_frame(const uint32_t index) {
     if (file_handle_ == nullptr) {
         printf("Error file handle\r\n");
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     uint32_t real_index = init_pos_ + index;
     if (real_index >= file_frames_)
@@ -119,6 +119,6 @@ EbErrorType Y4MVideoSource::seek_to_frame(const uint32_t index) {
     if (fseek(file_handle_,
               real_index * frame_length_ + header_length_,
               SEEK_SET) != 0)
-        return EB_ErrorInsufficientResources;
-    return EB_ErrorNone;
+        return SVT_ErrorInsufficientResources;
+    return SVT_ErrorNone;
 }

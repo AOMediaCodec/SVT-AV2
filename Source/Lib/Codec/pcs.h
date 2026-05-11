@@ -218,7 +218,7 @@ typedef struct PictureControlSet {
     // GOP
     uint64_t         picture_number;
     uint8_t          temporal_layer_index;
-    EbColorFormat    color_format;
+    SvtColorFormat   color_format;
     EncDecSegments** enc_dec_segment_ctrl;
     uint16_t         enc_dec_coded_sb_count;
 
@@ -766,13 +766,13 @@ typedef struct PictureParentControlSet {
 
     uint8_t hbd_md;
 
-    EbBufferHeaderType* input_ptr; // input picture buffer
-    uint8_t             log2_tile_rows;
-    uint8_t             log2_tile_cols;
-    uint8_t             log2_sb_size;
-    TileGroupInfo*      tile_group_info;
-    uint8_t             tile_group_cols;
-    uint8_t             tile_group_rows;
+    SvtBufferHeaderType* input_ptr; // input picture buffer
+    uint8_t              log2_tile_rows;
+    uint8_t              log2_tile_cols;
+    uint8_t              log2_sb_size;
+    TileGroupInfo*       tile_group_info;
+    uint8_t              tile_group_cols;
+    uint8_t              tile_group_rows;
 
     bool      idr_flag;
     bool      cra_flag;
@@ -1042,8 +1042,8 @@ typedef struct PictureParentControlSet {
     bool    frame_resize_enabled;
     uint8_t resize_denom;
     // reference scaling random access event
-    EbRefFrameScale resize_evt;
-    bool            rc_reset_flag;
+    SvtRefFrameScale resize_evt;
+    bool             rc_reset_flag;
 
     bool    frame_superres_enabled;
     uint8_t superres_denom;
@@ -1171,22 +1171,22 @@ typedef struct TplDispResults {
 } TplDispResults;
 
 typedef struct PictureControlSetInitData {
-    uint16_t      picture_width;
-    uint16_t      picture_height;
-    uint16_t      border;
-    EbBitDepth    bit_depth;
-    EbColorFormat color_format;
-    uint32_t      b64_size;
+    uint16_t       picture_width;
+    uint16_t       picture_height;
+    uint16_t       border;
+    SvtBitDepth    bit_depth;
+    SvtColorFormat color_format;
+    uint32_t       b64_size;
     // since we still have lot of code assuming 64x64 SB, we add a new paramter supporting
     // both128x128 and 64x64, ultimately the fixed code supporting 64x64 should be upgraded to use
     // 128x128 and sb_size could be removed.
-    uint32_t                 sb_size;
-    uint16_t                 enc_dec_segment_col;
-    uint16_t                 enc_dec_segment_row;
-    EncMode                  enc_mode;
-    EbSvtAv2EncConfiguration static_config;
-    int8_t                   hbd_md;
-    uint8_t                  mfmv;
+    uint32_t               sb_size;
+    uint16_t               enc_dec_segment_col;
+    uint16_t               enc_dec_segment_row;
+    EncMode                enc_mode;
+    SvtAv2EncConfiguration static_config;
+    int8_t                 hbd_md;
+    uint8_t                mfmv;
     // init value for child pcs
     uint8_t tile_row_count;
     uint8_t tile_column_count;
@@ -1226,23 +1226,23 @@ typedef struct PictureControlSetInitData {
 
 uint32_t svt_aom_get_out_buffer_size(uint32_t picture_width, uint32_t picture_height);
 
-EbErrorType svt_aom_picture_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-EbErrorType svt_aom_recon_coef_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-EbErrorType svt_aom_picture_parent_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-EbErrorType svt_aom_me_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-EbErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr);
-EbErrorType ppcs_update_param(PictureParentControlSet* ppcs);
-EbErrorType pcs_update_param(PictureControlSet* pcs);
-EbErrorType me_update_param(MotionEstimationData* me_data, struct SequenceControlSet* scs);
-EbErrorType recon_coef_update_param(EncDecSet* recon_coef, struct SequenceControlSet* scs);
-bool        svt_aom_is_pic_skipped(PictureParentControlSet* pcs);
+SvtErrorType svt_aom_picture_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_recon_coef_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_picture_parent_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_me_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr);
+SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs);
+SvtErrorType pcs_update_param(PictureControlSet* pcs);
+SvtErrorType me_update_param(MotionEstimationData* me_data, struct SequenceControlSet* scs);
+SvtErrorType recon_coef_update_param(EncDecSet* recon_coef, struct SequenceControlSet* scs);
+bool         svt_aom_is_pic_skipped(PictureParentControlSet* pcs);
 void svt_aom_get_gm_needed_resolutions(uint8_t ds_lvl, bool* gm_need_full, bool* gm_need_quart, bool* gm_need_sixteen);
 
-EbErrorType b64_geom_init(struct SequenceControlSet* scs, uint16_t width, uint16_t height, B64Geom** b64_geoms);
-EbErrorType sb_geom_init(struct SequenceControlSet* scs, uint16_t width, uint16_t height, SbGeom** sb_geoms);
-EbErrorType alloc_sb_geoms(SbGeom** geom, int width, int height);
-void        free_sb_geoms(SbGeom* geom);
-void        copy_sb_geoms(SbGeom* dst_geom, SbGeom* src_geom, uint16_t width, uint16_t height);
+SvtErrorType b64_geom_init(struct SequenceControlSet* scs, uint16_t width, uint16_t height, B64Geom** b64_geoms);
+SvtErrorType sb_geom_init(struct SequenceControlSet* scs, uint16_t width, uint16_t height, SbGeom** sb_geoms);
+SvtErrorType alloc_sb_geoms(SbGeom** geom, int width, int height);
+void         free_sb_geoms(SbGeom* geom);
+void         copy_sb_geoms(SbGeom* dst_geom, SbGeom* src_geom, uint16_t width, uint16_t height);
 
 #ifdef __cplusplus
 }

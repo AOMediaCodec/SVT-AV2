@@ -18,7 +18,7 @@
 /********************************
  * External Function
  ********************************/
-EbErrorType init_encoder(EbConfig* app_cfg);
-EbErrorType de_init_encoder(EbConfig* app_cfg);
+SvtErrorType init_encoder(EbConfig* app_cfg);
+SvtErrorType de_init_encoder(EbConfig* app_cfg);
 
 #endif // EbAppContext_h

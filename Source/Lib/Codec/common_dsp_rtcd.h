@@ -38,10 +38,10 @@ extern "C" {
 
 // Helper Functions
 #if defined ARCH_X86_64 || defined ARCH_AARCH64
-EbCpuFlags svt_aom_get_cpu_flags();
-EbCpuFlags svt_aom_get_cpu_flags_to_use();
+SvtCpuFlags svt_aom_get_cpu_flags();
+SvtCpuFlags svt_aom_get_cpu_flags_to_use();
 #endif
-void svt_aom_setup_common_rtcd_internal(EbCpuFlags flags);
+void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags);
 
 void svt_av2_copy_wxh_8bit_c(uint8_t *src, uint32_t src_stride, uint8_t *dst, uint32_t dst_stride, uint32_t height, uint32_t width);
 RTCD_EXTERN void(*svt_av2_copy_wxh_8bit)(uint8_t *src, uint32_t src_stride, uint8_t *dst, uint32_t dst_stride, uint32_t height, uint32_t width);

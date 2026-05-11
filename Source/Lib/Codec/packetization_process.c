@@ -44,12 +44,12 @@ typedef struct PacketizationContext {
     uint64_t disp_order_continuity_count;
 } PacketizationContext;
 
-void        free_temporal_filtering_buffer(PictureControlSet* pcs);
-void        svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs);
-void        svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);
-void        pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs);
-void        svt_aom_update_rc_counts(PictureParentControlSet* ppcs);
-EbErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
+void         free_temporal_filtering_buffer(PictureControlSet* pcs);
+void         svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs);
+void         svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs);
+void         pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs);
+void         svt_aom_update_rc_counts(PictureParentControlSet* ppcs);
+SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
 
 static void packetization_context_dctor(EbPtr p) {
     EbThreadContext*      thread_ctx = (EbThreadContext*)p;
@@ -57,8 +57,8 @@ static void packetization_context_dctor(EbPtr p) {
     EB_FREE_ARRAY(obj);
 }
 
-EbErrorType svt_aom_packetization_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                               int rate_control_index, int demux_index, int me_port_index) {
+SvtErrorType svt_aom_packetization_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                int rate_control_index, int demux_index, int me_port_index) {
     PacketizationContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
@@ -74,7 +74,7 @@ EbErrorType svt_aom_packetization_context_ctor(EbThreadContext* thread_ctx, cons
     context_ptr->picture_decision_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->picture_decision_results_resource_ptr, me_port_index);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static inline int get_reorder_queue_pos(const EncodeContext* enc_ctx, int delta) {
@@ -97,7 +97,7 @@ static uint32_t count_frames_in_next_tu(const EncodeContext* enc_ctx, uint32_t* 
             return 0;
         }
 
-        const EbBufferHeaderType* output_stream_ptr = (EbBufferHeaderType*)wrapper->object_ptr;
+        const SvtBufferHeaderType* output_stream_ptr = (SvtBufferHeaderType*)wrapper->object_ptr;
         *data_size += output_stream_ptr->n_filled_len;
 
         i++;
@@ -105,7 +105,7 @@ static uint32_t count_frames_in_next_tu(const EncodeContext* enc_ctx, uint32_t* 
         if (queue_entry_ptr->show_frame) {
             break;
         }
-        if (output_stream_ptr->flags & EB_BUFFERFLAG_EOS) {
+        if (output_stream_ptr->flags & SVT_BUFFERFLAG_EOS) {
             break;
         }
 
@@ -114,10 +114,10 @@ static uint32_t count_frames_in_next_tu(const EncodeContext* enc_ctx, uint32_t* 
 }
 
 static int pts_descend(const void* pa, const void* pb) {
-    EbObjectWrapper*    a  = *(EbObjectWrapper**)pa;
-    EbObjectWrapper*    b  = *(EbObjectWrapper**)pb;
-    EbBufferHeaderType* ba = (EbBufferHeaderType*)(a->object_ptr);
-    EbBufferHeaderType* bb = (EbBufferHeaderType*)(b->object_ptr);
+    EbObjectWrapper*     a  = *(EbObjectWrapper**)pa;
+    EbObjectWrapper*     b  = *(EbObjectWrapper**)pb;
+    SvtBufferHeaderType* ba = (SvtBufferHeaderType*)(a->object_ptr);
+    SvtBufferHeaderType* bb = (SvtBufferHeaderType*)(b->object_ptr);
     return (int)(bb->pts - ba->pts);
 }
 
@@ -267,8 +267,8 @@ static void print_detailed_frame_info(PacketizationContext*            context_p
 static void collect_frames_info(PacketizationContext* context_ptr, const EncodeContext* enc_ctx, int frames) {
     for (int i = 0; i < frames; i++) {
         PacketizationReorderEntry* queue_entry_ptr   = get_reorder_queue_entry(enc_ctx, i);
-        EbBufferHeaderType*        output_stream_ptr = (EbBufferHeaderType*)
-                                                    queue_entry_ptr->output_stream_wrapper_ptr->object_ptr;
+        SvtBufferHeaderType*       output_stream_ptr = (SvtBufferHeaderType*)
+                                                     queue_entry_ptr->output_stream_wrapper_ptr->object_ptr;
 #if DETAILED_FRAME_OUTPUT
         print_detailed_frame_info(context_ptr, queue_entry_ptr);
 #else
@@ -285,9 +285,9 @@ static void collect_frames_info(PacketizationContext* context_ptr, const EncodeC
             queue_entry_ptr->start_time_u_seconds,
             finish_time_seconds,
             finish_time_u_seconds);
-        output_stream_ptr->p_app_private = (EbBufferHeaderType*)NULL;
+        output_stream_ptr->p_app_private = (SvtBufferHeaderType*)NULL;
         if (queue_entry_ptr->is_alt_ref) {
-            output_stream_ptr->flags |= (uint32_t)EB_BUFFERFLAG_IS_ALT_REF;
+            output_stream_ptr->flags |= (uint32_t)SVT_BUFFERFLAG_IS_ALT_REF;
         }
     }
 }
@@ -295,15 +295,15 @@ static void collect_frames_info(PacketizationContext* context_ptr, const EncodeC
 #define TD_SIZE 2
 
 // a tu start with a td, + 0 more not displable frame, + 1 display frame
-static EbErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total_bytes,
-                             EbBufferHeaderType* output_stream_ptr) {
+static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total_bytes,
+                              SvtBufferHeaderType* output_stream_ptr) {
     total_bytes += TD_SIZE;
     if (total_bytes > output_stream_ptr->n_alloc_len) {
         uint8_t* pbuff;
         EB_MALLOC(pbuff, total_bytes);
         if (!pbuff) {
             SVT_ERROR("failed to allocate more memory in encode_tu");
-            return EB_ErrorInsufficientResources;
+            return SVT_ErrorInsufficientResources;
         }
         svt_memcpy(pbuff,
                    output_stream_ptr->p_buffer,
@@ -317,7 +317,7 @@ static EbErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total_
     for (int i = frames - 1; i >= 0; i--) {
         PacketizationReorderEntry* queue_entry_ptr = get_reorder_queue_entry(enc_ctx, i);
         EbObjectWrapper*           wrapper         = queue_entry_ptr->output_stream_wrapper_ptr;
-        EbBufferHeaderType*        src_stream_ptr  = (EbBufferHeaderType*)wrapper->object_ptr;
+        SvtBufferHeaderType*       src_stream_ptr  = (SvtBufferHeaderType*)wrapper->object_ptr;
         uint32_t                   size            = src_stream_ptr->n_filled_len;
         dst -= size;
         memmove(dst, src_stream_ptr->p_buffer, size);
@@ -337,18 +337,18 @@ static EbErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total_
     dst -= TD_SIZE;
     svt_avm_encode_td(dst);
     output_stream_ptr->n_filled_len = total_bytes;
-    output_stream_ptr->flags |= EB_BUFFERFLAG_HAS_TD;
-    return EB_ErrorNone;
+    output_stream_ptr->flags |= SVT_BUFFERFLAG_HAS_TD;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType copy_data_from_bitstream(EncodeContext* enc_ctx, Bitstream* bitstream_ptr,
-                                            EbBufferHeaderType* output_stream_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
-    int         size         = svt_aom_bitstream_get_bytes_count(bitstream_ptr);
+static SvtErrorType copy_data_from_bitstream(EncodeContext* enc_ctx, Bitstream* bitstream_ptr,
+                                             SvtBufferHeaderType* output_stream_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
+    int          size         = svt_aom_bitstream_get_bytes_count(bitstream_ptr);
 
     CHECK_REPORT_ERROR((size + output_stream_ptr->n_filled_len < output_stream_ptr->n_alloc_len),
                        enc_ctx->app_callback_ptr,
-                       EB_ENC_EC_ERROR2);
+                       SVT_ENC_EC_ERROR2);
 
     void* dest = output_stream_ptr->p_buffer + output_stream_ptr->n_filled_len;
     svt_aom_bitstream_copy(bitstream_ptr, dest, size);
@@ -358,7 +358,7 @@ static EbErrorType copy_data_from_bitstream(EncodeContext* enc_ctx, Bitstream* b
 }
 
 static void encode_show_existing(EncodeContext* enc_ctx, PacketizationReorderEntry* queue_entry_ptr,
-                                 EbBufferHeaderType* output_stream_ptr) {
+                                 SvtBufferHeaderType* output_stream_ptr) {
     uint8_t* dst = output_stream_ptr->p_buffer;
 
     svt_avm_encode_td(dst);
@@ -366,7 +366,7 @@ static void encode_show_existing(EncodeContext* enc_ctx, PacketizationReorderEnt
 
     copy_data_from_bitstream(enc_ctx, queue_entry_ptr->bitstream_ptr, output_stream_ptr);
 
-    output_stream_ptr->flags |= (EB_BUFFERFLAG_SHOW_EXT | EB_BUFFERFLAG_HAS_TD);
+    output_stream_ptr->flags |= (SVT_BUFFERFLAG_SHOW_EXT | SVT_BUFFERFLAG_HAS_TD);
 }
 
 static void release_frames(EncodeContext* enc_ctx, int frames) {
@@ -425,18 +425,18 @@ void release_references_eos(SequenceControlSet* scs) {
     svt_release_mutex(enc_ctx->ref_pic_list_mutex);
 }
 
-inline static void clear_eos_flag(EbBufferHeaderType* output_stream_ptr) {
-    output_stream_ptr->flags &= ~EB_BUFFERFLAG_EOS;
+inline static void clear_eos_flag(SvtBufferHeaderType* output_stream_ptr) {
+    output_stream_ptr->flags &= ~SVT_BUFFERFLAG_EOS;
 }
 
-inline static void set_eos_flag(EbBufferHeaderType* output_stream_ptr) {
-    output_stream_ptr->flags |= EB_BUFFERFLAG_EOS;
+inline static void set_eos_flag(SvtBufferHeaderType* output_stream_ptr) {
+    output_stream_ptr->flags |= SVT_BUFFERFLAG_EOS;
 }
 
 /* Wrapper function to capture the return of EB_MALLOC */
-static inline EbErrorType malloc_p_buffer(EbBufferHeaderType* output_stream_ptr) {
+static inline SvtErrorType malloc_p_buffer(SvtBufferHeaderType* output_stream_ptr) {
     EB_MALLOC(output_stream_ptr->p_buffer, output_stream_ptr->n_alloc_len);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number, const double ts_duration,
@@ -444,7 +444,7 @@ void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number
 void svt_av2_end_first_pass(PictureParentControlSet* pcs);
 
 /* Realloc when bitstream pointer size is not enough to write data of size sz */
-static EbErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t sz) {
+static SvtErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t sz) {
     if (bitstream_ptr && sz > 0) {
         OutputBitstreamUnit* output_bitstream_ptr = bitstream_ptr->output_bitstream_ptr;
         if (output_bitstream_ptr) {
@@ -453,7 +453,7 @@ static EbErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t s
             output_bitstream_ptr->buffer_av1 = output_bitstream_ptr->buffer_begin_av1;
         }
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void* svt_aom_packetization_kernel(void* input_ptr) {
@@ -491,8 +491,8 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             int64_t bits = (int64_t)svt_aom_bitstream_get_bytes_count(pcs->bitstream_ptr) << 3;
             int64_t rate = bits << 5; // To match scale.
             svt_aom_bitstream_reset(pcs->bitstream_ptr);
-            int64_t    sse       = ppcs->luma_sse;
-            EbBitDepth bit_depth = pcs->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT;
+            int64_t     sse       = ppcs->luma_sse;
+            SvtBitDepth bit_depth = pcs->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
 #if CONFIG_EXTQUANT
             uint16_t qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
 #else
@@ -689,19 +689,19 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         queue_entry_ptr->start_time_u_seconds      = pcs->ppcs->start_time_u_seconds;
         queue_entry_ptr->is_alt_ref                = pcs->ppcs->is_alt_ref;
         svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &pcs->ppcs->output_stream_wrapper_ptr);
-        EbObjectWrapper*    output_stream_wrapper_ptr = pcs->ppcs->output_stream_wrapper_ptr;
-        EbBufferHeaderType* output_stream_ptr         = (EbBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
+        EbObjectWrapper*     output_stream_wrapper_ptr = pcs->ppcs->output_stream_wrapper_ptr;
+        SvtBufferHeaderType* output_stream_ptr         = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
 
         if (frm_hdr->frame_type == KEY_FRAME) {
             if (scs->static_config.mastering_display.max_luma) {
                 svt_add_metadata(pcs->ppcs->input_ptr,
-                                 EB_AV1_METADATA_TYPE_HDR_MDCV,
+                                 SVT_AV2_METADATA_TYPE_HDR_MDCV,
                                  (const uint8_t*)&scs->static_config.mastering_display,
                                  sizeof(scs->static_config.mastering_display));
             }
             if (scs->static_config.content_light_level.max_cll) {
                 svt_add_metadata(pcs->ppcs->input_ptr,
-                                 EB_AV1_METADATA_TYPE_HDR_CLL,
+                                 SVT_AV2_METADATA_TYPE_HDR_CLL,
                                  (const uint8_t*)&scs->static_config.content_light_level,
                                  sizeof(scs->static_config.content_light_level));
             }
@@ -713,13 +713,13 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         // we output one temporal unit a time, so dts alwasy equals to pts.
         output_stream_ptr->dts = output_stream_ptr->pts;
         if (pcs->ppcs->idr_flag) {
-            output_stream_ptr->pic_type = EB_AV1_KEY_PICTURE;
+            output_stream_ptr->pic_type = SVT_AV2_KEY_PICTURE;
         } else if (pcs->slice_type == I_SLICE) {
-            output_stream_ptr->pic_type = EB_AV1_INTRA_ONLY_PICTURE;
+            output_stream_ptr->pic_type = SVT_AV2_INTRA_ONLY_PICTURE;
         } else if (pcs->ppcs->is_ref) {
-            output_stream_ptr->pic_type = EB_AV1_INTER_PICTURE;
+            output_stream_ptr->pic_type = SVT_AV2_INTER_PICTURE;
         } else {
-            output_stream_ptr->pic_type = EB_AV1_NON_REF_PICTURE;
+            output_stream_ptr->pic_type = SVT_AV2_NON_REF_PICTURE;
         }
         output_stream_ptr->p_app_private        = pcs->ppcs->input_ptr->p_app_private;
         output_stream_ptr->temporal_layer_index = pcs->ppcs->temporal_layer_index;
@@ -782,15 +782,15 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             svt_avm_encode_sps(pcs->bitstream_ptr, scs);
             // Add CLL and MDCV meta when frame is keyframe and SPS is written
             svt_aom_write_metadata_av1(
-                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, EB_AV1_METADATA_TYPE_HDR_CLL);
+                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_CLL);
             svt_aom_write_metadata_av1(
-                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, EB_AV1_METADATA_TYPE_HDR_MDCV);
+                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_HDR_MDCV);
         }
 
         if (frm_hdr->show_frame) {
             // Add HDR10+ dynamic metadata when show frame flag is enabled
             svt_aom_write_metadata_av1(
-                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
+                pcs->bitstream_ptr, pcs->ppcs->input_ptr->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
             svt_metadata_array_free(&pcs->ppcs->input_ptr->metadata);
         } else {
             // Copy metadata pointer to the queue entry related to current frame number
@@ -801,7 +801,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                     ->packetization_reorder_queue[current_picture_number % enc_ctx->packetization_reorder_queue_size];
             temp_entry->metadata           = pcs->ppcs->input_ptr->metadata;
             pcs->ppcs->input_ptr->metadata = NULL;
-            metadata_sz                    = svt_metadata_size(temp_entry->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
+            metadata_sz                    = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
         }
 
         svt_avm_write_frame_obu(pcs->bitstream_ptr, pcs, 0);
@@ -822,15 +822,15 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             // Check if the temporal entry has metadata
             if (temp_entry->metadata) {
                 // Get bitstream from queue entry
-                Bitstream* bitstream_ptr       = queue_entry_ptr->bitstream_ptr;
-                size_t     current_metadata_sz = svt_metadata_size(temp_entry->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
+                Bitstream* bitstream_ptr   = queue_entry_ptr->bitstream_ptr;
+                size_t current_metadata_sz = svt_metadata_size(temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
                 // 16 bytes for frame header
                 realloc_output_bitstream(bitstream_ptr, (uint32_t)(current_metadata_sz + 16));
             }
             // Reset the Bitstream before writing to it
             svt_aom_bitstream_reset(queue_entry_ptr->bitstream_ptr);
             svt_aom_write_metadata_av1(
-                queue_entry_ptr->bitstream_ptr, temp_entry->metadata, EB_AV1_METADATA_TYPE_ITUT_T35);
+                queue_entry_ptr->bitstream_ptr, temp_entry->metadata, SVT_AV2_METADATA_TYPE_ITUT_T35);
             svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1);
             svt_metadata_array_free(&temp_entry->metadata);
         }
@@ -917,8 +917,8 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             // so we collect all bitstream to last frames' output buffer.
             queue_entry_ptr           = get_reorder_queue_entry(enc_ctx, frames - 1);
             output_stream_wrapper_ptr = queue_entry_ptr->output_stream_wrapper_ptr;
-            output_stream_ptr         = (EbBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
-            eos                       = output_stream_ptr->flags & EB_BUFFERFLAG_EOS;
+            output_stream_ptr         = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
+            eos                       = output_stream_ptr->flags & SVT_BUFFERFLAG_EOS;
             encode_tu(enc_ctx, frames, total_bytes, output_stream_ptr);
 
             if (eos && queue_entry_ptr->has_show_existing) {
@@ -929,7 +929,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             if (queue_entry_ptr->has_show_existing) {
                 EbObjectWrapper* existed = pop_undisplayed_frame(enc_ctx);
                 if (existed) {
-                    EbBufferHeaderType* existed_output_stream_ptr = (EbBufferHeaderType*)existed->object_ptr;
+                    SvtBufferHeaderType* existed_output_stream_ptr = (SvtBufferHeaderType*)existed->object_ptr;
                     encode_show_existing(enc_ctx, queue_entry_ptr, existed_output_stream_ptr);
                     if (eos) {
                         set_eos_flag(existed_output_stream_ptr);
@@ -950,9 +950,9 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         if (eos) {
             EbObjectWrapper* tmp_out_str_wrp;
             svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &tmp_out_str_wrp);
-            EbBufferHeaderType* tmp_out_str = (EbBufferHeaderType*)tmp_out_str_wrp->object_ptr;
+            SvtBufferHeaderType* tmp_out_str = (SvtBufferHeaderType*)tmp_out_str_wrp->object_ptr;
 
-            tmp_out_str->flags        = EB_BUFFERFLAG_EOS;
+            tmp_out_str->flags        = SVT_BUFFERFLAG_EOS;
             tmp_out_str->n_filled_len = 0;
 
             svt_post_full_object(tmp_out_str_wrp);

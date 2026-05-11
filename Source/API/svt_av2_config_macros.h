@@ -39,7 +39,7 @@
 #endif
 
 
-// When set to 1, EB_CPU_FLAGS_NEON is unconditionally set for all ARCH_AARCH64
+// When set to 1, SVT_CPU_FLAGS_NEON is unconditionally set for all ARCH_AARCH64
 // builds, i.e. requiring Neon for library to work. This also allows linker to
 // strip code for all C functions which are optimized with Neon SIMD and thus
 // reduce final binary size.

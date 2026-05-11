@@ -2654,12 +2654,12 @@ void svt_aom_filter_intra_edge(uint8_t mode, uint16_t max_frame_width, uint16_t 
     return;
 }
 
-EbErrorType svt_aom_intra_prediction_open_loop_mb(int32_t p_angle, uint8_t ois_intra_mode, uint32_t src_origin_x,
-                                                  uint32_t src_origin_y, TxSize tx_size, uint8_t* above_row,
-                                                  uint8_t* left_col, uint8_t* dst, uint32_t dst_stride)
+SvtErrorType svt_aom_intra_prediction_open_loop_mb(int32_t p_angle, uint8_t ois_intra_mode, uint32_t src_origin_x,
+                                                   uint32_t src_origin_y, TxSize tx_size, uint8_t* above_row,
+                                                   uint8_t* left_col, uint8_t* dst, uint32_t dst_stride)
 
 {
-    EbErrorType    return_error = EB_ErrorNone;
+    SvtErrorType   return_error = SVT_ErrorNone;
     PredictionMode mode         = ois_intra_mode;
     const int32_t  is_dr_mode   = av1_is_directional_mode(mode);
 

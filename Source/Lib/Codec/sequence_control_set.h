@@ -63,7 +63,7 @@ typedef struct SequenceControlSet {
     EncodeContext* enc_ctx;
     /*!< 2ndpass enc mode, available at firstpass encoder */
     /*!< API structure */
-    EbSvtAv2EncConfiguration static_config;
+    SvtAv2EncConfiguration static_config;
     /*!< Super block geomerty pointer */
     SbGeom* sb_geom;
     /*!< Array of superblock parameters computed at the resource coordination stage */
@@ -346,11 +346,11 @@ typedef struct EbSequenceControlSetInstance {
 /**************************************
      * Extern Function Declarations
      **************************************/
-EbErrorType svt_sequence_control_set_instance_ctor(EbSequenceControlSetInstance* object_ptr);
+SvtErrorType svt_sequence_control_set_instance_ctor(EbSequenceControlSetInstance* object_ptr);
 
-EbErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, uint32_t input_size);
-EbErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSet* src);
-EbErrorType svt_aom_scs_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, uint32_t input_size);
+SvtErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSet* src);
+SvtErrorType svt_aom_scs_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
 
 #ifdef __cplusplus
 }

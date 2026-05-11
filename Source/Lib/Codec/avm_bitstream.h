@@ -24,7 +24,7 @@
 #ifndef AvmBitstream_h
 #define AvmBitstream_h
 
-#include "definitions.h" /* EbErrorType, uint8_t */
+#include "definitions.h" /* SvtErrorType, uint8_t */
 #include "entropy_coding.h" /* AomWriteBitBuffer, svt_aom_wb_*, Bitstream, scs, pcs types */
 //#include "sequence_control_set.h" /*SequenceControlSet*/
 //#include "pcs.h" /*PictureControlSet*/
@@ -43,13 +43,13 @@ extern "C" {
  * Write a 2-byte AVM Temporal Delimiter OBU to dst.
  * Format: [ext=0|type=2|temporal=0] + 0x00 (zero-payload ULEB128)
  */
-EbErrorType svt_avm_encode_td(uint8_t* bitstream_ptr);
+SvtErrorType svt_avm_encode_td(uint8_t* bitstream_ptr);
 
 /*
  * Write an AVM Sequence Header OBU (OBU_SEQUENCE_HEADER = 1) into bitstream_ptr.
  * TODO: full av2_write_sequence_header_obu port — currently a structural stub.
  */
-EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs);
+SvtErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs);
 
 /*
  * Write an AVM frame tile-group OBU into bitstream_ptr.
@@ -57,7 +57,7 @@ EbErrorType svt_avm_encode_sps(Bitstream* bitstream_ptr, SequenceControlSet* scs
  * show_existing = 1 for show-existing companion frames.
  * TODO: embed write_tilegroup_header_avm (first_tile_group + uncompressed_header).
  */
-EbErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing);
+SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet* pcs, uint8_t show_existing);
 
 void av2_write_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,
                        avm_writer* w, const int plane, const int eob, const int dc_skip);

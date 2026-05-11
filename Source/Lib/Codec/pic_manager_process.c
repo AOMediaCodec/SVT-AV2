@@ -42,7 +42,7 @@ static INLINE unsigned int get_token_alloc(int mb_rows, int mb_cols, int sb_size
     return sb_rows * sb_cols * sb_palette_toks;
 }
 
-static EbErrorType rtime_alloc_palette_tokens(SequenceControlSet* scs, PictureControlSet* child_pcs) {
+static SvtErrorType rtime_alloc_palette_tokens(SequenceControlSet* scs, PictureControlSet* child_pcs) {
     if (child_pcs->ppcs->frm_hdr.allow_screen_content_tools) {
         if (scs->static_config.screen_content_mode) {
             uint32_t     mi_cols = scs->max_input_luma_width >> MI_SIZE_LOG2;
@@ -55,7 +55,7 @@ static EbErrorType rtime_alloc_palette_tokens(SequenceControlSet* scs, PictureCo
             child_pcs->tile_tok[0][0] = NULL;
         }
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // Min-Heap Utilities
@@ -146,8 +146,8 @@ static void picture_manager_context_dctor(EbPtr p) {
 /************************************************
  * Picture Manager Context Constructor
  ************************************************/
-EbErrorType svt_aom_picture_manager_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                 int rate_control_index, uint32_t ppcs_count) {
+SvtErrorType svt_aom_picture_manager_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                  int rate_control_index, uint32_t ppcs_count) {
     PictureManagerContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
@@ -166,7 +166,7 @@ EbErrorType svt_aom_picture_manager_context_ctor(EbThreadContext* thread_ctx, co
     EB_MALLOC_ARRAY(context_ptr->started_pics_dec_order, ppcs_count);
     context_ptr->started_pics_dec_order_size  = ppcs_count;
     context_ptr->started_pics_dec_order_count = 0;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_aom_set_tile_info(PictureParentControlSet* pcs);
@@ -442,7 +442,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     }
                     // Check if the reference list is full
                     CHECK_REPORT_ERROR(
-                        i != enc_ctx->ref_pic_list_length - 1, enc_ctx->app_callback_ptr, EB_ENC_PM_ERROR5);
+                        i != enc_ctx->ref_pic_list_length - 1, enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR5);
                 }
                 ref_entry->picture_number                = pcs->picture_number;
                 ref_entry->reference_object_ptr          = NULL;
@@ -462,7 +462,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 CHECK_REPORT_ERROR(
                     (pcs->pred_struct_ptr->pred_struct_entry_count * REF_LIST_MAX_DEPTH < MAX_ELAPSED_IDR_COUNT),
                     enc_ctx->app_callback_ptr,
-                    EB_ENC_PM_ERROR6);
+                    SVT_ENC_PM_ERROR6);
                 svt_release_mutex(enc_ctx->ref_pic_list_mutex);
             }
             break;
@@ -483,11 +483,11 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     break;
                 }
                 // Check if the reference list is full
-                CHECK_REPORT_ERROR(i != enc_ctx->ref_pic_list_length - 1, enc_ctx->app_callback_ptr, EB_ENC_PM_ERROR5);
+                CHECK_REPORT_ERROR(i != enc_ctx->ref_pic_list_length - 1, enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR5);
             }
             CHECK_REPORT_ERROR((ref_entry->picture_number == input_pic_demux->picture_number),
                                enc_ctx->app_callback_ptr,
-                               EB_ENC_PM_ERROR8);
+                               SVT_ENC_PM_ERROR8);
             svt_release_mutex(enc_ctx->ref_pic_list_mutex);
             break;
         case EB_PIC_FEEDBACK:
@@ -517,7 +517,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             scs     = input_pic_demux->scs;
             enc_ctx = scs->enc_ctx;
 
-            CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, EB_ENC_PM_ERROR9);
+            CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR9);
 
             pcs     = NULL;
             enc_ctx = NULL;
@@ -753,7 +753,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 }
 
                 // reset input_frame16bit to align with enhanced_pic
-                if (scs->static_config.encoder_bit_depth > EB_EIGHT_BIT) {
+                if (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
                     svt_aom_copy_buffer_info(entry_ppcs->enhanced_pic, child_pcs->input_frame16bit);
                 }
             }
@@ -764,7 +764,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             // copy buffer info from the downsampled picture to the input frame 16 bit
             // buffer
             if ((entry_ppcs->frame_superres_enabled || entry_ppcs->frame_resize_enabled) &&
-                scs->static_config.encoder_bit_depth > EB_EIGHT_BIT) {
+                scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT) {
                 svt_aom_copy_buffer_info(entry_ppcs->enhanced_downscaled_pic, child_pcs->input_frame16bit);
             }
 
@@ -820,7 +820,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
                     ref_entry = search_ref_in_ref_queue(enc_ctx, ref_poc);
                     assert(ref_entry != 0);
-                    CHECK_REPORT_ERROR((ref_entry), enc_ctx->app_callback_ptr, EB_ENC_PM_ERROR10);
+                    CHECK_REPORT_ERROR((ref_entry), enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR10);
 
                     if (entry_ppcs->frame_end_cdf_update_mode) {
                         if (max_temporal_index < (int8_t)ref_entry->temporal_layer_index &&

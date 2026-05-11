@@ -972,9 +972,9 @@ static INLINE uint16_t highbd_interpolate_compute_1pt(const uint16_t* in, const 
     return clip_pixel_highbd(ROUND_POWER_OF_TWO(sum, FILTER_BITS), bd);
 }
 
-static EbErrorType svt_av2_highbd_interpolate_core_col_avx2(const uint16_t* const input, int in_width, int in_height,
-                                                            int in_stride, uint16_t* output, int out_height,
-                                                            int out_stride, int bd, const int16_t* interp_filters) {
+static SvtErrorType svt_av2_highbd_interpolate_core_col_avx2(const uint16_t* const input, int in_width, int in_height,
+                                                             int in_stride, uint16_t* output, int out_height,
+                                                             int out_stride, int bd, const int16_t* interp_filters) {
     const int32_t steps = 8;
     __m256i       max;
     if (bd == 10) {
@@ -1243,7 +1243,7 @@ static EbErrorType svt_av2_highbd_interpolate_core_col_avx2(const uint16_t* cons
         }
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 // Transpose 32x 8bit src in the form of 8r x 4c to 32x 16bit dst in the form of 4r x 8c. Each row is stored in one __m128i
@@ -1391,9 +1391,9 @@ static INLINE void interpolate_core_col_w16_avx2(__m128i short_src[16], __m256i 
     _mm_storeu_si128((__m128i*)optr, m128_0to15);
 }
 
-static EbErrorType svt_av2_interpolate_core_col_avx2(const uint8_t* const input, int in_width, int in_height,
-                                                     int in_stride, uint8_t* output, int out_height, int out_stride,
-                                                     const int16_t* interp_filters) {
+static SvtErrorType svt_av2_interpolate_core_col_avx2(const uint8_t* const input, int in_width, int in_height,
+                                                      int in_stride, uint8_t* output, int out_height, int out_stride,
+                                                      const int16_t* interp_filters) {
     const int32_t steps = 16; // output steps
     const __m256i max   = _mm256_set1_epi32(255);
     // number of columns that will be processed with steps set to 'steps'
@@ -1632,7 +1632,7 @@ static EbErrorType svt_av2_interpolate_core_col_avx2(const uint8_t* const input,
         }
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_av2_highbd_down2_symeven_avx2(const uint16_t* const input, int length, uint16_t* output, int bd) {
@@ -2046,9 +2046,9 @@ static INLINE void highbd_down2_symeven_output_2x8_kernel(const __m256i vec_src[
     _mm_storeu_si128((__m128i*)(optr + out_stride), vec_8pt_i16);
 }
 
-static EbErrorType svt_av2_highbd_down2_symeven_col_avx2(const uint16_t* const input, int in_width, int in_height,
-                                                         int in_stride, uint16_t* output, int out_stride, int bd) {
-    EbErrorType ret = EB_ErrorNone;
+static SvtErrorType svt_av2_highbd_down2_symeven_col_avx2(const uint16_t* const input, int in_width, int in_height,
+                                                          int in_stride, uint16_t* output, int out_stride, int bd) {
+    SvtErrorType ret = SVT_ErrorNone;
 
     const int      out_height      = in_height / 2;
     const int16_t* filter          = svt_aom_av1_down2_symeven_half_filter;
@@ -2343,9 +2343,9 @@ static void fill_col_to_arr(const uint8_t* img, int stride, int len, uint8_t* ar
     }
 }
 
-static EbErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, int in_width, int in_height,
-                                                  int in_stride, uint8_t* output, int out_stride) {
-    EbErrorType ret = EB_ErrorNone;
+static SvtErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, int in_width, int in_height,
+                                                   int in_stride, uint8_t* output, int out_stride) {
+    SvtErrorType ret = SVT_ErrorNone;
 
     const int      out_height      = in_height / 2;
     const int16_t* filter          = svt_aom_av1_down2_symeven_half_filter;
@@ -2518,7 +2518,7 @@ static EbErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, in
         if (arrbuf == NULL || arrbuf2 == NULL) {
             EB_FREE_ARRAY(arrbuf);
             EB_FREE_ARRAY(arrbuf2);
-            return EB_ErrorInsufficientResources;
+            return SVT_ErrorInsufficientResources;
         }
 
         // workaround for gcc-12 error: 'malloced_p' may be used uninitialized
@@ -2577,8 +2577,8 @@ static const InterpKernel* choose_interp_filter(int in_length, int out_length) {
     }
 }
 
-static EbErrorType highbd_resize_multistep(const uint16_t* const input, int length, uint16_t* output, int olength,
-                                           int bd) {
+static SvtErrorType highbd_resize_multistep(const uint16_t* const input, int length, uint16_t* output, int olength,
+                                            int bd) {
     const int steps = get_down2_steps(length, olength);
 
     if (steps > 0) {
@@ -2596,7 +2596,7 @@ static EbErrorType highbd_resize_multistep(const uint16_t* const input, int leng
                 if (output_tmp == NULL) {
                     EB_MALLOC_ARRAY(output_tmp, length * filteredlength);
                     if (output_tmp == NULL) {
-                        return EB_ErrorInsufficientResources;
+                        return SVT_ErrorInsufficientResources;
                     }
                 }
                 out = output_tmp;
@@ -2621,12 +2621,12 @@ static EbErrorType highbd_resize_multistep(const uint16_t* const input, int leng
         svt_av2_highbd_interpolate_core_avx2(input, length, output, olength, bd, &interp_filters[0][0]);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType highbd_resize_multistep_vertical(const uint16_t* const input, int in_width, int in_height,
-                                                    int in_stride, uint16_t* output, int out_height, int out_stride,
-                                                    int bd) {
+static SvtErrorType highbd_resize_multistep_vertical(const uint16_t* const input, int in_width, int in_height,
+                                                     int in_stride, uint16_t* output, int out_height, int out_stride,
+                                                     int bd) {
     const int steps = get_down2_steps(in_height, out_height);
 
     if (steps > 0) {
@@ -2644,7 +2644,7 @@ static EbErrorType highbd_resize_multistep_vertical(const uint16_t* const input,
                 if (output_tmp == NULL) {
                     EB_MALLOC_ARRAY(output_tmp, in_width * filteredlength);
                     if (output_tmp == NULL) {
-                        return EB_ErrorInsufficientResources;
+                        return SVT_ErrorInsufficientResources;
                     }
                 }
                 out = output_tmp;
@@ -2678,18 +2678,18 @@ static EbErrorType highbd_resize_multistep_vertical(const uint16_t* const input,
             input, in_width, in_height, in_stride, output, out_height, out_stride, bd, &interp_filters[0][0]);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_av2_highbd_resize_plane_avx2(const uint16_t* const input, int in_height, int in_width, int in_stride,
-                                             uint16_t* output, int out_height, int out_width, int out_stride, int bd) {
-    EbErrorType ret = EB_ErrorNone;
-    uint16_t*   intbuf;
+SvtErrorType svt_av2_highbd_resize_plane_avx2(const uint16_t* const input, int in_height, int in_width, int in_stride,
+                                              uint16_t* output, int out_height, int out_width, int out_stride, int bd) {
+    SvtErrorType ret = SVT_ErrorNone;
+    uint16_t*    intbuf;
 
     EB_MALLOC_ARRAY(intbuf, out_width * in_height);
     if (intbuf == NULL) {
         EB_FREE_ARRAY(intbuf);
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
 
     for (int i = 0; i < in_height; ++i) {
@@ -2707,7 +2707,7 @@ EbErrorType svt_av2_highbd_resize_plane_avx2(const uint16_t* const input, int in
     return ret;
 }
 
-static EbErrorType resize_multistep(const uint8_t* const input, int length, uint8_t* output, int olength) {
+static SvtErrorType resize_multistep(const uint8_t* const input, int length, uint8_t* output, int olength) {
     const int steps = get_down2_steps(length, olength);
 
     if (steps > 0) {
@@ -2725,7 +2725,7 @@ static EbErrorType resize_multistep(const uint8_t* const input, int length, uint
                 if (output_tmp == NULL) {
                     EB_MALLOC_ARRAY(output_tmp, length * filteredlength);
                     if (output_tmp == NULL) {
-                        return EB_ErrorInsufficientResources;
+                        return SVT_ErrorInsufficientResources;
                     }
                 }
                 out = output_tmp;
@@ -2750,11 +2750,11 @@ static EbErrorType resize_multistep(const uint8_t* const input, int length, uint
         svt_av2_interpolate_core_avx2(input, length, output, olength, &interp_filters[0][0]);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType resize_multistep_vertical(const uint8_t* const input, int in_width, int in_height, int in_stride,
-                                             uint8_t* output, int out_height, int out_stride) {
+static SvtErrorType resize_multistep_vertical(const uint8_t* const input, int in_width, int in_height, int in_stride,
+                                              uint8_t* output, int out_height, int out_stride) {
     const int steps = get_down2_steps(in_height, out_height);
 
     if (steps > 0) {
@@ -2772,7 +2772,7 @@ static EbErrorType resize_multistep_vertical(const uint8_t* const input, int in_
                 if (output_tmp == NULL) {
                     EB_MALLOC_ARRAY(output_tmp, in_width * filteredlength);
                     if (output_tmp == NULL) {
-                        return EB_ErrorInsufficientResources;
+                        return SVT_ErrorInsufficientResources;
                     }
                 }
                 out = output_tmp;
@@ -2799,18 +2799,18 @@ static EbErrorType resize_multistep_vertical(const uint8_t* const input, int in_
             input, in_width, in_height, in_stride, output, out_height, out_stride, &interp_filters[0][0]);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_av2_resize_plane_avx2(const uint8_t* const input, int in_height, int in_width, int in_stride,
-                                      uint8_t* output, int out_height, int out_width, int out_stride) {
-    EbErrorType ret = EB_ErrorNone;
-    uint8_t*    intbuf;
+SvtErrorType svt_av2_resize_plane_avx2(const uint8_t* const input, int in_height, int in_width, int in_stride,
+                                       uint8_t* output, int out_height, int out_width, int out_stride) {
+    SvtErrorType ret = SVT_ErrorNone;
+    uint8_t*     intbuf;
 
     EB_MALLOC_ARRAY(intbuf, out_width * in_height);
     if (intbuf == NULL) {
         EB_FREE_ARRAY(intbuf);
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
 
     for (int i = 0; i < in_height; ++i) {

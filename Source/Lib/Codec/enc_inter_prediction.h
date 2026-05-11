@@ -32,32 +32,32 @@ struct calc_target_weighted_pred_ctxt {
     int            overlap;
 };
 
-EbErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors sf_identity, uint32_t interp_filters,
-                                        BlkStruct* blk_ptr, Mv mv, uint16_t pu_origin_x, uint16_t pu_origin_y,
-                                        uint8_t bwidth, uint8_t bheight, EbPictureBufferDesc* ref_pic_list0,
-                                        EbPictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
-                                        uint16_t dst_origin_y, uint8_t bit_depth, uint8_t subsampling_shift);
-EbErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
-                                     WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
-                                     BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
-                                     bool use_precomputed_obmc, bool use_precomputed_ii,
-                                     struct ModeDecisionContext* ctx, NeighborArrayUnit* recon_neigh_y,
-                                     NeighborArrayUnit* recon_neigh_cb, NeighborArrayUnit* recon_neigh_cr,
-                                     EbPictureBufferDesc* ref_pic_0, EbPictureBufferDesc* ref_pic_1,
-                                     uint16_t ref_origin_x, uint16_t ref_origin_y, EbPictureBufferDesc* pred_pic,
-                                     uint16_t dst_origin_x, uint16_t dst_origin_y, uint32_t component_mask,
-                                     uint8_t bit_depth, uint8_t is_16bit_pipeline);
-void        svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors sf_identity, uint32_t interp_filters,
+                                         BlkStruct* blk_ptr, Mv mv, uint16_t pu_origin_x, uint16_t pu_origin_y,
+                                         uint8_t bwidth, uint8_t bheight, EbPictureBufferDesc* ref_pic_list0,
+                                         EbPictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
+                                         uint16_t dst_origin_y, uint8_t bit_depth, uint8_t subsampling_shift);
+SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
+                                      WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
+                                      BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
+                                      bool use_precomputed_obmc, bool use_precomputed_ii,
+                                      struct ModeDecisionContext* ctx, NeighborArrayUnit* recon_neigh_y,
+                                      NeighborArrayUnit* recon_neigh_cb, NeighborArrayUnit* recon_neigh_cr,
+                                      EbPictureBufferDesc* ref_pic_0, EbPictureBufferDesc* ref_pic_1,
+                                      uint16_t ref_origin_x, uint16_t ref_origin_y, EbPictureBufferDesc* pred_pic,
+                                      uint16_t dst_origin_x, uint16_t dst_origin_y, uint32_t component_mask,
+                                      uint8_t bit_depth, uint8_t is_16bit_pipeline);
+void         svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                                ModeDecisionCandidate* cand);
+bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                ModeDecisionCandidate* cand);
-bool        svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                              ModeDecisionCandidate* cand);
 
-EbErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, struct ModeDecisionContext* ctx,
-                                                      PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
-EbErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, struct ModeDecisionContext* ctx,
-                                                      PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
-EbErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
-                                            ModeDecisionCandidateBuffer* cand_bf);
+SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, struct ModeDecisionContext* ctx,
+                                                       PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
+SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, struct ModeDecisionContext* ctx,
+                                                       PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
+SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
+                                             ModeDecisionCandidateBuffer* cand_bf);
 
 void    svt_aom_precompute_obmc_data(PictureControlSet* pcs, struct ModeDecisionContext* ctx, uint32_t component_mask);
 int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const BlockSize bsize,
@@ -87,7 +87,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
 
 EbPictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
 void                 svt_aom_get_recon_pic(PictureControlSet* pcs, EbPictureBufferDesc** recon_ptr, bool is_highbd);
-EbErrorType          svt_aom_inter_pu_prediction_av1_obmc(uint8_t hbd_md, struct ModeDecisionContext* ctx,
+SvtErrorType         svt_aom_inter_pu_prediction_av1_obmc(uint8_t hbd_md, struct ModeDecisionContext* ctx,
                                                           PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
 
 #ifdef __cplusplus

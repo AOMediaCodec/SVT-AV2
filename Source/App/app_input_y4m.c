@@ -24,7 +24,7 @@ void read_and_skip_y4m_header(FILE* input_file) {
 }
 
 /* reads the y4m header and parses the input parameters */
-EbErrorType read_y4m_header(EbConfig* cfg) {
+SvtErrorType read_y4m_header(EbConfig* cfg) {
 #define CHROMA_MAX 4
     char          buffer[YFM_HEADER_MAX];
     char*         tokstart = buffer;
@@ -35,7 +35,7 @@ EbErrorType read_y4m_header(EbConfig* cfg) {
 
     /* get first line after YUV4MPEG2 */
     if (!fgets(buffer, sizeof(buffer), cfg->input_file)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     /* print header */
@@ -75,7 +75,7 @@ EbErrorType read_y4m_header(EbConfig* cfg) {
             case '?':
             default:
                 fprintf(cfg->error_log_file, "interlace type not supported\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
             if (PRINT_HEADER) {
                 fprintf(stderr, "scan_type = %c\n", scan_type);
@@ -169,7 +169,7 @@ EbErrorType read_y4m_header(EbConfig* cfg) {
                 bitdepth = 8;
             } else {
                 fprintf(cfg->error_log_file, "chroma format not supported\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
 #undef chroma_compare
             while (*tokstart != 0x20 && *tokstart != '\n') {
@@ -207,15 +207,15 @@ EbErrorType read_y4m_header(EbConfig* cfg) {
     /*check if required parameters were read*/
     if (width == 0) {
         fprintf(cfg->error_log_file, "width not found in y4m header\n");
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (height == 0) {
         fprintf(cfg->error_log_file, "height not found in y4m header\n");
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     if (fr_n == 0 || fr_d == 0) {
         fprintf(cfg->error_log_file, "frame rate not found in y4m header\n");
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     /* Assign parameters to cfg */
@@ -234,10 +234,10 @@ EbErrorType read_y4m_header(EbConfig* cfg) {
                 "Error: %s chroma format not supported, only 420 is supported at this "
                 "time.\n",
                 chroma);
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 #undef CHROMA_MAX
 }
 

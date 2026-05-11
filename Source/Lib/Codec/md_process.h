@@ -1265,12 +1265,12 @@ typedef struct ModeDecisionContext {
 /**************************************
  * Extern Function Declarations
  **************************************/
-extern EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
-                                                      EbColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
-                                                      uint16_t max_block_cnt, uint32_t encoder_bit_depth,
-                                                      EbFifo* mode_decision_configuration_input_fifo_ptr,
-                                                      EbFifo* mode_decision_output_fifo_ptr,
-                                                      uint8_t enable_hbd_mode_decision, uint8_t seq_qp_mod);
+extern SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
+                                                       SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
+                                                       uint16_t max_block_cnt, uint32_t encoder_bit_depth,
+                                                       EbFifo* mode_decision_configuration_input_fifo_ptr,
+                                                       EbFifo* mode_decision_output_fifo_ptr,
+                                                       uint8_t enable_hbd_mode_decision, uint8_t seq_qp_mod);
 #if !CONFIG_EXTQUANT
 // Table that converts 0-63 Q-range values passed in outside to the Qindex
 // range used internally.

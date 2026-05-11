@@ -20,9 +20,9 @@
 /***************************************
  * Extern Function Declaration
  ***************************************/
-EbErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                  uint8_t calc_hist);
-void*       svt_aom_picture_decision_kernel(void* input_ptr);
+SvtErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                   uint8_t calc_hist);
+void*        svt_aom_picture_decision_kernel(void* input_ptr);
 
 void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet*  scs,
                                                                 EbPictureBufferDesc* input_pic);
@@ -38,12 +38,12 @@ void svt_aom_down_sample_chroma(EbPictureBufferDesc* input_pic, EbPictureBufferD
 
 bool svt_aom_is_delayed_intra(PictureParentControlSet* pcs);
 
-uint8_t     svt_aom_tf_max_ref_per_struct(uint32_t hierarchical_levels, uint8_t type /*I_SLICE, BASE, L1*/,
-                                          bool direction /*Past, Future*/);
-EbErrorType svt_aom_prediction_structure_group_ctor(PredictionStructureGroup* pred_struct_group_ptr);
-bool        svt_aom_is_pic_used_as_ref(unsigned hierarchical_levels, unsigned temporal_layer, unsigned picture_index,
-                                       unsigned referencing_scheme, bool is_overlay);
-bool        svt_aom_is_incomp_mg_frame(PictureParentControlSet* pcs);
+uint8_t      svt_aom_tf_max_ref_per_struct(uint32_t hierarchical_levels, uint8_t type /*I_SLICE, BASE, L1*/,
+                                           bool direction /*Past, Future*/);
+SvtErrorType svt_aom_prediction_structure_group_ctor(PredictionStructureGroup* pred_struct_group_ptr);
+bool         svt_aom_is_pic_used_as_ref(unsigned hierarchical_levels, unsigned temporal_layer, unsigned picture_index,
+                                        unsigned referencing_scheme, bool is_overlay);
+bool         svt_aom_is_incomp_mg_frame(PictureParentControlSet* pcs);
 
 typedef struct DpbEntry {
     uint64_t picture_number;

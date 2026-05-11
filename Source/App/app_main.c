@@ -139,8 +139,8 @@ static int compar_uint64(const void* a, const void* b) {
     return (x < y) ? -1 : (x > y) ? 1 : 0;
 }
 
-static EbErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, int32_t argc, char* const argv[],
-                                    EncPass enc_pass, int32_t passes) {
+static SvtErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, int32_t argc, char* const argv[],
+                                     EncPass enc_pass, int32_t passes) {
 #if LOG_ENC_DONE
     tot_frames_done = 0;
 #endif
@@ -149,8 +149,8 @@ static EbErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, in
     enc_context->enc_pass = enc_pass;
     enc_context->passes   = passes;
 
-    EbErrorType return_error = enc_channel_ctor(&enc_context->channel);
-    if (return_error != EB_ErrorNone) {
+    SvtErrorType return_error = enc_channel_ctor(&enc_context->channel);
+    if (return_error != SVT_ErrorNone) {
         return return_error;
     }
 
@@ -159,14 +159,14 @@ static EbErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, in
     for (int token_id = 0; token_id < MAX_NUM_TOKENS; token_id++) {
         warning[token_id] = (char*)malloc(WARNING_LENGTH);
         if (!warning[token_id]) {
-            return EB_ErrorInsufficientResources;
+            return SVT_ErrorInsufficientResources;
         }
         strcpy_s(warning[token_id], WARNING_LENGTH, "");
     }
     // Process any command line options, including the configuration file
     // Read all configuration files.
     return_error = read_command_line(argc, argv, &enc_context->channel);
-    if (return_error != EB_ErrorNone) {
+    if (return_error != SVT_ErrorNone) {
         fprintf(stderr, "Error in configuration, could not begin encoding! ... \n");
         fprintf(stderr, "Run %s --help for a list of options\n", argv[0]);
         return return_error;
@@ -174,7 +174,7 @@ static EbErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, in
 
     // Init the Encoder
     EncChannel* c = &enc_context->channel;
-    if (c->return_error == EB_ErrorNone) {
+    if (c->return_error == SVT_ErrorNone) {
         EbConfig* app_cfg             = c->app_cfg;
         app_cfg->config.recon_enabled = app_cfg->recon_file ? true : false;
 
@@ -211,10 +211,10 @@ static EbErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, in
                                            : (int)enc_pass; // Multi-Pass
 
         c->return_error = handle_stats_file(app_cfg, enc_pass, &enc_app->rc_twopasses_stats);
-        if (c->return_error == EB_ErrorNone) {
+        if (c->return_error == SVT_ErrorNone) {
             c->return_error = init_encoder(app_cfg);
         }
-        return_error = (EbErrorType)(return_error | c->return_error);
+        return_error = (SvtErrorType)(return_error | c->return_error);
     } else {
         c->active = false;
     }
@@ -238,8 +238,8 @@ static void print_summary_to_file(const EbConfig* app_cfg, FILE* f) {
         return;
     }
 
-    const EbPerformanceContext*     ctx = &app_cfg->performance_context;
-    const EbSvtAv2EncConfiguration* cfg = &app_cfg->config;
+    const EbPerformanceContext*   ctx = &app_cfg->performance_context;
+    const SvtAv2EncConfiguration* cfg = &app_cfg->config;
 
     uint64_t frame_count = ctx->frame_count;
     double   frame_rate  = (double)cfg->frame_rate_numerator / cfg->frame_rate_denominator;
@@ -287,7 +287,7 @@ static void print_summary_to_file(const EbConfig* app_cfg, FILE* f) {
 
 static void print_summary(const EncContext* const enc_context) {
     const EncChannel* const c = &enc_context->channel;
-    if (c->exit_cond == APP_ExitConditionFinished && c->return_error == EB_ErrorNone &&
+    if (c->exit_cond == APP_ExitConditionFinished && c->return_error == SVT_ErrorNone &&
         (c->app_cfg->config.pass == 0 || c->app_cfg->config.pass == 2)) {
 #if LOG_ENC_DONE
         tot_frames_done = (int)c->app_cfg->performance_context.frame_count;
@@ -303,7 +303,7 @@ static void print_summary(const EncContext* const enc_context) {
 
 static void print_performance(const EncContext* const enc_context) {
     const EncChannel* c = &enc_context->channel;
-    if (c->exit_cond == APP_ExitConditionFinished && c->return_error == EB_ErrorNone) {
+    if (c->exit_cond == APP_ExitConditionFinished && c->return_error == SVT_ErrorNone) {
         EbConfig* app_cfg = c->app_cfg;
         if (app_cfg->stop_encoder == false) {
             if ((app_cfg->config.pass == 0 ||
@@ -322,7 +322,7 @@ static void print_performance(const EncContext* const enc_context) {
         } else {
             fprintf(stderr, "\nEncoding Interrupted\n");
         }
-    } else if (c->return_error == EB_ErrorInsufficientResources) {
+    } else if (c->return_error == SVT_ErrorInsufficientResources) {
         fprintf(stderr, "Could not allocate enough memory\n");
     } else {
         fprintf(stderr, "Error encoding! Check error log file for more details...\n");
@@ -344,7 +344,7 @@ static bool is_active(const EncChannel* c) {
     return c->active;
 }
 
-bool process_skip(EbConfig* app_cfg, EbBufferHeaderType* header_ptr);
+bool process_skip(EbConfig* app_cfg, SvtBufferHeaderType* header_ptr);
 
 static void enc_channel_step(EncChannel* c, EncApp* enc_app, EncContext* enc_context) {
     EbConfig* app_cfg = c->app_cfg;
@@ -390,7 +390,7 @@ static const char* get_pass_name(EncPass enc_pass) {
 }
 
 static void enc_channel_start(EncChannel* c) {
-    if (c->return_error == EB_ErrorNone) {
+    if (c->return_error == SVT_ErrorNone) {
         EbConfig* app_cfg   = c->app_cfg;
         c->exit_cond        = APP_ExitConditionNone;
         c->exit_cond_output = APP_ExitConditionNone;
@@ -402,8 +402,8 @@ static void enc_channel_start(EncChannel* c) {
     }
 }
 
-static EbErrorType encode(EncApp* enc_app, EncContext* enc_context) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType encode(EncApp* enc_app, EncContext* enc_context) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     EncPass enc_pass = enc_context->enc_pass;
     // Start the Encoder
@@ -419,9 +419,9 @@ static EbErrorType encode(EncApp* enc_app, EncContext* enc_context) {
     return return_error;
 }
 
-EbErrorType enc_app_ctor(EncApp* enc_app) {
+SvtErrorType enc_app_ctor(EncApp* enc_app) {
     memset(enc_app, 0, sizeof(*enc_app));
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void enc_app_dctor(EncApp* enc_app) {
@@ -437,11 +437,11 @@ int main(int argc, char* argv[]) {
     _setmode(_fileno(stdout), _O_BINARY);
 #endif
     // GLOBAL VARIABLES
-    EbErrorType return_error = EB_ErrorNone; // Error Handling
-    uint32_t    passes;
-    EncPass     enc_pass[MAX_ENC_PASS];
-    EncApp      enc_app;
-    EncContext  enc_context;
+    SvtErrorType return_error = SVT_ErrorNone; // Error Handling
+    uint32_t     passes;
+    EncPass      enc_pass[MAX_ENC_PASS];
+    EncApp       enc_app;
+    EncContext   enc_context;
 
     signal(SIGINT, event_handler);
     if (get_version(argc, argv)) {
@@ -461,12 +461,12 @@ int main(int argc, char* argv[]) {
     for (uint8_t pass_idx = 0; pass_idx < passes; pass_idx++) {
         return_error = enc_context_ctor(&enc_app, &enc_context, argc, argv, enc_pass[pass_idx], passes);
 
-        if (return_error == EB_ErrorNone) {
+        if (return_error == SVT_ErrorNone) {
             return_error = encode(&enc_app, &enc_context);
         }
 
         enc_context_dctor(&enc_context);
-        if (return_error != EB_ErrorNone) {
+        if (return_error != SVT_ErrorNone) {
             break;
         }
 
@@ -479,5 +479,5 @@ int main(int argc, char* argv[]) {
 #if LOG_ENC_DONE
     fprintf(stderr, "all_done_encoding  %i frames \n", tot_frames_done);
 #endif
-    return return_error != EB_ErrorNone;
+    return return_error != SVT_ErrorNone;
 }

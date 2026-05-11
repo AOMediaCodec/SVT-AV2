@@ -68,8 +68,8 @@ static void motion_estimation_context_dctor(EbPtr p) {
 /************************************************
  * Motion Analysis Context Constructor
  ************************************************/
-EbErrorType svt_aom_motion_estimation_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                   int index) {
+SvtErrorType svt_aom_motion_estimation_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                    int index) {
     MotionEstimationContext_t* me_context_ptr;
 
     EB_CALLOC_ARRAY(me_context_ptr, 1);
@@ -80,7 +80,7 @@ EbErrorType svt_aom_motion_estimation_context_ctor(EbThreadContext* thread_ctx, 
     me_context_ptr->motion_estimation_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->motion_estimation_results_resource_ptr, index);
     EB_NEW(me_context_ptr->me_ctx, svt_aom_me_context_ctor);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /************************************************

@@ -29,9 +29,9 @@ namespace svt_av2_test {
 
 /** SvtAv2Context is a set of encoder contexts when creation and setup */
 typedef struct {
-    EbComponentType*
+    SvtComponentType*
         enc_handle; /**< encoder handle, created from encoder library */
-    EbSvtAv2EncConfiguration enc_params; /**< encoder parameter set */
+    SvtAv2EncConfiguration enc_params; /**< encoder parameter set */
 } SvtAv2Context;
 
 }  // namespace svt_av2_test

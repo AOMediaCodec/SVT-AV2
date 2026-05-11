@@ -332,7 +332,7 @@ static void palette_rd_y(PaletteInfo* palette_info, uint8_t* palette_size_array,
         return;
     }
 
-    if (bit_depth > EB_EIGHT_BIT) {
+    if (bit_depth > SVT_EIGHT_BIT) {
         for (int i = 0; i < k; ++i) {
             palette_info->pmi.palette_colors[i] = clip_pixel_highbd((int)centroids[i], bit_depth);
         }
@@ -418,7 +418,7 @@ void search_palette_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, Palet
     EbPictureBufferDesc* src_pic = is16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
 
     const int src_stride        = src_pic->y_stride;
-    unsigned  palette_bit_depth = is16bit ? EB_TEN_BIT : EB_EIGHT_BIT;
+    unsigned  palette_bit_depth = is16bit ? SVT_TEN_BIT : SVT_EIGHT_BIT;
 
     const uint8_t* const src = src_pic->y_buffer +
         (((ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride) << is16bit);

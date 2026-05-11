@@ -31,11 +31,11 @@
 
 void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
-static EbErrorType ec_rtime_alloc_palette_info(EcBlkStruct* md_blk_arr_nsq) {
+static SvtErrorType ec_rtime_alloc_palette_info(EcBlkStruct* md_blk_arr_nsq) {
     EB_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
     EB_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*******************************************
@@ -376,7 +376,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
         pred_cr_offset   = (round_origin_x >> 1) + ((round_origin_y >> 1) * pred_samples->v_stride);
     }
 
-    if (bit_depth != EB_EIGHT_BIT) {
+    if (bit_depth != SVT_EIGHT_BIT) {
         // Get the block origin coordinates within the SB (not frame)
         const uint16_t blk_org_x_in_sb = md_ctx->blk_org_x - md_ctx->sb_origin_x;
         const uint16_t blk_org_y_in_sb = md_ctx->blk_org_y - md_ctx->sb_origin_y;
@@ -458,7 +458,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->luma_txb_skip_context,
                 md_ctx->luma_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == EB_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
+                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
                 true);
         }
 
@@ -539,7 +539,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->cb_txb_skip_context,
                 md_ctx->cb_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == EB_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
+                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
                 true);
 
             //**********************************
@@ -586,7 +586,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->cr_txb_skip_context,
                 md_ctx->cr_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == EB_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
+                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
                 true);
         }
 
@@ -641,7 +641,7 @@ static void av1_encode_generate_recon(PictureControlSet* pcs, EncDecContext* ed_
                                                 pred_samples->y_stride,
                                                 ((int32_t*)residual16bit->y_buffer),
                                                 ed_ctx->coded_area_sb,
-                                                ed_ctx->bit_depth == EB_TEN_BIT ? 1 : 0, // hbd
+                                                ed_ctx->bit_depth == SVT_TEN_BIT ? 1 : 0, // hbd
                                                 tx_size,
                                                 blk_ptr->tx_type[ed_ctx->txb_itr],
                                                 PLANE_TYPE_Y,
@@ -672,7 +672,7 @@ static void av1_encode_generate_recon(PictureControlSet* pcs, EncDecContext* ed_
                                                 pred_samples->u_stride,
                                                 ((int32_t*)residual16bit->u_buffer),
                                                 ed_ctx->coded_area_sb_uv,
-                                                ed_ctx->bit_depth == EB_TEN_BIT ? 1 : 0, // hbd
+                                                ed_ctx->bit_depth == SVT_TEN_BIT ? 1 : 0, // hbd
                                                 tx_size_uv,
                                                 blk_ptr->tx_type_uv,
                                                 PLANE_TYPE_UV,
@@ -694,7 +694,7 @@ static void av1_encode_generate_recon(PictureControlSet* pcs, EncDecContext* ed_
                                                 pred_samples->v_stride,
                                                 ((int32_t*)residual16bit->v_buffer),
                                                 ed_ctx->coded_area_sb_uv,
-                                                ed_ctx->bit_depth == EB_TEN_BIT ? 1 : 0, // hbd
+                                                ed_ctx->bit_depth == SVT_TEN_BIT ? 1 : 0, // hbd
                                                 tx_size_uv,
                                                 blk_ptr->tx_type_uv,
                                                 PLANE_TYPE_UV,
@@ -1412,7 +1412,7 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
     const bool           is_16bit = ctx->ed_ctx->is_16bit;
     EbPictureBufferDesc* recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
-    if (ctx->encoder_bit_depth > EB_EIGHT_BIT) {
+    if (ctx->encoder_bit_depth > SVT_EIGHT_BIT) {
         uint32_t  recon_luma_offset = (ctx->blk_org_y * recon_buffer->y_stride) + ctx->blk_org_x;
         uint16_t* ep_recon          = ((uint16_t*)(recon_buffer->y_buffer)) + recon_luma_offset;
         uint16_t* md_recon          = (uint16_t*)(blk_ptr->recon_tmp->y_buffer);
@@ -1877,7 +1877,7 @@ static void encode_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     if (SV1_is_inter_block(&blk_ptr->block_mi)) {
         perform_inter_coding_loop(pcs, ctx);
     } else if (is_intra_mode(blk_ptr->block_mi.mode)) {
-        if (pcs->scs->static_config.encoder_bit_depth > EB_EIGHT_BIT && pcs->hbd_md == 0 &&
+        if (pcs->scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT && pcs->hbd_md == 0 &&
             blk_ptr->palette_size[0] > 0) {
             //MD was done on 8bit, scale  palette colors to 10bit
             for (uint8_t col = 0; col < blk_ptr->palette_size[0]; col++) {
@@ -1887,10 +1887,10 @@ static void encode_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         perform_intra_coding_loop(pcs, ctx);
     } else {
         EncodeContext* enc_ctx = pcs->scs->enc_ctx;
-        CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, EB_ENC_CL_ERROR2);
+        CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, SVT_ENC_CL_ERROR2);
     }
 
-    if (pcs->ppcs->frm_hdr.allow_intrabc && ctx->is_16bit && (ctx->bit_depth == EB_EIGHT_BIT)) {
+    if (pcs->ppcs->frm_hdr.allow_intrabc && ctx->is_16bit && (ctx->bit_depth == SVT_EIGHT_BIT)) {
         svt_aom_convert_recon_16bit_to_8bit(pcs, ctx);
     }
 

@@ -213,8 +213,8 @@ static void picture_decision_context_dctor(EbPtr p) {
 /************************************************
   * Picture Analysis Context Constructor
   ************************************************/
-EbErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                  uint8_t calc_hist) {
+SvtErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                   uint8_t calc_hist) {
     PictureDecisionContext* pd_ctx;
     EB_CALLOC_ARRAY(pd_ctx, 1);
     thread_ctx->priv  = pd_ctx;
@@ -259,7 +259,7 @@ EbErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, c
     pd_ctx->sframe_hier_lvls                  = 0;
     pd_ctx->sframe_last_arf                   = 0;
     pd_ctx->next_arf_is_s                     = false;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static bool scene_transition_detector(PictureDecisionContext* pd_ctx, SequenceControlSet* scs,
@@ -385,8 +385,8 @@ static bool scene_transition_detector(PictureDecisionContext* pd_ctx, SequenceCo
 /***************************************************************************************************
 * release_prev_picture_from_reorder_queue
 ***************************************************************************************************/
-EbErrorType release_prev_picture_from_reorder_queue(EncodeContext* enc_ctx) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType release_prev_picture_from_reorder_queue(EncodeContext* enc_ctx) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     PictureDecisionReorderEntry* queue_previous_entry_ptr;
     int32_t                      previous_entry_index;
@@ -809,7 +809,7 @@ static void initialize_mini_gop_activity_array(SequenceControlSet* scs, PictureP
 *
 *
 ***************************************************************************************************/
-static EbErrorType generate_picture_window_split(PictureDecisionContext* pd_ctx, EncodeContext* enc_ctx) {
+static SvtErrorType generate_picture_window_split(PictureDecisionContext* pd_ctx, EncodeContext* enc_ctx) {
     pd_ctx->total_number_of_mini_gops = 0;
     // Loop over all mini GOPs
     for (uint32_t gopindex = 0; gopindex < MINI_GOP_MAX_COUNT; gopindex += pd_ctx->mini_gop_activity_array[gopindex]
@@ -836,7 +836,7 @@ static EbErrorType generate_picture_window_split(PictureDecisionContext* pd_ctx,
             enc_ctx->pre_assignment_buffer_intra_count;
         pd_ctx->mini_gop_idr_count[pd_ctx->total_number_of_mini_gops - 1] = enc_ctx->pre_assignment_buffer_idr_count;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /***************************************************************************************************
@@ -844,9 +844,9 @@ static EbErrorType generate_picture_window_split(PictureDecisionContext* pd_ctx,
 *
 *
 ***************************************************************************************************/
-static EbErrorType handle_incomplete_picture_window_map(uint32_t hierarchical_level, PictureDecisionContext* pd_ctx,
-                                                        EncodeContext* enc_ctx) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType handle_incomplete_picture_window_map(uint32_t hierarchical_level, PictureDecisionContext* pd_ctx,
+                                                         EncodeContext* enc_ctx) {
+    SvtErrorType return_error = SVT_ErrorNone;
     if (pd_ctx->total_number_of_mini_gops == 0) {
         hierarchical_level = MIN(MIN_HIERARCHICAL_LEVEL, hierarchical_level);
         pd_ctx->mini_gop_start_index[pd_ctx->total_number_of_mini_gops] = 0;
@@ -1204,9 +1204,9 @@ static int32_t sframe_position_offset(SequenceControlSet* scs) {
 
 // Decide whether to make an inter frame into an S-Frame
 static void set_sframe_type(PictureParentControlSet* ppcs, EncodeContext* enc_ctx, PictureDecisionContext* pd_ctx) {
-    FrameHeader*       frm_hdr     = &ppcs->frm_hdr;
-    const int          sframe_dist = enc_ctx->sf_cfg.sframe_dist;
-    const EbSFrameMode sframe_mode = enc_ctx->sf_cfg.sframe_mode;
+    FrameHeader*        frm_hdr     = &ppcs->frm_hdr;
+    const int           sframe_dist = enc_ctx->sf_cfg.sframe_dist;
+    const SvtSFrameMode sframe_mode = enc_ctx->sf_cfg.sframe_mode;
 
     const int      is_arf           = ppcs->temporal_layer_index == 0 ? true : false;
     const uint64_t frames_since_key = ppcs->picture_number - pd_ctx->key_poc;
@@ -3100,7 +3100,7 @@ void perform_simple_picture_analysis_for_overlay(PictureParentControlSet* pcs) {
     // Pre processing operations performed on the input picture
     svt_aom_picture_pre_processing_operations(pcs, scs);
 
-    if (input_pic->color_format >= EB_YUV422) {
+    if (input_pic->color_format >= SVT_YUV422) {
         // Jing: Do the conversion of 422/444=>420 here since it's multi-threaded kernel
         //       Reuse the Y, only add cb/cr in the newly created buffer desc
         //       NOTE: since denoise may change the src, so this part is after svt_aom_picture_pre_processing_operations()
@@ -3323,8 +3323,8 @@ static int ref_pics_modulation(PictureParentControlSet* pcs, int32_t noise_level
     return offset;
 }
 
-static EbErrorType derive_tf_window_params(SequenceControlSet* scs, EncodeContext* enc_ctx,
-                                           PictureParentControlSet* pcs, PictureDecisionContext* pd_ctx) {
+static SvtErrorType derive_tf_window_params(SequenceControlSet* scs, EncodeContext* enc_ctx,
+                                            PictureParentControlSet* pcs, PictureDecisionContext* pd_ctx) {
     PictureParentControlSet* centre_pcs          = pcs;
     EbPictureBufferDesc*     central_picture_ptr = centre_pcs->enhanced_pic;
 
@@ -3695,7 +3695,7 @@ static EbErrorType derive_tf_window_params(SequenceControlSet* scs, EncodeContex
                 (centre_pcs->past_altref_nframes + centre_pcs->future_altref_nframes);
         }
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
@@ -4894,7 +4894,7 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
                 : queue_entry_index;
             queue_entry_ptr   = enc_ctx->picture_decision_reorder_queue[queue_entry_index];
             if (queue_entry_ptr->ppcs_wrapper != NULL) {
-                CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, EB_ENC_PD_ERROR8);
+                CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, SVT_ENC_PD_ERROR8);
             } else {
                 queue_entry_ptr->ppcs_wrapper   = in_results_ptr->pcs_wrapper;
                 queue_entry_ptr->picture_number = pcs->picture_number;
@@ -4971,9 +4971,9 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
                     true
                     : pcs->idr_flag;
             }
-            pcs->idr_flag = (scs->static_config.intra_refresh_type != SVT_AV2_KF_REFRESH)            ? pcs->idr_flag
-                : (pcs->scene_change_flag == true || pcs->input_ptr->pic_type == EB_AV1_KEY_PICTURE) ? true
-                                                                                                     : pcs->idr_flag;
+            pcs->idr_flag = (scs->static_config.intra_refresh_type != SVT_AV2_KF_REFRESH)             ? pcs->idr_flag
+                : (pcs->scene_change_flag == true || pcs->input_ptr->pic_type == SVT_AV2_KEY_PICTURE) ? true
+                                                                                                      : pcs->idr_flag;
             if (!allintra && pcs->picture_number > 0 && scs->static_config.sframe_posi.sframe_posis &&
                 (pcs->cra_flag || pcs->idr_flag)) {
                 // if this key frame position is set to an S-frame by sframe-posi, replace this I frame with B frame,
@@ -5003,7 +5003,7 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
             enc_ctx->intra_period_position = ((enc_ctx->intra_period_position ==
                                                (uint32_t)scs->static_config.intra_period_length) ||
                                               (pcs->scene_change_flag == true) ||
-                                              pcs->input_ptr->pic_type == EB_AV1_KEY_PICTURE)
+                                              pcs->input_ptr->pic_type == SVT_AV2_KEY_PICTURE)
                 ? 0
                 : enc_ctx->intra_period_position + 1;
 
@@ -5133,11 +5133,11 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
                                     CHECK_REPORT_ERROR(
                                         (pcs->pred_struct_ptr->pred_struct_entry_count < MAX_ELAPSED_IDR_COUNT),
                                         enc_ctx->app_callback_ptr,
-                                        EB_ENC_PD_ERROR1);
+                                        SVT_ENC_PD_ERROR1);
 
                                     break;
                                 default:
-                                    CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, EB_ENC_PD_ERROR2);
+                                    CHECK_REPORT_ERROR_NC(enc_ctx->app_callback_ptr, SVT_ENC_PD_ERROR2);
                                     break;
                                 }
                             }
@@ -5145,7 +5145,7 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
                             CHECK_REPORT_ERROR((pcs->pred_struct_ptr->pred_struct_entry_count * REF_LIST_MAX_DEPTH <
                                                 MAX_ELAPSED_IDR_COUNT),
                                                enc_ctx->app_callback_ptr,
-                                               EB_ENC_PD_ERROR5);
+                                               SVT_ENC_PD_ERROR5);
                         }
                         pre_assignment_buffer_first_pass_flag = false;
                     }

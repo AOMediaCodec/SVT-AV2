@@ -80,7 +80,7 @@ static int qbpm_enumerator(int rate_err_tol) {
 
 // Similar to find_qindex_by_rate() function in ratectrl.c, but includes
 // calculation of a correction_factor.
-static int find_qindex_by_rate_with_correction(int desired_bits_per_mb, EbBitDepth bit_depth, double error_per_mb,
+static int find_qindex_by_rate_with_correction(int desired_bits_per_mb, SvtBitDepth bit_depth, double error_per_mb,
                                                double group_weight_factor, int rate_err_tol, int best_qindex,
                                                int worst_qindex) {
     assert(best_qindex <= worst_qindex);

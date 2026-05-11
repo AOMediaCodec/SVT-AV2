@@ -708,7 +708,7 @@ void svt_av2_loop_filter_frame(EbPictureBufferDesc* frame_buffer, PictureControl
 }
 
 static void svt_copy_buffer(EbPictureBufferDesc* src, EbPictureBufferDesc* dst, Plane plane) {
-    bool is_16bit     = src->bit_depth > EB_EIGHT_BIT;
+    bool is_16bit     = src->bit_depth > SVT_EIGHT_BIT;
     dst->border       = src->border;
     dst->width        = src->width;
     dst->height       = src->height;
@@ -1044,9 +1044,9 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
     const int32_t max_filter_level = MAX_LOOP_FILTER; // av1_get_max_filter_level(cpi);
 #if CONFIG_EXTQUANT
     const int32_t q = ROUND_POWER_OF_TWO(
-        svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth), QUANT_TABLE_BITS);
+        svt_aom_ac_quant_qtx(qindex, 0, (SvtBitDepth)scs->static_config.encoder_bit_depth), QUANT_TABLE_BITS);
 #else
-    const int32_t q = svt_aom_ac_quant_qtx(qindex, 0, (EbBitDepth)scs->static_config.encoder_bit_depth);
+    const int32_t q = svt_aom_ac_quant_qtx(qindex, 0, (SvtBitDepth)scs->static_config.encoder_bit_depth);
 #endif
     // These values were determined by linear fitting the result of the
     // searched level for 8 bit depth:
@@ -1057,23 +1057,23 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
     // filt_guess = q * 0.316206 + 3.87252
     int32_t filt_guess;
     switch (scs->static_config.encoder_bit_depth) {
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         filt_guess = (frm_hdr->frame_type == KEY_FRAME) ? ROUND_POWER_OF_TWO(q * 17563 - 421574, 18)
                                                         : ROUND_POWER_OF_TWO(q * inter_frame_mult + 650707, 18);
         break;
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         filt_guess = ROUND_POWER_OF_TWO(q * 20723 + 4060632, 20);
         break;
-    case EB_TWELVE_BIT:
+    case SVT_TWELVE_BIT:
         filt_guess = ROUND_POWER_OF_TWO(q * 20723 + 16242526, 22);
         break;
     default:
         assert(0 &&
-               "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT "
-               "or EB_TWELVE_BIT");
+               "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT "
+               "or SVT_TWELVE_BIT");
         return;
     }
-    if (scs->static_config.encoder_bit_depth != EB_EIGHT_BIT && frm_hdr->frame_type == KEY_FRAME) {
+    if (scs->static_config.encoder_bit_depth != SVT_EIGHT_BIT && frm_hdr->frame_type == KEY_FRAME) {
         filt_guess -= 4;
     }
 
@@ -1110,8 +1110,8 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
 * svt_av2_pick_filter_level
 * Choose the optimal loop filter levels
 *************************************************************************************************/
-EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
-                                      PictureControlSet* pcs, LpfPickMethod method) {
+SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
+                                       PictureControlSet* pcs, LpfPickMethod method) {
     SequenceControlSet* scs     = pcs->scs;
     FrameHeader*        frm_hdr = &pcs->ppcs->frm_hdr;
     (void)srcBuffer;
@@ -1159,14 +1159,14 @@ EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source 
         temp_lf_recon_desc_init_data.color_format = scs->static_config.encoder_color_format;
         bool is_16bit                             = scs->static_config.encoder_bit_depth > 8 ? true : false;
         if (scs->is_16bit_pipeline || is_16bit) {
-            temp_lf_recon_desc_init_data.bit_depth = EB_SIXTEEN_BIT;
+            temp_lf_recon_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
             EB_NEW(
                 pcs->temp_lf_recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (EbPtr)&temp_lf_recon_desc_init_data);
             if (!is_16bit) {
-                pcs->temp_lf_recon_pic_16bit->bit_depth = EB_EIGHT_BIT;
+                pcs->temp_lf_recon_pic_16bit->bit_depth = SVT_EIGHT_BIT;
             }
         } else {
-            temp_lf_recon_desc_init_data.bit_depth = EB_EIGHT_BIT;
+            temp_lf_recon_desc_init_data.bit_depth = SVT_EIGHT_BIT;
             EB_NEW(pcs->temp_lf_recon_pic, svt_recon_picture_buffer_desc_ctor, (EbPtr)&temp_lf_recon_desc_init_data);
         }
 
@@ -1281,5 +1281,5 @@ EbErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source 
         EB_DELETE(pcs->temp_lf_recon_pic_16bit);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

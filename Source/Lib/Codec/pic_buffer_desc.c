@@ -32,14 +32,14 @@ static void svt_picture_buffer_desc_dctor(EbPtr p) {
  *  values that are fixed for the life of
  *  the descriptor.
  *****************************************/
-EbErrorType svt_picture_buffer_desc_ctor_noy8b(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
+SvtErrorType svt_picture_buffer_desc_ctor_noy8b(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
     const EbPictureBufferDescInitData* pic_buf_init_data = (EbPictureBufferDescInitData*)object_init_data_ptr;
 
     //for 10bit we force split mode + 2b-compressed
     uint32_t       bytes_per_pixel = 1;
-    const uint16_t ss_x            = (pic_buf_init_data->color_format == EB_YUV444 ? 0 : 1);
+    const uint16_t ss_x            = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == EB_YUV444 || pic_buf_init_data->color_format == EB_YUV422) ? 0 : 1);
+        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
     pic_buf->dctor = svt_picture_buffer_desc_dctor;
 
@@ -137,7 +137,7 @@ EbErrorType svt_picture_buffer_desc_ctor_noy8b(EbPictureBufferDesc* pic_buf, con
     }
     assert(assigned_space == alloc_sz);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*****************************************
@@ -145,12 +145,12 @@ EbErrorType svt_picture_buffer_desc_ctor_noy8b(EbPictureBufferDesc* pic_buf, con
  * update the parameters in EbPictureBufferDesc for changing the resolution
  * on the fly similar to svt_picture_buffer_desc_ctor_noy8b, but no allocation is done.
  *****************************************/
-EbErrorType svt_picture_buffer_desc_noy8b_update(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
+SvtErrorType svt_picture_buffer_desc_noy8b_update(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
     const EbPictureBufferDescInitData* pic_buf_init_data = (EbPictureBufferDescInitData*)object_init_data_ptr;
 
-    const uint16_t ss_x = (pic_buf_init_data->color_format == EB_YUV444 ? 0 : 1);
+    const uint16_t ss_x = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == EB_YUV444 || pic_buf_init_data->color_format == EB_YUV422) ? 0 : 1);
+        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
     // Set the Picture Buffer Static variables
     pic_buf->width        = pic_buf_init_data->max_width;
@@ -178,19 +178,19 @@ EbErrorType svt_picture_buffer_desc_noy8b_update(EbPictureBufferDesc* pic_buf, c
     }
     pic_buf->buffer_enable_mask = pic_buf_init_data->buffer_enable_mask;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
 svt_picture_buffer_desc_update: update the parameters in EbPictureBufferDesc for changing the resolution on the fly
 similar to svt_picture_buffer_desc_ctor, but no allocation is done.
 */
-EbErrorType svt_picture_buffer_desc_update(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
+SvtErrorType svt_picture_buffer_desc_update(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
     const EbPictureBufferDescInitData* pic_buf_init_data = (EbPictureBufferDescInitData*)object_init_data_ptr;
 
-    const uint16_t ss_x = (pic_buf_init_data->color_format == EB_YUV444 ? 0 : 1);
+    const uint16_t ss_x = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == EB_YUV444 || pic_buf_init_data->color_format == EB_YUV422) ? 0 : 1);
+        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
     // Set the Picture Buffer Static variables
     pic_buf->width      = pic_buf_init_data->max_width;
@@ -211,22 +211,22 @@ EbErrorType svt_picture_buffer_desc_update(EbPictureBufferDesc* pic_buf, const E
         pic_buf->v_stride_bit_inc = pic_buf->v_stride;
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_picture_buffer_desc_ctor(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
+SvtErrorType svt_picture_buffer_desc_ctor(EbPictureBufferDesc* pic_buf, const EbPtr object_init_data_ptr) {
     const EbPictureBufferDescInitData* pic_buf_init_data = (EbPictureBufferDescInitData*)object_init_data_ptr;
 
-    uint32_t       bytes_per_pixel = (pic_buf_init_data->bit_depth == EB_EIGHT_BIT) ? 1
-              : (pic_buf_init_data->bit_depth <= EB_SIXTEEN_BIT)                    ? 2
-                                                                                    : 4;
-    const uint16_t ss_x            = (pic_buf_init_data->color_format == EB_YUV444 ? 0 : 1);
+    uint32_t       bytes_per_pixel = (pic_buf_init_data->bit_depth == SVT_EIGHT_BIT) ? 1
+              : (pic_buf_init_data->bit_depth <= SVT_SIXTEEN_BIT)                    ? 2
+                                                                                     : 4;
+    const uint16_t ss_x            = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t ss_y =
-        ((pic_buf_init_data->color_format == EB_YUV444 || pic_buf_init_data->color_format == EB_YUV422) ? 0 : 1);
+        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
     pic_buf->dctor = svt_picture_buffer_desc_dctor;
 
-    if (pic_buf_init_data->bit_depth > EB_EIGHT_BIT && pic_buf_init_data->bit_depth <= EB_SIXTEEN_BIT &&
+    if (pic_buf_init_data->bit_depth > SVT_EIGHT_BIT && pic_buf_init_data->bit_depth <= SVT_SIXTEEN_BIT &&
         pic_buf_init_data->split_mode) {
         bytes_per_pixel = 1;
     }
@@ -324,7 +324,7 @@ EbErrorType svt_picture_buffer_desc_ctor(EbPictureBufferDesc* pic_buf, const EbP
     }
     assert(assigned_space == alloc_sz);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void svt_recon_picture_buffer_desc_dctor(EbPtr p) {
@@ -340,11 +340,11 @@ static void svt_recon_picture_buffer_desc_dctor(EbPtr p) {
 Update the parameters in pic_buf for changing the resolution on the fly
 similar to svt_recon_picture_buffer_desc_ctor, but no allocation is done.
  *****************************************/
-EbErrorType svt_recon_picture_buffer_desc_update(EbPictureBufferDesc* pic_buf, EbPtr object_init_data_ptr) {
+SvtErrorType svt_recon_picture_buffer_desc_update(EbPictureBufferDesc* pic_buf, EbPtr object_init_data_ptr) {
     EbPictureBufferDescInitData* pic_buf_init_data = (EbPictureBufferDescInitData*)object_init_data_ptr;
-    const uint16_t               ss_x              = (pic_buf_init_data->color_format == EB_YUV444 ? 0 : 1);
+    const uint16_t               ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t               ss_y =
-        ((pic_buf_init_data->color_format == EB_YUV444 || pic_buf_init_data->color_format == EB_YUV422) ? 0 : 1);
+        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
     // Set the Picture Buffer Static variables
     pic_buf->width        = pic_buf_init_data->max_width;
@@ -360,11 +360,11 @@ EbErrorType svt_recon_picture_buffer_desc_update(EbPictureBufferDesc* pic_buf, E
     pic_buf->luma_size   = pic_buf->y_stride * (pic_buf_init_data->max_height + (2 * pic_buf_init_data->border));
     pic_buf->chroma_size = pic_buf->u_stride *
         ((pic_buf_init_data->max_height + ss_y + (2 * pic_buf_init_data->border)) >> ss_y);
-    pic_buf->packed_flag = (pic_buf_init_data->bit_depth > EB_EIGHT_BIT) ? true : false;
+    pic_buf->packed_flag = (pic_buf_init_data->bit_depth > SVT_EIGHT_BIT) ? true : false;
 
     pic_buf->buffer_enable_mask = pic_buf_init_data->buffer_enable_mask;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*****************************************
@@ -373,13 +373,13 @@ EbErrorType svt_recon_picture_buffer_desc_update(EbPictureBufferDesc* pic_buf, E
  *  values that are fixed for the life of
  *  the descriptor.
  *****************************************/
-EbErrorType svt_recon_picture_buffer_desc_ctor(EbPictureBufferDesc* pic_buf, EbPtr object_init_data_ptr) {
+SvtErrorType svt_recon_picture_buffer_desc_ctor(EbPictureBufferDesc* pic_buf, EbPtr object_init_data_ptr) {
     EbPictureBufferDescInitData* pic_buf_init_data = (EbPictureBufferDescInitData*)object_init_data_ptr;
-    const uint16_t               ss_x              = (pic_buf_init_data->color_format == EB_YUV444 ? 0 : 1);
+    const uint16_t               ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t               ss_y =
-        ((pic_buf_init_data->color_format == EB_YUV444 || pic_buf_init_data->color_format == EB_YUV422) ? 0 : 1);
+        ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
-    uint32_t bytes_per_pixel = (pic_buf_init_data->bit_depth == EB_EIGHT_BIT) ? 1 : 2;
+    uint32_t bytes_per_pixel = (pic_buf_init_data->bit_depth == SVT_EIGHT_BIT) ? 1 : 2;
 
     pic_buf->dctor = svt_recon_picture_buffer_desc_dctor;
     // Set the Picture Buffer Static variables
@@ -396,7 +396,7 @@ EbErrorType svt_recon_picture_buffer_desc_ctor(EbPictureBufferDesc* pic_buf, EbP
     pic_buf->luma_size   = pic_buf->y_stride * (pic_buf_init_data->max_height + (2 * pic_buf_init_data->border));
     pic_buf->chroma_size = pic_buf->u_stride *
         ((pic_buf_init_data->max_height + ss_y + (2 * pic_buf_init_data->border)) >> ss_y);
-    pic_buf->packed_flag = (pic_buf_init_data->bit_depth > EB_EIGHT_BIT) ? true : false;
+    pic_buf->packed_flag = (pic_buf_init_data->bit_depth > SVT_EIGHT_BIT) ? true : false;
 
     pic_buf->buffer_enable_mask = pic_buf_init_data->buffer_enable_mask;
 
@@ -438,7 +438,7 @@ EbErrorType svt_recon_picture_buffer_desc_ctor(EbPictureBufferDesc* pic_buf, EbP
     }
     assert(assigned_space == alloc_sz);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_aom_link_eb_to_aom_buffer_desc_8bit(EbPictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc) {
@@ -478,7 +478,7 @@ void svt_aom_link_eb_to_aom_buffer_desc(EbPictureBufferDesc* picBuffDsc, Yv12Buf
 
     const int32_t ss_x = 1, ss_y = 1;
     //NOTe:  Not all fileds are connected. add more connections as needed.
-    if (picBuffDsc->bit_depth == EB_EIGHT_BIT) {
+    if (picBuffDsc->bit_depth == SVT_EIGHT_BIT) {
         aomBuffDsc->y_buffer = picBuffDsc->y_buffer;
         aomBuffDsc->u_buffer = picBuffDsc->u_buffer;
         aomBuffDsc->v_buffer = picBuffDsc->v_buffer;

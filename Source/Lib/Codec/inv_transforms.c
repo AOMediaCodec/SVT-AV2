@@ -3135,12 +3135,12 @@ static void highbd_inv_txfm_add_64x16(const TranLow* input, uint8_t* dest_r, int
                                  txfm_param->bd);
 }
 
-EbErrorType svt_aom_inv_transform_recon8bit(int32_t* coeff_buffer, //1D buffer
-                                            uint8_t* recon_buffer_r, uint32_t recon_stride_r, uint8_t* recon_buffer_w,
-                                            uint32_t recon_stride_w, TxSize txsize, TxType transform_type,
-                                            PlaneType component_type, uint32_t eob, uint8_t lossless) {
+SvtErrorType svt_aom_inv_transform_recon8bit(int32_t* coeff_buffer, //1D buffer
+                                             uint8_t* recon_buffer_r, uint32_t recon_stride_r, uint8_t* recon_buffer_w,
+                                             uint32_t recon_stride_w, TxSize txsize, TxType transform_type,
+                                             PlaneType component_type, uint32_t eob, uint8_t lossless) {
     UNUSED(component_type);
-    EbErrorType   return_error = EB_ErrorNone;
+    SvtErrorType  return_error = SVT_ErrorNone;
     SV1_TxfmParam txfm_param;
     txfm_param.tx_type  = transform_type;
     txfm_param.tx_size  = txsize;
@@ -3234,13 +3234,13 @@ static void highbd_inv_txfm_add(const TranLow* input, uint8_t* dest_r, int32_t s
     }
 }
 
-EbErrorType svt_aom_inv_transform_recon(int32_t* coeff_buffer, //1D buffer
-                                        uint8_t* recon_buffer_r, uint32_t recon_stride_r, uint8_t* recon_buffer_w,
-                                        uint32_t recon_stride_w, TxSize txsize, uint32_t bit_depth,
-                                        TxType transform_type, PlaneType component_type, uint32_t eob,
-                                        uint8_t lossless) {
+SvtErrorType svt_aom_inv_transform_recon(int32_t* coeff_buffer, //1D buffer
+                                         uint8_t* recon_buffer_r, uint32_t recon_stride_r, uint8_t* recon_buffer_w,
+                                         uint32_t recon_stride_w, TxSize txsize, uint32_t bit_depth,
+                                         TxType transform_type, PlaneType component_type, uint32_t eob,
+                                         uint8_t lossless) {
     UNUSED(component_type);
-    EbErrorType   return_error = EB_ErrorNone;
+    SvtErrorType  return_error = SVT_ErrorNone;
     SV1_TxfmParam txfm_param;
     txfm_param.tx_type  = transform_type;
     txfm_param.tx_size  = txsize;
@@ -3467,16 +3467,16 @@ static const int16_t dc_qlookup_12_QTX[QINDEX_RANGE] = {
 #endif
 
 #if CONFIG_EXTQUANT
-int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDepth bit_depth) {
+int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, SvtBitDepth bit_depth) {
     int q_clamped;
     if ((qindex == 0) && (delta + base_dc_delta_q <= 0)) {
         q_clamped = 0;
     } else {
         q_clamped = clamp(qindex + base_dc_delta_q + delta,
                           1,
-                          bit_depth == EB_EIGHT_BIT     ? MAXQ_8_BITS
-                              : bit_depth == EB_TEN_BIT ? MAXQ_10_BITS
-                                                        : MAXQ);
+                          bit_depth == SVT_EIGHT_BIT     ? MAXQ_8_BITS
+                              : bit_depth == SVT_TEN_BIT ? MAXQ_10_BITS
+                                                         : MAXQ);
     }
 
     if (q_clamped == 0) {
@@ -3491,9 +3491,9 @@ int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDe
     //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
     if (q_clamped > MAXQ_8_BITS) {
         switch (bit_depth) {
-        case EB_EIGHT_BIT:
+        case SVT_EIGHT_BIT:
             assert(q_clamped <= MAXQ_8_BITS);
-        case EB_TEN_BIT: {
+        case SVT_TEN_BIT: {
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
@@ -3502,7 +3502,7 @@ int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDe
             }
             return 4 * Q;
         }
-        case EB_TWELVE_BIT: {
+        case SVT_TWELVE_BIT: {
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
@@ -3512,7 +3512,7 @@ int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDe
             return 16 * Q;
         }
         default:
-            assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+            assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
             return -1;
         }
     } else {
@@ -3527,33 +3527,33 @@ int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, EbBitDe
 }
 #else
 // In AV1 TX, the coefficients are always scaled up a factor of 8 (3 bits), so qtx == Q3.
-int16_t svt_aom_dc_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
+int16_t svt_aom_dc_quant_qtx(int qindex, int delta, SvtBitDepth bit_depth) {
     const int q_clamped = clamp(qindex + delta, 0, MAXQ);
     switch (bit_depth) {
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         return dc_qlookup_QTX[q_clamped];
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         return dc_qlookup_10_QTX[q_clamped];
-    case EB_TWELVE_BIT:
+    case SVT_TWELVE_BIT:
         return dc_qlookup_12_QTX[q_clamped];
     default:
-        assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+        assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1;
     }
 }
 #endif
 
 #if CONFIG_EXTQUANT
-int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
+int32_t svt_aom_ac_quant_qtx(int qindex, int delta, SvtBitDepth bit_depth) {
     int q_clamped;
     if ((qindex == 0) && (delta <= 0)) {
         q_clamped = 0;
     } else {
         q_clamped = clamp(qindex + delta,
                           1,
-                          bit_depth == EB_EIGHT_BIT     ? MAXQ_8_BITS
-                              : bit_depth == EB_TEN_BIT ? MAXQ_10_BITS
-                                                        : MAXQ);
+                          bit_depth == SVT_EIGHT_BIT     ? MAXQ_8_BITS
+                              : bit_depth == SVT_TEN_BIT ? MAXQ_10_BITS
+                                                         : MAXQ);
     }
 
     if (q_clamped == 0) {
@@ -3568,9 +3568,9 @@ int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
     //      Q[(q_idx - 1) % 24) + 1] * 2^((q_idx-1)/24)  q_idx in [25, 255]
     if (q_clamped > MAXQ_8_BITS) {
         switch (bit_depth) {
-        case EB_EIGHT_BIT:
+        case SVT_EIGHT_BIT:
             assert(q_clamped <= MAXQ_8_BITS);
-        case EB_TEN_BIT: {
+        case SVT_TEN_BIT: {
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
@@ -3579,7 +3579,7 @@ int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
             }
             return 4 * Q;
         }
-        case EB_TWELVE_BIT: {
+        case SVT_TWELVE_BIT: {
             int32_t Q;
             if ((q_clamped - qindex_offset) < 25) {
                 Q = ac_qlookup_QTX[q_clamped - qindex_offset];
@@ -3589,7 +3589,7 @@ int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
             return 16 * Q;
         }
         default:
-            assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+            assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
             return -1;
         }
     } else {
@@ -3603,48 +3603,48 @@ int32_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
     }
 }
 #else
-int16_t svt_aom_ac_quant_qtx(int qindex, int delta, EbBitDepth bit_depth) {
+int16_t svt_aom_ac_quant_qtx(int qindex, int delta, SvtBitDepth bit_depth) {
     const int q_clamped = clamp(qindex + delta, 0, MAXQ);
     switch (bit_depth) {
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         return ac_qlookup_QTX[q_clamped];
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         return ac_qlookup_10_QTX[q_clamped];
-    case EB_TWELVE_BIT:
+    case SVT_TWELVE_BIT:
         return ac_qlookup_12_QTX[q_clamped];
     default:
-        assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+        assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1;
     }
 }
 #endif
 
 #if CONFIG_EXTQUANT
-int32_t svt_aom_get_qzbin_factor(int32_t q, int base_y_dc_delta_q, EbBitDepth bit_depth) {
+int32_t svt_aom_get_qzbin_factor(int32_t q, int base_y_dc_delta_q, SvtBitDepth bit_depth) {
     const int32_t quant = svt_aom_dc_quant_qtx(q, 0, base_y_dc_delta_q, bit_depth);
 #else
-int32_t svt_aom_get_qzbin_factor(int32_t q, EbBitDepth bit_depth) {
+int32_t svt_aom_get_qzbin_factor(int32_t q, SvtBitDepth bit_depth) {
     const int32_t quant = svt_aom_dc_quant_qtx(q, 0, bit_depth);
 #endif
     switch (bit_depth) {
 #if CONFIG_EXTQUANT
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         return q == 0 ? 64 : (quant < (148 << QUANT_TABLE_BITS) ? 84 : 80);
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         return q == 0 ? 64 : (quant < (592 << QUANT_TABLE_BITS) ? 84 : 80);
-    case EB_TWELVE_BIT:
+    case SVT_TWELVE_BIT:
         return q == 0 ? 64 : (quant < (2368 << QUANT_TABLE_BITS) ? 84 : 80);
 #else
 
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         return q == 0 ? 64 : (quant < 148 ? 84 : 80);
-    case EB_TEN_BIT:
+    case SVT_TEN_BIT:
         return q == 0 ? 64 : (quant < 592 ? 84 : 80);
-    case EB_TWELVE_BIT:
+    case SVT_TWELVE_BIT:
         return q == 0 ? 64 : (quant < 2368 ? 84 : 80);
 #endif
     default:
-        assert(0 && "bit_depth should be EB_EIGHT_BIT, EB_TEN_BIT or EB_TWELVE_BIT");
+        assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1;
     }
 }

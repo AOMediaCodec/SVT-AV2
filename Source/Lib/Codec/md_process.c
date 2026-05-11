@@ -213,12 +213,12 @@ static void setup_pc_tree(PC_TREE* pc_tree, bool (*test_blk_array)[PART_S][4], i
 /******************************************************
  * Mode Decision Context Constructor
  ******************************************************/
-EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
-                                               EbColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
-                                               uint16_t max_block_cnt, uint32_t encoder_bit_depth,
-                                               EbFifo* mode_decision_configuration_input_fifo_ptr,
-                                               EbFifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision,
-                                               uint8_t seq_qp_mod) {
+SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
+                                                SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
+                                                uint16_t max_block_cnt, uint32_t encoder_bit_depth,
+                                                EbFifo* mode_decision_configuration_input_fifo_ptr,
+                                                EbFifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision,
+                                                uint8_t seq_qp_mod) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
     uint32_t   buffer_index;
@@ -416,13 +416,13 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
     EB_NEW(ctx->cand_bf_tx_depth_1,
            svt_aom_mode_decision_scratch_cand_bf_ctor,
            sb_size,
-           ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT);
+           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 
     EB_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_1->cand, 1);
     EB_NEW(ctx->cand_bf_tx_depth_2,
            svt_aom_mode_decision_scratch_cand_bf_ctor,
            sb_size,
-           ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT);
+           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 
     EB_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_2->cand, 1);
     for (int i = 0; i < 3; i++) {
@@ -524,10 +524,10 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
             init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
             init_data.max_width          = blk_geom->bwidth;
             init_data.max_height         = blk_geom->bheight;
-            init_data.bit_depth          = EB_THIRTYTWO_BIT;
+            init_data.bit_depth          = SVT_THIRTYTWO_BIT;
             init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4)
-                      ? EB_YUV420
-                      : EB_YUV444; // PW - must have at least 4x4 for chroma coeffs
+                      ? SVT_YUV420
+                      : SVT_YUV444; // PW - must have at least 4x4 for chroma coeffs
             init_data.border             = 0;
             init_data.split_mode         = false;
 
@@ -536,9 +536,9 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
             init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
             init_data.max_width          = blk_geom->bwidth;
             init_data.max_height         = blk_geom->bheight;
-            init_data.bit_depth          = ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT;
+            init_data.bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
             ;
-            init_data.color_format = (blk_geom->bwidth > 4 && blk_geom->bheight > 4) ? EB_YUV420 : EB_YUV444;
+            init_data.color_format = (blk_geom->bwidth > 4 && blk_geom->bheight > 4) ? SVT_YUV420 : SVT_YUV444;
             init_data.border       = 0;
             init_data.split_mode   = false;
 
@@ -560,8 +560,8 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
 
     picture_buffer_desc_init_data.max_width          = sb_size;
     picture_buffer_desc_init_data.max_height         = sb_size;
-    picture_buffer_desc_init_data.bit_depth          = ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT;
-    picture_buffer_desc_init_data.color_format       = EB_YUV420;
+    picture_buffer_desc_init_data.bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
+    picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     picture_buffer_desc_init_data.border             = 0;
     picture_buffer_desc_init_data.split_mode         = false;
@@ -569,8 +569,8 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
 
     thirty_two_width_picture_buffer_desc_init_data.max_width          = sb_size;
     thirty_two_width_picture_buffer_desc_init_data.max_height         = sb_size;
-    thirty_two_width_picture_buffer_desc_init_data.bit_depth          = EB_THIRTYTWO_BIT;
-    thirty_two_width_picture_buffer_desc_init_data.color_format       = EB_YUV420;
+    thirty_two_width_picture_buffer_desc_init_data.bit_depth          = SVT_THIRTYTWO_BIT;
+    thirty_two_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     thirty_two_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     thirty_two_width_picture_buffer_desc_init_data.border             = 0;
     thirty_two_width_picture_buffer_desc_init_data.split_mode         = false;
@@ -589,8 +589,8 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
     EbPictureBufferDescInitData double_width_picture_buffer_desc_init_data;
     double_width_picture_buffer_desc_init_data.max_width          = sb_size;
     double_width_picture_buffer_desc_init_data.max_height         = sb_size;
-    double_width_picture_buffer_desc_init_data.bit_depth          = EB_SIXTEEN_BIT;
-    double_width_picture_buffer_desc_init_data.color_format       = EB_YUV420;
+    double_width_picture_buffer_desc_init_data.bit_depth          = SVT_SIXTEEN_BIT;
+    double_width_picture_buffer_desc_init_data.color_format       = SVT_YUV420;
     double_width_picture_buffer_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     double_width_picture_buffer_desc_init_data.border             = 0;
     double_width_picture_buffer_desc_init_data.split_mode         = false;
@@ -607,7 +607,7 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
     for (buffer_index = 0; buffer_index < ctx->max_nics; ++buffer_index) {
         EB_NEW(ctx->cand_bf_ptr_array[buffer_index],
                svt_aom_mode_decision_cand_bf_ctor,
-               ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+               ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                sb_size,
                PICTURE_BUFFER_DESC_FULL_MASK,
                ctx->temp_residual,
@@ -620,7 +620,7 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
     for (buffer_index = max_nics; buffer_index < ctx->max_nics_uv; ++buffer_index) {
         EB_NEW(ctx->cand_bf_ptr_array[buffer_index],
                svt_aom_mode_decision_cand_bf_ctor,
-               ctx->hbd_md ? EB_TEN_BIT : EB_EIGHT_BIT,
+               ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
                sb_size,
                PICTURE_BUFFER_DESC_CHROMA_MASK,
                ctx->temp_residual,
@@ -630,7 +630,7 @@ EbErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequenc
                &(ctx->full_cost_ssim_array[buffer_index]));
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**************************************************
@@ -647,7 +647,7 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
             svt_aom_neighbor_array_unit_reset(pcs->md_cb_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cr_recon_na[depth][tile_idx]);
         }
-        if (pcs->hbd_md > EB_8_BIT_MD || (pcs->scs->encoder_bit_depth > EB_EIGHT_BIT && pcs->pic_bypass_encdec)) {
+        if (pcs->hbd_md > EB_8_BIT_MD || (pcs->scs->encoder_bit_depth > SVT_EIGHT_BIT && pcs->pic_bypass_encdec)) {
             svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na_16bit[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_recon_na_16bit[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_2_luma_recon_na_16bit[depth][tile_idx]);
@@ -674,10 +674,10 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
 // later in svt_aom_set_tuned_blk_lambda
 // Testing showed that updating SAD lambda based on frame info was not helpful; therefore, the SAD lambda generation is not changed.
 static void av1_lambda_assign_md(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    ctx->full_lambda_md[0] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, EB_EIGHT_BIT);
-    ctx->fast_lambda_md[0] = svt_aom_compute_fast_lambda(pcs, ctx->qp_index, ctx->me_q_index, EB_EIGHT_BIT);
-    ctx->full_lambda_md[1] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, EB_TEN_BIT);
-    ctx->fast_lambda_md[1] = svt_aom_compute_fast_lambda(pcs, ctx->qp_index, ctx->me_q_index, EB_TEN_BIT);
+    ctx->full_lambda_md[0] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, SVT_EIGHT_BIT);
+    ctx->fast_lambda_md[0] = svt_aom_compute_fast_lambda(pcs, ctx->qp_index, ctx->me_q_index, SVT_EIGHT_BIT);
+    ctx->full_lambda_md[1] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, SVT_TEN_BIT);
+    ctx->fast_lambda_md[1] = svt_aom_compute_fast_lambda(pcs, ctx->qp_index, ctx->me_q_index, SVT_TEN_BIT);
 
     if (!pcs->scs->static_config.rtc && pcs->scs->stats_based_sb_lambda_modulation) {
         if (pcs->temporal_layer_index > 0) {
@@ -776,10 +776,10 @@ void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControl
 #if CONFIG_EXTQUANT
 uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth) {
     switch (bitdepth) {
-    case EB_EIGHT_BIT:
+    case SVT_EIGHT_BIT:
         return (uint16_t)quantizer_to_qindex[qp];
-    case EB_TEN_BIT:
-    case EB_TWELVE_BIT:
+    case SVT_TEN_BIT:
+    case SVT_TWELVE_BIT:
         return (uint16_t)(quantizer_to_qindex[qp] + MAXQ_OFFSET * (bitdepth - 8));
     default:
         return (uint16_t)quantizer_to_qindex[qp];

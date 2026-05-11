@@ -679,7 +679,7 @@ static const vector<uint32_t> invalid_max_qp_allowed = {
  * else if (config->min_qp_allowed >= MAX_QP_VALUE) {
  *     SVT_LOG("Error instance %u: MinQpAllowed must be [0 - %d]\n",
  *         channel_number + 1, MAX_QP_VALUE-1); return_error =
- *         EB_ErrorBadParameter;
+ *         SVT_ErrorBadParameter;
  * }
  * The maximum valid value should be MAX_QP_VALUE - 10.
  */
@@ -772,39 +772,40 @@ static const vector<uint32_t> invalid_level = {
 /* Assembly instruction set used by encoder.
  *
  * 0 = non-SIMD, C only.
- * EB_CPU_FLAGS_ALL = auto-select highest assembly instruction set supported.
+ * SVT_CPU_FLAGS_ALL = auto-select highest assembly instruction set supported.
  *
- * Default is EB_CPU_FLAGS_ALL. */
-static const vector<EbCpuFlags> default_use_cpu_flags = {
-    EB_CPU_FLAGS_ALL,
+ * Default is SVT_CPU_FLAGS_ALL. */
+static const vector<SvtCpuFlags> default_use_cpu_flags = {
+    SVT_CPU_FLAGS_ALL,
 };
-static const vector<EbCpuFlags> valid_use_cpu_flags = {
+static const vector<SvtCpuFlags> valid_use_cpu_flags = {
 #ifdef ARCH_X86_64
-    EB_CPU_FLAGS_MMX,
-    EB_CPU_FLAGS_SSE,
-    EB_CPU_FLAGS_SSE2,
-    EB_CPU_FLAGS_SSE3,
-    EB_CPU_FLAGS_SSSE3,
-    EB_CPU_FLAGS_SSE4_1,
-    EB_CPU_FLAGS_SSE4_2,
-    EB_CPU_FLAGS_AVX,
-    EB_CPU_FLAGS_AVX2,
-    EB_CPU_FLAGS_AVX512F,
-    EB_CPU_FLAGS_AVX512CD,
-    EB_CPU_FLAGS_AVX512DQ,
-    EB_CPU_FLAGS_AVX512BW,
-    EB_CPU_FLAGS_AVX512VL,
-    EB_CPU_FLAGS_AVX512ICL,
+    SVT_CPU_FLAGS_MMX,
+    SVT_CPU_FLAGS_SSE,
+    SVT_CPU_FLAGS_SSE2,
+    SVT_CPU_FLAGS_SSE3,
+    SVT_CPU_FLAGS_SSSE3,
+    SVT_CPU_FLAGS_SSE4_1,
+    SVT_CPU_FLAGS_SSE4_2,
+    SVT_CPU_FLAGS_AVX,
+    SVT_CPU_FLAGS_AVX2,
+    SVT_CPU_FLAGS_AVX512F,
+    SVT_CPU_FLAGS_AVX512CD,
+    SVT_CPU_FLAGS_AVX512DQ,
+    SVT_CPU_FLAGS_AVX512BW,
+    SVT_CPU_FLAGS_AVX512VL,
+    SVT_CPU_FLAGS_AVX512ICL,
 #elif defined(ARCH_AARCH64)
-    EB_CPU_FLAGS_NEON,
-    EB_CPU_FLAGS_ARM_CRC32,
-    EB_CPU_FLAGS_NEON_DOTPROD,
-    EB_CPU_FLAGS_NEON_I8MM,
-    EB_CPU_FLAGS_SVE,
-    EB_CPU_FLAGS_SVE2,
+    SVT_CPU_FLAGS_NEON,
+    SVT_CPU_FLAGS_ARM_CRC32,
+    SVT_CPU_FLAGS_NEON_DOTPROD,
+    SVT_CPU_FLAGS_NEON_I8MM,
+    SVT_CPU_FLAGS_SVE,
+    SVT_CPU_FLAGS_SVE2,
 #endif
 };
-static const vector<EbCpuFlags> invalid_use_cpu_flags = {EB_CPU_FLAGS_INVALID};
+static const vector<SvtCpuFlags> invalid_use_cpu_flags = {
+    SVT_CPU_FLAGS_INVALID};
 
 /* Flag to enable the Speed Control functionality to achieve the real-time
  * encoding speed defined by dynamically changing the encoding preset to meet
@@ -944,82 +945,82 @@ static const vector<uint8_t> invalid_superres_kf_denom = {7};
 // Color description
 /* Color range
  */
-static const vector<EbColorRange> default_color_range = {EB_CR_STUDIO_RANGE};
-static const vector<EbColorRange> valid_color_range = {EB_CR_STUDIO_RANGE,
-                                                       EB_CR_FULL_RANGE};
-static const vector<EbColorRange> invalid_color_range = {};
+static const vector<SvtColorRange> default_color_range = {SVT_CR_STUDIO_RANGE};
+static const vector<SvtColorRange> valid_color_range = {SVT_CR_STUDIO_RANGE,
+                                                        SVT_CR_FULL_RANGE};
+static const vector<SvtColorRange> invalid_color_range = {};
 
 /* Color primaries
  */
-static const vector<EbColorPrimaries> default_color_primaries = {
-    EB_CICP_CP_UNSPECIFIED};
-static const vector<EbColorPrimaries> valid_color_primaries = {
-    EB_CICP_CP_BT_709,
-    EB_CICP_CP_UNSPECIFIED,
-    EB_CICP_CP_BT_470_M,
-    EB_CICP_CP_BT_470_B_G,
-    EB_CICP_CP_BT_601,
-    EB_CICP_CP_SMPTE_240,
-    EB_CICP_CP_GENERIC_FILM,
-    EB_CICP_CP_BT_2020,
-    EB_CICP_CP_XYZ,
-    EB_CICP_CP_SMPTE_431,
-    EB_CICP_CP_SMPTE_432,
-    EB_CICP_CP_EBU_3213,
+static const vector<SvtColorPrimaries> default_color_primaries = {
+    SVT_CICP_CP_UNSPECIFIED};
+static const vector<SvtColorPrimaries> valid_color_primaries = {
+    SVT_CICP_CP_BT_709,
+    SVT_CICP_CP_UNSPECIFIED,
+    SVT_CICP_CP_BT_470_M,
+    SVT_CICP_CP_BT_470_B_G,
+    SVT_CICP_CP_BT_601,
+    SVT_CICP_CP_SMPTE_240,
+    SVT_CICP_CP_GENERIC_FILM,
+    SVT_CICP_CP_BT_2020,
+    SVT_CICP_CP_XYZ,
+    SVT_CICP_CP_SMPTE_431,
+    SVT_CICP_CP_SMPTE_432,
+    SVT_CICP_CP_EBU_3213,
 };
-static const vector<EbColorPrimaries> invalid_color_primaries = {/*none*/};
+static const vector<SvtColorPrimaries> invalid_color_primaries = {/*none*/};
 
 /* Transfer characteristics
  */
-static const vector<EbTransferCharacteristics>
+static const vector<SvtTransferCharacteristics>
     default_transfer_characteristics = {
-        EB_CICP_TC_UNSPECIFIED,
+        SVT_CICP_TC_UNSPECIFIED,
 };
-static const vector<EbTransferCharacteristics> valid_transfer_characteristics =
+static const vector<SvtTransferCharacteristics> valid_transfer_characteristics =
     {
-        EB_CICP_TC_BT_709,
-        EB_CICP_TC_UNSPECIFIED,
-        EB_CICP_TC_BT_470_M,
-        EB_CICP_TC_BT_470_B_G,
-        EB_CICP_TC_BT_601,
-        EB_CICP_TC_SMPTE_240,
-        EB_CICP_TC_LINEAR,
-        EB_CICP_TC_LOG_100,
-        EB_CICP_TC_LOG_100_SQRT10,
-        EB_CICP_TC_IEC_61966,
-        EB_CICP_TC_BT_1361,
-        EB_CICP_TC_SRGB,
-        EB_CICP_TC_BT_2020_10_BIT,
-        EB_CICP_TC_BT_2020_12_BIT,
-        EB_CICP_TC_SMPTE_2084,
-        EB_CICP_TC_SMPTE_428,
-        EB_CICP_TC_HLG,
+        SVT_CICP_TC_BT_709,
+        SVT_CICP_TC_UNSPECIFIED,
+        SVT_CICP_TC_BT_470_M,
+        SVT_CICP_TC_BT_470_B_G,
+        SVT_CICP_TC_BT_601,
+        SVT_CICP_TC_SMPTE_240,
+        SVT_CICP_TC_LINEAR,
+        SVT_CICP_TC_LOG_100,
+        SVT_CICP_TC_LOG_100_SQRT10,
+        SVT_CICP_TC_IEC_61966,
+        SVT_CICP_TC_BT_1361,
+        SVT_CICP_TC_SRGB,
+        SVT_CICP_TC_BT_2020_10_BIT,
+        SVT_CICP_TC_BT_2020_12_BIT,
+        SVT_CICP_TC_SMPTE_2084,
+        SVT_CICP_TC_SMPTE_428,
+        SVT_CICP_TC_HLG,
 };
-static const vector<EbTransferCharacteristics>
+static const vector<SvtTransferCharacteristics>
     invalid_transfer_characteristics = {/*none*/};
 
 /* Matrix coeffricients
  */
-static const vector<EbMatrixCoefficients> default_matrix_coefficients = {
-    EB_CICP_MC_UNSPECIFIED,
+static const vector<SvtMatrixCoefficients> default_matrix_coefficients = {
+    SVT_CICP_MC_UNSPECIFIED,
 };
-static const vector<EbMatrixCoefficients> valid_matrix_coefficients = {
-    EB_CICP_MC_BT_709,
-    EB_CICP_MC_UNSPECIFIED,
-    EB_CICP_MC_FCC,
-    EB_CICP_MC_BT_470_B_G,
-    EB_CICP_MC_BT_601,
-    EB_CICP_MC_SMPTE_240,
-    EB_CICP_MC_SMPTE_YCGCO,
-    EB_CICP_MC_BT_2020_NCL,
-    EB_CICP_MC_BT_2020_CL,
-    EB_CICP_MC_SMPTE_2085,
-    EB_CICP_MC_CHROMAT_NCL,
-    EB_CICP_MC_CHROMAT_CL,
-    EB_CICP_MC_ICTCP,
+static const vector<SvtMatrixCoefficients> valid_matrix_coefficients = {
+    SVT_CICP_MC_BT_709,
+    SVT_CICP_MC_UNSPECIFIED,
+    SVT_CICP_MC_FCC,
+    SVT_CICP_MC_BT_470_B_G,
+    SVT_CICP_MC_BT_601,
+    SVT_CICP_MC_SMPTE_240,
+    SVT_CICP_MC_SMPTE_YCGCO,
+    SVT_CICP_MC_BT_2020_NCL,
+    SVT_CICP_MC_BT_2020_CL,
+    SVT_CICP_MC_SMPTE_2085,
+    SVT_CICP_MC_CHROMAT_NCL,
+    SVT_CICP_MC_CHROMAT_CL,
+    SVT_CICP_MC_ICTCP,
 };
-static const vector<EbMatrixCoefficients> invalid_matrix_coefficients = {
-    EB_CICP_MC_IDENTITY,  // not actually invalid, but requires 4:4:4
+static const vector<SvtMatrixCoefficients> invalid_matrix_coefficients = {
+    SVT_CICP_MC_IDENTITY,  // not actually invalid, but requires 4:4:4
 };
 
 }  // namespace svt_av2_test_params

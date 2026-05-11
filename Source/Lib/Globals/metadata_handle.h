@@ -15,6 +15,6 @@
 #include "svt_av2.h"
 #include "svt_av2_metadata.h"
 
-EbErrorType svt_aom_copy_metadata_buffer(EbBufferHeaderType* dst, const SvtMetadataArrayT* const src);
+SvtErrorType svt_aom_copy_metadata_buffer(SvtBufferHeaderType* dst, const SvtMetadataArrayT* const src);
 
 #endif

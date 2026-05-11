@@ -121,32 +121,32 @@ static uint16_t get_num_refs_in_one_mg(uint32_t hierarchical_levels, uint32_t re
     return tot_refs;
 }
 
-static const char* get_asm_level_name_str(EbCpuFlags cpu_flags) {
+static const char* get_asm_level_name_str(SvtCpuFlags cpu_flags) {
     // clang-format off
     static const struct {
         const char *name;
-        EbCpuFlags  flags;
+        SvtCpuFlags  flags;
     } param_maps[] = {
         {"c",            0},
 #ifdef ARCH_X86_64
-        {"mmx",          EB_CPU_FLAGS_MMX},
-        {"sse",          EB_CPU_FLAGS_SSE},
-        {"sse2",         EB_CPU_FLAGS_SSE2},
-        {"sse3",         EB_CPU_FLAGS_SSE3},
-        {"ssse3",        EB_CPU_FLAGS_SSSE3},
-        {"sse4_1",       EB_CPU_FLAGS_SSE4_1},
-        {"sse4_2",       EB_CPU_FLAGS_SSE4_2},
-        {"avx",          EB_CPU_FLAGS_AVX},
-        {"avx2",         EB_CPU_FLAGS_AVX2},
-        {"avx512",       EB_CPU_FLAGS_AVX512F},
-        {"avx512icl",    EB_CPU_FLAGS_AVX512ICL},
+        {"mmx",          SVT_CPU_FLAGS_MMX},
+        {"sse",          SVT_CPU_FLAGS_SSE},
+        {"sse2",         SVT_CPU_FLAGS_SSE2},
+        {"sse3",         SVT_CPU_FLAGS_SSE3},
+        {"ssse3",        SVT_CPU_FLAGS_SSSE3},
+        {"sse4_1",       SVT_CPU_FLAGS_SSE4_1},
+        {"sse4_2",       SVT_CPU_FLAGS_SSE4_2},
+        {"avx",          SVT_CPU_FLAGS_AVX},
+        {"avx2",         SVT_CPU_FLAGS_AVX2},
+        {"avx512",       SVT_CPU_FLAGS_AVX512F},
+        {"avx512icl",    SVT_CPU_FLAGS_AVX512ICL},
 #elif defined(ARCH_AARCH64)
-        {"neon",         EB_CPU_FLAGS_NEON},
-        {"crc32",        EB_CPU_FLAGS_ARM_CRC32},
-        {"neon_dotprod", EB_CPU_FLAGS_NEON_DOTPROD},
-        {"neon_i8mm",    EB_CPU_FLAGS_NEON_I8MM},
-        {"sve",          EB_CPU_FLAGS_SVE},
-        {"sve2",         EB_CPU_FLAGS_SVE2}
+        {"neon",         SVT_CPU_FLAGS_NEON},
+        {"crc32",        SVT_CPU_FLAGS_ARM_CRC32},
+        {"neon_dotprod", SVT_CPU_FLAGS_NEON_DOTPROD},
+        {"neon_i8mm",    SVT_CPU_FLAGS_NEON_I8MM},
+        {"sve",          SVT_CPU_FLAGS_SVE},
+        {"sve2",         SVT_CPU_FLAGS_SVE2}
 #endif
     };
     // clang-format on
@@ -282,9 +282,9 @@ void set_segments_numbers(SequenceControlSet* scs) {
                                                               : MIN(rest_seg_h, 6);
 }
 
-static EbErrorType load_default_buffer_configuration_settings(SequenceControlSet* scs) {
-    EbErrorType return_error = EB_ErrorNone;
-    uint32_t    core_count   = get_num_processors();
+static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSet* scs) {
+    SvtErrorType return_error = SVT_ErrorNone;
+    uint32_t     core_count   = get_num_processors();
 
     uint32_t lp = scs->static_config.level_of_parallelism;
     if (lp == 0) {
@@ -666,8 +666,8 @@ static EbErrorType load_default_buffer_configuration_settings(SequenceControlSet
         * Platform detection, limit cpu flags to hardware available CPU
         ******************************************************************/
 #if defined ARCH_X86_64 || defined ARCH_AARCH64
-        const EbCpuFlags cpu_flags        = svt_aom_get_cpu_flags();
-        const EbCpuFlags cpu_flags_to_use = svt_aom_get_cpu_flags_to_use();
+        const SvtCpuFlags cpu_flags        = svt_aom_get_cpu_flags();
+        const SvtCpuFlags cpu_flags_to_use = svt_aom_get_cpu_flags_to_use();
         scs->static_config.use_cpu_flags &= cpu_flags_to_use;
         SVT_INFO("[asm level on system : up to %s]\n", get_asm_level_name_str(cpu_flags));
         SVT_INFO("[asm level selected : up to %s]\n", get_asm_level_name_str(scs->static_config.use_cpu_flags));
@@ -883,7 +883,7 @@ static void svt_enc_handle_dctor(EbPtr p) {
     if (enc_handle_ptr->input_buffer_resource_ptr) {
         for (uint32_t w_i = 0; w_i < enc_handle_ptr->input_buffer_resource_ptr->object_total_count; ++w_i) {
             EbObjectWrapper*     wrp  = enc_handle_ptr->input_buffer_resource_ptr->wrapper_ptr_pool[w_i];
-            EbBufferHeaderType*  obj  = (EbBufferHeaderType*)wrp->object_ptr;
+            SvtBufferHeaderType* obj  = (SvtBufferHeaderType*)wrp->object_ptr;
             EbPictureBufferDesc* desc = (EbPictureBufferDesc*)obj->p_buffer;
             desc->y_buffer            = 0;
         }
@@ -932,7 +932,7 @@ static void svt_enc_handle_dctor(EbPtr p) {
 /**********************************
 * Encoder Library Handle Constructor
 **********************************/
-static EbErrorType svt_enc_handle_ctor(EbEncHandle* enc_handle_ptr, EbComponentType* ebHandlePtr) {
+static SvtErrorType svt_enc_handle_ctor(EbEncHandle* enc_handle_ptr, SvtComponentType* ebHandlePtr) {
     enc_handle_ptr->dctor = svt_enc_handle_dctor;
 
     // Initialize Callbacks
@@ -949,116 +949,116 @@ static EbErrorType svt_enc_handle_ctor(EbEncHandle* enc_handle_ptr, EbComponentT
     enc_handle_ptr->eos_sent       = false;
     enc_handle_ptr->frame_received = false;
     enc_handle_ptr->is_prev_valid  = true;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_input_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_input_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
 
-EbErrorType svt_output_recon_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_output_recon_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
 
-EbErrorType svt_overlay_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_overlay_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
 
-EbErrorType svt_output_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_output_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
 
 void svt_input_buffer_header_destroyer(EbPtr p);
 void svt_output_recon_buffer_header_destroyer(EbPtr p);
 void svt_output_buffer_header_destroyer(EbPtr p);
 
-EbErrorType svt_input_y8b_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-void        svt_input_y8b_destroyer(EbPtr p);
+SvtErrorType svt_input_y8b_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+void         svt_input_y8b_destroyer(EbPtr p);
 
-static EbErrorType in_cmd_ctor(InputCommand* context_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType in_cmd_ctor(InputCommand* context_ptr, EbPtr object_init_data_ptr) {
     (void)context_ptr;
     (void)object_init_data_ptr;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
 * Input Command Constructor
 */
-EbErrorType svt_input_cmd_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_input_cmd_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     InputCommand* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, in_cmd_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType dlf_results_ctor(DlfResults* context_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType dlf_results_ctor(DlfResults* context_ptr, EbPtr object_init_data_ptr) {
     (void)context_ptr;
     (void)object_init_data_ptr;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType dlf_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType dlf_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     DlfResults* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, dlf_results_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
    TPL results ctor
 */
-EbErrorType tpl_disp_results_ctor(TplDispResults* context_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType tpl_disp_results_ctor(TplDispResults* context_ptr, EbPtr object_init_data_ptr) {
     (void)context_ptr;
     (void)object_init_data_ptr;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
    TPL results creator
 */
-static EbErrorType tpl_disp_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType tpl_disp_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     TplDispResults* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, tpl_disp_results_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType cdef_results_ctor(CdefResults* context_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType cdef_results_ctor(CdefResults* context_ptr, EbPtr object_init_data_ptr) {
     (void)context_ptr;
     (void)object_init_data_ptr;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType cdef_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType cdef_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     CdefResults* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, cdef_results_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType rest_results_ctor(RestResults* context_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType rest_results_ctor(RestResults* context_ptr, EbPtr object_init_data_ptr) {
     (void)context_ptr;
     (void)object_init_data_ptr;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType rest_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType rest_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     RestResults* obj;
 
     *object_dbl_ptr = NULL;
     EB_NEW(obj, rest_results_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static int create_pa_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
@@ -1072,8 +1072,8 @@ static int create_pa_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height   = scs->max_input_luma_height;
-    ref_pic_buf_desc_init_data.bit_depth    = EB_EIGHT_BIT;
-    ref_pic_buf_desc_init_data.color_format = EB_YUV420; //use 420 for picture analysis
+    ref_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    ref_pic_buf_desc_init_data.color_format = SVT_YUV420; //use 420 for picture analysis
     //No full-resolution pixel data is allocated for PA REF,
     // it points directly to the Luma input samples of the app data
     ref_pic_buf_desc_init_data.buffer_enable_mask = 0;
@@ -1087,8 +1087,8 @@ static int create_pa_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
 
     quart_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 1;
     quart_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 1;
-    quart_pic_buf_desc_init_data.bit_depth           = EB_EIGHT_BIT;
-    quart_pic_buf_desc_init_data.color_format        = EB_YUV420;
+    quart_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
+    quart_pic_buf_desc_init_data.color_format        = SVT_YUV420;
     quart_pic_buf_desc_init_data.buffer_enable_mask  = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
     quart_pic_buf_desc_init_data.border              = scs->b64_size >> 1;
     quart_pic_buf_desc_init_data.split_mode          = false;
@@ -1099,8 +1099,8 @@ static int create_pa_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
 
     sixteenth_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width >> 2;
     sixteenth_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height >> 2;
-    sixteenth_pic_buf_desc_init_data.bit_depth           = EB_EIGHT_BIT;
-    sixteenth_pic_buf_desc_init_data.color_format        = EB_YUV420;
+    sixteenth_pic_buf_desc_init_data.bit_depth           = SVT_EIGHT_BIT;
+    sixteenth_pic_buf_desc_init_data.color_format        = SVT_YUV420;
     sixteenth_pic_buf_desc_init_data.buffer_enable_mask  = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
     sixteenth_pic_buf_desc_init_data.border              = scs->b64_size >> 2;
     sixteenth_pic_buf_desc_init_data.split_mode          = false;
@@ -1138,8 +1138,8 @@ static int create_tpl_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height   = scs->max_input_luma_height;
-    ref_pic_buf_desc_init_data.bit_depth    = EB_EIGHT_BIT;
-    ref_pic_buf_desc_init_data.color_format = EB_YUV420; //use 420 for picture analysis
+    ref_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    ref_pic_buf_desc_init_data.color_format = SVT_YUV420; //use 420 for picture analysis
 
     // Allocate one ref pic to be used in TPL
     ref_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_Y_FLAG;
@@ -1176,7 +1176,7 @@ static int create_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
     EbReferenceObjectDescInitData eb_ref_obj_ect_desc_init_data_structure;
     EbPictureBufferDescInitData   ref_pic_buf_desc_init_data;
     SequenceControlSet*           scs      = enc_handle_ptr->scs_instance->scs;
-    bool                          is_16bit = scs->static_config.encoder_bit_depth > EB_EIGHT_BIT;
+    bool                          is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     // Initialize the various Picture types
     ref_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height;
@@ -1197,7 +1197,7 @@ static int create_ref_buf_descs(EbEncHandle* enc_handle_ptr) {
 
     ref_pic_buf_desc_init_data.split_mode = false;
     if (is_16bit) {
-        ref_pic_buf_desc_init_data.bit_depth = EB_TEN_BIT;
+        ref_pic_buf_desc_init_data.bit_depth = SVT_TEN_BIT;
     }
 
     eb_ref_obj_ect_desc_init_data_structure.reference_picture_desc_init_data = ref_pic_buf_desc_init_data;
@@ -1257,14 +1257,14 @@ DEFINE_ONCE(global_tables_once);
 /**********************************
 * Initialize Encoder Library
 **********************************/
-EB_API EbErrorType svt_av2_enc_init(EbComponentType* svt_enc_component) {
+SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
     if (svt_enc_component == NULL) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     EbEncHandle*        enc_handle_ptr = (EbEncHandle*)svt_enc_component->p_component_private;
-    EbErrorType         return_error   = EB_ErrorNone;
+    SvtErrorType        return_error   = SVT_ErrorNone;
     SequenceControlSet* scs            = enc_handle_ptr->scs_instance->scs;
-    EbColorFormat       color_format   = scs->static_config.encoder_color_format;
+    SvtColorFormat      color_format   = scs->static_config.encoder_color_format;
 
     svt_aom_setup_common_rtcd_internal(scs->static_config.use_cpu_flags);
     svt_aom_setup_rtcd_internal(scs->static_config.use_cpu_flags);
@@ -1540,7 +1540,7 @@ EB_API EbErrorType svt_av2_enc_init(EbComponentType* svt_enc_component) {
     enc_handle_ptr->input_y8b_buffer_producer_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->input_y8b_buffer_resource_ptr, 0);
 
-    // EbBufferHeaderType Output Stream
+    // SvtBufferHeaderType Output Stream
     {
         EB_NEW(enc_handle_ptr->output_stream_buffer_resource_ptr,
                svt_system_resource_ctor,
@@ -1554,7 +1554,7 @@ EB_API EbErrorType svt_av2_enc_init(EbComponentType* svt_enc_component) {
     enc_handle_ptr->output_stream_buffer_consumer_fifo_ptr = svt_system_resource_get_consumer_fifo(
         enc_handle_ptr->output_stream_buffer_resource_ptr, 0);
     if (scs->static_config.recon_enabled) {
-        // EbBufferHeaderType Output Recon
+        // SvtBufferHeaderType Output Recon
         {
             EB_NEW(enc_handle_ptr->output_recon_buffer_resource_ptr,
                    svt_system_resource_ctor,
@@ -2030,35 +2030,35 @@ EB_API EbErrorType svt_av2_enc_init(EbComponentType* svt_enc_component) {
     return return_error;
 }
 
-static EbErrorType enc_drain_queue(EbComponentType* svt_enc_component) {
+static SvtErrorType enc_drain_queue(SvtComponentType* svt_enc_component) {
     bool eos = false;
     do {
-        EbBufferHeaderType* receive_buffer = NULL;
-        EbErrorType         return_error;
+        SvtBufferHeaderType* receive_buffer = NULL;
+        SvtErrorType         return_error;
         switch ((return_error = svt_av2_enc_get_packet(svt_enc_component, &receive_buffer, 1))) {
-        case EB_ErrorMax:
-            return EB_ErrorMax;
-        case EB_NoErrorEmptyQueue:
+        case SVT_ErrorMax:
+            return SVT_ErrorMax;
+        case SVT_NoErrorEmptyQueue:
             eos = true;
             break;
         default:
             break;
         }
         if (receive_buffer) {
-            eos = receive_buffer->flags & EB_BUFFERFLAG_EOS;
+            eos = receive_buffer->flags & SVT_BUFFERFLAG_EOS;
             svt_av2_enc_release_out_buffer(&receive_buffer);
             receive_buffer = NULL;
         }
     } while (!eos);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**********************************
 * DeInitialize Encoder Library
 **********************************/
-EB_API EbErrorType svt_av2_enc_deinit(EbComponentType* svt_enc_component) {
+SVT_API SvtErrorType svt_av2_enc_deinit(SvtComponentType* svt_enc_component) {
     if (!svt_enc_component || !svt_enc_component->p_component_private) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     EbEncHandle* handle = svt_enc_component->p_component_private;
@@ -2066,11 +2066,11 @@ EB_API EbErrorType svt_av2_enc_deinit(EbComponentType* svt_enc_component) {
     if (handle->input_y8b_buffer_producer_fifo_ptr && handle->frame_received) {
         if (!handle->eos_received) {
             SVT_ERROR("deinit called without sending EOS!\n");
-            svt_av2_enc_send_picture(svt_enc_component, &(EbBufferHeaderType){.flags = EB_BUFFERFLAG_EOS});
+            svt_av2_enc_send_picture(svt_enc_component, &(SvtBufferHeaderType){.flags = SVT_BUFFERFLAG_EOS});
         }
 
-        EbErrorType return_error = enc_drain_queue(svt_enc_component);
-        if (return_error != EB_ErrorNone) {
+        SvtErrorType return_error = enc_drain_queue(svt_enc_component);
+        if (return_error != SVT_ErrorNone) {
             return return_error;
         }
     }
@@ -2098,32 +2098,32 @@ EB_API EbErrorType svt_av2_enc_deinit(EbComponentType* svt_enc_component) {
     svt_shutdown_process(handle->cdef_results_resource_ptr);
     svt_shutdown_process(handle->rest_results_resource_ptr);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-static EbErrorType init_svt_av2_encoder_handle(EbComponentType* hComponent);
+static SvtErrorType init_svt_av2_encoder_handle(SvtComponentType* hComponent);
 
 /**********************************
 * GetHandle
 **********************************/
-EB_API EbErrorType svt_av2_enc_init_handle(
-    EbComponentType**         p_handle, // Function to be called in the future for manipulating the component
-    EbSvtAv2EncConfiguration* config_ptr) // pointer passed back to the client during callbacks
+SVT_API SvtErrorType svt_av2_enc_init_handle(
+    SvtComponentType**      p_handle, // Function to be called in the future for manipulating the component
+    SvtAv2EncConfiguration* config_ptr) // pointer passed back to the client during callbacks
 
 {
     if (p_handle == NULL) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     EB_MALLOC_OBJECT(*p_handle);
     // Init Component OS objects (threads, semaphores, etc.)
     // also links the various Component control functions
-    EbErrorType return_error = init_svt_av2_encoder_handle(*p_handle);
+    SvtErrorType return_error = init_svt_av2_encoder_handle(*p_handle);
 
-    if (return_error == EB_ErrorNone) {
+    if (return_error == SVT_ErrorNone) {
         return_error = svt_av2_set_default_params(config_ptr);
     }
-    if (return_error != EB_ErrorNone) {
+    if (return_error != SVT_ErrorNone) {
         svt_av2_enc_deinit(*p_handle);
         EB_FREE(*p_handle);
         *p_handle = NULL;
@@ -2136,15 +2136,15 @@ EB_API EbErrorType svt_av2_enc_init_handle(
 /**********************************
 * Encoder Componenet DeInit
 **********************************/
-EbErrorType svt_av2_enc_component_de_init(EbComponentType* svt_enc_component) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_av2_enc_component_de_init(SvtComponentType* svt_enc_component) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     if (svt_enc_component->p_component_private) {
         EbEncHandle* handle = (EbEncHandle*)svt_enc_component->p_component_private;
         EB_DELETE(handle);
         svt_enc_component->p_component_private = NULL;
     } else {
-        return_error = EB_ErrorUndefined;
+        return_error = SVT_ErrorUndefined;
     }
     return return_error;
 }
@@ -2152,20 +2152,20 @@ EbErrorType svt_av2_enc_component_de_init(EbComponentType* svt_enc_component) {
 /**********************************
 * svt_av2_enc_deinit_handle
 **********************************/
-EB_API EbErrorType svt_av2_enc_deinit_handle(EbComponentType* svt_enc_component) {
+SVT_API SvtErrorType svt_av2_enc_deinit_handle(SvtComponentType* svt_enc_component) {
     if (svt_enc_component) {
-        EbErrorType return_error = svt_av2_enc_component_de_init(svt_enc_component);
+        SvtErrorType return_error = svt_av2_enc_component_de_init(svt_enc_component);
 
         EB_FREE(svt_enc_component);
         svt_decrease_component_count();
         return return_error;
     }
-    return EB_ErrorInvalidComponent;
+    return SVT_ErrorInvalidComponent;
 }
 
 // Sets the default intra period the closest possible to 1 second without breaking the minigop
 static int32_t compute_default_intra_period(SequenceControlSet* scs) {
-    EbSvtAv2EncConfiguration* config = &scs->static_config;
+    SvtAv2EncConfiguration* config = &scs->static_config;
 
     double  fps           = scs->frame_rate;
     int32_t mini_gop_size = (1 << (config->hierarchical_levels));
@@ -2182,7 +2182,7 @@ static int32_t compute_default_intra_period(SequenceControlSet* scs) {
 /*
 Calculates the default LAD value
 */
-static uint32_t compute_default_look_ahead(EbSvtAv2EncConfiguration* config) {
+static uint32_t compute_default_look_ahead(SvtAv2EncConfiguration* config) {
     int32_t  lad;
     uint32_t mg_size = 1 << config->hierarchical_levels;
 
@@ -3401,7 +3401,7 @@ static uint8_t get_tpl(uint8_t pred_structure, uint8_t superres_mode, uint8_t re
 * Set multi Pass Params
 */
 void set_multi_pass_params(SequenceControlSet* scs) {
-    EbSvtAv2EncConfiguration* config = &scs->static_config;
+    SvtAv2EncConfiguration* config = &scs->static_config;
 
     // Update passes
     if (scs->static_config.pass != ENC_SINGLE_PASS) {
@@ -3938,7 +3938,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
 
     //for 10bit,  increase the pad of source from 68 to 72 (mutliple of 8) to accomodate 2bit-compression flow
     //we actually need to change the horizontal dimension only, but for simplicity/uniformity we do all directions
-    // if (scs->static_config.encoder_bit_depth != EB_EIGHT_BIT)
+    // if (scs->static_config.encoder_bit_depth != SVT_EIGHT_BIT)
     { scs->border += 4; }
 
     scs->static_config.enable_overlays = !scs->static_config.enable_tf ||
@@ -4011,7 +4011,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         } else if (scs->static_config.enc_mode <= ENC_M9) {
             mrp_level = scs->static_config.pred_structure == RANDOM_ACCESS ? 7 : 9;
         } else {
-            if (scs->static_config.encoder_bit_depth == EB_EIGHT_BIT) {
+            if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
                 mrp_level = scs->static_config.pred_structure == RANDOM_ACCESS ? 11 : 0;
             } else {
                 mrp_level = scs->static_config.pred_structure == RANDOM_ACCESS ? 7 : 0;
@@ -4037,7 +4037,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     scs->fast_aa_aware_screen_detection_mode = (scs->static_config.enc_mode >= ENC_M3) ? 1 : 0;
 }
 
-static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv2EncConfiguration* config_struct) {
+static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* config_struct) {
     scs->max_input_luma_width  = config_struct->source_width;
     scs->max_input_luma_height = config_struct->source_height;
     // SB Definitions
@@ -4330,9 +4330,9 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv2EncConfiguration*
     scs->chroma_format_idc = (uint32_t)(scs->static_config.encoder_color_format);
     scs->encoder_bit_depth = (uint32_t)(scs->static_config.encoder_bit_depth);
     //16bit pipeline
-    scs->is_16bit_pipeline = ((config_struct->encoder_bit_depth) > EB_EIGHT_BIT) ? true : false;
-    scs->subsampling_x     = (scs->chroma_format_idc == EB_YUV444 ? 0 : 1);
-    scs->subsampling_y     = (scs->chroma_format_idc >= EB_YUV422 ? 0 : 1);
+    scs->is_16bit_pipeline = ((config_struct->encoder_bit_depth) > SVT_EIGHT_BIT) ? true : false;
+    scs->subsampling_x     = (scs->chroma_format_idc == SVT_YUV444 ? 0 : 1);
+    scs->subsampling_y     = (scs->chroma_format_idc >= SVT_YUV422 ? 0 : 1);
     // Force screen-content detection OFF when allintra
     const bool allintra = scs->allintra;
 
@@ -4558,20 +4558,20 @@ static void copy_api_from_app(SequenceControlSet* scs, EbSvtAv2EncConfiguration*
 
 * Set Parameter
 **********************************/
-EB_API EbErrorType svt_av2_enc_set_parameter(EbComponentType*          svt_enc_component,
-                                             EbSvtAv2EncConfiguration* config_struct) {
+SVT_API SvtErrorType svt_av2_enc_set_parameter(SvtComponentType*       svt_enc_component,
+                                               SvtAv2EncConfiguration* config_struct) {
     if (svt_enc_component == NULL) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     EbEncHandle*        enc_handle = (EbEncHandle*)svt_enc_component->p_component_private;
     SequenceControlSet* scs        = enc_handle->scs_instance->scs;
     copy_api_from_app(scs, config_struct);
 
-    EbErrorType return_error = svt_av2_verify_settings(scs);
+    SvtErrorType return_error = svt_av2_verify_settings(scs);
 
-    if (return_error == EB_ErrorBadParameter) {
-        return EB_ErrorBadParameter;
+    if (return_error == SVT_ErrorBadParameter) {
+        return SVT_ErrorBadParameter;
     }
 
     if (scs->static_config.avif) {
@@ -4583,7 +4583,7 @@ EB_API EbErrorType svt_av2_enc_set_parameter(EbComponentType*          svt_enc_c
     EB_NO_THROW_NEW(enc_handle->scs_instance->enc_ctx->prediction_structure_group_ptr,
                     svt_aom_prediction_structure_group_ctor);
     if (!enc_handle->scs_instance->enc_ctx->prediction_structure_group_ptr) {
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
     return_error = load_default_buffer_configuration_settings(scs);
 
@@ -4616,19 +4616,19 @@ EB_API EbErrorType svt_av2_enc_set_parameter(EbComponentType*          svt_enc_c
     return return_error;
 }
 
-EB_API EbErrorType svt_av2_enc_stream_header(EbComponentType*     svt_enc_component,
-                                             EbBufferHeaderType** output_stream_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SVT_API SvtErrorType svt_av2_enc_stream_header(SvtComponentType*     svt_enc_component,
+                                               SvtBufferHeaderType** output_stream_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     if (!svt_enc_component) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
-    EbEncHandle*        enc_handle = (EbEncHandle*)svt_enc_component->p_component_private;
-    SequenceControlSet* scs        = enc_handle->scs_instance->scs;
-    Bitstream           bitstream;
-    OutputBitstreamUnit output_bitstream;
-    EbBufferHeaderType* output_stream_buffer;
+    EbEncHandle*         enc_handle = (EbEncHandle*)svt_enc_component->p_component_private;
+    SequenceControlSet*  scs        = enc_handle->scs_instance->scs;
+    Bitstream            bitstream;
+    OutputBitstreamUnit  output_bitstream;
+    SvtBufferHeaderType* output_stream_buffer;
     uint32_t output_buffer_size = svt_aom_get_out_buffer_size(scs->max_input_luma_width, scs->max_input_luma_height);
     memset(&bitstream, 0, sizeof(Bitstream));
     memset(&output_bitstream, 0, sizeof(OutputBitstreamUnit));
@@ -4637,13 +4637,13 @@ EB_API EbErrorType svt_av2_enc_stream_header(EbComponentType*     svt_enc_compon
     EB_MALLOC_ARRAY_NO_CHECK(output_stream_buffer->p_buffer, output_buffer_size);
     if (!output_stream_buffer->p_buffer) {
         EB_FREE(output_stream_buffer);
-        return EB_ErrorInsufficientResources;
+        return SVT_ErrorInsufficientResources;
     }
 
-    output_stream_buffer->size          = sizeof(EbBufferHeaderType);
+    output_stream_buffer->size          = sizeof(SvtBufferHeaderType);
     output_stream_buffer->n_alloc_len   = output_buffer_size;
     output_stream_buffer->p_app_private = NULL;
-    output_stream_buffer->pic_type      = EB_AV1_INVALID_PICTURE;
+    output_stream_buffer->pic_type      = SVT_AV2_INVALID_PICTURE;
     output_stream_buffer->n_filled_len  = 0;
 
     bitstream.output_bitstream_ptr->buffer_begin_av1 = output_stream_buffer->p_buffer;
@@ -4661,11 +4661,11 @@ EB_API EbErrorType svt_av2_enc_stream_header(EbComponentType*     svt_enc_compon
     return return_error;
 }
 
-EB_API EbErrorType svt_av2_enc_stream_header_release(EbBufferHeaderType* stream_header_ptr) {
-    EbErrorType return_error = EB_ErrorNone;
+SVT_API SvtErrorType svt_av2_enc_stream_header_release(SvtBufferHeaderType* stream_header_ptr) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     if (!stream_header_ptr || !(stream_header_ptr->p_buffer)) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
 
     EB_FREE_ARRAY(stream_header_ptr->p_buffer);
@@ -4752,24 +4752,25 @@ static void downsample_2d_c_skipall(uint8_t* input_samples, // input parameter, 
  Down sample and Copy the input buffer
 from the sample application to the library buffers
 ************************************************/
-static EbErrorType downsample_copy_frame_buffer(SequenceControlSet* scs, uint8_t* destination, uint8_t* destination_y8b,
-                                                uint8_t* source, int pass) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType downsample_copy_frame_buffer(SequenceControlSet* scs, uint8_t* destination,
+                                                 uint8_t* destination_y8b, uint8_t* source, int pass) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     EbPictureBufferDesc* input_pic             = (EbPictureBufferDesc*)destination;
     EbPictureBufferDesc* y8b_input_picture_ptr = (EbPictureBufferDesc*)destination_y8b;
-    EbSvtIOFormat*       input_ptr             = (EbSvtIOFormat*)source;
+    SvtIOFormat*         input_ptr             = (SvtIOFormat*)source;
 
     uint32_t luma_width  = (uint32_t)(input_pic->width - scs->max_input_pad_right);
     uint32_t luma_height = (uint32_t)(input_pic->height - scs->max_input_pad_bottom);
 
-    const uint8_t  subsampling_x = (input_pic->color_format == EB_YUV444 ? 0 : 1);
-    const uint8_t  subsampling_y = ((input_pic->color_format == EB_YUV444 || input_pic->color_format == EB_YUV422) ? 0
-                                                                                                                   : 1);
+    const uint8_t  subsampling_x = (input_pic->color_format == SVT_YUV444 ? 0 : 1);
+    const uint8_t  subsampling_y = ((input_pic->color_format == SVT_YUV444 || input_pic->color_format == SVT_YUV422)
+                                        ? 0
+                                        : 1);
     const uint32_t chroma_width  = (luma_width + subsampling_x) >> subsampling_x;
     const uint32_t chroma_height = (luma_height + subsampling_y) >> subsampling_y;
 
-    if (scs->static_config.encoder_bit_depth == EB_EIGHT_BIT) {
+    if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
         downsample_2d_c_skipall(input_ptr->luma,
                                 input_ptr->y_stride,
                                 luma_width << 1,
@@ -4848,24 +4849,25 @@ static EbErrorType downsample_copy_frame_buffer(SequenceControlSet* scs, uint8_t
 from the sample application to the library buffers
 */
 
-static EbErrorType copy_frame_buffer(SequenceControlSet* scs, uint8_t* destination, uint8_t* destination_y8b,
-                                     uint8_t* source, int pass) {
-    EbErrorType return_error = EB_ErrorNone;
+static SvtErrorType copy_frame_buffer(SequenceControlSet* scs, uint8_t* destination, uint8_t* destination_y8b,
+                                      uint8_t* source, int pass) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     EbPictureBufferDesc* input_pic             = (EbPictureBufferDesc*)destination;
     EbPictureBufferDesc* y8b_input_picture_ptr = (EbPictureBufferDesc*)destination_y8b;
-    EbSvtIOFormat*       input_ptr             = (EbSvtIOFormat*)source;
+    SvtIOFormat*         input_ptr             = (SvtIOFormat*)source;
 
     uint32_t luma_width  = (uint32_t)(input_pic->width - scs->max_input_pad_right);
     uint32_t luma_height = (uint32_t)(input_pic->height - scs->max_input_pad_bottom);
 
-    const uint8_t  subsampling_x = (input_pic->color_format == EB_YUV444 ? 0 : 1);
-    const uint8_t  subsampling_y = ((input_pic->color_format == EB_YUV444 || input_pic->color_format == EB_YUV422) ? 0
-                                                                                                                   : 1);
+    const uint8_t  subsampling_x = (input_pic->color_format == SVT_YUV444 ? 0 : 1);
+    const uint8_t  subsampling_y = ((input_pic->color_format == SVT_YUV444 || input_pic->color_format == SVT_YUV422)
+                                        ? 0
+                                        : 1);
     const uint32_t chroma_width  = (luma_width + subsampling_x) >> subsampling_x;
     const uint32_t chroma_height = (luma_height + subsampling_y) >> subsampling_y;
 
-    if (scs->static_config.encoder_bit_depth == EB_EIGHT_BIT) {
+    if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
         svt_av2_copy_wxh_8bit(input_ptr->luma,
                               input_ptr->y_stride,
                               y8b_input_picture_ptr->y_buffer,
@@ -4912,11 +4914,11 @@ static EbErrorType copy_frame_buffer(SequenceControlSet* scs, uint8_t* destinati
     return return_error;
 }
 
-static EbErrorType copy_private_data_list(EbBufferHeaderType* dst, EbBufferHeaderType* src) {
-    EbErrorType     return_error = EB_ErrorNone;
-    EbPrivDataNode* p_src_node   = (EbPrivDataNode*)src->p_app_private;
-    EbPrivDataNode* p_first_node = NULL;
-    EbPrivDataNode* p_new_node   = NULL;
+static SvtErrorType copy_private_data_list(SvtBufferHeaderType* dst, SvtBufferHeaderType* src) {
+    SvtErrorType     return_error = SVT_ErrorNone;
+    SvtPrivDataNode* p_src_node   = (SvtPrivDataNode*)src->p_app_private;
+    SvtPrivDataNode* p_first_node = NULL;
+    SvtPrivDataNode* p_new_node   = NULL;
     while (p_src_node) {
         // skip undefined data type and throw an error in debugging
         if (p_src_node->node_type < PRIVATE_DATA || p_src_node->node_type >= PRIVATE_DATA_TYPES) {
@@ -4949,9 +4951,9 @@ static EbErrorType copy_private_data_list(EbBufferHeaderType* dst, EbBufferHeade
 /**************************************
 * svt_input_buffer_header_update: update the parameters in input_buffer_header for changing the resolution on the fly
 **************************************/
-EbErrorType svt_input_buffer_header_update(EbBufferHeaderType* input_buffer, SequenceControlSet* scs, bool noy8b) {
+SvtErrorType svt_input_buffer_header_update(SvtBufferHeaderType* input_buffer, SequenceControlSet* scs, bool noy8b) {
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
+    SvtAv2EncConfiguration*     config   = &scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -4962,8 +4964,8 @@ EbErrorType svt_input_buffer_header_update(EbBufferHeaderType* input_buffer, Seq
         ? scs->max_input_luma_height
         : scs->max_input_luma_height + (scs->max_input_luma_height % 8);
 
-    input_pic_buf_desc_init_data.bit_depth    = (EbBitDepth)config->encoder_bit_depth;
-    input_pic_buf_desc_init_data.color_format = (EbColorFormat)config->encoder_color_format;
+    input_pic_buf_desc_init_data.bit_depth    = (SvtBitDepth)config->encoder_bit_depth;
+    input_pic_buf_desc_init_data.color_format = (SvtColorFormat)config->encoder_color_format;
 
     input_pic_buf_desc_init_data.border = scs->border;
 
@@ -4981,15 +4983,15 @@ EbErrorType svt_input_buffer_header_update(EbBufferHeaderType* input_buffer, Seq
                                              (EbPtr)&input_pic_buf_desc_init_data);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**************************************
 * svt_input_y8b_update: update the parameters in input_y8b for changing the resolution on the fly
 **************************************/
-EbErrorType svt_input_y8b_update(EbBufferHeaderType* input_buffer, SequenceControlSet* scs) {
+SvtErrorType svt_input_y8b_update(SvtBufferHeaderType* input_buffer, SequenceControlSet* scs) {
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
+    SvtAv2EncConfiguration*     config   = &scs->static_config;
     uint8_t                     is_16bit = 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -4999,8 +5001,8 @@ EbErrorType svt_input_y8b_update(EbBufferHeaderType* input_buffer, SequenceContr
     input_pic_buf_desc_init_data.max_height   = !(scs->max_input_luma_height % 8)
           ? scs->max_input_luma_height
           : scs->max_input_luma_height + (scs->max_input_luma_height % 8);
-    input_pic_buf_desc_init_data.bit_depth    = EB_EIGHT_BIT;
-    input_pic_buf_desc_init_data.color_format = (EbColorFormat)config->encoder_color_format;
+    input_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    input_pic_buf_desc_init_data.color_format = (SvtColorFormat)config->encoder_color_format;
 
     input_pic_buf_desc_init_data.border = scs->border;
 
@@ -5012,14 +5014,14 @@ EbErrorType svt_input_y8b_update(EbBufferHeaderType* input_buffer, SequenceContr
     // Enhanced Picture Buffer
     svt_picture_buffer_desc_update((EbPictureBufferDesc*)input_buffer->p_buffer, (EbPtr)&input_pic_buf_desc_init_data);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
     memset the library input buffer(s)
 */
-static void memset_input_buffer(SequenceControlSet* scs, EbBufferHeaderType* dst, EbBufferHeaderType* dst_y8b,
-                                EbBufferHeaderType* src, int pass) {
+static void memset_input_buffer(SequenceControlSet* scs, SvtBufferHeaderType* dst, SvtBufferHeaderType* dst_y8b,
+                                SvtBufferHeaderType* src, int pass) {
     // Copy the higher level structure
     dst->n_alloc_len  = src->n_alloc_len;
     dst->n_filled_len = src->n_filled_len;
@@ -5045,7 +5047,7 @@ static void memset_input_buffer(SequenceControlSet* scs, EbBufferHeaderType* dst
             memset(y8b_input_picture_ptr->buffer_alloc, 0, y8b_input_picture_ptr->buffer_alloc_sz);
             memset(input_pic->buffer_alloc, 0, input_pic->buffer_alloc_sz);
             // Copy the metadata array
-            if (svt_aom_copy_metadata_buffer(dst, src->metadata) != EB_ErrorNone) {
+            if (svt_aom_copy_metadata_buffer(dst, src->metadata) != SVT_ErrorNone) {
                 dst->metadata = NULL;
             }
         }
@@ -5063,8 +5065,8 @@ static void memset_input_buffer(SequenceControlSet* scs, EbBufferHeaderType* dst
  Copy the input buffer header content
 from the sample application to the library buffers
 */
-static void copy_input_buffer(SequenceControlSet* scs, EbBufferHeaderType* dst, EbBufferHeaderType* dst_y8b,
-                              EbBufferHeaderType* src, int pass) {
+static void copy_input_buffer(SequenceControlSet* scs, SvtBufferHeaderType* dst, SvtBufferHeaderType* dst_y8b,
+                              SvtBufferHeaderType* src, int pass) {
     // Copy the higher level structure
     dst->n_alloc_len  = src->n_alloc_len;
     dst->n_filled_len = src->n_filled_len;
@@ -5085,7 +5087,7 @@ static void copy_input_buffer(SequenceControlSet* scs, EbBufferHeaderType* dst, 
         if (src->p_buffer != NULL) {
             copy_frame_buffer(scs, dst->p_buffer, dst_y8b->p_buffer, src->p_buffer, pass);
             // Copy the metadata array
-            if (svt_aom_copy_metadata_buffer(dst, src->metadata) != EB_ErrorNone) {
+            if (svt_aom_copy_metadata_buffer(dst, src->metadata) != SVT_ErrorNone) {
                 dst->metadata = NULL;
             }
         }
@@ -5100,60 +5102,60 @@ static void copy_input_buffer(SequenceControlSet* scs, EbBufferHeaderType* dst, 
 }
 
 // Update the input picture definitions: resolution of the sequence
-static EbErrorType validate_on_the_fly_settings(EbBufferHeaderType* input_ptr, SequenceControlSet* scs,
-                                                EbHandle config_mutex) {
-    EbPrivDataNode* node = (EbPrivDataNode*)input_ptr->p_app_private;
+static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr, SequenceControlSet* scs,
+                                                 EbHandle config_mutex) {
+    SvtPrivDataNode* node = (SvtPrivDataNode*)input_ptr->p_app_private;
     while (node) {
         if (node->node_type == RES_CHANGE_EVENT) {
             SvtAv2InputPicDef* node_data = (SvtAv2InputPicDef*)node->data;
-            if (input_ptr->pic_type != EB_AV1_KEY_PICTURE) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+            if (input_ptr->pic_type != SVT_AV2_KEY_PICTURE) {
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly not supported for non key frames\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if ((node_data->input_luma_height > scs->max_initial_input_luma_height) ||
                        (node_data->input_luma_width > scs->max_initial_input_luma_width)) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR(
                     "Resolution cannot be changed to anything greater than the original picture width and height\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (scs->static_config.superres_mode > SUPERRES_NONE) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported when Super-Resolution mode is on\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (scs->static_config.resize_mode != RESIZE_NONE) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported when Reference Scaling mode is on\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (scs->static_config.pred_structure != LOW_DELAY) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is only supported for Low-Delay mode\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (scs->static_config.pass != ENC_SINGLE_PASS) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is only supported for single pass encoding\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (scs->static_config.tile_rows || scs->static_config.tile_columns) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported when tiles are being used\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (scs->static_config.aq_mode == 1) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR(
                     "Resolution change on the fly is not supported for segment based adaptive quantization (--aq-mode "
                     "== 1)\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (node_data->input_luma_width < 64) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported for luma width less than 64\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else if (node_data->input_luma_height < 64) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported for luma height less than 64\n");
-                return EB_ErrorBadParameter;
-            } else if (scs->static_config.encoder_bit_depth == EB_TEN_BIT) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                return SVT_ErrorBadParameter;
+            } else if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Resolution change on the fly is not supported for 10-bit encoding\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             } else {
                 svt_aom_assert_err(node->size == sizeof(SvtAv2InputPicDef),
                                    "invalid private data of type RES_CHANGE_EVENT");
@@ -5171,59 +5173,59 @@ static EbErrorType validate_on_the_fly_settings(EbBufferHeaderType* input_ptr, S
             if ((scs->static_config.target_bit_rate != node_data->target_bit_rate) &&
                 !((scs->static_config.pred_structure == LOW_DELAY) &&
                   (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR))) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("TBR change on the fly not supported for any mode other than Low-Delay CBR\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
             if (node_data->seq_qp != 0) {
                 if (node_data->seq_qp > MAX_QP_VALUE) {
-                    input_ptr->flags = EB_BUFFERFLAG_EOS;
+                    input_ptr->flags = SVT_BUFFERFLAG_EOS;
                     SVT_ERROR("QP change on the fly requires a QP value less than or equal to 63\n");
-                    return EB_ErrorBadParameter;
+                    return SVT_ErrorBadParameter;
                 }
             }
             if (node_data->target_bit_rate > 100000000) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("TBR change on the fly requires that the target bit rate must be between [0, 100000] kbps\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
         } else if (node->node_type == FRAME_RATE_CHANGE_EVENT) {
             SvtAv2FrameRateInfo* node_data = (SvtAv2FrameRateInfo*)node->data;
             if (!((scs->static_config.pred_structure == LOW_DELAY) &&
                   (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR))) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR("Frame rate change on the fly not supported for any mode other than Low-Delay CBR\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
             if (node_data->frame_rate_numerator == 0 || node_data->frame_rate_denominator == 0) {
-                input_ptr->flags = EB_BUFFERFLAG_EOS;
+                input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR(
                     "Frame rate change on the fly requires that he frame_rate_numerator and frame_rate_denominator "
                     "must be greater than 0\n");
-                return EB_ErrorBadParameter;
+                return SVT_ErrorBadParameter;
             }
         }
         node = node->next;
     }
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**********************************
 * Empty This Buffer
 **********************************/
-EB_API EbErrorType svt_av2_enc_send_picture(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer) {
-    EbErrorType         return_val     = EB_ErrorNone;
-    EbEncHandle*        enc_handle_ptr = (EbEncHandle*)svt_enc_component->p_component_private;
-    EbObjectWrapper*    eb_wrapper_ptr;
-    EbBufferHeaderType* app_hdr    = p_buffer;
+SVT_API SvtErrorType svt_av2_enc_send_picture(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer) {
+    SvtErrorType         return_val     = SVT_ErrorNone;
+    EbEncHandle*         enc_handle_ptr = (EbEncHandle*)svt_enc_component->p_component_private;
+    EbObjectWrapper*     eb_wrapper_ptr;
+    SvtBufferHeaderType* app_hdr   = p_buffer;
     enc_handle_ptr->frame_received = true;
 
     SequenceControlSet* scs = enc_handle_ptr->scs_instance->scs;
-    if (scs->static_config.avif && (p_buffer->flags & EB_BUFFERFLAG_EOS) != EB_BUFFERFLAG_EOS && p_buffer->pts == 3) {
-        p_buffer->flags              = EB_BUFFERFLAG_EOS;
-        p_buffer->pic_type           = EB_AV1_INVALID_PICTURE;
+    if (scs->static_config.avif && (p_buffer->flags & SVT_BUFFERFLAG_EOS) != SVT_BUFFERFLAG_EOS && p_buffer->pts == 3) {
+        p_buffer->flags              = SVT_BUFFERFLAG_EOS;
+        p_buffer->pic_type           = SVT_AV2_INVALID_PICTURE;
         enc_handle_ptr->eos_received = 1;
-        return_val                   = EB_ErrorBadParameter;
+        return_val                   = SVT_ErrorBadParameter;
         SVT_ERROR(
             "AVIF flag is specified, but more than 3 frames were sent. This will not produce an AVIF image sequence "
             "(avis)!\n");
@@ -5231,10 +5233,10 @@ EB_API EbErrorType svt_av2_enc_send_picture(EbComponentType* svt_enc_component, 
 
     // Exit the library if we detect an invalid API input buffer @ the previous library call
     if (enc_handle_ptr->is_prev_valid == false) {
-        p_buffer->flags              = EB_BUFFERFLAG_EOS;
-        p_buffer->pic_type           = EB_AV1_INVALID_PICTURE;
+        p_buffer->flags              = SVT_BUFFERFLAG_EOS;
+        p_buffer->pic_type           = SVT_AV2_INVALID_PICTURE;
         enc_handle_ptr->eos_received = 1;
-        return_val                   = EB_ErrorBadParameter;
+        return_val                   = SVT_ErrorBadParameter;
         SVT_ERROR("Invalid API input buffer size detected. Please ignore the output stream\n");
     }
 
@@ -5243,12 +5245,12 @@ EB_API EbErrorType svt_av2_enc_send_picture(EbComponentType* svt_enc_component, 
     svt_get_empty_object(enc_handle_ptr->input_y8b_buffer_producer_fifo_ptr, &y8b_wrapper);
     // Update the input picture definitions: resolution of the sequence
     if (validate_on_the_fly_settings(p_buffer, scs, enc_handle_ptr->scs_instance->config_mutex)) {
-        return_val                   = EB_ErrorBadParameter;
+        return_val                   = SVT_ErrorBadParameter;
         enc_handle_ptr->eos_received = 1;
     }
     // if resolution has changed, and the y8b_wrapper settings do not match scs settings, update y8b_wrapper settings
-    if (buffer_update_needed((EbBufferHeaderType*)y8b_wrapper->object_ptr, scs)) {
-        svt_input_y8b_update((EbBufferHeaderType*)y8b_wrapper->object_ptr, scs);
+    if (buffer_update_needed((SvtBufferHeaderType*)y8b_wrapper->object_ptr, scs)) {
+        svt_input_y8b_update((SvtBufferHeaderType*)y8b_wrapper->object_ptr, scs);
     }
     //set live count to 1 to be decremented at the end of the encode in RC
     svt_object_inc_live_count(y8b_wrapper, 1);
@@ -5257,28 +5259,28 @@ EB_API EbErrorType svt_av2_enc_send_picture(EbComponentType* svt_enc_component, 
 
     svt_get_empty_object(enc_handle_ptr->input_buffer_producer_fifo_ptr, &eb_wrapper_ptr);
     // if resolution has changed, and the input_buffer settings do not match scs settings, update input_buffer settings
-    if (buffer_update_needed((EbBufferHeaderType*)eb_wrapper_ptr->object_ptr, scs)) {
-        svt_input_buffer_header_update((EbBufferHeaderType*)eb_wrapper_ptr->object_ptr, scs, true);
+    if (buffer_update_needed((SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr, scs)) {
+        svt_input_buffer_header_update((SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr, scs, true);
     }
 
     //set live count to 1 to be decremented at the end of the encode in RC, and released
     //this would also allow low delay TF to retain pictures
     svt_object_inc_live_count(eb_wrapper_ptr, 1);
 
-    enc_handle_ptr->eos_received += p_buffer->flags & EB_BUFFERFLAG_EOS;
+    enc_handle_ptr->eos_received += p_buffer->flags & SVT_BUFFERFLAG_EOS;
 
     // copy the Luma 8bit part into y8b buffer and the rest of samples into the regular buffer
-    EbBufferHeaderType* lib_y8b_hdr = (EbBufferHeaderType*)y8b_wrapper->object_ptr;
-    EbBufferHeaderType* lib_reg_hdr = (EbBufferHeaderType*)eb_wrapper_ptr->object_ptr;
+    SvtBufferHeaderType* lib_y8b_hdr = (SvtBufferHeaderType*)y8b_wrapper->object_ptr;
+    SvtBufferHeaderType* lib_reg_hdr = (SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr;
 
     // check whether the n_filled_len has enough samples to be processed
-    EbPictureBufferDesc*      input_pic      = (EbPictureBufferDesc*)lib_y8b_hdr->p_buffer;
-    EbSvtAv2EncConfiguration* config         = &scs->static_config;
-    bool                      is_16bit_input = config->encoder_bit_depth > EB_EIGHT_BIT;
+    EbPictureBufferDesc*    input_pic      = (EbPictureBufferDesc*)lib_y8b_hdr->p_buffer;
+    SvtAv2EncConfiguration* config         = &scs->static_config;
+    bool                    is_16bit_input = config->encoder_bit_depth > SVT_EIGHT_BIT;
 
-    const uint8_t subsampling_x = (config->encoder_color_format == EB_YUV444 ? 0 : 1);
+    const uint8_t subsampling_x = (config->encoder_color_format == SVT_YUV444 ? 0 : 1);
     const uint8_t subsampling_y =
-        ((config->encoder_color_format == EB_YUV444 || config->encoder_color_format == EB_YUV422) ? 0 : 1);
+        ((config->encoder_color_format == SVT_YUV444 || config->encoder_color_format == SVT_YUV422) ? 0 : 1);
     const size_t luma_width    = input_pic->width - scs->max_input_pad_right;
     const size_t luma_height   = input_pic->height - scs->max_input_pad_bottom;
     const size_t chroma_width  = (luma_width + subsampling_x) >> subsampling_x;
@@ -5307,7 +5309,7 @@ EB_API EbErrorType svt_av2_enc_send_picture(EbComponentType* svt_enc_component, 
     return return_val;
 }
 
-static void copy_output_recon_buffer(EbBufferHeaderType* dst, EbBufferHeaderType* src) {
+static void copy_output_recon_buffer(SvtBufferHeaderType* dst, SvtBufferHeaderType* src) {
     // copy output Bitstream fileds
     dst->size          = src->size;
     dst->n_alloc_len   = src->n_alloc_len;
@@ -5320,7 +5322,7 @@ static void copy_output_recon_buffer(EbBufferHeaderType* dst, EbBufferHeaderType
     dst->pic_type      = src->pic_type;
 
     // Copy the metadata array
-    if (svt_aom_copy_metadata_buffer(dst, src->metadata) != EB_ErrorNone) {
+    if (svt_aom_copy_metadata_buffer(dst, src->metadata) != SVT_ErrorNone) {
         dst->metadata = NULL;
     }
 
@@ -5335,13 +5337,13 @@ static void copy_output_recon_buffer(EbBufferHeaderType* dst, EbBufferHeaderType
 /**********************************
 * svt_av2_enc_get_packet sends out packet
 **********************************/
-EB_API EbErrorType svt_av2_enc_get_packet(EbComponentType* svt_enc_component, EbBufferHeaderType** p_buffer,
-                                          unsigned char pic_send_done) {
-    EbErrorType                     return_error   = EB_ErrorNone;
-    EbEncHandle*                    enc_handle     = (EbEncHandle*)svt_enc_component->p_component_private;
-    EbObjectWrapper*                eb_wrapper_ptr = NULL;
-    EbBufferHeaderType*             packet;
-    const EbSvtAv2EncConfiguration* cfg = &enc_handle->scs_instance->scs->static_config;
+SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component, SvtBufferHeaderType** p_buffer,
+                                            unsigned char pic_send_done) {
+    SvtErrorType                  return_error   = SVT_ErrorNone;
+    EbEncHandle*                  enc_handle     = (EbEncHandle*)svt_enc_component->p_component_private;
+    EbObjectWrapper*              eb_wrapper_ptr = NULL;
+    SvtBufferHeaderType*          packet;
+    const SvtAv2EncConfiguration* cfg = &enc_handle->scs_instance->scs->static_config;
 
     // check if the user is claiming that the last picture has been sent
     // without actually signalling it through svt_av2_enc_send_picture()
@@ -5351,7 +5353,7 @@ EB_API EbErrorType svt_av2_enc_get_packet(EbComponentType* svt_enc_component, Eb
     // this function again, as it will just block inside svt_get_full_object()
     if (enc_handle->eos_sent) {
         *p_buffer = NULL;
-        return EB_NoErrorEmptyQueue;
+        return SVT_NoErrorEmptyQueue;
     }
 
     if (pic_send_done || cfg->pred_structure == LOW_DELAY) {
@@ -5361,25 +5363,25 @@ EB_API EbErrorType svt_av2_enc_get_packet(EbComponentType* svt_enc_component, Eb
     }
 
     if (eb_wrapper_ptr) {
-        packet = (EbBufferHeaderType*)eb_wrapper_ptr->object_ptr;
+        packet = (SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr;
         if (packet->flags & 0xfffffff0) {
-            return_error = EB_ErrorMax;
+            return_error = SVT_ErrorMax;
         }
         // return the output stream buffer
         *p_buffer = packet;
 
         // check if we have reached the end of the output stream
-        enc_handle->eos_sent += packet->flags & EB_BUFFERFLAG_EOS;
+        enc_handle->eos_sent += packet->flags & SVT_BUFFERFLAG_EOS;
 
         // save the wrapper pointer for the release
         (*p_buffer)->wrapper_ptr = (void*)eb_wrapper_ptr;
     } else {
-        return_error = EB_NoErrorEmptyQueue;
+        return_error = SVT_NoErrorEmptyQueue;
     }
     return return_error;
 }
 
-EB_API void svt_av2_enc_release_out_buffer(EbBufferHeaderType** p_buffer) {
+SVT_API void svt_av2_enc_release_out_buffer(SvtBufferHeaderType** p_buffer) {
     if (p_buffer && (*p_buffer)->wrapper_ptr) {
         if ((*p_buffer)->p_buffer) {
             EB_FREE((*p_buffer)->p_buffer);
@@ -5393,8 +5395,8 @@ EB_API void svt_av2_enc_release_out_buffer(EbBufferHeaderType** p_buffer) {
 /**********************************
 * Fill This Buffer
 **********************************/
-EB_API EbErrorType svt_av2_get_recon(EbComponentType* svt_enc_component, EbBufferHeaderType* p_buffer) {
-    EbErrorType      return_error   = EB_ErrorNone;
+SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer) {
+    SvtErrorType     return_error   = SVT_ErrorNone;
     EbEncHandle*     enc_handle     = (EbEncHandle*)svt_enc_component->p_component_private;
     EbObjectWrapper* eb_wrapper_ptr = NULL;
 
@@ -5402,22 +5404,22 @@ EB_API EbErrorType svt_av2_get_recon(EbComponentType* svt_enc_component, EbBuffe
         svt_get_full_object_non_blocking(enc_handle->output_recon_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
 
         if (eb_wrapper_ptr) {
-            EbBufferHeaderType* obj_ptr = (EbBufferHeaderType*)eb_wrapper_ptr->object_ptr;
+            SvtBufferHeaderType* obj_ptr = (SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr;
             copy_output_recon_buffer(p_buffer, obj_ptr);
 
-            if (p_buffer->flags != EB_BUFFERFLAG_EOS && p_buffer->flags != 0) {
-                return_error = EB_ErrorMax;
+            if (p_buffer->flags != SVT_BUFFERFLAG_EOS && p_buffer->flags != 0) {
+                return_error = SVT_ErrorMax;
             }
             if (obj_ptr->metadata) {
                 svt_metadata_array_free(&obj_ptr->metadata);
             }
             svt_release_object((EbObjectWrapper*)eb_wrapper_ptr);
         } else {
-            return_error = EB_NoErrorEmptyQueue;
+            return_error = SVT_NoErrorEmptyQueue;
         }
     } else {
         // recon is not enabled
-        return_error = EB_ErrorMax;
+        return_error = SVT_ErrorMax;
     }
 
     return return_error;
@@ -5427,14 +5429,14 @@ EB_API EbErrorType svt_av2_get_recon(EbComponentType* svt_enc_component, EbBuffe
 * Encoder Error Handling
 **********************************/
 static void lib_svt_encoder_send_error_exit(EbPtr hComponent, uint32_t error_code) {
-    EbComponentType*    svt_enc_component = (EbComponentType*)hComponent;
-    EbEncHandle*        enc_handle        = (EbEncHandle*)svt_enc_component->p_component_private;
-    EbObjectWrapper*    eb_wrapper_ptr    = NULL;
-    EbBufferHeaderType* output_packet;
+    SvtComponentType*    svt_enc_component = (SvtComponentType*)hComponent;
+    EbEncHandle*         enc_handle        = (EbEncHandle*)svt_enc_component->p_component_private;
+    EbObjectWrapper*     eb_wrapper_ptr    = NULL;
+    SvtBufferHeaderType* output_packet;
 
     svt_get_empty_object(enc_handle->output_stream_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
 
-    output_packet = (EbBufferHeaderType*)eb_wrapper_ptr->object_ptr;
+    output_packet = (SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr;
 
     output_packet->size     = 0;
     output_packet->flags    = error_code;
@@ -5443,11 +5445,11 @@ static void lib_svt_encoder_send_error_exit(EbPtr hComponent, uint32_t error_cod
     svt_post_full_object(eb_wrapper_ptr);
 }
 
-EB_API const char* svt_av2_get_version(void) {
+SVT_API const char* svt_av2_get_version(void) {
     return SVT_AV2_CVS_VERSION;
 }
 
-EB_API void svt_av2_print_version(void) {
+SVT_API void svt_av2_print_version(void) {
     SVT_INFO("-------------------------------------------\n");
     SVT_INFO("SVT [version]:\tSVT-AV2 Encoder Lib %s\n", SVT_AV2_CVS_VERSION);
     const char* compiler =
@@ -5479,7 +5481,7 @@ EB_API void svt_av2_print_version(void) {
 /**
  * Set log callback, wrapper around internal function to ensure public functions are stored in one place.
  */
-EB_API void svt_av2_set_log_callback(SvtAv2LogCallback callback, void* context) {
+SVT_API void svt_av2_set_log_callback(SvtAv2LogCallback callback, void* context) {
 #if !CONFIG_LOG_QUIET
     svt_aom_log_set_callback(callback, context);
 #else
@@ -5491,16 +5493,16 @@ EB_API void svt_av2_set_log_callback(SvtAv2LogCallback callback, void* context) 
 /**********************************
 * Encoder Handle Initialization
 **********************************/
-static EbErrorType init_svt_av2_encoder_handle(EbComponentType* hComponent) {
-    EbErrorType      return_error      = EB_ErrorNone;
-    EbComponentType* svt_enc_component = hComponent;
-    EbEncHandle*     handle;
+static SvtErrorType init_svt_av2_encoder_handle(SvtComponentType* hComponent) {
+    SvtErrorType      return_error      = SVT_ErrorNone;
+    SvtComponentType* svt_enc_component = hComponent;
+    EbEncHandle*      handle;
     svt_av2_print_version();
 
     enc_switch_to_real_time();
 
     // Set Component Size & Version
-    svt_enc_component->size = sizeof(EbComponentType);
+    svt_enc_component->size = sizeof(SvtComponentType);
 
     EB_NEW(handle, svt_enc_handle_ctor, svt_enc_component);
     svt_enc_component->p_component_private = handle;
@@ -5508,10 +5510,10 @@ static EbErrorType init_svt_av2_encoder_handle(EbComponentType* hComponent) {
     return return_error;
 }
 
-static EbErrorType allocate_frame_buffer(SequenceControlSet* scs, EbBufferHeaderType* input_buffer, bool noy8b) {
-    EbErrorType                 return_error = EB_ErrorNone;
+static SvtErrorType allocate_frame_buffer(SequenceControlSet* scs, SvtBufferHeaderType* input_buffer, bool noy8b) {
+    SvtErrorType                return_error = SVT_ErrorNone;
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
+    SvtAv2EncConfiguration*     config   = &scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -5522,8 +5524,8 @@ static EbErrorType allocate_frame_buffer(SequenceControlSet* scs, EbBufferHeader
         ? scs->max_input_luma_height
         : scs->max_input_luma_height + (scs->max_input_luma_height % 8);
 
-    input_pic_buf_desc_init_data.bit_depth    = (EbBitDepth)config->encoder_bit_depth;
-    input_pic_buf_desc_init_data.color_format = (EbColorFormat)config->encoder_color_format;
+    input_pic_buf_desc_init_data.bit_depth    = (SvtBitDepth)config->encoder_bit_depth;
+    input_pic_buf_desc_init_data.color_format = (SvtColorFormat)config->encoder_color_format;
 
     input_pic_buf_desc_init_data.border = scs->border;
 
@@ -5549,10 +5551,10 @@ static EbErrorType allocate_frame_buffer(SequenceControlSet* scs, EbBufferHeader
 /*
   allocate an input sample Luma-8bit buffer
 */
-static EbErrorType allocate_y8b_frame_buffer(SequenceControlSet* scs, EbBufferHeaderType* input_buffer) {
-    EbErrorType                 return_error = EB_ErrorNone;
+static SvtErrorType allocate_y8b_frame_buffer(SequenceControlSet* scs, SvtBufferHeaderType* input_buffer) {
+    SvtErrorType                return_error = SVT_ErrorNone;
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
+    SvtAv2EncConfiguration*     config   = &scs->static_config;
     uint8_t                     is_16bit = 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -5562,8 +5564,8 @@ static EbErrorType allocate_y8b_frame_buffer(SequenceControlSet* scs, EbBufferHe
     input_pic_buf_desc_init_data.max_height   = !(scs->max_input_luma_height % 8)
           ? scs->max_input_luma_height
           : scs->max_input_luma_height + (scs->max_input_luma_height % 8);
-    input_pic_buf_desc_init_data.bit_depth    = EB_EIGHT_BIT;
-    input_pic_buf_desc_init_data.color_format = (EbColorFormat)config->encoder_color_format;
+    input_pic_buf_desc_init_data.bit_depth    = SVT_EIGHT_BIT;
+    input_pic_buf_desc_init_data.color_format = (SvtColorFormat)config->encoder_color_format;
 
     input_pic_buf_desc_init_data.border = scs->border;
 
@@ -5585,31 +5587,31 @@ static EbErrorType allocate_y8b_frame_buffer(SequenceControlSet* scs, EbBufferHe
 /*
   create a luma 8bit buffer descriptor
 */
-EbErrorType svt_input_y8b_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
-    EbBufferHeaderType* input_buffer;
-    SequenceControlSet* scs = (SequenceControlSet*)object_init_data_ptr;
+SvtErrorType svt_input_y8b_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+    SvtBufferHeaderType* input_buffer;
+    SequenceControlSet*  scs = (SequenceControlSet*)object_init_data_ptr;
 
     *object_dbl_ptr = NULL;
-    EB_CALLOC(input_buffer, 1, sizeof(EbBufferHeaderType));
+    EB_CALLOC(input_buffer, 1, sizeof(SvtBufferHeaderType));
     *object_dbl_ptr = (EbPtr)input_buffer;
     // Initialize Header
-    input_buffer->size = sizeof(EbBufferHeaderType);
+    input_buffer->size = sizeof(SvtBufferHeaderType);
 
-    EbErrorType return_error = allocate_y8b_frame_buffer(scs, input_buffer);
-    if (return_error != EB_ErrorNone) {
+    SvtErrorType return_error = allocate_y8b_frame_buffer(scs, input_buffer);
+    if (return_error != SVT_ErrorNone) {
         return return_error;
     }
 
     input_buffer->p_app_private = NULL;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /*
   free a luma 8bit buffer descriptor
 */
 void svt_input_y8b_destroyer(EbPtr p) {
-    EbBufferHeaderType*  obj = (EbBufferHeaderType*)p;
+    SvtBufferHeaderType* obj = (SvtBufferHeaderType*)p;
     EbPictureBufferDesc* buf = (EbPictureBufferDesc*)obj->p_buffer;
     if (buf) {
         EB_FREE_ALIGNED_ARRAY(buf->y_buffer_bit_inc);
@@ -5622,30 +5624,30 @@ void svt_input_y8b_destroyer(EbPtr p) {
 }
 
 /**************************************
-* EbBufferHeaderType Constructor
+* SvtBufferHeaderType Constructor
 **************************************/
-EbErrorType svt_input_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
-    EbBufferHeaderType* input_buffer;
-    SequenceControlSet* scs = (SequenceControlSet*)object_init_data_ptr;
+SvtErrorType svt_input_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+    SvtBufferHeaderType* input_buffer;
+    SequenceControlSet*  scs = (SequenceControlSet*)object_init_data_ptr;
 
     *object_dbl_ptr = NULL;
-    EB_CALLOC(input_buffer, 1, sizeof(EbBufferHeaderType));
+    EB_CALLOC(input_buffer, 1, sizeof(SvtBufferHeaderType));
     *object_dbl_ptr = (EbPtr)input_buffer;
     // Initialize Header
-    input_buffer->size = sizeof(EbBufferHeaderType);
+    input_buffer->size = sizeof(SvtBufferHeaderType);
 
-    EbErrorType return_error = allocate_frame_buffer(scs, input_buffer, true);
-    if (return_error != EB_ErrorNone) {
+    SvtErrorType return_error = allocate_frame_buffer(scs, input_buffer, true);
+    if (return_error != SVT_ErrorNone) {
         return return_error;
     }
 
     input_buffer->p_app_private = NULL;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_input_buffer_header_destroyer(EbPtr p) {
-    EbBufferHeaderType*  obj = (EbBufferHeaderType*)p;
+    SvtBufferHeaderType* obj = (SvtBufferHeaderType*)p;
     EbPictureBufferDesc* buf = (EbPictureBufferDesc*)obj->p_buffer;
     if (buf) {
         EB_FREE_ALIGNED_ARRAY(buf->buffer_alloc);
@@ -5662,69 +5664,69 @@ void svt_input_buffer_header_destroyer(EbPtr p) {
     EB_FREE(obj);
 }
 
-EbErrorType svt_overlay_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
-    EbBufferHeaderType* input_buffer;
-    SequenceControlSet* scs = (SequenceControlSet*)object_init_data_ptr;
+SvtErrorType svt_overlay_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+    SvtBufferHeaderType* input_buffer;
+    SequenceControlSet*  scs = (SequenceControlSet*)object_init_data_ptr;
 
     *object_dbl_ptr = NULL;
-    EB_CALLOC(input_buffer, 1, sizeof(EbBufferHeaderType));
+    EB_CALLOC(input_buffer, 1, sizeof(SvtBufferHeaderType));
     *object_dbl_ptr = (EbPtr)input_buffer;
     // Initialize Header
-    input_buffer->size = sizeof(EbBufferHeaderType);
+    input_buffer->size = sizeof(SvtBufferHeaderType);
 
-    EbErrorType return_error = allocate_frame_buffer(scs, input_buffer, false);
-    if (return_error != EB_ErrorNone) {
+    SvtErrorType return_error = allocate_frame_buffer(scs, input_buffer, false);
+    if (return_error != SVT_ErrorNone) {
         return return_error;
     }
 
     input_buffer->p_app_private = NULL;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /**************************************
-* EbBufferHeaderType Constructor
+* SvtBufferHeaderType Constructor
 **************************************/
-EbErrorType svt_output_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_output_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
     (void)object_init_data_ptr;
-    EbBufferHeaderType* out_buf_ptr;
+    SvtBufferHeaderType* out_buf_ptr;
 
     *object_dbl_ptr = NULL;
-    EB_CALLOC(out_buf_ptr, 1, sizeof(EbBufferHeaderType));
+    EB_CALLOC(out_buf_ptr, 1, sizeof(SvtBufferHeaderType));
     *object_dbl_ptr = (EbPtr)out_buf_ptr;
 
     // Initialize Header
-    out_buf_ptr->size = sizeof(EbBufferHeaderType);
+    out_buf_ptr->size = sizeof(SvtBufferHeaderType);
     // p_buffer and n_alloc_len are dynamically set in EbPacketizationProcess
     // out_buf_ptr->n_alloc_len;
     out_buf_ptr->p_app_private = NULL;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_output_buffer_header_destroyer(EbPtr p) {
-    EbBufferHeaderType* obj = (EbBufferHeaderType*)p;
+    SvtBufferHeaderType* obj = (SvtBufferHeaderType*)p;
     EB_FREE(obj);
 }
 
 /**************************************
-* EbBufferHeaderType Constructor
+* SvtBufferHeaderType Constructor
 **************************************/
-EbErrorType svt_output_recon_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
-    EbBufferHeaderType* recon_buffer;
-    SequenceControlSet* scs       = (SequenceControlSet*)object_init_data_ptr;
-    const uint32_t      luma_size = scs->seq_header.max_frame_width * scs->seq_header.max_frame_height;
+SvtErrorType svt_output_recon_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+    SvtBufferHeaderType* recon_buffer;
+    SequenceControlSet*  scs       = (SequenceControlSet*)object_init_data_ptr;
+    const uint32_t       luma_size = scs->seq_header.max_frame_width * scs->seq_header.max_frame_height;
     // both u and v
     const uint32_t chroma_size = luma_size >> 1;
     const uint32_t ten_bit     = (scs->static_config.encoder_bit_depth > 8);
     const uint32_t frame_size  = (luma_size + chroma_size) << ten_bit;
 
     *object_dbl_ptr = NULL;
-    EB_CALLOC(recon_buffer, 1, sizeof(EbBufferHeaderType));
+    EB_CALLOC(recon_buffer, 1, sizeof(SvtBufferHeaderType));
     *object_dbl_ptr = (EbPtr)recon_buffer;
 
     // Initialize Header
-    recon_buffer->size = sizeof(EbBufferHeaderType);
+    recon_buffer->size = sizeof(SvtBufferHeaderType);
 
     // Assign the variables
     EB_MALLOC(recon_buffer->p_buffer, frame_size);
@@ -5732,11 +5734,11 @@ EbErrorType svt_output_recon_buffer_header_creator(EbPtr* object_dbl_ptr, EbPtr 
     recon_buffer->n_alloc_len   = frame_size;
     recon_buffer->p_app_private = NULL;
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 void svt_output_recon_buffer_header_destroyer(EbPtr p) {
-    EbBufferHeaderType* obj = (EbBufferHeaderType*)p;
+    SvtBufferHeaderType* obj = (SvtBufferHeaderType*)p;
     EB_FREE(obj->p_buffer);
     EB_FREE(obj);
 }
@@ -5744,15 +5746,15 @@ void svt_output_recon_buffer_header_destroyer(EbPtr p) {
 /**********************************
 * svt_av2_enc_get_stream_info get stream information from encoder
 **********************************/
-EB_API EbErrorType svt_av2_enc_get_stream_info(EbComponentType* svt_enc_component, uint32_t stream_info_id,
-                                               void* info) {
+SVT_API SvtErrorType svt_av2_enc_get_stream_info(SvtComponentType* svt_enc_component, uint32_t stream_info_id,
+                                                 void* info) {
     if (stream_info_id >= SVT_AV2_STREAM_INFO_END || stream_info_id < SVT_AV2_STREAM_INFO_START) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
     EbEncHandle*    enc_handle       = svt_enc_component->p_component_private;
     EncodeContext*  context          = enc_handle->scs_instance->enc_ctx;
     SvtAv2FixedBuf* first_pass_stats = info;
     first_pass_stats->buf            = context->stats_out.stat;
     first_pass_stats->sz             = context->stats_out.size * sizeof(FIRSTPASS_STATS);
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }

@@ -97,8 +97,8 @@ void svt_av2_hash_table_destroy(HashTable* p_hash_table) {
     p_hash_table->p_lookup_table = NULL;
 }
 
-EbErrorType svt_aom_rtime_alloc_svt_av2_hash_table_create(HashTable* p_hash_table) {
-    EbErrorType err_code = EB_ErrorNone;
+SvtErrorType svt_aom_rtime_alloc_svt_av2_hash_table_create(HashTable* p_hash_table) {
+    SvtErrorType err_code = SVT_ErrorNone;
     ;
 
     if (p_hash_table->p_lookup_table != NULL) {

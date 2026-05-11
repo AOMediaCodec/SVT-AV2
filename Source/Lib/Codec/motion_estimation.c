@@ -2826,7 +2826,7 @@ static INLINE void init_me_hme_data(MeContext* me_ctx) {
 *   performs ME on 64x64 blocks
 *******************************************/
 
-EbErrorType svt_aom_motion_estimation_b64(
+SvtErrorType svt_aom_motion_estimation_b64(
     PictureParentControlSet* pcs, // input parameter, Picture Control Set Ptr
     uint32_t                 b64_index, // input parameter, SB Index
     uint32_t                 b64_origin_x, // input parameter, SB Origin X
@@ -2835,7 +2835,7 @@ EbErrorType svt_aom_motion_estimation_b64(
     EbPictureBufferDesc*     input_ptr) // input parameter, source Picture Ptr
 
 {
-    EbErrorType return_error = EB_ErrorNone;
+    SvtErrorType return_error = SVT_ErrorNone;
 
     uint32_t num_of_list_to_search = me_ctx->num_of_list_to_search;
 

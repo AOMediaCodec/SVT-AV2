@@ -17,8 +17,8 @@
 /**************************************
  * Extern Function Declarations
  **************************************/
-EbErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
-                                      int demux_index);
+SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+                                       int demux_index);
 
 void* svt_aom_rest_kernel(void* input_ptr);
 

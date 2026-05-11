@@ -556,7 +556,7 @@ typedef enum ATTRIBUTE_PACKED {
     COMPONENT_NONE      = 15
 } COMPONENT_TYPE;
 
-static INLINE int av1_num_planes(EbColorConfig* color_info) {
+static INLINE int av1_num_planes(SvtColorConfig* color_info) {
     return color_info->mono_chrome ? 1 : MAX_PLANES;
 }
 
@@ -1479,7 +1479,7 @@ typedef struct AtomicVarU32 {
 object_ptr is a EbPtr to the object being constructed.
 object_init_data_ptr is a EbPtr to a data structure used to initialize the object.
 */
-typedef EbErrorType(*EbCreator)(
+typedef SvtErrorType(*EbCreator)(
     EbPtr *object_dbl_ptr,
     EbPtr object_init_data_ptr);
 typedef enum DistCalcType

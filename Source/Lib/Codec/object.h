@@ -57,23 +57,23 @@ typedef void (*EbDctor)(void* pobj);
 
 #define EB_NO_THROW_NEW(pobj, ctor, ...)              \
     do {                                              \
-        EbErrorType err;                              \
-        size_t      size = sizeof(*pobj);             \
+        SvtErrorType err;                             \
+        size_t       size = sizeof(*pobj);            \
         EB_NO_THROW_CALLOC(pobj, 1, size);            \
         if (pobj) {                                   \
             err = ctor(pobj EB_VA_ARGS(__VA_ARGS__)); \
-            if (err != EB_ErrorNone)                  \
+            if (err != SVT_ErrorNone)                 \
                 EB_DELETE_UNCHECKED(pobj);            \
         }                                             \
     } while (0)
 
 #define EB_NEW(pobj, ctor, ...)                   \
     do {                                          \
-        EbErrorType err;                          \
-        size_t      size = sizeof(*pobj);         \
+        SvtErrorType err;                         \
+        size_t       size = sizeof(*pobj);        \
         EB_CALLOC(pobj, 1, size);                 \
         err = ctor(pobj EB_VA_ARGS(__VA_ARGS__)); \
-        if (err != EB_ErrorNone) {                \
+        if (err != SVT_ErrorNone) {               \
             EB_DELETE_UNCHECKED(pobj);            \
             return err;                           \
         }                                         \

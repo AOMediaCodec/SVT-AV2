@@ -44,7 +44,7 @@ set(all_files
 add_library(GLOBALS OBJECT ${all_files})
 if (BUILD_SHARED_LIBS)
         target_compile_definitions(GLOBALS
-                PUBLIC EB_DLL
-                PRIVATE EB_BUILDING_SHARED_LIBS)
+                PUBLIC SVT_DLL
+                PRIVATE SVT_BUILDING_SHARED_LIBS)
 endif()
 add_dependencies(GLOBALS VersionHeaderGen)

@@ -907,7 +907,7 @@ void finish_cdef_search(PictureControlSet* pcs) {
     // Scale down the cost of the (0,0) filter strength to bias selection towards off.
     // When off, can save the cost of the application.
     if (cdef_recon_ctrls->zero_fs_cost_bias) {
-        const bool is_16bit = (pcs->scs->static_config.encoder_bit_depth > EB_EIGHT_BIT);
+        const bool is_16bit = (pcs->scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
         uint16_t   factor;
         for (i = 0; i < sb_count; i++) {
             if (is_16bit) {

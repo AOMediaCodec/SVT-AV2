@@ -19,7 +19,7 @@
 #include "svt_log.h"
 #include "svt_malloc.h"
 
-EB_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz) {
+SVT_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data, const size_t sz) {
     if (!data || sz == 0) {
         return NULL;
     }
@@ -39,7 +39,7 @@ EB_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* data
     return metadata;
 }
 
-EB_API void svt_metadata_free(void* ptr) {
+SVT_API void svt_metadata_free(void* ptr) {
     SvtMetadataT** metadata = (SvtMetadataT**)ptr;
     if (*metadata) {
         if ((*metadata)->payload) {
@@ -51,7 +51,7 @@ EB_API void svt_metadata_free(void* ptr) {
     }
 }
 
-EB_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz) {
+SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz) {
     SvtMetadataArrayT* arr;
     EB_CALLOC_ARRAY_NO_CHECK(arr, 1);
     if (!arr) {
@@ -68,7 +68,7 @@ EB_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz) {
     return arr;
 }
 
-EB_API void svt_metadata_array_free(void* arr) {
+SVT_API void svt_metadata_array_free(void* arr) {
     SvtMetadataArrayT** metadata = (SvtMetadataArrayT**)arr;
     if (*metadata) {
         if ((*metadata)->metadata_array) {
@@ -82,7 +82,7 @@ EB_API void svt_metadata_array_free(void* arr) {
     *metadata = NULL;
 }
 
-EB_API int svt_add_metadata(EbBufferHeaderType* buffer, const uint32_t type, const uint8_t* data, const size_t sz) {
+SVT_API int svt_add_metadata(SvtBufferHeaderType* buffer, const uint32_t type, const uint8_t* data, const size_t sz) {
     if (!buffer) {
         return -1;
     }
@@ -106,11 +106,11 @@ EB_API int svt_add_metadata(EbBufferHeaderType* buffer, const uint32_t type, con
     return 0;
 }
 
-EbErrorType svt_aom_copy_metadata_buffer(EbBufferHeaderType* dst, const SvtMetadataArrayT* const src) {
+SvtErrorType svt_aom_copy_metadata_buffer(SvtBufferHeaderType* dst, const SvtMetadataArrayT* const src) {
     if (!dst || !src) {
-        return EB_ErrorBadParameter;
+        return SVT_ErrorBadParameter;
     }
-    EbErrorType return_error = EB_ErrorNone;
+    SvtErrorType return_error = SVT_ErrorNone;
     for (size_t i = 0; i < src->sz; ++i) {
         SvtMetadataT*  current_metadata = src->metadata_array[i];
         const uint32_t type             = current_metadata->type;
@@ -118,14 +118,14 @@ EbErrorType svt_aom_copy_metadata_buffer(EbBufferHeaderType* dst, const SvtMetad
         const size_t   sz               = current_metadata->sz;
 
         if (svt_add_metadata(dst, type, payload, sz)) {
-            return_error = EB_ErrorInsufficientResources;
+            return_error = SVT_ErrorInsufficientResources;
             SVT_ERROR("Metadata of type %d could not be added to the buffer.\n", type);
         }
     }
     return return_error;
 }
 
-EB_API size_t svt_metadata_size(SvtMetadataArrayT* metadata, const EbAv1MetadataType type) {
+SVT_API size_t svt_metadata_size(SvtMetadataArrayT* metadata, const SvtAv2MetadataType type) {
     size_t sz = 0;
     if (!metadata || !metadata->metadata_array || metadata->sz == 0) {
         return 0;
@@ -170,7 +170,7 @@ static inline char* parse_double(const char* p, double* d1, double* d2) {
     return *endptr == ')' ? endptr + 1 : NULL;
 }
 
-EB_API int svt_aom_parse_mastering_display(struct EbSvtAv2MasteringDisplayInfo* mdi, const char* md_str) {
+SVT_API int svt_aom_parse_mastering_display(struct SvtAv2MasteringDisplayInfo* mdi, const char* md_str) {
     if (!mdi || !md_str) {
         return 0;
     }
@@ -219,19 +219,19 @@ EB_API int svt_aom_parse_mastering_display(struct EbSvtAv2MasteringDisplayInfo* 
     max_luma = round(max_luma * (1 << 8));
     min_luma = round(min_luma * (1 << 14));
 
-    mdi->r = (struct EbSvtAv2ChromaPoints){
+    mdi->r = (struct SvtAv2ChromaPoints){
         .x = clip16be(rx),
         .y = clip16be(ry),
     };
-    mdi->g = (struct EbSvtAv2ChromaPoints){
+    mdi->g = (struct SvtAv2ChromaPoints){
         .x = clip16be(gx),
         .y = clip16be(gy),
     };
-    mdi->b = (struct EbSvtAv2ChromaPoints){
+    mdi->b = (struct SvtAv2ChromaPoints){
         .x = clip16be(bx),
         .y = clip16be(by),
     };
-    mdi->white_point = (struct EbSvtAv2ChromaPoints){
+    mdi->white_point = (struct SvtAv2ChromaPoints){
         .x = clip16be(wx),
         .y = clip16be(wy),
     };
@@ -240,7 +240,7 @@ EB_API int svt_aom_parse_mastering_display(struct EbSvtAv2MasteringDisplayInfo* 
     return 1;
 }
 
-EB_API int svt_aom_parse_content_light_level(struct EbContentLightLevel* cll, const char* cll_str) {
+SVT_API int svt_aom_parse_content_light_level(struct SvtContentLightLevel* cll, const char* cll_str) {
     if (!cll || !cll_str) {
         return 0;
     }

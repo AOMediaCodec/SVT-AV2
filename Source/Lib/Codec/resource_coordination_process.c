@@ -76,8 +76,8 @@ static void resource_coordination_context_dctor(EbPtr p) {
 /************************************************
  * Resource Coordination Context Constructor
  ************************************************/
-EbErrorType svt_aom_resource_coordination_context_ctor(EbThreadContext* thread_contxt_ptr,
-                                                       EbEncHandle*     enc_handle_ptr) {
+SvtErrorType svt_aom_resource_coordination_context_ctor(EbThreadContext* thread_contxt_ptr,
+                                                        EbEncHandle*     enc_handle_ptr) {
     ResourceCoordinationContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_contxt_ptr->priv  = context_ptr;
@@ -115,7 +115,7 @@ EbErrorType svt_aom_resource_coordination_context_ctor(EbThreadContext* thread_c
 
     context_ptr->seq_param_change = 0;
     context_ptr->video_res_change = 0;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 //******************************************************************************//
@@ -325,8 +325,8 @@ static uint8_t get_delta_q_res(uint8_t qp, bool enable_variance_boost) {
 
 #if CONFIG_NEW_INTER_MODES
 static void assign_avm_parameters(PictureParentControlSet* pcs) {
-    FrameHeader*              frm_hdr    = &pcs->frm_hdr;
-    EbSvtAv2EncConfiguration* config_ptr = &pcs->scs->static_config;
+    FrameHeader*            frm_hdr    = &pcs->frm_hdr;
+    SvtAv2EncConfiguration* config_ptr = &pcs->scs->static_config;
 
     if (config_ptr->max_drl_refmvs == 0) {
         // TODO(any): Implement an auto mode that potentially adapts the parameter
@@ -422,7 +422,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.all_lossless       = 0;
 }
 
-static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
+static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     FrameHeader* frm_hdr     = &pcs->frm_hdr;
     Av1Common*   cm          = pcs->av1_cm;
     pcs->filt_to_unfilt_diff = (uint32_t)~0;
@@ -570,20 +570,20 @@ static EbErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
 
     av2_fill_common_from_svt2(pcs->av2_cm, pcs, pcs->scs);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /***********************************************
 **** Copy the input buffer from the
 **** sample application to the library buffers
 ************************************************/
-static EbErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* dst, uint8_t* src) {
-    EbSvtAv2EncConfiguration* config       = &scs->static_config;
-    EbErrorType               return_error = EB_ErrorNone;
+static SvtErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* dst, uint8_t* src) {
+    SvtAv2EncConfiguration* config       = &scs->static_config;
+    SvtErrorType            return_error = SVT_ErrorNone;
 
     EbPictureBufferDesc* dst_picture_ptr = (EbPictureBufferDesc*)dst;
     EbPictureBufferDesc* src_picture_ptr = (EbPictureBufferDesc*)src;
-    bool                 is_16bit_input  = config->encoder_bit_depth > EB_EIGHT_BIT;
+    bool                 is_16bit_input  = config->encoder_bit_depth > SVT_EIGHT_BIT;
 
     if (!is_16bit_input) {
         uint16_t luma_stride   = dst_picture_ptr->y_stride << is_16bit_input;
@@ -661,8 +661,8 @@ static EbErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* d
 }
 
 /* overlay specific version of copy_input_buffer without passes specializations */
-static void copy_input_buffer_overlay(SequenceControlSet* sequenceControlSet, EbBufferHeaderType* dst,
-                                      EbBufferHeaderType* src) {
+static void copy_input_buffer_overlay(SequenceControlSet* sequenceControlSet, SvtBufferHeaderType* dst,
+                                      SvtBufferHeaderType* src) {
     // Copy the higher level structure
     dst->n_alloc_len  = src->n_alloc_len;
     dst->n_filled_len = src->n_filled_len;
@@ -674,7 +674,7 @@ static void copy_input_buffer_overlay(SequenceControlSet* sequenceControlSet, Eb
     dst->pic_type     = src->pic_type;
 
     // Copy the metadata array
-    if (svt_aom_copy_metadata_buffer(dst, src->metadata) != EB_ErrorNone) {
+    if (svt_aom_copy_metadata_buffer(dst, src->metadata) != SVT_ErrorNone) {
         dst->metadata = NULL;
     }
 
@@ -720,7 +720,7 @@ void svt_aom_setup_two_pass(SequenceControlSet* scs) {
     }
 }
 
-static EbErrorType realloc_sb_param(SequenceControlSet* scs, PictureParentControlSet* pcs) {
+static SvtErrorType realloc_sb_param(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     EB_FREE_ARRAY(pcs->b64_geom);
     EB_MALLOC_ARRAY(pcs->b64_geom, scs->b64_total_count);
     memcpy(pcs->b64_geom, scs->b64_geom, sizeof(B64Geom) * scs->b64_total_count);
@@ -729,7 +729,7 @@ static EbErrorType realloc_sb_param(SequenceControlSet* scs, PictureParentContro
     alloc_sb_geoms(&pcs->sb_geom, scs->picture_width_in_sb, scs->picture_height_in_sb);
     copy_sb_geoms(pcs->sb_geom, scs->sb_geom, scs->picture_width_in_sb, scs->picture_height_in_sb);
     pcs->is_pcs_sb_params = true;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 static void retrieve_resize_event(SequenceControlSet* scs, uint64_t pic_num, bool* rc_reset_flag) {
@@ -741,7 +741,7 @@ static void retrieve_resize_event(SequenceControlSet* scs, uint64_t pic_num, boo
         if (!events->start_frame_nums || pic_num != events->start_frame_nums[i]) {
             continue;
         }
-        EbRefFrameScale* target_evt = &scs->enc_ctx->resize_evt;
+        SvtRefFrameScale* target_evt = &scs->enc_ctx->resize_evt;
         // update scaling event for future pictures
         target_evt->scale_mode     = RESIZE_FIXED;
         target_evt->scale_denom    = events->resize_denoms ? events->resize_denoms[i] : 8;
@@ -754,7 +754,7 @@ static void retrieve_resize_event(SequenceControlSet* scs, uint64_t pic_num, boo
 /**************************************
 * buffer_update_needed: check if updating the buffer needed based on the current width and height and the scs settings
 **************************************/
-bool buffer_update_needed(EbBufferHeaderType* input_buffer, struct SequenceControlSet* scs) {
+bool buffer_update_needed(SvtBufferHeaderType* input_buffer, struct SequenceControlSet* scs) {
     uint32_t max_width = !(scs->max_input_luma_width % 8) ? scs->max_input_luma_width
                                                           : scs->max_input_luma_width + (scs->max_input_luma_width % 8);
 
@@ -772,10 +772,10 @@ bool buffer_update_needed(EbBufferHeaderType* input_buffer, struct SequenceContr
 /**************************************
 * svt_overlay_buffer_header_update: update the parameters in overlay_buffer_header for changing the resolution on the fly
 **************************************/
-static EbErrorType svt_overlay_buffer_header_update(EbBufferHeaderType* input_buffer, SequenceControlSet* scs,
-                                                    bool noy8b) {
+static SvtErrorType svt_overlay_buffer_header_update(SvtBufferHeaderType* input_buffer, SequenceControlSet* scs,
+                                                     bool noy8b) {
     EbPictureBufferDescInitData input_pic_buf_desc_init_data;
-    EbSvtAv2EncConfiguration*   config   = &scs->static_config;
+    SvtAv2EncConfiguration*     config   = &scs->static_config;
     uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
@@ -786,8 +786,8 @@ static EbErrorType svt_overlay_buffer_header_update(EbBufferHeaderType* input_bu
         ? scs->max_input_luma_height
         : scs->max_input_luma_height + (scs->max_input_luma_height % 8);
 
-    input_pic_buf_desc_init_data.bit_depth    = (EbBitDepth)config->encoder_bit_depth;
-    input_pic_buf_desc_init_data.color_format = (EbColorFormat)config->encoder_color_format;
+    input_pic_buf_desc_init_data.bit_depth    = (SvtBitDepth)config->encoder_bit_depth;
+    input_pic_buf_desc_init_data.color_format = (SvtColorFormat)config->encoder_color_format;
 
     input_pic_buf_desc_init_data.border = scs->border;
 
@@ -805,7 +805,7 @@ static EbErrorType svt_overlay_buffer_header_update(EbBufferHeaderType* input_bu
                                              (EbPtr)&input_pic_buf_desc_init_data);
     }
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /***********************************************************************
@@ -851,12 +851,12 @@ static void update_new_param(SequenceControlSet* scs) {
 }
 
 // Update the input picture definitions: resolution of the sequence
-static void update_input_pic_def(ResourceCoordinationContext* ctx, EbBufferHeaderType* input_ptr,
+static void update_input_pic_def(ResourceCoordinationContext* ctx, SvtBufferHeaderType* input_ptr,
                                  SequenceControlSet* scs) {
-    EbPrivDataNode* node = (EbPrivDataNode*)input_ptr->p_app_private;
+    SvtPrivDataNode* node = (SvtPrivDataNode*)input_ptr->p_app_private;
     while (node) {
         if (node->node_type == RES_CHANGE_EVENT) {
-            if (input_ptr->pic_type == EB_AV1_KEY_PICTURE) {
+            if (input_ptr->pic_type == SVT_AV2_KEY_PICTURE) {
                 svt_aom_assert_err(node->size == sizeof(SvtAv2InputPicDef) && node->data,
                                    "invalid private data of type RES_CHANGE_EVENT");
                 SvtAv2InputPicDef* input_pic_def = (SvtAv2InputPicDef*)node->data;
@@ -875,8 +875,9 @@ static void update_input_pic_def(ResourceCoordinationContext* ctx, EbBufferHeade
 }
 
 // Update the target rate, sequence QP...
-static void update_rate_info(ResourceCoordinationContext* ctx, EbBufferHeaderType* input_ptr, SequenceControlSet* scs) {
-    EbPrivDataNode* node = (EbPrivDataNode*)input_ptr->p_app_private;
+static void update_rate_info(ResourceCoordinationContext* ctx, SvtBufferHeaderType* input_ptr,
+                             SequenceControlSet* scs) {
+    SvtPrivDataNode* node = (SvtPrivDataNode*)input_ptr->p_app_private;
     while (node) {
         if (node->node_type == RATE_CHANGE_EVENT) {
             svt_aom_assert_err(node->size == sizeof(SvtAv2RateInfo) && node->data,
@@ -895,9 +896,9 @@ static void update_rate_info(ResourceCoordinationContext* ctx, EbBufferHeaderTyp
 }
 
 // Update the target rate, sequence QP...
-static void update_frame_rate_info(ResourceCoordinationContext* ctx, EbBufferHeaderType* input_ptr,
+static void update_frame_rate_info(ResourceCoordinationContext* ctx, SvtBufferHeaderType* input_ptr,
                                    SequenceControlSet* scs) {
-    EbPrivDataNode* node = (EbPrivDataNode*)input_ptr->p_app_private;
+    SvtPrivDataNode* node = (SvtPrivDataNode*)input_ptr->p_app_private;
     while (node) {
         if (node->node_type == FRAME_RATE_CHANGE_EVENT) {
             svt_aom_assert_err(node->size == sizeof(SvtAv2FrameRateInfo) && node->data,
@@ -915,14 +916,14 @@ static void update_frame_rate_info(ResourceCoordinationContext* ctx, EbBufferHea
 
 static void update_frame_event(PictureParentControlSet* pcs, uint64_t pic_num) {
     SequenceControlSet* scs  = pcs->scs;
-    EbPrivDataNode*     node = (EbPrivDataNode*)pcs->input_ptr->p_app_private;
+    SvtPrivDataNode*    node = (SvtPrivDataNode*)pcs->input_ptr->p_app_private;
     while (node) {
         if (node->node_type == REF_FRAME_SCALING_EVENT) {
             // update resize denominator by input event
-            svt_aom_assert_err(node->size == sizeof(EbRefFrameScale),
+            svt_aom_assert_err(node->size == sizeof(SvtRefFrameScale),
                                "private data size mismatch of REF_FRAME_SCALING_EVENT");
             // update scaling event for future pictures
-            scs->enc_ctx->resize_evt = *(EbRefFrameScale*)node->data;
+            scs->enc_ctx->resize_evt = *(SvtRefFrameScale*)node->data;
             // set reset flag of rate control
             pcs->rc_reset_flag = true;
         } else if (node->node_type == ROI_MAP_EVENT) {
@@ -960,9 +961,9 @@ static void set_eos_terminating_signals(PictureParentControlSet* pcs) {
     if (enc_ctx->total_number_of_shown_frames == enc_ctx->terminating_picture_number + 1) {
         EbObjectWrapper* tmp_out_str_wrp;
         svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &tmp_out_str_wrp);
-        EbBufferHeaderType* tmp_out_str = (EbBufferHeaderType*)tmp_out_str_wrp->object_ptr;
+        SvtBufferHeaderType* tmp_out_str = (SvtBufferHeaderType*)tmp_out_str_wrp->object_ptr;
 
-        tmp_out_str->flags        = EB_BUFFERFLAG_EOS;
+        tmp_out_str->flags        = SVT_BUFFERFLAG_EOS;
         tmp_out_str->n_filled_len = 0;
 
         svt_post_full_object(tmp_out_str_wrp);
@@ -971,9 +972,9 @@ static void set_eos_terminating_signals(PictureParentControlSet* pcs) {
         if (scs->static_config.recon_enabled) {
             EbObjectWrapper* tmp_out_recon_wrp;
             svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &tmp_out_recon_wrp);
-            EbBufferHeaderType* tmp_out_recon = (EbBufferHeaderType*)tmp_out_recon_wrp->object_ptr;
+            SvtBufferHeaderType* tmp_out_recon = (SvtBufferHeaderType*)tmp_out_recon_wrp->object_ptr;
 
-            tmp_out_recon->flags        = EB_BUFFERFLAG_EOS;
+            tmp_out_recon->flags        = SVT_BUFFERFLAG_EOS;
             tmp_out_recon->n_filled_len = 0;
 
             svt_post_full_object(tmp_out_recon_wrp);
@@ -1002,8 +1003,8 @@ static void set_eos_terminating_signals(PictureParentControlSet* pcs) {
  *  Encoder settings include, but are not limited to QPs, picture type, encoding
  *  parameters that change per picture sequence
  *
- * @param[in] EbBufferHeaderType
- *  EbBufferHeaderType containing the input picture samples along with settings specific to that
+ * @param[in] SvtBufferHeaderType
+ *  SvtBufferHeaderType containing the input picture samples along with settings specific to that
  *picture
  *
  * @param[out] Input picture in Picture buffers
@@ -1027,7 +1028,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
     EbObjectWrapper*         prev_scs_wrapper;
 
     EbObjectWrapper*             eb_input_wrapper_ptr;
-    EbBufferHeaderType*          eb_input_ptr;
+    SvtBufferHeaderType*         eb_input_ptr;
     EbObjectWrapper*             output_wrapper_ptr;
     ResourceCoordinationResults* out_results;
     EbObjectWrapper*             eb_input_cmd_wrapper;
@@ -1044,11 +1045,11 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
 
         input_cmd_obj = (InputCommand*)eb_input_cmd_wrapper->object_ptr;
 
-        EbObjectWrapper*    y8b_wrapper = input_cmd_obj->y8b_wrapper;
-        EbBufferHeaderType* y8b_header  = (EbBufferHeaderType*)y8b_wrapper->object_ptr;
-        uint8_t*            buff_y8b    = ((EbPictureBufferDesc*)y8b_header->p_buffer)->y_buffer;
-        eb_input_wrapper_ptr            = input_cmd_obj->eb_input_wrapper_ptr;
-        eb_input_ptr                    = (EbBufferHeaderType*)eb_input_wrapper_ptr->object_ptr;
+        EbObjectWrapper*     y8b_wrapper = input_cmd_obj->y8b_wrapper;
+        SvtBufferHeaderType* y8b_header  = (SvtBufferHeaderType*)y8b_wrapper->object_ptr;
+        uint8_t*             buff_y8b    = ((EbPictureBufferDesc*)y8b_header->p_buffer)->y_buffer;
+        eb_input_wrapper_ptr             = input_cmd_obj->eb_input_wrapper_ptr;
+        eb_input_ptr                     = (SvtBufferHeaderType*)eb_input_wrapper_ptr->object_ptr;
 
         // Set the SequenceControlSet
         scs = context_ptr->scs_instance->scs;
@@ -1223,7 +1224,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             // make pcs input buffer access the luma8bit part from the Luma8bit Pool
             pcs->enhanced_pic->y_buffer = buff_y8b;
             pcs->input_ptr              = eb_input_ptr;
-            end_of_sequence_flag        = (pcs->input_ptr->flags & EB_BUFFERFLAG_EOS) ? true : false;
+            end_of_sequence_flag        = (pcs->input_ptr->flags & SVT_BUFFERFLAG_EOS) ? true : false;
             // Check whether super-res is previously enabled in this recycled parent pcs and restore
             // to non-scale-down default if so.
             if (pcs->frame_superres_enabled || pcs->frame_resize_enabled) {
@@ -1256,9 +1257,9 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                 // Get a new input picture for overlay.
                 svt_get_empty_object(scs->enc_ctx->overlay_input_picture_pool_fifo_ptr, &input_pic_wrapper_ptr);
                 // if resolution has changed, and the overlay_buffer_header settings do not match scs settings, update overlay_buffer_header settings
-                if (buffer_update_needed((EbBufferHeaderType*)input_pic_wrapper_ptr->object_ptr, scs)) {
+                if (buffer_update_needed((SvtBufferHeaderType*)input_pic_wrapper_ptr->object_ptr, scs)) {
                     svt_overlay_buffer_header_update(
-                        (EbBufferHeaderType*)input_pic_wrapper_ptr->object_ptr, scs, false);
+                        (SvtBufferHeaderType*)input_pic_wrapper_ptr->object_ptr, scs, false);
                 }
 
                 // Copy from original picture (pcs->input_pic_wrapper), which is shared
@@ -1266,11 +1267,11 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                 if (pcs->alt_ref_ppcs_ptr->input_pic_wrapper->object_ptr != NULL) {
                     copy_input_buffer_overlay(
                         scs,
-                        (EbBufferHeaderType*)input_pic_wrapper_ptr->object_ptr,
-                        (EbBufferHeaderType*)pcs->alt_ref_ppcs_ptr->input_pic_wrapper->object_ptr);
+                        (SvtBufferHeaderType*)input_pic_wrapper_ptr->object_ptr,
+                        (SvtBufferHeaderType*)pcs->alt_ref_ppcs_ptr->input_pic_wrapper->object_ptr);
                 }
                 // Assign the new picture to the new pointers
-                pcs->input_ptr         = (EbBufferHeaderType*)input_pic_wrapper_ptr->object_ptr;
+                pcs->input_ptr         = (SvtBufferHeaderType*)input_pic_wrapper_ptr->object_ptr;
                 pcs->enhanced_pic      = (EbPictureBufferDesc*)pcs->input_ptr->p_buffer;
                 pcs->input_pic_wrapper = input_pic_wrapper_ptr;
 

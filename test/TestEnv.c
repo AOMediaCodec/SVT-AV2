@@ -25,9 +25,9 @@
  * encoder */
 void setup_test_env() {
 #if defined(ARCH_X86_64) || defined(ARCH_AARCH64)
-    EbCpuFlags cpu_flags = svt_aom_get_cpu_flags_to_use();
+    SvtCpuFlags cpu_flags = svt_aom_get_cpu_flags_to_use();
 #else
-    EbCpuFlags cpu_flags = 0;
+    SvtCpuFlags cpu_flags = 0;
 #endif
     svt_aom_setup_common_rtcd_internal(cpu_flags);
 
@@ -35,7 +35,7 @@ void setup_test_env() {
 }
 
 void reset_test_env() {
-    EbCpuFlags cpu_flags = 0;
+    SvtCpuFlags cpu_flags = 0;
     svt_aom_setup_common_rtcd_internal(cpu_flags);
     svt_aom_setup_rtcd_internal(cpu_flags);
 }

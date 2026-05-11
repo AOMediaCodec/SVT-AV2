@@ -51,8 +51,8 @@ class DummyVideoSource : public VideoSource {
         }
     }
 
-    EbErrorType open_source(const uint32_t init_pos,
-                            const uint32_t frame_count) override {
+    SvtErrorType open_source(const uint32_t init_pos,
+                             const uint32_t frame_count) override {
         cal_yuv_plane_param();
 
         // create color bar parttern of single line
@@ -74,7 +74,7 @@ class DummyVideoSource : public VideoSource {
             frame_count_ = frame_count;
 
         current_frame_index_ = -1;
-        return EB_ErrorNone;
+        return SVT_ErrorNone;
     }
 
     /*!\brief Close stream. */
@@ -88,7 +88,7 @@ class DummyVideoSource : public VideoSource {
     }
 
     /*!\brief Get next frame. */
-    EbSvtIOFormat *get_next_frame() override {
+    SvtIOFormat *get_next_frame() override {
         if ((uint32_t)(current_frame_index_ + 1) >= frame_count_)
             return nullptr;
 
@@ -99,7 +99,7 @@ class DummyVideoSource : public VideoSource {
     }
 
     /*!\brief Get frame by index. */
-    EbSvtIOFormat *get_frame_by_index(const uint32_t index) override {
+    SvtIOFormat *get_frame_by_index(const uint32_t index) override {
         if (index >= frame_count_)
             return nullptr;
         generate_frame(index + init_pos_);

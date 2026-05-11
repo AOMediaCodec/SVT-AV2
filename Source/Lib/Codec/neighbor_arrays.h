@@ -68,15 +68,15 @@ typedef struct NeighborArrayUnit32 {
     uint8_t   granularity_top_left_log2;
 } NeighborArrayUnit32;
 
-EbErrorType svt_aom_neighbor_array_unit_ctor32(NeighborArrayUnit32* na_unit_ptr, uint32_t max_picture_width,
-                                               uint32_t max_picture_height, uint32_t unit_size,
-                                               uint8_t granularity_normal, uint8_t granularity_top_left,
-                                               uint8_t type_mask);
+SvtErrorType svt_aom_neighbor_array_unit_ctor32(NeighborArrayUnit32* na_unit_ptr, uint32_t max_picture_width,
+                                                uint32_t max_picture_height, uint32_t unit_size,
+                                                uint8_t granularity_normal, uint8_t granularity_top_left,
+                                                uint8_t type_mask);
 
-EbErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uint32_t max_picture_width,
-                                             uint32_t max_picture_height, uint32_t unit_size,
-                                             uint8_t granularity_normal, uint8_t granularity_top_left,
-                                             uint8_t type_mask);
+SvtErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uint32_t max_picture_width,
+                                              uint32_t max_picture_height, uint32_t unit_size,
+                                              uint8_t granularity_normal, uint8_t granularity_top_left,
+                                              uint8_t type_mask);
 
 void svt_aom_neighbor_array_unit_reset(NeighborArrayUnit* na_unit_ptr);
 // Zero-initialise top/left/top-left arrays (context value 0 = no neighbour).

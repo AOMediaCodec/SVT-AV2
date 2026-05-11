@@ -207,9 +207,9 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
 
 /*
  */
-EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                                      uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
-                                                      uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize) {
+SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                                                       uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
+                                                       uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize) {
     // LPD0 will be removed
     UNUSED(ctx);
     UNUSED(cand_bf);
@@ -220,17 +220,17 @@ EbErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, 
     UNUSED(txsize);
     // return 1 b/c cost can't be 0
     *y_txb_coeff_bits = 1;
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
-EbErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
-                                            PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
-                                            uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
-                                            EbPictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
-                                            uint32_t cr_eob, uint64_t* y_txb_coeff_bits, uint64_t* cb_txb_coeff_bits,
-                                            uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
-                                            TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
+                                             PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
+                                             uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
+                                             EbPictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
+                                             uint32_t cr_eob, uint64_t* y_txb_coeff_bits, uint64_t* cb_txb_coeff_bits,
+                                             uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
+                                             TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
 
@@ -320,9 +320,9 @@ EbErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t al
     return return_error;
 }
 
-EbErrorType svt_aom_full_cost_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                        uint64_t* y_distortion, uint64_t lambda, uint64_t* y_coeff_bits) {
-    EbErrorType return_error = EB_ErrorNone;
+SvtErrorType svt_aom_full_cost_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+                                         uint64_t* y_distortion, uint64_t lambda, uint64_t* y_coeff_bits) {
+    SvtErrorType return_error = SVT_ErrorNone;
 
     UNUSED(ctx);
     // TODO: Remove LPD0

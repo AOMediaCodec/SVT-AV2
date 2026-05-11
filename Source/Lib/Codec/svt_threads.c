@@ -184,14 +184,14 @@ EbHandle svt_create_thread(void* thread_function(void*), void* thread_context) {
 /****************************************
  * svt_destroy_thread
  ****************************************/
-EbErrorType svt_destroy_thread(EbHandle thread_handle) {
-    EbErrorType error_return;
+SvtErrorType svt_destroy_thread(EbHandle thread_handle) {
+    SvtErrorType error_return;
 
 #ifdef _WIN32
     WaitForSingleObject(thread_handle, INFINITE);
-    error_return = CloseHandle(thread_handle) ? EB_ErrorNone : EB_ErrorDestroyThreadFailed;
+    error_return = CloseHandle(thread_handle) ? SVT_ErrorNone : SVT_ErrorDestroyThreadFailed;
 #else
-    error_return = pthread_join(*((pthread_t*)thread_handle), NULL) ? EB_ErrorDestroyThreadFailed : EB_ErrorNone;
+    error_return = pthread_join(*((pthread_t*)thread_handle), NULL) ? SVT_ErrorDestroyThreadFailed : SVT_ErrorNone;
     free(thread_handle);
 #endif // _WIN32
 
@@ -229,20 +229,20 @@ EbHandle svt_create_semaphore(uint32_t initial_count, uint32_t max_count) {
 /***************************************
  * svt_post_semaphore
  ***************************************/
-EbErrorType svt_post_semaphore(EbHandle semaphore_handle) {
-    EbErrorType return_error;
+SvtErrorType svt_post_semaphore(EbHandle semaphore_handle) {
+    SvtErrorType return_error;
 
 #ifdef _WIN32
     return_error = !ReleaseSemaphore(semaphore_handle, // semaphore handle
                                      1, // amount to increment the semaphore
                                      NULL) // pointer to previous count (optional)
-        ? EB_ErrorSemaphoreUnresponsive
-        : EB_ErrorNone;
+        ? SVT_ErrorSemaphoreUnresponsive
+        : SVT_ErrorNone;
 #elif defined(__APPLE__)
     dispatch_semaphore_signal((dispatch_semaphore_t)semaphore_handle);
-    return_error = EB_ErrorNone;
+    return_error = SVT_ErrorNone;
 #else
-    return_error = sem_post((sem_t*)semaphore_handle) ? EB_ErrorSemaphoreUnresponsive : EB_ErrorNone;
+    return_error = sem_post((sem_t*)semaphore_handle) ? SVT_ErrorSemaphoreUnresponsive : SVT_ErrorNone;
 #endif
 
     return return_error;
@@ -251,22 +251,22 @@ EbErrorType svt_post_semaphore(EbHandle semaphore_handle) {
 /***************************************
  * svt_block_on_semaphore
  ***************************************/
-EbErrorType svt_block_on_semaphore(EbHandle semaphore_handle) {
-    EbErrorType return_error;
+SvtErrorType svt_block_on_semaphore(EbHandle semaphore_handle) {
+    SvtErrorType return_error;
 
 #ifdef _WIN32
-    return_error = WaitForSingleObject((HANDLE)semaphore_handle, INFINITE) ? EB_ErrorSemaphoreUnresponsive
-                                                                           : EB_ErrorNone;
+    return_error = WaitForSingleObject((HANDLE)semaphore_handle, INFINITE) ? SVT_ErrorSemaphoreUnresponsive
+                                                                           : SVT_ErrorNone;
 #elif defined(__APPLE__)
     return_error = dispatch_semaphore_wait((dispatch_semaphore_t)semaphore_handle, DISPATCH_TIME_FOREVER)
-        ? EB_ErrorSemaphoreUnresponsive
-        : EB_ErrorNone;
+        ? SVT_ErrorSemaphoreUnresponsive
+        : SVT_ErrorNone;
 #else
     int ret;
     do {
         ret = sem_wait((sem_t*)semaphore_handle);
     } while (ret == -1 && errno == EINTR);
-    return_error = ret ? EB_ErrorSemaphoreUnresponsive : EB_ErrorNone;
+    return_error = ret ? SVT_ErrorSemaphoreUnresponsive : SVT_ErrorNone;
 #endif
 
     return return_error;
@@ -275,16 +275,16 @@ EbErrorType svt_block_on_semaphore(EbHandle semaphore_handle) {
 /***************************************
  * svt_destroy_semaphore
  ***************************************/
-EbErrorType svt_destroy_semaphore(EbHandle semaphore_handle) {
-    EbErrorType return_error;
+SvtErrorType svt_destroy_semaphore(EbHandle semaphore_handle) {
+    SvtErrorType return_error;
 
 #ifdef _WIN32
-    return_error = !CloseHandle((HANDLE)semaphore_handle) ? EB_ErrorDestroySemaphoreFailed : EB_ErrorNone;
+    return_error = !CloseHandle((HANDLE)semaphore_handle) ? SVT_ErrorDestroySemaphoreFailed : SVT_ErrorNone;
 #elif defined(__APPLE__)
     dispatch_release((dispatch_semaphore_t)semaphore_handle);
-    return_error = EB_ErrorNone;
+    return_error = SVT_ErrorNone;
 #else
-    return_error = sem_destroy((sem_t*)semaphore_handle) ? EB_ErrorDestroySemaphoreFailed : EB_ErrorNone;
+    return_error = sem_destroy((sem_t*)semaphore_handle) ? SVT_ErrorDestroySemaphoreFailed : SVT_ErrorNone;
     free(semaphore_handle);
 #endif
 
@@ -318,13 +318,13 @@ EbHandle svt_create_mutex(void) {
 /***************************************
  * svt_release_mutex
  ***************************************/
-EbErrorType svt_release_mutex(EbHandle mutex_handle) {
-    EbErrorType return_error;
+SvtErrorType svt_release_mutex(EbHandle mutex_handle) {
+    SvtErrorType return_error;
 
 #ifdef _WIN32
-    return_error = !ReleaseMutex((HANDLE)mutex_handle) ? EB_ErrorMutexUnresponsive : EB_ErrorNone;
+    return_error = !ReleaseMutex((HANDLE)mutex_handle) ? SVT_ErrorMutexUnresponsive : SVT_ErrorNone;
 #else
-    return_error = pthread_mutex_unlock((pthread_mutex_t*)mutex_handle) ? EB_ErrorMutexUnresponsive : EB_ErrorNone;
+    return_error = pthread_mutex_unlock((pthread_mutex_t*)mutex_handle) ? SVT_ErrorMutexUnresponsive : SVT_ErrorNone;
 #endif
 
     return return_error;
@@ -333,13 +333,13 @@ EbErrorType svt_release_mutex(EbHandle mutex_handle) {
 /***************************************
  * svt_block_on_mutex
  ***************************************/
-EbErrorType svt_block_on_mutex(EbHandle mutex_handle) {
-    EbErrorType return_error;
+SvtErrorType svt_block_on_mutex(EbHandle mutex_handle) {
+    SvtErrorType return_error;
 
 #ifdef _WIN32
-    return_error = WaitForSingleObject((HANDLE)mutex_handle, INFINITE) ? EB_ErrorMutexUnresponsive : EB_ErrorNone;
+    return_error = WaitForSingleObject((HANDLE)mutex_handle, INFINITE) ? SVT_ErrorMutexUnresponsive : SVT_ErrorNone;
 #else
-    return_error = pthread_mutex_lock((pthread_mutex_t*)mutex_handle) ? EB_ErrorMutexUnresponsive : EB_ErrorNone;
+    return_error = pthread_mutex_lock((pthread_mutex_t*)mutex_handle) ? SVT_ErrorMutexUnresponsive : SVT_ErrorNone;
 #endif
 
     return return_error;
@@ -348,13 +348,13 @@ EbErrorType svt_block_on_mutex(EbHandle mutex_handle) {
 /***************************************
  * svt_destroy_mutex
  ***************************************/
-EbErrorType svt_destroy_mutex(EbHandle mutex_handle) {
-    EbErrorType return_error;
+SvtErrorType svt_destroy_mutex(EbHandle mutex_handle) {
+    SvtErrorType return_error;
 
 #ifdef _WIN32
-    return_error = CloseHandle((HANDLE)mutex_handle) ? EB_ErrorDestroyMutexFailed : EB_ErrorNone;
+    return_error = CloseHandle((HANDLE)mutex_handle) ? SVT_ErrorDestroyMutexFailed : SVT_ErrorNone;
 #else
-    return_error = pthread_mutex_destroy((pthread_mutex_t*)mutex_handle) ? EB_ErrorDestroyMutexFailed : EB_ErrorNone;
+    return_error = pthread_mutex_destroy((pthread_mutex_t*)mutex_handle) ? SVT_ErrorDestroyMutexFailed : SVT_ErrorNone;
     free(mutex_handle);
 #endif
 
@@ -379,13 +379,13 @@ void svt_aom_atomic_set_u32(AtomicVarU32* var, uint32_t in) {
     a lock(mutex) and enter the sleeping state.
     it could be seen as a combined: wait and release mutex
 */
-EbErrorType svt_create_cond_var(CondVar* cond_var) {
-    EbErrorType return_error;
+SvtErrorType svt_create_cond_var(CondVar* cond_var) {
+    SvtErrorType return_error;
     cond_var->val = 0;
 #ifdef _WIN32
     InitializeCriticalSection(&cond_var->cs);
     InitializeConditionVariable(&cond_var->cv);
-    return_error = EB_ErrorNone;
+    return_error = SVT_ErrorNone;
 #else
     pthread_mutex_init(&cond_var->m_mutex, NULL);
     return_error = pthread_cond_init(&cond_var->m_cond, NULL);
@@ -397,14 +397,14 @@ EbErrorType svt_create_cond_var(CondVar* cond_var) {
 /*
     set a  condition variable to the new value
 */
-EbErrorType svt_set_cond_var(CondVar* cond_var, int32_t newval) {
-    EbErrorType return_error;
+SvtErrorType svt_set_cond_var(CondVar* cond_var, int32_t newval) {
+    SvtErrorType return_error;
 #ifdef _WIN32
     EnterCriticalSection(&cond_var->cs);
     cond_var->val = newval;
     WakeAllConditionVariable(&cond_var->cv);
     LeaveCriticalSection(&cond_var->cs);
-    return_error = EB_ErrorNone;
+    return_error = SVT_ErrorNone;
 #else
     return_error  = pthread_mutex_lock(&cond_var->m_mutex);
     cond_var->val = newval;
@@ -419,8 +419,8 @@ EbErrorType svt_set_cond_var(CondVar* cond_var, int32_t newval) {
     different than input
 */
 
-EbErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input) {
-    EbErrorType return_error;
+SvtErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input) {
+    SvtErrorType return_error;
 
 #ifdef _WIN32
 
@@ -429,7 +429,7 @@ EbErrorType svt_wait_cond_var(CondVar* cond_var, int32_t input) {
         SleepConditionVariableCS(&cond_var->cv, &cond_var->cs, INFINITE);
     }
     LeaveCriticalSection(&cond_var->cs);
-    return_error = EB_ErrorNone;
+    return_error = SVT_ErrorNone;
 #else
     return_error = pthread_mutex_lock(&cond_var->m_mutex);
     while (cond_var->val == input) {

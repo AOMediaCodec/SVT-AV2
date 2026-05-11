@@ -233,8 +233,8 @@ class AomUpsampledPredTest
         // which have to be set properly by
         // svt_aom_setup_common_rtcd_internal(), we want to test intrinsic
         // version of it, so feature flag is necessary
-        uint64_t EbCpuFlags = TEST_GET_PARAM(5);
-        svt_aom_setup_common_rtcd_internal(EbCpuFlags);
+        uint64_t SvtCpuFlags = TEST_GET_PARAM(5);
+        svt_aom_setup_common_rtcd_internal(SvtCpuFlags);
 
         const int run_times = 100;
         for (int i = 0; i < run_times; ++i) {
@@ -292,7 +292,7 @@ INSTANTIATE_TEST_SUITE_P(
         ::testing::Values(svt_aom_upsampled_pred_sse2),
         ::testing::Values((int)USE_2_TAPS, (int)USE_4_TAPS, (int)USE_8_TAPS),
         ::testing::Values(0, 1, 2), ::testing::Values(0, 1, 2),
-        ::testing::Values(EB_CPU_FLAGS_SSSE3, EB_CPU_FLAGS_AVX2)));
+        ::testing::Values(SVT_CPU_FLAGS_SSSE3, SVT_CPU_FLAGS_AVX2)));
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
@@ -303,7 +303,7 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values((int)USE_2_TAPS, (int)USE_4_TAPS,
                                          (int)USE_8_TAPS),
                        ::testing::Values(0, 1, 2), ::testing::Values(0, 1, 2),
-                       ::testing::Values(EB_CPU_FLAGS_NEON)));
+                       ::testing::Values(SVT_CPU_FLAGS_NEON)));
 
 #if HAVE_NEON_DOTPROD
 INSTANTIATE_TEST_SUITE_P(
@@ -313,7 +313,7 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values((int)USE_2_TAPS, (int)USE_4_TAPS,
                                          (int)USE_8_TAPS),
                        ::testing::Values(0, 1, 2), ::testing::Values(0, 1, 2),
-                       ::testing::Values(EB_CPU_FLAGS_NEON_DOTPROD)));
+                       ::testing::Values(SVT_CPU_FLAGS_NEON_DOTPROD)));
 #endif  // HAVE_NEON_DOTPROD
 
 #if HAVE_NEON_I8MM
@@ -324,7 +324,7 @@ INSTANTIATE_TEST_SUITE_P(
                        ::testing::Values((int)USE_2_TAPS, (int)USE_4_TAPS,
                                          (int)USE_8_TAPS),
                        ::testing::Values(0, 1, 2), ::testing::Values(0, 1, 2),
-                       ::testing::Values(EB_CPU_FLAGS_NEON_I8MM)));
+                       ::testing::Values(SVT_CPU_FLAGS_NEON_I8MM)));
 #endif  // HAVE_NEON_I8MM
 #endif  // ARCH_AARCH64
 

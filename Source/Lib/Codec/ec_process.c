@@ -32,14 +32,14 @@ static void rest_context_dctor(EbPtr p) {
 /******************************************************
  * Enc Dec Context Constructor
  ******************************************************/
-EbErrorType svt_aom_entropy_coding_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                int index) {
+SvtErrorType svt_aom_entropy_coding_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+                                                 int index) {
     EntropyCodingContext* context_ptr;
     EB_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = rest_context_dctor;
 
-    context_ptr->is_16bit = enc_handle_ptr->scs_instance->scs->static_config.encoder_bit_depth > EB_EIGHT_BIT;
+    context_ptr->is_16bit = enc_handle_ptr->scs_instance->scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     // Input/Output System Resource Manager FIFOs
     context_ptr->enc_dec_input_fifo_ptr = svt_system_resource_get_consumer_fifo(
@@ -47,7 +47,7 @@ EbErrorType svt_aom_entropy_coding_context_ctor(EbThreadContext* thread_ctx, con
     context_ptr->entropy_coding_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->entropy_coding_results_resource_ptr, index);
 
-    return EB_ErrorNone;
+    return SVT_ErrorNone;
 }
 
 /***********************************************
@@ -72,7 +72,7 @@ static void entropy_coding_reset_neighbor_arrays(PictureControlSet* pcs, uint16_
 static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureControlSet* pcs, SequenceControlSet* scs) {
     PictureParentControlSet* ppcs     = pcs->ppcs;
     const uint16_t           tile_cnt = ppcs->av1_cm->tiles_info.tile_rows * ppcs->av1_cm->tiles_info.tile_cols;
-    ctx->is_16bit                     = scs->static_config.encoder_bit_depth > EB_EIGHT_BIT;
+    ctx->is_16bit                     = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     const FrameHeader* frm_hdr        = &ppcs->frm_hdr;
     // Asuming cb and cr offset to be the same for chroma QP in both slice and pps for lambda computation
     const uint32_t entropy_coding_qp = frm_hdr->quantization_params.base_q_idx;
