@@ -1,6 +1,6 @@
 [Top level](../README.md)
 
-# Encoder Design for SVT-AV2 (Scalable Video Technology for AV1 Encoder)
+# Encoder Design for SVT-AV2 (Scalable Video Technology for AV2 Encoder)
 
 ## Table of Contents
 __[TOC]__
@@ -637,7 +637,7 @@ syntax, mv and coefficient rate estimation arrays.
 ### Mode Decision
 
 The mode decision (MD) process involves selecting the partitioning and coding
-modes for each SB in the picture. The process acts on each SB and produces AV1
+modes for each SB in the picture. The process acts on each SB and produces AV2
 conformant reconstructed samples for the picture, as well as all mode
 information used for coding each block. More details on the Mode Decision
 process are included in the mode decision appendix.
@@ -723,7 +723,7 @@ A more detailed description of the restoration filter is presented in the restor
 
 ### Entropy Coding Process
 
-The Entropy Coding process is responsible for producing an AV1
+The Entropy Coding process is responsible for producing an AV2
 conformant bitstream for each frame. It takes as input the coding
 decisions and information for each block and produces as output the
 bitstream for each frame. The entropy coder is a frame-based process and

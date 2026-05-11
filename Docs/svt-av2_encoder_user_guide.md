@@ -2,11 +2,11 @@
 
 See also, the [list of all parameters](Parameters.md)
 
-# Scalable Video Technology for AV1 Encoder (SVT-AV2 Encoder) User Guide
+# Scalable Video Technology for AV2 Encoder (SVT-AV2 Encoder) User Guide
 
 ## Introduction
 
-This document describes how to use the Scalable Video Technology for AV1
+This document describes how to use the Scalable Video Technology for AV2
 Encoder (SVT-AV2). In particular, this user guide describes how to run the
 sample application with the respective dynamically linked library.
 
