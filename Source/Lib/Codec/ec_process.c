@@ -360,10 +360,10 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                                64 * 64 * sizeof(tran_low_t));
                     svt_memcpy(cb_coef_buff->tcoeff[1],
                                pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->u_buffer,
-                               64 * 64 * sizeof(tran_low_t));
+                               32 * 32 * sizeof(tran_low_t));
                     svt_memcpy(cb_coef_buff->tcoeff[2],
                                pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer,
-                               64 * 64 * sizeof(tran_low_t));
+                               32 * 32 * sizeof(tran_low_t));
 #else
                     cb_coef_buff->eobs[0][0] = 0;
                     cb_coef_buff->eobs[1][0] = 0;
