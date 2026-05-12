@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbComputeMean_SS2_h
-#define EbComputeMean_SS2_h
+#ifndef compute_mean_sse2_h
+#define compute_mean_sse2_h
 #ifdef __cplusplus
 extern "C" {
 #endif

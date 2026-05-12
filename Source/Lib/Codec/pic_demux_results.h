@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureResults_h
-#define EbPictureResults_h
+#ifndef pic_demux_results_h
+#define pic_demux_results_h
 
 #include "sys_resource_manager.h"
 #include "object.h"
@@ -18,26 +18,26 @@
 /**************************************
  * Enums
  **************************************/
-typedef enum EbPicType {
-    EB_PIC_INVALID        = 0,
-    EB_PIC_INPUT          = 1,
-    EB_PIC_REFERENCE      = 2,
-    EB_PIC_FEEDBACK       = 3,
-    EB_PIC_SUPERRES_INPUT = 4
-} EbPicType;
+typedef enum PicType {
+    SVT_PIC_INVALID        = 0,
+    SVT_PIC_INPUT          = 1,
+    SVT_PIC_REFERENCE      = 2,
+    SVT_PIC_FEEDBACK       = 3,
+    SVT_PIC_SUPERRES_INPUT = 4
+} PicType;
 
 /**************************************
  * Picture Demux Results
  **************************************/
 typedef struct PictureDemuxResults {
-    EbDctor   dctor;
-    EbPicType picture_type;
+    Dctor   dctor;
+    PicType picture_type;
 
     // Only valid for input pictures
-    EbObjectWrapper* pcs_wrapper;
+    ObjectWrapper* pcs_wrapper;
 
     // Only valid for reference pictures
-    EbObjectWrapper*           ref_pic_wrapper;
+    ObjectWrapper*             ref_pic_wrapper;
     struct SequenceControlSet* scs;
     uint64_t                   picture_number;
     uint64_t                   decode_order;
@@ -50,5 +50,5 @@ typedef struct PictureResultInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_picture_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-#endif //EbPictureResults_h
+SvtErrorType svt_aom_picture_results_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+#endif //pic_demux_results_h

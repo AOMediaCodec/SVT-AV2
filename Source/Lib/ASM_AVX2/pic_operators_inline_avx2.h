@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureOperators_Inline_AVX2_h
-#define EbPictureOperators_Inline_AVX2_h
+#ifndef pic_operators_inline_avx2_h
+#define pic_operators_inline_avx2_h
 
 #include <immintrin.h>
 #include "definitions.h"
@@ -191,4 +191,4 @@ static INLINE int32_t hadd32_avx2_intrin(const __m256i src) {
 }
 #endif
 
-#endif // EbPictureOperators_Inline_AVX2_h
+#endif // pic_operators_inline_avx2_h

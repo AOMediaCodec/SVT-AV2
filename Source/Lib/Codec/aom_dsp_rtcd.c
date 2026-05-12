@@ -77,19 +77,19 @@
 
 #define CHECK_PTR_IS_NOT_SET(ptr)                                                         \
     if (check_pointer_was_set && (uintptr_t)NULL != (uintptr_t)ptr) {                     \
-        SVT_ERROR("%s:%i: Pointer \"%s\" is set before!\n", __FILE__, EB_LINE_NUM, #ptr); \
+        SVT_ERROR("%s:%i: Pointer \"%s\" is set before!\n", __FILE__, SVT_LINE_NUM, #ptr); \
         assert(0);                                                                        \
     }
 
 #define CHECK_PTR_IS_SET(ptr)                                                               \
     if ((uintptr_t)NULL == (uintptr_t)ptr) {                                                \
-        SVT_ERROR("%s:%i: Pointer \"%s\" is not assigned!\n", __FILE__, EB_LINE_NUM, #ptr); \
+        SVT_ERROR("%s:%i: Pointer \"%s\" is not assigned!\n", __FILE__, SVT_LINE_NUM, #ptr); \
         assert(0);                                                                          \
     }
 
 #define SET_FUNCTION_C(ptr, c)                                                           \
     if ((uintptr_t)NULL == (uintptr_t)c) {                                               \
-        SVT_ERROR("%s:%i: Pointer \"%s\" on C is NULL!\n", __FILE__, EB_LINE_NUM, #ptr); \
+        SVT_ERROR("%s:%i: Pointer \"%s\" on C is NULL!\n", __FILE__, SVT_LINE_NUM, #ptr); \
         assert(0);                                                                       \
     }                                                                                    \
     ptr = c;

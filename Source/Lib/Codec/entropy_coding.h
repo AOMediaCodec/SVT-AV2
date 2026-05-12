@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEntropyCoding_h
-#define EbEntropyCoding_h
+#ifndef entropy_coding_h
+#define entropy_coding_h
 
 #include "definitions.h"
 #include "ec_process.h"
@@ -35,11 +35,11 @@ extern "C" {
  * Extern Function Declarations
  **************************************/
 //void svt_avm_write_modes_sb(EntropyCodingContext* ec_ctx, SuperBlock* sb_ptr, PictureControlSet* pcs, uint16_t tile_idx,
-//                            EntropyCoder* ec, EbPictureBufferDesc* coeff_ptr, struct PARTITION_TREE* ptree, int mi_row,
+//                            EntropyCoder* ec, PictureBufferDesc* coeff_ptr, struct PARTITION_TREE* ptree, int mi_row,
 //                            int mi_col);
 void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext* ec_ctx,
                             /*SuperBlock* sb_ptr, */ PictureControlSet* pcs, uint16_t tile_idx, EntropyCoder* ec,
-                            /*EbPictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
+                            /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
                             BLOCK_SIZE bsize);
 
 int svt_aom_get_wedge_params_bits(BlockSize bsize);
@@ -47,13 +47,13 @@ int svt_aom_get_wedge_params_bits(BlockSize bsize);
 SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                              PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
                                              uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
-                                             EbPictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
+                                             PictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
                                              uint32_t cr_eob, uint64_t* y_txb_coeff_bits, uint64_t* cb_txb_coeff_bits,
                                              uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
                                              TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type);
 
 SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                                       uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
+                                                       uint32_t txb_origin_index, PictureBufferDesc* coeff_buffer_sb,
                                                        uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize);
 
 //**********************************************************************************************************//
@@ -163,4 +163,4 @@ void    svt_av2_reset_loop_restoration(EntropyCodingContext* ctx);
 #ifdef __cplusplus
 }
 #endif
-#endif //EbEntropyCoding_h
+#endif //entropy_coding_h

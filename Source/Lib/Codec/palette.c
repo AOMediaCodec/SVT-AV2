@@ -415,7 +415,7 @@ void search_palette_luma(PictureControlSet* pcs, ModeDecisionContext* ctx, Palet
     int  colors;
     bool is16bit = ctx->hbd_md > 0;
 
-    EbPictureBufferDesc* src_pic = is16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    PictureBufferDesc* src_pic = is16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
 
     const int src_stride        = src_pic->y_stride;
     unsigned  palette_bit_depth = is16bit ? SVT_TEN_BIT : SVT_EIGHT_BIT;

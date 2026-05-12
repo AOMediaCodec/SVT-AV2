@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMemory_AVX2_h
-#define EbMemory_AVX2_h
+#ifndef memory_avx2_h
+#define memory_avx2_h
 
 #include <immintrin.h>
 #include "definitions.h"

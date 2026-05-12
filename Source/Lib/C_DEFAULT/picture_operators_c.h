@@ -9,18 +9,18 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureOperators_C_h
-#define EbPictureOperators_C_h
+#ifndef picture_operators_c_h
+#define picture_operators_c_h
 
 #include "definitions.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-void svt_aom_picture_copy_kernel(EbByte src, uint32_t src_stride, EbByte dst, uint32_t dst_stride, uint32_t area_width,
+void svt_aom_picture_copy_kernel(Byte src, uint32_t src_stride, Byte dst, uint32_t dst_stride, uint32_t area_width,
                                  uint32_t area_height, uint32_t bytes_per_sample);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPictureOperators_C_h
+#endif // picture_operators_c_h

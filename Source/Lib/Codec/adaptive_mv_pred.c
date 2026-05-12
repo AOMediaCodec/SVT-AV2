@@ -1053,14 +1053,14 @@ void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroB
 
         const int cur_frame_index = pcs->ppcs->cur_order_hint;
         const int frame0_index =
-            ((EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr)->order_hint;
+            ((ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr)->order_hint;
         cur_offset_0 = get_relative_dist(&pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame0_index);
 
         if (rf[1] != SV1_NONE_FRAME) {
             uint8_t   list_idx1  = get_list_idx(rf[1]);
             uint8_t   ref_idx_l1 = get_ref_frame_idx(rf[1]);
             const int frame1_index =
-                ((EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx1][ref_idx_l1]->object_ptr)->order_hint;
+                ((ReferenceObject*)pcs->ref_pic_ptr_array[list_idx1][ref_idx_l1]->object_ptr)->order_hint;
             cur_offset_1 = get_relative_dist(
                 &pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame1_index);
         }
@@ -1458,7 +1458,7 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
 
 static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     MACROBLOCK* const    x               = ctx->blk_ptr->av2x;
-    EbPictureBufferDesc* input_pic16b    = pcs->input_frame16bit;
+    PictureBufferDesc*   input_pic16b    = pcs->input_frame16bit;
     const uint32_t       y_origin_index  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
     const uint32_t       uv_origin_index = ((uint32_t)ctx->round_origin_x >> 1) +
         ((uint32_t)ctx->round_origin_y >> 1) * input_pic16b->u_stride;

@@ -1555,13 +1555,13 @@ void svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecisionCon
   tx path for light PD1 chroma
 */
 void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        ModeDecisionCandidateBuffer* cand_bf, EbPictureBufferDesc* input_pic,
+                                        ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                                         uint32_t input_cb_origin_in_index, uint32_t blk_chroma_origin_index,
                                         COMPONENT_TYPE component_type, uint32_t chroma_qindex,
                                         uint64_t cb_full_distortion[DIST_CALC_TOTAL],
                                         uint64_t cr_full_distortion[DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                                         uint64_t* cr_coeff_bits) {
-    uint32_t     full_lambda  = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t     full_lambda  = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
     const TxSize tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
     const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
     const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
@@ -1758,13 +1758,13 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
  ************  Full loop ****************
 ****************************************/
 void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                          EbPictureBufferDesc* input_pic, COMPONENT_TYPE component_type, uint32_t chroma_qindex,
+                          PictureBufferDesc* input_pic, COMPONENT_TYPE component_type, uint32_t chroma_qindex,
                           uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
                           uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                           uint64_t* cr_coeff_bits, bool is_full_loop) {
-    EbSpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                   : svt_spatial_full_distortion_kernel;
-    EB_ALIGN(16) uint64_t txb_full_distortion[DIST_TOTAL][3][DIST_CALC_TOTAL];
+    SpatialFullDistType    spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                                    : svt_spatial_full_distortion_kernel;
+    SVT_ALIGN(16) uint64_t txb_full_distortion[DIST_TOTAL][3][DIST_CALC_TOTAL];
     const SsimLevel       ssim_level = ctx->tune_ssim_level;
     if (ssim_level > SSIM_LVL_0) {
         assert(ctx->pd_pass == PD_PASS_1);
@@ -1773,7 +1773,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     cand_bf->u_has_coeff = 0;
     cand_bf->v_has_coeff = 0;
     int16_t* chroma_residual_ptr;
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
 
     ctx->three_quad_energy = 0;
 

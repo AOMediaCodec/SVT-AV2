@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbComputeSAD_C_h
-#define EbComputeSAD_C_h
+#ifndef compute_sad_c_h
+#define compute_sad_c_h
 
 #include "definitions.h"
 #ifdef __cplusplus
@@ -33,4 +33,4 @@ uint32_t svt_nxm_sad_kernel_helper_c(const uint8_t* src, uint32_t src_stride, co
 #ifdef __cplusplus
 }
 #endif
-#endif // EbComputeSAD_C_h
+#endif // compute_sad_c_h

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMetadataHandle_h
-#define EbMetadataHandle_h
+#ifndef metadata_handle_h
+#define metadata_handle_h
 
 #include "svt_av2.h"
 #include "svt_av2_metadata.h"

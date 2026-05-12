@@ -8,8 +8,8 @@
  * Media Patent License 1.0 was not distributed with this source code in the
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
-#ifndef EbCdef_h
-#define EbCdef_h
+#ifndef cdef_h
+#define cdef_h
 
 #include <stdint.h>
 #include "definitions.h"
@@ -55,4 +55,4 @@ void svt_cdef_filter_fb(uint8_t* dst8, uint16_t* dst16, int32_t dstride, uint16_
 #ifdef __cplusplus
 }
 #endif
-#endif // EbCdef_h
+#endif // cdef_h

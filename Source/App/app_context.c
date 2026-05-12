@@ -31,7 +31,7 @@
 **************************************
 **************************************/
 
-static SvtErrorType allocate_frame_buffer(EbConfig* app_cfg, SvtIOFormat* input_ptr) {
+static SvtErrorType allocate_frame_buffer(Config* app_cfg, SvtIOFormat* input_ptr) {
     SvtAv2EncConfiguration* cfg                 = &app_cfg->config;
     const int32_t           ten_bit_packed_mode = cfg->encoder_bit_depth > 8;
 
@@ -79,7 +79,7 @@ static SvtErrorType allocate_frame_buffer(EbConfig* app_cfg, SvtIOFormat* input_
     return SVT_ErrorNone;
 }
 
-static SvtErrorType allocate_input_buffers(EbConfig* app_cfg) {
+static SvtErrorType allocate_input_buffers(Config* app_cfg) {
     app_cfg->input_buffer_pool = malloc(sizeof(SvtBufferHeaderType));
     if (app_cfg->input_buffer_pool == NULL) {
         return SVT_ErrorInsufficientResources;
@@ -111,7 +111,7 @@ static SvtErrorType allocate_input_buffers(EbConfig* app_cfg) {
     return SVT_ErrorNone;
 }
 
-static SvtErrorType allocate_output_recon_buffers(EbConfig* app_cfg) {
+static SvtErrorType allocate_output_recon_buffers(Config* app_cfg) {
     const uint8_t subsampling_x = app_cfg->config.encoder_color_format == SVT_YUV444 ? 0 : 1;
     const uint8_t subsampling_y = (app_cfg->config.encoder_color_format == SVT_YUV444 ||
                                    app_cfg->config.encoder_color_format == SVT_YUV422)
@@ -153,7 +153,7 @@ static SvtErrorType allocate_output_recon_buffers(EbConfig* app_cfg) {
     return SVT_ErrorNone;
 }
 
-static SvtErrorType preload_frames_info_ram(EbConfig* app_cfg) {
+static SvtErrorType preload_frames_info_ram(Config* app_cfg) {
     SvtErrorType  return_error        = SVT_ErrorNone;
     int32_t       input_padded_width  = app_cfg->input_padded_width;
     int32_t       input_padded_height = app_cfg->input_padded_height;
@@ -209,7 +209,7 @@ static int compare_seg_qp(const void* qp_first, const void* qp_second) {
     }
 }
 
-static SvtErrorType parse_rio_map_file(EbConfig* app_cfg) {
+static SvtErrorType parse_rio_map_file(Config* app_cfg) {
     const int32_t MAX_SEGMENTS = 8;
     FILE*         file         = app_cfg->roi_map_file;
     if (file == NULL) {
@@ -386,7 +386,7 @@ fail:
     return ret;
 }
 
-static void deallocate_buffers(EbConfig* app_cfg) {
+static void deallocate_buffers(Config* app_cfg) {
     // Deallocate input buffers
     if (app_cfg->input_buffer_pool) {
         if (app_cfg->buffered_input == -1 && !app_cfg->mmap.enable) {
@@ -423,7 +423,7 @@ static void deallocate_buffers(EbConfig* app_cfg) {
 /***********************************
  * Initialize Core & Component
  ***********************************/
-SvtErrorType init_encoder(EbConfig* app_cfg) {
+SvtErrorType init_encoder(Config* app_cfg) {
     // Initialize Port Activity Flags
     app_cfg->output_stream_port_active = APP_PortActive;
 
@@ -481,7 +481,7 @@ SvtErrorType init_encoder(EbConfig* app_cfg) {
 /***********************************
  * Deinit Components
  ***********************************/
-SvtErrorType de_init_encoder(EbConfig* app_cfg) {
+SvtErrorType de_init_encoder(Config* app_cfg) {
     SvtErrorType return_error = SVT_ErrorNone;
 
     deallocate_buffers(app_cfg);

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbComputeSAD_h
-#define EbComputeSAD_h
+#ifndef compute_sad_h
+#define compute_sad_h
 
 #include "definitions.h"
 #include "aom_dsp_rtcd.h"
@@ -30,4 +30,4 @@ uint32_t svt_aom_sad_16b_kernel_c(uint16_t* src, // input parameter, source samp
 #ifdef __cplusplus
 }
 #endif
-#endif // EbComputeSAD_h
+#endif // compute_sad_h

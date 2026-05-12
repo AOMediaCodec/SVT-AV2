@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEncSettings_h
-#define EbEncSettings_h
+#ifndef enc_settings_h
+#define enc_settings_h
 
 #include "svt_av2_enc.h"
 #include "svt_av2_debug_macros.h"
@@ -30,4 +30,4 @@ SvtErrorType svt_av2_verify_settings(struct SequenceControlSet* scs);
 
 SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr);
 
-#endif // EbEncSettings_h
+#endif // enc_settings_h

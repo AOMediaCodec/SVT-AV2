@@ -136,9 +136,9 @@ const InterpKernel svt_aom_av1_filteredinterp_filters875[(1 << RS_SUBPEL_BITS)] 
     {-1, 3, -8, 15, 112, 12, -7, 2},
 };
 
-void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, EbPictureBufferDesc* input_padded_pic,
-                                                EbPictureBufferDesc* quarter_picture_ptr,
-                                                EbPictureBufferDesc* sixteenth_picture_ptr);
+void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, PictureBufferDesc* input_padded_pic,
+                                                PictureBufferDesc* quarter_picture_ptr,
+                                                PictureBufferDesc* sixteenth_picture_ptr);
 
 void calculate_scaled_size_helper(uint16_t* dim, uint8_t denom);
 
@@ -429,15 +429,15 @@ SvtErrorType svt_av2_resize_plane_c(const uint8_t* const input, int height, int 
     assert(width2 > 0);
     assert(height2 > 0);
 
-    EB_MALLOC_ARRAY(intbuf, width2 * height);
-    EB_MALLOC_ARRAY(tmpbuf, AOMMAX(width, height));
-    EB_MALLOC_ARRAY(arrbuf, height);
-    EB_MALLOC_ARRAY(arrbuf2, height2);
+    SVT_MALLOC_ARRAY(intbuf, width2 * height);
+    SVT_MALLOC_ARRAY(tmpbuf, AOMMAX(width, height));
+    SVT_MALLOC_ARRAY(arrbuf, height);
+    SVT_MALLOC_ARRAY(arrbuf2, height2);
     if (intbuf == NULL || tmpbuf == NULL || arrbuf == NULL || arrbuf2 == NULL) {
-        EB_FREE_ARRAY(intbuf);
-        EB_FREE_ARRAY(tmpbuf);
-        EB_FREE_ARRAY(arrbuf);
-        EB_FREE_ARRAY(arrbuf2);
+        SVT_FREE_ARRAY(intbuf);
+        SVT_FREE_ARRAY(tmpbuf);
+        SVT_FREE_ARRAY(arrbuf);
+        SVT_FREE_ARRAY(arrbuf2);
         return SVT_ErrorInsufficientResources;
     }
     for (i = 0; i < height; ++i) {
@@ -453,10 +453,10 @@ SvtErrorType svt_av2_resize_plane_c(const uint8_t* const input, int height, int 
         fill_arr_to_col(output + i, out_stride, height2, arrbuf2);
     }
 
-    EB_FREE_ARRAY(intbuf);
-    EB_FREE_ARRAY(tmpbuf);
-    EB_FREE_ARRAY(arrbuf);
-    EB_FREE_ARRAY(arrbuf2);
+    SVT_FREE_ARRAY(intbuf);
+    SVT_FREE_ARRAY(tmpbuf);
+    SVT_FREE_ARRAY(arrbuf);
+    SVT_FREE_ARRAY(arrbuf2);
 
     return SVT_ErrorNone;
 }
@@ -472,7 +472,7 @@ SvtErrorType svt_av2_resize_plane_horizontal(const uint8_t* const input, int hei
     assert(height2 == height);
     UNUSED(height2);
 
-    EB_MALLOC_ARRAY(tmpbuf, AOMMAX(width, height));
+    SVT_MALLOC_ARRAY(tmpbuf, AOMMAX(width, height));
     if (tmpbuf == NULL) {
         return SVT_ErrorInsufficientResources;
     }
@@ -480,7 +480,7 @@ SvtErrorType svt_av2_resize_plane_horizontal(const uint8_t* const input, int hei
         resize_multistep(input + in_stride * i, width, output + out_stride * i, width2, tmpbuf);
     }
 
-    EB_FREE_ARRAY(tmpbuf);
+    SVT_FREE_ARRAY(tmpbuf);
 
     return SVT_ErrorNone;
 }
@@ -730,15 +730,15 @@ SvtErrorType svt_av2_highbd_resize_plane_c(const uint16_t* const input, int heig
     uint16_t* arrbuf;
     uint16_t* arrbuf2;
 
-    EB_MALLOC_ARRAY(intbuf, width2 * height);
-    EB_MALLOC_ARRAY(tmpbuf, AOMMAX(width, height));
-    EB_MALLOC_ARRAY(arrbuf, height);
-    EB_MALLOC_ARRAY(arrbuf2, height2);
+    SVT_MALLOC_ARRAY(intbuf, width2 * height);
+    SVT_MALLOC_ARRAY(tmpbuf, AOMMAX(width, height));
+    SVT_MALLOC_ARRAY(arrbuf, height);
+    SVT_MALLOC_ARRAY(arrbuf2, height2);
     if (intbuf == NULL || tmpbuf == NULL || arrbuf == NULL || arrbuf2 == NULL) {
-        EB_FREE_ARRAY(intbuf);
-        EB_FREE_ARRAY(tmpbuf);
-        EB_FREE_ARRAY(arrbuf);
-        EB_FREE_ARRAY(arrbuf2);
+        SVT_FREE_ARRAY(intbuf);
+        SVT_FREE_ARRAY(tmpbuf);
+        SVT_FREE_ARRAY(arrbuf);
+        SVT_FREE_ARRAY(arrbuf2);
         return SVT_ErrorInsufficientResources;
     }
     for (i = 0; i < height; ++i) {
@@ -750,10 +750,10 @@ SvtErrorType svt_av2_highbd_resize_plane_c(const uint16_t* const input, int heig
         highbd_fill_arr_to_col(output + i, out_stride, height2, arrbuf2);
     }
 
-    EB_FREE_ARRAY(intbuf);
-    EB_FREE_ARRAY(tmpbuf);
-    EB_FREE_ARRAY(arrbuf);
-    EB_FREE_ARRAY(arrbuf2);
+    SVT_FREE_ARRAY(intbuf);
+    SVT_FREE_ARRAY(tmpbuf);
+    SVT_FREE_ARRAY(arrbuf);
+    SVT_FREE_ARRAY(arrbuf2);
 
     return SVT_ErrorNone;
 }
@@ -766,7 +766,7 @@ SvtErrorType svt_av2_highbd_resize_plane_horizontal(const uint16_t* const input,
     UNUSED(height2);
     assert(height2 == height);
 
-    EB_MALLOC_ARRAY(tmpbuf, sizeof(uint16_t) * AOMMAX(width, height));
+    SVT_MALLOC_ARRAY(tmpbuf, sizeof(uint16_t) * AOMMAX(width, height));
     if (tmpbuf == NULL) {
         return SVT_ErrorInsufficientResources;
     }
@@ -774,21 +774,21 @@ SvtErrorType svt_av2_highbd_resize_plane_horizontal(const uint16_t* const input,
         highbd_resize_multistep(input + in_stride * i, width, output + out_stride * i, width2, tmpbuf, bd);
     }
 
-    EB_FREE_ARRAY(tmpbuf);
+    SVT_FREE_ARRAY(tmpbuf);
     return SVT_ErrorNone;
 }
 
 #if DEBUG_SCALING
-void save_YUV_to_file(char* filename, EbByte y_buffer, EbByte buffer_u, EbByte buffer_v, uint16_t width,
-                      uint16_t height, uint16_t y_stride, uint16_t stride_u, uint16_t stride_v, uint16_t org_y,
-                      uint16_t org_x, uint32_t ss_x, uint32_t ss_y);
+void save_YUV_to_file(char* filename, Byte y_buffer, Byte buffer_u, Byte buffer_v, uint16_t width, uint16_t height,
+                      uint16_t y_stride, uint16_t stride_u, uint16_t stride_v, uint16_t org_y, uint16_t org_x,
+                      uint32_t ss_x, uint32_t ss_y);
 
 void save_YUV_to_file_highbd(char* filename, uint16_t* y_buffer, uint16_t* buffer_u, uint16_t* buffer_v, uint16_t width,
                              uint16_t height, uint16_t y_stride, uint16_t stride_u, uint16_t stride_v, uint16_t org_y,
                              uint16_t org_x, uint32_t ss_x, uint32_t ss_y);
 #endif
 
-static void pack_highbd_pic_2d(const EbPictureBufferDesc* pic_ptr, uint16_t* buffer_16bit[3], uint32_t ss_x,
+static void pack_highbd_pic_2d(const PictureBufferDesc* pic_ptr, uint16_t* buffer_16bit[3], uint32_t ss_x,
                                uint32_t ss_y) {
     uint16_t width  = pic_ptr->y_stride;
     uint16_t height = (uint16_t)(pic_ptr->height + (2 * pic_ptr->border));
@@ -827,7 +827,7 @@ static void pack_highbd_pic_2d(const EbPictureBufferDesc* pic_ptr, uint16_t* buf
     }
 }
 
-static void svt_aom_unpack_highbd_pic_2d(uint16_t* buffer_highbd[3], EbPictureBufferDesc* pic_ptr, uint32_t ss_x,
+static void svt_aom_unpack_highbd_pic_2d(uint16_t* buffer_highbd[3], PictureBufferDesc* pic_ptr, uint32_t ss_x,
                                          uint32_t ss_y) {
     uint16_t width  = pic_ptr->y_stride;
     uint16_t height = (uint16_t)(pic_ptr->height + (2 * pic_ptr->border));
@@ -878,8 +878,8 @@ typedef SvtErrorType (*Av1ResizePlane)(const uint8_t* const input, int height, i
  * Resize frame according to dst resolution.
  * Supports 8-bit / 10-bit and either packed or unpacked buffers
  */
-SvtErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBufferDesc* dst, int bd,
-                                  const int num_planes, const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
+SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDesc* dst, int bd, const int num_planes,
+                                  const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
                                   uint32_t buffer_enable_mask, uint8_t is_2bcompress) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     uint16_t* src_buffer_highbd[MAX_PLANES];
@@ -887,12 +887,12 @@ SvtErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBuffe
     uint16_t* src_buffer_highbd_start[MAX_PLANES];
     uint16_t* dst_buffer_highbd_start[MAX_PLANES];
     if (bd > 8 && !is_packed) {
-        EB_MALLOC_ARRAY(src_buffer_highbd[0], src->luma_size);
-        EB_MALLOC_ARRAY(src_buffer_highbd[1], src->chroma_size);
-        EB_MALLOC_ARRAY(src_buffer_highbd[2], src->chroma_size);
-        EB_MALLOC_ARRAY(dst_buffer_highbd[0], dst->luma_size);
-        EB_MALLOC_ARRAY(dst_buffer_highbd[1], dst->chroma_size);
-        EB_MALLOC_ARRAY(dst_buffer_highbd[2], dst->chroma_size);
+        SVT_MALLOC_ARRAY(src_buffer_highbd[0], src->luma_size);
+        SVT_MALLOC_ARRAY(src_buffer_highbd[1], src->chroma_size);
+        SVT_MALLOC_ARRAY(src_buffer_highbd[2], src->chroma_size);
+        SVT_MALLOC_ARRAY(dst_buffer_highbd[0], dst->luma_size);
+        SVT_MALLOC_ARRAY(dst_buffer_highbd[1], dst->chroma_size);
+        SVT_MALLOC_ARRAY(dst_buffer_highbd[2], dst->chroma_size);
         if (is_2bcompress) {
             svt_aom_pack_highbd_pic(src, src_buffer_highbd, ss_x, ss_y);
         } else {
@@ -1138,12 +1138,12 @@ SvtErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBuffe
         } else {
             svt_aom_unpack_highbd_pic_2d(dst_buffer_highbd, dst, ss_x, ss_y);
         }
-        EB_FREE(src_buffer_highbd[0]);
-        EB_FREE(src_buffer_highbd[1]);
-        EB_FREE(src_buffer_highbd[2]);
-        EB_FREE(dst_buffer_highbd[0]);
-        EB_FREE(dst_buffer_highbd[1]);
-        EB_FREE(dst_buffer_highbd[2]);
+        SVT_FREE(src_buffer_highbd[0]);
+        SVT_FREE(src_buffer_highbd[1]);
+        SVT_FREE(src_buffer_highbd[2]);
+        SVT_FREE(dst_buffer_highbd[0]);
+        SVT_FREE(dst_buffer_highbd[1]);
+        SVT_FREE(dst_buffer_highbd[2]);
     }
 #endif
     return SVT_ErrorNone;
@@ -1155,7 +1155,7 @@ SvtErrorType svt_aom_resize_frame(const EbPictureBufferDesc* src, EbPictureBuffe
 static void analyze_hor_freq(PictureParentControlSet* pcs, double* energy) {
     uint64_t freq_energy[16] = {0};
 
-    EbPictureBufferDesc* input_pic = pcs->enhanced_pic;
+    PictureBufferDesc*   input_pic = pcs->enhanced_pic;
     uint8_t*             in        = input_pic->y_buffer;
     const int            width     = input_pic->width;
     const int            height    = input_pic->height;
@@ -1411,10 +1411,10 @@ static void calc_superres_params(superres_params_type* spr_params, SequenceContr
     }
 }
 
-SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** picture_ptr,
-                                                        EbPictureBufferDesc*  picture_ptr_for_reference,
-                                                        superres_params_type  spr_params) {
-    EbPictureBufferDescInitData initData;
+SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(PictureBufferDesc**  picture_ptr,
+                                                        PictureBufferDesc*   picture_ptr_for_reference,
+                                                        superres_params_type spr_params) {
+    PictureBufferDescInitData initData;
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     initData.max_width          = spr_params.encoding_width;
@@ -1427,7 +1427,7 @@ SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(EbPictureBufferDesc** pi
                 : false;
     initData.border             = picture_ptr_for_reference->border;
 
-    EB_NEW(*picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
+    SVT_NEW(*picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&initData);
 
     return SVT_ErrorNone;
 }
@@ -1515,10 +1515,10 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, sup
 /*
  * Memory allocation for donwscaled reconstructed reference pictures
  */
-static SvtErrorType allocate_downscaled_reference_pics(EbPictureBufferDesc**    downscaled_reference_picture_ptr,
-                                                       EbPictureBufferDesc*     picture_ptr_for_reference,
+static SvtErrorType allocate_downscaled_reference_pics(PictureBufferDesc**      downscaled_reference_picture_ptr,
+                                                       PictureBufferDesc*       picture_ptr_for_reference,
                                                        PictureParentControlSet* pcs) {
-    EbPictureBufferDescInitData ref_pic_buf_desc_init_data;
+    PictureBufferDescInitData ref_pic_buf_desc_init_data;
 
     // Initialize the various Picture types
     ref_pic_buf_desc_init_data.max_width          = pcs->frame_width; // aligned_width;
@@ -1538,11 +1538,11 @@ static SvtErrorType allocate_downscaled_reference_pics(EbPictureBufferDesc**    
         // Use 10bit here to use in MD
         ref_pic_buf_desc_init_data.split_mode = true;
         ref_pic_buf_desc_init_data.bit_depth  = SVT_TEN_BIT;
-        EB_NEW(*downscaled_reference_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&ref_pic_buf_desc_init_data);
+        SVT_NEW(*downscaled_reference_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&ref_pic_buf_desc_init_data);
     } else {
         // Hsan: set split_mode to 0 to as 8BIT input
         ref_pic_buf_desc_init_data.split_mode = false;
-        EB_NEW(*downscaled_reference_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&ref_pic_buf_desc_init_data);
+        SVT_NEW(*downscaled_reference_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&ref_pic_buf_desc_init_data);
     }
 
     return SVT_ErrorNone;
@@ -1551,12 +1551,12 @@ static SvtErrorType allocate_downscaled_reference_pics(EbPictureBufferDesc**    
 /*
  * Memory allocation for donwscaled source reference pictures
  */
-static SvtErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDesc** input_padded_pic,
-                                                              EbPictureBufferDesc** quarter_downsampled_picture_ptr,
-                                                              EbPictureBufferDesc** sixteenth_downsampled_picture_ptr,
-                                                              EbPictureBufferDesc*  picture_ptr_for_reference,
-                                                              superres_params_type  spr_params) {
-    EbPictureBufferDescInitData initData;
+static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc**  input_padded_pic,
+                                                              PictureBufferDesc**  quarter_downsampled_picture_ptr,
+                                                              PictureBufferDesc**  sixteenth_downsampled_picture_ptr,
+                                                              PictureBufferDesc*   picture_ptr_for_reference,
+                                                              superres_params_type spr_params) {
+    PictureBufferDescInitData initData;
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
     initData.max_width          = spr_params.encoding_width;
@@ -1567,7 +1567,7 @@ static SvtErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDes
     initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border;
 
-    EB_NEW(*input_padded_pic, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
+    SVT_NEW(*input_padded_pic, svt_picture_buffer_desc_ctor, (Ptr)&initData);
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
     initData.max_width          = spr_params.encoding_width >> 1;
@@ -1578,7 +1578,7 @@ static SvtErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDes
     initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border >> 1;
 
-    EB_NEW(*quarter_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
+    SVT_NEW(*quarter_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&initData);
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
     initData.max_width          = spr_params.encoding_width >> 2;
@@ -1589,7 +1589,7 @@ static SvtErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDes
     initData.is_16bit_pipeline  = (picture_ptr_for_reference->bit_depth > SVT_EIGHT_BIT) ? true : false;
     initData.border             = picture_ptr_for_reference->border >> 2;
 
-    EB_NEW(*sixteenth_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&initData);
+    SVT_NEW(*sixteenth_downsampled_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)&initData);
     return SVT_ErrorNone;
 }
 
@@ -1598,8 +1598,8 @@ static SvtErrorType allocate_downscaled_source_reference_pics(EbPictureBufferDes
  * and its decimated/filtered versions to match with the input picture resolution
  * This is used in the open-loop stage.
  */
-void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* pcs, EbPictureBufferDesc* input_pic) {
-    EbPaReferenceObject* ref_object;
+void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureBufferDesc* input_pic) {
+    PaReferenceObject* ref_object;
 
     uint8_t        sr_denom_idx     = svt_aom_get_denom_idx(pcs->superres_denom);
     uint8_t        resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
@@ -1610,11 +1610,11 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
         const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? pcs->ref_list0_count
                                                                             : pcs->ref_list1_count;
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            ref_object = (EbPaReferenceObject*)pcs->ref_pa_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
+            ref_object = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
 
             uint64_t ref_picture_number = pcs->ref_pic_poc_array[list_index][ref_pic_index];
 
-            EbPictureBufferDesc* ref_pic_ptr = ref_object->input_padded_pic;
+            PictureBufferDesc* ref_pic_ptr = ref_object->input_padded_pic;
 
             // if the size of the reference pic is different than the size of the input pic, then scale references
             if (ref_pic_ptr->width != input_pic->width) {
@@ -1643,7 +1643,7 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
                 }
 
                 if (do_resize) {
-                    EbPictureBufferDesc* down_ref_pic_ptr =
+                    PictureBufferDesc* down_ref_pic_ptr =
                         ref_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
 
                     // downsample input padded picture buffer
@@ -1683,8 +1683,8 @@ static void scale_input_references(PictureParentControlSet* pcs, superres_params
     uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
 
     // reference structures (padded pictures + downsampled versions)
-    EbPaReferenceObject* src_object     = (EbPaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
-    EbPictureBufferDesc* padded_pic_ptr = src_object->input_padded_pic;
+    PaReferenceObject*   src_object     = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
+    PictureBufferDesc*   padded_pic_ptr = src_object->input_padded_pic;
     bool                 do_resize      = false;
 
     svt_block_on_mutex(src_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
@@ -1706,11 +1706,11 @@ static void scale_input_references(PictureParentControlSet* pcs, superres_params
 
     if (do_resize) {
         padded_pic_ptr = src_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
-        EbPictureBufferDesc* input_pic = pcs->enhanced_pic;
+        PictureBufferDesc* input_pic = pcs->enhanced_pic;
 
-        EbByte padded_pic_org = padded_pic_ptr->y_buffer - padded_pic_ptr->border -
+        Byte padded_pic_org = padded_pic_ptr->y_buffer - padded_pic_ptr->border -
             padded_pic_ptr->border * padded_pic_ptr->y_stride;
-        EbByte input_pic_org = input_pic->y_buffer - input_pic->border - input_pic->border * input_pic->y_stride;
+        Byte input_pic_org = input_pic->y_buffer - input_pic->border - input_pic->border * input_pic->y_stride;
         for (uint32_t row = 0; row < (uint32_t)(input_pic->height + 2 * input_pic->border); row++) {
             svt_memcpy(padded_pic_org + row * padded_pic_ptr->y_stride,
                        input_pic_org + row * input_pic->y_stride,
@@ -1734,8 +1734,8 @@ static void scale_input_references(PictureParentControlSet* pcs, superres_params
  * Allocate memory and perform scaling of the reconstructed reference pictures
  * to match with the input picture resolution
  */
-void svt_aom_scale_rec_references(PictureControlSet* pcs, EbPictureBufferDesc* input_pic) {
-    EbReferenceObject* ref_object;
+void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* input_pic) {
+    ReferenceObject* ref_object;
 
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
@@ -1749,11 +1749,11 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, EbPictureBufferDesc* i
         const uint8_t num_of_ref_pic_to_search = (list_index == REF_LIST_0) ? ppcs->ref_list0_count
                                                                             : ppcs->ref_list1_count;
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            ref_object = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
+            ref_object = (ReferenceObject*)pcs->ref_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
 
             uint64_t ref_picture_number = ppcs->ref_pic_poc_array[list_index][ref_pic_index];
 
-            EbPictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(
+            PictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(
                 pcs, svt_get_ref_frame_type(list_index, ref_pic_index));
             // if the size of the reference pic is different than the size of the input pic, then scale references
             if (ref_pic_ptr->width != input_pic->width) {
@@ -1761,14 +1761,14 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, EbPictureBufferDesc* i
 
                 svt_block_on_mutex(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
 
-                EbPictureBufferDesc* down_ref_pic8bit =
+                PictureBufferDesc* down_ref_pic8bit =
                     ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx];
 
-                EbPictureBufferDesc* down_ref_pic_ptr = down_ref_pic8bit;
+                PictureBufferDesc* down_ref_pic_ptr = down_ref_pic8bit;
 
                 if (down_ref_pic_ptr != NULL) {
                     if (ref_pic_ptr->bit_depth != down_ref_pic_ptr->bit_depth) {
-                        EB_DELETE(ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx]);
+                        SVT_DELETE(ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx]);
                         down_ref_pic8bit = NULL;
                         down_ref_pic_ptr = NULL;
                     }
@@ -1813,8 +1813,8 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, EbPictureBufferDesc* i
  * Check if width of input and reference <reconstructed> pictures match.
  * if not, return pointers to downscaled reference picture of the correct resolution
  */
-void svt_aom_use_scaled_rec_refs_if_needed(PictureControlSet* pcs, EbPictureBufferDesc* input_pic,
-                                           EbReferenceObject* ref_obj, EbPictureBufferDesc** ref_pic, uint8_t hbd_md) {
+void svt_aom_use_scaled_rec_refs_if_needed(PictureControlSet* pcs, PictureBufferDesc* input_pic,
+                                           ReferenceObject* ref_obj, PictureBufferDesc** ref_pic, uint8_t hbd_md) {
     if ((*ref_pic)->width != input_pic->width) {
         uint8_t sr_denom_idx     = svt_aom_get_denom_idx(pcs->ppcs->superres_denom);
         uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->ppcs->resize_denom);
@@ -1832,10 +1832,10 @@ void svt_aom_use_scaled_rec_refs_if_needed(PictureControlSet* pcs, EbPictureBuff
  * if not, return pointers to downscaled reference picture of the correct resolution.
  * These are used in the open-loop stage.
  */
-void svt_aom_use_scaled_source_refs_if_needed(PictureParentControlSet* pcs, EbPictureBufferDesc* input_pic,
-                                              EbPaReferenceObject* ref_obj, EbPictureBufferDesc** ref_pic_ptr,
-                                              EbPictureBufferDesc** quarter_ref_pic_ptr,
-                                              EbPictureBufferDesc** sixteenth_ref_pic_ptr) {
+void svt_aom_use_scaled_source_refs_if_needed(PictureParentControlSet* pcs, PictureBufferDesc* input_pic,
+                                              PaReferenceObject* ref_obj, PictureBufferDesc** ref_pic_ptr,
+                                              PictureBufferDesc** quarter_ref_pic_ptr,
+                                              PictureBufferDesc** sixteenth_ref_pic_ptr) {
     if ((*ref_pic_ptr)->width != input_pic->width) {
         uint8_t sr_denom_idx     = svt_aom_get_denom_idx(pcs->superres_denom);
         uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
@@ -1850,7 +1850,7 @@ void svt_aom_use_scaled_source_refs_if_needed(PictureParentControlSet* pcs, EbPi
 }
 
 void svt_aom_reset_resized_picture(SequenceControlSet* scs, PictureParentControlSet* pcs,
-                                   EbPictureBufferDesc* input_pic) {
+                                   PictureBufferDesc* input_pic) {
     superres_params_type spr_params = {input_pic->width, // encoding_width
                                        input_pic->height, // encoding_height
                                        SCALE_NUMERATOR};
@@ -1864,7 +1864,7 @@ void svt_aom_reset_resized_picture(SequenceControlSet* scs, PictureParentControl
     scale_pcs_params(scs, pcs, spr_params, input_pic->width, input_pic->height);
     // delete picture buffer allocated by super-res tool
     // TODO: reuse the buffer if current picture's denominator is the same as previous one's.
-    EB_DELETE(pcs->enhanced_downscaled_pic);
+    SVT_DELETE(pcs->enhanced_downscaled_pic);
 }
 
 static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const PictureParentControlSet* pcs) {
@@ -1989,7 +1989,7 @@ static int validate_size_scales(RESIZE_MODE resize_mode, SUPERRES_MODE superres_
  * adjust resolution related parameters
  */
 void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs) {
-    EbPictureBufferDesc* input_pic = pcs->enhanced_unscaled_pic;
+    PictureBufferDesc* input_pic = pcs->enhanced_unscaled_pic;
 
     superres_params_type spr_params = {input_pic->width, // encoding_width
                                        input_pic->height, // encoding_height
@@ -2057,7 +2057,7 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
 
     // delete picture buffer allocated by superres tool
     // TODO: reuse the buffer if current picture's denom is the same as previous one's.
-    EB_DELETE(pcs->enhanced_downscaled_pic);
+    SVT_DELETE(pcs->enhanced_downscaled_pic);
 
     if (spr_params.encoding_width != input_pic->width || spr_params.encoding_height != input_pic->height) {
         do_resize = true;

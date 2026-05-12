@@ -376,7 +376,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
         const uint8_t      list_idx = get_list_idx(primary_ref_frame + 1);
         const uint8_t      ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
-        EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+        ReferenceObject*   ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
         memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
     } else {
         pcs->ppcs->av2_cm->fc                             = &pcs->md_frame_context;
@@ -426,21 +426,21 @@ void mdc_init_qp_update(PictureControlSet* pcs) {
  * Compute Tc, and Beta offsets for a given picture
  ******************************************************/
 
-static void mode_decision_configuration_context_dctor(EbPtr p) {
-    EbThreadContext*                  thread_ctx = (EbThreadContext*)p;
+static void mode_decision_configuration_context_dctor(Ptr p) {
+    ThreadContext*                    thread_ctx = (ThreadContext*)p;
     ModeDecisionConfigurationContext* obj        = (ModeDecisionConfigurationContext*)thread_ctx->priv;
 
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /******************************************************
  * Mode Decision Configuration Context Constructor
  ******************************************************/
-SvtErrorType svt_aom_mode_decision_configuration_context_ctor(EbThreadContext*   thread_ctx,
-                                                              const EbEncHandle* enc_handle_ptr, int input_index,
+SvtErrorType svt_aom_mode_decision_configuration_context_ctor(ThreadContext*   thread_ctx,
+                                                              const EncHandle* enc_handle_ptr, int input_index,
                                                               int output_index) {
     ModeDecisionConfigurationContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = mode_decision_configuration_context_dctor;
 
@@ -508,7 +508,7 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
     uint8_t list_idx0, ref_idx_l0;
     list_idx0                          = get_list_idx(start_frame);
     ref_idx_l0                         = get_ref_frame_idx(start_frame);
-    EbReferenceObject* start_frame_buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+    ReferenceObject* start_frame_buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
     if (start_frame_buf == NULL) {
         return 0;
     }
@@ -589,7 +589,7 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
     uint8_t list_idx0, ref_idx_l0;
     list_idx0                          = get_list_idx(start_frame);
     ref_idx_l0                         = get_ref_frame_idx(start_frame);
-    EbReferenceObject* start_frame_buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+    ReferenceObject* start_frame_buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
 
     if (start_frame_buf == NULL) {
         return 0;
@@ -671,7 +671,7 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     int         size         = ((cm->mi_rows + MAX_MIB_SIZE) >> 1) * (cm->mi_stride >> 1);
 
     const int                cur_order_hint = pcs->ppcs->cur_order_hint;
-    const EbReferenceObject* ref_buf[INTER_REFS_PER_FRAME];
+    const ReferenceObject*   ref_buf[INTER_REFS_PER_FRAME];
     int                      ref_order_hint[INTER_REFS_PER_FRAME];
 #if CONFIG_TMVP_IMPROVEMENT
     int has_bwd_ref = 0;
@@ -683,7 +683,7 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         uint8_t   list_idx0, ref_idx_l0;
         list_idx0              = get_list_idx(ref_frame);
         ref_idx_l0             = get_ref_frame_idx(ref_frame);
-        EbReferenceObject* buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+        ReferenceObject* buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
 
         if (buf != NULL) {
             order_hint = buf->order_hint;
@@ -802,7 +802,7 @@ static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
         uint8_t list_idx0, ref_idx_l0;
         list_idx0              = get_list_idx(ref_frame);
         ref_idx_l0             = get_ref_frame_idx(ref_frame);
-        EbReferenceObject* buf = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+        ReferenceObject* buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
 
         if (buf != NULL) {
             order_hint = buf->order_hint;
@@ -829,7 +829,7 @@ static void generate_ibc_data(PictureControlSet* pcs) {
     int       j;
 
     for (j = 0; j < 2; j++) {
-        EB_MALLOC_ARRAY_NO_CHECK(block_hash_values[j], pic_width * pic_height);
+        SVT_MALLOC_ARRAY_NO_CHECK(block_hash_values[j], pic_width * pic_height);
     }
     svt_aom_rtime_alloc_svt_av2_hash_table_create(&pcs->hash_table);
     Yv12BufferConfig cpi_source;
@@ -853,7 +853,7 @@ static void generate_ibc_data(PictureControlSet* pcs) {
         }
     }
     for (j = 0; j < 2; j++) {
-        EB_FREE_ARRAY(block_hash_values[j]);
+        SVT_FREE_ARRAY(block_hash_values[j]);
     }
 }
 
@@ -890,9 +890,9 @@ static void derive_intra_coeff_level(PictureControlSet* pcs) {
 
 static void derive_inter_coeff_level(PictureControlSet* pcs) {
     // Derive the input nois level
-    EbPictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
+    PictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
 
-    EbByte y_buffer = input_pic->y_buffer;
+    Byte y_buffer = input_pic->y_buffer;
 
     int32_t noise_level_fp16 = svt_estimate_noise_fp16(y_buffer, // Y
                                                        input_pic->width,
@@ -948,7 +948,7 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             uint8_t highest_sg = 0;
             // Determine luma pred filter
             // Add filter from list0
-            EbReferenceObject* ref_obj_l0 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+            ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
             for (uint8_t fs = 0; fs < ref_obj_l0->ref_cdef_strengths_num; fs++) {
                 if (ref_obj_l0->ref_cdef_strengths[0][fs] < lowest_sg) {
                     lowest_sg = ref_obj_l0->ref_cdef_strengths[0][fs];
@@ -959,7 +959,7 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             }
             if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
                 // Add filter from list1
-                EbReferenceObject* ref_obj_l1 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
                 for (uint8_t fs = 0; fs < ref_obj_l1->ref_cdef_strengths_num; fs++) {
                     if (ref_obj_l1->ref_cdef_strengths[0][fs] < lowest_sg) {
                         lowest_sg = ref_obj_l1->ref_cdef_strengths[0][fs];
@@ -985,14 +985,14 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             cdef_ctrls->default_second_pass_fs_num = 0;
 
             // Add filter from list0, if not the same as the default
-            EbReferenceObject* ref_obj_l0 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+            ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
             if (ref_obj_l0->ref_cdef_strengths[0][0] != cdef_ctrls->default_first_pass_fs[0]) {
                 cdef_ctrls->default_first_pass_fs[1] = ref_obj_l0->ref_cdef_strengths[0][0];
                 (cdef_ctrls->first_pass_fs_num)++;
             }
 
             if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-                EbReferenceObject* ref_obj_l1 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
                 // Add filter from list1, if different from default filter and list0 filter
                 if (ref_obj_l1->ref_cdef_strengths[0][0] != cdef_ctrls->default_first_pass_fs[0] &&
                     ref_obj_l1->ref_cdef_strengths[0][0] !=
@@ -1070,7 +1070,7 @@ static bool me_based_cdef_skip(PictureControlSet* pcs) {
             if (rf[1] == SV1_NONE_FRAME) {
                 uint8_t            list_idx = get_list_idx(rf[0]);
                 uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                 if (ref_obj->cdef_dist_dev >= 0 && ref_obj->tmp_layer_idx <= pcs->temporal_layer_index) {
                     prev_cdef_dist += ref_obj->cdef_dist_dev;
@@ -1095,8 +1095,8 @@ static bool me_based_cdef_skip(PictureControlSet* pcs) {
  * Prepare Input Picture 16b
  *  Convert the 8-bit input picture to 16-bit format
  ******************************************************/
-static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet* pcs,
-                                     EbPictureBufferDesc* input_pic_8bit, EbPictureBufferDesc* input_pic_16bit) {
+static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet* pcs, PictureBufferDesc* input_pic_8bit,
+                                     PictureBufferDesc* input_pic_16bit) {
     (void)scs;
     (void)pcs;
 
@@ -1161,17 +1161,17 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
  ********************************************************************************/
 void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
     // Context & SCS & PCS
-    EbThreadContext*                  thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*                    thread_ctx  = (ThreadContext*)input_ptr;
     ModeDecisionConfigurationContext* context_ptr = (ModeDecisionConfigurationContext*)thread_ctx->priv;
     // Input
-    EbObjectWrapper* rc_results_wrapper;
+    ObjectWrapper* rc_results_wrapper;
 
     // Output
-    EbObjectWrapper* enc_dec_tasks_wrapper;
+    ObjectWrapper* enc_dec_tasks_wrapper;
 
     for (;;) {
         // Get RateControl Results
-        EB_GET_FULL_OBJECT(context_ptr->rate_control_input_fifo_ptr, &rc_results_wrapper);
+        SVT_GET_FULL_OBJECT(context_ptr->rate_control_input_fifo_ptr, &rc_results_wrapper);
 
         RateControlResults* rc_results = (RateControlResults*)rc_results_wrapper->object_ptr;
         PictureControlSet*  pcs        = (PictureControlSet*)rc_results->pcs_wrapper->object_ptr;
@@ -1214,7 +1214,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper != NULL) {
                 // update mi_rows and mi_cols for the reference pic wrapper (used in mfmv for other
                 // pictures)
-                EbReferenceObject* ref_object = pcs->ppcs->ref_pic_wrapper->object_ptr;
+                ReferenceObject* ref_object   = pcs->ppcs->ref_pic_wrapper->object_ptr;
                 ref_object->mi_rows           = pcs->ppcs->aligned_height >> MI_SIZE_LOG2;
                 ref_object->mi_cols           = pcs->ppcs->aligned_width >> MI_SIZE_LOG2;
             }

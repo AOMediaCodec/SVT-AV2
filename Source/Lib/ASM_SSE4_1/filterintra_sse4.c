@@ -14,7 +14,7 @@
 #include "synonyms.h"
 #include "common_utils.h"
 
-extern const int8_t eb_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8];
+extern const int8_t svt_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8];
 #define FILTER_INTRA_SCALE_BITS 4
 
 static INLINE __m128i xx_load_128(const void* a) {
@@ -40,10 +40,10 @@ void svt_av2_filter_intra_predictor_sse4_1(uint8_t* dst, ptrdiff_t stride, TxSiz
     }
     svt_memcpy_intrin_sse(buffer[0], &above[-1], (bw + 1) * sizeof(uint8_t));
 
-    const __m128i f1f0                    = xx_load_128(eb_av1_filter_intra_taps[mode][0]);
-    const __m128i f3f2                    = xx_load_128(eb_av1_filter_intra_taps[mode][2]);
-    const __m128i f5f4                    = xx_load_128(eb_av1_filter_intra_taps[mode][4]);
-    const __m128i f7f6                    = xx_load_128(eb_av1_filter_intra_taps[mode][6]);
+    const __m128i f1f0                    = xx_load_128(svt_av1_filter_intra_taps[mode][0]);
+    const __m128i f3f2                    = xx_load_128(svt_av1_filter_intra_taps[mode][2]);
+    const __m128i f5f4                    = xx_load_128(svt_av1_filter_intra_taps[mode][4]);
+    const __m128i f7f6                    = xx_load_128(svt_av1_filter_intra_taps[mode][6]);
     const __m128i filter_intra_scale_bits = _mm_set1_epi16(1 << (15 - FILTER_INTRA_SCALE_BITS));
 
     for (r = 1; r < bh + 1; r += 2) {

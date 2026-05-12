@@ -18,11 +18,11 @@
 #include "common_dsp_rtcd.h"
 #define UNUSED(x) (void)(x)
 
-static void neighbor_array_unit_dctor32(EbPtr p) {
+static void neighbor_array_unit_dctor32(Ptr p) {
     NeighborArrayUnit32* obj = (NeighborArrayUnit32*)p;
-    EB_FREE(obj->left_array);
-    EB_FREE(obj->top_array);
-    EB_FREE(obj->top_left_array);
+    SVT_FREE(obj->left_array);
+    SVT_FREE(obj->top_array);
+    SVT_FREE(obj->top_left_array);
 }
 
 /*************************************************
@@ -50,24 +50,24 @@ SvtErrorType svt_aom_neighbor_array_unit_ctor32(NeighborArrayUnit32* na_unit_ptr
                                                             : 0);
 
     if (na_unit_ptr->left_array_size) {
-        EB_MALLOC(na_unit_ptr->left_array, na_unit_ptr->unit_size * na_unit_ptr->left_array_size);
+        SVT_MALLOC(na_unit_ptr->left_array, na_unit_ptr->unit_size * na_unit_ptr->left_array_size);
     }
 
     if (na_unit_ptr->top_array_size) {
-        EB_MALLOC(na_unit_ptr->top_array, na_unit_ptr->unit_size * na_unit_ptr->top_array_size);
+        SVT_MALLOC(na_unit_ptr->top_array, na_unit_ptr->unit_size * na_unit_ptr->top_array_size);
     }
 
     if (na_unit_ptr->top_left_array_size) {
-        EB_MALLOC(na_unit_ptr->top_left_array, na_unit_ptr->unit_size * na_unit_ptr->top_left_array_size);
+        SVT_MALLOC(na_unit_ptr->top_left_array, na_unit_ptr->unit_size * na_unit_ptr->top_left_array_size);
     }
     return SVT_ErrorNone;
 }
 
-static void neighbor_array_unit_dctor(EbPtr p) {
+static void neighbor_array_unit_dctor(Ptr p) {
     NeighborArrayUnit* obj = (NeighborArrayUnit*)p;
-    EB_FREE(obj->left_array);
-    EB_FREE(obj->top_array);
-    EB_FREE(obj->top_left_array);
+    SVT_FREE(obj->left_array);
+    SVT_FREE(obj->top_array);
+    SVT_FREE(obj->top_left_array);
 }
 
 SvtErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, uint32_t max_picture_width,
@@ -95,13 +95,13 @@ SvtErrorType svt_aom_neighbor_array_unit_ctor(NeighborArrayUnit* na_unit_ptr, ui
                                                       : 0);
 
     if (na_unit_ptr->left_array_size) {
-        EB_MALLOC(na_unit_ptr->left_array, na_unit_ptr->unit_size * na_unit_ptr->left_array_size);
+        SVT_MALLOC(na_unit_ptr->left_array, na_unit_ptr->unit_size * na_unit_ptr->left_array_size);
     }
     if (na_unit_ptr->top_array_size) {
-        EB_MALLOC(na_unit_ptr->top_array, na_unit_ptr->unit_size * na_unit_ptr->top_array_size);
+        SVT_MALLOC(na_unit_ptr->top_array, na_unit_ptr->unit_size * na_unit_ptr->top_array_size);
     }
     if (na_unit_ptr->top_left_array_size) {
-        EB_MALLOC(na_unit_ptr->top_left_array, na_unit_ptr->unit_size * na_unit_ptr->top_left_array_size);
+        SVT_MALLOC(na_unit_ptr->top_left_array, na_unit_ptr->unit_size * na_unit_ptr->top_left_array_size);
     }
     return SVT_ErrorNone;
 }

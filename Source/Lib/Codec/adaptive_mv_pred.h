@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbAdaptiveMotionVectorPrediction_h
-#define EbAdaptiveMotionVectorPrediction_h
+#ifndef adaptive_mv_pred_h
+#define adaptive_mv_pred_h
 
 #include "utility.h"
 #include "pcs.h"
@@ -65,4 +65,4 @@ Mv svt_aom_gm_get_motion_vector_enc(const WarpedMotionParams* gm, int32_t allow_
 #ifdef __cplusplus
 }
 #endif
-#endif // EbAdaptiveMotionVectorPrediction_h
+#endif // adaptive_mv_pred_h

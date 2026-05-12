@@ -30,7 +30,7 @@ uint32_t NOINLINE svt_nxm_sad_kernel_helper_c(const uint8_t* src, // input param
 
     for (y = 0; y < height; y++) {
         for (x = 0; x < width; x++) {
-            sad += EB_ABS_DIFF(src[x], ref[x]);
+            sad += SVT_ABS_DIFF(src[x], ref[x]);
         }
         src += src_stride;
         ref += ref_stride;
@@ -51,7 +51,7 @@ uint32_t svt_aom_sad_16b_kernel_c(uint16_t* src, // input parameter, source samp
 
     for (y = 0; y < height; y++) {
         for (x = 0; x < width; x++) {
-            sad += EB_ABS_DIFF(src[x], ref[x]);
+            sad += SVT_ABS_DIFF(src[x], ref[x]);
         }
         src += src_stride;
         ref += ref_stride;

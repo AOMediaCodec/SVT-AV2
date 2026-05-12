@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbResourceCoordination_h
-#define EbResourceCoordination_h
+#ifndef resource_coordination_process_h
+#define resource_coordination_process_h
 
 #include "definitions.h"
 #ifdef __cplusplus
@@ -19,11 +19,11 @@ extern "C" {
 /***************************************
  * Extern Function Declaration
  ***************************************/
-SvtErrorType svt_aom_resource_coordination_context_ctor(EbThreadContext* thread_ctx, EbEncHandle* enc_handle_ptr);
+SvtErrorType svt_aom_resource_coordination_context_ctor(ThreadContext* thread_ctx, EncHandle* enc_handle_ptr);
 bool         buffer_update_needed(SvtBufferHeaderType* input_buffer, struct SequenceControlSet* scs);
 
 void* svt_aom_resource_coordination_kernel(void* input_ptr);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbResourceCoordination_h
+#endif // resource_coordination_process_h

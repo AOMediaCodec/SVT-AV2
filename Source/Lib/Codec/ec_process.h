@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEntropyCodingProcess_h
-#define EbEntropyCodingProcess_h
+#ifndef ec_process_h
+#define ec_process_h
 
 #include "definitions.h"
 
@@ -25,9 +25,9 @@
  * Enc Dec Context
  **************************************/
 typedef struct EntropyCodingContext {
-    EbDctor dctor;
-    EbFifo* enc_dec_input_fifo_ptr;
-    EbFifo* entropy_coding_output_fifo_ptr; // to packetization
+    Dctor dctor;
+    Fifo* enc_dec_input_fifo_ptr;
+    Fifo* entropy_coding_output_fifo_ptr; // to packetization
 
     // MCP Context
     bool        is_16bit; //enable 10 bit encode in CL
@@ -64,9 +64,8 @@ typedef struct EntropyCodingContext {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_entropy_coding_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
-                                                 int index);
+SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index);
 
 void* svt_aom_entropy_coding_kernel(void* input_ptr);
 
-#endif // EbEntropyCodingProcess_h
+#endif // ec_process_h

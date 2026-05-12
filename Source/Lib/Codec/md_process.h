@@ -9,8 +9,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbModeDecisionProcess_h
-#define EbModeDecisionProcess_h
+#ifndef md_process_h
+#define md_process_h
 
 #include "definitions.h"
 #include "mode_decision.h"
@@ -889,10 +889,10 @@ typedef struct PC_TREE {
 } PC_TREE;
 
 typedef struct ModeDecisionContext {
-    EbDctor dctor;
+    Dctor dctor;
 
-    EbFifo*                       mode_decision_configuration_input_fifo_ptr;
-    EbFifo*                       mode_decision_output_fifo_ptr;
+    Fifo*                         mode_decision_configuration_input_fifo_ptr;
+    Fifo*                         mode_decision_output_fifo_ptr;
     ModeDecisionCandidate*        fast_cand_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
     ModeDecisionCandidateBuffer*  cand_bf_tx_depth_1;
@@ -999,7 +999,7 @@ typedef struct ModeDecisionContext {
     uint32_t          me_block_offset;
     uint32_t          me_cand_offset;
     // Pointer to a scratch buffer used by CFL & IFS
-    EbPictureBufferDesc* scratch_prediction_ptr;
+    PictureBufferDesc*   scratch_prediction_ptr;
     uint8_t              tx_depth;
     uint8_t              txb_itr;
     uint32_t             me_sb_addr;
@@ -1035,7 +1035,7 @@ typedef struct ModeDecisionContext {
     CandidateMv ref_mv_stack[SV1_MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
     // Store inter_mode_ctx for each reference during MD search - only ctx for winning ref frame is forwarded to encdec
     int16_t              inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
-    EbPictureBufferDesc* input_sample16bit_buffer;
+    PictureBufferDesc*   input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
     uint16_t tile_index;
@@ -1122,16 +1122,16 @@ typedef struct ModeDecisionContext {
     uint8_t              params_status; // specifies the status of MD parameters; 0: default, 1: modified
     NsqPsqTxsCtrls       nsq_psq_txs_ctrls;
     uint8_t              sb_size;
-    EbPictureBufferDesc* recon_coeff_ptr[TX_TYPES];
-    EbPictureBufferDesc* recon_ptr[TX_TYPES];
-    EbPictureBufferDesc* quant_coeff_ptr[TX_TYPES];
+    PictureBufferDesc*   recon_coeff_ptr[TX_TYPES];
+    PictureBufferDesc*   recon_ptr[TX_TYPES];
+    PictureBufferDesc*   quant_coeff_ptr[TX_TYPES];
     // buffer used to store transformed coeffs during TX/Q/IQ. TX'd coeffs are only needed
     // temporarily, so no need to save for each TX type.
-    EbPictureBufferDesc* tx_coeffs;
+    PictureBufferDesc* tx_coeffs;
 
     uint8_t              skip_intra;
-    EbPictureBufferDesc* temp_residual;
-    EbPictureBufferDesc* temp_recon_ptr;
+    PictureBufferDesc*   temp_residual;
+    PictureBufferDesc*   temp_recon_ptr;
     // Array for all nearest/near MVs for a block for single ref case
     Mv mvp_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH][MAX_MVP_CANIDATES];
     // Count of all nearest/near MVs for a block for single ref case
@@ -1268,8 +1268,8 @@ typedef struct ModeDecisionContext {
 extern SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
                                                        SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
                                                        uint16_t max_block_cnt, uint32_t encoder_bit_depth,
-                                                       EbFifo* mode_decision_configuration_input_fifo_ptr,
-                                                       EbFifo* mode_decision_output_fifo_ptr,
+                                                       Fifo*   mode_decision_configuration_input_fifo_ptr,
+                                                       Fifo*   mode_decision_output_fifo_ptr,
                                                        uint8_t enable_hbd_mode_decision, uint8_t seq_qp_mod);
 #if !CONFIG_EXTQUANT
 // Table that converts 0-63 Q-range values passed in outside to the Qindex
@@ -1297,4 +1297,4 @@ void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx,
 #ifdef __cplusplus
 }
 #endif
-#endif // EbModeDecisionProcess_h
+#endif // md_process_h

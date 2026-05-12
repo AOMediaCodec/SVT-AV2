@@ -26,7 +26,7 @@
 // Loads and stores to do away with the tedium of casting the address
 // to the right type.
 static INLINE __m256i yy_load_256(const void* const a) {
-#ifdef EB_TEST_SIMD_ALIGN
+#ifdef SVT_TEST_SIMD_ALIGN
     if ((intptr_t)a % 32) {
         SVT_LOG("\n yy_load_256() NOT 32-byte aligned!!!\n");
     }

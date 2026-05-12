@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbTime_h
-#define EbTime_h
+#ifndef svt_time_h
+#define svt_time_h
 
 #include <stdint.h>
 
@@ -26,5 +26,5 @@ void   svt_av2_get_time(uint64_t* const seconds, uint64_t* const useconds);
 }
 #endif
 
-#endif // EbTime_h
+#endif // svt_time_h
 /* File EOF */

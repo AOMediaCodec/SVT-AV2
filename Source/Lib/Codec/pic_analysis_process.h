@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureAnalysis_h
-#define EbPictureAnalysis_h
+#ifndef pic_analysis_process_h
+#define pic_analysis_process_h
 
 #include "definitions.h"
 
@@ -20,15 +20,15 @@
 /***************************************
  * Extern Function Declaration
  ***************************************/
-SvtErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_picture_analysis_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                    int index);
 
 void* svt_aom_picture_analysis_kernel(void* input_ptr);
 
-void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, EbPictureBufferDesc* input_padded_pic,
-                                                EbPictureBufferDesc* quarter_picture_ptr,
-                                                EbPictureBufferDesc* sixteenth_picture_ptr);
+void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, PictureBufferDesc* input_padded_pic,
+                                                PictureBufferDesc* quarter_picture_ptr,
+                                                PictureBufferDesc* sixteenth_picture_ptr);
 
-void svt_aom_pad_input_pictures(SequenceControlSet* scs, EbPictureBufferDesc* input_pic);
+void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* input_pic);
 
-#endif // EbPictureAnalysis_h
+#endif // pic_analysis_process_h

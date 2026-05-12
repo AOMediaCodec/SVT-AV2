@@ -66,13 +66,13 @@ static SvtErrorType realloc_stats_out(SequenceControlSet* scs, FirstPassStatsOut
                 stats_in_offset       = scs->twopass.stats_in - out->stat;
                 stats_in_end_offset   = scs->twopass.stats_buf_ctx->stats_in_end_write - out->stat;
             }
-            EB_REALLOC_ARRAY(out->stat, capability);
+            SVT_REALLOC_ARRAY(out->stat, capability);
             // restore the pointers after re-allocation is done
             scs->twopass.stats_buf_ctx->stats_in_start     = out->stat + stats_in_start_offset;
             scs->twopass.stats_in                          = out->stat + stats_in_offset;
             scs->twopass.stats_buf_ctx->stats_in_end_write = out->stat + stats_in_end_offset;
         } else {
-            EB_REALLOC_ARRAY(out->stat, capability);
+            SVT_REALLOC_ARRAY(out->stat, capability);
         }
         out->capability = capability;
     }

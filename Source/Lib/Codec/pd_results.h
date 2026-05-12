@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureDecisionResults_h
-#define EbPictureDecisionResults_h
+#ifndef pd_results_h
+#define pd_results_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -21,8 +21,8 @@
  * Process Results
  **************************************/
 typedef struct PictureDecisionResults {
-    EbDctor                     dctor;
-    EbObjectWrapper*            pcs_wrapper;
+    Dctor                       dctor;
+    ObjectWrapper*              pcs_wrapper;
     uint32_t                    segment_index;
     uint8_t                     task_type; // 0:ME   1:Temporal Filtering
     uint8_t                     lst0_cnt;
@@ -32,7 +32,7 @@ typedef struct PictureDecisionResults {
     uint8_t                     sc_class0;
     uint8_t                     sc_class1;
     uint8_t                     sc_class2;
-    EbDownScaledBufDescPtrArray ref_ds[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    DownScaledBufDescPtrArray   ref_ds[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 } PictureDecisionResults;
 
 typedef struct PictureDecisionResultInitData {
@@ -42,6 +42,6 @@ typedef struct PictureDecisionResultInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_picture_decision_result_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_picture_decision_result_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
-#endif //EbPictureDecisionResults_h
+#endif //pd_results_h

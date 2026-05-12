@@ -85,7 +85,7 @@ static void od_ec_enc_normalize(od_ec_enc* enc, od_ec_window low, unsigned rng, 
         offs    = enc->offs;
         if (offs + 2 > storage) {
             storage = 2 * storage + 2;
-            EB_REALLOC_ARRAY_NO_CHECK(buf, storage);
+            SVT_REALLOC_ARRAY_NO_CHECK(buf, storage);
             //buf     = (uint16_t*)realloc(buf, sizeof(*buf) * storage);
             if (buf == NULL) {
                 enc->error = -1;
@@ -119,14 +119,14 @@ static void od_ec_enc_normalize(od_ec_enc* enc, od_ec_window low, unsigned rng, 
   size: The initial size of the buffer, in bytes.*/
 void avm_od_ec_enc_init(od_ec_enc* enc, uint32_t size) {
     avm_od_ec_enc_reset(enc);
-    EB_MALLOC_ARRAY_NO_CHECK(enc->buf, size);
+    SVT_MALLOC_ARRAY_NO_CHECK(enc->buf, size);
     //enc->buf     = (unsigned char*)malloc(sizeof(*enc->buf) * size);
     enc->storage = size;
     if (size > 0 && enc->buf == NULL) {
         enc->storage = 0;
         enc->error   = -1;
     }
-    EB_MALLOC_ARRAY_NO_CHECK(enc->precarry_buf, size);
+    SVT_MALLOC_ARRAY_NO_CHECK(enc->precarry_buf, size);
     //enc->precarry_buf     = (uint16_t*)malloc(sizeof(*enc->precarry_buf) * size);
     enc->precarry_storage = size;
     if (size > 0 && enc->precarry_buf == NULL) {
@@ -152,8 +152,8 @@ void avm_od_ec_enc_reset(od_ec_enc* enc) {
 
 /*Frees the buffers used by the encoder.*/
 void avm_od_ec_enc_clear(od_ec_enc* enc) {
-    EB_FREE_ARRAY(enc->buf);
-    EB_FREE_ARRAY(enc->precarry_buf);
+    SVT_FREE_ARRAY(enc->buf);
+    SVT_FREE_ARRAY(enc->precarry_buf);
     //free(enc->precarry_buf);
     //free(enc->buf);
 }
@@ -337,7 +337,7 @@ unsigned char* avm_od_ec_enc_done(od_ec_enc* enc, uint32_t* nbytes) {
         storage = enc->precarry_storage;
         if (offs + ((s + 7) >> 3) > storage) {
             storage = storage * 2 + ((s + 7) >> 3);
-            EB_REALLOC_ARRAY_NO_CHECK(buf, storage);
+            SVT_REALLOC_ARRAY_NO_CHECK(buf, storage);
             //buf     = (uint16_t*)realloc(buf, sizeof(*buf) * storage);
             if (buf == NULL) {
                 enc->error = -1;
@@ -362,7 +362,7 @@ unsigned char* avm_od_ec_enc_done(od_ec_enc* enc, uint32_t* nbytes) {
     c       = OD_MAXI((s + 7) >> 3, 0);
     if (offs + c > storage) {
         storage = offs + c;
-        EB_REALLOC_ARRAY_NO_CHECK(out, storage);
+        SVT_REALLOC_ARRAY_NO_CHECK(out, storage);
         //out     = (unsigned char*)realloc(out, sizeof(*out) * storage);
         if (out == NULL) {
             enc->error = -1;

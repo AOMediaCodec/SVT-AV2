@@ -12,8 +12,8 @@
 #include "definitions.h"
 #include "restoration.h"
 
-#ifndef EbAv1Common_h
-#define EbAv1Common_h
+#ifndef av1_common_h
+#define av1_common_h
 
 #ifdef __cplusplus
 extern "C" {
@@ -91,4 +91,4 @@ typedef struct Av1Common {
 #ifdef __cplusplus
 }
 #endif
-#endif // EbAv1Common_h
+#endif // av1_common_h

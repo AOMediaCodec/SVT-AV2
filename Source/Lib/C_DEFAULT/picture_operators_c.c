@@ -27,7 +27,7 @@ void svt_memset_c(void* dst_ptr, int c, size_t size) {
     memset(dst_ptr, c, size);
 }
 
-void svt_aom_picture_copy_kernel(EbByte src, uint32_t src_stride, EbByte dst, uint32_t dst_stride, uint32_t area_width,
+void svt_aom_picture_copy_kernel(Byte src, uint32_t src_stride, Byte dst, uint32_t dst_stride, uint32_t area_width,
                                  uint32_t area_height,
                                  uint32_t bytes_per_sample) //=1 always)
 {

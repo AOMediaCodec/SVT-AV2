@@ -40,7 +40,7 @@
 //#if 0
 //  const int bw_unit = mi_size_wide[bsize];
 //  const int plane_bw_unit = AVMMAX(bw_unit >> ss_x, 1);
-//  const int top_right_count_unit = tx_size_wide_unit[txsz];
+//  const int top_right_count_unit = svt_tx_size_wide_unit[txsz];
 //  const int px_tr_common = AVMMIN(SV1_tx_size_wide[txsz], px_to_right_edge);
 //
 //  if (px_tr_common <= 0) return 0;
@@ -185,12 +185,12 @@
 //        // Since 64x64 TUs are decoded in 128x128 units, the bottom-left
 //        // reference samples of the top-left 64x64 transform block within a
 //        // 128x128 block, i.e., (col_off_64 == 0 && row_off_128 +
-//        // tx_size_high_unit[txsz] < plane_bh_unit_128), become available
+//        // svt_tx_size_high_unit[txsz] < plane_bh_unit_128), become available
 //        const int plane_bh_unit_128 = mi_size_high[BLOCK_128X128] >> ss_y;
 //        const int row_off_128 = row_off % plane_bh_unit_128;
-//        return row_off_128 + tx_size_high_unit[txsz] < plane_bh_unit_128;
+//        return row_off_128 + svt_tx_size_high_unit[txsz] < plane_bh_unit_128;
 //      } else
-//        return row_off_64 + tx_size_high_unit[txsz] < plane_bh_unit;
+//        return row_off_64 + svt_tx_size_high_unit[txsz] < plane_bh_unit;
 //    }
 //  }
 //
@@ -200,7 +200,7 @@
 //  } else {
 //    const int bh_unit = mi_size_high[bsize];
 //    const int plane_bh_unit = AVMMAX(bh_unit >> ss_y, 1);
-//    const int bottom_left_count_unit = tx_size_high_unit[txsz];
+//    const int bottom_left_count_unit = svt_tx_size_high_unit[txsz];
 //
 //    // All bottom-left pixels are in the left block, which is already available.
 //    if (row_off + bottom_left_count_unit < plane_bh_unit) return 1;
@@ -648,8 +648,8 @@ void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wp
     }
 
     const struct macroblockd_plane* const pd = &xd->plane[plane];
-    //const int txw = tx_size_wide_unit[tx_size];
-    //const int txh = tx_size_high_unit[tx_size];
+    //const int txw = svt_tx_size_wide_unit[tx_size];
+    //const int txh = svt_tx_size_high_unit[tx_size];
     const int ss_x     = pd->subsampling_x;
     const int ss_y     = pd->subsampling_y;
     int       have_top = 0, have_left = 0;

@@ -19,14 +19,14 @@
 // SV1_SMOOTH_PRED
 
 // bs = 4
-EB_ALIGN(16) static const uint16_t sm_weights_4[8] = {255, 1, 149, 107, 85, 171, 64, 192};
+SVT_ALIGN(16) static const uint16_t sm_weights_4[8] = {255, 1, 149, 107, 85, 171, 64, 192};
 
 // bs = 8
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_8[16] = {255, 1, 197, 59, 146, 110, 105, 151, 73, 183, 50, 206, 37, 219, 32, 224};
 
 // bs = 16
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_16[32] = {
     255, 1,   225, 31,  196, 60,  170, 86,  145, 111, 123, 133, 102, 154, 84, 172,
     68,  188, 54,  202, 43,  213, 33,  223, 26,  230, 20,  236, 17,  239, 16, 240,

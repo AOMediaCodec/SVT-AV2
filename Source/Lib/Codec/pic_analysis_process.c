@@ -37,23 +37,23 @@
  * Context
  **************************************/
 typedef struct PictureAnalysisContext {
-    EbFifo* resource_coordination_results_input_fifo_ptr;
-    EbFifo* picture_analysis_results_output_fifo_ptr;
+    Fifo* resource_coordination_results_input_fifo_ptr;
+    Fifo* picture_analysis_results_output_fifo_ptr;
 } PictureAnalysisContext;
 
-static void picture_analysis_context_dctor(EbPtr p) {
-    EbThreadContext*        thread_ctx = (EbThreadContext*)p;
+static void picture_analysis_context_dctor(Ptr p) {
+    ThreadContext*          thread_ctx = (ThreadContext*)p;
     PictureAnalysisContext* obj        = (PictureAnalysisContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /************************************************
  * Picture Analysis Context Constructor
  ************************************************/
-SvtErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_picture_analysis_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                    int index) {
     PictureAnalysisContext* pa_ctx;
-    EB_CALLOC_ARRAY(pa_ctx, 1);
+    SVT_CALLOC_ARRAY(pa_ctx, 1);
     thread_ctx->priv  = pa_ctx;
     thread_ctx->dctor = picture_analysis_context_dctor;
 
@@ -64,7 +64,7 @@ SvtErrorType svt_aom_picture_analysis_context_ctor(EbThreadContext* thread_ctx, 
     return SVT_ErrorNone;
 }
 
-void svt_aom_down_sample_chroma(EbPictureBufferDesc* input_pic, EbPictureBufferDesc* outputPicturePtr) {
+void svt_aom_down_sample_chroma(PictureBufferDesc* input_pic, PictureBufferDesc* outputPicturePtr) {
     uint32_t       input_color_format  = input_pic->color_format;
     const uint16_t input_subsampling_x = (input_color_format == SVT_YUV444 ? 0 : 1);
     const uint16_t input_subsampling_y = (input_color_format >= SVT_YUV422 ? 0 : 1);
@@ -306,7 +306,7 @@ void svt_compute_interm_var_four8x8_c(uint8_t* input_samples, uint16_t input_str
 * computes and stores the variance of the passed 64x64 block (and subblocks, if required)
 *******************************************/
 static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSet* pcs,
-                                 EbPictureBufferDesc* input_padded_pic, const uint32_t b64_idx,
+                                 PictureBufferDesc* input_padded_pic, const uint32_t b64_idx,
                                  const uint32_t input_luma_origin_index) {
     uint64_t mean_of8x8_blocks[64];
     uint64_t mean_of_8x8_squared_values_blocks[64];
@@ -320,7 +320,7 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
     uint64_t mean_of_64x64_blocks;
     uint64_t mean_of64x64_squared_values_blocks;
 
-    const EbByte   y_buffer = input_padded_pic->y_buffer;
+    const Byte     y_buffer = input_padded_pic->y_buffer;
     const uint16_t y_stride = input_padded_pic->y_stride;
     if (scs->block_mean_calc_prec == BLOCK_MEAN_PREC_FULL) {
         // Iterate over all 8x8 blocks and compute mean and mean squared
@@ -433,7 +433,7 @@ static void compute_b64_variance(SequenceControlSet* scs, PictureParentControlSe
 
 #if CONFIG_ENABLE_FILM_GRAIN
 static int32_t apply_denoise_2d(SequenceControlSet* scs, PictureParentControlSet* pcs,
-                                EbPictureBufferDesc* inputPicturePointer) {
+                                PictureBufferDesc* inputPicturePointer) {
     AomDenoiseAndModel*     denoise_and_model;
     DenoiseAndModelInitData fg_init_data;
     fg_init_data.encoder_bit_depth    = pcs->enhanced_pic->bit_depth;
@@ -446,14 +446,14 @@ static int32_t apply_denoise_2d(SequenceControlSet* scs, PictureParentControlSet
     fg_init_data.v_stride             = pcs->enhanced_pic->v_stride;
     fg_init_data.denoise_apply        = scs->static_config.film_grain_denoise_apply;
     fg_init_data.adaptive_film_grain  = scs->static_config.adaptive_film_grain;
-    EB_NEW(denoise_and_model, svt_aom_denoise_and_model_ctor, (EbPtr)&fg_init_data);
+    SVT_NEW(denoise_and_model, svt_aom_denoise_and_model_ctor, (Ptr)&fg_init_data);
 
     if (svt_aom_denoise_and_model_run(denoise_and_model,
                                       inputPicturePointer,
                                       &pcs->frm_hdr.film_grain_params,
                                       scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT)) {}
 
-    EB_DELETE(denoise_and_model);
+    SVT_DELETE(denoise_and_model);
 
     return 0;
 }
@@ -463,7 +463,7 @@ static SvtErrorType denoise_estimate_film_grain(SequenceControlSet* scs, Picture
 
     FrameHeader* frm_hdr = &pcs->frm_hdr;
 
-    EbPictureBufferDesc* input_pic         = pcs->enhanced_pic;
+    PictureBufferDesc* input_pic           = pcs->enhanced_pic;
     frm_hdr->film_grain_params.apply_grain = 0;
 
     if (scs->static_config.film_grain_denoise_strength) {
@@ -520,7 +520,7 @@ void svt_aom_picture_pre_processing_operations(PictureParentControlSet* pcs, Seq
 
 static void sub_sample_luma_generate_pixel_intensity_histogram_bins(SequenceControlSet*      scs,
                                                                     PictureParentControlSet* pcs,
-                                                                    EbPictureBufferDesc*     input_pic,
+                                                                    PictureBufferDesc*       input_pic,
                                                                     uint64_t* sum_avg_intensity_ttl_regions_luma) {
     *sum_avg_intensity_ttl_regions_luma = 0;
     uint32_t region_width               = input_pic->width / scs->picture_analysis_number_of_regions_per_width;
@@ -589,7 +589,7 @@ static void sub_sample_luma_generate_pixel_intensity_histogram_bins(SequenceCont
  ** Compute Block Mean for all blocks in the picture
  ************************************************/
 static void compute_picture_spatial_statistics(SequenceControlSet* scs, PictureParentControlSet* pcs,
-                                               EbPictureBufferDesc* input_padded_pic) {
+                                               PictureBufferDesc* input_padded_pic) {
     // Variance
     uint64_t pic_tot_variance = 0;
     uint16_t b64_total_count  = pcs->b64_total_count;
@@ -616,8 +616,8 @@ static void compute_picture_spatial_statistics(SequenceControlSet* scs, PictureP
  ** Computing Picture Variance
  ************************************************/
 void svt_aom_gathering_picture_statistics(SequenceControlSet* scs, PictureParentControlSet* pcs,
-                                          EbPictureBufferDesc* input_padded_pic,
-                                          EbPictureBufferDesc* sixteenth_decimated_picture_ptr) {
+                                          PictureBufferDesc* input_padded_pic,
+                                          PictureBufferDesc* sixteenth_decimated_picture_ptr) {
     pcs->avg_luma = INVALID_LUMA;
     // Histogram bins
     if (scs->calc_hist) {
@@ -736,8 +736,7 @@ static void pad_2b_compressed_input_picture(uint8_t* src_pic, uint32_t src_strid
  * Pad Picture at the right and bottom sides
  ** To match a multiple of min CU size in width and height
  ************************************************/
-void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet*  scs,
-                                                                EbPictureBufferDesc* input_pic) {
+void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet* scs, PictureBufferDesc* input_pic) {
     bool is16_bit_input = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
 
     uint32_t       color_format  = input_pic->color_format;
@@ -811,8 +810,8 @@ void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlS
  ** To match a multiple of min CU size in width and height
  ** In the function, pixels are stored in short_ptr
  ************************************************/
-void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(SequenceControlSet*  scs,
-                                                                      EbPictureBufferDesc* input_pic) {
+void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(SequenceControlSet* scs,
+                                                                      PictureBufferDesc*  input_pic) {
     assert(scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
 
     uint32_t      color_format  = input_pic->color_format;
@@ -849,7 +848,7 @@ void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(SequenceCo
  * Pad Picture at the right and bottom sides
  ** To complete border SB smaller than SB size
  ************************************************/
-void svt_aom_pad_picture_to_multiple_of_sb_dimensions(EbPictureBufferDesc* input_padded_pic) {
+void svt_aom_pad_picture_to_multiple_of_sb_dimensions(PictureBufferDesc* input_padded_pic) {
     // Generate Padding
     svt_aom_generate_padding(input_padded_pic->y_buffer,
                              input_padded_pic->y_stride,
@@ -942,7 +941,7 @@ unsigned int svt_av2_get_sby_perpixel_variance(const AomVarianceFnPtr* fn_ptr, c
     const unsigned int var =
         //cpi->fn_ptr[bs].vf(ref->buf, ref->stride, svt_aom_eb_av1_var_offs, 0, &sse);
         fn_ptr->vf(src, stride, svt_aom_eb_av1_var_offs, 0, &sse);
-    return ROUND_POWER_OF_TWO(var, eb_num_pels_log2_lookup[bs]);
+    return ROUND_POWER_OF_TWO(var, svt_num_pels_log2_lookup[bs]);
 }
 
 // Check if the number of color of a block is superior to 1 and inferior
@@ -1079,7 +1078,7 @@ typedef struct Sc_AA_Counts {
     int region_photo[4];
 } Sc_AA_Counts;
 
-static Sc_AA_Counts svt_aom_sc_AA_collect_counts(EbPictureBufferDesc* input_pic, int blk_w, int blk_h,
+static Sc_AA_Counts svt_aom_sc_AA_collect_counts(PictureBufferDesc* input_pic, int blk_w, int blk_h,
                                                  BlockSize               blk_size, // SV1_BLOCK_16X16, SV1_BLOCK_8X8
                                                  const AomVarianceFnPtr* fn_ptr, // &svt_aom_mefn_ptr[blk_size]
                                                  int complex_initial_color_thresh, int simple_color_thresh,
@@ -1249,7 +1248,7 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
     uint8_t dilated_blk_16[blk_area16];
     uint8_t dilated_blk_8[blk_area8];
 
-    EbPictureBufferDesc* input_pic = pcs->enhanced_pic;
+    PictureBufferDesc*   input_pic = pcs->enhanced_pic;
     const int64_t        area      = (int64_t)input_pic->width * input_pic->height;
 
     Sc_AA_Counts counts_16X16 = svt_aom_sc_AA_collect_counts(input_pic,
@@ -1359,7 +1358,7 @@ void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
     int counts_2 = 0;
 
     const AomVarianceFnPtr* fn_ptr    = &svt_aom_mefn_ptr[SV1_BLOCK_16X16];
-    EbPictureBufferDesc*    input_pic = pcs->enhanced_pic;
+    PictureBufferDesc*      input_pic = pcs->enhanced_pic;
 
     for (int r = 0; r + blk_h <= input_pic->height; r += blk_h) {
         for (int c = 0; c + blk_w <= input_pic->width; c += blk_w) {
@@ -1426,9 +1425,9 @@ void svt_aom_is_screen_content(PictureParentControlSet* pcs) {
 /************************************************
  * 1/4 & 1/16 input picture downsampling (filtering)
  ************************************************/
-void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, EbPictureBufferDesc* input_padded_pic,
-                                                EbPictureBufferDesc* quarter_picture_ptr,
-                                                EbPictureBufferDesc* sixteenth_picture_ptr) {
+void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, PictureBufferDesc* input_padded_pic,
+                                                PictureBufferDesc* quarter_picture_ptr,
+                                                PictureBufferDesc* sixteenth_picture_ptr) {
     // Downsample input picture for HME L0 and L1
     if (pcs->enable_hme_flag || pcs->tf_enable_hme_flag) {
         if (pcs->enable_hme_level1_flag || pcs->tf_enable_hme_level1_flag) {
@@ -1477,7 +1476,7 @@ void svt_aom_downsample_filtering_input_picture(PictureParentControlSet* pcs, Eb
     }
 }
 
-void svt_aom_pad_input_pictures(SequenceControlSet* scs, EbPictureBufferDesc* input_pic) {
+void svt_aom_pad_input_pictures(SequenceControlSet* scs, PictureBufferDesc* input_pic) {
     // Pad pictures to multiple min cu size
     // For non-8 aligned case, like 426x240, padding to 432x240 first
     svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(scs, input_pic);
@@ -1572,21 +1571,21 @@ void svt_aom_pad_input_pictures(SequenceControlSet* scs, EbPictureBufferDesc* in
  *
  ********************************************************************************/
 void* svt_aom_picture_analysis_kernel(void* input_ptr) {
-    EbThreadContext*         thread_ctx = (EbThreadContext*)input_ptr;
+    ThreadContext*           thread_ctx = (ThreadContext*)input_ptr;
     PictureAnalysisContext*  pa_ctx     = (PictureAnalysisContext*)thread_ctx->priv;
     PictureParentControlSet* pcs;
 
-    EbObjectWrapper*             in_results_wrapper_ptr;
+    ObjectWrapper*               in_results_wrapper_ptr;
     ResourceCoordinationResults* in_results_ptr;
-    EbObjectWrapper*             out_results_wrapper;
-    EbPaReferenceObject*         pa_ref_obj_;
+    ObjectWrapper*               out_results_wrapper;
+    PaReferenceObject*           pa_ref_obj_;
 
-    EbPictureBufferDesc* input_padded_pic;
-    EbPictureBufferDesc* input_pic;
+    PictureBufferDesc* input_padded_pic;
+    PictureBufferDesc* input_pic;
 
     for (;;) {
         // Get Input Full Object
-        EB_GET_FULL_OBJECT(pa_ctx->resource_coordination_results_input_fifo_ptr, &in_results_wrapper_ptr);
+        SVT_GET_FULL_OBJECT(pa_ctx->resource_coordination_results_input_fifo_ptr, &in_results_wrapper_ptr);
 
         in_results_ptr = (ResourceCoordinationResults*)in_results_wrapper_ptr->object_ptr;
         pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
@@ -1624,7 +1623,7 @@ void* svt_aom_picture_analysis_kernel(void* input_ptr) {
 
                 // Original path
                 // Get PA ref, copy 8bit luma to pa_ref->input_padded_pic
-                pa_ref_obj_                 = (EbPaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
+                pa_ref_obj_                 = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
                 pa_ref_obj_->picture_number = pcs->picture_number;
                 input_padded_pic            = pa_ref_obj_->input_padded_pic;
                 if (!scs->allintra) {

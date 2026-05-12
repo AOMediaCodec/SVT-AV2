@@ -9,9 +9,9 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbInitialRateControlReorderQueue_h
-#define EbInitialRateControlReorderQueue_h
+#ifndef initial_rc_reorder_queue_h
+#define initial_rc_reorder_queue_h
 
 #include "definitions.h"
 
-#endif //EbInitialRateControlReorderQueue_h
+#endif //initial_rc_reorder_queue_h

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMemory_SSE4_1_h
-#define EbMemory_SSE4_1_h
+#ifndef memory_sse4_1_h
+#define memory_sse4_1_h
 
 #include "definitions.h"
 #include <smmintrin.h>
@@ -28,4 +28,4 @@ static INLINE __m128i load_u16_2x2_sse4_1(const uint16_t* const src, const ptrdi
     return load8bit_4x2_sse4_1(src, sizeof(*src) * stride);
 }
 
-#endif // EbMemory_SSE4_1_h
+#endif // memory_sse4_1_h

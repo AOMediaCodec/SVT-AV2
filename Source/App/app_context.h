@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbAppContext_h
-#define EbAppContext_h
+#ifndef app_context_h
+#define app_context_h
 
 #include "svt_av2_enc.h"
 #include "app_config.h"
@@ -18,7 +18,7 @@
 /********************************
  * External Function
  ********************************/
-SvtErrorType init_encoder(EbConfig* app_cfg);
-SvtErrorType de_init_encoder(EbConfig* app_cfg);
+SvtErrorType init_encoder(Config* app_cfg);
+SvtErrorType de_init_encoder(Config* app_cfg);
 
-#endif // EbAppContext_h
+#endif // app_context_h

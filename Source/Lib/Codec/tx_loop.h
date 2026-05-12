@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbTxLoop_h
-#define EbTxLoop_h
+#ifndef tx_loop_h
+#define tx_loop_h
 
 #include "full_loop.h"
 
@@ -19,10 +19,10 @@ extern "C" {
 #endif
 
 void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                        EbPictureBufferDesc* input_pic, BlockLocation* loc);
+                        PictureBufferDesc* input_pic, BlockLocation* loc);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif // EbTxLoop_h
+#endif // tx_loop_h

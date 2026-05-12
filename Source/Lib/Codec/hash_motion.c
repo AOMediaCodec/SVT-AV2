@@ -24,7 +24,7 @@ static void hash_table_clear_all(HashTable* p_hash_table) {
     for (int i = 0; i < max_addr; i++) {
         if (p_hash_table->p_lookup_table[i] != NULL) {
             svt_aom_vector_destroy(p_hash_table->p_lookup_table[i]);
-            EB_FREE(p_hash_table->p_lookup_table[i]);
+            SVT_FREE(p_hash_table->p_lookup_table[i]);
             p_hash_table->p_lookup_table[i] = NULL;
         }
     }
@@ -93,7 +93,7 @@ static uint32_t get_xor_hash_value_hbd(const uint16_t a, const uint16_t b, const
 
 void svt_av2_hash_table_destroy(HashTable* p_hash_table) {
     hash_table_clear_all(p_hash_table);
-    EB_FREE_ARRAY(p_hash_table->p_lookup_table);
+    SVT_FREE_ARRAY(p_hash_table->p_lookup_table);
     p_hash_table->p_lookup_table = NULL;
 }
 
@@ -106,7 +106,7 @@ SvtErrorType svt_aom_rtime_alloc_svt_av2_hash_table_create(HashTable* p_hash_tab
         return err_code;
     }
     const int max_addr = 1 << (crc_bits + block_size_bits);
-    EB_CALLOC_ARRAY(p_hash_table->p_lookup_table, max_addr);
+    SVT_CALLOC_ARRAY(p_hash_table->p_lookup_table, max_addr);
 
     return err_code;
 }
@@ -114,7 +114,7 @@ SvtErrorType svt_aom_rtime_alloc_svt_av2_hash_table_create(HashTable* p_hash_tab
 static bool hash_table_add_to_table(HashTable* p_hash_table, uint32_t hash_value, const BlockHash* curr_block_hash,
                                     uint16_t max_cand_per_bucket) {
     if (p_hash_table->p_lookup_table[hash_value] == NULL) {
-        EB_MALLOC_OBJECT_NO_CHECK(p_hash_table->p_lookup_table[hash_value]);
+        SVT_MALLOC_OBJECT_NO_CHECK(p_hash_table->p_lookup_table[hash_value]);
         if (p_hash_table->p_lookup_table[hash_value] == NULL) {
             return false;
         }

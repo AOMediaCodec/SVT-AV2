@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbHighbdIntraPrediction_SSE2_h
-#define EbHighbdIntraPrediction_SSE2_h
+#ifndef highbd_intrapred_sse2_h
+#define highbd_intrapred_sse2_h
 
 #include <emmintrin.h>
 #include "definitions.h"
@@ -62,4 +62,4 @@ static INLINE __m128i dc_sum_8(const uint16_t* const src) {
     return dc_sum_8x16bit(s);
 }
 
-#endif // EbHighbdIntraPrediction_SSE2_h
+#endif // highbd_intrapred_sse2_h

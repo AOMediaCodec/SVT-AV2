@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbNeighborArrays_h
-#define EbNeighborArrays_h
+#ifndef neighbor_arrays_h
+#define neighbor_arrays_h
 
 #include "definitions.h"
 #include "object.h"
@@ -38,7 +38,7 @@ typedef enum NeighborArrayType {
 #define NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK (NEIGHBOR_ARRAY_UNIT_LEFT_MASK | NEIGHBOR_ARRAY_UNIT_TOP_MASK)
 
 typedef struct NeighborArrayUnit {
-    EbDctor  dctor;
+    Dctor    dctor;
     uint8_t* left_array;
     uint8_t* top_array;
     uint8_t* top_left_array;
@@ -54,7 +54,7 @@ typedef struct NeighborArrayUnit {
 } NeighborArrayUnit;
 
 typedef struct NeighborArrayUnit32 {
-    EbDctor   dctor;
+    Dctor     dctor;
     uint32_t* left_array;
     uint32_t* top_array;
     uint32_t* top_left_array;
@@ -139,4 +139,4 @@ void svt_aom_neighbor_array_unit_mode_write(NeighborArrayUnit* na_unit_ptr, uint
 #ifdef __cplusplus
 }
 #endif
-#endif //EbNeighborArrays_h
+#endif //neighbor_arrays_h

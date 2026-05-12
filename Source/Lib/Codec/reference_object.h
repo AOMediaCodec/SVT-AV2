@@ -9,23 +9,23 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbReferenceObject_h
-#define EbReferenceObject_h
+#ifndef reference_object_h
+#define reference_object_h
 
 #include "definitions.h"
 #include "object.h"
 #include "coding_unit.h"
 #include "sequence_control_set.h"
 
-typedef struct EbReferenceObject {
-    EbDctor              dctor;
-    EbPictureBufferDesc* reference_picture;
-    EbPictureBufferDesc* downscaled_reference_picture[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+typedef struct ReferenceObject {
+    Dctor              dctor;
+    PictureBufferDesc* reference_picture;
+    PictureBufferDesc* downscaled_reference_picture[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
 
     uint64_t downscaled_picture_number[NUM_SR_SCALES + 1]
                                       [NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
 
-    EbHandle resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    Handle   resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
     uint64_t ref_poc;
 #if CONFIG_EXTQUANT
     uint16_t base_q_idx;
@@ -65,59 +65,59 @@ typedef struct EbReferenceObject {
     int32_t            mi_cols;
     int32_t            mi_rows;
     WienerUnitInfo**   unit_info; // per plane, per rest. unit; used for fwding wiener info to future frames
-} EbReferenceObject;
+} ReferenceObject;
 
-typedef struct EbReferenceObjectDescInitData {
-    EbPictureBufferDescInitData reference_picture_desc_init_data;
+typedef struct ReferenceObjectDescInitData {
+    PictureBufferDescInitData   reference_picture_desc_init_data;
     int8_t                      hbd_md;
     SvtAv2EncConfiguration*     static_config;
-} EbReferenceObjectDescInitData;
+} ReferenceObjectDescInitData;
 
-typedef struct EbPaReferenceObject {
-    EbDctor              dctor;
-    EbPictureBufferDesc* input_padded_pic;
-    EbPictureBufferDesc* quarter_downsampled_picture_ptr;
-    EbPictureBufferDesc* sixteenth_downsampled_picture_ptr;
+typedef struct PaReferenceObject {
+    Dctor              dctor;
+    PictureBufferDesc* input_padded_pic;
+    PictureBufferDesc* quarter_downsampled_picture_ptr;
+    PictureBufferDesc* sixteenth_downsampled_picture_ptr;
     // downscaled reference pointers
     // [super-res scales][resize scales]
-    EbPictureBufferDesc* downscaled_input_padded_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
-    EbPictureBufferDesc* downscaled_quarter_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
-    EbPictureBufferDesc* downscaled_sixteenth_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    PictureBufferDesc* downscaled_input_padded_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    PictureBufferDesc* downscaled_quarter_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    PictureBufferDesc* downscaled_sixteenth_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
 
     uint64_t downscaled_picture_number[NUM_SR_SCALES + 1]
                                       [NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
-    EbHandle resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    Handle   resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
     uint64_t picture_number;
     uint64_t avg_luma;
     uint8_t  dummy_obj;
-} EbPaReferenceObject;
+} PaReferenceObject;
 
-typedef struct EbPaReferenceObjectDescInitData {
-    EbPictureBufferDescInitData reference_picture_desc_init_data;
-    EbPictureBufferDescInitData quarter_picture_desc_init_data;
-    EbPictureBufferDescInitData sixteenth_picture_desc_init_data;
-} EbPaReferenceObjectDescInitData;
+typedef struct PaReferenceObjectDescInitData {
+    PictureBufferDescInitData reference_picture_desc_init_data;
+    PictureBufferDescInitData quarter_picture_desc_init_data;
+    PictureBufferDescInitData sixteenth_picture_desc_init_data;
+} PaReferenceObjectDescInitData;
 
-typedef struct EbTplReferenceObject {
-    EbDctor              dctor;
-    EbPictureBufferDesc* ref_picture_ptr;
-} EbTplReferenceObject;
+typedef struct TplReferenceObject {
+    Dctor              dctor;
+    PictureBufferDesc* ref_picture_ptr;
+} TplReferenceObject;
 
-typedef struct EbTplReferenceObjectDescInitData {
-    EbPictureBufferDescInitData reference_picture_desc_init_data;
-} EbTplReferenceObjectDescInitData;
+typedef struct TplReferenceObjectDescInitData {
+    PictureBufferDescInitData reference_picture_desc_init_data;
+} TplReferenceObjectDescInitData;
 
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-SvtErrorType svt_reference_object_reset(EbReferenceObject* obj, SequenceControlSet* scs);
+SvtErrorType svt_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+SvtErrorType svt_reference_object_reset(ReferenceObject* obj, SequenceControlSet* scs);
 
-SvtErrorType svt_pa_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-SvtErrorType svt_tpl_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_pa_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+SvtErrorType svt_tpl_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 void         svt_aom_release_pa_reference_objects(SequenceControlSet* scs, PictureParentControlSet* pcs);
-SvtErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj_, SequenceControlSet* scs);
-SvtErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, SequenceControlSet* scs);
-SvtErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceControlSet* scs);
+SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj_, SequenceControlSet* scs);
+SvtErrorType svt_tpl_reference_param_update(TplReferenceObject* tpl_ref_obj, SequenceControlSet* scs);
+SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceControlSet* scs);
 
-#endif //EbReferenceObject_h
+#endif //reference_object_h

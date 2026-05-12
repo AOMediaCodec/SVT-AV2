@@ -10,8 +10,8 @@
 */
 
 // lambda_rate_tables.h file contains all material to estimate the rate of intra, inter and skip modes
-#ifndef EbLambdaRateTables_h
-#define EbLambdaRateTables_h
+#ifndef lambda_rate_tables_h
+#define lambda_rate_tables_h
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -142,4 +142,4 @@ static const uint32_t av1lambda_mode_decision12_bit_sad[QINDEX_RANGE /*256*/] = 
 #ifdef __cplusplus
 }
 #endif
-#endif //EbLambdaRateTables_h
+#endif //lambda_rate_tables_h

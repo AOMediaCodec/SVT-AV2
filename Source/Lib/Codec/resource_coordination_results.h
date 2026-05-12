@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbResourceCoordinationResults_h
-#define EbResourceCoordinationResults_h
+#ifndef resource_coordination_results_h
+#define resource_coordination_results_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -20,17 +20,17 @@ extern "C" {
 #endif
 
 typedef struct InputCommand {
-    EbDctor          dctor;
-    EbObjectWrapper* eb_input_wrapper_ptr;
-    EbObjectWrapper* y8b_wrapper;
+    Dctor          dctor;
+    ObjectWrapper* eb_input_wrapper_ptr;
+    ObjectWrapper* y8b_wrapper;
 } InputCommand;
 
 /**************************************
  * Process Results
  **************************************/
 typedef struct ResourceCoordinationResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
 } ResourceCoordinationResults;
 
 typedef struct ResourceCoordinationResultInitData {
@@ -40,9 +40,9 @@ typedef struct ResourceCoordinationResultInitData {
 /**************************************
      * Extern Function Declarations
      **************************************/
-SvtErrorType svt_aom_resource_coordination_result_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_resource_coordination_result_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
 #ifdef __cplusplus
 }
 #endif
-#endif //EbResourceCoordinationResults_h
+#endif //resource_coordination_results_h

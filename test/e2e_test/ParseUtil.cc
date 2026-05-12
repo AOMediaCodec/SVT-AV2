@@ -117,7 +117,7 @@ static SvtErrorType read_obu_header_size(Bitstrm *bs, ObuHeader *header,
 }
 
 // Read Timing information
-static void read_timing_info(Bitstrm *bs, EbTimingInfo *timing_info) {
+static void read_timing_info(Bitstrm *bs, TimingInfo *timing_info) {
     timing_info->num_units_in_display_tick = svt_aom_dec_get_bits(bs, 32);
     timing_info->time_scale = svt_aom_dec_get_bits(bs, 32);
     if (!timing_info->num_units_in_display_tick || !timing_info->time_scale)

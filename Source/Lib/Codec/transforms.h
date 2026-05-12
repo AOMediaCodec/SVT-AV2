@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbTransforms_h
-#define EbTransforms_h
+#ifndef transforms_h
+#define transforms_h
 
 #include "definitions.h"
 #include "coefficients.h"
@@ -115,4 +115,4 @@ void av1_fwht4x4_c(int16_t* input, int32_t* output, uint32_t stride);
 }
 #endif
 
-#endif // EbTransforms_h
+#endif // transforms_h

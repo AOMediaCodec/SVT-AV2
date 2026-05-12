@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEntropyCodingResults_h
-#define EbEntropyCodingResults_h
+#ifndef ec_results_h
+#define ec_results_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -22,8 +22,8 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct EntropyCodingResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
 } EntropyCodingResults;
 
 typedef struct EntropyCodingResultsInitData {
@@ -33,9 +33,9 @@ typedef struct EntropyCodingResultsInitData {
 /**************************************
      * Extern Function Declarations
      **************************************/
-SvtErrorType svt_aom_entropy_coding_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_entropy_coding_results_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // EbEntropyCodingResults_h
+#endif // ec_results_h

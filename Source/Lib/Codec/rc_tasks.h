@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbRateControlTasks_h
-#define EbRateControlTasks_h
+#ifndef rc_tasks_h
+#define rc_tasks_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -30,9 +30,9 @@ typedef enum RateControlTaskTypes {
  * Process Results
  **************************************/
 typedef struct RateControlTasks {
-    EbDctor              dctor;
+    Dctor                dctor;
     RateControlTaskTypes task_type;
-    EbObjectWrapper*     pcs_wrapper;
+    ObjectWrapper*       pcs_wrapper;
 } RateControlTasks;
 
 typedef struct RateControlTasksInitData {
@@ -42,6 +42,6 @@ typedef struct RateControlTasksInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_rate_control_tasks_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_rate_control_tasks_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
-#endif // EbRateControlTasks_h
+#endif // rc_tasks_h

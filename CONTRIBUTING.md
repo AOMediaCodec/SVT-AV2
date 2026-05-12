@@ -8,7 +8,7 @@ You will be required to execute the appropriate [contributor agreement](http://a
 
 ## Contribution process
 
-- Follow the [coding guidelines](STYLE.md)
+- Follow the [coding guidelines](STYLE.md) and [naming conventions](Docs/CodingConventions.md)
 - Validate that your changes do not break a build
   - either locally or through travis-ci and github actions. Preferably all of them.
 - Perform smoke tests and ensure they pass

@@ -439,7 +439,7 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
 void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
                                  int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
                                  FilterIntraMode filter_intra_mode, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
-                                 EbPictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
+                                 PictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
                                  Part shape, uint32_t dst_offset_x, uint32_t dst_offset_y, SeqHeader* seq_header_ptr,
                                  SvtBitDepth bit_depth) {
     const int       ss_x        = plane ? 1 : 0;
@@ -478,8 +478,8 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
         }
         return;
     }
-    const int32_t txw           = eb_tx_size_wide_unit[tx_size];
-    const int32_t txh           = eb_tx_size_high_unit[tx_size];
+    const int32_t txw           = svt_tx_size_wide_unit[tx_size];
+    const int32_t txh           = svt_tx_size_high_unit[tx_size];
     const int32_t have_top      = row_off || (ss_y ? xd->chroma_up_available : xd->up_available);
     const int32_t have_left     = col_off || (ss_x ? xd->chroma_left_available : xd->left_available);
     const int32_t mi_row        = -xd->mb_to_top_edge >> (3 + MI_SIZE_LOG2);
@@ -729,7 +729,7 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
 }
 
 static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, PictureControlSet* pcs,
-                                                 InterIntraMode interintra_mode, EbPictureBufferDesc* prediction_ptr) {
+                                                 InterIntraMode interintra_mode, PictureBufferDesc* prediction_ptr) {
     const uint8_t        is_inter     = 0; // set to 0 b/c this is an intra path
     const TxSize         tx_size      = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
     const PredictionMode mode         = interintra_to_intra_mode[interintra_mode];
@@ -792,7 +792,7 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
 // For every block, perform DC/V/H/S intra prediction to be used later in inter-intra search
 void svt_aom_precompute_intra_pred_for_inter_intra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     uint32_t            j;
-    EbPictureBufferDesc pred_desc;
+    PictureBufferDesc   pred_desc;
     pred_desc.border   = 0;
     pred_desc.y_stride = ctx->blk_geom->bwidth;
 
@@ -805,7 +805,7 @@ void svt_aom_precompute_intra_pred_for_inter_intra(PictureControlSet* pcs, ModeD
 
 SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
                                                                 uint8_t update_top_neighbor, uint8_t* above_ref,
-                                                                uint8_t* left_ref, EbPictureBufferDesc* input_ptr,
+                                                                uint8_t* left_ref, PictureBufferDesc* input_ptr,
                                                                 uint32_t stride, uint32_t src_origin_x,
                                                                 uint32_t src_origin_y, uint8_t bwidth,
                                                                 uint8_t bheight) {
@@ -824,8 +824,8 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_
     src_ptr = input_ptr->y_buffer + (((src_origin_y)*stride) + (src_origin_x));
 
     //Initialise the Luma Intra Reference Array to the mid range value 128 (for CUs at the picture boundaries)
-    EB_MEMSET(above_ref, 127, block_width_neigh + 1);
-    EB_MEMSET(left_ref, 129, block_height_neigh + 1);
+    SVT_MEMSET(above_ref, 127, block_width_neigh + 1);
+    SVT_MEMSET(left_ref, 129, block_height_neigh + 1);
 
     // Get the upper left sample
     if (src_origin_x != 0 && src_origin_y != 0) {
@@ -861,7 +861,7 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_
         }
     } else if (src_origin_y != 0) {
         count = ((src_origin_y + count) > height) ? count - ((src_origin_y + count) - height) : count;
-        EB_MEMSET(left_ref - 1, *(src_ptr - stride), count + 1);
+        SVT_MEMSET(left_ref - 1, *(src_ptr - stride), count + 1);
         *(above_ref - 1) = *(src_ptr - stride);
     } else {
         left_ref += count;
@@ -885,7 +885,7 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_
         }
     } else if (src_origin_x != 0) {
         count = ((src_origin_x + count) > width) ? count - ((src_origin_x + count) - width) : count;
-        EB_MEMSET(above_ref - 1, *(left_ref - count), count + 1);
+        SVT_MEMSET(above_ref - 1, *(left_ref - count), count + 1);
     }
 
     return return_error;
@@ -907,8 +907,8 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(
     src_ptr = recon_ptr + (src_origin_y * stride + src_origin_x);
 
     //Initialise the Luma Intra Reference Array to the mid range value 128 (for CUs at the picture boundaries)
-    EB_MEMSET(above_ref, 127, block_width_neigh + 1);
-    EB_MEMSET(left_ref, 129, block_height_neigh + 1);
+    SVT_MEMSET(above_ref, 127, block_width_neigh + 1);
+    SVT_MEMSET(left_ref, 129, block_height_neigh + 1);
     // Get the upper left sample
     if (src_origin_x != 0 && src_origin_y != 0) {
         read_ptr   = src_ptr - stride - 1;
@@ -943,7 +943,7 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(
         }
     } else if (src_origin_y != 0) {
         count = ((src_origin_y + count) > height) ? count - ((src_origin_y + count) - height) : count;
-        EB_MEMSET(left_ref - 1, *(src_ptr - stride), count + 1);
+        SVT_MEMSET(left_ref - 1, *(src_ptr - stride), count + 1);
         *(above_ref - 1) = *(src_ptr - stride);
     } else {
         left_ref += count;
@@ -967,7 +967,7 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(
         }
     } else if (src_origin_x != 0) {
         count = ((src_origin_x + count) > width) ? count - ((src_origin_x + count) - width) : count;
-        EB_MEMSET(above_ref - 1, *(left_ref - count), count + 1);
+        SVT_MEMSET(above_ref - 1, *(left_ref - count), count + 1);
     }
 
     return return_error;

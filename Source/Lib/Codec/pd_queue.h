@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureDecisionQueue_h
-#define EbPictureDecisionQueue_h
+#ifndef pd_queue_h
+#define pd_queue_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -21,9 +21,9 @@
  * PA Reference Queue Entry
  ************************************************/
 typedef struct PaReferenceEntry {
-    EbDctor          dctor;
-    EbObjectWrapper* input_object_ptr;
-    EbObjectWrapper* y8b_wrapper;
+    Dctor            dctor;
+    ObjectWrapper*   input_object_ptr;
+    ObjectWrapper*   y8b_wrapper;
     uint64_t         picture_number;
     // The entry will be valid when it represents a valid DPB entry.
     // This is used in case the DPB is accessed before being populated,
@@ -35,4 +35,4 @@ typedef struct PaReferenceEntry {
 
 SvtErrorType svt_aom_pa_reference_queue_entry_ctor(PaReferenceEntry* entry_ptr);
 
-#endif // EbPictureDecisionQueue_h
+#endif // pd_queue_h

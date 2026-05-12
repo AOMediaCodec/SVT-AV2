@@ -22,10 +22,10 @@
 #include "ac_bias.h"
 #include "warped_motion.h"
 
-void svt_aom_get_recon_pic(PictureControlSet* pcs, EbPictureBufferDesc** recon_ptr, bool is_highbd) {
+void svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd) {
     if (!is_highbd) {
         if (pcs->ppcs->is_ref == true) {
-            *recon_ptr = ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->reference_picture;
+            *recon_ptr = ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->reference_picture;
         } else {
             *recon_ptr = pcs->ppcs->enc_dec_ptr->recon_pic; // OMK
         }
@@ -43,13 +43,13 @@ void svt_aom_get_recon_pic(PictureControlSet* pcs, EbPictureBufferDesc** recon_p
     }
 }
 
-EbPictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
+PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
     if (rf <= SV1_INTRA_FRAME || rf >= SV1_REF_FRAMES) {
         return NULL;
     }
     const uint8_t list_idx = get_list_idx(rf);
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
-    return ((EbReferenceObject*)(pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr))->reference_picture;
+    return ((ReferenceObject*)(pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr))->reference_picture;
 }
 
 static INLINE Mv clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* src_mv, int32_t bw, int32_t bh,
@@ -432,9 +432,9 @@ int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, 
 static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const uint8_t* const p0,
                        const int16_t* const residual1, const int16_t* const diff10, int8_t* const best_wedge_sign,
                        int8_t* const best_wedge_index) {
-    uint8_t              hbd_md      = ctx->hbd_md == EB_DUAL_BIT_MD ? EB_8_BIT_MD : ctx->hbd_md;
-    uint32_t             full_lambda = hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
-    EbPictureBufferDesc* src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    uint8_t              hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
+    uint32_t             full_lambda = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    PictureBufferDesc*   src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     const int            bw          = SV1_block_size_wide[bsize];
     const int            bh          = SV1_block_size_high[bsize];
     const int            N           = bw * bh;
@@ -499,7 +499,7 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                               int8_t* const best_wedge_index) {
     //const MACROBLOCKD *const xd = &x->e_mbd;
 
-    uint32_t  full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t  full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
     const int bw          = SV1_block_size_wide[bsize];
     const int bh          = SV1_block_size_high[bsize];
     const int N           = bw * bh;
@@ -545,11 +545,11 @@ static void pick_interinter_wedge(PictureControlSet* pcs, ModeDecisionContext* c
 static void pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                 InterInterCompoundData* interinter_comp, const BlockSize bsize, const uint8_t* const p0,
                                 const uint8_t* const p1, const int16_t* const residual1, const int16_t* const diff10) {
-    uint8_t           hbd_md      = ctx->hbd_md == EB_DUAL_BIT_MD ? EB_8_BIT_MD : ctx->hbd_md;
-    uint32_t          full_lambda = hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint8_t           hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
+    uint32_t          full_lambda = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
     const int         bw          = SV1_block_size_wide[bsize];
     const int         bh          = SV1_block_size_high[bsize];
-    const int         N           = 1 << eb_num_pels_log2_lookup[bsize];
+    const int         N           = 1 << svt_num_pels_log2_lookup[bsize];
     int               rate;
     int64_t           dist;
     DIFFWTD_MASK_TYPE cur_mask_type;
@@ -645,7 +645,7 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, ModeDecisionContext* c
     // we need to divide by 8 before sending to modeling function.
     const int bd_round = 0;
 
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
 
     int64_t rate_sum = 0;
     int64_t dist_sum = 0;
@@ -701,8 +701,8 @@ struct build_prediction_ctxt {
     Mv                   mv;
     uint16_t             pu_origin_x;
     uint16_t             pu_origin_y;
-    EbPictureBufferDesc* ref_pic_list0;
-    EbPictureBufferDesc  prediction_ptr;
+    PictureBufferDesc*   ref_pic_list0;
+    PictureBufferDesc    prediction_ptr;
     uint16_t             dst_origin_x;
     uint16_t             dst_origin_y;
     uint16_t             component_mask;
@@ -801,8 +801,8 @@ static void av1_setup_build_prediction_by_left_pred(MacroBlockD* xd, int rel_mi_
 static SvtErrorType get_single_prediction_for_obmc_luma_hbd(SequenceControlSet* scs, uint32_t interp_filters,
                                                             MacroBlockD* xd, Mv mv, uint16_t pu_origin_x,
                                                             uint16_t pu_origin_y, uint8_t bwidth, uint8_t bheight,
-                                                            EbPictureBufferDesc* ref_pic_list0,
-                                                            EbPictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
+                                                            PictureBufferDesc* ref_pic_list0,
+                                                            PictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
                                                             uint16_t dst_origin_y, uint8_t bit_depth) {
     SvtErrorType return_error = SVT_ErrorNone;
     uint8_t      is_compound  = 0;
@@ -863,10 +863,10 @@ static SvtErrorType get_single_prediction_for_obmc_luma_hbd(SequenceControlSet* 
 static SvtErrorType get_single_prediction_for_obmc_chroma_hbd(SequenceControlSet* scs, uint32_t interp_filters,
                                                               MacroBlockD* xd, Mv mv, uint16_t pu_origin_x,
                                                               uint16_t pu_origin_y, uint8_t bwidth, uint8_t bheight,
-                                                              EbPictureBufferDesc* ref_pic_list0,
-                                                              EbPictureBufferDesc* prediction_ptr,
-                                                              uint16_t dst_origin_x, uint16_t dst_origin_y,
-                                                              int32_t ss_x, int32_t ss_y, uint8_t bit_depth) {
+                                                              PictureBufferDesc* ref_pic_list0,
+                                                              PictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
+                                                              uint16_t dst_origin_y, int32_t ss_x, int32_t ss_y,
+                                                              uint8_t bit_depth) {
     SvtErrorType return_error = SVT_ErrorNone;
     uint8_t      is_compound  = 0;
 
@@ -971,8 +971,8 @@ static SvtErrorType get_single_prediction_for_obmc_chroma_hbd(SequenceControlSet
 static SvtErrorType get_single_prediction_for_obmc_luma(SequenceControlSet* scs, uint32_t interp_filters,
                                                         MacroBlockD* xd, Mv mv, uint16_t pu_origin_x,
                                                         uint16_t pu_origin_y, uint8_t bwidth, uint8_t bheight,
-                                                        EbPictureBufferDesc* ref_pic_list0,
-                                                        EbPictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
+                                                        PictureBufferDesc* ref_pic_list0,
+                                                        PictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
                                                         uint16_t dst_origin_y) {
     SvtErrorType return_error = SVT_ErrorNone;
     const int    is_compound  = 0;
@@ -1032,8 +1032,8 @@ static SvtErrorType get_single_prediction_for_obmc_luma(SequenceControlSet* scs,
 static SvtErrorType get_single_prediction_for_obmc_chroma(SequenceControlSet* scs, uint32_t interp_filters,
                                                           MacroBlockD* xd, Mv mv, uint16_t pu_origin_x,
                                                           uint16_t pu_origin_y, uint8_t bwidth, uint8_t bheight,
-                                                          EbPictureBufferDesc* ref_pic_list0,
-                                                          EbPictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
+                                                          PictureBufferDesc* ref_pic_list0,
+                                                          PictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
                                                           uint16_t dst_origin_y, int32_t ss_x, int32_t ss_y) {
     SvtErrorType return_error = SVT_ErrorNone;
     uint8_t      is_compound  = 0;
@@ -1809,7 +1809,7 @@ void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                      &ctxt);
     }
 
-    EbPictureBufferDesc* src_pic = pcs->ppcs->enhanced_pic;
+    PictureBufferDesc*   src_pic = pcs->ppcs->enhanced_pic;
     const uint8_t*       src     = src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
 
     for (int row = 0; row < bh; ++row) {
@@ -1981,13 +1981,13 @@ void model_rd_from_sse(BlockSize bsize, int16_t quantizer, uint8_t bit_depth, ui
         *dist = (uint64_t)(square_error * quantizer) >> 8;
     } else {
         svt_av2_model_rd_from_var_lapndz(
-            sse, eb_num_pels_log2_lookup[bsize], quantizer >> dequant_shift, (int32_t*)rate, (int64_t*)dist);
+            sse, svt_num_pels_log2_lookup[bsize], quantizer >> dequant_shift, (int32_t*)rate, (int64_t*)dist);
     }
 
     *dist <<= 4;
 }
 
-static void model_rd_for_sb(PictureControlSet* pcs, EbPictureBufferDesc* prediction_ptr, ModeDecisionContext* ctx,
+static void model_rd_for_sb(PictureControlSet* pcs, PictureBufferDesc* prediction_ptr, ModeDecisionContext* ctx,
                             int32_t plane_from, int32_t plane_to, int32_t* out_rate_sum, int64_t* out_dist_sum,
                             uint8_t bit_depth) {
     // Note our transform coeffs are 8 times an orthogonal transform.
@@ -2003,8 +2003,8 @@ static void model_rd_for_sb(PictureControlSet* pcs, EbPictureBufferDesc* predict
         pcs->scs->static_config.ac_bias, pcs->slice_type == I_SLICE, pcs->temporal_layer_index);
 
     const uint8_t         hbd                        = (bit_depth > 8) ? 1 : 0;
-    EbPictureBufferDesc*  input_pic                  = hbd ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    EbSpatialFullDistType spatial_full_dist_type_fun = hbd ? svt_full_distortion_kernel16_bits
+    PictureBufferDesc*    input_pic                  = hbd ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    SpatialFullDistType   spatial_full_dist_type_fun = hbd ? svt_full_distortion_kernel16_bits
                                                            : svt_spatial_full_distortion_kernel;
     for (int32_t plane = plane_from; plane <= plane_to; ++plane) {
         int      input_offset = plane ? (ctx->blk_org_y >> ss_y) * input_pic->stride[plane] + (ctx->blk_org_x >> ss_x)
@@ -2064,8 +2064,8 @@ static void model_rd_for_sb(PictureControlSet* pcs, EbPictureBufferDesc* predict
 // best rate will still be selected.  If a new interp filter is selected for a non-fullpel candidate
 // the luma pred will be marked invalid.
 static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                        ModeDecisionCandidateBuffer* cand_bf, EbPictureBufferDesc* ref_pic_list0,
-                                        EbPictureBufferDesc* ref_pic_list1, uint8_t hbd_md, uint8_t bit_depth) {
+                                        ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* ref_pic_list0,
+                                        PictureBufferDesc* ref_pic_list1, uint8_t hbd_md, uint8_t bit_depth) {
     SequenceControlSet* scs               = pcs->scs;
     const uint32_t      encoder_bit_depth = scs->static_config.encoder_bit_depth;
 
@@ -2083,8 +2083,8 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
                 (cand_bf->cand->block_mi.mv[1].x % 8 == 0) && (cand_bf->cand->block_mi.mv[1].y % 8 == 0)) &&
         pcs->ppcs->is_not_scaled;
 
-    uint32_t full_lambda_divided = hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] >> (2 * (bit_depth - 8))
-                                          : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t full_lambda_divided = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] >> (2 * (bit_depth - 8))
+                                          : ctx->full_lambda_md[SVT_8_BIT_MD];
 
     NeighborArrayUnit* recon_neigh_y  = hbd_md ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
     NeighborArrayUnit* recon_neigh_cb = hbd_md ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb;
@@ -2202,7 +2202,7 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
     perform intra prediction and inter-intra blending
 */
 static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx, bool use_precomputed_intra,
-                                   EbPictureBufferDesc* pred_pic, InterIntraMode interintra_mode,
+                                   PictureBufferDesc* pred_pic, InterIntraMode interintra_mode,
                                    uint8_t use_wedge_interintra, int32_t interintra_wedge_index,
                                    NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
                                    NeighborArrayUnit* recon_neigh_cr, BlkStruct* blk_ptr, BlockSize bsize, Part shape,
@@ -2222,7 +2222,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
     const int bwidth         = SV1_block_size_wide[bsize];
     const int bheight        = SV1_block_size_high[bsize];
 
-    EbPictureBufferDesc intra_pred_desc;
+    PictureBufferDesc intra_pred_desc;
     intra_pred_desc.border   = 0;
     intra_pred_desc.y_stride = bwidth;
     intra_pred_desc.u_stride = bwidth >> 1;
@@ -2662,8 +2662,8 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
 
 SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors sf_identity, uint32_t interp_filters,
                                          BlkStruct* blk_ptr, Mv mv, uint16_t pu_origin_x, uint16_t pu_origin_y,
-                                         uint8_t bwidth, uint8_t bheight, EbPictureBufferDesc* ref_pic_list0,
-                                         EbPictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
+                                         uint8_t bwidth, uint8_t bheight, PictureBufferDesc* ref_pic_list0,
+                                         PictureBufferDesc* prediction_ptr, uint16_t dst_origin_x,
                                          uint16_t dst_origin_y, uint8_t bit_depth, uint8_t subsampling_shift) {
     uint8_t      is16bit      = bit_depth > SVT_EIGHT_BIT;
     SvtErrorType return_error = SVT_ErrorNone;
@@ -2707,8 +2707,8 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
 }
 
 static void av1_inter_prediction_light_pd0(SequenceControlSet* scs, ModeDecisionContext* ctx, BlockModeInfo* block_mi,
-                                           EbPictureBufferDesc* ref_pic_0, EbPictureBufferDesc* ref_pic_1,
-                                           EbPictureBufferDesc* pred, ScaleFactors* sf0, ScaleFactors* sf1) {
+                                           PictureBufferDesc* ref_pic_0, PictureBufferDesc* ref_pic_1,
+                                           PictureBufferDesc* pred, ScaleFactors* sf0, ScaleFactors* sf1) {
     const BlockGeom* blk_geom     = ctx->blk_geom;
     const uint16_t   ref_origin_x = ctx->blk_org_x;
     const uint16_t   ref_origin_y = ctx->blk_org_y;
@@ -2726,10 +2726,10 @@ static void av1_inter_prediction_light_pd0(SequenceControlSet* scs, ModeDecision
         int32_t      pos_x         = ref_origin_x + (block_mi->mv[ref_itr].x >> 3);
         int32_t      pos_y         = ref_origin_y + (block_mi->mv[ref_itr].y >> 3);
 
-        EbPictureBufferDesc* ref_pic = ref_itr ? ref_pic_1 : ref_pic_0;
+        PictureBufferDesc*   ref_pic = ref_itr ? ref_pic_1 : ref_pic_0;
         ScaleFactors*        sf      = ref_itr ? sf1 : sf0;
         assert(ref_pic != NULL);
-        if (EB_UNLIKELY(av1_is_scaled(sf))) {
+        if (SVT_UNLIKELY(av1_is_scaled(sf))) {
             compute_subpel_params(scs,
                                   ref_origin_y,
                                   ref_origin_x,
@@ -2764,8 +2764,8 @@ static void av1_inter_prediction_light_pd0(SequenceControlSet* scs, ModeDecision
   inter prediction for light PD1
 */
 static void av1_inter_prediction_light_pd1(SequenceControlSet* scs, ModeDecisionContext* ctx, BlockModeInfo* block_mi,
-                                           EbPictureBufferDesc* ref_pic_0, EbPictureBufferDesc* ref_pic_1,
-                                           EbPictureBufferDesc* pred_pic, uint32_t component_mask, uint8_t hbd_md,
+                                           PictureBufferDesc* ref_pic_0, PictureBufferDesc* ref_pic_1,
+                                           PictureBufferDesc* pred_pic, uint32_t component_mask, uint8_t hbd_md,
                                            ScaleFactors* sf0, ScaleFactors* sf1) {
     const BlockGeom* blk_geom     = ctx->blk_geom;
     const uint16_t   ref_origin_x = ctx->blk_org_x;
@@ -2787,7 +2787,7 @@ static void av1_inter_prediction_light_pd1(SequenceControlSet* scs, ModeDecision
         uint8_t* dst_ptr_y = pred_pic->y_buffer + ((dst_origin_x + (dst_origin_y)*pred_pic->y_stride) << is_16bit);
 
         for (int i = 0; i < 1 + is_compound; i++) {
-            EbPictureBufferDesc* ref_pic = i ? ref_pic_1 : ref_pic_0;
+            PictureBufferDesc*   ref_pic = i ? ref_pic_1 : ref_pic_0;
             ScaleFactors*        sf      = i ? sf1 : sf0;
             assert(ref_pic != NULL);
             SubpelParams subpel_params;
@@ -2844,7 +2844,7 @@ static void av1_inter_prediction_light_pd1(SequenceControlSet* scs, ModeDecision
         const int16_t  ref_origin_x_chroma = ref_origin_x / 2;
 
         for (int i = 0; i < 1 + is_compound; i++) {
-            EbPictureBufferDesc* ref_pic = i ? ref_pic_1 : ref_pic_0;
+            PictureBufferDesc*   ref_pic = i ? ref_pic_1 : ref_pic_0;
             ScaleFactors*        sf      = i ? sf1 : sf0;
             assert(ref_pic != NULL);
 
@@ -2909,7 +2909,7 @@ static void av1_inter_prediction_light_pd1(SequenceControlSet* scs, ModeDecision
 #if CONFIG_ENABLE_OBMC
 static void av1_inter_prediction_obmc(PictureControlSet* pcs, BlkStruct* blk_ptr, BlockSize bsize,
                                       uint8_t use_precomputed_obmc, ModeDecisionContext* ctx, uint16_t pu_origin_x,
-                                      uint16_t pu_origin_y, EbPictureBufferDesc* pred_pic, uint16_t dst_origin_x,
+                                      uint16_t pu_origin_y, PictureBufferDesc* pred_pic, uint16_t dst_origin_x,
                                       uint16_t dst_origin_y, uint32_t component_mask, uint8_t bit_depth,
                                       uint8_t is_16bit_pipeline) {
     uint8_t   is16bit = bit_depth > SVT_EIGHT_BIT || is_16bit_pipeline;
@@ -3008,7 +3008,7 @@ static void av1_inter_prediction_obmc(PictureControlSet* pcs, BlkStruct* blk_ptr
 //
 // return whether sub8x8_inter prediction is performed
 static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, BlockModeInfo* block_mi,
-                                     EbPictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
+                                     PictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
                                      uint16_t pu_origin_x_chroma, uint16_t pu_origin_y_chroma, uint8_t ss_x,
                                      uint8_t ss_y, const BlockSize bsize, ConvolveParams* conv_params_cb,
                                      ConvolveParams* conv_params_cr, ScaleFactors* sf_identity, uint8_t* seg_mask,
@@ -3072,7 +3072,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
             if (rf[1] != SV1_NONE_FRAME) {
                 continue;
             }
-            EbPictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
+            PictureBufferDesc* ref_pic_ptr = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
 
             svt_av2_setup_scale_factors_for_frame(&(scale_factors[rf[0]]),
                                                   ref_pic_ptr->width,
@@ -3088,7 +3088,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
         for (int32_t x = 0; x < b8_w; x += b4_w) {
             const MbModeInfo* this_mbmi = xd->mi[row * xd->mi_stride + col];
             // bipred disallowed when a block dimension is <8, so rf[1] is SV1_NONE_FRAME
-            EbPictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, this_mbmi->block_mi.ref_frame[0]);
+            PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, this_mbmi->block_mi.ref_frame[0]);
 
             const struct ScaleFactors* const sf = (block_mi->use_intrabc || pcs->ppcs->is_not_scaled)
                 ? sf_identity
@@ -3193,9 +3193,9 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                                       BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
                                       bool use_precomputed_obmc, bool use_precomputed_ii, ModeDecisionContext* ctx,
                                       NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
-                                      NeighborArrayUnit* recon_neigh_cr, EbPictureBufferDesc* ref_pic_0,
-                                      EbPictureBufferDesc* ref_pic_1, uint16_t ref_origin_x, uint16_t ref_origin_y,
-                                      EbPictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
+                                      NeighborArrayUnit* recon_neigh_cr, PictureBufferDesc* ref_pic_0,
+                                      PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x, uint16_t ref_origin_y,
+                                      PictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
                                       uint32_t component_mask, uint8_t bit_depth, uint8_t is_16bit_pipeline) {
     const uint8_t is16bit     = bit_depth > SVT_EIGHT_BIT || is_16bit_pipeline;
     const uint8_t is_compound = SV1_has_second_ref(block_mi);
@@ -3262,7 +3262,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
         uint8_t*       dst_ptr_y = pred_pic->y_buffer + ((dst_origin_x + (dst_origin_y)*pred_pic->y_stride) << is16bit);
 
         for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
-            EbPictureBufferDesc* ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
+            PictureBufferDesc*   ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
             WarpedMotionParams*  wm_params = ref_itr ? wm_params_1 : wm_params_0;
             bool                 is_wm     = block_mi->motion_mode == SV1_WARPED_CAUSAL ||
                 is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : TRANSLATION);
@@ -3365,7 +3365,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
 
         if (!sub8x8_inter) {
             for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
-                EbPictureBufferDesc* ref_pic = ref_itr ? ref_pic_1 : ref_pic_0;
+                PictureBufferDesc* ref_pic = ref_itr ? ref_pic_1 : ref_pic_0;
                 assert(ref_pic != NULL);
                 WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
                 // for block dimensions where chroma would be 4, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec),
@@ -3525,18 +3525,18 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
 
 bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
     SequenceControlSet*  scs     = pcs->scs;
-    uint8_t              hbd_md  = ctx->hbd_md == EB_DUAL_BIT_MD ? EB_8_BIT_MD : ctx->hbd_md;
-    EbPictureBufferDesc* src_pic = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    uint8_t              hbd_md  = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
+    PictureBufferDesc*   src_pic = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     uint32_t             bwidth  = ctx->blk_geom->bwidth;
     uint32_t             bheight = ctx->blk_geom->bheight;
-    EbPictureBufferDesc  pred_desc;
+    PictureBufferDesc    pred_desc;
     pred_desc.border   = 0;
     pred_desc.y_stride = bwidth;
 
     const Mv             mv_0      = {.as_int = cand->block_mi.mv[0].as_int};
     const Mv             mv_1      = {.as_int = cand->block_mi.mv[1].as_int};
-    EbPictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-    EbPictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
+    PictureBufferDesc*   ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc*   ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
 
     bool found_l0 = false;
     for (int bufi = 0; bufi < ctx->cmp_store.pred0_cnt; bufi++) {
@@ -3711,8 +3711,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, ModeDecis
     UNUSED(hbd_md);
     ModeDecisionCandidate* const cand = cand_bf->cand;
 
-    EbPictureBufferDesc* ref_pic_list0      = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-    EbPictureBufferDesc* ref_pic_list1      = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
+    PictureBufferDesc*   ref_pic_list0      = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc*   ref_pic_list1      = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
     SequenceControlSet*  scs                = pcs->scs;
     ScaleFactors         ref0_scale_factors = scs->sf_identity;
     if (!pcs->ppcs->is_not_scaled && ref_pic_list0 != NULL) {
@@ -3751,8 +3751,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, ModeDecis
                                                        ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand = cand_bf->cand;
 
-    EbPictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-    EbPictureBufferDesc* ref_pic_list1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
+    PictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_list1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
     //for light PD1 inter prediction is Luma only for MDS0 and Chroma only for MDS3
     uint32_t            component_mask     = ctx->md_stage == MD_STAGE_0 ? PICTURE_BUFFER_DESC_LUMA_MASK
                        : ctx->lpd1_chroma_comp == COMPONENT_CHROMA       ? PICTURE_BUFFER_DESC_CHROMA_MASK
@@ -3797,9 +3797,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     const uint8_t                bit_depth   = hbd_md ? pcs->scs->static_config.encoder_bit_depth : SVT_EIGHT_BIT;
     const uint8_t                is_compound = is_inter_compound_mode(cand->block_mi.mode);
 
-    EbPictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
     ;
-    EbPictureBufferDesc* ref_pic_list1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
+    PictureBufferDesc* ref_pic_list1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
     ;
     if (cand_bf->cand->block_mi.use_intrabc) {
         svt_aom_get_recon_pic(pcs, &ref_pic_list0, hbd_md);
@@ -3810,7 +3810,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         !cand_bf->cand->block_mi.use_intrabc && // intrabc always uses BILINEAR
         av1_is_interp_needed_md(&cand_bf->cand->block_mi, pcs, ctx->blk_geom->bsize)) {
         interpolation_filter_search(
-            pcs, ctx, cand_bf, ref_pic_list0, ref_pic_list1, hbd_md ? EB_10_BIT_MD : EB_8_BIT_MD, bit_depth);
+            pcs, ctx, cand_bf, ref_pic_list0, ref_pic_list1, hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD, bit_depth);
     }
     uint32_t component_mask = ctx->mds_do_chroma ? PICTURE_BUFFER_DESC_FULL_MASK : PICTURE_BUFFER_DESC_LUMA_MASK;
     // Skip luma prediction if

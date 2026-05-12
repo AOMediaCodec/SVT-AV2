@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureManager_h
-#define EbPictureManager_h
+#ifndef pic_manager_process_h
+#define pic_manager_process_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -23,11 +23,11 @@ extern "C" {
  * Context
  ***************************************/
 typedef struct PictureManagerContext {
-    EbDctor  dctor;
-    EbFifo*  picture_input_fifo_ptr;
-    EbFifo*  picture_manager_output_fifo_ptr;
-    EbFifo*  picture_control_set_fifo_ptr;
-    EbFifo*  recon_coef_fifo_ptr;
+    Dctor    dctor;
+    Fifo*    picture_input_fifo_ptr;
+    Fifo*    picture_manager_output_fifo_ptr;
+    Fifo*    picture_control_set_fifo_ptr;
+    Fifo*    recon_coef_fifo_ptr;
     uint64_t pmgr_dec_order;
     uint64_t consecutive_dec_order;
 
@@ -39,7 +39,7 @@ typedef struct PictureManagerContext {
 /***************************************
  * Extern Function Declaration
  ***************************************/
-SvtErrorType svt_aom_picture_manager_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                   int rate_control_index, uint32_t ppcs_count);
 
 void* svt_aom_picture_manager_kernel(void* input_ptr);
@@ -47,4 +47,4 @@ void* svt_aom_picture_manager_kernel(void* input_ptr);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPictureManager_h
+#endif // pic_manager_process_h

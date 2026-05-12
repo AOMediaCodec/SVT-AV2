@@ -34,18 +34,18 @@
 #include "deblocking_filter.h"
 #include "avm_compat/av2/encoder/rd.h"
 
-static void enc_dec_context_dctor(EbPtr p) {
-    EbThreadContext* thread_ctx = (EbThreadContext*)p;
+static void enc_dec_context_dctor(Ptr p) {
+    ThreadContext*   thread_ctx = (ThreadContext*)p;
     EncDecContext*   obj        = (EncDecContext*)thread_ctx->priv;
-    EB_DELETE(obj->md_ctx);
-    EB_DELETE(obj->input_sample16bit_buffer);
-    EB_FREE_ARRAY(obj);
+    SVT_DELETE(obj->md_ctx);
+    SVT_DELETE(obj->input_sample16bit_buffer);
+    SVT_FREE_ARRAY(obj);
 }
 
 /******************************************************
  * Enc Dec Context Constructor
  ******************************************************/
-SvtErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+SvtErrorType svt_aom_enc_dec_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
                                           int tasks_index) {
     SequenceControlSet*           scs                      = enc_handle_ptr->scs_instance->scs;
     const SvtAv2EncConfiguration* static_config            = &scs->static_config;
@@ -53,7 +53,7 @@ SvtErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbE
     int8_t                        enable_hbd_mode_decision = scs->enable_hbd_mode_decision;
 
     EncDecContext* ed_ctx;
-    EB_CALLOC_ARRAY(ed_ctx, 1);
+    SVT_CALLOC_ARRAY(ed_ctx, 1);
     thread_ctx->priv  = ed_ctx;
     thread_ctx->dctor = enc_dec_context_dctor;
 
@@ -70,31 +70,31 @@ SvtErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbE
     // Prediction Buffer
     ed_ctx->input_sample16bit_buffer = NULL;
     if (ed_ctx->is_16bit) {
-        EB_NEW(ed_ctx->input_sample16bit_buffer,
-               svt_picture_buffer_desc_ctor,
-               &(EbPictureBufferDescInitData){
-                   .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
-                   .max_width          = scs->super_block_size,
-                   .max_height         = scs->super_block_size,
-                   .bit_depth          = SVT_SIXTEEN_BIT,
-                   .border             = 0,
-                   .split_mode         = false,
-                   .color_format       = color_format,
-               });
+        SVT_NEW(ed_ctx->input_sample16bit_buffer,
+                svt_picture_buffer_desc_ctor,
+                &(PictureBufferDescInitData){
+                    .buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK,
+                    .max_width          = scs->super_block_size,
+                    .max_height         = scs->super_block_size,
+                    .bit_depth          = SVT_SIXTEEN_BIT,
+                    .border             = 0,
+                    .split_mode         = false,
+                    .color_format       = color_format,
+                });
     }
     // Mode Decision Context
-    EB_NEW(ed_ctx->md_ctx,
-           svt_aom_mode_decision_context_ctor,
-           scs,
-           color_format,
-           scs->super_block_size,
-           static_config->enc_mode,
-           scs->max_block_cnt,
-           static_config->encoder_bit_depth,
-           0,
-           0,
-           enable_hbd_mode_decision == DEFAULT ? 2 : enable_hbd_mode_decision,
-           scs->seq_qp_mod);
+    SVT_NEW(ed_ctx->md_ctx,
+            svt_aom_mode_decision_context_ctor,
+            scs,
+            color_format,
+            scs->super_block_size,
+            static_config->enc_mode,
+            scs->max_block_cnt,
+            static_config->encoder_bit_depth,
+            0,
+            0,
+            enable_hbd_mode_decision == DEFAULT ? 2 : enable_hbd_mode_decision,
+            scs->seq_qp_mod);
 
     if (enable_hbd_mode_decision) {
         ed_ctx->md_ctx->input_sample16bit_buffer = ed_ctx->input_sample16bit_buffer;
@@ -110,7 +110,7 @@ SvtErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbE
  *************************************************/
 static void reset_segmentation_map(SegmentationNeighborMap* segmentation_map) {
     if (segmentation_map->data != NULL) {
-        EB_MEMSET(segmentation_map->data, ~0, segmentation_map->map_size);
+        SVT_MEMSET(segmentation_map->data, ~0, segmentation_map->map_size);
     }
 }
 
@@ -147,15 +147,15 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
     ed_ctx->bit_depth       = scs->static_config.encoder_bit_depth;
     uint16_t tile_group_idx = ed_ctx->tile_group_index;
     svt_aom_lambda_assign(pcs,
-                          &ed_ctx->pic_fast_lambda[EB_8_BIT_MD],
-                          &ed_ctx->pic_full_lambda[EB_8_BIT_MD],
+                          &ed_ctx->pic_fast_lambda[SVT_8_BIT_MD],
+                          &ed_ctx->pic_full_lambda[SVT_8_BIT_MD],
                           SVT_EIGHT_BIT,
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                           true);
 
     svt_aom_lambda_assign(pcs,
-                          &ed_ctx->pic_fast_lambda[EB_10_BIT_MD],
-                          &ed_ctx->pic_full_lambda[EB_10_BIT_MD],
+                          &ed_ctx->pic_fast_lambda[SVT_10_BIT_MD],
+                          &ed_ctx->pic_full_lambda[SVT_10_BIT_MD],
                           SVT_TEN_BIT,
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                           true);
@@ -219,7 +219,7 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
  *   threads from performing an update (A).
  ******************************************************/
 static bool assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmentInOutIndex, EncDecTasks* taskPtr,
-                                    EbFifo* srmFifoPtr) {
+                                    Fifo* srmFifoPtr) {
     bool     continue_processing_flag = false;
     uint32_t row_segment_index        = 0;
     uint32_t segment_index;
@@ -299,7 +299,7 @@ static bool assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmen
         }
 
         if (feedback_row_index > 0) {
-            EbObjectWrapper* wrapper_ptr;
+            ObjectWrapper* wrapper_ptr;
             svt_get_empty_object(srmFifoPtr, &wrapper_ptr);
             EncDecTasks* feedback_task         = (EncDecTasks*)wrapper_ptr->object_ptr;
             feedback_task->input_type          = ENCDEC_TASKS_ENCDEC_INPUT;
@@ -319,7 +319,7 @@ static bool assign_enc_dec_segments(EncDecSegments* segmentPtr, uint16_t* segmen
 }
 
 #if CONFIG_ENABLE_FILM_GRAIN
-static void svt_av2_add_film_grain(EbPictureBufferDesc* src, EbPictureBufferDesc* dst, AomFilmGrain* film_grain_ptr) {
+static void svt_av2_add_film_grain(PictureBufferDesc* src, PictureBufferDesc* dst, AomFilmGrain* film_grain_ptr) {
     uint8_t *luma, *cb, *cr;
     int32_t  height, width, luma_stride, chroma_stride;
     int32_t  use_high_bit_depth = 0;
@@ -397,7 +397,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
 
     if (!pcs->ppcs->is_alt_ref) {
         bool             is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
-        EbObjectWrapper* output_recon_wrapper_ptr;
+        ObjectWrapper*   output_recon_wrapper_ptr;
         // Get Recon Buffer
         svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
         SvtBufferHeaderType* output_recon_ptr = (SvtBufferHeaderType*)output_recon_wrapper_ptr->object_ptr;
@@ -418,8 +418,8 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
             uint32_t sample_total_count;
             uint8_t* recon_write_ptr;
 
-            EbPictureBufferDesc* recon_ptr;
-            EbPictureBufferDesc* intermediate_buffer_ptr = NULL;
+            PictureBufferDesc* recon_ptr;
+            PictureBufferDesc* intermediate_buffer_ptr = NULL;
             svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
             const uint32_t color_format = recon_ptr->color_format;
@@ -431,7 +431,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
                 AomFilmGrain* film_grain_ptr;
 
                 uint16_t                    padding = scs->super_block_size + 32;
-                EbPictureBufferDescInitData temp_recon_desc_init_data;
+                PictureBufferDescInitData   temp_recon_desc_init_data;
                 temp_recon_desc_init_data.max_width          = (uint16_t)scs->max_input_luma_width;
                 temp_recon_desc_init_data.max_height         = (uint16_t)scs->max_input_luma_height;
                 temp_recon_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
@@ -446,11 +446,11 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
                     temp_recon_desc_init_data.bit_depth = SVT_EIGHT_BIT;
                 }
 
-                EB_NO_THROW_NEW(
-                    intermediate_buffer_ptr, svt_recon_picture_buffer_desc_ctor, (EbPtr)&temp_recon_desc_init_data);
+                SVT_NO_THROW_NEW(
+                    intermediate_buffer_ptr, svt_recon_picture_buffer_desc_ctor, (Ptr)&temp_recon_desc_init_data);
 
                 if (pcs->ppcs->is_ref == true) {
-                    film_grain_ptr = &((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params;
+                    film_grain_ptr = &((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params;
                 } else {
                     film_grain_ptr = &pcs->ppcs->frm_hdr.film_grain_params;
                 }
@@ -558,7 +558,7 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
             }
 
             if (intermediate_buffer_ptr) {
-                EB_DELETE(intermediate_buffer_ptr);
+                SVT_DELETE(intermediate_buffer_ptr);
             }
         }
 
@@ -722,7 +722,7 @@ void free_temporal_filtering_buffer(PictureControlSet* pcs) {
         return;
     }
 
-    EB_DELETE(pcs->ppcs->saved_src_pic);
+    SVT_DELETE(pcs->ppcs->saved_src_pic);
 }
 
 SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory) {
@@ -731,12 +731,12 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
     const uint32_t ss_x = scs->subsampling_x;
     const uint32_t ss_y = scs->subsampling_y;
 
-    EbPictureBufferDesc* recon_ptr;
-    EbPictureBufferDesc* input_pic = (EbPictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc* recon_ptr;
+    PictureBufferDesc* input_pic = (PictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
     svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
     // upscale recon if resized
-    EbPictureBufferDesc* upscaled_recon = NULL;
+    PictureBufferDesc*   upscaled_recon = NULL;
     bool                 is_resized = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
     if (is_resized) {
         superres_params_type spr_params = {input_pic->width, input_pic->height, 0};
@@ -754,7 +754,7 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
     }
 
     if (!is_16bit) {
-        EbPictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
 
         pcs->ppcs->luma_ssim = aom_ssim2(src_pic->y_buffer,
                                          src_pic->y_stride,
@@ -778,18 +778,18 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
                                        scs->chroma_height);
 
         if (free_memory && pcs->ppcs->do_tf == true) {
-            EB_DELETE(pcs->ppcs->saved_src_pic);
+            SVT_DELETE(pcs->ppcs->saved_src_pic);
         }
     } else {
-        EbPictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
 
         // If current source picture was temporally filtered, use an alternative buffer which stores
         // the original source picture. If the picture was not temporally filtered, the source picture
         // must be unpacked. We can use the MSB 8bits from the picture buffer directly, but will generate
         // temporary buffers for the LSB 2bits.
-        EbByte   y_buffer_bit_inc;
-        EbByte   u_buffer_bit_inc;
-        EbByte   v_buffer_bit_inc;
+        Byte     y_buffer_bit_inc;
+        Byte     u_buffer_bit_inc;
+        Byte     v_buffer_bit_inc;
         uint16_t y_stride_bit_inc = src_pic->y_stride_bit_inc;
         uint16_t u_stride_bit_inc = src_pic->u_stride_bit_inc;
         uint16_t v_stride_bit_inc = src_pic->v_stride_bit_inc;
@@ -803,9 +803,9 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
             uint32_t height_y = input_pic->height;
             uint32_t width_y  = input_pic->width;
 
-            EB_MALLOC_ARRAY(y_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->luma_size);
-            EB_MALLOC_ARRAY(u_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
-            EB_MALLOC_ARRAY(v_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
+            SVT_MALLOC_ARRAY(y_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->luma_size);
+            SVT_MALLOC_ARRAY(u_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
+            SVT_MALLOC_ARRAY(v_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
 
             // Y
             svt_c_unpack_compressed_10bit(input_pic->y_buffer_bit_inc,
@@ -867,15 +867,15 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
                                               shift);
 
         if (free_memory && pcs->ppcs->do_tf == true) {
-            EB_DELETE(pcs->ppcs->saved_src_pic);
+            SVT_DELETE(pcs->ppcs->saved_src_pic);
         }
         if (pcs->ppcs->do_tf == false) {
-            EB_FREE_ARRAY(y_buffer_bit_inc);
-            EB_FREE_ARRAY(u_buffer_bit_inc);
-            EB_FREE_ARRAY(v_buffer_bit_inc);
+            SVT_FREE_ARRAY(y_buffer_bit_inc);
+            SVT_FREE_ARRAY(u_buffer_bit_inc);
+            SVT_FREE_ARRAY(v_buffer_bit_inc);
         }
     }
-    EB_DELETE(upscaled_recon);
+    SVT_DELETE(upscaled_recon);
     return SVT_ErrorNone;
 }
 
@@ -902,12 +902,12 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
     const uint32_t ss_x = scs->subsampling_x;
     const uint32_t ss_y = scs->subsampling_y;
 
-    EbPictureBufferDesc* recon_ptr;
-    EbPictureBufferDesc* input_pic = (EbPictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc* recon_ptr;
+    PictureBufferDesc* input_pic = (PictureBufferDesc*)pcs->ppcs->enhanced_unscaled_pic;
     svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
     // upscale recon if resized
-    EbPictureBufferDesc* upscaled_recon = NULL;
+    PictureBufferDesc*   upscaled_recon = NULL;
     bool                 is_resized = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
     if (is_resized) {
         superres_params_type spr_params = {input_pic->width, input_pic->height, 0};
@@ -928,7 +928,7 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
     const int32_t pic_h = input_pic->height - scs->max_input_pad_bottom;
 
     if (!is_16bit) {
-        EbPictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
 
         pcs->ppcs->luma_sse = svt_aom_get_sse(
             src_pic->y_buffer, src_pic->y_stride, recon_ptr->y_buffer, recon_ptr->y_stride, pic_w, pic_h);
@@ -948,18 +948,18 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
                                             pic_h >> ss_y);
 
         if (free_memory && pcs->ppcs->do_tf == true) {
-            EB_DELETE(pcs->ppcs->saved_src_pic);
+            SVT_DELETE(pcs->ppcs->saved_src_pic);
         }
     } else {
-        EbPictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
+        PictureBufferDesc* src_pic = pcs->ppcs->do_tf == true ? pcs->ppcs->saved_src_pic : input_pic;
 
         // If current source picture was temporally filtered, use an alternative buffer which stores
         // the original source picture. If the picture was not temporally filtered, the source picture
         // must be unpacked. We can use the MSB 8bits from the picture buffer directly, but will generate
         // temporary buffers for the LSB 2bits.
-        EbByte   y_buffer_bit_inc;
-        EbByte   u_buffer_bit_inc;
-        EbByte   v_buffer_bit_inc;
+        Byte     y_buffer_bit_inc;
+        Byte     u_buffer_bit_inc;
+        Byte     v_buffer_bit_inc;
         uint16_t y_stride_bit_inc = src_pic->y_stride_bit_inc;
         uint16_t u_stride_bit_inc = src_pic->u_stride_bit_inc;
         uint16_t v_stride_bit_inc = src_pic->v_stride_bit_inc;
@@ -973,9 +973,9 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
             uint32_t height_y = input_pic->height;
             uint32_t width_y  = input_pic->width;
 
-            EB_MALLOC_ARRAY(y_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->luma_size);
-            EB_MALLOC_ARRAY(u_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
-            EB_MALLOC_ARRAY(v_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
+            SVT_MALLOC_ARRAY(y_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->luma_size);
+            SVT_MALLOC_ARRAY(u_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
+            SVT_MALLOC_ARRAY(v_buffer_bit_inc, pcs->ppcs->enhanced_unscaled_pic->chroma_size);
 
             // Y
             svt_c_unpack_compressed_10bit(input_pic->y_buffer_bit_inc,
@@ -1030,23 +1030,23 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
                                           pic_h >> ss_y);
 
         if (free_memory && pcs->ppcs->do_tf == true) {
-            EB_DELETE(pcs->ppcs->saved_src_pic);
+            SVT_DELETE(pcs->ppcs->saved_src_pic);
         }
         if (pcs->ppcs->do_tf == false) {
-            EB_FREE_ARRAY(y_buffer_bit_inc);
-            EB_FREE_ARRAY(u_buffer_bit_inc);
-            EB_FREE_ARRAY(v_buffer_bit_inc);
+            SVT_FREE_ARRAY(y_buffer_bit_inc);
+            SVT_FREE_ARRAY(u_buffer_bit_inc);
+            SVT_FREE_ARRAY(v_buffer_bit_inc);
         }
     }
-    EB_DELETE(upscaled_recon);
+    SVT_DELETE(upscaled_recon);
     return SVT_ErrorNone;
 }
 
 void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
-    EbReferenceObject* ref_object = (EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
+    ReferenceObject* ref_object = (ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
 
-    EbPictureBufferDesc* ref_pic_ptr;
-    EbPictureBufferDesc* ref_pic_16bit_ptr;
+    PictureBufferDesc* ref_pic_ptr;
+    PictureBufferDesc* ref_pic_16bit_ptr;
 
     {
         svt_aom_get_recon_pic(pcs, &ref_pic_ptr, 0);
@@ -1230,7 +1230,7 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
  * padding, compressing, packing, or bit depth conversion.
  */
 static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx,
-                                  EbPictureBufferDesc* input_pic, uint32_t sb_org_x, uint32_t sb_org_y) {
+                                  PictureBufferDesc* input_pic, uint32_t sb_org_x, uint32_t sb_org_y) {
     bool     is_16bit  = ctx->is_16bit;
     uint32_t sb_width  = MIN(scs->sb_size, pcs->ppcs->aligned_width - sb_org_x);
     uint32_t sb_height = MIN(scs->sb_size, pcs->ppcs->aligned_height - sb_org_y);
@@ -1521,7 +1521,7 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
     const int sq_size = bwidth;
 
     if (ctx->depth_refinement_ctrls.cost_band_based_modulation) {
-        uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+        uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
 
         // cost-band-based modulation
         uint64_t max_cost = RDCOST(full_lambda, 16, ctx->depth_refinement_ctrls.max_cost_multiplier * bwidth * bheight);
@@ -1545,8 +1545,8 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
         const uint32_t lower_depth_split_cost_th = ctx->depth_refinement_ctrls.lower_depth_split_cost_th;
         // Skip testing NSQ shapes at parent depth if the rate cost of splitting is very low
         if (lower_depth_split_cost_th && pc_tree->parent->tested_blk[PART_N][0]) {
-            const uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[EB_10_BIT_MD]
-                                                     : ctx->full_sb_lambda_md[EB_8_BIT_MD];
+            const uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
+                                                     : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
             const uint64_t split_rate  = svt_aom_partition_rate_cost(pcs->ppcs,
                                                                     pc_tree->parent->bsize,
                                                                     pc_tree->parent->mi_row,
@@ -1569,8 +1569,8 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
             // If LPD0 was used, use a safer threshold
             split_cost_th += 20;
         }
-        const uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[EB_10_BIT_MD]
-                                                 : ctx->full_sb_lambda_md[EB_8_BIT_MD];
+        const uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
+                                                 : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
         const uint64_t split_rate  = svt_aom_partition_rate_cost(pcs->ppcs,
                                                                 pc_tree->bsize,
                                                                 pc_tree->mi_row,
@@ -1592,13 +1592,13 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
         const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_1, 0);
 
         if (pcs->slice_type != I_SLICE && is_ref_l0_avail) {
-            EbReferenceObject* ref_obj_l0 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+            ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
 
             uint8_t sb_min_sq_size = ref_obj_l0->sb_min_sq_size[ctx->sb_index];
             uint8_t sb_max_sq_size = ref_obj_l0->sb_max_sq_size[ctx->sb_index];
 
             if (pcs->slice_type == B_SLICE && is_ref_l1_avail && pcs->ppcs->ref_list1_count_try) {
-                EbReferenceObject* ref_obj_l1 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                ReferenceObject* ref_obj_l1   = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
                 sb_min_sq_size                = MIN(sb_min_sq_size, ref_obj_l1->sb_min_sq_size[ctx->sb_index]);
                 sb_max_sq_size                = MAX(sb_max_sq_size, ref_obj_l1->sb_max_sq_size[ctx->sb_index]);
             }
@@ -1643,7 +1643,8 @@ static void is_parent_to_current_deviation_small(PictureControlSet* pcs, ModeDec
 
         const int      bwidth      = SV1_block_size_wide[pc_tree->bsize];
         const int      bheight     = SV1_block_size_high[pc_tree->bsize];
-        const uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+        const uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD]
+                                                 : ctx->full_lambda_md[SVT_8_BIT_MD];
 
         uint64_t max_cost = ctx->depth_refinement_ctrls.parent_max_cost_th_mult
             ? RDCOST(full_lambda,
@@ -1720,8 +1721,8 @@ static void is_child_to_current_deviation_small(PictureControlSet* pcs, ModeDeci
 
         int64_t child_to_current_deviation;
         child_cost                      = (child_cost / child_cnt) * 4;
-        const uint32_t full_lambda      = ctx->hbd_md ? ctx->full_sb_lambda_md[EB_10_BIT_MD]
-                                                      : ctx->full_sb_lambda_md[EB_8_BIT_MD];
+        const uint32_t full_lambda      = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
+                                                      : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
         const uint64_t child_split_rate = svt_aom_partition_rate_cost(pcs->ppcs,
                                                                       pc_tree->bsize,
                                                                       pc_tree->mi_row,
@@ -2101,8 +2102,8 @@ static void lpd1_detector_post_pd0(PictureControlSet* pcs, ModeDecisionContext* 
                     // the reference pic unavailable to avoid using wrong info
                     const bool is_ref_l0_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_0, 0);
                     if (pcs->ppcs->ref_list0_count_try && is_ref_l0_avail) {
-                        EbReferenceObject* ref_obj_l0 =
-                            (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+                        ReferenceObject* ref_obj_l0 =
+                            (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
                         // flat ipp should not use hierarchical concept
                         if (ref_obj_l0->tmp_layer_idx <= pcs->temporal_layer_index || pcs->scs->use_flat_ipp) {
                             l0_was_intra += ref_obj_l0->sb_intra[md_ctx->sb_index];
@@ -2115,8 +2116,8 @@ static void lpd1_detector_post_pd0(PictureControlSet* pcs, ModeDecisionContext* 
                     uint8_t    l1_refs         = 0;
                     const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_1, 0);
                     if (pcs->ppcs->ref_list1_count_try && is_ref_l1_avail) {
-                        EbReferenceObject* ref_obj_l1 =
-                            (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                        ReferenceObject* ref_obj_l1 =
+                            (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
                         // flat ipp should not use hierarchical concept
                         if (ref_obj_l1->tmp_layer_idx <= pcs->temporal_layer_index || pcs->scs->use_flat_ipp) {
                             l1_was_intra += ref_obj_l1->sb_intra[md_ctx->sb_index];
@@ -2143,7 +2144,7 @@ static void lpd1_detector_post_pd0(PictureControlSet* pcs, ModeDecisionContext* 
                 const uint32_t nz_coeffs = pc_tree->tested_blk[PART_N][0] ? pc_tree->block_data[PART_N][0]->cnt_nz_coeff
                                                                           : (uint32_t)~0;
 
-                const uint32_t lambda = md_ctx->full_sb_lambda_md[EB_8_BIT_MD]; // light-PD1 assumes 8-bit MD
+                const uint32_t lambda = md_ctx->full_sb_lambda_md[SVT_8_BIT_MD]; // light-PD1 assumes 8-bit MD
                 const uint32_t rate   = md_ctx->lpd1_ctrls.cost_th_rate[pd1_lvl];
                 const uint32_t dist   = md_ctx->lpd1_ctrls.cost_th_dist[pd1_lvl];
                 /* dist << 14 is equivalent to 64 * 64 * 4 * dist (64 * 64 so the distortion is the per-pixel SSD) and 4 because
@@ -2211,8 +2212,8 @@ static void lpd1_detector_skip_pd0(PictureControlSet* pcs, ModeDecisionContext* 
                     // the reference pic unavailable to avoid using wrong info
                     const bool is_ref_l0_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_0, 0);
                     if (pcs->ppcs->ref_list0_count_try && is_ref_l0_avail) {
-                        EbReferenceObject* ref_obj_l0 =
-                            (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+                        ReferenceObject* ref_obj_l0 =
+                            (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
                         // flat ipp should not use hierarchical concept
                         if (ref_obj_l0->tmp_layer_idx <= pcs->temporal_layer_index || pcs->scs->use_flat_ipp) {
                             if (ref_obj_l0->slice_type != I_SLICE) {
@@ -2241,8 +2242,8 @@ static void lpd1_detector_skip_pd0(PictureControlSet* pcs, ModeDecisionContext* 
                     // Get list 1 refs' info
                     const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_1, 0);
                     if (pcs->ppcs->ref_list1_count_try && is_ref_l1_avail) {
-                        EbReferenceObject* ref_obj_l1 =
-                            (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                        ReferenceObject* ref_obj_l1 =
+                            (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
                         // flat ipp should not use hierarchical concept
                         if (ref_obj_l1->tmp_layer_idx <= pcs->temporal_layer_index || pcs->scs->use_flat_ipp) {
                             if (ref_obj_l1->slice_type != I_SLICE) {
@@ -2392,8 +2393,8 @@ static void lpd0_detector(PictureControlSet* pcs, ModeDecisionContext* md_ctx, u
                     // the reference pic unavailable to avoid using wrong info
                     const bool is_ref_l0_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_0, 0);
                     if (pcs->ppcs->ref_list0_count_try && is_ref_l0_avail) {
-                        EbReferenceObject* ref_obj_l0 =
-                            (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+                        ReferenceObject* ref_obj_l0 =
+                            (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
                         if (ref_obj_l0->tmp_layer_idx <= pcs->temporal_layer_index || pcs->scs->use_flat_ipp) {
                             l0_was_intra += ref_obj_l0->sb_intra[md_ctx->sb_index];
                             l0_refs++;
@@ -2405,8 +2406,8 @@ static void lpd0_detector(PictureControlSet* pcs, ModeDecisionContext* md_ctx, u
                     uint8_t    l1_refs         = 0;
                     const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_1, 0);
                     if (pcs->ppcs->ref_list1_count_try && is_ref_l1_avail) {
-                        EbReferenceObject* ref_obj_l1 =
-                            (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                        ReferenceObject* ref_obj_l1 =
+                            (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
                         if (ref_obj_l1->tmp_layer_idx <= pcs->temporal_layer_index || pcs->scs->use_flat_ipp) {
                             l1_was_intra += ref_obj_l1->sb_intra[md_ctx->sb_index];
                             l1_refs++;
@@ -2487,18 +2488,18 @@ static void lpd0_detector(PictureControlSet* pcs, ModeDecisionContext* md_ctx, u
 
 static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) {
     if (!ctx->palette_buffer) {
-        EB_MALLOC_OBJECT(ctx->palette_buffer);
+        SVT_MALLOC_OBJECT(ctx->palette_buffer);
     }
 
     if (!ctx->palette_cand_array) {
-        EB_MALLOC_ARRAY(ctx->palette_cand_array, MAX_PAL_CAND);
+        SVT_MALLOC_ARRAY(ctx->palette_cand_array, MAX_PAL_CAND);
         for (int cd = 0; cd < MAX_PAL_CAND; cd++) {
-            EB_MALLOC_ARRAY(ctx->palette_cand_array[cd].color_idx_map, MAX_PALETTE_SQUARE);
+            SVT_MALLOC_ARRAY(ctx->palette_cand_array[cd].color_idx_map, MAX_PALETTE_SQUARE);
         }
     }
 
     if (!ctx->palette_size_array_0) {
-        EB_MALLOC_ARRAY(ctx->palette_size_array_0, MAX_PAL_CAND);
+        SVT_MALLOC_ARRAY(ctx->palette_size_array_0, MAX_PAL_CAND);
     }
 
     return SVT_ErrorNone;
@@ -2547,14 +2548,14 @@ static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx)
  ********************************************************************************/
 void* svt_aom_mode_decision_kernel(void* input_ptr) {
     // Context & SCS & PCS
-    EbThreadContext* thread_ctx = (EbThreadContext*)input_ptr;
+    ThreadContext*   thread_ctx = (ThreadContext*)input_ptr;
     EncDecContext*   ed_ctx     = (EncDecContext*)thread_ctx->priv;
 
     // Input
-    EbObjectWrapper* enc_dec_tasks_wrapper;
+    ObjectWrapper* enc_dec_tasks_wrapper;
 
     // Output
-    EbObjectWrapper* enc_dec_results_wrapper;
+    ObjectWrapper*   enc_dec_results_wrapper;
     EncDecResults*   enc_dec_results;
     // SB Loop variables
     SuperBlock* sb_ptr;
@@ -2580,7 +2581,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
     for (;;) {
         // Get Mode Decision Results
-        EB_GET_FULL_OBJECT(ed_ctx->mode_decision_input_fifo_ptr, &enc_dec_tasks_wrapper);
+        SVT_GET_FULL_OBJECT(ed_ctx->mode_decision_input_fifo_ptr, &enc_dec_tasks_wrapper);
 
         EncDecTasks*             enc_dec_tasks = (EncDecTasks*)enc_dec_tasks_wrapper->object_ptr;
         PictureControlSet*       pcs           = (PictureControlSet*)enc_dec_tasks->pcs_wrapper->object_ptr;
@@ -2605,7 +2606,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
         // Bypass encdec for the first pass
         if (svt_aom_is_pic_skipped(pcs->ppcs)) {
             svt_release_object(pcs->ppcs->me_data_wrapper);
-            pcs->ppcs->me_data_wrapper = (EbObjectWrapper*)NULL;
+            pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
             pcs->ppcs->pa_me_data      = NULL;
             // Get Empty EncDec Results
             svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr, &enc_dec_results_wrapper);
@@ -2624,7 +2625,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                 svt_aom_init_enc_dec_segement(pcs->ppcs);
 
                 // post tile based encdec task
-                EbObjectWrapper* enc_dec_re_encode_tasks_wrapper;
+                ObjectWrapper*   enc_dec_re_encode_tasks_wrapper;
                 uint16_t         tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
                 for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
                     svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr, &enc_dec_re_encode_tasks_wrapper);
@@ -3002,8 +3003,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             uint32_t       blk_index     = 0;
                             while (blk_index < max_block_cnt) {
                                 if (md_ctx->md_blk_arr_nsq[blk_index].palette_mem) {
-                                    EB_FREE_ARRAY(md_ctx->md_blk_arr_nsq[blk_index].palette_info->color_idx_map);
-                                    EB_FREE_ARRAY(md_ctx->md_blk_arr_nsq[blk_index].palette_info);
+                                    SVT_FREE_ARRAY(md_ctx->md_blk_arr_nsq[blk_index].palette_info->color_idx_map);
+                                    SVT_FREE_ARRAY(md_ctx->md_blk_arr_nsq[blk_index].palette_info);
                                     md_ctx->md_blk_arr_nsq[blk_index].palette_mem = 0;
                                 }
                                 blk_index++;
@@ -3021,7 +3022,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             if (sb_index == 0) {
                                 svt_av2_loop_filter_init(pcs);
                                 svt_av2_pick_filter_level(
-                                    (EbPictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_Q);
+                                    (PictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_Q);
                                 svt_av2_loop_filter_frame_init(&pcs->ppcs->frm_hdr, &pcs->ppcs->lf_info, 0, 3);
                             }
 
@@ -3035,7 +3036,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                 scs->static_config.recon_enabled) {
                                 if (pcs->ppcs->frm_hdr.loop_filter_params.filter_level[0] ||
                                     pcs->ppcs->frm_hdr.loop_filter_params.filter_level[1]) {
-                                    EbPictureBufferDesc* recon_buffer;
+                                    PictureBufferDesc* recon_buffer;
                                     svt_aom_get_recon_pic(pcs, &recon_buffer, ed_ctx->is_16bit);
                                     uint32_t sb_width = MIN(scs->sb_size, pcs->ppcs->aligned_width - sb_origin_x);
                                     uint8_t  last_col = ((sb_origin_x + sb_width) == pcs->ppcs->aligned_width) ? 1 : 0;
@@ -3077,9 +3078,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             EcBlkStruct* final_blk_arr = &(sb_ptr->final_blk_arr[blk_cnt]);
                             if (final_blk_arr->palette_info != NULL) {
                                 assert(final_blk_arr->palette_info->color_idx_map != NULL && "free palette:Null");
-                                EB_FREE(final_blk_arr->palette_info->color_idx_map);
+                                SVT_FREE(final_blk_arr->palette_info->color_idx_map);
                                 final_blk_arr->palette_info->color_idx_map = NULL;
-                                EB_FREE(final_blk_arr->palette_info);
+                                SVT_FREE(final_blk_arr->palette_info);
                             }
                         }
                     }
@@ -3088,7 +3089,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     mdc_init_qp_update(pcs);
                     // init segment for re-encode frame
                     svt_aom_init_enc_dec_segement(pcs->ppcs);
-                    EbObjectWrapper* enc_dec_re_encode_tasks_wrapper;
+                    ObjectWrapper*   enc_dec_re_encode_tasks_wrapper;
                     uint16_t         tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
                     for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
                         svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr, &enc_dec_re_encode_tasks_wrapper);
@@ -3104,12 +3105,12 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     }
 
                 } else {
-                    EB_FREE_ARRAY(pcs->ec_ctx_array);
+                    SVT_FREE_ARRAY(pcs->ec_ctx_array);
                     // Copy film grain data from parent picture set to the reference object for
                     // further reference
                     if (scs->seq_header.film_grain_params_present) {
                         if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
-                            ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params =
+                            ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->film_grain_params =
                                 pcs->ppcs->frm_hdr.film_grain_params;
                         }
                     }
@@ -3119,15 +3120,15 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     // multi-threading.
                     if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
                         for (int frame = SV1_LAST_FRAME; frame <= SV1_ALTREF_FRAME; ++frame) {
-                            ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->global_motion[frame] =
+                            ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->global_motion[frame] =
                                 pcs->ppcs->global_motion[frame];
                         }
                     }
                     pcs->ppcs->av1x->rdmult =
-                        ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD];
+                        ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD];
                     if (pcs->ppcs->superres_total_recode_loop == 0) {
                         svt_release_object(pcs->ppcs->me_data_wrapper);
-                        pcs->ppcs->me_data_wrapper = (EbObjectWrapper*)NULL;
+                        pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
                         pcs->ppcs->pa_me_data      = NULL;
                     }
                     // Get Empty EncDec Results

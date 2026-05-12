@@ -615,7 +615,7 @@ static inline uint32_t sadwxh_neon(const uint8_t* src, uint32_t src_stride, cons
             }
 
             while (w != 0) {
-                sum += EB_ABS_DIFF(src_ptr[w - 1], ref_ptr[w - 1]);
+                sum += SVT_ABS_DIFF(src_ptr[w - 1], ref_ptr[w - 1]);
 
                 w--;
             }

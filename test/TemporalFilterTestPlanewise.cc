@@ -1571,7 +1571,7 @@ INSTANTIATE_TEST_SUITE_P(
 #endif  // ARCH_AARCH64
 
 typedef void (*get_final_filtered_pixels_fn)(
-    MeContext *me_ctx, EbByte *src_center_ptr_start,
+    MeContext *me_ctx, Byte *src_center_ptr_start,
     uint16_t **altref_buffer_highbd_start, uint32_t **accum, uint16_t **count,
     const uint32_t *stride, int blk_y_src_offset, int blk_ch_src_offset,
     uint16_t blk_width_ch, uint16_t blk_height_ch, bool is_highbd);
@@ -1583,8 +1583,8 @@ class TemporalFilterTestGetFinalFilteredPixels
     uint32_t width;
     uint32_t height;
     uint32_t width_stride[3];
-    EbByte org_src_center_ptr_start[3];
-    EbByte ref_src_center_ptr_start[3];
+    Byte org_src_center_ptr_start[3];
+    Byte ref_src_center_ptr_start[3];
     size_t src_center_ptr_start_size;
     uint16_t *org_altref_buffer_highbd_start[3];
     uint16_t *ref_altref_buffer_highbd_start[3];
@@ -1605,9 +1605,9 @@ class TemporalFilterTestGetFinalFilteredPixels
         for (int color_channel = 0; color_channel < 3; ++color_channel) {
             width_stride[color_channel] = width + 5;
             org_src_center_ptr_start[color_channel] =
-                (EbByte)malloc(src_center_ptr_start_size * sizeof(uint8_t));
+                (Byte)malloc(src_center_ptr_start_size * sizeof(uint8_t));
             ref_src_center_ptr_start[color_channel] =
-                (EbByte)malloc(src_center_ptr_start_size * sizeof(uint8_t));
+                (Byte)malloc(src_center_ptr_start_size * sizeof(uint8_t));
             org_altref_buffer_highbd_start[color_channel] = (uint16_t *)malloc(
                 altref_buffer_highbd_start_size * sizeof(uint16_t));
             ref_altref_buffer_highbd_start[color_channel] = (uint16_t *)malloc(
@@ -1755,7 +1755,7 @@ class TemporalFilterTestApplyFilteringCentral
     uint16_t *ref_count[3];
     uint16_t *test_count[3];
     MeContext *me_ctx;
-    EbPictureBufferDesc input_picture_central;
+    PictureBufferDesc input_picture_central;
 
   public:
     TemporalFilterTestApplyFilteringCentral() {
@@ -1852,9 +1852,9 @@ class TemporalFilterTestApplyFilteringCentral
 };
 
 typedef void (*apply_filtering_central_fn)(
-    MeContext *me_ctx, EbPictureBufferDesc *input_picture_ptr_central,
-    EbByte *src, uint32_t **accum, uint16_t **count, uint16_t blk_width,
-    uint16_t blk_height, uint32_t ss_x, uint32_t ss_y);
+    MeContext *me_ctx, PictureBufferDesc *input_picture_ptr_central, Byte *src,
+    uint32_t **accum, uint16_t **count, uint16_t blk_width, uint16_t blk_height,
+    uint32_t ss_x, uint32_t ss_y);
 
 class TemporalFilterTestApplyFilteringCentralLbd
     : public TemporalFilterTestApplyFilteringCentral<
@@ -1890,7 +1890,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 typedef void (*apply_filtering_central_highbd_fn)(
-    MeContext *me_ctx, EbPictureBufferDesc *input_picture_ptr_central,
+    MeContext *me_ctx, PictureBufferDesc *input_picture_ptr_central,
     uint16_t **src_16bit, uint32_t **accum, uint16_t **count,
     uint16_t blk_width, uint16_t blk_height, uint32_t ss_x, uint32_t ss_y);
 

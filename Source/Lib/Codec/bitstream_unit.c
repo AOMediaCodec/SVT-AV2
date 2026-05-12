@@ -21,9 +21,9 @@
 #include <stdio.h>
 #endif
 
-static void output_bitstream_unit_dctor(EbPtr p) {
+static void output_bitstream_unit_dctor(Ptr p) {
     OutputBitstreamUnit* obj = (OutputBitstreamUnit*)p;
-    EB_FREE_ARRAY(obj->buffer_begin_av1);
+    SVT_FREE_ARRAY(obj->buffer_begin_av1);
 }
 
 /**********************************
@@ -33,7 +33,7 @@ SvtErrorType svt_aom_output_bitstream_unit_ctor(OutputBitstreamUnit* bitstream_p
     bitstream_ptr->dctor = output_bitstream_unit_dctor;
     if (buffer_size) {
         bitstream_ptr->size = buffer_size;
-        EB_MALLOC_ARRAY(bitstream_ptr->buffer_begin_av1, bitstream_ptr->size);
+        SVT_MALLOC_ARRAY(bitstream_ptr->buffer_begin_av1, bitstream_ptr->size);
         bitstream_ptr->buffer_av1 = bitstream_ptr->buffer_begin_av1;
     } else {
         bitstream_ptr->size             = 0;
@@ -67,7 +67,7 @@ SvtErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitst
         uint64_t offset = output_bitstream_ptr->buffer_av1 - output_bitstream_ptr->buffer_begin_av1;
         assert(output_bitstream_ptr->buffer_av1 >= output_bitstream_ptr->buffer_begin_av1);
         output_bitstream_ptr->size = sz;
-        EB_REALLOC_ARRAY(output_bitstream_ptr->buffer_begin_av1, output_bitstream_ptr->size);
+        SVT_REALLOC_ARRAY(output_bitstream_ptr->buffer_begin_av1, output_bitstream_ptr->size);
         output_bitstream_ptr->buffer_av1 = output_bitstream_ptr->buffer_begin_av1 + offset;
     }
     return SVT_ErrorNone;

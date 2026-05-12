@@ -1172,7 +1172,7 @@ DECLARE_ALIGNED(16, static const int16_t, av1_default_iscan_32x32[1024]) = {
 
 const int tx_type_to_scan_index[TX_TYPES] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 2, 1, 2};
 
-const ScanOrder eb_av1_scan_orders[SV1_TX_SIZES_ALL][3] = {
+const ScanOrder svt_av1_scan_orders[SV1_TX_SIZES_ALL][3] = {
     {
         // SV1_TX_4X4
         {default_scan_4x4, av1_default_iscan_4x4},
@@ -1547,7 +1547,7 @@ static const int8_t eb_av1_nz_map_ctx_offset_32x8[256] = {
     21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21,
 };
 
-const int8_t *eb_av1_nz_map_ctx_offset[19] = {
+const int8_t *svt_av1_nz_map_ctx_offset[19] = {
     eb_av1_nz_map_ctx_offset_4x4, // SV1_TX_4X4
     eb_av1_nz_map_ctx_offset_8x8, // SV1_TX_8X8
     eb_av1_nz_map_ctx_offset_16x16, // SV1_TX_16X16

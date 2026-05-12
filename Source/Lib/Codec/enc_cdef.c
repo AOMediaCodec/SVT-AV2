@@ -237,7 +237,7 @@ void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     FrameHeader*             frm_hdr  = &ppcs->frm_hdr;
     bool                     is_16bit = scs->is_16bit_pipeline;
 
-    EbPictureBufferDesc* recon_pic;
+    PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
 
     const int32_t num_planes = av1_num_planes(&scs->seq_header.color_config);
@@ -380,7 +380,7 @@ void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
                 }
 
                 coffset             = fbc * MI_SIZE_64X64 << mi_wide_l2[pli];
-                EbByte   rec_buff   = recon_pic->buffer[pli];
+                Byte     rec_buff   = recon_pic->buffer[pli];
                 uint32_t rec_stride = recon_pic->stride[pli];
                 if (pli) {
                     level        = uv_level;
@@ -800,7 +800,7 @@ void finish_cdef_search(PictureControlSet* pcs) {
 
     if (cdef_search_ctrls->use_reference_cdef_fs) {
         int32_t* sb_index;
-        EB_MALLOC_ARRAY_NO_CHECK(sb_index, nvfb * nhfb);
+        SVT_MALLOC_ARRAY_NO_CHECK(sb_index, nvfb * nhfb);
         int32_t best_gi = 0;
         sb_count        = 0;
         assert(sb_index != NULL);
@@ -848,20 +848,20 @@ void finish_cdef_search(PictureControlSet* pcs) {
         frm_hdr->cdef_params.cdef_damping        = pri_damping;
         frm_hdr->cdef_params.cdef_y_strength[0]  = cdef_search_ctrls->pred_y_f;
         frm_hdr->cdef_params.cdef_uv_strength[0] = cdef_search_ctrls->pred_uv_f;
-        EB_FREE_ARRAY(sb_index);
+        SVT_FREE_ARRAY(sb_index);
         return;
     }
     int32_t* sb_index;
     // to keep track of the sb_address in units of SBs (not mi_size)
     int32_t* sb_addr;
-    EB_MALLOC_ARRAY_NO_CHECK(sb_index, nvfb * nhfb);
-    EB_MALLOC_ARRAY_NO_CHECK(sb_addr, nvfb * nhfb);
+    SVT_MALLOC_ARRAY_NO_CHECK(sb_index, nvfb * nhfb);
+    SVT_MALLOC_ARRAY_NO_CHECK(sb_addr, nvfb * nhfb);
     assert(sb_index != NULL);
     assert(sb_addr != NULL);
 
     uint64_t** mse[2];
-    EB_MALLOC_ARRAY_NO_CHECK(mse[0], nvfb * nhfb);
-    EB_MALLOC_ARRAY_NO_CHECK(mse[1], nvfb * nhfb);
+    SVT_MALLOC_ARRAY_NO_CHECK(mse[0], nvfb * nhfb);
+    SVT_MALLOC_ARRAY_NO_CHECK(mse[1], nvfb * nhfb);
     assert(mse[0] != NULL);
     assert(mse[1] != NULL);
 
@@ -1033,8 +1033,8 @@ void finish_cdef_search(PictureControlSet* pcs) {
     }
     //cdef_pri_damping & cdef_sec_damping consolidated to cdef_damping
     frm_hdr->cdef_params.cdef_damping = 3 + (frm_hdr->quantization_params.base_q_idx >> 6);
-    EB_FREE_ARRAY(mse[0]);
-    EB_FREE_ARRAY(mse[1]);
-    EB_FREE_ARRAY(sb_index);
-    EB_FREE_ARRAY(sb_addr);
+    SVT_FREE_ARRAY(mse[0]);
+    SVT_FREE_ARRAY(mse[1]);
+    SVT_FREE_ARRAY(sb_index);
+    SVT_FREE_ARRAY(sb_addr);
 }

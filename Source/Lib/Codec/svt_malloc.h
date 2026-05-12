@@ -8,8 +8,8 @@
 * Media Patent License 1.0 was not distributed with this source code in the
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
-#ifndef EbMalloc_h
-#define EbMalloc_h
+#ifndef svt_malloc_h
+#define svt_malloc_h
 #include <stdlib.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -104,11 +104,11 @@ void svt_print_alloc_fail_impl(const char* file, int line);
 void svt_print_memory_usage(void);
 void svt_increase_component_count(void);
 void svt_decrease_component_count(void);
-void svt_add_mem_entry_impl(void* ptr, EbPtrType type, size_t count, const char* file, uint32_t line);
-void svt_remove_mem_entry(void* ptr, EbPtrType type);
+void svt_add_mem_entry_impl(void* ptr, PtrType type, size_t count, const char* file, uint32_t line);
+void svt_remove_mem_entry(void* ptr, PtrType type);
 
-#define EB_ADD_MEM_ENTRY(p, type, count) svt_add_mem_entry_impl(p, type, count, __FILE__, EB_LINE_NUM)
-#define EB_REMOVE_MEM_ENTRY(p, type) svt_remove_mem_entry(p, type);
+#define SVT_ADD_MEM_ENTRY(p, type, count) svt_add_mem_entry_impl(p, type, count, __FILE__, SVT_LINE_NUM)
+#define SVT_REMOVE_MEM_ENTRY(p, type) svt_remove_mem_entry(p, type);
 
 #else
 #define svt_print_memory_usage() \
@@ -120,214 +120,214 @@ void svt_remove_mem_entry(void* ptr, EbPtrType type);
 #define svt_decrease_component_count() \
     do {                               \
     } while (0)
-#define EB_ADD_MEM_ENTRY(p, type, count) \
-    do {                                 \
-        (void)(p);                       \
-        (void)(count);                   \
+#define SVT_ADD_MEM_ENTRY(p, type, count) \
+    do {                                  \
+        (void)(p);                        \
+        (void)(count);                    \
     } while (0)
-#define EB_REMOVE_MEM_ENTRY(p, type) \
-    do {                             \
-        (void)(p);                   \
+#define SVT_REMOVE_MEM_ENTRY(p, type) \
+    do {                              \
+        (void)(p);                    \
     } while (0)
 
 #endif //DEBUG_MEMORY_USAGE
 
-#define EB_NO_THROW_ADD_MEM(p, size, type)                    \
-    do {                                                      \
-        if (!p)                                               \
-            svt_print_alloc_fail_impl(__FILE__, EB_LINE_NUM); \
-        else                                                  \
-            EB_ADD_MEM_ENTRY(p, type, size);                  \
+#define SVT_NO_THROW_ADD_MEM(p, size, type)                    \
+    do {                                                       \
+        if (!p)                                                \
+            svt_print_alloc_fail_impl(__FILE__, SVT_LINE_NUM); \
+        else                                                   \
+            SVT_ADD_MEM_ENTRY(p, type, size);                  \
     } while (0)
 
-#define EB_CHECK_MEM(p)                            \
+#define SVT_CHECK_MEM(p)                           \
     do {                                           \
         if (!p)                                    \
             return SVT_ErrorInsufficientResources; \
     } while (0)
 
-#define EB_ADD_MEM(p, size, type)           \
+#define SVT_ADD_MEM(p, size, type)           \
+    do {                                     \
+        SVT_NO_THROW_ADD_MEM(p, size, type); \
+        SVT_CHECK_MEM(p);                    \
+    } while (0)
+
+#define SVT_NO_THROW_MALLOC(pointer, size)                 \
+    do {                                                   \
+        void* malloced_p = malloc(size);                   \
+        SVT_NO_THROW_ADD_MEM(malloced_p, size, SVT_N_PTR); \
+        pointer = malloced_p;                              \
+    } while (0)
+
+#define SVT_MALLOC(pointer, size)           \
     do {                                    \
-        EB_NO_THROW_ADD_MEM(p, size, type); \
-        EB_CHECK_MEM(p);                    \
+        SVT_NO_THROW_MALLOC(pointer, size); \
+        SVT_CHECK_MEM(pointer);             \
     } while (0)
 
-#define EB_NO_THROW_MALLOC(pointer, size)                \
-    do {                                                 \
-        void* malloced_p = malloc(size);                 \
-        EB_NO_THROW_ADD_MEM(malloced_p, size, EB_N_PTR); \
-        pointer = malloced_p;                            \
+#define SVT_MALLOC_NO_CHECK(pointer, size)  \
+    do {                                    \
+        SVT_NO_THROW_MALLOC(pointer, size); \
     } while (0)
 
-#define EB_MALLOC(pointer, size)           \
-    do {                                   \
-        EB_NO_THROW_MALLOC(pointer, size); \
-        EB_CHECK_MEM(pointer);             \
+#define SVT_MALLOC_OBJECT(pointer)                        \
+    do {                                                  \
+        SVT_NO_THROW_MALLOC(pointer, sizeof(*(pointer))); \
+        SVT_CHECK_MEM(pointer);                           \
     } while (0)
 
-#define EB_MALLOC_NO_CHECK(pointer, size)  \
-    do {                                   \
-        EB_NO_THROW_MALLOC(pointer, size); \
+#define SVT_MALLOC_OBJECT_NO_CHECK(pointer)               \
+    do {                                                  \
+        SVT_NO_THROW_MALLOC(pointer, sizeof(*(pointer))); \
     } while (0)
 
-#define EB_MALLOC_OBJECT(pointer)                        \
-    do {                                                 \
-        EB_NO_THROW_MALLOC(pointer, sizeof(*(pointer))); \
-        EB_CHECK_MEM(pointer);                           \
+#define SVT_NO_THROW_CALLOC(pointer, count, size)               \
+    do {                                                        \
+        pointer = calloc(count, size);                          \
+        SVT_NO_THROW_ADD_MEM(pointer, count * size, SVT_C_PTR); \
     } while (0)
 
-#define EB_MALLOC_OBJECT_NO_CHECK(pointer)               \
-    do {                                                 \
-        EB_NO_THROW_MALLOC(pointer, sizeof(*(pointer))); \
+#define SVT_CALLOC(pointer, count, size)           \
+    do {                                           \
+        SVT_NO_THROW_CALLOC(pointer, count, size); \
+        SVT_CHECK_MEM(pointer);                    \
     } while (0)
 
-#define EB_NO_THROW_CALLOC(pointer, count, size)              \
-    do {                                                      \
-        pointer = calloc(count, size);                        \
-        EB_NO_THROW_ADD_MEM(pointer, count * size, EB_C_PTR); \
+#define SVT_CALLOC_NO_CHECK(pointer, count, size)  \
+    do {                                           \
+        SVT_NO_THROW_CALLOC(pointer, count, size); \
     } while (0)
 
-#define EB_CALLOC(pointer, count, size)           \
+#define SVT_FREE(pointer)                         \
     do {                                          \
-        EB_NO_THROW_CALLOC(pointer, count, size); \
-        EB_CHECK_MEM(pointer);                    \
+        SVT_REMOVE_MEM_ENTRY(pointer, SVT_N_PTR); \
+        free(pointer);                            \
+        pointer = NULL;                           \
     } while (0)
 
-#define EB_CALLOC_NO_CHECK(pointer, count, size)  \
-    do {                                          \
-        EB_NO_THROW_CALLOC(pointer, count, size); \
+#define SVT_FREE_ARRAY(pa) SVT_FREE(pa);
+
+#define SVT_MALLOC_ARRAY(pa, count)              \
+    do {                                         \
+        SVT_MALLOC(pa, sizeof(*(pa)) * (count)); \
     } while (0)
 
-#define EB_FREE(pointer)                        \
-    do {                                        \
-        EB_REMOVE_MEM_ENTRY(pointer, EB_N_PTR); \
-        free(pointer);                          \
-        pointer = NULL;                         \
+#define SVT_MALLOC_ARRAY_NO_CHECK(pa, count)              \
+    do {                                                  \
+        SVT_MALLOC_NO_CHECK(pa, sizeof(*(pa)) * (count)); \
     } while (0)
 
-#define EB_FREE_ARRAY(pa) EB_FREE(pa);
-
-#define EB_MALLOC_ARRAY(pa, count)              \
-    do {                                        \
-        EB_MALLOC(pa, sizeof(*(pa)) * (count)); \
+#define SVT_REALLOC_ARRAY(pa, count)             \
+    do {                                         \
+        size_t s_ra = sizeof(*(pa)) * (count);   \
+        void*  p_ra = realloc(pa, s_ra);         \
+        if (p_ra) {                              \
+            SVT_REMOVE_MEM_ENTRY(pa, SVT_N_PTR); \
+            SVT_ADD_MEM(p_ra, s_ra, SVT_N_PTR);  \
+        } else {                                 \
+            SVT_FREE(pa);                        \
+        }                                        \
+        pa = p_ra;                               \
     } while (0)
 
-#define EB_MALLOC_ARRAY_NO_CHECK(pa, count)              \
-    do {                                                 \
-        EB_MALLOC_NO_CHECK(pa, sizeof(*(pa)) * (count)); \
+#define SVT_REALLOC_ARRAY_NO_CHECK(pa, count)             \
+    do {                                                  \
+        size_t    s_ra = sizeof(*(pa)) * (count);         \
+        uintptr_t pa_i = (uintptr_t)pa;                   \
+        void*     p_ra = realloc(pa, s_ra);               \
+        if (p_ra) {                                       \
+            SVT_REMOVE_MEM_ENTRY((void*)pa_i, SVT_N_PTR); \
+            SVT_NO_THROW_ADD_MEM(p_ra, s_ra, SVT_N_PTR);  \
+        } else {                                          \
+            SVT_FREE(pa);                                 \
+        }                                                 \
+        pa = p_ra;                                        \
     } while (0)
 
-#define EB_REALLOC_ARRAY(pa, count)            \
-    do {                                       \
-        size_t s_ra = sizeof(*(pa)) * (count); \
-        void*  p_ra = realloc(pa, s_ra);       \
-        if (p_ra) {                            \
-            EB_REMOVE_MEM_ENTRY(pa, EB_N_PTR); \
-            EB_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \
-        } else {                               \
-            EB_FREE(pa);                       \
-        }                                      \
-        pa = p_ra;                             \
+#define SVT_CALLOC_ARRAY(pa, count)           \
+    do {                                      \
+        SVT_CALLOC(pa, count, sizeof(*(pa))); \
     } while (0)
 
-#define EB_REALLOC_ARRAY_NO_CHECK(pa, count)            \
-    do {                                                \
-        size_t    s_ra = sizeof(*(pa)) * (count);       \
-        uintptr_t pa_i = (uintptr_t)pa;                 \
-        void*     p_ra = realloc(pa, s_ra);             \
-        if (p_ra) {                                     \
-            EB_REMOVE_MEM_ENTRY((void*)pa_i, EB_N_PTR); \
-            EB_NO_THROW_ADD_MEM(p_ra, s_ra, EB_N_PTR);  \
-        } else {                                        \
-            EB_FREE(pa);                                \
-        }                                               \
-        pa = p_ra;                                      \
+#define SVT_CALLOC_ARRAY_NO_CHECK(pa, count)           \
+    do {                                               \
+        SVT_CALLOC_NO_CHECK(pa, count, sizeof(*(pa))); \
     } while (0)
 
-#define EB_CALLOC_ARRAY(pa, count)           \
-    do {                                     \
-        EB_CALLOC(pa, count, sizeof(*(pa))); \
+#define SVT_ALLOC_PTR_ARRAY(pa, count)        \
+    do {                                      \
+        SVT_CALLOC(pa, count, sizeof(*(pa))); \
     } while (0)
 
-#define EB_CALLOC_ARRAY_NO_CHECK(pa, count)           \
-    do {                                              \
-        EB_CALLOC_NO_CHECK(pa, count, sizeof(*(pa))); \
-    } while (0)
-
-#define EB_ALLOC_PTR_ARRAY(pa, count)        \
-    do {                                     \
-        EB_CALLOC(pa, count, sizeof(*(pa))); \
-    } while (0)
-
-#define EB_FREE_PTR_ARRAY(pa, count)           \
+#define SVT_FREE_PTR_ARRAY(pa, count)          \
     do {                                       \
         if (pa) {                              \
             for (size_t i = 0; i < count; i++) \
-                EB_FREE(pa[i]);                \
-            EB_FREE(pa);                       \
+                SVT_FREE(pa[i]);               \
+            SVT_FREE(pa);                      \
         }                                      \
     } while (0)
 
-#define EB_MALLOC_2D(p2d, width, height)             \
-    do {                                             \
-        EB_MALLOC_ARRAY(p2d, width);                 \
-        EB_MALLOC_ARRAY(p2d[0], (width) * (height)); \
-        for (size_t w = 1; w < (width); w++)         \
-            p2d[w] = p2d[0] + w * (height);          \
+#define SVT_MALLOC_2D(p2d, width, height)             \
+    do {                                              \
+        SVT_MALLOC_ARRAY(p2d, width);                 \
+        SVT_MALLOC_ARRAY(p2d[0], (width) * (height)); \
+        for (size_t w = 1; w < (width); w++)          \
+            p2d[w] = p2d[0] + w * (height);           \
     } while (0)
 
-#define EB_CALLOC_2D(p2d, width, height)             \
-    do {                                             \
-        EB_MALLOC_ARRAY(p2d, width);                 \
-        EB_CALLOC_ARRAY(p2d[0], (width) * (height)); \
-        for (size_t w = 1; w < (width); w++)         \
-            p2d[w] = p2d[0] + w * (height);          \
+#define SVT_CALLOC_2D(p2d, width, height)             \
+    do {                                              \
+        SVT_MALLOC_ARRAY(p2d, width);                 \
+        SVT_CALLOC_ARRAY(p2d[0], (width) * (height)); \
+        for (size_t w = 1; w < (width); w++)          \
+            p2d[w] = p2d[0] + w * (height);           \
     } while (0)
 
-#define EB_FREE_2D(p2d)            \
-    do {                           \
-        if (p2d)                   \
-            EB_FREE_ARRAY(p2d[0]); \
-        EB_FREE_ARRAY(p2d);        \
+#define SVT_FREE_2D(p2d)            \
+    do {                            \
+        if (p2d)                    \
+            SVT_FREE_ARRAY(p2d[0]); \
+        SVT_FREE_ARRAY(p2d);        \
     } while (0)
 
 #ifdef _WIN32
-#define EB_MALLOC_ALIGNED(pointer, size)          \
+#define SVT_MALLOC_ALIGNED(pointer, size)         \
     do {                                          \
         pointer = _aligned_malloc(size, ALVALUE); \
-        EB_ADD_MEM(pointer, size, EB_A_PTR);      \
+        SVT_ADD_MEM(pointer, size, SVT_A_PTR);    \
     } while (0)
 
-#define EB_FREE_ALIGNED(pointer)                \
-    do {                                        \
-        EB_REMOVE_MEM_ENTRY(pointer, EB_A_PTR); \
-        _aligned_free(pointer);                 \
-        pointer = NULL;                         \
+#define SVT_FREE_ALIGNED(pointer)                 \
+    do {                                          \
+        SVT_REMOVE_MEM_ENTRY(pointer, SVT_A_PTR); \
+        _aligned_free(pointer);                   \
+        pointer = NULL;                           \
     } while (0)
 #else
-#define EB_MALLOC_ALIGNED(pointer, size)                            \
+#define SVT_MALLOC_ALIGNED(pointer, size)                           \
     do {                                                            \
         if (posix_memalign((void**)&(pointer), ALVALUE, size) != 0) \
             return SVT_ErrorInsufficientResources;                  \
-        EB_ADD_MEM(pointer, size, EB_A_PTR);                        \
+        SVT_ADD_MEM(pointer, size, SVT_A_PTR);                      \
     } while (0)
 
-#define EB_FREE_ALIGNED(pointer)                \
-    do {                                        \
-        EB_REMOVE_MEM_ENTRY(pointer, EB_A_PTR); \
-        free(pointer);                          \
-        pointer = NULL;                         \
+#define SVT_FREE_ALIGNED(pointer)                 \
+    do {                                          \
+        SVT_REMOVE_MEM_ENTRY(pointer, SVT_A_PTR); \
+        free(pointer);                            \
+        pointer = NULL;                           \
     } while (0)
 #endif
 
-#define EB_MALLOC_ALIGNED_ARRAY(pa, count) EB_MALLOC_ALIGNED(pa, sizeof(*(pa)) * (count))
+#define SVT_MALLOC_ALIGNED_ARRAY(pa, count) SVT_MALLOC_ALIGNED(pa, sizeof(*(pa)) * (count))
 
-#define EB_CALLOC_ALIGNED_ARRAY(pa, count)              \
-    do {                                                \
-        EB_MALLOC_ALIGNED(pa, sizeof(*(pa)) * (count)); \
-        memset(pa, 0, sizeof(*(pa)) * (count));         \
+#define SVT_CALLOC_ALIGNED_ARRAY(pa, count)              \
+    do {                                                 \
+        SVT_MALLOC_ALIGNED(pa, sizeof(*(pa)) * (count)); \
+        memset(pa, 0, sizeof(*(pa)) * (count));          \
     } while (0)
 
-#define EB_FREE_ALIGNED_ARRAY(pa) EB_FREE_ALIGNED(pa)
+#define SVT_FREE_ALIGNED_ARRAY(pa) SVT_FREE_ALIGNED(pa)
 
-#endif //EbMalloc_h
+#endif //svt_malloc_h

@@ -15,24 +15,24 @@
 #include "utility.h"
 
 static void free_scale_evts(SvtAv2FrameScaleEvts* evts) {
-    EB_FREE_ARRAY(evts->resize_denoms);
-    EB_FREE_ARRAY(evts->resize_kf_denoms);
-    EB_FREE_ARRAY(evts->start_frame_nums);
+    SVT_FREE_ARRAY(evts->resize_denoms);
+    SVT_FREE_ARRAY(evts->resize_kf_denoms);
+    SVT_FREE_ARRAY(evts->start_frame_nums);
     evts->evt_num = 0;
 }
 
-static void svt_sequence_control_set_dctor(EbPtr p) {
+static void svt_sequence_control_set_dctor(Ptr p) {
     SequenceControlSet* obj = (SequenceControlSet*)p;
     if (!obj) {
         return;
     }
-    EB_FREE_ARRAY(obj->b64_geom);
+    SVT_FREE_ARRAY(obj->b64_geom);
     free_sb_geoms(obj->sb_geom);
     free_scale_evts(&obj->static_config.frame_scale_evts);
-    EB_FREE_ARRAY(obj->static_config.sframe_posi.sframe_qps);
-    EB_FREE_ARRAY(obj->static_config.sframe_posi.sframe_qp_offsets);
+    SVT_FREE_ARRAY(obj->static_config.sframe_posi.sframe_qps);
+    SVT_FREE_ARRAY(obj->static_config.sframe_posi.sframe_qp_offsets);
     obj->static_config.sframe_posi.sframe_qp_num = 0;
-    EB_FREE_ARRAY(obj->static_config.sframe_posi.sframe_posis);
+    SVT_FREE_ARRAY(obj->static_config.sframe_posi.sframe_posis);
     obj->static_config.sframe_posi.sframe_num = 0;
 }
 
@@ -66,7 +66,7 @@ static void svt_sequence_control_set_dctor(EbPtr p) {
     stream.  At the resource coordination kernel, a pointer to the SequenceControlSetInstance
     is saved in the PCS, that is not managed by an SRM.
  ***************************************************************************************************/
-SvtErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, EbPtr object_init_data_ptr) {
+SvtErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, Ptr object_init_data_ptr) {
     UNUSED(object_init_data_ptr);
     scs->dctor = svt_sequence_control_set_dctor;
 
@@ -103,11 +103,11 @@ SvtErrorType svt_sequence_control_set_ctor(SequenceControlSet* scs, EbPtr object
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_aom_scs_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_scs_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
     SequenceControlSet* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, svt_sequence_control_set_ctor, object_init_data_ptr);
+    SVT_NEW(obj, svt_sequence_control_set_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;
@@ -134,22 +134,22 @@ SvtErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, 
     return return_error;
 }
 
-static void svt_sequence_control_set_instance_dctor(EbPtr p) {
-    EbSequenceControlSetInstance* obj = (EbSequenceControlSetInstance*)p;
-    EB_DELETE(obj->enc_ctx);
-    EB_DESTROY_SEMAPHORE(obj->scs->ref_buffer_available_semaphore);
-    EB_DESTROY_MUTEX(obj->config_mutex);
-    EB_DELETE(obj->scs);
+static void svt_sequence_control_set_instance_dctor(Ptr p) {
+    SequenceControlSetInstance* obj = (SequenceControlSetInstance*)p;
+    SVT_DELETE(obj->enc_ctx);
+    SVT_DESTROY_SEMAPHORE(obj->scs->ref_buffer_available_semaphore);
+    SVT_DESTROY_MUTEX(obj->config_mutex);
+    SVT_DELETE(obj->scs);
 }
 
-SvtErrorType svt_sequence_control_set_instance_ctor(EbSequenceControlSetInstance* object_ptr) {
+SvtErrorType svt_sequence_control_set_instance_ctor(SequenceControlSetInstance* object_ptr) {
     object_ptr->dctor = svt_sequence_control_set_instance_dctor;
 
-    EB_NEW(object_ptr->enc_ctx, svt_aom_encode_context_ctor, NULL);
-    EB_NEW(object_ptr->scs, svt_sequence_control_set_ctor, NULL);
+    SVT_NEW(object_ptr->enc_ctx, svt_aom_encode_context_ctor, NULL);
+    SVT_NEW(object_ptr->scs, svt_sequence_control_set_ctor, NULL);
     object_ptr->scs->enc_ctx = object_ptr->enc_ctx;
 
-    EB_CREATE_MUTEX(object_ptr->config_mutex);
+    SVT_CREATE_MUTEX(object_ptr->config_mutex);
     return SVT_ErrorNone;
 }
 
@@ -161,12 +161,12 @@ SvtErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlS
         free_sb_geoms(dst->sb_geom);
     }
     if (dst->b64_geom != NULL) {
-        EB_FREE_ARRAY(dst->b64_geom);
+        SVT_FREE_ARRAY(dst->b64_geom);
     }
     // Copy the non-pointer members
     *dst = *src;
 
-    EB_MALLOC_ARRAY(dst->b64_geom, dst->b64_total_count);
+    SVT_MALLOC_ARRAY(dst->b64_geom, dst->b64_total_count);
     memcpy(dst->b64_geom, src->b64_geom, sizeof(B64Geom) * dst->b64_total_count);
 
     // allocate buffers and copy data preserving dst pointers
@@ -174,42 +174,42 @@ SvtErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlS
     copy_sb_geoms(dst->sb_geom, src->sb_geom, dst->picture_width_in_sb, dst->picture_height_in_sb);
 
     if (src->static_config.frame_scale_evts.start_frame_nums) {
-        EB_NO_THROW_MALLOC(dst->static_config.frame_scale_evts.start_frame_nums,
-                           sizeof(int64_t) * src->static_config.frame_scale_evts.evt_num);
+        SVT_NO_THROW_MALLOC(dst->static_config.frame_scale_evts.start_frame_nums,
+                            sizeof(int64_t) * src->static_config.frame_scale_evts.evt_num);
         memcpy(dst->static_config.frame_scale_evts.start_frame_nums,
                src->static_config.frame_scale_evts.start_frame_nums,
                sizeof(int64_t) * src->static_config.frame_scale_evts.evt_num);
     }
     if (src->static_config.frame_scale_evts.resize_kf_denoms) {
-        EB_NO_THROW_MALLOC(dst->static_config.frame_scale_evts.resize_kf_denoms,
-                           sizeof(int32_t) * src->static_config.frame_scale_evts.evt_num);
+        SVT_NO_THROW_MALLOC(dst->static_config.frame_scale_evts.resize_kf_denoms,
+                            sizeof(int32_t) * src->static_config.frame_scale_evts.evt_num);
         memcpy(dst->static_config.frame_scale_evts.resize_kf_denoms,
                src->static_config.frame_scale_evts.resize_kf_denoms,
                sizeof(int32_t) * src->static_config.frame_scale_evts.evt_num);
     }
     if (src->static_config.frame_scale_evts.resize_denoms) {
-        EB_NO_THROW_MALLOC(dst->static_config.frame_scale_evts.resize_denoms,
-                           sizeof(int32_t) * src->static_config.frame_scale_evts.evt_num);
+        SVT_NO_THROW_MALLOC(dst->static_config.frame_scale_evts.resize_denoms,
+                            sizeof(int32_t) * src->static_config.frame_scale_evts.evt_num);
         memcpy(dst->static_config.frame_scale_evts.resize_denoms,
                src->static_config.frame_scale_evts.resize_denoms,
                sizeof(int32_t) * src->static_config.frame_scale_evts.evt_num);
     }
     if (src->static_config.sframe_posi.sframe_posis) {
-        EB_MALLOC(dst->static_config.sframe_posi.sframe_posis,
-                  sizeof(uint64_t) * src->static_config.sframe_posi.sframe_num);
+        SVT_MALLOC(dst->static_config.sframe_posi.sframe_posis,
+                   sizeof(uint64_t) * src->static_config.sframe_posi.sframe_num);
         memcpy(dst->static_config.sframe_posi.sframe_posis,
                src->static_config.sframe_posi.sframe_posis,
                sizeof(uint64_t) * src->static_config.sframe_posi.sframe_num);
     }
     if (src->static_config.sframe_posi.sframe_qps) {
-        EB_MALLOC(dst->static_config.sframe_posi.sframe_qps,
-                  sizeof(src->static_config.sframe_posi.sframe_qps[0]) * src->static_config.sframe_posi.sframe_qp_num);
+        SVT_MALLOC(dst->static_config.sframe_posi.sframe_qps,
+                   sizeof(src->static_config.sframe_posi.sframe_qps[0]) * src->static_config.sframe_posi.sframe_qp_num);
         memcpy(dst->static_config.sframe_posi.sframe_qps,
                src->static_config.sframe_posi.sframe_qps,
                sizeof(src->static_config.sframe_posi.sframe_qps[0]) * src->static_config.sframe_posi.sframe_qp_num);
     }
     if (src->static_config.sframe_posi.sframe_qp_offsets) {
-        EB_MALLOC(
+        SVT_MALLOC(
             dst->static_config.sframe_posi.sframe_qp_offsets,
             sizeof(src->static_config.sframe_posi.sframe_qp_offsets[0]) * src->static_config.sframe_posi.sframe_qp_num);
         memcpy(

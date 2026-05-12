@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEntropyCodingObject_h
-#define EbEntropyCodingObject_h
+#ifndef ec_object_h
+#define ec_object_h
 
 #include "definitions.h"
 #include "avm_compat/av2/common/entropymode.h"
@@ -22,20 +22,20 @@
 extern "C" {
 #endif
 typedef struct Bitstream {
-    EbDctor              dctor;
+    Dctor                dctor;
     OutputBitstreamUnit* output_bitstream_ptr;
 } Bitstream;
 
 typedef struct EntropyCoder {
-    EbDctor        dctor;
+    Dctor          dctor;
     FRAME_CONTEXT* fc; /* this frame entropy */
     avm_writer     ec_writer;
-    EbPtr          ec_output_bitstream_ptr;
+    Ptr            ec_output_bitstream_ptr;
     uint64_t       ec_frame_size;
 } EntropyCoder;
 
 typedef struct EntropyTileInfo {
-    EbDctor       dctor;
+    Dctor         dctor;
     EntropyCoder* ec;
     bool          entropy_coding_tile_done;
 } EntropyTileInfo;
@@ -56,4 +56,4 @@ SvtErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbEntropyCodingObject_h
+#endif // ec_object_h

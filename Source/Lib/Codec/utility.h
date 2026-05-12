@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbUtility_h
-#define EbUtility_h
+#ifndef utility_h
+#define utility_h
 
 #include "definitions.h"
 #include "common_dsp_rtcd.h"
@@ -102,8 +102,8 @@ const CodedBlockStats* svt_aom_get_coded_blk_stats(const uint32_t cu_idx);
 #define CLIP3EQ(min_val, max_val, a) (((a) <= (min_val)) ? (min_val) : (((a) >= (max_val)) ? (max_val) : (a)))
 #define BITDEPTH_MIDRANGE_VALUE(precision) (1 << ((precision) - 1))
 #define ABS(a) (((a) < 0) ? (-(a)) : (a))
-#define EB_ABS_DIFF(a, b) ((a) > (b) ? ((a) - (b)) : ((b) - (a)))
-#define EB_DIFF_SQR(a, b) (((a) - (b)) * ((a) - (b)))
+#define SVT_ABS_DIFF(a, b) ((a) > (b) ? ((a) - (b)) : ((b) - (a)))
+#define SVT_DIFF_SQR(a, b) (((a) - (b)) * ((a) - (b)))
 #define SQR(x) ((x) * (x))
 #define POW2(x) (1 << (x))
 #define SIGN(a, b) (((a - b) < 0) ? (-1) : ((a - b) > 0) ? (1) : 0)
@@ -271,4 +271,4 @@ void svt_fixed_point_test_breakpoint(char* file, unsigned line);
 }
 #endif
 
-#endif // EbUtility_h
+#endif // utility_h

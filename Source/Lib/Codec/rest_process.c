@@ -27,14 +27,14 @@
  * Rest Context
  **************************************/
 typedef struct RestContext {
-    EbDctor dctor;
-    EbFifo* rest_input_fifo_ptr;
-    EbFifo* rest_output_fifo_ptr;
-    EbFifo* picture_demux_fifo_ptr;
+    Dctor dctor;
+    Fifo* rest_input_fifo_ptr;
+    Fifo* rest_output_fifo_ptr;
+    Fifo* picture_demux_fifo_ptr;
 
-    EbPictureBufferDesc* trial_frame_rst;
+    PictureBufferDesc* trial_frame_rst;
 
-    EbPictureBufferDesc* org_rec_frame;
+    PictureBufferDesc* org_rec_frame;
     // while doing the filtering recon gets updated using setup/restore processing_stripe_bounadaries
     // many threads doing the above will result in race condition.
     // each thread will hence have his own copy of recon to work on.
@@ -52,30 +52,30 @@ void         restoration_seg_search(int32_t* rst_tmpbuf, Yv12BufferConfig* org_f
                                     Yv12BufferConfig* trial_frame_rst, PictureControlSet* pcs, uint32_t segment_index);
 void         rest_finish_search(PictureControlSet* pcs);
 
-static void rest_context_dctor(EbPtr p) {
-    EbThreadContext* thread_ctx = (EbThreadContext*)p;
+static void rest_context_dctor(Ptr p) {
+    ThreadContext*   thread_ctx = (ThreadContext*)p;
     RestContext*     obj        = (RestContext*)thread_ctx->priv;
-    EB_DELETE(obj->trial_frame_rst);
+    SVT_DELETE(obj->trial_frame_rst);
     // buffer only malloc'd if boundaries are used in rest. search.
     // see scs->seq_header.use_boundaries_in_rest_search
     if (obj->org_rec_frame) {
-        EB_DELETE(obj->org_rec_frame);
+        SVT_DELETE(obj->org_rec_frame);
     }
-    EB_FREE_ALIGNED(obj->rst_tmpbuf);
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ALIGNED(obj->rst_tmpbuf);
+    SVT_FREE_ARRAY(obj);
 }
 
 /******************************************************
  * Rest Context Constructor
  ******************************************************/
-SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+SvtErrorType svt_aom_rest_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
                                        int demux_index) {
     const SequenceControlSet*     scs    = enc_handle_ptr->scs_instance->scs;
     const SvtAv2EncConfiguration* config = &scs->static_config;
     RestContext*                  context_ptr;
     const bool                    allintra = scs->allintra;
     const bool                    rtc_tune = scs->static_config.rtc;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = rest_context_dctor;
 
@@ -101,7 +101,7 @@ SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncH
                    : svt_aom_get_enable_sg_default(config->enc_mode, scs->input_resolution, config->fast_decode);
 
     if (enable_restoration) {
-        EbPictureBufferDescInitData init_data;
+        PictureBufferDescInitData init_data;
 
         init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
         init_data.max_width          = (uint16_t)scs->max_input_luma_width;
@@ -112,9 +112,9 @@ SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncH
         init_data.split_mode         = false;
         init_data.is_16bit_pipeline  = is_16bit;
 
-        EB_NEW(context_ptr->trial_frame_rst, svt_picture_buffer_desc_ctor, (EbPtr)&init_data);
+        SVT_NEW(context_ptr->trial_frame_rst, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
         if (scs->use_boundaries_in_rest_search) {
-            EB_NEW(context_ptr->org_rec_frame, svt_picture_buffer_desc_ctor, (EbPtr)&init_data);
+            SVT_NEW(context_ptr->org_rec_frame, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
         } else {
             context_ptr->org_rec_frame = NULL;
         }
@@ -127,7 +127,7 @@ SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncH
         context_ptr->rst_tmpbuf = NULL;
 
         if (enable_sg) {
-            EB_MALLOC_ALIGNED(context_ptr->rst_tmpbuf, RESTORATION_TMPBUF_SIZE);
+            SVT_MALLOC_ALIGNED(context_ptr->rst_tmpbuf, RESTORATION_TMPBUF_SIZE);
         }
     }
 
@@ -143,9 +143,9 @@ SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncH
 // condition between threads.
 //
 // Return a pointer to the recon pic to be used during the restoration search.
-static EbPictureBufferDesc* get_own_recon(SequenceControlSet* scs, PictureControlSet* pcs, RestContext* context_ptr,
-                                          bool is_16bit) {
-    EbPictureBufferDesc* recon_pic;
+static PictureBufferDesc* get_own_recon(SequenceControlSet* scs, PictureControlSet* pcs, RestContext* context_ptr,
+                                        bool is_16bit) {
+    PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
     // if boundaries are not used, don't need to copy pic to new buffer, as the
     // search will not modify the pic
@@ -156,7 +156,7 @@ static EbPictureBufferDesc* get_own_recon(SequenceControlSet* scs, PictureContro
     const uint32_t ss_x = scs->subsampling_x;
     const uint32_t ss_y = scs->subsampling_y;
 
-    EbPictureBufferDesc* org_rec = context_ptr->org_rec_frame;
+    PictureBufferDesc* org_rec = context_ptr->org_rec_frame;
 
     int org_stride_y  = org_rec->y_stride << is_16bit;
     int org_stride_cb = org_rec->u_stride << is_16bit;
@@ -190,7 +190,7 @@ static EbPictureBufferDesc* get_own_recon(SequenceControlSet* scs, PictureContro
 static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceControlSet* scs) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
     FrameHeader*             frm_hdr = &ppcs->frm_hdr;
-    EbReferenceObject*       obj     = (EbReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
+    ReferenceObject*         obj     = (ReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
 
     pcs->intra_coded_area = (100 * pcs->intra_coded_area) / (ppcs->aligned_width * ppcs->aligned_height);
     pcs->skip_coded_area  = (100 * pcs->skip_coded_area) / (ppcs->aligned_width * ppcs->aligned_height);
@@ -253,13 +253,13 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
  * Rest Kernel
  ******************************************************/
 void* svt_aom_rest_kernel(void* input_ptr) {
-    EbThreadContext* thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*   thread_ctx  = (ThreadContext*)input_ptr;
     RestContext*     context_ptr = (RestContext*)thread_ctx->priv;
 
     for (;;) {
         // Get Cdef Results
-        EbObjectWrapper* cdef_results_wrapper;
-        EB_GET_FULL_OBJECT(context_ptr->rest_input_fifo_ptr, &cdef_results_wrapper);
+        ObjectWrapper* cdef_results_wrapper;
+        SVT_GET_FULL_OBJECT(context_ptr->rest_input_fifo_ptr, &cdef_results_wrapper);
 
         CdefResults*             cdef_results = (CdefResults*)cdef_results_wrapper->object_ptr;
         PictureControlSet*       pcs          = (PictureControlSet*)cdef_results->pcs_wrapper->object_ptr;
@@ -276,8 +276,8 @@ void* svt_aom_rest_kernel(void* input_ptr) {
             // location to be used in restoration search (save cycles/memory of copying pic to a new
             // buffer). The recon pic should not be modified during the search, otherwise there will
             // be a race condition between threads.
-            EbPictureBufferDesc* recon_pic = get_own_recon(scs, pcs, context_ptr, is_16bit);
-            EbPictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : ppcs->enhanced_unscaled_pic;
+            PictureBufferDesc* recon_pic = get_own_recon(scs, pcs, context_ptr, is_16bit);
+            PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : ppcs->enhanced_unscaled_pic;
 
             // downscale input picture if recon is resized
             bool is_resized = recon_pic->width != input_pic->width || recon_pic->height != input_pic->height;
@@ -311,7 +311,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
 
             if (ppcs->slice_type != I_SLICE && cm->wn_filter_ctrls.enabled &&
                 cm->wn_filter_ctrls.use_prev_frame_coeffs) {
-                EbReferenceObject* ref_obj_l0 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+                ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
                 for (int32_t plane = 0; plane < MAX_PLANES; ++plane) {
                     int32_t ntiles = pcs->rst_info[plane].units_per_tile;
                     for (int32_t u = 0; u < ntiles; ++u) {
@@ -350,7 +350,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
             }
 
             // delete scaled_input_pic after lr finished
-            EB_DELETE(pcs->scaled_input_pic);
+            SVT_DELETE(pcs->scaled_input_pic);
             if (ppcs->ref_pic_wrapper != NULL) {
                 // copy stat to ref object (intra_coded_area, Luminance, Scene change detection
                 // flags)
@@ -367,8 +367,8 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                     // convert non-reference frame buffer from 16-bit to 8-bit, to export recon and
                     // psnr/ssim calculation
                     if (is_16bit && scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) {
-                        EbPictureBufferDesc* ref_pic_ptr       = ppcs->enc_dec_ptr->recon_pic;
-                        EbPictureBufferDesc* ref_pic_16bit_ptr = ppcs->enc_dec_ptr->recon_pic_16bit;
+                        PictureBufferDesc* ref_pic_ptr       = ppcs->enc_dec_ptr->recon_pic;
+                        PictureBufferDesc* ref_pic_16bit_ptr = ppcs->enc_dec_ptr->recon_pic_16bit;
                         // Y
                         uint16_t* buf_16bit = (uint16_t*)(ref_pic_16bit_ptr->y_buffer) -
                             (ref_pic_16bit_ptr->border + (ref_pic_16bit_ptr->border * ref_pic_16bit_ptr->y_stride));
@@ -451,7 +451,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 // post reference picture task in packetization process if it's superres_recode
                 if (ppcs->is_ref) {
                     // Get Empty PicMgr Results
-                    EbObjectWrapper* picture_demux_results_wrapper_ptr;
+                    ObjectWrapper* picture_demux_results_wrapper_ptr;
                     svt_get_empty_object(context_ptr->picture_demux_fifo_ptr, &picture_demux_results_wrapper_ptr);
 
                     PictureDemuxResults* picture_demux_results_rtr = (PictureDemuxResults*)
@@ -459,7 +459,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                     picture_demux_results_rtr->ref_pic_wrapper = ppcs->ref_pic_wrapper;
                     picture_demux_results_rtr->scs             = pcs->scs;
                     picture_demux_results_rtr->picture_number  = pcs->picture_number;
-                    picture_demux_results_rtr->picture_type    = EB_PIC_REFERENCE;
+                    picture_demux_results_rtr->picture_type    = SVT_PIC_REFERENCE;
 
                     // Post Reference Picture
                     svt_post_full_object(picture_demux_results_wrapper_ptr);
@@ -472,7 +472,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
             for (int tile_row_idx = 0; tile_row_idx < tile_rows; tile_row_idx++) {
                 for (int tile_col_idx = 0; tile_col_idx < tile_cols; tile_col_idx++) {
                     const int        tile_idx = tile_row_idx * tile_cols + tile_col_idx;
-                    EbObjectWrapper* rest_results_wrapper;
+                    ObjectWrapper*   rest_results_wrapper;
                     svt_get_empty_object(context_ptr->rest_output_fifo_ptr, &rest_results_wrapper);
                     RestResults* rest_results = (RestResults*)rest_results_wrapper->object_ptr;
                     rest_results->pcs_wrapper = cdef_results->pcs_wrapper;

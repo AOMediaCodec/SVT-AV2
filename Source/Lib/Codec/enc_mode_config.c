@@ -2936,7 +2936,7 @@ bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t 
         return false;
     }
 
-    EbReferenceObject* ref_obj = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+    ReferenceObject* ref_obj = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
     if (ref_obj == NULL || ref_obj->reference_picture == NULL) {
         return false;
     }
@@ -3038,8 +3038,8 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
     if (pcs->slice_type == I_SLICE) {
         depth_removal_ctrls->enabled = 0;
     } else {
-        // me_distortion => EB_8_BIT_MD
-        uint32_t fast_lambda = ctx->fast_lambda_md[EB_8_BIT_MD];
+        // me_distortion => SVT_8_BIT_MD
+        uint32_t fast_lambda = ctx->fast_lambda_md[SVT_8_BIT_MD];
 
         uint32_t sb_size = 64 * 64;
 
@@ -3241,8 +3241,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                 const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_1, 0);
 
                 if (pcs->slice_type != I_SLICE && is_ref_l0_avail) {
-                    EbReferenceObject* ref_obj_l0 =
-                        (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+                    ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
 
                     uint8_t sb_min_sq_size = (uint8_t)~0;
 
@@ -3251,8 +3250,8 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                     }
 
                     if (pcs->slice_type == B_SLICE && is_ref_l1_avail && pcs->ppcs->ref_list1_count_try) {
-                        EbReferenceObject* ref_obj_l1 =
-                            (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                        ReferenceObject* ref_obj_l1 =
+                            (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
 
                         if (abs((int)(pcs->picture_number - ref_obj_l1->ref_poc)) <= 1) {
                             sb_min_sq_size = MIN(sb_min_sq_size, ref_obj_l1->sb_min_sq_size[ctx->sb_index]);
@@ -6324,7 +6323,7 @@ static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t sp
 
 // Compute a qp-aware threshold based on the variance of the SB, used to apply selectively INTRA at PD0
 static uint64_t compute_intra_pd0_th(SequenceControlSet* scs, ModeDecisionContext* ctx) {
-    uint32_t fast_lambda      = ctx->hbd_md ? ctx->fast_lambda_md[EB_10_BIT_MD] : ctx->fast_lambda_md[EB_8_BIT_MD];
+    uint32_t fast_lambda      = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
     uint32_t sb_size          = scs->super_block_size * scs->super_block_size;
     uint64_t cost_th_rate     = 1 << 13;
     uint64_t use_intra_pd0_th = 0;
@@ -6335,7 +6334,7 @@ static uint64_t compute_intra_pd0_th(SequenceControlSet* scs, ModeDecisionContex
 
 // Compute a qp-aware threshold based on the variance of the SB, used to apply selectively subres
 static uint64_t compute_subres_th(SequenceControlSet* scs, ModeDecisionContext* ctx) {
-    uint32_t fast_lambda   = ctx->hbd_md ? ctx->fast_lambda_md[EB_10_BIT_MD] : ctx->fast_lambda_md[EB_8_BIT_MD];
+    uint32_t fast_lambda   = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
     uint32_t sb_size       = scs->super_block_size * scs->super_block_size;
     uint64_t cost_th_rate  = 1 << 13;
     uint64_t use_subres_th = 0;
@@ -7237,7 +7236,7 @@ void svt_aom_sig_deriv_enc_dec_light_pd0(SequenceControlSet* scs, PictureControl
             intra_level = 1;
         } else if (pd0_level <= LPD0_LVL_1) {
             uint64_t use_intra_pd0_th = compute_intra_pd0_th(scs, ctx);
-            uint32_t fast_lambda = ctx->hbd_md ? ctx->fast_lambda_md[EB_10_BIT_MD] : ctx->fast_lambda_md[EB_8_BIT_MD];
+            uint32_t fast_lambda = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
             uint64_t cost_64x64  = RDCOST(fast_lambda, 0, ppcs->me_64x64_distortion[ctx->sb_index]);
 
             intra_level = (cost_64x64 < use_intra_pd0_th) ? 0 : 1;
@@ -7298,7 +7297,7 @@ void svt_aom_sig_deriv_enc_dec_light_pd0(SequenceControlSet* scs, PictureControl
         // then applies the result to the 64x64 block and to all children, therefore if incomplete 64x64 then shut subres
         // Use ME distortion and variance detector to enable subres
         uint64_t use_subres_th = compute_subres_th(scs, ctx);
-        uint32_t fast_lambda   = ctx->hbd_md ? ctx->fast_lambda_md[EB_10_BIT_MD] : ctx->fast_lambda_md[EB_8_BIT_MD];
+        uint32_t fast_lambda   = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
         uint64_t cost_64x64    = RDCOST(fast_lambda, 0, ppcs->me_64x64_distortion[ctx->sb_index]);
 
         if (pd0_level <= LPD0_LVL_2) {
@@ -7374,11 +7373,11 @@ void svt_aom_sig_deriv_enc_dec_light_pd1(PictureControlSet* pcs, ModeDecisionCon
     if (!is_islice && is_ref_l0_avail) {
         me_8x8_cost_variance          = ppcs->me_8x8_cost_variance[ctx->sb_index];
         me_64x64_distortion           = ppcs->me_64x64_distortion[ctx->sb_index];
-        EbReferenceObject* ref_obj_l0 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+        ReferenceObject* ref_obj_l0   = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
         l0_was_skip = ref_obj_l0->sb_skip[ctx->sb_index], l1_was_skip = 1;
         l0_was_64x64_mvp = ref_obj_l0->sb_64x64_mvp[ctx->sb_index], l1_was_64x64_mvp = 1;
         if (slice_type == B_SLICE && is_ref_l1_avail && pcs->ppcs->ref_list1_count_try) {
-            EbReferenceObject* ref_obj_l1 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+            ReferenceObject* ref_obj_l1   = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
             l1_was_skip                   = ref_obj_l1->sb_skip[ctx->sb_index];
             l1_was_64x64_mvp              = ref_obj_l1->sb_64x64_mvp[ctx->sb_index];
         }
@@ -8592,7 +8591,7 @@ Input   : encoder mode and tune
 Output  : EncDec Kernel signal(s)
 ******************************************************/
 static SvtErrorType rtime_alloc_ec_ctx_array(PictureControlSet* pcs, uint16_t all_sb) {
-    EB_MALLOC_ARRAY(pcs->ec_ctx_array, all_sb);
+    SVT_MALLOC_ARRAY(pcs->ec_ctx_array, all_sb);
     return SVT_ErrorNone;
 }
 
@@ -9016,12 +9015,12 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
         }
         assert(pcs->slice_type != I_SLICE);
         // Maintain using mfmv if at least 1 of the closest refefrace frame(s) has mfmv enabled
-        EbReferenceObject* ref_obj_l0 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
+        ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
         if (ref_obj_l0->is_mfmv_used) {
             ppcs->frm_hdr.use_ref_frame_mvs = 1;
         }
         if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
-            EbReferenceObject* ref_obj_l1 = (EbReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+            ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
             if (ref_obj_l1->is_mfmv_used) {
                 ppcs->frm_hdr.use_ref_frame_mvs = 1;
             }

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbCdefProcess_h
-#define EbCdefProcess_h
+#ifndef cdef_process_h
+#define cdef_process_h
 
 #include "sys_resource_manager.h"
 #include "object.h"
@@ -18,7 +18,7 @@
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_cdef_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index);
+SvtErrorType svt_aom_cdef_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index);
 
 void* svt_aom_cdef_kernel(void* input_ptr);
 

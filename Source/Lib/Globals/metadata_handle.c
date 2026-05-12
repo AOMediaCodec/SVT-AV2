@@ -24,14 +24,14 @@ SVT_API SvtMetadataT* svt_metadata_alloc(const uint32_t type, const uint8_t* dat
         return NULL;
     }
     SvtMetadataT* metadata;
-    EB_MALLOC_OBJECT_NO_CHECK(metadata);
+    SVT_MALLOC_OBJECT_NO_CHECK(metadata);
     if (!metadata) {
         return NULL;
     }
     metadata->type = type;
-    EB_MALLOC_ARRAY_NO_CHECK(metadata->payload, sz);
+    SVT_MALLOC_ARRAY_NO_CHECK(metadata->payload, sz);
     if (!metadata->payload) {
-        EB_FREE(metadata);
+        SVT_FREE(metadata);
         return NULL;
     }
     memcpy(metadata->payload, data, sz);
@@ -43,22 +43,22 @@ SVT_API void svt_metadata_free(void* ptr) {
     SvtMetadataT** metadata = (SvtMetadataT**)ptr;
     if (*metadata) {
         if ((*metadata)->payload) {
-            EB_FREE_ARRAY((*metadata)->payload);
+            SVT_FREE_ARRAY((*metadata)->payload);
             (*metadata)->payload = NULL;
         }
-        EB_FREE(*metadata);
+        SVT_FREE(*metadata);
         *metadata = NULL;
     }
 }
 
 SVT_API SvtMetadataArrayT* svt_metadata_array_alloc(const size_t sz) {
     SvtMetadataArrayT* arr;
-    EB_CALLOC_ARRAY_NO_CHECK(arr, 1);
+    SVT_CALLOC_ARRAY_NO_CHECK(arr, 1);
     if (!arr) {
         return NULL;
     }
     if (sz > 0) {
-        EB_CALLOC_ARRAY_NO_CHECK(arr->metadata_array, sz);
+        SVT_CALLOC_ARRAY_NO_CHECK(arr->metadata_array, sz);
         if (!arr->metadata_array) {
             svt_metadata_array_free(&arr);
             return NULL;
@@ -75,9 +75,9 @@ SVT_API void svt_metadata_array_free(void* arr) {
             for (size_t i = 0; i < (*metadata)->sz; i++) {
                 svt_metadata_free(&((*metadata)->metadata_array[i]));
             }
-            EB_FREE((*metadata)->metadata_array);
+            SVT_FREE((*metadata)->metadata_array);
         }
-        EB_FREE(*metadata);
+        SVT_FREE(*metadata);
     }
     *metadata = NULL;
 }
@@ -96,7 +96,7 @@ SVT_API int svt_add_metadata(SvtBufferHeaderType* buffer, const uint32_t type, c
     if (!metadata) {
         return -1;
     }
-    EB_REALLOC_ARRAY_NO_CHECK(buffer->metadata->metadata_array, buffer->metadata->sz + 1);
+    SVT_REALLOC_ARRAY_NO_CHECK(buffer->metadata->metadata_array, buffer->metadata->sz + 1);
     if (!buffer->metadata->metadata_array) {
         svt_metadata_free(&metadata);
         return -1;

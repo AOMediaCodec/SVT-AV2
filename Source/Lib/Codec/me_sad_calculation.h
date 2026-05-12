@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMeSadCalculation_h
-#define EbMeSadCalculation_h
+#ifndef me_sad_calculation_h
+#define me_sad_calculation_h
 
 #include "definitions.h"
 #ifdef __cplusplus
@@ -21,4 +21,4 @@ void svt_initialize_buffer_32bits_c(uint32_t* pointer, uint32_t count128, uint32
 #ifdef __cplusplus
 }
 #endif
-#endif // EbMeSadCalculation_h
+#endif // me_sad_calculation_h

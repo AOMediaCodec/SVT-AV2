@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 //
-#ifndef EbDefinitions_h
-#define EbDefinitions_h
+#ifndef definitions_h
+#define definitions_h
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -30,8 +30,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT 2
-#define EB_HME_SEARCH_AREA_ROW_MAX_COUNT 2
+#define SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT 2
+#define SVT_HME_SEARCH_AREA_ROW_MAX_COUNT 2
 
 #define TASK_PAME 0
 #define TASK_TFME 1
@@ -430,9 +430,9 @@ typedef int16_t InterpKernel[SUBPEL_TAPS];
 #define IS_POWER_OF_TWO(x) (((x) & ((x) - 1)) == 0)
 
 #ifdef __cplusplus
-#define EB_EXTERN extern "C"
+#define SVT_EXTERN extern "C"
 #else
-#define EB_EXTERN
+#define SVT_EXTERN
 #endif // __cplusplus
 
 #ifdef _WIN32
@@ -452,20 +452,20 @@ typedef int16_t InterpKernel[SUBPEL_TAPS];
 #endif
 
 #ifdef _MSC_VER
-#define EB_ALIGN(n) __declspec(align(n))
+#define SVT_ALIGN(n) __declspec(align(n))
 #elif defined(__GNUC__)
-#define EB_ALIGN(n) __attribute__((__aligned__(n)))
+#define SVT_ALIGN(n) __attribute__((__aligned__(n)))
 #else
-#define EB_ALIGN(n)
+#define SVT_ALIGN(n)
 #endif
 
-#ifndef EB_LIKELY
+#ifndef SVT_LIKELY
 #if HAVE_BUILTIN_EXPECT
-#define EB_LIKELY(x) __builtin_expect(!!(x), 1)
-#define EB_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#define SVT_LIKELY(x) __builtin_expect(!!(x), 1)
+#define SVT_UNLIKELY(x) __builtin_expect(!!(x), 0)
 #else
-#define EB_LIKELY(x) (x)
-#define EB_UNLIKELY(x) (x)
+#define SVT_LIKELY(x) (x)
+#define SVT_UNLIKELY(x) (x)
 #endif
 #endif
 
@@ -1378,25 +1378,25 @@ typedef enum ResolutionRange {
 // There must absolutely be no reason to use more than 2x of original bytes, assuming 4:2:0
 #define BITSTREAM_BUFFER_SIZE(pixels)       ((pixels) * 3 / 2 * 2)
 
-/** The EbPtr type is intended to be used to pass pointers to and from the eBrisk
+/** The Ptr type is intended to be used to pass pointers to and from the eBrisk
 API.  This is a 32 bit pointer and is aligned on a 32 bit word boundary.
 */
-typedef void *EbPtr;
+typedef void *Ptr;
 
-/** The EbString type is intended to be used to pass "C" type strings to and
-from the eBrisk API.  The EbString type is a 32 bit pointer to a zero terminated
+/** The String type is intended to be used to pass "C" type strings to and
+from the eBrisk API.  The String type is a 32 bit pointer to a zero terminated
 string.  The pointer is word aligned and the string is byte aligned.
 */
-typedef char * EbString;
+typedef char * String;
 
-/** The EbByte type is intended to be used to pass arrays of bytes such as
-buffers to and from the eBrisk API.  The EbByte type is a 32 bit pointer.
+/** The Byte type is intended to be used to pass arrays of bytes such as
+buffers to and from the eBrisk API.  The Byte type is a 32 bit pointer.
 The pointer is word aligned and the buffer is byte aligned.
 */
-typedef uint8_t * EbByte;
+typedef uint8_t * Byte;
 
 /** The EB_SAMPLE type is intended to be used to pass arrays of bytes such as
-buffers to and from the eBrisk API.  The EbByte type is a 32 bit pointer.
+buffers to and from the eBrisk API.  The Byte type is a 32 bit pointer.
 The pointer is word aligned and the buffer is byte aligned.
 */
 
@@ -1405,9 +1405,9 @@ The pointer is word aligned and the buffer is byte aligned.
 
 typedef enum MD_BIT_DEPTH_MODE
 {
-    EB_8_BIT_MD     = 0,    // 8bit mode decision
-    EB_10_BIT_MD    = 1,    // 10bit mode decision
-    EB_DUAL_BIT_MD  = 2     // Auto: 8bit & 10bit mode decision
+    SVT_8_BIT_MD     = 0,    // 8bit mode decision
+    SVT_10_BIT_MD    = 1,    // 10bit mode decision
+    SVT_DUAL_BIT_MD  = 2     // Auto: 8bit & 10bit mode decision
 } MD_BIT_DEPTH_MODE;
 
 typedef enum Tune {
@@ -1440,7 +1440,7 @@ typedef enum ATTRIBUTE_PACKED {
     UNI_PRED_LIST_0 = 0,
     UNI_PRED_LIST_1 = 1,
     BI_PRED = 2,
-    EB_PREDDIRECTION_TOTAL = 3,
+    SVT_PREDDIRECTION_TOTAL = 3,
     INVALID_PRED_DIRECTION = 0xFF
 } PredDirection;
 
@@ -1463,25 +1463,25 @@ typedef struct {
     PaletteModeInfo pmi;
     uint8_t  *color_idx_map;
 } PaletteInfo;
-/** The EbHandle type is used to define OS object handles for threads,
+/** The Handle type is used to define OS object handles for threads,
 semaphores, mutexs, etc.
 */
-typedef void * EbHandle;
+typedef void * Handle;
 
 /** The AtomicVarU32 type is used to define sn obj with its mutex
 */
 typedef struct AtomicVarU32 {
     uint32_t  obj;
-    EbHandle mutex;
+    Handle mutex;
 } AtomicVarU32;
 
 /**
-object_ptr is a EbPtr to the object being constructed.
-object_init_data_ptr is a EbPtr to a data structure used to initialize the object.
+object_ptr is a Ptr to the object being constructed.
+object_init_data_ptr is a Ptr to a data structure used to initialize the object.
 */
-typedef SvtErrorType(*EbCreator)(
-    EbPtr *object_dbl_ptr,
-    EbPtr object_init_data_ptr);
+typedef SvtErrorType(*Creator)(
+    Ptr *object_dbl_ptr,
+    Ptr object_init_data_ptr);
 typedef enum DistCalcType
 {
     DIST_CALC_RESIDUAL = 0,    // SSE(Coefficients - ReconCoefficients)
@@ -1496,70 +1496,70 @@ typedef enum DistType
     DIST_TOTAL = 2
 } DistType;
 
-typedef enum EbPtrType
+typedef enum PtrType
 {
-    EB_N_PTR        = 0,     // malloc'd pointer
-    EB_C_PTR        = 1,     // calloc'd pointer
-    EB_A_PTR        = 2,     // malloc'd pointer aligned
-    EB_MUTEX        = 3,     // mutex
-    EB_SEMAPHORE    = 4,     // semaphore
-    EB_THREAD       = 5,      // thread handle
-    EB_PTR_TYPE_TOTAL,
-} EbPtrType;
+    SVT_N_PTR        = 0,     // malloc'd pointer
+    SVT_C_PTR        = 1,     // calloc'd pointer
+    SVT_A_PTR        = 2,     // malloc'd pointer aligned
+    SVT_MUTEX        = 3,     // mutex
+    SVT_SEMAPHORE    = 4,     // semaphore
+    SVT_THREAD       = 5,      // thread handle
+    SVT_PTR_TYPE_TOTAL,
+} PtrType;
 
-typedef struct EbMemoryMapEntry
+typedef struct MemoryMapEntry
 {
-    EbPtr                    ptr;            // points to a memory pointer
-    EbPtrType                ptr_type;       // pointer type
-    EbPtr                    prev_entry;     // pointer to the prev entry
-} EbMemoryMapEntry;
+    Ptr                    ptr;            // points to a memory pointer
+    PtrType                ptr_type;       // pointer type
+    Ptr                    prev_entry;     // pointer to the prev entry
+} MemoryMapEntry;
 
 #define ALVALUE 64
 
-#define EB_CREATE_SEMAPHORE(pointer, initial_count, max_count) \
+#define SVT_CREATE_SEMAPHORE(pointer, initial_count, max_count) \
     do { \
         pointer = svt_create_semaphore(initial_count, max_count); \
-        EB_ADD_MEM(pointer, 1, EB_SEMAPHORE); \
+        SVT_ADD_MEM(pointer, 1, SVT_SEMAPHORE); \
     }while (0)
 
-#define EB_DESTROY_SEMAPHORE(pointer) \
+#define SVT_DESTROY_SEMAPHORE(pointer) \
     do { \
         if (pointer) { \
             svt_destroy_semaphore(pointer); \
-            EB_REMOVE_MEM_ENTRY(pointer, EB_SEMAPHORE); \
+            SVT_REMOVE_MEM_ENTRY(pointer, SVT_SEMAPHORE); \
             pointer = NULL; \
         } \
     }while (0)
 
-#define EB_CREATE_MUTEX(pointer) \
+#define SVT_CREATE_MUTEX(pointer) \
     do { \
         pointer = svt_create_mutex(); \
-        EB_ADD_MEM(pointer, 1, EB_MUTEX); \
+        SVT_ADD_MEM(pointer, 1, SVT_MUTEX); \
     } while (0)
 
-#define EB_DESTROY_MUTEX(pointer) \
+#define SVT_DESTROY_MUTEX(pointer) \
     do { \
         if (pointer) { \
             svt_destroy_mutex(pointer); \
-            EB_REMOVE_MEM_ENTRY(pointer, EB_MUTEX); \
+            SVT_REMOVE_MEM_ENTRY(pointer, SVT_MUTEX); \
             pointer = NULL; \
         } \
     } while (0)
 
-#define EB_MEMSET(dst, val, count) \
+#define SVT_MEMSET(dst, val, count) \
 memset(dst, val, count)
 
 /**************************************
 * Callback Functions
 **************************************/
-typedef struct EbCallback
+typedef struct Callback
 {
-EbPtr app_private_data;
-EbPtr handle;
+Ptr app_private_data;
+Ptr handle;
 void(*error_handler)(
-    EbPtr handle,
+    Ptr handle,
     uint32_t errorCode);
-} EbCallback;
+} Callback;
 
 //***Encoding Parameters***
 #define BLOCK_SIZE_64                               64u
@@ -1586,7 +1586,7 @@ void(*error_handler)(
 #define HIGHER_THAN_CLASS_1_REGION_SPLIT_PER_WIDTH  4
 #define HIGHER_THAN_CLASS_1_REGION_SPLIT_PER_HEIGHT 4
 
-#define EbBlockMeanPrec uint8_t
+#define BlockMeanPrec uint8_t
 #define BLOCK_MEAN_PREC_FULL 0
 #define BLOCK_MEAN_PREC_SUB  1
 typedef enum {
@@ -1721,8 +1721,8 @@ typedef enum IntrabcMotionDirection
     IBC_MOTION_LEFT,
     IBC_MOTION_DIRECTIONS
 } IntrabcMotionDirection;
-typedef struct _EbEncHandle EbEncHandle;
-typedef struct _EbThreadContext EbThreadContext;
+typedef struct _EncHandle EncHandle;
+typedef struct _ThreadContext ThreadContext;
 typedef enum {
     // level of using SSIM based function to calculate distortion in MD
     SSIM_LVL_0 = 0,  // default, feature off
@@ -1740,4 +1740,4 @@ typedef enum {
 }
 #endif
 /* clang-format on */
-#endif // EbDefinitions_h
+#endif // definitions_h

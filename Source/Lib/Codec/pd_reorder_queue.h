@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureDecisionReorderQueue_h
-#define EbPictureDecisionReorderQueue_h
+#ifndef pd_reorder_queue_h
+#define pd_reorder_queue_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -20,12 +20,12 @@
  * Packetization Reorder Queue Entry
  ************************************************/
 typedef struct PictureDecisionReorderEntry {
-    EbDctor          dctor;
+    Dctor            dctor;
     uint64_t         picture_number;
-    EbObjectWrapper* ppcs_wrapper;
+    ObjectWrapper*   ppcs_wrapper;
 } PictureDecisionReorderEntry;
 
 SvtErrorType svt_aom_picture_decision_reorder_entry_ctor(PictureDecisionReorderEntry* entry_ptr,
                                                          uint32_t                     picture_number);
 
-#endif //EbPictureDecisionReorderQueue_h
+#endif //pd_reorder_queue_h

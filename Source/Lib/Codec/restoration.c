@@ -102,7 +102,7 @@ SvtErrorType svt_av2_alloc_restoration_struct(struct Av1Common* cm, RestorationI
     const int32_t ntiles = 1;
     const int32_t nunits = ntiles * rsi->units_per_tile;
 
-    EB_MALLOC_ARRAY(rsi->unit_info, nunits);
+    SVT_MALLOC_ARRAY(rsi->unit_info, nunits);
 
     return SVT_ErrorNone;
 }
@@ -1220,7 +1220,7 @@ void svt_av2_loop_restoration_filter_frame(int32_t* rst_tmpbuf, Yv12BufferConfig
     }
     if (dst->buffer_alloc_sz) {
         dst->buffer_alloc_sz = 0;
-        EB_FREE_ARRAY(dst->buffer_alloc);
+        SVT_FREE_ARRAY(dst->buffer_alloc);
     }
 }
 
@@ -1720,8 +1720,8 @@ SvtErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common
         RestorationStripeBoundaries* boundaries = &pcs->rst_info[p].boundaries;
 
         {
-            EB_MALLOC(boundaries->stripe_boundary_above, buf_size);
-            EB_MALLOC(boundaries->stripe_boundary_below, buf_size);
+            SVT_MALLOC(boundaries->stripe_boundary_above, buf_size);
+            SVT_MALLOC(boundaries->stripe_boundary_below, buf_size);
 
             boundaries->stripe_boundary_size = buf_size;
         }

@@ -40,29 +40,29 @@ static void set_restoration_unit_size(int32_t width, int32_t height, int32_t sx,
     rst[2].restoration_unit_size = rst[1].restoration_unit_size;
 }
 
-static void dg_detector_seg_dctor(EbPtr p) {
+static void dg_detector_seg_dctor(Ptr p) {
     DGDetectorSeg* obj = (DGDetectorSeg*)p;
 
-    EB_DESTROY_SEMAPHORE(obj->frame_done_sem);
-    EB_DESTROY_MUTEX(obj->metrics_mutex);
+    SVT_DESTROY_SEMAPHORE(obj->frame_done_sem);
+    SVT_DESTROY_MUTEX(obj->metrics_mutex);
 }
 
 SvtErrorType svt_aom_dg_detector_seg_ctor(DGDetectorSeg* obj_ptr) {
     obj_ptr->dctor = dg_detector_seg_dctor;
 
-    EB_CREATE_SEMAPHORE(obj_ptr->frame_done_sem, 0, 1);
-    EB_CREATE_MUTEX(obj_ptr->metrics_mutex);
+    SVT_CREATE_SEMAPHORE(obj_ptr->frame_done_sem, 0, 1);
+    SVT_CREATE_MUTEX(obj_ptr->metrics_mutex);
     return SVT_ErrorNone;
 }
 
-static void segmentation_map_dctor(EbPtr p) {
+static void segmentation_map_dctor(Ptr p) {
     SegmentationNeighborMap* obj = (SegmentationNeighborMap*)p;
-    EB_FREE_ARRAY(obj->data);
+    SVT_FREE_ARRAY(obj->data);
 }
 
-static void svt_pcs_sb_structs_dctor(EbPtr p) {
+static void svt_pcs_sb_structs_dctor(Ptr p) {
     PictureParentControlSet* obj = (PictureParentControlSet*)p;
-    EB_FREE_ARRAY(obj->b64_geom);
+    SVT_FREE_ARRAY(obj->b64_geom);
     free_sb_geoms(obj->sb_geom);
 }
 
@@ -72,15 +72,15 @@ SvtErrorType segmentation_map_ctor(SegmentationNeighborMap* seg_neighbor_map, ui
     seg_neighbor_map->dctor = segmentation_map_dctor;
 
     seg_neighbor_map->map_size = num_elements;
-    EB_CALLOC_ARRAY(seg_neighbor_map->data, num_elements);
+    SVT_CALLOC_ARRAY(seg_neighbor_map->data, num_elements);
     return SVT_ErrorNone;
 }
 
-static void me_sb_results_dctor(EbPtr p) {
+static void me_sb_results_dctor(Ptr p) {
     MeSbResults* obj = (MeSbResults*)p;
-    EB_FREE_ARRAY(obj->me_candidate_array);
-    EB_FREE_ARRAY(obj->me_mv_array);
-    EB_FREE_ARRAY(obj->total_me_candidate_index);
+    SVT_FREE_ARRAY(obj->me_candidate_array);
+    SVT_FREE_ARRAY(obj->me_mv_array);
+    SVT_FREE_ARRAY(obj->total_me_candidate_index);
 }
 
 /*
@@ -110,109 +110,109 @@ SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetI
             : MAX_SB64_PU_COUNT_NO_8X8
         : MAX_SB64_PU_COUNT_WO_16X16;
 
-    EB_MALLOC_ARRAY(obj_ptr->me_mv_array, number_of_pus * max_ref_to_alloc);
-    EB_MALLOC_ARRAY(obj_ptr->me_candidate_array, number_of_pus * max_cand_to_alloc);
+    SVT_MALLOC_ARRAY(obj_ptr->me_mv_array, number_of_pus * max_ref_to_alloc);
+    SVT_MALLOC_ARRAY(obj_ptr->me_candidate_array, number_of_pus * max_cand_to_alloc);
 
-    EB_MALLOC_ARRAY(obj_ptr->total_me_candidate_index, number_of_pus);
+    SVT_MALLOC_ARRAY(obj_ptr->total_me_candidate_index, number_of_pus);
     return SVT_ErrorNone;
 }
 
-void recon_coef_dctor(EbPtr p) {
+void recon_coef_dctor(Ptr p) {
     EncDecSet* obj = (EncDecSet*)p;
 
-    EB_DELETE(obj->recon_pic_16bit);
-    EB_DELETE(obj->recon_pic);
+    SVT_DELETE(obj->recon_pic_16bit);
+    SVT_DELETE(obj->recon_pic);
     for (uint16_t sb_index = 0; sb_index < obj->init_b64_total_count; ++sb_index) {
-        EB_DELETE(obj->quantized_coeff[sb_index]); // OMK2
+        SVT_DELETE(obj->quantized_coeff[sb_index]); // OMK2
     }
-    EB_DELETE_PTR_ARRAY(obj->quantized_coeff, obj->init_b64_total_count);
+    SVT_DELETE_PTR_ARRAY(obj->quantized_coeff, obj->init_b64_total_count);
 }
 
-static void picture_control_set_dctor(EbPtr p) {
+static void picture_control_set_dctor(Ptr p) {
     PictureControlSet* obj      = (PictureControlSet*)p;
     uint16_t           tile_cnt = obj->tile_row_count * obj->tile_column_count;
     uint8_t            depth;
     svt_av2_hash_table_destroy(&obj->hash_table);
-    EB_FREE_ALIGNED_ARRAY(obj->tpl_mvs);
-    EB_DELETE_PTR_ARRAY(obj->enc_dec_segment_ctrl, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_luma_recon_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cb_recon_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cr_recon_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_luma_dc_sign_level_coeff_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_luma_dc_sign_level_coeff_na_update, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na_update, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na_update, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->partition_context_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->luma_dc_sign_level_coeff_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->cr_dc_sign_level_coeff_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->cb_dc_sign_level_coeff_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->txfm_context_array, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->segmentation_id_pred_array, tile_cnt);
-    EB_DELETE(obj->segmentation_neighbor_map); // Jing, double check here
-    EB_DELETE_PTR_ARRAY(obj->ep_luma_recon_na_16bit, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cb_recon_na_16bit, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_cr_recon_na_16bit, tile_cnt);
-    // EB_DELETE(obj->ep_partition_context_na); //Jing: Double check here
-    EB_DELETE_PTR_ARRAY(obj->ep_partition_context_na, tile_cnt);
-    EB_DELETE_PTR_ARRAY(obj->ep_txfm_context_na, tile_cnt);
+    SVT_FREE_ALIGNED_ARRAY(obj->tpl_mvs);
+    SVT_DELETE_PTR_ARRAY(obj->enc_dec_segment_ctrl, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_luma_recon_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cb_recon_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cr_recon_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_luma_dc_sign_level_coeff_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_luma_dc_sign_level_coeff_na_update, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cb_dc_sign_level_coeff_na_update, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cr_dc_sign_level_coeff_na_update, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->partition_context_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->luma_dc_sign_level_coeff_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->cr_dc_sign_level_coeff_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->cb_dc_sign_level_coeff_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->txfm_context_array, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->segmentation_id_pred_array, tile_cnt);
+    SVT_DELETE(obj->segmentation_neighbor_map); // Jing, double check here
+    SVT_DELETE_PTR_ARRAY(obj->ep_luma_recon_na_16bit, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cb_recon_na_16bit, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_cr_recon_na_16bit, tile_cnt);
+    // SVT_DELETE(obj->ep_partition_context_na); //Jing: Double check here
+    SVT_DELETE_PTR_ARRAY(obj->ep_partition_context_na, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->ep_txfm_context_na, tile_cnt);
 
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
-        EB_DELETE_PTR_ARRAY(obj->mdleaf_partition_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->mdleaf_partition_na[depth], tile_cnt);
 
-        EB_DELETE_PTR_ARRAY(obj->md_luma_recon_na_16bit[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_recon_na_16bit[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_tx_depth_2_luma_recon_na_16bit[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_cb_recon_na_16bit[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_cr_recon_na_16bit[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_luma_recon_na_16bit[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_recon_na_16bit[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_2_luma_recon_na_16bit[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_cb_recon_na_16bit[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_cr_recon_na_16bit[depth], tile_cnt);
 
-        EB_DELETE_PTR_ARRAY(obj->md_luma_recon_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_recon_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_tx_depth_2_luma_recon_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_cb_recon_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_cr_recon_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_luma_recon_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_recon_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_2_luma_recon_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_cb_recon_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_cr_recon_na[depth], tile_cnt);
 
-        EB_DELETE_PTR_ARRAY(obj->md_y_dcs_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_cr_dc_sign_level_coeff_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_cb_dc_sign_level_coeff_na[depth], tile_cnt);
-        EB_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_y_dcs_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_cr_dc_sign_level_coeff_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_cb_dc_sign_level_coeff_na[depth], tile_cnt);
+        SVT_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
     }
-    EB_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
-    EB_FREE_ARRAY(obj->sb_intra);
-    EB_FREE_ARRAY(obj->sb_skip);
-    EB_FREE_ARRAY(obj->sb_64x64_mvp);
-    EB_FREE_ARRAY(obj->b64_me_qindex);
-    EB_FREE_ARRAY(obj->sb_min_sq_size);
-    EB_FREE_ARRAY(obj->sb_max_sq_size);
-    EB_DELETE(obj->bitstream_ptr);
-    EB_DELETE_PTR_ARRAY(obj->ec_info, tile_cnt);
+    SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
+    SVT_FREE_ARRAY(obj->sb_intra);
+    SVT_FREE_ARRAY(obj->sb_skip);
+    SVT_FREE_ARRAY(obj->sb_64x64_mvp);
+    SVT_FREE_ARRAY(obj->b64_me_qindex);
+    SVT_FREE_ARRAY(obj->sb_min_sq_size);
+    SVT_FREE_ARRAY(obj->sb_max_sq_size);
+    SVT_DELETE(obj->bitstream_ptr);
+    SVT_DELETE_PTR_ARRAY(obj->ec_info, tile_cnt);
 
     const int32_t num_planes = 3; // av1_num_planes(cm);
     for (int32_t pl = 0; pl < num_planes; ++pl) {
         RestorationInfo*             ri         = obj->rst_info + pl;
         RestorationStripeBoundaries* boundaries = &ri->boundaries;
-        EB_FREE_ARRAY(ri->unit_info);
-        EB_FREE(boundaries->stripe_boundary_above);
-        EB_FREE(boundaries->stripe_boundary_below);
+        SVT_FREE_ARRAY(ri->unit_info);
+        SVT_FREE(boundaries->stripe_boundary_above);
+        SVT_FREE(boundaries->stripe_boundary_below);
     }
-    EB_FREE_ARRAY(obj->rusi_picture[0]);
-    EB_FREE_ARRAY(obj->rusi_picture[1]);
-    EB_FREE_ARRAY(obj->rusi_picture[2]);
-    EB_DELETE(obj->input_frame16bit);
+    SVT_FREE_ARRAY(obj->rusi_picture[0]);
+    SVT_FREE_ARRAY(obj->rusi_picture[1]);
+    SVT_FREE_ARRAY(obj->rusi_picture[2]);
+    SVT_DELETE(obj->input_frame16bit);
 
-    EB_FREE_ARRAY(obj->mse_seg[0]);
-    EB_FREE_ARRAY(obj->mse_seg[1]);
-    EB_FREE_ARRAY(obj->skip_cdef_seg);
-    EB_FREE_ARRAY(obj->cdef_dir_data);
-    EB_FREE_ARRAY(obj->mi_grid_base);
-    EB_FREE_ARRAY(obj->mip);
-    EB_FREE_ARRAY(obj->md_rate_est_ctx);
-    EB_DESTROY_MUTEX(obj->entropy_coding_pic_mutex);
-    EB_DESTROY_MUTEX(obj->intra_mutex);
-    EB_DESTROY_MUTEX(obj->cdef_search_mutex);
-    EB_DESTROY_MUTEX(obj->rest_search_mutex);
+    SVT_FREE_ARRAY(obj->mse_seg[0]);
+    SVT_FREE_ARRAY(obj->mse_seg[1]);
+    SVT_FREE_ARRAY(obj->skip_cdef_seg);
+    SVT_FREE_ARRAY(obj->cdef_dir_data);
+    SVT_FREE_ARRAY(obj->mi_grid_base);
+    SVT_FREE_ARRAY(obj->mip);
+    SVT_FREE_ARRAY(obj->md_rate_est_ctx);
+    SVT_DESTROY_MUTEX(obj->entropy_coding_pic_mutex);
+    SVT_DESTROY_MUTEX(obj->intra_mutex);
+    SVT_DESTROY_MUTEX(obj->cdef_search_mutex);
+    SVT_DESTROY_MUTEX(obj->rest_search_mutex);
 }
 
 typedef struct InitData {
@@ -229,14 +229,14 @@ typedef struct InitData {
 
 static SvtErrorType create_neighbor_array_units(InitData* data, size_t count) {
     for (size_t i = 0; i < count; i++) {
-        EB_NEW(*data[i].na_unit_dbl_ptr,
-               svt_aom_neighbor_array_unit_ctor,
-               data[i].max_picture_width,
-               data[i].max_picture_height,
-               data[i].unit_size,
-               data[i].granularity_normal,
-               data[i].granularity_top_left,
-               data[i].type_mask);
+        SVT_NEW(*data[i].na_unit_dbl_ptr,
+                svt_aom_neighbor_array_unit_ctor,
+                data[i].max_picture_width,
+                data[i].max_picture_height,
+                data[i].unit_size,
+                data[i].granularity_normal,
+                data[i].granularity_top_left,
+                data[i].type_mask);
     }
     return SVT_ErrorNone;
 }
@@ -245,7 +245,7 @@ static SvtErrorType create_neighbor_array_units(InitData* data, size_t count) {
 recon_coef_update_param: update the parameters in EncDecSet for changing the resolution on the fly
 */
 SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* scs) {
-    EbPictureBufferDescInitData input_pic_buf_desc_init_data;
+    PictureBufferDescInitData   input_pic_buf_desc_init_data;
     bool                        is_16bit = scs->encoder_bit_depth > 8 ? true : false;
     // Init Picture Init data
     input_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width;
@@ -262,13 +262,13 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
 
     //  Reconstructed Picture Buffer
     if (is_16bit) {
-        svt_recon_picture_buffer_desc_update(object_ptr->recon_pic_16bit, (EbPtr)&input_pic_buf_desc_init_data);
-        svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (EbPtr)&input_pic_buf_desc_init_data);
+        svt_recon_picture_buffer_desc_update(object_ptr->recon_pic_16bit, (Ptr)&input_pic_buf_desc_init_data);
+        svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (Ptr)&input_pic_buf_desc_init_data);
     } else {
-        svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (EbPtr)&input_pic_buf_desc_init_data);
+        svt_recon_picture_buffer_desc_update(object_ptr->recon_pic, (Ptr)&input_pic_buf_desc_init_data);
         if (scs->is_16bit_pipeline) {
             input_pic_buf_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
-            svt_recon_picture_buffer_desc_update(object_ptr->recon_pic_16bit, (EbPtr)&input_pic_buf_desc_init_data);
+            svt_recon_picture_buffer_desc_update(object_ptr->recon_pic_16bit, (Ptr)&input_pic_buf_desc_init_data);
         }
     }
 
@@ -278,10 +278,10 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
     return SVT_ErrorNone;
 }
 
-static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, Ptr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
-    EbPictureBufferDescInitData input_pic_buf_desc_init_data;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
 
     uint16_t sb_index;
     bool     is_16bit = init_data_ptr->bit_depth > 8 ? true : false;
@@ -309,19 +309,19 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_dat
     // object_ptr->color_format           = init_data_ptr->color_format;
     //  Reconstructed Picture Buffer
     if (is_16bit) {
-        EB_NEW(object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (EbPtr)&input_pic_buf_desc_init_data);
+        SVT_NEW(object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
         // Need 8bit NREF recon buffer if bypassing EncDec when using 8bit MD to store RECON for
         // NREF picture INTRA prediction
         // TODO: Copy to a local buffer in MD instead
-        EB_NEW(object_ptr->recon_pic, svt_recon_picture_buffer_desc_ctor, (EbPtr)&input_pic_buf_desc_init_data);
+        SVT_NEW(object_ptr->recon_pic, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
     } else {
-        EB_NEW(object_ptr->recon_pic, // OMK
-               svt_recon_picture_buffer_desc_ctor,
-               (EbPtr)&input_pic_buf_desc_init_data);
+        SVT_NEW(object_ptr->recon_pic, // OMK
+                svt_recon_picture_buffer_desc_ctor,
+                (Ptr)&input_pic_buf_desc_init_data);
         if (init_data_ptr->is_16bit_pipeline) {
             input_pic_buf_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
-            EB_NEW(
-                object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (EbPtr)&input_pic_buf_desc_init_data);
+            SVT_NEW(
+                object_ptr->recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
         }
     }
 
@@ -331,11 +331,11 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_dat
                                                                   init_data_ptr->b64_size);
     object_ptr->b64_total_count       = picture_b64_width * picture_b64_height;
     object_ptr->init_b64_total_count  = object_ptr->b64_total_count;
-    EB_ALLOC_PTR_ARRAY(object_ptr->quantized_coeff, object_ptr->init_b64_total_count);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->quantized_coeff, object_ptr->init_b64_total_count);
 
     //object_ptr->sb_total_count_pix = all_sb;
 
-    EbPictureBufferDescInitData coeff_init_data;
+    PictureBufferDescInitData coeff_init_data;
     coeff_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     coeff_init_data.max_width          = init_data_ptr->sb_size;
     coeff_init_data.max_height         = init_data_ptr->sb_size;
@@ -345,9 +345,9 @@ static SvtErrorType recon_coef_ctor(EncDecSet* object_ptr, EbPtr object_init_dat
     coeff_init_data.split_mode         = false;
     coeff_init_data.is_16bit_pipeline  = init_data_ptr->is_16bit_pipeline;
     for (sb_index = 0; sb_index < object_ptr->init_b64_total_count; ++sb_index) {
-        EB_NEW(object_ptr->quantized_coeff[sb_index], //OMK2
-               svt_picture_buffer_desc_ctor,
-               (EbPtr)&coeff_init_data);
+        SVT_NEW(object_ptr->quantized_coeff[sb_index], //OMK2
+                svt_picture_buffer_desc_ctor,
+                (Ptr)&coeff_init_data);
     }
 
     return SVT_ErrorNone;
@@ -403,7 +403,7 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
 
         //mi_params->mi_alloc =
         //    avm_calloc(alloc_mi_size, sizeof(*mi_params->mi_alloc));
-        EB_CALLOC_ARRAY(mi_params->mi_alloc, alloc_mi_size);
+        SVT_CALLOC_ARRAY(mi_params->mi_alloc, alloc_mi_size);
 
         if (!mi_params->mi_alloc) {
             return 1;
@@ -412,7 +412,7 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
 
         // mi_params->mi_grid_base = (MB_MODE_INFO **)avm_calloc(
         //     mi_grid_size, sizeof(*mi_params->mi_grid_base));
-        EB_CALLOC_ARRAY(mi_params->mi_grid_base, mi_grid_size);
+        SVT_CALLOC_ARRAY(mi_params->mi_grid_base, mi_grid_size);
 
         if (!mi_params->mi_grid_base) {
             return 1;
@@ -458,7 +458,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
 
     bool is_16bit = scs->encoder_bit_depth > 8 ? true : false;
     // Init Picture Init data
-    EbPictureBufferDescInitData coeff_buffer_desc_init_data;
+    PictureBufferDescInitData   coeff_buffer_desc_init_data;
     uint16_t                    padding = scs->super_block_size + 32;
 
     coeff_buffer_desc_init_data.max_width          = scs->max_input_luma_width;
@@ -471,7 +471,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
     coeff_buffer_desc_init_data.split_mode        = false;
     coeff_buffer_desc_init_data.is_16bit_pipeline = scs->is_16bit_pipeline;
     if ((is_16bit) || (scs->is_16bit_pipeline)) {
-        svt_picture_buffer_desc_update(pcs->input_frame16bit, (EbPtr)&coeff_buffer_desc_init_data);
+        svt_picture_buffer_desc_update(pcs->input_frame16bit, (Ptr)&coeff_buffer_desc_init_data);
     }
     if (allintra       ? svt_aom_get_enable_restoration_allintra(scs->static_config.enc_mode,
                                                            scs->static_config.enable_restoration_filtering)
@@ -521,12 +521,12 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
     return SVT_ErrorNone;
 }
 
-static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
     const bool                  allintra = init_data_ptr->allintra;
     const bool                  rtc_tune = init_data_ptr->rtc_tune;
-    EbPictureBufferDescInitData coeff_buffer_desc_init_data;
+    PictureBufferDescInitData   coeff_buffer_desc_init_data;
 
     // Max/Min CU Sizes
     const uint32_t max_blk_size = init_data_ptr->sb_size;
@@ -591,21 +591,21 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
             ntiles[is_uv] = object_ptr->rst_info[is_uv].units_per_tile; //CHKN res_tiles_in_plane
         }
         assert(ntiles[1] <= ntiles[0]);
-        EB_CALLOC_ARRAY(object_ptr->rusi_picture[0], ntiles[0]);
-        EB_CALLOC_ARRAY(object_ptr->rusi_picture[1], ntiles[1]);
-        EB_CALLOC_ARRAY(object_ptr->rusi_picture[2], ntiles[1]);
+        SVT_CALLOC_ARRAY(object_ptr->rusi_picture[0], ntiles[0]);
+        SVT_CALLOC_ARRAY(object_ptr->rusi_picture[1], ntiles[1]);
+        SVT_CALLOC_ARRAY(object_ptr->rusi_picture[2], ntiles[1]);
     }
 
     //if ((is_16bit) || (init_data_ptr->is_16bit_pipeline))
-    { EB_NEW(object_ptr->input_frame16bit, svt_picture_buffer_desc_ctor, (EbPtr)&coeff_buffer_desc_init_data); }
+    { SVT_NEW(object_ptr->input_frame16bit, svt_picture_buffer_desc_ctor, (Ptr)&coeff_buffer_desc_init_data); }
     // Entropy Coder
-    EB_ALLOC_PTR_ARRAY(object_ptr->ec_info, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ec_info, total_tile_cnt);
     for (tile_idx = 0; tile_idx < total_tile_cnt; tile_idx++) {
-        EB_NEW(object_ptr->ec_info[tile_idx], svt_aom_entropy_tile_info_ctor, output_buffer_size / total_tile_cnt);
+        SVT_NEW(object_ptr->ec_info[tile_idx], svt_aom_entropy_tile_info_ctor, output_buffer_size / total_tile_cnt);
     }
 
     // Packetization process Bitstream
-    EB_NEW(object_ptr->bitstream_ptr, svt_aom_bitstream_ctor, output_buffer_size);
+    SVT_NEW(object_ptr->bitstream_ptr, svt_aom_bitstream_ctor, output_buffer_size);
 
     // GOP
     object_ptr->picture_number       = 0;
@@ -617,13 +617,13 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
                                                                   init_data_ptr->b64_size);
     object_ptr->b64_total_count       = picture_b64_width * picture_b64_height;
     object_ptr->init_b64_total_count  = object_ptr->b64_total_count;
-    EB_MALLOC_ARRAY(object_ptr->sb_64x64_mvp, object_ptr->init_b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->b64_me_qindex, object_ptr->init_b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->sb_64x64_mvp, object_ptr->init_b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->b64_me_qindex, object_ptr->init_b64_total_count);
     if (!allintra) {
-        EB_MALLOC_ARRAY(object_ptr->sb_intra, object_ptr->init_b64_total_count);
-        EB_MALLOC_ARRAY(object_ptr->sb_skip, object_ptr->init_b64_total_count);
-        EB_MALLOC_ARRAY(object_ptr->sb_min_sq_size, object_ptr->init_b64_total_count);
-        EB_MALLOC_ARRAY(object_ptr->sb_max_sq_size, object_ptr->init_b64_total_count);
+        SVT_MALLOC_ARRAY(object_ptr->sb_intra, object_ptr->init_b64_total_count);
+        SVT_MALLOC_ARRAY(object_ptr->sb_skip, object_ptr->init_b64_total_count);
+        SVT_MALLOC_ARRAY(object_ptr->sb_min_sq_size, object_ptr->init_b64_total_count);
+        SVT_MALLOC_ARRAY(object_ptr->sb_max_sq_size, object_ptr->init_b64_total_count);
     }
     sb_origin_x = 0;
     sb_origin_y = 0;
@@ -634,24 +634,24 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
 
     object_ptr->sb_total_count          = all_sb;
     object_ptr->sb_total_count_unscaled = all_sb;
-    EB_ALLOC_PTR_ARRAY(object_ptr->sb_ptr_array, object_ptr->sb_total_count_unscaled);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->sb_ptr_array, object_ptr->sb_total_count_unscaled);
     for (sb_index = 0; sb_index < all_sb; ++sb_index) {
-        EB_NEW(object_ptr->sb_ptr_array[sb_index],
-               svt_aom_largest_coding_unit_ctor,
-               (uint8_t)init_data_ptr->sb_size,
-               (uint16_t)(sb_origin_x * max_blk_size),
-               (uint16_t)(sb_origin_y * max_blk_size),
-               (uint16_t)sb_index,
-               init_data_ptr->enc_mode,
-               init_data_ptr->static_config.rtc,
-               allintra,
-               object_ptr);
+        SVT_NEW(object_ptr->sb_ptr_array[sb_index],
+                svt_aom_largest_coding_unit_ctor,
+                (uint8_t)init_data_ptr->sb_size,
+                (uint16_t)(sb_origin_x * max_blk_size),
+                (uint16_t)(sb_origin_y * max_blk_size),
+                (uint16_t)sb_index,
+                init_data_ptr->enc_mode,
+                init_data_ptr->static_config.rtc,
+                allintra,
+                object_ptr);
         // Increment the Order in coding order (Raster Scan Order)
         sb_origin_y = (sb_origin_x == picture_sb_w - 1) ? sb_origin_y + 1 : sb_origin_y;
         sb_origin_x = (sb_origin_x == picture_sb_w - 1) ? 0 : sb_origin_x + 1;
     }
     // MD Rate Estimation Array
-    EB_MALLOC_ARRAY(object_ptr->md_rate_est_ctx, 1);
+    SVT_MALLOC_ARRAY(object_ptr->md_rate_est_ctx, 1);
     memset(object_ptr->md_rate_est_ctx, 0, sizeof(MdRateEstimationContext));
     if (init_data_ptr->hbd_md == DEFAULT) {
         object_ptr->hbd_md = init_data_ptr->hbd_md = 2;
@@ -661,25 +661,25 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
     // Mode Decision Neighbor Arrays
     uint8_t depth;
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
-        EB_ALLOC_PTR_ARRAY(object_ptr->mdleaf_partition_na[depth], total_tile_cnt);
-        EB_ALLOC_PTR_ARRAY(object_ptr->md_y_dcs_na[depth], total_tile_cnt);
-        EB_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth], total_tile_cnt);
-        EB_ALLOC_PTR_ARRAY(object_ptr->md_cr_dc_sign_level_coeff_na[depth], total_tile_cnt);
-        EB_ALLOC_PTR_ARRAY(object_ptr->md_cb_dc_sign_level_coeff_na[depth], total_tile_cnt);
-        EB_ALLOC_PTR_ARRAY(object_ptr->md_txfm_context_array[depth], total_tile_cnt);
-        if (init_data_ptr->hbd_md != EB_10_BIT_MD) {
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_luma_recon_na[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_recon_na[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_2_luma_recon_na[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_cb_recon_na[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_cr_recon_na[depth], total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->mdleaf_partition_na[depth], total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->md_y_dcs_na[depth], total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth], total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_dc_sign_level_coeff_na[depth], total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_dc_sign_level_coeff_na[depth], total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->md_txfm_context_array[depth], total_tile_cnt);
+        if (init_data_ptr->hbd_md != SVT_10_BIT_MD) {
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_luma_recon_na[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_recon_na[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_2_luma_recon_na[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_recon_na[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_recon_na[depth], total_tile_cnt);
         }
-        if (init_data_ptr->hbd_md > EB_8_BIT_MD) {
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_luma_recon_na_16bit[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_recon_na_16bit[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_2_luma_recon_na_16bit[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_cb_recon_na_16bit[depth], total_tile_cnt);
-            EB_ALLOC_PTR_ARRAY(object_ptr->md_cr_recon_na_16bit[depth], total_tile_cnt);
+        if (init_data_ptr->hbd_md > SVT_8_BIT_MD) {
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_luma_recon_na_16bit[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_1_luma_recon_na_16bit[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_tx_depth_2_luma_recon_na_16bit[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_cb_recon_na_16bit[depth], total_tile_cnt);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->md_cr_recon_na_16bit[depth], total_tile_cnt);
         }
     }
 
@@ -752,7 +752,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
             if (return_error == SVT_ErrorInsufficientResources) {
                 return SVT_ErrorInsufficientResources;
             }
-            if (init_data_ptr->hbd_md != EB_10_BIT_MD) {
+            if (init_data_ptr->hbd_md != SVT_10_BIT_MD) {
                 InitData data[] = {
 
                     {
@@ -807,7 +807,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
                     return SVT_ErrorInsufficientResources;
                 }
             }
-            if (init_data_ptr->hbd_md > EB_8_BIT_MD) {
+            if (init_data_ptr->hbd_md > SVT_8_BIT_MD) {
                 InitData data[] = {{
                                        &object_ptr->md_luma_recon_na_16bit[depth][tile_idx],
                                        na_max_pic_w,
@@ -862,28 +862,28 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
     }
     // EncDec Neighbor
     //EncDec
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_cr_recon_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_luma_dc_sign_level_coeff_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_luma_dc_sign_level_coeff_na_update, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na_update, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na_update, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_partition_context_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->ep_txfm_context_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_recon_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_dc_sign_level_coeff_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_dc_sign_level_coeff_na_update, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_dc_sign_level_coeff_na_update, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_dc_sign_level_coeff_na_update, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_partition_context_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->ep_txfm_context_na, total_tile_cnt);
     // Entropy
-    EB_ALLOC_PTR_ARRAY(object_ptr->partition_context_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->luma_dc_sign_level_coeff_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->cr_dc_sign_level_coeff_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->cb_dc_sign_level_coeff_na, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->txfm_context_array, total_tile_cnt);
-    EB_ALLOC_PTR_ARRAY(object_ptr->segmentation_id_pred_array, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->partition_context_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->luma_dc_sign_level_coeff_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->cr_dc_sign_level_coeff_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->cb_dc_sign_level_coeff_na, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->txfm_context_array, total_tile_cnt);
+    SVT_ALLOC_PTR_ARRAY(object_ptr->segmentation_id_pred_array, total_tile_cnt);
     if ((is_16bit) || (init_data_ptr->is_16bit_pipeline)) {
-        EB_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na_16bit, total_tile_cnt);
-        EB_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na_16bit, total_tile_cnt);
-        EB_ALLOC_PTR_ARRAY(object_ptr->ep_cr_recon_na_16bit, total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->ep_luma_recon_na_16bit, total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cb_recon_na_16bit, total_tile_cnt);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->ep_cr_recon_na_16bit, total_tile_cnt);
     }
 
     for (tile_idx = 0; tile_idx < total_tile_cnt; tile_idx++) {
@@ -1101,38 +1101,38 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
         }
     }
     //Segmentation neighbor arrays
-    EB_NEW(object_ptr->segmentation_neighbor_map,
-           segmentation_map_ctor,
-           init_data_ptr->picture_width,
-           init_data_ptr->picture_height);
+    SVT_NEW(object_ptr->segmentation_neighbor_map,
+            segmentation_map_ctor,
+            init_data_ptr->picture_width,
+            init_data_ptr->picture_height);
     // Segments
     object_ptr->enc_dec_coded_sb_count = 0;
 
-    EB_MALLOC_ARRAY(object_ptr->enc_dec_segment_ctrl, total_tile_cnt);
+    SVT_MALLOC_ARRAY(object_ptr->enc_dec_segment_ctrl, total_tile_cnt);
 
     for (tile_idx = 0; tile_idx < total_tile_cnt; tile_idx++) {
-        EB_NEW(object_ptr->enc_dec_segment_ctrl[tile_idx],
-               svt_aom_enc_dec_segments_ctor,
-               init_data_ptr->enc_dec_segment_col,
-               init_data_ptr->enc_dec_segment_row);
+        SVT_NEW(object_ptr->enc_dec_segment_ctrl[tile_idx],
+                svt_aom_enc_dec_segments_ctor,
+                init_data_ptr->enc_dec_segment_col,
+                init_data_ptr->enc_dec_segment_row);
     }
 
     // Entropy Rows
-    EB_CREATE_MUTEX(object_ptr->entropy_coding_pic_mutex);
+    SVT_CREATE_MUTEX(object_ptr->entropy_coding_pic_mutex);
 
-    EB_CREATE_MUTEX(object_ptr->intra_mutex);
+    SVT_CREATE_MUTEX(object_ptr->intra_mutex);
 
-    EB_CREATE_MUTEX(object_ptr->cdef_search_mutex);
+    SVT_CREATE_MUTEX(object_ptr->cdef_search_mutex);
 
-    EB_MALLOC_ARRAY(object_ptr->mse_seg[0], object_ptr->b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->mse_seg[1], object_ptr->b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->skip_cdef_seg, object_ptr->b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->cdef_dir_data, object_ptr->b64_total_count);
-    EB_CREATE_MUTEX(object_ptr->rest_search_mutex);
+    SVT_MALLOC_ARRAY(object_ptr->mse_seg[0], object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->mse_seg[1], object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->skip_cdef_seg, object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->cdef_dir_data, object_ptr->b64_total_count);
+    SVT_CREATE_MUTEX(object_ptr->rest_search_mutex);
 
     //the granularity is 4x4
-    EB_MALLOC_ARRAY(object_ptr->mi_grid_base,
-                    all_sb * (init_data_ptr->sb_size >> MI_SIZE_LOG2) * (init_data_ptr->sb_size >> MI_SIZE_LOG2));
+    SVT_MALLOC_ARRAY(object_ptr->mi_grid_base,
+                     all_sb * (init_data_ptr->sb_size >> MI_SIZE_LOG2) * (init_data_ptr->sb_size >> MI_SIZE_LOG2));
 
     // If NSQ is allowed, then may need a 4x4 MI grid because 8x8 NSQ shapes will require 4x4 granularity
     bool disallow_4x4 = true;
@@ -1171,9 +1171,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
     /* If 4x4 blocks are disallowed for all frames, the the MI blocks only need to be allocated for
     8x8 blocks.  The mi_grid will still be 4x4 so that the data can be accessed the same way throughout
     the code. */
-    EB_MALLOC_ARRAY(object_ptr->mip,
-                    all_sb * (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)) *
-                        (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)));
+    SVT_MALLOC_ARRAY(object_ptr->mip,
+                     all_sb * (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)) *
+                         (init_data_ptr->sb_size >> (MI_SIZE_LOG2 + disallow_4x4 + disallow_8x8)));
 
     memset(object_ptr->mip,
            0,
@@ -1195,41 +1195,41 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, EbPt
         uint32_t  mi_rows  = init_data_ptr->picture_height >> MI_SIZE_LOG2;
         const int mem_size = ((mi_rows + MAX_MIB_SIZE) >> 1) * (object_ptr->mi_stride >> 1);
 
-        EB_CALLOC_ALIGNED_ARRAY(object_ptr->tpl_mvs, mem_size);
+        SVT_CALLOC_ALIGNED_ARRAY(object_ptr->tpl_mvs, mem_size);
     }
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_aom_recon_coef_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_recon_coef_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
     EncDecSet* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, recon_coef_ctor, object_init_data_ptr);
+    SVT_NEW(obj, recon_coef_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_aom_picture_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_picture_control_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
     PictureControlSet* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, picture_control_set_ctor, object_init_data_ptr);
+    SVT_NEW(obj, picture_control_set_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;
 }
 
-static void picture_parent_control_set_dctor(EbPtr ptr) {
+static void picture_parent_control_set_dctor(Ptr ptr) {
     PictureParentControlSet* obj = (PictureParentControlSet*)ptr;
 
     if (obj->is_chroma_downsampled_picture_ptr_owner) {
-        EB_DELETE(obj->chroma_downsampled_pic);
+        SVT_DELETE(obj->chroma_downsampled_pic);
     }
 
     if (obj->variance) {
-        EB_FREE_2D(obj->variance);
+        SVT_FREE_2D(obj->variance);
     }
 
     if (obj->picture_histogram) {
@@ -1239,55 +1239,55 @@ static void picture_parent_control_set_dctor(EbPtr ptr) {
                 for (int region_in_picture_height_index = 0;
                      region_in_picture_height_index < MAX_NUMBER_OF_REGIONS_IN_HEIGHT;
                      region_in_picture_height_index++) {
-                    EB_FREE_ARRAY(
+                    SVT_FREE_ARRAY(
                         obj->picture_histogram[region_in_picture_width_index][region_in_picture_height_index]);
                 }
             }
-            EB_FREE_PTR_ARRAY(obj->picture_histogram[region_in_picture_width_index], MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
+            SVT_FREE_PTR_ARRAY(obj->picture_histogram[region_in_picture_width_index], MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
         }
-        EB_FREE_PTR_ARRAY(obj->picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
+        SVT_FREE_PTR_ARRAY(obj->picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
     }
-    EB_FREE_ARRAY(obj->rc_me_distortion);
-    EB_FREE_ARRAY(obj->rc_me_allow_gm);
-    EB_FREE_ARRAY(obj->me_64x64_distortion);
-    EB_FREE_ARRAY(obj->me_32x32_distortion);
-    EB_FREE_ARRAY(obj->me_16x16_distortion);
-    EB_FREE_ARRAY(obj->me_8x8_distortion);
+    SVT_FREE_ARRAY(obj->rc_me_distortion);
+    SVT_FREE_ARRAY(obj->rc_me_allow_gm);
+    SVT_FREE_ARRAY(obj->me_64x64_distortion);
+    SVT_FREE_ARRAY(obj->me_32x32_distortion);
+    SVT_FREE_ARRAY(obj->me_16x16_distortion);
+    SVT_FREE_ARRAY(obj->me_8x8_distortion);
 
-    EB_FREE_ARRAY(obj->me_8x8_cost_variance);
+    SVT_FREE_ARRAY(obj->me_8x8_cost_variance);
     if (obj->av1_cm) {
-        EB_FREE_ARRAY(obj->av1_cm->frame_to_show);
+        SVT_FREE_ARRAY(obj->av1_cm->frame_to_show);
         if (obj->av1_cm->rst_frame.buffer_alloc_sz) {
-            EB_FREE_ARRAY(obj->av1_cm->rst_frame.buffer_alloc);
+            SVT_FREE_ARRAY(obj->av1_cm->rst_frame.buffer_alloc);
         }
-        EB_FREE_ARRAY(obj->av1_cm);
+        SVT_FREE_ARRAY(obj->av1_cm);
     }
     for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
-        EB_FREE_ARRAY(obj->av2_cm->mi_params.tx_skip[plane]);
+        SVT_FREE_ARRAY(obj->av2_cm->mi_params.tx_skip[plane]);
     }
-    EB_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
-    EB_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);
-    EB_FREE_ARRAY(obj->av2_cm);
+    SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
+    SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);
+    SVT_FREE_ARRAY(obj->av2_cm);
 
-    EB_FREE_ARRAY(obj->av1x);
-    EB_DESTROY_MUTEX(obj->me_processed_b64_mutex);
-    EB_DESTROY_SEMAPHORE(obj->temp_filt_done_semaphore);
-    EB_DESTROY_MUTEX(obj->temp_filt_mutex);
-    EB_FREE_ARRAY(obj->tile_group_info);
-    EB_DESTROY_MUTEX(obj->pa_me_done.mutex);
+    SVT_FREE_ARRAY(obj->av1x);
+    SVT_DESTROY_MUTEX(obj->me_processed_b64_mutex);
+    SVT_DESTROY_SEMAPHORE(obj->temp_filt_done_semaphore);
+    SVT_DESTROY_MUTEX(obj->temp_filt_mutex);
+    SVT_FREE_ARRAY(obj->tile_group_info);
+    SVT_DESTROY_MUTEX(obj->pa_me_done.mutex);
     if (obj->is_pcs_sb_params) {
         svt_pcs_sb_structs_dctor(obj);
     }
     if (obj->frame_superres_enabled || obj->frame_resize_enabled) {
-        EB_DELETE(obj->enhanced_downscaled_pic);
+        SVT_DELETE(obj->enhanced_downscaled_pic);
     }
-    EB_DESTROY_SEMAPHORE(obj->tpl_disp_done_semaphore);
-    EB_DESTROY_MUTEX(obj->tpl_disp_mutex);
+    SVT_DESTROY_SEMAPHORE(obj->tpl_disp_done_semaphore);
+    SVT_DESTROY_MUTEX(obj->tpl_disp_mutex);
     uint16_t tile_cnt = 1; /*obj->tile_row_count * obj->tile_column_count;*/
-    EB_DELETE_PTR_ARRAY(obj->tpl_disp_segment_ctrl, tile_cnt);
-    EB_DESTROY_MUTEX(obj->pcs_total_rate_mutex);
+    SVT_DELETE_PTR_ARRAY(obj->tpl_disp_segment_ctrl, tile_cnt);
+    SVT_DESTROY_MUTEX(obj->pcs_total_rate_mutex);
     if (obj->dg_detector) {
-        EB_DELETE(obj->dg_detector);
+        SVT_DELETE(obj->dg_detector);
     }
 }
 
@@ -1299,7 +1299,7 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     SequenceControlSet* scs          = ppcs->scs;
 
     if (ppcs->av1_cm->color_format >= SVT_YUV422) {
-        EbPictureBufferDescInitData input_pic_buf_desc_init_data;
+        PictureBufferDescInitData input_pic_buf_desc_init_data;
         input_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width;
         input_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height;
         input_pic_buf_desc_init_data.bit_depth          = 8; //Should be 8bit
@@ -1307,7 +1307,7 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
         input_pic_buf_desc_init_data.border             = scs->border;
         input_pic_buf_desc_init_data.color_format       = SVT_YUV420; //set to 420 for MD
         input_pic_buf_desc_init_data.split_mode         = false;
-        svt_picture_buffer_desc_update(ppcs->chroma_downsampled_pic, (EbPtr)&input_pic_buf_desc_init_data);
+        svt_picture_buffer_desc_update(ppcs->chroma_downsampled_pic, (Ptr)&input_pic_buf_desc_init_data);
     }
     // GOP
     ppcs->b64_total_count   = scs->b64_total_count;
@@ -1341,7 +1341,7 @@ static void init_av2_cm_data(AV2_COMMON* cm) {
     cm->seq_params.max_pb_aspect_ratio_log2_m1   = 2;
 }
 
-static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, Ptr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
     SvtErrorType   return_error  = SVT_ErrorNone;
@@ -1357,7 +1357,7 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->enhanced_unscaled_pic   = NULL;
 
     if (init_data_ptr->color_format >= SVT_YUV422) {
-        EbPictureBufferDescInitData input_pic_buf_desc_init_data;
+        PictureBufferDescInitData input_pic_buf_desc_init_data;
         input_pic_buf_desc_init_data.max_width          = init_data_ptr->picture_width;
         input_pic_buf_desc_init_data.max_height         = init_data_ptr->picture_height;
         input_pic_buf_desc_init_data.bit_depth          = 8; //Should be 8bit
@@ -1365,7 +1365,7 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
         input_pic_buf_desc_init_data.border             = init_data_ptr->border;
         input_pic_buf_desc_init_data.color_format       = SVT_YUV420; //set to 420 for MD
         input_pic_buf_desc_init_data.split_mode         = false;
-        EB_NEW(object_ptr->chroma_downsampled_pic, svt_picture_buffer_desc_ctor, (EbPtr)&input_pic_buf_desc_init_data);
+        SVT_NEW(object_ptr->chroma_downsampled_pic, svt_picture_buffer_desc_ctor, (Ptr)&input_pic_buf_desc_init_data);
         object_ptr->is_chroma_downsampled_picture_ptr_owner = true;
     } else if (init_data_ptr->color_format == SVT_YUV420) {
         object_ptr->chroma_downsampled_pic = NULL;
@@ -1393,19 +1393,19 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
         } else {
             block_count = 1;
         }
-        EB_MALLOC_2D(object_ptr->variance, object_ptr->b64_total_count, block_count);
+        SVT_MALLOC_2D(object_ptr->variance, object_ptr->b64_total_count, block_count);
     }
     if (init_data_ptr->calc_hist) {
-        EB_ALLOC_PTR_ARRAY(object_ptr->picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
 
         for (uint32_t region_in_picture_width_index = 0; region_in_picture_width_index < MAX_NUMBER_OF_REGIONS_IN_WIDTH;
              region_in_picture_width_index++) { // loop over horizontal regions
-            EB_ALLOC_PTR_ARRAY(object_ptr->picture_histogram[region_in_picture_width_index],
-                               MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
+            SVT_ALLOC_PTR_ARRAY(object_ptr->picture_histogram[region_in_picture_width_index],
+                                MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
             for (uint32_t region_in_picture_height_index = 0;
                  region_in_picture_height_index < MAX_NUMBER_OF_REGIONS_IN_HEIGHT;
                  region_in_picture_height_index++) {
-                EB_MALLOC_ARRAY(
+                SVT_MALLOC_ARRAY(
                     object_ptr->picture_histogram[region_in_picture_width_index][region_in_picture_height_index],
                     HISTOGRAM_NUMBER_OF_BINS);
             }
@@ -1414,36 +1414,36 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
 
     object_ptr->r0 = 0;
 
-    EB_MALLOC_ARRAY(object_ptr->rc_me_distortion, object_ptr->b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->rc_me_allow_gm, object_ptr->b64_total_count);
-    EB_CALLOC_ARRAY(object_ptr->me_64x64_distortion, object_ptr->b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->me_32x32_distortion, object_ptr->b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->me_16x16_distortion, object_ptr->b64_total_count);
-    EB_MALLOC_ARRAY(object_ptr->me_8x8_distortion, object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->rc_me_distortion, object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->rc_me_allow_gm, object_ptr->b64_total_count);
+    SVT_CALLOC_ARRAY(object_ptr->me_64x64_distortion, object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->me_32x32_distortion, object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->me_16x16_distortion, object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->me_8x8_distortion, object_ptr->b64_total_count);
 
-    EB_MALLOC_ARRAY(object_ptr->me_8x8_cost_variance, object_ptr->b64_total_count);
+    SVT_MALLOC_ARRAY(object_ptr->me_8x8_cost_variance, object_ptr->b64_total_count);
     // SB noise variance array
-    EB_CREATE_MUTEX(object_ptr->me_processed_b64_mutex);
-    EB_CREATE_SEMAPHORE(object_ptr->temp_filt_done_semaphore, 0, 1);
-    EB_CREATE_MUTEX(object_ptr->temp_filt_mutex);
-    EB_MALLOC_ARRAY(object_ptr->av1_cm, 1);
-    EB_CALLOC_ARRAY(object_ptr->av2_cm, 1);
+    SVT_CREATE_MUTEX(object_ptr->me_processed_b64_mutex);
+    SVT_CREATE_SEMAPHORE(object_ptr->temp_filt_done_semaphore, 0, 1);
+    SVT_CREATE_MUTEX(object_ptr->temp_filt_mutex);
+    SVT_MALLOC_ARRAY(object_ptr->av1_cm, 1);
+    SVT_CALLOC_ARRAY(object_ptr->av2_cm, 1);
 
-    EB_CREATE_MUTEX(object_ptr->pa_me_done.mutex);
+    SVT_CREATE_MUTEX(object_ptr->pa_me_done.mutex);
 
-    EB_CREATE_SEMAPHORE(object_ptr->tpl_disp_done_semaphore, 0, 1);
-    EB_CREATE_MUTEX(object_ptr->tpl_disp_mutex);
+    SVT_CREATE_SEMAPHORE(object_ptr->tpl_disp_done_semaphore, 0, 1);
+    SVT_CREATE_MUTEX(object_ptr->tpl_disp_mutex);
 
-    EB_MALLOC_ARRAY(object_ptr->tpl_disp_segment_ctrl, 1);
+    SVT_MALLOC_ARRAY(object_ptr->tpl_disp_segment_ctrl, 1);
     for (uint32_t tile_idx = 0; tile_idx < 1; tile_idx++) {
-        EB_NEW(object_ptr->tpl_disp_segment_ctrl[tile_idx],
-               svt_aom_enc_dec_segments_ctor,
-               init_data_ptr->enc_dec_segment_col,
-               init_data_ptr->enc_dec_segment_row);
+        SVT_NEW(object_ptr->tpl_disp_segment_ctrl[tile_idx],
+                svt_aom_enc_dec_segments_ctor,
+                init_data_ptr->enc_dec_segment_col,
+                init_data_ptr->enc_dec_segment_row);
     }
     object_ptr->av1_cm->mi_stride = picture_b64_width * (BLOCK_SIZE_64 / 4);
 
-    EB_MALLOC_ARRAY(object_ptr->av1_cm->frame_to_show, 1);
+    SVT_MALLOC_ARRAY(object_ptr->av1_cm->frame_to_show, 1);
 
     object_ptr->av1_cm->use_highbitdepth = ((init_data_ptr->bit_depth > 8) || (init_data_ptr->is_16bit_pipeline)) ? 1
                                                                                                                   : 0;
@@ -1469,15 +1469,15 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     set_mb_mi(&object_ptr->av2_cm->mi_params, init_data_ptr->picture_width, init_data_ptr->picture_height);
     alloc_mi(&object_ptr->av2_cm->mi_params, object_ptr->av2_cm, init_data_ptr->picture_height);
 
-    EB_MALLOC_ARRAY(object_ptr->av1x, 1);
+    SVT_MALLOC_ARRAY(object_ptr->av1x, 1);
 
     //Jing: need to know the tile split info at pcs initialize stage
     object_ptr->log2_tile_rows = init_data_ptr->log2_tile_rows;
     object_ptr->log2_tile_cols = init_data_ptr->log2_tile_cols;
     object_ptr->log2_sb_size   = init_data_ptr->log2_sb_size;
     svt_aom_set_tile_info(object_ptr);
-    EB_MALLOC_ARRAY(object_ptr->tile_group_info,
-                    (object_ptr->av1_cm->tiles_info.tile_rows * object_ptr->av1_cm->tiles_info.tile_cols));
+    SVT_MALLOC_ARRAY(object_ptr->tile_group_info,
+                     (object_ptr->av1_cm->tiles_info.tile_rows * object_ptr->av1_cm->tiles_info.tile_cols));
 
     object_ptr->frame_superres_enabled = false;
     object_ptr->aligned_width          = init_data_ptr->picture_width;
@@ -1501,7 +1501,7 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->overshoot_seen  = 0;
     object_ptr->undershoot_seen = 0;
     object_ptr->low_cr_seen     = 0;
-    EB_CREATE_MUTEX(object_ptr->pcs_total_rate_mutex);
+    SVT_CREATE_MUTEX(object_ptr->pcs_total_rate_mutex);
     ResolutionRange resolution;
     svt_aom_derive_input_resolution(&resolution, init_data_ptr->picture_width * init_data_ptr->picture_height);
     object_ptr->enable_me_16x16 = svt_aom_get_enable_me_16x16(init_data_ptr->enc_mode);
@@ -1511,30 +1511,30 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
         ? svt_aom_get_enable_me_8x8(
               init_data_ptr->enc_mode, resolution, init_data_ptr->static_config.rtc, init_data_ptr->use_flat_ipp)
         : 0;
-    EB_NEW(object_ptr->dg_detector, svt_aom_dg_detector_seg_ctor);
+    SVT_NEW(object_ptr->dg_detector, svt_aom_dg_detector_seg_ctor);
     return return_error;
 }
 
-static void me_dctor(EbPtr p) {
+static void me_dctor(Ptr p) {
     MotionEstimationData* obj = (MotionEstimationData*)p;
-    EB_DELETE_PTR_ARRAY(obj->me_results, obj->init_b64_total_count);
+    SVT_DELETE_PTR_ARRAY(obj->me_results, obj->init_b64_total_count);
     if (obj->tpl_stats) {
-        EB_FREE_2D(obj->tpl_stats);
+        SVT_FREE_2D(obj->tpl_stats);
     }
     if (obj->tpl_beta) {
-        EB_FREE_ARRAY(obj->tpl_beta);
+        SVT_FREE_ARRAY(obj->tpl_beta);
     }
     if (obj->tpl_rdmult_scaling_factors) {
-        EB_FREE_ARRAY(obj->tpl_rdmult_scaling_factors);
+        SVT_FREE_ARRAY(obj->tpl_rdmult_scaling_factors);
     }
     if (obj->tpl_sb_rdmult_scaling_factors) {
-        EB_FREE_ARRAY(obj->tpl_sb_rdmult_scaling_factors);
+        SVT_FREE_ARRAY(obj->tpl_sb_rdmult_scaling_factors);
     }
     if (obj->tpl_src_stats_buffer) {
-        EB_FREE_ARRAY(obj->tpl_src_stats_buffer);
+        SVT_FREE_ARRAY(obj->tpl_src_stats_buffer);
     }
     if (obj->ssim_rdmult_scaling_factors) {
-        EB_FREE_ARRAY(obj->ssim_rdmult_scaling_factors);
+        SVT_FREE_ARRAY(obj->ssim_rdmult_scaling_factors);
     }
 }
 
@@ -1548,7 +1548,7 @@ SvtErrorType me_update_param(MotionEstimationData* me_data, SequenceControlSet* 
     return return_error;
 }
 
-static SvtErrorType me_ctor(MotionEstimationData* object_ptr, EbPtr object_init_data_ptr) {
+static SvtErrorType me_ctor(MotionEstimationData* object_ptr, Ptr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
     SvtErrorType return_error = SVT_ErrorNone;
@@ -1562,18 +1562,18 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, EbPtr object_init_
     object_ptr->init_b64_total_count  = sb_total_count;
 
     if (!init_data_ptr->allintra) {
-        EB_ALLOC_PTR_ARRAY(object_ptr->me_results, sb_total_count);
+        SVT_ALLOC_PTR_ARRAY(object_ptr->me_results, sb_total_count);
 
         for (uint16_t sb_index = 0; sb_index < sb_total_count; ++sb_index) {
-            EB_NEW(object_ptr->me_results[sb_index], svt_aom_me_sb_results_ctor, init_data_ptr);
+            SVT_NEW(object_ptr->me_results[sb_index], svt_aom_me_sb_results_ctor, init_data_ptr);
         }
     }
     uint16_t adaptive_picture_width_in_mb  = (uint16_t)((init_data_ptr->picture_width + 15) / 16);
     uint16_t adaptive_picture_height_in_mb = (uint16_t)((init_data_ptr->picture_height + 15) / 16);
     if (init_data_ptr->static_config.tune == TUNE_SSIM || init_data_ptr->static_config.tune == TUNE_IQ ||
         init_data_ptr->static_config.tune == TUNE_MS_SSIM) {
-        EB_MALLOC_ARRAY(object_ptr->ssim_rdmult_scaling_factors,
-                        adaptive_picture_width_in_mb * adaptive_picture_height_in_mb);
+        SVT_MALLOC_ARRAY(object_ptr->ssim_rdmult_scaling_factors,
+                         adaptive_picture_width_in_mb * adaptive_picture_height_in_mb);
     } else {
         object_ptr->ssim_rdmult_scaling_factors = NULL;
     }
@@ -1587,19 +1587,19 @@ static SvtErrorType me_ctor(MotionEstimationData* object_ptr, EbPtr object_init_
             adaptive_picture_width_in_mb  = (uint16_t)((init_data_ptr->picture_width + 31) / 32);
             adaptive_picture_height_in_mb = (uint16_t)((init_data_ptr->picture_height + 31) / 32);
         }
-        EB_MALLOC_2D(
+        SVT_MALLOC_2D(
             object_ptr->tpl_stats, (uint32_t)((adaptive_picture_width_in_mb) * (adaptive_picture_height_in_mb)), 1);
         if (init_data_ptr->tpl_lad_mg > 0) {
-            EB_MALLOC_ARRAY(object_ptr->tpl_src_stats_buffer,
-                            (uint32_t)picture_width_in_mb * (uint32_t)picture_height_in_mb);
+            SVT_MALLOC_ARRAY(object_ptr->tpl_src_stats_buffer,
+                             (uint32_t)picture_width_in_mb * (uint32_t)picture_height_in_mb);
         } else {
             object_ptr->tpl_src_stats_buffer = NULL;
         }
-        EB_MALLOC_ARRAY(object_ptr->tpl_beta, sb_total_count);
-        EB_MALLOC_ARRAY(object_ptr->tpl_rdmult_scaling_factors,
-                        adaptive_picture_width_in_mb * adaptive_picture_height_in_mb);
-        EB_MALLOC_ARRAY(object_ptr->tpl_sb_rdmult_scaling_factors,
-                        adaptive_picture_width_in_mb * adaptive_picture_height_in_mb);
+        SVT_MALLOC_ARRAY(object_ptr->tpl_beta, sb_total_count);
+        SVT_MALLOC_ARRAY(object_ptr->tpl_rdmult_scaling_factors,
+                         adaptive_picture_width_in_mb * adaptive_picture_height_in_mb);
+        SVT_MALLOC_ARRAY(object_ptr->tpl_sb_rdmult_scaling_factors,
+                         adaptive_picture_width_in_mb * adaptive_picture_height_in_mb);
     } else {
         object_ptr->tpl_stats                     = NULL;
         object_ptr->tpl_beta                      = NULL;
@@ -1617,8 +1617,8 @@ SvtErrorType b64_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t hei
     uint16_t picture_b64_width  = DIVIDE_AND_CEIL(width, b64_size);
     uint16_t picture_b64_height = DIVIDE_AND_CEIL(height, b64_size);
 
-    EB_FREE_ARRAY(*b64_geoms);
-    EB_MALLOC_ARRAY(*b64_geoms, picture_b64_width * picture_b64_height);
+    SVT_FREE_ARRAY(*b64_geoms);
+    SVT_MALLOC_ARRAY(*b64_geoms, picture_b64_width * picture_b64_height);
 
     for (int b64_idx = 0; b64_idx < picture_b64_width * picture_b64_height; ++b64_idx) {
         B64Geom* b64_geom         = &(*b64_geoms)[b64_idx];
@@ -1636,7 +1636,7 @@ SvtErrorType b64_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t hei
 
 SvtErrorType alloc_sb_geoms(SbGeom** geom, int width, int height) {
     SbGeom* tmp;
-    EB_MALLOC_ARRAY(tmp, width * height);
+    SVT_MALLOC_ARRAY(tmp, width * height);
     *geom = tmp;
 
     return SVT_ErrorNone;
@@ -1644,7 +1644,7 @@ SvtErrorType alloc_sb_geoms(SbGeom** geom, int width, int height) {
 
 void free_sb_geoms(SbGeom* geom) {
     if (geom) {
-        EB_FREE_ARRAY(geom);
+        SVT_FREE_ARRAY(geom);
     }
 }
 
@@ -1676,21 +1676,21 @@ SvtErrorType sb_geom_init(SequenceControlSet* scs, uint16_t width, uint16_t heig
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_aom_picture_parent_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_picture_parent_control_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
     PictureParentControlSet* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, picture_parent_control_set_ctor, object_init_data_ptr);
+    SVT_NEW(obj, picture_parent_control_set_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_aom_me_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_me_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
     MotionEstimationData* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, me_ctor, object_init_data_ptr);
+    SVT_NEW(obj, me_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;

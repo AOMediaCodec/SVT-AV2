@@ -18,7 +18,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-static const int EB_UNIT_TEST_NUM = 10;
+static const int SVT_UNIT_TEST_NUM = 10;
 #ifdef __cplusplus
 }
 #endif

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbComputeMean_h
-#define EbComputeMean_h
+#ifndef compute_mean_h
+#define compute_mean_h
 
 #include "definitions.h"
 

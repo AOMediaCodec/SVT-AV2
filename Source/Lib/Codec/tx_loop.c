@@ -40,8 +40,8 @@ enum {
     NO_ESTIMATE_YRD_TRELLIS_OPT,
 };
 
-static const EbPredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
-                                                                 svt_aom_inter_pu_prediction_av1};
+static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
+                                                               svt_aom_inter_pu_prediction_av1};
 
 void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZE bsize, int plane, RUN_TYPE dry_run,
                                   TRELLIS_OPT_TYPE enable_optimize_b);
@@ -300,7 +300,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
 }
 
 void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                        EbPictureBufferDesc* input_pic, BlockLocation* loc) {
+                        PictureBufferDesc* input_pic, BlockLocation* loc) {
     ModeDecisionCandidate* cand                     = cand_bf->cand;
     const uint32_t         input_origin_index       = loc->input_origin_index;
     const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
@@ -317,7 +317,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     uint64_t      y_coeff_bits  = 0;
     uint64_t      cb_coeff_bits = 0;
     uint64_t      cr_coeff_bits = 0;
-    uint32_t      full_lambda   = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t      full_lambda   = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
     const int32_t is_inter      = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
     cand_bf->full_dist          = 0;
     // Set Skip Flag

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbComputeSAD_AVX2_h
-#define EbComputeSAD_AVX2_h
+#ifndef compute_sad_avx2_h
+#define compute_sad_avx2_h
 
 #include "definitions.h"
 #ifdef __cplusplus
@@ -90,4 +90,4 @@ uint32_t svt_compute128x_m_sad_avx2_intrin(const uint8_t* src, // input paramete
 #ifdef __cplusplus
 }
 #endif
-#endif // EbComputeSAD_AVX2_h
+#endif // compute_sad_avx2_h

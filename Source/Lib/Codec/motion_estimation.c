@@ -48,14 +48,14 @@ uint32_t svt_aom_compute8x4_sad_kernel_c(uint8_t* src, // input parameter, sourc
     uint32_t sad_block_8x4 = 0;
 
     for (row_number_in_blocks_8x4 = 0; row_number_in_blocks_8x4 < 4; ++row_number_in_blocks_8x4) {
-        sad_block_8x4 += EB_ABS_DIFF(src[0x00], ref[0x00]);
-        sad_block_8x4 += EB_ABS_DIFF(src[0x01], ref[0x01]);
-        sad_block_8x4 += EB_ABS_DIFF(src[0x02], ref[0x02]);
-        sad_block_8x4 += EB_ABS_DIFF(src[0x03], ref[0x03]);
-        sad_block_8x4 += EB_ABS_DIFF(src[0x04], ref[0x04]);
-        sad_block_8x4 += EB_ABS_DIFF(src[0x05], ref[0x05]);
-        sad_block_8x4 += EB_ABS_DIFF(src[0x06], ref[0x06]);
-        sad_block_8x4 += EB_ABS_DIFF(src[0x07], ref[0x07]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x00], ref[0x00]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x01], ref[0x01]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x02], ref[0x02]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x03], ref[0x03]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x04], ref[0x04]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x05], ref[0x05]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x06], ref[0x06]);
+        sad_block_8x4 += SVT_ABS_DIFF(src[0x07], ref[0x07]);
         src += src_stride;
         ref += ref_stride;
     }
@@ -76,14 +76,14 @@ static uint32_t compute8x8_sad_kernel_c(uint8_t* src, // input parameter, source
     uint32_t sad_block_8x8 = 0;
 
     for (row_number_in_blocks_8x8 = 0; row_number_in_blocks_8x8 < 8; ++row_number_in_blocks_8x8) {
-        sad_block_8x8 += EB_ABS_DIFF(src[0x00], ref[0x00]);
-        sad_block_8x8 += EB_ABS_DIFF(src[0x01], ref[0x01]);
-        sad_block_8x8 += EB_ABS_DIFF(src[0x02], ref[0x02]);
-        sad_block_8x8 += EB_ABS_DIFF(src[0x03], ref[0x03]);
-        sad_block_8x8 += EB_ABS_DIFF(src[0x04], ref[0x04]);
-        sad_block_8x8 += EB_ABS_DIFF(src[0x05], ref[0x05]);
-        sad_block_8x8 += EB_ABS_DIFF(src[0x06], ref[0x06]);
-        sad_block_8x8 += EB_ABS_DIFF(src[0x07], ref[0x07]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x00], ref[0x00]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x01], ref[0x01]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x02], ref[0x02]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x03], ref[0x03]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x04], ref[0x04]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x05], ref[0x05]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x06], ref[0x06]);
+        sad_block_8x8 += SVT_ABS_DIFF(src[0x07], ref[0x07]);
         src += src_stride;
         ref += ref_stride;
     }
@@ -783,19 +783,19 @@ static void open_loop_me_fullpel_search_sblock(MeContext* me_ctx, uint32_t list_
 }
 
 // Perform HME Level 0 for one 64x64 block on the given picture
-static void hme_level_0(MeContext*           me_ctx, // ME context Ptr, used to get/update ME results
-                        int16_t              org_x, // Block position in the horizontal direction- sixteenth resolution
-                        int16_t              org_y, // Block position in the vertical direction- sixteenth resolution
-                        uint32_t             block_width, // Block width - sixteenth resolution
-                        uint32_t             block_height, // Block height - sixteenth resolution
-                        int16_t              sa_width, // search area width
-                        int16_t              sa_height, // search area height
-                        EbPictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
-                        uint32_t             sr_w, // current search region index in the horizontal direction
-                        uint32_t             sr_h, // current search region index in the vertical direction
-                        uint64_t*            best_sad, // output: Level0 SAD at (sr_w, sr_h)
-                        int16_t*             hme_l0_sc_x, // output: Level0 xMV at (sr_w, sr_h)
-                        int16_t*             hme_l0_sc_y // output: Level0 yMV at (sr_w, sr_h)
+static void hme_level_0(MeContext*         me_ctx, // ME context Ptr, used to get/update ME results
+                        int16_t            org_x, // Block position in the horizontal direction- sixteenth resolution
+                        int16_t            org_y, // Block position in the vertical direction- sixteenth resolution
+                        uint32_t           block_width, // Block width - sixteenth resolution
+                        uint32_t           block_height, // Block height - sixteenth resolution
+                        int16_t            sa_width, // search area width
+                        int16_t            sa_height, // search area height
+                        PictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
+                        uint32_t           sr_w, // current search region index in the horizontal direction
+                        uint32_t           sr_h, // current search region index in the vertical direction
+                        uint64_t*          best_sad, // output: Level0 SAD at (sr_w, sr_h)
+                        int16_t*           hme_l0_sc_x, // output: Level0 xMV at (sr_w, sr_h)
+                        int16_t*           hme_l0_sc_y // output: Level0 yMV at (sr_w, sr_h)
 ) {
     // round up the search region width to nearest multiple of 8 because the SAD calculation performance (for
     // intrinsic functions) is the same for search region width from 1 to 8
@@ -874,19 +874,19 @@ static void hme_level_0(MeContext*           me_ctx, // ME context Ptr, used to 
 }
 
 // Perform HME Level 1 for one 64x64 block on the given picture
-static void hme_level_1(MeContext*           me_ctx, // ME context Ptr, used to get/update ME results
-                        int16_t              org_x, // Block position in the horizontal direction - quarter resolution
-                        int16_t              org_y, // Block position in the vertical direction - quarter resolution
-                        uint32_t             block_width, // Block width - quarter resolution
-                        uint32_t             block_height, // Block height - quarter resolution
-                        EbPictureBufferDesc* quarter_ref_pic_ptr, // quarter reference picture
-                        int16_t              sa_width, // hme level 1 search area in width
-                        int16_t              sa_height, // hme level 1 search area in height
-                        int16_t              hme_l0_sc_x, // input parameter, best Level0 xMV at (sr_w, sr_h)
-                        int16_t              hme_l0_sc_y, // input parameter, best Level0 yMV at (sr_w, sr_h)
-                        uint64_t*            best_sad, // output parameter, Level1 SAD at (sr_w, sr_h)
-                        int16_t*             hme_l1_sc_x, // output parameter, Level1 xMV at (sr_w, sr_h)
-                        int16_t*             hme_l1_sc_y // output parameter, Level1 yMV at (sr_w, sr_h)
+static void hme_level_1(MeContext*         me_ctx, // ME context Ptr, used to get/update ME results
+                        int16_t            org_x, // Block position in the horizontal direction - quarter resolution
+                        int16_t            org_y, // Block position in the vertical direction - quarter resolution
+                        uint32_t           block_width, // Block width - quarter resolution
+                        uint32_t           block_height, // Block height - quarter resolution
+                        PictureBufferDesc* quarter_ref_pic_ptr, // quarter reference picture
+                        int16_t            sa_width, // hme level 1 search area in width
+                        int16_t            sa_height, // hme level 1 search area in height
+                        int16_t            hme_l0_sc_x, // input parameter, best Level0 xMV at (sr_w, sr_h)
+                        int16_t            hme_l0_sc_y, // input parameter, best Level0 yMV at (sr_w, sr_h)
+                        uint64_t*          best_sad, // output parameter, Level1 SAD at (sr_w, sr_h)
+                        int16_t*           hme_l1_sc_x, // output parameter, Level1 xMV at (sr_w, sr_h)
+                        int16_t*           hme_l1_sc_y // output parameter, Level1 yMV at (sr_w, sr_h)
 ) {
     // round up the search region width to nearest multiple of 8 because the SAD calculation performance (for
     // intrinsic functions) is the same for search region width from 1 to 8
@@ -967,19 +967,19 @@ static void hme_level_1(MeContext*           me_ctx, // ME context Ptr, used to 
 }
 
 // Perform HME Level 2 for one 64x64 block on the given picture
-void hme_level_2(MeContext*           me_ctx, // ME context Ptr, used to get/update ME results
-                 int16_t              org_x, // Block position in the horizontal direction
-                 int16_t              org_y, // Block position in the vertical direction
-                 uint32_t             block_width, // Block pwidth - full resolution
-                 uint32_t             block_height, // Block height - full resolution
-                 EbPictureBufferDesc* ref_pic_ptr, // reference picture
-                 int16_t              sa_width, // hme level 1 search area in width
-                 int16_t              sa_height, // hme level 1 search area in height
-                 int16_t              hme_l1_sc_x, // best Level1 xMV at (sr_w, sr_h)
-                 int16_t              hme_l1_sc_y, // best Level1 yMV at (sr_w, sr_h)
-                 uint64_t*            best_sad, // Level2 SAD at (sr_w, sr_h)
-                 int16_t*             hme_l2_sc_x, // Level2 xMV at (sr_w, sr_h)
-                 int16_t*             hme_l2_sc_y // Level2 yMV at (sr_w, sr_h)
+void hme_level_2(MeContext*         me_ctx, // ME context Ptr, used to get/update ME results
+                 int16_t            org_x, // Block position in the horizontal direction
+                 int16_t            org_y, // Block position in the vertical direction
+                 uint32_t           block_width, // Block pwidth - full resolution
+                 uint32_t           block_height, // Block height - full resolution
+                 PictureBufferDesc* ref_pic_ptr, // reference picture
+                 int16_t            sa_width, // hme level 1 search area in width
+                 int16_t            sa_height, // hme level 1 search area in height
+                 int16_t            hme_l1_sc_x, // best Level1 xMV at (sr_w, sr_h)
+                 int16_t            hme_l1_sc_y, // best Level1 yMV at (sr_w, sr_h)
+                 uint64_t*          best_sad, // Level2 SAD at (sr_w, sr_h)
+                 int16_t*           hme_l2_sc_x, // Level2 xMV at (sr_w, sr_h)
+                 int16_t*           hme_l2_sc_y // Level2 yMV at (sr_w, sr_h)
 ) {
     // round up the search region width to nearest multiple of 8 because the SAD calculation performance (for
     // intrinsic functions) is the same for search region width from 1 to 8
@@ -1056,9 +1056,9 @@ void hme_level_2(MeContext*           me_ctx, // ME context Ptr, used to get/upd
     return;
 }
 
-uint32_t check_00_center(EbPictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint32_t sb_origin_x,
-                         uint32_t sb_origin_y, uint32_t sb_width, uint32_t sb_height, int16_t* x_search_center,
-                         int16_t* y_search_center, uint32_t zz_sad)
+uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint32_t sb_origin_x, uint32_t sb_origin_y,
+                         uint32_t sb_width, uint32_t sb_height, int16_t* x_search_center, int16_t* y_search_center,
+                         uint32_t zz_sad)
 
 {
     uint32_t zero_mv_sad, hme_mv_sad;
@@ -1125,10 +1125,10 @@ uint32_t check_00_center(EbPictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, ui
 // get ME references based on level:
 // level: 0 => sixteenth, 1 => quarter, 2 => original
 
-static EbPictureBufferDesc* get_me_reference(PictureParentControlSet* pcs, MeContext* me_ctx, uint8_t list_index,
-                                             uint8_t ref_pic_index, uint8_t level, uint16_t* dist, uint16_t input_width,
-                                             uint16_t input_height) {
-    EbPictureBufferDesc* ref_pic_ptr;
+static PictureBufferDesc* get_me_reference(PictureParentControlSet* pcs, MeContext* me_ctx, uint8_t list_index,
+                                           uint8_t ref_pic_index, uint8_t level, uint16_t* dist, uint16_t input_width,
+                                           uint16_t input_height) {
+    PictureBufferDesc* ref_pic_ptr;
     ref_pic_ptr = level == 0 ? me_ctx->me_ds_ref_array[list_index][ref_pic_index].sixteenth_picture_ptr
         : level == 1         ? me_ctx->me_ds_ref_array[list_index][ref_pic_index].quarter_picture_ptr
                              : me_ctx->me_ds_ref_array[list_index][ref_pic_index].picture_ptr;
@@ -1183,7 +1183,7 @@ static void apply_me_sa_boost(int16_t* width, int16_t* height, uint64_t hme_sad,
  all avaiable references frames
  *******************************************/
 static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_t b64_origin_x,
-                               uint32_t b64_origin_y, EbPictureBufferDesc* input_ptr) {
+                               uint32_t b64_origin_y, PictureBufferDesc* input_ptr) {
     int16_t  picture_width  = pcs->aligned_width;
     int16_t  picture_height = pcs->aligned_height;
     uint32_t b64_width      = me_ctx->b64_width;
@@ -1205,7 +1205,7 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
     // Final ME Search Center
     int16_t              x_search_center = 0;
     int16_t              y_search_center = 0;
-    EbPictureBufferDesc* ref_pic_ptr;
+    PictureBufferDesc*   ref_pic_ptr;
     num_of_list_to_search = me_ctx->num_of_list_to_search;
 
     // Uni-Prediction motion estimation loop
@@ -1456,7 +1456,7 @@ static void me_prune_ref(MeContext* me_ctx) {
 
 /* perform  motion search over a given search area*/
 static void prehme_core(MeContext* me_ctx, int16_t org_x, int16_t org_y, uint32_t sb_width, uint32_t sb_height,
-                        EbPictureBufferDesc* sixteenth_ref_pic_ptr, SearchInfo* prehme_data) {
+                        PictureBufferDesc* sixteenth_ref_pic_ptr, SearchInfo* prehme_data) {
     int16_t x_top_left_search_region;
     int16_t y_top_left_search_region;
     int32_t search_region_index;
@@ -1539,7 +1539,7 @@ static void prehme_core(MeContext* me_ctx, int16_t org_x, int16_t org_y, uint32_
     return;
 }
 
-static uint32_t get_zz_sad(EbPictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint32_t sb_origin_x,
+static uint32_t get_zz_sad(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint32_t sb_origin_x,
                            uint32_t sb_origin_y, uint32_t sb_width, uint32_t sb_height)
 
 {
@@ -1594,7 +1594,7 @@ static bool check_prehme_early_exit(MeContext* me_ctx, uint8_t list_i, uint8_t r
 
 /* Perform Pre-HME for one Block 64x64*/
 static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t org_y, MeContext* me_ctx,
-                       EbPictureBufferDesc* input_ptr) {
+                       PictureBufferDesc* input_ptr) {
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
     uint32_t       best_sad     = MAX_U32;
@@ -1604,7 +1604,7 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
         const uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_i];
         for (uint8_t ref_i = 0; ref_i < num_of_ref_pic_to_search; ++ref_i) {
             uint16_t             dist              = 0;
-            EbPictureBufferDesc* sixteenth_ref_pic = get_me_reference(
+            PictureBufferDesc*   sixteenth_ref_pic = get_me_reference(
                 pcs, me_ctx, list_i, ref_i, 0, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_i == 0) {
@@ -1768,7 +1768,7 @@ static void get_worst_quadrant(MeContext* me_ctx, uint32_t list_index, uint32_t 
  * performs hierarchical ME level 0 for one 64x64 block (uni-prediction only)
  *******************************************/
 static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t org_y, MeContext* me_ctx,
-                           EbPictureBufferDesc* input_ptr) {
+                           PictureBufferDesc* input_ptr) {
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
 
@@ -1831,7 +1831,7 @@ static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
             }
             // Get the sixteenth downsampled reference picture
             uint16_t             dist              = 0;
-            EbPictureBufferDesc* sixteenth_ref_pic = get_me_reference(
+            PictureBufferDesc*   sixteenth_ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 0, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
@@ -1894,7 +1894,7 @@ static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
  * performs hierarchical ME level 1 for one 64x64 block (uni-prediction only)
  *******************************************/
 static void hme_level1_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t org_y, MeContext* me_ctx,
-                           EbPictureBufferDesc* input_ptr) {
+                           PictureBufferDesc* input_ptr) {
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
 
@@ -1905,7 +1905,7 @@ static void hme_level1_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
         const uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_index];
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
             uint16_t             dist            = 0;
-            EbPictureBufferDesc* quarter_ref_pic = get_me_reference(
+            PictureBufferDesc*   quarter_ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 1, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
@@ -1971,7 +1971,7 @@ static void hme_level1_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
  * performs hierarchical ME level 2 for one 64x64 block (uni-prediction only)
  *******************************************/
 static void hme_level2_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t org_y, MeContext* me_ctx,
-                           EbPictureBufferDesc* input_ptr) {
+                           PictureBufferDesc* input_ptr) {
     const uint32_t block_width  = me_ctx->b64_width;
     const uint32_t block_height = me_ctx->b64_height;
     // List Loop
@@ -1981,7 +1981,7 @@ static void hme_level2_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
         const uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_index];
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
             uint16_t             dist    = 0;
-            EbPictureBufferDesc* ref_pic = get_me_reference(
+            PictureBufferDesc*   ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 2, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
@@ -2200,7 +2200,7 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
         // Ref Picture Loop
         for (uint8_t ref_i = 0; ref_i < me_ctx->num_of_ref_pic_to_search[list_i]; ++ref_i) {
             if (me_ctx->temporal_layer_index > 0 || list_i == 0) {
-                EbPictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[list_i][ref_i].picture_ptr;
+                PictureBufferDesc*   ref_pic = me_ctx->me_ds_ref_array[list_i][ref_i].picture_ptr;
                 uint32_t             zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
                 //normalize for incomplete b64
                 zz_sad                        = (zz_sad * 64 * 64) / (block_width * block_height);
@@ -2248,7 +2248,7 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
  * performs hierarchical ME for a 64x64 block for every ref frame
  *******************************************/
 static void hme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t org_y, MeContext* me_ctx,
-                    EbPictureBufferDesc* input_ptr) {
+                    PictureBufferDesc* input_ptr) {
     // If needed, initialize the zz sad array
     if (me_ctx->me_early_exit_th || me_ctx->me_safe_limit_zz_th) {
         init_zz_sad(pcs, me_ctx, org_x, org_y);
@@ -2832,7 +2832,7 @@ SvtErrorType svt_aom_motion_estimation_b64(
     uint32_t                 b64_origin_x, // input parameter, SB Origin X
     uint32_t                 b64_origin_y, // input parameter, SB Origin X
     MeContext*               me_ctx, // input parameter, ME Context Ptr, used to store decimated/interpolated SB/SR
-    EbPictureBufferDesc*     input_ptr) // input parameter, source Picture Ptr
+    PictureBufferDesc*       input_ptr) // input parameter, source Picture Ptr
 
 {
     SvtErrorType return_error = SVT_ErrorNone;

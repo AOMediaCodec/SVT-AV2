@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEncodeContext_h
-#define EbEncodeContext_h
+#ifndef encode_context_h
+#define encode_context_h
 
 #include <stdio.h>
 
@@ -43,7 +43,7 @@ typedef struct FirstPassStatsOut {
 } FirstPassStatsOut;
 
 typedef struct RateControlIntervalParamContext {
-    EbDctor  dctor;
+    Dctor    dctor;
     uint64_t first_poc;
     // Projected total bits available for a key frame group of frames
     int64_t kf_group_bits;
@@ -65,25 +65,25 @@ typedef struct RateControlIntervalParamContext {
 } RateControlIntervalParamContext;
 
 typedef struct EncodeContext {
-    EbDctor dctor;
+    Dctor dctor;
     // Callback Functions
-    EbCallback* app_callback_ptr;
+    Callback* app_callback_ptr;
 
-    EbHandle total_number_of_recon_frame_mutex;
+    Handle   total_number_of_recon_frame_mutex;
     uint64_t total_number_of_recon_frames;
-    EbHandle total_number_of_shown_frames_mutex;
+    Handle   total_number_of_shown_frames_mutex;
     uint64_t total_number_of_shown_frames;
 
     // Overlay input picture fifo
-    EbFifo* overlay_input_picture_pool_fifo_ptr;
+    Fifo* overlay_input_picture_pool_fifo_ptr;
     // Output Buffer Fifos
-    EbFifo* stream_output_fifo_ptr;
-    EbFifo* recon_output_fifo_ptr;
+    Fifo* stream_output_fifo_ptr;
+    Fifo* recon_output_fifo_ptr;
 
     // Picture Buffer Fifos
-    EbFifo* reference_picture_pool_fifo_ptr;
-    EbFifo* pa_reference_picture_pool_fifo_ptr;
-    EbFifo* tpl_reference_picture_pool_fifo_ptr;
+    Fifo* reference_picture_pool_fifo_ptr;
+    Fifo* pa_reference_picture_pool_fifo_ptr;
+    Fifo* tpl_reference_picture_pool_fifo_ptr;
 
     // Picture Decision Reorder Queue
     PictureDecisionReorderEntry** picture_decision_reorder_queue;
@@ -91,21 +91,21 @@ typedef struct EncodeContext {
     uint32_t picture_decision_reorder_queue_size;
     uint32_t picture_decision_reorder_queue_head_index;
     //hold undisplayed frame for show existing frame. It's ordered with pts Descend.
-    EbObjectWrapper* picture_decision_undisplayed_queue[UNDISP_QUEUE_SIZE];
+    ObjectWrapper*   picture_decision_undisplayed_queue[UNDISP_QUEUE_SIZE];
     uint32_t         picture_decision_undisplayed_queue_count;
     // Picture Manager Pre-Assignment Buffer
     uint32_t          pre_assignment_buffer_intra_count;
     uint32_t          pre_assignment_buffer_idr_count;
     uint32_t          pre_assignment_buffer_eos_flag;
     uint64_t          decode_base_number;
-    EbObjectWrapper** pre_assignment_buffer;
+    ObjectWrapper**   pre_assignment_buffer;
     uint32_t          pre_assignment_buffer_count;
 
     // Picture Decision decoded picture buffer - used to track PA refs
     PaReferenceEntry** pd_dpb;
     // Picture decision and Packetization process both access pd_dpb.
     // Mutex added for protection
-    EbHandle pd_dpb_mutex;
+    Handle pd_dpb_mutex;
 
     // Picture Manager List of input pics and total list size
     InputQueueEntry** pic_mgr_input_pic_list;
@@ -116,7 +116,7 @@ typedef struct EncodeContext {
     uint32_t              ref_pic_list_length;
     // Picture manager and Packetization process both access ref_pic_list.
     // Mutex added for protection
-    EbHandle ref_pic_list_mutex;
+    Handle ref_pic_list_mutex;
 
     // Packetization Reorder Queue
     PacketizationReorderEntry** packetization_reorder_queue;
@@ -142,21 +142,21 @@ typedef struct EncodeContext {
     int64_t  sc_buffer;
     int64_t  sc_frame_in;
     int64_t  sc_frame_out;
-    EbHandle sc_buffer_mutex;
+    Handle   sc_buffer_mutex;
     EncMode  enc_mode;
 
     // Dynamic GOP
     uint32_t         previous_mini_gop_hierarchical_levels;
     uint64_t         mini_gop_cnt_per_gop;
-    EbObjectWrapper* previous_picture_control_set_wrapper_ptr;
+    ObjectWrapper*   previous_picture_control_set_wrapper_ptr;
     uint64_t         picture_number_alt; // The picture number overlay includes all the overlay frames
 
-    EbHandle stat_file_mutex;
+    Handle stat_file_mutex;
 
     bool                 is_mini_gop_changed;
     uint64_t             poc_map_idx[MAX_TPL_LA_SW];
-    EbPictureBufferDesc* mc_flow_rec_picture_buffer[MAX_TPL_LA_SW];
-    EbPictureBufferDesc* mc_flow_rec_picture_buffer_noref;
+    PictureBufferDesc*   mc_flow_rec_picture_buffer[MAX_TPL_LA_SW];
+    PictureBufferDesc*   mc_flow_rec_picture_buffer_noref;
     FrameInfo            frame_info;
     TwoPassCfg           two_pass_cfg; // two pass datarate control
     RATE_CONTROL         rc;
@@ -173,10 +173,10 @@ typedef struct EncodeContext {
     // recode a frame. It has no meaning if recode is disabled.
     int                               recode_tolerance;
     int32_t                           frame_updated;
-    EbHandle                          frame_updated_mutex;
+    Handle                            frame_updated_mutex;
     RateControlIntervalParamContext** rc_param_queue;
     int32_t                           rc_param_queue_head_index;
-    EbHandle                          rc_param_queue_mutex;
+    Handle                            rc_param_queue_mutex;
     // reference scaling random access event
     SvtRefFrameScale resize_evt;
     //Superblock end index for cycling refresh through the frame.
@@ -196,5 +196,5 @@ typedef struct EncodeContextInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, EbPtr object_init_data_ptr);
-#endif // EbEncodeContext_h
+SvtErrorType svt_aom_encode_context_ctor(EncodeContext* enc_ctx, Ptr object_init_data_ptr);
+#endif // encode_context_h

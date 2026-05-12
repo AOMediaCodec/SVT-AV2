@@ -14,7 +14,7 @@
 #include "common_dsp_rtcd.h"
 #define FILTER_INTRA_SCALE_BITS 4
 
-DECLARE_ALIGNED(16, const int8_t, eb_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8]) = {
+DECLARE_ALIGNED(16, const int8_t, svt_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8]) = {
     {
         {-6, 10, 0, 0, 0, 12, 0, 0},
         {-5, 2, 10, 0, 0, 9, 0, 0},
@@ -99,10 +99,10 @@ void svt_av2_filter_intra_predictor_c(uint8_t* dst, ptrdiff_t stride, TxSize tx_
                 int r_offset                       = k >> 2;
                 int c_offset                       = k & 0x03;
                 buffer[r + r_offset][c + c_offset] = clip_pixel(ROUND_POWER_OF_TWO_SIGNED(
-                    eb_av1_filter_intra_taps[mode][k][0] * p0 + eb_av1_filter_intra_taps[mode][k][1] * p1 +
-                        eb_av1_filter_intra_taps[mode][k][2] * p2 + eb_av1_filter_intra_taps[mode][k][3] * p3 +
-                        eb_av1_filter_intra_taps[mode][k][4] * p4 + eb_av1_filter_intra_taps[mode][k][5] * p5 +
-                        eb_av1_filter_intra_taps[mode][k][6] * p6,
+                    svt_av1_filter_intra_taps[mode][k][0] * p0 + svt_av1_filter_intra_taps[mode][k][1] * p1 +
+                        svt_av1_filter_intra_taps[mode][k][2] * p2 + svt_av1_filter_intra_taps[mode][k][3] * p3 +
+                        svt_av1_filter_intra_taps[mode][k][4] * p4 + svt_av1_filter_intra_taps[mode][k][5] * p5 +
+                        svt_av1_filter_intra_taps[mode][k][6] * p6,
                     FILTER_INTRA_SCALE_BITS));
             }
         }

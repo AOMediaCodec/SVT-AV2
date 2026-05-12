@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbInitialRateControl_h
-#define EbInitialRateControl_h
+#ifndef initial_rc_process_h
+#define initial_rc_process_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -19,8 +19,8 @@
 /***************************************
  * Extern Function Declaration
  ***************************************/
-SvtErrorType svt_aom_initial_rate_control_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_initial_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                        uint32_t ppcs_count);
 
 void* svt_aom_initial_rate_control_kernel(void* input_ptr);
-#endif // EbInitialRateControl_h
+#endif // initial_rc_process_h

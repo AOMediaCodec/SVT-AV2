@@ -63,7 +63,7 @@ void process_output_recon_buffer(EncChannel* c);
 
 void process_output_stream_buffer(EncChannel* c, EncApp* enc_app, int32_t* frame_count);
 
-void init_reader(EbConfig* app_cfg);
+void init_reader(Config* app_cfg);
 
 volatile int32_t keep_running = 1;
 
@@ -84,7 +84,7 @@ typedef struct EncContext {
 } EncContext;
 
 //initilize memory mapped file handler
-static void init_memory_file_map(EbConfig* app_cfg) {
+static void init_memory_file_map(Config* app_cfg) {
     if (app_cfg->mmap.allow) {
         app_cfg->mmap.enable = app_cfg->buffered_input == -1 && !app_cfg->input_file_is_fifo;
     }
@@ -124,7 +124,7 @@ static void init_memory_file_map(EbConfig* app_cfg) {
 #endif
 }
 
-static void deinit_memory_file_map(EbConfig* app_cfg) {
+static void deinit_memory_file_map(Config* app_cfg) {
     if (!app_cfg->mmap.enable) {
         return;
     }
@@ -175,7 +175,7 @@ static SvtErrorType enc_context_ctor(EncApp* enc_app, EncContext* enc_context, i
     // Init the Encoder
     EncChannel* c = &enc_context->channel;
     if (c->return_error == SVT_ErrorNone) {
-        EbConfig* app_cfg             = c->app_cfg;
+        Config* app_cfg               = c->app_cfg;
         app_cfg->config.recon_enabled = app_cfg->recon_file ? true : false;
 
         // set force_key_frames frames
@@ -233,12 +233,12 @@ static void enc_context_dctor(EncContext* enc_context) {
 
 double get_psnr(double sse, double max);
 
-static void print_summary_to_file(const EbConfig* app_cfg, FILE* f) {
+static void print_summary_to_file(const Config* app_cfg, FILE* f) {
     if (!f) {
         return;
     }
 
-    const EbPerformanceContext*   ctx = &app_cfg->performance_context;
+    const PerformanceContext*     ctx = &app_cfg->performance_context;
     const SvtAv2EncConfiguration* cfg = &app_cfg->config;
 
     uint64_t frame_count = ctx->frame_count;
@@ -304,7 +304,7 @@ static void print_summary(const EncContext* const enc_context) {
 static void print_performance(const EncContext* const enc_context) {
     const EncChannel* c = &enc_context->channel;
     if (c->exit_cond == APP_ExitConditionFinished && c->return_error == SVT_ErrorNone) {
-        EbConfig* app_cfg = c->app_cfg;
+        Config* app_cfg = c->app_cfg;
         if (app_cfg->stop_encoder == false) {
             if ((app_cfg->config.pass == 0 ||
                  (app_cfg->config.pass == 2 && app_cfg->config.rate_control_mode == SVT_AV2_RC_MODE_CQP_OR_CRF) ||
@@ -344,10 +344,10 @@ static bool is_active(const EncChannel* c) {
     return c->active;
 }
 
-bool process_skip(EbConfig* app_cfg, SvtBufferHeaderType* header_ptr);
+bool process_skip(Config* app_cfg, SvtBufferHeaderType* header_ptr);
 
 static void enc_channel_step(EncChannel* c, EncApp* enc_app, EncContext* enc_context) {
-    EbConfig* app_cfg = c->app_cfg;
+    Config* app_cfg = c->app_cfg;
 
     if (app_cfg->need_to_skip) {
         bool skip   = !process_skip(app_cfg, app_cfg->input_buffer_pool);
@@ -391,7 +391,7 @@ static const char* get_pass_name(EncPass enc_pass) {
 
 static void enc_channel_start(EncChannel* c) {
     if (c->return_error == SVT_ErrorNone) {
-        EbConfig* app_cfg   = c->app_cfg;
+        Config* app_cfg     = c->app_cfg;
         c->exit_cond        = APP_ExitConditionNone;
         c->exit_cond_output = APP_ExitConditionNone;
         c->exit_cond_recon  = app_cfg->recon_file ? APP_ExitConditionNone : APP_ExitConditionError;

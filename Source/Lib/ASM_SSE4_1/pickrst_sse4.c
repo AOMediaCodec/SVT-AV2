@@ -21,7 +21,7 @@
 #define WIN_CHROMA ((WIENER_WIN_CHROMA - 1) * 2)
 #define WIN_7 ((WIENER_WIN - 1) * 2)
 
-EB_ALIGN(16)
+SVT_ALIGN(16)
 static const uint8_t mask_8bit[16][16] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -40,7 +40,7 @@ static const uint8_t mask_8bit[16][16] = {
     {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0},
     {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0}};
 
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t mask_16bit[16][16] = {
     {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {0xFFFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},

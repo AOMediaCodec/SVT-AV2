@@ -37,118 +37,118 @@ const uint8_t uni_psy_bias[64] = {
     95, 95, 95, 95, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
 };
 
-static void mode_decision_context_dctor(EbPtr p) {
+static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
     uint32_t block_max_count_sb = obj->init_max_block_cnt;
 
     // MD palette search
     if (obj->palette_buffer) {
-        EB_FREE(obj->palette_buffer);
+        SVT_FREE(obj->palette_buffer);
     }
     if (obj->palette_cand_array) {
         // Free fields in palette_cand_array before freeing palette_cand_array
         for (int cd = 0; cd < MAX_PAL_CAND; cd++) {
             if (obj->palette_cand_array[cd].color_idx_map) {
-                EB_FREE_ARRAY(obj->palette_cand_array[cd].color_idx_map);
+                SVT_FREE_ARRAY(obj->palette_cand_array[cd].color_idx_map);
             }
         }
 
-        EB_FREE_ARRAY(obj->palette_cand_array);
+        SVT_FREE_ARRAY(obj->palette_cand_array);
     }
     if (obj->palette_size_array_0) {
-        EB_FREE_ARRAY(obj->palette_size_array_0);
+        SVT_FREE_ARRAY(obj->palette_size_array_0);
     }
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
-        EB_FREE_ARRAY(obj->cand_buff_indices[cand_class_it]);
+        SVT_FREE_ARRAY(obj->cand_buff_indices[cand_class_it]);
     }
-    EB_FREE_ARRAY(obj->best_candidate_index_array);
+    SVT_FREE_ARRAY(obj->best_candidate_index_array);
 
-    EB_FREE_ARRAY(obj->above_txfm_context);
-    EB_FREE_ARRAY(obj->left_txfm_context);
+    SVT_FREE_ARRAY(obj->above_txfm_context);
+    SVT_FREE_ARRAY(obj->left_txfm_context);
     for (uint32_t coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
         if (obj->md_blk_arr_nsq[coded_leaf_index].coeff_tmp) {
-            EB_DELETE(obj->md_blk_arr_nsq[coded_leaf_index].coeff_tmp);
+            SVT_DELETE(obj->md_blk_arr_nsq[coded_leaf_index].coeff_tmp);
         }
         if (obj->md_blk_arr_nsq[coded_leaf_index].recon_tmp) {
-            EB_DELETE(obj->md_blk_arr_nsq[coded_leaf_index].recon_tmp);
+            SVT_DELETE(obj->md_blk_arr_nsq[coded_leaf_index].recon_tmp);
         }
     }
-    EB_DELETE_PTR_ARRAY(obj->cand_bf_ptr_array, obj->max_nics_uv);
-    EB_FREE_ARRAY(obj->cand_bf_tx_depth_1->cand);
-    EB_DELETE(obj->cand_bf_tx_depth_1);
-    EB_FREE_ARRAY(obj->cand_bf_tx_depth_2->cand);
-    EB_DELETE(obj->cand_bf_tx_depth_2);
-    EB_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon16bit);
-    EB_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
-    EB_FREE_ALIGNED_ARRAY(obj->pred_buf_q3);
-    EB_FREE_ARRAY(obj->fast_cand_array);
-    EB_FREE_2D(obj->injected_mvs);
-    EB_FREE_ARRAY(obj->injected_ref_types);
-    EB_FREE_ARRAY(obj->fast_cost_array);
-    EB_FREE_ARRAY(obj->full_cost_array);
+    SVT_DELETE_PTR_ARRAY(obj->cand_bf_ptr_array, obj->max_nics_uv);
+    SVT_FREE_ARRAY(obj->cand_bf_tx_depth_1->cand);
+    SVT_DELETE(obj->cand_bf_tx_depth_1);
+    SVT_FREE_ARRAY(obj->cand_bf_tx_depth_2->cand);
+    SVT_DELETE(obj->cand_bf_tx_depth_2);
+    SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon16bit);
+    SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
+    SVT_FREE_ALIGNED_ARRAY(obj->pred_buf_q3);
+    SVT_FREE_ARRAY(obj->fast_cand_array);
+    SVT_FREE_2D(obj->injected_mvs);
+    SVT_FREE_ARRAY(obj->injected_ref_types);
+    SVT_FREE_ARRAY(obj->fast_cost_array);
+    SVT_FREE_ARRAY(obj->full_cost_array);
     if (obj->md_blk_arr_nsq) {
         for (int i = 0; i < 3; i++) {
-            EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_left_recon_16bit[i]);
-            EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_top_recon_16bit[i]);
-            EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_left_recon[i]);
-            EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_top_recon[i]);
+            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_left_recon_16bit[i]);
+            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_top_recon_16bit[i]);
+            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_left_recon[i]);
+            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_top_recon[i]);
         }
     }
     if (obj->md_blk_arr_nsq) {
-        EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].av1xd);
-        EB_FREE_ARRAY(obj->md_blk_arr_nsq[0].av2x);
+        SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].av1xd);
+        SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].av2x);
     }
-    EB_FREE_ARRAY(obj->mds);
-    EB_FREE_ARRAY(obj->pc_tree);
-    EB_FREE_ARRAY(obj->tested_blk);
+    SVT_FREE_ARRAY(obj->mds);
+    SVT_FREE_ARRAY(obj->pc_tree);
+    SVT_FREE_ARRAY(obj->tested_blk);
     obj->blocks_to_alloc = 0;
-    EB_FREE_ARRAY(obj->md_blk_arr_nsq);
+    SVT_FREE_ARRAY(obj->md_blk_arr_nsq);
     if (obj->rate_est_table) {
-        EB_FREE_ARRAY(obj->rate_est_table);
+        SVT_FREE_ARRAY(obj->rate_est_table);
     }
 
     for (int i = 0; i < NEAREST_NEAR_MV_CNT; i++) {
         if (obj->cmp_store.pred0_buf[i]) {
-            EB_FREE(obj->cmp_store.pred0_buf[i]);
+            SVT_FREE(obj->cmp_store.pred0_buf[i]);
         }
         if (obj->cmp_store.pred1_buf[i]) {
-            EB_FREE(obj->cmp_store.pred1_buf[i]);
+            SVT_FREE(obj->cmp_store.pred1_buf[i]);
         }
     }
     if (obj->residual1) {
-        EB_FREE(obj->residual1);
+        SVT_FREE(obj->residual1);
     }
     if (obj->diff10) {
-        EB_FREE(obj->diff10);
+        SVT_FREE(obj->diff10);
     }
 
     if (obj->intrapred_buf) {
-        EB_FREE_2D(obj->intrapred_buf);
+        SVT_FREE_2D(obj->intrapred_buf);
     }
 
     if (obj->obmc_buff_0) {
-        EB_FREE(obj->obmc_buff_0);
+        SVT_FREE(obj->obmc_buff_0);
     }
     if (obj->obmc_buff_1) {
-        EB_FREE(obj->obmc_buff_1);
+        SVT_FREE(obj->obmc_buff_1);
     }
     if (obj->wsrc_buf) {
-        EB_FREE(obj->wsrc_buf);
+        SVT_FREE(obj->wsrc_buf);
     }
     if (obj->mask_buf) {
-        EB_FREE(obj->mask_buf);
+        SVT_FREE(obj->mask_buf);
     }
     for (uint32_t txt_itr = 0; txt_itr < TX_TYPES; ++txt_itr) {
-        EB_DELETE(obj->recon_coeff_ptr[txt_itr]);
-        EB_DELETE(obj->recon_ptr[txt_itr]);
-        EB_DELETE(obj->quant_coeff_ptr[txt_itr]);
+        SVT_DELETE(obj->recon_coeff_ptr[txt_itr]);
+        SVT_DELETE(obj->recon_ptr[txt_itr]);
+        SVT_DELETE(obj->quant_coeff_ptr[txt_itr]);
     }
-    EB_DELETE(obj->tx_coeffs);
-    EB_DELETE(obj->scratch_prediction_ptr);
-    EB_DELETE(obj->temp_residual);
-    EB_DELETE(obj->temp_recon_ptr);
-    EB_FREE_ARRAY(obj->full_cost_ssim_array);
+    SVT_DELETE(obj->tx_coeffs);
+    SVT_DELETE(obj->scratch_prediction_ptr);
+    SVT_DELETE(obj->temp_residual);
+    SVT_DELETE(obj->temp_recon_ptr);
+    SVT_FREE_ARRAY(obj->full_cost_ssim_array);
 }
 
 void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, uint32_t mds1_count[CAND_CLASS_TOTAL],
@@ -216,8 +216,8 @@ static void setup_pc_tree(PC_TREE* pc_tree, bool (*test_blk_array)[PART_S][4], i
 SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
                                                 SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
                                                 uint16_t max_block_cnt, uint32_t encoder_bit_depth,
-                                                EbFifo* mode_decision_configuration_input_fifo_ptr,
-                                                EbFifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision,
+                                                Fifo* mode_decision_configuration_input_fifo_ptr,
+                                                Fifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision,
                                                 uint8_t seq_qp_mod) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
@@ -311,13 +311,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->max_nics    = max_nics;
     ctx->max_nics_uv = max_nics + ind_uv_cands;
     // Cfl scratch memory
-    if (ctx->hbd_md > EB_8_BIT_MD) {
-        EB_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon16bit, sizeof(uint16_t) * sb_size * sb_size);
+    if (ctx->hbd_md > SVT_8_BIT_MD) {
+        SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon16bit, sizeof(uint16_t) * sb_size * sb_size);
     }
-    if (ctx->hbd_md != EB_10_BIT_MD) {
-        EB_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon, sizeof(uint8_t) * sb_size * sb_size);
+    if (ctx->hbd_md != SVT_10_BIT_MD) {
+        SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon, sizeof(uint8_t) * sb_size * sb_size);
     }
-    EB_MALLOC_ALIGNED(ctx->pred_buf_q3, CFL_BUF_SQUARE);
+    SVT_MALLOC_ALIGNED(ctx->pred_buf_q3, CFL_BUF_SQUARE);
     uint8_t use_update_cdf = 0;
     if (allintra) {
         use_update_cdf = svt_aom_get_update_cdf_level_allintra(enc_mode);
@@ -345,19 +345,19 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
     }
     if (use_update_cdf) {
-        EB_CALLOC_ARRAY(ctx->rate_est_table, 1);
+        SVT_CALLOC_ARRAY(ctx->rate_est_table, 1);
     } else {
         ctx->rate_est_table = NULL;
     }
     // Allocate buffer for inter-inter compound prediction
     if (get_inter_compound_level(enc_mode)) {
-        const uint8_t bits = ctx->hbd_md > EB_8_BIT_MD ? 2 : 1;
+        const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;
         for (int i = 0; i < NEAREST_NEAR_MV_CNT; i++) {
-            EB_MALLOC(ctx->cmp_store.pred0_buf[i], sb_size * sb_size * bits * sizeof(uint8_t));
-            EB_MALLOC(ctx->cmp_store.pred1_buf[i], sb_size * sb_size * bits * sizeof(uint8_t));
+            SVT_MALLOC(ctx->cmp_store.pred0_buf[i], sb_size * sb_size * bits * sizeof(uint8_t));
+            SVT_MALLOC(ctx->cmp_store.pred1_buf[i], sb_size * sb_size * bits * sizeof(uint8_t));
         }
-        EB_MALLOC(ctx->residual1, sb_size * sb_size * sizeof(ctx->residual1[0]));
-        EB_MALLOC(ctx->diff10, sb_size * sb_size * sizeof(ctx->diff10[0]));
+        SVT_MALLOC(ctx->residual1, sb_size * sb_size * sizeof(ctx->residual1[0]));
+        SVT_MALLOC(ctx->diff10, sb_size * sb_size * sizeof(ctx->diff10[0]));
     }
 
     // Allocate buffer for inter-intra prediction
@@ -369,9 +369,9 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
     }
     if (ii_allowed) {
-        const uint8_t bits = ctx->hbd_md > EB_8_BIT_MD ? 2 : 1;
+        const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;
         // MAX block size for inter intra is 32x32
-        EB_MALLOC_2D(ctx->intrapred_buf, INTERINTRA_MODES, 32 * 32 * bits * sizeof(ctx->intrapred_buf[0][0]));
+        SVT_MALLOC_2D(ctx->intrapred_buf, INTERINTRA_MODES, 32 * 32 * bits * sizeof(ctx->intrapred_buf[0][0]));
     }
 
     // Allocate buffers for obmc prediction
@@ -385,23 +385,23 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
     }
     if (obmc_allowed) {
-        const uint8_t bits = ctx->hbd_md > EB_8_BIT_MD ? 2 : 1;
-        EB_MALLOC(ctx->obmc_buff_0, sb_size * sb_size * bits * MAX_PLANES * sizeof(ctx->obmc_buff_0[0]));
-        EB_MALLOC(ctx->obmc_buff_1, sb_size * sb_size * bits * MAX_PLANES * sizeof(ctx->obmc_buff_1[0]));
-        EB_MALLOC(ctx->wsrc_buf, sb_size * sb_size * sizeof(ctx->wsrc_buf[0]));
-        EB_MALLOC(ctx->mask_buf, sb_size * sb_size * sizeof(ctx->mask_buf[0]));
+        const uint8_t bits = ctx->hbd_md > SVT_8_BIT_MD ? 2 : 1;
+        SVT_MALLOC(ctx->obmc_buff_0, sb_size * sb_size * bits * MAX_PLANES * sizeof(ctx->obmc_buff_0[0]));
+        SVT_MALLOC(ctx->obmc_buff_1, sb_size * sb_size * bits * MAX_PLANES * sizeof(ctx->obmc_buff_1[0]));
+        SVT_MALLOC(ctx->wsrc_buf, sb_size * sb_size * sizeof(ctx->wsrc_buf[0]));
+        SVT_MALLOC(ctx->mask_buf, sb_size * sb_size * sizeof(ctx->mask_buf[0]));
     }
-    EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq, block_max_count_sb);
+    SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq, block_max_count_sb);
     // Fast Candidate Array
     uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode) + ind_uv_cands;
-    EB_MALLOC_ARRAY(ctx->fast_cand_array, max_can_count);
+    SVT_MALLOC_ARRAY(ctx->fast_cand_array, max_can_count);
 
     for (cand_index = 0; cand_index < max_can_count; ++cand_index) {
         ctx->fast_cand_array[cand_index].palette_info = NULL;
     }
     svt_aom_assert_err(max_can_count > ind_uv_cands, "Max. candidates is too low");
-    EB_MALLOC_2D(ctx->injected_mvs, (uint16_t)(max_can_count - ind_uv_cands), 2);
-    EB_MALLOC_ARRAY(ctx->injected_ref_types, (max_can_count - ind_uv_cands));
+    SVT_MALLOC_2D(ctx->injected_mvs, (uint16_t)(max_can_count - ind_uv_cands), 2);
+    SVT_MALLOC_ARRAY(ctx->injected_ref_types, (max_can_count - ind_uv_cands));
 
     // Set buffers for MD palette search to NULL; will be init'd at runtime if needed
     ctx->palette_buffer       = NULL;
@@ -409,22 +409,22 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->palette_size_array_0 = NULL;
 
     // Cost Arrays
-    EB_MALLOC_ARRAY(ctx->fast_cost_array, ctx->max_nics_uv);
-    EB_MALLOC_ARRAY(ctx->full_cost_array, ctx->max_nics_uv);
-    EB_MALLOC_ARRAY(ctx->full_cost_ssim_array, ctx->max_nics_uv);
+    SVT_MALLOC_ARRAY(ctx->fast_cost_array, ctx->max_nics_uv);
+    SVT_MALLOC_ARRAY(ctx->full_cost_array, ctx->max_nics_uv);
+    SVT_MALLOC_ARRAY(ctx->full_cost_ssim_array, ctx->max_nics_uv);
     // Candidate Buffers
-    EB_NEW(ctx->cand_bf_tx_depth_1,
-           svt_aom_mode_decision_scratch_cand_bf_ctor,
-           sb_size,
-           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
+    SVT_NEW(ctx->cand_bf_tx_depth_1,
+            svt_aom_mode_decision_scratch_cand_bf_ctor,
+            sb_size,
+            ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 
-    EB_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_1->cand, 1);
-    EB_NEW(ctx->cand_bf_tx_depth_2,
-           svt_aom_mode_decision_scratch_cand_bf_ctor,
-           sb_size,
-           ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
+    SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_1->cand, 1);
+    SVT_NEW(ctx->cand_bf_tx_depth_2,
+            svt_aom_mode_decision_scratch_cand_bf_ctor,
+            sb_size,
+            ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 
-    EB_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_2->cand, 1);
+    SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_2->cand, 1);
     for (int i = 0; i < 3; i++) {
         ctx->md_blk_arr_nsq[0].neigh_left_recon[i]       = NULL;
         ctx->md_blk_arr_nsq[0].neigh_top_recon[i]        = NULL;
@@ -433,13 +433,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     uint32_t coded_leaf_index;
     uint16_t sz = sizeof(uint16_t);
-    if (ctx->hbd_md > EB_8_BIT_MD) {
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[0], block_max_count_sb * sb_size * sz);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[0], block_max_count_sb * sb_size * sz);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[1], block_max_count_sb * sb_size * sz >> 1);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[1], block_max_count_sb * sb_size * sz >> 1);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[2], block_max_count_sb * sb_size * sz >> 1);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[2], block_max_count_sb * sb_size * sz >> 1);
+    if (ctx->hbd_md > SVT_8_BIT_MD) {
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[0], block_max_count_sb * sb_size * sz);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[0], block_max_count_sb * sb_size * sz);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[1], block_max_count_sb * sb_size * sz >> 1);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[1], block_max_count_sb * sb_size * sz >> 1);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[2], block_max_count_sb * sb_size * sz >> 1);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[2], block_max_count_sb * sb_size * sz >> 1);
 
         for (coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
             size_t offset = coded_leaf_index * sb_size * sz;
@@ -458,13 +458,13 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
                 ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[2] + offset;
         }
     }
-    if (ctx->hbd_md != EB_10_BIT_MD) {
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[0], block_max_count_sb * sb_size);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[0], block_max_count_sb * sb_size);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[1], block_max_count_sb * sb_size >> 1);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[1], block_max_count_sb * sb_size >> 1);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[2], block_max_count_sb * sb_size >> 1);
-        EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[2], block_max_count_sb * sb_size >> 1);
+    if (ctx->hbd_md != SVT_10_BIT_MD) {
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[0], block_max_count_sb * sb_size);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[0], block_max_count_sb * sb_size);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[1], block_max_count_sb * sb_size >> 1);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[1], block_max_count_sb * sb_size >> 1);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[2], block_max_count_sb * sb_size >> 1);
+        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[2], block_max_count_sb * sb_size >> 1);
 
         for (coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
             size_t offset                                             = coded_leaf_index * sb_size;
@@ -484,9 +484,9 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         }
     }
     ctx->md_blk_arr_nsq[0].av1xd = NULL;
-    EB_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av1xd, block_max_count_sb);
+    SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av1xd, block_max_count_sb);
     ctx->md_blk_arr_nsq[0].av2x = NULL;
-    EB_CALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av2x, block_max_count_sb);
+    SVT_CALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av2x, block_max_count_sb);
 
     // Alloc mds and pc_tree, which are used to track tested blocks in MD
     bool    disallow_4x4     = allintra ? svt_aom_get_disallow_4x4_allintra(enc_mode)
@@ -502,11 +502,11 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     for (int i = min_bsize; i <= sb_size; i <<= 1, blocks_per_depth >>= 2) {
         blocks_to_alloc += blocks_per_depth;
     }
-    EB_CALLOC_ARRAY(ctx->mds, blocks_to_alloc);
+    SVT_CALLOC_ARRAY(ctx->mds, blocks_to_alloc);
     uint32_t mds_idx = 0;
     setup_mds(scs, ctx->mds, &mds_idx, 0, scs->seq_header.sb_size, min_bsize);
-    EB_CALLOC_ARRAY(ctx->pc_tree, blocks_to_alloc);
-    EB_MALLOC_ARRAY(ctx->tested_blk, blocks_to_alloc);
+    SVT_CALLOC_ARRAY(ctx->pc_tree, blocks_to_alloc);
+    SVT_MALLOC_ARRAY(ctx->tested_blk, blocks_to_alloc);
     setup_pc_tree(ctx->pc_tree, ctx->tested_blk, 0, scs->seq_header.sb_size, min_bsize);
     ctx->blocks_to_alloc = blocks_to_alloc;
 
@@ -519,7 +519,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         ctx->md_blk_arr_nsq[coded_leaf_index].segment_id = 0;
         const BlockGeom* blk_geom                        = get_blk_geom_mds(scs->blk_geom_mds, coded_leaf_index);
         if (bypass_encdec) {
-            EbPictureBufferDescInitData init_data;
+            PictureBufferDescInitData init_data;
 
             init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
             init_data.max_width          = blk_geom->bwidth;
@@ -531,7 +531,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             init_data.border             = 0;
             init_data.split_mode         = false;
 
-            EB_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp, svt_picture_buffer_desc_ctor, (EbPtr)&init_data);
+            SVT_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
 
             init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
             init_data.max_width          = blk_geom->bwidth;
@@ -542,21 +542,21 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             init_data.border       = 0;
             init_data.split_mode   = false;
 
-            EB_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].recon_tmp, svt_picture_buffer_desc_ctor, (EbPtr)&init_data);
+            SVT_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].recon_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
         } else {
             ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp = NULL;
             ctx->md_blk_arr_nsq[coded_leaf_index].recon_tmp = NULL;
         }
     }
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
-        EB_MALLOC_ARRAY(ctx->cand_buff_indices[cand_class_it], ctx->max_nics_uv);
+        SVT_MALLOC_ARRAY(ctx->cand_buff_indices[cand_class_it], ctx->max_nics_uv);
     }
 
-    EB_MALLOC_ARRAY(ctx->best_candidate_index_array, ctx->max_nics_uv);
-    EB_MALLOC_ARRAY(ctx->above_txfm_context, (sb_size >> MI_SIZE_LOG2));
-    EB_MALLOC_ARRAY(ctx->left_txfm_context, (sb_size >> MI_SIZE_LOG2));
-    EbPictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
-    EbPictureBufferDescInitData picture_buffer_desc_init_data;
+    SVT_MALLOC_ARRAY(ctx->best_candidate_index_array, ctx->max_nics_uv);
+    SVT_MALLOC_ARRAY(ctx->above_txfm_context, (sb_size >> MI_SIZE_LOG2));
+    SVT_MALLOC_ARRAY(ctx->left_txfm_context, (sb_size >> MI_SIZE_LOG2));
+    PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
+    PictureBufferDescInitData picture_buffer_desc_init_data;
 
     picture_buffer_desc_init_data.max_width          = sb_size;
     picture_buffer_desc_init_data.max_height         = sb_size;
@@ -576,17 +576,17 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     thirty_two_width_picture_buffer_desc_init_data.split_mode         = false;
     thirty_two_width_picture_buffer_desc_init_data.is_16bit_pipeline  = false;
     for (uint32_t txt_itr = 0; txt_itr < TX_TYPES; ++txt_itr) {
-        EB_NEW(ctx->recon_coeff_ptr[txt_itr],
-               svt_picture_buffer_desc_ctor,
-               (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
-        EB_NEW(ctx->recon_ptr[txt_itr], svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);
-        EB_NEW(ctx->quant_coeff_ptr[txt_itr],
-               svt_picture_buffer_desc_ctor,
-               (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
+        SVT_NEW(ctx->recon_coeff_ptr[txt_itr],
+                svt_picture_buffer_desc_ctor,
+                (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
+        SVT_NEW(ctx->recon_ptr[txt_itr], svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
+        SVT_NEW(ctx->quant_coeff_ptr[txt_itr],
+                svt_picture_buffer_desc_ctor,
+                (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     }
-    EB_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
-    EB_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);
-    EbPictureBufferDescInitData double_width_picture_buffer_desc_init_data;
+    SVT_NEW(ctx->tx_coeffs, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
+    SVT_NEW(ctx->scratch_prediction_ptr, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
+    PictureBufferDescInitData double_width_picture_buffer_desc_init_data;
     double_width_picture_buffer_desc_init_data.max_width          = sb_size;
     double_width_picture_buffer_desc_init_data.max_height         = sb_size;
     double_width_picture_buffer_desc_init_data.bit_depth          = SVT_SIXTEEN_BIT;
@@ -598,36 +598,36 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     // The temp_recon_ptr and temp_residual will be shared by all candidates
     // If you want to do something with residual or recon, you need to create one
-    EB_NEW(ctx->temp_recon_ptr, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);
-    EB_NEW(ctx->temp_residual, svt_picture_buffer_desc_ctor, (EbPtr)&double_width_picture_buffer_desc_init_data);
+    SVT_NEW(ctx->temp_recon_ptr, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
+    SVT_NEW(ctx->temp_residual, svt_picture_buffer_desc_ctor, (Ptr)&double_width_picture_buffer_desc_init_data);
 
     // Candidate Buffers
-    EB_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
+    SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_ptr_array, ctx->max_nics_uv);
 
     for (buffer_index = 0; buffer_index < ctx->max_nics; ++buffer_index) {
-        EB_NEW(ctx->cand_bf_ptr_array[buffer_index],
-               svt_aom_mode_decision_cand_bf_ctor,
-               ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-               sb_size,
-               PICTURE_BUFFER_DESC_FULL_MASK,
-               ctx->temp_residual,
-               ctx->temp_recon_ptr,
-               &(ctx->fast_cost_array[buffer_index]),
-               &(ctx->full_cost_array[buffer_index]),
-               &(ctx->full_cost_ssim_array[buffer_index]));
+        SVT_NEW(ctx->cand_bf_ptr_array[buffer_index],
+                svt_aom_mode_decision_cand_bf_ctor,
+                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
+                sb_size,
+                PICTURE_BUFFER_DESC_FULL_MASK,
+                ctx->temp_residual,
+                ctx->temp_recon_ptr,
+                &(ctx->fast_cost_array[buffer_index]),
+                &(ctx->full_cost_array[buffer_index]),
+                &(ctx->full_cost_ssim_array[buffer_index]));
     }
 
     for (buffer_index = max_nics; buffer_index < ctx->max_nics_uv; ++buffer_index) {
-        EB_NEW(ctx->cand_bf_ptr_array[buffer_index],
-               svt_aom_mode_decision_cand_bf_ctor,
-               ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
-               sb_size,
-               PICTURE_BUFFER_DESC_CHROMA_MASK,
-               ctx->temp_residual,
-               ctx->temp_recon_ptr,
-               &(ctx->fast_cost_array[buffer_index]),
-               &(ctx->full_cost_array[buffer_index]),
-               &(ctx->full_cost_ssim_array[buffer_index]));
+        SVT_NEW(ctx->cand_bf_ptr_array[buffer_index],
+                svt_aom_mode_decision_cand_bf_ctor,
+                ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT,
+                sb_size,
+                PICTURE_BUFFER_DESC_CHROMA_MASK,
+                ctx->temp_residual,
+                ctx->temp_recon_ptr,
+                &(ctx->fast_cost_array[buffer_index]),
+                &(ctx->full_cost_array[buffer_index]),
+                &(ctx->full_cost_ssim_array[buffer_index]));
     }
 
     return SVT_ErrorNone;
@@ -640,14 +640,14 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
     uint8_t depth;
     for (depth = 0; depth < NA_TOT_CNT; depth++) {
         svt_aom_neighbor_array_unit_reset(pcs->mdleaf_partition_na[depth][tile_idx]);
-        if (pcs->hbd_md != EB_10_BIT_MD) {
+        if (pcs->hbd_md != SVT_10_BIT_MD) {
             svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_2_luma_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cb_recon_na[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_cr_recon_na[depth][tile_idx]);
         }
-        if (pcs->hbd_md > EB_8_BIT_MD || (pcs->scs->encoder_bit_depth > SVT_EIGHT_BIT && pcs->pic_bypass_encdec)) {
+        if (pcs->hbd_md > SVT_8_BIT_MD || (pcs->scs->encoder_bit_depth > SVT_EIGHT_BIT && pcs->pic_bypass_encdec)) {
             svt_aom_neighbor_array_unit_reset(pcs->md_luma_recon_na_16bit[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_recon_na_16bit[depth][tile_idx]);
             svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_2_luma_recon_na_16bit[depth][tile_idx]);

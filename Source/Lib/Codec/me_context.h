@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMotionEstimationContext_h
-#define EbMotionEstimationContext_h
+#ifndef me_context_h
+#define me_context_h
 
 #include "definitions.h"
 #include "pcs.h"
@@ -33,16 +33,16 @@ typedef struct MePredictionUnit {
     uint32_t sub_pel_direction;
 } MePredictionUnit;
 
-typedef enum EbMeType {
+typedef enum MeType {
     ME_CLOSE_LOOP  = 0,
     ME_MCTF        = 1,
     ME_TPL         = 2,
     ME_OPEN_LOOP   = 3,
     ME_FIRST_PASS  = 4,
     ME_DG_DETECTOR = 5
-} EbMeType;
+} MeType;
 
-typedef enum EbMeTierZeroPu {
+typedef enum MeTierZeroPu {
     // 2Nx2N [85 partitions]
     ME_TIER_ZERO_PU_64x64    = 0,
     ME_TIER_ZERO_PU_32x32_0  = 1,
@@ -257,7 +257,7 @@ typedef enum EbMeTierZeroPu {
     ME_TIER_ZERO_PU_16x64_1 = 206,
     ME_TIER_ZERO_PU_16x64_2 = 207,
     ME_TIER_ZERO_PU_16x64_3 = 208
-} EbMeTierZeroPu;
+} MeTierZeroPu;
 
 typedef struct MeHmeRefPruneCtrls {
     bool enable_me_hme_ref_pruning;
@@ -347,7 +347,7 @@ typedef struct MvBasedSearchAdj {
 } MvBasedSearchAdj;
 
 typedef struct MeContext {
-    EbDctor dctor;
+    Dctor dctor;
     // Search region stride
     uint32_t interpolated_full_stride[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
     uint32_t me_distortion[SQUARE_PU_COUNT];
@@ -412,35 +412,35 @@ typedef struct MeContext {
 
     SearchInfo  prehme_data[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SEARCH_REGION_COUNT];
     PreHmeCtrls prehme_ctrl;
-    int16_t     x_hme_level0_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t y_hme_level0_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t hme_level0_sad[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                           [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t x_hme_level1_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t y_hme_level1_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t hme_level1_sad[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                           [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t x_hme_level2_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    int16_t y_hme_level2_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                                      [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
-    uint64_t hme_level2_sad[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][EB_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
-                           [EB_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t     x_hme_level0_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t y_hme_level0_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    uint64_t hme_level0_sad[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t x_hme_level1_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t y_hme_level1_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    uint64_t hme_level1_sad[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t x_hme_level2_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    int16_t y_hme_level2_search_center[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                                      [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
+    uint64_t hme_level2_sad[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX][SVT_HME_SEARCH_AREA_COLUMN_MAX_COUNT]
+                           [SVT_HME_SEARCH_AREA_ROW_MAX_COUNT];
     // ------- Context for Alt-Ref ME ------
     void* alt_ref_reference_ptr;
     // Open Loop ME
-    EbMeType me_type;
+    MeType me_type;
 
     uint8_t num_of_list_to_search;
     uint8_t num_of_ref_pic_to_search[2];
     uint8_t temporal_layer_index;
     // Flag will be true if the current frame is used as a reference picture by other frames.
     bool                        is_ref;
-    EbDownScaledBufDescPtrArray me_ds_ref_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    DownScaledBufDescPtrArray   me_ds_ref_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     // tf
     uint8_t  tf_chroma;
     int      tf_frame_index;
@@ -482,11 +482,11 @@ typedef struct MeContext {
     uint32_t prev_me_stage_based_exit_th;
 } MeContext;
 
-typedef uint64_t (*EB_ME_DISTORTION_FUNC)(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride,
-                                          uint32_t width, uint32_t height);
+typedef uint64_t (*SVT_ME_DISTORTION_FUNC)(uint8_t* src, uint32_t src_stride, uint8_t* ref, uint32_t ref_stride,
+                                           uint32_t width, uint32_t height);
 SvtErrorType svt_aom_me_context_ctor(MeContext* object_ptr);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // EbMotionEstimationContext_h
+#endif // me_context_h

@@ -115,7 +115,7 @@ void log_error_output(FILE* error_log_file, uint32_t error_code) {
     return;
 }
 
-static void (*read_input)(EbConfig* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr);
+static void (*read_input)(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr);
 
 /* returns a RAM address from a memory mapped file  */
 static void* svt_mmap(MemMapFile* h, size_t offset, size_t size) {
@@ -156,7 +156,7 @@ static void svt_munmap(MemMapFile* h, void* addr, int64_t size) {
 }
 
 /* release  memory mapped file  */
-static void release_memory_mapped_file(EbConfig* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+static void release_memory_mapped_file(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
     const uint32_t input_padded_width  = app_cfg->input_padded_width;
     const uint32_t input_padded_height = app_cfg->input_padded_height;
     uint64_t       luma_read_size      = (uint64_t)input_padded_width * input_padded_height << is_16bit;
@@ -245,7 +245,7 @@ static void injector(uint64_t processed_frame_count, uint32_t injector_frame_rat
     }
 }
 
-static bool is_forced_keyframe(const EbConfig* app_cfg, uint64_t pts) {
+static bool is_forced_keyframe(const Config* app_cfg, uint64_t pts) {
     if (app_cfg->forced_keyframes.frames) {
         for (size_t i = 0; i < app_cfg->forced_keyframes.count; ++i) {
             if (app_cfg->forced_keyframes.frames[i] == pts) {
@@ -259,7 +259,7 @@ static bool is_forced_keyframe(const EbConfig* app_cfg, uint64_t pts) {
     return false;
 }
 
-bool process_skip(EbConfig* app_cfg, SvtBufferHeaderType* header_ptr) {
+bool process_skip(Config* app_cfg, SvtBufferHeaderType* header_ptr) {
     const bool is_16bit = app_cfg->config.encoder_bit_depth > 8;
     for (int64_t i = 0; i < app_cfg->frames_to_be_skipped; i++) {
         read_input(app_cfg, is_16bit, header_ptr);
@@ -469,7 +469,7 @@ static SvtErrorType test_update_psnr_per_frame_info(uint64_t pic_num, SvtBufferH
 #endif
 #if FTR_RES_ON_FLY_SAMPLE
 // test_update_rate_info: sample test case for updating the resolution on the fly
-static SvtErrorType test_update_input_pic_def(uint64_t pic_num, SvtBufferHeaderType* header_ptr, EbConfig* app_cfg) {
+static SvtErrorType test_update_input_pic_def(uint64_t pic_num, SvtBufferHeaderType* header_ptr, Config* app_cfg) {
     SvtAv2InputPicDef* data;
     int                interval = 60;
     if (pic_num == 0) {
@@ -596,7 +596,7 @@ static void free_private_data_list(void* node_head) {
 /************************************/
 
 void process_input_buffer(EncChannel* channel) {
-    EbConfig*            app_cfg          = channel->app_cfg;
+    Config*              app_cfg          = channel->app_cfg;
     uint8_t              is_16bit         = (uint8_t)(app_cfg->config.encoder_bit_depth > 8);
     SvtBufferHeaderType* header_ptr       = app_cfg->input_buffer_pool;
     SvtComponentType*    component_handle = app_cfg->svt_encoder_handle;
@@ -695,7 +695,7 @@ double get_psnr(double sse, double max) {
     return psnr;
 }
 
-static void mmap_read_input_frames(EbConfig* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+static void mmap_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
     const uint32_t input_padded_width  = app_cfg->input_padded_width;
     const uint32_t input_padded_height = app_cfg->input_padded_height;
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
@@ -753,7 +753,7 @@ static void mmap_read_input_frames(EbConfig* app_cfg, uint8_t is_16bit, SvtBuffe
     }
 }
 
-static void normal_read_input_frames(EbConfig* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+static void normal_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
     const uint32_t input_padded_width  = app_cfg->input_padded_width;
     const uint32_t input_padded_height = app_cfg->input_padded_height;
     FILE*          input_file          = app_cfg->input_file;
@@ -820,7 +820,7 @@ static void normal_read_input_frames(EbConfig* app_cfg, uint8_t is_16bit, SvtBuf
     }
 }
 
-static void buffered_read_input_frames(EbConfig* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
+static void buffered_read_input_frames(Config* app_cfg, uint8_t is_16bit, SvtBufferHeaderType* header_ptr) {
     const uint32_t input_padded_width  = app_cfg->input_padded_width;
     const uint32_t input_padded_height = app_cfg->input_padded_height;
     SvtIOFormat*   input_ptr           = (SvtIOFormat*)header_ptr->p_buffer;
@@ -847,7 +847,7 @@ static void buffered_read_input_frames(EbConfig* app_cfg, uint8_t is_16bit, SvtB
     header_ptr->n_filled_len = (uint32_t)(luma_size + 2 * chroma_size);
 }
 
-void init_reader(EbConfig* app_cfg) {
+void init_reader(Config* app_cfg) {
     if (app_cfg->buffered_input != -1) {
         read_input = buffered_read_input_frames;
     } else if (app_cfg->mmap.enable) {
@@ -860,7 +860,7 @@ void init_reader(EbConfig* app_cfg) {
 /***************************************
 * Process Output STATISTICS Buffer
 ***************************************/
-void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, EbConfig* app_cfg) {
+void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, Config* app_cfg) {
     double   max_pix_value = (app_cfg->config.encoder_bit_depth == 8) ? 255 : 1023;
     uint32_t source_width  = app_cfg->config.source_width;
     uint32_t source_height = app_cfg->config.source_height;
@@ -876,7 +876,7 @@ void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, EbConfig*
     double cb_psnr = get_psnr((double)header_ptr->cb_sse, max_sse);
     double cr_psnr = get_psnr((double)header_ptr->cr_sse, max_sse);
 
-    EbPerformanceContext* ctx = &app_cfg->performance_context;
+    PerformanceContext* ctx = &app_cfg->performance_context;
 
     ctx->sum_luma_psnr += luma_psnr;
     ctx->sum_cr_psnr += cr_psnr;
@@ -936,7 +936,7 @@ void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, EbConfig*
 }
 
 void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t* frame_count) {
-    EbConfig*            app_cfg    = channel->app_cfg;
+    Config*              app_cfg    = channel->app_cfg;
     AppPortActiveType*   port_state = &app_cfg->output_stream_port_active;
     SvtBufferHeaderType* header_ptr;
     SvtComponentType*    component_handle = app_cfg->svt_encoder_handle;
@@ -1129,7 +1129,7 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
 }
 
 void process_output_recon_buffer(EncChannel* channel) {
-    EbConfig*            app_cfg          = channel->app_cfg;
+    Config*              app_cfg          = channel->app_cfg;
     SvtBufferHeaderType* header_ptr       = app_cfg->recon_buffer; // needs to change for buffered input
     SvtComponentType*    component_handle = (SvtComponentType*)app_cfg->svt_encoder_handle;
     AppExitConditionType return_value     = APP_ExitConditionNone;

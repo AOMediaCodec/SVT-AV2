@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbAppConfig_h
-#define EbAppConfig_h
+#ifndef app_config_h
+#define app_config_h
 
 #include <stdio.h>
 #include <stdbool.h>
@@ -65,7 +65,7 @@ typedef enum OutputFormat {
 #define FOPEN(f, s, m) f = fopen(s, m)
 #endif
 
-typedef struct EbPerformanceContext {
+typedef struct PerformanceContext {
     /****************************************
      * Computational Performance Data
      ****************************************/
@@ -104,7 +104,7 @@ typedef struct EbPerformanceContext {
     double vbv_delay_sum_s;
     int    vbv_delay_violations;
 
-} EbPerformanceContext;
+} PerformanceContext;
 
 typedef struct MemMapFile {
     bool     allow; //allow mem mapped file
@@ -129,7 +129,7 @@ struct forced_key_frames {
     size_t    count;
 };
 
-typedef struct EbConfig {
+typedef struct Config {
     /****************************************
      * File I/O
      ****************************************/
@@ -152,7 +152,7 @@ typedef struct EbConfig {
     /****************************************
      * Computational Performance Data
      ****************************************/
-    EbPerformanceContext performance_context;
+    PerformanceContext performance_context;
 
     uint32_t input_padded_width;
     uint32_t input_padded_height;
@@ -201,10 +201,10 @@ typedef struct EbConfig {
     SvtAv2RoiMap* roi_map;
 
     char* fgs_table_path;
-} EbConfig;
+} Config;
 
 typedef struct EncChannel {
-    EbConfig*            app_cfg; // Encoder Configuration
+    Config*              app_cfg; // Encoder Configuration
     SvtErrorType         return_error; // Error Handling
     AppExitConditionType exit_cond_output; // Processing loop exit condition
     AppExitConditionType exit_cond_recon; // Processing loop exit condition
@@ -222,8 +222,8 @@ typedef struct EncApp {
     SvtAv2FixedBuf rc_twopasses_stats;
 } EncApp;
 
-EbConfig* svt_config_ctor();
-void      svt_config_dtor(EbConfig* app_cfg);
+Config* svt_config_ctor();
+void    svt_config_dtor(Config* app_cfg);
 
 SvtErrorType    enc_channel_ctor(EncChannel* c);
 void            enc_channel_dctor(EncChannel* c);
@@ -232,10 +232,10 @@ int             get_version(int argc, char* const argv[]);
 extern uint32_t get_help(int32_t argc, char* const argv[]);
 extern uint32_t get_color_help(int32_t argc, char* const argv[]);
 uint32_t        get_passes(int32_t argc, char* const argv[], EncPass enc_pass[MAX_ENC_PASS]);
-SvtErrorType    handle_stats_file(EbConfig* app_cfg, EncPass pass, const SvtAv2FixedBuf* rc_stats_buffer);
+SvtErrorType    handle_stats_file(Config* app_cfg, EncPass pass, const SvtAv2FixedBuf* rc_stats_buffer);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif //EbAppConfig_h
+#endif //app_config_h

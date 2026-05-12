@@ -208,7 +208,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
 /*
  */
 SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                                       uint32_t txb_origin_index, EbPictureBufferDesc* coeff_buffer_sb,
+                                                       uint32_t txb_origin_index, PictureBufferDesc* coeff_buffer_sb,
                                                        uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize) {
     // LPD0 will be removed
     UNUSED(ctx);
@@ -226,7 +226,7 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx,
 SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                              PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
                                              uint32_t txb_origin_index, uint32_t txb_chroma_origin_index,
-                                             EbPictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
+                                             PictureBufferDesc* coeff_buffer_sb, uint32_t y_eob, uint32_t cb_eob,
                                              uint32_t cr_eob, uint64_t* y_txb_coeff_bits, uint64_t* cb_txb_coeff_bits,
                                              uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
                                              TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type) {
@@ -557,9 +557,9 @@ static uint64_t cost_tx_size_vartx(MacroBlockD* xd, const MbModeInfo* mbmi, TxSi
 
     } else {
         assert(tx_size < SV1_TX_SIZES_ALL);
-        const TxSize sub_txs = eb_sub_tx_size_map[tx_size];
-        const int    bsw     = eb_tx_size_wide_unit[sub_txs];
-        const int    bsh     = eb_tx_size_high_unit[sub_txs];
+        const TxSize sub_txs = svt_sub_tx_size_map[tx_size];
+        const int    bsw     = svt_tx_size_wide_unit[sub_txs];
+        const int    bsh     = svt_tx_size_high_unit[sub_txs];
 
         // TODO: Update TX size cost; TXS signaling is significantly different in AV2
 
@@ -570,8 +570,8 @@ static uint64_t cost_tx_size_vartx(MacroBlockD* xd, const MbModeInfo* mbmi, TxSi
         }
 
         assert(bsw > 0 && bsh > 0);
-        for (int row = 0; row < eb_tx_size_high_unit[tx_size]; row += bsh) {
-            for (int col = 0; col < eb_tx_size_wide_unit[tx_size]; col += bsw) {
+        for (int row = 0; row < svt_tx_size_high_unit[tx_size]; row += bsh) {
+            for (int col = 0; col < svt_tx_size_wide_unit[tx_size]; col += bsw) {
                 int offsetr = blk_row + row;
                 int offsetc = blk_col + col;
                 bits += cost_tx_size_vartx(
@@ -625,8 +625,8 @@ uint64_t svt_aom_tx_size_bits(PictureControlSet* pcs, uint8_t segment_id, MdRate
         !svt_av2_is_lossless_segment(pcs, segment_id)) {
         if (is_inter_tx) { // This implies skip flag is 0.
             const TxSize max_tx_size = SV1_get_vartx_max_txsize(/*xd,*/ bsize, 0);
-            const int    txbh        = eb_tx_size_high_unit[max_tx_size];
-            const int    txbw        = eb_tx_size_wide_unit[max_tx_size];
+            const int    txbh        = svt_tx_size_high_unit[max_tx_size];
+            const int    txbw        = svt_tx_size_wide_unit[max_tx_size];
             const int    width       = SV1_block_size_wide[bsize] >> SV1_tx_size_wide_log2[0];
             const int    height      = SV1_block_size_high[bsize] >> SV1_tx_size_high_log2[0];
             int          idx, idy;

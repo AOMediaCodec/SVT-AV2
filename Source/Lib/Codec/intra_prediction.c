@@ -712,7 +712,7 @@ int32_t svt_aom_intra_has_top_right(BlockSize sb_size, BlockSize bsize, int32_t 
 
     const int32_t bw_unit              = SV1_block_size_wide[bsize] >> SV1_tx_size_wide_log2[0];
     const int32_t plane_bw_unit        = AOMMAX(bw_unit >> ss_x, 1);
-    const int32_t top_right_count_unit = eb_tx_size_wide_unit[txsz];
+    const int32_t top_right_count_unit = svt_tx_size_wide_unit[txsz];
 
     if (row_off > 0) { // Just need to check if enough pixels on the right.
         if (SV1_block_size_wide[bsize] > SV1_block_size_wide[SV1_BLOCK_64X64]) {
@@ -986,7 +986,7 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
             const int32_t plane_bh_unit    = AOMMIN(SV1_mi_size_high[bsize] >> ss_y, plane_bh_unit_64);
             // Check if all bottom-left pixels are in the left 64x* block (which is
             // already coded).
-            return row_off_64 + eb_tx_size_high_unit[txsz] < plane_bh_unit;
+            return row_off_64 + svt_tx_size_high_unit[txsz] < plane_bh_unit;
         }
     }
 
@@ -996,7 +996,7 @@ int32_t svt_aom_intra_has_bottom_left(BlockSize sb_size, BlockSize bsize, int32_
     } else {
         const int32_t bh_unit                = SV1_block_size_high[bsize] >> SV1_tx_size_high_log2[0];
         const int32_t plane_bh_unit          = AOMMAX(bh_unit >> ss_y, 1);
-        const int32_t bottom_left_count_unit = eb_tx_size_high_unit[txsz];
+        const int32_t bottom_left_count_unit = svt_tx_size_high_unit[txsz];
 
         // All bottom-left pixels are in the left block, which is already available.
         if (row_off + bottom_left_count_unit < plane_bh_unit) {
@@ -2581,10 +2581,10 @@ void svt_aom_highbd_filter_intra_predictor(uint16_t* dst, ptrdiff_t stride, TxSi
                 int c_offset                       = k & 0x03;
                 buffer[r + r_offset][c + c_offset] = clip_pixel_highbd(
                     ROUND_POWER_OF_TWO_SIGNED(
-                        eb_av1_filter_intra_taps[mode][k][0] * p0 + eb_av1_filter_intra_taps[mode][k][1] * p1 +
-                            eb_av1_filter_intra_taps[mode][k][2] * p2 + eb_av1_filter_intra_taps[mode][k][3] * p3 +
-                            eb_av1_filter_intra_taps[mode][k][4] * p4 + eb_av1_filter_intra_taps[mode][k][5] * p5 +
-                            eb_av1_filter_intra_taps[mode][k][6] * p6,
+                        svt_av1_filter_intra_taps[mode][k][0] * p0 + svt_av1_filter_intra_taps[mode][k][1] * p1 +
+                            svt_av1_filter_intra_taps[mode][k][2] * p2 + svt_av1_filter_intra_taps[mode][k][3] * p3 +
+                            svt_av1_filter_intra_taps[mode][k][4] * p4 + svt_av1_filter_intra_taps[mode][k][5] * p5 +
+                            svt_av1_filter_intra_taps[mode][k][6] * p6,
                         FILTER_INTRA_SCALE_BITS),
                     bd);
             }

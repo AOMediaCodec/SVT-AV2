@@ -54,7 +54,7 @@ SvtErrorType Y4MVideoSource::parse_file_info() {
     // Seek to begin
     fseek(file_handle_, 0, SEEK_SET);
 
-    EbConfig cfg{};
+    Config cfg{};
     cfg.input_file = file_handle_;
     if (check_if_y4m(&cfg) != true)
         return SVT_ErrorBadParameter;

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbFullLoop_h
-#define EbFullLoop_h
+#ifndef full_loop_h
+#define full_loop_h
 
 #include "md_process.h"
 #include "common_utils.h"
@@ -23,14 +23,14 @@ extern "C" {
 #endif
 
 void    svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                           ModeDecisionCandidateBuffer* cand_bf, EbPictureBufferDesc* input_pic,
+                                           ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                                            uint32_t input_cb_origin_in_index, uint32_t blk_chroma_origin_index,
                                            COMPONENT_TYPE component_type, uint32_t chroma_qindex,
                                            uint64_t cb_full_distortion[DIST_CALC_TOTAL],
                                            uint64_t cr_full_distortion[DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                                            uint64_t* cr_coeff_bits);
 void    svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                             EbPictureBufferDesc* input_pic, COMPONENT_TYPE component_type, uint32_t chroma_qindex,
+                             PictureBufferDesc* input_pic, COMPONENT_TYPE component_type, uint32_t chroma_qindex,
                              uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
                              uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                              uint64_t* cr_coeff_bits, bool is_full_loop);
@@ -45,4 +45,4 @@ extern const int av1_get_tx_scale_tab[SV1_TX_SIZES_ALL];
 #ifdef __cplusplus
 }
 #endif
-#endif // EbFullLoop_h
+#endif // full_loop_h

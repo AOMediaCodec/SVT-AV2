@@ -74,9 +74,9 @@
 #endif
 
 #if EXCLUDE_HASH
-#define EB_LINE_NUM 0
+#define SVT_LINE_NUM 0
 #else
-#define EB_LINE_NUM __LINE__
+#define SVT_LINE_NUM __LINE__
 #endif
 
 // Common Macros

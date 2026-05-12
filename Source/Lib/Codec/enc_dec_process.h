@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEncDecProcess_h
-#define EbEncDecProcess_h
+#ifndef enc_dec_process_h
+#define enc_dec_process_h
 
 #include "definitions.h"
 #include "md_process.h"
@@ -32,15 +32,15 @@ extern "C" {
      * Enc Dec Context
      **************************************/
 typedef struct EncDecContext {
-    EbFifo*              mode_decision_input_fifo_ptr;
-    EbFifo*              enc_dec_output_fifo_ptr;
-    EbFifo*              enc_dec_feedback_fifo_ptr;
-    EbFifo*              picture_demux_output_fifo_ptr; // to picture-manager
+    Fifo*                mode_decision_input_fifo_ptr;
+    Fifo*                enc_dec_output_fifo_ptr;
+    Fifo*                enc_dec_feedback_fifo_ptr;
+    Fifo*                picture_demux_output_fifo_ptr; // to picture-manager
     ModeDecisionContext* md_ctx;
     const BlockGeom*     blk_geom;
     // Coding Unit Workspace---------------------------
-    EbPictureBufferDesc* input_samples;
-    EbPictureBufferDesc* input_sample16bit_buffer;
+    PictureBufferDesc* input_samples;
+    PictureBufferDesc* input_sample16bit_buffer;
     // temporary buffers for decision making of LF (LPF_PICK_FROM_FULL_IMAGE).
     // Since recon switches between reconPtr and referencePtr, the temporary buffers sizes used the referencePtr's which has padding,...
     uint32_t pic_fast_lambda[2];
@@ -76,7 +76,7 @@ typedef struct EncDecContext {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_enc_dec_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+SvtErrorType svt_aom_enc_dec_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
                                           int tasks_index);
 
 void* svt_aom_mode_decision_kernel(void* input_ptr);
@@ -84,4 +84,4 @@ void* svt_aom_mode_decision_kernel(void* input_ptr);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbEncDecProcess_h
+#endif // enc_dec_process_h

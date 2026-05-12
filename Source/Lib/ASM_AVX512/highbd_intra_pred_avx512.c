@@ -20,7 +20,7 @@
 
 #define FOUR 4U
 
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_32[64] = {
     255, 1,   240, 16,  225, 31,  210, 46, //  0  1  2  3
     145, 111, 133, 123, 122, 134, 111, 145, //  8  9 10 11
@@ -33,7 +33,7 @@ static const uint16_t sm_weights_32[64] = {
 };
 
 // bs = 8
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_d_8[64] = {
     255, 1,   197, 59,  146, 110, 105, 151, //  0  1  2  3
     255, 1,   197, 59,  146, 110, 105, 151, //  0  1  2  3
@@ -46,7 +46,7 @@ static const uint16_t sm_weights_d_8[64] = {
 };
 
 //bs = 16
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_d_16[128] = {
     255, 1,   225, 31,  196, 60,  170, 86, //  0  1  2  3
     255, 1,   225, 31,  196, 60,  170, 86, //  0  1  2  3
@@ -67,7 +67,7 @@ static const uint16_t sm_weights_d_16[128] = {
 };
 
 // bs = 32
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_d_32[256] = {
     255, 1,   240, 16,  225, 31,  210, 46, //  0  1  2  3
     255, 1,   240, 16,  225, 31,  210, 46, //  0  1  2  3
@@ -104,7 +104,7 @@ static const uint16_t sm_weights_d_32[256] = {
 };
 
 // bs = 64
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_d_64[512] = {
     255, 1,   248, 8,   240, 16,  233, 23, //  0  1  2  3
     255, 1,   248, 8,   240, 16,  233, 23, //  0  1  2  3
@@ -173,7 +173,7 @@ static const uint16_t sm_weights_d_64[512] = {
 };
 
 // bs = 64
-EB_ALIGN(32)
+SVT_ALIGN(32)
 static const uint16_t sm_weights_64[128] = {
     255, 1,   248, 8,   240, 16,  233, 23, //  0  1  2  3
     196, 60,  189, 67,  182, 74,  176, 80, //  8  9 10 11

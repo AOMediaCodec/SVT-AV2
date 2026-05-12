@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbModeDecision_h
-#define EbModeDecision_h
+#ifndef mode_decision_h
+#define mode_decision_h
 
 #include "definitions.h"
 #include "utility.h"
@@ -61,18 +61,18 @@ typedef struct ModeDecisionCandidate {
     * Mode Decision Candidate Buffer
     **************************************/
 typedef struct ModeDecisionCandidateBuffer {
-    EbDctor dctor;
+    Dctor dctor;
     // Candidate Ptr
     ModeDecisionCandidate* cand;
 
     // Video Buffers
-    EbPictureBufferDesc* pred;
-    EbPictureBufferDesc* rec_coeff;
-    EbPictureBufferDesc* residual;
-    EbPictureBufferDesc* quant;
+    PictureBufferDesc* pred;
+    PictureBufferDesc* rec_coeff;
+    PictureBufferDesc* residual;
+    PictureBufferDesc* quant;
 
     // *Note - We should be able to combine the rec_coeff & recon_ptr pictures (they aren't needed at the same time)
-    EbPictureBufferDesc* recon;
+    PictureBufferDesc* recon;
 
     // Costs
     uint64_t*   fast_cost;
@@ -102,25 +102,25 @@ typedef struct ModeDecisionCandidateBuffer {
 /**************************************
  * Function Ptrs Definitions
  **************************************/
-typedef SvtErrorType (*EbPredictionFunc)(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
-                                         ModeDecisionCandidateBuffer* cand_bf);
-typedef uint64_t (*EbFastCostFunc)(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                   ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda, uint64_t luma_distortion);
-typedef SvtErrorType (*EbAv1FullCostFunc)(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                          ModeDecisionCandidateBuffer* cand_bf, BlkStruct* blk_ptr,
-                                          uint64_t y_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
-                                          uint64_t cb_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
-                                          uint64_t cr_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t lambda,
-                                          uint64_t* y_coeff_bits, uint64_t* cb_coeff_bits, uint64_t* cr_coeff_bits,
-                                          BlockSize bsize);
+typedef SvtErrorType (*PredictionFunc)(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
+                                       ModeDecisionCandidateBuffer* cand_bf);
+typedef uint64_t (*FastCostFunc)(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                 ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda, uint64_t luma_distortion);
+typedef SvtErrorType (*Av1FullCostFunc)(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
+                                        ModeDecisionCandidateBuffer* cand_bf, BlkStruct* blk_ptr,
+                                        uint64_t y_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
+                                        uint64_t cb_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
+                                        uint64_t cr_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t lambda,
+                                        uint64_t* y_coeff_bits, uint64_t* cb_coeff_bits, uint64_t* cr_coeff_bits,
+                                        BlockSize bsize);
 
 /**************************************
     * Extern Function Declarations
     **************************************/
 SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, SvtBitDepth max_bitdepth,
-                                                uint8_t sb_size, uint32_t buffer_mask,
-                                                EbPictureBufferDesc* temp_residual, EbPictureBufferDesc* temp_recon_ptr,
-                                                uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim_ptr);
+                                                uint8_t sb_size, uint32_t buffer_mask, PictureBufferDesc* temp_residual,
+                                                PictureBufferDesc* temp_recon_ptr, uint64_t* fast_cost,
+                                                uint64_t* full_cost, uint64_t* full_cost_ssim_ptr);
 
 SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
                                                         SvtBitDepth max_bitdepth);
@@ -188,19 +188,19 @@ This function will return the intra chroma TX type to be used, which is based on
 TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set);
 void   svt_aom_set_tuned_blk_lambda(struct ModeDecisionContext* ctx, PictureControlSet* pcs);
 
-typedef SvtErrorType (*EB_INTRA_4x4_FAST_LUMA_COST_FUNC)(struct ModeDecisionContext* ctx, uint32_t pu_index,
-                                                         ModeDecisionCandidateBuffer* cand_bf, uint64_t luma_distortion,
-                                                         uint64_t lambda);
+typedef SvtErrorType (*SVT_INTRA_4x4_FAST_LUMA_COST_FUNC)(struct ModeDecisionContext* ctx, uint32_t pu_index,
+                                                          ModeDecisionCandidateBuffer* cand_bf,
+                                                          uint64_t luma_distortion, uint64_t lambda);
 
-typedef SvtErrorType (*EB_INTRA_4x4_FULL_LUMA_COST_FUNC)(ModeDecisionCandidateBuffer* cand_bf, uint64_t* y_distortion,
-                                                         uint64_t lambda, uint64_t* y_coeff_bits,
-                                                         uint32_t transform_size);
+typedef SvtErrorType (*SVT_INTRA_4x4_FULL_LUMA_COST_FUNC)(ModeDecisionCandidateBuffer* cand_bf, uint64_t* y_distortion,
+                                                          uint64_t lambda, uint64_t* y_coeff_bits,
+                                                          uint32_t transform_size);
 
-typedef SvtErrorType (*EB_FULL_NXN_COST_FUNC)(PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf, uint32_t qp,
-                                              uint64_t* y_distortion, uint64_t* cb_distortion, uint64_t* cr_distortion,
-                                              uint64_t lambda, uint64_t lambda_chroma, uint64_t* y_coeff_bits,
-                                              uint64_t* cb_coeff_bits, uint64_t* cr_coeff_bits,
-                                              uint32_t transform_size);
+typedef SvtErrorType (*SVT_FULL_NXN_COST_FUNC)(PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
+                                               uint32_t qp, uint64_t* y_distortion, uint64_t* cb_distortion,
+                                               uint64_t* cr_distortion, uint64_t lambda, uint64_t lambda_chroma,
+                                               uint64_t* y_coeff_bits, uint64_t* cb_coeff_bits, uint64_t* cr_coeff_bits,
+                                               uint32_t transform_size);
 struct CodingLoopContext_s;
 /*
       |-------------------------------------------------------------|
@@ -218,4 +218,4 @@ bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbModeDecision_h
+#endif // mode_decision_h

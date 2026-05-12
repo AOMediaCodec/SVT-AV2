@@ -12,15 +12,15 @@
 #include <stdlib.h>
 #include "packetization_reorder_queue.h"
 
-static void packetization_reorder_entry_dctor(EbPtr p) {
+static void packetization_reorder_entry_dctor(Ptr p) {
     PacketizationReorderEntry* obj = (PacketizationReorderEntry*)p;
-    EB_DELETE(obj->bitstream_ptr);
+    SVT_DELETE(obj->bitstream_ptr);
 }
 
 SvtErrorType svt_aom_packetization_reorder_entry_ctor(PacketizationReorderEntry* entry_ptr, uint32_t picture_number) {
     entry_ptr->dctor          = packetization_reorder_entry_dctor;
     entry_ptr->picture_number = picture_number;
     //16 should enough for show existing frame
-    EB_NEW(entry_ptr->bitstream_ptr, svt_aom_bitstream_ctor, 16);
+    SVT_NEW(entry_ptr->bitstream_ptr, svt_aom_bitstream_ctor, 16);
     return SVT_ErrorNone;
 }

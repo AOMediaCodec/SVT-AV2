@@ -23,19 +23,19 @@
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/avm_dsp/bitwriter.h"
 
-static void rest_context_dctor(EbPtr p) {
-    EbThreadContext*      thread_ctx = (EbThreadContext*)p;
+static void rest_context_dctor(Ptr p) {
+    ThreadContext*        thread_ctx = (ThreadContext*)p;
     EntropyCodingContext* obj        = (EntropyCodingContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /******************************************************
  * Enc Dec Context Constructor
  ******************************************************/
-SvtErrorType svt_aom_entropy_coding_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                  int index) {
     EntropyCodingContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = rest_context_dctor;
 
@@ -106,7 +106,7 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
             // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
             const uint8_t      list_idx = get_list_idx(primary_ref_frame + 1);
             const uint8_t      ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
-            EbReferenceObject* ref      = (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            ReferenceObject*   ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
             svt_memcpy(ec->fc, &ref->frame_context, sizeof(FRAME_CONTEXT));
         } else {
             pcs->ppcs->av2_cm->fc                             = ec->fc;
@@ -141,19 +141,19 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
  ********************************************************************************/
 void* svt_aom_entropy_coding_kernel(void* input_ptr) {
     // Context & SCS & PCS
-    EbThreadContext*      thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*        thread_ctx  = (ThreadContext*)input_ptr;
     EntropyCodingContext* context_ptr = (EntropyCodingContext*)thread_ctx->priv;
 
     // Input
-    EbObjectWrapper* rest_results_wrapper;
+    ObjectWrapper* rest_results_wrapper;
 
     // Output
-    EbObjectWrapper*      entropy_coding_results_wrapper_ptr;
+    ObjectWrapper*        entropy_coding_results_wrapper_ptr;
     EntropyCodingResults* entropy_coding_results_ptr;
 
     for (;;) {
         // Get Mode Decision Results
-        EB_GET_FULL_OBJECT(context_ptr->enc_dec_input_fifo_ptr, &rest_results_wrapper);
+        SVT_GET_FULL_OBJECT(context_ptr->enc_dec_input_fifo_ptr, &rest_results_wrapper);
 
         RestResults*        rest_results = (RestResults*)rest_results_wrapper->object_ptr;
         PictureControlSet*  pcs          = (PictureControlSet*)rest_results->pcs_wrapper->object_ptr;
@@ -203,7 +203,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                         context_ptr->tok = pcs->tile_tok[tile_row][tile_col];
                     }
 
-                    //EbPictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
+                    //PictureBufferDesc* coeff_picture_ptr = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
                     //context_ptr->coded_area_sb    = 0;
                     //context_ptr->coded_area_sb_uv = 0;
 
@@ -414,7 +414,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 
                 //free palette data
                 if (pcs->tile_tok[0][0]) {
-                    EB_FREE_ARRAY(pcs->tile_tok[0][0]);
+                    SVT_FREE_ARRAY(pcs->tile_tok[0][0]);
                 }
             }
             frame_entropy_done = true;

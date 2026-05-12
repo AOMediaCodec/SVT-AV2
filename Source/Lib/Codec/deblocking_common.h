@@ -13,8 +13,8 @@
 #include "definitions.h"
 #include "av1_structs.h"
 
-#ifndef EbDeblockingCommon_h
-#define EbDeblockingCommon_h
+#ifndef deblocking_common_h
+#define deblocking_common_h
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -64,4 +64,4 @@ void svt_aom_update_sharpness(LoopFilterInfoN* lfi, int32_t sharpness_lvl);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbDeblockingCommon_h
+#endif // deblocking_common_h

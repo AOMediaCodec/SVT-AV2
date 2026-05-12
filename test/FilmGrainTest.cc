@@ -271,9 +271,9 @@ extern "C" {
 #include "pic_analysis_process.h"
 }
 
-static void svt_picture_buffer_desc_dctor(EbPtr p) {
-    EbPictureBufferDesc *obj = (EbPictureBufferDesc *)p;
-    EB_FREE_ALIGNED_ARRAY(obj->buffer_alloc);
+static void svt_picture_buffer_desc_dctor(Ptr p) {
+    PictureBufferDesc *obj = (PictureBufferDesc *)p;
+    SVT_FREE_ALIGNED_ARRAY(obj->buffer_alloc);
     obj->buffer_alloc_sz = 0;
     obj->y_buffer = NULL;
     obj->u_buffer = NULL;
@@ -300,13 +300,13 @@ double randn(libaom_test::ACMRandom *random, double sigma) {
     return 0;
 }
 
-static void denoise_and_model_dctor(EbPtr p) {
+static void denoise_and_model_dctor(Ptr p) {
     AomDenoiseAndModel *obj = (AomDenoiseAndModel *)p;
 
     free(obj->flat_blocks);
     for (int32_t i = 0; i < 3; ++i) {
-        EB_FREE_ARRAY(obj->denoised[i]);
-        EB_FREE_ARRAY(obj->packed[i]);
+        SVT_FREE_ARRAY(obj->denoised[i]);
+        SVT_FREE_ARRAY(obj->packed[i]);
     }
     svt_aom_noise_model_free(&obj->noise_model);
     svt_aom_flat_block_finder_free(&obj->flat_block_finder);
@@ -354,8 +354,8 @@ class DenoiseModelRunTest : public ::testing::Test {
             data_ptr_[i] = denoised_ptr_[i] = nullptr;
         memset(&output_film_grain, 0, sizeof(output_film_grain));
 
-        // create EbPictureBufferDesc
-        EbPictureBufferDescInitData pbd_init_data;
+        // create PictureBufferDesc
+        PictureBufferDescInitData pbd_init_data;
         pbd_init_data.max_width = width_;
         pbd_init_data.max_height = height_;
         pbd_init_data.bit_depth = SVT_EIGHT_BIT;
@@ -442,7 +442,7 @@ class DenoiseModelRunTest : public ::testing::Test {
   protected:
     int subsampling_x_;
     int subsampling_y_;
-    EbPictureBufferDesc in_pic_;
+    PictureBufferDesc in_pic_;
     AomDenoiseAndModel noise_model;
     AomFilmGrain output_film_grain;
     libaom_test::ACMRandom random_;

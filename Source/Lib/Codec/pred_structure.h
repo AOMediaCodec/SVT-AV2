@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPredictionStructure_h
-#define EbPredictionStructure_h
+#ifndef pred_structure_h
+#define pred_structure_h
 
 #include "definitions.h"
 #include "object.h"
@@ -35,7 +35,7 @@ typedef struct PredictionStructureEntry {
      *   data types for an entire Prediction Structure
      ************************************************/
 typedef struct PredictionStructure {
-    EbDctor                    dctor;
+    Dctor                      dctor;
     uint32_t                   pred_struct_entry_count;
     PredictionStructureEntry** pred_struct_entry_ptr_array;
     PredStructure              pred_type;
@@ -49,7 +49,7 @@ typedef struct PredictionStructure {
      *   supported prediction structures.
      ************************************************/
 typedef struct PredictionStructureGroup {
-    EbDctor               dctor;
+    Dctor                 dctor;
     PredictionStructure** prediction_structure_ptr_array;
     uint32_t              prediction_structure_count;
 } PredictionStructureGroup;
@@ -71,4 +71,4 @@ typedef struct Av1RpsNode {
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPredictionStructure_h
+#endif // pred_structure_h

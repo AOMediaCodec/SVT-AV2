@@ -8,8 +8,8 @@
 * Media Patent License 1.0 was not distributed with this source code in the
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
-#ifndef EbLog_h
-#define EbLog_h
+#ifndef svt_log_h
+#define svt_log_h
 
 #include "svt_av2_config_macros.h"
 #include "svt_av2_enc.h"
@@ -102,4 +102,4 @@ void svt_aom_log_set_callback(SvtAv2LogCallback callback, void* context);
 
 #endif //CONFIG_LOG_QUIET
 
-#endif //EbLog_h
+#endif //svt_log_h

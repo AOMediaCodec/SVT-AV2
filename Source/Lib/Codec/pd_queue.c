@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include "pd_queue.h"
 
-static void pa_reference_queue_entry_dctor(EbPtr p) {
+static void pa_reference_queue_entry_dctor(Ptr p) {
     UNUSED(p);
 }
 

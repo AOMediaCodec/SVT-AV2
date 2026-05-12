@@ -14,23 +14,23 @@
 
 #include "enc_dec_segments.h"
 
-static void enc_dec_segments_dctor(EbPtr p) {
+static void enc_dec_segments_dctor(Ptr p) {
     EncDecSegments* obj = (EncDecSegments*)p;
     uint32_t        row_index;
     for (row_index = 0; row_index < obj->segment_max_row_count; ++row_index) {
-        EB_DESTROY_MUTEX(obj->row_array[row_index].assignment_mutex);
+        SVT_DESTROY_MUTEX(obj->row_array[row_index].assignment_mutex);
     }
-    EB_DESTROY_MUTEX(obj->dep_map.update_mutex);
-    EB_FREE_ARRAY(obj->x_start_array);
-    EB_FREE_ARRAY(obj->y_start_array);
-    EB_FREE_ARRAY(obj->valid_sb_count_array);
-    EB_FREE_ARRAY(obj->dep_map.dependency_map);
-    EB_FREE_ARRAY(obj->row_array);
+    SVT_DESTROY_MUTEX(obj->dep_map.update_mutex);
+    SVT_FREE_ARRAY(obj->x_start_array);
+    SVT_FREE_ARRAY(obj->y_start_array);
+    SVT_FREE_ARRAY(obj->valid_sb_count_array);
+    SVT_FREE_ARRAY(obj->dep_map.dependency_map);
+    SVT_FREE_ARRAY(obj->row_array);
 
-    EB_FREE_ARRAY(obj->dep_map.dependency_map);
-    EB_FREE_ARRAY(obj->valid_sb_count_array);
-    EB_FREE_ARRAY(obj->y_start_array);
-    EB_FREE_ARRAY(obj->x_start_array);
+    SVT_FREE_ARRAY(obj->dep_map.dependency_map);
+    SVT_FREE_ARRAY(obj->valid_sb_count_array);
+    SVT_FREE_ARRAY(obj->y_start_array);
+    SVT_FREE_ARRAY(obj->x_start_array);
 }
 
 SvtErrorType svt_aom_enc_dec_segments_ctor(EncDecSegments* segments_ptr, uint32_t segment_col_count,
@@ -44,25 +44,25 @@ SvtErrorType svt_aom_enc_dec_segments_ctor(EncDecSegments* segments_ptr, uint32_
     segments_ptr->segment_max_total_count = segments_ptr->segment_max_row_count * segments_ptr->segment_max_band_count;
 
     // Start Arrays
-    EB_MALLOC_ARRAY(segments_ptr->x_start_array, segments_ptr->segment_max_total_count);
+    SVT_MALLOC_ARRAY(segments_ptr->x_start_array, segments_ptr->segment_max_total_count);
 
-    EB_MALLOC_ARRAY(segments_ptr->y_start_array, segments_ptr->segment_max_total_count);
+    SVT_MALLOC_ARRAY(segments_ptr->y_start_array, segments_ptr->segment_max_total_count);
 
-    EB_MALLOC_ARRAY(segments_ptr->valid_sb_count_array, segments_ptr->segment_max_total_count);
+    SVT_MALLOC_ARRAY(segments_ptr->valid_sb_count_array, segments_ptr->segment_max_total_count);
 
     // Dependency map
-    EB_MALLOC_ARRAY(segments_ptr->dep_map.dependency_map, segments_ptr->segment_max_total_count);
+    SVT_MALLOC_ARRAY(segments_ptr->dep_map.dependency_map, segments_ptr->segment_max_total_count);
 
-    EB_CREATE_MUTEX(segments_ptr->dep_map.update_mutex);
+    SVT_CREATE_MUTEX(segments_ptr->dep_map.update_mutex);
 
     // Segment rows
-    EB_MALLOC_ARRAY(segments_ptr->row_array, segments_ptr->segment_max_row_count);
+    SVT_MALLOC_ARRAY(segments_ptr->row_array, segments_ptr->segment_max_row_count);
     for (row_index = 0; row_index < segments_ptr->segment_max_row_count; ++row_index) {
         segments_ptr->row_array[row_index].assignment_mutex = NULL;
     }
 
     for (row_index = 0; row_index < segments_ptr->segment_max_row_count; ++row_index) {
-        EB_CREATE_MUTEX(segments_ptr->row_array[row_index].assignment_mutex);
+        SVT_CREATE_MUTEX(segments_ptr->row_array[row_index].assignment_mutex);
     }
 
     return SVT_ErrorNone;
@@ -81,10 +81,10 @@ void svt_aom_enc_dec_segments_init(EncDecSegments* segments_ptr, uint32_t segCol
     segments_ptr->segment_band_count = BAND_TOTAL_COUNT(segRowCount, segColCount);
     segments_ptr->segment_ttl_count  = segments_ptr->segment_row_count * segments_ptr->segment_band_count;
 
-    //EB_MEMSET(segments_ptr->inputMap.inputDependencyMap, 0, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
-    EB_MEMSET(segments_ptr->valid_sb_count_array, 0, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
-    EB_MEMSET(segments_ptr->x_start_array, -1, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
-    EB_MEMSET(segments_ptr->y_start_array, -1, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
+    //SVT_MEMSET(segments_ptr->inputMap.inputDependencyMap, 0, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
+    SVT_MEMSET(segments_ptr->valid_sb_count_array, 0, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
+    SVT_MEMSET(segments_ptr->x_start_array, -1, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
+    SVT_MEMSET(segments_ptr->y_start_array, -1, sizeof(uint16_t) * segments_ptr->segment_ttl_count);
 
     // Initialize the per-SB input availability map & Start Arrays
     for (unsigned y = 0; y < pic_height_sb; ++y) {
@@ -123,7 +123,7 @@ void svt_aom_enc_dec_segments_init(EncDecSegments* segments_ptr, uint32_t segCol
     }
 
     // Initialize the per-segment dependency map
-    EB_MEMSET(segments_ptr->dep_map.dependency_map, 0, sizeof(uint8_t) * segments_ptr->segment_ttl_count);
+    SVT_MEMSET(segments_ptr->dep_map.dependency_map, 0, sizeof(uint8_t) * segments_ptr->segment_ttl_count);
     for (unsigned row_index = 0; row_index < segments_ptr->segment_row_count; ++row_index) {
         for (unsigned segment_index = segments_ptr->row_array[row_index].starting_seg_index;
              segment_index <= segments_ptr->row_array[row_index].ending_seg_index;

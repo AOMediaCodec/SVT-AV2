@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbCoefficients_h
-#define EbCoefficients_h
+#ifndef coefficients_h
+#define coefficients_h
 
 #include "definitions.h"
 #include "coefficients.h"
@@ -33,11 +33,11 @@ static const int nz_map_ctx_offset_1d[32] = {
     NZ_MAP_CTX_10, NZ_MAP_CTX_10, NZ_MAP_CTX_10, NZ_MAP_CTX_10,
 };
 
-extern const ScanOrder eb_av1_scan_orders[SV1_TX_SIZES_ALL][3];
+extern const ScanOrder svt_av1_scan_orders[SV1_TX_SIZES_ALL][3];
 extern const int       tx_type_to_scan_index[TX_TYPES];
 
 static inline const ScanOrder* get_scan_order(const int tx_size, const int tx_type) {
-    return &eb_av1_scan_orders[tx_size][tx_type_to_scan_index[tx_type]];
+    return &svt_av1_scan_orders[tx_size][tx_type_to_scan_index[tx_type]];
 }
 
 static const int32_t SV1_tx_size_2d[SV1_TX_SIZES_ALL + 1] = {
@@ -50,7 +50,7 @@ static inline int32_t av1_get_tx_scale(const TxSize tx_size) {
     return (pels > 256) + (pels > 1024);
 }
 
-extern const int8_t* eb_av1_nz_map_ctx_offset[19];
+extern const int8_t* svt_av1_nz_map_ctx_offset[19];
 
 static INLINE int SV1_get_lower_levels_ctx_eob(int bwl, int height, int scan_idx) {
     if (scan_idx == 0) {
@@ -127,7 +127,7 @@ static AOM_FORCE_INLINE int SV1_get_nz_map_ctx_from_stats(const int stats,
     ctx     = AOMMIN(ctx, 4);
     switch (tx_class) {
     case TX_CLASS_2D: {
-        // This is the algorithm to generate eb_av1_nz_map_ctx_offset[][]
+        // This is the algorithm to generate svt_av1_nz_map_ctx_offset[][]
         //   const int width = SV1_tx_size_wide[tx_size];
         //   const int height = SV1_tx_size_high[tx_size];
         //   if (width < height) {
@@ -138,7 +138,7 @@ static AOM_FORCE_INLINE int SV1_get_nz_map_ctx_from_stats(const int stats,
         //   if (row + col < 2) return ctx + 1;
         //   if (row + col < 4) return 5 + ctx + 1;
         //   return 21 + ctx;
-        return ctx + eb_av1_nz_map_ctx_offset[tx_size][coeff_idx];
+        return ctx + svt_av1_nz_map_ctx_offset[tx_size][coeff_idx];
     }
     case TX_CLASS_HORIZ: {
         const int row = coeff_idx >> bwl;
@@ -165,4 +165,4 @@ static AOM_FORCE_INLINE int SV1_get_lower_levels_ctx(const uint8_t* levels, int 
 }
 #endif
 
-#endif // EbCoefficients_h
+#endif // coefficients_h

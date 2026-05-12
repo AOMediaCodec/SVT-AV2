@@ -168,13 +168,12 @@ Use dynamic types (`pixel`, `coef`, etc.) so multi-bitdepth templating works as 
 
 ## Nomenclature conventions
 
-With quite a bit of code being shared between libaom, libdav1d and SVT-AV2, build conflicts may arise these libraries are linked
- statically in the same build. So if your work involved porting code from other libraries (assuming a compatible license), please
- use the following nomenclature convention:
+With quite a bit of code being shared between libaom, libdav1d and SVT-AV2, build conflicts may arise when these libraries are linked statically in the same build. So if your work involves porting code from other libraries (assuming a compatible license), please use the following nomenclature convention:
 
+ - Add `svt_av2` before any public API (any function that can be accessed outside of the library).
+ - Add `svt_aom` before any symbol that won't be publicly accessible.
 
- - Add ```svt_av2``` before any public API (any function that can be accessed outside of the library).
- - Add ```svt_aom``` before any symbol that won't be publicly accessible.
+For the full symbol naming prefixes (types, macros, enums, lookup tables), see [Coding Conventions](Docs/CodingConventions.md).
 
 ## Doxygen Documentation
 

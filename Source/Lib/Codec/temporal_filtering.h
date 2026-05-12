@@ -10,8 +10,8 @@
  * Media Patent License 1.0 was not distributed with this source code in the
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
-#ifndef EbTemporalFiltering_h
-#define EbTemporalFiltering_h
+#ifndef temporal_filtering_h
+#define temporal_filtering_h
 
 #include "pcs.h"
 #include "me_process.h"
@@ -120,4 +120,4 @@ typedef struct {
 #ifdef __cplusplus
 }
 #endif
-#endif //EbTemporalFiltering_h
+#endif //temporal_filtering_h
