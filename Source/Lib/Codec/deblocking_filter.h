@@ -15,8 +15,8 @@
 #include "dlf_process.h"
 #include "deblocking_common.h"
 #include "common_dsp_rtcd.h"
-#ifndef EbDeblockingFilter_h
-#define EbDeblockingFilter_h
+#ifndef deblocking_filter_h
+#define deblocking_filter_h
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -39,20 +39,20 @@ struct AV1LfSyncData;
 
 void svt_av2_loop_filter_init(PictureControlSet* pcs);
 
-void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
+void svt_aom_loop_filter_sb(PictureBufferDesc* frame_buffer, //reconpicture,
                             //Yv12BufferConfig *frame_buffer,
                             PictureControlSet* pcs, int32_t mi_row, int32_t mi_col, int32_t plane_start,
                             int32_t plane_end, uint8_t last_col);
 
 void svt_av2_loop_filter_frame(
-        EbPictureBufferDesc *frame_buffer,//reconpicture,
+        PictureBufferDesc *frame_buffer,//reconpicture,
         //Yv12BufferConfig *frame_buffer,
         PictureControlSet *pcs,
         /*MacroBlockD *xd,*/ int32_t plane_start, int32_t plane_end/*,
         int32_t partial_frame*/);
-uint64_t picture_sse_calculations(PictureControlSet* pcs, EbPictureBufferDesc* recon_ptr, int32_t plane);
+uint64_t picture_sse_calculations(PictureControlSet* pcs, PictureBufferDesc* recon_ptr, int32_t plane);
 
-SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
+SvtErrorType svt_av2_pick_filter_level(PictureBufferDesc* srcBuffer, // source input
                                        PictureControlSet* pcs, LpfPickMethod method);
 #if CONFIG_EXTQUANT
 void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level);

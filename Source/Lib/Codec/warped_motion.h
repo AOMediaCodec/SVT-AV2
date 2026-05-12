@@ -9,8 +9,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbWarpedMotion_h
-#define EbWarpedMotion_h
+#ifndef warped_motion_h
+#define warped_motion_h
 
 #include "block_structures.h"
 
@@ -36,7 +36,7 @@ extern "C" {
 
 extern const int16_t svt_aom_warped_filter[WARPEDPIXEL_PREC_SHIFTS * 3 + 1][8];
 
-EB_ALIGN(16)
+SVT_ALIGN(16)
 static const uint8_t warp_pad_left[14][16] = {
     {1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
     {2, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
@@ -54,7 +54,7 @@ static const uint8_t warp_pad_left[14][16] = {
     {14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15},
 };
 
-EB_ALIGN(16)
+SVT_ALIGN(16)
 static const uint8_t warp_pad_right[14][16] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14},
                                                {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 13},
                                                {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 12, 12},
@@ -88,4 +88,4 @@ uint8_t svt_aom_select_samples(const Mv mv, int* pts, int* pts_inref, int len, B
 #ifdef __cplusplus
 }
 #endif
-#endif // EbWarpedMotion_h
+#endif // warped_motion_h

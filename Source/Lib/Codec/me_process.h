@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEstimationProcess_h
-#define EbEstimationProcess_h
+#ifndef me_process_h
+#define me_process_h
 
 #include "definitions.h"
 #include "sequence_control_set.h"
@@ -20,8 +20,8 @@
  * Context
  **************************************/
 typedef struct MotionEstimationContext {
-    EbFifo*    picture_decision_results_input_fifo_ptr;
-    EbFifo*    motion_estimation_results_output_fifo_ptr;
+    Fifo*      picture_decision_results_input_fifo_ptr;
+    Fifo*      motion_estimation_results_output_fifo_ptr;
     MeContext* me_ctx;
 
     uint8_t* index_table0;
@@ -29,8 +29,8 @@ typedef struct MotionEstimationContext {
 } MotionEstimationContext_t;
 
 typedef struct InLoopMeContext {
-    EbFifo*    input_fifo_ptr;
-    EbFifo*    output_fifo_ptr;
+    Fifo*      input_fifo_ptr;
+    Fifo*      output_fifo_ptr;
     MeContext* me_ctx;
 
     uint8_t* index_table0;
@@ -40,7 +40,7 @@ typedef struct InLoopMeContext {
 /***************************************
  * Extern Function Declaration
  ***************************************/
-SvtErrorType svt_aom_motion_estimation_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_motion_estimation_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                     int index);
 
 void* svt_aom_motion_estimation_kernel(void* input_ptr);

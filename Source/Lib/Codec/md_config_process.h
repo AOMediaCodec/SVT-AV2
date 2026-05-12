@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbModeDecisionConfigurationProcess_h
-#define EbModeDecisionConfigurationProcess_h
+#ifndef md_config_process_h
+#define md_config_process_h
 
 #include "definitions.h"
 #include "mode_decision.h"
@@ -25,15 +25,15 @@ extern "C" {
 #endif
 
 typedef struct ModeDecisionConfigurationContext {
-    EbFifo* rate_control_input_fifo_ptr;
-    EbFifo* mode_decision_configuration_output_fifo_ptr;
+    Fifo* rate_control_input_fifo_ptr;
+    Fifo* mode_decision_configuration_output_fifo_ptr;
 } ModeDecisionConfigurationContext;
 
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_mode_decision_configuration_context_ctor(EbThreadContext*   thread_ctx,
-                                                              const EbEncHandle* enc_handle_ptr, int input_index,
+SvtErrorType svt_aom_mode_decision_configuration_context_ctor(ThreadContext*   thread_ctx,
+                                                              const EncHandle* enc_handle_ptr, int input_index,
                                                               int output_index);
 
 #if CONFIG_EXTQUANT
@@ -52,4 +52,4 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbModeDecisionConfigurationProcess_h
+#endif // md_config_process_h

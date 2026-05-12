@@ -9,8 +9,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbPictureControlSet_h
-#define EbPictureControlSet_h
+#ifndef pcs_h
+#define pcs_h
 
 #include "svt_av2_enc.h"
 #include "definitions.h"
@@ -50,12 +50,12 @@ enum {
 
 #define AOM_QM_BITS 5
 
-typedef struct EbDownScaledBufDescPtrArray {
-    EbPictureBufferDesc* picture_ptr;
-    EbPictureBufferDesc* quarter_picture_ptr;
-    EbPictureBufferDesc* sixteenth_picture_ptr;
+typedef struct DownScaledBufDescPtrArray {
+    PictureBufferDesc*   picture_ptr;
+    PictureBufferDesc*   quarter_picture_ptr;
+    PictureBufferDesc*   sixteenth_picture_ptr;
     uint64_t             picture_number;
-} EbDownScaledBufDescPtrArray;
+} DownScaledBufDescPtrArray;
 
 typedef struct MacroblockPlane {
     // Quantizer setings
@@ -176,13 +176,13 @@ typedef struct CdfControls {
 } CdfControls;
 
 typedef struct EncDecSet {
-    EbDctor                         dctor;
-    EbPictureBufferDesc*            recon_pic;
-    EbPictureBufferDesc*            recon_pic_16bit;
-    EbPictureBufferDesc**           quantized_coeff;
-    EbObjectWrapper*                enc_dec_wrapper;
+    Dctor                           dctor;
+    PictureBufferDesc*              recon_pic;
+    PictureBufferDesc*              recon_pic_16bit;
+    PictureBufferDesc**             quantized_coeff;
+    ObjectWrapper*                  enc_dec_wrapper;
     struct PictureParentControlSet* ppcs; // The parent of this PCS.
-    EbObjectWrapper*                ppcs_wrapper;
+    ObjectWrapper*                  ppcs_wrapper;
     uint16_t                        b64_total_count;
     uint16_t                        init_b64_total_count;
 } EncDecSet;
@@ -194,19 +194,19 @@ typedef struct CdefDirData {
 
 typedef struct PictureControlSet {
     /*!< Pointer to the dtor of the struct*/
-    EbDctor                    dctor;
+    Dctor                      dctor;
     struct SequenceControlSet* scs;
-    EbPictureBufferDesc*       input_frame16bit;
+    PictureBufferDesc*         input_frame16bit;
 
     struct PictureParentControlSet* ppcs; // The parent of this PCS.
-    EbObjectWrapper*                ppcs_wrapper;
+    ObjectWrapper*                  ppcs_wrapper;
     // Packetization (used to encode SPS, PPS, etc)
     Bitstream* bitstream_ptr;
 
-    EbObjectWrapper* c_pcs_wrapper_ptr;
+    ObjectWrapper* c_pcs_wrapper_ptr;
 
     // Reference Lists
-    EbObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    ObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 
 #if CONFIG_EXTQUANT
     uint16_t ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
@@ -224,16 +224,16 @@ typedef struct PictureControlSet {
 
     // Entropy Process Rows
     EntropyTileInfo** ec_info;
-    EbHandle          entropy_coding_pic_mutex;
+    Handle            entropy_coding_pic_mutex;
     bool              entropy_coding_pic_reset_flag;
     uint8_t           tile_size_bytes_minus_1;
-    EbHandle          intra_mutex;
+    Handle            intra_mutex;
     uint32_t          intra_coded_area;
     uint64_t          skip_coded_area;
     uint64_t          hp_coded_area;
     uint64_t          avg_cnt_zeromv;
     uint32_t          tot_seg_searched_cdef;
-    EbHandle          cdef_search_mutex;
+    Handle            cdef_search_mutex;
 
     uint16_t cdef_segments_total_count;
     uint8_t  cdef_segments_column_count;
@@ -242,10 +242,10 @@ typedef struct PictureControlSet {
     uint64_t (*mse_seg[2])[TOTAL_STRENGTHS];
     uint8_t*     skip_cdef_seg;
     CdefDirData* cdef_dir_data;
-    EbByte       cdef_input_recon[3]; // DLF'd recon
-    EbByte       cdef_input_source[3]; // Input video
+    Byte         cdef_input_recon[3]; // DLF'd recon
+    Byte         cdef_input_source[3]; // Input video
     uint32_t     tot_seg_searched_rest;
-    EbHandle     rest_search_mutex;
+    Handle       rest_search_mutex;
     uint16_t     rest_segments_total_count;
     uint8_t      rest_segments_column_count;
     uint8_t      rest_segments_row_count;
@@ -395,8 +395,8 @@ typedef struct PictureControlSet {
     // Total SB count of unscaled picture (used for memory alloc/dealloc when superres is used)
     uint16_t sb_total_count_unscaled;
 
-    EbPictureBufferDesc* temp_lf_recon_pic;
-    EbPictureBufferDesc* temp_lf_recon_pic_16bit;
+    PictureBufferDesc* temp_lf_recon_pic;
+    PictureBufferDesc* temp_lf_recon_pic_16bit;
 
     RestUnitSearchInfo* rusi_picture[3]; // for 3 planes
 
@@ -418,7 +418,7 @@ typedef struct PictureControlSet {
     uint16_t lambda_weight;
     // scaled input picture is only used in loop restoration for recon size is
     // different with input frame when reference scaling is enabled
-    EbPictureBufferDesc* scaled_input_pic;
+    PictureBufferDesc* scaled_input_pic;
     // lossless[s] is true if segment 's' is coded losslessly.
     bool    lossless[MAX_SEGMENTS];
     bool    mimic_only_tx_4x4;
@@ -460,7 +460,7 @@ typedef struct TileGroupInfo {
 } TileGroupInfo;
 
 typedef struct MotionEstimationData {
-    EbDctor       dctor;
+    Dctor         dctor;
     MeSbResults** me_results;
     uint16_t      b64_total_count;
     uint16_t      init_b64_total_count;
@@ -520,7 +520,7 @@ typedef struct {
     // TPL base picture
     struct PictureParentControlSet* base_pcs;
     bool                            is_ref;
-    EbDownScaledBufDescPtrArray     tpl_ref_ds_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    DownScaledBufDescPtrArray       tpl_ref_ds_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 } TPLData;
 
 typedef enum CorrespondenceMethod {
@@ -725,14 +725,14 @@ typedef struct DGDetectorMetrics {
 
 // struct stores the control structure for the DG segments
 typedef struct DGDetectorSeg {
-    EbDctor dctor;
+    Dctor dctor;
     // 2nd picture used by the dynamic gop detector in order to determine whether to split the GoP
     struct PictureParentControlSet* ref_pic;
     struct DGDetectorMetrics        metrics;
     // semaphore that indicates whether all of the segments of the dynamic gop detector are finished
-    EbHandle frame_done_sem;
+    Handle frame_done_sem;
     // ensures that only one dynamic gop detector segment is modifying the dg detector metrics at any time
-    EbHandle metrics_mutex;
+    Handle metrics_mutex;
 } DGDetectorSeg;
 
 // CHKN
@@ -743,24 +743,24 @@ typedef struct DGDetectorSeg {
 //  continue to live more. Child PCS only lives the exact time needed to encode the picture: from ME
 //  to EC/ALF.
 typedef struct PictureParentControlSet {
-    EbDctor          dctor;
-    EbObjectWrapper* input_pic_wrapper;
+    Dctor          dctor;
+    ObjectWrapper* input_pic_wrapper;
     // when overlay: y8b buffer is not used, should set to NULL.
-    EbObjectWrapper*     y8b_wrapper;
-    EbObjectWrapper*     ref_pic_wrapper;
-    EbObjectWrapper*     pa_ref_pic_wrapper;
-    EbPictureBufferDesc* enhanced_pic;
-    EbPictureBufferDesc* enhanced_downscaled_pic;
-    EbPictureBufferDesc* enhanced_unscaled_pic;
+    ObjectWrapper*     y8b_wrapper;
+    ObjectWrapper*     ref_pic_wrapper;
+    ObjectWrapper*     pa_ref_pic_wrapper;
+    PictureBufferDesc* enhanced_pic;
+    PictureBufferDesc* enhanced_downscaled_pic;
+    PictureBufferDesc* enhanced_unscaled_pic;
     // if 422/444 input, down sample to 420 for MD
-    EbPictureBufferDesc*       chroma_downsampled_pic;
+    PictureBufferDesc*         chroma_downsampled_pic;
     bool                       is_chroma_downsampled_picture_ptr_owner;
     PredictionStructure*       pred_struct_ptr; // need to check
     struct SequenceControlSet* scs;
-    EbObjectWrapper*           scs_wrapper;
-    EbObjectWrapper*           p_pcs_wrapper_ptr;
-    EbObjectWrapper*           previous_picture_control_set_wrapper_ptr;
-    EbObjectWrapper*           output_stream_wrapper_ptr;
+    ObjectWrapper*             scs_wrapper;
+    ObjectWrapper*             p_pcs_wrapper_ptr;
+    ObjectWrapper*             previous_picture_control_set_wrapper_ptr;
+    ObjectWrapper*             output_stream_wrapper_ptr;
     Av1Common*                 av1_cm;
     AV2_COMMON*                av2_cm;
 
@@ -832,13 +832,13 @@ typedef struct PictureParentControlSet {
     double                                  cr_ssim;
     double                                  cb_ssim;
     // Pointer array for down scaled pictures
-    EbObjectWrapper*            downscaled_pic_wrapper;
-    EbDownScaledBufDescPtrArray ds_pics;
+    ObjectWrapper*            downscaled_pic_wrapper;
+    DownScaledBufDescPtrArray ds_pics;
 
     TPLData          tpl_data;
-    EbObjectWrapper* ref_y8b_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    ObjectWrapper*   ref_y8b_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     // Pre Analysis
-    EbObjectWrapper* ref_pa_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    ObjectWrapper*   ref_pa_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     uint64_t         ref_pic_poc_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     uint16_t**       variance;
     uint32_t         pre_assignment_buffer_count;
@@ -852,7 +852,7 @@ typedef struct PictureParentControlSet {
     uint8_t  me_segments_row_count;
     uint16_t me_segments_completion_count;
 
-    EbPictureBufferDesc* non_tf_input;
+    PictureBufferDesc* non_tf_input;
     // Motion Estimation Results
     uint8_t   max_number_of_pus_per_sb;
     uint32_t* rc_me_distortion;
@@ -868,7 +868,7 @@ typedef struct PictureParentControlSet {
     WarpedMotionParams global_motion_estimation[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     int8_t             is_gm_on; //-1 invalid, 1: gm on in one of the ref frames,  0:gm off for all ref frames
     uint16_t           me_processed_b64_count;
-    EbHandle           me_processed_b64_mutex;
+    Handle             me_processed_b64_mutex;
     double             ts_duration;
     double             r0;
     // track pictures that are processd in two different TPL groups
@@ -994,13 +994,13 @@ typedef struct PictureParentControlSet {
     struct PictureParentControlSet* temp_filt_pcs_list[ALTREF_MAX_NFRAMES];
     // Buffer that can be allocated in TF to store the original source picture in, if
     // it will be needed.
-    EbPictureBufferDesc* saved_src_pic;
-    EbHandle             temp_filt_done_semaphore;
-    EbHandle             temp_filt_mutex;
+    PictureBufferDesc* saved_src_pic;
+    Handle             temp_filt_done_semaphore;
+    Handle             temp_filt_mutex;
 
     uint8_t  temp_filt_prep_done;
     uint16_t temp_filt_seg_acc;
-    EbHandle tpl_disp_done_semaphore;
+    Handle   tpl_disp_done_semaphore;
 
     AtomicVarU32 pa_me_done; // set when PA ME is done.
     CondVar      me_ready;
@@ -1054,7 +1054,7 @@ typedef struct PictureParentControlSet {
     uint8_t superres_denom_array[NUM_SR_SCALES + 1]; // denom candidate array used in auto supreres
     double  superres_rdcost[NUM_SR_SCALES + 1]; // 9 slots, for denom 8 ~ 16
 
-    EbObjectWrapper*      me_data_wrapper;
+    ObjectWrapper*        me_data_wrapper;
     MotionEstimationData* pa_me_data;
     // stores pcs pictures needed for tpl algorithm
     struct PictureParentControlSet* tpl_group[MAX_TPL_GROUP_SIZE];
@@ -1088,12 +1088,12 @@ typedef struct PictureParentControlSet {
     int         undershoot_seen;
     int         low_cr_seen;
     uint64_t    pcs_total_rate;
-    EbHandle    pcs_total_rate_mutex;
+    Handle      pcs_total_rate_mutex;
     uint8_t     first_pass_done;
     uint8_t     first_frame_in_minigop;
     TplControls tpl_ctrls;
     uint8_t     tpl_is_valid;
-    EbHandle    tpl_disp_mutex;
+    Handle      tpl_disp_mutex;
     // uint32_t         input_type;
     int16_t  enc_dec_segment_row;
     uint16_t tile_group_index;
@@ -1159,8 +1159,8 @@ typedef struct PictureParentControlSet {
 } PictureParentControlSet;
 
 typedef struct TplDispResults {
-    EbDctor                  dctor;
-    EbObjectWrapper*         pcs_wrapper;
+    Dctor                    dctor;
+    ObjectWrapper*           pcs_wrapper;
     uint32_t                 frame_index;
     uint32_t                 input_type;
     int16_t                  enc_dec_segment_row;
@@ -1226,10 +1226,10 @@ typedef struct PictureControlSetInitData {
 
 uint32_t svt_aom_get_out_buffer_size(uint32_t picture_width, uint32_t picture_height);
 
-SvtErrorType svt_aom_picture_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-SvtErrorType svt_aom_recon_coef_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-SvtErrorType svt_aom_picture_parent_control_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
-SvtErrorType svt_aom_me_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_picture_control_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+SvtErrorType svt_aom_recon_coef_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+SvtErrorType svt_aom_picture_parent_control_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
+SvtErrorType svt_aom_me_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 SvtErrorType svt_aom_me_sb_results_ctor(MeSbResults* obj_ptr, PictureControlSetInitData* init_data_ptr);
 SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs);
 SvtErrorType pcs_update_param(PictureControlSet* pcs);
@@ -1247,4 +1247,4 @@ void         copy_sb_geoms(SbGeom* dst_geom, SbGeom* src_geom, uint16_t width, u
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPictureControlSet_h
+#endif // pcs_h

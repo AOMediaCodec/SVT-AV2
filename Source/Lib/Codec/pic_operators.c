@@ -265,7 +265,7 @@ void svt_aom_yv12_copy_v_c(const Yv12BufferConfig* src_bc, Yv12BufferConfig* dst
         is used to pad the target picture. The horizontal padding happens first and then the vertical padding.
  */
 void svt_aom_generate_padding(
-    EbByte   src_pic, //output paramter, pointer to the source picture to be padded.
+    Byte     src_pic, //output paramter, pointer to the source picture to be padded.
     uint32_t src_stride, //input paramter, the stride of the source picture to be padded.
     uint32_t original_src_width, //input paramter, the width of the source picture which excludes the padding.
     uint32_t original_src_height, //input paramter, the height of the source picture which excludes the padding.
@@ -273,10 +273,10 @@ void svt_aom_generate_padding(
     uint32_t padding_height) //input paramter, the padding height.
 {
     uint32_t vertical_idx = original_src_height;
-    EbByte   temp_src_pic0;
-    EbByte   temp_src_pic1;
-    EbByte   temp_src_pic2;
-    EbByte   temp_src_pic3;
+    Byte     temp_src_pic0;
+    Byte     temp_src_pic1;
+    Byte     temp_src_pic2;
+    Byte     temp_src_pic3;
 
     if (!src_pic) {
         SVT_ERROR("padding NULL pointers\n");
@@ -311,7 +311,7 @@ void svt_aom_generate_padding(
 }
 
 void svt_aom_generate_padding_compressed_10bit(
-    EbByte   src_pic, //output paramter, pointer to the source picture to be padded.
+    Byte     src_pic, //output paramter, pointer to the source picture to be padded.
     uint32_t src_stride, //input paramter, the stride of the source picture to be padded.
     uint32_t original_src_width, //input paramter, the width of the source picture which excludes the padding.
     uint32_t original_src_height, //input paramter, the height of the source picture which excludes the padding.
@@ -322,14 +322,14 @@ void svt_aom_generate_padding_compressed_10bit(
         SVT_ERROR("padding NULL pointers\n");
         return;
     }
-    EbByte temp_src_pic0 = src_pic;
+    Byte temp_src_pic0 = src_pic;
 
     for (uint32_t row = 0; row < original_src_height; row++) {
         const uint8_t left_pixel  = (temp_src_pic0[0] >> 6) & 0x03;
         const uint8_t right_pixel = temp_src_pic0[original_src_width / 4 - 1] & 0x03;
 
-        EB_MEMSET(temp_src_pic0 - padding_width / 4, left_pixel * 0b01010101, padding_width / 4);
-        EB_MEMSET(temp_src_pic0 + original_src_width / 4, right_pixel * 0b01010101, padding_width / 4);
+        SVT_MEMSET(temp_src_pic0 - padding_width / 4, left_pixel * 0b01010101, padding_width / 4);
+        SVT_MEMSET(temp_src_pic0 + original_src_width / 4, right_pixel * 0b01010101, padding_width / 4);
 
         temp_src_pic0 += src_stride;
     }
@@ -337,9 +337,9 @@ void svt_aom_generate_padding_compressed_10bit(
     // vertical padding
     uint32_t vertical_idx = padding_height;
     temp_src_pic0         = src_pic - (padding_width / 4);
-    EbByte temp_src_pic1  = src_pic - (padding_width / 4) + (original_src_height - 1) * src_stride;
-    EbByte temp_src_pic2  = temp_src_pic0;
-    EbByte temp_src_pic3  = temp_src_pic1;
+    Byte temp_src_pic1    = src_pic - (padding_width / 4) + (original_src_height - 1) * src_stride;
+    Byte temp_src_pic2    = temp_src_pic0;
+    Byte temp_src_pic3    = temp_src_pic1;
     while (vertical_idx) {
         // top part data copy
         temp_src_pic2 -= src_stride;
@@ -372,7 +372,7 @@ void svt_aom_generate_padding16_bit(
     temp_src_pic0 = src_pic;
     while (vertical_idx) {
         // horizontal padding
-        //EB_MEMSET(temp_src_pic0 - padding_width, temp_src_pic0, padding_width);
+        //SVT_MEMSET(temp_src_pic0 - padding_width, temp_src_pic0, padding_width);
         memset16bit(temp_src_pic0 - padding_width, temp_src_pic0[0], padding_width);
         memset16bit(temp_src_pic0 + original_src_width, (temp_src_pic0 + original_src_width - 1)[0], padding_width);
 
@@ -401,7 +401,7 @@ void svt_aom_generate_padding16_bit(
 is used to pad the input picture in order to get . The horizontal padding happens first and then the vertical padding.
 */
 void pad_input_picture(
-    EbByte   src_pic, //output paramter, pointer to the source picture to be padded.
+    Byte     src_pic, //output paramter, pointer to the source picture to be padded.
     uint32_t src_stride, //input paramter, the stride of the source picture to be padded.
     uint32_t original_src_width, //input paramter, the width of the source picture which excludes the padding.
     uint32_t original_src_height, //input paramter, the height of the source picture which excludes the padding.
@@ -409,7 +409,7 @@ void pad_input_picture(
     uint32_t pad_bottom) //input paramter, the padding bottom.
 {
     uint32_t vertical_idx;
-    EbByte   temp_src_pic0;
+    Byte     temp_src_pic0;
 
     if (!src_pic) {
         SVT_ERROR("padding NULL pointers\n");
@@ -429,7 +429,7 @@ void pad_input_picture(
     }
 
     if (pad_bottom) {
-        EbByte temp_src_pic1;
+        Byte temp_src_pic1;
         // Add padding @ the bottom
         vertical_idx  = pad_bottom;
         temp_src_pic0 = src_pic + (original_src_height - 1) * src_stride;
@@ -488,7 +488,7 @@ void svt_aom_pad_input_picture_16bit(
     return;
 }
 
-void svt_aom_pack_2d_pic(EbPictureBufferDesc* input_picture, uint16_t* packed[3]) {
+void svt_aom_pack_2d_pic(PictureBufferDesc* input_picture, uint16_t* packed[3]) {
     svt_aom_compressed_pack_sb(input_picture->y_buffer,
                                input_picture->y_stride,
                                input_picture->y_buffer_bit_inc,
@@ -517,7 +517,7 @@ void svt_aom_pack_2d_pic(EbPictureBufferDesc* input_picture, uint16_t* packed[3]
                                input_picture->height >> 1);
 }
 
-void svt_aom_convert_pic_8bit_to_16bit(EbPictureBufferDesc* src_8bit, EbPictureBufferDesc* dst_16bit, uint16_t ss_x,
+void svt_aom_convert_pic_8bit_to_16bit(PictureBufferDesc* src_8bit, PictureBufferDesc* dst_16bit, uint16_t ss_x,
                                        uint16_t ss_y) {
     //copy input from 8bit to 16bit
     uint8_t*  buffer_8bit;
@@ -554,7 +554,7 @@ void svt_aom_convert_pic_8bit_to_16bit(EbPictureBufferDesc* src_8bit, EbPictureB
     dst_16bit->height = src_8bit->height;
 }
 
-void svt_aom_copy_buffer_info(EbPictureBufferDesc* src_ptr, EbPictureBufferDesc* dst_ptr) {
+void svt_aom_copy_buffer_info(PictureBufferDesc* src_ptr, PictureBufferDesc* dst_ptr) {
     dst_ptr->width            = src_ptr->width;
     dst_ptr->height           = src_ptr->height;
     dst_ptr->max_width        = src_ptr->max_width;
@@ -570,7 +570,7 @@ void svt_aom_copy_buffer_info(EbPictureBufferDesc* src_ptr, EbPictureBufferDesc*
     dst_ptr->chroma_size      = src_ptr->chroma_size;
 }
 
-void svt_aom_pack_highbd_pic(const EbPictureBufferDesc* pic_ptr, uint16_t* buffer_16bit[3], uint32_t ss_x,
+void svt_aom_pack_highbd_pic(const PictureBufferDesc* pic_ptr, uint16_t* buffer_16bit[3], uint32_t ss_x,
                              uint32_t ss_y) {
     uint16_t width  = pic_ptr->y_stride;
     uint16_t height = (uint16_t)(pic_ptr->border * 2 + pic_ptr->height);
@@ -612,7 +612,7 @@ void svt_aom_pack_highbd_pic(const EbPictureBufferDesc* pic_ptr, uint16_t* buffe
     }
 }
 
-void svt_aom_unpack_highbd_pic(uint16_t* buffer_highbd[3], EbPictureBufferDesc* pic_ptr, uint32_t ss_x, uint32_t ss_y) {
+void svt_aom_unpack_highbd_pic(uint16_t* buffer_highbd[3], PictureBufferDesc* pic_ptr, uint32_t ss_x, uint32_t ss_y) {
     uint16_t width  = pic_ptr->y_stride;
     uint16_t height = (uint16_t)(pic_ptr->border * 2 + pic_ptr->height);
 

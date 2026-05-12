@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbRateControl_h
-#define EbRateControl_h
+#ifndef rc_process_h
+#define rc_process_h
 
 #include "svt_av2_debug_macros.h"
 #include "definitions.h"
@@ -89,7 +89,7 @@ extern const rate_factor_level svt_av2_rate_factor_levels[SVT_AV2_FRAME_UPDATE_T
  * Coded Frames Stats
  **************************************/
 typedef struct coded_frames_stats_entry {
-    EbDctor  dctor;
+    Dctor    dctor;
     uint64_t picture_number;
     int64_t  frame_total_bit_actual;
     bool     end_of_sequence_flag;
@@ -189,7 +189,7 @@ typedef struct RATE_CONTROL {
 #endif
     uint64_t rate_average_periodin_frames;
 
-    EbHandle rc_mutex;
+    Handle rc_mutex;
     // For dynamic resize, 1 pass cbr.
     RESIZE_STATE resize_state;
     int32_t      resize_avg_qp;
@@ -309,7 +309,7 @@ void recode_loop_update_q(struct PictureParentControlSet* ppcs, bool* const loop
                           int* const q_high, const int top_index, const int bottom_index, int* const undershoot_seen,
                           int* const overshoot_seen, int* const low_cr_seen, const int loop_count);
 
-SvtErrorType svt_aom_rate_control_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                int me_port_index);
 
 void* svt_aom_rate_control_kernel(void* input_ptr);
@@ -323,4 +323,4 @@ uint16_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock*
 uint8_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
 #endif
 
-#endif // EbRateControl_h
+#endif // rc_process_h

@@ -28,8 +28,8 @@
 #include "super_res.h"
 
 static void set_unscaled_input_16bit(PictureControlSet* pcs) {
-    EbPictureBufferDesc* input_pic  = pcs->ppcs->enhanced_unscaled_pic;
-    EbPictureBufferDesc* output_pic = pcs->input_frame16bit;
+    PictureBufferDesc*   input_pic  = pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc*   output_pic = pcs->input_frame16bit;
     uint16_t             ss_x       = pcs->ppcs->scs->subsampling_x;
     uint16_t             ss_y       = pcs->ppcs->scs->subsampling_y;
     svt_aom_copy_buffer_info(input_pic, pcs->input_frame16bit);
@@ -42,8 +42,8 @@ static void set_unscaled_input_16bit(PictureControlSet* pcs) {
     }
 }
 
-static SvtErrorType copy_recon_enc(SequenceControlSet* scs, EbPictureBufferDesc* recon_picture_src,
-                                   EbPictureBufferDesc* recon_picture_dst, int num_planes, int skip_copy) {
+static SvtErrorType copy_recon_enc(SequenceControlSet* scs, PictureBufferDesc* recon_picture_src,
+                                   PictureBufferDesc* recon_picture_dst, int num_planes, int skip_copy) {
     recon_picture_dst->border       = recon_picture_src->border;
     recon_picture_dst->width        = recon_picture_src->width;
     recon_picture_dst->height       = recon_picture_src->height;
@@ -87,7 +87,7 @@ static SvtErrorType copy_recon_enc(SequenceControlSet* scs, EbPictureBufferDesc*
     }
 
     // Allocate the Picture Buffers (luma & chroma)
-    EB_CALLOC_ALIGNED_ARRAY(recon_picture_dst->buffer_alloc, alloc_sz);
+    SVT_CALLOC_ALIGNED_ARRAY(recon_picture_dst->buffer_alloc, alloc_sz);
     recon_picture_dst->buffer_alloc_sz = alloc_sz;
     uint32_t assigned_space            = 0;
     if (recon_picture_dst->buffer_enable_mask & PICTURE_BUFFER_DESC_Y_FLAG) {
@@ -150,7 +150,7 @@ static SvtErrorType copy_recon_enc(SequenceControlSet* scs, EbPictureBufferDesc*
 
 static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlSet* pcs, SequenceControlSet* scs) {
     // Set these parameters for testing since they are not correctly populated yet
-    EbPictureBufferDesc* recon_ptr;
+    PictureBufferDesc* recon_ptr;
 
     bool is_16bit = scs->is_16bit_pipeline;
 
@@ -160,8 +160,8 @@ static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlS
     uint16_t  ss_y       = scs->subsampling_y;
     const int num_planes = scs->seq_header.color_config.mono_chrome ? 1 : MAX_PLANES;
 
-    EbPictureBufferDesc  recon_pic_temp;
-    EbPictureBufferDesc* ps_recon_pic_temp;
+    PictureBufferDesc  recon_pic_temp;
+    PictureBufferDesc* ps_recon_pic_temp;
     ps_recon_pic_temp = &recon_pic_temp;
 
     SvtErrorType return_error = copy_recon_enc(scs, recon_ptr, ps_recon_pic_temp, num_planes, 0);
@@ -171,8 +171,8 @@ static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlS
         assert(0);
     }
 
-    EbPictureBufferDesc* src = ps_recon_pic_temp;
-    EbPictureBufferDesc* dst = recon_ptr;
+    PictureBufferDesc* src = ps_recon_pic_temp;
+    PictureBufferDesc* dst = recon_ptr;
 
     // get the bit-depth from the encoder config instead of from the recon ptr
     int bit_depth = scs->static_config.encoder_bit_depth;
@@ -201,29 +201,29 @@ static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlS
     }
 
     // free the memory
-    EB_FREE_ALIGNED_ARRAY(ps_recon_pic_temp->buffer_alloc);
+    SVT_FREE_ALIGNED_ARRAY(ps_recon_pic_temp->buffer_alloc);
 }
 
 /**************************************
  * Cdef Context
  **************************************/
 typedef struct CdefContext {
-    EbFifo* cdef_input_fifo_ptr;
-    EbFifo* cdef_output_fifo_ptr;
+    Fifo* cdef_input_fifo_ptr;
+    Fifo* cdef_output_fifo_ptr;
 } CdefContext;
 
-static void cdef_context_dctor(EbPtr p) {
-    EbThreadContext* thread_ctx = (EbThreadContext*)p;
+static void cdef_context_dctor(Ptr p) {
+    ThreadContext*   thread_ctx = (ThreadContext*)p;
     CdefContext*     obj        = (CdefContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /******************************************************
  * Cdef Context Constructor
  ******************************************************/
-SvtErrorType svt_aom_cdef_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index) {
+SvtErrorType svt_aom_cdef_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index) {
     CdefContext* cdef_ctx;
-    EB_CALLOC_ARRAY(cdef_ctx, 1);
+    SVT_CALLOC_ARRAY(cdef_ctx, 1);
     thread_ctx->priv  = cdef_ctx;
     thread_ctx->dctor = cdef_context_dctor;
 
@@ -238,7 +238,7 @@ SvtErrorType svt_aom_cdef_context_ctor(EbThreadContext* thread_ctx, const EbEncH
 
 #define default_mse_uv 1040400
 
-static uint64_t compute_cdef_dist(const EbByte dst, int32_t doffset, int32_t dstride, const uint8_t* src,
+static uint64_t compute_cdef_dist(const Byte dst, int32_t doffset, int32_t dstride, const uint8_t* src,
                                   const CdefList* dlist, int32_t cdef_count, BlockSize bsize, int32_t coeff_shift,
                                   uint8_t subsampling_factor, bool is_16bit) {
     uint64_t curr_mse = 0;
@@ -284,8 +284,8 @@ static void cdef_seg_search(PictureControlSet* pcs, SequenceControlSet* scs, uin
     CdefSearchControls* cdef_ctrls                 = &ppcs->cdef_search_ctrls;
     const int           first_pass_fs_num          = cdef_ctrls->first_pass_fs_num;
     const int           default_second_pass_fs_num = cdef_ctrls->default_second_pass_fs_num;
-    EbByte              src[3];
-    EbByte              ref[3];
+    Byte                src[3];
+    Byte                ref[3];
     int32_t             stride_src[3];
     int32_t             stride_ref[3];
     int32_t             plane_bsize[3];
@@ -312,8 +312,8 @@ static void cdef_seg_search(PictureControlSet* pcs, SequenceControlSet* scs, uin
     // buffer and will not use half of the buffer
     DECLARE_ALIGNED(32, uint16_t, tmp_dst[1 << (MAX_SB_SIZE_LOG2 * 2)]);
 
-    EbPictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : ppcs->enhanced_pic;
-    EbPictureBufferDesc* recon_pic;
+    PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : ppcs->enhanced_pic;
+    PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
 
     for (int pli = 0; pli < num_planes; pli++) {
@@ -541,17 +541,17 @@ static void cdef_seg_search(PictureControlSet* pcs, SequenceControlSet* scs, uin
  ******************************************************/
 void* svt_aom_cdef_kernel(void* input_ptr) {
     // Context & SCS & PCS
-    EbThreadContext*    thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*      thread_ctx  = (ThreadContext*)input_ptr;
     CdefContext*        context_ptr = (CdefContext*)thread_ctx->priv;
     PictureControlSet*  pcs;
     SequenceControlSet* scs;
 
     //// Input
-    EbObjectWrapper* dlf_results_wrapper;
+    ObjectWrapper*   dlf_results_wrapper;
     DlfResults*      dlf_results;
 
     //// Output
-    EbObjectWrapper* cdef_results_wrapper;
+    ObjectWrapper*   cdef_results_wrapper;
     CdefResults*     cdef_results;
 
     // SB Loop variables
@@ -560,7 +560,7 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
         FrameHeader* frm_hdr;
 
         // Get DLF Results
-        EB_GET_FULL_OBJECT(context_ptr->cdef_input_fifo_ptr, &dlf_results_wrapper);
+        SVT_GET_FULL_OBJECT(context_ptr->cdef_input_fifo_ptr, &dlf_results_wrapper);
 
         dlf_results                   = (DlfResults*)dlf_results_wrapper->object_ptr;
         pcs                           = (PictureControlSet*)dlf_results->pcs_wrapper->object_ptr;
@@ -617,16 +617,15 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                 svt_av2_superres_upscale_frame(cm, pcs, scs);
             }
             if (scs->static_config.resize_mode != RESIZE_NONE) {
-                EbPictureBufferDesc* recon = NULL;
+                PictureBufferDesc* recon = NULL;
                 svt_aom_get_recon_pic(pcs, &recon, is_16bit);
                 recon->width  = pcs->ppcs->render_width;
                 recon->height = pcs->ppcs->render_height;
                 if (is_lr) {
-                    EbPictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit
-                                                              : pcs->ppcs->enhanced_unscaled_pic;
+                    PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_unscaled_pic;
 
                     svt_aom_assert_err(pcs->scaled_input_pic == NULL, "pcs_ptr->scaled_input_pic is not desctoried!");
-                    EbPictureBufferDesc* scaled_input_pic = NULL;
+                    PictureBufferDesc* scaled_input_pic = NULL;
                     // downscale input picture if recon is resized
                     bool is_resized = recon->width != input_pic->width || recon->height != input_pic->height;
                     if (is_resized) {

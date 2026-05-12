@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbIntraPrediction_h
-#define EbIntraPrediction_h
+#ifndef intra_prediction_h
+#define intra_prediction_h
 
 #include "svt_av2.h"
 #include "object.h"
@@ -43,7 +43,7 @@ extern const int32_t sm_weight_log2_scale;
 extern const uint8_t sm_weight_arrays[2 * MAX_BLOCK_DIM];
 
 #define FILTER_INTRA_SCALE_BITS 4
-extern const int8_t eb_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8];
+extern const int8_t svt_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8];
 
 int32_t svt_aom_use_intra_edge_upsample(int32_t bs0, int32_t bs1, int32_t delta, int32_t type);
 
@@ -208,7 +208,7 @@ static INLINE int32_t av1_is_directional_mode(PredictionMode mode) {
 }
 
 static INLINE int get_palette_bsize_ctx(BlockSize bsize) {
-    return eb_num_pels_log2_lookup[bsize] - eb_num_pels_log2_lookup[SV1_BLOCK_8X8];
+    return svt_num_pels_log2_lookup[bsize] - svt_num_pels_log2_lookup[SV1_BLOCK_8X8];
 }
 
 static INLINE bool av1_use_angle_delta(BlockSize bsize) {
@@ -218,4 +218,4 @@ static INLINE bool av1_use_angle_delta(BlockSize bsize) {
 #ifdef __cplusplus
 }
 #endif
-#endif // EbIntraPrediction_h
+#endif // intra_prediction_h

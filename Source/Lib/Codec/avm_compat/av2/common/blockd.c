@@ -576,7 +576,7 @@ void av2_alloc_txk_skip_array(CommonModeInfoParams* mi_params, AV2_COMMON* cm) {
         h          = ((h + MAX_SB_SIZE - 1) >> MAX_SB_SIZE_LOG2) << MAX_SB_SIZE_LOG2;
         int stride = (w + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
         int rows   = (h + MIN_TX_SIZE - 1) >> MIN_TX_SIZE_LOG2;
-        EB_CALLOC_ARRAY_NO_CHECK(mi_params->tx_skip[plane], rows * stride);
+        SVT_CALLOC_ARRAY_NO_CHECK(mi_params->tx_skip[plane], rows * stride);
         mi_params->tx_skip_buf_size[plane] = rows * stride;
         mi_params->tx_skip_stride[plane]   = stride;
     }

@@ -837,17 +837,17 @@ static int32_t add_block_observations(AomNoiseModel* noise_model, int32_t c, con
     double*       buffer;
     double*       buffer_norm;
 
-    EB_MALLOC_ALIGNED(buffer, sizeof(*buffer) * (num_coords + 1));
+    SVT_MALLOC_ALIGNED(buffer, sizeof(*buffer) * (num_coords + 1));
 
     if (!buffer) {
         SVT_ERROR("Unable to allocate buffer of size %d\n", sizeof(*buffer) * (num_coords + 1));
         return 0;
     }
 
-    EB_MALLOC_ALIGNED(buffer_norm, sizeof(*buffer_norm) * (n));
+    SVT_MALLOC_ALIGNED(buffer_norm, sizeof(*buffer_norm) * (n));
 
     if (!buffer_norm) {
-        EB_FREE_ALIGNED(buffer);
+        SVT_FREE_ALIGNED(buffer);
         SVT_ERROR("Unable to allocate buffer of size %d\n", sizeof(*buffer_norm) * (n));
         return 0;
     }
@@ -903,8 +903,8 @@ static int32_t add_block_observations(AomNoiseModel* noise_model, int32_t c, con
                 AOMMAX((x_end - x_start), 0);
         }
     }
-    EB_FREE_ALIGNED(buffer);
-    EB_FREE_ALIGNED(buffer_norm);
+    SVT_FREE_ALIGNED(buffer);
+    SVT_FREE_ALIGNED(buffer_norm);
     return 1;
 }
 
@@ -2165,19 +2165,19 @@ int32_t svt_aom_wiener_denoise_2d(const uint8_t* const data[3], uint8_t* denoise
     return init_success;
 }
 
-static void denoise_and_model_dctor(EbPtr p) {
+static void denoise_and_model_dctor(Ptr p) {
     AomDenoiseAndModel* obj = (AomDenoiseAndModel*)p;
 
     free(obj->flat_blocks);
     for (int32_t i = 0; i < 3; ++i) {
-        EB_FREE_ARRAY(obj->denoised[i]);
-        EB_FREE_ARRAY(obj->packed[i]);
+        SVT_FREE_ARRAY(obj->denoised[i]);
+        SVT_FREE_ARRAY(obj->packed[i]);
     }
     svt_aom_noise_model_free(&obj->noise_model);
     svt_aom_flat_block_finder_free(&obj->flat_block_finder);
 }
 
-SvtErrorType svt_aom_denoise_and_model_ctor(AomDenoiseAndModel* object_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_denoise_and_model_ctor(AomDenoiseAndModel* object_ptr, Ptr object_init_data_ptr) {
     DenoiseAndModelInitData* init_data_ptr = (DenoiseAndModelInitData*)object_init_data_ptr;
     SvtErrorType             return_error  = SVT_ErrorNone;
     uint32_t                 use_highbd    = init_data_ptr->encoder_bit_depth > SVT_EIGHT_BIT ? 1 : 0;
@@ -2212,16 +2212,16 @@ SvtErrorType svt_aom_denoise_and_model_ctor(AomDenoiseAndModel* object_ptr, EbPt
 
     //todo: consider replacing with EbPictureBuffersDesc
 
-    EB_CALLOC_ARRAY(object_ptr->denoised[0], (object_ptr->y_stride * object_ptr->height) << use_highbd);
-    EB_CALLOC_ARRAY(object_ptr->denoised[1],
-                    (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])) << use_highbd);
-    EB_CALLOC_ARRAY(object_ptr->denoised[2],
-                    (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])) << use_highbd);
+    SVT_CALLOC_ARRAY(object_ptr->denoised[0], (object_ptr->y_stride * object_ptr->height) << use_highbd);
+    SVT_CALLOC_ARRAY(object_ptr->denoised[1],
+                     (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])) << use_highbd);
+    SVT_CALLOC_ARRAY(object_ptr->denoised[2],
+                     (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])) << use_highbd);
 
     if (use_highbd) {
-        EB_CALLOC_ARRAY(object_ptr->packed[0], (object_ptr->y_stride * object_ptr->height));
-        EB_CALLOC_ARRAY(object_ptr->packed[1], (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])));
-        EB_CALLOC_ARRAY(object_ptr->packed[2], (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])));
+        SVT_CALLOC_ARRAY(object_ptr->packed[0], (object_ptr->y_stride * object_ptr->height));
+        SVT_CALLOC_ARRAY(object_ptr->packed[1], (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])));
+        SVT_CALLOC_ARRAY(object_ptr->packed[2], (object_ptr->uv_stride * (object_ptr->height >> chroma_sub_log2[0])));
     }
 
     object_ptr->denoise_apply = init_data_ptr->denoise_apply;
@@ -2229,7 +2229,7 @@ SvtErrorType svt_aom_denoise_and_model_ctor(AomDenoiseAndModel* object_ptr, EbPt
     return return_error;
 }
 
-static int32_t denoise_and_model_realloc_if_necessary(struct AomDenoiseAndModel* ctx, EbPictureBufferDesc* sd,
+static int32_t denoise_and_model_realloc_if_necessary(struct AomDenoiseAndModel* ctx, PictureBufferDesc* sd,
                                                       int32_t use_highbd) {
     int32_t chroma_sub_log2[2] = {1, 1}; //todo: send chroma subsampling
 
@@ -2263,7 +2263,7 @@ static int32_t denoise_and_model_realloc_if_necessary(struct AomDenoiseAndModel*
     return 1;
 }
 
-static void unpack_2d_pic(uint8_t* packed[3], EbPictureBufferDesc* outputPicturePtr) {
+static void unpack_2d_pic(uint8_t* packed[3], PictureBufferDesc* outputPicturePtr) {
     uint16_t luma_width    = (uint16_t)(outputPicturePtr->width);
     uint16_t chroma_width  = luma_width >> 1;
     uint16_t luma_height   = (uint16_t)(outputPicturePtr->height);
@@ -2297,7 +2297,7 @@ static void unpack_2d_pic(uint8_t* packed[3], EbPictureBufferDesc* outputPicture
                               chroma_height);
 }
 
-int32_t svt_aom_denoise_and_model_run(struct AomDenoiseAndModel* ctx, EbPictureBufferDesc* sd, AomFilmGrain* film_grain,
+int32_t svt_aom_denoise_and_model_run(struct AomDenoiseAndModel* ctx, PictureBufferDesc* sd, AomFilmGrain* film_grain,
                                       int32_t use_highbd) {
     const int32_t block_size = ctx->block_size;
     uint8_t*      raw_data[3];

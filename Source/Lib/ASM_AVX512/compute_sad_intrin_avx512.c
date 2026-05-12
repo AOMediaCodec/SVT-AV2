@@ -1577,8 +1577,8 @@ static INLINE __m128i complement_4_to_6(uint8_t* ref, uint32_t ref_stride, uint8
     memset(tsum, 0, 8 * sizeof(uint16_t));
     for (uint32_t search_area = 0; search_area < search_size; search_area++) {
         for (uint32_t y = 0; y < height; y++) {
-            tsum[search_area] += EB_ABS_DIFF(src[y * src_stride + 4], ref[y * ref_stride + 4]) +
-                EB_ABS_DIFF(src[y * src_stride + 5], ref[y * ref_stride + 5]);
+            tsum[search_area] += SVT_ABS_DIFF(src[y * src_stride + 4], ref[y * ref_stride + 4]) +
+                SVT_ABS_DIFF(src[y * src_stride + 5], ref[y * ref_stride + 5]);
         }
         ref += 1;
     }
@@ -1675,8 +1675,8 @@ void sad_loop_kernel_generalized_avx512(uint8_t*  src, // input parameter, sourc
                     memset(tsum, 0, 16 * sizeof(uint16_t));
                     for (uint32_t search_area = 0; search_area < 16; search_area++) {
                         for (l = 0; l < width_calc; l++) {
-                            tsum[search_area] += EB_ABS_DIFF(temp_src[l], temp_ref[l]) +
-                                EB_ABS_DIFF(temp_src[src_stride + l], temp_ref[ref_stride + l]);
+                            tsum[search_area] += SVT_ABS_DIFF(temp_src[l], temp_ref[l]) +
+                                SVT_ABS_DIFF(temp_src[src_stride + l], temp_ref[ref_stride + l]);
                         }
                         temp_ref += 1;
                     }
@@ -1725,7 +1725,7 @@ void sad_loop_kernel_generalized_avx512(uint8_t*  src, // input parameter, sourc
                     memset(tsum, 0, 16 * sizeof(uint16_t));
                     for (uint32_t search_area = 0; search_area < 16; search_area++) {
                         for (l = 0; l < width_calc; l++) {
-                            tsum[search_area] += EB_ABS_DIFF(temp_src[l], temp_ref[l]);
+                            tsum[search_area] += SVT_ABS_DIFF(temp_src[l], temp_ref[l]);
                         }
                         temp_ref += 1;
                     }

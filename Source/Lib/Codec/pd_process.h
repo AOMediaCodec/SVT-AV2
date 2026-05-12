@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureDecision_h
-#define EbPictureDecision_h
+#ifndef pd_process_h
+#define pd_process_h
 
 #include "definitions.h"
 #include "pcs.h"
@@ -20,21 +20,20 @@
 /***************************************
  * Extern Function Declaration
  ***************************************/
-SvtErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_picture_decision_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                    uint8_t calc_hist);
 void*        svt_aom_picture_decision_kernel(void* input_ptr);
 
-void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet*  scs,
-                                                                EbPictureBufferDesc* input_pic);
-void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(SequenceControlSet*  scs,
-                                                                      EbPictureBufferDesc* input_pic);
+void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(SequenceControlSet* scs, PictureBufferDesc* input_pic);
+void svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(SequenceControlSet* scs,
+                                                                      PictureBufferDesc*  input_pic);
 void svt_aom_picture_pre_processing_operations(PictureParentControlSet* pcs, SequenceControlSet* scs);
-void svt_aom_pad_picture_to_multiple_of_sb_dimensions(EbPictureBufferDesc* input_padded_pic);
+void svt_aom_pad_picture_to_multiple_of_sb_dimensions(PictureBufferDesc* input_padded_pic);
 void svt_aom_gathering_picture_statistics(SequenceControlSet* scs, PictureParentControlSet* pcs,
-                                          EbPictureBufferDesc* input_padded_pic,
-                                          EbPictureBufferDesc* sixteenth_decimated_picture_ptr);
+                                          PictureBufferDesc* input_padded_pic,
+                                          PictureBufferDesc* sixteenth_decimated_picture_ptr);
 
-void svt_aom_down_sample_chroma(EbPictureBufferDesc* input_pic, EbPictureBufferDesc* outputPicturePtr);
+void svt_aom_down_sample_chroma(PictureBufferDesc* input_pic, PictureBufferDesc* outputPicturePtr);
 
 bool svt_aom_is_delayed_intra(PictureParentControlSet* pcs);
 
@@ -55,10 +54,10 @@ typedef struct DpbEntry {
  * Context
  **************************************/
 typedef struct PictureDecisionContext {
-    EbDctor dctor;
-    EbFifo* picture_analysis_results_input_fifo_ptr;
-    EbFifo* picture_decision_results_output_fifo_ptr;
-    EbFifo* me_fifo_ptr;
+    Dctor dctor;
+    Fifo* picture_analysis_results_input_fifo_ptr;
+    Fifo* picture_decision_results_output_fifo_ptr;
+    Fifo* me_fifo_ptr;
 
     bool        reset_running_avg;
     int8_t      tf_motion_direction; // -1: invalid   0: horz  1: vert
@@ -136,4 +135,4 @@ typedef struct PictureDecisionContext {
     bool     next_arf_is_s;
 } PictureDecisionContext;
 
-#endif // EbPictureDecision_h
+#endif // pd_process_h

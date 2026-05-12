@@ -17,12 +17,12 @@
 
 #if defined(__has_feature)
 #if __has_feature(thread_sanitizer)
-#define EB_THREAD_SANITIZER_ENABLED 1
+#define SVT_THREAD_SANITIZER_ENABLED 1
 #endif
 #endif
 
-#ifndef EB_THREAD_SANITIZER_ENABLED
-#define EB_THREAD_SANITIZER_ENABLED 0
+#ifndef SVT_THREAD_SANITIZER_ENABLED
+#define SVT_THREAD_SANITIZER_ENABLED 0
 #endif
 
 /****************************************
@@ -84,7 +84,7 @@ static void check_set_prio(void) {
      * the thread priority will __always__ fail the thread sanitizer.
      * https://github.com/google/sanitizers/issues/1088
      */
-    if (EB_THREAD_SANITIZER_ENABLED || geteuid() != 0) {
+    if (SVT_THREAD_SANITIZER_ENABLED || geteuid() != 0) {
         return;
     }
     pthread_attr_t attr;
@@ -120,12 +120,12 @@ end:
 /****************************************
  * svt_create_thread
  ****************************************/
-EbHandle svt_create_thread(void* thread_function(void*), void* thread_context) {
-    EbHandle thread_handle = NULL;
+Handle svt_create_thread(void* thread_function(void*), void* thread_context) {
+    Handle thread_handle = NULL;
 
 #ifdef _WIN32
 
-    thread_handle = (EbHandle)CreateThread(
+    thread_handle = (Handle)CreateThread(
         NULL, // default security attributes
         0, // default stack size
         (LPTHREAD_START_ROUTINE)thread_function, // function to be tied to the new thread
@@ -184,7 +184,7 @@ EbHandle svt_create_thread(void* thread_function(void*), void* thread_context) {
 /****************************************
  * svt_destroy_thread
  ****************************************/
-SvtErrorType svt_destroy_thread(EbHandle thread_handle) {
+SvtErrorType svt_destroy_thread(Handle thread_handle) {
     SvtErrorType error_return;
 
 #ifdef _WIN32
@@ -201,17 +201,17 @@ SvtErrorType svt_destroy_thread(EbHandle thread_handle) {
 /***************************************
  * svt_create_semaphore
  ***************************************/
-EbHandle svt_create_semaphore(uint32_t initial_count, uint32_t max_count) {
-    EbHandle semaphore_handle;
+Handle svt_create_semaphore(uint32_t initial_count, uint32_t max_count) {
+    Handle semaphore_handle;
 
 #if defined(_WIN32)
-    semaphore_handle = (EbHandle)CreateSemaphore(NULL, // default security attributes
-                                                 initial_count, // initial semaphore count
-                                                 max_count, // maximum semaphore count
-                                                 NULL); // semaphore is not named
+    semaphore_handle = (Handle)CreateSemaphore(NULL, // default security attributes
+                                               initial_count, // initial semaphore count
+                                               max_count, // maximum semaphore count
+                                               NULL); // semaphore is not named
 #elif defined(__APPLE__)
     UNUSED(max_count);
-    semaphore_handle = (EbHandle)dispatch_semaphore_create(initial_count);
+    semaphore_handle = (Handle)dispatch_semaphore_create(initial_count);
 #else
     UNUSED(max_count);
 
@@ -229,7 +229,7 @@ EbHandle svt_create_semaphore(uint32_t initial_count, uint32_t max_count) {
 /***************************************
  * svt_post_semaphore
  ***************************************/
-SvtErrorType svt_post_semaphore(EbHandle semaphore_handle) {
+SvtErrorType svt_post_semaphore(Handle semaphore_handle) {
     SvtErrorType return_error;
 
 #ifdef _WIN32
@@ -251,7 +251,7 @@ SvtErrorType svt_post_semaphore(EbHandle semaphore_handle) {
 /***************************************
  * svt_block_on_semaphore
  ***************************************/
-SvtErrorType svt_block_on_semaphore(EbHandle semaphore_handle) {
+SvtErrorType svt_block_on_semaphore(Handle semaphore_handle) {
     SvtErrorType return_error;
 
 #ifdef _WIN32
@@ -275,7 +275,7 @@ SvtErrorType svt_block_on_semaphore(EbHandle semaphore_handle) {
 /***************************************
  * svt_destroy_semaphore
  ***************************************/
-SvtErrorType svt_destroy_semaphore(EbHandle semaphore_handle) {
+SvtErrorType svt_destroy_semaphore(Handle semaphore_handle) {
     SvtErrorType return_error;
 
 #ifdef _WIN32
@@ -294,17 +294,17 @@ SvtErrorType svt_destroy_semaphore(EbHandle semaphore_handle) {
 /***************************************
  * svt_create_mutex
  ***************************************/
-EbHandle svt_create_mutex(void) {
-    EbHandle mutex_handle;
+Handle svt_create_mutex(void) {
+    Handle mutex_handle;
 
 #ifdef _WIN32
-    mutex_handle = (EbHandle)CreateMutex(NULL, // default security attributes
-                                         false, // false := not initially owned
-                                         NULL); // mutex is not named
+    mutex_handle = (Handle)CreateMutex(NULL, // default security attributes
+                                       false, // false := not initially owned
+                                       NULL); // mutex is not named
 
 #else
 
-    mutex_handle = (EbHandle)malloc(sizeof(pthread_mutex_t));
+    mutex_handle = (Handle)malloc(sizeof(pthread_mutex_t));
 
     if (mutex_handle != NULL) {
         pthread_mutex_init((pthread_mutex_t*)mutex_handle,
@@ -318,7 +318,7 @@ EbHandle svt_create_mutex(void) {
 /***************************************
  * svt_release_mutex
  ***************************************/
-SvtErrorType svt_release_mutex(EbHandle mutex_handle) {
+SvtErrorType svt_release_mutex(Handle mutex_handle) {
     SvtErrorType return_error;
 
 #ifdef _WIN32
@@ -333,7 +333,7 @@ SvtErrorType svt_release_mutex(EbHandle mutex_handle) {
 /***************************************
  * svt_block_on_mutex
  ***************************************/
-SvtErrorType svt_block_on_mutex(EbHandle mutex_handle) {
+SvtErrorType svt_block_on_mutex(Handle mutex_handle) {
     SvtErrorType return_error;
 
 #ifdef _WIN32
@@ -348,7 +348,7 @@ SvtErrorType svt_block_on_mutex(EbHandle mutex_handle) {
 /***************************************
  * svt_destroy_mutex
  ***************************************/
-SvtErrorType svt_destroy_mutex(EbHandle mutex_handle) {
+SvtErrorType svt_destroy_mutex(Handle mutex_handle) {
     SvtErrorType return_error;
 
 #ifdef _WIN32

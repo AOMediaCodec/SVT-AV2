@@ -76,7 +76,7 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_dc_top_predictor_kernels) {
     int no_of_bitdepths = sizeof(bitdepth) / sizeof(int);
 
     for (int loop = 0; loop < no_of_pred_funcs; loop++) {  // Function Pairs
-        for (int i = 0; i < EB_UNIT_TEST_NUM; i++) {     // Number of Test Runs
+        for (int i = 0; i < SVT_UNIT_TEST_NUM; i++) {    // Number of Test Runs
             for (int x = 0; x < no_of_bitdepths; x++) {  // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
@@ -200,7 +200,7 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_dc_left_predictor_kernels) {
                            sizeof(aom_highbd_dc_left_predictor_func);
 
     for (int loop = 0; loop < no_of_pred_funcs; loop++) {  // Function Pairs
-        for (int i = 0; i < EB_UNIT_TEST_NUM; i++) {  // Number of Test Runs
+        for (int i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test Runs
             for (int x = 0; x < 3; x++) {             // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
@@ -324,7 +324,7 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_dc_predictor_kernels) {
                            sizeof(aom_highbd_dc_predictor_func);
 
     for (int loop = 0; loop < no_of_pred_funcs; loop++) {  // Function Pairs
-        for (int i = 0; i < EB_UNIT_TEST_NUM; i++) {  // Number of Test Runs
+        for (int i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test Runs
             for (int x = 0; x < 3; x++) {             // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
@@ -449,8 +449,8 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_h_predictor_kernels) {
 
     for (uint16_t loop = 0; loop < no_of_pred_funcs; loop++) {  // Function
                                                                 // Pairs
-        for (uint16_t i = 0; i < EB_UNIT_TEST_NUM; i++) {  // Number of Test
-                                                           // Runs
+        for (uint16_t i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test
+                                                            // Runs
             for (uint16_t x = 0; x < 3; x++) {             // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
@@ -575,8 +575,8 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_v_predictor_kernels) {
 
     for (uint16_t loop = 0; loop < no_of_pred_funcs; loop++) {  // Function
                                                                 // Pairs
-        for (uint16_t i = 0; i < EB_UNIT_TEST_NUM; i++) {  // Number of Test
-                                                           // Runs
+        for (uint16_t i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test
+                                                            // Runs
             for (uint16_t x = 0; x < 3; x++) {             // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8

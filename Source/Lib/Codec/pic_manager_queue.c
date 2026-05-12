@@ -17,7 +17,7 @@ SvtErrorType svt_aom_input_queue_entry_ctor(InputQueueEntry* entry_ptr) {
     return SVT_ErrorNone;
 }
 
-static void reference_queue_entry_dctor(EbPtr p) {
+static void reference_queue_entry_dctor(Ptr p) {
     UNUSED(p);
 }
 

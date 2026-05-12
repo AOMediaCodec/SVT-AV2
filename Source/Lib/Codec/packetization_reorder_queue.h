@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPacketizationReorderQueue_h
-#define EbPacketizationReorderQueue_h
+#ifndef packetization_reorder_queue_h
+#define packetization_reorder_queue_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -24,9 +24,9 @@ extern "C" {
      * Packetization Reorder Queue Entry
      ************************************************/
 typedef struct PacketizationReorderEntry {
-    EbDctor          dctor;
+    Dctor            dctor;
     uint64_t         picture_number;
-    EbObjectWrapper* output_stream_wrapper_ptr;
+    ObjectWrapper*   output_stream_wrapper_ptr;
 
     uint64_t start_time_seconds;
     uint64_t start_time_u_seconds;
@@ -57,4 +57,4 @@ SvtErrorType svt_aom_packetization_reorder_entry_ctor(PacketizationReorderEntry*
 #ifdef __cplusplus
 }
 #endif
-#endif //EbPacketizationReorderQueue_h
+#endif //packetization_reorder_queue_h

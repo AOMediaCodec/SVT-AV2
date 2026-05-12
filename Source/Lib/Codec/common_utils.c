@@ -34,14 +34,14 @@ const PredictionMode fimode_to_intradir[FILTER_INTRA_MODES] = {
     SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_D157_PRED, SV1_DC_PRED};
 
 // AOMMIN(3, AOMMIN(b_width_log2(bsize), b_height_log2(bsize)))
-const uint8_t eb_size_group_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3,
-                                                           3, 3, 3, 3, 3, 0, 0, 1, 1, 2, 2};
+const uint8_t svt_size_group_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3,
+                                                            3, 3, 3, 3, 3, 0, 0, 1, 1, 2, 2};
 
-const uint8_t eb_num_pels_log2_lookup[SV1_BLOCK_SIZES_ALL] = {4,  5,  5,  6,  7,  7, 8, 9, 9, 10, 11,
-                                                              11, 12, 13, 13, 14, 6, 6, 8, 8, 10, 10};
+const uint8_t svt_num_pels_log2_lookup[SV1_BLOCK_SIZES_ALL] = {4,  5,  5,  6,  7,  7, 8, 9, 9, 10, 11,
+                                                               11, 12, 13, 13, 14, 6, 6, 8, 8, 10, 10};
 
 // clang-format off
-const TxSize  eb_max_txsize_lookup[SV1_BLOCK_SIZES_ALL] = {
+const TxSize  svt_max_txsize_lookup[SV1_BLOCK_SIZES_ALL] = {
     // 4X4
     SV1_TX_4X4,
     // 4X8,    8X4,      8X8
@@ -63,15 +63,15 @@ const TxSize  eb_max_txsize_lookup[SV1_BLOCK_SIZES_ALL] = {
 // clang-format on
 
 // Transform block width in unit
-const int32_t eb_tx_size_wide_unit[SV1_TX_SIZES_ALL] = {
+const int32_t svt_tx_size_wide_unit[SV1_TX_SIZES_ALL] = {
     1, 2, 4, 8, 16, 1, 2, 2, 4, 4, 8, 8, 16, 1, 4, 2, 8, 4, 16,
 };
 // Transform block height in unit
-const int32_t eb_tx_size_high_unit[SV1_TX_SIZES_ALL] = {
+const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL] = {
     1, 2, 4, 8, 16, 2, 1, 4, 2, 8, 4, 16, 8, 4, 1, 8, 2, 16, 4,
 };
 
-const TxSize eb_sub_tx_size_map[SV1_TX_SIZES_ALL] = {
+const TxSize svt_sub_tx_size_map[SV1_TX_SIZES_ALL] = {
     SV1_TX_4X4, // SV1_TX_4X4
     SV1_TX_4X4, // SV1_TX_8X8
     SV1_TX_8X8, // SV1_TX_16X16

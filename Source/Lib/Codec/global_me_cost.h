@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbGlobalMotionEstimationCost_h
-#define EbGlobalMotionEstimationCost_h
+#ifndef global_me_cost_h
+#define global_me_cost_h
 
 #include "definitions.h"
 

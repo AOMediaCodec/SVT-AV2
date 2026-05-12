@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbInvTransforms_h
-#define EbInvTransforms_h
+#ifndef inv_transforms_h
+#define inv_transforms_h
 
 #include "common_utils.h"
 #include "coefficients.h"
@@ -376,4 +376,4 @@ TxfmFunc svt_aom_inv_txfm_type_to_func(TxfmType txfmtype);
 }
 #endif
 
-#endif // EbInvTransforms_h
+#endif // inv_transforms_h

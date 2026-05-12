@@ -227,8 +227,8 @@ void sad_loop_kernel_generalized_avx2(uint8_t*  src, // input parameter, source 
                     memset(tsum, 0, 8 * sizeof(uint16_t));
                     for (uint32_t search_area = 0; search_area < 8; search_area++) {
                         for (l = 0; l < width_calc; l++) {
-                            tsum[search_area] += EB_ABS_DIFF(temp_src[l], temp_ref[l]) +
-                                EB_ABS_DIFF(temp_src[src_stride + l], temp_ref[ref_stride + l]);
+                            tsum[search_area] += SVT_ABS_DIFF(temp_src[l], temp_ref[l]) +
+                                SVT_ABS_DIFF(temp_src[src_stride + l], temp_ref[ref_stride + l]);
                         }
                         temp_ref += 1;
                     }
@@ -301,7 +301,7 @@ void sad_loop_kernel_generalized_avx2(uint8_t*  src, // input parameter, source 
                     memset(tsum, 0, 8 * sizeof(uint16_t));
                     for (uint32_t search_area = 0; search_area < 8; search_area++) {
                         for (l = 0; l < width_calc; l++) {
-                            tsum[search_area] += EB_ABS_DIFF(temp_src[l], temp_ref[l]);
+                            tsum[search_area] += SVT_ABS_DIFF(temp_src[l], temp_ref[l]);
                         }
                         temp_ref += 1;
                     }
@@ -603,8 +603,8 @@ void svt_sad_loop_kernel_avx2_intrin(uint8_t*  src, // input parameter, source s
                     p_ref = ref + j;
                     for (uint32_t search_area = 0; search_area < 8; search_area++) {
                         for (uint32_t y = 0; y < block_height; y++) {
-                            tsum[search_area] += EB_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
-                                EB_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
+                            tsum[search_area] += SVT_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
+                                SVT_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
                         }
                         p_ref += 1;
                     }
@@ -653,8 +653,8 @@ void svt_sad_loop_kernel_avx2_intrin(uint8_t*  src, // input parameter, source s
                     p_ref = ref + j;
                     for (uint32_t search_area = 0; search_area < leftover; search_area++) {
                         for (uint32_t y = 0; y < block_height; y++) {
-                            tsum[search_area] += EB_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
-                                EB_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
+                            tsum[search_area] += SVT_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
+                                SVT_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
                         }
                         p_ref += 1;
                     }
@@ -702,8 +702,8 @@ void svt_sad_loop_kernel_avx2_intrin(uint8_t*  src, // input parameter, source s
                     p_ref = ref + j;
                     for (uint32_t search_area = 0; search_area < 8; search_area++) {
                         for (uint32_t y = 0; y < block_height; y++) {
-                            tsum[search_area] += EB_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
-                                EB_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
+                            tsum[search_area] += SVT_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
+                                SVT_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
                         }
                         p_ref += 1;
                     }
@@ -750,8 +750,8 @@ void svt_sad_loop_kernel_avx2_intrin(uint8_t*  src, // input parameter, source s
                     p_ref = ref + j;
                     for (uint32_t search_area = 0; search_area < leftover; search_area++) {
                         for (uint32_t y = 0; y < block_height; y++) {
-                            tsum[search_area] += EB_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
-                                EB_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
+                            tsum[search_area] += SVT_ABS_DIFF(src[y * src_stride + 4], p_ref[y * ref_stride + 4]) +
+                                SVT_ABS_DIFF(src[y * src_stride + 5], p_ref[y * ref_stride + 5]);
                         }
                         p_ref += 1;
                     }

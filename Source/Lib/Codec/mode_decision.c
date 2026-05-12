@@ -342,21 +342,21 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     DECLARE_ALIGNED(16, uint8_t, tmp_buf[2 * MAX_INTERINTRA_SB_SQUARE]);
     DECLARE_ALIGNED(16, uint8_t, ii_pred_buf[2 * MAX_INTERINTRA_SB_SQUARE]);
     // get inter pred for ref0
-    EbPictureBufferDesc* src_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    PictureBufferDesc* src_pic     = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     uint16_t* src_buf_hbd = (uint16_t*)src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
     uint8_t*  src_buf     = src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
 
     uint8_t  bit_depth   = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
 
     uint32_t            bwidth  = ctx->blk_geom->bwidth;
     uint32_t            bheight = ctx->blk_geom->bheight;
-    EbPictureBufferDesc pred_desc;
+    PictureBufferDesc   pred_desc;
     pred_desc.border   = 0;
     pred_desc.y_stride = bwidth;
 
-    EbPictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-    EbPictureBufferDesc* ref_pic_list1 = NULL;
+    PictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_list1 = NULL;
 
     // Use scaled references if resolution of the reference is different from that of the input
     // Only have one ref
@@ -366,7 +366,7 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         svt_aom_use_scaled_rec_refs_if_needed(
             pcs,
             pcs->ppcs->enhanced_pic,
-            (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr,
+            (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr,
             &ref_pic_list0,
             ctx->hbd_md);
     }
@@ -630,20 +630,20 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
     }
 }
 
-static void mode_decision_cand_bf_dctor(EbPtr p) {
+static void mode_decision_cand_bf_dctor(Ptr p) {
     ModeDecisionCandidateBuffer* obj = (ModeDecisionCandidateBuffer*)p;
-    EB_DELETE(obj->pred);
-    EB_DELETE(obj->rec_coeff);
-    EB_DELETE(obj->quant);
+    SVT_DELETE(obj->pred);
+    SVT_DELETE(obj->rec_coeff);
+    SVT_DELETE(obj->quant);
 }
 
-static void mode_decision_scratch_cand_bf_dctor(EbPtr p) {
+static void mode_decision_scratch_cand_bf_dctor(Ptr p) {
     ModeDecisionCandidateBuffer* obj = (ModeDecisionCandidateBuffer*)p;
-    EB_DELETE(obj->pred);
-    EB_DELETE(obj->residual);
-    EB_DELETE(obj->rec_coeff);
-    EB_DELETE(obj->recon);
-    EB_DELETE(obj->quant);
+    SVT_DELETE(obj->pred);
+    SVT_DELETE(obj->residual);
+    SVT_DELETE(obj->rec_coeff);
+    SVT_DELETE(obj->recon);
+    SVT_DELETE(obj->quant);
 }
 
 /***************************************
@@ -651,11 +651,11 @@ static void mode_decision_scratch_cand_bf_dctor(EbPtr p) {
 ***************************************/
 SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, SvtBitDepth max_bitdepth,
                                                 uint8_t sb_size, uint32_t buffer_desc_mask,
-                                                EbPictureBufferDesc* temp_residual, EbPictureBufferDesc* temp_recon_ptr,
+                                                PictureBufferDesc* temp_residual, PictureBufferDesc* temp_recon_ptr,
                                                 uint64_t* fast_cost, uint64_t* full_cost, uint64_t* full_cost_ssim) {
-    EbPictureBufferDescInitData picture_buffer_desc_init_data;
+    PictureBufferDescInitData picture_buffer_desc_init_data;
 
-    EbPictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
+    PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
 
     buffer_ptr->dctor = mode_decision_cand_bf_dctor;
 
@@ -682,11 +682,11 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
     buffer_ptr->cand = NULL;
 
     // Video Buffers
-    EB_NEW(buffer_ptr->pred, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->pred, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
     // Reuse the residual_ptr memory in MD context
     buffer_ptr->residual = temp_residual;
-    EB_NEW(buffer_ptr->rec_coeff, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
-    EB_NEW(buffer_ptr->quant, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->rec_coeff, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->quant, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     // Reuse the recon_ptr memory in MD context
     buffer_ptr->recon = temp_recon_ptr;
 
@@ -699,9 +699,9 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
 
 SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
                                                         SvtBitDepth max_bitdepth) {
-    EbPictureBufferDescInitData picture_buffer_desc_init_data;
-    EbPictureBufferDescInitData double_width_picture_buffer_desc_init_data;
-    EbPictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
+    PictureBufferDescInitData picture_buffer_desc_init_data;
+    PictureBufferDescInitData double_width_picture_buffer_desc_init_data;
+    PictureBufferDescInitData thirty_two_width_picture_buffer_desc_init_data;
 
     buffer_ptr->dctor = mode_decision_scratch_cand_bf_dctor;
 
@@ -735,12 +735,12 @@ SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuf
     buffer_ptr->cand = NULL;
 
     // Video Buffers
-    EB_NEW(buffer_ptr->pred, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);
-    EB_NEW(buffer_ptr->residual, svt_picture_buffer_desc_ctor, (EbPtr)&double_width_picture_buffer_desc_init_data);
-    EB_NEW(buffer_ptr->rec_coeff, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
-    EB_NEW(buffer_ptr->quant, svt_picture_buffer_desc_ctor, (EbPtr)&thirty_two_width_picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->pred, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->residual, svt_picture_buffer_desc_ctor, (Ptr)&double_width_picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->rec_coeff, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->quant, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
 
-    EB_NEW(buffer_ptr->recon, svt_picture_buffer_desc_ctor, (EbPtr)&picture_buffer_desc_init_data);
+    SVT_NEW(buffer_ptr->recon, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
     return SVT_ErrorNone;
 }
 
@@ -2032,10 +2032,10 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
 
     // Set info used to get MV cost
     // TODO: Update mv_bit_cost function
-    uint32_t full_lambda   = ctx->full_lambda_md[EB_8_BIT_MD]; // 8bit only
+    uint32_t full_lambda   = ctx->full_lambda_md[SVT_8_BIT_MD]; // 8bit only
     int      error_per_bit = full_lambda >> RD_EPB_SHIFT;
     error_per_bit += (error_per_bit == 0);
-    EbPictureBufferDesc*    input_pic          = ppcs->enhanced_pic; // 10BIT not supported
+    PictureBufferDesc*      input_pic          = ppcs->enhanced_pic; // 10BIT not supported
     uint32_t                input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
     const AomVarianceFnPtr* fn_ptr             = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
     unsigned int            sse;
@@ -2088,8 +2088,8 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
                 continue;
             }
             assert(cand->block_mi.ref_frame[1] == SV1_NONE_FRAME);
-            EbPictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-            EbPictureBufferDesc* ref_pic_1 = NULL; // will stay NULL b/c this is unipred candidate
+            PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+            PictureBufferDesc* ref_pic_1 = NULL; // will stay NULL b/c this is unipred candidate
 
             // update MV to be testing MV before calling prediction function
             cand->block_mi.mv[0].as_int = test_mv.as_int;
@@ -2242,7 +2242,7 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
     const Av1Common* const cm      = pcs->ppcs->av1_cm;
     FrameHeader*           frm_hdr = &pcs->ppcs->frm_hdr;
     // single_motion_search supports 8bit path only
-    uint32_t full_lambda = ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t full_lambda = ctx->full_lambda_md[SVT_8_BIT_MD];
 
     x->xd            = ctx->blk_ptr->av1xd;
     const int mi_row = -x->xd->mb_to_top_edge / (8 * MI_SIZE);
@@ -2391,14 +2391,14 @@ uint8_t svt_aom_obmc_motion_refinement(PictureControlSet* pcs, ModeDecisionConte
         uint8_t list_idx = get_list_idx(cand->block_mi.ref_frame[0]);
 
         assert(list_idx < MAX_NUM_OF_REF_PIC_LIST);
-        EbPictureBufferDesc* reference_picture =
-            ((EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr)->reference_picture;
+        PictureBufferDesc* reference_picture =
+            ((ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr)->reference_picture;
 
         svt_aom_use_scaled_rec_refs_if_needed(pcs,
                                               pcs->ppcs->enhanced_pic,
-                                              (EbReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr,
+                                              (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr,
                                               &reference_picture,
-                                              EB_8_BIT_MD);
+                                              SVT_8_BIT_MD);
         Yv12BufferConfig ref_buf;
         svt_aom_link_eb_to_aom_buffer_desc_8bit(reference_picture, &ref_buf);
 
@@ -3199,7 +3199,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                             BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand) {
     IntraBcContext  x_st;
     IntraBcContext* x           = &x_st;
-    uint32_t        full_lambda = ctx->hbd_md ? ctx->full_lambda_md[EB_10_BIT_MD] : ctx->full_lambda_md[EB_8_BIT_MD];
+    uint32_t        full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
 
     svt_memcpy(&x->crc_calculator, &pcs->crc_calculator, sizeof(pcs->crc_calculator));
     x->approx_inter_rate = ctx->approx_inter_rate;
@@ -3235,7 +3235,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     x->errorperbit += (x->errorperbit == 0);
     //temp buffer for hash me
     for (int i = 0; i < 2; i++) {
-        EB_MALLOC_ARRAY_NO_CHECK(x->hash_value_buffer[i], AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
+        SVT_MALLOC_ARRAY_NO_CHECK(x->hash_value_buffer[i], AOM_BUFFER_SIZE_FOR_BLOCK_HASH);
     }
 
     Mv nearestmv, nearmv;
@@ -3343,7 +3343,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 
     for (int i = 0; i < 2; i++) {
-        EB_FREE_ARRAY(x->hash_value_buffer[i]);
+        SVT_FREE_ARRAY(x->hash_value_buffer[i]);
     }
 }
 
@@ -4144,7 +4144,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->total_rate                  = cand_bf->total_rate;
     if (!(ctx->pd_pass == PD_PASS_1 && ctx->fixed_partition)) {
         // When lambda tuning is on, lambda of each block is set separately, however at interdepth decision the sb lambda is used
-        uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[EB_10_BIT_MD] : ctx->full_sb_lambda_md[EB_8_BIT_MD];
+        uint32_t full_lambda    = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
+                                              : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
         ctx->blk_ptr->cost   = RDCOST(full_lambda, cand_bf->total_rate, cand_bf->full_dist);
         ctx->blk_ptr->full_dist = cand_bf->full_dist;
     }
@@ -4327,7 +4328,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 0; //((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->recon->u_stride) >> 1);
             uint32_t rec_cr_offset =
                 0; //((ROUND_UV(txb_origin_x) + ROUND_UV(txb_origin_y) * cand_bf->recon->v_stride) >> 1);
-            EbPictureBufferDesc* recon_buffer = cand_bf->recon;
+            PictureBufferDesc* recon_buffer = cand_bf->recon;
             if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
                 if (ctx->fixed_partition) {
                     svt_aom_get_recon_pic(pcs, &recon_buffer, ctx->hbd_md);
@@ -4416,25 +4417,25 @@ void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, c
     }
     geom_mean_of_scale = pow(geom_mean_of_scale, (1.0 / num_of_mi));
     if (!pcs->ppcs->blk_lambda_tuning) {
-        ctx->full_lambda_md[EB_8_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[EB_8_BIT_MD] * geom_mean_of_scale + 0.5);
-        ctx->full_lambda_md[EB_10_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[EB_10_BIT_MD] * geom_mean_of_scale + 0.5);
+        ctx->full_lambda_md[SVT_8_BIT_MD] =
+            (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
+        ctx->full_lambda_md[SVT_10_BIT_MD] =
+            (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
 
-        ctx->fast_lambda_md[EB_8_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[EB_8_BIT_MD] * geom_mean_of_scale + 0.5);
-        ctx->fast_lambda_md[EB_10_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[EB_10_BIT_MD] * geom_mean_of_scale + 0.5);
+        ctx->fast_lambda_md[SVT_8_BIT_MD] =
+            (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
+        ctx->fast_lambda_md[SVT_10_BIT_MD] =
+            (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
     } else {
-        ctx->full_lambda_md[EB_8_BIT_MD]  = (uint32_t)((double)ctx->full_lambda_md[EB_8_BIT_MD] * geom_mean_of_scale +
-                                                      0.5);
-        ctx->full_lambda_md[EB_10_BIT_MD] = (uint32_t)((double)ctx->full_lambda_md[EB_10_BIT_MD] * geom_mean_of_scale +
+        ctx->full_lambda_md[SVT_8_BIT_MD] = (uint32_t)((double)ctx->full_lambda_md[SVT_8_BIT_MD] * geom_mean_of_scale +
                                                        0.5);
+        ctx->full_lambda_md[SVT_10_BIT_MD] =
+            (uint32_t)((double)ctx->full_lambda_md[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
 
-        ctx->fast_lambda_md[EB_8_BIT_MD]  = (uint32_t)((double)ctx->fast_lambda_md[EB_8_BIT_MD] * geom_mean_of_scale +
-                                                      0.5);
-        ctx->fast_lambda_md[EB_10_BIT_MD] = (uint32_t)((double)ctx->fast_lambda_md[EB_10_BIT_MD] * geom_mean_of_scale +
+        ctx->fast_lambda_md[SVT_8_BIT_MD] = (uint32_t)((double)ctx->fast_lambda_md[SVT_8_BIT_MD] * geom_mean_of_scale +
                                                        0.5);
+        ctx->fast_lambda_md[SVT_10_BIT_MD] =
+            (uint32_t)((double)ctx->fast_lambda_md[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
     }
 }
 
@@ -4475,25 +4476,25 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
     // This function's counterpart in AOM, av1_get_hier_tpl_rdmult, will encounter division by zero
     if (base_block_count == 0) {
         // return a large number to indicate invalid state
-        ctx->full_lambda_md[EB_8_BIT_MD]  = SUPERRES_INVALID_STATE;
-        ctx->full_lambda_md[EB_10_BIT_MD] = SUPERRES_INVALID_STATE;
+        ctx->full_lambda_md[SVT_8_BIT_MD]  = SUPERRES_INVALID_STATE;
+        ctx->full_lambda_md[SVT_10_BIT_MD] = SUPERRES_INVALID_STATE;
 
-        ctx->fast_lambda_md[EB_8_BIT_MD]  = SUPERRES_INVALID_STATE;
-        ctx->fast_lambda_md[EB_10_BIT_MD] = SUPERRES_INVALID_STATE;
+        ctx->fast_lambda_md[SVT_8_BIT_MD]  = SUPERRES_INVALID_STATE;
+        ctx->fast_lambda_md[SVT_10_BIT_MD] = SUPERRES_INVALID_STATE;
         return;
     }
 
     geom_mean_of_scale = exp(geom_mean_of_scale / base_block_count);
 
-    ctx->full_lambda_md[EB_8_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[EB_8_BIT_MD] * geom_mean_of_scale + 0.5);
-    ctx->full_lambda_md[EB_10_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[EB_10_BIT_MD] * geom_mean_of_scale + 0.5);
+    ctx->full_lambda_md[SVT_8_BIT_MD] =
+        (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
+    ctx->full_lambda_md[SVT_10_BIT_MD] =
+        (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
 
-    ctx->fast_lambda_md[EB_8_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[EB_8_BIT_MD] * geom_mean_of_scale + 0.5);
-    ctx->fast_lambda_md[EB_10_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[EB_10_BIT_MD] * geom_mean_of_scale + 0.5);
+    ctx->fast_lambda_md[SVT_8_BIT_MD] =
+        (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
+    ctx->fast_lambda_md[SVT_10_BIT_MD] =
+        (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
     if (ppcs->scs->static_config.tune == TUNE_SSIM || ppcs->scs->static_config.tune == TUNE_IQ ||
         ppcs->scs->static_config.tune == TUNE_MS_SSIM) {
         aom_av1_set_ssim_rdmult(ctx, pcs, mi_row, mi_col);

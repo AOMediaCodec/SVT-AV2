@@ -50,7 +50,7 @@ static SvtErrorType rtime_alloc_palette_tokens(SequenceControlSet* scs, PictureC
             uint32_t     mb_cols = (mi_cols + 2) >> 2;
             uint32_t     mb_rows = (mi_rows + 2) >> 2;
             unsigned int tokens  = get_token_alloc(mb_rows, mb_cols, MAX_SB_SIZE_LOG2, 2);
-            EB_CALLOC_ARRAY(child_pcs->tile_tok[0][0], tokens);
+            SVT_CALLOC_ARRAY(child_pcs->tile_tok[0][0], tokens);
         } else {
             child_pcs->tile_tok[0][0] = NULL;
         }
@@ -132,24 +132,24 @@ static inline bool heap_push(uint64_t* heap, int* count_io, int capacity, uint64
 
 MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
-void svt_aom_largest_coding_unit_dctor(EbPtr p);
+void svt_aom_largest_coding_unit_dctor(Ptr p);
 void write_stat_to_file(SequenceControlSet* scs, StatStruct stat_struct, uint64_t ref_poc);
 
-static void picture_manager_context_dctor(EbPtr p) {
-    EbThreadContext*       thread_ctx = (EbThreadContext*)p;
+static void picture_manager_context_dctor(Ptr p) {
+    ThreadContext*         thread_ctx = (ThreadContext*)p;
     PictureManagerContext* obj        = (PictureManagerContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj->started_pics_dec_order);
+    SVT_FREE_ARRAY(obj->started_pics_dec_order);
     obj->started_pics_dec_order_size = 0;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /************************************************
  * Picture Manager Context Constructor
  ************************************************/
-SvtErrorType svt_aom_picture_manager_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_picture_manager_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                   int rate_control_index, uint32_t ppcs_count) {
     PictureManagerContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = picture_manager_context_dctor;
 
@@ -163,7 +163,7 @@ SvtErrorType svt_aom_picture_manager_context_ctor(EbThreadContext* thread_ctx, c
                                                                              0); //The Child PCS Pool here
 
     context_ptr->consecutive_dec_order = 0;
-    EB_MALLOC_ARRAY(context_ptr->started_pics_dec_order, ppcs_count);
+    SVT_MALLOC_ARRAY(context_ptr->started_pics_dec_order, ppcs_count);
     context_ptr->started_pics_dec_order_size  = ppcs_count;
     context_ptr->started_pics_dec_order_count = 0;
     return SVT_ErrorNone;
@@ -366,14 +366,14 @@ void superres_setup_child_pcs(SequenceControlSet* entry_scs_ptr, PictureParentCo
  *
  ***************************************************************************************************/
 void* svt_aom_picture_manager_kernel(void* input_ptr) {
-    EbThreadContext*       thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*         thread_ctx  = (ThreadContext*)input_ptr;
     PictureManagerContext* context_ptr = (PictureManagerContext*)thread_ctx->priv;
 
     PictureParentControlSet* pcs;
     SequenceControlSet*      scs;
     EncodeContext*           enc_ctx;
 
-    EbObjectWrapper*     input_pic_demux_wrapper;
+    ObjectWrapper*       input_pic_demux_wrapper;
     PictureDemuxResults* input_pic_demux;
 
     InputQueueEntry*     input_entry;
@@ -384,7 +384,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
     for (;;) {
         // Get Input Full Object
-        EB_GET_FULL_OBJECT(context_ptr->picture_input_fifo_ptr, &input_pic_demux_wrapper);
+        SVT_GET_FULL_OBJECT(context_ptr->picture_input_fifo_ptr, &input_pic_demux_wrapper);
 
         input_pic_demux = (PictureDemuxResults*)input_pic_demux_wrapper->object_ptr;
 
@@ -392,7 +392,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
         //   need hierarchical support.
 
         switch (input_pic_demux->picture_type) {
-        case EB_PIC_SUPERRES_INPUT: {
+        case SVT_PIC_SUPERRES_INPUT: {
             pcs = (PictureParentControlSet*)input_pic_demux->pcs_wrapper->object_ptr;
             scs = pcs->scs;
 
@@ -402,7 +402,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             // setup child pcs to reflect superres config. E.g. sb count, sb orig, tile info, etc.
             superres_setup_child_pcs(scs, pcs);
 
-            EbObjectWrapper* out_results_wrapper;
+            ObjectWrapper* out_results_wrapper;
             // Get Empty Results Object
             svt_get_empty_object(context_ptr->picture_manager_output_fifo_ptr, &out_results_wrapper);
             RateControlTasks* rc_tasks = (RateControlTasks*)out_results_wrapper->object_ptr;
@@ -415,7 +415,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             enc_ctx = NULL;
             break;
         }
-        case EB_PIC_INPUT:
+        case SVT_PIC_INPUT:
 
             pcs     = (PictureParentControlSet*)input_pic_demux->pcs_wrapper->object_ptr;
             scs     = pcs->scs;
@@ -467,7 +467,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             }
             break;
 
-        case EB_PIC_REFERENCE:
+        case SVT_PIC_REFERENCE:
             scs     = input_pic_demux->scs;
             enc_ctx = scs->enc_ctx;
             // Find the Reference in the Reference List
@@ -490,7 +490,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                                SVT_ENC_PM_ERROR8);
             svt_release_mutex(enc_ctx->ref_pic_list_mutex);
             break;
-        case EB_PIC_FEEDBACK:
+        case SVT_PIC_FEEDBACK:
             scs     = input_pic_demux->scs;
             enc_ctx = scs->enc_ctx;
 
@@ -603,13 +603,13 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             }
 
             if (entry_ppcs->is_ref) {
-                EbObjectWrapper* ref_pic_wrapper;
+                ObjectWrapper* ref_pic_wrapper;
                 // Get Empty Reference Picture Object
                 svt_get_empty_object(scs->enc_ctx->reference_picture_pool_fifo_ptr, &ref_pic_wrapper);
                 entry_ppcs->ref_pic_wrapper = ref_pic_wrapper;
                 // reset reference object in case of its members are altered by superres
                 // tool
-                EbReferenceObject* ref = (EbReferenceObject*)ref_pic_wrapper->object_ptr;
+                ReferenceObject* ref = (ReferenceObject*)ref_pic_wrapper->object_ptr;
                 // if resolution has changed, and the ref_picsettings do not match scs settings, update ref_pic params
                 if (ref->reference_picture->max_width != entry_scs_ptr->max_input_luma_width ||
                     ref->reference_picture->max_height != entry_scs_ptr->max_input_luma_height) {
@@ -625,7 +625,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 entry_ppcs->ref_pic_wrapper = NULL;
             }
             // Get New  Empty recon-coef from recon-coef  Pool
-            EbObjectWrapper* enc_dec_wrapper;
+            ObjectWrapper* enc_dec_wrapper;
             svt_get_empty_object(context_ptr->recon_coef_fifo_ptr, &enc_dec_wrapper);
             // Child PCS is released by Packetization
             svt_object_inc_live_count(enc_dec_wrapper, 1);
@@ -644,7 +644,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             enc_dec_ptr->ppcs->enc_dec_ptr = enc_dec_ptr;
 
             // Get New  Empty Child PCS from PCS Pool
-            EbObjectWrapper* child_pcs_wrapper;
+            ObjectWrapper* child_pcs_wrapper;
             svt_get_empty_object(context_ptr->picture_control_set_fifo_ptr, &child_pcs_wrapper);
 
             // Child PCS is released by Packetization
@@ -832,8 +832,8 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                             ref_index = svt_get_ref_frame_type(list_idx, ref_idx) - SV1_LAST_FRAME;
                             assert(ref_index == (int)ref);
                             for (int frame = SV1_LAST_FRAME; frame <= SV1_ALTREF_FRAME; ++frame) {
-                                EbReferenceObject* ref_obj = (EbReferenceObject*)
-                                                                 ref_entry->reference_object_ptr->object_ptr;
+                                ReferenceObject* ref_obj = (ReferenceObject*)
+                                                               ref_entry->reference_object_ptr->object_ptr;
 
                                 child_pcs->ref_global_motion[frame] = ref_obj->slice_type != I_SLICE
                                     ? ref_obj->global_motion[frame]
@@ -842,7 +842,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                         }
                     }
                     // Set the Reference Object
-                    EbReferenceObject* ref_obj = (EbReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
+                    ReferenceObject* ref_obj = (ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
                     child_pcs->ref_pic_ptr_array[list_idx][ref_idx] = ref_entry->reference_object_ptr;
                     child_pcs->ref_base_q_idx[list_idx][ref_idx]    = ref_obj->base_q_idx;
                     child_pcs->ref_slice_type[list_idx][ref_idx]    = ref_obj->slice_type;
@@ -881,7 +881,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 // off in low layers.
                 child_pcs->ppcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_BACKWARD;
             }
-            EbObjectWrapper* out_results_wrapper;
+            ObjectWrapper* out_results_wrapper;
             // Get Empty Results Object
             svt_get_empty_object(context_ptr->picture_manager_output_fifo_ptr, &out_results_wrapper);
             RateControlTasks* rc_tasks = (RateControlTasks*)out_results_wrapper->object_ptr;

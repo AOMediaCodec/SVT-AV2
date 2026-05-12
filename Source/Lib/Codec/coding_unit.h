@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbCodingUnit_h
-#define EbCodingUnit_h
+#ifndef coding_unit_h
+#define coding_unit_h
 #include "block_structures.h"
 #include "me_sb_results.h"
 #include "pic_buffer_desc.h"
@@ -180,10 +180,10 @@ typedef struct BlkStruct {
     uint16_t* neigh_top_recon_16bit[3];
     // buffer to store quantized coeffs from MD for the final mode of each block
     // Used when encdec is bypassed
-    EbPictureBufferDesc* coeff_tmp;
+    PictureBufferDesc* coeff_tmp;
     // buffer to store recon from MD for the final mode of each block
     // Used when encdec is bypassed
-    EbPictureBufferDesc* recon_tmp;
+    PictureBufferDesc*   recon_tmp;
     uint64_t             cost;
     uint64_t             total_rate;
     uint64_t             full_dist;
@@ -283,7 +283,7 @@ typedef struct TplSrcStats {
 } TplSrcStats;
 
 typedef struct SuperBlock {
-    EbDctor                   dctor;
+    Dctor                     dctor;
     struct PictureControlSet* pcs;
     EcBlkStruct*              final_blk_arr;
     //for memory free only
@@ -307,4 +307,4 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
 #ifdef __cplusplus
 }
 #endif
-#endif // EbCodingUnit_h
+#endif // coding_unit_h

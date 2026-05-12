@@ -129,7 +129,7 @@ static INLINE void setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, i
 
 void svt_av2_setup_dst_planes(PictureControlSet* pcs, MacroblockdPlane* planes, BlockSize bsize,
                               //const Yv12BufferConfig *src,
-                              const EbPictureBufferDesc* src, int32_t mi_row, int32_t mi_col, const int32_t plane_start,
+                              const PictureBufferDesc* src, int32_t mi_row, int32_t mi_col, const int32_t plane_start,
                               const int32_t plane_end) {
     // We use AOMMIN(num_planes, MAX_PLANES) instead of num_planes to quiet
     // the static analysis warnings.
@@ -358,7 +358,7 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
         // the boundary of last column should use the actual width for frame might be downscaled in
         // super resolution
         const uint32_t       sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
-        EbPictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
+        PictureBufferDesc*   pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
             x_range = (((pic_ptr->width) % sb_size) + MI_SIZE - 1) >> MI_SIZE_LOG2;
             if (plane) {
@@ -452,7 +452,7 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
             }
             // advance the destination pointer
             assert(tx_size < SV1_TX_SIZES_ALL);
-            advance_units = eb_tx_size_wide_unit[tx_size];
+            advance_units = svt_tx_size_wide_unit[tx_size];
             x += advance_units;
             p += ((advance_units * MI_SIZE) << plane_ptr->is_16bit);
         }
@@ -486,7 +486,7 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
         // the boundary of last column should use the actual width for frames might be downscaled in
         // super resolution
         const uint32_t       sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
-        EbPictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
+        PictureBufferDesc*   pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
             x_range = (((pic_ptr->width) % sb_size) + MI_SIZE - 1) >> MI_SIZE_LOG2;
             if (plane) {
@@ -589,7 +589,7 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
 
             // advance the destination pointer
             assert(tx_size < SV1_TX_SIZES_ALL);
-            advance_units = eb_tx_size_high_unit[tx_size];
+            advance_units = svt_tx_size_high_unit[tx_size];
             y += advance_units;
             p += ((advance_units * dst_stride * MI_SIZE) << plane_ptr->is_16bit);
         }
@@ -600,7 +600,7 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
 * svt_aom_loop_filter_sb
 * Loop over all superblocks in the picture and filter each superblock
 *************************************************************************************************/
-void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
+void svt_aom_loop_filter_sb(PictureBufferDesc* frame_buffer, //reconpicture,
                             //Yv12BufferConfig *frame_buffer,
                             PictureControlSet* pcs, int32_t mi_row, int32_t mi_col, int32_t plane_start,
                             int32_t plane_end, uint8_t last_col) {
@@ -681,7 +681,7 @@ void svt_aom_loop_filter_sb(EbPictureBufferDesc* frame_buffer, //reconpicture,
 * svt_av2_loop_filter_frame
 * Apply loop filtering to the frame based on the selected loop filter parameters
 *************************************************************************************************/
-void svt_av2_loop_filter_frame(EbPictureBufferDesc* frame_buffer, PictureControlSet* pcs, int32_t plane_start,
+void svt_av2_loop_filter_frame(PictureBufferDesc* frame_buffer, PictureControlSet* pcs, int32_t plane_start,
                                int32_t plane_end) {
     SequenceControlSet* scs                  = pcs->scs;
     uint32_t            pic_width_in_sb      = (pcs->ppcs->aligned_width + scs->sb_size - 1) / scs->sb_size;
@@ -707,7 +707,7 @@ void svt_av2_loop_filter_frame(EbPictureBufferDesc* frame_buffer, PictureControl
     }
 }
 
-static void svt_copy_buffer(EbPictureBufferDesc* src, EbPictureBufferDesc* dst, Plane plane) {
+static void svt_copy_buffer(PictureBufferDesc* src, PictureBufferDesc* dst, Plane plane) {
     bool is_16bit     = src->bit_depth > SVT_EIGHT_BIT;
     dst->border       = src->border;
     dst->width        = src->width;
@@ -738,7 +738,7 @@ static void svt_copy_buffer(EbPictureBufferDesc* src, EbPictureBufferDesc* dst, 
     }
 }
 
-uint64_t picture_sse_calculations(PictureControlSet* pcs, EbPictureBufferDesc* recon_ptr, int32_t plane) {
+uint64_t picture_sse_calculations(PictureControlSet* pcs, PictureBufferDesc* recon_ptr, int32_t plane) {
     SequenceControlSet* scs      = pcs->ppcs->scs;
     bool                is_16bit = scs->is_16bit_pipeline;
     assert(plane >= PLANE_Y && plane < MAX_PLANES);
@@ -754,9 +754,9 @@ uint64_t picture_sse_calculations(PictureControlSet* pcs, EbPictureBufferDesc* r
     const uint16_t input_align_width  = plane ? pcs->ppcs->aligned_width >> ss_x : pcs->ppcs->aligned_width;
     const uint16_t input_align_height = plane ? pcs->ppcs->aligned_height >> ss_y : pcs->ppcs->aligned_height;
 
-    EbSpatialFullDistType spatial_full_dist_type_fun = is_16bit ? svt_full_distortion_kernel16_bits
-                                                                : svt_spatial_full_distortion_kernel;
-    EbPictureBufferDesc*  input_pic                  = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    SpatialFullDistType spatial_full_dist_type_fun = is_16bit ? svt_full_distortion_kernel16_bits
+                                                              : svt_spatial_full_distortion_kernel;
+    PictureBufferDesc*  input_pic                  = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
 
     return spatial_full_dist_type_fun(input_pic->buffer[plane],
                                       0,
@@ -773,7 +773,7 @@ uint64_t picture_sse_calculations(PictureControlSet* pcs, EbPictureBufferDesc* r
 * Sett the filter levels, compute the filtering sse, and resett the recon buffer.
 * Returns the filtering SSE
 *************************************************************************************************/
-static int64_t try_filter_frame(const EbPictureBufferDesc* sd, EbPictureBufferDesc* temp_lf_recon_buffer,
+static int64_t try_filter_frame(const PictureBufferDesc* sd, PictureBufferDesc* temp_lf_recon_buffer,
                                 PictureControlSet* pcs, int32_t filt_level, int32_t partial_frame, int32_t plane,
                                 int32_t dir) {
     (void)sd;
@@ -791,7 +791,7 @@ static int64_t try_filter_frame(const EbPictureBufferDesc* sd, EbPictureBufferDe
     }
 
     bool                 is_16bit = pcs->ppcs->scs->is_16bit_pipeline;
-    EbPictureBufferDesc* recon_buffer;
+    PictureBufferDesc*   recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
 
     // set base filters for use of get_filter_level when in DELTA_Q_LF mode
@@ -824,8 +824,8 @@ static int64_t try_filter_frame(const EbPictureBufferDesc* sd, EbPictureBufferDe
 * search_filter_level
 * Perform a search for the best filter level for the picture data plane
 *************************************************************************************************/
-static int32_t search_filter_level(EbPictureBufferDesc* sd, // source
-                                   EbPictureBufferDesc* temp_lf_recon_buffer, PictureControlSet* pcs,
+static int32_t search_filter_level(PictureBufferDesc* sd, // source
+                                   PictureBufferDesc* temp_lf_recon_buffer, PictureControlSet* pcs,
                                    int32_t partial_frame, const int32_t* last_frame_filter_level, double* best_cost_ret,
                                    int32_t plane, int32_t dir) {
     const int32_t min_filter_level = 0;
@@ -861,7 +861,7 @@ static int32_t search_filter_level(EbPictureBufferDesc* sd, // source
     int32_t filter_step = filt_mid < 16 ? 4 : filt_mid / 4;
 
     bool                 is_16bit = pcs->ppcs->scs->is_16bit_pipeline;
-    EbPictureBufferDesc* recon_buffer;
+    PictureBufferDesc*   recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
     // Sum squared error at each filter level
     int64_t ss_err[MAX_LOOP_FILTER + 1];
@@ -981,7 +981,7 @@ static void me_based_dlf_skip(PictureControlSet* pcs, uint16_t prev_dlf_dist_th,
             if (rf[1] == SV1_NONE_FRAME) {
                 uint8_t            list_idx = get_list_idx(rf[0]);
                 uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                 if (ref_obj->dlf_dist_dev >= 0 && ref_obj->tmp_layer_idx <= pcs->temporal_layer_index) {
                     prev_dlf_dist += ref_obj->dlf_dist_dev;
@@ -1031,7 +1031,7 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
         if (rf[1] == SV1_NONE_FRAME) {
             uint8_t            list_idx = get_list_idx(rf[0]);
             uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-            EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
             min_ref_filter_level[0] = MIN(min_ref_filter_level[0], ref_obj->filter_level[0]);
             min_ref_filter_level[1] = MIN(min_ref_filter_level[1], ref_obj->filter_level[1]);
@@ -1110,7 +1110,7 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
 * svt_av2_pick_filter_level
 * Choose the optimal loop filter levels
 *************************************************************************************************/
-SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source input
+SvtErrorType svt_av2_pick_filter_level(PictureBufferDesc* srcBuffer, // source input
                                        PictureControlSet* pcs, LpfPickMethod method) {
     SequenceControlSet* scs     = pcs->scs;
     FrameHeader*        frm_hdr = &pcs->ppcs->frm_hdr;
@@ -1149,7 +1149,7 @@ SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source
         if (scs->static_config.superres_mode > SUPERRES_NONE || scs->static_config.resize_mode > RESIZE_NONE) {
             padding += scs->super_block_size;
         }
-        EbPictureBufferDescInitData temp_lf_recon_desc_init_data;
+        PictureBufferDescInitData temp_lf_recon_desc_init_data;
         temp_lf_recon_desc_init_data.max_width          = (uint16_t)scs->max_input_luma_width;
         temp_lf_recon_desc_init_data.max_height         = (uint16_t)scs->max_input_luma_height;
         temp_lf_recon_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
@@ -1160,14 +1160,14 @@ SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source
         bool is_16bit                             = scs->static_config.encoder_bit_depth > 8 ? true : false;
         if (scs->is_16bit_pipeline || is_16bit) {
             temp_lf_recon_desc_init_data.bit_depth = SVT_SIXTEEN_BIT;
-            EB_NEW(
-                pcs->temp_lf_recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (EbPtr)&temp_lf_recon_desc_init_data);
+            SVT_NEW(
+                pcs->temp_lf_recon_pic_16bit, svt_recon_picture_buffer_desc_ctor, (Ptr)&temp_lf_recon_desc_init_data);
             if (!is_16bit) {
                 pcs->temp_lf_recon_pic_16bit->bit_depth = SVT_EIGHT_BIT;
             }
         } else {
             temp_lf_recon_desc_init_data.bit_depth = SVT_EIGHT_BIT;
-            EB_NEW(pcs->temp_lf_recon_pic, svt_recon_picture_buffer_desc_ctor, (EbPtr)&temp_lf_recon_desc_init_data);
+            SVT_NEW(pcs->temp_lf_recon_pic, svt_recon_picture_buffer_desc_ctor, (Ptr)&temp_lf_recon_desc_init_data);
         }
 
         if (pcs->ppcs->dlf_ctrls.dlf_avg && pcs->ppcs->tot_ref_frame_types > 0) {
@@ -1185,7 +1185,7 @@ SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source
                 if (rf[1] == SV1_NONE_FRAME) {
                     uint8_t            list_idx = get_list_idx(rf[0]);
                     uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                    EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                    ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                     tot_ref_filter_level[0] += ref_obj->filter_level[0];
                     tot_ref_filter_level[1] += ref_obj->filter_level[1];
@@ -1206,8 +1206,8 @@ SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source
 
         const int32_t last_frame_filter_level[4] = {
             lf->filter_level[0], lf->filter_level[1], lf->filter_level_u, lf->filter_level_v};
-        EbPictureBufferDesc* temp_lf_recon_buffer = scs->is_16bit_pipeline ? pcs->temp_lf_recon_pic_16bit
-                                                                           : pcs->temp_lf_recon_pic;
+        PictureBufferDesc* temp_lf_recon_buffer = scs->is_16bit_pipeline ? pcs->temp_lf_recon_pic_16bit
+                                                                         : pcs->temp_lf_recon_pic;
 
         if (!do_y) {
             lf->filter_level[0] = lf->filter_level[1] = 0;
@@ -1232,7 +1232,7 @@ SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source
                 if (rf[1] == SV1_NONE_FRAME) {
                     uint8_t            list_idx = get_list_idx(rf[0]);
                     uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                    EbReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                    ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                     if (ref_obj->dlf_dist_dev >= 0) {
                         prev_dlf_dist += ref_obj->dlf_dist_dev;
@@ -1277,8 +1277,8 @@ SvtErrorType svt_av2_pick_filter_level(EbPictureBufferDesc* srcBuffer, // source
                                                      2,
                                                      0);
         }
-        EB_DELETE(pcs->temp_lf_recon_pic);
-        EB_DELETE(pcs->temp_lf_recon_pic_16bit);
+        SVT_DELETE(pcs->temp_lf_recon_pic);
+        SVT_DELETE(pcs->temp_lf_recon_pic_16bit);
     }
 
     return SVT_ErrorNone;

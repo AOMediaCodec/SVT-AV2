@@ -23,7 +23,7 @@ void svt_print_alloc_fail_impl(const char* file, int line) {
 #include "definitions.h"
 #include "svt_threads.h"
 
-static EbHandle g_malloc_mutex;
+static Handle g_malloc_mutex;
 
 static void malloc_mutex_cleanup(void) {
     svt_destroy_mutex(g_malloc_mutex);
@@ -37,7 +37,7 @@ static ONCE_ROUTINE(create_malloc_mutex) {
 
 DEFINE_ONCE(g_malloc_once);
 
-static EbHandle get_malloc_mutex() {
+static Handle get_malloc_mutex() {
     svt_run_once(&g_malloc_once, create_malloc_mutex);
     return g_malloc_mutex;
 }
@@ -53,7 +53,7 @@ typedef struct MemoryEntry {
     void*       ptr;
     size_t      count;
     const char* file;
-    EbPtrType   type;
+    PtrType     type;
     uint32_t    line;
 } MemoryEntry;
 
@@ -123,15 +123,15 @@ static bool for_each_hash_entry(MemoryEntry* bucket, uint32_t start, Predicate p
 
 static bool for_each_mem_entry(uint32_t start, Predicate pred, void* param) {
     bool     ret;
-    EbHandle m = get_malloc_mutex();
+    Handle   m = get_malloc_mutex();
     svt_block_on_mutex(m);
     ret = for_each_hash_entry(g_mem_entry, start, pred, param);
     svt_release_mutex(m);
     return ret;
 }
 
-static const char* mem_type_name(EbPtrType type) {
-    static const char* name[EB_PTR_TYPE_TOTAL] = {
+static const char* mem_type_name(PtrType type) {
+    static const char* name[SVT_PTR_TYPE_TOTAL] = {
         "malloced memory", "calloced memory", "aligned memory", "mutex", "semaphore", "thread"};
     return name[type];
 }
@@ -147,8 +147,8 @@ static bool add_mem_entry(MemoryEntry* e, void* param) {
 static bool remove_mem_entry(MemoryEntry* e, void* param) {
     MemoryEntry* item = param;
     if (e->ptr == item->ptr) {
-        // The second case is a special case, we use EB_FREE to free calloced memory
-        if (e->type == item->type || (e->type == EB_C_PTR && item->type == EB_N_PTR)) {
+        // The second case is a special case, we use SVT_FREE to free calloced memory
+        if (e->type == item->type || (e->type == SVT_C_PTR && item->type == SVT_N_PTR)) {
             e->ptr = NULL;
             return true;
         }
@@ -157,7 +157,7 @@ static bool remove_mem_entry(MemoryEntry* e, void* param) {
 }
 
 typedef struct MemSummary {
-    size_t   amount[EB_PTR_TYPE_TOTAL];
+    size_t   amount[SVT_PTR_TYPE_TOTAL];
     uint32_t occupied;
 } MemSummary;
 
@@ -202,7 +202,7 @@ static bool add_location(MemoryEntry* e, void* param) {
 }
 
 static bool collect_mem(MemoryEntry* e, void* param) {
-    EbPtrType* type = param;
+    PtrType* type = param;
     if (e->ptr && e->type == *type) {
         for_each_hash_entry(g_profile_entry, 0, add_location, e);
     }
@@ -217,8 +217,8 @@ static int compare_count(const void* a, const void* b) {
 }
 
 static void print_top_10_locations() {
-    EbHandle  m    = get_malloc_mutex();
-    EbPtrType type = EB_N_PTR;
+    Handle  m    = get_malloc_mutex();
+    PtrType type = SVT_N_PTR;
     svt_block_on_mutex(m);
     g_profile_entry = calloc(MEM_ENTRY_SIZE, sizeof(*g_profile_entry));
     if (!g_profile_entry) {
@@ -263,18 +263,18 @@ void svt_print_memory_usage() {
 
     for_each_mem_entry(0, count_mem_entry, &sum);
     SVT_INFO("SVT Memory Usage:\n");
-    get_memory_usage_and_scale(sum.amount[EB_N_PTR] + sum.amount[EB_C_PTR] + sum.amount[EB_A_PTR], &usage, &scale);
+    get_memory_usage_and_scale(sum.amount[SVT_N_PTR] + sum.amount[SVT_C_PTR] + sum.amount[SVT_A_PTR], &usage, &scale);
     SVT_INFO("    total allocated memory:       %.2lf %cB\n", usage, scale);
-    get_memory_usage_and_scale(sum.amount[EB_N_PTR], &usage, &scale);
+    get_memory_usage_and_scale(sum.amount[SVT_N_PTR], &usage, &scale);
     SVT_INFO("        malloced memory:          %.2lf %cB\n", usage, scale);
-    get_memory_usage_and_scale(sum.amount[EB_C_PTR], &usage, &scale);
+    get_memory_usage_and_scale(sum.amount[SVT_C_PTR], &usage, &scale);
     SVT_INFO("        callocated memory:        %.2lf %cB\n", usage, scale);
-    get_memory_usage_and_scale(sum.amount[EB_A_PTR], &usage, &scale);
+    get_memory_usage_and_scale(sum.amount[SVT_A_PTR], &usage, &scale);
     SVT_INFO("        allocated aligned memory: %.2lf %cB\n", usage, scale);
 
-    SVT_INFO("    mutex count: %zu\n", sum.amount[EB_MUTEX]);
-    SVT_INFO("    semaphore count: %zu\n", sum.amount[EB_SEMAPHORE]);
-    SVT_INFO("    thread count: %zu\n", sum.amount[EB_THREAD]);
+    SVT_INFO("    mutex count: %zu\n", sum.amount[SVT_MUTEX]);
+    SVT_INFO("    semaphore count: %zu\n", sum.amount[SVT_SEMAPHORE]);
+    SVT_INFO("    thread count: %zu\n", sum.amount[SVT_THREAD]);
     SVT_INFO("    hash table fulless: %f, hash bucket is %s\n",
              (double)sum.occupied / MEM_ENTRY_SIZE,
              (double)sum.occupied / MEM_ENTRY_SIZE < .3 ? "healthy" : "too full");
@@ -284,14 +284,14 @@ void svt_print_memory_usage() {
 }
 
 void svt_increase_component_count() {
-    EbHandle m = get_malloc_mutex();
+    Handle m = get_malloc_mutex();
     svt_block_on_mutex(m);
     g_component_count++;
     svt_release_mutex(m);
 }
 
 void svt_decrease_component_count() {
-    EbHandle m = get_malloc_mutex();
+    Handle m = get_malloc_mutex();
     svt_block_on_mutex(m);
     g_component_count--;
     if (!g_component_count) {
@@ -304,7 +304,7 @@ void svt_decrease_component_count() {
     svt_release_mutex(m);
 }
 
-void svt_add_mem_entry_impl(void* ptr, EbPtrType type, size_t count, const char* file, uint32_t line) {
+void svt_add_mem_entry_impl(void* ptr, PtrType type, size_t count, const char* file, uint32_t line) {
     if (for_each_mem_entry(hash(ptr),
                            add_mem_entry,
                            &(MemoryEntry){.ptr = ptr, .type = type, .count = count, .file = file, .line = line})) {
@@ -318,7 +318,7 @@ void svt_add_mem_entry_impl(void* ptr, EbPtrType type, size_t count, const char*
     }
 }
 
-void svt_remove_mem_entry(void* ptr, EbPtrType type) {
+void svt_remove_mem_entry(void* ptr, PtrType type) {
     if (!ptr) {
         return;
     }

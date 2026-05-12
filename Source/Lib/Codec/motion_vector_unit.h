@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMotionVectorUnit_h
-#define EbMotionVectorUnit_h
+#ifndef motion_vector_unit_h
+#define motion_vector_unit_h
 
 #include "definitions.h"
 #ifdef __cplusplus
@@ -19,4 +19,4 @@ extern "C" {
 #ifdef __cplusplus
 }
 #endif
-#endif // EbMotionVectorUnit_h
+#endif // motion_vector_unit_h

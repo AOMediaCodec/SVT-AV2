@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEncHandle_h
-#define EbEncHandle_h
+#ifndef enc_handle_h
+#define enc_handle_h
 
 #include "definitions.h"
 #include "svt_av2_enc.h"
@@ -19,106 +19,106 @@
 #include "sequence_control_set.h"
 #include "object.h"
 
-struct _EbThreadContext {
-    EbDctor dctor;
-    EbPtr   priv;
+struct _ThreadContext {
+    Dctor dctor;
+    Ptr   priv;
 };
 
 /**************************************
  * Component Private Data
  **************************************/
-struct _EbEncHandle {
-    EbDctor dctor;
+struct _EncHandle {
+    Dctor dctor;
     // Full Results Count
     uint32_t scs_pool_total_count;
 
     // Config Set Pool & Active Array
-    EbSystemResource*             scs_pool_ptr;
-    EbSequenceControlSetInstance* scs_instance;
+    SystemResource*             scs_pool_ptr;
+    SequenceControlSetInstance* scs_instance;
 
     // Full Results
-    EbSystemResource* picture_control_set_pool_ptr;
+    SystemResource* picture_control_set_pool_ptr;
 
-    EbSystemResource* enc_dec_pool_ptr;
+    SystemResource* enc_dec_pool_ptr;
 
     //ParentControlSet
-    EbSystemResource* picture_parent_control_set_pool_ptr;
-    EbSystemResource* me_pool_ptr;
+    SystemResource* picture_parent_control_set_pool_ptr;
+    SystemResource* me_pool_ptr;
     // Picture Buffers
-    EbSystemResource* reference_picture_pool_ptr;
-    EbSystemResource* tpl_reference_picture_pool_ptr;
-    EbSystemResource* pa_reference_picture_pool_ptr;
+    SystemResource* reference_picture_pool_ptr;
+    SystemResource* tpl_reference_picture_pool_ptr;
+    SystemResource* pa_reference_picture_pool_ptr;
 
     // Overlay input picture
-    EbSystemResource* overlay_input_picture_pool_ptr;
+    SystemResource* overlay_input_picture_pool_ptr;
 
     // Thread Handles
-    EbHandle  resource_coordination_thread_handle;
-    EbHandle* picture_analysis_thread_handle_array;
-    EbHandle  picture_decision_thread_handle;
-    EbHandle* motion_estimation_thread_handle_array;
-    EbHandle  initial_rate_control_thread_handle;
-    EbHandle* source_based_operations_thread_handle_array;
-    EbHandle* tpl_disp_thread_handle_array;
-    EbHandle  picture_manager_thread_handle;
-    EbHandle  rate_control_thread_handle;
-    EbHandle* mode_decision_configuration_thread_handle_array;
-    EbHandle* enc_dec_thread_handle_array;
-    EbHandle* entropy_coding_thread_handle_array;
-    EbHandle* dlf_thread_handle_array;
-    EbHandle* cdef_thread_handle_array;
-    EbHandle* rest_thread_handle_array;
+    Handle  resource_coordination_thread_handle;
+    Handle* picture_analysis_thread_handle_array;
+    Handle  picture_decision_thread_handle;
+    Handle* motion_estimation_thread_handle_array;
+    Handle  initial_rate_control_thread_handle;
+    Handle* source_based_operations_thread_handle_array;
+    Handle* tpl_disp_thread_handle_array;
+    Handle  picture_manager_thread_handle;
+    Handle  rate_control_thread_handle;
+    Handle* mode_decision_configuration_thread_handle_array;
+    Handle* enc_dec_thread_handle_array;
+    Handle* entropy_coding_thread_handle_array;
+    Handle* dlf_thread_handle_array;
+    Handle* cdef_thread_handle_array;
+    Handle* rest_thread_handle_array;
 
-    EbHandle packetization_thread_handle;
+    Handle packetization_thread_handle;
 
     // Contexts
-    EbThreadContext*  resource_coordination_context_ptr;
-    EbThreadContext** picture_analysis_context_ptr_array;
-    EbThreadContext*  picture_decision_context_ptr;
-    EbThreadContext** motion_estimation_context_ptr_array;
-    EbThreadContext*  initial_rate_control_context_ptr;
-    EbThreadContext** source_based_operations_context_ptr_array;
-    EbThreadContext** tpl_disp_context_ptr_array;
-    EbThreadContext*  picture_manager_context_ptr;
-    EbThreadContext*  rate_control_context_ptr;
-    EbThreadContext** mode_decision_configuration_context_ptr_array;
-    EbThreadContext** enc_dec_context_ptr_array;
-    EbThreadContext** entropy_coding_context_ptr_array;
-    EbThreadContext** dlf_context_ptr_array;
-    EbThreadContext** cdef_context_ptr_array;
-    EbThreadContext** rest_context_ptr_array;
-    EbThreadContext*  packetization_context_ptr;
+    ThreadContext*  resource_coordination_context_ptr;
+    ThreadContext** picture_analysis_context_ptr_array;
+    ThreadContext*  picture_decision_context_ptr;
+    ThreadContext** motion_estimation_context_ptr_array;
+    ThreadContext*  initial_rate_control_context_ptr;
+    ThreadContext** source_based_operations_context_ptr_array;
+    ThreadContext** tpl_disp_context_ptr_array;
+    ThreadContext*  picture_manager_context_ptr;
+    ThreadContext*  rate_control_context_ptr;
+    ThreadContext** mode_decision_configuration_context_ptr_array;
+    ThreadContext** enc_dec_context_ptr_array;
+    ThreadContext** entropy_coding_context_ptr_array;
+    ThreadContext** dlf_context_ptr_array;
+    ThreadContext** cdef_context_ptr_array;
+    ThreadContext** rest_context_ptr_array;
+    ThreadContext*  packetization_context_ptr;
 
     // System Resource Managers
-    EbSystemResource* input_buffer_resource_ptr;
-    EbSystemResource* input_y8b_buffer_resource_ptr;
-    EbSystemResource* input_cmd_resource_ptr;
-    EbSystemResource* output_stream_buffer_resource_ptr;
-    EbSystemResource* output_recon_buffer_resource_ptr;
-    EbSystemResource* resource_coordination_results_resource_ptr;
-    EbSystemResource* picture_analysis_results_resource_ptr;
-    EbSystemResource* picture_decision_results_resource_ptr;
-    EbSystemResource* motion_estimation_results_resource_ptr;
-    EbSystemResource* initial_rate_control_results_resource_ptr;
-    EbSystemResource* picture_demux_results_resource_ptr;
-    EbSystemResource* tpl_disp_res_srm;
-    EbSystemResource* rate_control_tasks_resource_ptr;
-    EbSystemResource* rate_control_results_resource_ptr;
-    EbSystemResource* enc_dec_tasks_resource_ptr;
-    EbSystemResource* enc_dec_results_resource_ptr;
-    EbSystemResource* entropy_coding_results_resource_ptr;
-    EbSystemResource* dlf_results_resource_ptr;
-    EbSystemResource* cdef_results_resource_ptr;
-    EbSystemResource* rest_results_resource_ptr;
+    SystemResource* input_buffer_resource_ptr;
+    SystemResource* input_y8b_buffer_resource_ptr;
+    SystemResource* input_cmd_resource_ptr;
+    SystemResource* output_stream_buffer_resource_ptr;
+    SystemResource* output_recon_buffer_resource_ptr;
+    SystemResource* resource_coordination_results_resource_ptr;
+    SystemResource* picture_analysis_results_resource_ptr;
+    SystemResource* picture_decision_results_resource_ptr;
+    SystemResource* motion_estimation_results_resource_ptr;
+    SystemResource* initial_rate_control_results_resource_ptr;
+    SystemResource* picture_demux_results_resource_ptr;
+    SystemResource* tpl_disp_res_srm;
+    SystemResource* rate_control_tasks_resource_ptr;
+    SystemResource* rate_control_results_resource_ptr;
+    SystemResource* enc_dec_tasks_resource_ptr;
+    SystemResource* enc_dec_results_resource_ptr;
+    SystemResource* entropy_coding_results_resource_ptr;
+    SystemResource* dlf_results_resource_ptr;
+    SystemResource* cdef_results_resource_ptr;
+    SystemResource* rest_results_resource_ptr;
 
     // Callbacks
-    EbCallback* app_callback_ptr;
+    Callback* app_callback_ptr;
 
-    EbFifo* input_buffer_producer_fifo_ptr;
-    EbFifo* input_cmd_producer_fifo_ptr;
-    EbFifo* input_y8b_buffer_producer_fifo_ptr;
-    EbFifo* output_stream_buffer_consumer_fifo_ptr;
-    EbFifo* output_recon_buffer_consumer_fifo_ptr;
+    Fifo* input_buffer_producer_fifo_ptr;
+    Fifo* input_cmd_producer_fifo_ptr;
+    Fifo* input_y8b_buffer_producer_fifo_ptr;
+    Fifo* output_stream_buffer_consumer_fifo_ptr;
+    Fifo* output_recon_buffer_consumer_fifo_ptr;
 
     bool eos_received; // used to signal we received the EOS from the app
     bool eos_sent; // used to signal we sent the EOS to the app
@@ -127,4 +127,4 @@ struct _EbEncHandle {
 };
 
 void set_segments_numbers(SequenceControlSet* scs);
-#endif // EbEncHandle_h
+#endif // enc_handle_h

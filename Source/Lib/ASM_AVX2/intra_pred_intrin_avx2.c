@@ -2278,14 +2278,14 @@ static void dr_prediction_z3_32x16_avx2(uint8_t* dst, ptrdiff_t stride, const ui
 
 static void dr_prediction_z3_32x64_avx2(uint8_t* dst, ptrdiff_t stride, const uint8_t* left, int32_t upsample_left,
                                         int32_t dy) {
-    EB_ALIGN(32) uint8_t dst_t[64 * 32];
+    SVT_ALIGN(32) uint8_t dst_t[64 * 32];
     dr_prediction_z1_64xn_avx2(32, dst_t, 64, left, upsample_left, dy);
     transpose(dst_t, 64, dst, stride, 32, 64);
 }
 
 static void dr_prediction_z3_64x32_avx2(uint8_t* dst, ptrdiff_t stride, const uint8_t* left, int32_t upsample_left,
                                         int32_t dy) {
-    EB_ALIGN(32) uint8_t dst_t[32 * 64];
+    SVT_ALIGN(32) uint8_t dst_t[32 * 64];
     dr_prediction_z1_32xn_avx2(64, dst_t, 32, left, upsample_left, dy);
     transpose(dst_t, 32, dst, stride, 64, 32);
     return;
@@ -2293,7 +2293,7 @@ static void dr_prediction_z3_64x32_avx2(uint8_t* dst, ptrdiff_t stride, const ui
 
 static void dr_prediction_z3_16x64_avx2(uint8_t* dst, ptrdiff_t stride, const uint8_t* left, int32_t upsample_left,
                                         int32_t dy) {
-    EB_ALIGN(32) uint8_t dst_t[64 * 16];
+    SVT_ALIGN(32) uint8_t dst_t[64 * 16];
     dr_prediction_z1_64xn_avx2(16, dst_t, 64, left, upsample_left, dy);
     transpose(dst_t, 64, dst, stride, 16, 64);
 }

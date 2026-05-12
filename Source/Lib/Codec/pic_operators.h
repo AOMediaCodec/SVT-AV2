@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureOperators_h
-#define EbPictureOperators_h
+#ifndef pic_operators_h
+#define pic_operators_h
 
 #include "picture_operators_c.h"
 #include "definitions.h"
@@ -70,11 +70,11 @@ void svt_residual_kernel16bit_c(uint16_t* input, uint32_t input_stride, uint16_t
 void svt_residual_kernel8bit_c(uint8_t* input, uint32_t input_stride, uint8_t* pred, uint32_t pred_stride,
                                int16_t* residual, uint32_t residual_stride, uint32_t area_width, uint32_t area_height);
 
-void svt_aom_generate_padding(EbByte src_pic, uint32_t src_stride, uint32_t original_src_width,
+void svt_aom_generate_padding(Byte src_pic, uint32_t src_stride, uint32_t original_src_width,
                               uint32_t original_src_height, uint32_t padding_width, uint32_t padding_height);
 
 void svt_aom_generate_padding_compressed_10bit(
-    EbByte   src_pic, //output paramter, pointer to the source picture to be padded.
+    Byte     src_pic, //output paramter, pointer to the source picture to be padded.
     uint32_t src_stride, //input paramter, the stride of the source picture to be padded.
     uint32_t original_src_width, //input paramter, the width of the source picture which excludes the padding.
     uint32_t original_src_height, //input paramter, the height of the source picture which excludes the padding.
@@ -84,24 +84,23 @@ void svt_aom_generate_padding_compressed_10bit(
 void svt_aom_generate_padding16_bit(uint16_t* src_pic, uint32_t src_stride, uint32_t original_src_width,
                                     uint32_t original_src_height, uint32_t padding_width, uint32_t padding_height);
 
-void pad_input_picture(EbByte src_pic, uint32_t src_stride, uint32_t original_src_width, uint32_t original_src_height,
+void pad_input_picture(Byte src_pic, uint32_t src_stride, uint32_t original_src_width, uint32_t original_src_height,
                        uint32_t pad_right, uint32_t pad_bottom);
 
 void svt_aom_pad_input_picture_16bit(uint16_t* src_pic, uint32_t src_stride, uint32_t original_src_width,
                                      uint32_t original_src_height, uint32_t pad_right, uint32_t pad_bottom);
 
-void svt_aom_pack_2d_pic(EbPictureBufferDesc* input_picture, uint16_t* packed[3]);
-void svt_aom_convert_pic_8bit_to_16bit(EbPictureBufferDesc* src_8bit, EbPictureBufferDesc* dst_16bit, uint16_t ss_x,
+void svt_aom_pack_2d_pic(PictureBufferDesc* input_picture, uint16_t* packed[3]);
+void svt_aom_convert_pic_8bit_to_16bit(PictureBufferDesc* src_8bit, PictureBufferDesc* dst_16bit, uint16_t ss_x,
                                        uint16_t ss_y);
-void svt_aom_copy_buffer_info(EbPictureBufferDesc* src_ptr, EbPictureBufferDesc* dst_ptr);
+void svt_aom_copy_buffer_info(PictureBufferDesc* src_ptr, PictureBufferDesc* dst_ptr);
 void svt_aom_yv12_copy_y_c(const Yv12BufferConfig* src_ybc, Yv12BufferConfig* dst_ybc);
 void svt_aom_yv12_copy_u_c(const Yv12BufferConfig* src_bc, Yv12BufferConfig* dst_bc);
 void svt_aom_yv12_copy_v_c(const Yv12BufferConfig* src_bc, Yv12BufferConfig* dst_bc);
-void svt_aom_pack_highbd_pic(const EbPictureBufferDesc* pic_ptr, uint16_t* buffer_16bit[3], uint32_t ss_x,
-                             uint32_t ss_y);
-void svt_aom_unpack_highbd_pic(uint16_t* buffer_highbd[3], EbPictureBufferDesc* pic_ptr, uint32_t ss_x, uint32_t ss_y);
+void svt_aom_pack_highbd_pic(const PictureBufferDesc* pic_ptr, uint16_t* buffer_16bit[3], uint32_t ss_x, uint32_t ss_y);
+void svt_aom_unpack_highbd_pic(uint16_t* buffer_highbd[3], PictureBufferDesc* pic_ptr, uint32_t ss_x, uint32_t ss_y);
 
-static inline void svt_av2_picture_copy_y(EbPictureBufferDesc* src, uint32_t src_origin_index, EbPictureBufferDesc* dst,
+static inline void svt_av2_picture_copy_y(PictureBufferDesc* src, uint32_t src_origin_index, PictureBufferDesc* dst,
                                           uint32_t dst_origin_index, uint32_t area_width, uint32_t area_height,
                                           bool hbd) {
     if (hbd) {
@@ -121,9 +120,9 @@ static inline void svt_av2_picture_copy_y(EbPictureBufferDesc* src, uint32_t src
     }
 }
 
-static inline void svt_av2_picture_copy_cb(EbPictureBufferDesc* src, uint32_t src_origin_index,
-                                           EbPictureBufferDesc* dst, uint32_t dst_origin_index, uint32_t area_width,
-                                           uint32_t area_height, bool hbd) {
+static inline void svt_av2_picture_copy_cb(PictureBufferDesc* src, uint32_t src_origin_index, PictureBufferDesc* dst,
+                                           uint32_t dst_origin_index, uint32_t area_width, uint32_t area_height,
+                                           bool hbd) {
     if (hbd) {
         svt_av2_copy_wxh_16bit((uint16_t*)src->u_buffer + src_origin_index,
                                src->u_stride,
@@ -141,9 +140,9 @@ static inline void svt_av2_picture_copy_cb(EbPictureBufferDesc* src, uint32_t sr
     }
 }
 
-static inline void svt_av2_picture_copy_cr(EbPictureBufferDesc* src, uint32_t src_origin_index,
-                                           EbPictureBufferDesc* dst, uint32_t dst_origin_index, uint32_t area_width,
-                                           uint32_t area_height, bool hbd) {
+static inline void svt_av2_picture_copy_cr(PictureBufferDesc* src, uint32_t src_origin_index, PictureBufferDesc* dst,
+                                           uint32_t dst_origin_index, uint32_t area_width, uint32_t area_height,
+                                           bool hbd) {
     if (hbd) {
         svt_av2_copy_wxh_16bit((uint16_t*)src->v_buffer + src_origin_index,
                                src->v_stride,
@@ -164,4 +163,4 @@ static inline void svt_av2_picture_copy_cr(EbPictureBufferDesc* src, uint32_t sr
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPictureOperators_h
+#endif // pic_operators_h

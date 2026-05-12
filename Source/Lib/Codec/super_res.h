@@ -10,8 +10,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbSuperRes_h
-#define EbSuperRes_h
+#ifndef super_res_h
+#define super_res_h
 
 #ifdef __cplusplus
 extern "C" {
@@ -33,4 +33,4 @@ void svt_av2_upscale_normative_rows(const Av1Common* cm, const uint8_t* src, int
 #ifdef __cplusplus
 }
 #endif
-#endif // EbSuperRes_h
+#endif // super_res_h

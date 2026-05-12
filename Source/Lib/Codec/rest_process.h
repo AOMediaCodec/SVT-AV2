@@ -9,15 +9,15 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbRestProcess_h
-#define EbRestProcess_h
+#ifndef rest_process_h
+#define rest_process_h
 
 #include "definitions.h"
 
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_rest_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+SvtErrorType svt_aom_rest_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
                                        int demux_index);
 
 void* svt_aom_rest_kernel(void* input_ptr);

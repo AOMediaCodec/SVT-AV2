@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureManagerQueue_h
-#define EbPictureManagerQueue_h
+#ifndef pic_manager_queue_h
+#define pic_manager_queue_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -26,8 +26,8 @@ extern "C" {
 struct ReferenceQueueEntry; // empty struct definition
 
 typedef struct InputQueueEntry {
-    EbDctor          dctor;
-    EbObjectWrapper* input_object_ptr;
+    Dctor            dctor;
+    ObjectWrapper*   input_object_ptr;
     uint32_t         use_count;
     bool             memory_mgmt_loop_done;
     bool             rate_control_loop_done;
@@ -38,11 +38,11 @@ typedef struct InputQueueEntry {
      * Reference Queue Entry
      ************************************************/
 typedef struct ReferenceQueueEntry {
-    EbDctor dctor;
+    Dctor dctor;
 
     uint64_t         picture_number;
     uint64_t         decode_order;
-    EbObjectWrapper* reference_object_ptr;
+    ObjectWrapper*   reference_object_ptr;
     bool             release_enable;
     bool             reference_available;
     bool             is_ref;
@@ -67,4 +67,4 @@ SvtErrorType svt_aom_reference_queue_entry_ctor(ReferenceQueueEntry* entry_ptr);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPictureManagerQueue_h
+#endif // pic_manager_queue_h

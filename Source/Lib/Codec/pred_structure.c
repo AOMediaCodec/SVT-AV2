@@ -483,10 +483,10 @@ PredictionStructure* svt_aom_get_prediction_structure(PredictionStructureGroup* 
     return pred_struct_group_ptr->prediction_structure_ptr_array[pred_struct_index];
 }
 
-static void prediction_structure_dctor(EbPtr p) {
+static void prediction_structure_dctor(Ptr p) {
     PredictionStructure* obj = (PredictionStructure*)p;
     if (obj->pred_struct_entry_ptr_array) {
-        EB_FREE_2D(obj->pred_struct_entry_ptr_array);
+        SVT_FREE_2D(obj->pred_struct_entry_ptr_array);
     }
 }
 
@@ -680,7 +680,7 @@ static SvtErrorType prediction_structure_ctor(PredictionStructure*             p
     pred_struct->init_pic_index = 0;
 
     // Allocate the entry array
-    EB_CALLOC_2D(pred_struct->pred_struct_entry_ptr_array, pred_struct->pred_struct_entry_count, 1);
+    SVT_CALLOC_2D(pred_struct->pred_struct_entry_ptr_array, pred_struct->pred_struct_entry_count, 1);
 
     //----------------------------------------
     // Construct Steady-state Pictures
@@ -700,9 +700,9 @@ static SvtErrorType prediction_structure_ctor(PredictionStructure*             p
     return SVT_ErrorNone;
 }
 
-static void prediction_structure_group_dctor(EbPtr p) {
+static void prediction_structure_group_dctor(Ptr p) {
     PredictionStructureGroup* obj = (PredictionStructureGroup*)p;
-    EB_DELETE_PTR_ARRAY(obj->prediction_structure_ptr_array, obj->prediction_structure_count);
+    SVT_DELETE_PTR_ARRAY(obj->prediction_structure_ptr_array, obj->prediction_structure_count);
 }
 
 /*************************************************
@@ -728,16 +728,16 @@ SvtErrorType svt_aom_prediction_structure_group_ctor(PredictionStructureGroup* p
     pred_struct_group_ptr->dctor = prediction_structure_group_dctor;
 
     pred_struct_group_ptr->prediction_structure_count = MAX_TEMPORAL_LAYERS * PRED_TOTAL_COUNT;
-    EB_ALLOC_PTR_ARRAY(pred_struct_group_ptr->prediction_structure_ptr_array,
-                       pred_struct_group_ptr->prediction_structure_count);
+    SVT_ALLOC_PTR_ARRAY(pred_struct_group_ptr->prediction_structure_ptr_array,
+                        pred_struct_group_ptr->prediction_structure_count);
     for (uint32_t hierarchical_levels = 0; hierarchical_levels < MAX_TEMPORAL_LAYERS; hierarchical_levels++) {
         for (PredStructure pred_type = 0; pred_type < PRED_TOTAL_COUNT; ++pred_type) {
             uint32_t pred_struct_index = PRED_STRUCT_INDEX(hierarchical_levels, pred_type);
 
-            EB_NEW(pred_struct_group_ptr->prediction_structure_ptr_array[pred_struct_index],
-                   prediction_structure_ctor,
-                   &g_prediction_structure_config_array[hierarchical_levels],
-                   pred_type);
+            SVT_NEW(pred_struct_group_ptr->prediction_structure_ptr_array[pred_struct_index],
+                    prediction_structure_ctor,
+                    &g_prediction_structure_config_array[hierarchical_levels],
+                    pred_type);
         }
     }
     return SVT_ErrorNone;

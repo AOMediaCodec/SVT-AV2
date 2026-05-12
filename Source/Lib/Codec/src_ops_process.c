@@ -39,36 +39,36 @@
  * Context
  **************************************/
 typedef struct SourceBasedOperationsContext {
-    EbDctor  dctor;
-    EbFifo*  initial_rate_control_results_input_fifo_ptr;
-    EbFifo*  picture_demux_results_output_fifo_ptr;
-    EbFifo*  sbo_output_fifo_ptr;
+    Dctor    dctor;
+    Fifo*    initial_rate_control_results_input_fifo_ptr;
+    Fifo*    picture_demux_results_output_fifo_ptr;
+    Fifo*    sbo_output_fifo_ptr;
     uint8_t* y_mean_ptr;
     uint8_t* cr_mean_ptr;
     uint8_t* cb_mean_ptr;
 } SourceBasedOperationsContext;
 
 typedef struct TplDispenserContext {
-    EbDctor  dctor;
-    EbFifo*  tpl_disp_input_fifo_ptr;
-    EbFifo*  tpl_disp_fb_fifo_ptr;
+    Dctor    dctor;
+    Fifo*    tpl_disp_input_fifo_ptr;
+    Fifo*    tpl_disp_fb_fifo_ptr;
     uint32_t sb_index;
     uint32_t coded_sb_count;
 } TplDispenserContext;
 
-static void source_based_operations_context_dctor(EbPtr p) {
-    EbThreadContext*              thread_ctx = (EbThreadContext*)p;
+static void source_based_operations_context_dctor(Ptr p) {
+    ThreadContext*                thread_ctx = (ThreadContext*)p;
     SourceBasedOperationsContext* obj        = (SourceBasedOperationsContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /************************************************
  * Source Based Operation Context Constructor
  ************************************************/
-SvtErrorType svt_aom_source_based_operations_context_ctor(EbThreadContext*   thread_ctx,
-                                                          const EbEncHandle* enc_handle_ptr, int tpl_index, int index) {
+SvtErrorType svt_aom_source_based_operations_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
+                                                          int tpl_index, int index) {
     SourceBasedOperationsContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = source_based_operations_context_dctor;
 
@@ -86,19 +86,19 @@ SvtErrorType svt_aom_source_based_operations_context_ctor(EbThreadContext*   thr
 /*
      TPL dispenser context dctor
 */
-static void tpl_disp_context_dctor(EbPtr p) {
-    EbThreadContext*     thread_ctx = (EbThreadContext*)p;
+static void tpl_disp_context_dctor(Ptr p) {
+    ThreadContext*       thread_ctx = (ThreadContext*)p;
     TplDispenserContext* obj        = (TplDispenserContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /*
      TPL dispenser context cctor
 */
-SvtErrorType svt_aom_tpl_disp_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index,
+SvtErrorType svt_aom_tpl_disp_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index,
                                            int tasks_index) {
     TplDispenserContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
 
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = tpl_disp_context_dctor;
@@ -136,8 +136,8 @@ static void tpl_regular_setup_me_refs(PictureParentControlSet* base_pcs, Picture
                 }
             }
 
-            EbPaReferenceObject* ref_obj =
-                (EbPaReferenceObject*)cur_pcs->ref_pa_pic_ptr_array[list_index][ref_idx]->object_ptr;
+            PaReferenceObject* ref_obj =
+                (PaReferenceObject*)cur_pcs->ref_pa_pic_ptr_array[list_index][ref_idx]->object_ptr;
 
             cur_pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_idx].picture_number = ref_obj->picture_number;
             cur_pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_idx].picture_ptr    = ref_obj->input_padded_pic;
@@ -157,14 +157,14 @@ static void tpl_prep_info(PictureParentControlSet* pcs) {
 
         pcs_tpl->tpl_data.tpl_ref0_count = 0;
         pcs_tpl->tpl_data.tpl_ref1_count = 0;
-        EB_MEMSET(
+        SVT_MEMSET(
             pcs_tpl->tpl_data.ref_in_slide_window, 0, MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH * sizeof(bool));
-        EB_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array[REF_LIST_0],
-                  0,
-                  REF_LIST_MAX_DEPTH * sizeof(EbDownScaledBufDescPtrArray));
-        EB_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array[REF_LIST_1],
-                  0,
-                  REF_LIST_MAX_DEPTH * sizeof(EbDownScaledBufDescPtrArray));
+        SVT_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array[REF_LIST_0],
+                   0,
+                   REF_LIST_MAX_DEPTH * sizeof(DownScaledBufDescPtrArray));
+        SVT_MEMSET(pcs_tpl->tpl_data.tpl_ref_ds_ptr_array[REF_LIST_1],
+                   0,
+                   REF_LIST_MAX_DEPTH * sizeof(DownScaledBufDescPtrArray));
 
         pcs_tpl->tpl_data.tpl_slice_type           = pcs_tpl->slice_type;
         pcs_tpl->tpl_data.tpl_temporal_layer_index = pcs_tpl->temporal_layer_index;
@@ -231,7 +231,7 @@ void generate_lambda_scaling_factor(PictureParentControlSet* pcs, int64_t mc_dep
 static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coeff, TranLow* qcoeff, TranLow* dqcoeff,
                                           TxSize tx_size, uint16_t* eob, int64_t* recon_error, int64_t* sse) {
     const ScanOrder* const scan_order = get_scan_order(tx_size, DCT_DCT);
-    int                    pix_num    = 1 << eb_num_pels_log2_lookup[txsize_to_bsize[tx_size]];
+    int                    pix_num    = 1 << svt_num_pels_log2_lookup[txsize_to_bsize[tx_size]];
     const int              shift      = tx_size == SV1_TX_32X32 ? 0 : 2;
 
 #if CONFIG_EXTQUANT // TODO: is hbd the proper function to use?
@@ -288,7 +288,7 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
 static int rate_estimator(TranLow* qcoeff, int eob, TxSize tx_size) {
     const ScanOrder* const scan_order = get_scan_order(tx_size, DCT_DCT);
 
-    assert((1 << eb_num_pels_log2_lookup[txsize_to_bsize[tx_size]]) >= eob);
+    assert((1 << svt_num_pels_log2_lookup[txsize_to_bsize[tx_size]]) >= eob);
 
     int rate_cost = eob + 1;
 
@@ -451,8 +451,8 @@ static void init_xd_tpl(MacroBlockD* xd, const Av1Common* const cm, const BlockS
 }
 
 // best_mv inputs the starting full-pel MV, around which subpel search is to be performed and outputs the new best subpel MV
-static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* pcs, EbPictureBufferDesc* ref_pic,
-                              EbPictureBufferDesc* input_pic, MacroBlockD* xd, const uint32_t mb_origin_x,
+static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureBufferDesc* ref_pic,
+                              PictureBufferDesc* input_pic, MacroBlockD* xd, const uint32_t mb_origin_x,
                               const uint32_t mb_origin_y, const uint8_t bsize, Mv* best_mv) {
     const Av1Common* const cm         = pcs->av1_cm;
     const BlockSize        block_size = bsize == 8 ? SV1_BLOCK_8X8
@@ -577,9 +577,9 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         : (tpl_ctrls->subsample_tx == 1)            ? sub2_tx_size_array[dispenser_search_level]
                                                     : tx_size_array[dispenser_search_level];
 
-    EbPictureBufferDesc* ref_pic_ptr;
-    EbPictureBufferDesc* input_pic = pcs->enhanced_pic;
-    EbPictureBufferDesc* recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
+    PictureBufferDesc*   ref_pic_ptr;
+    PictureBufferDesc*   input_pic = pcs->enhanced_pic;
+    PictureBufferDesc*   recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
     TplStats             tpl_stats;
 
     DECLARE_ALIGNED(16, uint8_t, predictor8[(const uint32_t)MAX_TPL_SAMPLES_PER_BLOCK * 2]);
@@ -821,7 +821,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 y_curr_mv = (me_results->me_mv_array[me_offset].y) << 3;
 
                 ref_pic_ptr =
-                    (EbPictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;
+                    (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;
 
                 if (((int)mb_origin_x + (x_curr_mv >> 3)) < -TPL_PAD) {
                     x_curr_mv = (-TPL_PAD - mb_origin_x) << 3;
@@ -1031,7 +1031,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                 ref_pic_ptr = enc_ctx->mc_flow_rec_picture_buffer[ref_frame_idx];
             } else {
                 ref_pic_ptr =
-                    (EbPictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;
+                    (PictureBufferDesc*)pcs->tpl_data.tpl_ref_ds_ptr_array[list_index][ref_pic_index].picture_ptr;
             }
 
             int32_t ref_origin_index = ((int32_t)mb_origin_x + (final_best_mv.x >> 3)) +
@@ -1250,7 +1250,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
    Assign TPL dispenser segments
 */
 static bool assign_tpl_segments(EncDecSegments* segmentPtr, uint16_t* segmentInOutIndex, TplDispResults* taskPtr,
-                                int32_t frame_idx, EbFifo* srmFifoPtr) {
+                                int32_t frame_idx, Fifo* srmFifoPtr) {
     bool     continue_processing_flag = false;
     uint32_t row_segment_index        = 0;
     uint32_t segment_index;
@@ -1336,7 +1336,7 @@ static bool assign_tpl_segments(EncDecSegments* segmentPtr, uint16_t* segmentInO
         }
 
         if (feedback_row_index > 0) {
-            EbObjectWrapper* out_results_wrapper;
+            ObjectWrapper* out_results_wrapper;
 
             svt_get_empty_object(srmFifoPtr, &out_results_wrapper);
 
@@ -1370,7 +1370,7 @@ static bool assign_tpl_segments(EncDecSegments* segmentPtr, uint16_t* segmentInO
 static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* scs, int32_t* base_rdmult,
                                   PictureParentControlSet* pcs, int32_t frame_idx,
                                   SourceBasedOperationsContext* context_ptr) {
-    EbPictureBufferDesc* recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
+    PictureBufferDesc* recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
 #if CONFIG_EXTQUANT
     int32_t qIndex = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth) +
         scs->static_config.extended_crf_qindex_offset;
@@ -1414,7 +1414,7 @@ static void tpl_mc_flow_dispenser(EncodeContext* enc_ctx, SequenceControlSet* sc
             // reset number of TPLed sbs per pic
             pcs->tpl_disp_coded_sb_count = 0;
 
-            EbObjectWrapper* out_results_wrapper;
+            ObjectWrapper* out_results_wrapper;
 
             // TPL dispenser kernel
             svt_get_empty_object(context_ptr->sbo_output_fifo_ptr, &out_results_wrapper);
@@ -1818,7 +1818,7 @@ static void init_tpl_segments(SequenceControlSet* scs, PictureParentControlSet* 
 }
 
 typedef struct TplRefList {
-    EbObjectWrapper* ref;
+    ObjectWrapper*   ref;
     int32_t          frame_idx;
     uint8_t          refresh_frame_mask;
     bool             is_valid;
@@ -1862,15 +1862,15 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
         for (int32_t frame_idx = 0; frame_idx < frames_in_sw; frame_idx++) {
             enc_ctx->poc_map_idx[frame_idx] = pcs->tpl_group[frame_idx]->picture_number;
             // NREF need recon buffer for intra pred
-            EbObjectWrapper* ref_pic_wrapper;
+            ObjectWrapper* ref_pic_wrapper;
             // Get Empty Reference Picture Object
             svt_get_empty_object(scs->enc_ctx->tpl_reference_picture_pool_fifo_ptr, &ref_pic_wrapper);
             // if resolution has changed, and the tpl_reference_picture settings do not match scs settings, update tpl reference params
-            if (((EbTplReferenceObject*)ref_pic_wrapper->object_ptr)->ref_picture_ptr->max_width !=
+            if (((TplReferenceObject*)ref_pic_wrapper->object_ptr)->ref_picture_ptr->max_width !=
                     scs->max_input_luma_width ||
-                ((EbTplReferenceObject*)ref_pic_wrapper->object_ptr)->ref_picture_ptr->max_height !=
+                ((TplReferenceObject*)ref_pic_wrapper->object_ptr)->ref_picture_ptr->max_height !=
                     scs->max_input_luma_height) {
-                svt_tpl_reference_param_update((EbTplReferenceObject*)ref_pic_wrapper->object_ptr, scs);
+                svt_tpl_reference_param_update((TplReferenceObject*)ref_pic_wrapper->object_ptr, scs);
             }
             // Give the new Reference a nominal live_count of 1
             svt_object_inc_live_count(ref_pic_wrapper, 1);
@@ -1885,7 +1885,7 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
                     tpl_ref_list[i].frame_idx          = frame_idx;
                     tpl_ref_list[i].is_valid           = true;
                     enc_ctx->mc_flow_rec_picture_buffer[frame_idx] =
-                        ((EbTplReferenceObject*)ref_pic_wrapper->object_ptr)->ref_picture_ptr;
+                        ((TplReferenceObject*)ref_pic_wrapper->object_ptr)->ref_picture_ptr;
                     break;
                 }
             }
@@ -2006,7 +2006,7 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
             }
         }
         if (pcs->tpl_group[i]->non_tf_input) {
-            EB_DELETE(pcs->tpl_group[i]->non_tf_input);
+            SVT_DELETE(pcs->tpl_group[i]->non_tf_input);
         }
     }
 
@@ -2019,13 +2019,13 @@ static SvtErrorType tpl_mc_flow(EncodeContext* enc_ctx, SequenceControlSet* scs,
 */
 
 void* svt_aom_tpl_disp_kernel(void* input_ptr) {
-    EbThreadContext*     thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*       thread_ctx  = (ThreadContext*)input_ptr;
     TplDispenserContext* context_ptr = (TplDispenserContext*)thread_ctx->priv;
-    EbObjectWrapper*     in_results_wrapper_ptr;
+    ObjectWrapper*       in_results_wrapper_ptr;
     TplDispResults*      in_results_ptr;
     for (;;) {
         // Get Input Full Object
-        EB_GET_FULL_OBJECT(context_ptr->tpl_disp_input_fifo_ptr, &in_results_wrapper_ptr);
+        SVT_GET_FULL_OBJECT(context_ptr->tpl_disp_input_fifo_ptr, &in_results_wrapper_ptr);
 
         in_results_ptr = (TplDispResults*)in_results_wrapper_ptr->object_ptr;
 
@@ -2143,14 +2143,14 @@ void* svt_aom_tpl_disp_kernel(void* input_ptr) {
 
 static void sbo_send_picture_out(SourceBasedOperationsContext* context_ptr, PictureParentControlSet* pcs,
                                  bool superres_recode) {
-    EbObjectWrapper* out_results_wrapper;
+    ObjectWrapper* out_results_wrapper;
 
     // Get Empty Results Object
     svt_get_empty_object(context_ptr->picture_demux_results_output_fifo_ptr, &out_results_wrapper);
 
     PictureDemuxResults* out_results = (PictureDemuxResults*)out_results_wrapper->object_ptr;
     out_results->pcs_wrapper         = pcs->p_pcs_wrapper_ptr;
-    out_results->picture_type        = superres_recode ? EB_PIC_SUPERRES_INPUT : EB_PIC_INPUT;
+    out_results->picture_type        = superres_recode ? SVT_PIC_SUPERRES_INPUT : SVT_PIC_INPUT;
 
     // Post the Full Results Object
     svt_post_full_object(out_results_wrapper);
@@ -2172,7 +2172,7 @@ unsigned int svt_aom_get_perpixel_variance(const uint8_t* buf, uint32_t stride, 
     unsigned int            var, sse;
     const AomVarianceFnPtr* fn_ptr = &svt_aom_mefn_ptr[block_size];
     var                            = fn_ptr->vf(buf, stride, AV1_VAR_OFFS, 0, &sse);
-    return ROUND_POWER_OF_TWO(var, eb_num_pels_log2_lookup[block_size]);
+    return ROUND_POWER_OF_TWO(var, svt_num_pels_log2_lookup[block_size]);
 }
 
 static void aom_av1_set_mb_ssim_rdmult_scaling(PictureParentControlSet* pcs) {
@@ -2261,13 +2261,13 @@ static void aom_av1_set_mb_ssim_rdmult_scaling(PictureParentControlSet* pcs) {
  * to identify spatiotemporal characteristics of the input pictures.
  ************************************************/
 void* svt_aom_source_based_operations_kernel(void* input_ptr) {
-    EbThreadContext*              thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*                thread_ctx  = (ThreadContext*)input_ptr;
     SourceBasedOperationsContext* context_ptr = (SourceBasedOperationsContext*)thread_ctx->priv;
-    EbObjectWrapper*              in_results_wrapper_ptr;
+    ObjectWrapper*                in_results_wrapper_ptr;
 
     for (;;) {
         // Get Input Full Object
-        EB_GET_FULL_OBJECT(context_ptr->initial_rate_control_results_input_fifo_ptr, &in_results_wrapper_ptr);
+        SVT_GET_FULL_OBJECT(context_ptr->initial_rate_control_results_input_fifo_ptr, &in_results_wrapper_ptr);
 
         InitialRateControlResults* in_results_ptr = (InitialRateControlResults*)in_results_wrapper_ptr->object_ptr;
         PictureParentControlSet*   pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;

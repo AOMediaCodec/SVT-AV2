@@ -9,14 +9,14 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbAppOutputivf_h
-#define EbAppOutputivf_h
+#ifndef app_output_ivf_h
+#define app_output_ivf_h
 
 #include <stdint.h>
 
 #include "app_config.h"
 
-void write_ivf_stream_header(EbConfig* app_cfg, int32_t length);
-void write_ivf_frame_header(EbConfig* app_cfg, uint32_t byte_count);
+void write_ivf_stream_header(Config* app_cfg, int32_t length);
+void write_ivf_frame_header(Config* app_cfg, uint32_t byte_count);
 
 #endif

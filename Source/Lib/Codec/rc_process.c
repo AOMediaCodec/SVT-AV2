@@ -53,7 +53,7 @@ int svt_aom_frame_is_kf_gf_arf(PictureParentControlSet* ppcs) {
         ppcs->update_type == SVT_AV2_GF_UPDATE;
 }
 
-static EbReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
+static ReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
     return pcs->ref_pic_ptr_array[ref_list][idx]->object_ptr;
 }
 
@@ -67,13 +67,13 @@ static void get_ref_intra_percentage(PictureControlSet* pcs, uint8_t* intra_perc
 
     uint8_t            iperc      = 0;
     uint8_t            ref_cnt    = 0;
-    EbReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+    ReferenceObject*   ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
     if (ref_obj_l0->slice_type != I_SLICE) {
         iperc = ref_obj_l0->intra_coded_area;
         ref_cnt++;
     }
     if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-        EbReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
+        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
         if (ref_obj_l1->slice_type != I_SLICE) {
             iperc += ref_obj_l1->intra_coded_area;
             ref_cnt++;
@@ -95,10 +95,10 @@ static void get_ref_skip_percentage(PictureControlSet* pcs, uint8_t* skip_area) 
         return;
     }
 
-    EbReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+    ReferenceObject*   ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
     uint8_t            skip_perc  = ref_obj_l0->skip_coded_area;
     if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-        EbReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
+        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
         skip_perc += ref_obj_l1->skip_coded_area;
 
         // if have two frames, divide the skip_perc by 2 to get the avg skip area
@@ -115,12 +115,12 @@ static void get_ref_hp_percentage(PictureControlSet* pcs, int16_t* hp_area) {
         return;
     }
 
-    EbReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+    ReferenceObject*   ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
     int8_t             hp_perc_l0 = ref_obj_l0->slice_type == I_SLICE ? -1 : ref_obj_l0->hp_coded_area;
 
     int8_t hp_perc_l1 = -1;
     if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-        EbReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
+        ReferenceObject* ref_obj_l1   = get_ref_obj(pcs, REF_LIST_1, 0);
         hp_perc_l1                    = ref_obj_l1->slice_type == I_SLICE ? -1 : ref_obj_l1->hp_coded_area;
     }
     if (hp_perc_l0 == -1 && hp_perc_l1 == -1) {
@@ -174,19 +174,19 @@ static void free_private_data_list(SvtBufferHeaderType* p) {
     SvtPrivDataNode* p_node = (SvtPrivDataNode*)p->p_app_private;
     while (p_node) {
         if (p_node->node_type != PRIVATE_DATA && p_node->node_type != ROI_MAP_EVENT) {
-            EB_FREE(p_node->data);
+            SVT_FREE(p_node->data);
         }
         SvtPrivDataNode* p_tmp = p_node;
         p_node                 = p_node->next;
-        EB_FREE(p_tmp);
+        SVT_FREE(p_tmp);
     }
     p->p_app_private = NULL;
 }
 
 typedef struct RateControlContext {
-    EbFifo* rate_control_input_tasks_fifo_ptr;
-    EbFifo* rate_control_output_results_fifo_ptr;
-    EbFifo* picture_decision_results_output_fifo_ptr;
+    Fifo* rate_control_input_tasks_fifo_ptr;
+    Fifo* rate_control_output_results_fifo_ptr;
+    Fifo* picture_decision_results_output_fifo_ptr;
 } RateControlContext;
 
 SvtErrorType svt_aom_rate_control_coded_frames_stats_context_ctor(coded_frames_stats_entry* entry_ptr,
@@ -197,16 +197,16 @@ SvtErrorType svt_aom_rate_control_coded_frames_stats_context_ctor(coded_frames_s
     return SVT_ErrorNone;
 }
 
-static void rate_control_context_dctor(EbPtr p) {
-    EbThreadContext*    thread_ctx = (EbThreadContext*)p;
+static void rate_control_context_dctor(Ptr p) {
+    ThreadContext*      thread_ctx = (ThreadContext*)p;
     RateControlContext* obj        = (RateControlContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
-SvtErrorType svt_aom_rate_control_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                int me_port_index) {
     RateControlContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = rate_control_context_dctor;
 
@@ -782,7 +782,7 @@ int svt_av2_calculate_boost_bits(int frame_count, int boost, int64_t total_group
  * Returns true if superres triggered (early exit needed)
  ******************************************************/
 static bool rc_handle_superres(PictureControlSet* pcs, RateControlContext* context_ptr,
-                               EbObjectWrapper* rate_control_tasks_wrapper_ptr) {
+                               ObjectWrapper* rate_control_tasks_wrapper_ptr) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = pcs->scs;
 
@@ -807,7 +807,7 @@ static bool rc_handle_superres(PictureControlSet* pcs, RateControlContext* conte
 
         for (uint32_t segment_index = 0; segment_index < ppcs->me_segments_total_count; ++segment_index) {
             // Get Empty Results Object
-            EbObjectWrapper* out_results_wrapper;
+            ObjectWrapper* out_results_wrapper;
             svt_get_empty_object(context_ptr->picture_decision_results_output_fifo_ptr, &out_results_wrapper);
 
             PictureDecisionResults* out_results = (PictureDecisionResults*)out_results_wrapper->object_ptr;
@@ -847,7 +847,7 @@ static bool rc_handle_superres(PictureControlSet* pcs, RateControlContext* conte
 
 // Process packetization feedback: update RC parameters and release resources.
 static void rc_process_packetization_feedback(PictureParentControlSet* ppcs,
-                                              const EbObjectWrapper* restrict rate_control_tasks_wrapper_ptr) {
+                                              const ObjectWrapper* restrict rate_control_tasks_wrapper_ptr) {
     SequenceControlSet* scs      = ppcs->scs;
     RateControlTasks*   rc_tasks = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
 
@@ -901,7 +901,7 @@ static void rc_process_packetization_feedback(PictureParentControlSet* ppcs,
 
 void* svt_aom_rate_control_kernel(void* input_ptr) {
     // Context
-    EbThreadContext*         thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*           thread_ctx  = (ThreadContext*)input_ptr;
     RateControlContext*      context_ptr = (RateControlContext*)thread_ctx->priv;
     SequenceControlSet*      scs;
     PictureControlSet*       pcs;
@@ -909,8 +909,8 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
 
     for (;;) {
         // Get RateControl Task
-        EbObjectWrapper* rate_control_tasks_wrapper_ptr;
-        EB_GET_FULL_OBJECT(context_ptr->rate_control_input_tasks_fifo_ptr, &rate_control_tasks_wrapper_ptr);
+        ObjectWrapper* rate_control_tasks_wrapper_ptr;
+        SVT_GET_FULL_OBJECT(context_ptr->rate_control_input_tasks_fifo_ptr, &rate_control_tasks_wrapper_ptr);
 
         RateControlTasks*    rc_tasks                = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
         RateControlTaskTypes task_type               = rc_tasks->task_type;
@@ -973,7 +973,7 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
             svt_av2_rc_init_sb_qindex(pcs, scs);
 
             // Get Empty Rate Control Results Buffer
-            EbObjectWrapper* rc_results_wrapper;
+            ObjectWrapper* rc_results_wrapper;
             svt_get_empty_object(context_ptr->rate_control_output_results_fifo_ptr, &rc_results_wrapper);
             RateControlResults* rc_results = (RateControlResults*)rc_results_wrapper->object_ptr;
             rc_results->pcs_wrapper        = rc_tasks->pcs_wrapper;

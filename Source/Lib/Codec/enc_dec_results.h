@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEncDecResults_h
-#define EbEncDecResults_h
+#ifndef enc_dec_results_h
+#define enc_dec_results_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -22,25 +22,25 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct EncDecResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
 } EncDecResults;
 
 typedef struct DlfResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor            dctor;
+    ObjectWrapper*   pcs_wrapper;
     uint32_t         segment_index;
 } DlfResults;
 
 typedef struct CdefResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor            dctor;
+    ObjectWrapper*   pcs_wrapper;
     uint32_t         segment_index;
 } CdefResults;
 
 typedef struct RestResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor            dctor;
+    ObjectWrapper*   pcs_wrapper;
     uint16_t         tile_index;
 } RestResults;
 
@@ -51,9 +51,9 @@ typedef struct EncDecResultsInitData {
 /**************************************
      * Extern Function Declarations
      **************************************/
-SvtErrorType svt_aom_enc_dec_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_enc_dec_results_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // EbEncDecResults_h
+#endif // enc_dec_results_h

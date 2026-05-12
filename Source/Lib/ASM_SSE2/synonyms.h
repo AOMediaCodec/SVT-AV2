@@ -16,7 +16,7 @@
 #include "definitions.h"
 #include "common_dsp_rtcd.h"
 
-//#define EB_TEST_SIMD_ALIGN
+//#define SVT_TEST_SIMD_ALIGN
 
 /**
   * Various reusable shorthands for x86 SIMD intrinsics.

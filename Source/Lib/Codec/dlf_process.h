@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbDlfProcess_h
-#define EbDlfProcess_h
+#ifndef dlf_process_h
+#define dlf_process_h
 
 #include "sys_resource_manager.h"
 #include "object.h"
@@ -21,14 +21,14 @@
  * Dlf Context
  **************************************/
 typedef struct DlfContext {
-    EbFifo* dlf_input_fifo_ptr;
-    EbFifo* dlf_output_fifo_ptr;
+    Fifo* dlf_input_fifo_ptr;
+    Fifo* dlf_output_fifo_ptr;
 } DlfContext;
 
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index);
+SvtErrorType svt_aom_dlf_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index);
 
 void* svt_aom_dlf_kernel(void* input_ptr);
 

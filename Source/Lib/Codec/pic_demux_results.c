@@ -12,19 +12,19 @@
 #include <stdlib.h>
 #include "pic_demux_results.h"
 
-static SvtErrorType picture_results_ctor(PictureDemuxResults* object_ptr, EbPtr object_init_data_ptr) {
-    object_ptr->picture_type = EB_PIC_INVALID;
+static SvtErrorType picture_results_ctor(PictureDemuxResults* object_ptr, Ptr object_init_data_ptr) {
+    object_ptr->picture_type = SVT_PIC_INVALID;
 
     (void)object_init_data_ptr;
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_aom_picture_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
+SvtErrorType svt_aom_picture_results_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
     PictureDemuxResults* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, picture_results_ctor, object_init_data_ptr);
+    SVT_NEW(obj, picture_results_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;

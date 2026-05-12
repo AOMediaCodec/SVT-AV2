@@ -19,7 +19,7 @@ extern "C" {
 #include "app_config.c"
 }
 
-SvtErrorType set_enc_config(EbConfig *config_ptr, const char *name,
+SvtErrorType set_enc_config(Config *config_ptr, const char *name,
                             const char *value) {
     return set_config_value(config_ptr, name, value);
 }
@@ -33,15 +33,15 @@ bool set_default_config(SvtAv2EncConfiguration *config) {
     return true;
 }
 
-void release_enc_config(EbConfig *config_ptr) {
+void release_enc_config(Config *config_ptr) {
     svt_config_dtor(config_ptr);
 }
 
-EbConfigWrapper create_enc_config() {
-    EbConfigWrapper app_cfg(svt_config_ctor(), &svt_config_dtor);
+ConfigWrapper create_enc_config() {
+    ConfigWrapper app_cfg(svt_config_ctor(), &svt_config_dtor);
     assert(app_cfg);
     if (!set_default_config(&app_cfg->config)) {
-        return EbConfigWrapper(nullptr, &svt_config_dtor);
+        return ConfigWrapper(nullptr, &svt_config_dtor);
     }
     return app_cfg;
 }

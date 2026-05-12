@@ -184,8 +184,8 @@ uint8_t circ_inc(uint8_t max, uint8_t off, uint8_t input) {
 #define QUEUE_GET_PREVIOUS_SPOT(h, size) (((h) == 0) ? (size) - 1 : (h) - 1)
 #define QUEUE_GET_NEXT_SPOT(h, off, size) (((int)(h + off) >= (int)(size)) ? h + off - (int)(size) : h + off)
 
-static void picture_decision_context_dctor(EbPtr p) {
-    EbThreadContext*        thread_ctx = (EbThreadContext*)p;
+static void picture_decision_context_dctor(Ptr p) {
+    ThreadContext*          thread_ctx = (ThreadContext*)p;
     PictureDecisionContext* obj        = (PictureDecisionContext*)thread_ctx->priv;
 
     if (obj->prev_picture_histogram) {
@@ -195,28 +195,28 @@ static void picture_decision_context_dctor(EbPtr p) {
                 for (int region_in_picture_height_index = 0;
                      region_in_picture_height_index < MAX_NUMBER_OF_REGIONS_IN_HEIGHT;
                      region_in_picture_height_index++) {
-                    EB_FREE_ARRAY(
+                    SVT_FREE_ARRAY(
                         obj->prev_picture_histogram[region_in_picture_width_index][region_in_picture_height_index]);
                 }
             }
-            EB_FREE_PTR_ARRAY(obj->prev_picture_histogram[region_in_picture_width_index],
-                              MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
+            SVT_FREE_PTR_ARRAY(obj->prev_picture_histogram[region_in_picture_width_index],
+                               MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
         }
-        EB_FREE_PTR_ARRAY(obj->prev_picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
+        SVT_FREE_PTR_ARRAY(obj->prev_picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
     }
-    EB_FREE_2D(obj->ahd_running_avg);
-    EB_FREE_2D(obj->ahd_running_avg_cr);
-    EB_FREE_2D(obj->ahd_running_avg_cb);
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_2D(obj->ahd_running_avg);
+    SVT_FREE_2D(obj->ahd_running_avg_cr);
+    SVT_FREE_2D(obj->ahd_running_avg_cb);
+    SVT_FREE_ARRAY(obj);
 }
 
 /************************************************
   * Picture Analysis Context Constructor
   ************************************************/
-SvtErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_picture_decision_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                    uint8_t calc_hist) {
     PictureDecisionContext* pd_ctx;
-    EB_CALLOC_ARRAY(pd_ctx, 1);
+    SVT_CALLOC_ARRAY(pd_ctx, 1);
     thread_ctx->priv  = pd_ctx;
     thread_ctx->dctor = picture_decision_context_dctor;
 
@@ -227,23 +227,23 @@ SvtErrorType svt_aom_picture_decision_context_ctor(EbThreadContext* thread_ctx, 
     pd_ctx->picture_decision_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->picture_decision_results_resource_ptr, 0);
     if (calc_hist) {
-        EB_ALLOC_PTR_ARRAY(pd_ctx->prev_picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
+        SVT_ALLOC_PTR_ARRAY(pd_ctx->prev_picture_histogram, MAX_NUMBER_OF_REGIONS_IN_WIDTH);
         for (uint32_t region_in_picture_width_index = 0; region_in_picture_width_index < MAX_NUMBER_OF_REGIONS_IN_WIDTH;
              region_in_picture_width_index++) { // loop over horizontal regions
-            EB_ALLOC_PTR_ARRAY(pd_ctx->prev_picture_histogram[region_in_picture_width_index],
-                               MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
+            SVT_ALLOC_PTR_ARRAY(pd_ctx->prev_picture_histogram[region_in_picture_width_index],
+                                MAX_NUMBER_OF_REGIONS_IN_HEIGHT);
             for (uint32_t region_in_picture_height_index = 0;
                  region_in_picture_height_index < MAX_NUMBER_OF_REGIONS_IN_HEIGHT;
                  region_in_picture_height_index++) {
-                EB_CALLOC_ARRAY(
+                SVT_CALLOC_ARRAY(
                     pd_ctx->prev_picture_histogram[region_in_picture_width_index][region_in_picture_height_index],
                     HISTOGRAM_NUMBER_OF_BINS * sizeof(uint32_t));
             }
         }
 
-        EB_CALLOC_2D(pd_ctx->ahd_running_avg,
-                     MAX_NUMBER_OF_REGIONS_IN_WIDTH * sizeof(uint32_t),
-                     MAX_NUMBER_OF_REGIONS_IN_HEIGHT * sizeof(uint32_t));
+        SVT_CALLOC_2D(pd_ctx->ahd_running_avg,
+                      MAX_NUMBER_OF_REGIONS_IN_WIDTH * sizeof(uint32_t),
+                      MAX_NUMBER_OF_REGIONS_IN_HEIGHT * sizeof(uint32_t));
     }
     pd_ctx->reset_running_avg = true;
     pd_ctx->me_fifo_ptr       = svt_system_resource_get_producer_fifo(enc_handle_ptr->me_pool_ptr, 0);
@@ -410,16 +410,16 @@ SvtErrorType release_prev_picture_from_reorder_queue(EncodeContext* enc_ctx) {
 }
 
 static void early_hme_b64(uint8_t* sixteenth_b64_buffer, uint32_t sixteenth_b64_buffer_stride,
-                          uint8_t  hme_search_method, //
-                          int16_t  org_x, // Block position in the horizontal direction- sixteenth resolution
-                          int16_t  org_y, // Block position in the vertical direction- sixteenth resolution
-                          uint32_t block_width, // Block width - sixteenth resolution
-                          uint32_t block_height, // Block height - sixteenth resolution
-                          int16_t  sa_width, // search area width
-                          int16_t  sa_height, // search area height
-                          EbPictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
-                          uint64_t*            best_sad, // output: Level0 SAD
-                          Mv*                  sr_center // output: Level0 xMV, Level0 yMV
+                          uint8_t            hme_search_method, //
+                          int16_t            org_x, // Block position in the horizontal direction- sixteenth resolution
+                          int16_t            org_y, // Block position in the vertical direction- sixteenth resolution
+                          uint32_t           block_width, // Block width - sixteenth resolution
+                          uint32_t           block_height, // Block height - sixteenth resolution
+                          int16_t            sa_width, // search area width
+                          int16_t            sa_height, // search area height
+                          PictureBufferDesc* sixteenth_ref_pic_ptr, // sixteenth-downsampled reference picture
+                          uint64_t*          best_sad, // output: Level0 SAD
+                          Mv*                sr_center // output: Level0 xMV, Level0 yMV
 ) {
     // round up the search region width to nearest multiple of 8 because the SAD calculation performance (for
     // intrinsic functions) is the same for search region width from 1 to 8
@@ -498,11 +498,11 @@ static void early_hme_b64(uint8_t* sixteenth_b64_buffer, uint32_t sixteenth_b64_
 }
 
 void dg_detector_hme_level0(PictureParentControlSet* ppcs, uint32_t seg_idx) {
-    EbPictureBufferDesc* src_sixt_ds_pic =
-        ((EbPaReferenceObject*)ppcs->pa_ref_pic_wrapper->object_ptr)->sixteenth_downsampled_picture_ptr;
+    PictureBufferDesc* src_sixt_ds_pic =
+        ((PaReferenceObject*)ppcs->pa_ref_pic_wrapper->object_ptr)->sixteenth_downsampled_picture_ptr;
 
-    EbPictureBufferDesc* ref_sixt_ds_pic =
-        ((EbPaReferenceObject*)ppcs->dg_detector->ref_pic->pa_ref_pic_wrapper->object_ptr)
+    PictureBufferDesc* ref_sixt_ds_pic =
+        ((PaReferenceObject*)ppcs->dg_detector->ref_pic->pa_ref_pic_wrapper->object_ptr)
             ->sixteenth_downsampled_picture_ptr;
 
     int16_t sa_width  = ppcs->input_resolution <= INPUT_SIZE_360p_RANGE ? 16
@@ -610,7 +610,7 @@ static void early_hme(PictureDecisionContext* ctx, PictureParentControlSet* src_
 
     // create segments for the dg detector and send them to the motion estimation kernel
     for (uint16_t seg_idx = 0; seg_idx < dg_detector_seg_total_count; ++seg_idx) {
-        EbObjectWrapper*        out_results_wrp;
+        ObjectWrapper*          out_results_wrp;
         PictureDecisionResults* out_results;
         svt_get_empty_object(ctx->picture_decision_results_output_fifo_ptr, &out_results_wrp);
         out_results                = (PictureDecisionResults*)out_results_wrp->object_ptr;
@@ -3085,14 +3085,14 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 // Perform Required Picture Analysis Processing for the Overlay frame
 ***************************************************************************************************/
 void perform_simple_picture_analysis_for_overlay(PictureParentControlSet* pcs) {
-    EbPictureBufferDesc* input_padded_pic;
-    EbPictureBufferDesc* input_pic;
-    EbPaReferenceObject* pa_ref_obj_;
+    PictureBufferDesc* input_padded_pic;
+    PictureBufferDesc* input_pic;
+    PaReferenceObject* pa_ref_obj_;
 
     SequenceControlSet* scs = pcs->scs;
     input_pic               = pcs->enhanced_pic;
-    pa_ref_obj_             = (EbPaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
-    input_padded_pic        = (EbPictureBufferDesc*)pa_ref_obj_->input_padded_pic;
+    pa_ref_obj_             = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
+    input_padded_pic        = (PictureBufferDesc*)pa_ref_obj_->input_padded_pic;
 
     // Pad pictures to multiple min cu size
     svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(scs, input_pic);
@@ -3126,8 +3126,8 @@ void perform_simple_picture_analysis_for_overlay(PictureParentControlSet* pcs) {
     // 1/4 & 1/16 input picture downsampling through filtering
     svt_aom_downsample_filtering_input_picture(pcs,
                                                input_padded_pic,
-                                               (EbPictureBufferDesc*)pa_ref_obj_->quarter_downsampled_picture_ptr,
-                                               (EbPictureBufferDesc*)pa_ref_obj_->sixteenth_downsampled_picture_ptr);
+                                               (PictureBufferDesc*)pa_ref_obj_->quarter_downsampled_picture_ptr,
+                                               (PictureBufferDesc*)pa_ref_obj_->sixteenth_downsampled_picture_ptr);
 
     // Gathering statistics of input picture, including Variance Calculation, Histogram Bins
     svt_aom_gathering_picture_statistics(scs, pcs, input_padded_pic, pa_ref_obj_->sixteenth_downsampled_picture_ptr);
@@ -3326,7 +3326,7 @@ static int ref_pics_modulation(PictureParentControlSet* pcs, int32_t noise_level
 static SvtErrorType derive_tf_window_params(SequenceControlSet* scs, EncodeContext* enc_ctx,
                                             PictureParentControlSet* pcs, PictureDecisionContext* pd_ctx) {
     PictureParentControlSet* centre_pcs          = pcs;
-    EbPictureBufferDesc*     central_picture_ptr = centre_pcs->enhanced_pic;
+    PictureBufferDesc*       central_picture_ptr = centre_pcs->enhanced_pic;
 
     // chroma subsampling
     uint32_t ss_x                    = centre_pcs->scs->subsampling_x;
@@ -3343,10 +3343,10 @@ static SvtErrorType derive_tf_window_params(SequenceControlSet* scs, EncodeConte
     uint32_t encoder_bit_depth = centre_pcs->scs->static_config.encoder_bit_depth;
     bool     is_highbd         = (encoder_bit_depth == 8) ? (uint8_t)false : (uint8_t)true;
     if (is_highbd) {
-        EB_MALLOC_ARRAY(centre_pcs->altref_buffer_highbd[PLANE_Y], central_picture_ptr->luma_size);
+        SVT_MALLOC_ARRAY(centre_pcs->altref_buffer_highbd[PLANE_Y], central_picture_ptr->luma_size);
         if (pcs->tf_ctrls.chroma_lvl) {
-            EB_MALLOC_ARRAY(centre_pcs->altref_buffer_highbd[PLANE_U], central_picture_ptr->chroma_size);
-            EB_MALLOC_ARRAY(centre_pcs->altref_buffer_highbd[PLANE_V], central_picture_ptr->chroma_size);
+            SVT_MALLOC_ARRAY(centre_pcs->altref_buffer_highbd[PLANE_U], central_picture_ptr->chroma_size);
+            SVT_MALLOC_ARRAY(centre_pcs->altref_buffer_highbd[PLANE_V], central_picture_ptr->chroma_size);
         }
 
         // pack byte buffers to 16 bit buffer
@@ -3394,9 +3394,9 @@ static SvtErrorType derive_tf_window_params(SequenceControlSet* scs, EncodeConte
     } else
 #endif
     {
-        EbByte y_buffer = central_picture_ptr->y_buffer;
-        EbByte buffer_u = central_picture_ptr->u_buffer;
-        EbByte buffer_v = central_picture_ptr->v_buffer;
+        Byte y_buffer = central_picture_ptr->y_buffer;
+        Byte buffer_u = central_picture_ptr->u_buffer;
+        Byte buffer_v = central_picture_ptr->v_buffer;
 
         if (do_noise_est) {
             noise_level_fp16                 = svt_estimate_noise_fp16(y_buffer, // Y
@@ -3769,7 +3769,7 @@ static void mctf_frame(SequenceControlSet* scs, PictureParentControlSet* pcs, Pi
             pcs->tf_segments_total_count  = (uint16_t)(pcs->tf_segments_column_count * pcs->tf_segments_row_count);
             pcs->temp_filt_seg_acc        = 0;
             for (seg_idx = 0; seg_idx < pcs->tf_segments_total_count; ++seg_idx) {
-                EbObjectWrapper*        out_results_wrapper;
+                ObjectWrapper*          out_results_wrapper;
                 PictureDecisionResults* out_results;
 
                 svt_get_empty_object(pd_ctx->picture_decision_results_output_fifo_ptr, &out_results_wrapper);
@@ -3805,8 +3805,8 @@ static void mctf_frame(SequenceControlSet* scs, PictureParentControlSet* pcs, Pi
 bool get_similar_ref_brightness(PictureParentControlSet* pcs) {
     bool similar_brightness_refs = false;
     if (pcs->slice_type == B_SLICE && pcs->hierarchical_levels > 0 && pcs->ref_list1_count_try > 0) {
-        EbPaReferenceObject* ref_obj_0 = (EbPaReferenceObject*)pcs->ref_pa_pic_ptr_array[0][0]->object_ptr;
-        EbPaReferenceObject* ref_obj_1 = (EbPaReferenceObject*)pcs->ref_pa_pic_ptr_array[1][0]->object_ptr;
+        PaReferenceObject* ref_obj_0 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[0][0]->object_ptr;
+        PaReferenceObject* ref_obj_1 = (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[1][0]->object_ptr;
         if (ref_obj_0->avg_luma != INVALID_LUMA && ref_obj_1->avg_luma != INVALID_LUMA) {
             const int32_t luma_th = 5;
             if (ABS((int)ref_obj_0->avg_luma - (int)pcs->avg_luma) < luma_th &&
@@ -3820,8 +3820,8 @@ bool get_similar_ref_brightness(PictureParentControlSet* pcs) {
 }
 
 static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
-    EbObjectWrapper* me_wrapper;
-    EbObjectWrapper* out_results_wrapper;
+    ObjectWrapper* me_wrapper;
+    ObjectWrapper* out_results_wrapper;
 
     //every picture enherits latest motion direction from TF
     pcs->tf_motion_direction = ctx->tf_motion_direction;
@@ -4593,7 +4593,7 @@ static void assign_and_release_pa_refs(EncodeContext* enc_ctx, PictureParentCont
                             svt_release_object(input_entry->y8b_wrapper);
                         }
 
-                        input_entry->input_object_ptr = (EbObjectWrapper*)NULL;
+                        input_entry->input_object_ptr = (ObjectWrapper*)NULL;
                     }
 
                     // Update the list entry with the info of the new pic that is replacing the old pic in the DPB
@@ -4853,14 +4853,14 @@ static uint32_t calc_ahd_pd(SequenceControlSet* scs, PictureParentControlSet* pc
 *     Change flag can be coded.
 ***************************************************************************************************/
 void* svt_aom_picture_decision_kernel(void* input_ptr) {
-    EbThreadContext*        thread_ctx = (EbThreadContext*)input_ptr;
+    ThreadContext*          thread_ctx = (ThreadContext*)input_ptr;
     PictureDecisionContext* ctx        = (PictureDecisionContext*)thread_ctx->priv;
 
     PictureParentControlSet* pcs;
 
     EncodeContext*          enc_ctx;
     SequenceControlSet*     scs;
-    EbObjectWrapper*        in_results_wrapper_ptr;
+    ObjectWrapper*          in_results_wrapper_ptr;
     PictureAnalysisResults* in_results_ptr;
 
     PredictionStructureEntry* pred_position_ptr;
@@ -4872,7 +4872,7 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
 
     for (;;) {
         // Get Input Full Object
-        EB_GET_FULL_OBJECT(ctx->picture_analysis_results_input_fifo_ptr, &in_results_wrapper_ptr);
+        SVT_GET_FULL_OBJECT(ctx->picture_analysis_results_input_fifo_ptr, &in_results_wrapper_ptr);
 
         in_results_ptr      = (PictureAnalysisResults*)in_results_wrapper_ptr->object_ptr;
         pcs                 = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
@@ -5188,14 +5188,14 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
                         // Update the RC param queue
                         update_rc_param_queue(pcs, enc_ctx);
                         // Reset the PA Reference Lists
-                        EB_MEMSET(
-                            pcs->ref_pa_pic_ptr_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(EbObjectWrapper*));
-                        EB_MEMSET(
-                            pcs->ref_pa_pic_ptr_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(EbObjectWrapper*));
-                        EB_MEMSET(pcs->ref_y8b_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(EbObjectWrapper*));
-                        EB_MEMSET(pcs->ref_y8b_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(EbObjectWrapper*));
-                        EB_MEMSET(pcs->ref_pic_poc_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(uint64_t));
-                        EB_MEMSET(pcs->ref_pic_poc_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(uint64_t));
+                        SVT_MEMSET(
+                            pcs->ref_pa_pic_ptr_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
+                        SVT_MEMSET(
+                            pcs->ref_pa_pic_ptr_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
+                        SVT_MEMSET(pcs->ref_y8b_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
+                        SVT_MEMSET(pcs->ref_y8b_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(ObjectWrapper*));
+                        SVT_MEMSET(pcs->ref_pic_poc_array[REF_LIST_0], 0, REF_LIST_MAX_DEPTH * sizeof(uint64_t));
+                        SVT_MEMSET(pcs->ref_pic_poc_array[REF_LIST_1], 0, REF_LIST_MAX_DEPTH * sizeof(uint64_t));
 
                         uint32_t pic_it                = pic_idx - ctx->mini_gop_start_index[mini_gop_index];
                         ctx->mg_pictures_array[pic_it] = pcs;

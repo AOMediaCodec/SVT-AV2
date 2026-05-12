@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEncDecTasks_h
-#define EbEncDecTasks_h
+#ifndef enc_dec_tasks_h
+#define enc_dec_tasks_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -27,8 +27,8 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct EncDecTasks {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor            dctor;
+    ObjectWrapper*   pcs_wrapper;
     uint32_t         input_type;
     int16_t          enc_dec_segment_row;
     uint16_t         tile_group_index;
@@ -41,9 +41,9 @@ typedef struct EncDecTasksInitData {
 /**************************************
      * Extern Function Declarations
      **************************************/
-SvtErrorType svt_aom_enc_dec_tasks_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_enc_dec_tasks_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // EbEncDecTasks_h
+#endif // enc_dec_tasks_h

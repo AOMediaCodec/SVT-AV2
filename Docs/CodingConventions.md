@@ -23,10 +23,12 @@ Internal symbols (not part of the public API) follow different conventions:
 
 - `svt_aom_*` functions: internal encoder functions, many originating from libaom.
   These use the lowercase `svt_` prefix and are not part of the public API.
-- `Eb*` types (e.g. `EbReferenceObject`, `EbObjectWrapper`, `EbFifo`): internal
-  codec types used within the encoder implementation.
-- `EB_*` macros (e.g. `EB_MALLOC`, `EB_FREE`, `EB_CREATE_THREAD`): internal
-  utility macros like the ones from `svt_malloc.h` and `svt_threads.h`.
+- Internal types use no prefix (e.g. `PictureBufferDesc`, `ObjectWrapper`, `Fifo`,
+  `SystemResource`).
+- Internal utility macros use the `SVT_` prefix (e.g. `SVT_MALLOC`, `SVT_FREE`,
+  `SVT_CREATE_THREAD`), matching the public API convention.
+- Internal lookup tables use the `svt_` prefix (e.g. `svt_size_group_lookup`,
+  `svt_tx_size_wide_unit`) to avoid collisions with libaom symbols.
 
 Internal symbols are not guaranteed to be stable across releases.
 

@@ -32,11 +32,11 @@
  * Context
  **************************************/
 typedef struct PacketizationContext {
-    EbDctor dctor;
-    EbFifo* entropy_coding_input_fifo_ptr;
-    EbFifo* rate_control_tasks_output_fifo_ptr;
-    EbFifo* picture_decision_results_output_fifo_ptr; // to motion estimation process
-    EbFifo* picture_demux_fifo_ptr; // to picture manager process
+    Dctor dctor;
+    Fifo* entropy_coding_input_fifo_ptr;
+    Fifo* rate_control_tasks_output_fifo_ptr;
+    Fifo* picture_decision_results_output_fifo_ptr; // to motion estimation process
+    Fifo* picture_demux_fifo_ptr; // to picture manager process
 #if DETAILED_FRAME_OUTPUT
     uint64_t dpb_disp_order[8], dpb_dec_order[8];
 #endif
@@ -51,16 +51,16 @@ void         pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* s
 void         svt_aom_update_rc_counts(PictureParentControlSet* ppcs);
 SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSet* scs, bool free_memory);
 
-static void packetization_context_dctor(EbPtr p) {
-    EbThreadContext*      thread_ctx = (EbThreadContext*)p;
+static void packetization_context_dctor(Ptr p) {
+    ThreadContext*        thread_ctx = (ThreadContext*)p;
     PacketizationContext* obj        = (PacketizationContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
-SvtErrorType svt_aom_packetization_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_packetization_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                 int rate_control_index, int demux_index, int me_port_index) {
     PacketizationContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = packetization_context_dctor;
 
@@ -91,7 +91,7 @@ static uint32_t count_frames_in_next_tu(const EncodeContext* enc_ctx, uint32_t* 
     *data_size = 0;
     do {
         const PacketizationReorderEntry* queue_entry_ptr = get_reorder_queue_entry(enc_ctx, i);
-        const EbObjectWrapper*           wrapper         = queue_entry_ptr->output_stream_wrapper_ptr;
+        const ObjectWrapper*             wrapper         = queue_entry_ptr->output_stream_wrapper_ptr;
         // not a completed td
         if (!wrapper) {
             return 0;
@@ -114,14 +114,14 @@ static uint32_t count_frames_in_next_tu(const EncodeContext* enc_ctx, uint32_t* 
 }
 
 static int pts_descend(const void* pa, const void* pb) {
-    EbObjectWrapper*     a  = *(EbObjectWrapper**)pa;
-    EbObjectWrapper*     b  = *(EbObjectWrapper**)pb;
+    ObjectWrapper*       a  = *(ObjectWrapper**)pa;
+    ObjectWrapper*       b  = *(ObjectWrapper**)pb;
     SvtBufferHeaderType* ba = (SvtBufferHeaderType*)(a->object_ptr);
     SvtBufferHeaderType* bb = (SvtBufferHeaderType*)(b->object_ptr);
     return (int)(bb->pts - ba->pts);
 }
 
-static void push_undisplayed_frame(EncodeContext* enc_ctx, EbObjectWrapper* wrapper) {
+static void push_undisplayed_frame(EncodeContext* enc_ctx, ObjectWrapper* wrapper) {
     if (enc_ctx->picture_decision_undisplayed_queue_count >= UNDISP_QUEUE_SIZE) {
         SVT_ERROR("bug, too many frames in undisplayed queue");
         return;
@@ -131,14 +131,14 @@ static void push_undisplayed_frame(EncodeContext* enc_ctx, EbObjectWrapper* wrap
     enc_ctx->picture_decision_undisplayed_queue_count    = count;
 }
 
-static EbObjectWrapper* pop_undisplayed_frame(EncodeContext* enc_ctx) {
+static ObjectWrapper* pop_undisplayed_frame(EncodeContext* enc_ctx) {
     uint32_t count = enc_ctx->picture_decision_undisplayed_queue_count;
     if (!count) {
         SVT_ERROR("bug, no frame in undisplayed queue");
         return NULL;
     }
     count--;
-    EbObjectWrapper* ret                              = enc_ctx->picture_decision_undisplayed_queue[count];
+    ObjectWrapper* ret                                = enc_ctx->picture_decision_undisplayed_queue[count];
     enc_ctx->picture_decision_undisplayed_queue_count = count;
     return ret;
 }
@@ -146,7 +146,7 @@ static EbObjectWrapper* pop_undisplayed_frame(EncodeContext* enc_ctx) {
 static void sort_undisplayed_frame(EncodeContext* enc_ctx) {
     qsort(&enc_ctx->picture_decision_undisplayed_queue[0],
           enc_ctx->picture_decision_undisplayed_queue_count,
-          sizeof(EbObjectWrapper*),
+          sizeof(ObjectWrapper*),
           pts_descend);
 }
 
@@ -300,7 +300,7 @@ static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total
     total_bytes += TD_SIZE;
     if (total_bytes > output_stream_ptr->n_alloc_len) {
         uint8_t* pbuff;
-        EB_MALLOC(pbuff, total_bytes);
+        SVT_MALLOC(pbuff, total_bytes);
         if (!pbuff) {
             SVT_ERROR("failed to allocate more memory in encode_tu");
             return SVT_ErrorInsufficientResources;
@@ -308,7 +308,7 @@ static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total
         svt_memcpy(pbuff,
                    output_stream_ptr->p_buffer,
                    output_stream_ptr->n_alloc_len > total_bytes ? total_bytes : output_stream_ptr->n_alloc_len);
-        EB_FREE(output_stream_ptr->p_buffer);
+        SVT_FREE(output_stream_ptr->p_buffer);
         output_stream_ptr->p_buffer    = pbuff;
         output_stream_ptr->n_alloc_len = total_bytes;
     }
@@ -316,7 +316,7 @@ static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total
     // we use last frame's output_stream_ptr to hold entire tu, so we need copy backward.
     for (int i = frames - 1; i >= 0; i--) {
         PacketizationReorderEntry* queue_entry_ptr = get_reorder_queue_entry(enc_ctx, i);
-        EbObjectWrapper*           wrapper         = queue_entry_ptr->output_stream_wrapper_ptr;
+        ObjectWrapper*             wrapper         = queue_entry_ptr->output_stream_wrapper_ptr;
         SvtBufferHeaderType*       src_stream_ptr  = (SvtBufferHeaderType*)wrapper->object_ptr;
         uint32_t                   size            = src_stream_ptr->n_filled_len;
         dst -= size;
@@ -327,7 +327,7 @@ static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total
         if (i != frames - 1 && !queue_entry_ptr->is_alt_ref) {
             push_undisplayed_frame(enc_ctx, wrapper);
         } else if (queue_entry_ptr->is_alt_ref) {
-            EB_FREE(src_stream_ptr->p_buffer);
+            SVT_FREE(src_stream_ptr->p_buffer);
             svt_release_object(wrapper);
         }
     }
@@ -374,7 +374,7 @@ static void release_frames(EncodeContext* enc_ctx, int frames) {
         PacketizationReorderEntry* queue_entry_ptr = get_reorder_queue_entry(enc_ctx, i);
         // Reset the Reorder Queue Entry
         queue_entry_ptr->picture_number += enc_ctx->packetization_reorder_queue_size;
-        queue_entry_ptr->output_stream_wrapper_ptr = (EbObjectWrapper*)NULL;
+        queue_entry_ptr->output_stream_wrapper_ptr = (ObjectWrapper*)NULL;
     }
     enc_ctx->packetization_reorder_queue_head_index = get_reorder_queue_pos(enc_ctx, frames);
 }
@@ -399,7 +399,7 @@ void release_references_eos(SequenceControlSet* scs) {
                 svt_release_object(input_entry->y8b_wrapper);
             }
 
-            input_entry->input_object_ptr = (EbObjectWrapper*)NULL;
+            input_entry->input_object_ptr = (ObjectWrapper*)NULL;
             input_entry->is_valid         = false;
         }
     }
@@ -413,7 +413,7 @@ void release_references_eos(SequenceControlSet* scs) {
             // Remove the entry & release the reference if there are no remaining references
             // Release the nominal live_count value
             svt_release_object(ref_entry->reference_object_ptr);
-            ref_entry->reference_object_ptr  = (EbObjectWrapper*)NULL;
+            ref_entry->reference_object_ptr  = (ObjectWrapper*)NULL;
             ref_entry->reference_available   = false;
             ref_entry->is_ref                = false;
             ref_entry->is_valid              = false;
@@ -433,9 +433,9 @@ inline static void set_eos_flag(SvtBufferHeaderType* output_stream_ptr) {
     output_stream_ptr->flags |= SVT_BUFFERFLAG_EOS;
 }
 
-/* Wrapper function to capture the return of EB_MALLOC */
+/* Wrapper function to capture the return of SVT_MALLOC */
 static inline SvtErrorType malloc_p_buffer(SvtBufferHeaderType* output_stream_ptr) {
-    EB_MALLOC(output_stream_ptr->p_buffer, output_stream_ptr->n_alloc_len);
+    SVT_MALLOC(output_stream_ptr->p_buffer, output_stream_ptr->n_alloc_len);
     return SVT_ErrorNone;
 }
 
@@ -449,7 +449,7 @@ static SvtErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t 
         OutputBitstreamUnit* output_bitstream_ptr = bitstream_ptr->output_bitstream_ptr;
         if (output_bitstream_ptr) {
             output_bitstream_ptr->size = sz;
-            EB_REALLOC_ARRAY(output_bitstream_ptr->buffer_begin_av1, output_bitstream_ptr->size);
+            SVT_REALLOC_ARRAY(output_bitstream_ptr->buffer_begin_av1, output_bitstream_ptr->size);
             output_bitstream_ptr->buffer_av1 = output_bitstream_ptr->buffer_begin_av1;
         }
     }
@@ -458,22 +458,22 @@ static SvtErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t 
 
 void* svt_aom_packetization_kernel(void* input_ptr) {
     // Context
-    EbThreadContext*      thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*        thread_ctx  = (ThreadContext*)input_ptr;
     PacketizationContext* context_ptr = (PacketizationContext*)thread_ctx->priv;
 
     // Input
-    EbObjectWrapper* entropy_coding_results_wrapper_ptr;
+    ObjectWrapper* entropy_coding_results_wrapper_ptr;
 
     // Output
-    EbObjectWrapper* rate_control_tasks_wrapper_ptr;
-    EbObjectWrapper* picture_manager_results_wrapper_ptr;
+    ObjectWrapper* rate_control_tasks_wrapper_ptr;
+    ObjectWrapper* picture_manager_results_wrapper_ptr;
 
     context_ptr->tot_shown_frames            = 0;
     context_ptr->disp_order_continuity_count = 0;
 
     for (;;) {
         // Get EntropyCoding Results
-        EB_GET_FULL_OBJECT(context_ptr->entropy_coding_input_fifo_ptr, &entropy_coding_results_wrapper_ptr);
+        SVT_GET_FULL_OBJECT(context_ptr->entropy_coding_input_fifo_ptr, &entropy_coding_results_wrapper_ptr);
 
         EntropyCodingResults* entropy_coding_results_ptr = (EntropyCodingResults*)
                                                                entropy_coding_results_wrapper_ptr->object_ptr;
@@ -564,7 +564,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                     if (ppcs->ref_pic_wrapper != NULL) {
                         // update mi_rows and mi_cols for the reference pic wrapper (used in mfmv
                         // for other pictures)
-                        EbReferenceObject* ref_object = ppcs->ref_pic_wrapper->object_ptr;
+                        ReferenceObject* ref_object = ppcs->ref_pic_wrapper->object_ptr;
                         svt_reference_object_reset(ref_object, scs);
                     }
 #if DEBUG_SUPERRES_RECODE
@@ -576,7 +576,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 
                     for (uint32_t segment_index = 0; segment_index < ppcs->me_segments_total_count; ++segment_index) {
                         // Get Empty Results Object
-                        EbObjectWrapper* out_results_wrapper;
+                        ObjectWrapper* out_results_wrapper;
                         svt_get_empty_object(context_ptr->picture_decision_results_output_fifo_ptr,
                                              &out_results_wrapper);
 
@@ -643,7 +643,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                 }
 
                 if (ppcs->is_ref) {
-                    EbObjectWrapper*     picture_demux_results_wrapper_ptr;
+                    ObjectWrapper*       picture_demux_results_wrapper_ptr;
                     PictureDemuxResults* picture_demux_results_rtr;
 
                     // Get Empty PicMgr Results
@@ -653,7 +653,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                     picture_demux_results_rtr->ref_pic_wrapper = ppcs->ref_pic_wrapper;
                     picture_demux_results_rtr->scs             = ppcs->scs;
                     picture_demux_results_rtr->picture_number  = ppcs->picture_number;
-                    picture_demux_results_rtr->picture_type    = EB_PIC_REFERENCE;
+                    picture_demux_results_rtr->picture_type    = SVT_PIC_REFERENCE;
 
                     // Post Reference Picture
                     svt_post_full_object(picture_demux_results_wrapper_ptr);
@@ -673,7 +673,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 
                 //free palette data
                 if (pcs->tile_tok[0][0]) {
-                    EB_FREE_ARRAY(pcs->tile_tok[0][0]);
+                    SVT_FREE_ARRAY(pcs->tile_tok[0][0]);
                 }
             }
         } else if (!(pcs->ppcs->compute_psnr || pcs->ppcs->compute_ssim)) {
@@ -689,7 +689,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         queue_entry_ptr->start_time_u_seconds      = pcs->ppcs->start_time_u_seconds;
         queue_entry_ptr->is_alt_ref                = pcs->ppcs->is_alt_ref;
         svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &pcs->ppcs->output_stream_wrapper_ptr);
-        EbObjectWrapper*     output_stream_wrapper_ptr = pcs->ppcs->output_stream_wrapper_ptr;
+        ObjectWrapper*       output_stream_wrapper_ptr = pcs->ppcs->output_stream_wrapper_ptr;
         SvtBufferHeaderType* output_stream_ptr         = (SvtBufferHeaderType*)output_stream_wrapper_ptr->object_ptr;
 
         if (frm_hdr->frame_type == KEY_FRAME) {
@@ -758,7 +758,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                 pcs->ppcs->ref_pic_wrapper) {
                 for (uint16_t tile_idx = 0; tile_idx < tile_cnt; tile_idx++) {
                     svt_av2_reset_cdf_symbol_counters(pcs->ec_info[tile_idx]->ec->fc);
-                    ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->frame_context =
+                    ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->frame_context =
                         (*pcs->ec_info[tile_idx]->ec->fc);
                 }
             }
@@ -768,7 +768,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             PictureDemuxResults* picture_manager_results_ptr = (PictureDemuxResults*)
                                                                    picture_manager_results_wrapper_ptr->object_ptr;
             picture_manager_results_ptr->picture_number = pcs->picture_number;
-            picture_manager_results_ptr->picture_type   = EB_PIC_FEEDBACK;
+            picture_manager_results_ptr->picture_type   = SVT_PIC_FEEDBACK;
             picture_manager_results_ptr->decode_order   = pcs->ppcs->decode_order;
             picture_manager_results_ptr->scs            = pcs->scs;
         }
@@ -927,7 +927,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 
             svt_post_full_object(output_stream_wrapper_ptr);
             if (queue_entry_ptr->has_show_existing) {
-                EbObjectWrapper* existed = pop_undisplayed_frame(enc_ctx);
+                ObjectWrapper* existed = pop_undisplayed_frame(enc_ctx);
                 if (existed) {
                     SvtBufferHeaderType* existed_output_stream_ptr = (SvtBufferHeaderType*)existed->object_ptr;
                     encode_show_existing(enc_ctx, queue_entry_ptr, existed_output_stream_ptr);
@@ -948,7 +948,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             release_frames(enc_ctx, frames);
         }
         if (eos) {
-            EbObjectWrapper* tmp_out_str_wrp;
+            ObjectWrapper* tmp_out_str_wrp;
             svt_get_empty_object(scs->enc_ctx->stream_output_fifo_ptr, &tmp_out_str_wrp);
             SvtBufferHeaderType* tmp_out_str = (SvtBufferHeaderType*)tmp_out_str_wrp->object_ptr;
 

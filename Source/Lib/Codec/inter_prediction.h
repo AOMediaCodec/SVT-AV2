@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbInterPrediction_h
-#define EbInterPrediction_h
+#ifndef inter_prediction_h
+#define inter_prediction_h
 
 #include "block_structures.h"
 #include "av1_structs.h"
@@ -322,7 +322,7 @@ static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {
     int depth = 0;
     while (tx_size != SV1_TX_4X4) {
         depth++;
-        tx_size = eb_sub_tx_size_map[tx_size];
+        tx_size = svt_sub_tx_size_map[tx_size];
         assert(depth < 10);
     }
     assert(depth <= MAX_TX_CATS);
@@ -334,7 +334,7 @@ static INLINE int bsize_to_max_depth(BlockSize bsize) {
     int    depth   = 0;
     while (depth < MAX_TX_DEPTH && tx_size != SV1_TX_4X4) {
         depth++;
-        tx_size = eb_sub_tx_size_map[tx_size];
+        tx_size = svt_sub_tx_size_map[tx_size];
     }
     return depth;
 }
@@ -580,4 +580,4 @@ int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFra
 #ifdef __cplusplus
 }
 #endif
-#endif //EbInterPrediction_h
+#endif //inter_prediction_h

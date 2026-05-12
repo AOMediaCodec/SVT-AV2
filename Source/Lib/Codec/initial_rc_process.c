@@ -30,7 +30,7 @@
  * Context
  **************************************/
 typedef struct LadQueueEntry {
-    EbDctor                  dctor;
+    Dctor                    dctor;
     PictureParentControlSet* pcs;
 } LadQueueEntry;
 
@@ -49,8 +49,8 @@ static SvtErrorType lad_queue_entry_ctor(LadQueueEntry* entry_ptr) {
 }
 
 typedef struct InitialRateControlContext {
-    EbFifo*   motion_estimation_results_input_fifo_ptr;
-    EbFifo*   initialrate_control_results_output_fifo_ptr;
+    Fifo*     motion_estimation_results_input_fifo_ptr;
+    Fifo*     initialrate_control_results_output_fifo_ptr;
     LadQueue* lad_queue;
 
 } InitialRateControlContext;
@@ -58,23 +58,23 @@ typedef struct InitialRateControlContext {
 /**************************************
  * Macros
  **************************************/
-static void initial_rate_control_context_dctor(EbPtr p) {
-    EbThreadContext*           thread_ctx = (EbThreadContext*)p;
+static void initial_rate_control_context_dctor(Ptr p) {
+    ThreadContext*             thread_ctx = (ThreadContext*)p;
     InitialRateControlContext* obj        = (InitialRateControlContext*)thread_ctx->priv;
 
-    EB_DELETE_PTR_ARRAY(obj->lad_queue->cir_buf, obj->lad_queue->cir_buf_size);
+    SVT_DELETE_PTR_ARRAY(obj->lad_queue->cir_buf, obj->lad_queue->cir_buf_size);
     obj->lad_queue->cir_buf_size = 0;
-    EB_FREE(obj->lad_queue);
-    EB_FREE_ARRAY(obj);
+    SVT_FREE(obj->lad_queue);
+    SVT_FREE_ARRAY(obj);
 }
 
 /************************************************
  * Initial Rate Control Context Constructor
  ************************************************/
-SvtErrorType svt_aom_initial_rate_control_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_initial_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                        uint32_t ppcs_count) {
     InitialRateControlContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = initial_rate_control_context_dctor;
 
@@ -83,12 +83,12 @@ SvtErrorType svt_aom_initial_rate_control_context_ctor(EbThreadContext* thread_c
     context_ptr->initialrate_control_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->initial_rate_control_results_resource_ptr, 0);
 
-    EB_MALLOC_OBJECT(context_ptr->lad_queue);
+    SVT_MALLOC_OBJECT(context_ptr->lad_queue);
 
     context_ptr->lad_queue->cir_buf_size = ppcs_count;
-    EB_ALLOC_PTR_ARRAY(context_ptr->lad_queue->cir_buf, ppcs_count);
+    SVT_ALLOC_PTR_ARRAY(context_ptr->lad_queue->cir_buf, ppcs_count);
     for (uint32_t picture_index = 0; picture_index < ppcs_count; ++picture_index) {
-        EB_NEW(context_ptr->lad_queue->cir_buf[picture_index], lad_queue_entry_ctor);
+        SVT_NEW(context_ptr->lad_queue->cir_buf[picture_index], lad_queue_entry_ctor);
     }
     context_ptr->lad_queue->head = 0;
     context_ptr->lad_queue->tail = 0;
@@ -149,7 +149,7 @@ static void push_to_lad_queue(PictureParentControlSet* pcs, InitialRateControlCo
 
 /* send picture out from irc process */
 static void irc_send_picture_out(InitialRateControlContext* ctx, PictureParentControlSet* pcs, bool superres_recode) {
-    EbObjectWrapper* out_results_wrapper;
+    ObjectWrapper* out_results_wrapper;
     // Get Empty Results Object
     svt_get_empty_object(ctx->initialrate_control_results_output_fifo_ptr, &out_results_wrapper);
     InitialRateControlResults* out_results = (InitialRateControlResults*)out_results_wrapper->object_ptr;
@@ -697,15 +697,15 @@ static void set_1pvbr_param(PictureParentControlSet* pcs) {
  *
  ********************************************************************************/
 void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
-    EbThreadContext*           thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*             thread_ctx  = (ThreadContext*)input_ptr;
     InitialRateControlContext* context_ptr = (InitialRateControlContext*)thread_ctx->priv;
 
-    EbObjectWrapper* in_results_wrapper_ptr;
+    ObjectWrapper* in_results_wrapper_ptr;
 
     // Segments
     for (;;) {
         // Get Input Full Object
-        EB_GET_FULL_OBJECT(context_ptr->motion_estimation_results_input_fifo_ptr, &in_results_wrapper_ptr);
+        SVT_GET_FULL_OBJECT(context_ptr->motion_estimation_results_input_fifo_ptr, &in_results_wrapper_ptr);
 
         MotionEstimationResults* in_results_ptr = (MotionEstimationResults*)in_results_wrapper_ptr->object_ptr;
         PictureParentControlSet* pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
@@ -781,7 +781,7 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
                                     }
                                 }
                                 if (pcs->tpl_group[i]->non_tf_input) {
-                                    EB_DELETE(pcs->tpl_group[i]->non_tf_input);
+                                    SVT_DELETE(pcs->tpl_group[i]->non_tf_input);
                                 }
                             }
                         } else {

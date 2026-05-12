@@ -25,7 +25,7 @@
 // Loads and stores to do away with the tedium of casting the address
 // to the right type.
 static INLINE __m512i zz_load_512(const void* const a) {
-#ifdef EB_TEST_SIMD_ALIGN
+#ifdef SVT_TEST_SIMD_ALIGN
     if ((intptr_t)a % 64) {
         SVT_LOG("\n zz_load_512() NOT 64-byte aligned!!!\n");
     }
@@ -38,7 +38,7 @@ static INLINE __m512i zz_loadu_512(const void* const a) {
 }
 
 static INLINE void zz_store_512(void* const a, const __m512i v) {
-#ifdef EB_TEST_SIMD_ALIGN
+#ifdef SVT_TEST_SIMD_ALIGN
     if ((intptr_t)a % 64) {
         SVT_LOG("\n zz_store_512() NOT 64-byte aligned!!!\n");
     }

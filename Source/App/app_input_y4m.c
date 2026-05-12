@@ -24,7 +24,7 @@ void read_and_skip_y4m_header(FILE* input_file) {
 }
 
 /* reads the y4m header and parses the input parameters */
-SvtErrorType read_y4m_header(EbConfig* cfg) {
+SvtErrorType read_y4m_header(Config* cfg) {
 #define CHROMA_MAX 4
     char          buffer[YFM_HEADER_MAX];
     char*         tokstart = buffer;
@@ -257,7 +257,7 @@ size_t read_y4m_frame_delimiter(FILE* input_file, FILE* error_log_file) {
 }
 
 /* check if the input file is in YUV4MPEG2 (y4m) format */
-bool check_if_y4m(EbConfig* cfg) {
+bool check_if_y4m(Config* cfg) {
     const size_t y4m_magic_size = 9;
     if (fread(cfg->y4m_buf, y4m_magic_size, 1, cfg->input_file) != 1) {
         return false;

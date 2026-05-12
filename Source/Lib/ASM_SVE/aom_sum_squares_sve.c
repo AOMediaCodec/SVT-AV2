@@ -20,7 +20,7 @@ uint64_t svt_aom_sum_squares_i16_sve(const int16_t* src, uint32_t n) {
     // See Source/Lib/Codec/enc_inter_prediction.c. Additionally,
     // because N = width x height for width and height being the
     // standard block sizes, N will also be a multiple of 64.
-    if (EB_UNLIKELY(n % 64 != 0)) {
+    if (SVT_UNLIKELY(n % 64 != 0)) {
         return svt_aom_sum_squares_i16_c(src, n);
     }
 

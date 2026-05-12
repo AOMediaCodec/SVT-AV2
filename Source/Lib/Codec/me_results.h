@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMotionEstimationResults_h
-#define EbMotionEstimationResults_h
+#ifndef me_results_h
+#define me_results_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -22,8 +22,8 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct MotionEstimationResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor            dctor;
+    ObjectWrapper*   pcs_wrapper;
     uint32_t         segment_index;
     uint8_t          task_type;
 } MotionEstimationResults;
@@ -35,8 +35,8 @@ typedef struct MotionEstimationResultsInitData {
 /**************************************
      * Extern Function Declarations
      **************************************/
-SvtErrorType svt_aom_motion_estimation_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_motion_estimation_results_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbMotionEstimationResults_h
+#endif // me_results_h

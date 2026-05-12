@@ -28,7 +28,7 @@
 //} UENUM1BYTE(SEG_LVL_FEATURES);
 
 typedef struct {
-    EbDctor  dctor;
+    Dctor    dctor;
     uint8_t* data;
     uint32_t map_size;
 } SegmentationNeighborMap;

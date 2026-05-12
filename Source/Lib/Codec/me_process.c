@@ -58,28 +58,28 @@
 
 void dg_detector_hme_level0(PictureParentControlSet* ppcs, uint32_t seg_idx);
 
-static void motion_estimation_context_dctor(EbPtr p) {
-    EbThreadContext*           thread_ctx = (EbThreadContext*)p;
+static void motion_estimation_context_dctor(Ptr p) {
+    ThreadContext*             thread_ctx = (ThreadContext*)p;
     MotionEstimationContext_t* obj        = (MotionEstimationContext_t*)thread_ctx->priv;
-    EB_DELETE(obj->me_ctx);
-    EB_FREE_ARRAY(obj);
+    SVT_DELETE(obj->me_ctx);
+    SVT_FREE_ARRAY(obj);
 }
 
 /************************************************
  * Motion Analysis Context Constructor
  ************************************************/
-SvtErrorType svt_aom_motion_estimation_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_motion_estimation_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                     int index) {
     MotionEstimationContext_t* me_context_ptr;
 
-    EB_CALLOC_ARRAY(me_context_ptr, 1);
+    SVT_CALLOC_ARRAY(me_context_ptr, 1);
     thread_ctx->priv                                        = me_context_ptr;
     thread_ctx->dctor                                       = motion_estimation_context_dctor;
     me_context_ptr->picture_decision_results_input_fifo_ptr = svt_system_resource_get_consumer_fifo(
         enc_handle_ptr->picture_decision_results_resource_ptr, index);
     me_context_ptr->motion_estimation_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->motion_estimation_results_resource_ptr, index);
-    EB_NEW(me_context_ptr->me_ctx, svt_aom_me_context_ctor);
+    SVT_NEW(me_context_ptr->me_ctx, svt_aom_me_context_ctor);
     return SVT_ErrorNone;
 }
 
@@ -92,13 +92,13 @@ SvtErrorType svt_aom_motion_estimation_context_ctor(EbThreadContext* thread_ctx,
  * so pictures can be processed out of order as long as all inputs are available.
  ************************************************/
 void* svt_aom_motion_estimation_kernel(void* input_ptr) {
-    EbThreadContext*           thread_ctx     = (EbThreadContext*)input_ptr;
+    ThreadContext*             thread_ctx     = (ThreadContext*)input_ptr;
     MotionEstimationContext_t* me_context_ptr = (MotionEstimationContext_t*)thread_ctx->priv;
-    EbObjectWrapper*           in_results_wrapper_ptr;
-    EbObjectWrapper*           out_results_wrapper;
+    ObjectWrapper*             in_results_wrapper_ptr;
+    ObjectWrapper*             out_results_wrapper;
     for (;;) {
         // Get Input Full Object
-        EB_GET_FULL_OBJECT(me_context_ptr->picture_decision_results_input_fifo_ptr, &in_results_wrapper_ptr);
+        SVT_GET_FULL_OBJECT(me_context_ptr->picture_decision_results_input_fifo_ptr, &in_results_wrapper_ptr);
         PictureDecisionResults*  in_results_ptr = (PictureDecisionResults*)in_results_wrapper_ptr->object_ptr;
         PictureParentControlSet* pcs            = (PictureParentControlSet*)in_results_ptr->pcs_wrapper->object_ptr;
         SequenceControlSet*      scs            = pcs->scs;
@@ -120,14 +120,14 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
         }
 
         if ((in_results_ptr->task_type == TASK_PAME) || (in_results_ptr->task_type == TASK_SUPERRES_RE_ME)) {
-            EbPictureBufferDesc* sixteenth_picture_ptr;
-            EbPictureBufferDesc* quarter_picture_ptr;
-            EbPictureBufferDesc* input_padded_pic;
-            EbPictureBufferDesc* input_pic;
-            EbPaReferenceObject* pa_ref_obj_;
+            PictureBufferDesc* sixteenth_picture_ptr;
+            PictureBufferDesc* quarter_picture_ptr;
+            PictureBufferDesc* input_padded_pic;
+            PictureBufferDesc* input_pic;
+            PaReferenceObject* pa_ref_obj_;
 
             //assert((int)pcs->pa_ref_pic_wrapper->live_count > 0);
-            pa_ref_obj_ = (EbPaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
+            pa_ref_obj_ = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
             // Set 1/4 and 1/16 ME input buffer(s); filtered or decimated
             quarter_picture_ptr   = pa_ref_obj_->quarter_downsampled_picture_ptr;
             sixteenth_picture_ptr = pa_ref_obj_->sixteenth_downsampled_picture_ptr;
@@ -224,8 +224,8 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
                                             //assert((int)pcs->ref_pa_pic_ptr_array[i][j]->live_count > 0);
                                             uint8_t sr_denom_idx     = svt_aom_get_denom_idx(pcs->superres_denom);
                                             uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
-                                            EbPaReferenceObject* ref_object =
-                                                (EbPaReferenceObject*)pcs->ref_pa_pic_ptr_array[i][j]->object_ptr;
+                                            PaReferenceObject* ref_object =
+                                                (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[i][j]->object_ptr;
                                             me_context_ptr->me_ctx->me_ds_ref_array[i][j].picture_ptr =
                                                 ref_object->downscaled_input_padded_picture_ptr[sr_denom_idx]
                                                                                                [resize_denom_idx];
@@ -245,8 +245,8 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
                                     for (int i = 0; i < me_context_ptr->me_ctx->num_of_list_to_search; i++) {
                                         for (int j = 0; j < me_context_ptr->me_ctx->num_of_ref_pic_to_search[i]; j++) {
                                             //assert((int)pcs->ref_pa_pic_ptr_array[i][j]->live_count > 0);
-                                            EbPaReferenceObject* ref_object =
-                                                (EbPaReferenceObject*)pcs->ref_pa_pic_ptr_array[i][j]->object_ptr;
+                                            PaReferenceObject* ref_object =
+                                                (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[i][j]->object_ptr;
                                             me_context_ptr->me_ctx->me_ds_ref_array[i][j].picture_ptr =
                                                 ref_object->input_padded_pic;
                                             me_context_ptr->me_ctx->me_ds_ref_array[i][j].quarter_picture_ptr =

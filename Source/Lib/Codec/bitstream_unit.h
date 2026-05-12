@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbBitstreamUnit_h
-#define EbBitstreamUnit_h
+#ifndef bitstream_unit_h
+#define bitstream_unit_h
 
 #include "object.h"
 #include <stdint.h>
@@ -30,7 +30,7 @@ extern "C" {
  * Bitstream Unit Types
  **********************************/
 typedef struct OutputBitstreamUnit {
-    EbDctor  dctor;
+    Dctor    dctor;
     uint32_t size; // allocated buffer size
     uint8_t* buffer_begin_av1; // the byte buffer
     uint8_t* buffer_av1; // the byte buffer
@@ -55,4 +55,4 @@ SvtErrorType svt_realloc_output_bitstream_unit(OutputBitstreamUnit* output_bitst
 }
 #endif
 
-#endif // EbBitstreamUnit_h
+#endif // bitstream_unit_h

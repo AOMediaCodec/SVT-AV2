@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbMotionEstimationLcuResults_h
-#define EbMotionEstimationLcuResults_h
+#ifndef me_sb_results_h
+#define me_sb_results_h
 
 #include "definitions.h"
 #include "object.h"
@@ -36,7 +36,7 @@ typedef struct MeCandidate {
 
 // move this to a new file with ctor & dtor
 typedef struct MeSbResults {
-    EbDctor  dctor;
+    Dctor    dctor;
     uint8_t* total_me_candidate_index;
     // ME MVs are stored in fullpel precision
     Mv*          me_mv_array;
@@ -47,4 +47,4 @@ typedef struct MeSbResults {
 #ifdef __cplusplus
 }
 #endif
-#endif // EbMotionEstimationLcuResults_h
+#endif // me_sb_results_h

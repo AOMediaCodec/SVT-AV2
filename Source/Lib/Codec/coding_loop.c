@@ -32,8 +32,8 @@
 void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
 static SvtErrorType ec_rtime_alloc_palette_info(EcBlkStruct* md_blk_arr_nsq) {
-    EB_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
-    EB_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
+    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info, 1);
+    SVT_MALLOC_ARRAY(md_blk_arr_nsq->palette_info->color_idx_map, MAX_PALETTE_SQUARE);
 
     return SVT_ErrorNone;
 }
@@ -50,16 +50,15 @@ static SvtErrorType ec_rtime_alloc_palette_info(EcBlkStruct* md_blk_arr_nsq) {
 
 typedef void (*EbAv1EncodeLoopFuncPtr)(PictureControlSet* pcs, EncDecContext* ed_ctx, SuperBlock* sb_ptr,
                                        uint32_t org_x, uint32_t org_y,
-                                       EbPictureBufferDesc* pred_samples, // no basis/offset
-                                       EbPictureBufferDesc* coeff_samples_sb, // sb based
-                                       EbPictureBufferDesc* residual16bit, // no basis/offset
-                                       EbPictureBufferDesc* transform16bit, // no basis/offset
-                                       EbPictureBufferDesc* inverse_quant_buffer, uint32_t component_mask,
-                                       uint16_t* eob);
+                                       PictureBufferDesc* pred_samples, // no basis/offset
+                                       PictureBufferDesc* coeff_samples_sb, // sb based
+                                       PictureBufferDesc* residual16bit, // no basis/offset
+                                       PictureBufferDesc* transform16bit, // no basis/offset
+                                       PictureBufferDesc* inverse_quant_buffer, uint32_t component_mask, uint16_t* eob);
 
 typedef void (*EbAv1GenerateReconFuncPtr)(EncDecContext* ed_ctx, uint32_t org_x, uint32_t org_y,
-                                          EbPictureBufferDesc* pred_samples, // no basis/offset
-                                          EbPictureBufferDesc* residual16bit, // no basis/offset
+                                          PictureBufferDesc* pred_samples, // no basis/offset
+                                          PictureBufferDesc* residual16bit, // no basis/offset
                                           uint32_t component_mask, uint16_t* eob);
 
 /*******************************************
@@ -95,7 +94,7 @@ void svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t inp
 ***************************************************/
 static void encode_pass_update_recon_sample_neighbour_arrays(
     NeighborArrayUnit* lumaReconSampleNeighborArray, NeighborArrayUnit* cbReconSampleNeighborArray,
-    NeighborArrayUnit* crReconSampleNeighborArray, EbPictureBufferDesc* recon_buffer, uint32_t org_x, uint32_t org_y,
+    NeighborArrayUnit* crReconSampleNeighborArray, PictureBufferDesc* recon_buffer, uint32_t org_x, uint32_t org_y,
     uint32_t width, uint32_t height, uint32_t bwidth_uv, uint32_t bheight_uv, uint32_t component_mask, bool is_16bit) {
     uint32_t round_origin_x = ROUND_UV(org_x); // for Chroma blocks with size of 4
     uint32_t round_origin_y = ROUND_UV(org_y); // for Chroma blocks with size of 4
@@ -196,14 +195,14 @@ static void encode_pass_update_recon_sample_neighbour_arrays(
 *   pred_samples - predicted chroma samples for cb and cr
 *
 **********************************************************/
-static void av1_encode_generate_cfl_prediction(EbPictureBufferDesc* pred_samples, EncDecContext* ed_ctx,
+static void av1_encode_generate_cfl_prediction(PictureBufferDesc* pred_samples, EncDecContext* ed_ctx,
                                                uint32_t pred_cb_offset, uint32_t pred_cr_offset,
                                                uint32_t round_origin_x, uint32_t round_origin_y) {
     bool             is_16bit = ed_ctx->is_16bit;
     const BlockGeom* blk_geom = ed_ctx->blk_geom;
     BlkStruct*       blk_ptr  = ed_ctx->blk_ptr;
 
-    EbPictureBufferDesc* recon_samples = pred_samples;
+    PictureBufferDesc* recon_samples = pred_samples;
 
     uint32_t recon_luma_offset = (round_origin_y * recon_samples->y_stride) + round_origin_x;
 
@@ -330,11 +329,11 @@ static void svt_aom_update_part_stats(PictureControlSet* pcs, const PartitionTyp
 *
 **********************************************************/
 static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint32_t org_x, uint32_t org_y,
-                            EbPictureBufferDesc* pred_samples, // no basis/offset
-                            EbPictureBufferDesc* coeff_samples_sb, // sb based
-                            EbPictureBufferDesc* residual16bit, // no basis/offset
-                            EbPictureBufferDesc* transform16bit, // no basis/offset
-                            EbPictureBufferDesc* inverse_quant_buffer, uint32_t component_mask, uint16_t* eob)
+                            PictureBufferDesc* pred_samples, // no basis/offset
+                            PictureBufferDesc* coeff_samples_sb, // sb based
+                            PictureBufferDesc* residual16bit, // no basis/offset
+                            PictureBufferDesc* transform16bit, // no basis/offset
+                            PictureBufferDesc* inverse_quant_buffer, uint32_t component_mask, uint16_t* eob)
 
 {
     ModeDecisionContext* md_ctx        = ed_ctx->md_ctx;
@@ -343,7 +342,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
     const uint32_t       qindex        = blk_ptr->qindex;
     const bool           is_16bit      = ed_ctx->is_16bit;
     const uint32_t       bit_depth     = ed_ctx->bit_depth;
-    EbPictureBufferDesc* input_samples = is_16bit ? ed_ctx->input_sample16bit_buffer : ed_ctx->input_samples;
+    PictureBufferDesc*   input_samples = is_16bit ? ed_ctx->input_sample16bit_buffer : ed_ctx->input_samples;
 
     const bool     is_inter       = SV1_is_inter_block(&blk_ptr->block_mi);
     const uint32_t round_origin_x = ROUND_UV(org_x); // for Chroma blocks with size of 4
@@ -458,7 +457,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->luma_txb_skip_context,
                 md_ctx->luma_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
+                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
                 true);
         }
 
@@ -539,7 +538,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->cb_txb_skip_context,
                 md_ctx->cb_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
+                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
                 true);
 
             //**********************************
@@ -586,7 +585,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->cr_txb_skip_context,
                 md_ctx->cr_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? EB_10_BIT_MD : EB_8_BIT_MD],
+                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
                 true);
         }
 
@@ -619,8 +618,8 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
 *
 **********************************************************/
 static void av1_encode_generate_recon(PictureControlSet* pcs, EncDecContext* ed_ctx, uint32_t org_x, uint32_t org_y,
-                                      EbPictureBufferDesc* pred_samples, // no basis/offset
-                                      EbPictureBufferDesc* residual16bit, // no basis/offset
+                                      PictureBufferDesc* pred_samples, // no basis/offset
+                                      PictureBufferDesc* residual16bit, // no basis/offset
                                       uint32_t component_mask, uint16_t* eob) {
     BlkStruct* blk_ptr = ed_ctx->blk_ptr;
 
@@ -703,7 +702,7 @@ static void av1_encode_generate_recon(PictureControlSet* pcs, EncDecContext* ed_
     }
 }
 
-void svt_aom_store16bit_input_src(EbPictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
+void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h) {
     uint32_t  row_it;
     uint16_t* from_ptr;
@@ -748,8 +747,8 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
     BlkStruct*           blk_ptr  = ed_ctx->blk_ptr;
     bool                 is_16bit = ed_ctx->is_16bit;
     uint8_t              is_inter = 0; // set to 0 b/c this is the intra path
-    EbPictureBufferDesc* recon_buffer;
-    EbPictureBufferDesc* coeff_buffer_sb  = pcs->ppcs->enc_dec_ptr->quantized_coeff[ed_ctx->sb_index];
+    PictureBufferDesc*   recon_buffer;
+    PictureBufferDesc*   coeff_buffer_sb  = pcs->ppcs->enc_dec_ptr->quantized_coeff[ed_ctx->sb_index];
     uint16_t             tile_idx         = ed_ctx->tile_index;
     NeighborArrayUnit*   ep_luma_recon_na = is_16bit ? pcs->ep_luma_recon_na_16bit[tile_idx]
                                                      : pcs->ep_luma_recon_na[tile_idx];
@@ -757,9 +756,9 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
     NeighborArrayUnit* ep_cr_recon_na = is_16bit ? pcs->ep_cr_recon_na_16bit[tile_idx] : pcs->ep_cr_recon_na[tile_idx];
 
     // temp buffers for performing the transform/generating the recon
-    EbPictureBufferDesc* residual_buffer      = ed_ctx->md_ctx->temp_residual;
-    EbPictureBufferDesc* transform_buffer     = ed_ctx->md_ctx->tx_coeffs;
-    EbPictureBufferDesc* inverse_quant_buffer = ed_ctx->md_ctx->cand_bf_ptr_array[0]->rec_coeff;
+    PictureBufferDesc* residual_buffer      = ed_ctx->md_ctx->temp_residual;
+    PictureBufferDesc* transform_buffer     = ed_ctx->md_ctx->tx_coeffs;
+    PictureBufferDesc* inverse_quant_buffer = ed_ctx->md_ctx->cand_bf_ptr_array[0]->rec_coeff;
 
     blk_ptr->y_has_coeff = 0;
     blk_ptr->u_has_coeff = 0;
@@ -1064,7 +1063,7 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
 #define REFMVS_LIMIT ((1 << 12) - 1)
 
 static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm, MbModeInfo mi, int mi_row, int mi_col,
-                               int x_mis, int y_mis, EbReferenceObject* object_ptr) {
+                               int x_mis, int y_mis, ReferenceObject* object_ptr) {
     const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_cols, 1);
     MV_REF*   frame_mvs        = object_ptr->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
     x_mis                      = ROUND_POWER_OF_TWO(x_mis, 1);
@@ -1113,7 +1112,7 @@ static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm
 
 #if CONFIG_TMVP_IMPROVEMENT
 static void av1_copy_frame_intra_mvs(PictureControlSet* pcs, const Av1Common* const cm, MbModeInfo mi, int mi_row,
-                                     int mi_col, int x_mis, int y_mis, EbReferenceObject* object_ptr) {
+                                     int mi_col, int x_mis, int y_mis, ReferenceObject* object_ptr) {
     (void)pcs;
     (void)mi;
     const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_cols, 1);
@@ -1138,12 +1137,12 @@ static void av1_copy_frame_intra_mvs(PictureControlSet* pcs, const Av1Common* co
  * Convert the recon picture from 16bit to 8bit.  Recon pic is passed through the pcs.
  */
 void svt_aom_convert_recon_16bit_to_8bit(PictureControlSet* pcs, EncDecContext* ctx) {
-    EbPictureBufferDesc* recon_buffer_16bit;
-    EbPictureBufferDesc* recon_buffer_8bit;
+    PictureBufferDesc* recon_buffer_16bit;
+    PictureBufferDesc* recon_buffer_8bit;
     svt_aom_get_recon_pic(pcs, &recon_buffer_16bit, 1);
     if (pcs->ppcs->is_ref == true) {
         // get the 16bit form of the input SB
-        recon_buffer_8bit = ((EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->reference_picture;
+        recon_buffer_8bit = ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->reference_picture;
     } else { // non ref pictures
         recon_buffer_8bit = pcs->ppcs->enc_dec_ptr->recon_pic;
     }
@@ -1197,13 +1196,13 @@ static void perform_inter_coding_loop(PictureControlSet* pcs, EncDecContext* ctx
     BlkStruct*          blk_ptr  = ctx->blk_ptr;
 
     // temp buffers for performing the transform/generating the recon
-    EbPictureBufferDesc* residual_buffer      = ctx->md_ctx->temp_residual;
-    EbPictureBufferDesc* transform_buffer     = ctx->md_ctx->tx_coeffs;
-    EbPictureBufferDesc* inverse_quant_buffer = ctx->md_ctx->cand_bf_ptr_array[0]->rec_coeff;
+    PictureBufferDesc* residual_buffer      = ctx->md_ctx->temp_residual;
+    PictureBufferDesc* transform_buffer     = ctx->md_ctx->tx_coeffs;
+    PictureBufferDesc* inverse_quant_buffer = ctx->md_ctx->cand_bf_ptr_array[0]->rec_coeff;
 
     bool                 is_16bit = ctx->is_16bit;
-    EbPictureBufferDesc* recon_buffer;
-    EbPictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
+    PictureBufferDesc*   recon_buffer;
+    PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
     const int            is_inter        = SV1_is_inter_block(&blk_ptr->block_mi);
     assert(is_inter);
@@ -1219,11 +1218,11 @@ static void perform_inter_coding_loop(PictureControlSet* pcs, EncDecContext* ctx
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
 
     // Inter Prediction
-    EbPictureBufferDesc* ref_pic_list0;
-    EbPictureBufferDesc* ref_pic_list1;
+    PictureBufferDesc* ref_pic_list0;
+    PictureBufferDesc* ref_pic_list1;
     if (blk_ptr->block_mi.use_intrabc) {
         svt_aom_get_recon_pic(pcs, &ref_pic_list0, is_16bit);
-        ref_pic_list1 = (EbPictureBufferDesc*)NULL;
+        ref_pic_list1 = (PictureBufferDesc*)NULL;
     } else {
         ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, blk_ptr->block_mi.ref_frame[0]);
         ref_pic_list1 = svt_aom_get_ref_pic_buffer(pcs, blk_ptr->block_mi.ref_frame[1]);
@@ -1410,7 +1409,7 @@ static void perform_inter_coding_loop(PictureControlSet* pcs, EncDecContext* ctx
 // was copied directly to EncDec buffers in MD.
 static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr) {
     const bool           is_16bit = ctx->ed_ctx->is_16bit;
-    EbPictureBufferDesc* recon_buffer;
+    PictureBufferDesc*   recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT) {
         uint32_t  recon_luma_offset = (ctx->blk_org_y * recon_buffer->y_stride) + ctx->blk_org_x;
@@ -1494,7 +1493,7 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
 static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, uint32_t blk_coded_area,
                          uint32_t blk_coded_area_uv) {
     const BlockGeom*     blk_geom        = ctx->blk_geom;
-    EbPictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
+    PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     const uint8_t        tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t        txb_itr         = ctx->txb_itr;
     const uint8_t        uv_pass         = tx_depth && txb_itr ? 0 : 1; //NM: 128x128 exeption
@@ -1533,7 +1532,7 @@ static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* 
 void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr) {
     ModeDecisionContext* md_ctx          = ctx->md_ctx;
     const BlockGeom*     blk_geom        = ctx->blk_geom;
-    EbPictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
+    PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
     const uint8_t        tx_depth        = blk_ptr->block_mi.tx_depth;
     const uint8_t        txb_itr         = ctx->txb_itr;
     const uint8_t        uv_pass         = tx_depth && ctx->txb_itr ? 0 : 1; //NM: 128x128 exeption
@@ -1821,7 +1820,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
         const int     x_mis     = AOMMIN(ctx->blk_geom->bwidth >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_cols - mi_col);
         const int     y_mis     = AOMMIN(ctx->blk_geom->bheight >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_rows - mi_row);
 
-        EbReferenceObject* obj_l0 = (EbReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
+        ReferenceObject* obj_l0 = (ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
 
 #if CONFIG_TMVP_IMPROVEMENT
         if (mbmi[0].block_mi.mode < SV1_INTRA_MODE_END) {

@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbRateControlResults_h
-#define EbRateControlResults_h
+#ifndef rc_results_h
+#define rc_results_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -22,8 +22,8 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct RateControlResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor            dctor;
+    ObjectWrapper*   pcs_wrapper;
     bool             superres_recode;
 } RateControlResults;
 
@@ -34,9 +34,9 @@ typedef struct RateControlResultsInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_rate_control_results_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_rate_control_results_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // EbRateControlResults_h
+#endif // rc_results_h

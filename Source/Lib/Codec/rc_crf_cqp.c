@@ -40,7 +40,7 @@ return (uint8_t)CLIP3(qmin, qmax, qindex);
 }
 #endif
 
-static EbReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
+static ReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
     return pcs->ref_pic_ptr_array[ref_list][idx]->object_ptr;
 }
 
@@ -333,8 +333,8 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
         active_best_quality = cq_level;
 
         if (is_intrl_arf_boost && !SV1_frame_is_intra_only(ppcs) && !leaf_frame) {
-            EbReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
-            EbReferenceObject* ref_obj_l1 = NULL;
+            ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+            ReferenceObject* ref_obj_l1 = NULL;
             if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
                 ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
             }
@@ -393,7 +393,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
  ******************************************************/
 static int8_t non_base_boost(PictureControlSet* pcs) {
     int8_t             q_boost      = 0;
-    EbReferenceObject* ref_obj_l0   = get_ref_obj(pcs, REF_LIST_0, 0);
+    ReferenceObject*   ref_obj_l0   = get_ref_obj(pcs, REF_LIST_0, 0);
     uint32_t           l0_was_intra = 0;
     if (ref_obj_l0->slice_type != I_SLICE) {
         for (uint32_t sb_index = 0; sb_index < pcs->sb_total_count; sb_index++) {

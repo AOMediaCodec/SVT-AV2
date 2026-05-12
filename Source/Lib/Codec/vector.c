@@ -39,7 +39,7 @@ int svt_aom_vector_setup(Vector* vector, uint32_t capacity, uint32_t element_siz
     vector->size         = 0;
     vector->capacity     = MAX(VECTOR_MINIMUM_CAPACITY, capacity);
     vector->element_size = element_size;
-    EB_MALLOC_NO_CHECK(vector->data, vector->capacity * element_size);
+    SVT_MALLOC_NO_CHECK(vector->data, vector->capacity * element_size);
 
     return vector->data == NULL ? VECTOR_ERROR : VECTOR_SUCCESS;
 }
@@ -51,7 +51,7 @@ int svt_aom_vector_destroy(Vector* vector) {
         return VECTOR_ERROR;
     }
 
-    EB_FREE(vector->data);
+    SVT_FREE(vector->data);
     vector->data = NULL;
 
     return VECTOR_SUCCESS;
@@ -154,7 +154,7 @@ int _vector_reallocate(Vector* vector, uint32_t new_capacity) {
     new_capacity_in_bytes = new_capacity * vector->element_size;
     old                   = vector->data;
 
-    EB_MALLOC_NO_CHECK(vector->data, new_capacity_in_bytes);
+    SVT_MALLOC_NO_CHECK(vector->data, new_capacity_in_bytes);
     if (vector->data == NULL) {
         return VECTOR_ERROR;
     }
@@ -168,7 +168,7 @@ int _vector_reallocate(Vector* vector, uint32_t new_capacity) {
 
     vector->capacity = new_capacity;
 
-    EB_FREE(old);
+    SVT_FREE(old);
 
     return VECTOR_SUCCESS;
 }

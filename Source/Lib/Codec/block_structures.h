@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbBlockStructures_h
-#define EbBlockStructures_h
+#ifndef block_structures_h
+#define block_structures_h
 
 #include "definitions.h"
 #include "segmentation_params.h"
@@ -137,4 +137,4 @@ void svt_aom_tile_set_row(SV1_TileInfo* tile, TilesInfo* tiles_info, int32_t mi_
 #ifdef __cplusplus
 }
 #endif
-#endif // EbBlockStructures_h
+#endif // block_structures_h

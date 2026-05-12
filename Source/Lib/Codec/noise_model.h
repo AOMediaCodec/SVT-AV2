@@ -215,7 +215,7 @@ typedef struct DenoiseAndModelInitData {
 } DenoiseAndModelInitData;
 
 typedef struct AomDenoiseAndModel {
-    EbDctor dctor;
+    Dctor   dctor;
     int32_t block_size;
     int32_t bit_depth;
     float   noise_level;
@@ -233,8 +233,8 @@ typedef struct AomDenoiseAndModel {
     uint8_t*             denoised[3];
     uint8_t*             flat_blocks;
     uint16_t*            packed[3];
-    EbPictureBufferDesc* denoised_pic;
-    EbPictureBufferDesc* packed_pic;
+    PictureBufferDesc*   denoised_pic;
+    PictureBufferDesc*   packed_pic;
 
     AomFlatBlockFinder flat_block_finder;
     AomNoiseModel      noise_model;
@@ -244,7 +244,7 @@ typedef struct AomDenoiseAndModel {
 /************************************
      * denoise and model constructor
      ************************************/
-SvtErrorType svt_aom_denoise_and_model_ctor(AomDenoiseAndModel* object_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_denoise_and_model_ctor(AomDenoiseAndModel* object_ptr, Ptr object_init_data_ptr);
 
 /*!\brief Initializes a noise model with the given parameters.
      *
@@ -304,7 +304,7 @@ struct AomDenoiseAndModel;
      * \param[in/out]   buf  The raw input buffer to be denoised.
      * \param[out]    grain  Output film grain parameters
      */
-int32_t svt_aom_denoise_and_model_run(struct AomDenoiseAndModel* ctx, EbPictureBufferDesc* sd, AomFilmGrain* film_grain,
+int32_t svt_aom_denoise_and_model_run(struct AomDenoiseAndModel* ctx, PictureBufferDesc* sd, AomFilmGrain* film_grain,
                                       int32_t use_highbd);
 
 /*!\brief Allocates a context that can be used for denoising and noise modeling.

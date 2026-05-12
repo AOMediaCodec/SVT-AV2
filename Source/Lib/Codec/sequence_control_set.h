@@ -10,8 +10,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbSequenceControlSet_h
-#define EbSequenceControlSet_h
+#ifndef sequence_control_set_h
+#define sequence_control_set_h
 
 #include "definitions.h"
 #include "av1_structs.h"
@@ -58,7 +58,7 @@ struct BlockGeom;
      ************************************/
 typedef struct SequenceControlSet {
     /*!< Pointer to the dtor of the struct*/
-    EbDctor dctor;
+    Dctor dctor;
     /*!< Encoding context pointer containing the handle pointer */
     EncodeContext* enc_ctx;
     /*!< 2ndpass enc mode, available at firstpass encoder */
@@ -83,7 +83,7 @@ typedef struct SequenceControlSet {
          for algorithms such as SceneChange or TemporalFiltering */
     uint32_t scd_delay;
     /*!<  */
-    EbBlockMeanPrec block_mean_calc_prec;
+    BlockMeanPrec block_mean_calc_prec;
 
     uint32_t svt_aom_geom_idx; //geometry type
 
@@ -143,7 +143,7 @@ typedef struct SequenceControlSet {
     uint16_t picture_height_in_sb;
     uint16_t sb_total_count;
     uint16_t max_block_cnt;
-    // Pointer to block geometry table (owned by EbEncHandle)
+    // Pointer to block geometry table (owned by EncHandle)
     struct BlockGeom* blk_geom_mds;
     /*!< Restoration Unit parameters set for the stream */
     int32_t rest_units_per_tile;
@@ -181,7 +181,7 @@ typedef struct SequenceControlSet {
     /* ref_buffer_available_semaphore is needed so that all REF pictures
     sent to PM will have an available ref buffer. If ref buffers are
     not available in PM, it will result in a deadlock.*/
-    EbHandle ref_buffer_available_semaphore;
+    Handle   ref_buffer_available_semaphore;
     uint32_t reference_picture_buffer_init_count;
     uint32_t input_buffer_fifo_init_count;
     uint32_t overlay_input_picture_buffer_init_count;
@@ -336,23 +336,23 @@ typedef struct SequenceControlSet {
 #endif
 } SequenceControlSet;
 
-typedef struct EbSequenceControlSetInstance {
-    EbDctor             dctor;
+typedef struct SequenceControlSetInstance {
+    Dctor               dctor;
     EncodeContext*      enc_ctx;
     SequenceControlSet* scs;
-    EbHandle            config_mutex;
-} EbSequenceControlSetInstance;
+    Handle              config_mutex;
+} SequenceControlSetInstance;
 
 /**************************************
      * Extern Function Declarations
      **************************************/
-SvtErrorType svt_sequence_control_set_instance_ctor(EbSequenceControlSetInstance* object_ptr);
+SvtErrorType svt_sequence_control_set_instance_ctor(SequenceControlSetInstance* object_ptr);
 
 SvtErrorType svt_aom_derive_input_resolution(ResolutionRange* input_resolution, uint32_t input_size);
 SvtErrorType copy_sequence_control_set(SequenceControlSet* dst, SequenceControlSet* src);
-SvtErrorType svt_aom_scs_set_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_scs_set_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
 #ifdef __cplusplus
 }
 #endif
-#endif // EbSequenceControlSet_h
+#endif // sequence_control_set_h

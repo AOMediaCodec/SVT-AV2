@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureBuffer_h
-#define EbPictureBuffer_h
+#ifndef pic_buffer_desc_h
+#define pic_buffer_desc_h
 
 #include <stdio.h>
 
@@ -29,10 +29,10 @@ extern "C" {
     (PICTURE_BUFFER_DESC_Y_FLAG | PICTURE_BUFFER_DESC_Cb_FLAG | PICTURE_BUFFER_DESC_Cr_FLAG)
 
 /************************************
-     * EbPictureBufferDesc
+     * PictureBufferDesc
      ************************************/
-typedef struct EbPictureBufferDesc {
-    EbDctor dctor;
+typedef struct PictureBufferDesc {
+    Dctor dctor;
 
     // Buffer Ptrs point to the start of the picture. If there are borders, the left and above borders
     // will be accessed using a negative offset.
@@ -98,7 +98,7 @@ typedef struct EbPictureBufferDesc {
     SvtColorFormat color_format; // Chroma Subsumpling
 
     uint32_t buffer_enable_mask;
-} EbPictureBufferDesc;
+} PictureBufferDesc;
 
 #define YV12_FLAG_HIGHBITDEPTH 8
 
@@ -195,10 +195,10 @@ typedef struct Yv12BufferConfig {
     int32_t flags;
 } Yv12BufferConfig;
 
-void svt_aom_link_eb_to_aom_buffer_desc(EbPictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc,
-                                        uint16_t pad_right, uint16_t pad_bottom, bool is_16bit);
+void svt_aom_link_eb_to_aom_buffer_desc(PictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc, uint16_t pad_right,
+                                        uint16_t pad_bottom, bool is_16bit);
 
-void svt_aom_link_eb_to_aom_buffer_desc_8bit(EbPictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc);
+void svt_aom_link_eb_to_aom_buffer_desc_8bit(PictureBufferDesc* picBuffDsc, Yv12BufferConfig* aomBuffDsc);
 
 typedef struct AomCodecFrameBuffer {
     uint8_t* data; /**< pointer to the data buffer */
@@ -229,9 +229,9 @@ typedef int32_t (*AomGetFrameBufferCbFn)(void* priv, size_t min_size, AomCodecFr
 #define AOM_BORDER_IN_PIXELS 288
 
 /************************************
- * EbPictureBufferDesc Init Data
+ * PictureBufferDesc Init Data
  ************************************/
-typedef struct EbPictureBufferDescInitData {
+typedef struct PictureBufferDescInitData {
     uint16_t       max_width;
     uint16_t       max_height;
     SvtBitDepth    bit_depth;
@@ -244,20 +244,19 @@ typedef struct EbPictureBufferDescInitData {
     uint8_t mfmv;
     bool    is_16bit_pipeline;
     int32_t sb_total_count;
-} EbPictureBufferDescInitData;
+} PictureBufferDescInitData;
 
 /**************************************
      * Extern Function Declarations
      **************************************/
 
-SvtErrorType svt_picture_buffer_desc_ctor_noy8b(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
-SvtErrorType svt_picture_buffer_desc_ctor(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_ctor_noy8b(PictureBufferDesc* object_ptr, const Ptr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_ctor(PictureBufferDesc* object_ptr, const Ptr object_init_data_ptr);
 
-SvtErrorType svt_recon_picture_buffer_desc_ctor(EbPictureBufferDesc* object_ptr, EbPtr object_init_data_ptr);
-SvtErrorType svt_picture_buffer_desc_noy8b_update(EbPictureBufferDesc* object_ptr, const EbPtr object_init_data_ptr);
-SvtErrorType svt_picture_buffer_desc_update(EbPictureBufferDesc* pictureBufferDescPtr,
-                                            const EbPtr          object_init_data_ptr);
-SvtErrorType svt_recon_picture_buffer_desc_update(EbPictureBufferDesc* object_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_recon_picture_buffer_desc_ctor(PictureBufferDesc* object_ptr, Ptr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_noy8b_update(PictureBufferDesc* object_ptr, const Ptr object_init_data_ptr);
+SvtErrorType svt_picture_buffer_desc_update(PictureBufferDesc* pictureBufferDescPtr, const Ptr object_init_data_ptr);
+SvtErrorType svt_recon_picture_buffer_desc_update(PictureBufferDesc* object_ptr, Ptr object_init_data_ptr);
 
 int32_t svt_aom_realloc_frame_buffer(Yv12BufferConfig* ybf, int32_t width, int32_t height, int32_t ss_x, int32_t ss_y,
                                      int32_t use_highbitdepth, int32_t border, int32_t byte_alignment,
@@ -265,4 +264,4 @@ int32_t svt_aom_realloc_frame_buffer(Yv12BufferConfig* ybf, int32_t width, int32
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPictureBuffer_h
+#endif // pic_buffer_desc_h

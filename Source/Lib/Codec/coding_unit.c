@@ -16,11 +16,11 @@
 #include "utility.h"
 #include "enc_mode_config.h"
 
-void svt_aom_largest_coding_unit_dctor(EbPtr p) {
+void svt_aom_largest_coding_unit_dctor(Ptr p) {
     SuperBlock* obj = (SuperBlock*)p;
-    EB_FREE_ARRAY(obj->av1xd);
-    EB_FREE_ARRAY(obj->final_blk_arr);
-    EB_FREE_ARRAY(obj->ptree);
+    SVT_FREE_ARRAY(obj->av1xd);
+    SVT_FREE_ARRAY(obj->final_blk_arr);
+    SVT_FREE_ARRAY(obj->ptree);
 }
 
 static void setup_ptree(PARTITION_TREE* pc_tree, int index, BlockSize bsize, const int min_sq_size) {
@@ -118,8 +118,8 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     // Do NOT initialize the final_blk_arr here
     // Malloc maximum but only initialize it only when actually used.
     // This will help to same actually memory usage
-    EB_MALLOC_ARRAY(larget_coding_unit_ptr->final_blk_arr, tot_blk_num);
-    EB_MALLOC_ARRAY(larget_coding_unit_ptr->av1xd, 1);
+    SVT_MALLOC_ARRAY(larget_coding_unit_ptr->final_blk_arr, tot_blk_num);
+    SVT_MALLOC_ARRAY(larget_coding_unit_ptr->av1xd, 1);
 
     // Alloc ptree, which is used to store final block data/mode info for the SB that is passed
     // from encdec to EC
@@ -130,7 +130,7 @@ SvtErrorType svt_aom_largest_coding_unit_ctor(SuperBlock* larget_coding_unit_ptr
     for (int i = min_bsize; i <= sb_size_pix; i <<= 1, blocks_per_depth >>= 2) {
         blocks_to_alloc += blocks_per_depth;
     }
-    EB_CALLOC_ARRAY(larget_coding_unit_ptr->ptree, blocks_to_alloc);
+    SVT_CALLOC_ARRAY(larget_coding_unit_ptr->ptree, blocks_to_alloc);
     setup_ptree(larget_coding_unit_ptr->ptree, 0, sb_size_pix == 128 ? SV1_BLOCK_128X128 : SV1_BLOCK_64X64, min_bsize);
 
     return SVT_ErrorNone;

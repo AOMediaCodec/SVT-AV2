@@ -397,7 +397,7 @@ static void process_block_lbd_neon(int h, int w, uint8_t* buff_lbd_start, uint32
     }
 }
 
-void svt_aom_get_final_filtered_pixels_neon(MeContext* me_ctx, EbByte* src_center_ptr_start,
+void svt_aom_get_final_filtered_pixels_neon(MeContext* me_ctx, Byte* src_center_ptr_start,
                                             uint16_t** altref_buffer_highbd_start, uint32_t** accum, uint16_t** count,
                                             const uint32_t* stride, int blk_y_src_offset, int blk_ch_src_offset,
                                             uint16_t blk_width_ch, uint16_t blk_height_ch, bool is_highbd) {
@@ -905,9 +905,9 @@ static void apply_filtering_central_loop_hbd(uint16_t w, uint16_t h, uint16_t* s
     }
 }
 
-void svt_aom_apply_filtering_central_neon(MeContext* me_ctx, EbPictureBufferDesc* input_picture_ptr_central,
-                                          EbByte* src, uint32_t** accum, uint16_t** count, uint16_t blk_width,
-                                          uint16_t blk_height, uint32_t ss_x, uint32_t ss_y) {
+void svt_aom_apply_filtering_central_neon(MeContext* me_ctx, PictureBufferDesc* input_picture_ptr_central, Byte* src,
+                                          uint32_t** accum, uint16_t** count, uint16_t blk_width, uint16_t blk_height,
+                                          uint32_t ss_x, uint32_t ss_y) {
     uint16_t src_stride_y = input_picture_ptr_central->y_stride;
 
     // Luma
@@ -925,7 +925,7 @@ void svt_aom_apply_filtering_central_neon(MeContext* me_ctx, EbPictureBufferDesc
     }
 }
 
-void svt_aom_apply_filtering_central_highbd_neon(MeContext* me_ctx, EbPictureBufferDesc* input_picture_ptr_central,
+void svt_aom_apply_filtering_central_highbd_neon(MeContext* me_ctx, PictureBufferDesc* input_picture_ptr_central,
                                                  uint16_t** src_16bit, uint32_t** accum, uint16_t** count,
                                                  uint16_t blk_width, uint16_t blk_height, uint32_t ss_x,
                                                  uint32_t ss_y) {

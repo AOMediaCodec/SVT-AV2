@@ -18,7 +18,7 @@
 #include "utility.h"
 #include "enc_mode_config.h"
 
-static void initialize_samples_neighboring_reference_picture_8bit(EbByte recon_samples_buffer_ptr, uint16_t stride,
+static void initialize_samples_neighboring_reference_picture_8bit(Byte recon_samples_buffer_ptr, uint16_t stride,
                                                                   uint16_t recon_width, uint16_t recon_height) {
     uint8_t* recon_samples_ptr;
     uint16_t sample_count;
@@ -43,7 +43,7 @@ static void initialize_samples_neighboring_reference_picture_8bit(EbByte recon_s
     }
 }
 
-static void initialize_samples_neighboring_reference_picture(EbPictureBufferDesc* ref_pic) {
+static void initialize_samples_neighboring_reference_picture(PictureBufferDesc* ref_pic) {
     initialize_samples_neighboring_reference_picture_8bit(
         ref_pic->y_buffer, ref_pic->y_stride, ref_pic->width, ref_pic->height);
 
@@ -54,34 +54,34 @@ static void initialize_samples_neighboring_reference_picture(EbPictureBufferDesc
         ref_pic->v_buffer, ref_pic->v_stride, ref_pic->width >> 1, ref_pic->height >> 1);
 }
 
-static void svt_reference_object_dctor(EbPtr p) {
-    EbReferenceObject* obj = (EbReferenceObject*)p;
+static void svt_reference_object_dctor(Ptr p) {
+    ReferenceObject* obj = (ReferenceObject*)p;
 
-    EB_DELETE(obj->reference_picture);
-    EB_FREE_2D(obj->unit_info);
-    EB_FREE_ALIGNED_ARRAY(obj->mvs);
-    EB_FREE_ARRAY(obj->sb_intra);
-    EB_FREE_ARRAY(obj->sb_skip);
-    EB_FREE_ARRAY(obj->sb_64x64_mvp);
-    EB_FREE_ARRAY(obj->sb_me_64x64_dist);
-    EB_FREE_ARRAY(obj->sb_me_8x8_cost_var);
-    EB_FREE_ARRAY(obj->sb_min_sq_size);
-    EB_FREE_ARRAY(obj->sb_max_sq_size);
+    SVT_DELETE(obj->reference_picture);
+    SVT_FREE_2D(obj->unit_info);
+    SVT_FREE_ALIGNED_ARRAY(obj->mvs);
+    SVT_FREE_ARRAY(obj->sb_intra);
+    SVT_FREE_ARRAY(obj->sb_skip);
+    SVT_FREE_ARRAY(obj->sb_64x64_mvp);
+    SVT_FREE_ARRAY(obj->sb_me_64x64_dist);
+    SVT_FREE_ARRAY(obj->sb_me_8x8_cost_var);
+    SVT_FREE_ARRAY(obj->sb_min_sq_size);
+    SVT_FREE_ARRAY(obj->sb_max_sq_size);
     for (uint8_t sr_denom_idx = 0; sr_denom_idx < NUM_SR_SCALES + 1; sr_denom_idx++) {
         for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
             if (obj->downscaled_reference_picture[sr_denom_idx][resize_denom_idx] != NULL) {
-                EB_DELETE(obj->downscaled_reference_picture[sr_denom_idx][resize_denom_idx]);
+                SVT_DELETE(obj->downscaled_reference_picture[sr_denom_idx][resize_denom_idx]);
             }
-            EB_DESTROY_MUTEX(obj->resize_mutex[sr_denom_idx][resize_denom_idx]);
+            SVT_DESTROY_MUTEX(obj->resize_mutex[sr_denom_idx][resize_denom_idx]);
         }
     }
 }
 
 /*
-svt_reference_param_update: update the parameters in EbReferenceObject for changing the resolution on the fly
+svt_reference_param_update: update the parameters in ReferenceObject for changing the resolution on the fly
 */
-SvtErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceControlSet* scs) {
-    EbPictureBufferDescInitData picture_buffer_desc_init_data_ptr;
+SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceControlSet* scs) {
+    PictureBufferDescInitData picture_buffer_desc_init_data_ptr;
 
     bool is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     // Initialize the various Picture types
@@ -106,15 +106,15 @@ SvtErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceC
         picture_buffer_desc_init_data_ptr.bit_depth = SVT_TEN_BIT;
     }
 
-    EbPictureBufferDescInitData picture_buffer_desc_init_data_16bit_ptr = picture_buffer_desc_init_data_ptr;
+    PictureBufferDescInitData picture_buffer_desc_init_data_16bit_ptr = picture_buffer_desc_init_data_ptr;
     //TODO:12bit
     if (picture_buffer_desc_init_data_ptr.bit_depth == SVT_TEN_BIT) {
         picture_buffer_desc_init_data_16bit_ptr.split_mode = true;
-        svt_picture_buffer_desc_update(ref_object->reference_picture, (EbPtr)&picture_buffer_desc_init_data_16bit_ptr);
+        svt_picture_buffer_desc_update(ref_object->reference_picture, (Ptr)&picture_buffer_desc_init_data_16bit_ptr);
     } else {
         // Hsan: set split_mode to 0 to as 8BIT input
         picture_buffer_desc_init_data_ptr.split_mode = false;
-        svt_picture_buffer_desc_update(ref_object->reference_picture, (EbPtr)&picture_buffer_desc_init_data_ptr);
+        svt_picture_buffer_desc_update(ref_object->reference_picture, (Ptr)&picture_buffer_desc_init_data_ptr);
 
         initialize_samples_neighboring_reference_picture(ref_object->reference_picture);
     }
@@ -130,10 +130,10 @@ SvtErrorType svt_reference_param_update(EbReferenceObject* ref_object, SequenceC
  *  values that are fixed for the life of
  *  the descriptor.
  *****************************************/
-SvtErrorType svt_reference_object_ctor(EbReferenceObject* ref_object, EbPtr object_init_data_ptr) {
-    EbReferenceObjectDescInitData* ref_init_ptr = (EbReferenceObjectDescInitData*)object_init_data_ptr;
-    EbPictureBufferDescInitData*   picture_buffer_desc_init_data_ptr = &ref_init_ptr->reference_picture_desc_init_data;
-    EbPictureBufferDescInitData    picture_buffer_desc_init_data_16bit_ptr = *picture_buffer_desc_init_data_ptr;
+SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_init_data_ptr) {
+    ReferenceObjectDescInitData* ref_init_ptr                      = (ReferenceObjectDescInitData*)object_init_data_ptr;
+    PictureBufferDescInitData*   picture_buffer_desc_init_data_ptr = &ref_init_ptr->reference_picture_desc_init_data;
+    PictureBufferDescInitData    picture_buffer_desc_init_data_16bit_ptr = *picture_buffer_desc_init_data_ptr;
 
     ref_object->dctor = svt_reference_object_dctor;
     //TODO:12bit
@@ -142,25 +142,24 @@ SvtErrorType svt_reference_object_ctor(EbReferenceObject* ref_object, EbPtr obje
         // Use 10bit here to use in MD
         picture_buffer_desc_init_data_16bit_ptr.split_mode = true;
         picture_buffer_desc_init_data_16bit_ptr.bit_depth  = SVT_TEN_BIT;
-        EB_NEW(ref_object->reference_picture,
-               svt_picture_buffer_desc_ctor,
-               (EbPtr)&picture_buffer_desc_init_data_16bit_ptr);
+        SVT_NEW(
+            ref_object->reference_picture, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data_16bit_ptr);
     } else {
         // Hsan: set split_mode to 0 to as 8BIT input
         picture_buffer_desc_init_data_ptr->split_mode = false;
-        EB_NEW(ref_object->reference_picture, svt_picture_buffer_desc_ctor, (EbPtr)picture_buffer_desc_init_data_ptr);
+        SVT_NEW(ref_object->reference_picture, svt_picture_buffer_desc_ctor, (Ptr)picture_buffer_desc_init_data_ptr);
 
         initialize_samples_neighboring_reference_picture(ref_object->reference_picture);
     }
     uint32_t mi_rows = ref_object->reference_picture->height >> MI_SIZE_LOG2;
     uint32_t mi_cols = ref_object->reference_picture->width >> MI_SIZE_LOG2;
     // there should be one unit info per plane and per rest unit
-    EB_MALLOC_2D(ref_object->unit_info, MAX_PLANES, picture_buffer_desc_init_data_ptr->rest_units_per_tile);
+    SVT_MALLOC_2D(ref_object->unit_info, MAX_PLANES, picture_buffer_desc_init_data_ptr->rest_units_per_tile);
 
     if (picture_buffer_desc_init_data_ptr->mfmv) {
         //MFMV map is 8x8 based.
         const int mem_size = ((mi_rows + 1) >> 1) * ((mi_cols + 1) >> 1);
-        EB_CALLOC_ALIGNED_ARRAY(ref_object->mvs, mem_size);
+        SVT_CALLOC_ALIGNED_ARRAY(ref_object->mvs, mem_size);
     }
     svt_memset(&ref_object->film_grain_params, 0, sizeof(ref_object->film_grain_params));
     // set all supplemental downscaled reference picture pointers to NULL
@@ -168,71 +167,71 @@ SvtErrorType svt_reference_object_ctor(EbReferenceObject* ref_object, EbPtr obje
         for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
             ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx] = NULL;
             ref_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx]    = (uint64_t)~0;
-            EB_CREATE_MUTEX(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
+            SVT_CREATE_MUTEX(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
         }
     }
 
     ref_object->mi_rows = mi_rows;
     ref_object->mi_cols = mi_cols;
-    EB_MALLOC_ARRAY(ref_object->sb_intra, picture_buffer_desc_init_data_ptr->sb_total_count);
-    EB_MALLOC_ARRAY(ref_object->sb_skip, picture_buffer_desc_init_data_ptr->sb_total_count);
-    EB_MALLOC_ARRAY(ref_object->sb_64x64_mvp, picture_buffer_desc_init_data_ptr->sb_total_count);
-    EB_MALLOC_ARRAY(ref_object->sb_me_64x64_dist, picture_buffer_desc_init_data_ptr->sb_total_count);
-    EB_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->sb_total_count);
-    EB_MALLOC_ARRAY(ref_object->sb_min_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
-    EB_MALLOC_ARRAY(ref_object->sb_max_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_intra, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_skip, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_64x64_mvp, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_me_64x64_dist, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_min_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
+    SVT_MALLOC_ARRAY(ref_object->sb_max_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
-    EbReferenceObject* obj;
+SvtErrorType svt_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
+    ReferenceObject* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, svt_reference_object_ctor, object_init_data_ptr);
+    SVT_NEW(obj, svt_reference_object_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_reference_object_reset(EbReferenceObject* ref_object, SequenceControlSet* scs) {
+SvtErrorType svt_reference_object_reset(ReferenceObject* ref_object, SequenceControlSet* scs) {
     ref_object->mi_rows = scs->max_input_luma_height >> MI_SIZE_LOG2;
     ref_object->mi_cols = scs->max_input_luma_width >> MI_SIZE_LOG2;
 
     return SVT_ErrorNone;
 }
 
-static void svt_pa_reference_object_dctor(EbPtr p) {
-    EbPaReferenceObject* obj = (EbPaReferenceObject*)p;
+static void svt_pa_reference_object_dctor(Ptr p) {
+    PaReferenceObject* obj = (PaReferenceObject*)p;
     if (obj->dummy_obj) {
         return;
     }
-    EB_DELETE(obj->input_padded_pic);
-    EB_DELETE(obj->quarter_downsampled_picture_ptr);
-    EB_DELETE(obj->sixteenth_downsampled_picture_ptr);
+    SVT_DELETE(obj->input_padded_pic);
+    SVT_DELETE(obj->quarter_downsampled_picture_ptr);
+    SVT_DELETE(obj->sixteenth_downsampled_picture_ptr);
     for (uint8_t sr_denom_idx = 0; sr_denom_idx < NUM_SR_SCALES + 1; sr_denom_idx++) {
         for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
             if (obj->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx] != NULL) {
-                EB_DELETE(obj->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx]);
-                EB_DELETE(obj->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
-                EB_DELETE(obj->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
+                SVT_DELETE(obj->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx]);
+                SVT_DELETE(obj->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
+                SVT_DELETE(obj->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
             }
-            EB_DESTROY_MUTEX(obj->resize_mutex[sr_denom_idx][resize_denom_idx]);
+            SVT_DESTROY_MUTEX(obj->resize_mutex[sr_denom_idx][resize_denom_idx]);
         }
     }
 }
 
-static void svt_tpl_reference_object_dctor(EbPtr p) {
-    EbTplReferenceObject* obj = (EbTplReferenceObject*)p;
-    EB_DELETE(obj->ref_picture_ptr);
+static void svt_tpl_reference_object_dctor(Ptr p) {
+    TplReferenceObject* obj = (TplReferenceObject*)p;
+    SVT_DELETE(obj->ref_picture_ptr);
 }
 
 /*
-svt_pa_reference_param_update: update the parameters in EbPaReferenceObject for changing the resolution on the fly
+svt_pa_reference_param_update: update the parameters in PaReferenceObject for changing the resolution on the fly
 */
-SvtErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, SequenceControlSet* scs) {
-    EbPictureBufferDescInitData ref_pic_buf_desc_init_data;
-    EbPictureBufferDescInitData quart_pic_buf_desc_init_data;
-    EbPictureBufferDescInitData sixteenth_pic_buf_desc_init_data;
+SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, SequenceControlSet* scs) {
+    PictureBufferDescInitData ref_pic_buf_desc_init_data;
+    PictureBufferDescInitData quart_pic_buf_desc_init_data;
+    PictureBufferDescInitData sixteenth_pic_buf_desc_init_data;
     // PA Reference Picture Buffers
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
@@ -272,11 +271,11 @@ SvtErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, Sequ
     sixteenth_pic_buf_desc_init_data.is_16bit_pipeline   = false;
 
     // Reference picture constructor
-    svt_picture_buffer_desc_update(pa_ref_obj->input_padded_pic, (EbPtr)&ref_pic_buf_desc_init_data);
+    svt_picture_buffer_desc_update(pa_ref_obj->input_padded_pic, (Ptr)&ref_pic_buf_desc_init_data);
     // Downsampled reference picture constructor
-    svt_picture_buffer_desc_update(pa_ref_obj->quarter_downsampled_picture_ptr, (EbPtr)&quart_pic_buf_desc_init_data);
+    svt_picture_buffer_desc_update(pa_ref_obj->quarter_downsampled_picture_ptr, (Ptr)&quart_pic_buf_desc_init_data);
     svt_picture_buffer_desc_update(pa_ref_obj->sixteenth_downsampled_picture_ptr,
-                                   (EbPtr)&sixteenth_pic_buf_desc_init_data);
+                                   (Ptr)&sixteenth_pic_buf_desc_init_data);
     return SVT_ErrorNone;
 }
 
@@ -286,23 +285,23 @@ SvtErrorType svt_pa_reference_param_update(EbPaReferenceObject* pa_ref_obj, Sequ
  *  values that are fixed for the life of
  *  the descriptor.
  *****************************************/
-SvtErrorType svt_pa_reference_object_ctor(EbPaReferenceObject* pa_ref_obj_, EbPtr object_init_data_ptr) {
-    EbPictureBufferDescInitData* picture_buffer_desc_init_data_ptr = (EbPictureBufferDescInitData*)object_init_data_ptr;
+SvtErrorType svt_pa_reference_object_ctor(PaReferenceObject* pa_ref_obj_, Ptr object_init_data_ptr) {
+    PictureBufferDescInitData* picture_buffer_desc_init_data_ptr = (PictureBufferDescInitData*)object_init_data_ptr;
 
     pa_ref_obj_->dctor = svt_pa_reference_object_dctor;
 
     // Reference picture constructor
-    EB_NEW(pa_ref_obj_->input_padded_pic, svt_picture_buffer_desc_ctor, (EbPtr)picture_buffer_desc_init_data_ptr);
+    SVT_NEW(pa_ref_obj_->input_padded_pic, svt_picture_buffer_desc_ctor, (Ptr)picture_buffer_desc_init_data_ptr);
     // Downsampled reference picture constructor
     if (picture_buffer_desc_init_data_ptr[1].buffer_enable_mask) {
-        EB_NEW(pa_ref_obj_->quarter_downsampled_picture_ptr,
-               svt_picture_buffer_desc_ctor,
-               (EbPtr)(picture_buffer_desc_init_data_ptr + 1));
+        SVT_NEW(pa_ref_obj_->quarter_downsampled_picture_ptr,
+                svt_picture_buffer_desc_ctor,
+                (Ptr)(picture_buffer_desc_init_data_ptr + 1));
     }
     if (picture_buffer_desc_init_data_ptr[2].buffer_enable_mask) {
-        EB_NEW(pa_ref_obj_->sixteenth_downsampled_picture_ptr,
-               svt_picture_buffer_desc_ctor,
-               (EbPtr)(picture_buffer_desc_init_data_ptr + 2));
+        SVT_NEW(pa_ref_obj_->sixteenth_downsampled_picture_ptr,
+                svt_picture_buffer_desc_ctor,
+                (Ptr)(picture_buffer_desc_init_data_ptr + 2));
     }
     // set all supplemental downscaled reference picture pointers to NULL
     for (uint8_t sr_down_idx = 0; sr_down_idx < NUM_SR_SCALES + 1; sr_down_idx++) {
@@ -311,18 +310,18 @@ SvtErrorType svt_pa_reference_object_ctor(EbPaReferenceObject* pa_ref_obj_, EbPt
             pa_ref_obj_->downscaled_quarter_downsampled_picture_ptr[sr_down_idx][resize_down_idx]   = NULL;
             pa_ref_obj_->downscaled_sixteenth_downsampled_picture_ptr[sr_down_idx][resize_down_idx] = NULL;
             pa_ref_obj_->downscaled_picture_number[sr_down_idx][resize_down_idx]                    = (uint64_t)~0;
-            EB_CREATE_MUTEX(pa_ref_obj_->resize_mutex[sr_down_idx][resize_down_idx]);
+            SVT_CREATE_MUTEX(pa_ref_obj_->resize_mutex[sr_down_idx][resize_down_idx]);
         }
     }
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_pa_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
-    EbPaReferenceObject* obj;
+SvtErrorType svt_pa_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
+    PaReferenceObject* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, svt_pa_reference_object_ctor, object_init_data_ptr);
+    SVT_NEW(obj, svt_pa_reference_object_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;
@@ -331,8 +330,8 @@ SvtErrorType svt_pa_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object
 /*
 svt_tpl_reference_param_update: update the parameters in tpl_ref_obj for changing the resolution on the fly
 */
-SvtErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, SequenceControlSet* scs) {
-    EbPictureBufferDescInitData ref_pic_buf_desc_init_data;
+SvtErrorType svt_tpl_reference_param_update(TplReferenceObject* tpl_ref_obj, SequenceControlSet* scs) {
+    PictureBufferDescInitData ref_pic_buf_desc_init_data;
     // PA Reference Picture Buffers
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
@@ -352,27 +351,27 @@ SvtErrorType svt_tpl_reference_param_update(EbTplReferenceObject* tpl_ref_obj, S
     ref_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
 
     // Reference picture constructor
-    svt_picture_buffer_desc_update(tpl_ref_obj->ref_picture_ptr, (EbPtr)&ref_pic_buf_desc_init_data);
+    svt_picture_buffer_desc_update(tpl_ref_obj->ref_picture_ptr, (Ptr)&ref_pic_buf_desc_init_data);
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_tpl_reference_object_ctor(EbTplReferenceObject* tpl_ref_obj_, EbPtr object_init_data_ptr) {
-    EbPictureBufferDescInitData* picture_buffer_desc_init_data_ptr = (EbPictureBufferDescInitData*)object_init_data_ptr;
+SvtErrorType svt_tpl_reference_object_ctor(TplReferenceObject* tpl_ref_obj_, Ptr object_init_data_ptr) {
+    PictureBufferDescInitData* picture_buffer_desc_init_data_ptr = (PictureBufferDescInitData*)object_init_data_ptr;
 
     tpl_ref_obj_->dctor = svt_tpl_reference_object_dctor;
 
     // Reference picture constructor
-    EB_NEW(tpl_ref_obj_->ref_picture_ptr, svt_picture_buffer_desc_ctor, (EbPtr)picture_buffer_desc_init_data_ptr);
+    SVT_NEW(tpl_ref_obj_->ref_picture_ptr, svt_picture_buffer_desc_ctor, (Ptr)picture_buffer_desc_init_data_ptr);
 
     return SVT_ErrorNone;
 }
 
-SvtErrorType svt_tpl_reference_object_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr) {
-    EbTplReferenceObject* obj;
+SvtErrorType svt_tpl_reference_object_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr) {
+    TplReferenceObject* obj;
 
     *object_dbl_ptr = NULL;
-    EB_NEW(obj, svt_tpl_reference_object_ctor, object_init_data_ptr);
+    SVT_NEW(obj, svt_tpl_reference_object_ctor, object_init_data_ptr);
     *object_dbl_ptr = obj;
 
     return SVT_ErrorNone;

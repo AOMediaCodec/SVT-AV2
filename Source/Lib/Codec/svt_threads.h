@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbThreads_h
-#define EbThreads_h
+#ifndef svt_threads_h
+#define svt_threads_h
 
 #include "definitions.h"
 
@@ -28,28 +28,28 @@ extern "C" {
 /**************************************
      * Threads
      **************************************/
-EbHandle svt_create_thread(void* thread_function(void*), void* thread_context);
+Handle svt_create_thread(void* thread_function(void*), void* thread_context);
 
-SvtErrorType svt_destroy_thread(EbHandle thread_handle);
+SvtErrorType svt_destroy_thread(Handle thread_handle);
 
 /**************************************
      * Semaphores
      **************************************/
-EbHandle svt_create_semaphore(uint32_t initial_count, uint32_t max_count);
+Handle svt_create_semaphore(uint32_t initial_count, uint32_t max_count);
 
-SvtErrorType svt_post_semaphore(EbHandle semaphore_handle);
+SvtErrorType svt_post_semaphore(Handle semaphore_handle);
 
-SvtErrorType svt_block_on_semaphore(EbHandle semaphore_handle);
+SvtErrorType svt_block_on_semaphore(Handle semaphore_handle);
 
-SvtErrorType svt_destroy_semaphore(EbHandle semaphore_handle);
+SvtErrorType svt_destroy_semaphore(Handle semaphore_handle);
 
 /**************************************
      * Mutex
      **************************************/
-EbHandle     svt_create_mutex(void);
-SvtErrorType svt_release_mutex(EbHandle mutex_handle);
-SvtErrorType svt_block_on_mutex(EbHandle mutex_handle);
-SvtErrorType svt_destroy_mutex(EbHandle mutex_handle);
+Handle       svt_create_mutex(void);
+SvtErrorType svt_release_mutex(Handle mutex_handle);
+SvtErrorType svt_block_on_mutex(Handle mutex_handle);
+SvtErrorType svt_destroy_mutex(Handle mutex_handle);
 #ifndef _WIN32
 #ifndef __USE_GNU
 #define __USE_GNU
@@ -60,33 +60,33 @@ SvtErrorType svt_destroy_mutex(EbHandle mutex_handle);
 #include <sched.h>
 #include <pthread.h>
 #endif
-#define EB_CREATE_THREAD(pointer, thread_function, thread_context)    \
+#define SVT_CREATE_THREAD(pointer, thread_function, thread_context)   \
     do {                                                              \
         pointer = svt_create_thread(thread_function, thread_context); \
-        EB_ADD_MEM(pointer, 1, EB_THREAD);                            \
+        SVT_ADD_MEM(pointer, 1, SVT_THREAD);                          \
     } while (0)
-#define EB_DESTROY_THREAD(pointer)                   \
-    do {                                             \
-        if (pointer) {                               \
-            svt_destroy_thread(pointer);             \
-            EB_REMOVE_MEM_ENTRY(pointer, EB_THREAD); \
-            pointer = NULL;                          \
-        }                                            \
+#define SVT_DESTROY_THREAD(pointer)                    \
+    do {                                               \
+        if (pointer) {                                 \
+            svt_destroy_thread(pointer);               \
+            SVT_REMOVE_MEM_ENTRY(pointer, SVT_THREAD); \
+            pointer = NULL;                            \
+        }                                              \
     } while (0);
 
-#define EB_CREATE_THREAD_ARRAY(pa, count, thread_function, thread_contexts) \
-    do {                                                                    \
-        EB_ALLOC_PTR_ARRAY(pa, count);                                      \
-        for (uint32_t i = 0; i < count; i++)                                \
-            EB_CREATE_THREAD(pa[i], thread_function, thread_contexts[i]);   \
+#define SVT_CREATE_THREAD_ARRAY(pa, count, thread_function, thread_contexts) \
+    do {                                                                     \
+        SVT_ALLOC_PTR_ARRAY(pa, count);                                      \
+        for (uint32_t i = 0; i < count; i++)                                 \
+            SVT_CREATE_THREAD(pa[i], thread_function, thread_contexts[i]);   \
     } while (0)
 
-#define EB_DESTROY_THREAD_ARRAY(pa, count)       \
+#define SVT_DESTROY_THREAD_ARRAY(pa, count)      \
     do {                                         \
         if (pa) {                                \
             for (uint32_t i = 0; i < count; i++) \
-                EB_DESTROY_THREAD(pa[i]);        \
-            EB_FREE_PTR_ARRAY(pa, count);        \
+                SVT_DESTROY_THREAD(pa[i]);       \
+            SVT_FREE_PTR_ARRAY(pa, count);       \
         }                                        \
     } while (0)
 
@@ -135,19 +135,19 @@ typedef void (*OnceFn)(void);
 // Macro to define a lazily-initialized mutex with once control
 // Usage: DEFINE_ONCE_MUTEX(my_mutex)
 // Then call: RUN_ONCE_MUTEX(my_mutex) before using svt_block_on_mutex(my_mutex)
-#define DEFINE_ONCE_MUTEX(mutex_name)           \
-    static EbHandle mutex_name = NULL;          \
-    static void     deinit_##mutex_name(void) { \
+#define DEFINE_ONCE_MUTEX(mutex_name)         \
+    static Handle mutex_name = NULL;          \
+    static void   deinit_##mutex_name(void) { \
         if (mutex_name) {                   \
             svt_destroy_mutex(mutex_name);  \
             mutex_name = NULL;              \
         }                                   \
-    }                                           \
-    ONCE_ROUTINE(init_##mutex_name) {           \
-        mutex_name = svt_create_mutex();        \
-        atexit(deinit_##mutex_name);            \
-        ONCE_ROUTINE_EPILOG;                    \
-    }                                           \
+    }                                         \
+    ONCE_ROUTINE(init_##mutex_name) {         \
+        mutex_name = svt_create_mutex();      \
+        atexit(deinit_##mutex_name);          \
+        ONCE_ROUTINE_EPILOG;                  \
+    }                                         \
     DEFINE_ONCE(mutex_name##_once)
 
 #define RUN_ONCE_MUTEX(mutex_name) svt_run_once(&mutex_name##_once, init_##mutex_name)
@@ -157,4 +157,4 @@ void svt_run_once(OnceType* once_control, OnceFn init_routine);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbThreads_h
+#endif // svt_threads_h

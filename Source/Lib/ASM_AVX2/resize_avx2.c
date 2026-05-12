@@ -2513,11 +2513,11 @@ static SvtErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, i
     // up to two columns left
     if (col < in_width) {
         uint8_t *arrbuf, *arrbuf2;
-        EB_MALLOC_ARRAY(arrbuf, in_height);
-        EB_MALLOC_ARRAY(arrbuf2, out_height);
+        SVT_MALLOC_ARRAY(arrbuf, in_height);
+        SVT_MALLOC_ARRAY(arrbuf2, out_height);
         if (arrbuf == NULL || arrbuf2 == NULL) {
-            EB_FREE_ARRAY(arrbuf);
-            EB_FREE_ARRAY(arrbuf2);
+            SVT_FREE_ARRAY(arrbuf);
+            SVT_FREE_ARRAY(arrbuf2);
             return SVT_ErrorInsufficientResources;
         }
 
@@ -2533,8 +2533,8 @@ static SvtErrorType svt_av2_down2_symeven_col_avx2(const uint8_t* const input, i
             fill_arr_to_col(optr, out_stride, out_height, arrbuf2);
         }
 
-        EB_FREE_ARRAY(arrbuf);
-        EB_FREE_ARRAY(arrbuf2);
+        SVT_FREE_ARRAY(arrbuf);
+        SVT_FREE_ARRAY(arrbuf2);
     }
     return ret;
 }
@@ -2594,7 +2594,7 @@ static SvtErrorType highbd_resize_multistep(const uint16_t* const input, int len
                 out = output;
             } else {
                 if (output_tmp == NULL) {
-                    EB_MALLOC_ARRAY(output_tmp, length * filteredlength);
+                    SVT_MALLOC_ARRAY(output_tmp, length * filteredlength);
                     if (output_tmp == NULL) {
                         return SVT_ErrorInsufficientResources;
                     }
@@ -2614,7 +2614,7 @@ static SvtErrorType highbd_resize_multistep(const uint16_t* const input, int len
         }
 
         if (output_tmp != NULL) {
-            EB_FREE_ARRAY(output_tmp);
+            SVT_FREE_ARRAY(output_tmp);
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(length, olength);
@@ -2642,7 +2642,7 @@ static SvtErrorType highbd_resize_multistep_vertical(const uint16_t* const input
                 out = output;
             } else {
                 if (output_tmp == NULL) {
-                    EB_MALLOC_ARRAY(output_tmp, in_width * filteredlength);
+                    SVT_MALLOC_ARRAY(output_tmp, in_width * filteredlength);
                     if (output_tmp == NULL) {
                         return SVT_ErrorInsufficientResources;
                     }
@@ -2670,7 +2670,7 @@ static SvtErrorType highbd_resize_multistep_vertical(const uint16_t* const input
         }
 
         if (output_tmp != NULL) {
-            EB_FREE_ARRAY(output_tmp);
+            SVT_FREE_ARRAY(output_tmp);
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(in_height, out_height);
@@ -2686,9 +2686,9 @@ SvtErrorType svt_av2_highbd_resize_plane_avx2(const uint16_t* const input, int i
     SvtErrorType ret = SVT_ErrorNone;
     uint16_t*    intbuf;
 
-    EB_MALLOC_ARRAY(intbuf, out_width * in_height);
+    SVT_MALLOC_ARRAY(intbuf, out_width * in_height);
     if (intbuf == NULL) {
-        EB_FREE_ARRAY(intbuf);
+        SVT_FREE_ARRAY(intbuf);
         return SVT_ErrorInsufficientResources;
     }
 
@@ -2703,7 +2703,7 @@ SvtErrorType svt_av2_highbd_resize_plane_avx2(const uint16_t* const input, int i
         fwrite(output, out_stride * out_height, 1, file);
         fclose(file);
     }*/
-    EB_FREE_ARRAY(intbuf);
+    SVT_FREE_ARRAY(intbuf);
     return ret;
 }
 
@@ -2723,7 +2723,7 @@ static SvtErrorType resize_multistep(const uint8_t* const input, int length, uin
                 out = output;
             } else {
                 if (output_tmp == NULL) {
-                    EB_MALLOC_ARRAY(output_tmp, length * filteredlength);
+                    SVT_MALLOC_ARRAY(output_tmp, length * filteredlength);
                     if (output_tmp == NULL) {
                         return SVT_ErrorInsufficientResources;
                     }
@@ -2743,7 +2743,7 @@ static SvtErrorType resize_multistep(const uint8_t* const input, int length, uin
         }
 
         if (output_tmp != NULL) {
-            EB_FREE_ARRAY(output_tmp);
+            SVT_FREE_ARRAY(output_tmp);
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(length, olength);
@@ -2770,7 +2770,7 @@ static SvtErrorType resize_multistep_vertical(const uint8_t* const input, int in
                 out = output;
             } else {
                 if (output_tmp == NULL) {
-                    EB_MALLOC_ARRAY(output_tmp, in_width * filteredlength);
+                    SVT_MALLOC_ARRAY(output_tmp, in_width * filteredlength);
                     if (output_tmp == NULL) {
                         return SVT_ErrorInsufficientResources;
                     }
@@ -2791,7 +2791,7 @@ static SvtErrorType resize_multistep_vertical(const uint8_t* const input, int in
         }
 
         if (output_tmp != NULL) {
-            EB_FREE_ARRAY(output_tmp);
+            SVT_FREE_ARRAY(output_tmp);
         }
     } else {
         const InterpKernel* interp_filters = choose_interp_filter(in_height, out_height);
@@ -2807,9 +2807,9 @@ SvtErrorType svt_av2_resize_plane_avx2(const uint8_t* const input, int in_height
     SvtErrorType ret = SVT_ErrorNone;
     uint8_t*     intbuf;
 
-    EB_MALLOC_ARRAY(intbuf, out_width * in_height);
+    SVT_MALLOC_ARRAY(intbuf, out_width * in_height);
     if (intbuf == NULL) {
-        EB_FREE_ARRAY(intbuf);
+        SVT_FREE_ARRAY(intbuf);
         return SVT_ErrorInsufficientResources;
     }
 
@@ -2824,6 +2824,6 @@ SvtErrorType svt_av2_resize_plane_avx2(const uint8_t* const input, int in_height
         fwrite(output, out_stride * out_height, 1, file);
         fclose(file);
     }*/
-    EB_FREE_ARRAY(intbuf);
+    SVT_FREE_ARRAY(intbuf);
     return ret;
 }

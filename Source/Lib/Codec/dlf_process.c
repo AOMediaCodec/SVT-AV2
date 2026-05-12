@@ -22,18 +22,18 @@
 #include "aom_dsp_rtcd.h"
 #include "pic_operators.h"
 
-static void dlf_context_dctor(EbPtr p) {
-    EbThreadContext* thread_ctx = (EbThreadContext*)p;
+static void dlf_context_dctor(Ptr p) {
+    ThreadContext*   thread_ctx = (ThreadContext*)p;
     DlfContext*      obj        = (DlfContext*)thread_ctx->priv;
-    EB_FREE_ARRAY(obj);
+    SVT_FREE_ARRAY(obj);
 }
 
 /******************************************************
  * Dlf Context Constructor
  ******************************************************/
-SvtErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr, int index) {
+SvtErrorType svt_aom_dlf_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr, int index) {
     DlfContext* context_ptr;
-    EB_CALLOC_ARRAY(context_ptr, 1);
+    SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
     thread_ctx->dctor = dlf_context_dctor;
 
@@ -50,23 +50,23 @@ SvtErrorType svt_aom_dlf_context_ctor(EbThreadContext* thread_ctx, const EbEncHa
  ******************************************************/
 void* svt_aom_dlf_kernel(void* input_ptr) {
     // Context & SCS & PCS
-    EbThreadContext*    thread_ctx  = (EbThreadContext*)input_ptr;
+    ThreadContext*      thread_ctx  = (ThreadContext*)input_ptr;
     DlfContext*         context_ptr = (DlfContext*)thread_ctx->priv;
     PictureControlSet*  pcs;
     SequenceControlSet* scs;
 
     //// Input
-    EbObjectWrapper* enc_dec_results_wrapper;
+    ObjectWrapper*   enc_dec_results_wrapper;
     EncDecResults*   enc_dec_results;
 
     //// Output
-    EbObjectWrapper*   dlf_results_wrapper;
+    ObjectWrapper*     dlf_results_wrapper;
     struct DlfResults* dlf_results;
 
     // SB Loop variables
     for (;;) {
         // Get EncDec Results
-        EB_GET_FULL_OBJECT(context_ptr->dlf_input_fifo_ptr, &enc_dec_results_wrapper);
+        SVT_GET_FULL_OBJECT(context_ptr->dlf_input_fifo_ptr, &enc_dec_results_wrapper);
 
         enc_dec_results               = (EncDecResults*)enc_dec_results_wrapper->object_ptr;
         pcs                           = (PictureControlSet*)enc_dec_results->pcs_wrapper->object_ptr;
@@ -81,8 +81,8 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
                                               pcs->ppcs->scs->subsampling_y);
             // convert 8-bit recon to 16-bit for it bypass encdec process
             if (pcs->pic_bypass_encdec) {
-                EbPictureBufferDesc* recon_pic;
-                EbPictureBufferDesc* recon_picture_16bit_ptr;
+                PictureBufferDesc* recon_pic;
+                PictureBufferDesc* recon_picture_16bit_ptr;
                 svt_aom_get_recon_pic(pcs, &recon_pic, 0);
                 svt_aom_get_recon_pic(pcs, &recon_picture_16bit_ptr, 1);
                 svt_aom_convert_pic_8bit_to_16bit(
@@ -100,10 +100,10 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
         // Move sb level lf to here if tile_parallel
         if ((dlf_enable_flag && !pcs->ppcs->dlf_ctrls.sb_based_dlf) ||
             (dlf_enable_flag && pcs->ppcs->dlf_ctrls.sb_based_dlf && tg_count > 1)) {
-            EbPictureBufferDesc* recon_buffer;
+            PictureBufferDesc* recon_buffer;
             svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
             svt_av2_loop_filter_init(pcs);
-            svt_av2_pick_filter_level((EbPictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_FULL_IMAGE);
+            svt_av2_pick_filter_level((PictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_FULL_IMAGE);
             if (pcs->zero_filt_sse == -1 &&
                 (frm_hdr->loop_filter_params.filter_level[0] || frm_hdr->loop_filter_params.filter_level[1])) {
                 pcs->zero_filt_sse = picture_sse_calculations(pcs, recon_buffer, /*plane*/ 0);
@@ -128,7 +128,7 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
 
         //pre-cdef prep
         {
-            EbPictureBufferDesc* recon_pic;
+            PictureBufferDesc* recon_pic;
             svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
 
             Av1Common* cm = pcs->ppcs->av1_cm;
@@ -143,7 +143,7 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
                 pcs->cdef_input_recon[1] = recon_pic->u_buffer;
                 pcs->cdef_input_recon[2] = recon_pic->v_buffer;
 
-                EbPictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+                PictureBufferDesc* input_pic   = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
                 pcs->cdef_input_source[0]      = input_pic->y_buffer;
                 pcs->cdef_input_source[1]      = input_pic->u_buffer;
                 pcs->cdef_input_source[2]      = input_pic->v_buffer;

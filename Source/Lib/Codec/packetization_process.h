@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPacketization_h
-#define EbPacketization_h
+#ifndef packetization_process_h
+#define packetization_process_h
 
 #include "definitions.h"
 #ifdef __cplusplus
@@ -20,7 +20,7 @@ extern "C" {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_packetization_context_ctor(EbThreadContext* thread_ctx, const EbEncHandle* enc_handle_ptr,
+SvtErrorType svt_aom_packetization_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
                                                 int rate_control_index, int demux_index, int me_port_index);
 
 void* svt_aom_packetization_kernel(void* input_ptr);
@@ -29,4 +29,4 @@ void release_references_eos(SequenceControlSet* scs);
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPacketization_h
+#endif // packetization_process_h

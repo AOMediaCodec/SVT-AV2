@@ -9,8 +9,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbAV1Structs_h
-#define EbAV1Structs_h
+#ifndef av1_structs_h
+#define av1_structs_h
 
 #include "pic_buffer_desc.h"
 #include "segmentation_params.h"
@@ -84,7 +84,7 @@ typedef struct OrderHintInfo {
 
 } OrderHintInfo;
 
-typedef struct EbTimingInfo {
+typedef struct TimingInfo {
     /*!< Timing info present flag */
     bool timing_info_present;
 
@@ -105,7 +105,7 @@ typedef struct EbTimingInfo {
      * Range - [0 to (1 << 32) - 2]*/
     uint32_t num_ticks_per_picture;
 
-} EbTimingInfo;
+} TimingInfo;
 
 typedef struct SeqHeader {
     /*!< Specifies the features that can be used in the coded video sequence */
@@ -121,7 +121,7 @@ typedef struct SeqHeader {
     uint8_t reduced_still_picture_header;
 
     /*!< Timing Information structure*/
-    EbTimingInfo timing_info;
+    TimingInfo timing_info;
 
     /*!< Specifies whether decoder model information is present in the coded
      * video sequence */
@@ -619,4 +619,4 @@ typedef struct Dequant {
 #ifdef __cplusplus
 }
 #endif
-#endif // EbAV1Structs_h
+#endif // av1_structs_h

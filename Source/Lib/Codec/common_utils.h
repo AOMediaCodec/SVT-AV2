@@ -10,8 +10,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbCommonUtils_h
-#define EbCommonUtils_h
+#ifndef common_utils_h
+#define common_utils_h
 
 #include "definitions.h"
 #include "block_structures.h"
@@ -24,17 +24,17 @@ extern const PredictionMode g_uv2y[16];
 extern const PredictionMode fimode_to_intradir[FILTER_INTRA_MODES];
 extern const uint8_t        intra_mode_context[SV1_INTRA_MODES];
 
-extern const uint8_t eb_size_group_lookup[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t svt_size_group_lookup[SV1_BLOCK_SIZES_ALL];
 
-extern const uint8_t eb_num_pels_log2_lookup[SV1_BLOCK_SIZES_ALL];
-extern const TxSize  eb_max_txsize_lookup[SV1_BLOCK_SIZES_ALL];
+extern const uint8_t svt_num_pels_log2_lookup[SV1_BLOCK_SIZES_ALL];
+extern const TxSize  svt_max_txsize_lookup[SV1_BLOCK_SIZES_ALL];
 
 // Transform block width in unit
-extern const int32_t eb_tx_size_wide_unit[SV1_TX_SIZES_ALL];
+extern const int32_t svt_tx_size_wide_unit[SV1_TX_SIZES_ALL];
 // Transform block height in unit
-extern const int32_t eb_tx_size_high_unit[SV1_TX_SIZES_ALL];
+extern const int32_t svt_tx_size_high_unit[SV1_TX_SIZES_ALL];
 
-extern const TxSize  eb_sub_tx_size_map[SV1_TX_SIZES_ALL];
+extern const TxSize  svt_sub_tx_size_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_map[SV1_TX_SIZES_ALL];
 extern const TxSize  SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL];
 extern const TxSize  tx_depth_to_tx_size[3][SV1_BLOCK_SIZES_ALL];
@@ -317,4 +317,4 @@ static INLINE bool is_chroma_reference(int mi_row, int mi_col, BlockSize bsize, 
 #ifdef __cplusplus
 }
 #endif
-#endif //EbCommonUtils_h
+#endif //common_utils_h

@@ -15,17 +15,17 @@
 #include "me_context.h"
 #include "utility.h"
 
-static void me_context_dctor(EbPtr p) {
+static void me_context_dctor(Ptr p) {
     MeContext* obj = (MeContext*)p;
 
-    EB_FREE_ARRAY(obj->p_eight_pos_sad16x16);
+    SVT_FREE_ARRAY(obj->p_eight_pos_sad16x16);
 }
 
 SvtErrorType svt_aom_me_context_ctor(MeContext* object_ptr) {
     object_ptr->dctor = me_context_dctor;
 
-    EB_MALLOC_ARRAY(object_ptr->p_eight_pos_sad16x16,
-                    8 * 16); //16= 16 16x16 blocks in a SB.       8=8search points
+    SVT_MALLOC_ARRAY(object_ptr->p_eight_pos_sad16x16,
+                     8 * 16); //16= 16 16x16 blocks in a SB.       8=8search points
 
     // Initialize Alt-Ref parameters
     object_ptr->me_type                     = ME_CLOSE_LOOP;

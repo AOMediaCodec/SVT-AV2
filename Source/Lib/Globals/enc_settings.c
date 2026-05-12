@@ -1900,9 +1900,9 @@ static SvtErrorType str_to_frm_resz_evts(const char* nptr, SvtAv2FrameScaleEvts*
         return SVT_ErrorBadParameter;
     }
     if (evts->start_frame_nums) {
-        EB_FREE(evts->start_frame_nums);
+        SVT_FREE(evts->start_frame_nums);
     }
-    EB_MALLOC(evts->start_frame_nums, param_count * sizeof(uint64_t));
+    SVT_MALLOC(evts->start_frame_nums, param_count * sizeof(uint64_t));
     evts->evt_num = param_count;
     return parse_list_uint64(nptr, evts->start_frame_nums, param_count);
 }
@@ -1914,9 +1914,9 @@ static SvtErrorType str_to_resz_kf_denoms(const char* nptr, SvtAv2FrameScaleEvts
         return SVT_ErrorBadParameter;
     }
     if (evts->resize_kf_denoms) {
-        EB_FREE(evts->resize_kf_denoms);
+        SVT_FREE(evts->resize_kf_denoms);
     }
-    EB_MALLOC(evts->resize_kf_denoms, param_count * sizeof(uint32_t));
+    SVT_MALLOC(evts->resize_kf_denoms, param_count * sizeof(uint32_t));
     evts->evt_num = param_count;
     return parse_list_uint32(nptr, evts->resize_kf_denoms, param_count);
 }
@@ -1928,9 +1928,9 @@ static SvtErrorType str_to_resz_denoms(const char* nptr, SvtAv2FrameScaleEvts* e
         return SVT_ErrorBadParameter;
     }
     if (evts->resize_denoms) {
-        EB_FREE(evts->resize_denoms);
+        SVT_FREE(evts->resize_denoms);
     }
-    EB_MALLOC(evts->resize_denoms, param_count * sizeof(uint32_t));
+    SVT_MALLOC(evts->resize_denoms, param_count * sizeof(uint32_t));
     evts->evt_num = param_count;
     return parse_list_uint32(nptr, evts->resize_denoms, param_count);
 }
@@ -1942,9 +1942,9 @@ static SvtErrorType str_to_sframe_posi(const char* nptr, SvtAv2SFramePositions* 
         return SVT_ErrorBadParameter;
     }
     if (posis->sframe_posis) {
-        EB_FREE(posis->sframe_posis);
+        SVT_FREE(posis->sframe_posis);
     }
-    EB_MALLOC(posis->sframe_posis, param_count * sizeof(uint64_t));
+    SVT_MALLOC(posis->sframe_posis, param_count * sizeof(uint64_t));
     posis->sframe_num = param_count;
     return parse_list_uint64(nptr, posis->sframe_posis, param_count);
 }
@@ -1956,16 +1956,16 @@ static SvtErrorType str_to_sframe_qp(const char* nptr, SvtAv2SFramePositions* po
         return SVT_ErrorBadParameter;
     }
     if (posis->sframe_qps) {
-        EB_FREE(posis->sframe_qps);
+        SVT_FREE(posis->sframe_qps);
     }
-    EB_MALLOC(posis->sframe_qps, param_count * sizeof(uint8_t));
+    SVT_MALLOC(posis->sframe_qps, param_count * sizeof(uint8_t));
     posis->sframe_qp_num = param_count;
     SvtErrorType err     = parse_list_uint8(nptr, posis->sframe_qps, param_count);
     // check if the QP values are valid
     for (uint32_t i = 0; i < posis->sframe_qp_num; ++i) {
         if (posis->sframe_qps[i] < 1 || posis->sframe_qps[i] > 63) {
             SVT_ERROR("Error: Invalid S-Frame QP value. QPs must be [1 - 63]\n");
-            EB_FREE(posis->sframe_qps);
+            SVT_FREE(posis->sframe_qps);
             posis->sframe_qp_num = 0;
             err                  = SVT_ErrorBadParameter;
         }
@@ -1984,16 +1984,16 @@ static SvtErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv2SFramePositi
         return SVT_ErrorBadParameter;
     }
     if (posis->sframe_qp_offsets) {
-        EB_FREE(posis->sframe_qp_offsets);
+        SVT_FREE(posis->sframe_qp_offsets);
     }
-    EB_MALLOC(posis->sframe_qp_offsets, param_count * sizeof(int8_t));
+    SVT_MALLOC(posis->sframe_qp_offsets, param_count * sizeof(int8_t));
     posis->sframe_qp_num = param_count;
     SvtErrorType err     = parse_list_int8(nptr, posis->sframe_qp_offsets, param_count);
     // check if the QP offset values are valid
     for (uint32_t i = 0; i < posis->sframe_qp_num; ++i) {
         if (posis->sframe_qp_offsets[i] < -63 || posis->sframe_qp_offsets[i] > 63) {
             SVT_ERROR("Error: Invalid S-Frame QP offset value. QP offsets must be [-63 - 63]\n");
-            EB_FREE(posis->sframe_qp_offsets);
+            SVT_FREE(posis->sframe_qp_offsets);
             posis->sframe_qp_num = 0;
             err                  = SVT_ErrorBadParameter;
         }

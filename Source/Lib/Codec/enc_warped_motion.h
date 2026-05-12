@@ -9,8 +9,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef EbEncWarpedMotion_h
-#define EbEncWarpedMotion_h
+#ifndef enc_warped_motion_h
+#define enc_warped_motion_h
 
 #include "warped_motion.h"
 
@@ -27,4 +27,4 @@ int64_t svt_av2_warp_error(WarpedMotionParams* wm, const uint8_t* ref, int width
 #ifdef __cplusplus
 }
 #endif
-#endif // EbEncWarpedMotion_h
+#endif // enc_warped_motion_h

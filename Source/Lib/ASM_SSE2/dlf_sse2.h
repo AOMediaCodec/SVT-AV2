@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbDeblockingFilter_SSE2_h
-#define EbDeblockingFilter_SSE2_h
+#ifndef dlf_sse2_h
+#define dlf_sse2_h
 
 #include "definitions.h"
 

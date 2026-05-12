@@ -8,8 +8,8 @@
  * Media Patent License 1.0 was not distributed with this source code in the
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
-#ifndef EbEncCdef_h
-#define EbEncCdef_h
+#ifndef enc_cdef_h
+#define enc_cdef_h
 
 #include "definitions.h"
 #include "cdef.h"

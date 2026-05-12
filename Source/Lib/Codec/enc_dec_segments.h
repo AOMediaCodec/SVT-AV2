@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbEncDecSegments_h
-#define EbEncDecSegments_h
+#ifndef enc_dec_segments_h
+#define enc_dec_segments_h
 
 #include "definitions.h"
 #include "svt_threads.h"
@@ -40,21 +40,21 @@ extern "C" {
        **************************************/
 typedef struct EncDecSegDependencyMap {
     uint8_t* dependency_map;
-    EbHandle update_mutex;
+    Handle   update_mutex;
 } EncDecSegDependencyMap;
 
 typedef struct EncDecSegSegmentRow {
     uint16_t starting_seg_index;
     uint16_t ending_seg_index;
     uint16_t current_seg_index;
-    EbHandle assignment_mutex;
+    Handle   assignment_mutex;
 } EncDecSegSegmentRow;
 
 /**************************************
      * ENCDEC Segments
      **************************************/
 typedef struct EncDecSegments {
-    EbDctor                dctor;
+    Dctor                  dctor;
     EncDecSegDependencyMap dep_map;
     EncDecSegSegmentRow*   row_array;
 

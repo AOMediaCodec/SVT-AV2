@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureAnalysisResults_h
-#define EbPictureAnalysisResults_h
+#ifndef pic_analysis_results_h
+#define pic_analysis_results_h
 
 #include "definitions.h"
 #include "sys_resource_manager.h"
@@ -20,8 +20,8 @@
  * Process Results
  **************************************/
 typedef struct PictureAnalysisResults {
-    EbDctor          dctor;
-    EbObjectWrapper* pcs_wrapper;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
 } PictureAnalysisResults;
 
 typedef struct PictureAnalysisResultInitData {
@@ -31,6 +31,6 @@ typedef struct PictureAnalysisResultInitData {
 /**************************************
  * Extern Function Declarations
  **************************************/
-SvtErrorType svt_aom_picture_analysis_result_creator(EbPtr* object_dbl_ptr, EbPtr object_init_data_ptr);
+SvtErrorType svt_aom_picture_analysis_result_creator(Ptr* object_dbl_ptr, Ptr object_init_data_ptr);
 
-#endif //EbPictureAnalysisResults_h
+#endif //pic_analysis_results_h

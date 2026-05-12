@@ -10,13 +10,13 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbGlobalMotionEstimation_h
-#define EbGlobalMotionEstimation_h
+#ifndef global_me_h
+#define global_me_h
 
 #include "pic_buffer_desc.h"
 #include "me_context.h"
 
-void                    svt_aom_global_motion_estimation(PictureParentControlSet* pcs, EbPictureBufferDesc* input_pic);
+void                    svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBufferDesc* input_pic);
 void                    svt_aom_upscale_wm_params(WarpedMotionParams* wm_params, uint8_t scale_factor);
 extern MvReferenceFrame svt_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
-#endif // EbGlobalMotionEstimation_h
+#endif // global_me_h

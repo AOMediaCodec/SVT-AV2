@@ -82,11 +82,11 @@ void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
     int32_t             txb_w_unit;
     int32_t             txb_h_unit;
     if (plane) {
-        txb_w_unit = MIN(eb_tx_size_wide_unit[tx_size], (int32_t)(pcs->ppcs->aligned_width / 2 - blk_org_x) >> 2);
-        txb_h_unit = MIN(eb_tx_size_high_unit[tx_size], (int32_t)(pcs->ppcs->aligned_height / 2 - blk_org_y) >> 2);
+        txb_w_unit = MIN(svt_tx_size_wide_unit[tx_size], (int32_t)(pcs->ppcs->aligned_width / 2 - blk_org_x) >> 2);
+        txb_h_unit = MIN(svt_tx_size_high_unit[tx_size], (int32_t)(pcs->ppcs->aligned_height / 2 - blk_org_y) >> 2);
     } else {
-        txb_w_unit = MIN(eb_tx_size_wide_unit[tx_size], (int32_t)(pcs->ppcs->aligned_width - blk_org_x) >> 2);
-        txb_h_unit = MIN(eb_tx_size_high_unit[tx_size], (int32_t)(pcs->ppcs->aligned_height - blk_org_y) >> 2);
+        txb_w_unit = MIN(svt_tx_size_wide_unit[tx_size], (int32_t)(pcs->ppcs->aligned_width - blk_org_x) >> 2);
+        txb_h_unit = MIN(svt_tx_size_high_unit[tx_size], (int32_t)(pcs->ppcs->aligned_height - blk_org_y) >> 2);
     }
     int16_t  dc_sign = 0;
     uint16_t k       = 0;
@@ -185,8 +185,8 @@ void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
             } while (++k < txb_h_unit);
         }
         const int32_t ctx_base   = ((ctx_base_left != 0) + (ctx_base_top != 0));
-        const int32_t ctx_offset = (eb_num_pels_log2_lookup[plane_bsize] >
-                                    eb_num_pels_log2_lookup[txsize_to_bsize[tx_size]])
+        const int32_t ctx_offset = (svt_num_pels_log2_lookup[plane_bsize] >
+                                    svt_num_pels_log2_lookup[txsize_to_bsize[tx_size]])
             ? 10
             : 7;
         *txb_skip_ctx            = (int16_t)(ctx_base + ctx_offset);
@@ -299,27 +299,27 @@ MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t nu
 
 //****************************************************************************************************//
 
-static void entropy_tile_info_dctor(EbPtr p) {
+static void entropy_tile_info_dctor(Ptr p) {
     EntropyTileInfo* obj = (EntropyTileInfo*)p;
-    EB_DELETE(obj->ec);
+    SVT_DELETE(obj->ec);
 }
 
 SvtErrorType svt_aom_entropy_tile_info_ctor(EntropyTileInfo* eti, uint32_t buf_size) {
     SvtErrorType return_error = SVT_ErrorNone;
     eti->dctor                = entropy_tile_info_dctor;
-    EB_NEW(eti->ec, svt_aom_entropy_coder_ctor, buf_size);
+    SVT_NEW(eti->ec, svt_aom_entropy_coder_ctor, buf_size);
     eti->entropy_coding_tile_done = false;
     return return_error;
 }
 
-static void bitstream_dctor(EbPtr p) {
+static void bitstream_dctor(Ptr p) {
     Bitstream* obj = (Bitstream*)p;
-    EB_DELETE(obj->output_bitstream_ptr);
+    SVT_DELETE(obj->output_bitstream_ptr);
 }
 
 SvtErrorType svt_aom_bitstream_ctor(Bitstream* bitstream_ptr, uint32_t buffer_size) {
     bitstream_ptr->dctor = bitstream_dctor;
-    EB_NEW(bitstream_ptr->output_bitstream_ptr, svt_aom_output_bitstream_unit_ctor, buffer_size);
+    SVT_NEW(bitstream_ptr->output_bitstream_ptr, svt_aom_output_bitstream_unit_ctor, buffer_size);
     return SVT_ErrorNone;
 }
 
@@ -337,12 +337,12 @@ void svt_aom_bitstream_copy(const Bitstream* bitstream_ptr, void* dest, int size
     svt_memcpy(dest, unit->buffer_begin_av1, size);
 }
 
-static void entropy_coder_dctor(EbPtr p) {
+static void entropy_coder_dctor(Ptr p) {
     EntropyCoder*        obj                  = (EntropyCoder*)p;
     OutputBitstreamUnit* output_bitstream_ptr = (OutputBitstreamUnit*)obj->ec_output_bitstream_ptr;
-    EB_DELETE(output_bitstream_ptr);
+    SVT_DELETE(output_bitstream_ptr);
 
-    EB_FREE(obj->fc);
+    SVT_FREE(obj->fc);
 }
 
 SvtErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) {
@@ -350,9 +350,9 @@ SvtErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) 
 
     ec->dctor = entropy_coder_dctor;
 
-    EB_MALLOC_OBJECT(ec->fc);
+    SVT_MALLOC_OBJECT(ec->fc);
 
-    EB_NEW(output_bitstream_ptr, svt_aom_output_bitstream_unit_ctor, buffer_size);
+    SVT_NEW(output_bitstream_ptr, svt_aom_output_bitstream_unit_ctor, buffer_size);
     ec->ec_output_bitstream_ptr = output_bitstream_ptr;
 
     return SVT_ErrorNone;
@@ -672,7 +672,7 @@ int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize) {
 }
 
 int svt_aom_get_palette_bsize_ctx(BlockSize bsize) {
-    return eb_num_pels_log2_lookup[bsize] - eb_num_pels_log2_lookup[SV1_BLOCK_8X8];
+    return svt_num_pels_log2_lookup[bsize] - svt_num_pels_log2_lookup[SV1_BLOCK_8X8];
 }
 
 void svt_av2_tokenize_color_map(FRAME_CONTEXT* frame_context, EcBlkStruct* blk_ptr, int plane, TOKENEXTRA** t,
@@ -1005,7 +1005,7 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
         //        write_cfl_index(ec_ctx, mbmi->cfl_idx, w);
         //    }
         //    if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
-        //        const uint8_t mh_size_group = size_group_lookup[bsize];
+        //        const uint8_t mh_size_group = svt_size_group_lookup[bsize];
         //        avm_cdf_prob* mh_dir_cdf = ec_ctx->filter_dir_cdf[mh_size_group];
         //        write_mh_dir(mh_dir_cdf, mbmi->mh_dir, w);
         //    }
@@ -1174,8 +1174,8 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                 mbmi->tx_partition_type[0], max_tx_size, &txb_pos, sub_txs /*, xd->error_info*/);
                             for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
                                 TX_SIZE   tx_size  = sub_txs[txb_idx];
-                                const int stepr    = tx_size_high_unit[tx_size];
-                                const int stepc    = tx_size_wide_unit[tx_size];
+                                const int stepr    = svt_tx_size_high_unit[tx_size];
+                                const int stepc    = svt_tx_size_wide_unit[tx_size];
                                 const int step     = stepr * stepc;
                                 int       blk_row  = row + txb_pos.row_offset[txb_idx];
                                 int       blk_col  = col + txb_pos.col_offset[txb_idx];
@@ -1249,8 +1249,8 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                             }
                             //if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
                             const TX_SIZE                   tx_size = av2_get_tx_size(plane, xd);
-                            const int                       stepr   = tx_size_high_unit[tx_size];
-                            const int                       stepc   = tx_size_wide_unit[tx_size];
+                            const int                       stepr   = svt_tx_size_high_unit[tx_size];
+                            const int                       stepc   = svt_tx_size_wide_unit[tx_size];
                             const int                       step    = stepr * stepc;
                             struct macroblockd_plane* const pd      = &xd->plane[plane];
                             const int                       ss_x    = pd->subsampling_x;
@@ -1542,8 +1542,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //        !(is_inter_tx && skip_txfm) && !xd->lossless[segment_id]) {
     //        const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
     //        if (is_inter_tx) {  // This implies skip flag is 0.
-    //            const int txbh = tx_size_high_unit[max_tx_size];
-    //            const int txbw = tx_size_wide_unit[max_tx_size];
+    //            const int txbh = svt_tx_size_high_unit[max_tx_size];
+    //            const int txbw = svt_tx_size_wide_unit[max_tx_size];
     //            const int width = mi_size_wide[bsize];
     //            const int height = mi_size_high[bsize];
     //            for (int idy = 0; idy < height; idy += txbh) {
@@ -1560,7 +1560,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //        const int is_fsc = xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART];
     //        if (bsize > BLOCK_4X4 && (is_inter_tx || (!is_inter_tx && is_fsc)) &&
     //            !skip_txfm) {
-    //            const int bsize_group = size_group_lookup[bsize];
+    //            const int bsize_group = svt_size_group_lookup[bsize];
     //            avm_write_symbol(
     //                w, mbmi->tx_size != TX_4X4,
     //                xd->tile_ctx->lossless_tx_size_cdf[bsize_group][is_inter_tx], 2);
@@ -1595,9 +1595,9 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         if (svt_av2_allow_palette(pcs->ppcs->palette_level, (BlockSize)bsize)) {
             // free ENCDEC palette info buffer
             assert(blk_ptr->palette_info->color_idx_map != NULL && "free palette:Null");
-            EB_FREE(blk_ptr->palette_info->color_idx_map);
+            SVT_FREE(blk_ptr->palette_info->color_idx_map);
             blk_ptr->palette_info->color_idx_map = NULL;
-            EB_FREE(blk_ptr->palette_info);
+            SVT_FREE(blk_ptr->palette_info);
         }
     }
 }
@@ -1717,7 +1717,7 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
  **********************************************/
 void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext* ec_ctx,
                             /*SuperBlock* sb_ptr, */ PictureControlSet* pcs, uint16_t tile_idx, EntropyCoder* ec,
-                            /*EbPictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
+                            /*PictureBufferDesc* coeff_ptr,*/ PARTITION_TREE* ptree, int mi_row, int mi_col,
                             BLOCK_SIZE bsize) {
     // Temporarily unused - commented out to avoid build warnings
     //FRAME_CONTEXT*     frame_context        = ec->fc;

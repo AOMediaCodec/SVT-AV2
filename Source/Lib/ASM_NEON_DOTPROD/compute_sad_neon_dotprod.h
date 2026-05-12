@@ -807,7 +807,7 @@ static inline uint32_t sad_anywxh_neon_dotprod(const uint8_t* src, uint32_t src_
         }
 
         while (--w >= 0) {
-            sum += EB_ABS_DIFF(src_ptr[w], ref_ptr[w]);
+            sum += SVT_ABS_DIFF(src_ptr[w], ref_ptr[w]);
         }
 
         src += src_stride;

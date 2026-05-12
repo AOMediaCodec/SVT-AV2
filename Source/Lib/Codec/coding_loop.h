@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbCodingLoop_h
-#define EbCodingLoop_h
+#ifndef coding_loop_h
+#define coding_loop_h
 
 #include "coding_unit.h"
 #include "sequence_control_set.h"
@@ -34,7 +34,7 @@ void svt_aom_pick_partition_lpd1(SequenceControlSet* scs, PictureControlSet* pcs
 void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecContext* ctx, SuperBlock* sb_ptr,
                        PC_TREE* pc_tree, PARTITION_TREE* ptree, int mi_row, int mi_col);
 
-void svt_aom_store16bit_input_src(EbPictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
+void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, PictureControlSet* pcs, uint32_t sb_x,
                                   uint32_t sb_y, uint32_t sb_w, uint32_t sb_h);
 
 void svt_aom_residual_kernel(uint8_t* input, uint32_t input_offset, uint32_t input_stride, uint8_t* pred,
@@ -45,4 +45,4 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ed_ctx, BlkStr
 #ifdef __cplusplus
 }
 #endif
-#endif // EbCodingLoop_h
+#endif // coding_loop_h

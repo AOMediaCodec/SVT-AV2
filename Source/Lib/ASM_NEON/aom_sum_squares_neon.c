@@ -53,7 +53,7 @@ static inline uint64_t svt_aom_sum_squares_i16_8xn_neon(const int16_t* src, uint
 uint64_t svt_aom_sum_squares_i16_neon(const int16_t* src, uint32_t n) {
     // This function seems to be called only for values of N >= 64. See
     // Source/Lib/Codec/enc_inter_prediction.c.
-    if (EB_LIKELY(n >= 8)) {
+    if (SVT_LIKELY(n >= 8)) {
         return svt_aom_sum_squares_i16_8xn_neon(src, n);
     }
     if (n >= 4) {

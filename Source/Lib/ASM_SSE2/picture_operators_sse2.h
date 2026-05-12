@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbPictureOperators_SSE2_h
-#define EbPictureOperators_SSE2_h
+#ifndef picture_operators_sse2_h
+#define picture_operators_sse2_h
 
 #include <emmintrin.h>
 #include "definitions.h"
@@ -29,4 +29,4 @@ static INLINE int32_t hadd32_sse2_intrin(const __m128i src) {
 #ifdef __cplusplus
 }
 #endif
-#endif // EbPictureOperators_SSE2_h
+#endif // picture_operators_sse2_h

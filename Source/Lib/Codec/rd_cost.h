@@ -9,8 +9,8 @@
 * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
 */
 
-#ifndef EbRateDistortionCost_h
-#define EbRateDistortionCost_h
+#ifndef rd_cost_h
+#define rd_cost_h
 
 /***************************************
  * Includes
@@ -83,4 +83,4 @@ int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCos
 #ifdef __cplusplus
 }
 #endif
-#endif //EbRateDistortionCost_h
+#endif //rd_cost_h

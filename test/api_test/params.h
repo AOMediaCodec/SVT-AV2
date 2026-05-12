@@ -675,7 +675,7 @@ static const vector<uint32_t> invalid_max_qp_allowed = {
  *
  * Default is 0. */
 /*
- * There is a value check for min_qp_allowed in EbEncHandle.c :
+ * There is a value check for min_qp_allowed in EncHandle.c :
  * else if (config->min_qp_allowed >= MAX_QP_VALUE) {
  *     SVT_LOG("Error instance %u: MinQpAllowed must be [0 - %d]\n",
  *         channel_number + 1, MAX_QP_VALUE-1); return_error =
