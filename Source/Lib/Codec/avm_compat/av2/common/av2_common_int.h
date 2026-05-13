@@ -5955,7 +5955,7 @@ static AVM_INLINE BLOCK_SIZE get_tip_bsize_from_bw_bh(int bw, int bh) {
 //   const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
 //   int enabled_motion_modes = cm->features.enabled_motion_modes;
 
-//   // only WARP_DELTA and WARP_CAUSAL are supported for WARPMV mode
+//   // only WARP_DELTA is supported for WARPMV mode
 //   if (mbmi->mode == WARPMV) {
 //     int allowed_motion_mode_warpmv = (1 << WARP_DELTA);
 //     return (allowed_motion_mode_warpmv & enabled_motion_modes);

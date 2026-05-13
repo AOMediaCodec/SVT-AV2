@@ -56,6 +56,26 @@ extern intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
  * These are defined in avm_compat/avm_dsp/intrapred.c.
  * ----------------------------------------------------------------------- */
 
+/* TX_4X4 */
+void avm_highbd_dc_128_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                       int bd);
+void avm_highbd_dc_top_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                       int bd);
+void avm_highbd_dc_left_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                        int bd);
+void avm_highbd_dc_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                   int bd);
+
+/* TX_8X8 */
+void avm_highbd_dc_128_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                       int bd);
+void avm_highbd_dc_top_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                       int bd);
+void avm_highbd_dc_left_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                        int bd);
+void avm_highbd_dc_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
+                                   int bd);
+
 /* TX_16X16 (chroma) */
 void avm_highbd_dc_128_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
                                          int bd);
