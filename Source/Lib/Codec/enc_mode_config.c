@@ -8251,7 +8251,7 @@ uint8_t svt_aom_get_nsq_geom_level_default(EncMode enc_mode, InputCoeffLvl coeff
     } else {
         nsq_geom_level = 3;
     }
-#if USE_32X32_ONLY || USE_64X64_ONLY // nsq geom default
+#if USE_FIXED_PART // nsq geom default
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -8265,7 +8265,7 @@ uint8_t svt_aom_get_nsq_geom_level_rtc(EncMode enc_mode) {
         nsq_geom_level = 4;
     }
 
-#if USE_32X32_ONLY || USE_64X64_ONLY // nsq geom rtc
+#if USE_FIXED_PART // nsq geom rtc
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -8280,7 +8280,7 @@ uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode) {
     } else {
         nsq_geom_level = 0;
     }
-#if USE_32X32_ONLY || USE_64X64_ONLY // nsq geom allintra
+#if USE_FIXED_PART // nsq geom allintra
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -9523,7 +9523,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             }
         }
     }
-#if USE_32X32_ONLY || USE_64X64_ONLY
+#if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
     if (sc_class1) {
@@ -10026,7 +10026,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
             }
         }
     }
-#if USE_32X32_ONLY || USE_64X64_ONLY
+#if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
     if (sc_class1) {
@@ -10305,7 +10305,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
             pcs->pic_block_based_depth_refinement_level = 10;
         }
     }
-#if USE_32X32_ONLY || USE_64X64_ONLY
+#if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
     pcs->pic_lpd1_lvl = 0;

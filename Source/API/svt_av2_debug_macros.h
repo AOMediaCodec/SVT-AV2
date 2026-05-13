@@ -37,17 +37,16 @@ extern "C" {
 // Debugging macros
 #define SHUT_LIGHT_PD_PATHS 1
 #define SHUT_PD0            1
-#define USE_64X64_ONLY      0 // Assumes picture dimensions can support 64x64 at boundaries. Overrides USE_32X32_ONLY
-#define USE_32X32_ONLY      0 // Assumes picture dimensions can support 32x32 at boundaries
+#define USE_FIXED_PART      8 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
 #define SHUT_FILTERS        1 // Shut DLF, CDEF, Restoration
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     0 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
-#define USE_AV2_INTRA_PRED  0 // Use AV2 intra pred
-#define USE_AV2_FULL_LOOP   0 // Use AV2 full loop
-#define FORCE_ALL_INTRA     0 // Force every frame to be a keyframe since only keyframes are supported for now
+#define USE_AV2_INTRA_PRED  1 // Use AV2 intra pred
+#define USE_AV2_FULL_LOOP   1 // Use AV2 full loop
+#define FORCE_ALL_INTRA     1 // Force every frame to be a keyframe since only keyframes are supported for now
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one

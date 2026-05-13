@@ -1471,13 +1471,11 @@ static void set_blocks_to_be_tested(SequenceControlSet* scs, PictureControlSet* 
     }
     // Safety check: Restrict min sq size so mode decision can always find at least one valid partition scheme
     min_sq_size = MIN(min_sq_size, scs->static_config.max_tx_size);
-#if USE_64X64_ONLY
-    min_sq_size = 64;
-    max_sq_size = 64;
-#elif USE_32X32_ONLY
-    min_sq_size = 32;
-    max_sq_size = 32;
+#if USE_FIXED_PART
+    min_sq_size = USE_FIXED_PART;
+    max_sq_size = USE_FIXED_PART;
 #endif
+
     assert(min_sq_size <= max_sq_size);
 
     init_md_scan(pcs,
@@ -2804,7 +2802,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             }
                         }
                         // PD0 is only skipped if there is a single depth to test
-#if SHUT_PD0 && !(USE_32X32_ONLY || USE_64X64_ONLY)
+#if SHUT_PD0 && !USE_FIXED_PART
                         if (pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_OFF) {
                             md_ctx->pred_depth_only = 0;
                         } else if (skip_pd_pass_0) {

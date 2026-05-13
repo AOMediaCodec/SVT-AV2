@@ -144,9 +144,9 @@ static void mode_decision_update_neighbor_arrays_light_pd0(ModeDecisionContext* 
 }
 
 /***************************************************
-* Update Recon Samples Neighbor Arrays
+* Update Neighbor Arrays from blk_ptr  ->  ctx->na
 ***************************************************/
-static void mode_decision_update_neighbor_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx,
+static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                  const BlockSize bsize, const int mi_row, const int mi_col) {
     const int       bwidth          = SV1_block_size_wide[bsize];
     const int       bheight         = SV1_block_size_high[bsize];
@@ -661,7 +661,7 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
     int       mi_col    = pc_tree->mi_col;
     BlockSize sub_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &mi_row, &mi_col);
 
-    mode_decision_update_neighbor_arrays(pcs, ctx, sub_bsize, mi_row, mi_col);
+    update_ctx_na_from_blk(pcs, ctx, sub_bsize, mi_row, mi_col);
     if (ctx->pd_pass == PD_PASS_1 || !ctx->shut_fast_rate || ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx ||
         ctx->rate_est_ctrls.update_skip_coeff_ctx || ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled) {
         svt_aom_update_mi_map(pcs, ctx, pc_tree->partition, sub_bsize, mi_row, mi_col);
@@ -7883,8 +7883,8 @@ static void md_encode_block_light_pd0(PictureControlSet* pcs, ModeDecisionContex
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
 #endif
 
-// Copy the recon samples to update the neighbour arrays
-static void copy_recon_md(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
+// save the final recon samples to the blk_ptr neighbour arrays + CFL copying
+static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     const BlockGeom* blk_geom = ctx->blk_geom;
     if (!ctx->has_uv && ctx->cfl_ctrls.enabled) {
         // Store the luma data for 4x* and *x4 blocks to be used for CFL
@@ -7951,7 +7951,7 @@ static void copy_recon_md(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     uint32_t             rec_cb_offset   = 0;
     uint32_t             rec_cr_offset   = 0;
 
-    // If bypassing MD, recon is stored in different buffer; need to update the buffer to copy from
+    // If bypassing encdec, recon is stored in different buffer; need to update the buffer to copy from
     if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
         // If using a fixed partition structure (only pred depth and no NSQ, can copy directly to final buffer
         // b/c no d1 or d2 decision
@@ -9154,7 +9154,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 
     if (!ctx->skip_intra || ctx->inter_intra_comp_ctrls.enabled) {
-        copy_recon_md(pcs, ctx, cand_bf);
+        save_recon_to_blk_na(pcs, ctx, cand_bf);
     }
     if (!ctx->md_disallow_nsq_search && ctx->nsq_psq_txs_ctrls.enabled && ctx->shape == PART_N &&
         ctx->blk_geom->bsize >= SV1_BLOCK_8X8 && ctx->blk_geom->sq_size > ctx->nsq_geom_ctrls.min_nsq_block_size) {
@@ -10396,10 +10396,8 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
             ctx->blk_geom                   = get_blk_geom_mds(scs->blk_geom_mds, blk_idx_mds);
             pc_tree->block_data[shape][nsi] = ctx->blk_ptr = &ctx->md_blk_arr_nsq[blk_idx_mds];
 
-#if USE_64X64_ONLY
-            assert(ctx->blk_geom->bwidth == 64 && ctx->blk_geom->bheight == 64);
-#elif USE_32X32_ONLY
-            assert(ctx->blk_geom->bwidth == 32 && ctx->blk_geom->bheight == 32);
+#if USE_FIXED_PART
+            assert(ctx->blk_geom->bwidth == USE_FIXED_PART && ctx->blk_geom->bheight == USE_FIXED_PART);
 #endif
             // Get the origin of the current block (within the NSQ shape). Don't want to overwrite
             // mi_row/col, which should remain the SQ origin since that will be reused for processing
