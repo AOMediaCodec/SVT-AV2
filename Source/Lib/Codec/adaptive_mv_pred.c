@@ -1502,6 +1502,10 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
 
         setup_src_planes(pcs, ctx);
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
+
+        xd->is_mi_coded[0] = ctx->is_mi_coded[0];
+        xd->is_mi_coded[1] = ctx->is_mi_coded[1];
+        xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;
 

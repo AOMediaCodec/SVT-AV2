@@ -645,27 +645,6 @@ void svt_av2_reset_loop_restoration(EntropyCodingContext* ctx) {
     }
 }
 
-static void ec_update_neighbors(PictureControlSet* pcs, EntropyCodingContext* ec_ctx, uint32_t blk_org_x,
-                                uint32_t blk_org_y, uint16_t tile_idx, BlockSize bsize) {
-    UNUSED(ec_ctx);
-    NeighborArrayUnit* partition_context_na = pcs->partition_context_na[tile_idx];
-    const int          bwidth               = SV1_block_size_wide[bsize];
-    const int          bheight              = SV1_block_size_high[bsize];
-    PartitionContext   partition;
-
-    // Update the Leaf Depth Neighbor Array
-    partition.above = SV1_partition_context_lookup[bsize].above;
-    partition.left  = SV1_partition_context_lookup[bsize].left;
-
-    svt_aom_neighbor_array_unit_mode_write(partition_context_na,
-                                           (uint8_t*)&partition,
-                                           blk_org_x,
-                                           blk_org_y,
-                                           bwidth,
-                                           bheight,
-                                           NEIGHBOR_ARRAY_UNIT_TOP_AND_LEFT_ONLY_MASK);
-}
-
 int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize) {
     return allow_screen_content_tools && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 &&
         bsize >= SV1_BLOCK_8X8;
@@ -1174,8 +1153,8 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                 mbmi->tx_partition_type[0], max_tx_size, &txb_pos, sub_txs /*, xd->error_info*/);
                             for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
                                 TX_SIZE   tx_size  = sub_txs[txb_idx];
-                                const int stepr    = svt_tx_size_high_unit[tx_size];
-                                const int stepc    = svt_tx_size_wide_unit[tx_size];
+                                const int stepr    = tx_size_high_unit[tx_size];
+                                const int stepc    = tx_size_wide_unit[tx_size];
                                 const int step     = stepr * stepc;
                                 int       blk_row  = row + txb_pos.row_offset[txb_idx];
                                 int       blk_col  = col + txb_pos.col_offset[txb_idx];
@@ -1249,8 +1228,8 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                             }
                             //if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
                             const TX_SIZE                   tx_size = av2_get_tx_size(plane, xd);
-                            const int                       stepr   = svt_tx_size_high_unit[tx_size];
-                            const int                       stepc   = svt_tx_size_wide_unit[tx_size];
+                            const int                       stepr   = tx_size_high_unit[tx_size];
+                            const int                       stepc   = tx_size_wide_unit[tx_size];
                             const int                       step    = stepr * stepc;
                             struct macroblockd_plane* const pd      = &xd->plane[plane];
                             const int                       ss_x    = pd->subsampling_x;
@@ -1542,8 +1521,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //        !(is_inter_tx && skip_txfm) && !xd->lossless[segment_id]) {
     //        const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, bsize, 0);
     //        if (is_inter_tx) {  // This implies skip flag is 0.
-    //            const int txbh = svt_tx_size_high_unit[max_tx_size];
-    //            const int txbw = svt_tx_size_wide_unit[max_tx_size];
+    //            const int txbh = tx_size_high_unit[max_tx_size];
+    //            const int txbw = tx_size_wide_unit[max_tx_size];
     //            const int width = mi_size_wide[bsize];
     //            const int height = mi_size_high[bsize];
     //            for (int idy = 0; idy < height; idy += txbh) {
@@ -1586,10 +1565,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         pcs->ppcs->tot_qindex += blk_ptr->qindex * bw * bh;
         pcs->ppcs->valid_qindex_area += bw * bh;
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
-        // Update the neighbors
-        //int blk_org_x = mi_col << 2;
-        //int blk_org_y = mi_row << 2;
-        //ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, bsize);
 
         // TODO: Remove casting
         if (svt_av2_allow_palette(pcs->ppcs->palette_level, (BlockSize)bsize)) {
@@ -1892,11 +1867,6 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                       //: tok_end,
                       mi_row,
                       mi_col);
-
-        // Temporary neighbor update call
-        int blk_org_x = mi_col << 2;
-        int blk_org_y = mi_row << 2;
-        ec_update_neighbors(pcs, ec_ctx, blk_org_x, blk_org_y, tile_idx, (BlockSize)bsize);
         break;
     case PARTITION_HORZ:
         svt_avm_write_modes_sb(cm,

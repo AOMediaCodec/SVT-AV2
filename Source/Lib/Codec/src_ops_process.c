@@ -724,7 +724,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
 
                     for (uint8_t ois_intra_mode = SV1_DC_PRED; ois_intra_mode <= intra_mode_end; ++ois_intra_mode) {
                         int32_t p_angle = av1_is_directional_mode((PredictionMode)ois_intra_mode)
-                            ? mode_to_angle_map[(PredictionMode)ois_intra_mode]
+                            ? SV1_mode_to_angle_map[(PredictionMode)ois_intra_mode]
                             : 0;
 
                         // Edge filter
@@ -1144,7 +1144,7 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
                                                                          input_pic->height);
                 uint8_t ois_intra_mode = best_intra_mode;
                 int32_t p_angle        = av1_is_directional_mode((PredictionMode)ois_intra_mode)
-                           ? mode_to_angle_map[(PredictionMode)ois_intra_mode]
+                           ? SV1_mode_to_angle_map[(PredictionMode)ois_intra_mode]
                            : 0;
                 // Edge filter
                 if (av1_is_directional_mode((PredictionMode)ois_intra_mode)) {

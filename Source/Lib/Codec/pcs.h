@@ -205,6 +205,7 @@ typedef struct PictureControlSet {
 
     ObjectWrapper* c_pcs_wrapper_ptr;
 
+    CB_COEFF_BUFFER* coeff_buffer_base;
     // Reference Lists
     ObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 

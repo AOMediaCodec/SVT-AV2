@@ -146,7 +146,7 @@ static INLINE void av1_get_convolve_filter_params(uint32_t interp_filters, Inter
 };
 
 /* Mapping of interintra to intra mode for use in the intra component */
-static const PredictionMode interintra_to_intra_mode[INTERINTRA_MODES] = {
+static const PredictionMode SV1_interintra_to_intra_mode[INTERINTRA_MODES] = {
     SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_SMOOTH_PRED};
 
 void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra, int wedge_index, int wedge_sign,

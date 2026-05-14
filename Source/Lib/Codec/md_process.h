@@ -1260,6 +1260,9 @@ typedef struct ModeDecisionContext {
     uint16_t pred_buf16[3][MAX_SB_SQUARE];
     int      pred_stride16;
 
+    uint8_t is_mi_coded[2][MAX_MIB_SQUARE];
+    int is_mi_coded_stride;
+    
 } ModeDecisionContext;
 
 /**************************************

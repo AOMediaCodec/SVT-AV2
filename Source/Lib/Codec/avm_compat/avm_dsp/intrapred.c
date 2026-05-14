@@ -951,6 +951,13 @@ void avm_highbd_dc_predictor_64x4_c(uint16_t *dst, ptrdiff_t stride,
   intra_pred_highbd_sized(type, 32, 32) \
   intra_pred_highbd_sized(type, 64, 64)
 
+intra_pred_allsizes(v)
+intra_pred_allsizes(h)
+intra_pred_allsizes(paeth)
+intra_pred_allsizes(smooth)
+intra_pred_allsizes(smooth_v)
+intra_pred_allsizes(smooth_h)
+
 intra_pred_allsizes(dc_128)
 intra_pred_allsizes(dc_left)
 intra_pred_allsizes(dc_top)
