@@ -199,6 +199,7 @@ typedef struct BlkStruct {
     uint8_t              palette_size[2];
 
     BlockModeInfo block_mi;
+    MB_MODE_INFO mbmi;
 
     Mv predmv[2]; // unipred MV stored in idx 0
 

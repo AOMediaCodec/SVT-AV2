@@ -44,6 +44,7 @@ struct PC_TREE;
     **************************************/
 typedef struct ModeDecisionCandidate {
     BlockModeInfo      block_mi;
+    MB_MODE_INFO mbmi;
     Mv                 pred_mv[2]; // unipred MV stored in idx 0
     PaletteInfo*       palette_info;
     WarpedMotionParams wm_params_l0;

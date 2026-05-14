@@ -1840,6 +1840,39 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     const int      bwidth    = SV1_block_size_wide[bsize];
     const int      bheight   = SV1_block_size_high[bsize];
 
+    // Update AV2 mi_grid as well. AV2 structure has some geom info that needs to be updated
+    // as well, since the mbmi is copied from the candidate.
+    {
+        CommonModeInfoParams* mi_params = &pcs->ppcs->av2_cm->mi_params;
+        const int mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
+        const int mi_alloc_idx = get_alloc_mi_idx(mi_params, mi_row, mi_col);
+        mi_params->mi_grid_base[mi_grid_idx] = &mi_params->mi_alloc[mi_alloc_idx];
+        // 'xd->mi' should point to an offset in 'mi_grid_base';
+        //xd->mi = mi_params->mi_grid_base + mi_grid_idx;
+        svt_memcpy(&mi_params->mi_alloc[mi_alloc_idx], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
+
+        // Update geom info stored in mbmi
+        AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
+        MACROBLOCK* const  x = ctx->blk_ptr->av2x;
+        const int          bw = mi_size_wide[bsize];
+        const int          bh = mi_size_high[bsize];
+        const int          x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
+        const int          y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
+        MACROBLOCKD* const xd = &x->e_mbd;
+        xd->tree_type = SHARED_PART;
+        //av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
+
+        MB_MODE_INFO* mbmi = xd->mi[0] = &mi_params->mi_alloc[mi_alloc_idx];
+        const BLOCK_SIZE av2_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
+            mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
+        assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));
+        PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
+        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
+
+        svt_copy_mi_map_grid((MbModeInfo**)(mi_params->mi_grid_base + mi_grid_idx), mi_params->mi_stride, (bheight >> MI_SIZE_LOG2), (bwidth >> MI_SIZE_LOG2));
+    }
+
     const int32_t offset = mi_row * mi_stride + mi_col;
 
     // Reset the mi_grid (needs to be done here in case it was changed for NSQ blocks during MD - svt_aom_init_xd())

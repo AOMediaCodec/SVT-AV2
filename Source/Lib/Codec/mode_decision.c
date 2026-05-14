@@ -3449,6 +3449,14 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
                 continue;
             }
             ModeDecisionCandidate* cand               = &cand_array[cand_total_cnt];
+            memset(&cand->mbmi, 0, sizeof(MB_MODE_INFO));
+
+            cand->mbmi.sb_type[PLANE_TYPE_Y] = BLOCK_64X64;
+            cand->mbmi.sb_type[PLANE_TYPE_UV] = BLOCK_64X64;
+            cand->mbmi.ref_frame[0] = INTRA_FRAME;
+            cand->mbmi.ref_frame[1] = NONE_FRAME;
+            cand->mbmi.chroma_ref_info.bsize_base = BLOCK_64X64;
+
             cand->skip_mode_allowed                   = false;
             cand->palette_info                        = NULL;
             cand->block_mi.mode                       = intra_mode;
@@ -4152,6 +4160,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
     // Set common signals (INTER/INTRA)
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
+    svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
+
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used
     if (SV1_is_inter_block(&blk_ptr->block_mi)) {
