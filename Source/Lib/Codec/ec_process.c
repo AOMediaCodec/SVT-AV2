@@ -211,31 +211,12 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // Start temporary initializations
                     int         mi_row = sb_origin_y >> MI_SIZE_LOG2;
                     int         mi_col = sb_origin_x >> MI_SIZE_LOG2;
+                    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
                     MACROBLOCK  xc     = {0};
                     MACROBLOCK* x      = &xc;
                     //MACROBLOCKD  xdc;
                     MACROBLOCKD*     xd           = &x->e_mbd;
                     CB_COEFF_BUFFER* cb_coef_buff = calloc(1, sizeof(CB_COEFF_BUFFER));
-                    // Dummy non-zero coefficients for DC + a few AC positions. - replaced with actual coeffs below
-                    // The dummy SB uses BLOCK_64X64 with TX_MODE_LARGEST:
-                    //   luma   -> TX_64X64, but 64x64 uses tx32's scan order (see av2_scan_orders), default diagonal scan: scan[1]=32, scan[2]=1, scan[3]=64
-                    //   chroma -> TX_32X32, default diagonal scan: scan[1]=32, scan[2]=1, scan[3]=64
-                    // tcoeff is stored in raster order; scan[i] gives the raster index.
-                    //cb_coef_buff->eobs[0][0]    = 4;
-                    //cb_coef_buff->tcoeff[0][0]  = 11;   // luma DC   (scan[0]=0)
-                    //cb_coef_buff->tcoeff[0][32] = 3;   // luma AC   (scan[1]=32)
-                    //cb_coef_buff->tcoeff[0][1]  = 7;   // luma AC   (scan[2]=1)
-                    //cb_coef_buff->tcoeff[0][64] = 1;   // luma AC   (scan[3]=64)
-                    //cb_coef_buff->eobs[1][0]    = 3;
-                    //cb_coef_buff->tcoeff[1][0]  = 9;   // Cb DC     (scan[0]=0)
-                    //cb_coef_buff->tcoeff[1][32] = 5;   // Cb AC     (scan[1]=32)
-                    //cb_coef_buff->tcoeff[1][1]  = 2;   // Cb AC     (scan[2]=1)
-                    ////cb_coef_buff->tcoeff[1][64] = 1;   // Cb AC     (scan[3]=64)
-                    //cb_coef_buff->eobs[2][0]    = 4;
-                    //cb_coef_buff->tcoeff[2][0]  = 8;   // Cr DC     (scan[0]=0)
-                    //cb_coef_buff->tcoeff[2][32] = 6;   // Cr AC     (scan[1]=32)
-                    //cb_coef_buff->tcoeff[2][1]  = 0;   // Cr AC     (scan[2]=1)
-                    //cb_coef_buff->tcoeff[2][64] = 4;   // Cr AC     (scan[3]=64)
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
                     x->cb_coef_buff                          = cb_coef_buff;
                     x->mbmi_ext_frame                        = &mbmi_ext_frame;
@@ -255,40 +236,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->plane[2].subsampling_y               = 1;
                     xd->lossless[0]                          = 0;
                     xd->eob_u_flag                           = 0;
-                    MB_MODE_INFO mbmi                        = {0};
-                    mbmi.y_mode_idx                          = 0;
-                    mbmi.joint_y_mode_delta_angle            = 0;
-                    mbmi.uv_mode                             = 0;
-                    mbmi.uv_mode_idx                         = 0;
-                    mbmi.sb_type[PLANE_TYPE_Y]               = BLOCK_64X64;
-                    mbmi.sb_type[PLANE_TYPE_UV]              = BLOCK_64X64;
-                    mbmi.segment_id                          = 0;
-                    mbmi.tx_partition_type[0]                = 0;
-                    mbmi.txb_idx                             = 0;
-                    mbmi.fsc_mode[0]                         = 0;
-                    mbmi.fsc_mode[1]                         = 0;
-                    mbmi.ref_frame[0]                        = INTRA_FRAME;
-                    mbmi.ref_frame[1]                        = NONE_FRAME;
-                    mbmi.chroma_ref_info.bsize_base          = BLOCK_64X64;
-                    MB_MODE_INFO* mbmi_ptr                   = &mbmi;
-                    xd->mi                                   = &mbmi_ptr;
-                    xd->mi[0]                                = &mbmi;
-                    AV2_COMMON* av2cm                        = pcs->ppcs->av2_cm;
-                    av2cm->current_frame.frame_type          = KEY_FRAME;
-                    av2cm->bridge_frame_info.is_bridge_frame = 0;
-                    av2cm->bru.enabled                       = 0;
-                    av2cm->mi_params.mi_rows                 = pcs->ppcs->av1_cm->mi_rows;
-                    av2cm->mi_params.mi_cols                 = pcs->ppcs->av1_cm->mi_cols;
-                    av2cm->seq_params.subsampling_x          = 1;
-                    av2cm->seq_params.subsampling_y          = 1;
-                    av2cm->seq_params.monochrome             = 0;
-                    av2cm->seq_params.enable_fsc             = 0;
-                    av2cm->sb_size                           = BLOCK_64X64;
-                    av2cm->features.tx_mode                  = TX_MODE_LARGEST;
-                    av2cm->features.coded_lossless           = 0;
-                    av2cm->features.tcq_mode                 = 0;
-                    av2cm->features.allow_parity_hiding      = 0;
-                    av2cm->features.reduced_tx_set_used      = 0;
 
                     if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;

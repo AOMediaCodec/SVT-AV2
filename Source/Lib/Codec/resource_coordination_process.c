@@ -414,11 +414,17 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->quant_params.base_qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
 
     /* Feature flags — all tools off for initial port */
-    cm->features.tx_mode            = TX_MODE_SELECT;
-    cm->features.disable_cdf_update = 0;
-    cm->features.tip_frame_mode     = 0; /* not TIP_FRAME_AS_OUTPUT */
-    cm->features.coded_lossless     = 0;
-    cm->features.all_lossless       = 0;
+    cm->features.tx_mode             = TX_MODE_LARGEST;
+    cm->features.disable_cdf_update  = 0;
+    cm->features.tip_frame_mode      = 0; /* not TIP_FRAME_AS_OUTPUT */
+    cm->features.coded_lossless      = 0;
+    cm->features.all_lossless        = 0;
+    cm->features.tcq_mode            = 0;
+    cm->features.allow_parity_hiding = 0;
+    cm->features.reduced_tx_set_used = 0;
+
+    cm->bridge_frame_info.is_bridge_frame = 0;
+    cm->bru.enabled = 0;
 }
 
 static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {

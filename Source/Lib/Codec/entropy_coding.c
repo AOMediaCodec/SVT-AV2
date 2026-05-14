@@ -1440,10 +1440,10 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     UNUSED(mi_col);
     UNUSED(tile);
     //const AV2_COMMON* cm = &cpi->common;
-    //const CommonModeInfoParams* const mi_params = &cm->mi_params;
+    const CommonModeInfoParams* const mi_params = &cm->mi_params;
     MACROBLOCKD* xd = &x->e_mbd;
-    //const int grid_idx = mi_row * mi_params->mi_stride + mi_col;
-    //xd->mi = mi_params->mi_grid_base + grid_idx;
+    const int grid_idx = mi_row * mi_params->mi_stride + mi_col;
+    xd->mi = mi_params->mi_grid_base + grid_idx;
     //cpi->td.mb.mbmi_ext_frame =
     //    cpi->mbmi_ext_info.frame_base +
     //    get_mi_ext_idx(mi_row, mi_col, cm->mi_params.mi_alloc_bsize,
@@ -1455,15 +1455,15 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
     MB_MODE_INFO* mbmi = xd->mi[0];
     UNUSED(mbmi);
-    const BLOCK_SIZE bsize = BLOCK_64X64; // mbmi->sb_type[xd->tree_type == CHROMA_PART];
+    const BLOCK_SIZE bsize =  mbmi->sb_type[xd->tree_type == CHROMA_PART];
     assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                    mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
     assert(bsize <= cm->sb_size || (bsize > BLOCK_LARGEST && bsize < BLOCK_SIZES_ALL));
 
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
-    //set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
-    //    mi_params->mi_cols, &mbmi->chroma_ref_info);
+    set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
+        mi_params->mi_cols, &mbmi->chroma_ref_info);
 
     // For skip blocks, reset the corresponding area in cctx_type_map to
     // CCTX_NONE, which will be used as contexts for later blocks. No need to use
@@ -1806,7 +1806,7 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                              xd,
                                              mi_row,
                                              mi_col,
-                                             /*partition*/ PARTITION_NONE,
+                                             partition,
                                              bsize,
                                              ptree,
                                              /*ptree_luma*/ NULL /*no SDP*/,
