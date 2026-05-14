@@ -3451,11 +3451,20 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             ModeDecisionCandidate* cand               = &cand_array[cand_total_cnt];
             memset(&cand->mbmi, 0, sizeof(MB_MODE_INFO));
 
-            cand->mbmi.sb_type[PLANE_TYPE_Y] = BLOCK_64X64;
-            cand->mbmi.sb_type[PLANE_TYPE_UV] = BLOCK_64X64;
+            cand->mbmi.sb_type[PLANE_TYPE_Y] = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64 :
+                                               ctx->blk_geom->bsize == SV1_BLOCK_32X32 ? BLOCK_32X32 :
+                                               ctx->blk_geom->bsize == SV1_BLOCK_16X16 ? BLOCK_16X16 :
+                                               /*ctx->blk_geom->bsize == SV1_BLOCK_8X8 ?*/ BLOCK_8X8;
+            cand->mbmi.sb_type[PLANE_TYPE_UV] = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64 :
+                                                ctx->blk_geom->bsize == SV1_BLOCK_32X32 ? BLOCK_32X32 :
+                                                ctx->blk_geom->bsize == SV1_BLOCK_16X16 ? BLOCK_16X16 :
+                                                /*ctx->blk_geom->bsize == SV1_BLOCK_8X8 ?*/ BLOCK_8X8;
             cand->mbmi.ref_frame[0] = INTRA_FRAME;
             cand->mbmi.ref_frame[1] = NONE_FRAME;
-            cand->mbmi.chroma_ref_info.bsize_base = BLOCK_64X64;
+            cand->mbmi.chroma_ref_info.bsize_base = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64 :
+                                                    ctx->blk_geom->bsize == SV1_BLOCK_32X32 ? BLOCK_32X32 :
+                                                    ctx->blk_geom->bsize == SV1_BLOCK_16X16 ? BLOCK_16X16 :
+                                                    /*ctx->blk_geom->bsize == SV1_BLOCK_8X8 ?*/ BLOCK_8X8;
 
             cand->skip_mode_allowed                   = false;
             cand->palette_info                        = NULL;
@@ -3895,6 +3904,20 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         cand_total_cnt = reject_candidate_sframe(pcs, ctx, cand_total_cnt);
     }
 
+#if 1
+    {       
+        ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
+        cand_array[0].mbmi.mode = DC_PRED;
+        cand_array[0].mbmi.uv_mode = UV_DC_PRED;
+     
+        // cand_array[cand_total_cnt] = cand_array[0];
+        // cand_array[cand_total_cnt].mbmi.mode = SMOOTH_PRED;
+        // cand_array[cand_total_cnt].mbmi.uv_mode = UV_SMOOTH_PRED;
+        // cand_total_cnt++;    
+    }
+#endif
+
+
     *candidate_total_count_ptr = cand_total_cnt;
 
     memset(ctx->md_stage_0_count, 0, CAND_CLASS_TOTAL * sizeof(uint32_t));
@@ -4261,6 +4284,15 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
 
+    {
+        // Copy coeffs/eobs to AV2-style buffer - assumes no TXS and chroma is present
+        assert(ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1 && ctx->fixed_partition);
+        for (int plane = 0; plane < 3; ++plane) {
+            const int txb_offset_eob = (plane ? ctx->coded_area_sb_uv : ctx->coded_area_sb) / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+            uint16_t* eob_txb = pcs->coeff_buffer_base[ctx->sb_index].eobs[plane] + txb_offset_eob;
+            *eob_txb = plane == 0 ? cand_bf->eob.y[0] : plane == 1 ? cand_bf->eob.u[0] : cand_bf->eob.v[0];
+        }
+    }
     // If bypassing EncDec, save recon/coeff
     if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
         const uint16_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
@@ -4276,6 +4308,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
             int32_t* src_ptr = &(((int32_t*)cand_bf->quant->y_buffer)[txb_1d_offset]);
             int32_t* dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->y_buffer)[txb_1d_offset]);
+            int32_t* dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/0]) + ctx->coded_area_sb;
 
             if (ctx->fixed_partition) {
                 dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->y_buffer) +
@@ -4285,6 +4318,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
             if (blk_ptr->y_has_coeff & (1 << txb_itr)) {
                 svt_memcpy(dst_ptr, src_ptr, tx_width * tx_height * sizeof(int32_t));
+                svt_memcpy(dst_ptr_2, src_ptr, tx_width* tx_height * sizeof(int32_t));
             }
 
             txb_1d_offset += tx_width * tx_height;
@@ -4293,6 +4327,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 // Cb
                 src_ptr = &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset_uv]);
                 dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->u_buffer)[txb_1d_offset_uv]);
+                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/1]) + txb_1d_offset_uv;
 
                 if (ctx->fixed_partition) {
                     dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) +
@@ -4301,11 +4336,13 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
                 if (blk_ptr->u_has_coeff & (1 << txb_itr)) {
                     svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
+                    svt_memcpy(dst_ptr_2, src_ptr, tx_width_uv* tx_height_uv * sizeof(int32_t));
                 }
 
                 // Cr
                 src_ptr = &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset_uv]);
                 dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->v_buffer)[txb_1d_offset_uv]);
+                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/2]) + txb_1d_offset_uv;
 
                 if (ctx->fixed_partition) {
                     dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) +
@@ -4315,6 +4352,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
                 if (blk_ptr->v_has_coeff & (1 << txb_itr)) {
                     svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
+                    svt_memcpy(dst_ptr_2, src_ptr, tx_width_uv* tx_height_uv * sizeof(int32_t));
                 }
 
                 txb_1d_offset_uv += tx_width_uv * tx_height_uv;

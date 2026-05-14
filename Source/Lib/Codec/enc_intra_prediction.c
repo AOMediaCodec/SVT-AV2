@@ -68,7 +68,7 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
     const int32_t use_filter_intra = filter_intra_mode != FILTER_INTRA_MODES;
 
     if (is_dr_mode) {
-        p_angle = mode_to_angle_map[mode] + angle_delta * ANGLE_STEP;
+        p_angle = SV1_mode_to_angle_map[mode] + angle_delta * ANGLE_STEP;
         if (p_angle <= 90) {
             need_above = 1, need_left = 0, need_above_left = 1;
         } else if (p_angle < 180) {
@@ -271,7 +271,7 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
     // base+1   G      H  ..     S      T      T      T      T      T
 
     if (is_dr_mode) {
-        p_angle = mode_to_angle_map[mode] + angle_delta * ANGLE_STEP;
+        p_angle = SV1_mode_to_angle_map[mode] + angle_delta * ANGLE_STEP;
         if (p_angle <= 90) {
             need_above = 1, need_left = 0, need_above_left = 1;
         } else if (p_angle < 180) {
@@ -630,8 +630,8 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
                                       ModeDecisionCandidateBuffer* cand_bf) {
     SvtErrorType return_error = SVT_ErrorNone;
     MACROBLOCKD* xd           = &ctx->blk_ptr->av2x->e_mbd;
-    xd->mi[0]->mode           = cand_bf->cand->block_mi.mode; //TODO HOW SHOULD WE FEED the XD MBMODEINFO?
-    xd->mi[0]->uv_mode        = cand_bf->cand->block_mi.uv_mode;
+    xd->mi[0]->mode           = cand_bf->cand->mbmi.mode;  
+    xd->mi[0]->uv_mode        = cand_bf->cand->mbmi.uv_mode;
 
 #if USE_AV2_INTRA_PRED
     int call_new_intra_pred = 1;
@@ -732,7 +732,7 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
                                                  InterIntraMode interintra_mode, PictureBufferDesc* prediction_ptr) {
     const uint8_t        is_inter     = 0; // set to 0 b/c this is an intra path
     const TxSize         tx_size      = tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
-    const PredictionMode mode         = interintra_to_intra_mode[interintra_mode];
+    const PredictionMode mode         = SV1_interintra_to_intra_mode[interintra_mode];
     const uint32_t       sb_size_luma = pcs->ppcs->scs->sb_size;
 
     const bool is_16bit = !!ctx->hbd_md;

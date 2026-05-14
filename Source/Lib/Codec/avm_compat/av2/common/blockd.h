@@ -2104,8 +2104,8 @@ typedef struct macroblockd {
    * visited. value 2 is used to determine local intraBC reference only.
    */
   // TODO(any): Convert to bit field instead.
-  //uint8_t is_mi_coded[2][MAX_MIB_SQUARE];
-
+  uint8_t *is_mi_coded[2];  //CHKN moved the actual data in the thread context. 
+                            //these would just point to the conetxt data
   /*!
    * Stride of the is_mi_coded array.
    */
@@ -2153,6 +2153,10 @@ typedef struct macroblockd {
    * above_partition_context[p][i] corresponds to above partition context for
    * ith mi column of the plane pth in this *frame*, wrt current 'mi_row'. This
    * is a pointer into 'cm->above_contexts.partition'.
+   *
+   * Base pointers for the above partition context rows, one per plane.
+   * Each pointer is set to SVT's NeighborArrayUnit::top_array so that
+   * pd->above_partition_context can be offset into it per block.
    */
   PARTITION_CONTEXT *above_partition_context[MAX_MB_PLANE];
   /*!
@@ -2160,8 +2164,12 @@ typedef struct macroblockd {
    * left_partition_context[p][i] corresponds to left partition context for ith
    * mi row of pth plane in this *superblock*, wrt current 'mi_col'.
    * Note: These contain actual data, NOT pointers.
+   *
+   * Base pointers for the left partition context columns, one per plane.
+   * Each pointer is set to SVT's NeighborArrayUnit::left_array, and should be
+   * indexed relative to the SB origin to match the libavm usage.
    */
-  PARTITION_CONTEXT left_partition_context[MAX_MB_PLANE][MAX_MIB_SIZE];
+  PARTITION_CONTEXT *left_partition_context[MAX_MB_PLANE];
 
   /**
    * \name Default values for the two restoration filters for each plane.
@@ -3314,16 +3322,15 @@ typedef void (*foreach_transformed_block_visitor)(int plane, int block,
                                                   BLOCK_SIZE plane_bsize,
                                                   TX_SIZE tx_size, void *arg);
 
-// void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride);
+void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride);
 
 void av2_set_entropy_contexts(const MACROBLOCKD *xd,
                               struct macroblockd_plane *pd, int plane,
                               BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
                               int has_eob, int aoff, int loff);
 
-// void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride);
-// void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
-//                              BLOCK_SIZE sb_size);
+void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
+                             BLOCK_SIZE sb_size);
 // void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
 //                                  BLOCK_SIZE bsize, BLOCK_SIZE sb_size);
 // // For a superblock partly outside the frame boundary,

@@ -657,6 +657,7 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
                                            Part shape, int nsi) {
     assert(pc_tree->tested_blk[shape][nsi]);
     ctx->blk_ptr        = pc_tree->block_data[shape][nsi];
+    MACROBLOCKD* xd     = &ctx->blk_ptr->av2x->e_mbd;
     int       mi_row    = pc_tree->mi_row;
     int       mi_col    = pc_tree->mi_col;
     BlockSize sub_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &mi_row, &mi_col);
@@ -665,6 +666,7 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
     if (ctx->pd_pass == PD_PASS_1 || !ctx->shut_fast_rate || ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx ||
         ctx->rate_est_ctrls.update_skip_coeff_ctx || ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled) {
         svt_aom_update_mi_map(pcs, ctx, pc_tree->partition, sub_bsize, mi_row, mi_col);
+        av2_mark_block_as_coded(xd, sub_bsize, pcs->ppcs->av2_cm->sb_size);
     }
 }
 
@@ -10198,7 +10200,15 @@ static void update_part_neighs(ModeDecisionContext* ctx, PC_TREE* pc_tree, const
         : ((PartitionContext*)leaf_partition_na->left_array)[partition_left_neighbor_index].left;
 }
 
+
+void av2_reset_is_mi_coded_map_sb(ModeDecisionContext* ctx, int stride) {
+    av2_zero(ctx->is_mi_coded);
+    ctx->is_mi_coded_stride = stride;
+}
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    //CHKN TODO: where do need to call av2_mark_block_as_not_coded?
+    av2_reset_is_mi_coded_map_sb(ctx, pcs->ppcs->av2_cm->mib_size);
+
     // Update neighbour arrays for the SB
     if (ctx->pd_pass == PD_PASS_0 && ctx->lpd0_ctrls.pd0_level > REGULAR_PD0) {
         if (!ctx->skip_intra) {

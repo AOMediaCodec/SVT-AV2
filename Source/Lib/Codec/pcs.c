@@ -179,6 +179,7 @@ static void picture_control_set_dctor(Ptr p) {
         SVT_DELETE_PTR_ARRAY(obj->md_cb_dc_sign_level_coeff_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
     }
+    SVT_FREE_ARRAY(obj->coeff_buffer_base, obj->sb_total_count_unscaled);
     SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
     SVT_FREE_ARRAY(obj->sb_intra);
     SVT_FREE_ARRAY(obj->sb_skip);
@@ -634,6 +635,11 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     object_ptr->sb_total_count          = all_sb;
     object_ptr->sb_total_count_unscaled = all_sb;
+
+    // Alloc under pcs b/c only need coeffs for closed loop. Therefore don't have av2_cm,
+    // and can't use av2_alloc_txb_buf
+    SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_base, all_sb);
+
     SVT_ALLOC_PTR_ARRAY(object_ptr->sb_ptr_array, object_ptr->sb_total_count_unscaled);
     for (sb_index = 0; sb_index < all_sb; ++sb_index) {
         SVT_NEW(object_ptr->sb_ptr_array[sb_index],

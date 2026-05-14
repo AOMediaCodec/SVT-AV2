@@ -54,10 +54,9 @@ SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, cons
  * Entropy Coding Reset Neighbor Arrays
  ***********************************************/
 static void entropy_coding_reset_neighbor_arrays(PictureControlSet* pcs, uint16_t tile_idx) {
-    svt_aom_neighbor_array_unit_reset(pcs->partition_context_na[tile_idx]);
-
     // Zero-init so libavm's get_txb_ctx reads 0 (no-neighbour) at boundaries
     // instead of the 0xFF sentinel used by SVT's svt_aom_get_txb_ctx.
+    svt_aom_neighbor_array_unit_reset_zero(pcs->partition_context_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->luma_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cb_dc_sign_level_coeff_na[tile_idx]);
     svt_aom_neighbor_array_unit_reset_zero(pcs->cr_dc_sign_level_coeff_na[tile_idx]);
@@ -194,6 +193,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                 for (uint32_t x_sb_index = 0; x_sb_index < tile_width_in_sb; ++x_sb_index) {
                     uint16_t    sb_index = (uint16_t)((x_sb_index + tile_sb_start_x) +
                                                    (y_sb_index + tile_sb_start_y) * pic_width_in_sb);
+                    context_ptr->sb_index = sb_index;
                     SuperBlock* sb_ptr   = pcs->sb_ptr_array[sb_index];
 
                     const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
@@ -214,9 +214,8 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
                     MACROBLOCK  xc     = {0};
                     MACROBLOCK* x      = &xc;
-                    //MACROBLOCKD  xdc;
                     MACROBLOCKD*     xd           = &x->e_mbd;
-                    CB_COEFF_BUFFER* cb_coef_buff = calloc(1, sizeof(CB_COEFF_BUFFER));
+                    CB_COEFF_BUFFER* cb_coef_buff = &pcs->coeff_buffer_base[context_ptr->sb_index];
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
                     x->cb_coef_buff                          = cb_coef_buff;
                     x->mbmi_ext_frame                        = &mbmi_ext_frame;
@@ -244,73 +243,62 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     }
                     sb_ptr->ptree->chroma_ref_info.is_chroma_ref = true;
 
+                    // Assign neighbour arrays for partition. The above partition context is with respect to the frame.
+                    // The left partition context is with respect to the superblock (hence we apply an offset).
                     xd->above_partition_context[/*plane*/ 0] =
                         (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
                     uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx],
                                                                                  mi_row << 2);
-                    svt_memcpy(&xd->left_partition_context[/*plane*/ 0][0],
-                               pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx,
-                               sizeof(PARTITION_CONTEXT) * (64 >> MI_SIZE_LOG2));
-                    if (mi_row == 0) {
-                        memset(xd->above_partition_context[/*plane*/ 0],
-                               0,
-                               sizeof(PARTITION_CONTEXT) * pcs->partition_context_na[tile_idx]->top_array_size);
-                    }
-                    if (mi_col == 0) {
-                        memset(xd->left_partition_context[/*plane*/ 0], 0, sizeof(PARTITION_CONTEXT) * 64);
-                    }
+                    xd->left_partition_context[/*plane*/ 0] = pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx;
 
                     // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
                     // The left entropy context is with respect to the superblock (hence we apply an offset).
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->luma_dc_sign_level_coeff_na[tile_idx],
                                                                         mi_row << 2);
                     xd->above_entropy_context[0] =
-                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array +
-                        mi_col; // offset by column position
+                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[0] =
                         (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cb_dc_sign_level_coeff_na[tile_idx],
                                                                         mi_row << 2);
                     xd->above_entropy_context[1] =
-                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array +
-                        (mi_col >> 1); // chroma offset
+                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[1] =
                         (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cr_dc_sign_level_coeff_na[tile_idx],
                                                                         mi_row << 2);
                     xd->above_entropy_context[2] =
-                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array +
-                        (mi_col >> 1); // chroma offset
+                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[2] =
                         (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     // the contexts under the pd should point to the correct block. Typically, they would be assigned from xd->above/left_entropy_context
                     // using an offset (see set_entropy_context). In that case, the contexts under xd would point to the start of the frame/sb. Here the
                     // offset are applied before setting the contexts under pd, so no additional offsets are necessary (they are essentially applied above).
-                    xd->plane[0].above_entropy_context = xd->above_entropy_context[0];
-                    xd->plane[0].left_entropy_context  = xd->left_entropy_context[0];
-                    xd->plane[1].above_entropy_context = xd->above_entropy_context[1];
-                    xd->plane[1].left_entropy_context  = xd->left_entropy_context[1];
-                    xd->plane[2].above_entropy_context = xd->above_entropy_context[2];
-                    xd->plane[2].left_entropy_context  = xd->left_entropy_context[2];
+                    xd->plane[0].above_entropy_context = xd->above_entropy_context[0] + mi_col;
+                    xd->plane[0].left_entropy_context  = xd->left_entropy_context[0]; // left array wrt SB, so no offset
+                    xd->plane[1].above_entropy_context = xd->above_entropy_context[1] + (mi_col >> 1);
+                    xd->plane[1].left_entropy_context  = xd->left_entropy_context[1]; // left array wrt SB, so no offset
+                    xd->plane[2].above_entropy_context = xd->above_entropy_context[2] + (mi_col >> 1);
+                    xd->plane[2].left_entropy_context  = xd->left_entropy_context[2]; // left array wrt SB, so no offset
 
 #if USE_REAL_COEFFS
-                    // Copy coeffs from encdec
-                    cb_coef_buff->eobs[0][0] = sb_ptr->ptree->blk_data[0]->eob.y[0];
-                    cb_coef_buff->eobs[1][0] = sb_ptr->ptree->blk_data[0]->eob.u[0];
-                    cb_coef_buff->eobs[2][0] = sb_ptr->ptree->blk_data[0]->eob.v[0];
+                    //// Copy coeffs from encdec
+                    //cb_coef_buff->eobs[0][0] = sb_ptr->ptree->blk_data[0]->eob.y[0];
+                    //cb_coef_buff->eobs[1][0] = sb_ptr->ptree->blk_data[0]->eob.u[0];
+                    //cb_coef_buff->eobs[2][0] = sb_ptr->ptree->blk_data[0]->eob.v[0];
 
-                    svt_memcpy(cb_coef_buff->tcoeff[0],
-                               pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->y_buffer,
-                               64 * 64 * sizeof(tran_low_t));
-                    svt_memcpy(cb_coef_buff->tcoeff[1],
-                               pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->u_buffer,
-                               32 * 32 * sizeof(tran_low_t));
-                    svt_memcpy(cb_coef_buff->tcoeff[2],
-                               pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer,
-                               32 * 32 * sizeof(tran_low_t));
+                    //svt_memcpy(cb_coef_buff->tcoeff[0],
+                    //           pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->y_buffer,
+                    //           64 * 64 * sizeof(tran_low_t));
+                    //svt_memcpy(cb_coef_buff->tcoeff[1],
+                    //           pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->u_buffer,
+                    //           32 * 32 * sizeof(tran_low_t));
+                    //svt_memcpy(cb_coef_buff->tcoeff[2],
+                    //           pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer,
+                    //           32 * 32 * sizeof(tran_low_t));
 #else
                     cb_coef_buff->eobs[0][0] = 0;
                     cb_coef_buff->eobs[1][0] = 0;
@@ -330,7 +318,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                                            sb_origin_y >> MI_SIZE_LOG2,
                                            sb_origin_x >> MI_SIZE_LOG2,
                                            av2cm->sb_size);
-                    free(cb_coef_buff);
                 }
             }
         }

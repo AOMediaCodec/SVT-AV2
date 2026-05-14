@@ -59,7 +59,7 @@ enum {
     NEED_BOTTOMLEFT = 1 << 5,
 };
 
-static const int32_t mode_to_angle_map[] = {
+static const int32_t SV1_mode_to_angle_map[] = {
     0,
     90,
     180,

@@ -1910,6 +1910,7 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     const int           quarter_step = SV1_mi_size_wide[bsize] >> 2;
 
     ptree->partition1  = partition;
+    ptree->partition   = partition == SV1_PARTITION_SPLIT ? PARTITION_SPLIT : partition == SV1_PARTITION_NONE ? PARTITION_NONE : partition;
     ptree->bsize       = bsize;
     ctx->md_ctx->shape = from_part_to_shape[partition];
     if (pcs->cdf_ctrl.update_se) {

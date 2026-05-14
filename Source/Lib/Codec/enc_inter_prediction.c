@@ -2327,7 +2327,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
             svt_aom_predict_intra_block(blk_ptr->av1xd,
                                         bsize,
                                         plane ? tx_size_uv : tx_size,
-                                        interintra_to_intra_mode[interintra_mode],
+                                        SV1_interintra_to_intra_mode[interintra_mode],
                                         0,
                                         0,
                                         NULL,
