@@ -817,7 +817,9 @@ typedef struct CandReductionCtrls {
     UseNeighbouringModeCtrls use_neighbouring_mode_ctrls;
     CandEliminationCtlrs     cand_elimination_ctrls;
     uint8_t                  reduce_unipred_candidates;
+#if !SHUT_FILTER_INTRA
     uint8_t                  reduce_filter_intra;
+#endif
 } CandReductionCtrls;
 
 typedef struct SkipSubDepthCtrls {
@@ -832,12 +834,14 @@ typedef struct SkipSubDepthCtrls {
 
 } SkipSubDepthCtrls;
 
+#if !SHUT_FILTER_INTRA
 typedef struct FilterIntraCtrls {
     bool enabled;
     // Set the max filter intra mode to test. The max filter intra level will also depend on ctx->intra_ctrls.intra_mode_end.
     // The max mode to be test will be min(max_filter_intra_mode, ctx->intra_ctrls.intra_mode_end).
     FilterIntraMode max_filter_intra_mode;
 } FilterIntraCtrls;
+#endif
 
 typedef struct CompoundPredictionStore {
     //avoid doing Unipred prediction for redundant MV
@@ -1091,7 +1095,9 @@ typedef struct ModeDecisionContext {
     uint8_t mds_fast_coeff_est_level;
     // Control subres_step per mds
     uint8_t              mds_subres_step;
+#if !SHUT_FILTER_INTRA
     FilterIntraCtrls     filter_intra_ctrls;
+#endif
     uint8_t              md_allow_intrabc;
     uint8_t              md_palette_level;
     DepthRemovalCtrls    depth_removal_ctrls;

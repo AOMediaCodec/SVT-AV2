@@ -331,7 +331,9 @@ SvtErrorType read_sequence_header_obu(Bitstrm *bs, SeqHeader *seq_header) {
                                                              : SV1_BLOCK_64X64;
     seq_header->sb_mi_size = seq_header->use_128x128_superblock ? 32 : 16;
     seq_header->sb_size_log2 = seq_header->use_128x128_superblock ? 7 : 6;
+#if !SHUT_FILTER_INTRA
     seq_header->filter_intra_level = svt_aom_dec_get_bits(bs, 1);
+#endif
     seq_header->enable_intra_edge_filter = svt_aom_dec_get_bits(bs, 1);
 
     if (seq_header->reduced_still_picture_header) {
@@ -447,7 +449,9 @@ void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
     seg_header.enable_warped_motion = 0;
     seg_header.enable_masked_compound = 0;
     seg_header.enable_intra_edge_filter = 0;
+#if !SHUT_FILTER_INTRA
     seg_header.filter_intra_level = 0;
+#endif
     seg_header.decoder_model_info.buffer_delay_length_minus_1 = 0;
 
     if (svt_get_sequence_info(obu_data, size, &seg_header) == SVT_ErrorNone) {
@@ -467,7 +471,9 @@ void SequenceHeaderParser::input_obu_data(const uint8_t *obu_data,
         stream_info->still_pic = seg_header.still_picture == 1;
         stream_info->sb_size = sb_size_;
         stream_info->force_integer_mv = seg_header.seq_force_integer_mv;
+#if !SHUT_FILTER_INTRA
         stream_info->enable_filter_intra = seg_header.filter_intra_level;
+#endif
         stream_info->enable_intra_edge_filter =
             seg_header.enable_intra_edge_filter;
         stream_info->enable_masked_compound = seg_header.enable_masked_compound;

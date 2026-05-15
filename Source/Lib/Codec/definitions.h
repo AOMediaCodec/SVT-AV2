@@ -857,6 +857,7 @@ typedef struct {
     DIFFWTD_MASK_TYPE mask_type;
 } InterInterCompoundData;
 
+#if !SHUT_FILTER_INTRA
 typedef enum ATTRIBUTE_PACKED {
     FILTER_DC_PRED,
     FILTER_V_PRED,
@@ -868,6 +869,7 @@ typedef enum ATTRIBUTE_PACKED {
 
 static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {
     SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_D157_PRED, SV1_PAETH_PRED};
+#endif
 #define DIRECTIONAL_MODES 8
 #define MAX_ANGLE_DELTA 3
 #define ANGLE_STEP 3

@@ -27,6 +27,7 @@
 #include "utility.h"
 #include "common_utils.h"
 
+#if !SHUT_FILTER_INTRA
 using std::tuple;
 using svt_av2_test_tool::SVTRandom;  // to generate the random
 
@@ -150,3 +151,4 @@ INSTANTIATE_TEST_SUITE_P(
 #endif  // HAVE_NEON_I8MM
 #endif  // ARCH_AARCH64
 }  // namespace
+#endif

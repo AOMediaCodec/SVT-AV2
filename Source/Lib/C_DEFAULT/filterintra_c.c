@@ -12,6 +12,7 @@
 //#include "utility.h"
 #include "common_utils.h"
 #include "common_dsp_rtcd.h"
+#if !SHUT_FILTER_INTRA
 #define FILTER_INTRA_SCALE_BITS 4
 
 DECLARE_ALIGNED(16, const int8_t, svt_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8]) = {
@@ -113,3 +114,4 @@ void svt_av2_filter_intra_predictor_c(uint8_t* dst, ptrdiff_t stride, TxSize tx_
         dst += stride;
     }
 }
+#endif

@@ -2069,9 +2069,15 @@ static void exaustive_light_pd1_features(ModeDecisionContext* md_ctx, PicturePar
             md_ctx->md_pme_ctrls.enabled == 0 && md_ctx->txt_ctrls.enabled == 0 && md_ctx->unipred3x3_injection == 0 &&
             md_ctx->bipred3x3_ctrls.enabled == 0 && md_ctx->inter_comp_ctrls.tot_comp_types == 1 &&
 #if SHUT_OBMC
+#if !SHUT_FILTER_INTRA
             md_ctx->filter_intra_ctrls.enabled == 0 &&
+#endif
+#else
+#if SHUT_FILTER_INTRA
+            md_ctx->obmc_ctrls.enabled == 0 &&
 #else
             md_ctx->obmc_ctrls.enabled == 0 && md_ctx->filter_intra_ctrls.enabled == 0 &&
+#endif
 #endif
             md_ctx->new_nearest_near_comb_injection == 0 && md_ctx->md_palette_level == 0 &&
             ppcs->gm_ctrls.enabled == 0 &&

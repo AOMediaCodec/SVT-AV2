@@ -34,8 +34,6 @@
 extern "C" {
 #endif // __cplusplus
 
-// svt-1
-#define SHUT_OBMC           1
 
 // Debugging macros
 #define SHUT_LIGHT_PD_PATHS 1
@@ -44,6 +42,8 @@ extern "C" {
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
+#define SHUT_OBMC           1
+#define SHUT_FILTER_INTRA   1
 #define SHUT_FILTERS        1 // Shut DLF, CDEF, Restoration
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)

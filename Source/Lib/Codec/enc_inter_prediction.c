@@ -2352,7 +2352,9 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
                                         0,
                                         0,
                                         NULL,
+#if !SHUT_FILTER_INTRA
                                         FILTER_INTRA_MODES,
+#endif
                                         topNeighArray + ((uint64_t)1 << is16bit),
                                         leftNeighArray + ((uint64_t)1 << is16bit),
                                         &intra_pred_desc,

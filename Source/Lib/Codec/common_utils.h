@@ -21,7 +21,9 @@ extern "C" {
 #endif
 
 extern const PredictionMode g_uv2y[16];
+#if !SHUT_FILTER_INTRA
 extern const PredictionMode fimode_to_intradir[FILTER_INTRA_MODES];
+#endif
 extern const uint8_t        intra_mode_context[SV1_INTRA_MODES];
 
 extern const uint8_t svt_size_group_lookup[SV1_BLOCK_SIZES_ALL];

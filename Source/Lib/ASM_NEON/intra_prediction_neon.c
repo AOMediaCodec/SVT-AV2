@@ -1329,6 +1329,7 @@ void svt_av2_dr_prediction_z3_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, i
     }
 }
 
+#if !SHUT_FILTER_INTRA
 // clang-format off
 // These kernels are a transposed version of those defined in filterintra_c.c,
 // with the absolute value of the negatives taken in the top row.
@@ -1545,6 +1546,7 @@ void svt_av2_filter_intra_predictor_neon(uint8_t* dst, ptrdiff_t stride, TxSize 
         } while (r < height);
     }
 }
+#endif
 
 /* ---------------------DC PREDICTOR--------------------------- */
 /* DC 4x4 */

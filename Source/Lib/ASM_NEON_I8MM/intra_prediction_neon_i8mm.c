@@ -16,6 +16,7 @@
 #include "common_utils.h"
 #include "mem_neon.h"
 
+#if !SHUT_FILTER_INTRA
 #define FILTER_INTRA_SCALE_BITS 4
 
 // The input arrays are reordered compared to the C implementation: the first four vectors contain
@@ -170,3 +171,4 @@ void svt_av2_filter_intra_predictor_neon_i8mm(uint8_t* dst, ptrdiff_t stride, Tx
         dst += 2 * stride;
     }
 }
+#endif

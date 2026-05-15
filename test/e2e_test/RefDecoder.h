@@ -106,7 +106,9 @@ class RefDecoder {
         bool still_pic;
         /* coding options */
         int force_integer_mv;
+#if !SHUT_FILTER_INTRA
         int enable_filter_intra;
+#endif
         int enable_intra_edge_filter;
         int enable_masked_compound;
 #if !SHUT_DUAL_FILTER

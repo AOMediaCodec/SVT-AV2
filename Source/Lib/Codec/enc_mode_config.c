@@ -2795,12 +2795,13 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
     }
     scs->seq_header.enable_interintra_compound = ii_allowed ? 1 : 0;
-
+#if !SHUT_FILTER_INTRA
     uint8_t is_filter_intra_used = allintra ? get_filter_intra_level_allintra(enc_mode)
         : rtc_tune                          ? get_filter_intra_level_rtc(enc_mode)
                                             : get_filter_intra_level_default(enc_mode);
 
     scs->seq_header.filter_intra_level = is_filter_intra_used ? 1 : 0;
+#endif
 
     if (get_inter_compound_level(enc_mode)) {
 #if CONFIG_REMOVE_DIST_WTD_COMP
@@ -4182,8 +4183,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
     const bool          use_flat_ipp         = pcs->scs->use_flat_ipp;
     switch (cand_reduction_level) {
     case 0:
+#if !SHUT_FILTER_INTRA
         // Filter INTRA reduction
         cand_reduction_ctrls->reduce_filter_intra = 0;
+#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4212,8 +4215,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 1:
+#if !SHUT_FILTER_INTRA
         // Filter INTRA reduction
         cand_reduction_ctrls->reduce_filter_intra = 1;
+#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4241,8 +4246,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         break;
     case 2:
+#if !SHUT_FILTER_INTRA
         // Filter INTRA reduction
         cand_reduction_ctrls->reduce_filter_intra = 1;
+#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4276,8 +4283,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 3:
+#if !SHUT_FILTER_INTRA
         // Filter INTRA reduction
         cand_reduction_ctrls->reduce_filter_intra = 1;
+#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4311,8 +4320,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 4:
+#if !SHUT_FILTER_INTRA
         // Filter INTRA reduction
         cand_reduction_ctrls->reduce_filter_intra = 1;
+#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
         cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
@@ -4347,8 +4358,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 5:
+#if !SHUT_FILTER_INTRA
         // Filter INTRA reduction
         cand_reduction_ctrls->reduce_filter_intra = 1;
+#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
         cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
@@ -4387,8 +4400,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 6:
+#if !SHUT_FILTER_INTRA
         // Filter INTRA reduction
         cand_reduction_ctrls->reduce_filter_intra = 1;
+#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
         cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
@@ -6312,6 +6327,7 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     }
 }
 
+#if !SHUT_FILTER_INTRA
 static void set_filter_intra_ctrls(ModeDecisionContext* ctx, uint8_t fi_lvl) {
     FilterIntraCtrls* filter_intra_ctrls = &ctx->filter_intra_ctrls;
 
@@ -6332,6 +6348,7 @@ static void set_filter_intra_ctrls(ModeDecisionContext* ctx, uint8_t fi_lvl) {
         break;
     }
 }
+#endif
 
 static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t spatial_sse_full_loop_level) {
     SpatialSSECtrls* spatial_sse_ctrls = &ctx->spatial_sse_ctrls;
@@ -7734,7 +7751,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 #endif
     set_inter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
+#if !SHUT_FILTER_INTRA
     set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
+#endif
     // Set md_allow_intrabc @ MD
     if (pd_pass == PD_PASS_0) {
         ctx->md_allow_intrabc = 0;
@@ -7939,7 +7958,9 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 #endif
     set_inter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
+#if !SHUT_FILTER_INTRA
     set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
+#endif
     // Set md_allow_intrabc @ MD
     if (pd_pass == PD_PASS_0) {
         ctx->md_allow_intrabc = 0;
@@ -8137,7 +8158,9 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
 #endif
     set_inter_intra_ctrls(ctx, 0);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
+#if !SHUT_FILTER_INTRA
     set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
+#endif
     // Set md_allow_intrabc @ MD
     if (pd_pass == PD_PASS_0) {
         ctx->md_allow_intrabc = 0;
@@ -8932,6 +8955,7 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
     return comp_level;
 }
 
+#if !SHUT_FILTER_INTRA
 uint8_t get_filter_intra_level_default(EncMode enc_mode) {
     uint8_t filter_intra_level;
     if (enc_mode <= ENC_M1) {
@@ -8970,6 +8994,7 @@ uint8_t get_filter_intra_level_allintra(EncMode enc_mode) {
 
     return filter_intra_level;
 }
+#endif
 
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
     uint8_t inter_intra_level = 0;
@@ -9112,7 +9137,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
+#if !SHUT_FILTER_INTRA
     pcs->pic_filter_intra_level = get_filter_intra_level_default(enc_mode);
+#endif
 
     if (pcs->enc_mode <= ENC_M8) {
         pcs->ppcs->use_accurate_part_ctx = true;
@@ -9702,7 +9729,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
+#if !SHUT_FILTER_INTRA
     pcs->pic_filter_intra_level = get_filter_intra_level_rtc(enc_mode);
+#endif
 
     if (pcs->enc_mode <= ENC_M8) {
         pcs->ppcs->use_accurate_part_ctx = true;
@@ -10164,7 +10193,9 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
+#if !SHUT_FILTER_INTRA
     pcs->pic_filter_intra_level = get_filter_intra_level_allintra(enc_mode);
+#endif
     if (pcs->enc_mode <= ENC_M6) {
         pcs->ppcs->use_accurate_part_ctx = true;
     } else {

@@ -488,7 +488,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_AVX2(svt_cfl_predict_hbd, svt_cfl_predict_hbd_c, svt_cfl_predict_hbd_avx2);
 #endif
+#if !SHUT_FILTER_INTRA
     SET_SSE41(svt_av2_filter_intra_predictor, svt_av2_filter_intra_predictor_c, svt_av2_filter_intra_predictor_sse4_1);
+#endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c, svt_av2_filter_intra_edge_high_sse4_1);
 #endif
@@ -1059,7 +1061,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
     SET_NEON(svt_cfl_predict_lbd, svt_cfl_predict_lbd_c, svt_aom_cfl_predict_lbd_neon);
     SET_NEON(svt_cfl_predict_hbd, svt_cfl_predict_hbd_c, svt_cfl_predict_hbd_neon);
+#if !SHUT_FILTER_INTRA
     SET_NEON_NEON_I8MM(svt_av2_filter_intra_predictor, svt_av2_filter_intra_predictor_c, svt_av2_filter_intra_predictor_neon, svt_av2_filter_intra_predictor_neon_i8mm);
+#endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c, svt_av2_filter_intra_edge_high_neon);
 #endif
@@ -1611,7 +1615,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
     SET_ONLY_C(svt_cfl_predict_lbd, svt_cfl_predict_lbd_c);
     SET_ONLY_C(svt_cfl_predict_hbd, svt_cfl_predict_hbd_c);
+#if !SHUT_FILTER_INTRA
     SET_ONLY_C(svt_av2_filter_intra_predictor, svt_av2_filter_intra_predictor_c);
+#endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_filter_intra_edge_high, svt_av2_filter_intra_edge_high_c);
 #endif
