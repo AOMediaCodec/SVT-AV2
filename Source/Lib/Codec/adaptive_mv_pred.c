@@ -1495,10 +1495,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
-        for (int32_t plane = 0; plane < 3; ++plane) {
-            xd->plane[plane].dst.buf    = ctx->pred_buf16[plane];
-            xd->plane[plane].dst.stride = ctx->pred_stride16;
-        }
+       
 
         setup_src_planes(pcs, ctx);
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);

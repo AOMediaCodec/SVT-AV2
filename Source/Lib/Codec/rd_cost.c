@@ -174,8 +174,8 @@ uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     cand_bf->fast_luma_rate   = 1;
     cand_bf->fast_chroma_rate = 1;
     cand_bf->luma_fast_dist   = 1;
-    *(cand_bf->fast_cost)     = 1;
-    return 1;
+    *(cand_bf->fast_cost)     = luma_distortion;  //just to vary the modes for now
+    return luma_distortion;
 }
 
 // This function encodes the reference frame

@@ -109,6 +109,8 @@ void av2_set_y_mode_and_delta_angle(const int mode_idx,
 int get_y_mode_idx_ctx(MACROBLOCKD *const xd);
 void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd);
 void get_uv_intra_mode_set(MB_MODE_INFO *mi);
+int get_uv_mode_idx_from_intra_list(const uint8_t *uv_intra_mode_list,
+                                    UV_PREDICTION_MODE uv_mode);
 int get_cfl_ctx(MACROBLOCKD *xd);
 static const PREDICTION_MODE reordered_y_mode[INTRA_MODES] = {
   DC_PRED,   SMOOTH_PRED, SMOOTH_V_PRED, SMOOTH_H_PRED, PAETH_PRED,
