@@ -230,9 +230,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     uint32_t block_max_count_sb = max_block_cnt;
 
     ctx->sb_size = sb_size;
-    (void)color_format;
-
-    ctx->pred_stride16 = MAX_SB_SIZE;
+    (void)color_format;  
 
     ctx->dctor  = mode_decision_context_dctor;
     ctx->hbd_md = enable_hbd_mode_decision;

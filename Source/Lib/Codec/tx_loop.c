@@ -213,6 +213,14 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
     x->plane[2].eobs            = cand_bf->eob2.v;
     x->plane[2].bobs            = cand_bf->bob.v;
     x->plane[2].txb_entropy_ctx = cand_bf->txb_ctx.v;
+
+
+    MACROBLOCKD*  xd   = &x->e_mbd;
+    for (int32_t plane = 0; plane < 3; ++plane) {
+        xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
+        xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+    }
+
 }
 
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,

@@ -392,151 +392,159 @@ int get_y_mode_idx_ctx(MACROBLOCKD* const xd) {
  * \param[in]    mbmi               Pointer to structure holding
  *                                  the mode info for the current macroblock.
  */
-// void av2_set_y_mode_and_delta_angle(const int mode_idx,
-//                                     MB_MODE_INFO *const mbmi) {
-//   if (mode_idx < NON_DIRECTIONAL_MODES_COUNT) {
-//     mbmi->mode = mode_idx;
-//     mbmi->angle_delta[PLANE_TYPE_Y] = 0;
-//   } else {
-//     mbmi->mode =
-//         (mode_idx - NON_DIRECTIONAL_MODES_COUNT) / TOTAL_ANGLE_DELTA_COUNT +
-//         NON_DIRECTIONAL_MODES_COUNT;
-//     mbmi->angle_delta[PLANE_TYPE_Y] =
-//         (mode_idx - NON_DIRECTIONAL_MODES_COUNT) % TOTAL_ANGLE_DELTA_COUNT -
-//         MAX_ANGLE_DELTA;
-//   }
-//   mbmi->mode = reordered_y_mode[mbmi->mode];
-// }
+void av2_set_y_mode_and_delta_angle(const int mode_idx,
+                                    MB_MODE_INFO *const mbmi) {
+  if (mode_idx < NON_DIRECTIONAL_MODES_COUNT) {
+    mbmi->mode = mode_idx;
+    mbmi->angle_delta[PLANE_TYPE_Y] = 0;
+  } else {
+    mbmi->mode =
+        (mode_idx - NON_DIRECTIONAL_MODES_COUNT) / TOTAL_ANGLE_DELTA_COUNT +
+        NON_DIRECTIONAL_MODES_COUNT;
+    mbmi->angle_delta[PLANE_TYPE_Y] =
+        (mode_idx - NON_DIRECTIONAL_MODES_COUNT) % TOTAL_ANGLE_DELTA_COUNT -
+        MAX_ANGLE_DELTA;
+  }
+  mbmi->mode = reordered_y_mode[mbmi->mode];
+}
 
 // re-order the intra prediction modes for y component based
 // on the neighboring intra prediction modes. The intra prediction
 // mode list for 4x4, 4x8, and 8x4 blocks are fixed, and not dependent
 // on the intra prediction modes of neighboring blocks
-// void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
-//   int neighbor_joint_modes[2];
-//   neighbor_joint_modes[0] = av2_get_joint_mode(xd->bottom_left_mbmi);
-//   neighbor_joint_modes[1] = av2_get_joint_mode(xd->above_right_mbmi);
-//   const int is_left_directional_mode =
-//       neighbor_joint_modes[0] >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
-//   const int is_above_directional_mode =
-//       neighbor_joint_modes[1] >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
-//   // To mark whether each intra prediction mode is added into intra mode list or
-//   // not
-//   int is_mode_selected_list[LUMA_MODE_COUNT];
+void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd) {
+  int neighbor_joint_modes[2];
+  neighbor_joint_modes[0] = av2_get_joint_mode(xd->bottom_left_mbmi);
+  neighbor_joint_modes[1] = av2_get_joint_mode(xd->above_right_mbmi);
+  const int is_left_directional_mode =
+      neighbor_joint_modes[0] >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
+  const int is_above_directional_mode =
+      neighbor_joint_modes[1] >= NON_DIRECTIONAL_MODES_COUNT ? 1 : 0;
+  // To mark whether each intra prediction mode is added into intra mode list or
+  // not
+  int is_mode_selected_list[LUMA_MODE_COUNT];
 
-//   const int block_width = block_size_wide[mi->sb_type[PLANE_TYPE_Y]];
-//   const int block_height = block_size_high[mi->sb_type[PLANE_TYPE_Y]];
-//   // Check whether the block area size is greater than 64 samples
-//   const int is_large_block = (block_width * block_height > 64);
+  const int block_width = block_size_wide[mi->sb_type[PLANE_TYPE_Y]];
+  const int block_height = block_size_high[mi->sb_type[PLANE_TYPE_Y]];
+  // Check whether the block area size is greater than 64 samples
+  const int is_large_block = (block_width * block_height > 64);
 
-//   const int is_small_block = (mi->sb_type[PLANE_TYPE_Y] < BLOCK_8X8);
+  const int is_small_block = (mi->sb_type[PLANE_TYPE_Y] < BLOCK_8X8);
 
-//   int i, j;
-//   int mode_idx = 0;
-//   for (i = 0; i < LUMA_MODE_COUNT; i++) {
-//     is_mode_selected_list[i] = -1;
-//     mi->y_intra_mode_list[i] = -1;
-//   }
+  int i, j;
+  int mode_idx = 0;
+  for (i = 0; i < LUMA_MODE_COUNT; i++) {
+    is_mode_selected_list[i] = -1;
+    mi->y_intra_mode_list[i] = -1;
+  }
 
-//   // always put non-directional modes into the first positions of the mode list
-//   for (i = 0; i < NON_DIRECTIONAL_MODES_COUNT; ++i) {
-//     mi->y_intra_mode_list[mode_idx++] = i;
-//     is_mode_selected_list[i] = 1;
-//   }
+  // always put non-directional modes into the first positions of the mode list
+  for (i = 0; i < NON_DIRECTIONAL_MODES_COUNT; ++i) {
+    mi->y_intra_mode_list[mode_idx++] = i;
+    is_mode_selected_list[i] = 1;
+  }
 
-//   if (is_small_block == 0) {
-//     int directional_mode_cnt =
-//         is_above_directional_mode + is_left_directional_mode;
-//     if (directional_mode_cnt == 2 &&
-//         neighbor_joint_modes[0] == neighbor_joint_modes[1])
-//       directional_mode_cnt = 1;
-//     // copy above mode to left mode, if left mode is non-directiona mode and
-//     // above mode is directional mode
-//     if (directional_mode_cnt == 1 && is_left_directional_mode == 0) {
-//       neighbor_joint_modes[0] = neighbor_joint_modes[1];
-//     }
-//     for (i = 0; i < directional_mode_cnt; ++i) {
-//       mi->y_intra_mode_list[mode_idx++] = neighbor_joint_modes[i];
-//       is_mode_selected_list[neighbor_joint_modes[i]] = 1;
-//     }
+  if (is_small_block == 0) {
+    int directional_mode_cnt =
+        is_above_directional_mode + is_left_directional_mode;
+    if (directional_mode_cnt == 2 &&
+        neighbor_joint_modes[0] == neighbor_joint_modes[1])
+      directional_mode_cnt = 1;
+    // copy above mode to left mode, if left mode is non-directiona mode and
+    // above mode is directional mode
+    if (directional_mode_cnt == 1 && is_left_directional_mode == 0) {
+      neighbor_joint_modes[0] = neighbor_joint_modes[1];
+    }
+    for (i = 0; i < directional_mode_cnt; ++i) {
+      mi->y_intra_mode_list[mode_idx++] = neighbor_joint_modes[i];
+      is_mode_selected_list[neighbor_joint_modes[i]] = 1;
+    }
 
-//     // Add offsets to derive the neighboring modes
-//     if (is_large_block) {
-//       for (i = 0; i < 4; ++i) {
-//         for (j = 0; j < directional_mode_cnt; ++j) {
-//           int left_derived_mode = (neighbor_joint_modes[j] - i +
-//                                    (56 - NON_DIRECTIONAL_MODES_COUNT - 1)) %
-//                                       56 +
-//                                   NON_DIRECTIONAL_MODES_COUNT;
-//           int right_derived_mode = (neighbor_joint_modes[j] + i -
-//                                     (NON_DIRECTIONAL_MODES_COUNT - 1)) %
-//                                        56 +
-//                                    NON_DIRECTIONAL_MODES_COUNT;
+    // Add offsets to derive the neighboring modes
+    if (is_large_block) {
+      for (i = 0; i < 4; ++i) {
+        for (j = 0; j < directional_mode_cnt; ++j) {
+          int left_derived_mode = (neighbor_joint_modes[j] - i +
+                                   (56 - NON_DIRECTIONAL_MODES_COUNT - 1)) %
+                                      56 +
+                                  NON_DIRECTIONAL_MODES_COUNT;
+          int right_derived_mode = (neighbor_joint_modes[j] + i -
+                                    (NON_DIRECTIONAL_MODES_COUNT - 1)) %
+                                       56 +
+                                   NON_DIRECTIONAL_MODES_COUNT;
 
-//           if (is_mode_selected_list[left_derived_mode] == -1) {
-//             mi->y_intra_mode_list[mode_idx++] = left_derived_mode;
-//             is_mode_selected_list[left_derived_mode] = 1;
-//           }
-//           if (is_mode_selected_list[right_derived_mode] == -1) {
-//             mi->y_intra_mode_list[mode_idx++] = right_derived_mode;
-//             is_mode_selected_list[right_derived_mode] = 1;
-//           }
-//         }
-//       }
-//     }
-//   }
+          if (is_mode_selected_list[left_derived_mode] == -1) {
+            mi->y_intra_mode_list[mode_idx++] = left_derived_mode;
+            is_mode_selected_list[left_derived_mode] = 1;
+          }
+          if (is_mode_selected_list[right_derived_mode] == -1) {
+            mi->y_intra_mode_list[mode_idx++] = right_derived_mode;
+            is_mode_selected_list[right_derived_mode] = 1;
+          }
+        }
+      }
+    }
+  }
 
-//   // fill the remaining list with default modes
-//   for (i = 0; i < LUMA_MODE_COUNT - NON_DIRECTIONAL_MODES_COUNT &&
-//               mode_idx < LUMA_MODE_COUNT;
-//        ++i) {
-//     if (is_mode_selected_list[default_mode_list_y[i] +
-//                               NON_DIRECTIONAL_MODES_COUNT] == -1) {
-//       mi->y_intra_mode_list[mode_idx++] =
-//           default_mode_list_y[i] + NON_DIRECTIONAL_MODES_COUNT;
-//       is_mode_selected_list[default_mode_list_y[i] +
-//                             NON_DIRECTIONAL_MODES_COUNT] = 1;
-//     }
-//   }
-// }
+  // fill the remaining list with default modes
+  for (i = 0; i < LUMA_MODE_COUNT - NON_DIRECTIONAL_MODES_COUNT &&
+              mode_idx < LUMA_MODE_COUNT;
+       ++i) {
+    if (is_mode_selected_list[default_mode_list_y[i] +
+                              NON_DIRECTIONAL_MODES_COUNT] == -1) {
+      mi->y_intra_mode_list[mode_idx++] =
+          default_mode_list_y[i] + NON_DIRECTIONAL_MODES_COUNT;
+      is_mode_selected_list[default_mode_list_y[i] +
+                            NON_DIRECTIONAL_MODES_COUNT] = 1;
+    }
+  }
+}
 
 // re-order the intra prediction mode of uv component based on the
 // intra prediction mode of co-located y block
-// void get_uv_intra_mode_set(MB_MODE_INFO *mi) {
-//   int is_mode_selected_list[UV_INTRA_MODES - 1];
-//   int i;
-//   int mode_idx = 0;
-//   for (i = 0; i < UV_INTRA_MODES - 1; i++) {
-//     is_mode_selected_list[i] = -1;
-//     mi->uv_intra_mode_list[i] = -1;
-//   }
-//   // check whether co-located y mode is directional mode or not
-//   if (av2_is_directional_mode(mi->mode)) {
-//     mi->uv_intra_mode_list[mode_idx++] = mi->mode;
-//     is_mode_selected_list[mi->mode] = 1;
-//   }
+void get_uv_intra_mode_set(MB_MODE_INFO *mi) {
+  int is_mode_selected_list[UV_INTRA_MODES - 1];
+  int i;
+  int mode_idx = 0;
+  for (i = 0; i < UV_INTRA_MODES - 1; i++) {
+    is_mode_selected_list[i] = -1;
+    mi->uv_intra_mode_list[i] = -1;
+  }
+  // check whether co-located y mode is directional mode or not
+  if (av2_is_directional_mode(mi->mode)) {
+    mi->uv_intra_mode_list[mode_idx++] = mi->mode;
+    is_mode_selected_list[mi->mode] = 1;
+  }
 
-//   // put non-directional modes into the mode list
-//   mi->uv_intra_mode_list[mode_idx++] = UV_DC_PRED;
-//   is_mode_selected_list[UV_DC_PRED] = 1;
-//   mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_PRED;
-//   is_mode_selected_list[UV_SMOOTH_PRED] = 1;
-//   mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_V_PRED;
-//   is_mode_selected_list[UV_SMOOTH_V_PRED] = 1;
-//   mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_H_PRED;
-//   is_mode_selected_list[UV_SMOOTH_H_PRED] = 1;
-//   mi->uv_intra_mode_list[mode_idx++] = UV_PAETH_PRED;
-//   is_mode_selected_list[UV_PAETH_PRED] = 1;
+  // put non-directional modes into the mode list
+  mi->uv_intra_mode_list[mode_idx++] = UV_DC_PRED;
+  is_mode_selected_list[UV_DC_PRED] = 1;
+  mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_PRED;
+  is_mode_selected_list[UV_SMOOTH_PRED] = 1;
+  mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_V_PRED;
+  is_mode_selected_list[UV_SMOOTH_V_PRED] = 1;
+  mi->uv_intra_mode_list[mode_idx++] = UV_SMOOTH_H_PRED;
+  is_mode_selected_list[UV_SMOOTH_H_PRED] = 1;
+  mi->uv_intra_mode_list[mode_idx++] = UV_PAETH_PRED;
+  is_mode_selected_list[UV_PAETH_PRED] = 1;
 
-//   // fill the remaining list with default modes
-//   const int directional_mode_count = DIR_MODE_END - DIR_MODE_START;
-//   for (i = 0; i < directional_mode_count; ++i) {
-//     if (is_mode_selected_list[default_mode_list_uv[i]] == -1) {
-//       mi->uv_intra_mode_list[mode_idx++] = default_mode_list_uv[i];
-//       is_mode_selected_list[default_mode_list_uv[i]] = 1;
-//     }
-//   }
-// }
+  // fill the remaining list with default modes
+  const int directional_mode_count = DIR_MODE_END - DIR_MODE_START;
+  for (i = 0; i < directional_mode_count; ++i) {
+    if (is_mode_selected_list[default_mode_list_uv[i]] == -1) {
+      mi->uv_intra_mode_list[mode_idx++] = default_mode_list_uv[i];
+      is_mode_selected_list[default_mode_list_uv[i]] = 1;
+    }
+  }
+}
+
+int get_uv_mode_idx_from_intra_list(const uint8_t *uv_intra_mode_list,
+                                    UV_PREDICTION_MODE uv_mode) {
+  for (int i = 0; i < UV_INTRA_MODES; ++i) {
+    if (uv_intra_mode_list[i] == (uint8_t)uv_mode) return i;
+  }
+  return -1;
+}
 
 int get_cfl_ctx(MACROBLOCKD *xd) {
   const int above_ctx =
@@ -1455,6 +1463,7 @@ void av2_build_intra_predictors_high_default(const MACROBLOCKD* xd, const uint16
 
     DECLARE_ALIGNED(16, uint16_t, left_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
     DECLARE_ALIGNED(16, uint16_t, above_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
+    memset(above_data_1st, 0x3, sizeof(above_data_1st));
     //DECLARE_ALIGNED(16, uint16_t, second_pred_data[MAX_TX_SQUARE + 32]);
     uint16_t* const above_row_1st = above_data_1st + 32;
     uint16_t* const left_col_1st  = left_data_1st + 32;

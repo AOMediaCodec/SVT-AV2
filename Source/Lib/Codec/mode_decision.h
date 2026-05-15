@@ -67,6 +67,8 @@ typedef struct ModeDecisionCandidateBuffer {
     ModeDecisionCandidate* cand;
 
     // Video Buffers
+    uint16_t pred_buf16[3][MAX_SB_SQUARE];
+    int      pred_stride16;
     PictureBufferDesc* pred;
     PictureBufferDesc* rec_coeff;
     PictureBufferDesc* residual;

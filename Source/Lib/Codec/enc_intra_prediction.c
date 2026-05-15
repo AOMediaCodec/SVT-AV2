@@ -630,9 +630,8 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
                                       ModeDecisionCandidateBuffer* cand_bf) {
     SvtErrorType return_error = SVT_ErrorNone;
     MACROBLOCKD* xd           = &ctx->blk_ptr->av2x->e_mbd;
-    xd->mi[0]->mode           = cand_bf->cand->mbmi.mode;  
-    xd->mi[0]->uv_mode        = cand_bf->cand->mbmi.uv_mode;
-
+    memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO));  //TODO CHKN: when is the best time to do xd <- cand
+   
 #if USE_AV2_INTRA_PRED
     int call_new_intra_pred = 1;
 #else
@@ -981,7 +980,15 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     const int                 is_16bit    = 0;
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma ? MAX_PLANES : 1;
+
+    
+
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
+        
+        //TODO CHKN: when is the best time to do xd <- cand
+        xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
+        xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+
         TX_SIZE tx_size;
         if (plane == AVM_PLANE_Y) {
             const struct macroblockd_plane* const pd          = &xd->plane[plane];
@@ -1003,11 +1010,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
             : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
                                                     : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
 
-        int      dst_offset_x = 0;
-        int      dst_offset_y = 0;
-        uint8_t* dst          = cand_bf->pred->buffer[plane] +
-            ((dst_offset_x + (dst_offset_y)*cand_bf->pred->stride[plane]) << is_16bit);
-        int32_t dst_stride = cand_bf->pred->stride[plane];
+        
 
         // Copy neighbour arrays
         if (blk_org_y != 0) {
@@ -1032,10 +1035,15 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         int blk_row = 0; //0 for no TU splitting
         av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
-        //convert from pred_buf16 to pred_buf
+        //convert result from pred_buf16 to pred_buf
+        int      dst_offset_x = 0;
+        int      dst_offset_y = 0;
+        uint8_t* dst          = cand_bf->pred->buffer[plane] +
+            ((dst_offset_x + (dst_offset_y)*cand_bf->pred->stride[plane]) << is_16bit);
+        int32_t dst_stride = cand_bf->pred->stride[plane];
         for (int r = 0; r < tx_size_high[tx_size]; ++r) {
             for (int c = 0; c < tx_size_wide[tx_size]; ++c) {
-                dst[r * dst_stride + c] = (uint8_t)ctx->pred_buf16[plane][r * ctx->pred_stride16 + c];
+                dst[r * dst_stride + c] = (uint8_t)cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16 + c];
             }
         }
     }

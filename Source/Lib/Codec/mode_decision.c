@@ -37,6 +37,16 @@
 #include "utility.h"
 #include "adaptive_mv_pred.h"
 #include "av1me.h"
+
+
+
+void get_y_intra_mode_set(MB_MODE_INFO *mi, MACROBLOCKD *const xd);
+void get_uv_intra_mode_set(MB_MODE_INFO *mi);
+void av2_set_y_mode_and_delta_angle(const int mode_idx,
+                                    MB_MODE_INFO *const mbmi);
+int get_uv_mode_idx_from_intra_list(const uint8_t *uv_intra_mode_list,
+                                    UV_PREDICTION_MODE uv_mode);
+
 static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     UV_DC_PRED, // Average of above and left pixels
     UV_V_PRED, // Vertical
@@ -688,7 +698,8 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
 
     // Candidate Ptr
     buffer_ptr->cand = NULL;
-
+    
+    buffer_ptr->pred_stride16 = MAX_SB_SIZE;
     // Video Buffers
     SVT_NEW(buffer_ptr->pred, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
     // Reuse the residual_ptr memory in MD context
@@ -3494,7 +3505,8 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
                 continue;
             }
             ModeDecisionCandidate* cand               = &cand_array[cand_total_cnt];
-            memset(&cand->mbmi, 0, sizeof(MB_MODE_INFO));
+           
+            memcpy( &cand->mbmi, ctx->blk_ptr->av2x->e_mbd.mi[0],sizeof(MB_MODE_INFO));
 
             cand->mbmi.sb_type[PLANE_TYPE_Y] = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64 :
                                                ctx->blk_geom->bsize == SV1_BLOCK_32X32 ? BLOCK_32X32 :
@@ -3952,13 +3964,41 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 #if 1
     {       
         ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
-        cand_array[0].mbmi.mode = DC_PRED;
-        cand_array[0].mbmi.uv_mode = UV_DC_PRED;
+        MB_MODE_INFO mbmi = cand_array[0].mbmi;
+        MACROBLOCKD* xd = &ctx->blk_ptr->av2x->e_mbd;
+        get_y_intra_mode_set(&mbmi, xd);
+        get_uv_intra_mode_set(&mbmi);
+        for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT;
+             ++mode_idx) {         
+
+          mbmi.y_mode_idx = mode_idx;
+          mbmi.joint_y_mode_delta_angle = mbmi.y_intra_mode_list[mode_idx];
+          // the below function changes the mbmi->mode based on the mode_idx
+          av2_set_y_mode_and_delta_angle(mbmi.joint_y_mode_delta_angle, &mbmi);
+
+          if(mbmi.mode == DC_PRED ) {
+            cand_array[0].mbmi.y_mode_idx =  mbmi.y_mode_idx;
+            cand_array[0].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
+            cand_array[0].mbmi.mode = DC_PRED;
+            cand_array[0].mbmi.uv_mode = UV_DC_PRED;
+            cand_array[0].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
+                                mbmi.uv_intra_mode_list, cand_array[0].mbmi.uv_mode);
+            cand_array[0].mbmi.tx_partition_type[0] = TX_PARTITION_NONE;
+          }else if(mbmi.mode == SMOOTH_PRED ) {
+            cand_array[cand_total_cnt] = cand_array[0];
+            cand_array[cand_total_cnt].mbmi.y_mode_idx =  mbmi.y_mode_idx;
+            cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
+            cand_array[cand_total_cnt].mbmi.mode = SMOOTH_PRED;
+            cand_array[cand_total_cnt].mbmi.uv_mode = UV_SMOOTH_PRED;
+            cand_array[cand_total_cnt].mbmi.uv_mode_idx = get_uv_mode_idx_from_intra_list(
+                                mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
+            cand_array[cand_total_cnt].mbmi.tx_partition_type[0] = TX_PARTITION_NONE;
+            cand_total_cnt++;
+          }else {
+            continue;
+          } 
+        }        
      
-        // cand_array[cand_total_cnt] = cand_array[0];
-        // cand_array[cand_total_cnt].mbmi.mode = SMOOTH_PRED;
-        // cand_array[cand_total_cnt].mbmi.uv_mode = UV_SMOOTH_PRED;
-        // cand_total_cnt++;    
     }
 #endif
 
@@ -4229,6 +4269,9 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set common signals (INTER/INTRA)
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
+    if(cand->mbmi.mode != DC_PRED || cand->mbmi.uv_mode != UV_DC_PRED){
+       //assert(0);
+    }
 
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used
@@ -4328,6 +4371,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->tx_type_uv = cand->transform_type_uv;
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
+
+
 
     {
         // Copy coeffs/eobs to AV2-style buffer - assumes no TXS and chroma is present

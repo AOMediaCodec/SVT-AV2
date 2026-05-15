@@ -179,7 +179,7 @@ static void picture_control_set_dctor(Ptr p) {
         SVT_DELETE_PTR_ARRAY(obj->md_cb_dc_sign_level_coeff_na[depth], tile_cnt);
         SVT_DELETE_PTR_ARRAY(obj->md_txfm_context_array[depth], tile_cnt);
     }
-    SVT_FREE_ARRAY(obj->coeff_buffer_base, obj->sb_total_count_unscaled);
+    SVT_FREE_ARRAY(obj->coeff_buffer_base);
     SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
     SVT_FREE_ARRAY(obj->sb_intra);
     SVT_FREE_ARRAY(obj->sb_skip);
