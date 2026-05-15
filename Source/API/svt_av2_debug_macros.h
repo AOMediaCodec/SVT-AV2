@@ -34,6 +34,9 @@
 extern "C" {
 #endif // __cplusplus
 
+// svt-1
+#define SHUT_OBMC           1
+
 // Debugging macros
 #define SHUT_LIGHT_PD_PATHS 1
 #define SHUT_PD0            1

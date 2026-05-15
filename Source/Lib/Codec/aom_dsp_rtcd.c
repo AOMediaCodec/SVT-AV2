@@ -297,6 +297,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_av2_block_error, svt_av2_block_error_c, svt_av2_block_error_avx2);
     SET_SSE2(svt_aom_upsampled_pred, svt_aom_upsampled_pred_c, svt_aom_upsampled_pred_sse2);
 
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
     SET_AVX2(svt_aom_obmc_sad4x4, svt_aom_obmc_sad4x4_c, svt_aom_obmc_sad4x4_avx2);
     SET_AVX2(svt_aom_obmc_sad4x8, svt_aom_obmc_sad4x8_c, svt_aom_obmc_sad4x8_avx2);
@@ -366,6 +367,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41_AVX2(svt_aom_obmc_variance64x128, svt_aom_obmc_variance64x128_c, svt_aom_obmc_variance64x128_sse4_1, svt_aom_obmc_variance64x128_avx2);
     SET_SSE41_AVX2(svt_aom_obmc_variance128x64, svt_aom_obmc_variance128x64_c, svt_aom_obmc_variance128x64_sse4_1, svt_aom_obmc_variance128x64_avx2);
     SET_SSE41_AVX2(svt_aom_obmc_variance128x128, svt_aom_obmc_variance128x128_c, svt_aom_obmc_variance128x128_sse4_1, svt_aom_obmc_variance128x128_avx2);
+#endif
 #endif
 
     //VARIANCE
@@ -564,9 +566,11 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_aom_noise_tx_filter, svt_aom_noise_tx_filter_c, svt_aom_noise_tx_filter_avx2);
     SET_AVX2(svt_aom_flat_block_finder_extract_block, svt_aom_flat_block_finder_extract_block_c, svt_aom_flat_block_finder_extract_block_avx2);
 #endif
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
     SET_AVX2(svt_av2_calc_target_weighted_pred_above, svt_av2_calc_target_weighted_pred_above_c,svt_av2_calc_target_weighted_pred_above_avx2);
     SET_AVX2(svt_av2_calc_target_weighted_pred_left, svt_av2_calc_target_weighted_pred_left_c,svt_av2_calc_target_weighted_pred_left_avx2);
+#endif
 #endif
     SET_AVX2(svt_av2_interpolate_core, svt_av2_interpolate_core_c, svt_av2_interpolate_core_avx2);
     SET_AVX2(svt_av2_down2_symeven, svt_av2_down2_symeven_c, svt_av2_down2_symeven_avx2);
@@ -690,6 +694,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_SVE(svt_av2_block_error, svt_av2_block_error_c, svt_av2_block_error_neon, svt_av2_block_error_sve);
     SET_NEON(svt_aom_upsampled_pred, svt_aom_upsampled_pred_c, svt_aom_upsampled_pred_neon);
 
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
     SET_NEON(svt_aom_obmc_sad4x4, svt_aom_obmc_sad4x4_c, svt_aom_obmc_sad4x4_neon);
     SET_NEON(svt_aom_obmc_sad4x8, svt_aom_obmc_sad4x8_c, svt_aom_obmc_sad4x8_neon);
@@ -759,6 +764,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_aom_obmc_variance64x128, svt_aom_obmc_variance64x128_c, svt_aom_obmc_variance64x128_neon);
     SET_NEON(svt_aom_obmc_variance128x64, svt_aom_obmc_variance128x64_c, svt_aom_obmc_variance128x64_neon);
     SET_NEON(svt_aom_obmc_variance128x128, svt_aom_obmc_variance128x128_c,svt_aom_obmc_variance128x128_neon);
+#endif
 #endif
 
     //VARIANCE

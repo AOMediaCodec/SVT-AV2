@@ -2401,6 +2401,8 @@ void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_siz
     ref_dv->y *= 8;
     ref_dv->x *= 8;
 }
+
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
 int svt_av2_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, int subsampling_y) {
     assert(is_motion_variation_allowed_bsize(bsize));
@@ -2424,6 +2426,7 @@ int svt_av2_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, 
         return 0;
     }
 }
+#endif
 #endif
 
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
@@ -2499,6 +2502,7 @@ void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra
     }
 }
 
+#if !SHUT_OBMC
 void svt_aom_highbd_blend_a64_hmask_16bit_c(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                             uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
                                             const uint8_t* mask, int w, int h, int bd) {
@@ -2520,6 +2524,7 @@ void svt_aom_highbd_blend_a64_hmask_16bit_c(uint16_t* dst, uint32_t dst_stride, 
         }
     }
 }
+#endif
 
 uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
     uint64_t ss = 0;
@@ -2531,6 +2536,7 @@ uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
     return ss;
 }
 
+#if !SHUT_OBMC
 // obmc_mask_N[overlap_position]
 static const uint8_t obmc_mask_1[1]                      = {64};
 DECLARE_ALIGNED(2, static const uint8_t, obmc_mask_2[2]) = {45, 64};
@@ -2563,6 +2569,7 @@ const uint8_t* svt_av2_get_obmc_mask(int length) {
         return NULL;
     }
 }
+#endif
 
 int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFrame* const rf) {
     static unsigned svt_aom_compound_mode_ctx_map[3][COMP_NEWMV_CTXS] = {

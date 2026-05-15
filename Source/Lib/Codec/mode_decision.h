@@ -136,8 +136,10 @@ uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct M
                                                 uint32_t candidate_total_count, uint32_t* best_candidate_index_array);
 uint8_t      svt_aom_wm_motion_refinement(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                           ModeDecisionCandidate* cand, const bool shut_approx);
+#if !SHUT_OBMC
 uint8_t      svt_aom_obmc_motion_refinement(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                             ModeDecisionCandidate* cand, int refine_level);
+#endif
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                       const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
 void         generate_md_stage_0_cand_light_pd1(struct ModeDecisionContext* ctx, uint32_t* fast_candidate_total_count,
@@ -181,9 +183,11 @@ uint8_t  svt_aom_is_me_data_present(uint32_t me_block_offset, uint32_t me_cand_o
 
 int32_t    svt_aom_have_newmv_in_inter_mode(PredictionMode mode);
 uint8_t    svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode);
+#if !SHUT_OBMC
 MotionMode svt_aom_obmc_motion_mode_allowed(const PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                             const BlockSize bsize, uint8_t situation, MvReferenceFrame rf0,
                                             MvReferenceFrame rf1, PredictionMode mode);
+#endif
 /* For intra prediction, the chroma transform type may not follow the luma type.
 This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode. */
 TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set);

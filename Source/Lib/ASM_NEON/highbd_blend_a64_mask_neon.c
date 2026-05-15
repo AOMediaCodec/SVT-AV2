@@ -469,6 +469,7 @@ static inline uint16x4_t alpha_blend_a64_u16x4(uint16x4_t m, uint16x4_t a, uint1
     return vrshrn_n_u32(blend_u16, AOM_BLEND_A64_ROUND_BITS);
 }
 
+#if !SHUT_OBMC
 void svt_aom_highbd_blend_a64_hmask_16bit_neon(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                                uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
                                                const uint8_t* mask, int w, int h, int bd) {
@@ -610,3 +611,5 @@ void svt_aom_highbd_blend_a64_vmask_16bit_neon(uint16_t* dst, uint32_t dst_strid
         } while (h != 0);
     }
 }
+
+#endif

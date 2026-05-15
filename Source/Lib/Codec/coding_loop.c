@@ -1236,7 +1236,9 @@ static void perform_inter_coding_loop(PictureControlSet* pcs, EncDecContext* ctx
                              blk_ptr,
                              blk_geom->bsize,
                              ctx->md_ctx->shape,
-                             false, //use_precomputed_obmc,
+#if !SHUT_OBMC
+                             false, //use_precomputed_obmc
+#endif
                              false, //use_precomputed_ii
                              NULL, // md_ctx - only needed for precompute obmc/ii
                              ep_luma_recon_na,

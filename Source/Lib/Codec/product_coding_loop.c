@@ -1060,6 +1060,7 @@ static void fast_loop_core_light_pd1(ModeDecisionCandidateBuffer* cand_bf, Pictu
     }
 }
 
+#if !SHUT_OBMC
 static void obmc_trans_face_off(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs, ModeDecisionContext* ctx,
                                 PictureBufferDesc* input_pic, BlockLocation* loc) {
     const uint32_t input_origin_index = loc->input_origin_index;
@@ -1151,6 +1152,7 @@ static void obmc_trans_face_off(ModeDecisionCandidateBuffer* cand_bf, PictureCon
         }
     }
 }
+#endif
 
 uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
@@ -1301,9 +1303,11 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     }
     cand_bf->valid_luma_pred = 1;
 
+#if !SHUT_OBMC
     if (ctx->obmc_ctrls.enabled && ctx->obmc_ctrls.trans_face_off == 1) {
         obmc_trans_face_off(cand_bf, pcs, ctx, input_pic, loc);
     }
+#endif
     // Init full cost in case we bypass stage1/stage2
     *(cand_bf->full_cost) = *(cand_bf->fast_cost);
 }
@@ -6380,10 +6384,12 @@ static INLINE void opt_non_translation_motion_mode(PictureControlSet* pcs, ModeD
             cand->drl_index             = default_drl_idx;
         }
     }
+#if !SHUT_OBMC
     MdStage obmc_refine_mds = (ctx->obmc_ctrls.refine_level == 1 || ctx->obmc_ctrls.refine_level == 2) ? MD_STAGE_1
         : (ctx->obmc_ctrls.refine_level == 3 || ctx->obmc_ctrls.refine_level == 4)                     ? MD_STAGE_3
                                                                                    : INVALID_MD_STAGE;
-
+#endif
+#if !SHUT_OBMC
     if (obmc_refine_mds != INVALID_MD_STAGE && ctx->pd_pass == PD_PASS_1 && ctx->md_stage == obmc_refine_mds &&
         cand->block_mi.motion_mode == SV1_OBMC_CAUSAL && cand->block_mi.mode == SV1_NEWMV) {
         const Mv      default_mv      = cand->block_mi.mv[0];
@@ -6406,6 +6412,7 @@ static INLINE void opt_non_translation_motion_mode(PictureControlSet* pcs, ModeD
             cand->drl_index             = default_drl_idx;
         }
     }
+#endif
 }
 
 static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
@@ -8820,10 +8827,12 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     cand_bf_ptr_array             = &(cand_bf_ptr_array_base[0]);
     ctx->blk_lambda_tuning        = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level          = SSIM_LVL_0;
+#if !SHUT_OBMC
     ctx->obmc_weighted_pred_ready = false;
     ctx->obmc_neighbor_luma_pred_ready   = false;
     ctx->obmc_neighbor_chroma_pred_ready = false;
     ctx->obmc_is_luma_neigh_10bit        = false;
+#endif
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         SuperBlock*    sb_ptr  = ctx->sb_ptr;
         const Position blk_org = {.x = ctx->blk_org_x - ctx->sb_origin_x, .y = ctx->blk_org_y - ctx->sb_origin_y};

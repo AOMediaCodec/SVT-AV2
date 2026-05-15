@@ -685,6 +685,7 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, ModeDecisionContext* c
     *out_dist_sum = dist_sum;
 }
 
+#if !SHUT_OBMC
 struct build_prediction_ctxt {
     const Av1Common* cm;
     int              mi_row;
@@ -707,7 +708,9 @@ struct build_prediction_ctxt {
     uint16_t             dst_origin_y;
     uint16_t             component_mask;
 };
+#endif
 
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
 // input: log2 of length, 0(4), 1(8), ...
 static const int max_neighbor_obmc[6] = {0, 1, 2, 3, 4, 4};
@@ -798,6 +801,7 @@ static void av1_setup_build_prediction_by_left_pred(MacroBlockD* xd, int rel_mi_
     xd->mb_to_bottom_edge = ctxt->mb_to_far_edge + (xd->n4_h - rel_mi_row - left_mi_height) * MI_SIZE * 8;
 }
 
+#if !SHUT_OBMC
 static SvtErrorType get_single_prediction_for_obmc_luma_hbd(SequenceControlSet* scs, uint32_t interp_filters,
                                                             MacroBlockD* xd, Mv mv, uint16_t pu_origin_x,
                                                             uint16_t pu_origin_y, uint8_t bwidth, uint8_t bheight,
@@ -859,6 +863,7 @@ static SvtErrorType get_single_prediction_for_obmc_luma_hbd(SequenceControlSet* 
                                      NULL); // wm_params
     return return_error;
 }
+
 
 static SvtErrorType get_single_prediction_for_obmc_chroma_hbd(SequenceControlSet* scs, uint32_t interp_filters,
                                                               MacroBlockD* xd, Mv mv, uint16_t pu_origin_x,
@@ -1133,6 +1138,7 @@ static SvtErrorType get_single_prediction_for_obmc_chroma(SequenceControlSet* sc
                                      NULL); // wm_params
     return return_error;
 }
+#endif
 
 static INLINE void build_prediction_by_above_pred(uint8_t is16bit, MacroBlockD* xd, int rel_mi_col,
                                                   uint8_t above_mi_width, MbModeInfo* above_mbmi, void* fun_ctxt) {
@@ -1171,6 +1177,7 @@ static INLINE void build_prediction_by_above_pred(uint8_t is16bit, MacroBlockD* 
                        4,
                        SV1_block_size_high[SV1_BLOCK_64X64] >> (subsampling_y + 1));
 
+#if !SHUT_OBMC
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 0, subsampling_x, subsampling_y)) {
             continue;
         }
@@ -1236,6 +1243,7 @@ static INLINE void build_prediction_by_above_pred(uint8_t is16bit, MacroBlockD* 
                                                   ctxt->ss_x,
                                                   ctxt->ss_y);
         }
+#endif
     }
 }
 
@@ -1275,6 +1283,7 @@ static INLINE void build_prediction_by_left_pred(uint8_t is16bit, MacroBlockD* x
                        SV1_block_size_wide[SV1_BLOCK_64X64] >> (subsampling_x + 1));
         int bh = (left_mi_height << MI_SIZE_LOG2) >> subsampling_y;
 
+#if !SHUT_OBMC
         if (svt_av2_skip_u4x4_pred_in_obmc(bsize, 1, subsampling_x, subsampling_y)) {
             continue;
         }
@@ -1340,6 +1349,7 @@ static INLINE void build_prediction_by_left_pred(uint8_t is16bit, MacroBlockD* x
                                                   ctxt->ss_x,
                                                   ctxt->ss_y);
         }
+#endif
     }
 }
 
@@ -1432,6 +1442,7 @@ static void build_prediction_by_left_preds(uint32_t component_mask, BlockSize bs
     xd->mb_to_bottom_edge = ctxt.mb_to_far_edge;
 }
 
+#if !SHUT_OBMC
 struct obmc_inter_pred_ctxt {
     uint8_t** adjacent;
     int*      adjacent_stride;
@@ -1443,7 +1454,9 @@ struct obmc_inter_pred_ctxt {
     uint16_t  final_dst_stride_v;
     uint32_t  component_mask;
 };
+#endif
 
+#if !SHUT_OBMC
 static INLINE void build_obmc_inter_pred_above(uint8_t is16bit, MacroBlockD* xd, int rel_mi_col, uint8_t above_mi_width,
                                                MbModeInfo* above_mi, void* fun_ctxt) {
     (void)above_mi;
@@ -1583,6 +1596,9 @@ static void av1_build_obmc_inter_prediction(uint8_t* final_dst_ptr_y, uint16_t f
                                  &ctxt_left);
 }
 #endif
+#endif
+#endif
+#if !SHUT_OBMC
 void svt_av2_calc_target_weighted_pred_above_c(uint8_t is16bit, MacroBlockD* xd, int rel_mi_col, uint8_t nb_mi_width,
                                                MbModeInfo* nb_mi, void* fun_ctxt) {
     (void)nb_mi;
@@ -1638,6 +1654,7 @@ void svt_av2_calc_target_weighted_pred_left_c(uint8_t is16bit, MacroBlockD* xd, 
         }
     }
 }
+#endif
 
 static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride,
                                                  uint16_t buf_width, uint16_t buf_height, uint8_t* dst_ptr,
@@ -1716,6 +1733,7 @@ static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_
     conv_params->dst = NULL; // null out the pointer to avoid misuse
 }
 
+#if !SHUT_OBMC
 // This function has a structure similar to av1_build_obmc_inter_prediction
 //
 // The OBMC predictor is computed as:
@@ -1880,6 +1898,7 @@ void svt_aom_precompute_obmc_data(PictureControlSet* pcs, ModeDecisionContext* c
         : ctx->obmc_neighbor_chroma_pred_ready;
 }
 #endif // CONFIG_ENABLE_OBMC
+#endif
 
 static void model_rd_norm(int32_t xsq_q10, int32_t* r_q10, int32_t* d_q10) {
     // NOTE: The tables below must be of the same size.
@@ -2131,7 +2150,9 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
                     ctx->blk_ptr,
                     ctx->blk_geom->bsize,
                     ctx->shape,
+#if !SHUT_OBMC
                     true, //use_precomputed_obmc
+#endif
                     ctx->need_hbd_comp_mds3
                         ? 0
                         : 1, //use_precomputed_ii; if precompute generated for 8bit and now switched to 10bit, don't use precomputed data
@@ -2906,6 +2927,7 @@ static void av1_inter_prediction_light_pd1(SequenceControlSet* scs, ModeDecision
     }
 }
 
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
 static void av1_inter_prediction_obmc(PictureControlSet* pcs, BlkStruct* blk_ptr, BlockSize bsize,
                                       uint8_t use_precomputed_obmc, ModeDecisionContext* ctx, uint16_t pu_origin_x,
@@ -3001,6 +3023,7 @@ static void av1_inter_prediction_obmc(PictureControlSet* pcs, BlkStruct* blk_ptr
                                     is16bit); // is16bit
 }
 #endif // CONFIG_ENABLE_OBMC
+#endif
 
 // special treatment for chroma in 4XN/NX4 blocks if one of the neighbour blocks of the parent square is
 // intra the chroma prediction will follow the normal path using the luma MV of the current nsq block which
@@ -3191,7 +3214,10 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
                                       WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
                                       BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
-                                      bool use_precomputed_obmc, bool use_precomputed_ii, ModeDecisionContext* ctx,
+#if !SHUT_OBMC
+                                      bool use_precomputed_obmc,
+#endif
+                                      bool use_precomputed_ii, ModeDecisionContext* ctx,
                                       NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
                                       NeighborArrayUnit* recon_neigh_cr, PictureBufferDesc* ref_pic_0,
                                       PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x, uint16_t ref_origin_y,
@@ -3498,6 +3524,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                                is16bit);
     }
 
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
     if (block_mi->motion_mode == SV1_OBMC_CAUSAL) {
         assert(is_compound == 0);
@@ -3518,6 +3545,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     }
 #else
     UNUSED(use_precomputed_obmc);
+#endif
 #endif
 
     return SVT_ErrorNone;
@@ -3572,7 +3600,9 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
                                  ctx->blk_ptr,
                                  ctx->blk_geom->bsize,
                                  ctx->shape,
+#if !SHUT_OBMC
                                  false, //use_precomputed_obmc
+#endif
                                  false, //use_precomputed_ii
                                  ctx,
                                  NULL,
@@ -3628,7 +3658,9 @@ bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionConte
                                  ctx->blk_ptr,
                                  ctx->blk_geom->bsize,
                                  ctx->shape,
+#if !SHUT_OBMC
                                  false, //use_precomputed_obmc
+#endif
                                  false, //use_precomputed_ii
                                  ctx,
                                  NULL,
@@ -3835,9 +3867,11 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                              ctx->blk_ptr,
                              ctx->blk_geom->bsize,
                              ctx->shape,
-                             // If using 8bit MD for HBD content, can't use pre-computed OBMC/II to
+                             // If using 8bit MD for HBD content, can't use pre-computed II to
                              // generate conformant recon
+#if !SHUT_OBMC
                              ctx->need_hbd_comp_mds3 ? false : true, //use_precomputed_obmc
+#endif
                              ctx->need_hbd_comp_mds3 ? false : true, //use_precomputed_ii
                              ctx,
                              recon_neigh_y,
@@ -3856,6 +3890,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     return SVT_ErrorNone;
 }
 
+#if !SHUT_OBMC
 SvtErrorType svt_aom_inter_pu_prediction_av1_obmc(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                                   ModeDecisionCandidateBuffer* cand_bf) {
     SvtErrorType return_error = SVT_ErrorNone;
@@ -3887,3 +3922,4 @@ SvtErrorType svt_aom_inter_pu_prediction_av1_obmc(uint8_t hbd_md, ModeDecisionCo
 
     return return_error;
 }
+#endif

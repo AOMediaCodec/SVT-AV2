@@ -20,8 +20,9 @@
  * @author Cidana-Edmond
  *
  ******************************************************************************/
-#include "gtest/gtest.h"
 #include "aom_dsp_rtcd.h"
+#if !SHUT_OBMC
+#include "gtest/gtest.h"
 #include "random.h"
 #include "util.h"
 #include "utility.h"
@@ -376,3 +377,4 @@ INSTANTIATE_TEST_SUITE_P(
 #endif  // CONFIG_ENABLE_OBMC
 
 }  // namespace
+#endif

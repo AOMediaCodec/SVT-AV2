@@ -24,6 +24,7 @@ extern "C" {
 
 extern aom_highbd_convolve_fn_t svt_aom_convolveHbd[/*subX*/ 2][/*subY*/ 2][/*bi*/ 2];
 
+#if !SHUT_OBMC
 struct calc_target_weighted_pred_ctxt {
     int32_t*       mask_buf;
     int32_t*       wsrc_buf;
@@ -31,6 +32,7 @@ struct calc_target_weighted_pred_ctxt {
     int            tmp_stride;
     int            overlap;
 };
+#endif
 
 SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors sf_identity, uint32_t interp_filters,
                                          BlkStruct* blk_ptr, Mv mv, uint16_t pu_origin_x, uint16_t pu_origin_y,
@@ -40,7 +42,10 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
                                       WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
                                       BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
-                                      bool use_precomputed_obmc, bool use_precomputed_ii,
+#if !SHUT_OBMC
+                                      bool use_precomputed_obmc,
+#endif
+                                      bool use_precomputed_ii,
                                       struct ModeDecisionContext* ctx, NeighborArrayUnit* recon_neigh_y,
                                       NeighborArrayUnit* recon_neigh_cb, NeighborArrayUnit* recon_neigh_cr,
                                       PictureBufferDesc* ref_pic_0, PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x,
@@ -59,7 +64,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, struct Mo
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);
 
+#if !SHUT_OBMC
 void    svt_aom_precompute_obmc_data(PictureControlSet* pcs, struct ModeDecisionContext* ctx, uint32_t component_mask);
+#endif
 int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const BlockSize bsize,
                               const int16_t* const residual1, const int16_t* const diff10, const int8_t wedge_sign,
                               int8_t* const best_wedge_index);
@@ -69,7 +76,9 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, struct ModeDecisionCon
                                   uint32_t pred_stride, int plane_from, int plane_to, int mi_row, int mi_col,
                                   int* out_rate_sum, int64_t* out_dist_sum, int* plane_rate, int64_t* plane_sse,
                                   int64_t* plane_dist);
+#if !SHUT_OBMC
 const uint8_t* svt_av2_get_obmc_mask(int length);
+#endif
 
 #if !CONFIG_EXTQUANT
 void model_rd_from_sse(BlockSize bsize, int16_t quantizer, uint8_t bit_depth, uint64_t sse, uint32_t* rate,
@@ -87,8 +96,10 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
 
 PictureBufferDesc*   svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
 void                 svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
+#if !SHUT_OBMC
 SvtErrorType         svt_aom_inter_pu_prediction_av1_obmc(uint8_t hbd_md, struct ModeDecisionContext* ctx,
                                                           PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
+#endif
 
 #ifdef __cplusplus
 }

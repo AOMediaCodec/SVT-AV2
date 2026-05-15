@@ -1362,6 +1362,7 @@ void svt_aom_highbd_blend_a64_d16_mask_avx2(uint8_t* dst8, uint32_t dst_stride, 
     }
 }
 
+#if !SHUT_OBMC
 void svt_av2_blend_a64_hmask_avx2(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
                                   const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
     (void)mask;
@@ -1426,4 +1427,5 @@ void svt_av2_highbd_blend_a64_vmask_16bit_avx2(uint16_t* dst, uint32_t dst_strid
         svt_dav1d_blend_h_16bpc_avx2(dst, dst_stride * sizeof(uint16_t), src1, src1_stride * sizeof(uint16_t), w, h);
     }
 };
+#endif // CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif

@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include "aom_dsp_rtcd.h"
 
+#if !SHUT_OBMC
 // pre: predictor being evaluated
 // wsrc: target weighted prediction (has been *4096 to keep precision)
 // mask: 2d weights (scaled by 4096)
@@ -63,3 +64,4 @@ OBMCSADMxN(32, 8)
 OBMCSADMxN(16, 64)
 OBMCSADMxN(64, 16)
     /* clang-format on */
+#endif

@@ -127,6 +127,7 @@ static void mode_decision_context_dctor(Ptr p) {
         SVT_FREE_2D(obj->intrapred_buf);
     }
 
+#if !SHUT_OBMC
     if (obj->obmc_buff_0) {
         SVT_FREE(obj->obmc_buff_0);
     }
@@ -139,6 +140,7 @@ static void mode_decision_context_dctor(Ptr p) {
     if (obj->mask_buf) {
         SVT_FREE(obj->mask_buf);
     }
+#endif
     for (uint32_t txt_itr = 0; txt_itr < TX_TYPES; ++txt_itr) {
         SVT_DELETE(obj->recon_coeff_ptr[txt_itr]);
         SVT_DELETE(obj->recon_ptr[txt_itr]);
@@ -374,6 +376,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         SVT_MALLOC_2D(ctx->intrapred_buf, INTERINTRA_MODES, 32 * 32 * bits * sizeof(ctx->intrapred_buf[0][0]));
     }
 
+#if !SHUT_OBMC
     // Allocate buffers for obmc prediction
     uint8_t obmc_allowed = 0;
     for (uint8_t is_base = 0; is_base < 2; is_base++) {
@@ -391,6 +394,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         SVT_MALLOC(ctx->wsrc_buf, sb_size * sb_size * sizeof(ctx->wsrc_buf[0]));
         SVT_MALLOC(ctx->mask_buf, sb_size * sb_size * sizeof(ctx->mask_buf[0]));
     }
+#endif
     SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq, block_max_count_sb);
     // Fast Candidate Array
     uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode) + ind_uv_cands;
