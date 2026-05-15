@@ -60,6 +60,7 @@ void init_fn_ptr(void) {
     BFP0(8, 4)
     BFP0(4, 8)
     BFP0(4, 4)
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
 #define OBFP(w, h)                                                               \
     svt_aom_mefn_ptr[SV1_BLOCK_##w##X##h].osdf = svt_aom_obmc_sad##w##x##h;      \
@@ -87,6 +88,7 @@ void init_fn_ptr(void) {
     OBFP(32, 8)
     OBFP(16, 64)
     OBFP(64, 16)
+#endif
 #endif
 }
 
@@ -613,6 +615,7 @@ static int intrabc_full_pixel_exhaustive(PictureControlSet* pcs, IntraBcContext*
 
     return best_cost;
 }
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
 static int get_obmc_mvpred_var(const IntraBcContext* x, const int32_t* wsrc, const int32_t* mask, const Mv* best_mv,
                                const Mv* center_mv, const AomVarianceFnPtr* vfp, int use_mvcost, int is_second) {
@@ -1036,6 +1039,7 @@ int svt_av2_find_best_obmc_sub_pixel_tree_up(ModeDecisionContext* ctx, IntraBcCo
 
     return besterr;
 }
+#endif
 #endif
 void svt_av2_intrabc_hash_search(PictureControlSet* pcs, IntraBcContext* x, BlockSize bsize, int x_pos, int y_pos,
                                  const Mv* ref_mv, int intra, const AomVarianceFnPtr* fn_ptr, int* best_hash_cost,

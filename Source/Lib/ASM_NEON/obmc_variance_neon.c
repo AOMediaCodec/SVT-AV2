@@ -16,6 +16,7 @@
 #include "var_filter_neon.h"
 #include "obmc_constants_neon.h"
 
+#if !SHUT_OBMC
 static inline void obmc_variance_8x1_s16_neon(int16x8_t pre_s16, const int32_t* wsrc, const int32_t* mask,
                                               int32x4_t* ssev, int32x4_t* sumv) {
     // For 4xh and 8xh we observe it is faster to avoid the double-widening of
@@ -441,3 +442,4 @@ SPECIALIZED_OBMC_SUBPEL_VARIANCE_WXH_NEON(128, 128, 1)
 
 #undef OBMC_SUBPEL_VARIANCE_WXH_NEON
 #undef SPECIALIZED_OBMC_SUBPEL_VARIANCE_WXH_NEON
+#endif

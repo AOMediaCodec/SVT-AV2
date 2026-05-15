@@ -53,9 +53,11 @@ static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     UV_PAETH_PRED, // Predict from the direction of smallest gradient
 };
 
+#if !SHUT_OBMC
 void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx, const Av1Common* cm,
                                const MacroBlockD* xd, int mi_row, int mi_col, const uint8_t* above, int above_stride,
                                const uint8_t* left, int left_stride);
+#endif
 #define INC_MD_CAND_CNT(cnt, max_can_count)                  \
     MULTI_LINE_MACRO_BEGIN                                   \
     if (cnt + 1 < max_can_count)                             \
@@ -202,13 +204,12 @@ uint8_t svt_aom_is_me_data_present(uint32_t me_block_offset, uint32_t me_cand_of
 // 2 - Regular uni-pred + Wedge compound Inter Intra
 // 3 - Regular uni-pred + Wedge compound Inter Intra + Smooth compound Inter Intra
 
-#if CONFIG_ENABLE_OBMC
 static bool warped_motion_mode_allowed(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
     return frm_hdr->allow_warped_motion && has_overlappable_candidates(ctx->blk_ptr) && ctx->blk_geom->bwidth >= 8 &&
         ctx->blk_geom->bheight >= 8 && ctx->wm_ctrls.enabled;
 }
-#endif
+#if !SHUT_OBMC
 MotionMode svt_aom_obmc_motion_mode_allowed(
     const PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
     uint8_t          situation, // 0: candidate(s) preparation, 1: data preparation, 2: simple translation face-off
@@ -244,11 +245,16 @@ MotionMode svt_aom_obmc_motion_mode_allowed(
             return SV1_SIMPLE_TRANSLATION;
         }
 
+#if SHUT_OBMC
+        return SV1_SIMPLE_TRANSLATION;
+#else
         return SV1_OBMC_CAUSAL;
+#endif
     } else {
         return SV1_SIMPLE_TRANSLATION;
     }
 }
+#endif
 #if CONFIG_NEW_INTER_MODES
 int32_t svt_aom_have_newmv_in_inter_mode(PredictionMode mode) {
     return (mode == SV1_NEWMV || mode == SV1_NEW_NEWMV || mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV);
@@ -383,7 +389,9 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                              ctx->blk_ptr,
                              ctx->blk_geom->bsize,
                              ctx->shape,
+#if !SHUT_OBMC
                              false, // use_precomputed_obmc
+#endif
                              false, // use_precomputed_ii - ii not performed here
                              ctx,
                              NULL,
@@ -901,7 +909,11 @@ static INLINE uint8_t is_dc_only_safe(PictureControlSet* pcs, ModeDecisionContex
 // mode will be injected if the block size/candidate type supports the mode. The enable signals are left as
 // arguments because some candidates do not inject all modes (e.g. unipred does not inject WM/OBMC).
 static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* total_cand_count,
-                                 const bool enable_ii, const bool enable_wm, const bool enable_obmc) {
+                                 const bool enable_ii, const bool enable_wm
+#if !SHUT_OBMC
+                                 , const bool enable_obmc
+#endif
+) {
     // index of simple translation candidate (to be used to copy cand info for other modes)
     // assumes the simple trans cand is the previously injected candidate
     const uint32_t                     simple_trans_cand_idx = *total_cand_count - 1;
@@ -945,7 +957,6 @@ static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ct
         }
     }
 
-#if CONFIG_ENABLE_OBMC
     // INJECT WARP
     const uint8_t is_warp_allowed = warped_motion_mode_allowed(pcs, ctx) &&
         svt_aom_is_valid_unipred_ref(ctx, WARP_GROUP, list_idx, ref_idx);
@@ -981,6 +992,7 @@ static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ct
         }
     }
 
+#if CONFIG_ENABLE_OBMC && !SHUT_OBMC
     // INJECT OBMC
     const uint8_t is_obmc_allowed = svt_aom_is_valid_unipred_ref(ctx, OBMC_GROUP, list_idx, ref_idx) &&
         (svt_aom_obmc_motion_mode_allowed(pcs,
@@ -1007,10 +1019,7 @@ static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ct
             INC_MD_CAND_CNT(cand_count, pcs->ppcs->max_can_count);
         }
     }
-#else
-    UNUSED(enable_wm);
-    UNUSED(enable_obmc);
-#endif // CONFIG_ENABLE_OBMC
+#endif
 
     *total_cand_count = cand_count;
 }
@@ -1208,9 +1217,13 @@ static void unipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDecisio
                     const bool enable_ii = true;
                     // OBMC and WM perform a refinement search around the ME MV, so they are not injected as unipred3x3 candidates,
                     // since this is effectively a refinement search
-                    const bool enable_obmc = false;
                     const bool enable_warp = false;
+#if !SHUT_OBMC
+                    const bool enable_obmc = false;
                     inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
+#else
+                    inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
+#endif
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
@@ -1637,9 +1650,13 @@ static void inject_mvp_candidates_ii(PictureControlSet* pcs, ModeDecisionContext
                 INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
                 const bool enable_ii   = true;
-                const bool enable_obmc = true;
                 const bool enable_warp = ctx->wm_ctrls.use_wm_for_mvp ? true : false;
+#if !SHUT_OBMC
+                const bool enable_obmc = true;
                 inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp, enable_obmc);
+#else
+                inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp);
+#endif
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                 ++ctx->injected_mv_count;
@@ -1677,9 +1694,13 @@ static void inject_mvp_candidates_ii(PictureControlSet* pcs, ModeDecisionContext
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
                     const bool enable_ii   = true;
-                    const bool enable_obmc = true;
                     const bool enable_warp = ctx->wm_ctrls.use_wm_for_mvp ? true : false;
+#if !SHUT_OBMC
+                    const bool enable_obmc = true;
                     inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp, enable_obmc);
+#else
+                    inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp);
+#endif
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                     ++ctx->injected_mv_count;
@@ -2103,7 +2124,9 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
                                      ctx->shape,
                                      // If using 8bit MD for HBD content, can't use pre-computed OBMC/II to
                                      // generate conformant recon
+#if !SHUT_OBMC
                                      true, //use_precomputed_obmc - not used here
+#endif
                                      true, //use_precomputed_ii - not used here
                                      ctx,
                                      ctx->recon_neigh_y,
@@ -2218,6 +2241,7 @@ void svt_av2_init_me_luts(void) {
     init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, SVT_TEN_BIT);
 }
 
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
 static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
                                  Mv best_pred_mv, IntraBcContext* x, BlockSize bsize, Mv* ref_mv, int* rate_mv,
@@ -2278,10 +2302,12 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
         x->best_mv.as_int = x->second_best_mv.as_int = INVALID_MV; //D
 
         switch (cand->block_mi.motion_mode) {
+#if !SHUT_OBMC
         case SV1_OBMC_CAUSAL:
             svt_av2_obmc_full_pixel_search(
                 ctx, x, &mvp_full, sadpb, &svt_aom_mefn_ptr[bsize], ref_mv, &(x->best_mv), 0);
             break;
+#endif
         default:
             assert(0 && "Invalid motion mode!\n");
         }
@@ -2296,6 +2322,7 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
         int          dis; /* TODO: use dis in distortion calculation later. */
         unsigned int sse1; //unused
         switch (cand->block_mi.motion_mode) {
+#if !SHUT_OBMC
         case SV1_OBMC_CAUSAL:
             svt_av2_find_best_obmc_sub_pixel_tree_up(ctx,
                                                      x,
@@ -2317,6 +2344,7 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
                                                      USE_8_TAPS);
 
             break;
+#endif
         default:
             assert(0 && "Invalid motion mode!\n");
         }
@@ -2329,6 +2357,7 @@ static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
 }
 
 // Refine the OBMC MV (8 bit search). Return true if search found a valid MV; false otherwise
+#if !SHUT_OBMC
 uint8_t svt_aom_obmc_motion_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
                                        int refine_level) {
     if (SV1_block_size_wide[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine ||
@@ -2438,6 +2467,8 @@ uint8_t svt_aom_obmc_motion_refinement(PictureControlSet* pcs, ModeDecisionConte
     return 0;
 }
 #endif // CONFIG_ENABLE_OBMC
+#endif
+#endif
 
 /*
    inject ME candidates for Light PD0
@@ -2718,9 +2749,13 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     const bool enable_ii   = true;
-                    const bool enable_obmc = true;
                     const bool enable_warp = true;
+#if !SHUT_OBMC
+                    const bool enable_obmc = true;
                     inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
+#else
+                    inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
+#endif
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
@@ -2848,9 +2883,13 @@ static void inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext
             INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
             const bool enable_ii   = true;
-            const bool enable_obmc = false;
             const bool enable_warp = false;
+#if !SHUT_OBMC
+            const bool enable_obmc = false;
             inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
+#else
+            inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
+#endif
             ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
             ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
             ++ctx->injected_mv_count;
@@ -2968,9 +3007,13 @@ static void inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* c
                         INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                         const bool enable_ii   = true;
-                        const bool enable_obmc = true;
                         const bool enable_warp = true;
+#if !SHUT_OBMC
+                        const bool enable_obmc = true;
                         inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
+#else
+                        inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
+#endif
                         ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                         ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                         ++ctx->injected_mv_count;
@@ -3099,6 +3142,7 @@ static void svt_aom_inject_inter_candidates(PictureControlSet* pcs, ModeDecision
 
     svt_av2_count_overlappable_neighbors(pcs, ctx->blk_ptr, ctx->blk_geom->bsize, mi_row, mi_col);
     svt_aom_init_wm_samples(pcs, ctx);
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
     if (ctx->obmc_ctrls.enabled && ctx->obmc_ctrls.refine_level == 0) {
         const uint8_t is_obmc_allowed = svt_aom_obmc_motion_mode_allowed(
@@ -3108,6 +3152,7 @@ static void svt_aom_inject_inter_candidates(PictureControlSet* pcs, ModeDecision
             svt_aom_precompute_obmc_data(pcs, ctx, PICTURE_BUFFER_DESC_LUMA_MASK);
         }
     }
+#endif
 #endif
     /**************
          MVP

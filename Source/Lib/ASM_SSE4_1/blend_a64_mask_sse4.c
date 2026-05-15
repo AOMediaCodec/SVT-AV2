@@ -867,6 +867,7 @@ static void blend_a64_vmask_w16n_sse4_1(uint8_t* dst, uint32_t dst_stride, const
 // Dispatch
 //////////////////////////////////////////////////////////////////////////////
 
+#if !SHUT_OBMC
 void svt_aom_blend_a64_vmask_sse4_1(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
                                     const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
     typedef void (*BlendFn)(uint8_t*       dst,
@@ -902,6 +903,7 @@ void svt_aom_blend_a64_vmask_sse4_1(uint8_t* dst, uint32_t dst_stride, const uin
 
     blend[w & 0xf](dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, w, h);
 }
+#endif
 
 //////////////////////////////////////////////////////////////////////////////
 // Implementation - No sub-sampling
@@ -983,10 +985,12 @@ static void blend_a64_vmask_b12_w8n_sse4_1(uint16_t* dst, uint32_t dst_stride, c
 // To start out, just dispatch to the function using the 2D mask and
 // pass mask stride as 0. This can be improved upon if necessary.
 
+#if !SHUT_OBMC
 void svt_aom_blend_a64_hmask_sse4_1(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
                                     const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
     svt_aom_blend_a64_mask_sse4_1(dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, 0, w, h, 0, 0);
 }
+#endif
 
 void svt_aom_highbd_blend_a64_mask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                                 uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
@@ -1051,6 +1055,7 @@ void svt_aom_highbd_blend_a64_mask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stri
     }
 }
 
+#if !SHUT_OBMC
 void svt_aom_highbd_blend_a64_hmask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                                  uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
                                                  const uint8_t* mask, int w, int h, int bd) {
@@ -1101,6 +1106,7 @@ void svt_aom_highbd_blend_a64_vmask_16bit_sse4_1(uint16_t* dst, uint32_t dst_str
         blend[bd == 12][(w >> 2) & 1](dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, w, h);
     }
 }
+#endif
 
 static INLINE void highbd_blend_a64_d16_mask_w4_sse4_1(uint16_t* dst, int dst_stride, const CONV_BUF_TYPE* src0,
                                                        int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride,

@@ -2945,6 +2945,7 @@ bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t 
         ref_obj->reference_picture->height == pcs->ppcs->frame_height;
 }
 
+#if !SHUT_OBMC
 static void set_obmc_controls(ModeDecisionContext* ctx, uint8_t obmc_mode) {
     ObmcControls* obmc_ctrls = &ctx->obmc_ctrls;
     switch (obmc_mode) {
@@ -3010,6 +3011,7 @@ static void set_obmc_controls(ModeDecisionContext* ctx, uint8_t obmc_mode) {
         break;
     }
 }
+#endif
 
 // Return true if the passed dimensions require 8x8 blocks for conformance.
 // The function assumes the max block size is 64x64 because ISLICEs do not use 128x128 blocks,
@@ -5967,7 +5969,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = (uint32_t)~0;
 
@@ -5982,7 +5986,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -5999,7 +6005,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 150;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = (uint32_t)~0;
 
@@ -6014,7 +6022,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6030,7 +6040,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 60;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 30;
 
@@ -6045,7 +6057,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6061,7 +6075,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 30;
 
@@ -6076,7 +6092,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6091,7 +6109,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6106,7 +6126,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6121,7 +6143,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6136,7 +6160,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
         break;
@@ -6150,7 +6176,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 10;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = 10;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 10;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6165,7 +6193,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6181,7 +6211,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 0;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 0;
+#if !SHUT_OBMC
         ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = 0;
+#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6196,7 +6228,9 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
+#if !SHUT_OBMC
         ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
+#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
         break;
@@ -7695,7 +7729,9 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
         depth_early_exit_lvl = 2;
     }
     set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
+#if !SHUT_OBMC
     set_obmc_controls(ctx, pd_pass == PD_PASS_0 ? 0 : ppcs->pic_obmc_level);
+#endif
     set_inter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
     set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
@@ -7898,7 +7934,9 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
         depth_early_exit_lvl = 2;
     }
     set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
+#if !SHUT_OBMC
     set_obmc_controls(ctx, pd_pass == PD_PASS_0 ? 0 : ppcs->pic_obmc_level);
+#endif
     set_inter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
     set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
@@ -8094,7 +8132,9 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     }
 
     set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
+#if !SHUT_OBMC
     set_obmc_controls(ctx, 0);
+#endif
     set_inter_intra_ctrls(ctx, 0);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
     set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
@@ -8943,9 +8983,9 @@ uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_prese
     return inter_intra_level;
 }
 
+#if !SHUT_OBMC
 uint8_t svt_aom_get_obmc_level(EncMode enc_mode, uint32_t qp, uint8_t seq_qp_mod) {
     uint8_t obmc_level = 0;
-
     if (enc_mode <= ENC_MR) {
         obmc_level = 1;
     } else if (enc_mode <= ENC_M1) {
@@ -8980,6 +9020,7 @@ uint8_t svt_aom_get_obmc_level(EncMode enc_mode, uint32_t qp, uint8_t seq_qp_mod
 
     return obmc_level;
 }
+#endif
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
@@ -9130,9 +9171,11 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         scs->static_config.resize_mode == RESIZE_NONE;
 
     frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
+#if !SHUT_OBMC
     ppcs->pic_obmc_level               = svt_aom_get_obmc_level(enc_mode, sq_qp, scs->seq_qp_mod);
     // Switchable Motion Mode
     frm_hdr->is_motion_mode_switchable = frm_hdr->is_motion_mode_switchable || ppcs->pic_obmc_level;
+#endif
 
     if (enc_mode <= ENC_M9) {
         pcs->approx_inter_rate = 0;
@@ -9700,9 +9743,11 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         scs->static_config.resize_mode == RESIZE_NONE;
 
     frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
+#if !SHUT_OBMC
     ppcs->pic_obmc_level               = svt_aom_get_obmc_level(enc_mode, sq_qp, scs->seq_qp_mod);
     // Switchable Motion Mode
     frm_hdr->is_motion_mode_switchable = frm_hdr->is_motion_mode_switchable || ppcs->pic_obmc_level;
+#endif
 
     if (enc_mode <= ENC_M8) {
         pcs->approx_inter_rate = 0;

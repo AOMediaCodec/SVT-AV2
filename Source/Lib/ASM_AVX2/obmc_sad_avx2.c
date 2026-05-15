@@ -16,6 +16,7 @@
 #include <assert.h>
 #include <immintrin.h>
 
+#if !SHUT_OBMC
 // Loads and stores to do away with the tedium of casting the address
 // to the right type.
 static INLINE int32_t xx_hsum_epi32_si32(__m128i v_d) {
@@ -142,3 +143,5 @@ OBMCSADWXH(8, 32)
 OBMCSADWXH(32, 8)
 OBMCSADWXH(16, 64)
 OBMCSADWXH(64, 16)
+
+#endif

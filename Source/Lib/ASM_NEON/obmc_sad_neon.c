@@ -15,6 +15,7 @@
 #include "sum_neon.h"
 #include "obmc_constants_neon.h"
 
+#if !SHUT_OBMC
 static inline void obmc_sad_8x1_s16_neon(int16x8_t ref_s16, const int32_t* mask, const int32_t* wsrc, uint32x4_t* sum) {
     int32x4_t wsrc_lo = vld1q_s32(wsrc);
     int32x4_t wsrc_hi = vld1q_s32(wsrc + 4);
@@ -235,3 +236,4 @@ unsigned int svt_aom_obmc_sad128x128_neon(const uint8_t* ref, int ref_stride, co
                                           const int32_t* mask) {
     return obmc_sad_128xh_neon(ref, ref_stride, wsrc, mask, 128);
 }
+#endif

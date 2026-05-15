@@ -1014,7 +1014,9 @@ typedef struct PictureParentControlSet {
     bool        do_tf;
     FrameHeader frm_hdr;
     uint16_t*   altref_buffer_highbd[3];
+#if !SHUT_OBMC
     uint8_t     pic_obmc_level;
+#endif
 
     bool is_pcs_sb_params;
     // Contains info for 64x64 blocks, NOT SB info.  Should not be used in MD; use sb_geom instead.

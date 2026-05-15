@@ -75,7 +75,9 @@ typedef enum InterCandGroup {
     GLOBAL_GROUP,
     // complex-groups
     WARP_GROUP,
+#if !SHUT_OBMC
     OBMC_GROUP,
+#endif
     INTER_INTRA_GROUP,
     INTER_COMP_GROUP, // dist, diff, wedge
     TOT_INTER_GROUP
@@ -124,6 +126,7 @@ typedef struct InterIntraCompCtrls {
     uint8_t wedge_mode_nsq;
 } InterIntraCompCtrls;
 
+#if !SHUT_OBMC
 typedef struct ObmcControls {
     uint8_t enabled;
     // Specifies max block size to refine
@@ -140,6 +143,7 @@ typedef struct ObmcControls {
     // Whether to search diagonal positions @ the full-pel of OBMC
     uint8_t fpel_search_diag;
 } ObmcControls;
+#endif
 
 typedef struct TxtControls {
     uint8_t enabled;
@@ -1070,11 +1074,13 @@ typedef struct ModeDecisionContext {
     bool mds_do_chroma;
     // Store intra prediction for inter-intra
     uint8_t** intrapred_buf;
+#if !SHUT_OBMC
     // Store OBMC pre-computed data
     uint8_t*       obmc_buff_0;
     uint8_t*       obmc_buff_1;
     int32_t*       wsrc_buf;
     int32_t*       mask_buf;
+#endif
     TXFM_CONTEXT*  above_txfm_context;
     TXFM_CONTEXT*  left_txfm_context;
     IntraCtrls     intra_ctrls;
@@ -1101,7 +1107,9 @@ typedef struct ModeDecisionContext {
     MdSubPelSearchCtrls    md_subpel_me_ctrls;
     MdSubPelSearchCtrls    md_subpel_pme_ctrls;
     PmeResults             pme_res[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+#if !SHUT_OBMC
     ObmcControls           obmc_ctrls;
+#endif
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;
     RefResults             ref_filtering_res[TOT_INTER_GROUP][MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
@@ -1252,11 +1260,13 @@ typedef struct ModeDecisionContext {
     // SSIM_LVL_1: use ssim cost to find best candidate in product_full_mode_decision()
     // SSIM_LVL_2: addition to level 1, also use ssim cost to find best tx type in tx_type_search()
     SsimLevel tune_ssim_level;
+#if !SHUT_OBMC
     // OBMC control signals (flags related to OBMC prediction readiness and bit depth)
     bool     obmc_weighted_pred_ready; // Flag indicating if weighted prediction is prepared
     bool     obmc_neighbor_luma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
     bool     obmc_neighbor_chroma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
     bool     obmc_is_luma_neigh_10bit; // Flag indicating if neighbor uses 10-bit data
+#endif
     uint16_t pred_buf16[3][MAX_SB_SQUARE];
     int      pred_stride16;
 

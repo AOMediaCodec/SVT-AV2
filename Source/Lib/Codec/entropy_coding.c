@@ -256,6 +256,7 @@ uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd) {
     }
 }
 
+#if !SHUT_OBMC
 //****************************************************************************************************//
 
 /*********************************************************************
@@ -287,17 +288,26 @@ MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t nu
             /* TODO(JS): when scale is added, put: !av1_is_scaled(&(xd->block_refs[0]->sf)) && */
             num_proj_ref >= 1) {
             if (frm_hdr->force_integer_mv) {
+#if SHUT_OBMC
+                return SV1_SIMPLE_TRANSLATION;
+#else
                 return SV1_OBMC_CAUSAL;
+#endif
             }
             return SV1_WARPED_CAUSAL;
         }
+#if SHUT_OBMC
+        return SV1_SIMPLE_TRANSLATION;
+#else
         return SV1_OBMC_CAUSAL;
+#endif
     } else {
         return SV1_SIMPLE_TRANSLATION;
     }
 }
 
 //****************************************************************************************************//
+#endif
 
 static void entropy_tile_info_dctor(Ptr p) {
     EntropyTileInfo* obj = (EntropyTileInfo*)p;

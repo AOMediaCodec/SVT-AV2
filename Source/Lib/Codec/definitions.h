@@ -806,7 +806,9 @@ typedef enum ATTRIBUTE_PACKED {
 
 typedef enum ATTRIBUTE_PACKED {
     SV1_SIMPLE_TRANSLATION,
+#if !SHUT_OBMC
     SV1_OBMC_CAUSAL, // 2-sided OBMC
+#endif
     SV1_WARPED_CAUSAL, // 2-sided WARPED
     SV1_MOTION_MODES
 } MotionMode;

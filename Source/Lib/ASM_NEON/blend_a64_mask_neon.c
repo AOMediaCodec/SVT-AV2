@@ -43,6 +43,7 @@ static inline uint8x8_t alpha_blend_a64_u8x8(uint8x8_t m, uint8x8_t a, uint8x8_t
     return vrshrn_n_u16(blend_u16, AOM_BLEND_A64_ROUND_BITS);
 }
 
+#if !SHUT_OBMC
 void svt_aom_blend_a64_hmask_neon(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
                                   const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
     assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
@@ -204,6 +205,7 @@ void svt_aom_blend_a64_vmask_neon(uint8_t* dst, uint32_t dst_stride, const uint8
         } while (h != 0);
     }
 }
+#endif
 
 static inline uint8x8_t alpha_blend_a64_d16_u16x8(uint16x8_t m, uint16x8_t a, uint16x8_t b, uint16x8_t round_offset) {
     const uint16x8_t m_inv = vsubq_u16(vdupq_n_u16(AOM_BLEND_A64_MAX_ALPHA), m);

@@ -200,6 +200,7 @@ void svt_av2_build_compound_diffwtd_mask_neon(uint8_t* mask, DIFFWTD_MASK_TYPE m
     }
 }
 
+#if !SHUT_OBMC
 // Use tbl for doing a double-width zero extension from 8->32 bits since we can
 // do this in one instruction rather than two. Indices out of range (255 here)
 // are set to zero by tbl.
@@ -424,3 +425,4 @@ void svt_av2_calc_target_weighted_pred_left_neon(uint8_t is16bit, MacroBlockD* x
         } while (--row != 0);
     }
 }
+#endif

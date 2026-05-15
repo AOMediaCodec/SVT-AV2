@@ -14,6 +14,7 @@
 
 #include "filter.h"
 
+#if !SHUT_OBMC
 void svt_aom_var_filter_block2d_bil_first_pass_ssse3(const uint8_t* a, uint16_t* b, unsigned int src_pixels_per_line,
                                                      unsigned int pixel_step, unsigned int output_height,
                                                      unsigned int output_width, const uint8_t* filter);
@@ -197,6 +198,7 @@ OBMC_SUBPIX_VAR(8, 32)
 OBMC_SUBPIX_VAR(32, 8)
 OBMC_SUBPIX_VAR(16, 64)
 OBMC_SUBPIX_VAR(64, 16)
+#endif
 
 static void aom_highbd_calc16x16var_sse4_1(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                            uint32_t* sse, int* sum) {

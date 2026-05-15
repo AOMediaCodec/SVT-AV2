@@ -294,6 +294,7 @@ INSTANTIATE_TEST_SUITE_P(
                                     svt_aom_lowbd_blend_a64_d16_mask_neon)}));
 #endif  // ARCH_AARCH64
 
+#if !SHUT_OBMC
 using LbdBlendA64HMaskFunc = void (*)(uint8_t *, uint32_t, const uint8_t *,
                                       uint32_t, const uint8_t *, uint32_t,
                                       const uint8_t *, int, int);
@@ -427,6 +428,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::ValuesIn({make_tuple(svt_aom_blend_a64_vmask_c,
                                     svt_aom_blend_a64_vmask_neon)}));
 #endif  // ARCH_AARCH64
+#endif
 
 using HbdBlendA64MaskFunc = void (*)(uint8_t *, uint32_t, const uint8_t *,
                                      uint32_t, const uint8_t *, uint32_t,
@@ -580,6 +582,7 @@ INSTANTIATE_TEST_SUITE_P(
                                     svt_aom_highbd_blend_a64_d16_mask_neon)}));
 #endif  // ARCH_AARCH64
 
+#if !SHUT_OBMC
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 using HbdBlendA64HMaskFunc = void (*)(uint16_t *, uint32_t, const uint16_t *,
                                       uint32_t, const uint16_t *, uint32_t,
@@ -734,6 +737,7 @@ INSTANTIATE_TEST_SUITE_P(NEON, HbdCompBlendVMaskTest,
 #endif  // ARCH_AARCH64
 
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
+#endif
 
 typedef void (*BuildCompDiffwtdMaskedFunc)(uint8_t *mask,
                                            DIFFWTD_MASK_TYPE mask_type,
