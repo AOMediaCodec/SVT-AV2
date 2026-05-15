@@ -59,7 +59,10 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(uint8_t us
 
 void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
                                  int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
-                                 FilterIntraMode filter_intra_mode, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
+#if !SHUT_FILTER_INTRA
+                                 FilterIntraMode filter_intra_mode,
+#endif
+                                 uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                  PictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
                                  Part shape, uint32_t dst_offset_x, uint32_t dst_offset_y, SeqHeader* seq_header_ptr,
                                  SvtBitDepth bit_depth);

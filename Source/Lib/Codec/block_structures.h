@@ -68,8 +68,10 @@ typedef struct BlockModeInfo {
     /*! \brief Directional mode delta: the angle is base angle + (angle_delta *
       * step). */
     int8_t angle_delta[PLANE_TYPES];
+#if !SHUT_FILTER_INTRA
     /*! \brief The type of filter intra mode used (if applicable). */
     uint8_t filter_intra_mode;
+#endif
     /*! \brief Chroma from Luma: Joint sign of alpha Cb and alpha Cr */
     uint8_t cfl_alpha_signs;
     /*! \brief Chroma from Luma: Index of the alpha Cb and alpha Cr combination */

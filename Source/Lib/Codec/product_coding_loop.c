@@ -1521,14 +1521,24 @@ static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* ca
                              PredictionMode best_reg_intra_mode, uint64_t best_reg_intra_cost,
                              const uint64_t regular_intra_cost[SV1_PAETH_PRED + 1]) {
     if (itr == 0) {
+#if SHUT_FILTER_INTRA
+        if (ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
+            ctx->intra_ctrls.skip_angular_delta3_th != -1) {
+#else
         if (ctx->cand_reduction_ctrls.reduce_filter_intra &&
             (ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
              ctx->intra_ctrls.skip_angular_delta3_th != -1)) {
+#endif
             // Eval regular only if itr=0 (i.e. skip angular and skip filter)
+#if SHUT_FILTER_INTRA
+            if (cand->block_mi.angle_delta[PLANE_TYPE_Y] != 0) {
+#else
             if (cand->block_mi.angle_delta[PLANE_TYPE_Y] != 0 ||
                 cand->block_mi.filter_intra_mode != FILTER_INTRA_MODES) {
+#endif
                 return false;
             }
+#if !SHUT_FILTER_INTRA
         } else if (ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
                    ctx->intra_ctrls.skip_angular_delta3_th != -1) {
             // Eval regular and filter intra only if itr=0 (i.e. skip angular)
@@ -1540,8 +1550,10 @@ static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* ca
             if (cand->block_mi.filter_intra_mode != FILTER_INTRA_MODES) {
                 return false;
             }
+#endif
         }
     } else {
+#if !SHUT_FILTER_INTRA
         if (ctx->cand_reduction_ctrls.reduce_filter_intra &&
             (ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
              ctx->intra_ctrls.skip_angular_delta3_th != -1)) {
@@ -1550,21 +1562,31 @@ static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* ca
                 cand->block_mi.filter_intra_mode == FILTER_INTRA_MODES) {
                 return false;
             }
-        } else if ((ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
+#endif
+#if SHUT_FILTER_INTRA
+        if ((ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
                     ctx->intra_ctrls.skip_angular_delta3_th != -1)) {
+#else
+        } else if ((ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
+                  ctx->intra_ctrls.skip_angular_delta3_th != -1)) {
+#endif
             // Eval angular only if itr=1 (i.e. skip regular and skip filter intra)
             if (cand->block_mi.angle_delta[PLANE_TYPE_Y] == 0) {
                 return false;
             }
+#if !SHUT_FILTER_INTRA
         } else { // if (ctx->cand_reduction_ctrls.reduce_filter_intra)
             // Eval filter intra only if itr=1 (i.e. skip regular and skip angular)
             if (cand->block_mi.filter_intra_mode == FILTER_INTRA_MODES) {
                 return false;
             }
+#endif
         }
         // Use regular info to reduce angular processing
         // Eval the child-angular if the parent-angular is the best out of the regular modes (i.e. itr=0 eval)
+#if !SHUT_FILTER_INTRA
         if (cand->block_mi.filter_intra_mode == FILTER_INTRA_MODES) {
+#endif
             if (best_reg_intra_mode != cand->block_mi.mode) {
                 if (ctx->intra_ctrls.skip_angular_delta1_th != -1 &&
                     (abs(cand->block_mi.angle_delta[PLANE_TYPE_Y]) == 1) &&
@@ -1583,6 +1605,7 @@ static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* ca
                     return false;
                 }
             }
+#if !SHUT_FILTER_INTRA
         } else {
             // Eval filter candidates
             // Always test FILTER_DC candidate
@@ -1595,6 +1618,7 @@ static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* ca
                 return false;
             }
         }
+#endif
     }
     return true;
 }
@@ -1625,12 +1649,20 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
     //      and if the cost to the best is significant
     //    - skip filter-intra mode if regular winner does not match (e.g. test filter-paeth if Paeth is best at first pass). Always test filter-DC.
     uint8_t        tot_itr             = (ctx->target_class != CAND_CLASS_0 ||
+#if SHUT_FILTER_INTRA
+                        !((ctx->intra_ctrls.skip_angular_delta1_th != -1 ||
+                           ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
+                           ctx->intra_ctrls.skip_angular_delta3_th != -1)))
+                           ? 1
+                           : 2;
+#else
                        (!ctx->cand_reduction_ctrls.reduce_filter_intra &&
                         !((ctx->intra_ctrls.skip_angular_delta1_th != -1 ||
                            ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
                            ctx->intra_ctrls.skip_angular_delta3_th != -1))))
                            ? 1
                            : 2;
+#endif
     uint64_t       best_reg_intra_cost = MAX_CU_COST; // Derived at the 1st itr
     PredictionMode best_reg_intra_mode = SV1_INTRA_INVALID; // Derived at the 1st itr
     uint64_t       regular_intra_cost[SV1_PAETH_PRED + 1];
@@ -1688,7 +1720,9 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 ctx->mds0_best_cost_per_class[cand_bf->cand->cand_class] = *cand_bf->fast_cost;
             }
             if (cand->cand_class == CAND_CLASS_0 && itr == 0 &&
+#if !SHUT_FILTER_INTRA
                 cand->block_mi.filter_intra_mode == FILTER_INTRA_MODES &&
+#endif
                 ((ctx->intra_ctrls.prune_using_best_mode && ctx->intra_ctrls.intra_mode_end >= SV1_H_PRED) ||
                  tot_itr > 1)) {
                 regular_intra_cost[cand->block_mi.mode] = *cand_bf->fast_cost;
@@ -3799,8 +3833,10 @@ static void check_best_indepedant_cfl(PictureControlSet* pcs, PictureBufferDesc*
                                       uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                                       uint64_t* cr_coeff_bits) {
     uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+#if !SHUT_FILTER_INTRA
     assert(IMPLIES(cand_bf->cand->block_mi.filter_intra_mode != FILTER_INTRA_MODES,
                    cand_bf->cand->block_mi.mode == SV1_DC_PRED));
+#endif
     FrameHeader* frm_hdr     = &pcs->ppcs->frm_hdr;
     uint64_t     chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
     int          coeff_rate  = (int)(*cb_coeff_bits + *cr_coeff_bits);
@@ -3950,7 +3986,9 @@ static void av1_intra_luma_prediction(ModeDecisionContext* ctx, PictureControlSe
                                 cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_Y],
                                 cand_bf->cand->palette_info ? (cand_bf->cand->palette_size[0] > 0) : 0,
                                 cand_bf->cand->palette_info,
+#if !SHUT_FILTER_INTRA
                                 cand_bf->cand->block_mi.filter_intra_mode,
+#endif
                                 top_neigh_array + ((uint64_t)1 << is_16bit),
                                 left_neigh_array + ((uint64_t)1 << is_16bit),
                                 cand_bf->pred,
@@ -6981,7 +7019,9 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
         cand_array[uv_mode_total_count].block_mi.mode                      = SV1_DC_PRED;
         cand_array[uv_mode_total_count].block_mi.tx_depth                  = 0;
         cand_array[uv_mode_total_count].palette_info                       = NULL;
+#if !SHUT_FILTER_INTRA
         cand_array[uv_mode_total_count].block_mi.filter_intra_mode         = FILTER_INTRA_MODES;
+#endif
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs           = 0;
         cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx             = 0;
         cand_array[uv_mode_total_count].transform_type[0]                  = DCT_DCT;
@@ -7189,7 +7229,9 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                 cand_array[uv_mode_total_count].block_mi.angle_delta[PLANE_TYPE_UV] = uv_angle_delta;
                 cand_array[uv_mode_total_count].block_mi.tx_depth                   = 0;
                 cand_array[uv_mode_total_count].palette_info                        = NULL;
+#if !SHUT_FILTER_INTRA
                 cand_array[uv_mode_total_count].block_mi.filter_intra_mode          = FILTER_INTRA_MODES;
+#endif
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_signs            = 0;
                 cand_array[uv_mode_total_count].block_mi.cfl_alpha_idx              = 0;
                 cand_array[uv_mode_total_count].transform_type[0]                   = DCT_DCT;

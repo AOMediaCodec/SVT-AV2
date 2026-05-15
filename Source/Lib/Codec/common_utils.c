@@ -30,8 +30,10 @@ const PredictionMode g_uv2y[16] = {
     SV1_INTRA_INVALID, // UV_MODE_INVALID
 };
 
+#if !SHUT_FILTER_INTRA
 const PredictionMode fimode_to_intradir[FILTER_INTRA_MODES] = {
     SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_D157_PRED, SV1_DC_PRED};
+#endif
 
 // AOMMIN(3, AOMMIN(b_width_log2(bsize), b_height_log2(bsize)))
 const uint8_t svt_size_group_lookup[SV1_BLOCK_SIZES_ALL] = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3,

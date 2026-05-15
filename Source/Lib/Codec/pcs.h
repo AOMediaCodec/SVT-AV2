@@ -387,7 +387,9 @@ typedef struct PictureControlSet {
     int8_t ref_frame_relative_dist[SV1_REF_FRAMES];
 #endif
     TPL_MV_REF* tpl_mvs;
+#if !SHUT_FILTER_INTRA
     uint8_t     pic_filter_intra_level;
+#endif
     TOKENEXTRA* tile_tok[64][64];
     // Put it here for deinit, don't need to go pcs->ppcs->av1_cm which may already be released
     uint16_t tile_row_count;

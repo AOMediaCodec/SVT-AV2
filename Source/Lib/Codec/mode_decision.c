@@ -109,6 +109,7 @@ int svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, Predi
         svt_aom_is_interintra_allowed_mode(mode) && svt_aom_is_interintra_allowed_ref(ref_frame);
 }
 
+#if !SHUT_FILTER_INTRA
 int svt_aom_filter_intra_allowed_bsize(BlockSize bs) {
     return SV1_block_size_wide[bs] <= 32 && SV1_block_size_high[bs] <= 32;
 }
@@ -116,6 +117,7 @@ int svt_aom_filter_intra_allowed_bsize(BlockSize bs) {
 int svt_aom_filter_intra_allowed(uint8_t enable_filter_intra, BlockSize bsize, uint8_t palette_size, uint32_t mode) {
     return enable_filter_intra && mode == SV1_DC_PRED && palette_size == 0 && svt_aom_filter_intra_allowed_bsize(bsize);
 }
+#endif
 
 // returns the max inter-inter compound type based on settings and block size
 static MD_COMP_TYPE get_tot_comp_types_bsize(MD_COMP_TYPE tot_comp_types, BlockSize bsize) {
@@ -3427,7 +3429,9 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
         cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
         cand->block_mi.mode                       = SV1_DC_PRED;
+#if !SHUT_FILTER_INTRA
         cand->block_mi.filter_intra_mode          = FILTER_INTRA_MODES;
+#endif
         //inter ralated
         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
         cand->block_mi.is_interintra_used = 0;
@@ -3448,7 +3452,9 @@ static void inject_intra_candidates_light_pd0(PictureControlSet* pcs, ModeDecisi
     cand->skip_mode_allowed                   = false;
     cand->palette_info                        = NULL;
     cand->block_mi.use_intrabc                = 0;
+#if !SHUT_FILTER_INTRA
     cand->block_mi.filter_intra_mode          = FILTER_INTRA_MODES;
+#endif
     cand->block_mi.angle_delta[PLANE_TYPE_Y]  = 0;
     cand->block_mi.uv_mode                    = UV_DC_PRED;
     cand->block_mi.angle_delta[PLANE_TYPE_UV] = 0;
@@ -3527,7 +3533,9 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             cand->palette_info                        = NULL;
             cand->block_mi.mode                       = intra_mode;
             cand->block_mi.use_intrabc                = 0;
+#if !SHUT_FILTER_INTRA
             cand->block_mi.filter_intra_mode          = FILTER_INTRA_MODES;
+#endif
             cand->block_mi.angle_delta[PLANE_TYPE_Y]  = angle_delta;
             cand->block_mi.uv_mode                    = ctx->ind_uv_avail ? ctx->best_uv_mode[intra_mode]
                                                                           : intra_luma_to_chroma[intra_mode];
@@ -3556,6 +3564,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     return;
 }
 
+#if !SHUT_FILTER_INTRA
 #if !INTRA_DC_ONLY
 static void inject_filter_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            uint32_t* candidate_total_cnt) {
@@ -3608,6 +3617,7 @@ static void inject_filter_intra_candidates(PictureControlSet* pcs, ModeDecisionC
 
     return;
 }
+#endif
 #endif
 
 static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -3681,7 +3691,9 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
         cand->block_mi.mode        = SV1_DC_PRED;
         cand->block_mi.use_intrabc = 0;
 
+#if !SHUT_FILTER_INTRA
         cand->block_mi.filter_intra_mode         = FILTER_INTRA_MODES;
+#endif
         cand->block_mi.angle_delta[PLANE_TYPE_Y] = 0;
         // Palette is not supported for chroma mode, so we can set the intra chroma mode to anything. To use palette
         // for chroma, we must force SV1_DC_PRED to be used for the intra chroma mode

@@ -14,6 +14,7 @@
 #include "synonyms.h"
 #include "common_utils.h"
 
+#if !SHUT_FILTER_INTRA
 extern const int8_t svt_av1_filter_intra_taps[FILTER_INTRA_MODES][8][8];
 #define FILTER_INTRA_SCALE_BITS 4
 
@@ -77,3 +78,4 @@ void svt_av2_filter_intra_predictor_sse4_1(uint8_t* dst, ptrdiff_t stride, TxSiz
         dst += stride;
     }
 }
+#endif

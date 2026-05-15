@@ -835,7 +835,9 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
                                     blk_ptr->block_mi.angle_delta[PLANE_TYPE_Y],
                                     blk_ptr->palette_size[0] > 0,
                                     blk_ptr->palette_info,
+#if !SHUT_FILTER_INTRA
                                     blk_ptr->block_mi.filter_intra_mode,
+#endif
                                     top_neigh_array + ((uint64_t)1 << is_16bit),
                                     left_neigh_array + ((uint64_t)1 << is_16bit),
                                     recon_buffer,
@@ -981,7 +983,9 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
                                         blk_ptr->block_mi.angle_delta[PLANE_TYPE_UV],
                                         0, //chroma
                                         blk_ptr->palette_info,
+#if !SHUT_FILTER_INTRA
                                         FILTER_INTRA_MODES,
+#endif
                                         top_neigh_array + ((uint64_t)1 << is_16bit),
                                         left_neigh_array + ((uint64_t)1 << is_16bit),
                                         recon_buffer,
@@ -1595,7 +1599,9 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     cand_bf = cand_bf_ptr_array[0];
     // Rate estimation function uses the values from CandidatePtr. The right values are copied from blk_ptr to CandidatePtr
     cand_bf->cand->block_mi.mode              = blk_ptr->block_mi.mode;
+#if !SHUT_FILTER_INTRA
     cand_bf->cand->block_mi.filter_intra_mode = blk_ptr->block_mi.filter_intra_mode;
+#endif
     if (blk_ptr->block_has_coeff) {
         uint64_t y_txb_coeff_bits;
         uint64_t cb_txb_coeff_bits;

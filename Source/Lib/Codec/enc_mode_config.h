@@ -79,9 +79,11 @@ uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mod
                                          uint32_t qp);
 uint8_t svt_aom_get_nsq_search_level_allintra(PictureControlSet* pcs, EncMode enc_mode, uint32_t qp);
 uint8_t get_inter_compound_level(EncMode enc_mode);
+#if !SHUT_FILTER_INTRA
 uint8_t get_filter_intra_level_default(EncMode enc_mode);
 uint8_t get_filter_intra_level_rtc(EncMode enc_mode);
 uint8_t get_filter_intra_level_allintra(EncMode enc_mode);
+#endif
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present);
 #if !SHUT_OBMC
 uint8_t svt_aom_get_obmc_level(EncMode enc_mode, uint32_t qp, uint8_t seq_qp_mod);

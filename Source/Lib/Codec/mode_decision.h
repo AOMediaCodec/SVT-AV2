@@ -163,8 +163,10 @@ static INLINE int svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]
 
 int  svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, PredictionMode mode,
                                const MvReferenceFrame ref_frame[2]);
+#if !SHUT_FILTER_INTRA
 int  svt_aom_filter_intra_allowed_bsize(BlockSize bs);
 int  svt_aom_filter_intra_allowed(uint8_t enable_filter_intra, BlockSize bsize, uint8_t palette_size, uint32_t mode);
+#endif
 void svt_aom_choose_best_av1_mv_pred(struct ModeDecisionContext* ctx, MvReferenceFrame ref_frame,
                                      PredictionMode mode, // NEW or NEW_NEW
                                      Mv mv0, Mv mv1,

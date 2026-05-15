@@ -2547,7 +2547,7 @@ void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left) {
 }
 
 ////////////########...........Recurssive intra prediction starting...........#########
-
+#if !SHUT_FILTER_INTRA
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 void svt_aom_highbd_filter_intra_predictor(uint16_t* dst, ptrdiff_t stride, TxSize tx_size, const uint16_t* above,
                                            const uint16_t* left, int mode, int bd) {
@@ -2596,6 +2596,7 @@ void svt_aom_highbd_filter_intra_predictor(uint16_t* dst, ptrdiff_t stride, TxSi
         dst += stride;
     }
 }
+#endif
 #endif
 void svt_aom_filter_intra_edge(uint8_t mode, uint16_t max_frame_width, uint16_t max_frame_height, int32_t p_angle,
                                int32_t cu_origin_x, int32_t cu_origin_y, uint8_t* above_row, uint8_t* left_col) {
