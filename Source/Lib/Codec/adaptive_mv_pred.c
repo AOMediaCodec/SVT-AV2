@@ -1496,6 +1496,9 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
        
+        xd->mi[0]->region_type = frame_is_intra_only(cm) ? INTRA_REGION:
+            MIXED_INTER_INTRA_REGION;
+    
 
         setup_src_planes(pcs, ctx);
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);

@@ -2163,7 +2163,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     // Set frame end cdf update mode      Settings
     // 0                                     OFF
     // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 1;
+    pcs->frame_end_cdf_update_mode = 0;
 
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
@@ -2334,7 +2334,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     // Set frame end cdf update mode      Settings
     // 0                                     OFF
     // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 1;
+    pcs->frame_end_cdf_update_mode = 0;
 
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
@@ -2482,7 +2482,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set frame end cdf update mode      Settings
     // 0                                     OFF
     // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 1;
+    pcs->frame_end_cdf_update_mode = 0;
     pcs->max_can_count             = svt_aom_get_max_can_count(enc_mode);
 }
 
@@ -5924,6 +5924,7 @@ static void set_lpd1_ctrls(ModeDecisionContext* ctx, uint8_t lpd1_lvl) {
         assert(0);
         break;
     }
+     ctrls->pd1_level  =  -1;
 }
 
 /*
@@ -10138,7 +10139,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     if (pcs->pic_lpd1_lvl && !(ppcs->hbd_md == 0 && pcs->pic_disallow_4x4 == true && scs->super_block_size == 64)) {
         pcs->pic_lpd1_lvl = 0;
     }
-#if SHUT_LIGHT_PD_PATHS // LPD0 rtc
+#if SHUT_LIGHT_PD_PATHS // LPD1 rtc
     pcs->pic_lpd1_lvl = 0;
 #endif
 

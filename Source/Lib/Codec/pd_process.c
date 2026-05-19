@@ -3079,7 +3079,10 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     if (pcs->is_overlay) {
         av1_rps->refresh_frame_mask = 0;
     }
-}
+
+
+    pcs->av2_cm->current_frame.frame_type = frm_hdr->frame_type;
+}   
 
 /***************************************************************************************************
 // Perform Required Picture Analysis Processing for the Overlay frame
@@ -4498,6 +4501,11 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     //set the ref frame types used for this picture,
     set_all_ref_frame_type(ctx, pcs, pcs->ref_frame_type_arr, &pcs->tot_ref_frame_types);
+
+
+
+   pcs->av2_cm->current_frame.order_hint = pcs->cur_order_hint;
+
 }
 
 // Create MG arrays with pics in decode order (ctx->mg_pictures_array) and dispaly order (ctx->mg_pictures_array_disp_order)

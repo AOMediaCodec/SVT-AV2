@@ -2197,6 +2197,8 @@ static void lpd1_detector_post_pd0(PictureControlSet* pcs, ModeDecisionContext* 
             }
         }
     }
+
+    md_ctx->lpd1_ctrls.pd1_level =  -1;
 }
 
 /* Light-PD1 classifier used when cost/coeff info is unavailable.  If PD0 is skipped, or the trasnsform is
@@ -2331,6 +2333,7 @@ static void lpd1_detector_skip_pd0(PictureControlSet* pcs, ModeDecisionContext* 
             }
         }
     }
+     md_ctx->lpd1_ctrls.pd1_level =  -1;
 }
 
 static void lpd0_detector_allintra(PictureControlSet* pcs, ModeDecisionContext* md_ctx) {
