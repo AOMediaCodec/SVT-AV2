@@ -1551,6 +1551,7 @@ void svt_aom_inv_transform_recon_wrapper(PictureControlSet* pcs, ModeDecisionCon
     }
 }
 
+#if !SHUT_LPD1
 /*
   tx path for light PD1 chroma
 */
@@ -1753,6 +1754,7 @@ void svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionCont
                                     cand_bf->cand->transform_type_uv,
                                     component_type);
 }
+#endif
 
 /****************************************
  ************  Full loop ****************

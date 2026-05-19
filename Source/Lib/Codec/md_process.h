@@ -283,6 +283,7 @@ typedef struct DepthRefinementCtrls {
     uint32_t pd0_unavail_mode_depth;
 } DepthRefinementCtrls;
 
+#if !SHUT_SUBRES
 typedef struct SubresCtrls {
     // Residual sub-sampling step (0:OFF)
     uint8_t step;
@@ -291,6 +292,7 @@ typedef struct SubresCtrls {
     // odd_to_even_deviation_th when 0, the detection is OFF
     uint8_t odd_to_even_deviation_th;
 } SubresCtrls;
+#endif
 
 typedef struct PfCtrls {
     TxCoeffShape pf_shape;
@@ -527,13 +529,19 @@ typedef struct NicCtrls {
 typedef struct CandEliminationCtlrs {
     uint32_t enabled;
     // if inter distortion is below dc_only_th * block_area then test DC only for intra candidates
+#if !SHUT_LPD1
     // inter distortion can be from pme/subpel or MDS0 (for LPD1 only)
+#else
+    // inter distortion can be from pme/subpel
+#endif
     // 0: off, higher is more aggressive
     uint16_t dc_only_th;
+#if !SHUT_LPD1
     // if inter distortion is below skip_dc_th * block_area then skip testing intra candidates
     // skip_dc_th active in LPD1 MDS0 only.
     // 0: off, higher is more aggressive
     uint16_t skip_dc_th;
+#endif
 } CandEliminationCtlrs;
 
 typedef struct NsqGeomCtrls {
@@ -692,6 +700,7 @@ typedef struct BlockLocation {
     uint32_t input_cb_origin_in_index;
 } BlockLocation;
 
+#if !SHUT_LPD0
 typedef struct Lpd0Ctrls {
     // Whether light-PD0 is set to be used for an SB (the detector may change this)
     Pd0Level pd0_level;
@@ -707,7 +716,9 @@ typedef struct Lpd0Ctrls {
     // Shift applied to ME dist and var of top and left SBs when PD0 is skipped
     uint16_t neigh_me_dist_shift[LPD0_LEVELS];
 } Lpd0Ctrls;
+#endif
 
+#if !SHUT_LPD1
 typedef struct Lpd1Ctrls {
     // Whether light-PD1 is set to be used for an SB (the detector may change this)
     Pd1Level pd1_level;
@@ -732,7 +743,9 @@ typedef struct Lpd1Ctrls {
     // Shift applied to ME dist and var of top and left SBs when PD0 is skipped
     uint16_t skip_pd0_me_shift[LPD1_LEVELS];
 } Lpd1Ctrls;
+#endif
 
+#if !SHUT_LPD1
 typedef struct Lpd1TxCtrls {
     // skip cost calc and chroma TX/compensation if there are zero luma coeffs
     uint8_t zero_y_coeff_exit;
@@ -752,6 +765,7 @@ typedef struct Lpd1TxCtrls {
     // Apply shortcuts to the chroma TX path if luma has few coeffs
     uint8_t use_uv_shortcuts_on_y_coeffs;
 } Lpd1TxCtrls;
+#endif
 
 typedef struct CflCtrls {
     bool enabled;
@@ -812,8 +826,10 @@ typedef struct Mds0Ctrls {
 typedef struct CandReductionCtrls {
     RedundantCandCtrls redundant_cand_ctrls;
     NearCountCtrls     near_count_ctrls;
+#if !SHUT_LPD1
     // inject unipred MVP candidates only for the best ME list
     uint8_t                  lpd1_mvp_best_me_list;
+#endif
     UseNeighbouringModeCtrls use_neighbouring_mode_ctrls;
     CandEliminationCtlrs     cand_elimination_ctrls;
     uint8_t                  reduce_unipred_candidates;
@@ -1068,7 +1084,9 @@ typedef struct ModeDecisionContext {
     CandClass target_class;
     uint8_t   perform_mds1;
     uint8_t   use_tx_shortcuts_mds3;
+#if !SHUT_LPD1
     uint8_t   lpd1_allow_skipping_tx;
+#endif
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
     bool mds_do_txs;
@@ -1094,7 +1112,9 @@ typedef struct ModeDecisionContext {
     // Control fast_coeff_est_level per mds
     uint8_t mds_fast_coeff_est_level;
     // Control subres_step per mds
+#if !SHUT_SUBRES
     uint8_t              mds_subres_step;
+#endif
 #if !SHUT_FILTER_INTRA
     FilterIntraCtrls     filter_intra_ctrls;
 #endif
@@ -1103,8 +1123,10 @@ typedef struct ModeDecisionContext {
     DepthRemovalCtrls    depth_removal_ctrls;
     DepthRefinementCtrls depth_refinement_ctrls;
     SkipSubDepthCtrls    skip_sub_depth_ctrls;
+#if !SHUT_SUBRES
     SubresCtrls          subres_ctrls;
     uint8_t              is_subres_safe;
+#endif
     PfCtrls              pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)
     MdSqMotionSearchCtrls  md_sq_me_ctrls;
@@ -1199,6 +1221,7 @@ typedef struct ModeDecisionContext {
     bool     pic_pred_depth_only;
     uint16_t coded_area_sb;
     uint16_t coded_area_sb_uv;
+#if !SHUT_LPD0
     // Use source samples instead of reconstructed samples for INTRA prediction of PD0 in I_SLICE
     // to avoid inverse transform and neighbor array updates for reconstructed samples
     bool      lpd0_use_src_samples;
@@ -1211,6 +1234,8 @@ typedef struct ModeDecisionContext {
     // rate(coefficient(s) rate is assumed to be 0), use the 2nd PD1-level classifier (as the
     // regular PD1 classifier uses the number of non-zero coefficient(s)). 3: Skip pd0 if block size
     // is equal to or greater than 32x32
+#endif
+#if !SHUT_LPD1
     Lpd1Ctrls lpd1_ctrls;
     // Limits minimum LDP1 level that can the detector can act on. This is meant to set a minimum LPD1
     // level that will be used (unless the set level is more conservative than pd1_lvl_refinement.
@@ -1220,6 +1245,7 @@ typedef struct ModeDecisionContext {
     //    LPD1 level will be LPD1_LVL_1. If LPD1 is <= LPD1_LVL_0, then the detector will not apply and
     //    the set level will be used without the detector.
     uint8_t         pd1_lvl_refinement;
+#endif
     SpatialSSECtrls spatial_sse_ctrls;
 
     uint16_t init_max_block_cnt;
@@ -1238,11 +1264,14 @@ typedef struct ModeDecisionContext {
     uint32_t    parent_cost_bias;
     uint8_t     is_intra_bordered;
     uint8_t     updated_enable_pme;
+#if !SHUT_LPD1
     Lpd1TxCtrls lpd1_tx_ctrls;
+#endif
     // Indicates which chroma components (if any) are complex, relative to luma. Chroma TX shortcuts
     // based on luma should not be used when chroma is complex.
     uint8_t chroma_complexity;
     uint8_t cfl_complexity;
+#if !SHUT_LPD1
     // Signal to skip INTER TX in LPD1; should only be used by M13 as this causes blocking
     // artifacts. 0: OFF, 1: Skip INTER TX if neighs have 0 coeffs, 2: skip all INTER TX
     uint8_t lpd1_skip_inter_tx_level;
@@ -1252,6 +1281,7 @@ typedef struct ModeDecisionContext {
     uint8_t lpd1_bypass_tx_th;
     // chroma components to compensate at MDS3 of LPD1
     COMPONENT_TYPE lpd1_chroma_comp;
+#endif
     uint8_t        corrupted_mv_check;
     uint8_t        pred_mode_depth_refine;
     // when MD is done on 8bit, scale palette colors to 10bit (valid when bypass is 1)

@@ -52,9 +52,11 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
                                              uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
                                              TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type);
 
+#if !SHUT_LPD0
 SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                                        uint32_t txb_origin_index, PictureBufferDesc* coeff_buffer_sb,
                                                        uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize);
+#endif
 
 //**********************************************************************************************************//
 // onyxc_int.h

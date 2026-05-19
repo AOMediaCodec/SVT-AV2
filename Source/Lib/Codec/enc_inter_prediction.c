@@ -2513,11 +2513,13 @@ void tf_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* dst_
     }
 }
 
+#if !SHUT_LPD0
 static void enc_make_inter_predictor_light_pd0(uint8_t* src, uint8_t* dst, SubpelParams* subpel_params,
                                                ConvolveParams* conv_params, uint8_t blk_width, uint8_t blk_height,
                                                int32_t src_stride, int32_t dst_stride) {
     svt_inter_predictor_light_pd0(src, src_stride, dst, dst_stride, blk_width, blk_height, subpel_params, conv_params);
 }
+#endif
 
 void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b, uint8_t* dst_ptr,
                                       int16_t pre_y, int16_t pre_x, Mv mv, const struct ScaleFactors* const sf,
@@ -2729,6 +2731,7 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
     return return_error;
 }
 
+#if !SHUT_LPD0
 static void av1_inter_prediction_light_pd0(SequenceControlSet* scs, ModeDecisionContext* ctx, BlockModeInfo* block_mi,
                                            PictureBufferDesc* ref_pic_0, PictureBufferDesc* ref_pic_1,
                                            PictureBufferDesc* pred, ScaleFactors* sf0, ScaleFactors* sf1) {
@@ -2782,7 +2785,9 @@ static void av1_inter_prediction_light_pd0(SequenceControlSet* scs, ModeDecision
             src_ptr, dst_ptr, &subpel_params, &conv_params, bwidth, bheight, ref_pic->y_stride, dst_stride);
     }
 }
+#endif
 
+#if !SHUT_LPD1
 /*
   inter prediction for light PD1
 */
@@ -2928,6 +2933,7 @@ static void av1_inter_prediction_light_pd1(SequenceControlSet* scs, ModeDecision
         }
     }
 }
+#endif
 
 #if !SHUT_OBMC
 #if CONFIG_ENABLE_OBMC
@@ -3738,6 +3744,7 @@ void svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, ModeDecisionCont
                          ctx->diff10);
 }
 
+#if !SHUT_LPD0
 /*
  */
 SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
@@ -3777,7 +3784,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, ModeDecis
 
     return SVT_ErrorNone;
 }
+#endif
 
+#if !SHUT_LPD1
 /*
    light mcp path function
 */
@@ -3824,6 +3833,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, ModeDecis
 
     return SVT_ErrorNone;
 }
+#endif
 
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf) {

@@ -57,10 +57,14 @@ void         svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, struct M
 bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                ModeDecisionCandidate* cand);
 
+#if !SHUT_LPD0
 SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd0(uint8_t hbd_md, struct ModeDecisionContext* ctx,
                                                        PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
+#endif
+#if !SHUT_LPD1
 SvtErrorType svt_aom_inter_pu_prediction_av1_light_pd1(uint8_t hbd_md, struct ModeDecisionContext* ctx,
                                                        PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf);
+#endif
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf);
 

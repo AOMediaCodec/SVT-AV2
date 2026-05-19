@@ -1345,6 +1345,7 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
     }
 }
 
+#if !SHUT_LPD0
 static void copy_neighbour_arrays_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx,
                                             uint32_t dst_idx, uint32_t sb_org_x, uint32_t sb_org_y) {
     const uint16_t tile_idx = ctx->tile_index;
@@ -1357,6 +1358,7 @@ static void copy_neighbour_arrays_light_pd0(PictureControlSet* pcs, ModeDecision
                            64,
                            NEIGHBOR_ARRAY_UNIT_FULL_MASK);
 }
+#endif
 
 void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx, uint32_t dst_idx,
                                    const BlockSize bsize, const int mi_row, const int mi_col);
@@ -1370,14 +1372,20 @@ static void set_blocks_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int      hbs      = SV1_mi_size_wide[mds->bsize] >> 1;
     const int      has_rows = mi_row + hbs < pcs->ppcs->av1_cm->mi_rows;
     const int      has_cols = mi_col + hbs < pcs->ppcs->av1_cm->mi_cols;
+#if !SHUT_LPD1
     const uint16_t min_nsq  = ctx->pd_pass == PD_PASS_1 && ctx->lpd1_ctrls.pd1_level != REGULAR_PD1 ? 8 : 4;
+#endif
 
     // If block has no valid partitions (i.e. must be SPLIT) exit immediately.
     // For an incomplete block if SQ shape is not allowed, H or V may still be allowed, but only
     // if the NSQ geom allows for it.
     if ((!has_cols && !has_rows) ||
         ((!has_cols || !has_rows) &&
+#if !SHUT_LPD1
          (!ctx->nsq_geom_ctrls.enabled || sq_size <= MAX(min_nsq, ctx->nsq_geom_ctrls.min_nsq_block_size)))) {
+#else
+         (!ctx->nsq_geom_ctrls.enabled || sq_size <= ctx->nsq_geom_ctrls.min_nsq_block_size))) {
+#endif
         *tot_shapes = 0;
         return;
     }
@@ -1563,10 +1571,12 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
     uint32_t split_cost_th = ctx->depth_refinement_ctrls.split_rate_th;
     // Skip testing child depth if the rate cost of splitting is high
     if (split_cost_th && pc_tree->tested_blk[PART_N][0]) {
+#if !SHUT_LPD0
         if (ctx->lpd0_ctrls.pd0_level > REGULAR_PD0) {
             // If LPD0 was used, use a safer threshold
             split_cost_th += 20;
         }
+#endif
         const uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
                                                  : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
         const uint64_t split_rate  = svt_aom_partition_rate_cost(pcs->ppcs,
@@ -2051,6 +2061,7 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
     }
 }
 
+#if !SHUT_LPD1
 /* for debug/documentation purposes: list all features assumed off for light pd1*/
 static void exaustive_light_pd1_features(ModeDecisionContext* md_ctx, PictureParentControlSet* ppcs,
                                          uint8_t use_light_pd1, uint8_t debug_lpd1_features) {
@@ -2094,7 +2105,9 @@ static void exaustive_light_pd1_features(ModeDecisionContext* md_ctx, PicturePar
         svt_aom_assert_err(light_pd1 == use_light_pd1, "Warning: light PD1 feature assumption is broken \n");
     }
 }
+#endif
 
+#if !SHUT_LPD1
 /* Light-PD1 classifier used when cost/coeff info is available.  If PD0 is skipped, or the trasnsform is
 not performed, a separate detector (lpd1_detector_skip_pd0) is used. */
 static void lpd1_detector_post_pd0(PictureControlSet* pcs, ModeDecisionContext* md_ctx, const PC_TREE* const pc_tree) {
@@ -2200,7 +2213,9 @@ static void lpd1_detector_post_pd0(PictureControlSet* pcs, ModeDecisionContext* 
 
     md_ctx->lpd1_ctrls.pd1_level =  -1;
 }
+#endif
 
+#if !SHUT_LPD1
 /* Light-PD1 classifier used when cost/coeff info is unavailable.  If PD0 is skipped, or the trasnsform is
 not performed, this detector is used (else lpd1_detector_post_pd0() is used). */
 static void lpd1_detector_skip_pd0(PictureControlSet* pcs, ModeDecisionContext* md_ctx, uint32_t pic_width_in_sb) {
@@ -2335,7 +2350,9 @@ static void lpd1_detector_skip_pd0(PictureControlSet* pcs, ModeDecisionContext* 
     }
      md_ctx->lpd1_ctrls.pd1_level =  -1;
 }
+#endif
 
+#if !SHUT_LPD0
 static void lpd0_detector_allintra(PictureControlSet* pcs, ModeDecisionContext* md_ctx) {
     if (md_ctx->lpd0_ctrls.pd0_level != VERY_LIGHT_PD0) {
         return;
@@ -2500,6 +2517,7 @@ static void lpd0_detector(PictureControlSet* pcs, ModeDecisionContext* md_ctx, u
     }
     assert(IMPLIES(pcs->slice_type == I_SLICE, lpd0_ctrls->pd0_level != VERY_LIGHT_PD0));
 }
+#endif
 
 static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) {
     if (!ctx->palette_buffer) {
@@ -2800,14 +2818,17 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             }
                         }
 
+#if !SHUT_SUBRES
                         // Initialize is_subres_safe
                         ed_ctx->md_ctx->is_subres_safe = (uint8_t)~0;
+#endif
                         // Signal initialized here; if needed, will be set in md_encode_block before MDS3
                         md_ctx->need_hbd_comp_mds3 = 0;
                         bool skip_pd_pass_0        = (ed_ctx->md_ctx->depth_removal_ctrls.disallow_below_64x64 &&
                                                (scs->super_block_size == 64 || ed_ctx->md_ctx->max_block_size == 64)) ||
                             (ed_ctx->md_ctx->depth_removal_ctrls.disallow_below_32x32 &&
                              ed_ctx->md_ctx->max_block_size == 32);
+#if !SHUT_LPD0
                         if (scs->allintra) {
                             lpd0_detector_allintra(pcs, md_ctx);
                         } else {
@@ -2818,6 +2839,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                 lpd0_detector(pcs, md_ctx, pic_width_in_sb);
                             }
                         }
+#endif
                         // PD0 is only skipped if there is a single depth to test
 #if SHUT_PD0 && !USE_FIXED_PART
                         if (pcs->ppcs->multi_pass_pd_level == MULTI_PASS_PD_OFF) {
@@ -2838,6 +2860,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             // PD0 doesn't have a fixed partition structure, as the main purpose of PD0
                             // is to determine a prediction for the final prediction structure
                             md_ctx->fixed_partition = false;
+#if !SHUT_LPD0
                             // skip_intra much be true for non-I_SLICE pictures to use light_pd0 path
                             if (md_ctx->lpd0_ctrls.pd0_level > REGULAR_PD0) {
                                 // [PD_PASS_0] Signal(s) derivation
@@ -2871,7 +2894,49 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                                     sb_origin_x,
                                                                     sb_origin_y);
                                 }
+#endif
+#if SHUT_LPD0
+                            // [PD_PASS_0] Signal(s) derivation
+                            if (scs->allintra) {
+                                svt_aom_sig_deriv_enc_dec_allintra(pcs, ed_ctx->md_ctx);
+                            } else if (scs->static_config.rtc) {
+                                svt_aom_sig_deriv_enc_dec_rtc(pcs, ed_ctx->md_ctx);
                             } else {
+                                svt_aom_sig_deriv_enc_dec_default(pcs, ed_ctx->md_ctx);
+                            }
+
+                            // Save a clean copy of the neighbor arrays
+                            svt_aom_copy_neighbour_arrays(pcs,
+                                                            ed_ctx->md_ctx,
+                                                            MD_NEIGHBOR_ARRAY_INDEX,
+                                                            MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX,
+                                                            scs->seq_header.sb_size,
+                                                            sb_origin_y >> MI_SIZE_LOG2,
+                                                            sb_origin_x >> MI_SIZE_LOG2);
+
+                            set_blocks_to_be_tested(scs, pcs, md_ctx, md_ctx->mds, 0);
+                            // PD0 MD Tool(s) : ME_MV(s) as INTER candidate(s), DC as INTRA candidate, luma only, Frequency domain SSE,
+                            // no fast rate (no MVP table generation), MDS0 then MDS3, reduced NIC(s), 1 ref per list,..
+                            svt_aom_init_sb_data(scs, pcs, md_ctx);
+                            svt_aom_pick_partition(scs,
+                                                    pcs,
+                                                    ed_ctx->md_ctx,
+                                                    md_ctx->mds,
+                                                    md_ctx->pc_tree,
+                                                    md_ctx->sb_origin_y >> 2,
+                                                    md_ctx->sb_origin_x >> 2);
+                            // Re-build mdc_blk_ptr for the 2nd PD Pass [PD_PASS_1]
+                            // Reset neighbor information to current SB @ position (0,0)
+                            svt_aom_copy_neighbour_arrays(pcs,
+                                                            ed_ctx->md_ctx,
+                                                            MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX,
+                                                            MD_NEIGHBOR_ARRAY_INDEX,
+                                                            scs->seq_header.sb_size,
+                                                            sb_origin_y >> MI_SIZE_LOG2,
+                                                            sb_origin_x >> MI_SIZE_LOG2);
+#else
+                            } else {
+
                                 // [PD_PASS_0] Signal(s) derivation
                                 if (scs->allintra) {
                                     svt_aom_sig_deriv_enc_dec_allintra(pcs, ed_ctx->md_ctx);
@@ -2911,16 +2976,23 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                               sb_origin_y >> MI_SIZE_LOG2,
                                                               sb_origin_x >> MI_SIZE_LOG2);
                             }
+#endif
+#if !SHUT_LPD1
                             // This classifier is used for only pd0_level 0 and pd0_level 1
                             // where the cnt_nz_coeff is derived @ PD0
+#if SHUT_LPD0
+                            lpd1_detector_post_pd0(pcs, md_ctx, md_ctx->pc_tree);
+#else
                             if (md_ctx->lpd0_ctrls.pd0_level < VERY_LIGHT_PD0) {
                                 lpd1_detector_post_pd0(pcs, md_ctx, md_ctx->pc_tree);
                             }
+#endif
                             // Force pred depth only for modes where that is not the default
                             if (md_ctx->lpd1_ctrls.pd1_level > REGULAR_PD1) {
                                 ed_ctx->md_ctx->depth_refinement_ctrls.mode = PD0_DEPTH_PRED_PART_ONLY;
                                 md_ctx->pred_depth_only                     = 1;
                             }
+#endif
                             // Perform Pred_0 depth refinement - add depth(s) to be considered in the next stage(s)
                             perform_pred_depth_refinement(pcs,
                                                           ed_ctx->md_ctx,
@@ -2931,9 +3003,14 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         }
                         // [PD_PASS_1] Signal(s) derivation
                         ed_ctx->md_ctx->pd_pass = PD_PASS_1;
+#if !SHUT_LPD1
                         // This classifier is used for the case PD0 is bypassed and for pd0_level 2
                         // where the cnt_nz_coeff is not derived @ PD0
+#if SHUT_LPD0
+                        if (skip_pd_pass_0) {
+#else
                         if (skip_pd_pass_0 || md_ctx->lpd0_ctrls.pd0_level == VERY_LIGHT_PD0) {
+#endif
                             lpd1_detector_skip_pd0(pcs, md_ctx, pic_width_in_sb);
                         }
 
@@ -2946,6 +3023,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         if (md_ctx->lpd1_ctrls.pd1_level > REGULAR_PD1) {
                             svt_aom_sig_deriv_enc_dec_light_pd1(pcs, ed_ctx->md_ctx);
                         } else if (scs->allintra) {
+#else
+                        if (scs->allintra) {
+#endif
                             svt_aom_sig_deriv_enc_dec_allintra(pcs, ed_ctx->md_ctx);
                         } else if (scs->static_config.rtc) {
                             svt_aom_sig_deriv_enc_dec_rtc(pcs, ed_ctx->md_ctx);
@@ -2967,6 +3047,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
                         // PD1 MD Tool(s): default MD Tool(s)
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
+#if !SHUT_LPD1
                         if (md_ctx->lpd1_ctrls.pd1_level > REGULAR_PD1) {
                             svt_aom_pick_partition_lpd1(scs,
                                                         pcs,
@@ -2976,6 +3057,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                         md_ctx->sb_origin_y >> 2,
                                                         md_ctx->sb_origin_x >> 2);
                         } else {
+#endif
                             svt_aom_pick_partition(scs,
                                                    pcs,
                                                    ed_ctx->md_ctx,
@@ -2983,7 +3065,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                                    md_ctx->pc_tree,
                                                    md_ctx->sb_origin_y >> 2,
                                                    md_ctx->sb_origin_x >> 2);
+#if !SHUT_LPD1
                         }
+#endif
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             ed_ctx->coded_area_sb    = 0;
