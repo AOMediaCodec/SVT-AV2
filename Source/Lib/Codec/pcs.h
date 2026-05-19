@@ -365,8 +365,12 @@ typedef struct PictureControlSet {
     uint8_t pic_depth_removal_level;
     // block_based_depth_refinement_level signal set at the picture level
     uint8_t          pic_block_based_depth_refinement_level;
+#if !SHUT_LPD0
     uint8_t          pic_lpd0_lvl; // lpd0_lvl signal set at the picture level
+#endif
+#if !SHUT_LPD1
     uint8_t          pic_lpd1_lvl; // lpd1_lvl signal set at the picture level
+#endif
     bool             pic_bypass_encdec;
     EncMode          enc_mode;
     InputCoeffLvl    coeff_lvl;

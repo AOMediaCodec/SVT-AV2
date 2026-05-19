@@ -1347,8 +1347,12 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             frm_hdr->tx_mode                            = TX_MODE_SELECT;
             pcs->pic_depth_removal_level                = 0;
             pcs->pic_block_based_depth_refinement_level = 0;
+#if !SHUT_LPD0
             pcs->pic_lpd0_lvl                           = 0;
+#endif
+#if !SHUT_LPD1
             pcs->pic_lpd1_lvl                           = 0;
+#endif
             pcs->pic_bypass_encdec = scs->static_config.encoder_bit_depth != SVT_EIGHT_BIT ? 0 : pcs->pic_bypass_encdec;
         }
         // Post the results to the MD processes

@@ -41,8 +41,12 @@ void    svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PicturePa
 void    svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, PictureParentControlSet* pcs);
 void    svt_aom_sig_deriv_me_tf(PictureParentControlSet* pcs, MeContext* me_ctx);
 
+#if !SHUT_LPD1
 void svt_aom_sig_deriv_enc_dec_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx);
+#endif
+#if !SHUT_LPD0
 void svt_aom_sig_deriv_enc_dec_light_pd0(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
+#endif
 void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
 
 void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs, MeContext* me_ctx);

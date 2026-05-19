@@ -46,7 +46,9 @@ typedef struct QpBasedThScaling {
     bool pme_qp_based_th_scaling;
     bool txt_qp_based_th_scaling;
     bool cap_max_size_qp_based_th_scaling;
+#if !SHUT_LPD0
     bool lpd0_qp_based_th_scaling;
+#endif
     bool intra_bc_mesh_qp_scaling;
 } QpBasedThScaling;
 

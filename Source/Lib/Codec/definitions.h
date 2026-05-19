@@ -577,6 +577,7 @@ typedef enum PdPass {
     PD_PASS_TOTAL,
 } PdPass;
 
+#if !SHUT_LPD0
 typedef enum ATTRIBUTE_PACKED {
     REGULAR_PD0 =
         -1, // The regular PD0 path; negative so that LPD1 can start at 0 (easy for indexing arrays in lpd0_ctrls)
@@ -588,7 +589,9 @@ typedef enum ATTRIBUTE_PACKED {
     VERY_LIGHT_PD0 = 5, // Lightest PD0 path, doesn't perform TX
     LPD0_LEVELS // Number of light-PD0 paths (regular PD0 isn't a light-PD0 path)
 } Pd0Level;
+#endif
 
+#if !SHUT_LPD1
 typedef enum ATTRIBUTE_PACKED {
     REGULAR_PD1 =
         -1, // The regular PD1 path; negative so that LPD1 can start at 0 (easy for indexing arrays in lpd1_ctrls)
@@ -600,6 +603,7 @@ typedef enum ATTRIBUTE_PACKED {
     LPD1_LVL_5 = 5, // Light-PD1 path, with most aggressive feature levels
     LPD1_LEVELS // Number of light-PD1 paths (regular PD1 isn't a light-PD1 path)
 } Pd1Level;
+#endif
 
 // If adding/removing a class, must also update is_intra_class func and MD_STAGE_NICS array
 typedef enum CandClass {

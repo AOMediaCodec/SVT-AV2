@@ -1428,6 +1428,7 @@ static void bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDecision
     return;
 }
 
+#if !SHUT_LPD1
 /*********************************************************************
 **********************************************************************
         Upto 12 inter Candidated injected
@@ -1604,6 +1605,7 @@ static void inject_mvp_candidates_ii_light_pd1(PictureControlSet* pcs, ModeDecis
     //update tot Candidate count
     *candTotCnt = cand_idx;
 }
+#endif
 
 /*********************************************************************
 **********************************************************************
@@ -2483,6 +2485,7 @@ uint8_t svt_aom_obmc_motion_refinement(PictureControlSet* pcs, ModeDecisionConte
 #endif
 #endif
 
+#if !SHUT_LPD0
 /*
    inject ME candidates for Light PD0
 */
@@ -2564,7 +2567,9 @@ static void inject_new_candidates_light_pd0(PictureControlSet* pcs, ModeDecision
     // update the total number of candidates injected
     (*candidate_total_cnt) = cand_total_cnt;
 }
+#endif
 
+#if !SHUT_LPD1
 static void inject_new_candidates_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                             uint32_t* candidate_total_cnt, const bool allow_bipred) {
     const uint32_t         me_sb_addr       = ctx->me_sb_addr;
@@ -2695,6 +2700,7 @@ static void inject_new_candidates_light_pd1(PictureControlSet* pcs, ModeDecision
     // update the total number of candidates injected
     (*candidate_total_cnt) = cand_total_cnt;
 }
+#endif
 
 static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                   const bool allow_bipred) {
@@ -3096,6 +3102,7 @@ static void inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* c
     (*candidate_total_cnt) = cand_total_cnt;
 }
 
+#if !SHUT_LPD0
 static void inject_inter_candidates_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                               uint32_t* candidate_total_cnt) {
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
@@ -3108,7 +3115,9 @@ static void inject_inter_candidates_light_pd0(PictureControlSet* pcs, ModeDecisi
 
     inject_new_candidates_light_pd0(pcs, ctx, candidate_total_cnt, allow_bipred);
 }
+#endif
 
+#if !SHUT_LPD1
 static void inject_inter_candidates_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                               uint32_t* cand_total_cnt) {
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
@@ -3139,6 +3148,7 @@ static void inject_inter_candidates_light_pd1(PictureControlSet* pcs, ModeDecisi
         inject_new_candidates_light_pd1(pcs, ctx, cand_total_cnt, allow_bipred);
     }
 }
+#endif
 
 static void svt_aom_inject_inter_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                             uint32_t* cand_total_cnt) {
@@ -3445,6 +3455,7 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
 }
 #endif
 
+#if !SHUT_LPD0
 static void inject_intra_candidates_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                               uint32_t* candidate_total_cnt) {
     uint32_t               cand_total_cnt     = 0;
@@ -3472,6 +3483,7 @@ static void inject_intra_candidates_light_pd0(PictureControlSet* pcs, ModeDecisi
     (*candidate_total_cnt) = cand_total_cnt;
     return;
 }
+#endif
 
 static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, const bool dc_cand_only_flag,
                                     uint32_t* candidate_total_cnt) {
@@ -3811,6 +3823,7 @@ static uint32_t reject_candidate_sframe(PictureControlSet* pcs, ModeDecisionCont
     return cand_total_cnt;
 }
 
+#if !SHUT_LPD0
 SvtErrorType generate_md_stage_0_cand_light_pd0(ModeDecisionContext* ctx, uint32_t* candidate_total_count_ptr,
                                                 PictureControlSet* pcs) {
     const SliceType slice_type     = pcs->slice_type;
@@ -3839,10 +3852,12 @@ SvtErrorType generate_md_stage_0_cand_light_pd0(ModeDecisionContext* ctx, uint32
 
     return SVT_ErrorNone;
 }
+#endif
 
 /*
    generate candidates for light pd1
 */
+#if !SHUT_LPD1
 void generate_md_stage_0_cand_light_pd1(ModeDecisionContext* ctx, uint32_t* candidate_total_count_ptr,
                                         PictureControlSet* pcs) {
     const SliceType slice_type     = pcs->slice_type;
@@ -3890,6 +3905,7 @@ void generate_md_stage_0_cand_light_pd1(ModeDecisionContext* ctx, uint32_t* cand
 
     *candidate_total_count_ptr = cand_total_cnt;
 }
+#endif
 
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                                       uint32_t* candidate_total_count_ptr) {
@@ -4061,6 +4077,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 uint8_t av1_drl_ctx(const CandidateMv* ref_mv_stack, int32_t ref_idx);
 #endif
 
+#if !SHUT_LPD1
 /***************************************
 * Update symbols for light-PD1 path
 ***************************************/
@@ -4194,6 +4211,7 @@ void svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, ModeDe
         ctx->coded_area_sb_uv += tx_width_uv * tx_height_uv;
     }
 }
+#endif
 
 static INLINE double derive_ssim_threshold_factor_for_full_md(SequenceControlSet* scs) {
     return scs->input_resolution >= INPUT_SIZE_1080p_RANGE ? 1.02 : 1.03;

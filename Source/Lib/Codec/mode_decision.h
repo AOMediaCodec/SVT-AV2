@@ -128,11 +128,15 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
 SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
                                                         SvtBitDepth max_bitdepth);
 
+#if !SHUT_LPD0
 uint32_t product_full_mode_decision_light_pd0(struct ModeDecisionContext* ctx, BlkStruct* blk_ptr,
                                               ModeDecisionCandidateBuffer** buffer_ptr_array);
+#endif
 
+#if !SHUT_LPD1
 void         svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                           ModeDecisionCandidateBuffer* cand_bf);
+#endif
 uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                 ModeDecisionCandidateBuffer** buffer_ptr_array,
                                                 uint32_t candidate_total_count, uint32_t* best_candidate_index_array);
@@ -144,10 +148,14 @@ uint8_t      svt_aom_obmc_motion_refinement(PictureControlSet* pcs, struct ModeD
 #endif
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                       const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
+#if !SHUT_LPD1
 void         generate_md_stage_0_cand_light_pd1(struct ModeDecisionContext* ctx, uint32_t* fast_candidate_total_count,
                                                 PictureControlSet* pcs);
+#endif
+#if !SHUT_LPD0
 SvtErrorType generate_md_stage_0_cand_light_pd0(struct ModeDecisionContext* ctx, uint32_t* fast_candidate_total_count,
                                                 PictureControlSet* pcs);
+#endif
 
 static INLINE int svt_aom_is_interintra_allowed_bsize(const BlockSize bsize) {
     return (bsize >= SV1_BLOCK_8X8) && (bsize <= SV1_BLOCK_32X32);

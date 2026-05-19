@@ -22,6 +22,7 @@
 extern "C" {
 #endif
 
+#if !SHUT_LPD1
 void    svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* input_pic,
                                            uint32_t input_cb_origin_in_index, uint32_t blk_chroma_origin_index,
@@ -29,6 +30,7 @@ void    svt_aom_full_loop_chroma_light_pd1(PictureControlSet* pcs, ModeDecisionC
                                            uint64_t cb_full_distortion[DIST_CALC_TOTAL],
                                            uint64_t cr_full_distortion[DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                                            uint64_t* cr_coeff_bits);
+#endif
 void    svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                              PictureBufferDesc* input_pic, COMPONENT_TYPE component_type, uint32_t chroma_qindex,
                              uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
