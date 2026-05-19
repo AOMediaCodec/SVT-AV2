@@ -1047,9 +1047,9 @@ static INLINE int get_intra_mode(const MB_MODE_INFO *mbmi, int plane) {
    return NUM_RECT_PARTS;
  }
 
-// static INLINE int has_second_ref(const MB_MODE_INFO *mbmi) {
-//   return is_inter_ref_frame(mbmi->ref_frame[1]);
-// }
+static INLINE int has_second_ref(const MB_MODE_INFO *mbmi) {
+  return is_inter_ref_frame(mbmi->ref_frame[1]);
+}
 
 // /*!\brief Return whether the current coding block has two separate DRLs */
 // static INLINE int has_second_drl(const MB_MODE_INFO *mbmi) {

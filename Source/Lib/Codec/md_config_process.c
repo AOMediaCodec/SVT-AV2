@@ -387,8 +387,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
 
     // Derive rate costs based on cdf probabilities
     // Initial Rate Estimation of the syntax elements
-    ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
-    ppcs->av2_cm->current_frame.frame_type                    = KEY_FRAME;
+    ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;   
     ppcs->av2_cm->features.reduced_tx_set_used                = 0;
     svt_av2_fill_mode_rates(ppcs->av2_cm, &md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 

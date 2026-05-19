@@ -4049,6 +4049,9 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         scs->static_config.pred_structure = LOW_DELAY;
         SVT_WARN("Instance %u: Force low delay pred structure to be used for rtc.\n");
     }
+#if FORCE_FLAT_IPP    
+    scs->static_config.pred_structure = LOW_DELAY;
+#endif    
     scs->enable_qp_scaling_flag = scs->allintra ? 0 : 1;
     // Set Picture Parameters for statistics gathering
     scs->picture_analysis_number_of_regions_per_width  = scs->max_input_luma_width >= 64
@@ -4252,6 +4255,9 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         // Mimic flat prediction structure
         scs->use_flat_ipp = 1;
     }
+#if FORCE_FLAT_IPP      
+    scs->use_flat_ipp = 1;
+#endif
     // Set the default hierarchical levels
     if (scs->static_config.hierarchical_levels == HIERARCHICAL_LEVELS_AUTO) {
         scs->static_config.hierarchical_levels = scs->static_config.pred_structure == LOW_DELAY &&

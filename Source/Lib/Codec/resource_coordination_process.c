@@ -371,7 +371,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_cdef_on_skip_txfm         = (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON;
     p->df_par_bits_minus2               = 1;
     p->equal_ac_dc_q                    = 1;
-    p->enable_short_refresh_frame_flags = 1;
+    p->enable_short_refresh_frame_flags = 0;
     p->number_of_bits_for_lt_frame_id   = 3;
     /* SIMPLE_TRANSLATION must be set to pass the assert in
      * write_sequence_inter_group_tool_flags; all other modes remain off. */
@@ -422,6 +422,9 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.tcq_mode            = 0;
     cm->features.allow_parity_hiding = 0;
     cm->features.reduced_tx_set_used = 0;
+    cm->features.max_drl_bits = cm->seq_params.def_max_drl_bits;
+    cm->features.fr_mv_precision = cm->features.most_probable_fr_mv_precision = MV_PRECISION_QTR_PEL;
+    cm->features.enabled_motion_modes = cm->seq_params.seq_enabled_motion_modes;
 
     cm->bridge_frame_info.is_bridge_frame = 0;
     cm->bru.enabled = 0;

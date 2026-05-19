@@ -881,6 +881,12 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 // off in low layers.
                 child_pcs->ppcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_BACKWARD;
             }
+
+            
+            entry_ppcs->av2_cm->features.primary_ref_frame = PRIMARY_REF_NONE;
+
+
+
             ObjectWrapper* out_results_wrapper;
             // Get Empty Results Object
             svt_get_empty_object(context_ptr->picture_manager_output_fifo_ptr, &out_results_wrapper);
