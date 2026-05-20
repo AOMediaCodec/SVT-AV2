@@ -4406,10 +4406,13 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
     {
         // Copy coeffs/eobs to AV2-style buffer - assumes no TXS and chroma is present
+        // The coeff_buffer_base uses the libavm cb_offset convention: chroma advances by
+        // bsize_base_w * bsize_base_h (= luma block area) per block, NOT the actual chroma
+        // area. So use coded_area_sb (the luma area counter) for all three planes.
         assert(ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1 && ctx->fixed_partition);
+        const int cb_buf_txb_offset = ctx->coded_area_sb / (TX_SIZE_W_MIN * TX_SIZE_H_MIN); // luma-area stride offset for coeff_buffer_base
         for (int plane = 0; plane < 3; ++plane) {
-            const int txb_offset_eob = (plane ? ctx->coded_area_sb_uv : ctx->coded_area_sb) / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-            uint16_t* eob_txb = pcs->coeff_buffer_base[ctx->sb_index].eobs[plane] + txb_offset_eob;
+            uint16_t* eob_txb = pcs->coeff_buffer_base[ctx->sb_index].eobs[plane] + cb_buf_txb_offset;
             *eob_txb = plane == 0 ? cand_bf->eob.y[0] : plane == 1 ? cand_bf->eob.u[0] : cand_bf->eob.v[0];
         }
     }
@@ -4423,6 +4426,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         const TxSize   tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
         const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
         const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
+        // Save the current luma-area offset before the loop. coeff_buffer_base uses the
+        // libavm cb_offset convention: chroma advances by bsize_base_w * bsize_base_h
+        // (= luma block area) per block. coded_area_sb tracks exactly this, so we use
+        // it for all planes when indexing coeff_buffer_base.
+        const int32_t cb_buf_chroma_offset = ctx->coded_area_sb;
         for (uint16_t txb_itr = 0; txb_itr < tu_total_count; txb_itr++) {
             const bool uv_pass = (blk_ptr->block_mi.tx_depth == 0 || txb_itr == 0);
 
@@ -4445,9 +4453,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
             if (ctx->has_uv && uv_pass) {
                 // Cb
+                // Use cb_buf_chroma_offset (= luma-area stride) for coeff_buffer_base,
+                // but coded_area_sb_uv for the SVT quantized_coeff buffer.
                 src_ptr = &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset_uv]);
                 dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->u_buffer)[txb_1d_offset_uv]);
-                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/1]) + txb_1d_offset_uv;
+                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/1]) + cb_buf_chroma_offset;
 
                 if (ctx->fixed_partition) {
                     dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) +
@@ -4462,7 +4472,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 // Cr
                 src_ptr = &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset_uv]);
                 dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->v_buffer)[txb_1d_offset_uv]);
-                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/2]) + txb_1d_offset_uv;
+                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/2]) + cb_buf_chroma_offset;
 
                 if (ctx->fixed_partition) {
                     dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) +

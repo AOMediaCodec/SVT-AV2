@@ -118,6 +118,107 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
     }
 }
 
+// ---------------------------------------------------------------------------
+// AV1->AV2 partition-tree conversion
+//
+// AV2 only allows PARTITION_SPLIT for BLOCK_128X128 and BLOCK_256X256.
+// For smaller block sizes the SVT encoder may still choose PARTITION_SPLIT,
+// so we convert each such node into PARTITION_HORZ with two PARTITION_VERT
+// children.  All PARTITION_NONE leaf nodes simply share the blk_data pointer
+// from the original tree; no deep copies of block data are performed.
+// ---------------------------------------------------------------------------
+// Convert an AV1 ptree to an AV2-conformant ptree.
+// 'bsize' is the AV2 BLOCK_SIZE for the current node (passed by the caller).
+static PARTITION_TREE *copy_ptree_av1_to_av2(const PARTITION_TREE *src,
+                                              PARTITION_TREE       *parent,
+                                              int                   index,
+                                              BLOCK_SIZE            bsize) {
+    if (!src) return NULL;
+
+    PARTITION_TREE *dst = av2_alloc_ptree_node(parent, index);
+
+    // Copy metadata from the source node.
+    dst->region_type  = src->region_type;
+    dst->chroma_ref_info = src->chroma_ref_info;
+    dst->bsize        = src->bsize;
+    dst->mi_row       = src->mi_row;
+    dst->mi_col       = src->mi_col;
+    dst->is_settled   = src->is_settled;
+    dst->partition1   = src->partition1;
+    for (int i = 0; i < 4; ++i)
+        dst->blk_data[i] = src->blk_data[i];
+
+    const PARTITION_TYPE av1_partition = src->partition1;
+
+    if (av1_partition == SV1_PARTITION_SPLIT && !is_square_split_eligible(bsize, bsize)) {
+        // Convert PARTITION_SPLIT (invalid for this bsize in AV2) into
+        // PARTITION_HORZ with two PARTITION_VERT children.
+        //
+        // Original PARTITION_SPLIT children layout:
+        //   sub_tree[0]=TL  sub_tree[1]=TR
+        //   sub_tree[2]=BL  sub_tree[3]=BR
+        //
+        // After conversion:
+        //   dst (PARTITION_HORZ, bsize)
+        //   ├── top_vert (PARTITION_VERT, horz_subsize)  → TL, TR
+        //   └── bot_vert (PARTITION_VERT, horz_subsize)  → BL, BR
+        dst->partition = PARTITION_HORZ;
+
+        const BLOCK_SIZE horz_subsize = get_partition_subsize(bsize, PARTITION_HORZ);
+        const BLOCK_SIZE vert_subsize = get_partition_subsize(horz_subsize, PARTITION_VERT);
+        const int        hbs_h        = mi_size_high[bsize] / 2;
+
+        PARTITION_TREE *top_vert  = av2_alloc_ptree_node(dst, 0);
+        top_vert->partition       = PARTITION_VERT;
+        top_vert->region_type     = src->region_type;
+        top_vert->chroma_ref_info = src->chroma_ref_info;
+        top_vert->mi_row          = src->mi_row;
+        top_vert->mi_col          = src->mi_col;
+
+        PARTITION_TREE *bot_vert  = av2_alloc_ptree_node(dst, 1);
+        bot_vert->partition       = PARTITION_VERT;
+        bot_vert->region_type     = src->region_type;
+        bot_vert->chroma_ref_info = src->chroma_ref_info;
+        bot_vert->mi_row          = src->mi_row + hbs_h;
+        bot_vert->mi_col          = src->mi_col;
+
+        dst->sub_tree[0] = top_vert;
+        dst->sub_tree[1] = bot_vert;
+
+        top_vert->sub_tree[0] = copy_ptree_av1_to_av2(src->sub_tree[0], top_vert, 0, vert_subsize);
+        top_vert->sub_tree[1] = copy_ptree_av1_to_av2(src->sub_tree[1], top_vert, 1, vert_subsize);
+        bot_vert->sub_tree[0] = copy_ptree_av1_to_av2(src->sub_tree[2], bot_vert, 0, vert_subsize);
+        bot_vert->sub_tree[1] = copy_ptree_av1_to_av2(src->sub_tree[3], bot_vert, 1, vert_subsize);
+    }
+    else if (av1_partition == SV1_PARTITION_SPLIT) {
+        // PARTITION_SPLIT is valid in AV2 for this bsize; recurse into all 4 children.
+        dst->partition = PARTITION_SPLIT;
+        const BLOCK_SIZE child_bsize_split = get_partition_subsize(bsize, PARTITION_SPLIT);
+        for (int i = 0; i < 4; ++i) {
+            if (src->sub_tree[i])
+                dst->sub_tree[i] = copy_ptree_av1_to_av2(src->sub_tree[i], dst, i, child_bsize_split);
+        }
+    }
+    else {
+        // no NSQ shapes supported right now
+        assert(av1_partition == SV1_PARTITION_NONE);
+
+        // Partition is valid in AV2 at this bsize; recurse into children as-is.
+        dst->partition = PARTITION_NONE;
+
+        const BLOCK_SIZE child_bsize = (av1_partition != SV1_PARTITION_NONE)
+            ? get_partition_subsize(bsize, dst->partition)
+            : BLOCK_INVALID;
+
+        for (int i = 0; i < 4; ++i) {
+            if (src->sub_tree[i])
+                dst->sub_tree[i] = copy_ptree_av1_to_av2(src->sub_tree[i], dst, i, child_bsize);
+        }
+    }
+
+    return dst;
+}
+
 /* Entropy Coding */
 
 /*********************************************************************************
@@ -252,37 +353,38 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->left_partition_context[/*plane*/ 0] = pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx;
 
                     // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
-                    // The left entropy context is with respect to the superblock (hence we apply an offset).
+                    // The left entropy context array is wrt the SB, and therefore, requires an offset. Referencing
+                    // xd->left_entropy_context wrt the SB is to maintain consistency with libavm.
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->luma_dc_sign_level_coeff_na[tile_idx],
-                                                                        mi_row << 2);
+                        (ROUND_UV(mi_row) >> 1) << 2);
                     xd->above_entropy_context[0] =
                         (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[0] =
                         (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cb_dc_sign_level_coeff_na[tile_idx],
-                                                                        mi_row << 2);
+                        (ROUND_UV(mi_row) >> 1) << 2);
                     xd->above_entropy_context[1] =
                         (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[1] =
                         (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cr_dc_sign_level_coeff_na[tile_idx],
-                                                                        mi_row << 2);
+                        mi_row << 2);
                     xd->above_entropy_context[2] =
                         (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[2] =
                         (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
-                    // the contexts under the pd should point to the correct block. Typically, they would be assigned from xd->above/left_entropy_context
-                    // using an offset (see set_entropy_context). In that case, the contexts under xd would point to the start of the frame/sb. Here the
-                    // offset are applied before setting the contexts under pd, so no additional offsets are necessary (they are essentially applied above).
-                    xd->plane[0].above_entropy_context = xd->above_entropy_context[0] + mi_col;
-                    xd->plane[0].left_entropy_context  = xd->left_entropy_context[0]; // left array wrt SB, so no offset
-                    xd->plane[1].above_entropy_context = xd->above_entropy_context[1] + (mi_col >> 1);
-                    xd->plane[1].left_entropy_context  = xd->left_entropy_context[1]; // left array wrt SB, so no offset
-                    xd->plane[2].above_entropy_context = xd->above_entropy_context[2] + (mi_col >> 1);
-                    xd->plane[2].left_entropy_context  = xd->left_entropy_context[2]; // left array wrt SB, so no offset
+                    // set_entropy_context (in write_modes_b) will set pd->above/left_entropy_context
+                    // per-block using (mi_col, mi_row & MAX_MIB_MASK), so these initial values are
+                    // overridden before use. Still set them for consistency.
+                    //xd->plane[0].above_entropy_context = xd->above_entropy_context[0] + mi_col;
+                    //xd->plane[0].left_entropy_context  = xd->left_entropy_context[0]; // left array wrt SB, so no offset
+                    //xd->plane[1].above_entropy_context = xd->above_entropy_context[1] + (mi_col >> 1);
+                    //xd->plane[1].left_entropy_context  = xd->left_entropy_context[1]; // left array wrt SB, so no offset
+                    //xd->plane[2].above_entropy_context = xd->above_entropy_context[2] + (mi_col >> 1);
+                    //xd->plane[2].left_entropy_context  = xd->left_entropy_context[2]; // left array wrt SB, so no offset
 
 #if USE_REAL_COEFFS
                     //// Copy coeffs from encdec
@@ -300,12 +402,17 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //           pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer,
                     //           32 * 32 * sizeof(tran_low_t));
 #else
-                    cb_coef_buff->eobs[0][0] = 0;
-                    cb_coef_buff->eobs[1][0] = 0;
-                    cb_coef_buff->eobs[2][0] = 0;
+                    memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
 #endif
                     // End temporary initializations
 #endif
+
+                    // Build an AV2-conformant partition tree from the AV1 tree.
+                    // PARTITION_SPLIT is not valid in AV2 for blocks smaller
+                    // than 128x128; copy_ptree_av1_to_av2 rewrites such nodes
+                    // as PARTITION_HORZ + two PARTITION_VERT subtrees.
+                    PARTITION_TREE *av2_ptree = copy_ptree_av1_to_av2(
+                        sb_ptr->ptree, NULL, 0, av2cm->sb_size);
 
                     svt_avm_write_modes_sb(av2cm,
                                            x,
@@ -314,10 +421,12 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                                            tile_idx,
                                            pcs->ec_info[tile_idx]->ec,
                                            //coeff_picture_ptr,
-                                           sb_ptr->ptree,
+                                           av2_ptree,
                                            sb_origin_y >> MI_SIZE_LOG2,
                                            sb_origin_x >> MI_SIZE_LOG2,
                                            av2cm->sb_size);
+
+                    av2_free_ptree_recursive(av2_ptree);
                 }
             }
         }

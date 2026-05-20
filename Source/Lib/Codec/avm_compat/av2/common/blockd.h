@@ -764,8 +764,8 @@ typedef struct PARTITION_TREE {
 } PARTITION_TREE;
 
 
-// PARTITION_TREE *av2_alloc_ptree_node(PARTITION_TREE *parent, int index);
-// void av2_free_ptree_recursive(PARTITION_TREE *ptree);
+ PARTITION_TREE *av2_alloc_ptree_node(PARTITION_TREE *parent, int index);
+ void av2_free_ptree_recursive(PARTITION_TREE *ptree);
 
  typedef struct SB_INFO {
    int mi_row;

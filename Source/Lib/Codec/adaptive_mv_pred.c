@@ -889,7 +889,7 @@ static AOM_INLINE void fill_mvp_from_derived_smvp(const MvReferenceFrame rf[2], 
 #endif
 
 // Setup the MVP list for one ref frame
-void setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroBlockD* xd, MvReferenceFrame ref_frame,
+void SV1_setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroBlockD* xd, MvReferenceFrame ref_frame,
                        uint8_t* refmv_count, CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], Mv* gm_mv_candidates,
                        const WarpedMotionParams* gm_params, int32_t mi_row, int32_t mi_col, ModeDecisionContext* ctx,
                        uint8_t symteric_refs, Mv* mv_ref0, int16_t* mode_context) {
@@ -1658,7 +1658,7 @@ void svt_aom_generate_av1_mvp_table(ModeDecisionContext* ctx, BlkStruct* blk_ptr
             }
         }
 
-        setup_ref_mv_list(pcs,
+        SV1_setup_ref_mv_list(pcs,
                           cm,
                           xd,
                           ref_frame,

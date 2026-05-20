@@ -9531,6 +9531,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     } else {
         pcs->mds0_level = 2;
     }
+    pcs->mds0_level = 0;
     /*
     disallow_4x4
     */

@@ -1928,6 +1928,11 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
         mi_params->mi_cols, &mbmi->chroma_ref_info);
 
+    // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
+    // Without this, all blocks in the SB use context pointers set at SB granularity
+    // in ec_process.c, causing wrong dc_sign_ctx for blocks whose position != SB origin.
+    set_entropy_context(xd, mi_row, mi_col, av2_num_planes(cm), &mbmi->chroma_ref_info);
+
     // For skip blocks, reset the corresponding area in cctx_type_map to
     // CCTX_NONE, which will be used as contexts for later blocks. No need to use
     // av2_get_adjusted_tx_size because uv_txsize is intended to cover the entire
