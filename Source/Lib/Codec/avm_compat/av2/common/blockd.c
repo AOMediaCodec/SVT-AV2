@@ -104,33 +104,35 @@ void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
 //      }
 //    }
 //}
-//
-//PARTITION_TREE *av2_alloc_ptree_node(PARTITION_TREE *parent, int index) {
-//  PARTITION_TREE *ptree = NULL;
-//  struct avm_internal_error_info error;
-//
-//  AVM_CHECK_MEM_ERROR(&error, ptree, avm_calloc(1, sizeof(*ptree)));
-//
-//  ptree->parent = parent;
-//  ptree->index = index;
-//  ptree->partition = PARTITION_INVALID;
-//  ptree->is_settled = 0;
-//  for (int i = 0; i < 4; ++i) ptree->sub_tree[i] = NULL;
-//
-//  return ptree;
-//}
-//
-//void av2_free_ptree_recursive(PARTITION_TREE *ptree) {
-//  if (ptree == NULL) return;
-//
-//  for (int i = 0; i < 4; ++i) {
-//    av2_free_ptree_recursive(ptree->sub_tree[i]);
-//    ptree->sub_tree[i] = NULL;
-//  }
-//
-//  avm_free(ptree);
-//}
-//
+
+PARTITION_TREE *av2_alloc_ptree_node(PARTITION_TREE *parent, int index) {
+  PARTITION_TREE *ptree = NULL;
+  //struct avm_internal_error_info error;
+
+  //AVM_CHECK_MEM_ERROR(&error, ptree, avm_calloc(1, sizeof(*ptree)));
+  SVT_CALLOC(ptree, 1, sizeof(*ptree));
+
+  ptree->parent = parent;
+  ptree->index = index;
+  ptree->partition = PARTITION_INVALID;
+  ptree->is_settled = 0;
+  for (int i = 0; i < 4; ++i) ptree->sub_tree[i] = NULL;
+
+  return ptree;
+}
+
+void av2_free_ptree_recursive(PARTITION_TREE *ptree) {
+  if (ptree == NULL) return;
+
+  for (int i = 0; i < 4; ++i) {
+    av2_free_ptree_recursive(ptree->sub_tree[i]);
+    ptree->sub_tree[i] = NULL;
+  }
+
+  //avm_free(ptree);
+  SVT_FREE(ptree);
+}
+
 //void av2_reset_ptree_in_sbi(SB_INFO *sbi, TREE_TYPE tree_type) {
 //  const int idx = av2_get_sdp_idx(tree_type);
 //  if (sbi->ptree_root[idx]) av2_free_ptree_recursive(sbi->ptree_root[idx]);
