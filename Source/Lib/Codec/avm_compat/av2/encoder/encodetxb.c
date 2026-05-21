@@ -633,6 +633,7 @@ static INLINE void code_eob(MACROBLOCK* const x, avm_writer* w, int plane, TX_SI
     int       eob_extra;
     const int eob_pt     = get_eob_pos_token(eob, &eob_extra);
     int       eob_pt_low = AVMMIN(eob_pt - 1, EOB_PT_INDEX_COUNT - 1);
+
     switch (eob_multi_size) {
     case 0:
         avm_write_symbol(w, eob_pt - 1, ec_ctx->eob_flag_cdf16[pl_ctx], EOB_MAX_SYMS - 6);

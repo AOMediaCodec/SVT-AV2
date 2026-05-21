@@ -1105,7 +1105,7 @@ static void obmc_trans_face_off(ModeDecisionCandidateBuffer* cand_bf, PictureCon
     ModeDecisionCandidate* cand = cand_bf->cand;
     PictureBufferDesc*     pred = cand_bf->pred;
 
-    if (is_inter_singleref_mode(cand->block_mi.mode)) {
+    if (SV1_is_inter_singleref_mode(cand->block_mi.mode)) {
         MvReferenceFrame rf[2] = {cand->block_mi.ref_frame[0], cand->block_mi.ref_frame[1]};
 
         uint8_t is_obmc_allowed = svt_aom_obmc_motion_mode_allowed(
@@ -1744,7 +1744,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
             tot_processed_cand++;
 
-            if (apply_unipred_bias && is_inter_singleref_mode(cand_bf->cand->block_mi.mode)) {
+            if (apply_unipred_bias && SV1_is_inter_singleref_mode(cand_bf->cand->block_mi.mode)) {
                 *cand_bf->fast_cost = (*cand_bf->fast_cost * uni_psy_bias[pcs->ppcs->picture_qp]) / 100;
             }
             if (*cand_bf->fast_cost < ctx->mds0_best_cost) {

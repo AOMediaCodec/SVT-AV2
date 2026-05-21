@@ -315,6 +315,8 @@ set(avm_compat_files
         avm_compat/av2/common/bru.h
         avm_compat/av2/common/blockd.c
         avm_compat/av2/common/blockd.h
+        avm_compat/av2/common/mvref_common.c
+        avm_compat/av2/common/mvref_common.h
         avm_compat/av2/common/common.h
         avm_compat/av2/common/common_data.h
         avm_compat/av2/common/tile_common.h

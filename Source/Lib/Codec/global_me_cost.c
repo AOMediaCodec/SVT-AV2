@@ -27,8 +27,8 @@ int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionP
     int params_cost = 0;
     int trans_bits, trans_prec_diff;
     switch (gm->wmtype) {
-    case AFFINE:
-    case ROTZOOM:
+    case SV1_AFFINE:
+    case SV1_ROTZOOM:
         params_cost += aom_count_signed_primitive_refsubexpfin(
             GM_ALPHA_MAX + 1,
             SUBEXPFIN_K,
@@ -38,7 +38,7 @@ int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionP
                                                                SUBEXPFIN_K,
                                                                (ref_gm->wmmat[3] >> GM_ALPHA_PREC_DIFF),
                                                                (gm->wmmat[3] >> GM_ALPHA_PREC_DIFF));
-        if (gm->wmtype >= AFFINE) {
+        if (gm->wmtype >= SV1_AFFINE) {
             params_cost += aom_count_signed_primitive_refsubexpfin(GM_ALPHA_MAX + 1,
                                                                    SUBEXPFIN_K,
                                                                    (ref_gm->wmmat[4] >> GM_ALPHA_PREC_DIFF),
@@ -50,9 +50,9 @@ int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionP
                 (gm->wmmat[5] >> GM_ALPHA_PREC_DIFF) - (1 << GM_ALPHA_PREC_BITS));
         }
         AOM_FALLTHROUGH_INTENDED;
-    case TRANSLATION:
-        trans_bits      = (gm->wmtype == TRANSLATION) ? GM_ABS_TRANS_ONLY_BITS - !allow_hp : GM_ABS_TRANS_BITS;
-        trans_prec_diff = (gm->wmtype == TRANSLATION) ? GM_TRANS_ONLY_PREC_DIFF + !allow_hp : GM_TRANS_PREC_DIFF;
+    case SV1_TRANSLATION:
+        trans_bits      = (gm->wmtype == SV1_TRANSLATION) ? GM_ABS_TRANS_ONLY_BITS - !allow_hp : GM_ABS_TRANS_BITS;
+        trans_prec_diff = (gm->wmtype == SV1_TRANSLATION) ? GM_TRANS_ONLY_PREC_DIFF + !allow_hp : GM_TRANS_PREC_DIFF;
         params_cost += aom_count_signed_primitive_refsubexpfin((1 << trans_bits) + 1,
                                                                SUBEXPFIN_K,
                                                                (ref_gm->wmmat[0] >> trans_prec_diff),
@@ -62,7 +62,7 @@ int svt_aom_gm_get_params_cost(const WarpedMotionParams* gm, const WarpedMotionP
                                                                (ref_gm->wmmat[1] >> trans_prec_diff),
                                                                (gm->wmmat[1] >> trans_prec_diff));
         AOM_FALLTHROUGH_INTENDED;
-    case IDENTITY:
+    case SV1_IDENTITY:
         break;
     default:
         assert(0);

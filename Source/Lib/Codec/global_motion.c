@@ -48,15 +48,15 @@ static void convert_to_params(const double* params, int32_t* model) {
     }
 }
 
-static INLINE TransformationType get_wmtype(const WarpedMotionParams* gm) {
+static INLINE SV1_TransformationType get_wmtype(const WarpedMotionParams* gm) {
     if (gm->wmmat[5] == (1 << WARPEDMODEL_PREC_BITS) && !gm->wmmat[4] && gm->wmmat[2] == (1 << WARPEDMODEL_PREC_BITS) &&
         !gm->wmmat[3]) {
-        return ((!gm->wmmat[1] && !gm->wmmat[0]) ? IDENTITY : TRANSLATION);
+        return ((!gm->wmmat[1] && !gm->wmmat[0]) ? SV1_IDENTITY : SV1_TRANSLATION);
     }
     if (gm->wmmat[2] == gm->wmmat[5] && gm->wmmat[3] == -gm->wmmat[4]) {
-        return ROTZOOM;
+        return SV1_ROTZOOM;
     } else {
-        return AFFINE;
+        return SV1_AFFINE;
     }
 }
 
@@ -92,21 +92,21 @@ static int32_t add_param_offset(int param_index, int32_t param_value, int32_t of
     return param_value + (is_one_centered << WARPEDMODEL_PREC_BITS);
 }
 
-static void force_wmtype(WarpedMotionParams* wm, TransformationType wmtype) {
+static void force_wmtype(WarpedMotionParams* wm, SV1_TransformationType wmtype) {
     switch (wmtype) {
-    case IDENTITY:
+    case SV1_IDENTITY:
         wm->wmmat[0] = 0;
         wm->wmmat[1] = 0;
         AOM_FALLTHROUGH_INTENDED;
-    case TRANSLATION:
+    case SV1_TRANSLATION:
         wm->wmmat[2] = 1 << WARPEDMODEL_PREC_BITS;
         wm->wmmat[3] = 0;
         AOM_FALLTHROUGH_INTENDED;
-    case ROTZOOM:
+    case SV1_ROTZOOM:
         wm->wmmat[4] = -wm->wmmat[3];
         wm->wmmat[5] = wm->wmmat[2];
         AOM_FALLTHROUGH_INTENDED;
-    case AFFINE:
+    case SV1_AFFINE:
         break;
     default:
         assert(0);
@@ -114,11 +114,11 @@ static void force_wmtype(WarpedMotionParams* wm, TransformationType wmtype) {
     wm->wmtype = wmtype;
 }
 
-int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm, TransformationType wmtype,
+int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm, SV1_TransformationType wmtype,
                                          uint8_t* ref, int r_width, int r_height, int r_stride, uint8_t* dst,
                                          int d_width, int d_height, int d_stride, int n_refinements, uint8_t chess_refn,
                                          int64_t best_frame_error, uint32_t pic_sad, int params_cost) {
-    static const int max_trans_model_params[TRANS_TYPES] = {0, 2, 4, 6};
+    static const int max_trans_model_params[SV1_TRANS_TYPES] = {0, 2, 4, 6};
     const int        border                              = ERRORADV_BORDER;
     int              i                                   = 0, p;
     int              n_params                            = max_trans_model_params[wmtype];
@@ -361,7 +361,7 @@ void gm_compute_correspondence(PictureParentControlSet* pcs, uint8_t* frm_buffer
 }
 
 // Take the input correspondences and determine the params for the gm type via ransac
-void determine_gm_params(TransformationType type, MotionModel* params_by_motion, int num_motions,
+void determine_gm_params(SV1_TransformationType type, MotionModel* params_by_motion, int num_motions,
                          Correspondence* correspondences, int num_correspondences) {
     bool mem_alloc_failed;
     svt_aom_ransac(correspondences, num_correspondences, type, params_by_motion, num_motions, &mem_alloc_failed);

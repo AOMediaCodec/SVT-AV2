@@ -484,7 +484,7 @@ bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, Mv mv, W
     return 0;
 }
 
-/* The warp filter for ROTZOOM and AFFINE models works as follows:
+/* The warp filter for SV1_ROTZOOM and SV1_AFFINE models works as follows:
    * Split the input into 8x8 blocks
    * For each block, project the point (4, 4) within the block, to get the
      overall block position. Split into integer and fractional coordinates,
@@ -514,8 +514,8 @@ bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, Mv mv, W
    for this filter to be applicable.
 
    Note: This function assumes that the caller has done all of the relevant
-   checks, ie. that we have a ROTZOOM or AFFINE model, that wm[4] and wm[5]
-   are set appropriately (if using a ROTZOOM model), and that alpha, beta,
+   checks, ie. that we have a SV1_ROTZOOM or SV1_AFFINE model, that wm[4] and wm[5]
+   are set appropriately (if using a SV1_ROTZOOM model), and that alpha, beta,
    gamma, delta are all in range.
 
 */
@@ -686,8 +686,8 @@ void svt_av2_warp_affine_c(const int32_t* mat, const uint8_t* ref, int width, in
 void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride, uint8_t* pred,
                     int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x, int subsampling_y,
                     ConvolveParams* conv_params) {
-    assert(wm->wmtype <= AFFINE);
-    if (wm->wmtype == ROTZOOM) {
+    assert(wm->wmtype <= SV1_AFFINE);
+    if (wm->wmtype == SV1_ROTZOOM) {
         wm->wmmat[5] = wm->wmmat[2];
         wm->wmmat[4] = -wm->wmmat[3];
     }
@@ -830,8 +830,8 @@ static void highbd_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref8,
                               int height, int stride, const uint8_t* const pred8, int p_col, int p_row, int p_width,
                               int p_height, int p_stride, int subsampling_x, int subsampling_y, int bd,
                               ConvolveParams* conv_params) {
-    assert(wm->wmtype <= AFFINE);
-    if (wm->wmtype == ROTZOOM) {
+    assert(wm->wmtype <= SV1_AFFINE);
+    if (wm->wmtype == SV1_ROTZOOM) {
         wm->wmmat[5] = wm->wmmat[2];
         wm->wmmat[4] = -wm->wmmat[3];
     }

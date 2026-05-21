@@ -245,12 +245,12 @@ MotionMode svt_aom_obmc_motion_mode_allowed(
     }
 
     if (frm_hdr->force_integer_mv == 0) {
-        const TransformationType gm_type = pcs->ppcs->global_motion[rf0].wmtype;
-        if (is_global_mv_block(mode, bsize, gm_type)) {
+        const SV1_TransformationType gm_type = pcs->ppcs->global_motion[rf0].wmtype;
+        if (SV1_is_global_mv_block(mode, bsize, gm_type)) {
             return SV1_SIMPLE_TRANSLATION;
         }
     }
-    if (is_motion_variation_allowed_bsize(bsize) && is_inter_singleref_mode(mode) && rf1 != SV1_INTRA_FRAME &&
+    if (is_motion_variation_allowed_bsize(bsize) && SV1_is_inter_singleref_mode(mode) && rf1 != SV1_INTRA_FRAME &&
         !(rf1 > SV1_INTRA_FRAME)) // is_motion_variation_allowed_compound
     {
         if (!has_overlappable_candidates(ctx->blk_ptr)) { // check_num_overlappable_neighbors
@@ -594,7 +594,7 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
     int16_t mv1x = mv1.x;
     int16_t mv1y = mv1.y;
 
-    uint8_t is_compound = is_inter_compound_mode(mode);
+    uint8_t is_compound = SV1_is_inter_compound_mode(mode);
 
     BlkStruct* blk_ptr = ctx->blk_ptr;
     uint8_t    max_drl_index;
@@ -979,7 +979,7 @@ static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ct
 
         cand->block_mi.is_interintra_used = 0;
         cand->block_mi.motion_mode        = SV1_WARPED_CAUSAL;
-        cand->wm_params_l0.wmtype         = AFFINE;
+        cand->wm_params_l0.wmtype         = SV1_AFFINE;
 
         uint8_t motion_mode_valid = 1;
         if (cand->block_mi.mode == SV1_NEWMV && ctx->wm_ctrls.refinement_iterations &&
@@ -1060,18 +1060,18 @@ static bool skip_compound_on_ref_types(ModeDecisionContext* ctx, MvReferenceFram
 
     if (xd->left_available) {
         const BlockModeInfo* const left_mi = &xd->left_mbmi->block_mi;
-        if ((is_inter_singleref_mode(left_mi->mode) &&
+        if ((SV1_is_inter_singleref_mode(left_mi->mode) &&
              (left_mi->ref_frame[0] == rf[0] || left_mi->ref_frame[0] == rf[1])) ||
-            (is_inter_compound_mode(left_mi->mode) &&
+            (SV1_is_inter_compound_mode(left_mi->mode) &&
              (left_mi->ref_frame[0] == rf[0] && left_mi->ref_frame[1] == rf[1]))) {
             return false;
         }
     }
     if (xd->up_available) {
         const BlockModeInfo* const above_mi = &xd->above_mbmi->block_mi;
-        if ((is_inter_singleref_mode(above_mi->mode) &&
+        if ((SV1_is_inter_singleref_mode(above_mi->mode) &&
              (above_mi->ref_frame[0] == rf[0] || above_mi->ref_frame[0] == rf[1])) ||
-            (is_inter_compound_mode(above_mi->mode) &&
+            (SV1_is_inter_compound_mode(above_mi->mode) &&
              (above_mi->ref_frame[0] == rf[0] && above_mi->ref_frame[1] == rf[1]))) {
             return false;
         }
@@ -2875,7 +2875,7 @@ static void inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext
             }
             // Get gm params
             WarpedMotionParams* gm_params = &pcs->ppcs->global_motion[frame_type];
-            if (pcs->ppcs->gm_ctrls.skip_identity && gm_params->wmtype == IDENTITY) {
+            if (pcs->ppcs->gm_ctrls.skip_identity && gm_params->wmtype == SV1_IDENTITY) {
                 continue;
             }
             Mv to_inj_mv = svt_aom_gm_get_motion_vector_enc(gm_params,
@@ -2927,7 +2927,7 @@ static void inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext
             WarpedMotionParams* gm_params_1 = &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_1, ref_idx_1)];
 
             if (pcs->ppcs->gm_ctrls.skip_identity &&
-                (gm_params_0->wmtype == IDENTITY || gm_params_1->wmtype == IDENTITY)) {
+                (gm_params_0->wmtype == SV1_IDENTITY || gm_params_1->wmtype == SV1_IDENTITY)) {
                 continue;
             }
             Mv to_inj_mv0 = svt_aom_gm_get_motion_vector_enc(gm_params_0,
@@ -4096,11 +4096,11 @@ void svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, ModeDe
         blk_ptr->drl_index = cand->drl_index;
 #if CONFIG_REMOVE_DIST_WTD_COMP
         assert(IMPLIES(
-            is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
+            SV1_is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
             blk_ptr->block_mi.comp_group_idx == 0));
 #else
         assert(IMPLIES(
-            is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
+            SV1_is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
             (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
 #endif
 
@@ -4274,7 +4274,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
                 uint64_t cost = *(buffer_ptr_array[cand_index]->full_cost);
                 if (scs->vq_ctrls.sharpness_ctrls.unipred_bias && pcs->ppcs->is_noise_level &&
-                    is_inter_singleref_mode(buffer_ptr_array[cand_index]->cand->block_mi.mode)) {
+                    SV1_is_inter_singleref_mode(buffer_ptr_array[cand_index]->cand->block_mi.mode)) {
                     cost = (cost * uni_psy_bias[pcs->ppcs->picture_qp]) / 100;
                 }
 
@@ -4309,11 +4309,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         blk_ptr->drl_index = cand->drl_index;
 #if CONFIG_REMOVE_DIST_WTD_COMP
         assert(IMPLIES(
-            is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
+            SV1_is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
             blk_ptr->block_mi.comp_group_idx == 0));
 #else
         assert(IMPLIES(
-            is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
+            SV1_is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
             (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
 #endif
 
@@ -4402,20 +4402,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     svt_memcpy(&blk_ptr->quant_dc, &cand_bf->quant_dc, sizeof(QuantDcData));
     svt_memcpy(&blk_ptr->eob, &cand_bf->eob, sizeof(EobData));
 
-
-
-    {
-        // Copy coeffs/eobs to AV2-style buffer - assumes no TXS and chroma is present
-        // The coeff_buffer_base uses the libavm cb_offset convention: chroma advances by
-        // bsize_base_w * bsize_base_h (= luma block area) per block, NOT the actual chroma
-        // area. So use coded_area_sb (the luma area counter) for all three planes.
-        assert(ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1 && ctx->fixed_partition);
-        const int cb_buf_txb_offset = ctx->coded_area_sb / (TX_SIZE_W_MIN * TX_SIZE_H_MIN); // luma-area stride offset for coeff_buffer_base
-        for (int plane = 0; plane < 3; ++plane) {
-            uint16_t* eob_txb = pcs->coeff_buffer_base[ctx->sb_index].eobs[plane] + cb_buf_txb_offset;
-            *eob_txb = plane == 0 ? cand_bf->eob.y[0] : plane == 1 ? cand_bf->eob.u[0] : cand_bf->eob.v[0];
-        }
-    }
     // If bypassing EncDec, save recon/coeff
     if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
         const uint16_t tu_total_count = tx_blocks_per_depth[ctx->blk_geom->bsize][blk_ptr->block_mi.tx_depth];
@@ -4426,17 +4412,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         const TxSize   tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
         const int      tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
         const int      tx_height_uv = SV1_tx_size_high[tx_size_uv];
-        // Save the current luma-area offset before the loop. coeff_buffer_base uses the
-        // libavm cb_offset convention: chroma advances by bsize_base_w * bsize_base_h
-        // (= luma block area) per block. coded_area_sb tracks exactly this, so we use
-        // it for all planes when indexing coeff_buffer_base.
-        const int32_t cb_buf_chroma_offset = ctx->coded_area_sb;
         for (uint16_t txb_itr = 0; txb_itr < tu_total_count; txb_itr++) {
             const bool uv_pass = (blk_ptr->block_mi.tx_depth == 0 || txb_itr == 0);
 
             int32_t* src_ptr = &(((int32_t*)cand_bf->quant->y_buffer)[txb_1d_offset]);
             int32_t* dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->y_buffer)[txb_1d_offset]);
-            int32_t* dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/0]) + ctx->coded_area_sb;
 
             if (ctx->fixed_partition) {
                 dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->y_buffer) +
@@ -4446,18 +4426,14 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
             if (blk_ptr->y_has_coeff & (1 << txb_itr)) {
                 svt_memcpy(dst_ptr, src_ptr, tx_width * tx_height * sizeof(int32_t));
-                svt_memcpy(dst_ptr_2, src_ptr, tx_width* tx_height * sizeof(int32_t));
             }
 
             txb_1d_offset += tx_width * tx_height;
 
             if (ctx->has_uv && uv_pass) {
                 // Cb
-                // Use cb_buf_chroma_offset (= luma-area stride) for coeff_buffer_base,
-                // but coded_area_sb_uv for the SVT quantized_coeff buffer.
                 src_ptr = &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset_uv]);
                 dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->u_buffer)[txb_1d_offset_uv]);
-                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/1]) + cb_buf_chroma_offset;
 
                 if (ctx->fixed_partition) {
                     dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) +
@@ -4466,13 +4442,11 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
                 if (blk_ptr->u_has_coeff & (1 << txb_itr)) {
                     svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
-                    svt_memcpy(dst_ptr_2, src_ptr, tx_width_uv* tx_height_uv * sizeof(int32_t));
                 }
 
                 // Cr
                 src_ptr = &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset_uv]);
                 dst_ptr = &(((int32_t*)ctx->blk_ptr->coeff_tmp->v_buffer)[txb_1d_offset_uv]);
-                dst_ptr_2 = (pcs->coeff_buffer_base[ctx->sb_index].tcoeff[/*plane*/2]) + cb_buf_chroma_offset;
 
                 if (ctx->fixed_partition) {
                     dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) +
@@ -4482,7 +4456,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
                 if (blk_ptr->v_has_coeff & (1 << txb_itr)) {
                     svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
-                    svt_memcpy(dst_ptr_2, src_ptr, tx_width_uv* tx_height_uv * sizeof(int32_t));
                 }
 
                 txb_1d_offset_uv += tx_width_uv * tx_height_uv;

@@ -38,7 +38,7 @@ extern "C" {
 // Debugging macros
 #define SHUT_LIGHT_PD_PATHS 1
 #define SHUT_PD0            1
-#define USE_FIXED_PART      32 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
+#define USE_FIXED_PART      64 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1

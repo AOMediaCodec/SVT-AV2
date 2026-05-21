@@ -417,7 +417,7 @@ typedef struct LrParams {
 
 typedef struct GlobalMotionParams {
     /*!< Specifies the transform type */
-    TransformationType gm_type;
+    SV1_TransformationType gm_type;
 
     /*!< Global motion parameter */
     int32_t gm_params[6];

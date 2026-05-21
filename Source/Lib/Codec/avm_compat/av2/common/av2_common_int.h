@@ -29,7 +29,7 @@
 #include "avm_compat/av2/common/entropymv.h"
 #include "avm_compat/av2/common/enums.h"
 //#include "av2/common/frame_buffers.h"        // SVT2: not available
-#include "mv.h"
+#include "mv2.h"
 #include "avm_compat/av2/common/quant_common.h"
 //#include "av2/common/restoration.h"          // SVT2: not available
 #include "avm_compat/av2/common/tile_common.h"
@@ -113,33 +113,6 @@ typedef enum ATTRIBUTE_PACKED {
 typedef OBU_TYPE ObuType;
 //---From avm_codec.h
 
-//from mv.h-------------
-// Data type of MV component
-#define MV_COMP_DATA_TYPE int32_t
-// Data type of MV
-#define MV_DATA_TYPE uint64_t
-
-// The motion vector in units of full pixel
-typedef struct fullpel_mv {
-  MV_COMP_DATA_TYPE row;
-  MV_COMP_DATA_TYPE col;
-} FULLPEL_MV;
-
-// The motion vector in units of 1/8-pel
-typedef struct mv {
-  MV_COMP_DATA_TYPE row;
-  MV_COMP_DATA_TYPE col;
-} MV;
-
-static const MV kZeroMv = { 0, 0 };
-static const FULLPEL_MV kZeroFullMv = { 0, 0 };
-
-typedef union int_mv {
-  MV_DATA_TYPE as_int;
-  MV as_mv;
-  FULLPEL_MV as_fullmv;
-} int_mv; /* facilitates faster equality tests and copies */
-
 typedef struct candidate_mv {
   int_mv this_mv;
   int_mv comp_mv;
@@ -155,8 +128,6 @@ typedef struct candidate_mv {
   // Record the cwp index of the neighboring blocks
   int8_t cwp_idx;
 } CANDIDATE_MV;
-
-//from mv.h-------------
 
 //--From avm_encoder.h
 /*!\brief Sequence level OPFL refine types. */
@@ -5891,9 +5862,9 @@ static AVM_INLINE BLOCK_SIZE get_tip_bsize_from_bw_bh(int bw, int bh) {
 //   return (check_row || check_col) ? 0 : 1;
 // }
 
-// static INLINE bool is_warp_mode(MOTION_MODE motion_mode) {
-//   return (motion_mode >= WARP_CAUSAL);
-// }
+static INLINE bool is_warp_mode(MOTION_MODE motion_mode) {
+  return (motion_mode >= WARP_CAUSAL);
+}
 
 // Returns whether warp causal is allowed
 // by checking only four neighboring blocks.

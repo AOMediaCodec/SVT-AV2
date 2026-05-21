@@ -145,8 +145,6 @@ static PARTITION_TREE *copy_ptree_av1_to_av2(const PARTITION_TREE *src,
     dst->mi_col       = src->mi_col;
     dst->is_settled   = src->is_settled;
     dst->partition1   = src->partition1;
-    for (int i = 0; i < 4; ++i)
-        dst->blk_data[i] = src->blk_data[i];
 
     const PARTITION_TYPE av1_partition = src->partition1;
 
@@ -203,20 +201,98 @@ static PARTITION_TREE *copy_ptree_av1_to_av2(const PARTITION_TREE *src,
         // no NSQ shapes supported right now
         assert(av1_partition == SV1_PARTITION_NONE);
 
-        // Partition is valid in AV2 at this bsize; recurse into children as-is.
+        // Partition is valid in AV2 at this bsize. Part none has no children.
         dst->partition = PARTITION_NONE;
-
-        const BLOCK_SIZE child_bsize = (av1_partition != SV1_PARTITION_NONE)
-            ? get_partition_subsize(bsize, dst->partition)
-            : BLOCK_INVALID;
-
-        for (int i = 0; i < 4; ++i) {
-            if (src->sub_tree[i])
-                dst->sub_tree[i] = copy_ptree_av1_to_av2(src->sub_tree[i], dst, i, child_bsize);
-        }
+        dst->blk_data[0] = src->blk_data[0];
     }
 
     return dst;
+}
+
+// ---------------------------------------------------------------------------
+// copy_coeff_eob_from_ptree
+//
+// Traverses the AV2 partition tree and, for each PARTITION_NONE leaf, copies:
+//   tcoeff : quantized coefficients from quantized_coeff[sb_index] to
+//             coeff_buffer_base[sb_index].tcoeff, using the libavm cb_offset
+//             convention (chroma destination indexed by luma area, not chroma
+//             area).
+//   eobs   : from blk_data->eob to coeff_buffer_base[sb_index].eobs.
+//
+// coeff_offset_y  : running luma-area offset in samples (in-out).
+// coeff_offset_uv : running chroma-area offset in samples (in-out).
+// ---------------------------------------------------------------------------
+static void copy_coeff_eob_from_ptree(PictureControlSet*    pcs,
+                                       uint32_t              sb_index,
+                                       const PARTITION_TREE* ptree,
+                                       BLOCK_SIZE            bsize,
+                                       int*                  coeff_offset_y,
+                                       int*                  coeff_offset_uv) {
+    if (!ptree)
+        return;
+
+    if (ptree->partition == PARTITION_NONE) {
+        const EcBlkStruct* blk_data = ptree->blk_data[0];
+        if (blk_data) {
+            CB_COEFF_BUFFER*   cb         = &pcs->coeff_buffer_base[sb_index];
+            PictureBufferDesc* qc         = pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index];
+            const int          luma_off   = *coeff_offset_y;
+            const int          chroma_off = *coeff_offset_uv;
+
+            // Block pixel dimensions
+            const int blk_w    = block_size_wide[bsize];
+            const int blk_h    = block_size_high[bsize];
+            const int blk_area = blk_w * blk_h;
+
+            // Chroma area (assumes 4:2:0 subsampling)
+            const int chroma_area = (blk_w >> 1) * (blk_h >> 1);
+
+            // --- Copy luma coefficients ---
+            // Both source (quantized_coeff->y_buffer) and destination
+            // (tcoeff[0]) use the same luma-area offset convention.
+            svt_memcpy(cb->tcoeff[0] + luma_off,
+                       (const tran_low_t*)qc->y_buffer + luma_off,
+                       (size_t)blk_area * sizeof(tran_low_t));
+
+            // --- Copy chroma coefficients ---
+            // Source (quantized_coeff) uses chroma-area offset; destination
+            // (coeff_buffer_base) uses luma-area offset (libavm convention).
+            svt_memcpy(cb->tcoeff[1] + luma_off,
+                       (const tran_low_t*)qc->u_buffer + chroma_off,
+                       (size_t)chroma_area * sizeof(tran_low_t));
+            svt_memcpy(cb->tcoeff[2] + luma_off,
+                       (const tran_low_t*)qc->v_buffer + chroma_off,
+                       (size_t)chroma_area * sizeof(tran_low_t));
+
+            // --- Copy EOBs ---
+            // txb_off indexes into eobs[] using the luma-area / 16 convention.
+            const int txb_off = luma_off / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+            cb->eobs[0][txb_off] = blk_data->eob.y[0];
+            cb->eobs[1][txb_off] = blk_data->eob.u[0];
+            cb->eobs[2][txb_off] = blk_data->eob.v[0];
+        }
+
+        *coeff_offset_y  += block_size_wide[bsize] * block_size_high[bsize];
+        *coeff_offset_uv += (block_size_wide[bsize] >> 1) * (block_size_high[bsize] >> 1);
+    } else {
+        const BLOCK_SIZE subsize = get_partition_subsize(bsize, ptree->partition);
+        switch (ptree->partition) {
+        case PARTITION_HORZ:
+        case PARTITION_VERT:
+            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[0], subsize, coeff_offset_y, coeff_offset_uv);
+            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[1], subsize, coeff_offset_y, coeff_offset_uv);
+            break;
+        case PARTITION_SPLIT:
+            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[0], subsize, coeff_offset_y, coeff_offset_uv);
+            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[1], subsize, coeff_offset_y, coeff_offset_uv);
+            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[2], subsize, coeff_offset_y, coeff_offset_uv);
+            copy_coeff_eob_from_ptree(pcs, sb_index, ptree->sub_tree[3], subsize, coeff_offset_y, coeff_offset_uv);
+            break;
+        default:
+            assert(0 && "Unexpected partition type in AV2 ptree");
+            break;
+        }
+    }
 }
 
 /* Entropy Coding */
@@ -386,24 +462,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //xd->plane[2].above_entropy_context = xd->above_entropy_context[2] + (mi_col >> 1);
                     //xd->plane[2].left_entropy_context  = xd->left_entropy_context[2]; // left array wrt SB, so no offset
 
-#if USE_REAL_COEFFS
-                    //// Copy coeffs from encdec
-                    //cb_coef_buff->eobs[0][0] = sb_ptr->ptree->blk_data[0]->eob.y[0];
-                    //cb_coef_buff->eobs[1][0] = sb_ptr->ptree->blk_data[0]->eob.u[0];
-                    //cb_coef_buff->eobs[2][0] = sb_ptr->ptree->blk_data[0]->eob.v[0];
-
-                    //svt_memcpy(cb_coef_buff->tcoeff[0],
-                    //           pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->y_buffer,
-                    //           64 * 64 * sizeof(tran_low_t));
-                    //svt_memcpy(cb_coef_buff->tcoeff[1],
-                    //           pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->u_buffer,
-                    //           32 * 32 * sizeof(tran_low_t));
-                    //svt_memcpy(cb_coef_buff->tcoeff[2],
-                    //           pcs->ppcs->enc_dec_ptr->quantized_coeff[sb_index]->v_buffer,
-                    //           32 * 32 * sizeof(tran_low_t));
-#else
-                    memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
-#endif
                     // End temporary initializations
 #endif
 
@@ -413,6 +471,20 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // as PARTITION_HORZ + two PARTITION_VERT subtrees.
                     PARTITION_TREE *av2_ptree = copy_ptree_av1_to_av2(
                         sb_ptr->ptree, NULL, 0, av2cm->sb_size);
+
+#if USE_REAL_COEFFS
+                    // Copy quantized coefficients and EOBs from SVT structures into
+                    // the AV2 CB_COEFF_BUFFER consumed by the entropy coder.
+                    {
+                        int coeff_offset_y  = 0;
+                        int coeff_offset_uv = 0;
+                        copy_coeff_eob_from_ptree(
+                            pcs, sb_index, av2_ptree, av2cm->sb_size,
+                            &coeff_offset_y, &coeff_offset_uv);
+                    }
+#else
+                    memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
+#endif
 
                     svt_avm_write_modes_sb(av2cm,
                                            x,

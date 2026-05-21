@@ -27,6 +27,7 @@
 //#include "av2/common/entropy.h"
 #include "../../av2/common/entropymode.h"
 #include "mv.h"
+#include "mv2.h"
 //#include "av2/common/scale.h"
 #include "seg_common.h"
 #include "tile_common.h"
@@ -35,6 +36,15 @@
 extern "C" {
 #endif
 /* clang-format off */
+//from flow_estimation.h
+enum {
+    IDENTITY    = 0, // identity transformation, 0-parameter
+    TRANSLATION = 1, // translational motion 2-parameter
+    ROTZOOM     = 2, // simplified affine with rotation + zoom only, 4-parameter
+    AFFINE      = 3, // affine, 6-parameter
+    TRANS_TYPES,
+} UENUM1BYTE(TransformationType);
+
 //--from tile_common.h
 typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
   int mi_row_start, mi_row_end;
@@ -121,91 +131,91 @@ enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
 //   int stride[MAX_MB_PLANE];
 // } BUFFER_SET;
 
-// static INLINE int is_inter_singleref_mode(PREDICTION_MODE mode) {
-//   return mode >= SINGLE_INTER_MODE_START && mode < SINGLE_INTER_MODE_END;
-// }
-// static INLINE int is_inter_compound_mode(PREDICTION_MODE mode) {
-//   return mode >= COMP_INTER_MODE_START && mode < COMP_INTER_MODE_END;
-// }
+static INLINE int is_inter_singleref_mode(PREDICTION_MODE mode) {
+  return mode >= SINGLE_INTER_MODE_START && mode < SINGLE_INTER_MODE_END;
+}
+static INLINE int is_inter_compound_mode(PREDICTION_MODE mode) {
+  return mode >= COMP_INTER_MODE_START && mode < COMP_INTER_MODE_END;
+}
 
-// static INLINE PREDICTION_MODE compound_ref0_mode(PREDICTION_MODE mode) {
-//   static const PREDICTION_MODE lut[] = {
-//     DC_PRED,        // DC_PRED
-//     V_PRED,         // V_PRED
-//     H_PRED,         // H_PRED
-//     D45_PRED,       // D45_PRED
-//     D135_PRED,      // D135_PRED
-//     D113_PRED,      // D113_PRED
-//     D157_PRED,      // D157_PRED
-//     D203_PRED,      // D203_PRED
-//     D67_PRED,       // D67_PRED
-//     SMOOTH_PRED,    // SMOOTH_PRED
-//     SMOOTH_V_PRED,  // SMOOTH_V_PRED
-//     SMOOTH_H_PRED,  // SMOOTH_H_PRED
-//     PAETH_PRED,     // PAETH_PRED
-//     NEARMV,         // NEARMV
-//     GLOBALMV,       // GLOBALMV
-//     NEWMV,          // NEWMV
-//     WARPMV,         // WARPMV
-//     WARP_NEWMV,     // WARP_NEWMV
-//     NEARMV,         // NEAR_NEARMV
-//     NEARMV,         // NEAR_NEWMV
-//     NEWMV,          // NEW_NEARMV
-//     GLOBALMV,       // GLOBAL_GLOBALMV
-//     NEWMV,          // NEW_NEWMV
-//     NEWMV,          // JOINT_NEWMV
-//     NEARMV,         // NEAR_NEARMV_OPTFLOW
-//     NEARMV,         // NEAR_NEWMV_OPTFLOW
-//     NEWMV,          // NEW_NEARMV_OPTFLOW
-//     NEWMV,          // NEW_NEWMV_OPTFLOW
-//     NEWMV,          // JOINT_NEWMV_OPTFLOW
-//   };
-//   assert(NELEMENTS(lut) == MB_MODE_COUNT);
-//   assert(is_inter_compound_mode(mode) || is_inter_singleref_mode(mode));
-//   return lut[mode];
-// }
+static INLINE PREDICTION_MODE compound_ref0_mode(PREDICTION_MODE mode) {
+  static const PREDICTION_MODE lut[] = {
+    DC_PRED,        // DC_PRED
+    V_PRED,         // V_PRED
+    H_PRED,         // H_PRED
+    D45_PRED,       // D45_PRED
+    D135_PRED,      // D135_PRED
+    D113_PRED,      // D113_PRED
+    D157_PRED,      // D157_PRED
+    D203_PRED,      // D203_PRED
+    D67_PRED,       // D67_PRED
+    SMOOTH_PRED,    // SMOOTH_PRED
+    SMOOTH_V_PRED,  // SMOOTH_V_PRED
+    SMOOTH_H_PRED,  // SMOOTH_H_PRED
+    PAETH_PRED,     // PAETH_PRED
+    NEARMV,         // NEARMV
+    GLOBALMV,       // GLOBALMV
+    NEWMV,          // NEWMV
+    WARPMV,         // WARPMV
+    WARP_NEWMV,     // WARP_NEWMV
+    NEARMV,         // NEAR_NEARMV
+    NEARMV,         // NEAR_NEWMV
+    NEWMV,          // NEW_NEARMV
+    GLOBALMV,       // GLOBAL_GLOBALMV
+    NEWMV,          // NEW_NEWMV
+    NEWMV,          // JOINT_NEWMV
+    NEARMV,         // NEAR_NEARMV_OPTFLOW
+    NEARMV,         // NEAR_NEWMV_OPTFLOW
+    NEWMV,          // NEW_NEARMV_OPTFLOW
+    NEWMV,          // NEW_NEWMV_OPTFLOW
+    NEWMV,          // JOINT_NEWMV_OPTFLOW
+  };
+  assert(NELEMENTS(lut) == MB_MODE_COUNT);
+  assert(is_inter_compound_mode(mode) || is_inter_singleref_mode(mode));
+  return lut[mode];
+}
 
-// static INLINE PREDICTION_MODE compound_ref1_mode(PREDICTION_MODE mode) {
-//   static const PREDICTION_MODE lut[] = {
-//     MB_MODE_COUNT,  // DC_PRED
-//     MB_MODE_COUNT,  // V_PRED
-//     MB_MODE_COUNT,  // H_PRED
-//     MB_MODE_COUNT,  // D45_PRED
-//     MB_MODE_COUNT,  // D135_PRED
-//     MB_MODE_COUNT,  // D113_PRED
-//     MB_MODE_COUNT,  // D157_PRED
-//     MB_MODE_COUNT,  // D203_PRED
-//     MB_MODE_COUNT,  // D67_PRED
-//     MB_MODE_COUNT,  // SMOOTH_PRED
-//     MB_MODE_COUNT,  // SMOOTH_V_PRED
-//     MB_MODE_COUNT,  // SMOOTH_H_PRED
-//     MB_MODE_COUNT,  // PAETH_PRED
-//     MB_MODE_COUNT,  // NEARMV
-//     MB_MODE_COUNT,  // GLOBALMV
-//     MB_MODE_COUNT,  // NEWMV
-//     MB_MODE_COUNT,  // WARPMV
-//     MB_MODE_COUNT,  // WARP_NEWMV
-//     NEARMV,         // NEAR_NEARMV
-//     NEWMV,          // NEAR_NEWMV
-//     NEARMV,         // NEW_NEARMV
-//     GLOBALMV,       // GLOBAL_GLOBALMV
-//     NEWMV,          // NEW_NEWMV
-//     NEARMV,         // JOINT_NEWMV
-//     NEARMV,         // NEAR_NEARMV_OPTFLOW
-//     NEWMV,          // NEAR_NEWMV_OPTFLOW
-//     NEARMV,         // NEW_NEARMV_OPTFLOW
-//     NEWMV,          // NEW_NEWMV_OPTFLOW
-//     NEARMV,         // JOINT_NEWMV_OPTFLOW
-//   };
-//   assert(NELEMENTS(lut) == MB_MODE_COUNT);
-//   assert(is_inter_compound_mode(mode));
-//   return lut[mode];
-// }
+static INLINE PREDICTION_MODE compound_ref1_mode(PREDICTION_MODE mode) {
+  static const PREDICTION_MODE lut[] = {
+    MB_MODE_COUNT,  // DC_PRED
+    MB_MODE_COUNT,  // V_PRED
+    MB_MODE_COUNT,  // H_PRED
+    MB_MODE_COUNT,  // D45_PRED
+    MB_MODE_COUNT,  // D135_PRED
+    MB_MODE_COUNT,  // D113_PRED
+    MB_MODE_COUNT,  // D157_PRED
+    MB_MODE_COUNT,  // D203_PRED
+    MB_MODE_COUNT,  // D67_PRED
+    MB_MODE_COUNT,  // SMOOTH_PRED
+    MB_MODE_COUNT,  // SMOOTH_V_PRED
+    MB_MODE_COUNT,  // SMOOTH_H_PRED
+    MB_MODE_COUNT,  // PAETH_PRED
+    MB_MODE_COUNT,  // NEARMV
+    MB_MODE_COUNT,  // GLOBALMV
+    MB_MODE_COUNT,  // NEWMV
+    MB_MODE_COUNT,  // WARPMV
+    MB_MODE_COUNT,  // WARP_NEWMV
+    NEARMV,         // NEAR_NEARMV
+    NEWMV,          // NEAR_NEWMV
+    NEARMV,         // NEW_NEARMV
+    GLOBALMV,       // GLOBAL_GLOBALMV
+    NEWMV,          // NEW_NEWMV
+    NEARMV,         // JOINT_NEWMV
+    NEARMV,         // NEAR_NEARMV_OPTFLOW
+    NEWMV,          // NEAR_NEWMV_OPTFLOW
+    NEARMV,         // NEW_NEARMV_OPTFLOW
+    NEWMV,          // NEW_NEWMV_OPTFLOW
+    NEARMV,         // JOINT_NEWMV_OPTFLOW
+  };
+  assert(NELEMENTS(lut) == MB_MODE_COUNT);
+  assert(is_inter_compound_mode(mode));
+  return lut[mode];
+}
 
-// // return whether current mode is joint MVD coding mode
-// static INLINE int is_joint_mvd_coding_mode(PREDICTION_MODE mode) {
-//   return mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW;
-// }
+// return whether current mode is joint MVD coding mode
+static INLINE int is_joint_mvd_coding_mode(PREDICTION_MODE mode) {
+  return mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW;
+}
 
 // static INLINE int have_nearmv_in_inter_mode(PREDICTION_MODE mode) {
 //   return (mode == NEARMV || mode == NEAR_NEARMV || mode == NEAR_NEWMV ||
@@ -262,12 +272,12 @@ enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
 //   }
 // }
 
-// static INLINE int have_newmv_in_inter_mode(PREDICTION_MODE mode) {
-//   return (mode == NEWMV || mode == NEW_NEWMV || mode == NEAR_NEWMV ||
-//           mode == WARP_NEWMV || is_joint_mvd_coding_mode(mode) ||
-//           mode == NEAR_NEWMV_OPTFLOW || mode == NEW_NEARMV_OPTFLOW ||
-//           mode == NEW_NEWMV_OPTFLOW || mode == NEW_NEARMV);
-// }
+static INLINE int have_newmv_in_inter_mode(PREDICTION_MODE mode) {
+  return (mode == NEWMV || mode == NEW_NEWMV || mode == NEAR_NEWMV ||
+          mode == WARP_NEWMV || is_joint_mvd_coding_mode(mode) ||
+          mode == NEAR_NEWMV_OPTFLOW || mode == NEW_NEARMV_OPTFLOW ||
+          mode == NEW_NEWMV_OPTFLOW || mode == NEW_NEARMV);
+}
 // static INLINE int have_drl_index(PREDICTION_MODE mode) {
 //   return have_nearmv_in_inter_mode(mode) || have_newmv_in_inter_mode(mode);
 // }
@@ -479,7 +489,7 @@ typedef struct MB_MODE_INFO {
    ****************************************************************************/
   /**@{*/
   /*! \brief The motion vectors used by the current inter mode */
-  //int_mv mv[2];
+  int_mv mv[2];
   /*! \brief The reference frames for the MV */
   MV_REFERENCE_FRAME ref_frame[2];
   /*! \brief Transform partition type. */
@@ -694,10 +704,10 @@ typedef struct MB_MODE_INFO {
 // only physically stored for the first sunblock of a block, the info of the
 // rest subblocks in the same block are only pointed to the first subblock and
 // is not physically stored.
-// typedef struct SUBMB_INFO {
-//   /*! \brief Stored subblock mv for reference. */
-//   int_mv mv[2];
-// } SUBMB_INFO;
+typedef struct SUBMB_INFO {
+  /*! \brief Stored subblock mv for reference. */
+  int_mv mv[2];
+} SUBMB_INFO;
 
 /*! \brief Stores the subblock refinemv motion info of the current coding block
  */
@@ -809,9 +819,9 @@ static INLINE PREDICTION_MODE get_uv_mode(UV_PREDICTION_MODE mode) {
           ref_frame != NONE_FRAME;
  }
 
-// static INLINE int is_tip_ref_frame(MV_REFERENCE_FRAME ref_frame) {
-//   return ref_frame == TIP_FRAME;
-// }
+static INLINE int is_tip_ref_frame(MV_REFERENCE_FRAME ref_frame) {
+  return ref_frame == TIP_FRAME;
+}
 
  static INLINE int is_inter_block(const MB_MODE_INFO *mbmi, int tree_type) {
    return is_intrabc_block(mbmi, tree_type) ||
@@ -1065,15 +1075,15 @@ static INLINE int has_second_ref(const MB_MODE_INFO *mbmi) {
 
  PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO *mi);
 
-// static INLINE int is_global_mv_block(const MB_MODE_INFO *const mbmi,
-//                                      TransformationType type) {
-//   const PREDICTION_MODE mode = mbmi->mode;
-//   const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-//   const int block_size_allowed =
-//       AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8;
-//   return (mode == GLOBALMV || mode == GLOBAL_GLOBALMV) && type > TRANSLATION &&
-//          block_size_allowed;
-// }
+static INLINE int is_global_mv_block(const MB_MODE_INFO *const mbmi,
+                                     TransformationType type) {
+  const PREDICTION_MODE mode = mbmi->mode;
+  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+  const int block_size_allowed =
+      AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8;
+  return (mode == GLOBALMV || mode == GLOBAL_GLOBALMV) && type > TRANSLATION &&
+         block_size_allowed;
+}
 
 static INLINE int is_partition_point(BLOCK_SIZE bsize) {
   return bsize != BLOCK_4X4 && bsize < BLOCK_SIZES;
@@ -1988,7 +1998,7 @@ typedef struct macroblockd {
    * Appropriate offset inside cm->mi_params.submi_grid_base based on current
    * mi_row and mi_col.
    */
-  //SUBMB_INFO **submi;
+  SUBMB_INFO **submi;
 
   /*!
    * True if 4x4 block above the current block is available.
@@ -2598,28 +2608,28 @@ static INLINE TxSetType av2_get_ext_tx_set_type(TX_SIZE tx_size, int is_inter,
   }
 }
 
-// // Maps tx set types to the indices.
-// static const int ext_tx_set_index[2][EXT_TX_SET_TYPES] = {
-//   { // Intra
-//     0, -1, 2, 3, -1, -1, -1, -1, 1, 1 },
-//   { // Inter
-//     0, 3, 4, 5, -1, -1, 2, 1, 1, 4 },
-// };
+ // Maps tx set types to the indices.
+ static const int ext_tx_set_index[2][EXT_TX_SET_TYPES] = {
+   { // Intra
+     0, -1, 2, 3, -1, -1, -1, -1, 1, 1 },
+   { // Inter
+     0, 3, 4, 5, -1, -1, 2, 1, 1, 4 },
+ };
 
-// static INLINE int get_ext_tx_set(TX_SIZE tx_size, int is_inter,
-//                                  int use_reduced_set) {
-//   const TxSetType set_type =
-//       av2_get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
-//   return ext_tx_set_index[is_inter][set_type];
-// }
+ static INLINE int get_ext_tx_set(TX_SIZE tx_size, int is_inter,
+                                  int use_reduced_set) {
+   const TxSetType set_type =
+       av2_get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
+   return ext_tx_set_index[is_inter][set_type];
+ }
 
-// static INLINE int get_ext_tx_types(TX_SIZE tx_size, int is_inter,
-//                                    int use_reduced_set) {
-//   const int set_type =
-//       av2_get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
-//   return is_inter ? av2_num_ext_tx_set[set_type]
-//                   : av2_num_ext_tx_set_intra[set_type];
-// }
+ static INLINE int get_ext_tx_types(TX_SIZE tx_size, int is_inter,
+                                    int use_reduced_set) {
+   const int set_type =
+       av2_get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
+   return is_inter ? av2_num_ext_tx_set[set_type]
+                   : av2_num_ext_tx_set_intra[set_type];
+ }
 
 // static INLINE TX_SIZE tx_size_from_tx_mode(BLOCK_SIZE bsize, TX_MODE tx_mode) {
 //   const TX_SIZE largest_tx_size = tx_mode_to_biggest_tx_size[tx_mode];

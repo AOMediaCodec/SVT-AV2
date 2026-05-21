@@ -247,7 +247,7 @@ static INLINE void lower_mv_precision(Mv* mv, int allow_hp, int is_integer) {
     }
 }
 
-static INLINE void get_mv_projection(Mv* output, Mv ref, int num, int den) {
+static INLINE void SV1_get_mv_projection(Mv* output, Mv ref, int num, int den) {
     den                 = AOMMIN(den, MAX_FRAME_DISTANCE);
     num                 = num > 0 ? AOMMIN(num, MAX_FRAME_DISTANCE) : AOMMAX(num, -MAX_FRAME_DISTANCE);
     const int mv_row    = ROUND_POWER_OF_TWO_SIGNED(ref.y * num * div_mult[den], 14);
@@ -343,7 +343,7 @@ static INLINE int bsize_to_max_depth(BlockSize bsize) {
     return depth;
 }
 
-static INLINE PredictionMode compound_ref0_mode(PredictionMode mode) {
+static INLINE PredictionMode SV1_compound_ref0_mode(PredictionMode mode) {
     static PredictionMode lut[] = {
         SV1_MB_MODE_COUNT, // SV1_DC_PRED
         SV1_MB_MODE_COUNT, // SV1_V_PRED
@@ -387,11 +387,11 @@ static INLINE PredictionMode compound_ref0_mode(PredictionMode mode) {
 #endif
     };
     assert(NELEMENTS(lut) == SV1_MB_MODE_COUNT);
-    assert(is_inter_compound_mode(mode));
+    assert(SV1_is_inter_compound_mode(mode));
     return lut[mode];
 }
 
-static INLINE PredictionMode compound_ref1_mode(PredictionMode mode) {
+static INLINE PredictionMode SV1_compound_ref1_mode(PredictionMode mode) {
     static PredictionMode lut[] = {
         SV1_MB_MODE_COUNT, // SV1_DC_PRED
         SV1_MB_MODE_COUNT, // SV1_V_PRED
@@ -435,7 +435,7 @@ static INLINE PredictionMode compound_ref1_mode(PredictionMode mode) {
 #endif
     };
     assert(NELEMENTS(lut) == SV1_MB_MODE_COUNT);
-    assert(is_inter_compound_mode(mode));
+    assert(SV1_is_inter_compound_mode(mode));
     return lut[mode];
 }
 
@@ -443,8 +443,8 @@ static INLINE bool is_motion_variation_allowed_bsize(const BlockSize bsize) {
     return (SV1_block_size_wide[bsize] >= 8 && SV1_block_size_high[bsize] >= 8);
 }
 
-static INLINE int is_global_mv_block(const PredictionMode mode, const BlockSize bsize, TransformationType type) {
-    return (mode == SV1_GLOBALMV || mode == SV1_GLOBAL_GLOBALMV) && type > TRANSLATION &&
+static INLINE int SV1_is_global_mv_block(const PredictionMode mode, const BlockSize bsize, SV1_TransformationType type) {
+    return (mode == SV1_GLOBALMV || mode == SV1_GLOBAL_GLOBALMV) && type > SV1_TRANSLATION &&
         is_motion_variation_allowed_bsize(bsize);
 }
 

@@ -544,12 +544,12 @@ typedef struct GmControls {
     // 0: generate GM params for both list_0 and list_1, 1: do not generate GM params for list_1 if
     // list_0/ref_idx_0 is id
     uint8_t identiy_exit;
-    // GM supports three models: TRANSLATION, ROTZOOM, AFFINE. Set the start and end models to be searched
-    // Set the starting model to be searched for GM (TRANSLATION, ROTZOOM, AFFINE)
+    // GM supports three models: SV1_TRANSLATION, SV1_ROTZOOM, SV1_AFFINE. Set the start and end models to be searched
+    // Set the starting model to be searched for GM (SV1_TRANSLATION, SV1_ROTZOOM, SV1_AFFINE)
     uint8_t search_start_model;
-    // Set the end model to be searched for GM (TRANSLATION, ROTZOOM, AFFINE)
+    // Set the end model to be searched for GM (SV1_TRANSLATION, SV1_ROTZOOM, SV1_AFFINE)
     uint8_t search_end_model;
-    // when true, don't inject GM candidates if one or both of the GM types is IDENTITY. When false, allow IDENTITY to be tested
+    // when true, don't inject GM candidates if one or both of the GM types is SV1_IDENTITY. When false, allow SV1_IDENTITY to be tested
     uint8_t skip_identity;
     // 0: Do not bypass GM search based on the uniformity of motion estimation MVs. 1 : Enable bypass of GM search on ME MVs
     uint8_t bypass_based_on_me;

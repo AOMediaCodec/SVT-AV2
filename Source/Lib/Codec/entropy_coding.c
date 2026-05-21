@@ -273,12 +273,12 @@ MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t nu
     }
 
     if (frm_hdr->force_integer_mv == 0) {
-        const TransformationType gm_type = pcs->ppcs->global_motion[rf0].wmtype;
-        if (is_global_mv_block(mode, bsize, gm_type)) {
+        const SV1_TransformationType gm_type = pcs->ppcs->global_motion[rf0].wmtype;
+        if (SV1_is_global_mv_block(mode, bsize, gm_type)) {
             return SV1_SIMPLE_TRANSLATION;
         }
     }
-    if (is_motion_variation_allowed_bsize(bsize) && is_inter_singleref_mode(mode) && rf1 != SV1_INTRA_FRAME &&
+    if (is_motion_variation_allowed_bsize(bsize) && SV1_is_inter_singleref_mode(mode) && rf1 != SV1_INTRA_FRAME &&
         !(rf1 > SV1_INTRA_FRAME)) // is_motion_variation_allowed_compound
     {
         if (overlappable_neighbors == 0) {
@@ -379,10 +379,10 @@ int svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const Block
     if (MIN(SV1_mi_size_wide[bsize], SV1_mi_size_high[bsize]) < 2) {
         return 0;
     }
-    const uint8_t is_compound = is_inter_compound_mode(block_mi->mode);
+    const uint8_t is_compound = SV1_is_inter_compound_mode(block_mi->mode);
     // Now check if all global motion is non translational
     for (int ref = 0; ref < 1 + is_compound; ++ref) {
-        if (pcs->global_motion[block_mi->ref_frame[ref]].wmtype == TRANSLATION) {
+        if (pcs->global_motion[block_mi->ref_frame[ref]].wmtype == SV1_TRANSLATION) {
             return 0;
         }
     }
@@ -854,19 +854,18 @@ int svt_aom_is_interintra_allowed(const MbModeInfo* mbmi) {
 int svt_aom_is_interintra_wedge_used(BlockSize bsize);
 
 static AVM_INLINE void write_intra_uv_mode(MACROBLOCKD* const xd, CFL_ALLOWED_TYPE cfl_allowed, avm_writer* w) {
-    UNUSED(cfl_allowed);
     FRAME_CONTEXT*      ec_ctx = xd->tile_ctx;
     MB_MODE_INFO* const mbmi   = xd->mi[0];
-    //if (cfl_allowed) {
-    //    const int cfl_ctx = get_cfl_ctx(xd);
-    //    avm_write_symbol(w, mbmi->uv_mode == UV_CFL_PRED, ec_ctx->cfl_cdf[cfl_ctx],
-    //        2);
-    //    if (mbmi->uv_mode == UV_CFL_PRED) return;
-    //}
+    if (cfl_allowed) {
+        const int cfl_ctx = get_cfl_ctx(xd);
+        avm_write_symbol(w, mbmi->uv_mode == UV_CFL_PRED, ec_ctx->cfl_cdf[cfl_ctx],
+            2);
+        if (mbmi->uv_mode == UV_CFL_PRED) return;
+    }
 
     const int uv_mode_idx = mbmi->uv_mode_idx;
     assert(uv_mode_idx >= 0 && uv_mode_idx < UV_INTRA_MODES);
-    const int context      = 0; // av2_is_directional_mode(mbmi->mode) ? 1 : 0;
+    const int context      = av2_is_directional_mode(mbmi->mode) ? 1 : 0;
     int       mode_set_low = AVMMIN(uv_mode_idx, CHROMA_INTRA_MODE_INDEX_COUNT - 1);
     avm_write_symbol(w, mode_set_low, ec_ctx->uv_mode_cdf[context], CHROMA_INTRA_MODE_INDEX_COUNT);
     if (mode_set_low == (CHROMA_INTRA_MODE_INDEX_COUNT - 1)) {
@@ -1324,9 +1323,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCKD* xd
 
     // // If segment skip is not enabled code the mode.
     // if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
-    //   if (is_inter_compound_mode(mode))
+    //   if (SV1_is_inter_compound_mode(mode))
     //     write_inter_compound_mode(xd, w, mode, cm, mbmi, mode_ctx);
-    //   else if (is_inter_singleref_mode(mode))
+    //   else if (SV1_is_inter_singleref_mode(mode))
     //     write_inter_mode(w, mode, ec_ctx, mode_ctx, cm, xd, mbmi, bsize);
 
     //   if (cm->seq_params.enable_adaptive_mvd && allow_amvd_mode(mode)) {
@@ -1547,7 +1546,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCKD* xd
     //     assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
     //   } else {
     //     assert(cpi->common.current_frame.reference_mode != SINGLE_REFERENCE &&
-    //            is_inter_compound_mode(mbmi->mode) &&
+    //            SV1_is_inter_compound_mode(mbmi->mode) &&
     //            (mbmi->motion_mode == SIMPLE_TRANSLATION ||
     //             is_compound_warp_causal_allowed(cm, xd, mbmi)));
     //     assert(masked_compound_used);
@@ -2089,19 +2088,17 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
                                           bsize,
                                           &ptree->chroma_ref_info);
     if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
-        // TODO: Re-add this assert
-        //assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
-        //    !cm->bridge_frame_info.is_bridge_frame,
-        //    p == derived_partition));
+        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
+            !cm->bridge_frame_info.is_bridge_frame,
+            p == derived_partition));
         return derived_partition;
     }
 
     derived_partition = only_allowed_partition(partition_allowed);
     if (derived_partition != PARTITION_INVALID) {
-        // TODO: Re-add this assert
-        //assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
-        //    !cm->bridge_frame_info.is_bridge_frame,
-        //    p == derived_partition));
+        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
+            !cm->bridge_frame_info.is_bridge_frame,
+            p == derived_partition));
         return derived_partition;
     }
     FRAME_CONTEXT* ec_ctx = xd->tile_ctx;

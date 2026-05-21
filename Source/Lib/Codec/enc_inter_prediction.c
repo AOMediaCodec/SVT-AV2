@@ -65,7 +65,7 @@ static INLINE Mv clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* src_
     assert(ss_x <= 1);
     assert(ss_y <= 1);
 
-    clamp_mv(&clamped_mv,
+    SV1_clamp_mv(&clamped_mv,
              xd->mb_to_left_edge * (1 << (1 - ss_x)) - spel_left,
              xd->mb_to_right_edge * (1 << (1 - ss_x)) + spel_right,
              xd->mb_to_top_edge * (1 << (1 - ss_y)) - spel_top,
@@ -3299,7 +3299,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
             PictureBufferDesc*   ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
             WarpedMotionParams*  wm_params = ref_itr ? wm_params_1 : wm_params_0;
             bool                 is_wm     = block_mi->motion_mode == SV1_WARPED_CAUSAL ||
-                is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : TRANSLATION);
+                SV1_is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : SV1_TRANSLATION);
             // for 4xN blocks, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec)
             assert(IMPLIES(is_wm, bwidth >= 8 && bheight >= 8));
             if (ref_itr /*&& is_compound*/) {
@@ -3405,8 +3405,8 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                 // for block dimensions where chroma would be 4, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec),
                 // so use translation prediction for chroma
                 bool is_wm = (block_mi->motion_mode == SV1_WARPED_CAUSAL ||
-                              is_global_mv_block(
-                                  block_mi->mode, bsize_uv, wm_params ? wm_params->wmtype : TRANSLATION)) &&
+                              SV1_is_global_mv_block(
+                                  block_mi->mode, bsize_uv, wm_params ? wm_params->wmtype : SV1_TRANSLATION)) &&
                     bwidth_uv >= 8 && bheight_uv >= 8;
                 if (ref_itr /*&& is_compound*/) {
                     conv_params_cb.do_average            = 1;
@@ -3839,7 +3839,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                                              ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand        = cand_bf->cand;
     const uint8_t                bit_depth   = hbd_md ? pcs->scs->static_config.encoder_bit_depth : SVT_EIGHT_BIT;
-    const uint8_t                is_compound = is_inter_compound_mode(cand->block_mi.mode);
+    const uint8_t                is_compound = SV1_is_inter_compound_mode(cand->block_mi.mode);
 
     PictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
     ;

@@ -31,15 +31,15 @@
 #include "global_me.h"
 #include "aom_dsp_rtcd.h"
 #include "avm_compat/av2/encoder/rd.h"
-#define MAX_OFFSET_WIDTH 64
-#define MAX_OFFSET_HEIGHT 0
+#define SV1_MAX_OFFSET_WIDTH 64
+#define SV1_MAX_OFFSET_HEIGHT 0
 #define MFMV_STACK_SIZE 3
 
 static void set_global_motion_field(PictureControlSet* pcs) {
     // Init Global Motion Vector
     uint8_t frame_index;
     for (frame_index = SV1_INTRA_FRAME; frame_index <= SV1_ALTREF_FRAME; ++frame_index) {
-        pcs->ppcs->global_motion[frame_index].wmtype   = IDENTITY;
+        pcs->ppcs->global_motion[frame_index].wmtype   = SV1_IDENTITY;
         pcs->ppcs->global_motion[frame_index].alpha    = 0;
         pcs->ppcs->global_motion[frame_index].beta     = 0;
         pcs->ppcs->global_motion[frame_index].delta    = 0;
@@ -64,8 +64,8 @@ static void set_global_motion_field(PictureControlSet* pcs) {
         ppcs->global_motion[frame_index] = ppcs->global_motion_estimation[list_idx][ref_idx];
         uint8_t sf = ppcs->gm_downsample_level == GM_DOWN ? 2 : ppcs->gm_downsample_level == GM_DOWN16 ? 4 : 1;
         svt_aom_upscale_wm_params(&ppcs->global_motion[frame_index], sf);
-        if (ppcs->global_motion[frame_index].wmtype == TRANSLATION) {
-            // The offset to derive the translation is different when the wmtype is TRANSLATION. Therefore,
+        if (ppcs->global_motion[frame_index].wmtype == SV1_TRANSLATION) {
+            // The offset to derive the translation is different when the wmtype is SV1_TRANSLATION. Therefore,
             // for translation convert the param to the correct offset.
             ppcs->global_motion[frame_index].wmmat[0] =
                 convert_to_trans_prec(ppcs->frm_hdr.allow_high_precision_mv, ppcs->global_motion[frame_index].wmmat[0])
@@ -74,7 +74,7 @@ static void set_global_motion_field(PictureControlSet* pcs) {
                 convert_to_trans_prec(ppcs->frm_hdr.allow_high_precision_mv, ppcs->global_motion[frame_index].wmmat[1])
                 << GM_TRANS_ONLY_PREC_DIFF;
 
-            // For TRANSLATION type global motion models, svt_aom_gm_get_motion_vector_enc() gives
+            // For SV1_TRANSLATION type global motion models, svt_aom_gm_get_motion_vector_enc() gives
             // the wrong motion vector due to an AV1 spec bug.
             //
             // gm->wmmat[0] is supposed to be the horizontal translation, and so should
@@ -488,8 +488,8 @@ static int get_block_position(Av1Common* cm, int* mi_r, int* mi_c, int blk_row, 
         return 0;
     }
 
-    if (row < base_blk_row - (MAX_OFFSET_HEIGHT >> 3) || row >= base_blk_row + 8 + (MAX_OFFSET_HEIGHT >> 3) ||
-        col < base_blk_col - (MAX_OFFSET_WIDTH >> 3) || col >= base_blk_col + 8 + (MAX_OFFSET_WIDTH >> 3)) {
+    if (row < base_blk_row - (SV1_MAX_OFFSET_HEIGHT >> 3) || row >= base_blk_row + 8 + (SV1_MAX_OFFSET_HEIGHT >> 3) ||
+        col < base_blk_col - (SV1_MAX_OFFSET_WIDTH >> 3) || col >= base_blk_col + 8 + (SV1_MAX_OFFSET_WIDTH >> 3)) {
         return 0;
     }
 
@@ -554,7 +554,7 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
 
                 if (pos_valid) {
                     ref_frame_offset = -ref_frame_offset;
-                    get_mv_projection(&this_mv, fwd_mv, start_to_current_frame_offset, ref_frame_offset);
+                    SV1_get_mv_projection(&this_mv, fwd_mv, start_to_current_frame_offset, ref_frame_offset);
                     pos_valid = get_block_position(cm, &mi_r, &mi_c, blk_row, blk_col, this_mv, 0);
                 }
 
@@ -636,7 +636,7 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
                     abs(start_to_current_frame_offset) <= MAX_FRAME_DISTANCE;
 
                 if (pos_valid) {
-                    get_mv_projection(&this_mv, fwd_mv, start_to_current_frame_offset, ref_frame_offset);
+                    SV1_get_mv_projection(&this_mv, fwd_mv, start_to_current_frame_offset, ref_frame_offset);
                     pos_valid = get_block_position(cm, &mi_r, &mi_c, blk_row, blk_col, this_mv, dir >> 1);
                 }
 
