@@ -219,7 +219,7 @@ static int exhaustive_mesh_search(IntraBcContext* x, Mv* ref_mv, Mv* best_mv, in
 
     assert(step >= 1);
 
-    clamp_mv(&fcenter_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
+    SV1_clamp_mv(&fcenter_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
     *best_mv = fcenter_mv;
     best_sad = fn_ptr->sdf(what->buf, what->stride, get_buf_from_mv(in_what, &fcenter_mv), in_what->stride) +
         mvsad_err_cost(x, &fcenter_mv, ref_mv, sad_per_bit);
@@ -313,7 +313,7 @@ int svt_av2_diamond_search_sad_c(IntraBcContext* x, const SearchSiteConfig* cfg,
     const int         tot_steps = (cfg->ss_count / cfg->searches_per_step) - search_param;
 
     const Mv fcenter_mv = {{center_mv->x >> 3, center_mv->y >> 3}};
-    clamp_mv(ref_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
+    SV1_clamp_mv(ref_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
     ref_row    = ref_mv->y;
     ref_col    = ref_mv->x;
     *num00     = 0;
@@ -673,8 +673,8 @@ int svt_av2_obmc_full_pixel_search(ModeDecisionContext* ctx, IntraBcContext* x, 
     const int      search_range = ctx->obmc_ctrls.fpel_search_range;
     *dst_mv                     = *mvp_full;
     x->approx_inter_rate        = ctx->approx_inter_rate;
-    clamp_mv(dst_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
-    clamp_mv(dst_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
+    SV1_clamp_mv(dst_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
+    SV1_clamp_mv(dst_mv, x->mv_limits.col_min, x->mv_limits.col_max, x->mv_limits.row_min, x->mv_limits.row_max);
     int thissme = obmc_refining_search_sad(
         x, wsrc, mask, dst_mv, sadpb, search_range, fn_ptr, ref_mv, is_second, ctx->obmc_ctrls.fpel_search_diag);
     if (thissme < INT_MAX) {

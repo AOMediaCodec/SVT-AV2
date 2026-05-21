@@ -47,8 +47,8 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
     //final gm controls will be set later for the final gm detection pass.
     pcs->gm_ctrls.enabled                 = 1;
     pcs->gm_ctrls.identiy_exit            = 1;
-    pcs->gm_ctrls.search_start_model      = TRANSLATION;
-    pcs->gm_ctrls.search_end_model        = ROTZOOM;
+    pcs->gm_ctrls.search_start_model      = SV1_TRANSLATION;
+    pcs->gm_ctrls.search_end_model        = SV1_ROTZOOM;
     pcs->gm_ctrls.bypass_based_on_me      = 1;
     pcs->gm_ctrls.params_refinement_steps = 2;
     pcs->gm_ctrls.downsample_level        = GM_FULL;
@@ -127,7 +127,7 @@ void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControl
             0, //list_idx/ref_idx used for generating correspondences when correspondence_method is MV-based. That is incompatable with pp, so just send 0; it won't be used
             0);
 
-        if (wm_tmp[0].wmtype != IDENTITY) {
+        if (wm_tmp[0].wmtype != SV1_IDENTITY) {
             pcs->gm_pp_detected = true;
             break;
         }
@@ -141,10 +141,10 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
     PictureBufferDesc* sixteenth_picture_ptr = pa_reference_object->sixteenth_downsampled_picture_ptr;
     // Initilize global motion to be OFF for all references frames.
     memset(pcs->is_global_motion, false, MAX_NUM_OF_REF_PIC_LIST * REF_LIST_MAX_DEPTH);
-    // Initilize wmtype to be IDENTITY for all references frames
+    // Initilize wmtype to be SV1_IDENTITY for all references frames
     for (uint32_t list_index = REF_LIST_0; list_index < MAX_NUM_OF_REF_PIC_LIST; ++list_index) {
         for (uint32_t ref_pic_index = 0; ref_pic_index < REF_LIST_MAX_DEPTH; ++ref_pic_index) {
-            pcs->global_motion_estimation[list_index][ref_pic_index].wmtype = IDENTITY;
+            pcs->global_motion_estimation[list_index][ref_pic_index].wmtype = SV1_IDENTITY;
         }
     }
     // Derive total_me_sad
@@ -279,7 +279,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
 
             if (pcs->gm_ctrls.identiy_exit) {
                 if (list_index == 0) {
-                    if (pcs->global_motion_estimation[0][0].wmtype == IDENTITY) {
+                    if (pcs->global_motion_estimation[0][0].wmtype == SV1_IDENTITY) {
                         break;
                     }
                 }
@@ -294,7 +294,7 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
         // Ref Picture Loop
         for (uint32_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
             pcs->is_global_motion[list_index][ref_pic_index] = false;
-            if (pcs->global_motion_estimation[list_index][ref_pic_index].wmtype != IDENTITY) {
+            if (pcs->global_motion_estimation[list_index][ref_pic_index].wmtype != SV1_IDENTITY) {
                 pcs->is_global_motion[list_index][ref_pic_index] = true;
 
                 pcs->is_gm_on = 1;
@@ -372,10 +372,10 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
         SVT_MALLOC_ARRAY_NO_CHECK(params_by_motion[m].inliers, 2 * size_correspondence);
     }
 
-    assert(pcs->gm_ctrls.search_start_model > IDENTITY);
-    assert(pcs->gm_ctrls.search_end_model <= AFFINE);
+    assert(pcs->gm_ctrls.search_start_model > SV1_IDENTITY);
+    assert(pcs->gm_ctrls.search_end_model <= SV1_AFFINE);
     assert(pcs->gm_ctrls.search_start_model <= pcs->gm_ctrls.search_end_model);
-    for (TransformationType model = pcs->gm_ctrls.search_start_model; model <= pcs->gm_ctrls.search_end_model;
+    for (SV1_TransformationType model = pcs->gm_ctrls.search_start_model; model <= pcs->gm_ctrls.search_end_model;
          ++model) {
         int64_t best_warp_error = INT64_MAX;
 
@@ -392,7 +392,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
 
             //upscale the param before doing refinement
             svt_aom_upscale_wm_params(&tmp_wm_params, sf);
-            if (tmp_wm_params.wmtype != IDENTITY) {
+            if (tmp_wm_params.wmtype != SV1_IDENTITY) {
                 const int params_cost = svt_aom_gm_get_params_cost(&tmp_wm_params, ref_params, allow_high_precision_mv);
 
                 const int64_t warp_error = svt_av2_refine_integerized_param(&pcs->gm_ctrls,
@@ -425,19 +425,19 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
             global_motion = default_warp_params;
         }
 
-        if (global_motion.wmtype == IDENTITY) {
+        if (global_motion.wmtype == SV1_IDENTITY) {
             continue;
         }
 
         // If the best error advantage found doesn't meet the threshold for
-        // this motion type, revert to IDENTITY.
+        // this motion type, revert to SV1_IDENTITY.
         if (!svt_av2_is_enough_erroradvantage(
                 (double)best_warp_error / ref_sad_error,
                 svt_aom_gm_get_params_cost(&global_motion, ref_params, allow_high_precision_mv),
                 GM_ERRORADV_TR_0)) {
             global_motion = default_warp_params;
         }
-        if (global_motion.wmtype != IDENTITY) {
+        if (global_motion.wmtype != SV1_IDENTITY) {
             break;
         }
     }

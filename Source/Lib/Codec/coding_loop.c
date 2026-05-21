@@ -1064,7 +1064,7 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
     blk_ptr->block_has_coeff = (blk_ptr->y_has_coeff || blk_ptr->u_has_coeff || blk_ptr->v_has_coeff);
 }
 
-#define REFMVS_LIMIT ((1 << 12) - 1)
+#define SV1_REFMVS_LIMIT ((1 << 12) - 1)
 
 static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm, MbModeInfo mi, int mi_row, int mi_col,
                                int x_mis, int y_mis, ReferenceObject* object_ptr) {
@@ -1082,9 +1082,9 @@ static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm
 
 #if CONFIG_TMVP_IMPROVEMENT
             if (mi.block_mi.ref_frame[0] > SV1_INTRA_FRAME && mi.block_mi.ref_frame[1] == SV1_NONE_FRAME) {
-                if ((abs(mi.block_mi.mv[0].y) <= REFMVS_LIMIT) &&
+                if ((abs(mi.block_mi.mv[0].y) <= SV1_REFMVS_LIMIT) &&
 
-                    (abs(mi.block_mi.mv[0].x) <= REFMVS_LIMIT)) {
+                    (abs(mi.block_mi.mv[0].x) <= SV1_REFMVS_LIMIT)) {
                     mv->ref_frame = mi.block_mi.ref_frame[0];
                     mv->mv.as_int = mi.block_mi.mv[0].as_int;
                 }
@@ -1097,8 +1097,8 @@ static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm
                         if (ref_idx) {
                             continue;
                         }
-                        if ((abs(mi.block_mi.mv[idx].y) > REFMVS_LIMIT) ||
-                            (abs(mi.block_mi.mv[idx].x) > REFMVS_LIMIT)) {
+                        if ((abs(mi.block_mi.mv[idx].y) > SV1_REFMVS_LIMIT) ||
+                            (abs(mi.block_mi.mv[idx].x) > SV1_REFMVS_LIMIT)) {
                             continue;
                         }
                         mv->ref_frame = ref_frame;

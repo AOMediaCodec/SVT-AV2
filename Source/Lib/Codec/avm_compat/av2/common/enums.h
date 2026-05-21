@@ -1351,10 +1351,10 @@ typedef uint8_t TXFM_CONTEXT;
  #define FRAME_BUFFERS \
    (REF_FRAMES + 1 + INTER_REFS_PER_FRAME) * AVM_MAX_NUM_STREAMS
 
-//#define TIP_FRAME (MODE_CTX_REF_FRAMES - 1)
-//#define TIP_FRAME_INDEX (INTER_REFS_PER_FRAME + 1)
-//#define SINGLE_REF_FRAMES (INTER_REFS_PER_FRAME + 2)
-//#define MAX_COMPOUND_REF_INDEX (SINGLE_REF_FRAMES - 1)
+#define TIP_FRAME (MODE_CTX_REF_FRAMES - 1)
+#define TIP_FRAME_INDEX (INTER_REFS_PER_FRAME + 1)
+#define SINGLE_REF_FRAMES (INTER_REFS_PER_FRAME + 2)
+#define MAX_COMPOUND_REF_INDEX (SINGLE_REF_FRAMES - 1)
 
 // Note: It includes single and compound references. So, it can take values from
 // NONE_FRAME to (MODE_CTX_REF_FRAMES - 1). Hence, it is not defined as an enum.

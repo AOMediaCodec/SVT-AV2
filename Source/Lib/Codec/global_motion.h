@@ -48,7 +48,7 @@ int svt_av2_is_enough_erroradvantage(double best_erroradvantage, int params_cost
 // Returns the av1_warp_error between "dst" and the result of applying the
 // motion params that result from fine-tuning "wm" to "ref". Note that "wm" is
 // modified in place.
-int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm, TransformationType wmtype,
+int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParams* wm, SV1_TransformationType wmtype,
                                          uint8_t* ref, int r_width, int r_height, int r_stride, uint8_t* dst,
                                          int d_width, int d_height, int d_stride, int n_refinements, uint8_t chess_refn,
                                          int64_t best_frame_error, uint32_t pic_sad, int params_cost);
@@ -72,7 +72,7 @@ void gm_compute_correspondence(PictureParentControlSet* pcs, uint8_t* frm_buffer
   number of inlier feature points for each motion. Params for which the
   num_inliers entry is 0 should be ignored by the caller.
 */
-void determine_gm_params(TransformationType type, MotionModel* params_by_motion, int num_motions,
+void determine_gm_params(SV1_TransformationType type, MotionModel* params_by_motion, int num_motions,
                          Correspondence* correspondences, int num_correspondences);
 #ifdef __cplusplus
 } // extern "C"

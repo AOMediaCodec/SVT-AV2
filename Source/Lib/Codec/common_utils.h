@@ -54,7 +54,6 @@ extern const TxSize  blocksize_to_txsize[SV1_BLOCK_SIZES_ALL];
 
 extern const BlockSize svt_aom_ss_size_lookup[SV1_BLOCK_SIZES_ALL][2][2];
 
-extern const int32_t av1_num_ext_tx_set[SV1_EXT_TX_SET_TYPES];
 extern const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES];
 
 static INLINE SV1_TxSetType get_ext_tx_set_type(TxSize tx_size, int32_t is_inter, int32_t use_reduced_set) {
@@ -75,19 +74,6 @@ static INLINE SV1_TxSetType get_ext_tx_set_type(TxSize tx_size, int32_t is_inter
     } else {
         return (tx_size_sqr == SV1_TX_16X16 ? SV1_EXT_TX_SET_DTT4_IDTX : SV1_EXT_TX_SET_DTT4_IDTX_1DDCT);
     }
-}
-
-static INLINE int32_t get_ext_tx_types(TxSize tx_size, int32_t is_inter, int32_t use_reduced_set) {
-    const int32_t set_type = get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
-    return av1_num_ext_tx_set[set_type];
-}
-
-// Maps tx set types to the indices.
-extern const int32_t ext_tx_set_index[2][SV1_EXT_TX_SET_TYPES];
-
-static INLINE int32_t get_ext_tx_set(TxSize tx_size, int32_t is_inter, int32_t use_reduced_set) {
-    const SV1_TxSetType set_type = get_ext_tx_set_type(tx_size, is_inter, use_reduced_set);
-    return ext_tx_set_index[is_inter][set_type];
 }
 
 static INLINE uint8_t* SV1_set_levels(uint8_t* const levels_buf, const int32_t width) {

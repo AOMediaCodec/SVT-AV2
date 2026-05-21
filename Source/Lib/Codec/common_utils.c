@@ -195,9 +195,6 @@ const TxSize SV1_txsize_sqr_up_map[SV1_TX_SIZES_ALL] = {
     SV1_TX_64X64, // SV1_TX_64X16
 };
 
-// Number of transform types in each set type
-const int32_t av1_num_ext_tx_set[SV1_EXT_TX_SET_TYPES] = {1, 2, 5, 7, 12, 16};
-
 const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0},
@@ -205,11 +202,6 @@ const int32_t av1_ext_tx_used[SV1_EXT_TX_SET_TYPES][TX_TYPES] = {
     {1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0},
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0},
     {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
-};
-
-const int32_t ext_tx_set_index[2][SV1_EXT_TX_SET_TYPES] = {
-    {0, -1, 2, 1, -1, -1}, // Intra
-    {0, 3, -1, -1, 2, 1} // Inter
 };
 
 const uint8_t SV1_mi_size_wide_log2[SV1_BLOCK_SIZES_ALL] = {0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3,

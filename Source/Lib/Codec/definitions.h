@@ -1150,7 +1150,7 @@ static INLINE bool is_inter_mode(PredictionMode mode) {
     return mode >= SV1_SINGLE_INTER_MODE_START && mode < SV1_COMP_INTER_MODE_END;
 }
 
-static INLINE int32_t is_inter_compound_mode(PredictionMode mode) {
+static INLINE int32_t SV1_is_inter_compound_mode(PredictionMode mode) {
 #if CONFIG_NEW_INTER_MODES
     return mode >= SV1_COMP_INTER_MODE_START && mode <= SV1_COMP_INTER_MODE_END;
 #else
@@ -1158,7 +1158,7 @@ static INLINE int32_t is_inter_compound_mode(PredictionMode mode) {
 #endif
 }
 
-static INLINE int is_inter_singleref_mode(PredictionMode mode) {
+static INLINE int SV1_is_inter_singleref_mode(PredictionMode mode) {
     return mode >= SV1_SINGLE_INTER_MODE_START && mode < SV1_SINGLE_INTER_MODE_END;
 }
 
@@ -1297,12 +1297,12 @@ typedef struct LoopFilterInfoN {
 #define GM_ALPHA_MIN -GM_ALPHA_MAX
 
 enum {
-    IDENTITY    = 0, // identity transformation, 0-parameter
-    TRANSLATION = 1, // translational motion 2-parameter
-    ROTZOOM     = 2, // simplified affine with rotation + zoom only, 4-parameter
-    AFFINE      = 3, // affine, 6-parameter
-    TRANS_TYPES,
-} UENUM1BYTE(TransformationType);
+    SV1_IDENTITY    = 0, // identity transformation, 0-parameter
+    SV1_TRANSLATION = 1, // translational motion 2-parameter
+    SV1_ROTZOOM     = 2, // simplified affine with rotation + zoom only, 4-parameter
+    SV1_AFFINE      = 3, // affine, 6-parameter
+    SV1_TRANS_TYPES,
+} UENUM1BYTE(SV1_TransformationType);
 
 #define MAX_PARAMDIM 6
 
@@ -1314,7 +1314,7 @@ enum {
 typedef struct {
     int32_t            wmmat[8];
     int16_t            alpha, beta, gamma, delta;
-    TransformationType wmtype;
+    SV1_TransformationType wmtype;
     int8_t             invalid;
 } WarpedMotionParams;
 
@@ -1333,7 +1333,7 @@ typedef struct ScaleFactors {
 static const WarpedMotionParams default_warp_params = {
     {0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS)},
     0, 0, 0, 0,
-    IDENTITY,
+    SV1_IDENTITY,
     0,
 };
 
