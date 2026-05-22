@@ -257,58 +257,6 @@ uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd) {
     }
 }
 
-#if !SHUT_OBMC
-//****************************************************************************************************//
-
-/*********************************************************************
-* svt_aom_motion_mode_allowed
-*   checks the motion modes that are allowed for the current block
-*********************************************************************/
-MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t num_proj_ref,
-                                       uint32_t overlappable_neighbors, const BlockSize bsize, MvReferenceFrame rf0,
-                                       MvReferenceFrame rf1, PredictionMode mode) {
-    FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-    if (!frm_hdr->is_motion_mode_switchable) {
-        return SV1_SIMPLE_TRANSLATION;
-    }
-
-    if (frm_hdr->force_integer_mv == 0) {
-        const SV1_TransformationType gm_type = pcs->ppcs->global_motion[rf0].wmtype;
-        if (SV1_is_global_mv_block(mode, bsize, gm_type)) {
-            return SV1_SIMPLE_TRANSLATION;
-        }
-    }
-    if (is_motion_variation_allowed_bsize(bsize) && SV1_is_inter_singleref_mode(mode) && rf1 != SV1_INTRA_FRAME &&
-        !(rf1 > SV1_INTRA_FRAME)) // is_motion_variation_allowed_compound
-    {
-        if (overlappable_neighbors == 0) {
-            return SV1_SIMPLE_TRANSLATION;
-        }
-
-        if (frm_hdr->allow_warped_motion &&
-            /* TODO(JS): when scale is added, put: !av1_is_scaled(&(xd->block_refs[0]->sf)) && */
-            num_proj_ref >= 1) {
-            if (frm_hdr->force_integer_mv) {
-#if SHUT_OBMC
-                return SV1_SIMPLE_TRANSLATION;
-#else
-                return SV1_OBMC_CAUSAL;
-#endif
-            }
-            return SV1_WARPED_CAUSAL;
-        }
-#if SHUT_OBMC
-        return SV1_SIMPLE_TRANSLATION;
-#else
-        return SV1_OBMC_CAUSAL;
-#endif
-    } else {
-        return SV1_SIMPLE_TRANSLATION;
-    }
-}
-
-//****************************************************************************************************//
-#endif
 
 static void entropy_tile_info_dctor(Ptr p) {
     EntropyTileInfo* obj = (EntropyTileInfo*)p;

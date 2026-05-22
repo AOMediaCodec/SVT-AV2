@@ -52,11 +52,6 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
                                              uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
                                              TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type);
 
-#if !SHUT_LPD0
-SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                                       uint32_t txb_origin_index, PictureBufferDesc* coeff_buffer_sb,
-                                                       uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize);
-#endif
 
 //**********************************************************************************************************//
 // onyxc_int.h
@@ -142,12 +137,6 @@ void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd);
 SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
                                         const SvtAv2MetadataType type);
 
-#if !SHUT_OBMC
-//*******************************************************************************************//
-MotionMode svt_aom_motion_mode_allowed(const PictureControlSet* pcs, uint16_t num_proj_ref,
-                                       uint32_t overlappable_neighbors, const BlockSize bsize, MvReferenceFrame rf0,
-                                       MvReferenceFrame rf1, PredictionMode mode);
-#endif
 int        svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
 
 int     svt_aom_get_comp_index_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,

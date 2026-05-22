@@ -40,13 +40,6 @@ typedef struct SearchSiteConfig {
     int        searches_per_step;
 } SearchSiteConfig;
 
-#if !SHUT_OBMC
-typedef unsigned int (*AomObmcSadFn)(const uint8_t* pred, int pred_stride, const int32_t* wsrc, const int32_t* msk);
-typedef unsigned int (*AomObmcVarianceFn)(const uint8_t* pred, int pred_stride, const int32_t* wsrc, const int32_t* msk,
-                                          unsigned int* sse);
-typedef unsigned int (*AomObmcSubpixvarianceFn)(const uint8_t* pred, int pred_stride, int xoffset, int yoffset,
-                                                const int32_t* wsrc, const int32_t* msk, unsigned int* sse);
-#endif
 typedef unsigned int (*AomSadFn)(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride);
 
 typedef unsigned int (*AomVarianceFn)(const uint8_t* a, int a_stride, const uint8_t* b, int b_stride,
@@ -62,11 +55,6 @@ typedef struct aom_variance_vtable {
     AomVarianceFn           vf_hbd_10;
     AomSubpixVarianceFn     svf;
     AomSadMultiDFn          sdx4df;
-#if !SHUT_OBMC
-    AomObmcSadFn            osdf;
-    AomObmcVarianceFn       ovf;
-    AomObmcSubpixvarianceFn osvf;
-#endif
 
 } AomVarianceFnPtr;
 
@@ -84,20 +72,6 @@ int svt_av2_get_mvpred_var(const IntraBcContext* x, const Mv* best_mv, const Mv*
 void svt_av2_intrabc_hash_search(struct PictureControlSet* pcs, IntraBcContext* x, BlockSize bsize, int x_pos,
                                  int y_pos, const Mv* ref_mv, int intra, const AomVarianceFnPtr* fn_ptr,
                                  int* best_hash_cost, Mv* best_hash_mv);
-#if !SHUT_OBMC
-#if CONFIG_ENABLE_OBMC
-struct ModeDecisionContext;
-struct Av1Common;
-int svt_av2_obmc_full_pixel_search(struct ModeDecisionContext* ctx, IntraBcContext* x, const Mv* mvp_full, int sadpb,
-                                   const AomVarianceFnPtr* fn_ptr, const Mv* ref_mv, Mv* dst_mv, int is_second);
-int svt_av2_find_best_obmc_sub_pixel_tree_up(struct ModeDecisionContext* ctx, IntraBcContext* x,
-                                             const struct Av1Common* const cm, int mi_row, int mi_col, Mv* bestmv,
-                                             const Mv* ref_mv, int allow_hp, int error_per_bit,
-                                             const AomVarianceFnPtr* vfp, int forced_stop, int iters_per_step,
-                                             int* mvjcost, const int* mvcost[2], int* distortion, unsigned int* sse1,
-                                             int is_second, int use_accurate_subpel_search);
-#endif
-#endif
 #ifdef __cplusplus
 } // extern "C"
 #endif

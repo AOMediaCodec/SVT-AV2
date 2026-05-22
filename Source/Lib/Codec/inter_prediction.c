@@ -1252,141 +1252,7 @@ void highbd_convolve_2d_for_intrabc(const uint16_t* src, int src_stride, uint16_
     }
 }
 
-#if !SHUT_LPD0
-/*
-*/
-void svt_inter_predictor_light_pd0(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
-                                   int32_t h, SubpelParams* subpel_params, ConvolveParams* conv_params) {
-    const int32_t is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
-    if (is_scaled) {
-        InterpFilterParams filter_params_x, filter_params_y;
-        av1_get_convolve_filter_params(
-            av1_make_interp_filters(EIGHTTAP_REGULAR, EIGHTTAP_REGULAR), &filter_params_x, &filter_params_y, w, h);
-        svt_av2_convolve_2d_scale(src,
-                                  src_stride,
-                                  dst,
-                                  dst_stride,
-                                  w,
-                                  h,
-                                  &filter_params_x,
-                                  &filter_params_y,
-                                  subpel_params->subpel_x,
-                                  subpel_params->xs,
-                                  subpel_params->subpel_y,
-                                  subpel_params->ys,
-                                  conv_params);
-    } else {
-        UNUSED(subpel_params);
-        svt_aom_convolve[0][0][conv_params->is_compound](
-            src, src_stride, dst, dst_stride, w, h, 0, 0, 0, 0, conv_params);
-    }
-}
-#endif
 
-#if !SHUT_LPD1
-void svt_inter_predictor_light_pd1(uint8_t* src, uint8_t* src_2b, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
-                                   int32_t w, int32_t h, InterpFilters interp_filters, SubpelParams* subpel_params,
-                                   ConvolveParams* conv_params, int32_t bd) {
-    InterpFilterParams filter_params_x, filter_params_y;
-    av1_get_convolve_filter_params(interp_filters, &filter_params_x, &filter_params_y, w, h);
-    const int32_t is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
-
-    if (bd > SVT_EIGHT_BIT) {
-        // for super-res, the reference frame block might be 2x than predictor in maximum
-        // for reference scaling, it might be 4x since both width and height is scaled 2x
-        // should pack enough buffer for scaled reference
-        DECLARE_ALIGNED(16, uint16_t, src16[PACKED_BUFFER_SIZE * 4]);
-        int32_t src_stride16;
-        // pack the reference into temp 16bit buffer
-        uint8_t  offset       = INTERPOLATION_OFFSET;
-        uint32_t width_scale  = 1;
-        uint32_t height_scale = 1;
-        if (is_scaled) {
-            width_scale  = subpel_params->xs != SCALE_SUBPEL_SHIFTS ? 2 : 1;
-            height_scale = subpel_params->ys != SCALE_SUBPEL_SHIFTS ? 2 : 1;
-        }
-        // optimize stride from MAX_SB_SIZE to bwidth to minimum the block buffer size
-        src_stride16 = w * width_scale + (offset << 1);
-        // 16-byte align of src16
-        if (src_stride16 % 8) {
-            src_stride16 = ALIGN_POWER_OF_TWO(src_stride16, 3);
-        }
-
-        svt_aom_pack_block(src - offset - (offset * src_stride),
-                           src_stride,
-                           src_2b - offset - (offset * src_stride),
-                           src_stride,
-                           src16,
-                           src_stride16,
-                           w * width_scale + (offset << 1),
-                           h * height_scale + (offset << 1));
-        uint16_t* src_10b = src16 + offset + (offset * src_stride16);
-        uint16_t* dst16   = (uint16_t*)dst;
-
-        if (is_scaled) {
-            svt_av2_highbd_convolve_2d_scale(src_10b,
-                                             src_stride16,
-                                             dst16,
-                                             dst_stride,
-                                             w,
-                                             h,
-                                             &filter_params_x,
-                                             &filter_params_y,
-                                             subpel_params->subpel_x,
-                                             subpel_params->xs,
-                                             subpel_params->subpel_y,
-                                             subpel_params->ys,
-                                             conv_params,
-                                             bd);
-        } else {
-            SubpelParams sp = *subpel_params;
-            revert_scale_extra_bits(&sp);
-            svt_aom_convolveHbd[sp.subpel_x != 0][sp.subpel_y != 0][conv_params->is_compound](src_10b,
-                                                                                              src_stride16,
-                                                                                              dst16,
-                                                                                              dst_stride,
-                                                                                              w,
-                                                                                              h,
-                                                                                              &filter_params_x,
-                                                                                              &filter_params_y,
-                                                                                              sp.subpel_x,
-                                                                                              sp.subpel_y,
-                                                                                              conv_params,
-                                                                                              bd);
-        }
-    } else {
-        if (is_scaled) {
-            svt_av2_convolve_2d_scale(src,
-                                      src_stride,
-                                      dst,
-                                      dst_stride,
-                                      w,
-                                      h,
-                                      &filter_params_x,
-                                      &filter_params_y,
-                                      subpel_params->subpel_x,
-                                      subpel_params->xs,
-                                      subpel_params->subpel_y,
-                                      subpel_params->ys,
-                                      conv_params);
-        } else {
-            SubpelParams sp = *subpel_params;
-            revert_scale_extra_bits(&sp);
-            svt_aom_convolve[sp.subpel_x != 0][sp.subpel_y != 0][conv_params->is_compound](src,
-                                                                                           src_stride,
-                                                                                           dst,
-                                                                                           dst_stride,
-                                                                                           w,
-                                                                                           h,
-                                                                                           &filter_params_x,
-                                                                                           &filter_params_y,
-                                                                                           sp.subpel_x,
-                                                                                           sp.subpel_y,
-                                                                                           conv_params);
-        }
-    }
-}
-#endif
 
 void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
                          const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
@@ -2406,32 +2272,6 @@ void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_siz
     ref_dv->x *= 8;
 }
 
-#if !SHUT_OBMC
-#if CONFIG_ENABLE_OBMC
-int svt_av2_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, int subsampling_y) {
-    assert(is_motion_variation_allowed_bsize(bsize));
-
-    const BlockSize bsize_plane = SV1_get_plane_block_size(bsize, subsampling_x, subsampling_y);
-    switch (bsize_plane) {
-#if DISABLE_CHROMA_U8X8_OBMC
-    case SV1_BLOCK_4X4:
-    case SV1_BLOCK_8X4:
-    case SV1_BLOCK_4X8:
-        return 1;
-        break;
-#else
-    case SV1_BLOCK_4X4:
-    case SV1_BLOCK_8X4:
-    case SV1_BLOCK_4X8:
-        return dir == 0;
-        break;
-#endif
-    default:
-        return 0;
-    }
-}
-#endif
-#endif
 
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
 
@@ -2506,29 +2346,6 @@ void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra
     }
 }
 
-#if !SHUT_OBMC
-void svt_aom_highbd_blend_a64_hmask_16bit_c(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                            uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                            const uint8_t* mask, int w, int h, int bd) {
-    (void)bd;
-
-    assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
-    assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
-
-    assert(h >= 1);
-    assert(w >= 1);
-    assert(IS_POWER_OF_TWO(h));
-    assert(IS_POWER_OF_TWO(w));
-
-    assert(bd == 8 || bd == 10 || bd == 12);
-
-    for (int i = 0; i < h; ++i) {
-        for (int j = 0; j < w; ++j) {
-            dst[i * dst_stride + j] = AOM_BLEND_A64(mask[j], src0[i * src0_stride + j], src1[i * src1_stride + j]);
-        }
-    }
-}
-#endif
 
 uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
     uint64_t ss = 0;
@@ -2540,40 +2357,6 @@ uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
     return ss;
 }
 
-#if !SHUT_OBMC
-// obmc_mask_N[overlap_position]
-static const uint8_t obmc_mask_1[1]                      = {64};
-DECLARE_ALIGNED(2, static const uint8_t, obmc_mask_2[2]) = {45, 64};
-
-DECLARE_ALIGNED(4, static const uint8_t, obmc_mask_4[4]) = {39, 50, 59, 64};
-
-static const uint8_t obmc_mask_8[8] = {36, 42, 48, 53, 57, 61, 64, 64};
-
-static const uint8_t obmc_mask_16[16] = {34, 37, 40, 43, 46, 49, 52, 54, 56, 58, 60, 61, 64, 64, 64, 64};
-
-static const uint8_t obmc_mask_32[32] = {33, 35, 36, 38, 40, 41, 43, 44, 45, 47, 48, 50, 51, 52, 53, 55,
-                                         56, 57, 58, 59, 60, 60, 61, 62, 64, 64, 64, 64, 64, 64, 64, 64};
-
-const uint8_t* svt_av2_get_obmc_mask(int length) {
-    switch (length) {
-    case 1:
-        return obmc_mask_1;
-    case 2:
-        return obmc_mask_2;
-    case 4:
-        return obmc_mask_4;
-    case 8:
-        return obmc_mask_8;
-    case 16:
-        return obmc_mask_16;
-    case 32:
-        return obmc_mask_32;
-    default:
-        assert(0);
-        return NULL;
-    }
-}
-#endif
 
 int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFrame* const rf) {
     static unsigned svt_aom_compound_mode_ctx_map[3][COMP_NEWMV_CTXS] = {

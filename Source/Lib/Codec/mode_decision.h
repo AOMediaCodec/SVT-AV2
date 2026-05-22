@@ -128,34 +128,14 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
 SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuffer* buffer_ptr, uint8_t sb_size,
                                                         SvtBitDepth max_bitdepth);
 
-#if !SHUT_LPD0
-uint32_t product_full_mode_decision_light_pd0(struct ModeDecisionContext* ctx, BlkStruct* blk_ptr,
-                                              ModeDecisionCandidateBuffer** buffer_ptr_array);
-#endif
 
-#if !SHUT_LPD1
-void         svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                                          ModeDecisionCandidateBuffer* cand_bf);
-#endif
 uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                 ModeDecisionCandidateBuffer** buffer_ptr_array,
                                                 uint32_t candidate_total_count, uint32_t* best_candidate_index_array);
 uint8_t      svt_aom_wm_motion_refinement(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                           ModeDecisionCandidate* cand, const bool shut_approx);
-#if !SHUT_OBMC
-uint8_t      svt_aom_obmc_motion_refinement(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                            ModeDecisionCandidate* cand, int refine_level);
-#endif
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                       const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
-#if !SHUT_LPD1
-void         generate_md_stage_0_cand_light_pd1(struct ModeDecisionContext* ctx, uint32_t* fast_candidate_total_count,
-                                                PictureControlSet* pcs);
-#endif
-#if !SHUT_LPD0
-SvtErrorType generate_md_stage_0_cand_light_pd0(struct ModeDecisionContext* ctx, uint32_t* fast_candidate_total_count,
-                                                PictureControlSet* pcs);
-#endif
 
 static INLINE int svt_aom_is_interintra_allowed_bsize(const BlockSize bsize) {
     return (bsize >= SV1_BLOCK_8X8) && (bsize <= SV1_BLOCK_32X32);
@@ -171,10 +151,6 @@ static INLINE int svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]
 
 int  svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, PredictionMode mode,
                                const MvReferenceFrame ref_frame[2]);
-#if !SHUT_FILTER_INTRA
-int  svt_aom_filter_intra_allowed_bsize(BlockSize bs);
-int  svt_aom_filter_intra_allowed(uint8_t enable_filter_intra, BlockSize bsize, uint8_t palette_size, uint32_t mode);
-#endif
 void svt_aom_choose_best_av1_mv_pred(struct ModeDecisionContext* ctx, MvReferenceFrame ref_frame,
                                      PredictionMode mode, // NEW or NEW_NEW
                                      Mv mv0, Mv mv1,
@@ -195,11 +171,6 @@ uint8_t  svt_aom_is_me_data_present(uint32_t me_block_offset, uint32_t me_cand_o
 
 int32_t    svt_aom_have_newmv_in_inter_mode(PredictionMode mode);
 uint8_t    svt_aom_get_max_drl_index(uint8_t refmvCnt, PredictionMode mode);
-#if !SHUT_OBMC
-MotionMode svt_aom_obmc_motion_mode_allowed(const PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                            const BlockSize bsize, uint8_t situation, MvReferenceFrame rf0,
-                                            MvReferenceFrame rf1, PredictionMode mode);
-#endif
 /* For intra prediction, the chroma transform type may not follow the luma type.
 This function will return the intra chroma TX type to be used, which is based on TX size and chroma mode. */
 TxType svt_aom_get_intra_uv_tx_type(UvPredictionMode pred_mode_uv, TxSize tx_size, int32_t reduced_tx_set);

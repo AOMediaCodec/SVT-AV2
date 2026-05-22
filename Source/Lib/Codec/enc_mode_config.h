@@ -41,12 +41,6 @@ void    svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PicturePa
 void    svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, PictureParentControlSet* pcs);
 void    svt_aom_sig_deriv_me_tf(PictureParentControlSet* pcs, MeContext* me_ctx);
 
-#if !SHUT_LPD1
-void svt_aom_sig_deriv_enc_dec_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx);
-#endif
-#if !SHUT_LPD0
-void svt_aom_sig_deriv_enc_dec_light_pd0(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
-#endif
 void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx);
 
 void svt_aom_sig_deriv_me(SequenceControlSet* scs, PictureParentControlSet* pcs, MeContext* me_ctx);
@@ -83,15 +77,7 @@ uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mod
                                          uint32_t qp);
 uint8_t svt_aom_get_nsq_search_level_allintra(PictureControlSet* pcs, EncMode enc_mode, uint32_t qp);
 uint8_t get_inter_compound_level(EncMode enc_mode);
-#if !SHUT_FILTER_INTRA
-uint8_t get_filter_intra_level_default(EncMode enc_mode);
-uint8_t get_filter_intra_level_rtc(EncMode enc_mode);
-uint8_t get_filter_intra_level_allintra(EncMode enc_mode);
-#endif
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present);
-#if !SHUT_OBMC
-uint8_t svt_aom_get_obmc_level(EncMode enc_mode, uint32_t qp, uint8_t seq_qp_mod);
-#endif
 void    svt_aom_set_nsq_geom_ctrls(ModeDecisionContext* ctx, uint8_t nsq_geom_level, uint8_t* allow_HVA_HVB,
                                    uint8_t* allow_HV4, uint8_t* min_nsq_bsize);
 void    svt_aom_get_intra_mode_levels_default(EncMode enc_mode, bool is_islice, bool is_base, int transition_present,

@@ -96,15 +96,6 @@ typedef struct WedgeParamsType {
     WedgeMasksType*      masks;
 } WedgeParamsType;
 
-#if !SHUT_LPD0
-void svt_inter_predictor_light_pd0(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
-                                   int32_t h, SubpelParams* subpel_params, ConvolveParams* conv_params);
-#endif
-#if !SHUT_LPD1
-void svt_inter_predictor_light_pd1(uint8_t* src, uint8_t* src_2b, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
-                                   int32_t w, int32_t h, InterpFilters interp_filters, SubpelParams* subpel_params,
-                                   ConvolveParams* conv_params, int32_t bd);
-#endif
 void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
                          const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                          ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc);
@@ -576,11 +567,6 @@ static INLINE uint8_t get_ref_frame_idx(uint8_t ref_type) {
     return ref_type_to_ref_idx[ref_type];
 };
 
-#if !SHUT_OBMC
-#if CONFIG_ENABLE_OBMC
-int svt_av2_skip_u4x4_pred_in_obmc(BlockSize bsize, int dir, int subsampling_x, int subsampling_y);
-#endif
-#endif
 int     svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order_hint);
 int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFrame* const rf);
 

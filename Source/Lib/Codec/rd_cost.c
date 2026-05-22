@@ -205,25 +205,6 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     return 1;
 }
 
-#if !SHUT_LPD0
-/*
- */
-SvtErrorType svt_aom_txb_estimate_coeff_bits_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                                       uint32_t txb_origin_index, PictureBufferDesc* coeff_buffer_sb,
-                                                       uint32_t y_eob, uint64_t* y_txb_coeff_bits, TxSize txsize) {
-    // LPD0 will be removed
-    UNUSED(ctx);
-    UNUSED(cand_bf);
-    UNUSED(txb_origin_index);
-    UNUSED(coeff_buffer_sb);
-    UNUSED(y_eob);
-    UNUSED(y_txb_coeff_bits);
-    UNUSED(txsize);
-    // return 1 b/c cost can't be 0
-    *y_txb_coeff_bits = 1;
-    return SVT_ErrorNone;
-}
-#endif
 
 SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                              PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
@@ -264,9 +245,6 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
                                                         luma_txb_skip_context,
                                                         luma_dc_sign_context,
                                                         reduced_transform_set_flag);
-#if !SHUT_SUBRES
-            *y_txb_coeff_bits = (*y_txb_coeff_bits) << ctx->mds_subres_step;
-#endif
         } else {
             *y_txb_coeff_bits = av1_cost_skip_txb(
                 ctx, allow_update_cdf, ec_ctx, txsize, PLANE_TYPE_Y, luma_txb_skip_context);
@@ -324,17 +302,6 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
     return return_error;
 }
 
-#if !SHUT_LPD0
-SvtErrorType svt_aom_full_cost_light_pd0(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                         uint64_t* y_distortion, uint64_t lambda, uint64_t* y_coeff_bits) {
-    SvtErrorType return_error = SVT_ErrorNone;
-
-    UNUSED(ctx);
-    // TODO: Remove LPD0
-    *(cand_bf->full_cost) = RDCOST(lambda, *y_coeff_bits, y_distortion[0]);
-    return return_error;
-}
-#endif
 
 /*********************************************************************************
  * svt_aom_av1_full_cost function is used to estimate the cost of a candidate mode
