@@ -815,6 +815,10 @@ typedef struct ModeDecisionContext {
     MvReferenceFrame ref_frame_type_arr[SV1_MODE_CTX_REF_FRAMES];
     uint8_t          tot_ref_frame_types;
 
+    MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
+    uint8_t          av2_tot_ref_frame_types;
+    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
+
     NeighborArrayUnit* recon_neigh_y;
     NeighborArrayUnit* recon_neigh_cb;
     NeighborArrayUnit* recon_neigh_cr;

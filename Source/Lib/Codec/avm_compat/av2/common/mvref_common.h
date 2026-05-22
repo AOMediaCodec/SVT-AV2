@@ -347,20 +347,20 @@ static INLINE int find_valid_col_offset(const TileInfo *const tile, int mi_col,
 //                 (2, 2), (2, 3), ..., (2, n-1),
 //                                 ...
 //                                      (n-1, n-1)
-// static INLINE int8_t single2comb(int n, const int8_t *const rf) {
-//   assert(rf[0] < n && rf[1] < n);
-//
-//   int8_t rfr[2] = { rf[0], rf[1] };
-//   if (rf[1] < rf[0]) {
-//     rfr[0] = rf[1];
-//     rfr[1] = rf[0];
-//   }
-//   int off = (n + 1) * rfr[0] - rfr[0] * (rfr[0] + 1) / 2;
-//   int combindex = off + rfr[1] - rfr[0];
-//   assert(combindex >= 0 &&
-//          combindex < (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 1) / 2));
-//   return combindex;
-// }
+static INLINE int8_t single2comb(int n, const int8_t *const rf) {
+  assert(rf[0] < n && rf[1] < n);
+
+  int8_t rfr[2] = { rf[0], rf[1] };
+  if (rf[1] < rf[0]) {
+    rfr[0] = rf[1];
+    rfr[1] = rf[0];
+  }
+  int off = (n + 1) * rfr[0] - rfr[0] * (rfr[0] + 1) / 2;
+  int combindex = off + rfr[1] - rfr[0];
+  assert(combindex >= 0 &&
+         combindex < (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 1) / 2));
+  return combindex;
+}
 //
 // Converts a combined index in [0, n*(n+1)/2] to a pair of single
 // ref indices (rf) each in [0, n-1]. See comment above for order
@@ -381,23 +381,23 @@ static INLINE void comb2single(int n, int8_t combindex, int8_t *rf) {
   assert(rf[1] >= rf[0]);
 }
 
-// static INLINE int8_t av2_ref_frame_type(const MV_REFERENCE_FRAME *const rf) {
-//   if (!is_inter_ref_frame(rf[0])) {
-//     // Intra or invalid
-//     return rf[0];
-//   } else if (!is_inter_ref_frame(rf[1])) {
-//     // single ref
-//     return rf[0];
-//   } else {
-//     // compound ref
-//     assert(rf[0] < INTER_REFS_PER_FRAME);
-//     assert(rf[1] < INTER_REFS_PER_FRAME);
-//     return single2comb(INTER_REFS_PER_FRAME, rf) + INTER_REFS_PER_FRAME;
-//   }
-// }
-//
-// /*!\brief Return ref_mv_idx_type of the current coding block
-//  * conversion of two ref_mv_idx(s) into one value when there are two DRLs */
+static INLINE int8_t av2_ref_frame_type(const MV_REFERENCE_FRAME *const rf) {
+  if (!is_inter_ref_frame(rf[0])) {
+    // Intra or invalid
+    return rf[0];
+  } else if (!is_inter_ref_frame(rf[1])) {
+    // single ref
+    return rf[0];
+  } else {
+    // compound ref
+    assert(rf[0] < INTER_REFS_PER_FRAME);
+    assert(rf[1] < INTER_REFS_PER_FRAME);
+    return single2comb(INTER_REFS_PER_FRAME, rf) + INTER_REFS_PER_FRAME;
+  }
+}
+
+/*!\brief Return ref_mv_idx_type of the current coding block
+ * conversion of two ref_mv_idx(s) into one value when there are two DRLs */
 // static INLINE int av2_ref_mv_idx_type(const MB_MODE_INFO *mbmi,
 //                                       const int *ref_mv_idx) {
 //   assert(ref_mv_idx[0] < MAX_REF_MV_STACK_SIZE);
@@ -584,15 +584,15 @@ static AVM_INLINE void get_mv_projection(MV *output, MV ref, int num, int den) {
 // The global_mvs output parameter points to an array of REF_FRAMES elements.
 // The caller may pass a null global_mvs if it does not need the global_mvs
 // output.
-// void av2_find_mv_refs(
-//     const AV2_COMMON *cm, const MACROBLOCKD *xd, MB_MODE_INFO *mi,
-//     MV_REFERENCE_FRAME ref_frame, uint8_t ref_mv_count[MODE_CTX_REF_FRAMES],
-//     CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
-//     uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE],
-//     int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES], int_mv *global_mvs,
-//     WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
-//     int max_num_of_warp_candidates,
-//     uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
+void av2_find_mv_refs(
+  const AV2_COMMON *cm, const MACROBLOCKD *xd, MB_MODE_INFO *mi,
+  MV_REFERENCE_FRAME ref_frame, uint8_t ref_mv_count[MODE_CTX_REF_FRAMES],
+  CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
+  uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE],
+  int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES], int_mv *global_mvs,
+  WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
+  int max_num_of_warp_candidates,
+  uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
 //
 // void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]);
 //

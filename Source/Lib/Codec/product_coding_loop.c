@@ -44,6 +44,16 @@
 #include "adaptive_mv_pred.h"
 #include "segmentation.h"
 
+void av2_find_mv_refs(
+    const AV2_COMMON *cm, const MACROBLOCKD *xd, MB_MODE_INFO *mi,
+    MV_REFERENCE_FRAME ref_frame, uint8_t ref_mv_count[MODE_CTX_REF_FRAMES],
+    CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
+    uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE],
+    int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES], int_mv *global_mvs,
+    WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
+    int max_num_of_warp_candidates,
+    uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
+
 #define INIT_BIT_EST 6000
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
 uint64_t svt_spatial_full_distortion_ssim_kernel(uint8_t* input, uint32_t input_offset, uint32_t input_stride,
@@ -6901,6 +6911,20 @@ static bool get_enable_use_best_me(PictureControlSet* pcs, ModeDecisionContext* 
     return enable_best_me;
 }
 
+void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {                          
+    MACROBLOCK* const  x      = ctx->blk_ptr->av2x;       
+    MACROBLOCKD* const xd     = &x->e_mbd; 
+    MB_MODE_INFO*mbmi         = xd->mi[0];      
+    mbmi->mode = DC_PRED; //intentially to not trigegring second_drl
+    mbmi->skip_mode = 0;  //intentially to not form skip mode table. 
+    for (uint32_t ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ++ref_it) {
+        MV_REFERENCE_FRAME ref_frame = ctx->av2_ref_frame_type_arr[ref_it];
+        av2_find_mv_refs(
+            pcs->ppcs->av2_cm, xd, mbmi, ref_frame, ctx->ref_mv_count, xd->ref_mv_stack,
+            xd->weight, NULL, NULL, NULL,  0, NULL);
+    }
+}
+
 static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                             const MdScan* const mds, PictureBufferDesc* input_pic) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
@@ -6929,6 +6953,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
     ctx->tot_ref_frame_types = pcs->ppcs->tot_ref_frame_types;
     memcpy(ctx->ref_frame_type_arr, pcs->ppcs->ref_frame_type_arr, sizeof(MvReferenceFrame) * SV1_MODE_CTX_REF_FRAMES);
+    memcpy(ctx->av2_ref_frame_type_arr, pcs->ppcs->av2_ref_frame_type_arr, sizeof(MV_REFERENCE_FRAME) * MODE_CTX_REF_FRAMES);
 
     derive_me_offsets(pcs->ppcs->scs, pcs, ctx);
 
@@ -6955,6 +6980,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                                            ctx->ref_frame_type_arr,
                                            ctx->tot_ref_frame_types,
                                            pcs);
+
+
+            svt2_generate_mvp_table(ctx, pcs); 
+
         }
     }
     product_coding_loop_init_fast_loop(pcs, ctx);

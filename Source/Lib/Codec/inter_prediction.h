@@ -193,9 +193,9 @@ int svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
 
 // Although we assign 32 bit integers, all the values are strictly under 14
 // bits.
-static int div_mult[32] = {0,    16384, 8192, 5461, 4096, 3276, 2730, 2340, 2048, 1820, 1638,
-                           1489, 1365,  1260, 1170, 1092, 1024, 963,  910,  862,  819,  780,
-                           744,  712,   682,  655,  630,  606,  585,  564,  546,  528};
+static int SV1_div_mult[32] = {0,    16384, 8192, 5461, 4096, 3276, 2730, 2340, 2048, 1820, 1638,
+                               1489, 1365,  1260, 1170, 1092, 1024, 963,  910,  862,  819,  780,
+                               744,  712,   682,  655,  630,  606,  585,  564,  546,  528};
 
 static INLINE void integer_mv_precision(Mv* mv) {
     int mod = (mv->y % 8);
@@ -241,8 +241,8 @@ static INLINE void lower_mv_precision(Mv* mv, int allow_hp, int is_integer) {
 static INLINE void SV1_get_mv_projection(Mv* output, Mv ref, int num, int den) {
     den                 = AOMMIN(den, MAX_FRAME_DISTANCE);
     num                 = num > 0 ? AOMMIN(num, MAX_FRAME_DISTANCE) : AOMMAX(num, -MAX_FRAME_DISTANCE);
-    const int mv_row    = ROUND_POWER_OF_TWO_SIGNED(ref.y * num * div_mult[den], 14);
-    const int mv_col    = ROUND_POWER_OF_TWO_SIGNED(ref.x * num * div_mult[den], 14);
+    const int mv_row    = ROUND_POWER_OF_TWO_SIGNED(ref.y * num * SV1_div_mult[den], 14);
+    const int mv_col    = ROUND_POWER_OF_TWO_SIGNED(ref.x * num * SV1_div_mult[den], 14);
     const int clamp_max = MV_UPP - 1;
     const int clamp_min = MV_LOW + 1;
     output->y           = (int16_t)clamp(mv_row, clamp_min, clamp_max);
