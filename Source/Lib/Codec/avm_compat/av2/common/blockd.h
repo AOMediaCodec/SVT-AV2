@@ -1062,11 +1062,11 @@ static INLINE int has_second_ref(const MB_MODE_INFO *mbmi) {
 }
 
 // /*!\brief Return whether the current coding block has two separate DRLs */
-// static INLINE int has_second_drl(const MB_MODE_INFO *mbmi) {
-//   int ret = (mbmi->mode == NEAR_NEARMV || mbmi->mode == NEAR_NEWMV) &&
-//             !is_tip_ref_frame(mbmi->ref_frame[0]) && !mbmi->skip_mode;
-//   return ret;
-// }
+static INLINE int has_second_drl(const MB_MODE_INFO *mbmi) {
+  int ret = (mbmi->mode == NEAR_NEARMV || mbmi->mode == NEAR_NEWMV) &&
+            !is_tip_ref_frame(mbmi->ref_frame[0]) && !mbmi->skip_mode;
+  return ret;
+}
 
 // /*!\brief Return the mv_ref_idx of the current coding block based on ref_idx */
 // static INLINE int get_ref_mv_idx(const MB_MODE_INFO *mbmi, int ref_idx) {
@@ -2210,12 +2210,12 @@ typedef struct macroblockd {
    * ref_mv_stack[i] is stored in either dcb->ref_mv_count[i] (decoder side)
    * or mbmi_ext->ref_mv_count[i] (encoder side).
    */
-  //CANDIDATE_MV ref_mv_stack[MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
+  CANDIDATE_MV ref_mv_stack[MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
   /*!
    * weight[i][j] is the weight for ref_mv_stack[i][j] and used to compute the
    * DRL (dynamic reference list) mode contexts.
    */
-  //uint16_t weight[MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
+  uint16_t weight[MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
 
   /*!
    * skip_mvp_candidate_list is the MVP list for skip mode.

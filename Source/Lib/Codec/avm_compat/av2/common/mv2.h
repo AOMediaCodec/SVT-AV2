@@ -556,21 +556,21 @@ typedef struct mv32 {
 // have at least one of row_offset and col_offset negative.
 #define OFFSET_NONSPATIAL 0
 
-// typedef struct candidate_mv {
-//   int_mv this_mv;
-//   int_mv comp_mv;
-//   // Position of the candidate block relative to the current block.
-//   // This is used to decide whether to signal the WARP_EXTEND mode,
-//   // and to fetch the corresponding warp model if that is used
-//   //
-//   // Note(rachelbarker):
-//   // If these are both set to OFFSET_NONSPATIAL, then this is a non-spatial
-//   // candidate, and so does not allow WARP_EXTEND
-//   int row_offset;
-//   int col_offset;
-//   // Record the cwp index of the neighboring blocks
-//   int8_t cwp_idx;
-// } CANDIDATE_MV;
+typedef struct candidate_mv {
+  int_mv this_mv;
+  int_mv comp_mv;
+  // Position of the candidate block relative to the current block.
+  // This is used to decide whether to signal the WARP_EXTEND mode,
+  // and to fetch the corresponding warp model if that is used
+  //
+  // Note(rachelbarker):
+  // If these are both set to OFFSET_NONSPATIAL, then this is a non-spatial
+  // candidate, and so does not allow WARP_EXTEND
+  int row_offset;
+  int col_offset;
+  // Record the cwp index of the neighboring blocks
+  int8_t cwp_idx;
+} CANDIDATE_MV;
 
 // structure of the warp-reference-list (WRL)
 // Each entry of the WRL contain warp parameter and projection type.
