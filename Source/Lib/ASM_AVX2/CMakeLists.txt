@@ -73,8 +73,6 @@ set(all_files
     mc.h
     memory_avx2.h
     noise_model_avx2.c
-    obmc_sad_avx2.c
-    obmc_variance_avx2.c
     pack_unpack_intrinsic_avx2.c
     palette_avx2.c
     pickrst_avx2.c

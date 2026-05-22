@@ -577,33 +577,7 @@ typedef enum PdPass {
     PD_PASS_TOTAL,
 } PdPass;
 
-#if !SHUT_LPD0
-typedef enum ATTRIBUTE_PACKED {
-    REGULAR_PD0 =
-        -1, // The regular PD0 path; negative so that LPD1 can start at 0 (easy for indexing arrays in lpd0_ctrls)
-    LPD0_LVL_0     = 0,
-    LPD0_LVL_1     = 1,
-    LPD0_LVL_2     = 2,
-    LPD0_LVL_3     = 3,
-    LPD0_LVL_4     = 4,
-    VERY_LIGHT_PD0 = 5, // Lightest PD0 path, doesn't perform TX
-    LPD0_LEVELS // Number of light-PD0 paths (regular PD0 isn't a light-PD0 path)
-} Pd0Level;
-#endif
 
-#if !SHUT_LPD1
-typedef enum ATTRIBUTE_PACKED {
-    REGULAR_PD1 =
-        -1, // The regular PD1 path; negative so that LPD1 can start at 0 (easy for indexing arrays in lpd1_ctrls)
-    LPD1_LVL_0 = 0, // Light-PD1 path, with safest feature levels
-    LPD1_LVL_1 = 1, // Light PD1 path, having more shortcuts than previous LPD1 level
-    LPD1_LVL_2 = 2, // Light PD1 path, having more shortcuts than previous LPD1 level
-    LPD1_LVL_3 = 3, // Light PD1 path, having more shortcuts than previous LPD1 level
-    LPD1_LVL_4 = 4, // Light PD1 path, having more shortcuts than previous LPD1 level
-    LPD1_LVL_5 = 5, // Light-PD1 path, with most aggressive feature levels
-    LPD1_LEVELS // Number of light-PD1 paths (regular PD1 isn't a light-PD1 path)
-} Pd1Level;
-#endif
 
 // If adding/removing a class, must also update is_intra_class func and MD_STAGE_NICS array
 typedef enum CandClass {
@@ -810,9 +784,6 @@ typedef enum ATTRIBUTE_PACKED {
 
 typedef enum ATTRIBUTE_PACKED {
     SV1_SIMPLE_TRANSLATION,
-#if !SHUT_OBMC
-    SV1_OBMC_CAUSAL, // 2-sided OBMC
-#endif
     SV1_WARPED_CAUSAL, // 2-sided WARPED
     SV1_MOTION_MODES
 } MotionMode;
@@ -861,19 +832,6 @@ typedef struct {
     DIFFWTD_MASK_TYPE mask_type;
 } InterInterCompoundData;
 
-#if !SHUT_FILTER_INTRA
-typedef enum ATTRIBUTE_PACKED {
-    FILTER_DC_PRED,
-    FILTER_V_PRED,
-    FILTER_H_PRED,
-    FILTER_D157_PRED,
-    FILTER_PAETH_PRED,
-    FILTER_INTRA_MODES,
-} FilterIntraMode;
-
-static const PredictionMode fimode_to_intramode[FILTER_INTRA_MODES] = {
-    SV1_DC_PRED, SV1_V_PRED, SV1_H_PRED, SV1_D157_PRED, SV1_PAETH_PRED};
-#endif
 #define DIRECTIONAL_MODES 8
 #define MAX_ANGLE_DELTA 3
 #define ANGLE_STEP 3

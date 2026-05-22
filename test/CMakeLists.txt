@@ -88,13 +88,10 @@ set(multi_arch_files
     Convolve8Test.cc
     DeblockTest.cc
     EncodeTxbAsmTest.cc
-    FilterIntraPredTest.cc
     FwdTxfm2dAsmTest.cc
     HbdVarianceTest.cc
     InvTxfm2dAsmTest.cc
     MemTest.cc
-    OBMCSadTest.cc
-    OBMCVarianceTest.cc
     PackUnPackTest.cc
     PaletteModeUtilTest.cc
     PictureOperatorTest.cc

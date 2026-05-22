@@ -360,42 +360,21 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     //uint8_t start_tx_depth = 0;
     //uint8_t end_tx_depth   = 0;
     //get_start_end_tx_depth(pcs, ctx, cand_bf, &start_tx_depth, &end_tx_depth);
-#if !SHUT_SUBRES
-    if (ctx->subres_ctrls.odd_to_even_deviation_th && ctx->pd_pass == PD_PASS_0 && ctx->md_stage == MD_STAGE_3 &&
-        ctx->is_subres_safe == (uint8_t)~0 /* only if invalid*/ && ctx->blk_geom->bheight == 64 &&
-        ctx->blk_geom->bwidth == 64) {
-        //check_is_subres_safe(ctx, cand_bf, input_pic, input_origin_index, 0);
-    }
-
-    ctx->mds_subres_step = (ctx->is_subres_safe == 1) ? ctx->mds_subres_step : 0;
-#endif
     //Y Residual: residual for INTRA is computed inside the TU loop
     if (is_inter) {
         //Y Residual
         svt_aom_residual_kernel(input_pic->y_buffer,
                                 input_origin_index,
-#if !SHUT_SUBRES
-                                input_pic->y_stride << ctx->mds_subres_step,
-#else
                                 input_pic->y_stride,
-#endif
                                 cand_bf->pred->y_buffer,
                                 0,
-#if !SHUT_SUBRES
-                                cand_bf->pred->y_stride << ctx->mds_subres_step,
-#else
                                 cand_bf->pred->y_stride,
-#endif
                                 (int16_t*)cand_bf->residual->y_buffer,
                                 0,
                                 cand_bf->residual->y_stride,
                                 ctx->hbd_md,
                                 ctx->blk_geom->bwidth,
-#if !SHUT_SUBRES
-                                ctx->blk_geom->bheight >> ctx->mds_subres_step);
-#else
                                 ctx->blk_geom->bheight);
-#endif
     }
     // Check if should perform TX type search
     //if (ctx->blk_geom->sq_size <= 64 && start_tx_depth == 0 && end_tx_depth == 0 ){//&& // TXS off

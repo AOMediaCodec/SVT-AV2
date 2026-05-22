@@ -2795,13 +2795,6 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         ii_allowed |= svt_aom_get_inter_intra_level(enc_mode, transition_present);
     }
     scs->seq_header.enable_interintra_compound = ii_allowed ? 1 : 0;
-#if !SHUT_FILTER_INTRA
-    uint8_t is_filter_intra_used = allintra ? get_filter_intra_level_allintra(enc_mode)
-        : rtc_tune                          ? get_filter_intra_level_rtc(enc_mode)
-                                            : get_filter_intra_level_default(enc_mode);
-
-    scs->seq_header.filter_intra_level = is_filter_intra_used ? 1 : 0;
-#endif
 
     if (get_inter_compound_level(enc_mode)) {
 #if CONFIG_REMOVE_DIST_WTD_COMP
@@ -2946,73 +2939,6 @@ bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t 
         ref_obj->reference_picture->height == pcs->ppcs->frame_height;
 }
 
-#if !SHUT_OBMC
-static void set_obmc_controls(ModeDecisionContext* ctx, uint8_t obmc_mode) {
-    ObmcControls* obmc_ctrls = &ctx->obmc_ctrls;
-    switch (obmc_mode) {
-    case 0:
-        obmc_ctrls->enabled = 0;
-        break;
-    case 1:
-        obmc_ctrls->enabled                = 1;
-        obmc_ctrls->max_blk_size_to_refine = 128;
-        obmc_ctrls->max_blk_size           = 128;
-        obmc_ctrls->refine_level           = 0;
-        obmc_ctrls->trans_face_off         = 0;
-        obmc_ctrls->fpel_search_range      = 16;
-        obmc_ctrls->fpel_search_diag       = 1;
-        break;
-    case 2:
-        obmc_ctrls->enabled                = 1;
-        obmc_ctrls->max_blk_size_to_refine = 64;
-        obmc_ctrls->max_blk_size           = 128;
-        obmc_ctrls->refine_level           = 1;
-        obmc_ctrls->trans_face_off         = 0;
-        obmc_ctrls->fpel_search_range      = 16;
-        obmc_ctrls->fpel_search_diag       = 1;
-        break;
-    case 3:
-        obmc_ctrls->enabled                = 1;
-        obmc_ctrls->max_blk_size_to_refine = 32;
-        obmc_ctrls->max_blk_size           = 128;
-        obmc_ctrls->refine_level           = 1;
-        obmc_ctrls->trans_face_off         = 0;
-        obmc_ctrls->fpel_search_range      = 8;
-        obmc_ctrls->fpel_search_diag       = 0;
-        break;
-    case 4:
-        obmc_ctrls->enabled                = 1;
-        obmc_ctrls->max_blk_size_to_refine = 32;
-        obmc_ctrls->max_blk_size           = 128;
-        obmc_ctrls->refine_level           = 1;
-        obmc_ctrls->trans_face_off         = 1;
-        obmc_ctrls->fpel_search_range      = 16;
-        obmc_ctrls->fpel_search_diag       = 1;
-        break;
-    case 5:
-        obmc_ctrls->enabled                = 1;
-        obmc_ctrls->max_blk_size_to_refine = 32;
-        obmc_ctrls->max_blk_size           = 32;
-        obmc_ctrls->refine_level           = 4;
-        obmc_ctrls->trans_face_off         = 1;
-        obmc_ctrls->fpel_search_range      = 8;
-        obmc_ctrls->fpel_search_diag       = 0;
-        break;
-    case 6:
-        obmc_ctrls->enabled                = 1;
-        obmc_ctrls->max_blk_size_to_refine = 16;
-        obmc_ctrls->max_blk_size           = 16;
-        obmc_ctrls->refine_level           = 4;
-        obmc_ctrls->trans_face_off         = 1;
-        obmc_ctrls->fpel_search_range      = 8;
-        obmc_ctrls->fpel_search_diag       = 0;
-        break;
-    default:
-        obmc_ctrls->enabled = 0;
-        break;
-    }
-}
-#endif
 
 // Return true if the passed dimensions require 8x8 blocks for conformance.
 // The function assumes the max block size is 64x64 because ISLICEs do not use 128x128 blocks,
@@ -3461,32 +3387,6 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
     }
 }
 
-#if !SHUT_SUBRES
-static void set_subres_controls(ModeDecisionContext* ctx, uint8_t subres_level) {
-    SubresCtrls* subres_ctrls = &ctx->subres_ctrls;
-
-    switch (subres_level) {
-    case 0:
-        subres_ctrls->step = 0;
-        break;
-    case 1:
-        subres_ctrls->step = 1;
-        break;
-    case 2:
-        subres_ctrls->step = 2;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-    // Set the TH used to determine if subres is safe to use (based on ODD vs. EVEN rows' distortion)
-    if (subres_ctrls->step == 0) {
-        subres_ctrls->odd_to_even_deviation_th = 0;
-    } else {
-        subres_ctrls->odd_to_even_deviation_th = 5;
-    }
-}
-#endif
 
 static void set_pf_controls(ModeDecisionContext* ctx, uint8_t pf_level) {
     PfCtrls* pf_ctrls = &ctx->pf_ctrls;
@@ -4180,17 +4080,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
                                      uint32_t me_64x64_distortion, uint8_t l0_was_skip, uint8_t l1_was_skip,
                                      uint8_t ref_skip_perc) {
     CandReductionCtrls* cand_reduction_ctrls = &ctx->cand_reduction_ctrls;
-#if !SHUT_LPD1
-    const bool          is_lpd1              = ctx->lpd1_ctrls.pd1_level > REGULAR_PD1;
-#endif
     const bool          is_not_last_layer    = !pcs->ppcs->is_highest_layer;
     const bool          use_flat_ipp         = pcs->scs->use_flat_ipp;
     switch (cand_reduction_level) {
     case 0:
-#if !SHUT_FILTER_INTRA
-        // Filter INTRA reduction
-        cand_reduction_ctrls->reduce_filter_intra = 0;
-#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4205,10 +4098,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 #else
         cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
-#endif
-#if !SHUT_LPD1
-        // lpd1_mvp_best_me_list (LPD1 only signal)
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
 #endif
 
         // cand_elimination_ctrls
@@ -4220,10 +4109,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 1:
-#if !SHUT_FILTER_INTRA
-        // Filter INTRA reduction
-        cand_reduction_ctrls->reduce_filter_intra = 1;
-#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4240,10 +4125,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
 #endif
 
-#if !SHUT_LPD1
-        // lpd1_mvp_best_me_list (LPD1 only signal)
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
@@ -4253,10 +4134,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
 
         break;
     case 2:
-#if !SHUT_FILTER_INTRA
-        // Filter INTRA reduction
-        cand_reduction_ctrls->reduce_filter_intra = 1;
-#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4273,24 +4150,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
 #endif
 
-#if !SHUT_LPD1
-        // lpd1_mvp_best_me_list (LPD1 only signal)
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_lpd1 ? (use_flat_ipp            ? 200
-                                                                                 : is_not_last_layer ? 30
-                                                                                                     : 200)
-                                                                          : (is_not_last_layer ? 10 : 200);
-#else
         cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-#endif
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.skip_dc_th = 0;
-#endif
 
         // reduce_unipred_candidates
         cand_reduction_ctrls->reduce_unipred_candidates = 0;
@@ -4298,10 +4161,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 3:
-#if !SHUT_FILTER_INTRA
-        // Filter INTRA reduction
-        cand_reduction_ctrls->reduce_filter_intra = 1;
-#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 0;
 
@@ -4318,24 +4177,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
 #endif
 
-#if !SHUT_LPD1
-        // lpd1_mvp_best_me_list (LPD1 only signal)
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_lpd1 ? (use_flat_ipp            ? 200
-                                                                                 : is_not_last_layer ? 30
-                                                                                                     : 200)
-                                                                          : (is_not_last_layer ? 10 : 200);
-#else
         cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-#endif
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.skip_dc_th = 0;
-#endif
 
         // reduce_unipred_candidates
         cand_reduction_ctrls->reduce_unipred_candidates = 1;
@@ -4343,10 +4188,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 4:
-#if !SHUT_FILTER_INTRA
-        // Filter INTRA reduction
-        cand_reduction_ctrls->reduce_filter_intra = 1;
-#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
         cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
@@ -4364,24 +4205,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
 #endif
 
-#if !SHUT_LPD1
-        // lpd1_mvp_best_me_list (LPD1 only signal)
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_lpd1 ? (use_flat_ipp            ? 600
-                                                                                 : is_not_last_layer ? 30
-                                                                                                     : 600)
-                                                                          : (is_not_last_layer ? 10 : 200);
-#else
         cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-#endif
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.skip_dc_th = 0;
-#endif
 
         // reduce_unipred_candidates
         cand_reduction_ctrls->reduce_unipred_candidates = 1;
@@ -4389,10 +4216,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 5:
-#if !SHUT_FILTER_INTRA
-        // Filter INTRA reduction
-        cand_reduction_ctrls->reduce_filter_intra = 1;
-#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
         cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
@@ -4410,24 +4233,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
 #endif
 
-#if !SHUT_LPD1
-        // lpd1_mvp_best_me_list (LPD1 only signal)
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 1;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_lpd1 ? (use_flat_ipp            ? 800
-                                                                                 : is_not_last_layer ? 30
-                                                                                                     : 600)
-                                                                          : (is_not_last_layer ? 10 : 200);
-#else
         cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-#endif
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.skip_dc_th = is_not_last_layer ? 5 : 15;
-#endif
 
         // reduce_unipred_candidates
         cand_reduction_ctrls->reduce_unipred_candidates = (pcs->ppcs->is_highest_layer ||
@@ -4439,10 +4248,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
 
     case 6:
-#if !SHUT_FILTER_INTRA
-        // Filter INTRA reduction
-        cand_reduction_ctrls->reduce_filter_intra = 1;
-#endif
         // redundant_cand_level
         cand_reduction_ctrls->redundant_cand_ctrls.score_th = 8;
         cand_reduction_ctrls->redundant_cand_ctrls.mag_th   = 64;
@@ -4460,24 +4265,10 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
 #endif
 
-#if !SHUT_LPD1
-        // lpd1_mvp_best_me_list (LPD1 only signal)
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 1;
-#endif
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_lpd1 ? (use_flat_ipp            ? 800
-                                                                                 : is_not_last_layer ? 30
-                                                                                                     : 600)
-                                                                          : (is_not_last_layer ? 10 : 200);
-#else
         cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
-#endif
-#if !SHUT_LPD1
-        cand_reduction_ctrls->cand_elimination_ctrls.skip_dc_th = is_not_last_layer ? 5 : 15;
-#endif
 
         // reduce_unipred_candidates
         cand_reduction_ctrls->reduce_unipred_candidates = (pcs->ppcs->is_highest_layer ||
@@ -4494,13 +4285,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         break;
     }
 
-#if !SHUT_LPD1
-    // lpd1_mvp_best_me_list can only use this feature when a single unipred ME candidate is selected,
-    if (!(pcs->ppcs->ref_list0_count_try == 1 && pcs->ppcs->ref_list1_count_try == 1 &&
-          pcs->ppcs->use_best_me_unipred_cand_only)) {
-        cand_reduction_ctrls->lpd1_mvp_best_me_list = 0;
-    }
-#endif
 }
 
 uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) {
@@ -5608,377 +5392,7 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
     }
 }
 
-#if !SHUT_LPD0
-static void set_lpd0_ctrls(ModeDecisionContext* ctx, uint8_t lpd0_lvl) {
-    Lpd0Ctrls* ctrls = &ctx->lpd0_ctrls;
-    // Light-PD0 only compatible with 8bit MD
-    if (ctx->hbd_md) {
-        ctx->lpd0_ctrls.pd0_level = REGULAR_PD0;
-        return;
-    }
-    switch (lpd0_lvl) {
-    case 0:
-        ctrls->pd0_level = REGULAR_PD0; // Light-PD0 path not used
-        break;
-    case 1:
-        ctrls->pd0_level                     = LPD0_LVL_0;
-        ctrls->use_lpd0_detector[LPD0_LVL_0] = 0;
-        break;
-    case 2:
-        ctrls->pd0_level                     = LPD0_LVL_1;
-        ctrls->use_lpd0_detector[LPD0_LVL_0] = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_1] = 0;
-        break;
-    case 3:
-        ctrls->pd0_level                     = LPD0_LVL_2;
-        ctrls->use_lpd0_detector[LPD0_LVL_0] = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_1] = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_2] = 0;
-        break;
-    case 4:
-        ctrls->pd0_level                           = LPD0_LVL_3;
-        ctrls->use_lpd0_detector[LPD0_LVL_0]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_1]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_2]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_3]       = 1;
-        ctrls->use_ref_info[LPD0_LVL_3]            = 2;
-        ctrls->me_8x8_cost_variance_th[LPD0_LVL_3] = 250000;
-        ctrls->edge_dist_th[LPD0_LVL_3]            = 16384;
-        ctrls->neigh_me_dist_shift[LPD0_LVL_3]     = 3;
-        break;
-    case 5:
-        ctrls->pd0_level                           = LPD0_LVL_4;
-        ctrls->use_lpd0_detector[LPD0_LVL_0]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_1]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_2]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_3]       = 1;
-        ctrls->use_ref_info[LPD0_LVL_3]            = 2;
-        ctrls->me_8x8_cost_variance_th[LPD0_LVL_3] = 250000;
-        ctrls->edge_dist_th[LPD0_LVL_3]            = 16384;
-        ctrls->neigh_me_dist_shift[LPD0_LVL_3]     = 3;
 
-        // Set LPD0_LVL_3 controls
-        ctrls->use_lpd0_detector[LPD0_LVL_4]       = 1;
-        ctrls->use_ref_info[LPD0_LVL_4]            = 1;
-        ctrls->me_8x8_cost_variance_th[LPD0_LVL_4] = 250000 >> 1;
-        ctrls->edge_dist_th[LPD0_LVL_4]            = 16384;
-        ctrls->neigh_me_dist_shift[LPD0_LVL_4]     = 2;
-        break;
-    case 6:
-        ctrls->pd0_level                     = LPD0_LVL_4;
-        ctrls->use_lpd0_detector[LPD0_LVL_0] = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_1] = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_2] = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_3] = 0;
-        // Set LPD0_LVL_3 controls
-        ctrls->use_lpd0_detector[LPD0_LVL_4]       = 1;
-        ctrls->use_ref_info[LPD0_LVL_4]            = 0;
-        ctrls->me_8x8_cost_variance_th[LPD0_LVL_4] = 500000;
-        ctrls->edge_dist_th[LPD0_LVL_4]            = 16384;
-        ctrls->neigh_me_dist_shift[LPD0_LVL_4]     = 2;
-        break;
-    case 7:
-        ctrls->pd0_level = VERY_LIGHT_PD0;
-
-        ctrls->use_lpd0_detector[LPD0_LVL_0]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_1]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_2]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_3]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_4]       = 1;
-        ctrls->use_ref_info[LPD0_LVL_4]            = 0;
-        ctrls->me_8x8_cost_variance_th[LPD0_LVL_4] = 500000 << 1;
-        ctrls->edge_dist_th[LPD0_LVL_4]            = (uint32_t)~0;
-        ctrls->neigh_me_dist_shift[LPD0_LVL_4]     = (uint16_t)~0;
-
-        // Set VERY_LIGHT_PD0 controls
-        ctrls->use_lpd0_detector[VERY_LIGHT_PD0]       = 1;
-        ctrls->use_ref_info[VERY_LIGHT_PD0]            = 1;
-        ctrls->me_8x8_cost_variance_th[VERY_LIGHT_PD0] = 250000;
-        ctrls->edge_dist_th[VERY_LIGHT_PD0]            = 16384;
-        ctrls->neigh_me_dist_shift[VERY_LIGHT_PD0]     = 2;
-        break;
-    case 8:
-        ctrls->pd0_level = VERY_LIGHT_PD0;
-
-        ctrls->use_lpd0_detector[LPD0_LVL_0]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_1]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_2]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_3]       = 0;
-        ctrls->use_lpd0_detector[LPD0_LVL_4]       = 1;
-        ctrls->use_ref_info[LPD0_LVL_4]            = 0;
-        ctrls->me_8x8_cost_variance_th[LPD0_LVL_4] = 500000 << 1;
-        ctrls->edge_dist_th[LPD0_LVL_4]            = (uint32_t)~0;
-        ctrls->neigh_me_dist_shift[LPD0_LVL_4]     = (uint16_t)~0;
-
-        // Set VERY_LIGHT_PD0 controls
-        ctrls->use_lpd0_detector[VERY_LIGHT_PD0]       = 1;
-        ctrls->use_ref_info[VERY_LIGHT_PD0]            = 2;
-        ctrls->me_8x8_cost_variance_th[VERY_LIGHT_PD0] = 250000;
-        ctrls->edge_dist_th[VERY_LIGHT_PD0]            = 16384;
-        ctrls->neigh_me_dist_shift[VERY_LIGHT_PD0]     = 2;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-#endif
-
-#if !SHUT_LPD1
-static void set_lpd1_ctrls(ModeDecisionContext* ctx, uint8_t lpd1_lvl) {
-    Lpd1Ctrls* ctrls = &ctx->lpd1_ctrls;
-    switch (lpd1_lvl) {
-    case 0:
-        ctrls->pd1_level = REGULAR_PD1; // Light-PD1 path not used
-        break;
-    case 1:
-        ctrls->pd1_level = LPD1_LVL_0;
-
-        // Set LPD1 level 0 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_0]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_0]            = 1;
-        ctrls->cost_th_dist[LPD1_LVL_0]            = 25;
-        ctrls->cost_th_rate[LPD1_LVL_0]            = 6000 + 40 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_0]             = 0;
-        ctrls->max_mv_length[LPD1_LVL_0]           = 300;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_0] = 250000 >> 3;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_0]   = 1024;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_0]       = 1;
-        break;
-    case 2:
-        ctrls->pd1_level = LPD1_LVL_0;
-
-        // Set LPD1 level 0 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_0]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_0]            = 1;
-        ctrls->cost_th_dist[LPD1_LVL_0]            = 25;
-        ctrls->cost_th_rate[LPD1_LVL_0]            = 6000 + 40 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_0]             = 16;
-        ctrls->max_mv_length[LPD1_LVL_0]           = 300;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_0] = 250000 >> 3;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_0]   = 1024;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_0]       = 1;
-        break;
-    case 3:
-        ctrls->pd1_level = LPD1_LVL_0;
-
-        // Set LPD1 level 0 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_0]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_0]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_0]            = 35;
-        ctrls->cost_th_rate[LPD1_LVL_0]            = 6000 + 100 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_0]             = 16;
-        ctrls->max_mv_length[LPD1_LVL_0]           = 900;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_0] = 750000 >> 3;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_0]   = 16384;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_0]       = 3;
-        break;
-    case 4:
-        ctrls->pd1_level = LPD1_LVL_1;
-
-        // Set LPD1 level 0 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_0]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_0]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_0]            = 256 << 4;
-        ctrls->cost_th_rate[LPD1_LVL_0]            = 6000 + 512 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_0]             = 32;
-        ctrls->max_mv_length[LPD1_LVL_0]           = 2048;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_0] = 500000;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_0]   = 16384;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_0]       = 3;
-
-        // Set LPD1 level 1 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_1]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_1]            = 1;
-        ctrls->cost_th_dist[LPD1_LVL_1]            = 256 << 1;
-        ctrls->cost_th_rate[LPD1_LVL_1]            = 6000 + 125 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_1]             = 32;
-        ctrls->max_mv_length[LPD1_LVL_1]           = 1600;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_1] = 500000 >> 3;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_1]   = 16384;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_1]       = 3;
-        break;
-    case 5:
-        ctrls->pd1_level = LPD1_LVL_3;
-
-        // Set LPD1 level 0 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_0]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_0]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_0]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_0]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_0]             = 512;
-        ctrls->max_mv_length[LPD1_LVL_0]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_0] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_0]   = 16384 * 7;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_0]       = 5;
-
-        // Set LPD1 level 1 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_1]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_1]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_1]            = 256 << 8;
-        ctrls->cost_th_rate[LPD1_LVL_1]            = 6000 + 4096 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_1]             = 256;
-        ctrls->max_mv_length[LPD1_LVL_1]           = 2048 * 8;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_1] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_1]   = 16384 * 6;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_1]       = 5;
-
-        // Set LPD1 level 2 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_2]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_2]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_2]            = 256 << 8;
-        ctrls->cost_th_rate[LPD1_LVL_2]            = 6000 + 4096 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_2]             = 164;
-        ctrls->max_mv_length[LPD1_LVL_2]           = 2048 * 8;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_2] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_2]   = 16384 * 6;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_2]       = 5;
-
-        // Set LPD1 level 3 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_3]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_3]            = 1;
-        ctrls->cost_th_dist[LPD1_LVL_3]            = 256 << 8;
-        ctrls->cost_th_rate[LPD1_LVL_3]            = 6000 + 4096 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_3]             = 128;
-        ctrls->max_mv_length[LPD1_LVL_3]           = 2048 * 8;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_3] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_3]   = 16384 * 6;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_3]       = 5;
-        break;
-    case 6:
-        ctrls->pd1_level = LPD1_LVL_4;
-
-        // Set LPD1 level 0 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_0]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_0]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_0]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_0]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_0]             = 512;
-        ctrls->max_mv_length[LPD1_LVL_0]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_0] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_0]   = 16384 * 7;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_0]       = 5;
-
-        // Set LPD1 level 1 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_1]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_1]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_1]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_1]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_1]             = 512;
-        ctrls->max_mv_length[LPD1_LVL_1]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_1] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_1]   = 16384 * 7;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_1]       = 5;
-
-        // Set LPD1 level 2 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_2]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_2]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_2]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_2]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_2]             = 256;
-        ctrls->max_mv_length[LPD1_LVL_2]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_2] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_2]   = 16384 * 7;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_2]       = 5;
-
-        // Set LPD1 level 3 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_3]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_3]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_3]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_3]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_3]             = 164;
-        ctrls->max_mv_length[LPD1_LVL_3]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_3] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_3]   = 16384 * 7;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_3]       = 5;
-
-        // Set LPD1 level 4 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_4]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_4]            = 1;
-        ctrls->cost_th_dist[LPD1_LVL_4]            = 256 << 4;
-        ctrls->cost_th_rate[LPD1_LVL_4]            = 6000 + 1024 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_4]             = 128;
-        ctrls->max_mv_length[LPD1_LVL_4]           = 2048;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_4] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_4]   = 16384 * 2;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_4]       = 3;
-        break;
-    case 7:
-        ctrls->pd1_level = LPD1_LVL_5;
-
-        // Set LPD1 level 0 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_0]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_0]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_0]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_0]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_0]             = 256;
-        ctrls->max_mv_length[LPD1_LVL_0]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_0] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_0]   = (uint32_t)~0;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_0]       = (uint16_t)~0;
-
-        // Set LPD1 level 1 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_1]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_1]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_1]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_1]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_1]             = 128;
-        ctrls->max_mv_length[LPD1_LVL_1]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_1] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_1]   = (uint32_t)~0;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_1]       = (uint16_t)~0;
-
-        // Set LPD1 level 2 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_2]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_2]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_2]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_2]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_2]             = 96;
-        ctrls->max_mv_length[LPD1_LVL_2]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_2] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_2]   = (uint32_t)~0;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_2]       = (uint16_t)~0;
-
-        // Set LPD1 level 3 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_3]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_3]            = 0;
-        ctrls->cost_th_dist[LPD1_LVL_3]            = 256 << 10;
-        ctrls->cost_th_rate[LPD1_LVL_3]            = 6000 + 8192 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_3]             = 96;
-        ctrls->max_mv_length[LPD1_LVL_3]           = 2048 * 16;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_3] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_3]   = (uint32_t)~0;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_3]       = (uint16_t)~0;
-
-        // Set LPD1 level 4 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_4]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_4]            = 1;
-        ctrls->cost_th_dist[LPD1_LVL_4]            = 256 << 8;
-        ctrls->cost_th_rate[LPD1_LVL_4]            = 6000 + 4096 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_4]             = 64;
-        ctrls->max_mv_length[LPD1_LVL_4]           = 2048 * 8;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_4] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_4]   = 16384 * 6;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_4]       = 5;
-
-        // Set LPD1 level 5 controls
-        ctrls->use_lpd1_detector[LPD1_LVL_5]       = 1;
-        ctrls->use_ref_info[LPD1_LVL_5]            = 1;
-        ctrls->cost_th_dist[LPD1_LVL_5]            = 256 << 8;
-        ctrls->cost_th_rate[LPD1_LVL_5]            = 6000 + 4096 * 500;
-        ctrls->nz_coeff_th[LPD1_LVL_5]             = 64;
-        ctrls->max_mv_length[LPD1_LVL_5]           = 2048 * 8;
-        ctrls->me_8x8_cost_variance_th[LPD1_LVL_5] = (uint32_t)~0;
-        ctrls->skip_pd0_edge_dist_th[LPD1_LVL_5]   = 16384 * 6;
-        ctrls->skip_pd0_me_shift[LPD1_LVL_5]       = 5;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-     ctrls->pd1_level  =  -1;
-}
-#endif
 
 /*
  * Generate per-SB/per-PD MD settings
@@ -6038,9 +5452,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = (uint32_t)~0;
 
@@ -6055,9 +5466,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6074,9 +5482,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 150;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = (uint32_t)~0;
 
@@ -6091,9 +5496,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6109,9 +5511,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 60;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 30;
 
@@ -6126,9 +5525,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6144,9 +5540,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 30;
 
@@ -6161,9 +5554,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6178,9 +5568,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6195,9 +5582,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6212,9 +5596,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 30;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = (uint32_t)~0;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 30;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6229,9 +5610,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
         break;
@@ -6245,9 +5623,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 10;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = (uint32_t)~0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = 10;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 10;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6262,9 +5637,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
 
@@ -6280,9 +5652,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->max_dev_to_best[PRED_ME_GROUP]       = 0;
         ref_pruning_ctrls->max_dev_to_best[GLOBAL_GROUP]        = (uint32_t)~0;
         ref_pruning_ctrls->max_dev_to_best[WARP_GROUP]          = 0;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->max_dev_to_best[OBMC_GROUP]          = 0;
-#endif
         ref_pruning_ctrls->max_dev_to_best[INTER_INTRA_GROUP]   = 0;
         ref_pruning_ctrls->max_dev_to_best[INTER_COMP_GROUP]    = 0;
 
@@ -6297,9 +5666,6 @@ void svt_aom_set_dist_based_ref_pruning_controls(ModeDecisionContext* ctx, uint8
         ref_pruning_ctrls->closest_refs[PRED_ME_GROUP]       = 1;
         ref_pruning_ctrls->closest_refs[GLOBAL_GROUP]        = 1;
         ref_pruning_ctrls->closest_refs[WARP_GROUP]          = 1;
-#if !SHUT_OBMC
-        ref_pruning_ctrls->closest_refs[OBMC_GROUP]          = 1;
-#endif
         ref_pruning_ctrls->closest_refs[INTER_INTRA_GROUP]   = 1;
         ref_pruning_ctrls->closest_refs[INTER_COMP_GROUP]    = 1;
         break;
@@ -6381,28 +5747,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     }
 }
 
-#if !SHUT_FILTER_INTRA
-static void set_filter_intra_ctrls(ModeDecisionContext* ctx, uint8_t fi_lvl) {
-    FilterIntraCtrls* filter_intra_ctrls = &ctx->filter_intra_ctrls;
-
-    switch (fi_lvl) {
-    case 0:
-        filter_intra_ctrls->enabled = 0;
-        break;
-    case 1:
-        filter_intra_ctrls->enabled               = 1;
-        filter_intra_ctrls->max_filter_intra_mode = FILTER_PAETH_PRED;
-        break;
-    case 2:
-        filter_intra_ctrls->enabled               = 1;
-        filter_intra_ctrls->max_filter_intra_mode = FILTER_DC_PRED;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-#endif
 
 static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t spatial_sse_full_loop_level) {
     SpatialSSECtrls* spatial_sse_ctrls = &ctx->spatial_sse_ctrls;
@@ -6426,112 +5770,8 @@ static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t sp
     }
 }
 
-#if !SHUT_LPD0
-// Compute a qp-aware threshold based on the variance of the SB, used to apply selectively INTRA at PD0
-static uint64_t compute_intra_pd0_th(SequenceControlSet* scs, ModeDecisionContext* ctx) {
-    uint32_t fast_lambda      = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
-    uint32_t sb_size          = scs->super_block_size * scs->super_block_size;
-    uint64_t cost_th_rate     = 1 << 13;
-    uint64_t use_intra_pd0_th = 0;
 
-    use_intra_pd0_th = RDCOST(fast_lambda, cost_th_rate, sb_size * 6);
-    return use_intra_pd0_th;
-}
-#endif
 
-#if !SHUT_SUBRES
-// Compute a qp-aware threshold based on the variance of the SB, used to apply selectively subres
-static uint64_t compute_subres_th(SequenceControlSet* scs, ModeDecisionContext* ctx) {
-    uint32_t fast_lambda   = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
-    uint32_t sb_size       = scs->super_block_size * scs->super_block_size;
-    uint64_t cost_th_rate  = 1 << 13;
-    uint64_t use_subres_th = 0;
-
-    use_subres_th = RDCOST(fast_lambda, cost_th_rate, sb_size * 6);
-    return use_subres_th;
-}
-#endif
-
-#if !SHUT_LPD1
-static void set_lpd1_tx_ctrls(ModeDecisionContext* ctx, uint8_t lpd1_tx_level) {
-    Lpd1TxCtrls* ctrls = &ctx->lpd1_tx_ctrls;
-
-    switch (lpd1_tx_level) {
-    case 0:
-        ctrls->zero_y_coeff_exit            = 0;
-        ctrls->skip_nrst_nrst_luma_tx       = 0;
-        ctrls->skip_tx_th                   = 0;
-        ctrls->use_uv_shortcuts_on_y_coeffs = 0;
-
-        ctrls->use_mds3_shortcuts_th = 0;
-        ctrls->use_neighbour_info    = 0;
-        break;
-    case 1:
-        ctrls->zero_y_coeff_exit            = 1;
-        ctrls->chroma_detector_level        = 1;
-        ctrls->skip_nrst_nrst_luma_tx       = 0;
-        ctrls->skip_tx_th                   = 0;
-        ctrls->use_uv_shortcuts_on_y_coeffs = 1;
-
-        ctrls->use_mds3_shortcuts_th = 30;
-        ctrls->use_neighbour_info    = 0;
-        break;
-    case 2:
-        ctrls->zero_y_coeff_exit            = 1;
-        ctrls->chroma_detector_level        = 1;
-        ctrls->skip_nrst_nrst_luma_tx       = 1;
-        ctrls->skip_tx_th                   = 30;
-        ctrls->use_uv_shortcuts_on_y_coeffs = 1;
-
-        ctrls->use_mds3_shortcuts_th = 30;
-        ctrls->use_neighbour_info    = 0;
-        break;
-    case 3:
-        ctrls->zero_y_coeff_exit            = 1;
-        ctrls->chroma_detector_level        = 2;
-        ctrls->skip_nrst_nrst_luma_tx       = 1;
-        ctrls->skip_tx_th                   = 30;
-        ctrls->use_uv_shortcuts_on_y_coeffs = 1;
-
-        ctrls->use_mds3_shortcuts_th = 30;
-        ctrls->use_neighbour_info    = 0;
-        break;
-    case 4:
-        ctrls->zero_y_coeff_exit            = 1;
-        ctrls->chroma_detector_level        = 2;
-        ctrls->skip_nrst_nrst_luma_tx       = 1;
-        ctrls->skip_tx_th                   = 30;
-        ctrls->use_uv_shortcuts_on_y_coeffs = 1;
-
-        ctrls->use_mds3_shortcuts_th = 60;
-        ctrls->use_neighbour_info    = 1;
-        break;
-    case 5:
-        ctrls->zero_y_coeff_exit            = 1;
-        ctrls->chroma_detector_level        = 2;
-        ctrls->skip_nrst_nrst_luma_tx       = 1;
-        ctrls->skip_tx_th                   = 60;
-        ctrls->use_uv_shortcuts_on_y_coeffs = 1;
-
-        ctrls->use_mds3_shortcuts_th = 60;
-        ctrls->use_neighbour_info    = 2;
-        break;
-    case 6:
-        ctrls->zero_y_coeff_exit            = 1;
-        ctrls->chroma_detector_level        = 2;
-        ctrls->skip_nrst_nrst_luma_tx       = 1;
-        ctrls->skip_tx_th                   = 100;
-        ctrls->use_uv_shortcuts_on_y_coeffs = 1;
-
-        ctrls->use_mds3_shortcuts_th = 150;
-        ctrls->use_neighbour_info    = 2;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-#endif
 
 static void set_cfl_ctrls(ModeDecisionContext* ctx, uint8_t cfl_level) {
     CflCtrls* ctrls = &ctx->cfl_ctrls;
@@ -6579,35 +5819,30 @@ static void set_rate_est_ctrls(ModeDecisionContext* ctx, uint8_t rate_est_level)
         ctrls->update_skip_ctx_dc_sign_ctx = 0;
         ctrls->update_skip_coeff_ctx       = 0;
         ctrls->coeff_rate_est_lvl          = 0;
-        ctrls->lpd0_qp_offset              = 8;
         ctrls->pd0_fast_coeff_est_level    = 2;
         break;
     case 1:
         ctrls->update_skip_ctx_dc_sign_ctx = 1;
         ctrls->update_skip_coeff_ctx       = 1;
         ctrls->coeff_rate_est_lvl          = 1;
-        ctrls->lpd0_qp_offset              = 0;
         ctrls->pd0_fast_coeff_est_level    = 1;
         break;
     case 2:
         ctrls->update_skip_ctx_dc_sign_ctx = 1;
         ctrls->update_skip_coeff_ctx       = 0;
         ctrls->coeff_rate_est_lvl          = 1;
-        ctrls->lpd0_qp_offset              = 0;
         ctrls->pd0_fast_coeff_est_level    = 2;
         break;
     case 3:
         ctrls->update_skip_ctx_dc_sign_ctx = 1;
         ctrls->update_skip_coeff_ctx       = 0;
         ctrls->coeff_rate_est_lvl          = 2;
-        ctrls->lpd0_qp_offset              = 0;
         ctrls->pd0_fast_coeff_est_level    = 2;
         break;
     case 4:
         ctrls->update_skip_ctx_dc_sign_ctx = 0;
         ctrls->update_skip_coeff_ctx       = 0;
         ctrls->coeff_rate_est_lvl          = 2;
-        ctrls->lpd0_qp_offset              = 0;
         ctrls->pd0_fast_coeff_est_level    = 2;
         break;
     default:
@@ -7188,9 +6423,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
 
     // pic_pred_depth_only shouldn't be changed after this point
     ctx->pred_depth_only = ctx->pic_pred_depth_only = (ctx->depth_refinement_ctrls.mode == PD0_DEPTH_PRED_PART_ONLY);
-#if !SHUT_LPD0
-    set_lpd0_ctrls(ctx, pcs->pic_lpd0_lvl);
-#endif
 
     B64Geom* b64_geom                             = &pcs->ppcs->b64_geom[ctx->sb_index];
     ctx->depth_removal_ctrls.disallow_below_64x64 = 0;
@@ -7225,69 +6457,7 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
         : rtc_tune ? get_max_block_size_rtc(pcs, ctx)
                    : get_max_block_size_default(pcs, ctx);
     set_depth_removal_level_controls(pcs, ctx, pcs->pic_depth_removal_level);
-#if !SHUT_LPD1
-    if (rtc_tune) {
-        if ((!scs->use_flat_ipp && enc_mode <= ENC_M7) || (scs->use_flat_ipp && enc_mode <= ENC_M6)) {
-            set_lpd1_ctrls(ctx, pcs->pic_lpd1_lvl);
-        } else {
-            int lpd1_lvl = pcs->pic_lpd1_lvl;
-            if (pcs->slice_type != I_SLICE) {
-                int me_8x8 = pcs->ppcs->me_8x8_cost_variance[ctx->sb_index];
-                int th     = ((!scs->use_flat_ipp && enc_mode <= ENC_M10) || (scs->use_flat_ipp && enc_mode <= ENC_M11))
-                        ? 3 * ctx->qp_index
-                        : 3000;
 
-                // when lpd1 is optimized, this lpd1_lvl == 0 check should be removed, leaving only the lpd1_lvl +=2 statement
-                // this extra check has been added to help low-delay perform similarly to v1.7.0
-                if (lpd1_lvl == 0) {
-                    if (me_8x8 < th) {
-                        lpd1_lvl += 3;
-                    }
-                } else {
-                    if (me_8x8 < th) {
-                        lpd1_lvl += 2;
-                    }
-                }
-                // For SBs that are part of the cyclic refresh, use conservative settings
-                if (ctx->sb_ptr->qindex != pcs->ppcs->frm_hdr.quantization_params.base_q_idx) {
-                    lpd1_lvl -= 2;
-                }
-            }
-            // Checking against 7, as 7 is the max level for lpd1_lvl. If max level for lpd1_lvl changes, the check should be updated
-            lpd1_lvl = MAX(0, MIN(lpd1_lvl, 7));
-            set_lpd1_ctrls(ctx, lpd1_lvl);
-        }
-    } else if (enc_mode <= ENC_M10) {
-        set_lpd1_ctrls(ctx, pcs->pic_lpd1_lvl);
-    } else {
-        int lpd1_lvl = pcs->pic_lpd1_lvl;
-        if (pcs->slice_type != I_SLICE) {
-            int me_8x8 = pcs->ppcs->me_8x8_cost_variance[ctx->sb_index];
-            int th     = enc_mode <= ENC_M8 ? 3 * ctx->qp_index : 3000;
-            if (lpd1_lvl == 0) {
-                if (me_8x8 < th) {
-                    lpd1_lvl += 3;
-                }
-            } else {
-                if (me_8x8 < th) {
-                    lpd1_lvl += 2;
-                }
-            }
-        }
-        lpd1_lvl = MAX(0, MIN(lpd1_lvl, 7));
-        set_lpd1_ctrls(ctx, lpd1_lvl);
-    }
-#endif
-
-#if !SHUT_LPD1
-    if ((!rtc_tune && enc_mode <= ENC_M10) || (rtc_tune && enc_mode <= ENC_M9)) {
-        ctx->pd1_lvl_refinement = 0;
-    } else if (rtc_tune && scs->use_flat_ipp && enc_mode <= ENC_M10) {
-        ctx->pd1_lvl_refinement = is_not_last_layer ? 0 : 2;
-    } else {
-        ctx->pd1_lvl_refinement = 2;
-    }
-#endif
     svt_aom_set_nsq_geom_ctrls(ctx, pcs->nsq_geom_level, NULL, NULL, NULL);
 
     if (scs->static_config.max_tx_size == 32) {
@@ -7319,415 +6489,7 @@ static void set_depth_early_exit_ctrls(ModeDecisionContext* ctx, uint8_t early_e
     }
 }
 
-#if !SHUT_LPD0
-// Set signals used for light-pd0 path; only PD0 should call this function
-// assumes NSQ OFF, no 4x4, no chroma, no TXT/TXS/RDOQ/SSSE, SB_64x64
-void svt_aom_sig_deriv_enc_dec_light_pd0(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    const Pd0Level           pd0_level = ctx->lpd0_ctrls.pd0_level;
-    PictureParentControlSet* ppcs      = pcs->ppcs;
-    const uint8_t            is_islice = pcs->slice_type == I_SLICE;
-    const bool               allintra  = scs->allintra;
 
-    const uint8_t sc_class1         = ppcs->sc_class1;
-    const bool    rtc_tune          = scs->static_config.rtc;
-    const bool    is_not_last_layer = !ppcs->is_highest_layer;
-    ctx->md_disallow_nsq_search     = 1;
-
-    // Use coeff rate and slit flag rate only (i.e. no fast rate)
-    ctx->shut_fast_rate = true;
-
-    uint8_t depth_early_exit_lvl = 1;
-    // When only the predicted depth is used, use safe early exit THs
-    if (rtc_tune && pd0_level == VERY_LIGHT_PD0) {
-        depth_early_exit_lvl = 0;
-    } else if (pd0_level <= LPD0_LVL_0 || ctx->pic_pred_depth_only) {
-        depth_early_exit_lvl = 1;
-    } else {
-        depth_early_exit_lvl = 2;
-    }
-    set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
-
-    uint8_t intra_level = 0;
-
-    if (pcs->enc_mode <= ENC_M10 || (sc_class1 && rtc_tune)) {
-        if (pcs->slice_type == I_SLICE || ppcs->transition_present == 1) {
-            intra_level = 1;
-        } else if (pd0_level <= LPD0_LVL_1) {
-            uint64_t use_intra_pd0_th = compute_intra_pd0_th(scs, ctx);
-            uint32_t fast_lambda = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
-            uint64_t cost_64x64  = RDCOST(fast_lambda, 0, ppcs->me_64x64_distortion[ctx->sb_index]);
-
-            intra_level = (cost_64x64 < use_intra_pd0_th) ? 0 : 1;
-        } else {
-            intra_level = 0;
-        }
-    } else {
-        if (pcs->slice_type == I_SLICE || ppcs->transition_present == 1) {
-            intra_level = 8;
-        } else {
-            intra_level = 0;
-        }
-    }
-    set_intra_ctrls(pcs, ctx, intra_level, 2);
-    if (!scs->allintra && pd0_level == VERY_LIGHT_PD0) {
-        // Modulate the inter-depth bias based on the QP and the temporal complexity of the SB
-        // towards more split for low QPs or/and complex SBs,
-        // and less split for high QPs or/and easy SBs (to compensate for the absence of the coeff rate)
-        const uint32_t init_bias_tab[INPUT_SIZE_COUNT] = {1200, 1150, 1150, 1150, 1100, 1050, 1000};
-        ctx->parent_cost_bias                          = init_bias_tab[pcs->ppcs->input_resolution] -
-            pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-        if (ppcs->me_8x8_cost_variance[ctx->sb_index] > 1000) {
-            ctx->parent_cost_bias = ctx->parent_cost_bias + 150;
-        } else if (ppcs->me_8x8_cost_variance[ctx->sb_index] > 500) {
-            ctx->parent_cost_bias = ctx->parent_cost_bias + 50;
-        } else if (ppcs->me_8x8_cost_variance[ctx->sb_index] > 250) {
-            ctx->parent_cost_bias = ctx->parent_cost_bias - 50;
-        } else {
-            ctx->parent_cost_bias = ctx->parent_cost_bias - 150;
-        }
-    } else {
-        ctx->parent_cost_bias = 1000;
-    }
-
-    if (allintra) {
-        ctx->lpd0_use_src_samples = true;
-    } else {
-        ctx->lpd0_use_src_samples = false;
-    }
-    if (pd0_level == VERY_LIGHT_PD0) {
-        return;
-    }
-    svt_aom_set_chroma_controls(ctx, 0 /*chroma off*/);
-
-    // Using PF in LPD0 may cause some VQ issues
-    set_pf_controls(ctx, 1);
-
-#if !SHUT_SUBRES
-    uint8_t subres_level;
-    // Use b64_geom here because LPD0 is only enabled when 64x64 SB size is used
-    B64Geom* b64_geom = &ppcs->b64_geom[ctx->sb_index];
-    // LPD0 was designed assuming 4x4 blocks were disallowed. Since LPD0 is now used in some presets where 4x4 is on
-    // check that subres is not used when 4x4 blocks are enabled.
-    if (pd0_level <= LPD0_LVL_1 || !ctx->disallow_4x4 || !b64_geom->is_complete_b64) {
-        subres_level = 0;
-    } else {
-        subres_level = 0;
-        // The controls checks the deviation between: (1) the pred-to-src SAD of even rows and (2) the pred-to-src SAD of odd rows for each 64x64 to decide whether to use subres or not
-        // then applies the result to the 64x64 block and to all children, therefore if incomplete 64x64 then shut subres
-        // Use ME distortion and variance detector to enable subres
-        uint64_t use_subres_th = compute_subres_th(scs, ctx);
-        uint32_t fast_lambda   = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
-        uint64_t cost_64x64    = RDCOST(fast_lambda, 0, ppcs->me_64x64_distortion[ctx->sb_index]);
-
-        if (pd0_level <= LPD0_LVL_2) {
-            if (is_islice || ppcs->transition_present == 1) {
-                subres_level = 1;
-            } else {
-                subres_level = (cost_64x64 < use_subres_th) ? 1 : 0;
-            }
-        } else if (pd0_level <= LPD0_LVL_3) {
-            if (is_islice || ppcs->transition_present == 1) {
-                subres_level = 1;
-            } else if (is_not_last_layer) {
-                subres_level = (cost_64x64 < use_subres_th) ? 1 : 0;
-            } else {
-                subres_level = 2;
-            }
-        } else {
-            if (is_not_last_layer) {
-                subres_level = ctx->disallow_8x8 ||
-                        (ctx->depth_removal_ctrls.enabled &&
-                         (ctx->depth_removal_ctrls.disallow_below_16x16 ||
-                          ctx->depth_removal_ctrls.disallow_below_32x32 ||
-                          ctx->depth_removal_ctrls.disallow_below_64x64))
-                    ? 2
-                    : 1;
-            } else {
-                subres_level = 2;
-            }
-        }
-    }
-    set_subres_controls(ctx, subres_level);
-#endif
-    uint8_t rate_est_level;
-    if (pd0_level <= LPD0_LVL_2 && rtc_tune && pcs->enc_mode >= ENC_M12) {
-        rate_est_level = 2;
-    } else if (pd0_level <= LPD0_LVL_3) {
-        rate_est_level = 4;
-    } else {
-        rate_est_level = 0;
-    }
-    // Don't use a more conservative level in LPD1 than the regular path would use
-    if (rate_est_level) {
-        rate_est_level = MAX(rate_est_level, pcs->rate_est_level);
-    }
-
-    set_rate_est_ctrls(ctx, rate_est_level);
-    // set at pic-level b/c feature depends on some pic-level initializations
-    ctx->approx_inter_rate = 1;
-}
-#endif
-
-#if !SHUT_LPD1
-void svt_aom_sig_deriv_enc_dec_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    Pd1Level                 lpd1_level        = ctx->lpd1_ctrls.pd1_level;
-    PictureParentControlSet* ppcs              = pcs->ppcs;
-    const ResolutionRange    input_resolution  = ppcs->input_resolution;
-    const uint8_t            is_islice         = pcs->slice_type == I_SLICE;
-    const SliceType          slice_type        = pcs->slice_type;
-    const bool               is_not_last_layer = !ppcs->is_highest_layer;
-    // Get ref info, used to set some feature levels
-    const uint32_t picture_qp           = ppcs->picture_qp;
-    uint32_t       me_8x8_cost_variance = (uint32_t)~0;
-    uint32_t       me_64x64_distortion  = (uint32_t)~0;
-    uint8_t        l0_was_skip = 0, l1_was_skip = 0;
-    uint8_t        l0_was_64x64_mvp = 0, l1_was_64x64_mvp = 0;
-    const bool     rtc_tune     = pcs->scs->static_config.rtc;
-    const EncMode  enc_mode     = pcs->enc_mode;
-    const bool     use_flat_ipp = pcs->scs->use_flat_ipp;
-    // the frame size of reference pics are different if enable reference scaling.
-    // sb info can not be reused because super blocks are mismatched, so we set
-    // the reference pic unavailable to avoid using wrong info
-    const bool is_ref_l0_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_0, 0);
-    const bool is_ref_l1_avail = svt_aom_is_ref_same_size(pcs, REF_LIST_1, 0);
-
-    // REF info only available if frame is not an I_SLICE
-    if (!is_islice && is_ref_l0_avail) {
-        me_8x8_cost_variance          = ppcs->me_8x8_cost_variance[ctx->sb_index];
-        me_64x64_distortion           = ppcs->me_64x64_distortion[ctx->sb_index];
-        ReferenceObject* ref_obj_l0   = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
-        l0_was_skip = ref_obj_l0->sb_skip[ctx->sb_index], l1_was_skip = 1;
-        l0_was_64x64_mvp = ref_obj_l0->sb_64x64_mvp[ctx->sb_index], l1_was_64x64_mvp = 1;
-        if (slice_type == B_SLICE && is_ref_l1_avail && pcs->ppcs->ref_list1_count_try) {
-            ReferenceObject* ref_obj_l1   = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
-            l1_was_skip                   = ref_obj_l1->sb_skip[ctx->sb_index];
-            l1_was_64x64_mvp              = ref_obj_l1->sb_64x64_mvp[ctx->sb_index];
-        }
-    }
-    uint8_t ref_skip_perc = pcs->ref_skip_percentage;
-
-    // Set candidate reduction levels
-    uint8_t cand_reduction_level = 0;
-    if (is_islice) {
-        cand_reduction_level = 0;
-    } else {
-        if (lpd1_level <= LPD1_LVL_0) {
-            cand_reduction_level = 2;
-        } else if (lpd1_level <= LPD1_LVL_2) {
-            cand_reduction_level = 3;
-        } else if (lpd1_level <= LPD1_LVL_3) {
-            cand_reduction_level = 4;
-        } else {
-            cand_reduction_level = 5;
-        }
-    }
-    if (ppcs->scs->rc_stat_gen_pass_mode) {
-        cand_reduction_level = 6;
-    }
-    set_cand_reduction_ctrls(pcs,
-                             ctx,
-                             cand_reduction_level,
-                             picture_qp,
-                             me_8x8_cost_variance,
-                             me_64x64_distortion,
-                             l0_was_skip,
-                             l1_was_skip,
-                             ref_skip_perc);
-
-    uint8_t rdoq_level = 0;
-    if (pcs->rdoq_level) {
-        if (rtc_tune) {
-            if (lpd1_level <= LPD1_LVL_4) {
-                rdoq_level = 1;
-            } else {
-                rdoq_level = 0;
-            }
-        } else {
-            if (enc_mode <= ENC_M9) {
-                if (lpd1_level <= LPD1_LVL_4) {
-                    rdoq_level = 1;
-                } else {
-                    rdoq_level = 0;
-                }
-            } else {
-                if (lpd1_level <= LPD1_LVL_0) {
-                    rdoq_level = 4;
-                } else if (lpd1_level <= LPD1_LVL_4) {
-                    rdoq_level = 5;
-                } else {
-                    rdoq_level = 0;
-                }
-            }
-        }
-        // Don't use a more conservative level in LPD1 than the regular path would use
-        if (rdoq_level) {
-            rdoq_level = MAX(rdoq_level, pcs->rdoq_level);
-        }
-    }
-    set_rdoq_controls(ctx, rdoq_level);
-    uint8_t me_subpel_level = 0;
-    if (lpd1_level <= LPD1_LVL_0) {
-        if ((rtc_tune && !use_flat_ipp && enc_mode <= ENC_M10) || (rtc_tune && use_flat_ipp && enc_mode <= ENC_M11) ||
-            (!rtc_tune && enc_mode <= ENC_M11)) {
-            me_subpel_level = input_resolution <= INPUT_SIZE_480p_RANGE ? 6
-                : input_resolution <= INPUT_SIZE_1080p_RANGE            ? 7
-                                                                        : 10;
-        } else {
-            me_subpel_level = input_resolution <= INPUT_SIZE_1080p_RANGE ? 7 : 10;
-        }
-    } else {
-        me_subpel_level = input_resolution <= INPUT_SIZE_480p_RANGE ? (is_not_last_layer ? 7 : 8)
-            : input_resolution <= INPUT_SIZE_1080p_RANGE            ? 8
-                                                                    : 10;
-        if (((l0_was_skip && l1_was_skip && ref_skip_perc > 50) || (l0_was_64x64_mvp && l1_was_64x64_mvp)) &&
-            me_8x8_cost_variance < (200 * picture_qp) && me_64x64_distortion < (200 * picture_qp)) {
-            me_subpel_level = 0;
-        }
-    }
-    md_subpel_me_controls(ctx, me_subpel_level);
-    uint8_t lpd1_tx_level = 0;
-    // rtc forced to use lvl 3 because using the more aggressive levels for only non-base pictures causes concentrated bit allocation for flat rtc
-    if (lpd1_level <= LPD1_LVL_2 || rtc_tune) {
-        lpd1_tx_level = 3;
-    } else {
-        lpd1_tx_level = 4;
-        if (!rtc_tune &&
-            (((l0_was_skip && l1_was_skip && ref_skip_perc > 35) && me_8x8_cost_variance < (800 * picture_qp) &&
-              me_64x64_distortion < (800 * picture_qp)) ||
-             (me_8x8_cost_variance < (100 * picture_qp) && me_64x64_distortion < (100 * picture_qp)))) {
-            lpd1_tx_level = 6;
-        }
-    }
-    set_lpd1_tx_ctrls(ctx, lpd1_tx_level);
-
-    /* In modes below M11, only use level 1-3 for chroma detector, as more aggressive levels will cause
-    blurring artifacts in certain clips.
-
-    Do not test this signal in M10 and below during preset tuning.  This signal should be kept as an enc_mode check
-    instead of and LPD1_LEVEL check to ensure that M10 and below do not use it.
-    */
-    if (pcs->enc_mode >= ENC_M10) {
-        if (lpd1_level <= LPD1_LVL_4) {
-            ctx->lpd1_tx_ctrls.chroma_detector_level = 4;
-        } else {
-            ctx->lpd1_tx_ctrls.chroma_detector_level = 0;
-        }
-    }
-
-    /* In modes below M10, only skip non-NEAREST_NEAREST TX b/c skipping all inter TX will cause blocking artifacts
-    in certain clips.  This signal is separated from the general lpd1_tx_ctrls (above) to avoid
-    accidentally turning this on for modes below M13.
-
-    Do not test this signal in M9 and below during preset tuning.  This signal should be kept as an enc_mode check
-    instead of and LPD1_LEVEL check to ensure that M9 and below do not use it.
-    */
-    if (rtc_tune) {
-        if (pcs->enc_mode <= ENC_M8) {
-            ctx->lpd1_skip_inter_tx_level = 0;
-        } else if (pcs->enc_mode <= ENC_M10) {
-            if (lpd1_level <= LPD1_LVL_2) {
-                ctx->lpd1_skip_inter_tx_level = 0;
-            } else {
-                ctx->lpd1_skip_inter_tx_level = 1;
-                if (((l0_was_skip && l1_was_skip && ref_skip_perc > 35) && me_8x8_cost_variance < (800 * picture_qp) &&
-                     me_64x64_distortion < (800 * picture_qp)) ||
-                    (me_8x8_cost_variance < (100 * picture_qp) && me_64x64_distortion < (100 * picture_qp))) {
-                    ctx->lpd1_skip_inter_tx_level = 2;
-                }
-            }
-        } else {
-            assert(pcs->enc_mode >= ENC_M8 && "Only enable this feature for M10+ in RA or M8+ for low delay");
-            if (lpd1_level <= LPD1_LVL_2) {
-                ctx->lpd1_skip_inter_tx_level = 0;
-            } else if (lpd1_level <= LPD1_LVL_4) {
-                ctx->lpd1_skip_inter_tx_level = 1;
-            } else {
-                ctx->lpd1_skip_inter_tx_level = 1;
-                if (((l0_was_skip && l1_was_skip && ref_skip_perc > 35) && me_8x8_cost_variance < (800 * picture_qp) &&
-                     me_64x64_distortion < (800 * picture_qp)) ||
-                    (me_8x8_cost_variance < (100 * picture_qp) && me_64x64_distortion < (100 * picture_qp))) {
-                    ctx->lpd1_skip_inter_tx_level = 2;
-                }
-            }
-        }
-    } else {
-        if (pcs->enc_mode <= ENC_M9) {
-            ctx->lpd1_skip_inter_tx_level = 0;
-        } else {
-            assert(pcs->enc_mode >= ENC_M10 && "Only enable this feature for M10+ in RA or M8+ for low delay");
-            if (lpd1_level <= LPD1_LVL_2) {
-                ctx->lpd1_skip_inter_tx_level = 0;
-            } else {
-                ctx->lpd1_skip_inter_tx_level = 1;
-                if (((l0_was_skip && l1_was_skip && ref_skip_perc > 35) && me_8x8_cost_variance < (800 * picture_qp) &&
-                     me_64x64_distortion < (800 * picture_qp)) ||
-                    (me_8x8_cost_variance < (100 * picture_qp) && me_64x64_distortion < (100 * picture_qp))) {
-                    ctx->lpd1_skip_inter_tx_level = 2;
-                }
-            }
-        }
-    }
-    ctx->lpd1_bypass_tx_th = 0;
-    if (rtc_tune) {
-        if (lpd1_level <= LPD1_LVL_0) {
-            ctx->lpd1_bypass_tx_th = 100;
-        } else {
-            ctx->lpd1_bypass_tx_th = 200;
-        }
-    }
-
-    uint8_t rate_est_level;
-    if (lpd1_level <= LPD1_LVL_0) {
-        rate_est_level = 4;
-    } else {
-        rate_est_level = 0;
-    }
-    // Don't use a more conservative level in LPD1 than the regular path would use
-    if (rate_est_level) {
-        rate_est_level = MAX(rate_est_level, pcs->rate_est_level);
-    }
-    set_rate_est_ctrls(ctx, rate_est_level);
-
-    // If want to turn off approximating inter rate, must ensure that the approximation is also disabled
-    // at the pic level (pcs->approx_inter_rate)
-    // If the pic level signal is set more aggressive than the default lpd1 setting (lvl 1), use the pic level.
-    ctx->approx_inter_rate = MAX(1, pcs->approx_inter_rate);
-
-    uint8_t pf_level = 1;
-    set_pf_controls(ctx, pf_level);
-
-    uint8_t intra_level = 0;
-    if (pcs->intra_level) {
-        if (lpd1_level <= LPD1_LVL_2) {
-            intra_level = 6;
-        } else {
-            intra_level = MAX_INTRA_LEVEL - 1;
-        }
-
-        // Don't use a more conservative level in LPD1 than the regular path would use
-        if (intra_level) {
-            intra_level = MAX(intra_level, pcs->intra_level);
-        }
-    }
-    set_intra_ctrls(pcs, ctx, intra_level, 2);
-    /* Set signals that have assumed values in the light-PD1 path (but need to be initialized as they may be checked) */
-
-    // Use coeff rate and slit flag rate only (i.e. no fast rate)
-    ctx->shut_fast_rate   = false;
-    ctx->uv_ctrls.enabled = 1;
-    ctx->uv_ctrls.uv_mode = CHROMA_MODE_1;
-    set_cfl_ctrls(ctx, 0);
-    ctx->md_disallow_nsq_search                     = 1;
-    ctx->new_nearest_injection                      = 1;
-    ctx->blk_skip_decision                          = true;
-    ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx = 0;
-    ctx->rate_est_ctrls.update_skip_coeff_ctx       = 0;
-#if !SHUT_SUBRES
-    ctx->subres_ctrls.odd_to_even_deviation_th      = 0;
-#endif
-    set_inter_intra_ctrls(ctx, 0);
-}
-#endif
 
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     EncMode                  enc_mode             = pcs->enc_mode;
@@ -7820,14 +6582,8 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
         depth_early_exit_lvl = 2;
     }
     set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
-#if !SHUT_OBMC
-    set_obmc_controls(ctx, pd_pass == PD_PASS_0 ? 0 : ppcs->pic_obmc_level);
-#endif
     set_inter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
-#if !SHUT_FILTER_INTRA
-    set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
-#endif
     // Set md_allow_intrabc @ MD
     if (pd_pass == PD_PASS_0) {
         ctx->md_allow_intrabc = 0;
@@ -7910,9 +6666,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-#if !SHUT_SUBRES
-    set_subres_controls(ctx, 0);
-#endif
     if (pd_pass == PD_PASS_0) {
         ctx->parent_cost_bias = 1000;
     } else {
@@ -8029,14 +6782,8 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
         depth_early_exit_lvl = 2;
     }
     set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
-#if !SHUT_OBMC
-    set_obmc_controls(ctx, pd_pass == PD_PASS_0 ? 0 : ppcs->pic_obmc_level);
-#endif
     set_inter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->inter_intra_level);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
-#if !SHUT_FILTER_INTRA
-    set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
-#endif
     // Set md_allow_intrabc @ MD
     if (pd_pass == PD_PASS_0) {
         ctx->md_allow_intrabc = 0;
@@ -8121,9 +6868,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     ctx->mds0_use_hadamard_sb = false;
 
     set_mds0_controls(ctx, pcs->mds0_level);
-#if !SHUT_SUBRES
-    set_subres_controls(ctx, 0);
-#endif
     if (pd_pass == PD_PASS_0) {
         ctx->parent_cost_bias = 1000;
     } else {
@@ -8231,14 +6975,8 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     }
 
     set_depth_early_exit_ctrls(ctx, depth_early_exit_lvl);
-#if !SHUT_OBMC
-    set_obmc_controls(ctx, 0);
-#endif
     set_inter_intra_ctrls(ctx, 0);
     set_txs_controls(pcs, ctx, pd_pass == PD_PASS_0 ? 0 : pcs->txs_level);
-#if !SHUT_FILTER_INTRA
-    set_filter_intra_ctrls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->pic_filter_intra_level);
-#endif
     // Set md_allow_intrabc @ MD
     if (pd_pass == PD_PASS_0) {
         ctx->md_allow_intrabc = 0;
@@ -8299,9 +7037,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     }
 
     set_mds0_controls(ctx, pcs->mds0_level);
-#if !SHUT_SUBRES
-    set_subres_controls(ctx, 0);
-#endif
     if (pd_pass == PD_PASS_0) {
         ctx->parent_cost_bias = 1000;
     } else {
@@ -8837,196 +7572,8 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
     return chroma_level;
 }
 
-#if !SHUT_LPD0
-/*
-set lpd0_level
-*/
-static void set_pic_lpd0_lvl_default(PictureControlSet* pcs, EncMode enc_mode) {
-    PictureParentControlSet* ppcs               = pcs->ppcs;
-    const uint8_t            is_base            = ppcs->temporal_layer_index == 0;
-    const uint8_t            is_islice          = pcs->slice_type == I_SLICE;
-    const bool               transition_present = (ppcs->transition_present == 1);
-    InputCoeffLvl            coeff_lvl          = pcs->coeff_lvl;
-    const ResolutionRange    input_resolution   = ppcs->input_resolution;
-    uint8_t                  ldp0_lvl_offset[4] = {2, 2, 1, 0};
-    uint8_t                  qp_band_idx        = 0;
-    const uint8_t            seq_qp_mod         = pcs->scs->seq_qp_mod;
 
-    if (pcs->scs->static_config.qp <= 27) {
-        qp_band_idx = 0;
-    } else if (pcs->scs->static_config.qp <= 39) {
-        qp_band_idx = 1;
-    } else if (pcs->scs->static_config.qp <= 43) {
-        qp_band_idx = 2;
-    } else {
-        qp_band_idx = 3;
-    }
 
-    if (enc_mode <= ENC_M3) {
-        pcs->pic_lpd0_lvl = 0;
-    } else if (enc_mode <= ENC_M4) {
-        pcs->pic_lpd0_lvl = 1;
-    } else if (enc_mode <= ENC_M7) {
-        if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-            pcs->pic_lpd0_lvl = 3;
-        } else if (input_resolution <= INPUT_SIZE_480p_RANGE) {
-            pcs->pic_lpd0_lvl = (is_base || transition_present) ? 3 : 5;
-        } else {
-            if (coeff_lvl == HIGH_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? 7 : 8;
-            } else if (coeff_lvl == NORMAL_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? 4 : 6;
-            } else {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? 3 : 5;
-            }
-        }
-    } else if (enc_mode <= ENC_M8) {
-        if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-            // For seq_qp_mode 3, there is no conservative offset to disallow because the qp offset is limited to at least 0
-            const int qp_offset = (seq_qp_mod <= 1) ? 0 : (int)ldp0_lvl_offset[qp_band_idx];
-            pcs->pic_lpd0_lvl   = MIN(MAX_LDP0_LVL, 3 + qp_offset);
-        } else if (input_resolution <= INPUT_SIZE_480p_RANGE) {
-            // For seq_qp_mode 3, there is no conservative offset to disallow because the qp offset is limited to at least 0
-            const int qp_offset = (seq_qp_mod <= 1) ? 0 : MAX((int)((int)ldp0_lvl_offset[qp_band_idx] - 1), 0);
-            pcs->pic_lpd0_lvl   = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 3 + qp_offset)
-                                                                  : MIN(MAX_LDP0_LVL, 5 + qp_offset);
-        } else {
-            // For seq_qp_mode 3, there is no conservative offset to disallow because the qp offset is limited to at least 0
-            const int qp_offset = (seq_qp_mod <= 1) ? 0 : MAX((int)((int)ldp0_lvl_offset[qp_band_idx] - 1), 0);
-            if (coeff_lvl == HIGH_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 7 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 8 + qp_offset);
-            } else if (coeff_lvl == NORMAL_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 5 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 7 + qp_offset);
-            } else {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 3 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 5 + qp_offset);
-            }
-        }
-    } else if (enc_mode <= ENC_M10) {
-        if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-            // For seq_qp_mode 3, there is no conservative offset to disallow because the qp offset is limited to at least 0
-            const int qp_offset = (seq_qp_mod <= 1) ? 0 : (int)ldp0_lvl_offset[qp_band_idx];
-            if (coeff_lvl == VLOW_LVL || coeff_lvl == LOW_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 3 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 5 + qp_offset);
-            } else if (coeff_lvl == NORMAL_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 4 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 6 + qp_offset);
-            } else {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 5 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 7 + qp_offset);
-            }
-        } else {
-            // For seq_qp_mode 3, there is no conservative offset to disallow because the qp offset is limited to at least 0
-            const int qp_offset = (seq_qp_mod <= 1) ? 0 : (int)ldp0_lvl_offset[qp_band_idx];
-            if (coeff_lvl == HIGH_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 7 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 8 + qp_offset);
-            } else if (coeff_lvl == NORMAL_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 5 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 7 + qp_offset);
-            } else {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 3 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 5 + qp_offset);
-            }
-        }
-    } else {
-        if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-            // For seq_qp_mode 3, there is no conservative offset to disallow because the qp offset is limited to at least 0
-            const int qp_offset = (seq_qp_mod <= 1) ? 0 : (int)ldp0_lvl_offset[qp_band_idx];
-            if (coeff_lvl == VLOW_LVL || coeff_lvl == LOW_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 3 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 5 + qp_offset);
-            } else if (coeff_lvl == NORMAL_LVL) {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 4 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 6 + qp_offset);
-            } else {
-                pcs->pic_lpd0_lvl = (is_base || transition_present) ? MIN(MAX_LDP0_LVL, 5 + qp_offset)
-                                                                    : MIN(MAX_LDP0_LVL, 7 + qp_offset);
-            }
-        } else {
-            if (coeff_lvl == HIGH_LVL) {
-                pcs->pic_lpd0_lvl = 7;
-            } else {
-                pcs->pic_lpd0_lvl = (is_islice || transition_present) ? 6 : 7;
-            }
-        }
-    }
-
-    if (pcs->scs->super_block_size == 128) {
-        pcs->pic_lpd0_lvl = 0;
-    }
-#if SHUT_LIGHT_PD_PATHS // LPD0 default
-    pcs->pic_lpd0_lvl = 0;
-#endif
-}
-#endif
-
-#if !SHUT_LPD0
-static void set_pic_lpd0_lvl_rtc(PictureControlSet* pcs, EncMode enc_mode) {
-    PictureParentControlSet* ppcs               = pcs->ppcs;
-    const uint8_t            is_base            = ppcs->temporal_layer_index == 0;
-    const uint8_t            is_islice          = pcs->slice_type == I_SLICE;
-    const bool               transition_present = (ppcs->transition_present == 1);
-    const uint8_t            sc_class1          = ppcs->sc_class1;
-    const ResolutionRange    input_resolution   = ppcs->input_resolution;
-
-    if (sc_class1) {
-        if (enc_mode <= ENC_M9) {
-            pcs->pic_lpd0_lvl = is_base ? 5 : 7;
-        } else {
-            pcs->pic_lpd0_lvl = is_islice ? 5 : 7;
-        }
-    } else {
-        if (enc_mode <= ENC_M7) {
-            if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-                pcs->pic_lpd0_lvl = is_islice ? 0 : 1;
-            } else {
-                pcs->pic_lpd0_lvl = is_base ? 3 : 4;
-            }
-        } else if (enc_mode <= ENC_M8) {
-            if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-                pcs->pic_lpd0_lvl = is_islice ? 1 : 3;
-            } else {
-                pcs->pic_lpd0_lvl = is_base ? 3 : 5;
-            }
-        } else if (enc_mode <= ENC_M11) {
-            pcs->pic_lpd0_lvl = is_base ? 5 : 7;
-        } else {
-            pcs->pic_lpd0_lvl = (is_islice || transition_present) ? 6 : 7;
-        }
-    }
-
-    if (pcs->scs->super_block_size == 128) {
-        pcs->pic_lpd0_lvl = 0;
-    }
-
-#if SHUT_LIGHT_PD_PATHS // LPD0 rtc
-    pcs->pic_lpd0_lvl = 0;
-#endif
-}
-#endif
-
-#if !SHUT_LPD0
-static void set_pic_lpd0_lvl_allintra(PictureControlSet* pcs, EncMode enc_mode) {
-    if (enc_mode <= ENC_M1) {
-        pcs->pic_lpd0_lvl = 0;
-    } else if (enc_mode <= ENC_M8) {
-        pcs->pic_lpd0_lvl = 1;
-    } else {
-        pcs->pic_lpd0_lvl = 7;
-    }
-
-    if (pcs->scs->super_block_size == 128) {
-        pcs->pic_lpd0_lvl = 0;
-    }
-#if SHUT_LIGHT_PD_PATHS // LPD0 allintra
-    pcs->pic_lpd0_lvl = 0;
-#endif
-}
-#endif
 
 uint8_t get_inter_compound_level(EncMode enc_mode) {
     uint8_t comp_level;
@@ -9041,46 +7588,6 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
     return comp_level;
 }
 
-#if !SHUT_FILTER_INTRA
-uint8_t get_filter_intra_level_default(EncMode enc_mode) {
-    uint8_t filter_intra_level;
-    if (enc_mode <= ENC_M1) {
-        filter_intra_level = 1;
-    } else if (enc_mode <= ENC_M5) {
-        filter_intra_level = 2;
-    } else {
-        filter_intra_level = 0;
-    }
-
-    return filter_intra_level;
-}
-
-uint8_t get_filter_intra_level_rtc(EncMode enc_mode) {
-    uint8_t filter_intra_level;
-    if (enc_mode <= ENC_M1) {
-        filter_intra_level = 1;
-    } else if (enc_mode <= ENC_M5) {
-        filter_intra_level = 2;
-    } else {
-        filter_intra_level = 0;
-    }
-
-    return filter_intra_level;
-}
-
-uint8_t get_filter_intra_level_allintra(EncMode enc_mode) {
-    uint8_t filter_intra_level;
-    if (enc_mode <= ENC_M0) {
-        filter_intra_level = 1;
-    } else if (enc_mode <= ENC_M6) {
-        filter_intra_level = 2;
-    } else {
-        filter_intra_level = 0;
-    }
-
-    return filter_intra_level;
-}
-#endif
 
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
     uint8_t inter_intra_level = 0;
@@ -9094,44 +7601,6 @@ uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_prese
     return inter_intra_level;
 }
 
-#if !SHUT_OBMC
-uint8_t svt_aom_get_obmc_level(EncMode enc_mode, uint32_t qp, uint8_t seq_qp_mod) {
-    uint8_t obmc_level = 0;
-    if (enc_mode <= ENC_MR) {
-        obmc_level = 1;
-    } else if (enc_mode <= ENC_M1) {
-        obmc_level = 3;
-    } else if (enc_mode <= ENC_M5) {
-        obmc_level = 5;
-    } else if (enc_mode <= ENC_M9) {
-        obmc_level = 6;
-    } else {
-        obmc_level = 0;
-    }
-    // QP-banding
-    if (!(enc_mode <= ENC_M0) && obmc_level && seq_qp_mod) {
-        if (enc_mode <= ENC_M3) {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 43) {
-                obmc_level = obmc_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 53) {
-                obmc_level = obmc_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 60) {
-                obmc_level = obmc_level == 1 ? 1 : obmc_level - 1;
-            }
-        } else {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 43) {
-                obmc_level = obmc_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 55) {
-                obmc_level = obmc_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 59) {
-                obmc_level = obmc_level == 1 ? 1 : obmc_level - 1;
-            }
-        }
-    }
-
-    return obmc_level;
-}
-#endif
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
@@ -9223,9 +7692,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
-#if !SHUT_FILTER_INTRA
-    pcs->pic_filter_intra_level = get_filter_intra_level_default(enc_mode);
-#endif
 
     if (pcs->enc_mode <= ENC_M8) {
         pcs->ppcs->use_accurate_part_ctx = true;
@@ -9284,11 +7750,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         scs->static_config.resize_mode == RESIZE_NONE;
 
     frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
-#if !SHUT_OBMC
-    ppcs->pic_obmc_level               = svt_aom_get_obmc_level(enc_mode, sq_qp, scs->seq_qp_mod);
-    // Switchable Motion Mode
-    frm_hdr->is_motion_mode_switchable = frm_hdr->is_motion_mode_switchable || ppcs->pic_obmc_level;
-#endif
 
     if (enc_mode <= ENC_M9) {
         pcs->approx_inter_rate = 0;
@@ -9547,12 +8008,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->pic_bypass_encdec = 0;
     }
 
-#if !SHUT_LPD0
-    /*
-    set lpd0_level
-    */
-    set_pic_lpd0_lvl_default(pcs, enc_mode);
-#endif
 
     if (transition_present) {
         pcs->pic_depth_removal_level = 0;
@@ -9685,57 +8140,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 #if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
-#if !SHUT_LPD1
-    if (sc_class1) {
-        if (enc_mode <= ENC_M4) {
-            pcs->pic_lpd1_lvl = 0;
-        } else if (enc_mode <= ENC_M8) {
-            pcs->pic_lpd1_lvl = is_not_last_layer ? 0 : 2;
-        } else if (enc_mode <= ENC_M9) {
-            pcs->pic_lpd1_lvl = is_base ? 0 : 4;
-        } else {
-            pcs->pic_lpd1_lvl = is_base ? 0 : 5;
-        }
-    } else {
-        if (enc_mode <= ENC_M6) {
-            pcs->pic_lpd1_lvl = 0;
-        } else if (enc_mode <= ENC_M9) {
-            if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-                pcs->pic_lpd1_lvl = is_not_last_layer ? 0 : 2;
-            } else if (input_resolution <= INPUT_SIZE_480p_RANGE) {
-                pcs->pic_lpd1_lvl = is_base ? 0 : 2;
-            } else {
-                pcs->pic_lpd1_lvl = is_base ? 0 : 3;
-            }
-        } else if (enc_mode <= ENC_M10) {
-            if (input_resolution <= INPUT_SIZE_480p_RANGE) {
-                if (pcs->coeff_lvl == VLOW_LVL || pcs->coeff_lvl == LOW_LVL) {
-                    pcs->pic_lpd1_lvl = is_base ? 0 : 3;
-                } else if (pcs->coeff_lvl == HIGH_LVL) {
-                    pcs->pic_lpd1_lvl = is_base ? 0 : 5;
-                } else { // Regular
-                    pcs->pic_lpd1_lvl = is_base ? 0 : 4;
-                }
-            } else {
-                pcs->pic_lpd1_lvl = is_base ? 0 : 5;
-            }
-        } else if (enc_mode <= ENC_M11) {
-            pcs->pic_lpd1_lvl = is_base ? 0 : 7;
-        } else {
-            pcs->pic_lpd1_lvl = is_islice ? 0 : is_base ? 3 : 7;
-        }
-    }
-    // Can only use light-PD1 under the following conditions
-    // There is another check before PD1 is called; pred_depth_only is not checked here, because some modes
-    // may force pred_depth_only at the light-pd1 detector
-    if (pcs->pic_lpd1_lvl && !(ppcs->hbd_md == 0 && pcs->pic_disallow_4x4 == true && scs->super_block_size == 64)) {
-        pcs->pic_lpd1_lvl = 0;
-    }
-
-#if SHUT_LIGHT_PD_PATHS // LPD1 default
-    pcs->pic_lpd1_lvl = 0;
-#endif
-#endif
     pcs->lambda_weight = 0;
     if (pcs->scs->static_config.tune == TUNE_IQ) {
         // Adjust lambda weight towards more favorable still-picture performance (from 128 to 200),
@@ -9820,9 +8224,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
-#if !SHUT_FILTER_INTRA
-    pcs->pic_filter_intra_level = get_filter_intra_level_rtc(enc_mode);
-#endif
 
     if (pcs->enc_mode <= ENC_M8) {
         pcs->ppcs->use_accurate_part_ctx = true;
@@ -9863,11 +8264,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         scs->static_config.resize_mode == RESIZE_NONE;
 
     frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
-#if !SHUT_OBMC
-    ppcs->pic_obmc_level               = svt_aom_get_obmc_level(enc_mode, sq_qp, scs->seq_qp_mod);
-    // Switchable Motion Mode
-    frm_hdr->is_motion_mode_switchable = frm_hdr->is_motion_mode_switchable || ppcs->pic_obmc_level;
-#endif
 
     if (enc_mode <= ENC_M8) {
         pcs->approx_inter_rate = 0;
@@ -10123,13 +8519,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->pic_bypass_encdec = 0;
     }
 
-#if !SHUT_LPD0
-    /*
-    set lpd0_level
-    */
-    // for the low delay enhance base layer frames, lower the enc_mode to improve the quality
-    set_pic_lpd0_lvl_rtc(pcs, enc_mode);
-#endif
 
     if (transition_present) {
         pcs->pic_depth_removal_level = 0;
@@ -10195,46 +8584,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 #if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
-#if !SHUT_LPD1
-    if (sc_class1) {
-        if (enc_mode <= ENC_M4) {
-            pcs->pic_lpd1_lvl = 0;
-        } else if (enc_mode <= ENC_M8) {
-            pcs->pic_lpd1_lvl = is_not_last_layer ? 0 : 2;
-        } else if (enc_mode <= ENC_M9) {
-            pcs->pic_lpd1_lvl = is_base ? 0 : 4;
-        } else {
-            pcs->pic_lpd1_lvl = is_base ? 0 : 5;
-        }
-    } else {
-        if (enc_mode <= ENC_M7) {
-            if (input_resolution <= INPUT_SIZE_360p_RANGE) {
-                pcs->pic_lpd1_lvl = is_base ? 0 : 2;
-            } else {
-                pcs->pic_lpd1_lvl = is_base ? 0 : 3;
-            }
-        } else if (enc_mode <= ENC_M10) {
-            if (input_resolution <= INPUT_SIZE_480p_RANGE) {
-                pcs->pic_lpd1_lvl = is_base ? 0 : is_not_last_layer ? 2 : 3;
-            } else {
-                pcs->pic_lpd1_lvl = is_base ? 0 : 5;
-            }
-        } else if (enc_mode <= ENC_M11) {
-            pcs->pic_lpd1_lvl = is_islice ? 0 : is_base ? 1 : 5;
-        } else {
-            pcs->pic_lpd1_lvl = is_islice ? 0 : is_base ? 4 : 7;
-        }
-    }
-    // Can only use light-PD1 under the following conditions
-    // There is another check before PD1 is called; pred_depth_only is not checked here, because some modes
-    // may force pred_depth_only at the light-pd1 detector
-    if (pcs->pic_lpd1_lvl && !(ppcs->hbd_md == 0 && pcs->pic_disallow_4x4 == true && scs->super_block_size == 64)) {
-        pcs->pic_lpd1_lvl = 0;
-    }
-#if SHUT_LIGHT_PD_PATHS // LPD1 rtc
-    pcs->pic_lpd1_lvl = 0;
-#endif
-#endif
 
     pcs->lambda_weight = 0;
     if (pcs->scs->static_config.tune == TUNE_IQ) {
@@ -10287,9 +8636,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
 
-#if !SHUT_FILTER_INTRA
-    pcs->pic_filter_intra_level = get_filter_intra_level_allintra(enc_mode);
-#endif
     if (pcs->enc_mode <= ENC_M6) {
         pcs->ppcs->use_accurate_part_ctx = true;
     } else {
@@ -10445,13 +8791,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         pcs->pic_bypass_encdec = 0;
     }
 
-#if !SHUT_LPD0
-    /*
-    set lpd0_level
-    */
-    // for the low delay enhance base layer frames, lower the enc_mode to improve the quality
-    set_pic_lpd0_lvl_allintra(pcs, enc_mode);
-#endif
 
     pcs->pic_depth_removal_level = 0;
 
@@ -10479,12 +8818,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     }
 #if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
-#endif
-#if !SHUT_LPD1
-    pcs->pic_lpd1_lvl = 0;
-#if SHUT_LIGHT_PD_PATHS // LPD0 all intra
-    pcs->pic_lpd1_lvl = 0;
-#endif
 #endif
 
     pcs->lambda_weight = 0;

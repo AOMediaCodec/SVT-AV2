@@ -43,9 +43,6 @@ static int get_filt_type(const MacroBlockD* xd, int plane) {
 static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                    // const uint8_t *ref,    int32_t ref_stride,
                                    uint8_t* dst, int32_t dst_stride, PredictionMode mode, int32_t angle_delta,
-#if !SHUT_FILTER_INTRA
-                                   FilterIntraMode filter_intra_mode,
-#endif
                                    TxSize tx_size, int32_t disable_edge_filter,
                                    int32_t n_top_px, int32_t n_topright_px, int32_t n_left_px, int32_t n_bottomleft_px,
                                    int32_t plane) {
@@ -68,9 +65,6 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
     int32_t       need_above_left  = extend_modes[mode] & NEED_ABOVELEFT;
     int32_t       p_angle          = 0;
     const int32_t is_dr_mode       = av1_is_directional_mode(mode);
-#if !SHUT_FILTER_INTRA
-    const int32_t use_filter_intra = filter_intra_mode != FILTER_INTRA_MODES;
-#endif
 
     if (is_dr_mode) {
         p_angle = SV1_mode_to_angle_map[mode] + angle_delta * ANGLE_STEP;
@@ -82,11 +76,6 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
             need_above = 0, need_left = 1, need_above_left = 1;
         }
     }
-#if !SHUT_FILTER_INTRA
-    if (use_filter_intra) {
-        need_left = need_above = need_above_left = 1;
-    }
-#endif
 
     assert(n_top_px >= 0);
     assert(n_topright_px >= 0);
@@ -110,11 +99,6 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
     // NEED_LEFT
     if (need_left) {
         int32_t need_bottom = !!(extend_modes[mode] & NEED_BOTTOMLEFT);
-#if !SHUT_FILTER_INTRA
-        if (use_filter_intra) {
-            need_bottom = 0;
-        }
-#endif
         if (is_dr_mode) {
             need_bottom = p_angle > 180;
         }
@@ -145,11 +129,6 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
     // NEED_ABOVE
     if (need_above) {
         int32_t need_right = !!(extend_modes[mode] & NEED_ABOVERIGHT);
-#if !SHUT_FILTER_INTRA
-        if (use_filter_intra) {
-            need_right = 0;
-        }
-#endif
         if (is_dr_mode) {
             need_right = p_angle < 90;
         }
@@ -186,12 +165,6 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
         }
         left_col[-1] = above_row[-1];
     }
-#if !SHUT_FILTER_INTRA
-    if (use_filter_intra) {
-        svt_av2_filter_intra_predictor(dst, dst_stride, tx_size, above_row, left_col, filter_intra_mode);
-        return;
-    }
-#endif
 
     if (is_dr_mode) {
         int32_t upsample_above = 0;
@@ -246,9 +219,6 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
                                         //const uint8_t *ref8, int32_t ref_stride,
                                         uint16_t* dst, //uint8_t *dst8
                                         int32_t dst_stride, PredictionMode mode, int32_t angle_delta,
-#if !SHUT_FILTER_INTRA
-                                        FilterIntraMode filter_intra_mode,
-#endif
                                         TxSize tx_size, int32_t disable_edge_filter,
                                         int32_t n_top_px, int32_t n_topright_px, int32_t n_left_px,
                                         int32_t n_bottomleft_px, int32_t plane, int32_t bd) {
@@ -276,9 +246,6 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
     //const uint16_t *left_ref = ref - 1;
     int32_t       p_angle          = 0;
     const int32_t is_dr_mode       = av1_is_directional_mode(mode);
-#if !SHUT_FILTER_INTRA
-    const int32_t use_filter_intra = filter_intra_mode != FILTER_INTRA_MODES;
-#endif
     int32_t       base             = 128 << (bd - 8);
 
     // The default values if ref pixels are not available:
@@ -298,11 +265,6 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
             need_above = 0, need_left = 1, need_above_left = 1;
         }
     }
-#if !SHUT_FILTER_INTRA
-    if (use_filter_intra) {
-        need_left = need_above = need_above_left = 1;
-    }
-#endif
 
     assert(n_top_px >= 0);
     assert(n_topright_px >= 0);
@@ -326,11 +288,6 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
     // NEED_LEFT
     if (need_left) {
         int32_t need_bottom = !!(extend_modes[mode] & NEED_BOTTOMLEFT);
-#if !SHUT_FILTER_INTRA
-        if (use_filter_intra) {
-            need_bottom = 0;
-        }
-#endif
         if (is_dr_mode) {
             need_bottom = p_angle > 180;
         }
@@ -361,11 +318,6 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
     // NEED_ABOVE
     if (need_above) {
         int32_t need_right = !!(extend_modes[mode] & NEED_ABOVERIGHT);
-#if !SHUT_FILTER_INTRA
-        if (use_filter_intra) {
-            need_right = 0;
-        }
-#endif
         if (is_dr_mode) {
             need_right = p_angle < 90;
         }
@@ -402,12 +354,6 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
         }
         left_col[-1] = above_row[-1];
     }
-#if !SHUT_FILTER_INTRA
-    if (use_filter_intra) {
-        svt_aom_highbd_filter_intra_predictor(dst, dst_stride, tx_size, above_row, left_col, filter_intra_mode, bd);
-        return;
-    }
-#endif
     if (is_dr_mode) {
         int32_t upsample_above = 0;
         int32_t upsample_left  = 0;
@@ -464,9 +410,6 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
 // tx_size should be the proper size for the plane (chroma size for UV plane, luma size for Y plane).
 void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
                                  int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
-#if !SHUT_FILTER_INTRA
-                                 FilterIntraMode filter_intra_mode,
-#endif
                                  uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                  PictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
                                  Part shape, uint32_t dst_offset_x, uint32_t dst_offset_y, SeqHeader* seq_header_ptr,
@@ -566,9 +509,6 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
                                     dst_stride,
                                     mode,
                                     angle_delta,
-#if !SHUT_FILTER_INTRA
-                                    filter_intra_mode,
-#endif
                                     tx_size,
                                     disable_edge_filter,
                                     have_top ? AOMMIN(txwpx, xr + txwpx) : 0,
@@ -587,9 +527,6 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
                            dst_stride,
                            mode,
                            angle_delta,
-#if !SHUT_FILTER_INTRA
-                           filter_intra_mode,
-#endif
                            tx_size,
                            disable_edge_filter,
                            have_top ? AOMMIN(txwpx, xr + txwpx) : 0,
@@ -743,9 +680,6 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
                   : cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_Y],
             plane == 0 ? (cand_bf->cand->palette_info ? cand_bf->cand->palette_size[0] > 0 : 0) : 0,
             plane == 0 ? cand_bf->cand->palette_info : NULL,
-#if !SHUT_FILTER_INTRA
-            plane ? FILTER_INTRA_MODES : cand_bf->cand->block_mi.filter_intra_mode,
-#endif
             top_neigh_array + ((uint64_t)1 << is_16bit),
             left_neigh_array + ((uint64_t)1 << is_16bit),
             cand_bf->pred,
@@ -809,9 +743,6 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
                                 0,
                                 0,
                                 NULL,
-#if !SHUT_FILTER_INTRA
-                                FILTER_INTRA_MODES,
-#endif
                                 top_neigh_array + ((uint64_t)1 << is_16bit),
                                 left_neigh_array + ((uint64_t)1 << is_16bit),
                                 prediction_ptr,

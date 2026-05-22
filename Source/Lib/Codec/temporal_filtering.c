@@ -2180,9 +2180,6 @@ static void tf_64x64_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                              &blk_ptr,
                              SV1_BLOCK_64X64,
                              PART_N,
-#if !SHUT_OBMC
-                             false, // use_precomputed_obmc
-#endif
                              false, // use_precomputed_ii
                              NULL, // ctx
                              NULL,
@@ -2291,9 +2288,6 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                         &blk_ptr,
                         SV1_BLOCK_8X8,
                         PART_N,
-#if !SHUT_OBMC
-                        false, // use_precomputed_obmc
-#endif
                         false, // use_precomputed_ii
                         NULL, // ctx
                         NULL,
@@ -2349,9 +2343,6 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                     &blk_ptr,
                     SV1_BLOCK_16X16,
                     PART_N,
-#if !SHUT_OBMC
-                    false, // use_precomputed_obmc
-#endif
                     false, // use_precomputed_ii
                     NULL, // ctx
                     NULL,
@@ -2407,9 +2398,6 @@ static void tf_32x32_inter_prediction(PictureParentControlSet* pcs, MeContext* m
                                  &blk_ptr,
                                  SV1_BLOCK_32X32,
                                  PART_N,
-#if !SHUT_OBMC
-                                 false, // use_precomputed_obmc
-#endif
                                  false, // use_precomputed_ii
                                  NULL, // ctx
                                  NULL,

@@ -867,43 +867,6 @@ static void blend_a64_vmask_w16n_sse4_1(uint8_t* dst, uint32_t dst_stride, const
 // Dispatch
 //////////////////////////////////////////////////////////////////////////////
 
-#if !SHUT_OBMC
-void svt_aom_blend_a64_vmask_sse4_1(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
-                                    const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
-    typedef void (*BlendFn)(uint8_t*       dst,
-                            uint32_t       dst_stride,
-                            const uint8_t* src0,
-                            uint32_t       src0_stride,
-                            const uint8_t* src1,
-                            uint32_t       src1_stride,
-                            const uint8_t* mask,
-                            int            w,
-                            int            h);
-
-    // Dimension: width_index
-    static const BlendFn blend[9] = {
-        blend_a64_vmask_w16n_sse4_1, // w % 16 == 0
-        svt_aom_blend_a64_vmask_c, // w == 1
-        svt_aom_blend_a64_vmask_c, // w == 2
-        NULL, // INVALID
-        blend_a64_vmask_w4_sse4_1, // w == 4
-        NULL, // INVALID
-        NULL, // INVALID
-        NULL, // INVALID
-        blend_a64_vmask_w8_sse4_1, // w == 8
-    };
-
-    assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
-    assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
-
-    assert(h >= 1);
-    assert(w >= 1);
-    assert(IS_POWER_OF_TWO(h));
-    assert(IS_POWER_OF_TWO(w));
-
-    blend[w & 0xf](dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, w, h);
-}
-#endif
 
 //////////////////////////////////////////////////////////////////////////////
 // Implementation - No sub-sampling
@@ -985,12 +948,6 @@ static void blend_a64_vmask_b12_w8n_sse4_1(uint16_t* dst, uint32_t dst_stride, c
 // To start out, just dispatch to the function using the 2D mask and
 // pass mask stride as 0. This can be improved upon if necessary.
 
-#if !SHUT_OBMC
-void svt_aom_blend_a64_hmask_sse4_1(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
-                                    const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
-    svt_aom_blend_a64_mask_sse4_1(dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, 0, w, h, 0, 0);
-}
-#endif
 
 void svt_aom_highbd_blend_a64_mask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                                 uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
@@ -1055,58 +1012,6 @@ void svt_aom_highbd_blend_a64_mask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stri
     }
 }
 
-#if !SHUT_OBMC
-void svt_aom_highbd_blend_a64_hmask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                                 uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                                 const uint8_t* mask, int w, int h, int bd) {
-    svt_aom_highbd_blend_a64_mask_16bit_sse4_1(
-        dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, 0, w, h, 0, 0, bd);
-}
-
-void svt_aom_highbd_blend_a64_vmask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                                 uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                                 const uint8_t* mask, int w, int h, int bd) {
-    typedef void (*BlendFn)(uint16_t*       dst,
-                            uint32_t        dst_stride,
-                            const uint16_t* src0,
-                            uint32_t        src0_stride,
-                            const uint16_t* src1,
-                            uint32_t        src1_stride,
-                            const uint8_t*  mask,
-                            int             w,
-                            int             h);
-
-    assert(IMPLIES(src0 == dst, src0_stride == dst_stride));
-    assert(IMPLIES(src1 == dst, src1_stride == dst_stride));
-
-    assert(h >= 1);
-    assert(w >= 1);
-    assert(IS_POWER_OF_TWO(h));
-    assert(IS_POWER_OF_TWO(w));
-
-    assert(bd == 8 || bd == 10 || bd == 12);
-
-    if (SVT_UNLIKELY((h | w) & 3)) { // if (w <= 2 || h <= 2)
-        svt_aom_highbd_blend_a64_vmask_16bit_c(dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, w, h, bd);
-    } else {
-        //uint16_t *const dst = CONVERT_TO_SHORTPTR(dst_8);
-        //const uint16_t *const src0 = CONVERT_TO_SHORTPTR(src0_8);
-        //const uint16_t *const src1 = CONVERT_TO_SHORTPTR(src1_8);
-        // Dimensions are: bd_index X width_index
-        static const BlendFn blend[2][2] = {{
-                                                // bd == 8 or 10
-                                                blend_a64_vmask_b10_w8n_sse4_1, // w % 8 == 0
-                                                blend_a64_vmask_b10_w4_sse4_1, // w == 4
-                                            },
-                                            {
-                                                // bd == 12
-                                                blend_a64_vmask_b12_w8n_sse4_1, // w % 8 == 0
-                                                blend_a64_vmask_b12_w4_sse4_1, // w == 4
-                                            }};
-        blend[bd == 12][(w >> 2) & 1](dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, w, h);
-    }
-}
-#endif
 
 static INLINE void highbd_blend_a64_d16_mask_w4_sse4_1(uint16_t* dst, int dst_stride, const CONV_BUF_TYPE* src0,
                                                        int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride,

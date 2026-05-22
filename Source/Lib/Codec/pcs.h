@@ -365,12 +365,6 @@ typedef struct PictureControlSet {
     uint8_t pic_depth_removal_level;
     // block_based_depth_refinement_level signal set at the picture level
     uint8_t          pic_block_based_depth_refinement_level;
-#if !SHUT_LPD0
-    uint8_t          pic_lpd0_lvl; // lpd0_lvl signal set at the picture level
-#endif
-#if !SHUT_LPD1
-    uint8_t          pic_lpd1_lvl; // lpd1_lvl signal set at the picture level
-#endif
     bool             pic_bypass_encdec;
     EncMode          enc_mode;
     InputCoeffLvl    coeff_lvl;
@@ -391,9 +385,6 @@ typedef struct PictureControlSet {
     int8_t ref_frame_relative_dist[SV1_REF_FRAMES];
 #endif
     TPL_MV_REF* tpl_mvs;
-#if !SHUT_FILTER_INTRA
-    uint8_t     pic_filter_intra_level;
-#endif
     TOKENEXTRA* tile_tok[64][64];
     // Put it here for deinit, don't need to go pcs->ppcs->av1_cm which may already be released
     uint16_t tile_row_count;
@@ -1020,9 +1011,6 @@ typedef struct PictureParentControlSet {
     bool        do_tf;
     FrameHeader frm_hdr;
     uint16_t*   altref_buffer_highbd[3];
-#if !SHUT_OBMC
-    uint8_t     pic_obmc_level;
-#endif
 
     bool is_pcs_sb_params;
     // Contains info for 64x64 blocks, NOT SB info.  Should not be used in MD; use sb_geom instead.

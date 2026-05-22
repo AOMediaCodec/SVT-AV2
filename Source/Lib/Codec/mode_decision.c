@@ -63,11 +63,6 @@ static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     UV_PAETH_PRED, // Predict from the direction of smallest gradient
 };
 
-#if !SHUT_OBMC
-void calc_target_weighted_pred(PictureControlSet* pcs, ModeDecisionContext* ctx, const Av1Common* cm,
-                               const MacroBlockD* xd, int mi_row, int mi_col, const uint8_t* above, int above_stride,
-                               const uint8_t* left, int left_stride);
-#endif
 #define INC_MD_CAND_CNT(cnt, max_can_count)                  \
     MULTI_LINE_MACRO_BEGIN                                   \
     if (cnt + 1 < max_can_count)                             \
@@ -109,15 +104,6 @@ int svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, Predi
         svt_aom_is_interintra_allowed_mode(mode) && svt_aom_is_interintra_allowed_ref(ref_frame);
 }
 
-#if !SHUT_FILTER_INTRA
-int svt_aom_filter_intra_allowed_bsize(BlockSize bs) {
-    return SV1_block_size_wide[bs] <= 32 && SV1_block_size_high[bs] <= 32;
-}
-
-int svt_aom_filter_intra_allowed(uint8_t enable_filter_intra, BlockSize bsize, uint8_t palette_size, uint32_t mode) {
-    return enable_filter_intra && mode == SV1_DC_PRED && palette_size == 0 && svt_aom_filter_intra_allowed_bsize(bsize);
-}
-#endif
 
 // returns the max inter-inter compound type based on settings and block size
 static MD_COMP_TYPE get_tot_comp_types_bsize(MD_COMP_TYPE tot_comp_types, BlockSize bsize) {
@@ -221,52 +207,6 @@ static bool warped_motion_mode_allowed(PictureControlSet* pcs, ModeDecisionConte
     return frm_hdr->allow_warped_motion && has_overlappable_candidates(ctx->blk_ptr) && ctx->blk_geom->bwidth >= 8 &&
         ctx->blk_geom->bheight >= 8 && ctx->wm_ctrls.enabled;
 }
-#if !SHUT_OBMC
-MotionMode svt_aom_obmc_motion_mode_allowed(
-    const PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
-    uint8_t          situation, // 0: candidate(s) preparation, 1: data preparation, 2: simple translation face-off
-    MvReferenceFrame rf0, MvReferenceFrame rf1, PredictionMode mode) {
-    if (ctx->obmc_ctrls.trans_face_off && !situation) {
-        return SV1_SIMPLE_TRANSLATION;
-    }
-    // check if should cap the max block size for obmc
-
-    if (SV1_block_size_wide[bsize] > ctx->obmc_ctrls.max_blk_size ||
-        SV1_block_size_high[bsize] > ctx->obmc_ctrls.max_blk_size) {
-        return SV1_SIMPLE_TRANSLATION;
-    }
-    if (!ctx->obmc_ctrls.enabled) {
-        return SV1_SIMPLE_TRANSLATION;
-    }
-    FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-
-    if (!frm_hdr->is_motion_mode_switchable) {
-        return SV1_SIMPLE_TRANSLATION;
-    }
-
-    if (frm_hdr->force_integer_mv == 0) {
-        const SV1_TransformationType gm_type = pcs->ppcs->global_motion[rf0].wmtype;
-        if (SV1_is_global_mv_block(mode, bsize, gm_type)) {
-            return SV1_SIMPLE_TRANSLATION;
-        }
-    }
-    if (is_motion_variation_allowed_bsize(bsize) && SV1_is_inter_singleref_mode(mode) && rf1 != SV1_INTRA_FRAME &&
-        !(rf1 > SV1_INTRA_FRAME)) // is_motion_variation_allowed_compound
-    {
-        if (!has_overlappable_candidates(ctx->blk_ptr)) { // check_num_overlappable_neighbors
-            return SV1_SIMPLE_TRANSLATION;
-        }
-
-#if SHUT_OBMC
-        return SV1_SIMPLE_TRANSLATION;
-#else
-        return SV1_OBMC_CAUSAL;
-#endif
-    } else {
-        return SV1_SIMPLE_TRANSLATION;
-    }
-}
-#endif
 #if CONFIG_NEW_INTER_MODES
 int32_t svt_aom_have_newmv_in_inter_mode(PredictionMode mode) {
     return (mode == SV1_NEWMV || mode == SV1_NEW_NEWMV || mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV);
@@ -401,9 +341,6 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                              ctx->blk_ptr,
                              ctx->blk_geom->bsize,
                              ctx->shape,
-#if !SHUT_OBMC
-                             false, // use_precomputed_obmc
-#endif
                              false, // use_precomputed_ii - ii not performed here
                              ctx,
                              NULL,
@@ -923,9 +860,6 @@ static INLINE uint8_t is_dc_only_safe(PictureControlSet* pcs, ModeDecisionContex
 // arguments because some candidates do not inject all modes (e.g. unipred does not inject WM/OBMC).
 static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* total_cand_count,
                                  const bool enable_ii, const bool enable_wm
-#if !SHUT_OBMC
-                                 , const bool enable_obmc
-#endif
 ) {
     // index of simple translation candidate (to be used to copy cand info for other modes)
     // assumes the simple trans cand is the previously injected candidate
@@ -1005,34 +939,6 @@ static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ct
         }
     }
 
-#if CONFIG_ENABLE_OBMC && !SHUT_OBMC
-    // INJECT OBMC
-    const uint8_t is_obmc_allowed = svt_aom_is_valid_unipred_ref(ctx, OBMC_GROUP, list_idx, ref_idx) &&
-        (svt_aom_obmc_motion_mode_allowed(pcs,
-                                          ctx,
-                                          ctx->blk_geom->bsize,
-                                          0,
-                                          simple_trans_cand->block_mi.ref_frame[0],
-                                          simple_trans_cand->block_mi.ref_frame[1],
-                                          simple_trans_cand->block_mi.mode) == SV1_OBMC_CAUSAL);
-    if (enable_obmc && is_obmc_allowed) {
-        ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_count];
-        svt_memcpy(cand, simple_trans_cand, sizeof(ModeDecisionCandidate));
-
-        cand->block_mi.is_interintra_used = 0;
-        cand->block_mi.motion_mode        = SV1_OBMC_CAUSAL;
-
-        uint8_t motion_mode_valid = 1;
-        if (cand->block_mi.mode == SV1_NEWMV && ctx->obmc_ctrls.refine_level == 0) {
-            assert(cand->block_mi.ref_frame[1] == SV1_NONE_FRAME);
-            motion_mode_valid = svt_aom_obmc_motion_refinement(pcs, ctx, cand, ctx->obmc_ctrls.refine_level);
-        }
-
-        if (motion_mode_valid) {
-            INC_MD_CAND_CNT(cand_count, pcs->ppcs->max_can_count);
-        }
-    }
-#endif
 
     *total_cand_count = cand_count;
 }
@@ -1231,12 +1137,7 @@ static void unipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDecisio
                     // OBMC and WM perform a refinement search around the ME MV, so they are not injected as unipred3x3 candidates,
                     // since this is effectively a refinement search
                     const bool enable_warp = false;
-#if !SHUT_OBMC
-                    const bool enable_obmc = false;
-                    inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
-#else
                     inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
-#endif
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
@@ -1428,184 +1329,6 @@ static void bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDecision
     return;
 }
 
-#if !SHUT_LPD1
-/*********************************************************************
-**********************************************************************
-        Upto 12 inter Candidated injected
-        Min 6 inter Candidated injected
-UniPred L0 : NEARST         + upto 3x NEAR
-UniPred L1 : NEARST         + upto 3x NEAR
-BIPred     : NEARST_NEARST  + upto 3x NEAR_NEAR
-**********************************************************************
-**********************************************************************/
-static void inject_mvp_candidates_ii_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candTotCnt,
-                                               const bool allow_bipred) {
-    FrameHeader*           frm_hdr    = &pcs->ppcs->frm_hdr;
-    uint32_t               cand_idx   = *candTotCnt;
-    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
-    MacroBlockD*           xd         = ctx->blk_ptr->av1xd;
-
-    //all of ref pairs: (1)single-ref List0  (2)single-ref List1  (3)compound Bi-Dir List0-List1
-    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
-        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
-        MvReferenceFrame rf[2];
-        av1_set_ref_frame(rf, ref_pair);
-
-        //single ref/list
-        if (rf[1] == SV1_NONE_FRAME) {
-            MvReferenceFrame frame_type = rf[0];
-            uint8_t          list_idx   = get_list_idx(rf[0]);
-            if (ctx->cand_reduction_ctrls.lpd1_mvp_best_me_list) {
-                const MeSbResults* me_results           = pcs->ppcs->pa_me_data->me_results[ctx->me_sb_addr];
-                const uint8_t      total_me_cnt         = me_results->total_me_candidate_index[ctx->me_block_offset];
-                const MeCandidate* me_block_results     = &me_results->me_candidate_array[ctx->me_cand_offset];
-                const MeCandidate* me_block_results_ptr = &me_block_results[0];
-                const uint8_t      inter_direction      = me_block_results_ptr->direction;
-                if (total_me_cnt && list_idx != inter_direction) {
-                    continue;
-                }
-            }
-#if !CONFIG_NEW_INTER_MODES
-            //NEAREST
-            // Don't check if MV is already injected b/c NEAREST is the first INTER MV injected
-            Mv to_inj_mv = {.as_int = ctx->ref_mv_stack[frame_type][0].this_mv.as_int};
-
-            ModeDecisionCandidate* cand       = &cand_array[cand_idx];
-            cand->block_mi.mode               = SV1_NEARESTMV;
-            cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-            cand->skip_mode_allowed           = false;
-            cand->drl_index                   = 0;
-            cand->block_mi.ref_frame[0]       = rf[0];
-            cand->block_mi.ref_frame[1]       = rf[1];
-            cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
-            cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
-            cand->block_mi.use_intrabc        = 0;
-            cand->block_mi.is_interintra_used = 0;
-            INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-
-            ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
-            ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
-            ++ctx->injected_mv_count;
-#endif
-            //NEAR
-            const uint8_t max_drl_index     = svt_aom_get_max_drl_index(xd->ref_mv_count[frame_type], SV1_NEARMV);
-            uint8_t       cap_max_drl_index = 0;
-            if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
-                cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_count, max_drl_index);
-            }
-            for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
-#if CONFIG_NEW_INTER_MODES
-                Mv to_inj_mv = {.as_int = ctx->ref_mv_stack[frame_type][drli].this_mv.as_int};
-#else
-                to_inj_mv.as_int = ctx->ref_mv_stack[frame_type][1 + drli].this_mv.as_int;
-#endif
-
-                if ((ctx->injected_mv_count == 0 ||
-                     mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, frame_type) == false)) {
-#if CONFIG_NEW_INTER_MODES
-                    ModeDecisionCandidate* cand = &cand_array[cand_idx];
-#else
-                    cand = &cand_array[cand_idx];
-#endif
-                    cand->block_mi.mode               = SV1_NEARMV;
-                    cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-                    cand->skip_mode_allowed           = false;
-                    cand->drl_index                   = drli;
-                    cand->block_mi.use_intrabc        = 0;
-                    cand->block_mi.is_interintra_used = 0;
-                    cand->block_mi.ref_frame[0]       = rf[0];
-                    cand->block_mi.ref_frame[1]       = rf[1];
-                    cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
-                    cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
-                    INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-
-                    ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
-                    ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
-                    ++ctx->injected_mv_count;
-                }
-            }
-        } else if (allow_bipred) {
-            //NEAREST_NEAREST
-            // Don't check if MV is already injected b/c NEAREST_NEAREST is the first bipred INTER candidate injected
-            Mv         to_inj_mv0   = {.as_int = ctx->ref_mv_stack[ref_pair][0].this_mv.as_int};
-            Mv         to_inj_mv1   = {.as_int = ctx->ref_mv_stack[ref_pair][0].comp_mv.as_int};
-            const bool is_skip_mode = !svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) &&
-                frm_hdr->skip_mode_params.skip_mode_flag && (rf[0] == frm_hdr->skip_mode_params.ref_frame_idx_0) &&
-                (rf[1] == frm_hdr->skip_mode_params.ref_frame_idx_1);
-            ModeDecisionCandidate* cand = &cand_array[cand_idx];
-#if CONFIG_NEW_INTER_MODES // TODO: should this cand be removed, and only have a loop
-            cand->block_mi.mode = SV1_NEAR_NEARMV;
-#else
-            cand->block_mi.mode = SV1_NEAREST_NEARESTMV;
-#endif
-            cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-            cand->skip_mode_allowed           = is_skip_mode;
-            cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
-            cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
-            cand->drl_index                   = 0;
-            cand->block_mi.use_intrabc        = 0;
-            cand->block_mi.is_interintra_used = 0;
-            cand->block_mi.ref_frame[0]       = rf[0];
-            cand->block_mi.ref_frame[1]       = rf[1];
-            cand->block_mi.comp_group_idx     = 0;
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-            cand->block_mi.compound_idx = 1;
-#endif
-            cand->block_mi.interinter_comp.type = COMPOUND_AVERAGE;
-
-            INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-
-            ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
-            ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
-            ctx->injected_ref_types[ctx->injected_mv_count]     = ref_pair;
-            ++ctx->injected_mv_count;
-
-            //NEAR_NEAR
-            const uint8_t max_drl_index     = svt_aom_get_max_drl_index(xd->ref_mv_count[ref_pair], SV1_NEAR_NEARMV);
-            uint8_t       cap_max_drl_index = 0;
-            if (ctx->cand_reduction_ctrls.near_count_ctrls.enabled) {
-                cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_near_count, max_drl_index);
-            }
-            for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
-#if CONFIG_NEW_INTER_MODES
-                to_inj_mv0.as_int = ctx->ref_mv_stack[ref_pair][drli].this_mv.as_int;
-                to_inj_mv1.as_int = ctx->ref_mv_stack[ref_pair][drli].comp_mv.as_int;
-#else
-                to_inj_mv0.as_int = ctx->ref_mv_stack[ref_pair][1 + drli].this_mv.as_int;
-                to_inj_mv1.as_int = ctx->ref_mv_stack[ref_pair][1 + drli].comp_mv.as_int;
-#endif
-                if ((ctx->injected_mv_count == 0 ||
-                     mv_is_already_injected(ctx, to_inj_mv0, to_inj_mv1, ref_pair) == false)) {
-                    cand                              = &cand_array[cand_idx];
-                    cand->block_mi.mode               = SV1_NEAR_NEARMV;
-                    cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-                    cand->skip_mode_allowed           = false;
-                    cand->block_mi.use_intrabc        = 0;
-                    cand->block_mi.is_interintra_used = 0;
-                    cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
-                    cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
-                    cand->drl_index                   = drli;
-                    cand->block_mi.ref_frame[0]       = rf[0];
-                    cand->block_mi.ref_frame[1]       = rf[1];
-                    cand->block_mi.comp_group_idx     = 0;
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-                    cand->block_mi.compound_idx = 1;
-#endif
-                    cand->block_mi.interinter_comp.type = COMPOUND_AVERAGE;
-
-                    INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
-                    ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
-                    ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
-                    ctx->injected_ref_types[ctx->injected_mv_count]     = ref_pair;
-                    ++ctx->injected_mv_count;
-                }
-            }
-        }
-    }
-    //update tot Candidate count
-    *candTotCnt = cand_idx;
-}
-#endif
 
 /*********************************************************************
 **********************************************************************
@@ -1666,12 +1389,7 @@ static void inject_mvp_candidates_ii(PictureControlSet* pcs, ModeDecisionContext
 
                 const bool enable_ii   = true;
                 const bool enable_warp = ctx->wm_ctrls.use_wm_for_mvp ? true : false;
-#if !SHUT_OBMC
-                const bool enable_obmc = true;
-                inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp, enable_obmc);
-#else
                 inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp);
-#endif
                 ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                 ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                 ++ctx->injected_mv_count;
@@ -1710,12 +1428,7 @@ static void inject_mvp_candidates_ii(PictureControlSet* pcs, ModeDecisionContext
 
                     const bool enable_ii   = true;
                     const bool enable_warp = ctx->wm_ctrls.use_wm_for_mvp ? true : false;
-#if !SHUT_OBMC
-                    const bool enable_obmc = true;
-                    inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp, enable_obmc);
-#else
                     inj_non_simple_modes(pcs, ctx, &cand_idx, enable_ii, enable_warp);
-#endif
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                     ++ctx->injected_mv_count;
@@ -2139,9 +1852,6 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
                                      ctx->shape,
                                      // If using 8bit MD for HBD content, can't use pre-computed OBMC/II to
                                      // generate conformant recon
-#if !SHUT_OBMC
-                                     true, //use_precomputed_obmc - not used here
-#endif
                                      true, //use_precomputed_ii - not used here
                                      ctx,
                                      ctx->recon_neigh_y,
@@ -2256,451 +1966,8 @@ void svt_av2_init_me_luts(void) {
     init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, SVT_TEN_BIT);
 }
 
-#if !SHUT_OBMC
-#if CONFIG_ENABLE_OBMC
-static void single_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
-                                 Mv best_pred_mv, IntraBcContext* x, BlockSize bsize, Mv* ref_mv, int* rate_mv,
-                                 int refine_level) {
-    bool do_full_refine = 0;
-    bool do_frac_refine = 0;
-    switch (refine_level) {
-    case 0:
-    case 1:
-    case 3:
-        do_full_refine = 1;
-        do_frac_refine = 1;
-        break;
-    case 2:
-    case 4:
-        do_full_refine = 0;
-        do_frac_refine = 1;
-        break;
-    default:
-        break;
-    }
-    const Av1Common* const cm      = pcs->ppcs->av1_cm;
-    FrameHeader*           frm_hdr = &pcs->ppcs->frm_hdr;
-    // single_motion_search supports 8bit path only
-    uint32_t full_lambda = ctx->full_lambda_md[SVT_8_BIT_MD];
 
-    x->xd            = ctx->blk_ptr->av1xd;
-    const int mi_row = -x->xd->mb_to_top_edge / (8 * MI_SIZE);
-    const int mi_col = -x->xd->mb_to_left_edge / (8 * MI_SIZE);
 
-    // TODO: Update mv_bit_cost function
-    // Set up limit values for MV components.
-    // Mv beyond the range do not produce new/different prediction block.
-    const int mi_width   = SV1_mi_size_wide[bsize];
-    const int mi_height  = SV1_mi_size_high[bsize];
-    x->mv_limits.row_min = -(((mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
-    x->mv_limits.col_min = -(((mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
-    x->mv_limits.row_max = (cm->mi_rows - mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
-    x->mv_limits.col_max = (cm->mi_cols - mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
-    //set search paramters
-    x->sadperbit16 = svt_aom_get_sad_per_bit(frm_hdr->quantization_params.base_q_idx, 0);
-    x->errorperbit = full_lambda >> RD_EPB_SHIFT;
-    x->errorperbit += (x->errorperbit == 0);
-    if (do_full_refine) {
-        int      sadpb         = x->sadperbit16;
-        MvLimits tmp_mv_limits = x->mv_limits;
-
-        // Note: MV limits are modified here. Always restore the original values
-        // after full-pixel motion search.
-        svt_av2_set_mv_search_range(&x->mv_limits, ref_mv);
-
-        Mv mvp_full = best_pred_mv; // mbmi->mv[0].as_mv;
-
-        // TODO: should use get_fullmv_from_mv instead of shifting
-        mvp_full.x >>= 3;
-        mvp_full.y >>= 3;
-
-        x->best_mv.as_int = x->second_best_mv.as_int = INVALID_MV; //D
-
-        switch (cand->block_mi.motion_mode) {
-#if !SHUT_OBMC
-        case SV1_OBMC_CAUSAL:
-            svt_av2_obmc_full_pixel_search(
-                ctx, x, &mvp_full, sadpb, &svt_aom_mefn_ptr[bsize], ref_mv, &(x->best_mv), 0);
-            break;
-#endif
-        default:
-            assert(0 && "Invalid motion mode!\n");
-        }
-
-        x->mv_limits = tmp_mv_limits;
-    } else { // round-up the default
-        x->best_mv.x = best_pred_mv.x >> 3;
-        x->best_mv.y = best_pred_mv.y >> 3;
-    }
-
-    if (do_frac_refine) {
-        int          dis; /* TODO: use dis in distortion calculation later. */
-        unsigned int sse1; //unused
-        switch (cand->block_mi.motion_mode) {
-#if !SHUT_OBMC
-        case SV1_OBMC_CAUSAL:
-            svt_av2_find_best_obmc_sub_pixel_tree_up(ctx,
-                                                     x,
-                                                     cm,
-                                                     mi_row,
-                                                     mi_col,
-                                                     &x->best_mv,
-                                                     ref_mv,
-                                                     frm_hdr->allow_high_precision_mv,
-                                                     x->errorperbit,
-                                                     &svt_aom_mefn_ptr[bsize],
-                                                     0, // mv.subpel_force_stop
-                                                     2, //  mv.subpel_iters_per_step
-                                                     x->nmv_vec_cost,
-                                                     x->mv_cost_stack,
-                                                     &dis,
-                                                     &sse1,
-                                                     0,
-                                                     USE_8_TAPS);
-
-            break;
-#endif
-        default:
-            assert(0 && "Invalid motion mode!\n");
-        }
-    } else {
-        x->best_mv.x <<= 3;
-        x->best_mv.y <<= 3;
-    }
-    // TODO: Update mv_bit_cost function
-    *rate_mv = svt_av2_mv_bit_cost_light(&x->best_mv, ref_mv);
-}
-
-// Refine the OBMC MV (8 bit search). Return true if search found a valid MV; false otherwise
-#if !SHUT_OBMC
-uint8_t svt_aom_obmc_motion_refinement(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand,
-                                       int refine_level) {
-    if (SV1_block_size_wide[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine ||
-        SV1_block_size_high[ctx->blk_geom->bsize] > ctx->obmc_ctrls.max_blk_size_to_refine) {
-        return 1;
-    }
-
-    if (ctx->obmc_weighted_pred_ready == false) {
-        int mi_row = ctx->blk_org_y >> 2;
-        int mi_col = ctx->blk_org_x >> 2;
-
-        DECLARE_ALIGNED(16, uint8_t, dst_buf1_8b[4 * MAX_PLANES * MAX_SB_SQUARE]);
-
-        uint8_t* dst_buf2_8b = dst_buf1_8b + 2 * MAX_PLANES * MAX_SB_SQUARE;
-        if (ctx->obmc_is_luma_neigh_10bit) {
-            svt_aom_un_pack2d((uint16_t*)ctx->obmc_buff_0,
-                              ctx->blk_geom->bwidth,
-                              dst_buf1_8b,
-                              ctx->blk_geom->bwidth,
-                              NULL,
-                              ctx->blk_geom->bwidth,
-                              ctx->blk_geom->bwidth,
-                              ctx->blk_geom->bheight);
-
-            svt_aom_un_pack2d((uint16_t*)ctx->obmc_buff_1,
-                              ctx->blk_geom->bwidth,
-                              dst_buf2_8b,
-                              ctx->blk_geom->bwidth,
-                              NULL,
-                              ctx->blk_geom->bwidth,
-                              ctx->blk_geom->bwidth,
-                              ctx->blk_geom->bheight);
-        }
-
-        calc_target_weighted_pred(pcs,
-                                  ctx,
-                                  pcs->ppcs->av1_cm,
-                                  ctx->blk_ptr->av1xd,
-                                  mi_row,
-                                  mi_col,
-                                  ctx->obmc_is_luma_neigh_10bit ? dst_buf1_8b : ctx->obmc_buff_0,
-                                  ctx->blk_geom->bwidth,
-                                  ctx->obmc_is_luma_neigh_10bit ? dst_buf2_8b : ctx->obmc_buff_1,
-                                  ctx->blk_geom->bwidth);
-
-        ctx->obmc_weighted_pred_ready = true;
-    }
-    Mv              best_pred_mv[2] = {{{0}}, {{0}}};
-    IntraBcContext  x_st;
-    IntraBcContext* x = &x_st;
-
-    MacroBlockD* xd;
-    xd = x->xd       = ctx->blk_ptr->av1xd;
-    const int mi_row = -xd->mb_to_top_edge / (8 * MI_SIZE);
-    const int mi_col = -xd->mb_to_left_edge / (8 * MI_SIZE);
-
-    {
-        assert(cand->block_mi.ref_frame[1] == SV1_NONE_FRAME); // OBMC only allowed for unipred cands
-        uint8_t ref_idx  = get_ref_frame_idx(cand->block_mi.ref_frame[0]);
-        uint8_t list_idx = get_list_idx(cand->block_mi.ref_frame[0]);
-
-        assert(list_idx < MAX_NUM_OF_REF_PIC_LIST);
-        PictureBufferDesc* reference_picture =
-            ((ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr)->reference_picture;
-
-        svt_aom_use_scaled_rec_refs_if_needed(pcs,
-                                              pcs->ppcs->enhanced_pic,
-                                              (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr,
-                                              &reference_picture,
-                                              SVT_8_BIT_MD);
-        Yv12BufferConfig ref_buf;
-        svt_aom_link_eb_to_aom_buffer_desc_8bit(reference_picture, &ref_buf);
-
-        Buf2D yv12_mb[MAX_PLANES];
-        svt_av2_setup_pred_block(ctx->blk_geom->bsize, yv12_mb, &ref_buf, mi_row, mi_col);
-        for (int i = 0; i < 1; ++i) {
-            x->xdplane[i].pre[0] = yv12_mb[i]; //ref in ME
-        }
-
-        x->plane[0].src.buf  = 0; // x->xdplane[0].pre[0];
-        x->plane[0].src.buf0 = 0;
-    }
-
-    Mv  best_mv = {.as_int = cand->block_mi.mv[0].as_int};
-    int tmp_rate_mv;
-
-    Mv ref_mv = {.as_int = cand->pred_mv[0].as_int};
-
-    single_motion_search(pcs, ctx, cand, best_mv, x, ctx->blk_geom->bsize, &ref_mv, &tmp_rate_mv, refine_level);
-    cand->block_mi.mv[0].as_int = x->best_mv.as_int;
-    svt_aom_choose_best_av1_mv_pred(ctx,
-                                    cand->block_mi.ref_frame[0], // OBMC only allowed for unipred candidtes
-                                    cand->block_mi.mode,
-                                    cand->block_mi.mv[0],
-                                    (Mv){{0}},
-#if CONFIG_NEW_INTER_MODES
-                                    pcs->ppcs->frm_hdr.max_drl_bits,
-#endif
-                                    &cand->drl_index,
-                                    best_pred_mv);
-    cand->pred_mv[0].as_int = best_pred_mv[0].as_int;
-    // Check that final chosen MV is valid
-    if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, cand->block_mi.mv[0], cand->block_mi.mv[0], 0)) {
-        return 1;
-    }
-
-    return 0;
-}
-#endif // CONFIG_ENABLE_OBMC
-#endif
-#endif
-
-#if !SHUT_LPD0
-/*
-   inject ME candidates for Light PD0
-*/
-static void inject_new_candidates_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                            uint32_t* candidate_total_cnt, const bool allow_bipred) {
-    const uint32_t         me_sb_addr       = ctx->me_sb_addr;
-    const uint32_t         me_block_offset  = ctx->me_block_offset;
-    ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
-    uint32_t               cand_total_cnt   = (*candidate_total_cnt);
-    const MeSbResults*     me_results       = pcs->ppcs->pa_me_data->me_results[me_sb_addr];
-    const uint8_t          total_me_cnt     = me_results->total_me_candidate_index[me_block_offset];
-    const MeCandidate*     me_block_results = &me_results->me_candidate_array[ctx->me_cand_offset];
-
-    const uint8_t max_refs = pcs->ppcs->pa_me_data->max_refs;
-    const uint8_t max_l0   = pcs->ppcs->pa_me_data->max_l0;
-
-    for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
-        const MeCandidate* me_block_results_ptr = &me_block_results[me_candidate_index];
-        const uint8_t      inter_direction      = me_block_results_ptr->direction;
-        const uint8_t      list0_ref_index      = me_block_results_ptr->ref_idx_l0;
-        const uint8_t      list1_ref_index      = me_block_results_ptr->ref_idx_l1;
-
-        if (ctx->lpd0_ctrls.pd0_level == VERY_LIGHT_PD0 && inter_direction == BI_PRED) {
-            continue;
-        }
-
-        /**************
-            SV1_NEWMV
-        ************* */
-        if (inter_direction < BI_PRED) {
-            const uint8_t list_idx = inter_direction;
-            const uint8_t ref_idx  = inter_direction ? list1_ref_index : list0_ref_index;
-            const int16_t to_inject_mv_x =
-                (me_results->me_mv_array[me_block_offset * max_refs + (inter_direction ? max_l0 : 0) + ref_idx].x) << 3;
-            const int16_t to_inject_mv_y =
-                (me_results->me_mv_array[me_block_offset * max_refs + (inter_direction ? max_l0 : 0) + ref_idx].y) << 3;
-            const uint8_t to_inject_ref_type = svt_get_ref_frame_type(list_idx, ref_idx);
-
-            ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
-            cand->block_mi.mode         = SV1_NEWMV;
-            cand->block_mi.mv[0]        = (Mv){{to_inject_mv_x, to_inject_mv_y}};
-            cand->block_mi.ref_frame[0] = to_inject_ref_type;
-            cand->block_mi.ref_frame[1] = SV1_NONE_FRAME;
-            INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-            if (cand_total_cnt > 2) {
-                break;
-            }
-        } else if (allow_bipred) {
-            assert(inter_direction == BI_PRED);
-            /**************
-               SV1_NEW_NEWMV
-            ************* */
-            const uint32_t ref0_offset = me_block_offset * max_refs +
-                (me_block_results_ptr->ref0_list > 0 ? max_l0 : 0) + list0_ref_index;
-            const uint32_t ref1_offset = me_block_offset * max_refs +
-                (me_block_results_ptr->ref1_list > 0 ? max_l0 : 0) + list1_ref_index;
-            const int16_t to_inject_mv_x_l0 = (me_results->me_mv_array[ref0_offset].x) << 3;
-            const int16_t to_inject_mv_y_l0 = (me_results->me_mv_array[ref0_offset].y) << 3;
-            const int16_t to_inject_mv_x_l1 = (me_results->me_mv_array[ref1_offset].x) << 3;
-            const int16_t to_inject_mv_y_l1 = (me_results->me_mv_array[ref1_offset].y) << 3;
-
-            MvReferenceFrame rf[2] = {svt_get_ref_frame_type(me_block_results_ptr->ref0_list, list0_ref_index),
-                                      svt_get_ref_frame_type(me_block_results_ptr->ref1_list, list1_ref_index)};
-
-            // Inject AVG candidate only
-            ModeDecisionCandidate* cand   = &cand_array[cand_total_cnt];
-            cand->block_mi.mv[REF_LIST_0] = (Mv){{to_inject_mv_x_l0, to_inject_mv_y_l0}};
-            cand->block_mi.mv[REF_LIST_1] = (Mv){{to_inject_mv_x_l1, to_inject_mv_y_l1}};
-            cand->block_mi.mode           = SV1_NEW_NEWMV;
-            cand->block_mi.ref_frame[0]   = rf[0];
-            cand->block_mi.ref_frame[1]   = rf[1];
-            determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
-            INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-            if (cand_total_cnt > 2) {
-                break;
-            }
-        }
-    }
-    // update the total number of candidates injected
-    (*candidate_total_cnt) = cand_total_cnt;
-}
-#endif
-
-#if !SHUT_LPD1
-static void inject_new_candidates_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                            uint32_t* candidate_total_cnt, const bool allow_bipred) {
-    const uint32_t         me_sb_addr       = ctx->me_sb_addr;
-    const uint32_t         me_block_offset  = ctx->me_block_offset;
-    ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
-    Mv                     best_pred_mv[2]  = {{{0}}, {{0}}};
-    uint32_t               cand_total_cnt   = (*candidate_total_cnt);
-    const MeSbResults*     me_results       = pcs->ppcs->pa_me_data->me_results[me_sb_addr];
-    const uint8_t          total_me_cnt     = me_results->total_me_candidate_index[me_block_offset];
-    const MeCandidate*     me_block_results = &me_results->me_candidate_array[ctx->me_cand_offset];
-
-    for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
-        const MeCandidate* me_block_results_ptr = &me_block_results[me_candidate_index];
-        const uint8_t      inter_direction      = me_block_results_ptr->direction;
-        const uint8_t      list0_ref_index      = me_block_results_ptr->ref_idx_l0;
-        const uint8_t      list1_ref_index      = me_block_results_ptr->ref_idx_l1;
-
-        if (ctx->cand_reduction_ctrls.reduce_unipred_candidates >= 2) {
-            if ((total_me_cnt > 1) && (inter_direction != 2)) {
-                continue;
-            }
-        } else if (ctx->cand_reduction_ctrls.reduce_unipred_candidates) {
-            if ((total_me_cnt > 3) && (inter_direction != 2)) {
-                continue;
-            }
-        }
-
-        /**************
-            SV1_NEWMV
-        ************* */
-        if (inter_direction < BI_PRED) {
-            const uint8_t list_idx           = inter_direction;
-            const uint8_t ref_idx            = inter_direction ? list1_ref_index : list0_ref_index;
-            Mv            to_inj_mv          = ctx->sb_me_mv[list_idx][ref_idx];
-            const uint8_t to_inject_ref_type = svt_get_ref_frame_type(list_idx, ref_idx);
-            if (ctx->injected_mv_count == 0 ||
-                mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, to_inject_ref_type) == false) {
-                uint8_t drl_index = 0;
-#if CONFIG_NEW_INTER_MODES
-                svt_aom_choose_best_av1_mv_pred(ctx,
-                                                to_inject_ref_type,
-                                                SV1_NEWMV,
-                                                to_inj_mv,
-                                                (Mv){{0}},
-                                                pcs->ppcs->frm_hdr.max_drl_bits,
-                                                &drl_index,
-                                                best_pred_mv);
-#else
-                svt_aom_choose_best_av1_mv_pred(
-                    ctx, to_inject_ref_type, SV1_NEWMV, to_inj_mv, (Mv){{0}}, &drl_index, best_pred_mv);
-#endif
-                if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv, to_inj_mv, 0)) {
-                    ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
-                    cand->block_mi.use_intrabc        = 0;
-                    cand->block_mi.is_interintra_used = 0;
-                    cand->skip_mode_allowed           = false;
-                    cand->block_mi.mode               = SV1_NEWMV;
-                    cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-                    cand->drl_index                   = drl_index;
-                    cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
-                    cand->block_mi.ref_frame[0]       = to_inject_ref_type;
-                    cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
-                    cand->pred_mv[0].as_int           = best_pred_mv[0].as_int;
-                    cand->block_mi.num_proj_ref       = ctx->wm_sample_info[to_inject_ref_type].num;
-                    INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-                    // Add the injected MV to the list of injected MVs
-                    ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
-                    ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
-                    ++ctx->injected_mv_count;
-                }
-            }
-        } else if (allow_bipred && inter_direction == 2 &&
-                   !(ctx->is_intra_bordered && ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled)) {
-            /**************
-               SV1_NEW_NEWMV
-            ************* */
-            Mv               to_inj_mv0 = ctx->sb_me_mv[me_block_results_ptr->ref0_list][list0_ref_index];
-            Mv               to_inj_mv1 = ctx->sb_me_mv[me_block_results_ptr->ref1_list][list1_ref_index];
-            MvReferenceFrame rf[2]      = {svt_get_ref_frame_type(me_block_results_ptr->ref0_list, list0_ref_index),
-                                           svt_get_ref_frame_type(me_block_results_ptr->ref1_list, list1_ref_index)};
-            uint8_t          to_inject_ref_type = av1_ref_frame_type(rf);
-            if ((ctx->injected_mv_count == 0 ||
-                 mv_is_already_injected(ctx, to_inj_mv0, to_inj_mv1, to_inject_ref_type) == false)) {
-                uint8_t drl_index = 0;
-#if CONFIG_NEW_INTER_MODES
-                svt_aom_choose_best_av1_mv_pred(ctx,
-                                                to_inject_ref_type,
-                                                SV1_NEW_NEWMV,
-                                                to_inj_mv0,
-                                                to_inj_mv1,
-                                                pcs->ppcs->frm_hdr.max_drl_bits,
-                                                &drl_index,
-                                                best_pred_mv);
-#else
-                svt_aom_choose_best_av1_mv_pred(
-                    ctx, to_inject_ref_type, SV1_NEW_NEWMV, to_inj_mv0, to_inj_mv1, &drl_index, best_pred_mv);
-#endif
-                if (!ctx->corrupted_mv_check || is_valid_mv_diff(best_pred_mv, to_inj_mv0, to_inj_mv1, 1)) {
-                    ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
-                    cand->block_mi.use_intrabc        = 0;
-                    cand->block_mi.is_interintra_used = 0;
-                    cand->skip_mode_allowed           = false;
-                    cand->drl_index                   = drl_index;
-                    cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
-                    cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
-                    cand->block_mi.mode               = SV1_NEW_NEWMV;
-                    cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-                    cand->block_mi.ref_frame[0]       = rf[0];
-                    cand->block_mi.ref_frame[1]       = rf[1];
-                    cand->pred_mv[0].as_int           = best_pred_mv[0].as_int;
-                    cand->pred_mv[1].as_int           = best_pred_mv[1].as_int;
-                    cand->block_mi.comp_group_idx     = 0;
-#if !CONFIG_REMOVE_DIST_WTD_COMP
-                    cand->block_mi.compound_idx = 1;
-#endif
-                    cand->block_mi.interinter_comp.type = COMPOUND_AVERAGE;
-                    INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-
-                    // Add the injected MV to the list of injected MVs
-                    ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
-                    ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
-                    ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
-                    ++ctx->injected_mv_count;
-                }
-            }
-        }
-    }
-    // update the total number of candidates injected
-    (*candidate_total_cnt) = cand_total_cnt;
-}
-#endif
 
 static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                   const bool allow_bipred) {
@@ -2769,12 +2036,7 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
 
                     const bool enable_ii   = true;
                     const bool enable_warp = true;
-#if !SHUT_OBMC
-                    const bool enable_obmc = true;
-                    inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
-#else
                     inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
-#endif
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
@@ -2903,12 +2165,7 @@ static void inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext
 
             const bool enable_ii   = true;
             const bool enable_warp = false;
-#if !SHUT_OBMC
-            const bool enable_obmc = false;
-            inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
-#else
             inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
-#endif
             ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
             ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
             ++ctx->injected_mv_count;
@@ -3027,12 +2284,7 @@ static void inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* c
 
                         const bool enable_ii   = true;
                         const bool enable_warp = true;
-#if !SHUT_OBMC
-                        const bool enable_obmc = true;
-                        inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp, enable_obmc);
-#else
                         inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
-#endif
                         ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                         ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
                         ++ctx->injected_mv_count;
@@ -3102,53 +2354,7 @@ static void inject_pme_candidates(PictureControlSet* pcs, ModeDecisionContext* c
     (*candidate_total_cnt) = cand_total_cnt;
 }
 
-#if !SHUT_LPD0
-static void inject_inter_candidates_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                              uint32_t* candidate_total_cnt) {
-    FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-    // Bipred prediction is only allowed when both dimensions are > 4 and the frame-header reference mode allows it.
-    // See AV1 spec 5.11.25
-    const bool allow_bipred = (frm_hdr->reference_mode == SINGLE_REFERENCE || ctx->blk_geom->bwidth == 4 ||
-                               ctx->blk_geom->bheight == 4)
-        ? false
-        : true;
 
-    inject_new_candidates_light_pd0(pcs, ctx, candidate_total_cnt, allow_bipred);
-}
-#endif
-
-#if !SHUT_LPD1
-static void inject_inter_candidates_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                              uint32_t* cand_total_cnt) {
-    FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-    // Bipred prediction is only allowed when both dimensions are > 4 and the frame-header reference mode allows it.
-    // See AV1 spec 5.11.25
-    const bool allow_bipred = (frm_hdr->reference_mode == SINGLE_REFERENCE || ctx->blk_geom->bwidth == 4 ||
-                               ctx->blk_geom->bheight == 4)
-        ? false
-        : true;
-    // Needed in case WM/OBMC is on at the frame level (even though not used in light-PD1 path)
-    if (frm_hdr->is_motion_mode_switchable) {
-        const uint16_t mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
-        const uint16_t mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
-        svt_av2_count_overlappable_neighbors(pcs, ctx->blk_ptr, ctx->blk_geom->bsize, mi_row, mi_col);
-    } else {
-        // Overlappable neighbours only needed for non-"SV1_SIMPLE_TRANSLATION" candidates
-        ctx->blk_ptr->overlappable_neighbors = 0;
-    }
-    svt_aom_init_wm_samples(pcs, ctx);
-    // Inject MVP candidates
-    if (ctx->new_nearest_injection &&
-        !(ctx->is_intra_bordered && ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled)) {
-        inject_mvp_candidates_ii_light_pd1(pcs, ctx, cand_total_cnt, allow_bipred);
-    }
-
-    // Inject ME candidates
-    if (ctx->inject_new_me) {
-        inject_new_candidates_light_pd1(pcs, ctx, cand_total_cnt, allow_bipred);
-    }
-}
-#endif
 
 static void svt_aom_inject_inter_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                             uint32_t* cand_total_cnt) {
@@ -3165,18 +2371,6 @@ static void svt_aom_inject_inter_candidates(PictureControlSet* pcs, ModeDecision
 
     svt_av2_count_overlappable_neighbors(pcs, ctx->blk_ptr, ctx->blk_geom->bsize, mi_row, mi_col);
     svt_aom_init_wm_samples(pcs, ctx);
-#if !SHUT_OBMC
-#if CONFIG_ENABLE_OBMC
-    if (ctx->obmc_ctrls.enabled && ctx->obmc_ctrls.refine_level == 0) {
-        const uint8_t is_obmc_allowed = svt_aom_obmc_motion_mode_allowed(
-                                            pcs, ctx, ctx->blk_geom->bsize, 1, SV1_LAST_FRAME, -1, SV1_NEWMV) ==
-            SV1_OBMC_CAUSAL;
-        if (is_obmc_allowed) {
-            svt_aom_precompute_obmc_data(pcs, ctx, PICTURE_BUFFER_DESC_LUMA_MASK);
-        }
-    }
-#endif
-#endif
     /**************
          MVP
     ************* */
@@ -3439,9 +2633,6 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
         cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
         cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
         cand->block_mi.mode                       = SV1_DC_PRED;
-#if !SHUT_FILTER_INTRA
-        cand->block_mi.filter_intra_mode          = FILTER_INTRA_MODES;
-#endif
         //inter ralated
         cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
         cand->block_mi.is_interintra_used = 0;
@@ -3455,35 +2646,6 @@ static void inject_intra_bc_candidates(PictureControlSet* pcs, ModeDecisionConte
 }
 #endif
 
-#if !SHUT_LPD0
-static void inject_intra_candidates_light_pd0(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                              uint32_t* candidate_total_cnt) {
-    uint32_t               cand_total_cnt     = 0;
-    ModeDecisionCandidate* cand               = &ctx->fast_cand_array[cand_total_cnt];
-    cand->skip_mode_allowed                   = false;
-    cand->palette_info                        = NULL;
-    cand->block_mi.use_intrabc                = 0;
-#if !SHUT_FILTER_INTRA
-    cand->block_mi.filter_intra_mode          = FILTER_INTRA_MODES;
-#endif
-    cand->block_mi.angle_delta[PLANE_TYPE_Y]  = 0;
-    cand->block_mi.uv_mode                    = UV_DC_PRED;
-    cand->block_mi.angle_delta[PLANE_TYPE_UV] = 0;
-    cand->block_mi.cfl_alpha_signs            = 0;
-    cand->block_mi.cfl_alpha_idx              = 0;
-    cand->transform_type[0]                   = DCT_DCT;
-    cand->transform_type_uv                   = DCT_DCT;
-    cand->block_mi.ref_frame[0]               = SV1_INTRA_FRAME;
-    cand->block_mi.ref_frame[1]               = SV1_NONE_FRAME;
-    cand->block_mi.mode                       = SV1_DC_PRED;
-    cand->block_mi.motion_mode                = SV1_SIMPLE_TRANSLATION;
-    cand->block_mi.is_interintra_used         = 0;
-    INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-    // update the total number of candidates injected
-    (*candidate_total_cnt) = cand_total_cnt;
-    return;
-}
-#endif
 
 static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, const bool dc_cand_only_flag,
                                     uint32_t* candidate_total_cnt) {
@@ -3545,9 +2707,6 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             cand->palette_info                        = NULL;
             cand->block_mi.mode                       = intra_mode;
             cand->block_mi.use_intrabc                = 0;
-#if !SHUT_FILTER_INTRA
-            cand->block_mi.filter_intra_mode          = FILTER_INTRA_MODES;
-#endif
             cand->block_mi.angle_delta[PLANE_TYPE_Y]  = angle_delta;
             cand->block_mi.uv_mode                    = ctx->ind_uv_avail ? ctx->best_uv_mode[intra_mode]
                                                                           : intra_luma_to_chroma[intra_mode];
@@ -3576,61 +2735,6 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
     return;
 }
 
-#if !SHUT_FILTER_INTRA
-#if !INTRA_DC_ONLY
-static void inject_filter_intra_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                           uint32_t* candidate_total_cnt) {
-    FilterIntraMode intra_mode_start = FILTER_DC_PRED;
-    FilterIntraMode intra_mode_end   = ctx->intra_ctrls.intra_mode_end == SV1_PAETH_PRED ? FILTER_PAETH_PRED
-          : ctx->intra_ctrls.intra_mode_end >= SV1_D157_PRED                             ? FILTER_D157_PRED
-          : ctx->intra_ctrls.intra_mode_end >= SV1_H_PRED                                ? FILTER_H_PRED
-          : ctx->intra_ctrls.intra_mode_end >= SV1_V_PRED                                ? FILTER_V_PRED
-                                                                                         : FILTER_DC_PRED;
-    intra_mode_end                   = MIN(intra_mode_end, ctx->filter_intra_ctrls.max_filter_intra_mode);
-
-    const TxSize           tx_size_uv     = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-    uint32_t               cand_total_cnt = *candidate_total_cnt;
-    ModeDecisionCandidate* cand_array     = ctx->fast_cand_array;
-    FrameHeader*           frm_hdr        = &pcs->ppcs->frm_hdr;
-
-    for (FilterIntraMode filter_intra_mode = intra_mode_start; filter_intra_mode <= intra_mode_end;
-         filter_intra_mode++) {
-        ModeDecisionCandidate* cand              = &cand_array[cand_total_cnt];
-        cand->skip_mode_allowed                  = false;
-        cand->block_mi.mode                      = SV1_DC_PRED;
-        cand->block_mi.use_intrabc               = 0;
-        cand->block_mi.filter_intra_mode         = filter_intra_mode;
-        cand->palette_info                       = NULL;
-        cand->block_mi.angle_delta[PLANE_TYPE_Y] = 0;
-
-        cand->block_mi.uv_mode = ctx->ind_uv_avail ? ctx->best_uv_mode[fimode_to_intramode[filter_intra_mode]]
-                                                   : intra_luma_to_chroma[fimode_to_intramode[filter_intra_mode]];
-        cand->block_mi.angle_delta[PLANE_TYPE_UV] = ctx->ind_uv_avail
-            ? ctx->best_uv_angle[fimode_to_intramode[filter_intra_mode]]
-            : cand->block_mi.angle_delta[PLANE_TYPE_Y];
-
-        cand->block_mi.cfl_alpha_signs = 0;
-        cand->block_mi.cfl_alpha_idx   = 0;
-        cand->transform_type[0]        = DCT_DCT;
-        cand->transform_type_uv        = svt_aom_get_intra_uv_tx_type(
-            cand->block_mi.uv_mode, tx_size_uv, frm_hdr->reduced_tx_set);
-        if (svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && cand->transform_type_uv != DCT_DCT) {
-            continue;
-        }
-        cand->block_mi.ref_frame[0]       = SV1_INTRA_FRAME;
-        cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
-        cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
-        cand->block_mi.is_interintra_used = 0;
-        INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
-    }
-
-    // update the total number of candidates injected
-    (*candidate_total_cnt) = cand_total_cnt;
-
-    return;
-}
-#endif
-#endif
 
 static void inject_zz_backup_candidate(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                        uint32_t* candidate_total_cnt) {
@@ -3703,9 +2807,6 @@ static void inject_palette_candidates(PictureControlSet* pcs, ModeDecisionContex
         cand->block_mi.mode        = SV1_DC_PRED;
         cand->block_mi.use_intrabc = 0;
 
-#if !SHUT_FILTER_INTRA
-        cand->block_mi.filter_intra_mode         = FILTER_INTRA_MODES;
-#endif
         cand->block_mi.angle_delta[PLANE_TYPE_Y] = 0;
         // Palette is not supported for chroma mode, so we can set the intra chroma mode to anything. To use palette
         // for chroma, we must force SV1_DC_PRED to be used for the intra chroma mode
@@ -3823,89 +2924,10 @@ static uint32_t reject_candidate_sframe(PictureControlSet* pcs, ModeDecisionCont
     return cand_total_cnt;
 }
 
-#if !SHUT_LPD0
-SvtErrorType generate_md_stage_0_cand_light_pd0(ModeDecisionContext* ctx, uint32_t* candidate_total_count_ptr,
-                                                PictureControlSet* pcs) {
-    const SliceType slice_type     = pcs->slice_type;
-    uint32_t        cand_total_cnt = 0;
-    //----------------------
-    // Intra
-    if (ctx->blk_geom->sq_size < 128 && ctx->intra_ctrls.enable_intra) {
-        inject_intra_candidates_light_pd0(pcs, ctx, &cand_total_cnt);
-    }
-
-    if (slice_type != I_SLICE) {
-        inject_inter_candidates_light_pd0(pcs, ctx, &cand_total_cnt);
-    }
-
-    // For I_SLICE, DC is always injected, and therefore there is no a risk of no candidates @ md_stage_0()
-    // For non I_SLICE, there is a risk of no candidates @ md_stage_0() because of the INTER candidates pruning techniques
-    if (slice_type != I_SLICE && cand_total_cnt == 0) {
-        inject_zz_backup_candidate(pcs, ctx, &cand_total_cnt);
-    }
-
-    if (pcs->ppcs->sframe_ref_pruned) {
-        cand_total_cnt = reject_candidate_sframe(pcs, ctx, cand_total_cnt);
-    }
-
-    *candidate_total_count_ptr = cand_total_cnt;
-
-    return SVT_ErrorNone;
-}
-#endif
 
 /*
    generate candidates for light pd1
 */
-#if !SHUT_LPD1
-void generate_md_stage_0_cand_light_pd1(ModeDecisionContext* ctx, uint32_t* candidate_total_count_ptr,
-                                        PictureControlSet* pcs) {
-    const SliceType slice_type     = pcs->slice_type;
-    uint32_t        cand_total_cnt = 0;
-    // Reset duplicates variables
-    ctx->injected_mv_count = 0;
-    ctx->inject_new_me     = 1;
-    if (slice_type != I_SLICE) {
-#if INTRA_DC_ONLY
-        if (ctx->lpd1_ctrls.pd1_level == REGULAR_PD1) {
-            // Should never get here; only to avoid build warning when this debugging macro is on
-            assert(0);
-            svt_aom_inject_inter_candidates(pcs, ctx, &cand_total_cnt);
-        } else {
-            inject_inter_candidates_light_pd1(pcs, ctx, &cand_total_cnt);
-        }
-#else
-        inject_inter_candidates_light_pd1(pcs, ctx, &cand_total_cnt);
-#endif
-    }
-    //----------------------
-    // Intra
-    if (ctx->intra_ctrls.enable_intra && ctx->blk_geom->sq_size < 128) {
-        uint8_t dc_cand_only_flag = ctx->intra_ctrls.intra_mode_end == SV1_DC_PRED || is_dc_only_safe(pcs, ctx);
-        if (ctx->cand_reduction_ctrls.cand_elimination_ctrls.enabled && !dc_cand_only_flag &&
-            ctx->md_me_dist != (uint32_t)~0) {
-            uint32_t th = ctx->cand_reduction_ctrls.cand_elimination_ctrls.dc_only_th;
-            th *= (ctx->blk_geom->bheight * ctx->blk_geom->bwidth);
-            if (ctx->md_me_dist < th) {
-                dc_cand_only_flag = 1;
-            }
-        }
-        inject_intra_candidates(pcs, ctx, dc_cand_only_flag, &cand_total_cnt);
-    }
-
-    // For I_SLICE, DC is always injected, and therefore there is no a risk of no candidates @ md_syage_0()
-    // For non I_SLICE, there is a risk of no candidates @ md_stage_0() because of the INTER candidates pruning techniques
-    if (slice_type != I_SLICE && cand_total_cnt == 0) {
-        inject_zz_backup_candidate(pcs, ctx, &cand_total_cnt);
-    }
-
-    if (pcs->ppcs->sframe_ref_pruned) {
-        cand_total_cnt = reject_candidate_sframe(pcs, ctx, cand_total_cnt);
-    }
-
-    *candidate_total_count_ptr = cand_total_cnt;
-}
-#endif
 
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
                                       uint32_t* candidate_total_count_ptr) {
@@ -4077,141 +3099,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 uint8_t av1_drl_ctx(const CandidateMv* ref_mv_stack, int32_t ref_idx);
 #endif
 
-#if !SHUT_LPD1
-/***************************************
-* Update symbols for light-PD1 path
-***************************************/
-void svt_aom_product_full_mode_decision_light_pd1(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                                  ModeDecisionCandidateBuffer* cand_bf) {
-    BlkStruct*             blk_ptr = ctx->blk_ptr;
-    ModeDecisionCandidate* cand    = cand_bf->cand;
-    blk_ptr->total_rate            = cand_bf->total_rate;
-
-    // Set common signals (INTER/INTRA)
-    svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
-    blk_ptr->palette_size[0] = blk_ptr->palette_size[1] = 0;
-
-    // Set INTER mode signals
-    if (is_inter_mode(cand->block_mi.mode)) {
-        blk_ptr->drl_index = cand->drl_index;
-#if CONFIG_REMOVE_DIST_WTD_COMP
-        assert(IMPLIES(
-            SV1_is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
-            blk_ptr->block_mi.comp_group_idx == 0));
-#else
-        assert(IMPLIES(
-            SV1_is_inter_compound_mode(cand->block_mi.mode) && blk_ptr->block_mi.interinter_comp.type == COMPOUND_AVERAGE,
-            (blk_ptr->block_mi.comp_group_idx == 0 && blk_ptr->block_mi.compound_idx == 1)));
-#endif
-
-        // Set MVs
-        blk_ptr->predmv[0].as_int = cand->pred_mv[0].as_int;
-        if (SV1_has_second_ref(&blk_ptr->block_mi)) {
-            blk_ptr->predmv[1].as_int = cand->pred_mv[1].as_int;
-        }
-
-        const int8_t ref_frame_type = av1_ref_frame_type(blk_ptr->block_mi.ref_frame);
-        // Store winning inter_mode_ctx in blk to avoid storing for all ref frames for EC
-        blk_ptr->inter_mode_ctx = ctx->inter_mode_ctx[ref_frame_type];
-#if !CONFIG_NEW_INTER_MODES
-        // Store drl_ctx in blk to avoid storing final_ref_mv_stack for EC
-        if (blk_ptr->block_mi.mode == SV1_NEWMV || blk_ptr->block_mi.mode == SV1_NEW_NEWMV) {
-            for (uint8_t idx = 0; idx < 2; ++idx) {
-                if (blk_ptr->av1xd->ref_mv_count[ref_frame_type] > idx + 1) {
-                    blk_ptr->drl_ctx[idx] = av1_drl_ctx(ctx->ref_mv_stack[ref_frame_type], idx);
-                } else {
-                    blk_ptr->drl_ctx[idx] = -1;
-                }
-            }
-        }
-
-        if (have_nearmv_in_inter_mode(blk_ptr->block_mi.mode)) {
-            // TODO(jingning): Temporary solution to compensate the SV1_NEARESTMV offset.
-            for (uint8_t idx = 1; idx < 3; ++idx) {
-                if (blk_ptr->av1xd->ref_mv_count[ref_frame_type] > idx + 1) {
-                    blk_ptr->drl_ctx_near[idx - 1] = av1_drl_ctx(ctx->ref_mv_stack[ref_frame_type], idx);
-                } else {
-                    blk_ptr->drl_ctx_near[idx - 1] = -1;
-                }
-            }
-        }
-#endif
-    } else { // Set INTRA mode signals
-        cand->skip_mode_allowed = false;
-    }
-    // Set TX and coeff-related data
-    blk_ptr->block_has_coeff   = ((cand_bf->block_has_coeff) > 0) ? true : false;
-    ctx->blk_ptr->cnt_nz_coeff = cand_bf->cnt_nz_coeff;
-
-    // If skip_mode is allowed, and block has no coeffs, use skip_mode
-    if (cand->skip_mode_allowed == true) {
-        blk_ptr->block_mi.skip_mode |= !blk_ptr->block_has_coeff;
-    }
-
-    assert(IMPLIES(pcs->ppcs->frm_hdr.interpolation_filter == SWITCHABLE && blk_ptr->block_mi.skip_mode,
-                   cand->block_mi.interp_filters == 0));
-    if (blk_ptr->block_mi.skip_mode) {
-        blk_ptr->block_has_coeff = 0;
-        cand_bf->y_has_coeff     = 0;
-        cand_bf->u_has_coeff     = 0;
-        cand_bf->v_has_coeff     = 0;
-    }
-    blk_ptr->block_mi.skip = !blk_ptr->block_has_coeff;
-
-    const uint16_t txb_itr       = 0;
-    const int32_t  txb_1d_offset = 0, txb_1d_offset_uv = 0;
-    blk_ptr->y_has_coeff         = cand_bf->y_has_coeff;
-    blk_ptr->u_has_coeff         = cand_bf->u_has_coeff;
-    blk_ptr->v_has_coeff         = cand_bf->v_has_coeff;
-    blk_ptr->tx_type[txb_itr]    = cand->transform_type[txb_itr];
-    blk_ptr->tx_type_uv          = cand->transform_type_uv;
-    blk_ptr->quant_dc.y[txb_itr] = cand_bf->quant_dc.y[txb_itr];
-    blk_ptr->quant_dc.u[txb_itr] = cand_bf->quant_dc.u[txb_itr];
-    blk_ptr->quant_dc.v[txb_itr] = cand_bf->quant_dc.v[txb_itr];
-
-    if (ctx->bypass_encdec) {
-        blk_ptr->eob.y[txb_itr] = cand_bf->eob.y[txb_itr];
-        blk_ptr->eob.u[txb_itr] = cand_bf->eob.u[txb_itr];
-        blk_ptr->eob.v[txb_itr] = cand_bf->eob.v[txb_itr];
-        int32_t* src_ptr;
-        int32_t* dst_ptr;
-
-        const TxSize tx_size   = tx_depth_to_tx_size[blk_ptr->block_mi.tx_depth][ctx->blk_geom->bsize];
-        const int    tx_width  = SV1_tx_size_wide[tx_size];
-        const int    tx_height = SV1_tx_size_high[tx_size];
-
-        // only one TX unit, so no need to bitmask
-        if (blk_ptr->y_has_coeff) {
-            src_ptr = &(((int32_t*)cand_bf->quant->y_buffer)[txb_1d_offset]);
-            dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->y_buffer) + ctx->coded_area_sb;
-            svt_memcpy(dst_ptr, src_ptr, tx_width * tx_height * sizeof(int32_t));
-        }
-        ctx->coded_area_sb += tx_width * tx_height;
-
-        const TxSize tx_size_uv   = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-        const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
-        const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
-        // Cb
-        // only one TX unit, so no need to bitmask
-        if (blk_ptr->u_has_coeff) {
-            src_ptr = &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset_uv]);
-            dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->u_buffer) +
-                ctx->coded_area_sb_uv;
-            svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
-        }
-
-        // Cr
-        // only one TX unit, so no need to bitmask
-        if (blk_ptr->v_has_coeff) {
-            src_ptr = &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset_uv]);
-            dst_ptr = ((int32_t*)pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index]->v_buffer) +
-                ctx->coded_area_sb_uv;
-            svt_memcpy(dst_ptr, src_ptr, tx_width_uv * tx_height_uv * sizeof(int32_t));
-        }
-        ctx->coded_area_sb_uv += tx_width_uv * tx_height_uv;
-    }
-}
-#endif
 
 static INLINE double derive_ssim_threshold_factor_for_full_md(SequenceControlSet* scs) {
     return scs->input_resolution >= INPUT_SIZE_1080p_RANGE ? 1.02 : 1.03;

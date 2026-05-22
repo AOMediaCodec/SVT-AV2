@@ -75,9 +75,6 @@ typedef enum InterCandGroup {
     GLOBAL_GROUP,
     // complex-groups
     WARP_GROUP,
-#if !SHUT_OBMC
-    OBMC_GROUP,
-#endif
     INTER_INTRA_GROUP,
     INTER_COMP_GROUP, // dist, diff, wedge
     TOT_INTER_GROUP
@@ -126,24 +123,6 @@ typedef struct InterIntraCompCtrls {
     uint8_t wedge_mode_nsq;
 } InterIntraCompCtrls;
 
-#if !SHUT_OBMC
-typedef struct ObmcControls {
-    uint8_t enabled;
-    // Specifies max block size to refine
-    uint8_t max_blk_size_to_refine;
-    // Specifies max block size to test
-    uint8_t max_blk_size;
-    // Specifies the level the obmc refinement
-    // 0: Full/Sub @ MDS0, 1: Full/Sub @ MDS1, 2: Only Sub MDS1, 3: Full/Sub @ MDS3, 4: Only Sub MDS3
-    uint8_t refine_level;
-    // if true, a face-off between simple-translation and obmc will take place at mds0
-    uint8_t trans_face_off;
-    // Specifies the search range @ the full-pel of OBMC
-    uint8_t fpel_search_range;
-    // Whether to search diagonal positions @ the full-pel of OBMC
-    uint8_t fpel_search_diag;
-} ObmcControls;
-#endif
 
 typedef struct TxtControls {
     uint8_t enabled;
@@ -283,16 +262,6 @@ typedef struct DepthRefinementCtrls {
     uint32_t pd0_unavail_mode_depth;
 } DepthRefinementCtrls;
 
-#if !SHUT_SUBRES
-typedef struct SubresCtrls {
-    // Residual sub-sampling step (0:OFF)
-    uint8_t step;
-    // Set step to 0 if the deviation between: (1) the pred-to-src SAD of even rows and (2) the
-    // pred-to-src SAD of odd rows of the 1st 64x64 block @ mds3 of PD0 is higher than
-    // odd_to_even_deviation_th when 0, the detection is OFF
-    uint8_t odd_to_even_deviation_th;
-} SubresCtrls;
-#endif
 
 typedef struct PfCtrls {
     TxCoeffShape pf_shape;
@@ -529,19 +498,9 @@ typedef struct NicCtrls {
 typedef struct CandEliminationCtlrs {
     uint32_t enabled;
     // if inter distortion is below dc_only_th * block_area then test DC only for intra candidates
-#if !SHUT_LPD1
-    // inter distortion can be from pme/subpel or MDS0 (for LPD1 only)
-#else
     // inter distortion can be from pme/subpel
-#endif
     // 0: off, higher is more aggressive
     uint16_t dc_only_th;
-#if !SHUT_LPD1
-    // if inter distortion is below skip_dc_th * block_area then skip testing intra candidates
-    // skip_dc_th active in LPD1 MDS0 only.
-    // 0: off, higher is more aggressive
-    uint16_t skip_dc_th;
-#endif
 } CandEliminationCtlrs;
 
 typedef struct NsqGeomCtrls {
@@ -700,72 +659,8 @@ typedef struct BlockLocation {
     uint32_t input_cb_origin_in_index;
 } BlockLocation;
 
-#if !SHUT_LPD0
-typedef struct Lpd0Ctrls {
-    // Whether light-PD0 is set to be used for an SB (the detector may change this)
-    Pd0Level pd0_level;
-    // Whether to use a detector; if use_light_pd0 is set to 1, the detector will protect tough SBs
-    bool use_lpd0_detector[LPD0_LEVELS];
-    // Use info of ref frames - incl. colocated SBs - such as mode, coeffs, etc. in the detector.
-    // [0,2] - 0 is off, 2 is most aggressive
-    uint8_t use_ref_info[LPD0_LEVELS];
-    // me_8x8_cost_variance_th beyond which the PD0 is used (instead of light-PD0)
-    uint32_t me_8x8_cost_variance_th[LPD0_LEVELS];
-    // ME_64x64_dist threshold used for edge SBs when PD0 is skipped
-    uint32_t edge_dist_th[LPD0_LEVELS];
-    // Shift applied to ME dist and var of top and left SBs when PD0 is skipped
-    uint16_t neigh_me_dist_shift[LPD0_LEVELS];
-} Lpd0Ctrls;
-#endif
 
-#if !SHUT_LPD1
-typedef struct Lpd1Ctrls {
-    // Whether light-PD1 is set to be used for an SB (the detector may change this)
-    Pd1Level pd1_level;
-    // Whether to use a detector; if use_light_pd1 is set to 1, the detector will protect tough SBs
-    bool use_lpd1_detector[LPD1_LEVELS];
-    // Use info of ref frames - incl. colocated SBs - such as mode, coeffs, etc. in the detector.
-    // [0,1] - 0 is off, 1 is on
-    uint8_t use_ref_info[LPD1_LEVELS];
-    // Distortion value used in cost TH for detector
-    uint32_t cost_th_dist[LPD1_LEVELS];
-    // Rate value used in cost TH for detector
-    uint32_t cost_th_rate[LPD1_LEVELS];
-    // Num non-zero coeffs used in detector
-    uint32_t nz_coeff_th[LPD1_LEVELS];
-    // Max MV length TH used in the detector: 0 - (0,0) MV only; (uint16_t)~0 means no MV check
-    // (higher is more aggressive)
-    uint16_t max_mv_length[LPD1_LEVELS];
-    // me_8x8_cost_variance_th beyond which the PD1 is used (instead of light-PD1)
-    uint32_t me_8x8_cost_variance_th[LPD1_LEVELS];
-    // ME_64x64_dist threshold used for edge SBs when PD0 is skipped
-    uint32_t skip_pd0_edge_dist_th[LPD1_LEVELS];
-    // Shift applied to ME dist and var of top and left SBs when PD0 is skipped
-    uint16_t skip_pd0_me_shift[LPD1_LEVELS];
-} Lpd1Ctrls;
-#endif
 
-#if !SHUT_LPD1
-typedef struct Lpd1TxCtrls {
-    // skip cost calc and chroma TX/compensation if there are zero luma coeffs
-    uint8_t zero_y_coeff_exit;
-    // Control aggressiveness of chroma detector (used to skip chroma TX when luma has 0 coeffs): 0:
-    // OFF, 1: saftest, 2, 3: medium
-    uint8_t chroma_detector_level;
-    // Skip luma TX for NRST_NRST candidates if dist/QP is low and if top and left neighbours have
-    // no coeffs and are NRST_NRST
-    uint8_t skip_nrst_nrst_luma_tx;
-    // if (skip_tx_th/QP < TH) skip TX at MDS3; 0: OFF, higher: more aggressive
-    uint16_t skip_tx_th;
-    // if (best_mds0_distortion/QP < TH) use shortcuts for candidate at MDS3; 0: OFF, higher: more
-    // aggressive
-    uint32_t use_mds3_shortcuts_th;
-    // if true, use info from neighbouring blocks to use more aggressive THs/actions
-    uint8_t use_neighbour_info;
-    // Apply shortcuts to the chroma TX path if luma has few coeffs
-    uint8_t use_uv_shortcuts_on_y_coeffs;
-} Lpd1TxCtrls;
-#endif
 
 typedef struct CflCtrls {
     bool enabled;
@@ -783,8 +678,6 @@ typedef struct MdRateEstCtrls {
     // 0: OFF (always use approx for coeff rate), 1: full; always compute coeff rate, 2: when
     // num_coeff is low, use approximation for coeff rate
     uint8_t coeff_rate_est_lvl;
-    // Offset applied to qindex at quantization in LPD0
-    int8_t lpd0_qp_offset;
     // estimate the rate of the first (eob/N) coeff(s) and last coeff only
     uint8_t pd0_fast_coeff_est_level;
 } MdRateEstCtrls;
@@ -826,16 +719,9 @@ typedef struct Mds0Ctrls {
 typedef struct CandReductionCtrls {
     RedundantCandCtrls redundant_cand_ctrls;
     NearCountCtrls     near_count_ctrls;
-#if !SHUT_LPD1
-    // inject unipred MVP candidates only for the best ME list
-    uint8_t                  lpd1_mvp_best_me_list;
-#endif
     UseNeighbouringModeCtrls use_neighbouring_mode_ctrls;
     CandEliminationCtlrs     cand_elimination_ctrls;
     uint8_t                  reduce_unipred_candidates;
-#if !SHUT_FILTER_INTRA
-    uint8_t                  reduce_filter_intra;
-#endif
 } CandReductionCtrls;
 
 typedef struct SkipSubDepthCtrls {
@@ -850,14 +736,6 @@ typedef struct SkipSubDepthCtrls {
 
 } SkipSubDepthCtrls;
 
-#if !SHUT_FILTER_INTRA
-typedef struct FilterIntraCtrls {
-    bool enabled;
-    // Set the max filter intra mode to test. The max filter intra level will also depend on ctx->intra_ctrls.intra_mode_end.
-    // The max mode to be test will be min(max_filter_intra_mode, ctx->intra_ctrls.intra_mode_end).
-    FilterIntraMode max_filter_intra_mode;
-} FilterIntraCtrls;
-#endif
 
 typedef struct CompoundPredictionStore {
     //avoid doing Unipred prediction for redundant MV
@@ -1084,9 +962,6 @@ typedef struct ModeDecisionContext {
     CandClass target_class;
     uint8_t   perform_mds1;
     uint8_t   use_tx_shortcuts_mds3;
-#if !SHUT_LPD1
-    uint8_t   lpd1_allow_skipping_tx;
-#endif
     // Signals controlling which features are used at each MD stage
     bool mds_do_ifs;
     bool mds_do_txs;
@@ -1096,13 +971,6 @@ typedef struct ModeDecisionContext {
     bool mds_do_chroma;
     // Store intra prediction for inter-intra
     uint8_t** intrapred_buf;
-#if !SHUT_OBMC
-    // Store OBMC pre-computed data
-    uint8_t*       obmc_buff_0;
-    uint8_t*       obmc_buff_1;
-    int32_t*       wsrc_buf;
-    int32_t*       mask_buf;
-#endif
     TXFM_CONTEXT*  above_txfm_context;
     TXFM_CONTEXT*  left_txfm_context;
     IntraCtrls     intra_ctrls;
@@ -1112,21 +980,11 @@ typedef struct ModeDecisionContext {
     // Control fast_coeff_est_level per mds
     uint8_t mds_fast_coeff_est_level;
     // Control subres_step per mds
-#if !SHUT_SUBRES
-    uint8_t              mds_subres_step;
-#endif
-#if !SHUT_FILTER_INTRA
-    FilterIntraCtrls     filter_intra_ctrls;
-#endif
     uint8_t              md_allow_intrabc;
     uint8_t              md_palette_level;
     DepthRemovalCtrls    depth_removal_ctrls;
     DepthRefinementCtrls depth_refinement_ctrls;
     SkipSubDepthCtrls    skip_sub_depth_ctrls;
-#if !SHUT_SUBRES
-    SubresCtrls          subres_ctrls;
-    uint8_t              is_subres_safe;
-#endif
     PfCtrls              pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)
     MdSqMotionSearchCtrls  md_sq_me_ctrls;
@@ -1135,9 +993,6 @@ typedef struct ModeDecisionContext {
     MdSubPelSearchCtrls    md_subpel_me_ctrls;
     MdSubPelSearchCtrls    md_subpel_pme_ctrls;
     PmeResults             pme_res[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-#if !SHUT_OBMC
-    ObmcControls           obmc_ctrls;
-#endif
     InterCompCtrls         inter_comp_ctrls;
     InterIntraCompCtrls    inter_intra_comp_ctrls;
     RefResults             ref_filtering_res[TOT_INTER_GROUP][MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
@@ -1221,31 +1076,6 @@ typedef struct ModeDecisionContext {
     bool     pic_pred_depth_only;
     uint16_t coded_area_sb;
     uint16_t coded_area_sb_uv;
-#if !SHUT_LPD0
-    // Use source samples instead of reconstructed samples for INTRA prediction of PD0 in I_SLICE
-    // to avoid inverse transform and neighbor array updates for reconstructed samples
-    bool      lpd0_use_src_samples;
-    Lpd0Ctrls lpd0_ctrls;
-    // 0 : Use regular PD0 1 : Use light PD0 path. Assumes one class, no NSQ, no 4x4, TXT off, TXS
-    // off, PME off, etc. 2 : Use very light PD0 path: only mds0 (no transform path), no
-    // compensation(s) @ mds0 (only umpired candidates, and read directly from reference buffer(s)
-    // to compute distortion(s) without accessing the pred buffer(s)), SSD as distortion metric(kept
-    // the use of full lambda @ in-depth-exit and @ inter-depth), only split flag for
-    // rate(coefficient(s) rate is assumed to be 0), use the 2nd PD1-level classifier (as the
-    // regular PD1 classifier uses the number of non-zero coefficient(s)). 3: Skip pd0 if block size
-    // is equal to or greater than 32x32
-#endif
-#if !SHUT_LPD1
-    Lpd1Ctrls lpd1_ctrls;
-    // Limits minimum LDP1 level that can the detector can act on. This is meant to set a minimum LPD1
-    // level that will be used (unless the set level is more conservative than pd1_lvl_refinement.
-    // 0: off
-    // 1: LPD1 detector will not act if LPD1 level is <= LPD1_LVL_0
-    // 2: LPD1 detector will not act if LPD1 level is <= LPD1_LVL_1. If LPD1 level is >= LPD1_LVL_1, the min
-    //    LPD1 level will be LPD1_LVL_1. If LPD1 is <= LPD1_LVL_0, then the detector will not apply and
-    //    the set level will be used without the detector.
-    uint8_t         pd1_lvl_refinement;
-#endif
     SpatialSSECtrls spatial_sse_ctrls;
 
     uint16_t init_max_block_cnt;
@@ -1264,24 +1094,10 @@ typedef struct ModeDecisionContext {
     uint32_t    parent_cost_bias;
     uint8_t     is_intra_bordered;
     uint8_t     updated_enable_pme;
-#if !SHUT_LPD1
-    Lpd1TxCtrls lpd1_tx_ctrls;
-#endif
     // Indicates which chroma components (if any) are complex, relative to luma. Chroma TX shortcuts
     // based on luma should not be used when chroma is complex.
     uint8_t chroma_complexity;
     uint8_t cfl_complexity;
-#if !SHUT_LPD1
-    // Signal to skip INTER TX in LPD1; should only be used by M13 as this causes blocking
-    // artifacts. 0: OFF, 1: Skip INTER TX if neighs have 0 coeffs, 2: skip all INTER TX
-    uint8_t lpd1_skip_inter_tx_level;
-    // Specifies the threshold to bypass transform in LPD1 based on full cost estimate.
-    // 0: OFF (no bypassing)
-    // The higher the number, the more aggressive the feature is
-    uint8_t lpd1_bypass_tx_th;
-    // chroma components to compensate at MDS3 of LPD1
-    COMPONENT_TYPE lpd1_chroma_comp;
-#endif
     uint8_t        corrupted_mv_check;
     uint8_t        pred_mode_depth_refine;
     // when MD is done on 8bit, scale palette colors to 10bit (valid when bypass is 1)
@@ -1296,13 +1112,6 @@ typedef struct ModeDecisionContext {
     // SSIM_LVL_1: use ssim cost to find best candidate in product_full_mode_decision()
     // SSIM_LVL_2: addition to level 1, also use ssim cost to find best tx type in tx_type_search()
     SsimLevel tune_ssim_level;
-#if !SHUT_OBMC
-    // OBMC control signals (flags related to OBMC prediction readiness and bit depth)
-    bool     obmc_weighted_pred_ready; // Flag indicating if weighted prediction is prepared
-    bool     obmc_neighbor_luma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
-    bool     obmc_neighbor_chroma_pred_ready; // Flag indicating if luma neighbor prediction is prepared
-    bool     obmc_is_luma_neigh_10bit; // Flag indicating if neighbor uses 10-bit data
-#endif
     uint16_t pred_buf16[3][MAX_SB_SQUARE];
     int      pred_stride16;
 

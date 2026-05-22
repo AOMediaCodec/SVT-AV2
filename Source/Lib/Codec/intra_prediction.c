@@ -2547,57 +2547,6 @@ void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left) {
 }
 
 ////////////########...........Recurssive intra prediction starting...........#########
-#if !SHUT_FILTER_INTRA
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_aom_highbd_filter_intra_predictor(uint16_t* dst, ptrdiff_t stride, TxSize tx_size, const uint16_t* above,
-                                           const uint16_t* left, int mode, int bd) {
-    uint16_t  buffer[33][33];
-    const int bw = SV1_tx_size_wide[tx_size];
-    const int bh = SV1_tx_size_high[tx_size];
-
-    assert(bw <= 32 && bh <= 32);
-
-    // The initialization is just for silencing Jenkins static analysis warnings
-    for (int r = 0; r < bh + 1; ++r) {
-        memset(buffer[r], 0, (bw + 1) * sizeof(buffer[0][0]));
-    }
-
-    for (int r = 0; r < bh; ++r) {
-        buffer[r + 1][0] = left[r];
-    }
-    svt_memcpy(buffer[0], &above[-1], (bw + 1) * sizeof(buffer[0][0]));
-
-    for (int r = 1; r < bh + 1; r += 2) {
-        for (int c = 1; c < bw + 1; c += 4) {
-            const uint16_t p0 = buffer[r - 1][c - 1];
-            const uint16_t p1 = buffer[r - 1][c];
-            const uint16_t p2 = buffer[r - 1][c + 1];
-            const uint16_t p3 = buffer[r - 1][c + 2];
-            const uint16_t p4 = buffer[r - 1][c + 3];
-            const uint16_t p5 = buffer[r][c - 1];
-            const uint16_t p6 = buffer[r + 1][c - 1];
-            for (unsigned k = 0; k < 8; ++k) {
-                int r_offset                       = k >> 2;
-                int c_offset                       = k & 0x03;
-                buffer[r + r_offset][c + c_offset] = clip_pixel_highbd(
-                    ROUND_POWER_OF_TWO_SIGNED(
-                        svt_av1_filter_intra_taps[mode][k][0] * p0 + svt_av1_filter_intra_taps[mode][k][1] * p1 +
-                            svt_av1_filter_intra_taps[mode][k][2] * p2 + svt_av1_filter_intra_taps[mode][k][3] * p3 +
-                            svt_av1_filter_intra_taps[mode][k][4] * p4 + svt_av1_filter_intra_taps[mode][k][5] * p5 +
-                            svt_av1_filter_intra_taps[mode][k][6] * p6,
-                        FILTER_INTRA_SCALE_BITS),
-                    bd);
-            }
-        }
-    }
-
-    for (int r = 0; r < bh; ++r) {
-        svt_memcpy(dst, &buffer[r + 1][1], bw * sizeof(dst[0]));
-        dst += stride;
-    }
-}
-#endif
-#endif
 void svt_aom_filter_intra_edge(uint8_t mode, uint16_t max_frame_width, uint16_t max_frame_height, int32_t p_angle,
                                int32_t cu_origin_x, int32_t cu_origin_y, uint8_t* above_row, uint8_t* left_col) {
     const int mb_stride       = (max_frame_width + 15) / 16;
