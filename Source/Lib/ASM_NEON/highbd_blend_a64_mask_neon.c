@@ -468,4 +468,3 @@ static inline uint16x4_t alpha_blend_a64_u16x4(uint16x4_t m, uint16x4_t a, uint1
 
     return vrshrn_n_u32(blend_u16, AOM_BLEND_A64_ROUND_BITS);
 }
-

@@ -44,15 +44,11 @@
 #include "adaptive_mv_pred.h"
 #include "segmentation.h"
 
-void av2_find_mv_refs(
-    const AV2_COMMON *cm, const MACROBLOCKD *xd, MB_MODE_INFO *mi,
-    MV_REFERENCE_FRAME ref_frame, uint8_t ref_mv_count[MODE_CTX_REF_FRAMES],
-    CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
-    uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE],
-    int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES], int_mv *global_mvs,
-    WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
-    int max_num_of_warp_candidates,
-    uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
+void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO* mi, MV_REFERENCE_FRAME ref_frame,
+                      uint8_t ref_mv_count[MODE_CTX_REF_FRAMES], CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
+                      uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE], int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES],
+                      int_mv* global_mvs, WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
+                      int max_num_of_warp_candidates, uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
 
 #define INIT_BIT_EST 6000
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
@@ -61,9 +57,9 @@ uint64_t svt_spatial_full_distortion_ssim_kernel(uint8_t* input, uint32_t input_
                                                  uint32_t area_width, uint32_t area_height, bool hbd, double ac_bias);
 void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col);
 
-static const PredictionFunc product_prediction_fun_table[2]           = {svt_av2_intra_prediction,
-                                                                         svt_aom_inter_pu_prediction_av1};
-static const FastCostFunc   av1_product_fast_cost_func_table[2]       = {
+static const PredictionFunc product_prediction_fun_table[2]     = {svt_av2_intra_prediction,
+                                                                   svt_aom_inter_pu_prediction_av1};
+static const FastCostFunc   av1_product_fast_cost_func_table[2] = {
     svt_aom_intra_fast_cost, /*INTRA */
     svt_aom_inter_fast_cost /*INTER */
 };
@@ -121,12 +117,11 @@ static void determine_best_references(PictureControlSet* pcs, ModeDecisionContex
     *tot_ref = ri;
 }
 
-
 /***************************************************
 * Update Neighbor Arrays from blk_ptr  ->  ctx->na
 ***************************************************/
-static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                                 const BlockSize bsize, const int mi_row, const int mi_col) {
+static void update_ctx_na_from_blk(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize,
+                                   const int mi_row, const int mi_col) {
     const int       bwidth          = SV1_block_size_wide[bsize];
     const int       bheight         = SV1_block_size_high[bsize];
     const int       org_x           = mi_col << MI_SIZE_LOG2;
@@ -635,17 +630,17 @@ void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* 
 static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TREE* pc_tree,
                                            Part shape, int nsi) {
     assert(pc_tree->tested_blk[shape][nsi]);
-    ctx->blk_ptr        = pc_tree->block_data[shape][nsi];
-    MACROBLOCKD* xd     = &ctx->blk_ptr->av2x->e_mbd;
-    int       mi_row    = pc_tree->mi_row;
-    int       mi_col    = pc_tree->mi_col;
-    BlockSize sub_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &mi_row, &mi_col);
+    ctx->blk_ptr           = pc_tree->block_data[shape][nsi];
+    MACROBLOCKD* xd        = &ctx->blk_ptr->av2x->e_mbd;
+    int          mi_row    = pc_tree->mi_row;
+    int          mi_col    = pc_tree->mi_col;
+    BlockSize    sub_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &mi_row, &mi_col);
 
     update_ctx_na_from_blk(pcs, ctx, sub_bsize, mi_row, mi_col);
     if (ctx->pd_pass == PD_PASS_1 || !ctx->shut_fast_rate || ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx ||
         ctx->rate_est_ctrls.update_skip_coeff_ctx || ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled) {
         svt_aom_update_mi_map(pcs, ctx, pc_tree->partition, sub_bsize, mi_row, mi_col);
-        av2_mark_block_as_coded(xd, sub_bsize, pcs->ppcs->av2_cm->sb_size);
+        av2_mark_block_as_coded(xd, (BLOCK_SIZE)sub_bsize, pcs->ppcs->av2_cm->sb_size);
     }
 }
 
@@ -727,6 +722,7 @@ void av1_perform_inverse_transform_recon_luma(PictureControlSet* pcs, ModeDecisi
     } while (txb_itr < tu_total_count);
 }
 
+#if !TEMP_NO_RECON
 static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                 ModeDecisionCandidateBuffer* cand_bf, const BlockGeom* blk_geom) {
     const uint8_t  tx_depth       = cand_bf->cand->block_mi.tx_depth;
@@ -785,13 +781,8 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
                                                 PLANE_TYPE_Y,
                                                 (uint32_t)cand_bf->eob.y[txb_itr]);
         } else {
-            svt_av2_picture_copy_y(cand_bf->pred,
-                                   txb_origin_index,
-                                   recon_buffer,
-                                   rec_luma_offset,
-                                   txb_width,
-                                   txb_height,
-                                   ctx->hbd_md);
+            svt_av2_picture_copy_y(
+                cand_bf->pred, txb_origin_index, recon_buffer, rec_luma_offset, txb_width, txb_height, ctx->hbd_md);
         }
 
         //CHROMA
@@ -863,6 +854,7 @@ static void av1_perform_inverse_transform_recon(PictureControlSet* pcs, ModeDeci
         ++txb_itr;
     } while (txb_itr < tu_total_count);
 }
+#endif
 
 /*******************************************
  * Coding Loop - Fast Loop Initialization
@@ -874,9 +866,6 @@ static void product_coding_loop_init_fast_loop(PictureControlSet* pcs, ModeDecis
 
     return;
 }
-
-
-
 
 uint32_t hadamard_path(ModeDecisionCandidateBuffer* cand_bf, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc) {
@@ -1184,8 +1173,6 @@ static bool perform_ind_uv_search_last_mds(ModeDecisionContext* ctx, ModeDecisio
     return (mds3_intra_count > 0);
 }
 
-
-
 // returns true if the candidate should be processed during the current MDS0 iteration, false otherwise.
 // Function will only be applicate to classes which use multiple iterations
 static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* cand, uint8_t itr,
@@ -1201,7 +1188,7 @@ static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* ca
         }
     } else {
         if ((ctx->intra_ctrls.skip_angular_delta1_th != -1 || ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
-                    ctx->intra_ctrls.skip_angular_delta3_th != -1)) {
+             ctx->intra_ctrls.skip_angular_delta3_th != -1)) {
             // Eval angular only if itr=1 (i.e. skip regular and skip filter intra)
             if (cand->block_mi.angle_delta[PLANE_TYPE_Y] == 0) {
                 return false;
@@ -1209,24 +1196,23 @@ static bool process_cand_itr(ModeDecisionContext* ctx, ModeDecisionCandidate* ca
         }
         // Use regular info to reduce angular processing
         // Eval the child-angular if the parent-angular is the best out of the regular modes (i.e. itr=0 eval)
-            if (best_reg_intra_mode != cand->block_mi.mode) {
-                if (ctx->intra_ctrls.skip_angular_delta1_th != -1 &&
-                    (abs(cand->block_mi.angle_delta[PLANE_TYPE_Y]) == 1) &&
-                    (((regular_intra_cost[cand->block_mi.mode] - MAX(best_reg_intra_cost, 1)) * 100) >
-                     ctx->intra_ctrls.skip_angular_delta1_th * best_reg_intra_cost)) {
-                    return false;
-                } else if (ctx->intra_ctrls.skip_angular_delta2_th != -1 &&
-                           (abs(cand->block_mi.angle_delta[PLANE_TYPE_Y]) == 2) &&
-                           (((regular_intra_cost[cand->block_mi.mode] - MAX(best_reg_intra_cost, 1)) * 100) >
-                            ctx->intra_ctrls.skip_angular_delta2_th * best_reg_intra_cost)) {
-                    return false;
-                } else if (ctx->intra_ctrls.skip_angular_delta3_th != -1 &&
-                           (abs(cand->block_mi.angle_delta[PLANE_TYPE_Y]) == 3) &&
-                           (((regular_intra_cost[cand->block_mi.mode] - MAX(best_reg_intra_cost, 1)) * 100) >
-                            ctx->intra_ctrls.skip_angular_delta3_th * best_reg_intra_cost)) {
-                    return false;
-                }
+        if (best_reg_intra_mode != cand->block_mi.mode) {
+            if (ctx->intra_ctrls.skip_angular_delta1_th != -1 && (abs(cand->block_mi.angle_delta[PLANE_TYPE_Y]) == 1) &&
+                (((regular_intra_cost[cand->block_mi.mode] - MAX(best_reg_intra_cost, 1)) * 100) >
+                 ctx->intra_ctrls.skip_angular_delta1_th * best_reg_intra_cost)) {
+                return false;
+            } else if (ctx->intra_ctrls.skip_angular_delta2_th != -1 &&
+                       (abs(cand->block_mi.angle_delta[PLANE_TYPE_Y]) == 2) &&
+                       (((regular_intra_cost[cand->block_mi.mode] - MAX(best_reg_intra_cost, 1)) * 100) >
+                        ctx->intra_ctrls.skip_angular_delta2_th * best_reg_intra_cost)) {
+                return false;
+            } else if (ctx->intra_ctrls.skip_angular_delta3_th != -1 &&
+                       (abs(cand->block_mi.angle_delta[PLANE_TYPE_Y]) == 3) &&
+                       (((regular_intra_cost[cand->block_mi.mode] - MAX(best_reg_intra_cost, 1)) * 100) >
+                        ctx->intra_ctrls.skip_angular_delta3_th * best_reg_intra_cost)) {
+                return false;
             }
+        }
     }
     return true;
 }
@@ -1257,9 +1243,9 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
     //      and if the cost to the best is significant
     //    - skip filter-intra mode if regular winner does not match (e.g. test filter-paeth if Paeth is best at first pass). Always test filter-DC.
     uint8_t        tot_itr             = (ctx->target_class != CAND_CLASS_0 ||
-                        !((ctx->intra_ctrls.skip_angular_delta1_th != -1 ||
-                           ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
-                           ctx->intra_ctrls.skip_angular_delta3_th != -1)))
+                       !((ctx->intra_ctrls.skip_angular_delta1_th != -1 ||
+                          ctx->intra_ctrls.skip_angular_delta2_th != -1 ||
+                          ctx->intra_ctrls.skip_angular_delta3_th != -1)))
                            ? 1
                            : 2;
     uint64_t       best_reg_intra_cost = MAX_CU_COST; // Derived at the 1st itr
@@ -1745,12 +1731,12 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
         mvc_count++;
     }
     // Search Center
-    int16_t              search_center_mvx  = mvc_x_array[0];
-    int16_t              search_center_mvy  = mvc_y_array[0];
-    uint32_t             search_center_cost = (uint32_t)~0;
-    uint8_t              hbd_md             = SVT_8_BIT_MD;
-    ReferenceObject*     ref_obj            = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
-    PictureBufferDesc*   ref_pic            = svt_aom_get_ref_pic_buffer(pcs, rf);
+    int16_t            search_center_mvx  = mvc_x_array[0];
+    int16_t            search_center_mvy  = mvc_y_array[0];
+    uint32_t           search_center_cost = (uint32_t)~0;
+    uint8_t            hbd_md             = SVT_8_BIT_MD;
+    ReferenceObject*   ref_obj            = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+    PictureBufferDesc* ref_pic            = svt_aom_get_ref_pic_buffer(pcs, rf);
     // -------
     // Use scaled references if resolution of the reference is different from that of the input
     // -------
@@ -1928,10 +1914,10 @@ static void md_sq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx
                                 uint32_t input_origin_index, MvReferenceFrame rf, int16_t* me_mv_x, int16_t* me_mv_y) {
     uint8_t hbd_md = SVT_8_BIT_MD;
     assert(rf < SV1_REF_FRAMES); // Must be unipred
-    const uint8_t        list_idx = get_list_idx(rf);
-    const uint8_t        ref_idx  = get_ref_frame_idx(rf);
-    ReferenceObject*     ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
-    PictureBufferDesc*   ref_pic  = svt_aom_get_ref_pic_buffer(pcs, rf);
+    const uint8_t      list_idx = get_list_idx(rf);
+    const uint8_t      ref_idx  = get_ref_frame_idx(rf);
+    ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+    PictureBufferDesc* ref_pic  = svt_aom_get_ref_pic_buffer(pcs, rf);
     // -------
     // Use scaled references if resolution of the reference is different from that of the input
     // -------
@@ -2118,9 +2104,9 @@ static void md_sq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx
 static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
                             PictureControlSet* pcs, ModeDecisionContext* ctx, MdSubPelSearchCtrls md_subpel_ctrls,
                             MvReferenceFrame rf, Mv* me_mv) {
-    int16_t              me_mv_x   = me_mv->x;
-    int16_t              me_mv_y   = me_mv->y;
-    PictureBufferDesc*   input_pic = pcs->ppcs->enhanced_pic;
+    int16_t            me_mv_x   = me_mv->x;
+    int16_t            me_mv_y   = me_mv->y;
+    PictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
     assert(rf < SV1_REF_FRAMES); // Must be unipred
     const uint8_t list_idx = get_list_idx(rf);
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
@@ -2231,15 +2217,14 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     return besterr;
 }
 
-
 // Copy ME_MVs (generated @ PA) from input buffer (pcs-> .. ->me_results) to local
 // MD buffers (ctx->sb_me_mv)
 static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
     const SequenceControlSet* scs = pcs->scs;
     derive_me_offsets(scs, pcs, ctx);
-    const uint8_t        hbd_md    = SVT_8_BIT_MD;
-    PictureBufferDesc*   input_pic = pcs->ppcs->enhanced_pic;
-    const BlockGeom*     blk_geom  = ctx->blk_geom;
+    const uint8_t      hbd_md    = SVT_8_BIT_MD;
+    PictureBufferDesc* input_pic = pcs->ppcs->enhanced_pic;
+    const BlockGeom*   blk_geom  = ctx->blk_geom;
 
     // Update input origin
     const uint32_t     input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
@@ -2260,10 +2245,10 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
         av1_set_ref_frame(rf, ref_pair);
 
         if (rf[1] == SV1_NONE_FRAME) {
-            const uint8_t        list    = get_list_idx(rf[0]);
-            const uint8_t        ref     = get_ref_frame_idx(rf[0]);
-            ReferenceObject*     ref_obj = pcs->ref_pic_ptr_array[list][ref]->object_ptr;
-            PictureBufferDesc*   ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
+            const uint8_t      list    = get_list_idx(rf[0]);
+            const uint8_t      ref     = get_ref_frame_idx(rf[0]);
+            ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list][ref]->object_ptr;
+            PictureBufferDesc* ref_pic = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
             // -------
             // Use scaled references if resolution of the reference is different from that of the input
             // -------
@@ -2529,11 +2514,11 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
  * Read/store all nearest/near MVs for a block for single ref case, and save the best distortion for each ref.
  */
 static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    const uint8_t        hbd_md         = SVT_8_BIT_MD;
-    PictureBufferDesc*   input_pic      = pcs->ppcs->enhanced_pic;
-    const MacroBlockD*   xd             = ctx->blk_ptr->av1xd;
-    const BlockGeom*     blk_geom       = ctx->blk_geom;
-    const bool           shut_fast_rate = ctx->shut_fast_rate;
+    const uint8_t      hbd_md         = SVT_8_BIT_MD;
+    PictureBufferDesc* input_pic      = pcs->ppcs->enhanced_pic;
+    const MacroBlockD* xd             = ctx->blk_ptr->av1xd;
+    const BlockGeom*   blk_geom       = ctx->blk_geom;
+    const bool         shut_fast_rate = ctx->shut_fast_rate;
     for (int ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         const MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
 
@@ -3345,7 +3330,7 @@ static void check_best_indepedant_cfl(PictureControlSet* pcs, PictureBufferDesc*
                                       uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
                                       uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                                       uint64_t* cr_coeff_bits) {
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t     full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
     FrameHeader* frm_hdr     = &pcs->ppcs->frm_hdr;
     uint64_t     chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
     int          coeff_rate  = (int)(*cb_coeff_bits + *cr_coeff_bits);
@@ -3749,7 +3734,6 @@ static uint8_t get_tx_type_group(ModeDecisionContext* ctx, ModeDecisionCandidate
     return tx_group;
 }
 
-
 // Return true if DCT_DCT is the only TX type to search
 static INLINE bool search_dct_dct_only(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                        ModeDecisionCandidateBuffer* cand_bf, uint8_t tx_depth, uint8_t is_inter) {
@@ -3811,10 +3795,10 @@ static INLINE double derive_ssim_threshold_factor_for_tx_type_search(SequenceCon
 static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            uint32_t qindex, uint8_t tx_search_skip_flag, uint64_t* y_coeff_bits,
                            uint64_t y_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL]) {
-    PictureBufferDesc*   input_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    int32_t              seg_qp    = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
-                        ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
-                        : 0;
+    PictureBufferDesc* input_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    int32_t            seg_qp    = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
+                      ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
+                      : 0;
 
     uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
     // Store original tx size and height b/c those may be modified if using subsampled residual
@@ -3928,7 +3912,7 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                                                                       : ctx->recon_coeff_ptr[tx_type];
             PictureBufferDesc* recon_ptr       = (tx_type == DCT_DCT) ? cand_bf->recon : ctx->recon_ptr[tx_type];
             PictureBufferDesc* quant_coeff_ptr = (tx_type == DCT_DCT) ? cand_bf->quant : ctx->quant_coeff_ptr[tx_type];
-            ctx->three_quad_energy               = 0;
+            ctx->three_quad_energy             = 0;
             if (!tx_search_skip_flag) {
                 // Y: T Q i_q
                 svt_aom_estimate_transform(pcs,
@@ -4180,7 +4164,6 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
 
             txb_full_distortion_txt[DIST_SSIM][tx_type][DIST_CALC_RESIDUAL] <<= 4;
 
-
             //
             uint64_t ssim_cost = RDCOST(full_lambda,
                                         y_txb_coeff_bits_txt[tx_type],
@@ -4206,8 +4189,8 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     // update with best_tx_type data
     (*y_coeff_bits) += y_txb_coeff_bits_txt[best_tx_type];
     if (ssim_level == SSIM_LVL_1) {
-        PictureBufferDesc*   recon_ptr      = (best_tx_type == DCT_DCT) ? cand_bf->recon : ctx->recon_ptr[best_tx_type];
-        uint64_t             ssim_pred_dist = svt_spatial_full_distortion_ssim_kernel(input_pic->y_buffer,
+        PictureBufferDesc* recon_ptr      = (best_tx_type == DCT_DCT) ? cand_bf->recon : ctx->recon_ptr[best_tx_type];
+        uint64_t           ssim_pred_dist = svt_spatial_full_distortion_ssim_kernel(input_pic->y_buffer,
                                                                           input_txb_origin_index,
                                                                           input_pic->y_stride,
                                                                           cand_bf->pred->y_buffer,
@@ -4217,7 +4200,7 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                                                                           cropped_tx_height,
                                                                           ctx->hbd_md,
                                                                           effective_ac_bias);
-        uint64_t             ssim_residual_dist = svt_spatial_full_distortion_ssim_kernel(input_pic->y_buffer,
+        uint64_t           ssim_residual_dist = svt_spatial_full_distortion_ssim_kernel(input_pic->y_buffer,
                                                                               input_txb_origin_index,
                                                                               input_pic->y_stride,
                                                                               recon_ptr->y_buffer,
@@ -4611,7 +4594,6 @@ static void perform_tx_partitioning(ModeDecisionCandidateBuffer* cand_bf, ModeDe
     }
 }
 
-
 // TX path when TXT and TXS are off
 static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                uint8_t tx_search_skip_flag, uint32_t qindex, uint64_t* y_coeff_bits,
@@ -4765,10 +4747,10 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
         }
 
         const int32_t cropped_tx_width = MIN((uint8_t)tx_width, pcs->ppcs->aligned_width - (ctx->blk_org_x + tx_org_x));
-        const int32_t cropped_tx_height = MIN((uint8_t)(tx_height),
+        const int32_t       cropped_tx_height          = MIN((uint8_t)(tx_height),
                                               pcs->ppcs->aligned_height - (ctx->blk_org_y + tx_org_y));
-        SpatialFullDistType spatial_full_dist_type_fun         = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                             : svt_spatial_full_distortion_kernel;
+        SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                                     : svt_spatial_full_distortion_kernel;
         if (ssim_level == SSIM_LVL_1 || ssim_level == SSIM_LVL_3) {
             y_full_distortion[DIST_SSIM][DIST_CALC_PREDICTION] = svt_spatial_full_distortion_ssim_kernel(
                 input_pic->y_buffer,
@@ -4906,8 +4888,6 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
         cand_bf->cand->transform_type_uv = cand_bf->cand->transform_type[txb_itr];
     }
 }
-
-
 
 extern const uint8_t  svt_aom_eb_av1_var_offs[MAX_SB_SIZE];
 static const uint16_t eb_av1_var_offs_hbd[MAX_SB_SIZE] = {
@@ -5048,9 +5028,6 @@ void chroma_complexity_check_pred(ModeDecisionContext* ctx, ModeDecisionCandidat
         }
     }
 }
-
-
-
 
 // Derive the start and end TX depths based on block characteristics
 static void get_start_end_tx_depth(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -5434,8 +5411,6 @@ static void update_intra_chroma_mode(PictureControlSet* pcs, ModeDecisionContext
         }
     }
 }
-
-
 
 static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                        BlockLocation* loc, uint32_t cand_total_cnt) {
@@ -6404,23 +6379,23 @@ void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx,
     sub_idx[3] = sub_base + (sy + 1) * sub_grid + (sx + 1);
 }
 
-
 #if !CONFIG_REMOVE_DIST_WTD_COMP
 int svt_aom_get_comp_group_idx_context_enc(const MacroBlockD* xd);
 #endif
 
 // save the final recon samples to the blk_ptr neighbour arrays + CFL copying
-static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
+static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                 ModeDecisionCandidateBuffer* cand_bf) {
     const BlockGeom* blk_geom = ctx->blk_geom;
     if (!ctx->has_uv && ctx->cfl_ctrls.enabled) {
         // Store the luma data for 4x* and *x4 blocks to be used for CFL
         // Store recon with block origin offset b/c we may access in other blocks (for 4xN/Nx4 cases where chroma
         // is not allowed for each block).
-        const Position       blk_org = {.x = ctx->blk_org_x - ctx->sb_origin_x, .y = ctx->blk_org_y - ctx->sb_origin_y};
-        uint32_t             dst_offset      = blk_org.x + blk_org.y * cand_bf->recon->y_stride;
-        uint32_t             dst_stride      = cand_bf->recon->y_stride;
-        PictureBufferDesc*   recon_ptr       = cand_bf->recon;
-        uint32_t             rec_luma_offset = 0;
+        const Position     blk_org = {.x = ctx->blk_org_x - ctx->sb_origin_x, .y = ctx->blk_org_y - ctx->sb_origin_y};
+        uint32_t           dst_offset      = blk_org.x + blk_org.y * cand_bf->recon->y_stride;
+        uint32_t           dst_stride      = cand_bf->recon->y_stride;
+        PictureBufferDesc* recon_ptr       = cand_bf->recon;
+        uint32_t           rec_luma_offset = 0;
         if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
             // If using a fixed partition structure (only pred depth and no NSQ, can copy directly to final buffer
             // b/c no d1 or d2 decision
@@ -6472,10 +6447,10 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
         }
     } // END CFL COPIES
     //copy neigh recon data in blk_ptr
-    PictureBufferDesc*   recon_ptr       = cand_bf->recon;
-    uint32_t             rec_luma_offset = 0;
-    uint32_t             rec_cb_offset   = 0;
-    uint32_t             rec_cr_offset   = 0;
+    PictureBufferDesc* recon_ptr       = cand_bf->recon;
+    uint32_t           rec_luma_offset = 0;
+    uint32_t           rec_cb_offset   = 0;
+    uint32_t           rec_cr_offset   = 0;
 
     // If bypassing encdec, recon is stored in different buffer; need to update the buffer to copy from
     if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
@@ -6633,17 +6608,16 @@ static void save_recon_to_blk_na(PictureControlSet* pcs, ModeDecisionContext* ct
     } // END RECON COPIES
 }
 
-
 /*
  * Convert the recon picture from 16bit to 8bit when bypassing EncDec.
  */
 static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    PictureBufferDesc*   recon_buffer_16bit;
-    PictureBufferDesc*   recon_buffer_8bit;
-    uint32_t             pred_buf_x_offest_16bit;
-    uint32_t             pred_buf_y_offest_16bit;
-    uint32_t             pred_buf_x_offest_16bit_uv;
-    uint32_t             pred_buf_y_offest_16bit_uv;
+    PictureBufferDesc* recon_buffer_16bit;
+    PictureBufferDesc* recon_buffer_8bit;
+    uint32_t           pred_buf_x_offest_16bit;
+    uint32_t           pred_buf_y_offest_16bit;
+    uint32_t           pred_buf_x_offest_16bit_uv;
+    uint32_t           pred_buf_y_offest_16bit_uv;
 
     // 8bit recon must be stored under the pcs because the temp storage in the blk_ptr is used by the 16bit recon.
     // The 8bit recon picture is only needed temporarily to copy the pixels for intra prediction.
@@ -6738,7 +6712,6 @@ static void convert_md_recon_16bit_to_8bit(PictureControlSet* pcs, ModeDecisionC
                       ctx->blk_geom->bwidth_uv,
                       ctx->blk_geom->bheight_uv);
 }
-
 
 static void tx_shortcut_detector(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer** cand_bf_ptr_array) {
     const BlockGeom* blk_geom           = ctx->blk_geom;
@@ -6911,17 +6884,31 @@ static bool get_enable_use_best_me(PictureControlSet* pcs, ModeDecisionContext* 
     return enable_best_me;
 }
 
-void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {                          
-    MACROBLOCK* const  x      = ctx->blk_ptr->av2x;       
-    MACROBLOCKD* const xd     = &x->e_mbd; 
-    MB_MODE_INFO*mbmi         = xd->mi[0];      
-    mbmi->mode = DC_PRED; //intentially to not trigegring second_drl
-    mbmi->skip_mode = 0;  //intentially to not form skip mode table. 
+void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
+#if !GEN_AV2_MVP
+    if (!GEN_AV2_MVP) {
+        return;
+    }
+#endif
+    MACROBLOCK* const  x    = ctx->blk_ptr->av2x;
+    MACROBLOCKD* const xd   = &x->e_mbd;
+    MB_MODE_INFO*      mbmi = xd->mi[0];
+    mbmi->mode              = DC_PRED; //intentially to not trigegring second_drl
+    mbmi->skip_mode         = 0; //intentially to not form skip mode table.
     for (uint32_t ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ++ref_it) {
         MV_REFERENCE_FRAME ref_frame = ctx->av2_ref_frame_type_arr[ref_it];
-        av2_find_mv_refs(
-            pcs->ppcs->av2_cm, xd, mbmi, ref_frame, ctx->ref_mv_count, xd->ref_mv_stack,
-            xd->weight, NULL, NULL, NULL,  0, NULL);
+        av2_find_mv_refs(pcs->ppcs->av2_cm,
+                         xd,
+                         mbmi,
+                         ref_frame,
+                         ctx->ref_mv_count,
+                         xd->ref_mv_stack,
+                         xd->weight,
+                         NULL,
+                         NULL,
+                         NULL,
+                         0,
+                         NULL);
     }
 }
 
@@ -6931,12 +6918,12 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
     const BlockGeom*              blk_geom = ctx->blk_geom;
     BlockLocation                 loc;
-    loc.input_origin_index        = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
-    loc.input_cb_origin_in_index  = ((ctx->round_origin_y >> 1)) * input_pic->u_stride + ((ctx->round_origin_x >> 1));
-    BlkStruct* blk_ptr            = ctx->blk_ptr;
-    cand_bf_ptr_array             = &(cand_bf_ptr_array_base[0]);
-    ctx->blk_lambda_tuning        = pcs->ppcs->blk_lambda_tuning;
-    ctx->tune_ssim_level          = SSIM_LVL_0;
+    loc.input_origin_index       = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
+    loc.input_cb_origin_in_index = ((ctx->round_origin_y >> 1)) * input_pic->u_stride + ((ctx->round_origin_x >> 1));
+    BlkStruct* blk_ptr           = ctx->blk_ptr;
+    cand_bf_ptr_array            = &(cand_bf_ptr_array_base[0]);
+    ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
+    ctx->tune_ssim_level         = SSIM_LVL_0;
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         SuperBlock*    sb_ptr  = ctx->sb_ptr;
         const Position blk_org = {.x = ctx->blk_org_x - ctx->sb_origin_x, .y = ctx->blk_org_y - ctx->sb_origin_y};
@@ -6953,7 +6940,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
     ctx->tot_ref_frame_types = pcs->ppcs->tot_ref_frame_types;
     memcpy(ctx->ref_frame_type_arr, pcs->ppcs->ref_frame_type_arr, sizeof(MvReferenceFrame) * SV1_MODE_CTX_REF_FRAMES);
-    memcpy(ctx->av2_ref_frame_type_arr, pcs->ppcs->av2_ref_frame_type_arr, sizeof(MV_REFERENCE_FRAME) * MODE_CTX_REF_FRAMES);
+    memcpy(ctx->av2_ref_frame_type_arr,
+           pcs->ppcs->av2_ref_frame_type_arr,
+           sizeof(MV_REFERENCE_FRAME) * MODE_CTX_REF_FRAMES);
 
     derive_me_offsets(pcs->ppcs->scs, pcs, ctx);
 
@@ -6981,9 +6970,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                                            ctx->tot_ref_frame_types,
                                            pcs);
 
-
-            svt2_generate_mvp_table(ctx, pcs); 
-
+            svt2_generate_mvp_table(ctx, pcs);
         }
     }
     product_coding_loop_init_fast_loop(pcs, ctx);
@@ -7758,7 +7745,6 @@ static PictureBufferDesc* pad_hbd_pictures(SequenceControlSet* scs, PictureContr
     return pcs->input_frame16bit;
 }
 
-
 /*
  * Initialize context neighbour array pointers from picture control set [0].
  */
@@ -7991,8 +7977,6 @@ static void faster_md_settings_nsq(PictureControlSet* pcs, ModeDecisionContext* 
     }
 }
 
-
-
 /*
 Update the above and left neighbour partition for the square block. This is used in deriving the partition rate
 in svt_aom_partition_rate_cost.  The partition is always signaled with respect to the top left corner of the square
@@ -8026,17 +8010,17 @@ static void update_part_neighs(ModeDecisionContext* ctx, PC_TREE* pc_tree, const
         : ((PartitionContext*)leaf_partition_na->left_array)[partition_left_neighbor_index].left;
 }
 
-
 void av2_reset_is_mi_coded_map_sb(ModeDecisionContext* ctx, int stride) {
     av2_zero(ctx->is_mi_coded);
     ctx->is_mi_coded_stride = stride;
 }
+
 void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
     //CHKN TODO: where do need to call av2_mark_block_as_not_coded?
     av2_reset_is_mi_coded_map_sb(ctx, pcs->ppcs->av2_cm->mib_size);
 
     // Update neighbour arrays for the SB
-        init_ctx_na_ptrs_from_pcs(pcs, ctx);
+    init_ctx_na_ptrs_from_pcs(pcs, ctx);
 
     // If high bit-depth, pad the input pic. Done once for SB.
     // If using 8bit MD but bypassing EncDec, will need the 16bit pic for MDS3.
@@ -8140,10 +8124,10 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
 
 static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds,
                        PC_TREE* pc_tree, const int mi_row, const int mi_col) {
-    const bool           allintra         = scs->allintra;
-    const bool           rtc_tune         = scs->static_config.rtc;
-    PictureBufferDesc*   input_pic        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    const uint32_t       base_blk_idx_mds = mds->mds_idx;
+    const bool         allintra         = scs->allintra;
+    const bool         rtc_tune         = scs->static_config.rtc;
+    PictureBufferDesc* input_pic        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    const uint32_t     base_blk_idx_mds = mds->mds_idx;
 
     // Reset settings, in case they were over-written by previous block
     // Only reset settings when features that change settings are used.

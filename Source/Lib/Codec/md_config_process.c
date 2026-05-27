@@ -374,9 +374,9 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
         const uint8_t primary_ref_frame = frm_hdr->primary_ref_frame;
         // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
         // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
-        const uint8_t      list_idx = get_list_idx(primary_ref_frame + 1);
-        const uint8_t      ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
-        ReferenceObject*   ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+        const uint8_t    list_idx = get_list_idx(primary_ref_frame + 1);
+        const uint8_t    ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
+        ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
         memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
     } else {
         pcs->ppcs->av2_cm->fc                             = &pcs->md_frame_context;
@@ -387,7 +387,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
 
     // Derive rate costs based on cdf probabilities
     // Initial Rate Estimation of the syntax elements
-    ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;   
+    ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
     ppcs->av2_cm->features.reduced_tx_set_used                = 0;
     svt_av2_fill_mode_rates(ppcs->av2_cm, &md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
@@ -505,9 +505,9 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
     int         ref_offset[SV1_REF_FRAMES] = {0};
 
     uint8_t list_idx0, ref_idx_l0;
-    list_idx0                          = get_list_idx(start_frame);
-    ref_idx_l0                         = get_ref_frame_idx(start_frame);
-    ReferenceObject* start_frame_buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+    list_idx0                        = get_list_idx(start_frame);
+    ref_idx_l0                       = get_ref_frame_idx(start_frame);
+    ReferenceObject* start_frame_buf = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
     if (start_frame_buf == NULL) {
         return 0;
     }
@@ -586,9 +586,9 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
     int         ref_offset[SV1_REF_FRAMES] = {0};
 
     uint8_t list_idx0, ref_idx_l0;
-    list_idx0                          = get_list_idx(start_frame);
-    ref_idx_l0                         = get_ref_frame_idx(start_frame);
-    ReferenceObject* start_frame_buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+    list_idx0                        = get_list_idx(start_frame);
+    ref_idx_l0                       = get_ref_frame_idx(start_frame);
+    ReferenceObject* start_frame_buf = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
 
     if (start_frame_buf == NULL) {
         return 0;
@@ -669,9 +669,9 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     TPL_MV_REF* tpl_mvs_base = pcs->tpl_mvs;
     int         size         = ((cm->mi_rows + MAX_MIB_SIZE) >> 1) * (cm->mi_stride >> 1);
 
-    const int                cur_order_hint = pcs->ppcs->cur_order_hint;
-    const ReferenceObject*   ref_buf[INTER_REFS_PER_FRAME];
-    int                      ref_order_hint[INTER_REFS_PER_FRAME];
+    const int              cur_order_hint = pcs->ppcs->cur_order_hint;
+    const ReferenceObject* ref_buf[INTER_REFS_PER_FRAME];
+    int                    ref_order_hint[INTER_REFS_PER_FRAME];
 #if CONFIG_TMVP_IMPROVEMENT
     int has_bwd_ref = 0;
 #endif
@@ -680,9 +680,9 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         const int ref_idx    = ref_frame - SV1_LAST_FRAME;
         int       order_hint = 0;
         uint8_t   list_idx0, ref_idx_l0;
-        list_idx0              = get_list_idx(ref_frame);
-        ref_idx_l0             = get_ref_frame_idx(ref_frame);
-        ReferenceObject* buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+        list_idx0            = get_list_idx(ref_frame);
+        ref_idx_l0           = get_ref_frame_idx(ref_frame);
+        ReferenceObject* buf = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
 
         if (buf != NULL) {
             order_hint = buf->order_hint;
@@ -799,9 +799,9 @@ static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
     for (int ref_frame = SV1_LAST_FRAME; ref_frame <= SV1_ALTREF_FRAME; ref_frame++) {
         int     order_hint = 0;
         uint8_t list_idx0, ref_idx_l0;
-        list_idx0              = get_list_idx(ref_frame);
-        ref_idx_l0             = get_ref_frame_idx(ref_frame);
-        ReferenceObject* buf   = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
+        list_idx0            = get_list_idx(ref_frame);
+        ref_idx_l0           = get_ref_frame_idx(ref_frame);
+        ReferenceObject* buf = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr;
 
         if (buf != NULL) {
             order_hint = buf->order_hint;
@@ -1067,9 +1067,9 @@ static bool me_based_cdef_skip(PictureControlSet* pcs) {
             av1_set_ref_frame(rf, ref_pair);
 
             if (rf[1] == SV1_NONE_FRAME) {
-                uint8_t            list_idx = get_list_idx(rf[0]);
-                uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                uint8_t          list_idx = get_list_idx(rf[0]);
+                uint8_t          ref_idx  = get_ref_frame_idx(rf[0]);
+                ReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                 if (ref_obj->cdef_dist_dev >= 0 && ref_obj->tmp_layer_idx <= pcs->temporal_layer_index) {
                     prev_cdef_dist += ref_obj->cdef_dist_dev;
@@ -1213,9 +1213,9 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper != NULL) {
                 // update mi_rows and mi_cols for the reference pic wrapper (used in mfmv for other
                 // pictures)
-                ReferenceObject* ref_object   = pcs->ppcs->ref_pic_wrapper->object_ptr;
-                ref_object->mi_rows           = pcs->ppcs->aligned_height >> MI_SIZE_LOG2;
-                ref_object->mi_cols           = pcs->ppcs->aligned_width >> MI_SIZE_LOG2;
+                ReferenceObject* ref_object = pcs->ppcs->ref_pic_wrapper->object_ptr;
+                ref_object->mi_rows         = pcs->ppcs->aligned_height >> MI_SIZE_LOG2;
+                ref_object->mi_cols         = pcs->ppcs->aligned_width >> MI_SIZE_LOG2;
             }
 
             svt_aom_scale_rec_references(pcs, pcs->ppcs->enhanced_pic);

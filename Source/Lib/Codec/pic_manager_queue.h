@@ -26,12 +26,12 @@ extern "C" {
 struct ReferenceQueueEntry; // empty struct definition
 
 typedef struct InputQueueEntry {
-    Dctor            dctor;
-    ObjectWrapper*   input_object_ptr;
-    uint32_t         use_count;
-    bool             memory_mgmt_loop_done;
-    bool             rate_control_loop_done;
-    bool             encoding_has_begun;
+    Dctor          dctor;
+    ObjectWrapper* input_object_ptr;
+    uint32_t       use_count;
+    bool           memory_mgmt_loop_done;
+    bool           rate_control_loop_done;
+    bool           encoding_has_begun;
 } InputQueueEntry;
 
 /************************************************
@@ -40,19 +40,19 @@ typedef struct InputQueueEntry {
 typedef struct ReferenceQueueEntry {
     Dctor dctor;
 
-    uint64_t         picture_number;
-    uint64_t         decode_order;
-    ObjectWrapper*   reference_object_ptr;
-    bool             release_enable;
-    bool             reference_available;
-    bool             is_ref;
-    uint64_t         rc_group_index;
-    bool             is_alt_ref;
-    bool             feedback_arrived;
-    SliceType        slice_type;
-    uint8_t          temporal_layer_index;
-    bool             frame_context_updated;
-    uint8_t          refresh_frame_mask;
+    uint64_t       picture_number;
+    uint64_t       decode_order;
+    ObjectWrapper* reference_object_ptr;
+    bool           release_enable;
+    bool           reference_available;
+    bool           is_ref;
+    uint64_t       rc_group_index;
+    bool           is_alt_ref;
+    bool           feedback_arrived;
+    SliceType      slice_type;
+    uint8_t        temporal_layer_index;
+    bool           frame_context_updated;
+    uint8_t        refresh_frame_mask;
     // decode order of the last frame to use the current entry as a reference
     uint64_t dec_order_of_last_ref;
     // True if frame_end_cdf_update_mode is enabled for this frame

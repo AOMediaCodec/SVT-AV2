@@ -106,12 +106,12 @@ typedef struct CircularBuffer {
      * MuxingQueue
      *********************************************************************/
 typedef struct MuxingQueue {
-    Dctor             dctor;
-    Handle            lockout_mutex;
-    CircularBuffer*   object_queue;
-    CircularBuffer*   process_queue;
-    uint32_t          process_total_count;
-    Fifo**            process_fifo_ptr_array;
+    Dctor           dctor;
+    Handle          lockout_mutex;
+    CircularBuffer* object_queue;
+    CircularBuffer* process_queue;
+    uint32_t        process_total_count;
+    Fifo**          process_fifo_ptr_array;
 #if SRM_REPORT
     uint32_t curr_count; //run time fullness
     uint8_t  log; //if set monitor out the queue size

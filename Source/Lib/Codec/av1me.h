@@ -50,11 +50,11 @@ typedef void (*AomSadMultiDFn)(const uint8_t* a, int a_stride, const uint8_t* co
                                unsigned int* sad_array);
 
 typedef struct aom_variance_vtable {
-    AomSadFn                sdf;
-    AomVarianceFn           vf;
-    AomVarianceFn           vf_hbd_10;
-    AomSubpixVarianceFn     svf;
-    AomSadMultiDFn          sdx4df;
+    AomSadFn            sdf;
+    AomVarianceFn       vf;
+    AomVarianceFn       vf_hbd_10;
+    AomSubpixVarianceFn svf;
+    AomSadMultiDFn      sdx4df;
 
 } AomVarianceFnPtr;
 

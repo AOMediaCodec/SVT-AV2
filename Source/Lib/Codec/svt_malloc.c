@@ -122,8 +122,8 @@ static bool for_each_hash_entry(MemoryEntry* bucket, uint32_t start, Predicate p
 }
 
 static bool for_each_mem_entry(uint32_t start, Predicate pred, void* param) {
-    bool     ret;
-    Handle   m = get_malloc_mutex();
+    bool   ret;
+    Handle m = get_malloc_mutex();
     svt_block_on_mutex(m);
     ret = for_each_hash_entry(g_mem_entry, start, pred, param);
     svt_release_mutex(m);

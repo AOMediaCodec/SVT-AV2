@@ -3614,9 +3614,9 @@ int32_t svt_estimate_noise_highbd_fp16_c(const uint16_t* src, int width, int hei
 
 void pad_and_decimate_filtered_pic(PictureParentControlSet* centre_pcs) {
     // reference structures (padded pictures + downsampled versions)
-    SequenceControlSet*  scs        = centre_pcs->scs;
-    PaReferenceObject*   src_object = (PaReferenceObject*)centre_pcs->pa_ref_pic_wrapper->object_ptr;
-    PictureBufferDesc*   input_pic  = centre_pcs->enhanced_pic;
+    SequenceControlSet* scs        = centre_pcs->scs;
+    PaReferenceObject*  src_object = (PaReferenceObject*)centre_pcs->pa_ref_pic_wrapper->object_ptr;
+    PictureBufferDesc*  input_pic  = centre_pcs->enhanced_pic;
 
     // Refine the non-8 padding
     if (((input_pic->width - scs->pad_right) % 8 != 0) || ((input_pic->height - scs->pad_bottom) % 8 != 0)) {
@@ -3657,9 +3657,9 @@ static SvtErrorType save_src_pic_buffers(PictureParentControlSet* centre_pcs) {
     // save buffer from full size frame enhanced_unscaled_pic
     PictureBufferDesc* src_pic_ptr = centre_pcs->enhanced_unscaled_pic;
 
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    SvtAv2EncConfiguration*     config   = &centre_pcs->scs->static_config;
-    uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    SvtAv2EncConfiguration*   config   = &centre_pcs->scs->static_config;
+    uint8_t                   is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     const uint8_t ss_x = (config->encoder_color_format == SVT_YUV444) ? 0 : 1;
     const uint8_t ss_y = (config->encoder_color_format >= SVT_YUV422) ? 0 : 1;
@@ -3742,9 +3742,9 @@ static SvtErrorType save_y_src_pic_buffers(PictureParentControlSet* centre_pcs) 
     PictureBufferDesc* src_pic_ptr = centre_pcs->enhanced_unscaled_pic;
     assert(src_pic_ptr != NULL);
 
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    SvtAv2EncConfiguration*     config   = &centre_pcs->scs->static_config;
-    uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    SvtAv2EncConfiguration*   config   = &centre_pcs->scs->static_config;
+    uint8_t                   is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width  = src_pic_ptr->width;
     input_pic_buf_desc_init_data.max_height = src_pic_ptr->height;
@@ -3815,8 +3815,8 @@ static uint32_t filt_unfilt_dist(PictureParentControlSet* ppcs, PictureBufferDes
 
 SvtErrorType svt_av2_init_temporal_filtering(PictureParentControlSet** pcs_list, PictureParentControlSet* centre_pcs,
                                              MotionEstimationContext_t* me_context_ptr, int32_t segment_index) {
-    uint8_t              index_center;
-    PictureBufferDesc*   central_picture_ptr;
+    uint8_t            index_center;
+    PictureBufferDesc* central_picture_ptr;
     me_context_ptr->me_ctx->tf_ctrls = centre_pcs->tf_ctrls;
 
     bool high_chroma_noise_lvl = (centre_pcs->noise_levels_log1p_fp16[0] < centre_pcs->noise_levels_log1p_fp16[1] ||

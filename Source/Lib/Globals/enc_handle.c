@@ -1064,12 +1064,12 @@ static SvtErrorType rest_results_creator(Ptr* object_dbl_ptr, Ptr object_init_da
 }
 
 static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
-    SequenceControlSet*             scs = enc_handle_ptr->scs_instance->scs;
-    PaReferenceObjectDescInitData   eb_pa_ref_obj_ect_desc_init_data_structure;
-    PictureBufferDescInitData       ref_pic_buf_desc_init_data;
-    PictureBufferDescInitData       quart_pic_buf_desc_init_data;
-    PictureBufferDescInitData       sixteenth_pic_buf_desc_init_data;
-    const bool                      allintra = scs->allintra;
+    SequenceControlSet*           scs = enc_handle_ptr->scs_instance->scs;
+    PaReferenceObjectDescInitData eb_pa_ref_obj_ect_desc_init_data_structure;
+    PictureBufferDescInitData     ref_pic_buf_desc_init_data;
+    PictureBufferDescInitData     quart_pic_buf_desc_init_data;
+    PictureBufferDescInitData     sixteenth_pic_buf_desc_init_data;
+    const bool                    allintra = scs->allintra;
     // PA Reference Picture Buffers
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
@@ -1133,9 +1133,9 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
 }
 
 static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
-    SequenceControlSet*              scs = enc_handle_ptr->scs_instance->scs;
-    TplReferenceObjectDescInitData   eb_tpl_ref_obj_ect_desc_init_data_structure;
-    PictureBufferDescInitData        ref_pic_buf_desc_init_data;
+    SequenceControlSet*            scs = enc_handle_ptr->scs_instance->scs;
+    TplReferenceObjectDescInitData eb_tpl_ref_obj_ect_desc_init_data_structure;
+    PictureBufferDescInitData      ref_pic_buf_desc_init_data;
     // PA Reference Picture Buffers
     // Currently, only Luma samples are needed in the PA
     ref_pic_buf_desc_init_data.max_width    = scs->max_input_luma_width;
@@ -1175,10 +1175,10 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
 }
 
 static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
-    ReferenceObjectDescInitData   eb_ref_obj_ect_desc_init_data_structure;
-    PictureBufferDescInitData     ref_pic_buf_desc_init_data;
-    SequenceControlSet*           scs      = enc_handle_ptr->scs_instance->scs;
-    bool                          is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+    ReferenceObjectDescInitData eb_ref_obj_ect_desc_init_data_structure;
+    PictureBufferDescInitData   ref_pic_buf_desc_init_data;
+    SequenceControlSet*         scs      = enc_handle_ptr->scs_instance->scs;
+    bool                        is_16bit = scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
     // Initialize the various Picture types
     ref_pic_buf_desc_init_data.max_width           = scs->max_input_luma_width;
     ref_pic_buf_desc_init_data.max_height          = scs->max_input_luma_height;
@@ -4042,9 +4042,9 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         scs->static_config.pred_structure = LOW_DELAY;
         SVT_WARN("Instance %u: Force low delay pred structure to be used for rtc.\n");
     }
-#if FORCE_FLAT_IPP    
+#if FORCE_FLAT_IPP
     scs->static_config.pred_structure = LOW_DELAY;
-#endif    
+#endif
     scs->enable_qp_scaling_flag = scs->allintra ? 0 : 1;
     // Set Picture Parameters for statistics gathering
     scs->picture_analysis_number_of_regions_per_width  = scs->max_input_luma_width >= 64
@@ -4248,7 +4248,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         // Mimic flat prediction structure
         scs->use_flat_ipp = 1;
     }
-#if FORCE_FLAT_IPP      
+#if FORCE_FLAT_IPP
     scs->use_flat_ipp = 1;
 #endif
     // Set the default hierarchical levels
@@ -4759,9 +4759,9 @@ static SvtErrorType downsample_copy_frame_buffer(SequenceControlSet* scs, uint8_
                                                  uint8_t* destination_y8b, uint8_t* source, int pass) {
     SvtErrorType return_error = SVT_ErrorNone;
 
-    PictureBufferDesc*   input_pic             = (PictureBufferDesc*)destination;
-    PictureBufferDesc*   y8b_input_picture_ptr = (PictureBufferDesc*)destination_y8b;
-    SvtIOFormat*         input_ptr             = (SvtIOFormat*)source;
+    PictureBufferDesc* input_pic             = (PictureBufferDesc*)destination;
+    PictureBufferDesc* y8b_input_picture_ptr = (PictureBufferDesc*)destination_y8b;
+    SvtIOFormat*       input_ptr             = (SvtIOFormat*)source;
 
     uint32_t luma_width  = (uint32_t)(input_pic->width - scs->max_input_pad_right);
     uint32_t luma_height = (uint32_t)(input_pic->height - scs->max_input_pad_bottom);
@@ -4856,9 +4856,9 @@ static SvtErrorType copy_frame_buffer(SequenceControlSet* scs, uint8_t* destinat
                                       uint8_t* source, int pass) {
     SvtErrorType return_error = SVT_ErrorNone;
 
-    PictureBufferDesc*   input_pic             = (PictureBufferDesc*)destination;
-    PictureBufferDesc*   y8b_input_picture_ptr = (PictureBufferDesc*)destination_y8b;
-    SvtIOFormat*         input_ptr             = (SvtIOFormat*)source;
+    PictureBufferDesc* input_pic             = (PictureBufferDesc*)destination;
+    PictureBufferDesc* y8b_input_picture_ptr = (PictureBufferDesc*)destination_y8b;
+    SvtIOFormat*       input_ptr             = (SvtIOFormat*)source;
 
     uint32_t luma_width  = (uint32_t)(input_pic->width - scs->max_input_pad_right);
     uint32_t luma_height = (uint32_t)(input_pic->height - scs->max_input_pad_bottom);
@@ -4955,9 +4955,9 @@ static SvtErrorType copy_private_data_list(SvtBufferHeaderType* dst, SvtBufferHe
 * svt_input_buffer_header_update: update the parameters in input_buffer_header for changing the resolution on the fly
 **************************************/
 SvtErrorType svt_input_buffer_header_update(SvtBufferHeaderType* input_buffer, SequenceControlSet* scs, bool noy8b) {
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    SvtAv2EncConfiguration*     config   = &scs->static_config;
-    uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    SvtAv2EncConfiguration*   config   = &scs->static_config;
+    uint8_t                   is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
         ? scs->max_input_luma_width
@@ -4992,9 +4992,9 @@ SvtErrorType svt_input_buffer_header_update(SvtBufferHeaderType* input_buffer, S
 * svt_input_y8b_update: update the parameters in input_y8b for changing the resolution on the fly
 **************************************/
 SvtErrorType svt_input_y8b_update(SvtBufferHeaderType* input_buffer, SequenceControlSet* scs) {
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    SvtAv2EncConfiguration*     config   = &scs->static_config;
-    uint8_t                     is_16bit = 0;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    SvtAv2EncConfiguration*   config   = &scs->static_config;
+    uint8_t                   is_16bit = 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
         ? scs->max_input_luma_width
@@ -5398,9 +5398,9 @@ SVT_API void svt_av2_enc_release_out_buffer(SvtBufferHeaderType** p_buffer) {
 * Fill This Buffer
 **********************************/
 SVT_API SvtErrorType svt_av2_get_recon(SvtComponentType* svt_enc_component, SvtBufferHeaderType* p_buffer) {
-    SvtErrorType     return_error   = SVT_ErrorNone;
-    EncHandle*       enc_handle     = (EncHandle*)svt_enc_component->p_component_private;
-    ObjectWrapper*   eb_wrapper_ptr = NULL;
+    SvtErrorType   return_error   = SVT_ErrorNone;
+    EncHandle*     enc_handle     = (EncHandle*)svt_enc_component->p_component_private;
+    ObjectWrapper* eb_wrapper_ptr = NULL;
 
     if (enc_handle->scs_instance->scs->static_config.recon_enabled) {
         svt_get_full_object_non_blocking(enc_handle->output_recon_buffer_consumer_fifo_ptr, &eb_wrapper_ptr);
@@ -5513,10 +5513,10 @@ static SvtErrorType init_svt_av2_encoder_handle(SvtComponentType* hComponent) {
 }
 
 static SvtErrorType allocate_frame_buffer(SequenceControlSet* scs, SvtBufferHeaderType* input_buffer, bool noy8b) {
-    SvtErrorType                return_error = SVT_ErrorNone;
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    SvtAv2EncConfiguration*     config   = &scs->static_config;
-    uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
+    SvtErrorType              return_error = SVT_ErrorNone;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    SvtAv2EncConfiguration*   config   = &scs->static_config;
+    uint8_t                   is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
         ? scs->max_input_luma_width
@@ -5554,10 +5554,10 @@ static SvtErrorType allocate_frame_buffer(SequenceControlSet* scs, SvtBufferHead
   allocate an input sample Luma-8bit buffer
 */
 static SvtErrorType allocate_y8b_frame_buffer(SequenceControlSet* scs, SvtBufferHeaderType* input_buffer) {
-    SvtErrorType                return_error = SVT_ErrorNone;
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    SvtAv2EncConfiguration*     config   = &scs->static_config;
-    uint8_t                     is_16bit = 0;
+    SvtErrorType              return_error = SVT_ErrorNone;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    SvtAv2EncConfiguration*   config   = &scs->static_config;
+    uint8_t                   is_16bit = 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
         ? scs->max_input_luma_width

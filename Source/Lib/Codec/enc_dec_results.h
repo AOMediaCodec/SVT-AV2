@@ -27,21 +27,21 @@ typedef struct EncDecResults {
 } EncDecResults;
 
 typedef struct DlfResults {
-    Dctor            dctor;
-    ObjectWrapper*   pcs_wrapper;
-    uint32_t         segment_index;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
+    uint32_t       segment_index;
 } DlfResults;
 
 typedef struct CdefResults {
-    Dctor            dctor;
-    ObjectWrapper*   pcs_wrapper;
-    uint32_t         segment_index;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
+    uint32_t       segment_index;
 } CdefResults;
 
 typedef struct RestResults {
-    Dctor            dctor;
-    ObjectWrapper*   pcs_wrapper;
-    uint16_t         tile_index;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
+    uint16_t       tile_index;
 } RestResults;
 
 typedef struct EncDecResultsInitData {

@@ -1292,7 +1292,7 @@ static void search_wiener_seg(const RestorationTileLimits* limits, const Av1Pixe
     } else {
         SVT_ALIGN(32) int64_t M[WIENER_WIN2];
         SVT_ALIGN(32) int64_t H[WIENER_WIN2 * WIENER_WIN2];
-        int32_t              vfilterd[WIENER_WIN], hfilterd[WIENER_WIN];
+        int32_t               vfilterd[WIENER_WIN], hfilterd[WIENER_WIN];
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
         if (cm->use_highbitdepth) {

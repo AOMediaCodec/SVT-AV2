@@ -103,9 +103,9 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
         if (primary_ref_frame != PRIMARY_REF_NONE) {
             // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
             // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
-            const uint8_t      list_idx = get_list_idx(primary_ref_frame + 1);
-            const uint8_t      ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
-            ReferenceObject*   ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            const uint8_t    list_idx = get_list_idx(primary_ref_frame + 1);
+            const uint8_t    ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
+            ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
             svt_memcpy(ec->fc, &ref->frame_context, sizeof(FRAME_CONTEXT));
         } else {
             pcs->ppcs->av2_cm->fc                             = ec->fc;
@@ -129,86 +129,201 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
 // ---------------------------------------------------------------------------
 // Convert an AV1 ptree to an AV2-conformant ptree.
 // 'bsize' is the AV2 BLOCK_SIZE for the current node (passed by the caller).
-static PARTITION_TREE *copy_ptree_av1_to_av2(const PARTITION_TREE *src,
-                                              PARTITION_TREE       *parent,
-                                              int                   index,
-                                              BLOCK_SIZE            bsize) {
-    if (!src) return NULL;
+static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITION_TREE* parent, int index,
+                                             BLOCK_SIZE bsize, const AV2_COMMON* av2cm) {
+    if (!src || src->mi_row >= av2cm->mi_params.mi_rows || src->mi_col >= av2cm->mi_params.mi_cols) {
+        return NULL;
+    }
 
-    PARTITION_TREE *dst = av2_alloc_ptree_node(parent, index);
+    PARTITION_TREE* dst = av2_alloc_ptree_node(parent, index);
 
     // Copy metadata from the source node.
-    dst->region_type  = src->region_type;
+    dst->region_type     = src->region_type;
     dst->chroma_ref_info = src->chroma_ref_info;
-    dst->bsize        = src->bsize;
-    dst->mi_row       = src->mi_row;
-    dst->mi_col       = src->mi_col;
-    dst->is_settled   = src->is_settled;
-    dst->partition1   = src->partition1;
+    dst->bsize           = src->bsize;
+    dst->mi_row          = src->mi_row;
+    dst->mi_col          = src->mi_col;
+    dst->is_settled      = src->is_settled;
+    dst->partition1      = src->partition1;
 
     const PARTITION_TYPE av1_partition = src->partition1;
 
-    if (av1_partition == SV1_PARTITION_SPLIT && !is_square_split_eligible(bsize, bsize)) {
-        // Convert PARTITION_SPLIT (invalid for this bsize in AV2) into
-        // PARTITION_HORZ with two PARTITION_VERT children.
+    PARTITION_TYPE derived_partition = PARTITION_INVALID;
+    {
+        const int ssx     = av2cm->seq_params.subsampling_x;
+        const int ssy     = av2cm->seq_params.subsampling_y;
+        derived_partition = av2_get_normative_forced_partition_type(
+            &av2cm->mi_params, SHARED_PART, ssx, ssy, src->mi_row, src->mi_col, bsize, NULL);
+
+        bool partition_allowed[ALL_PARTITION_TYPES];
+        init_allowed_partitions_for_signaling(partition_allowed,
+                                              av2cm,
+                                              SHARED_PART,
+                                              (parent ? parent->region_type : INTRA_REGION),
+                                              src->mi_row,
+                                              src->mi_col,
+                                              ssx,
+                                              ssy,
+                                              bsize,
+                                              &src->chroma_ref_info);
+        if (!(derived_partition != PARTITION_INVALID && partition_allowed[derived_partition])) {
+            derived_partition = only_allowed_partition(partition_allowed);
+        }
+    }
+
+    if (av1_partition == SV1_PARTITION_SPLIT &&
+        (!is_square_split_eligible(bsize, bsize) || derived_partition == PARTITION_HORZ ||
+         derived_partition == PARTITION_VERT)) {
+        // Convert PARTITION_SPLIT into a two-stage HORZ/VERT decomposition when:
+        //  1) PARTITION_SPLIT is not AV2-legal for this bsize, or
+        //  2) write_partition() would derive a forced HORZ/VERT at this node.
         //
         // Original PARTITION_SPLIT children layout:
         //   sub_tree[0]=TL  sub_tree[1]=TR
         //   sub_tree[2]=BL  sub_tree[3]=BR
-        //
-        // After conversion:
-        //   dst (PARTITION_HORZ, bsize)
-        //   ├── top_vert (PARTITION_VERT, horz_subsize)  → TL, TR
-        //   └── bot_vert (PARTITION_VERT, horz_subsize)  → BL, BR
-        dst->partition = PARTITION_HORZ;
+        const bool use_vert_first = (derived_partition == PARTITION_VERT);
 
-        const BLOCK_SIZE horz_subsize = get_partition_subsize(bsize, PARTITION_HORZ);
-        const BLOCK_SIZE vert_subsize = get_partition_subsize(horz_subsize, PARTITION_VERT);
-        const int        hbs_h        = mi_size_high[bsize] / 2;
+        if (use_vert_first) {
+            //   dst (PARTITION_VERT, bsize)
+            //   ├── left_horz  (PARTITION_HORZ, vert_subsize) → TL, BL
+            //   └── right_horz (PARTITION_HORZ, vert_subsize) → TR, BR
+            dst->partition = PARTITION_VERT;
 
-        PARTITION_TREE *top_vert  = av2_alloc_ptree_node(dst, 0);
-        top_vert->partition       = PARTITION_VERT;
-        top_vert->region_type     = src->region_type;
-        top_vert->chroma_ref_info = src->chroma_ref_info;
-        top_vert->mi_row          = src->mi_row;
-        top_vert->mi_col          = src->mi_col;
+            const BLOCK_SIZE vert_subsize = get_partition_subsize(bsize, PARTITION_VERT);
+            const BLOCK_SIZE horz_subsize = get_partition_subsize(vert_subsize, PARTITION_HORZ);
+            const int        hbs_w        = mi_size_wide[bsize] / 2;
 
-        PARTITION_TREE *bot_vert  = av2_alloc_ptree_node(dst, 1);
-        bot_vert->partition       = PARTITION_VERT;
-        bot_vert->region_type     = src->region_type;
-        bot_vert->chroma_ref_info = src->chroma_ref_info;
-        bot_vert->mi_row          = src->mi_row + hbs_h;
-        bot_vert->mi_col          = src->mi_col;
+            PARTITION_TREE* left_horz  = av2_alloc_ptree_node(dst, 0);
+            left_horz->partition       = PARTITION_HORZ;
+            left_horz->region_type     = src->region_type;
+            left_horz->chroma_ref_info = src->chroma_ref_info;
+            left_horz->mi_row          = src->mi_row;
+            left_horz->mi_col          = src->mi_col;
 
-        dst->sub_tree[0] = top_vert;
-        dst->sub_tree[1] = bot_vert;
+            PARTITION_TREE* right_horz  = av2_alloc_ptree_node(dst, 1);
+            right_horz->partition       = PARTITION_HORZ;
+            right_horz->region_type     = src->region_type;
+            right_horz->chroma_ref_info = src->chroma_ref_info;
+            right_horz->mi_row          = src->mi_row;
+            right_horz->mi_col          = src->mi_col + hbs_w;
 
-        top_vert->sub_tree[0] = copy_ptree_av1_to_av2(src->sub_tree[0], top_vert, 0, vert_subsize);
-        top_vert->sub_tree[1] = copy_ptree_av1_to_av2(src->sub_tree[1], top_vert, 1, vert_subsize);
-        bot_vert->sub_tree[0] = copy_ptree_av1_to_av2(src->sub_tree[2], bot_vert, 0, vert_subsize);
-        bot_vert->sub_tree[1] = copy_ptree_av1_to_av2(src->sub_tree[3], bot_vert, 1, vert_subsize);
-    }
-    else if (av1_partition == SV1_PARTITION_SPLIT) {
+            dst->sub_tree[0] = left_horz;
+            dst->sub_tree[1] = right_horz;
+
+            left_horz->sub_tree[0]  = copy_ptree_av1_to_av2(src->sub_tree[0], left_horz, 0, horz_subsize, av2cm);
+            left_horz->sub_tree[1]  = copy_ptree_av1_to_av2(src->sub_tree[2], left_horz, 1, horz_subsize, av2cm);
+            right_horz->sub_tree[0] = copy_ptree_av1_to_av2(src->sub_tree[1], right_horz, 0, horz_subsize, av2cm);
+            right_horz->sub_tree[1] = copy_ptree_av1_to_av2(src->sub_tree[3], right_horz, 1, horz_subsize, av2cm);
+        } else {
+            //   dst (PARTITION_HORZ, bsize)
+            //   ├── top_vert (PARTITION_VERT, horz_subsize)  → TL, TR
+            //   └── bot_vert (PARTITION_VERT, horz_subsize)  → BL, BR
+            dst->partition = PARTITION_HORZ;
+
+            const BLOCK_SIZE horz_subsize = get_partition_subsize(bsize, PARTITION_HORZ);
+            const BLOCK_SIZE vert_subsize = get_partition_subsize(horz_subsize, PARTITION_VERT);
+            const int        hbs_h        = mi_size_high[bsize] / 2;
+
+            PARTITION_TREE* top_vert  = av2_alloc_ptree_node(dst, 0);
+            top_vert->partition       = PARTITION_VERT;
+            top_vert->region_type     = src->region_type;
+            top_vert->chroma_ref_info = src->chroma_ref_info;
+            top_vert->mi_row          = src->mi_row;
+            top_vert->mi_col          = src->mi_col;
+
+            PARTITION_TREE* bot_vert  = av2_alloc_ptree_node(dst, 1);
+            bot_vert->partition       = PARTITION_VERT;
+            bot_vert->region_type     = src->region_type;
+            bot_vert->chroma_ref_info = src->chroma_ref_info;
+            bot_vert->mi_row          = src->mi_row + hbs_h;
+            bot_vert->mi_col          = src->mi_col;
+
+            dst->sub_tree[0] = top_vert;
+            dst->sub_tree[1] = bot_vert;
+
+            top_vert->sub_tree[0] = copy_ptree_av1_to_av2(src->sub_tree[0], top_vert, 0, vert_subsize, av2cm);
+            top_vert->sub_tree[1] = copy_ptree_av1_to_av2(src->sub_tree[1], top_vert, 1, vert_subsize, av2cm);
+            bot_vert->sub_tree[0] = copy_ptree_av1_to_av2(src->sub_tree[2], bot_vert, 0, vert_subsize, av2cm);
+            bot_vert->sub_tree[1] = copy_ptree_av1_to_av2(src->sub_tree[3], bot_vert, 1, vert_subsize, av2cm);
+        }
+    } else if (av1_partition == SV1_PARTITION_SPLIT) {
         // PARTITION_SPLIT is valid in AV2 for this bsize; recurse into all 4 children.
-        dst->partition = PARTITION_SPLIT;
+        dst->partition                     = PARTITION_SPLIT;
         const BLOCK_SIZE child_bsize_split = get_partition_subsize(bsize, PARTITION_SPLIT);
         for (int i = 0; i < 4; ++i) {
-            if (src->sub_tree[i])
-                dst->sub_tree[i] = copy_ptree_av1_to_av2(src->sub_tree[i], dst, i, child_bsize_split);
+            if (src->sub_tree[i]) {
+                dst->sub_tree[i] = copy_ptree_av1_to_av2(src->sub_tree[i], dst, i, child_bsize_split, av2cm);
+            }
         }
-    }
-    else {
+    } else if (av1_partition == SV1_PARTITION_HORZ) {
+        // SVT HORZ partition: two vertically-stacked sub-blocks (top / bottom).
+        // Each is a leaf in the SVT tree (blk_data[0/1]); create PARTITION_NONE
+        // children in the AV2 tree.
+        const BLOCK_SIZE horz_subsize = get_partition_subsize(bsize, PARTITION_HORZ);
+        const int        hbs_h        = mi_size_high[bsize] / 2;
+
+        dst->partition = PARTITION_HORZ;
+
+        PARTITION_TREE* top  = av2_alloc_ptree_node(dst, 0);
+        top->partition       = PARTITION_NONE;
+        top->region_type     = src->region_type;
+        top->chroma_ref_info = src->chroma_ref_info;
+        top->bsize           = (BlockSize)horz_subsize;
+        top->mi_row          = src->mi_row;
+        top->mi_col          = src->mi_col;
+        top->blk_data[0]     = src->blk_data[0];
+        dst->sub_tree[0]     = top;
+
+        PARTITION_TREE* bot  = av2_alloc_ptree_node(dst, 1);
+        bot->partition       = PARTITION_NONE;
+        bot->region_type     = src->region_type;
+        bot->chroma_ref_info = src->chroma_ref_info;
+        bot->bsize           = (BlockSize)horz_subsize;
+        bot->mi_row          = src->mi_row + hbs_h;
+        bot->mi_col          = src->mi_col;
+        bot->blk_data[0]     = src->blk_data[1];
+        dst->sub_tree[1]     = bot;
+    } else if (av1_partition == SV1_PARTITION_VERT) {
+        // SVT VERT partition: two horizontally-adjacent sub-blocks (left / right).
+        // Each is a leaf in the SVT tree (blk_data[0/1]); create PARTITION_NONE
+        // children in the AV2 tree.
+        const BLOCK_SIZE vert_subsize = get_partition_subsize(bsize, PARTITION_VERT);
+        const int        hbs_w        = mi_size_wide[bsize] / 2;
+
+        dst->partition = PARTITION_VERT;
+
+        PARTITION_TREE* left  = av2_alloc_ptree_node(dst, 0);
+        left->partition       = PARTITION_NONE;
+        left->region_type     = src->region_type;
+        left->chroma_ref_info = src->chroma_ref_info;
+        left->bsize           = (BlockSize)vert_subsize;
+        left->mi_row          = src->mi_row;
+        left->mi_col          = src->mi_col;
+        left->blk_data[0]     = src->blk_data[0];
+        dst->sub_tree[0]      = left;
+
+        PARTITION_TREE* right  = av2_alloc_ptree_node(dst, 1);
+        right->partition       = PARTITION_NONE;
+        right->region_type     = src->region_type;
+        right->chroma_ref_info = src->chroma_ref_info;
+        right->bsize           = (BlockSize)vert_subsize;
+        right->mi_row          = src->mi_row;
+        right->mi_col          = src->mi_col + hbs_w;
+        right->blk_data[0]     = src->blk_data[1];
+        dst->sub_tree[1]       = right;
+    } else {
         // no NSQ shapes supported right now
         assert(av1_partition == SV1_PARTITION_NONE);
 
         // Partition is valid in AV2 at this bsize. Part none has no children.
-        dst->partition = PARTITION_NONE;
+        dst->partition   = PARTITION_NONE;
         dst->blk_data[0] = src->blk_data[0];
     }
 
     return dst;
 }
 
+#if USE_REAL_COEFFS
 // ---------------------------------------------------------------------------
 // copy_coeff_eob_from_ptree
 //
@@ -222,14 +337,11 @@ static PARTITION_TREE *copy_ptree_av1_to_av2(const PARTITION_TREE *src,
 // coeff_offset_y  : running luma-area offset in samples (in-out).
 // coeff_offset_uv : running chroma-area offset in samples (in-out).
 // ---------------------------------------------------------------------------
-static void copy_coeff_eob_from_ptree(PictureControlSet*    pcs,
-                                       uint32_t              sb_index,
-                                       const PARTITION_TREE* ptree,
-                                       BLOCK_SIZE            bsize,
-                                       int*                  coeff_offset_y,
-                                       int*                  coeff_offset_uv) {
-    if (!ptree)
+static void copy_coeff_eob_from_ptree(PictureControlSet* pcs, uint32_t sb_index, const PARTITION_TREE* ptree,
+                                      BLOCK_SIZE bsize, int* coeff_offset_y, int* coeff_offset_uv) {
+    if (!ptree) {
         return;
+    }
 
     if (ptree->partition == PARTITION_NONE) {
         const EcBlkStruct* blk_data = ptree->blk_data[0];
@@ -266,13 +378,13 @@ static void copy_coeff_eob_from_ptree(PictureControlSet*    pcs,
 
             // --- Copy EOBs ---
             // txb_off indexes into eobs[] using the luma-area / 16 convention.
-            const int txb_off = luma_off / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+            const int txb_off    = luma_off / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
             cb->eobs[0][txb_off] = blk_data->eob.y[0];
             cb->eobs[1][txb_off] = blk_data->eob.u[0];
             cb->eobs[2][txb_off] = blk_data->eob.v[0];
         }
 
-        *coeff_offset_y  += block_size_wide[bsize] * block_size_high[bsize];
+        *coeff_offset_y += block_size_wide[bsize] * block_size_high[bsize];
         *coeff_offset_uv += (block_size_wide[bsize] >> 1) * (block_size_high[bsize] >> 1);
     } else {
         const BLOCK_SIZE subsize = get_partition_subsize(bsize, ptree->partition);
@@ -294,6 +406,7 @@ static void copy_coeff_eob_from_ptree(PictureControlSet*    pcs,
         }
     }
 }
+#endif
 
 /* Entropy Coding */
 
@@ -368,10 +481,10 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         if (!svt_aom_is_pic_skipped(pcs->ppcs)) {
             for (uint32_t y_sb_index = 0; y_sb_index < tile_height_in_sb; ++y_sb_index) {
                 for (uint32_t x_sb_index = 0; x_sb_index < tile_width_in_sb; ++x_sb_index) {
-                    uint16_t    sb_index = (uint16_t)((x_sb_index + tile_sb_start_x) +
+                    uint16_t sb_index     = (uint16_t)((x_sb_index + tile_sb_start_x) +
                                                    (y_sb_index + tile_sb_start_y) * pic_width_in_sb);
                     context_ptr->sb_index = sb_index;
-                    SuperBlock* sb_ptr   = pcs->sb_ptr_array[sb_index];
+                    SuperBlock* sb_ptr    = pcs->sb_ptr_array[sb_index];
 
                     const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
                     const uint32_t sb_origin_y = (y_sb_index + tile_sb_start_y) << sb_size_log2;
@@ -386,32 +499,32 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 
 #if 1
                     // Start temporary initializations
-                    int         mi_row = sb_origin_y >> MI_SIZE_LOG2;
-                    int         mi_col = sb_origin_x >> MI_SIZE_LOG2;
-                    AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
-                    MACROBLOCK  xc     = {0};
-                    MACROBLOCK* x      = &xc;
-                    MACROBLOCKD*     xd           = &x->e_mbd;
-                    CB_COEFF_BUFFER* cb_coef_buff = &pcs->coeff_buffer_base[context_ptr->sb_index];
+                    int mi_row = sb_origin_y >> MI_SIZE_LOG2;
+                    //int                    mi_col       = sb_origin_x >> MI_SIZE_LOG2;
+                    AV2_COMMON*            av2cm        = pcs->ppcs->av2_cm;
+                    MACROBLOCK             xc           = {0};
+                    MACROBLOCK*            x            = &xc;
+                    MACROBLOCKD*           xd           = &x->e_mbd;
+                    CB_COEFF_BUFFER*       cb_coef_buff = &pcs->coeff_buffer_base[context_ptr->sb_index];
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
-                    x->cb_coef_buff                          = cb_coef_buff;
-                    x->mbmi_ext_frame                        = &mbmi_ext_frame;
-                    x->mbmi_ext_frame->cb_offset[0]          = 0;
-                    x->mbmi_ext_frame->cb_offset[1]          = 0;
-                    x->mbmi_ext_frame->cb_offset[2]          = 0;
-                    xd->tree_type                            = SHARED_PART;
-                    xd->tile_ctx                             = pcs->ec_info[tile_idx]->ec->fc;
-                    xd->above_right_mbmi                     = NULL;
-                    xd->bottom_left_mbmi                     = NULL;
-                    xd->is_chroma_ref                        = 1;
-                    xd->plane[0].subsampling_x               = 0;
-                    xd->plane[0].subsampling_y               = 0;
-                    xd->plane[1].subsampling_x               = 1;
-                    xd->plane[1].subsampling_y               = 1;
-                    xd->plane[2].subsampling_x               = 1;
-                    xd->plane[2].subsampling_y               = 1;
-                    xd->lossless[0]                          = 0;
-                    xd->eob_u_flag                           = 0;
+                    x->cb_coef_buff                 = cb_coef_buff;
+                    x->mbmi_ext_frame               = &mbmi_ext_frame;
+                    x->mbmi_ext_frame->cb_offset[0] = 0;
+                    x->mbmi_ext_frame->cb_offset[1] = 0;
+                    x->mbmi_ext_frame->cb_offset[2] = 0;
+                    xd->tree_type                   = SHARED_PART;
+                    xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
+                    xd->above_right_mbmi            = NULL;
+                    xd->bottom_left_mbmi            = NULL;
+                    xd->is_chroma_ref               = 1;
+                    xd->plane[0].subsampling_x      = 0;
+                    xd->plane[0].subsampling_y      = 0;
+                    xd->plane[1].subsampling_x      = 1;
+                    xd->plane[1].subsampling_y      = 1;
+                    xd->plane[2].subsampling_x      = 1;
+                    xd->plane[2].subsampling_y      = 1;
+                    xd->lossless[0]                 = 0;
+                    xd->eob_u_flag                  = 0;
 
                     if (!frame_is_intra_only(av2cm)) {
                         sb_ptr->ptree->region_type = MIXED_INTER_INTRA_REGION;
@@ -426,31 +539,50 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                         (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
                     uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx],
                                                                                  mi_row << 2);
-                    xd->left_partition_context[/*plane*/ 0] = pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx;
+                    xd->left_partition_context[/*plane*/ 0] =
+                        (PARTITION_CONTEXT*)(pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx);
+                    // Mirror decoder's av2_zero_left_context: reset left partition context at
+                    // the start of each new SB row (x_sb_index == 0) to prevent stale values
+                    // from the last block of the previous row overflowing into this row's region.
+                    // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
+                    if (x_sb_index == 0) {
+                        int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
+                        memset(xd->left_partition_context[0], 0, bh * sizeof(PARTITION_CONTEXT));
+                    }
 
                     // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
                     // The left entropy context array is wrt the SB, and therefore, requires an offset. Referencing
                     // xd->left_entropy_context wrt the SB is to maintain consistency with libavm.
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->luma_dc_sign_level_coeff_na[tile_idx],
-                        (ROUND_UV(mi_row) >> 1) << 2);
+                                                                        (ROUND_UV(mi_row) >> 1) << 2);
                     xd->above_entropy_context[0] =
                         (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[0] =
                         (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cb_dc_sign_level_coeff_na[tile_idx],
-                        (ROUND_UV(mi_row) >> 1) << 2);
+                                                                        (ROUND_UV(mi_row) >> 1) << 2);
                     xd->above_entropy_context[1] =
                         (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[1] =
                         (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
 
                     left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cr_dc_sign_level_coeff_na[tile_idx],
-                        mi_row << 2);
+                                                                        mi_row << 2);
                     xd->above_entropy_context[2] =
                         (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[2] =
                         (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+
+                    // Mirror decoder's av2_zero_left_context: reset left entropy context at the
+                    // start of each new SB row to prevent stale overflow values from the previous row.
+                    // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
+                    if (x_sb_index == 0) {
+                        int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
+                        memset(xd->left_entropy_context[0], 0, bh * sizeof(ENTROPY_CONTEXT));
+                        memset(xd->left_entropy_context[1], 0, bh * sizeof(ENTROPY_CONTEXT));
+                        memset(xd->left_entropy_context[2], 0, bh * sizeof(ENTROPY_CONTEXT));
+                    }
 
                     // set_entropy_context (in write_modes_b) will set pd->above/left_entropy_context
                     // per-block using (mi_col, mi_row & MAX_MIB_MASK), so these initial values are
@@ -469,8 +601,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // PARTITION_SPLIT is not valid in AV2 for blocks smaller
                     // than 128x128; copy_ptree_av1_to_av2 rewrites such nodes
                     // as PARTITION_HORZ + two PARTITION_VERT subtrees.
-                    PARTITION_TREE *av2_ptree = copy_ptree_av1_to_av2(
-                        sb_ptr->ptree, NULL, 0, av2cm->sb_size);
+                    PARTITION_TREE* av2_ptree = copy_ptree_av1_to_av2(sb_ptr->ptree, NULL, 0, av2cm->sb_size, av2cm);
 
 #if USE_REAL_COEFFS
                     // Copy quantized coefficients and EOBs from SVT structures into
@@ -479,8 +610,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                         int coeff_offset_y  = 0;
                         int coeff_offset_uv = 0;
                         copy_coeff_eob_from_ptree(
-                            pcs, sb_index, av2_ptree, av2cm->sb_size,
-                            &coeff_offset_y, &coeff_offset_uv);
+                            pcs, sb_index, av2_ptree, av2cm->sb_size, &coeff_offset_y, &coeff_offset_uv);
                     }
 #else
                     memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));

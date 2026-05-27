@@ -21,18 +21,18 @@
  * Process Results
  **************************************/
 typedef struct PictureDecisionResults {
-    Dctor                       dctor;
-    ObjectWrapper*              pcs_wrapper;
-    uint32_t                    segment_index;
-    uint8_t                     task_type; // 0:ME   1:Temporal Filtering
-    uint8_t                     lst0_cnt;
-    uint8_t                     lst1_cnt;
-    uint8_t                     tmp_layer_idx;
-    uint8_t                     is_reference;
-    uint8_t                     sc_class0;
-    uint8_t                     sc_class1;
-    uint8_t                     sc_class2;
-    DownScaledBufDescPtrArray   ref_ds[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    Dctor                     dctor;
+    ObjectWrapper*            pcs_wrapper;
+    uint32_t                  segment_index;
+    uint8_t                   task_type; // 0:ME   1:Temporal Filtering
+    uint8_t                   lst0_cnt;
+    uint8_t                   lst1_cnt;
+    uint8_t                   tmp_layer_idx;
+    uint8_t                   is_reference;
+    uint8_t                   sc_class0;
+    uint8_t                   sc_class1;
+    uint8_t                   sc_class2;
+    DownScaledBufDescPtrArray ref_ds[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 } PictureDecisionResults;
 
 typedef struct PictureDecisionResultInitData {

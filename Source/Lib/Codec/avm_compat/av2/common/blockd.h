@@ -2114,7 +2114,7 @@ typedef struct macroblockd {
    * visited. value 2 is used to determine local intraBC reference only.
    */
   // TODO(any): Convert to bit field instead.
-  uint8_t *is_mi_coded[2];  //CHKN moved the actual data in the thread context. 
+  uint8_t *is_mi_coded[2];  //CHKN moved the actual data in the thread context.
                             //these would just point to the conetxt data
   /*!
    * Stride of the is_mi_coded array.

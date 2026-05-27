@@ -257,7 +257,6 @@ uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd) {
     }
 }
 
-
 static void entropy_tile_info_dctor(Ptr p) {
     EntropyTileInfo* obj = (EntropyTileInfo*)p;
     SVT_DELETE(obj->ec);
@@ -806,9 +805,10 @@ static AVM_INLINE void write_intra_uv_mode(MACROBLOCKD* const xd, CFL_ALLOWED_TY
     MB_MODE_INFO* const mbmi   = xd->mi[0];
     if (cfl_allowed) {
         const int cfl_ctx = get_cfl_ctx(xd);
-        avm_write_symbol(w, mbmi->uv_mode == UV_CFL_PRED, ec_ctx->cfl_cdf[cfl_ctx],
-            2);
-        if (mbmi->uv_mode == UV_CFL_PRED) return;
+        avm_write_symbol(w, mbmi->uv_mode == UV_CFL_PRED, ec_ctx->cfl_cdf[cfl_ctx], 2);
+        if (mbmi->uv_mode == UV_CFL_PRED) {
+            return;
+        }
     }
 
     const int uv_mode_idx = mbmi->uv_mode_idx;
@@ -1046,18 +1046,20 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
 
     write_intra_prediction_modes(cm, xd, 1, w);
 }
-static int write_skip(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-                      int segment_id, const MB_MODE_INFO *mi, avm_writer *w) {
-  if (segfeature_active(&cm->seg, segment_id, SEG_LVL_SKIP)) {
-    return 1;
-  } else {
-    const int skip_txfm = mi->skip_txfm[xd->tree_type == CHROMA_PART];
-    const int ctx = av2_get_skip_txfm_context(xd);
-    FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-    avm_write_symbol(w, skip_txfm, ec_ctx->skip_txfm_cdfs[ctx], 2);
-    return skip_txfm;
-  }
+
+static int write_skip(const AV2_COMMON* cm, const MACROBLOCKD* xd, int segment_id, const MB_MODE_INFO* mi,
+                      avm_writer* w) {
+    if (segfeature_active(&cm->seg, segment_id, SEG_LVL_SKIP)) {
+        return 1;
+    } else {
+        const int      skip_txfm = mi->skip_txfm[xd->tree_type == CHROMA_PART];
+        const int      ctx       = av2_get_skip_txfm_context(xd);
+        FRAME_CONTEXT* ec_ctx    = xd->tile_ctx;
+        avm_write_symbol(w, skip_txfm, ec_ctx->skip_txfm_cdfs[ctx], 2);
+        return skip_txfm;
+    }
 }
+
 // The mode info data structure has a one element border above and to the
 // left of the entries corresponding to real macroblocks.
 // The prediction flags in these dummy entries are initialized to 0.
@@ -1065,123 +1067,120 @@ static int write_skip(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 // 1 - intra/inter, inter/intra
 // 2 - intra/--, --/intra
 // 3 - intra/intra
-int av2_get_intra_inter_context(const MACROBLOCKD *xd) {
-  const MB_MODE_INFO *const neighbor0 = xd->neighbors_line_buffer[0];
-  const MB_MODE_INFO *const neighbor1 = xd->neighbors_line_buffer[1];
+int av2_get_intra_inter_context(const MACROBLOCKD* xd) {
+    const MB_MODE_INFO* const neighbor0 = xd->neighbors_line_buffer[0];
+    const MB_MODE_INFO* const neighbor1 = xd->neighbors_line_buffer[1];
 
-  if (neighbor0 && neighbor1) {  // both neighbors available
-    const int is_neighbor0_intra = !is_inter_block(neighbor0, xd->tree_type);
-    const int is_neighbor1_intra = !is_inter_block(neighbor1, xd->tree_type);
-    return is_neighbor0_intra && is_neighbor1_intra
-               ? 3
-               : is_neighbor0_intra || is_neighbor1_intra;
-  } else if (neighbor0 || neighbor1) {  // one neighbor available
-    const MB_MODE_INFO *const neighbor = neighbor0 ? neighbor0 : neighbor1;
-    return 2 * !is_inter_block(neighbor, xd->tree_type);
-  } else {
-    return 0;
-  }
-}
-static AVM_INLINE void write_is_inter(const AV2_COMMON *cm,
-                                      const MACROBLOCKD *xd, int segment_id,
-                                      avm_writer *w, const int is_inter) {
-  MB_MODE_INFO *const mbmi = xd->mi[0];
-  if (mbmi->sb_type[PLANE_TYPE_Y] == BLOCK_4X4) {
-    assert(!is_inter);
-    return;
-  }
-  if (mbmi->region_type == INTRA_REGION) return;
-  if (segfeature_active(&cm->seg, segment_id, SEG_LVL_GLOBALMV)) {
-    assert(is_inter);
-    return;
-  }
-  if (mbmi->tree_type == SHARED_PART &&
-      mbmi->region_type == MIXED_INTER_INTRA_REGION &&
-      mbmi->chroma_ref_info.offset_started) {
-    assert(is_inter);
-    return;
-  }
-  const int ctx = av2_get_intra_inter_context(xd);
-  FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-  avm_write_symbol(w, is_inter, ec_ctx->intra_inter_cdf[ctx], 2);
+    if (neighbor0 && neighbor1) { // both neighbors available
+        const int is_neighbor0_intra = !is_inter_block(neighbor0, xd->tree_type);
+        const int is_neighbor1_intra = !is_inter_block(neighbor1, xd->tree_type);
+        return is_neighbor0_intra && is_neighbor1_intra ? 3 : is_neighbor0_intra || is_neighbor1_intra;
+    } else if (neighbor0 || neighbor1) { // one neighbor available
+        const MB_MODE_INFO* const neighbor = neighbor0 ? neighbor0 : neighbor1;
+        return 2 * !is_inter_block(neighbor, xd->tree_type);
+    } else {
+        return 0;
+    }
 }
 
-static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCKD* xd, avm_writer *w) {
-  FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-  const struct segmentation *const seg = &cm->seg;
-  struct segmentation_probs *const segp = &ec_ctx->seg;
-  MB_MODE_INFO *mbmi = xd->mi[0];
-  //const MB_MODE_INFO_EXT_FRAME *const mbmi_ext_frame = x->mbmi_ext_frame;
-  const PREDICTION_MODE mode = mbmi->mode;
-  const int segment_id = mbmi->segment_id;
-  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-  //const MvSubpelPrecision pb_mv_precision = mbmi->pb_mv_precision;
+static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* xd, int segment_id, avm_writer* w,
+                                      const int is_inter) {
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    if (mbmi->sb_type[PLANE_TYPE_Y] == BLOCK_4X4) {
+        assert(!is_inter);
+        return;
+    }
+    if (mbmi->region_type == INTRA_REGION) {
+        return;
+    }
+    if (segfeature_active(&cm->seg, segment_id, SEG_LVL_GLOBALMV)) {
+        assert(is_inter);
+        return;
+    }
+    if (mbmi->tree_type == SHARED_PART && mbmi->region_type == MIXED_INTER_INTRA_REGION &&
+        mbmi->chroma_ref_info.offset_started) {
+        assert(is_inter);
+        return;
+    }
+    const int      ctx    = av2_get_intra_inter_context(xd);
+    FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+    avm_write_symbol(w, is_inter, ec_ctx->intra_inter_cdf[ctx], 2);
+}
 
-  const int is_intrabc = is_intrabc_block(mbmi, xd->tree_type);
-  const int is_inter = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
-  const int is_compound = has_second_ref(mbmi);
+static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCKD* xd, avm_writer* w) {
+    //FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+    //const struct segmentation* const seg    = &cm->seg;
+    //struct segmentation_probs* const segp   = &ec_ctx->seg;
+    MB_MODE_INFO* mbmi = xd->mi[0];
+    //const MB_MODE_INFO_EXT_FRAME *const mbmi_ext_frame = x->mbmi_ext_frame;
+    //const PREDICTION_MODE mode       = mbmi->mode;
+    const int segment_id = mbmi->segment_id;
+    //const BLOCK_SIZE bsize      = mbmi->sb_type[PLANE_TYPE_Y];
+    //const MvSubpelPrecision pb_mv_precision = mbmi->pb_mv_precision;
 
-  assert(IMPLIES(bsize == BLOCK_4X4, !is_inter && !mbmi->skip_mode));
-//   if (xd->tree_type != CHROMA_PART)
-//     write_inter_segment_id(cpi, w, seg, segp, 0, 1);
+    const int is_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+    const int is_inter   = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
+    //const int is_compound = has_second_ref(mbmi);
 
-  //write_skip_mode(cm, xd, mbmi, w);
+    //assert(IMPLIES(bsize == BLOCK_4X4, !is_inter && !mbmi->skip_mode));
+    //   if (xd->tree_type != CHROMA_PART)
+    //     write_inter_segment_id(cpi, w, seg, segp, 0, 1);
 
-  if (!mbmi->skip_mode) {
-    write_is_inter(cm, xd, mbmi->segment_id, w, is_inter);
+    //write_skip_mode(cm, xd, mbmi, w);
 
-    // if (!is_inter && av2_allow_intrabc(cm, xd, bsize) &&
-    //     xd->tree_type != CHROMA_PART) {
-    //   const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
-    //   if (xd->tree_type == CHROMA_PART) assert(use_intrabc == 0);
-    //   const int intrabc_ctx = get_intrabc_ctx(xd);
-    //   avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
+    if (!mbmi->skip_mode) {
+        write_is_inter(cm, xd, mbmi->segment_id, w, is_inter);
+
+        // if (!is_inter && av2_allow_intrabc(cm, xd, bsize) &&
+        //     xd->tree_type != CHROMA_PART) {
+        //   const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+        //   if (xd->tree_type == CHROMA_PART) assert(use_intrabc == 0);
+        //   const int intrabc_ctx = get_intrabc_ctx(xd);
+        //   avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
+        // }
+    }
+
+    int skip = 0;
+    if (is_inter || (!is_inter && is_intrabc_block(mbmi, xd->tree_type))) {
+        skip = write_skip(cm, xd, segment_id, mbmi, w);
+        if (!skip && !bru_is_sb_active(cm, xd->mi_col, xd->mi_row)) {
+            //   avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+            //                      "Invalid BRU skip_txfm: only active SB has transform");
+            assert(0 && "Invalid BRU skip_txfm: only active SB has transform");
+        }
+    }
+
+    //   if (xd->tree_type != CHROMA_PART)
+    //     write_inter_segment_id(cpi, w, seg, segp, skip, 0);
+
+    // check BRU inter prediction motion vector
+    // if (is_inter && !bru_is_valid_inter(cm, xd)) {
+    //   // avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+    //   //                    "Invalid BRU inter prediction");
+    //   assert(0);
     // }
-  }
 
-  int skip = 0;
-  if (is_inter || (!is_inter && is_intrabc_block(mbmi, xd->tree_type))) {
-    skip = write_skip(cm, xd, segment_id, mbmi, w);
-    // if (!skip && !bru_is_sb_active(cm, xd->mi_col, xd->mi_row)) {
-    // //   avm_internal_error(&cm->error, AVM_CODEC_ERROR,
-    // //                      "Invalid BRU skip_txfm: only active SB has transform");
-    //     assert(0);
-    // }
-  }
+    //if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
 
-//   if (xd->tree_type != CHROMA_PART)
-//     write_inter_segment_id(cpi, w, seg, segp, skip, 0);
+    //if (xd->tree_type != CHROMA_PART) write_cdef(cm, xd, w, skip);
 
-  // check BRU inter prediction motion vector
-  // if (is_inter && !bru_is_valid_inter(cm, xd)) {
-  //   // avm_internal_error(&cm->error, AVM_CODEC_ERROR,
-  //   //                    "Invalid BRU inter prediction");
-  //   assert(0);
-  // }
+    //if (cm->seq_params.enable_ccso && xd->tree_type != CHROMA_PART)
+    // write_ccso(cm, xd, w);
 
-  //if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
+    //   if (xd->tree_type != CHROMA_PART) write_delta_q_params(cpi, skip, w);
 
-  //if (xd->tree_type != CHROMA_PART) write_cdef(cm, xd, w, skip);
+    //   assert(IMPLIES(xd->lossless[mbmi->segment_id],
+    //                  !cpi->common.delta_q_info.delta_q_present_flag));
 
-  //if (cm->seq_params.enable_ccso && xd->tree_type != CHROMA_PART)
-  // write_ccso(cm, xd, w);
+    const int seg_qindex = av2_get_qindex(
+        &cm->seg,
+        mbmi->segment_id,
+        cm->delta_q_info.delta_q_present_flag ? xd->current_base_qindex : cm->quant_params.base_qindex,
+        cm->seq_params.bit_depth);
+    get_qindex_with_offsets(
+        cm, seg_qindex, ((MB_MODE_INFO*)mbmi)->final_qindex_dc, ((MB_MODE_INFO*)mbmi)->final_qindex_ac);
 
-//   if (xd->tree_type != CHROMA_PART) write_delta_q_params(cpi, skip, w);
-
-//   assert(IMPLIES(xd->lossless[mbmi->segment_id],
-//                  !cpi->common.delta_q_info.delta_q_present_flag));
-
-  const int seg_qindex =
-      av2_get_qindex(&cm->seg, mbmi->segment_id,
-                     cm->delta_q_info.delta_q_present_flag
-                         ? xd->current_base_qindex
-                         : cm->quant_params.base_qindex,
-                     cm->seq_params.bit_depth);
-  get_qindex_with_offsets(cm, seg_qindex,
-                          ((MB_MODE_INFO *)mbmi)->final_qindex_dc,
-                          ((MB_MODE_INFO *)mbmi)->final_qindex_ac);
-
-#if 0//ndef NDEBUG
+#if 0 //ndef NDEBUG
   const CommonQuantParams *const quant_params = &cm->quant_params;
   for (int k = 0; k < av2_num_planes(cm); k++) {
     assert(IMPLIES(
@@ -1212,317 +1211,318 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCKD* xd
                            cm->seq_params.bit_depth));
     }
   }
-#endif  // NDEBUG
+#endif // NDEBUG
 
-//   assert(IMPLIES(mbmi->refinemv_flag,
-//                  mbmi->skip_mode ? is_refinemv_allowed_skip_mode(cm, mbmi)
-//                                  : is_refinemv_allowed(cm, mbmi, bsize)));
-//   if (mbmi->refinemv_flag && switchable_refinemv_flag(cm, mbmi)) {
-//     assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
-//     assert(mbmi->comp_group_idx == 0);
-//     assert(mbmi->bawp_flag[0] == 0);
-//   }
-//   assert(IMPLIES(mbmi->refinemv_flag, mbmi->cwp_idx == CWP_EQUAL));
-//   // Just for debugging purpose
-//   if (mbmi->mode == WARPMV) {
-//     assert(mbmi->skip_mode == 0);
-//     assert(mbmi->motion_mode == WARP_DELTA);
-//     assert(get_ref_mv_idx(mbmi, 0) == 0);
-//     assert(get_ref_mv_idx(mbmi, 1) == 0);
-//     assert(!is_tip_ref_frame(mbmi->ref_frame[0]));
-//     assert(is_inter);
-//     assert(!have_drl_index(mode));
-//     assert(mbmi->pb_mv_precision == mbmi->max_mv_precision);
-//     assert(mbmi->bawp_flag[0] == 0);
-//   }
-
-//   if (!is_inter && av2_allow_intrabc(cm, xd, bsize) &&
-//       xd->tree_type != CHROMA_PART) {
-//     write_intrabc_info(cm->features.max_bvp_drl_bits, cm, xd, mbmi_ext_frame,
-//                        w);
-//     if (is_intrabc_block(mbmi, xd->tree_type)) return;
-//   }
-
-  if (mbmi->skip_mode) {
-    // av2_collect_neighbors_ref_counts(xd);
-    // write_drl_idx(cm->features.max_drl_bits, mbmi_ext_frame->mode_context,
-    //               ec_ctx, mbmi, mbmi_ext_frame, w);
-    return;
-  }
-  if (!is_inter) {
-    write_intra_prediction_modes(cm,xd, mbmi->region_type == INTRA_REGION, w);
-  } else {
-    // int16_t mode_ctx;
-
-    // av2_collect_neighbors_ref_counts(xd);
-
-    // if (is_tip_allowed(cm, xd)) {
-    //   const int tip_ctx = get_tip_ctx(xd);
-    //   avm_write_symbol(w, is_tip_ref_frame(mbmi->ref_frame[0]),
-    //                    ec_ctx->tip_cdf[tip_ctx], 2);
-    // }
-
-    // if (!is_tip_ref_frame(mbmi->ref_frame[0])) write_ref_frames(cm, xd, w);
-
-    // mode_ctx =
-    //     mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
-
-    // const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
-
-    // // If segment skip is not enabled code the mode.
-    // if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
-    //   if (SV1_is_inter_compound_mode(mode))
-    //     write_inter_compound_mode(xd, w, mode, cm, mbmi, mode_ctx);
-    //   else if (SV1_is_inter_singleref_mode(mode))
-    //     write_inter_mode(w, mode, ec_ctx, mode_ctx, cm, xd, mbmi, bsize);
-
-    //   if (cm->seq_params.enable_adaptive_mvd && allow_amvd_mode(mode)) {
-    //     int amvd_index = amvd_mode_to_index(mbmi->mode);
-    //     assert(amvd_index >= 0);
-    //     int amvd_ctx = get_amvd_context(xd);
-    //     avm_write_symbol(w, mbmi->use_amvd,
-    //                      ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
+    //   assert(IMPLIES(mbmi->refinemv_flag,
+    //                  mbmi->skip_mode ? is_refinemv_allowed_skip_mode(cm, mbmi)
+    //                                  : is_refinemv_allowed(cm, mbmi, bsize)));
+    //   if (mbmi->refinemv_flag && switchable_refinemv_flag(cm, mbmi)) {
+    //     assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
+    //     assert(mbmi->comp_group_idx == 0);
+    //     assert(mbmi->bawp_flag[0] == 0);
     //   }
-    //   if (cm->features.enable_bawp &&
-    //       av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
-    //     avm_write_symbol(w, mbmi->bawp_flag[0] > 0, xd->tile_ctx->bawp_cdf[0],
-    //                      2);
-    //     if (mbmi->bawp_flag[0] > 0 && av2_allow_explicit_bawp(mbmi)) {
-    //       const int ctx_index =
-    //           (mbmi->mode == NEARMV)
-    //               ? 0
-    //               : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
-    //       avm_write_symbol(w, mbmi->bawp_flag[0] > 1,
-    //                        xd->tile_ctx->explicit_bawp_cdf[ctx_index], 2);
-    //       if (mbmi->bawp_flag[0] > 1) {
-    //         avm_write_symbol(w, mbmi->bawp_flag[0] - 2,
-    //                          xd->tile_ctx->explicit_bawp_scale_cdf,
-    //                          EXPLICIT_BAWP_SCALE_CNT);
-    //       }
-    //     }
-    //   }
-
-    //   if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
-    //       mbmi->bawp_flag[0]) {
-    //     avm_write_symbol(w, mbmi->bawp_flag[1] == 1, xd->tile_ctx->bawp_cdf[1],
-    //                      2);
-    //   } else {
-    //     assert(mbmi->bawp_flag[1] == 0);
-    //   }
-
-    //   if (is_motion_variation_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y],
-    //                                         xd->mi_row, xd->mi_col) &&
-    //       !is_tip_ref_frame(mbmi->ref_frame[0]) && !mbmi->skip_mode &&
-    //       (!has_second_ref(mbmi) ||
-    //        is_compound_warp_causal_allowed(cm, xd, mbmi))) {
-    //     int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
-    //     mbmi->num_proj_ref[0] = mbmi->num_proj_ref[1] = 0;
-    //     mbmi->num_proj_ref[0] = av2_findSamples(cm, xd, pts, pts_inref, 0);
-    //     if (has_second_ref(mbmi))
-    //       mbmi->num_proj_ref[1] = av2_findSamples(cm, xd, pts, pts_inref, 1);
-    //   }
-    //   write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
-    //   if (mbmi->motion_mode == WARP_DELTA)
-    //     write_warp_ref_idx(xd->tile_ctx, mbmi, w);
-
-    //   if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
-    //     write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
-    //   } else {
-    //     assert(mbmi->warpmv_with_mvd_flag == 0);
-    //   }
-
-    //   write_jmvd_scale_mode(xd, w, mbmi);
-    //   int max_drl_bits = cm->features.max_drl_bits;
-    //   if (have_drl_index(mode)) {
-    //     write_drl_idx(max_drl_bits, mbmi_ext_frame->mode_context, ec_ctx, mbmi,
-    //                   mbmi_ext_frame, w);
-    //   } else {
+    //   assert(IMPLIES(mbmi->refinemv_flag, mbmi->cwp_idx == CWP_EQUAL));
+    //   // Just for debugging purpose
+    //   if (mbmi->mode == WARPMV) {
+    //     assert(mbmi->skip_mode == 0);
+    //     assert(mbmi->motion_mode == WARP_DELTA);
     //     assert(get_ref_mv_idx(mbmi, 0) == 0);
     //     assert(get_ref_mv_idx(mbmi, 1) == 0);
-    //   }
-    //   if (is_pb_mv_precision_active(cm, mbmi, bsize)) {
-    //     write_pb_mv_precision(cm, xd, w);
-    //   }
-    // }
-    // MV mv_diff[2] = { kZeroMv, kZeroMv };
-    // const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
-    // int num_signaled_mvd = 0;
-    // int start_signaled_mvd_idx = 0;
-    // if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
-    //   nmv_context *nmvc = &ec_ctx->nmvc;
-    //   WarpedMotionParams ref_warp_model =
-    //       x->mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
-    //   int_mv ref_mv =
-    //       get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision, bsize,
-    //                       xd->mi_col, xd->mi_row);
-    //   num_signaled_mvd = 1;
-    //   start_signaled_mvd_idx = 0;
-
-    //   get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-    //                       pb_mv_precision, &mv_diff[0]);
-    //   av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
-    //                 pb_mv_precision, is_adaptive_mvd);
-
-    // } else {
-    //   if (have_newmv_in_each_reference(mode)) {
-    //     num_signaled_mvd = 1 + is_compound;
-    //     start_signaled_mvd_idx = 0;
-    //     for (ref = 0; ref < 1 + is_compound; ++ref) {
-    //       nmv_context *nmvc = &ec_ctx->nmvc;
-    //       int_mv ref_mv = get_ref_mv(x, ref);
-
-    //       get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv,
-    //                           is_adaptive_mvd, pb_mv_precision, &mv_diff[ref]);
-    //       av2_encode_mv(cpi, mbmi->mv[ref].as_mv, w, nmvc, mv_diff[ref],
-    //                     pb_mv_precision, is_adaptive_mvd);
-    //     }
-    //   } else if (mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
-    //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 1)) {
-    //     nmv_context *nmvc = &ec_ctx->nmvc;
-    //     int_mv ref_mv = get_ref_mv(x, 1);
-
-    //     num_signaled_mvd = 1;
-    //     start_signaled_mvd_idx = 1;
-    //     get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-    //                         pb_mv_precision, &mv_diff[1]);
-    //     av2_encode_mv(cpi, mbmi->mv[1].as_mv, w, nmvc, mv_diff[1],
-    //                   pb_mv_precision, is_adaptive_mvd);
-
-    //   } else if (mode == NEW_NEARMV || mode == NEW_NEARMV_OPTFLOW ||
-    //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 0)) {
-    //     nmv_context *nmvc = &ec_ctx->nmvc;
-    //     int_mv ref_mv = get_ref_mv(x, 0);
-    //     num_signaled_mvd = 1;
-    //     start_signaled_mvd_idx = 0;
-    //     get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-    //                         pb_mv_precision, &mv_diff[0]);
-    //     av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
-    //                   pb_mv_precision, is_adaptive_mvd);
-    //   }
-    // }
-
-    // // Code sign in the second pass
-    // if (num_signaled_mvd > 0) {
-    //   int last_ref = -1;
-    //   int last_comp = -1;
-    //   uint16_t sum_mvd = 0;
-    //   int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
-    //   int th_for_num_nonzero = get_derive_sign_nzero_th(mbmi);
-    //   uint8_t num_nonzero_mvd_comp = 0;
-    //   uint8_t enable_sign_derive = 0;
-    //   if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
-    //     for (ref = start_signaled_mvd_idx;
-    //          ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
-    //       assert(ref == 0 || ref == 1);
-    //       for (int comp = 0; comp < 2; comp++) {
-    //         int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
-    //         if (this_mvd_comp) {
-    //           last_ref = ref;
-    //           last_comp = comp;
-    //           sum_mvd = sum_mvd + (abs(this_mvd_comp) >> precision_shift);
-    //           num_nonzero_mvd_comp++;
-    //         }
-    //       }
-    //     }
-    //     if (num_nonzero_mvd_comp >= th_for_num_nonzero) enable_sign_derive = 1;
+    //     assert(!is_tip_ref_frame(mbmi->ref_frame[0]));
+    //     assert(is_inter);
+    //     assert(!have_drl_index(mode));
+    //     assert(mbmi->pb_mv_precision == mbmi->max_mv_precision);
+    //     assert(mbmi->bawp_flag[0] == 0);
     //   }
 
-    //   for (ref = start_signaled_mvd_idx;
-    //        ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
-    //     assert(ref == 0 || ref == 1);
-    //     for (int comp = 0; comp < 2; comp++) {
-    //       int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
-    //       if (enable_sign_derive && (ref == last_ref && comp == last_comp)) {
-    //         assert((this_mvd_comp < 0) == (sum_mvd & 0x1));
-    //         continue;
-    //       }
-    //       if (this_mvd_comp) {
-    //         const int sign = this_mvd_comp < 0;
-    //         avm_write_literal(w, sign, 1);
-    //       }
-    //     }
-    //   }
-    // }
-
-    // if (mbmi->motion_mode == WARP_DELTA) {
-    //   write_warp_delta(cm, xd, mbmi, mbmi_ext_frame, w);
-    // }
-
-    // if (allow_warp_inter_intra(mbmi)) {
-    //   const int bsize_group = size_group_lookup[bsize];
-    //   avm_write_symbol(w, mbmi->warp_inter_intra,
-    //                    xd->tile_ctx->warp_interintra_cdf[bsize_group], 2);
-
-    //   if (mbmi->warp_inter_intra) {
-    //     avm_write_symbol(w, mbmi->interintra_mode,
-    //                      xd->tile_ctx->interintra_mode_cdf[bsize_group],
-    //                      INTERINTRA_MODES);
-    //     if (av2_is_wedge_used(bsize)) {
-    //       avm_write_symbol(w, mbmi->use_wedge_interintra,
-    //                        xd->tile_ctx->wedge_interintra_cdf, 2);
-    //       if (mbmi->use_wedge_interintra) {
-    //         write_wedge_mode(w, xd->tile_ctx, bsize,
-    //                          mbmi->interintra_wedge_index);
-    //       }
-    //     }
-    //   }
-    // }
-
-    // if (!mbmi->skip_mode) {
-    //   write_refinemv_flag(cm, xd, w, bsize);
-    // }
-
-    // // First write idx to indicate current compound inter prediction mode
-    // // group Group A (0): dist_wtd_comp, compound_average Group B (1):
-    // // interintra, compound_diffwtd, wedge
-
-    // if (has_second_ref(mbmi) && mbmi->mode < NEAR_NEARMV_OPTFLOW &&
-    //     (!mbmi->refinemv_flag || !switchable_refinemv_flag(cm, mbmi)) &&
-    //     !is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)) {
-    //   const int masked_compound_used = is_any_masked_compound_used(bsize) &&
-    //                                    cm->seq_params.enable_masked_compound;
-
-    //   if (masked_compound_used) {
-    //     const int ctx_comp_group_idx = get_comp_group_idx_context(cm, xd);
-    //     avm_write_symbol(w, mbmi->comp_group_idx,
-    //                      ec_ctx->comp_group_idx_cdf[ctx_comp_group_idx], 2);
-    //   } else {
-    //     assert(mbmi->comp_group_idx == 0);
+    //   if (!is_inter && av2_allow_intrabc(cm, xd, bsize) &&
+    //       xd->tree_type != CHROMA_PART) {
+    //     write_intrabc_info(cm->features.max_bvp_drl_bits, cm, xd, mbmi_ext_frame,
+    //                        w);
+    //     if (is_intrabc_block(mbmi, xd->tree_type)) return;
     //   }
 
-    //   if (mbmi->comp_group_idx == 0) {
-    //     assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
-    //   } else {
-    //     assert(cpi->common.current_frame.reference_mode != SINGLE_REFERENCE &&
-    //            SV1_is_inter_compound_mode(mbmi->mode) &&
-    //            (mbmi->motion_mode == SIMPLE_TRANSLATION ||
-    //             is_compound_warp_causal_allowed(cm, xd, mbmi)));
-    //     assert(masked_compound_used);
-    //     // compound_diffwtd, wedge
-    //     assert(mbmi->interinter_comp.type == COMPOUND_WEDGE ||
-    //            mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
+    if (mbmi->skip_mode) {
+        // av2_collect_neighbors_ref_counts(xd);
+        // write_drl_idx(cm->features.max_drl_bits, mbmi_ext_frame->mode_context,
+        //               ec_ctx, mbmi, mbmi_ext_frame, w);
+        return;
+    }
+    if (!is_inter) {
+        write_intra_prediction_modes(cm, xd, mbmi->region_type == INTRA_REGION, w);
+    } else {
+        // int16_t mode_ctx;
 
-    //     if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
-    //       avm_write_symbol(w, mbmi->interinter_comp.type - COMPOUND_WEDGE,
-    //                        ec_ctx->compound_type_cdf, MASKED_COMPOUND_TYPES);
-    //     }
+        // av2_collect_neighbors_ref_counts(xd);
 
-    //     if (mbmi->interinter_comp.type == COMPOUND_WEDGE) {
-    //       assert(is_interinter_compound_used(COMPOUND_WEDGE, bsize));
-    //       write_wedge_mode(w, ec_ctx, bsize, mbmi->interinter_comp.wedge_index);
-    //       avm_write_bit(w, mbmi->interinter_comp.wedge_sign);
-    //     } else {
-    //       assert(mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
-    //       avm_write_literal(w, mbmi->interinter_comp.mask_type,
-    //                         MAX_DIFFWTD_MASK_BITS);
-    //     }
-    //   }
-    // }
-    // if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode)
-    //   write_cwp_idx(xd, w, cm, mbmi);
-    // write_mb_interp_filter(cm, xd, w);
-  }
+        // if (is_tip_allowed(cm, xd)) {
+        //   const int tip_ctx = get_tip_ctx(xd);
+        //   avm_write_symbol(w, is_tip_ref_frame(mbmi->ref_frame[0]),
+        //                    ec_ctx->tip_cdf[tip_ctx], 2);
+        // }
+
+        // if (!is_tip_ref_frame(mbmi->ref_frame[0])) write_ref_frames(cm, xd, w);
+
+        // mode_ctx =
+        //     mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
+
+        // const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
+
+        // // If segment skip is not enabled code the mode.
+        // if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
+        //   if (SV1_is_inter_compound_mode(mode))
+        //     write_inter_compound_mode(xd, w, mode, cm, mbmi, mode_ctx);
+        //   else if (SV1_is_inter_singleref_mode(mode))
+        //     write_inter_mode(w, mode, ec_ctx, mode_ctx, cm, xd, mbmi, bsize);
+
+        //   if (cm->seq_params.enable_adaptive_mvd && allow_amvd_mode(mode)) {
+        //     int amvd_index = amvd_mode_to_index(mbmi->mode);
+        //     assert(amvd_index >= 0);
+        //     int amvd_ctx = get_amvd_context(xd);
+        //     avm_write_symbol(w, mbmi->use_amvd,
+        //                      ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
+        //   }
+        //   if (cm->features.enable_bawp &&
+        //       av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
+        //     avm_write_symbol(w, mbmi->bawp_flag[0] > 0, xd->tile_ctx->bawp_cdf[0],
+        //                      2);
+        //     if (mbmi->bawp_flag[0] > 0 && av2_allow_explicit_bawp(mbmi)) {
+        //       const int ctx_index =
+        //           (mbmi->mode == NEARMV)
+        //               ? 0
+        //               : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
+        //       avm_write_symbol(w, mbmi->bawp_flag[0] > 1,
+        //                        xd->tile_ctx->explicit_bawp_cdf[ctx_index], 2);
+        //       if (mbmi->bawp_flag[0] > 1) {
+        //         avm_write_symbol(w, mbmi->bawp_flag[0] - 2,
+        //                          xd->tile_ctx->explicit_bawp_scale_cdf,
+        //                          EXPLICIT_BAWP_SCALE_CNT);
+        //       }
+        //     }
+        //   }
+
+        //   if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
+        //       mbmi->bawp_flag[0]) {
+        //     avm_write_symbol(w, mbmi->bawp_flag[1] == 1, xd->tile_ctx->bawp_cdf[1],
+        //                      2);
+        //   } else {
+        //     assert(mbmi->bawp_flag[1] == 0);
+        //   }
+
+        //   if (is_motion_variation_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y],
+        //                                         xd->mi_row, xd->mi_col) &&
+        //       !is_tip_ref_frame(mbmi->ref_frame[0]) && !mbmi->skip_mode &&
+        //       (!has_second_ref(mbmi) ||
+        //        is_compound_warp_causal_allowed(cm, xd, mbmi))) {
+        //     int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
+        //     mbmi->num_proj_ref[0] = mbmi->num_proj_ref[1] = 0;
+        //     mbmi->num_proj_ref[0] = av2_findSamples(cm, xd, pts, pts_inref, 0);
+        //     if (has_second_ref(mbmi))
+        //       mbmi->num_proj_ref[1] = av2_findSamples(cm, xd, pts, pts_inref, 1);
+        //   }
+        //   write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
+        //   if (mbmi->motion_mode == WARP_DELTA)
+        //     write_warp_ref_idx(xd->tile_ctx, mbmi, w);
+
+        //   if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
+        //     write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
+        //   } else {
+        //     assert(mbmi->warpmv_with_mvd_flag == 0);
+        //   }
+
+        //   write_jmvd_scale_mode(xd, w, mbmi);
+        //   int max_drl_bits = cm->features.max_drl_bits;
+        //   if (have_drl_index(mode)) {
+        //     write_drl_idx(max_drl_bits, mbmi_ext_frame->mode_context, ec_ctx, mbmi,
+        //                   mbmi_ext_frame, w);
+        //   } else {
+        //     assert(get_ref_mv_idx(mbmi, 0) == 0);
+        //     assert(get_ref_mv_idx(mbmi, 1) == 0);
+        //   }
+        //   if (is_pb_mv_precision_active(cm, mbmi, bsize)) {
+        //     write_pb_mv_precision(cm, xd, w);
+        //   }
+        // }
+        // MV mv_diff[2] = { kZeroMv, kZeroMv };
+        // const int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
+        // int num_signaled_mvd = 0;
+        // int start_signaled_mvd_idx = 0;
+        // if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
+        //   nmv_context *nmvc = &ec_ctx->nmvc;
+        //   WarpedMotionParams ref_warp_model =
+        //       x->mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
+        //   int_mv ref_mv =
+        //       get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision, bsize,
+        //                       xd->mi_col, xd->mi_row);
+        //   num_signaled_mvd = 1;
+        //   start_signaled_mvd_idx = 0;
+
+        //   get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+        //                       pb_mv_precision, &mv_diff[0]);
+        //   av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
+        //                 pb_mv_precision, is_adaptive_mvd);
+
+        // } else {
+        //   if (have_newmv_in_each_reference(mode)) {
+        //     num_signaled_mvd = 1 + is_compound;
+        //     start_signaled_mvd_idx = 0;
+        //     for (ref = 0; ref < 1 + is_compound; ++ref) {
+        //       nmv_context *nmvc = &ec_ctx->nmvc;
+        //       int_mv ref_mv = get_ref_mv(x, ref);
+
+        //       get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv,
+        //                           is_adaptive_mvd, pb_mv_precision, &mv_diff[ref]);
+        //       av2_encode_mv(cpi, mbmi->mv[ref].as_mv, w, nmvc, mv_diff[ref],
+        //                     pb_mv_precision, is_adaptive_mvd);
+        //     }
+        //   } else if (mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
+        //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 1)) {
+        //     nmv_context *nmvc = &ec_ctx->nmvc;
+        //     int_mv ref_mv = get_ref_mv(x, 1);
+
+        //     num_signaled_mvd = 1;
+        //     start_signaled_mvd_idx = 1;
+        //     get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+        //                         pb_mv_precision, &mv_diff[1]);
+        //     av2_encode_mv(cpi, mbmi->mv[1].as_mv, w, nmvc, mv_diff[1],
+        //                   pb_mv_precision, is_adaptive_mvd);
+
+        //   } else if (mode == NEW_NEARMV || mode == NEW_NEARMV_OPTFLOW ||
+        //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 0)) {
+        //     nmv_context *nmvc = &ec_ctx->nmvc;
+        //     int_mv ref_mv = get_ref_mv(x, 0);
+        //     num_signaled_mvd = 1;
+        //     start_signaled_mvd_idx = 0;
+        //     get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+        //                         pb_mv_precision, &mv_diff[0]);
+        //     av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
+        //                   pb_mv_precision, is_adaptive_mvd);
+        //   }
+        // }
+
+        // // Code sign in the second pass
+        // if (num_signaled_mvd > 0) {
+        //   int last_ref = -1;
+        //   int last_comp = -1;
+        //   uint16_t sum_mvd = 0;
+        //   int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
+        //   int th_for_num_nonzero = get_derive_sign_nzero_th(mbmi);
+        //   uint8_t num_nonzero_mvd_comp = 0;
+        //   uint8_t enable_sign_derive = 0;
+        //   if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
+        //     for (ref = start_signaled_mvd_idx;
+        //          ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
+        //       assert(ref == 0 || ref == 1);
+        //       for (int comp = 0; comp < 2; comp++) {
+        //         int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
+        //         if (this_mvd_comp) {
+        //           last_ref = ref;
+        //           last_comp = comp;
+        //           sum_mvd = sum_mvd + (abs(this_mvd_comp) >> precision_shift);
+        //           num_nonzero_mvd_comp++;
+        //         }
+        //       }
+        //     }
+        //     if (num_nonzero_mvd_comp >= th_for_num_nonzero) enable_sign_derive = 1;
+        //   }
+
+        //   for (ref = start_signaled_mvd_idx;
+        //        ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
+        //     assert(ref == 0 || ref == 1);
+        //     for (int comp = 0; comp < 2; comp++) {
+        //       int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
+        //       if (enable_sign_derive && (ref == last_ref && comp == last_comp)) {
+        //         assert((this_mvd_comp < 0) == (sum_mvd & 0x1));
+        //         continue;
+        //       }
+        //       if (this_mvd_comp) {
+        //         const int sign = this_mvd_comp < 0;
+        //         avm_write_literal(w, sign, 1);
+        //       }
+        //     }
+        //   }
+        // }
+
+        // if (mbmi->motion_mode == WARP_DELTA) {
+        //   write_warp_delta(cm, xd, mbmi, mbmi_ext_frame, w);
+        // }
+
+        // if (allow_warp_inter_intra(mbmi)) {
+        //   const int bsize_group = size_group_lookup[bsize];
+        //   avm_write_symbol(w, mbmi->warp_inter_intra,
+        //                    xd->tile_ctx->warp_interintra_cdf[bsize_group], 2);
+
+        //   if (mbmi->warp_inter_intra) {
+        //     avm_write_symbol(w, mbmi->interintra_mode,
+        //                      xd->tile_ctx->interintra_mode_cdf[bsize_group],
+        //                      INTERINTRA_MODES);
+        //     if (av2_is_wedge_used(bsize)) {
+        //       avm_write_symbol(w, mbmi->use_wedge_interintra,
+        //                        xd->tile_ctx->wedge_interintra_cdf, 2);
+        //       if (mbmi->use_wedge_interintra) {
+        //         write_wedge_mode(w, xd->tile_ctx, bsize,
+        //                          mbmi->interintra_wedge_index);
+        //       }
+        //     }
+        //   }
+        // }
+
+        // if (!mbmi->skip_mode) {
+        //   write_refinemv_flag(cm, xd, w, bsize);
+        // }
+
+        // // First write idx to indicate current compound inter prediction mode
+        // // group Group A (0): dist_wtd_comp, compound_average Group B (1):
+        // // interintra, compound_diffwtd, wedge
+
+        // if (has_second_ref(mbmi) && mbmi->mode < NEAR_NEARMV_OPTFLOW &&
+        //     (!mbmi->refinemv_flag || !switchable_refinemv_flag(cm, mbmi)) &&
+        //     !is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)) {
+        //   const int masked_compound_used = is_any_masked_compound_used(bsize) &&
+        //                                    cm->seq_params.enable_masked_compound;
+
+        //   if (masked_compound_used) {
+        //     const int ctx_comp_group_idx = get_comp_group_idx_context(cm, xd);
+        //     avm_write_symbol(w, mbmi->comp_group_idx,
+        //                      ec_ctx->comp_group_idx_cdf[ctx_comp_group_idx], 2);
+        //   } else {
+        //     assert(mbmi->comp_group_idx == 0);
+        //   }
+
+        //   if (mbmi->comp_group_idx == 0) {
+        //     assert(mbmi->interinter_comp.type == COMPOUND_AVERAGE);
+        //   } else {
+        //     assert(cpi->common.current_frame.reference_mode != SINGLE_REFERENCE &&
+        //            SV1_is_inter_compound_mode(mbmi->mode) &&
+        //            (mbmi->motion_mode == SIMPLE_TRANSLATION ||
+        //             is_compound_warp_causal_allowed(cm, xd, mbmi)));
+        //     assert(masked_compound_used);
+        //     // compound_diffwtd, wedge
+        //     assert(mbmi->interinter_comp.type == COMPOUND_WEDGE ||
+        //            mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
+
+        //     if (is_interinter_compound_used(COMPOUND_WEDGE, bsize)) {
+        //       avm_write_symbol(w, mbmi->interinter_comp.type - COMPOUND_WEDGE,
+        //                        ec_ctx->compound_type_cdf, MASKED_COMPOUND_TYPES);
+        //     }
+
+        //     if (mbmi->interinter_comp.type == COMPOUND_WEDGE) {
+        //       assert(is_interinter_compound_used(COMPOUND_WEDGE, bsize));
+        //       write_wedge_mode(w, ec_ctx, bsize, mbmi->interinter_comp.wedge_index);
+        //       avm_write_bit(w, mbmi->interinter_comp.wedge_sign);
+        //     } else {
+        //       assert(mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
+        //       avm_write_literal(w, mbmi->interinter_comp.mask_type,
+        //                         MAX_DIFFWTD_MASK_BITS);
+        //     }
+        //   }
+        // }
+        // if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode)
+        //   write_cwp_idx(xd, w, cm, mbmi);
+        // write_mb_interp_filter(cm, xd, w);
+    }
 }
+
 static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w) {
     //AV2_COMMON* const cm = &cpi->common;
     //MACROBLOCKD* const xd = &cpi->td.mb.e_mbd;
@@ -1531,13 +1531,11 @@ static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, a
 
     if (frame_is_intra_only(cm)) {
         write_mb_modes_kf(cm, xd, /*cpi->td.mb.mbmi_ext_frame,*/ w);
-    }
-    else {
+    } else {
         // has_subpel_mv_component needs the ref frame buffers set up to look
         // up if they are scaled. has_subpel_mv_component is in turn needed by
         // write_switchable_interp_filter, which is called by pack_inter_mode_mvs.
-        //set_ref_ptrs(cm, xd, m->ref_frame[0], m->ref_frame[1]);    
-
+        //set_ref_ptrs(cm, xd, m->ref_frame[0], m->ref_frame[1]);
 
         pack_inter_mode_mvs(cm, xd, w);
     }
@@ -1851,9 +1849,9 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     UNUSED(tile);
     //const AV2_COMMON* cm = &cpi->common;
     const CommonModeInfoParams* const mi_params = &cm->mi_params;
-    MACROBLOCKD* xd = &x->e_mbd;
-    const int grid_idx = mi_row * mi_params->mi_stride + mi_col;
-    xd->mi = mi_params->mi_grid_base + grid_idx;
+    MACROBLOCKD*                      xd        = &x->e_mbd;
+    const int                         grid_idx  = mi_row * mi_params->mi_stride + mi_col;
+    xd->mi                                      = mi_params->mi_grid_base + grid_idx;
     //cpi->td.mb.mbmi_ext_frame =
     //    cpi->mbmi_ext_info.frame_base +
     //    get_mi_ext_idx(mi_row, mi_col, cm->mi_params.mi_alloc_bsize,
@@ -1865,15 +1863,15 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
     MB_MODE_INFO* mbmi = xd->mi[0];
     UNUSED(mbmi);
-    const BLOCK_SIZE bsize =  mbmi->sb_type[xd->tree_type == CHROMA_PART];
+    const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
     assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                    mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
     assert(bsize <= cm->sb_size || (bsize > BLOCK_LARGEST && bsize < BLOCK_SIZES_ALL));
 
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
-    set_mi_row_col(cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows,
-        mi_params->mi_cols, &mbmi->chroma_ref_info);
+    set_mi_row_col(
+        cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, &mbmi->chroma_ref_info);
 
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
     // Without this, all blocks in the SB use context pointers set at SB granularity
@@ -2036,17 +2034,15 @@ static AVM_INLINE PARTITION_TYPE write_partition(const AV2_COMMON* const cm, con
                                           bsize,
                                           &ptree->chroma_ref_info);
     if (derived_partition != PARTITION_INVALID && partition_allowed[derived_partition]) {
-        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
-            !cm->bridge_frame_info.is_bridge_frame,
-            p == derived_partition));
+        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) && !cm->bridge_frame_info.is_bridge_frame,
+                       p == derived_partition));
         return derived_partition;
     }
 
     derived_partition = only_allowed_partition(partition_allowed);
     if (derived_partition != PARTITION_INVALID) {
-        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) &&
-            !cm->bridge_frame_info.is_bridge_frame,
-            p == derived_partition));
+        assert(IMPLIES(bru_is_sb_active(cm, mi_col, mi_row) && !cm->bridge_frame_info.is_bridge_frame,
+                       p == derived_partition));
         return derived_partition;
     }
     FRAME_CONTEXT* ec_ctx = xd->tile_ctx;

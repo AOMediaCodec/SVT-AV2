@@ -199,4 +199,3 @@ void svt_av2_build_compound_diffwtd_mask_neon(uint8_t* mask, DIFFWTD_MASK_TYPE m
         diffwtd_mask_neon(mask, /*inverse=*/true, src0, src0_stride, src1, src1_stride, h, w);
     }
 }
-

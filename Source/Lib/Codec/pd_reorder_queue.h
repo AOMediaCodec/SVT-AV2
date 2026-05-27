@@ -20,9 +20,9 @@
  * Packetization Reorder Queue Entry
  ************************************************/
 typedef struct PictureDecisionReorderEntry {
-    Dctor            dctor;
-    uint64_t         picture_number;
-    ObjectWrapper*   ppcs_wrapper;
+    Dctor          dctor;
+    uint64_t       picture_number;
+    ObjectWrapper* ppcs_wrapper;
 } PictureDecisionReorderEntry;
 
 SvtErrorType svt_aom_picture_decision_reorder_entry_ctor(PictureDecisionReorderEntry* entry_ptr,

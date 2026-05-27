@@ -53,8 +53,8 @@ void         restoration_seg_search(int32_t* rst_tmpbuf, Yv12BufferConfig* org_f
 void         rest_finish_search(PictureControlSet* pcs);
 
 static void rest_context_dctor(Ptr p) {
-    ThreadContext*   thread_ctx = (ThreadContext*)p;
-    RestContext*     obj        = (RestContext*)thread_ctx->priv;
+    ThreadContext* thread_ctx = (ThreadContext*)p;
+    RestContext*   obj        = (RestContext*)thread_ctx->priv;
     SVT_DELETE(obj->trial_frame_rst);
     // buffer only malloc'd if boundaries are used in rest. search.
     // see scs->seq_header.use_boundaries_in_rest_search
@@ -253,8 +253,8 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
  * Rest Kernel
  ******************************************************/
 void* svt_aom_rest_kernel(void* input_ptr) {
-    ThreadContext*   thread_ctx  = (ThreadContext*)input_ptr;
-    RestContext*     context_ptr = (RestContext*)thread_ctx->priv;
+    ThreadContext* thread_ctx  = (ThreadContext*)input_ptr;
+    RestContext*   context_ptr = (RestContext*)thread_ctx->priv;
 
     for (;;) {
         // Get Cdef Results
@@ -471,8 +471,8 @@ void* svt_aom_rest_kernel(void* input_ptr) {
 
             for (int tile_row_idx = 0; tile_row_idx < tile_rows; tile_row_idx++) {
                 for (int tile_col_idx = 0; tile_col_idx < tile_cols; tile_col_idx++) {
-                    const int        tile_idx = tile_row_idx * tile_cols + tile_col_idx;
-                    ObjectWrapper*   rest_results_wrapper;
+                    const int      tile_idx = tile_row_idx * tile_cols + tile_col_idx;
+                    ObjectWrapper* rest_results_wrapper;
                     svt_get_empty_object(context_ptr->rest_output_fifo_ptr, &rest_results_wrapper);
                     RestResults* rest_results = (RestResults*)rest_results_wrapper->object_ptr;
                     rest_results->pcs_wrapper = cdef_results->pcs_wrapper;

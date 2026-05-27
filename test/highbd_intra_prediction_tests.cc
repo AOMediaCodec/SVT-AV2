@@ -201,7 +201,7 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_dc_left_predictor_kernels) {
 
     for (int loop = 0; loop < no_of_pred_funcs; loop++) {  // Function Pairs
         for (int i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test Runs
-            for (int x = 0; x < 3; x++) {             // Bit Depth
+            for (int x = 0; x < 3; x++) {              // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
                     for (int j = 0; j < 1; j++) {
@@ -325,7 +325,7 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_dc_predictor_kernels) {
 
     for (int loop = 0; loop < no_of_pred_funcs; loop++) {  // Function Pairs
         for (int i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test Runs
-            for (int x = 0; x < 3; x++) {             // Bit Depth
+            for (int x = 0; x < 3; x++) {              // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
                     for (int j = 0; j < 1; j++) {
@@ -451,7 +451,7 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_h_predictor_kernels) {
                                                                 // Pairs
         for (uint16_t i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test
                                                             // Runs
-            for (uint16_t x = 0; x < 3; x++) {             // Bit Depth
+            for (uint16_t x = 0; x < 3; x++) {              // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
                     for (uint16_t j = 0; j < 1; j++) {
@@ -577,7 +577,7 @@ TEST(AVX512_HighbdIntraPredictionTest, aom_v_predictor_kernels) {
                                                                 // Pairs
         for (uint16_t i = 0; i < SVT_UNIT_TEST_NUM; i++) {  // Number of Test
                                                             // Runs
-            for (uint16_t x = 0; x < 3; x++) {             // Bit Depth
+            for (uint16_t x = 0; x < 3; x++) {              // Bit Depth
                 switch (loop) {
                 case 0:  // 32x8
                     for (uint16_t j = 0; j < 1; j++) {

@@ -183,23 +183,23 @@ typedef struct BlkStruct {
     PictureBufferDesc* coeff_tmp;
     // buffer to store recon from MD for the final mode of each block
     // Used when encdec is bypassed
-    PictureBufferDesc*   recon_tmp;
-    uint64_t             cost;
-    uint64_t             total_rate;
-    uint64_t             full_dist;
-    QuantDcData          quant_dc;
-    EobData              eob;
-    TxType               tx_type[MAX_TXB_COUNT];
-    TxType               tx_type_uv;
-    uint16_t             y_has_coeff;
-    uint8_t              u_has_coeff;
-    uint8_t              v_has_coeff;
-    PaletteInfo*         palette_info;
-    uint8_t              palette_mem; // status of palette info alloc
-    uint8_t              palette_size[2];
+    PictureBufferDesc* recon_tmp;
+    uint64_t           cost;
+    uint64_t           total_rate;
+    uint64_t           full_dist;
+    QuantDcData        quant_dc;
+    EobData            eob;
+    TxType             tx_type[MAX_TXB_COUNT];
+    TxType             tx_type_uv;
+    uint16_t           y_has_coeff;
+    uint8_t            u_has_coeff;
+    uint8_t            v_has_coeff;
+    PaletteInfo*       palette_info;
+    uint8_t            palette_mem; // status of palette info alloc
+    uint8_t            palette_size[2];
 
     BlockModeInfo block_mi;
-    MB_MODE_INFO mbmi;
+    MB_MODE_INFO  mbmi;
 
     Mv predmv[2]; // unipred MV stored in idx 0
 

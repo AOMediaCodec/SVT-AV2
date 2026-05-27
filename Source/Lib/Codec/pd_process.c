@@ -1053,41 +1053,43 @@ static void set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParentCon
     prune_sframe_refs(ctx, ppcs, ref_frame_arr, tot_ref_frames);
 }
 
-
-
-
 MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) {
-    if(list==REF_LIST_0) return ref_idx;
-    else return ref_idx + 4;
+    if (list == REF_LIST_0) {
+        return ref_idx;
+    } else {
+        return ref_idx + 4;
+    }
 };
+
 static void av2_set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParentControlSet* ppcs,
-                                   MV_REFERENCE_FRAME ref_frame_arr[], uint8_t* tot_ref_frames) {
+                                       MV_REFERENCE_FRAME ref_frame_arr[], uint8_t* tot_ref_frames) {
+    UNUSED(ctx);
     MV_REFERENCE_FRAME rf[2];
-    uint32_t tot = 0;   
+    uint32_t           tot = 0;
 
     //SVT_LOG("POC %i  totRef L0:%i   totRef L1: %i\n", ppcs->picture_number, ppcs->ref_list0_count, ppcs->ref_list1_count);
 
     //single ref - List0
     for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count_try; ++ref_idx0) {
-        ref_frame_arr[tot++]     = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);        
+        ref_frame_arr[tot++] = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
     }
     //single ref - List1
     for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count_try; ++ref_idx1) {
-        ref_frame_arr[tot++]      = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);        
+        ref_frame_arr[tot++] = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
     }
 
     //compound Bi-Dir
     for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count_try; ++ref_idx0) {
         for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count_try; ++ref_idx1) {
-            rf[0]                              = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
-            rf[1]                              = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
+            rf[0]                = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
+            rf[1]                = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
             ref_frame_arr[tot++] = av2_ref_frame_type(rf);
         }
     }
-   
+
     //CHKN TODO add more compound uni-dir
     //it seems there is no restriction on the number of the compound uni-dir reference frame type in AV2
-     *tot_ref_frames = tot;    
+    *tot_ref_frames = tot;
 }
 
 static void prune_refs(Av1RpsNode* av1_rps, unsigned ref_list0_count, unsigned ref_list1_count) {
@@ -3118,9 +3120,8 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         av1_rps->refresh_frame_mask = 0;
     }
 
-
     pcs->av2_cm->current_frame.frame_type = frm_hdr->frame_type;
-}   
+}
 
 /***************************************************************************************************
 // Perform Required Picture Analysis Processing for the Overlay frame
@@ -4540,10 +4541,8 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     //set the ref frame types used for this picture,
     set_all_ref_frame_type(ctx, pcs, pcs->ref_frame_type_arr, &pcs->tot_ref_frame_types);
 
-
     av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint = pcs->cur_order_hint;
-
 }
 
 // Create MG arrays with pics in decode order (ctx->mg_pictures_array) and dispaly order (ctx->mg_pictures_array_disp_order)

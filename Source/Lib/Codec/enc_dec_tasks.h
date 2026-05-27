@@ -27,11 +27,11 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct EncDecTasks {
-    Dctor            dctor;
-    ObjectWrapper*   pcs_wrapper;
-    uint32_t         input_type;
-    int16_t          enc_dec_segment_row;
-    uint16_t         tile_group_index;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
+    uint32_t       input_type;
+    int16_t        enc_dec_segment_row;
+    uint16_t       tile_group_index;
 } EncDecTasks;
 
 typedef struct EncDecTasksInitData {

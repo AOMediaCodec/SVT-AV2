@@ -14,7 +14,6 @@
 
 #include "filter.h"
 
-
 static void aom_highbd_calc16x16var_sse4_1(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                            uint32_t* sse, int* sum) {
     __m128i       v_sum_d = _mm_setzero_si128();

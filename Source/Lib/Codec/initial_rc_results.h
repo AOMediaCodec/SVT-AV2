@@ -20,9 +20,9 @@
  * Process Results
  **************************************/
 typedef struct InitialRateControlResults {
-    Dctor            dctor;
-    ObjectWrapper*   pcs_wrapper;
-    bool             superres_recode;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
+    bool           superres_recode;
 } InitialRateControlResults;
 
 typedef struct InitialRateControlResultInitData {

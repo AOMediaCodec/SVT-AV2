@@ -229,12 +229,12 @@ typedef struct AomDenoiseAndModel {
     int32_t num_blocks_h;
 
     // Buffers for image and noise_psd allocated on the fly
-    float                noise_psd[3];
-    uint8_t*             denoised[3];
-    uint8_t*             flat_blocks;
-    uint16_t*            packed[3];
-    PictureBufferDesc*   denoised_pic;
-    PictureBufferDesc*   packed_pic;
+    float              noise_psd[3];
+    uint8_t*           denoised[3];
+    uint8_t*           flat_blocks;
+    uint16_t*          packed[3];
+    PictureBufferDesc* denoised_pic;
+    PictureBufferDesc* packed_pic;
 
     AomFlatBlockFinder flat_block_finder;
     AomNoiseModel      noise_model;

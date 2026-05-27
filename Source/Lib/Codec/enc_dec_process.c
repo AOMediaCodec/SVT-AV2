@@ -35,8 +35,8 @@
 #include "avm_compat/av2/encoder/rd.h"
 
 static void enc_dec_context_dctor(Ptr p) {
-    ThreadContext*   thread_ctx = (ThreadContext*)p;
-    EncDecContext*   obj        = (EncDecContext*)thread_ctx->priv;
+    ThreadContext* thread_ctx = (ThreadContext*)p;
+    EncDecContext* obj        = (EncDecContext*)thread_ctx->priv;
     SVT_DELETE(obj->md_ctx);
     SVT_DELETE(obj->input_sample16bit_buffer);
     SVT_FREE_ARRAY(obj);
@@ -93,8 +93,7 @@ SvtErrorType svt_aom_enc_dec_context_ctor(ThreadContext* thread_ctx, const EncHa
             static_config->encoder_bit_depth,
             0,
             0,
-            enable_hbd_mode_decision == DEFAULT ? 2 : enable_hbd_mode_decision,
-            scs->seq_qp_mod);
+            enable_hbd_mode_decision == DEFAULT ? 2 : enable_hbd_mode_decision);
 
     if (enable_hbd_mode_decision) {
         ed_ctx->md_ctx->input_sample16bit_buffer = ed_ctx->input_sample16bit_buffer;
@@ -396,8 +395,8 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
     svt_block_on_mutex(enc_ctx->total_number_of_recon_frame_mutex);
 
     if (!pcs->ppcs->is_alt_ref) {
-        bool             is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
-        ObjectWrapper*   output_recon_wrapper_ptr;
+        bool           is_16bit = (scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
+        ObjectWrapper* output_recon_wrapper_ptr;
         // Get Recon Buffer
         svt_get_empty_object(scs->enc_ctx->recon_output_fifo_ptr, &output_recon_wrapper_ptr);
         SvtBufferHeaderType* output_recon_ptr = (SvtBufferHeaderType*)output_recon_wrapper_ptr->object_ptr;
@@ -430,8 +429,8 @@ void svt_aom_recon_output(PictureControlSet* pcs, SequenceControlSet* scs) {
             if (scs->seq_header.film_grain_params_present && pcs->ppcs->frm_hdr.film_grain_params.apply_grain) {
                 AomFilmGrain* film_grain_ptr;
 
-                uint16_t                    padding = scs->super_block_size + 32;
-                PictureBufferDescInitData   temp_recon_desc_init_data;
+                uint16_t                  padding = scs->super_block_size + 32;
+                PictureBufferDescInitData temp_recon_desc_init_data;
                 temp_recon_desc_init_data.max_width          = (uint16_t)scs->max_input_luma_width;
                 temp_recon_desc_init_data.max_height         = (uint16_t)scs->max_input_luma_height;
                 temp_recon_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
@@ -736,8 +735,8 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
     svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
     // upscale recon if resized
-    PictureBufferDesc*   upscaled_recon = NULL;
-    bool                 is_resized = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
+    PictureBufferDesc* upscaled_recon = NULL;
+    bool               is_resized     = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
     if (is_resized) {
         superres_params_type spr_params = {input_pic->width, input_pic->height, 0};
         svt_aom_downscaled_source_buffer_desc_ctor(&upscaled_recon, recon_ptr, spr_params);
@@ -907,8 +906,8 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
     svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
 
     // upscale recon if resized
-    PictureBufferDesc*   upscaled_recon = NULL;
-    bool                 is_resized = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
+    PictureBufferDesc* upscaled_recon = NULL;
+    bool               is_resized     = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
     if (is_resized) {
         superres_params_type spr_params = {input_pic->width, input_pic->height, 0};
         svt_aom_downscaled_source_buffer_desc_ctor(&upscaled_recon, recon_ptr, spr_params);
@@ -1345,7 +1344,6 @@ static void prepare_input_picture(SequenceControlSet* scs, PictureControlSet* pc
     }
 }
 
-
 void svt_aom_copy_neighbour_arrays(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t src_idx, uint32_t dst_idx,
                                    const BlockSize bsize, const int mi_row, const int mi_col);
 
@@ -1354,10 +1352,10 @@ characteristics and settings.
 */
 static void set_blocks_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds, const int mi_row,
                                const int mi_col, Part shapes[9], uint8_t* tot_shapes) {
-    const int      sq_size  = SV1_block_size_wide[mds->bsize];
-    const int      hbs      = SV1_mi_size_wide[mds->bsize] >> 1;
-    const int      has_rows = mi_row + hbs < pcs->ppcs->av1_cm->mi_rows;
-    const int      has_cols = mi_col + hbs < pcs->ppcs->av1_cm->mi_cols;
+    const int sq_size  = SV1_block_size_wide[mds->bsize];
+    const int hbs      = SV1_mi_size_wide[mds->bsize] >> 1;
+    const int has_rows = mi_row + hbs < pcs->ppcs->av1_cm->mi_rows;
+    const int has_cols = mi_col + hbs < pcs->ppcs->av1_cm->mi_cols;
 
     // If block has no valid partitions (i.e. must be SPLIT) exit immediately.
     // For an incomplete block if SQ shape is not allowed, H or V may still be allowed, but only
@@ -1579,9 +1577,9 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
             uint8_t sb_max_sq_size = ref_obj_l0->sb_max_sq_size[ctx->sb_index];
 
             if (pcs->slice_type == B_SLICE && is_ref_l1_avail && pcs->ppcs->ref_list1_count_try) {
-                ReferenceObject* ref_obj_l1   = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
-                sb_min_sq_size                = MIN(sb_min_sq_size, ref_obj_l1->sb_min_sq_size[ctx->sb_index]);
-                sb_max_sq_size                = MAX(sb_max_sq_size, ref_obj_l1->sb_max_sq_size[ctx->sb_index]);
+                ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
+                sb_min_sq_size              = MIN(sb_min_sq_size, ref_obj_l1->sb_min_sq_size[ctx->sb_index]);
+                sb_max_sq_size              = MAX(sb_max_sq_size, ref_obj_l1->sb_max_sq_size[ctx->sb_index]);
             }
 
             if ((sq_size == 128 && pcs->scs->super_block_size == 128) ||
@@ -2034,10 +2032,6 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
     }
 }
 
-
-
-
-
 static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx) {
     if (!ctx->palette_buffer) {
         SVT_MALLOC_OBJECT(ctx->palette_buffer);
@@ -2100,15 +2094,15 @@ static SvtErrorType rtime_alloc_palette_search_buffers(ModeDecisionContext* ctx)
  ********************************************************************************/
 void* svt_aom_mode_decision_kernel(void* input_ptr) {
     // Context & SCS & PCS
-    ThreadContext*   thread_ctx = (ThreadContext*)input_ptr;
-    EncDecContext*   ed_ctx     = (EncDecContext*)thread_ctx->priv;
+    ThreadContext* thread_ctx = (ThreadContext*)input_ptr;
+    EncDecContext* ed_ctx     = (EncDecContext*)thread_ctx->priv;
 
     // Input
     ObjectWrapper* enc_dec_tasks_wrapper;
 
     // Output
-    ObjectWrapper*   enc_dec_results_wrapper;
-    EncDecResults*   enc_dec_results;
+    ObjectWrapper* enc_dec_results_wrapper;
+    EncDecResults* enc_dec_results;
     // SB Loop variables
     SuperBlock* sb_ptr;
     uint16_t    sb_index;
@@ -2177,8 +2171,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                 svt_aom_init_enc_dec_segement(pcs->ppcs);
 
                 // post tile based encdec task
-                ObjectWrapper*   enc_dec_re_encode_tasks_wrapper;
-                uint16_t         tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
+                ObjectWrapper* enc_dec_re_encode_tasks_wrapper;
+                uint16_t       tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
                 for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
                     svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr, &enc_dec_re_encode_tasks_wrapper);
 
@@ -2374,33 +2368,33 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
                             // Save a clean copy of the neighbor arrays
                             svt_aom_copy_neighbour_arrays(pcs,
-                                                            ed_ctx->md_ctx,
-                                                            MD_NEIGHBOR_ARRAY_INDEX,
-                                                            MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX,
-                                                            scs->seq_header.sb_size,
-                                                            sb_origin_y >> MI_SIZE_LOG2,
-                                                            sb_origin_x >> MI_SIZE_LOG2);
+                                                          ed_ctx->md_ctx,
+                                                          MD_NEIGHBOR_ARRAY_INDEX,
+                                                          MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX,
+                                                          scs->seq_header.sb_size,
+                                                          sb_origin_y >> MI_SIZE_LOG2,
+                                                          sb_origin_x >> MI_SIZE_LOG2);
 
                             set_blocks_to_be_tested(scs, pcs, md_ctx, md_ctx->mds, 0);
                             // PD0 MD Tool(s) : ME_MV(s) as INTER candidate(s), DC as INTRA candidate, luma only, Frequency domain SSE,
                             // no fast rate (no MVP table generation), MDS0 then MDS3, reduced NIC(s), 1 ref per list,..
                             svt_aom_init_sb_data(scs, pcs, md_ctx);
                             svt_aom_pick_partition(scs,
-                                                    pcs,
-                                                    ed_ctx->md_ctx,
-                                                    md_ctx->mds,
-                                                    md_ctx->pc_tree,
-                                                    md_ctx->sb_origin_y >> 2,
-                                                    md_ctx->sb_origin_x >> 2);
+                                                   pcs,
+                                                   ed_ctx->md_ctx,
+                                                   md_ctx->mds,
+                                                   md_ctx->pc_tree,
+                                                   md_ctx->sb_origin_y >> 2,
+                                                   md_ctx->sb_origin_x >> 2);
                             // Re-build mdc_blk_ptr for the 2nd PD Pass [PD_PASS_1]
                             // Reset neighbor information to current SB @ position (0,0)
                             svt_aom_copy_neighbour_arrays(pcs,
-                                                            ed_ctx->md_ctx,
-                                                            MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX,
-                                                            MD_NEIGHBOR_ARRAY_INDEX,
-                                                            scs->seq_header.sb_size,
-                                                            sb_origin_y >> MI_SIZE_LOG2,
-                                                            sb_origin_x >> MI_SIZE_LOG2);
+                                                          ed_ctx->md_ctx,
+                                                          MULTI_STAGE_PD_NEIGHBOR_ARRAY_INDEX,
+                                                          MD_NEIGHBOR_ARRAY_INDEX,
+                                                          scs->seq_header.sb_size,
+                                                          sb_origin_y >> MI_SIZE_LOG2,
+                                                          sb_origin_x >> MI_SIZE_LOG2);
                             // Perform Pred_0 depth refinement - add depth(s) to be considered in the next stage(s)
                             perform_pred_depth_refinement(pcs,
                                                           ed_ctx->md_ctx,
@@ -2433,13 +2427,13 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
                         // PD1 MD Tool(s): default MD Tool(s)
                         svt_aom_init_sb_data(scs, pcs, md_ctx);
-                            svt_aom_pick_partition(scs,
-                                                   pcs,
-                                                   ed_ctx->md_ctx,
-                                                   md_ctx->mds,
-                                                   md_ctx->pc_tree,
-                                                   md_ctx->sb_origin_y >> 2,
-                                                   md_ctx->sb_origin_x >> 2);
+                        svt_aom_pick_partition(scs,
+                                               pcs,
+                                               ed_ctx->md_ctx,
+                                               md_ctx->mds,
+                                               md_ctx->pc_tree,
+                                               md_ctx->sb_origin_y >> 2,
+                                               md_ctx->sb_origin_x >> 2);
                         //  Encode Pass
                         if (!ed_ctx->md_ctx->bypass_encdec) {
                             ed_ctx->coded_area_sb    = 0;
@@ -2560,8 +2554,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     mdc_init_qp_update(pcs);
                     // init segment for re-encode frame
                     svt_aom_init_enc_dec_segement(pcs->ppcs);
-                    ObjectWrapper*   enc_dec_re_encode_tasks_wrapper;
-                    uint16_t         tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
+                    ObjectWrapper* enc_dec_re_encode_tasks_wrapper;
+                    uint16_t       tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
                     for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
                         svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr, &enc_dec_re_encode_tasks_wrapper);
 

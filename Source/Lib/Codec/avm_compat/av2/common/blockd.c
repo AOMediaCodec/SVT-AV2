@@ -29,34 +29,39 @@ PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO* mi) {
     return mi->joint_y_mode_delta_angle;
 }
 
-void av2_reset_is_mi_coded_map(MACROBLOCKD *xd, int stride) {
+void av2_reset_is_mi_coded_map(MACROBLOCKD* xd, int stride) {
     av2_zero(xd->is_mi_coded);
     xd->is_mi_coded_stride = stride;
 }
 
-void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
-                                                         BLOCK_SIZE sb_size) {
-    const int mi_row = xd->mi_row;
-    const int mi_col = xd->mi_col;
-    const int sb_mi_size = mi_size_wide[sb_size];
+void av2_mark_block_as_coded(MACROBLOCKD* xd, BLOCK_SIZE bsize, BLOCK_SIZE sb_size) {
+    const int mi_row        = xd->mi_row;
+    const int mi_col        = xd->mi_col;
+    const int sb_mi_size    = mi_size_wide[sb_size];
     const int mi_row_offset = mi_row & (sb_mi_size - 1);
     const int mi_col_offset = mi_col & (sb_mi_size - 1);
 
-    for (int r = 0; r < mi_size_high[bsize]; ++r)
+    for (int r = 0; r < mi_size_high[bsize]; ++r) {
         for (int c = 0; c < mi_size_wide[bsize]; ++c) {
-            const int pos =
-                    (mi_row_offset + r) * xd->is_mi_coded_stride + mi_col_offset + c;
+            const int pos = (mi_row_offset + r) * xd->is_mi_coded_stride + mi_col_offset + c;
             switch (xd->tree_type) {
-                case SHARED_PART:
-                    xd->is_mi_coded[0][pos] = 1;
-                    xd->is_mi_coded[1][pos] = 1;
-                    break;
-                case LUMA_PART: xd->is_mi_coded[0][pos] = 1; break;
-                case CHROMA_PART: xd->is_mi_coded[1][pos] = 1; break;
-                default: assert(0 && "Invalid tree type");
+            case SHARED_PART:
+                xd->is_mi_coded[0][pos] = 1;
+                xd->is_mi_coded[1][pos] = 1;
+                break;
+            case LUMA_PART:
+                xd->is_mi_coded[0][pos] = 1;
+                break;
+            case CHROMA_PART:
+                xd->is_mi_coded[1][pos] = 1;
+                break;
+            default:
+                assert(0 && "Invalid tree type");
             }
         }
+    }
 }
+
 //
 //void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
 //                                 BLOCK_SIZE bsize, BLOCK_SIZE sb_size) {
@@ -105,32 +110,36 @@ void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
 //    }
 //}
 
-PARTITION_TREE *av2_alloc_ptree_node(PARTITION_TREE *parent, int index) {
-  PARTITION_TREE *ptree = NULL;
-  //struct avm_internal_error_info error;
+PARTITION_TREE* av2_alloc_ptree_node(PARTITION_TREE* parent, int index) {
+    PARTITION_TREE* ptree = NULL;
+    //struct avm_internal_error_info error;
 
-  //AVM_CHECK_MEM_ERROR(&error, ptree, avm_calloc(1, sizeof(*ptree)));
-  SVT_CALLOC(ptree, 1, sizeof(*ptree));
+    //AVM_CHECK_MEM_ERROR(&error, ptree, avm_calloc(1, sizeof(*ptree)));
+    SVT_NO_THROW_CALLOC(ptree, 1, sizeof(*ptree));
 
-  ptree->parent = parent;
-  ptree->index = index;
-  ptree->partition = PARTITION_INVALID;
-  ptree->is_settled = 0;
-  for (int i = 0; i < 4; ++i) ptree->sub_tree[i] = NULL;
+    ptree->parent     = parent;
+    ptree->index      = index;
+    ptree->partition  = PARTITION_INVALID;
+    ptree->is_settled = 0;
+    for (int i = 0; i < 4; ++i) {
+        ptree->sub_tree[i] = NULL;
+    }
 
-  return ptree;
+    return ptree;
 }
 
-void av2_free_ptree_recursive(PARTITION_TREE *ptree) {
-  if (ptree == NULL) return;
+void av2_free_ptree_recursive(PARTITION_TREE* ptree) {
+    if (ptree == NULL) {
+        return;
+    }
 
-  for (int i = 0; i < 4; ++i) {
-    av2_free_ptree_recursive(ptree->sub_tree[i]);
-    ptree->sub_tree[i] = NULL;
-  }
+    for (int i = 0; i < 4; ++i) {
+        av2_free_ptree_recursive(ptree->sub_tree[i]);
+        ptree->sub_tree[i] = NULL;
+    }
 
-  //avm_free(ptree);
-  SVT_FREE(ptree);
+    //avm_free(ptree);
+    SVT_FREE(ptree);
 }
 
 //void av2_reset_ptree_in_sbi(SB_INFO *sbi, TREE_TYPE tree_type) {

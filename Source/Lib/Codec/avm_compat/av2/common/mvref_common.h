@@ -20,7 +20,6 @@
 extern "C" {
 #endif
 
-
 #define MVREF_ROWS 1
 #define MVREF_COLS 2
 
@@ -28,8 +27,8 @@ extern "C" {
 #define REFMVS_LIMIT ((1 << 11) - 1)
 
 typedef struct position {
-  int row;
-  int col;
+    int row;
+    int col;
 } POSITION;
 
 #define MAX_OFFSET_WIDTH 64
@@ -153,16 +152,16 @@ typedef struct position {
 // }
 //
 // clamp_mv_ref
-#define MV_BORDER (16 << 3)  // Allow 16 pels in 1/8th pel units
+#define MV_BORDER (16 << 3) // Allow 16 pels in 1/8th pel units
 
-static INLINE void clamp_mv_ref(MV *mv, int bw, int bh, const MACROBLOCKD *xd) {
-  const SubpelMvLimits mv_limits = {
-    xd->mb_to_left_edge - GET_MV_SUBPEL(bw) - MV_BORDER,
-    xd->mb_to_right_edge + GET_MV_SUBPEL(bw) + MV_BORDER,
-    xd->mb_to_top_edge - GET_MV_SUBPEL(bh) - MV_BORDER,
-    xd->mb_to_bottom_edge + GET_MV_SUBPEL(bh) + MV_BORDER
-  };
-  //clamp_mv(mv, &mv_limits);
+static INLINE void clamp_mv_ref(MV* mv, int bw, int bh, const MACROBLOCKD* xd) {
+    const SubpelMvLimits mv_limits = {xd->mb_to_left_edge - GET_MV_SUBPEL(bw) - MV_BORDER,
+                                      xd->mb_to_right_edge + GET_MV_SUBPEL(bw) + MV_BORDER,
+                                      xd->mb_to_top_edge - GET_MV_SUBPEL(bh) - MV_BORDER,
+                                      xd->mb_to_bottom_edge + GET_MV_SUBPEL(bh) + MV_BORDER};
+    UNUSED(mv);
+    UNUSED(mv_limits);
+    //clamp_mv(mv, &mv_limits);
 }
 
 // static INLINE int opfl_get_subblock_size(int bw, int bh, int plane,
@@ -305,11 +304,10 @@ static INLINE void clamp_mv_ref(MV *mv, int bw, int bh, const MACROBLOCKD *xd) {
 //   return res;
 // }
 
-static INLINE int_mv get_block_mv(const MB_MODE_INFO *candidate,
-                                  const SUBMB_INFO *submi, int which_mv) {
-  return is_warp_mode(candidate->motion_mode) ? submi->mv[which_mv]
-                                              : candidate->mv[which_mv];
+static INLINE int_mv get_block_mv(const MB_MODE_INFO* candidate, const SUBMB_INFO* submi, int which_mv) {
+    return is_warp_mode(candidate->motion_mode) ? submi->mv[which_mv] : candidate->mv[which_mv];
 }
+
 // return derive MV from the ref_warp_model
 // ref_warp_model is extracted from the WRL listb before calling this function
 // static INLINE int_mv get_mv_from_wrl(const MACROBLOCKD *xd,
@@ -325,18 +323,13 @@ static INLINE int_mv get_block_mv(const MB_MODE_INFO *candidate,
 //
 // Checks that the given mi_row, mi_col and search point
 // are inside the borders of the tile.
-static INLINE int is_inside(const TileInfo *const tile, int mi_col, int mi_row,
-                            const POSITION *mi_pos) {
-  return !(mi_row + mi_pos->row < tile->mi_row_start ||
-           mi_col + mi_pos->col < tile->mi_col_start ||
-           mi_row + mi_pos->row >= tile->mi_row_end ||
-           mi_col + mi_pos->col >= tile->mi_col_end);
+static INLINE int is_inside(const TileInfo* const tile, int mi_col, int mi_row, const POSITION* mi_pos) {
+    return !(mi_row + mi_pos->row < tile->mi_row_start || mi_col + mi_pos->col < tile->mi_col_start ||
+             mi_row + mi_pos->row >= tile->mi_row_end || mi_col + mi_pos->col >= tile->mi_col_end);
 }
 
-static INLINE int find_valid_col_offset(const TileInfo *const tile, int mi_col,
-                                        int col_offset) {
-  return clamp(col_offset, tile->mi_col_start - mi_col,
-               tile->mi_col_end - mi_col - 1);
+static INLINE int find_valid_col_offset(const TileInfo* const tile, int mi_col, int col_offset) {
+    return clamp(col_offset, tile->mi_col_start - mi_col, tile->mi_col_end - mi_col - 1);
 }
 
 // Converts a pair of distinct indices (rf) each in [0, n-1],
@@ -347,53 +340,53 @@ static INLINE int find_valid_col_offset(const TileInfo *const tile, int mi_col,
 //                 (2, 2), (2, 3), ..., (2, n-1),
 //                                 ...
 //                                      (n-1, n-1)
-static INLINE int8_t single2comb(int n, const int8_t *const rf) {
-  assert(rf[0] < n && rf[1] < n);
+static INLINE int8_t single2comb(int n, const int8_t* const rf) {
+    assert(rf[0] < n && rf[1] < n);
 
-  int8_t rfr[2] = { rf[0], rf[1] };
-  if (rf[1] < rf[0]) {
-    rfr[0] = rf[1];
-    rfr[1] = rf[0];
-  }
-  int off = (n + 1) * rfr[0] - rfr[0] * (rfr[0] + 1) / 2;
-  int combindex = off + rfr[1] - rfr[0];
-  assert(combindex >= 0 &&
-         combindex < (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 1) / 2));
-  return combindex;
+    int8_t rfr[2] = {rf[0], rf[1]};
+    if (rf[1] < rf[0]) {
+        rfr[0] = rf[1];
+        rfr[1] = rf[0];
+    }
+    int off       = (n + 1) * rfr[0] - rfr[0] * (rfr[0] + 1) / 2;
+    int combindex = off + rfr[1] - rfr[0];
+    assert(combindex >= 0 && combindex < (INTER_REFS_PER_FRAME * (INTER_REFS_PER_FRAME + 1) / 2));
+    return combindex;
 }
+
 //
 // Converts a combined index in [0, n*(n+1)/2] to a pair of single
 // ref indices (rf) each in [0, n-1]. See comment above for order
 // of the combined indexing.
-static INLINE void comb2single(int n, int8_t combindex, int8_t *rf) {
-  assert(combindex < n * (n + 1) / 2);
-  int i = n, j = n;
-  rf[0] = 0;
-  // Starting form n-1, keep reducing the row length by 1 until
-  // combindex < i
-  while (i <= combindex) {
-    rf[0]++;
-    j--;
-    i += j;
-  }
-  rf[1] = combindex - i + j + rf[0];
-  assert(rf[0] >= 0);
-  assert(rf[1] >= rf[0]);
+static INLINE void comb2single(int n, int8_t combindex, int8_t* rf) {
+    assert(combindex < n * (n + 1) / 2);
+    int i = n, j = n;
+    rf[0] = 0;
+    // Starting form n-1, keep reducing the row length by 1 until
+    // combindex < i
+    while (i <= combindex) {
+        rf[0]++;
+        j--;
+        i += j;
+    }
+    rf[1] = combindex - i + j + rf[0];
+    assert(rf[0] >= 0);
+    assert(rf[1] >= rf[0]);
 }
 
-static INLINE int8_t av2_ref_frame_type(const MV_REFERENCE_FRAME *const rf) {
-  if (!is_inter_ref_frame(rf[0])) {
-    // Intra or invalid
-    return rf[0];
-  } else if (!is_inter_ref_frame(rf[1])) {
-    // single ref
-    return rf[0];
-  } else {
-    // compound ref
-    assert(rf[0] < INTER_REFS_PER_FRAME);
-    assert(rf[1] < INTER_REFS_PER_FRAME);
-    return single2comb(INTER_REFS_PER_FRAME, rf) + INTER_REFS_PER_FRAME;
-  }
+static INLINE int8_t av2_ref_frame_type(const MV_REFERENCE_FRAME* const rf) {
+    if (!is_inter_ref_frame(rf[0])) {
+        // Intra or invalid
+        return rf[0];
+    } else if (!is_inter_ref_frame(rf[1])) {
+        // single ref
+        return rf[0];
+    } else {
+        // compound ref
+        assert(rf[0] < INTER_REFS_PER_FRAME);
+        assert(rf[1] < INTER_REFS_PER_FRAME);
+        return single2comb(INTER_REFS_PER_FRAME, rf) + INTER_REFS_PER_FRAME;
+    }
 }
 
 /*!\brief Return ref_mv_idx_type of the current coding block
@@ -419,18 +412,16 @@ static INLINE int8_t av2_ref_frame_type(const MV_REFERENCE_FRAME *const rf) {
 //   return;
 // }
 //
-static INLINE void av2_set_ref_frame(MV_REFERENCE_FRAME *rf,
-                                     MV_REFERENCE_FRAME ref_frame_type) {
-  if (ref_frame_type == INTRA_FRAME || is_tip_ref_frame(ref_frame_type) ||
-      ref_frame_type < INTER_REFS_PER_FRAME) {
-    rf[0] = ref_frame_type;
-    rf[1] = NONE_FRAME;
-  } else {
-    comb2single(INTER_REFS_PER_FRAME, ref_frame_type - INTER_REFS_PER_FRAME,
-                rf);
-  }
-  return;
+static INLINE void av2_set_ref_frame(MV_REFERENCE_FRAME* rf, MV_REFERENCE_FRAME ref_frame_type) {
+    if (ref_frame_type == INTRA_FRAME || is_tip_ref_frame(ref_frame_type) || ref_frame_type < INTER_REFS_PER_FRAME) {
+        rf[0] = ref_frame_type;
+        rf[1] = NONE_FRAME;
+    } else {
+        comb2single(INTER_REFS_PER_FRAME, ref_frame_type - INTER_REFS_PER_FRAME, rf);
+    }
+    return;
 }
+
 //
 // static INLINE int16_t av2_mode_context_pristine(
 //     const int16_t *const mode_context, const MV_REFERENCE_FRAME *const rf) {
@@ -478,27 +469,23 @@ static INLINE void av2_set_ref_frame(MV_REFERENCE_FRAME *rf,
 //
 // TODO(jingning): Consider the use of lookup table for (num / den)
 // altogether.
-static int div_mult[32] = { 0,    16384, 8192, 5461, 4096, 3276, 2730, 2340,
-                            2048, 1820,  1638, 1489, 1365, 1260, 1170, 1092,
-                            1024, 963,   910,  862,  819,  780,  744,  712,
-                            682,  655,   630,  606,  585,  564,  546,  528 };
+static int div_mult[32] = {0,    16384, 8192, 5461, 4096, 3276, 2730, 2340, 2048, 1820, 1638,
+                           1489, 1365,  1260, 1170, 1092, 1024, 963,  910,  862,  819,  780,
+                           744,  712,   682,  655,  630,  606,  585,  564,  546,  528};
 
-static AVM_INLINE void get_mv_projection_clamp(MV *output, MV ref, int num,
-                                               int den, int clamp_min,
-                                               int clamp_max) {
-  den = AVMMIN(den, MAX_FRAME_DISTANCE);
-  num = num > 0 ? AVMMIN(num, MAX_FRAME_DISTANCE)
-                : AVMMAX(num, -MAX_FRAME_DISTANCE);
-  const int64_t scale_mv_row = (int64_t)ref.row * num * div_mult[den];
-  const int mv_row = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_row, 14);
-  const int64_t scale_mv_col = (int64_t)ref.col * num * div_mult[den];
-  const int mv_col = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_col, 14);
-  output->row = (MV_COMP_DATA_TYPE)clamp(mv_row, clamp_min, clamp_max);
-  output->col = (MV_COMP_DATA_TYPE)clamp(mv_col, clamp_min, clamp_max);
+static AVM_INLINE void get_mv_projection_clamp(MV* output, MV ref, int num, int den, int clamp_min, int clamp_max) {
+    den                        = AVMMIN(den, MAX_FRAME_DISTANCE);
+    num                        = num > 0 ? AVMMIN(num, MAX_FRAME_DISTANCE) : AVMMAX(num, -MAX_FRAME_DISTANCE);
+    const int64_t scale_mv_row = (int64_t)ref.row * num * div_mult[den];
+    const int     mv_row       = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_row, 14);
+    const int64_t scale_mv_col = (int64_t)ref.col * num * div_mult[den];
+    const int     mv_col       = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_col, 14);
+    output->row                = (MV_COMP_DATA_TYPE)clamp(mv_row, clamp_min, clamp_max);
+    output->col                = (MV_COMP_DATA_TYPE)clamp(mv_col, clamp_min, clamp_max);
 }
 
-static AVM_INLINE void get_mv_projection(MV *output, MV ref, int num, int den) {
-  get_mv_projection_clamp(output, ref, num, den, MV_LOW + 1, MV_UPP - 1);
+static AVM_INLINE void get_mv_projection(MV* output, MV ref, int num, int den) {
+    get_mv_projection_clamp(output, ref, num, den, MV_LOW + 1, MV_UPP - 1);
 }
 
 // void av2_setup_frame_buf_refs(AV2_COMMON *cm);
@@ -584,15 +571,11 @@ static AVM_INLINE void get_mv_projection(MV *output, MV ref, int num, int den) {
 // The global_mvs output parameter points to an array of REF_FRAMES elements.
 // The caller may pass a null global_mvs if it does not need the global_mvs
 // output.
-void av2_find_mv_refs(
-  const AV2_COMMON *cm, const MACROBLOCKD *xd, MB_MODE_INFO *mi,
-  MV_REFERENCE_FRAME ref_frame, uint8_t ref_mv_count[MODE_CTX_REF_FRAMES],
-  CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
-  uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE],
-  int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES], int_mv *global_mvs,
-  WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
-  int max_num_of_warp_candidates,
-  uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
+void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO* mi, MV_REFERENCE_FRAME ref_frame,
+                      uint8_t ref_mv_count[MODE_CTX_REF_FRAMES], CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
+                      uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE], int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES],
+                      int_mv* global_mvs, WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
+                      int max_num_of_warp_candidates, uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
 //
 // void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]);
 //
@@ -1318,4 +1301,4 @@ void av2_find_mv_refs(
 // #endif
 //
 
-#endif  // AVM_AV2_COMMON_MVREF_COMMON_H_
+#endif // AVM_AV2_COMMON_MVREF_COMMON_H_

@@ -24,7 +24,6 @@ extern "C" {
 
 extern aom_highbd_convolve_fn_t svt_aom_convolveHbd[/*subX*/ 2][/*subY*/ 2][/*bi*/ 2];
 
-
 SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors sf_identity, uint32_t interp_filters,
                                          BlkStruct* blk_ptr, Mv mv, uint16_t pu_origin_x, uint16_t pu_origin_y,
                                          uint8_t bwidth, uint8_t bheight, PictureBufferDesc* ref_pic_list0,
@@ -33,13 +32,12 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
                                       WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
                                       BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
-                                      bool use_precomputed_ii,
-                                      struct ModeDecisionContext* ctx, NeighborArrayUnit* recon_neigh_y,
-                                      NeighborArrayUnit* recon_neigh_cb, NeighborArrayUnit* recon_neigh_cr,
-                                      PictureBufferDesc* ref_pic_0, PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x,
-                                      uint16_t ref_origin_y, PictureBufferDesc* pred_pic, uint16_t dst_origin_x,
-                                      uint16_t dst_origin_y, uint32_t component_mask, uint8_t bit_depth,
-                                      uint8_t is_16bit_pipeline);
+                                      bool use_precomputed_ii, struct ModeDecisionContext* ctx,
+                                      NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
+                                      NeighborArrayUnit* recon_neigh_cr, PictureBufferDesc* ref_pic_0,
+                                      PictureBufferDesc* ref_pic_1, uint16_t ref_origin_x, uint16_t ref_origin_y,
+                                      PictureBufferDesc* pred_pic, uint16_t dst_origin_x, uint16_t dst_origin_y,
+                                      uint32_t component_mask, uint8_t bit_depth, uint8_t is_16bit_pipeline);
 void         svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                 ModeDecisionCandidate* cand);
 bool         svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
@@ -72,8 +70,8 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                       uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,
                                       uint8_t is16bit, bool is_wm, WarpedMotionParams* wm_params);
 
-PictureBufferDesc*   svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
-void                 svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
+PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
+void               svt_aom_get_recon_pic(PictureControlSet* pcs, PictureBufferDesc** recon_ptr, bool is_highbd);
 
 #ifdef __cplusplus
 }

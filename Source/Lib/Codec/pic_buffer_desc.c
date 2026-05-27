@@ -341,9 +341,9 @@ Update the parameters in pic_buf for changing the resolution on the fly
 similar to svt_recon_picture_buffer_desc_ctor, but no allocation is done.
  *****************************************/
 SvtErrorType svt_recon_picture_buffer_desc_update(PictureBufferDesc* pic_buf, Ptr object_init_data_ptr) {
-    PictureBufferDescInitData*   pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
-    const uint16_t               ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t               ss_y =
+    PictureBufferDescInitData* pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
+    const uint16_t             ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t             ss_y =
         ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
     // Set the Picture Buffer Static variables
@@ -374,9 +374,9 @@ SvtErrorType svt_recon_picture_buffer_desc_update(PictureBufferDesc* pic_buf, Pt
  *  the descriptor.
  *****************************************/
 SvtErrorType svt_recon_picture_buffer_desc_ctor(PictureBufferDesc* pic_buf, Ptr object_init_data_ptr) {
-    PictureBufferDescInitData*   pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
-    const uint16_t               ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
-    const uint16_t               ss_y =
+    PictureBufferDescInitData* pic_buf_init_data = (PictureBufferDescInitData*)object_init_data_ptr;
+    const uint16_t             ss_x              = (pic_buf_init_data->color_format == SVT_YUV444 ? 0 : 1);
+    const uint16_t             ss_y =
         ((pic_buf_init_data->color_format == SVT_YUV444 || pic_buf_init_data->color_format == SVT_YUV422) ? 0 : 1);
 
     uint32_t bytes_per_pixel = (pic_buf_init_data->bit_depth == SVT_EIGHT_BIT) ? 1 : 2;

@@ -1361,4 +1361,3 @@ void svt_aom_highbd_blend_a64_d16_mask_avx2(uint8_t* dst8, uint32_t dst_stride, 
                                             bd);
     }
 }
-

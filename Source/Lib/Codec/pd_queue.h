@@ -21,10 +21,10 @@
  * PA Reference Queue Entry
  ************************************************/
 typedef struct PaReferenceEntry {
-    Dctor            dctor;
-    ObjectWrapper*   input_object_ptr;
-    ObjectWrapper*   y8b_wrapper;
-    uint64_t         picture_number;
+    Dctor          dctor;
+    ObjectWrapper* input_object_ptr;
+    ObjectWrapper* y8b_wrapper;
+    uint64_t       picture_number;
     // The entry will be valid when it represents a valid DPB entry.
     // This is used in case the DPB is accessed before being populated,
     // and for when the DPB is cleared at EOS.

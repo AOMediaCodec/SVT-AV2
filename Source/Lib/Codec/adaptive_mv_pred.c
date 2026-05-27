@@ -55,10 +55,10 @@ static INLINE int32_t is_inside(const SV1_TileInfo* const tile, int32_t mi_col, 
 
 static INLINE void SV1_clamp_mv_ref(Mv* mv, int32_t bw, int32_t bh, const MacroBlockD* xd) {
     SV1_clamp_mv(mv,
-             xd->mb_to_left_edge - bw * 8 - MV_BORDER,
-             xd->mb_to_right_edge + bw * 8 + MV_BORDER,
-             xd->mb_to_top_edge - bh * 8 - MV_BORDER,
-             xd->mb_to_bottom_edge + bh * 8 + MV_BORDER);
+                 xd->mb_to_left_edge - bw * 8 - MV_BORDER,
+                 xd->mb_to_right_edge + bw * 8 + MV_BORDER,
+                 xd->mb_to_top_edge - bh * 8 - MV_BORDER,
+                 xd->mb_to_bottom_edge + bh * 8 + MV_BORDER);
 }
 
 static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvReferenceFrame rf[2], uint8_t* refmv_count,
@@ -121,13 +121,14 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
                     const int cand_to_ref_dist =
                         cm->child_pcs->ref_frame_relative_dist[candidate->block_mi.ref_frame[ref]];
 
-                    const int is_gm_block = SV1_is_global_mv_block(candidate->block_mi.mode,
-                                                               candidate->bsize,
-                                                               gm_params[candidate->block_mi.ref_frame[ref]].wmtype);
-                    const Mv  cand_refmv  = is_gm_block ? gm_mv_candidates[0]
-                          : (candidate->block_mi.ref_frame[1] <= SV1_INTRA_FRAME && ref == 1)
-                          ? zero
-                          : get_block_mv(candidate, ref);
+                    const int is_gm_block = SV1_is_global_mv_block(
+                        candidate->block_mi.mode,
+                        candidate->bsize,
+                        gm_params[candidate->block_mi.ref_frame[ref]].wmtype);
+                    const Mv cand_refmv = is_gm_block ? gm_mv_candidates[0]
+                        : (candidate->block_mi.ref_frame[1] <= SV1_INTRA_FRAME && ref == 1)
+                        ? zero
+                        : get_block_mv(candidate, ref);
 
                     const int allow_hp_mv      = cm->child_pcs->ppcs->frm_hdr.allow_high_precision_mv;
                     const int force_integer_mv = cm->child_pcs->ppcs->frm_hdr.force_integer_mv;
@@ -889,10 +890,11 @@ static AOM_INLINE void fill_mvp_from_derived_smvp(const MvReferenceFrame rf[2], 
 #endif
 
 // Setup the MVP list for one ref frame
-void SV1_setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroBlockD* xd, MvReferenceFrame ref_frame,
-                       uint8_t* refmv_count, CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], Mv* gm_mv_candidates,
-                       const WarpedMotionParams* gm_params, int32_t mi_row, int32_t mi_col, ModeDecisionContext* ctx,
-                       uint8_t symteric_refs, Mv* mv_ref0, int16_t* mode_context) {
+void SV1_setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroBlockD* xd,
+                           MvReferenceFrame ref_frame, uint8_t* refmv_count,
+                           CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], Mv* gm_mv_candidates,
+                           const WarpedMotionParams* gm_params, int32_t mi_row, int32_t mi_col,
+                           ModeDecisionContext* ctx, uint8_t symteric_refs, Mv* mv_ref0, int16_t* mode_context) {
     const int32_t             bs             = AOMMAX(xd->n8_w, xd->n8_h);
     const int32_t             has_tr         = has_top_right(pcs->scs->seq_header.sb_size, xd, mi_row, mi_col, bs);
     const SV1_TileInfo* const tile           = &xd->tile;
@@ -1439,7 +1441,7 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
                         bsize,
                         chroma_ref_info,
                         parent ? &parent->chroma_ref_info : NULL,
-                        parent ? parent->bsize : BLOCK_INVALID,
+                        parent ? (BLOCK_SIZE)parent->bsize : BLOCK_INVALID,
                         parent ? parent->partition : PARTITION_NONE,
                         xd->plane[1].subsampling_x,
                         xd->plane[1].subsampling_y);
@@ -1457,10 +1459,10 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
 }
 
 static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    MACROBLOCK* const    x               = ctx->blk_ptr->av2x;
-    PictureBufferDesc*   input_pic16b    = pcs->input_frame16bit;
-    const uint32_t       y_origin_index  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
-    const uint32_t       uv_origin_index = ((uint32_t)ctx->round_origin_x >> 1) +
+    MACROBLOCK* const  x               = ctx->blk_ptr->av2x;
+    PictureBufferDesc* input_pic16b    = pcs->input_frame16bit;
+    const uint32_t     y_origin_index  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
+    const uint32_t     uv_origin_index = ((uint32_t)ctx->round_origin_x >> 1) +
         ((uint32_t)ctx->round_origin_y >> 1) * input_pic16b->u_stride;
 
     for (int32_t plane = 0; plane < 3; ++plane) {
@@ -1495,16 +1497,14 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
-       
-        xd->mi[0]->region_type = frame_is_intra_only(cm) ? INTRA_REGION:
-            MIXED_INTER_INTRA_REGION;
-    
+
+        xd->mi[0]->region_type = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
 
         setup_src_planes(pcs, ctx);
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
 
-        xd->is_mi_coded[0] = ctx->is_mi_coded[0];
-        xd->is_mi_coded[1] = ctx->is_mi_coded[1];
+        xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
+        xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
         xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
     }
     SV1_TileInfo* tile = &ctx->sb_ptr->tile_info;
@@ -1659,19 +1659,19 @@ void svt_aom_generate_av1_mvp_table(ModeDecisionContext* ctx, BlkStruct* blk_ptr
         }
 
         SV1_setup_ref_mv_list(pcs,
-                          cm,
-                          xd,
-                          ref_frame,
-                          &xd->ref_mv_count[ref_frame],
-                          ctx->ref_mv_stack[ref_frame],
-                          gm_mv,
-                          pcs->ppcs->global_motion,
-                          mi_row,
-                          mi_col,
-                          ctx,
-                          symteric_refs,
-                          mv_ref0,
-                          &ctx->inter_mode_ctx[ref_frame]);
+                              cm,
+                              xd,
+                              ref_frame,
+                              &xd->ref_mv_count[ref_frame],
+                              ctx->ref_mv_stack[ref_frame],
+                              gm_mv,
+                              pcs->ppcs->global_motion,
+                              mi_row,
+                              mi_col,
+                              ctx,
+                              symteric_refs,
+                              mv_ref0,
+                              &ctx->inter_mode_ctx[ref_frame]);
     }
 }
 
@@ -1847,34 +1847,37 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     // Update AV2 mi_grid as well. AV2 structure has some geom info that needs to be updated
     // as well, since the mbmi is copied from the candidate.
     {
-        CommonModeInfoParams* mi_params = &pcs->ppcs->av2_cm->mi_params;
-        const int mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
-        const int mi_alloc_idx = get_alloc_mi_idx(mi_params, mi_row, mi_col);
+        CommonModeInfoParams* mi_params      = &pcs->ppcs->av2_cm->mi_params;
+        const int             mi_grid_idx    = get_mi_grid_idx(mi_params, mi_row, mi_col);
+        const int             mi_alloc_idx   = get_alloc_mi_idx(mi_params, mi_row, mi_col);
         mi_params->mi_grid_base[mi_grid_idx] = &mi_params->mi_alloc[mi_alloc_idx];
         // 'xd->mi' should point to an offset in 'mi_grid_base';
         //xd->mi = mi_params->mi_grid_base + mi_grid_idx;
         svt_memcpy(&mi_params->mi_alloc[mi_alloc_idx], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
 
         // Update geom info stored in mbmi
-        AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
-        MACROBLOCK* const  x = ctx->blk_ptr->av2x;
-        const int          bw = mi_size_wide[bsize];
-        const int          bh = mi_size_high[bsize];
+        AV2_COMMON* const  cm    = pcs->ppcs->av2_cm;
+        MACROBLOCK* const  x     = ctx->blk_ptr->av2x;
+        const int          bw    = mi_size_wide[bsize];
+        const int          bh    = mi_size_high[bsize];
         const int          x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int          y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
-        MACROBLOCKD* const xd = &x->e_mbd;
-        xd->tree_type = SHARED_PART;
+        MACROBLOCKD* const xd    = &x->e_mbd;
+        xd->tree_type            = SHARED_PART;
         //av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
 
-        MB_MODE_INFO* mbmi = xd->mi[0] = &mi_params->mi_alloc[mi_alloc_idx];
-        const BLOCK_SIZE av2_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        MB_MODE_INFO*    mbmi = xd->mi[0] = &mi_params->mi_alloc[mi_alloc_idx];
+        const BLOCK_SIZE av2_bsize        = mbmi->sb_type[xd->tree_type == CHROMA_PART];
         assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
-            mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
+                       mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
         assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
-        set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
+        set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
 
-        svt_copy_mi_map_grid((MbModeInfo**)(mi_params->mi_grid_base + mi_grid_idx), mi_params->mi_stride, (bheight >> MI_SIZE_LOG2), (bwidth >> MI_SIZE_LOG2));
+        svt_copy_mi_map_grid((MbModeInfo**)(mi_params->mi_grid_base + mi_grid_idx),
+                             mi_params->mi_stride,
+                             (bheight >> MI_SIZE_LOG2),
+                             (bwidth >> MI_SIZE_LOG2));
     }
 
     const int32_t offset = mi_row * mi_stride + mi_col;

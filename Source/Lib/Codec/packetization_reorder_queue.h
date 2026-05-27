@@ -24,9 +24,9 @@ extern "C" {
      * Packetization Reorder Queue Entry
      ************************************************/
 typedef struct PacketizationReorderEntry {
-    Dctor            dctor;
-    uint64_t         picture_number;
-    ObjectWrapper*   output_stream_wrapper_ptr;
+    Dctor          dctor;
+    uint64_t       picture_number;
+    ObjectWrapper* output_stream_wrapper_ptr;
 
     uint64_t start_time_seconds;
     uint64_t start_time_u_seconds;

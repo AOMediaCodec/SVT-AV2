@@ -51,10 +51,10 @@ enum {
 #define AOM_QM_BITS 5
 
 typedef struct DownScaledBufDescPtrArray {
-    PictureBufferDesc*   picture_ptr;
-    PictureBufferDesc*   quarter_picture_ptr;
-    PictureBufferDesc*   sixteenth_picture_ptr;
-    uint64_t             picture_number;
+    PictureBufferDesc* picture_ptr;
+    PictureBufferDesc* quarter_picture_ptr;
+    PictureBufferDesc* sixteenth_picture_ptr;
+    uint64_t           picture_number;
 } DownScaledBufDescPtrArray;
 
 typedef struct MacroblockPlane {
@@ -813,7 +813,7 @@ typedef struct PictureParentControlSet {
     uint8_t          tot_ref_frame_types;
 
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
-    uint8_t          av2_tot_ref_frame_types;
+    uint8_t            av2_tot_ref_frame_types;
 
     // Rate Control
     uint64_t                                total_num_bits;
@@ -837,14 +837,14 @@ typedef struct PictureParentControlSet {
     ObjectWrapper*            downscaled_pic_wrapper;
     DownScaledBufDescPtrArray ds_pics;
 
-    TPLData          tpl_data;
-    ObjectWrapper*   ref_y8b_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    TPLData        tpl_data;
+    ObjectWrapper* ref_y8b_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     // Pre Analysis
-    ObjectWrapper*   ref_pa_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint64_t         ref_pic_poc_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    uint16_t**       variance;
-    uint32_t         pre_assignment_buffer_count;
-    uint16_t         pic_avg_variance;
+    ObjectWrapper* ref_pa_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    uint64_t       ref_pic_poc_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    uint16_t**     variance;
+    uint32_t       pre_assignment_buffer_count;
+    uint16_t       pic_avg_variance;
 
     uint32_t*** picture_histogram;
     uint64_t    average_intensity_per_region[MAX_NUMBER_OF_REGIONS_IN_WIDTH][MAX_NUMBER_OF_REGIONS_IN_HEIGHT];
