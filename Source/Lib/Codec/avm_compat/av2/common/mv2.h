@@ -34,10 +34,12 @@ extern "C" {
 // #define MV_UPP (1 << MV_IN_USE_BITS)
 // #define MV_LOW (-(1 << MV_IN_USE_BITS))
 
-// #define MARK_MV_INVALID(mv)                \
-//   do {                                     \
-//     ((int_mv *)(mv))->as_int = INVALID_MV; \
-//   } while (0);
+/*
+#define MARK_MV_INVALID(mv)                \
+  do {                                     \
+    ((int_mv *)(mv))->as_int = INVALID_MV; \
+  } while (0);
+*/
 // #define CHECK_MV_EQUAL(x, y) (((x).row == (y).row) && ((x).col == (y).col))
 
 // Data type of MV component
@@ -47,28 +49,28 @@ extern "C" {
 
 // The motion vector in units of full pixel
 typedef struct fullpel_mv {
-  MV_COMP_DATA_TYPE row;
-  MV_COMP_DATA_TYPE col;
+    MV_COMP_DATA_TYPE row;
+    MV_COMP_DATA_TYPE col;
 } FULLPEL_MV;
 
 // The motion vector in units of 1/8-pel
 typedef struct mv {
-  MV_COMP_DATA_TYPE row;
-  MV_COMP_DATA_TYPE col;
+    MV_COMP_DATA_TYPE row;
+    MV_COMP_DATA_TYPE col;
 } MV;
 
 // static const MV kZeroMv = { 0, 0 };
 // static const FULLPEL_MV kZeroFullMv = { 0, 0 };
 
 typedef union int_mv {
-  MV_DATA_TYPE as_int;
-  MV as_mv;
-  FULLPEL_MV as_fullmv;
+    MV_DATA_TYPE as_int;
+    MV           as_mv;
+    FULLPEL_MV   as_fullmv;
 } int_mv; /* facilitates faster equality tests and copies */
 
 typedef struct mv32 {
-  int32_t row;
-  int32_t col;
+    int32_t row;
+    int32_t col;
 } MV32;
 
 // enum {
@@ -122,8 +124,10 @@ typedef struct mv32 {
 // #define MV_PREC_DOWN_CONTEXTS 2
 // #define FLEX_MV_COSTS_SIZE (MAX_NUM_OF_SUPPORTED_PRECISIONS - 1)
 // #define NUM_MV_PREC_MPP_CONTEXT 3
-// #define NUM_PB_FLEX_QUALIFIED_MAX_PREC \
-//   ((NUM_MV_PRECISIONS) - (MV_PRECISION_HALF_PEL))
+/*
+ #define NUM_PB_FLEX_QUALIFIED_MAX_PREC \
+   ((NUM_MV_PRECISIONS) - (MV_PRECISION_HALF_PEL))
+*/
 
 // #define MAX_NUM_SHELL_CLASS 17
 // // The mv limit for fullpel mvs
@@ -414,8 +418,10 @@ typedef struct mv32 {
 // #define WARP_PARAM_REDUCE_BITS 6
 // #define WARP_TRANS_INTEGER_BITS 12
 
-// #define WARPEDMODEL_TRANS_CLAMP \
-//   (1 << (WARPEDMODEL_PREC_BITS + WARP_TRANS_INTEGER_BITS - 1))
+/*
+ #define WARPEDMODEL_TRANS_CLAMP \
+   (1 << (WARPEDMODEL_PREC_BITS + WARP_TRANS_INTEGER_BITS - 1))
+*/
 // #define WARPEDMODEL_NONDIAGAFFINE_CLAMP (1 << (WARPEDMODEL_PREC_BITS - 3))
 
 // // Bits of subpel precision for warped interpolation
@@ -491,8 +497,10 @@ typedef struct mv32 {
 // #define GM_ABS_TRANS_BITS 14
 // #define GM_ABS_TRANS_ONLY_BITS 14
 // #define GM_TRANS_PREC_DIFF (WARPEDMODEL_PREC_BITS - GM_TRANS_PREC_BITS)
-// #define GM_TRANS_ONLY_PREC_DIFF \
-//   (WARPEDMODEL_PREC_BITS - GM_TRANS_ONLY_PREC_BITS)
+/*
+ #define GM_TRANS_ONLY_PREC_DIFF \
+   (WARPEDMODEL_PREC_BITS - GM_TRANS_ONLY_PREC_BITS)
+*/
 // #define GM_TRANS_DECODE_FACTOR (1 << GM_TRANS_PREC_DIFF)
 
 // #define GM_ALPHA_PREC_BITS 10
@@ -557,26 +565,26 @@ typedef struct mv32 {
 #define OFFSET_NONSPATIAL 0
 
 typedef struct candidate_mv {
-  int_mv this_mv;
-  int_mv comp_mv;
-  // Position of the candidate block relative to the current block.
-  // This is used to decide whether to signal the WARP_EXTEND mode,
-  // and to fetch the corresponding warp model if that is used
-  //
-  // Note(rachelbarker):
-  // If these are both set to OFFSET_NONSPATIAL, then this is a non-spatial
-  // candidate, and so does not allow WARP_EXTEND
-  int row_offset;
-  int col_offset;
-  // Record the cwp index of the neighboring blocks
-  int8_t cwp_idx;
+    int_mv this_mv;
+    int_mv comp_mv;
+    // Position of the candidate block relative to the current block.
+    // This is used to decide whether to signal the WARP_EXTEND mode,
+    // and to fetch the corresponding warp model if that is used
+    //
+    // Note(rachelbarker):
+    // If these are both set to OFFSET_NONSPATIAL, then this is a non-spatial
+    // candidate, and so does not allow WARP_EXTEND
+    int row_offset;
+    int col_offset;
+    // Record the cwp index of the neighboring blocks
+    int8_t cwp_idx;
 } CANDIDATE_MV;
 
 // structure of the warp-reference-list (WRL)
 // Each entry of the WRL contain warp parameter and projection type.
 typedef struct warp_candidate {
-  //WarpedMotionParams wm_params;
-  WarpProjectionType proj_type;
+    //WarpedMotionParams wm_params;
+    WarpProjectionType proj_type;
 } WARP_CANDIDATE;
 
 // static INLINE int is_zero_mv(const MV *mv) {
@@ -611,7 +619,7 @@ typedef struct warp_candidate {
 // }
 
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_MV_H_
+#endif // AVM_AV2_COMMON_MV_H_

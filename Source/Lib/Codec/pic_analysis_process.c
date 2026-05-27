@@ -1248,8 +1248,8 @@ void svt_aom_is_screen_content_antialiasing_aware(PictureParentControlSet* pcs) 
     uint8_t dilated_blk_16[blk_area16];
     uint8_t dilated_blk_8[blk_area8];
 
-    PictureBufferDesc*   input_pic = pcs->enhanced_pic;
-    const int64_t        area      = (int64_t)input_pic->width * input_pic->height;
+    PictureBufferDesc* input_pic = pcs->enhanced_pic;
+    const int64_t      area      = (int64_t)input_pic->width * input_pic->height;
 
     Sc_AA_Counts counts_16X16 = svt_aom_sc_AA_collect_counts(input_pic,
                                                              16,

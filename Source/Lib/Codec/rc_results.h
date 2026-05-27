@@ -22,9 +22,9 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct RateControlResults {
-    Dctor            dctor;
-    ObjectWrapper*   pcs_wrapper;
-    bool             superres_recode;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
+    bool           superres_recode;
 } RateControlResults;
 
 typedef struct RateControlResultsInitData {

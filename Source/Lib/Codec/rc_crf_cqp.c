@@ -392,9 +392,9 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
  * Compute a non-base frame boost.
  ******************************************************/
 static int8_t non_base_boost(PictureControlSet* pcs) {
-    int8_t             q_boost      = 0;
-    ReferenceObject*   ref_obj_l0   = get_ref_obj(pcs, REF_LIST_0, 0);
-    uint32_t           l0_was_intra = 0;
+    int8_t           q_boost      = 0;
+    ReferenceObject* ref_obj_l0   = get_ref_obj(pcs, REF_LIST_0, 0);
+    uint32_t         l0_was_intra = 0;
     if (ref_obj_l0->slice_type != I_SLICE) {
         for (uint32_t sb_index = 0; sb_index < pcs->sb_total_count; sb_index++) {
             l0_was_intra += ref_obj_l0->sb_intra[sb_index];

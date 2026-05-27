@@ -30,18 +30,18 @@
 #include "enc_mode_config.h"
 
 typedef struct ResourceCoordinationContext {
-    Fifo*                         input_cmd_fifo_ptr;
-    Fifo*                         resource_coordination_results_output_fifo_ptr;
-    Fifo*                         picture_control_set_fifo_ptr;
-    SequenceControlSetInstance*   scs_instance;
-    ObjectWrapper*                scs_active;
-    Fifo*                         scs_empty_fifo_ptr;
-    Callback*                     app_callback_ptr;
-    uint64_t                      picture_number;
-    uint64_t                      average_enc_mod;
-    uint8_t                       prev_enc_mod;
-    int8_t                        prev_enc_mode_delta;
-    uint8_t                       prev_change_cond;
+    Fifo*                       input_cmd_fifo_ptr;
+    Fifo*                       resource_coordination_results_output_fifo_ptr;
+    Fifo*                       picture_control_set_fifo_ptr;
+    SequenceControlSetInstance* scs_instance;
+    ObjectWrapper*              scs_active;
+    Fifo*                       scs_empty_fifo_ptr;
+    Callback*                   app_callback_ptr;
+    uint64_t                    picture_number;
+    uint64_t                    average_enc_mod;
+    uint8_t                     prev_enc_mod;
+    int8_t                      prev_enc_mode_delta;
+    uint8_t                     prev_change_cond;
 
     int64_t previous_mode_change_buffer;
     int64_t previous_mode_change_frame_in;
@@ -422,12 +422,12 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.tcq_mode            = 0;
     cm->features.allow_parity_hiding = 0;
     cm->features.reduced_tx_set_used = 0;
-    cm->features.max_drl_bits = cm->seq_params.def_max_drl_bits;
+    cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
     cm->features.fr_mv_precision = cm->features.most_probable_fr_mv_precision = MV_PRECISION_QTR_PEL;
-    cm->features.enabled_motion_modes = cm->seq_params.seq_enabled_motion_modes;
+    cm->features.enabled_motion_modes                                         = cm->seq_params.seq_enabled_motion_modes;
 
     cm->bridge_frame_info.is_bridge_frame = 0;
-    cm->bru.enabled = 0;
+    cm->bru.enabled                       = 0;
 }
 
 static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
@@ -589,9 +589,9 @@ static SvtErrorType copy_frame_buffer_overlay(SequenceControlSet* scs, uint8_t* 
     SvtAv2EncConfiguration* config       = &scs->static_config;
     SvtErrorType            return_error = SVT_ErrorNone;
 
-    PictureBufferDesc*   dst_picture_ptr = (PictureBufferDesc*)dst;
-    PictureBufferDesc*   src_picture_ptr = (PictureBufferDesc*)src;
-    bool                 is_16bit_input  = config->encoder_bit_depth > SVT_EIGHT_BIT;
+    PictureBufferDesc* dst_picture_ptr = (PictureBufferDesc*)dst;
+    PictureBufferDesc* src_picture_ptr = (PictureBufferDesc*)src;
+    bool               is_16bit_input  = config->encoder_bit_depth > SVT_EIGHT_BIT;
 
     if (!is_16bit_input) {
         uint16_t luma_stride   = dst_picture_ptr->y_stride << is_16bit_input;
@@ -782,9 +782,9 @@ bool buffer_update_needed(SvtBufferHeaderType* input_buffer, struct SequenceCont
 **************************************/
 static SvtErrorType svt_overlay_buffer_header_update(SvtBufferHeaderType* input_buffer, SequenceControlSet* scs,
                                                      bool noy8b) {
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    SvtAv2EncConfiguration*     config   = &scs->static_config;
-    uint8_t                     is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    SvtAv2EncConfiguration*   config   = &scs->static_config;
+    uint8_t                   is_16bit = config->encoder_bit_depth > 8 ? 1 : 0;
 
     input_pic_buf_desc_init_data.max_width = !(scs->max_input_luma_width % 8)
         ? scs->max_input_luma_width
@@ -1043,8 +1043,8 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
     ObjectWrapper*               input_pic_wrapper;
     ObjectWrapper*               ref_pic_wrapper;
 
-    bool             end_of_sequence_flag = false;
-    ObjectWrapper*   prev_pcs_wrapper_ptr = 0;
+    bool           end_of_sequence_flag = false;
+    ObjectWrapper* prev_pcs_wrapper_ptr = 0;
 
     for (;;) {
         // Get the input command containing 2 input buffers: y8b & rest(uv8b+yuvbitInc)
@@ -1347,8 +1347,8 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                 pa_ref_obj->input_padded_pic->max_height != scs->max_input_luma_height) {
                 svt_pa_reference_param_update(pa_ref_obj, scs);
             }
-            PictureBufferDesc* input_padded_pic   = (PictureBufferDesc*)pa_ref_obj->input_padded_pic;
-            input_padded_pic->y_buffer            = buff_y8b;
+            PictureBufferDesc* input_padded_pic = (PictureBufferDesc*)pa_ref_obj->input_padded_pic;
+            input_padded_pic->y_buffer          = buff_y8b;
             svt_object_inc_live_count(pcs->pa_ref_pic_wrapper, 1);
             if (pcs->y8b_wrapper) {
                 // y8b follows longest life cycle of pa ref and input. so it needs to build on top of live count of pa ref

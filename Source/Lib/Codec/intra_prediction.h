@@ -42,7 +42,6 @@ typedef void (*IntraHighPredFn)(uint16_t* dst, ptrdiff_t stride, const uint16_t*
 extern const int32_t sm_weight_log2_scale;
 extern const uint8_t sm_weight_arrays[2 * MAX_BLOCK_DIM];
 
-
 int32_t svt_aom_use_intra_edge_upsample(int32_t bs0, int32_t bs1, int32_t delta, int32_t type);
 
 BlockSize svt_aom_scale_chroma_bsize(BlockSize bsize, int32_t subsampling_x, int32_t subsampling_y);
@@ -104,7 +103,6 @@ void svt_aom_highbd_dr_predictor(uint16_t* dst, ptrdiff_t stride, TxSize tx_size
                                  int32_t bd);
 
 void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left);
-
 
 void svt_cfl_luma_subsampling_420_lbd_c(const uint8_t* input, // AMIR-> Changed to 8 bit
                                         int32_t input_stride, int16_t* output_q3, int32_t width, int32_t height);

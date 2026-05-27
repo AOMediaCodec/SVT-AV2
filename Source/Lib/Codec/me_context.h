@@ -439,8 +439,8 @@ typedef struct MeContext {
     uint8_t num_of_ref_pic_to_search[2];
     uint8_t temporal_layer_index;
     // Flag will be true if the current frame is used as a reference picture by other frames.
-    bool                        is_ref;
-    DownScaledBufDescPtrArray   me_ds_ref_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    bool                      is_ref;
+    DownScaledBufDescPtrArray me_ds_ref_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     // tf
     uint8_t  tf_chroma;
     int      tf_frame_index;

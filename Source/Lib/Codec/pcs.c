@@ -246,8 +246,8 @@ static SvtErrorType create_neighbor_array_units(InitData* data, size_t count) {
 recon_coef_update_param: update the parameters in EncDecSet for changing the resolution on the fly
 */
 SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* scs) {
-    PictureBufferDescInitData   input_pic_buf_desc_init_data;
-    bool                        is_16bit = scs->encoder_bit_depth > 8 ? true : false;
+    PictureBufferDescInitData input_pic_buf_desc_init_data;
+    bool                      is_16bit = scs->encoder_bit_depth > 8 ? true : false;
     // Init Picture Init data
     input_pic_buf_desc_init_data.max_width          = scs->max_input_luma_width;
     input_pic_buf_desc_init_data.max_height         = scs->max_input_luma_height;
@@ -459,8 +459,8 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
 
     bool is_16bit = scs->encoder_bit_depth > 8 ? true : false;
     // Init Picture Init data
-    PictureBufferDescInitData   coeff_buffer_desc_init_data;
-    uint16_t                    padding = scs->super_block_size + 32;
+    PictureBufferDescInitData coeff_buffer_desc_init_data;
+    uint16_t                  padding = scs->super_block_size + 32;
 
     coeff_buffer_desc_init_data.max_width          = scs->max_input_luma_width;
     coeff_buffer_desc_init_data.max_height         = scs->max_input_luma_height;
@@ -525,9 +525,9 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
 static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr object_init_data_ptr) {
     PictureControlSetInitData* init_data_ptr = (PictureControlSetInitData*)object_init_data_ptr;
 
-    const bool                  allintra = init_data_ptr->allintra;
-    const bool                  rtc_tune = init_data_ptr->rtc_tune;
-    PictureBufferDescInitData   coeff_buffer_desc_init_data;
+    const bool                allintra = init_data_ptr->allintra;
+    const bool                rtc_tune = init_data_ptr->rtc_tune;
+    PictureBufferDescInitData coeff_buffer_desc_init_data;
 
     // Max/Min CU Sizes
     const uint32_t max_blk_size = init_data_ptr->sb_size;

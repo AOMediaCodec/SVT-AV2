@@ -119,10 +119,10 @@ int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, WarpedMotionParam
                                          int d_width, int d_height, int d_stride, int n_refinements, uint8_t chess_refn,
                                          int64_t best_frame_error, uint32_t pic_sad, int params_cost) {
     static const int max_trans_model_params[SV1_TRANS_TYPES] = {0, 2, 4, 6};
-    const int        border                              = ERRORADV_BORDER;
-    int              i                                   = 0, p;
-    int              n_params                            = max_trans_model_params[wmtype];
-    int32_t*         param_mat                           = wm->wmmat;
+    const int        border                                  = ERRORADV_BORDER;
+    int              i                                       = 0, p;
+    int              n_params                                = max_trans_model_params[wmtype];
+    int32_t*         param_mat                               = wm->wmmat;
     int64_t          step_error, best_error;
     int32_t          step;
     int32_t*         param;

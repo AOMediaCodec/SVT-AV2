@@ -52,7 +52,6 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
                                              uint64_t* cr_txb_coeff_bits, TxSize txsize, TxSize txsize_uv,
                                              TxType tx_type, TxType tx_type_uv, COMPONENT_TYPE component_type);
 
-
 //**********************************************************************************************************//
 // onyxc_int.h
 static INLINE int32_t SV1_frame_is_intra_only(const PictureParentControlSet* const pcs) {
@@ -110,7 +109,7 @@ static INLINE int SV1_get_eob_pos_token(const int eob, int* const extra) {
 
 //**********************************************************************************************************//
 //encoder.h
-static INLINE int32_t get_ref_frame_map_idx(const PictureParentControlSet* pcs, MvReferenceFrame ref_frame) {
+static INLINE int32_t SV1_get_ref_frame_map_idx(const PictureParentControlSet* pcs, MvReferenceFrame ref_frame) {
     return pcs->av1_ref_signal.ref_dpb_index[ref_frame - SV1_LAST_FRAME]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
 }
 
@@ -137,7 +136,7 @@ void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd);
 SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArrayT* metadata,
                                         const SvtAv2MetadataType type);
 
-int        svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
+int svt_aom_is_masked_compound_type(COMPOUND_TYPE type);
 
 int     svt_aom_get_comp_index_context_enc(PictureParentControlSet* pcs, int cur_frame_index, int bck_frame_index,
                                            int fwd_frame_index, const MacroBlockD* xd);

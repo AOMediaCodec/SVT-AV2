@@ -577,10 +577,10 @@ static void tpl_mc_flow_dispenser_sb_generic(EncodeContext* enc_ctx, SequenceCon
         : (tpl_ctrls->subsample_tx == 1)            ? sub2_tx_size_array[dispenser_search_level]
                                                     : tx_size_array[dispenser_search_level];
 
-    PictureBufferDesc*   ref_pic_ptr;
-    PictureBufferDesc*   input_pic = pcs->enhanced_pic;
-    PictureBufferDesc*   recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
-    TplStats             tpl_stats;
+    PictureBufferDesc* ref_pic_ptr;
+    PictureBufferDesc* input_pic = pcs->enhanced_pic;
+    PictureBufferDesc* recon_pic = enc_ctx->mc_flow_rec_picture_buffer[frame_idx];
+    TplStats           tpl_stats;
 
     DECLARE_ALIGNED(16, uint8_t, predictor8[(const uint32_t)MAX_TPL_SAMPLES_PER_BLOCK * 2]);
     memset(predictor8, 0, sizeof(predictor8));
@@ -1818,10 +1818,10 @@ static void init_tpl_segments(SequenceControlSet* scs, PictureParentControlSet* 
 }
 
 typedef struct TplRefList {
-    ObjectWrapper*   ref;
-    int32_t          frame_idx;
-    uint8_t          refresh_frame_mask;
-    bool             is_valid;
+    ObjectWrapper* ref;
+    int32_t        frame_idx;
+    uint8_t        refresh_frame_mask;
+    bool           is_valid;
 } TplRefList;
 
 /************************************************

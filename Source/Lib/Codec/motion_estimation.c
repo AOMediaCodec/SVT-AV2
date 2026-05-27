@@ -1203,9 +1203,9 @@ static void integer_search_b64(PictureParentControlSet* pcs, MeContext* me_ctx, 
     uint32_t list_index;
     uint8_t  ref_pic_index;
     // Final ME Search Center
-    int16_t              x_search_center = 0;
-    int16_t              y_search_center = 0;
-    PictureBufferDesc*   ref_pic_ptr;
+    int16_t            x_search_center = 0;
+    int16_t            y_search_center = 0;
+    PictureBufferDesc* ref_pic_ptr;
     num_of_list_to_search = me_ctx->num_of_list_to_search;
 
     // Uni-Prediction motion estimation loop
@@ -1603,8 +1603,8 @@ static void prehme_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_t or
         // Ref Picture Loop
         const uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_i];
         for (uint8_t ref_i = 0; ref_i < num_of_ref_pic_to_search; ++ref_i) {
-            uint16_t             dist              = 0;
-            PictureBufferDesc*   sixteenth_ref_pic = get_me_reference(
+            uint16_t           dist              = 0;
+            PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
                 pcs, me_ctx, list_i, ref_i, 0, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_i == 0) {
@@ -1830,8 +1830,8 @@ static void hme_level0_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
                 continue;
             }
             // Get the sixteenth downsampled reference picture
-            uint16_t             dist              = 0;
-            PictureBufferDesc*   sixteenth_ref_pic = get_me_reference(
+            uint16_t           dist              = 0;
+            PictureBufferDesc* sixteenth_ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 0, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
@@ -1904,8 +1904,8 @@ static void hme_level1_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
         // Ref Picture Loop
         const uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_index];
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            uint16_t             dist            = 0;
-            PictureBufferDesc*   quarter_ref_pic = get_me_reference(
+            uint16_t           dist            = 0;
+            PictureBufferDesc* quarter_ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 1, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
@@ -1980,8 +1980,8 @@ static void hme_level2_b64(PictureParentControlSet* pcs, uint32_t org_x, uint32_
         // Ref Picture Loop
         const uint8_t num_of_ref_pic_to_search = me_ctx->num_of_ref_pic_to_search[list_index];
         for (uint8_t ref_pic_index = 0; ref_pic_index < num_of_ref_pic_to_search; ++ref_pic_index) {
-            uint16_t             dist    = 0;
-            PictureBufferDesc*   ref_pic = get_me_reference(
+            uint16_t           dist    = 0;
+            PictureBufferDesc* ref_pic = get_me_reference(
                 pcs, me_ctx, list_index, ref_pic_index, 2, &dist, input_ptr->width, input_ptr->height);
 
             if (me_ctx->temporal_layer_index > 0 || list_index == 0) {
@@ -2200,8 +2200,8 @@ static void init_zz_sad(PictureParentControlSet* pcs, MeContext* me_ctx, uint32_
         // Ref Picture Loop
         for (uint8_t ref_i = 0; ref_i < me_ctx->num_of_ref_pic_to_search[list_i]; ++ref_i) {
             if (me_ctx->temporal_layer_index > 0 || list_i == 0) {
-                PictureBufferDesc*   ref_pic = me_ctx->me_ds_ref_array[list_i][ref_i].picture_ptr;
-                uint32_t             zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
+                PictureBufferDesc* ref_pic = me_ctx->me_ds_ref_array[list_i][ref_i].picture_ptr;
+                uint32_t           zz_sad  = get_zz_sad(ref_pic, me_ctx, org_x, org_y, block_width, block_height);
                 //normalize for incomplete b64
                 zz_sad                        = (zz_sad * 64 * 64) / (block_width * block_height);
                 me_ctx->zz_sad[list_i][ref_i] = zz_sad;

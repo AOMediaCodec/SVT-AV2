@@ -65,9 +65,9 @@ static void get_ref_intra_percentage(PictureControlSet* pcs, uint8_t* intra_perc
         return;
     }
 
-    uint8_t            iperc      = 0;
-    uint8_t            ref_cnt    = 0;
-    ReferenceObject*   ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+    uint8_t          iperc      = 0;
+    uint8_t          ref_cnt    = 0;
+    ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
     if (ref_obj_l0->slice_type != I_SLICE) {
         iperc = ref_obj_l0->intra_coded_area;
         ref_cnt++;
@@ -95,8 +95,8 @@ static void get_ref_skip_percentage(PictureControlSet* pcs, uint8_t* skip_area) 
         return;
     }
 
-    ReferenceObject*   ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
-    uint8_t            skip_perc  = ref_obj_l0->skip_coded_area;
+    ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+    uint8_t          skip_perc  = ref_obj_l0->skip_coded_area;
     if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
         ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
         skip_perc += ref_obj_l1->skip_coded_area;
@@ -115,13 +115,13 @@ static void get_ref_hp_percentage(PictureControlSet* pcs, int16_t* hp_area) {
         return;
     }
 
-    ReferenceObject*   ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
-    int8_t             hp_perc_l0 = ref_obj_l0->slice_type == I_SLICE ? -1 : ref_obj_l0->hp_coded_area;
+    ReferenceObject* ref_obj_l0 = get_ref_obj(pcs, REF_LIST_0, 0);
+    int8_t           hp_perc_l0 = ref_obj_l0->slice_type == I_SLICE ? -1 : ref_obj_l0->hp_coded_area;
 
     int8_t hp_perc_l1 = -1;
     if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-        ReferenceObject* ref_obj_l1   = get_ref_obj(pcs, REF_LIST_1, 0);
-        hp_perc_l1                    = ref_obj_l1->slice_type == I_SLICE ? -1 : ref_obj_l1->hp_coded_area;
+        ReferenceObject* ref_obj_l1 = get_ref_obj(pcs, REF_LIST_1, 0);
+        hp_perc_l1                  = ref_obj_l1->slice_type == I_SLICE ? -1 : ref_obj_l1->hp_coded_area;
     }
     if (hp_perc_l0 == -1 && hp_perc_l1 == -1) {
         *hp_area = -1;

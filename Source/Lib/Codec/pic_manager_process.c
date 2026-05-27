@@ -882,10 +882,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 child_pcs->ppcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_BACKWARD;
             }
 
-            
             entry_ppcs->av2_cm->features.primary_ref_frame = PRIMARY_REF_NONE;
-
-
 
             ObjectWrapper* out_results_wrapper;
             // Get Empty Results Object

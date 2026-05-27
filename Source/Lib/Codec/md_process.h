@@ -123,7 +123,6 @@ typedef struct InterIntraCompCtrls {
     uint8_t wedge_mode_nsq;
 } InterIntraCompCtrls;
 
-
 typedef struct TxtControls {
     uint8_t enabled;
 
@@ -261,7 +260,6 @@ typedef struct DepthRefinementCtrls {
     // 2 - set s_depth and e_depth to 0
     uint32_t pd0_unavail_mode_depth;
 } DepthRefinementCtrls;
-
 
 typedef struct PfCtrls {
     TxCoeffShape pf_shape;
@@ -659,9 +657,6 @@ typedef struct BlockLocation {
     uint32_t input_cb_origin_in_index;
 } BlockLocation;
 
-
-
-
 typedef struct CflCtrls {
     bool enabled;
     // Early exit to reduce the number of iterations to compute CFL parameters
@@ -717,8 +712,8 @@ typedef struct Mds0Ctrls {
 } Mds0Ctrls;
 
 typedef struct CandReductionCtrls {
-    RedundantCandCtrls redundant_cand_ctrls;
-    NearCountCtrls     near_count_ctrls;
+    RedundantCandCtrls       redundant_cand_ctrls;
+    NearCountCtrls           near_count_ctrls;
     UseNeighbouringModeCtrls use_neighbouring_mode_ctrls;
     CandEliminationCtlrs     cand_elimination_ctrls;
     uint8_t                  reduce_unipred_candidates;
@@ -735,7 +730,6 @@ typedef struct SkipSubDepthCtrls {
     uint8_t coeff_perc;
 
 } SkipSubDepthCtrls;
-
 
 typedef struct CompoundPredictionStore {
     //avoid doing Unipred prediction for redundant MV
@@ -816,8 +810,8 @@ typedef struct ModeDecisionContext {
     uint8_t          tot_ref_frame_types;
 
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
-    uint8_t          av2_tot_ref_frame_types;
-    uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
+    uint8_t            av2_tot_ref_frame_types;
+    uint8_t            ref_mv_count[MODE_CTX_REF_FRAMES];
 
     NeighborArrayUnit* recon_neigh_y;
     NeighborArrayUnit* recon_neigh_cb;
@@ -905,18 +899,18 @@ typedef struct ModeDecisionContext {
     uint32_t          me_block_offset;
     uint32_t          me_cand_offset;
     // Pointer to a scratch buffer used by CFL & IFS
-    PictureBufferDesc*   scratch_prediction_ptr;
-    uint8_t              tx_depth;
-    uint8_t              txb_itr;
-    uint32_t             me_sb_addr;
-    uint32_t             geom_offset_x;
-    uint32_t             geom_offset_y;
-    int16_t              luma_txb_skip_context;
-    int16_t              luma_dc_sign_context;
-    int16_t              cb_txb_skip_context;
-    int16_t              cb_dc_sign_context;
-    int16_t              cr_txb_skip_context;
-    int16_t              cr_dc_sign_context;
+    PictureBufferDesc* scratch_prediction_ptr;
+    uint8_t            tx_depth;
+    uint8_t            txb_itr;
+    uint32_t           me_sb_addr;
+    uint32_t           geom_offset_x;
+    uint32_t           geom_offset_y;
+    int16_t            luma_txb_skip_context;
+    int16_t            luma_dc_sign_context;
+    int16_t            cb_txb_skip_context;
+    int16_t            cb_dc_sign_context;
+    int16_t            cr_txb_skip_context;
+    int16_t            cr_dc_sign_context;
     // Multi-modes signal(s)
     uint8_t           global_mv_injection;
     uint8_t           new_nearest_injection;
@@ -940,8 +934,8 @@ typedef struct ModeDecisionContext {
     // Store MVP during MD search - only results are forwarded to encdec
     CandidateMv ref_mv_stack[SV1_MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
     // Store inter_mode_ctx for each reference during MD search - only ctx for winning ref frame is forwarded to encdec
-    int16_t              inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
-    PictureBufferDesc*   input_sample16bit_buffer;
+    int16_t            inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
+    PictureBufferDesc* input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
     uint16_t tile_index;
@@ -974,7 +968,7 @@ typedef struct ModeDecisionContext {
     bool mds_do_spatial_sse;
     bool mds_do_chroma;
     // Store intra prediction for inter-intra
-    uint8_t** intrapred_buf;
+    uint8_t**      intrapred_buf;
     TXFM_CONTEXT*  above_txfm_context;
     TXFM_CONTEXT*  left_txfm_context;
     IntraCtrls     intra_ctrls;
@@ -1002,31 +996,31 @@ typedef struct ModeDecisionContext {
     RefResults             ref_filtering_res[TOT_INTER_GROUP][MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     RefPruningControls     ref_pruning_ctrls;
     // Signal to control initial and final pass PD setting(s)
-    PdPass               pd_pass;
-    CflCtrls             cfl_ctrls;
-    TxsControls          txs_ctrls;
-    TxtControls          txt_ctrls;
-    CandReductionCtrls   cand_reduction_ctrls;
-    NsqGeomCtrls         nsq_geom_ctrls;
-    NsqSearchCtrls       nsq_search_ctrls;
-    DepthEarlyExitCtrls  depth_early_exit_ctrls;
-    RdoqCtrls            rdoq_ctrls;
-    uint8_t              disallow_8x8;
-    uint8_t              disallow_4x4;
-    uint8_t              md_disallow_nsq_search;
-    uint8_t              params_status; // specifies the status of MD parameters; 0: default, 1: modified
-    NsqPsqTxsCtrls       nsq_psq_txs_ctrls;
-    uint8_t              sb_size;
-    PictureBufferDesc*   recon_coeff_ptr[TX_TYPES];
-    PictureBufferDesc*   recon_ptr[TX_TYPES];
-    PictureBufferDesc*   quant_coeff_ptr[TX_TYPES];
+    PdPass              pd_pass;
+    CflCtrls            cfl_ctrls;
+    TxsControls         txs_ctrls;
+    TxtControls         txt_ctrls;
+    CandReductionCtrls  cand_reduction_ctrls;
+    NsqGeomCtrls        nsq_geom_ctrls;
+    NsqSearchCtrls      nsq_search_ctrls;
+    DepthEarlyExitCtrls depth_early_exit_ctrls;
+    RdoqCtrls           rdoq_ctrls;
+    uint8_t             disallow_8x8;
+    uint8_t             disallow_4x4;
+    uint8_t             md_disallow_nsq_search;
+    uint8_t             params_status; // specifies the status of MD parameters; 0: default, 1: modified
+    NsqPsqTxsCtrls      nsq_psq_txs_ctrls;
+    uint8_t             sb_size;
+    PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];
+    PictureBufferDesc*  recon_ptr[TX_TYPES];
+    PictureBufferDesc*  quant_coeff_ptr[TX_TYPES];
     // buffer used to store transformed coeffs during TX/Q/IQ. TX'd coeffs are only needed
     // temporarily, so no need to save for each TX type.
     PictureBufferDesc* tx_coeffs;
 
-    uint8_t              skip_intra;
-    PictureBufferDesc*   temp_residual;
-    PictureBufferDesc*   temp_recon_ptr;
+    uint8_t            skip_intra;
+    PictureBufferDesc* temp_residual;
+    PictureBufferDesc* temp_recon_ptr;
     // Array for all nearest/near MVs for a block for single ref case
     Mv mvp_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH][MAX_MVP_CANIDATES];
     // Count of all nearest/near MVs for a block for single ref case
@@ -1077,9 +1071,9 @@ typedef struct ModeDecisionContext {
     bool fixed_partition;
     // Indicates whether only pred depth refinement is used in PD1 (set per frame) Per frame is
     // necessary because some shortcuts can only be taken if the whole frame uses pred depth only
-    bool     pic_pred_depth_only;
-    uint16_t coded_area_sb;
-    uint16_t coded_area_sb_uv;
+    bool            pic_pred_depth_only;
+    uint16_t        coded_area_sb;
+    uint16_t        coded_area_sb_uv;
     SpatialSSECtrls spatial_sse_ctrls;
 
     uint16_t init_max_block_cnt;
@@ -1095,15 +1089,15 @@ typedef struct ModeDecisionContext {
     // Bias the inter-depth decision cost in MD towards the parent block. This will scale the cost of the
     // parent depth by parent_cost_bias/1000. Values <1000 favour the  parent, while values >1000 favour
     // the child depth. 1000 means no bias.
-    uint32_t    parent_cost_bias;
-    uint8_t     is_intra_bordered;
-    uint8_t     updated_enable_pme;
+    uint32_t parent_cost_bias;
+    uint8_t  is_intra_bordered;
+    uint8_t  updated_enable_pme;
     // Indicates which chroma components (if any) are complex, relative to luma. Chroma TX shortcuts
     // based on luma should not be used when chroma is complex.
     uint8_t chroma_complexity;
     uint8_t cfl_complexity;
-    uint8_t        corrupted_mv_check;
-    uint8_t        pred_mode_depth_refine;
+    uint8_t corrupted_mv_check;
+    uint8_t pred_mode_depth_refine;
     // when MD is done on 8bit, scale palette colors to 10bit (valid when bypass is 1)
     uint8_t  scale_palette;
     uint64_t rec_dist_per_quadrant[4];
@@ -1116,12 +1110,12 @@ typedef struct ModeDecisionContext {
     // SSIM_LVL_1: use ssim cost to find best candidate in product_full_mode_decision()
     // SSIM_LVL_2: addition to level 1, also use ssim cost to find best tx type in tx_type_search()
     SsimLevel tune_ssim_level;
-    uint16_t pred_buf16[3][MAX_SB_SQUARE];
-    int      pred_stride16;
+    uint16_t  pred_buf16[3][MAX_SB_SQUARE];
+    int       pred_stride16;
 
     uint8_t is_mi_coded[2][MAX_MIB_SQUARE];
-    int is_mi_coded_stride;
-    
+    int     is_mi_coded_stride;
+
 } ModeDecisionContext;
 
 /**************************************
@@ -1132,7 +1126,7 @@ extern SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx,
                                                        uint16_t max_block_cnt, uint32_t encoder_bit_depth,
                                                        Fifo*   mode_decision_configuration_input_fifo_ptr,
                                                        Fifo*   mode_decision_output_fifo_ptr,
-                                                       uint8_t enable_hbd_mode_decision, uint8_t seq_qp_mod);
+                                                       uint8_t enable_hbd_mode_decision);
 #if !CONFIG_EXTQUANT
 // Table that converts 0-63 Q-range values passed in outside to the Qindex
 // range used internally.

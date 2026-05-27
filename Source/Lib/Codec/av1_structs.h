@@ -187,7 +187,6 @@ typedef struct SeqHeader {
     /*!< superblock size inlog2 unit */
     uint8_t sb_size_log2;
 
-
     /*!< Specifies whether the intra edge filtering process should be enabled */
     uint8_t enable_intra_edge_filter;
 

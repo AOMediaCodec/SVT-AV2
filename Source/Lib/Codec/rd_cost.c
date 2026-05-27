@@ -174,7 +174,7 @@ uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     cand_bf->fast_luma_rate   = 1;
     cand_bf->fast_chroma_rate = 1;
     cand_bf->luma_fast_dist   = 1;
-    *(cand_bf->fast_cost)     = luma_distortion;  //just to vary the modes for now
+    *(cand_bf->fast_cost)     = luma_distortion; //just to vary the modes for now
     return luma_distortion;
 }
 
@@ -204,7 +204,6 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     *(cand_bf->fast_cost)     = 1;
     return 1;
 }
-
 
 SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                              PictureControlSet* pcs, ModeDecisionCandidateBuffer* cand_bf,
@@ -301,7 +300,6 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
 
     return return_error;
 }
-
 
 /*********************************************************************************
  * svt_aom_av1_full_cost function is used to estimate the cost of a candidate mode

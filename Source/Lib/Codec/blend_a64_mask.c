@@ -303,4 +303,3 @@ void svt_aom_highbd_blend_a64_mask_c(uint8_t* dst_8, uint32_t dst_stride, const 
         }
     }
 }
-

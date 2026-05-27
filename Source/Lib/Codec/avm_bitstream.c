@@ -1986,21 +1986,21 @@ static AVM_INLINE void write_uncompressed_header(
                 //    //    "Bridge frame signal_primary_ref_frame is not 0");
                 //}
             } else {
-                int signal_primary_ref_frame = 1;
+                int signal_primary_ref_frame  = 1;
                 features->cross_frame_context = CROSS_FRAME_CONTEXT_DISABLED;
 
                 avm_wb_write_literal(wb, signal_primary_ref_frame, 1);
                 if (obu_type != OBU_REGULAR_TIP && obu_type != OBU_LEADING_TIP) {
                     avm_wb_write_bit(wb, features->cross_frame_context == CROSS_FRAME_CONTEXT_DISABLED);
                 }
-                if (signal_primary_ref_frame)
-                    avm_wb_write_literal(wb, features->primary_ref_frame,
-                       PRIMARY_REF_BITS);
+                if (signal_primary_ref_frame) {
+                    avm_wb_write_literal(wb, features->primary_ref_frame, PRIMARY_REF_BITS);
+                }
                 //if (features->primary_ref_frame >= cm->ref_frames_info.num_total_refs &&
                 //    features->primary_ref_frame != PRIMARY_REF_NONE) {
                 //    assert(0 && "Invalid primary_ref_frame");
-                    //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
-                    //    "Invalid primary_ref_frame");
+                //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+                //    "Invalid primary_ref_frame");
                 //}
             }
         }
@@ -2075,43 +2075,36 @@ static AVM_INLINE void write_uncompressed_header(
             }
         }
 
-        if (!cm->bridge_frame_info.is_bridge_frame ||
-             cm->bridge_frame_info.bridge_frame_overwrite_flag) {
+        if (!cm->bridge_frame_info.is_bridge_frame || cm->bridge_frame_info.bridge_frame_overwrite_flag) {
             // Shown keyframes and switch-frames automatically refreshes all reference
             // frames.  For all other frame types, we need to write
             // refresh_frame_flags.
             // For RAS frames with max_mlayer_id == 0, the decoder derives the refresh
-            // flags. Therefore, we do not signal them in the bitstream.          
-            const bool skip_refresh_flags_for_ras =
-                (is_ras_frame == 1 && seq_params->max_mlayer_id == 0);
-            const bool is_inter_or_sframe =
-                (current_frame->frame_type == INTER_FRAME ||
-                current_frame->frame_type == S_FRAME);
+            // flags. Therefore, we do not signal them in the bitstream.
+            const bool skip_refresh_flags_for_ras = (is_ras_frame == 1 && seq_params->max_mlayer_id == 0);
+            const bool is_inter_or_sframe         = (current_frame->frame_type == INTER_FRAME ||
+                                             current_frame->frame_type == S_FRAME);
 
-                if ((is_inter_or_sframe && !skip_refresh_flags_for_ras) ||
-                    current_frame->frame_type == INTRA_ONLY_FRAME) {
-                    if (cm->seq_params.enable_short_refresh_frame_flags &&
-                        !(current_frame->frame_type == KEY_FRAME &&
-                        !cm->immediate_output_picture) &&
-                        !frame_is_sframe(cm)) {
-                        const bool has_refresh_frame_flags =
-                            current_frame->refresh_frame_flags != 0;
-                        avm_wb_write_literal(wb, has_refresh_frame_flags, 1);
-                        if (has_refresh_frame_flags) {
-                            int refresh_idx = 0;
-                            for (int i = 0; i < cm->seq_params.ref_frames; ++i) {
+            if ((is_inter_or_sframe && !skip_refresh_flags_for_ras) || current_frame->frame_type == INTRA_ONLY_FRAME) {
+                if (cm->seq_params.enable_short_refresh_frame_flags &&
+                    !(current_frame->frame_type == KEY_FRAME && !cm->immediate_output_picture) &&
+                    !frame_is_sframe(cm)) {
+                    const bool has_refresh_frame_flags = current_frame->refresh_frame_flags != 0;
+                    avm_wb_write_literal(wb, has_refresh_frame_flags, 1);
+                    if (has_refresh_frame_flags) {
+                        int refresh_idx = 0;
+                        for (int i = 0; i < cm->seq_params.ref_frames; ++i) {
                             if ((current_frame->refresh_frame_flags >> i) & 1) {
                                 refresh_idx = i;
                                 break;
                             }
-                            }
-                            avm_wb_write_literal(wb, refresh_idx, seq_params->ref_frames_log2);
                         }
-                    } else {
-                        avm_wb_write_literal(wb, current_frame->refresh_frame_flags,
-                                            cm->seq_params.ref_frames);
+                        avm_wb_write_literal(wb, refresh_idx, seq_params->ref_frames_log2);
                     }
+                } else {
+                    avm_wb_write_literal(wb, current_frame->refresh_frame_flags, cm->seq_params.ref_frames);
                 }
+            }
         }
     }
 
@@ -2130,28 +2123,24 @@ static AVM_INLINE void write_uncompressed_header(
             // decoder can derive them unless order_hint is not available. Explicit
             // signaling happens only when enabled by the command line flag or in
             // error resilient mode
-            const int explicit_ref_frame_map =
-               (is_ras_frame == 1 || frame_is_sframe(cm) ||
-                   seq_params->enable_explicit_ref_frame_map) &&
-               !cm->bridge_frame_info.is_bridge_frame;
-            if (!frame_is_intra_only(cm) && !frame_is_sframe(cm) &&
-               seq_params->enable_explicit_ref_frame_map &&
-               !cm->bridge_frame_info.is_bridge_frame)
-               avm_wb_write_bit(wb, explicit_ref_frame_map);
+            const int explicit_ref_frame_map = (is_ras_frame == 1 || frame_is_sframe(cm) ||
+                                                seq_params->enable_explicit_ref_frame_map) &&
+                !cm->bridge_frame_info.is_bridge_frame;
+            if (!frame_is_intra_only(cm) && !frame_is_sframe(cm) && seq_params->enable_explicit_ref_frame_map &&
+                !cm->bridge_frame_info.is_bridge_frame) {
+                avm_wb_write_bit(wb, explicit_ref_frame_map);
+            }
             if (explicit_ref_frame_map) {
-               const int max_num_ref_frames =
-                   AVMMIN(seq_params->ref_frames, INTER_REFS_PER_FRAME);
-               if (cm->ref_frames_info.num_total_refs < 0 ||
-                   cm->ref_frames_info.num_total_refs > max_num_ref_frames) {
-                   assert(0 && "Invalid num_total_refs");
-                   //avm_internal_error(&cpi->common.error, AVM_CODEC_ERROR,
-                   //    "Invalid num_total_refs");
-               }
-               avm_wb_write_literal(wb, cm->ref_frames_info.num_total_refs,
-                   MAX_REFS_PER_FRAME_LOG2);
-               for (int i = 0; i < cm->ref_frames_info.num_total_refs; ++i)
-                   avm_wb_write_literal(wb, get_ref_frame_map_idx(cm, i),
-                       cm->seq_params.ref_frames_log2);
+                const int max_num_ref_frames = AVMMIN(seq_params->ref_frames, INTER_REFS_PER_FRAME);
+                if (cm->ref_frames_info.num_total_refs < 0 || cm->ref_frames_info.num_total_refs > max_num_ref_frames) {
+                    assert(0 && "Invalid num_total_refs");
+                    //avm_internal_error(&cpi->common.error, AVM_CODEC_ERROR,
+                    //    "Invalid num_total_refs");
+                }
+                avm_wb_write_literal(wb, cm->ref_frames_info.num_total_refs, MAX_REFS_PER_FRAME_LOG2);
+                for (int i = 0; i < cm->ref_frames_info.num_total_refs; ++i) {
+                    avm_wb_write_literal(wb, get_ref_frame_map_idx(cm, i), cm->seq_params.ref_frames_log2);
+                }
             }
 
             if (!frame_is_sframe(cm) && frame_size_override_flag && !cm->bridge_frame_info.is_bridge_frame) {

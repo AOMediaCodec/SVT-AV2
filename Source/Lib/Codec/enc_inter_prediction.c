@@ -66,10 +66,10 @@ static INLINE Mv clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* src_
     assert(ss_y <= 1);
 
     SV1_clamp_mv(&clamped_mv,
-             xd->mb_to_left_edge * (1 << (1 - ss_x)) - spel_left,
-             xd->mb_to_right_edge * (1 << (1 - ss_x)) + spel_right,
-             xd->mb_to_top_edge * (1 << (1 - ss_y)) - spel_top,
-             xd->mb_to_bottom_edge * (1 << (1 - ss_y)) + spel_bottom);
+                 xd->mb_to_left_edge * (1 << (1 - ss_x)) - spel_left,
+                 xd->mb_to_right_edge * (1 << (1 - ss_x)) + spel_right,
+                 xd->mb_to_top_edge * (1 << (1 - ss_y)) - spel_top,
+                 xd->mb_to_bottom_edge * (1 << (1 - ss_y)) + spel_bottom);
 
     return clamped_mv;
 }
@@ -432,12 +432,12 @@ int8_t svt_av2_wedge_sign_from_residuals_c(const int16_t* ds, const uint8_t* m, 
 static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const BlockSize bsize, const uint8_t* const p0,
                        const int16_t* const residual1, const int16_t* const diff10, int8_t* const best_wedge_sign,
                        int8_t* const best_wedge_index) {
-    uint8_t              hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    uint32_t             full_lambda = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
-    PictureBufferDesc*   src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    const int            bw          = SV1_block_size_wide[bsize];
-    const int            bh          = SV1_block_size_high[bsize];
-    const int            N           = bw * bh;
+    uint8_t            hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
+    uint32_t           full_lambda = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    PictureBufferDesc* src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    const int          bw          = SV1_block_size_wide[bsize];
+    const int          bh          = SV1_block_size_high[bsize];
+    const int          N           = bw * bh;
     assert(N >= 64);
     int       rate;
     int64_t   dist;
@@ -685,8 +685,6 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, ModeDecisionContext* c
     *out_dist_sum = dist_sum;
 }
 
-
-
 static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride,
                                                  uint16_t buf_width, uint16_t buf_height, uint8_t* dst_ptr,
                                                  uint32_t dst_stride, const BlockSize bsize, uint8_t bwidth,
@@ -763,7 +761,6 @@ static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_
                                            is16bit);
     conv_params->dst = NULL; // null out the pointer to avoid misuse
 }
-
 
 static void model_rd_norm(int32_t xsq_q10, int32_t* r_q10, int32_t* d_q10) {
     // NOTE: The tables below must be of the same size.
@@ -886,10 +883,10 @@ static void model_rd_for_sb(PictureControlSet* pcs, PictureBufferDesc* predictio
     const double effective_ac_bias = get_effective_ac_bias(
         pcs->scs->static_config.ac_bias, pcs->slice_type == I_SLICE, pcs->temporal_layer_index);
 
-    const uint8_t         hbd                        = (bit_depth > 8) ? 1 : 0;
-    PictureBufferDesc*    input_pic                  = hbd ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    SpatialFullDistType   spatial_full_dist_type_fun = hbd ? svt_full_distortion_kernel16_bits
-                                                           : svt_spatial_full_distortion_kernel;
+    const uint8_t       hbd                        = (bit_depth > 8) ? 1 : 0;
+    PictureBufferDesc*  input_pic                  = hbd ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    SpatialFullDistType spatial_full_dist_type_fun = hbd ? svt_full_distortion_kernel16_bits
+                                                         : svt_spatial_full_distortion_kernel;
     for (int32_t plane = plane_from; plane <= plane_to; ++plane) {
         int      input_offset = plane ? (ctx->blk_org_y >> ss_y) * input_pic->stride[plane] + (ctx->blk_org_x >> ss_x)
                                       : (ctx->blk_org_y) * input_pic->stride[plane] + (ctx->blk_org_x);
@@ -1372,7 +1369,6 @@ void tf_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* dst_
     }
 }
 
-
 void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* src_ptr_2b, uint8_t* dst_ptr,
                                       int16_t pre_y, int16_t pre_x, Mv mv, const struct ScaleFactors* const sf,
                                       ConvolveParams* conv_params, InterpFilters interp_filters,
@@ -1582,9 +1578,6 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
                        subsampling_shift);
     return return_error;
 }
-
-
-
 
 // special treatment for chroma in 4XN/NX4 blocks if one of the neighbour blocks of the parent square is
 // intra the chroma prediction will follow the normal path using the luma MV of the current nsq block which
@@ -1846,9 +1839,9 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
         uint8_t*       dst_ptr_y = pred_pic->y_buffer + ((dst_origin_x + (dst_origin_y)*pred_pic->y_stride) << is16bit);
 
         for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
-            PictureBufferDesc*   ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
-            WarpedMotionParams*  wm_params = ref_itr ? wm_params_1 : wm_params_0;
-            bool                 is_wm     = block_mi->motion_mode == SV1_WARPED_CAUSAL ||
+            PictureBufferDesc*  ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
+            WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
+            bool                is_wm     = block_mi->motion_mode == SV1_WARPED_CAUSAL ||
                 SV1_is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : SV1_TRANSLATION);
             // for 4xN blocks, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec)
             assert(IMPLIES(is_wm, bwidth >= 8 && bheight >= 8));
@@ -2082,24 +2075,23 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
                                is16bit);
     }
 
-
     return SVT_ErrorNone;
 }
 
 bool svt_aom_calc_pred_masked_compound(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidate* cand) {
-    SequenceControlSet*  scs     = pcs->scs;
-    uint8_t              hbd_md  = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    PictureBufferDesc*   src_pic = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    uint32_t             bwidth  = ctx->blk_geom->bwidth;
-    uint32_t             bheight = ctx->blk_geom->bheight;
-    PictureBufferDesc    pred_desc;
+    SequenceControlSet* scs     = pcs->scs;
+    uint8_t             hbd_md  = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
+    PictureBufferDesc*  src_pic = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+    uint32_t            bwidth  = ctx->blk_geom->bwidth;
+    uint32_t            bheight = ctx->blk_geom->bheight;
+    PictureBufferDesc   pred_desc;
     pred_desc.border   = 0;
     pred_desc.y_stride = bwidth;
 
-    const Mv             mv_0      = {.as_int = cand->block_mi.mv[0].as_int};
-    const Mv             mv_1      = {.as_int = cand->block_mi.mv[1].as_int};
-    PictureBufferDesc*   ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
-    PictureBufferDesc*   ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
+    const Mv           mv_0      = {.as_int = cand->block_mi.mv[0].as_int};
+    const Mv           mv_1      = {.as_int = cand->block_mi.mv[1].as_int};
+    PictureBufferDesc* ref_pic_0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
+    PictureBufferDesc* ref_pic_1 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[1]);
 
     bool found_l0 = false;
     for (int bufi = 0; bufi < ctx->cmp_store.pred0_cnt; bufi++) {
@@ -2265,8 +2257,6 @@ void svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, ModeDecisionCont
                          ctx->diff10);
 }
 
-
-
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf) {
     ModeDecisionCandidate* const cand        = cand_bf->cand;
@@ -2330,4 +2320,3 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                              0); // is_16bit_pipeline
     return SVT_ErrorNone;
 }
-

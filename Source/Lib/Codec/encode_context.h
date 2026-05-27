@@ -91,15 +91,15 @@ typedef struct EncodeContext {
     uint32_t picture_decision_reorder_queue_size;
     uint32_t picture_decision_reorder_queue_head_index;
     //hold undisplayed frame for show existing frame. It's ordered with pts Descend.
-    ObjectWrapper*   picture_decision_undisplayed_queue[UNDISP_QUEUE_SIZE];
-    uint32_t         picture_decision_undisplayed_queue_count;
+    ObjectWrapper* picture_decision_undisplayed_queue[UNDISP_QUEUE_SIZE];
+    uint32_t       picture_decision_undisplayed_queue_count;
     // Picture Manager Pre-Assignment Buffer
-    uint32_t          pre_assignment_buffer_intra_count;
-    uint32_t          pre_assignment_buffer_idr_count;
-    uint32_t          pre_assignment_buffer_eos_flag;
-    uint64_t          decode_base_number;
-    ObjectWrapper**   pre_assignment_buffer;
-    uint32_t          pre_assignment_buffer_count;
+    uint32_t        pre_assignment_buffer_intra_count;
+    uint32_t        pre_assignment_buffer_idr_count;
+    uint32_t        pre_assignment_buffer_eos_flag;
+    uint64_t        decode_base_number;
+    ObjectWrapper** pre_assignment_buffer;
+    uint32_t        pre_assignment_buffer_count;
 
     // Picture Decision decoded picture buffer - used to track PA refs
     PaReferenceEntry** pd_dpb;
@@ -139,30 +139,30 @@ typedef struct EncodeContext {
     PredictionStructureGroup* prediction_structure_group_ptr;
 
     // Speed Control
-    int64_t  sc_buffer;
-    int64_t  sc_frame_in;
-    int64_t  sc_frame_out;
-    Handle   sc_buffer_mutex;
-    EncMode  enc_mode;
+    int64_t sc_buffer;
+    int64_t sc_frame_in;
+    int64_t sc_frame_out;
+    Handle  sc_buffer_mutex;
+    EncMode enc_mode;
 
     // Dynamic GOP
-    uint32_t         previous_mini_gop_hierarchical_levels;
-    uint64_t         mini_gop_cnt_per_gop;
-    ObjectWrapper*   previous_picture_control_set_wrapper_ptr;
-    uint64_t         picture_number_alt; // The picture number overlay includes all the overlay frames
+    uint32_t       previous_mini_gop_hierarchical_levels;
+    uint64_t       mini_gop_cnt_per_gop;
+    ObjectWrapper* previous_picture_control_set_wrapper_ptr;
+    uint64_t       picture_number_alt; // The picture number overlay includes all the overlay frames
 
     Handle stat_file_mutex;
 
-    bool                 is_mini_gop_changed;
-    uint64_t             poc_map_idx[MAX_TPL_LA_SW];
-    PictureBufferDesc*   mc_flow_rec_picture_buffer[MAX_TPL_LA_SW];
-    PictureBufferDesc*   mc_flow_rec_picture_buffer_noref;
-    FrameInfo            frame_info;
-    TwoPassCfg           two_pass_cfg; // two pass datarate control
-    RATE_CONTROL         rc;
-    RateControlCfg       rc_cfg;
-    SwitchFrameCfg       sf_cfg;
-    FIRSTPASS_STATS*     frame_stats_buffer;
+    bool               is_mini_gop_changed;
+    uint64_t           poc_map_idx[MAX_TPL_LA_SW];
+    PictureBufferDesc* mc_flow_rec_picture_buffer[MAX_TPL_LA_SW];
+    PictureBufferDesc* mc_flow_rec_picture_buffer_noref;
+    FrameInfo          frame_info;
+    TwoPassCfg         two_pass_cfg; // two pass datarate control
+    RATE_CONTROL       rc;
+    RateControlCfg     rc_cfg;
+    SwitchFrameCfg     sf_cfg;
+    FIRSTPASS_STATS*   frame_stats_buffer;
     // Number of stats buffers required for look ahead
     int               num_lap_buffers;
     STATS_BUFFER_CTX  stats_buf_context;

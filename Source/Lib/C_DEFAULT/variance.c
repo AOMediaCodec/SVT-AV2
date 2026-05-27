@@ -228,7 +228,6 @@ VARIANCES(32, 8)
 VARIANCES(16, 64)
 VARIANCES(64, 16)
 
-
 uint32_t svt_aom_highbd_mse16x16_c(const uint8_t* src_ptr, int32_t source_stride, const uint8_t* ref_ptr,
                                    int32_t recon_stride) {
     const uint16_t* a    = CONVERT_TO_SHORTPTR(src_ptr);

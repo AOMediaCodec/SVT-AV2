@@ -577,8 +577,6 @@ typedef enum PdPass {
     PD_PASS_TOTAL,
 } PdPass;
 
-
-
 // If adding/removing a class, must also update is_intra_class func and MD_STAGE_NICS array
 typedef enum CandClass {
     CAND_CLASS_0,
@@ -1270,10 +1268,10 @@ enum {
 //  z .  y'  =   m4 m5 m1 *  y
 //       1]       0  0 1)    1]
 typedef struct {
-    int32_t            wmmat[8];
-    int16_t            alpha, beta, gamma, delta;
+    int32_t                wmmat[8];
+    int16_t                alpha, beta, gamma, delta;
     SV1_TransformationType wmtype;
-    int8_t             invalid;
+    int8_t                 invalid;
 } WarpedMotionParams;
 
 /*! Scale factors and scaling function pointers  when reference and current frame dimensions are not equal */

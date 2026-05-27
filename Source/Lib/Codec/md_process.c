@@ -205,8 +205,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
                                                 SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
                                                 uint16_t max_block_cnt, uint32_t encoder_bit_depth,
                                                 Fifo* mode_decision_configuration_input_fifo_ptr,
-                                                Fifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision,
-                                                uint8_t seq_qp_mod) {
+                                                Fifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
     uint32_t   buffer_index;
@@ -216,7 +215,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     uint32_t block_max_count_sb = max_block_cnt;
 
     ctx->sb_size = sb_size;
-    (void)color_format;  
+    (void)color_format;
 
     ctx->dctor  = mode_decision_context_dctor;
     ctx->hbd_md = enable_hbd_mode_decision;

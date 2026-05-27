@@ -230,9 +230,9 @@ static SvtErrorType svt_muxing_queue_ctor(MuxingQueue* queue_ptr, uint32_t objec
  * svt_muxing_queue_assignation
  **************************************/
 static SvtErrorType svt_muxing_queue_assignation(MuxingQueue* queue_ptr) {
-    SvtErrorType     return_error = SVT_ErrorNone;
-    Fifo*            process_fifo_ptr;
-    ObjectWrapper*   wrapper_ptr;
+    SvtErrorType   return_error = SVT_ErrorNone;
+    Fifo*          process_fifo_ptr;
+    ObjectWrapper* wrapper_ptr;
 
     // while loop
     while ((svt_circular_buffer_empty_check(queue_ptr->object_queue) == false) &&

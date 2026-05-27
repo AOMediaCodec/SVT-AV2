@@ -28,10 +28,10 @@
 #include "super_res.h"
 
 static void set_unscaled_input_16bit(PictureControlSet* pcs) {
-    PictureBufferDesc*   input_pic  = pcs->ppcs->enhanced_unscaled_pic;
-    PictureBufferDesc*   output_pic = pcs->input_frame16bit;
-    uint16_t             ss_x       = pcs->ppcs->scs->subsampling_x;
-    uint16_t             ss_y       = pcs->ppcs->scs->subsampling_y;
+    PictureBufferDesc* input_pic  = pcs->ppcs->enhanced_unscaled_pic;
+    PictureBufferDesc* output_pic = pcs->input_frame16bit;
+    uint16_t           ss_x       = pcs->ppcs->scs->subsampling_x;
+    uint16_t           ss_y       = pcs->ppcs->scs->subsampling_y;
     svt_aom_copy_buffer_info(input_pic, pcs->input_frame16bit);
     if (input_pic->bit_depth == SVT_EIGHT_BIT) {
         svt_aom_convert_pic_8bit_to_16bit(input_pic, output_pic, ss_x, ss_y);
@@ -213,8 +213,8 @@ typedef struct CdefContext {
 } CdefContext;
 
 static void cdef_context_dctor(Ptr p) {
-    ThreadContext*   thread_ctx = (ThreadContext*)p;
-    CdefContext*     obj        = (CdefContext*)thread_ctx->priv;
+    ThreadContext* thread_ctx = (ThreadContext*)p;
+    CdefContext*   obj        = (CdefContext*)thread_ctx->priv;
     SVT_FREE_ARRAY(obj);
 }
 
@@ -547,12 +547,12 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
     SequenceControlSet* scs;
 
     //// Input
-    ObjectWrapper*   dlf_results_wrapper;
-    DlfResults*      dlf_results;
+    ObjectWrapper* dlf_results_wrapper;
+    DlfResults*    dlf_results;
 
     //// Output
-    ObjectWrapper*   cdef_results_wrapper;
-    CdefResults*     cdef_results;
+    ObjectWrapper* cdef_results_wrapper;
+    CdefResults*   cdef_results;
 
     // SB Loop variables
 

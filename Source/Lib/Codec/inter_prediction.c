@@ -1252,8 +1252,6 @@ void highbd_convolve_2d_for_intrabc(const uint16_t* src, int src_stride, uint16_
     }
 }
 
-
-
 void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
                          const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                          ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc) {
@@ -2272,7 +2270,6 @@ void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_siz
     ref_dv->x *= 8;
 }
 
-
 #define MAX_MASK_VALUE (1 << WEDGE_WEIGHT_BITS)
 
 /**
@@ -2346,7 +2343,6 @@ void svt_aom_combine_interintra(InterIntraMode mode, int8_t use_wedge_interintra
     }
 }
 
-
 uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
     uint64_t ss = 0;
     do {
@@ -2356,7 +2352,6 @@ uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
 
     return ss;
 }
-
 
 int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFrame* const rf) {
     static unsigned svt_aom_compound_mode_ctx_map[3][COMP_NEWMV_CTXS] = {

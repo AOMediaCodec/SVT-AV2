@@ -357,8 +357,8 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
     if (pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
         // the boundary of last column should use the actual width for frame might be downscaled in
         // super resolution
-        const uint32_t       sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
-        PictureBufferDesc*   pic_ptr = pcs->ppcs->enhanced_pic;
+        const uint32_t     sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
+        PictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
             x_range = (((pic_ptr->width) % sb_size) + MI_SIZE - 1) >> MI_SIZE_LOG2;
             if (plane) {
@@ -485,8 +485,8 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
     if (pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
         // the boundary of last column should use the actual width for frames might be downscaled in
         // super resolution
-        const uint32_t       sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
-        PictureBufferDesc*   pic_ptr = pcs->ppcs->enhanced_pic;
+        const uint32_t     sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
+        PictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
             x_range = (((pic_ptr->width) % sb_size) + MI_SIZE - 1) >> MI_SIZE_LOG2;
             if (plane) {
@@ -790,8 +790,8 @@ static int64_t try_filter_frame(const PictureBufferDesc* sd, PictureBufferDesc* 
         filter_level[0] = frm_hdr->loop_filter_params.filter_level[0];
     }
 
-    bool                 is_16bit = pcs->ppcs->scs->is_16bit_pipeline;
-    PictureBufferDesc*   recon_buffer;
+    bool               is_16bit = pcs->ppcs->scs->is_16bit_pipeline;
+    PictureBufferDesc* recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
 
     // set base filters for use of get_filter_level when in DELTA_Q_LF mode
@@ -860,8 +860,8 @@ static int32_t search_filter_level(PictureBufferDesc* sd, // source
     int32_t filt_mid    = clamp(lvl, min_filter_level, max_filter_level);
     int32_t filter_step = filt_mid < 16 ? 4 : filt_mid / 4;
 
-    bool                 is_16bit = pcs->ppcs->scs->is_16bit_pipeline;
-    PictureBufferDesc*   recon_buffer;
+    bool               is_16bit = pcs->ppcs->scs->is_16bit_pipeline;
+    PictureBufferDesc* recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
     // Sum squared error at each filter level
     int64_t ss_err[MAX_LOOP_FILTER + 1];
@@ -979,9 +979,9 @@ static void me_based_dlf_skip(PictureControlSet* pcs, uint16_t prev_dlf_dist_th,
             av1_set_ref_frame(rf, ref_pair);
 
             if (rf[1] == SV1_NONE_FRAME) {
-                uint8_t            list_idx = get_list_idx(rf[0]);
-                uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                uint8_t          list_idx = get_list_idx(rf[0]);
+                uint8_t          ref_idx  = get_ref_frame_idx(rf[0]);
+                ReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                 if (ref_obj->dlf_dist_dev >= 0 && ref_obj->tmp_layer_idx <= pcs->temporal_layer_index) {
                     prev_dlf_dist += ref_obj->dlf_dist_dev;
@@ -1029,9 +1029,9 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
         av1_set_ref_frame(rf, ref_pair);
 
         if (rf[1] == SV1_NONE_FRAME) {
-            uint8_t            list_idx = get_list_idx(rf[0]);
-            uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-            ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            uint8_t          list_idx = get_list_idx(rf[0]);
+            uint8_t          ref_idx  = get_ref_frame_idx(rf[0]);
+            ReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
             min_ref_filter_level[0] = MIN(min_ref_filter_level[0], ref_obj->filter_level[0]);
             min_ref_filter_level[1] = MIN(min_ref_filter_level[1], ref_obj->filter_level[1]);
@@ -1183,9 +1183,9 @@ SvtErrorType svt_av2_pick_filter_level(PictureBufferDesc* srcBuffer, // source i
                 av1_set_ref_frame(rf, ref_pair);
 
                 if (rf[1] == SV1_NONE_FRAME) {
-                    uint8_t            list_idx = get_list_idx(rf[0]);
-                    uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                    ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                    uint8_t          list_idx = get_list_idx(rf[0]);
+                    uint8_t          ref_idx  = get_ref_frame_idx(rf[0]);
+                    ReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                     tot_ref_filter_level[0] += ref_obj->filter_level[0];
                     tot_ref_filter_level[1] += ref_obj->filter_level[1];
@@ -1230,9 +1230,9 @@ SvtErrorType svt_av2_pick_filter_level(PictureBufferDesc* srcBuffer, // source i
                 av1_set_ref_frame(rf, ref_pair);
 
                 if (rf[1] == SV1_NONE_FRAME) {
-                    uint8_t            list_idx = get_list_idx(rf[0]);
-                    uint8_t            ref_idx  = get_ref_frame_idx(rf[0]);
-                    ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                    uint8_t          list_idx = get_list_idx(rf[0]);
+                    uint8_t          ref_idx  = get_ref_frame_idx(rf[0]);
+                    ReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
 
                     if (ref_obj->dlf_dist_dev >= 0) {
                         prev_dlf_dist += ref_obj->dlf_dist_dev;

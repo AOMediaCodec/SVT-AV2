@@ -39,9 +39,9 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
 //gm pre-processing pass, is an analysis pass done at the same time TF to detect any GM activity in
 //the clip. in case of detection in this pre-processing phase, a second GM detection pass is invoked.
 void svt_aom_gm_pre_processor(PictureParentControlSet* pcs, PictureParentControlSet** pcs_list) {
-    uint8_t              detect_refn_scale_factor;
-    PictureBufferDesc *  input_detection, *ref_detection, *input_refinement, *ref_refinement;
-    WarpedMotionParams   wm_tmp[MAX_NUM_OF_REF_PIC_LIST];
+    uint8_t            detect_refn_scale_factor;
+    PictureBufferDesc *input_detection, *ref_detection, *input_refinement, *ref_refinement;
+    WarpedMotionParams wm_tmp[MAX_NUM_OF_REF_PIC_LIST];
 
     //fill gm controls to be used locally for the preprocessor gm pass.
     //final gm controls will be set later for the final gm detection pass.
@@ -227,12 +227,12 @@ void svt_aom_global_motion_estimation(PictureParentControlSet* pcs, PictureBuffe
                 PaReferenceObject* ref_object =
                     (PaReferenceObject*)pcs->ref_pa_pic_ptr_array[list_index][ref_pic_index]->object_ptr;
 
-                uint8_t              detect_refine_scale_factor;
-                PictureBufferDesc *  ref_detection, *ref_refinement;
-                uint8_t              chess_refn;
-                PictureBufferDesc*   ref_picture_ptr       = ref_object->input_padded_pic;
-                PictureBufferDesc*   quarter_ref_pic_ptr   = ref_object->quarter_downsampled_picture_ptr;
-                PictureBufferDesc*   sixteenth_ref_pic_ptr = ref_object->sixteenth_downsampled_picture_ptr;
+                uint8_t            detect_refine_scale_factor;
+                PictureBufferDesc *ref_detection, *ref_refinement;
+                uint8_t            chess_refn;
+                PictureBufferDesc* ref_picture_ptr       = ref_object->input_padded_pic;
+                PictureBufferDesc* quarter_ref_pic_ptr   = ref_object->quarter_downsampled_picture_ptr;
+                PictureBufferDesc* sixteenth_ref_pic_ptr = ref_object->sixteenth_downsampled_picture_ptr;
 
                 if (pcs->gm_downsample_level == GM_DOWN16) {
                     input_detection = sixteenth_picture_ptr;

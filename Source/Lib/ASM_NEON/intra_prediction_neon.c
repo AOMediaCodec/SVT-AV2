@@ -1329,7 +1329,6 @@ void svt_av2_dr_prediction_z3_neon(uint8_t* dst, ptrdiff_t stride, int32_t bw, i
     }
 }
 
-
 /* ---------------------DC PREDICTOR--------------------------- */
 /* DC 4x4 */
 static inline uint16x8_t dc_load_sum_4(const uint8_t* in) {

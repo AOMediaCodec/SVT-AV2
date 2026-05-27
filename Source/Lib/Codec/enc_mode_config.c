@@ -2783,7 +2783,6 @@ Output  : Pre-Analysis signal(s)
 ******************************************************/
 void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     const int8_t enc_mode = scs->static_config.enc_mode;
-    const bool   rtc_tune = scs->static_config.rtc;
     const bool   allintra = scs->allintra;
     // initialize sequence level enable_superres
     scs->seq_header.enable_superres = scs->static_config.superres_mode > SUPERRES_NONE ? 1 : 0;
@@ -2938,7 +2937,6 @@ bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t 
     return ref_obj->reference_picture->width == pcs->ppcs->frame_width &&
         ref_obj->reference_picture->height == pcs->ppcs->frame_height;
 }
-
 
 // Return true if the passed dimensions require 8x8 blocks for conformance.
 // The function assumes the max block size is 64x64 because ISLICEs do not use 128x128 blocks,
@@ -3386,7 +3384,6 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
         break;
     }
 }
-
 
 static void set_pf_controls(ModeDecisionContext* ctx, uint8_t pf_level) {
     PfCtrls* pf_ctrls = &ctx->pf_ctrls;
@@ -4081,7 +4078,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
                                      uint8_t ref_skip_perc) {
     CandReductionCtrls* cand_reduction_ctrls = &ctx->cand_reduction_ctrls;
     const bool          is_not_last_layer    = !pcs->ppcs->is_highest_layer;
-    const bool          use_flat_ipp         = pcs->scs->use_flat_ipp;
     switch (cand_reduction_level) {
     case 0:
         // redundant_cand_level
@@ -4125,7 +4121,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
 #endif
 
-
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled = 0;
 
@@ -4149,7 +4144,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_count      = 3;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
 #endif
-
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -4176,7 +4170,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 3;
 #endif
-
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -4205,7 +4198,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
 #endif
 
-
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
         cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
@@ -4232,7 +4224,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_count      = 1;
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
 #endif
-
 
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
@@ -4265,7 +4256,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         cand_reduction_ctrls->near_count_ctrls.near_near_count = 1;
 #endif
 
-
         // cand_elimination_ctrls
         cand_reduction_ctrls->cand_elimination_ctrls.enabled    = 1;
         cand_reduction_ctrls->cand_elimination_ctrls.dc_only_th = is_not_last_layer ? 10 : 200;
@@ -4284,7 +4274,6 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         assert(0);
         break;
     }
-
 }
 
 uint8_t svt_aom_set_chroma_controls(ModeDecisionContext* ctx, uint8_t uv_level) {
@@ -5392,8 +5381,6 @@ static void set_inter_intra_ctrls(ModeDecisionContext* ctx, uint8_t inter_intra_
     }
 }
 
-
-
 /*
  * Generate per-SB/per-PD MD settings
  */
@@ -5747,7 +5734,6 @@ static void set_txs_controls(PictureControlSet* pcs, ModeDecisionContext* ctx, u
     }
 }
 
-
 static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t spatial_sse_full_loop_level) {
     SpatialSSECtrls* spatial_sse_ctrls = &ctx->spatial_sse_ctrls;
 
@@ -5769,9 +5755,6 @@ static void set_spatial_sse_full_loop_level(ModeDecisionContext* ctx, uint8_t sp
         break;
     }
 }
-
-
-
 
 static void set_cfl_ctrls(ModeDecisionContext* ctx, uint8_t cfl_level) {
     CflCtrls* ctrls = &ctx->cfl_ctrls;
@@ -6418,7 +6401,6 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     EncMode    enc_mode          = pcs->enc_mode;
     const bool rtc_tune          = scs->static_config.rtc;
     const bool allintra          = scs->allintra;
-    const bool is_not_last_layer = !pcs->ppcs->is_highest_layer;
     set_block_based_depth_refinement_controls(ctx, pcs->pic_block_based_depth_refinement_level);
 
     // pic_pred_depth_only shouldn't be changed after this point
@@ -6488,8 +6470,6 @@ static void set_depth_early_exit_ctrls(ModeDecisionContext* ctx, uint8_t early_e
         break;
     }
 }
-
-
 
 void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     EncMode                  enc_mode             = pcs->enc_mode;
@@ -7383,6 +7363,11 @@ uint8_t svt_aom_get_nsq_search_level_allintra(PictureControlSet* pcs, EncMode en
 */
 uint8_t svt_aom_get_bypass_encdec_default(EncMode enc_mode, uint8_t encoder_bit_depth) {
     uint8_t bypass_encdec = 1;
+#if BYPASS_ENCDEC
+    if (BYPASS_ENCDEC) {
+        return bypass_encdec;
+    }
+#endif
     if (encoder_bit_depth == SVT_EIGHT_BIT) {
         // 8bit settings
         if (enc_mode <= ENC_M2) {
@@ -7572,9 +7557,6 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
     return chroma_level;
 }
 
-
-
-
 uint8_t get_inter_compound_level(EncMode enc_mode) {
     uint8_t comp_level;
     if (enc_mode <= ENC_M0) {
@@ -7588,7 +7570,6 @@ uint8_t get_inter_compound_level(EncMode enc_mode) {
     return comp_level;
 }
 
-
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present) {
     uint8_t inter_intra_level = 0;
     if (enc_mode <= ENC_M1) {
@@ -7600,7 +7581,6 @@ uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_prese
     }
     return inter_intra_level;
 }
-
 
 static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
@@ -7691,7 +7671,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         const uint16_t all_sb       = picture_sb_w * picture_sb_h;
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
-
 
     if (pcs->enc_mode <= ENC_M8) {
         pcs->ppcs->use_accurate_part_ctx = true;
@@ -8008,7 +7987,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->pic_bypass_encdec = 0;
     }
 
-
     if (transition_present) {
         pcs->pic_depth_removal_level = 0;
     } else {
@@ -8223,7 +8201,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         const uint16_t all_sb       = picture_sb_w * picture_sb_h;
         rtime_alloc_ec_ctx_array(pcs, all_sb);
     }
-
 
     if (pcs->enc_mode <= ENC_M8) {
         pcs->ppcs->use_accurate_part_ctx = true;
@@ -8519,7 +8496,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->pic_bypass_encdec = 0;
     }
 
-
     if (transition_present) {
         pcs->pic_depth_removal_level = 0;
     } else {
@@ -8790,7 +8766,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->pic_bypass_encdec = 0;
     }
-
 
     pcs->pic_depth_removal_level = 0;
 

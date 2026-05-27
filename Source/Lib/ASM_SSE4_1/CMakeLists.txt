@@ -46,7 +46,7 @@ set(all_files
     highbd_jnt_convolve_sse4.c
     highbd_txfm_utility_sse4.h
     intrapred_16bit_intrin_sse4_1.c
-    memory_sse4_1.h   
+    memory_sse4_1.h
     pickrst_sse4.c
     pic_operators_intrin_sse4_1.c
     reconinter_sse4.c

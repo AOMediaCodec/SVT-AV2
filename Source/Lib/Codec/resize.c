@@ -1155,10 +1155,10 @@ SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDes
 static void analyze_hor_freq(PictureParentControlSet* pcs, double* energy) {
     uint64_t freq_energy[16] = {0};
 
-    PictureBufferDesc*   input_pic = pcs->enhanced_pic;
-    uint8_t*             in        = input_pic->y_buffer;
-    const int            width     = input_pic->width;
-    const int            height    = input_pic->height;
+    PictureBufferDesc* input_pic = pcs->enhanced_pic;
+    uint8_t*           in        = input_pic->y_buffer;
+    const int          width     = input_pic->width;
+    const int          height    = input_pic->height;
 
     DECLARE_ALIGNED(64, int32_t, coeff[16 * 4]);
     int n = 0;
@@ -1683,9 +1683,9 @@ static void scale_input_references(PictureParentControlSet* pcs, superres_params
     uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
 
     // reference structures (padded pictures + downsampled versions)
-    PaReferenceObject*   src_object     = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
-    PictureBufferDesc*   padded_pic_ptr = src_object->input_padded_pic;
-    bool                 do_resize      = false;
+    PaReferenceObject* src_object     = (PaReferenceObject*)pcs->pa_ref_pic_wrapper->object_ptr;
+    PictureBufferDesc* padded_pic_ptr = src_object->input_padded_pic;
+    bool               do_resize      = false;
 
     svt_block_on_mutex(src_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
 
@@ -1705,7 +1705,7 @@ static void scale_input_references(PictureParentControlSet* pcs, superres_params
     }
 
     if (do_resize) {
-        padded_pic_ptr = src_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
+        padded_pic_ptr               = src_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
         PictureBufferDesc* input_pic = pcs->enhanced_pic;
 
         Byte padded_pic_org = padded_pic_ptr->y_buffer - padded_pic_ptr->border -

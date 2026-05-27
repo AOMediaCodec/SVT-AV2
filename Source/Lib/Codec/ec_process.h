@@ -33,7 +33,7 @@ typedef struct EntropyCodingContext {
     bool        is_16bit; //enable 10 bit encode in CL
     TOKENEXTRA* tok;
     MbModeInfo* mbmi;
-    int sb_index;
+    int         sb_index;
     /*!
      * cdef_transmitted[i] is true if CDEF strength for ith CDEF unit in the
      * current superblock has already been read from (decoder) / written to

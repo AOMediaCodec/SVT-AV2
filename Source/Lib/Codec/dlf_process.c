@@ -23,8 +23,8 @@
 #include "pic_operators.h"
 
 static void dlf_context_dctor(Ptr p) {
-    ThreadContext*   thread_ctx = (ThreadContext*)p;
-    DlfContext*      obj        = (DlfContext*)thread_ctx->priv;
+    ThreadContext* thread_ctx = (ThreadContext*)p;
+    DlfContext*    obj        = (DlfContext*)thread_ctx->priv;
     SVT_FREE_ARRAY(obj);
 }
 
@@ -56,8 +56,8 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
     SequenceControlSet* scs;
 
     //// Input
-    ObjectWrapper*   enc_dec_results_wrapper;
-    EncDecResults*   enc_dec_results;
+    ObjectWrapper* enc_dec_results_wrapper;
+    EncDecResults* enc_dec_results;
 
     //// Output
     ObjectWrapper*     dlf_results_wrapper;
@@ -143,10 +143,10 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
                 pcs->cdef_input_recon[1] = recon_pic->u_buffer;
                 pcs->cdef_input_recon[2] = recon_pic->v_buffer;
 
-                PictureBufferDesc* input_pic   = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-                pcs->cdef_input_source[0]      = input_pic->y_buffer;
-                pcs->cdef_input_source[1]      = input_pic->u_buffer;
-                pcs->cdef_input_source[2]      = input_pic->v_buffer;
+                PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+                pcs->cdef_input_source[0]    = input_pic->y_buffer;
+                pcs->cdef_input_source[1]    = input_pic->u_buffer;
+                pcs->cdef_input_source[2]    = input_pic->v_buffer;
             }
         }
 

@@ -68,9 +68,9 @@ typedef struct ReferenceObject {
 } ReferenceObject;
 
 typedef struct ReferenceObjectDescInitData {
-    PictureBufferDescInitData   reference_picture_desc_init_data;
-    int8_t                      hbd_md;
-    SvtAv2EncConfiguration*     static_config;
+    PictureBufferDescInitData reference_picture_desc_init_data;
+    int8_t                    hbd_md;
+    SvtAv2EncConfiguration*   static_config;
 } ReferenceObjectDescInitData;
 
 typedef struct PaReferenceObject {

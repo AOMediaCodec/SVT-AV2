@@ -43,9 +43,8 @@ static int get_filt_type(const MacroBlockD* xd, int plane) {
 static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_array, uint8_t* left_neigh_array,
                                    // const uint8_t *ref,    int32_t ref_stride,
                                    uint8_t* dst, int32_t dst_stride, PredictionMode mode, int32_t angle_delta,
-                                   TxSize tx_size, int32_t disable_edge_filter,
-                                   int32_t n_top_px, int32_t n_topright_px, int32_t n_left_px, int32_t n_bottomleft_px,
-                                   int32_t plane) {
+                                   TxSize tx_size, int32_t disable_edge_filter, int32_t n_top_px, int32_t n_topright_px,
+                                   int32_t n_left_px, int32_t n_bottomleft_px, int32_t plane) {
     int32_t i;
 
     int32_t        ref_stride = 1;
@@ -58,13 +57,13 @@ static void build_intra_predictors(const MacroBlockD* xd, uint8_t* top_neigh_arr
     uint8_t* const above_row = above_data + 32;
     uint8_t* const left_col  = left_data + 32;
 
-    const int32_t txwpx            = SV1_tx_size_wide[tx_size];
-    const int32_t txhpx            = SV1_tx_size_high[tx_size];
-    int32_t       need_left        = extend_modes[mode] & NEED_LEFT;
-    int32_t       need_above       = extend_modes[mode] & NEED_ABOVE;
-    int32_t       need_above_left  = extend_modes[mode] & NEED_ABOVELEFT;
-    int32_t       p_angle          = 0;
-    const int32_t is_dr_mode       = av1_is_directional_mode(mode);
+    const int32_t txwpx           = SV1_tx_size_wide[tx_size];
+    const int32_t txhpx           = SV1_tx_size_high[tx_size];
+    int32_t       need_left       = extend_modes[mode] & NEED_LEFT;
+    int32_t       need_above      = extend_modes[mode] & NEED_ABOVE;
+    int32_t       need_above_left = extend_modes[mode] & NEED_ABOVELEFT;
+    int32_t       p_angle         = 0;
+    const int32_t is_dr_mode      = av1_is_directional_mode(mode);
 
     if (is_dr_mode) {
         p_angle = SV1_mode_to_angle_map[mode] + angle_delta * ANGLE_STEP;
@@ -218,10 +217,9 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
                                         uint16_t*          left_neigh_array, // int8_t
                                         //const uint8_t *ref8, int32_t ref_stride,
                                         uint16_t* dst, //uint8_t *dst8
-                                        int32_t dst_stride, PredictionMode mode, int32_t angle_delta,
-                                        TxSize tx_size, int32_t disable_edge_filter,
-                                        int32_t n_top_px, int32_t n_topright_px, int32_t n_left_px,
-                                        int32_t n_bottomleft_px, int32_t plane, int32_t bd) {
+                                        int32_t dst_stride, PredictionMode mode, int32_t angle_delta, TxSize tx_size,
+                                        int32_t disable_edge_filter, int32_t n_top_px, int32_t n_topright_px,
+                                        int32_t n_left_px, int32_t n_bottomleft_px, int32_t plane, int32_t bd) {
     (void)xd;
     int32_t i;
     //uint16_t *dst = CONVERT_TO_SHORTPTR(dst8);
@@ -244,9 +242,9 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
     const uint16_t* left_ref   = left_neigh_array;
     //const uint16_t *above_ref = ref - ref_stride;
     //const uint16_t *left_ref = ref - 1;
-    int32_t       p_angle          = 0;
-    const int32_t is_dr_mode       = av1_is_directional_mode(mode);
-    int32_t       base             = 128 << (bd - 8);
+    int32_t       p_angle    = 0;
+    const int32_t is_dr_mode = av1_is_directional_mode(mode);
+    int32_t       base       = 128 << (bd - 8);
 
     // The default values if ref pixels are not available:
     // base-1 base-1 base-1 .. base-1 base-1 base-1 base-1 base-1 base-1
@@ -410,10 +408,9 @@ static void build_intra_predictors_high(const MacroBlockD* xd,
 // tx_size should be the proper size for the plane (chroma size for UV plane, luma size for Y plane).
 void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_size, PredictionMode mode,
                                  int32_t angle_delta, int32_t use_palette, PaletteInfo* palette_info,
-                                 uint8_t* top_neigh_array, uint8_t* left_neigh_array,
-                                 PictureBufferDesc* recon_buffer, int32_t col_off, int32_t row_off, int32_t plane,
-                                 Part shape, uint32_t dst_offset_x, uint32_t dst_offset_y, SeqHeader* seq_header_ptr,
-                                 SvtBitDepth bit_depth) {
+                                 uint8_t* top_neigh_array, uint8_t* left_neigh_array, PictureBufferDesc* recon_buffer,
+                                 int32_t col_off, int32_t row_off, int32_t plane, Part shape, uint32_t dst_offset_x,
+                                 uint32_t dst_offset_y, SeqHeader* seq_header_ptr, SvtBitDepth bit_depth) {
     const int       ss_x        = plane ? 1 : 0;
     const int       ss_y        = plane ? 1 : 0;
     const BlockSize plane_bsize = SV1_get_plane_block_size(bsize, ss_x, ss_y);
@@ -539,60 +536,6 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf);
 
-/* =========================================================================
- * This function is used to build AV2 intra prediction.
- * ========================================================================= */
-static INLINE BLOCK_SIZE svt2_to_av2_block_size(BlockSize bsize) {
-    switch (bsize) {
-    case SV1_BLOCK_4X4:
-        return BLOCK_4X4;
-    case SV1_BLOCK_4X8:
-        return BLOCK_4X8;
-    case SV1_BLOCK_8X4:
-        return BLOCK_8X4;
-    case SV1_BLOCK_8X8:
-        return BLOCK_8X8;
-    case SV1_BLOCK_8X16:
-        return BLOCK_8X16;
-    case SV1_BLOCK_16X8:
-        return BLOCK_16X8;
-    case SV1_BLOCK_16X16:
-        return BLOCK_16X16;
-    case SV1_BLOCK_16X32:
-        return BLOCK_16X32;
-    case SV1_BLOCK_32X16:
-        return BLOCK_32X16;
-    case SV1_BLOCK_32X32:
-        return BLOCK_32X32;
-    case SV1_BLOCK_32X64:
-        return BLOCK_32X64;
-    case SV1_BLOCK_64X32:
-        return BLOCK_64X32;
-    case SV1_BLOCK_64X64:
-        return BLOCK_64X64;
-    case SV1_BLOCK_64X128:
-        return BLOCK_64X128;
-    case SV1_BLOCK_128X64:
-        return BLOCK_128X64;
-    case SV1_BLOCK_128X128:
-        return BLOCK_128X128;
-    case SV1_BLOCK_4X16:
-        return BLOCK_4X16;
-    case SV1_BLOCK_16X4:
-        return BLOCK_16X4;
-    case SV1_BLOCK_8X32:
-        return BLOCK_8X32;
-    case SV1_BLOCK_32X8:
-        return BLOCK_32X8;
-    case SV1_BLOCK_16X64:
-        return BLOCK_16X64;
-    case SV1_BLOCK_64X16:
-        return BLOCK_64X16;
-    default:
-        return BLOCK_INVALID;
-    }
-}
-
 /** IntraPrediction()
 is the main function to compute intra prediction for a PU
 */
@@ -600,8 +543,8 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
                                       ModeDecisionCandidateBuffer* cand_bf) {
     SvtErrorType return_error = SVT_ErrorNone;
     MACROBLOCKD* xd           = &ctx->blk_ptr->av2x->e_mbd;
-    memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO));  //TODO CHKN: when is the best time to do xd <- cand
-   
+    memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO)); //TODO CHKN: when is the best time to do xd <- cand
+
 #if USE_AV2_INTRA_PRED
     int call_new_intra_pred = 1;
 #else
@@ -758,8 +701,8 @@ static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, Pictu
 
 // For every block, perform DC/V/H/S intra prediction to be used later in inter-intra search
 void svt_aom_precompute_intra_pred_for_inter_intra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    uint32_t            j;
-    PictureBufferDesc   pred_desc;
+    uint32_t          j;
+    PictureBufferDesc pred_desc;
     pred_desc.border   = 0;
     pred_desc.y_stride = ctx->blk_geom->bwidth;
 
@@ -949,10 +892,7 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
     int32_t                   start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
     int32_t                   end_plane   = ctx->mds_do_chroma ? MAX_PLANES : 1;
 
-    
-
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
-        
         //TODO CHKN: when is the best time to do xd <- cand
         xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
         xd->plane[plane].dst.stride = cand_bf->pred_stride16;
@@ -977,8 +917,6 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         NeighborArrayUnit* recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
             : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
                                                     : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
-
-        
 
         // Copy neighbour arrays
         if (blk_org_y != 0) {

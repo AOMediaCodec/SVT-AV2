@@ -793,161 +793,10 @@ void svt_aom_highbd_blend_a64_mask_8bit_sse4_1(uint8_t* dst_8, uint32_t dst_stri
     }
 }
 
-/*Vertical mask related blend functions*/
-static void blend_a64_vmask_w4_sse4_1(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
-                                      const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
-    const __m128i v_maxval_w = _mm_set1_epi16(AOM_BLEND_A64_MAX_ALPHA);
-
-    (void)w;
-
-    do {
-        const __m128i v_m0_w = _mm_set1_epi16(*mask);
-        const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-
-        const __m128i v_res_w = blend_4(src0, src1, &v_m0_w, &v_m1_w);
-
-        const __m128i v_res_b = _mm_packus_epi16(v_res_w, v_res_w);
-
-        xx_storel_32(dst, v_res_b);
-
-        dst += dst_stride;
-        src0 += src0_stride;
-        src1 += src1_stride;
-        mask += 1;
-    } while (--h);
-}
-
-static void blend_a64_vmask_w8_sse4_1(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
-                                      const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
-    const __m128i v_maxval_w = _mm_set1_epi16(AOM_BLEND_A64_MAX_ALPHA);
-
-    (void)w;
-
-    do {
-        const __m128i v_m0_w = _mm_set1_epi16(*mask);
-        const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-
-        const __m128i v_res_w = blend_8(src0, src1, &v_m0_w, &v_m1_w);
-
-        const __m128i v_res_b = _mm_packus_epi16(v_res_w, v_res_w);
-
-        xx_storel_64(dst, v_res_b);
-
-        dst += dst_stride;
-        src0 += src0_stride;
-        src1 += src1_stride;
-        mask += 1;
-    } while (--h);
-}
-
-static void blend_a64_vmask_w16n_sse4_1(uint8_t* dst, uint32_t dst_stride, const uint8_t* src0, uint32_t src0_stride,
-                                        const uint8_t* src1, uint32_t src1_stride, const uint8_t* mask, int w, int h) {
-    const __m128i v_maxval_w = _mm_set1_epi16(AOM_BLEND_A64_MAX_ALPHA);
-
-    do {
-        int           c;
-        const __m128i v_m0_w = _mm_set1_epi16(*mask);
-        const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-        for (c = 0; c < w; c += 16) {
-            const __m128i v_resl_w = blend_8(src0 + c, src1 + c, &v_m0_w, &v_m1_w);
-            const __m128i v_resh_w = blend_8(src0 + c + 8, src1 + c + 8, &v_m0_w, &v_m1_w);
-
-            const __m128i v_res_b = _mm_packus_epi16(v_resl_w, v_resh_w);
-
-            xx_storeu_128(dst + c, v_res_b);
-        }
-        dst += dst_stride;
-        src0 += src0_stride;
-        src1 += src1_stride;
-        mask += 1;
-    } while (--h);
-}
-
-//////////////////////////////////////////////////////////////////////////////
-// Dispatch
-//////////////////////////////////////////////////////////////////////////////
-
-
-//////////////////////////////////////////////////////////////////////////////
-// Implementation - No sub-sampling
-//////////////////////////////////////////////////////////////////////////////
-
-static INLINE void blend_a64_vmask_bn_w4_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                                uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                                const uint8_t* mask, int h, BlendUnitFn blend) {
-    const __m128i v_maxval_w = _mm_set1_epi16(AOM_BLEND_A64_MAX_ALPHA);
-
-    do {
-        const __m128i v_m0_w = _mm_set1_epi16(*mask);
-        const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-
-        const __m128i v_res_w = blend(src0, src1, v_m0_w, v_m1_w);
-
-        xx_storel_64(dst, v_res_w);
-
-        dst += dst_stride;
-        src0 += src0_stride;
-        src1 += src1_stride;
-        mask += 1;
-    } while (--h);
-}
-
-static void blend_a64_vmask_b10_w4_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                          uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                          const uint8_t* mask, int w, int h) {
-    (void)w;
-    blend_a64_vmask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, h, blend_4_b10);
-}
-
-static void blend_a64_vmask_b12_w4_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                          uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                          const uint8_t* mask, int w, int h) {
-    (void)w;
-    blend_a64_vmask_bn_w4_sse4_1(dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, h, blend_4_b12);
-}
-
-static INLINE void blend_a64_vmask_bn_w8n_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                                 uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                                 const uint8_t* mask, int w, int h, BlendUnitFn blend) {
-    const __m128i v_maxval_w = _mm_set1_epi16(AOM_BLEND_A64_MAX_ALPHA);
-
-    do {
-        int           c;
-        const __m128i v_m0_w = _mm_set1_epi16(*mask);
-        const __m128i v_m1_w = _mm_sub_epi16(v_maxval_w, v_m0_w);
-        for (c = 0; c < w; c += 8) {
-            const __m128i v_res_w = blend(src0 + c, src1 + c, v_m0_w, v_m1_w);
-
-            xx_storeu_128(dst + c, v_res_w);
-        }
-        dst += dst_stride;
-        src0 += src0_stride;
-        src1 += src1_stride;
-        mask += 1;
-    } while (--h);
-}
-
-static void blend_a64_vmask_b10_w8n_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                           uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                           const uint8_t* mask, int w, int h) {
-    blend_a64_vmask_bn_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, w, h, blend_8_b10);
-}
-
-static void blend_a64_vmask_b12_w8n_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
-                                           uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
-                                           const uint8_t* mask, int w, int h) {
-    blend_a64_vmask_bn_w8n_sse4_1(dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, w, h, blend_8_b12);
-}
-
-//////////////////////////////////////////////////////////////////////////////
-// Dispatch
-//////////////////////////////////////////////////////////////////////////////
-
 /*Horizontal related blend functions*/
 
 // To start out, just dispatch to the function using the 2D mask and
 // pass mask stride as 0. This can be improved upon if necessary.
-
 
 void svt_aom_highbd_blend_a64_mask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stride, const uint16_t* src0,
                                                 uint32_t src0_stride, const uint16_t* src1, uint32_t src1_stride,
@@ -1011,7 +860,6 @@ void svt_aom_highbd_blend_a64_mask_16bit_sse4_1(uint16_t* dst, uint32_t dst_stri
             dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, mask_stride, w, h);
     }
 }
-
 
 static INLINE void highbd_blend_a64_d16_mask_w4_sse4_1(uint16_t* dst, int dst_stride, const CONV_BUF_TYPE* src0,
                                                        int src0_stride, const CONV_BUF_TYPE* src1, int src1_stride,

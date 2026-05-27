@@ -1451,7 +1451,7 @@ static SvtErrorType str_to_crf(const char* nptr, SvtAv2EncConfiguration* config_
 }
 
 static SvtErrorType str_to_cqp(const char* nptr, SvtAv2EncConfiguration* config_struct) {
-    double      cqp;
+    double       cqp;
     SvtErrorType return_error;
 
     return_error = str_to_double(nptr, &cqp, NULL);

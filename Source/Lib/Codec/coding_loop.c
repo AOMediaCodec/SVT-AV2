@@ -744,14 +744,14 @@ void svt_aom_store16bit_input_src(PictureBufferDesc* input_sample16bit_buffer, P
 void svt_aom_update_mi_map_enc_dec(BlkStruct* blk_ptr, ModeDecisionContext* ctx, PictureControlSet* pcs);
 
 static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_ctx) {
-    BlkStruct*           blk_ptr  = ed_ctx->blk_ptr;
-    bool                 is_16bit = ed_ctx->is_16bit;
-    uint8_t              is_inter = 0; // set to 0 b/c this is the intra path
-    PictureBufferDesc*   recon_buffer;
-    PictureBufferDesc*   coeff_buffer_sb  = pcs->ppcs->enc_dec_ptr->quantized_coeff[ed_ctx->sb_index];
-    uint16_t             tile_idx         = ed_ctx->tile_index;
-    NeighborArrayUnit*   ep_luma_recon_na = is_16bit ? pcs->ep_luma_recon_na_16bit[tile_idx]
-                                                     : pcs->ep_luma_recon_na[tile_idx];
+    BlkStruct*         blk_ptr  = ed_ctx->blk_ptr;
+    bool               is_16bit = ed_ctx->is_16bit;
+    uint8_t            is_inter = 0; // set to 0 b/c this is the intra path
+    PictureBufferDesc* recon_buffer;
+    PictureBufferDesc* coeff_buffer_sb  = pcs->ppcs->enc_dec_ptr->quantized_coeff[ed_ctx->sb_index];
+    uint16_t           tile_idx         = ed_ctx->tile_index;
+    NeighborArrayUnit* ep_luma_recon_na = is_16bit ? pcs->ep_luma_recon_na_16bit[tile_idx]
+                                                   : pcs->ep_luma_recon_na[tile_idx];
     NeighborArrayUnit* ep_cb_recon_na = is_16bit ? pcs->ep_cb_recon_na_16bit[tile_idx] : pcs->ep_cb_recon_na[tile_idx];
     NeighborArrayUnit* ep_cr_recon_na = is_16bit ? pcs->ep_cr_recon_na_16bit[tile_idx] : pcs->ep_cr_recon_na[tile_idx];
 
@@ -1405,8 +1405,8 @@ static void perform_inter_coding_loop(PictureControlSet* pcs, EncDecContext* ctx
 // Copy recon to EncDec buffers if EncDec was bypassed. If pred depth only was used and NSQ is OFF data
 // was copied directly to EncDec buffers in MD.
 static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* blk_ptr) {
-    const bool           is_16bit = ctx->ed_ctx->is_16bit;
-    PictureBufferDesc*   recon_buffer;
+    const bool         is_16bit = ctx->ed_ctx->is_16bit;
+    PictureBufferDesc* recon_buffer;
     svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
     if (ctx->encoder_bit_depth > SVT_EIGHT_BIT) {
         uint32_t  recon_luma_offset = (ctx->blk_org_y * recon_buffer->y_stride) + ctx->blk_org_x;
@@ -1489,11 +1489,11 @@ static void copy_recon(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStru
 // was copied directly to EncDec buffers in MD.
 static void copy_qcoeffs(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_ptr, uint32_t blk_coded_area,
                          uint32_t blk_coded_area_uv) {
-    const BlockGeom*     blk_geom        = ctx->blk_geom;
-    PictureBufferDesc*   coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
-    const uint8_t        tx_depth        = blk_ptr->block_mi.tx_depth;
-    const uint8_t        txb_itr         = ctx->txb_itr;
-    const uint8_t        uv_pass         = tx_depth && txb_itr ? 0 : 1; //NM: 128x128 exeption
+    const BlockGeom*   blk_geom        = ctx->blk_geom;
+    PictureBufferDesc* coeff_buffer_sb = pcs->ppcs->enc_dec_ptr->quantized_coeff[ctx->sb_index];
+    const uint8_t      tx_depth        = blk_ptr->block_mi.tx_depth;
+    const uint8_t      txb_itr         = ctx->txb_itr;
+    const uint8_t      uv_pass         = tx_depth && txb_itr ? 0 : 1; //NM: 128x128 exeption
 
     int32_t* ep_coeff = ((int32_t*)coeff_buffer_sb->y_buffer) + ctx->coded_area_sb_update;
     int32_t* md_coeff = ((int32_t*)blk_ptr->coeff_tmp->y_buffer) + blk_coded_area;
@@ -1589,7 +1589,7 @@ void update_coeff_cdf(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk
     // Set the Candidate Buffer
     cand_bf = cand_bf_ptr_array[0];
     // Rate estimation function uses the values from CandidatePtr. The right values are copied from blk_ptr to CandidatePtr
-    cand_bf->cand->block_mi.mode              = blk_ptr->block_mi.mode;
+    cand_bf->cand->block_mi.mode = blk_ptr->block_mi.mode;
     if (blk_ptr->block_has_coeff) {
         uint64_t y_txb_coeff_bits;
         uint64_t cb_txb_coeff_bits;
@@ -1906,8 +1906,12 @@ void svt_aom_encode_sb(SequenceControlSet* scs, PictureControlSet* pcs, EncDecCo
     const int           quarter_step = SV1_mi_size_wide[bsize] >> 2;
 
     ptree->partition1  = partition;
-    ptree->partition   = partition == SV1_PARTITION_SPLIT ? PARTITION_SPLIT : partition == SV1_PARTITION_NONE ? PARTITION_NONE : partition;
+    ptree->partition   = partition == SV1_PARTITION_SPLIT ? PARTITION_SPLIT
+          : partition == SV1_PARTITION_NONE               ? PARTITION_NONE
+                                                          : partition;
     ptree->bsize       = bsize;
+    ptree->mi_row      = mi_row;
+    ptree->mi_col      = mi_col;
     ctx->md_ctx->shape = from_part_to_shape[partition];
     if (pcs->cdf_ctrl.update_se) {
         // Update the partition stats

@@ -22,10 +22,10 @@ extern "C" {
  * Process Results
  **************************************/
 typedef struct MotionEstimationResults {
-    Dctor            dctor;
-    ObjectWrapper*   pcs_wrapper;
-    uint32_t         segment_index;
-    uint8_t          task_type;
+    Dctor          dctor;
+    ObjectWrapper* pcs_wrapper;
+    uint32_t       segment_index;
+    uint8_t        task_type;
 } MotionEstimationResults;
 
 typedef struct MotionEstimationResultsInitData {
