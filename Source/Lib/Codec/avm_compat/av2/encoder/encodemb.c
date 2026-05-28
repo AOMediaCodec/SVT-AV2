@@ -32,13 +32,37 @@
 
 // #include "av2/encoder/av2_quantize.h"
 #include "encodemb.h"
-// #include "av2/encoder/encodetxb.h"
+#include "av2/encoder/encodetxb.h"
 #include "av2/encoder/hybrid_fwd_txfm.h"
 #include "av2/encoder/rd.h"
 
 // #include "av2/encoder/rdopt.h"
 // #include "av2/encoder/rdopt_utils.h"
 // #include "av2/encoder/trellis_quant.h"
+#if USE_FIXED_STX
+#include "av2/common/secondary_tx.h"
+#endif
+
+//---From tx_search.c
+// Mapping of index to IST kernel set (for encoder search only)
+static const uint8_t ist_intra_stx_mapping[IST_SET_SIZE][IST_SET_SIZE] = {
+    {6, 1, 0, 5, 4, 3, 2}, // DC_PRED
+    {1, 6, 0, 4, 2, 5, 3}, // V_PRED, H_PRED, SMOOTH_V_PRED， SMOOTH_H_PRED
+    {2, 6, 0, 5, 1, 4, 3}, // D45_PRED
+    {3, 4, 6, 1, 0, 2, 5}, // D135_PRED
+    {4, 1, 3, 6, 0, 5, 2}, // D113_PRED, D157_PRED
+    {5, 0, 6, 2, 1, 4, 3}, // D203_PRED, D67_PRED
+    {6, 1, 0, 5, 4, 3, 2}, // SMOOTH_PRED
+};
+static const uint8_t ist_intra_stx_mapping_ADST_ADST[IST_SET_SIZE][IST_REDUCED_SET_SIZE] = {
+    {3, 1, 0, 2}, // DC_PRED
+    {1, 3, 0, 2}, // V_PRED, H_PRED, SMOOTH_V_PRED， SMOOTH_H_PRED
+    {1, 3, 0, 2}, // D45_PRED
+    {0, 2, 3, 1}, // D135_PRED
+    {2, 1, 0, 3}, // D113_PRED, D157_PRED
+    {1, 0, 3, 2}, // D203_PRED, D67_PRED
+    {3, 1, 0, 2}, // SMOOTH_PRED
+};
 
 //---From subtract.c
 void avm_highbd_subtract_block_c(int rows, int cols, int16_t* diff, ptrdiff_t diff_stride, const uint16_t* src,
@@ -714,7 +738,9 @@ void av2_xform(MACROBLOCK* x, int plane, int block, int blk_row, int blk_col, BL
         assert((intra_mode >= PAETH_PRED && txfm_param->sec_tx_type) == 0);
     }
     (void)intra_mode;
-    //av2_fwd_stxfm(coeff, txfm_param, sec_tx_sse);
+#if USE_FIXED_STX
+    av2_fwd_stxfm(coeff, txfm_param, sec_tx_sse);
+#endif
 }
 
 // // Facade function for forward cross chroma component transform
@@ -814,7 +840,7 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
     const int height                   = tx_size_high[tx_size];
     bool      mode_dependent_condition = (txfm_param->is_inter
                                               ? (txfm_param->tx_type == DCT_DCT && width >= 16 && height >= 16 &&
-                                            cm->seq_params.enable_inter_ist)
+                                                 cm->seq_params.enable_inter_ist)
                                               : (txfm_param->intra_mode < PAETH_PRED && cm->seq_params.enable_ist));
     if (mode_dependent_condition && !xd->lossless[mbmi->segment_id] &&
         !(mbmi->fsc_mode[xd->tree_type == CHROMA_PART])) {
@@ -1429,6 +1455,38 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 #endif // CONFIG_MISMATCH_DEBUG
 
     TX_TYPE tx_type = DCT_DCT;
+    // Enable and test Secondary transforms. Set and kernel index are set here
+    // @Madhu to be removed once secondary transform search and selection process is added
+#if USE_FIXED_STX
+    if (plane == PLANE_TYPE_Y) {
+        const MB_MODE_INFO* const mbmi                   = xd->mi[0];
+        const PREDICTION_MODE     intra_mode             = get_intra_mode(mbmi, plane);
+        const PREDICTION_MODE     mode                   = AVMMIN(intra_mode, SMOOTH_H_PRED);
+        int                       intra_stx_mode         = stx_transpose_mapping[mode];
+        const uint8_t             txw                    = tx_size_wide[tx_size];
+        const uint8_t             txh                    = tx_size_high[tx_size];
+        int                       max_set_id_ptx_type[4] = {IST_REDUCED_SET_SIZE, 1, 1, IST_REDUCED_SET_SIZE};
+        uint8_t                   set_idx                = USE_SET_IDX;
+        uint8_t                   stx                    = USE_KERNEL_IDX;
+        uint8_t                   set_id                 = set_idx;
+        if (txw < 8 || txh < 8) {
+            assert(set_idx < IST_REDUCED_SET_SIZE);
+            set_id = ist_intra_stx_mapping[intra_stx_mode][set_idx];
+        } else {
+            assert((tx_type == DCT_DCT || tx_type == ADST_ADST) ? set_idx < max_set_id_ptx_type[tx_type] : !set_idx);
+            (void)max_set_id_ptx_type;
+            if (tx_type == ADST_ADST) {
+                set_id = ist_intra_stx_mapping_ADST_ADST[intra_stx_mode][set_idx];
+            } else {
+                set_id = ist_intra_stx_mapping[intra_stx_mode][set_idx];
+            }
+        }
+        set_secondary_tx_type(&tx_type, stx);
+        uint8_t stx_set = (tx_type == ADST_ADST && stx) ? set_id + IST_SET_SIZE : set_id;
+        set_secondary_tx_set(&tx_type, stx_set);
+        xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = tx_type;
+    }
+#endif
     //const int bw = mi_size_wide[plane_bsize];
     //TODO: consider skip option
     // if (plane == 0 && is_blk_skip(x->txfm_search_info.blk_skip[plane],
@@ -1525,38 +1583,36 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         //                      cm->quant_params.base_qindex);
         // }
         // make sure recon is correct at the encoder
-        // if (*eob == 1 && tx_type != 0 && plane == 0) {
-        //   xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = DCT_DCT;
-        //   tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size,
-        //                             is_reduced_tx_set_used(cm, plane_type));
-        //   av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size,
-        //                    cm->width, cm->height, get_primary_tx_type(tx_type));
-        //   av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
-        //   av2_setup_quant(tx_size, use_trellis, quant_idx,
-        //                   cpi->oxcf.q_cfg.quant_b_adapt, &quant_param);
-        //   av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
-        //                     &quant_param);
-        //   av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize,
-        //                   &txfm_param, &quant_param);
-        //   // if (quant_param.use_optimize_b && do_trellis) {
-        //   //   TXB_CTX txb_ctx;
-        //   //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-        //   //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-        //   //                   cm->seq_params.enable_fsc);
-        //   //   if (fsc_mode)
-        //   //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type,
-        //   //                      &txb_ctx, &dummy_rate_cost);
-        //   //   else
-        //   //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type,
-        //   //                    CCTX_NONE, &txb_ctx, &dummy_rate_cost
+        if (*eob == 1 && tx_type != 0 && plane == 0) {
+            xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = DCT_DCT;
+            tx_type                                                     = av2_get_tx_type(
+                xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
+            av2_subtract_txb(
+                x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, get_primary_tx_type(tx_type));
+            av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
+            av2_setup_quant(tx_size, use_trellis, quant_idx, 0 /*cpi->oxcf.q_cfg.quant_b_adapt*/, &quant_param);
+            /*av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
+                             &quant_param);*/
+            av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
+            // if (quant_param.use_optimize_b && do_trellis) {
+            //   TXB_CTX txb_ctx;
+            //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
+            //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+            //                   cm->seq_params.enable_fsc);
+            //   if (fsc_mode)
+            //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type,
+            //                      &txb_ctx, &dummy_rate_cost);
+            //   else
+            //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type,
+            //                    CCTX_NONE, &txb_ctx, &dummy_rate_cost
 
-        //   //     );
-        //   // }
-        //   // if (do_dropout && !fsc_mode && !enable_parity_hiding) {
-        //   //   av2_dropout_qcoeff(x, plane, block, tx_size, tx_type,
-        //   //                      cm->quant_params.base_qindex);
-        //   // }
-        // }
+            //     );
+            // }
+            // if (do_dropout && !fsc_mode && !enable_parity_hiding) {
+            //   av2_dropout_qcoeff(x, plane, block, tx_size, tx_type,
+            //                      cm->quant_params.base_qindex);
+            // }
+        }
         // if (!quant_param.use_optimize_b && enable_parity_hiding) {
         //   parity_hiding_trellis_off(cpi, x, plane, block, tx_size, tx_type);
         // }
@@ -1576,9 +1632,17 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             cm->features.reduced_tx_set_used);
     }
 
-    // if (*eob == 0 && plane == 0) {
-    //   update_txk_array(xd, blk_row, blk_col, tx_size, DCT_DCT);
-    // }
+    /*if (*eob == 0 && plane == 0) {
+       update_txk_array(xd, blk_row, blk_col, tx_size, DCT_DCT);
+     }*/
+#if USE_FIXED_STX
+    if (*eob == 0 && plane == 0) {
+        tx_type = DCT_DCT;
+    }
+    if (plane == PLANE_TYPE_Y) {
+        update_txk_array(xd, blk_row, blk_col, tx_size, tx_type);
+    }
+#endif
 
     // if (*eob == 0 && args->dry_run == OUTPUT_ENABLED) {
     //   av2_update_txk_skip_array(cm, xd->mi_row, xd->mi_col, xd->tree_type,

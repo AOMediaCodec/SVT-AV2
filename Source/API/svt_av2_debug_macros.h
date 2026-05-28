@@ -106,6 +106,14 @@ extern "C" {
 #define DEBUG_STARTUP_MG_SIZE   0
 #define DEBUG_SEGMENT_QP        0
 #define DEBUG_ROI               0
+
+// Secondary transform related debugging macros
+#define USE_FIXED_STX 1
+#if USE_FIXED_STX
+#define USE_SET_IDX 1 // force one fixed set index {0, 1, 2, 3}
+#define USE_KERNEL_IDX 1 // force one fixed kernel index {0, 1, 2, 3}
+#endif
+
 #ifdef __cplusplus
 }
 #endif // __cplusplus

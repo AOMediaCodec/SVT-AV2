@@ -37,6 +37,7 @@
 #include "avm_compat/av2/encoder/encodetxb.h"
 #include "avm_compat/av2/encoder/encodemv.h"
 #include "avm_compat/av2/common/scan.h"
+#include "avm_compat/av2/common/secondary_tx.h"
 
 //------------AV1 section---------------------
 const uint8_t SV1_eob_to_pos_small[33] = {
@@ -2194,69 +2195,63 @@ static AVM_INLINE void write_ref_frames(const AV2_COMMON* cm, const MACROBLOCKD*
 //   }
 // }
 
-// // This function writes a 'secondary tx set' onto the bitstream
-// static void write_sec_tx_set(FRAME_CONTEXT *ec_ctx, avm_writer *w,
-//                              MB_MODE_INFO *mbmi, TX_SIZE tx_size,
-//                              TX_TYPE tx_type) {
-//   TX_TYPE stx_set_flag = get_secondary_tx_set(tx_type);
-//   if (get_primary_tx_type(tx_type) == ADST_ADST) stx_set_flag -= IST_SET_SIZE;
-//   uint8_t intra_mode = get_intra_mode(mbmi, PLANE_TYPE_Y);
-//   if (get_primary_tx_type(tx_type) == ADST_ADST && tx_size_wide[tx_size] >= 8 &&
-//       tx_size_high[tx_size] >= 8) {
-//     uint8_t stx_set_in_bitstream =
-//         most_probable_stx_mapping_ADST_ADST[intra_mode][stx_set_flag];
-//     assert(stx_set_flag < IST_REDUCED_SET_SIZE);
-//     assert(stx_set_in_bitstream < IST_REDUCED_SET_SIZE);
-//     avm_write_symbol(w, stx_set_in_bitstream,
-//                      ec_ctx->most_probable_stx_set_cdf_ADST_ADST,
-//                      IST_REDUCED_SET_SIZE);
-//   } else {
-//     uint8_t stx_set_in_bitstream =
-//         most_probable_stx_mapping[intra_mode][stx_set_flag];
-//     assert(stx_set_flag < IST_SET_SIZE);
-//     avm_write_symbol(w, stx_set_in_bitstream, ec_ctx->most_probable_stx_set_cdf,
-//                      IST_SET_SIZE);
-//   }
-// }
+// This function writes a 'secondary tx set' onto the bitstream
+static void write_sec_tx_set(FRAME_CONTEXT* ec_ctx, avm_writer* w, MB_MODE_INFO* mbmi, TX_SIZE tx_size,
+                             TX_TYPE tx_type) {
+    TX_TYPE stx_set_flag = get_secondary_tx_set(tx_type);
+    if (get_primary_tx_type(tx_type) == ADST_ADST) {
+        stx_set_flag -= IST_SET_SIZE;
+    }
+    uint8_t intra_mode = get_intra_mode(mbmi, PLANE_TYPE_Y);
+    if (get_primary_tx_type(tx_type) == ADST_ADST && tx_size_wide[tx_size] >= 8 && tx_size_high[tx_size] >= 8) {
+        uint8_t stx_set_in_bitstream = most_probable_stx_mapping_ADST_ADST[intra_mode][stx_set_flag];
+        assert(stx_set_flag < IST_REDUCED_SET_SIZE);
+        assert(stx_set_in_bitstream < IST_REDUCED_SET_SIZE);
+        avm_write_symbol(w, stx_set_in_bitstream, ec_ctx->most_probable_stx_set_cdf_ADST_ADST, IST_REDUCED_SET_SIZE);
+    } else {
+        uint8_t stx_set_in_bitstream = most_probable_stx_mapping[intra_mode][stx_set_flag];
+        assert(stx_set_flag < IST_SET_SIZE);
+        avm_write_symbol(w, stx_set_in_bitstream, ec_ctx->most_probable_stx_set_cdf, IST_SET_SIZE);
+    }
+}
 
-// void av2_write_sec_tx_type(const AV2_COMMON *const cm, const MACROBLOCKD *xd,
-//                            TX_TYPE tx_type, TX_SIZE tx_size, uint16_t eob,
-//                            avm_writer *w) {
-//   MB_MODE_INFO *mbmi = xd->mi[0];
-//   const FeatureFlags *const features = &cm->features;
-//   const int is_inter = is_inter_block(mbmi, xd->tree_type);
+void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,
+                           uint16_t eob, avm_writer* w) {
+    MB_MODE_INFO*             mbmi     = xd->mi[0];
+    const FeatureFlags* const features = &cm->features;
+    const int                 is_inter = is_inter_block(mbmi, xd->tree_type);
 
-//   // IST disabled for lossless
-//   if (xd->lossless[mbmi->segment_id]) return;
+    // IST disabled for lossless
+    if (xd->lossless[mbmi->segment_id]) {
+        return;
+    }
 
-//   if (get_ext_tx_types(tx_size, is_inter, features->reduced_tx_set_used) > 1 &&
-//       !mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
-//       !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP)) {
-//     FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-//     const TX_SIZE square_tx_size = txsize_sqr_map[tx_size];
-//     const TX_TYPE stx_flag = get_secondary_tx_type(tx_type);
-//     assert(stx_flag <= STX_TYPES - 1);
-//     if (block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
-//       avm_write_symbol(w, stx_flag, ec_ctx->stx_cdf[is_inter][square_tx_size],
-//                        STX_TYPES);
-//       if (stx_flag > 0 && !is_inter) {
-//         write_sec_tx_set(ec_ctx, w, mbmi, tx_size, tx_type);
-//       }
-//     }
-//   } else {
-//     FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
-//     const TX_SIZE square_tx_size = txsize_sqr_map[tx_size];
-//     TX_TYPE stx_flag = get_secondary_tx_type(tx_type);
-//     assert(stx_flag <= STX_TYPES - 1);
-//     if (block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
-//       avm_write_symbol(w, stx_flag, ec_ctx->stx_cdf[is_inter][square_tx_size],
-//                        STX_TYPES);
-//       if (stx_flag > 0 && !is_inter) {
-//         write_sec_tx_set(ec_ctx, w, mbmi, tx_size, tx_type);
-//       }
-//     }
-//   }
-// }
+    if (get_ext_tx_types(tx_size, is_inter, features->reduced_tx_set_used) > 1 &&
+        !mbmi->skip_txfm[xd->tree_type == CHROMA_PART] &&
+        !segfeature_active(&cm->seg, mbmi->segment_id, SEG_LVL_SKIP)) {
+        FRAME_CONTEXT* ec_ctx         = xd->tile_ctx;
+        const TX_SIZE  square_tx_size = txsize_sqr_map[tx_size];
+        const TX_TYPE  stx_flag       = get_secondary_tx_type(tx_type);
+        assert(stx_flag <= STX_TYPES - 1);
+        if (block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
+            avm_write_symbol(w, stx_flag, ec_ctx->stx_cdf[is_inter][square_tx_size], STX_TYPES);
+            if (stx_flag > 0 && !is_inter) {
+                write_sec_tx_set(ec_ctx, w, mbmi, tx_size, tx_type);
+            }
+        }
+    } else {
+        FRAME_CONTEXT* ec_ctx         = xd->tile_ctx;
+        const TX_SIZE  square_tx_size = txsize_sqr_map[tx_size];
+        TX_TYPE        stx_flag       = get_secondary_tx_type(tx_type);
+        assert(stx_flag <= STX_TYPES - 1);
+        if (block_signals_sec_tx_type(xd, tx_size, tx_type, eob)) {
+            avm_write_symbol(w, stx_flag, ec_ctx->stx_cdf[is_inter][square_tx_size], STX_TYPES);
+            if (stx_flag > 0 && !is_inter) {
+                write_sec_tx_set(ec_ctx, w, mbmi, tx_size, tx_type);
+            }
+        }
+    }
+}
 
 // static AVM_INLINE void write_mrl_index(FRAME_CONTEXT *ec_ctx,
 //                                        const MB_MODE_INFO *neighbor0,
@@ -3639,8 +3634,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //    cpi->mbmi_ext_info.frame_base +
     //    get_mi_ext_idx(mi_row, mi_col, cm->mi_params.mi_alloc_bsize,
     //        cpi->mbmi_ext_info.stride);
-    //xd->tx_type_map = mi_params->tx_type_map + grid_idx;
-    //xd->tx_type_map_stride = mi_params->mi_stride;
+    xd->tx_type_map        = mi_params->tx_type_map + grid_idx;
+    xd->tx_type_map_stride = mi_params->mi_stride;
     //xd->cctx_type_map = mi_params->cctx_type_map + grid_idx;
     //xd->cctx_type_map_stride = mi_params->mi_stride;
 
