@@ -2858,20 +2858,20 @@ static INLINE int av2_get_txb_size_index(BLOCK_SIZE bsize, int blk_row,
 // }
 // #endif  // CONFIG_INSPECTION
 
-// static INLINE void update_txk_array(MACROBLOCKD *const xd, int blk_row,
-//                                     int blk_col, TX_SIZE tx_size,
-//                                     TX_TYPE tx_type) {
-//   const int txw = tx_size_wide_unit[tx_size];
-//   const int txh = tx_size_high_unit[tx_size];
-//   // This covers all the 16x16 units copy inside a 64 or 32 level transform.
-//   const int tx_unit = tx_size_wide_unit[TX_16X16];
-//   const int stride = xd->tx_type_map_stride;
-//   for (int idy = 0; idy < txh; idy += tx_unit) {
-//     for (int idx = 0; idx < txw; idx += tx_unit) {
-//       xd->tx_type_map[(blk_row + idy) * stride + blk_col + idx] = tx_type;
-//     }
-//   }
-// }
+ static INLINE void update_txk_array(MACROBLOCKD *const xd, int blk_row,
+                                     int blk_col, TX_SIZE tx_size,
+                                     TX_TYPE tx_type) {
+   const int txw = tx_size_wide_unit[tx_size];
+   const int txh = tx_size_high_unit[tx_size];
+   // This covers all the 16x16 units copy inside a 64 or 32 level transform.
+   const int tx_unit = tx_size_wide_unit[TX_16X16];
+   const int stride = xd->tx_type_map_stride;
+   for (int idy = 0; idy < txh; idy += tx_unit) {
+     for (int idx = 0; idx < txw; idx += tx_unit) {
+       xd->tx_type_map[(blk_row + idy) * stride + blk_col + idx] = tx_type;
+     }
+   }
+ }
 
 // // When the current block is chroma reference, obtain amounts of mi offsets to
 // // its corresponding luma region. Otherwise set the offsets to 0.
@@ -3064,14 +3064,14 @@ static INLINE TX_TYPE get_secondary_tx_set(TX_TYPE tx_type) {
          SECONDARY_TX_SET_MASK;
 }
 
-// /*
-//  * This function sets the 'secondary transform set' info on the input 'tx_type'
-//  * parameter
-//  */
-// static INLINE void set_secondary_tx_set(TX_TYPE *tx_type,
-//                                         TX_TYPE stx_set_flag) {
-//   *tx_type |= (stx_set_flag << (PRIMARY_TX_BITS + SECONDARY_TX_BITS));
-// }
+ /*
+  * This function sets the 'secondary transform set' info on the input 'tx_type'
+  * parameter
+  */
+ static INLINE void set_secondary_tx_set(TX_TYPE *tx_type,
+                                         TX_TYPE stx_set_flag) {
+   *tx_type |= (stx_set_flag << (PRIMARY_TX_BITS + SECONDARY_TX_BITS));
+ }
 
 /*
  * This function checks and returns 1 if secondary transform type needs to be
@@ -3197,7 +3197,7 @@ static INLINE int block_signals_sec_tx_type(const MACROBLOCKD *xd,
 
    TX_TYPE tx_type;
    if (plane_type == PLANE_TYPE_Y) {
-       tx_type = DCT_DCT;// xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
+       tx_type = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
    } else {
      if (reduced_tx_set) {
        tx_type = DCT_DCT;

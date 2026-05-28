@@ -149,6 +149,8 @@ void    svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uin
 uint8_t av1_get_skip_mode_context(const MacroBlockD* xd);
 uint8_t av1_get_skip_context(const MacroBlockD* xd);
 void    svt_av2_reset_loop_restoration(EntropyCodingContext* ctx);
+void    av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,
+                              uint16_t eob, avm_writer* w);
 
 #if CONFIG_NEW_INTER_MODES
 #endif

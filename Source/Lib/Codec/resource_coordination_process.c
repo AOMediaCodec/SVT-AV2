@@ -343,9 +343,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->seq_profile_idc   = MAIN_420_10_IP0; /* 0 */
     p->seq_max_level_idx = set_bitstream_level_tier(
         scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
-    p->bit_depth         = 8;
-    p->subsampling_x     = 1; /* 4:2:0 */
-    p->subsampling_y     = 1;
+    p->bit_depth     = 8;
+    p->subsampling_x = 1; /* 4:2:0 */
+    p->subsampling_y = 1;
     //p->num_bits_width                          = 8;
     //p->num_bits_height                         = 8;
     p->max_frame_width  = (int)scs->seq_header.max_frame_width;
@@ -378,6 +378,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     /* SIMPLE_TRANSLATION must be set to pass the assert in
      * write_sequence_inter_group_tool_flags; all other modes remain off. */
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
+#if USE_FIXED_STX
+    p->enable_ist = scs->seq_header.enable_ist;
+#endif
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
@@ -842,9 +845,9 @@ static void update_new_param(SequenceControlSet* scs) {
     scs->static_config.source_width  = scs->max_input_luma_width;
     scs->static_config.source_height = scs->max_input_luma_height;
     scs->seq_header.max_frame_width  = scs->static_config.forced_max_frame_width > 0
-         ? scs->static_config.forced_max_frame_width
-         : scs->static_config.sframe_dist > 0 || scs->static_config.sframe_posi.sframe_posis ? 16384
-                                                                                             : scs->max_input_luma_width;
+        ? scs->static_config.forced_max_frame_width
+        : scs->static_config.sframe_dist > 0 || scs->static_config.sframe_posi.sframe_posis ? 16384
+                                                                                            : scs->max_input_luma_width;
     scs->seq_header.max_frame_height = scs->static_config.forced_max_frame_height > 0
         ? scs->static_config.forced_max_frame_height
         : scs->static_config.sframe_dist > 0 || scs->static_config.sframe_posi.sframe_posis

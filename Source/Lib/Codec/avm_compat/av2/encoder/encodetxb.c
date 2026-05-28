@@ -18,7 +18,7 @@
 #include "../common/pred_common.h"
 #include "recon_intra.h"
 #include "av2/common/scan.h"
-//#include "av2/common/secondary_tx.h"
+#include "av2/common/secondary_tx.h"
 #include "avm_bitstream.h"
 #include "../common/cost.h"
 
@@ -722,8 +722,8 @@ int av2_write_sig_txtype(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_wr
         xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
     const int is_inter = is_inter_block(xd->mi[0], xd->tree_type);
     const int is_fsc   = ((cm->seq_params.enable_fsc && xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                         plane == PLANE_TYPE_Y) ||
-                        use_inter_fsc(cm, plane, tx_type, is_inter));
+                           plane == PLANE_TYPE_Y) ||
+                          use_inter_fsc(cm, plane, tx_type, is_inter));
 
     if (plane == AVM_PLANE_U) {
         xd->eob_u_flag = eob ? 1 : 0;
@@ -914,13 +914,12 @@ void av2_write_coeffs_txb(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_w
 
     // write sec_tx_type here
     // Only y plane's sec_tx_type is transmitted
-    //if ((plane == AVM_PLANE_Y) &&
-    //    (is_inter_block(xd->mi[0], xd->tree_type)
-    //         ? (eob > 3 && cm->seq_params.enable_inter_ist)
-    //         : (eob != 1 && cm->seq_params.enable_ist &&
-    //            !xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART]))) {
-    //  av2_write_sec_tx_type(cm, xd, tx_type, tx_size, eob, w);
-    //}
+    if ((plane == AVM_PLANE_Y) &&
+        (is_inter_block(xd->mi[0], xd->tree_type)
+             ? (eob > 3 && cm->seq_params.enable_inter_ist)
+             : (eob != 1 && cm->seq_params.enable_ist && !xd->mi[0]->fsc_mode[xd->tree_type == CHROMA_PART]))) {
+        av2_write_sec_tx_type(cm, xd, tx_type, tx_size, eob, w);
+    }
 
     uint8_t           levels_buf[TX_PAD_2D];
     uint8_t* const    levels     = set_levels(levels_buf, width);

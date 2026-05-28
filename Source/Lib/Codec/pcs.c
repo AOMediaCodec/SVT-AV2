@@ -427,10 +427,12 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
         //mi_params->submi_grid_base = (SUBMB_INFO **)avm_calloc(
         //    mi_grid_size, sizeof(*mi_params->submi_grid_base));
         //if (!mi_params->submi_grid_base) return 1;
-
-        // mi_params->tx_type_map =
-        //     avm_calloc(mi_grid_size, sizeof(*mi_params->tx_type_map));
-        // if (!mi_params->tx_type_map) return 1;
+        /* mi_params->tx_type_map =
+             avm_calloc(mi_grid_size, sizeof(*mi_params->tx_type_map));*/
+        SVT_CALLOC_ARRAY(mi_params->tx_type_map, mi_grid_size);
+        if (!mi_params->tx_type_map) {
+            return 1;
+        }
         // mi_params->cctx_type_map =
         //     avm_calloc(mi_grid_size, sizeof(*mi_params->cctx_type_map));
         // if (!mi_params->cctx_type_map) return 1;
@@ -475,7 +477,7 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
         svt_picture_buffer_desc_update(pcs->input_frame16bit, (Ptr)&coeff_buffer_desc_init_data);
     }
     if (allintra       ? svt_aom_get_enable_restoration_allintra(scs->static_config.enc_mode,
-                                                           scs->static_config.enable_restoration_filtering)
+                                                                 scs->static_config.enable_restoration_filtering)
             : rtc_tune ? svt_aom_get_enable_restoration_rtc(scs->static_config.enc_mode,
                                                             scs->static_config.enable_restoration_filtering,
                                                             scs->input_resolution,
@@ -544,7 +546,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     uint32_t tile_idx       = 0;
 
     uint32_t output_buffer_size   = svt_aom_get_out_buffer_size(init_data_ptr->picture_width,
-                                                              init_data_ptr->picture_height);
+                                                                init_data_ptr->picture_height);
     object_ptr->frame_width       = init_data_ptr->picture_width;
     object_ptr->frame_height      = init_data_ptr->picture_height;
     object_ptr->tile_row_count    = init_data_ptr->tile_row_count;
@@ -571,13 +573,13 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     object_ptr->temp_lf_recon_pic                 = NULL;
     object_ptr->scaled_input_pic                  = NULL;
     bool enable_restoration                       = allintra
-                              ? svt_aom_get_enable_restoration_allintra(init_data_ptr->enc_mode,
+        ? svt_aom_get_enable_restoration_allintra(init_data_ptr->enc_mode,
                                                   init_data_ptr->static_config.enable_restoration_filtering)
-                              : rtc_tune ? svt_aom_get_enable_restoration_rtc(init_data_ptr->enc_mode,
+        : rtc_tune ? svt_aom_get_enable_restoration_rtc(init_data_ptr->enc_mode,
                                                         init_data_ptr->static_config.enable_restoration_filtering,
                                                         init_data_ptr->input_resolution,
                                                         init_data_ptr->static_config.fast_decode)
-                                         : svt_aom_get_enable_restoration_default(init_data_ptr->enc_mode,
+                   : svt_aom_get_enable_restoration_default(init_data_ptr->enc_mode,
                                                             init_data_ptr->static_config.enable_restoration_filtering,
                                                             init_data_ptr->input_resolution,
                                                             init_data_ptr->static_config.fast_decode);
@@ -1169,10 +1171,10 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
 
     object_ptr->disallow_4x4_all_frames = disallow_4x4;
     disallow_8x8                        = allintra ? MIN(disallow_8x8, svt_aom_get_disallow_8x8_allintra())
-                               : rtc_tune          ? MIN(disallow_8x8,
+        : rtc_tune ? MIN(disallow_8x8,
                          svt_aom_get_disallow_8x8_rtc(
                              init_data_ptr->enc_mode, init_data_ptr->picture_width, init_data_ptr->picture_height))
-                                                   : MIN(disallow_8x8, svt_aom_get_disallow_8x8_default());
+                   : MIN(disallow_8x8, svt_aom_get_disallow_8x8_default());
     object_ptr->disallow_8x8_all_frames = disallow_8x8;
     /* If 4x4 blocks are disallowed for all frames, the the MI blocks only need to be allocated for
     8x8 blocks.  The mi_grid will still be 4x4 so that the data can be accessed the same way throughout
@@ -1273,6 +1275,7 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     }
     SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
     SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);
+    SVT_FREE_ARRAY(obj->av2_cm->mi_params.tx_type_map);
     SVT_FREE_ARRAY(obj->av2_cm);
 
     SVT_FREE_ARRAY(obj->av1x);
@@ -1319,10 +1322,10 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
     ppcs->b64_total_count   = scs->b64_total_count;
     ppcs->av1_cm->mi_stride = scs->pic_width_in_b64 * (BLOCK_SIZE_64 / 4);
 
-    ppcs->av1_cm->frm_size.frame_width              = scs->max_input_luma_width - scs->max_input_pad_right;
-    ppcs->av1_cm->frm_size.frame_height             = scs->max_input_luma_height - scs->max_input_pad_bottom;
-    ppcs->av1_cm->mi_cols                           = scs->max_input_luma_width >> MI_SIZE_LOG2;
-    ppcs->av1_cm->mi_rows                           = scs->max_input_luma_height >> MI_SIZE_LOG2;
+    ppcs->av1_cm->frm_size.frame_width  = scs->max_input_luma_width - scs->max_input_pad_right;
+    ppcs->av1_cm->frm_size.frame_height = scs->max_input_luma_height - scs->max_input_pad_bottom;
+    ppcs->av1_cm->mi_cols               = scs->max_input_luma_width >> MI_SIZE_LOG2;
+    ppcs->av1_cm->mi_rows               = scs->max_input_luma_height >> MI_SIZE_LOG2;
 
     ppcs->aligned_width  = scs->max_input_luma_width;
     ppcs->aligned_height = scs->max_input_luma_height;
@@ -1454,8 +1457,8 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->av1_cm->color_format     = init_data_ptr->color_format;
     object_ptr->av1_cm->subsampling_x    = subsampling_x;
     object_ptr->av1_cm->subsampling_y    = subsampling_y;
-    object_ptr->av1_cm->frm_size.frame_width             = init_data_ptr->picture_width - init_data_ptr->non_m8_pad_w;
-    object_ptr->av1_cm->frm_size.frame_height            = init_data_ptr->picture_height - init_data_ptr->non_m8_pad_h;
+    object_ptr->av1_cm->frm_size.frame_width  = init_data_ptr->picture_width - init_data_ptr->non_m8_pad_w;
+    object_ptr->av1_cm->frm_size.frame_height = init_data_ptr->picture_height - init_data_ptr->non_m8_pad_h;
 
     object_ptr->av1_cm->mi_cols = init_data_ptr->picture_width >> MI_SIZE_LOG2;
     object_ptr->av1_cm->mi_rows = init_data_ptr->picture_height >> MI_SIZE_LOG2;
@@ -1477,12 +1480,12 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     SVT_MALLOC_ARRAY(object_ptr->tile_group_info,
                      (object_ptr->av1_cm->tiles_info.tile_rows * object_ptr->av1_cm->tiles_info.tile_cols));
 
-    object_ptr->aligned_width          = init_data_ptr->picture_width;
-    object_ptr->aligned_height         = init_data_ptr->picture_height;
-    object_ptr->frame_width            = init_data_ptr->picture_width;
-    object_ptr->frame_height           = init_data_ptr->picture_height;
-    object_ptr->render_width           = init_data_ptr->picture_width;
-    object_ptr->render_height          = init_data_ptr->picture_height;
+    object_ptr->aligned_width  = init_data_ptr->picture_width;
+    object_ptr->aligned_height = init_data_ptr->picture_height;
+    object_ptr->frame_width    = init_data_ptr->picture_width;
+    object_ptr->frame_height   = init_data_ptr->picture_height;
+    object_ptr->render_width   = init_data_ptr->picture_width;
+    object_ptr->render_height  = init_data_ptr->picture_height;
 
     object_ptr->frame_resize_enabled = false;
     object_ptr->resize_denom         = SCALE_NUMERATOR;
