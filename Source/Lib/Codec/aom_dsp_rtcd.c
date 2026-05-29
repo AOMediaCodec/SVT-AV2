@@ -480,7 +480,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(variance_highbd, svt_aom_variance_highbd_c, svt_aom_variance_highbd_sse4_1, svt_aom_variance_highbd_avx2);
 #endif
-    SET_SSE41_AVX2(svt_pme_sad_loop_kernel, svt_pme_sad_loop_kernel_c, svt_pme_sad_loop_kernel_sse4_1, svt_pme_sad_loop_kernel_avx2);
     SET_SSE41_AVX2(svt_unpack_and_2bcompress, svt_unpack_and_2bcompress_c, svt_unpack_and_2bcompress_sse4_1, svt_unpack_and_2bcompress_avx2);
     SET_AVX2(svt_estimate_noise_fp16, svt_estimate_noise_fp16_c, svt_estimate_noise_fp16_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -774,7 +773,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(svt_av2_get_nz_map_contexts, svt_av2_get_nz_map_contexts_c, svt_av2_get_nz_map_contexts_neon);
     SET_NEON(svt_search_one_dual, svt_search_one_dual_c, svt_search_one_dual_neon);
     SET_NEON_NEON_DOTPROD_SVE_NEOVERSE_V2(svt_sad_loop_kernel, svt_sad_loop_kernel_c, svt_sad_loop_kernel_neon, svt_sad_loop_kernel_neon_dotprod, svt_sad_loop_kernel_sve, svt_sad_loop_kernel_neoverse_v2);
-    SET_NEON(svt_pme_sad_loop_kernel, svt_pme_sad_loop_kernel_c, svt_pme_sad_loop_kernel_neon);
     SET_NEON(svt_av2_apply_zz_based_temporal_filter_planewise_medium, svt_av2_apply_zz_based_temporal_filter_planewise_medium_c, svt_av2_apply_zz_based_temporal_filter_planewise_medium_neon);
     SET_NEON(svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_neon);
     SET_NEON(svt_av2_apply_temporal_filter_planewise_medium, svt_av2_apply_temporal_filter_planewise_medium_c, svt_av2_apply_temporal_filter_planewise_medium_neon);
@@ -1178,7 +1176,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(variance_highbd, svt_aom_variance_highbd_c);
 #endif
-    SET_ONLY_C(svt_pme_sad_loop_kernel, svt_pme_sad_loop_kernel_c);
     SET_ONLY_C(svt_unpack_and_2bcompress, svt_unpack_and_2bcompress_c);
     SET_ONLY_C(svt_estimate_noise_fp16, svt_estimate_noise_fp16_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH

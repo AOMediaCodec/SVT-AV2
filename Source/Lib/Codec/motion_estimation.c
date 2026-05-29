@@ -23,7 +23,6 @@
 #include "reference_object.h"
 
 #include "enc_intra_prediction.h"
-#include "lambda_rate_tables.h"
 #include "transforms.h"
 
 #include "svt_log.h"
@@ -1102,7 +1101,7 @@ uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint
         : *y_search_center;
     ///
 
-    zero_mv_cost        = zero_mv_sad << COST_PRECISION;
+    zero_mv_cost        = zero_mv_sad << 8;
     search_region_index = (int16_t)(org_x) + *x_search_center +
         ((int16_t)(org_y) + *y_search_center) * ref_pic_ptr->y_stride;
 
@@ -1114,7 +1113,7 @@ uint32_t check_00_center(PictureBufferDesc* ref_pic_ptr, MeContext* me_ctx, uint
                                     sb_width);
 
     hme_mv_sad         = hme_mv_sad << subsample_sad;
-    hme_mv_cost        = hme_mv_sad << COST_PRECISION;
+    hme_mv_cost        = hme_mv_sad << 8;
     search_center_cost = MIN(zero_mv_cost, hme_mv_cost);
 
     *x_search_center = (search_center_cost == zero_mv_cost) ? 0 : *x_search_center;

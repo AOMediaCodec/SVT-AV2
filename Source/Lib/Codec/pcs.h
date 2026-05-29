@@ -352,7 +352,6 @@ typedef struct PictureControlSet {
     uint8_t inter_intra_level;
     uint8_t txs_level;
     uint8_t nic_level;
-    uint8_t md_sq_mv_search_level;
     uint8_t md_nsq_mv_search_level;
     uint8_t md_pme_level;
     uint8_t mds0_level;

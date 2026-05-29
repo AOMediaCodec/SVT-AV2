@@ -20,7 +20,6 @@
 #include "motion_estimation.h"
 #include "me_process.h"
 #include "me_context.h"
-#include "lambda_rate_tables.h"
 #include "pic_analysis_process.h"
 #include "md_process.h"
 #include "av1me.h"

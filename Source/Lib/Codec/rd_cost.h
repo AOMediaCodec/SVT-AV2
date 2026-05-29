@@ -18,7 +18,6 @@
 #include "md_process.h"
 #include "enc_intra_prediction.h"
 #include "enc_inter_prediction.h"
-#include "lambda_rate_tables.h"
 #include "transforms.h"
 #include "enc_dec_process.h"
 #include "entropy_coding.h"

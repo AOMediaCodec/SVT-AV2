@@ -2965,12 +2965,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
     if (pcs->slice_type == I_SLICE) {
         depth_removal_ctrls->enabled = 0;
     } else {
-        // me_distortion => SVT_8_BIT_MD
-        uint32_t fast_lambda = ctx->fast_lambda_md[SVT_8_BIT_MD];
-
         uint32_t sb_size = 64 * 64;
-
-        uint64_t cost_th_rate = 1 << 13;
 
         uint64_t disallow_4x4_cost_th_multiplier         = 0;
         uint64_t disallow_below_16x16_cost_th_multiplier = 0;
@@ -3225,19 +3220,19 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             dev_32x32_to_8x8_th = (dev_32x32_to_16x16_th * ((1 << 2) + 1)) >> 2;
 
             uint64_t disallow_below_16x16_cost_th = disallow_below_16x16_cost_th_multiplier
-                ? RDCOST(fast_lambda, cost_th_rate, (sb_size >> 3) * disallow_below_16x16_cost_th_multiplier)
+                ? (sb_size >> 3) * disallow_below_16x16_cost_th_multiplier
                 : 0;
             uint64_t disallow_below_32x32_cost_th = disallow_below_32x32_cost_th_multiplier
-                ? RDCOST(fast_lambda, cost_th_rate, (sb_size >> 3) * disallow_below_32x32_cost_th_multiplier)
+                ? (sb_size >> 3) * disallow_below_32x32_cost_th_multiplier
                 : 0;
             uint64_t disallow_below_64x64_cost_th = disallow_below_64x64_cost_th_multiplier
-                ? RDCOST(fast_lambda, cost_th_rate, (sb_size >> 3) * disallow_below_64x64_cost_th_multiplier)
+                ? (sb_size >> 3) * disallow_below_64x64_cost_th_multiplier
                 : 0;
 
-            uint64_t cost_64x64 = RDCOST(fast_lambda, 0, dist_64);
-            uint64_t cost_32x32 = RDCOST(fast_lambda, 0, dist_32);
-            uint64_t cost_16x16 = RDCOST(fast_lambda, 0, dist_16);
-            uint64_t cost_8x8   = RDCOST(fast_lambda, 0, dist_8);
+            uint64_t cost_64x64 = dist_64;
+            uint64_t cost_32x32 = dist_32;
+            uint64_t cost_16x16 = dist_16;
+            uint64_t cost_8x8   = dist_8;
 
             int64_t dev_32x32_to_16x16 = (int64_t)(((int64_t)MAX(cost_32x32, 1) - (int64_t)MAX(cost_16x16, 1)) * 1000) /
                 (int64_t)MAX(cost_16x16, 1);
@@ -3266,8 +3261,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
                    dev_16x16_to_8x8 < dev_16x16_to_8x8_th)
                 : 0;
             if (!ctx->disallow_4x4 && disallow_4x4_cost_th_multiplier) {
-                uint64_t disallow_4x4_cost_th = RDCOST(
-                    fast_lambda, cost_th_rate, (sb_size >> 1) * disallow_4x4_cost_th_multiplier);
+                uint64_t disallow_4x4_cost_th = (sb_size >> 1) * disallow_4x4_cost_th_multiplier;
 
                 if (cost_8x8 < disallow_4x4_cost_th && me_8x8_cost_variance < LOW_8x8_DIST_VAR_TH) {
                     ctx->disallow_4x4 = 1;
@@ -3292,14 +3286,12 @@ static void md_nsq_motion_search_controls(ModeDecisionContext* ctx, uint8_t md_n
         md_nsq_me_ctrls->dist_type              = VAR;
         md_nsq_me_ctrls->full_pel_search_width  = 32;
         md_nsq_me_ctrls->full_pel_search_height = 16;
-        md_nsq_me_ctrls->enable_psad            = 1;
         break;
     case 2:
         md_nsq_me_ctrls->enabled                = 1;
         md_nsq_me_ctrls->dist_type              = VAR;
         md_nsq_me_ctrls->full_pel_search_width  = 16;
         md_nsq_me_ctrls->full_pel_search_height = 8;
-        md_nsq_me_ctrls->enable_psad            = 1;
         break;
     default:
         assert(0);
@@ -3324,7 +3316,6 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
         md_pme_ctrls->pre_fp_pme_to_me_mv_th       = MIN_SIGNED_VALUE;
         md_pme_ctrls->post_fp_pme_to_me_cost_th    = MAX_SIGNED_VALUE;
         md_pme_ctrls->post_fp_pme_to_me_mv_th      = MIN_SIGNED_VALUE;
-        md_pme_ctrls->enable_psad                  = 0;
         md_pme_ctrls->sa_q_weight                  = 0;
         break;
     case 2:
@@ -3337,7 +3328,6 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
         md_pme_ctrls->pre_fp_pme_to_me_mv_th       = MIN_SIGNED_VALUE;
         md_pme_ctrls->post_fp_pme_to_me_cost_th    = MAX_SIGNED_VALUE;
         md_pme_ctrls->post_fp_pme_to_me_mv_th      = MIN_SIGNED_VALUE;
-        md_pme_ctrls->enable_psad                  = 0;
         md_pme_ctrls->sa_q_weight                  = 1;
         break;
     case 3:
@@ -3350,12 +3340,11 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
         md_pme_ctrls->pre_fp_pme_to_me_mv_th       = 16;
         md_pme_ctrls->post_fp_pme_to_me_cost_th    = 50;
         md_pme_ctrls->post_fp_pme_to_me_mv_th      = MIN_SIGNED_VALUE;
-        md_pme_ctrls->enable_psad                  = 0;
         md_pme_ctrls->sa_q_weight                  = 1;
         break;
     case 4:
         md_pme_ctrls->enabled                      = 1;
-        md_pme_ctrls->dist_type                    = SAD;
+        md_pme_ctrls->dist_type                    = VAR;
         md_pme_ctrls->full_pel_search_width        = 7;
         md_pme_ctrls->full_pel_search_height       = 5;
         md_pme_ctrls->early_check_mv_th_multiplier = MIN_SIGNED_VALUE;
@@ -3363,12 +3352,11 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
         md_pme_ctrls->pre_fp_pme_to_me_mv_th       = 16;
         md_pme_ctrls->post_fp_pme_to_me_cost_th    = 50;
         md_pme_ctrls->post_fp_pme_to_me_mv_th      = 32;
-        md_pme_ctrls->enable_psad                  = 1;
         md_pme_ctrls->sa_q_weight                  = 1;
         break;
     case 5:
         md_pme_ctrls->enabled                      = 1;
-        md_pme_ctrls->dist_type                    = SAD;
+        md_pme_ctrls->dist_type                    = VAR;
         md_pme_ctrls->full_pel_search_width        = 7;
         md_pme_ctrls->full_pel_search_height       = 5;
         md_pme_ctrls->early_check_mv_th_multiplier = 64;
@@ -3376,7 +3364,6 @@ void svt_aom_md_pme_search_controls(ModeDecisionContext* ctx, uint8_t md_pme_lev
         md_pme_ctrls->pre_fp_pme_to_me_mv_th       = 16;
         md_pme_ctrls->post_fp_pme_to_me_cost_th    = 50;
         md_pme_ctrls->post_fp_pme_to_me_mv_th      = 32;
-        md_pme_ctrls->enable_psad                  = 1;
         md_pme_ctrls->sa_q_weight                  = 1;
         break;
     default:
@@ -3407,130 +3394,6 @@ static void set_pf_controls(ModeDecisionContext* ctx, uint8_t pf_level) {
     }
 }
 
-/*
- * Control Adaptive ME search
- */
-static void md_sq_motion_search_controls(ModeDecisionContext* ctx, uint8_t md_sq_mv_search_level) {
-    MdSqMotionSearchCtrls* md_sq_me_ctrls = &ctx->md_sq_me_ctrls;
-
-    switch (md_sq_mv_search_level) {
-    case 0:
-        md_sq_me_ctrls->enabled = 0;
-        break;
-    case 1:
-        md_sq_me_ctrls->enabled   = 1;
-        md_sq_me_ctrls->dist_type = SAD;
-
-        md_sq_me_ctrls->pame_distortion_th = 10;
-
-        md_sq_me_ctrls->sprs_lev0_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev0_step       = 4;
-        md_sq_me_ctrls->sprs_lev0_w          = 15;
-        md_sq_me_ctrls->sprs_lev0_h          = 15;
-        md_sq_me_ctrls->max_sprs_lev0_w      = 150;
-        md_sq_me_ctrls->max_sprs_lev0_h      = 150;
-        md_sq_me_ctrls->sprs_lev0_multiplier = 500;
-
-        md_sq_me_ctrls->sprs_lev1_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev1_step       = 2;
-        md_sq_me_ctrls->sprs_lev1_w          = 4;
-        md_sq_me_ctrls->sprs_lev1_h          = 4;
-        md_sq_me_ctrls->max_sprs_lev1_w      = 50;
-        md_sq_me_ctrls->max_sprs_lev1_h      = 50;
-        md_sq_me_ctrls->sprs_lev1_multiplier = 500;
-
-        md_sq_me_ctrls->sprs_lev2_enabled = 1;
-        md_sq_me_ctrls->sprs_lev2_step    = 1;
-        md_sq_me_ctrls->sprs_lev2_w       = 3;
-        md_sq_me_ctrls->sprs_lev2_h       = 3;
-        md_sq_me_ctrls->enable_psad       = 1;
-        break;
-    case 2:
-        md_sq_me_ctrls->enabled            = 1;
-        md_sq_me_ctrls->dist_type          = SAD;
-        md_sq_me_ctrls->pame_distortion_th = 10;
-
-        md_sq_me_ctrls->sprs_lev0_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev0_step       = 4;
-        md_sq_me_ctrls->sprs_lev0_w          = 15;
-        md_sq_me_ctrls->sprs_lev0_h          = 15;
-        md_sq_me_ctrls->max_sprs_lev0_w      = 150;
-        md_sq_me_ctrls->max_sprs_lev0_h      = 150;
-        md_sq_me_ctrls->sprs_lev0_multiplier = 400;
-
-        md_sq_me_ctrls->sprs_lev1_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev1_step       = 2;
-        md_sq_me_ctrls->sprs_lev1_w          = 4;
-        md_sq_me_ctrls->sprs_lev1_h          = 4;
-        md_sq_me_ctrls->max_sprs_lev1_w      = 50;
-        md_sq_me_ctrls->max_sprs_lev1_h      = 50;
-        md_sq_me_ctrls->sprs_lev1_multiplier = 400;
-
-        md_sq_me_ctrls->sprs_lev2_enabled = 1;
-        md_sq_me_ctrls->sprs_lev2_step    = 1;
-        md_sq_me_ctrls->sprs_lev2_w       = 3;
-        md_sq_me_ctrls->sprs_lev2_h       = 3;
-        md_sq_me_ctrls->enable_psad       = 1;
-        break;
-    case 3:
-        md_sq_me_ctrls->enabled            = 1;
-        md_sq_me_ctrls->dist_type          = SAD;
-        md_sq_me_ctrls->pame_distortion_th = 10;
-
-        md_sq_me_ctrls->sprs_lev0_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev0_step       = 4;
-        md_sq_me_ctrls->sprs_lev0_w          = 15;
-        md_sq_me_ctrls->sprs_lev0_h          = 15;
-        md_sq_me_ctrls->max_sprs_lev0_w      = 150;
-        md_sq_me_ctrls->max_sprs_lev0_h      = 150;
-        md_sq_me_ctrls->sprs_lev0_multiplier = 300;
-
-        md_sq_me_ctrls->sprs_lev1_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev1_step       = 2;
-        md_sq_me_ctrls->sprs_lev1_w          = 4;
-        md_sq_me_ctrls->sprs_lev1_h          = 4;
-        md_sq_me_ctrls->max_sprs_lev1_w      = 50;
-        md_sq_me_ctrls->max_sprs_lev1_h      = 50;
-        md_sq_me_ctrls->sprs_lev1_multiplier = 300;
-
-        md_sq_me_ctrls->sprs_lev2_enabled = 1;
-        md_sq_me_ctrls->sprs_lev2_step    = 1;
-        md_sq_me_ctrls->sprs_lev2_w       = 3;
-        md_sq_me_ctrls->sprs_lev2_h       = 3;
-        md_sq_me_ctrls->enable_psad       = 1;
-        break;
-    case 4:
-        md_sq_me_ctrls->enabled            = 1;
-        md_sq_me_ctrls->dist_type          = SAD;
-        md_sq_me_ctrls->pame_distortion_th = 10;
-
-        md_sq_me_ctrls->sprs_lev0_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev0_step       = 4;
-        md_sq_me_ctrls->sprs_lev0_w          = 15;
-        md_sq_me_ctrls->sprs_lev0_h          = 15;
-        md_sq_me_ctrls->max_sprs_lev0_w      = 150;
-        md_sq_me_ctrls->max_sprs_lev0_h      = 150;
-        md_sq_me_ctrls->sprs_lev0_multiplier = 100;
-
-        md_sq_me_ctrls->sprs_lev1_enabled    = 1;
-        md_sq_me_ctrls->sprs_lev1_step       = 2;
-        md_sq_me_ctrls->sprs_lev1_w          = 4;
-        md_sq_me_ctrls->sprs_lev1_h          = 4;
-        md_sq_me_ctrls->max_sprs_lev1_w      = 50;
-        md_sq_me_ctrls->max_sprs_lev1_h      = 50;
-        md_sq_me_ctrls->sprs_lev1_multiplier = 100;
-
-        md_sq_me_ctrls->sprs_lev2_enabled = 1;
-        md_sq_me_ctrls->sprs_lev2_step    = 1;
-        md_sq_me_ctrls->sprs_lev2_w       = 3;
-        md_sq_me_ctrls->sprs_lev2_h       = 3;
-        md_sq_me_ctrls->enable_psad       = 1;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
 
 /*
  * Control Subpel search of ME MV(s)
@@ -6580,7 +6443,6 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
 
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
-    md_sq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_sq_mv_search_level);
 
     md_nsq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_nsq_mv_search_level);
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
@@ -6780,7 +6642,6 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
-    md_sq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_sq_mv_search_level);
 
     md_nsq_motion_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_nsq_mv_search_level);
     svt_aom_md_pme_search_controls(ctx, pd_pass == PD_PASS_0 ? 0 : pcs->md_pme_level);
@@ -6974,7 +6835,6 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     uint8_t pf_level = 1;
     set_pf_controls(ctx, pf_level);
 
-    md_sq_motion_search_controls(ctx, 0);
     md_nsq_motion_search_controls(ctx, 0);
     svt_aom_md_pme_search_controls(ctx, 0);
     md_subpel_me_controls(ctx, 0);
@@ -7943,8 +7803,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base, sc_class1);
 
-    // Set the level for SQ me-search
-    pcs->md_sq_mv_search_level = 0;
 
     // Set the level for NSQ me-search
     pcs->md_nsq_mv_search_level = 2;
@@ -8453,8 +8311,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_rtc(enc_mode, scs->use_flat_ipp);
 
-    // Set the level for SQ me-search
-    pcs->md_sq_mv_search_level = 0;
 
     // Set the level for NSQ me-search
     pcs->md_nsq_mv_search_level = 2;
@@ -8740,8 +8596,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_allintra(enc_mode);
 
-    // Set the level for SQ me-search
-    pcs->md_sq_mv_search_level = 0;
 
     // Set the level for NSQ me-search
     pcs->md_nsq_mv_search_level = 0;

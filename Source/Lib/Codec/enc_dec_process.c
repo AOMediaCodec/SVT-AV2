@@ -146,14 +146,12 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
     ed_ctx->bit_depth       = scs->static_config.encoder_bit_depth;
     uint16_t tile_group_idx = ed_ctx->tile_group_index;
     svt_aom_lambda_assign(pcs,
-                          &ed_ctx->pic_fast_lambda[SVT_8_BIT_MD],
                           &ed_ctx->pic_full_lambda[SVT_8_BIT_MD],
                           SVT_EIGHT_BIT,
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                           true);
 
     svt_aom_lambda_assign(pcs,
-                          &ed_ctx->pic_fast_lambda[SVT_10_BIT_MD],
                           &ed_ctx->pic_full_lambda[SVT_10_BIT_MD],
                           SVT_TEN_BIT,
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,

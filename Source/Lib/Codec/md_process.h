@@ -274,59 +274,8 @@ typedef struct MdNsqMotionSearchCtrls {
     uint8_t full_pel_search_width;
     // Full Pel search area height
     uint8_t full_pel_search_height;
-    // Enable pSad
-    uint8_t enable_psad;
 } MdNsqMotionSearchCtrls;
 
-typedef struct MdSqMotionSearchCtrls {
-    // 0: SQ motion search @ MD OFF; 1: SQ motion search @ MD ON
-    uint8_t enabled;
-    // 0: search using SAD; 1: search using Variance; 2: search using SSD
-    DistortionType dist_type;
-    // TH for pa_me distortion to determine whether to search (distortion per pixel)
-    uint16_t pame_distortion_th;
-
-    // 0: OFF; 1: ON
-    uint8_t sprs_lev0_enabled;
-    // Sparse search step
-    uint8_t sprs_lev0_step;
-    // Sparse search area width
-    uint16_t sprs_lev0_w;
-    // Sparse search area height
-    uint16_t sprs_lev0_h;
-    // Max Sparse search area width
-    uint16_t max_sprs_lev0_w;
-    // Max Sparse search area height
-    uint16_t max_sprs_lev0_h;
-    // search area multiplier (is a % -- 100 is no scaling)
-    int16_t sprs_lev0_multiplier;
-
-    // 0: OFF; 1: ON
-    uint8_t sprs_lev1_enabled;
-    // Sparse search step
-    uint8_t sprs_lev1_step;
-    // Sparse search area width
-    uint16_t sprs_lev1_w;
-    // Sparse search area height
-    uint16_t sprs_lev1_h;
-    // Max Sparse search area width
-    uint16_t max_sprs_lev1_w;
-    // Max Sparse search area height
-    uint16_t max_sprs_lev1_h;
-    // search area multiplier (is a % -- 100 is no scaling)
-    int16_t sprs_lev1_multiplier;
-
-    // 0: OFF; 1: ON
-    uint8_t sprs_lev2_enabled;
-    // Sparse search step
-    uint8_t sprs_lev2_step;
-    // Sparse search area width
-    uint16_t sprs_lev2_w;
-    // Sparse search area height
-    uint16_t sprs_lev2_h;
-    // Enable pSad
-    uint8_t enable_psad;
-} MdSqMotionSearchCtrls;
 
 typedef struct MdPmeCtrls {
     // 0: PME search @ MD OFF; 1: PME search @ MD ON
@@ -352,8 +301,6 @@ typedef struct MdPmeCtrls {
     // If post_fp_pme_to_me_mv smaller than post_fp_pme_to_me_mv_th then PME_MV = ME_MV and exit
     // (increase towards a faster level)
     int post_fp_pme_to_me_mv_th;
-    // Enable pSad
-    uint8_t enable_psad;
     // Whether to perform QP-based search-area pruning
     uint8_t sa_q_weight;
 } MdPmeCtrls;
@@ -841,9 +788,8 @@ typedef struct ModeDecisionContext {
     uint64_t* full_cost_array;
     uint64_t* full_cost_ssim_array;
     // Lambda
-    uint32_t fast_lambda_md[2];
     uint32_t full_lambda_md[2];
-    // for the case of lambda modulation (blk_lambda_tuning), full_lambda_md/fast_lambda_md
+    // for the case of lambda modulation (blk_lambda_tuning), full_lambda_md
     // corresponds to block lambda and full_sb_lambda_md is the full lambda per sb
     uint32_t full_sb_lambda_md[2];
     bool     blk_lambda_tuning;
@@ -985,7 +931,6 @@ typedef struct ModeDecisionContext {
     SkipSubDepthCtrls    skip_sub_depth_ctrls;
     PfCtrls              pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)
-    MdSqMotionSearchCtrls  md_sq_me_ctrls;
     MdNsqMotionSearchCtrls md_nsq_me_ctrls;
     MdPmeCtrls             md_pme_ctrls;
     MdSubPelSearchCtrls    md_subpel_me_ctrls;
@@ -1084,8 +1029,6 @@ typedef struct ModeDecisionContext {
     // be removed)
     // 0: off, 1: on, 2: on (more aggressive)
     uint8_t approx_inter_rate;
-    // Enable pSad
-    uint8_t enable_psad;
     // Bias the inter-depth decision cost in MD towards the parent block. This will scale the cost of the
     // parent depth by parent_cost_bias/1000. Values <1000 favour the  parent, while values >1000 favour
     // the child depth. 1000 means no bias.

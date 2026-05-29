@@ -19,7 +19,6 @@
 #include "me_results.h"
 #include "reference_object.h"
 #include "motion_estimation.h"
-#include "lambda_rate_tables.h"
 #include "compute_sad.h"
 #ifdef ARCH_X86_64
 #include <emmintrin.h>
