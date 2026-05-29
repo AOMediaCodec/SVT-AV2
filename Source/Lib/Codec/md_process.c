@@ -13,7 +13,6 @@
 
 #include "utility.h"
 #include "md_process.h"
-#include "lambda_rate_tables.h"
 #include "rc_process.h"
 #include "enc_mode_config.h"
 #include "avm_compat/av2/encoder/block.h"
@@ -638,41 +637,31 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
 #define LAMBDA_MOD_INTRA_SCALING_FACTOR 138
 
 // Set the lambda for each sb.
-// When lambda tuning is on (blk_lambda_tuning), lambda of each block is set separately (full_lambda_md/fast_lambda_md)
+// When lambda tuning is on (blk_lambda_tuning), lambda of each block is set separately (full_lambda_md)
 // later in svt_aom_set_tuned_blk_lambda
-// Testing showed that updating SAD lambda based on frame info was not helpful; therefore, the SAD lambda generation is not changed.
 static void av1_lambda_assign_md(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     ctx->full_lambda_md[0] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, SVT_EIGHT_BIT);
-    ctx->fast_lambda_md[0] = svt_aom_compute_fast_lambda(pcs, ctx->qp_index, ctx->me_q_index, SVT_EIGHT_BIT);
     ctx->full_lambda_md[1] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, SVT_TEN_BIT);
-    ctx->fast_lambda_md[1] = svt_aom_compute_fast_lambda(pcs, ctx->qp_index, ctx->me_q_index, SVT_TEN_BIT);
 
     if (!pcs->scs->static_config.rtc && pcs->scs->stats_based_sb_lambda_modulation) {
         if (pcs->temporal_layer_index > 0) {
             if (pcs->ref_intra_percentage < LAMBDA_MOD_INTRA_TH) {
                 ctx->full_lambda_md[0] = (ctx->full_lambda_md[0] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
-                ctx->fast_lambda_md[0] = (ctx->fast_lambda_md[0] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
                 ctx->full_lambda_md[1] = (ctx->full_lambda_md[1] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
-                ctx->fast_lambda_md[1] = (ctx->fast_lambda_md[1] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
             }
         }
     }
 
     if (pcs->lambda_weight) {
         ctx->full_lambda_md[0] = (uint32_t)((ctx->full_lambda_md[0] * (uint64_t)pcs->lambda_weight) >> 7);
-        ctx->fast_lambda_md[0] = (uint32_t)((ctx->fast_lambda_md[0] * (uint64_t)pcs->lambda_weight) >> 7);
         ctx->full_lambda_md[1] = (uint32_t)((ctx->full_lambda_md[1] * (uint64_t)pcs->lambda_weight) >> 7);
-        ctx->fast_lambda_md[1] = (uint32_t)((ctx->fast_lambda_md[1] * (uint64_t)pcs->lambda_weight) >> 7);
     }
     ctx->full_lambda_md[1] *= 16;
-    ctx->fast_lambda_md[1] *= 4;
 
     SequenceControlSet* scs          = pcs->scs;
     uint64_t            scale_factor = scs->static_config.lambda_scale_factors[pcs->ppcs->update_type];
     ctx->full_lambda_md[0]           = (uint32_t)((ctx->full_lambda_md[0] * scale_factor) >> 7);
     ctx->full_lambda_md[1]           = (uint32_t)((ctx->full_lambda_md[1] * scale_factor) >> 7);
-    ctx->fast_lambda_md[0]           = (uint32_t)((ctx->fast_lambda_md[0] * scale_factor) >> 7);
-    ctx->fast_lambda_md[1]           = (uint32_t)((ctx->fast_lambda_md[1] * scale_factor) >> 7);
 
     ctx->full_sb_lambda_md[0] = ctx->full_lambda_md[0];
     ctx->full_sb_lambda_md[1] = ctx->full_lambda_md[1];

@@ -871,10 +871,9 @@ void finish_cdef_search(PictureControlSet* pcs) {
     int32_t  nb_strengths;
     int32_t  nb_strength_bits;
     uint64_t lambda;
-    uint32_t fast_lambda, full_lambda = 0;
+    uint32_t full_lambda = 0;
 
     svt_aom_lambda_assign(pcs,
-                          &fast_lambda,
                           &full_lambda,
                           pcs->ppcs->enhanced_pic->bit_depth,
                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,

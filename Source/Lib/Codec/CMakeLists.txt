@@ -174,7 +174,6 @@ set(all_files
         inv_transforms.c
         inv_transforms.h
         k_means_template.h
-        lambda_rate_tables.h
         mathutils.h
         mcomp.c
         mcomp.h

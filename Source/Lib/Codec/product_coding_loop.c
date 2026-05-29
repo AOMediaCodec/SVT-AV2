@@ -1349,131 +1349,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
     *(cand_bf_ptr_array_base[highest_cost_index]->fast_cost) = MAX_CU_COST;
 }
 
-void svt_pme_sad_loop_kernel_c(const svt_mv_cost_param* mv_cost_params,
-                               uint8_t*                 src, // input parameter, source samples Ptr
-                               uint32_t                 src_stride, // input parameter, source stride
-                               uint8_t*                 ref, // input parameter, reference samples Ptr
-                               uint32_t                 ref_stride, // input parameter, reference stride
-                               uint32_t                 block_height, // input parameter, block height (M)
-                               uint32_t                 block_width, // input parameter, block width (N)
-                               uint32_t* best_cost, int16_t* best_mvx, int16_t* best_mvy,
-                               int16_t search_position_start_x, int16_t search_position_start_y,
-                               int16_t search_area_width, int16_t search_area_height, int16_t search_step, int16_t mvx,
-                               int16_t mvy) {
-    int16_t xSearchIndex;
-    int16_t ySearchIndex;
-    int16_t col_num       = 0;
-    int16_t search_step_x = 1;
-    for (ySearchIndex = 0; ySearchIndex < search_area_height; ySearchIndex += search_step) {
-        for (xSearchIndex = 0; xSearchIndex < search_area_width; xSearchIndex += search_step_x) {
-            if (((search_area_width - xSearchIndex) < 8) && (col_num == 0)) {
-                continue;
-            }
-            if (col_num == 7) {
-                col_num       = 0;
-                search_step_x = search_step;
-            } else {
-                col_num++;
-                search_step_x = 1;
-            }
-            uint32_t x, y;
-            uint32_t cost = 0;
 
-            for (y = 0; y < block_height; y++) {
-                for (x = 0; x < block_width; x++) {
-                    cost += SVT_ABS_DIFF(src[y * src_stride + x], ref[xSearchIndex + y * ref_stride + x]);
-                }
-            }
-
-            Mv       best_mv;
-            uint32_t refinement_pos_x = search_position_start_x + xSearchIndex;
-            uint32_t refinement_pos_y = search_position_start_y + ySearchIndex;
-            best_mv.x                 = mvx + (refinement_pos_x * 8);
-            best_mv.y                 = mvy + (refinement_pos_y * 8);
-            cost += svt_aom_fp_mv_err_cost(&best_mv, mv_cost_params);
-            if (cost < *best_cost) {
-                *best_mvx  = mvx + (refinement_pos_x * 8);
-                *best_mvy  = mvy + (refinement_pos_y * 8);
-                *best_cost = cost;
-            }
-        }
-
-        ref += search_step * ref_stride;
-    }
-
-    return;
-}
-
-static void md_full_pel_search_large_lbd(svt_mv_cost_param* mv_cost_params, ModeDecisionContext* ctx,
-                                         PictureBufferDesc* input_pic, PictureBufferDesc* ref_pic,
-                                         uint32_t input_origin_index, int16_t mvx, int16_t mvy,
-                                         int16_t search_position_start_x, int16_t search_position_end_x,
-                                         int16_t search_position_start_y, int16_t search_position_end_y,
-                                         int16_t sparse_search_step, int16_t* best_mvx, int16_t* best_mvy,
-                                         uint32_t* best_cost) {
-    //We cannot use sparse_search_step with mpsad for search_position_start_x/search_position_end_x,
-    //So for x dimension we assume sparse_search_step is always 1
-
-    int32_t ref_origin_index = (ctx->blk_org_x + (mvx >> 3) + search_position_start_x) +
-        (ctx->blk_org_y + (mvy >> 3) + search_position_start_y) * ref_pic->y_stride;
-
-    int16_t remain_search_area  = 8 - ((search_position_end_x - search_position_start_x) % 8);
-    remain_search_area          = remain_search_area == 8 ? 0 : remain_search_area;
-    search_position_end_x       = MAX(search_position_end_x, search_position_end_x + remain_search_area);
-    uint32_t search_area_width  = search_position_end_x - search_position_start_x;
-    uint32_t search_area_height = search_position_end_y - search_position_start_y + 1;
-    assert(!(search_area_width & 7));
-    if (search_area_width & 0xfffffff8) {
-        svt_pme_sad_loop_kernel(mv_cost_params,
-                                input_pic->y_buffer + input_origin_index,
-                                input_pic->y_stride,
-                                ref_pic->y_buffer + ref_origin_index,
-                                ref_pic->y_stride,
-                                ctx->blk_geom->bheight,
-                                ctx->blk_geom->bwidth,
-                                best_cost,
-                                best_mvx,
-                                best_mvy,
-                                search_position_start_x,
-                                search_position_start_y,
-                                (search_area_width & 0xfffffff8), //pass search_area_width multiple by 8
-                                search_area_height,
-                                sparse_search_step,
-                                mvx,
-                                mvy);
-    }
-
-    if (search_area_width & 7) {
-        uint32_t cost;
-        for (int32_t refinement_pos_y = search_position_start_y; refinement_pos_y <= search_position_end_y;
-             refinement_pos_y         = refinement_pos_y + sparse_search_step) {
-            int32_t refinement_pos_x = search_position_start_x + (search_area_width & 0xfffffff8);
-            for (; refinement_pos_x <= search_position_end_x; refinement_pos_x++) {
-                ref_origin_index = (ctx->blk_org_x + (mvx >> 3) + refinement_pos_x) +
-                    (ctx->blk_org_y + (mvy >> 3) + refinement_pos_y) * ref_pic->y_stride;
-
-                assert((ctx->blk_geom->bwidth >> 3) < 17);
-
-                cost = svt_nxm_sad_kernel(input_pic->y_buffer + input_origin_index,
-                                          input_pic->y_stride,
-                                          ref_pic->y_buffer + ref_origin_index,
-                                          ref_pic->y_stride,
-                                          ctx->blk_geom->bheight,
-                                          ctx->blk_geom->bwidth);
-
-                Mv best_mv;
-                best_mv.x = mvx + (refinement_pos_x * 8);
-                best_mv.y = mvy + (refinement_pos_y * 8);
-                cost += svt_aom_fp_mv_err_cost(&best_mv, mv_cost_params);
-                if (cost < *best_cost) {
-                    *best_mvx  = mvx + (refinement_pos_x * 8);
-                    *best_mvy  = mvy + (refinement_pos_y * 8);
-                    *best_cost = cost;
-                }
-            }
-        }
-    }
-}
 
 #if CONFIG_EXTQUANT
 static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecisionContext* ctx, const Mv* ref_mv,
@@ -1502,8 +1378,7 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // Mvcost params
     svt_mv_cost_param mv_cost_params;
     FrameHeader*      frm_hdr = &pcs->ppcs->frm_hdr;
-    uint32_t          rdmult  = dist_type != SAD ? ctx->full_lambda_md[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD]
-                                                 : ctx->fast_lambda_md[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    uint32_t          rdmult  = ctx->full_lambda_md[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     svt_init_mv_cost_params(
         &mv_cost_params, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
     uint32_t cost;
@@ -1526,26 +1401,6 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
         (ref_pic->border + ref_pic->max_height - 1)) {
         search_position_end_y = (ref_pic->border + ref_pic->max_height - 1) -
             (ctx->blk_org_y + ctx->blk_geom->bheight + (mvy >> 3));
-    }
-    if (dist_type == SAD && ctx->enable_psad) {
-        if (!hbd_md && (search_position_end_x - search_position_start_x) >= 7) {
-            md_full_pel_search_large_lbd(&mv_cost_params,
-                                         ctx,
-                                         input_pic,
-                                         ref_pic,
-                                         input_origin_index,
-                                         mvx,
-                                         mvy,
-                                         search_position_start_x,
-                                         search_position_end_x,
-                                         search_position_start_y,
-                                         search_position_end_y,
-                                         sparse_search_step,
-                                         best_mvx,
-                                         best_mvy,
-                                         best_cost);
-            return;
-        }
     }
     for (int32_t refinement_pos_x = search_position_start_x; refinement_pos_x <= search_position_end_x;
          refinement_pos_x         = refinement_pos_x + sparse_search_step) {
@@ -1585,7 +1440,7 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                              input_pic->y_stride,
                                              &sse);
                 }
-            } else if (dist_type == SSD) {
+            } else {
                 SpatialFullDistType spatial_full_dist_type_fun = hbd_md ? svt_full_distortion_kernel16_bits
                                                                         : svt_spatial_full_distortion_kernel;
 
@@ -1597,24 +1452,6 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                             ref_pic->y_stride,
                                                             ctx->blk_geom->bwidth,
                                                             ctx->blk_geom->bheight);
-            } else {
-                assert((ctx->blk_geom->bwidth >> 3) < 17);
-
-                if (hbd_md) {
-                    cost = sad_16b_kernel(((uint16_t*)input_pic->y_buffer) + input_origin_index,
-                                          input_pic->y_stride,
-                                          ((uint16_t*)ref_pic->y_buffer) + ref_origin_index,
-                                          ref_pic->y_stride,
-                                          ctx->blk_geom->bheight,
-                                          ctx->blk_geom->bwidth);
-                } else {
-                    cost = svt_nxm_sad_kernel(input_pic->y_buffer + input_origin_index,
-                                              input_pic->y_stride,
-                                              ref_pic->y_buffer + ref_origin_index,
-                                              ref_pic->y_stride,
-                                              ctx->blk_geom->bheight,
-                                              ctx->blk_geom->bwidth);
-                }
             }
             Mv best_mv;
             best_mv.x = mvx + (refinement_pos_x * 8);
@@ -1672,7 +1509,6 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
     const uint8_t max_refs  = pcs->ppcs->pa_me_data->max_refs;
     const uint8_t max_l0    = pcs->ppcs->pa_me_data->max_l0;
     bool          is_present;
-    ctx->enable_psad = ctx->md_nsq_me_ctrls.enable_psad;
     // SQ MV (default MVC for NSQ)
     mvc_x_array[mvc_count] = *me_mv_x;
     mvc_y_array[mvc_count] = *me_mv_y;
@@ -1854,249 +1690,6 @@ static void clip_mv_on_pic_boundary(int32_t blk_org_x, int32_t blk_org_y, int32_
     }
 }
 
-/*
- * Check the size of the spatial MVs and MVPs of the given block
- *
- * Return a motion category, based on the MV size.
- */
-static uint8_t check_spatial_mv_size(ModeDecisionContext* ctx, uint8_t list_idx, uint8_t ref_idx, int16_t* me_mv_x,
-                                     int16_t* me_mv_y) {
-    uint8_t search_area_multiplier = 0;
-
-    // Iterate over all MVPs; if large, set high search_area_multiplier
-    for (int8_t mvp_index = 0; mvp_index < ctx->mvp_count[list_idx][ref_idx]; mvp_index++) {
-        if (ctx->mvp_array[list_idx][ref_idx][mvp_index].x > HIGH_SPATIAL_MV_TH ||
-            ctx->mvp_array[list_idx][ref_idx][mvp_index].y > HIGH_SPATIAL_MV_TH || *me_mv_x > HIGH_SPATIAL_MV_TH ||
-            *me_mv_y > HIGH_SPATIAL_MV_TH) {
-            search_area_multiplier = MAX(3, search_area_multiplier);
-            return search_area_multiplier; // reached MAX value already
-        } else if (ctx->mvp_array[list_idx][ref_idx][mvp_index].x > MEDIUM_SPATIAL_MV_TH ||
-                   ctx->mvp_array[list_idx][ref_idx][mvp_index].y > MEDIUM_SPATIAL_MV_TH ||
-                   *me_mv_x > MEDIUM_SPATIAL_MV_TH || *me_mv_y > MEDIUM_SPATIAL_MV_TH) {
-            search_area_multiplier = MAX(2, search_area_multiplier);
-        } else if (ctx->mvp_array[list_idx][ref_idx][mvp_index].x > LOW_SPATIAL_MV_TH ||
-                   ctx->mvp_array[list_idx][ref_idx][mvp_index].y > LOW_SPATIAL_MV_TH || *me_mv_x > LOW_SPATIAL_MV_TH ||
-                   *me_mv_y > LOW_SPATIAL_MV_TH) {
-            search_area_multiplier = MAX(1, search_area_multiplier);
-        }
-    }
-    return search_area_multiplier;
-}
-
-/*
- * Check the size of the temporal MVs
- *
- * Return a motion category, based on the MV size.
- */
-static uint8_t check_temporal_mv_size(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    uint8_t search_area_multiplier = 0;
-
-    Av1Common*  cm             = pcs->ppcs->av1_cm;
-    int32_t     mi_row         = ctx->blk_org_y >> MI_SIZE_LOG2;
-    int32_t     mi_col         = ctx->blk_org_x >> MI_SIZE_LOG2;
-    TPL_MV_REF* prev_frame_mvs = pcs->tpl_mvs + (mi_row >> 1) * (cm->mi_stride >> 1) + (mi_col >> 1);
-    TPL_MV_REF* mv             = prev_frame_mvs;
-    if (prev_frame_mvs->mfmv0.as_int != INVALID_MV) {
-        if (ABS(mv->mfmv0.y) > MEDIUM_TEMPORAL_MV_TH || ABS(mv->mfmv0.x) > MEDIUM_TEMPORAL_MV_TH) {
-            search_area_multiplier = MAX(2, search_area_multiplier);
-        } else if (ABS(mv->mfmv0.y) > LOW_TEMPORAL_MV_TH || ABS(mv->mfmv0.x) > LOW_TEMPORAL_MV_TH) {
-            search_area_multiplier = MAX(1, search_area_multiplier);
-        }
-    }
-
-    return search_area_multiplier;
-}
-
-/*
- * Detect if block has high motion, and if so, perform an expanded ME search.
- */
-static void md_sq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
-                                uint32_t input_origin_index, MvReferenceFrame rf, int16_t* me_mv_x, int16_t* me_mv_y) {
-    uint8_t hbd_md = SVT_8_BIT_MD;
-    assert(rf < SV1_REF_FRAMES); // Must be unipred
-    const uint8_t      list_idx = get_list_idx(rf);
-    const uint8_t      ref_idx  = get_ref_frame_idx(rf);
-    ReferenceObject*   ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
-    PictureBufferDesc* ref_pic  = svt_aom_get_ref_pic_buffer(pcs, rf);
-    // -------
-    // Use scaled references if resolution of the reference is different from that of the input
-    // -------
-    svt_aom_use_scaled_rec_refs_if_needed(pcs, input_pic, ref_obj, &ref_pic, hbd_md);
-
-    MdSqMotionSearchCtrls* md_sq_me_ctrls = &ctx->md_sq_me_ctrls;
-    uint16_t               dist           = ABS(
-        (int16_t)((int64_t)pcs->picture_number - (int64_t)pcs->ppcs->ref_pic_poc_array[list_idx][ref_idx]));
-    uint8_t search_area_multiplier = 0;
-    ctx->enable_psad               = md_sq_me_ctrls->enable_psad;
-    // Get pa_me distortion and MVs
-    int16_t  pa_me_mvx  = (int16_t)~0;
-    int16_t  pa_me_mvy  = (int16_t)~0;
-    uint32_t pa_me_cost = (uint32_t)~0;
-    md_full_pel_search(pcs,
-                       ctx,
-                       input_pic,
-                       ref_pic,
-                       input_origin_index,
-                       md_sq_me_ctrls->dist_type,
-                       *me_mv_x,
-                       *me_mv_y,
-                       0,
-                       0,
-                       0,
-                       0,
-                       1,
-                       0,
-                       &pa_me_mvx,
-                       &pa_me_mvy,
-                       &pa_me_cost,
-                       hbd_md);
-    // Identify potential high active block(s) and ME failure using 2 checks : (1) high ME_MV distortion, (2) active co - located block for non - intra ref(Temporal - MV(s)) or active surrounding block(s) for intra ref(Spatial - MV(s))
-    if (ctx->blk_geom->sq_size <= 64) {
-        uint32_t fast_lambda = ctx->hbd_md ? ctx->fast_lambda_md[SVT_10_BIT_MD] : ctx->fast_lambda_md[SVT_8_BIT_MD];
-
-        // Check if pa_me distortion is above the per-pixel threshold.  Rate is set to 16.
-        if (RDCOST(fast_lambda, 16, pa_me_cost) >
-            RDCOST(
-                fast_lambda, 16, md_sq_me_ctrls->pame_distortion_th * ctx->blk_geom->bwidth * ctx->blk_geom->bheight)) {
-            ref_obj = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
-
-            search_area_multiplier = !(ref_obj == NULL || ref_obj->frame_type == KEY_FRAME ||
-                                       ref_obj->frame_type == INTRA_ONLY_FRAME)
-                ? check_temporal_mv_size(pcs, ctx)
-                : check_spatial_mv_size(ctx, list_idx, ref_idx, me_mv_x, me_mv_y);
-        }
-    }
-
-    // If high motion was detected, perform an expanded ME search
-    if (search_area_multiplier) {
-        int16_t  best_search_mvx  = (int16_t)~0;
-        int16_t  best_search_mvy  = (int16_t)~0;
-        uint32_t best_search_cost = (uint32_t)~0;
-
-        dist = svt_aom_get_scaled_picture_distance(dist);
-
-        // Sparse-search Level_0
-        if (md_sq_me_ctrls->sprs_lev0_enabled) {
-            uint16_t sprs_lev0_w = (md_sq_me_ctrls->sprs_lev0_multiplier *
-                                    MIN((md_sq_me_ctrls->sprs_lev0_w * search_area_multiplier * dist),
-                                        md_sq_me_ctrls->max_sprs_lev0_w)) /
-                100;
-            uint16_t sprs_lev0_h = (md_sq_me_ctrls->sprs_lev0_multiplier *
-                                    MIN((md_sq_me_ctrls->sprs_lev0_h * search_area_multiplier * dist),
-                                        md_sq_me_ctrls->max_sprs_lev0_h)) /
-                100;
-            uint8_t sprs_lev0_step = md_sq_me_ctrls->sprs_lev0_step;
-
-            // Derive start/end position of sparse search (must be a multiple of the step size)
-            int16_t search_position_start_x = -(((sprs_lev0_w >> 1) / sprs_lev0_step) * sprs_lev0_step);
-            int16_t search_position_end_x   = +(((sprs_lev0_w >> 1) / sprs_lev0_step) * sprs_lev0_step);
-            int16_t search_position_start_y = -(((sprs_lev0_h >> 1) / sprs_lev0_step) * sprs_lev0_step);
-            int16_t search_position_end_y   = +(((sprs_lev0_h >> 1) / sprs_lev0_step) * sprs_lev0_step);
-
-            ctx->sprs_lev0_start_x = (*me_mv_x >> 3) + search_position_start_x;
-            ctx->sprs_lev0_end_x   = (*me_mv_x >> 3) + search_position_end_x;
-            ctx->sprs_lev0_start_y = (*me_mv_y >> 3) + search_position_start_y;
-            ctx->sprs_lev0_end_y   = (*me_mv_y >> 3) + search_position_end_y;
-            md_full_pel_search(pcs,
-                               ctx,
-                               input_pic,
-                               ref_pic,
-                               input_origin_index,
-                               md_sq_me_ctrls->dist_type,
-                               *me_mv_x,
-                               *me_mv_y,
-                               search_position_start_x,
-                               search_position_end_x,
-                               search_position_start_y,
-                               search_position_end_y,
-                               sprs_lev0_step,
-                               0,
-                               &best_search_mvx,
-                               &best_search_mvy,
-                               &best_search_cost,
-                               hbd_md);
-            *me_mv_x = best_search_mvx;
-            *me_mv_y = best_search_mvy;
-        }
-
-        // Sparse-search Level_1
-        if (md_sq_me_ctrls->sprs_lev1_enabled) {
-            uint16_t sprs_lev1_w = (md_sq_me_ctrls->sprs_lev1_multiplier *
-                                    MIN((md_sq_me_ctrls->sprs_lev1_w * search_area_multiplier * dist),
-                                        md_sq_me_ctrls->max_sprs_lev1_w)) /
-                100;
-            uint16_t sprs_lev1_h = (md_sq_me_ctrls->sprs_lev1_multiplier *
-                                    MIN((md_sq_me_ctrls->sprs_lev1_h * search_area_multiplier * dist),
-                                        md_sq_me_ctrls->max_sprs_lev1_h)) /
-                100;
-            uint8_t sprs_lev1_step = md_sq_me_ctrls->sprs_lev1_step;
-
-            // Derive start/end position of sparse search (must be a multiple of the step size)
-            int16_t search_position_start_x = -(((sprs_lev1_w >> 1) / sprs_lev1_step) * sprs_lev1_step);
-            int16_t search_position_end_x   = +(((sprs_lev1_w >> 1) / sprs_lev1_step) * sprs_lev1_step);
-            int16_t search_position_start_y = -(((sprs_lev1_h >> 1) / sprs_lev1_step) * sprs_lev1_step);
-            int16_t search_position_end_y   = +(((sprs_lev1_h >> 1) / sprs_lev1_step) * sprs_lev1_step);
-
-            search_position_start_x = (search_position_start_x % 4 == 0) ? search_position_start_x - 2
-                                                                         : search_position_start_x;
-            search_position_end_x   = (search_position_end_x % 4 == 0) ? search_position_end_x + 2
-                                                                       : search_position_end_x;
-            search_position_start_y = (search_position_start_y % 4 == 0) ? search_position_start_y - 2
-                                                                         : search_position_start_y;
-            search_position_end_y   = (search_position_end_y % 4 == 0) ? search_position_end_y + 2
-                                                                       : search_position_end_y;
-            md_full_pel_search(
-                pcs,
-                ctx,
-                input_pic,
-                ref_pic,
-                input_origin_index,
-                md_sq_me_ctrls->dist_type,
-                *me_mv_x,
-                *me_mv_y,
-                search_position_start_x,
-                search_position_end_x,
-                search_position_start_y,
-                search_position_end_y,
-                sprs_lev1_step,
-                (ctx->md_sq_me_ctrls.sprs_lev0_enabled && ctx->md_sq_me_ctrls.sprs_lev0_step == 4) ? 1 : 0,
-                &best_search_mvx,
-                &best_search_mvy,
-                &best_search_cost,
-                hbd_md);
-            *me_mv_x = best_search_mvx;
-            *me_mv_y = best_search_mvy;
-        }
-
-        // Sparse-search Level_2
-        if (md_sq_me_ctrls->sprs_lev2_enabled) {
-            md_full_pel_search(pcs,
-                               ctx,
-                               input_pic,
-                               ref_pic,
-                               input_origin_index,
-                               md_sq_me_ctrls->dist_type,
-                               *me_mv_x,
-                               *me_mv_y,
-                               -(((md_sq_me_ctrls->sprs_lev2_w >> 1) / md_sq_me_ctrls->sprs_lev2_step) *
-                                 md_sq_me_ctrls->sprs_lev2_step),
-                               +(((md_sq_me_ctrls->sprs_lev2_w >> 1) / md_sq_me_ctrls->sprs_lev2_step) *
-                                 md_sq_me_ctrls->sprs_lev2_step),
-                               -(((md_sq_me_ctrls->sprs_lev2_h >> 1) / md_sq_me_ctrls->sprs_lev2_step) *
-                                 md_sq_me_ctrls->sprs_lev2_step),
-                               +(((md_sq_me_ctrls->sprs_lev2_h >> 1) / md_sq_me_ctrls->sprs_lev2_step) *
-                                 md_sq_me_ctrls->sprs_lev2_step),
-                               md_sq_me_ctrls->sprs_lev2_step,
-                               0,
-                               &best_search_mvx,
-                               &best_search_mvy,
-                               &best_search_cost,
-                               hbd_md);
-            *me_mv_x = best_search_mvx;
-            *me_mv_y = best_search_mvy;
-        }
-    }
-}
 
 /*
  * Perform 1/2-Pel, 1/4-Pel, and 1/8-Pel search around the best Full-Pel position
@@ -2234,7 +1827,6 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const bool          blk_avail_sqi      = pc_tree->tested_blk[PART_N][0];
     const bool          b_w_ne_h           = blk_geom->bwidth != blk_geom->bheight;
     const bool          md_nsq_me_enabled  = ctx->md_nsq_me_ctrls.enabled;
-    const bool          md_sq_me_enabled   = ctx->md_sq_me_ctrls.enabled;
     MdSubPelSearchCtrls md_subpel_me_ctrls = ctx->md_subpel_me_ctrls;
     const bool          do_subpel          = md_subpel_me_ctrls.enabled;
 
@@ -2304,9 +1896,6 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                              (int16_t*)&me_mv.x,
                                              (int16_t*)&me_mv.y);
                     }
-                } else if (md_sq_me_enabled) {
-                    md_sq_motion_search(
-                        pcs, ctx, input_pic, input_origin_index, rf[0], (int16_t*)&me_mv.x, (int16_t*)&me_mv.y);
                 }
                 ctx->post_subpel_me_mv_cost[list][ref] = (int32_t)~0;
                 ctx->fp_me_mv[list][ref].as_int        = me_mv.as_int;
@@ -2637,7 +2226,6 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 
     uint32_t input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
 
-    ctx->enable_psad = 0;
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
         MvReferenceFrame rf[2];
@@ -2752,7 +2340,6 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, SV1_NEWMV, best_mvp, (Mv){{0}}, &drl_index, best_pred_mv);
 #endif
             ctx->ref_mv.as_int = best_pred_mv[0].as_int;
-            ctx->enable_psad   = ctx->md_pme_ctrls.enable_psad;
             md_full_pel_search(pcs,
                                ctx,
                                input_pic,
@@ -6994,9 +6581,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
             ? 0
             : ctx->updated_enable_pme;
 
-        // Read MVPs (rounded-up to the closest integer) for use in md_sq_motion_search() and/or predictive_me_search() and/or perform_md_reference_pruning()
-        if (((ctx->md_subpel_me_ctrls.enabled && ctx->md_subpel_me_ctrls.mvp_th > 0) || ctx->md_sq_me_ctrls.enabled ||
-             ctx->updated_enable_pme || ctx->ref_pruning_ctrls.enabled)) {
+        // Read MVPs (rounded-up to the closest integer) for use in predictive_me_search() and/or perform_md_reference_pruning()
+        if (((ctx->md_subpel_me_ctrls.enabled && ctx->md_subpel_me_ctrls.mvp_th > 0) || ctx->updated_enable_pme ||
+             ctx->ref_pruning_ctrls.enabled)) {
             build_single_ref_mvp_array(pcs, ctx);
         }
         // Read and (if needed) perform 1/8 Pel ME MVs refinement

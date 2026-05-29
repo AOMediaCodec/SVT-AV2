@@ -282,13 +282,9 @@ int svt_av2_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, doub
 #if CONFIG_EXTQUANT
 uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
                                  SvtBitDepth bit_depth);
-uint32_t svt_aom_compute_fast_lambda(struct PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
-                                     SvtBitDepth bit_depth);
 #else
 uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
                                  SvtBitDepth bit_depth);
-uint32_t svt_aom_compute_fast_lambda(struct PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
-                                     SvtBitDepth bit_depth);
 #endif
 
 void capped_crf_reencode(struct PictureParentControlSet* ppcs, int* const q);
@@ -299,7 +295,7 @@ int svt_aom_compute_rd_mult_based_on_qindex(SvtBitDepth bit_depth, SvtAv2FrameUp
 #else
 int svt_aom_compute_rd_mult_based_on_qindex(SvtBitDepth bit_depth, SvtAv2FrameUpdateType update_type, int qindex);
 #endif
-void svt_aom_lambda_assign(struct PictureControlSet* pcs, uint32_t* fast_lambda, uint32_t* full_lambda,
+void svt_aom_lambda_assign(struct PictureControlSet* pcs, uint32_t* full_lambda,
 #if CONFIG_EXTQUANT
                            SvtBitDepth bit_depth, uint16_t qp_index, bool multiply_lambda);
 #else

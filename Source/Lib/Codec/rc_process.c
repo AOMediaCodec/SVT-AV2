@@ -23,7 +23,6 @@
 
 #include "svt_log.h"
 #include "rd_cost.h"
-#include "lambda_rate_tables.h"
 #include "pass2_strategy.h"
 #include "segmentation.h"
 
@@ -543,21 +542,7 @@ uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint8_t q_index, uint8_
     return update_lambda(pcs, q_index, me_q_index, bit_depth, rdmult);
 }
 
-#if CONFIG_EXTQUANT
-uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
-                                     SvtBitDepth bit_depth) {
-#else
-uint32_t svt_aom_compute_fast_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
-                                     SvtBitDepth bit_depth) {
-#endif
-    // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
-    int64_t rdmult = bit_depth == SVT_EIGHT_BIT ? av1_lambda_mode_decision8_bit_sad[q_index]
-                                                : av1lambda_mode_decision10_bit_sad[q_index];
-
-    return update_lambda(pcs, q_index, me_q_index, bit_depth, rdmult);
-}
-
-void svt_aom_lambda_assign(PictureControlSet* pcs, uint32_t* fast_lambda, uint32_t* full_lambda, SvtBitDepth bit_depth,
+void svt_aom_lambda_assign(PictureControlSet* pcs, uint32_t* full_lambda, SvtBitDepth bit_depth,
 #if CONFIG_EXTQUANT
                            uint16_t qp_index, bool multiply_lambda) {
 #else
@@ -565,17 +550,13 @@ void svt_aom_lambda_assign(PictureControlSet* pcs, uint32_t* fast_lambda, uint32
 #endif
     if (bit_depth == SVT_EIGHT_BIT) {
         *full_lambda = svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
-        *fast_lambda = av1_lambda_mode_decision8_bit_sad[qp_index];
     } else if (bit_depth == SVT_TEN_BIT) {
         *full_lambda = svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
-        *fast_lambda = av1lambda_mode_decision10_bit_sad[qp_index];
         if (multiply_lambda) {
             *full_lambda *= 16;
-            *fast_lambda *= 4;
         }
     } else if (bit_depth == SVT_TWELVE_BIT) {
         *full_lambda = svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
-        *fast_lambda = av1lambda_mode_decision12_bit_sad[qp_index];
     } else {
         assert(0);
     }
@@ -583,7 +564,6 @@ void svt_aom_lambda_assign(PictureControlSet* pcs, uint32_t* fast_lambda, uint32
     // NM: To be done: tune lambda based on the picture type and layer.
     uint64_t scale_factor = pcs->scs->static_config.lambda_scale_factors[pcs->ppcs->update_type];
     *full_lambda          = (uint32_t)((*full_lambda * scale_factor) >> 7);
-    *fast_lambda          = (uint32_t)((*fast_lambda * scale_factor) >> 7);
 }
 
 /******************************************************************************

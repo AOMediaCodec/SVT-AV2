@@ -3432,21 +3432,11 @@ void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, c
             (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
         ctx->full_lambda_md[SVT_10_BIT_MD] =
             (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
-
-        ctx->fast_lambda_md[SVT_8_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
-        ctx->fast_lambda_md[SVT_10_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
     } else {
         ctx->full_lambda_md[SVT_8_BIT_MD] = (uint32_t)((double)ctx->full_lambda_md[SVT_8_BIT_MD] * geom_mean_of_scale +
                                                        0.5);
         ctx->full_lambda_md[SVT_10_BIT_MD] =
             (uint32_t)((double)ctx->full_lambda_md[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
-
-        ctx->fast_lambda_md[SVT_8_BIT_MD] = (uint32_t)((double)ctx->fast_lambda_md[SVT_8_BIT_MD] * geom_mean_of_scale +
-                                                       0.5);
-        ctx->fast_lambda_md[SVT_10_BIT_MD] =
-            (uint32_t)((double)ctx->fast_lambda_md[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
     }
 }
 
@@ -3490,8 +3480,6 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
         ctx->full_lambda_md[SVT_8_BIT_MD]  = SUPERRES_INVALID_STATE;
         ctx->full_lambda_md[SVT_10_BIT_MD] = SUPERRES_INVALID_STATE;
 
-        ctx->fast_lambda_md[SVT_8_BIT_MD]  = SUPERRES_INVALID_STATE;
-        ctx->fast_lambda_md[SVT_10_BIT_MD] = SUPERRES_INVALID_STATE;
         return;
     }
 
@@ -3502,10 +3490,6 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
     ctx->full_lambda_md[SVT_10_BIT_MD] =
         (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
 
-    ctx->fast_lambda_md[SVT_8_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
-    ctx->fast_lambda_md[SVT_10_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_fast_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
     if (ppcs->scs->static_config.tune == TUNE_SSIM || ppcs->scs->static_config.tune == TUNE_IQ ||
         ppcs->scs->static_config.tune == TUNE_MS_SSIM) {
         aom_av1_set_ssim_rdmult(ctx, pcs, mi_row, mi_col);
