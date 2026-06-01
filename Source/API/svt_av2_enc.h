@@ -975,10 +975,7 @@ typedef struct SvtAv2EncConfiguration {
 
     // clang-format off
     /* Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct */
-    uint8_t padding[128
-        - sizeof(PredStructure) + sizeof (uint8_t) // pred_strucutre type was changed from uint8_t to PredStructure
-        - sizeof(bool) // add the ability to shut MCTF for key frames
-    ];
+    uint8_t padding[128];
 
     // AV2 related encoder configs
 #if CONFIG_NEW_INTER_MODES
