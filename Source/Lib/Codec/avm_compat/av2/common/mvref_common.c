@@ -859,7 +859,7 @@ static AVM_INLINE void add_ref_mv_candidate(
                 if (is_tip_ref_frame(rf[0])) {
                     this_refmv = get_block_mv(candidate, submi, ref);
                 } else {
-                    const int is_gm_block = is_global_mv_block(candidate, gm_params[rf[0]].wmtype);
+                    const int is_gm_block = is_global_mv_block(candidate, IDENTITY);//CHKN  TODO gm_params[rf[0]].wmtype);
                     this_refmv            = is_gm_block ? gm_mv_candidates[0] : get_block_mv(candidate, submi, ref);
                 }
 
@@ -1134,9 +1134,10 @@ static AVM_INLINE void add_ref_mv_candidate(
                 int_mv this_refmv[2];
 
                 for (ref = 0; ref < 2; ++ref) {
-                    if (is_global_mv_block(candidate, gm_params[rf[ref]].wmtype)) {
-                        this_refmv[ref] = gm_mv_candidates[ref];
-                    } else {
+                    //if (is_global_mv_block(candidate, gm_params[rf[ref]].wmtype)) {  //CHKN TODO 
+                    //    this_refmv[ref] = gm_mv_candidates[ref];
+                    //} else 
+                    {
                         this_refmv[ref] = get_block_mv(candidate, submi, ref);
                     }
                 }
@@ -1276,7 +1277,7 @@ static AVM_INLINE void add_ref_mv_candidate(
 
                 if (candidate_ref_idx0 != -1 && candidate_ref_idx1 != -1) {
                     int_mv    this_refmv[2];
-                    const int is_gm_block = is_global_mv_block(candidate, gm_params[rf[candidate_ref_idx0]].wmtype);
+                    const int is_gm_block = 0; //CHKN  TODO  is_global_mv_block(candidate, gm_params[rf[candidate_ref_idx0]].wmtype);
                     this_refmv[candidate_ref_idx0] = is_gm_block ? gm_mv_candidates[candidate_ref_idx0]
                                                                  : get_block_mv(candidate, submi, which_cand_ref);
 

@@ -245,18 +245,18 @@ typedef struct {
  */
 typedef struct {
     //! \copydoc MB_MODE_INFO_EXT::ref_mv_stack
-    //CANDIDATE_MV ref_mv_stack[2][USABLE_REF_MV_STACK_SIZE];
+    CANDIDATE_MV ref_mv_stack[2][USABLE_REF_MV_STACK_SIZE];
     //! \copydoc MB_MODE_INFO_EXT::weight
     //uint16_t weight[2][USABLE_REF_MV_STACK_SIZE];
     //! \copydoc MB_MODE_INFO_EXT::ref_mv_count
-    //uint8_t ref_mv_count[2];
+    uint8_t ref_mv_count[2];
     //! skip_mvp_candidate_list is the MVP list for skip mode.
     //SKIP_MODE_MVP_LIST skip_mvp_candidate_list;
     // TODO(Ravi/Remya): Reduce the buffer size of global_mvs
     //! \copydoc MB_MODE_INFO_EXT::global_mvs
     //int_mv global_mvs[INTER_REFS_PER_FRAME];
     //! \copydoc MB_MODE_INFO_EXT::mode_context
-    //int16_t mode_context;
+    int16_t mode_context;
     //! Offset of current coding block's coeff buffer relative to the sb.
     int cb_offset[MAX_MB_PLANE];
 

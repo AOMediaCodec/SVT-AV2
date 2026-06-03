@@ -59,8 +59,8 @@ typedef struct mv {
     MV_COMP_DATA_TYPE col;
 } MV;
 
-// static const MV kZeroMv = { 0, 0 };
-// static const FULLPEL_MV kZeroFullMv = { 0, 0 };
+static const MV kZeroMv = { 0, 0 };
+static const FULLPEL_MV kZeroFullMv = { 0, 0 };
 
 typedef union int_mv {
     MV_DATA_TYPE as_int;

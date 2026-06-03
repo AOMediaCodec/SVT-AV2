@@ -532,7 +532,9 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
                            have_bottom_left ? AOMMIN(txhpx, yd) : 0,
                            plane);
 }
-
+void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd){
+    memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO));
+}
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf);
 
@@ -543,7 +545,7 @@ SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, 
                                       ModeDecisionCandidateBuffer* cand_bf) {
     SvtErrorType return_error = SVT_ErrorNone;
     MACROBLOCKD* xd           = &ctx->blk_ptr->av2x->e_mbd;
-    memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO)); //TODO CHKN: when is the best time to do xd <- cand
+    copy_cand_to_xd(cand_bf, xd); //TODO CHKN: when is the best time to do xd <- cand
 
 #if USE_AV2_INTRA_PRED
     int call_new_intra_pred = 1;

@@ -440,7 +440,7 @@ static INLINE int SV1_is_global_mv_block(const PredictionMode mode, const BlockS
         is_motion_variation_allowed_bsize(bsize);
 }
 
-static INLINE uint32_t have_nearmv_in_inter_mode(PredictionMode mode) {
+static INLINE uint32_t SV1_have_nearmv_in_inter_mode(PredictionMode mode) {
     return (mode == SV1_NEARMV || mode == SV1_NEAR_NEARMV || mode == SV1_NEAR_NEWMV || mode == SV1_NEW_NEARMV);
 }
 
