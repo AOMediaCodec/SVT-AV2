@@ -4543,6 +4543,11 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint = pcs->cur_order_hint;
+     
+    //CHKN TEMP   P frames only
+    pcs->av2_cm->current_frame.reference_mode = SINGLE_REFERENCE;
+    pcs->av2_cm->ref_frames_info.num_total_refs = 1;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
 }
 
 // Create MG arrays with pics in decode order (ctx->mg_pictures_array) and dispaly order (ctx->mg_pictures_array_disp_order)

@@ -444,21 +444,21 @@ static INLINE void av2_set_ref_frame(MV_REFERENCE_FRAME* rf, MV_REFERENCE_FRAME 
 //   opfl_ctx = (opfl_ctx > 0);
 //   return opfl_ctx;
 // }
-//
-// static INLINE avm_cdf_prob *av2_get_drl_cdf(const MB_MODE_INFO *const mbmi,
-//                                             FRAME_CONTEXT *ec_ctx,
-//                                             const int16_t mode_ctx, int idx) {
-//   if (is_tip_ref_frame(mbmi->ref_frame[0])) {
-//     return ec_ctx->tip_drl_cdf[AVMMIN(idx, 2)];
-//   }
-//
-//   if (mbmi->skip_mode) {
-//     return ec_ctx->skip_drl_cdf[AVMMIN(idx, 2)];
-//   }
-//
-//   const int ctx = av2_drl_ctx(mode_ctx);
-//   return ec_ctx->drl_cdf[AVMMIN(idx, 2)][ctx];
-// }
+
+static INLINE avm_cdf_prob *av2_get_drl_cdf(const MB_MODE_INFO *const mbmi,
+                                            FRAME_CONTEXT *ec_ctx,
+                                            const int16_t mode_ctx, int idx) {
+  if (is_tip_ref_frame(mbmi->ref_frame[0])) {
+    return ec_ctx->tip_drl_cdf[AVMMIN(idx, 2)];
+  }
+
+  if (mbmi->skip_mode) {
+    return ec_ctx->skip_drl_cdf[AVMMIN(idx, 2)];
+  }
+
+  const int ctx = av2_drl_ctx(mode_ctx);
+  return ec_ctx->drl_cdf[AVMMIN(idx, 2)][ctx];
+}
 //
 // Get the cdf of the warp_ref_idx
 // static INLINE avm_cdf_prob *av2_get_warp_ref_idx_cdf(FRAME_CONTEXT *ec_ctx,
@@ -493,23 +493,23 @@ static AVM_INLINE void get_mv_projection(MV* output, MV ref, int num, int den) {
 // void av2_setup_skip_mode_allowed(AV2_COMMON *cm);
 // void av2_setup_motion_field(AV2_COMMON *cm);
 // void av2_setup_ref_frame_sides(AV2_COMMON *cm);
-//
-// static INLINE void av2_collect_neighbors_ref_counts(MACROBLOCKD *const xd) {
-//   av2_zero(xd->neighbors_ref_counts);
-//
-//   uint8_t *const ref_counts = xd->neighbors_ref_counts;
-//   for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//     const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
-//     if (neighbor != NULL && !is_tip_ref_frame(neighbor->ref_frame[0]) &&
-//         is_inter_ref_frame(neighbor->ref_frame[0])) {
-//       ref_counts[neighbor->ref_frame[0]]++;
-//       if (has_second_ref(neighbor)) {
-//         ref_counts[neighbor->ref_frame[1]]++;
-//       }
-//     }
-//   }
-// }
-//
+
+static INLINE void av2_collect_neighbors_ref_counts(MACROBLOCKD *const xd) {
+  av2_zero(xd->neighbors_ref_counts);
+
+  uint8_t *const ref_counts = xd->neighbors_ref_counts;
+  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+    const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
+    if (neighbor != NULL && !is_tip_ref_frame(neighbor->ref_frame[0]) &&
+        is_inter_ref_frame(neighbor->ref_frame[0])) {
+      ref_counts[neighbor->ref_frame[0]]++;
+      if (has_second_ref(neighbor)) {
+        ref_counts[neighbor->ref_frame[1]]++;
+      }
+    }
+  }
+}
+
 // static INLINE int allow_amvd_mode(PREDICTION_MODE mode) {
 //   return (mode == NEAR_NEWMV || mode == NEW_NEARMV ||
 //           mode == NEAR_NEWMV_OPTFLOW || mode == NEW_NEARMV_OPTFLOW ||

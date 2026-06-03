@@ -1958,6 +1958,10 @@ void svt_av2_init_me_luts(void) {
     init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, SVT_TEN_BIT);
 }
 
+
+
+MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) ;  //TODO move to a header
+
 static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                   const bool allow_bipred) {
     const uint32_t         me_sb_addr       = ctx->me_sb_addr;
@@ -1975,6 +1979,10 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
         const uint8_t      list0_ref_index      = me_block_results_ptr->ref_idx_l0;
         const uint8_t      list1_ref_index      = me_block_results_ptr->ref_idx_l1;
 
+        //CHKN temp only L0 ref0
+        if(inter_direction !=0 || list0_ref_index != 0) continue;
+
+
         if (ctx->cand_reduction_ctrls.reduce_unipred_candidates) {
             if ((total_me_cnt > 3) && (inter_direction != 2)) {
                 continue;
@@ -1991,6 +1999,11 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
                 continue;
             }
             Mv      to_inj_mv          = ctx->sb_me_mv[list_idx][ref_idx];
+
+            to_inj_mv.as_int = 0;  //CHKN TEMP only Full pel MVs for now
+            to_inj_mv.as_int = ctx->fp_me_mv[list_idx][ref_idx].as_int;
+
+           
             uint8_t to_inject_ref_type = svt_get_ref_frame_type(list_idx, ref_idx);
             if ((ctx->injected_mv_count == 0 ||
                  mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, to_inject_ref_type) == false)) {
@@ -2023,9 +2036,15 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
                     cand->block_mi.num_proj_ref       = ctx->wm_sample_info[to_inject_ref_type].num;
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
-                    const bool enable_ii   = true;
-                    const bool enable_warp = true;
-                    inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
+              
+                    cand->mbmi = cand_array[0].mbmi;                    
+                    cand->mbmi.mode = NEWMV;  
+                    cand->mbmi.mv[0].as_mv.col = to_inj_mv.x;  
+                    cand->mbmi.mv[0].as_mv.row = to_inj_mv.y;  
+                    uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);   
+                    cand->mbmi.ref_frame[0] = to_inject_ref_type2;            
+                   
+
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
@@ -3033,6 +3052,9 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
                 continue;
             }
         }
+        
+        if (slice_type != I_SLICE) 
+          inject_new_candidates(pcs, ctx,&cand_total_cnt, 0);
     }
 #endif
 
@@ -3214,7 +3236,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 }
             }
 
-            if (have_nearmv_in_inter_mode(blk_ptr->block_mi.mode)) {
+            if (SV1_have_nearmv_in_inter_mode(blk_ptr->block_mi.mode)) {
                 // TODO(jingning): Temporary solution to compensate the SV1_NEARESTMV offset.
                 for (uint8_t idx = 1; idx < 3; ++idx) {
                     if (blk_ptr->av1xd->ref_mv_count[ref_frame_type] > idx + 1) {

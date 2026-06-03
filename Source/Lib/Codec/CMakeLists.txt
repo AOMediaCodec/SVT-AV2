@@ -342,6 +342,7 @@ set(avm_compat_files
         avm_compat/av2/common/entropymode.h
         avm_compat/av2/common/entropymv.c
         avm_compat/av2/common/entropymv.h
+        avm_compat/av2/common/pred_common.c
         avm_compat/avm/avm_integer.h
         avm_compat/avm/avm_integer.c
         avm_compat/avm_dsp/avm_dsp_common.h

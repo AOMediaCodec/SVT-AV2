@@ -679,6 +679,16 @@ void av2_xform(MACROBLOCK* x, int plane, int block, int blk_row, int blk_col, BL
 
     if (reuse == 0) {
         av2_fwd_txfm(src_diff, coeff, diff_stride, txfm_param);
+
+        MACROBLOCKD* const    xd         = &x->e_mbd;
+        MB_MODE_INFO* const   mbmi       = xd->mi[0];
+        if(is_inter_block(mbmi, xd->tree_type))
+        {
+            //zero out coeff buffer
+            const int n_coeffs = av2_get_max_eob(txfm_param->tx_size);
+            //memset(coeff, 0, sizeof(*coeff) * n_coeffs);
+        }
+
     } else {
         const int tr_width  = tx_size_wide[txfm_param->tx_size] <= 32 ? tx_size_wide[txfm_param->tx_size] : 32;
         const int tr_height = tx_size_high[txfm_param->tx_size] <= 32 ? tx_size_high[txfm_param->tx_size] : 32;

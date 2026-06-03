@@ -217,22 +217,22 @@ static INLINE int is_joint_mvd_coding_mode(PREDICTION_MODE mode) {
   return mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW;
 }
 
-// static INLINE int have_nearmv_in_inter_mode(PREDICTION_MODE mode) {
-//   return (mode == NEARMV || mode == NEAR_NEARMV || mode == NEAR_NEWMV ||
-//           mode == NEAR_NEARMV_OPTFLOW || mode == NEAR_NEWMV_OPTFLOW ||
-//           mode == NEW_NEARMV_OPTFLOW || mode == NEW_NEARMV);
-// }
+static INLINE int have_nearmv_in_inter_mode(PREDICTION_MODE mode) {
+  return (mode == NEARMV || mode == NEAR_NEARMV || mode == NEAR_NEWMV ||
+          mode == NEAR_NEARMV_OPTFLOW || mode == NEAR_NEWMV_OPTFLOW ||
+          mode == NEW_NEARMV_OPTFLOW || mode == NEW_NEARMV);
+}
 
-// static INLINE int have_nearmv_newmv_in_inter_mode(PREDICTION_MODE mode) {
-//   return mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
-//          mode == NEW_NEARMV_OPTFLOW || is_joint_mvd_coding_mode(mode) ||
-//          mode == NEW_NEARMV;
-// }
+static INLINE int have_nearmv_newmv_in_inter_mode(PREDICTION_MODE mode) {
+  return mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
+         mode == NEW_NEARMV_OPTFLOW || is_joint_mvd_coding_mode(mode) ||
+         mode == NEW_NEARMV;
+}
 
-// static INLINE int have_newmv_in_each_reference(PREDICTION_MODE mode) {
-//   return mode == NEWMV || mode == WARP_NEWMV || mode == NEW_NEWMV_OPTFLOW ||
-//          mode == NEW_NEWMV;
-// }
+static INLINE int have_newmv_in_each_reference(PREDICTION_MODE mode) {
+  return mode == NEWMV || mode == WARP_NEWMV || mode == NEW_NEWMV_OPTFLOW ||
+         mode == NEW_NEWMV;
+}
 
 // // return whether current mode is joint AMVD coding mode
 // static INLINE int is_joint_amvd_coding_mode(PREDICTION_MODE mode,
@@ -278,9 +278,9 @@ static INLINE int have_newmv_in_inter_mode(PREDICTION_MODE mode) {
           mode == NEAR_NEWMV_OPTFLOW || mode == NEW_NEARMV_OPTFLOW ||
           mode == NEW_NEWMV_OPTFLOW || mode == NEW_NEARMV);
 }
-// static INLINE int have_drl_index(PREDICTION_MODE mode) {
-//   return have_nearmv_in_inter_mode(mode) || have_newmv_in_inter_mode(mode);
-// }
+static INLINE int have_drl_index(PREDICTION_MODE mode) {
+  return have_nearmv_in_inter_mode(mode) || have_newmv_in_inter_mode(mode);
+}
 
 // static INLINE int is_masked_compound_type(COMPOUND_TYPE type) {
 //   return (type == COMPOUND_WEDGE || type == COMPOUND_DIFFWTD);
@@ -842,13 +842,13 @@ static INLINE int get_intra_mode(const MB_MODE_INFO *mbmi, int plane) {
 }
 
 // This function return the MVD from MV and refMV
-// static INLINE void get_mvd_from_ref_mv(MV mv, MV ref_mv, int is_adaptive_mvd,
-//                                        MvSubpelPrecision precision, MV *mvd) {
-//   if (!is_adaptive_mvd && precision < MV_PRECISION_HALF_PEL)
-//     lower_mv_precision(&ref_mv, precision);
-//   mvd->row = mv.row - ref_mv.row;
-//   mvd->col = mv.col - ref_mv.col;
-// }
+static INLINE void get_mvd_from_ref_mv(MV mv, MV ref_mv, int is_adaptive_mvd,
+                                       MvSubpelPrecision precision, MV *mvd) {
+  //if (!is_adaptive_mvd && precision < MV_PRECISION_HALF_PEL)
+  //  lower_mv_precision(&ref_mv, precision);
+  mvd->row = mv.row - ref_mv.row;
+  mvd->col = mv.col - ref_mv.col;
+}
 
 // // This function compute the MV from MVD and refMV
 // static INLINE void update_mv_component_from_mvd(int16_t modified_mvd_comp,
@@ -2670,11 +2670,11 @@ static INLINE TxSetType av2_get_ext_tx_set_type(TX_SIZE tx_size, int is_inter,
    return ss_size_lookup[bsize][subsampling_x][subsampling_y];
  }
 
-// static INLINE int skip_parsing_recon(int row, int col, int subsampling_x,
-//                                      int subsampling_y, bool lossless) {
-//   return ((subsampling_x && (col & 16)) || (subsampling_y && (row & 16))) &&
-//          !lossless;
-// }
+static INLINE int skip_parsing_recon(int row, int col, int subsampling_x,
+                                     int subsampling_y, bool lossless) {
+  return ((subsampling_x && (col & 16)) || (subsampling_y && (row & 16))) &&
+         !lossless;
+}
 
 static INLINE int max_block_wide(const MACROBLOCKD *xd, BLOCK_SIZE bsize,
                                  int plane) {
@@ -2797,19 +2797,19 @@ static INLINE BLOCK_SIZE get_mb_plane_block_size(const MACROBLOCKD *xd,
 //   return get_plane_block_size(bsize_base, subsampling_x, subsampling_y);
 // }
 
-// // Get the index into the `mbmi->tx_partition_type` array for this block.
-// static INLINE int av2_get_txb_size_index(BLOCK_SIZE bsize, int blk_row,
-//                                          int blk_col) {
-//   (void)bsize;
-//   int txhl = tx_size_high_log2[TX_64X64];
-//   int txwl = tx_size_wide_log2[TX_64X64];
-//   int stride = 4;
+// Get the index into the `mbmi->tx_partition_type` array for this block.
+static INLINE int av2_get_txb_size_index(BLOCK_SIZE bsize, int blk_row,
+                                         int blk_col) {
+  (void)bsize;
+  int txhl = tx_size_high_log2[TX_64X64];
+  int txwl = tx_size_wide_log2[TX_64X64];
+  int stride = 4;
 
-//   int index = (blk_row >> txhl) * stride + (blk_col >> txwl);
+  int index = (blk_row >> txhl) * stride + (blk_col >> txwl);
 
-//   assert(index < TX_PARTITION_BUF);
-//   return index;
-// }
+  assert(index < TX_PARTITION_BUF);
+  return index;
+}
 
 // #if CONFIG_INSPECTION
 // static INLINE int av2_get_txk_type_index(BLOCK_SIZE bsize, int blk_row,
@@ -3192,7 +3192,7 @@ static INLINE int block_signals_sec_tx_type(const MACROBLOCKD *xd,
          const struct macroblockd_plane *const pd = &xd->plane[plane_type];
          blk_row <<= pd->subsampling_y;
          blk_col <<= pd->subsampling_x;
-         tx_type = xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
+         tx_type =  DCT_DCT;//xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
          // Secondary transforms are disabled for chroma
          disable_secondary_tx_type(&tx_type);
        } else {

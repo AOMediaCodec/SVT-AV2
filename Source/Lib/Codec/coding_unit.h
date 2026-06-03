@@ -18,6 +18,7 @@
 #include "definitions.h"
 #include "mv.h"
 #include "avm_compat/av2/common/enums.h"
+#include "avm_compat/av2/encoder/block.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -173,6 +174,8 @@ typedef struct QuantDcData {
 typedef struct BlkStruct {
     MacroBlockD*       av1xd;
     struct macroblock* av2x;
+    int16_t mode_context[MODE_CTX_REF_FRAMES];  //CHKN:  to include in mbmi_ext_frame
+
     // only for MD
     uint8_t*  neigh_left_recon[3];
     uint8_t*  neigh_top_recon[3];
@@ -259,6 +262,8 @@ typedef struct EcBlkStruct {
     int8_t drl_ctx[2];
     // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
     int8_t drl_ctx_near[2];
+
+    MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
 
 } EcBlkStruct;
 
