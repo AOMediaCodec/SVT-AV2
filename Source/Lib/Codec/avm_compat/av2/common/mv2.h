@@ -28,9 +28,9 @@ extern "C" {
 
 // #define INVALID_MV 0x2000020000
 // #define MV_IN_USE_BITS 16
-// // Maximum and minimum allowed 1/16th pel motion vector value in 18bits
-// #define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
-// #define MV_1_16TH_PEL_MIN (-(1 << 17))
+// Maximum and minimum allowed 1/16th pel motion vector value in 18bits
+#define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
+#define MV_1_16TH_PEL_MIN (-(1 << 17))
 // #define MV_UPP (1 << MV_IN_USE_BITS)
 // #define MV_LOW (-(1 << MV_IN_USE_BITS))
 
@@ -138,13 +138,13 @@ typedef struct mv32 {
 //   int row_max;
 // } FullMvLimits;
 
-// // The mv limit for subpel mvs
-// typedef struct {
-//   int col_min;
-//   int col_max;
-//   int row_min;
-//   int row_max;
-// } SubpelMvLimits;
+// The mv limit for subpel mvs
+typedef struct {
+  int col_min;
+  int col_max;
+  int row_min;
+  int row_max;
+} SubpelMvLimits;
 
 // static AVM_INLINE FULLPEL_MV get_fullmv_from_mv(const MV *subpel_mv) {
 //   const FULLPEL_MV full_mv = { (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->row),
@@ -595,23 +595,23 @@ typedef struct warp_candidate {
 //   return *((const MV_DATA_TYPE *)a) == *((const MV_DATA_TYPE *)b);
 // }
 
-// static INLINE void clamp_mv(MV *mv, const SubpelMvLimits *mv_limits) {
-//   mv->col = clamp(mv->col, mv_limits->col_min, mv_limits->col_max);
-//   mv->row = clamp(mv->row, mv_limits->row_min, mv_limits->row_max);
-// }
+static INLINE void clamp_mv(MV *mv, const SubpelMvLimits *mv_limits) {
+  mv->col = clamp(mv->col, mv_limits->col_min, mv_limits->col_max);
+  mv->row = clamp(mv->row, mv_limits->row_min, mv_limits->row_max);
+}
 
 // static INLINE void clamp_fullmv(FULLPEL_MV *mv, const FullMvLimits *mv_limits) {
 //   mv->col = clamp(mv->col, mv_limits->col_min, mv_limits->col_max);
 //   mv->row = clamp(mv->row, mv_limits->row_min, mv_limits->row_max);
 // }
 
-// // Convert the 1/8th pel motion vector to 1/16th pel.
-// static INLINE MV convert_mv_to_1_16th_pel(const MV *in_mv) {
-//   MV mv;
-//   mv.col = clamp((in_mv->col * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
-//   mv.row = clamp((in_mv->row * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
-//   return mv;
-// }
+// Convert the 1/8th pel motion vector to 1/16th pel.
+static INLINE MV convert_mv_to_1_16th_pel(const MV *in_mv) {
+  MV mv;
+  mv.col = clamp((in_mv->col * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+  mv.row = clamp((in_mv->row * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+  return mv;
+}
 
 // static INLINE int get_map_shell_class(const int shell_class) {
 //   return shell_class >= MAX_NUM_SHELL_CLASS - 2 ? MAX_NUM_SHELL_CLASS - 2

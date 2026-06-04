@@ -2700,9 +2700,10 @@ static INLINE int_mv get_ref_mv_from_stack(
     int_mv zero_mv;
     zero_mv.as_int = 0;
     return zero_mv;
-  } //else {
+  } else {
+    int_mv zero_mv; zero_mv.as_int = 0; return zero_mv; //CHKN TMP
     //return mbmi_ext_frame->global_mvs[ref_frame_type];
-  //}
+  }
 }
 
 static INLINE int_mv get_ref_mv(const MACROBLOCK *x, int ref_idx) {
@@ -3646,15 +3647,15 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
 
-    int do_print = 0;
-     if(pcs->picture_number == 2 && mi_row == 50 && mi_col == 12) {
-        do_print = 0;
-    }
-    if(pcs->picture_number == 2 /*&& mi_row == 50 && mi_col == 12*/) {
-        do_print = 0;
-    }
-    if(do_print)
-        printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
+    // int do_print = 0;
+    //  if(pcs->picture_number == 2 && mi_row == 50 && mi_col == 12) {
+    //     do_print = 0;
+    // }
+    // if(pcs->picture_number == 2 /*&& mi_row == 50 && mi_col == 12*/) {
+    //     do_print = 0;
+    // }
+    // if(do_print)
+    //     printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
    
 
     xd->mi_stride = mi_params->mi_stride;
@@ -3783,8 +3784,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // Temporary check that blk_ptr is non-null since we for PARTITION_NONE, which may not
     // be accurate for incomplete blocks
 
-    if(do_print)
-       printf("block1  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
+    // if(do_print)
+    //    printf("block1  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
    
        if (blk_ptr) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);

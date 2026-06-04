@@ -393,6 +393,15 @@ set(avm_compat_files
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
         avm_compat/av2/encoder/encodetxb.h
         avm_compat/av2/encoder/encodetxb.c
+        avm_compat/av2/common/reconinter.h
+        avm_compat/av2/common/reconinter.c
+        avm_compat/av2/encoder/reconinter_enc.h
+        avm_compat/av2/encoder/reconinter_enc.c
+        avm_compat/av2/common/convolve2.h
+        avm_compat/av2/common/convolve2.c
+        avm_compat/av2/common/filter.h
+        avm_compat/avm_dsp/avm_filter.h
+        avm_compat/avm_dsp/avm_convolve.c
         )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})
