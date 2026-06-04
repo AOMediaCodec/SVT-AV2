@@ -36,6 +36,18 @@
 extern "C" {
 #endif
 /* clang-format off */
+//---from yuvconfig.h
+
+#define AVM_INTERP_EXTEND 4
+#define AVMINNERBORDERINPIXELS \
+  ALIGN_POWER_OF_TWO(256 + 2 * AVM_INTERP_EXTEND, 5)
+#define AVM_BORDER_IN_PIXELS \
+  ALIGN_POWER_OF_TWO(2 * 256 + 2 * AVM_INTERP_EXTEND, 5)
+#define AVM_ENC_NO_SCALE_BORDER \
+  ALIGN_POWER_OF_TWO(256 + 2 * AVM_INTERP_EXTEND, 5)
+#define AVM_DEC_BORDER_IN_PIXELS (256 >> 1)
+//---
+
 //from flow_estimation.h
 enum {
     IDENTITY    = 0, // identity transformation, 0-parameter
@@ -110,12 +122,12 @@ enum {
 enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
 
 // Check if the block is 4xn or nx4 block
-// static INLINE int is_thin_4xn_nx4_block(BLOCK_SIZE bsize) {
-//   int min_size = AVMMIN(block_size_wide[bsize], block_size_high[bsize]);
-//   int max_size = AVMMAX(block_size_wide[bsize], block_size_high[bsize]);
-//   int max_4xn_th = 16;
-//   return (min_size == 4 && max_size >= max_4xn_th);
-// }
+static INLINE int is_thin_4xn_nx4_block(BLOCK_SIZE bsize) {
+  int min_size = AVMMIN(block_size_wide[bsize], block_size_high[bsize]);
+  int max_size = AVMMAX(block_size_wide[bsize], block_size_high[bsize]);
+  int max_4xn_th = 16;
+  return (min_size == 4 && max_size >= max_4xn_th);
+}
 
 // static INLINE int is_comp_ref_allowed(BLOCK_SIZE bsize) {
 //   return is_thin_4xn_nx4_block(bsize) ||
@@ -126,10 +138,10 @@ enum { LCR_GLOBAL = 0, LCR_LOCAL = 1, NUM_LCR_TYPES = 2 } UENUM1BYTE(LCR_TYPES);
 //   return mode >= INTER_MODE_START && mode < INTER_MODE_END;
 // }
 
-// typedef struct {
-//   uint16_t *plane[MAX_MB_PLANE];
-//   int stride[MAX_MB_PLANE];
-// } BUFFER_SET;
+typedef struct {
+  uint16_t *plane[MAX_MB_PLANE];
+  int stride[MAX_MB_PLANE];
+} BUFFER_SET;
 
 static INLINE int is_inter_singleref_mode(PREDICTION_MODE mode) {
   return mode >= SINGLE_INTER_MODE_START && mode < SINGLE_INTER_MODE_END;
@@ -387,16 +399,16 @@ static INLINE int have_drl_index(PREDICTION_MODE mode) {
 //   int paded_ref_buf_stride;
 // } ReferenceArea;
 
-// // Macros for optical flow experiment where offsets are added in nXn blocks
-// // rather than adding a single offset to the entire prediction unit.
-// #define OF_MIN_BSIZE_LOG2 2
-// #define OF_BSIZE_LOG2 3
-// // Block size to use to divide up the prediction unit
-// #define OF_MIN_BSIZE (1 << OF_MIN_BSIZE_LOG2)
-// #define OF_BSIZE (1 << OF_BSIZE_LOG2)
-// #define N_OF_OFFSETS_1D (1 << (MAX_SB_SIZE_LOG2 - OF_BSIZE_LOG2))
-// // Maximum number of offsets to be computed
-// #define N_OF_OFFSETS (N_OF_OFFSETS_1D * N_OF_OFFSETS_1D)
+// Macros for optical flow experiment where offsets are added in nXn blocks
+// rather than adding a single offset to the entire prediction unit.
+#define OF_MIN_BSIZE_LOG2 2
+#define OF_BSIZE_LOG2 3
+// Block size to use to divide up the prediction unit
+#define OF_MIN_BSIZE (1 << OF_MIN_BSIZE_LOG2)
+#define OF_BSIZE (1 << OF_BSIZE_LOG2)
+#define N_OF_OFFSETS_1D (1 << (MAX_SB_SIZE_LOG2 - OF_BSIZE_LOG2))
+// Maximum number of offsets to be computed
+#define N_OF_OFFSETS (N_OF_OFFSETS_1D * N_OF_OFFSETS_1D)
 
 /*! \brief Stores the coordinate/bsize for chroma plane. */
 typedef struct CHROMA_REF_INFO {
@@ -2382,7 +2394,7 @@ typedef struct macroblockd {
   //REFINEMV_SUBMB_INFO refinemv_subinfo[MAX_MIB_SIZE * MAX_MIB_SIZE];
 
   /** variable to store optical flow refined MVs per subblock */
-  //int_mv mv_refined[2 * N_OF_OFFSETS];
+  int_mv mv_refined[2 * N_OF_OFFSETS];
   /*! \brief Flag to decide whether CFL is allowed for a particular chroma
    * block as passed down from the parent tree */
   //CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_in_sdp;

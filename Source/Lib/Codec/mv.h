@@ -39,12 +39,12 @@ typedef struct {
 } FullMvLimits;
 
 // The mv limit for subpel mvs
-typedef struct {
-    int col_min;
-    int col_max;
-    int row_min;
-    int row_max;
-} SubpelMvLimits;
+// typedef struct {
+//     int col_min;
+//     int col_max;
+//     int row_min;
+//     int row_max;
+// } SubpelMvLimits;
 
 #pragma pack(push, 1)
 // Data type of MV component
@@ -135,8 +135,8 @@ static const PRECISION_SET av2_mv_precision_sets[3] = {
 #define GET_MV_SUBPEL(x) ((x) * 8)
 #define MV_IN_USE_BITS 16
 // Maximum and minimum allowed 1/16th pel motion vector value in 18bits
-#define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
-#define MV_1_16TH_PEL_MIN (-(1 << 17))
+// #define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
+// #define MV_1_16TH_PEL_MIN (-(1 << 17))
 #define MV_UPP (1 << MV_IN_USE_BITS)
 #define MV_LOW (-(1 << MV_IN_USE_BITS))
 
