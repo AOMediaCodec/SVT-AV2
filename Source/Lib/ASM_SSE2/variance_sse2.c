@@ -315,7 +315,7 @@ FN(64, 16, 16, 6, 4, (int64_t), (int64_t))
 
 #undef FN
 
-static INLINE const InterpFilterParams* av1_get_filter(int subpel_search) {
+static INLINE const SV1_InterpFilterParams* av1_get_filter(int subpel_search) {
     assert(subpel_search >= USE_2_TAPS);
 
     switch (subpel_search) {
@@ -339,7 +339,7 @@ void svt_aom_upsampled_pred_sse2(MacroBlockD* xd, const struct Av1Common* const 
     (void)mi_row;
     (void)mi_col;
     (void)mv;
-    const InterpFilterParams* filter = av1_get_filter(subpel_search);
+    const SV1_InterpFilterParams* filter = av1_get_filter(subpel_search);
     assert(filter != NULL);
     int filter_taps = (subpel_search <= USE_4_TAPS) ? 4 : SUBPEL_TAPS;
 

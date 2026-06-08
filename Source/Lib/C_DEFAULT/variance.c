@@ -68,7 +68,7 @@ static void aom_var_filter_block2d_bil_second_pass_c(const uint16_t* a, uint8_t*
     }
 }
 
-static INLINE const InterpFilterParams* av1_get_filter(int subpel_search) {
+static INLINE const SV1_InterpFilterParams* av1_get_filter(int subpel_search) {
     assert(subpel_search >= USE_2_TAPS);
 
     switch (subpel_search) {
@@ -93,7 +93,7 @@ void svt_aom_upsampled_pred_c(MacroBlockD* xd, const struct Av1Common* const cm,
     (void)mi_row;
     (void)mi_col;
     (void)mv;
-    const InterpFilterParams* filter = av1_get_filter(subpel_search);
+    const SV1_InterpFilterParams* filter = av1_get_filter(subpel_search);
     assert(filter != NULL);
     if (!subpel_x_q3 && !subpel_y_q3) {
         for (int i = 0; i < height; i++) {

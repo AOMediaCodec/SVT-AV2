@@ -284,8 +284,8 @@ static inline void convolve_horiz_scale_2_neon_dotprod(const uint8_t* src, int s
 }
 
 void svt_av2_convolve_2d_scale_neon_dotprod(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w,
-                                            int h, const InterpFilterParams* filter_params_x,
-                                            const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                            int h, const SV1_InterpFilterParams* filter_params_x,
+                                            const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                             const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
                                             ConvolveParams* conv_params) {
     if (w < 4 || h < 4) {

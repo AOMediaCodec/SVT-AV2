@@ -76,7 +76,7 @@ typedef enum WedgeDirectionType {
     WEDGE_DIRECTIONS
 } WedgeDirectionType;
 
-static const InterpFilterParams av1_interp_filter_params_list[SWITCHABLE_FILTERS + 1] = {
+static const SV1_InterpFilterParams av1_interp_filter_params_list[SWITCHABLE_FILTERS + 1] = {
     {(const int16_t*)sub_pel_filters_8, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_REGULAR},
     {(const int16_t*)sub_pel_filters_8smooth, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_SMOOTH},
     {(const int16_t*)sub_pel_filters_8sharp, SUBPEL_TAPS, SUBPEL_SHIFTS, MULTITAP_SHARP},
@@ -117,11 +117,11 @@ void svt_aom_build_masked_compound_no_round(uint8_t* dst, int dst_stride, const 
                                             BlockSize bsize, int h, int w, ConvolveParams* conv_params, uint8_t bd,
                                             bool is_16bit);
 
-static const InterpFilterParams av1_interp_4tap[2] = {
+static const SV1_InterpFilterParams av1_interp_4tap[2] = {
     {(const int16_t*)sub_pel_filters_4, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_REGULAR},
     {(const int16_t*)sub_pel_filters_4smooth, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_SMOOTH}};
 
-static INLINE InterpFilterParams av1_get_interp_filter_params_with_block_size(const InterpFilter interp_filter,
+static INLINE SV1_InterpFilterParams av1_get_interp_filter_params_with_block_size(const InterpFilter interp_filter,
                                                                               const int32_t      w) {
     if (w <= 4 && (interp_filter == MULTITAP_SHARP || interp_filter == EIGHTTAP_REGULAR)) {
         return av1_interp_4tap[0];
@@ -132,8 +132,8 @@ static INLINE InterpFilterParams av1_get_interp_filter_params_with_block_size(co
     return av1_interp_filter_params_list[interp_filter];
 }
 
-static INLINE void av1_get_convolve_filter_params(uint32_t interp_filters, InterpFilterParams* params_x,
-                                                  InterpFilterParams* params_y, int32_t w, int32_t h) {
+static INLINE void av1_get_convolve_filter_params(uint32_t interp_filters, SV1_InterpFilterParams* params_x,
+                                                  SV1_InterpFilterParams* params_y, int32_t w, int32_t h) {
     InterpFilter filter_x = av1_extract_interp_filter(interp_filters, 1);
     InterpFilter filter_y = av1_extract_interp_filter(interp_filters, 0);
     *params_x             = av1_get_interp_filter_params_with_block_size(filter_x, w);

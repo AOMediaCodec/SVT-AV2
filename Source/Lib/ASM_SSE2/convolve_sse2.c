@@ -15,7 +15,7 @@
 #include "filter.h"
 #include "synonyms.h"
 
-static INLINE void svt_prepare_coeffs(const InterpFilterParams* const filter_params, const int subpel_q4,
+static INLINE void svt_prepare_coeffs(const SV1_InterpFilterParams* const filter_params, const int subpel_q4,
                                       __m128i* const coeffs /* [4] */) {
     const int16_t* const y_filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i        coeffs_y = _mm_loadu_si128((__m128i*)y_filter);
@@ -113,7 +113,7 @@ static INLINE __m128i convolve_hi_y_12tap(const __m128i* s, const __m128i* coeff
     return convolve_12tap(ss, coeffs);
 }
 
-static INLINE void prepare_coeffs_12tap(const InterpFilterParams* filter_params, int subpel_q4,
+static INLINE void prepare_coeffs_12tap(const SV1_InterpFilterParams* filter_params, int subpel_q4,
                                         __m128i* coeffs /* [6] */) {
     const int16_t* const y_filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
 
@@ -131,7 +131,7 @@ static INLINE void prepare_coeffs_12tap(const InterpFilterParams* filter_params,
 }
 
 void svt_av2_convolve_y_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
-                                      const InterpFilterParams* filter_params_y, int subpel_y_qn) {
+                                      const SV1_InterpFilterParams* filter_params_y, int subpel_y_qn) {
     const int      fo_vert     = filter_params_y->taps / 2 - 1;
     const uint8_t* src_ptr     = src - fo_vert * src_stride;
     const __m128i  round_const = _mm_set1_epi32((1 << FILTER_BITS) >> 1);
@@ -214,8 +214,8 @@ void svt_av2_convolve_y_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_
 }
 
 void svt_av2_convolve_y_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
-                                int32_t h, const InterpFilterParams* filter_params_x,
-                                const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                 const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     if (filter_params_y->taps > 8) {
         if (w < 8) {
@@ -364,7 +364,7 @@ void svt_av2_convolve_y_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t*
 }
 
 void svt_av2_convolve_x_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
-                                      const InterpFilterParams* filter_params_x, int subpel_x_qn,
+                                      const SV1_InterpFilterParams* filter_params_x, int subpel_x_qn,
                                       ConvolveParams* conv_params) {
     const int      fo_horiz      = filter_params_x->taps / 2 - 1;
     const uint8_t* src_ptr       = src - fo_horiz;
@@ -410,8 +410,8 @@ void svt_av2_convolve_x_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_
 }
 
 void svt_av2_convolve_x_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
-                                int32_t h, const InterpFilterParams* filter_params_x,
-                                const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                 const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     if (filter_params_x->taps > 8) {
         if (w < 4) {

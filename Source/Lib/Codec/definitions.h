@@ -662,12 +662,12 @@ enum {
 
 enum { EIGHTH_PEL, QUARTER_PEL, HALF_PEL, FULL_PEL } UENUM1BYTE(SUBPEL_FORCE_STOP);
 
-typedef struct InterpFilterParams {
+typedef struct SV1_InterpFilterParams {
     const int16_t* filter_ptr;
     uint16_t       taps;
     uint16_t       subpel_shifts;
     InterpFilter   interp_filter;
-} InterpFilterParams;
+} SV1_InterpFilterParams;
 
 typedef enum IfsLevel {
     IFS_OFF, // IFS OFF

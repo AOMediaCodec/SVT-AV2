@@ -185,8 +185,8 @@ static inline void highbd_jnt_convolve_x_neon(const uint16_t* src_ptr, int src_s
 }
 
 void svt_av2_highbd_jnt_convolve_x_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
-                                        int h, const InterpFilterParams* filter_params_x,
-                                        const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                        int h, const SV1_InterpFilterParams* filter_params_x,
+                                        const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                         const int subpel_y_qn, ConvolveParams* conv_params, int bd) {
     (void)filter_params_y;
     (void)subpel_y_qn;
@@ -518,8 +518,8 @@ static inline void highbd_jnt_convolve_y_8tap_neon(const uint16_t* src_ptr, int 
 }
 
 void svt_av2_highbd_jnt_convolve_y_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
-                                        int h, const InterpFilterParams* filter_params_x,
-                                        const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                        int h, const SV1_InterpFilterParams* filter_params_x,
+                                        const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                         const int subpel_y_qn, ConvolveParams* conv_params, int bd) {
     (void)filter_params_x;
     (void)subpel_x_qn;
@@ -979,8 +979,8 @@ static inline void highbd_jnt_convolve_2d_horiz_neon(const uint16_t* src_ptr, in
 }
 
 void svt_av2_highbd_jnt_convolve_2d_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
-                                         int h, const InterpFilterParams* filter_params_x,
-                                         const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                         int h, const SV1_InterpFilterParams* filter_params_x,
+                                         const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                          const int subpel_y_qn, ConvolveParams* conv_params, int bd) {
     if (h == 2 || w == 2) {
         svt_av2_highbd_jnt_convolve_2d_c(src,
@@ -1108,8 +1108,8 @@ static inline void highbd_2d_copy_neon(const uint16_t* src_ptr, int src_stride, 
 }
 
 void svt_av2_highbd_jnt_convolve_2d_copy_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
-                                              int h, const InterpFilterParams* filter_params_x,
-                                              const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                              int h, const SV1_InterpFilterParams* filter_params_x,
+                                              const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                               const int32_t subpel_y_q4, ConvolveParams* conv_params, int bd) {
     if (h == 2 || w == 2) {
         svt_av2_highbd_jnt_convolve_2d_copy_c(src,

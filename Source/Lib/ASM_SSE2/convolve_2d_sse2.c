@@ -13,7 +13,7 @@
 #include "common_dsp_rtcd.h"
 #include "filter.h"
 
-static INLINE void svt_prepare_coeffs_12tap(const InterpFilterParams* filter_params, int subpel_q4,
+static INLINE void svt_prepare_coeffs_12tap(const SV1_InterpFilterParams* filter_params, int subpel_q4,
                                             __m128i* coeffs /* [6] */) {
     const int16_t* const y_filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
 
@@ -31,8 +31,8 @@ static INLINE void svt_prepare_coeffs_12tap(const InterpFilterParams* filter_par
 }
 
 void svt_av2_convolve_2d_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h,
-                                       const InterpFilterParams* filter_params_x,
-                                       const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                       const SV1_InterpFilterParams* filter_params_x,
+                                       const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                        const int subpel_y_qn, ConvolveParams* conv_params) {
     const int bd = 8;
 
@@ -191,8 +191,8 @@ void svt_av2_convolve_2d_sr_12tap_sse2(const uint8_t* src, int src_stride, uint8
 }
 
 void svt_av2_convolve_2d_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride, int32_t w,
-                                 int32_t h, const InterpFilterParams* filter_params_x,
-                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                 int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                 const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                  const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     if (filter_params_x->taps > 8) {
         if (w < 8) {
@@ -403,8 +403,8 @@ static INLINE void copy_64(const uint8_t* src, uint8_t* dst) {
 }
 
 void svt_av2_convolve_2d_copy_sr_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
-                                      int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
-                                      const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                      int32_t w, int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                      const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                       const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     (void)filter_params_x;
     (void)filter_params_y;

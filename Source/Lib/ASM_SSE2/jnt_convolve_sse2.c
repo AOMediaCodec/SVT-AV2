@@ -14,7 +14,7 @@
 #include "common_dsp_rtcd.h"
 #include "filter.h"
 
-static INLINE void prepare_coeffs(const InterpFilterParams* const filter_params, const int subpel_q4,
+static INLINE void prepare_coeffs(const SV1_InterpFilterParams* const filter_params, const int subpel_q4,
                                   __m128i* const coeffs /* [4] */) {
     const int16_t* filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i  coeff  = _mm_loadu_si128((__m128i*)filter);
@@ -96,8 +96,8 @@ static INLINE __m128i convolve_rounding(const __m128i* const res_unsigned, const
 }
 
 void svt_av2_jnt_convolve_x_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
-                                 int32_t h, const InterpFilterParams* filter_params_x,
-                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                 int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                 const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                  const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     const int      bd               = 8;
     CONV_BUF_TYPE* dst              = conv_params->dst;
@@ -224,8 +224,8 @@ void svt_av2_jnt_convolve_x_sse2(const uint8_t* src, int32_t src_stride, uint8_t
 }
 
 void svt_av2_jnt_convolve_y_sse2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
-                                 int32_t h, const InterpFilterParams* filter_params_x,
-                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                 int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                 const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                  const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     const int      bd               = 8;
     CONV_BUF_TYPE* dst              = conv_params->dst;

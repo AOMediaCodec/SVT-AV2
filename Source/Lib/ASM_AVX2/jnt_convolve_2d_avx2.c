@@ -17,7 +17,7 @@
 #include "memory_sse4_1.h"
 
 static void jnt_convolve_2d_hor_2tap_avx2(const uint8_t* src, const int32_t src_stride, const int32_t w,
-                                          const int32_t h, const InterpFilterParams* filter_params_x,
+                                          const int32_t h, const SV1_InterpFilterParams* filter_params_x,
                                           const int32_t subpel_x_q4, int16_t* const im_block) {
     const uint8_t* src_ptr = src;
     int32_t        y       = h;
@@ -99,7 +99,7 @@ static void jnt_convolve_2d_hor_2tap_avx2(const uint8_t* src, const int32_t src_
 }
 
 void jnt_convolve_2d_hor_4tap_avx2(const uint8_t* src, const int32_t src_stride, const int32_t w, const int32_t h,
-                                   const InterpFilterParams* filter_params_x, const int32_t subpel_x_q4,
+                                   const SV1_InterpFilterParams* filter_params_x, const int32_t subpel_x_q4,
                                    int16_t* const im_block) {
     const uint8_t* src_ptr = src - 1;
     int32_t        y       = h;
@@ -130,7 +130,7 @@ void jnt_convolve_2d_hor_4tap_avx2(const uint8_t* src, const int32_t src_stride,
 };
 
 static void jnt_convolve_2d_hor_6tap_avx2(const uint8_t* src, const int32_t src_stride, const int32_t w,
-                                          const int32_t h, const InterpFilterParams* filter_params_x,
+                                          const int32_t h, const SV1_InterpFilterParams* filter_params_x,
                                           const int32_t subpel_x_q4, int16_t* const im_block) {
     const uint8_t* src_ptr = src - 2;
     int32_t        y       = h;
@@ -189,7 +189,7 @@ static void jnt_convolve_2d_hor_6tap_avx2(const uint8_t* src, const int32_t src_
 }
 
 static void jnt_convolve_2d_hor_8tap_avx2(const uint8_t* src, const int32_t src_stride, const int32_t w,
-                                          const int32_t h, const InterpFilterParams* filter_params_x,
+                                          const int32_t h, const SV1_InterpFilterParams* filter_params_x,
                                           const int32_t subpel_x_q4, int16_t* const im_block) {
     const uint8_t* src_ptr = src - 3;
     int32_t        y       = h;
@@ -249,7 +249,7 @@ static void jnt_convolve_2d_hor_8tap_avx2(const uint8_t* src, const int32_t src_
 }
 
 static void jnt_convolve_2d_ver_2tap_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                          const InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
+                                          const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
                                           const ConvolveParams* const conv_params, uint8_t* dst8,
                                           const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
@@ -743,7 +743,7 @@ static void jnt_convolve_2d_ver_2tap_avx2(const int16_t* const im_block, const i
 }
 
 static void jnt_convolve_2d_ver_2tap_half_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                               const InterpFilterParams* const filter_params_y,
+                                               const SV1_InterpFilterParams* const filter_params_y,
                                                const int32_t subpel_y_q4, const ConvolveParams* const conv_params,
                                                uint8_t* dst8, const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
@@ -1220,7 +1220,7 @@ static void jnt_convolve_2d_ver_2tap_half_avx2(const int16_t* const im_block, co
 }
 
 void jnt_convolve_2d_ver_4tap_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                   const InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
+                                   const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
                                    const ConvolveParams* const conv_params, uint8_t* dst8, const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
     const int32_t  bd          = 8;
@@ -1453,7 +1453,7 @@ void jnt_convolve_2d_ver_4tap_avx2(const int16_t* const im_block, const int32_t 
 }
 
 static void jnt_convolve_2d_ver_6tap_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                          const InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
+                                          const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
                                           const ConvolveParams* const conv_params, uint8_t* dst8,
                                           const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
@@ -1758,7 +1758,7 @@ static void jnt_convolve_2d_ver_6tap_avx2(const int16_t* const im_block, const i
 }
 
 static void jnt_convolve_2d_ver_8tap_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                          const InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
+                                          const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
                                           const ConvolveParams* const conv_params, uint8_t* dst8,
                                           const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
@@ -2079,17 +2079,17 @@ static void jnt_convolve_2d_ver_8tap_avx2(const int16_t* const im_block, const i
 }
 
 typedef void (*JntConvolve2dHorTapFunc)(const uint8_t* src, const int32_t src_stride, const int32_t w, const int32_t h,
-                                        const InterpFilterParams* filter_params_x, const int32_t subpel_x_q4,
+                                        const SV1_InterpFilterParams* filter_params_x, const int32_t subpel_x_q4,
                                         int16_t* const im_block);
 
 typedef void (*JntConvolve2dVerTapFunc)(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                        const InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
+                                        const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
                                         const ConvolveParams* const conv_params, uint8_t* dst8,
                                         const int32_t dst8_stride);
 
 void svt_av2_jnt_convolve_2d_avx2(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
-                                  int32_t h, const InterpFilterParams* filter_params_x,
-                                  const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                  int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                  const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                   const int32_t subpel_y_q4, ConvolveParams* conv_params) {
     static const JntConvolve2dHorTapFunc jnt_convolve_2d_hor_tap_func_table[MAX_FILTER_TAP + 1] = {
         NULL,
