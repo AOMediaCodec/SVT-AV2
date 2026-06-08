@@ -154,13 +154,13 @@ static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* c
 
 static void copy_cand_pred_to_xd_dst_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
                                             ModeDecisionCandidateBuffer* cand_bf) {
-    uint8_t*  src_y        = cand_bf->pred->y_buffer;
-    uint16_t* dst_y        = xd->plane[0].dst.buf;
-    const int y_w          = ctx->blk_geom->bwidth;
-    const int y_h          = ctx->blk_geom->bheight;
-    const int y_src_stride = cand_bf->pred->y_stride;
-    const int y_dst_stride = xd->plane[0].dst.stride;
-    svt_convert_8bit_to_16bit(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
+    // uint8_t*  src_y        = cand_bf->pred->y_buffer;
+    // uint16_t* dst_y        = xd->plane[0].dst.buf;
+    // const int y_w          = ctx->blk_geom->bwidth;
+    // const int y_h          = ctx->blk_geom->bheight;
+    // const int y_src_stride = cand_bf->pred->y_stride;
+    // const int y_dst_stride = xd->plane[0].dst.stride;
+    // svt_convert_8bit_to_16bit(src_y, y_src_stride, dst_y, y_dst_stride, y_w, y_h);
 
     uint8_t*  src_u        = cand_bf->pred->u_buffer;
     uint16_t* dst_u        = xd->plane[1].dst.buf;
@@ -379,7 +379,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->v_has_coeff = 0;
 
     if(cand_bf->cand->mbmi.mode == NEWMV){        
-        copy_cand_pred_to_xd_dst_buffer(&ctx->blk_ptr->av2x->e_mbd, ctx, cand_bf);
+        //copy_cand_pred_to_xd_dst_buffer(&ctx->blk_ptr->av2x->e_mbd, ctx, cand_bf);
+        //printf("");
     }
     //if (!is_inter)   //CHKN TEMP until we have a inter path
     { 

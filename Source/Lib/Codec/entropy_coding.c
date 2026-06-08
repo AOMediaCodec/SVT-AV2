@@ -3647,10 +3647,10 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
 
-    // int do_print = 0;
-    //  if(pcs->picture_number == 2 && mi_row == 50 && mi_col == 12) {
-    //     do_print = 0;
-    // }
+    //  int do_print = 0;
+    //   if(pcs->picture_number == 16 && mi_row == 200/4 && mi_col == 56/4) {
+    //      do_print = 0;
+    //  }
     // if(pcs->picture_number == 2 /*&& mi_row == 50 && mi_col == 12*/) {
     //     do_print = 0;
     // }

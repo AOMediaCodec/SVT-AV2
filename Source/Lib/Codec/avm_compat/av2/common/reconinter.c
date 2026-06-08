@@ -93,17 +93,17 @@ void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
   //inter_pred_params->border_data.enable_bacp = 0;
   //inter_pred_params->border_data.bacp_block_data = NULL;
 
-//   if (is_intrabc) {
-//     inter_pred_params->interp_filter_params[0] = &av2_intrabc_filter_params;
-//     inter_pred_params->interp_filter_params[1] = &av2_intrabc_filter_params;
-//   } else {
-//     inter_pred_params->interp_filter_params[0] =
-//         av2_get_interp_filter_params_with_block_size(interp_filter,
-//                                                      block_width);
-//     inter_pred_params->interp_filter_params[1] =
-//         av2_get_interp_filter_params_with_block_size(interp_filter,
-//                                                      block_height);
-//   }
+  if (is_intrabc) {
+    //inter_pred_params->interp_filter_params[0] = &av2_intrabc_filter_params;
+    //inter_pred_params->interp_filter_params[1] = &av2_intrabc_filter_params;
+  } else {
+    inter_pred_params->interp_filter_params[0] =
+        av2_get_interp_filter_params_with_block_size(interp_filter,
+                                                     block_width);
+    inter_pred_params->interp_filter_params[1] =
+        av2_get_interp_filter_params_with_block_size(interp_filter,
+                                                     block_height);
+  }
 }
 //
 // void av2_init_comp_mode(InterPredParams *inter_pred_params) {
@@ -1709,8 +1709,8 @@ void av2_build_one_inter_predictor(
 
   if (inter_pred_params->comp_mode == UNIFORM_SINGLE ||
       inter_pred_params->comp_mode == UNIFORM_COMP) {
-    //av2_make_inter_predictor(src, src_stride, dst, dst_stride,
-    //                         inter_pred_params, &subpel_params);
+    av2_make_inter_predictor(src, src_stride, dst, dst_stride,
+                             inter_pred_params, &subpel_params);
     assert(IMPLIES(use_bacp, ref == 0));
     assert(use_bacp == 0);
   } else {
@@ -3513,8 +3513,8 @@ static void build_inter_predictors_8x8_and_bigger(
                               // to the first
                               // ref
 
-    //inter_pred_params.conv_params = get_conv_params_no_round(
-    //    ref, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
+    inter_pred_params.conv_params = get_conv_params_no_round(
+       ref, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
 
     //av2_init_warp_params(&inter_pred_params, &warp_types, ref, xd, mi);
     //assert(IMPLIES(inter_pred_params.mode == WARP_PRED &&
