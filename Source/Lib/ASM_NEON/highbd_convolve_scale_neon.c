@@ -163,7 +163,7 @@ static inline void highbd_comp_avg_neon(const uint16_t* src_ptr, int src_stride,
 
 static inline void highbd_convolve_2d_x_scale_8tap_neon(const uint16_t* src_ptr, int src_stride, uint16_t* dst_ptr,
                                                         int dst_stride, int w, int h, const int subpel_x_qn,
-                                                        const int x_step_qn, const InterpFilterParams* filter_params,
+                                                        const int x_step_qn, const SV1_InterpFilterParams* filter_params,
                                                         ConvolveParams* conv_params, const int offset) {
     const int32x4_t shift_s32  = vdupq_n_s32(-conv_params->round_0);
     const int32x4_t offset_s32 = vdupq_n_s32(offset);
@@ -295,7 +295,7 @@ static inline void highbd_convolve_2d_x_scale_8tap_neon(const uint16_t* src_ptr,
 
 static inline void highbd_convolve_2d_y_scale_8tap_neon(const uint16_t* src_ptr, int src_stride, uint16_t* dst_ptr,
                                                         int dst_stride, int w, int h, const int subpel_y_qn,
-                                                        const int y_step_qn, const InterpFilterParams* filter_params,
+                                                        const int y_step_qn, const SV1_InterpFilterParams* filter_params,
                                                         const int round1_bits, const int offset) {
     const int32x4_t offset_s32 = vdupq_n_s32(1 << offset);
 
@@ -396,8 +396,8 @@ static inline void highbd_convolve_correct_offset_neon(const uint16_t* src_ptr, 
 }
 
 void svt_av2_highbd_convolve_2d_scale_neon(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
-                                           int h, const InterpFilterParams* filter_params_x,
-                                           const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                           int h, const SV1_InterpFilterParams* filter_params_x,
+                                           const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                            const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
                                            ConvolveParams* conv_params, int bd) {
     uint16_t* im_block = (uint16_t*)svt_aom_memalign(

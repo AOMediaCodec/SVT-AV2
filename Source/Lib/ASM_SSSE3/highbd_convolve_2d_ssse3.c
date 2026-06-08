@@ -16,7 +16,7 @@
 #include "common_dsp_rtcd.h"
 #include "convolve.h"
 
-static INLINE void svt_prepare_coeffs_12tap(const InterpFilterParams* filter_params, int subpel_q4,
+static INLINE void svt_prepare_coeffs_12tap(const SV1_InterpFilterParams* filter_params, int subpel_q4,
                                             __m128i* coeffs /* [6] */) {
     const int16_t* const y_filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
 
@@ -33,7 +33,7 @@ static INLINE void svt_prepare_coeffs_12tap(const InterpFilterParams* filter_par
     coeffs[5] = _mm_shuffle_epi32(coeffs_y, 85); // coeffs 10 11 10 11 10 11 10 11
 }
 
-static INLINE void prepare_coeffs(const InterpFilterParams* const filter_params, const int subpel_q4,
+static INLINE void prepare_coeffs(const SV1_InterpFilterParams* const filter_params, const int subpel_q4,
                                   __m128i* const coeffs /* [4] */) {
     const int16_t* filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i  coeff  = _mm_loadu_si128((__m128i*)filter);
@@ -72,8 +72,8 @@ static INLINE __m128i svt_aom_convolve(const __m128i* const s, const __m128i* co
 }
 
 void svt_av2_highbd_convolve_2d_sr_ssse3(const uint16_t* src, int32_t src_stride, uint16_t* dst, int32_t dst_stride,
-                                         int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
-                                         const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                         int32_t w, int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                         const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                          const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     DECLARE_ALIGNED(32, int16_t, im_block[(MAX_SB_SIZE + MAX_FILTER_TAP) * 8]);
     int                   im_h      = h + filter_params_y->taps - 1;
@@ -436,8 +436,8 @@ static INLINE void copy_32(const uint16_t* src, uint16_t* dst) {
 
 void svt_av2_highbd_convolve_2d_copy_sr_ssse3(const uint16_t* src, int32_t src_stride, uint16_t* dst,
                                               int32_t dst_stride, int32_t w, int32_t h,
-                                              const InterpFilterParams* filter_params_x,
-                                              const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                              const SV1_InterpFilterParams* filter_params_x,
+                                              const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                               const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     (void)filter_params_x;
     (void)filter_params_y;

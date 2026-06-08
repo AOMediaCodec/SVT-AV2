@@ -53,7 +53,7 @@ static INLINE __m128i highbd_comp_avg_sse4_1(const __m128i* const data_ref_0, co
     return res;
 }
 
-static INLINE void prepare_coeffs(const InterpFilterParams* const filter_params, const int subpel_q4,
+static INLINE void prepare_coeffs(const SV1_InterpFilterParams* const filter_params, const int subpel_q4,
                                   __m128i* const coeffs /* [4] */) {
     const int16_t* filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i  coeff  = _mm_loadu_si128((__m128i*)filter);
@@ -69,8 +69,8 @@ static INLINE void prepare_coeffs(const InterpFilterParams* const filter_params,
 }
 
 void svt_av2_highbd_jnt_convolve_y_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
-                                          int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
-                                          const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                          int32_t w, int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                          const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                           const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     if (w <= 4) {
         svt_av2_highbd_jnt_convolve_y_c(src,
@@ -279,8 +279,8 @@ void svt_av2_highbd_jnt_convolve_y_sse4_1(const uint16_t* src, int32_t src_strid
 }
 
 void svt_av2_highbd_jnt_convolve_x_sse4_1(const uint16_t* src, int32_t src_stride, uint16_t* dst0, int32_t dst_stride0,
-                                          int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
-                                          const InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
+                                          int32_t w, int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                          const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_q4,
                                           const int32_t subpel_y_q4, ConvolveParams* conv_params, int32_t bd) {
     if (w <= 4) {
         svt_av2_highbd_jnt_convolve_x_c(src,

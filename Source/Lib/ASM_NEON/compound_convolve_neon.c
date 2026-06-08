@@ -210,8 +210,8 @@ static inline void dist_wtd_convolve_2d_horiz_neon(const uint8_t* src, int src_s
 }
 
 void svt_av2_jnt_convolve_2d_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
-                                  int32_t h, const InterpFilterParams* filter_params_x,
-                                  const InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
+                                  int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                  const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                   const int32_t subpel_y_qn, ConvolveParams* conv_params) {
     assert(w % 4 == 0);
     assert(h % 4 == 0);
@@ -533,8 +533,8 @@ static inline void dist_wtd_convolve_2d_copy_neon(const uint8_t* src, int src_st
 }
 
 void svt_av2_jnt_convolve_2d_copy_neon(const uint8_t* src, int src_stride, uint8_t* dst8, int32_t dst8_stride,
-                                       int32_t w, int32_t h, const InterpFilterParams* filter_params_x,
-                                       const InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
+                                       int32_t w, int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                       const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                        const int32_t subpel_y_qn, ConvolveParams* conv_params) {
     (void)filter_params_x;
     (void)filter_params_y;
@@ -601,7 +601,7 @@ static inline uint16x8_t convolve8_8_x(const int16x8_t s0, const int16x8_t s1, c
 
 static inline void dist_wtd_convolve_x_dist_wtd_avg_neon(const uint8_t* src, int src_stride, uint8_t* dst8,
                                                          int dst8_stride, int w, int h,
-                                                         const InterpFilterParams* filter_params_x,
+                                                         const SV1_InterpFilterParams* filter_params_x,
                                                          const int subpel_x_qn, ConvolveParams* conv_params) {
     assert(w % 4 == 0);
     assert(h % 4 == 0);
@@ -825,7 +825,7 @@ static inline void dist_wtd_convolve_x_dist_wtd_avg_neon(const uint8_t* src, int
 }
 
 static inline void dist_wtd_convolve_x_avg_neon(const uint8_t* src, int src_stride, uint8_t* dst8, int dst8_stride,
-                                                int w, int h, const InterpFilterParams* filter_params_x,
+                                                int w, int h, const SV1_InterpFilterParams* filter_params_x,
                                                 const int subpel_x_qn, ConvolveParams* conv_params) {
     assert(w % 4 == 0);
     assert(h % 4 == 0);
@@ -1020,7 +1020,7 @@ static inline void dist_wtd_convolve_x_avg_neon(const uint8_t* src, int src_stri
 }
 
 static inline void dist_wtd_convolve_x_neon(const uint8_t* src, int src_stride, int w, int h,
-                                            const InterpFilterParams* filter_params_x, const int subpel_x_qn,
+                                            const SV1_InterpFilterParams* filter_params_x, const int subpel_x_qn,
                                             ConvolveParams* conv_params) {
     assert(w % 4 == 0);
     assert(h % 4 == 0);
@@ -1180,8 +1180,8 @@ static inline void dist_wtd_convolve_x_neon(const uint8_t* src, int src_stride, 
 }
 
 void svt_av2_jnt_convolve_x_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
-                                 int32_t h, const InterpFilterParams* filter_params_x,
-                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
+                                 int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                 const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                  const int32_t subpel_y_qn, ConvolveParams* conv_params) {
     (void)filter_params_y;
     (void)subpel_y_qn;
@@ -2326,8 +2326,8 @@ static inline void dist_wtd_convolve_y_8tap_neon(const uint8_t* src_ptr, int src
 }
 
 void svt_av2_jnt_convolve_y_neon(const uint8_t* src, int32_t src_stride, uint8_t* dst8, int32_t dst8_stride, int32_t w,
-                                 int32_t h, const InterpFilterParams* filter_params_x,
-                                 const InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
+                                 int32_t h, const SV1_InterpFilterParams* filter_params_x,
+                                 const SV1_InterpFilterParams* filter_params_y, const int32_t subpel_x_qn,
                                  const int32_t subpel_y_qn, ConvolveParams* conv_params) {
     assert(w % 4 == 0);
     assert(h % 4 == 0);

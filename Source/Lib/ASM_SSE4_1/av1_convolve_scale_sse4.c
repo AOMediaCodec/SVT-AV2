@@ -17,7 +17,7 @@
 // A specialised version of hfilter, the horizontal filter for
 // av1_convolve_2d_scale_sse4_1. This version only supports 8 tap filters.
 static void hfilter8(const uint8_t* src, int src_stride, int16_t* dst, int w, int h, int subpel_x_qn, int x_step_qn,
-                     const InterpFilterParams* filter_params, unsigned round) {
+                     const SV1_InterpFilterParams* filter_params, unsigned round) {
     const int bd    = 8;
     const int ntaps = 8;
 
@@ -98,7 +98,7 @@ static __m128i convolve_16_8(const int16_t* src, __m128i coeff) {
 // A specialised version of vfilter, the vertical filter for
 // av1_convolve_2d_scale_sse4_1. This version only supports 8 tap filters.
 static void vfilter8(const int16_t* src, int src_stride, uint8_t* dst, int dst_stride, int w, int h, int subpel_y_qn,
-                     int y_step_qn, const InterpFilterParams* filter_params, const ConvolveParams* conv_params,
+                     int y_step_qn, const SV1_InterpFilterParams* filter_params, const ConvolveParams* conv_params,
                      int bd) {
     const int offset_bits = bd + 2 * FILTER_BITS - conv_params->round_0;
     const int ntaps       = 8;
@@ -220,8 +220,8 @@ static void vfilter8(const int16_t* src, int src_stride, uint8_t* dst, int dst_s
 }
 
 void svt_av2_convolve_2d_scale_sse4_1(const uint8_t* src, int src_stride, uint8_t* dst8, int dst8_stride, int w, int h,
-                                      const InterpFilterParams* filter_params_x,
-                                      const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                      const SV1_InterpFilterParams* filter_params_x,
+                                      const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                       const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
                                       ConvolveParams* conv_params) {
     int16_t tmp[(2 * MAX_SB_SIZE + MAX_FILTER_TAP) * MAX_SB_SIZE];
@@ -252,7 +252,7 @@ void svt_av2_convolve_2d_scale_sse4_1(const uint8_t* src, int src_stride, uint8_
 // av1_highbd_convolve_2d_scale_sse4_1. This version only supports 8 tap
 // filters.
 static void highbd_hfilter8(const uint16_t* src, int src_stride, int16_t* dst, int w, int h, int subpel_x_qn,
-                            int x_step_qn, const InterpFilterParams* filter_params, unsigned round, int bd) {
+                            int x_step_qn, const SV1_InterpFilterParams* filter_params, unsigned round, int bd) {
     const int ntaps = 8;
 
     src -= ntaps / 2 - 1;
@@ -320,7 +320,7 @@ static void highbd_hfilter8(const uint16_t* src, int src_stride, int16_t* dst, i
 // av1_highbd_convolve_2d_scale_sse4_1. This version only supports 8 tap
 // filters.
 static void highbd_vfilter8(const int16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w, int h,
-                            int subpel_y_qn, int y_step_qn, const InterpFilterParams* filter_params,
+                            int subpel_y_qn, int y_step_qn, const SV1_InterpFilterParams* filter_params,
                             const ConvolveParams* conv_params, int bd) {
     const int offset_bits = bd + 2 * FILTER_BITS - conv_params->round_0;
     const int ntaps       = 8;
@@ -448,8 +448,8 @@ static void highbd_vfilter8(const int16_t* src, int src_stride, uint16_t* dst, i
 }
 
 void svt_av2_highbd_convolve_2d_scale_sse4_1(const uint16_t* src, int src_stride, uint16_t* dst, int dst_stride, int w,
-                                             int h, const InterpFilterParams* filter_params_x,
-                                             const InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                             int h, const SV1_InterpFilterParams* filter_params_x,
+                                             const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
                                              const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
                                              ConvolveParams* conv_params, int bd) {
     // TODO(yaowu): Move this out of stack

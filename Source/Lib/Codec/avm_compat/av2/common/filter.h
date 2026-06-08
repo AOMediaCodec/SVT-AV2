@@ -66,11 +66,11 @@
 // #define INTER_FILTER_COMP_OFFSET (SWITCHABLE_FILTERS + 1)
 // #define INTER_FILTER_DIR_OFFSET ((SWITCHABLE_FILTERS + 1) * 2)
 //
-// typedef struct InterpFilterParams {
-//   const int16_t *filter_ptr;
-//   uint16_t taps;
-//   InterpFilter interp_filter;
-// } InterpFilterParams;
+typedef struct InterpFilterParams {
+  const int16_t *filter_ptr;
+  uint16_t taps;
+  InterpFilter interp_filter;
+} InterpFilterParams;
 //
 // DECLARE_ALIGNED(256, static const InterpKernel,
 //                 av2_bilinear_filters[SUBPEL_SHIFTS]) = {
