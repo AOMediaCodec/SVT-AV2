@@ -20,6 +20,7 @@
 typedef struct ReferenceObject {
     Dctor              dctor;
     PictureBufferDesc* reference_picture;
+    PictureBufferDesc* reference_picture16b; // 16-bit (uint16_t per sample) copy, used by AVM inter pred
     PictureBufferDesc* downscaled_reference_picture[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
 
     uint64_t downscaled_picture_number[NUM_SR_SCALES + 1]

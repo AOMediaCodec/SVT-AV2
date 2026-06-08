@@ -159,9 +159,7 @@ static INLINE void clamp_mv_ref(MV* mv, int bw, int bh, const MACROBLOCKD* xd) {
                                       xd->mb_to_right_edge + GET_MV_SUBPEL(bw) + MV_BORDER,
                                       xd->mb_to_top_edge - GET_MV_SUBPEL(bh) - MV_BORDER,
                                       xd->mb_to_bottom_edge + GET_MV_SUBPEL(bh) + MV_BORDER};
-    UNUSED(mv);
-    UNUSED(mv_limits);
-    //clamp_mv(mv, &mv_limits);
+    clamp_mv(mv, &mv_limits);
 }
 
 // static INLINE int opfl_get_subblock_size(int bw, int bh, int plane,

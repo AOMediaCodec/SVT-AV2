@@ -18,6 +18,7 @@
 #include "../../avm_ports/mem.h"
 #include "../../av2/common/enums.h"
 #include "../../avm_dsp/avm_dsp_common.h"
+typedef uint16_t CONV_BUF_TYPE; // matches av2/common/convolve.h
 //#include "avm_scale/yv12config.h"
 
 //#include "av2/common/alloccommon.h"
@@ -2354,7 +2355,7 @@ typedef struct macroblockd {
    * - In encoder, 'x->tmp_conv_dst' or
    * 'cpi->tile_thr_data[t].td->mb.tmp_conv_dst'.
    */
-  //CONV_BUF_TYPE *tmp_conv_dst;
+  CONV_BUF_TYPE *tmp_conv_dst;
   /*!
    * Temporary buffers used to store the OPFL MV offsets.
    */

@@ -6551,6 +6551,11 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     cand_bf_ptr_array            = &(cand_bf_ptr_array_base[0]);
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level         = SSIM_LVL_0;
+
+    //if(pcs->picture_number==16 && ctx->blk_org_x==56 && ctx->blk_org_y==200)
+    //    SVT_LOG("debug: enter md_encode_block\n");
+
+
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         SuperBlock*    sb_ptr  = ctx->sb_ptr;
         const Position blk_org = {.x = ctx->blk_org_x - ctx->sb_origin_x, .y = ctx->blk_org_y - ctx->sb_origin_y};

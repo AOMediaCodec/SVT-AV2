@@ -58,6 +58,7 @@ static void svt_reference_object_dctor(Ptr p) {
     ReferenceObject* obj = (ReferenceObject*)p;
 
     SVT_DELETE(obj->reference_picture);
+    SVT_DELETE(obj->reference_picture16b);
     SVT_FREE_2D(obj->unit_info);
     SVT_FREE_ALIGNED_ARRAY(obj->mvs);
     SVT_FREE_ARRAY(obj->sb_intra);
@@ -151,6 +152,17 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
 
         initialize_samples_neighboring_reference_picture(ref_object->reference_picture);
     }
+
+    // Allocate a 16-bit (uint16_t per sample, non-split) picture for AVM inter prediction.
+    // For 8-bit encoding this will be filled by converting reference_picture after padding.
+    // For 10-bit encoding it mirrors the packed reference_picture dimensions in 16-bit format.
+    {
+        PictureBufferDescInitData init_16b = *picture_buffer_desc_init_data_ptr;
+        init_16b.bit_depth                 = SVT_TEN_BIT;
+        init_16b.split_mode                = false;
+        SVT_NEW(ref_object->reference_picture16b, svt_picture_buffer_desc_ctor, (Ptr)&init_16b);
+    }
+
     uint32_t mi_rows = ref_object->reference_picture->height >> MI_SIZE_LOG2;
     uint32_t mi_cols = ref_object->reference_picture->width >> MI_SIZE_LOG2;
     // there should be one unit info per plane and per rest unit

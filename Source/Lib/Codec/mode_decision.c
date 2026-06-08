@@ -2000,8 +2000,10 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
             }
             Mv      to_inj_mv          = ctx->sb_me_mv[list_idx][ref_idx];
 
-            to_inj_mv.as_int = 0;  //CHKN TEMP only Full pel MVs for now
-            to_inj_mv.as_int = ctx->fp_me_mv[list_idx][ref_idx].as_int;
+           // to_inj_mv.as_int = 0;  //CHKN TEMP only Full pel MVs for now
+           // to_inj_mv.as_int = ctx->fp_me_mv[list_idx][ref_idx].as_int;
+
+           // if(to_inj_mv.x  % 16 != 0) continue; //CHKN TEMP skip zero MVs for now
 
            
             uint8_t to_inject_ref_type = svt_get_ref_frame_type(list_idx, ref_idx);

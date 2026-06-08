@@ -363,6 +363,72 @@ void* svt_aom_rest_kernel(void* input_ptr) {
             {
                 if (ppcs->is_ref == true) {
                     pad_ref_and_set_flags(pcs, scs);
+
+                    // For 8-bit encoding: upscale the padded reference picture to 16-bit so that
+                    // AVM inter prediction (which works exclusively with uint16_t samples) can
+                    // access a properly-padded 16-bit reference buffer via reference_picture16b.
+                    if (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT &&
+                        ppcs->ref_pic_wrapper != NULL) {
+                        ReferenceObject*   ref_obj = (ReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
+                        PictureBufferDesc* ref8    = ref_obj->reference_picture;
+                        PictureBufferDesc* ref16   = ref_obj->reference_picture16b;
+                        const uint32_t color_format = ref8->color_format;
+                        const uint32_t ss_x         = (color_format == SVT_YUV444 ? 0 : 1);
+                        const uint32_t ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
+
+                        // Y — convert full padded region so border samples are valid for sub-pel filter taps
+                        {
+                            const uint32_t brd = ref8->border;
+                            uint8_t*  src = ref8->y_buffer  - brd - brd * (int)ref8->y_stride;
+                            uint16_t* dst = (uint16_t*)ref16->y_buffer - brd - brd * (int)ref16->y_stride;
+                            svt_convert_8bit_to_16bit(src, ref8->y_stride, dst, ref16->y_stride,
+                                                      ref8->width + 2 * brd, ref8->height + 2 * brd);
+                        }
+                        // U
+                        {
+                            const uint32_t brd_w = (ref8->border + ss_x) >> ss_x;
+                            const uint32_t brd_h = (ref8->border + ss_y) >> ss_y;
+                            uint8_t*  src = ref8->u_buffer  - brd_w - brd_h * (int)ref8->u_stride;
+                            uint16_t* dst = (uint16_t*)ref16->u_buffer - brd_w - brd_h * (int)ref16->u_stride;
+                            svt_convert_8bit_to_16bit(src, ref8->u_stride, dst, ref16->u_stride,
+                                                      (ref8->width >> ss_x) + 2 * brd_w,
+                                                      (ref8->height >> ss_y) + 2 * brd_h);
+                        }
+                        // V
+                        {
+                            const uint32_t brd_w = (ref8->border + ss_x) >> ss_x;
+                            const uint32_t brd_h = (ref8->border + ss_y) >> ss_y;
+                            uint8_t*  src = ref8->v_buffer  - brd_w - brd_h * (int)ref8->v_stride;
+                            uint16_t* dst = (uint16_t*)ref16->v_buffer - brd_w - brd_h * (int)ref16->v_stride;
+                            svt_convert_8bit_to_16bit(src, ref8->v_stride, dst, ref16->v_stride,
+                                                      (ref8->width >> ss_x) + 2 * brd_w,
+                                                      (ref8->height >> ss_y) + 2 * brd_h);
+                        }
+
+                        //add a pixel per pixel compare to verify 16b vs 8bit
+                        {
+                            static const char *plane_name[3] = {"Y", "U", "V"};
+                            const uint8_t  *src8[3]  = { ref8->y_buffer, ref8->u_buffer, ref8->v_buffer };
+                            const uint16_t *src16[3] = { (uint16_t*)ref16->y_buffer, (uint16_t*)ref16->u_buffer, (uint16_t*)ref16->v_buffer };
+                            const uint32_t  strd8[3] = { ref8->y_stride,  ref8->u_stride,  ref8->v_stride  };
+                            const uint32_t  strd16[3]= { ref16->y_stride, ref16->u_stride, ref16->v_stride };
+                            const uint32_t  w[3]     = { ref8->width,          ref8->width  >> ss_x, ref8->width  >> ss_x };
+                            const uint32_t  h[3]     = { ref8->height,         ref8->height >> ss_y, ref8->height >> ss_y };
+
+                            for (int pl = 0; pl < 3; ++pl) {
+                                for (uint32_t row = 0; row < h[pl]; ++row) {
+                                    for (uint32_t col = 0; col < w[pl]; ++col) {
+                                        uint8_t  v8  = src8[pl] [row * strd8[pl]  + col];
+                                        uint16_t v16 = src16[pl][row * strd16[pl] + col];
+                                        if ((uint16_t)v8 != v16) {
+                                            SVT_LOG("[REF16_VERIFY] plane=%s row=%u col=%u  8b=%u  16b=%u\n",
+                                                    plane_name[pl], row, col, v8, v16);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 } else {
                     // convert non-reference frame buffer from 16-bit to 8-bit, to export recon and
                     // psnr/ssim calculation

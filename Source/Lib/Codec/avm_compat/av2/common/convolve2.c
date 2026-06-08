@@ -53,108 +53,108 @@ void avm_highbd_convolve_copy_c(const uint16_t *src, ptrdiff_t src_stride,
 //     dst += dst_stride;
 //   }
 // }
-//
-// void av2_highbd_convolve_x_sr_c(const uint16_t *src, int src_stride,
-//                                 uint16_t *dst, int dst_stride, int w, int h,
-//                                 const InterpFilterParams *filter_params_x,
-//                                 const int subpel_x_qn,
-//                                 ConvolveParams *conv_params, int bd) {
-//   const int fo_horiz = filter_params_x->taps / 2 - 1;
-//   const int bits = FILTER_BITS - conv_params->round_0;
-//
-//   assert(bits >= 0);
-//   assert((FILTER_BITS - conv_params->round_1) >= 0 ||
-//          ((conv_params->round_0 + conv_params->round_1) == 2 * FILTER_BITS));
-//
-//   // horizontal filter
-//   const int16_t *x_filter = av2_get_interp_filter_subpel_kernel(
-//       filter_params_x, subpel_x_qn & SUBPEL_MASK);
-//   for (int y = 0; y < h; ++y) {
-//     for (int x = 0; x < w; ++x) {
-//       int32_t res = 0;
-//       for (int k = 0; k < filter_params_x->taps; ++k) {
-//         res += x_filter[k] * src[y * src_stride + x - fo_horiz + k];
-//       }
-//       res = ROUND_POWER_OF_TWO(res, conv_params->round_0);
-//       dst[y * dst_stride + x] =
-//           clip_pixel_highbd(ROUND_POWER_OF_TWO(res, bits), bd);
-//     }
-//   }
-// }
-//
-// void av2_highbd_convolve_y_sr_c(const uint16_t *src, int src_stride,
-//                                 uint16_t *dst, int dst_stride, int w, int h,
-//                                 const InterpFilterParams *filter_params_y,
-//                                 const int subpel_y_qn, int bd) {
-//   const int fo_vert = filter_params_y->taps / 2 - 1;
-//   // vertical filter
-//   const int16_t *y_filter = av2_get_interp_filter_subpel_kernel(
-//       filter_params_y, subpel_y_qn & SUBPEL_MASK);
-//   for (int y = 0; y < h; ++y) {
-//     for (int x = 0; x < w; ++x) {
-//       int32_t res = 0;
-//       for (int k = 0; k < filter_params_y->taps; ++k) {
-//         res += y_filter[k] * src[(y - fo_vert + k) * src_stride + x];
-//       }
-//       dst[y * dst_stride + x] =
-//           clip_pixel_highbd(ROUND_POWER_OF_TWO(res, FILTER_BITS), bd);
-//     }
-//   }
-// }
-//
-// void av2_highbd_convolve_2d_sr_c(const uint16_t *src, int src_stride,
-//                                  uint16_t *dst, int dst_stride, int w, int h,
-//                                  const InterpFilterParams *filter_params_x,
-//                                  const InterpFilterParams *filter_params_y,
-//                                  const int subpel_x_qn, const int subpel_y_qn,
-//                                  ConvolveParams *conv_params, int bd) {
-//   int16_t im_block[(MAX_SB_SIZE + MAX_FILTER_TAP - 1) * MAX_SB_SIZE];
-//   int im_h = h + filter_params_y->taps - 1;
-//   int im_stride = w;
-//   assert(w <= MAX_SB_SIZE && h <= MAX_SB_SIZE);
-//   const int fo_vert = filter_params_y->taps / 2 - 1;
-//   const int fo_horiz = filter_params_x->taps / 2 - 1;
-//   const int bits =
-//       FILTER_BITS * 2 - conv_params->round_0 - conv_params->round_1;
-//   assert(bits >= 0);
-//
-//   // horizontal filter
-//   const uint16_t *src_horiz = src - fo_vert * src_stride;
-//   const int16_t *x_filter = av2_get_interp_filter_subpel_kernel(
-//       filter_params_x, subpel_x_qn & SUBPEL_MASK);
-//   for (int y = 0; y < im_h; ++y) {
-//     for (int x = 0; x < w; ++x) {
-//       int32_t sum = (1 << (bd + FILTER_BITS - 1));
-//       for (int k = 0; k < filter_params_x->taps; ++k) {
-//         sum += x_filter[k] * src_horiz[y * src_stride + x - fo_horiz + k];
-//       }
-//       assert(0 <= sum && sum < (1 << (bd + FILTER_BITS + 1)));
-//       im_block[y * im_stride + x] =
-//           ROUND_POWER_OF_TWO(sum, conv_params->round_0);
-//     }
-//   }
-//
-//   // vertical filter
-//   int16_t *src_vert = im_block + fo_vert * im_stride;
-//   const int16_t *y_filter = av2_get_interp_filter_subpel_kernel(
-//       filter_params_y, subpel_y_qn & SUBPEL_MASK);
-//   const int offset_bits = bd + 2 * FILTER_BITS - conv_params->round_0;
-//   for (int y = 0; y < h; ++y) {
-//     for (int x = 0; x < w; ++x) {
-//       int32_t sum = 1 << offset_bits;
-//       for (int k = 0; k < filter_params_y->taps; ++k) {
-//         sum += y_filter[k] * src_vert[(y - fo_vert + k) * im_stride + x];
-//       }
-//       assert(0 <= sum && sum < (1 << (offset_bits + 2)));
-//       int32_t res = ROUND_POWER_OF_TWO(sum, conv_params->round_1) -
-//                     ((1 << (offset_bits - conv_params->round_1)) +
-//                      (1 << (offset_bits - conv_params->round_1 - 1)));
-//       dst[y * dst_stride + x] =
-//           clip_pixel_highbd(ROUND_POWER_OF_TWO(res, bits), bd);
-//     }
-//   }
-// }
-//
+
+void av2_highbd_convolve_x_sr_c(const uint16_t *src, int src_stride,
+                                uint16_t *dst, int dst_stride, int w, int h,
+                                const InterpFilterParams *filter_params_x,
+                                const int subpel_x_qn,
+                                ConvolveParams *conv_params, int bd) {
+  const int fo_horiz = filter_params_x->taps / 2 - 1;
+  const int bits = FILTER_BITS - conv_params->round_0;
+
+  assert(bits >= 0);
+  assert((FILTER_BITS - conv_params->round_1) >= 0 ||
+         ((conv_params->round_0 + conv_params->round_1) == 2 * FILTER_BITS));
+
+  // horizontal filter
+  const int16_t *x_filter = av2_get_interp_filter_subpel_kernel(
+      filter_params_x, subpel_x_qn & SUBPEL_MASK);
+  for (int y = 0; y < h; ++y) {
+    for (int x = 0; x < w; ++x) {
+      int32_t res = 0;
+      for (int k = 0; k < filter_params_x->taps; ++k) {
+        res += x_filter[k] * src[y * src_stride + x - fo_horiz + k];
+      }
+      res = ROUND_POWER_OF_TWO(res, conv_params->round_0);
+      dst[y * dst_stride + x] =
+          clip_pixel_highbd(ROUND_POWER_OF_TWO(res, bits), bd);
+    }
+  }
+}
+
+void av2_highbd_convolve_y_sr_c(const uint16_t *src, int src_stride,
+                                uint16_t *dst, int dst_stride, int w, int h,
+                                const InterpFilterParams *filter_params_y,
+                                const int subpel_y_qn, int bd) {
+  const int fo_vert = filter_params_y->taps / 2 - 1;
+  // vertical filter
+  const int16_t *y_filter = av2_get_interp_filter_subpel_kernel(
+      filter_params_y, subpel_y_qn & SUBPEL_MASK);
+  for (int y = 0; y < h; ++y) {
+    for (int x = 0; x < w; ++x) {
+      int32_t res = 0;
+      for (int k = 0; k < filter_params_y->taps; ++k) {
+        res += y_filter[k] * src[(y - fo_vert + k) * src_stride + x];
+      }
+      dst[y * dst_stride + x] =
+          clip_pixel_highbd(ROUND_POWER_OF_TWO(res, FILTER_BITS), bd);
+    }
+  }
+}
+
+void av2_highbd_convolve_2d_sr_c(const uint16_t *src, int src_stride,
+                                 uint16_t *dst, int dst_stride, int w, int h,
+                                 const InterpFilterParams *filter_params_x,
+                                 const InterpFilterParams *filter_params_y,
+                                 const int subpel_x_qn, const int subpel_y_qn,
+                                 ConvolveParams *conv_params, int bd) {
+  int16_t im_block[(MAX_SB_SIZE + MAX_FILTER_TAP - 1) * MAX_SB_SIZE];
+  int im_h = h + filter_params_y->taps - 1;
+  int im_stride = w;
+  assert(w <= MAX_SB_SIZE && h <= MAX_SB_SIZE);
+  const int fo_vert = filter_params_y->taps / 2 - 1;
+  const int fo_horiz = filter_params_x->taps / 2 - 1;
+  const int bits =
+      FILTER_BITS * 2 - conv_params->round_0 - conv_params->round_1;
+  assert(bits >= 0);
+
+  // horizontal filter
+  const uint16_t *src_horiz = src - fo_vert * src_stride;
+  const int16_t *x_filter = av2_get_interp_filter_subpel_kernel(
+      filter_params_x, subpel_x_qn & SUBPEL_MASK);
+  for (int y = 0; y < im_h; ++y) {
+    for (int x = 0; x < w; ++x) {
+      int32_t sum = (1 << (bd + FILTER_BITS - 1));
+      for (int k = 0; k < filter_params_x->taps; ++k) {
+        sum += x_filter[k] * src_horiz[y * src_stride + x - fo_horiz + k];
+      }
+      assert(0 <= sum && sum < (1 << (bd + FILTER_BITS + 1)));
+      im_block[y * im_stride + x] =
+          ROUND_POWER_OF_TWO(sum, conv_params->round_0);
+    }
+  }
+
+  // vertical filter
+  int16_t *src_vert = im_block + fo_vert * im_stride;
+  const int16_t *y_filter = av2_get_interp_filter_subpel_kernel(
+      filter_params_y, subpel_y_qn & SUBPEL_MASK);
+  const int offset_bits = bd + 2 * FILTER_BITS - conv_params->round_0;
+  for (int y = 0; y < h; ++y) {
+    for (int x = 0; x < w; ++x) {
+      int32_t sum = 1 << offset_bits;
+      for (int k = 0; k < filter_params_y->taps; ++k) {
+        sum += y_filter[k] * src_vert[(y - fo_vert + k) * im_stride + x];
+      }
+      assert(0 <= sum && sum < (1 << (offset_bits + 2)));
+      int32_t res = ROUND_POWER_OF_TWO(sum, conv_params->round_1) -
+                    ((1 << (offset_bits - conv_params->round_1)) +
+                     (1 << (offset_bits - conv_params->round_1 - 1)));
+      dst[y * dst_stride + x] =
+          clip_pixel_highbd(ROUND_POWER_OF_TWO(res, bits), bd);
+    }
+  }
+}
+
 // void av2_highbd_dist_wtd_convolve_2d_c(
 //     const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride, int w,
 //     int h, const InterpFilterParams *filter_params_x,
@@ -481,7 +481,7 @@ static void highbd_convolve_2d_facade_single(
     int is_intrabc) {
   const bool need_x = subpel_x_qn != 0;
   const bool need_y = subpel_y_qn != 0;
-  // Filters with taps > 8 are only for encoder side use.
+  //Filters with taps > 8 are only for encoder side use.
   const int filter_x_taps_gt8 =
       (filter_params_x == NULL) ? 0 : ((filter_params_x->taps > 8) ? 1 : 0);
   const int filter_y_taps_gt8 =
@@ -490,38 +490,38 @@ static void highbd_convolve_2d_facade_single(
   if (!need_x && !need_y) {
     avm_highbd_convolve_copy_c(src, src_stride, dst, dst_stride, w, h);
   } else if (need_x && !need_y) {
-    // // TODO(any): need SIMD for > 8 taps filters
-    // assert(IMPLIES(is_intrabc, filter_params_x != NULL));
-    // if (filter_x_taps_gt8 || filter_y_taps_gt8 || is_intrabc) {
-    //   av2_highbd_convolve_x_sr_c(src, src_stride, dst, dst_stride, w, h,
-    //                              filter_params_x, subpel_x_qn, conv_params, bd);
+    // TODO(any): need SIMD for > 8 taps filters
+    assert(IMPLIES(is_intrabc, filter_params_x != NULL));
+    if (filter_x_taps_gt8 || filter_y_taps_gt8 || is_intrabc) {
+      av2_highbd_convolve_x_sr_c(src, src_stride, dst, dst_stride, w, h,
+                                 filter_params_x, subpel_x_qn, conv_params, bd);
 
-    // } else {
-    //   av2_highbd_convolve_x_sr(src, src_stride, dst, dst_stride, w, h,
-    //                            filter_params_x, subpel_x_qn, conv_params, bd);
-    // }
+    } else {
+      av2_highbd_convolve_x_sr_c(src, src_stride, dst, dst_stride, w, h,
+                               filter_params_x, subpel_x_qn, conv_params, bd);
+    }
   } else if (!need_x && need_y) {
-    // assert(IMPLIES(is_intrabc, filter_params_y != NULL));
-    // if (filter_x_taps_gt8 || filter_y_taps_gt8 || is_intrabc) {
-    //   av2_highbd_convolve_y_sr_c(src, src_stride, dst, dst_stride, w, h,
-    //                              filter_params_y, subpel_y_qn, bd);
-    // } else {
-    //   av2_highbd_convolve_y_sr(src, src_stride, dst, dst_stride, w, h,
-    //                            filter_params_y, subpel_y_qn, bd);
-    // }
+    assert(IMPLIES(is_intrabc, filter_params_y != NULL));
+    if (filter_x_taps_gt8 || filter_y_taps_gt8 || is_intrabc) {
+      av2_highbd_convolve_y_sr_c(src, src_stride, dst, dst_stride, w, h,
+                                 filter_params_y, subpel_y_qn, bd);
+    } else {
+      av2_highbd_convolve_y_sr_c(src, src_stride, dst, dst_stride, w, h,
+                               filter_params_y, subpel_y_qn, bd);
+    }
   } else {
-    // assert(need_x && need_y);
-    // assert(IMPLIES(is_intrabc,
-    //                filter_params_x != NULL && filter_params_y != NULL));
-    // if (filter_x_taps_gt8 || filter_y_taps_gt8 || is_intrabc) {
-    //   av2_highbd_convolve_2d_sr_c(src, src_stride, dst, dst_stride, w, h,
-    //                               filter_params_x, filter_params_y, subpel_x_qn,
-    //                               subpel_y_qn, conv_params, bd);
-    // } else {
-    //   av2_highbd_convolve_2d_sr(src, src_stride, dst, dst_stride, w, h,
-    //                             filter_params_x, filter_params_y, subpel_x_qn,
-    //                             subpel_y_qn, conv_params, bd);
-    // }
+    assert(need_x && need_y);
+    assert(IMPLIES(is_intrabc,
+                   filter_params_x != NULL && filter_params_y != NULL));
+    if (filter_x_taps_gt8 || filter_y_taps_gt8 || is_intrabc) {
+      av2_highbd_convolve_2d_sr_c(src, src_stride, dst, dst_stride, w, h,
+                                  filter_params_x, filter_params_y, subpel_x_qn,
+                                  subpel_y_qn, conv_params, bd);
+    } else {
+      av2_highbd_convolve_2d_sr_c(src, src_stride, dst, dst_stride, w, h,
+                                filter_params_x, filter_params_y, subpel_x_qn,
+                                subpel_y_qn, conv_params, bd);
+    }
   }
 }
 

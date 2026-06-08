@@ -80,18 +80,10 @@ typedef enum ATTRIBUTE_PACKED {
 } TxSize;
 #endif
 
-//-- From filter.h
-typedef enum ATTRIBUTE_PACKED {
-    EIGHTTAP_REGULAR,
-    EIGHTTAP_SMOOTH,
-    MULTITAP_SHARP,
-    BILINEAR,
-    INTERP_FILTERS_ALL,
-    SWITCHABLE_FILTERS = BILINEAR,
-    SWITCHABLE         = SWITCHABLE_FILTERS + 1, /* the last switchable one */
-    EXTRA_FILTERS      = INTERP_FILTERS_ALL - SWITCHABLE_FILTERS,
-} InterpFilter;
+//-- From filter.h (types extracted into filter_types.h to break circular dependency)
+#define SWITCHABLE_FILTERS 3  // = BILINEAR; numeric constant required before filter_types.h is included
 #define LOG_SWITCHABLE_FILTERS 2
+#include "filter_types.h"  // InterpFilter enum and InterpFilterParams struct
 
 #define SWITCHABLE_FILTER_CONTEXTS ((SWITCHABLE_FILTERS + 1) * 4)
 #define INTER_FILTER_COMP_OFFSET (SWITCHABLE_FILTERS + 1)

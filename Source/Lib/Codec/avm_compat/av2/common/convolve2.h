@@ -18,7 +18,7 @@
 extern "C" {
 #endif
 
-// typedef uint16_t CONV_BUF_TYPE;
+typedef uint16_t CONV_BUF_TYPE;
 // typedef struct ConvolveParams {
 //   int do_average;
 //   CONV_BUF_TYPE *dst;
@@ -113,8 +113,8 @@ extern "C" {
 //                                      const int16_t *filter, uint16_t *dst,
 //                                      int dst_stride, int bit_depth);
 //
-// #define ROUND0_BITS 3
-// #define COMPOUND_ROUND1_BITS 7
+#define ROUND0_BITS 3
+#define COMPOUND_ROUND1_BITS 7
 // #define WIENER_ROUND0_BITS 3
 //
 // #define WIENER_CLAMP_LIMIT(r0, bd) (1 << ((bd) + 1 + FILTER_BITS - r0))
@@ -128,42 +128,42 @@ extern "C" {
 //           params->bck_offset != (1 << (DIST_PRECISION_BITS - 1)));
 // }
 //
-// static INLINE void init_conv_params(ConvolveParams *params) {
-//   memset(params, 0, sizeof(*params));
-//   params->fwd_offset = 1 << (DIST_PRECISION_BITS - 1);
-//   params->bck_offset = 1 << (DIST_PRECISION_BITS - 1);
-// }
-//
-// static INLINE ConvolveParams get_conv_params_no_round(int cmp_index, int plane,
-//                                                       CONV_BUF_TYPE *dst,
-//                                                       int dst_stride,
-//                                                       int is_compound, int bd) {
-//   ConvolveParams conv_params;
-//   assert(IMPLIES(cmp_index, is_compound));
-//
-//   init_conv_params(&conv_params);
-//   conv_params.is_compound = is_compound;
-//   conv_params.round_0 = ROUND0_BITS;
-//   conv_params.round_1 = is_compound ? COMPOUND_ROUND1_BITS
-//                                     : 2 * FILTER_BITS - conv_params.round_0;
-//   const int intbufrange = bd + FILTER_BITS - conv_params.round_0 + 2;
-//   assert(IMPLIES(bd < 12, intbufrange <= 16));
-//   if (intbufrange > 16) {
-//     conv_params.round_0 += intbufrange - 16;
-//     if (!is_compound) conv_params.round_1 -= intbufrange - 16;
-//   }
-//   // TODO(yunqing): The following dst should only be valid while
-//   // is_compound = 1;
-//   conv_params.dst = dst;
-//   conv_params.dst_stride = dst_stride;
-//   conv_params.plane = plane;
-//
-//   // By default, set do average to 1 if this is the second single prediction
-//   // in a compound mode.
-//   conv_params.do_average = cmp_index;
-//   return conv_params;
-// }
-//
+static INLINE void init_conv_params(ConvolveParams *params) {
+  memset(params, 0, sizeof(*params));
+  params->fwd_offset = 1 << (DIST_PRECISION_BITS - 1);
+  params->bck_offset = 1 << (DIST_PRECISION_BITS - 1);
+}
+
+static INLINE ConvolveParams get_conv_params_no_round(int cmp_index, int plane,
+                                                      CONV_BUF_TYPE *dst,
+                                                      int dst_stride,
+                                                      int is_compound, int bd) {
+  ConvolveParams conv_params;
+  assert(IMPLIES(cmp_index, is_compound));
+
+  init_conv_params(&conv_params);
+  conv_params.is_compound = is_compound;
+  conv_params.round_0 = ROUND0_BITS;
+  conv_params.round_1 = is_compound ? COMPOUND_ROUND1_BITS
+                                    : 2 * FILTER_BITS - conv_params.round_0;
+  const int intbufrange = bd + FILTER_BITS - conv_params.round_0 + 2;
+  assert(IMPLIES(bd < 12, intbufrange <= 16));
+  if (intbufrange > 16) {
+    conv_params.round_0 += intbufrange - 16;
+    if (!is_compound) conv_params.round_1 -= intbufrange - 16;
+  }
+  // TODO(yunqing): The following dst should only be valid while
+  // is_compound = 1;
+  conv_params.dst = dst;
+  conv_params.dst_stride = dst_stride;
+  conv_params.plane = plane;
+
+  // By default, set do average to 1 if this is the second single prediction
+  // in a compound mode.
+  conv_params.do_average = cmp_index;
+  return conv_params;
+}
+
 // static INLINE ConvolveParams get_conv_params(int do_average, int plane,
 //                                              int bd) {
 //   return get_conv_params_no_round(do_average, plane, NULL, 0, 0, bd);
