@@ -37,7 +37,14 @@ extern "C" {
 
 // Debugging macros
 #define SHUT_PD0            1
-#define USE_FIXED_PART      8 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
+#define USE_FIXED_PART      0 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
+#if USE_FIXED_PART
+#define SHUT_NSQ            1 // Disable NSQ
+#else
+#define SHUT_NSQ            1 // Disable NSQ
+#endif
+#define USE_SB64            1 // Force use of 64x64 SB size
+#define DISALLOW_4X4        1 // Disallow 4x4 blocks
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1

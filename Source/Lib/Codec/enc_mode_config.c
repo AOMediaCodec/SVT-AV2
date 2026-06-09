@@ -6902,27 +6902,39 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
 Used by svt_aom_sig_deriv_enc_dec and memory allocation
 */
 bool svt_aom_get_disallow_4x4_default(EncMode enc_mode) {
+#if DISALLOW_4X4
+    return true;
+#else
     if (enc_mode <= ENC_M2) {
         return false;
     } else {
         return true;
     }
+#endif
 }
 
 bool svt_aom_get_disallow_4x4_rtc(EncMode enc_mode) {
+#if DISALLOW_4X4
+    return true;
+#else
     if (enc_mode <= ENC_M2) {
         return false;
     } else {
         return true;
     }
+#endif
 }
 
 bool svt_aom_get_disallow_4x4_allintra(EncMode enc_mode) {
+#if DISALLOW_4X4
+    return true;
+#else
     if (enc_mode <= ENC_M3) {
         return false;
     } else {
         return true;
     }
+#endif
 }
 
 /*
@@ -6969,7 +6981,7 @@ uint8_t svt_aom_get_nsq_geom_level_default(EncMode enc_mode, InputCoeffLvl coeff
     } else {
         nsq_geom_level = 3;
     }
-#if USE_FIXED_PART // nsq geom default
+#if SHUT_NSQ // nsq geom default
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -6983,7 +6995,7 @@ uint8_t svt_aom_get_nsq_geom_level_rtc(EncMode enc_mode) {
         nsq_geom_level = 4;
     }
 
-#if USE_FIXED_PART // nsq geom rtc
+#if SHUT_NSQ // nsq geom rtc
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
@@ -6998,7 +7010,7 @@ uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode) {
     } else {
         nsq_geom_level = 0;
     }
-#if USE_FIXED_PART // nsq geom allintra
+#if SHUT_NSQ // nsq geom allintra
     nsq_geom_level = 0;
 #endif
     return nsq_geom_level;
