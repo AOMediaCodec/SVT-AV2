@@ -386,6 +386,36 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     { 
         av2_encode_intra_planes(pcs, ctx, cand_bf);
 
+        // Pixel-domain distortion: cand_bf->recon is always 8-bit after av2_encode_intra_planes
+        // (copy_xd_recon_to_cand_buffer converts 16-bit xd recon to 8-bit). Use the 8-bit
+        // enhanced_pic as source regardless of hbd_md, since strides are sample-equivalent.
+        {
+            assert(ctx->hbd_md == 0); // temporary
+            SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                                            : svt_spatial_full_distortion_kernel;
+            PictureBufferDesc* src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+            const uint32_t y_w = MIN(ctx->blk_geom->bwidth,  pcs->ppcs->aligned_width  - ctx->blk_org_x);
+            const uint32_t y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+            cand_bf->full_dist = (uint32_t)spatial_full_dist_type_fun(
+                src->y_buffer, input_origin_index, src->y_stride,
+                cand_bf->recon->y_buffer, 0, cand_bf->recon->y_stride,
+                y_w, y_h);
+            if (ctx->has_uv && ctx->blk_geom->bwidth_uv) {
+                const uint32_t uv_w = MIN(ctx->blk_geom->bwidth_uv,
+                                          (pcs->ppcs->aligned_width  >> 1) - (ctx->round_origin_x >> 1));
+                const uint32_t uv_h = MIN(ctx->blk_geom->bheight_uv,
+                                          (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(
+                    src->u_buffer, input_cb_origin_in_index, src->u_stride,
+                    cand_bf->recon->u_buffer, 0, cand_bf->recon->u_stride,
+                    uv_w, uv_h);
+                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(
+                    src->v_buffer, input_cb_origin_in_index, src->v_stride,
+                    cand_bf->recon->v_buffer, 0, cand_bf->recon->v_stride,
+                    uv_w, uv_h);
+            }
+        }
+
         return;
     }
 
