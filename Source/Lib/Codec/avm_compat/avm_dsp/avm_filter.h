@@ -18,7 +18,8 @@
 // #ifdef __cplusplus
 // extern "C" {
 // #endif
-//
+
+/* clang-format off */
 // #define FILTER_BITS 7
 //
 // #define SUBPEL_BITS 4
@@ -49,7 +50,8 @@
 //   { 128, 0 }, { 112, 16 }, { 96, 32 }, { 80, 48 },
 //   { 64, 64 }, { 48, 80 },  { 32, 96 }, { 16, 112 },
 // };
-//
+
+/* clang-format on */
 // #ifdef __cplusplus
 // }  // extern "C"
 // #endif

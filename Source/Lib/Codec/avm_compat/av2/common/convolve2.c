@@ -25,6 +25,7 @@
 #include "avm_dsp/avm_dsp_common.h"
 #include "avm_ports/mem.h"
 
+/* clang-format off */
 void avm_highbd_convolve_copy_c(const uint16_t *src, ptrdiff_t src_stride,
                                 uint16_t *dst, ptrdiff_t dst_stride, int w,
                                 int h);
@@ -1538,3 +1539,4 @@ void av2_highbd_convolve_2d_facade(const uint16_t *src, int src_stride,
 //     }
 //   }
 // }
+/* clang-format on */

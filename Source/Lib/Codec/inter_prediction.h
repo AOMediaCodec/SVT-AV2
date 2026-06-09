@@ -268,11 +268,6 @@ static INLINE int check_sb_border(const int mi_row, const int mi_col, const int 
 static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
     return mbmi->block_mi.ref_frame[0] > SV1_INTRA_FRAME;
 }
-
-static INLINE int32_t is_mv_valid(const Mv* mv) {
-    return mv->y > MV_LOW && mv->y < MV_UPP && mv->x > MV_LOW && mv->x < MV_UPP;
-}
-
 #define CHECK_BACKWARD_REFS(ref_frame) (((ref_frame) >= SV1_BWDREF_FRAME) && ((ref_frame) <= SV1_ALTREF_FRAME))
 #define IS_BACKWARD_REF_FRAME(ref_frame) CHECK_BACKWARD_REFS(ref_frame)
 

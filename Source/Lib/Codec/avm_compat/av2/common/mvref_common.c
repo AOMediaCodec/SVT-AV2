@@ -18,6 +18,7 @@
 // #include "tip.h"
 #include "warped_motion.h"
 
+/* clang-format off */
 typedef struct single_mv_candidate {
     int_mv             mv;
     MV_REFERENCE_FRAME ref_frame;
@@ -5370,3 +5371,4 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 //   return ctx;
 // }
 //
+/* clang-format on */

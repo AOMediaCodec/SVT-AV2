@@ -79,19 +79,15 @@ bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id) {
 }
 
 static bool check_mv_validity(int16_t x_mv, int16_t y_mv, uint8_t need_shift) {
-    Mv mv;
     //go to 1/8th if input is 1/4pel
-    mv.y = y_mv << need_shift;
-    mv.x = x_mv << need_shift;
-    /* AV1 limits
-      -16384 < MV_x_in_1/8 or MV_y_in_1/8 < 16384
+    int y = y_mv << need_shift;
+    int x = x_mv << need_shift;
+    /* AV2 limits
+      -65536 < MV_x_in_1/8 or MV_y_in_1/8 < 65536
       which means in full pel:
-      -2048 < MV_x_in_full_pel or MV_y_in_full_pel < 2048
+      -4096 < MV_x_in_full_pel or MV_y_in_full_pel < 4096
     */
-    if (!is_mv_valid(&mv)) {
-        return false;
-    }
-    return true;
+    return (y > MV_LOW && y < MV_UPP && x > MV_LOW && x < MV_UPP);
 }
 
 int svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, PredictionMode mode,

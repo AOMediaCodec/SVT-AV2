@@ -18,6 +18,8 @@
 extern "C" {
 #endif
 
+/* clang-format off */
+
 typedef uint16_t CONV_BUF_TYPE;
 // typedef struct ConvolveParams {
 //   int do_average;
@@ -220,4 +222,5 @@ void av2_highbd_convolve_2d_facade(const uint16_t *src8, int src_stride,
 //                                            int col_end, int feature_length,
 //                                            int buffer_col);
 //
+/* clang-format on */
 #endif  // AVM_AV2_COMMON_CONVOLVE2_H_

@@ -21,6 +21,7 @@
 #include "avm_dsp/avm_filter.h"
 #include "avm_ports/mem.h"
 
+/* clang-format off */
 // static const InterpKernel *get_filter_base(const int16_t *filter) {
 //   // NOTE: This assumes that the filter table is 256-byte aligned.
 //   return (const InterpKernel *)(((intptr_t)filter) & ~((intptr_t)0xFF));
@@ -166,3 +167,5 @@ void avm_highbd_convolve_copy_c(const uint16_t *src, ptrdiff_t src_stride,
     dst += dst_stride;
   }
 }
+
+/* clang-format on */

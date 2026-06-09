@@ -32,6 +32,7 @@
 // #include "av2/common/reconintra.h"
 // #include "av2/common/tip.h"
 
+/* clang-format off */
 // // This function will determine whether or not to create a warped
 // // prediction.
 // int av2_allow_warp(const MB_MODE_INFO *const mbmi,
@@ -225,6 +226,7 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 //   1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 // };
 // /* clang-format on */
+// /* clang-format off */
 // DECLARE_ALIGNED(16, static uint8_t,
 //                 wedge_allmaster_mask[2][WEDGE_ANGLES][MAX_WEDGE_BOUNDARY_TYPES]
 //                                     [MASK_MASTER_SIZE * MASK_MASTER_SIZE]);
@@ -613,6 +615,7 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 //     4,  4,  2,  2,
 // };
 // /* clang-format on */
+// /* clang-format off */
 //
 // static AVM_INLINE void build_smooth_interintra_mask(uint8_t *mask, int stride,
 //                                                     BLOCK_SIZE plane_bsize,
@@ -4133,3 +4136,4 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //   }
 //   return true;
 // }
+/* clang-format on */

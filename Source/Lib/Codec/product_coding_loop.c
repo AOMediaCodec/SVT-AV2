@@ -1675,7 +1675,7 @@ static void md_nsq_motion_search(PictureControlSet* pcs, ModeDecisionContext* ct
    clips input MV (in 1/8 precision) to stay within boundaries of a given ref pic
 */
 static void clip_mv_on_pic_boundary(int32_t blk_org_x, int32_t blk_org_y, int32_t bwidth, int32_t bheight,
-                                    PictureBufferDesc* ref_pic, int32_t* mvx, int32_t* mvy) {
+                                    PictureBufferDesc* ref_pic, int16_t* mvx, int16_t* mvy) {
     if (blk_org_x + (*mvx >> 3) + bwidth > ref_pic->max_width + ref_pic->border) {
         *mvx = (ref_pic->max_width - blk_org_x) << 3;
     }

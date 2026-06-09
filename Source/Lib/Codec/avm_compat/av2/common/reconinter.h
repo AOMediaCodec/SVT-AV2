@@ -20,7 +20,7 @@
 #include "avm/avm_integer.h"
 #include "av2/encoder/block.h"
 
-
+/* clang-format off */
 //---from scale.h
 struct scale_factors {
   int x_scale_fp;  // horizontal fixed point scale factor
@@ -1356,6 +1356,7 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 //   return (x >= mi_cols * MI_SIZE || y >= mi_rows * MI_SIZE);
 // }
 
+/* clang-format on */
 #ifdef __cplusplus
 }  // extern "C"
 #endif

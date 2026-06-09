@@ -24,6 +24,8 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* clang-format off */
 //
 // // Build single or compound reference inter predictors for all planes.
 // // Can build inter-intra predictors, masked predictors etc as well.
@@ -53,6 +55,7 @@ extern "C" {
 //     MACROBLOCKD *xd, BLOCK_SIZE bsize, uint16_t *ext_dst0, int ext_dst_stride0,
 //     uint16_t *ext_dst1, int ext_dst_stride1);
 //
+/* clang-format on */
 #ifdef __cplusplus
 }  // extern "C"
 #endif

@@ -45,6 +45,7 @@ extern "C" {
 #endif
 #define USE_SB64            1 // Force use of 64x64 SB size
 #define DISALLOW_4X4        1 // Disallow 4x4 blocks
+#define ALWAYS_USE_INTRA    1 // Stop intra from being skipped for non-ref pics (will break candidate injection, which relies on DC)
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
