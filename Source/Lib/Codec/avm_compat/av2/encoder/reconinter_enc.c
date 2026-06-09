@@ -28,6 +28,7 @@
 // #include "av2/common/reconintra.h"
 #include "av2/encoder/reconinter_enc.h"
 
+/* clang-format off */
 void av2_enc_calc_subpel_params(const MV *const src_mv,
                                 InterPredParams *const inter_pred_params,
                                 MACROBLOCKD *xd, int mi_x, int mi_y, int ref,
@@ -379,3 +380,4 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                                        ext_dst_stride0, ext_dst1,
 //                                        ext_dst_stride1);
 // }
+/* clang-format on */

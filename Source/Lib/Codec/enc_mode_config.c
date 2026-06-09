@@ -7617,6 +7617,9 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             pcs->skip_intra = (is_ref || pcs->ref_intra_percentage > 50) ? 0 : 1;
         }
     }
+#if ALWAYS_USE_INTRA
+    pcs->skip_intra = 0;
+#endif
     uint32_t intra_level                = 0;
     uint32_t dist_based_ang_intra_level = 0;
 
@@ -8129,6 +8132,9 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
             pcs->skip_intra = (is_ref || pcs->ref_intra_percentage > 50) ? 0 : 1;
         }
     }
+#if ALWAYS_USE_INTRA
+    pcs->skip_intra = 0;
+#endif
     uint32_t intra_level                = 0;
     uint32_t dist_based_ang_intra_level = 0;
 

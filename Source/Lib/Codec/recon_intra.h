@@ -89,81 +89,27 @@ void get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
 void get_uv_intra_mode_set(MB_MODE_INFO* mi);
 int  get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
 int  get_cfl_ctx(MACROBLOCKD* xd);
-static const PREDICTION_MODE reordered_y_mode[INTRA_MODES]                                      = {DC_PRED,
-                                                                                                   SMOOTH_PRED,
-                                                                                                   SMOOTH_V_PRED,
-                                                                                                   SMOOTH_H_PRED,
-                                                                                                   PAETH_PRED,
-                                                                                                   D45_PRED,
-                                                                                                   D67_PRED,
-                                                                                                   V_PRED,
-                                                                                                   D113_PRED,
-                                                                                                   D135_PRED,
-                                                                                                   D157_PRED,
-                                                                                                   H_PRED,
-                                                                                                   D203_PRED};
-static const int             default_mode_list_y[LUMA_MODE_COUNT - NON_DIRECTIONAL_MODES_COUNT] = {17,
-                                                                                                   45,
-                                                                                                   3,
-                                                                                                   10,
-                                                                                                   24,
-                                                                                                   31,
-                                                                                                   38,
-                                                                                                   52,
-                                                                                                   //  (-2, +2)
-                                                                                                   15,
-                                                                                                   19,
-                                                                                                   43,
-                                                                                                   47,
-                                                                                                   1,
-                                                                                                   5,
-                                                                                                   8,
-                                                                                                   12,
-                                                                                                   22,
-                                                                                                   26,
-                                                                                                   29,
-                                                                                                   33,
-                                                                                                   36,
-                                                                                                   40,
-                                                                                                   50,
-                                                                                                   54,
-                                                                                                   //  (-1, +1)
-                                                                                                   16,
-                                                                                                   18,
-                                                                                                   44,
-                                                                                                   46,
-                                                                                                   2,
-                                                                                                   4,
-                                                                                                   9,
-                                                                                                   11,
-                                                                                                   23,
-                                                                                                   25,
-                                                                                                   30,
-                                                                                                   32,
-                                                                                                   37,
-                                                                                                   39,
-                                                                                                   51,
-                                                                                                   53,
-                                                                                                   //  (-3, +3)
-                                                                                                   14,
-                                                                                                   20,
-                                                                                                   42,
-                                                                                                   48,
-                                                                                                   0,
-                                                                                                   6,
-                                                                                                   7,
-                                                                                                   13,
-                                                                                                   21,
-                                                                                                   27,
-                                                                                                   28,
-                                                                                                   34,
-                                                                                                   35,
-                                                                                                   41,
-                                                                                                   49,
-                                                                                                   55};
-static const int             default_mode_list_uv[DIR_MODE_END - DIR_MODE_START]                = {
-    UV_V_PRED, UV_H_PRED, UV_D45_PRED, UV_D135_PRED, UV_D67_PRED, UV_D113_PRED, UV_D157_PRED, UV_D203_PRED};
-
+/* clang-format off */
+static const PREDICTION_MODE reordered_y_mode[INTRA_MODES] = {
+  DC_PRED,   SMOOTH_PRED, SMOOTH_V_PRED, SMOOTH_H_PRED, PAETH_PRED,
+  D45_PRED,  D67_PRED,    V_PRED,        D113_PRED,     D135_PRED,
+  D157_PRED, H_PRED,      D203_PRED
+};
+static const int
+default_mode_list_y[LUMA_MODE_COUNT - NON_DIRECTIONAL_MODES_COUNT] = {
+  17, 45, 3, 10, 24, 31, 38, 52,
+  //  (-2, +2)
+  15, 19, 43, 47, 1, 5, 8, 12, 22, 26, 29, 33, 36, 40, 50, 54,
+  //  (-1, +1)
+  16, 18, 44, 46, 2, 4, 9, 11, 23, 25, 30, 32, 37, 39, 51, 53,
+  //  (-3, +3)
+  14, 20, 42, 48, 0, 6, 7, 13, 21, 27, 28, 34, 35, 41, 49, 55
+};
+static const int default_mode_list_uv[DIR_MODE_END - DIR_MODE_START] = {
+  UV_V_PRED,   UV_H_PRED,    UV_D45_PRED,  UV_D135_PRED,
+  UV_D67_PRED, UV_D113_PRED, UV_D157_PRED, UV_D203_PRED
+};
+/* clang-format on */
 void av2_init_intra_predictors(void);
 void av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
                                     TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
@@ -383,14 +329,21 @@ static AVM_INLINE void set_have_top_and_left(int* have_top, int* have_left, cons
 
 #define POWER_DR_INTERP_FILTER 7
 
+/* clang-format off */
 DECLARE_ALIGNED(16, static const int16_t, av2_dr_interp_filter[32][4]) = {
-    {0, 128, 0, 0},     {-2, 127, 4, -1},   {-3, 125, 8, -2},   {-5, 123, 13, -3},  {-6, 121, 17, -4},
-    {-7, 118, 22, -5},  {-9, 116, 27, -6},  {-9, 112, 32, -7},  {-10, 109, 37, -8}, {-11, 106, 41, -8},
-    {-11, 102, 46, -9}, {-12, 98, 52, -10}, {-12, 94, 56, -10}, {-12, 90, 61, -11}, {-12, 85, 66, -11},
-    {-12, 81, 71, -12}, {-12, 76, 76, -12}, {-12, 71, 81, -12}, {-11, 66, 85, -12}, {-11, 61, 90, -12},
-    {-10, 56, 94, -12}, {-10, 52, 98, -12}, {-9, 46, 102, -11}, {-8, 41, 106, -11}, {-8, 37, 109, -10},
-    {-7, 32, 112, -9},  {-6, 27, 116, -9},  {-5, 22, 118, -7},  {-4, 17, 121, -6},  {-3, 13, 123, -5},
-    {-2, 8, 125, -3},   {-1, 4, 127, -2}};
+  { 0, 128, 0, 0 },     { -2, 127, 4, -1 },   { -3, 125, 8, -2 },
+  { -5, 123, 13, -3 },  { -6, 121, 17, -4 },  { -7, 118, 22, -5 },
+  { -9, 116, 27, -6 },  { -9, 112, 32, -7 },  { -10, 109, 37, -8 },
+  { -11, 106, 41, -8 }, { -11, 102, 46, -9 }, { -12, 98, 52, -10 },
+  { -12, 94, 56, -10 }, { -12, 90, 61, -11 }, { -12, 85, 66, -11 },
+  { -12, 81, 71, -12 }, { -12, 76, 76, -12 }, { -12, 71, 81, -12 },
+  { -11, 66, 85, -12 }, { -11, 61, 90, -12 }, { -10, 56, 94, -12 },
+  { -10, 52, 98, -12 }, { -9, 46, 102, -11 }, { -8, 41, 106, -11 },
+  { -8, 37, 109, -10 }, { -7, 32, 112, -9 },  { -6, 27, 116, -9 },
+  { -5, 22, 118, -7 },  { -4, 17, 121, -6 },  { -3, 13, 123, -5 },
+  { -2, 8, 125, -3 },   { -1, 4, 127, -2 }
+};
+/* clang-format on */
 
 // Build Intra Predictors for mrl_index > 0 or = 0
 void av2_build_intra_predictors_high(const MACROBLOCKD* xd, const uint16_t* ref, int ref_stride, uint16_t* dst,

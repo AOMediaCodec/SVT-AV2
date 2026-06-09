@@ -20,6 +20,8 @@
 extern "C" {
 #endif
 
+/* clang-format off */
+
 #define MVREF_ROWS 1
 #define MVREF_COLS 2
 
@@ -1299,4 +1301,5 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 // #endif
 //
 
+/* clang-format on */
 #endif // AVM_AV2_COMMON_MVREF_COMMON_H_

@@ -47,18 +47,13 @@ typedef struct {
 // } SubpelMvLimits;
 
 #pragma pack(push, 1)
-// Data type of MV component
-#define MV_COMP_DATA_TYPE int32_t
-// Data type of MV
-#define MV_DATA_TYPE uint64_t
-
 typedef union Mv {
     struct {
-        MV_COMP_DATA_TYPE x;
-        MV_COMP_DATA_TYPE y;
+        int16_t x;
+        int16_t y;
     };
 
-    MV_DATA_TYPE as_int; /* facilitates faster equality tests and copies */
+    uint32_t as_int; /* facilitates faster equality tests and copies */
 } Mv;
 
 #pragma pack(pop)
@@ -178,12 +173,12 @@ static INLINE void full_pel_lower_mv_precision_one_comp(int* comp_value, MvSubpe
 
 static AOM_INLINE Mv get_fullmv_from_mv(const Mv* subpel_mv) {
     const Mv full_mv = {
-        {(MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->x), (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->y)}};
+        {GET_MV_RAWPEL(subpel_mv->x), GET_MV_RAWPEL(subpel_mv->y)}};
     return full_mv;
 }
 
 static AOM_INLINE Mv get_mv_from_fullmv(const Mv* full_mv) {
-    const Mv subpel_mv = {{(MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->x), (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->y)}};
+    const Mv subpel_mv = {{GET_MV_SUBPEL(full_mv->x), GET_MV_SUBPEL(full_mv->y)}};
     return subpel_mv;
 }
 

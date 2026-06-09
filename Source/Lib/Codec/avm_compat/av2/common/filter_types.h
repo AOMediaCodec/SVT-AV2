@@ -23,6 +23,7 @@
 
 #include <stdint.h>
 
+/* clang-format off */
 typedef enum ATTRIBUTE_PACKED {
   EIGHTTAP_REGULAR,
   EIGHTTAP_SMOOTH,
@@ -42,5 +43,6 @@ typedef struct InterpFilterParams {
   uint16_t taps;
   InterpFilter interp_filter;
 } InterpFilterParams;
+/* clang-format on */
 
 #endif  // AVM_AV2_COMMON_FILTER_TYPES_H_

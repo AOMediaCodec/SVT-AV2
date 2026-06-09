@@ -5813,6 +5813,11 @@ static AVM_INLINE int is_optflow_refinement_enabled(const AV2_COMMON *cm,
                                                     const MB_MODE_INFO *mi,
                                                     int plane,
                                                     int tip_ref_frame) {
+    UNUSED(cm);
+    UNUSED(xd);
+    UNUSED(mi);
+    UNUSED(plane);
+    UNUSED(tip_ref_frame);
    //if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE ||
    //    cm->features.opfl_refine_type == REFINE_NONE)
      return 0;
