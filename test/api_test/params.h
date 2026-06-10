@@ -926,22 +926,6 @@ static const vector<bool> default_enable_overlays = {false};
 static const vector<bool> valid_enable_overlays = {false, true};
 static const vector<bool> invalid_enable_overlays = {/*none*/};
 
-/* Variables to control the super-resolution tool
- */
-static const vector<uint8_t> default_superres_mode = {0};
-static const vector<uint8_t> valid_superres_mode = {0, 1, 2};
-static const vector<uint8_t> invalid_superres_mode = {3};
-
-static const vector<uint8_t> default_superres_denom = {8};
-static const vector<uint8_t> valid_superres_denom = {
-    8, 9, 10, 11, 12, 13, 14, 15, 16};
-static const vector<uint8_t> invalid_superres_denom = {7};
-
-static const vector<uint8_t> default_superres_kf_denom = {8};
-static const vector<uint8_t> valid_superres_kf_denom = {
-    8, 9, 10, 11, 12, 13, 14, 15, 16};
-static const vector<uint8_t> invalid_superres_kf_denom = {7};
-
 // Color description
 /* Color range
  */

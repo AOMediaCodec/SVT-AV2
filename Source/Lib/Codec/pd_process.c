@@ -3907,20 +3907,17 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
     pcs->pa_me_data->max_l0   = ref_count_used_list0;
 
     //****************************************************
-    // Picture resizing for super-res tool
+    // Picture resizing (reference scaling / frame resize)
     //****************************************************
 
-    // Scale picture if super-res is used
-    // Handle SUPERRES_FIXED and SUPERRES_RANDOM modes here.
-    // SUPERRES_QTHRESH and SUPERRES_AUTO modes are handled in rate control process because these modes depend on qindex
+    // Scale picture if frame resize is enabled
     if (scs->static_config.pass == ENC_SINGLE_PASS) {
-        if (scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.superres_mode == SUPERRES_FIXED ||
-            scs->static_config.superres_mode == SUPERRES_RANDOM) {
+        if (scs->static_config.resize_mode > RESIZE_NONE) {
             svt_aom_init_resize_picture(scs, pcs);
         }
     }
-    bool super_res_off = pcs->frame_superres_enabled == false && scs->static_config.resize_mode == RESIZE_NONE;
-    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, super_res_off));
+    bool resize_off = scs->static_config.resize_mode == RESIZE_NONE;
+    svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, resize_off));
     pcs->me_processed_b64_count = 0;
 
     // NB: overlay frames should be non-ref

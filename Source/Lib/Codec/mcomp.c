@@ -786,3 +786,14 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params) {
     return svt_mv_err_cost_(mv, mv_cost_params);
 }
+
+// libaom-style SAD-domain MV cost: rate(mv) * sad_per_bit. Mirrors mvsad_err_cost() in av1me.c but
+// takes the svt_mv_cost_param already built by svt_init_mv_cost_params, and operates in the 1/8-pel
+// MV domain used by md_full_pel_search (so NO *8 diff scaling, unlike av1me.c where MVs are full-pel).
+int svt_aom_fp_mvsad_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params) {
+    const Mv* ref  = mv_cost_params->ref_mv;
+    const Mv  diff = {{mv->x - ref->x, mv->y - ref->y}};
+    return ROUND_POWER_OF_TWO(
+        (unsigned)svt_mv_cost(&diff, mv_cost_params->mvjcost, mv_cost_params->mvcost) * mv_cost_params->sad_per_bit,
+        AV2_PROB_COST_SHIFT);
+}

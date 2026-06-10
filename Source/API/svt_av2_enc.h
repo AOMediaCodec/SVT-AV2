@@ -102,23 +102,6 @@ struct SvtAv2MasteringDisplayInfo {
     uint32_t                  min_luma;
 };
 
-// super-res modes
-typedef enum {
-    SUPERRES_NONE, // No frame superres allowed.
-    SUPERRES_FIXED, // All frames are coded at the specified scale, and super-resolved.
-    SUPERRES_RANDOM, // All frames are coded at a random scale, and super-resolved.
-    SUPERRES_QTHRESH, // Superres scale for a frame is determined based on q_index.
-    SUPERRES_AUTO, // Automatically select superres for appropriate frames.
-    SUPERRES_MODES
-} SUPERRES_MODE;
-
-// super-res auto search type
-typedef enum {
-    SUPERRES_AUTO_ALL, // Tries all possible superres ratios
-    SUPERRES_AUTO_DUAL, // Tries no superres and q-based superres ratios
-    SUPERRES_AUTO_SOLO, // Only apply the q-based superres ratio
-    SUPERRES_AUTO_SEARCH_TYPES
-} SUPERRES_AUTO_SEARCH_TYPE;
 
 // reference scaling modes
 typedef enum {
@@ -652,13 +635,6 @@ typedef struct SvtAv2EncConfiguration {
      */
     uint8_t tune;
 
-    // super-resolution parameters
-    uint8_t superres_mode;
-    uint8_t superres_denom;
-    uint8_t superres_kf_denom;
-    uint8_t superres_qthres;
-    uint8_t superres_kf_qthres;
-    uint8_t superres_auto_search_type;
     /* Decoder-speed-targeted encoder optimization level (produce bitstreams that can be decoded faster).
     * 0: No decoder-targeted speed optimization
     * 1: Level 1 of decoder-targeted speed optimizations (faster decoder-speed than level 0)

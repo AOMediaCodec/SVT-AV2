@@ -389,7 +389,7 @@ typedef struct PictureControlSet {
     uint16_t tile_row_count;
     uint16_t tile_column_count;
     uint16_t sb_total_count;
-    // Total SB count of unscaled picture (used for memory alloc/dealloc when superres is used)
+    // Total SB count at allocation (fixed; used for memory alloc/dealloc while sb_total_count changes under frame resize)
     uint16_t sb_total_count_unscaled;
 
     PictureBufferDesc* temp_lf_recon_pic;
@@ -1044,15 +1044,6 @@ typedef struct PictureParentControlSet {
     // reference scaling random access event
     SvtRefFrameScale resize_evt;
     bool             rc_reset_flag;
-
-    bool    frame_superres_enabled;
-    uint8_t superres_denom;
-    // recode for auto superres
-    // which loop is now running, range from 0 to superres_total_recode_loop - 1
-    int32_t superres_recode_loop;
-    int32_t superres_total_recode_loop; // how many loops to run, set to 2 in dual search mode
-    uint8_t superres_denom_array[NUM_SR_SCALES + 1]; // denom candidate array used in auto supreres
-    double  superres_rdcost[NUM_SR_SCALES + 1]; // 9 slots, for denom 8 ~ 16
 
     ObjectWrapper*        me_data_wrapper;
     MotionEstimationData* pa_me_data;

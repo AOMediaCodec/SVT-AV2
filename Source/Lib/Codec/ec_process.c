@@ -647,20 +647,18 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         }
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
         if (pic_ready) {
-            if (pcs->ppcs->superres_total_recode_loop == 0) {
-                // Release the reference Pictures from both lists
-                for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
-                    const uint8_t list_idx = get_list_idx(ref + 1);
-                    const uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
-                    if (pcs->ref_pic_ptr_array[list_idx][ref_idx] != NULL) {
-                        svt_release_object(pcs->ref_pic_ptr_array[list_idx][ref_idx]);
-                    }
+            // Release the reference Pictures from both lists
+            for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
+                const uint8_t list_idx = get_list_idx(ref + 1);
+                const uint8_t ref_idx  = get_ref_frame_idx(ref + 1);
+                if (pcs->ref_pic_ptr_array[list_idx][ref_idx] != NULL) {
+                    svt_release_object(pcs->ref_pic_ptr_array[list_idx][ref_idx]);
                 }
+            }
 
-                //free palette data
-                if (pcs->tile_tok[0][0]) {
-                    SVT_FREE_ARRAY(pcs->tile_tok[0][0]);
-                }
+            //free palette data
+            if (pcs->tile_tok[0][0]) {
+                SVT_FREE_ARRAY(pcs->tile_tok[0][0]);
             }
             frame_entropy_done = true;
         }

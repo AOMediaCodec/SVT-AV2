@@ -896,7 +896,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                     (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
                                 uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
                                 entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
-                                                                      (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+                                                                       (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
                                 const int code_rest = av2_write_sig_txtype(
                                     cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
@@ -993,7 +993,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                         (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
                                     uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
                                     entropy_ctx[block[plane]]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
-                                                                          (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+                                                                           (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
                                     const int code_rest = av2_write_sig_txtype(
                                         cm, x, w, blk_row, blk_col, plane, block[plane], tx_size);
@@ -1632,7 +1632,7 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, AV2_COMMON* cm
     const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
     uint8_t* const   entropy_ctx  = cb_coef_buff->entropy_ctx[plane] + txb_offset;
     entropy_ctx[block]            = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
-                                   (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
+                                              (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
     // code significance and TXB
     const int     code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);

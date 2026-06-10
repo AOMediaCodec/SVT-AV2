@@ -1667,7 +1667,7 @@ static int get_gfu_q_tpl(RATE_CONTROL* rc, int target_active_quality, SvtBitDept
 }
 
 static double av1_get_compression_ratio(PictureParentControlSet* ppcs, size_t encoded_frame_size) {
-    int              upscaled_width          = ppcs->av1_cm->frm_size.superres_upscaled_width;
+    int              upscaled_width          = ppcs->av1_cm->frm_size.frame_width;
     int              height                  = ppcs->av1_cm->frm_size.frame_height; //cm->height;
     int              luma_pic_size           = upscaled_width * height;
     SvtAv2SeqProfile profile                 = ppcs->scs->seq_header.seq_profile;

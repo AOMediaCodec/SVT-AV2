@@ -185,7 +185,6 @@ static void free_private_data_list(SvtBufferHeaderType* p) {
 typedef struct RateControlContext {
     Fifo* rate_control_input_tasks_fifo_ptr;
     Fifo* rate_control_output_results_fifo_ptr;
-    Fifo* picture_decision_results_output_fifo_ptr;
 } RateControlContext;
 
 SvtErrorType svt_aom_rate_control_coded_frames_stats_context_ctor(coded_frames_stats_entry* entry_ptr,
@@ -202,8 +201,7 @@ static void rate_control_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj);
 }
 
-SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
-                                               int me_port_index) {
+SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr) {
     RateControlContext* context_ptr;
     SVT_CALLOC_ARRAY(context_ptr, 1);
     thread_ctx->priv  = context_ptr;
@@ -213,8 +211,6 @@ SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const 
         enc_handle_ptr->rate_control_tasks_resource_ptr, 0);
     context_ptr->rate_control_output_results_fifo_ptr = svt_system_resource_get_producer_fifo(
         enc_handle_ptr->rate_control_results_resource_ptr, 0);
-    context_ptr->picture_decision_results_output_fifo_ptr = svt_system_resource_get_producer_fifo(
-        enc_handle_ptr->picture_decision_results_resource_ptr, me_port_index);
 
     return SVT_ErrorNone;
 }
@@ -753,81 +749,10 @@ int svt_av2_calculate_boost_bits(int frame_count, int boost, int64_t total_group
     return AOMMAX((int)(((int64_t)boost * total_group_bits) / allocation_chunks), 0);
 }
 
-/******************************************************
- * rc_handle_superres
- * Handles superres processing for 1-pass encoding:
- * - Determines superres parameters
- * - Re-initializes ME segments if needed
- * - Releases PA reference objects
- * Returns true if superres triggered (early exit needed)
- ******************************************************/
-static bool rc_handle_superres(PictureControlSet* pcs, RateControlContext* context_ptr,
-                               ObjectWrapper* rate_control_tasks_wrapper_ptr) {
-    PictureParentControlSet* ppcs = pcs->ppcs;
-    SequenceControlSet*      scs  = pcs->scs;
-
-    if (scs->static_config.pass != ENC_SINGLE_PASS) {
-        return false;
-    }
-
-    if (scs->static_config.superres_mode <= SUPERRES_RANDOM) {
-        return false;
-    }
-
-    // Determine denom and scale down picture by selected denom
-    svt_aom_init_resize_picture(scs, ppcs);
-    if (ppcs->frame_superres_enabled || ppcs->frame_resize_enabled) {
-        // Reset gm based on super-res on/off
-        bool super_res_off = ppcs->frame_superres_enabled == false && scs->static_config.resize_mode == RESIZE_NONE;
-        svt_aom_set_gm_controls(ppcs, svt_aom_derive_gm_level(ppcs, super_res_off));
-
-        // Initialize Segments as picture decision process
-        ppcs->me_segments_completion_count = 0;
-        ppcs->me_processed_b64_count       = 0;
-
-        for (uint32_t segment_index = 0; segment_index < ppcs->me_segments_total_count; ++segment_index) {
-            // Get Empty Results Object
-            ObjectWrapper* out_results_wrapper;
-            svt_get_empty_object(context_ptr->picture_decision_results_output_fifo_ptr, &out_results_wrapper);
-
-            PictureDecisionResults* out_results = (PictureDecisionResults*)out_results_wrapper->object_ptr;
-            out_results->pcs_wrapper            = ppcs->p_pcs_wrapper_ptr;
-            out_results->segment_index          = segment_index;
-            out_results->task_type              = TASK_SUPERRES_RE_ME;
-            // Post the Full Results Object
-            svt_post_full_object(out_results_wrapper);
-        }
-
-        // Release Rate Control Tasks
-        svt_release_object(rate_control_tasks_wrapper_ptr);
-        return true; // Signal early exit
-    }
-
-    // PA ref objs are no longer needed if super-res isn't performed on current frame
-    if (ppcs->tpl_ctrls.enable) {
-        if (ppcs->temporal_layer_index == 0) {
-            for (uint32_t i = 0; i < ppcs->tpl_group_size; i++) {
-                if (svt_aom_is_incomp_mg_frame(ppcs->tpl_group[i])) {
-                    if (ppcs->tpl_group[i]->ext_mg_id == ppcs->ext_mg_id + 1) {
-                        svt_aom_release_pa_reference_objects(scs, ppcs->tpl_group[i]);
-                    }
-                } else {
-                    if (ppcs->tpl_group[i]->ext_mg_id == ppcs->ext_mg_id) {
-                        svt_aom_release_pa_reference_objects(scs, ppcs->tpl_group[i]);
-                    }
-                }
-            }
-        }
-    } else {
-        svt_aom_release_pa_reference_objects(scs, ppcs);
-    }
-
-    return false;
-}
 
 // Process packetization feedback: update RC parameters and release resources.
 static void rc_process_packetization_feedback(PictureParentControlSet* ppcs,
-                                              const ObjectWrapper* restrict rate_control_tasks_wrapper_ptr) {
+                                              const ObjectWrapper*     rate_control_tasks_wrapper_ptr) {
     SequenceControlSet* scs      = ppcs->scs;
     RateControlTasks*   rc_tasks = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
 
@@ -892,26 +817,18 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
         ObjectWrapper* rate_control_tasks_wrapper_ptr;
         SVT_GET_FULL_OBJECT(context_ptr->rate_control_input_tasks_fifo_ptr, &rate_control_tasks_wrapper_ptr);
 
-        RateControlTasks*    rc_tasks                = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
-        RateControlTaskTypes task_type               = rc_tasks->task_type;
-        bool                 is_superres_recode_task = (task_type == RC_INPUT_SUPERRES_RECODE) ? true : false;
+        RateControlTasks*    rc_tasks  = (RateControlTasks*)rate_control_tasks_wrapper_ptr->object_ptr;
+        RateControlTaskTypes task_type = rc_tasks->task_type;
 
         // Modify these for different temporal layers later
         switch (task_type) {
-        case RC_INPUT_SUPERRES_RECODE:
-            assert(scs->static_config.superres_mode == SUPERRES_QTHRESH ||
-                   scs->static_config.superres_mode == SUPERRES_AUTO);
-            // intentionally reuse code in RC_INPUT
         case RC_INPUT:
             pcs  = (PictureControlSet*)rc_tasks->pcs_wrapper->object_ptr;
             ppcs = pcs->ppcs;
             scs  = pcs->scs;
 
             rc_init_frame_stats(pcs, scs);
-
-            if (!is_superres_recode_task) {
-                ppcs->blk_lambda_tuning = false;
-            }
+            ppcs->blk_lambda_tuning = false;
             reset_rc_param(ppcs);
 
             if (ppcs->is_overlay) {
@@ -921,9 +838,7 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                     svt_av2_rc_calc_qindex_crf_cqp(pcs, scs);
                     svt_aom_setup_segmentation(pcs, scs);
                 } else {
-                    if (!is_superres_recode_task) {
-                        svt_av2_rc_process_rate_allocation(pcs, scs);
-                    }
+                    svt_av2_rc_process_rate_allocation(pcs, scs);
                     svt_av2_rc_calc_qindex_rate_control(pcs, scs);
                 }
 #if CONFIG_EXTQUANT
@@ -944,11 +859,6 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                 overlay_ppcs->frm_hdr.quantization_params = ppcs->frm_hdr.quantization_params;
             }
 
-            if (!is_superres_recode_task) {
-                if (rc_handle_superres(pcs, context_ptr, rate_control_tasks_wrapper_ptr)) {
-                    break;
-                }
-            }
 
             svt_av2_rc_init_sb_qindex(pcs, scs);
 
@@ -957,7 +867,6 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
             svt_get_empty_object(context_ptr->rate_control_output_results_fifo_ptr, &rc_results_wrapper);
             RateControlResults* rc_results = (RateControlResults*)rc_results_wrapper->object_ptr;
             rc_results->pcs_wrapper        = rc_tasks->pcs_wrapper;
-            rc_results->superres_recode    = is_superres_recode_task;
 
             // Post Full Rate Control Results
             svt_post_full_object(rc_results_wrapper);

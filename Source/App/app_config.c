@@ -99,13 +99,6 @@
 #define ENABLE_OVERLAYS "--enable-overlays"
 #define TUNE_TOKEN "--tune"
 // --- end: ALTREF_FILTERING_SUPPORT
-// --- start: SUPER-RESOLUTION SUPPORT
-#define SUPERRES_MODE_INPUT "--superres-mode"
-#define SUPERRES_DENOM "--superres-denom"
-#define SUPERRES_KF_DENOM "--superres-kf-denom"
-#define SUPERRES_QTHRES "--superres-qthres"
-#define SUPERRES_KF_QTHRES "--superres-kf-qthres"
-// --- end: SUPER-RESOLUTION SUPPORT
 // --- start: REFERENCE SCALING SUPPORT
 #define RESIZE_MODE_INPUT "--resize-mode"
 #define RESIZE_DENOM "--resize-denom"
@@ -953,20 +946,6 @@ ConfigDescription config_entry_specific[] = {
 
     {FGS_TABLE_TOKEN, "Set the film grain model table path"},
 #endif
-    // --- start: SUPER-RESOLUTION SUPPORT
-    {SUPERRES_MODE_INPUT,
-     "Enable super-resolution mode, refer to the super-resolution section in the user guide, "
-     "default is 0 [0: off, 1-3, 4: auto-select mode]"},
-    {SUPERRES_DENOM,
-     "Super-resolution denominator, only applicable for mode == 1, default is 8 [8: no scaling, "
-     "9-15, 16: half-scaling]"},
-    {SUPERRES_KF_DENOM,
-     "Super-resolution denominator for key frames, only applicable for mode == 1, default is 8 [8: "
-     "no scaling, 9-15, 16: half-scaling]"},
-    {SUPERRES_QTHRES, "Super-resolution q-threshold, only applicable for mode == 3, default is 43 [0-63]"},
-    {SUPERRES_KF_QTHRES,
-     "Super-resolution q-threshold for key frames, only applicable for mode == 3, default is 43 [0-63]"},
-    // --- end: SUPER-RESOLUTION SUPPORT
 
     // --- start: SWITCH_FRAME SUPPORT
     {SFRAME_DIST_TOKEN, "S-Frame interval (frames) (0: OFF[default], > 0: ON)"},
@@ -1173,12 +1152,6 @@ ConfigEntry config_entry[] = {
     {FGS_TABLE_TOKEN, "FilmGrainTable", set_cfg_fgs_table_path},
 #endif
 
-    //   Super-resolution support
-    {SUPERRES_MODE_INPUT, "SuperresMode", set_cfg_generic_token},
-    {SUPERRES_DENOM, "SuperresDenom", set_cfg_generic_token},
-    {SUPERRES_KF_DENOM, "SuperresKfDenom", set_cfg_generic_token},
-    {SUPERRES_QTHRES, "SuperresQthres", set_cfg_generic_token},
-    {SUPERRES_KF_QTHRES, "SuperresKfQthres", set_cfg_generic_token},
 
     // Switch frame support
     {SFRAME_DIST_TOKEN, "SframeInterval", set_cfg_generic_token},

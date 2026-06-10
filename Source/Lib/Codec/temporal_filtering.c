@@ -3866,15 +3866,8 @@ SvtErrorType svt_av2_init_temporal_filtering(PictureParentControlSet** pcs_list,
         centre_pcs->do_tf = true; // set temporal filtering flag ON for current picture
 
         // save original source picture (to be replaced by the temporally filtered pic)
-        // if PSNR or SSIM computation needed or if superres recode is enabled
-        SUPERRES_MODE             superres_mode           = centre_pcs->scs->static_config.superres_mode;
-        SUPERRES_AUTO_SEARCH_TYPE search_type             = centre_pcs->scs->static_config.superres_auto_search_type;
-        uint32_t                  frame_update_type       = svt_aom_get_frame_update_type(centre_pcs->scs, centre_pcs);
-        bool                      superres_recode_enabled = (superres_mode == SUPERRES_AUTO) &&
-            ((search_type == SUPERRES_AUTO_DUAL) || (search_type == SUPERRES_AUTO_ALL)) // auto-dual or auto-all
-            && ((frame_update_type == SVT_AV2_KF_UPDATE) ||
-                (frame_update_type == SVT_AV2_ARF_UPDATE)); // recode only applies to key and arf
-        if ((centre_pcs->compute_psnr || centre_pcs->compute_ssim) || superres_recode_enabled) {
+        // if PSNR or SSIM computation needed
+        if (centre_pcs->compute_psnr || centre_pcs->compute_ssim) {
             save_src_pic_buffers(centre_pcs);
         } else if (centre_pcs->slice_type == I_SLICE) {
             save_y_src_pic_buffers(centre_pcs);

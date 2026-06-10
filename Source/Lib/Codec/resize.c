@@ -1149,99 +1149,6 @@ SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDes
     return SVT_ErrorNone;
 }
 
-// Compute the horizontal frequency components' energy in a frame
-// by calculuating the 16x4 Horizontal DCT. This is to be used to
-// decide the superresolution parameters.
-static void analyze_hor_freq(PictureParentControlSet* pcs, double* energy) {
-    uint64_t freq_energy[16] = {0};
-
-    PictureBufferDesc* input_pic = pcs->enhanced_pic;
-    uint8_t*           in        = input_pic->y_buffer;
-    const int          width     = input_pic->width;
-    const int          height    = input_pic->height;
-
-    DECLARE_ALIGNED(64, int32_t, coeff[16 * 4]);
-    int n = 0;
-    memset(freq_energy, 0, sizeof(freq_energy));
-
-    // All treated as 8-bit input. For 10-bit input, uses high 8 bit (pointed by input_pic->y_buffer)
-    DECLARE_ALIGNED(64, int16_t, src16[16 * 4]);
-    for (int i = 0; i < height - 4; i += 4) {
-        for (int j = 0; j < width - 16; j += 16) {
-            for (int ii = 0; ii < 4; ++ii) {
-                for (int jj = 0; jj < 16; ++jj) {
-                    src16[ii * 16 + jj] = in[(i + ii) * input_pic->y_stride + (j + jj)];
-                }
-            }
-            svt_av2_fwd_txfm2d_16x4(src16, coeff, 16, H_DCT, SVT_EIGHT_BIT);
-            for (int k = 1; k < 16; ++k) {
-                const uint64_t this_energy = ((int64_t)coeff[k] * coeff[k]) + ((int64_t)coeff[k + 16] * coeff[k + 16]) +
-                    ((int64_t)coeff[k + 32] * coeff[k + 32]) + ((int64_t)coeff[k + 48] * coeff[k + 48]);
-                freq_energy[k] += ROUND_POWER_OF_TWO(this_energy, 2);
-            }
-            n++;
-        }
-    }
-
-    if (n) {
-        for (int k = 1; k < 16; ++k) {
-            energy[k] = (double)freq_energy[k] / n;
-        }
-        // Convert to cumulative energy
-        for (int k = 14; k > 0; --k) {
-            energy[k] += energy[k + 1];
-        }
-    } else {
-        for (int k = 1; k < 16; ++k) {
-            energy[k] = 1e+20;
-        }
-    }
-}
-
-#define SUPERRES_ENERGY_BY_Q2_THRESH_KEYFRAME_SOLO 0.012
-#define SUPERRES_ENERGY_BY_Q2_THRESH_KEYFRAME 0.008
-#define SUPERRES_ENERGY_BY_Q2_THRESH_ARFFRAME 0.008
-#define SUPERRES_ENERGY_BY_AC_THRESH 0.2
-
-static double get_energy_by_q2_thresh(const RATE_CONTROL* rc, int frame_update_type) {
-    // TODO(now): Return keyframe thresh * factor based on frame type / pyramid
-    // level.
-    if (frame_update_type == SVT_AV2_ARF_UPDATE) {
-        return SUPERRES_ENERGY_BY_Q2_THRESH_ARFFRAME;
-    } else if (frame_update_type == SVT_AV2_KF_UPDATE) {
-        if (rc->frames_to_key <= 1) {
-            return SUPERRES_ENERGY_BY_Q2_THRESH_KEYFRAME_SOLO;
-        } else {
-            return SUPERRES_ENERGY_BY_Q2_THRESH_KEYFRAME;
-        }
-    } else {
-        assert(0);
-    }
-    return 0;
-}
-
-static int av1_superres_in_recode_allowed(SequenceControlSet* scs) {
-    const SvtAv2EncConfiguration* const static_config = &scs->static_config;
-    // Empirically found to not be beneficial for image coding.
-    return static_config->superres_mode == SUPERRES_AUTO &&
-        static_config->superres_auto_search_type != SUPERRES_AUTO_SOLO /* &&
-        scs->enc_ctx->rc.frames_to_key > 1*/
-        ;
-}
-
-static uint8_t get_superres_denom_from_qindex_energy(int qindex, double* energy, double threshq, double threshp) {
-    const double q      = svt_av2_convert_qindex_to_q(qindex, SVT_EIGHT_BIT);
-    const double tq     = threshq * q * q;
-    const double tp     = threshp * energy[1];
-    const double thresh = AOMMIN(tq, tp);
-    int          k;
-    for (k = SCALE_NUMERATOR * 2; k > SCALE_NUMERATOR; --k) {
-        if (energy[k - 1] > thresh) {
-            break;
-        }
-    }
-    return 3 * SCALE_NUMERATOR - k;
-}
 
 int32_t svt_aom_get_frame_update_type(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     // Reasons why not use gf_group->update_type:
@@ -1264,156 +1171,9 @@ int32_t svt_aom_get_frame_update_type(SequenceControlSet* scs, PictureParentCont
     }
 }
 
-static uint8_t get_superres_denom_for_qindex(SequenceControlSet* scs, PictureParentControlSet* pcs, int qindex,
-                                             int sr_kf, int sr_arf) {
-    // Use superres for Key-frames and Alt-ref frames only.
-    int32_t update_type = svt_aom_get_frame_update_type(scs, pcs);
-    if (update_type != SVT_AV2_KF_UPDATE && update_type != SVT_AV2_ARF_UPDATE) {
-        return SCALE_NUMERATOR;
-    }
-    if (update_type == SVT_AV2_KF_UPDATE && !sr_kf) {
-        return SCALE_NUMERATOR;
-    }
-    if (update_type == SVT_AV2_ARF_UPDATE && !sr_arf) {
-        return SCALE_NUMERATOR;
-    }
-
-    double energy[16];
-    analyze_hor_freq(pcs, energy);
-
-    const double energy_by_q2_thresh = get_energy_by_q2_thresh(&scs->enc_ctx->rc, update_type);
-    int          denom               = get_superres_denom_from_qindex_energy(
-        qindex, energy, energy_by_q2_thresh, SUPERRES_ENERGY_BY_AC_THRESH);
-
-#if DEBUG_SUPERRES_ENERGY
-    printf("\nFrame %d. energy_by_q2_thresh %.3f, energy = [", (int)pcs->picture_number, energy_by_q2_thresh);
-    for (int k = 1; k < 16; ++k) {
-        printf("%f, ", energy[k]);
-    }
-    printf("]\n");
-    printf("boost = %d\n", (update_type == KF_UPDATE) ? scs->enc_ctx->rc.kf_boost : scs->enc_ctx->rc.gfu_boost);
-    printf("denom = %d\n", denom);
-#endif
-
-    if (av1_superres_in_recode_allowed(scs)) {
-        assert(scs->static_config.superres_mode != SUPERRES_NONE);
-        // Force superres to be tried in the recode loop, as full-res is also going
-        // to be tried anyway.
-        denom = AOMMAX(denom, SCALE_NUMERATOR + 1);
-    }
-    return denom;
-}
-
-/*
- * Given the superres configurations and the frame type, determine the denominator and
- * encoding resolution
- */
-static void calc_superres_params(superres_params_type* spr_params, SequenceControlSet* scs,
-                                 PictureParentControlSet* pcs) {
-    pcs->superres_total_recode_loop = 0;
-    pcs->superres_recode_loop       = 0;
-    spr_params->superres_denom      = SCALE_NUMERATOR;
-    static unsigned int seed        = 34567;
-    FrameHeader*        frm_hdr     = &pcs->frm_hdr;
-
-    uint8_t superres_mode = scs->static_config.superres_mode;
-    uint8_t cfg_denom     = scs->static_config.superres_denom;
-    uint8_t cfg_kf_denom  = scs->static_config.superres_kf_denom;
-#if CONFIG_EXTQUANT
-    uint16_t superres_qthres    = svt_av2_quantizer_to_qindex(scs->static_config.superres_qthres,
-                                                           scs->static_config.encoder_bit_depth);
-    uint16_t superres_kf_qthres = svt_av2_quantizer_to_qindex(scs->static_config.superres_kf_qthres,
-                                                              scs->static_config.encoder_bit_depth);
-#else
-    uint8_t superres_qthres    = quantizer_to_qindex[scs->static_config.superres_qthres];
-    uint8_t superres_kf_qthres = quantizer_to_qindex[scs->static_config.superres_kf_qthres];
-#endif
-
-    // super-res can only be enabled in case allow_intrabc is disabled
-    if (frm_hdr->allow_intrabc) {
-        return;
-    }
-
-    switch (superres_mode) {
-    case SUPERRES_NONE:
-        spr_params->superres_denom = SCALE_NUMERATOR;
-        break;
-    case SUPERRES_FIXED:
-        if (frm_hdr->frame_type == KEY_FRAME) {
-            spr_params->superres_denom = cfg_kf_denom;
-        } else {
-            spr_params->superres_denom = cfg_denom;
-        }
-        break;
-    case SUPERRES_RANDOM:
-        spr_params->superres_denom = (uint8_t)(lcg_rand16(&seed) % 9 + 8);
-        break;
-    case SUPERRES_QTHRESH: {
-        // Do not use superres when screen content tools are used.
-        if (frm_hdr->allow_screen_content_tools) {
-            break;
-        }
-
-#if CONFIG_EXTQUANT
-        const int q = svt_av2_quantizer_to_qindex(pcs->picture_qp, scs->static_config.encoder_bit_depth);
-#else
-        const int q = quantizer_to_qindex[pcs->picture_qp];
-#endif
-        const int qthresh = SV1_frame_is_intra_only(pcs) ? superres_kf_qthres : superres_qthres;
-        if (q <= qthresh) {
-            spr_params->superres_denom = SCALE_NUMERATOR;
-        } else {
-            spr_params->superres_denom = get_superres_denom_for_qindex(scs, pcs, q, 1, 1);
-        }
-        break;
-    }
-    case SUPERRES_AUTO: {
-#if CONFIG_EXTQUANT
-        const int q = svt_av2_quantizer_to_qindex(pcs->picture_qp, scs->static_config.encoder_bit_depth);
-#else
-        const int q = quantizer_to_qindex[pcs->picture_qp];
-#endif
-
-        const int sr_search_type = scs->static_config.superres_auto_search_type;
-        const int qthresh        = (sr_search_type == SUPERRES_AUTO_SOLO) ? 128 : 0;
-        if (q <= qthresh) {
-            spr_params->superres_denom = SCALE_NUMERATOR; // Don't use superres.
-        } else {
-            if (sr_search_type == SUPERRES_AUTO_SOLO) {
-                spr_params->superres_denom = get_superres_denom_for_qindex(scs, pcs, q, 1, 1);
-            } else if (sr_search_type == SUPERRES_AUTO_DUAL) {
-                pcs->superres_denom_array[0] = get_superres_denom_for_qindex(scs, pcs, q, 1, 1);
-                if (pcs->superres_denom_array[0] != SCALE_NUMERATOR) {
-                    pcs->superres_denom_array[1]    = SCALE_NUMERATOR;
-                    spr_params->superres_denom      = pcs->superres_denom_array[0];
-                    pcs->superres_total_recode_loop = 2;
-                }
-            } else { // SUPERRES_AUTO_ALL
-                assert(sr_search_type == SUPERRES_AUTO_ALL);
-                int32_t update_type = svt_aom_get_frame_update_type(scs, pcs);
-                if (update_type == SVT_AV2_KF_UPDATE || update_type == SVT_AV2_ARF_UPDATE) {
-                    for (int i = 0; i < NUM_SR_SCALES + 1; i++) {
-                        if (i < SCALE_NUMERATOR) {
-                            pcs->superres_denom_array[i] = SCALE_NUMERATOR + 1 + i;
-                        } else {
-                            pcs->superres_denom_array[i] = SCALE_NUMERATOR;
-                        }
-                    }
-                    spr_params->superres_denom      = pcs->superres_denom_array[0];
-                    pcs->superres_total_recode_loop = SCALE_NUMERATOR + 1;
-                }
-            }
-        }
-        break;
-    }
-    default:
-        break;
-    }
-}
-
-SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(PictureBufferDesc**  picture_ptr,
-                                                        PictureBufferDesc*   picture_ptr_for_reference,
-                                                        superres_params_type spr_params) {
+SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(PictureBufferDesc** picture_ptr,
+                                                        PictureBufferDesc*  picture_ptr_for_reference,
+                                                        resize_params_type  spr_params) {
     PictureBufferDescInitData initData;
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
@@ -1434,8 +1194,7 @@ SvtErrorType svt_aom_downscaled_source_buffer_desc_ctor(PictureBufferDesc**  pic
 
 /*
  * Get the index of downscaled input pictures or reference pictures in 2D array
- * from super-res or resize denominator, the index starts from 0 (denom 8, unscaled)
- * to support the combinition of both super-res and resize enabled
+ * from the resize denominator, the index starts from 0 (denom 8, unscaled)
  */
 uint8_t svt_aom_get_denom_idx(uint8_t scale_denom) {
     uint8_t denom_idx = (uint8_t)(scale_denom - SCALE_NUMERATOR);
@@ -1446,7 +1205,7 @@ uint8_t svt_aom_get_denom_idx(uint8_t scale_denom) {
  * Modify encoder parameters and structures that depend on picture resolution
  * Performed after a source picture has been scaled
  */
-void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, superres_params_type spr_params,
+void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, resize_params_type spr_params,
                       uint16_t source_width, uint16_t source_height) {
     Av1Common* cm = pcs->av1_cm;
 
@@ -1457,9 +1216,6 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, sup
     cm->frm_size.frame_height             = spr_params.encoding_height;
     cm->frm_size.render_width             = pcs->render_width;
     cm->frm_size.render_height            = pcs->render_height;
-    cm->frm_size.superres_upscaled_width  = pcs->render_width;
-    cm->frm_size.superres_upscaled_height = pcs->render_height;
-    cm->frm_size.superres_denominator     = spr_params.superres_denom;
 
     // align width and height to be a multiple of 8
     uint16_t aligned_width  = (uint16_t)ALIGN_POWER_OF_TWO(spr_params.encoding_width, 3);
@@ -1501,7 +1257,7 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, sup
     b64_geom_init(scs, pcs->aligned_width, pcs->aligned_height, &pcs->b64_geom);
     sb_geom_init(scs, pcs->aligned_width, pcs->aligned_height, &pcs->sb_geom);
 
-    if (pcs->frame_superres_enabled == true || pcs->frame_resize_enabled == true) {
+    if (pcs->frame_resize_enabled == true) {
         pcs->frm_hdr.use_ref_frame_mvs = 0;
     } else {
         if (pcs->slice_type == I_SLICE) {
@@ -1551,11 +1307,11 @@ static SvtErrorType allocate_downscaled_reference_pics(PictureBufferDesc**      
 /*
  * Memory allocation for donwscaled source reference pictures
  */
-static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc**  input_padded_pic,
-                                                              PictureBufferDesc**  quarter_downsampled_picture_ptr,
-                                                              PictureBufferDesc**  sixteenth_downsampled_picture_ptr,
-                                                              PictureBufferDesc*   picture_ptr_for_reference,
-                                                              superres_params_type spr_params) {
+static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc** input_padded_pic,
+                                                              PictureBufferDesc** quarter_downsampled_picture_ptr,
+                                                              PictureBufferDesc** sixteenth_downsampled_picture_ptr,
+                                                              PictureBufferDesc*  picture_ptr_for_reference,
+                                                              resize_params_type  spr_params) {
     PictureBufferDescInitData initData;
 
     initData.buffer_enable_mask = PICTURE_BUFFER_DESC_LUMA_MASK;
@@ -1601,7 +1357,6 @@ static SvtErrorType allocate_downscaled_source_reference_pics(PictureBufferDesc*
 void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureBufferDesc* input_pic) {
     PaReferenceObject* ref_object;
 
-    uint8_t        sr_denom_idx     = svt_aom_get_denom_idx(pcs->superres_denom);
     uint8_t        resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
     const int32_t  num_planes       = 0; // Y only
     const uint32_t ss_x             = scs->subsampling_x;
@@ -1620,17 +1375,16 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
             if (ref_pic_ptr->width != input_pic->width) {
                 bool do_resize = false;
 
-                svt_block_on_mutex(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
-                if (ref_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx] == NULL) {
-                    superres_params_type spr_params = {pcs->frame_width, // aligned_width
-                                                       pcs->frame_height, // aligned_height
-                                                       scs->static_config.superres_mode};
+                svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
+                if (ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx] == NULL) {
+                    resize_params_type spr_params = {pcs->frame_width, // aligned_width
+                                                     pcs->frame_height}; // aligned_height
 
                     // Allocate downsampled reference picture buffer descriptors
                     allocate_downscaled_source_reference_pics(
-                        &ref_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx],
-                        &ref_object->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx],
-                        &ref_object->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx],
+                        &ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx],
+                        &ref_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
+                        &ref_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx],
                         ref_pic_ptr,
                         spr_params);
 
@@ -1638,13 +1392,13 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
                 }
 
                 // skip the duplicated scaling on the same reference picture
-                if (ref_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx] != ref_picture_number) {
+                if (ref_object->downscaled_picture_number[resize_denom_idx] != ref_picture_number) {
                     do_resize = true;
                 }
 
                 if (do_resize) {
                     PictureBufferDesc* down_ref_pic_ptr =
-                        ref_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
+                        ref_object->downscaled_input_padded_picture_ptr[resize_denom_idx];
 
                     // downsample input padded picture buffer
                     svt_aom_resize_frame(ref_pic_ptr,
@@ -1661,13 +1415,13 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
                     svt_aom_downsample_filtering_input_picture(
                         pcs,
                         down_ref_pic_ptr,
-                        ref_object->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx],
-                        ref_object->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
+                        ref_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
+                        ref_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx]);
 
-                    ref_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx] = ref_picture_number;
+                    ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
                 }
 
-                svt_release_mutex(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
+                svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
             }
         }
     }
@@ -1678,8 +1432,7 @@ void scale_source_references(SequenceControlSet* scs, PictureParentControlSet* p
  * and its decimated/filtered versions to match with the input picture resolution
  * This is used in the open-loop stage.
  */
-static void scale_input_references(PictureParentControlSet* pcs, superres_params_type svt_aom_superres_params) {
-    uint8_t sr_denom_idx     = svt_aom_get_denom_idx(svt_aom_superres_params.superres_denom);
+static void scale_input_references(PictureParentControlSet* pcs, resize_params_type resize_params) {
     uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
 
     // reference structures (padded pictures + downsampled versions)
@@ -1687,25 +1440,25 @@ static void scale_input_references(PictureParentControlSet* pcs, superres_params
     PictureBufferDesc* padded_pic_ptr = src_object->input_padded_pic;
     bool               do_resize      = false;
 
-    svt_block_on_mutex(src_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
+    svt_block_on_mutex(src_object->resize_mutex[resize_denom_idx]);
 
-    if (src_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx] == NULL) {
+    if (src_object->downscaled_input_padded_picture_ptr[resize_denom_idx] == NULL) {
         // Allocate downsampled reference picture buffer descriptors
         allocate_downscaled_source_reference_pics(
-            &src_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx],
-            &src_object->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx],
-            &src_object->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx],
+            &src_object->downscaled_input_padded_picture_ptr[resize_denom_idx],
+            &src_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
+            &src_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx],
             padded_pic_ptr,
-            svt_aom_superres_params);
+            resize_params);
         do_resize = true;
     }
 
-    if (src_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx] != pcs->picture_number) {
+    if (src_object->downscaled_picture_number[resize_denom_idx] != pcs->picture_number) {
         do_resize = true;
     }
 
     if (do_resize) {
-        padded_pic_ptr               = src_object->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
+        padded_pic_ptr               = src_object->downscaled_input_padded_picture_ptr[resize_denom_idx];
         PictureBufferDesc* input_pic = pcs->enhanced_pic;
 
         Byte padded_pic_org = padded_pic_ptr->y_buffer - padded_pic_ptr->border -
@@ -1721,13 +1474,13 @@ static void scale_input_references(PictureParentControlSet* pcs, superres_params
         svt_aom_downsample_filtering_input_picture(
             pcs,
             padded_pic_ptr,
-            src_object->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx],
-            src_object->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
+            src_object->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx],
+            src_object->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx]);
 
-        src_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx] = pcs->picture_number;
+        src_object->downscaled_picture_number[resize_denom_idx] = pcs->picture_number;
     }
 
-    svt_release_mutex(src_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
+    svt_release_mutex(src_object->resize_mutex[resize_denom_idx]);
 }
 
 /*
@@ -1740,7 +1493,6 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
 
-    uint8_t        sr_denom_idx     = svt_aom_get_denom_idx(ppcs->superres_denom);
     uint8_t        resize_denom_idx = svt_aom_get_denom_idx(ppcs->resize_denom);
     const int32_t  num_planes       = av1_num_planes(&scs->seq_header.color_config);
     const uint32_t ss_x             = scs->subsampling_x;
@@ -1759,16 +1511,15 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
             if (ref_pic_ptr->width != input_pic->width) {
                 bool do_resize = false;
 
-                svt_block_on_mutex(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
+                svt_block_on_mutex(ref_object->resize_mutex[resize_denom_idx]);
 
-                PictureBufferDesc* down_ref_pic8bit =
-                    ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx];
+                PictureBufferDesc* down_ref_pic8bit = ref_object->downscaled_reference_picture[resize_denom_idx];
 
                 PictureBufferDesc* down_ref_pic_ptr = down_ref_pic8bit;
 
                 if (down_ref_pic_ptr != NULL) {
                     if (ref_pic_ptr->bit_depth != down_ref_pic_ptr->bit_depth) {
-                        SVT_DELETE(ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx]);
+                        SVT_DELETE(ref_object->downscaled_reference_picture[resize_denom_idx]);
                         down_ref_pic8bit = NULL;
                         down_ref_pic_ptr = NULL;
                     }
@@ -1777,14 +1528,14 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
                 if (down_ref_pic_ptr == NULL) {
                     // Allocate downsampled reference picture buffer descriptors
                     allocate_downscaled_reference_pics(
-                        &ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx], ref_pic_ptr, ppcs);
+                        &ref_object->downscaled_reference_picture[resize_denom_idx], ref_pic_ptr, ppcs);
 
-                    down_ref_pic8bit = ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx];
+                    down_ref_pic8bit = ref_object->downscaled_reference_picture[resize_denom_idx];
                     do_resize        = true;
                 }
 
                 // skip the duplicated scaling on the same reference picture
-                if (ref_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx] != ref_picture_number) {
+                if (ref_object->downscaled_picture_number[resize_denom_idx] != ref_picture_number) {
                     do_resize = true;
                 }
 
@@ -1800,10 +1551,10 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
                                          PICTURE_BUFFER_DESC_FULL_MASK, // buffer_enable_mask
                                          0); // is_2bcompress
 
-                    ref_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx] = ref_picture_number;
+                    ref_object->downscaled_picture_number[resize_denom_idx] = ref_picture_number;
                 }
 
-                svt_release_mutex(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
+                svt_release_mutex(ref_object->resize_mutex[resize_denom_idx]);
             }
         }
     }
@@ -1816,12 +1567,11 @@ void svt_aom_scale_rec_references(PictureControlSet* pcs, PictureBufferDesc* inp
 void svt_aom_use_scaled_rec_refs_if_needed(PictureControlSet* pcs, PictureBufferDesc* input_pic,
                                            ReferenceObject* ref_obj, PictureBufferDesc** ref_pic, uint8_t hbd_md) {
     if ((*ref_pic)->width != input_pic->width) {
-        uint8_t sr_denom_idx     = svt_aom_get_denom_idx(pcs->ppcs->superres_denom);
         uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->ppcs->resize_denom);
         UNUSED(hbd_md);
         {
-            assert(ref_obj->downscaled_reference_picture[sr_denom_idx][resize_denom_idx] != NULL);
-            *ref_pic = ref_obj->downscaled_reference_picture[sr_denom_idx][resize_denom_idx];
+            assert(ref_obj->downscaled_reference_picture[resize_denom_idx] != NULL);
+            *ref_pic = ref_obj->downscaled_reference_picture[resize_denom_idx];
         }
     }
     assert((*ref_pic)->width == input_pic->width);
@@ -1837,32 +1587,28 @@ void svt_aom_use_scaled_source_refs_if_needed(PictureParentControlSet* pcs, Pict
                                               PictureBufferDesc** quarter_ref_pic_ptr,
                                               PictureBufferDesc** sixteenth_ref_pic_ptr) {
     if ((*ref_pic_ptr)->width != input_pic->width) {
-        uint8_t sr_denom_idx     = svt_aom_get_denom_idx(pcs->superres_denom);
         uint8_t resize_denom_idx = svt_aom_get_denom_idx(pcs->resize_denom);
 
-        assert(ref_obj->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx] != NULL);
+        assert(ref_obj->downscaled_input_padded_picture_ptr[resize_denom_idx] != NULL);
 
-        *ref_pic_ptr           = ref_obj->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx];
-        *quarter_ref_pic_ptr   = ref_obj->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx];
-        *sixteenth_ref_pic_ptr = ref_obj->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx];
+        *ref_pic_ptr           = ref_obj->downscaled_input_padded_picture_ptr[resize_denom_idx];
+        *quarter_ref_pic_ptr   = ref_obj->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx];
+        *sixteenth_ref_pic_ptr = ref_obj->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx];
     }
     assert((*ref_pic_ptr)->width == input_pic->width);
 }
 
 void svt_aom_reset_resized_picture(SequenceControlSet* scs, PictureParentControlSet* pcs,
                                    PictureBufferDesc* input_pic) {
-    superres_params_type spr_params = {input_pic->width, // encoding_width
-                                       input_pic->height, // encoding_height
-                                       SCALE_NUMERATOR};
-    pcs->superres_denom             = spr_params.superres_denom;
-    pcs->frame_superres_enabled     = false;
+    resize_params_type spr_params   = {input_pic->width, // encoding_width
+                                       input_pic->height}; // encoding_height
     pcs->resize_denom               = SCALE_NUMERATOR;
     pcs->frame_resize_enabled       = false;
     pcs->render_width               = input_pic->width;
     pcs->render_height              = input_pic->height;
-    // restore frame size (width) which was changed by super-res tool
+    // restore frame size (width) which was changed by frame resize
     scale_pcs_params(scs, pcs, spr_params, input_pic->width, input_pic->height);
-    // delete picture buffer allocated by super-res tool
+    // delete picture buffer allocated by frame resize
     // TODO: reuse the buffer if current picture's denominator is the same as previous one's.
     SVT_DELETE(pcs->enhanced_downscaled_pic);
 }
@@ -1918,82 +1664,16 @@ static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const 
     return new_denom;
 }
 
-static int dimension_is_ok(int orig_dim, int resized_dim, int denom) {
-    return (resized_dim * SCALE_NUMERATOR >= orig_dim * denom / 2);
-}
-
-static int dimensions_are_ok(int owidth, int oheight, superres_params_type* rsz) {
-    // Only need to check the width, as scaling is horizontal only.
-    (void)oheight;
-    return dimension_is_ok(owidth, rsz->encoding_width, rsz->superres_denom);
-}
-
-static int validate_size_scales(RESIZE_MODE resize_mode, SUPERRES_MODE superres_mode, int owidth, int oheight,
-                                superres_params_type* rsz, uint8_t* resize_denom) {
-    if (dimensions_are_ok(owidth, oheight, rsz)) { // Nothing to do.
-        return 1;
-    }
-
-    // Calculate current resize scale.
-    *resize_denom = AOMMAX(DIVIDE_AND_ROUND(owidth * SCALE_NUMERATOR, rsz->encoding_width),
-                           DIVIDE_AND_ROUND(oheight * SCALE_NUMERATOR, rsz->encoding_height));
-
-    if (resize_mode != RESIZE_RANDOM && superres_mode == SUPERRES_RANDOM) {
-        // Alter superres scale as needed to enforce conformity.
-        rsz->superres_denom = (2 * SCALE_NUMERATOR * SCALE_NUMERATOR) / *resize_denom;
-        if (!dimensions_are_ok(owidth, oheight, rsz)) {
-            if (rsz->superres_denom > SCALE_NUMERATOR) {
-                --rsz->superres_denom;
-            }
-        }
-    } else if (resize_mode == RESIZE_RANDOM && superres_mode != SUPERRES_RANDOM) {
-        // Alter resize scale as needed to enforce conformity.
-        *resize_denom        = (2 * SCALE_NUMERATOR * SCALE_NUMERATOR) / rsz->superres_denom;
-        rsz->encoding_width  = owidth;
-        rsz->encoding_height = oheight;
-        calculate_scaled_size_helper(&rsz->encoding_width, *resize_denom);
-        calculate_scaled_size_helper(&rsz->encoding_height, *resize_denom);
-        if (!dimensions_are_ok(owidth, oheight, rsz)) {
-            if (*resize_denom > SCALE_NUMERATOR) {
-                --(*resize_denom);
-                rsz->encoding_width  = owidth;
-                rsz->encoding_height = oheight;
-                calculate_scaled_size_helper(&rsz->encoding_width, *resize_denom);
-                calculate_scaled_size_helper(&rsz->encoding_height, *resize_denom);
-            }
-        }
-    } else if (resize_mode == RESIZE_RANDOM && superres_mode == SUPERRES_RANDOM) {
-        // Alter both resize and superres scales as needed to enforce conformity.
-        do {
-            if (*resize_denom > rsz->superres_denom) {
-                --(*resize_denom);
-            } else {
-                --rsz->superres_denom;
-            }
-            rsz->encoding_width  = owidth;
-            rsz->encoding_height = oheight;
-            calculate_scaled_size_helper(&rsz->encoding_width, *resize_denom);
-            calculate_scaled_size_helper(&rsz->encoding_height, *resize_denom);
-        } while (!dimensions_are_ok(owidth, oheight, rsz) &&
-                 (*resize_denom > SCALE_NUMERATOR || rsz->superres_denom > SCALE_NUMERATOR));
-    } else { // We are allowed to alter neither resize scale nor superres
-        // scale.
-        return 0;
-    }
-    return dimensions_are_ok(owidth, oheight, rsz);
-}
-
 /*
- * If super-res is ON, determine super-res denominator for current picture,
+ * If frame resize is enabled, determine the resize denominator for current picture,
  * perform resizing of source picture and
  * adjust resolution related parameters
  */
 void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     PictureBufferDesc* input_pic = pcs->enhanced_unscaled_pic;
 
-    superres_params_type spr_params = {input_pic->width, // encoding_width
-                                       input_pic->height, // encoding_height
-                                       scs->static_config.superres_denom};
+    resize_params_type   spr_params = {input_pic->width, // encoding_width
+                                       input_pic->height}; // encoding_height
     bool                 do_resize  = false;
 
     // step 1: calculate resized resolution
@@ -2009,63 +1689,15 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
     pcs->render_width  = spr_params.encoding_width;
     pcs->render_height = spr_params.encoding_height;
 
-    // step 2: calculate super-res resolution
-    if (scs->static_config.superres_mode > SUPERRES_NONE) {
-        bool first_loop = !(scs->static_config.superres_mode == SUPERRES_AUTO && pcs->superres_recode_loop > 0);
-        if (first_loop) { // first loop of multiple coding loop (auto-dual or auto-all mode) or the only loop (all the other modes)
-            // determine super-res denom
-            calc_superres_params(&spr_params, scs, pcs);
-        } else {
-            if (pcs->superres_recode_loop < pcs->superres_total_recode_loop) {
-                spr_params.superres_denom = pcs->superres_denom_array[pcs->superres_recode_loop];
-            } else { // extra loop to pick up a scaled recode
-                // denom is set by downstream packetization process
-                spr_params.superres_denom = pcs->superres_denom;
-            }
-        }
-        if (spr_params.superres_denom != SCALE_NUMERATOR) {
-            uint8_t resize_denom = pcs->resize_denom;
-            if (!validate_size_scales(scs->static_config.resize_mode,
-                                      scs->static_config.superres_mode,
-                                      input_pic->width,
-                                      input_pic->height,
-                                      &spr_params,
-                                      &resize_denom)) {
-                SVT_ERROR(
-                    "Invalid scale parameters, disable scaling! super-res denom: %u, resize denom: "
-                    "%u resets to %u\n",
-                    spr_params.superres_denom,
-                    resize_denom,
-                    SCALE_NUMERATOR);
-                resize_denom               = SCALE_NUMERATOR;
-                spr_params.encoding_width  = input_pic->width;
-                spr_params.encoding_height = input_pic->height;
-            }
-            if (resize_denom != pcs->resize_denom) {
-                // refresh resize info if resize denom is adjusted
-                pcs->resize_denom         = resize_denom;
-                pcs->frame_resize_enabled = (pcs->resize_denom == SCALE_NUMERATOR ? false : true);
-                pcs->render_width         = spr_params.encoding_width;
-                pcs->render_height        = spr_params.encoding_height;
-            }
-            // only encoding width is adjusted
-            calculate_scaled_size_helper(&spr_params.encoding_width, spr_params.superres_denom);
-        }
-    }
 
     // step 3: resize source picture to downscaled picture
 
-    // delete picture buffer allocated by superres tool
+    // delete picture buffer allocated by frame resize
     // TODO: reuse the buffer if current picture's denom is the same as previous one's.
     SVT_DELETE(pcs->enhanced_downscaled_pic);
 
     if (spr_params.encoding_width != input_pic->width || spr_params.encoding_height != input_pic->height) {
         do_resize = true;
-    }
-
-    if (spr_params.superres_denom != SCALE_NUMERATOR) {
-        pcs->superres_denom         = spr_params.superres_denom;
-        pcs->frame_superres_enabled = true;
     }
 
     if (do_resize) {

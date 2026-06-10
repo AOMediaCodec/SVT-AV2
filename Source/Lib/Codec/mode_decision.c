@@ -67,7 +67,6 @@ static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
         SVT_ERROR("Mode decision candidate count exceeded"); \
     MULTI_LINE_MACRO_END
 
-#define SUPERRES_INVALID_STATE 0x7fffffff
 
 bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id) {
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
@@ -3406,23 +3405,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     return lowest_cost_index;
 }
 
-// Return the end column for the current superblock, in unit of TPL blocks.
-static int get_superblock_tpl_column_end(PictureParentControlSet* ppcs, int mi_col, int num_mi_w) {
-    const int mib_size_log2 = ppcs->scs->seq_header.sb_size == SV1_BLOCK_128X128 ? 5 : 4;
-    // Find the start column of this superblock.
-    const int sb_mi_col_start = (mi_col >> mib_size_log2) << mib_size_log2;
-    // Same but in superres upscaled dimension.
-    const int sb_mi_col_start_sr = coded_to_superres_mi(sb_mi_col_start, ppcs->superres_denom);
-    // Width of this superblock in mi units.
-    const int sb_mi_width = SV1_mi_size_wide[ppcs->scs->seq_header.sb_size];
-    // Same but in superres upscaled dimension.
-    const int sb_mi_width_sr = coded_to_superres_mi(sb_mi_width, ppcs->superres_denom);
-    // Superblock end in mi units.
-    const int sb_mi_end = sb_mi_col_start_sr + sb_mi_width_sr;
-    // Superblock end in TPL units.
-    return (sb_mi_end + num_mi_w - 1) / num_mi_w;
-}
-
 void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, const int mi_row, const int mi_col) {
     const Av1Common* const cm    = pcs->ppcs->av1_cm;
     BlockSize              bsize = ctx->blk_geom->bsize;
@@ -3466,9 +3448,9 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
     int       mi_row = ctx->blk_org_y / 4;
     int       mi_col = ctx->blk_org_x / 4;
 
-    const int mi_col_sr         = coded_to_superres_mi(mi_col, ppcs->superres_denom);
+    const int mi_col_sr         = mi_col;
     const int mi_cols_sr        = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2; // picture column boundary
-    const int block_mi_width_sr = coded_to_superres_mi(SV1_mi_size_wide[bsize], ppcs->superres_denom);
+    const int block_mi_width_sr = SV1_mi_size_wide[bsize];
     const int bsize_base        = ppcs->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
     const int num_mi_w          = SV1_mi_size_wide[bsize_base];
     const int num_mi_h          = SV1_mi_size_high[bsize_base];
@@ -3477,28 +3459,15 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
     const int num_bcols         = (block_mi_width_sr + num_mi_w - 1) / num_mi_w;
     const int num_brows         = (SV1_mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
 
-    // This is required because the end col of superblock may be off by 1 in case
-    // of superres.
-    const int sb_bcol_end = get_superblock_tpl_column_end(ppcs, mi_col, num_mi_w);
     int       row, col;
     int32_t   base_block_count   = 0;
     double    geom_mean_of_scale = 0.0;
     for (row = mi_row / num_mi_w; row < num_rows && row < mi_row / num_mi_w + num_brows; ++row) {
-        for (col = mi_col_sr / num_mi_h; col < num_cols && col < mi_col_sr / num_mi_h + num_bcols && col < sb_bcol_end;
-             ++col) {
+        for (col = mi_col_sr / num_mi_h; col < num_cols && col < mi_col_sr / num_mi_h + num_bcols; ++col) {
             const int index = row * num_cols + col;
             geom_mean_of_scale += log(ppcs->pa_me_data->tpl_sb_rdmult_scaling_factors[index]);
             ++base_block_count;
         }
-    }
-    // When superres is on, base_block_count could be zero.
-    // This function's counterpart in AOM, av1_get_hier_tpl_rdmult, will encounter division by zero
-    if (base_block_count == 0) {
-        // return a large number to indicate invalid state
-        ctx->full_lambda_md[SVT_8_BIT_MD]  = SUPERRES_INVALID_STATE;
-        ctx->full_lambda_md[SVT_10_BIT_MD] = SUPERRES_INVALID_STATE;
-
-        return;
     }
 
     geom_mean_of_scale = exp(geom_mean_of_scale / base_block_count);

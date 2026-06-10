@@ -175,16 +175,11 @@ static const std::vector<EncTestSetting> default_enc_settings = {
     {"OverlayTest2", {{"EnableOverlays", "1"}, {"LevelOfParallelism", "1"}}, default_test_vectors},
     {"OverlayTest3", {{"EnableOverlays", "1"}, {"EncoderMode", "5"}}, default_test_vectors},
 
-    // test super resolution mode
-    {"SuperResTest1", {{"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResTest2", {{"SuperresMode", "4"}}, default_test_vectors},
 
     // test Reference Scaling mode
     { "RefScalingTest1", {{"ResizeMode", "2"}}, default_test_vectors },
     { "RefScalingTest2", {{"ResizeMode", "2"}, {"ScreenContentMode", "1"}, {"EncoderMode", "7"}}, screen_test_vectors },
 
-    // reference scaling tests with super resolution
-    { "SuperResRefScalingTest1", {{"SuperresMode", "2"}, {"ResizeMode", "2"}, {"EncoderMode", "7"}}, default_test_vectors },
 
     // test by using a dummy source of color bar
     {"DummySrcTest1", {{"EncoderMode", "7"}}, dummy_test_vectors},
@@ -215,19 +210,6 @@ static const std::vector<EncTestSetting> overlay_preset_settings = {
 };
 
 
-static const std::vector<EncTestSetting> superres_preset_settings = {
-    {"SuperResPresetTest1", {{"EncoderMode", "0"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest2", {{"EncoderMode", "1"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest3", {{"EncoderMode", "2"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest4", {{"EncoderMode", "3"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest5", {{"EncoderMode", "4"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest6", {{"EncoderMode", "5"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest7", {{"EncoderMode", "6"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest8", {{"EncoderMode", "7"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest9", {{"EncoderMode", "8"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest10",{{"EncoderMode", "9"}, {"SuperresMode", "2"}}, default_test_vectors},
-    {"SuperResPresetTest11",{{"EncoderMode", "10"},{"SuperresMode", "2"}}, default_test_vectors},
-};
 
 static const std::vector<EncTestSetting> sframe_settings = {
     {"SframeTest1", {{"EncoderMode", "8"}, {"SframeInterval", "16"}, {"SframeMode", "2"},  {"PredStructure", "1"}, {"HierarchicalLevels", "3"}, {"ForcedMaximumFrameWidth", "1920"}, {"ForcedMaximumFrameHeight", "1080"}}, default_test_vectors},
@@ -326,8 +308,8 @@ INSTANTIATE_TEST_SUITE_P(SvtAv2, OverlayPresetConformanceTest,
 
 /**
  * @brief SVT-AV2 encoder E2E test with comparing the reconstructed frame with
- * output frame from decoder buffer list when enabled super resolution random
- * mode both with different preset parameters
+ * output frame from decoder buffer list with switch frames enabled and
+ * different preset parameters
  *
  * Test strategy:
  * Setup SVT-AV2 encoder with different preset parameter, and encode the input
@@ -341,15 +323,6 @@ INSTANTIATE_TEST_SUITE_P(SvtAv2, OverlayPresetConformanceTest,
  *
  * Test coverage:
  * All test vectors of 640*480, default disabled */
-class SuperResPresetConformanceTest : public ConformanceDeathTest {};
-
-TEST_P(SuperResPresetConformanceTest, DISABLED_SupreResPresetTest) {
-    run_death_test();
-}
-
-INSTANTIATE_TEST_SUITE_P(SvtAv2, SuperResPresetConformanceTest,
-                         ::testing::ValuesIn(superres_preset_settings),
-                         EncTestSetting::GetSettingName);
 
 class SwitchFrameConformanceTest : public ConformanceDeathTest {};
 
@@ -417,22 +390,22 @@ INSTANTIATE_TEST_SUITE_P(TILETEST, TileIndependenceTest,
 
 /**
  * @brief SVT-AV2 encoder E2E test with comparing the reconstructed frame with
- * output frame from decoder buffer list when super resolution enabled for both
+ * output frame from decoder buffer list when reference scaling enabled for both
  * 8-bit pipeline and 16-bit pipeline
  *
  * Test strategy:
- * Setup SVT-AV2 encoder with different super resolution parameters, and encode
+ * Setup SVT-AV2 encoder with different reference scaling parameters, and encode
  * the input YUV data frames,then collect the
  * reconstructed frames and compared them with reference decoder output.
  *
  * Expected result:
  * No error is reported in encoding progress. The reconstructed frame data is
- * same as the output frame from reference decoder,which proved super resolution
- * works independently and the test passes.
+ * same as the output frame from reference decoder,which proved reference
+ * scaling works independently and the test passes.
  *
  * Test coverage:
  * All test vectors of 640*480 */
-class SuperResTest : public SvtAv2E2ETestFramework {
+class RefScalingTest : public SvtAv2E2ETestFramework {
   protected:
     void config_test() override {
         enable_decoder = true;
@@ -443,75 +416,9 @@ class SuperResTest : public SvtAv2E2ETestFramework {
     }
 };
 
-TEST_P(SuperResTest, DISABLED_SuperResolutionTest) {
+TEST_P(RefScalingTest, DISABLED_ReferenceScalingTest) {
     run_death_test();
 }
-
-static const std::vector<EncTestSetting> generate_super_res_settings() {
-    static const std::string test_prefix = "SuperRes";
-    std::vector<EncTestSetting> settings;
-
-    int count = 0;
-    // 8-bit test cases
-    for (size_t i = 8; i <= 16; i++) {
-        for (size_t j = 8; j <= 16; j++) {
-            string idx = std::to_string(count);
-            string name = test_prefix + idx;
-            EncTestSetting setting{name,
-                                   {{"SuperresMode", "1"},
-                                    {"SuperresDenom", std::to_string(i)},
-                                    {"SuperresKfDenom", std::to_string(j)}},
-                                   default_test_vectors};
-            settings.push_back(setting);
-            count++;
-        }
-    }
-    return settings;
-}
-
-INSTANTIATE_TEST_SUITE_P(SUPERRESTEST, SuperResTest,
-                         ::testing::ValuesIn(generate_super_res_settings()),
-                         EncTestSetting::GetSettingName);
-
-typedef std::tuple<int, int> SuperresQThresholdPair;
-
-static const std::vector<EncTestSetting>
-generate_super_res_q_threshold_settings() {
-    static const std::string test_prefix = "SuperResQThres";
-    std::vector<EncTestSetting> settings;
-
-    static const std::vector<SuperresQThresholdPair> q_thresholds = {
-        std::make_tuple(63, 63),
-        std::make_tuple(63, 41),
-        std::make_tuple(17, 63),
-        std::make_tuple(41, 11),
-        std::make_tuple(1, 37),
-        std::make_tuple(11, 11),
-        std::make_tuple(1, 1),
-        std::make_tuple(17, 29),
-        std::make_tuple(29, 11),
-    };
-
-    int count = 0;
-    for (auto q_threshold : q_thresholds) {
-        string idx = std::to_string(count);
-        string name = test_prefix + idx;
-        EncTestSetting setting{
-            name,
-            {{"SuperresMode", "3"},
-             {"SuperresQthres", std::to_string(std::get<0>(q_threshold))},
-             {"SuperresKfQthres", std::to_string(std::get<1>(q_threshold))}},
-            default_test_vectors};
-        settings.push_back(setting);
-        count++;
-    }
-    return settings;
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    SUPERRESQTHRESTEST, SuperResTest,
-    ::testing::ValuesIn(generate_super_res_q_threshold_settings()),
-    EncTestSetting::GetSettingName);
 
 static const std::vector<EncTestSetting> generate_ref_scaling_settings() {
     static const std::string test_prefix = "RefScaling";
@@ -535,41 +442,9 @@ static const std::vector<EncTestSetting> generate_ref_scaling_settings() {
     return settings;
 }
 
-INSTANTIATE_TEST_SUITE_P(REFSCALINGTEST, SuperResTest,
+INSTANTIATE_TEST_SUITE_P(REFSCALINGTEST, RefScalingTest,
                          ::testing::ValuesIn(generate_ref_scaling_settings()),
                          EncTestSetting::GetSettingName);
-
-// Test cases of super resolution combine with reference scaling in fixed mode
-static const std::vector<EncTestSetting>
-generate_superres_ref_scaling_settings() {
-    static const std::string test_prefix = "SuperResRefScaling";
-    std::vector<EncTestSetting> settings;
-
-    int count = 0;
-    // 8-bit test cases
-    for (size_t i = 9; i <= 16; i++) {
-        for (size_t j = 9; j <= 16; j++) {
-            string idx = std::to_string(count);
-            string name = test_prefix + idx;
-            EncTestSetting setting{name,
-                                   {{"ResizeMode", "1"},
-                                    {"ResizeDenom", std::to_string(i)},
-                                    {"ResizeKfDenom", std::to_string(i)},
-                                    {"SuperresMode", "1"},
-                                    {"SuperresDenom", std::to_string(j)},
-                                    {"SuperresKfDenom", std::to_string(j)}},
-                                   default_test_vectors};
-            settings.push_back(setting);
-            count++;
-        }
-    }
-    return settings;
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    SUPERRESREFSCALINGTEST, SuperResTest,
-    ::testing::ValuesIn(generate_superres_ref_scaling_settings()),
-    EncTestSetting::GetSettingName);
 
 // Test cases of reference scaling random access mode
 static const std::vector<EncTestSetting>
@@ -614,7 +489,7 @@ generate_ref_scaling_random_access_settings() {
 }
 
 INSTANTIATE_TEST_SUITE_P(
-    REFSCALINGRANDOMACCESSTEST, SuperResTest,
+    REFSCALINGRANDOMACCESSTEST, RefScalingTest,
     ::testing::ValuesIn(generate_ref_scaling_random_access_settings()),
     EncTestSetting::GetSettingName);
 

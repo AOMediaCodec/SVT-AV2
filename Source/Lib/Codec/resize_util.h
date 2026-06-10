@@ -10,8 +10,8 @@
  * PATENTS file, you can obtain it at https://www.aomedia.org/license/patent-license.
  */
 
-#ifndef super_res_h
-#define super_res_h
+#ifndef resize_util_h
+#define resize_util_h
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,9 +28,7 @@ extern "C" {
 extern const int16_t svt_av2_resize_filter_normative[(1 << RS_SUBPEL_BITS)][UPSCALE_NORMATIVE_TAPS];
 // Filters for interpolation (full-band) - no filtering for integer pixels
 
-void svt_av2_upscale_normative_rows(const Av1Common* cm, const uint8_t* src, int src_stride, uint8_t* dst,
-                                    int dst_stride, int rows, int sub_x, int bd, bool is_16bit_pipeline);
 #ifdef __cplusplus
 }
 #endif
-#endif // super_res_h
+#endif // resize_util_h

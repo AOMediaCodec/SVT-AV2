@@ -68,13 +68,11 @@ static void svt_reference_object_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->sb_me_8x8_cost_var);
     SVT_FREE_ARRAY(obj->sb_min_sq_size);
     SVT_FREE_ARRAY(obj->sb_max_sq_size);
-    for (uint8_t sr_denom_idx = 0; sr_denom_idx < NUM_SR_SCALES + 1; sr_denom_idx++) {
-        for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
-            if (obj->downscaled_reference_picture[sr_denom_idx][resize_denom_idx] != NULL) {
-                SVT_DELETE(obj->downscaled_reference_picture[sr_denom_idx][resize_denom_idx]);
-            }
-            SVT_DESTROY_MUTEX(obj->resize_mutex[sr_denom_idx][resize_denom_idx]);
+    for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
+        if (obj->downscaled_reference_picture[resize_denom_idx] != NULL) {
+            SVT_DELETE(obj->downscaled_reference_picture[resize_denom_idx]);
         }
+        SVT_DESTROY_MUTEX(obj->resize_mutex[resize_denom_idx]);
     }
 }
 
@@ -94,7 +92,7 @@ SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceCon
     picture_buffer_desc_init_data_ptr.rest_units_per_tile = scs->rest_units_per_tile;
     picture_buffer_desc_init_data_ptr.sb_total_count      = scs->b64_total_count;
     uint16_t padding                                      = scs->super_block_size + 32;
-    if (scs->static_config.superres_mode > SUPERRES_NONE || scs->static_config.resize_mode > RESIZE_NONE) {
+    if (scs->static_config.resize_mode > RESIZE_NONE) {
         padding += scs->super_block_size;
     }
 
@@ -175,12 +173,10 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     }
     svt_memset(&ref_object->film_grain_params, 0, sizeof(ref_object->film_grain_params));
     // set all supplemental downscaled reference picture pointers to NULL
-    for (uint8_t sr_denom_idx = 0; sr_denom_idx < NUM_SR_SCALES + 1; sr_denom_idx++) {
-        for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
-            ref_object->downscaled_reference_picture[sr_denom_idx][resize_denom_idx] = NULL;
-            ref_object->downscaled_picture_number[sr_denom_idx][resize_denom_idx]    = (uint64_t)~0;
-            SVT_CREATE_MUTEX(ref_object->resize_mutex[sr_denom_idx][resize_denom_idx]);
-        }
+    for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
+        ref_object->downscaled_reference_picture[resize_denom_idx] = NULL;
+        ref_object->downscaled_picture_number[resize_denom_idx]    = (uint64_t)~0;
+        SVT_CREATE_MUTEX(ref_object->resize_mutex[resize_denom_idx]);
     }
 
     ref_object->mi_rows = mi_rows;
@@ -220,15 +216,13 @@ static void svt_pa_reference_object_dctor(Ptr p) {
     SVT_DELETE(obj->input_padded_pic);
     SVT_DELETE(obj->quarter_downsampled_picture_ptr);
     SVT_DELETE(obj->sixteenth_downsampled_picture_ptr);
-    for (uint8_t sr_denom_idx = 0; sr_denom_idx < NUM_SR_SCALES + 1; sr_denom_idx++) {
-        for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
-            if (obj->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx] != NULL) {
-                SVT_DELETE(obj->downscaled_input_padded_picture_ptr[sr_denom_idx][resize_denom_idx]);
-                SVT_DELETE(obj->downscaled_quarter_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
-                SVT_DELETE(obj->downscaled_sixteenth_downsampled_picture_ptr[sr_denom_idx][resize_denom_idx]);
-            }
-            SVT_DESTROY_MUTEX(obj->resize_mutex[sr_denom_idx][resize_denom_idx]);
+    for (uint8_t resize_denom_idx = 0; resize_denom_idx < NUM_RESIZE_SCALES + 1; resize_denom_idx++) {
+        if (obj->downscaled_input_padded_picture_ptr[resize_denom_idx] != NULL) {
+            SVT_DELETE(obj->downscaled_input_padded_picture_ptr[resize_denom_idx]);
+            SVT_DELETE(obj->downscaled_quarter_downsampled_picture_ptr[resize_denom_idx]);
+            SVT_DELETE(obj->downscaled_sixteenth_downsampled_picture_ptr[resize_denom_idx]);
         }
+        SVT_DESTROY_MUTEX(obj->resize_mutex[resize_denom_idx]);
     }
 }
 
@@ -316,14 +310,12 @@ SvtErrorType svt_pa_reference_object_ctor(PaReferenceObject* pa_ref_obj_, Ptr ob
                 (Ptr)(picture_buffer_desc_init_data_ptr + 2));
     }
     // set all supplemental downscaled reference picture pointers to NULL
-    for (uint8_t sr_down_idx = 0; sr_down_idx < NUM_SR_SCALES + 1; sr_down_idx++) {
-        for (uint8_t resize_down_idx = 0; resize_down_idx < NUM_RESIZE_SCALES + 1; resize_down_idx++) {
-            pa_ref_obj_->downscaled_input_padded_picture_ptr[sr_down_idx][resize_down_idx]          = NULL;
-            pa_ref_obj_->downscaled_quarter_downsampled_picture_ptr[sr_down_idx][resize_down_idx]   = NULL;
-            pa_ref_obj_->downscaled_sixteenth_downsampled_picture_ptr[sr_down_idx][resize_down_idx] = NULL;
-            pa_ref_obj_->downscaled_picture_number[sr_down_idx][resize_down_idx]                    = (uint64_t)~0;
-            SVT_CREATE_MUTEX(pa_ref_obj_->resize_mutex[sr_down_idx][resize_down_idx]);
-        }
+    for (uint8_t resize_down_idx = 0; resize_down_idx < NUM_RESIZE_SCALES + 1; resize_down_idx++) {
+        pa_ref_obj_->downscaled_input_padded_picture_ptr[resize_down_idx]          = NULL;
+        pa_ref_obj_->downscaled_quarter_downsampled_picture_ptr[resize_down_idx]   = NULL;
+        pa_ref_obj_->downscaled_sixteenth_downsampled_picture_ptr[resize_down_idx] = NULL;
+        pa_ref_obj_->downscaled_picture_number[resize_down_idx]                    = (uint64_t)~0;
+        SVT_CREATE_MUTEX(pa_ref_obj_->resize_mutex[resize_down_idx]);
     }
 
     return SVT_ErrorNone;

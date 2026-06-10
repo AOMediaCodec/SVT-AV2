@@ -205,9 +205,9 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
 
     ppcs->frm_hdr.delta_q_params.delta_q_present = 1;
 
-    // super res pictures scaled with different sb count, should use sb_total_count for each picture
+    // resized pictures have a different sb count, should use sb_total_count for each picture
     uint16_t sb_cnt = scs->sb_total_count;
-    if (ppcs->frame_superres_enabled || ppcs->frame_resize_enabled) {
+    if (ppcs->frame_resize_enabled) {
         sb_cnt = ppcs->b64_total_count;
     }
 
@@ -476,11 +476,11 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
     int mi_col = sb_ptr->org_x / 4;
     int mi_row = sb_ptr->org_y / 4;
 
-    int mi_col_sr = coded_to_superres_mi(mi_col, ppcs->superres_denom);
+    int mi_col_sr = mi_col;
     assert(ppcs->enhanced_unscaled_pic);
     // ALIGN_POWER_OF_TWO(pixels, 3) >> 2 ??
     int mi_cols_sr     = ((ppcs->enhanced_unscaled_pic->width + 15) / 16) << 2;
-    int sb_mi_width_sr = coded_to_superres_mi(SV1_mi_size_wide[scs->seq_header.sb_size], ppcs->superres_denom);
+    int sb_mi_width_sr = SV1_mi_size_wide[scs->seq_header.sb_size];
     int bsize_base     = ppcs->tpl_ctrls.synth_blk_size == 32 ? SV1_BLOCK_32X32 : SV1_BLOCK_16X16;
     int num_mi_w       = SV1_mi_size_wide[bsize_base];
     int num_mi_h       = SV1_mi_size_high[bsize_base];
@@ -537,9 +537,9 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
         ppcs->frm_hdr.delta_q_params.delta_q_present = 1;
     }
 
-    // super res pictures scaled with different sb count, should use sb_total_count for each picture
+    // resized pictures have a different sb count, should use sb_total_count for each picture
     uint16_t sb_cnt = scs->sb_total_count;
-    if (ppcs->frame_superres_enabled || ppcs->frame_resize_enabled) {
+    if (ppcs->frame_resize_enabled) {
         sb_cnt = pcs->sb_total_count;
     }
     if (ppcs->r0_delta_qp_md && ppcs->tpl_is_valid == 1) {
@@ -593,9 +593,9 @@ void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
     // Adjustment to push sb qindex toward the nearest multiple of delta_q_res, relative to base_q_idx
     int8_t delta_q_adjustment = (delta_q_res - delta_q_remainder) - (delta_q_res / 2);
 
-    // super res pictures scaled with different sb count, should use sb_total_count for each picture
+    // resized pictures have a different sb count, should use sb_total_count for each picture
     uint16_t sb_cnt = scs->sb_total_count;
-    if (ppcs->frame_superres_enabled || ppcs->frame_resize_enabled) {
+    if (ppcs->frame_resize_enabled) {
         sb_cnt = ppcs->b64_total_count;
     }
 #if DEBUG_VAR_BOOST_STATS

@@ -396,13 +396,13 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
             const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
             cand_bf->full_dist      = (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
-                                                                      input_origin_index,
-                                                                      src->y_stride,
-                                                                      cand_bf->recon->y_buffer,
-                                                                      0,
-                                                                      cand_bf->recon->y_stride,
-                                                                      y_w,
-                                                                      y_h);
+                                                                           input_origin_index,
+                                                                           src->y_stride,
+                                                                           cand_bf->recon->y_buffer,
+                                                                           0,
+                                                                           cand_bf->recon->y_stride,
+                                                                           y_w,
+                                                                           y_h);
             if (ctx->has_uv && ctx->blk_geom->bwidth_uv) {
                 const uint32_t uv_w = MIN(ctx->blk_geom->bwidth_uv,
                                           (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));

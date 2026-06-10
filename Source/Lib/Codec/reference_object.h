@@ -21,12 +21,11 @@ typedef struct ReferenceObject {
     Dctor              dctor;
     PictureBufferDesc* reference_picture;
     PictureBufferDesc* reference_picture16b; // 16-bit (uint16_t per sample) copy, used by AVM inter pred
-    PictureBufferDesc* downscaled_reference_picture[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    PictureBufferDesc* downscaled_reference_picture[NUM_RESIZE_SCALES + 1];
 
-    uint64_t downscaled_picture_number[NUM_SR_SCALES + 1]
-                                      [NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
+    uint64_t downscaled_picture_number[NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
 
-    Handle   resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
     uint64_t ref_poc;
 #if CONFIG_EXTQUANT
     uint16_t base_q_idx;
@@ -80,14 +79,13 @@ typedef struct PaReferenceObject {
     PictureBufferDesc* quarter_downsampled_picture_ptr;
     PictureBufferDesc* sixteenth_downsampled_picture_ptr;
     // downscaled reference pointers
-    // [super-res scales][resize scales]
-    PictureBufferDesc* downscaled_input_padded_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
-    PictureBufferDesc* downscaled_quarter_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
-    PictureBufferDesc* downscaled_sixteenth_downsampled_picture_ptr[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    // indexed by [resize scale]
+    PictureBufferDesc* downscaled_input_padded_picture_ptr[NUM_RESIZE_SCALES + 1];
+    PictureBufferDesc* downscaled_quarter_downsampled_picture_ptr[NUM_RESIZE_SCALES + 1];
+    PictureBufferDesc* downscaled_sixteenth_downsampled_picture_ptr[NUM_RESIZE_SCALES + 1];
 
-    uint64_t downscaled_picture_number[NUM_SR_SCALES + 1]
-                                      [NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
-    Handle   resize_mutex[NUM_SR_SCALES + 1][NUM_RESIZE_SCALES + 1];
+    uint64_t downscaled_picture_number[NUM_RESIZE_SCALES + 1]; // save the picture_number for each denom
+    Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
     uint64_t picture_number;
     uint64_t avg_luma;
     uint8_t  dummy_obj;
