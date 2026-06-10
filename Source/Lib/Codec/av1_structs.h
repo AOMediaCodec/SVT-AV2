@@ -223,10 +223,6 @@ typedef struct SeqHeader {
      * contains the value for force_integer_mv */
     uint8_t seq_force_integer_mv;
 
-    /*!< 1: Specifies that the use_superres syntax element will be present in
-     *      the uncompressed header.
-     *   0: Specifies that the use_superres syntax element will not be present*/
-    uint8_t enable_superres;
 
     /*!< 1: Specifies that cdef filtering may be enabled.
          0: specifies that cdef filtering is disabled */
@@ -276,13 +272,6 @@ typedef struct FrameSize {
     uint16_t render_width;
     /*!< Render height of the frame in luma samples */
     uint16_t render_height;
-    /*!< Denominator of a fraction that specifies the ratio between the
-     * superblock width before and after upscaling*/
-    uint8_t superres_denominator;
-    /*!< Width of Upscaled SuperRes */
-    uint16_t superres_upscaled_width;
-    /*!< Height of Upscaled SuperRes */
-    uint16_t superres_upscaled_height;
 } FrameSize;
 
 typedef struct TilesInfo {

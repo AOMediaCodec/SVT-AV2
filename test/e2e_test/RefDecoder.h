@@ -106,21 +106,14 @@ class RefDecoder {
         bool still_pic;
         /* coding options */
         int force_integer_mv;
-#if !SHUT_FILTER_INTRA
-        int enable_filter_intra;
-#endif
         int enable_intra_edge_filter;
         int enable_masked_compound;
-#if !SHUT_DUAL_FILTER
-        int enable_dual_filter;
-#endif
         int enable_jnt_comp;
         int enable_ref_frame_mvs;
         int enable_warped_motion;
         int cdef_level;
         int enable_restoration;
         int film_grain_params_present;
-        int enable_superres;
 
         uint32_t tile_rows;
         uint32_t tile_cols;

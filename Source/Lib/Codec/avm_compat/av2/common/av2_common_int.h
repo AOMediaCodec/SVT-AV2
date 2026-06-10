@@ -2472,11 +2472,8 @@ typedef struct AV2Common {
   //struct avm_internal_error_info error;
 
   /*!
-   * AV2 allows two types of frame scaling operations:
-   * 1. Frame super-resolution: that allows coding a frame at lower resolution
-   * and after decoding the frame, normatively uscales and restores the frame --
-   * inside the coding loop.
-   * 2. Frame resize: that allows coding frame at lower/higher resolution, and
+   * AV2 allows one type of frame scaling operations:
+   * . Frame resize: that allows coding frame at lower/higher resolution, and
    * then non-normatively upscale the frame at the time of rendering -- outside
    * the coding loop.
    * Hence, the need for 3 types of dimensions.
@@ -2492,9 +2489,9 @@ typedef struct AV2Common {
 
   /**
    * \name Rendered frame dimensions.
-   * Dimensions after applying both super-resolution and resize to the coded
-   * frame. Different from coded dimensions if super-resolution and/or resize
-   * are being used for this frame.
+   * Dimensions after applying resize to the coded
+   * frame. Different from coded dimensions if resize
+   * is being used for this frame.
    */
   /**@{*/
   int render_width;  /*!< Rendered frame width */
@@ -5523,8 +5520,6 @@ horizontal partitions.
 // }
 
 // Returns true if the frame is fully lossless at the coded resolution.
-// Note: If super-resolution is used, such a frame will still NOT be lossless at
-// the upscaled resolution.
 // static INLINE int is_coded_lossless(const AV2_COMMON *cm,
 //                                     const MACROBLOCKD *xd) {
 //   int coded_lossless = 1;

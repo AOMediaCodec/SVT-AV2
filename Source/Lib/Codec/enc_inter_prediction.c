@@ -107,9 +107,8 @@ static void av1_make_masked_scaled_inter_predictor(
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     if (bitdepth > SVT_EIGHT_BIT || is_16bit) {
-        // for super-res, the reference frame block might be 2x than predictor in maximum
-        // for reference scaling, it might be 4x since both width and height is scaled 2x
-        // should pack enough buffer for scaled reference
+        // for reference scaling, the reference frame block might be up to 4x the predictor
+        // (both width and height can be scaled 2x), so pack enough buffer for the scaled reference
         DECLARE_ALIGNED(16, uint16_t, src16[PACKED_BUFFER_SIZE * 4]);
         uint16_t* src_ptr_10b;
         int32_t   src_stride16;
@@ -1286,10 +1285,10 @@ static void compute_subpel_params(SequenceControlSet* scs, int16_t pre_y, int16_
         *pos_y += SCALE_EXTRA_OFF;
 
         // Note 1: Equations of top and left are expanded from macro -AOM_LEFT_TOP_MARGIN_SCALED(ss_y),
-        //      except recon ref padding in svt is 'scs->static_config.super_block_size * 2 + 32' when SR or resize is on instead of 288.
+        //      except recon ref padding in svt is 'scs->static_config.super_block_size * 2 + 32' when resize is on instead of 288.
         //      since 'is_scaled' is set, 'border_in_pixels' should be constant value of 2*sb_size+32
         //
-        // Note 2: for issue 1835 "Segmentation Fault With Super Resolution on Ubuntu 18.04":
+        // Note 2: for issue 1835 (memory access underflow with scaled references):
         //      Limit top & left offset from AOM_INTERP_EXTEND(4) to INTERPOLATION_OFFSET(8) to avoid memory access underflow,
         //      because svt_aom_pack_block() may access src_mod - INTERPOLATION_OFFSET - (INTERPOLATION_OFFSET * src_stride) later.
         const int border_in_pixels = scs->super_block_size * 2 + 32;
@@ -1479,9 +1478,8 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
             return;
         }
         if (is16bit) {
-            // for super-res, the reference frame block might be 2x than predictor in maximum
-            // for reference scaling, it might be 4x since both width and height is scaled 2x
-            // should pack enough buffer for scaled reference
+            // for reference scaling, the reference frame block might be up to 4x the predictor
+            // (both width and height can be scaled 2x), so pack enough buffer for the scaled reference
             DECLARE_ALIGNED(16, uint16_t, src16[PACKED_BUFFER_SIZE * 4]);
             uint16_t* src16_ptr;
             int32_t   src_stride16;

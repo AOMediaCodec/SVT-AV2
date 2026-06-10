@@ -255,7 +255,7 @@ SvtErrorType recon_coef_update_param(EncDecSet* object_ptr, SequenceControlSet* 
     input_pic_buf_desc_init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
     input_pic_buf_desc_init_data.color_format       = scs->static_config.encoder_color_format;
     uint16_t padding                                = scs->sb_size + 32;
-    if (scs->static_config.superres_mode > SUPERRES_NONE || scs->static_config.resize_mode > RESIZE_NONE) {
+    if (scs->static_config.resize_mode > RESIZE_NONE) {
         padding += scs->sb_size;
     }
     input_pic_buf_desc_init_data.border     = padding;
@@ -1284,7 +1284,7 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     if (obj->is_pcs_sb_params) {
         svt_pcs_sb_structs_dctor(obj);
     }
-    if (obj->frame_superres_enabled || obj->frame_resize_enabled) {
+    if (obj->frame_resize_enabled) {
         SVT_DELETE(obj->enhanced_downscaled_pic);
     }
     SVT_DESTROY_SEMAPHORE(obj->tpl_disp_done_semaphore);
@@ -1321,9 +1321,6 @@ SvtErrorType ppcs_update_param(PictureParentControlSet* ppcs) {
 
     ppcs->av1_cm->frm_size.frame_width              = scs->max_input_luma_width - scs->max_input_pad_right;
     ppcs->av1_cm->frm_size.frame_height             = scs->max_input_luma_height - scs->max_input_pad_bottom;
-    ppcs->av1_cm->frm_size.superres_upscaled_width  = scs->max_input_luma_width - scs->max_input_pad_right;
-    ppcs->av1_cm->frm_size.superres_upscaled_height = scs->max_input_luma_height - scs->max_input_pad_bottom;
-    ppcs->av1_cm->frm_size.superres_denominator     = SCALE_NUMERATOR;
     ppcs->av1_cm->mi_cols                           = scs->max_input_luma_width >> MI_SIZE_LOG2;
     ppcs->av1_cm->mi_rows                           = scs->max_input_luma_height >> MI_SIZE_LOG2;
 
@@ -1459,11 +1456,6 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     object_ptr->av1_cm->subsampling_y    = subsampling_y;
     object_ptr->av1_cm->frm_size.frame_width             = init_data_ptr->picture_width - init_data_ptr->non_m8_pad_w;
     object_ptr->av1_cm->frm_size.frame_height            = init_data_ptr->picture_height - init_data_ptr->non_m8_pad_h;
-    object_ptr->av1_cm->frm_size.superres_upscaled_width = init_data_ptr->picture_width - init_data_ptr->non_m8_pad_w;
-    ;
-    object_ptr->av1_cm->frm_size.superres_upscaled_height = init_data_ptr->picture_height - init_data_ptr->non_m8_pad_h;
-
-    object_ptr->av1_cm->frm_size.superres_denominator = SCALE_NUMERATOR;
 
     object_ptr->av1_cm->mi_cols = init_data_ptr->picture_width >> MI_SIZE_LOG2;
     object_ptr->av1_cm->mi_rows = init_data_ptr->picture_height >> MI_SIZE_LOG2;
@@ -1485,19 +1477,12 @@ static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* obj
     SVT_MALLOC_ARRAY(object_ptr->tile_group_info,
                      (object_ptr->av1_cm->tiles_info.tile_rows * object_ptr->av1_cm->tiles_info.tile_cols));
 
-    object_ptr->frame_superres_enabled = false;
     object_ptr->aligned_width          = init_data_ptr->picture_width;
     object_ptr->aligned_height         = init_data_ptr->picture_height;
     object_ptr->frame_width            = init_data_ptr->picture_width;
     object_ptr->frame_height           = init_data_ptr->picture_height;
     object_ptr->render_width           = init_data_ptr->picture_width;
     object_ptr->render_height          = init_data_ptr->picture_height;
-
-    object_ptr->superres_denom             = SCALE_NUMERATOR;
-    object_ptr->superres_total_recode_loop = 0;
-    object_ptr->superres_recode_loop       = 0;
-    memset(&object_ptr->superres_rdcost, 0, sizeof(object_ptr->superres_rdcost));
-    memset(&object_ptr->superres_denom_array, 0, sizeof(object_ptr->superres_denom_array));
 
     object_ptr->frame_resize_enabled = false;
     object_ptr->resize_denom         = SCALE_NUMERATOR;

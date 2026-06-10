@@ -522,49 +522,7 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         }
     }
 
-    if (config->superres_mode > SUPERRES_AUTO) {
-        SVT_ERROR("invalid superres-mode %d, should be in the range [%d - %d]\n",
-                  config->superres_mode,
-                  SUPERRES_NONE,
-                  SUPERRES_AUTO);
-        return_error = SVT_ErrorBadParameter;
-    }
-    if (config->superres_mode > 0 && ((config->rc_stats_buffer.sz || config->pass == ENC_FIRST_PASS))) {
-        SVT_ERROR("superres is not supported for 2-pass\n");
-        return_error = SVT_ErrorBadParameter;
-    }
 
-    if (config->superres_qthres > MAX_QP_VALUE) {
-        SVT_ERROR("Invalid superres-qthres %d, should be in the range [%d - %d]\n",
-                  config->superres_qthres,
-                  MIN_QP_VALUE,
-                  MAX_QP_VALUE);
-        return_error = SVT_ErrorBadParameter;
-    }
-
-    if (config->superres_kf_qthres > MAX_QP_VALUE) {
-        SVT_ERROR("Invalid superres-kf-qthres %d, should be in the range [%d - %d]\n",
-                  config->superres_kf_qthres,
-                  MIN_QP_VALUE,
-                  MAX_QP_VALUE);
-        return_error = SVT_ErrorBadParameter;
-    }
-
-    if (config->superres_kf_denom < MIN_SUPERRES_DENOM || config->superres_kf_denom > MAX_SUPERRES_DENOM) {
-        SVT_ERROR("Invalid superres-kf-denom %d, should be in the range [%d - %d]\n",
-                  config->superres_kf_denom,
-                  MIN_SUPERRES_DENOM,
-                  MAX_SUPERRES_DENOM);
-        return_error = SVT_ErrorBadParameter;
-    }
-
-    if (config->superres_denom < MIN_SUPERRES_DENOM || config->superres_denom > MAX_SUPERRES_DENOM) {
-        SVT_ERROR("Invalid superres-denom %d, should be in the range [%d - %d]\n",
-                  config->superres_denom,
-                  MIN_SUPERRES_DENOM,
-                  MAX_SUPERRES_DENOM);
-        return_error = SVT_ErrorBadParameter;
-    }
 
     if (config->resize_mode > RESIZE_RANDOM_ACCESS) {
         SVT_ERROR("Invalid resize-mode %d, should be in the range [%d - %d]\n",
@@ -739,10 +697,6 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             config->tune = TUNE_PSNR;
         }
 
-        if (config->superres_mode != 0) {
-            SVT_ERROR("Superres is not supported for low-delay.\n");
-            return_error = SVT_ErrorBadParameter;
-        }
 
         if (config->enable_overlays) {
             SVT_ERROR("Overlay is not supported for low-delay.\n");
@@ -943,12 +897,6 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->enable_tf_key   = 1;
     config_ptr->enable_overlays = false;
     config_ptr->tune            = 1;
-    // Super-resolution default values
-    config_ptr->superres_mode      = SUPERRES_NONE;
-    config_ptr->superres_denom     = SCALE_NUMERATOR;
-    config_ptr->superres_kf_denom  = SCALE_NUMERATOR;
-    config_ptr->superres_qthres    = 43; // random threshold, change
-    config_ptr->superres_kf_qthres = 43; // random threshold, change
 
     // Reference Scaling default values
     config_ptr->resize_mode     = RESIZE_NONE;
@@ -2213,11 +2161,6 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         uint8_t*    out;
     } uint8_opts[] = {
         {"aq-mode", &config_struct->aq_mode},
-        {"superres-mode", &config_struct->superres_mode},
-        {"superres-qthres", &config_struct->superres_qthres},
-        {"superres-kf-qthres", &config_struct->superres_kf_qthres},
-        {"superres-denom", &config_struct->superres_denom},
-        {"superres-kf-denom", &config_struct->superres_kf_denom},
         {"tune", &config_struct->tune},
         {"film-grain-denoise", &config_struct->film_grain_denoise_apply},
         {"enable-dlf", &config_struct->enable_dlf_flag},

@@ -17,7 +17,7 @@
 #include "svt_log.h"
 #include "intra_prediction.h"
 #include "pcs.h"
-#include "super_res.h"
+#include "resize_util.h"
 #include "pic_operators.h"
 #include "convolve.h"
 
@@ -57,7 +57,7 @@ static Av1PixelRect whole_frame_rect(FrameSize* frm_size, int32_t sub_x, int32_t
     rect.top    = 0;
     rect.bottom = ROUND_POWER_OF_TWO(frm_size->frame_height, ss_y);
     rect.left   = 0;
-    rect.right  = ROUND_POWER_OF_TWO(frm_size->superres_upscaled_width, ss_x);
+    rect.right  = ROUND_POWER_OF_TWO(frm_size->frame_width, ss_x);
     return rect;
 }
 
@@ -1450,19 +1450,10 @@ int32_t svt_av2_loop_restoration_corners_in_sb(Av1Common* cm, SeqHeader* seq_hea
     const int32_t mi_size_x = MI_SIZE >> ss_x;
     const int32_t mi_size_y = MI_SIZE >> ss_y;
 
-    // Write m for the relative mi column or row, D for the superres denominator
-    // and N for the superres numerator. If u is the upscaled (called "unscaled"
-    // elsewhere) pixel offset then we can write the downscaled pixel offset in
-    // two ways as:
-    //
-    //   MI_SIZE * m = N / D u
-    //
-    // from which we get u = D * MI_SIZE * m / N
-
-    const int     mi_to_num_x = !av1_superres_unscaled(&cm->frm_size) ? mi_size_x * cm->frm_size.superres_denominator
-                                                                      : mi_size_x;
+    // Number of pixels per MI unit on this plane.
+    const int     mi_to_num_x = mi_size_x;
     const int     mi_to_num_y = mi_size_y;
-    const int     denom_x     = !av1_superres_unscaled(&cm->frm_size) ? size * SCALE_NUMERATOR : size;
+    const int     denom_x     = size;
     const int32_t denom_y     = size;
 
     const int32_t rnd_x = denom_x - 1;
@@ -1504,11 +1495,9 @@ static void extend_lines(uint8_t* buf, int32_t width, int32_t height, int32_t st
     }
 }
 
-void svt_aom_save_deblock_boundary_lines(uint8_t* src_buf, int32_t src_stride, int32_t src_width, int32_t src_height,
-                                         const Av1Common* cm, int32_t plane, int32_t row, int32_t stripe,
-                                         int32_t use_highbd, int32_t is_above,
-                                         RestorationStripeBoundaries* boundaries) {
-    const int32_t is_uv     = plane > 0;
+static void save_deblock_boundary_lines(uint8_t* src_buf, int32_t src_stride, int32_t src_width, int32_t src_height,
+                                        int32_t row, int32_t stripe, int32_t use_highbd, int32_t is_above,
+                                        RestorationStripeBoundaries* boundaries) {
     src_stride              = src_stride << use_highbd;
     const uint8_t* src_rows = src_buf + row * src_stride;
 
@@ -1526,29 +1515,10 @@ void svt_aom_save_deblock_boundary_lines(uint8_t* src_buf, int32_t src_stride, i
 
     assert(lines_to_save == 1 || lines_to_save == 2);
 
-    int32_t upscaled_width;
-    int32_t line_bytes;
-
-    if (!av1_superres_unscaled(&cm->frm_size)) {
-        int32_t sx     = is_uv && cm->subsampling_x;
-        upscaled_width = (cm->frm_size.superres_upscaled_width + sx) >> sx;
-        line_bytes     = upscaled_width << use_highbd;
-
-        svt_av2_upscale_normative_rows(cm,
-                                       (src_rows),
-                                       src_stride >> use_highbd,
-                                       (bdry_rows),
-                                       boundaries->stripe_boundary_stride,
-                                       lines_to_save,
-                                       sx,
-                                       cm->bit_depth,
-                                       use_highbd);
-    } else {
-        upscaled_width = src_width;
-        line_bytes     = upscaled_width << use_highbd;
-        for (int32_t i = 0; i < lines_to_save; i++) {
-            svt_memcpy(bdry_rows + i * bdry_stride, src_rows + i * src_stride, line_bytes);
-        }
+    const int32_t upscaled_width = src_width;
+    const int32_t line_bytes     = upscaled_width << use_highbd;
+    for (int32_t i = 0; i < lines_to_save; i++) {
+        svt_memcpy(bdry_rows + i * bdry_stride, src_rows + i * src_stride, line_bytes);
     }
     // If we only saved one line, then copy it into the second line buffer
     if (lines_to_save == 1) {
@@ -1558,10 +1528,9 @@ void svt_aom_save_deblock_boundary_lines(uint8_t* src_buf, int32_t src_stride, i
     extend_lines(bdry_rows, upscaled_width, RESTORATION_CTX_VERT, bdry_stride, RESTORATION_EXTRA_HORZ, use_highbd);
 }
 
-void svt_aom_save_cdef_boundary_lines(uint8_t* src_buf, int32_t src_stride, int32_t src_width, const Av1Common* cm,
-                                      int32_t plane, int32_t row, int32_t stripe, int32_t use_highbd, int32_t is_above,
-                                      RestorationStripeBoundaries* boundaries) {
-    const int32_t is_uv     = plane > 0;
+static void save_cdef_boundary_lines(uint8_t* src_buf, int32_t src_stride, int32_t src_width, int32_t row,
+                                     int32_t stripe, int32_t use_highbd, int32_t is_above,
+                                     RestorationStripeBoundaries* boundaries) {
     src_stride              = src_stride << use_highbd;
     const uint8_t* src_rows = src_buf + row * src_stride;
 
@@ -1570,13 +1539,9 @@ void svt_aom_save_cdef_boundary_lines(uint8_t* src_buf, int32_t src_stride, int3
     const int32_t bdry_stride = boundaries->stripe_boundary_stride << use_highbd;
     uint8_t*      bdry_rows   = bdry_start + RESTORATION_CTX_VERT * stripe * bdry_stride;
 
-    // At the point where this function is called, we've already applied
-    // superres. So we don't need to extend the lines here, we can just
+    // At the point where this function is called, we don't need to extend the lines here, we can just
     // pull directly from the topmost row of the upscaled frame.
-    const int32_t ss_x           = is_uv && cm->subsampling_x;
-    const int32_t upscaled_width = av1_superres_unscaled(&cm->frm_size)
-        ? src_width
-        : (cm->frm_size.superres_upscaled_width + ss_x) >> ss_x;
+    const int32_t upscaled_width = src_width;
     const int32_t line_bytes     = upscaled_width << use_highbd;
     for (int32_t i = 0; i < RESTORATION_CTX_VERT; i++) {
         // Copy the line at 'row' into both context lines. This is because
@@ -1626,21 +1591,19 @@ void svt_aom_save_tile_row_boundary_lines(uint8_t* src, int32_t src_stride, int3
         if (!after_cdef) {
             // Save deblocked context where needed.
             if (use_deblock_above) {
-                svt_aom_save_deblock_boundary_lines(src,
-                                                    src_stride,
-                                                    src_width,
-                                                    src_height,
-                                                    cm,
-                                                    plane,
-                                                    y0 - RESTORATION_CTX_VERT,
-                                                    frame_stripe,
-                                                    use_highbd,
-                                                    1,
-                                                    boundaries);
+                save_deblock_boundary_lines(src,
+                                            src_stride,
+                                            src_width,
+                                            src_height,
+                                            y0 - RESTORATION_CTX_VERT,
+                                            frame_stripe,
+                                            use_highbd,
+                                            1,
+                                            boundaries);
             }
             if (use_deblock_below) {
-                svt_aom_save_deblock_boundary_lines(
-                    src, src_stride, src_width, src_height, cm, plane, y1, frame_stripe, use_highbd, 0, boundaries);
+                save_deblock_boundary_lines(
+                    src, src_stride, src_width, src_height, y1, frame_stripe, use_highbd, 0, boundaries);
             }
         } else {
             // Save CDEF context where needed. Note that we need to save the CDEF
@@ -1650,12 +1613,10 @@ void svt_aom_save_tile_row_boundary_lines(uint8_t* src, int32_t src_stride, int3
             // In addition, we need to save copies of the outermost line within
             // the tile, rather than using data from outside the tile.
             if (!use_deblock_above) {
-                svt_aom_save_cdef_boundary_lines(
-                    src, src_stride, src_width, cm, plane, y0, frame_stripe, use_highbd, 1, boundaries);
+                save_cdef_boundary_lines(src, src_stride, src_width, y0, frame_stripe, use_highbd, 1, boundaries);
             }
             if (!use_deblock_below) {
-                svt_aom_save_cdef_boundary_lines(
-                    src, src_stride, src_width, cm, plane, y1 - 1, frame_stripe, use_highbd, 0, boundaries);
+                save_cdef_boundary_lines(src, src_stride, src_width, y1 - 1, frame_stripe, use_highbd, 0, boundaries);
             }
         }
     }
@@ -1709,8 +1670,7 @@ SvtErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common
 
     // Now we need to allocate enough space to store the line buffers for the
     // stripes
-    const int32_t frame_w = cm->frm_size.superres_upscaled_width;
-
+    const int32_t frame_w = cm->frm_size.frame_width;
     for (int32_t p = 0; p < num_planes; ++p) {
         const int32_t                is_uv      = p > 0;
         const int32_t                ss_x       = is_uv && cm->subsampling_x;

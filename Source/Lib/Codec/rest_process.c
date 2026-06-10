@@ -357,8 +357,6 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 copy_statistics_to_ref_obj_ect(pcs, scs);
             }
 
-            bool superres_recode = ppcs->superres_total_recode_loop > 0 ? true : false;
-
             // Pad the reference picture and set ref POC
             {
                 if (ppcs->is_ref == true) {
@@ -495,15 +493,7 @@ void* svt_aom_rest_kernel(void* input_ptr) {
             }
 
             // PSNR and SSIM Calculation.
-            if (superres_recode) { // superres needs psnr to compute rdcost
-                // Note: if superres recode is actived, memory needs to be freed in packetization process by calling free_temporal_filtering_buffer()
-                SvtErrorType return_error = psnr_calculations(pcs, scs, false);
-                if (return_error != SVT_ErrorNone) {
-                    svt_aom_assert_err(0,
-                                       "Couldn't allocate memory for uncompressed 10bit buffers for PSNR "
-                                       "calculations");
-                }
-            } else {
+            {
                 SvtErrorType return_error = SVT_ErrorNone;
                 if (pcs->ppcs->compute_psnr) {
                     // Note: if temporal_filtering is used, memory needs to be freed in the last of these calls
@@ -524,11 +514,10 @@ void* svt_aom_rest_kernel(void* input_ptr) {
                 }
             }
 
-            if (!superres_recode) {
+            {
                 if (scs->static_config.recon_enabled) {
                     svt_aom_recon_output(pcs, scs);
                 }
-                // post reference picture task in packetization process if it's superres_recode
                 if (ppcs->is_ref) {
                     // Get Empty PicMgr Results
                     ObjectWrapper* picture_demux_results_wrapper_ptr;

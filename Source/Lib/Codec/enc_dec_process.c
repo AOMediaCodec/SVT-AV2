@@ -736,7 +736,7 @@ SvtErrorType svt_aom_ssim_calculations(PictureControlSet* pcs, SequenceControlSe
     PictureBufferDesc* upscaled_recon = NULL;
     bool               is_resized     = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
     if (is_resized) {
-        superres_params_type spr_params = {input_pic->width, input_pic->height, 0};
+        resize_params_type spr_params = {input_pic->width, input_pic->height};
         svt_aom_downscaled_source_buffer_desc_ctor(&upscaled_recon, recon_ptr, spr_params);
         svt_aom_resize_frame(recon_ptr,
                              upscaled_recon,
@@ -907,7 +907,7 @@ SvtErrorType psnr_calculations(PictureControlSet* pcs, SequenceControlSet* scs, 
     PictureBufferDesc* upscaled_recon = NULL;
     bool               is_resized     = recon_ptr->width != input_pic->width || recon_ptr->height != input_pic->height;
     if (is_resized) {
-        superres_params_type spr_params = {input_pic->width, input_pic->height, 0};
+        resize_params_type spr_params = {input_pic->width, input_pic->height};
         svt_aom_downscaled_source_buffer_desc_ctor(&upscaled_recon, recon_ptr, spr_params);
         svt_aom_resize_frame(recon_ptr,
                              upscaled_recon,
@@ -2160,34 +2160,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
             // Post EncDec Results
             svt_post_full_object(enc_dec_results_wrapper);
         } else {
-            if (enc_dec_tasks->input_type == ENCDEC_TASKS_SUPERRES_INPUT) {
-                // do as dorecode do
-                pcs->enc_dec_coded_sb_count = 0;
-                // re-init mode decision configuration for qp update for re-encode frame
-                mdc_init_qp_update(pcs);
-                // init segment for re-encode frame
-                svt_aom_init_enc_dec_segement(pcs->ppcs);
-
-                // post tile based encdec task
-                ObjectWrapper* enc_dec_re_encode_tasks_wrapper;
-                uint16_t       tg_count = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
-                for (uint16_t tile_group_idx = 0; tile_group_idx < tg_count; tile_group_idx++) {
-                    svt_get_empty_object(ed_ctx->enc_dec_feedback_fifo_ptr, &enc_dec_re_encode_tasks_wrapper);
-
-                    EncDecTasks* enc_dec_re_encode_tasks_ptr = (EncDecTasks*)
-                                                                   enc_dec_re_encode_tasks_wrapper->object_ptr;
-                    enc_dec_re_encode_tasks_ptr->pcs_wrapper      = enc_dec_tasks->pcs_wrapper;
-                    enc_dec_re_encode_tasks_ptr->input_type       = ENCDEC_TASKS_MDC_INPUT;
-                    enc_dec_re_encode_tasks_ptr->tile_group_index = tile_group_idx;
-
-                    // Post the Full Results Object
-                    svt_post_full_object(enc_dec_re_encode_tasks_wrapper);
-                }
-
-                svt_release_object(enc_dec_tasks_wrapper);
-                continue;
-            }
-
             if (pcs->cdf_ctrl.enabled) {
                 if (!pcs->cdf_ctrl.update_mv) {
                     // Initial Rate Estimation of the Motion vectors
@@ -2589,11 +2561,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     }
                     pcs->ppcs->av1x->rdmult =
                         ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD];
-                    if (pcs->ppcs->superres_total_recode_loop == 0) {
-                        svt_release_object(pcs->ppcs->me_data_wrapper);
-                        pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
-                        pcs->ppcs->pa_me_data      = NULL;
-                    }
+                    svt_release_object(pcs->ppcs->me_data_wrapper);
+                    pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
+                    pcs->ppcs->pa_me_data      = NULL;
                     // Get Empty EncDec Results
                     svt_get_empty_object(ed_ctx->enc_dec_output_fifo_ptr, &enc_dec_results_wrapper);
                     enc_dec_results              = (EncDecResults*)enc_dec_results_wrapper->object_ptr;

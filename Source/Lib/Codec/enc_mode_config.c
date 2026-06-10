@@ -158,9 +158,9 @@ uint8_t svt_aom_get_enable_me_16x16(EncMode enc_mode) {
     return enable_me_16x16;
 }
 
-uint8_t svt_aom_get_gm_core_level(EncMode enc_mode, bool super_res_off) {
+uint8_t svt_aom_get_gm_core_level(EncMode enc_mode, bool resize_off) {
     uint8_t gm_level = 0;
-    if (super_res_off) {
+    if (resize_off) {
         if (enc_mode <= ENC_MR) {
             gm_level = 2;
         } else if (enc_mode <= ENC_M5) {
@@ -172,7 +172,7 @@ uint8_t svt_aom_get_gm_core_level(EncMode enc_mode, bool super_res_off) {
     return gm_level;
 }
 
-uint8_t svt_aom_derive_gm_level(PictureParentControlSet* pcs, bool super_res_off) {
+uint8_t svt_aom_derive_gm_level(PictureParentControlSet* pcs, bool resize_off) {
     uint8_t       gm_level  = 0;
     const EncMode enc_mode  = pcs->enc_mode;
     const uint8_t is_islice = pcs->slice_type == I_SLICE;
@@ -180,10 +180,8 @@ uint8_t svt_aom_derive_gm_level(PictureParentControlSet* pcs, bool super_res_off
     // disable global motion when reference scaling enabled,
     // even if current pic is not scaled, because its reference
     // pics might be scaled in different size
-    // super-res is ok for its reference pics are always upscaled
-    // to original size
     if (!is_islice) {
-        gm_level = svt_aom_get_gm_core_level(enc_mode, super_res_off);
+        gm_level = svt_aom_get_gm_core_level(enc_mode, resize_off);
     }
     return gm_level;
 }
@@ -2007,7 +2005,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     const uint8_t         sc_class1         = pcs->sc_class1;
     const uint8_t         is_not_last_layer = !pcs->is_highest_layer;
 
-    // Set GM ctrls assuming super-res is off for gm-pp need
+    // Set GM ctrls assuming resize is off for gm-pp need
     svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, true));
 
     // If enabled here, the hme enable flags should also be enabled in ResourceCoordinationProcess
@@ -2194,7 +2192,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     const uint8_t sc_class1         = pcs->sc_class1;
     const uint8_t is_not_last_layer = !pcs->is_highest_layer;
     const bool    flat_rtc          = scs->use_flat_ipp;
-    // Set GM ctrls assuming super-res is off for gm-pp need
+    // Set GM ctrls assuming resize is off for gm-pp need
     svt_aom_set_gm_controls(pcs, svt_aom_derive_gm_level(pcs, true));
 
     // If enabled here, the hme enable flags should also be enabled in ResourceCoordinationProcess
@@ -2784,8 +2782,6 @@ Output  : Pre-Analysis signal(s)
 void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     const int8_t enc_mode = scs->static_config.enc_mode;
     const bool   allintra = scs->allintra;
-    // initialize sequence level enable_superres
-    scs->seq_header.enable_superres = scs->static_config.superres_mode > SUPERRES_NONE ? 1 : 0;
     uint8_t ii_allowed              = 0;
     for (uint8_t transition_present = 0; transition_present < 2; transition_present++) {
         if (ii_allowed) {
@@ -2918,7 +2914,7 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
 * false -- reference picture not exist or in difference frame size
 */
 bool svt_aom_is_ref_same_size(PictureControlSet* pcs, uint8_t list_idx, uint8_t ref_idx) {
-    // skip the checking if reference scaling and super-res are disabled
+    // skip the checking if reference scaling is disabled
     if (pcs->ppcs->is_not_scaled) {
         return true;
     }
@@ -7562,7 +7558,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
     if (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME || frm_hdr->error_resilient_mode ||
-        pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
+        pcs->ppcs->frame_resize_enabled) {
         pcs->wm_level = 0;
     } else {
         if (enc_mode <= ENC_M1) {
@@ -7595,12 +7591,11 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
-    // Note: local warp should be disabled when super-res or resize is ON
+    // Note: local warp should be disabled when resize is ON
     // according to the AV1 spec 5.11.27
     frm_hdr->allow_warped_motion = enable_wm &&
         !(frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME) &&
-        !frm_hdr->error_resilient_mode && !pcs->ppcs->frame_superres_enabled &&
-        scs->static_config.resize_mode == RESIZE_NONE;
+        !frm_hdr->error_resilient_mode && scs->static_config.resize_mode == RESIZE_NONE;
 
     frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
 
@@ -8092,7 +8087,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
     if (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME || frm_hdr->error_resilient_mode ||
-        pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
+        pcs->ppcs->frame_resize_enabled) {
         pcs->wm_level = 0;
     } else {
         pcs->wm_level = 0;
@@ -8107,12 +8102,11 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     }
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
-    // Note: local warp should be disabled when super-res or resize is ON
+    // Note: local warp should be disabled when resize is ON
     // according to the AV1 spec 5.11.27
     frm_hdr->allow_warped_motion = enable_wm &&
         !(frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME) &&
-        !frm_hdr->error_resilient_mode && !pcs->ppcs->frame_superres_enabled &&
-        scs->static_config.resize_mode == RESIZE_NONE;
+        !frm_hdr->error_resilient_mode && scs->static_config.resize_mode == RESIZE_NONE;
 
     frm_hdr->is_motion_mode_switchable = frm_hdr->allow_warped_motion;
 

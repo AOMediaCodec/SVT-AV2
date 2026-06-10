@@ -1440,7 +1440,7 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                              input_pic->y_stride,
                                              &sse);
                 }
-            } else {
+            } else if (dist_type == SSD) {
                 SpatialFullDistType spatial_full_dist_type_fun = hbd_md ? svt_full_distortion_kernel16_bits
                                                                         : svt_spatial_full_distortion_kernel;
 
@@ -1452,11 +1452,32 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                             ref_pic->y_stride,
                                                             ctx->blk_geom->bwidth,
                                                             ctx->blk_geom->bheight);
+            } else { // SAD
+                if (hbd_md) {
+                    cost = sad_16b_kernel(((uint16_t*)input_pic->y_buffer) + input_origin_index,
+                                          input_pic->y_stride,
+                                          ((uint16_t*)ref_pic->y_buffer) + ref_origin_index,
+                                          ref_pic->y_stride,
+                                          ctx->blk_geom->bheight,
+                                          ctx->blk_geom->bwidth);
+                } else {
+                    cost = svt_nxm_sad_kernel(input_pic->y_buffer + input_origin_index,
+                                              input_pic->y_stride,
+                                              ref_pic->y_buffer + ref_origin_index,
+                                              ref_pic->y_stride,
+                                              ctx->blk_geom->bheight,
+                                              ctx->blk_geom->bwidth);
+                }
             }
             Mv best_mv;
             best_mv.x = mvx + (refinement_pos_x * 8);
             best_mv.y = mvy + (refinement_pos_y * 8);
-            cost += svt_aom_fp_mv_err_cost(&best_mv, &mv_cost_params);
+            // SAD pairs with the libaom sad_per_bit MV cost; VAR/SSD keep the full-lambda (error_per_bit) cost
+            if (dist_type == SAD) {
+                cost += svt_aom_fp_mvsad_err_cost(&best_mv, &mv_cost_params);
+            } else {
+                cost += svt_aom_fp_mv_err_cost(&best_mv, &mv_cost_params);
+            }
             if (cost < *best_cost) {
                 *best_mvx  = mvx + (refinement_pos_x * 8);
                 *best_mvy  = mvy + (refinement_pos_y * 8);

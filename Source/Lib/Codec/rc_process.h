@@ -305,8 +305,7 @@ void recode_loop_update_q(struct PictureParentControlSet* ppcs, bool* const loop
                           int* const q_high, const int top_index, const int bottom_index, int* const undershoot_seen,
                           int* const overshoot_seen, int* const low_cr_seen, const int loop_count);
 
-SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr,
-                                               int me_port_index);
+SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const EncHandle* enc_handle_ptr);
 
 void* svt_aom_rate_control_kernel(void* input_ptr);
 

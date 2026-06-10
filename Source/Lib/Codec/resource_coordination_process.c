@@ -1186,8 +1186,8 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             //     to avoid recycling overlay candidate's ppcs to empty fifo too early.
             pcs->p_pcs_wrapper_ptr = pcs_wrapper;
 
-            // reallocate sb_param_array and sb_geom for super-res or reference scaling mode on
-            if (scs->static_config.superres_mode > SUPERRES_NONE || scs->static_config.resize_mode > RESIZE_NONE) {
+            // reallocate sb_param_array and sb_geom for reference scaling mode on
+            if (scs->static_config.resize_mode > RESIZE_NONE) {
                 realloc_sb_param(scs, pcs);
             } else {
                 pcs->b64_geom         = scs->b64_geom;
@@ -1234,13 +1234,11 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             pcs->enhanced_pic->y_buffer = buff_y8b;
             pcs->input_ptr              = eb_input_ptr;
             end_of_sequence_flag        = (pcs->input_ptr->flags & SVT_BUFFERFLAG_EOS) ? true : false;
-            // Check whether super-res is previously enabled in this recycled parent pcs and restore
-            // to non-scale-down default if so.
-            if (pcs->frame_superres_enabled || pcs->frame_resize_enabled) {
+            // Check whether reference scaling is previously enabled in this recycled parent pcs and
+            // restore to non-scale-down default if so.
+            if (pcs->frame_resize_enabled) {
                 svt_aom_reset_resized_picture(scs, pcs, pcs->enhanced_pic);
             }
-            pcs->superres_total_recode_loop = 0;
-            pcs->superres_recode_loop       = 0;
             svt_av2_get_time(&pcs->start_time_seconds, &pcs->start_time_u_seconds);
             pcs->seq_param_changed = (context_ptr->seq_param_change) ? true : false;
             // set the scs wrapper to be released after the picture is done
@@ -1257,8 +1255,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             pcs->compute_psnr         = scs->static_config.stat_report;
             pcs->compute_ssim         = scs->static_config.stat_report;
             update_frame_event(pcs, context_ptr->picture_number);
-            pcs->is_not_scaled = (scs->static_config.superres_mode == SUPERRES_NONE) &&
-                scs->static_config.resize_mode == RESIZE_NONE;
+            pcs->is_not_scaled = (scs->static_config.resize_mode == RESIZE_NONE);
             if (loop_index == 1) {
                 // Get a new input picture for overlay.
                 ObjectWrapper* input_pic_wrapper_ptr;

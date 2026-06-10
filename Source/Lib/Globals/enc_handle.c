@@ -308,12 +308,6 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     set_segments_numbers(scs);
 
     const bool is_low_delay = (scs->static_config.pred_structure == LOW_DELAY);
-    // adjust buffer count for superres
-    uint32_t superres_count = (scs->static_config.superres_mode == SUPERRES_AUTO &&
-                               (scs->static_config.superres_auto_search_type == SUPERRES_AUTO_DUAL ||
-                                scs->static_config.superres_auto_search_type == SUPERRES_AUTO_ALL))
-        ? 1
-        : 0;
 
     //#====================== Data Structures and Picture Buffers ======================
 
@@ -431,7 +425,7 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     max_paref        = min_paref + (1 + mg_size) * n_extra_mg;
     max_me           = min_me + (1 + mg_size) * n_extra_mg;
     max_recon        = max_ref;
-    // if tpl_la is disabled when super-res fix/random, input speed is much faster than recon output speed,
+    // if tpl_la is disabled, input speed is much faster than recon output speed,
     // recon_output_fifo might be full and freeze at svt_aom_recon_output()
     if (!scs->tpl && scs->static_config.recon_enabled) {
         max_recon = min_recon = MAX(max_ref, 30);
@@ -460,26 +454,20 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
 
         scs->output_recon_buffer_fifo_init_count = MAX(scs->reference_picture_buffer_init_count, min_recon);
     } else if (lp <= PARALLEL_LEVEL_2) {
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(2, min_child, max_child) +
-            superres_count;
+        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(2, min_child, max_child);
     } else if (lp <= PARALLEL_LEVEL_3) {
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(8, min_child, max_child) +
-            superres_count;
+        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(8, min_child, max_child);
     } else if (lp <= PARALLEL_LEVEL_4) {
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(
-                                                                                            12, min_child, max_child) +
-            superres_count;
+        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(12, min_child, max_child);
     } else if (lp <= PARALLEL_LEVEL_5) {
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(
-                                                                                            16, min_child, max_child) +
-            superres_count;
+        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(16, min_child, max_child);
     } else {
         const uint8_t pcs_processes                    = scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR &&
                 scs->static_config.pass == ENC_SECOND_PASS
                                ? 24
                                : 20;
-        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count =
-            clamp(pcs_processes, min_child, max_child) + superres_count;
+        scs->picture_control_set_pool_init_count_child = scs->enc_dec_pool_init_count = clamp(
+            pcs_processes, min_child, max_child);
     }
 
     if (scs->static_config.avif) {
@@ -501,10 +489,9 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
     const uint32_t tot_tf_segs  = scs->tf_segment_column_count * scs->tf_segment_row_count;
     const uint32_t tot_me_segs  = scs->me_segment_col_count_array * scs->me_segment_row_count_array;
     const uint32_t tot_tpl_segs = scs->tpl_segment_col_count_array * scs->tpl_segment_row_count_array;
-    // For VBR/Capped-CRF and superres, we may use a recode loop, in which case, the enc dec fifo queue should be increased
+    // For VBR/Capped-CRF we may use a recode loop, in which case, the enc dec fifo queue should be increased
     // to account for the extra potential calls.
     const bool     allow_recode     = scs->static_config.recode_loop != DISALLOW_RECODE;
-    const bool     is_superres      = scs->static_config.superres_mode != SUPERRES_NONE;
     const uint32_t tot_enc_dec_segs = scs->enc_dec_segment_col_count_array * scs->enc_dec_segment_row_count_array;
     const uint32_t tot_cdef_segs    = scs->cdef_segment_column_count * scs->cdef_segment_row_count;
     const uint32_t tot_rest_segs    = scs->rest_segment_column_count * scs->rest_segment_row_count;
@@ -541,10 +528,10 @@ static SvtErrorType load_default_buffer_configuration_settings(SequenceControlSe
         2 * scs->picture_control_set_pool_init_count_child); // inputs to rc form pic manager and EC/packetization
     scs->rate_control_fifo_init_count                = MIN(max_fifo,
                                             scs->picture_control_set_pool_init_count_child); // inputs to MDC from rc
-    scs->mode_decision_configuration_fifo_init_count = MIN(
-        max_fifo,
-        scs->picture_control_set_pool_init_count_child * tot_tiles * tot_enc_dec_segs *
-            (1 + allow_recode + is_superres)); // input to MD from MDC
+    scs->mode_decision_configuration_fifo_init_count = MIN(max_fifo,
+                                                           scs->picture_control_set_pool_init_count_child * tot_tiles *
+                                                               tot_enc_dec_segs *
+                                                               (1 + allow_recode)); // input to MD from MDC
     scs->enc_dec_fifo_init_count = MIN(max_fifo,
                                        scs->picture_control_set_pool_init_count_child); // TODO: Add DLF segments
     scs->dlf_fifo_init_count     = MIN(
@@ -1188,7 +1175,7 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
     ref_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     ref_pic_buf_desc_init_data.sb_total_count      = scs->b64_total_count;
     uint16_t padding                               = scs->super_block_size + 32;
-    if (scs->static_config.superres_mode > SUPERRES_NONE || scs->static_config.resize_mode > RESIZE_NONE) {
+    if (scs->static_config.resize_mode > RESIZE_NONE) {
         padding += scs->super_block_size;
     }
 
@@ -1332,8 +1319,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
              scs->tf_params_per_type[2].enabled);
         input_data.tpl_lad_mg       = scs->tpl_lad_mg;
         input_data.input_resolution = scs->input_resolution;
-        input_data.is_scale         = scs->static_config.superres_mode > SUPERRES_NONE ||
-            scs->static_config.resize_mode > RESIZE_NONE;
+        input_data.is_scale            = scs->static_config.resize_mode > RESIZE_NONE;
         input_data.rtc_tune            = scs->static_config.rtc;
         input_data.variance_octile     = scs->static_config.variance_octile;
         input_data.adaptive_film_grain = scs->static_config.adaptive_film_grain;
@@ -1394,8 +1380,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.enc_mode          = scs->static_config.enc_mode;
 
         input_data.input_resolution = scs->input_resolution;
-        input_data.is_scale         = scs->static_config.superres_mode > SUPERRES_NONE ||
-            scs->static_config.resize_mode > RESIZE_NONE;
+        input_data.is_scale         = scs->static_config.resize_mode > RESIZE_NONE;
 
         input_data.rtc_tune     = scs->static_config.rtc;
         input_data.allintra     = scs->allintra;
@@ -1439,8 +1424,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         input_data.static_config     = scs->static_config;
 
         input_data.input_resolution = scs->input_resolution;
-        input_data.is_scale         = scs->static_config.superres_mode > SUPERRES_NONE ||
-            scs->static_config.resize_mode > RESIZE_NONE;
+        input_data.is_scale         = scs->static_config.resize_mode > RESIZE_NONE;
 
         input_data.rtc_tune     = scs->static_config.rtc;
         input_data.allintra     = scs->allintra;
@@ -1603,8 +1587,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         SVT_NEW(enc_handle_ptr->picture_decision_results_resource_ptr,
                 svt_system_resource_ctor,
                 scs->picture_decision_fifo_init_count,
-                EB_PictureDecisionProcessInitCount +
-                    2, // 1 for rate control, another 1 for packetization when superres recoding is on
+                EB_PictureDecisionProcessInitCount, // picture decision is the only producer
                 scs->motion_estimation_process_init_count,
                 svt_aom_picture_decision_result_creator,
                 &picture_decision_result_init_data,
@@ -1867,10 +1850,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             scs->picture_control_set_pool_init_count);
 
     // Rate Control Context
-    SVT_NEW(enc_handle_ptr->rate_control_context_ptr,
-            svt_aom_rate_control_context_ctor,
-            enc_handle_ptr,
-            EB_PictureDecisionProcessInitCount); // me_port_index
+    SVT_NEW(enc_handle_ptr->rate_control_context_ptr, svt_aom_rate_control_context_ctor, enc_handle_ptr);
 
     // Mode Decision Configuration Contexts
     SVT_ALLOC_PTR_ARRAY(enc_handle_ptr->mode_decision_configuration_context_ptr_array,
@@ -1936,8 +1916,7 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
             svt_aom_packetization_context_ctor,
             enc_handle_ptr,
             rate_control_port_lookup(RATE_CONTROL_INPUT_PORT_PACKETIZATION, 0),
-            pic_mgr_port_lookup(PIC_MGR_INPUT_PORT_PACKETIZATION, 0),
-            EB_PictureDecisionProcessInitCount + EB_RateControlProcessInitCount); // me_port_index
+            pic_mgr_port_lookup(PIC_MGR_INPUT_PORT_PACKETIZATION, 0));
 
     /************************************
     * Thread Handles
@@ -3375,8 +3354,7 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     }
 }
 
-static uint8_t get_tpl(uint8_t pred_structure, uint8_t superres_mode, uint8_t resize_mode, uint8_t aq_mode,
-                       bool allintra) {
+static uint8_t get_tpl(uint8_t pred_structure, uint8_t resize_mode, uint8_t aq_mode, bool allintra) {
     if (allintra) {
         SVT_WARN("TPL is disabled for all-intra coding\n");
         return 0;
@@ -3385,11 +3363,6 @@ static uint8_t get_tpl(uint8_t pred_structure, uint8_t superres_mode, uint8_t re
         return 0;
     } else if (pred_structure == LOW_DELAY) {
         SVT_WARN("TPL is disabled in low delay applications.\n");
-        return 0;
-    }
-    // allow TPL with auto-dual and auto-all
-    else if (superres_mode > SUPERRES_NONE && superres_mode != SUPERRES_AUTO && superres_mode != SUPERRES_QTHRESH) {
-        SVT_WARN("TPL will be disabled when super resolution is enabled!\n");
         return 0;
     } else if (resize_mode > RESIZE_NONE) {
         SVT_WARN("TPL will be disabled when reference scalings (resize) is enabled!\n");
@@ -3482,20 +3455,12 @@ void set_multi_pass_params(SequenceControlSet* scs) {
 }
 
 static void validate_scaling_params(SequenceControlSet* scs) {
-    if (scs->static_config.superres_mode == SUPERRES_FIXED && scs->static_config.superres_denom == SCALE_NUMERATOR &&
-        scs->static_config.superres_kf_denom == SCALE_NUMERATOR) {
-        scs->static_config.superres_mode = SUPERRES_NONE;
-    }
     if (scs->static_config.resize_mode == RESIZE_DYNAMIC) {
         if (scs->static_config.pred_structure != LOW_DELAY || scs->static_config.pass != ENC_SINGLE_PASS ||
             scs->static_config.rate_control_mode != SVT_AV2_RC_MODE_CBR) {
             SVT_WARN("Resize dynamic mode only works at 1-pass CBR low delay mode!\n");
             scs->static_config.resize_mode = RESIZE_NONE;
         }
-    }
-    if (scs->static_config.superres_mode == SUPERRES_QTHRESH && scs->static_config.superres_qthres == MAX_QP_VALUE &&
-        scs->static_config.superres_kf_qthres == MAX_QP_VALUE) {
-        scs->static_config.superres_mode = SUPERRES_NONE;
     }
     if (scs->static_config.resize_mode == RESIZE_FIXED && scs->static_config.resize_denom == SCALE_NUMERATOR &&
         scs->static_config.resize_kf_denom == SCALE_NUMERATOR) {
@@ -3620,11 +3585,10 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     const bool rtc_tune = scs->static_config.rtc;
     set_multi_pass_params(scs);
 
-    // superres_mode and resize_mode may be updated,
+    // resize_mode may be updated,
     // so should call get_tpl_level() after validate_scaling_params()
     validate_scaling_params(scs);
     scs->tpl               = get_tpl(scs->static_config.pred_structure,
-                       scs->static_config.superres_mode,
                        scs->static_config.resize_mode,
                        scs->static_config.aq_mode,
                        allintra);
@@ -3654,20 +3618,6 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
 
     scs->static_config.source_width  = scs->max_input_luma_width;
     scs->static_config.source_height = scs->max_input_luma_height;
-    if (scs->static_config.superres_mode > SUPERRES_NONE) {
-        if (scs->static_config.tile_rows || scs->static_config.tile_columns) {
-            // disable tiles if super-res is on
-            SVT_WARN("Tiles will be disabled when super resolution is enabled!\n");
-            scs->static_config.tile_rows    = 0;
-            scs->static_config.tile_columns = 0;
-        }
-        if (scs->static_config.superres_mode == SUPERRES_RANDOM) {
-            SVT_WARN(
-                "Super resolution random mode is designed for test and debugging purpose,\n"
-                "it creates array of picture buffers for all scaling denominators (up to 8) of each reference frame.\n"
-                "This mode retains a significant amount of memory, much more than other modes!\n");
-        }
-    }
     if (scs->static_config.resize_mode > RESIZE_NONE) {
         if (scs->static_config.tile_rows || scs->static_config.tile_columns) {
             // disable tiles if resize is on
@@ -4387,18 +4337,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     scs->static_config.enable_tf          = scs->allintra ? 0 : config_struct->enable_tf;
     scs->static_config.enable_tf_key      = config_struct->enable_tf && config_struct->enable_tf_key;
     scs->static_config.enable_overlays    = config_struct->enable_overlays;
-    scs->static_config.superres_mode      = config_struct->superres_mode;
-    scs->static_config.superres_denom     = config_struct->superres_denom;
-    scs->static_config.superres_kf_denom  = config_struct->superres_kf_denom;
-    scs->static_config.superres_qthres    = config_struct->superres_qthres;
-    scs->static_config.superres_kf_qthres = config_struct->superres_kf_qthres;
-
-    if (scs->static_config.superres_mode == SUPERRES_AUTO) {
-        // TODO: set search mode based on preset
-        //scs->static_config.superres_auto_search_type = SUPERRES_AUTO_SOLO;
-        scs->static_config.superres_auto_search_type = SUPERRES_AUTO_DUAL;
-        //scs->static_config.superres_auto_search_type = SUPERRES_AUTO_ALL;
-    }
 
     scs->static_config.resize_mode     = config_struct->resize_mode;
     scs->static_config.resize_denom    = config_struct->resize_denom;
@@ -5122,10 +5060,6 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
                 input_ptr->flags = SVT_BUFFERFLAG_EOS;
                 SVT_ERROR(
                     "Resolution cannot be changed to anything greater than the original picture width and height\n");
-                return SVT_ErrorBadParameter;
-            } else if (scs->static_config.superres_mode > SUPERRES_NONE) {
-                input_ptr->flags = SVT_BUFFERFLAG_EOS;
-                SVT_ERROR("Resolution change on the fly is not supported when Super-Resolution mode is on\n");
                 return SVT_ErrorBadParameter;
             } else if (scs->static_config.resize_mode != RESIZE_NONE) {
                 input_ptr->flags = SVT_BUFFERFLAG_EOS;

@@ -354,9 +354,9 @@ void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const i
     int32_t        x_range    = scs->seq_header.sb_size == SV1_BLOCK_128X128 ? (MAX_MIB_SIZE >> scale_horz)
                                                                              : (SB64_MIB_SIZE >> scale_horz);
 
-    if (pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
-        // the boundary of last column should use the actual width for frame might be downscaled in
-        // super resolution
+    if (pcs->ppcs->frame_resize_enabled) {
+        // the boundary of last column should use the actual width for frame might be downscaled by
+        // frame resize
         const uint32_t     sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
         PictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
@@ -482,9 +482,9 @@ void svt_av2_filter_block_plane_horz(const PictureControlSet* const pcs, const i
 
     uint32_t mi_stride = pcs->mi_stride;
 
-    if (pcs->ppcs->frame_superres_enabled || pcs->ppcs->frame_resize_enabled) {
-        // the boundary of last column should use the actual width for frames might be downscaled in
-        // super resolution
+    if (pcs->ppcs->frame_resize_enabled) {
+        // the boundary of last column should use the actual width for frames might be downscaled by
+        // frame resize
         const uint32_t     sb_size = (scs->seq_header.sb_size == SV1_BLOCK_128X128) ? 128 : 64;
         PictureBufferDesc* pic_ptr = pcs->ppcs->enhanced_pic;
         if (mi_col == (pic_ptr->width / sb_size * sb_size) >> MI_SIZE_LOG2) {
@@ -1146,7 +1146,7 @@ SvtErrorType svt_av2_pick_filter_level(PictureBufferDesc* srcBuffer, // source i
         lf->filter_level_v  = filter_level[3];
     } else {
         uint16_t padding = scs->super_block_size + 32;
-        if (scs->static_config.superres_mode > SUPERRES_NONE || scs->static_config.resize_mode > RESIZE_NONE) {
+        if (scs->static_config.resize_mode > RESIZE_NONE) {
             padding += scs->super_block_size;
         }
         PictureBufferDescInitData temp_lf_recon_desc_init_data;

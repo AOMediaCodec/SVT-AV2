@@ -18,13 +18,7 @@
 /**************************************
  * Enums
  **************************************/
-typedef enum PicType {
-    SVT_PIC_INVALID        = 0,
-    SVT_PIC_INPUT          = 1,
-    SVT_PIC_REFERENCE      = 2,
-    SVT_PIC_FEEDBACK       = 3,
-    SVT_PIC_SUPERRES_INPUT = 4
-} PicType;
+typedef enum PicType { SVT_PIC_INVALID = 0, SVT_PIC_INPUT = 1, SVT_PIC_REFERENCE = 2, SVT_PIC_FEEDBACK = 3 } PicType;
 
 /**************************************
  * Picture Demux Results

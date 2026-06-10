@@ -35,7 +35,6 @@ extern "C" {
 
 #define TASK_PAME 0
 #define TASK_TFME 1
-#define TASK_SUPERRES_RE_ME 3
 #define TASK_DG_DETECTOR_HME 4
 #define MAX_TPL_GROUP_SIZE 512 //enough to cover 6L gop
 
@@ -948,9 +947,6 @@ typedef enum ATTRIBUTE_PACKED {
 } RestorationType;
 
 #define SCALE_NUMERATOR 8
-#define SUPERRES_SCALE_BITS 3
-#define SUPERRES_SCALE_DENOMINATOR_MIN (SCALE_NUMERATOR + 1)
-#define NUM_SR_SCALES 8 // number of super-res scales
 #define NUM_RESIZE_SCALES 9 // number of resize scales, index 0~8 means 8/8~8/16 and index 9 means 3/4 for dynamic mode
 #define SCALE_DENOMINATOR_MAX 16 // maximum scaling denominator is 16
 #define SCALE_THREE_QUATER 17 // 3/4 of resize dynamic mode is defined as 17
@@ -1530,9 +1526,6 @@ void(*error_handler)(
 #define LOG_MIN_BLOCK_SIZE                          3
 #define MIN_BLOCK_SIZE                              (1 << LOG_MIN_BLOCK_SIZE)
 
-// super-resolution definitions
-#define MIN_SUPERRES_DENOM                          8
-#define MAX_SUPERRES_DENOM                          16
 
 // reference scaling definitions
 #define MIN_RESIZE_DENOM                            8

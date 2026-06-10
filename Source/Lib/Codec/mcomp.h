@@ -111,6 +111,7 @@ extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
 extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree_pruned;
 
 int svt_aom_fp_mv_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
+int svt_aom_fp_mvsad_err_cost(const Mv* mv, const svt_mv_cost_param* mv_cost_params);
 
 static INLINE void svt_av2_set_subpel_mv_search_range(SubpelMvLimits* subpel_limits, const FullMvLimits* mv_limits,
                                                       const Mv* ref_mv) {

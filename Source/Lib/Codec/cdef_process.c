@@ -25,7 +25,7 @@
 #include "utility.h"
 #include "pcs.h"
 #include "resize.h"
-#include "super_res.h"
+#include "resize_util.h"
 
 static void set_unscaled_input_16bit(PictureControlSet* pcs) {
     PictureBufferDesc* input_pic  = pcs->ppcs->enhanced_unscaled_pic;
@@ -40,168 +40,6 @@ static void set_unscaled_input_16bit(PictureControlSet* pcs) {
             (uint16_t*)output_pic->y_buffer, (uint16_t*)output_pic->u_buffer, (uint16_t*)output_pic->v_buffer};
         svt_aom_pack_2d_pic(input_pic, planes);
     }
-}
-
-static SvtErrorType copy_recon_enc(SequenceControlSet* scs, PictureBufferDesc* recon_picture_src,
-                                   PictureBufferDesc* recon_picture_dst, int num_planes, int skip_copy) {
-    recon_picture_dst->border       = recon_picture_src->border;
-    recon_picture_dst->width        = recon_picture_src->width;
-    recon_picture_dst->height       = recon_picture_src->height;
-    recon_picture_dst->max_width    = recon_picture_src->max_width;
-    recon_picture_dst->max_height   = recon_picture_src->max_height;
-    recon_picture_dst->bit_depth    = recon_picture_src->bit_depth;
-    recon_picture_dst->color_format = recon_picture_src->color_format;
-
-    recon_picture_dst->y_stride = recon_picture_src->y_stride;
-    recon_picture_dst->u_stride = recon_picture_src->u_stride;
-    recon_picture_dst->v_stride = recon_picture_src->v_stride;
-
-    recon_picture_dst->luma_size   = recon_picture_src->luma_size;
-    recon_picture_dst->chroma_size = recon_picture_src->chroma_size;
-    recon_picture_dst->packed_flag = recon_picture_src->packed_flag;
-
-    recon_picture_dst->y_stride_bit_inc = recon_picture_src->y_stride_bit_inc;
-    recon_picture_dst->u_stride_bit_inc = recon_picture_src->u_stride_bit_inc;
-    recon_picture_dst->v_stride_bit_inc = recon_picture_src->v_stride_bit_inc;
-
-    recon_picture_dst->buffer_enable_mask = scs->seq_header.color_config.mono_chrome ? PICTURE_BUFFER_DESC_LUMA_MASK
-                                                                                     : PICTURE_BUFFER_DESC_FULL_MASK;
-
-    int      ss_x            = scs->subsampling_x;
-    int      ss_y            = scs->subsampling_y;
-    uint32_t bytes_per_pixel = scs->is_16bit_pipeline ? 2 : 1;
-
-    // Get frame size to alloc
-    uint32_t alloc_sz       = 0;
-    uint32_t buffer_size[3] = {0};
-    if (recon_picture_dst->buffer_enable_mask & PICTURE_BUFFER_DESC_Y_FLAG) {
-        alloc_sz += buffer_size[0] = recon_picture_dst->luma_size * bytes_per_pixel;
-    }
-
-    if (recon_picture_dst->buffer_enable_mask & PICTURE_BUFFER_DESC_Cb_FLAG) {
-        alloc_sz += buffer_size[1] = recon_picture_dst->chroma_size * bytes_per_pixel;
-    }
-
-    if (recon_picture_dst->buffer_enable_mask & PICTURE_BUFFER_DESC_Cr_FLAG) {
-        alloc_sz += buffer_size[2] = recon_picture_dst->chroma_size * bytes_per_pixel;
-    }
-
-    // Allocate the Picture Buffers (luma & chroma)
-    SVT_CALLOC_ALIGNED_ARRAY(recon_picture_dst->buffer_alloc, alloc_sz);
-    recon_picture_dst->buffer_alloc_sz = alloc_sz;
-    uint32_t assigned_space            = 0;
-    if (recon_picture_dst->buffer_enable_mask & PICTURE_BUFFER_DESC_Y_FLAG) {
-        recon_picture_dst->y_buffer = recon_picture_dst->buffer_alloc +
-            (recon_picture_dst->border + (recon_picture_dst->y_stride * recon_picture_dst->border)) * bytes_per_pixel;
-        assigned_space += buffer_size[0];
-    } else {
-        recon_picture_dst->y_buffer = NULL;
-    }
-
-    if (recon_picture_dst->buffer_enable_mask & PICTURE_BUFFER_DESC_Cb_FLAG) {
-        recon_picture_dst->u_buffer = recon_picture_dst->buffer_alloc + assigned_space +
-            ((recon_picture_dst->border >> ss_x) +
-             (recon_picture_dst->u_stride * (recon_picture_dst->border >> ss_y))) *
-                bytes_per_pixel;
-        assigned_space += buffer_size[1];
-    } else {
-        recon_picture_dst->u_buffer = NULL;
-    }
-
-    if (recon_picture_dst->buffer_enable_mask & PICTURE_BUFFER_DESC_Cr_FLAG) {
-        recon_picture_dst->v_buffer = recon_picture_dst->buffer_alloc + assigned_space +
-            ((recon_picture_dst->border >> ss_x) +
-             (recon_picture_dst->v_stride * (recon_picture_dst->border >> ss_y))) *
-                bytes_per_pixel;
-        assigned_space += buffer_size[2];
-    } else {
-        recon_picture_dst->v_buffer = NULL;
-    }
-    assert(assigned_space == alloc_sz);
-
-    int use_highbd = scs->is_16bit_pipeline;
-
-    if (!skip_copy) {
-        assert(num_planes <= MAX_PLANES);
-        for (int plane = 0; plane < num_planes; ++plane) {
-            uint8_t *src_buf, *dst_buf;
-            int32_t  src_stride, dst_stride;
-
-            int sub_x = plane ? scs->subsampling_x : 0;
-            int sub_y = plane ? scs->subsampling_y : 0;
-
-            src_buf    = recon_picture_src->buffer[plane];
-            src_stride = recon_picture_src->stride[plane];
-            dst_buf    = recon_picture_dst->buffer[plane];
-            dst_stride = recon_picture_dst->stride[plane];
-
-            int height = ((recon_picture_src->height + sub_y) >> sub_y);
-            for (int row = 0; row < height; ++row) {
-                svt_memcpy(
-                    dst_buf, src_buf, ((recon_picture_src->width + sub_x) >> sub_x) * sizeof(*src_buf) << use_highbd);
-                src_buf += src_stride << use_highbd;
-                dst_buf += dst_stride << use_highbd;
-            }
-        }
-    }
-
-    return SVT_ErrorNone;
-}
-
-static void svt_av2_superres_upscale_frame(struct Av1Common* cm, PictureControlSet* pcs, SequenceControlSet* scs) {
-    // Set these parameters for testing since they are not correctly populated yet
-    PictureBufferDesc* recon_ptr;
-
-    bool is_16bit = scs->is_16bit_pipeline;
-
-    svt_aom_get_recon_pic(pcs, &recon_ptr, is_16bit);
-
-    uint16_t  ss_x       = scs->subsampling_x;
-    uint16_t  ss_y       = scs->subsampling_y;
-    const int num_planes = scs->seq_header.color_config.mono_chrome ? 1 : MAX_PLANES;
-
-    PictureBufferDesc  recon_pic_temp;
-    PictureBufferDesc* ps_recon_pic_temp;
-    ps_recon_pic_temp = &recon_pic_temp;
-
-    SvtErrorType return_error = copy_recon_enc(scs, recon_ptr, ps_recon_pic_temp, num_planes, 0);
-
-    if (return_error != SVT_ErrorNone) {
-        ps_recon_pic_temp = NULL;
-        assert(0);
-    }
-
-    PictureBufferDesc* src = ps_recon_pic_temp;
-    PictureBufferDesc* dst = recon_ptr;
-
-    // get the bit-depth from the encoder config instead of from the recon ptr
-    int bit_depth = scs->static_config.encoder_bit_depth;
-
-    assert(num_planes <= MAX_PLANES);
-    for (int plane = 0; plane < num_planes; ++plane) {
-        uint8_t *src_buf, *dst_buf;
-        int32_t  src_stride, dst_stride;
-
-        int sub_x  = plane ? ss_x : 0;
-        int sub_y  = plane ? ss_y : 0;
-        src_buf    = src->buffer[plane];
-        src_stride = src->stride[plane];
-        dst_buf    = dst->buffer[plane];
-        dst_stride = dst->stride[plane];
-
-        svt_av2_upscale_normative_rows(cm,
-                                       (const uint8_t*)src_buf,
-                                       src_stride,
-                                       dst_buf,
-                                       dst_stride,
-                                       (src->height + sub_y) >> sub_y,
-                                       sub_x,
-                                       bit_depth,
-                                       is_16bit);
-    }
-
-    // free the memory
-    SVT_FREE_ALIGNED_ARRAY(ps_recon_pic_temp->buffer_alloc);
 }
 
 /**************************************
@@ -612,10 +450,6 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                 }
             }
 
-            // ------- start: Normative upscaling - super-resolution tool
-            if (frm_hdr->allow_intrabc == 0 && pcs->ppcs->frame_superres_enabled) {
-                svt_av2_superres_upscale_frame(cm, pcs, scs);
-            }
             if (scs->static_config.resize_mode != RESIZE_NONE) {
                 PictureBufferDesc* recon = NULL;
                 svt_aom_get_recon_pic(pcs, &recon, is_16bit);
@@ -629,7 +463,7 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                     // downscale input picture if recon is resized
                     bool is_resized = recon->width != input_pic->width || recon->height != input_pic->height;
                     if (is_resized) {
-                        superres_params_type spr_params = {recon->width, recon->height, 0};
+                        resize_params_type spr_params = {recon->width, recon->height};
                         svt_aom_downscaled_source_buffer_desc_ctor(&scaled_input_pic, input_pic, spr_params);
                         svt_aom_resize_frame(input_pic,
                                              scaled_input_pic,
@@ -644,7 +478,6 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                     }
                 }
             }
-            // ------- end: Normative upscaling - super-resolution tool
 
             pcs->rest_segments_column_count = scs->rest_segment_column_count;
             pcs->rest_segments_row_count    = scs->rest_segment_row_count;
