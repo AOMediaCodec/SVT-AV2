@@ -28,6 +28,7 @@
 #include "common_dsp_rtcd.h"
 #include "metadata_handle.h"
 #include "enc_mode_config.h"
+#include "avm_compat/av2/common/level.h"
 
 typedef struct ResourceCoordinationContext {
     Fifo*                       input_cmd_fifo_ptr;
@@ -340,7 +341,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     memset(p, 0, sizeof(*p));
 
     p->seq_profile_idc   = MAIN_420_10_IP0; /* 0 */
-    p->seq_max_level_idx = SEQ_LEVEL_2_0; /* 0 */
+    p->seq_max_level_idx = set_bitstream_level_tier(
+        scs->seq_header.max_frame_width, scs->seq_header.max_frame_height, scs->frame_rate, NULL);
     p->bit_depth         = 8;
     p->subsampling_x     = 1; /* 4:2:0 */
     p->subsampling_y     = 1;
