@@ -345,7 +345,7 @@ class ConvolveScaleTestBase : public ::testing::Test {
 
     int width_, height_, bd_;
     int subpel_x_, subpel_y_;
-    InterpFilterParams filter_x_, filter_y_;
+    SV1_InterpFilterParams filter_x_, filter_y_;
     TestImage<SrcPixel> *image_;
     ConvolveParams convolve_params_;
 };
@@ -354,8 +354,8 @@ typedef tuple<int, int> BlockDimension;
 
 typedef void (*LowbdConvolveFunc)(const uint8_t *src, int src_stride,
                                   uint8_t *dst, int dst_stride, int w, int h,
-                                  const InterpFilterParams *filter_params_x,
-                                  const InterpFilterParams *filter_params_y,
+                                  const SV1_InterpFilterParams *filter_params_x,
+                                  const SV1_InterpFilterParams *filter_params_y,
                                   const int subpel_x_qn, const int x_step_qn,
                                   const int subpel_y_qn, const int y_step_qn,
                                   ConvolveParams *conv_params);
@@ -479,13 +479,12 @@ INSTANTIATE_TEST_SUITE_P(
 
 #endif  // ARCH_AARCH64
 
-typedef void (*HighbdConvolveFunc)(const uint16_t *src, int src_stride,
-                                   uint16_t *dst, int dst_stride, int w, int h,
-                                   const InterpFilterParams *filter_params_x,
-                                   const InterpFilterParams *filter_params_y,
-                                   const int subpel_x_qn, const int x_step_qn,
-                                   const int subpel_y_qn, const int y_step_qn,
-                                   ConvolveParams *conv_params, int bd);
+typedef void (*HighbdConvolveFunc)(
+    const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride, int w,
+    int h, const SV1_InterpFilterParams *filter_params_x,
+    const SV1_InterpFilterParams *filter_params_y, const int subpel_x_qn,
+    const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
+    ConvolveParams *conv_params, int bd);
 
 // Test parameter list:
 //  <tst_fun, dims, bd>

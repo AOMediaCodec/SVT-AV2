@@ -859,10 +859,10 @@
 //     return 0;
 //   }
 // }
-
-// #define IS_BACKWARD_REF_FRAME(ref_frame) \
-//   (get_dir_rank(cm, ref_frame, NULL) == 1)
-
+/*
+#define IS_BACKWARD_REF_FRAME(ref_frame) \
+  (get_dir_rank(cm, ref_frame, NULL) == 1)
+*/
 // int av2_get_reference_mode_context(const AV2_COMMON *cm,
 //                                    const MACROBLOCKD *xd) {
 //   (void)cm;
@@ -908,20 +908,17 @@
 // The context for reference frame is defined by comparing A) the count of
 // rank n references and B) the count of rank > n references in the neighboring
 // blocks. Context will be 0 if A<B, 1 if A=B, and 2 if A>B.
-int av2_get_ref_pred_context(const MACROBLOCKD *xd, MV_REFERENCE_FRAME ref,
-                             int num_total_refs) {
-  const uint8_t *const ref_counts = &xd->neighbors_ref_counts[0];
-  const int this_ref_count = ref_counts[ref];
-  int next_refs_count = 0;
+int av2_get_ref_pred_context(const MACROBLOCKD* xd, MV_REFERENCE_FRAME ref, int num_total_refs) {
+    const uint8_t* const ref_counts      = &xd->neighbors_ref_counts[0];
+    const int            this_ref_count  = ref_counts[ref];
+    int                  next_refs_count = 0;
 
-  for (int i = ref + 1; i < num_total_refs; i++) {
-    next_refs_count += ref_counts[i];
-  }
+    for (int i = ref + 1; i < num_total_refs; i++) {
+        next_refs_count += ref_counts[i];
+    }
 
-  const int pred_context = (this_ref_count == next_refs_count)
-                               ? 1
-                               : ((this_ref_count < next_refs_count) ? 0 : 2);
+    const int pred_context = (this_ref_count == next_refs_count) ? 1 : ((this_ref_count < next_refs_count) ? 0 : 2);
 
-  assert(pred_context >= 0 && pred_context < REF_CONTEXTS);
-  return pred_context;
+    assert(pred_context >= 0 && pred_context < REF_CONTEXTS);
+    return pred_context;
 }

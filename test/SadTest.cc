@@ -1608,5 +1608,4 @@ typedef void (*PmeSadLoopKernel)(
     int16_t search_position_start_y, int16_t search_area_width,
     int16_t search_area_height, int16_t search_step, int16_t mvx, int16_t mvy);
 
-
 }  // namespace

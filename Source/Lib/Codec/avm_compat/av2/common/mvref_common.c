@@ -825,6 +825,7 @@ static AVM_INLINE void add_ref_mv_candidate(
     int* drl_dr_single_pr_count) {
     UNUSED(mi_row_cand);
     UNUSED(mi_col_cand);
+    UNUSED(gm_params);
     if (!is_inter_block(candidate, SHARED_PART)) {
         return;
     }
@@ -1135,9 +1136,9 @@ static AVM_INLINE void add_ref_mv_candidate(
                 int_mv this_refmv[2];
 
                 for (ref = 0; ref < 2; ++ref) {
-                    //if (is_global_mv_block(candidate, gm_params[rf[ref]].wmtype)) {  //CHKN TODO 
+                    //if (is_global_mv_block(candidate, gm_params[rf[ref]].wmtype)) {  //CHKN TODO
                     //    this_refmv[ref] = gm_mv_candidates[ref];
-                    //} else 
+                    //} else
                     {
                         this_refmv[ref] = get_block_mv(candidate, submi, ref);
                     }

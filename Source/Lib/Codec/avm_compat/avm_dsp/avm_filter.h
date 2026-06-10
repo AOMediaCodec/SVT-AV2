@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -56,4 +56,4 @@
 // }  // extern "C"
 // #endif
 //
-#endif  // AVM_AVM_DSP_AVM_FILTER_H_
+#endif // AVM_AVM_DSP_AVM_FILTER_H_

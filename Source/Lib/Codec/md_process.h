@@ -276,7 +276,6 @@ typedef struct MdNsqMotionSearchCtrls {
     uint8_t full_pel_search_height;
 } MdNsqMotionSearchCtrls;
 
-
 typedef struct MdPmeCtrls {
     // 0: PME search @ MD OFF; 1: PME search @ MD ON
     uint8_t enabled;

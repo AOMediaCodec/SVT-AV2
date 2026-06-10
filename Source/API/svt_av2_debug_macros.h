@@ -37,7 +37,7 @@ extern "C" {
 
 // Debugging macros
 #define SHUT_PD0            1
-#define USE_FIXED_PART      0 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
+#define USE_FIXED_PART      8 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
 #if USE_FIXED_PART
 #define SHUT_NSQ            1 // Disable NSQ
 #else
@@ -50,15 +50,16 @@ extern "C" {
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
 #define SHUT_FILTERS        1 // Shut DLF, CDEF, Restoration
-#define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
-#define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
-#define USE_AV2_INTRA_PRED  1 // Use AV2 intra pred
-#define USE_AV2_FULL_LOOP   1 // Use AV2 full loop
-#define GEN_AV2_MVP         1 // Generate AV2 MVP list
-#define BYPASS_ENCDEC       1 // Force bypassing encdec
+#define TEMP_NO_RECON       0 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
+#define USE_REAL_COEFFS     0 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
+#define USE_AV2_INTRA_PRED  0 // Use AV2 intra pred
+#define INJ_AV2_NEW_CANDS   0 // Use AV2 intra pred
+#define USE_AV2_FULL_LOOP   0 // Use AV2 full loop
+#define GEN_AV2_MVP         0 // Generate AV2 MVP list
+#define BYPASS_ENCDEC       0 // Force bypassing encdec
 #define FORCE_ALL_INTRA     0 // Force every frame to be a keyframe since only keyframes are supported for now
 #if !FORCE_ALL_INTRA
-#define FORCE_FLAT_IPP      1 // Force flat IPP when all intra is enabled
+#define FORCE_FLAT_IPP      0 // Force flat IPP when all intra is enabled
 #endif
 
 //FOR DEBUGGING - Do not remove

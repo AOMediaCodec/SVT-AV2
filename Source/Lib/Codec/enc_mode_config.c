@@ -3394,7 +3394,6 @@ static void set_pf_controls(ModeDecisionContext* ctx, uint8_t pf_level) {
     }
 }
 
-
 /*
  * Control Subpel search of ME MV(s)
  */
@@ -6261,9 +6260,9 @@ static void get_max_block_size_allintra(PictureControlSet* pcs, ModeDecisionCont
  * Generate per-SB MD settings (do not change per-PD)
  */
 void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    EncMode    enc_mode          = pcs->enc_mode;
-    const bool rtc_tune          = scs->static_config.rtc;
-    const bool allintra          = scs->allintra;
+    EncMode    enc_mode = pcs->enc_mode;
+    const bool rtc_tune = scs->static_config.rtc;
+    const bool allintra = scs->allintra;
     set_block_based_depth_refinement_controls(ctx, pcs->pic_block_based_depth_refinement_level);
 
     // pic_pred_depth_only shouldn't be changed after this point
@@ -6903,6 +6902,7 @@ Used by svt_aom_sig_deriv_enc_dec and memory allocation
 */
 bool svt_aom_get_disallow_4x4_default(EncMode enc_mode) {
 #if DISALLOW_4X4
+    UNUSED(enc_mode);
     return true;
 #else
     if (enc_mode <= ENC_M2) {
@@ -6915,6 +6915,7 @@ bool svt_aom_get_disallow_4x4_default(EncMode enc_mode) {
 
 bool svt_aom_get_disallow_4x4_rtc(EncMode enc_mode) {
 #if DISALLOW_4X4
+    UNUSED(enc_mode);
     return true;
 #else
     if (enc_mode <= ENC_M2) {
@@ -6927,6 +6928,7 @@ bool svt_aom_get_disallow_4x4_rtc(EncMode enc_mode) {
 
 bool svt_aom_get_disallow_4x4_allintra(EncMode enc_mode) {
 #if DISALLOW_4X4
+    UNUSED(enc_mode);
     return true;
 #else
     if (enc_mode <= ENC_M3) {
@@ -7818,7 +7820,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_default(enc_mode, is_base, sc_class1);
 
-
     // Set the level for NSQ me-search
     pcs->md_nsq_mv_search_level = 2;
     // Set the level for PME search
@@ -8329,7 +8330,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_rtc(enc_mode, scs->use_flat_ipp);
 
-
     // Set the level for NSQ me-search
     pcs->md_nsq_mv_search_level = 2;
     // Set the level for PME search
@@ -8613,7 +8613,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     // Set the level for nic
     pcs->nic_level = svt_aom_get_nic_level_allintra(enc_mode);
-
 
     // Set the level for NSQ me-search
     pcs->md_nsq_mv_search_level = 0;

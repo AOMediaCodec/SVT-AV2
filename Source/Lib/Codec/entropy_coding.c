@@ -827,6 +827,7 @@ int av2_get_intra_inter_context(const MACROBLOCKD* xd) {
         return 0;
     }
 }
+
 void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_writer* w, BLOCK_SIZE bsize) {
     MACROBLOCKD*              xd   = &x->e_mbd;
     const MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -1052,6 +1053,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
         }
     }
 }
+
 //------------- AV2 section ----------------------
 #define ENC_MISMATCH_DEBUG 0
 
@@ -1078,75 +1080,76 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
 //     int max_bvp_drl_bits, const AV2_COMMON *const cm, MACROBLOCKD *xd,
 //     const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame, avm_writer *w);
 
-static AVM_INLINE void write_inter_mode(
-    avm_writer *w, PREDICTION_MODE mode, FRAME_CONTEXT *ec_ctx,
-    const int16_t mode_ctx, const AV2_COMMON *const cm, const MACROBLOCKD *xd,
-    const MB_MODE_INFO *mbmi, BLOCK_SIZE bsize
+static AVM_INLINE void write_inter_mode(avm_writer* w, PREDICTION_MODE mode, FRAME_CONTEXT* ec_ctx,
+                                        const int16_t mode_ctx, const AV2_COMMON* const cm, const MACROBLOCKD* xd,
+                                        const MB_MODE_INFO* mbmi, BLOCK_SIZE bsize) {
+    UNUSED(cm);
+    UNUSED(xd);
+    UNUSED(bsize);
+    if (is_tip_ref_frame(mbmi->ref_frame[0])) {
+        const int tip_pred_index = tip_pred_mode_to_index[mode - SINGLE_INTER_MODE_START];
+        avm_write_symbol(w, tip_pred_index, ec_ctx->tip_pred_mode_cdf, TIP_PRED_MODES);
+        return;
+    }
 
-) {
-  if (is_tip_ref_frame(mbmi->ref_frame[0])) {
-    const int tip_pred_index =
-        tip_pred_mode_to_index[mode - SINGLE_INTER_MODE_START];
-    avm_write_symbol(w, tip_pred_index, ec_ctx->tip_pred_mode_cdf,
-                     TIP_PRED_MODES);
-    return;
-  }
+    //   if (is_warpmv_mode_allowed(cm, mbmi, bsize)) {
+    //     const int16_t iswarpmvmode_ctx = inter_warpmv_mode_ctx(cm, xd, mbmi);
+    //     const int is_warpmv_or_warp_newmv = (mode == WARPMV || mode == WARP_NEWMV);
+    //     avm_write_symbol(w, is_warpmv_or_warp_newmv,
+    //                      ec_ctx->inter_warp_mode_cdf[iswarpmvmode_ctx], 2);
+    //     if (is_warpmv_or_warp_newmv) {
+    //       if (is_warp_newmv_allowed(cm, xd, mbmi, bsize)) {
+    //         avm_write_symbol(w, mode == WARPMV, ec_ctx->is_warpmv_or_warp_newmv_cdf,
+    //                          2);
+    //       }
+    //       return;
+    //     }
+    //   } else {
+    //     assert(mode != WARPMV);
+    //   }
 
-//   if (is_warpmv_mode_allowed(cm, mbmi, bsize)) {
-//     const int16_t iswarpmvmode_ctx = inter_warpmv_mode_ctx(cm, xd, mbmi);
-//     const int is_warpmv_or_warp_newmv = (mode == WARPMV || mode == WARP_NEWMV);
-//     avm_write_symbol(w, is_warpmv_or_warp_newmv,
-//                      ec_ctx->inter_warp_mode_cdf[iswarpmvmode_ctx], 2);
-//     if (is_warpmv_or_warp_newmv) {
-//       if (is_warp_newmv_allowed(cm, xd, mbmi, bsize)) {
-//         avm_write_symbol(w, mode == WARPMV, ec_ctx->is_warpmv_or_warp_newmv_cdf,
-//                          2);
-//       }
-//       return;
-//     }
-//   } else {
-//     assert(mode != WARPMV);
-//   }
-
-  const int16_t ismode_ctx = inter_single_mode_ctx(mode_ctx);
-  avm_write_symbol(w, mode - SINGLE_INTER_MODE_START,
-                   ec_ctx->inter_single_mode_cdf[ismode_ctx],
-                   INTER_SINGLE_MODES);
+    const int16_t ismode_ctx = inter_single_mode_ctx(mode_ctx);
+    avm_write_symbol(w, mode - SINGLE_INTER_MODE_START, ec_ctx->inter_single_mode_cdf[ismode_ctx], INTER_SINGLE_MODES);
 }
 
-static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx,
-                          FRAME_CONTEXT *ec_ctx, const MB_MODE_INFO *mbmi,
-                          const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame,
-                          avm_writer *w) {
-  (void)mbmi_ext_frame;
-  assert(IMPLIES(mbmi->mode == WARPMV, 0));
-  // Write the DRL index as a sequence of bits encoding a decision tree:
-  // 0 -> 0   10 -> 1   110 -> 2    111 -> 3
-  // Also use the number of reference MVs for a frame type to reduce the
-  // number of bits written if there are less than 4 valid DRL indices.
+static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx, FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO* mbmi,
+                          const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
+    (void)mbmi_ext_frame;
+    assert(IMPLIES(mbmi->mode == WARPMV, 0));
+    // Write the DRL index as a sequence of bits encoding a decision tree:
+    // 0 -> 0   10 -> 1   110 -> 2    111 -> 3
+    // Also use the number of reference MVs for a frame type to reduce the
+    // number of bits written if there are less than 4 valid DRL indices.
 
-  if (!mbmi->skip_mode && mbmi->ref_frame[0] == mbmi->ref_frame[1] &&
-      has_second_drl(mbmi) && mbmi->mode == NEAR_NEARMV)
-    assert(mbmi->ref_mv_idx[0] < mbmi->ref_mv_idx[1]);
-//   if (mbmi->skip_mode)
-//     assert(mbmi->ref_mv_idx[0] <
-//            mbmi_ext_frame->skip_mvp_candidate_list.ref_mv_count);
-//   else
-//     assert(mbmi->ref_mv_idx[0] < mbmi_ext_frame->ref_mv_count[0]);
-  if (has_second_drl(mbmi))
-    assert(mbmi->ref_mv_idx[1] < mbmi_ext_frame->ref_mv_count[1]);
-  assert(mbmi->ref_mv_idx[0] < max_drl_bits + 1);
-  if (has_second_drl(mbmi)) assert(mbmi->ref_mv_idx[1] < max_drl_bits + 1);
-  for (int ref = 0; ref < 1 + has_second_drl(mbmi); ref++) {
-    for (int idx = 0; idx < max_drl_bits; ++idx) {
-      if (ref && !mbmi->skip_mode && mbmi->ref_frame[0] == mbmi->ref_frame[1] &&
-          mbmi->mode == NEAR_NEARMV && idx <= mbmi->ref_mv_idx[0])
-        continue;
-      avm_cdf_prob *drl_cdf = av2_get_drl_cdf(mbmi, ec_ctx, mode_ctx, idx);
-      avm_write_symbol(w, mbmi->ref_mv_idx[ref] != idx, drl_cdf, 2);
-      if (mbmi->ref_mv_idx[ref] == idx) break;
+    if (!mbmi->skip_mode && mbmi->ref_frame[0] == mbmi->ref_frame[1] && has_second_drl(mbmi) &&
+        mbmi->mode == NEAR_NEARMV) {
+        assert(mbmi->ref_mv_idx[0] < mbmi->ref_mv_idx[1]);
     }
-  }
+    //   if (mbmi->skip_mode)
+    //     assert(mbmi->ref_mv_idx[0] <
+    //            mbmi_ext_frame->skip_mvp_candidate_list.ref_mv_count);
+    //   else
+    //     assert(mbmi->ref_mv_idx[0] < mbmi_ext_frame->ref_mv_count[0]);
+    if (has_second_drl(mbmi)) {
+        assert(mbmi->ref_mv_idx[1] < mbmi_ext_frame->ref_mv_count[1]);
+    }
+    assert(mbmi->ref_mv_idx[0] < max_drl_bits + 1);
+    if (has_second_drl(mbmi)) {
+        assert(mbmi->ref_mv_idx[1] < max_drl_bits + 1);
+    }
+    for (int ref = 0; ref < 1 + has_second_drl(mbmi); ref++) {
+        for (int idx = 0; idx < max_drl_bits; ++idx) {
+            if (ref && !mbmi->skip_mode && mbmi->ref_frame[0] == mbmi->ref_frame[1] && mbmi->mode == NEAR_NEARMV &&
+                idx <= mbmi->ref_mv_idx[0]) {
+                continue;
+            }
+            avm_cdf_prob* drl_cdf = av2_get_drl_cdf(mbmi, ec_ctx, mode_ctx, idx);
+            avm_write_symbol(w, mbmi->ref_mv_idx[ref] != idx, drl_cdf, 2);
+            if (mbmi->ref_mv_idx[ref] == idx) {
+                break;
+            }
+        }
+    }
 }
 
 // static void write_warp_ref_idx(FRAME_CONTEXT *ec_ctx, const MB_MODE_INFO *mbmi,
@@ -1205,50 +1208,54 @@ static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx,
 //   }
 // }
 
-static AVM_INLINE void write_inter_compound_mode(MACROBLOCKD *xd, avm_writer *w,
-                                                 PREDICTION_MODE mode,
-                                                 const AV2_COMMON *cm,
-                                                 const MB_MODE_INFO *const mbmi,
+static AVM_INLINE void write_inter_compound_mode(MACROBLOCKD* xd, avm_writer* w, PREDICTION_MODE mode,
+                                                 const AV2_COMMON* cm, const MB_MODE_INFO* const mbmi,
                                                  const int16_t mode_ctx) {
-  assert(is_inter_compound_mode(mode));
+    UNUSED(xd);
+    UNUSED(w);
+    UNUSED(mode);
+    UNUSED(cm);
+    UNUSED(mbmi);
+    UNUSED(mode_ctx);
+    assert(is_inter_compound_mode(mode));
 
-//   const int comp_mode_idx = opfl_get_comp_idx(mode);
-//   if (is_new_nearmv_pred_mode_disallowed(mbmi)) {
-//     assert(comp_mode_idx <= INTER_COMPOUND_SAME_REFS_TYPES);
-//     const int signal_mode_idx = comp_mode_idx_to_mode_signal_idx[comp_mode_idx];
-//     avm_write_symbol(w, signal_mode_idx,
-//                      xd->tile_ctx->inter_compound_mode_same_refs_cdf[mode_ctx],
-//                      INTER_COMPOUND_SAME_REFS_TYPES);
-//   } else {
-//     const bool is_joint = (comp_mode_idx == INTER_COMPOUND_OFFSET(JOINT_NEWMV));
-//     avm_write_symbol(w, is_joint,
-//                      xd->tile_ctx->inter_compound_mode_is_joint_cdf
-//                          [get_inter_compound_mode_is_joint_context(cm, mbmi)],
-//                      NUM_OPTIONS_IS_JOINT);
+    //   const int comp_mode_idx = opfl_get_comp_idx(mode);
+    //   if (is_new_nearmv_pred_mode_disallowed(mbmi)) {
+    //     assert(comp_mode_idx <= INTER_COMPOUND_SAME_REFS_TYPES);
+    //     const int signal_mode_idx = comp_mode_idx_to_mode_signal_idx[comp_mode_idx];
+    //     avm_write_symbol(w, signal_mode_idx,
+    //                      xd->tile_ctx->inter_compound_mode_same_refs_cdf[mode_ctx],
+    //                      INTER_COMPOUND_SAME_REFS_TYPES);
+    //   } else {
+    //     const bool is_joint = (comp_mode_idx == INTER_COMPOUND_OFFSET(JOINT_NEWMV));
+    //     avm_write_symbol(w, is_joint,
+    //                      xd->tile_ctx->inter_compound_mode_is_joint_cdf
+    //                          [get_inter_compound_mode_is_joint_context(cm, mbmi)],
+    //                      NUM_OPTIONS_IS_JOINT);
 
-//     if (!is_joint) {
-//       avm_write_symbol(
-//           w, comp_mode_idx,
-//           xd->tile_ctx->inter_compound_mode_non_joint_type_cdf[mode_ctx],
-//           NUM_OPTIONS_NON_JOINT_TYPE);
-//     }
-//   }
+    //     if (!is_joint) {
+    //       avm_write_symbol(
+    //           w, comp_mode_idx,
+    //           xd->tile_ctx->inter_compound_mode_non_joint_type_cdf[mode_ctx],
+    //           NUM_OPTIONS_NON_JOINT_TYPE);
+    //     }
+    //   }
 
-//   if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
-//       opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) {
-//     const int use_optical_flow = mode >= NEAR_NEARMV_OPTFLOW;
-//     const int allow_translational_refinement =
-//         is_translational_refinement_allowed(
-//             cm, mbmi->sb_type[xd->tree_type == CHROMA_PART], xd,
-//             comp_idx_to_opfl_mode[comp_mode_idx]);
-//     if (allow_translational_refinement) {
-//       const int opfl_ctx =
-//           get_optflow_context(comp_idx_to_opfl_mode[comp_mode_idx]);
-//       avm_write_symbol(w, use_optical_flow,
-//                        xd->tile_ctx->use_optflow_cdf[opfl_ctx], 2);
-//     }
-//   }
- }
+    //   if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
+    //       opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) {
+    //     const int use_optical_flow = mode >= NEAR_NEARMV_OPTFLOW;
+    //     const int allow_translational_refinement =
+    //         is_translational_refinement_allowed(
+    //             cm, mbmi->sb_type[xd->tree_type == CHROMA_PART], xd,
+    //             comp_idx_to_opfl_mode[comp_mode_idx]);
+    //     if (allow_translational_refinement) {
+    //       const int opfl_ctx =
+    //           get_optflow_context(comp_idx_to_opfl_mode[comp_mode_idx]);
+    //       avm_write_symbol(w, use_optical_flow,
+    //                        xd->tile_ctx->use_optflow_cdf[opfl_ctx], 2);
+    //     }
+    //   }
+}
 
 // static void write_tx_partition(MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
 //                                TX_SIZE max_tx_size, int blk_row, int blk_col,
@@ -1316,6 +1323,7 @@ static int write_skip(const AV2_COMMON* cm, const MACROBLOCKD* xd, int segment_i
         return skip_txfm;
     }
 }
+
 // static BruActiveMode write_bru_mode(const AV2_COMMON *cm,
 //                                     const TileInfo *const tile,
 //                                     const int mi_col, const int mi_row,
@@ -1364,7 +1372,6 @@ static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* x
     FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
     avm_write_symbol(w, is_inter, ec_ctx->intra_inter_cdf[ctx], 2);
 }
-
 
 // static void write_wedge_mode(avm_writer *w, FRAME_CONTEXT *ec_ctx,
 //                              const BLOCK_SIZE bsize, const int8_t wedge_index) {
@@ -1450,79 +1457,82 @@ static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* x
 //   }
 // }
 
-static AVM_INLINE void write_motion_mode(
-    const AV2_COMMON *cm, MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
-    const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame, avm_writer *w) {
-  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-  const int allowed_motion_modes =  (1 << SIMPLE_TRANSLATION); //CHKN TODO  TEMP 
-      //motion_mode_allowed(cm, xd, mbmi_ext_frame->ref_mv_stack[0], mbmi);
-  assert((allowed_motion_modes & (1 << mbmi->motion_mode)) != 0);
-  assert((cm->features.enabled_motion_modes & (1 << mbmi->motion_mode)) != 0);
+static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, const MB_MODE_INFO* mbmi,
+                                         const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
+    UNUSED(cm);
+    UNUSED(xd);
+    UNUSED(mbmi_ext_frame);
+    UNUSED(w);
+    //const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+    //const int allowed_motion_modes =  (1 << SIMPLE_TRANSLATION); //CHKN TODO  TEMP
+    //motion_mode_allowed(cm, xd, mbmi_ext_frame->ref_mv_stack[0], mbmi);
+    //assert((allowed_motion_modes & (1 << mbmi->motion_mode)) != 0);
+    assert((cm->features.enabled_motion_modes & (1 << mbmi->motion_mode)) != 0);
 
-  MOTION_MODE motion_mode = mbmi->motion_mode;
+    //MOTION_MODE motion_mode = mbmi->motion_mode;
 
-  if (mbmi->mode == WARPMV) {
-    assert(mbmi->motion_mode == WARP_DELTA);
-    return;
-  }
+    if (mbmi->mode == WARPMV) {
+        assert(mbmi->motion_mode == WARP_DELTA);
+        return;
+    }
 
-//   if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
-//     if (!((allowed_motion_modes & (1 << WARP_CAUSAL)) ||
-//           (allowed_motion_modes & (1 << WARP_DELTA))))
-//       return;
+    //   if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
+    //     if (!((allowed_motion_modes & (1 << WARP_CAUSAL)) ||
+    //           (allowed_motion_modes & (1 << WARP_DELTA))))
+    //       return;
 
-//     if (allowed_motion_modes & (1 << WARP_EXTEND)) {
-//       const int ctx = av2_get_warp_extend_ctx(xd);
-//       avm_write_symbol(w, motion_mode == WARP_EXTEND,
-//                        xd->tile_ctx->warp_extend_cdf[ctx], 2);
-//       if (motion_mode == WARP_EXTEND) {
-//         return;
-//       }
-//     }
+    //     if (allowed_motion_modes & (1 << WARP_EXTEND)) {
+    //       const int ctx = av2_get_warp_extend_ctx(xd);
+    //       avm_write_symbol(w, motion_mode == WARP_EXTEND,
+    //                        xd->tile_ctx->warp_extend_cdf[ctx], 2);
+    //       if (motion_mode == WARP_EXTEND) {
+    //         return;
+    //       }
+    //     }
 
-//     if (!(allowed_motion_modes & (1 << WARP_DELTA))) return;
+    //     if (!(allowed_motion_modes & (1 << WARP_DELTA))) return;
 
-//     if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
-//       const int ctx = av2_get_warp_causal_ctx(xd);
-//       avm_write_symbol(w, motion_mode == WARP_CAUSAL,
-//                        xd->tile_ctx->warp_causal_cdf[ctx], 2);
-//       if (motion_mode == WARP_CAUSAL) {
-//         return;
-//       }
-//     }
+    //     if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
+    //       const int ctx = av2_get_warp_causal_ctx(xd);
+    //       avm_write_symbol(w, motion_mode == WARP_CAUSAL,
+    //                        xd->tile_ctx->warp_causal_cdf[ctx], 2);
+    //       if (motion_mode == WARP_CAUSAL) {
+    //         return;
+    //       }
+    //     }
 
-//     return;
-//   }
+    //     return;
+    //   }
 
-//   if (allowed_motion_modes & (1 << INTERINTRA)) {
-//     const int bsize_group = size_group_lookup[bsize];
-//     avm_write_symbol(w, motion_mode == INTERINTRA,
-//                      xd->tile_ctx->interintra_cdf[bsize_group], 2);
-//     if (motion_mode == INTERINTRA) {
-//       avm_write_symbol(w, mbmi->interintra_mode,
-//                        xd->tile_ctx->interintra_mode_cdf[bsize_group],
-//                        INTERINTRA_MODES);
-//       if (av2_is_wedge_used(bsize)) {
-//         avm_write_symbol(w, mbmi->use_wedge_interintra,
-//                          xd->tile_ctx->wedge_interintra_cdf, 2);
-//         if (mbmi->use_wedge_interintra) {
-//           write_wedge_mode(w, xd->tile_ctx, bsize,
-//                            mbmi->interintra_wedge_index);
-//         }
-//       }
-//       return;
-//     }
-//   }
+    //   if (allowed_motion_modes & (1 << INTERINTRA)) {
+    //     const int bsize_group = size_group_lookup[bsize];
+    //     avm_write_symbol(w, motion_mode == INTERINTRA,
+    //                      xd->tile_ctx->interintra_cdf[bsize_group], 2);
+    //     if (motion_mode == INTERINTRA) {
+    //       avm_write_symbol(w, mbmi->interintra_mode,
+    //                        xd->tile_ctx->interintra_mode_cdf[bsize_group],
+    //                        INTERINTRA_MODES);
+    //       if (av2_is_wedge_used(bsize)) {
+    //         avm_write_symbol(w, mbmi->use_wedge_interintra,
+    //                          xd->tile_ctx->wedge_interintra_cdf, 2);
+    //         if (mbmi->use_wedge_interintra) {
+    //           write_wedge_mode(w, xd->tile_ctx, bsize,
+    //                            mbmi->interintra_wedge_index);
+    //         }
+    //       }
+    //       return;
+    //     }
+    //   }
 
-//   if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
-//     const int ctx = av2_get_warp_causal_ctx(xd);
-//     avm_write_symbol(w, motion_mode == WARP_CAUSAL,
-//                      xd->tile_ctx->warp_causal_cdf[ctx], 2);
+    //   if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
+    //     const int ctx = av2_get_warp_causal_ctx(xd);
+    //     avm_write_symbol(w, motion_mode == WARP_CAUSAL,
+    //                      xd->tile_ctx->warp_causal_cdf[ctx], 2);
 
-//     if (motion_mode == WARP_CAUSAL) {
-//       return;
-//     }
-//   }
+    //     if (motion_mode == WARP_CAUSAL) {
+    //       return;
+    //     }
+    //   }
 }
 
 // static AVM_INLINE void write_delta_qindex(const MACROBLOCKD *xd,
@@ -1597,60 +1607,51 @@ static AVM_INLINE void write_motion_mode(
 //   *tp = p;
 // }
 
-static AVM_INLINE void av2_write_coeffs_txb_facade(
-    avm_writer *w, AV2_COMMON *cm, MACROBLOCK *const x, MACROBLOCKD *xd,
-    MB_MODE_INFO *mbmi, int plane, int block, int blk_row, int blk_col,
-    TX_SIZE tx_size) {
-
-
-  
+static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, AV2_COMMON* cm, MACROBLOCK* const x, MACROBLOCKD* xd,
+                                                   MB_MODE_INFO* mbmi, int plane, int block, int blk_row, int blk_col,
+                                                   TX_SIZE tx_size) {
     //CHKN
     // Update the entropy context for this TXB. In libavm this is done during
     // encdec in av2_update_and_record_txb_context. In libavm, the
     // entropy_ctx is first assigned the txb_skip_ctx, then later is |= to include
     // the dc_sign_ctx. Here it is updated as one shot.
-    struct macroblockd_plane* const pd   = &xd->plane[plane];
-    const int                       ss_x = pd->subsampling_x;
-    const int                       ss_y = pd->subsampling_y;
-    const BLOCK_SIZE plane_bsize         = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+    struct macroblockd_plane* const pd          = &xd->plane[plane];
+    const int                       ss_x        = pd->subsampling_x;
+    const int                       ss_y        = pd->subsampling_y;
+    const BLOCK_SIZE                plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
 
     TXB_CTX txb_ctx;
     get_txb_ctx(plane_bsize,
                 tx_size,
                 plane,
-                pd->above_entropy_context ,//+ col,
-                pd->left_entropy_context ,//+ row,
+                pd->above_entropy_context, //+ col,
+                pd->left_entropy_context, //+ row,
                 &txb_ctx,
                 mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
     CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
-    const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] /
-        (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
-    uint8_t* const entropy_ctx = cb_coef_buff->entropy_ctx[plane] + txb_offset;
-    entropy_ctx[block]  = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
-                                            (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
-  
+    const int        txb_offset   = x->mbmi_ext_frame->cb_offset[plane] / (TX_SIZE_W_MIN * TX_SIZE_H_MIN);
+    uint8_t* const   entropy_ctx  = cb_coef_buff->entropy_ctx[plane] + txb_offset;
+    entropy_ctx[block]            = (uint8_t)((txb_ctx.txb_skip_ctx & TXB_SKIP_CTX_MASK) |
+                                   (txb_ctx.dc_sign_ctx << DC_SIGN_CTX_SHIFT));
 
+    // code significance and TXB
+    const int     code_rest = av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
+    const TX_TYPE tx_type   = av2_get_tx_type(
+        xd, get_plane_type(plane), blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, get_plane_type(plane)));
+    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    if (code_rest) {
+        // if (((cm->seq_params.enable_fsc &&
+        //       mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+        //       get_primary_tx_type(tx_type) == IDTX && plane == PLANE_TYPE_Y) ||
+        //      use_inter_fsc(cm, plane, tx_type, is_inter))) {
+        //   av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane, block,
+        //                             tx_size);
+        // } else
+        // {
+        av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block, tx_size);
+        //}
+    }
 
-  // code significance and TXB
-  const int code_rest =
-      av2_write_sig_txtype(cm, x, w, blk_row, blk_col, plane, block, tx_size);
-  const TX_TYPE tx_type =
-      av2_get_tx_type(xd, get_plane_type(plane), blk_row, blk_col, tx_size,
-                      is_reduced_tx_set_used(cm, get_plane_type(plane)));
-  const int is_inter = is_inter_block(mbmi, xd->tree_type);
-  if (code_rest) {
-    // if (((cm->seq_params.enable_fsc &&
-    //       mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-    //       get_primary_tx_type(tx_type) == IDTX && plane == PLANE_TYPE_Y) ||
-    //      use_inter_fsc(cm, plane, tx_type, is_inter))) {
-    //   av2_write_coeffs_txb_skip(cm, x, w, blk_row, blk_col, plane, block,
-    //                             tx_size);
-    // } else 
-    // {
-      av2_write_coeffs_txb(cm, x, w, blk_row, blk_col, plane, block, tx_size);
-    //}
-  }
-    
     //CHKN
     // Update neighbour arrays: compute cul_level from actual coefficients
     // so neighboring blocks use the correct txb_skip_ctx (matches decoder).
@@ -1658,67 +1659,65 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(
         const uint16_t eob       = cb_coef_buff->eobs[plane][txb_offset + block];
         uint8_t        cul_level = 0;
         if (eob > 0) {
-            const tran_low_t* tc = cb_coef_buff->tcoeff[plane] +
-                x->mbmi_ext_frame->cb_offset[plane] + BLOCK_OFFSET(block);
+            const tran_low_t* tc = cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane] +
+                BLOCK_OFFSET(block);
             const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type);
-            cul_level = av2_get_txb_entropy_context(tc, scan_order, eob);
+            cul_level                          = av2_get_txb_entropy_context(tc, scan_order, eob);
         }
-        av2_set_entropy_contexts(
-            xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
+        av2_set_entropy_contexts(xd, pd, plane, plane_bsize, tx_size, cul_level, blk_col, blk_row);
     }
-
-
 }
 
-static AVM_INLINE void pack_txb_tokens(
-    avm_writer *w, AV2_COMMON *cm, MACROBLOCK *const x, //const TokenExtra **tp,
-    /*const TokenExtra *const tok_end,*/ MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
-    int plane, BLOCK_SIZE plane_bsize, avm_bit_depth_t bit_depth, int block,
-    int blk_row, int blk_col, TX_SIZE tx_size/*, TOKEN_STATS *token_stats*/) {
-  const int max_blocks_high = max_block_high(xd, plane_bsize, plane);
-  const int max_blocks_wide = max_block_wide(xd, plane_bsize, plane);
+static AVM_INLINE void pack_txb_tokens(avm_writer* w, AV2_COMMON* cm, MACROBLOCK* const x, //const TokenExtra **tp,
+                                       /*const TokenExtra *const tok_end,*/ MACROBLOCKD* xd, MB_MODE_INFO* mbmi,
+                                       int plane, BLOCK_SIZE plane_bsize, avm_bit_depth_t bit_depth, int block,
+                                       int blk_row, int blk_col, TX_SIZE tx_size /*, TOKEN_STATS *token_stats*/) {
+    UNUSED(bit_depth);
+    const int max_blocks_high = max_block_high(xd, plane_bsize, plane);
+    const int max_blocks_wide = max_block_wide(xd, plane_bsize, plane);
 
-  if (blk_row >= max_blocks_high || blk_col >= max_blocks_wide) return;
+    if (blk_row >= max_blocks_high || blk_col >= max_blocks_wide) {
+        return;
+    }
 
-  const int index = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
+    const int index = av2_get_txb_size_index(plane_bsize, blk_row, blk_col);
 
-  if (mbmi->tx_partition_type[index] == TX_PARTITION_NONE || plane) {
-    av2_write_coeffs_txb_facade(w, cm, x, xd, mbmi, plane, block, blk_row,
-                                blk_col, tx_size);
+    if (mbmi->tx_partition_type[index] == TX_PARTITION_NONE || plane) {
+        av2_write_coeffs_txb_facade(w, cm, x, xd, mbmi, plane, block, blk_row, blk_col, tx_size);
 #if CONFIG_RD_DEBUG
-    TOKEN_STATS tmp_token_stats;
-    init_token_stats(&tmp_token_stats);
-    token_stats->txb_coeff_cost_map[blk_row][blk_col] = tmp_token_stats.cost;
-    token_stats->cost += tmp_token_stats.cost;
+        TOKEN_STATS tmp_token_stats;
+        init_token_stats(&tmp_token_stats);
+        token_stats->txb_coeff_cost_map[blk_row][blk_col] = tmp_token_stats.cost;
+        token_stats->cost += tmp_token_stats.cost;
 #endif
-  } else {
-//     (void)tp;
-//     (void)tok_end;
-//     (void)token_stats;
-//     (void)bit_depth;
-//     TX_SIZE sub_txs[MAX_TX_PARTITIONS] = { 0 };
-//     TXB_POS_INFO txb_pos;
-//     get_tx_partition_sizes(mbmi->tx_partition_type[index], tx_size, &txb_pos,
-//                            sub_txs, xd->error_info);
-//     for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
-//       const TX_SIZE sub_tx = sub_txs[txb_idx];
-//       const int bsw = tx_size_wide_unit[sub_tx];
-//       const int bsh = tx_size_high_unit[sub_tx];
-//       const int sub_step = bsw * bsh;
-//       const int offsetr = blk_row + txb_pos.row_offset[txb_idx];
-//       const int offsetc = blk_col + txb_pos.col_offset[txb_idx];
-//       if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) continue;
-//       av2_write_coeffs_txb_facade(w, cm, x, xd, mbmi, plane, block, offsetr,
-//                                   offsetc, sub_tx);
-// #if CONFIG_RD_DEBUG
-//       TOKEN_STATS tmp_token_stats;
-//       init_token_stats(&tmp_token_stats);
-//       token_stats->txb_coeff_cost_map[offsetr][offsetc] = tmp_token_stats.cost;
-//       token_stats->cost += tmp_token_stats.cost;
-// #endif
-      //block += sub_step;
-      //}
-  }
+    } else {
+        //     (void)tp;
+        //     (void)tok_end;
+        //     (void)token_stats;
+        //     (void)bit_depth;
+        //     TX_SIZE sub_txs[MAX_TX_PARTITIONS] = { 0 };
+        //     TXB_POS_INFO txb_pos;
+        //     get_tx_partition_sizes(mbmi->tx_partition_type[index], tx_size, &txb_pos,
+        //                            sub_txs, xd->error_info);
+        //     for (int txb_idx = 0; txb_idx < txb_pos.n_partitions; ++txb_idx) {
+        //       const TX_SIZE sub_tx = sub_txs[txb_idx];
+        //       const int bsw = tx_size_wide_unit[sub_tx];
+        //       const int bsh = tx_size_high_unit[sub_tx];
+        //       const int sub_step = bsw * bsh;
+        //       const int offsetr = blk_row + txb_pos.row_offset[txb_idx];
+        //       const int offsetc = blk_col + txb_pos.col_offset[txb_idx];
+        //       if (offsetr >= max_blocks_high || offsetc >= max_blocks_wide) continue;
+        //       av2_write_coeffs_txb_facade(w, cm, x, xd, mbmi, plane, block, offsetr,
+        //                                   offsetc, sub_tx);
+        // #if CONFIG_RD_DEBUG
+        //       TOKEN_STATS tmp_token_stats;
+        //       init_token_stats(&tmp_token_stats);
+        //       token_stats->txb_coeff_cost_map[offsetr][offsetc] = tmp_token_stats.cost;
+        //       token_stats->cost += tmp_token_stats.cost;
+        // #endif
+        //block += sub_step;
+        //}
+    }
 }
 
 // static INLINE void set_spatial_segment_id(
@@ -1824,20 +1823,21 @@ static AVM_INLINE void pack_txb_tokens(
 //                          mi_col, mbmi->segment_id);
 // }
 
-static AVM_INLINE void write_single_ref(
-    const MACROBLOCKD *xd, const RefFramesInfo *const ref_frames_info,
-    avm_writer *w) {
-  const MB_MODE_INFO *const mbmi = xd->mi[0];
-  MV_REFERENCE_FRAME ref = mbmi->ref_frame[0];
-  // NOTE:num_valid_refs_with_restricted_ref may be the same as num_total_refs
-  const int n_refs = ref_frames_info->num_valid_refs_with_restricted_ref;
-  assert(ref < n_refs);
-  for (int i = 0; i < n_refs - 1; i++) {
-    const int bit = ref == i;
-    avm_write_symbol(w, bit, av2_get_pred_cdf_single_ref(xd, i, n_refs), 2);
-    if (bit) return;
-  }
-  assert(ref == (n_refs - 1));
+static AVM_INLINE void write_single_ref(const MACROBLOCKD* xd, const RefFramesInfo* const ref_frames_info,
+                                        avm_writer* w) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    MV_REFERENCE_FRAME        ref  = mbmi->ref_frame[0];
+    // NOTE:num_valid_refs_with_restricted_ref may be the same as num_total_refs
+    const int n_refs = ref_frames_info->num_valid_refs_with_restricted_ref;
+    assert(ref < n_refs);
+    for (int i = 0; i < n_refs - 1; i++) {
+        const int bit = ref == i;
+        avm_write_symbol(w, bit, av2_get_pred_cdf_single_ref(xd, i, n_refs), 2);
+        if (bit) {
+            return;
+        }
+    }
+    assert(ref == (n_refs - 1));
 }
 
 // static AVM_INLINE void write_compound_ref(
@@ -1897,35 +1897,34 @@ static AVM_INLINE void write_single_ref(
 // }
 
 // This function encodes the reference frame
-static AVM_INLINE void write_ref_frames(const AV2_COMMON *cm,
-                                        const MACROBLOCKD *xd, avm_writer *w) {
-  const MB_MODE_INFO *const mbmi = xd->mi[0];
-  const int is_compound = has_second_ref(mbmi);
-  const int segment_id = mbmi->segment_id;
+static AVM_INLINE void write_ref_frames(const AV2_COMMON* cm, const MACROBLOCKD* xd, avm_writer* w) {
+    const MB_MODE_INFO* const mbmi        = xd->mi[0];
+    const int                 is_compound = has_second_ref(mbmi);
+    const int                 segment_id  = mbmi->segment_id;
 
-  // If segment level coding of this signal is disabled...
-  // or the segment allows multiple reference frame options
-  if (segfeature_active(&cm->seg, segment_id, SEG_LVL_SKIP) ||
-      segfeature_active(&cm->seg, segment_id, SEG_LVL_GLOBALMV)) {
-    //assert(mbmi->ref_frame[0] == get_closest_pastcur_ref_or_ref0(cm));
-    //assert(!is_compound);
-  } else {
-    // does the feature use compound prediction or not
-    // (if not specified at the frame/segment level)
-    // if (cm->current_frame.reference_mode == REFERENCE_MODE_SELECT) {
-    //   if (is_comp_ref_allowed(mbmi->sb_type[PLANE_TYPE_Y]))
-    //     avm_write_symbol(w, is_compound, av2_get_reference_mode_cdf(cm, xd), 2);
-    // } else {
-    //   assert((!is_compound) ==
-    //          (cm->current_frame.reference_mode == SINGLE_REFERENCE));
-    // }
-
-    if (is_compound) {
-      //write_compound_ref(xd, &cm->ref_frames_info, w);
+    // If segment level coding of this signal is disabled...
+    // or the segment allows multiple reference frame options
+    if (segfeature_active(&cm->seg, segment_id, SEG_LVL_SKIP) ||
+        segfeature_active(&cm->seg, segment_id, SEG_LVL_GLOBALMV)) {
+        //assert(mbmi->ref_frame[0] == get_closest_pastcur_ref_or_ref0(cm));
+        //assert(!is_compound);
     } else {
-      write_single_ref(xd, &cm->ref_frames_info, w);
+        // does the feature use compound prediction or not
+        // (if not specified at the frame/segment level)
+        // if (cm->current_frame.reference_mode == REFERENCE_MODE_SELECT) {
+        //   if (is_comp_ref_allowed(mbmi->sb_type[PLANE_TYPE_Y]))
+        //     avm_write_symbol(w, is_compound, av2_get_reference_mode_cdf(cm, xd), 2);
+        // } else {
+        //   assert((!is_compound) ==
+        //          (cm->current_frame.reference_mode == SINGLE_REFERENCE));
+        // }
+
+        if (is_compound) {
+            //write_compound_ref(xd, &cm->ref_frames_info, w);
+        } else {
+            write_single_ref(xd, &cm->ref_frames_info, w);
+        }
     }
-  }
 }
 
 // static AVM_INLINE void write_intra_dip_mode_info(const AV2_COMMON *cm,
@@ -1970,7 +1969,7 @@ static AVM_INLINE void write_ref_frames(const AV2_COMMON *cm,
 // #endif  // CONFIG_DEBUG
 //     return;
 //   }
-//   if (cm->features.interp_filter == SWITCHABLE) { 
+//   if (cm->features.interp_filter == SWITCHABLE) {
 //     if (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag ||
 //         is_tip_ref_frame(mbmi->ref_frame[0])) {
 //       assert(mbmi->interp_fltr == MULTITAP_SHARP);
@@ -2671,49 +2670,44 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
     //write_intra_dip_mode_info(cm, xd, mbmi, w);
 }
 
-
-static INLINE int16_t mode_context_analyzer(
-    const int16_t mode_context, const MV_REFERENCE_FRAME *const rf) {
-  (void)rf;
-  return mode_context;
+static INLINE int16_t mode_context_analyzer(const int16_t mode_context, const MV_REFERENCE_FRAME* const rf) {
+    (void)rf;
+    return mode_context;
 }
 
-static INLINE int_mv get_ref_mv_from_stack(
-    int ref_idx, const MV_REFERENCE_FRAME *ref_frame, int ref_mv_idx,
-    const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame, const MB_MODE_INFO *mbmi) {
-  const int8_t ref_frame_type = av2_ref_frame_type(ref_frame);
-  const CANDIDATE_MV *curr_ref_mv_stack =
-      has_second_drl(mbmi) ? mbmi_ext_frame->ref_mv_stack[ref_idx]
-                           : mbmi_ext_frame->ref_mv_stack[0];
+static INLINE int_mv get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME* ref_frame, int ref_mv_idx,
+                                           const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, const MB_MODE_INFO* mbmi) {
+    const int8_t        ref_frame_type    = av2_ref_frame_type(ref_frame);
+    const CANDIDATE_MV* curr_ref_mv_stack = has_second_drl(mbmi) ? mbmi_ext_frame->ref_mv_stack[ref_idx]
+                                                                 : mbmi_ext_frame->ref_mv_stack[0];
 
-  if (is_inter_ref_frame(ref_frame[1])) {
-    assert(ref_idx == 0 || ref_idx == 1);
-    return ref_idx && !has_second_drl(mbmi)
-               ? curr_ref_mv_stack[ref_mv_idx].comp_mv
-               : curr_ref_mv_stack[ref_mv_idx].this_mv;
-  }
+    if (is_inter_ref_frame(ref_frame[1])) {
+        assert(ref_idx == 0 || ref_idx == 1);
+        return ref_idx && !has_second_drl(mbmi) ? curr_ref_mv_stack[ref_mv_idx].comp_mv
+                                                : curr_ref_mv_stack[ref_mv_idx].this_mv;
+    }
 
-  assert(ref_idx == 0);
-  if (ref_mv_idx < mbmi_ext_frame->ref_mv_count[0]) {
-    return curr_ref_mv_stack[ref_mv_idx].this_mv;
-  } else if (is_tip_ref_frame(ref_frame_type)) {
-    int_mv zero_mv;
-    zero_mv.as_int = 0;
-    return zero_mv;
-  } else {
-    int_mv zero_mv; zero_mv.as_int = 0; return zero_mv; //CHKN TMP
-    //return mbmi_ext_frame->global_mvs[ref_frame_type];
-  }
+    assert(ref_idx == 0);
+    if (ref_mv_idx < mbmi_ext_frame->ref_mv_count[0]) {
+        return curr_ref_mv_stack[ref_mv_idx].this_mv;
+    } else if (is_tip_ref_frame(ref_frame_type)) {
+        int_mv zero_mv;
+        zero_mv.as_int = 0;
+        return zero_mv;
+    } else {
+        int_mv zero_mv;
+        zero_mv.as_int = 0;
+        return zero_mv; //CHKN TMP
+        //return mbmi_ext_frame->global_mvs[ref_frame_type];
+    }
 }
 
-static INLINE int_mv get_ref_mv(const MACROBLOCK *x, int ref_idx) {
-  const MACROBLOCKD *xd = &x->e_mbd;
-  const MB_MODE_INFO *mbmi = xd->mi[0];
-  const int ref_mv_idx = 0;// get_ref_mv_idx(mbmi, ref_idx);
-  assert(IMPLIES(have_nearmv_newmv_in_inter_mode(mbmi->mode),
-                 has_second_ref(mbmi)));
-  return get_ref_mv_from_stack(ref_idx, mbmi->ref_frame, ref_mv_idx,
-                               x->mbmi_ext_frame, mbmi);
+static INLINE int_mv get_ref_mv(const MACROBLOCK* x, int ref_idx) {
+    const MACROBLOCKD*  xd         = &x->e_mbd;
+    const MB_MODE_INFO* mbmi       = xd->mi[0];
+    const int           ref_mv_idx = 0; // get_ref_mv_idx(mbmi, ref_idx);
+    assert(IMPLIES(have_nearmv_newmv_in_inter_mode(mbmi->mode), has_second_ref(mbmi)));
+    return get_ref_mv_from_stack(ref_idx, mbmi->ref_frame, ref_mv_idx, x->mbmi_ext_frame, mbmi);
 }
 
 // // This function write the refinemv_flag ( if require) to the bitstream
@@ -2779,21 +2773,21 @@ static INLINE int_mv get_ref_mv(const MACROBLOCK *x, int ref_idx) {
 // }
 
 static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, avm_writer* w) {
-    MACROBLOCKD* xd = &x->e_mbd;
-    FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
+    MACROBLOCKD*                     xd     = &x->e_mbd;
+    FRAME_CONTEXT*                   ec_ctx = xd->tile_ctx;
     const struct segmentation* const seg    = &cm->seg;
     //struct segmentation_probs* const segp   = &ec_ctx->seg;
-    MB_MODE_INFO* mbmi = xd->mi[0];
-    const MB_MODE_INFO_EXT_FRAME *const mbmi_ext_frame = x->mbmi_ext_frame;
-    const PREDICTION_MODE mode       = mbmi->mode;
-    const int        segment_id = mbmi->segment_id;
-    const BLOCK_SIZE bsize      = mbmi->sb_type[PLANE_TYPE_Y];
-    const MvSubpelPrecision pb_mv_precision = MV_PRECISION_QTR_PEL;//mbmi->pb_mv_precision;
+    MB_MODE_INFO*                       mbmi            = xd->mi[0];
+    const MB_MODE_INFO_EXT_FRAME* const mbmi_ext_frame  = x->mbmi_ext_frame;
+    const PREDICTION_MODE               mode            = mbmi->mode;
+    const int                           segment_id      = mbmi->segment_id;
+    const BLOCK_SIZE                    bsize           = mbmi->sb_type[PLANE_TYPE_Y];
+    const MvSubpelPrecision             pb_mv_precision = MV_PRECISION_QTR_PEL; //mbmi->pb_mv_precision;
 
-    const int is_intrabc = is_intrabc_block(mbmi, xd->tree_type);
-    const int is_inter   = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
+    const int is_intrabc  = is_intrabc_block(mbmi, xd->tree_type);
+    const int is_inter    = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
     const int is_compound = has_second_ref(mbmi);
-    int ref;
+    int       ref;
     //assert(IMPLIES(bsize == BLOCK_4X4, !is_inter && !mbmi->skip_mode));
     //   if (xd->tree_type != CHROMA_PART)
     //     write_inter_segment_id(cpi, w, seg, segp, 0, 1);
@@ -2933,193 +2927,189 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         //                    ec_ctx->tip_cdf[tip_ctx], 2);
         // }
 
-        if (!is_tip_ref_frame(mbmi->ref_frame[0])) write_ref_frames(cm, xd, w);
+        if (!is_tip_ref_frame(mbmi->ref_frame[0])) {
+            write_ref_frames(cm, xd, w);
+        }
 
-        mode_ctx =
-           mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
+        mode_ctx = mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
 
         //const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
         // If segment skip is not enabled code the mode.
         if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
-            if (is_inter_compound_mode(mode))
-              write_inter_compound_mode(xd, w, mode, cm, mbmi, mode_ctx);
-            else if (is_inter_singleref_mode(mode))
-              write_inter_mode(w, mode, ec_ctx, mode_ctx, cm, xd, mbmi, bsize);
+            if (is_inter_compound_mode(mode)) {
+                write_inter_compound_mode(xd, w, mode, cm, mbmi, mode_ctx);
+            } else if (is_inter_singleref_mode(mode)) {
+                write_inter_mode(w, mode, ec_ctx, mode_ctx, cm, xd, mbmi, bsize);
+            }
 
+            //   if (cm->seq_params.enable_adaptive_mvd && allow_amvd_mode(mode)) {
+            //     int amvd_index = amvd_mode_to_index(mbmi->mode);
+            //     assert(amvd_index >= 0);
+            //     int amvd_ctx = get_amvd_context(xd);
+            //     avm_write_symbol(w, mbmi->use_amvd,
+            //                      ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
+            //   }
+            //   if (cm->features.enable_bawp &&
+            //       av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
+            //     avm_write_symbol(w, mbmi->bawp_flag[0] > 0, xd->tile_ctx->bawp_cdf[0],
+            //                      2);
+            //     if (mbmi->bawp_flag[0] > 0 && av2_allow_explicit_bawp(mbmi)) {
+            //       const int ctx_index =
+            //           (mbmi->mode == NEARMV)
+            //               ? 0
+            //               : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
+            //       avm_write_symbol(w, mbmi->bawp_flag[0] > 1,
+            //                        xd->tile_ctx->explicit_bawp_cdf[ctx_index], 2);
+            //       if (mbmi->bawp_flag[0] > 1) {
+            //         avm_write_symbol(w, mbmi->bawp_flag[0] - 2,
+            //                          xd->tile_ctx->explicit_bawp_scale_cdf,
+            //                          EXPLICIT_BAWP_SCALE_CNT);
+            //       }
+            //     }
+            //   }
 
-        //   if (cm->seq_params.enable_adaptive_mvd && allow_amvd_mode(mode)) {
-        //     int amvd_index = amvd_mode_to_index(mbmi->mode);
-        //     assert(amvd_index >= 0);
-        //     int amvd_ctx = get_amvd_context(xd);
-        //     avm_write_symbol(w, mbmi->use_amvd,
-        //                      ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
-        //   }
-        //   if (cm->features.enable_bawp &&
-        //       av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
-        //     avm_write_symbol(w, mbmi->bawp_flag[0] > 0, xd->tile_ctx->bawp_cdf[0],
-        //                      2);
-        //     if (mbmi->bawp_flag[0] > 0 && av2_allow_explicit_bawp(mbmi)) {
-        //       const int ctx_index =
-        //           (mbmi->mode == NEARMV)
-        //               ? 0
-        //               : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
-        //       avm_write_symbol(w, mbmi->bawp_flag[0] > 1,
-        //                        xd->tile_ctx->explicit_bawp_cdf[ctx_index], 2);
-        //       if (mbmi->bawp_flag[0] > 1) {
-        //         avm_write_symbol(w, mbmi->bawp_flag[0] - 2,
-        //                          xd->tile_ctx->explicit_bawp_scale_cdf,
-        //                          EXPLICIT_BAWP_SCALE_CNT);
-        //       }
-        //     }
-        //   }
+            //   if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
+            //       mbmi->bawp_flag[0]) {
+            //     avm_write_symbol(w, mbmi->bawp_flag[1] == 1, xd->tile_ctx->bawp_cdf[1],
+            //                      2);
+            //   } else {
+            //     assert(mbmi->bawp_flag[1] == 0);
+            //   }
 
-        //   if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
-        //       mbmi->bawp_flag[0]) {
-        //     avm_write_symbol(w, mbmi->bawp_flag[1] == 1, xd->tile_ctx->bawp_cdf[1],
-        //                      2);
-        //   } else {
-        //     assert(mbmi->bawp_flag[1] == 0);
-        //   }
+            //   if (is_motion_variation_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y],
+            //                                         xd->mi_row, xd->mi_col) &&
+            //       !is_tip_ref_frame(mbmi->ref_frame[0]) && !mbmi->skip_mode &&
+            //       (!has_second_ref(mbmi) ||
+            //        is_compound_warp_causal_allowed(cm, xd, mbmi))) {
+            //     int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
+            //     mbmi->num_proj_ref[0] = mbmi->num_proj_ref[1] = 0;
+            //     mbmi->num_proj_ref[0] = av2_findSamples(cm, xd, pts, pts_inref, 0);
+            //     if (has_second_ref(mbmi))
+            //       mbmi->num_proj_ref[1] = av2_findSamples(cm, xd, pts, pts_inref, 1);
+            //   }
 
-        //   if (is_motion_variation_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y],
-        //                                         xd->mi_row, xd->mi_col) &&
-        //       !is_tip_ref_frame(mbmi->ref_frame[0]) && !mbmi->skip_mode &&
-        //       (!has_second_ref(mbmi) ||
-        //        is_compound_warp_causal_allowed(cm, xd, mbmi))) {
-        //     int pts[SAMPLES_ARRAY_SIZE], pts_inref[SAMPLES_ARRAY_SIZE];
-        //     mbmi->num_proj_ref[0] = mbmi->num_proj_ref[1] = 0;
-        //     mbmi->num_proj_ref[0] = av2_findSamples(cm, xd, pts, pts_inref, 0);
-        //     if (has_second_ref(mbmi))
-        //       mbmi->num_proj_ref[1] = av2_findSamples(cm, xd, pts, pts_inref, 1);
-        //   }
+            write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
+            //   if (mbmi->motion_mode == WARP_DELTA)
+            //     write_warp_ref_idx(xd->tile_ctx, mbmi, w);
 
-             write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
-        //   if (mbmi->motion_mode == WARP_DELTA)
-        //     write_warp_ref_idx(xd->tile_ctx, mbmi, w);
+            //   if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
+            //     write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
+            //   } else {
+            //     assert(mbmi->warpmv_with_mvd_flag == 0);
+            //   }
 
-        //   if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
-        //     write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
-        //   } else {
-        //     assert(mbmi->warpmv_with_mvd_flag == 0);
-        //   }
+            //  write_jmvd_scale_mode(xd, w, mbmi);
 
-        //  write_jmvd_scale_mode(xd, w, mbmi);
-        
-          int max_drl_bits = cm->features.max_drl_bits;
-          if (have_drl_index(mode)) {
-            write_drl_idx(max_drl_bits, mbmi_ext_frame->mode_context, ec_ctx, mbmi,
-                          mbmi_ext_frame, w);
-          } else {
-            //assert(get_ref_mv_idx(mbmi, 0) == 0);
-            //assert(get_ref_mv_idx(mbmi, 1) == 0);
-          }
+            int max_drl_bits = cm->features.max_drl_bits;
+            if (have_drl_index(mode)) {
+                write_drl_idx(max_drl_bits, mbmi_ext_frame->mode_context, ec_ctx, mbmi, mbmi_ext_frame, w);
+            } else {
+                //assert(get_ref_mv_idx(mbmi, 0) == 0);
+                //assert(get_ref_mv_idx(mbmi, 1) == 0);
+            }
 
-          //if (is_pb_mv_precision_active(cm, mbmi, bsize)) {
-          //  write_pb_mv_precision(cm, xd, w);
-          //}
+            //if (is_pb_mv_precision_active(cm, mbmi, bsize)) {
+            //  write_pb_mv_precision(cm, xd, w);
+            //}
         }
 
-        MV mv_diff[2] = { kZeroMv, kZeroMv };
-        const int is_adaptive_mvd = 0;//enable_adaptive_mvd_resolution(cm, mbmi);
-        int num_signaled_mvd = 0;
-        int start_signaled_mvd_idx = 0;
+        MV        mv_diff[2]             = {kZeroMv, kZeroMv};
+        const int is_adaptive_mvd        = 0; //enable_adaptive_mvd_resolution(cm, mbmi);
+        int       num_signaled_mvd       = 0;
+        int       start_signaled_mvd_idx = 0;
         if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
-        //   nmv_context *nmvc = &ec_ctx->nmvc;
-        //   WarpedMotionParams ref_warp_model =
-        //       x->mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
-        //   int_mv ref_mv =
-        //       get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision, bsize,
-        //                       xd->mi_col, xd->mi_row);
-        //   num_signaled_mvd = 1;
-        //   start_signaled_mvd_idx = 0;
+            //   nmv_context *nmvc = &ec_ctx->nmvc;
+            //   WarpedMotionParams ref_warp_model =
+            //       x->mbmi_ext_frame->warp_param_stack[mbmi->warp_ref_idx].wm_params;
+            //   int_mv ref_mv =
+            //       get_mv_from_wrl(xd, &ref_warp_model, mbmi->pb_mv_precision, bsize,
+            //                       xd->mi_col, xd->mi_row);
+            //   num_signaled_mvd = 1;
+            //   start_signaled_mvd_idx = 0;
 
-        //   get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-        //                       pb_mv_precision, &mv_diff[0]);
-          // av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
-         //                pb_mv_precision, is_adaptive_mvd);
+            //   get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+            //                       pb_mv_precision, &mv_diff[0]);
+            // av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
+            //                pb_mv_precision, is_adaptive_mvd);
 
         } else {
-          if (have_newmv_in_each_reference(mode)) {
-            num_signaled_mvd = 1 + is_compound;
-            start_signaled_mvd_idx = 0;
-            for (ref = 0; ref < 1 + is_compound; ++ref) {
-              
-               nmv_context *nmvc = &ec_ctx->nmvc;
-               int_mv ref_mv = get_ref_mv(x, ref);
+            if (have_newmv_in_each_reference(mode)) {
+                num_signaled_mvd       = 1 + is_compound;
+                start_signaled_mvd_idx = 0;
+                for (ref = 0; ref < 1 + is_compound; ++ref) {
+                    nmv_context* nmvc   = &ec_ctx->nmvc;
+                    int_mv       ref_mv = get_ref_mv(x, ref);
 
-                get_mvd_from_ref_mv(mbmi->mv[ref].as_mv, ref_mv.as_mv,
-                                   is_adaptive_mvd, pb_mv_precision, &mv_diff[ref]);
-                av2_encode_mv(NULL, mbmi->mv[ref].as_mv, w, nmvc, mv_diff[ref],
-                             pb_mv_precision, is_adaptive_mvd);
+                    get_mvd_from_ref_mv(
+                        mbmi->mv[ref].as_mv, ref_mv.as_mv, is_adaptive_mvd, pb_mv_precision, &mv_diff[ref]);
+                    av2_encode_mv(NULL, mbmi->mv[ref].as_mv, w, nmvc, mv_diff[ref], pb_mv_precision, is_adaptive_mvd);
+                }
             }
-                            
-          } 
-        //   else if (mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
-        //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 1)) {
-        //     nmv_context *nmvc = &ec_ctx->nmvc;
-        //     int_mv ref_mv = get_ref_mv(x, 1);
+            //   else if (mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
+            //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 1)) {
+            //     nmv_context *nmvc = &ec_ctx->nmvc;
+            //     int_mv ref_mv = get_ref_mv(x, 1);
 
-        //     num_signaled_mvd = 1;
-        //     start_signaled_mvd_idx = 1;
-        //     get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-        //                         pb_mv_precision, &mv_diff[1]);
-        //     av2_encode_mv(cpi, mbmi->mv[1].as_mv, w, nmvc, mv_diff[1],
-        //                   pb_mv_precision, is_adaptive_mvd);
+            //     num_signaled_mvd = 1;
+            //     start_signaled_mvd_idx = 1;
+            //     get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+            //                         pb_mv_precision, &mv_diff[1]);
+            //     av2_encode_mv(cpi, mbmi->mv[1].as_mv, w, nmvc, mv_diff[1],
+            //                   pb_mv_precision, is_adaptive_mvd);
 
-        //   } else if (mode == NEW_NEARMV || mode == NEW_NEARMV_OPTFLOW ||
-        //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 0)) {
-        //     nmv_context *nmvc = &ec_ctx->nmvc;
-        //     int_mv ref_mv = get_ref_mv(x, 0);
-        //     num_signaled_mvd = 1;
-        //     start_signaled_mvd_idx = 0;
-        //     get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-        //                         pb_mv_precision, &mv_diff[0]);
-        //     av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
-        //                   pb_mv_precision, is_adaptive_mvd);
-        //   }
+            //   } else if (mode == NEW_NEARMV || mode == NEW_NEARMV_OPTFLOW ||
+            //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 0)) {
+            //     nmv_context *nmvc = &ec_ctx->nmvc;
+            //     int_mv ref_mv = get_ref_mv(x, 0);
+            //     num_signaled_mvd = 1;
+            //     start_signaled_mvd_idx = 0;
+            //     get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+            //                         pb_mv_precision, &mv_diff[0]);
+            //     av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
+            //                   pb_mv_precision, is_adaptive_mvd);
+            //   }
         }
 
         // Code sign in the second pass
         if (num_signaled_mvd > 0) {
-          int last_ref = -1;
-          int last_comp = -1;
-          uint16_t sum_mvd = 0;
-        //  int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
-        //  int th_for_num_nonzero = get_derive_sign_nzero_th(mbmi);
-        //  uint8_t num_nonzero_mvd_comp = 0;
-          uint8_t enable_sign_derive = 0;
-        //   if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
-        //     for (ref = start_signaled_mvd_idx;
-        //          ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
-        //       assert(ref == 0 || ref == 1);
-        //       for (int comp = 0; comp < 2; comp++) {
-        //         int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
-        //         if (this_mvd_comp) {
-        //           last_ref = ref;
-        //           last_comp = comp;
-        //           sum_mvd = sum_mvd + (abs(this_mvd_comp) >> precision_shift);
-        //           num_nonzero_mvd_comp++;
-        //         }
-        //       }
-        //     }
-        //     if (num_nonzero_mvd_comp >= th_for_num_nonzero) enable_sign_derive = 1;
-        //   }
+            int last_ref  = -1;
+            int last_comp = -1;
+            //uint16_t sum_mvd = 0;
+            //  int precision_shift = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
+            //  int th_for_num_nonzero = get_derive_sign_nzero_th(mbmi);
+            //  uint8_t num_nonzero_mvd_comp = 0;
+            uint8_t enable_sign_derive = 0;
+            //   if (is_mvd_sign_derive_allowed(cm, xd, mbmi)) {
+            //     for (ref = start_signaled_mvd_idx;
+            //          ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
+            //       assert(ref == 0 || ref == 1);
+            //       for (int comp = 0; comp < 2; comp++) {
+            //         int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
+            //         if (this_mvd_comp) {
+            //           last_ref = ref;
+            //           last_comp = comp;
+            //           sum_mvd = sum_mvd + (abs(this_mvd_comp) >> precision_shift);
+            //           num_nonzero_mvd_comp++;
+            //         }
+            //       }
+            //     }
+            //     if (num_nonzero_mvd_comp >= th_for_num_nonzero) enable_sign_derive = 1;
+            //   }
 
-          for (ref = start_signaled_mvd_idx;
-               ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
-            assert(ref == 0 || ref == 1);
-            for (int comp = 0; comp < 2; comp++) {
-              int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
-              if (enable_sign_derive && (ref == last_ref && comp == last_comp)) {
-                assert((this_mvd_comp < 0) == (sum_mvd & 0x1));
-                continue;
-              }
-              if (this_mvd_comp) {
-                const int sign = this_mvd_comp < 0;
-                avm_write_literal(w, sign, 1);
-              }
+            for (ref = start_signaled_mvd_idx; ref < start_signaled_mvd_idx + num_signaled_mvd; ++ref) {
+                assert(ref == 0 || ref == 1);
+                for (int comp = 0; comp < 2; comp++) {
+                    int this_mvd_comp = comp == 0 ? mv_diff[ref].row : mv_diff[ref].col;
+                    if (enable_sign_derive && (ref == last_ref && comp == last_comp)) {
+                        //assert((this_mvd_comp < 0) == (sum_mvd & 0x1));
+                        continue;
+                    }
+                    if (this_mvd_comp) {
+                        const int sign = this_mvd_comp < 0;
+                        avm_write_literal(w, sign, 1);
+                    }
+                }
             }
-          }
         }
 
         // if (mbmi->motion_mode == WARP_DELTA) {
@@ -3199,11 +3189,12 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         // if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode)
         //   write_cwp_idx(xd, w, cm, mbmi);
 
-    //make sure cm->features.interp_filter = EIGHTTAP_REGULAR
+        //make sure cm->features.interp_filter = EIGHTTAP_REGULAR
 
         //write_mb_interp_filter(cm, xd, w);
     }
 }
+
 // static void write_intrabc_drl_idx(int max_ref_bv_num, const MB_MODE_INFO *mbmi,
 //                                   const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame,
 //                                   avm_writer *w) {
@@ -3362,102 +3353,110 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
     write_intra_prediction_modes(cm, xd, 1, w);
 }
 
-
 #if CONFIG_RD_DEBUG
-static AVM_INLINE void dump_mode_info(MB_MODE_INFO *mi) {
-  printf("\nmi->mi_row == %d\n", mi->mi_row);
-  printf("&& mi->mi_col == %d\n", mi->mi_col);
-  printf("&& mi->sb_type[0] == %d\n", mi->sb_type[0]);
-  printf("&& mi->sb_type[1] == %d\n", mi->sb_type[1]);
-  printf("&& mi->tx_size == %d\n", mi->tx_size);
-  printf("&& mi->mode == %d\n", mi->mode);
+static AVM_INLINE void dump_mode_info(MB_MODE_INFO* mi) {
+    printf("\nmi->mi_row == %d\n", mi->mi_row);
+    printf("&& mi->mi_col == %d\n", mi->mi_col);
+    printf("&& mi->sb_type[0] == %d\n", mi->sb_type[0]);
+    printf("&& mi->sb_type[1] == %d\n", mi->sb_type[1]);
+    printf("&& mi->tx_size == %d\n", mi->tx_size);
+    printf("&& mi->mode == %d\n", mi->mode);
 }
 
-static int rd_token_stats_mismatch(RD_STATS *rd_stats, TOKEN_STATS *token_stats,
-                                   int plane) {
-  if (rd_stats->txb_coeff_cost[plane] != token_stats->cost) {
-    int r, c;
-    printf("\nplane %d rd_stats->txb_coeff_cost %d token_stats->cost %d\n",
-           plane, rd_stats->txb_coeff_cost[plane], token_stats->cost);
-    printf("rd txb_coeff_cost_map\n");
-    for (r = 0; r < TXB_COEFF_COST_MAP_SIZE; ++r) {
-      for (c = 0; c < TXB_COEFF_COST_MAP_SIZE; ++c) {
-        printf("%d ", rd_stats->txb_coeff_cost_map[plane][r][c]);
-      }
-      printf("\n");
-    }
+static int rd_token_stats_mismatch(RD_STATS* rd_stats, TOKEN_STATS* token_stats, int plane) {
+    if (rd_stats->txb_coeff_cost[plane] != token_stats->cost) {
+        int r, c;
+        printf("\nplane %d rd_stats->txb_coeff_cost %d token_stats->cost %d\n",
+               plane,
+               rd_stats->txb_coeff_cost[plane],
+               token_stats->cost);
+        printf("rd txb_coeff_cost_map\n");
+        for (r = 0; r < TXB_COEFF_COST_MAP_SIZE; ++r) {
+            for (c = 0; c < TXB_COEFF_COST_MAP_SIZE; ++c) {
+                printf("%d ", rd_stats->txb_coeff_cost_map[plane][r][c]);
+            }
+            printf("\n");
+        }
 
-    printf("pack txb_coeff_cost_map\n");
-    for (r = 0; r < TXB_COEFF_COST_MAP_SIZE; ++r) {
-      for (c = 0; c < TXB_COEFF_COST_MAP_SIZE; ++c) {
-        printf("%d ", token_stats->txb_coeff_cost_map[r][c]);
-      }
-      printf("\n");
+        printf("pack txb_coeff_cost_map\n");
+        for (r = 0; r < TXB_COEFF_COST_MAP_SIZE; ++r) {
+            for (c = 0; c < TXB_COEFF_COST_MAP_SIZE; ++c) {
+                printf("%d ", token_stats->txb_coeff_cost_map[r][c]);
+            }
+            printf("\n");
+        }
+        return 1;
     }
-    return 1;
-  }
-  return 0;
+    return 0;
 }
 #endif
 
 #if ENC_MISMATCH_DEBUG
-static AVM_INLINE void enc_dump_logs(
-    const AV2_COMMON *const cm,
-    const MBMIExtFrameBufferInfo *const mbmi_ext_info, int mi_row, int mi_col) {
-  const MB_MODE_INFO *const mbmi = *(
-      cm->mi_params.mi_grid_base + (mi_row * cm->mi_params.mi_stride + mi_col));
-  const MB_MODE_INFO_EXT_FRAME *const mbmi_ext_frame =
-      mbmi_ext_info->frame_base + get_mi_ext_idx(mi_row, mi_col,
-                                                 cm->mi_params.mi_alloc_bsize,
-                                                 mbmi_ext_info->stride);
-  if (is_inter_block(mbmi, SHARED_PART)) {
+static AVM_INLINE void enc_dump_logs(const AV2_COMMON* const cm, const MBMIExtFrameBufferInfo* const mbmi_ext_info,
+                                     int mi_row, int mi_col) {
+    const MB_MODE_INFO* const mbmi = *(cm->mi_params.mi_grid_base + (mi_row * cm->mi_params.mi_stride + mi_col));
+    const MB_MODE_INFO_EXT_FRAME* const mbmi_ext_frame = mbmi_ext_info->frame_base +
+        get_mi_ext_idx(mi_row, mi_col, cm->mi_params.mi_alloc_bsize, mbmi_ext_info->stride);
+    if (is_inter_block(mbmi, SHARED_PART)) {
 #define FRAME_TO_CHECK 11
-    if (cm->current_frame.frame_number == FRAME_TO_CHECK &&
-        cm->immediate_output_picture == 1) {
-      const BLOCK_SIZE bsize = mbmi->sb_type;
+        if (cm->current_frame.frame_number == FRAME_TO_CHECK && cm->immediate_output_picture == 1) {
+            const BLOCK_SIZE bsize = mbmi->sb_type;
 
-      int_mv mv[2] = { 0 };
-      const int is_comp_ref = has_second_ref(mbmi);
+            int_mv    mv[2]       = {0};
+            const int is_comp_ref = has_second_ref(mbmi);
 
-      for (int ref = 0; ref < 1 + is_comp_ref; ++ref)
-        mv[ref].as_mv = mbmi->mv[ref].as_mv;
+            for (int ref = 0; ref < 1 + is_comp_ref; ++ref) {
+                mv[ref].as_mv = mbmi->mv[ref].as_mv;
+            }
 
-      if (!is_comp_ref) {
-        mv[1].as_int = 0;
-      }
+            if (!is_comp_ref) {
+                mv[1].as_int = 0;
+            }
 
-      const int16_t mode_ctx =
-          is_comp_ref ? 0
-                      : mode_context_analyzer(mbmi_ext_frame->mode_context,
-                                              mbmi->ref_frame);
+            const int16_t mode_ctx = is_comp_ref ? 0
+                                                 : mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
 
-      const int16_t newmv_ctx = mode_ctx & NEWMV_CTX_MASK;
-      int16_t zeromv_ctx = -1;
-      int16_t refmv_ctx = -1;
+            const int16_t newmv_ctx  = mode_ctx & NEWMV_CTX_MASK;
+            int16_t       zeromv_ctx = -1;
+            int16_t       refmv_ctx  = -1;
 
-      if (mbmi->mode != NEWMV) {
-        zeromv_ctx = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
-        if (mbmi->mode != GLOBALMV)
-          refmv_ctx = (mode_ctx >> REFMV_OFFSET) & REFMV_CTX_MASK;
-      }
+            if (mbmi->mode != NEWMV) {
+                zeromv_ctx = (mode_ctx >> GLOBALMV_OFFSET) & GLOBALMV_CTX_MASK;
+                if (mbmi->mode != GLOBALMV) {
+                    refmv_ctx = (mode_ctx >> REFMV_OFFSET) & REFMV_CTX_MASK;
+                }
+            }
 
-      printf(
-          "=== ENCODER ===: "
-          "Frame=%d, (mi_row,mi_col)=(%d,%d), skip_mode=%d, mode=%d, bsize=%d, "
-          "immediate_output_picture=%d, mv[0]=(%d,%d), mv[1]=(%d,%d), "
-          "ref[0]=%d, "
-          "ref[1]=%d, motion_mode=%d, mode_ctx=%d, "
-          "newmv_ctx=%d, zeromv_ctx=%d, refmv_ctx=%d, tx_size=%d\n",
-          cm->current_frame.frame_number, mi_row, mi_col, mbmi->skip_mode,
-          mbmi->mode, bsize, cm->immediate_output_picture, mv[0].as_mv.row,
-          mv[0].as_mv.col, mv[1].as_mv.row, mv[1].as_mv.col, mbmi->ref_frame[0],
-          mbmi->ref_frame[1], mbmi->motion_mode, mode_ctx, newmv_ctx,
-          zeromv_ctx, refmv_ctx, mbmi->tx_size);
+            printf(
+                "=== ENCODER ===: "
+                "Frame=%d, (mi_row,mi_col)=(%d,%d), skip_mode=%d, mode=%d, bsize=%d, "
+                "immediate_output_picture=%d, mv[0]=(%d,%d), mv[1]=(%d,%d), "
+                "ref[0]=%d, "
+                "ref[1]=%d, motion_mode=%d, mode_ctx=%d, "
+                "newmv_ctx=%d, zeromv_ctx=%d, refmv_ctx=%d, tx_size=%d\n",
+                cm->current_frame.frame_number,
+                mi_row,
+                mi_col,
+                mbmi->skip_mode,
+                mbmi->mode,
+                bsize,
+                cm->immediate_output_picture,
+                mv[0].as_mv.row,
+                mv[0].as_mv.col,
+                mv[1].as_mv.row,
+                mv[1].as_mv.col,
+                mbmi->ref_frame[0],
+                mbmi->ref_frame[1],
+                mbmi->motion_mode,
+                mode_ctx,
+                newmv_ctx,
+                zeromv_ctx,
+                refmv_ctx,
+                mbmi->tx_size);
+        }
     }
-  }
 }
-#endif  // ENC_MISMATCH_DEBUG
-
+#endif // ENC_MISMATCH_DEBUG
 
 static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w) {
     //AV2_COMMON* const cm = &cpi->common;
@@ -3477,53 +3476,54 @@ static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, a
     }
 }
 
+static AVM_INLINE void write_inter_txb_coeff(AV2_COMMON* const cm, MACROBLOCK* const x, MB_MODE_INFO* const mbmi,
+                                             avm_writer* w, //const TokenExtra **tok, const TokenExtra *const tok_end,
+                                             /*TOKEN_STATS *token_stats, */ const int row, const int col, int* block,
+                                             const int plane) {
+    MACROBLOCKD* const                    xd          = &x->e_mbd;
+    const struct macroblockd_plane* const pd          = &xd->plane[plane];
+    const int                             ss_x        = pd->subsampling_x;
+    const int                             ss_y        = pd->subsampling_y;
+    const BLOCK_SIZE                      plane_bsize = get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
+    assert(plane_bsize < BLOCK_SIZES_ALL);
+    const TX_SIZE    max_tx_size    = get_vartx_max_txsize(xd, plane_bsize, plane);
+    const int        bkw            = tx_size_wide_unit[max_tx_size];
+    const int        bkh            = tx_size_high_unit[max_tx_size];
+    const int        step           = bkw * bkh;
+    const int        lossless       = xd->lossless[mbmi->segment_id];
+    const BLOCK_SIZE max_unit_bsize = get_plane_block_size(BLOCK_64X64, lossless ? ss_x : 0, lossless ? ss_y : 0);
+    const int        num_4x4_w      = mi_size_wide[plane_bsize];
+    const int        num_4x4_h      = mi_size_high[plane_bsize];
+    const int        mu_blocks_wide = mi_size_wide[max_unit_bsize];
+    const int        mu_blocks_high = mi_size_high[max_unit_bsize];
+    const int        unit_height    = AVMMIN(mu_blocks_high + (row >> ss_y), num_4x4_h);
+    const int        unit_width     = AVMMIN(mu_blocks_wide + (col >> ss_x), num_4x4_w);
 
-
-
-
-static AVM_INLINE void write_inter_txb_coeff(
-    AV2_COMMON *const cm, MACROBLOCK *const x, MB_MODE_INFO *const mbmi,
-    avm_writer *w, //const TokenExtra **tok, const TokenExtra *const tok_end,
-    /*TOKEN_STATS *token_stats, */const int row, const int col, int *block,
-    const int plane) {
-  MACROBLOCKD *const xd = &x->e_mbd;
-  const struct macroblockd_plane *const pd = &xd->plane[plane];
-  const int ss_x = pd->subsampling_x;
-  const int ss_y = pd->subsampling_y;
-  const BLOCK_SIZE plane_bsize =
-      get_mb_plane_block_size(xd, mbmi, plane, ss_x, ss_y);
-  assert(plane_bsize < BLOCK_SIZES_ALL);
-  const TX_SIZE max_tx_size = get_vartx_max_txsize(xd, plane_bsize, plane);
-  const int bkw = tx_size_wide_unit[max_tx_size];
-  const int bkh = tx_size_high_unit[max_tx_size];
-  const int step = bkw * bkh;
-  const int lossless = xd->lossless[mbmi->segment_id];
-  const BLOCK_SIZE max_unit_bsize = get_plane_block_size(
-      BLOCK_64X64, lossless ? ss_x : 0, lossless ? ss_y : 0);
-  const int num_4x4_w = mi_size_wide[plane_bsize];
-  const int num_4x4_h = mi_size_high[plane_bsize];
-  const int mu_blocks_wide = mi_size_wide[max_unit_bsize];
-  const int mu_blocks_high = mi_size_high[max_unit_bsize];
-  const int unit_height = AVMMIN(mu_blocks_high + (row >> ss_y), num_4x4_h);
-  const int unit_width = AVMMIN(mu_blocks_wide + (col >> ss_x), num_4x4_w);
-
-  for (int blk_row = row >> ss_y; blk_row < unit_height; blk_row += bkh) {
-    for (int blk_col = col >> ss_x; blk_col < unit_width; blk_col += bkw) {
-    //   if (plane == AVM_PLANE_V && is_cctx_allowed(cm, xd)) {
-    //     pack_txb_tokens(w, cm, x, tok, tok_end, xd, mbmi, AVM_PLANE_U,
-    //                     plane_bsize, cm->seq_params.bit_depth,
-    //                     block[AVM_PLANE_U], blk_row, blk_col, max_tx_size,
-    //                     token_stats);
-    //     block[AVM_PLANE_U] += step;
-    //   }
-      pack_txb_tokens(w, cm, x, /*tok, tok_end, */xd, mbmi, plane, plane_bsize,
-                      cm->seq_params.bit_depth, block[plane], blk_row, blk_col,
-                      max_tx_size/*, token_stats*/);
-      block[plane] += step;
+    for (int blk_row = row >> ss_y; blk_row < unit_height; blk_row += bkh) {
+        for (int blk_col = col >> ss_x; blk_col < unit_width; blk_col += bkw) {
+            //   if (plane == AVM_PLANE_V && is_cctx_allowed(cm, xd)) {
+            //     pack_txb_tokens(w, cm, x, tok, tok_end, xd, mbmi, AVM_PLANE_U,
+            //                     plane_bsize, cm->seq_params.bit_depth,
+            //                     block[AVM_PLANE_U], blk_row, blk_col, max_tx_size,
+            //                     token_stats);
+            //     block[AVM_PLANE_U] += step;
+            //   }
+            pack_txb_tokens(w,
+                            cm,
+                            x,
+                            /*tok, tok_end, */ xd,
+                            mbmi,
+                            plane,
+                            plane_bsize,
+                            cm->seq_params.bit_depth,
+                            block[plane],
+                            blk_row,
+                            blk_col,
+                            max_tx_size /*, token_stats*/);
+            block[plane] += step;
+        }
     }
-  }
 }
-
 
 static AVM_INLINE void write_tokens_b(AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w/*,
     const TokenExtra** tok,
@@ -3538,75 +3538,78 @@ static AVM_INLINE void write_tokens_b(AV2_COMMON* const cm, MACROBLOCK* const x,
 
     if (!is_inter) {
         av2_write_intra_coeffs_mb(cm, x, w, bsize);
-    }
-    else {
-           int block[MAX_MB_PLANE] = { 0 };
-           assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x,
-               xd->plane[0].subsampling_y));
-           const int num_4x4_w = mi_size_wide[bsize];
-           const int num_4x4_h = mi_size_high[bsize];
-           //TOKEN_STATS token_stats;
-           //init_token_stats(&token_stats);
-    
-           const BLOCK_SIZE max_unit_bsize = BLOCK_64X64;
-           assert(max_unit_bsize == get_plane_block_size(BLOCK_64X64,
-               xd->plane[0].subsampling_x,
-               xd->plane[0].subsampling_y));
-           int mu_blocks_wide = mi_size_wide[max_unit_bsize];
-           int mu_blocks_high = mi_size_high[max_unit_bsize];
-           mu_blocks_wide = AVMMIN(num_4x4_w, mu_blocks_wide);
-           mu_blocks_high = AVMMIN(num_4x4_h, mu_blocks_high);
-    
-           const int mu128_wide = mi_size_wide[BLOCK_128X128];
-           const int mu128_high = mi_size_high[BLOCK_128X128];
-           // Loop through each 128x128 block within the current coding block
-           for (int row128 = 0; row128 < num_4x4_h; row128 += mu128_high) {
-               for (int col128 = 0; col128 < num_4x4_w; col128 += mu128_wide) {
-                   // Loop through each 64x64 block within the current 128x128 block
-                   for (int row = row128; row < AVMMIN(row128 + mu128_high, num_4x4_h);
-                       row += mu_blocks_high) {
-                       for (int col = col128; col < AVMMIN(col128 + mu128_wide, num_4x4_w);
-                           col += mu_blocks_wide) {
-                           const int plane_start = get_partition_plane_start(xd->tree_type);
-                           const int plane_end =
-                               get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
-                           for (int plane = plane_start; plane < plane_end; ++plane) {
-                               if (plane && !xd->is_chroma_ref) break;
-                               if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) continue;
-                               const int ss_x = xd->plane[plane].subsampling_x;
-                               const int ss_y = xd->plane[plane].subsampling_y;
-                               const bool lossless = xd->lossless[mbmi->segment_id];
-                               if (skip_parsing_recon(row, col, ss_x, ss_y, lossless)) {
-                                   continue;
-                               }
-                               write_inter_txb_coeff(cm, x, mbmi, w, /*tok, tok_end, &token_stats,*/
-                                   row, col, block, plane);
-                           }
-                       }
-                   }
-               }
-            }
+    } else {
+        int block[MAX_MB_PLANE] = {0};
+        assert(bsize == get_plane_block_size(bsize, xd->plane[0].subsampling_x, xd->plane[0].subsampling_y));
+        const int num_4x4_w = mi_size_wide[bsize];
+        const int num_4x4_h = mi_size_high[bsize];
+        //TOKEN_STATS token_stats;
+        //init_token_stats(&token_stats);
 
-            // CHKN: below update of cb_offset done in encode_b() in libavm.
-            for (int plane = 0; plane < 3; ++plane) {
-                if (plane == 0) {
-                    x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
-                } else if (xd->is_chroma_ref) {
-                    const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
-                    x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize_base] * block_size_high[bsize_base];
+        const BLOCK_SIZE max_unit_bsize = BLOCK_64X64;
+        assert(max_unit_bsize ==
+               get_plane_block_size(BLOCK_64X64, xd->plane[0].subsampling_x, xd->plane[0].subsampling_y));
+        int mu_blocks_wide = mi_size_wide[max_unit_bsize];
+        int mu_blocks_high = mi_size_high[max_unit_bsize];
+        mu_blocks_wide     = AVMMIN(num_4x4_w, mu_blocks_wide);
+        mu_blocks_high     = AVMMIN(num_4x4_h, mu_blocks_high);
+
+        const int mu128_wide = mi_size_wide[BLOCK_128X128];
+        const int mu128_high = mi_size_high[BLOCK_128X128];
+        // Loop through each 128x128 block within the current coding block
+        for (int row128 = 0; row128 < num_4x4_h; row128 += mu128_high) {
+            for (int col128 = 0; col128 < num_4x4_w; col128 += mu128_wide) {
+                // Loop through each 64x64 block within the current 128x128 block
+                for (int row = row128; row < AVMMIN(row128 + mu128_high, num_4x4_h); row += mu_blocks_high) {
+                    for (int col = col128; col < AVMMIN(col128 + mu128_wide, num_4x4_w); col += mu_blocks_wide) {
+                        const int plane_start = get_partition_plane_start(xd->tree_type);
+                        const int plane_end   = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+                        for (int plane = plane_start; plane < plane_end; ++plane) {
+                            if (plane && !xd->is_chroma_ref) {
+                                break;
+                            }
+                            if (plane == AVM_PLANE_U && is_cctx_allowed(cm, xd)) {
+                                continue;
+                            }
+                            const int  ss_x     = xd->plane[plane].subsampling_x;
+                            const int  ss_y     = xd->plane[plane].subsampling_y;
+                            const bool lossless = xd->lossless[mbmi->segment_id];
+                            if (skip_parsing_recon(row, col, ss_x, ss_y, lossless)) {
+                                continue;
+                            }
+                            write_inter_txb_coeff(cm,
+                                                  x,
+                                                  mbmi,
+                                                  w, /*tok, tok_end, &token_stats,*/
+                                                  row,
+                                                  col,
+                                                  block,
+                                                  plane);
+                        }
+                    }
                 }
             }
+        }
 
+        // CHKN: below update of cb_offset done in encode_b() in libavm.
+        for (int plane = 0; plane < 3; ++plane) {
+            if (plane == 0) {
+                x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
+            } else if (xd->is_chroma_ref) {
+                const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
+                x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize_base] * block_size_high[bsize_base];
+            }
+        }
 
-    #if CONFIG_RD_DEBUG
-           for (int plane = 0; plane < av2_num_planes(cm); ++plane) {
-               if (mbmi->sb_type[xd->tree_type == CHROMA_PART] >= BLOCK_8X8 &&
-                   rd_token_stats_mismatch(&mbmi->rd_stats, &token_stats, plane)) {
-                   dump_mode_info(mbmi);
-                   assert(0);
-               }
-           }
-    #endif  // CONFIG_RD_DEBUG
+#if CONFIG_RD_DEBUG
+        for (int plane = 0; plane < av2_num_planes(cm); ++plane) {
+            if (mbmi->sb_type[xd->tree_type == CHROMA_PART] >= BLOCK_8X8 &&
+                rd_token_stats_mismatch(&mbmi->rd_stats, &token_stats, plane)) {
+                dump_mode_info(mbmi);
+                assert(0);
+            }
+        }
+#endif // CONFIG_RD_DEBUG
     }
 }
 
@@ -3623,10 +3626,14 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int                         grid_idx  = mi_row * mi_params->mi_stride + mi_col;
     xd->mi                                      = mi_params->mi_grid_base + grid_idx;
 
-    x->mbmi_ext_frame->mode_context = blk_ptr->inter_mode_ctx;
-    x->mbmi_ext_frame->ref_mv_count[0] = 0;   //CHKN TEMP
-    memcpy(x->mbmi_ext_frame->ref_mv_count, blk_ptr->mbmi_ext_frame.ref_mv_count, sizeof(blk_ptr->mbmi_ext_frame.ref_mv_count));  
-    memcpy(x->mbmi_ext_frame->ref_mv_stack, blk_ptr->mbmi_ext_frame.ref_mv_stack, sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack));
+    x->mbmi_ext_frame->mode_context    = blk_ptr->inter_mode_ctx;
+    x->mbmi_ext_frame->ref_mv_count[0] = 0; //CHKN TEMP
+    memcpy(x->mbmi_ext_frame->ref_mv_count,
+           blk_ptr->mbmi_ext_frame.ref_mv_count,
+           sizeof(blk_ptr->mbmi_ext_frame.ref_mv_count));
+    memcpy(x->mbmi_ext_frame->ref_mv_stack,
+           blk_ptr->mbmi_ext_frame.ref_mv_stack,
+           sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack));
 
     //cpi->td.mb.mbmi_ext_frame =
     //    cpi->mbmi_ext_info.frame_base +
@@ -3656,7 +3663,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // }
     // if(do_print)
     //     printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
-   
 
     xd->mi_stride = mi_params->mi_stride;
     set_mi_row_col(
@@ -3786,8 +3792,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
     // if(do_print)
     //    printf("block1  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
-   
-       if (blk_ptr) {
+
+    if (blk_ptr) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
         pcs->ppcs->tot_qindex += blk_ptr->qindex * bw * bh;
         pcs->ppcs->valid_qindex_area += bw * bh;
@@ -4418,7 +4424,6 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     //    xd->tree_type = SHARED_PART;
     //}
 }
-
 
 // static AVM_INLINE void write_modes(AV2_COMP *const cpi,
 //                                    const TileInfo *const tile,

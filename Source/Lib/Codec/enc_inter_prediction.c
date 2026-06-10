@@ -51,6 +51,7 @@ PictureBufferDesc* svt_aom_get_ref_pic_buffer(PictureControlSet* pcs, MvReferenc
     const uint8_t ref_idx  = get_ref_frame_idx(rf);
     return ((ReferenceObject*)(pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr))->reference_picture;
 }
+
 PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf) {
     if (rf <= SV1_INTRA_FRAME || rf >= SV1_REF_FRAMES) {
         return NULL;
@@ -61,7 +62,7 @@ PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvRefer
 }
 
 static INLINE Mv SV1_clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* src_mv, int32_t bw, int32_t bh,
-                                           int32_t ss_x, int32_t ss_y) {
+                                               int32_t ss_x, int32_t ss_y) {
     // If the MV points so far into the UMV border that no visible pixels
     // are used for reconstruction, the subpel part of the MV can be
     // discarded and the MV limited to 16 pixels with equivalent results.
@@ -2265,41 +2266,36 @@ void svt_aom_search_compound_diff_wedge(PictureControlSet* pcs, ModeDecisionCont
                          ctx->diff10);
 }
 
-
-void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
-                                   int mi_row, int mi_col,
-                                   const BUFFER_SET *ctx, BLOCK_SIZE bsize,
-                                   int plane_from, int plane_to);
+void av2_enc_build_inter_predictor(const AV2_COMMON* cm, MACROBLOCKD* xd, int mi_row, int mi_col, const BUFFER_SET* ctx,
+                                   BLOCK_SIZE bsize, int plane_from, int plane_to);
 void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
+
 SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                              ModeDecisionCandidateBuffer* cand_bf) {
- 
     //ctx->mds_do_chroma = 1;
     int use_av2_inter_prediction = 1;
-
 
     //if(pcs->picture_number==16 &&  ctx->blk_org_x==56 && ctx->blk_org_y==200)
     //  printf("debug: reached the inter prediction function for this block \n");
 
-    if(use_av2_inter_prediction)                                            
-    {
-        MACROBLOCKD *xd = &ctx->blk_ptr->av2x->e_mbd;
+    if (use_av2_inter_prediction) {
+        MACROBLOCKD* xd = &ctx->blk_ptr->av2x->e_mbd;
         copy_cand_to_xd(cand_bf, xd);
 
-        BLOCK_SIZE bsize = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
-        const BUFFER_SET dst = {
-        { cand_bf->pred_buf16[0], cand_bf->pred_buf16[1], cand_bf->pred_buf16[2]},
-        { cand_bf->pred_stride16, cand_bf->pred_stride16, cand_bf->pred_stride16 },
+        BLOCK_SIZE       bsize = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
+        const BUFFER_SET dst   = {
+            {cand_bf->pred_buf16[0], cand_bf->pred_buf16[1], cand_bf->pred_buf16[2]},
+            {cand_bf->pred_stride16, cand_bf->pred_stride16, cand_bf->pred_stride16},
         };
-       
-        int plane_from = 0; int plane_to = 2;
-        PictureBufferDesc *ref_pic =
-                svt_aom_get_ref_pic16b_buffer(pcs, cand_bf->cand->block_mi.ref_frame[0]);
+
+        int                plane_from = 0;
+        int                plane_to   = 2;
+        PictureBufferDesc* ref_pic    = svt_aom_get_ref_pic16b_buffer(pcs, cand_bf->cand->block_mi.ref_frame[0]);
         for (int plane = plane_from; plane <= plane_to; ++plane) {
-            struct macroblockd_plane *pd = &xd->plane[plane];
+            struct macroblockd_plane* pd = &xd->plane[plane];
 
             // Wire the 16-bit reference buffer for this plane
-            uint8_t *ref_buf;
+            uint8_t* ref_buf;
             uint32_t ref_stride, ref_width, ref_height;
             if (plane == 0) {
                 ref_buf    = ref_pic->y_buffer;
@@ -2309,17 +2305,17 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             } else if (plane == 1) {
                 ref_buf    = ref_pic->u_buffer;
                 ref_stride = ref_pic->u_stride;
-                ref_width  = ref_pic->width  >> 1;
+                ref_width  = ref_pic->width >> 1;
                 ref_height = ref_pic->height >> 1;
             } else {
                 ref_buf    = ref_pic->v_buffer;
                 ref_stride = ref_pic->v_stride;
-                ref_width  = ref_pic->width  >> 1;
+                ref_width  = ref_pic->width >> 1;
                 ref_height = ref_pic->height >> 1;
             }
 
-            pd->pre[0].buf0   = (uint16_t *)ref_buf;
-            pd->pre[0].buf    = (uint16_t *)ref_buf;
+            pd->pre[0].buf0   = (uint16_t*)ref_buf;
+            pd->pre[0].buf    = (uint16_t*)ref_buf;
             pd->pre[0].stride = (int)ref_stride;
             pd->pre[0].width  = (int)ref_width;
             pd->pre[0].height = (int)ref_height;
@@ -2329,10 +2325,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             pd->dst.stride = (int)cand_bf->pred_stride16;
         }
 
-        av2_enc_build_inter_predictor(pcs->ppcs->av2_cm, &ctx->blk_ptr->av2x->e_mbd,
-                                   xd->mi_row, xd->mi_col,
-                                   &dst, bsize,
-                                   plane_from, plane_to);
+        av2_enc_build_inter_predictor(
+            pcs->ppcs->av2_cm, &ctx->blk_ptr->av2x->e_mbd, xd->mi_row, xd->mi_col, &dst, bsize, plane_from, plane_to);
 
         //Convert the 16-bit AVM prediction output back to the 8-bit SVT pred buffer
         //so that downstream rate/distortion logic can consume it normally.
@@ -2340,16 +2334,15 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             const int bw = SV1_block_size_wide[bsize];
             const int bh = SV1_block_size_high[bsize];
             for (int plane = plane_from; plane <= plane_to; ++plane) {
-                const int ss     = (plane > 0) ? 1 : 0;
-                const int pw     = bw >> ss;
-                const int ph     = bh >> ss;
-                svt_convert_16bit_to_8bit(
-                    cand_bf->pred_buf16[plane],
-                    (uint32_t)cand_bf->pred_stride16,
-                    cand_bf->pred->buffer[plane],
-                    (uint32_t)cand_bf->pred->stride[plane],
-                    (uint32_t)pw,
-                    (uint32_t)ph);
+                const int ss = (plane > 0) ? 1 : 0;
+                const int pw = bw >> ss;
+                const int ph = bh >> ss;
+                svt_convert_16bit_to_8bit(cand_bf->pred_buf16[plane],
+                                          (uint32_t)cand_bf->pred_stride16,
+                                          cand_bf->pred->buffer[plane],
+                                          (uint32_t)cand_bf->pred->stride[plane],
+                                          (uint32_t)pw,
+                                          (uint32_t)ph);
             }
         }
         return SVT_ErrorNone;
@@ -2453,7 +2446,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         if (block_has_mismatch) {
             ++mismatch_blocks;
            SVT_LOG("[AV2_VERIFY] block mismatch!  picture_number=%d blk_org_x=%d blk_org_y=%d\n", pcs->picture_number, ctx->blk_org_x, ctx->blk_org_y);
-        
+
         }
         else {
             //SVT_LOG("                              picture_number=%d blk_org_x=%d blk_org_y=%d\n", pcs->picture_number, ctx->blk_org_x, ctx->blk_org_y);

@@ -83,19 +83,17 @@ const int kMaxSize = 128 + 32;  // padding
 using svt_av2_test_tool::SVTRandom;
 namespace {
 
-using highbd_convolve_func =
-    void (*)(const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride,
-             int w, int h, const InterpFilterParams *filter_params_x,
-             const InterpFilterParams *filter_params_y, const int subpel_x_qn,
-             const int subpel_y_qn, ConvolveParams *conv_params, int bd);
+using highbd_convolve_func = void (*)(
+    const uint16_t *src, int src_stride, uint16_t *dst, int dst_stride, int w,
+    int h, const SV1_InterpFilterParams *filter_params_x,
+    const SV1_InterpFilterParams *filter_params_y, const int subpel_x_qn,
+    const int subpel_y_qn, ConvolveParams *conv_params, int bd);
 
-using lowbd_convolve_func = void (*)(const uint8_t *src, int src_stride,
-                                     uint8_t *dst, int dst_stride, int w, int h,
-                                     const InterpFilterParams *filter_params_x,
-                                     const InterpFilterParams *filter_params_y,
-                                     const int subpel_x_qn,
-                                     const int subpel_y_qn,
-                                     ConvolveParams *conv_params);
+using lowbd_convolve_func = void (*)(
+    const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w,
+    int h, const SV1_InterpFilterParams *filter_params_x,
+    const SV1_InterpFilterParams *filter_params_y, const int subpel_x_qn,
+    const int subpel_y_qn, ConvolveParams *conv_params);
 
 using LowbdConvolveParam =
     std::tuple<int, int, int, lowbd_convolve_func, BlockSize>;
@@ -135,8 +133,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
 
     virtual void run_convolve(int offset_r, int offset_c, int src_stride,
                               int dst_stride, int w, int h,
-                              const InterpFilterParams *filter_params_x,
-                              const InterpFilterParams *filter_params_y,
+                              const SV1_InterpFilterParams *filter_params_x,
+                              const SV1_InterpFilterParams *filter_params_y,
                               const int32_t subpel_x_q4,
                               const int32_t subpel_y_q4,
                               ConvolveParams *conv_params1,
@@ -144,8 +142,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
 
     virtual void speed_convolve(int offset_r, int offset_c, int src_stride,
                                 int dst_stride, int w, int h,
-                                const InterpFilterParams *filter_params_x,
-                                const InterpFilterParams *filter_params_y,
+                                const SV1_InterpFilterParams *filter_params_x,
+                                const SV1_InterpFilterParams *filter_params_y,
                                 const int32_t subpel_x_q4,
                                 const int32_t subpel_y_q4,
                                 ConvolveParams *conv_params1,
@@ -153,8 +151,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
 
     void test_convolve(int has_subx, int has_suby, int src_stride,
                        int dst_stride, int output_w, int output_h,
-                       const InterpFilterParams *filter_params_x,
-                       const InterpFilterParams *filter_params_y,
+                       const SV1_InterpFilterParams *filter_params_x,
+                       const SV1_InterpFilterParams *filter_params_y,
                        ConvolveParams *conv_params_ref,
                        ConvolveParams *conv_params_tst) {
         const int subx_range = has_subx ? 16 : 1;
@@ -239,8 +237,8 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
 
     void test_speed(int has_subx, int has_suby, int src_stride, int dst_stride,
                     int output_w, int output_h,
-                    const InterpFilterParams *filter_params_x,
-                    const InterpFilterParams *filter_params_y,
+                    const SV1_InterpFilterParams *filter_params_x,
+                    const SV1_InterpFilterParams *filter_params_y,
                     ConvolveParams *conv_params_ref,
                     ConvolveParams *conv_params_tst) {
         const int subx_range = has_subx ? 16 : 1;
@@ -354,17 +352,17 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
         const int output_w = SV1_block_size_wide[block_idx_];
         const int output_h = SV1_block_size_high[block_idx_];
         const InterpFilter max_hfilter =
-            has_subx_ ? INTERP_FILTERS_ALL : EIGHTTAP_SMOOTH;
+            has_subx_ ? MULTITAP_SHARP2 : EIGHTTAP_SMOOTH;
         const InterpFilter max_vfilter =
-            has_suby_ ? INTERP_FILTERS_ALL : EIGHTTAP_SMOOTH;
+            has_suby_ ? MULTITAP_SHARP2 : EIGHTTAP_SMOOTH;
         for (int compIdx = 0; compIdx < 2; ++compIdx) {
             for (hfilter = EIGHTTAP_REGULAR; hfilter < max_hfilter; ++hfilter) {
                 for (vfilter = EIGHTTAP_REGULAR; vfilter < max_vfilter;
                      ++vfilter) {
-                    InterpFilterParams filter_params_x =
+                    SV1_InterpFilterParams filter_params_x =
                         av1_get_interp_filter_params_with_block_size(
                             (InterpFilter)hfilter, output_w >> compIdx);
-                    InterpFilterParams filter_params_y =
+                    SV1_InterpFilterParams filter_params_y =
                         av1_get_interp_filter_params_with_block_size(
                             (InterpFilter)vfilter, output_h >> compIdx);
                     for (int do_average = 0; do_average < 1 + is_jnt_;
@@ -485,21 +483,20 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
         const int output_w = SV1_block_size_wide[block_idx_];
         const int output_h = SV1_block_size_high[block_idx_];
         const InterpFilter max_hfilter =
-            has_subx_ ? INTERP_FILTERS_ALL : EIGHTTAP_SMOOTH;
+            has_subx_ ? MULTITAP_SHARP2 : EIGHTTAP_SMOOTH;
         const InterpFilter max_vfilter =
-            has_suby_ ? INTERP_FILTERS_ALL : EIGHTTAP_SMOOTH;
+            has_suby_ ? MULTITAP_SHARP2 : EIGHTTAP_SMOOTH;
         for (hfilter = EIGHTTAP_REGULAR; hfilter < max_hfilter; ++hfilter) {
-            if ((max_hfilter == INTERP_FILTERS_ALL) && (hfilter != BILINEAR))
+            if ((max_hfilter == MULTITAP_SHARP2) && (hfilter != BILINEAR))
                 continue;
             for (vfilter = EIGHTTAP_REGULAR; vfilter < max_vfilter; ++vfilter) {
-                if ((max_vfilter == INTERP_FILTERS_ALL) &&
-                    (vfilter != BILINEAR))
+                if ((max_vfilter == MULTITAP_SHARP2) && (vfilter != BILINEAR))
                     continue;
 
-                InterpFilterParams filter_params_x =
+                SV1_InterpFilterParams filter_params_x =
                     av1_get_interp_filter_params_with_block_size(
                         (InterpFilter)hfilter, output_w);
-                InterpFilterParams filter_params_y =
+                SV1_InterpFilterParams filter_params_y =
                     av1_get_interp_filter_params_with_block_size(
                         (InterpFilter)vfilter, output_h);
                 const int32_t h_tap =
@@ -571,8 +568,8 @@ class AV1LbdConvolveTest
     }
     void run_convolve(int offset_r, int offset_c, int src_stride,
                       int dst_stride, int output_w, int output_h,
-                      const InterpFilterParams *filter_params_x,
-                      const InterpFilterParams *filter_params_y,
+                      const SV1_InterpFilterParams *filter_params_x,
+                      const SV1_InterpFilterParams *filter_params_y,
                       const int32_t subpel_x_q4, const int32_t subpel_y_q4,
                       ConvolveParams *conv_params_ref,
                       ConvolveParams *conv_params_tst) override {
@@ -602,8 +599,8 @@ class AV1LbdConvolveTest
 
     void speed_convolve(int offset_r, int offset_c, int src_stride,
                         int dst_stride, int output_w, int output_h,
-                        const InterpFilterParams *filter_params_x,
-                        const InterpFilterParams *filter_params_y,
+                        const SV1_InterpFilterParams *filter_params_x,
+                        const SV1_InterpFilterParams *filter_params_y,
                         const int32_t subpel_x_q4, const int32_t subpel_y_q4,
                         ConvolveParams *conv_params_ref,
                         ConvolveParams *conv_params_tst) override {
@@ -874,8 +871,8 @@ class AV1HbdConvolveTest
     }
     void run_convolve(int offset_r, int offset_c, int src_stride,
                       int dst_stride, int blk_w, int blk_h,
-                      const InterpFilterParams *filter_params_x,
-                      const InterpFilterParams *filter_params_y,
+                      const SV1_InterpFilterParams *filter_params_x,
+                      const SV1_InterpFilterParams *filter_params_y,
                       const int32_t subpel_x_q4, const int32_t subpel_y_q4,
                       ConvolveParams *conv_params_ref,
                       ConvolveParams *conv_params_tst) override {
@@ -907,8 +904,8 @@ class AV1HbdConvolveTest
 
     void speed_convolve(int offset_r, int offset_c, int src_stride,
                         int dst_stride, int output_w, int output_h,
-                        const InterpFilterParams *filter_params_x,
-                        const InterpFilterParams *filter_params_y,
+                        const SV1_InterpFilterParams *filter_params_x,
+                        const SV1_InterpFilterParams *filter_params_y,
                         const int32_t subpel_x_q4, const int32_t subpel_y_q4,
                         ConvolveParams *conv_params_ref,
                         ConvolveParams *conv_params_tst) override {

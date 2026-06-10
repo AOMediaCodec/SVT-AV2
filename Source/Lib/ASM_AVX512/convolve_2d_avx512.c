@@ -251,8 +251,8 @@ static void convolve_2d_sr_hor_8tap_avx512(const uint8_t* const src, const int32
 }
 
 static void convolve_2d_sr_ver_2tap_avx512(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                           const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
-                                           uint8_t* dst, const int32_t dst_stride) {
+                                           const SV1_InterpFilterParams* const filter_params_y,
+                                           const int32_t subpel_y_q4, uint8_t* dst, const int32_t dst_stride) {
     const int16_t* im = im_block;
     int32_t        y  = h;
 
@@ -625,8 +625,8 @@ void convolve_2d_sr_ver_4tap_avx512(const int16_t* const im_block, const int32_t
 }
 
 static void convolve_2d_sr_ver_6tap_avx512(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                           const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
-                                           uint8_t* dst, const int32_t dst_stride) {
+                                           const SV1_InterpFilterParams* const filter_params_y,
+                                           const int32_t subpel_y_q4, uint8_t* dst, const int32_t dst_stride) {
     const int16_t* im = im_block;
     int32_t        y;
 
@@ -820,8 +820,8 @@ static void convolve_2d_sr_ver_6tap_avx512(const int16_t* const im_block, const 
 }
 
 static void convolve_2d_sr_ver_8tap_avx512(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                           const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
-                                           uint8_t* dst, const int32_t dst_stride) {
+                                           const SV1_InterpFilterParams* const filter_params_y,
+                                           const int32_t subpel_y_q4, uint8_t* dst, const int32_t dst_stride) {
     const int16_t* im = im_block;
     int32_t        y;
 

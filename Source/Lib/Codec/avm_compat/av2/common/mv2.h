@@ -59,8 +59,8 @@ typedef struct mv {
     MV_COMP_DATA_TYPE col;
 } MV;
 
-static const MV kZeroMv = { 0, 0 };
-static const FULLPEL_MV kZeroFullMv = { 0, 0 };
+static const MV         kZeroMv     = {0, 0};
+static const FULLPEL_MV kZeroFullMv = {0, 0};
 
 typedef union int_mv {
     MV_DATA_TYPE as_int;
@@ -140,10 +140,10 @@ typedef struct mv32 {
 
 // The mv limit for subpel mvs
 typedef struct {
-  int col_min;
-  int col_max;
-  int row_min;
-  int row_max;
+    int col_min;
+    int col_max;
+    int row_min;
+    int row_max;
 } SubpelMvLimits;
 
 // static AVM_INLINE FULLPEL_MV get_fullmv_from_mv(const MV *subpel_mv) {
@@ -595,9 +595,9 @@ typedef struct warp_candidate {
 //   return *((const MV_DATA_TYPE *)a) == *((const MV_DATA_TYPE *)b);
 // }
 
-static INLINE void clamp_mv(MV *mv, const SubpelMvLimits *mv_limits) {
-  mv->col = clamp(mv->col, mv_limits->col_min, mv_limits->col_max);
-  mv->row = clamp(mv->row, mv_limits->row_min, mv_limits->row_max);
+static INLINE void clamp_mv(MV* mv, const SubpelMvLimits* mv_limits) {
+    mv->col = clamp(mv->col, mv_limits->col_min, mv_limits->col_max);
+    mv->row = clamp(mv->row, mv_limits->row_min, mv_limits->row_max);
 }
 
 // static INLINE void clamp_fullmv(FULLPEL_MV *mv, const FullMvLimits *mv_limits) {
@@ -606,11 +606,11 @@ static INLINE void clamp_mv(MV *mv, const SubpelMvLimits *mv_limits) {
 // }
 
 // Convert the 1/8th pel motion vector to 1/16th pel.
-static INLINE MV convert_mv_to_1_16th_pel(const MV *in_mv) {
-  MV mv;
-  mv.col = clamp((in_mv->col * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
-  mv.row = clamp((in_mv->row * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
-  return mv;
+static INLINE MV convert_mv_to_1_16th_pel(const MV* in_mv) {
+    MV mv;
+    mv.col = clamp((in_mv->col * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+    mv.row = clamp((in_mv->row * 2), MV_1_16TH_PEL_MIN, MV_1_16TH_PEL_MAX);
+    return mv;
 }
 
 // static INLINE int get_map_shell_class(const int shell_class) {

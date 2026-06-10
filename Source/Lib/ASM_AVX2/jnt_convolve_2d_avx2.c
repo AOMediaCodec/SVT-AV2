@@ -249,9 +249,9 @@ static void jnt_convolve_2d_hor_8tap_avx2(const uint8_t* src, const int32_t src_
 }
 
 static void jnt_convolve_2d_ver_2tap_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                          const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
-                                          const ConvolveParams* const conv_params, uint8_t* dst8,
-                                          const int32_t dst8_stride) {
+                                          const SV1_InterpFilterParams* const filter_params_y,
+                                          const int32_t subpel_y_q4, const ConvolveParams* const conv_params,
+                                          uint8_t* dst8, const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
     const int32_t  bd          = 8;
     const int32_t  round_0     = 3;
@@ -1453,9 +1453,9 @@ void jnt_convolve_2d_ver_4tap_avx2(const int16_t* const im_block, const int32_t 
 }
 
 static void jnt_convolve_2d_ver_6tap_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                          const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
-                                          const ConvolveParams* const conv_params, uint8_t* dst8,
-                                          const int32_t dst8_stride) {
+                                          const SV1_InterpFilterParams* const filter_params_y,
+                                          const int32_t subpel_y_q4, const ConvolveParams* const conv_params,
+                                          uint8_t* dst8, const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
     const int32_t  bd          = 8;
     const int32_t  round_0     = 3;
@@ -1758,9 +1758,9 @@ static void jnt_convolve_2d_ver_6tap_avx2(const int16_t* const im_block, const i
 }
 
 static void jnt_convolve_2d_ver_8tap_avx2(const int16_t* const im_block, const int32_t w, const int32_t h,
-                                          const SV1_InterpFilterParams* const filter_params_y, const int32_t subpel_y_q4,
-                                          const ConvolveParams* const conv_params, uint8_t* dst8,
-                                          const int32_t dst8_stride) {
+                                          const SV1_InterpFilterParams* const filter_params_y,
+                                          const int32_t subpel_y_q4, const ConvolveParams* const conv_params,
+                                          uint8_t* dst8, const int32_t dst8_stride) {
     const int32_t  dst_stride  = conv_params->dst_stride;
     const int32_t  bd          = 8;
     const int32_t  round_0     = 3;

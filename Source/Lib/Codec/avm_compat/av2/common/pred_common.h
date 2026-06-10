@@ -539,16 +539,13 @@ static INLINE int is_cctx_allowed(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
 //  return xd->tile_ctx->comp_inter_cdf[av2_get_reference_mode_context(cm, xd)];
 //}
 
-int av2_get_ref_pred_context(const MACROBLOCKD *xd, MV_REFERENCE_FRAME ref,
-                             int num_total_refs);
+int av2_get_ref_pred_context(const MACROBLOCKD* xd, MV_REFERENCE_FRAME ref, int num_total_refs);
 
 // Obtain cdf of reference frame for single prediction
-static INLINE avm_cdf_prob *av2_get_pred_cdf_single_ref(const MACROBLOCKD *xd,
-                                                       MV_REFERENCE_FRAME ref,
-                                                       int num_total_refs) {
- assert((ref + 1) < num_total_refs);
- return xd->tile_ctx
-     ->single_ref_cdf[av2_get_ref_pred_context(xd, ref, num_total_refs)][ref];
+static INLINE avm_cdf_prob* av2_get_pred_cdf_single_ref(const MACROBLOCKD* xd, MV_REFERENCE_FRAME ref,
+                                                        int num_total_refs) {
+    assert((ref + 1) < num_total_refs);
+    return xd->tile_ctx->single_ref_cdf[av2_get_ref_pred_context(xd, ref, num_total_refs)][ref];
 }
 
 // This function checks whether the previously coded reference frame is on the

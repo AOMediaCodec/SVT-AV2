@@ -122,7 +122,7 @@ static const SV1_InterpFilterParams av1_interp_4tap[2] = {
     {(const int16_t*)sub_pel_filters_4smooth, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_SMOOTH}};
 
 static INLINE SV1_InterpFilterParams av1_get_interp_filter_params_with_block_size(const InterpFilter interp_filter,
-                                                                              const int32_t      w) {
+                                                                                  const int32_t      w) {
     if (w <= 4 && (interp_filter == MULTITAP_SHARP || interp_filter == EIGHTTAP_REGULAR)) {
         return av1_interp_4tap[0];
     } else if (w <= 4 && interp_filter == EIGHTTAP_SMOOTH) {
@@ -268,6 +268,7 @@ static INLINE int check_sb_border(const int mi_row, const int mi_col, const int 
 static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
     return mbmi->block_mi.ref_frame[0] > SV1_INTRA_FRAME;
 }
+
 #define CHECK_BACKWARD_REFS(ref_frame) (((ref_frame) >= SV1_BWDREF_FRAME) && ((ref_frame) <= SV1_ALTREF_FRAME))
 #define IS_BACKWARD_REF_FRAME(ref_frame) CHECK_BACKWARD_REFS(ref_frame)
 

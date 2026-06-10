@@ -43,6 +43,7 @@ typedef struct InterpFilterParams {
   uint16_t taps;
   InterpFilter interp_filter;
 } InterpFilterParams;
+
 /* clang-format on */
 
-#endif  // AVM_AV2_COMMON_FILTER_TYPES_H_
+#endif // AVM_AV2_COMMON_FILTER_TYPES_H_

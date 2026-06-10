@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -43,11 +43,13 @@ struct scale_factors {
 // //
 // // We have to break this up into two macros to keep both clang-format and
 // // tools/lint-hunks.py happy.
-// #define AVM_LEFT_TOP_MARGIN_PX(subsampling) \
-//   ((AVM_BORDER_IN_PIXELS >> subsampling) - AVM_INTERP_EXTEND)
-// #define AVM_LEFT_TOP_MARGIN_SCALED(subsampling) \
-//   (AVM_LEFT_TOP_MARGIN_PX(subsampling) << SCALE_SUBPEL_BITS)
-//
+/*
+ #define AVM_LEFT_TOP_MARGIN_PX(subsampling) \
+   ((AVM_BORDER_IN_PIXELS >> subsampling) - AVM_INTERP_EXTEND)
+ #define AVM_LEFT_TOP_MARGIN_SCALED(subsampling) \
+   (AVM_LEFT_TOP_MARGIN_PX(subsampling) << SCALE_SUBPEL_BITS)
+*/
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -164,21 +166,24 @@ typedef struct SubpelParams {
 // #define REFINE_MV_MAX_OFFSET 0
 //
 // #define EIGHT_TAPS_REF_TOP_BORDER (AVM_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
-// #define EIGHT_TAPS_REF_LEFT_BORDER \
-//   (AVM_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
+/*
+ #define EIGHT_TAPS_REF_LEFT_BORDER \
+   (AVM_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
+*/
 // #define EIGHT_TAPS_REF_RIGHT_BORDER (AVM_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
 // #define EIGHT_TAPS_REF_BOTTOM_BORDER (AVM_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
-//
-// #define AVM_4TAPS_INTERP_EXTEND 2
-// #define FOUR_TAPS_REF_TOP_BORDER \
-//   (AVM_4TAPS_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
-// #define FOUR_TAPS_REF_LEFT_BORDER \
-//   (AVM_4TAPS_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
-// #define FOUR_TAPS_REF_RIGHT_BORDER \
-//   (AVM_4TAPS_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
-// #define FOUR_TAPS_REF_BOTTOM_BORDER \
-//   (AVM_4TAPS_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
-//
+
+ //#define AVM_4TAPS_INTERP_EXTEND 2
+/*
+ #define FOUR_TAPS_REF_TOP_BORDER \
+   (AVM_4TAPS_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
+ #define FOUR_TAPS_REF_LEFT_BORDER \
+   (AVM_4TAPS_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
+ #define FOUR_TAPS_REF_RIGHT_BORDER \
+   (AVM_4TAPS_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
+ #define FOUR_TAPS_REF_BOTTOM_BORDER \
+   (AVM_4TAPS_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
+*/
 // #define REF_TOP_BORDER_WARP (AVM_INTERP_EXTEND - 1)
 // #define REF_LEFT_BORDER_WARP (AVM_INTERP_EXTEND - 1)
 // #define REF_RIGHT_BORDER_WARP (AVM_INTERP_EXTEND)
@@ -941,21 +946,21 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //     MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
 //     int use_optflow_refinement, uint16_t **mc_buf, uint16_t **pre,
 //     SubpelParams *subpel_params, int *src_stride);
-//
-// #define MAKE_BFP_SAD_WRAPPER_COMMON(fnname)                                   \
-//   static unsigned int fnname##_8(const uint16_t *src_ptr, int source_stride,  \
-//                                  const uint16_t *ref_ptr, int ref_stride) {   \
-//     return fnname(src_ptr, source_stride, ref_ptr, ref_stride);               \
-//   }                                                                           \
-//   static unsigned int fnname##_10(const uint16_t *src_ptr, int source_stride, \
-//                                   const uint16_t *ref_ptr, int ref_stride) {  \
-//     return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 2;          \
-//   }                                                                           \
-//   static unsigned int fnname##_12(const uint16_t *src_ptr, int source_stride, \
-//                                   const uint16_t *ref_ptr, int ref_stride) {  \
-//     return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 4;          \
-//   }
-//
+/*
+ #define MAKE_BFP_SAD_WRAPPER_COMMON(fnname)                                   \
+   static unsigned int fnname##_8(const uint16_t *src_ptr, int source_stride,  \
+                                  const uint16_t *ref_ptr, int ref_stride) {   \
+     return fnname(src_ptr, source_stride, ref_ptr, ref_stride);               \
+   }                                                                           \
+   static unsigned int fnname##_10(const uint16_t *src_ptr, int source_stride, \
+                                   const uint16_t *ref_ptr, int ref_stride) {  \
+     return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 2;          \
+   }                                                                           \
+   static unsigned int fnname##_12(const uint16_t *src_ptr, int source_stride, \
+                                   const uint16_t *ref_ptr, int ref_stride) {  \
+     return fnname(src_ptr, source_stride, ref_ptr, ref_stride) >> 4;          \
+   }
+*/
 // unsigned int get_highbd_sad(const uint16_t *src_ptr, int source_stride,
 //                             const uint16_t *ref_ptr, int ref_stride, int bd,
 //                             int bw, int bh);
@@ -1358,7 +1363,7 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 
 /* clang-format on */
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 
-#endif  // AVM_AV2_COMMON_RECONINTER_H_
+#endif // AVM_AV2_COMMON_RECONINTER_H_

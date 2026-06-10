@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -46,43 +46,44 @@
 //     if (coded_col == bit_idx) break;
 //   }
 // }
-static void write_truncated_unary(avm_writer *w, nmv_context *mvctx,
-                                  const int max_coded_value, int coded_value,
+static void write_truncated_unary(avm_writer* w, nmv_context* mvctx, const int max_coded_value, int coded_value,
                                   int num_of_ctx, int is_low_class) {
-  (void)is_low_class;
-  (void)num_of_ctx;
+    (void)is_low_class;
+    (void)num_of_ctx;
 
-  int max_idx_bits = max_coded_value;
-  for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
-    avm_cdf_prob *cdf = mvctx->shell_offset_class2_cdf;
-    if (bit_idx)
-      avm_write_literal(w, coded_value != bit_idx, 1);
-    else
-      avm_write_symbol(w, coded_value != bit_idx, cdf, 2);
-    if (coded_value == bit_idx) break;
-  }
+    int max_idx_bits = max_coded_value;
+    for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
+        avm_cdf_prob* cdf = mvctx->shell_offset_class2_cdf;
+        if (bit_idx) {
+            avm_write_literal(w, coded_value != bit_idx, 1);
+        } else {
+            avm_write_symbol(w, coded_value != bit_idx, cdf, 2);
+        }
+        if (coded_value == bit_idx) {
+            break;
+        }
+    }
 }
-static void write_tu_quasi_uniform(avm_writer *w, nmv_context *mvctx,
-                                   const int max_coded_value, int col,
-                                   int max_trunc_unary_value) {
-  int max_idx_bits = AVMMIN(max_coded_value, max_trunc_unary_value);
-  const int coded_col =
-      col > max_trunc_unary_value ? max_trunc_unary_value : col;
-  int max_num_of_ctx = NUM_CTX_COL_MV_GTX;
 
-  for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
-    int context_index =
-        (bit_idx < max_num_of_ctx ? bit_idx : max_num_of_ctx - 1);
-    assert(context_index < max_num_of_ctx);
-    avm_write_symbol(w, coded_col != bit_idx,
-                     mvctx->col_mv_greater_flags_cdf[context_index], 2);
-    if (coded_col == bit_idx) break;
-  }
-  if (max_coded_value > max_trunc_unary_value && col >= max_trunc_unary_value) {
-    int remainder = col - max_trunc_unary_value;
-    int remainder_max_value = max_coded_value - max_trunc_unary_value;
-    avm_write_primitive_quniform(w, remainder_max_value + 1, remainder);
-  }
+static void write_tu_quasi_uniform(avm_writer* w, nmv_context* mvctx, const int max_coded_value, int col,
+                                   int max_trunc_unary_value) {
+    int       max_idx_bits   = AVMMIN(max_coded_value, max_trunc_unary_value);
+    const int coded_col      = col > max_trunc_unary_value ? max_trunc_unary_value : col;
+    int       max_num_of_ctx = NUM_CTX_COL_MV_GTX;
+
+    for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
+        int context_index = (bit_idx < max_num_of_ctx ? bit_idx : max_num_of_ctx - 1);
+        assert(context_index < max_num_of_ctx);
+        avm_write_symbol(w, coded_col != bit_idx, mvctx->col_mv_greater_flags_cdf[context_index], 2);
+        if (coded_col == bit_idx) {
+            break;
+        }
+    }
+    if (max_coded_value > max_trunc_unary_value && col >= max_trunc_unary_value) {
+        int remainder           = col - max_trunc_unary_value;
+        int remainder_max_value = max_coded_value - max_trunc_unary_value;
+        avm_write_primitive_quniform(w, remainder_max_value + 1, remainder);
+    }
 }
 
 // static void av2_encode_vq_amvd(AV2_COMP *cpi, MV mv, avm_writer *w,
@@ -155,107 +156,94 @@ static void write_tu_quasi_uniform(avm_writer *w, nmv_context *mvctx,
 //   }
 // }
 
-void av2_encode_mv(void *cpi, MV mv, avm_writer *w, nmv_context *mvctx,
-                   const MV mv_diff, MvSubpelPrecision pb_mv_precision,
-                   int is_adaptive_mvd) {
-  if (is_adaptive_mvd) {
-    //av2_encode_vq_amvd(cpi, mv, w, mvctx, mv_diff);
-    return;
-  }
+void av2_encode_mv(void* cpi, MV mv, avm_writer* w, nmv_context* mvctx, const MV mv_diff,
+                   MvSubpelPrecision pb_mv_precision, int is_adaptive_mvd) {
+    UNUSED(cpi);
+    UNUSED(mv);
+    if (is_adaptive_mvd) {
+        //av2_encode_vq_amvd(cpi, mv, w, mvctx, mv_diff);
+        return;
+    }
 
-  int start_lsb = (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision);
-  const MV scaled_mv_diff = { abs(mv_diff.row) >> start_lsb,
-                              abs(mv_diff.col) >> start_lsb };
+    int      start_lsb      = (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision);
+    const MV scaled_mv_diff = {abs(mv_diff.row) >> start_lsb, abs(mv_diff.col) >> start_lsb};
 
-  int num_mv_class = get_default_num_shell_class(pb_mv_precision);
-  int shell_cls_offset;
-  const int shell_index = (scaled_mv_diff.row) + (scaled_mv_diff.col);
-  const int shell_class =
-      get_shell_class_with_precision(shell_index, &shell_cls_offset);
+    int       num_mv_class = get_default_num_shell_class(pb_mv_precision);
+    int       shell_cls_offset;
+    const int shell_index = (scaled_mv_diff.row) + (scaled_mv_diff.col);
+    const int shell_class = get_shell_class_with_precision(shell_index, &shell_cls_offset);
 
-  //Encode int shell class
-  int num_mv_class_0, num_mv_class_1;
-  split_num_shell_class(num_mv_class, &num_mv_class_0, &num_mv_class_1);
-  if (shell_class < num_mv_class_0) {
-    avm_write_symbol(w, 0, mvctx->joint_shell_set_cdf, 2);
-    avm_write_symbol(w, shell_class,
-                     mvctx->joint_shell_class_cdf_0[pb_mv_precision],
-                     num_mv_class_0);
-  } else {
-    avm_write_symbol(w, 1, mvctx->joint_shell_set_cdf, 2);
-    if (pb_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL) {
-      const int map_shell_class = get_map_shell_class(shell_class);
-      avm_write_symbol(w, map_shell_class - num_mv_class_0,
-                       mvctx->joint_shell_class_cdf_1[pb_mv_precision],
-                       num_mv_class_1 - 1);
-      if (shell_class >= MAX_NUM_SHELL_CLASS - 2) {
-        avm_write_symbol(w, shell_class == MAX_NUM_SHELL_CLASS - 1,
-                         mvctx->joint_shell_last_two_classes_cdf, 2);
-      }
+    //Encode int shell class
+    int num_mv_class_0, num_mv_class_1;
+    split_num_shell_class(num_mv_class, &num_mv_class_0, &num_mv_class_1);
+    if (shell_class < num_mv_class_0) {
+        avm_write_symbol(w, 0, mvctx->joint_shell_set_cdf, 2);
+        avm_write_symbol(w, shell_class, mvctx->joint_shell_class_cdf_0[pb_mv_precision], num_mv_class_0);
     } else {
-      avm_write_symbol(w, shell_class - num_mv_class_0,
-                       mvctx->joint_shell_class_cdf_1[pb_mv_precision],
-                       num_mv_class_1);
+        avm_write_symbol(w, 1, mvctx->joint_shell_set_cdf, 2);
+        if (pb_mv_precision == MV_PRECISION_ONE_EIGHTH_PEL) {
+            const int map_shell_class = get_map_shell_class(shell_class);
+            avm_write_symbol(w,
+                             map_shell_class - num_mv_class_0,
+                             mvctx->joint_shell_class_cdf_1[pb_mv_precision],
+                             num_mv_class_1 - 1);
+            if (shell_class >= MAX_NUM_SHELL_CLASS - 2) {
+                avm_write_symbol(w, shell_class == MAX_NUM_SHELL_CLASS - 1, mvctx->joint_shell_last_two_classes_cdf, 2);
+            }
+        } else {
+            avm_write_symbol(
+                w, shell_class - num_mv_class_0, mvctx->joint_shell_class_cdf_1[pb_mv_precision], num_mv_class_1);
+        }
     }
-  }
-  assert(shell_class >= 0 && shell_class < num_mv_class);
+    assert(shell_class >= 0 && shell_class < num_mv_class);
 
-  if (shell_class < 2) {
-    assert(shell_cls_offset == 0 || shell_cls_offset == 1);
-    avm_write_symbol(w, shell_cls_offset,
-                     mvctx->shell_offset_low_class_cdf[shell_class], 2);
-  } else if (shell_class == 2) {
-    int max_coded_value = 3;
-    int coded_value = shell_cls_offset;
-    write_truncated_unary(w, mvctx, max_coded_value, coded_value, 3, 0);
+    if (shell_class < 2) {
+        assert(shell_cls_offset == 0 || shell_cls_offset == 1);
+        avm_write_symbol(w, shell_cls_offset, mvctx->shell_offset_low_class_cdf[shell_class], 2);
+    } else if (shell_class == 2) {
+        int max_coded_value = 3;
+        int coded_value     = shell_cls_offset;
+        write_truncated_unary(w, mvctx, max_coded_value, coded_value, 3, 0);
 
-  } else {
-    const int num_of_bits_for_this_offset =
-        (shell_class == 0) ? 1 : shell_class;
-    for (int i = 0; i < num_of_bits_for_this_offset; ++i) {
-      avm_write_symbol(w, (shell_cls_offset >> i) & 1,
-                       mvctx->shell_offset_other_class_cdf[0][i], 2);
+    } else {
+        const int num_of_bits_for_this_offset = (shell_class == 0) ? 1 : shell_class;
+        for (int i = 0; i < num_of_bits_for_this_offset; ++i) {
+            avm_write_symbol(w, (shell_cls_offset >> i) & 1, mvctx->shell_offset_other_class_cdf[0][i], 2);
+        }
     }
-  }
 
-  assert(scaled_mv_diff.col <= shell_index);
-  assert(IMPLIES(shell_index == 0, scaled_mv_diff.col == 0));
-  if (shell_index > 0) {
-    int max_trunc_unary_value = MAX_COL_TRUNCATED_UNARY_VAL;
-    //Coding the col here
-    int maximum_pair_index = shell_index >> 1;
-    int this_pair_index = scaled_mv_diff.col <= maximum_pair_index
-                              ? scaled_mv_diff.col
-                              : shell_index - scaled_mv_diff.col;
-    assert(this_pair_index <= maximum_pair_index);
-    //Encode the pair index
-    if (maximum_pair_index > 0) {
-      write_tu_quasi_uniform(w, mvctx, maximum_pair_index, this_pair_index,
-                             max_trunc_unary_value);
+    assert(scaled_mv_diff.col <= shell_index);
+    assert(IMPLIES(shell_index == 0, scaled_mv_diff.col == 0));
+    if (shell_index > 0) {
+        int max_trunc_unary_value = MAX_COL_TRUNCATED_UNARY_VAL;
+        //Coding the col here
+        int maximum_pair_index = shell_index >> 1;
+        int this_pair_index    = scaled_mv_diff.col <= maximum_pair_index ? scaled_mv_diff.col
+                                                                          : shell_index - scaled_mv_diff.col;
+        assert(this_pair_index <= maximum_pair_index);
+        //Encode the pair index
+        if (maximum_pair_index > 0) {
+            write_tu_quasi_uniform(w, mvctx, maximum_pair_index, this_pair_index, max_trunc_unary_value);
+        }
+        int skip_coding_col_bit = (this_pair_index == maximum_pair_index) && ((shell_index % 2 == 0));
+        assert(IMPLIES(skip_coding_col_bit, scaled_mv_diff.col == maximum_pair_index));
+        if (!skip_coding_col_bit) {
+            // avm_write_literal(w, scaled_mv_diff.col > maximum_pair_index, 1);
+            int context_index = shell_class < NUM_CTX_COL_MV_INDEX ? shell_class : NUM_CTX_COL_MV_INDEX - 1;
+            assert(context_index < NUM_CTX_COL_MV_INDEX);
+            avm_write_symbol(w, scaled_mv_diff.col > maximum_pair_index, mvctx->col_mv_index_cdf[context_index], 2);
+        }
     }
-    int skip_coding_col_bit =
-        (this_pair_index == maximum_pair_index) && ((shell_index % 2 == 0));
-    assert(
-        IMPLIES(skip_coding_col_bit, scaled_mv_diff.col == maximum_pair_index));
-    if (!skip_coding_col_bit) {
-      // avm_write_literal(w, scaled_mv_diff.col > maximum_pair_index, 1);
-      int context_index = shell_class < NUM_CTX_COL_MV_INDEX
-                              ? shell_class
-                              : NUM_CTX_COL_MV_INDEX - 1;
-      assert(context_index < NUM_CTX_COL_MV_INDEX);
-      avm_write_symbol(w, scaled_mv_diff.col > maximum_pair_index,
-                       mvctx->col_mv_index_cdf[context_index], 2);
-    }
-  }
 
-  //If auto_mv_step_size is enabled then keep track of the largest
-  //motion vector component used.
-  //if (cpi && cpi->sf.mv_sf.auto_mv_step_size) {
-  //  int maxv = AVMMAX(abs(mv.row), abs(mv.col)) >> 3;
-  //  cpi->mv_search_params.max_mv_magnitude =
-  //      AVMMAX(maxv, cpi->mv_search_params.max_mv_magnitude);
-  //}
+    //If auto_mv_step_size is enabled then keep track of the largest
+    //motion vector component used.
+    //if (cpi && cpi->sf.mv_sf.auto_mv_step_size) {
+    //  int maxv = AVMMAX(abs(mv.row), abs(mv.col)) >> 3;
+    //  cpi->mv_search_params.max_mv_magnitude =
+    //      AVMMAX(maxv, cpi->mv_search_params.max_mv_magnitude);
+    //}
 }
+
 // void av2_update_mv_stats(nmv_context *mvctx, const MV mv_diff,
 //                          MvSubpelPrecision pb_mv_precision,
 //                          int is_adaptive_mvd) {
@@ -358,7 +346,6 @@ void av2_encode_mv(void *cpi, MV mv, avm_writer *w, nmv_context *mvctx,
 //   const MV dummy = { 0, 0 };
 //   av2_encode_mv(NULL, dummy, w, mvctx, diff, pb_mv_precision, 0);
 // }
-
 
 void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx) {
     int amvd_joints_costs[MV_JOINTS];
@@ -558,5 +545,3 @@ void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, 
         }
     }
 }
-
-

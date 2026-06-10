@@ -152,6 +152,7 @@ static void copy_xd_recon_to_cand_buffer(MACROBLOCKD* xd, ModeDecisionContext* c
     svt_convert_16bit_to_8bit(src_v, v_src_stride, dst_v, v_dst_stride, uv_w, uv_h);
 }
 
+#if 0 // not needed
 static void copy_cand_pred_to_xd_dst_buffer(MACROBLOCKD* xd, ModeDecisionContext* ctx,
                                             ModeDecisionCandidateBuffer* cand_bf) {
     // uint8_t*  src_y        = cand_bf->pred->y_buffer;
@@ -176,7 +177,7 @@ static void copy_cand_pred_to_xd_dst_buffer(MACROBLOCKD* xd, ModeDecisionContext
     const int v_dst_stride = xd->plane[2].dst.stride;
     svt_convert_8bit_to_16bit(src_v, v_src_stride, dst_v, v_dst_stride, uv_w, uv_h);
 }
-
+#endif
 #if 0 // for debugging
 static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecisionCandidateBuffer* cand_bf) {
     static uint32_t dump_idx = 0;
@@ -247,16 +248,14 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
         xd->plane[plane].dst.stride = cand_bf->pred_stride16;
     }
 
-    
-
-    copy_cand_to_xd(cand_bf, xd);   
+    copy_cand_to_xd(cand_bf, xd);
 }
 
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf) {
-    MACROBLOCK*   x    = ctx->blk_ptr->av2x;
-    MACROBLOCKD*  xd   = &x->e_mbd;
-    MB_MODE_INFO* mbmi = xd->mi[0];
+    MACROBLOCK*  x  = ctx->blk_ptr->av2x;
+    MACROBLOCKD* xd = &x->e_mbd;
+    //MB_MODE_INFO* mbmi = xd->mi[0];
     memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
     memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx));
     const int        start_plane = 0;
@@ -378,12 +377,12 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->u_has_coeff = 0;
     cand_bf->v_has_coeff = 0;
 
-    if(cand_bf->cand->mbmi.mode == NEWMV){        
-        //copy_cand_pred_to_xd_dst_buffer(&ctx->blk_ptr->av2x->e_mbd, ctx, cand_bf);
-        //printf("");
-    }
+    //if(cand_bf->cand->mbmi.mode == NEWMV){
+    //copy_cand_pred_to_xd_dst_buffer(&ctx->blk_ptr->av2x->e_mbd, ctx, cand_bf);
+    //printf("");
+    //}
     //if (!is_inter)   //CHKN TEMP until we have a inter path
-    { 
+    {
         av2_encode_intra_planes(pcs, ctx, cand_bf);
 
         // Pixel-domain distortion: cand_bf->recon is always 8-bit after av2_encode_intra_planes
@@ -392,27 +391,39 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         {
             assert(ctx->hbd_md == 0); // temporary
             SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                            : svt_spatial_full_distortion_kernel;
-            PictureBufferDesc* src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-            const uint32_t y_w = MIN(ctx->blk_geom->bwidth,  pcs->ppcs->aligned_width  - ctx->blk_org_x);
-            const uint32_t y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-            cand_bf->full_dist = (uint32_t)spatial_full_dist_type_fun(
-                src->y_buffer, input_origin_index, src->y_stride,
-                cand_bf->recon->y_buffer, 0, cand_bf->recon->y_stride,
-                y_w, y_h);
+                                                                         : svt_spatial_full_distortion_kernel;
+            PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+            const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
+            const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+            cand_bf->full_dist      = (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
+                                                                      input_origin_index,
+                                                                      src->y_stride,
+                                                                      cand_bf->recon->y_buffer,
+                                                                      0,
+                                                                      cand_bf->recon->y_stride,
+                                                                      y_w,
+                                                                      y_h);
             if (ctx->has_uv && ctx->blk_geom->bwidth_uv) {
                 const uint32_t uv_w = MIN(ctx->blk_geom->bwidth_uv,
-                                          (pcs->ppcs->aligned_width  >> 1) - (ctx->round_origin_x >> 1));
+                                          (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
                 const uint32_t uv_h = MIN(ctx->blk_geom->bheight_uv,
                                           (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
-                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(
-                    src->u_buffer, input_cb_origin_in_index, src->u_stride,
-                    cand_bf->recon->u_buffer, 0, cand_bf->recon->u_stride,
-                    uv_w, uv_h);
-                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(
-                    src->v_buffer, input_cb_origin_in_index, src->v_stride,
-                    cand_bf->recon->v_buffer, 0, cand_bf->recon->v_stride,
-                    uv_w, uv_h);
+                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(src->u_buffer,
+                                                                           input_cb_origin_in_index,
+                                                                           src->u_stride,
+                                                                           cand_bf->recon->u_buffer,
+                                                                           0,
+                                                                           cand_bf->recon->u_stride,
+                                                                           uv_w,
+                                                                           uv_h);
+                cand_bf->full_dist += (uint32_t)spatial_full_dist_type_fun(src->v_buffer,
+                                                                           input_cb_origin_in_index,
+                                                                           src->v_stride,
+                                                                           cand_bf->recon->v_buffer,
+                                                                           0,
+                                                                           cand_bf->recon->v_stride,
+                                                                           uv_w,
+                                                                           uv_h);
             }
         }
 
