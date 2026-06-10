@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -223,4 +223,4 @@ void av2_highbd_convolve_2d_facade(const uint16_t *src8, int src_stride,
 //                                            int buffer_col);
 //
 /* clang-format on */
-#endif  // AVM_AV2_COMMON_CONVOLVE2_H_
+#endif // AVM_AV2_COMMON_CONVOLVE2_H_

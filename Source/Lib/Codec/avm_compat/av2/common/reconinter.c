@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -29,6 +29,7 @@
 #include "av2/common/mvref_common.h"
 // #include "av2/common/mv.h"
 #include "av2/common/reconinter.h"
+
 // #include "av2/common/reconintra.h"
 // #include "av2/common/tip.h"
 
@@ -95,8 +96,8 @@ void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
   //inter_pred_params->border_data.bacp_block_data = NULL;
 
   if (is_intrabc) {
-    //inter_pred_params->interp_filter_params[0] = &av2_intrabc_filter_params;
-    //inter_pred_params->interp_filter_params[1] = &av2_intrabc_filter_params;
+    inter_pred_params->interp_filter_params[0] = &av2_intrabc_filter_params;
+    inter_pred_params->interp_filter_params[1] = &av2_intrabc_filter_params;
   } else {
     inter_pred_params->interp_filter_params[0] =
         av2_get_interp_filter_params_with_block_size(interp_filter,
@@ -1685,8 +1686,8 @@ void av2_build_one_inter_predictor(
                           1 /* is_mv_1_16th_pel  */, mc_buf, &src,
                           &subpel_params, &src_stride);
 
-  int use_bacp = 0;
-  int sub_block_id = 0;
+  //int use_bacp = 0;
+  //int sub_block_id = 0;
 //   if (inter_pred_params->border_data.enable_bacp) {
 //     inter_pred_params->border_data.bacp_block_data[2 * sub_block_id + ref].x0 =
 //         subpel_params.x0;
@@ -1708,14 +1709,14 @@ void av2_build_one_inter_predictor(
 //     }
 //   }
 
-  assert(IMPLIES(ref == 0, !use_bacp));
+  //assert(IMPLIES(ref == 0, !use_bacp));
 
   if (inter_pred_params->comp_mode == UNIFORM_SINGLE ||
       inter_pred_params->comp_mode == UNIFORM_COMP) {
     av2_make_inter_predictor(src, src_stride, dst, dst_stride,
                              inter_pred_params, &subpel_params);
-    assert(IMPLIES(use_bacp, ref == 0));
-    assert(use_bacp == 0);
+    //assert(IMPLIES(use_bacp, ref == 0));
+    //assert(use_bacp == 0);
   } else {
     //make_masked_inter_predictor(src, src_stride, dst, dst_stride,
     //                            inter_pred_params, &subpel_params, use_bacp, 0);
@@ -2907,8 +2908,11 @@ static bool is_sub8x8_inter(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 static AVM_INLINE int is_sub_block_refinemv_enabled(const AV2_COMMON *cm,
                                                     const MB_MODE_INFO *mi,
                                                     int tip_ref_frame) {
+    UNUSED(cm);
+    UNUSED(mi);
+    UNUSED(tip_ref_frame);
   /*if (!cm->seq_params.enable_refinemv) */return 0;
-  
+
 //   if (tip_ref_frame) {
 //     if (!cm->seq_params.enable_tip_refinemv) return 0;
 //     const int tip_wtd_index = cm->tip_global_wtd_index;
@@ -3257,6 +3261,11 @@ static void build_inter_predictors_8x8_and_bigger(
     int pu_width, int pu_height, int build_for_refine_mv_only,
     bool *ext_warp_used, int_mv *mv_refined,
     /*REFINEMV_SUBMB_INFO *block_refinemv_subinfo,*/ int *opfl_vxy_bufs) {
+    UNUSED(dst_orig);
+    UNUSED(build_for_decode);
+    UNUSED(build_for_refine_mv_only);
+    UNUSED(ext_warp_used);
+    UNUSED(opfl_vxy_bufs);
   // In case of chroma, even for 4xN and Nx4
   // blocks, single prediction is used.
   int singleref_for_compound =
@@ -3395,7 +3404,7 @@ static void build_inter_predictors_8x8_and_bigger(
     return;
   }
 
-  int is_global[2] = { 0, 0 };
+  //int is_global[2] = { 0, 0 };
 //   if (!tip_ref_frame) {
 //     for (int ref = 0; ref < 1 + is_compound; ++ref) {
 //       const WarpedMotionParams *const wm =
@@ -3411,7 +3420,7 @@ static void build_inter_predictors_8x8_and_bigger(
 //   }
   int use_optflow_refinement =
       is_optflow_refinement_enabled(cm, xd, mi, plane, tip_ref_frame);
-  int use_4x4 = tip_ref_frame ? 0 : 1;
+  //int use_4x4 = tip_ref_frame ? 0 : 1;
 //   assert(IMPLIES(use_optflow_refinement,
 //                  cm->features.opfl_refine_type != REFINE_NONE));
 
@@ -3479,7 +3488,7 @@ static void build_inter_predictors_8x8_and_bigger(
 //   ReferenceArea ref_area_opfl[2];
 
   //BacpBlockData bacp_block_data[2 * N_OF_OFFSETS];
-  uint8_t use_bacp = 0;//
+  //uint8_t use_bacp = 0;
     //   tip_ref_frame
     //       ? is_compound && tip_weight == TIP_EQUAL_WTD &&
     //             cm->features.enable_imp_msk_bld &&

@@ -4596,4 +4596,3 @@ uint32_t svt_aom_sad_16bit_kernel_avx2(uint16_t* src, // input parameter, source
     }
     return sad;
 }
-

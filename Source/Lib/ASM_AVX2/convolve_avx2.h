@@ -204,8 +204,8 @@ static INLINE void prepare_half_coeffs_8tap_ssse3(const SV1_InterpFilterParams* 
     coeffs[3] = _mm_shuffle_epi8(coeffs_1, _mm_set1_epi16(0x0e0cu));
 }
 
-static INLINE void prepare_half_coeffs_2tap_avx2(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                                 __m256i* const coeffs /* [1] */) {
+static INLINE void prepare_half_coeffs_2tap_avx2(const SV1_InterpFilterParams* const filter_params,
+                                                 const int32_t subpel_q4, __m256i* const coeffs /* [1] */) {
     const int16_t* const filter        = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i        coeffs_8      = _mm_cvtsi32_si128(*(const int32_t*)(filter + 3));
     const __m256i        filter_coeffs = _mm256_broadcastsi128_si256(coeffs_8);
@@ -223,8 +223,8 @@ static INLINE void prepare_half_coeffs_2tap_avx2(const SV1_InterpFilterParams* c
     *coeffs = _mm256_shuffle_epi8(coeffs_1, _mm256_set1_epi16(0x0200u));
 }
 
-static INLINE void prepare_half_coeffs_4tap_avx2(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                                 __m256i* const coeffs /* [2] */) {
+static INLINE void prepare_half_coeffs_4tap_avx2(const SV1_InterpFilterParams* const filter_params,
+                                                 const int32_t subpel_q4, __m256i* const coeffs /* [2] */) {
     const int16_t* const filter   = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i        coeffs_8 = _mm_loadu_si128((__m128i*)filter);
 
@@ -238,8 +238,8 @@ static INLINE void prepare_half_coeffs_4tap_avx2(const SV1_InterpFilterParams* c
     populate_coeffs_4tap_avx2(coeffs_1, coeffs);
 }
 
-static INLINE void prepare_half_coeffs_6tap_avx2(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                                 __m256i* const coeffs /* [3] */) {
+static INLINE void prepare_half_coeffs_6tap_avx2(const SV1_InterpFilterParams* const filter_params,
+                                                 const int32_t subpel_q4, __m256i* const coeffs /* [3] */) {
     const int16_t* const filter   = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i        coeffs_8 = _mm_loadu_si128((__m128i*)filter);
 
@@ -253,8 +253,8 @@ static INLINE void prepare_half_coeffs_6tap_avx2(const SV1_InterpFilterParams* c
     populate_coeffs_6tap_avx2(coeffs_1, coeffs);
 }
 
-static INLINE void prepare_half_coeffs_8tap_avx2(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                                 __m256i* const coeffs /* [4] */) {
+static INLINE void prepare_half_coeffs_8tap_avx2(const SV1_InterpFilterParams* const filter_params,
+                                                 const int32_t subpel_q4, __m256i* const coeffs /* [4] */) {
     const int16_t* const filter   = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i        coeffs_8 = _mm_loadu_si128((__m128i*)filter);
 

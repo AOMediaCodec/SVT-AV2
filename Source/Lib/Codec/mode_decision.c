@@ -1954,9 +1954,7 @@ void svt_av2_init_me_luts(void) {
     init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, SVT_TEN_BIT);
 }
 
-
-
-MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) ;  //TODO move to a header
+MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx); //TODO move to a header
 
 static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                   const bool allow_bipred) {
@@ -1976,8 +1974,9 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
         const uint8_t      list1_ref_index      = me_block_results_ptr->ref_idx_l1;
 
         //CHKN temp only L0 ref0
-        if(inter_direction !=0 || list0_ref_index != 0) continue;
-
+        if (inter_direction != 0 || list0_ref_index != 0) {
+            continue;
+        }
 
         if (ctx->cand_reduction_ctrls.reduce_unipred_candidates) {
             if ((total_me_cnt > 3) && (inter_direction != 2)) {
@@ -1994,14 +1993,13 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
             if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, PA_ME_GROUP), list_idx, ref_idx)) {
                 continue;
             }
-            Mv      to_inj_mv          = ctx->sb_me_mv[list_idx][ref_idx];
+            Mv to_inj_mv = ctx->sb_me_mv[list_idx][ref_idx];
 
-           // to_inj_mv.as_int = 0;  //CHKN TEMP only Full pel MVs for now
-           // to_inj_mv.as_int = ctx->fp_me_mv[list_idx][ref_idx].as_int;
+            // to_inj_mv.as_int = 0;  //CHKN TEMP only Full pel MVs for now
+            // to_inj_mv.as_int = ctx->fp_me_mv[list_idx][ref_idx].as_int;
 
-           // if(to_inj_mv.x  % 16 != 0) continue; //CHKN TEMP skip zero MVs for now
+            // if(to_inj_mv.x  % 16 != 0) continue; //CHKN TEMP skip zero MVs for now
 
-           
             uint8_t to_inject_ref_type = svt_get_ref_frame_type(list_idx, ref_idx);
             if ((ctx->injected_mv_count == 0 ||
                  mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, to_inject_ref_type) == false)) {
@@ -2034,15 +2032,13 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
                     cand->block_mi.num_proj_ref       = ctx->wm_sample_info[to_inject_ref_type].num;
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
-              
-                    cand->mbmi = cand_array[0].mbmi;                    
-                    cand->mbmi.mode = NEWMV;  
-                    cand->mbmi.mv[0].as_mv.col = to_inj_mv.x;  
-                    cand->mbmi.mv[0].as_mv.row = to_inj_mv.y;  
-                    uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);   
-                    cand->mbmi.ref_frame[0] = to_inject_ref_type2;            
-                   
-
+                    cand->mbmi                  = cand_array[0].mbmi;
+                    cand->mbmi.mode             = NEWMV;
+                    cand->mbmi.mv[0].as_mv.col  = to_inj_mv.x;
+                    cand->mbmi.mv[0].as_mv.row  = to_inj_mv.y;
+                    uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
+                    cand->mbmi.ref_frame[0]     = to_inject_ref_type2;
+                    cand->mbmi.ref_mv_idx[0]    = 0;
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
@@ -3050,9 +3046,11 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
                 continue;
             }
         }
-        
-        if (slice_type != I_SLICE) 
-          inject_new_candidates(pcs, ctx,&cand_total_cnt, 0);
+#if INJ_AV2_NEW_CANDS
+        if (slice_type != I_SLICE) {
+            inject_new_candidates(pcs, ctx, &cand_total_cnt, 0);
+        }
+#endif
     }
 #endif
 

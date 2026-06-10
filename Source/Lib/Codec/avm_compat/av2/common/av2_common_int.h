@@ -5821,7 +5821,7 @@ static AVM_INLINE int is_optflow_refinement_enabled(const AV2_COMMON *cm,
    //if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE ||
    //    cm->features.opfl_refine_type == REFINE_NONE)
      return 0;
-  
+
   // if (tip_ref_frame) {
   //   const int bw = block_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
   //   const int bh = block_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];

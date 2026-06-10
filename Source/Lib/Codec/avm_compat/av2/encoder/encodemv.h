@@ -17,14 +17,11 @@
 #include "../../avm_dsp/bitwriter.h"
 #include "block.h"
 
-
-
 #ifdef __cplusplus
 extern "C" {
 #endif
-void av2_encode_mv(void *cpi, MV mv, avm_writer *w, nmv_context *mvctx,
-                   const MV mv_diff, MvSubpelPrecision pb_mv_precision,
-                   int is_adaptive_mvd);
+void av2_encode_mv(void* cpi, MV mv, avm_writer* w, nmv_context* mvctx, const MV mv_diff,
+                   MvSubpelPrecision pb_mv_precision, int is_adaptive_mvd);
 void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx);
 void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, MvSubpelPrecision precision,
                                      IntraBCMvCosts* dv_costs, int is_ibc);

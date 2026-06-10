@@ -532,9 +532,11 @@ void svt_aom_predict_intra_block(MacroBlockD* xd, BlockSize bsize, TxSize tx_siz
                            have_bottom_left ? AOMMIN(txhpx, yd) : 0,
                            plane);
 }
-void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd){
+
+void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd) {
     memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO));
 }
+
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf);
 

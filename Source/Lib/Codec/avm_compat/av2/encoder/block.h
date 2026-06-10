@@ -326,7 +326,7 @@ typedef struct macroblock {
     //! Buffer used for compound_type_rd().
     //CompoundTypeRdBuffers comp_rd_buffer;
     //! Buffer to store convolution during averaging process in compound mode.
-    CONV_BUF_TYPE *tmp_conv_dst;
+    CONV_BUF_TYPE* tmp_conv_dst;
 
     //! Temporary buffers used to store the OPFL MV offsets.
     //int *opfl_vxy_bufs;

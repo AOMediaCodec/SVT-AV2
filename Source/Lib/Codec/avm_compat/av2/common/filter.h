@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -26,8 +26,9 @@
 // extern "C" {
 // #endif
 //
- #define MAX_FILTER_TAP 8
+#define MAX_FILTER_TAP 8
 
+/* clang-format off */
 // InterpFilter enum and InterpFilterParams struct are in filter_types.h
 // (included via enums.h to break the filter.h -> enums.h -> filter.h circular dependency)
 
@@ -113,30 +114,30 @@ static const InterpFilterParams
       { (const int16_t *)av2_sub_pel_filters_12sharp, 12, MULTITAP_SHARP2 },
     };
 
-// // A special 2-tap bilinear filter for IntraBC.
-// DECLARE_ALIGNED(256, static const int16_t,
-//                 av2_intrabc_bilinear_filter[2 * SUBPEL_SHIFTS]) = {
-//   128, 0,    // phase 0
-//   120, 8,    // phase 1
-//   112, 16,   // phase 2
-//   104, 24,   // phase 3
-//   96,  32,   // phase 4
-//   88,  40,   // phase 5
-//   80,  48,   // phase 6
-//   72,  56,   // phase 7
-//   64,  64,   // phase 8
-//   56,  72,   // phase 9
-//   48,  80,   // phase 10
-//   40,  88,   // phase 11
-//   32,  96,   // phase 12
-//   24,  104,  // phase 13
-//   16,  112,  // phase 14
-//   8,   120,  // phase 15
-// };
-//
-// static const InterpFilterParams av2_intrabc_filter_params = {
-//   av2_intrabc_bilinear_filter, 2, BILINEAR
-// };
+ // A special 2-tap bilinear filter for IntraBC.
+ DECLARE_ALIGNED(256, static const int16_t,
+                 av2_intrabc_bilinear_filter[2 * SUBPEL_SHIFTS]) = {
+   128, 0,    // phase 0
+   120, 8,    // phase 1
+   112, 16,   // phase 2
+   104, 24,   // phase 3
+   96,  32,   // phase 4
+   88,  40,   // phase 5
+   80,  48,   // phase 6
+   72,  56,   // phase 7
+   64,  64,   // phase 8
+   56,  72,   // phase 9
+   48,  80,   // phase 10
+   40,  88,   // phase 11
+   32,  96,   // phase 12
+   24,  104,  // phase 13
+   16,  112,  // phase 14
+   8,   120,  // phase 15
+ };
+
+ static const InterpFilterParams av2_intrabc_filter_params = {
+   av2_intrabc_bilinear_filter, 2, BILINEAR
+ };
 
 DECLARE_ALIGNED(256, static const InterpKernel,
                 av2_sub_pel_filters_4[SUBPEL_SHIFTS]) = {
@@ -225,4 +226,5 @@ static INLINE const int16_t *av2_get_interp_filter_subpel_kernel(
 // }  // extern "C"
 // #endif
 //
-#endif  // AVM_AV2_COMMON_FILTER_H_
+/* clang-format on */
+#endif // AVM_AV2_COMMON_FILTER_H_

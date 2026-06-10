@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -57,7 +57,7 @@ extern "C" {
 //
 /* clang-format on */
 #ifdef __cplusplus
-}  // extern "C"
+} // extern "C"
 #endif
 //
-#endif  // AVM_AV2_ENCODER_RECONINTER_ENC_H_
+#endif // AVM_AV2_ENCODER_RECONINTER_ENC_H_

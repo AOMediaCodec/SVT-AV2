@@ -47,6 +47,7 @@ typedef struct {
 // } SubpelMvLimits;
 
 #pragma pack(push, 1)
+
 typedef union Mv {
     struct {
         int16_t x;
@@ -172,13 +173,12 @@ static INLINE void full_pel_lower_mv_precision_one_comp(int* comp_value, MvSubpe
 }
 
 static AOM_INLINE Mv get_fullmv_from_mv(const Mv* subpel_mv) {
-    const Mv full_mv = {
-        {GET_MV_RAWPEL(subpel_mv->x), GET_MV_RAWPEL(subpel_mv->y)}};
+    const Mv full_mv = {{(int16_t)GET_MV_RAWPEL(subpel_mv->x), (int16_t)GET_MV_RAWPEL(subpel_mv->y)}};
     return full_mv;
 }
 
 static AOM_INLINE Mv get_mv_from_fullmv(const Mv* full_mv) {
-    const Mv subpel_mv = {{GET_MV_SUBPEL(full_mv->x), GET_MV_SUBPEL(full_mv->y)}};
+    const Mv subpel_mv = {{(int16_t)GET_MV_SUBPEL(full_mv->x), (int16_t)GET_MV_SUBPEL(full_mv->y)}};
     return subpel_mv;
 }
 

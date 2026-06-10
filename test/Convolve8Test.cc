@@ -27,7 +27,7 @@ using svt_av2_test_tool::SVTRandom;
 namespace {
 
 // For w<=4, MULTITAP_SHARP is the same as EIGHTTAP_REGULAR
-static const InterpFilterParams av1_interp_4tap[SWITCHABLE_FILTERS + 1] = {
+static const SV1_InterpFilterParams av1_interp_4tap[SWITCHABLE_FILTERS + 1] = {
     {(const int16_t *)sub_pel_filters_4,
      SUBPEL_TAPS,
      SUBPEL_SHIFTS,
@@ -43,7 +43,7 @@ static const InterpFilterParams av1_interp_4tap[SWITCHABLE_FILTERS + 1] = {
     {(const int16_t *)bilinear_filters, SUBPEL_TAPS, SUBPEL_SHIFTS, BILINEAR},
 };
 
-static const InterpFilterParams
+static const SV1_InterpFilterParams
     av1_interp_filter_params_list[SWITCHABLE_FILTERS + 1] = {
         {(const int16_t *)sub_pel_filters_8,
          SUBPEL_TAPS,
@@ -62,12 +62,12 @@ static const InterpFilterParams
          SUBPEL_SHIFTS,
          BILINEAR}};
 
-static INLINE const InterpFilterParams *get_4tap_interp_filter_params(
+static INLINE const SV1_InterpFilterParams *get_4tap_interp_filter_params(
     const InterpFilter interp_filter) {
     return &av1_interp_4tap[interp_filter];
 }
 
-static INLINE const InterpFilterParams *av1_get_filter(int subpel_search) {
+static INLINE const SV1_InterpFilterParams *av1_get_filter(int subpel_search) {
     assert(subpel_search >= USE_2_TAPS);
 
     switch (subpel_search) {
@@ -298,7 +298,7 @@ class Convolve8Test : public ::testing::TestWithParam<ConvolveParam> {
         int subpel_search;
         for (subpel_search = USE_2_TAPS; subpel_search <= USE_8_TAPS;
              ++subpel_search) {
-            const InterpFilterParams *filter_params =
+            const SV1_InterpFilterParams *filter_params =
                 av1_get_filter(subpel_search);
             const InterpKernel *filters =
                 (const InterpKernel *)filter_params->filter_ptr;
@@ -386,7 +386,7 @@ class Convolve8Test : public ::testing::TestWithParam<ConvolveParam> {
                 int subpel_search;
                 for (subpel_search = USE_2_TAPS; subpel_search <= USE_8_TAPS;
                      ++subpel_search) {
-                    const InterpFilterParams *filter_params =
+                    const SV1_InterpFilterParams *filter_params =
                         av1_get_filter(subpel_search);
                     const InterpKernel *filters =
                         (const InterpKernel *)filter_params->filter_ptr;
@@ -465,7 +465,7 @@ class Convolve8Test : public ::testing::TestWithParam<ConvolveParam> {
         svt_av2_get_time(&start_time_seconds, &start_time_useconds);
 
         while (tests_num > 0) {
-            const InterpFilterParams *filter_params =
+            const SV1_InterpFilterParams *filter_params =
                 av1_get_filter(USE_8_TAPS);
             const InterpKernel *filters =
                 (const InterpKernel *)filter_params->filter_ptr;

@@ -447,8 +447,9 @@ void svt_av2_convolve_2d_copy_sr_c(const uint8_t* src, int32_t src_stride, uint8
 }
 
 void svt_av2_convolve_2d_scale_c(const uint8_t* src, int src_stride, uint8_t* dst8, int dst8_stride, int w, int h,
-                                 const SV1_InterpFilterParams* filter_params_x, const SV1_InterpFilterParams* filter_params_y,
-                                 const int subpel_x_qn, const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
+                                 const SV1_InterpFilterParams* filter_params_x,
+                                 const SV1_InterpFilterParams* filter_params_y, const int subpel_x_qn,
+                                 const int x_step_qn, const int subpel_y_qn, const int y_step_qn,
                                  ConvolveParams* conv_params) {
     int16_t        im_block[(2 * MAX_SB_SIZE + MAX_FILTER_TAP) * MAX_SB_SIZE];
     int            im_h         = (((h - 1) * y_step_qn + subpel_y_qn) >> SCALE_SUBPEL_BITS) + filter_params_y->taps;
@@ -1256,7 +1257,7 @@ void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, i
                          const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                          ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc) {
     SV1_InterpFilterParams filter_params_x, filter_params_y;
-    const int32_t      is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
+    const int32_t          is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
 
     av1_get_convolve_filter_params(interp_filters, &filter_params_x, &filter_params_y, w, h);
 
@@ -1315,7 +1316,7 @@ void svt_highbd_inter_predictor(const uint16_t* src, int32_t src_stride, uint16_
                                 ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc,
                                 int32_t bd) {
     SV1_InterpFilterParams filter_params_x, filter_params_y;
-    const int32_t      is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
+    const int32_t          is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
 
     av1_get_convolve_filter_params(interp_filters, &filter_params_x, &filter_params_y, w, h);
 

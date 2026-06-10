@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -157,7 +157,8 @@ void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                    int mi_row, int mi_col,
                                    const BUFFER_SET *ctx, BLOCK_SIZE bsize,
                                    int plane_from, int plane_to) {
-  MB_MODE_INFO *mbmi = xd->mi[0];
+    UNUSED(bsize);
+  //MB_MODE_INFO *mbmi = xd->mi[0];
 
 //   const int mi_luma_x = mi_col * MI_SIZE;
 //   const int mi_luma_y = mi_row * MI_SIZE;

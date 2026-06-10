@@ -142,8 +142,8 @@ static INLINE void prepare_half_coeffs_6tap_avx512(const SV1_InterpFilterParams*
     populate_coeffs_6tap_avx512(coeffs_1, coeffs);
 }
 
-SIMD_INLINE void prepare_half_coeffs_8tap_avx512(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                                 __m512i* const coeffs /* [4] */) {
+SIMD_INLINE void prepare_half_coeffs_8tap_avx512(const SV1_InterpFilterParams* const filter_params,
+                                                 const int32_t subpel_q4, __m512i* const coeffs /* [4] */) {
     const int16_t* const filter   = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i        coeffs_8 = _mm_loadu_si128((__m128i*)filter);
 
@@ -157,8 +157,8 @@ SIMD_INLINE void prepare_half_coeffs_8tap_avx512(const SV1_InterpFilterParams* c
     populate_coeffs_8tap_avx512(coeffs_1, coeffs);
 }
 
-static INLINE void prepare_coeffs_2tap_avx512(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                              __m512i* const coeffs /* [1] */) {
+static INLINE void prepare_coeffs_2tap_avx512(const SV1_InterpFilterParams* const filter_params,
+                                              const int32_t subpel_q4, __m512i* const coeffs /* [1] */) {
     const int16_t* filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
 
     const __m128i coeff_8 = _mm_cvtsi32_si128(*(const int32_t*)(filter + 3));
@@ -168,8 +168,8 @@ static INLINE void prepare_coeffs_2tap_avx512(const SV1_InterpFilterParams* cons
     coeffs[0] = _mm512_shuffle_epi32(coeff, 0x00);
 }
 
-static INLINE void prepare_coeffs_4tap_avx512(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                              __m512i* const coeffs /* [2] */) {
+static INLINE void prepare_coeffs_4tap_avx512(const SV1_InterpFilterParams* const filter_params,
+                                              const int32_t subpel_q4, __m512i* const coeffs /* [2] */) {
     const int16_t* filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
 
     const __m128i coeff_8 = _mm_loadu_si128((__m128i*)filter);
@@ -181,8 +181,8 @@ static INLINE void prepare_coeffs_4tap_avx512(const SV1_InterpFilterParams* cons
     coeffs[1] = _mm512_shuffle_epi32(coeff, 0xaa);
 }
 
-static INLINE void prepare_coeffs_6tap_avx512(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                              __m512i* const coeffs /* [3] */) {
+static INLINE void prepare_coeffs_6tap_avx512(const SV1_InterpFilterParams* const filter_params,
+                                              const int32_t subpel_q4, __m512i* const coeffs /* [3] */) {
     const int16_t* const filter   = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
     const __m128i        coeffs_8 = _mm_loadu_si128((__m128i*)filter);
     const __m512i        coeff    = svt_mm512_broadcast_i64x2(coeffs_8);
@@ -195,8 +195,8 @@ static INLINE void prepare_coeffs_6tap_avx512(const SV1_InterpFilterParams* cons
     coeffs[2] = _mm512_shuffle_epi8(coeff, _mm512_set1_epi32(0x0D0C0B0Au));
 }
 
-static INLINE void prepare_coeffs_8tap_avx512(const SV1_InterpFilterParams* const filter_params, const int32_t subpel_q4,
-                                              __m512i* const coeffs /* [4] */) {
+static INLINE void prepare_coeffs_8tap_avx512(const SV1_InterpFilterParams* const filter_params,
+                                              const int32_t subpel_q4, __m512i* const coeffs /* [4] */) {
     const int16_t* filter = av1_get_interp_filter_subpel_kernel(*filter_params, subpel_q4 & SUBPEL_MASK);
 
     const __m128i coeff_8 = _mm_loadu_si128((__m128i*)filter);

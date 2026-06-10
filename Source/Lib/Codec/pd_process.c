@@ -964,7 +964,8 @@ static void prune_sframe_refs(PictureDecisionContext* ctx, PictureParentControlS
         for (uint8_t i = 0; i < *tot_ref_frames; i++) {
             fprintf(stderr, "%u\t", ref_frame_arr[i]);
         }
-#endif // DEBUG_SFRAME
+#endif
+
         // check every reference frames, if it's in ref_list0 and direct to S-Frame, remove it from array
         uint32_t sframe_poc = ctx->sframe_poc %
             ((uint64_t)1 << (ppcs->scs->seq_header.order_hint_info.order_hint_bits));
@@ -4543,10 +4544,10 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint = pcs->cur_order_hint;
-     
+
     //CHKN TEMP   P frames only
-    pcs->av2_cm->current_frame.reference_mode = SINGLE_REFERENCE;
-    pcs->av2_cm->ref_frames_info.num_total_refs = 1;
+    pcs->av2_cm->current_frame.reference_mode                       = SINGLE_REFERENCE;
+    pcs->av2_cm->ref_frames_info.num_total_refs                     = 1;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
 }
 

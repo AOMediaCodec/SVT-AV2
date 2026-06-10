@@ -77,7 +77,7 @@ static INLINE InterpFilters av1_broadcast_interp_filter(InterpFilter filter) {
 #define INTER_FILTER_DIR_OFFSET ((SWITCHABLE_FILTERS + 1) * 2)
 
 static INLINE const int16_t* av1_get_interp_filter_subpel_kernel(const SV1_InterpFilterParams filter_params,
-                                                                 const int32_t            subpel) {
+                                                                 const int32_t                subpel) {
     return filter_params.filter_ptr + filter_params.taps * subpel;
 }
 

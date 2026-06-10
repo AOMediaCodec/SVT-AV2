@@ -295,8 +295,8 @@ static inline void dist_wtd_convolve_x_avg_neon_dotprod(const uint8_t* src, int 
 }
 
 static inline void dist_wtd_convolve_x_neon_dotprod(const uint8_t* src, int src_stride, int w, int h,
-                                                    const SV1_InterpFilterParams* filter_params_x, const int subpel_x_qn,
-                                                    ConvolveParams* conv_params) {
+                                                    const SV1_InterpFilterParams* filter_params_x,
+                                                    const int subpel_x_qn, ConvolveParams* conv_params) {
     assert(w % 4 == 0);
     assert(h % 4 == 0);
 

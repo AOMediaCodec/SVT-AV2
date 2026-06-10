@@ -174,7 +174,7 @@ typedef struct QuantDcData {
 typedef struct BlkStruct {
     MacroBlockD*       av1xd;
     struct macroblock* av2x;
-    int16_t mode_context[MODE_CTX_REF_FRAMES];  //CHKN:  to include in mbmi_ext_frame
+    int16_t            mode_context[MODE_CTX_REF_FRAMES]; //CHKN:  to include in mbmi_ext_frame
 
     // only for MD
     uint8_t*  neigh_left_recon[3];
