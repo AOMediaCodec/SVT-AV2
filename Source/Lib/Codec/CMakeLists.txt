@@ -318,6 +318,8 @@ set(avm_compat_files
         avm_compat/av2/common/mvref_common.h
         avm_compat/av2/common/common.h
         avm_compat/av2/common/common_data.h
+        avm_compat/av2/common/level.h
+        avm_compat/av2/common/level.c
         avm_compat/av2/common/tile_common.h
         avm_compat/av2/common/tile_common.c
         avm_compat/av2/common/quant_common.h
