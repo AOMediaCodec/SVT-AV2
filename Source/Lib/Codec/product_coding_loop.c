@@ -6872,6 +6872,13 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                             pcs->slice_type != I_SLICE && ctx->pd_pass == PD_PASS_1)
         ? SSIM_LVL_3
         : SSIM_LVL_0;
+    
+
+    //if(pcs->picture_number==2  && ctx->blk_geom->bsize == BLOCK_16X16/*&& ctx->blk_org_x==56 && ctx->blk_org_y==200*/){
+    //    SVT_LOG("");
+    //}
+
+
     md_stage_3(pcs, ctx, input_pic, &loc, ctx->md_stage_3_total_count);
 
     // Full Mode Decision (choose the best mode)

@@ -424,6 +424,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                                            cand_bf->recon->v_stride,
                                                                            uv_w,
                                                                            uv_h);
+
+                *cand_bf->full_cost =  cand_bf->full_dist;
             }
         }
 
