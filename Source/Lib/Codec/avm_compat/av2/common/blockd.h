@@ -1083,10 +1083,10 @@ static INLINE int has_second_drl(const MB_MODE_INFO *mbmi) {
   return ret;
 }
 
-// /*!\brief Return the mv_ref_idx of the current coding block based on ref_idx */
-// static INLINE int get_ref_mv_idx(const MB_MODE_INFO *mbmi, int ref_idx) {
-//   return has_second_drl(mbmi) ? mbmi->ref_mv_idx[ref_idx] : mbmi->ref_mv_idx[0];
-// }
+/*!\brief Return the mv_ref_idx of the current coding block based on ref_idx */
+static INLINE int get_ref_mv_idx(const MB_MODE_INFO *mbmi, int ref_idx) {
+  return has_second_drl(mbmi) ? mbmi->ref_mv_idx[ref_idx] : mbmi->ref_mv_idx[0];
+}
 
  PREDICTION_MODE av2_get_joint_mode(const MB_MODE_INFO *mi);
 

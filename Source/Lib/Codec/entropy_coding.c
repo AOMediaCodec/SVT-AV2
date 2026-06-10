@@ -2700,7 +2700,9 @@ static INLINE int_mv get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME
 static INLINE int_mv get_ref_mv(const MACROBLOCK* x, int ref_idx) {
     const MACROBLOCKD*  xd         = &x->e_mbd;
     const MB_MODE_INFO* mbmi       = xd->mi[0];
-    const int           ref_mv_idx = 0; // get_ref_mv_idx(mbmi, ref_idx);
+  const int ref_mv_idx = get_ref_mv_idx(mbmi, ref_idx);
+
+ 
     assert(IMPLIES(have_nearmv_newmv_in_inter_mode(mbmi->mode), has_second_ref(mbmi)));
     return get_ref_mv_from_stack(ref_idx, mbmi->ref_frame, ref_mv_idx, x->mbmi_ext_frame, mbmi);
 }
