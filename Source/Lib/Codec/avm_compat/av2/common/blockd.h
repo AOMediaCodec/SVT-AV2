@@ -2226,6 +2226,9 @@ typedef struct macroblockd {
    * or mbmi_ext->ref_mv_count[i] (encoder side).
    */
   CANDIDATE_MV ref_mv_stack[MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
+
+  uint8_t ref_mv_count[MODE_CTX_REF_FRAMES];
+  
   /*!
    * weight[i][j] is the weight for ref_mv_stack[i][j] and used to compute the
    * DRL (dynamic reference list) mode contexts.

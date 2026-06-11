@@ -757,8 +757,6 @@ typedef struct ModeDecisionContext {
 
     MV_REFERENCE_FRAME av2_ref_frame_type_arr[MODE_CTX_REF_FRAMES];
     uint8_t            av2_tot_ref_frame_types;
-    uint8_t            ref_mv_count[MODE_CTX_REF_FRAMES];
-
     NeighborArrayUnit* recon_neigh_y;
     NeighborArrayUnit* recon_neigh_cb;
     NeighborArrayUnit* recon_neigh_cr;
@@ -1057,6 +1055,8 @@ typedef struct ModeDecisionContext {
 
     uint8_t is_mi_coded[2][MAX_MIB_SQUARE];
     int     is_mi_coded_stride;
+
+    PictureControlSet* pcs;
 
 } ModeDecisionContext;
 

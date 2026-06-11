@@ -108,7 +108,7 @@ extern "C" {
 #define DEBUG_ROI               0
 
 // Secondary transform related debugging macros
-#define USE_FIXED_STX 1
+#define USE_FIXED_STX 0
 #if USE_FIXED_STX
 #define USE_SET_IDX 1 // force one fixed set index {0, 1, 2, 3}
 #define USE_KERNEL_IDX 1 // force one fixed kernel index {0, 1, 2, 3}

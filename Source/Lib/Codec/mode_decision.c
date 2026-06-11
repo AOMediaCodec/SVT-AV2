@@ -579,6 +579,30 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
     }
 }
 
+int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi){
+    //CHKN simple mv cost for now
+    int bestDrlIndex = 0;
+    MACROBLOCK* const  x    = ctx->blk_ptr->av2x;
+    MACROBLOCKD* const xd2   = &x->e_mbd;
+    
+    int_mv  mv = mbmi->mv[0];
+    MV_REFERENCE_FRAME ref = mbmi->ref_frame[0];
+    uint32_t best_mv_cost = 0xFFFFFFFF;   
+    uint8_t max_drl = AVMMIN(ctx->pcs->ppcs->av2_cm->features.max_drl_bits + 1, xd2->ref_mv_count[ref]);
+
+    for (uint8_t drli = 0; drli < max_drl; drli++) {           
+        int_mv  mvref =  xd2->ref_mv_stack[ref][drli].this_mv;             
+        const uint32_t absmvdiffx = ABS(mv.as_mv.col - mvref.as_mv.col);
+        const uint32_t absmvdiffy = ABS(mv.as_mv.row - mvref.as_mv.row);
+        const uint32_t mv_rate    = absmvdiffx + absmvdiffy;
+            if (mv_rate < best_mv_cost) {
+                best_mv_cost    = mv_rate;
+                bestDrlIndex   = drli;               
+            }
+    }  
+    return bestDrlIndex;  
+}
+
 static void mode_decision_cand_bf_dctor(Ptr p) {
     ModeDecisionCandidateBuffer* obj = (ModeDecisionCandidateBuffer*)p;
     SVT_DELETE(obj->pred);
@@ -1369,7 +1393,7 @@ static void av2_inject_mvp_candidates(PictureControlSet* pcs, ModeDecisionContex
             }
 
             uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);  
-            cap_max_drl_index =  ctx->ref_mv_count[to_inject_ref_type2];
+            cap_max_drl_index =  xd2->ref_mv_count[to_inject_ref_type2];
 
             for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
 #if CONFIG_NEW_INTER_MODES
@@ -2152,7 +2176,7 @@ void svt_av2_init_me_luts(void) {
 
 
 
-static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
+static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
                                   const bool allow_bipred) {
     const uint32_t         me_sb_addr       = ctx->me_sb_addr;
     const uint32_t         me_block_offset  = ctx->me_block_offset;
@@ -2234,7 +2258,7 @@ static void inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* c
                     cand->mbmi.mv[0].as_mv.row  = to_inj_mv.y;
                     uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
                     cand->mbmi.ref_frame[0]  = to_inject_ref_type2;
-                    cand->mbmi.ref_mv_idx[0] = 0;  
+                    cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(ctx, &cand->mbmi);  
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = to_inject_ref_type;
@@ -2581,7 +2605,7 @@ static void svt_aom_inject_inter_candidates(PictureControlSet* pcs, ModeDecision
         inject_new_nearest_new_comb_candidates(pcs, ctx, cand_total_cnt);
     }
     if (ctx->inject_new_me) {
-        inject_new_candidates(pcs, ctx, cand_total_cnt, allow_bipred);
+        av2_inject_new_candidates(pcs, ctx, cand_total_cnt, allow_bipred);
     }
     if (ctx->global_mv_injection) {
         inject_global_candidates(pcs, ctx, cand_total_cnt, allow_bipred);
@@ -3245,7 +3269,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 #if INJ_AV2_NEW_CANDS
         if (slice_type != I_SLICE) {
             av2_inject_mvp_candidates(pcs, ctx, &cand_total_cnt,0);
-            inject_new_candidates(pcs, ctx, &cand_total_cnt, 0);
+          av2_inject_new_candidates(pcs, ctx,&cand_total_cnt, 0);
         }
 #endif
     }
