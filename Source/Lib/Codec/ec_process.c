@@ -537,51 +537,54 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // The left partition context is with respect to the superblock (hence we apply an offset).
                     xd->above_partition_context[/*plane*/ 0] =
                         (PARTITION_CONTEXT*)pcs->partition_context_na[tile_idx]->top_array;
-                    uint32_t left_neigh_idx = get_neighbor_array_unit_left_index(pcs->partition_context_na[tile_idx],
-                                                                                 mi_row << 2);
                     xd->left_partition_context[/*plane*/ 0] =
-                        (PARTITION_CONTEXT*)(pcs->partition_context_na[tile_idx]->left_array + left_neigh_idx);
+                        (PARTITION_CONTEXT*)(pcs->partition_context_na[tile_idx]->left_array);
                     // Mirror decoder's av2_zero_left_context: reset left partition context at
                     // the start of each new SB row (x_sb_index == 0) to prevent stale values
                     // from the last block of the previous row overflowing into this row's region.
                     // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
+                    // Must zero at offset (mi_row & MAX_MIB_MASK) because partition_plane_context
+                    // accesses left_partition_context[mi_row & MAX_MIB_MASK], not index 0.
                     if (x_sb_index == 0) {
                         int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
-                        memset(xd->left_partition_context[0], 0, bh * sizeof(PARTITION_CONTEXT));
+                        memset(
+                            xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
                     }
 
                     // Assign neighbour arrays for TX. The above entropy context is with respect to the frame.
-                    // The left entropy context array is wrt the SB, and therefore, requires an offset. Referencing
-                    // xd->left_entropy_context wrt the SB is to maintain consistency with libavm.
-                    left_neigh_idx = get_neighbor_array_unit_left_index(pcs->luma_dc_sign_level_coeff_na[tile_idx],
-                                                                        (ROUND_UV(mi_row) >> 1) << 2);
+                    // The left entropy context array is wrt (mi_row & MAX_MIB_MASK), and therefore, requires an
+                    // offset when zeroing out below. Referencing xd->left_entropy_context wrt (mi_row & MAX_MIB_MASK)
+                    // is to maintain consistency with libavm.
                     xd->above_entropy_context[0] =
                         (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[0] =
-                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+                        (ENTROPY_CONTEXT*)pcs->luma_dc_sign_level_coeff_na[tile_idx]->left_array;
 
-                    left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cb_dc_sign_level_coeff_na[tile_idx],
-                                                                        (ROUND_UV(mi_row) >> 1) << 2);
                     xd->above_entropy_context[1] =
                         (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[1] =
-                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+                        (ENTROPY_CONTEXT*)pcs->cb_dc_sign_level_coeff_na[tile_idx]->left_array;
 
-                    left_neigh_idx = get_neighbor_array_unit_left_index(pcs->cr_dc_sign_level_coeff_na[tile_idx],
-                                                                        mi_row << 2);
                     xd->above_entropy_context[2] =
                         (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->top_array;
                     xd->left_entropy_context[2] =
-                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array + left_neigh_idx;
+                        (ENTROPY_CONTEXT*)pcs->cr_dc_sign_level_coeff_na[tile_idx]->left_array;
 
                     // Mirror decoder's av2_zero_left_context: reset left entropy context at the
                     // start of each new SB row to prevent stale overflow values from the previous row.
                     // zero out the SB size, since these are pointers to a frame-level buffer, instead of MAX_MIB_SIZE.
+                    // Luma: set_entropy_context accesses left_entropy_context[0][mi_row & MAX_MIB_MASK],
+                    // so zero at that offset (same issue as partition context above).
+                    // UV (planes 1,2): indexing halves the offset, so the existing base-0 zero covers the
+                    // actual access range — no offset adjustment needed.
                     if (x_sb_index == 0) {
                         int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
-                        memset(xd->left_entropy_context[0], 0, bh * sizeof(ENTROPY_CONTEXT));
-                        memset(xd->left_entropy_context[1], 0, bh * sizeof(ENTROPY_CONTEXT));
-                        memset(xd->left_entropy_context[2], 0, bh * sizeof(ENTROPY_CONTEXT));
+                        memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
+                        // NB chroma neighbour arrays are allocated with the same size as the luma arrays, so offsetting
+                        // with mi_row (with no subsampling) is ok, even for small pics. The chroma arrays are accessed
+                        // with idx chroma_ref_info->mi_row_chroma_base, which is set to mi_row, so the offset below is ok.
+                        memset(xd->left_entropy_context[1] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
+                        memset(xd->left_entropy_context[2] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
                     }
 
                     // set_entropy_context (in write_modes_b) will set pd->above/left_entropy_context
