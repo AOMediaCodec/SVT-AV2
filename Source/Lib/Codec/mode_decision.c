@@ -582,6 +582,9 @@ static void mode_decision_cand_bf_dctor(Ptr p) {
     SVT_DELETE(obj->pred);
     SVT_DELETE(obj->rec_coeff);
     SVT_DELETE(obj->quant);
+#if TEMP_NO_RECON
+    SVT_DELETE(obj->recon);
+#endif
 }
 
 static void mode_decision_scratch_cand_bf_dctor(Ptr p) {
@@ -635,8 +638,13 @@ SvtErrorType svt_aom_mode_decision_cand_bf_ctor(ModeDecisionCandidateBuffer* buf
     buffer_ptr->residual = temp_residual;
     SVT_NEW(buffer_ptr->rec_coeff, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
     SVT_NEW(buffer_ptr->quant, svt_picture_buffer_desc_ctor, (Ptr)&thirty_two_width_picture_buffer_desc_init_data);
+#if TEMP_NO_RECON
+    UNUSED(temp_recon_ptr);
+    SVT_NEW(buffer_ptr->recon, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
+#else
     // Reuse the recon_ptr memory in MD context
     buffer_ptr->recon = temp_recon_ptr;
+#endif
 
     // Costs
     buffer_ptr->fast_cost      = fast_cost;

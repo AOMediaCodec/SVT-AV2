@@ -137,7 +137,9 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_DELETE(obj->tx_coeffs);
     SVT_DELETE(obj->scratch_prediction_ptr);
     SVT_DELETE(obj->temp_residual);
+#if !TEMP_NO_RECON
     SVT_DELETE(obj->temp_recon_ptr);
+#endif
     SVT_FREE_ARRAY(obj->full_cost_ssim_array);
 }
 
@@ -573,7 +575,11 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
 
     // The temp_recon_ptr and temp_residual will be shared by all candidates
     // If you want to do something with residual or recon, you need to create one
+#if TEMP_NO_RECON
+    ctx->temp_recon_ptr = NULL;
+#else
     SVT_NEW(ctx->temp_recon_ptr, svt_picture_buffer_desc_ctor, (Ptr)&picture_buffer_desc_init_data);
+#endif
     SVT_NEW(ctx->temp_residual, svt_picture_buffer_desc_ctor, (Ptr)&double_width_picture_buffer_desc_init_data);
 
     // Candidate Buffers
