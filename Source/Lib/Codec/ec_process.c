@@ -382,10 +382,10 @@ static void copy_coeff_eob_from_ptree(PictureControlSet* pcs, uint32_t sb_index,
             cb->eobs[0][txb_off] = blk_data->eob.y[0];
             cb->eobs[1][txb_off] = blk_data->eob.u[0];
             cb->eobs[2][txb_off] = blk_data->eob.v[0];
-        }
 
-        *coeff_offset_y += block_size_wide[bsize] * block_size_high[bsize];
-        *coeff_offset_uv += (block_size_wide[bsize] >> 1) * (block_size_high[bsize] >> 1);
+            *coeff_offset_y += block_size_wide[bsize] * block_size_high[bsize];
+            *coeff_offset_uv += (block_size_wide[bsize] >> 1) * (block_size_high[bsize] >> 1);
+        }
     } else {
         const BLOCK_SIZE subsize = get_partition_subsize(bsize, ptree->partition);
         switch (ptree->partition) {
@@ -546,6 +546,8 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // Must zero at offset (mi_row & MAX_MIB_MASK) because partition_plane_context
                     // accesses left_partition_context[mi_row & MAX_MIB_MASK], not index 0.
                     if (x_sb_index == 0) {
+                        // TODO: is copying full SB height too much for blocks at the bottom boundary
+                        // if larger SB sizes were used?
                         int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
                         memset(
                             xd->left_partition_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(PARTITION_CONTEXT));
@@ -578,6 +580,8 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // UV (planes 1,2): indexing halves the offset, so the existing base-0 zero covers the
                     // actual access range — no offset adjustment needed.
                     if (x_sb_index == 0) {
+                        // TODO: is copying full SB height too much for blocks at the bottom boundary
+                        // if larger SB sizes were used?
                         int bh = mi_size_high[av2cm->sb_size]; // granularity of array is mi size
                         memset(xd->left_entropy_context[0] + (mi_row & MAX_MIB_MASK), 0, bh * sizeof(ENTROPY_CONTEXT));
                         // NB chroma neighbour arrays are allocated with the same size as the luma arrays, so offsetting
