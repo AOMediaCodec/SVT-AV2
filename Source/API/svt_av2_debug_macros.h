@@ -53,7 +53,7 @@ extern "C" {
 #define TEMP_NO_RECON       0 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     0 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
 #define USE_AV2_INTRA_PRED  0 // Use AV2 intra pred
-#define INJ_AV2_NEW_CANDS   0 // Use AV2 intra pred
+#define INJ_AV2_NEW_CANDS   0 // Use AV2 inter pred (NEWMV)
 #define USE_AV2_FULL_LOOP   0 // Use AV2 full loop
 #define GEN_AV2_MVP         0 // Generate AV2 MVP list
 #define BYPASS_ENCDEC       0 // Force bypassing encdec
