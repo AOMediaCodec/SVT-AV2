@@ -5124,7 +5124,7 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
                        xd->ref_mv_stack[rf0],
                        sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
 
-                dst->mbmi_ext_frame.ref_mv_count[0] = 1; //CHKN TEMP
+                dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[rf0];
             }
             if (has_second_drl(mbmi)) {
                 const MV_REFERENCE_FRAME rf1 = mbmi->ref_frame[1];
@@ -5132,7 +5132,7 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
                     memcpy(dst->mbmi_ext_frame.ref_mv_stack[1],
                            xd->ref_mv_stack[rf1],
                            sizeof(dst->mbmi_ext_frame.ref_mv_stack[1]));
-                    dst->mbmi_ext_frame.ref_mv_count[1] = 1; //CHKN TEMP
+                    dst->mbmi_ext_frame.ref_mv_count[1] = xd->ref_mv_count[rf1];
                 }
             }
         }
@@ -6537,7 +6537,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
                          xd,
                          mbmi,
                          ref_frame,
-                         ctx->ref_mv_count,
+                         xd->ref_mv_count,
                          xd->ref_mv_stack,
                          xd->weight,
                          NULL,
