@@ -45,6 +45,37 @@ void av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi
 int  get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
 MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) ; 
 
+static int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK *const x,
+                               const MV_REFERENCE_FRAME *ref_frame,
+                               PREDICTION_MODE mode, int ref_idx) {
+  //MB_MODE_INFO_EXT *const mbmi_ext = x->mbmi_ext;
+  //CHKN: there is too much memory reduandcy in mbmi_ext , xd, and  mbmi_ext_frame,
+  //      for now there is no need to port mbmi_ext to svt
+  
+  int has_drl = have_drl_index(mode);
+  if (!has_drl) {
+       assert(mode == GLOBALMV || mode == GLOBAL_GLOBALMV || mode == WARPMV);
+       return 1;
+ }
+
+  MB_MODE_INFO *mbmi = x->e_mbd.mi[0];
+  if (has_second_drl(mbmi)) {
+    return AVMMIN(max_drl_bits + 1, x->e_mbd.ref_mv_count[ref_frame[ref_idx]]);
+  }
+
+  const int8_t ref_frame_type = 0;//av2_ref_frame_type(ref_frame);
+
+  int ref_mv_count =
+      ref_frame_type > NONE_FRAME ? x->e_mbd.ref_mv_count[ref_frame_type] : 0;
+
+  if (mode == NEWMV && mbmi->use_amvd) ref_mv_count = AVMMIN(ref_mv_count, 4);
+
+  //if (x->e_mbd.mi[0]->skip_mode) {
+    //ref_mv_count = x->e_mbd->skip_mvp_candidate_list.ref_mv_count;
+  //}
+
+  return AVMMIN(max_drl_bits + 1, ref_mv_count);
+}
 static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     UV_DC_PRED, // Average of above and left pixels
     UV_V_PRED, // Vertical
@@ -588,7 +619,9 @@ int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi){
     int_mv  mv = mbmi->mv[0];
     MV_REFERENCE_FRAME ref = mbmi->ref_frame[0];
     uint32_t best_mv_cost = 0xFFFFFFFF;   
-    uint8_t max_drl = AVMMIN(ctx->pcs->ppcs->av2_cm->features.max_drl_bits + 1, xd2->ref_mv_count[ref]);
+
+    int32_t max_drl =  get_drl_refmv_count(ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x,
+                             &ref, mbmi->mode, 0);
 
     for (uint8_t drli = 0; drli < max_drl; drli++) {           
         int_mv  mvref =  xd2->ref_mv_stack[ref][drli].this_mv;             
@@ -1393,7 +1426,10 @@ static void av2_inject_mvp_candidates(PictureControlSet* pcs, ModeDecisionContex
             }
 
             uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);  
-            cap_max_drl_index =  xd2->ref_mv_count[to_inject_ref_type2];
+
+                     
+            cap_max_drl_index =  (uint8_t) get_drl_refmv_count(ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x,
+                                 rf, NEARMV, 0);
 
             for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
 #if CONFIG_NEW_INTER_MODES
