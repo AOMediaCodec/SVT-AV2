@@ -1055,7 +1055,9 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
     const uint16_t ss_y         = (color_format >= SVT_YUV422 ? 0 : 1);
 
     if (!is_16bit) {
+#if !FIX_BOUNDARY_PAD
         svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions(scs, ref_pic_ptr);
+#endif
         // Y samples
         svt_aom_generate_padding(ref_pic_ptr->y_buffer,
                                  ref_pic_ptr->y_stride,
@@ -1083,8 +1085,10 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
 
     //We need this for MCP
     if (is_16bit) {
+#if !FIX_BOUNDARY_PAD
         // Non visible Reference samples should be overwritten by the last visible line of pixels
         svt_aom_pad_picture_to_multiple_of_min_blk_size_dimensions_16bit(scs, ref_pic_16bit_ptr);
+#endif
 
         // Y samples
         svt_aom_generate_padding16_bit((uint16_t*)ref_pic_16bit_ptr->y_buffer,
@@ -1152,24 +1156,39 @@ void pad_ref_and_set_flags(PictureControlSet* pcs, SequenceControlSet* scs) {
         // Y samples
         svt_aom_generate_padding16_bit((uint16_t*)ref_pic_16bit_ptr->y_buffer,
                                        ref_pic_16bit_ptr->y_stride,
+#if FIX_BOUNDARY_PAD
+                                       ref_pic_16bit_ptr->width,
+                                       ref_pic_16bit_ptr->height,
+#else
                                        ref_pic_16bit_ptr->width - scs->max_input_pad_right,
                                        ref_pic_16bit_ptr->height - scs->max_input_pad_bottom,
+#endif
                                        ref_pic_16bit_ptr->border,
                                        ref_pic_16bit_ptr->border);
 
         // Cb samples
         svt_aom_generate_padding16_bit((uint16_t*)ref_pic_16bit_ptr->u_buffer,
                                        ref_pic_16bit_ptr->u_stride,
+#if FIX_BOUNDARY_PAD
+                                       (ref_pic_16bit_ptr->width + ss_x) >> ss_x,
+                                       (ref_pic_16bit_ptr->height + ss_y) >> ss_y,
+#else
                                        (ref_pic_16bit_ptr->width + ss_x - scs->max_input_pad_right) >> ss_x,
                                        (ref_pic_16bit_ptr->height + ss_y - scs->max_input_pad_bottom) >> ss_y,
+#endif
                                        (ref_pic_16bit_ptr->border + ss_x) >> ss_x,
                                        (ref_pic_16bit_ptr->border + ss_y) >> ss_y);
 
         // Cr samples
         svt_aom_generate_padding16_bit((uint16_t*)ref_pic_16bit_ptr->v_buffer,
                                        ref_pic_16bit_ptr->v_stride,
+#if FIX_BOUNDARY_PAD
+                                       (ref_pic_16bit_ptr->width + ss_x) >> ss_x,
+                                       (ref_pic_16bit_ptr->height + ss_y) >> ss_y,
+#else
                                        (ref_pic_16bit_ptr->width + ss_x - scs->max_input_pad_right) >> ss_x,
                                        (ref_pic_16bit_ptr->height + ss_y - scs->max_input_pad_bottom) >> ss_y,
+#endif
                                        (ref_pic_16bit_ptr->border + ss_x) >> ss_x,
                                        (ref_pic_16bit_ptr->border + ss_y) >> ss_y);
 
