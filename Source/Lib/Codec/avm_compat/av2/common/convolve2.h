@@ -123,13 +123,13 @@ extern "C" {
 //
 // struct AV2Common;
 // struct scale_factors;
-//
-// static INLINE int is_uneven_wtd_comp_avg(const ConvolveParams *params) {
-//   return params->do_average &&
-//          (params->fwd_offset != (1 << (DIST_PRECISION_BITS - 1)) ||
-//           params->bck_offset != (1 << (DIST_PRECISION_BITS - 1)));
-// }
-//
+
+static INLINE int is_uneven_wtd_comp_avg(const ConvolveParams *params) {
+  return params->do_average &&
+         (params->fwd_offset != (1 << (DIST_PRECISION_BITS - 1)) ||
+          params->bck_offset != (1 << (DIST_PRECISION_BITS - 1)));
+}
+
 static INLINE void init_conv_params(ConvolveParams *params) {
   memset(params, 0, sizeof(*params));
   params->fwd_offset = 1 << (DIST_PRECISION_BITS - 1);

@@ -6521,6 +6521,7 @@ static bool get_enable_use_best_me(PictureControlSet* pcs, ModeDecisionContext* 
 }
 
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
+    //CHKN TODO Update function for  Global , WRL, Skip-mode, RefMV Bank, TMVP
 #if !GEN_AV2_MVP
     if (!GEN_AV2_MVP) {
         return;
@@ -6545,8 +6546,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
                          NULL,
                          0,
                          NULL);
-
-        //add mbmi_ext under x or xd
+       
         av2_find_mode_ctx(pcs->ppcs->av2_cm, xd, ctx->blk_ptr->mode_context, ref_frame);
     }
 }

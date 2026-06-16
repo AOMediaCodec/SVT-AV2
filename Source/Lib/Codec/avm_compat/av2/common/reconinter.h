@@ -228,7 +228,7 @@ typedef struct InterPredParams {
   int subsampling_y;
   const struct scale_factors *scale_factors;
   int bit_depth;
-  //INTERINTER_COMPOUND_DATA mask_comp;
+  INTERINTER_COMPOUND_DATA mask_comp;
   BLOCK_SIZE sb_type;
   int is_intrabc;
   int use_ref_padding;

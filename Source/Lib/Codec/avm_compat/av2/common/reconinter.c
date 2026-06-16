@@ -107,11 +107,11 @@ void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
                                                      block_height);
   }
 }
-//
-// void av2_init_comp_mode(InterPredParams *inter_pred_params) {
-//   inter_pred_params->comp_mode = UNIFORM_COMP;
-// }
-//
+
+void av2_init_comp_mode(InterPredParams *inter_pred_params) {
+  inter_pred_params->comp_mode = UNIFORM_COMP;
+}
+
 // void av2_init_warp_params(InterPredParams *inter_pred_params,
 //                           const WarpTypesAllowed *warp_types, int ref,
 //                           const MACROBLOCKD *xd, const MB_MODE_INFO *mi) {
@@ -3518,7 +3518,7 @@ static void build_inter_predictors_8x8_and_bigger(
     inter_pred_params.original_pu_width = pu_width;
     inter_pred_params.original_pu_height = pu_height;
 
-    //if (is_compound) av2_init_comp_mode(&inter_pred_params);
+    if (is_compound) av2_init_comp_mode(&inter_pred_params);
     //inter_pred_params.border_data.enable_bacp = use_bacp;
     //inter_pred_params.border_data.bacp_block_data = NULL;
         //&bacp_block_data[0];  // Always point
@@ -3575,12 +3575,12 @@ static void build_inter_predictors_8x8_and_bigger(
     //   }
     // }
 
-    // if (is_compound) {
-    //   inter_pred_params.sb_type = tip_ref_frame
-    //                                   ? get_tip_bsize_from_bw_bh(bw, bh)
-    //                                   : mi->sb_type[PLANE_TYPE_Y];
-    //   inter_pred_params.mask_comp = mi->interinter_comp;
-    // }
+    if (is_compound) {
+      inter_pred_params.sb_type = tip_ref_frame
+                                      ? get_tip_bsize_from_bw_bh(bw, bh)
+                                      : mi->sb_type[PLANE_TYPE_Y];
+      inter_pred_params.mask_comp = mi->interinter_comp;    //CHKN ensure mi->interinter_comp.type = AVG
+    }
 
     // if (is_masked_compound_type(mi->interinter_comp.type)) {
     //   if (ref == 1) {
