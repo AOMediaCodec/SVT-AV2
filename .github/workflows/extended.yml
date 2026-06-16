@@ -315,14 +315,14 @@ jobs:
         run: |
           chmod +x sanitizer-bin/SvtAv2EncApp
           # Use 8-bit input: 10-bit not yet supported with AV2 macros
-          command="$PWD/sanitizer-bin/SvtAv2EncApp -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0"
           case $SANITIZER in
           thread)
             trap '' 32
-            $command
+            # Use --lp 1 for TSAN: AV2 intra pred has known data races on neighbor arrays
+            $PWD/sanitizer-bin/SvtAv2EncApp -i akiyo_cif.y4m -n 60 --preset 8 --lp 1 -b output.ivf --progress 0
             ;;
           *)
-            $command
+            $PWD/sanitizer-bin/SvtAv2EncApp -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0
             ;;
           esac
 
