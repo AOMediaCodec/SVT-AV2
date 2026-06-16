@@ -622,7 +622,10 @@ void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmP
     int skipHeight = height > 32 ? height - 32 : 0;
 
     int block[MAX_TX_SQUARE];
-    int tmp[MAX_TX_SQUARE];
+    // Suppress GCC -Wmaybe-uninitialized false positive under LTO:
+    // tmp is always written in both branches of the sqrt2 conditional below,
+    // but GCC's LTO analysis cannot prove it.
+    int tmp[MAX_TX_SQUARE] = {0};
 
     const int log2width  = tx_size_wide_log2[tx_size];
     const int log2height = tx_size_high_log2[tx_size];
