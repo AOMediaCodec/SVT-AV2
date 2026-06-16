@@ -4679,7 +4679,7 @@ static void get_start_end_tx_depth(PictureControlSet* pcs, ModeDecisionContext* 
 }
 
 // Update the MV-diff signaling fast rate. Intended to be called when a unipred MV is changed after a refinement
-// stage (e.g. WM/OBMC refinement).
+// stage (e.g. WM refinement).
 static INLINE void update_refined_mv_fast_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                                ModeDecisionCandidate* cand, Mv default_mv, Mv default_ref_mv) {
     UNUSED(ctx);
@@ -4772,7 +4772,7 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
             cand_bf->valid_luma_pred = 1;
         }
     } else if (ctx->mds_do_chroma || ctx->need_hbd_comp_mds3) {
-        /* For intra, the luma pred should be valid from MDS0(there is no refinement - ifs, obmc / wm, etc. - that causes
+        /* For intra, the luma pred should be valid from MDS0(there is no refinement - ifs, wm, etc. - that causes
          * inter to sometimes be invalid. If the encoder is changed so that luma pred becomes invalid, we should add that
          * check above to ensure the prediction is always valid before the transform.*/
         assert(cand_bf->valid_luma_pred);

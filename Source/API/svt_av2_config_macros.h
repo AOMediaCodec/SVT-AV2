@@ -33,7 +33,6 @@
 #define CONFIG_X86_AVX2_IS_GUARANTEED       0
 
 #define CONFIG_ENABLE_QUANT_MATRIX          0
-#define CONFIG_ENABLE_OBMC                  0
 #define CONFIG_ENABLE_FILM_GRAIN            0
 #define CONFIG_ENABLE_HIGH_BIT_DEPTH        0
 #endif
@@ -67,9 +66,6 @@
 #define CONFIG_ENABLE_QUANT_MATRIX          1
 #endif
 
-#ifndef CONFIG_ENABLE_OBMC
-#define CONFIG_ENABLE_OBMC                  1
-#endif
 
 #ifndef CONFIG_ENABLE_FILM_GRAIN
 #define CONFIG_ENABLE_FILM_GRAIN            1

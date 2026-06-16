@@ -629,7 +629,7 @@ algorithm are discussed in the rate control appendix.
 
 The Mode Decision Configuration Process operates at the picture-level, and
 involves several initialization steps, such as setting flags for some features
-(e.g. OBMC, warped motion, etc.). Examples of the initializations include
+(e.g. warped motion, etc.). Examples of the initializations include
 initializations for picture chroma QP offsets, CDEF strength, self-guided
 restoration filter parameters, quantization parameters, lambda arrays, and
 syntax, mv and coefficient rate estimation arrays.
@@ -758,7 +758,6 @@ much greater detail than this document.
 - [Local Warped Motion appendix](Appendix-Local-Warped-Motion.md)
 - [Mode Decision Appendix](Appendix-Mode-Decision.md)
 - [Motion Estimation Appendix](Appendix-Open-Loop-Motion-Estimation.md)
-- [Overlapped Block Motion Compensation Appendix](Appendix-Overlapped-Block-Motion-Compensation.md)
 - [Palette Prediction Appendix](Appendix-Palette-Prediction.md)
 - [Rate Control Appendix](Appendix-Rate-Control.md)
 - [Recursive Intra Appendix](Appendix-Recursive-Intra.md)

@@ -1143,7 +1143,7 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
  *  The Mode Decision Configuration Process involves a number of initialization steps,
  *  setting flags for a number of features, and determining the blocks to be considered
  *  in subsequent MD stages. Examples of flags that are set are the flags for filter intra,
- *  eighth-pel, OBMC and warped motion and flags for updating the cumulative density functions
+ *  eighth-pel and warped motion and flags for updating the cumulative density functions
  *  Examples of initializations include initializations for picture chroma QP offsets,
  *  CDEF strength, self-guided restoration filter parameters, quantization parameters,
  *  lambda arrays, mv and coefficient rate estimation arrays.

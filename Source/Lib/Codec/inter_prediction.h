@@ -37,7 +37,6 @@ extern "C" {
 // HW does not support < 4x4 prediction. To limit the bandwidth requirement, if
 // block-size of current plane is smaller than 8x8, always only blend with the
 // left neighbor(s) (skip blending with the above side).
-#define DISABLE_CHROMA_U8X8_OBMC 0 // 0: one-sided obmc; 1: disable
 
 extern DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_8[SUBPEL_SHIFTS]);
 extern DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_4[SUBPEL_SHIFTS]);
@@ -264,7 +263,7 @@ static INLINE int check_sb_border(const int mi_row, const int mi_col, const int 
 
 // AV1 spec 7.10.3
 // overlappable neighbours not relevant for intra frames (i.e. where intra_bc is allowed)
-// because no warp/obmc in intra frames.
+// because no warp in intra frames.
 static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
     return mbmi->block_mi.ref_frame[0] > SV1_INTRA_FRAME;
 }

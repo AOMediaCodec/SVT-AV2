@@ -28,7 +28,6 @@
 - [Local Warped Motion appendix](Appendix-Local-Warped-Motion.md)
 - [Mode Decision Appendix](Appendix-Mode-Decision.md)
 - [Motion Estimation Appendix](Appendix-Open-Loop-Motion-Estimation.md)
-- [Overlapped Block Motion Compensation Appendix](Appendix-Overlapped-Block-Motion-Compensation.md)
 - [Palette Prediction Appendix](Appendix-Palette-Prediction.md)
 - [Rate Control Appendix](Appendix-Rate-Control.md)
 - [Recursive Intra Appendix](Appendix-Recursive-Intra.md)

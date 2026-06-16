@@ -98,7 +98,7 @@ typedef struct ModeDecisionCandidateBuffer {
     uint8_t  u_has_coeff;
     uint8_t  v_has_coeff;
     uint16_t y_has_coeff;
-    // The prediction of SV1_SIMPLE_TRANSLATION is not valid when OBMC face-off is used (where OBMC will re-use the pred buffer of SV1_SIMPLE_TRANSLATION)
+    // Tracks whether the stored SV1_SIMPLE_TRANSLATION luma prediction is valid for reuse.
     bool valid_luma_pred;
 } ModeDecisionCandidateBuffer;
 
