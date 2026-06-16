@@ -609,10 +609,10 @@ static void convolve_2d_sr_ver_4tap_avx2(const int16_t* const im_block, const in
                 } while (y);
             }
         } else {
-            /*It's a special condition for OBMC. A/c  to Av1 spec 4-tap won't
-            support for width(w)>16, but for OBMC while predicting above block
+            /*It's a special narrow-block condition. A/c  to Av1 spec 4-tap won't
+            support for width(w)>16, but while predicting a narrow above block
             it reduces size block to Wx(h/2), for example, if above block size
-            is 32x8, we get block size as 32x4 for OBMC.*/
+            is 32x8, we get block size as 32x4.*/
             int32_t x = 0;
 
             assert(!(w % 32));

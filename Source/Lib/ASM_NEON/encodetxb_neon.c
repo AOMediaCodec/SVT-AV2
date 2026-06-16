@@ -11,7 +11,6 @@
 
 #include <arm_neon.h>
 #include "definitions.h"
-#include "cabac_context_model.h"
 #include "common_utils.h"
 #include "full_loop.h"
 #include "mem_neon.h"
@@ -586,7 +585,7 @@ void svt_av2_get_nz_map_contexts_neon(const uint8_t* const levels, const int16_t
         }
     }
 
-    const int32_t bwl = get_txb_bwl(tx_size);
+    const int32_t bwl = SV1_get_txb_bwl(tx_size);
     const int32_t pos = scan[last_idx];
     if (last_idx <= (height << bwl) / 8) {
         coeff_contexts[pos] = 1;

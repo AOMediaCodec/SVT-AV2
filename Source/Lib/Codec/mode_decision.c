@@ -847,15 +847,15 @@ static INLINE uint8_t is_dc_only_safe(PictureControlSet* pcs, ModeDecisionContex
     return (blk_var < 2000 && spread_var < 4000);
 }
 
-// Inject inter-intra, WM, OBMC for unipred simple-trans candidate
+// Inject inter-intra, WM for unipred simple-trans candidate
 //
 // total_cand_count is the index to ctx->fast_cand_array for the next candidate injected (which is the
 // same as the number of candidates injected so far).  It is assumed the simple-trans candidate to base
 // the other candidtes on is the previously injected candidate (at index total_cand_count - 1).
 //
-// enable_ii, enable_wm, and enable_obmc allow the caller to disable some modes explicitly; if enabled, the
+// enable_ii and enable_wm allow the caller to disable some modes explicitly; if enabled, the
 // mode will be injected if the block size/candidate type supports the mode. The enable signals are left as
-// arguments because some candidates do not inject all modes (e.g. unipred does not inject WM/OBMC).
+// arguments because some candidates do not inject all modes (e.g. unipred does not inject WM).
 static void inj_non_simple_modes(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* total_cand_count,
                                  const bool enable_ii, const bool enable_wm) {
     // index of simple translation candidate (to be used to copy cand info for other modes)
@@ -1130,7 +1130,7 @@ static void unipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDecisio
                     INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
 
                     const bool enable_ii = true;
-                    // OBMC and WM perform a refinement search around the ME MV, so they are not injected as unipred3x3 candidates,
+                    // WM performs a refinement search around the ME MV, so it is not injected as a unipred3x3 candidate,
                     // since this is effectively a refinement search
                     const bool enable_warp = false;
                     inj_non_simple_modes(pcs, ctx, &cand_total_cnt, enable_ii, enable_warp);
@@ -1845,7 +1845,7 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
                                      ctx->blk_ptr,
                                      ctx->blk_geom->bsize,
                                      ctx->shape,
-                                     // If using 8bit MD for HBD content, can't use pre-computed OBMC/II to
+                                     // If using 8bit MD for HBD content, can't use pre-computed II to
                                      // generate conformant recon
                                      true, //use_precomputed_ii - not used here
                                      ctx,

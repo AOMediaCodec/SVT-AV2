@@ -10,10 +10,10 @@ affine prediction modes: global warped motion and local warped motion (LW). The
 latter is discussed in more detail in the following.
 
 AV1 has three types of motion modes that specify the motion of a
-block, namely SIMPLE, OBMC and LW. LW motion estimation provides a description
+block, namely SIMPLE and LW. LW motion estimation provides a description
 of the type of local motion. Minimal signaling overhead
 is realized by signaling one flag in the inter block mode info, and
-that only under some conditions. LW cannot be combined with OBMC.
+that only under some conditions.
 
 Warped motion compensation concerns the estimation and compensation of small
 local motion for a given block. The feature makes use of motion vector
@@ -339,7 +339,7 @@ enabled.
 At the frame level, the use of LW is controlled by ```allow_warped_motion```.
 At the block level, the use of LW is signaled by the syntax element
 ```motion_mode```, which indicates the type of motion for a block: simple
-translation, OBMC, or warped motion.
+translation or warped motion.
 
 ## Notes
 
