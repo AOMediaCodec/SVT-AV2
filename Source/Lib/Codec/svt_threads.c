@@ -153,10 +153,21 @@ Handle svt_create_thread(void* thread_function(void*), void* thread_context) {
         pthread_attr_setschedparam(&attr, &param);
     }
 
-    // 1 MiB in bytes for now since we can't easily change the stack size after creation
-    const size_t min_stack_size = 1024 * 1024;
-    // We don't care if this fails, it's just a hint for the min size we are expecting.
-    (void)pthread_attr_setstacksize(&attr, min_stack_size);
+    // Worker threads on macOS default to ~512 KiB, which is too small for some
+    // AV2 encode paths (large on-stack arrays). Request a larger stack at
+    // creation time (cannot be changed afterward).
+    size_t stack_size = 2 * 1024 * 1024;
+#ifdef __APPLE__
+    stack_size = 4 * 1024 * 1024;
+#endif
+    const long page_size = sysconf(_SC_PAGESIZE);
+    if (page_size > 0) {
+        stack_size = (stack_size + (size_t)page_size - 1) & ~((size_t)page_size - 1);
+    }
+    const int stack_ret = pthread_attr_setstacksize(&attr, stack_size);
+    if (stack_ret != 0) {
+        SVT_WARN("pthread_attr_setstacksize(%zu) failed: %s\n", stack_size, strerror(stack_ret));
+    }
 
     pthread_t* th = malloc(sizeof(*th));
     if (th == NULL) {
