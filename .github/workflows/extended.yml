@@ -301,8 +301,8 @@ jobs:
     steps:
       - name: Extract input vectors
         run: |
-          cp /Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m.zst .
-          zstd -df Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m.zst
+          cp /akiyo_cif.y4m.zst .
+          zstd -df akiyo_cif.y4m.zst
       - name: Download sanitizer binary
         uses: actions/download-artifact@v7.0.0
         with:
@@ -314,7 +314,8 @@ jobs:
           SANITIZER: ${{ matrix.sanitizer }}
         run: |
           chmod +x sanitizer-bin/SvtAv2EncApp
-          command="$PWD/sanitizer-bin/SvtAv2EncApp -i Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m -n 60 --preset 8 -b output.ivf --progress 0"
+          # Use 8-bit input: 10-bit not yet supported with AV2 macros
+          command="$PWD/sanitizer-bin/SvtAv2EncApp -i akiyo_cif.y4m -n 60 --preset 8 -b output.ivf --progress 0"
           case $SANITIZER in
           thread)
             trap '' 32
