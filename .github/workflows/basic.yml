@@ -249,16 +249,7 @@ jobs:
       - name: Run CBRVBR encoding tests
         run: |
           chmod +x Bin/Release/SvtAv2EncApp
-          # 1-pass VBR
-          ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 1 --tbr 100 --lp 1 \
-            -b vbr1pass-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m8.ivf --preset 8
-          ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 1 --tbr 100 --lp 1 \
-            -b vbr1pass-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m12.ivf --preset 12
-          # 2-pass VBR
-          ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 1 --tbr 100 --lp 1 \
-            -b vbr2pass-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m8.ivf --passes 2 --preset 8
-          ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 1 --tbr 100 --lp 1 \
-            -b vbr2pass-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m12.ivf --passes 2 --preset 12
+          # VBR disabled: FORCE_FLAT_IPP forces LOW_DELAY, which only supports CBR
           # 1-pass CBR
           ./Bin/Release/SvtAv2EncApp -i ${{ matrix.filename }} --rc 2 --tbr 100 --lp 1 \
             -b cbr-pr-Linux_x86_64-Release-${{ matrix.bitness }}bit-m8.ivf --pred-struct 1 --preset 8
