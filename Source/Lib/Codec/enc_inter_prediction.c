@@ -2277,6 +2277,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     //  printf("debug: reached the inter prediction function for this block \n");
 
     if (use_av2_inter_prediction) {
+         ModeDecisionCandidate* const cand        = cand_bf->cand;
         MACROBLOCKD* xd = &ctx->blk_ptr->av2x->e_mbd;
         copy_cand_to_xd(cand_bf, xd);
 
@@ -2288,35 +2289,68 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
         int                plane_from = 0;
         int                plane_to   = 2;
-        PictureBufferDesc* ref_pic    = svt_aom_get_ref_pic16b_buffer(pcs, cand_bf->cand->block_mi.ref_frame[0]);
+        PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+        PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
+    
         for (int plane = plane_from; plane <= plane_to; ++plane) {
             struct macroblockd_plane* pd = &xd->plane[plane];
 
             // Wire the 16-bit reference buffer for this plane
-            uint8_t* ref_buf;
-            uint32_t ref_stride, ref_width, ref_height;
+            uint8_t* ref_buf0;
+            uint32_t ref_stride0, ref_width0, ref_height0;
+            uint8_t* ref_buf1;
+            uint32_t ref_stride1, ref_width1, ref_height1;
             if (plane == 0) {
-                ref_buf    = ref_pic->y_buffer;
-                ref_stride = ref_pic->y_stride;
-                ref_width  = ref_pic->width;
-                ref_height = ref_pic->height;
+                ref_buf0    = ref_pic0->y_buffer;
+                ref_stride0 = ref_pic0->y_stride;
+                ref_width0  = ref_pic0->width;
+                ref_height0 = ref_pic0->height;
+
+                if(ref_pic1){
+                    ref_buf1    = ref_pic1->y_buffer;
+                    ref_stride1 = ref_pic1->y_stride;
+                    ref_width1  = ref_pic1->width;
+                    ref_height1 = ref_pic1->height;
+                }
             } else if (plane == 1) {
-                ref_buf    = ref_pic->u_buffer;
-                ref_stride = ref_pic->u_stride;
-                ref_width  = ref_pic->width >> 1;
-                ref_height = ref_pic->height >> 1;
+                ref_buf0    = ref_pic0->u_buffer;
+                ref_stride0 = ref_pic0->u_stride;
+                ref_width0  = ref_pic0->width >> 1;
+                ref_height0 = ref_pic0->height >> 1;
+
+                if(ref_pic1){
+                    ref_buf1    = ref_pic1->u_buffer;
+                    ref_stride1 = ref_pic1->u_stride;
+                    ref_width1  = ref_pic1->width >> 1;
+                    ref_height1 = ref_pic1->height >> 1;
+                }
             } else {
-                ref_buf    = ref_pic->v_buffer;
-                ref_stride = ref_pic->v_stride;
-                ref_width  = ref_pic->width >> 1;
-                ref_height = ref_pic->height >> 1;
+                ref_buf0    = ref_pic0->v_buffer;
+                ref_stride0 = ref_pic0->v_stride;
+                ref_width0  = ref_pic0->width >> 1;
+                ref_height0 = ref_pic0->height >> 1;
+
+                if(ref_pic1){
+                    ref_buf1    = ref_pic1->v_buffer;
+                    ref_stride1 = ref_pic1->v_stride;
+                    ref_width1  = ref_pic1->width >> 1;
+                    ref_height1 = ref_pic1->height >> 1;
+                }
             }
 
-            pd->pre[0].buf0   = (uint16_t*)ref_buf;
-            pd->pre[0].buf    = (uint16_t*)ref_buf;
-            pd->pre[0].stride = (int)ref_stride;
-            pd->pre[0].width  = (int)ref_width;
-            pd->pre[0].height = (int)ref_height;
+            pd->pre[0].buf0   = (uint16_t*)ref_buf0;
+            pd->pre[0].buf    = (uint16_t*)ref_buf0;
+            pd->pre[0].stride = (int)ref_stride0;
+            pd->pre[0].width  = (int)ref_width0;
+            pd->pre[0].height = (int)ref_height0;
+
+            if(ref_pic1){
+                pd->pre[1].buf0   = (uint16_t*)ref_buf1;
+                pd->pre[1].buf    = (uint16_t*)ref_buf1;
+                pd->pre[1].stride = (int)ref_stride1;
+                pd->pre[1].width  = (int)ref_width1;
+                pd->pre[1].height = (int)ref_height1;
+            }
 
             // Destination buffer (16-bit pred_buf16)
             pd->dst.buf    = cand_bf->pred_buf16[plane];

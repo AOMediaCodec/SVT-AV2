@@ -349,16 +349,16 @@ static INLINE int have_drl_index(PREDICTION_MODE mode) {
 // #endif  // CONFIG_RD_DEBUG
 // } RD_STATS;
 
-// // This struct is used to group function args that are commonly
-// // sent together in functions related to interinter compound modes
-// typedef struct {
-//   uint8_t *seg_mask;
-//   int8_t wedge_index;
-//   int8_t wedge_sign;
-//   int8_t wedge_boundary_index;
-//   DIFFWTD_MASK_TYPE mask_type;
-//   COMPOUND_TYPE type;
-// } INTERINTER_COMPOUND_DATA;
+// This struct is used to group function args that are commonly
+// sent together in functions related to interinter compound modes
+typedef struct {
+  uint8_t *seg_mask;
+  int8_t wedge_index;
+  int8_t wedge_sign;
+  int8_t wedge_boundary_index;
+  DIFFWTD_MASK_TYPE mask_type;
+  COMPOUND_TYPE type;
+} INTERINTER_COMPOUND_DATA;
 // // This structure is used for the position check of the implicit masked blending
 // typedef struct BacpBlockData {
 //   int x0;  // top left sample horizontal cood.
@@ -537,7 +537,7 @@ typedef struct MB_MODE_INFO {
      0: the sharp boundary, 1: the smooth boundary*/
   int8_t wedge_boundary_index;
   /*! \brief Struct that stores the data used in interinter compound mode. */
-  //INTERINTER_COMPOUND_DATA interinter_comp;
+  INTERINTER_COMPOUND_DATA interinter_comp;
 
   /*! \brief The block level bawp enabling flag, and the value range for
    * bawp_flag depends on whether EXPLICIT_BAWP is turned on or not.*/
@@ -1562,7 +1562,7 @@ typedef struct macroblockd_plane {
   int subsampling_x;
   int subsampling_y;
   struct buf_2d dst;
-  struct buf_2d pre[2];
+  struct buf_2d pre[2]; //CHKN 0:first ref frame, 1:second ref frame
   ENTROPY_CONTEXT *above_entropy_context;
   ENTROPY_CONTEXT *left_entropy_context;
 
