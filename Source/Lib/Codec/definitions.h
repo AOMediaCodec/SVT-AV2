@@ -793,7 +793,6 @@ typedef enum ATTRIBUTE_PACKED {
 #define DIFF_FACTOR_LOG2 4
 #define DIFF_FACTOR (1 << DIFF_FACTOR_LOG2)
 #define AOM_BLEND_AVG(v0, v1) ROUND_POWER_OF_TWO((v0) + (v1), 1)
-typedef uint16_t CONV_BUF_TYPE;
 #define MAX_WEDGE_TYPES (1 << 4)
 #define MAX_WEDGE_SIZE_LOG2 5 // 32x32
 #define MAX_WEDGE_SIZE (1 << MAX_WEDGE_SIZE_LOG2)
