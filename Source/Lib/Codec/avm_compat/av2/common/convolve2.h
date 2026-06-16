@@ -13,6 +13,7 @@
 #ifndef AVM_AV2_COMMON_CONVOLVE2_H_
 #define AVM_AV2_COMMON_CONVOLVE2_H_
 #include "av2/common/filter.h"
+#include "av2/common/blockd.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,7 +21,6 @@ extern "C" {
 
 /* clang-format off */
 
-typedef uint16_t CONV_BUF_TYPE;
 // typedef struct ConvolveParams {
 //   int do_average;
 //   CONV_BUF_TYPE *dst;
