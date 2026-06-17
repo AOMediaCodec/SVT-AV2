@@ -14899,10 +14899,10 @@ void svt_av2_fwht4x4_sse4_1(const int16_t* input, int32_t* output, uint32_t stri
         }
     }
 
-    op[0] = _mm_slli_epi32(op[0], UNIT_QUANT_SHIFT);
-    op[1] = _mm_slli_epi32(op[1], UNIT_QUANT_SHIFT);
-    op[2] = _mm_slli_epi32(op[2], UNIT_QUANT_SHIFT);
-    op[3] = _mm_slli_epi32(op[3], UNIT_QUANT_SHIFT);
+    op[0] = _mm_slli_epi32(op[0], SV1_UNIT_QUANT_SHIFT);
+    op[1] = _mm_slli_epi32(op[1], SV1_UNIT_QUANT_SHIFT);
+    op[2] = _mm_slli_epi32(op[2], SV1_UNIT_QUANT_SHIFT);
+    op[3] = _mm_slli_epi32(op[3], SV1_UNIT_QUANT_SHIFT);
 
     _mm_storeu_si128((__m128i*)(output + 0), op[0]);
     _mm_storeu_si128((__m128i*)(output + 4), op[1]);

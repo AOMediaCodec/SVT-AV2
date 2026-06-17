@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define UNIT_QUANT_SHIFT 2
+#define SV1_UNIT_QUANT_SHIFT 2
 #define INV_COS_BIT 12
 #define MAX_TXFM_STAGE_NUM 12
 #define MAX_TXWH_IDX 5

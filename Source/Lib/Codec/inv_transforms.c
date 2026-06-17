@@ -2792,10 +2792,10 @@ void svt_av2_highbd_iwht4x4_16_add_c(const TranLow* input, uint8_t* dest8_r, int
     uint16_t*      dest_w = CONVERT_TO_SHORTPTR(dest8_w);
 
     for (i = 0; i < 4; i++) {
-        a1 = ip[0] >> UNIT_QUANT_SHIFT;
-        c1 = ip[1] >> UNIT_QUANT_SHIFT;
-        d1 = ip[2] >> UNIT_QUANT_SHIFT;
-        b1 = ip[3] >> UNIT_QUANT_SHIFT;
+        a1 = ip[0] >> SV1_UNIT_QUANT_SHIFT;
+        c1 = ip[1] >> SV1_UNIT_QUANT_SHIFT;
+        d1 = ip[2] >> SV1_UNIT_QUANT_SHIFT;
+        b1 = ip[3] >> SV1_UNIT_QUANT_SHIFT;
         a1 += c1;
         d1 -= b1;
         e1 = (a1 - d1) >> 1;
@@ -2851,7 +2851,7 @@ void svt_av2_highbd_iwht4x4_1_add_c(const TranLow* in, uint8_t* dest8_r, int32_t
     uint16_t*      dest_w = CONVERT_TO_SHORTPTR(dest8_w);
     (void)bd;
 
-    a1 = ip[0] >> UNIT_QUANT_SHIFT;
+    a1 = ip[0] >> SV1_UNIT_QUANT_SHIFT;
     e1 = a1 >> 1;
     a1 -= e1;
     op[0] = a1;

@@ -22,8 +22,8 @@ extern "C" {
 #endif
 
 #include "enc_dec_process.h"
-#define UNIT_QUANT_SHIFT 2
-#define UNIT_QUANT_FACTOR (1 << UNIT_QUANT_SHIFT)
+#define SV1_UNIT_QUANT_SHIFT 2
+#define SV1_UNIT_QUANT_FACTOR (1 << SV1_UNIT_QUANT_SHIFT)
 
 extern const int8_t fwd_cos_bit_col[MAX_TXWH_IDX /*txw_idx*/][MAX_TXWH_IDX /*txh_idx*/];
 extern const int8_t fwd_cos_bit_row[MAX_TXWH_IDX /*txw_idx*/][MAX_TXWH_IDX /*txh_idx*/];

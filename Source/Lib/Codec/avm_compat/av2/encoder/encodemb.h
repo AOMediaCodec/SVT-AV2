@@ -75,8 +75,8 @@ struct encode_b_args {
     TRELLIS_OPT_TYPE     enable_optimize_b;
 };
 
-// void av2_encode_sb(const struct AV2_COMP *cpi, MACROBLOCK *x, BLOCK_SIZE bsize,
-//                    RUN_TYPE dry_run, int plane_start, int plane_end);
+void av2_encode_sb( AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
+                   RUN_TYPE dry_run, int plane_start, int plane_end);
 
 void av2_foreach_transformed_block_in_plane(const MACROBLOCKD* const xd, BLOCK_SIZE plane_bsize, int plane,
                                             foreach_transformed_block_visitor visit, void* arg);
