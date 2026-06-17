@@ -110,7 +110,7 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
         }
 
         // ME Kernel Signal(s) derivation
-        if ((in_results_ptr->task_type == TASK_PAME)) {
+        if (in_results_ptr->task_type == TASK_PAME) {
             svt_aom_sig_deriv_me(scs, pcs, me_context_ptr->me_ctx);
         }
 
@@ -118,7 +118,7 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
             svt_aom_sig_deriv_me_tf(pcs, me_context_ptr->me_ctx);
         }
 
-        if ((in_results_ptr->task_type == TASK_PAME)) {
+        if (in_results_ptr->task_type == TASK_PAME) {
             PictureBufferDesc* sixteenth_picture_ptr;
             PictureBufferDesc* quarter_picture_ptr;
             PictureBufferDesc* input_padded_pic;
@@ -208,7 +208,7 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
 
                             me_context_ptr->me_ctx->me_type = ME_OPEN_LOOP;
 
-                            if ((in_results_ptr->task_type == TASK_PAME)) {
+                            if (in_results_ptr->task_type == TASK_PAME) {
                                 me_context_ptr->me_ctx->num_of_list_to_search = MAX_NUM_OF_REF_PIC_LIST;
 
                                 me_context_ptr->me_ctx->num_of_ref_pic_to_search[0] = pcs->ref_list0_count_try;
@@ -257,7 +257,7 @@ void* svt_aom_motion_estimation_kernel(void* input_ptr) {
                             svt_aom_motion_estimation_b64(
                                 pcs, b64_index, b64_origin_x, b64_origin_y, me_context_ptr->me_ctx, input_pic);
 
-                            if ((in_results_ptr->task_type == TASK_PAME)) {
+                            if (in_results_ptr->task_type == TASK_PAME) {
                                 svt_block_on_mutex(pcs->me_processed_b64_mutex);
                                 pcs->me_processed_b64_count++;
                                 // We need to finish ME for all SBs to do GM
