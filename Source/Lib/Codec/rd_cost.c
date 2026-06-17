@@ -48,8 +48,8 @@ MV_JOINT_TYPE svt_av2_get_mv_joint(const Mv* mv) {
 
 static int32_t mv_cost(const Mv* mv, const int32_t* joint_cost, const int32_t* const comp_cost[2]) {
     int32_t jn_c = svt_av2_get_mv_joint(mv);
-    int32_t res  = joint_cost[jn_c] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, mv->y)] +
-        comp_cost[1][CLIP3(MV_LOW, MV_UPP, mv->x)];
+    int32_t res  = joint_cost[jn_c] + comp_cost[0][CLIP3(MV_LOW, MV_UPP, (const int32_t)mv->y)] +
+        comp_cost[1][CLIP3(MV_LOW, MV_UPP, (const int32_t)mv->x)];
     return res;
 }
 
