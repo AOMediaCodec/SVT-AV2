@@ -458,13 +458,3 @@ void svt_aom_highbd_blend_a64_d16_mask_neon(uint8_t* dst_8, uint32_t dst_stride,
             dst, dst_stride, src0, src0_stride, src1, src1_stride, mask, mask_stride, w, h, subw, subh);
     }
 }
-
-static inline uint16x4_t alpha_blend_a64_u16x4(uint16x4_t m, uint16x4_t a, uint16x4_t b) {
-    const uint16x4_t m_inv = vsub_u16(vdup_n_u16(AOM_BLEND_A64_MAX_ALPHA), m);
-
-    uint32x4_t blend_u16 = vmull_u16(m, a);
-
-    blend_u16 = vmlal_u16(blend_u16, m_inv, b);
-
-    return vrshrn_n_u32(blend_u16, AOM_BLEND_A64_ROUND_BITS);
-}
