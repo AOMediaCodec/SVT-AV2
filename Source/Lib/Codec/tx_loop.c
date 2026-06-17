@@ -22,23 +22,12 @@
 
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/av2_quantize.h"
-
+#include "avm_compat/av2/encoder/encodemb.h"
 typedef uint8_t RUN_TYPE;
 
-enum {
-    OUTPUT_ENABLED = 0,
-    DRY_RUN_NORMAL,
-    DRY_RUN_COSTCOEFFS,
-};
 
 typedef uint8_t TRELLIS_OPT_TYPE;
 
-enum {
-    NO_TRELLIS_OPT,
-    FULL_TRELLIS_OPT,
-    FINAL_PASS_TRELLIS_OPT,
-    NO_ESTIMATE_YRD_TRELLIS_OPT,
-};
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
@@ -338,8 +327,11 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     ModeDecisionCandidate* cand                     = cand_bf->cand;
     const uint32_t         input_origin_index       = loc->input_origin_index;
     const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
-
-    init_x_from_cand_bf(ctx->blk_ptr->av2x, ctx, cand_bf);
+   
+     MACROBLOCK* const  x     = ctx->blk_ptr->av2x;    
+    init_x_from_cand_bf(x, ctx, cand_bf);        
+    MACROBLOCKD* const xd    = &x->e_mbd; 
+    MB_MODE_INFO*    mbmi    = xd->mi[0];
 
     uint64_t y_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
     uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL];
@@ -381,9 +373,25 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     //copy_cand_pred_to_xd_dst_buffer(&ctx->blk_ptr->av2x->e_mbd, ctx, cand_bf);
     //printf("");
     //}
-    //if (!is_inter)   //CHKN TEMP until we have a inter path
+   
     {
-        av2_encode_intra_planes(pcs, ctx, cand_bf);
+        if (is_inter){ 
+            memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
+            memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx)); 
+
+            av2_encode_sb( pcs->ppcs->av2_cm, x, mbmi->sb_type[xd->tree_type == CHROMA_PART],
+                   OUTPUT_ENABLED, 0, 3);
+
+            copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
+
+            cand_bf->eob             = cand_bf->eob2;
+            cand_bf->y_has_coeff     = cand_bf->eob2.y[0] ? 1 : 0;
+            cand_bf->u_has_coeff     = cand_bf->eob2.u[0] ? 1 : 0;
+            cand_bf->v_has_coeff     = cand_bf->eob2.v[0] ? 1 : 0;
+            cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
+        }
+        else
+            av2_encode_intra_planes(pcs, ctx, cand_bf);
 
         // Pixel-domain distortion: cand_bf->recon is always 8-bit after av2_encode_intra_planes
         // (copy_xd_recon_to_cand_buffer converts 16-bit xd recon to 8-bit). Use the 8-bit

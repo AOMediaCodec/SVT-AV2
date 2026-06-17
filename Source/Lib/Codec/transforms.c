@@ -3920,10 +3920,10 @@ void svt_av2_fwht4x4_c(const int16_t* input, int32_t* output, uint32_t stride) {
         c1 = e1 - c1;
         a1 -= c1;
         d1 += b1;
-        op[4 * 0] = (int32_t)(a1 * UNIT_QUANT_FACTOR);
-        op[4 * 1] = (int32_t)(c1 * UNIT_QUANT_FACTOR);
-        op[4 * 2] = (int32_t)(d1 * UNIT_QUANT_FACTOR);
-        op[4 * 3] = (int32_t)(b1 * UNIT_QUANT_FACTOR);
+        op[4 * 0] = (int32_t)(a1 * SV1_UNIT_QUANT_FACTOR);
+        op[4 * 1] = (int32_t)(c1 * SV1_UNIT_QUANT_FACTOR);
+        op[4 * 2] = (int32_t)(d1 * SV1_UNIT_QUANT_FACTOR);
+        op[4 * 3] = (int32_t)(b1 * SV1_UNIT_QUANT_FACTOR);
 
         ip++;
         op++;
