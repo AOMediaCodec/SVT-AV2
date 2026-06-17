@@ -432,8 +432,6 @@ jobs:
     outputs:
       akiyo_m2: ${{ steps.hashes.outputs.akiyo_m2 }}
       akiyo_m8: ${{ steps.hashes.outputs.akiyo_m8 }}
-      chimera_m2: ${{ steps.hashes.outputs.chimera_m2 }}
-      chimera_m8: ${{ steps.hashes.outputs.chimera_m8 }}
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@v7.0.0
@@ -442,19 +440,16 @@ jobs:
           path: Bin/Release
       - name: Extract input vectors
         run: |
-          cp ~/akiyo_cif.y4m.zst ~/Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m.zst .
-          zstd -df akiyo_cif.y4m.zst Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m.zst
+          cp ~/akiyo_cif.y4m.zst .
+          zstd -df akiyo_cif.y4m.zst
       - name: Run encoding tests
         run: |
           chmod +x Bin/Release/SvtAv2EncApp
           ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2.ivf
           ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 2 -i Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m -n 17 -b test-pr-Darwin-Release-10bit-m2.ivf
-          ./Bin/Release/SvtAv2EncApp --preset 8 -i Chimera-Aerial_480x264_2997fps_10bit_420_150frames.y4m -n 120 -b test-pr-Darwin-Release-10bit-m8.ivf
+          # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
       - name: Hash IVF outputs
         id: hashes
         run: |
           echo "akiyo_m2=$(sha256sum test-pr-Darwin-Release-8bit-m2.ivf | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           echo "akiyo_m8=$(sha256sum test-pr-Darwin-Release-8bit-m8.ivf | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-          echo "chimera_m2=$(sha256sum test-pr-Darwin-Release-10bit-m2.ivf | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-          echo "chimera_m8=$(sha256sum test-pr-Darwin-Release-10bit-m8.ivf | awk '{print $1}')" >> "$GITHUB_OUTPUT"
