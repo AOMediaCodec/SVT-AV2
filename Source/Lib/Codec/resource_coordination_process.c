@@ -358,6 +358,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->mib_size                                = mi_size_wide[p->sb_size];
     p->mib_size_log2                           = mi_size_wide_log2[p->sb_size];
     p->ref_frames                              = 8;
+    p->ref_frames_log2                         = 3;
     p->order_hint_info.order_hint_bits_minus_1 = 6;
     p->monotonic_output_order_flag             = 0;
     p->enable_drl_reorder                      = (uint8_t)DRL_REORDER_ALWAYS; /* 2 */
@@ -374,6 +375,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->df_par_bits_minus2               = 1;
     p->equal_ac_dc_q                    = 1;
     p->enable_short_refresh_frame_flags = 0;
+    p->enable_explicit_ref_frame_map    = 1;
     p->number_of_bits_for_lt_frame_id   = 3;
     /* SIMPLE_TRANSLATION must be set to pass the assert in
      * write_sequence_inter_group_tool_flags; all other modes remain off. */

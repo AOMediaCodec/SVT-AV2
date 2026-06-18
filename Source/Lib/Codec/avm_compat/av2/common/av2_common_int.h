@@ -3302,7 +3302,7 @@ static INLINE int get_ref_frame_map_idx(const AV2_COMMON *const cm,
                                         const int ref_frame) {
     UNUSED(cm);
   return (ref_frame >= 0 && ref_frame < INTER_REFS_PER_FRAME)
-             ? 0//cm->remapped_ref_idx[ref_frame]
+             ? cm->remapped_ref_idx[ref_frame]
              : INVALID_IDX;
 }
 

@@ -3305,7 +3305,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 #if INJ_AV2_NEW_CANDS
         if (slice_type != I_SLICE) {
             av2_inject_mvp_candidates(pcs, ctx, &cand_total_cnt,0);
-          av2_inject_new_candidates(pcs, ctx,&cand_total_cnt, 0);
+            av2_inject_new_candidates(pcs, ctx,&cand_total_cnt, 0);
         }
 #endif
     }
@@ -3443,9 +3443,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     // Set common signals (INTER/INTRA)
     svt_memcpy(&blk_ptr->block_mi, &cand->block_mi, sizeof(BlockModeInfo));
     svt_memcpy(&blk_ptr->mbmi, &cand->mbmi, sizeof(MB_MODE_INFO));
-    if (cand->mbmi.mode != DC_PRED || cand->mbmi.uv_mode != UV_DC_PRED) {
-        //assert(0);
-    }
 
     // Set INTER mode signals
     // INTER signals set first b/c INTER shuts Palette, so INTRA must overwrite if Palette + intrabc is used

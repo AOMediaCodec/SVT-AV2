@@ -3565,6 +3565,9 @@ static void md_subpel_me_controls(ModeDecisionContext* ctx, uint8_t md_subpel_me
         assert(0);
         break;
     }
+#if CAP_QUARTER_PEL
+    md_subpel_me_ctrls->max_precision = MAX(md_subpel_me_ctrls->max_precision, QUARTER_PEL);
+#endif
 }
 
 /*
@@ -3641,6 +3644,9 @@ static void md_subpel_pme_controls(ModeDecisionContext* ctx, uint8_t md_subpel_p
         assert(0);
         break;
     }
+#if CAP_QUARTER_PEL
+    md_subpel_pme_ctrls->max_precision = MAX(md_subpel_pme_ctrls->max_precision, QUARTER_PEL);
+#endif
 }
 
 /*

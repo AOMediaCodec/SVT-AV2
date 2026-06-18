@@ -37,7 +37,7 @@ extern "C" {
 
 // Debugging macros
 #define SHUT_PD0            1
-#define USE_FIXED_PART      8 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
+#define USE_FIXED_PART      0 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
 #if USE_FIXED_PART
 #define SHUT_NSQ            1 // Disable NSQ
 #else
@@ -56,6 +56,8 @@ extern "C" {
 #define INJ_AV2_NEW_CANDS   1 // Use AV2 inter pred (NEWMV)
 #define USE_AV2_FULL_LOOP   1 // Use AV2 full loop
 #define GEN_AV2_MVP         1 // Generate AV2 MVP list
+#define CAP_QUARTER_PEL     1 // Cap subpel search to quarter pel since that is the forced precision in pack_inter_mode_mvs
+#define MRP_FORCE_ONE_REF   1 // Force MRP settings to only use one ref
 #define BYPASS_ENCDEC       1 // Force bypassing encdec
 #define FIX_BOUNDARY_PAD    1 // Fix recon padding to not overwrite properly predicted pixels at frame boundary
 #define FORCE_ALL_INTRA     0 // Force every frame to be a keyframe since only keyframes are supported for now
