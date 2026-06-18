@@ -4132,9 +4132,9 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     }
     if (scs->static_config.pass == ENC_SINGLE_PASS && scs->static_config.pred_structure == LOW_DELAY) {
         if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
-            scs->static_config.hierarchical_levels != 2) {
+            scs->static_config.hierarchical_levels > 2) {
             scs->static_config.hierarchical_levels = 2;
-            SVT_WARN("Forced Low delay CBR mode to use HierarchicalLevels = 2\n");
+            SVT_WARN("Low delay CBR supports hierarchical_levels [0-2]. Forced hierarchical_levels = 2.\n");
         }
     }
     // Set hierarchical_levels to 2 to reduce memory allocation; 2 is the minimum currently supported
