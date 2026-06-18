@@ -2532,68 +2532,68 @@ static const int av2_ext_tx_used[EXT_TX_SET_TYPES][TX_TYPES] = {
    0x0E01,  // 0000 1110 0000 0001
  };
 
-// static const uint16_t av2_md_trfm_used_flag[EXT_TX_SIZES][INTRA_MODES] = {
-//   {
-//       0x218F,
-//       0x148F,
-//       0x290F,
-//       0x01CF,
-//       0x218F,
-//       0x508F,
-//       0x218F,
-//       0x290F,
-//       0x148F,
-//       0x01CF,
-//       0x118F,
-//       0x218F,
-//       0x3C0D,
-//   },  // size_class: 0
-//   {
-//       0x019F,
-//       0x01CF,
-//       0x019F,
-//       0x01CF,
-//       0x01AF,
-//       0x01AF,
-//       0x019F,
-//       0x019F,
-//       0x00EF,
-//       0x01CF,
-//       0x019F,
-//       0x01AF,
-//       0x2C0F,
-//   },  // size_class: 1
-//   {
-//       0x019F,
-//       0x01AF,
-//       0x019F,
-//       0x019F,
-//       0x019F,
-//       0x01AF,
-//       0x019F,
-//       0x015F,
-//       0x01AF,
-//       0x019F,
-//       0x019F,
-//       0x01AF,
-//       0x1C0F,
-//   },  // size_class: 2
-//   {
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//       0xFFFF,
-//   },  // size_class: 3
-// };
+ static const uint16_t av2_md_trfm_used_flag[EXT_TX_SIZES][INTRA_MODES] = {
+   {
+       0x218F,
+       0x148F,
+       0x290F,
+       0x01CF,
+       0x218F,
+       0x508F,
+       0x218F,
+       0x290F,
+       0x148F,
+       0x01CF,
+       0x118F,
+       0x218F,
+       0x3C0D,
+   },  // size_class: 0
+   {
+       0x019F,
+       0x01CF,
+       0x019F,
+       0x01CF,
+       0x01AF,
+       0x01AF,
+       0x019F,
+       0x019F,
+       0x00EF,
+       0x01CF,
+       0x019F,
+       0x01AF,
+       0x2C0F,
+   },  // size_class: 1
+   {
+       0x019F,
+       0x01AF,
+       0x019F,
+       0x019F,
+       0x019F,
+       0x01AF,
+       0x019F,
+       0x015F,
+       0x01AF,
+       0x019F,
+       0x019F,
+       0x01AF,
+       0x1C0F,
+   },  // size_class: 2
+   {
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+       0xFFFF,
+   },  // size_class: 3
+ };
 
 static const TxSetType av2_ext_tx_set_lookup[2][2] = {
   { EXT_TX_SET_DTT4_IDTX_1DDCT, EXT_TX_SET_DTT4_IDTX },
@@ -3210,7 +3210,7 @@ static INLINE int block_signals_sec_tx_type(const MACROBLOCKD *xd,
          const struct macroblockd_plane *const pd = &xd->plane[plane_type];
          blk_row <<= pd->subsampling_y;
          blk_col <<= pd->subsampling_x;
-         tx_type =  DCT_DCT;//xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
+         tx_type =  xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col];
          // Secondary transforms are disabled for chroma
          disable_secondary_tx_type(&tx_type);
        } else {

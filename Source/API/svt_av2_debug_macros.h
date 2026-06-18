@@ -112,11 +112,48 @@ extern "C" {
 #define DEBUG_SEGMENT_QP        0
 #define DEBUG_ROI               0
 
+// Primary and Secondary transform related debugging macros
+#define USE_FIXED_PTX_STX 1
+#if USE_FIXED_PTX_STX
 // Secondary transform related debugging macros
-#define USE_FIXED_STX 0
-#if USE_FIXED_STX
-#define USE_SET_IDX 1 // force one fixed set index {0, 1, 2, 3}
-#define USE_KERNEL_IDX 1 // force one fixed kernel index {0, 1, 2, 3}
+#define USE_SET_IDX 0 // force one fixed set index {0, 1, 2, 3} for secondary transform
+#define USE_KERNEL_IDX 0 // force one fixed kernel index {0, 1, 2, 3} for secondary transform
+//
+// Primary transform related debugging macros
+// 1 = type available in encoder path; 0 = disabled
+#define FTR_PRIMARY_TX_DCT_DCT            1  //  0: DCT in both directions
+#define FTR_PRIMARY_TX_ADST_DCT           1  //  1: ADST vertical, DCT horizontal
+#define FTR_PRIMARY_TX_DCT_ADST           1  //  2: DCT vertical, ADST horizontal
+#define FTR_PRIMARY_TX_ADST_ADST          1  //  3: ADST in both directions
+#define FTR_PRIMARY_TX_FLIPADST_DCT       1  //  4: FLIPADST vertical, DCT horizontal
+#define FTR_PRIMARY_TX_DCT_FLIPADST       1  //  5: DCT vertical, FLIPADST horizontal
+#define FTR_PRIMARY_TX_FLIPADST_FLIPADST  1  //  6: FLIPADST in both directions
+#define FTR_PRIMARY_TX_ADST_FLIPADST      1  //  7: ADST vertical, FLIPADST horizontal
+#define FTR_PRIMARY_TX_FLIPADST_ADST      1  //  8: FLIPADST vertical, ADST horizontal
+#define FTR_PRIMARY_TX_IDTX               1  //  9: Identity in both directions
+#define FTR_PRIMARY_TX_V_DCT              1  // 10: DCT vertical, identity horizontal
+#define FTR_PRIMARY_TX_H_DCT              1  // 11: Identity vertical, DCT horizontal
+#define FTR_PRIMARY_TX_V_ADST             1  // 12: ADST vertical, identity horizontal
+#define FTR_PRIMARY_TX_H_ADST             1  // 13: Identity vertical, ADST horizontal
+#define FTR_PRIMARY_TX_V_FLIPADST         1  // 14: FLIPADST vertical, identity horizontal
+#define FTR_PRIMARY_TX_H_FLIPADST       1  // 15: Identity vertical, FLIPADST horizontal
+
+// Force one primary TX type on all blocks.
+// Set to 0..15 (TX_TYPE value) to force e.g. ADST_DCT (1) for testing.
+// NOTE: a forced type is only actually used (and conformant) when it is allowed for the block
+// otherwise it will default to DCT_DCT
+#define FTR_FORCE_PRIMARY_TX              0
+
+// Bitmask of enabled primary transform types (matches TX_TYPE enum index).
+#define AV2_PRIMARY_TX_ENABLE_MASK                                        \
+    ((uint16_t)((FTR_PRIMARY_TX_DCT_DCT) | ((FTR_PRIMARY_TX_ADST_DCT) << 1) |   \
+                ((FTR_PRIMARY_TX_DCT_ADST) << 2) | ((FTR_PRIMARY_TX_ADST_ADST) << 3) | \
+                ((FTR_PRIMARY_TX_FLIPADST_DCT) << 4) | ((FTR_PRIMARY_TX_DCT_FLIPADST) << 5) | \
+                ((FTR_PRIMARY_TX_FLIPADST_FLIPADST) << 6) | ((FTR_PRIMARY_TX_ADST_FLIPADST) << 7) | \
+                ((FTR_PRIMARY_TX_FLIPADST_ADST) << 8) | ((FTR_PRIMARY_TX_IDTX) << 9) | \
+                ((FTR_PRIMARY_TX_V_DCT) << 10) | ((FTR_PRIMARY_TX_H_DCT) << 11) | \
+                ((FTR_PRIMARY_TX_V_ADST) << 12) | ((FTR_PRIMARY_TX_H_ADST) << 13) | \
+                ((FTR_PRIMARY_TX_V_FLIPADST) << 14) | ((FTR_PRIMARY_TX_H_FLIPADST) << 15)))
 #endif
 
 #ifdef __cplusplus
