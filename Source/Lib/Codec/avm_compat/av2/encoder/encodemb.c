@@ -1301,7 +1301,7 @@ void av2_encode_sb( AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
     mbmi->skip_mode = 2;
   }
 
-  mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
+//  mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 //   if (x->txfm_search_info.skip_txfm && dry_run == OUTPUT_ENABLED) {
 //     const AV2_COMMON *const cm = &cpi->common;
 //     const int sb_type = mbmi->sb_type[xd->tree_type == CHROMA_PART];

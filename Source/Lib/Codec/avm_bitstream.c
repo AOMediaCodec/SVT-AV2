@@ -2496,17 +2496,17 @@ static uint32_t write_tilegroup_header(AV2_COMMON* cm, ObuType obu_type, struct 
         write_uncompressed_header(cm, obu_type, saved_wb, &wb);
     }
 
-    /* AVM_FUTURE: skip_tile_indices path for SEF / TIP / bridge / BRU-inactive:
-     *   bool skip_tile_indices = false;
-     *   skip_tile_indices |= cm->bru.frame_inactive_flag;
-     *   skip_tile_indices |= cm->bridge_frame_info.is_bridge_frame;
-     *   skip_tile_indices |= (obu_type == OBU_LEADING_SEF || obu_type == OBU_REGULAR_SEF);
-     *   skip_tile_indices |= (obu_type == OBU_LEADING_TIP || obu_type == OBU_REGULAR_TIP);
-     *   if (skip_tile_indices) {
-     *       av2_add_trailing_bits(&wb);
-     *       return avm_wb_bytes_written(&wb);
-     *   }
-     */
+    // AVM_FUTURE: skip_tile_indices path for SEF / TIP / bridge / BRU-inactive:
+    bool skip_tile_indices = false;
+    skip_tile_indices |= cm->bru.frame_inactive_flag;
+    skip_tile_indices |= cm->bridge_frame_info.is_bridge_frame;
+    skip_tile_indices |= (obu_type == OBU_LEADING_SEF || obu_type == OBU_REGULAR_SEF);
+    skip_tile_indices |= (obu_type == OBU_LEADING_TIP || obu_type == OBU_REGULAR_TIP);
+    if (skip_tile_indices) {
+        av2_add_trailing_bits(&wb);
+        return avm_wb_bytes_written(&wb);
+    }
+
     const CommonTileParams* const tiles                           = &cm->tiles;
     const int                     n_log2_tiles                    = tiles->log2_rows + tiles->log2_cols;
     const int                     tile_start_and_end_present_flag = (num_tilegroups > 1);
@@ -2543,8 +2543,17 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
     uint8_t*                 data                 = output_bitstream_ptr->buffer_av1;
     FrameHeader*             frm_hdr              = &ppcs->frm_hdr;
 
-    /* Select AVM OBU type based on frame type */
-    const ObuType obu_type = (frm_hdr->frame_type == KEY_FRAME) ? OBU_CLOSED_LOOP_KEY : OBU_REGULAR_TILE_GROUP;
+    /* Select AVM OBU type based on frame role. A show-existing output must be
+     * emitted as SEF OBU, not as a regular tile-group OBU. */
+    const ObuType obu_type = show_existing
+        ? (ppcs->av2_cm->is_leading_picture ? OBU_LEADING_SEF : OBU_REGULAR_SEF)
+        : ((frm_hdr->frame_type == KEY_FRAME) ? OBU_CLOSED_LOOP_KEY : OBU_REGULAR_TILE_GROUP);
+
+    if (show_existing) {
+        /* Map AV1-style show_existing_frame index to AV2 SEF syntax fields. */
+        ppcs->av2_cm->sef_ref_fb_idx       = frm_hdr->show_existing_frame;
+        ppcs->av2_cm->derive_sef_order_hint = 1;
+    }
 
     const uint32_t obu_header_size = write_obu_header_avm(obu_type, 0, data);
     int32_t        curr_data_size  = (int32_t)obu_header_size;

@@ -3189,7 +3189,19 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         av1_rps->refresh_frame_mask = 0;
     }
 
+    // Update corresponding AV2 fields
     pcs->av2_cm->current_frame.frame_type = frm_hdr->frame_type;
+    pcs->av2_cm->current_frame.refresh_frame_flags = av1_rps->refresh_frame_mask;
+    pcs->av2_cm->immediate_output_picture = frm_hdr->show_frame;
+    pcs->av2_cm->implicit_output_picture = 0;
+
+    pcs->av2_cm->remapped_ref_idx[0] = ref_dpb_index[LAST];
+    pcs->av2_cm->remapped_ref_idx[1] = ref_dpb_index[LAST2];
+    pcs->av2_cm->remapped_ref_idx[2] = ref_dpb_index[LAST3];
+    pcs->av2_cm->remapped_ref_idx[3] = ref_dpb_index[GOLD];
+    pcs->av2_cm->remapped_ref_idx[4] = ref_dpb_index[BWD];
+    pcs->av2_cm->remapped_ref_idx[5] = ref_dpb_index[ALT2];
+    pcs->av2_cm->remapped_ref_idx[6] = ref_dpb_index[ALT];
 }
 
 /***************************************************************************************************

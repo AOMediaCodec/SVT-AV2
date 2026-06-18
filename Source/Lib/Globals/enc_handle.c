@@ -3262,6 +3262,13 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     } else {
         mrp_ctrl->ld_reduce_ref_buffs = 0;
     }
+
+#if MRP_FORCE_ONE_REF
+    mrp_ctrl->base_ref_list0_count = 1;
+    mrp_ctrl->base_ref_list1_count = 0;
+    mrp_ctrl->non_base_ref_list0_count = 1;
+    mrp_ctrl->non_base_ref_list1_count = 0;
+#endif
 }
 
 static uint8_t get_tpl(uint8_t pred_structure, uint8_t resize_mode, uint8_t aq_mode, bool allintra) {
