@@ -554,11 +554,6 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             "color format.\n");
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->hierarchical_levels < 2 || config->hierarchical_levels > 5) {
-        SVT_ERROR("Only hierarchical levels 2-5 is currently supported.\n");
-        return_error = SVT_ErrorBadParameter;
-    }
-
     if (config->rate_control_mode == SVT_AV2_RC_MODE_VBR && config->intra_period_length == -1) {
         SVT_ERROR(
             "keyint = -1 is not supported for modes other than CRF rate control "
