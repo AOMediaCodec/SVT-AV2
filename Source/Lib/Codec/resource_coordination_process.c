@@ -380,7 +380,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     /* SIMPLE_TRANSLATION must be set to pass the assert in
      * write_sequence_inter_group_tool_flags; all other modes remain off. */
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
-#if USE_FIXED_STX
+#if USE_FIXED_PTX_STX
     p->enable_ist = scs->seq_header.enable_ist;
 #endif
 }
