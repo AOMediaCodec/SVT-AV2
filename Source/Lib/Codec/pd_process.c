@@ -3193,7 +3193,19 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     pcs->av2_cm->current_frame.frame_type = frm_hdr->frame_type;
     pcs->av2_cm->current_frame.refresh_frame_flags = av1_rps->refresh_frame_mask;
     pcs->av2_cm->immediate_output_picture = frm_hdr->show_frame;
+
+#if USE_IMPLICIT_OUTPUT
+    // When frames are not implicit_output_picture, the decoder will not increase the
+    // display_order_hint beyond 1 << order_hint_bits, which causes a crash after frame
+    // 127.  Mark frames as implicit outputs to avoid this.  This means we will not signal
+    // show existing frame in the bitstreams. pcs->has_show_existing will be kept as is
+    // becuase packetization process relies on that signal and having it always false will
+    // break the logic.
+    pcs->av2_cm->implicit_output_picture = 1;
+    //pcs->has_show_existing = false;
+#else
     pcs->av2_cm->implicit_output_picture = 0;
+#endif
 
     pcs->av2_cm->remapped_ref_idx[0] = ref_dpb_index[LAST];
     pcs->av2_cm->remapped_ref_idx[1] = ref_dpb_index[LAST2];

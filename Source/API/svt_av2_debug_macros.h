@@ -62,8 +62,9 @@ extern "C" {
 #define FIX_BOUNDARY_PAD    1 // Fix recon padding to not overwrite properly predicted pixels at frame boundary
 #define FORCE_ALL_INTRA     0 // Force every frame to be a keyframe since only keyframes are supported for now
 #if !FORCE_ALL_INTRA
-#define FORCE_FLAT_IPP      1 // Force flat IPP when all intra is enabled
+#define FORCE_FLAT_IPP      0 // Force flat IPP when all intra is enabled
 #endif
+#define USE_IMPLICIT_OUTPUT 1 // Use implicit_output_picture logic. Avoid signaling SEF.
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
