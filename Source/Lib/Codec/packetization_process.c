@@ -619,6 +619,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
 
         copy_data_from_bitstream(enc_ctx, pcs->bitstream_ptr, output_stream_ptr);
 
+#if !USE_IMPLICIT_OUTPUT
         if (pcs->ppcs->has_show_existing) {
             uint64_t next_picture_number = pcs->picture_number + 1;
             // TODO: Shouldn't entry be indexed based on decode order, not picture number
@@ -639,6 +640,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
             svt_avm_write_frame_obu(queue_entry_ptr->bitstream_ptr, pcs, 1);
             svt_metadata_array_free(&temp_entry->metadata);
         }
+#endif
 
         // Send the number of bytes per frame to RC
         pcs->ppcs->total_num_bits = output_stream_ptr->n_filled_len << 3;
