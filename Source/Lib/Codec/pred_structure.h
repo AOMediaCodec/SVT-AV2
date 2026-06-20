@@ -63,8 +63,13 @@ PredictionStructure* svt_aom_get_prediction_structure(PredictionStructureGroup* 
 typedef enum { LAST = 0, LAST2 = 1, LAST3 = 2, GOLD = 3, BWD = 4, ALT2 = 5, ALT = 6 } REF_FRAME_MINUS1;
 
 typedef struct Av1RpsNode {
+#if UPDATE_DPB
+    uint16_t refresh_frame_mask;
+    uint16_t ref_dpb_index[7]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
+#else
     uint8_t  refresh_frame_mask;
     uint8_t  ref_dpb_index[7]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
+#endif
     uint64_t ref_poc_array[7]; //decoder based ref poc array //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
 } Av1RpsNode;
 
