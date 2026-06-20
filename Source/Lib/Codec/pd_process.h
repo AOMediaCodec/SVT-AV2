@@ -48,6 +48,9 @@ typedef struct DpbEntry {
     uint64_t picture_number;
     uint64_t decode_order;
     uint8_t  temporal_layer_index;
+#if UPDATE_DPB
+    bool ref_valid;
+#endif
 } DpbEntry;
 
 /**************************************
@@ -93,7 +96,12 @@ typedef struct PictureDecisionContext {
     uint8_t                  lay0_toggle; //3 way toggle 0->1->2
     uint8_t                  lay1_toggle; //2 way toggle 0->1
     uint8_t                  cut_short_ra_mg;
+#if UPDATE_DPB
+    // TODO: Make this a pointer, and allocate dynamically based on max ref frames
+    DpbEntry                 dpb[REF_FRAMES];
+#else
     DpbEntry                 dpb[SV1_REF_FRAMES];
+#endif
     bool                     mini_gop_toggle; //mini GOP toggling since last Key Frame  K-0-1-0-1-0-K-0-1-0-1-K-0-1.....
     uint8_t                  last_i_picture_sc_class0;
     uint8_t                  last_i_picture_sc_class1;

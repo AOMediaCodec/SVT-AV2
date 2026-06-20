@@ -57,7 +57,7 @@ extern "C" {
 #define USE_AV2_FULL_LOOP   1 // Use AV2 full loop
 #define GEN_AV2_MVP         1 // Generate AV2 MVP list
 #define CAP_QUARTER_PEL     1 // Cap subpel search to quarter pel since that is the forced precision in pack_inter_mode_mvs
-#define MRP_FORCE_ONE_REF   1 // Force MRP settings to only use one ref
+#define MRP_FORCE_ONE_REF   0 // Force MRP settings to only use one ref
 #define BYPASS_ENCDEC       1 // Force bypassing encdec
 #define FIX_BOUNDARY_PAD    1 // Fix recon padding to not overwrite properly predicted pixels at frame boundary
 #define FORCE_ALL_INTRA     0 // Force every frame to be a keyframe since only keyframes are supported for now
@@ -65,6 +65,7 @@ extern "C" {
 #define FORCE_FLAT_IPP      0 // Force flat IPP when all intra is enabled
 #endif
 #define USE_IMPLICIT_OUTPUT 1 // Use implicit_output_picture logic. Avoid signaling SEF.
+#define UPDATE_DPB          1 // Update frames in DPB and add check when accessing those frames
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one

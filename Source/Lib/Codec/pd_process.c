@@ -1579,6 +1579,17 @@ static void set_ref_list_counts(PictureParentControlSet* pcs, PictureDecisionCon
         is_base ? mrp_ctrls->base_ref_list1_count : mrp_ctrls->non_base_ref_list1_count);
 }
 
+#if UPDATE_DPB
+static INLINE void update_ref_poc_array(uint16_t* ref_dpb_idx, uint64_t* ref_poc_array, DpbEntry* dpb) {
+    for (int i = 0; i < 7; i++) {
+        // If DPB entry is invalid, set ref to 0th ref (which is always valid)
+        if (!dpb[ref_dpb_idx[i]].ref_valid) {
+            ref_dpb_idx[i] = 0;
+        }
+        ref_poc_array[i] = dpb[ref_dpb_idx[i]].picture_number;
+    }
+}
+#else
 static INLINE void update_ref_poc_array(uint8_t* ref_dpb_idx, uint64_t* ref_poc_array, DpbEntry* dpb) {
     ref_poc_array[LAST]  = dpb[ref_dpb_idx[LAST]].picture_number;
     ref_poc_array[LAST2] = dpb[ref_dpb_idx[LAST2]].picture_number;
@@ -1588,6 +1599,7 @@ static INLINE void update_ref_poc_array(uint8_t* ref_dpb_idx, uint64_t* ref_poc_
     ref_poc_array[ALT2]  = dpb[ref_dpb_idx[ALT2]].picture_number;
     ref_poc_array[ALT]   = dpb[ref_dpb_idx[ALT]].picture_number;
 }
+#endif
 
 static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* enc_ctx, PictureDecisionContext* ctx,
                                   uint32_t pic_idx, uint32_t mg_idx) {
@@ -1630,7 +1642,11 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         }
     }
 
+#if UPDATE_DPB
+    uint16_t* ref_dpb_index = av1_rps->ref_dpb_index;
+#else
     uint8_t*  ref_dpb_index = av1_rps->ref_dpb_index;
+#endif
     uint64_t* ref_poc_array = av1_rps->ref_poc_array;
 
     if (scs->use_flat_ipp) {
@@ -4622,8 +4638,14 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     //CHKN TEMP   P frames only
     pcs->av2_cm->current_frame.reference_mode                       = SINGLE_REFERENCE;
+#if UPDATE_DPB
+    // TODO: For now, set total refs to max. Change to adapt to actual number of refs.
+    pcs->av2_cm->ref_frames_info.num_total_refs                     = 7;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 7;
+#else
     pcs->av2_cm->ref_frames_info.num_total_refs                     = 1;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
+#endif
 }
 
 // Create MG arrays with pics in decode order (ctx->mg_pictures_array) and dispaly order (ctx->mg_pictures_array_disp_order)
@@ -4843,6 +4865,22 @@ static void process_pics(SequenceControlSet* scs, PictureDecisionContext* ctx) {
 // update the DPB stored in the PD context
 static void update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
     Av1RpsNode* av1_rps = &pcs->av1_ref_signal;
+#if UPDATE_DPB
+    if (!av1_rps->refresh_frame_mask) {
+        return;
+    }
+    bool first = true;
+    const bool kf_or_sframe = (pcs->frm_hdr.frame_type == KEY_FRAME || pcs->frm_hdr.frame_type == S_FRAME);
+    for (int i = 0; i < REF_FRAMES; i++) {
+        if ((av1_rps->refresh_frame_mask >> i) & 1) {
+            ctx->dpb[i].picture_number = pcs->picture_number;
+            ctx->dpb[i].decode_order = pcs->decode_order;
+            ctx->dpb[i].temporal_layer_index = pcs->temporal_layer_index;
+            ctx->dpb[i].ref_valid = kf_or_sframe ? first : true;
+            first = false;
+        }
+    }
+#else
     if (av1_rps->refresh_frame_mask) {
         for (int i = 0; i < SV1_REF_FRAMES; i++) {
             if ((av1_rps->refresh_frame_mask >> i) & 1) {
@@ -4852,6 +4890,7 @@ static void update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx
             }
         }
     }
+#endif
 }
 
 static uint32_t calc_ahd_pd(SequenceControlSet* scs, PictureParentControlSet* pcs, PictureDecisionContext* ctx) {
