@@ -10,6 +10,7 @@
  * aomedia.org/license/patent-license/.
  */
 
+/* clang-format off */
 #ifndef AVM_AV2_COMMON_RECONINTRA_H_
 #define AVM_AV2_COMMON_RECONINTRA_H_
 
@@ -109,7 +110,6 @@ static const int default_mode_list_uv[DIR_MODE_END - DIR_MODE_START] = {
   UV_V_PRED,   UV_H_PRED,    UV_D45_PRED,  UV_D135_PRED,
   UV_D67_PRED, UV_D113_PRED, UV_D157_PRED, UV_D203_PRED
 };
-/* clang-format on */
 void av2_init_intra_predictors(void);
 void av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
                                     TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
@@ -269,52 +269,6 @@ static INLINE int get_tx_partition_idx(const MB_MODE_INFO* mbmi, int plane) {
     return (plane == AVM_PLANE_Y) ? mbmi->txb_idx : 0;
 }
 
-// Check whether one angular intra prediction needs to be mapped to wide angles.
-// If it needs to be mapped, either add or subtract 180 degrees to make it wide
-// angles.
-static INLINE int wide_angle_mapping(MB_MODE_INFO* mbmi, int angle_delta, TX_SIZE tx_size, PREDICTION_MODE mode,
-                                     const int plane) {
-    // const int txwpx = tx_size_wide[tx_size];
-    // const int txhpx = tx_size_high[tx_size];
-    // int mrl_index = (plane == AVM_PLANE_Y ? mbmi->mrl_index : 0);
-    // const int is_dr_mode = av2_is_directional_mode(mode);
-    // const int txb_idx = get_tx_partition_idx(mbmi, plane);
-    // mbmi->is_wide_angle[plane > 0][txb_idx] = 0;
-    // mbmi->mapped_intra_mode[plane > 0][txb_idx] = DC_PRED;
-    // int p_angle = 0;
-    // if (is_dr_mode) {
-    //   p_angle = mode_to_angle_map[mode] + angle_delta;
-    //   const int mrl_index_to_delta[4] = { 0, 1, -1, 0 };
-    //   p_angle += mrl_index_to_delta[mrl_index];
-    //   assert(p_angle > 0 && p_angle < 270);
-    //   if ((txhpx == 2 * txwpx && p_angle < WAIP_WH_RATIO_2_THRES) ||
-    //       (txhpx == 4 * txwpx && p_angle < WAIP_WH_RATIO_4_THRES) ||
-    //       (txhpx == 8 * txwpx && p_angle < WAIP_WH_RATIO_8_THRES) ||
-    //       (txhpx == 16 * txwpx && p_angle < WAIP_WH_RATIO_16_THRES)) {
-    //     p_angle = 180 + p_angle;
-    //     mbmi->is_wide_angle[plane > 0][txb_idx] = 1;
-    //     mbmi->mapped_intra_mode[plane > 0][txb_idx] = D203_PRED;
-    //   } else if ((txwpx == 2 * txhpx &&
-    //               p_angle > 270 - WAIP_WH_RATIO_2_THRES) ||
-    //              (txwpx == 4 * txhpx &&
-    //               p_angle > 270 - WAIP_WH_RATIO_4_THRES) ||
-    //              (txwpx == 8 * txhpx &&
-    //               p_angle > 270 - WAIP_WH_RATIO_8_THRES) ||
-    //              (txwpx == 16 * txhpx &&
-    //               p_angle > 270 - WAIP_WH_RATIO_16_THRES)) {
-    //     p_angle = p_angle - 180;
-    //     mbmi->is_wide_angle[plane > 0][txb_idx] = 1;
-    //     mbmi->mapped_intra_mode[plane > 0][txb_idx] = D45_PRED;
-    //   }
-    // }
-    (void)mbmi;
-    (void)angle_delta;
-    (void)tx_size;
-    (void)mode;
-    (void)plane;
-    return 0;
-}
-
 // fetch neighboring luma samples for multi hypothesis cross component
 // prediction
 void mhccp_implicit_fetch_neighbor_luma(const AV2_COMMON* cm, MACROBLOCKD* const xd, int row, int col, TX_SIZE tx_size,
@@ -343,7 +297,6 @@ DECLARE_ALIGNED(16, static const int16_t, av2_dr_interp_filter[32][4]) = {
   { -5, 22, 118, -7 },  { -4, 17, 121, -6 },  { -3, 13, 123, -5 },
   { -2, 8, 125, -3 },   { -1, 4, 127, -2 }
 };
-/* clang-format on */
 
 // Build Intra Predictors for mrl_index > 0 or = 0
 void av2_build_intra_predictors_high(const MACROBLOCKD* xd, const uint16_t* ref, int ref_stride, uint16_t* dst,
