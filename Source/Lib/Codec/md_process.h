@@ -785,6 +785,7 @@ typedef struct ModeDecisionContext {
     uint64_t* full_cost_array;
     uint64_t* full_cost_ssim_array;
     // Lambda
+    uint32_t av2_full_lambda_md[2];
     uint32_t full_lambda_md[2];
     // for the case of lambda modulation (blk_lambda_tuning), full_lambda_md
     // corresponds to block lambda and full_sb_lambda_md is the full lambda per sb
