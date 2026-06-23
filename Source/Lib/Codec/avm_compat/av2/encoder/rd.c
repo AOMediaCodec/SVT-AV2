@@ -565,30 +565,30 @@ static const int rd_boost_factor[16] = { 64, 32, 32, 32, 24, 16, 12, 12,
 static const int rd_layer_depth_factor[6] = {
   128, 128, 144, 160, 160, 180,
 };
-// int av2_compute_rd_mult_based_on_qindex(const AV2_COMP *cpi, int qindex) {
-//   const int rdmult_from_q2_num =
-//       (cpi->oxcf.kf_cfg.key_freq_max == 0
-//            ? RDMULT_FROM_Q2_NUM_AI
-//            : (cpi->oxcf.gf_cfg.lag_in_frames == 0 ? RDMULT_FROM_Q2_NUM_LD
-//                                                   : RDMULT_FROM_Q2_NUM));
-//   const int q =
-//       av2_dc_quant_QTX(qindex, 0, cpi->common.seq_params.base_y_dc_delta_q,
-//                        cpi->common.seq_params.bit_depth);
-//   int64_t rdmult = ROUND_POWER_OF_TWO_64(
-//       (int64_t)((int64_t)q * q * rdmult_from_q2_num / RDMULT_FROM_Q2_DEN),
-//       2 * QUANT_TABLE_BITS);
-//   switch (cpi->common.seq_params.bit_depth) {
-//     case AVM_BITS_8: break;
-//     case AVM_BITS_10: rdmult = ROUND_POWER_OF_TWO(rdmult, 4); break;
-//     case AVM_BITS_12: rdmult = ROUND_POWER_OF_TWO(rdmult, 8); break;
-//     default:
-//       assert(0 && "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
-//       return -1;
-//   }
-//   return (int)(rdmult > 0 ? rdmult : 1);
-// }
-// int av2_compute_rd_mult(const AV2_COMP *cpi, int qindex) {
-//   int64_t rdmult = av2_compute_rd_mult_based_on_qindex(cpi, qindex);
+int av2_compute_rd_mult_based_on_qindex(const AV2_COMMON *cm, int qindex) {
+  const int rdmult_from_q2_num = RDMULT_FROM_Q2_NUM;
+      //(cpi->oxcf.kf_cfg.key_freq_max == 0
+      //     ? RDMULT_FROM_Q2_NUM_AI
+      //     : (cpi->oxcf.gf_cfg.lag_in_frames == 0 ? RDMULT_FROM_Q2_NUM_LD
+      //                                            : RDMULT_FROM_Q2_NUM));
+  const int q =
+      av2_dc_quant_QTX(qindex, 0, cm->seq_params.base_y_dc_delta_q,
+                       cm->seq_params.bit_depth);
+  int64_t rdmult = ROUND_POWER_OF_TWO_64(
+      (int64_t)((int64_t)q * q * rdmult_from_q2_num / RDMULT_FROM_Q2_DEN),
+      2 * QUANT_TABLE_BITS);
+  switch (cm->seq_params.bit_depth) {
+    case AVM_BITS_8: break;
+    case AVM_BITS_10: rdmult = ROUND_POWER_OF_TWO(rdmult, 4); break;
+    case AVM_BITS_12: rdmult = ROUND_POWER_OF_TWO(rdmult, 8); break;
+    default:
+      assert(0 && "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
+      return -1;
+  }
+  return (int)(rdmult > 0 ? rdmult : 1);
+}
+int av2_compute_rd_mult(const AV2_COMMON *cm, int qindex) {
+  int64_t rdmult = av2_compute_rd_mult_based_on_qindex(cm, qindex);
 //   if (is_stat_consumption_stage(cpi) &&
 //       (cpi->common.current_frame.frame_type != KEY_FRAME)) {
 //     const GF_GROUP *const gf_group = &cpi->gf_group;
@@ -597,8 +597,8 @@ static const int rd_layer_depth_factor[6] = {
 //     rdmult = (rdmult * rd_layer_depth_factor[layer_depth]) >> 7;
 //     rdmult += ((rdmult * rd_boost_factor[boost_index]) >> 7);
 //   }
-//   return (int)rdmult;
-// }
+  return (int)rdmult;
+}
 // int av2_get_deltaq_offset(const AV2_COMP *cpi, int qindex, double beta) {
 //   assert(beta > 0.0);
 //   int q = av2_dc_quant_QTX(qindex, 0, cpi->common.seq_params.base_y_dc_delta_q,
