@@ -10,6 +10,7 @@
  * aomedia.org/license/patent-license/.
  */
 
+/* clang-format off */
 #include <string.h> /* memcpy */
 #include <assert.h>
 #include <stddef.h>
@@ -329,6 +330,24 @@ static intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
 
 //static intra_high_pred_fn ibp_dc_pred_high[2][2][TX_SIZES_ALL];
 
+static const uint8_t mode_to_angle_map[INTRA_MODES] = {
+    0,
+    90,
+    180,
+    45,
+    135,
+    113,
+    157,
+    203,
+    67,
+    0,
+    0,
+    0,
+    0,
+};
+
+
+
 static void init_intra_predictors_internal(void) {
 #define INIT_SQUARE_SIZES_C(p, type)              \
     p[TX_4X4]   = avm_##type##_predictor_4x4_c;   \
@@ -625,240 +644,240 @@ void av2_highbd_dr_prediction_z3_c(uint16_t* dst, ptrdiff_t stride, int bw, int 
 }
 
 // Directional prediction, zone 1: 0 < angle < 90 using IDIF
-// void av2_highbd_dr_prediction_z1_idif_c(uint16_t *dst, ptrdiff_t stride, int bw,
-//                                         int bh, const uint16_t *above,
-//                                         const uint16_t *left, int dx, int dy,
-//                                         int bd, int mrl_index) {
-//   int r, c, x, base, shift, val;
+static void av2_highbd_dr_prediction_z1_idif_c(uint16_t *dst, ptrdiff_t stride, int bw,
+                                        int bh, const uint16_t *above,
+                                        const uint16_t *left, int dx, int dy,
+                                        int bd, int mrl_index) {
+  int r, c, x, base, shift, val;
 
-//   uint16_t ref[4] = { 0 };
+  uint16_t ref[4] = { 0 };
 
-//   (void)left;
-//   (void)dy;
-//   (void)bd;
-//   assert(dy == 1);
-//   assert(dx > 0);
+  (void)left;
+  (void)dy;
+  (void)bd;
+  assert(dy == 1);
+  assert(dx > 0);
 
-//   const int max_base_x = (bw + bh) - 1 + (mrl_index << 1);
-//   const int frac_bits = 6;
-//   const int base_inc = 1;
+  const int max_base_x = (bw + bh) - 1 + (mrl_index << 1);
+  const int frac_bits = 6;
+  const int base_inc = 1;
 
-//   x = dx * (1 + mrl_index);
-//   for (r = 0; r < bh; ++r, dst += stride, x += dx) {
-//     base = x >> frac_bits;
-//     shift = (x & 0x3F) >> 1;
+  x = dx * (1 + mrl_index);
+  for (r = 0; r < bh; ++r, dst += stride, x += dx) {
+    base = x >> frac_bits;
+    shift = (x & 0x3F) >> 1;
 
-//     if (base > max_base_x) {
-//       for (int i = r; i < bh; ++i) {
-//         avm_memset16(dst, above[max_base_x], bw);
-//         dst += stride;
-//       }
-//       return;
-//     }
+    if (base > max_base_x) {
+      for (int i = r; i < bh; ++i) {
+        avm_memset16(dst, above[max_base_x], bw);
+        dst += stride;
+      }
+      return;
+    }
 
-//     for (c = 0; c < bw; ++c, base += base_inc) {
-//       if (base <= max_base_x) {
-//         // 4-tap filter
-//         ref[0] = above[base - 1];
-//         ref[1] = above[base];
-//         ref[2] = above[base + 1];
-//         ref[3] = above[base + 2];
+    for (c = 0; c < bw; ++c, base += base_inc) {
+      if (base <= max_base_x) {
+        // 4-tap filter
+        ref[0] = above[base - 1];
+        ref[1] = above[base];
+        ref[2] = above[base + 1];
+        ref[3] = above[base + 2];
 
-//         val = av2_dr_interp_filter[shift][0] * ref[0] +
-//               av2_dr_interp_filter[shift][1] * ref[1] +
-//               av2_dr_interp_filter[shift][2] * ref[2] +
-//               av2_dr_interp_filter[shift][3] * ref[3];
+        val = av2_dr_interp_filter[shift][0] * ref[0] +
+              av2_dr_interp_filter[shift][1] * ref[1] +
+              av2_dr_interp_filter[shift][2] * ref[2] +
+              av2_dr_interp_filter[shift][3] * ref[3];
 
-//         dst[c] = clip_pixel_highbd(
-//             ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER), bd);
-//       } else {
-//         dst[c] = above[max_base_x];
-//       }
-//     }
-//   }
-// }
+        dst[c] = clip_pixel_highbd(
+            ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER), bd);
+      } else {
+        dst[c] = above[max_base_x];
+      }
+    }
+  }
+}
 
 // Directional prediction, zone 2: 90 < angle < 180 using IDIF
-// void av2_highbd_dr_prediction_z2_idif_c(uint16_t *dst, ptrdiff_t stride, int bw,
-//                                         int bh, const uint16_t *above,
-//                                         const uint16_t *left, int dx, int dy,
-//                                         int bd, int mrl_index) {
-//   (void)bd;
-//   assert(dx > 0);
-//   assert(dy > 0);
+static void av2_highbd_dr_prediction_z2_idif_c(uint16_t *dst, ptrdiff_t stride, int bw,
+                                        int bh, const uint16_t *above,
+                                        const uint16_t *left, int dx, int dy,
+                                        int bd, int mrl_index) {
+  (void)bd;
+  assert(dx > 0);
+  assert(dy > 0);
 
-//   const int min_base_x = -1 - mrl_index;
-//   const int min_base_y = -1 - mrl_index;
+  const int min_base_x = -1 - mrl_index;
+  const int min_base_y = -1 - mrl_index;
 
-//   (void)min_base_y;
-//   const int frac_bits_x = 6;
-//   const int frac_bits_y = 6;
+  (void)min_base_y;
+  const int frac_bits_x = 6;
+  const int frac_bits_y = 6;
 
-//   uint16_t ref[4] = { 0 };
+  uint16_t ref[4] = { 0 };
 
-//   for (int r = 0; r < bh; ++r) {
-//     for (int c = 0; c < bw; ++c) {
-//       int val;
-//       int y = r + 1;
-//       int x = (c << 6) - (y + mrl_index) * dx;
-//       const int base_x = x >> frac_bits_x;
-//       if (base_x >= min_base_x) {
-//         const int shift = (x & 0x3F) >> 1;
-//         // 4-tap filter
-//         ref[0] = above[base_x - 1];
-//         ref[1] = above[base_x];
-//         ref[2] = above[base_x + 1];
-//         ref[3] = above[base_x + 2];
+  for (int r = 0; r < bh; ++r) {
+    for (int c = 0; c < bw; ++c) {
+      int val;
+      int y = r + 1;
+      int x = (c << 6) - (y + mrl_index) * dx;
+      const int base_x = x >> frac_bits_x;
+      if (base_x >= min_base_x) {
+        const int shift = (x & 0x3F) >> 1;
+        // 4-tap filter
+        ref[0] = above[base_x - 1];
+        ref[1] = above[base_x];
+        ref[2] = above[base_x + 1];
+        ref[3] = above[base_x + 2];
 
-//         val = av2_dr_interp_filter[shift][0] * ref[0] +
-//               av2_dr_interp_filter[shift][1] * ref[1] +
-//               av2_dr_interp_filter[shift][2] * ref[2] +
-//               av2_dr_interp_filter[shift][3] * ref[3];
+        val = av2_dr_interp_filter[shift][0] * ref[0] +
+              av2_dr_interp_filter[shift][1] * ref[1] +
+              av2_dr_interp_filter[shift][2] * ref[2] +
+              av2_dr_interp_filter[shift][3] * ref[3];
 
-//         val = clip_pixel_highbd(ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER),
-//                                 bd);
-//       } else {
-//         x = c + 1;
-//         y = (r << 6) - (x + mrl_index) * dy;
-//         const int base_y = y >> frac_bits_y;
-//         assert(base_y >= min_base_y);
-//         const int shift = (y & 0x3F) >> 1;
-//         // 4-tap filter
-//         ref[0] = left[base_y - 1];
-//         ref[1] = left[base_y];
-//         ref[2] = left[base_y + 1];
-//         ref[3] = left[base_y + 2];
+        val = clip_pixel_highbd(ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER),
+                                bd);
+      } else {
+        x = c + 1;
+        y = (r << 6) - (x + mrl_index) * dy;
+        const int base_y = y >> frac_bits_y;
+        assert(base_y >= min_base_y);
+        const int shift = (y & 0x3F) >> 1;
+        // 4-tap filter
+        ref[0] = left[base_y - 1];
+        ref[1] = left[base_y];
+        ref[2] = left[base_y + 1];
+        ref[3] = left[base_y + 2];
 
-//         val = av2_dr_interp_filter[shift][0] * ref[0] +
-//               av2_dr_interp_filter[shift][1] * ref[1] +
-//               av2_dr_interp_filter[shift][2] * ref[2] +
-//               av2_dr_interp_filter[shift][3] * ref[3];
+        val = av2_dr_interp_filter[shift][0] * ref[0] +
+              av2_dr_interp_filter[shift][1] * ref[1] +
+              av2_dr_interp_filter[shift][2] * ref[2] +
+              av2_dr_interp_filter[shift][3] * ref[3];
 
-//         val = clip_pixel_highbd(ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER),
-//                                 bd);
-//       }
-//       dst[c] = val;
-//     }
-//     dst += stride;
-//   }
-// }
+        val = clip_pixel_highbd(ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER),
+                                bd);
+      }
+      dst[c] = val;
+    }
+    dst += stride;
+  }
+}
 
 // Directional prediction, zone 3: 180 < angle < 270 using IDIF
-// void av2_highbd_dr_prediction_z3_idif_c(uint16_t *dst, ptrdiff_t stride, int bw,
-//                                         int bh, const uint16_t *above,
-//                                         const uint16_t *left, int dx, int dy,
-//                                         int bd, int mrl_index) {
-//   int r, c, y, base, shift, val;
+static void av2_highbd_dr_prediction_z3_idif_c(uint16_t *dst, ptrdiff_t stride, int bw,
+                                        int bh, const uint16_t *above,
+                                        const uint16_t *left, int dx, int dy,
+                                        int bd, int mrl_index) {
+  int r, c, y, base, shift, val;
 
-//   (void)above;
-//   (void)dx;
-//   (void)bd;
-//   assert(dx == 1);
-//   assert(dy > 0);
+  (void)above;
+  (void)dx;
+  (void)bd;
+  assert(dx == 1);
+  assert(dy > 0);
 
-//   uint16_t ref[4] = { 0 };
+  uint16_t ref[4] = { 0 };
 
-//   const int max_base_y = (bw + bh) - 1 + (mrl_index << 1);
-//   const int frac_bits = 6;
-//   const int base_inc = 1;
+  const int max_base_y = (bw + bh) - 1 + (mrl_index << 1);
+  const int frac_bits = 6;
+  const int base_inc = 1;
 
-//   y = dy * (1 + mrl_index);
-//   for (c = 0; c < bw; ++c, y += dy) {
-//     base = y >> frac_bits;
-//     shift = (y & 0x3F) >> 1;
+  y = dy * (1 + mrl_index);
+  for (c = 0; c < bw; ++c, y += dy) {
+    base = y >> frac_bits;
+    shift = (y & 0x3F) >> 1;
 
-//     for (r = 0; r < bh; ++r, base += base_inc) {
-//       if (base <= max_base_y) {
-//         // 4-tap filter
-//         ref[0] = left[base - 1];
-//         ref[1] = left[base];
-//         ref[2] = left[base + 1];
-//         ref[3] = left[base + 2];
+    for (r = 0; r < bh; ++r, base += base_inc) {
+      if (base <= max_base_y) {
+        // 4-tap filter
+        ref[0] = left[base - 1];
+        ref[1] = left[base];
+        ref[2] = left[base + 1];
+        ref[3] = left[base + 2];
 
-//         val = av2_dr_interp_filter[shift][0] * ref[0] +
-//               av2_dr_interp_filter[shift][1] * ref[1] +
-//               av2_dr_interp_filter[shift][2] * ref[2] +
-//               av2_dr_interp_filter[shift][3] * ref[3];
+        val = av2_dr_interp_filter[shift][0] * ref[0] +
+              av2_dr_interp_filter[shift][1] * ref[1] +
+              av2_dr_interp_filter[shift][2] * ref[2] +
+              av2_dr_interp_filter[shift][3] * ref[3];
 
-//         dst[r * stride + c] = clip_pixel_highbd(
-//             ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER), bd);
-//       } else {
-//         for (; r < bh; ++r) dst[r * stride + c] = left[max_base_y];
-//         break;
-//       }
-//     }
-//   }
-// }
+        dst[r * stride + c] = clip_pixel_highbd(
+            ROUND_POWER_OF_TWO(val, POWER_DR_INTERP_FILTER), bd);
+      } else {
+        for (; r < bh; ++r) dst[r * stride + c] = left[max_base_y];
+        break;
+      }
+    }
+  }
+}
 
-// static void highbd_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
-//                                      TX_SIZE tx_size, uint16_t *above,
-//                                      uint16_t *left, int angle, int bd,
-//                                      int mrl_index) {
-//   const int dx = av2_get_dx(angle);
-//   const int dy = av2_get_dy(angle);
-//   const int bw = tx_size_wide[tx_size];
-//   const int bh = tx_size_high[tx_size];
-//   assert(angle > 0 && angle < 270);
+static void highbd_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
+                                     TX_SIZE tx_size, uint16_t *above,
+                                     uint16_t *left, int angle, int bd,
+                                     int mrl_index) {
+  const int dx = av2_get_dx(angle);
+  const int dy = av2_get_dy(angle);
+  const int bw = tx_size_wide[tx_size];
+  const int bh = tx_size_high[tx_size];
+  assert(angle > 0 && angle < 270);
 
-//   const int max_base_z1_z3 = (bw + bh) - 1 + (mrl_index << 1);
-//   const int max_base_z2_above = bw - 1;
-//   const int max_base_z2_left = bh - 1;
-//   const int min_base_z2 = -(1 + mrl_index);
+  const int max_base_z1_z3 = (bw + bh) - 1 + (mrl_index << 1);
+  const int max_base_z2_above = bw - 1;
+  const int max_base_z2_left = bh - 1;
+  const int min_base_z2 = -(1 + mrl_index);
 
-//   if (angle > 0 && angle < 90) {
-//     above[max_base_z1_z3 + 1] = above[max_base_z1_z3];
-//     above[max_base_z1_z3 + 2] = above[max_base_z1_z3];
-//     av2_highbd_dr_prediction_z1_idif(dst, stride, bw, bh, above, left, dx, dy,
-//                                      bd, mrl_index);
+  if (angle > 0 && angle < 90) {
+    above[max_base_z1_z3 + 1] = above[max_base_z1_z3];
+    above[max_base_z1_z3 + 2] = above[max_base_z1_z3];
+    av2_highbd_dr_prediction_z1_idif_c(dst, stride, bw, bh, above, left, dx, dy,
+                                     bd, mrl_index);
 
-//   } else if (angle > 90 && angle < 180) {
-//     above[min_base_z2 - 1] = above[min_base_z2];
-//     left[min_base_z2 - 1] = left[min_base_z2];
-//     if (mrl_index == 0) {
-//       above[max_base_z2_above + 1] = above[max_base_z2_above];
-//       left[max_base_z2_left + 1] = left[max_base_z2_left];
-//     }
-//     av2_highbd_dr_prediction_z2_idif(dst, stride, bw, bh, above, left, dx, dy,
-//                                      bd, mrl_index);
+  } else if (angle > 90 && angle < 180) {
+    above[min_base_z2 - 1] = above[min_base_z2];
+    left[min_base_z2 - 1] = left[min_base_z2];
+    if (mrl_index == 0) {
+      above[max_base_z2_above + 1] = above[max_base_z2_above];
+      left[max_base_z2_left + 1] = left[max_base_z2_left];
+    }
+    av2_highbd_dr_prediction_z2_idif_c(dst, stride, bw, bh, above, left, dx, dy,
+                                     bd, mrl_index);
 
-//   } else if (angle > 180 && angle < 270) {
-//     left[max_base_z1_z3 + 1] = left[max_base_z1_z3];
-//     left[max_base_z1_z3 + 2] = left[max_base_z1_z3];
-//     av2_highbd_dr_prediction_z3_idif(dst, stride, bw, bh, above, left, dx, dy,
-//                                      bd, mrl_index);
+  } else if (angle > 180 && angle < 270) {
+    left[max_base_z1_z3 + 1] = left[max_base_z1_z3];
+    left[max_base_z1_z3 + 2] = left[max_base_z1_z3];
+    av2_highbd_dr_prediction_z3_idif_c(dst, stride, bw, bh, above, left, dx, dy,
+                                     bd, mrl_index);
 
-//   } else if (angle == 90) {
-//     pred_high[V_PRED][tx_size](dst, stride, above, left, bd);
-//   } else if (angle == 180) {
-//     pred_high[H_PRED][tx_size](dst, stride, above, left, bd);
-//   }
-// }
+  } else if (angle == 90) {
+    pred_high[V_PRED][tx_size](dst, stride, above, left, bd);
+  } else if (angle == 180) {
+    pred_high[H_PRED][tx_size](dst, stride, above, left, bd);
+  }
+}
 
-// static void highbd_dr_predictor(uint16_t *dst, ptrdiff_t stride,
-//                                 TX_SIZE tx_size, const uint16_t *above,
-//                                 const uint16_t *left, int angle, int bd,
-//                                 int mrl_index) {
-//   const int dx = av2_get_dx(angle);
-//   const int dy = av2_get_dy(angle);
-//   const int bw = tx_size_wide[tx_size];
-//   const int bh = tx_size_high[tx_size];
-//   assert(angle > 0 && angle < 270);
+static void highbd_dr_predictor(uint16_t *dst, ptrdiff_t stride,
+                                TX_SIZE tx_size, const uint16_t *above,
+                                const uint16_t *left, int angle, int bd,
+                                int mrl_index) {
+  const int dx = av2_get_dx(angle);
+  const int dy = av2_get_dy(angle);
+  const int bw = tx_size_wide[tx_size];
+  const int bh = tx_size_high[tx_size];
+  assert(angle > 0 && angle < 270);
 
-//   if (angle > 0 && angle < 90) {
-//     av2_highbd_dr_prediction_z1(dst, stride, bw, bh, above, left, dx, dy, bd,
-//                                 mrl_index);
-//   } else if (angle > 90 && angle < 180) {
-//     av2_highbd_dr_prediction_z2(dst, stride, bw, bh, above, left, dx, dy, bd,
-//                                 mrl_index);
-//   } else if (angle > 180 && angle < 270) {
-//     av2_highbd_dr_prediction_z3(dst, stride, bw, bh, above, left, dx, dy, bd,
-//                                 mrl_index);
-//   } else if (angle == 90) {
-//     pred_high[V_PRED][tx_size](dst, stride, above, left, bd);
-//   } else if (angle == 180) {
-//     pred_high[H_PRED][tx_size](dst, stride, above, left, bd);
-//   }
-// }
+  if (angle > 0 && angle < 90) {
+    av2_highbd_dr_prediction_z1_c(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                mrl_index);
+  } else if (angle > 90 && angle < 180) {
+    av2_highbd_dr_prediction_z2_c(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                mrl_index);
+  } else if (angle > 180 && angle < 270) {
+    av2_highbd_dr_prediction_z3_c(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                mrl_index);
+  } else if (angle == 90) {
+    pred_high[V_PRED][tx_size](dst, stride, above, left, bd);
+  } else if (angle == 180) {
+    pred_high[H_PRED][tx_size](dst, stride, above, left, bd);
+  }
+}
 
 // Generate the second directional predictor for IBP
 // static void highbd_second_dr_predictor(uint16_t *dst, ptrdiff_t stride,
@@ -907,111 +926,107 @@ void av2_highbd_dr_prediction_z3_c(uint16_t* dst, ptrdiff_t stride, int bw, int 
 //   }
 // }
 
-//static int is_smooth(const MB_MODE_INFO* mbmi, int plane, TREE_TYPE tree_type) {
-//    (void)tree_type;
-//    if (plane == 0) {
-//        const PREDICTION_MODE mode = mbmi->mode;
-//        return (mode == SMOOTH_PRED || mode == SMOOTH_V_PRED || mode == SMOOTH_H_PRED);
-//    } else {
-//        // uv_mode is not set for inter blocks, so need to explicitly
-//        // detect that case.
-//        if (is_inter_block(mbmi, mbmi->tree_type == SHARED_PART ? SHARED_PART : CHROMA_PART)) {
-//            return 0;
-//        }
-//
-//        const UV_PREDICTION_MODE uv_mode = mbmi->uv_mode;
-//        return (uv_mode == UV_SMOOTH_PRED || uv_mode == UV_SMOOTH_V_PRED || uv_mode == UV_SMOOTH_H_PRED);
-//    }
-//}
+static int is_smooth(const MB_MODE_INFO* mbmi, int plane, TREE_TYPE tree_type) {
+    (void)tree_type;
+    if (plane == 0) {
+        const PREDICTION_MODE mode = mbmi->mode;
+        return (mode == SMOOTH_PRED || mode == SMOOTH_V_PRED || mode == SMOOTH_H_PRED);
+    } else {
+        if (is_inter_block(mbmi, mbmi->tree_type == SHARED_PART ? SHARED_PART : CHROMA_PART))
+            return 0;
+        const UV_PREDICTION_MODE uv_mode = mbmi->uv_mode;
+        return (uv_mode == UV_SMOOTH_PRED || uv_mode == UV_SMOOTH_V_PRED || uv_mode == UV_SMOOTH_H_PRED);
+    }
+}
 
-//static int get_filt_type(const MACROBLOCKD* xd, int plane) {
-//    int ab_sm, le_sm;
-//
-//    if (plane == 0) {
-//        const MB_MODE_INFO* ab = xd->above_mbmi;
-//        const MB_MODE_INFO* le = xd->left_mbmi;
-//        ab_sm                  = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
-//        le_sm                  = le ? is_smooth(le, plane, xd->tree_type) : 0;
-//    } else {
-//        const MB_MODE_INFO* ab = xd->chroma_above_mbmi;
-//        const MB_MODE_INFO* le = xd->chroma_left_mbmi;
-//        ab_sm                  = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
-//        le_sm                  = le ? is_smooth(le, plane, xd->tree_type) : 0;
-//    }
-//
-//    return (ab_sm || le_sm) ? 1 : 0;
-//}
+static int get_filt_type(const MACROBLOCKD* xd, int plane) {
+    int ab_sm, le_sm;
 
-//static int intra_edge_filter_strength(int bs0, int bs1, int delta, int type) {
-//    const int d        = abs(delta);
-//    int       strength = 0;
-//
-//    const int blk_wh = bs0 + bs1;
-//    if (type == 0) {
-//        if (blk_wh <= 8) {
-//            if (d >= 56) {
-//                strength = 1;
-//            }
-//        } else if (blk_wh <= 12) {
-//            if (d >= 40) {
-//                strength = 1;
-//            }
-//        } else if (blk_wh <= 16) {
-//            if (d >= 40) {
-//                strength = 1;
-//            }
-//        } else if (blk_wh <= 24) {
-//            if (d >= 8) {
-//                strength = 1;
-//            }
-//            if (d >= 16) {
-//                strength = 2;
-//            }
-//            if (d >= 32) {
-//                strength = 3;
-//            }
-//        } else if (blk_wh <= 32) {
-//            if (d >= 1) {
-//                strength = 1;
-//            }
-//            if (d >= 4) {
-//                strength = 2;
-//            }
-//            if (d >= 32) {
-//                strength = 3;
-//            }
-//        } else {
-//            if (d >= 1) {
-//                strength = 3;
-//            }
-//        }
-//    } else {
-//        if (blk_wh <= 8) {
-//            if (d >= 40) {
-//                strength = 1;
-//            }
-//            if (d >= 64) {
-//                strength = 2;
-//            }
-//        } else if (blk_wh <= 16) {
-//            if (d >= 20) {
-//                strength = 1;
-//            }
-//            if (d >= 48) {
-//                strength = 2;
-//            }
-//        } else if (blk_wh <= 24) {
-//            if (d >= 4) {
-//                strength = 3;
-//            }
-//        } else {
-//            if (d >= 1) {
-//                strength = 3;
-//            }
-//        }
-//    }
-//    return strength;
-//}
+    if (plane == 0) {
+        const MB_MODE_INFO* ab = xd->above_mbmi;
+        const MB_MODE_INFO* le = xd->left_mbmi;
+        ab_sm                  = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
+        le_sm                  = le ? is_smooth(le, plane, xd->tree_type) : 0;
+    } else {
+        const MB_MODE_INFO* ab = xd->chroma_above_mbmi;
+        const MB_MODE_INFO* le = xd->chroma_left_mbmi;
+        ab_sm                  = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
+        le_sm                  = le ? is_smooth(le, plane, xd->tree_type) : 0;
+    }
+
+    return (ab_sm || le_sm) ? 1 : 0;
+}
+
+static int intra_edge_filter_strength(int bs0, int bs1, int delta, int type) {
+    const int d        = abs(delta);
+    int       strength = 0;
+
+    const int blk_wh = bs0 + bs1;
+    if (type == 0) {
+        if (blk_wh <= 8) {
+            if (d >= 56) {
+                strength = 1;
+            }
+        } else if (blk_wh <= 12) {
+            if (d >= 40) {
+                strength = 1;
+            }
+        } else if (blk_wh <= 16) {
+            if (d >= 40) {
+                strength = 1;
+            }
+        } else if (blk_wh <= 24) {
+            if (d >= 8) {
+                strength = 1;
+            }
+            if (d >= 16) {
+                strength = 2;
+            }
+            if (d >= 32) {
+                strength = 3;
+            }
+        } else if (blk_wh <= 32) {
+            if (d >= 1) {
+                strength = 1;
+            }
+            if (d >= 4) {
+                strength = 2;
+            }
+            if (d >= 32) {
+                strength = 3;
+            }
+        } else {
+            if (d >= 1) {
+                strength = 3;
+            }
+        }
+    } else {
+        if (blk_wh <= 8) {
+            if (d >= 40) {
+                strength = 1;
+            }
+            if (d >= 64) {
+                strength = 2;
+            }
+        } else if (blk_wh <= 16) {
+            if (d >= 20) {
+                strength = 1;
+            }
+            if (d >= 48) {
+                strength = 2;
+            }
+        } else if (blk_wh <= 24) {
+            if (d >= 4) {
+                strength = 3;
+            }
+        } else {
+            if (d >= 1) {
+                strength = 3;
+            }
+        }
+    }
+    return strength;
+}
 
 void av2_filter_intra_edge_high_c(uint16_t* p, int sz, int strength) {
     if (!strength) {
@@ -1036,14 +1051,14 @@ void av2_filter_intra_edge_high_c(uint16_t* p, int sz, int strength) {
     }
 }
 
-//static void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left) {
-//    const int kernel[3] = {5, 6, 5};
-//
-//    int s       = (p_left[0] * kernel[0]) + (p_above[-1] * kernel[1]) + (p_above[0] * kernel[2]);
-//    s           = (s + 8) >> 4;
-//    p_above[-1] = s;
-//    p_left[-1]  = s;
-//}
+static void filter_intra_edge_corner_high(uint16_t* p_above, uint16_t* p_left) {
+    const int kernel[3] = {5, 6, 5};
+
+    int s       = (p_left[0] * kernel[0]) + (p_above[-1] * kernel[1]) + (p_above[0] * kernel[2]);
+    s           = (s + 8) >> 4;
+    p_above[-1] = s;
+    p_left[-1]  = s;
+}
 
 void av2_highbd_ibp_dr_prediction_z1_c(const IbpWeightsType weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90], int mode_idx,
                                        uint16_t* dst, ptrdiff_t stride, uint16_t* second_pred, ptrdiff_t second_stride,
@@ -1600,53 +1615,53 @@ void av2_build_intra_predictors_high_default(const MACROBLOCKD* xd, const uint16
     }
 
     if (is_dr_mode) {
-        // if (!disable_edge_filter) {
-        //   int need_right = p_angle < 90;
-        //   int need_bottom = p_angle > 180;
-        //   int filt_type_above = get_filt_type(xd, plane);
-        //   int filt_type_left = filt_type_above;
-        //   int angle_above = p_angle - 90;
-        //   int angle_left = p_angle - 180;
-        //   if (apply_ibp) {
-        //     need_right |= p_angle > 180;
-        //     need_bottom |= p_angle < 90;
-        //     const MB_MODE_INFO *ab =
-        //         (plane == 0) ? xd->above_mbmi : xd->chroma_above_mbmi;
-        //     const MB_MODE_INFO *le =
-        //         (plane == 0) ? xd->left_mbmi : xd->chroma_left_mbmi;
-        //     filt_type_above = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
-        //     filt_type_left = le ? is_smooth(le, plane, xd->tree_type) : 0;
-        //     angle_above = p_angle > 180 ? (p_angle - 180 - 90) : angle_above;
-        //     angle_left = p_angle < 90 ? p_angle : angle_left;
-        //   }
+        if (!disable_edge_filter) {
+          int need_right = p_angle < 90;
+          int need_bottom = p_angle > 180;
+          int filt_type_above = get_filt_type(xd, plane);
+          int filt_type_left = filt_type_above;
+          int angle_above = p_angle - 90;
+          int angle_left = p_angle - 180;
+          if (apply_ibp) {
+            need_right |= p_angle > 180;
+            need_bottom |= p_angle < 90;
+            const MB_MODE_INFO *ab =
+                (plane == 0) ? xd->above_mbmi : xd->chroma_above_mbmi;
+            const MB_MODE_INFO *le =
+                (plane == 0) ? xd->left_mbmi : xd->chroma_left_mbmi;
+            filt_type_above = ab ? is_smooth(ab, plane, xd->tree_type) : 0;
+            filt_type_left = le ? is_smooth(le, plane, xd->tree_type) : 0;
+            angle_above = p_angle > 180 ? (p_angle - 180 - 90) : angle_above;
+            angle_left = p_angle < 90 ? p_angle : angle_left;
+          }
 
-        //   if (p_angle != 90 && p_angle != 180) {
-        //     const int ab_le = need_above_left ? 1 : 0;
-        //     if (need_above && need_left && (txwpx + txhpx >= 24)) {
-        //       filter_intra_edge_corner_high(above_row_1st, left_col_1st);
-        //     }
-        //     if (need_above && n_top_px > 0) {
-        //       const int strength = intra_edge_filter_strength(
-        //           txwpx, txhpx, angle_above, filt_type_above);
-        //       const int n_px = n_top_px + ab_le + (need_right ? txhpx : 0);
-        //       av2_filter_intra_edge_high(above_row_1st - ab_le, n_px, strength);
-        //     }
-        //     if (need_left && n_left_px > 0) {
-        //       const int strength = intra_edge_filter_strength(
-        //           txhpx, txwpx, angle_left, filt_type_left);
-        //       const int n_px = n_left_px + ab_le + (need_bottom ? txwpx : 0);
-        //       av2_filter_intra_edge_high(left_col_1st - ab_le, n_px, strength);
-        //     }
-        //   }
-        // }
-        // if (plane == AVM_PLANE_Y) {
-        //   highbd_dr_predictor_idif(dst, dst_stride, tx_size, above_row_1st,
-        //                            left_col_1st, p_angle, xd->bd,
-        //                            0 /* mrl_index */);
-        // } else {
-        //   highbd_dr_predictor(dst, dst_stride, tx_size, above_row_1st, left_col_1st,
-        //                       p_angle, xd->bd, 0 /* mrl_index */);
-        // }
+          if (p_angle != 90 && p_angle != 180) {
+            const int ab_le = need_above_left ? 1 : 0;
+            if (need_above && need_left && (txwpx + txhpx >= 24)) {
+              filter_intra_edge_corner_high(above_row_1st, left_col_1st);
+            }
+            if (need_above && n_top_px > 0) {
+              const int strength = intra_edge_filter_strength(
+                  txwpx, txhpx, angle_above, filt_type_above);
+              const int n_px = n_top_px + ab_le + (need_right ? txhpx : 0);
+              av2_filter_intra_edge_high_c(above_row_1st - ab_le, n_px, strength);
+            }
+            if (need_left && n_left_px > 0) {
+              const int strength = intra_edge_filter_strength(
+                  txhpx, txwpx, angle_left, filt_type_left);
+              const int n_px = n_left_px + ab_le + (need_bottom ? txwpx : 0);
+              av2_filter_intra_edge_high_c(left_col_1st - ab_le, n_px, strength);
+            }
+          }
+        }
+        if (plane == AVM_PLANE_Y) {
+          highbd_dr_predictor_idif(dst, dst_stride, tx_size, above_row_1st,
+                                   left_col_1st, p_angle, xd->bd,
+                                   0 /* mrl_index */);
+        } else {
+          highbd_dr_predictor(dst, dst_stride, tx_size, above_row_1st, left_col_1st,
+                              p_angle, xd->bd, 0 /* mrl_index */);
+        }
         // if (apply_ibp && (angle_delta % 2 == 0) && plane == PLANE_TYPE_Y) {
         //   if (p_angle > 0 && p_angle < 90) {
         //     int mode_index = angle_to_mode_index[p_angle];
@@ -1706,6 +1721,42 @@ void av2_build_intra_predictors_high_default(const MACROBLOCKD* xd, const uint16
 }
 
 #define ARITHMETIC_LEFT_SHIFT(x, shift) (((x) >= 0) ? ((x) << (shift)) : (-((-(x)) << (shift))))
+
+static INLINE int wide_angle_mapping(MB_MODE_INFO* mbmi, int angle_delta, TX_SIZE tx_size, PREDICTION_MODE mode,
+                                     const int plane) {
+    const int txwpx                             = tx_size_wide[tx_size];
+    const int txhpx                             = tx_size_high[tx_size];
+    int       mrl_index                         = (plane == AVM_PLANE_Y ? mbmi->mrl_index : 0);
+    const int is_dr_mode                        = av2_is_directional_mode(mode);
+    const int txb_idx                           = get_tx_partition_idx(mbmi, plane);
+    mbmi->is_wide_angle[plane > 0][txb_idx]     = 0;
+    mbmi->mapped_intra_mode[plane > 0][txb_idx] = DC_PRED;
+    int p_angle                                 = 0;
+    if (is_dr_mode) {
+        p_angle                         = mode_to_angle_map[mode] + angle_delta;
+        const int mrl_index_to_delta[4] = {0, 1, -1, 0};
+        p_angle += mrl_index_to_delta[mrl_index];
+        assert(p_angle > 0 && p_angle < 270);
+        if ((txhpx == 2 * txwpx && p_angle < WAIP_WH_RATIO_2_THRES) ||
+            (txhpx == 4 * txwpx && p_angle < WAIP_WH_RATIO_4_THRES) ||
+            (txhpx == 8 * txwpx && p_angle < WAIP_WH_RATIO_8_THRES) ||
+            (txhpx == 16 * txwpx && p_angle < WAIP_WH_RATIO_16_THRES)) {
+            p_angle                                     = 180 + p_angle;
+            mbmi->is_wide_angle[plane > 0][txb_idx]     = 1;
+            mbmi->mapped_intra_mode[plane > 0][txb_idx] = D203_PRED;
+        } else if ((txwpx == 2 * txhpx && p_angle > 270 - WAIP_WH_RATIO_2_THRES) ||
+                   (txwpx == 4 * txhpx && p_angle > 270 - WAIP_WH_RATIO_4_THRES) ||
+                   (txwpx == 8 * txhpx && p_angle > 270 - WAIP_WH_RATIO_8_THRES) ||
+                   (txwpx == 16 * txhpx && p_angle > 270 - WAIP_WH_RATIO_16_THRES)) {
+            p_angle                                     = p_angle - 180;
+            mbmi->is_wide_angle[plane > 0][txb_idx]     = 1;
+            mbmi->mapped_intra_mode[plane > 0][txb_idx] = D45_PRED;
+        }
+    }
+    return p_angle;
+}
+
+
 
 void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wpx, int hpx, TX_SIZE tx_size,
                              PREDICTION_MODE mode, int angle_delta, int use_palette, const uint16_t* ref,
@@ -1781,19 +1832,19 @@ void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wp
     xd->mi[0]->is_wide_angle[plane > 0][txb_idx]     = 0;
     xd->mi[0]->mapped_intra_mode[plane > 0][txb_idx] = DC_PRED;
     if (is_dr_mode) {
-        // p_angle = mode_to_angle_map[mode] + angle_delta;
-        // const int mrl_index_to_delta[4] = { 0, 1, -1, 0 };
-        // assert(mrl_index < 4);
-        // p_angle += mrl_index_to_delta[mrl_index];
-        // assert(p_angle > 0 && p_angle < 270);
-        // if (!is_inter_block(mbmi, xd->tree_type)) {
-        //   p_angle =
-        //       wide_angle_mapping(xd->mi[0], angle_delta, tx_size, mode, plane);
-        // }
-        // need_top_right =
-        //     apply_ibp ? (p_angle < 90) || (p_angle > 180) : p_angle < 90;
-        // need_bottom_left =
-        //     apply_ibp ? (p_angle < 90) || (p_angle > 180) : p_angle > 180;
+        p_angle = mode_to_angle_map[mode] + angle_delta;
+        const int mrl_index_to_delta[4] = { 0, 1, -1, 0 };
+        assert(mrl_index < 4);
+        p_angle += mrl_index_to_delta[mrl_index];
+        assert(p_angle > 0 && p_angle < 270);
+        if (!is_inter_block(mbmi, xd->tree_type)) {
+          p_angle =
+              wide_angle_mapping(xd->mi[0], angle_delta, tx_size, mode, plane);
+        }
+        need_top_right =
+            apply_ibp ? (p_angle < 90) || (p_angle > 180) : p_angle < 90;
+        need_bottom_left =
+            apply_ibp ? (p_angle < 90) || (p_angle > 180) : p_angle > 180;
     }
 
     // Possible states for have_top_right(TR) and have_bottom_left(BL)
@@ -1838,7 +1889,7 @@ void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wp
                                                                     bsize != init_bsize)
                                                   : -1;
 
-    const int disable_edge_filter = 1; // !cm->seq_params.enable_intra_edge_filter;
+    const int disable_edge_filter = !cm->seq_params.enable_intra_edge_filter;
 
     //const int is_sb_boundary =
     //    (mi_row % cm->mib_size == 0 && row_off == 0) ? 1 : 0;
@@ -2198,7 +2249,7 @@ void av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int p
     uint16_t*                       dst         = (uint16_t*)pd->dst.buf;
     const PREDICTION_MODE           mode        = (plane == AVM_PLANE_Y) ? mbmi->mode : get_uv_mode(mbmi->uv_mode);
     const int                       use_palette = 0; //mbmi->palette_mode_info.palette_size[plane != 0] > 0;
-    const int                       angle_delta = 0; //mbmi->angle_delta[plane != AVM_PLANE_Y] * ANGLE_STEP;
+    const int                       angle_delta = mbmi->angle_delta[plane != AVM_PLANE_Y] * ANGLE_STEP;
 
     //if (plane != AVM_PLANE_Y) mbmi->txb_idx = 0;
 

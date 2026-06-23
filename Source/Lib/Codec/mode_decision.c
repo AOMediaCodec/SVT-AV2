@@ -36,6 +36,7 @@
 #include "src_ops_process.h"
 #include "utility.h"
 #include "adaptive_mv_pred.h"
+#include "recon_intra.h"
 #include "av1me.h"
 #include "avm_compat/av2/common/mvref_common.h"
 
@@ -3307,6 +3308,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             mbmi.joint_y_mode_delta_angle = mbmi.y_intra_mode_list[mode_idx];
             // the below function changes the mbmi->mode based on the mode_idx
             av2_set_y_mode_and_delta_angle(mbmi.joint_y_mode_delta_angle, &mbmi);
+            get_uv_intra_mode_set(&mbmi);
 
             if (mbmi.mode == DC_PRED) {
                 cand_array[0].mbmi.y_mode_idx               = mbmi.y_mode_idx;
@@ -3316,15 +3318,27 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
                 cand_array[0].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(mbmi.uv_intra_mode_list,
                                                                                  cand_array[0].mbmi.uv_mode);
                 cand_array[0].mbmi.tx_partition_type[0]     = TX_PARTITION_NONE;
-            } else if (mbmi.mode == SMOOTH_PRED) {
+            } else if (mbmi.mode >= SMOOTH_PRED && mbmi.mode <= PAETH_PRED) {
                 cand_array[cand_total_cnt]                               = cand_array[0];
                 cand_array[cand_total_cnt].mbmi.y_mode_idx               = mbmi.y_mode_idx;
                 cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
-                cand_array[cand_total_cnt].mbmi.mode                     = SMOOTH_PRED;
-                cand_array[cand_total_cnt].mbmi.uv_mode                  = UV_SMOOTH_PRED;
+                cand_array[cand_total_cnt].mbmi.mode                     = mbmi.mode;
+                cand_array[cand_total_cnt].mbmi.uv_mode                  = (UV_PREDICTION_MODE)mbmi.mode;
                 cand_array[cand_total_cnt].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(
                     mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
                 cand_array[cand_total_cnt].mbmi.tx_partition_type[0] = TX_PARTITION_NONE;
+                cand_total_cnt++;
+            } else if (av2_is_directional_mode(mbmi.mode)) {
+                cand_array[cand_total_cnt]                               = cand_array[0];
+                cand_array[cand_total_cnt].mbmi.y_mode_idx               = mbmi.y_mode_idx;
+                cand_array[cand_total_cnt].mbmi.joint_y_mode_delta_angle = mbmi.joint_y_mode_delta_angle;
+                cand_array[cand_total_cnt].mbmi.mode                     = mbmi.mode;
+                cand_array[cand_total_cnt].mbmi.uv_mode                  = (UV_PREDICTION_MODE)mbmi.mode;
+                cand_array[cand_total_cnt].mbmi.uv_mode_idx              = get_uv_mode_idx_from_intra_list(
+                    mbmi.uv_intra_mode_list, cand_array[cand_total_cnt].mbmi.uv_mode);
+                cand_array[cand_total_cnt].mbmi.tx_partition_type[0]       = TX_PARTITION_NONE;
+                cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_Y]  = mbmi.angle_delta[PLANE_TYPE_Y];
+                cand_array[cand_total_cnt].mbmi.angle_delta[PLANE_TYPE_UV] = mbmi.angle_delta[PLANE_TYPE_Y];
                 cand_total_cnt++;
             } else {
                 continue;
