@@ -510,15 +510,15 @@ typedef struct MB_MODE_INFO {
   /*! \brief Filter used in subpel interpolation. */
   int interp_fltr;
   /*! The maximum mv_precision allowed for the given partition block. */
-  //MvSubpelPrecision max_mv_precision;
+  MvSubpelPrecision max_mv_precision;
   /*! The mv_precision used by the given partition block. */
-  //MvSubpelPrecision pb_mv_precision;
+  MvSubpelPrecision pb_mv_precision;
   /*! The most probable mv_precision used by the given partition block. */
   //MvSubpelPrecision most_probable_pb_mv_precision;
   /*!
    * The precision_set of the current frame.
    */
-  uint8_t mb_precision_set;
+  //uint8_t mb_precision_set;
 
   /*! \brief The flag to signal if DMVR is used for the inter prediction. */
   uint8_t refinemv_flag;

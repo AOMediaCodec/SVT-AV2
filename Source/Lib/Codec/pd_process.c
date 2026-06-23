@@ -80,7 +80,7 @@ static uint32_t calc_ahd(SequenceControlSet* scs, PictureParentControlSet* input
     return ahd;
 }
 
-static INLINE int get_relative_dist(const OrderHintInfo* oh, int a, int b) {
+static INLINE int SV1_get_relative_dist(const SV1_OrderHintInfo* oh, int a, int b) {
     if (!oh->enable_order_hint) {
         return 0;
     }
@@ -99,7 +99,7 @@ static INLINE int get_relative_dist(const OrderHintInfo* oh, int a, int b) {
 
 void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
     FrameHeader*               frm_hdr         = &pcs->frm_hdr;
-    const OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
+    const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
     SkipModeInfo* const        skip_mode_info  = &frm_hdr->skip_mode_params;
 
     skip_mode_info->skip_mode_allowed = 0;
@@ -121,15 +121,15 @@ void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
     // Identify the nearest forward and backward references.
     for (int i = 0; i < INTER_REFS_PER_FRAME; ++i) {
         const int ref_hint = (const int)ref_order_hint[i]; // buf->order_hint;
-        if (get_relative_dist(order_hint_info, ref_hint, cur_order_hint) < 0) {
+        if (SV1_get_relative_dist(order_hint_info, ref_hint, cur_order_hint) < 0) {
             // Forward reference
-            if (ref_order_hints[0] == -1 || get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) > 0) {
+            if (ref_order_hints[0] == -1 || SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) > 0) {
                 ref_order_hints[0] = ref_hint;
                 ref_idx[0]         = i;
             }
-        } else if (get_relative_dist(order_hint_info, ref_hint, cur_order_hint) > 0) {
+        } else if (SV1_get_relative_dist(order_hint_info, ref_hint, cur_order_hint) > 0) {
             // Backward reference
-            if (ref_order_hints[1] == INT_MAX || get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) < 0) {
+            if (ref_order_hints[1] == INT_MAX || SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) < 0) {
                 ref_order_hints[1] = ref_hint;
                 ref_idx[1]         = i;
             }
@@ -147,8 +147,8 @@ void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
         ref_order_hints[1] = -1;
         for (int i = 0; i < INTER_REFS_PER_FRAME; ++i) {
             const int ref_hint = (const int)ref_order_hint[i]; // buf->order_hint;
-            if ((ref_order_hints[0] != -1 && get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) < 0) &&
-                (ref_order_hints[1] == -1 || get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) > 0)) {
+            if ((ref_order_hints[0] != -1 && SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) < 0) &&
+                (ref_order_hints[1] == -1 || SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) > 0)) {
                 // Second closest forward reference
                 ref_order_hints[1] = ref_hint;
                 ref_idx[1]         = i;
@@ -4569,7 +4569,7 @@ static void set_ref_frame_sign_bias(SequenceControlSet* scs, PictureParentContro
 
     if (scs->seq_header.order_hint_info.enable_order_hint) {
         for (MvReferenceFrame ref_frame = SV1_LAST_FRAME; ref_frame <= SV1_ALTREF_FRAME; ++ref_frame) {
-            pcs->av1_cm->ref_frame_sign_bias[ref_frame] = (get_relative_dist(&scs->seq_header.order_hint_info,
+            pcs->av1_cm->ref_frame_sign_bias[ref_frame] = (SV1_get_relative_dist(&scs->seq_header.order_hint_info,
                                                                              pcs->ref_order_hint[ref_frame - 1],
                                                                              (int)pcs->cur_order_hint) <= 0)
                 ? 0
@@ -4591,7 +4591,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     pcs->av1_cm->mi_rows = pcs->aligned_height >> MI_SIZE_LOG2;
 
     // Initialize the order hints
-    const OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
+    const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
     uint32_t*                  ref_order_hint  = pcs->ref_order_hint;
     for (uint8_t i = 0; i < INTER_REFS_PER_FRAME; ++i) {
         ref_order_hint[i] = pcs->av1_ref_signal.ref_poc_array[i] % (uint64_t)(1 << (order_hint_info->order_hint_bits));
@@ -4635,13 +4635,14 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
     pcs->av2_cm->current_frame.order_hint = pcs->cur_order_hint;
+    pcs->av2_cm->current_frame.display_order_hint = pcs->picture_number;
 
     //CHKN TEMP   P frames only
     pcs->av2_cm->current_frame.reference_mode                       = SINGLE_REFERENCE;
 #if UPDATE_DPB
     // TODO: For now, set total refs to max. Change to adapt to actual number of refs.
-    pcs->av2_cm->ref_frames_info.num_total_refs                     = 7;
-    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 7;
+    pcs->av2_cm->ref_frames_info.num_total_refs                     = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
 #else
     pcs->av2_cm->ref_frames_info.num_total_refs                     = 1;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;

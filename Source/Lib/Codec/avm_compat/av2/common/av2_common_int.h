@@ -684,7 +684,7 @@ typedef struct {
                                    // 1 - enable it
   int reduced_ref_frame_mvs_mode;  // use 1 reference frame combination
                                    // for temporal mv prediction.
-} SV2_OrderHintInfo;
+} OrderHintInfo;
 
 /*!
  * \brief Params related to tiles.
@@ -1184,7 +1184,7 @@ typedef struct SequenceHeader {
   int ref_frames_log2;        // ceiling of the log2 value of the number of all
                               // decoded picture buffers (ref_frames)
 
-  SV2_OrderHintInfo order_hint_info;
+  OrderHintInfo order_hint_info;
 
   uint8_t force_screen_content_tools;   // 0 - force off
                                         // 1 - force on
@@ -5643,23 +5643,23 @@ static const int is_ibp_enabled[16] = { 0, 1, 0, 0, 1, 0, 1, 0,
 #define REF_RESTRICTED_DOH \
   ((1 << (DISPLAY_ORDER_HINT_BITS - 1)) - 1 - REF_FRAMES)
 
-// static INLINE int get_relative_dist(const SV2_OrderHintInfo *oh, int a, int b) {
-//   if (oh->order_hint_bits_minus_1 < 0) return 0;
-//   assert(a >= 0);
-//   assert(b >= 0);
-//   const int bits = DISPLAY_ORDER_HINT_BITS;
-//   int diff = a - b;
-//   // We cap this temporal distance to a smaller range to avoid overflows when
-//   // this distance is used for arithmetic operations. It also avoids an
-//   // asymmetric issue in the below bit operation when |a-b| equals to exactly
-//   // 1 << (DISPLAY_ORDER_HINT_BITS - 1), in which case
-//   // get_relative_dist(a,b) != -get_relative_dist(b,a)
-//   const int max_relative_dist = (1 << (RELATIVE_DIST_BITS - 1)) - 1;
-//   diff = clamp(diff, -max_relative_dist, max_relative_dist);
-//   const int m = 1 << (bits - 1);
-//   diff = (diff & (m - 1)) - (diff & m);
-//   return diff;
-// }
+static INLINE int get_relative_dist(const OrderHintInfo *oh, int a, int b) {
+  if (oh->order_hint_bits_minus_1 < 0) return 0;
+  assert(a >= 0);
+  assert(b >= 0);
+  const int bits = DISPLAY_ORDER_HINT_BITS;
+  int diff = a - b;
+  // We cap this temporal distance to a smaller range to avoid overflows when
+  // this distance is used for arithmetic operations. It also avoids an
+  // asymmetric issue in the below bit operation when |a-b| equals to exactly
+  // 1 << (DISPLAY_ORDER_HINT_BITS - 1), in which case
+  // get_relative_dist(a,b) != -get_relative_dist(b,a)
+  const int max_relative_dist = (1 << (RELATIVE_DIST_BITS - 1)) - 1;
+  diff = clamp(diff, -max_relative_dist, max_relative_dist);
+  const int m = 1 << (bits - 1);
+  diff = (diff & (m - 1)) - (diff & m);
+  return diff;
+}
 
 // Check whether optical flow refinement is applicable based on the sequence
 // level flag and the signaled reference frames & block size
@@ -5839,14 +5839,14 @@ static AVM_INLINE int is_optflow_refinement_enabled(const AV2_COMMON *cm,
 
 /*!\endcond */
 
-// static inline int is_this_mv_precision_compliant(
-//     const MV this_mv, MvSubpelPrecision pb_mv_precision) {
-//   bool check_row = this_mv.row &
-//                    ((1 << (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision)) - 1);
-//   bool check_col = this_mv.col &
-//                    ((1 << (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision)) - 1);
-//   return (check_row || check_col) ? 0 : 1;
-// }
+static inline int is_this_mv_precision_compliant(
+    const MV this_mv, MvSubpelPrecision pb_mv_precision) {
+  bool check_row = this_mv.row &
+                   ((1 << (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision)) - 1);
+  bool check_col = this_mv.col &
+                   ((1 << (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision)) - 1);
+  return (check_row || check_col) ? 0 : 1;
+}
 
 static INLINE bool is_warp_mode(MOTION_MODE motion_mode) {
   return (motion_mode >= WARP_CAUSAL);
