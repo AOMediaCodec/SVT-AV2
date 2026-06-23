@@ -503,7 +503,7 @@ static INLINE int32_t find_valid_col_offset(const SV1_TileInfo* const tile, int3
     return clamp(col_offset, tile->mi_col_start - mi_col, tile->mi_col_end - mi_col - 1);
 }
 
-static INLINE int get_relative_dist(const OrderHintInfo* oh, int a, int b) {
+static INLINE int SV1_get_relative_dist(const SV1_OrderHintInfo* oh, int a, int b) {
     if (!oh->enable_order_hint) {
         return 0;
     }
@@ -536,7 +536,7 @@ static int add_tpl_ref_mv(const Av1Common* cm, PictureControlSet* pcs, const Mac
 
     const TPL_MV_REF* prev_frame_mvs = pcs->tpl_mvs + ((mi_row + mi_pos.row) >> 1) * (cm->mi_stride >> 1) +
         ((mi_col + mi_pos.col) >> 1);
-    if (prev_frame_mvs->mfmv0.as_int == INVALID_MV) {
+    if (prev_frame_mvs->mfmv0.as_int == SV1_INVALID_MV) {
         return 0;
     }
 
@@ -1056,14 +1056,14 @@ void SV1_setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const Ma
         const int cur_frame_index = pcs->ppcs->cur_order_hint;
         const int frame0_index =
             ((ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr)->order_hint;
-        cur_offset_0 = get_relative_dist(&pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame0_index);
+        cur_offset_0 = SV1_get_relative_dist(&pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame0_index);
 
         if (rf[1] != SV1_NONE_FRAME) {
             uint8_t   list_idx1  = get_list_idx(rf[1]);
             uint8_t   ref_idx_l1 = get_ref_frame_idx(rf[1]);
             const int frame1_index =
                 ((ReferenceObject*)pcs->ref_pic_ptr_array[list_idx1][ref_idx_l1]->object_ptr)->order_hint;
-            cur_offset_1 = get_relative_dist(
+            cur_offset_1 = SV1_get_relative_dist(
                 &pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame1_index);
         }
 
@@ -2436,7 +2436,7 @@ Mv svt_av2_get_ref_mv_from_stack(int ref_idx, const MvReferenceFrame* ref_frame,
     const CandidateMv* curr_ref_mv_stack =
         /*mbmi_ext->*/ ref_mv_stack[ref_frame_type];
     Mv ref_mv;
-    ref_mv.as_int = INVALID_MV;
+    ref_mv.as_int = SV1_INVALID_MV;
 
     if (ref_frame[1] > SV1_INTRA_FRAME) {
         if (ref_idx == 0) {
@@ -2451,7 +2451,7 @@ Mv svt_av2_get_ref_mv_from_stack(int ref_idx, const MvReferenceFrame* ref_frame,
             ref_mv = curr_ref_mv_stack[ref_mv_idx].this_mv;
         } else {
             //CHKN got this from decoder read_intrabc_info global_mvs[ref_frame].as_int = INVALID_MV;
-            ref_mv.as_int = INVALID_MV; // mbmi_ext->global_mvs[ref_frame_type];
+            ref_mv.as_int = SV1_INVALID_MV; // mbmi_ext->global_mvs[ref_frame_type];
         }
     }
     return ref_mv;

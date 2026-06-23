@@ -43,6 +43,7 @@
 #include "mode_decision.h"
 #include "adaptive_mv_pred.h"
 #include "segmentation.h"
+#include "avm_compat/av2/common/mvref_common.h"
 
 void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO* mi, MV_REFERENCE_FRAME ref_frame,
                       uint8_t ref_mv_count[MODE_CTX_REF_FRAMES], CANDIDATE_MV ref_mv_stack[][MAX_REF_MV_STACK_SIZE],
@@ -5115,7 +5116,10 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
         dst->mbmi_ext_frame.ref_mv_count[0] = 0;
         dst->mbmi_ext_frame.ref_mv_count[1] = 0;
 
-        dst->inter_mode_ctx = src->mode_context[0]; //CHKN TODO: add ref frame based on has_second_drl
+        const MvReferenceFrame rf[2] = { (MvReferenceFrame)mbmi->ref_frame[0],
+                                         (MvReferenceFrame)mbmi->ref_frame[1] };
+        const int8_t           ref_frame_type = av2_ref_frame_type(rf);
+        dst->inter_mode_ctx = src->mode_context[ref_frame_type];
 
         if (mbmi != NULL) {
             const MV_REFERENCE_FRAME rf0 = mbmi->ref_frame[0];

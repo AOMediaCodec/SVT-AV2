@@ -22,17 +22,17 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* clang-format off */
+#define GET_MV_RAWPEL(x) (((x) + 3 + ((x) >= 0)) >> 3)
+#define GET_MV_SUBPEL(x) ((x) * 8)
 
-// #define GET_MV_RAWPEL(x) (((x) + 3 + ((x) >= 0)) >> 3)
-// #define GET_MV_SUBPEL(x) ((x) * 8)
-
-// #define INVALID_MV 0x2000020000
-// #define MV_IN_USE_BITS 16
+#define INVALID_MV 0x2000020000
+#define MV_IN_USE_BITS 16
 // Maximum and minimum allowed 1/16th pel motion vector value in 18bits
 #define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
 #define MV_1_16TH_PEL_MIN (-(1 << 17))
-// #define MV_UPP (1 << MV_IN_USE_BITS)
-// #define MV_LOW (-(1 << MV_IN_USE_BITS))
+#define MV_UPP (1 << MV_IN_USE_BITS)
+#define MV_LOW (-(1 << MV_IN_USE_BITS))
 
 /*
 #define MARK_MV_INVALID(mv)                \
@@ -73,36 +73,36 @@ typedef struct mv32 {
     int32_t col;
 } MV32;
 
-// enum {
-//   MV_PRECISION_8_PEL = 0,
-//   MV_PRECISION_FOUR_PEL = 1,
-//   MV_PRECISION_TWO_PEL = 2,
-//   MV_PRECISION_ONE_PEL = 3,
-//   MV_PRECISION_HALF_PEL = 4,
-//   MV_PRECISION_QTR_PEL = 5,
-//   MV_PRECISION_ONE_EIGHTH_PEL = 6,
-//   NUM_MV_PRECISIONS,
-// } SENUM1BYTE(MvSubpelPrecision);
+enum {
+  MV_PRECISION_8_PEL = 0,
+  MV_PRECISION_FOUR_PEL = 1,
+  MV_PRECISION_TWO_PEL = 2,
+  MV_PRECISION_ONE_PEL = 3,
+  MV_PRECISION_HALF_PEL = 4,
+  MV_PRECISION_QTR_PEL = 5,
+  MV_PRECISION_ONE_EIGHTH_PEL = 6,
+  NUM_MV_PRECISIONS,
+} SENUM1BYTE(MvSubpelPrecision);
 
-// typedef struct {
-//   uint8_t num_precisions;
-//   MvSubpelPrecision precision[NUM_MV_PRECISIONS];
-// } PRECISION_SET;
+typedef struct {
+  uint8_t num_precisions;
+  MvSubpelPrecision precision[NUM_MV_PRECISIONS];
+} PRECISION_SET;
 
-// static const PRECISION_SET av2_mv_precision_sets[3] = {
-//   { 4,
-//     { MV_PRECISION_FOUR_PEL, MV_PRECISION_ONE_PEL, MV_PRECISION_HALF_PEL,
-//       MV_PRECISION_ONE_EIGHTH_PEL, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS,
-//       NUM_MV_PRECISIONS } },
-//   { 4,
-//     { MV_PRECISION_8_PEL, MV_PRECISION_FOUR_PEL, MV_PRECISION_ONE_PEL,
-//       MV_PRECISION_QTR_PEL, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS,
-//       NUM_MV_PRECISIONS } },
-//   { 4,
-//     { MV_PRECISION_8_PEL, MV_PRECISION_FOUR_PEL, MV_PRECISION_ONE_PEL,
-//       MV_PRECISION_HALF_PEL, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS,
-//       NUM_MV_PRECISIONS } },
-// };
+static const PRECISION_SET av2_mv_precision_sets[3] = {
+  { 4,
+    { MV_PRECISION_FOUR_PEL, MV_PRECISION_ONE_PEL, MV_PRECISION_HALF_PEL,
+      MV_PRECISION_ONE_EIGHTH_PEL, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS } },
+  { 4,
+    { MV_PRECISION_8_PEL, MV_PRECISION_FOUR_PEL, MV_PRECISION_ONE_PEL,
+      MV_PRECISION_QTR_PEL, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS } },
+  { 4,
+    { MV_PRECISION_8_PEL, MV_PRECISION_FOUR_PEL, MV_PRECISION_ONE_PEL,
+      MV_PRECISION_HALF_PEL, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS,
+      NUM_MV_PRECISIONS } },
+};
 
 // // Precision sets defined for intra block copy mode
 // static const PRECISION_SET av2_intraBc_precision_sets = {
@@ -153,26 +153,26 @@ typedef struct {
 //   return full_mv;
 // }
 
-// static AVM_INLINE void get_phase_from_mv(MV ref_mv, MV *sub_mv_offset,
-//                                          MvSubpelPrecision precision) {
-//   sub_mv_offset->col = 0;
-//   sub_mv_offset->row = 0;
-//   int col_phase = ref_mv.col - GET_MV_SUBPEL(GET_MV_RAWPEL(ref_mv.col));
-//   int row_phase = ref_mv.row - GET_MV_SUBPEL(GET_MV_RAWPEL(ref_mv.row));
-//   if (precision == MV_PRECISION_QTR_PEL) {
-//     sub_mv_offset->col = (col_phase & 1) ? col_phase : 0;
-//     sub_mv_offset->row = (row_phase & 1) ? row_phase : 0;
-//   } else if (precision == MV_PRECISION_HALF_PEL) {
-//     sub_mv_offset->col = ((col_phase & 1) || (col_phase & 2)) ? col_phase : 0;
-//     sub_mv_offset->row = ((row_phase & 1) || (row_phase & 2)) ? row_phase : 0;
-//   } else if (precision == MV_PRECISION_ONE_PEL) {
-//     sub_mv_offset->col = col_phase;
-//     sub_mv_offset->row = row_phase;
-//   } else {
-//     assert(precision == MV_PRECISION_ONE_EIGHTH_PEL ||
-//            precision < MV_PRECISION_ONE_PEL);
-//   }
-// }
+static AVM_INLINE void get_phase_from_mv(MV ref_mv, MV *sub_mv_offset,
+                                         MvSubpelPrecision precision) {
+  sub_mv_offset->col = 0;
+  sub_mv_offset->row = 0;
+  int col_phase = ref_mv.col - GET_MV_SUBPEL(GET_MV_RAWPEL(ref_mv.col));
+  int row_phase = ref_mv.row - GET_MV_SUBPEL(GET_MV_RAWPEL(ref_mv.row));
+  if (precision == MV_PRECISION_QTR_PEL) {
+    sub_mv_offset->col = (col_phase & 1) ? col_phase : 0;
+    sub_mv_offset->row = (row_phase & 1) ? row_phase : 0;
+  } else if (precision == MV_PRECISION_HALF_PEL) {
+    sub_mv_offset->col = ((col_phase & 1) || (col_phase & 2)) ? col_phase : 0;
+    sub_mv_offset->row = ((row_phase & 1) || (row_phase & 2)) ? row_phase : 0;
+  } else if (precision == MV_PRECISION_ONE_PEL) {
+    sub_mv_offset->col = col_phase;
+    sub_mv_offset->row = row_phase;
+  } else {
+    assert(precision == MV_PRECISION_ONE_EIGHTH_PEL ||
+           precision < MV_PRECISION_ONE_PEL);
+  }
+}
 
 // static AVM_INLINE MV get_mv_from_fullmv(const FULLPEL_MV *full_mv) {
 //   const MV subpel_mv = { (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->row),
@@ -461,7 +461,7 @@ typedef struct {
 //   true
 // };
 // /* clang-format on */
-
+/* clang-format off */
 // // The following constants describe the various precisions
 // // of different parameters in the global motion experiment.
 // //
@@ -617,7 +617,7 @@ static INLINE MV convert_mv_to_1_16th_pel(const MV* in_mv) {
 //   return shell_class >= MAX_NUM_SHELL_CLASS - 2 ? MAX_NUM_SHELL_CLASS - 2
 //                                                 : shell_class;
 // }
-
+/* clang-format on */
 #ifdef __cplusplus
 } // extern "C"
 #endif

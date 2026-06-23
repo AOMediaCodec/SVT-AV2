@@ -564,7 +564,6 @@ static INLINE uint8_t get_ref_frame_idx(uint8_t ref_type) {
 };
 
 int     svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order_hint);
-int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFrame* const rf);
 
 #ifdef __cplusplus
 }

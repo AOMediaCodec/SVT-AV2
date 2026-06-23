@@ -2353,21 +2353,3 @@ uint64_t svt_aom_sum_squares_i16_c(const int16_t* src, uint32_t n) {
 
     return ss;
 }
-
-int16_t svt_aom_mode_context_analyzer(int16_t mode_context, const MvReferenceFrame* const rf) {
-    static unsigned svt_aom_compound_mode_ctx_map[3][COMP_NEWMV_CTXS] = {
-        {0, 1, 1, 1, 1},
-        {1, 2, 3, 4, 4},
-        {4, 4, 5, 6, 7},
-    };
-
-    if (rf[1] <= SV1_INTRA_FRAME) {
-        return mode_context;
-    }
-
-    const unsigned newmv_ctx = mode_context & NEWMV_CTX_MASK;
-    const unsigned refmv_ctx = (mode_context >> REFMV_OFFSET) & REFMV_CTX_MASK;
-    assert((refmv_ctx >> 1) < 3);
-    const unsigned comp_ctx = svt_aom_compound_mode_ctx_map[refmv_ctx >> 1][AOMMIN(newmv_ctx, COMP_NEWMV_CTXS - 1)];
-    return comp_ctx;
-}

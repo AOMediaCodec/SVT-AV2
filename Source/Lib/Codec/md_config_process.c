@@ -31,6 +31,7 @@
 #include "global_me.h"
 #include "aom_dsp_rtcd.h"
 #include "avm_compat/av2/encoder/rd.h"
+#include "avm_compat/av2/common/mvref_common.h"
 #define SV1_MAX_OFFSET_WIDTH 64
 #define SV1_MAX_OFFSET_HEIGHT 0
 #define MFMV_STACK_SIZE 3
@@ -395,7 +396,8 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     svt_av2_fill_lr_rates(&md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
     // Initial Rate Estimation of the Motion vectors
-    svt_av2_fill_mv_costs(&pcs->md_frame_context, 0, 0, &md_rate_est_ctx->mv_costs);
+    svt_av2_fill_mv_costs(&pcs->md_frame_context, ppcs->av2_cm->features.cur_frame_force_integer_mv,
+        ppcs->av2_cm->features.fr_mv_precision, &md_rate_est_ctx->mv_costs);
     ppcs->av2_cm->features.allow_intrabc = 0;
     if (ppcs->av2_cm->features.allow_intrabc) {
         svt_av2_fill_dv_costs(&md_rate_est_ctx->dv_costs, &pcs->md_frame_context, &md_rate_est_ctx->mv_costs);
@@ -456,7 +458,7 @@ SvtErrorType svt_aom_mode_decision_configuration_context_ctor(ThreadContext*   t
 Input   : encoder mode and tune
 Output  : EncDec Kernel signal(s)
 ******************************************************/
-static INLINE int get_relative_dist(const OrderHintInfo* oh, int a, int b) {
+static INLINE int SV1_get_relative_dist(const SV1_OrderHintInfo* oh, int a, int b) {
     if (!oh->enable_order_hint) {
         return 0;
     }
@@ -523,11 +525,11 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
     const int                 start_frame_order_hint        = start_frame_buf->order_hint;
     const unsigned int* const ref_order_hints               = &start_frame_buf->ref_order_hint[0];
     const int                 cur_order_hint                = pcs->ppcs->cur_order_hint;
-    int                       start_to_current_frame_offset = get_relative_dist(
+    int                       start_to_current_frame_offset = SV1_get_relative_dist(
         &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, cur_order_hint);
 
     for (MvReferenceFrame rf = SV1_LAST_FRAME; rf <= INTER_REFS_PER_FRAME; ++rf) {
-        ref_offset[rf] = get_relative_dist(
+        ref_offset[rf] = SV1_get_relative_dist(
             &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[rf - SV1_LAST_FRAME]);
     }
 
@@ -562,7 +564,7 @@ static int motion_field_projection_bwd(Av1Common* cm, PictureControlSet* pcs, Mv
                     fwd_mv.y            = -fwd_mv.y;
                     fwd_mv.x            = -fwd_mv.x;
                     const int mi_offset = mi_r * (cm->mi_stride >> 1) + mi_c;
-                    if (tpl_mvs_base[mi_offset].mfmv0.as_int == INVALID_MV) {
+                    if (tpl_mvs_base[mi_offset].mfmv0.as_int == SV1_INVALID_MV) {
                         tpl_mvs_base[mi_offset].mfmv0.y          = fwd_mv.y;
                         tpl_mvs_base[mi_offset].mfmv0.x          = fwd_mv.x;
                         tpl_mvs_base[mi_offset].ref_frame_offset = ref_frame_offset;
@@ -606,11 +608,11 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
 
     const int                 start_frame_order_hint        = start_frame_buf->order_hint;
     const unsigned int* const ref_order_hints               = &start_frame_buf->ref_order_hint[0];
-    int                       start_to_current_frame_offset = get_relative_dist(
+    int                       start_to_current_frame_offset = SV1_get_relative_dist(
         &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, pcs->ppcs->cur_order_hint);
 
     for (int i = SV1_LAST_FRAME; i <= INTER_REFS_PER_FRAME; ++i) {
-        ref_offset[i] = get_relative_dist(
+        ref_offset[i] = SV1_get_relative_dist(
             &pcs->ppcs->scs->seq_header.order_hint_info, start_frame_order_hint, ref_order_hints[i - SV1_LAST_FRAME]);
     }
 
@@ -644,7 +646,7 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
                     const int mi_offset = mi_r * (cm->mi_stride >> 1) + mi_c;
 
 #if CONFIG_TMVP_IMPROVEMENT
-                    if (tpl_mvs_base[mi_offset].mfmv0.as_int == INVALID_MV) {
+                    if (tpl_mvs_base[mi_offset].mfmv0.as_int == SV1_INVALID_MV) {
 #endif
                         tpl_mvs_base[mi_offset].mfmv0.as_int     = fwd_mv.as_int;
                         tpl_mvs_base[mi_offset].ref_frame_offset = ref_frame_offset;
@@ -660,7 +662,7 @@ static int motion_field_projection(Av1Common* cm, PictureControlSet* pcs, MvRefe
 }
 
 static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
-    const OrderHintInfo* const order_hint_info = &pcs->ppcs->scs->seq_header.order_hint_info;
+    const SV1_OrderHintInfo* const order_hint_info = &pcs->ppcs->scs->seq_header.order_hint_info;
     memset(pcs->ref_frame_side, 0, sizeof(pcs->ref_frame_side));
     if (!order_hint_info->enable_order_hint) {
         return;
@@ -691,11 +693,11 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         ref_buf[ref_idx]        = buf;
         ref_order_hint[ref_idx] = order_hint;
 #if CONFIG_SMVP_IMPROVEMENT
-        const int relative_dist                 = get_relative_dist(order_hint_info, order_hint, cur_order_hint);
+        const int relative_dist                 = SV1_get_relative_dist(order_hint_info, order_hint, cur_order_hint);
         pcs->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
         if (relative_dist > 0) {
 #else
-        if (get_relative_dist(order_hint_info, order_hint, cur_order_hint) > 0) {
+        if (SV1_get_relative_dist(order_hint_info, order_hint, cur_order_hint) > 0) {
 #endif
             pcs->ref_frame_side[ref_frame] = 1;
 #if CONFIG_TMVP_IMPROVEMENT
@@ -712,7 +714,7 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     }
 
     for (int idx = 0; idx < size; ++idx) {
-        tpl_mvs_base[idx].mfmv0.as_int     = INVALID_MV;
+        tpl_mvs_base[idx].mfmv0.as_int     = SV1_INVALID_MV;
         tpl_mvs_base[idx].ref_frame_offset = 0;
     }
 
@@ -742,13 +744,13 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     }
 #endif
 
-    if (get_relative_dist(order_hint_info, ref_order_hint[SV1_BWDREF_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0) {
+    if (SV1_get_relative_dist(order_hint_info, ref_order_hint[SV1_BWDREF_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0) {
         if (motion_field_projection(cm, pcs, SV1_BWDREF_FRAME, 0)) {
             --ref_stamp;
         }
     }
 
-    if (get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF2_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0) {
+    if (SV1_get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF2_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0) {
         if (motion_field_projection(cm, pcs, SV1_ALTREF2_FRAME, 0)) {
             --ref_stamp;
         }
@@ -767,7 +769,7 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
     }
 #endif
 
-    if (get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0 &&
+    if (SV1_get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0 &&
         ref_stamp >= 0) {
         if (motion_field_projection(cm, pcs, SV1_ALTREF_FRAME, 0)) {
             --ref_stamp;
@@ -787,7 +789,7 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
 
 #if CONFIG_SMVP_IMPROVEMENT
 static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
-    const OrderHintInfo* const order_hint_info = &pcs->ppcs->scs->seq_header.order_hint_info;
+    const SV1_OrderHintInfo* const order_hint_info = &pcs->ppcs->scs->seq_header.order_hint_info;
 
     memset(pcs->ref_frame_side, 0, sizeof(pcs->ref_frame_side));
     if (!order_hint_info->enable_order_hint) {
@@ -806,7 +808,7 @@ static void av1_setup_ref_frame_sides(PictureControlSet* pcs) {
         if (buf != NULL) {
             order_hint = buf->order_hint;
         }
-        const int relative_dist = get_relative_dist(order_hint_info, order_hint, cur_order_hint);
+        const int relative_dist = SV1_get_relative_dist(order_hint_info, order_hint, cur_order_hint);
         if (relative_dist > 0) {
             pcs->ref_frame_side[ref_frame] = 1;
         } else if (order_hint == cur_order_hint) {
@@ -1241,6 +1243,8 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         if (pcs->slice_type != I_SLICE && scs->mfmv_enabled) {
             av1_setup_motion_field(pcs->ppcs->av1_cm, pcs);
         }
+        // TODO: After implementing AV2 MFMV, this only needs to be called when MFMV is disabled
+        av2_setup_ref_frame_sides(pcs->ppcs->av2_cm, pcs);
 #endif
 
         pcs->intra_coded_area = 0;

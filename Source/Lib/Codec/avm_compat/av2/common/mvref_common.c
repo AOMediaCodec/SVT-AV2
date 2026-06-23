@@ -4494,38 +4494,40 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 //     fill_id_offset_sample_gap(cm);
 //   }
 // }
-//
-// void av2_setup_ref_frame_sides(AV2_COMMON *cm) {
-//   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
-//
-//   memset(cm->ref_frame_side, 0, sizeof(cm->ref_frame_side));
-//   memset(cm->ref_frame_relative_dist, 0, sizeof(cm->ref_frame_relative_dist));
-//   if (order_hint_info->order_hint_bits_minus_1 < 0) return;
-//
-//   const int cur_order_hint = cm->cur_frame->display_order_hint;
-//
-//   const int num_refs =
-//       AVMMIN(cm->ref_frames_info.num_total_refs, INTER_REFS_PER_FRAME);
-//   for (int ref_frame = 0; ref_frame < num_refs; ref_frame++) {
-//     const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
-//     int order_hint = 0;
-//     if (buf != NULL && buf->is_restricted) {
-//       cm->ref_frame_side[ref_frame] = 0;
-//       cm->ref_frame_relative_dist[ref_frame] = INT_MAX;
-//       continue;
-//     }
-//     if (buf != NULL) order_hint = buf->display_order_hint;
-//     const int relative_dist =
-//         get_relative_dist(order_hint_info, order_hint, cur_order_hint);
-//     if (relative_dist > 0) {
-//       cm->ref_frame_side[ref_frame] = 1;
-//     } else if (order_hint == cur_order_hint) {
-//       cm->ref_frame_side[ref_frame] = -1;
-//     }
-//     cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
-//   }
-// }
-//
+
+void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs) {
+  const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
+
+  memset(cm->ref_frame_side, 0, sizeof(cm->ref_frame_side));
+  memset(cm->ref_frame_relative_dist, 0, sizeof(cm->ref_frame_relative_dist));
+  if (order_hint_info->order_hint_bits_minus_1 < 0) return;
+
+  const int cur_order_hint = cm->current_frame.display_order_hint; //cm->cur_frame->display_order_hint;
+
+  const int num_refs =
+      AVMMIN(cm->ref_frames_info.num_total_refs, INTER_REFS_PER_FRAME);
+  for (int ref_frame = 0; ref_frame < num_refs; ref_frame++) {
+    //const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
+    ReferenceObject* buf = (ReferenceObject*)pcs->ref_pic_ptr_array[ref_frame / 4][ref_frame % 4]->object_ptr;
+    int order_hint = 0;
+    // TODO: assume is not restricted
+    //if (buf != NULL && buf->is_restricted) {
+    //  cm->ref_frame_side[ref_frame] = 0;
+    //  cm->ref_frame_relative_dist[ref_frame] = INT_MAX;
+    //  continue;
+    //}
+    if (buf != NULL) order_hint = buf->ref_poc;// buf->display_order_hint;
+    const int relative_dist =
+        get_relative_dist(order_hint_info, order_hint, cur_order_hint);
+    if (relative_dist > 0) {
+      cm->ref_frame_side[ref_frame] = 1;
+    } else if (order_hint == cur_order_hint) {
+      cm->ref_frame_side[ref_frame] = -1;
+    }
+    cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
+  }
+}
+
 // static INLINE void record_samples(const MB_MODE_INFO *mbmi, int ref, int *pts,
 //                                   int *pts_inref, int row_offset, int sign_r,
 //                                   int col_offset, int sign_c) {

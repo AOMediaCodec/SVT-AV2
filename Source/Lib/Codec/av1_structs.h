@@ -65,7 +65,7 @@ typedef struct DecoderModelInfo {
 
 } DecoderModelInfo;
 
-typedef struct OrderHintInfo {
+typedef struct SV1_OrderHintInfo {
     /*!<1: Indicates that tools based on the values of order hints may be used.
      *  0: Indicates that tools based on order hints are disabled */
     uint8_t enable_order_hint;
@@ -82,7 +82,7 @@ typedef struct OrderHintInfo {
     /*!< Used to compute OrderHintBits*/
     uint8_t order_hint_bits;
 
-} OrderHintInfo;
+} SV1_OrderHintInfo;
 
 typedef struct TimingInfo {
     /*!< Timing info present flag */
@@ -209,7 +209,7 @@ typedef struct SeqHeader {
     uint8_t enable_warped_motion;
 
     /*!< Order Hint Information structure */
-    OrderHintInfo order_hint_info;
+    SV1_OrderHintInfo order_hint_info;
 
     /*!<Equal to SELECT_SCREEN_CONTENT_TOOLS, indicates that the
      * allow_screen_content_tools syntax element will be present in the frame

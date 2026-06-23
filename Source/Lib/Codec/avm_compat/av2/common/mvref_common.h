@@ -15,6 +15,8 @@
 #include "av2_common_int.h"
 #include "blockd.h"
 #include "mv.h"
+#include "pcs.h"
+#include "reference_object.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -492,7 +494,7 @@ static AVM_INLINE void get_mv_projection(MV* output, MV ref, int num, int den) {
 // void av2_setup_frame_sign_bias(AV2_COMMON *cm);
 // void av2_setup_skip_mode_allowed(AV2_COMMON *cm);
 // void av2_setup_motion_field(AV2_COMMON *cm);
-// void av2_setup_ref_frame_sides(AV2_COMMON *cm);
+void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs);
 
 static INLINE void av2_collect_neighbors_ref_counts(MACROBLOCKD *const xd) {
   av2_zero(xd->neighbors_ref_counts);

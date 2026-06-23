@@ -440,6 +440,7 @@ void update_firstpass_stats(PictureParentControlSet* pcs, const int frame_number
                             StatStruct* stat_struct);
 void svt_av2_end_first_pass(PictureParentControlSet* pcs);
 
+#if !USE_IMPLICIT_OUTPUT
 /* Realloc when bitstream pointer size is not enough to write data of size sz */
 static SvtErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t sz) {
     if (bitstream_ptr && sz > 0) {
@@ -452,6 +453,7 @@ static SvtErrorType realloc_output_bitstream(Bitstream* bitstream_ptr, uint32_t 
     }
     return SVT_ErrorNone;
 }
+#endif
 
 void* svt_aom_packetization_kernel(void* input_ptr) {
     // Context

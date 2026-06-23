@@ -22,12 +22,13 @@
 #include "avm_compat/avm_ports/mem.h"
 #include "avm_compat/av2/common/common_data.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
+#include "avm_compat/av2/common/mv2.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define INVALID_MV 0x80008000
+#define SV1_INVALID_MV 0x80008000
 #define CHECK_MV_EQUAL(mv1, mv2) (((mv1).y == (mv2).y) && ((mv1).x == (mv2).x))
 
 // The mv limit for fullpel mvs
@@ -37,14 +38,6 @@ typedef struct {
     int row_min;
     int row_max;
 } FullMvLimits;
-
-// The mv limit for subpel mvs
-// typedef struct {
-//     int col_min;
-//     int col_max;
-//     int row_min;
-//     int row_max;
-// } SubpelMvLimits;
 
 #pragma pack(push, 1)
 
@@ -71,70 +64,6 @@ typedef struct CandidateMv {
     Mv      comp_mv;
     int32_t weight;
 } CandidateMv;
-
-// TODO: Needs to be updated to AV2 precisions
-//typedef enum MvSubpelPrecision {
-//    MV_SUBPEL_NONE = -1,
-//    MV_SUBPEL_LOW_PRECISION = 0,
-//    MV_SUBPEL_HIGH_PRECISION,
-//} MvSubpelPrecision;
-
-enum {
-    // TODO: Delete AV1 values
-    MV_SUBPEL_NONE           = -1,
-    MV_SUBPEL_LOW_PRECISION  = 0,
-    MV_SUBPEL_HIGH_PRECISION = 1,
-    // AV2 values defined below
-    MV_PRECISION_8_PEL          = 0,
-    MV_PRECISION_FOUR_PEL       = 1,
-    MV_PRECISION_TWO_PEL        = 2,
-    MV_PRECISION_ONE_PEL        = 3,
-    MV_PRECISION_HALF_PEL       = 4,
-    MV_PRECISION_QTR_PEL        = 5,
-    MV_PRECISION_ONE_EIGHTH_PEL = 6,
-    NUM_MV_PRECISIONS,
-} SENUM1BYTE(MvSubpelPrecision);
-
-typedef struct {
-    uint8_t           num_precisions;
-    MvSubpelPrecision precision[NUM_MV_PRECISIONS];
-} PRECISION_SET;
-
-static const PRECISION_SET av2_mv_precision_sets[3] = {
-    {4,
-     {MV_PRECISION_FOUR_PEL,
-      MV_PRECISION_ONE_PEL,
-      MV_PRECISION_HALF_PEL,
-      MV_PRECISION_ONE_EIGHTH_PEL,
-      NUM_MV_PRECISIONS,
-      NUM_MV_PRECISIONS,
-      NUM_MV_PRECISIONS}},
-    {4,
-     {MV_PRECISION_8_PEL,
-      MV_PRECISION_FOUR_PEL,
-      MV_PRECISION_ONE_PEL,
-      MV_PRECISION_QTR_PEL,
-      NUM_MV_PRECISIONS,
-      NUM_MV_PRECISIONS,
-      NUM_MV_PRECISIONS}},
-    {4,
-     {MV_PRECISION_8_PEL,
-      MV_PRECISION_FOUR_PEL,
-      MV_PRECISION_ONE_PEL,
-      MV_PRECISION_HALF_PEL,
-      NUM_MV_PRECISIONS,
-      NUM_MV_PRECISIONS,
-      NUM_MV_PRECISIONS}},
-};
-
-#define GET_MV_RAWPEL(x) (((x) + 3 + ((x) >= 0)) >> 3)
-#define GET_MV_SUBPEL(x) ((x) * 8)
-#define MV_IN_USE_BITS 16
-// Maximum and minimum allowed 1/16th pel motion vector value in 18bits
-// #define MV_1_16TH_PEL_MAX ((1 << 17) - 1)
-// #define MV_1_16TH_PEL_MIN (-(1 << 17))
-#define MV_UPP (1 << MV_IN_USE_BITS)
-#define MV_LOW (-(1 << MV_IN_USE_BITS))
 
 // Get the number of shell class for a given precision
 static INLINE int get_default_num_shell_class(MvSubpelPrecision precision) {

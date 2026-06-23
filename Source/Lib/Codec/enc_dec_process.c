@@ -2184,7 +2184,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
             if (pcs->cdf_ctrl.enabled) {
                 if (!pcs->cdf_ctrl.update_mv) {
                     // Initial Rate Estimation of the Motion vectors
-                    svt_av2_fill_mv_costs(&pcs->md_frame_context, 0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                    svt_av2_fill_mv_costs(&pcs->md_frame_context, ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                        ppcs->av2_cm->features.fr_mv_precision, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                     if (ppcs->av2_cm->features.allow_intrabc) {
                         svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
                                               &pcs->md_frame_context,
@@ -2289,7 +2290,8 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                             // Initial Rate Estimation of the Motion vectors
                             if (pcs->cdf_ctrl.update_mv) {
                                 svt_av2_fill_mv_costs(
-                                    &pcs->ec_ctx_array[sb_index], 0, 0, &ed_ctx->md_ctx->rate_est_table->mv_costs);
+                                    &pcs->ec_ctx_array[sb_index], ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                                    ppcs->av2_cm->features.fr_mv_precision, &ed_ctx->md_ctx->rate_est_table->mv_costs);
                                 if (ppcs->av2_cm->features.allow_intrabc) {
                                     svt_av2_fill_dv_costs(&ed_ctx->md_ctx->rate_est_table->dv_costs,
                                                           &pcs->ec_ctx_array[sb_index],
