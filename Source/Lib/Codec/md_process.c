@@ -636,10 +636,22 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
             svt_aom_neighbor_array_unit_reset(pcs->md_cr_recon_na_16bit[depth][tile_idx]);
         }
 
+#if USE_AV2_RDOQ
+        // AVM get_txb_ctx asserts (value >> COEFF_CONTEXT_BITS) <= 2.
+        // SVT's reset fills with 0xFF (INVALID_NEIGHBOR_DATA), which
+        // yields 31 and trips the assertion. Zero-init is functionally
+        // equivalent: SVT's svt_aom_get_txb_ctx adds 0 instead of
+        // skipping the INVALID_NEIGHBOR_DATA branch — same result.
+        svt_aom_neighbor_array_unit_reset_zero(pcs->md_y_dcs_na[depth][tile_idx]);
+        svt_aom_neighbor_array_unit_reset_zero(pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth][tile_idx]);
+        svt_aom_neighbor_array_unit_reset_zero(pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
+        svt_aom_neighbor_array_unit_reset_zero(pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);
+#else
         svt_aom_neighbor_array_unit_reset(pcs->md_y_dcs_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset(pcs->md_tx_depth_1_luma_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset(pcs->md_cb_dc_sign_level_coeff_na[depth][tile_idx]);
         svt_aom_neighbor_array_unit_reset(pcs->md_cr_dc_sign_level_coeff_na[depth][tile_idx]);
+#endif
         svt_aom_neighbor_array_unit_reset(pcs->md_txfm_context_array[depth][tile_idx]);
     }
 
