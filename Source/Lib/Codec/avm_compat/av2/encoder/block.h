@@ -73,6 +73,21 @@ typedef struct macroblock_plane {
     /**@}*/
 } MACROBLOCK_PLANE;
 
+// Restored from AVM upstream (av2/encoder/block.h). The vendoring of AVM into
+// avm_compat/ dropped this typedef but kept the `coeff_info *coef_info` field
+// in MACROBLOCK and the `coeff_info *` parameters in encodetxb.c helpers (all
+// originally commented out). Required by av2_optimize_txb_new + helpers when
+// uncommenting RDOQ trellis. Fields inferred from set_coeff_info() body
+// in encodetxb.c.
+typedef struct coeff_info {
+    tran_low_t qc;
+    tran_low_t dqc;
+    int64_t    delta_cost;
+    int        delta_rate;
+    bool       upround;
+    bool       tunable;
+} coeff_info;
+
 /*! \brief Costs for encoding the coefficients within a level.
  *
  * Covers everything including txb_skip, eob, dc_sign,
@@ -272,432 +287,13 @@ typedef struct {
  * decoder's view of the current block, the txfm coefficients. This struct also
  * contains various buffers and data used to speed up the encoding process.
  */
-typedef struct macroblock {
-    /*****************************************************************************
-   * \name Source, Buffers and Decoder
-   ****************************************************************************/
-    /**@{*/
-    /*! \brief Each of the encoding plane.
-   *
-   * An array holding the src buffer for each of plane of the current block. It
-   * also contains the txfm and quantized txfm coefficients.
-   */
-    struct macroblock_plane plane[MAX_MB_PLANE];
-
-    /*! \brief Decoder's view of current coding block.
-   *
-   * Contains the encoder's copy of what the decoder sees in the current block.
-   * Most importantly, this struct contains pointers to mbmi that is used in
-   * final bitstream packing.
-   */
-    MACROBLOCKD e_mbd;
-
-    /*! \brief Derived coding information.
-   *
-   * Contains extra information not transmitted in the bitstream but are
-   * derived. For example, this contains the stack of ref_mvs.
-   */
-    //MB_MODE_INFO_EXT *mbmi_ext;
-
-    /*! \brief Finalized mbmi_ext for the whole frame.
-   *
-   * Contains the finalized info in mbmi_ext that gets used at the frame level
-   * for bitstream packing.
-   */
-    MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame;
-
-    //! Entropy context for the current row.
-    //FRAME_CONTEXT *row_ctx;
-
-    /*! \brief Buffer of transformed coefficients
-   *
-   * Points to cb_coef_buff in the AV2_COMP struct, which contains the finalized
-   * coefficients. This is here to conveniently copy the best coefficients to
-   * frame level for bitstream packing. Since CB_COEFF_BUFFER is allocated on a
-   * superblock level, we need to combine it with cb_offset to get the proper
-   * position for the current coding block.
-   */
-    CB_COEFF_BUFFER* cb_coef_buff;
-    //! Offset of current coding block's coeff buffer relative to the sb.
-    //int cb_offset[MAX_MB_PLANE];
-
-    //! Buffer to store the best palette map.
-    //PALETTE_BUFFER *palette_buffer;
-    //! Buffer used for compound_type_rd().
-    //CompoundTypeRdBuffers comp_rd_buffer;
-    //! Buffer to store convolution during averaging process in compound mode.
-    CONV_BUF_TYPE* tmp_conv_dst;
-
-    //! Temporary buffers used to store the OPFL MV offsets.
-    //int *opfl_vxy_bufs;
-    //! Temporary buffers used to store the OPFL gradient information.
-    //int16_t *opfl_gxy_bufs;
-    //! Temporary buffers used to store intermediate prediction data calculated
-    //! during the OPFL/DMVR.
-    //uint16_t *opfl_dst_bufs;
-    /*! \brief Temporary buffer to hold prediction.
-   *
-   * Points to a buffer that is used to hold temporary prediction results. This
-   * is used to pingpong the prediction in handle_inter_mode.
-   */
-    //uint16_t *tmp_pred_bufs[2];
-
-    /*!
-   *  Buffer used for upsampled prediction.
-   */
-    //uint16_t *upsample_pred;
-    /**@}*/
-
-    /*****************************************************************************
-   * \name Rdopt Costs
-   ****************************************************************************/
-    /**@{*/
-    /*! \brief Quantization index for the current partition block.
-   *
-   * This is used to as the index to find quantization parameter for luma and
-   * chroma transformed coefficients.
-   */
-    int qindex;
-
-    /*! \brief This is the quantization index without considering deltaq of each
-   * segment. This value is same for all blocks within a superblock. If
-   * cm->delta_q_info.delta_q_present_flag is equal to 0, it is equal to frame
-   * base index.
-   */
-    int qindex_without_seg_delta;
-
-    /*! \brief Difference between frame-level qindex and current qindex.
-   *
-   *  This is used to track whether a non-zero delta for qindex is used at least
-   *  once in the current frame.
-   */
-    int delta_qindex;
-
-    /*! \brief Rate-distortion multiplier.
-   *
-   * The rd multiplier used to determine the rate-distortion trade-off. This is
-   * roughly proportional to the inverse of q-index for a given frame, but this
-   * can be manipulated for better rate-control. For example, in tune_ssim
-   * mode, this is scaled by a factor related to the variance of the current
-   * block.
-   */
-    //int rdmult;
-
-    //! Energy in the current source coding block. Used to calculate \ref rdmult
-    //int mb_energy;
-    //! Energy in the current source superblock. Used to calculate \ref rdmult
-    //int sb_energy_level;
-
-    //! The rate needed to signal a mode to the bitstream.
-    //ModeCosts mode_costs;
-
-    //! The rate needed to encode a new motion vector to the bitstream and some
-    //! multipliers for motion search.
-    //MvCosts mv_costs;
-
-    //! The rate needed to encode a new block vector to the bitstream and some
-    //! multipliers for motion search.
-
-    //IntraBCMvCosts dv_costs;
-    //! The rate needed to signal the txfm coefficients to the bitstream.
-    //CoeffCosts coeff_costs;
-    /**@}*/
-
-    /******************************************************************************
-   * \name Segmentation
-   *****************************************************************************/
-    /**@{*/
-    /*! \brief Skip mode for the segment
-   *
-   * A syntax element of the segmentation mode. In skip_block mode, all mvs are
-   * set 0 and all txfms are skipped.
-   */
-    int seg_skip_block;
-    /**@}*/
-
-    /*****************************************************************************
-   * \name Superblock
-   ****************************************************************************/
-    /**@{*/
-    //! Information on a whole superblock level.
-    // TODO(chiyotsai@google.com): Refactor this out of macroblock
-    //SuperBlockEnc sb_enc;
-    /**@}*/
-
-    /*****************************************************************************
-   * \name Reference Frame Searc
-   ****************************************************************************/
-    /**@{*/
-    /*! \brief Sum absolute distortion of the predicted mv for each ref frame.
-   *
-   * This is used to measure how viable a reference frame is.
-   */
-    //int pred_mv_sad[SINGLE_REF_FRAMES];
-
-    //! The minimum of \ref pred_mv_sad.
-    //int best_pred_mv_sad;
-
-    /*! \brief Disables certain ref frame pruning based on tpl.
-   *
-   * Determines whether a given ref frame is "good" based on data from the TPL
-   * model. If so, this stops selective_ref frame from pruning the given ref
-   * frame at block level.
-   */
-    //uint8_t tpl_keep_ref_frame[REF_FRAMES];
-
-    /*! \brief Reference frames picked by the square subblocks in a superblock.
-   *
-   * Keeps track of ref frames that are selected by square partition blocks
-   * within a superblock, in MI resolution. They can be used to prune ref frames
-   * for rectangular blocks.
-   */
-    //uint64_t picked_ref_frames_mask[MAX_MIB_SIZE * MAX_MIB_SIZE];
-
-    /**@}*/
-
-    /*****************************************************************************
-   * \name Partition Search
-   ****************************************************************************/
-    /**@{*/
-    //! Stores some partition-search related buffers.
-    //PartitionSearchInfo part_search_info;
-
-    /*! \brief Whether to disable some features to force a mode in current block.
-   *
-   * In some cases, our speed features can be overly aggressive and remove all
-   * modes search in the superblock. When this happens, we set
-   * must_find_valid_partition to 1 to reduce the number of speed features, and
-   * recode the superblock again.
-   */
-    //int must_find_valid_partition;
-    /**@}*/
-
-    /*****************************************************************************
-   * \name Prediction Mode Search
-   ****************************************************************************/
-    /**@{*/
-    /*! \brief Inter skip mode.
-   *
-   * Skip mode tries to use the closest forward and backward references for
-   * inter prediction. Skip here means to skip transmitting the reference
-   * frames, not to be confused with skip_txfm.
-   */
-    //int skip_mode;
-
-    /*! \brief Factors used for rd-thresholding.
-   *
-   * Determines a rd threshold to determine whether to continue searching the
-   * current mode. If the current best rd is already <= threshold, then we skip
-   * the current mode.
-   */
-    //int thresh_freq_fact[BLOCK_SIZES_ALL][MB_MODE_COUNT];
-
-    /*! \brief Tracks the winner modes in the current coding block.
-   *
-   * Winner mode is a two-pass strategy to find the best prediction mode. In the
-   * first pass, we search the prediction modes with a limited set of txfm
-   * options, and keep the top modes. These modes are called the winner modes.
-   * In the second pass, we retry the winner modes with more thorough txfm
-   * options.
-   */
-    // WinnerModeStats winner_mode_stats[AVMMAX(MAX_WINNER_MODE_COUNT_INTRA,
-    //                                          MAX_WINNER_MODE_COUNT_INTER)];
-    //! Tracks how many winner modes there are.
-    //int winner_mode_count;
-
-    /*! \brief The model used for rd-estimation to avoid txfm
-   *
-   * These are for inter_mode_rd_model_estimation, which is another two pass
-   * approach. In this speed feature, we collect data in the first couple frames
-   * to build an rd model to estimate the rdcost of a prediction model based on
-   * the residue error. Once enough data is collected, this speed feature uses
-   * the estimated rdcost to find the most performant prediction mode. Then we
-   * follow up with a second pass find the best transform for the mode.
-   * Determines if one would go with reduced complexity transform block
-   * search model to select prediction modes, or full complexity model
-   * to select transform kernel.
-   */
-    //TXFM_RD_MODEL rd_model;
-
-    /*! \brief Stores the inter mode information needed to build an rd model.
-   *
-   * These are for inter_mode_rd_model_estimation, which is another two pass
-   * approach. In this speed feature, we collect data in the first couple frames
-   * to build an rd model to estimate the rdcost of a prediction model based on
-   * the residue error. Once enough data is collected, this speed feature uses
-   * the estimated rdcost to find the most performant prediction mode. Then we
-   * follow up with a second pass find the best transform for the mode.
-   */
-    // TODO(any): try to consolidate this speed feature with winner mode
-    // processing.
-    // struct inter_modes_info *inter_modes_info;
-
-    //! A caches of results of compound type search so they can be reused later.
-    //COMP_RD_STATS comp_rd_stats[MAX_COMP_RD_STATS];
-    //! The idx for the latest compound mode in the cache \ref comp_rd_stats.
-    // int comp_rd_stats_idx;
-
-    /*! \brief Whether to recompute the luma prediction.
-   *
-   * In interpolation search, we can usually skip recalculating the luma
-   * prediction because it is already calculated by a previous predictor. This
-   * flag signifies that some modes might have been skipped, so we need to
-   * rebuild the prediction.
-   */
-    //int recalc_luma_mc_data;
-
-    /*! \brief Data structure to speed up intrabc search.
-   *
-   * Contains the hash table, hash function, and buffer used for intrabc.
-   */
-    //IntraBCHashInfo intrabc_hash_info;
-    /**@}*/
-
-    /*****************************************************************************
-   * \name MV Search
-   ****************************************************************************/
-    /**@{*/
-    /*! \brief Context used to determine the initial step size in motion search.
-   *
-   * This context is defined as the \f$l_\inf\f$ norm of the best ref_mvs for
-   * each frame.
-   */
-    //unsigned int max_mv_context[SINGLE_REF_FRAMES];
-
-    /*! \brief Limit for the range of motion vectors.
-   *
-   * These define limits to motion vector components to prevent them from
-   * extending outside the UMV borders
-   */
-    // FullMvLimits mv_limits;
-    /**@}*/
-
-    /*****************************************************************************
-   * \name Txfm Search
-   ****************************************************************************/
-    /**@{*/
-    /*! \brief Parameters that control how motion search is done.
-   *
-   * Stores various txfm search related parameters such as txfm_type, txfm_size,
-   * trellis eob search, etc.
-   */
-    //TxfmSearchParams txfm_search_params;
-
-    /*! \brief Results of the txfm searches that have been done.
-   *
-   * Caches old txfm search results and keeps the current txfm decisions to
-   * facilitate rdopt.
-   */
-    //TxfmSearchInfo txfm_search_info;
-    /**@}*/
-    /*****************************************************************************
-   * \name Misc
-   ****************************************************************************/
-    /**@{*/
-    //! Variance of the source frame.
-    //unsigned int source_variance;
-    //! SSE of the current predictor.
-    //unsigned int pred_sse[SINGLE_REF_FRAMES];
-    /*! Simple motion search buffers. */
-    //SimpleMotionDataBufs *sms_bufs;
-    /*! \brief Determines what encoding decision should be reused. */
-    //int reuse_inter_mode_cache_type;
-    /*! \brief The mode to reuse during \ref av2_rd_pick_inter_mode_sb. */
-    //MB_MODE_INFO *inter_mode_cache[NUMBER_OF_CACHED_MODES];
-    /*! \brief Whether the whole superblock is inside the frame boudnary */
-    //bool is_whole_sb;
-    /**@}*/
-
-    /*! \brief Quantization state of a transform coefficient.
-   *
-   * This structure includes the quantized value, its dequantized equivalent,
-   * the changes in cost and rate due to quantization, and flags indicating
-   * if the coefficient was quantized up and if it can be further adjusted.
-   */
-    //coeff_info *coef_info;
-    /*!\brief Number of pixels in current thread that choose palette mode in the
-   * fast encoding stage for screen content tool detemination.
-   */
-    //int palette_pixels;
-    /*! \brief Whether to prune current transform partition search. */
-    //int prune_tx_partition;
-    /*! \brief Keep records of top rdcosts of transform partition search. */
-    //int64_t top_tx_part_rd[TOP_TX_PART_COUNT];
-    /*! \brief Keep records of top rdcosts of transform partition search, which
-   * are used for pruning transform partition type evaluation in inter mode
-   * evaluation. */
-    //int64_t top_tx_part_rd_inter[MAX_TX_BLOCKS_IN_MAX_SB]
-    //                            [TOP_INTER_TX_PART_COUNT];
-} MACROBLOCK;
-
-static INLINE int is_rect_tx_allowed_bsize(BLOCK_SIZE bsize) {
-    static const char LUT[BLOCK_SIZES_ALL] = {
-        0, // BLOCK_4X4
-        1, // BLOCK_4X8
-        1, // BLOCK_8X4
-        1, // BLOCK_8X8
-        1, // BLOCK_8X16
-        1, // BLOCK_16X8
-        1, // BLOCK_16X16
-        1, // BLOCK_16X32
-        1, // BLOCK_32X16
-        1, // BLOCK_32X32
-        1, // BLOCK_32X64
-        1, // BLOCK_64X32
-        1, // BLOCK_64X64
-        1, // BLOCK_64X128
-        1, // BLOCK_128X64
-        1, // BLOCK_128X128
-        1, // BLOCK_128X256
-        1, // BLOCK_256X128
-        1, // BLOCK_256X256
-        1, // BLOCK_4X16
-        1, // BLOCK_16X4
-        1, // BLOCK_8X32
-        1, // BLOCK_32X8
-        1, // BLOCK_16X64
-        1, // BLOCK_64X16
-
-        1, // BLOCK_4X32
-        1, // BLOCK_32X4
-        1, // BLOCK_8X64
-        1, // BLOCK_64X8
-    };
-
-    return LUT[bsize];
-}
-
-static INLINE int is_rect_tx_allowed(const MACROBLOCKD* xd, const MB_MODE_INFO* mbmi) {
-    return is_rect_tx_allowed_bsize(mbmi->sb_type[xd->tree_type == CHROMA_PART]) && !xd->lossless[mbmi->segment_id];
-}
-
-static INLINE void set_blk_skip(uint8_t txb_skip[], int blk_idx, int skip) {
-    if (skip) {
-        txb_skip[blk_idx] |= 1UL;
-    } else {
-        txb_skip[blk_idx] &= ~(1UL);
-    }
-#ifndef NDEBUG
-    // Mark this block as initialized (0).
-    txb_skip[blk_idx] &= ~(1UL << 4);
-#endif
-}
-
-static INLINE int is_blk_skip(uint8_t* txb_skip, int blk_idx) {
-#ifndef NDEBUG
-    // Ensure that this block is initialized.
-    assert((txb_skip[blk_idx] & (1U << 4)) == 0);
-    // These were initialized to fixed pattern 0x11 in `av2_rd_pick_partition`.
-    // Ensure other bits are 0 to make sure there is no garbage data.
-    assert((txb_skip[blk_idx] & 0xEE) == 0);
-#endif
-    return txb_skip[blk_idx] & 1;
-}
-
-// static INLINE int should_reuse_mode(const MACROBLOCK *x, int mode_flag) {
-//   return x->reuse_inter_mode_cache_type & mode_flag;
-// }
-
+// Moved from after MACROBLOCK to before MACROBLOCK so that MACROBLOCK can
+// embed `ModeCosts mode_costs;` as a value field (uncommented for RDOQ +
+// AVM rate-cost helpers, e.g. get_cctx_type_cost / get_tx_type_cost which
+// access x->mode_costs.*). AVM upstream defines ModeCosts before MACROBLOCK
+// for the same reason; SVT's vendoring placed it after, which is incompatible
+// with a value field. Sister field CoeffCosts (line 209) is already ordered
+// correctly. This move restores AVM upstream layout.
 /*! \brief Holds the entropy costs for various modes sent to the bitstream.
  *
  * \attention This does not include the costs for mv and transformed
@@ -1035,6 +631,437 @@ typedef struct ModeCosts {
     int dpcm_uv_vert_horz_cost[2];
     /**@}*/
 } ModeCosts;
+
+typedef struct macroblock {
+    /*****************************************************************************
+   * \name Source, Buffers and Decoder
+   ****************************************************************************/
+    /**@{*/
+    /*! \brief Each of the encoding plane.
+   *
+   * An array holding the src buffer for each of plane of the current block. It
+   * also contains the txfm and quantized txfm coefficients.
+   */
+    struct macroblock_plane plane[MAX_MB_PLANE];
+
+    /*! \brief Decoder's view of current coding block.
+   *
+   * Contains the encoder's copy of what the decoder sees in the current block.
+   * Most importantly, this struct contains pointers to mbmi that is used in
+   * final bitstream packing.
+   */
+    MACROBLOCKD e_mbd;
+
+    /*! \brief Derived coding information.
+   *
+   * Contains extra information not transmitted in the bitstream but are
+   * derived. For example, this contains the stack of ref_mvs.
+   */
+    //MB_MODE_INFO_EXT *mbmi_ext;
+
+    /*! \brief Finalized mbmi_ext for the whole frame.
+   *
+   * Contains the finalized info in mbmi_ext that gets used at the frame level
+   * for bitstream packing.
+   */
+    MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame;
+
+    //! Entropy context for the current row.
+    //FRAME_CONTEXT *row_ctx;
+
+    /*! \brief Buffer of transformed coefficients
+   *
+   * Points to cb_coef_buff in the AV2_COMP struct, which contains the finalized
+   * coefficients. This is here to conveniently copy the best coefficients to
+   * frame level for bitstream packing. Since CB_COEFF_BUFFER is allocated on a
+   * superblock level, we need to combine it with cb_offset to get the proper
+   * position for the current coding block.
+   */
+    CB_COEFF_BUFFER* cb_coef_buff;
+    //! Offset of current coding block's coeff buffer relative to the sb.
+    //int cb_offset[MAX_MB_PLANE];
+
+    //! Buffer to store the best palette map.
+    //PALETTE_BUFFER *palette_buffer;
+    //! Buffer used for compound_type_rd().
+    //CompoundTypeRdBuffers comp_rd_buffer;
+    //! Buffer to store convolution during averaging process in compound mode.
+    CONV_BUF_TYPE* tmp_conv_dst;
+
+    //! Temporary buffers used to store the OPFL MV offsets.
+    //int *opfl_vxy_bufs;
+    //! Temporary buffers used to store the OPFL gradient information.
+    //int16_t *opfl_gxy_bufs;
+    //! Temporary buffers used to store intermediate prediction data calculated
+    //! during the OPFL/DMVR.
+    //uint16_t *opfl_dst_bufs;
+    /*! \brief Temporary buffer to hold prediction.
+   *
+   * Points to a buffer that is used to hold temporary prediction results. This
+   * is used to pingpong the prediction in handle_inter_mode.
+   */
+    //uint16_t *tmp_pred_bufs[2];
+
+    /*!
+   *  Buffer used for upsampled prediction.
+   */
+    //uint16_t *upsample_pred;
+    /**@}*/
+
+    /*****************************************************************************
+   * \name Rdopt Costs
+   ****************************************************************************/
+    /**@{*/
+    /*! \brief Quantization index for the current partition block.
+   *
+   * This is used to as the index to find quantization parameter for luma and
+   * chroma transformed coefficients.
+   */
+    int qindex;
+
+    /*! \brief This is the quantization index without considering deltaq of each
+   * segment. This value is same for all blocks within a superblock. If
+   * cm->delta_q_info.delta_q_present_flag is equal to 0, it is equal to frame
+   * base index.
+   */
+    int qindex_without_seg_delta;
+
+    /*! \brief Difference between frame-level qindex and current qindex.
+   *
+   *  This is used to track whether a non-zero delta for qindex is used at least
+   *  once in the current frame.
+   */
+    int delta_qindex;
+
+    /*! \brief Rate-distortion multiplier.
+   *
+   * The rd multiplier used to determine the rate-distortion trade-off. This is
+   * roughly proportional to the inverse of q-index for a given frame, but this
+   * can be manipulated for better rate-control. For example, in tune_ssim
+   * mode, this is scaled by a factor related to the variance of the current
+   * block.
+   */
+    int rdmult;
+
+    //! Energy in the current source coding block. Used to calculate \ref rdmult
+    //int mb_energy;
+    //! Energy in the current source superblock. Used to calculate \ref rdmult
+    //int sb_energy_level;
+
+    //! The rate needed to signal a mode to the bitstream.
+    ModeCosts mode_costs;
+
+    //! The rate needed to encode a new motion vector to the bitstream and some
+    //! multipliers for motion search.
+    //MvCosts mv_costs;
+
+    //! The rate needed to encode a new block vector to the bitstream and some
+    //! multipliers for motion search.
+
+    //IntraBCMvCosts dv_costs;
+    //! The rate needed to signal the txfm coefficients to the bitstream.
+    CoeffCosts coeff_costs;
+    /**@}*/
+
+    /******************************************************************************
+   * \name Segmentation
+   *****************************************************************************/
+    /**@{*/
+    /*! \brief Skip mode for the segment
+   *
+   * A syntax element of the segmentation mode. In skip_block mode, all mvs are
+   * set 0 and all txfms are skipped.
+   */
+    int seg_skip_block;
+    /**@}*/
+
+    /*****************************************************************************
+   * \name Superblock
+   ****************************************************************************/
+    /**@{*/
+    //! Information on a whole superblock level.
+    // TODO(chiyotsai@google.com): Refactor this out of macroblock
+    //SuperBlockEnc sb_enc;
+    /**@}*/
+
+    /*****************************************************************************
+   * \name Reference Frame Searc
+   ****************************************************************************/
+    /**@{*/
+    /*! \brief Sum absolute distortion of the predicted mv for each ref frame.
+   *
+   * This is used to measure how viable a reference frame is.
+   */
+    //int pred_mv_sad[SINGLE_REF_FRAMES];
+
+    //! The minimum of \ref pred_mv_sad.
+    //int best_pred_mv_sad;
+
+    /*! \brief Disables certain ref frame pruning based on tpl.
+   *
+   * Determines whether a given ref frame is "good" based on data from the TPL
+   * model. If so, this stops selective_ref frame from pruning the given ref
+   * frame at block level.
+   */
+    //uint8_t tpl_keep_ref_frame[REF_FRAMES];
+
+    /*! \brief Reference frames picked by the square subblocks in a superblock.
+   *
+   * Keeps track of ref frames that are selected by square partition blocks
+   * within a superblock, in MI resolution. They can be used to prune ref frames
+   * for rectangular blocks.
+   */
+    //uint64_t picked_ref_frames_mask[MAX_MIB_SIZE * MAX_MIB_SIZE];
+
+    /**@}*/
+
+    /*****************************************************************************
+   * \name Partition Search
+   ****************************************************************************/
+    /**@{*/
+    //! Stores some partition-search related buffers.
+    //PartitionSearchInfo part_search_info;
+
+    /*! \brief Whether to disable some features to force a mode in current block.
+   *
+   * In some cases, our speed features can be overly aggressive and remove all
+   * modes search in the superblock. When this happens, we set
+   * must_find_valid_partition to 1 to reduce the number of speed features, and
+   * recode the superblock again.
+   */
+    //int must_find_valid_partition;
+    /**@}*/
+
+    /*****************************************************************************
+   * \name Prediction Mode Search
+   ****************************************************************************/
+    /**@{*/
+    /*! \brief Inter skip mode.
+   *
+   * Skip mode tries to use the closest forward and backward references for
+   * inter prediction. Skip here means to skip transmitting the reference
+   * frames, not to be confused with skip_txfm.
+   */
+    //int skip_mode;
+
+    /*! \brief Factors used for rd-thresholding.
+   *
+   * Determines a rd threshold to determine whether to continue searching the
+   * current mode. If the current best rd is already <= threshold, then we skip
+   * the current mode.
+   */
+    //int thresh_freq_fact[BLOCK_SIZES_ALL][MB_MODE_COUNT];
+
+    /*! \brief Tracks the winner modes in the current coding block.
+   *
+   * Winner mode is a two-pass strategy to find the best prediction mode. In the
+   * first pass, we search the prediction modes with a limited set of txfm
+   * options, and keep the top modes. These modes are called the winner modes.
+   * In the second pass, we retry the winner modes with more thorough txfm
+   * options.
+   */
+    // WinnerModeStats winner_mode_stats[AVMMAX(MAX_WINNER_MODE_COUNT_INTRA,
+    //                                          MAX_WINNER_MODE_COUNT_INTER)];
+    //! Tracks how many winner modes there are.
+    //int winner_mode_count;
+
+    /*! \brief The model used for rd-estimation to avoid txfm
+   *
+   * These are for inter_mode_rd_model_estimation, which is another two pass
+   * approach. In this speed feature, we collect data in the first couple frames
+   * to build an rd model to estimate the rdcost of a prediction model based on
+   * the residue error. Once enough data is collected, this speed feature uses
+   * the estimated rdcost to find the most performant prediction mode. Then we
+   * follow up with a second pass find the best transform for the mode.
+   * Determines if one would go with reduced complexity transform block
+   * search model to select prediction modes, or full complexity model
+   * to select transform kernel.
+   */
+    //TXFM_RD_MODEL rd_model;
+
+    /*! \brief Stores the inter mode information needed to build an rd model.
+   *
+   * These are for inter_mode_rd_model_estimation, which is another two pass
+   * approach. In this speed feature, we collect data in the first couple frames
+   * to build an rd model to estimate the rdcost of a prediction model based on
+   * the residue error. Once enough data is collected, this speed feature uses
+   * the estimated rdcost to find the most performant prediction mode. Then we
+   * follow up with a second pass find the best transform for the mode.
+   */
+    // TODO(any): try to consolidate this speed feature with winner mode
+    // processing.
+    // struct inter_modes_info *inter_modes_info;
+
+    //! A caches of results of compound type search so they can be reused later.
+    //COMP_RD_STATS comp_rd_stats[MAX_COMP_RD_STATS];
+    //! The idx for the latest compound mode in the cache \ref comp_rd_stats.
+    // int comp_rd_stats_idx;
+
+    /*! \brief Whether to recompute the luma prediction.
+   *
+   * In interpolation search, we can usually skip recalculating the luma
+   * prediction because it is already calculated by a previous predictor. This
+   * flag signifies that some modes might have been skipped, so we need to
+   * rebuild the prediction.
+   */
+    //int recalc_luma_mc_data;
+
+    /*! \brief Data structure to speed up intrabc search.
+   *
+   * Contains the hash table, hash function, and buffer used for intrabc.
+   */
+    //IntraBCHashInfo intrabc_hash_info;
+    /**@}*/
+
+    /*****************************************************************************
+   * \name MV Search
+   ****************************************************************************/
+    /**@{*/
+    /*! \brief Context used to determine the initial step size in motion search.
+   *
+   * This context is defined as the \f$l_\inf\f$ norm of the best ref_mvs for
+   * each frame.
+   */
+    //unsigned int max_mv_context[SINGLE_REF_FRAMES];
+
+    /*! \brief Limit for the range of motion vectors.
+   *
+   * These define limits to motion vector components to prevent them from
+   * extending outside the UMV borders
+   */
+    // FullMvLimits mv_limits;
+    /**@}*/
+
+    /*****************************************************************************
+   * \name Txfm Search
+   ****************************************************************************/
+    /**@{*/
+    /*! \brief Parameters that control how motion search is done.
+   *
+   * Stores various txfm search related parameters such as txfm_type, txfm_size,
+   * trellis eob search, etc.
+   */
+    //TxfmSearchParams txfm_search_params;
+
+    /*! \brief Results of the txfm searches that have been done.
+   *
+   * Caches old txfm search results and keeps the current txfm decisions to
+   * facilitate rdopt.
+   */
+    //TxfmSearchInfo txfm_search_info;
+    /**@}*/
+    /*****************************************************************************
+   * \name Misc
+   ****************************************************************************/
+    /**@{*/
+    //! Variance of the source frame.
+    //unsigned int source_variance;
+    //! SSE of the current predictor.
+    //unsigned int pred_sse[SINGLE_REF_FRAMES];
+    /*! Simple motion search buffers. */
+    //SimpleMotionDataBufs *sms_bufs;
+    /*! \brief Determines what encoding decision should be reused. */
+    //int reuse_inter_mode_cache_type;
+    /*! \brief The mode to reuse during \ref av2_rd_pick_inter_mode_sb. */
+    //MB_MODE_INFO *inter_mode_cache[NUMBER_OF_CACHED_MODES];
+    /*! \brief Whether the whole superblock is inside the frame boudnary */
+    //bool is_whole_sb;
+    /**@}*/
+
+    /*! \brief Quantization state of a transform coefficient.
+   *
+   * This structure includes the quantized value, its dequantized equivalent,
+   * the changes in cost and rate due to quantization, and flags indicating
+   * if the coefficient was quantized up and if it can be further adjusted.
+   */
+    coeff_info* coef_info;
+    // SVT integration hook: per-plane coefficient rate accumulated by RDOQ
+    // (av2_encode_block_intra), read by av2_full_loop_core (tx_loop.c).
+    int svt_rdoq_rate[MAX_MB_PLANE];
+    /*!\brief Number of pixels in current thread that choose palette mode in the
+   * fast encoding stage for screen content tool detemination.
+   */
+    //int palette_pixels;
+    /*! \brief Whether to prune current transform partition search. */
+    //int prune_tx_partition;
+    /*! \brief Keep records of top rdcosts of transform partition search. */
+    //int64_t top_tx_part_rd[TOP_TX_PART_COUNT];
+    /*! \brief Keep records of top rdcosts of transform partition search, which
+   * are used for pruning transform partition type evaluation in inter mode
+   * evaluation. */
+    //int64_t top_tx_part_rd_inter[MAX_TX_BLOCKS_IN_MAX_SB]
+    //                            [TOP_INTER_TX_PART_COUNT];
+
+} MACROBLOCK;
+
+static INLINE int is_rect_tx_allowed_bsize(BLOCK_SIZE bsize) {
+    static const char LUT[BLOCK_SIZES_ALL] = {
+        0, // BLOCK_4X4
+        1, // BLOCK_4X8
+        1, // BLOCK_8X4
+        1, // BLOCK_8X8
+        1, // BLOCK_8X16
+        1, // BLOCK_16X8
+        1, // BLOCK_16X16
+        1, // BLOCK_16X32
+        1, // BLOCK_32X16
+        1, // BLOCK_32X32
+        1, // BLOCK_32X64
+        1, // BLOCK_64X32
+        1, // BLOCK_64X64
+        1, // BLOCK_64X128
+        1, // BLOCK_128X64
+        1, // BLOCK_128X128
+        1, // BLOCK_128X256
+        1, // BLOCK_256X128
+        1, // BLOCK_256X256
+        1, // BLOCK_4X16
+        1, // BLOCK_16X4
+        1, // BLOCK_8X32
+        1, // BLOCK_32X8
+        1, // BLOCK_16X64
+        1, // BLOCK_64X16
+
+        1, // BLOCK_4X32
+        1, // BLOCK_32X4
+        1, // BLOCK_8X64
+        1, // BLOCK_64X8
+    };
+
+    return LUT[bsize];
+}
+
+static INLINE int is_rect_tx_allowed(const MACROBLOCKD* xd, const MB_MODE_INFO* mbmi) {
+    return is_rect_tx_allowed_bsize(mbmi->sb_type[xd->tree_type == CHROMA_PART]) && !xd->lossless[mbmi->segment_id];
+}
+
+static INLINE void set_blk_skip(uint8_t txb_skip[], int blk_idx, int skip) {
+    if (skip) {
+        txb_skip[blk_idx] |= 1UL;
+    } else {
+        txb_skip[blk_idx] &= ~(1UL);
+    }
+#ifndef NDEBUG
+    // Mark this block as initialized (0).
+    txb_skip[blk_idx] &= ~(1UL << 4);
+#endif
+}
+
+static INLINE int is_blk_skip(uint8_t* txb_skip, int blk_idx) {
+#ifndef NDEBUG
+    // Ensure that this block is initialized.
+    assert((txb_skip[blk_idx] & (1U << 4)) == 0);
+    // These were initialized to fixed pattern 0x11 in `av2_rd_pick_partition`.
+    // Ensure other bits are 0 to make sure there is no garbage data.
+    assert((txb_skip[blk_idx] & 0xEE) == 0);
+#endif
+    return txb_skip[blk_idx] & 1;
+}
+
+// static INLINE int should_reuse_mode(const MACROBLOCK *x, int mode_flag) {
+//   return x->reuse_inter_mode_cache_type & mode_flag;
+// }
+
 
 /*! \brief Holds mv costs for encoding and motion search.
  */

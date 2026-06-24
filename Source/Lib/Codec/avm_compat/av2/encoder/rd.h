@@ -66,7 +66,19 @@ void svt_av2_fill_coeff_costs(CoeffCosts* coeff_costs, FRAME_CONTEXT* fc, int nu
 // Populate intraBC (DV) motion vector costs from CDFs.
 void svt_av2_fill_dv_costs(IntraBCMvCosts* dv_costs, const FRAME_CONTEXT* fc, MvCosts* mv_costs);
 
-// Populate inter motion vector costs from CDFs.
+// Restored from AVM upstream (av2/encoder/rd.h) — dropped during vendoring.
+// Original AVM signature:
+// int av2_compute_rd_mult_based_on_qindex(const AV2_COMP *cpi, int qindex);
+// changed signature: dropped `const AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
+//   cpi->common                          -> cm (passed in)
+//   cpi->oxcf.kf_cfg.key_freq_max        -> key_freq_max
+//   cpi->oxcf.gf_cfg.lag_in_frames       -> lag_in_frames
+int av2_compute_rd_mult_based_on_qindex(const AV2_COMMON* cm, int qindex, int key_freq_max, int lag_in_frames);
+
+// Restored from AVM upstream (av2/encoder/rd.h) — dropped during vendoring.
+void av2_get_entropy_contexts(BLOCK_SIZE plane_bsize, const struct macroblockd_plane* pd,
+                              ENTROPY_CONTEXT t_above[MAX_MIB_SIZE], ENTROPY_CONTEXT t_left[MAX_MIB_SIZE]);
+
 void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision,
                            MvCosts* mv_costs);
 int  av2_compute_rd_mult(const AV2_COMMON* cm, int qindex);

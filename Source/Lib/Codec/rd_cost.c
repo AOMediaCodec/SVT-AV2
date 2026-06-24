@@ -21,6 +21,11 @@
 #include "full_loop.h"
 #include "entropy_coding.h"
 #include "avm_compat/av2/common/entropymode.h"
+#include "svt_av2_debug_macros.h"
+#if USE_AV2_COEFF_COST
+#include "avm_compat/av2/encoder/encodetxb.h"
+#include "avm_compat/av2/common/txb_common.h"
+#endif
 
 #include <assert.h>
 
@@ -114,8 +119,54 @@ int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCos
     return eob_cost;
 }
 
+#if USE_AV2_COEFF_COST
+// Map the SVT (qcoeff, eob, contexts) into the avm MACROBLOCK view and call the avm
+// rate-cost. Used by both the eob==0 (txb-skip) and eob>0 coeff-cost paths below.
+// plane index follows the avm convention: PLANE_TYPE_Y->AVM_PLANE_Y, PLANE_TYPE_UV->AVM_PLANE_U
+// (Cr is currently costed as U; the validation gate is luma-only).
+static uint64_t av2_coeff_cost_marshal(ModeDecisionContext* ctx, PictureControlSet* pcs, const TranLow* const qcoeff,
+                                       uint16_t eob, PlaneType plane_type, TxSize transform_size, TxType transform_type,
+                                       int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag) {
+    const AV2_COMMON* const cm    = pcs->ppcs->av2_cm;
+    MACROBLOCK* const       x     = ctx->blk_ptr->av2x;
+    const int               plane = (plane_type == PLANE_TYPE_Y) ? AVM_PLANE_Y : AVM_PLANE_U;
+
+    // The avm cost reads the level/eob/mode rate tables from x; SVT keeps them in the
+    // populated md rate-estimation context. Point x at the same tables.
+    x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
+    x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
+
+    // The avm cost reads coeffs/eob from x->plane[plane] (block 0 => BLOCK_OFFSET 0).
+    uint16_t eob_scratch   = eob;
+    uint16_t bob_scratch   = 0;
+    x->plane[plane].qcoeff = (tran_low_t*)qcoeff;
+    x->plane[plane].eobs   = &eob_scratch;
+    x->plane[plane].bobs   = &bob_scratch;
+
+    const TXB_CTX txb_ctx = {.txb_skip_ctx = txb_skip_ctx, .dc_sign_ctx = dc_sign_ctx};
+
+    return (uint64_t)av2_cost_coeffs_txb(cm,
+                                         x,
+                                         plane,
+                                         /*block=*/0,
+                                         transform_size,
+                                         transform_type,
+                                         CCTX_NONE,
+                                         &txb_ctx,
+                                         reduced_transform_set_flag ? 1 : 0);
+}
+#endif
+
 static INLINE int32_t av1_cost_skip_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
-                                        TxSize transform_size, PlaneType plane_type, int16_t txb_skip_ctx) {
+                                        TxSize transform_size, PlaneType plane_type, int16_t txb_skip_ctx,
+                                        PictureControlSet* pcs) {
+#if USE_AV2_COEFF_COST
+    // eob==0: the avm cost handles the txb-skip symbol (and cctx) internally for eob==0.
+    UNUSED(allow_update_cdf);
+    UNUSED(ec_ctx);
+    return (int32_t)av2_coeff_cost_marshal(
+        ctx, pcs, NULL, /*eob=*/0, plane_type, transform_size, DCT_DCT, txb_skip_ctx, /*dc_sign_ctx=*/0, false);
+#else
     // TODO: Update cost
     UNUSED(ctx);
     UNUSED(allow_update_cdf);
@@ -123,17 +174,35 @@ static INLINE int32_t av1_cost_skip_txb(ModeDecisionContext* ctx, uint8_t allow_
     UNUSED(transform_size);
     UNUSED(plane_type);
     UNUSED(txb_skip_ctx);
+    UNUSED(pcs);
     // return 1 b/c cost can't be 0
     return 1;
+#endif
 }
 
 // Note: don't call this function when eob is 0.
 uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
                                  ModeDecisionCandidateBuffer* cand_bf, const TranLow* const qcoeff, uint16_t eob,
                                  PlaneType plane_type, TxSize transform_size, TxType transform_type,
-                                 int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag)
+                                 int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag,
+                                 PictureControlSet* pcs)
 
 {
+#if USE_AV2_COEFF_COST
+    UNUSED(allow_update_cdf);
+    UNUSED(ec_ctx);
+    UNUSED(cand_bf);
+    return av2_coeff_cost_marshal(ctx,
+                                  pcs,
+                                  qcoeff,
+                                  eob,
+                                  plane_type,
+                                  transform_size,
+                                  transform_type,
+                                  txb_skip_ctx,
+                                  dc_sign_ctx,
+                                  reduced_transform_set_flag);
+#else
     // TODO: Update coeff costs after adding new quantization/coding
     UNUSED(ctx);
     UNUSED(allow_update_cdf);
@@ -147,8 +216,10 @@ uint64_t svt_av2_cost_coeffs_txb(ModeDecisionContext* ctx, uint8_t allow_update_
     UNUSED(txb_skip_ctx);
     UNUSED(dc_sign_ctx);
     UNUSED(reduced_transform_set_flag);
+    UNUSED(pcs);
     // return 1 b/c cost can't be 0
     return 1;
+#endif
 }
 
 uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -243,10 +314,11 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
                                                         tx_type,
                                                         luma_txb_skip_context,
                                                         luma_dc_sign_context,
-                                                        reduced_transform_set_flag);
+                                                        reduced_transform_set_flag,
+                                                        pcs);
         } else {
             *y_txb_coeff_bits = av1_cost_skip_txb(
-                ctx, allow_update_cdf, ec_ctx, txsize, PLANE_TYPE_Y, luma_txb_skip_context);
+                ctx, allow_update_cdf, ec_ctx, txsize, PLANE_TYPE_Y, luma_txb_skip_context, pcs);
         }
     }
     // Estimate the rate of the transform type and coefficient for chroma Cb
@@ -267,10 +339,11 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
                                                          tx_type_uv,
                                                          cb_txb_skip_context,
                                                          cb_dc_sign_context,
-                                                         reduced_transform_set_flag);
+                                                         reduced_transform_set_flag,
+                                                         pcs);
         } else {
             *cb_txb_coeff_bits = av1_cost_skip_txb(
-                ctx, allow_update_cdf, ec_ctx, txsize_uv, PLANE_TYPE_UV, cb_txb_skip_context);
+                ctx, allow_update_cdf, ec_ctx, txsize_uv, PLANE_TYPE_UV, cb_txb_skip_context, pcs);
         }
     }
 
@@ -291,10 +364,11 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
                                                          tx_type_uv,
                                                          cr_txb_skip_context,
                                                          cr_dc_sign_context,
-                                                         reduced_transform_set_flag);
+                                                         reduced_transform_set_flag,
+                                                         pcs);
         } else {
             *cr_txb_coeff_bits = av1_cost_skip_txb(
-                ctx, allow_update_cdf, ec_ctx, txsize_uv, PLANE_TYPE_UV, cr_txb_skip_context);
+                ctx, allow_update_cdf, ec_ctx, txsize_uv, PLANE_TYPE_UV, cr_txb_skip_context, pcs);
         }
     }
 

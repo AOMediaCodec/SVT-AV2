@@ -383,6 +383,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
 #if USE_FIXED_PTX_STX
     p->enable_ist = scs->seq_header.enable_ist;
 #endif
+#if USE_AV2_PH
+    p->enable_parity_hiding = 1;
+#endif
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
@@ -427,7 +430,11 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.coded_lossless      = 0;
     cm->features.all_lossless        = 0;
     cm->features.tcq_mode            = 0;
+#if USE_AV2_PH
+    cm->features.allow_parity_hiding = 1;
+#else
     cm->features.allow_parity_hiding = 0;
+#endif
     cm->features.reduced_tx_set_used = 0;
     cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
     cm->features.fr_mv_precision = cm->features.most_probable_fr_mv_precision = MV_PRECISION_QTR_PEL;

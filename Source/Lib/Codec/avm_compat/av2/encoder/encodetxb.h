@@ -77,10 +77,9 @@ extern "C" {
  * a reduced set.
  */
 
-//int av2_cost_coeffs_txb(const AV2_COMMON *cm, const MACROBLOCK *x,
-//                        const int plane, const int block, const TX_SIZE tx_size,
-//                        const TX_TYPE tx_type, const CctxType cctx_type,
-//                        const TXB_CTX *const txb_ctx, int reduced_tx_set_used);
+int av2_cost_coeffs_txb(const AV2_COMMON* cm, const MACROBLOCK* x, const int plane, const int block,
+                        const TX_SIZE tx_size, const TX_TYPE tx_type, const CctxType cctx_type,
+                        const TXB_CTX* const txb_ctx, int reduced_tx_set_used);
 
 /*!\brief Estimate the entropy cost of coding a transform block using Laplacian
  * distribution.
@@ -465,10 +464,14 @@ uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* 
  coefficients
  * and therefore preserve the sharpness of the reconstructed block.
  */
-//int av2_optimize_txb_new(const struct AV2_COMP *cpi, MACROBLOCK *x, int plane,
-//                         int block, TX_SIZE tx_size, TX_TYPE tx_type,
-//                         CctxType cctx_type, const TXB_CTX *const txb_ctx,
-//                         int *rate_cost, int sharpness);
+// Original AVM signature:
+// int av2_optimize_txb_new(const struct AV2_COMP *cpi, MACROBLOCK *x, int plane,
+//                          int block, TX_SIZE tx_size, TX_TYPE tx_type,
+//                          CctxType cctx_type, const TXB_CTX *const txb_ctx,
+//                          int *rate_cost, int sharpness);
+// changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
+int av2_optimize_txb_new(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_type,
+                         CctxType cctx_type, const TXB_CTX* const txb_ctx, int* rate_cost, int sharpness);
 
 /*!\brief Adjust the magnitude of quantized coefficients to achieve better
  * rate-distortion (RD) trade-off if transform type is 2D IDTX.
@@ -542,9 +545,8 @@ uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* 
  *
  * \return       int            Entropy cost for cctx type
  */
-//int get_cctx_type_cost(const AV2_COMMON *cm, const MACROBLOCK *x,
-//                       const MACROBLOCKD *xd, int plane, TX_SIZE tx_size,
-//                       int block, CctxType cctx_type);
+int get_cctx_type_cost(const AV2_COMMON* cm, const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_SIZE tx_size,
+                       int block, CctxType cctx_type);
 
 /*!\brief Returns the entropy cost associated with skipping the current
  * transform block.
@@ -560,51 +562,44 @@ uint8_t av2_get_txb_entropy_context(const tran_low_t* qcoeff, const SCAN_ORDER* 
                                 current encoding macroblock
  * \param[in]    block          The index of the current transform block
  */
-//static INLINE int av2_cost_skip_txb(const CoeffCosts *coeff_costs,
-//                                    const TXB_CTX *const txb_ctx, int plane,
-//                                    TX_SIZE tx_size, MACROBLOCK *x, int block) {
-//  const TX_SIZE txs_ctx = get_txsize_entropy_ctx(tx_size);
-//  const PLANE_TYPE plane_type = get_plane_type(plane);
-//  const LV_MAP_COEFF_COST *const coeff_costs_ =
-//      &coeff_costs->coeff_costs[txs_ctx][plane_type];
-//  int txb_skip_ctx = txb_ctx->txb_skip_ctx;
-//  if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
-//    MACROBLOCKD *const xd = &x->e_mbd;
-//    const MB_MODE_INFO *mbmi = xd->mi[0];
-//    const int is_inter = is_inter_block(mbmi, xd->tree_type);
-//    const int pred_mode_ctx =
-//        (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
-//    return coeff_costs_->txb_skip_cost[pred_mode_ctx][txb_skip_ctx][1];
-//  } else {
-//    txb_skip_ctx +=
-//        (x->plane[AVM_PLANE_U].eobs[block] ? V_TXB_SKIP_CONTEXT_OFFSET : 0);
-//    return coeff_costs_->v_txb_skip_cost[txb_skip_ctx][1];
-//  }
-//}
+static INLINE int av2_cost_skip_txb(const CoeffCosts* coeff_costs, const TXB_CTX* const txb_ctx, int plane,
+                                    TX_SIZE tx_size, MACROBLOCK* x, int block) {
+    const TX_SIZE                  txs_ctx      = get_txsize_entropy_ctx(tx_size);
+    const PLANE_TYPE               plane_type   = get_plane_type(plane);
+    const LV_MAP_COEFF_COST* const coeff_costs_ = &coeff_costs->coeff_costs[txs_ctx][plane_type];
+    int                            txb_skip_ctx = txb_ctx->txb_skip_ctx;
+    if (plane == AVM_PLANE_Y || plane == AVM_PLANE_U) {
+        MACROBLOCKD* const  xd            = &x->e_mbd;
+        const MB_MODE_INFO* mbmi          = xd->mi[0];
+        const int           is_inter      = is_inter_block(mbmi, xd->tree_type);
+        const int           pred_mode_ctx = (is_inter || mbmi->fsc_mode[xd->tree_type == CHROMA_PART]) ? 1 : 0;
+        return coeff_costs_->txb_skip_cost[pred_mode_ctx][txb_skip_ctx][1];
+    } else {
+        txb_skip_ctx += (x->plane[AVM_PLANE_U].eobs[block] ? V_TXB_SKIP_CONTEXT_OFFSET : 0);
+        return coeff_costs_->v_txb_skip_cost[txb_skip_ctx][1];
+    }
+}
 
 /*!\cond */
 // These numbers are empirically obtained.
-//static const int plane_rd_mult[REF_TYPES][PLANE_TYPES] = {
-//  { 17, 13 },
-//  { 16, 10 },
-//};
+static const int plane_rd_mult[REF_TYPES][PLANE_TYPES] = {
+    {17, 13},
+    {16, 10},
+};
 /*!\endcond */
 
 // Calculate lambda for current transform block. The lambda is used by both the
 // new TCQ and legacy trellis quant in RDO
-//static INLINE int64_t av2_compute_rdmult_for_plane(int64_t base_rdmult,
-//                                                   int plane_rdmult,
-//                                                   int bit_depth, int rshift) {
-//  const int plane_rdmult_factor = plane_rdmult << (2 * (bit_depth - 8));
-//  int64_t rdmult = base_rdmult * plane_rdmult_factor + 2;
-//  rdmult = rdmult >> rshift;
-//  rdmult = clamp64(rdmult, 0, (1LL << 32) - 1);
-//  return rdmult;
-//}
+static INLINE int64_t av2_compute_rdmult_for_plane(int64_t base_rdmult, int plane_rdmult, int bit_depth, int rshift) {
+    const int plane_rdmult_factor = plane_rdmult << (2 * (bit_depth - 8));
+    int64_t   rdmult              = base_rdmult * plane_rdmult_factor + 2;
+    rdmult                        = rdmult >> rshift;
+    rdmult                        = clamp64(rdmult, 0, (1LL << 32) - 1);
+    return rdmult;
+}
 
-//int get_tx_type_cost(const MACROBLOCK *x, const MACROBLOCKD *xd, int plane,
-//                     TX_SIZE tx_size, TX_TYPE tx_type, int reduced_tx_set_used,
-//                     int eob, int bob_code, int is_fsc);
+int get_tx_type_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, int plane, TX_SIZE tx_size, TX_TYPE tx_type,
+                     int reduced_tx_set_used, int eob, int bob_code, int is_fsc);
 
 #ifdef __cplusplus
 }
