@@ -5696,6 +5696,9 @@ static void set_rate_est_ctrls(ModeDecisionContext* ctx, uint8_t rate_est_level)
         assert(0);
         break;
     }
+#if USE_AV2_RDOQ
+    ctrls->update_skip_ctx_dc_sign_ctx = 1;
+#endif
 }
 
 /*
@@ -7264,6 +7267,11 @@ uint8_t svt_aom_get_bypass_encdec_default(EncMode enc_mode, uint8_t encoder_bit_
 
 uint8_t svt_aom_get_bypass_encdec_rtc(EncMode enc_mode, uint8_t encoder_bit_depth) {
     uint8_t bypass_encdec = 1;
+#if BYPASS_ENCDEC
+    if (BYPASS_ENCDEC) {
+        return bypass_encdec;
+    }
+#endif
     if (encoder_bit_depth == SVT_EIGHT_BIT) {
         // 8bit settings
         if (enc_mode <= ENC_M2) {
@@ -7284,6 +7292,11 @@ uint8_t svt_aom_get_bypass_encdec_rtc(EncMode enc_mode, uint8_t encoder_bit_dept
 
 uint8_t svt_aom_get_bypass_encdec_allintra(EncMode enc_mode) {
     uint8_t bypass_encdec = 1;
+#if BYPASS_ENCDEC
+    if (BYPASS_ENCDEC) {
+        return bypass_encdec;
+    }
+#endif
     if (enc_mode <= ENC_M3) {
         bypass_encdec = 0;
     } else {

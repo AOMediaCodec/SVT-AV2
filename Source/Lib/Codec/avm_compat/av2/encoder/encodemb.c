@@ -35,6 +35,7 @@
 #include "av2/encoder/encodetxb.h"
 #include "av2/encoder/hybrid_fwd_txfm.h"
 #include "av2/encoder/rd.h"
+#include "restoration.h"
 
 // #include "av2/encoder/rdopt.h"
 // #include "av2/encoder/rdopt_utils.h"
@@ -379,40 +380,44 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
 //                                 rate_cost, cpi->oxcf.algo_cfg.sharpness);
 // }
 //
-// /*
-//  This function performs coefficient optimization over the quantized coefficient
-//  samples when the transform type is trigonometric along at least 1 dimension.
-//  Returns skip cost if EOB=0, otherwise moves the last position index closer to
-//  the end of block by shrinking the number of coefficient samples to be encoded.
-//  */
+/*
+ This function performs coefficient optimization over the quantized coefficient
+ samples when the transform type is trigonometric along at least 1 dimension.
+ Returns skip cost if EOB=0, otherwise moves the last position index closer to
+ the end of block by shrinking the number of coefficient samples to be encoded.
+ */
+// Original AVM signature:
 // int av2_optimize_b(const struct AV2_COMP *cpi, MACROBLOCK *x, int plane,
 //                    int block, TX_SIZE tx_size, TX_TYPE tx_type,
 //                    CctxType cctx_type, const TXB_CTX *const txb_ctx,
-//                    int *rate_cost) {
-//   MACROBLOCKD *const xd = &x->e_mbd;
-//   struct macroblock_plane *const p = &x->plane[plane];
-//   const int eob = p->eobs[block];
-//   const int segment_id = xd->mi[0]->segment_id;
-//
-//   if (eob == 0 || !cpi->optimize_seg_arr[segment_id] ||
-//       xd->lossless[segment_id]) {
-//     *rate_cost =
-//         av2_cost_skip_txb(&x->coeff_costs, txb_ctx, plane, tx_size, x, block);
-//     *rate_cost += get_cctx_type_cost(&cpi->common, x, xd, plane, tx_size, block,
-//                                      cctx_type);
-//     return eob;
-//   }
-//   const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-//   int use_tcq = tcq_enable(cpi->common.features.tcq_mode,
-//                            xd->lossless[segment_id], plane, tx_class);
-//   if (use_tcq) {
-//     return av2_trellis_quant(cpi, x, plane, block, tx_size, tx_type, cctx_type,
-//                              txb_ctx, rate_cost, cpi->oxcf.algo_cfg.sharpness);
-//   } else
-//     return av2_optimize_txb_new(cpi, x, plane, block, tx_size, tx_type,
-//                                 cctx_type, txb_ctx, rate_cost,
-//                                 cpi->oxcf.algo_cfg.sharpness);
-// }
+//                    int *rate_cost);
+// changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
+// SVT does not port AV2_COMP. SVT-side hard constants inlined:
+//   cpi->optimize_seg_arr[*]      -> true (RDOQ enabled for all segments)
+//   cpi->oxcf.algo_cfg.sharpness  -> 0
+//   cpi->common.features.tcq_mode -> 0 (TCQ path commented out)
+int av2_optimize_b(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_type,
+                   CctxType cctx_type, const TXB_CTX* const txb_ctx, int* rate_cost) {
+    MACROBLOCKD* const             xd         = &x->e_mbd;
+    struct macroblock_plane* const p          = &x->plane[plane];
+    const int                      eob        = p->eobs[block];
+    const int                      segment_id = xd->mi[0]->segment_id;
+    if (eob == 0 || /* !cpi->optimize_seg_arr[segment_id] || */
+        xd->lossless[segment_id]) {
+        *rate_cost = av2_cost_skip_txb(&x->coeff_costs, txb_ctx, plane, tx_size, x, block);
+        *rate_cost += get_cctx_type_cost(cm, x, xd, plane, tx_size, block, cctx_type);
+        return eob;
+    }
+    // const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+    // int use_tcq = tcq_enable(cm->features.tcq_mode,
+    //                          xd->lossless[segment_id], plane, tx_class);
+    // if (use_tcq) {
+    //   return av2_trellis_quant(cpi, x, plane, block, tx_size, tx_type, cctx_type,
+    //                            txb_ctx, rate_cost, cpi->oxcf.algo_cfg.sharpness);
+    // } else
+    return av2_optimize_txb_new(
+        cm, x, plane, block, tx_size, tx_type, cctx_type, txb_ctx, rate_cost, 0 /*cpi->oxcf.algo_cfg.sharpness*/);
+}
 
 // This function returns the multiplier of dequantization for current position.
 //static INLINE int get_dqv(const int32_t *dequant, int coeff_idx,
@@ -539,102 +544,95 @@ const int DROPOUT_MULTIPLIER_MAX    = 8; // Max multiplier on number of zeros.
 const int DROPOUT_MULTIPLIER_MIN    = 2; // Min multiplier on number of zeros.
 const int DROPOUT_MULTIPLIER_Q_BASE = 32; // Base Q to compute multiplier.
 
-// void av2_dropout_qcoeff(MACROBLOCK *mb, int plane, int block, TX_SIZE tx_size,
-//                         TX_TYPE tx_type, int qindex) {
-//   const struct macroblock_plane *const p = &mb->plane[plane];
-//   tran_low_t *const qcoeff = p->qcoeff + BLOCK_OFFSET(block);
-//   tran_low_t *const dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
-//   const int tx_width = tx_size_wide[tx_size];
-//   const int tx_height = tx_size_high[tx_size];
-//   const int max_eob = av2_get_max_eob(tx_size);
-//   const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-//
-//   // Early return if `qindex` is out of range.
-//   if (qindex > DROPOUT_Q_MAX || qindex < DROPOUT_Q_MIN) {
-//     return;
-//   }
-//
-//   // Compute number of zeros used for dropout judgement.
-//   const int base_size = AVMMAX(tx_width, tx_height);
-//   const int multiplier = CLIP(qindex / DROPOUT_MULTIPLIER_Q_BASE,
-//                               DROPOUT_MULTIPLIER_MIN, DROPOUT_MULTIPLIER_MAX);
-//   const int dropout_num_before =
-//       multiplier *
-//       CLIP(base_size, DROPOUT_BEFORE_BASE_MIN, DROPOUT_BEFORE_BASE_MAX);
-//   const int dropout_num_after =
-//       multiplier *
-//       CLIP(base_size, DROPOUT_AFTER_BASE_MIN, DROPOUT_AFTER_BASE_MAX);
-//
-//   // Early return if there are not enough non-zero coefficients.
-//   if (p->eobs[block] == 0 || p->eobs[block] <= dropout_num_before) {
-//     return;
-//   }
-//
-//   int count_zeros_before = 0;
-//   int count_zeros_after = 0;
-//   int count_nonzeros = 0;
-//   // Index of the first non-zero coefficient after sufficient number of
-//   // continuous zeros. If equals to `-1`, it means number of leading zeros
-//   // hasn't reach `dropout_num_before`.
-//   int idx = -1;
-//   int eob = 0;  // New end of block.
-//
-//   for (int i = 0; i < p->eobs[block]; ++i) {
-//     const int scan_idx = scan_order->scan[i];
-//     if (qcoeff[scan_idx] > DROPOUT_COEFF_MAX) {  // Keep large coefficients.
-//       count_zeros_before = 0;
-//       count_zeros_after = 0;
-//       idx = -1;
-//       eob = i + 1;
-//     } else if (qcoeff[scan_idx] == 0) {  // Count zeros.
-//       if (idx == -1) {
-//         ++count_zeros_before;
-//       } else {
-//         ++count_zeros_after;
-//       }
-//     } else {  // Count non-zeros.
-//       if (count_zeros_before >= dropout_num_before) {
-//         idx = (idx == -1) ? i : idx;
-//         ++count_nonzeros;
-//       } else {
-//         count_zeros_before = 0;
-//         eob = i + 1;
-//       }
-//     }
-//
-//     // Handle continuity.
-//     if (count_nonzeros > DROPOUT_CONTINUITY_MAX) {
-//       count_zeros_before = 0;
-//       count_zeros_after = 0;
-//       idx = -1;
-//       eob = i + 1;
-//     }
-//
-//     // Handle the trailing zeros after original end of block.
-//     if (idx != -1 && i == p->eobs[block] - 1) {
-//       count_zeros_after += (max_eob - p->eobs[block]);
-//     }
-//
-//     // Set redundant coefficients to zeros if needed.
-//     if (count_zeros_after >= dropout_num_after) {
-//       for (int j = idx; j <= i; ++j) {
-//         qcoeff[scan_order->scan[j]] = 0;
-//         dqcoeff[scan_order->scan[j]] = 0;
-//       }
-//       count_zeros_before += (i - idx + 1);
-//       count_zeros_after = 0;
-//       count_nonzeros = 0;
-//     } else if (i == p->eobs[block] - 1) {
-//       eob = i + 1;
-//     }
-//   }
-//
-//   if (eob != p->eobs[block]) {
-//     p->eobs[block] = eob;
-//     p->txb_entropy_ctx[block] =
-//         av2_get_txb_entropy_context(qcoeff, scan_order, eob);
-//   }
-// }
+void av2_dropout_qcoeff(MACROBLOCK* mb, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_type, int qindex) {
+    const struct macroblock_plane* const p          = &mb->plane[plane];
+    tran_low_t* const                    qcoeff     = p->qcoeff + BLOCK_OFFSET(block);
+    tran_low_t* const                    dqcoeff    = p->dqcoeff + BLOCK_OFFSET(block);
+    const int                            tx_width   = tx_size_wide[tx_size];
+    const int                            tx_height  = tx_size_high[tx_size];
+    const int                            max_eob    = av2_get_max_eob(tx_size);
+    const SCAN_ORDER* const              scan_order = get_scan(tx_size, tx_type);
+
+    // Early return if `qindex` is out of range.
+    if (qindex > DROPOUT_Q_MAX || qindex < DROPOUT_Q_MIN) {
+        return;
+    }
+
+    // Compute number of zeros used for dropout judgement.
+    const int base_size  = AVMMAX(tx_width, tx_height);
+    const int multiplier = CLIP(qindex / DROPOUT_MULTIPLIER_Q_BASE, DROPOUT_MULTIPLIER_MIN, DROPOUT_MULTIPLIER_MAX);
+    const int dropout_num_before = multiplier * CLIP(base_size, DROPOUT_BEFORE_BASE_MIN, DROPOUT_BEFORE_BASE_MAX);
+    const int dropout_num_after  = multiplier * CLIP(base_size, DROPOUT_AFTER_BASE_MIN, DROPOUT_AFTER_BASE_MAX);
+
+    // Early return if there are not enough non-zero coefficients.
+    if (p->eobs[block] == 0 || p->eobs[block] <= dropout_num_before) {
+        return;
+    }
+
+    int count_zeros_before = 0;
+    int count_zeros_after  = 0;
+    int count_nonzeros     = 0;
+    // Index of the first non-zero coefficient after sufficient number of
+    // continuous zeros. If equals to `-1`, it means number of leading zeros
+    // hasn't reach `dropout_num_before`.
+    int idx = -1;
+    int eob = 0; // New end of block.
+
+    for (int i = 0; i < p->eobs[block]; ++i) {
+        const int scan_idx = scan_order->scan[i];
+        if (qcoeff[scan_idx] > DROPOUT_COEFF_MAX) { // Keep large coefficients.
+            count_zeros_before = 0;
+            count_zeros_after  = 0;
+            idx                = -1;
+            eob                = i + 1;
+        } else if (qcoeff[scan_idx] == 0) { // Count zeros.
+            if (idx == -1) {
+                ++count_zeros_before;
+            } else {
+                ++count_zeros_after;
+            }
+        } else { // Count non-zeros.
+            if (count_zeros_before >= dropout_num_before) {
+                idx = (idx == -1) ? i : idx;
+                ++count_nonzeros;
+            } else {
+                count_zeros_before = 0;
+                eob                = i + 1;
+            }
+        }
+
+        // Handle continuity.
+        if (count_nonzeros > DROPOUT_CONTINUITY_MAX) {
+            count_zeros_before = 0;
+            count_zeros_after  = 0;
+            idx                = -1;
+            eob                = i + 1;
+        }
+
+        // Handle the trailing zeros after original end of block.
+        if (idx != -1 && i == p->eobs[block] - 1) {
+            count_zeros_after += (max_eob - p->eobs[block]);
+        }
+
+        // Set redundant coefficients to zeros if needed.
+        if (count_zeros_after >= dropout_num_after) {
+            for (int j = idx; j <= i; ++j) {
+                qcoeff[scan_order->scan[j]]  = 0;
+                dqcoeff[scan_order->scan[j]] = 0;
+            }
+            count_zeros_before += (i - idx + 1);
+            count_zeros_after = 0;
+            count_nonzeros    = 0;
+        } else if (i == p->eobs[block] - 1) {
+            eob = i + 1;
+        }
+    }
+
+    if (eob != p->eobs[block]) {
+        p->eobs[block]            = eob;
+        p->txb_entropy_ctx[block] = av2_get_txb_entropy_context(qcoeff, scan_order, eob);
+    }
+}
 //
 static AV2_QUANT_FACADE quant_func_list[AV2_XFORM_QUANT_TYPES] = {
     av2_highbd_quantize_fp_facade,
@@ -1427,7 +1425,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     //uint16_t *bob_code = &p->bobs[block];
     const int dst_stride = pd->dst.stride;
     uint16_t* dst        = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-    //int dummy_rate_cost = 0;
+    int       dummy_rate_cost = 0;
 
     //av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
 
@@ -1537,8 +1535,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 
     // } else {
     {
-        //const ENTROPY_CONTEXT *a = &args->ta[blk_col];
-        //const ENTROPY_CONTEXT *l = &args->tl[blk_row];
+        const ENTROPY_CONTEXT* a = &args->ta[blk_col];
+        const ENTROPY_CONTEXT* l = &args->tl[blk_row];
         tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
         TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
         //is_stat_generation_stage(cpi) ? DCT_DCT : get_primary_tx_type(tx_type);
@@ -1605,23 +1603,25 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         //                         (INTRA_BLOCK_OPT_TYPE == DROPOUT_OPT ||
         //                          INTRA_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT));
 
-        // if (quant_param.use_optimize_b && do_trellis) {
-        //   TXB_CTX txb_ctx;
-        //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-        //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-        //                   cm->seq_params.enable_fsc);
-        //   if (fsc_mode)
-        //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type, &txb_ctx,
-        //                      &dummy_rate_cost);
-        //   else
-        //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type, CCTX_NONE,
-        //                    &txb_ctx, &dummy_rate_cost);
-        // }
+        if (quant_param.use_optimize_b /* && do_trellis */) {
+            TXB_CTX txb_ctx;
+            //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
+            //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+            //                   cm->seq_params.enable_fsc);
+            get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0 /*cm->seq_params.enable_fsc*/);
+            //   if (fsc_mode)
+            //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type, &txb_ctx,
+            //                      &dummy_rate_cost);
+            //   else
+            //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type, CCTX_NONE,
+            //                    &txb_ctx, &dummy_rate_cost);
+            av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &dummy_rate_cost);
+            // }
+        }
 
-        // if (do_dropout && !fsc_mode && !enable_parity_hiding) {
-        //   av2_dropout_qcoeff(x, plane, block, tx_size, tx_type,
-        //                      cm->quant_params.base_qindex);
-        // }
+        if (/*do_dropout && !fsc_mode && !enable_parity_hiding*/ 1) {
+            av2_dropout_qcoeff(x, plane, block, tx_size, tx_type, cm->quant_params.base_qindex);
+        }
         // make sure recon is correct at the encoder
         if (*eob == 1 && tx_type != 0 && plane == 0) {
             xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = DCT_DCT;
@@ -1634,20 +1634,22 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             /*av2_setup_qmatrix(&cm->quant_params, xd, plane, tx_size, tx_type,
                              &quant_param);*/
             av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
-            // if (quant_param.use_optimize_b && do_trellis) {
-            //   TXB_CTX txb_ctx;
-            //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-            //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-            //                   cm->seq_params.enable_fsc);
-            //   if (fsc_mode)
-            //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type,
-            //                      &txb_ctx, &dummy_rate_cost);
-            //   else
-            //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type,
-            //                    CCTX_NONE, &txb_ctx, &dummy_rate_cost
-
-            //     );
-            // }
+            if (quant_param.use_optimize_b /* && do_trellis */) {
+                TXB_CTX txb_ctx;
+                //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
+                //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
+                //                   cm->seq_params.enable_fsc);
+                get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0 /*cm->seq_params.enable_fsc*/);
+                //   if (fsc_mode)
+                //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type,
+                //                      &txb_ctx, &dummy_rate_cost);
+                //   else
+                //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type,
+                //                    CCTX_NONE, &txb_ctx, &dummy_rate_cost
+                //     );
+                av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &dummy_rate_cost);
+                // }
+            }
             // if (do_dropout && !fsc_mode && !enable_parity_hiding) {
             //   av2_dropout_qcoeff(x, plane, block, tx_size, tx_type,
             //                      cm->quant_params.base_qindex);
@@ -1656,7 +1658,22 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         // if (!quant_param.use_optimize_b && enable_parity_hiding) {
         //   parity_hiding_trellis_off(cpi, x, plane, block, tx_size, tx_type);
         // }
+        // For non-RDOQ planes (chroma when chroma RDOQ is off), compute
+        // coefficient rate so the RD cost in tx_loop.c includes all planes.
+#if USE_AV2_RDOQ
+        if (!quant_param.use_optimize_b) {
+            TXB_CTX txb_ctx;
+            get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0 /*cm->seq_params.enable_fsc*/);
+            dummy_rate_cost = av2_cost_coeffs_txb(
+                cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, is_reduced_tx_set_used(cm, plane_type));
+        }
+#endif
     }
+    // SVT bridge: accumulate per-TU rate into svt_rdoq_rate so tx_loop.c
+    // can build an RD cost from all planes. Luma rate comes from the RDOQ
+    // trellis (av2_optimize_b), chroma from av2_cost_coeffs_txb above.
+    // Must live here because dummy_rate_cost is local to this per-TU callback.
+    x->svt_rdoq_rate[plane] += dummy_rate_cost;
 
     if (*eob) {
         av2_inverse_transform_block(
@@ -1735,9 +1752,16 @@ void av2_encode_intra_block_plane(const AV2_COMMON* cm, MACROBLOCK* x, BLOCK_SIZ
     struct encode_b_args arg         = {cm, x, NULL, skip_txfm, ta, tl, dry_run, enable_optimize_b};
     const BLOCK_SIZE     plane_bsize = get_mb_plane_block_size(xd, xd->mi[0], plane, ss_x, ss_y);
     (void)bsize;
+    // Original AVM guard: if (enable_optimize_b)
+    // With USE_AV2_RDOQ: always derive entropy contexts — needed for
+    // av2_cost_coeffs_txb rate computation even when RDOQ trellis is off (chroma).
+#if USE_AV2_RDOQ
+    av2_get_entropy_contexts(plane_bsize, pd, ta, tl);
+#else
     if (enable_optimize_b) {
-        //av2_get_entropy_contexts(plane_bsize, pd, ta, tl);
+        av2_get_entropy_contexts(plane_bsize, pd, ta, tl);
     }
+#endif
     if (plane == AVM_PLANE_Y && !xd->lossless[xd->mi[0]->segment_id]) {
         MB_MODE_INFO* mbmi        = xd->mi[0];
         const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];

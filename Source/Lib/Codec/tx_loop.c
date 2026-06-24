@@ -19,10 +19,13 @@
 #include "rd_cost.h"
 #include "sequence_control_set.h"
 #include "tx_loop.h"
+#include "aom_dsp_rtcd.h" // svt_av2_compute_cul_level
 
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/av2_quantize.h"
-#include "avm_compat/av2/encoder/encodemb.h"
+#include "avm_compat/av2/encoder/encodemb.h" // RUN_TYPE, TRELLIS_OPT_TYPE, dry-run/trellis enums
+#include "avm_compat/av2/encoder/rd.h"
+#include "avm_compat/av2/common/txb_common.h" // get_txb_ctx + ENTROPY_CONTEXT (vendored)
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
@@ -277,7 +280,17 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bheight_uv);
 #endif
     for (int plane = start_plane; plane < end_plane; ++plane) {
-        av2_encode_intra_block_plane(pcs->ppcs->av2_cm, x, bsize, plane, OUTPUT_ENABLED, NO_TRELLIS_OPT);
+        av2_encode_intra_block_plane(pcs->ppcs->av2_cm,
+                                     x,
+                                     bsize,
+                                     plane,
+                                     OUTPUT_ENABLED,
+#if USE_AV2_RDOQ
+                                     plane == 0 ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
+#else
+                                     NO_TRELLIS_OPT
+#endif
+        );
     }
     copy_xd_recon_to_cand_buffer(xd, ctx, cand_bf);
 
@@ -364,6 +377,55 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     cand_bf->u_has_coeff = 0;
     cand_bf->v_has_coeff = 0;
 
+#if USE_AV2_RDOQ
+    // RDOQ needs cost tables, base lambda, and a scratch coef_info buffer
+    // on the MACROBLOCK. SVT keeps the tables on MdRateEstimationContext
+    // (per-thread MD ctx) and the lambda in ctx->full_lambda_md; just point
+    // x at them. coef_info is a per-coefficient parity-hiding scratch buffer
+    // sized for MAX_TX_SQUARE (64x64 = 4096 entries). The init loop in
+    // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
+    // though parity hiding is off in SVT, so the pointer must be valid.
+    // _Thread_local because MD runs on multiple worker threads.
+    static _Thread_local coeff_info rdoq_coef_info_buf[MAX_TX_SQUARE];
+    x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
+    x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
+    (void)full_lambda;
+    x->rdmult    = av2_compute_rd_mult_based_on_qindex(pcs->ppcs->av2_cm,
+                                                       pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
+                                                       pcs->scs->allintra ? 0 : 1,
+                                                       pcs->scs->static_config.pred_structure == 1 ? 0 : 1);
+    x->coef_info = rdoq_coef_info_buf;
+
+    // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
+    // so the vendored av2_get_entropy_contexts (restored in rd.c) can
+    // memcpy real neighbor context into local ta[]/tl[]. The vendored
+    // get_txb_ctx then derives TXB_CTX from those arrays directly.
+    {
+        for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+            NeighborArrayUnit*        na = (plane == 0)
+                ? ctx->luma_dc_sign_level_coeff_na
+                : (plane == 1 ? ctx->cb_dc_sign_level_coeff_na : ctx->cr_dc_sign_level_coeff_na);
+            struct macroblockd_plane* pd = &xd->plane[plane];
+            if (na) {
+                const uint32_t org_x      = (plane == 0) ? ctx->blk_org_x : (ctx->round_origin_x >> 1);
+                const uint32_t org_y      = (plane == 0) ? ctx->blk_org_y : (ctx->round_origin_y >> 1);
+                const uint32_t top_idx    = get_neighbor_array_unit_top_index(na, org_x);
+                const uint32_t left_idx   = get_neighbor_array_unit_left_index(na, org_y);
+                pd->above_entropy_context = (ENTROPY_CONTEXT*)(na->top_array + top_idx);
+                pd->left_entropy_context  = (ENTROPY_CONTEXT*)(na->left_array + left_idx);
+            } else {
+                pd->above_entropy_context = NULL;
+                pd->left_entropy_context  = NULL;
+            }
+        }
+    }
+    // Ensure xd->is_chroma_ref is set so av2_encode_intra_block_plane runs the
+    // chroma planes. Without this, the vendored function returns early at
+    // `if (plane && !xd->is_chroma_ref) return;`, skipping U/V RDOQ entirely.
+    x->e_mbd.is_chroma_ref = ctx->has_uv ? 1 : 0;
+    memset(x->svt_rdoq_rate, 0, sizeof(x->svt_rdoq_rate));
+#endif
+
     //if(cand_bf->cand->mbmi.mode == NEWMV){
     //copy_cand_pred_to_xd_dst_buffer(&ctx->blk_ptr->av2x->e_mbd, ctx, cand_bf);
     //printf("");
@@ -431,6 +493,42 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 *cand_bf->full_cost = cand_bf->full_dist;
             }
         }
+
+#if USE_AV2_RDOQ
+        // cul_level feedback: after RDOQ modifies qcoeff in place, compute the
+        // per-TU cul_level from the RDOQ output and store on cand_bf->quant_dc.
+        // SVT's block-finalize (update_ctx_na_from_blk) then propagates these
+        // bytes into the MD dc_sign_level_coeff NA so the next block's RDOQ
+        // sees real post-RDOQ neighbor context. Without this the NA carries
+        // pre-RDOQ values -> context drifts across blocks.
+        {
+            const TX_SIZE     tx_size_y_fb  = (TX_SIZE)tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
+            const TX_SIZE     tx_size_uv_fb = (TX_SIZE)av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
+            const TxType      tx_type_dctdc = DCT_DCT; // bring-up: DCT_DCT only
+            const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, tx_type_dctdc);
+            const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, tx_type_dctdc);
+            MACROBLOCK*       x_fb          = ctx->blk_ptr->av2x;
+            // Single-TU bring-up (USE_FIXED_PART=8): txb_itr=0 only.
+            uint16_t eob_y         = x_fb->plane[0].eobs[0];
+            uint16_t eob_u         = x_fb->plane[1].eobs[0];
+            uint16_t eob_v         = x_fb->plane[2].eobs[0];
+            cand_bf->quant_dc.y[0] = (int8_t)svt_av2_compute_cul_level(
+                so_y->scan, (const int32_t*)x_fb->plane[0].qcoeff, &eob_y);
+            cand_bf->quant_dc.u[0] = (int8_t)svt_av2_compute_cul_level(
+                so_uv->scan, (const int32_t*)x_fb->plane[1].qcoeff, &eob_u);
+            cand_bf->quant_dc.v[0] = (int8_t)svt_av2_compute_cul_level(
+                so_uv->scan, (const int32_t*)x_fb->plane[2].qcoeff, &eob_v);
+        }
+
+        // Compute RD cost from RDOQ coeff rate + pixel distortion.
+        // Pixel SSE needs << (2 * QUANT_TABLE_BITS) to match the transform-domain
+        // scale that rdmult is calibrated for (QUANT_TABLE_BITS = 3).
+        {
+            int64_t total_rate    = (int64_t)x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
+            int64_t dist          = (int64_t)cand_bf->full_dist << (2 * 3);
+            *(cand_bf->full_cost) = (uint64_t)RDCOST(x->rdmult, total_rate, dist);
+        }
+#endif
 
         return;
     }

@@ -131,13 +131,11 @@ static INLINE int avm_get_qmlevel(int qindex, int first, int last, avm_bit_depth
 //                             int qmlevel, int plane, TX_SIZE tx_size);
 
 // // Get either local / global dequant matrix as appropriate.
-// const qm_val_t *av2_get_iqmatrix(const struct CommonQuantParams *quant_params,
-//                                  const struct macroblockd *xd, int plane,
-//                                  TX_SIZE tx_size, TX_TYPE tx_type);
+const qm_val_t* av2_get_iqmatrix(const struct CommonQuantParams* quant_params, const struct macroblockd* xd, int plane,
+                                 TX_SIZE tx_size, TX_TYPE tx_type);
 // // Get either local / global quant matrix as appropriate.
-// const qm_val_t *av2_get_qmatrix(const struct CommonQuantParams *quant_params,
-//                                 const struct macroblockd *xd, int plane,
-//                                 TX_SIZE tx_size, TX_TYPE tx_type);
+const qm_val_t* av2_get_qmatrix(const struct CommonQuantParams* quant_params, const struct macroblockd* xd, int plane,
+                                TX_SIZE tx_size, TX_TYPE tx_type);
 
 // extern const qm_val_t predefined_iwt_matrix_ref[NUM_QM_LEVELS - 1][2]
 //                                                [QM_TOTAL_SIZE];

@@ -20,7 +20,13 @@
 #include "object.h"
 
 #if CONFIG_EXTQUANT
+#if USE_AV2_RDOQ
+#define RDMULT_FROM_Q2_NUM 84
+#else
 #define RDMULT_FROM_Q2_NUM 96
+#endif
+#define RDMULT_FROM_Q2_NUM_AI 80
+#define RDMULT_FROM_Q2_NUM_LD 82
 #define RDMULT_FROM_Q2_DEN 32
 
 #define MAX_Q_INDEX 255
