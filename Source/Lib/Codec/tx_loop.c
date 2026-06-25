@@ -280,15 +280,35 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bheight_uv);
 #endif
     for (int plane = start_plane; plane < end_plane; ++plane) {
-        av2_encode_intra_block_plane(pcs->ppcs->av2_cm,
-                                     x,
-                                     bsize,
-                                     plane,
-                                     OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-                                     plane == 0 ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
+        // Populate xd->tmp_sign from U's quantized coefficients before V's
+        // RDOQ runs. The RDOQ trellis uses v_dc_sign_cost[tmp_sign[pos]] for
+        // V's DC sign cost, conditioned on U's coefficient signs. tmp_sign is
+        // normally set during bitstream writing (av2_write_sig_txtype), which
+        // runs after MD — so it's stale here. Fill it from U's qcoeff so V's
+        // RDOQ sees correct cross-component context.
+        if (plane == AVM_PLANE_V) {
+            TX_SIZE           chroma_tx = av2_get_tx_size(AVM_PLANE_U, xd);
+            int               n_coeffs  = av2_get_max_eob(chroma_tx);
+            const tran_low_t* u_qcoeff  = x->plane[AVM_PLANE_U].qcoeff;
+            memset(xd->tmp_sign, 0, n_coeffs * sizeof(xd->tmp_sign[0]));
+            for (int i = 0; i < n_coeffs; i++) {
+                if (u_qcoeff[i] != 0) {
+                    xd->tmp_sign[i] = (u_qcoeff[i] < 0) ? 2 : 1;
+                }
+            }
+        }
+#endif
+        av2_encode_intra_block_plane(
+            pcs->ppcs->av2_cm,
+            x,
+            bsize,
+            plane,
+            OUTPUT_ENABLED,
+#if USE_AV2_RDOQ
+            (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
 #else
-                                     NO_TRELLIS_OPT
+            NO_TRELLIS_OPT
 #endif
         );
     }
