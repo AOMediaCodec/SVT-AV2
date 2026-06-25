@@ -408,6 +408,26 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     // Initial Rate Estimation of the quantized coefficients
     ppcs->av2_cm->seq_params.monochrome = 0;
     svt_av2_fill_coeff_costs(&md_rate_est_ctx->coeff_costs, &pcs->md_frame_context, av2_num_planes(ppcs->av2_cm));
+
+#if USE_AV2_RDOQ
+    // AV2 uses v_txb_skip_cdf for the V plane — a separate CDF designed for
+    // cross-chroma transform (CCTX) where V is nearly always zero. With CCTX
+    // disabled, the default v_txb_skip priors have ~95% skip bias, causing the
+    // RDOQ trellis to aggressively zero V coefficients. Override with the
+    // regular (intra) txb_skip costs so V gets balanced RD decisions.
+    if (!ppcs->av2_cm->seq_params.enable_cctx) {
+        for (int tx_size = 0; tx_size < TX_SIZES; ++tx_size) {
+            for (int pt = 0; pt < PLANE_TYPES; ++pt) {
+                LV_MAP_COEFF_COST* pcost = &md_rate_est_ctx->coeff_costs.coeff_costs[tx_size][pt];
+                for (int ctx = 0; ctx < V_TXB_SKIP_CONTEXTS; ++ctx) {
+                    int base_ctx                   = ctx % V_TXB_SKIP_CONTEXT_OFFSET;
+                    pcost->v_txb_skip_cost[ctx][0] = pcost->txb_skip_cost[0][base_ctx][0];
+                    pcost->v_txb_skip_cost[ctx][1] = pcost->txb_skip_cost[0][base_ctx][1];
+                }
+            }
+        }
+    }
+#endif
 }
 
 // Perform initializations needed for MD
