@@ -268,7 +268,6 @@ void svt_aom_init_enc_dec_segement(PictureParentControlSet* ppcs) {
     }
 }
 
-
 /* Picture Manager Kernel */
 
 /***************************************************************************************************

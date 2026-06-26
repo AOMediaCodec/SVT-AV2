@@ -396,8 +396,10 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     svt_av2_fill_lr_rates(&md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
     // Initial Rate Estimation of the Motion vectors
-    svt_av2_fill_mv_costs(&pcs->md_frame_context, ppcs->av2_cm->features.cur_frame_force_integer_mv,
-        ppcs->av2_cm->features.fr_mv_precision, &md_rate_est_ctx->mv_costs);
+    svt_av2_fill_mv_costs(&pcs->md_frame_context,
+                          ppcs->av2_cm->features.cur_frame_force_integer_mv,
+                          ppcs->av2_cm->features.fr_mv_precision,
+                          &md_rate_est_ctx->mv_costs);
     ppcs->av2_cm->features.allow_intrabc = 0;
     if (ppcs->av2_cm->features.allow_intrabc) {
         svt_av2_fill_dv_costs(&md_rate_est_ctx->dv_costs, &pcs->md_frame_context, &md_rate_est_ctx->mv_costs);
@@ -750,7 +752,8 @@ static void av1_setup_motion_field(Av1Common* cm, PictureControlSet* pcs) {
         }
     }
 
-    if (SV1_get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF2_FRAME - SV1_LAST_FRAME], cur_order_hint) > 0) {
+    if (SV1_get_relative_dist(order_hint_info, ref_order_hint[SV1_ALTREF2_FRAME - SV1_LAST_FRAME], cur_order_hint) >
+        0) {
         if (motion_field_projection(cm, pcs, SV1_ALTREF2_FRAME, 0)) {
             --ref_stamp;
         }

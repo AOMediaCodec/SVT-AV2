@@ -1056,7 +1056,8 @@ void SV1_setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const Ma
         const int cur_frame_index = pcs->ppcs->cur_order_hint;
         const int frame0_index =
             ((ReferenceObject*)pcs->ref_pic_ptr_array[list_idx0][ref_idx_l0]->object_ptr)->order_hint;
-        cur_offset_0 = SV1_get_relative_dist(&pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame0_index);
+        cur_offset_0 = SV1_get_relative_dist(
+            &pcs->ppcs->scs->seq_header.order_hint_info, cur_frame_index, frame0_index);
 
         if (rf[1] != SV1_NONE_FRAME) {
             uint8_t   list_idx1  = get_list_idx(rf[1]);
@@ -1505,7 +1506,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         setup_src_planes(pcs, ctx);
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
 
-        ctx->av2_full_lambda_md[0] =  av2_compute_rd_mult(cm, x->qindex);
+        ctx->av2_full_lambda_md[0] = av2_compute_rd_mult(cm, x->qindex);
 
         xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
         xd->is_mi_coded[1]     = ctx->is_mi_coded[1];

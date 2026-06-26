@@ -98,9 +98,9 @@ static INLINE int SV1_get_relative_dist(const SV1_OrderHintInfo* oh, int a, int 
 }
 
 void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
-    FrameHeader*               frm_hdr         = &pcs->frm_hdr;
+    FrameHeader*                   frm_hdr         = &pcs->frm_hdr;
     const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
-    SkipModeInfo* const        skip_mode_info  = &frm_hdr->skip_mode_params;
+    SkipModeInfo* const            skip_mode_info  = &frm_hdr->skip_mode_params;
 
     skip_mode_info->skip_mode_allowed = 0;
     skip_mode_info->ref_frame_idx_0   = INVALID_IDX;
@@ -129,7 +129,8 @@ void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
             }
         } else if (SV1_get_relative_dist(order_hint_info, ref_hint, cur_order_hint) > 0) {
             // Backward reference
-            if (ref_order_hints[1] == INT_MAX || SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) < 0) {
+            if (ref_order_hints[1] == INT_MAX ||
+                SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) < 0) {
                 ref_order_hints[1] = ref_hint;
                 ref_idx[1]         = i;
             }
@@ -147,8 +148,10 @@ void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
         ref_order_hints[1] = -1;
         for (int i = 0; i < INTER_REFS_PER_FRAME; ++i) {
             const int ref_hint = (const int)ref_order_hint[i]; // buf->order_hint;
-            if ((ref_order_hints[0] != -1 && SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) < 0) &&
-                (ref_order_hints[1] == -1 || SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) > 0)) {
+            if ((ref_order_hints[0] != -1 &&
+                 SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[0]) < 0) &&
+                (ref_order_hints[1] == -1 ||
+                 SV1_get_relative_dist(order_hint_info, ref_hint, ref_order_hints[1]) > 0)) {
                 // Second closest forward reference
                 ref_order_hints[1] = ref_hint;
                 ref_idx[1]         = i;
@@ -179,7 +182,7 @@ uint8_t circ_inc(uint8_t max, uint8_t off, uint8_t input) {
 }
 
 #define CIRC_INC(val, start, end) (((int)((val) + 1) > (int)(end)) ? (start) : (val) + 1)
-#define CIRC_DEC(val, start, end) ((((int)(val)-1) < (int)(start)) ? (end) : (val)-1)
+#define CIRC_DEC(val, start, end) ((((int)(val) - 1) < (int)(start)) ? (end) : (val) - 1)
 
 #define FLASH_TH 5
 #define FADE_TH 3
@@ -1522,9 +1525,8 @@ static void set_ref_list_counts(PictureParentControlSet* pcs, PictureDecisionCon
             list0_count++;
         }
     }
-    pcs->ref_list0_count = MIN(
-        list0_count,
-        is_base ? mrp_ctrls->base_ref_list0_count : mrp_ctrls->non_base_ref_list0_count);
+    pcs->ref_list0_count = MIN(list0_count,
+                               is_base ? mrp_ctrls->base_ref_list0_count : mrp_ctrls->non_base_ref_list0_count);
     assert(pcs->ref_list0_count);
 
     if (svt_aom_is_incomp_mg_frame(pcs) || pcs->is_overlay) {
@@ -1574,9 +1576,8 @@ static void set_ref_list_counts(PictureParentControlSet* pcs, PictureDecisionCon
             list1_count++;
         }
     }
-    pcs->ref_list1_count = MIN(
-        list1_count,
-        is_base ? mrp_ctrls->base_ref_list1_count : mrp_ctrls->non_base_ref_list1_count);
+    pcs->ref_list1_count = MIN(list1_count,
+                               is_base ? mrp_ctrls->base_ref_list1_count : mrp_ctrls->non_base_ref_list1_count);
 }
 
 #if UPDATE_DPB
@@ -1645,7 +1646,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 #if UPDATE_DPB
     uint16_t* ref_dpb_index = av1_rps->ref_dpb_index;
 #else
-    uint8_t*  ref_dpb_index = av1_rps->ref_dpb_index;
+    uint8_t* ref_dpb_index = av1_rps->ref_dpb_index;
 #endif
     uint64_t* ref_poc_array = av1_rps->ref_poc_array;
 
@@ -1694,9 +1695,9 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         const uint8_t lay1_offset = scs->mrp_ctrls.ld_reduce_ref_buffs == 0 ? LAY1_OFF : 1;
         const uint8_t lay1_2_idx  = scs->mrp_ctrls.ld_reduce_ref_buffs == 2
-             ? 1
-             : lay1_offset + lay1_toggle; // the newest L1/2 picture in the DPB
-        const uint8_t lay1_1_idx = CIRC_DEC(
+            ? 1
+            : lay1_offset + lay1_toggle; // the newest L1/2 picture in the DPB
+        const uint8_t lay1_1_idx  = CIRC_DEC(
             lay1_2_idx, lay1_offset, lay1_offset + 2); // the middle L1/2 picture in the DPB
         const uint8_t lay1_0_idx = CIRC_DEC(
             lay1_1_idx, lay1_offset, lay1_offset + 2); // the oldest L1/2 picture in the DPB
@@ -1705,10 +1706,9 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
 
         assert(!pcs->is_overlay && "overlays not supported in LD");
 
-        const MrpCtrls* const mrp_ctrls       = &pcs->scs->mrp_ctrls;
-        const bool            is_base         = temporal_layer == 0;
-        uint8_t               ref_list1_count =
-            is_base ? mrp_ctrls->base_ref_list1_count : mrp_ctrls->non_base_ref_list1_count;
+        const MrpCtrls* const mrp_ctrls = &pcs->scs->mrp_ctrls;
+        const bool            is_base   = temporal_layer == 0;
+        uint8_t ref_list1_count = is_base ? mrp_ctrls->base_ref_list1_count : mrp_ctrls->non_base_ref_list1_count;
 
         const uint8_t lay1_pic_idx = (hierarchical_levels == 0) ? 0 : ((1 << (hierarchical_levels - 1)) - 1);
         // When list1 is not used, the pics after the layer 1 pic should use the layer 1 pic as ref instead of previous base
@@ -1771,66 +1771,61 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         const uint8_t base1_idx = CIRC_DEC(base2_idx, 0, 2); //the middle L0 picture in the DPB
         const uint8_t base0_idx = CIRC_DEC(base1_idx, 0, 2); //the oldest L0 picture in the DPB
 
-        const uint8_t lay1_1_idx = scs->mrp_ctrls.ld_reduce_ref_buffs == 2
-            ? !lay0_toggle
-            : scs->mrp_ctrls.ld_reduce_ref_buffs == 1 ? LAY1_OFF
+        const uint8_t  lay1_1_idx    = scs->mrp_ctrls.ld_reduce_ref_buffs == 2 ? !lay0_toggle
+            : scs->mrp_ctrls.ld_reduce_ref_buffs == 1                          ? LAY1_OFF
                                                       : LAY1_OFF + lay1_toggle; //the newest L1 picture in the DPB
-        const uint8_t lay1_0_idx = CIRC_DEC(lay1_1_idx, LAY1_OFF, LAY1_OFF + 1); //the oldest L1 picture in the DPB
-        const uint8_t  lay2_idx   = LAY2_OFF; //the newest L2 picture in the DPB
+        const uint8_t  lay1_0_idx    = CIRC_DEC(lay1_1_idx, LAY1_OFF, LAY1_OFF + 1); //the oldest L1 picture in the DPB
+        const uint8_t  lay2_idx      = LAY2_OFF; //the newest L2 picture in the DPB
         const uint8_t  long_base_idx = 7;
         const uint16_t long_base_pic = 128;
 
         if (hierarchical_levels == 1) {
             switch (temporal_layer) {
             case 0:
-                ref_dpb_index[LAST] = base2_idx;
+                ref_dpb_index[LAST]  = base2_idx;
                 ref_dpb_index[LAST2] = base1_idx;
                 ref_dpb_index[LAST3] = long_base_idx;
-                ref_dpb_index[GOLD] = base0_idx;
+                ref_dpb_index[GOLD]  = base0_idx;
 
-                ref_dpb_index[BWD] = ref_dpb_index[LAST];
+                ref_dpb_index[BWD]  = ref_dpb_index[LAST];
                 ref_dpb_index[ALT2] = ref_dpb_index[LAST];
-                ref_dpb_index[ALT] = ref_dpb_index[LAST];
+                ref_dpb_index[ALT]  = ref_dpb_index[LAST];
 
                 if (scs->mrp_ctrls.ld_reduce_ref_buffs == 2) {
                     // Only 2 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                     av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle | (0xfc);
-                }
-                else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
+                } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
                     //Layer0 toggle 0->1->2
                     ctx->lay0_toggle = CIRC_INC(ctx->lay0_toggle, 0, 2);
                     // Only 5 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                     av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle | (0xf0);
-                }
-                else {
+                } else {
                     //Layer0 toggle 0->1->2
-                    ctx->lay0_toggle = CIRC_INC(ctx->lay0_toggle, 0, 2);
+                    ctx->lay0_toggle            = CIRC_INC(ctx->lay0_toggle, 0, 2);
                     av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle;
                 }
                 break;
             case 1:
-                ref_dpb_index[LAST] = base2_idx;
+                ref_dpb_index[LAST]  = base2_idx;
                 ref_dpb_index[LAST2] = scs->mrp_ctrls.referencing_scheme == 0 ? base1_idx : lay1_1_idx;
                 ref_dpb_index[LAST3] = base1_idx;
-                ref_dpb_index[GOLD] = ref_dpb_index[LAST];
+                ref_dpb_index[GOLD]  = ref_dpb_index[LAST];
 
-                ref_dpb_index[BWD] = ref_dpb_index[LAST];
+                ref_dpb_index[BWD]  = ref_dpb_index[LAST];
                 ref_dpb_index[ALT2] = ref_dpb_index[LAST];
-                ref_dpb_index[ALT] = ref_dpb_index[LAST];
+                ref_dpb_index[ALT]  = ref_dpb_index[LAST];
 
                 av1_rps->refresh_frame_mask = 0;
                 if (pcs->is_ref) {
                     if (scs->mrp_ctrls.ld_reduce_ref_buffs == 2) {
                         // Only 2 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                         av1_rps->refresh_frame_mask = 1 << (!ctx->lay0_toggle) | (0xfc);
-                    }
-                    else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
+                    } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
                         // Only 5 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                         av1_rps->refresh_frame_mask = 1 << LAY1_OFF | (0xf0);
-                    }
-                    else {
+                    } else {
                         // Layer1 toggle 0->1
-                        ctx->lay1_toggle = 1 - ctx->lay1_toggle;
+                        ctx->lay1_toggle            = 1 - ctx->lay1_toggle;
                         av1_rps->refresh_frame_mask = 1 << (LAY1_OFF + ctx->lay1_toggle);
                     }
                 }
@@ -1839,90 +1834,83 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
                 SVT_ERROR("Unexpected temporal_layer - RPS for LD CBR HL1\n");
                 break;
             }
-        }
-        else {
+        } else {
             // LD CBR only supports flat/1L/2L
             assert(hierarchical_levels == 2);
             switch (temporal_layer) {
             case 0:
-                ref_dpb_index[LAST] = base2_idx;
+                ref_dpb_index[LAST]  = base2_idx;
                 ref_dpb_index[LAST2] = base0_idx;
                 ref_dpb_index[LAST3] = long_base_idx;
-                ref_dpb_index[GOLD] = ref_dpb_index[LAST];
+                ref_dpb_index[GOLD]  = ref_dpb_index[LAST];
 
-                ref_dpb_index[BWD] = ref_dpb_index[LAST];
+                ref_dpb_index[BWD]  = ref_dpb_index[LAST];
                 ref_dpb_index[ALT2] = ref_dpb_index[LAST];
-                ref_dpb_index[ALT] = ref_dpb_index[LAST];
+                ref_dpb_index[ALT]  = ref_dpb_index[LAST];
 
                 if (scs->mrp_ctrls.ld_reduce_ref_buffs == 2) {
                     // Only 2 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                     av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle | (0xfc);
-                }
-                else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
+                } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
                     //Layer0 toggle 0->1->2
                     ctx->lay0_toggle = CIRC_INC(ctx->lay0_toggle, 0, 2);
                     // Only 5 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                     av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle | (0xf0);
-                }
-                else {
+                } else {
                     //Layer0 toggle 0->1->2
-                    ctx->lay0_toggle = CIRC_INC(ctx->lay0_toggle, 0, 2);
+                    ctx->lay0_toggle            = CIRC_INC(ctx->lay0_toggle, 0, 2);
                     av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle;
                 }
                 break;
 
             case 1: // Phoenix
-                ref_dpb_index[LAST] = base2_idx;
+                ref_dpb_index[LAST]  = base2_idx;
                 ref_dpb_index[LAST2] = lay1_1_idx;
                 ref_dpb_index[LAST3] = base1_idx;
-                ref_dpb_index[GOLD] = ref_dpb_index[LAST];
+                ref_dpb_index[GOLD]  = ref_dpb_index[LAST];
 
-                ref_dpb_index[BWD] = ref_dpb_index[LAST];
+                ref_dpb_index[BWD]  = ref_dpb_index[LAST];
                 ref_dpb_index[ALT2] = ref_dpb_index[LAST];
-                ref_dpb_index[ALT] = ref_dpb_index[LAST];
+                ref_dpb_index[ALT]  = ref_dpb_index[LAST];
 
                 if (scs->mrp_ctrls.ld_reduce_ref_buffs == 2) {
                     // Only 2 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                     av1_rps->refresh_frame_mask = 1 << (!ctx->lay0_toggle) | (0xfc);
-                }
-                else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
+                } else if (scs->mrp_ctrls.ld_reduce_ref_buffs == 1) {
                     // Only 5 DPB entries should be used, so fill in remaining entries to remove old pics (free up ref buffers)
                     av1_rps->refresh_frame_mask = 1 << LAY1_OFF | (0xf0);
-                }
-                else {
+                } else {
                     // Layer1 toggle 0->1
-                    ctx->lay1_toggle = 1 - ctx->lay1_toggle;
+                    ctx->lay1_toggle            = 1 - ctx->lay1_toggle;
                     av1_rps->refresh_frame_mask = 1 << (LAY1_OFF + ctx->lay1_toggle);
                 }
                 break;
 
             case 2:
                 if (pic_idx == 0) {
-                    ref_dpb_index[LAST] = base2_idx;
+                    ref_dpb_index[LAST]  = base2_idx;
                     ref_dpb_index[LAST2] = lay1_1_idx;
                     ref_dpb_index[LAST3] = base1_idx;
-                    ref_dpb_index[GOLD] = ref_dpb_index[LAST];
+                    ref_dpb_index[GOLD]  = ref_dpb_index[LAST];
 
-                    ref_dpb_index[BWD] = ref_dpb_index[LAST];
+                    ref_dpb_index[BWD]  = ref_dpb_index[LAST];
                     ref_dpb_index[ALT2] = ref_dpb_index[LAST];
-                    ref_dpb_index[ALT] = ref_dpb_index[LAST];
-                }
-                else if (pic_idx == 2) {
-                    ref_dpb_index[LAST] = lay1_1_idx;
+                    ref_dpb_index[ALT]  = ref_dpb_index[LAST];
+                } else if (pic_idx == 2) {
+                    ref_dpb_index[LAST]  = lay1_1_idx;
                     ref_dpb_index[LAST2] = base2_idx;
                     ref_dpb_index[LAST3] = lay1_0_idx;
-                    ref_dpb_index[GOLD] = ref_dpb_index[LAST];
+                    ref_dpb_index[GOLD]  = ref_dpb_index[LAST];
 
-                    ref_dpb_index[BWD] = ref_dpb_index[LAST];
+                    ref_dpb_index[BWD]  = ref_dpb_index[LAST];
                     ref_dpb_index[ALT2] = ref_dpb_index[LAST];
-                    ref_dpb_index[ALT] = ref_dpb_index[LAST];
-                }
-                else {
+                    ref_dpb_index[ALT]  = ref_dpb_index[LAST];
+                } else {
                     SVT_LOG("Error in MG indexing - LD CBR HL2\n");
                 }
 
                 assert(IMPLIES(scs->mrp_ctrls.ld_reduce_ref_buffs,
-                    !pcs->is_ref && scs->mrp_ctrls.referencing_scheme == 0));
+                               !pcs->is_ref && scs->mrp_ctrls.referencing_scheme == 0));
                 av1_rps->refresh_frame_mask = (pcs->is_ref) ? 1 << (lay2_idx) : 0;
                 // This check should be redundant, but is added to avoid hangs if settings are not set correctly
                 if (scs->mrp_ctrls.ld_reduce_ref_buffs) {
@@ -1971,7 +1959,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         set_ref_list_counts(pcs, ctx);
         prune_refs(av1_rps, pcs->ref_list0_count, pcs->ref_list1_count);
 
-        ctx->lay0_toggle = CIRC_INC(ctx->lay0_toggle, 0, 7);
+        ctx->lay0_toggle            = CIRC_INC(ctx->lay0_toggle, 0, 7);
         av1_rps->refresh_frame_mask = 1 << ctx->lay0_toggle;
 
         // Flat mode, output all frames
@@ -2048,7 +2036,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
                 ref_dpb_index[ALT]  = ref_dpb_index[BWD];
 
                 //Layer1 toggle 3->4
-                ctx->lay1_toggle = 1 - ctx->lay1_toggle;
+                ctx->lay1_toggle            = 1 - ctx->lay1_toggle;
                 av1_rps->refresh_frame_mask = pcs->is_ref ? 1 << (LAY1_OFF + ctx->lay1_toggle) : 0;
             }
             break;
@@ -2100,9 +2088,9 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
         const uint8_t base1_idx = CIRC_DEC(base2_idx, 0, 2); //the middle L0 picture in the DPB
         const uint8_t base0_idx = CIRC_DEC(base1_idx, 0, 2); //the oldest L0 picture in the DPB
 
-        const uint8_t lay1_1_idx = LAY1_OFF + lay1_toggle; //the newest L1 picture in the DPB
-        const uint8_t lay1_0_idx = CIRC_DEC(lay1_1_idx, LAY1_OFF, LAY1_OFF + 1); //the oldest L1 picture in the DPB
-        const uint8_t  lay2_idx   = LAY2_OFF; //the newest L2 picture in the DPB
+        const uint8_t  lay1_1_idx    = LAY1_OFF + lay1_toggle; //the newest L1 picture in the DPB
+        const uint8_t  lay1_0_idx    = CIRC_DEC(lay1_1_idx, LAY1_OFF, LAY1_OFF + 1); //the oldest L1 picture in the DPB
+        const uint8_t  lay2_idx      = LAY2_OFF; //the newest L2 picture in the DPB
         const uint8_t  long_base_idx = 7;
         const uint16_t long_base_pic = 128;
 
@@ -2141,7 +2129,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             ref_dpb_index[ALT]  = ref_dpb_index[BWD];
 
             //Layer1 toggle 3->4
-            ctx->lay1_toggle = 1 - ctx->lay1_toggle;
+            ctx->lay1_toggle            = 1 - ctx->lay1_toggle;
             av1_rps->refresh_frame_mask = 1 << (LAY1_OFF + ctx->lay1_toggle);
             break;
 
@@ -2294,7 +2282,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             ref_dpb_index[ALT]  = ref_dpb_index[BWD];
 
             //Layer1 toggle 3->4
-            ctx->lay1_toggle = 1 - ctx->lay1_toggle;
+            ctx->lay1_toggle            = 1 - ctx->lay1_toggle;
             av1_rps->refresh_frame_mask = 1 << (LAY1_OFF + ctx->lay1_toggle);
             break;
         case 2:
@@ -2500,7 +2488,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             ref_dpb_index[ALT]  = ref_dpb_index[BWD]; //40:-30
 
             //Layer1 toggle 3->4
-            ctx->lay1_toggle = 1 - ctx->lay1_toggle;
+            ctx->lay1_toggle            = 1 - ctx->lay1_toggle;
             av1_rps->refresh_frame_mask = 1 << (LAY1_OFF + ctx->lay1_toggle);
             break;
 
@@ -2787,7 +2775,7 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
             ref_dpb_index[ALT]  = lay3_idx;
 
             //Layer1 toggle 2->3
-            ctx->lay1_toggle = 1 - ctx->lay1_toggle;
+            ctx->lay1_toggle            = 1 - ctx->lay1_toggle;
             av1_rps->refresh_frame_mask = 1 << (LAY1_OFF + ctx->lay1_toggle);
             break;
         case 2:
@@ -3206,9 +3194,9 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     }
 
     // Update corresponding AV2 fields
-    pcs->av2_cm->current_frame.frame_type = frm_hdr->frame_type;
+    pcs->av2_cm->current_frame.frame_type          = frm_hdr->frame_type;
     pcs->av2_cm->current_frame.refresh_frame_flags = av1_rps->refresh_frame_mask;
-    pcs->av2_cm->immediate_output_picture = frm_hdr->show_frame;
+    pcs->av2_cm->immediate_output_picture          = frm_hdr->show_frame;
 
 #if USE_IMPLICIT_OUTPUT
     // When frames are not implicit_output_picture, the decoder will not increase the
@@ -3240,10 +3228,6 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT2];
     pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT];
     pcs->av2_cm->ref_frames_info.num_same_ref_compound = 0;
-
-
-    
-
 }
 
 /***************************************************************************************************
@@ -4009,11 +3993,9 @@ static void send_picture_out(SequenceControlSet* scs, PictureParentControlSet* p
         me_update_param(pcs->pa_me_data, scs);
     }
 
-    uint8_t ref_count_used_list0 = MAX(
-        mrp_ctrl->base_ref_list0_count, mrp_ctrl->non_base_ref_list0_count);
+    uint8_t ref_count_used_list0 = MAX(mrp_ctrl->base_ref_list0_count, mrp_ctrl->non_base_ref_list0_count);
 
-    uint8_t ref_count_used_list1 = MAX(
-        mrp_ctrl->base_ref_list1_count, mrp_ctrl->non_base_ref_list1_count);
+    uint8_t ref_count_used_list1 = MAX(mrp_ctrl->base_ref_list1_count, mrp_ctrl->non_base_ref_list1_count);
 
     uint8_t max_ref_to_alloc, max_cand_to_alloc;
 
@@ -4584,8 +4566,8 @@ static void set_ref_frame_sign_bias(SequenceControlSet* scs, PictureParentContro
     if (scs->seq_header.order_hint_info.enable_order_hint) {
         for (MvReferenceFrame ref_frame = SV1_LAST_FRAME; ref_frame <= SV1_ALTREF_FRAME; ++ref_frame) {
             pcs->av1_cm->ref_frame_sign_bias[ref_frame] = (SV1_get_relative_dist(&scs->seq_header.order_hint_info,
-                                                                             pcs->ref_order_hint[ref_frame - 1],
-                                                                             (int)pcs->cur_order_hint) <= 0)
+                                                                                 pcs->ref_order_hint[ref_frame - 1],
+                                                                                 (int)pcs->cur_order_hint) <= 0)
                 ? 0
                 : 1;
         }
@@ -4606,7 +4588,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     // Initialize the order hints
     const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
-    uint32_t*                  ref_order_hint  = pcs->ref_order_hint;
+    uint32_t*                      ref_order_hint  = pcs->ref_order_hint;
     for (uint8_t i = 0; i < INTER_REFS_PER_FRAME; ++i) {
         ref_order_hint[i] = pcs->av1_ref_signal.ref_poc_array[i] % (uint64_t)(1 << (order_hint_info->order_hint_bits));
     }
@@ -4648,14 +4630,12 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     set_all_ref_frame_type(ctx, pcs, pcs->ref_frame_type_arr, &pcs->tot_ref_frame_types);
 
     av2_set_all_ref_frame_type(ctx, pcs, pcs->av2_ref_frame_type_arr, &pcs->av2_tot_ref_frame_types);
-    pcs->av2_cm->current_frame.order_hint = pcs->cur_order_hint;
+    pcs->av2_cm->current_frame.order_hint         = pcs->cur_order_hint;
     pcs->av2_cm->current_frame.display_order_hint = pcs->picture_number;
 
-   
-     pcs->av2_cm->current_frame.reference_mode   = REFERENCE_MODE_SELECT;
+    pcs->av2_cm->current_frame.reference_mode = REFERENCE_MODE_SELECT;
 
-
-    #if UPDATE_DPB
+#if UPDATE_DPB
     // TODO: For now, set total refs to max. Change to adapt to actual number of refs.
     pcs->av2_cm->ref_frames_info.num_total_refs                     = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
@@ -4664,13 +4644,12 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
 #endif
 
-
     //CHKN TODO: av2_get_past_future_cur_ref_lists
     {
-        AV2_COMMON *cm = pcs->av2_cm;
-        int n_future = 0;
-        int n_past = 0;
-        int n_cur = 0;
+        AV2_COMMON* cm       = pcs->av2_cm;
+        int         n_future = 0;
+        int         n_past   = 0;
+        int         n_cur    = 0;
         for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
             // int ref_idx = cm->remapped_ref_idx[i];
             // if (cm->ref_frame_map[ref_idx] != NULL &&
@@ -4685,14 +4664,14 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
             } else if (cm->ref_frames_info.ref_frame_distance[i] < 0) {
                 cm->ref_frames_info.future_refs[n_future] = i;
                 n_future++;
-            } else {            
+            } else {
                 cm->ref_frames_info.cur_refs[n_cur] = i;
                 n_cur++;
             }
         }
-        cm->ref_frames_info.num_past_refs = n_past;
+        cm->ref_frames_info.num_past_refs   = n_past;
         cm->ref_frames_info.num_future_refs = n_future;
-        cm->ref_frames_info.num_cur_refs = n_cur;
+        cm->ref_frames_info.num_cur_refs    = n_cur;
     }
 }
 
@@ -4917,15 +4896,15 @@ static void update_dpb(PictureParentControlSet* pcs, PictureDecisionContext* ctx
     if (!av1_rps->refresh_frame_mask) {
         return;
     }
-    bool first = true;
+    bool       first        = true;
     const bool kf_or_sframe = (pcs->frm_hdr.frame_type == KEY_FRAME || pcs->frm_hdr.frame_type == S_FRAME);
     for (int i = 0; i < REF_FRAMES; i++) {
         if ((av1_rps->refresh_frame_mask >> i) & 1) {
-            ctx->dpb[i].picture_number = pcs->picture_number;
-            ctx->dpb[i].decode_order = pcs->decode_order;
+            ctx->dpb[i].picture_number       = pcs->picture_number;
+            ctx->dpb[i].decode_order         = pcs->decode_order;
             ctx->dpb[i].temporal_layer_index = pcs->temporal_layer_index;
-            ctx->dpb[i].ref_valid = kf_or_sframe ? first : true;
-            first = false;
+            ctx->dpb[i].ref_valid            = kf_or_sframe ? first : true;
+            first                            = false;
         }
     }
 #else
@@ -5314,7 +5293,7 @@ void* svt_aom_picture_decision_kernel(void* input_ptr) {
                                 assert(!pcs->is_overlay);
                                 pcs->pred_struct_index    = (uint8_t)enc_ctx->pred_struct_position;
                                 pcs->temporal_layer_index = (uint8_t)pred_position_ptr->temporal_layer_index;
-                                pcs->is_highest_layer = (pcs->temporal_layer_index == pcs->hierarchical_levels) &&
+                                pcs->is_highest_layer     = (pcs->temporal_layer_index == pcs->hierarchical_levels) &&
                                     pcs->hierarchical_levels != 0;
                                 switch (pcs->slice_type) {
                                 case I_SLICE:

@@ -22,6 +22,7 @@
 extern "C" {
 #endif
 
+/* clang-format off */
 //static INLINE void init_ref_map_pair(AV2_COMMON *cm,
 //                                     RefFrameMapPair *ref_frame_map_pairs,
 //                                     int is_key, int is_ras,

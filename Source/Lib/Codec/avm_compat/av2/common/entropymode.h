@@ -24,6 +24,7 @@
 extern "C" {
 #endif
 
+/* clang-format off */
 #define BLOCK_SIZE_GROUPS 4
 
 #define INTER_OFFSET(mode) ((mode) - NEARMV)
@@ -503,7 +504,7 @@ static INLINE int av2_tx_idx_to_type(int tx_idx, int tx_set_type,
 }
 
 /* clang-format on */
-
+/* clang-format off */
 void svt_av2_set_default_frame_contexts(struct AV2Common* cm);
 
 static INLINE int16_t inter_single_mode_ctx(int16_t mode_ctx) {

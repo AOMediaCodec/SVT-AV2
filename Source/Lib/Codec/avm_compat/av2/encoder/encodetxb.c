@@ -27,6 +27,7 @@
 //#include "av2/encoder/rdopt.h"
 //#include "av2/encoder/tokenize.h"
 
+/* clang-format off */
 //// set rd related information for the coefficient at current position.
 //void set_coeff_info(tran_low_t qc_low, tran_low_t dqc_low, tran_low_t qc_up,
 //                    tran_low_t dqc_up, int64_t cost_low, int64_t cost_up,

@@ -43,6 +43,8 @@
 #include "av2/common/secondary_tx.h"
 #endif
 
+/* clang-format off */
+#if USE_FIXED_STX
 //---From tx_search.c
 // Mapping of index to IST kernel set (for encoder search only)
 static const uint8_t ist_intra_stx_mapping[IST_SET_SIZE][IST_SET_SIZE] = {
@@ -63,6 +65,7 @@ static const uint8_t ist_intra_stx_mapping_ADST_ADST[IST_SET_SIZE][IST_REDUCED_S
     {1, 0, 3, 2}, // D203_PRED, D67_PRED
     {3, 1, 0, 2}, // SMOOTH_PRED
 };
+#endif
 
 //---From subtract.c
 void avm_highbd_subtract_block_c(int rows, int cols, int16_t* diff, ptrdiff_t diff_stride, const uint16_t* src,
@@ -928,9 +931,9 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
   tran_low_t *dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
   uint16_t *dst;
   ENTROPY_CONTEXT *a, *l;
-  int dummy_rate_cost = 0;
+  //int dummy_rate_cost = 0;
 
-  const int bw = mi_size_wide[plane_bsize];
+  //const int bw = mi_size_wide[plane_bsize];
   dst = &pd->dst.buf[(blk_row * pd->dst.stride + blk_col) << MI_SIZE_LOG2];
 
   a = &args->ta[blk_col];

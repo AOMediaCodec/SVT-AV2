@@ -19,11 +19,7 @@
 /**************************************
  * Tasks Types
  **************************************/
-typedef enum RateControlTaskTypes {
-    RC_INPUT,
-    RC_PACKETIZATION_FEEDBACK_RESULT,
-    RC_INVALID_TASK
-} RateControlTaskTypes;
+typedef enum RateControlTaskTypes { RC_INPUT, RC_PACKETIZATION_FEEDBACK_RESULT, RC_INVALID_TASK } RateControlTaskTypes;
 
 /**************************************
  * Process Results

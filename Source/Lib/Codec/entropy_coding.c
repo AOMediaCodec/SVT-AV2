@@ -1220,27 +1220,29 @@ static AVM_INLINE void write_inter_compound_mode(MACROBLOCKD* xd, avm_writer* w,
     UNUSED(mode_ctx);
     assert(is_inter_compound_mode(mode));
 
-      const int comp_mode_idx = opfl_get_comp_idx(mode);
-      if (is_new_nearmv_pred_mode_disallowed(mbmi)) {
+    const int comp_mode_idx = opfl_get_comp_idx(mode);
+    if (is_new_nearmv_pred_mode_disallowed(mbmi)) {
         assert(comp_mode_idx <= INTER_COMPOUND_SAME_REFS_TYPES);
         const int signal_mode_idx = comp_mode_idx_to_mode_signal_idx[comp_mode_idx];
-        avm_write_symbol(w, signal_mode_idx,
+        avm_write_symbol(w,
+                         signal_mode_idx,
                          xd->tile_ctx->inter_compound_mode_same_refs_cdf[mode_ctx],
                          INTER_COMPOUND_SAME_REFS_TYPES);
-      } else {
+    } else {
         const bool is_joint = (comp_mode_idx == INTER_COMPOUND_OFFSET(JOINT_NEWMV));
-        avm_write_symbol(w, is_joint,
-                         xd->tile_ctx->inter_compound_mode_is_joint_cdf
-                             [get_inter_compound_mode_is_joint_context(cm, mbmi)],
-                         NUM_OPTIONS_IS_JOINT);
+        avm_write_symbol(
+            w,
+            is_joint,
+            xd->tile_ctx->inter_compound_mode_is_joint_cdf[get_inter_compound_mode_is_joint_context(cm, mbmi)],
+            NUM_OPTIONS_IS_JOINT);
 
         if (!is_joint) {
-          avm_write_symbol(
-              w, comp_mode_idx,
-              xd->tile_ctx->inter_compound_mode_non_joint_type_cdf[mode_ctx],
-              NUM_OPTIONS_NON_JOINT_TYPE);
+            avm_write_symbol(w,
+                             comp_mode_idx,
+                             xd->tile_ctx->inter_compound_mode_non_joint_type_cdf[mode_ctx],
+                             NUM_OPTIONS_NON_JOINT_TYPE);
         }
-      }
+    }
 
     //   if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
     //       opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) {
@@ -1841,60 +1843,51 @@ static AVM_INLINE void write_single_ref(const MACROBLOCKD* xd, const RefFramesIn
     assert(ref == (n_refs - 1));
 }
 
-static AVM_INLINE void write_compound_ref(
-    const MACROBLOCKD *xd, const RefFramesInfo *const ref_frames_info,
-    avm_writer *w) {
-  const MB_MODE_INFO *const mbmi = xd->mi[0];
-  MV_REFERENCE_FRAME ref0 = mbmi->ref_frame[0];
-  MV_REFERENCE_FRAME ref1 = mbmi->ref_frame[1];
-  // NOTE:num_valid_refs_with_restricted_ref may be the same as num_total_refs
-  const int n_refs = ref_frames_info->num_valid_refs_with_restricted_ref;
-  int may_have_same_ref_comp = ref_frames_info->num_same_ref_compound > 0;
-  if (ref_frames_info->num_same_ref_compound > 0) {
-    assert(n_refs >= 1);
-    assert(ref0 <= ref1);
-  } else {
-    assert(n_refs >= 2);
-    assert(ref0 < ref1);
-  }
-  int n_bits = 0;
-
-  for (int i = 0;
-       (i < n_refs + n_bits - 2 || may_have_same_ref_comp) && n_bits < 2; i++) {
-    const int bit =
-        ((n_bits == 0) && (ref0 == i)) || ((n_bits == 1) && (ref1 == i));
-    // bit_type: -1 for ref0, 0 for opposite sided ref1, 1 for same sided ref1
-    const int bit_type =
-        n_bits == 0 ? -1
-                    : av2_get_compound_ref_bit_type(ref_frames_info, ref0, i);
-    // Implicitly signal a 1 in either case:
-    // 1) ref0 = RANKED_REF0_TO_PRUNE - 1
-    // 2) no reference is signaled yet, the next ref is not allowed for same
-    //    ref compound, and there are only two references left (this case
-    //    should only be met when same ref compound is on, where the
-    //    following bit may be 0 or 1).
-    int implicit_ref_bit = n_bits == 0 && i >= RANKED_REF0_TO_PRUNE - 1;
-    implicit_ref_bit |= n_bits == 0 && i >= n_refs - 2 &&
-                        i + 1 >= ref_frames_info->num_same_ref_compound;
-    assert(IMPLIES(n_bits == 0 && i >= n_refs - 2,
-                   i < ref_frames_info->num_same_ref_compound));
-    if (!implicit_ref_bit) {
-      avm_write_symbol(
-          w, bit,
-          av2_get_pred_cdf_compound_ref(xd, i, n_bits, bit_type, n_refs), 2);
-    }
-    n_bits += bit;
-    if (i < ref_frames_info->num_same_ref_compound && may_have_same_ref_comp) {
-      may_have_same_ref_comp =
-          !bit && i + 1 < ref_frames_info->num_same_ref_compound;
-      i -= bit;
+static AVM_INLINE void write_compound_ref(const MACROBLOCKD* xd, const RefFramesInfo* const ref_frames_info,
+                                          avm_writer* w) {
+    const MB_MODE_INFO* const mbmi = xd->mi[0];
+    MV_REFERENCE_FRAME        ref0 = mbmi->ref_frame[0];
+    MV_REFERENCE_FRAME        ref1 = mbmi->ref_frame[1];
+    // NOTE:num_valid_refs_with_restricted_ref may be the same as num_total_refs
+    const int n_refs                 = ref_frames_info->num_valid_refs_with_restricted_ref;
+    int       may_have_same_ref_comp = ref_frames_info->num_same_ref_compound > 0;
+    if (ref_frames_info->num_same_ref_compound > 0) {
+        assert(n_refs >= 1);
+        assert(ref0 <= ref1);
     } else {
-      may_have_same_ref_comp = 0;
+        assert(n_refs >= 2);
+        assert(ref0 < ref1);
     }
-  }
-  assert(IMPLIES(n_bits < 2, ref1 == n_refs - 1));
-  if (ref_frames_info->num_same_ref_compound == 0)
-    assert(IMPLIES(n_bits < 1, ref0 == n_refs - 2));
+    int n_bits = 0;
+
+    for (int i = 0; (i < n_refs + n_bits - 2 || may_have_same_ref_comp) && n_bits < 2; i++) {
+        const int bit = ((n_bits == 0) && (ref0 == i)) || ((n_bits == 1) && (ref1 == i));
+        // bit_type: -1 for ref0, 0 for opposite sided ref1, 1 for same sided ref1
+        const int bit_type = n_bits == 0 ? -1 : av2_get_compound_ref_bit_type(ref_frames_info, ref0, i);
+        // Implicitly signal a 1 in either case:
+        // 1) ref0 = RANKED_REF0_TO_PRUNE - 1
+        // 2) no reference is signaled yet, the next ref is not allowed for same
+        //    ref compound, and there are only two references left (this case
+        //    should only be met when same ref compound is on, where the
+        //    following bit may be 0 or 1).
+        int implicit_ref_bit = n_bits == 0 && i >= RANKED_REF0_TO_PRUNE - 1;
+        implicit_ref_bit |= n_bits == 0 && i >= n_refs - 2 && i + 1 >= ref_frames_info->num_same_ref_compound;
+        assert(IMPLIES(n_bits == 0 && i >= n_refs - 2, i < ref_frames_info->num_same_ref_compound));
+        if (!implicit_ref_bit) {
+            avm_write_symbol(w, bit, av2_get_pred_cdf_compound_ref(xd, i, n_bits, bit_type, n_refs), 2);
+        }
+        n_bits += bit;
+        if (i < ref_frames_info->num_same_ref_compound && may_have_same_ref_comp) {
+            may_have_same_ref_comp = !bit && i + 1 < ref_frames_info->num_same_ref_compound;
+            i -= bit;
+        } else {
+            may_have_same_ref_comp = 0;
+        }
+    }
+    assert(IMPLIES(n_bits < 2, ref1 == n_refs - 1));
+    if (ref_frames_info->num_same_ref_compound == 0) {
+        assert(IMPLIES(n_bits < 1, ref0 == n_refs - 2));
+    }
 }
 
 // This function encodes the reference frame
@@ -1913,11 +1906,11 @@ static AVM_INLINE void write_ref_frames(const AV2_COMMON* cm, const MACROBLOCKD*
         // does the feature use compound prediction or not
         // (if not specified at the frame/segment level)
         if (cm->current_frame.reference_mode == REFERENCE_MODE_SELECT) {
-          if (is_comp_ref_allowed(mbmi->sb_type[PLANE_TYPE_Y]))
-            avm_write_symbol(w, is_compound, av2_get_reference_mode_cdf(cm, xd), 2);
+            if (is_comp_ref_allowed(mbmi->sb_type[PLANE_TYPE_Y])) {
+                avm_write_symbol(w, is_compound, av2_get_reference_mode_cdf(cm, xd), 2);
+            }
         } else {
-          assert((!is_compound) ==
-                 (cm->current_frame.reference_mode == SINGLE_REFERENCE));
+            assert((!is_compound) == (cm->current_frame.reference_mode == SINGLE_REFERENCE));
         }
 
         if (is_compound) {
@@ -2700,9 +2693,8 @@ static INLINE int_mv get_ref_mv_from_stack(int ref_idx, const MV_REFERENCE_FRAME
 static INLINE int_mv get_ref_mv(const MACROBLOCK* x, int ref_idx) {
     const MACROBLOCKD*  xd         = &x->e_mbd;
     const MB_MODE_INFO* mbmi       = xd->mi[0];
-  const int ref_mv_idx = get_ref_mv_idx(mbmi, ref_idx);
+    const int           ref_mv_idx = get_ref_mv_idx(mbmi, ref_idx);
 
- 
     assert(IMPLIES(have_nearmv_newmv_in_inter_mode(mbmi->mode), has_second_ref(mbmi)));
     return get_ref_mv_from_stack(ref_idx, mbmi->ref_frame, ref_mv_idx, x->mbmi_ext_frame, mbmi);
 }
@@ -2908,7 +2900,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     //if(cm->current_frame.order_hint==4 && xd->mi_row==4 && xd->mi_col==4)
     // {
     //    printf("pack_inter_mode_mvs: order_hint=%d, mode=%d, ref_frame[0]=%d, ref_frame[1]=%d\n", cm->current_frame.order_hint, mbmi->mode, mbmi->ref_frame[0], mbmi->ref_frame[1]);
-    // }   
+    // }
 
     if (mbmi->skip_mode) {
         // av2_collect_neighbors_ref_counts(xd);
@@ -3628,7 +3620,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int                         grid_idx  = mi_row * mi_params->mi_stride + mi_col;
     xd->mi                                      = mi_params->mi_grid_base + grid_idx;
 
-    x->mbmi_ext_frame->mode_context    = blk_ptr->inter_mode_ctx;
+    x->mbmi_ext_frame->mode_context = blk_ptr->inter_mode_ctx;
     memcpy(x->mbmi_ext_frame->ref_mv_count,
            blk_ptr->mbmi_ext_frame.ref_mv_count,
            sizeof(blk_ptr->mbmi_ext_frame.ref_mv_count));

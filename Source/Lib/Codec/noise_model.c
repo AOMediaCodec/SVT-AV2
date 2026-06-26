@@ -747,7 +747,7 @@ void svt_aom_noise_model_free(AomNoiseModel* model) {
                                           int32_t               alt_stride,              \
                                           int32_t               x,                       \
                                           int32_t               y,                       \
-                                          double*               buffer) {                              \
+                                          double*               buffer) {                \
         for (int32_t i = 0; i < num_coords; ++i) {                                       \
             const int32_t x_i = x + coords[i][0], y_i = y + coords[i][1];                \
             buffer[i] = (double)data[y_i * stride + x_i] - denoised[y_i * stride + x_i]; \

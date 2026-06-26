@@ -102,7 +102,6 @@ struct SvtAv2MasteringDisplayInfo {
     uint32_t                  min_luma;
 };
 
-
 // reference scaling modes
 typedef enum {
     RESIZE_NONE, // No frame resize allowed.

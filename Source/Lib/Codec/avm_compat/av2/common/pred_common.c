@@ -15,6 +15,7 @@
 #include "recon_intra.h"
 #include "avm_compat/av2/common/seg_common.h"
 
+/* clang-format off */
 // // Comparison function to sort reference frames in ascending score order
 // static int compare_score_data_asc(const void *a, const void *b) {
 //   if (((RefScoreData *)a)->score == ((RefScoreData *)b)->score) {

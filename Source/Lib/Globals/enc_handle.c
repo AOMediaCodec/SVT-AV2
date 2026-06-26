@@ -3071,162 +3071,162 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
 
     switch (mrp_level) {
     case 0:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 1;
-        mrp_ctrl->base_ref_list1_count        = 0;
-        mrp_ctrl->non_base_ref_list0_count    = 1;
-        mrp_ctrl->non_base_ref_list1_count    = 0;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 0;
-        mrp_ctrl->safe_limit_zz_th            = 0;
-        mrp_ctrl->only_l_bwd                  = 0;
-        mrp_ctrl->pme_ref0_only               = 0;
-        mrp_ctrl->use_best_references         = 0;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 1;
+        mrp_ctrl->base_ref_list1_count     = 0;
+        mrp_ctrl->non_base_ref_list0_count = 1;
+        mrp_ctrl->non_base_ref_list1_count = 0;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 0;
+        mrp_ctrl->safe_limit_zz_th         = 0;
+        mrp_ctrl->only_l_bwd               = 0;
+        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->use_best_references      = 0;
         break;
 
     case 1:
-        mrp_ctrl->referencing_scheme          = 1;
-        mrp_ctrl->base_ref_list0_count        = 4;
-        mrp_ctrl->base_ref_list1_count        = 3;
-        mrp_ctrl->non_base_ref_list0_count    = 4;
-        mrp_ctrl->non_base_ref_list1_count    = 3;
-        mrp_ctrl->more_5L_refs                = 1;
-        mrp_ctrl->safe_limit_nref             = 0;
-        mrp_ctrl->safe_limit_zz_th            = 0;
-        mrp_ctrl->only_l_bwd                  = 0;
-        mrp_ctrl->pme_ref0_only               = 0;
-        mrp_ctrl->use_best_references         = 0;
+        mrp_ctrl->referencing_scheme       = 1;
+        mrp_ctrl->base_ref_list0_count     = 4;
+        mrp_ctrl->base_ref_list1_count     = 3;
+        mrp_ctrl->non_base_ref_list0_count = 4;
+        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->more_5L_refs             = 1;
+        mrp_ctrl->safe_limit_nref          = 0;
+        mrp_ctrl->safe_limit_zz_th         = 0;
+        mrp_ctrl->only_l_bwd               = 0;
+        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->use_best_references      = 0;
         break;
 
     case 2:
-        mrp_ctrl->referencing_scheme          = 1;
-        mrp_ctrl->base_ref_list0_count        = 4;
-        mrp_ctrl->base_ref_list1_count        = 3;
-        mrp_ctrl->non_base_ref_list0_count    = 4;
-        mrp_ctrl->non_base_ref_list1_count    = 3;
-        mrp_ctrl->more_5L_refs                = 1;
-        mrp_ctrl->safe_limit_nref             = 0;
-        mrp_ctrl->safe_limit_zz_th            = 0;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 0;
-        mrp_ctrl->use_best_references         = 0;
+        mrp_ctrl->referencing_scheme       = 1;
+        mrp_ctrl->base_ref_list0_count     = 4;
+        mrp_ctrl->base_ref_list1_count     = 3;
+        mrp_ctrl->non_base_ref_list0_count = 4;
+        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->more_5L_refs             = 1;
+        mrp_ctrl->safe_limit_nref          = 0;
+        mrp_ctrl->safe_limit_zz_th         = 0;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->use_best_references      = 0;
         break;
     case 3:
-        mrp_ctrl->referencing_scheme          = 1;
-        mrp_ctrl->base_ref_list0_count        = 4;
-        mrp_ctrl->base_ref_list1_count        = 3;
-        mrp_ctrl->non_base_ref_list0_count    = 4;
-        mrp_ctrl->non_base_ref_list1_count    = 3;
-        mrp_ctrl->more_5L_refs                = 1;
-        mrp_ctrl->safe_limit_nref             = 0;
-        mrp_ctrl->safe_limit_zz_th            = 0;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 0;
-        mrp_ctrl->use_best_references         = 2;
+        mrp_ctrl->referencing_scheme       = 1;
+        mrp_ctrl->base_ref_list0_count     = 4;
+        mrp_ctrl->base_ref_list1_count     = 3;
+        mrp_ctrl->non_base_ref_list0_count = 4;
+        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->more_5L_refs             = 1;
+        mrp_ctrl->safe_limit_nref          = 0;
+        mrp_ctrl->safe_limit_zz_th         = 0;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->use_best_references      = 2;
         break;
     case 4:
-        mrp_ctrl->referencing_scheme          = 1;
-        mrp_ctrl->base_ref_list0_count        = 4;
-        mrp_ctrl->base_ref_list1_count        = 3;
-        mrp_ctrl->non_base_ref_list0_count    = 4;
-        mrp_ctrl->non_base_ref_list1_count    = 3;
-        mrp_ctrl->more_5L_refs                = 1;
-        mrp_ctrl->safe_limit_nref             = 1;
-        mrp_ctrl->safe_limit_zz_th            = 60000;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 1;
-        mrp_ctrl->use_best_references         = 3;
+        mrp_ctrl->referencing_scheme       = 1;
+        mrp_ctrl->base_ref_list0_count     = 4;
+        mrp_ctrl->base_ref_list1_count     = 3;
+        mrp_ctrl->non_base_ref_list0_count = 4;
+        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->more_5L_refs             = 1;
+        mrp_ctrl->safe_limit_nref          = 1;
+        mrp_ctrl->safe_limit_zz_th         = 60000;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->use_best_references      = 3;
         break;
     case 5:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 4;
-        mrp_ctrl->base_ref_list1_count        = 3;
-        mrp_ctrl->non_base_ref_list0_count    = 4;
-        mrp_ctrl->non_base_ref_list1_count    = 3;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 2;
-        mrp_ctrl->safe_limit_zz_th            = 60000;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 1;
-        mrp_ctrl->use_best_references         = 3;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 4;
+        mrp_ctrl->base_ref_list1_count     = 3;
+        mrp_ctrl->non_base_ref_list0_count = 4;
+        mrp_ctrl->non_base_ref_list1_count = 3;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_zz_th         = 60000;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->use_best_references      = 3;
         break;
     case 6:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 3;
-        mrp_ctrl->base_ref_list1_count        = 2;
-        mrp_ctrl->non_base_ref_list0_count    = 3;
-        mrp_ctrl->non_base_ref_list1_count    = 2;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 2;
-        mrp_ctrl->safe_limit_zz_th            = 60000;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 1;
-        mrp_ctrl->use_best_references         = 3;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 3;
+        mrp_ctrl->base_ref_list1_count     = 2;
+        mrp_ctrl->non_base_ref_list0_count = 3;
+        mrp_ctrl->non_base_ref_list1_count = 2;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_zz_th         = 60000;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->use_best_references      = 3;
         break;
     case 7:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 3;
-        mrp_ctrl->base_ref_list1_count        = 2;
-        mrp_ctrl->non_base_ref_list0_count    = 2;
-        mrp_ctrl->non_base_ref_list1_count    = 2;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 2;
-        mrp_ctrl->safe_limit_zz_th            = 60000;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 1;
-        mrp_ctrl->use_best_references         = 3;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 3;
+        mrp_ctrl->base_ref_list1_count     = 2;
+        mrp_ctrl->non_base_ref_list0_count = 2;
+        mrp_ctrl->non_base_ref_list1_count = 2;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_zz_th         = 60000;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->use_best_references      = 3;
         break;
     case 8:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 2;
-        mrp_ctrl->base_ref_list1_count        = 2;
-        mrp_ctrl->non_base_ref_list0_count    = 2;
-        mrp_ctrl->non_base_ref_list1_count    = 2;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 2;
-        mrp_ctrl->safe_limit_zz_th            = 60000;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 1;
-        mrp_ctrl->use_best_references         = 3;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 2;
+        mrp_ctrl->base_ref_list1_count     = 2;
+        mrp_ctrl->non_base_ref_list0_count = 2;
+        mrp_ctrl->non_base_ref_list1_count = 2;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_zz_th         = 60000;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->use_best_references      = 3;
         break;
     case 9:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 3;
-        mrp_ctrl->base_ref_list1_count        = 2;
-        mrp_ctrl->non_base_ref_list0_count    = 1;
-        mrp_ctrl->non_base_ref_list1_count    = 1;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 2;
-        mrp_ctrl->safe_limit_zz_th            = 60000;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 1;
-        mrp_ctrl->use_best_references         = 3;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 3;
+        mrp_ctrl->base_ref_list1_count     = 2;
+        mrp_ctrl->non_base_ref_list0_count = 1;
+        mrp_ctrl->non_base_ref_list1_count = 1;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_zz_th         = 60000;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->use_best_references      = 3;
         break;
     case 10:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 2;
-        mrp_ctrl->base_ref_list1_count        = 2;
-        mrp_ctrl->non_base_ref_list0_count    = 1;
-        mrp_ctrl->non_base_ref_list1_count    = 1;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 2;
-        mrp_ctrl->safe_limit_zz_th            = 60000;
-        mrp_ctrl->only_l_bwd                  = 1;
-        mrp_ctrl->pme_ref0_only               = 1;
-        mrp_ctrl->use_best_references         = 3;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 2;
+        mrp_ctrl->base_ref_list1_count     = 2;
+        mrp_ctrl->non_base_ref_list0_count = 1;
+        mrp_ctrl->non_base_ref_list1_count = 1;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 2;
+        mrp_ctrl->safe_limit_zz_th         = 60000;
+        mrp_ctrl->only_l_bwd               = 1;
+        mrp_ctrl->pme_ref0_only            = 1;
+        mrp_ctrl->use_best_references      = 3;
         break;
     case 11:
-        mrp_ctrl->referencing_scheme          = 0;
-        mrp_ctrl->base_ref_list0_count        = 1;
-        mrp_ctrl->base_ref_list1_count        = 1;
-        mrp_ctrl->non_base_ref_list0_count    = 1;
-        mrp_ctrl->non_base_ref_list1_count    = 1;
-        mrp_ctrl->more_5L_refs                = 0;
-        mrp_ctrl->safe_limit_nref             = 0;
-        mrp_ctrl->safe_limit_zz_th            = 0;
-        mrp_ctrl->only_l_bwd                  = 0;
-        mrp_ctrl->pme_ref0_only               = 0;
-        mrp_ctrl->use_best_references         = 0;
+        mrp_ctrl->referencing_scheme       = 0;
+        mrp_ctrl->base_ref_list0_count     = 1;
+        mrp_ctrl->base_ref_list1_count     = 1;
+        mrp_ctrl->non_base_ref_list0_count = 1;
+        mrp_ctrl->non_base_ref_list1_count = 1;
+        mrp_ctrl->more_5L_refs             = 0;
+        mrp_ctrl->safe_limit_nref          = 0;
+        mrp_ctrl->safe_limit_zz_th         = 0;
+        mrp_ctrl->only_l_bwd               = 0;
+        mrp_ctrl->pme_ref0_only            = 0;
+        mrp_ctrl->use_best_references      = 0;
         break;
     default:
         assert(0);
@@ -3234,8 +3234,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     }
     // For low delay mode, list1 references are not used
     if (scs->static_config.pred_structure == LOW_DELAY && scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR) {
-        mrp_ctrl->base_ref_list1_count        = 0;
-        mrp_ctrl->non_base_ref_list1_count    = 0;
+        mrp_ctrl->base_ref_list1_count     = 0;
+        mrp_ctrl->non_base_ref_list1_count = 0;
         if (scs->use_flat_ipp) {
             mrp_ctrl->referencing_scheme  = 0;
             mrp_ctrl->more_5L_refs        = 0;
@@ -3247,9 +3247,9 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     }
     if (scs->static_config.pred_structure == LOW_DELAY) {
         if (scs->use_flat_ipp) {
-            mrp_ctrl->flat_max_refs = MAX(MAX(scs->mrp_ctrls.base_ref_list0_count, scs->mrp_ctrls.base_ref_list1_count),
-                                          MAX(scs->mrp_ctrls.non_base_ref_list0_count,
-                                              scs->mrp_ctrls.non_base_ref_list1_count));
+            mrp_ctrl->flat_max_refs = MAX(
+                MAX(scs->mrp_ctrls.base_ref_list0_count, scs->mrp_ctrls.base_ref_list1_count),
+                MAX(scs->mrp_ctrls.non_base_ref_list0_count, scs->mrp_ctrls.non_base_ref_list1_count));
         }
         mrp_ctrl->ld_reduce_ref_buffs = (mrp_ctrl->base_ref_list0_count <= 1 && mrp_ctrl->base_ref_list1_count <= 1 &&
                                          mrp_ctrl->non_base_ref_list0_count <= 1 &&
@@ -3264,8 +3264,8 @@ static void set_mrp_ctrl(SequenceControlSet* scs, uint8_t mrp_level) {
     }
 
 #if MRP_FORCE_ONE_REF
-    mrp_ctrl->base_ref_list0_count = 1;
-    mrp_ctrl->base_ref_list1_count = 0;
+    mrp_ctrl->base_ref_list0_count     = 1;
+    mrp_ctrl->base_ref_list1_count     = 0;
     mrp_ctrl->non_base_ref_list0_count = 1;
     mrp_ctrl->non_base_ref_list1_count = 0;
 #endif
@@ -4138,8 +4138,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
             : 5;
     }
     if (scs->static_config.pass == ENC_SINGLE_PASS && scs->static_config.pred_structure == LOW_DELAY) {
-        if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
-            scs->static_config.hierarchical_levels > 2) {
+        if (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR && scs->static_config.hierarchical_levels > 2) {
             scs->static_config.hierarchical_levels = 2;
             SVT_WARN("Low delay CBR supports hierarchical_levels [0-2]. Forced hierarchical_levels = 2.\n");
         }

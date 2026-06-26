@@ -749,7 +749,6 @@ int svt_av2_calculate_boost_bits(int frame_count, int boost, int64_t total_group
     return AOMMAX((int)(((int64_t)boost * total_group_bits) / allocation_chunks), 0);
 }
 
-
 // Process packetization feedback: update RC parameters and release resources.
 static void rc_process_packetization_feedback(PictureParentControlSet* ppcs,
                                               const ObjectWrapper*     rate_control_tasks_wrapper_ptr) {
@@ -858,7 +857,6 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                 overlay_ppcs->picture_qp                  = ppcs->picture_qp;
                 overlay_ppcs->frm_hdr.quantization_params = ppcs->frm_hdr.quantization_params;
             }
-
 
             svt_av2_rc_init_sb_qindex(pcs, scs);
 

@@ -67,8 +67,8 @@ typedef struct Av1RpsNode {
     uint16_t refresh_frame_mask;
     uint16_t ref_dpb_index[7]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
 #else
-    uint8_t  refresh_frame_mask;
-    uint8_t  ref_dpb_index[7]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
+    uint8_t refresh_frame_mask;
+    uint8_t ref_dpb_index[7]; //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
 #endif
     uint64_t ref_poc_array[7]; //decoder based ref poc array //LAST-LAST2-LAST3-GOLDEN-BWD-ALT2-ALT
 } Av1RpsNode;

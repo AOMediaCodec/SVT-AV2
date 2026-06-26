@@ -1152,7 +1152,6 @@ ConfigEntry config_entry[] = {
     {FGS_TABLE_TOKEN, "FilmGrainTable", set_cfg_fgs_table_path},
 #endif
 
-
     // Switch frame support
     {SFRAME_DIST_TOKEN, "SframeInterval", set_cfg_generic_token},
     {SFRAME_MODE_TOKEN, "SframeMode", set_cfg_generic_token},

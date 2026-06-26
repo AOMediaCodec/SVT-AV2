@@ -185,7 +185,7 @@ void AV1WarpFilterTest::RunSpeedTest(warp_affine_func test_impl) {
     int do_average = 0;
 
     ConvolveParams conv_params =
-        get_conv_params_no_round(ref, do_average, 0, dsta, out_w, 1, bd);
+        SV1_get_conv_params_no_round(ref, do_average, 0, dsta, out_w, 1, bd);
     conv_params.use_jnt_comp_avg = 0;
 
     const int num_loops = 1000000000 / (out_w + out_h);
@@ -292,7 +292,7 @@ void AV1WarpFilterTest::RunCheckOutput(warp_affine_func test_impl) {
                         for (int do_average = 0; do_average <= 1;
                              ++do_average) {
                             if (use_no_round) {
-                                conv_params = get_conv_params_no_round(
+                                conv_params = SV1_get_conv_params_no_round(
                                     ref, do_average, 0, dsta, out_w, 1, bd);
                             } else {
                                 conv_params = get_conv_params(ref, 0, 0, bd);
@@ -325,7 +325,7 @@ void AV1WarpFilterTest::RunCheckOutput(warp_affine_func test_impl) {
                                                   gamma,
                                                   delta);
                             if (use_no_round) {
-                                conv_params = get_conv_params_no_round(
+                                conv_params = SV1_get_conv_params_no_round(
                                     ref, do_average, 0, dstb, out_w, 1, bd);
                             }
                             if (jj >= 4) {
@@ -482,7 +482,7 @@ void AV1HighbdWarpFilterTest::RunSpeedTest(highbd_warp_affine_func test_impl) {
     int do_average = 0;
     conv_params.use_jnt_comp_avg = 0;
     conv_params =
-        get_conv_params_no_round(ref, do_average, 0, dsta, out_w, 1, bd);
+        SV1_get_conv_params_no_round(ref, do_average, 0, dsta, out_w, 1, bd);
 
     const int num_loops = 50000000 / (out_w * out_h);
     double elapsed_time_tst;
@@ -639,7 +639,7 @@ void AV1HighbdWarpFilterTest::RunCheckOutput(
                         for (int do_average = 0; do_average <= 1;
                              ++do_average) {
                             if (use_no_round) {
-                                conv_params = get_conv_params_no_round(
+                                conv_params = SV1_get_conv_params_no_round(
                                     ref, do_average, 0, dsta, out_w, 1, bd);
                             } else {
                                 conv_params = get_conv_params(ref, 0, 0, bd);
@@ -678,7 +678,7 @@ void AV1HighbdWarpFilterTest::RunCheckOutput(
                             if (use_no_round) {
                                 // TODO(angiebird): Change this to test_impl
                                 // once we have SIMD implementation
-                                conv_params = get_conv_params_no_round(
+                                conv_params = SV1_get_conv_params_no_round(
                                     ref, do_average, 0, dstb, out_w, 1, bd);
                             }
                             if (jj >= 4) {

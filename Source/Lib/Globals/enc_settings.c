@@ -522,8 +522,6 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         }
     }
 
-
-
     if (config->resize_mode > RESIZE_RANDOM_ACCESS) {
         SVT_ERROR("Invalid resize-mode %d, should be in the range [%d - %d]\n",
                   config->resize_mode,
@@ -691,7 +689,6 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
             SVT_WARN("Tune 0 is not applicable for low-delay, tune will be forced to 1.\n");
             config->tune = TUNE_PSNR;
         }
-
 
         if (config->enable_overlays) {
             SVT_ERROR("Overlay is not supported for low-delay.\n");
