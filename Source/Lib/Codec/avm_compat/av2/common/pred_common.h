@@ -207,38 +207,38 @@ static INLINE int get_best_past_ref_index(const AV2_COMMON* const cm) {
 // list, 1 if found in future list, -1 if not found in either (error).
 // Note dir_refrank can be NULL, in which case only the direction
 // is returned, the ranks are not output.
-//static INLINE int get_dir_rank(const AV2_COMMON *const cm, int refrank,
-//                               int *dir_refrank) {
-//  if (!is_inter_ref_frame(refrank)) return -1;
-//  if (is_tip_ref_frame(refrank)) {
-//    if (dir_refrank) {
-//      dir_refrank[0] = -1;
-//      dir_refrank[1] = -1;
-//    }
-//    return 1;
-//  }
-//  assert(refrank < cm->ref_frames_info.num_total_refs);
-//  if (dir_refrank) {
-//    dir_refrank[0] = -1;
-//    dir_refrank[1] = -1;
-//  }
-//  for (int i = 0; i < cm->ref_frames_info.num_past_refs; ++i) {
-//    if (cm->ref_frames_info.past_refs[i] == refrank) {
-//      if (dir_refrank) dir_refrank[0] = i;
-//      return 0;
-//    }
-//  }
-//  for (int i = 0; i < cm->ref_frames_info.num_future_refs; ++i) {
-//    if (cm->ref_frames_info.future_refs[i] == refrank) {
-//      if (dir_refrank) dir_refrank[1] = i;
-//      return 1;
-//    }
-//  }
-//  // If refrank has the same distance as a reference return 0 (past)
-//  // but the dir_refrank[0] is -1
-//  if (cm->ref_frames_info.cur_refs[0] == refrank) return 0;
-//  return -1;
-//}
+static INLINE int get_dir_rank(const AV2_COMMON *const cm, int refrank,
+                              int *dir_refrank) {
+ if (!is_inter_ref_frame(refrank)) return -1;
+ if (is_tip_ref_frame(refrank)) {
+   if (dir_refrank) {
+     dir_refrank[0] = -1;
+     dir_refrank[1] = -1;
+   }
+   return 1;
+ }
+ assert(refrank < cm->ref_frames_info.num_total_refs);
+ if (dir_refrank) {
+   dir_refrank[0] = -1;
+   dir_refrank[1] = -1;
+ }
+ for (int i = 0; i < cm->ref_frames_info.num_past_refs; ++i) {
+   if (cm->ref_frames_info.past_refs[i] == refrank) {
+     if (dir_refrank) dir_refrank[0] = i;
+     return 0;
+   }
+ }
+ for (int i = 0; i < cm->ref_frames_info.num_future_refs; ++i) {
+   if (cm->ref_frames_info.future_refs[i] == refrank) {
+     if (dir_refrank) dir_refrank[1] = i;
+     return 1;
+   }
+ }
+ // If refrank has the same distance as a reference return 0 (past)
+ // but the dir_refrank[0] is -1
+ if (cm->ref_frames_info.cur_refs[0] == refrank) return 0;
+ return -1;
+}
 
 //static INLINE int get_tip_ctx(const MACROBLOCKD *xd) {
 //  int ctx = 0;
@@ -532,12 +532,12 @@ static INLINE int is_cctx_allowed(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
 //int av2_get_cdef_context(const AV2_COMMON *const cm,
 //                         const MACROBLOCKD *const xd);
 
-//int av2_get_reference_mode_context(const AV2_COMMON *cm, const MACROBLOCKD *xd);
+int av2_get_reference_mode_context(const AV2_COMMON *cm, const MACROBLOCKD *xd);
 
-//static INLINE avm_cdf_prob *av2_get_reference_mode_cdf(const AV2_COMMON *cm,
-//                                                       const MACROBLOCKD *xd) {
-//  return xd->tile_ctx->comp_inter_cdf[av2_get_reference_mode_context(cm, xd)];
-//}
+static INLINE avm_cdf_prob *av2_get_reference_mode_cdf(const AV2_COMMON *cm,
+                                                      const MACROBLOCKD *xd) {
+ return xd->tile_ctx->comp_inter_cdf[av2_get_reference_mode_context(cm, xd)];
+}
 
 int av2_get_ref_pred_context(const MACROBLOCKD* xd, MV_REFERENCE_FRAME ref, int num_total_refs);
 
@@ -557,18 +557,18 @@ static INLINE int av2_get_compound_ref_bit_type(const RefFramesInfo* const ref_f
 }
 
 // Obtain cdf of reference frame for compound prediction
-//static INLINE avm_cdf_prob *av2_get_pred_cdf_compound_ref(
-//    const MACROBLOCKD *xd, MV_REFERENCE_FRAME ref, int n_bits, int bit_type,
-//    int num_total_refs) {
-//  assert(ref < num_total_refs);
-//  assert(n_bits < 2);
-//  assert(bit_type < COMPREF_BIT_TYPES);
-//  assert(IMPLIES(n_bits == 0, ref < RANKED_REF0_TO_PRUNE - 1));
-//  return n_bits == 0 ? xd->tile_ctx->comp_ref0_cdf[av2_get_ref_pred_context(
-//                           xd, ref, num_total_refs)][ref]
-//                     : xd->tile_ctx->comp_ref1_cdf[av2_get_ref_pred_context(
-//                           xd, ref, num_total_refs)][bit_type][ref];
-//}
+static INLINE avm_cdf_prob *av2_get_pred_cdf_compound_ref(
+   const MACROBLOCKD *xd, MV_REFERENCE_FRAME ref, int n_bits, int bit_type,
+   int num_total_refs) {
+ assert(ref < num_total_refs);
+ assert(n_bits < 2);
+ assert(bit_type < COMPREF_BIT_TYPES);
+ assert(IMPLIES(n_bits == 0, ref < RANKED_REF0_TO_PRUNE - 1));
+ return n_bits == 0 ? xd->tile_ctx->comp_ref0_cdf[av2_get_ref_pred_context(
+                          xd, ref, num_total_refs)][ref]
+                    : xd->tile_ctx->comp_ref1_cdf[av2_get_ref_pred_context(
+                          xd, ref, num_total_refs)][bit_type][ref];
+}
 
 #ifdef __cplusplus
 } // extern "C"

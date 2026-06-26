@@ -45,12 +45,12 @@ extern DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_8smooth[SUBPEL_S
 extern DECLARE_ALIGNED(256, const InterpKernel, bilinear_filters[SUBPEL_SHIFTS]);
 extern DECLARE_ALIGNED(256, const InterpKernel, sub_pel_filters_4smooth[SUBPEL_SHIFTS]);
 
-typedef struct SubpelParams {
+typedef struct SV1_SubpelParams {
     int32_t xs;
     int32_t ys;
     int32_t subpel_x;
     int32_t subpel_y;
-} SubpelParams;
+} SV1_SubpelParams;
 
 typedef struct PadBlock {
     int x0;
@@ -96,11 +96,11 @@ typedef struct WedgeParamsType {
 } WedgeParamsType;
 
 void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
-                         const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
+                         const SV1_SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                          ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc);
 
 void svt_highbd_inter_predictor(const uint16_t* src, int32_t src_stride, uint16_t* dst, int32_t dst_stride,
-                                const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
+                                const SV1_SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                                 ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc,
                                 int32_t bd);
 
@@ -269,7 +269,7 @@ static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
 }
 
 #define CHECK_BACKWARD_REFS(ref_frame) (((ref_frame) >= SV1_BWDREF_FRAME) && ((ref_frame) <= SV1_ALTREF_FRAME))
-#define IS_BACKWARD_REF_FRAME(ref_frame) CHECK_BACKWARD_REFS(ref_frame)
+#define SV1_IS_BACKWARD_REF_FRAME(ref_frame) CHECK_BACKWARD_REFS(ref_frame)
 
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);
 

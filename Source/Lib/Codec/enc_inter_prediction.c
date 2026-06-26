@@ -85,7 +85,7 @@ static INLINE Mv SV1_clamp_mv_to_umv_border_sb(const MacroBlockD* xd, const Mv* 
 
 static void av1_make_masked_scaled_inter_predictor(
     uint8_t* src_ptr, uint8_t* src_ptr_2b, uint32_t src_stride, uint8_t* dst_ptr, uint32_t dst_stride, BlockSize bsize,
-    uint8_t bwidth, uint8_t bheight, InterpFilter interp_filters, const SubpelParams* subpel_params,
+    uint8_t bwidth, uint8_t bheight, InterpFilter interp_filters, const SV1_SubpelParams* subpel_params,
     const ScaleFactors* sf, ConvolveParams* conv_params, const InterInterCompoundData* const comp_data,
     uint8_t* seg_mask, uint8_t bitdepth, uint8_t plane, uint8_t use_intrabc, uint8_t is_16bit) {
     //We come here when we have a prediction done using regular path for the ref0 stored in conv_param.dst.
@@ -1271,7 +1271,7 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
 static void compute_subpel_params(SequenceControlSet* scs, int16_t pre_y, int16_t pre_x, Mv mv,
                                   const struct ScaleFactors* const sf, uint16_t frame_width, uint16_t frame_height,
                                   uint8_t blk_width, uint8_t blk_height, MacroBlockD* av1xd, const uint32_t ss_y,
-                                  const uint32_t ss_x, SubpelParams* subpel_params, int32_t* pos_y, int32_t* pos_x) {
+                                  const uint32_t ss_x, SV1_SubpelParams* subpel_params, int32_t* pos_y, int32_t* pos_x) {
     const int32_t is_scaled = av1_is_scaled(sf);
 
     if (is_scaled) {
@@ -1325,7 +1325,7 @@ void tf_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* dst_
                         InterpFilters interp_filters, uint16_t frame_width, uint16_t frame_height, uint8_t blk_width,
                         uint8_t blk_height, MacroBlockD* av1xd, int32_t src_stride, int32_t dst_stride,
                         uint8_t bit_depth, uint8_t subsamling_shift) {
-    SubpelParams subpel_params;
+    SV1_SubpelParams subpel_params;
     int32_t      pos_y, pos_x;
     uint8_t      is_highbd = (uint8_t)(bit_depth > SVT_EIGHT_BIT);
 
@@ -1428,7 +1428,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                            ss_y,
                            conv_params);
     } else {
-        SubpelParams subpel_params;
+        SV1_SubpelParams subpel_params;
         int32_t      pos_y, pos_x;
 
         compute_subpel_params(scs,
@@ -1563,7 +1563,7 @@ SvtErrorType svt_aom_simple_luma_unipred(SequenceControlSet* scs, ScaleFactors s
     int32_t dst_stride = prediction_ptr->y_stride;
     /*ScaleFactor*/
     const struct ScaleFactors* const sf = &sf_identity;
-    conv_params                         = get_conv_params_no_round(0, 0, 0, tmp_dstY, 128, is_compound, bit_depth);
+    conv_params                         = SV1_get_conv_params_no_round(0, 0, 0, tmp_dstY, 128, is_compound, bit_depth);
 
     tf_inter_predictor(scs,
                        src_ptr,
@@ -1842,7 +1842,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
     if (component_mask & PICTURE_BUFFER_DESC_LUMA_MASK) {
         const uint8_t  ss_x          = 0;
         const uint8_t  ss_y          = 0;
-        ConvolveParams conv_params_y = get_conv_params_no_round(0, 0, 0, tmp_dst_y, 128, is_compound, bit_depth);
+        ConvolveParams conv_params_y = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_y, 128, is_compound, bit_depth);
         uint8_t*       dst_ptr_y = pred_pic->y_buffer + ((dst_origin_x + (dst_origin_y)*pred_pic->y_stride) << is16bit);
 
         for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
@@ -1913,8 +1913,8 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
             ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->u_stride) << is16bit);
         uint8_t* dst_ptr_cr = pred_pic->v_buffer +
             ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->v_stride) << is16bit);
-        ConvolveParams  conv_params_cb     = get_conv_params_no_round(0, 0, 0, tmp_dst_cb, 64, is_compound, bit_depth);
-        ConvolveParams  conv_params_cr     = get_conv_params_no_round(0, 0, 0, tmp_dst_cr, 64, is_compound, bit_depth);
+        ConvolveParams  conv_params_cb     = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_cb, 64, is_compound, bit_depth);
+        ConvolveParams  conv_params_cr     = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_cr, 64, is_compound, bit_depth);
         const uint8_t   ss_x               = 1; // pd->subsampling_x;
         const uint8_t   ss_y               = 1; //pd->subsampling_y;
         const BlockSize bsize_uv           = SV1_get_plane_block_size(bsize, ss_x, ss_y);
