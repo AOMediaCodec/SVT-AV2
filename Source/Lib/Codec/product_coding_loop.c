@@ -5067,6 +5067,14 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 }
 
 void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* src, EcBlkStruct* dst) {
+
+
+    //int do_print = 0;
+    // if(pcs->picture_number == 4 && ctx->blk_ptr->av1xd->mi_row == 4 && ctx->blk_ptr->av1xd->mi_col == 4) {
+    //       do_print = 1;
+    // }
+
+
     dst->palette_size[0] = src->palette_size[0];
     dst->palette_size[1] = src->palette_size[1];
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
@@ -5121,25 +5129,11 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
         const int8_t           ref_frame_type = av2_ref_frame_type(rf);
         dst->inter_mode_ctx = src->mode_context[ref_frame_type];
 
-        if (mbmi != NULL) {
-            const MV_REFERENCE_FRAME rf0 = mbmi->ref_frame[0];
-            if (rf0 >= 0 && rf0 < MODE_CTX_REF_FRAMES) {
-                memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
-                       xd->ref_mv_stack[rf0],
-                       sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
+        memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
+                xd->ref_mv_stack[ref_frame_type],
+                sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
+        dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
 
-                dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[rf0];
-            }
-            if (has_second_drl(mbmi)) {
-                const MV_REFERENCE_FRAME rf1 = mbmi->ref_frame[1];
-                if (rf1 >= 0 && rf1 < MODE_CTX_REF_FRAMES) {
-                    memcpy(dst->mbmi_ext_frame.ref_mv_stack[1],
-                           xd->ref_mv_stack[rf1],
-                           sizeof(dst->mbmi_ext_frame.ref_mv_stack[1]));
-                    dst->mbmi_ext_frame.ref_mv_count[1] = xd->ref_mv_count[rf1];
-                }
-            }
-        }
     }
 }
 

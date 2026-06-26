@@ -3230,6 +3230,20 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     pcs->av2_cm->remapped_ref_idx[4] = ref_dpb_index[BWD];
     pcs->av2_cm->remapped_ref_idx[5] = ref_dpb_index[ALT2];
     pcs->av2_cm->remapped_ref_idx[6] = ref_dpb_index[ALT];
+
+    //CHKN TEMP
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[0] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[LAST];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[1] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[LAST2];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[2] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[LAST3];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[3] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[GOLD];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[4] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[BWD];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT2];
+    pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT];
+    pcs->av2_cm->ref_frames_info.num_same_ref_compound = 0;
+
+
+    
+
 }
 
 /***************************************************************************************************
@@ -4637,9 +4651,11 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     pcs->av2_cm->current_frame.order_hint = pcs->cur_order_hint;
     pcs->av2_cm->current_frame.display_order_hint = pcs->picture_number;
 
-    //CHKN TEMP   P frames only
-    pcs->av2_cm->current_frame.reference_mode                       = SINGLE_REFERENCE;
-#if UPDATE_DPB
+   
+     pcs->av2_cm->current_frame.reference_mode   = REFERENCE_MODE_SELECT;
+
+
+    #if UPDATE_DPB
     // TODO: For now, set total refs to max. Change to adapt to actual number of refs.
     pcs->av2_cm->ref_frames_info.num_total_refs                     = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
@@ -4647,6 +4663,37 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     pcs->av2_cm->ref_frames_info.num_total_refs                     = 1;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
 #endif
+
+
+    //CHKN TODO: av2_get_past_future_cur_ref_lists
+    {
+        AV2_COMMON *cm = pcs->av2_cm;
+        int n_future = 0;
+        int n_past = 0;
+        int n_cur = 0;
+        for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
+            // int ref_idx = cm->remapped_ref_idx[i];
+            // if (cm->ref_frame_map[ref_idx] != NULL &&
+            //     cm->ref_frame_map[ref_idx]->is_restricted)
+            // continue;
+            // If order hint is disabled, the scores and past/future information are
+            // not available to the decoder. Assume all references are from the past.
+            //if (scores[i].distance > 0) {
+            if (cm->ref_frames_info.ref_frame_distance[i] > 0) {
+                cm->ref_frames_info.past_refs[n_past] = i;
+                n_past++;
+            } else if (cm->ref_frames_info.ref_frame_distance[i] < 0) {
+                cm->ref_frames_info.future_refs[n_future] = i;
+                n_future++;
+            } else {            
+                cm->ref_frames_info.cur_refs[n_cur] = i;
+                n_cur++;
+            }
+        }
+        cm->ref_frames_info.num_past_refs = n_past;
+        cm->ref_frames_info.num_future_refs = n_future;
+        cm->ref_frames_info.num_cur_refs = n_cur;
+    }
 }
 
 // Create MG arrays with pics in decode order (ctx->mg_pictures_array) and dispaly order (ctx->mg_pictures_array_disp_order)

@@ -859,51 +859,51 @@
 //     return 0;
 //   }
 // }
-/*
+
 #define IS_BACKWARD_REF_FRAME(ref_frame) \
   (get_dir_rank(cm, ref_frame, NULL) == 1)
-*/
-// int av2_get_reference_mode_context(const AV2_COMMON *cm,
-//                                    const MACROBLOCKD *xd) {
-//   (void)cm;
-//   int ctx = 0;
-//   const MB_MODE_INFO *const neighbor0 = xd->neighbors_line_buffer[0];
-//   const MB_MODE_INFO *const neighbor1 = xd->neighbors_line_buffer[1];
 
-//   // Note:
-//   // The mode info data structure has a one element border above and to the
-//   // left of the entries corresponding to real macroblocks.
-//   // The prediction flags in these dummy entries are initialized to 0.
-//   if (neighbor0 && neighbor1) {  // both neighbors available
-//     if (!has_second_ref(neighbor0) && !has_second_ref(neighbor1))
-//       // neither neighbor uses comp pred (0/1)
-//       ctx = IS_BACKWARD_REF_FRAME(neighbor0->ref_frame[0]) ^
-//             IS_BACKWARD_REF_FRAME(neighbor1->ref_frame[0]);
-//     else if (!has_second_ref(neighbor0))
-//       // one of two neighbors uses comp pred (2/3)
-//       ctx = 2 + (IS_BACKWARD_REF_FRAME(neighbor0->ref_frame[0]) ||
-//                  !is_inter_block(neighbor0, xd->tree_type));
-//     else if (!has_second_ref(neighbor1))
-//       // one of two neighbors uses comp pred (2/3)
-//       ctx = 2 + (IS_BACKWARD_REF_FRAME(neighbor1->ref_frame[0]) ||
-//                  !is_inter_block(neighbor1, xd->tree_type));
-//     else  // both neighbors use comp pred (4)
-//       ctx = 4;
-//   } else if (neighbor0 || neighbor1) {  // one neighbor available
-//     const MB_MODE_INFO *neighbor = neighbor0 ? neighbor0 : neighbor1;
+int av2_get_reference_mode_context(const AV2_COMMON *cm,
+                                   const MACROBLOCKD *xd) {
+  (void)cm;
+  int ctx = 0;
+  const MB_MODE_INFO *const neighbor0 = xd->neighbors_line_buffer[0];
+  const MB_MODE_INFO *const neighbor1 = xd->neighbors_line_buffer[1];
 
-//     if (!has_second_ref(neighbor))
-//       // neighbor does not use comp pred (0/1)
-//       ctx = IS_BACKWARD_REF_FRAME(neighbor->ref_frame[0]);
-//     else
-//       // neighbor uses comp pred (3)
-//       ctx = 3;
-//   } else {  // no neighbors available (1)
-//     ctx = 1;
-//   }
-//   assert(ctx >= 0 && ctx < COMP_INTER_CONTEXTS);
-//   return ctx;
-// }
+  // Note:
+  // The mode info data structure has a one element border above and to the
+  // left of the entries corresponding to real macroblocks.
+  // The prediction flags in these dummy entries are initialized to 0.
+  if (neighbor0 && neighbor1) {  // both neighbors available
+    if (!has_second_ref(neighbor0) && !has_second_ref(neighbor1))
+      // neither neighbor uses comp pred (0/1)
+      ctx = IS_BACKWARD_REF_FRAME(neighbor0->ref_frame[0]) ^
+            IS_BACKWARD_REF_FRAME(neighbor1->ref_frame[0]);
+    else if (!has_second_ref(neighbor0))
+      // one of two neighbors uses comp pred (2/3)
+      ctx = 2 + (IS_BACKWARD_REF_FRAME(neighbor0->ref_frame[0]) ||
+                 !is_inter_block(neighbor0, xd->tree_type));
+    else if (!has_second_ref(neighbor1))
+      // one of two neighbors uses comp pred (2/3)
+      ctx = 2 + (IS_BACKWARD_REF_FRAME(neighbor1->ref_frame[0]) ||
+                 !is_inter_block(neighbor1, xd->tree_type));
+    else  // both neighbors use comp pred (4)
+      ctx = 4;
+  } else if (neighbor0 || neighbor1) {  // one neighbor available
+    const MB_MODE_INFO *neighbor = neighbor0 ? neighbor0 : neighbor1;
+
+    if (!has_second_ref(neighbor))
+      // neighbor does not use comp pred (0/1)
+      ctx = IS_BACKWARD_REF_FRAME(neighbor->ref_frame[0]);
+    else
+      // neighbor uses comp pred (3)
+      ctx = 3;
+  } else {  // no neighbors available (1)
+    ctx = 1;
+  }
+  assert(ctx >= 0 && ctx < COMP_INTER_CONTEXTS);
+  return ctx;
+}
 
 // The context for reference frame is defined by comparing A) the count of
 // rank n references and B) the count of rank > n references in the neighboring

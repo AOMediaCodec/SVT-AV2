@@ -5996,13 +5996,13 @@ static INLINE bool is_warp_mode(MOTION_MODE motion_mode) {
 //   return ((seq->lr_tools_disable_mask[AVM_PLANE_Y] >> 1/*RESTORE_PC_WIENER*/) & 1);
 // }
 
-// static INLINE int is_new_nearmv_pred_mode_disallowed(const MB_MODE_INFO *mbmi) {
-//   if (has_second_ref(mbmi) && mbmi->ref_frame[0] == mbmi->ref_frame[1]) {
-//     return 1;
-//   }
+static INLINE int is_new_nearmv_pred_mode_disallowed(const MB_MODE_INFO *mbmi) {
+  if (has_second_ref(mbmi) && mbmi->ref_frame[0] == mbmi->ref_frame[1]) {
+    return 1;
+  }
 
-//   return 0;
-// }
+  return 0;
+}
 
 #define MAX_NUM_TILES_FOR_CDFS_AVG_LOG2 3
 

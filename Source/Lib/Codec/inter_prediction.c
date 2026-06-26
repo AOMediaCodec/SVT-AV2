@@ -224,7 +224,7 @@ static INLINE int32_t has_scale(int32_t xs, int32_t ys) {
     return xs != SCALE_SUBPEL_SHIFTS || ys != SCALE_SUBPEL_SHIFTS;
 }
 
-static INLINE void revert_scale_extra_bits(SubpelParams* sp) {
+static INLINE void revert_scale_extra_bits(SV1_SubpelParams* sp) {
     sp->subpel_x >>= SCALE_EXTRA_BITS;
     sp->subpel_y >>= SCALE_EXTRA_BITS;
     sp->xs >>= SCALE_EXTRA_BITS;
@@ -1254,7 +1254,7 @@ void highbd_convolve_2d_for_intrabc(const uint16_t* src, int src_stride, uint16_
 }
 
 void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, int32_t dst_stride,
-                         const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
+                         const SV1_SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                          ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc) {
     SV1_InterpFilterParams filter_params_x, filter_params_y;
     const int32_t          is_scaled = has_scale(subpel_params->xs, subpel_params->ys);
@@ -1289,7 +1289,7 @@ void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, i
                                   subpel_params->ys,
                                   conv_params);
     } else {
-        SubpelParams sp = *subpel_params;
+        SV1_SubpelParams sp = *subpel_params;
         revert_scale_extra_bits(&sp);
 
         if (is_intrabc && (sp.subpel_x != 0 || sp.subpel_y != 0)) {
@@ -1312,7 +1312,7 @@ void svt_inter_predictor(const uint8_t* src, int32_t src_stride, uint8_t* dst, i
 }
 
 void svt_highbd_inter_predictor(const uint16_t* src, int32_t src_stride, uint16_t* dst, int32_t dst_stride,
-                                const SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
+                                const SV1_SubpelParams* subpel_params, const ScaleFactors* sf, int32_t w, int32_t h,
                                 ConvolveParams* conv_params, InterpFilters interp_filters, int32_t is_intrabc,
                                 int32_t bd) {
     SV1_InterpFilterParams filter_params_x, filter_params_y;
@@ -1357,7 +1357,7 @@ void svt_highbd_inter_predictor(const uint16_t* src, int32_t src_stride, uint16_
                                          conv_params,
                                          bd);
     } else {
-        SubpelParams sp = *subpel_params;
+        SV1_SubpelParams sp = *subpel_params;
         revert_scale_extra_bits(&sp);
 
         if (is_intrabc && (sp.subpel_x != 0 || sp.subpel_y != 0)) {

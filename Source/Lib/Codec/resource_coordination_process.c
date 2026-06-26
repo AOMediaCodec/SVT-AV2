@@ -364,7 +364,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_drl_reorder                      = (uint8_t)DRL_REORDER_ALWAYS; /* 2 */
     p->def_max_drl_bits                        = 3;
     p->def_max_bvp_drl_bits                    = 3;
-    p->num_same_ref_compound                   = 2;
+    p->num_same_ref_compound                   = 0;
     p->force_screen_content_tools              = 2; /* adaptive */
     p->force_integer_mv                        = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;

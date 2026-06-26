@@ -382,44 +382,44 @@ typedef struct InterPredParams {
 //   }
 //   return base_ref_list;
 // }
-// // check whether the direction of two reference frames are from same side
-// static INLINE int is_ref_frame_same_side(const AV2_COMMON *const cm,
-//                                          const MB_MODE_INFO *mbmi) {
-//   int is_same_side = 0;
-//   int cur_ref_side = 0;
-//   int other_ref_side = 0;
-//   if (has_second_ref(mbmi)) {
-//     cur_ref_side = cm->ref_frame_side[mbmi->ref_frame[0]];
-//     other_ref_side = cm->ref_frame_side[mbmi->ref_frame[1]];
-//
-//     is_same_side = (cur_ref_side > 0 && other_ref_side > 0) ||
-//                    (cur_ref_side == 0 && other_ref_side == 0);
-//   }
-//   return is_same_side;
-// }
-//
-// // check whether the distance of to the two reference frames are the same
-// static INLINE int is_ref_frame_same_dist(const AV2_COMMON *const cm,
-//                                          const MB_MODE_INFO *mbmi) {
-//   int is_same_dist = 0;
-//
-//   if (has_second_ref(mbmi)) {
-//     const int first_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[0]];
-//     const int sec_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[1]];
-//
-//     is_same_dist = (first_ref_dist == sec_ref_dist);
-//   }
-//
-//   return is_same_dist;
-// }
-//
-// // obtain context for inter_compound_mode_is_joint
-// static INLINE int get_inter_compound_mode_is_joint_context(
-//     const AV2_COMMON *const cm, const MB_MODE_INFO *mbmi) {
-//   return (is_ref_frame_same_side(cm, mbmi) ||
-//           (!is_ref_frame_same_dist(cm, mbmi)));
-// }
-//
+// check whether the direction of two reference frames are from same side
+static INLINE int is_ref_frame_same_side(const AV2_COMMON *const cm,
+                                         const MB_MODE_INFO *mbmi) {
+  int is_same_side = 0;
+  int cur_ref_side = 0;
+  int other_ref_side = 0;
+  if (has_second_ref(mbmi)) {
+    cur_ref_side = cm->ref_frame_side[mbmi->ref_frame[0]];
+    other_ref_side = cm->ref_frame_side[mbmi->ref_frame[1]];
+
+    is_same_side = (cur_ref_side > 0 && other_ref_side > 0) ||
+                   (cur_ref_side == 0 && other_ref_side == 0);
+  }
+  return is_same_side;
+}
+
+// check whether the distance of to the two reference frames are the same
+static INLINE int is_ref_frame_same_dist(const AV2_COMMON *const cm,
+                                         const MB_MODE_INFO *mbmi) {
+  int is_same_dist = 0;
+
+  if (has_second_ref(mbmi)) {
+    const int first_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[0]];
+    const int sec_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[1]];
+
+    is_same_dist = (first_ref_dist == sec_ref_dist);
+  }
+
+  return is_same_dist;
+}
+
+// obtain context for inter_compound_mode_is_joint
+static INLINE int get_inter_compound_mode_is_joint_context(
+    const AV2_COMMON *const cm, const MB_MODE_INFO *mbmi) {
+  return (is_ref_frame_same_side(cm, mbmi) ||
+          (!is_ref_frame_same_dist(cm, mbmi)));
+}
+
 // void av2_init_comp_mode(InterPredParams *inter_pred_params);
 //
 // void av2_init_warp_params(InterPredParams *inter_pred_params,
