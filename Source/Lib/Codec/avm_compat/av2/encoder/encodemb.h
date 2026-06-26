@@ -23,6 +23,7 @@
 
 #include "avm_dsp/txfm_common.h" //CHKN TEMP
 
+/* clang-format off */
 // Minimal RUN_TYPE subset for avm_compat paths that still reference dry-run
 // mode checks.
 enum {

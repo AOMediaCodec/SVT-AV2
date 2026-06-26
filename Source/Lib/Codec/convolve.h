@@ -38,8 +38,9 @@ typedef void (*aom_highbd_convolve_fn_t)(const uint16_t* src, int32_t src_stride
 struct Av1Common;
 struct scale_factors;
 
-static INLINE ConvolveParams SV1_get_conv_params_no_round(int32_t ref, int32_t do_average, int32_t plane, ConvBufType* dst,
-                                                      int32_t dst_stride, int32_t is_compound, int32_t bd) {
+static INLINE ConvolveParams SV1_get_conv_params_no_round(int32_t ref, int32_t do_average, int32_t plane,
+                                                          ConvBufType* dst, int32_t dst_stride, int32_t is_compound,
+                                                          int32_t bd) {
     (void)plane;
     (void)ref;
     ConvolveParams conv_params;

@@ -29,6 +29,7 @@
 extern "C" {
 #endif
 
+/* clang-format off */
 #define OD_DIVU_DMAX (1024)
 
 extern uint32_t AVM_OD_DIVU_SMALL_CONSTS[OD_DIVU_DMAX][2];

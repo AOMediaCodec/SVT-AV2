@@ -91,16 +91,16 @@ typedef struct PictureDecisionContext {
     uint32_t mini_gop_region_activity_cost_array[MINI_GOP_MAX_COUNT][MAX_NUMBER_OF_REGIONS_IN_WIDTH]
                                                 [MAX_NUMBER_OF_REGIONS_IN_HEIGHT];
 
-    uint32_t                 mini_gop_group_faded_in_pictures_count[MINI_GOP_MAX_COUNT];
-    uint32_t                 mini_gop_group_faded_out_pictures_count[MINI_GOP_MAX_COUNT];
-    uint8_t                  lay0_toggle; //3 way toggle 0->1->2
-    uint8_t                  lay1_toggle; //2 way toggle 0->1
-    uint8_t                  cut_short_ra_mg;
+    uint32_t mini_gop_group_faded_in_pictures_count[MINI_GOP_MAX_COUNT];
+    uint32_t mini_gop_group_faded_out_pictures_count[MINI_GOP_MAX_COUNT];
+    uint8_t  lay0_toggle; //3 way toggle 0->1->2
+    uint8_t  lay1_toggle; //2 way toggle 0->1
+    uint8_t  cut_short_ra_mg;
 #if UPDATE_DPB
     // TODO: Make this a pointer, and allocate dynamically based on max ref frames
-    DpbEntry                 dpb[REF_FRAMES];
+    DpbEntry dpb[REF_FRAMES];
 #else
-    DpbEntry                 dpb[SV1_REF_FRAMES];
+    DpbEntry dpb[SV1_REF_FRAMES];
 #endif
     bool                     mini_gop_toggle; //mini GOP toggling since last Key Frame  K-0-1-0-1-0-K-0-1-0-1-K-0-1.....
     uint8_t                  last_i_picture_sc_class0;

@@ -1271,7 +1271,8 @@ static void inter_intra_prediction(PictureControlSet* pcs, ModeDecisionContext* 
 static void compute_subpel_params(SequenceControlSet* scs, int16_t pre_y, int16_t pre_x, Mv mv,
                                   const struct ScaleFactors* const sf, uint16_t frame_width, uint16_t frame_height,
                                   uint8_t blk_width, uint8_t blk_height, MacroBlockD* av1xd, const uint32_t ss_y,
-                                  const uint32_t ss_x, SV1_SubpelParams* subpel_params, int32_t* pos_y, int32_t* pos_x) {
+                                  const uint32_t ss_x, SV1_SubpelParams* subpel_params, int32_t* pos_y,
+                                  int32_t* pos_x) {
     const int32_t is_scaled = av1_is_scaled(sf);
 
     if (is_scaled) {
@@ -1326,8 +1327,8 @@ void tf_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr, uint8_t* dst_
                         uint8_t blk_height, MacroBlockD* av1xd, int32_t src_stride, int32_t dst_stride,
                         uint8_t bit_depth, uint8_t subsamling_shift) {
     SV1_SubpelParams subpel_params;
-    int32_t      pos_y, pos_x;
-    uint8_t      is_highbd = (uint8_t)(bit_depth > SVT_EIGHT_BIT);
+    int32_t          pos_y, pos_x;
+    uint8_t          is_highbd = (uint8_t)(bit_depth > SVT_EIGHT_BIT);
 
     compute_subpel_params(scs,
                           pre_y,
@@ -1429,7 +1430,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                            conv_params);
     } else {
         SV1_SubpelParams subpel_params;
-        int32_t      pos_y, pos_x;
+        int32_t          pos_y, pos_x;
 
         compute_subpel_params(scs,
                               pre_y,
@@ -1913,13 +1914,13 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
             ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->u_stride) << is16bit);
         uint8_t* dst_ptr_cr = pred_pic->v_buffer +
             ((ROUND_UV(dst_origin_x) / 2 + ROUND_UV(dst_origin_y) / 2 * pred_pic->v_stride) << is16bit);
-        ConvolveParams  conv_params_cb     = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_cb, 64, is_compound, bit_depth);
-        ConvolveParams  conv_params_cr     = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_cr, 64, is_compound, bit_depth);
-        const uint8_t   ss_x               = 1; // pd->subsampling_x;
-        const uint8_t   ss_y               = 1; //pd->subsampling_y;
-        const BlockSize bsize_uv           = SV1_get_plane_block_size(bsize, ss_x, ss_y);
-        const int       bwidth_uv          = SV1_block_size_wide[bsize_uv];
-        const int       bheight_uv         = SV1_block_size_high[bsize_uv];
+        ConvolveParams  conv_params_cb = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_cb, 64, is_compound, bit_depth);
+        ConvolveParams  conv_params_cr = SV1_get_conv_params_no_round(0, 0, 0, tmp_dst_cr, 64, is_compound, bit_depth);
+        const uint8_t   ss_x           = 1; // pd->subsampling_x;
+        const uint8_t   ss_y           = 1; //pd->subsampling_y;
+        const BlockSize bsize_uv       = SV1_get_plane_block_size(bsize, ss_x, ss_y);
+        const int       bwidth_uv      = SV1_block_size_wide[bsize_uv];
+        const int       bheight_uv     = SV1_block_size_high[bsize_uv];
         const int16_t   pu_origin_y_chroma = ROUND_UV(ref_origin_y) / 2;
         const int16_t   pu_origin_x_chroma = ROUND_UV(ref_origin_x) / 2;
         uint8_t         sub8x8_inter       = 0;
@@ -2277,8 +2278,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     //  printf("debug: reached the inter prediction function for this block \n");
 
     if (use_av2_inter_prediction) {
-         ModeDecisionCandidate* const cand        = cand_bf->cand;
-        MACROBLOCKD* xd = &ctx->blk_ptr->av2x->e_mbd;
+        ModeDecisionCandidate* const cand = cand_bf->cand;
+        MACROBLOCKD*                 xd   = &ctx->blk_ptr->av2x->e_mbd;
         copy_cand_to_xd(cand_bf, xd);
 
         BLOCK_SIZE       bsize = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
@@ -2289,9 +2290,9 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
         int                plane_from = 0;
         int                plane_to   = 2;
-        PictureBufferDesc* ref_pic0 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
-        PictureBufferDesc* ref_pic1 = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
-    
+        PictureBufferDesc* ref_pic0   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+        PictureBufferDesc* ref_pic1   = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[1]);
+
         for (int plane = plane_from; plane <= plane_to; ++plane) {
             struct macroblockd_plane* pd = &xd->plane[plane];
 
@@ -2306,7 +2307,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                 ref_width0  = ref_pic0->width;
                 ref_height0 = ref_pic0->height;
 
-                if(ref_pic1){
+                if (ref_pic1) {
                     ref_buf1    = ref_pic1->y_buffer;
                     ref_stride1 = ref_pic1->y_stride;
                     ref_width1  = ref_pic1->width;
@@ -2318,7 +2319,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                 ref_width0  = ref_pic0->width >> 1;
                 ref_height0 = ref_pic0->height >> 1;
 
-                if(ref_pic1){
+                if (ref_pic1) {
                     ref_buf1    = ref_pic1->u_buffer;
                     ref_stride1 = ref_pic1->u_stride;
                     ref_width1  = ref_pic1->width >> 1;
@@ -2330,7 +2331,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
                 ref_width0  = ref_pic0->width >> 1;
                 ref_height0 = ref_pic0->height >> 1;
 
-                if(ref_pic1){
+                if (ref_pic1) {
                     ref_buf1    = ref_pic1->v_buffer;
                     ref_stride1 = ref_pic1->v_stride;
                     ref_width1  = ref_pic1->width >> 1;
@@ -2344,7 +2345,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
             pd->pre[0].width  = (int)ref_width0;
             pd->pre[0].height = (int)ref_height0;
 
-            if(ref_pic1){
+            if (ref_pic1) {
                 pd->pre[1].buf0   = (uint16_t*)ref_buf1;
                 pd->pre[1].buf    = (uint16_t*)ref_buf1;
                 pd->pre[1].stride = (int)ref_stride1;

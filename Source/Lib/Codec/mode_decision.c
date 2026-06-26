@@ -39,44 +39,45 @@
 #include "av1me.h"
 #include "avm_compat/av2/common/mvref_common.h"
 
- //TODO move to a header
-void get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
-void get_uv_intra_mode_set(MB_MODE_INFO* mi);
-void av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
-int  get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
-MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx) ; 
+//TODO move to a header
+void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
+void               get_uv_intra_mode_set(MB_MODE_INFO* mi);
+void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
+int                get_uv_mode_idx_from_intra_list(const uint8_t* uv_intra_mode_list, UV_PREDICTION_MODE uv_mode);
+MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
-static int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK *const x,
-                               const MV_REFERENCE_FRAME *ref_frame,
+static int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, const MV_REFERENCE_FRAME* ref_frame,
                                PREDICTION_MODE mode, int ref_idx) {
-  //MB_MODE_INFO_EXT *const mbmi_ext = x->mbmi_ext;
-  //CHKN: there is too much memory reduandcy in mbmi_ext , xd, and  mbmi_ext_frame,
-  //      for now there is no need to port mbmi_ext to svt
-  
-  int has_drl = have_drl_index(mode);
-  if (!has_drl) {
-       assert(mode == GLOBALMV || mode == GLOBAL_GLOBALMV || mode == WARPMV);
-       return 1;
- }
+    //MB_MODE_INFO_EXT *const mbmi_ext = x->mbmi_ext;
+    //CHKN: there is too much memory reduandcy in mbmi_ext , xd, and  mbmi_ext_frame,
+    //      for now there is no need to port mbmi_ext to svt
 
-  MB_MODE_INFO *mbmi = x->e_mbd.mi[0];
-  if (has_second_drl(mbmi)) {
-    return AVMMIN(max_drl_bits + 1, x->e_mbd.ref_mv_count[ref_frame[ref_idx]]);
-  }
+    int has_drl = have_drl_index(mode);
+    if (!has_drl) {
+        assert(mode == GLOBALMV || mode == GLOBAL_GLOBALMV || mode == WARPMV);
+        return 1;
+    }
 
-  const int8_t ref_frame_type = av2_ref_frame_type(ref_frame);
+    MB_MODE_INFO* mbmi = x->e_mbd.mi[0];
+    if (has_second_drl(mbmi)) {
+        return AVMMIN(max_drl_bits + 1, x->e_mbd.ref_mv_count[ref_frame[ref_idx]]);
+    }
 
-  int ref_mv_count =
-      ref_frame_type > NONE_FRAME ? x->e_mbd.ref_mv_count[ref_frame_type] : 0;
+    const int8_t ref_frame_type = av2_ref_frame_type(ref_frame);
 
-  if (mode == NEWMV && mbmi->use_amvd) ref_mv_count = AVMMIN(ref_mv_count, 4);
+    int ref_mv_count = ref_frame_type > NONE_FRAME ? x->e_mbd.ref_mv_count[ref_frame_type] : 0;
 
-  //if (x->e_mbd.mi[0]->skip_mode) {
+    if (mode == NEWMV && mbmi->use_amvd) {
+        ref_mv_count = AVMMIN(ref_mv_count, 4);
+    }
+
+    //if (x->e_mbd.mi[0]->skip_mode) {
     //ref_mv_count = x->e_mbd->skip_mvp_candidate_list.ref_mv_count;
-  //}
+    //}
 
-  return AVMMIN(max_drl_bits + 1, ref_mv_count);
+    return AVMMIN(max_drl_bits + 1, ref_mv_count);
 }
+
 static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     UV_DC_PRED, // Average of above and left pixels
     UV_V_PRED, // Vertical
@@ -100,7 +101,6 @@ static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     else                                                     \
         SVT_ERROR("Mode decision candidate count exceeded"); \
     MULTI_LINE_MACRO_END
-
 
 bool svt_av2_is_lossless_segment(PictureControlSet* pcs, int8_t segment_id) {
     FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
@@ -611,30 +611,29 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
     }
 }
 
-int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi){
+int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi) {
     //CHKN simple mv cost for now
-    int bestDrlIndex = 0;
-    MACROBLOCK* const  x    = ctx->blk_ptr->av2x;
-    MACROBLOCKD* const xd2   = &x->e_mbd;
-    
-    int_mv  mv = mbmi->mv[0];
-    MV_REFERENCE_FRAME ref[2] = { mbmi->ref_frame[0], mbmi->ref_frame[1] };
-    uint32_t best_mv_cost = 0xFFFFFFFF;   
+    int                bestDrlIndex = 0;
+    MACROBLOCK* const  x            = ctx->blk_ptr->av2x;
+    MACROBLOCKD* const xd2          = &x->e_mbd;
 
-    int32_t max_drl =  get_drl_refmv_count(ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x,
-                             ref, mbmi->mode, 0);
+    int_mv             mv           = mbmi->mv[0];
+    MV_REFERENCE_FRAME ref[2]       = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
+    uint32_t           best_mv_cost = 0xFFFFFFFF;
 
-    for (uint8_t drli = 0; drli < max_drl; drli++) {           
-        int_mv  mvref =  xd2->ref_mv_stack[ref[0]][drli].this_mv;
+    int32_t max_drl = get_drl_refmv_count(ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, ref, mbmi->mode, 0);
+
+    for (uint8_t drli = 0; drli < max_drl; drli++) {
+        int_mv         mvref      = xd2->ref_mv_stack[ref[0]][drli].this_mv;
         const uint32_t absmvdiffx = ABS(mv.as_mv.col - mvref.as_mv.col);
         const uint32_t absmvdiffy = ABS(mv.as_mv.row - mvref.as_mv.row);
         const uint32_t mv_rate    = absmvdiffx + absmvdiffy;
-            if (mv_rate < best_mv_cost) {
-                best_mv_cost    = mv_rate;
-                bestDrlIndex   = drli;               
-            }
-    }  
-    return bestDrlIndex;  
+        if (mv_rate < best_mv_cost) {
+            best_mv_cost = mv_rate;
+            bestDrlIndex = drli;
+        }
+    }
+    return bestDrlIndex;
 }
 
 static void mode_decision_cand_bf_dctor(Ptr p) {
@@ -1386,14 +1385,14 @@ static void bipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDecision
 }
 
 static void av2_inject_mvp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt,
-                                     const bool allow_bipred) {
+                                      const bool allow_bipred) {
     BlkStruct*             blk_ptr    = ctx->blk_ptr;
     uint32_t               cand_idx   = *cand_total_cnt;
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     MacroBlockD*           xd         = blk_ptr->av1xd;
 
-    MACROBLOCK* const  x    = ctx->blk_ptr->av2x;
-    MACROBLOCKD* const xd2   = &x->e_mbd;
+    MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
+    MACROBLOCKD* const xd2 = &x->e_mbd;
 
     Mv nearmv[2], ref_mv[2];
 
@@ -1420,12 +1419,11 @@ static void av2_inject_mvp_candidates(PictureControlSet* pcs, ModeDecisionContex
                 cap_max_drl_index = MIN(ctx->cand_reduction_ctrls.near_count_ctrls.near_count, max_drl_index);
             }
 
-            uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
-            MV_REFERENCE_FRAME av2_rf[2] = { to_inject_ref_type2, NONE_FRAME };
+            uint8_t            to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
+            MV_REFERENCE_FRAME av2_rf[2]           = {to_inject_ref_type2, NONE_FRAME};
 
-                     
-            cap_max_drl_index =  (uint8_t) get_drl_refmv_count(ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x,
-                                 av2_rf, NEARMV, 0);
+            cap_max_drl_index = (uint8_t)get_drl_refmv_count(
+                ctx->pcs->ppcs->av2_cm->features.max_drl_bits, x, av2_rf, NEARMV, 0);
 
             for (uint8_t drli = 0; drli < cap_max_drl_index; drli++) {
 #if CONFIG_NEW_INTER_MODES
@@ -1434,9 +1432,9 @@ static void av2_inject_mvp_candidates(PictureControlSet* pcs, ModeDecisionContex
                 svt_aom_get_av1_mv_pred_drl(ctx, blk_ptr, frame_type, 0, SV1_NEARMV, drli, nearestmv, nearmv, ref_mv);
 #endif
 
-                Mv      to_inj_mv; 
-                to_inj_mv.x =   xd2->ref_mv_stack[to_inject_ref_type2][drli].this_mv.as_mv.col;
-                to_inj_mv.y =   xd2->ref_mv_stack[to_inject_ref_type2][drli].this_mv.as_mv.row; 
+                Mv to_inj_mv;
+                to_inj_mv.x = xd2->ref_mv_stack[to_inject_ref_type2][drli].this_mv.as_mv.col;
+                to_inj_mv.y = xd2->ref_mv_stack[to_inject_ref_type2][drli].this_mv.as_mv.row;
 
                 if ((ctx->injected_mv_count == 0 ||
                      mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, frame_type) == false)) {
@@ -1454,15 +1452,14 @@ static void av2_inject_mvp_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;
                     INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
+                    cand->mbmi                 = cand_array[0].mbmi;
+                    cand->mbmi.mode            = NEARMV;
+                    cand->mbmi.mv[0].as_mv.col = to_inj_mv.x;
+                    cand->mbmi.mv[0].as_mv.row = to_inj_mv.y;
+                    cand->mbmi.ref_frame[0]    = to_inject_ref_type2;
+                    cand->mbmi.ref_frame[1]    = NONE_FRAME;
 
-                    cand->mbmi = cand_array[0].mbmi;                    
-                    cand->mbmi.mode = NEARMV;  
-                    cand->mbmi.mv[0].as_mv.col = to_inj_mv.x;  
-                    cand->mbmi.mv[0].as_mv.row = to_inj_mv.y;                      
-                    cand->mbmi.ref_frame[0] = to_inject_ref_type2;
-                    cand->mbmi.ref_frame[1] = NONE_FRAME;
-
-                    cand->mbmi.ref_mv_idx[0] = drli;  
+                    cand->mbmi.ref_mv_idx[0] = drli;
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
                     ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
@@ -1531,7 +1528,6 @@ static void av2_inject_mvp_candidates(PictureControlSet* pcs, ModeDecisionContex
     //update tot Candidate count
     *cand_total_cnt = cand_idx;
 }
-
 
 /*********************************************************************
 **********************************************************************
@@ -2169,10 +2165,8 @@ void svt_av2_init_me_luts(void) {
     init_me_luts_bd(sad_per_bit_lut_10, QINDEX_RANGE, SVT_TEN_BIT);
 }
 
-
-
 static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* candidate_total_cnt,
-                                  const bool allow_bipred) {
+                                      const bool allow_bipred) {
     const uint32_t         me_sb_addr       = ctx->me_sb_addr;
     const uint32_t         me_block_offset  = ctx->me_block_offset;
     ModeDecisionCandidate* cand_array       = ctx->fast_cand_array;
@@ -2242,9 +2236,9 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.mv[0].as_mv.col  = to_inj_mv.x;
                     cand->mbmi.mv[0].as_mv.row  = to_inj_mv.y;
                     uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
-                    cand->mbmi.ref_frame[0]  = to_inject_ref_type2;
-                    cand->mbmi.ref_frame[1] = NONE_FRAME;
-                    cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(ctx, &cand->mbmi);
+                    cand->mbmi.ref_frame[0]     = to_inject_ref_type2;
+                    cand->mbmi.ref_frame[1]     = NONE_FRAME;
+                    cand->mbmi.ref_mv_idx[0]    = av2_choose_best_mvref(ctx, &cand->mbmi);
 
                     // Ensure the current MV can be signaled with the MV precision
                     cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -2255,16 +2249,16 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     // precision, the ref_mvs will have their precision reduced via lower_mv_precision when
                     // constructing the MVs at the decoder, so this padding is unnecessary (spec 5.20.7.13).
                     if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-                        MACROBLOCK* const  x = ctx->blk_ptr->av2x;
+                        MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
                         MACROBLOCKD* const xd2 = &x->e_mbd;
-                        int_mv  mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
-                        MV sub_mv_offset = { 0, 0 };
+                        int_mv mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
+                        MV     sub_mv_offset = {0, 0};
                         get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
                         cand->mbmi.mv[0].as_mv.row += sub_mv_offset.row;
                         cand->mbmi.mv[0].as_mv.col += sub_mv_offset.col;
-                    }
-                    else {
-                        svt_aom_assert_err(is_this_mv_precision_compliant(cand->mbmi.mv[0].as_mv, cand->mbmi.pb_mv_precision),
+                    } else {
+                        svt_aom_assert_err(
+                            is_this_mv_precision_compliant(cand->mbmi.mv[0].as_mv, cand->mbmi.pb_mv_precision),
                             "Invalid MV precision");
                     }
 
@@ -2289,13 +2283,12 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
             }
 
             //CHKN TEMP
-            if(me_block_results_ptr->ref0_list!=0 ||me_block_results_ptr->ref1_list!=1){                
-                continue;                
+            if (me_block_results_ptr->ref0_list != 0 || me_block_results_ptr->ref1_list != 1) {
+                continue;
             }
-            if(list0_ref_index>0||list1_ref_index>0){                
-                continue;                
+            if (list0_ref_index > 0 || list1_ref_index > 0) {
+                continue;
             }
-
 
             Mv      to_inj_mv0         = ctx->sb_me_mv[me_block_results_ptr->ref0_list][list0_ref_index];
             Mv      to_inj_mv1         = ctx->sb_me_mv[me_block_results_ptr->ref1_list][list1_ref_index];
@@ -2343,22 +2336,57 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                         inj_comp_modes(pcs, ctx, &cand_total_cnt);
                     }
 
+                    cand->mbmi      = cand_array[0].mbmi;
+                    cand->mbmi.mode = NEW_NEWMV;
 
-                    cand->mbmi                  = cand_array[0].mbmi;
-                    cand->mbmi.mode             = NEW_NEWMV;
-                   
                     cand->mbmi.mv[0].as_mv.col  = to_inj_mv0.x;
                     cand->mbmi.mv[0].as_mv.row  = to_inj_mv0.y;
-                    uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(me_block_results_ptr->ref0_list, list0_ref_index);
-                    cand->mbmi.ref_frame[0]  = to_inject_ref_type2;
-                    cand->mbmi.ref_mv_idx[0] = 0;//CHKN TEMP //av2_choose_best_mvref(ctx, &cand->mbmi);
-                   
-                    cand->mbmi.mv[1].as_mv.col  = to_inj_mv1.x;
-                    cand->mbmi.mv[1].as_mv.row  = to_inj_mv1.y;                   
-                    cand->mbmi.ref_frame[1] = svt2_get_ref_frame_type(me_block_results_ptr->ref1_list, list1_ref_index);  
-                    cand->mbmi.ref_mv_idx[1] = 0;//CHKN TEMP
+                    uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(me_block_results_ptr->ref0_list,
+                                                                          list0_ref_index);
+                    cand->mbmi.ref_frame[0]     = to_inject_ref_type2;
+                    cand->mbmi.ref_mv_idx[0]    = 0; //CHKN TEMP //av2_choose_best_mvref(ctx, &cand->mbmi);
 
+                    // Ensure the current MV can be signaled with the MV precision
+                    cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                    cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
+                    // For subpel precision MVs, ensure the MV can be signaled with the set precision, based
+                    // on the ref_mv. If not, adjust the MV so it can be signaled.  For example, (11, 5) could
+                    // not be signaled with ref_mv (10, 4) using quarter-pel precision. For fullpel (or lower)
+                    // precision, the ref_mvs will have their precision reduced via lower_mv_precision when
+                    // constructing the MVs at the decoder, so this padding is unnecessary (spec 5.20.7.13).
+                    if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+                        MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
+                        MACROBLOCKD* const xd2 = &x->e_mbd;
+                        int_mv mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
+                        MV     sub_mv_offset = {0, 0};
+                        get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
+                        cand->mbmi.mv[0].as_mv.row += sub_mv_offset.row;
+                        cand->mbmi.mv[0].as_mv.col += sub_mv_offset.col;
+                    } else {
+                        svt_aom_assert_err(
+                            is_this_mv_precision_compliant(cand->mbmi.mv[0].as_mv, cand->mbmi.pb_mv_precision),
+                            "Invalid MV precision");
+                    }
 
+                    cand->mbmi.mv[1].as_mv.col = to_inj_mv1.x;
+                    cand->mbmi.mv[1].as_mv.row = to_inj_mv1.y;
+                    cand->mbmi.ref_frame[1] = svt2_get_ref_frame_type(me_block_results_ptr->ref1_list, list1_ref_index);
+                    cand->mbmi.ref_mv_idx[1] = 0; //CHKN TEMP
+
+                    // Ensure the current MV can be signaled with the MV precision
+                    if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
+                        MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
+                        MACROBLOCKD* const xd2 = &x->e_mbd;
+                        int_mv mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[1]][cand->mbmi.ref_mv_idx[1]].this_mv;
+                        MV     sub_mv_offset = {0, 0};
+                        get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
+                        cand->mbmi.mv[1].as_mv.row += sub_mv_offset.row;
+                        cand->mbmi.mv[1].as_mv.col += sub_mv_offset.col;
+                    } else {
+                        svt_aom_assert_err(
+                            is_this_mv_precision_compliant(cand->mbmi.mv[1].as_mv, cand->mbmi.pb_mv_precision),
+                            "Invalid MV precision");
+                    }
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
@@ -3305,7 +3333,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 #if INJ_AV2_NEW_CANDS
         if (slice_type != I_SLICE) {
             av2_inject_mvp_candidates(pcs, ctx, &cand_total_cnt, 0);
-            av2_inject_new_candidates(pcs, ctx,&cand_total_cnt, 1);
+            av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);
         }
 #endif
     }
@@ -3714,9 +3742,9 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
     const int num_bcols         = (block_mi_width_sr + num_mi_w - 1) / num_mi_w;
     const int num_brows         = (SV1_mi_size_high[bsize] + num_mi_h - 1) / num_mi_h;
 
-    int       row, col;
-    int32_t   base_block_count   = 0;
-    double    geom_mean_of_scale = 0.0;
+    int     row, col;
+    int32_t base_block_count   = 0;
+    double  geom_mean_of_scale = 0.0;
     for (row = mi_row / num_mi_w; row < num_rows && row < mi_row / num_mi_w + num_brows; ++row) {
         for (col = mi_col_sr / num_mi_h; col < num_cols && col < mi_col_sr / num_mi_h + num_bcols; ++col) {
             const int index = row * num_cols + col;

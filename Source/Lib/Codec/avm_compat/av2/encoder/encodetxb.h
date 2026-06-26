@@ -27,6 +27,7 @@ extern "C" {
 
 /*!\cond */
 
+/* clang-format off */
 #define TXB_SKIP_CTX_MASK 31
 #define DC_SIGN_CTX_SHIFT 5
 #define DC_SIGN_CTX_MASK 3

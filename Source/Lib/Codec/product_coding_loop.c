@@ -4356,7 +4356,7 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
         const int32_t cropped_tx_width = MIN((uint8_t)tx_width, pcs->ppcs->aligned_width - (ctx->blk_org_x + tx_org_x));
         const int32_t       cropped_tx_height          = MIN((uint8_t)(tx_height),
-                                              pcs->ppcs->aligned_height - (ctx->blk_org_y + tx_org_y));
+                                                             pcs->ppcs->aligned_height - (ctx->blk_org_y + tx_org_y));
         SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
                                                                      : svt_spatial_full_distortion_kernel;
         if (ssim_level == SSIM_LVL_1 || ssim_level == SSIM_LVL_3) {
@@ -5067,13 +5067,10 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 }
 
 void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* src, EcBlkStruct* dst) {
-
-
     //int do_print = 0;
     // if(pcs->picture_number == 4 && ctx->blk_ptr->av1xd->mi_row == 4 && ctx->blk_ptr->av1xd->mi_col == 4) {
     //       do_print = 1;
     // }
-
 
     dst->palette_size[0] = src->palette_size[0];
     dst->palette_size[1] = src->palette_size[1];
@@ -5124,16 +5121,14 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
         dst->mbmi_ext_frame.ref_mv_count[0] = 0;
         dst->mbmi_ext_frame.ref_mv_count[1] = 0;
 
-        const MvReferenceFrame rf[2] = { (MvReferenceFrame)mbmi->ref_frame[0],
-                                         (MvReferenceFrame)mbmi->ref_frame[1] };
+        const MvReferenceFrame rf[2] = {(MvReferenceFrame)mbmi->ref_frame[0], (MvReferenceFrame)mbmi->ref_frame[1]};
         const int8_t           ref_frame_type = av2_ref_frame_type(rf);
-        dst->inter_mode_ctx = src->mode_context[ref_frame_type];
+        dst->inter_mode_ctx                   = src->mode_context[ref_frame_type];
 
         memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
-                xd->ref_mv_stack[ref_frame_type],
-                sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
+               xd->ref_mv_stack[ref_frame_type],
+               sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
         dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
-
     }
 }
 
@@ -6544,7 +6539,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
                          NULL,
                          0,
                          NULL);
-       
+
         av2_find_mode_ctx(pcs->ppcs->av2_cm, xd, ctx->blk_ptr->mode_context, ref_frame);
     }
 }
@@ -6870,12 +6865,10 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                             pcs->slice_type != I_SLICE && ctx->pd_pass == PD_PASS_1)
         ? SSIM_LVL_3
         : SSIM_LVL_0;
-    
 
     //if(pcs->picture_number==2  && ctx->blk_geom->bsize == BLOCK_16X16/*&& ctx->blk_org_x==56 && ctx->blk_org_y==200*/){
     //    SVT_LOG("");
     //}
-
 
     md_stage_3(pcs, ctx, input_pic, &loc, ctx->md_stage_3_total_count);
 

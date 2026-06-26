@@ -223,7 +223,6 @@ typedef struct SeqHeader {
      * contains the value for force_integer_mv */
     uint8_t seq_force_integer_mv;
 
-
     /*!< 1: Specifies that cdef filtering may be enabled.
          0: specifies that cdef filtering is disabled */
     uint8_t cdef_level;

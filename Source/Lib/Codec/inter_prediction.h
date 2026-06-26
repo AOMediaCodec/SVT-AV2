@@ -273,12 +273,12 @@ static INLINE int is_neighbor_overlappable(const MbModeInfo* mbmi) {
 
 void svt_aom_find_ref_dv(Mv* ref_dv, const SV1_TileInfo* const tile, int mib_size, int mi_row, int mi_col);
 
-static INLINE int32_t is_comp_ref_allowed(BlockSize bsize) {
+static INLINE int32_t SV1_is_comp_ref_allowed(BlockSize bsize) {
     return AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_high[bsize]) >= 8;
 }
 
 static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize) {
-    const int comp_allowed = is_comp_ref_allowed(bsize);
+    const int comp_allowed = SV1_is_comp_ref_allowed(bsize);
     switch (type) {
     case COMPOUND_AVERAGE:
 #if !CONFIG_REMOVE_DIST_WTD_COMP
@@ -295,7 +295,7 @@ static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize
 }
 
 static INLINE int is_any_masked_compound_used(BlockSize bsize) {
-    if (!is_comp_ref_allowed(bsize)) {
+    if (!SV1_is_comp_ref_allowed(bsize)) {
         return 0;
     }
     for (CompoundType comp_type = COMPOUND_AVERAGE; comp_type < COMPOUND_TYPES; comp_type++) {
@@ -563,7 +563,7 @@ static INLINE uint8_t get_ref_frame_idx(uint8_t ref_type) {
     return ref_type_to_ref_idx[ref_type];
 };
 
-int     svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order_hint);
+int svt_aom_get_relative_dist_enc(SeqHeader* seq_header, int ref_hint, int order_hint);
 
 #ifdef __cplusplus
 }

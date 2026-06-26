@@ -372,30 +372,30 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
                         ConvolveParams conv_params_tst;
                         if (is_jnt_) {
                             conv_params_ref =
-                                get_conv_params_no_round(0,
-                                                         do_average,
-                                                         0,
-                                                         conv_buf_ref_,
-                                                         MAX_SB_SIZE,
-                                                         1,
-                                                         bd_);
+                                SV1_get_conv_params_no_round(0,
+                                                             do_average,
+                                                             0,
+                                                             conv_buf_ref_,
+                                                             MAX_SB_SIZE,
+                                                             1,
+                                                             bd_);
                             conv_params_tst =
-                                get_conv_params_no_round(0,
-                                                         do_average,
-                                                         0,
-                                                         conv_buf_tst_,
-                                                         MAX_SB_SIZE,
-                                                         1,
-                                                         bd_);
+                                SV1_get_conv_params_no_round(0,
+                                                             do_average,
+                                                             0,
+                                                             conv_buf_tst_,
+                                                             MAX_SB_SIZE,
+                                                             1,
+                                                             bd_);
                             // Test special case where dist_wtd_comp_avg is not
                             // used
                             conv_params_ref.use_jnt_comp_avg = 0;
                             conv_params_tst.use_jnt_comp_avg = 0;
 
                         } else {
-                            conv_params_ref = get_conv_params_no_round(
+                            conv_params_ref = SV1_get_conv_params_no_round(
                                 0, do_average, 0, nullptr, 0, 0, bd_);
-                            conv_params_tst = get_conv_params_no_round(
+                            conv_params_tst = SV1_get_conv_params_no_round(
                                 0, do_average, 0, nullptr, 0, 0, bd_);
                         }
 
@@ -509,9 +509,9 @@ class AV1ConvolveTest : public ::testing::TestWithParam<ConvolveParam> {
                 ConvolveParams conv_params_ref;
                 ConvolveParams conv_params_tst;
 
-                conv_params_ref = get_conv_params_no_round(
+                conv_params_ref = SV1_get_conv_params_no_round(
                     0, is_jnt_, 0, conv_buf_ref_, MAX_SB_SIZE, is_jnt_, bd_);
-                conv_params_tst = get_conv_params_no_round(
+                conv_params_tst = SV1_get_conv_params_no_round(
                     0, is_jnt_, 0, conv_buf_tst_, MAX_SB_SIZE, is_jnt_, bd_);
                 conv_params_ref.use_jnt_comp_avg = 0;
                 conv_params_tst.use_jnt_comp_avg = 0;

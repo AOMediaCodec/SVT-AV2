@@ -654,7 +654,7 @@ class BuildCompDiffwtdMaskD16Test
         DECLARE_ALIGNED(32, uint16_t, src1[MAX_SB_SQUARE]);
 
         ConvolveParams conv_params =
-            get_conv_params_no_round(0 /*unused*/, 0, 0, NULL, 0, 1, bd);
+            SV1_get_conv_params_no_round(0 /*unused*/, 0, 0, NULL, 0, 1, bd);
 
         int in_precision = bd + 2 * FILTER_BITS - conv_params.round_0 -
                            conv_params.round_1 + 2;

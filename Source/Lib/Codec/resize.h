@@ -66,7 +66,6 @@ SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDes
                                   const uint32_t ss_x, const uint32_t ss_y, uint8_t is_packed,
                                   uint32_t buffer_enable_mask, uint8_t is_2bcompress);
 
-
 #define filteredinterp_filters1000 svt_av2_resize_filter_normative
 
 #ifdef __cplusplus

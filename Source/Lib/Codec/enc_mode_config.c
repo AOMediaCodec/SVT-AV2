@@ -2780,9 +2780,9 @@ Input   : encoder mode and tune
 Output  : Pre-Analysis signal(s)
 ******************************************************/
 void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
-    const int8_t enc_mode = scs->static_config.enc_mode;
-    const bool   allintra = scs->allintra;
-    uint8_t ii_allowed              = 0;
+    const int8_t enc_mode   = scs->static_config.enc_mode;
+    const bool   allintra   = scs->allintra;
+    uint8_t      ii_allowed = 0;
     for (uint8_t transition_present = 0; transition_present < 2; transition_present++) {
         if (ii_allowed) {
             break;

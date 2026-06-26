@@ -2551,7 +2551,7 @@ SvtErrorType svt_avm_write_frame_obu(Bitstream* bitstream_ptr, PictureControlSet
 
     if (show_existing) {
         /* Map AV1-style show_existing_frame index to AV2 SEF syntax fields. */
-        ppcs->av2_cm->sef_ref_fb_idx       = frm_hdr->show_existing_frame;
+        ppcs->av2_cm->sef_ref_fb_idx        = frm_hdr->show_existing_frame;
         ppcs->av2_cm->derive_sef_order_hint = 1;
     }
 

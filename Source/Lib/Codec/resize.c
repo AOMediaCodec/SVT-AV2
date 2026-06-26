@@ -1149,7 +1149,6 @@ SvtErrorType svt_aom_resize_frame(const PictureBufferDesc* src, PictureBufferDes
     return SVT_ErrorNone;
 }
 
-
 int32_t svt_aom_get_frame_update_type(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     // Reasons why not use gf_group->update_type:
     //   1. It is valid only in 2nd pass of 2-pass encoding or lap_rc is true. E.g. It's invalid in 1-pass CQP mode.
@@ -1212,10 +1211,10 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, res
     UNUSED(source_width);
     UNUSED(source_height);
     // frame sizes
-    cm->frm_size.frame_width              = spr_params.encoding_width;
-    cm->frm_size.frame_height             = spr_params.encoding_height;
-    cm->frm_size.render_width             = pcs->render_width;
-    cm->frm_size.render_height            = pcs->render_height;
+    cm->frm_size.frame_width   = spr_params.encoding_width;
+    cm->frm_size.frame_height  = spr_params.encoding_height;
+    cm->frm_size.render_width  = pcs->render_width;
+    cm->frm_size.render_height = pcs->render_height;
 
     // align width and height to be a multiple of 8
     uint16_t aligned_width  = (uint16_t)ALIGN_POWER_OF_TWO(spr_params.encoding_width, 3);
@@ -1600,12 +1599,12 @@ void svt_aom_use_scaled_source_refs_if_needed(PictureParentControlSet* pcs, Pict
 
 void svt_aom_reset_resized_picture(SequenceControlSet* scs, PictureParentControlSet* pcs,
                                    PictureBufferDesc* input_pic) {
-    resize_params_type spr_params   = {input_pic->width, // encoding_width
-                                       input_pic->height}; // encoding_height
-    pcs->resize_denom               = SCALE_NUMERATOR;
-    pcs->frame_resize_enabled       = false;
-    pcs->render_width               = input_pic->width;
-    pcs->render_height              = input_pic->height;
+    resize_params_type spr_params = {input_pic->width, // encoding_width
+                                     input_pic->height}; // encoding_height
+    pcs->resize_denom             = SCALE_NUMERATOR;
+    pcs->frame_resize_enabled     = false;
+    pcs->render_width             = input_pic->width;
+    pcs->render_height            = input_pic->height;
     // restore frame size (width) which was changed by frame resize
     scale_pcs_params(scs, pcs, spr_params, input_pic->width, input_pic->height);
     // delete picture buffer allocated by frame resize
@@ -1672,9 +1671,9 @@ static uint8_t calculate_next_resize_scale(const SequenceControlSet* scs, const 
 void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSet* pcs) {
     PictureBufferDesc* input_pic = pcs->enhanced_unscaled_pic;
 
-    resize_params_type   spr_params = {input_pic->width, // encoding_width
-                                       input_pic->height}; // encoding_height
-    bool                 do_resize  = false;
+    resize_params_type spr_params = {input_pic->width, // encoding_width
+                                     input_pic->height}; // encoding_height
+    bool               do_resize  = false;
 
     // step 1: calculate resized resolution
     pcs->resize_denom = SCALE_NUMERATOR;
@@ -1688,7 +1687,6 @@ void svt_aom_init_resize_picture(SequenceControlSet* scs, PictureParentControlSe
     }
     pcs->render_width  = spr_params.encoding_width;
     pcs->render_height = spr_params.encoding_height;
-
 
     // step 3: resize source picture to downscaled picture
 
