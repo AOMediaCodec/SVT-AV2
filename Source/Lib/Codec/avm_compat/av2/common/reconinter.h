@@ -1200,46 +1200,47 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 //                    const WarpedMotionParams *const gm_params, int ref,
 //                    const struct scale_factors *const sf,
 //                    WarpedMotionParams *final_warp_params);
-//
-// static INLINE int av2_allow_bawp(const AV2_COMMON *const cm,
-//                                  const MB_MODE_INFO *mbmi, int mi_row,
-//                                  int mi_col) {
-//   if (mbmi->mode == WARPMV) return 0;
-//   if (mbmi->mode == GLOBALMV) return 0;
-//   // In error resilient mode, whether a frame is scaled may be unknown, and the
-//   // following logic for parsing is not reliable, so we disable BAWP.
-//   if (frame_is_sframe(cm)) return 0;
-//
-//   if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
-//        get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
-//       (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
-//        get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
-//     return 0;
-//
-//   // If one of the reference frame is different resolution than the current
-//   // frame, bawp is disabled.
-//   const struct scale_factors *const sf0 =
-//       get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
-//   const struct scale_factors *const sf1 =
-//       get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
-//   if ((sf0 != NULL && av2_is_scaled(sf0)) ||
-//       (sf1 != NULL && av2_is_scaled(sf1))) {
-//     return 0;
-//   }
-//   if (mbmi->mode == WARP_NEWMV) return 0;
-//   if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
-//   if (is_motion_variation_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y], mi_row,
-//                                         mi_col) &&
-//       is_inter_singleref_mode(mbmi->mode))
-//     return 1;
-//   else
-//     return 0;
-// }
-//
-// static INLINE int av2_allow_explicit_bawp(const MB_MODE_INFO *mbmi) {
-//   return mbmi->mode == NEWMV || mbmi->mode == NEARMV;
-// }
-//
+
+static INLINE int av2_allow_bawp(const AV2_COMMON *const cm,
+                                 const MB_MODE_INFO *mbmi, int mi_row,
+                                 int mi_col) {
+  if (mbmi->mode == WARPMV) return 0;
+  if (mbmi->mode == GLOBALMV) return 0;
+  // In error resilient mode, whether a frame is scaled may be unknown, and the
+  // following logic for parsing is not reliable, so we disable BAWP.
+  if (frame_is_sframe(cm)) return 0;
+
+  // TODO: re-add logic for is scaled
+  //if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
+  //     get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
+  //    (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
+  //     get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
+  //  return 0;
+
+  //// If one of the reference frame is different resolution than the current
+  //// frame, bawp is disabled.
+  //const struct scale_factors *const sf0 =
+  //    get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
+  //const struct scale_factors *const sf1 =
+  //    get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
+  //if ((sf0 != NULL && av2_is_scaled(sf0)) ||
+  //    (sf1 != NULL && av2_is_scaled(sf1))) {
+  //  return 0;
+  //}
+  if (mbmi->mode == WARP_NEWMV) return 0;
+  if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
+  if (is_motion_variation_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y], mi_row,
+                                        mi_col) &&
+      is_inter_singleref_mode(mbmi->mode))
+    return 1;
+  else
+    return 0;
+}
+
+static INLINE int av2_allow_explicit_bawp(const MB_MODE_INFO *mbmi) {
+  return mbmi->mode == NEWMV || mbmi->mode == NEARMV;
+}
+
 // // derive the context of the mpp_flag
 // int av2_get_mpp_flag_context(const AV2_COMMON *cm, const MACROBLOCKD *xd);
 //
@@ -1250,10 +1251,10 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 // // set the precision of a block to the precision
 // void set_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision);
 // void set_amvd_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision);
-//
-// // Function to check if precision need to be signaled or not
-// int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
-//                                    const int intrabc_mode);
+
+// Function to check if precision need to be signaled or not
+int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
+                                   const int intrabc_mode);
 // // Set max value as default precision
 // void set_default_intraBC_bv_precision(const AV2_COMMON *const cm,
 //                                       MB_MODE_INFO *mbmi);
@@ -1293,27 +1294,27 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 // // check if pb_mv_precision is allowed or not
 // int is_pb_mv_precision_active(const AV2_COMMON *const cm,
 //                               const MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize);
-//
-// // check if the WARPMV mode is allwed for a given blocksize
-// static INLINE int is_warpmv_allowed_bsize(BLOCK_SIZE bsize) {
-//   assert(bsize < BLOCK_SIZES_ALL);
-//   return AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8;
-// }
-//
-// // check if WARPMV mode is allowed
-// static INLINE int is_warpmv_mode_allowed(const AV2_COMMON *const cm,
-//                                          const MB_MODE_INFO *mbmi,
-//                                          BLOCK_SIZE bsize) {
-//   int frame_warp_delta_allowed =
-//       (cm->features.enabled_motion_modes & (1 << WARP_DELTA)) != 0;
-//
-//   if (has_second_ref(mbmi) || !frame_warp_delta_allowed ||
-//       is_tip_ref_frame(mbmi->ref_frame[0]) || !cm->features.allow_warpmv_mode)
-//     return 0;
-//
-//   return frame_warp_delta_allowed && is_warpmv_allowed_bsize(bsize);
-// }
-//
+
+// check if the WARPMV mode is allwed for a given blocksize
+static INLINE int is_warpmv_allowed_bsize(BLOCK_SIZE bsize) {
+  assert(bsize < BLOCK_SIZES_ALL);
+  return AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8;
+}
+
+// check if WARPMV mode is allowed
+static INLINE int is_warpmv_mode_allowed(const AV2_COMMON *const cm,
+                                         const MB_MODE_INFO *mbmi,
+                                         BLOCK_SIZE bsize) {
+  int frame_warp_delta_allowed =
+      (cm->features.enabled_motion_modes & (1 << WARP_DELTA)) != 0;
+
+  if (has_second_ref(mbmi) || !frame_warp_delta_allowed ||
+      is_tip_ref_frame(mbmi->ref_frame[0]) || !cm->features.allow_warpmv_mode)
+    return 0;
+
+  return frame_warp_delta_allowed && is_warpmv_allowed_bsize(bsize);
+}
+
 // // check if warpmv with mvd is allowed or not
 // static INLINE int allow_warpmv_with_mvd_coding(const AV2_COMMON *const cm,
 //                                                const MB_MODE_INFO *mbmi) {

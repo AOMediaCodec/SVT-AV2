@@ -3228,6 +3228,14 @@ static void av1_generate_rps_info(PictureParentControlSet* pcs, EncodeContext* e
     pcs->av2_cm->ref_frames_info.ref_frame_distance[5] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT2];
     pcs->av2_cm->ref_frames_info.ref_frame_distance[6] = (int64_t)pcs->picture_number - (int64_t)ref_poc_array[ALT];
     pcs->av2_cm->ref_frames_info.num_same_ref_compound = 0;
+
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[0] = (int)ref_poc_array[LAST];
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[1] = (int)ref_poc_array[LAST2];
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[2] = (int)ref_poc_array[LAST3];
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[3] = (int)ref_poc_array[GOLD];
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[4] = (int)ref_poc_array[BWD];
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[5] = (int)ref_poc_array[ALT2];
+    pcs->av2_cm->ref_frames_info.ref_display_order_hint[6] = (int)ref_poc_array[ALT];
 }
 
 /***************************************************************************************************

@@ -827,7 +827,6 @@ typedef struct ModeDecisionContext {
     int8_t           best_uv_angle[UV_PAETH_PRED + 1];
     uint64_t         best_uv_cost[UV_PAETH_PRED + 1];
     // Context values for rate estimation
-    uint8_t is_inter_ctx;
     uint8_t skip_mode_ctx;
     uint8_t skip_coeff_ctx;
     uint8_t intra_luma_left_ctx;
@@ -996,8 +995,9 @@ typedef struct ModeDecisionContext {
     uint8_t         inject_new_me;
     uint8_t         inject_new_pme;
     TxShortcutCtrls tx_shortcut_ctrls;
-    // [SV1_TOTAL_REFS_PER_FRAME + 1]
-    uint64_t estimate_ref_frames_num_bits[SV1_MODE_CTX_REF_FRAMES];
+    bool ref_costs_initialized;
+    unsigned int ref_costs_single[SINGLE_REF_FRAMES];
+    unsigned int ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
     // Maximum number of candidates MD can support
     uint32_t max_nics;
     // Maximum number of candidates MD can support
