@@ -3954,17 +3954,17 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 // void set_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision) {
 //   mbmi->pb_mv_precision = precision;
 // }
-//
-// // Function to check if precision need to be
-// // signaled or not
-// int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
-//                                    const int intrabc_mode) {
-//   assert(IMPLIES(!cm->features.allow_screen_content_tools,
-//                  !cm->features.cur_frame_force_integer_mv));
-//   assert(IMPLIES(cm->features.cur_frame_force_integer_mv,
-//                  cm->features.allow_screen_content_tools));
-//   return (!cm->features.cur_frame_force_integer_mv && intrabc_mode == 0);
-// }
+
+// Function to check if precision need to be
+// signaled or not
+int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
+                                   const int intrabc_mode) {
+  assert(IMPLIES(!cm->features.allow_screen_content_tools,
+                 !cm->features.cur_frame_force_integer_mv));
+  assert(IMPLIES(cm->features.cur_frame_force_integer_mv,
+                 cm->features.allow_screen_content_tools));
+  return (!cm->features.cur_frame_force_integer_mv && intrabc_mode == 0);
+}
 // // Set max value as default precision
 // void set_default_intraBC_bv_precision(const AV2_COMMON *const cm,
 //                                       MB_MODE_INFO *mbmi) {

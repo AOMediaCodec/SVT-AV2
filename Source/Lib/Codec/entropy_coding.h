@@ -144,7 +144,6 @@ int     svt_aom_get_pred_context_switchable_interp(MvReferenceFrame rf0, MvRefer
                                                    int dir);
 int     svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
                                           PictureParentControlSet* pcs);
-uint8_t svt_av2_get_intra_inter_context(const MacroBlockD* xd);
 void    svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uint8_t* left_ctx);
 uint8_t av1_get_skip_mode_context(const MacroBlockD* xd);
 uint8_t av1_get_skip_context(const MacroBlockD* xd);

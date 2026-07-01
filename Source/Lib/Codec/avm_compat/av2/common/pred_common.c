@@ -646,30 +646,30 @@
 //   return n;
 // }
 
-// // The mode info data structure has a one element border above and to the
-// // left of the entries corresponding to real macroblocks.
-// // The prediction flags in these dummy entries are initialized to 0.
-// // 0 - inter/inter, inter/--, --/inter, --/--
-// // 1 - intra/inter, inter/intra
-// // 2 - intra/--, --/intra
-// // 3 - intra/intra
-// int av2_get_intra_inter_context(const MACROBLOCKD *xd) {
-//   const MB_MODE_INFO *const neighbor0 = xd->neighbors_line_buffer[0];
-//   const MB_MODE_INFO *const neighbor1 = xd->neighbors_line_buffer[1];
+ // The mode info data structure has a one element border above and to the
+ // left of the entries corresponding to real macroblocks.
+ // The prediction flags in these dummy entries are initialized to 0.
+ // 0 - inter/inter, inter/--, --/inter, --/--
+ // 1 - intra/inter, inter/intra
+ // 2 - intra/--, --/intra
+ // 3 - intra/intra
+ int av2_get_intra_inter_context(const MACROBLOCKD *xd) {
+   const MB_MODE_INFO *const neighbor0 = xd->neighbors_line_buffer[0];
+   const MB_MODE_INFO *const neighbor1 = xd->neighbors_line_buffer[1];
 
-//   if (neighbor0 && neighbor1) {  // both neighbors available
-//     const int is_neighbor0_intra = !is_inter_block(neighbor0, xd->tree_type);
-//     const int is_neighbor1_intra = !is_inter_block(neighbor1, xd->tree_type);
-//     return is_neighbor0_intra && is_neighbor1_intra
-//                ? 3
-//                : is_neighbor0_intra || is_neighbor1_intra;
-//   } else if (neighbor0 || neighbor1) {  // one neighbor available
-//     const MB_MODE_INFO *const neighbor = neighbor0 ? neighbor0 : neighbor1;
-//     return 2 * !is_inter_block(neighbor, xd->tree_type);
-//   } else {
-//     return 0;
-//   }
-// }
+   if (neighbor0 && neighbor1) {  // both neighbors available
+     const int is_neighbor0_intra = !is_inter_block(neighbor0, xd->tree_type);
+     const int is_neighbor1_intra = !is_inter_block(neighbor1, xd->tree_type);
+     return is_neighbor0_intra && is_neighbor1_intra
+                ? 3
+                : is_neighbor0_intra || is_neighbor1_intra;
+   } else if (neighbor0 || neighbor1) {  // one neighbor available
+     const MB_MODE_INFO *const neighbor = neighbor0 ? neighbor0 : neighbor1;
+     return 2 * !is_inter_block(neighbor, xd->tree_type);
+   } else {
+     return 0;
+   }
+ }
 
 // // This funtion is to check if the 1st mbmi of the current ccso unit is inside
 // // the current tile. The 1st mbmi is used to signal the ccso block control flag

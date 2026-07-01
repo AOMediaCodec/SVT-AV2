@@ -26,6 +26,11 @@
 #include "avm_compat/av2/encoder/encodetxb.h"
 #include "avm_compat/av2/common/txb_common.h"
 #endif
+#include "avm_compat/av2/common/pred_common.h"
+#include "avm_compat/av2/common/reconinter.h"
+#include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/encoder/mcomp2.h"
+#include "recon_intra.h"
 
 #include <assert.h>
 
@@ -249,15 +254,435 @@ uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     return luma_distortion;
 }
 
-// This function encodes the reference frame
-uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_ptr, uint8_t ref_frame_type,
-                                      bool is_compound) {
-    UNUSED(ctx);
-    UNUSED(blk_ptr);
-    UNUSED(ref_frame_type);
-    UNUSED(is_compound);
-    // return 1 b/c cost can't be 0
-    return 1;
+
+static AVM_INLINE void estimate_ref_frame_costs(
+    const AV2_COMMON* cm, const MACROBLOCKD* xd, const ModeCosts* mode_costs,
+    int segment_id, unsigned int* ref_costs_single,
+    unsigned int(*ref_costs_comp)[MAX_COMPOUND_REF_INDEX]) {
+
+    // Get rate cost for single refs
+    const int n_refs = cm->ref_frames_info.num_total_refs;
+    for (int i = 0; i < n_refs; i++) {
+        if (cm->bru.enabled && i == cm->bru.update_ref_idx) {
+            ref_costs_single[i] = INT_MAX;  // set bru ref cost max to prevent
+                                            // inter pred from bru ref frames
+            continue;
+        }
+        for (int j = 0; j <= AVMMIN(i, n_refs - 2); j++) {
+            if (cm->bru.enabled && j == cm->bru.update_ref_idx) {
+                continue;
+            }
+            avm_cdf_prob ctx = av2_get_ref_pred_context(xd, j, n_refs);
+            const int bit = i == j;
+            ref_costs_single[i] += mode_costs->single_ref_cost[ctx][j][bit];
+        }
+    }
+
+    for (int i = n_refs; i < INTER_REFS_PER_FRAME; i++)
+        ref_costs_single[i] = INT_MAX;
+
+    // If compound is allowed, get rate cost for compound refs
+    if (cm->current_frame.reference_mode != SINGLE_REFERENCE) {
+        for (int i = 0; i < MAX_COMPOUND_REF_INDEX; i++) {
+            for (int j = 0; j < MAX_COMPOUND_REF_INDEX; j++) {
+                ref_costs_comp[i][j] = INT_MAX;
+            }
+        }
+
+        int use_same_ref_comp = cm->ref_frames_info.num_same_ref_compound > 0;
+        for (int i = 0; i < n_refs + use_same_ref_comp - 1; i++) {
+            if (i >= RANKED_REF0_TO_PRUNE) {
+                break;
+            }
+            if (cm->bru.enabled && i == cm->bru.update_ref_idx) {
+                continue;
+            }
+            if (i == n_refs - 1 && i >= cm->ref_frames_info.num_same_ref_compound) {
+                break;
+            }
+            int prev_cost = 0;// base_cost; // in libavm, they include intra_inter and tip_mode cost in base_cost, we compute it separately.
+            for (int j = 0; j < n_refs; j++) {
+                int implicit_ref0_bit =
+                    j >= RANKED_REF0_TO_PRUNE - 1 ||
+                    (i == j && i < cm->ref_frames_info.num_same_ref_compound&&
+                        i + 1 >= cm->ref_frames_info.num_same_ref_compound &&
+                        i >= n_refs - 2);
+                int implicit_ref0_ref1_bits =
+                    j >= n_refs - 2 && j >= cm->ref_frames_info.num_same_ref_compound;
+                if (j <= i) {
+                    if (cm->bru.enabled && j == cm->bru.update_ref_idx) {
+                        continue;
+                    }
+                    // Keep track of the cost to encode the first reference
+                    avm_cdf_prob ctx = av2_get_ref_pred_context(xd, j, n_refs);
+                    const int bit = i == j;
+                    if (!implicit_ref0_bit && !implicit_ref0_ref1_bits)
+                        prev_cost += mode_costs->comp_ref0_cost[ctx][j][bit];
+                }
+                if (j > i ||
+                    (j == i && i < cm->ref_frames_info.num_same_ref_compound)) {
+                    // Assign the cost of signaling both references
+                    ref_costs_comp[i][j] = prev_cost;
+                    if (j < n_refs - 1) {
+                        if (cm->bru.enabled && j == cm->bru.update_ref_idx) {
+                            ref_costs_comp[i][j] = INT_MAX;
+                            ref_costs_comp[j][i] = INT_MAX;
+                            continue;
+                        }
+                        avm_cdf_prob ctx = av2_get_ref_pred_context(xd, j, n_refs);
+                        const int bit_type =
+                            av2_get_compound_ref_bit_type(&cm->ref_frames_info, i, j);
+                        if (cm->bru.enabled &&
+                            (i == cm->bru.update_ref_idx || j == cm->bru.update_ref_idx)) {
+                            continue;
+                        }
+                        ref_costs_comp[i][j] +=
+                            mode_costs->comp_ref1_cost[ctx][bit_type][j][1];
+                        // Maintain the cost of sending a 0 bit for the 2nd reference to
+                        // be used in the next iteration.
+                        prev_cost += mode_costs->comp_ref1_cost[ctx][bit_type][j][0];
+                    }
+                }
+            }
+        }
+    }
+}
+
+// corresponds to read_intrabc_info in section 5.20.5.4 of the spec
+static int get_intrabc_info_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
+                                 const ModeCosts* mode_costs, const IntraBCMvCosts* dv_costs) {
+    int rate = 0;
+    rate += mode_costs->intrabc_mode_cost[mbmi->intrabc_mode];
+    rate += av2_get_intrabc_drl_idx_cost(
+        cm->features.max_bvp_drl_bits + 1, mbmi->intrabc_drl_idx);
+
+    if (is_intraBC_bv_precision_active(cm, mbmi->intrabc_mode)) {
+        int index = av2_intraBc_precision_to_index[mbmi->pb_mv_precision];
+        assert(index < av2_intraBc_precision_sets.num_precisions);
+        rate += mode_costs->intrabc_bv_precision_cost[0][index];
+    }
+
+    if (!mbmi->intrabc_mode) {
+        const int_mv default_dv_ref = mbmi->ref_bv;
+        MV dv = mbmi->mv[0].as_mv;
+        rate += av2_intrabc_mv_bit_cost(&dv, &default_dv_ref.as_mv,
+            dv_costs, MV_COST_WEIGHT_SUB,
+            mbmi->pb_mv_precision);
+    }
+
+    if (av2_allow_intrabc_morph_pred(cm)) {
+        const int morph_pred_ctx = get_morph_pred_ctx(xd);
+        rate += mode_costs->morph_pred_cost[morph_pred_ctx][mbmi->morph_pred];
+    }
+    return rate;
+}
+
+// corresponds to read_intra_uv_mode in section 5.20.5.6 of the spec (get_uv_mode_cost in libavm)
+static int intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+
+    // CFL is not known when setting the fast rate in MDS0.  CFL rate cost should be updated in MDS3.
+    // TODO: Should we set rate to CFL false?
+    //if (is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd) ||
+    //    is_mhccp_allowed(cm, xd)) {
+    //    const int cfl_ctx = get_cfl_ctx(xd);
+    //    if (mbmi->uv_mode == UV_CFL_PRED) {
+    //        return mode_costs->cfl_mode_cost[cfl_ctx][1];
+    //    }
+    //    rate += mode_costs->cfl_mode_cost[cfl_ctx][0];
+    //}
+    const int uv_context = av2_is_directional_mode(mbmi->mode) ? 1 : 0;
+    int mode_set_low = AVMMIN(mbmi->uv_mode_idx, CHROMA_INTRA_MODE_INDEX_COUNT - 1);
+    rate += mode_costs->intra_uv_mode_cost[uv_context][mode_set_low];
+    if (mode_set_low == (CHROMA_INTRA_MODE_INDEX_COUNT - 1)) {
+        rate += av2_cost_literal(3);
+    }
+
+    return rate;
+}
+
+// corresponds to read_intra_y_mode in section 5.20.5.5 of the spec
+static int intra_y_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    UNUSED(cm);
+    int rate = 0;
+    // Assume not lossless, therefore dpcm is not used
+    const int context = get_y_mode_idx_ctx(xd);
+    int mode_set_index = mbmi->y_mode_idx < FIRST_MODE_COUNT ? 0 : 1;
+    mode_set_index +=
+        ((mbmi->y_mode_idx - FIRST_MODE_COUNT) / SECOND_MODE_COUNT);
+    rate += mode_costs->y_primary_flag_cost[mode_set_index];
+    if (mbmi->y_mode_idx < FIRST_MODE_COUNT) {
+        int mode_set_low =
+            AVMMIN(mbmi->y_mode_idx, LUMA_INTRA_MODE_INDEX_COUNT - 1);
+        rate += mode_costs->y_mode_idx_costs[context][mode_set_low];
+        if (mode_set_low == (LUMA_INTRA_MODE_INDEX_COUNT - 1))
+            rate +=
+            mode_costs->y_mode_idx_offset_costs[context][mbmi->y_mode_idx -
+            mode_set_low];
+    }
+    else {
+        rate += av2_cost_literal(4);
+    }
+
+    // Update FSC rate later
+
+    assert(cm->seq_params.enable_mrls == 0 && "Update MRLS mode rate");
+    // MRLS rate
+    //int mrl_ctx = get_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
+    //rate +=
+    //    (av2_is_directional_mode(mbmi->mode) &&
+    //        cm->seq_params.enable_mrls)
+    //    ? mode_costs->mrl_index_cost[mrl_ctx][mbmi->mrl_index]
+    //    : 0;
+    //if (av2_is_directional_mode(mbmi->mode) &&
+    //    cm->seq_params.enable_mrls && mbmi->mrl_index) {
+    //    int multi_line_mrl_ctx =
+    //        get_multi_line_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
+    //    rate +=
+    //        mode_costs->multi_line_mrl_cost[multi_line_mrl_ctx][mbmi->multi_line_mrl];
+    //}
+
+    return rate;
+}
+
+// intra_frame_mode_info from section 5.20.5.3 in spec
+int intra_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+    const int use_intrabc = mbmi->use_intrabc[PLANE_TYPE_Y];
+    if (av2_allow_intrabc(cm, xd,
+        mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
+        xd->tree_type != CHROMA_PART) {
+        const int intrabc_ctx = get_intrabc_ctx(xd);
+        rate += mode_costs->intrabc_cost[intrabc_ctx][use_intrabc];
+    }
+
+    if (use_intrabc) {
+        const IntraBCMvCosts* dv_costs = &ctx->md_rate_est_ctx->dv_costs;
+        get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
+    }
+    else {
+        // read_intra_y_mode()
+        if (xd->tree_type != CHROMA_PART) {
+            rate += intra_y_mode_rate(cm, xd, mbmi, mode_costs);
+        }
+
+        if (ctx->has_uv) {
+            rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+            // CFL not known until MDS3, so don't add rate here.
+            //if (mbmi->uv_mode == UV_CFL_PRED) {
+            //}
+        }
+
+        // TDOO: Add palette rate cost
+
+        // TODO: Add dip mode cost
+    }
+
+    return rate;
+}
+
+// read_is_inter from section 5.20.7.3 in spec
+static int is_inter_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+    int is_inter = 0;
+    if (mbmi->region_type == INTRA_REGION ||
+        xd->mi[0]->sb_type[PLANE_TYPE_Y] == BLOCK_4X4) {
+        is_inter = 0;
+    } else if (mbmi->skip_mode ||
+        //av2_enable_segfeature(&cm->seg, mbmi->segment_id, SEG_LVL_GLOBALMV) ||
+        (mbmi->tree_type == SHARED_PART &&
+            mbmi->region_type == MIXED_INTER_INTRA_REGION &&
+            mbmi->chroma_ref_info.offset_started)) {
+        is_inter = 1;
+    } else {
+        int intra_inter_ctx = av2_get_intra_inter_context(xd);
+        const int is_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+        is_inter = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
+        rate += mode_costs->intra_inter_cost[intra_inter_ctx][is_inter];
+    }
+
+    if (!is_inter &&
+        av2_allow_intrabc(cm, xd, mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
+        xd->tree_type != CHROMA_PART) {
+        const int use_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+        assert(IMPLIES(xd->tree_type == CHROMA_PART, use_intrabc == 0));
+        const int intrabc_ctx = get_intrabc_ctx(xd);
+        rate += mode_costs->intrabc_cost[intrabc_ctx][use_intrabc];
+    }
+
+    return rate;
+}
+
+// read_ref_frames from section 5.20.7.10 in spec
+static int get_ref_frame_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+
+    if (is_tip_allowed(cm, xd)) {
+        const int is_tip = is_tip_ref_frame(mbmi->ref_frame[0]);
+        const int tip_ctx = get_tip_ctx(xd);
+        rate += mode_costs->tip_cost[tip_ctx][is_tip];
+        if (is_tip) {
+            return rate;
+        }
+    }
+
+    if (cm->current_frame.reference_mode == REFERENCE_MODE_SELECT && is_comp_ref_allowed(mbmi->sb_type[PLANE_TYPE_Y])) {
+        const int* comp_inter_cost =
+            mode_costs->comp_inter_cost[av2_get_reference_mode_context(cm, xd)];
+        const int comp_pred = is_inter_ref_frame(mbmi->ref_frame[1]);
+        rate += comp_inter_cost[comp_pred];
+    }
+
+    // ref frame costs are precomputed in estimate_ref_frame_costs. Only need once per block.
+    if (!ctx->ref_costs_initialized) {
+        estimate_ref_frame_costs(cm, xd, mode_costs, mbmi->segment_id, ctx->ref_costs_single, ctx->ref_costs_comp);
+        ctx->ref_costs_initialized = 1;
+    }
+    if (is_inter_ref_frame(mbmi->ref_frame[1])) {
+        rate += ctx->ref_costs_comp[mbmi->ref_frame[0]][mbmi->ref_frame[1]];
+    } else {
+        rate += ctx->ref_costs_single[mbmi->ref_frame[0]];
+    }
+
+    return rate;
+}
+
+static int cost_prediction_mode(const ModeCosts* const mode_costs,
+    PREDICTION_MODE mode, const AV2_COMMON* cm,
+    const MB_MODE_INFO* const mbmi,
+    const MACROBLOCKD* xd, int16_t mode_context) {
+    int amvd_index = amvd_mode_to_index(mbmi->mode);
+    int amvd_ctx = get_amvd_context(xd);
+    int amvd_mode_cost =
+        allow_amvd_mode(mbmi->mode)
+        ? mode_costs->amvd_mode_cost[amvd_index][amvd_ctx][mbmi->use_amvd]
+        : 0;
+
+    if (is_inter_compound_mode(mode)) {
+        int use_optical_flow_cost = 0;
+        const int comp_mode_idx = opfl_get_comp_idx(mode);
+        if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
+            opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) {
+            const int use_optical_flow = mode >= NEAR_NEARMV_OPTFLOW;
+            const int opfl_ctx =
+                get_optflow_context(comp_idx_to_opfl_mode[comp_mode_idx]);
+            use_optical_flow_cost +=
+                mode_costs->use_optflow_cost[opfl_ctx][use_optical_flow];
+        }
+
+        if (is_new_nearmv_pred_mode_disallowed(mbmi)) {
+            const int signal_mode_idx =
+                comp_mode_idx_to_mode_signal_idx[comp_mode_idx];
+            return use_optical_flow_cost +
+                mode_costs->inter_compound_mode_same_refs_cost[mode_context]
+                [signal_mode_idx];
+        }
+        else {
+            const bool is_joint =
+                (comp_mode_idx == INTER_COMPOUND_OFFSET(JOINT_NEWMV));
+            int cost_by_inter_by_joint =
+                mode_costs->inter_compound_mode_is_joint_cost
+                [get_inter_compound_mode_is_joint_context(cm, mbmi)][is_joint];
+
+            if (!is_joint) {
+                cost_by_inter_by_joint +=
+                    mode_costs->inter_compound_mode_non_joint_type_cost[mode_context]
+                    [comp_mode_idx];
+            }
+            return use_optical_flow_cost + amvd_mode_cost + cost_by_inter_by_joint;
+        }
+    }
+
+    assert(is_inter_mode(mode));
+
+    if (is_tip_ref_frame(mbmi->ref_frame[0])) {
+        const int tip_pred_index =
+            tip_pred_mode_to_index[mode - SINGLE_INTER_MODE_START];
+        return mode_costs->tip_mode_cost[tip_pred_index];
+    }
+
+    int warp_mode_cost = 0;
+    if (is_warpmv_mode_allowed(cm, mbmi, mbmi->sb_type[PLANE_TYPE_Y])) {
+        const int16_t iswarpmvmode_ctx = inter_warpmv_mode_ctx(cm, xd, mbmi);
+        const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        const int is_warpmv_or_warp_newmv = (mode == WARPMV || mode == WARP_NEWMV);
+        warp_mode_cost =
+            mode_costs
+            ->inter_warp_mode_cost[iswarpmvmode_ctx][is_warpmv_or_warp_newmv];
+        if (is_warpmv_or_warp_newmv) {
+            if (is_warp_newmv_allowed(cm, xd, mbmi, bsize)) {
+                warp_mode_cost +=
+                    mode_costs->is_warpmv_or_warp_newmv_cost[mode == WARPMV];
+            }
+            return warp_mode_cost;
+        }
+    }
+
+    int bawp_rate = 0;
+    if (cm->features.enable_bawp &&
+        av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
+        bawp_rate +=
+            mode_costs->bawp_flg_cost[0][mbmi->bawp_flag[0] > 0];
+        const int ctx_index =
+            (mbmi->mode == NEARMV)
+            ? 0
+            : ((mbmi->mode == NEWMV && mbmi->use_amvd) ? 1 : 2);
+        if (mbmi->bawp_flag[0] > 0 && av2_allow_explicit_bawp(mbmi))
+            bawp_rate +=
+            mode_costs
+            ->explicit_bawp_cost[ctx_index][mbmi->bawp_flag[0] > 1];
+        if (mbmi->bawp_flag[0] > 1)
+            bawp_rate +=
+            mode_costs
+            ->explicit_bawp_scale_cost[mbmi->bawp_flag[0] - 2];
+    }
+    if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
+        mbmi->bawp_flag[0]) {
+        bawp_rate +=
+            mode_costs->bawp_flg_cost[1][mbmi->bawp_flag[1] == 1];
+    }
+
+    const int16_t ismode_ctx = inter_single_mode_ctx(mode_context);
+    return (mode_costs->inter_single_mode_cost[ismode_ctx]
+        [mode - SINGLE_INTER_MODE_START] +
+        amvd_mode_cost + warp_mode_cost + bawp_rate);
+}
+
+// inter_block_mode_info from section 5.20.7.6 in spec
+static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+
+    rate += get_ref_frame_rate(ctx, cm, xd, mbmi, mode_costs);
+
+    int16_t mode_ctx =
+        av2_mode_context_analyzer(ctx->blk_ptr->mode_context, mbmi->ref_frame);
+    rate += cost_prediction_mode(mode_costs, mbmi->mode, cm, mbmi, xd, mode_ctx);
+
+    return rate;
+}
+// inter_frame_mode_info from section 5.20.7.1 in spec
+static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+
+    // read_skip_mode()
+    const int skip_mode_ctx = av2_get_skip_mode_context(xd);
+    rate += mode_costs->skip_mode_cost[skip_mode_ctx][0];
+
+    // read_is_inter()
+    rate += is_inter_rate(cm, xd, mbmi, mode_costs);
+
+    const int is_intrabc = is_intrabc_block(mbmi, xd->tree_type);
+    const int is_inter = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
+    if (is_intrabc) {
+        const IntraBCMvCosts* dv_costs = &ctx->md_rate_est_ctx->dv_costs;
+        get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
+    } else if (is_inter) {
+        get_inter_block_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+    } else {
+
+    }
+
+    return rate;
 }
 
 uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
@@ -268,6 +693,20 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     UNUSED(cand_bf);
     UNUSED(lambda);
     UNUSED(luma_distortion);
+    AV2_COMMON* cm = pcs->ppcs->av2_cm;
+    MB_MODE_INFO* mbmi = &cand_bf->cand->mbmi;
+    MACROBLOCK* const x = ctx->blk_ptr->av2x;
+    MACROBLOCKD* const xd = &x->e_mbd;
+    const ModeCosts* mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    int rate = 0;
+    if (frame_is_intra_only(cm)) {
+        // intra_frame_mode_info from section 5.20.5.3 in spec
+        rate += intra_frame_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+    }
+    else {
+        // inter_frame_mode_info from section 5.20.7.1 in spec
+        rate += inter_frame_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+    }
     // return 1 b/c cost can't be 0
     cand_bf->fast_luma_rate   = 1;
     cand_bf->fast_chroma_rate = 1;
@@ -514,7 +953,6 @@ void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecision
         if (pcs->slice_type == I_SLICE) {
             svt_aom_get_kf_y_mode_ctx(xd, &ctx->intra_luma_top_ctx, &ctx->intra_luma_left_ctx);
         }
-        ctx->is_inter_ctx  = svt_av2_get_intra_inter_context(xd);
         ctx->skip_mode_ctx = av1_get_skip_mode_context(xd);
     }
     // Collect Neighbor ref cout

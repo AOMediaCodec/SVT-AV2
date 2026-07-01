@@ -404,6 +404,8 @@ set(avm_compat_files
         avm_compat/av2/common/filter.h
         avm_compat/avm_dsp/avm_filter.h
         avm_compat/avm_dsp/avm_convolve.c
+        avm_compat/av2/encoder/mcomp2.h
+        avm_compat/av2/encoder/mcomp2.c
         )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

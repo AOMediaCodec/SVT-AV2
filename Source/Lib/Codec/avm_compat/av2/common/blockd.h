@@ -646,7 +646,7 @@ typedef struct MB_MODE_INFO {
   /*! \brief Index of ref_bv. */
   uint8_t intrabc_drl_idx;
   /*! \brief Which ref_bv to use. */
-  //int_mv ref_bv;
+  int_mv ref_bv;
   /*! \brief Flag of the linear intra prediction mode. */
   int morph_pred;
 
@@ -3374,16 +3374,16 @@ void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
 //          (mbmi->motion_mode == INTERINTRA);
 // }
 
-// static INLINE int is_tip_allowed_bsize(const MB_MODE_INFO *mbmi) {
-//   const BLOCK_SIZE bsize = mbmi->sb_type[0];
-//   const BLOCK_SIZE chroma_bsize_base = mbmi->chroma_ref_info.bsize_base;
-//   const int is_chroma_ref = mbmi->chroma_ref_info.is_chroma_ref;
+static INLINE int is_tip_allowed_bsize(const MB_MODE_INFO *mbmi) {
+  const BLOCK_SIZE bsize = mbmi->sb_type[0];
+  const BLOCK_SIZE chroma_bsize_base = mbmi->chroma_ref_info.bsize_base;
+  const int is_chroma_ref = mbmi->chroma_ref_info.is_chroma_ref;
 
-//   assert(bsize < BLOCK_SIZES_ALL);
-//   assert(chroma_bsize_base < BLOCK_SIZES_ALL);
-//   return is_chroma_ref && (bsize == chroma_bsize_base) &&
-//          (AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8);
-// }
+  assert(bsize < BLOCK_SIZES_ALL);
+  assert(chroma_bsize_base < BLOCK_SIZES_ALL);
+  return is_chroma_ref && (bsize == chroma_bsize_base) &&
+         (AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8);
+}
 
 // static INLINE int is_interintra_allowed_bsize(const BLOCK_SIZE bsize) {
 //   return bsize >= BLOCK_8X8 &&
@@ -3422,23 +3422,23 @@ void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
    return max_txsize;
  }
 
-// static INLINE int is_motion_variation_allowed_bsize(BLOCK_SIZE bsize,
-//                                                     int mi_row, int mi_col) {
-//   assert(bsize < BLOCK_SIZES_ALL);
+static INLINE int is_motion_variation_allowed_bsize(BLOCK_SIZE bsize,
+                                                    int mi_row, int mi_col) {
+  assert(bsize < BLOCK_SIZES_ALL);
 
-//   if (AVMMIN(block_size_wide[bsize], block_size_high[bsize]) < 8) {
-//     return 0;
-//   }
-//   (void)mi_row;
-//   (void)mi_col;
+  if (AVMMIN(block_size_wide[bsize], block_size_high[bsize]) < 8) {
+    return 0;
+  }
+  (void)mi_row;
+  (void)mi_col;
 
-//   return 1;
-// }
+  return 1;
+}
 
-// static INLINE int is_motion_variation_allowed_compound(
-//     const MB_MODE_INFO *mbmi) {
-//   return !has_second_ref(mbmi);
-// }
+static INLINE int is_motion_variation_allowed_compound(
+    const MB_MODE_INFO *mbmi) {
+  return !has_second_ref(mbmi);
+}
 
 // static INLINE int av2_allow_palette(int plane_type,
 //                                     int allow_screen_content_tools,

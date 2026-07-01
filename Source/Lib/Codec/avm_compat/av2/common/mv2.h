@@ -104,21 +104,21 @@ static const PRECISION_SET av2_mv_precision_sets[3] = {
       NUM_MV_PRECISIONS } },
 };
 
-// // Precision sets defined for intra block copy mode
-// static const PRECISION_SET av2_intraBc_precision_sets = {
-//   NUM_ALLOWED_BV_PRECISIONS,
-//   { MV_PRECISION_ONE_PEL, MV_PRECISION_QTR_PEL, NUM_MV_PRECISIONS,
-//     NUM_MV_PRECISIONS, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS }
-// };
-// static const int av2_intraBc_precision_to_index[NUM_MV_PRECISIONS] = {
-//   NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_8_PEL
-//   NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_FOUR_PEL
-//   NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_TWO_PEL
-//   0,                          // MV_PRECISION_ONE_PEL
-//   NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_HALF_PEL
-//   1,                          // MV_PRECISION_QTR_PEL
-//   NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_ONE_EIGHTH_PEL
-// };
+// Precision sets defined for intra block copy mode
+static const PRECISION_SET av2_intraBc_precision_sets = {
+  NUM_ALLOWED_BV_PRECISIONS,
+  { MV_PRECISION_ONE_PEL, MV_PRECISION_QTR_PEL, NUM_MV_PRECISIONS,
+    NUM_MV_PRECISIONS, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS, NUM_MV_PRECISIONS }
+};
+static const int av2_intraBc_precision_to_index[NUM_MV_PRECISIONS] = {
+  NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_8_PEL
+  NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_FOUR_PEL
+  NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_TWO_PEL
+  0,                          // MV_PRECISION_ONE_PEL
+  NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_HALF_PEL
+  1,                          // MV_PRECISION_QTR_PEL
+  NUM_ALLOWED_BV_PRECISIONS,  // MV_PRECISION_ONE_EIGHTH_PEL
+};
 
 // #define MAX_NUM_OF_SUPPORTED_PRECISIONS 4
 // #define MV_PREC_DOWN_CONTEXTS 2
@@ -327,17 +327,17 @@ static AVM_INLINE void get_phase_from_mv(MV ref_mv, MV *sub_mv_offset,
 //   }
 // }
 
-// // Get the index value of AMVD MVD from the MVD value
-// static INLINE int16_t get_index_from_amvd_mvd(int this_mvd_comp) {
-//   int index;
-//   for (index = 0; index < MAX_AMVD_INDEX; index++) {
-//     if (abs(this_mvd_comp) == amvd_index_to_mvd[index]) break;
-//   }
-//   assert(IMPLIES(index == MAX_AMVD_INDEX,
-//                  abs(this_mvd_comp) == amvd_index_to_mvd[index]));
-//   index = this_mvd_comp < 0 ? -1 * index : index;
-//   return index;
-// }
+// Get the index value of AMVD MVD from the MVD value
+static INLINE int16_t get_index_from_amvd_mvd(int this_mvd_comp) {
+  int index;
+  for (index = 0; index < MAX_AMVD_INDEX; index++) {
+    if (abs(this_mvd_comp) == amvd_index_to_mvd[index]) break;
+  }
+  assert(IMPLIES(index == MAX_AMVD_INDEX,
+                 abs(this_mvd_comp) == amvd_index_to_mvd[index]));
+  index = this_mvd_comp < 0 ? -1 * index : index;
+  return index;
+}
 
 // // Get the MVD value from the index for AMVD mode
 // static INLINE int get_mvd_from_amvd_index(int index) {

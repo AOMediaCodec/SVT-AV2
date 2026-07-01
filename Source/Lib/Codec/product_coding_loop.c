@@ -5898,10 +5898,6 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     }
 }
 
-int      svt_aom_get_reference_mode_context_new(const MacroBlockD* xd);
-uint64_t estimate_ref_frame_type_bits(ModeDecisionContext* ctx, BlkStruct* blk_ptr, uint8_t ref_frame_type,
-                                      bool is_compound);
-
 static void calc_scr_to_recon_dist_per_quadrant(ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
                                                 const uint32_t               input_origin_index,
                                                 const uint32_t               input_cb_origin_in_index,
@@ -6556,6 +6552,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     cand_bf_ptr_array            = &(cand_bf_ptr_array_base[0]);
     ctx->blk_lambda_tuning       = pcs->ppcs->blk_lambda_tuning;
     ctx->tune_ssim_level         = SSIM_LVL_0;
+    ctx->ref_costs_initialized   = 0;
 
     //if(pcs->picture_number==16 && ctx->blk_org_x==56 && ctx->blk_org_y==200)
     //    SVT_LOG("debug: enter md_encode_block\n");

@@ -2081,6 +2081,12 @@ typedef struct {
    * applied
    */
   int num_valid_refs_with_restricted_ref;
+  /*!
+   * Display order hint of the ref frame. This is added becuase ref_frame_map is not
+   * initialized in svt-av2, but some functions rely on the display order hint of the
+   * refs for get_relative_distance.
+   */
+  int ref_display_order_hint[INTER_REFS_PER_FRAME];
 } RefFramesInfo;
 
 /*!
@@ -5663,58 +5669,64 @@ static INLINE int get_relative_dist(const OrderHintInfo *oh, int a, int b) {
 
 // Check whether optical flow refinement is applicable based on the sequence
 // level flag and the signaled reference frames & block size
-// static INLINE int opfl_allowed_cur_refs_bsize(const AV2_COMMON *cm,
-//                                               const MACROBLOCKD *xd,
-//                                               const MB_MODE_INFO *mbmi) {
-//    if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE ||
-//       cm->features.opfl_refine_type == REFINE_NONE)
-//      return 0;
+static INLINE int opfl_allowed_cur_refs_bsize(const AV2_COMMON *cm,
+                                              const MACROBLOCKD *xd,
+                                              const MB_MODE_INFO *mbmi) {
+   if (cm->seq_params.enable_opfl_refine == AVM_OPFL_REFINE_NONE ||
+      cm->features.opfl_refine_type == REFINE_NONE)
+     return 0;
 
-//   if (!cm->seq_params.enable_tip_refinemv &&
-//       is_tip_ref_frame(mbmi->ref_frame[0]))
-//     return 0;
+  if (!cm->seq_params.enable_tip_refinemv &&
+      is_tip_ref_frame(mbmi->ref_frame[0]))
+    return 0;
 
-//   // Optical flow is not allowed for 4xN , Nx4 blocks
-//   if (AVMMIN(block_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]],
-//              block_size_high[mbmi->sb_type[xd->tree_type == CHROMA_PART]]) < 8)
-//     return 0;
+  // Optical flow is not allowed for 4xN , Nx4 blocks
+  if (AVMMIN(block_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]],
+             block_size_high[mbmi->sb_type[xd->tree_type == CHROMA_PART]]) < 8)
+    return 0;
 
-//   if (!has_second_ref(mbmi) && !is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
-//   if (frame_is_sframe(cm)) return 0;
+  if (!has_second_ref(mbmi) && !is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
+  if (frame_is_sframe(cm)) return 0;
 
-//   if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
-//        get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
-//       (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
-//        get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
-//     return 0;
+  // TODO: re-add is scaled logic
+  //if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
+  //     get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
+  //    (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
+  //     get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
+  //  return 0;
 
-//   const unsigned int cur_index = cm->cur_frame->display_order_hint;
-//   int d0, d1;
-//   if (mbmi->ref_frame[0] == TIP_FRAME) {
-//     d0 = cm->tip_ref.ref_offset[0];
-//     d1 = cm->tip_ref.ref_offset[1];
-//   } else {
-//     const RefCntBuffer *const ref0 = get_ref_frame_buf(cm, mbmi->ref_frame[0]);
-//     const RefCntBuffer *const ref1 = get_ref_frame_buf(cm, mbmi->ref_frame[1]);
-//     d0 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
-//                            ref0->display_order_hint);
-//     d1 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
-//                            ref1->display_order_hint);
-//   }
+  const unsigned int cur_index = cm->cur_frame->display_order_hint;
+  int d0, d1;
+  if (mbmi->ref_frame[0] == TIP_FRAME) {
+    d0 = cm->tip_ref.ref_offset[0];
+    d1 = cm->tip_ref.ref_offset[1];
+  } else {
+    //const RefCntBuffer *const ref0 = get_ref_frame_buf(cm, mbmi->ref_frame[0]);
+    //const RefCntBuffer *const ref1 = get_ref_frame_buf(cm, mbmi->ref_frame[1]);
+    //d0 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+    //                       ref0->display_order_hint);
+    //d1 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+    //                       ref1->display_order_hint);
+    d0 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+                           cm->ref_frames_info.ref_display_order_hint[mbmi->ref_frame[0]]);
+    d1 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+                           cm->ref_frames_info.ref_display_order_hint[mbmi->ref_frame[1]]);
+  }
 
-//   if (is_tip_ref_frame(mbmi->ref_frame[0])) {
-//     if (av2_is_scaled(cm->tip_ref.ref_scale_factor[0]) ||
-//         av2_is_scaled(cm->tip_ref.ref_scale_factor[1]))
-//       return 0;
-//   } else {
-//     if (av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[0])) ||
-//         av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[1])))
-//       return 0;
-//   }
+  // TODO: re-add is scaled logic
+  //if (is_tip_ref_frame(mbmi->ref_frame[0])) {
+  //  if (av2_is_scaled(cm->tip_ref.ref_scale_factor[0]) ||
+  //      av2_is_scaled(cm->tip_ref.ref_scale_factor[1]))
+  //    return 0;
+  //} else {
+  //  if (av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[0])) ||
+  //      av2_is_scaled(get_ref_scale_factors_const(cm, mbmi->ref_frame[1])))
+  //    return 0;
+  //}
 
-//   // Allow for all two-sided refs
-//   return (d0 <= 0) ^ (d1 <= 0);
-// }
+  // Allow for all two-sided refs
+  return (d0 <= 0) ^ (d1 <= 0);
+}
 
 // Check whether optical flow refinement is applicable based on the prediction
 // mode info (mode, cwp_idx, motion mode, and compound average type). For the
@@ -5890,19 +5902,19 @@ static INLINE bool is_warp_mode(MOTION_MODE motion_mode) {
 //          av2_is_warp_causal_allowed(cm, xd, mbmi->ref_frame[1]);
 // }
 
-// static INLINE int is_warp_newmv_allowed(const AV2_COMMON *cm,
-//                                         const MACROBLOCKD *xd,
-//                                         const MB_MODE_INFO *mbmi,
-//                                         const BLOCK_SIZE bsize) {
-//   (void)cm;
-//   const int allow_warped_motion =
-//       is_motion_variation_allowed_bsize(bsize, xd->mi_row, xd->mi_col) &&
-//       is_motion_variation_allowed_compound(mbmi) &&
-//       is_inter_ref_frame(mbmi->ref_frame[0]) &&
-//       !is_tip_ref_frame(mbmi->ref_frame[0]) && !xd->cur_frame_force_integer_mv;
+static INLINE int is_warp_newmv_allowed(const AV2_COMMON *cm,
+                                        const MACROBLOCKD *xd,
+                                        const MB_MODE_INFO *mbmi,
+                                        const BLOCK_SIZE bsize) {
+  (void)cm;
+  const int allow_warped_motion =
+      is_motion_variation_allowed_bsize(bsize, xd->mi_row, xd->mi_col) &&
+      is_motion_variation_allowed_compound(mbmi) &&
+      is_inter_ref_frame(mbmi->ref_frame[0]) &&
+      !is_tip_ref_frame(mbmi->ref_frame[0]) && !xd->cur_frame_force_integer_mv;
 
-//   return allow_warped_motion;
-// }
+  return allow_warped_motion;
+}
 
 // static INLINE int motion_mode_allowed(const AV2_COMMON *cm,
 //                                       const MACROBLOCKD *xd,

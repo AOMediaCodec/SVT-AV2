@@ -406,7 +406,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
     // though parity hiding is off in SVT, so the pointer must be valid.
     // _Thread_local because MD runs on multiple worker threads.
-    static _Thread_local coeff_info rdoq_coef_info_buf[MAX_TX_SQUARE];
+    x->coef_info   = ctx->rdoq_coef_info_buf;
     x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
     x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
     (void)full_lambda;
@@ -414,7 +414,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                        pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                                                        pcs->scs->allintra ? 0 : 1,
                                                        pcs->scs->static_config.pred_structure == 1 ? 0 : 1);
-    x->coef_info = rdoq_coef_info_buf;
 
     // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
     // so the vendored av2_get_entropy_contexts (restored in rd.c) can

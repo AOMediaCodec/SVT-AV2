@@ -431,21 +431,21 @@ static INLINE void av2_set_ref_frame(MV_REFERENCE_FRAME* rf, MV_REFERENCE_FRAME 
 //   if (ref_frame == NONE_FRAME) ref_frame = 0;
 //   return mode_context[ref_frame];
 // }
-//
-// static INLINE int16_t av2_mode_context_analyzer(
-//     const int16_t *const mode_context, const MV_REFERENCE_FRAME *const rf) {
-//   int8_t ref_frame = av2_ref_frame_type(rf);
-//   if (ref_frame == NONE_FRAME) ref_frame = 0;
-//   return mode_context[ref_frame];
-// }
-//
-// static INLINE int get_optflow_context(const int mode) {
-//   int opfl_ctx = mode;
-//   opfl_ctx = opfl_ctx >= JOINT_NEWMV_OPTFLOW ? JOINT_NEWMV_OPTFLOW : opfl_ctx;
-//   opfl_ctx -= NEAR_NEARMV_OPTFLOW;
-//   opfl_ctx = (opfl_ctx > 0);
-//   return opfl_ctx;
-// }
+
+static INLINE int16_t av2_mode_context_analyzer(
+    const int16_t *const mode_context, const MV_REFERENCE_FRAME *const rf) {
+  int8_t ref_frame = av2_ref_frame_type(rf);
+  if (ref_frame == NONE_FRAME) ref_frame = 0;
+  return mode_context[ref_frame];
+}
+
+static INLINE int get_optflow_context(const int mode) {
+  int opfl_ctx = mode;
+  opfl_ctx = opfl_ctx >= JOINT_NEWMV_OPTFLOW ? JOINT_NEWMV_OPTFLOW : opfl_ctx;
+  opfl_ctx -= NEAR_NEARMV_OPTFLOW;
+  opfl_ctx = (opfl_ctx > 0);
+  return opfl_ctx;
+}
 
 static INLINE avm_cdf_prob *av2_get_drl_cdf(const MB_MODE_INFO *const mbmi,
                                             FRAME_CONTEXT *ec_ctx,
@@ -512,45 +512,45 @@ static INLINE void av2_collect_neighbors_ref_counts(MACROBLOCKD *const xd) {
   }
 }
 
-// static INLINE int allow_amvd_mode(PREDICTION_MODE mode) {
-//   return (mode == NEAR_NEWMV || mode == NEW_NEARMV ||
-//           mode == NEAR_NEWMV_OPTFLOW || mode == NEW_NEARMV_OPTFLOW ||
-//           mode == NEWMV || mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW ||
-//           mode == NEW_NEWMV || mode == NEW_NEWMV_OPTFLOW);
-// }
-//
-// static INLINE int amvd_mode_to_index(PREDICTION_MODE mode) {
-//   switch (mode) {
-//     case NEAR_NEWMV: return 0;
-//     case NEW_NEARMV: return 1;
-//     case NEAR_NEWMV_OPTFLOW: return 2;
-//     case NEW_NEARMV_OPTFLOW: return 3;
-//     case NEWMV: return 4;
-//     case JOINT_NEWMV: return 5;
-//     case JOINT_NEWMV_OPTFLOW: return 6;
-//     case NEW_NEWMV: return 7;
-//     case NEW_NEWMV_OPTFLOW: return 8;
-//     default: return -1;
-//   }
-// }
-//
-// static INLINE int get_amvd_context(const MACROBLOCKD *const xd) {
-//   int ctx = 0;
-//
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//
-//   for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//     const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
-//     if (neighbor != NULL) {
-//       if (allow_amvd_mode(neighbor->mode)) {
-//         if (neighbor->ref_frame[0] == mbmi->ref_frame[0])
-//           ctx += !!neighbor->use_amvd;
-//       }
-//     }
-//   }
-//   return ctx;
-// }
-//
+static INLINE int allow_amvd_mode(PREDICTION_MODE mode) {
+  return (mode == NEAR_NEWMV || mode == NEW_NEARMV ||
+          mode == NEAR_NEWMV_OPTFLOW || mode == NEW_NEARMV_OPTFLOW ||
+          mode == NEWMV || mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW ||
+          mode == NEW_NEWMV || mode == NEW_NEWMV_OPTFLOW);
+}
+
+static INLINE int amvd_mode_to_index(PREDICTION_MODE mode) {
+  switch (mode) {
+    case NEAR_NEWMV: return 0;
+    case NEW_NEARMV: return 1;
+    case NEAR_NEWMV_OPTFLOW: return 2;
+    case NEW_NEARMV_OPTFLOW: return 3;
+    case NEWMV: return 4;
+    case JOINT_NEWMV: return 5;
+    case JOINT_NEWMV_OPTFLOW: return 6;
+    case NEW_NEWMV: return 7;
+    case NEW_NEWMV_OPTFLOW: return 8;
+    default: return -1;
+  }
+}
+
+static INLINE int get_amvd_context(const MACROBLOCKD *const xd) {
+  int ctx = 0;
+
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
+
+  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+    const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
+    if (neighbor != NULL) {
+      if (allow_amvd_mode(neighbor->mode)) {
+        if (neighbor->ref_frame[0] == mbmi->ref_frame[0])
+          ctx += !!neighbor->use_amvd;
+      }
+    }
+  }
+  return ctx;
+}
+
 // void av2_copy_frame_refined_mvs(const AV2_COMMON *const cm,
 //                                 const MACROBLOCKD *xd,
 //                                 const MB_MODE_INFO *const mi, int mi_row,
@@ -1145,9 +1145,9 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 //
 // bool is_warp_candidate_inside_of_frame(const AV2_COMMON *cm,
 //                                        const MACROBLOCKD *xd, int_mv cand_mv);
-// int16_t inter_warpmv_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                               const MB_MODE_INFO *mbmi);
-//
+int16_t inter_warpmv_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                              const MB_MODE_INFO *mbmi);
+
 // void av2_fill_tpl_mvs_sample_gap(AV2_COMMON *cm);
 //
 // Check if motion field is eligible based on reference frame type.
