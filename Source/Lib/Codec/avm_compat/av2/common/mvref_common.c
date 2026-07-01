@@ -5079,15 +5079,15 @@ void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs) {
 //   }
 //   return true;
 // }
-//
-// static int is_same_ref_frame(const MB_MODE_INFO *neighbor_mi,
-//                              const MB_MODE_INFO *mbmi) {
-//   return (is_inter_ref_frame(neighbor_mi->ref_frame[0]) &&
-//           neighbor_mi->ref_frame[0] == mbmi->ref_frame[0]) ||
-//          (is_inter_ref_frame(neighbor_mi->ref_frame[1]) &&
-//           neighbor_mi->ref_frame[1] == mbmi->ref_frame[0]);
-// }
-//
+
+static int is_same_ref_frame(const MB_MODE_INFO *neighbor_mi,
+                             const MB_MODE_INFO *mbmi) {
+  return (is_inter_ref_frame(neighbor_mi->ref_frame[0]) &&
+          neighbor_mi->ref_frame[0] == mbmi->ref_frame[0]) ||
+         (is_inter_ref_frame(neighbor_mi->ref_frame[1]) &&
+          neighbor_mi->ref_frame[1] == mbmi->ref_frame[0]);
+}
+
 // static int is_same_ref_frame_for_this_ref_frame(
 //     const MB_MODE_INFO *neighbor_mi, const MV_REFERENCE_FRAME ref_frame) {
 //   return (is_inter_ref_frame(neighbor_mi->ref_frame[0]) &&
@@ -5095,93 +5095,93 @@ void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs) {
 //          (is_inter_ref_frame(neighbor_mi->ref_frame[1]) &&
 //           neighbor_mi->ref_frame[1] == ref_frame);
 // }
-//
-// int allow_extend_nb(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                     const MB_MODE_INFO *mbmi, int *p_num_of_warp_neighbors) {
-//   const TileInfo *const tile = &xd->tile;
-//   POSITION mi_pos;
-//
-//   int allow_new_ext = 0;
-//   int allow_near_ext = 0;
-//
-//   MVP_UNIT_STATUS row_smvp_state[4] = { 0 };
-//   get_row_smvp_states(cm, xd, row_smvp_state);
-//
-//   // counter to count number of warp neighbors
-//   int num_of_warp_neighbors = 0;
-//
-//   // left
-//   mi_pos.row = xd->height - 1;
-//   mi_pos.col = -1;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame(neighbor_mi, mbmi)) {
-//       allow_new_ext |= 1;
-//       allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
-//       if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
-//         num_of_warp_neighbors++;
-//     }
-//   }
-//
-//   // up
-//   mi_pos.row = row_smvp_state[0].row_offset;
-//   mi_pos.col = row_smvp_state[0].col_offset;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
-//       row_smvp_state[0].is_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame(neighbor_mi, mbmi)) {
-//       allow_new_ext |= 1;
-//       allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
-//       if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
-//         num_of_warp_neighbors++;
-//     }
-//   }
-//
-//   // left
-//   mi_pos.row = 0;
-//   mi_pos.col = -1;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame(neighbor_mi, mbmi)) {
-//       allow_new_ext |= 1;
-//       allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
-//       if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
-//         num_of_warp_neighbors++;
-//     }
-//   }
-//
-//   // up
-//   mi_pos.row = row_smvp_state[1].row_offset;
-//   mi_pos.col = row_smvp_state[1].col_offset;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
-//       row_smvp_state[1].is_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame(neighbor_mi, mbmi)) {
-//       allow_new_ext |= 1;
-//       allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
-//       if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
-//         num_of_warp_neighbors++;
-//     }
-//   }
-//
-//   if (p_num_of_warp_neighbors) {
-//     *p_num_of_warp_neighbors = num_of_warp_neighbors;
-//     return num_of_warp_neighbors;
-//   }
-//
-//   if (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV) {
-//     return allow_new_ext;
-//   } else if (mbmi->mode == NEARMV) {
-//     return allow_near_ext;
-//   } else {
-//     return 0;
-//   }
-// }
-//
+
+int allow_extend_nb(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                    const MB_MODE_INFO *mbmi, int *p_num_of_warp_neighbors) {
+  const TileInfo *const tile = &xd->tile;
+  POSITION mi_pos;
+
+  int allow_new_ext = 0;
+  int allow_near_ext = 0;
+
+  MVP_UNIT_STATUS row_smvp_state[4] = { 0 };
+  get_row_smvp_states(cm, xd, row_smvp_state);
+
+  // counter to count number of warp neighbors
+  int num_of_warp_neighbors = 0;
+
+  // left
+  mi_pos.row = xd->height - 1;
+  mi_pos.col = -1;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame(neighbor_mi, mbmi)) {
+      allow_new_ext |= 1;
+      allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
+      if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
+        num_of_warp_neighbors++;
+    }
+  }
+
+  // up
+  mi_pos.row = row_smvp_state[0].row_offset;
+  mi_pos.col = row_smvp_state[0].col_offset;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
+      row_smvp_state[0].is_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame(neighbor_mi, mbmi)) {
+      allow_new_ext |= 1;
+      allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
+      if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
+        num_of_warp_neighbors++;
+    }
+  }
+
+  // left
+  mi_pos.row = 0;
+  mi_pos.col = -1;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame(neighbor_mi, mbmi)) {
+      allow_new_ext |= 1;
+      allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
+      if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
+        num_of_warp_neighbors++;
+    }
+  }
+
+  // up
+  mi_pos.row = row_smvp_state[1].row_offset;
+  mi_pos.col = row_smvp_state[1].col_offset;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
+      row_smvp_state[1].is_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame(neighbor_mi, mbmi)) {
+      allow_new_ext |= 1;
+      allow_near_ext |= is_warp_mode(neighbor_mi->motion_mode);
+      if (p_num_of_warp_neighbors && is_warp_mode(neighbor_mi->motion_mode))
+        num_of_warp_neighbors++;
+    }
+  }
+
+  if (p_num_of_warp_neighbors) {
+    *p_num_of_warp_neighbors = num_of_warp_neighbors;
+    return num_of_warp_neighbors;
+  }
+
+  if (mbmi->mode == NEWMV || mbmi->mode == WARP_NEWMV) {
+    return allow_new_ext;
+  } else if (mbmi->mode == NEARMV) {
+    return allow_near_ext;
+  } else {
+    return 0;
+  }
+}
+
 // uint8_t av2_is_warp_causal_allowed(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 //                                    const MV_REFERENCE_FRAME ref_frame) {
 //   const TileInfo *const tile = &xd->tile;
@@ -5364,14 +5364,14 @@ void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs) {
 //   }
 //   return 0;
 // }
-//
-// int16_t inter_warpmv_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                               const MB_MODE_INFO *mbmi) {
-//   int num_of_warp_neighbors = 0;
-//   int ctx = allow_extend_nb(cm, xd, mbmi, &num_of_warp_neighbors);
-//   assert(num_of_warp_neighbors == ctx);
-//   assert(ctx < WARPMV_MODE_CONTEXT);
-//   return ctx;
-// }
-//
+
+int16_t inter_warpmv_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                              const MB_MODE_INFO *mbmi) {
+  int num_of_warp_neighbors = 0;
+  int ctx = allow_extend_nb(cm, xd, mbmi, &num_of_warp_neighbors);
+  assert(num_of_warp_neighbors == ctx);
+  assert(ctx < WARPMV_MODE_CONTEXT);
+  return ctx;
+}
+
 /* clang-format on */

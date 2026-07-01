@@ -2181,7 +2181,7 @@ static uint8_t av1_find_samples(const Av1Common* cm, const BlockSize sb_size, Ma
 }
 
 void svt_aom_init_wm_samples(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    if (pcs->ppcs->frm_hdr.allow_warped_motion && is_motion_variation_allowed_bsize(ctx->blk_geom->bsize) &&
+    if (pcs->ppcs->frm_hdr.allow_warped_motion && SV1_is_motion_variation_allowed_bsize(ctx->blk_geom->bsize) &&
         has_overlappable_candidates(ctx->blk_ptr)) {
         for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
             MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
@@ -2327,7 +2327,7 @@ void svt_av2_count_overlappable_neighbors(const PictureControlSet* pcs, BlkStruc
     MacroBlockD* xd                 = blk_ptr->av1xd;
     blk_ptr->overlappable_neighbors = 0;
 
-    if (!is_motion_variation_allowed_bsize(bsize)) {
+    if (!SV1_is_motion_variation_allowed_bsize(bsize)) {
         return;
     }
 

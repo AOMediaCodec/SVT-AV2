@@ -241,29 +241,29 @@ static INLINE int get_dir_rank(const AV2_COMMON *const cm, int refrank,
  return -1;
 }
 
-//static INLINE int get_tip_ctx(const MACROBLOCKD *xd) {
-//  int ctx = 0;
-//  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//    const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
-//    if (neighbor != NULL) {
-//      ctx += is_tip_ref_frame(neighbor->ref_frame[0]);
-//    }
-//  }
-//
-//  return ctx;
-//}
+static INLINE int get_tip_ctx(const MACROBLOCKD *xd) {
+  int ctx = 0;
+  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+    const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
+    if (neighbor != NULL) {
+      ctx += is_tip_ref_frame(neighbor->ref_frame[0]);
+    }
+  }
 
-//static INLINE int is_tip_allowed(const AV2_COMMON *const cm,
-//                                 const MACROBLOCKD *const xd) {
-//  const MB_MODE_INFO *const mbmi = xd->mi[0];
-//  const int is_allowed_bsize = is_tip_allowed_bsize(mbmi);
-//
-//  if (cm->features.tip_frame_mode && is_allowed_bsize) {
-//    return 1;
-//  }
-//
-//  return 0;
-//}
+  return ctx;
+}
+
+static INLINE int is_tip_allowed(const AV2_COMMON *const cm,
+                                 const MACROBLOCKD *const xd) {
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
+  const int is_allowed_bsize = is_tip_allowed_bsize(mbmi);
+
+  if (cm->features.tip_frame_mode && is_allowed_bsize) {
+    return 1;
+  }
+
+  return 0;
+}
 
 //static INLINE int is_skip_mode_allowed(const AV2_COMMON *const cm,
 //                                       const MACROBLOCKD *const xd) {
@@ -522,7 +522,7 @@ static INLINE int is_cctx_allowed(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
 //int av2_get_palette_cache(const MACROBLOCKD *const xd, int plane,
 //                          uint16_t *cache);
 
-//int av2_get_intra_inter_context(const MACROBLOCKD *xd);
+int av2_get_intra_inter_context(const MACROBLOCKD *xd);
 
 //bool av2_check_ccso_mbmi_inside_tile(const AV2_COMMON *cm,
 //                                     const MACROBLOCKD *xd,

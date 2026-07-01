@@ -22,10 +22,10 @@
 #include "avm_ports/mem.h"
 #include "av2/common/enums.h"
 
-// #ifdef __cplusplus
-// extern "C" {
-// #endif
-//
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define MAX_FILTER_TAP 8
 
 /* clang-format off */
@@ -222,9 +222,9 @@ static INLINE const int16_t *av2_get_interp_filter_subpel_kernel(
 //   }
 //   return 2;
 // }
-// #ifdef __cplusplus
-// }  // extern "C"
-// #endif
-//
+ #ifdef __cplusplus
+ }  // extern "C"
+ #endif
+
 /* clang-format on */
 #endif // AVM_AV2_COMMON_FILTER_H_
