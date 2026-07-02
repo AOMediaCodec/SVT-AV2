@@ -80,6 +80,15 @@ typedef enum ATTRIBUTE_PACKED {
 } TxSize;
 #endif
 
+//from flow_estimation.h
+enum {
+    IDENTITY = 0, // identity transformation, 0-parameter
+    TRANSLATION = 1, // translational motion 2-parameter
+    ROTZOOM = 2, // simplified affine with rotation + zoom only, 4-parameter
+    AFFINE = 3, // affine, 6-parameter
+    TRANS_TYPES,
+} UENUM1BYTE(TransformationType);
+
 //-- From filter.h (types extracted into filter_types.h to break circular dependency)
 #define SWITCHABLE_FILTERS 3  // = BILINEAR; numeric constant required before filter_types.h is included
 #define LOG_SWITCHABLE_FILTERS 2

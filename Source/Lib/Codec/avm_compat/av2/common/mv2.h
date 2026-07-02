@@ -440,16 +440,16 @@ static INLINE int16_t get_index_from_amvd_mvd(int this_mvd_comp) {
 //      [x'     (m2 m3 m0   [x
 //  z .  y'  =   m4 m5 m1 *  y
 //       1]      m6 m7 1)    1]
-// typedef struct {
-//   int32_t wmmat[8];
-//   int16_t alpha, beta, gamma, delta;
-//   //TransformationType wmtype;
-//   int8_t invalid;
-//   // Flag that indicates whether to use the affine warp filter
-//   // (av2_highbd_warp_affine) or the translational warp filter
-//   // (av2_ext_highbd_warp_affine)
-//   bool use_affine_filter;
-// } WarpedMotionParams;
+typedef struct {
+  int32_t wmmat[8];
+  int16_t alpha, beta, gamma, delta;
+  TransformationType wmtype;
+  int8_t invalid;
+  // Flag that indicates whether to use the affine warp filter
+  // (av2_highbd_warp_affine) or the translational warp filter
+  // (av2_ext_highbd_warp_affine)
+  bool use_affine_filter;
+} WarpedMotionParams;
 
 // /* clang-format off */
 // static const WarpedMotionParams default_warp_params = {

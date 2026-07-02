@@ -64,7 +64,7 @@ static INLINE void SV1_clamp_mv_ref(Mv* mv, int32_t bw, int32_t bh, const MacroB
 static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvReferenceFrame rf[2], uint8_t* refmv_count,
                                  uint8_t* ref_match_count, uint8_t* newmv_count,
                                  CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], int32_t len, Mv* gm_mv_candidates,
-                                 const WarpedMotionParams* gm_params,
+                                 const SV1_WarpedMotionParams* gm_params,
 #if CONFIG_SMVP_IMPROVEMENT
                                  const Av1Common* cm, int add_more_mvs,
                                  SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE], uint8_t* single_mv_count,
@@ -261,7 +261,7 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
 static void scan_row_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_col, const MvReferenceFrame rf[2],
                           int32_t row_offset, CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t* refmv_count,
                           uint8_t* ref_match_count, uint8_t* newmv_count, Mv* gm_mv_candidates,
-                          const WarpedMotionParams* gm_params, int32_t max_row_offset,
+                          const SV1_WarpedMotionParams* gm_params, int32_t max_row_offset,
 #if CONFIG_SMVP_IMPROVEMENT
                           int add_more_mvs, SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE],
                           uint8_t* single_mv_count, CandidateMv* derived_mv_stack, uint8_t* derived_mv_count,
@@ -330,7 +330,7 @@ static void scan_row_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 static void scan_col_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi_row, const MvReferenceFrame rf[2],
                           int32_t col_offset, CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t* refmv_count,
                           uint8_t* ref_match_count, uint8_t* newmv_count, Mv* gm_mv_candidates,
-                          const WarpedMotionParams* gm_params, int32_t max_col_offset,
+                          const SV1_WarpedMotionParams* gm_params, int32_t max_col_offset,
 #if CONFIG_SMVP_IMPROVEMENT
                           int add_more_mvs, SINGLE_MV_CANDIDATE single_mv[MAX_REF_MV_STACK_SIZE],
                           uint8_t* single_mv_count, CandidateMv* derived_mv_stack, uint8_t* derived_mv_count,
@@ -398,7 +398,7 @@ static void scan_col_mbmi(const Av1Common* cm, const MacroBlockD* xd, int32_t mi
 static void scan_blk_mbmi(const MacroBlockD* xd, const int32_t mi_row, const int32_t mi_col,
                           const MvReferenceFrame rf[2], int32_t row_offset, int32_t col_offset,
                           CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], uint8_t* ref_match_count,
-                          uint8_t* newmv_count, Mv* gm_mv_candidates, const WarpedMotionParams* gm_params,
+                          uint8_t* newmv_count, Mv* gm_mv_candidates, const SV1_WarpedMotionParams* gm_params,
                           uint8_t* refmv_count
 #if CONFIG_SMVP_IMPROVEMENT
                           ,
@@ -893,7 +893,7 @@ static AOM_INLINE void fill_mvp_from_derived_smvp(const MvReferenceFrame rf[2], 
 void SV1_setup_ref_mv_list(PictureControlSet* pcs, const Av1Common* cm, const MacroBlockD* xd,
                            MvReferenceFrame ref_frame, uint8_t* refmv_count,
                            CandidateMv ref_mv_stack[MAX_REF_MV_STACK_SIZE], Mv* gm_mv_candidates,
-                           const WarpedMotionParams* gm_params, int32_t mi_row, int32_t mi_col,
+                           const SV1_WarpedMotionParams* gm_params, int32_t mi_row, int32_t mi_col,
                            ModeDecisionContext* ctx, uint8_t symteric_refs, Mv* mv_ref0, int16_t* mode_context) {
     const int32_t             bs             = AOMMAX(xd->n8_w, xd->n8_h);
     const int32_t             has_tr         = has_top_right(pcs->scs->seq_header.sb_size, xd, mi_row, mi_col, bs);
@@ -1341,7 +1341,7 @@ static INLINE int block_center_y(int mi_row, BlockSize bs) {
     return mi_row * MI_SIZE + bh / 2 - 1;
 }
 
-Mv svt_aom_gm_get_motion_vector_enc(const WarpedMotionParams* gm, int32_t allow_hp, BlockSize bsize, int32_t mi_col,
+Mv svt_aom_gm_get_motion_vector_enc(const SV1_WarpedMotionParams* gm, int32_t allow_hp, BlockSize bsize, int32_t mi_col,
                                     int32_t mi_row, int32_t is_integer) {
     Mv res;
 
@@ -2205,7 +2205,7 @@ void svt_aom_init_wm_samples(PictureControlSet* pcs, ModeDecisionContext* ctx) {
 }
 
 bool svt_aom_warped_motion_parameters(ModeDecisionContext* ctx, const Mv mv, const BlockGeom* blk_geom,
-                                      const MvReferenceFrame ref_frame, WarpedMotionParams* wm_params,
+                                      const MvReferenceFrame ref_frame, SV1_WarpedMotionParams* wm_params,
                                       uint8_t* num_samples, uint16_t lower_band_th, uint16_t upper_band_th,
                                       bool shut_approx) {
     BlkStruct*   blk_ptr  = ctx->blk_ptr;

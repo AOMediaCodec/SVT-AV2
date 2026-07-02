@@ -2423,7 +2423,7 @@ static void inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext
                 continue;
             }
             // Get gm params
-            WarpedMotionParams* gm_params = &pcs->ppcs->global_motion[frame_type];
+            SV1_WarpedMotionParams* gm_params = &pcs->ppcs->global_motion[frame_type];
             if (pcs->ppcs->gm_ctrls.skip_identity && gm_params->wmtype == SV1_IDENTITY) {
                 continue;
             }
@@ -2466,9 +2466,9 @@ static void inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext
                 return;
             }
             // Get gm params
-            WarpedMotionParams* gm_params_0 = &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_0, ref_idx_0)];
+            SV1_WarpedMotionParams* gm_params_0 = &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_0, ref_idx_0)];
 
-            WarpedMotionParams* gm_params_1 = &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_1, ref_idx_1)];
+            SV1_WarpedMotionParams* gm_params_1 = &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_1, ref_idx_1)];
 
             if (pcs->ppcs->gm_ctrls.skip_identity &&
                 (gm_params_0->wmtype == SV1_IDENTITY || gm_params_1->wmtype == SV1_IDENTITY)) {
@@ -3508,8 +3508,8 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         }
         if (blk_ptr->block_mi.motion_mode == SV1_WARPED_CAUSAL ||
             (cand->block_mi.mode == SV1_GLOBALMV || cand->block_mi.mode == SV1_GLOBAL_GLOBALMV)) {
-            svt_memcpy(&ctx->blk_ptr->wm_params_l0, &cand->wm_params_l0, sizeof(WarpedMotionParams));
-            svt_memcpy(&ctx->blk_ptr->wm_params_l1, &cand->wm_params_l1, sizeof(WarpedMotionParams));
+            svt_memcpy(&ctx->blk_ptr->wm_params_l0, &cand->wm_params_l0, sizeof(SV1_WarpedMotionParams));
+            svt_memcpy(&ctx->blk_ptr->wm_params_l1, &cand->wm_params_l1, sizeof(SV1_WarpedMotionParams));
         }
 
         if (ctx->pd_pass == PD_PASS_1) {
