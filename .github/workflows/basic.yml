@@ -2,6 +2,10 @@ name: Basic CI Workflow
 permissions:
   contents: read
 
+# AVM (AV2 reference) decoder tag used to verify encoded bitstreams decode.
+env:
+  AVM_TAG: v1.0.0
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -214,6 +218,33 @@ jobs:
           ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Linux-Release-8bit-m2.ivf
           ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Linux-Release-8bit-m8.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
+      - name: Cache AVM decoder
+        id: avm-cache
+        uses: actions/cache@v4
+        with:
+          path: avm/install
+          key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
+      - name: Build AVM decoder
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        run: |
+          apt-get update
+          apt-get install -yq git cmake ninja-build build-essential nasm
+          git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
+          cmake -S avm/src -B avm/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCONFIG_AV2_ENCODER=0 \
+            -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TESTDATA=0 \
+            -DENABLE_EXAMPLES=1 -DENABLE_TOOLS=0
+          cmake --build avm/build --target avmdec
+          mkdir -p avm/install
+          cp "$(find avm/build -name avmdec -type f -perm -u+x | head -1)" avm/install/avmdec
+      - name: Decode bitstreams with AVM
+        run: |
+          chmod +x avm/install/avmdec
+          for bitstream in test-pr-Linux-Release-8bit-m2.ivf test-pr-Linux-Release-8bit-m8.ivf; do
+            echo "Decoding ${bitstream} ..."
+            ./avm/install/avmdec --summary -o "${bitstream%.ivf}.dec.y4m" "${bitstream}"
+          done
       - name: Hash IVF outputs
         id: hashes
         run: |
@@ -448,6 +479,32 @@ jobs:
           ./Bin/Release/SvtAv2EncApp --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Darwin-Release-8bit-m2.ivf
           ./Bin/Release/SvtAv2EncApp --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Darwin-Release-8bit-m8.ivf
           # 10-bit encoding disabled: AV2 macros do not yet support 10-bit
+      - name: Cache AVM decoder
+        id: avm-cache
+        uses: actions/cache@v4
+        with:
+          path: avm/install
+          key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-${{ env.AVM_TAG }}
+      - name: Build AVM decoder
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        run: |
+          brew install cmake ninja nasm
+          git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
+          cmake -S avm/src -B avm/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCONFIG_AV2_ENCODER=0 \
+            -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TESTDATA=0 \
+            -DENABLE_EXAMPLES=1 -DENABLE_TOOLS=0
+          cmake --build avm/build --target avmdec
+          mkdir -p avm/install
+          cp "$(find avm/build -name avmdec -type f -perm -u+x | head -1)" avm/install/avmdec
+      - name: Decode bitstreams with AVM
+        run: |
+          chmod +x avm/install/avmdec
+          for bitstream in test-pr-Darwin-Release-8bit-m2.ivf test-pr-Darwin-Release-8bit-m8.ivf; do
+            echo "Decoding ${bitstream} ..."
+            ./avm/install/avmdec --summary -o "${bitstream%.ivf}.dec.y4m" "${bitstream}"
+          done
       - name: Hash IVF outputs
         id: hashes
         run: |
