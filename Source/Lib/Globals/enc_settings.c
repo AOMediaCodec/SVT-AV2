@@ -42,9 +42,9 @@
 SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     SvtErrorType            return_error = SVT_ErrorNone;
     SvtAv2EncConfiguration* config       = &scs->static_config;
-    if (config->enc_mode > MAX_ENC_PRESET || config->enc_mode < -1) {
-        SVT_ERROR("EncoderMode must be in the range of [-1-%d]\n", MAX_ENC_PRESET);
-        return_error = SVT_ErrorBadParameter;
+    if (config->enc_mode != ENC_M8) {
+        SVT_WARN("Only preset 8 is supported for now. Forcing preset to 8.\n");
+        config->enc_mode = ENC_M8;
     }
     if (scs->max_input_luma_width < 4) {
         SVT_ERROR("Source Width must be at least 4\n");
