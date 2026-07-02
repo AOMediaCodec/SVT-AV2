@@ -699,7 +699,7 @@ static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_
                                                  uint8_t bheight, ConvolveParams* conv_params,
                                                  const InterInterCompoundData* const comp_data, uint8_t* seg_mask,
                                                  uint8_t bitdepth, uint8_t plane, uint16_t pu_origin_x,
-                                                 uint16_t pu_origin_y, WarpedMotionParams* wm_params_l1, bool is16bit) {
+                                                 uint16_t pu_origin_y, SV1_WarpedMotionParams* wm_params_l1, bool is16bit) {
     //We come here when we have a prediction done using regular path for the ref0 stored in conv_param.dst.
     //use regular path to generate a prediction for ref1 into  a temporary buffer,
     //then  blend that temporary buffer with that from  the first reference.
@@ -1386,7 +1386,7 @@ void svt_aom_enc_make_inter_predictor(SequenceControlSet* scs, uint8_t* src_ptr,
                                       uint8_t blk_height, BlockSize bsize, MacroBlockD* av1xd, int32_t src_stride,
                                       int32_t dst_stride, uint8_t plane, const uint32_t ss_y, const uint32_t ss_x,
                                       uint8_t bit_depth, uint8_t use_intrabc, uint8_t is_masked_compound,
-                                      uint8_t is16bit, bool is_wm, WarpedMotionParams* wm_params) {
+                                      uint8_t is16bit, bool is_wm, SV1_WarpedMotionParams* wm_params) {
     if (is_wm) {
         if (is_masked_compound) {
             conv_params->do_average = 0;
@@ -1774,7 +1774,7 @@ static uint8_t inter_chroma_4xn_pred(PictureControlSet* pcs, MacroBlockD* xd, Bl
 
 // The offset for the ref pic block is (ref_origin_x, ref_origin_y)
 SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet* pcs, BlockModeInfo* block_mi,
-                                      WarpedMotionParams* wm_params_0, WarpedMotionParams* wm_params_1,
+                                      SV1_WarpedMotionParams* wm_params_0, SV1_WarpedMotionParams* wm_params_1,
                                       BlkStruct* blk_ptr, const BlockSize bsize, const Part shape,
                                       bool use_precomputed_ii, ModeDecisionContext* ctx,
                                       NeighborArrayUnit* recon_neigh_y, NeighborArrayUnit* recon_neigh_cb,
@@ -1848,7 +1848,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
 
         for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
             PictureBufferDesc*  ref_pic   = ref_itr ? ref_pic_1 : ref_pic_0;
-            WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
+            SV1_WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
             bool                is_wm     = block_mi->motion_mode == SV1_WARPED_CAUSAL ||
                 SV1_is_global_mv_block(block_mi->mode, bsize, wm_params ? wm_params->wmtype : SV1_TRANSLATION);
             // for 4xN blocks, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec)
@@ -1952,7 +1952,7 @@ SvtErrorType svt_aom_inter_prediction(SequenceControlSet* scs, PictureControlSet
             for (int ref_itr = 0; ref_itr < 1 + is_compound; ref_itr++) {
                 PictureBufferDesc* ref_pic = ref_itr ? ref_pic_1 : ref_pic_0;
                 assert(ref_pic != NULL);
-                WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
+                SV1_WarpedMotionParams* wm_params = ref_itr ? wm_params_1 : wm_params_0;
                 // for block dimensions where chroma would be 4, useWarp will be set to 0 (see section 7.11.3.1 of the AV1 spec),
                 // so use translation prediction for chroma
                 bool is_wm = (block_mi->motion_mode == SV1_WARPED_CAUSAL ||

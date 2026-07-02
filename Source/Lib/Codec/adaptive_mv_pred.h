@@ -43,7 +43,7 @@ MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_or
 void        svt_aom_update_mi_map(PictureControlSet* pcs, struct ModeDecisionContext* ctx, const PartitionType part,
                                   const BlockSize bsize, const int mi_row, const int mi_col);
 bool        svt_aom_warped_motion_parameters(struct ModeDecisionContext* ctx, const Mv mv, const BlockGeom* blk_geom,
-                                             const MvReferenceFrame ref_frame, WarpedMotionParams* wm_params,
+                                             const MvReferenceFrame ref_frame, SV1_WarpedMotionParams* wm_params,
                                              uint8_t* num_samples, uint16_t lower_band_th, uint16_t upper_band_th,
                                              bool shut_approx);
 void        svt_aom_init_wm_samples(PictureControlSet* pcs, struct ModeDecisionContext* ctx);
@@ -60,7 +60,7 @@ void svt_av2_find_best_ref_mvs_from_stack(int allow_hp, CandidateMv ref_mv_stack
                                           int is_integer);
 int svt_aom_is_dv_valid(const Mv dv, const MacroBlockD* xd, int mi_row, int mi_col, BlockSize bsize, int mib_size_log2);
 
-Mv svt_aom_gm_get_motion_vector_enc(const WarpedMotionParams* gm, int32_t allow_hp, BlockSize bsize, int32_t mi_col,
+Mv svt_aom_gm_get_motion_vector_enc(const SV1_WarpedMotionParams* gm, int32_t allow_hp, BlockSize bsize, int32_t mi_col,
                                     int32_t mi_row, int32_t is_integer);
 #ifdef __cplusplus
 }

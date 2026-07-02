@@ -1261,7 +1261,7 @@ typedef struct {
     int16_t                alpha, beta, gamma, delta;
     SV1_TransformationType wmtype;
     int8_t                 invalid;
-} WarpedMotionParams;
+} SV1_WarpedMotionParams;
 
 /*! Scale factors and scaling function pointers  when reference and current frame dimensions are not equal */
 typedef struct ScaleFactors {
@@ -1275,7 +1275,7 @@ typedef struct ScaleFactors {
 } ScaleFactors;
 
 /* clang-format off */
-static const WarpedMotionParams default_warp_params = {
+static const SV1_WarpedMotionParams default_warp_params = {
     {0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS)},
     0, 0, 0, 0,
     SV1_IDENTITY,

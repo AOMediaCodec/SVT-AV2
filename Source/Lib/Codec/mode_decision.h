@@ -47,8 +47,8 @@ typedef struct ModeDecisionCandidate {
     MB_MODE_INFO       mbmi;
     Mv                 pred_mv[2]; // unipred MV stored in idx 0
     PaletteInfo*       palette_info;
-    WarpedMotionParams wm_params_l0;
-    WarpedMotionParams wm_params_l1;
+    SV1_WarpedMotionParams wm_params_l0;
+    SV1_WarpedMotionParams wm_params_l1;
     TxType             transform_type[MAX_TXB_COUNT];
     TxType             transform_type_uv;
     uint8_t            palette_size[PLANE_TYPES];
