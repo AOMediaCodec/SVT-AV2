@@ -70,16 +70,16 @@ static const uint8_t warp_pad_right[14][16] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
                                                {0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
                                                {0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}};
 
-void svt_av2_warp_plane(WarpedMotionParams* wm, int use_hbd, int bd, const uint8_t* ref, const uint8_t* ref_2b,
+void svt_av2_warp_plane(SV1_WarpedMotionParams* wm, int use_hbd, int bd, const uint8_t* ref, const uint8_t* ref_2b,
                         int width, int height, int stride, uint8_t* pred, int p_col, int p_row, int p_width,
                         int p_height, int p_stride, int subsampling_x, int subsampling_y, ConvolveParams* conv_params);
 
-bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, const Mv mv, WarpedMotionParams* wm_params,
+bool svt_find_projection(int np, int* pts1, int* pts2, BlockSize bsize, const Mv mv, SV1_WarpedMotionParams* wm_params,
                          int mi_row, int mi_col);
 
-int svt_get_shear_params(WarpedMotionParams* wm);
+int svt_get_shear_params(SV1_WarpedMotionParams* wm);
 
-void svt_warp_plane(WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride, uint8_t* pred,
+void svt_warp_plane(SV1_WarpedMotionParams* wm, const uint8_t* const ref, int width, int height, int stride, uint8_t* pred,
                     int p_col, int p_row, int p_width, int p_height, int p_stride, int subsampling_x, int subsampling_y,
                     ConvolveParams* conv_params);
 

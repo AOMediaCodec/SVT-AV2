@@ -374,7 +374,7 @@ typedef struct PictureControlSet {
     FRAME_CONTEXT*                  ec_ctx_array;
     FRAME_CONTEXT                   md_frame_context;
     CdfControls                     cdf_ctrl;
-    WarpedMotionParams              ref_global_motion[SV1_TOTAL_REFS_PER_FRAME];
+    SV1_WarpedMotionParams              ref_global_motion[SV1_TOTAL_REFS_PER_FRAME];
     struct MdRateEstimationContext* md_rate_est_ctx;
     int8_t                          ref_frame_side[SV1_REF_FRAMES];
 #if CONFIG_SMVP_IMPROVEMENT
@@ -866,7 +866,7 @@ typedef struct PictureParentControlSet {
     uint32_t* me_8x8_distortion;
     // Global motion estimation results
     bool               is_global_motion[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    WarpedMotionParams global_motion_estimation[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    SV1_WarpedMotionParams global_motion_estimation[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     int8_t             is_gm_on; //-1 invalid, 1: gm on in one of the ref frames,  0:gm off for all ref frames
     uint16_t           me_processed_b64_count;
     Handle             me_processed_b64_mutex;
@@ -961,7 +961,7 @@ typedef struct PictureParentControlSet {
     // Resolution of delta quant
     // int32_t delta_q_res;
     int32_t            allow_comp_inter_inter;
-    WarpedMotionParams global_motion[SV1_TOTAL_REFS_PER_FRAME];
+    SV1_WarpedMotionParams global_motion[SV1_TOTAL_REFS_PER_FRAME];
     PictureControlSet* child_pcs;
     EncDecSet*         enc_dec_ptr;
     Macroblock*        av1x;

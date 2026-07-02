@@ -49,15 +49,6 @@ extern "C" {
 #define AVM_DEC_BORDER_IN_PIXELS (256 >> 1)
 //---
 
-//from flow_estimation.h
-enum {
-    IDENTITY    = 0, // identity transformation, 0-parameter
-    TRANSLATION = 1, // translational motion 2-parameter
-    ROTZOOM     = 2, // simplified affine with rotation + zoom only, 4-parameter
-    AFFINE      = 3, // affine, 6-parameter
-    TRANS_TYPES,
-} UENUM1BYTE(TransformationType);
-
 //--from tile_common.h
 typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
   int mi_row_start, mi_row_end;

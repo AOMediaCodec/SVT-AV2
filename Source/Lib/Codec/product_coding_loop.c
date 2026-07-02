@@ -4701,7 +4701,7 @@ static INLINE void opt_non_translation_motion_mode(PictureControlSet* pcs, ModeD
         const Mv                 default_mv           = cand->block_mi.mv[0];
         const Mv                 default_ref_mv       = cand->pred_mv[0];
         const uint8_t            default_drl_idx      = cand->drl_index;
-        const WarpedMotionParams default_wm_params    = cand->wm_params_l0;
+        const SV1_WarpedMotionParams default_wm_params    = cand->wm_params_l0;
         const uint8_t            default_num_proj_ref = cand->block_mi.num_proj_ref;
 
         uint8_t motion_mode_valid = ctx->wm_ctrls.refinement_iterations
