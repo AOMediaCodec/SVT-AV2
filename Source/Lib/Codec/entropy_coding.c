@@ -2747,7 +2747,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     const PREDICTION_MODE               mode            = mbmi->mode;
     const int                           segment_id      = mbmi->segment_id;
     const BLOCK_SIZE                    bsize           = mbmi->sb_type[PLANE_TYPE_Y];
-    const MvSubpelPrecision             pb_mv_precision = MV_PRECISION_QTR_PEL; //mbmi->pb_mv_precision;
+    const MvSubpelPrecision             pb_mv_precision = mbmi->pb_mv_precision; MV_PRECISION_QTR_PEL; //
 
     const int is_intrabc  = is_intrabc_block(mbmi, xd->tree_type);
     const int is_inter    = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
@@ -2912,13 +2912,13 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
                 write_inter_mode(w, mode, ec_ctx, mode_ctx, cm, xd, mbmi, bsize);
             }
 
-            //   if (cm->seq_params.enable_adaptive_mvd && allow_amvd_mode(mode)) {
-            //     int amvd_index = amvd_mode_to_index(mbmi->mode);
-            //     assert(amvd_index >= 0);
-            //     int amvd_ctx = get_amvd_context(xd);
-            //     avm_write_symbol(w, mbmi->use_amvd,
-            //                      ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
-            //   }
+            if (cm->seq_params.enable_adaptive_mvd && allow_amvd_mode(mode)) {
+                int amvd_index = amvd_mode_to_index(mbmi->mode);
+                assert(amvd_index >= 0);
+                int amvd_ctx = get_amvd_context(xd);
+                avm_write_symbol(w, mbmi->use_amvd,
+                                 ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
+            }
             //   if (cm->features.enable_bawp &&
             //       av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {
             //     avm_write_symbol(w, mbmi->bawp_flag[0] > 0, xd->tile_ctx->bawp_cdf[0],
@@ -2984,7 +2984,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         }
 
         MV        mv_diff[2]             = {kZeroMv, kZeroMv};
-        const int is_adaptive_mvd        = 0; //enable_adaptive_mvd_resolution(cm, mbmi);
+        const int is_adaptive_mvd        = enable_adaptive_mvd_resolution(cm, mbmi);
         int       num_signaled_mvd       = 0;
         int       start_signaled_mvd_idx = 0;
         if (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) {
