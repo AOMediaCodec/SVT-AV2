@@ -26,12 +26,12 @@ void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* 
 void svt_av2_build_vq_nmv_cost_table(MvCosts* mv_costs, const nmv_context* ctx, MvSubpelPrecision precision,
                                      IntraBCMvCosts* dv_costs, int is_ibc);
 
-static INLINE MV_JOINT_TYPE av2_get_mv_joint(const Mv* mv) {
-    // y:  Z  x:  Z  | MV_JOINT_ZERO   (0)
-    // y:  Z  x: NZ  | MV_JOINT_HNZVZ  (1)
-    // y: NZ  x:  Z  | MV_JOINT_HZVNZ  (2)
-    // y: NZ  x: NZ  | MV_JOINT_HNZVNZ (3)
-    return (MV_JOINT_TYPE)((!!mv->x) | ((!!mv->y) << 1));
+static INLINE MV_JOINT_TYPE av2_get_mv_joint(const MV *mv) {
+  // row:  Z  col:  Z  | MV_JOINT_ZERO   (0)
+  // row:  Z  col: NZ  | MV_JOINT_HNZVZ  (1)
+  // row: NZ  col:  Z  | MV_JOINT_HZVNZ  (2)
+  // row: NZ  col: NZ  | MV_JOINT_HNZVNZ (3)
+  return (!!mv->col) | ((!!mv->row) << 1);
 }
 
 // If n != 0, returns the floor of log base 2 of n. If n == 0, returns 0.
