@@ -1401,7 +1401,7 @@ static const uint8_t wedge_primary_vertical[MASK_PRIMARY_SIZE] = {
     64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64,
 };
 
-DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[SV1_BLOCK_SIZES_ALL][MAX_WEDGE_TYPES]) = {
+DECLARE_ALIGNED(16, static uint8_t, wedge_signflip_lookup[SV1_BLOCK_SIZES_ALL][SV1_MAX_WEDGE_TYPES]) = {
     {
         0,
         0,
@@ -1929,9 +1929,9 @@ int svt_aom_get_wedge_params_bits(BlockSize bsize) {
 // [negative][direction]
 DECLARE_ALIGNED(16, static uint8_t, wedge_mask_obl[2][WEDGE_DIRECTIONS][MASK_PRIMARY_SIZE * MASK_PRIMARY_SIZE]);
 
-// 4 * MAX_WEDGE_SQUARE is an easy to compute and fairly tight upper bound
-// on the sum of all mask sizes up to an including MAX_WEDGE_SQUARE.
-DECLARE_ALIGNED(16, static uint8_t, wedge_mask_buf[2 * MAX_WEDGE_TYPES * 4 * MAX_WEDGE_SQUARE]);
+// 4 * SV1_MAX_WEDGE_SQUARE is an easy to compute and fairly tight upper bound
+// on the sum of all mask sizes up to an including SV1_MAX_WEDGE_SQUARE.
+DECLARE_ALIGNED(16, static uint8_t, wedge_mask_buf[2 * SV1_MAX_WEDGE_TYPES * 4 * SV1_MAX_WEDGE_SQUARE]);
 
 static void init_wedge_primary_masks() {
     const int w      = MASK_PRIMARY_SIZE;

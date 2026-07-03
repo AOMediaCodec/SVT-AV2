@@ -424,13 +424,13 @@ static INLINE void av2_set_ref_frame(MV_REFERENCE_FRAME* rf, MV_REFERENCE_FRAME 
     return;
 }
 
-//
-// static INLINE int16_t av2_mode_context_pristine(
-//     const int16_t *const mode_context, const MV_REFERENCE_FRAME *const rf) {
-//   int8_t ref_frame = av2_ref_frame_type(rf);
-//   if (ref_frame == NONE_FRAME) ref_frame = 0;
-//   return mode_context[ref_frame];
-// }
+
+static INLINE int16_t av2_mode_context_pristine(
+    const int16_t *const mode_context, const MV_REFERENCE_FRAME *const rf) {
+  int8_t ref_frame = av2_ref_frame_type(rf);
+  if (ref_frame == NONE_FRAME) ref_frame = 0;
+  return mode_context[ref_frame];
+}
 
 static INLINE int16_t av2_mode_context_analyzer(
     const int16_t *const mode_context, const MV_REFERENCE_FRAME *const rf) {
@@ -1045,19 +1045,19 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 //     MV from whatever ref block we used, is probably better than using the
 //     predicted MV from the global model, because if we wanted the latter
 //     then we would have used the GLOBALMV mode.
-// static INLINE void av2_get_warp_base_params(
-//     const AV2_COMMON *cm, const MB_MODE_INFO *mbmi, WarpedMotionParams *params,
-//     int_mv *center_mv, const WARP_CANDIDATE *warp_param_stack) {
-//   (void)cm;
-//
-//   assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
-//   *params = warp_param_stack[mbmi->warp_ref_idx].wm_params;
-//
-//   if (center_mv != NULL) {
-//     *center_mv = mbmi->mv[0];
-//   }
-// }
-//
+static INLINE void av2_get_warp_base_params(
+    const AV2_COMMON *cm, const MB_MODE_INFO *mbmi, WarpedMotionParams *params,
+    int_mv *center_mv, const WARP_CANDIDATE *warp_param_stack) {
+  (void)cm;
+
+  assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
+  *params = warp_param_stack[mbmi->warp_ref_idx].wm_params;
+
+  if (center_mv != NULL) {
+    *center_mv = mbmi->mv[0];
+  }
+}
+
 // Try to get the neighbor's warp model
 // static INLINE void av2_get_neighbor_warp_model(const AV2_COMMON *cm,
 //                                                const MACROBLOCKD *xd,
@@ -1105,33 +1105,33 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 //     }
 //   }
 // }
-//
-// static INLINE int av2_get_warp_causal_ctx(const MACROBLOCKD *xd) {
-//   int ctx = 0;
-//   int has_warp_neighbor = 0;
-//   for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//     const MB_MODE_INFO *const neighbor = xd->neighbors[i];
-//     if (neighbor != NULL && is_warp_mode(neighbor->motion_mode)) {
-//       has_warp_neighbor = 1;
-//       ctx += (neighbor->motion_mode == WARP_CAUSAL);
-//     }
-//   }
-//
-//   return (ctx + has_warp_neighbor);
-// }
-//
-// static INLINE int av2_get_warp_extend_ctx(const MACROBLOCKD *xd) {
-//   int ctx = 0;
-//   for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//     const MB_MODE_INFO *const neighbor = xd->neighbors[i];
-//     if (neighbor != NULL) {
-//       ctx += is_warp_mode(neighbor->motion_mode);
-//     }
-//   }
-//
-//   return ctx;
-// }
-//
+
+static INLINE int av2_get_warp_causal_ctx(const MACROBLOCKD *xd) {
+  int ctx = 0;
+  int has_warp_neighbor = 0;
+  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+    const MB_MODE_INFO *const neighbor = xd->neighbors[i];
+    if (neighbor != NULL && is_warp_mode(neighbor->motion_mode)) {
+      has_warp_neighbor = 1;
+      ctx += (neighbor->motion_mode == WARP_CAUSAL);
+    }
+  }
+
+  return (ctx + has_warp_neighbor);
+}
+
+static INLINE int av2_get_warp_extend_ctx(const MACROBLOCKD *xd) {
+  int ctx = 0;
+  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+    const MB_MODE_INFO *const neighbor = xd->neighbors[i];
+    if (neighbor != NULL) {
+      ctx += is_warp_mode(neighbor->motion_mode);
+    }
+  }
+
+  return ctx;
+}
+
 // Get the position of back-up WARP_EXTED mode base.
 // int get_extend_base_pos(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 //                         const MB_MODE_INFO *mbmi, int mvp_row_offset,

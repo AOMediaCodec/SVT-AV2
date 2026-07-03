@@ -62,10 +62,10 @@ typedef struct PadBlock {
 #define INTERINTRA_WEDGE_SIGN 0
 #define MAX_INTERINTRA_SB_SQUARE 32 * 32
 
-typedef uint8_t* WedgeMasksType[MAX_WEDGE_TYPES];
+typedef uint8_t* WedgeMasksType[SV1_MAX_WEDGE_TYPES];
 
 // Angles are with respect to horizontal anti-clockwise
-typedef enum WedgeDirectionType {
+typedef enum SV1_WedgeDirectionType {
     WEDGE_HORIZONTAL = 0,
     WEDGE_VERTICAL   = 1,
     WEDGE_OBLIQUE27  = 2,
@@ -73,7 +73,7 @@ typedef enum WedgeDirectionType {
     WEDGE_OBLIQUE117 = 4,
     WEDGE_OBLIQUE153 = 5,
     WEDGE_DIRECTIONS
-} WedgeDirectionType;
+} SV1_WedgeDirectionType;
 
 static const SV1_InterpFilterParams av1_interp_filter_params_list[SWITCHABLE_FILTERS + 1] = {
     {(const int16_t*)sub_pel_filters_8, SUBPEL_TAPS, SUBPEL_SHIFTS, EIGHTTAP_REGULAR},
@@ -83,7 +83,7 @@ static const SV1_InterpFilterParams av1_interp_filter_params_list[SWITCHABLE_FIL
 
 // 3-tuple: {direction, x_offset, y_offset}
 typedef struct WedgeCodeType {
-    WedgeDirectionType direction;
+    SV1_WedgeDirectionType direction;
     int32_t            x_offset;
     int32_t            y_offset;
 } WedgeCodeType;
@@ -217,21 +217,6 @@ static INLINE void integer_mv_precision(Mv* mv) {
                 mv->x += 8;
             } else {
                 mv->x -= 8;
-            }
-        }
-    }
-}
-
-static INLINE void lower_mv_precision(Mv* mv, int allow_hp, int is_integer) {
-    if (is_integer) {
-        integer_mv_precision(mv);
-    } else {
-        if (!allow_hp) {
-            if (mv->y & 1) {
-                mv->y += (mv->y > 0 ? -1 : 1);
-            }
-            if (mv->x & 1) {
-                mv->x += (mv->x > 0 ? -1 : 1);
             }
         }
     }

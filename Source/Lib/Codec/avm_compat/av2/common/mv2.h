@@ -227,105 +227,105 @@ static AVM_INLINE void get_phase_from_mv(MV ref_mv, MV *sub_mv_offset,
 //   mv->col = uncompression_mv(mv->col);
 // }
 
-// #define ABS(x) (((x) >= 0) ? (x) : (-(x)))
-// // Reduce the precision of the MV to the target precision
-// // The parameter radix define the step size of the MV .
-// // For instance, radix = 1 for 1/8th pel, 2 for 1/4-th perl, 4 for 1/2 pel, 8
-// // for integer pel
-// static INLINE void lower_mv_precision(MV *mv, MvSubpelPrecision precision) {
-//   const int radix = (1 << (MV_PRECISION_ONE_EIGHTH_PEL - precision));
-//   if (radix == 1) return;
-//   int mod = (mv->row % radix);
-//   if (mod != 0) {
-//     mv->row -= mod;
-//     if (ABS(mod) > (radix >> 1)) {
-//       if (mod > 0) {
-//         mv->row += radix;
-//       } else {
-//         mv->row -= radix;
-//       }
-//     }
-//     mv->row = clamp(mv->row, MV_LOW + radix, MV_UPP - radix);
-//   }
+#define ABS(x) (((x) >= 0) ? (x) : (-(x)))
+// Reduce the precision of the MV to the target precision
+// The parameter radix define the step size of the MV .
+// For instance, radix = 1 for 1/8th pel, 2 for 1/4-th perl, 4 for 1/2 pel, 8
+// for integer pel
+static INLINE void lower_mv_precision(MV *mv, MvSubpelPrecision precision) {
+  const int radix = (1 << (MV_PRECISION_ONE_EIGHTH_PEL - precision));
+  if (radix == 1) return;
+  int mod = (mv->row % radix);
+  if (mod != 0) {
+    mv->row -= mod;
+    if (ABS(mod) > (radix >> 1)) {
+      if (mod > 0) {
+        mv->row += radix;
+      } else {
+        mv->row -= radix;
+      }
+    }
+    mv->row = clamp(mv->row, MV_LOW + radix, MV_UPP - radix);
+  }
 
-//   mod = (mv->col % radix);
-//   if (mod != 0) {
-//     mv->col -= mod;
-//     if (ABS(mod) > (radix >> 1)) {
-//       if (mod > 0) {
-//         mv->col += radix;
-//       } else {
-//         mv->col -= radix;
-//       }
-//     }
-//     mv->col = clamp(mv->col, MV_LOW + radix, MV_UPP - radix);
-//   }
-// }
+  mod = (mv->col % radix);
+  if (mod != 0) {
+    mv->col -= mod;
+    if (ABS(mod) > (radix >> 1)) {
+      if (mod > 0) {
+        mv->col += radix;
+      } else {
+        mv->col -= radix;
+      }
+    }
+    mv->col = clamp(mv->col, MV_LOW + radix, MV_UPP - radix);
+  }
+}
 
-// static INLINE void full_pel_lower_mv_precision(FULLPEL_MV *full_pel_mv,
-//                                                MvSubpelPrecision precision) {
-//   if (precision >= MV_PRECISION_ONE_PEL) return;
+static INLINE void full_pel_lower_mv_precision(FULLPEL_MV *full_pel_mv,
+                                               MvSubpelPrecision precision) {
+  if (precision >= MV_PRECISION_ONE_PEL) return;
 
-//   const int radix = (1 << (MV_PRECISION_ONE_PEL - precision));
-//   if (radix == 1) return;
-//   int mod = (full_pel_mv->row % radix);
-//   if (mod != 0) {
-//     full_pel_mv->row -= mod;
-//     if (ABS(mod) > radix / 2) {
-//       if (mod > 0) {
-//         full_pel_mv->row += radix;
-//       } else {
-//         full_pel_mv->row -= radix;
-//       }
-//     }
-//     full_pel_mv->row = clamp(full_pel_mv->row, GET_MV_RAWPEL(MV_LOW) + radix,
-//                              GET_MV_RAWPEL(MV_UPP) - radix);
-//   }
+  const int radix = (1 << (MV_PRECISION_ONE_PEL - precision));
+  if (radix == 1) return;
+  int mod = (full_pel_mv->row % radix);
+  if (mod != 0) {
+    full_pel_mv->row -= mod;
+    if (ABS(mod) > radix / 2) {
+      if (mod > 0) {
+        full_pel_mv->row += radix;
+      } else {
+        full_pel_mv->row -= radix;
+      }
+    }
+    full_pel_mv->row = clamp(full_pel_mv->row, GET_MV_RAWPEL(MV_LOW) + radix,
+                             GET_MV_RAWPEL(MV_UPP) - radix);
+  }
 
-//   mod = (full_pel_mv->col % radix);
-//   if (mod != 0) {
-//     full_pel_mv->col -= mod;
-//     if (ABS(mod) > radix / 2) {
-//       if (mod > 0) {
-//         full_pel_mv->col += radix;
-//       } else {
-//         full_pel_mv->col -= radix;
-//       }
-//     }
-//     full_pel_mv->col = clamp(full_pel_mv->col, GET_MV_RAWPEL(MV_LOW) + radix,
-//                              GET_MV_RAWPEL(MV_UPP) - radix);
-//   }
-// }
-// // Get the number of shell class for a given precision
-// static INLINE int get_default_num_shell_class(MvSubpelPrecision precision) {
-//   return (MAX_NUM_SHELL_CLASS - (MV_PRECISION_ONE_EIGHTH_PEL - precision));
-// }
-// // Split the number of shell class into two
-// static INLINE void split_num_shell_class(const int num_mv_class,
-//                                          int *num_mv_class_0,
-//                                          int *num_mv_class_1) {
-//   *num_mv_class_0 = num_mv_class >> 1;
-//   *num_mv_class_1 = num_mv_class - *num_mv_class_0;
-// }
-// static INLINE void full_pel_lower_mv_precision_one_comp(
-//     int *comp_value, MvSubpelPrecision precision, int is_max) {
-//   if (precision >= MV_PRECISION_ONE_PEL) return;
-//   const int radix = (1 << (MV_PRECISION_ONE_PEL - precision));
-//   int value = *comp_value;
-//   int mod = (value % radix);
-//   if (mod != 0) {
-//     if (mod < 0)
-//       value -= mod;
-//     else
-//       value += (radix - ABS(mod));
+  mod = (full_pel_mv->col % radix);
+  if (mod != 0) {
+    full_pel_mv->col -= mod;
+    if (ABS(mod) > radix / 2) {
+      if (mod > 0) {
+        full_pel_mv->col += radix;
+      } else {
+        full_pel_mv->col -= radix;
+      }
+    }
+    full_pel_mv->col = clamp(full_pel_mv->col, GET_MV_RAWPEL(MV_LOW) + radix,
+                             GET_MV_RAWPEL(MV_UPP) - radix);
+  }
+}
+// Get the number of shell class for a given precision
+static INLINE int get_default_num_shell_class(MvSubpelPrecision precision) {
+  return (MAX_NUM_SHELL_CLASS - (MV_PRECISION_ONE_EIGHTH_PEL - precision));
+}
+// Split the number of shell class into two
+static INLINE void split_num_shell_class(const int num_mv_class,
+                                         int *num_mv_class_0,
+                                         int *num_mv_class_1) {
+  *num_mv_class_0 = num_mv_class >> 1;
+  *num_mv_class_1 = num_mv_class - *num_mv_class_0;
+}
+static INLINE void full_pel_lower_mv_precision_one_comp(
+    int *comp_value, MvSubpelPrecision precision, int is_max) {
+  if (precision >= MV_PRECISION_ONE_PEL) return;
+  const int radix = (1 << (MV_PRECISION_ONE_PEL - precision));
+  int value = *comp_value;
+  int mod = (value % radix);
+  if (mod != 0) {
+    if (mod < 0)
+      value -= mod;
+    else
+      value += (radix - ABS(mod));
 
-//     if (is_max) {
-//       value -= radix;
-//     }
-//     *comp_value = clamp(value, GET_MV_RAWPEL(MV_LOW) + radix,
-//                         GET_MV_RAWPEL(MV_UPP) - radix);
-//   }
-// }
+    if (is_max) {
+      value -= radix;
+    }
+    *comp_value = clamp(value, GET_MV_RAWPEL(MV_LOW) + radix,
+                        GET_MV_RAWPEL(MV_UPP) - radix);
+  }
+}
 
 // Get the index value of AMVD MVD from the MVD value
 static INLINE int16_t get_index_from_amvd_mvd(int this_mvd_comp) {
@@ -583,7 +583,7 @@ typedef struct candidate_mv {
 // structure of the warp-reference-list (WRL)
 // Each entry of the WRL contain warp parameter and projection type.
 typedef struct warp_candidate {
-    //WarpedMotionParams wm_params;
+    WarpedMotionParams wm_params;
     WarpProjectionType proj_type;
 } WARP_CANDIDATE;
 

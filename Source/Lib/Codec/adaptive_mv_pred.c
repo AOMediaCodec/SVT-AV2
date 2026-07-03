@@ -44,6 +44,22 @@ typedef struct Pos {
 
 // clang-format on
 
+static INLINE void SV1_lower_mv_precision(Mv* mv, int allow_hp, int is_integer) {
+    if (is_integer) {
+        integer_mv_precision(mv);
+    }
+    else {
+        if (!allow_hp) {
+            if (mv->y & 1) {
+                mv->y += (mv->y > 0 ? -1 : 1);
+            }
+            if (mv->x & 1) {
+                mv->x += (mv->x > 0 ? -1 : 1);
+            }
+        }
+    }
+}
+
 static INLINE Mv get_block_mv(const MbModeInfo* candidate, int32_t which_mv) {
     return candidate->block_mi.mv[which_mv];
 }
@@ -135,7 +151,7 @@ static void add_ref_mv_candidate(const MbModeInfo* const candidate, const MvRefe
 
                     Mv this_refmv;
                     SV1_get_mv_projection(&this_refmv, cand_refmv, cur_to_ref_dist, cand_to_ref_dist);
-                    lower_mv_precision(&this_refmv, allow_hp_mv, force_integer_mv);
+                    SV1_lower_mv_precision(&this_refmv, allow_hp_mv, force_integer_mv);
                     int32_t index;
                     for (index = 0; index < *derived_mv_count; ++index) {
                         if (derived_mv_stack[index].this_mv.as_int == this_refmv.as_int) {
@@ -548,7 +564,7 @@ static int add_tpl_ref_mv(const Av1Common* cm, PictureControlSet* pcs, const Mac
     if (two_symetric_refs) {
         if (ref_frame == SV1_LAST_FRAME) {
             SV1_get_mv_projection(&this_refmv, prev_frame_mvs->mfmv0, cur_offset_0, prev_frame_mvs->ref_frame_offset);
-            lower_mv_precision(&this_refmv, pcs->ppcs->frm_hdr.allow_high_precision_mv, 0);
+            SV1_lower_mv_precision(&this_refmv, pcs->ppcs->frm_hdr.allow_high_precision_mv, 0);
             //store for future use
             (*mv_ref0) = this_refmv;
         } else {
@@ -561,7 +577,7 @@ static int add_tpl_ref_mv(const Av1Common* cm, PictureControlSet* pcs, const Mac
         }
     } else {
         SV1_get_mv_projection(&this_refmv, prev_frame_mvs->mfmv0, cur_offset_0, prev_frame_mvs->ref_frame_offset);
-        lower_mv_precision(&this_refmv, pcs->ppcs->frm_hdr.allow_high_precision_mv, 0);
+        SV1_lower_mv_precision(&this_refmv, pcs->ppcs->frm_hdr.allow_high_precision_mv, 0);
     }
 
     //single ref case could be detected by ref_frame
@@ -590,7 +606,7 @@ static int add_tpl_ref_mv(const Av1Common* cm, PictureControlSet* pcs, const Mac
             comp_refmv.x = -mv_ref0->x;
         } else {
             SV1_get_mv_projection(&comp_refmv, prev_frame_mvs->mfmv0, cur_offset_1, prev_frame_mvs->ref_frame_offset);
-            lower_mv_precision(&comp_refmv, pcs->ppcs->frm_hdr.allow_high_precision_mv, 0);
+            SV1_lower_mv_precision(&comp_refmv, pcs->ppcs->frm_hdr.allow_high_precision_mv, 0);
         }
 
         if (blk_row == 0 && blk_col == 0) {
@@ -2465,7 +2481,7 @@ void svt_av2_find_best_ref_mvs_from_stack(int allow_hp,
     const int        ref_idx       = 0;
     MvReferenceFrame ref_frames[2] = {ref_frame, SV1_NONE_FRAME};
     *nearest_mv = svt_av2_get_ref_mv_from_stack(ref_idx, ref_frames, 0, ref_mv_stack /*mbmi_ext*/, xd);
-    lower_mv_precision(nearest_mv, allow_hp, is_integer);
+    SV1_lower_mv_precision(nearest_mv, allow_hp, is_integer);
     *near_mv = svt_av2_get_ref_mv_from_stack(ref_idx, ref_frames, 1, ref_mv_stack /*mbmi_ext*/, xd);
-    lower_mv_precision(near_mv, allow_hp, is_integer);
+    SV1_lower_mv_precision(near_mv, allow_hp, is_integer);
 }

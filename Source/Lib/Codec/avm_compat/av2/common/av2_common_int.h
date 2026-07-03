@@ -5733,26 +5733,26 @@ static INLINE int opfl_allowed_cur_refs_bsize(const AV2_COMMON *cm,
 // REFINE_SWITCHABLE case, optical flow is always used in *MV_OPTFLOW modes,
 // but for the REFINE_ALL (--enable-opfl-refine=2) case, the on/off switch for
 // optical flow is completely determined by these block level mode info.
-// static INLINE int opfl_allowed_cur_pred_mode(const AV2_COMMON *cm,
-//                                              const MACROBLOCKD *xd,
-//                                              const MB_MODE_INFO *mbmi) {
-//   if (mbmi->skip_mode) return 0;
+static INLINE int opfl_allowed_cur_pred_mode(const AV2_COMMON *cm,
+                                             const MACROBLOCKD *xd,
+                                             const MB_MODE_INFO *mbmi) {
+  if (mbmi->skip_mode) return 0;
 
-//   if (!opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) return 0;
+  if (!opfl_allowed_cur_refs_bsize(cm, xd, mbmi)) return 0;
 
-//   if (cm->features.opfl_refine_type == REFINE_SWITCHABLE)
-//     return mbmi->mode >= NEAR_NEARMV_OPTFLOW;
+  if (cm->features.opfl_refine_type == REFINE_SWITCHABLE)
+    return mbmi->mode >= NEAR_NEARMV_OPTFLOW;
 
-//   if (cm->features.opfl_refine_type == REFINE_ALL)
-//     return mbmi->mode >= COMP_INTER_MODE_START &&
-//            mbmi->mode < COMP_OPTFLOW_MODE_START &&
-//            mbmi->mode != GLOBAL_GLOBALMV && mbmi->cwp_idx == CWP_EQUAL &&
-//            mbmi->motion_mode == SIMPLE_TRANSLATION ;//&&
-//            //mbmi->interinter_comp.type == COMPOUND_AVERAGE;
+  if (cm->features.opfl_refine_type == REFINE_ALL)
+    return mbmi->mode >= COMP_INTER_MODE_START &&
+           mbmi->mode < COMP_OPTFLOW_MODE_START &&
+           mbmi->mode != GLOBAL_GLOBALMV && mbmi->cwp_idx == CWP_EQUAL &&
+           mbmi->motion_mode == SIMPLE_TRANSLATION ;//&&
+           //mbmi->interinter_comp.type == COMPOUND_AVERAGE;
 
-//   assert(0);
-//   return 0;
-// }
+  assert(0);
+  return 0;
+}
 
 // Check if the optical flow MV refinement is disabled and 16x16 TIP block can
 // be used in the TIP-ref block case.
@@ -5868,8 +5868,8 @@ static INLINE bool is_warp_mode(MOTION_MODE motion_mode) {
 // by checking only four neighboring blocks.
 // It does not check all the neighboring blocks used
 // in the derivation of warp model in warp causal mode
-// uint8_t av2_is_warp_causal_allowed(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                                    const MV_REFERENCE_FRAME ref_frame);
+uint8_t av2_is_warp_causal_allowed(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                                   const MV_REFERENCE_FRAME ref_frame);
 
 /* Evaluate which motion modes are allowed for the current block
  * Returns a bit field, where motion mode `i` is allowed if and only if
@@ -5886,21 +5886,21 @@ static INLINE bool is_warp_mode(MOTION_MODE motion_mode) {
 // blocks.
 // this function is used for two cases (a) to decide if WARP_EXTEND mode is
 // allowed or not (b) to derive the CDFs for WARPMV mode
-// int allow_extend_nb(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                     const MB_MODE_INFO *mbmi, int *p_num_of_warp_neighbors);
+int allow_extend_nb(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                    const MB_MODE_INFO *mbmi, int *p_num_of_warp_neighbors);
 
-// static INLINE int is_compound_warp_causal_allowed(const AV2_COMMON *cm,
-//                                                   const MACROBLOCKD *xd,
-//                                                   const MB_MODE_INFO *mbmi) {
-//   return (AVMMIN(
-//               block_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]],
-//               block_size_high[mbmi->sb_type[xd->tree_type == CHROMA_PART]]) >=
-//           8) &&
-//          (mbmi->mode == NEW_NEWMV) &&
-//          (cm->features.opfl_refine_type != REFINE_ALL) &&
-//          av2_is_warp_causal_allowed(cm, xd, mbmi->ref_frame[0]) &&
-//          av2_is_warp_causal_allowed(cm, xd, mbmi->ref_frame[1]);
-// }
+static INLINE int is_compound_warp_causal_allowed(const AV2_COMMON *cm,
+                                                  const MACROBLOCKD *xd,
+                                                  const MB_MODE_INFO *mbmi) {
+  return (AVMMIN(
+              block_size_wide[mbmi->sb_type[xd->tree_type == CHROMA_PART]],
+              block_size_high[mbmi->sb_type[xd->tree_type == CHROMA_PART]]) >=
+          8) &&
+         (mbmi->mode == NEW_NEWMV) &&
+         (cm->features.opfl_refine_type != REFINE_ALL) &&
+         av2_is_warp_causal_allowed(cm, xd, mbmi->ref_frame[0]) &&
+         av2_is_warp_causal_allowed(cm, xd, mbmi->ref_frame[1]);
+}
 
 static INLINE int is_warp_newmv_allowed(const AV2_COMMON *cm,
                                         const MACROBLOCKD *xd,
@@ -5916,97 +5916,98 @@ static INLINE int is_warp_newmv_allowed(const AV2_COMMON *cm,
   return allow_warped_motion;
 }
 
-// static INLINE int motion_mode_allowed(const AV2_COMMON *cm,
-//                                       const MACROBLOCKD *xd,
-//                                       const CANDIDATE_MV *ref_mv_stack,
-//                                       const MB_MODE_INFO *mbmi) {
-//   (void)ref_mv_stack;
-//   const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-//   int enabled_motion_modes = cm->features.enabled_motion_modes;
+static INLINE int motion_mode_allowed(const AV2_COMMON *cm,
+                                      const MACROBLOCKD *xd,
+                                      const CANDIDATE_MV *ref_mv_stack,
+                                      const MB_MODE_INFO *mbmi) {
+  (void)ref_mv_stack;
+  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+  int enabled_motion_modes = cm->features.enabled_motion_modes;
 
-//   // only WARP_DELTA is supported for WARPMV mode
-//   if (mbmi->mode == WARPMV) {
-//     int allowed_motion_mode_warpmv = (1 << WARP_DELTA);
-//     return (allowed_motion_mode_warpmv & enabled_motion_modes);
-//   }
+  // only WARP_DELTA is supported for WARPMV mode
+  if (mbmi->mode == WARPMV) {
+    int allowed_motion_mode_warpmv = (1 << WARP_DELTA);
+    return (allowed_motion_mode_warpmv & enabled_motion_modes);
+  }
 
-//   if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
-//     int allowed_motion_modes = 0;
+  if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
+    int allowed_motion_modes = 0;
 
-//     if (av2_is_warp_causal_allowed(cm, xd, mbmi->ref_frame[0])) {
-//       allowed_motion_modes |= (1 << WARP_CAUSAL);
-//     }
+    if (av2_is_warp_causal_allowed(cm, xd, mbmi->ref_frame[0])) {
+      allowed_motion_modes |= (1 << WARP_CAUSAL);
+    }
 
-//     if (allow_extend_nb(cm, xd, mbmi, NULL)) {
-//       allowed_motion_modes |= (1 << WARP_EXTEND);
-//     }
+    if (allow_extend_nb(cm, xd, mbmi, NULL)) {
+      allowed_motion_modes |= (1 << WARP_EXTEND);
+    }
 
-//     bool warp_delta_allowed =
-//         AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >=
-//         MIN_BSIZE_WARP_DELTA;
+    bool warp_delta_allowed =
+        AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >=
+        MIN_BSIZE_WARP_DELTA;
 
-//     if (warp_delta_allowed) {
-//       allowed_motion_modes |= (1 << WARP_DELTA);
-//     }
+    if (warp_delta_allowed) {
+      allowed_motion_modes |= (1 << WARP_DELTA);
+    }
 
-//     return (allowed_motion_modes & enabled_motion_modes);
-//   }
+    return (allowed_motion_modes & enabled_motion_modes);
+  }
 
-//   if (mbmi->skip_mode || mbmi->ref_frame[0] == INTRA_FRAME) {
-//     return (1 << SIMPLE_TRANSLATION);
-//   }
+  if (mbmi->skip_mode || mbmi->ref_frame[0] == INTRA_FRAME) {
+    return (1 << SIMPLE_TRANSLATION);
+  }
 
-//   if (has_second_ref(mbmi) && is_thin_4xn_nx4_block(bsize))
-//     return (1 << SIMPLE_TRANSLATION);
+  if (has_second_ref(mbmi) && is_thin_4xn_nx4_block(bsize))
+    return (1 << SIMPLE_TRANSLATION);
 
-//   if (mbmi->bawp_flag[0] > 0) {
-//     return (1 << SIMPLE_TRANSLATION);
-//   }
+  if (mbmi->bawp_flag[0] > 0) {
+    return (1 << SIMPLE_TRANSLATION);
+  }
 
-//   int allowed_motion_modes = (1 << SIMPLE_TRANSLATION);
+  int allowed_motion_modes = (1 << SIMPLE_TRANSLATION);
 
-//   bool interintra_allowed =
-//       cm->current_frame.reference_mode != COMPOUND_REFERENCE &&
-//       is_interintra_allowed(mbmi);
+  bool interintra_allowed =
+      cm->current_frame.reference_mode != COMPOUND_REFERENCE &&
+      is_interintra_allowed(mbmi);
 
-//   if (interintra_allowed) {
-//     allowed_motion_modes |= (1 << INTERINTRA);
-//   }
+  if (interintra_allowed) {
+    allowed_motion_modes |= (1 << INTERINTRA);
+  }
 
-//   if (is_tip_ref_frame(mbmi->ref_frame[0])) {
-//     return (allowed_motion_modes & enabled_motion_modes);
-//   }
+  if (is_tip_ref_frame(mbmi->ref_frame[0])) {
+    return (allowed_motion_modes & enabled_motion_modes);
+  }
 
-//   if (mbmi->ref_frame[0] == mbmi->ref_frame[1]) {
-//     return (allowed_motion_modes & enabled_motion_modes);
-//   }
+  if (mbmi->ref_frame[0] == mbmi->ref_frame[1]) {
+    return (allowed_motion_modes & enabled_motion_modes);
+  }
 
-//   if (xd->cur_frame_force_integer_mv == 0) {
-//     const TransformationType gm_type =
-//         cm->global_motion[mbmi->ref_frame[0]].wmtype;
-//     if (is_global_mv_block(mbmi, gm_type)) {
-//       return (allowed_motion_modes & enabled_motion_modes);
-//     }
-//   }
+  // TODO: add GM
+  //if (xd->cur_frame_force_integer_mv == 0) {
+  //  const TransformationType gm_type =
+  //      cm->global_motion[mbmi->ref_frame[0]].wmtype;
+  //  if (is_global_mv_block(mbmi, gm_type)) {
+  //    return (allowed_motion_modes & enabled_motion_modes);
+  //  }
+  //}
 
-//   const int allow_compound_warp_causal_motion =
-//       is_motion_variation_allowed_bsize(bsize, xd->mi_row, xd->mi_col) &&
-//       mbmi->mode == NEW_NEWMV && !xd->cur_frame_force_integer_mv &&
-//       is_compound_warp_causal_allowed(cm, xd, mbmi);
-//   if (allow_compound_warp_causal_motion) {
-//     allowed_motion_modes |= (1 << WARP_CAUSAL);
-//   }
+  const int allow_compound_warp_causal_motion =
+      is_motion_variation_allowed_bsize(bsize, xd->mi_row, xd->mi_col) &&
+      mbmi->mode == NEW_NEWMV && !xd->cur_frame_force_integer_mv &&
+      is_compound_warp_causal_allowed(cm, xd, mbmi);
+  if (allow_compound_warp_causal_motion) {
+    allowed_motion_modes |= (1 << WARP_CAUSAL);
+  }
 
-//   return (allowed_motion_modes & enabled_motion_modes);
-// }
+  return (allowed_motion_modes & enabled_motion_modes);
+}
 
-// // whether to disable use of pcwiener filters in classified frame filters,
-// // depending on whether pcwiener is enabled at sequence level.
-// static INLINE int disable_pcwiener_filters_in_framefilters(
-//     const SequenceHeader *seq) {
-//   (void)seq;
-//   return ((seq->lr_tools_disable_mask[AVM_PLANE_Y] >> 1/*RESTORE_PC_WIENER*/) & 1);
-// }
+//// whether to disable use of pcwiener filters in classified frame filters,
+//// depending on whether pcwiener is enabled at sequence level.
+//static INLINE int disable_pcwiener_filters_in_framefilters(
+//    const SequenceHeader *seq) {
+//  (void)seq;
+//  return ((seq->lr_tools_disable_mask[AVM_PLANE_Y] >> 1/*RESTORE_PC_WIENER*/) & 1);
+//}
 
 static INLINE int is_new_nearmv_pred_mode_disallowed(const MB_MODE_INFO *mbmi) {
   if (has_second_ref(mbmi) && mbmi->ref_frame[0] == mbmi->ref_frame[1]) {

@@ -161,171 +161,171 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
  // }
 }
 
-// /* clang-format off */
-// // rounded cosine and sine look-up tables given by round(32*cos(i)) and round(16*cos(i)) for two wedge boundaries
-// static const int8_t wedge_cos_lut_all[MAX_WEDGE_BOUNDARY_TYPES][WEDGE_ANGLES] = {
-//   {
-//   //   0,  1,  2,  4,  6
-//       32, 32, 32, 16, 16,
-//   //   8, 10, 12, 14, 15
-//        0,-16,-16,-32,-32,
-//   //  16, 17, 18, 20, 22
-//      -32,-32,-32,-16,-16,
-//   //  24, 26, 28, 30, 31
-//        0, 16, 16, 32, 32
-//   },
-//   {
-//   //   0,  1,  2,  4,  6,
-//       16, 16, 16,  8,  8,
-//   //   8, 10, 12, 14, 15
-//        0, -8, -8,-16,-16,
-//   //  16, 17, 18, 20, 22
-//      -16,-16,-16, -8, -8,
-//   //  24, 26, 28, 30, 31
-//        0,  8,  8, 16, 16
-//   }
-// };
-// static const int8_t wedge_sin_lut_all[MAX_WEDGE_BOUNDARY_TYPES][WEDGE_ANGLES] = {
-//   {
-//   //   0,  1,  2,  4,  6,
-//        0, -8,-16,-16,-32,
-//   //   8, 10, 12, 14, 15
-//      -32,-32,-16,-16, -8,
-//   //  16, 17, 18, 20, 22
-//        0,  8, 16, 16, 32,
-//   //  24, 26, 28, 30, 31
-//       32, 32, 16, 16,  8
-//     },
-//    {
-//   //  0,  1,  2,  4,  6,
-//       0, -4, -8, -8,-16,
-//   //  8, 10, 12, 14, 15
-//     -16,-16, -8, -8, -4,
-//   // 16, 17, 18, 20, 22
-//       0,  4,  8,  8, 16,
-//   // 24, 26, 28, 30, 31
-//      16, 16,  8,  8,  4
-//     }
-// };
-//
-// // rounded sigmoid function look-up talbe given by round(1/(1+exp(-x)))
-// static const int8_t pos_dist_2_bld_weight[WEDGE_BLD_LUT_SIZE] = {
-//   8,  8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9,  10, 10, 10, 10, 10, 10,
-//   10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12,
-//   12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14,
-//   14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15,
-//   15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
-//   15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16, 16,
-//   16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16
-// };
-//
-// static const int8_t neg_dist_2_bld_weight[WEDGE_BLD_LUT_SIZE] = {
-//   8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5,
-//   5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-//   3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1,
-//   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-//   1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-// };
-// /* clang-format on */
-// /* clang-format off */
-// DECLARE_ALIGNED(16, static uint8_t,
-//                 wedge_allmaster_mask[2][WEDGE_ANGLES][MAX_WEDGE_BOUNDARY_TYPES]
-//                                     [MASK_MASTER_SIZE * MASK_MASTER_SIZE]);
-//
-// DECLARE_ALIGNED(16, static uint8_t,
-//                 all_wedge_mask_buf[2 * MAX_WEDGE_TYPES * H_WEDGE_ANGLES *
-//                                    MAX_WEDGE_SQUARE]);
-//
-// DECLARE_ALIGNED(
-//     16, static uint8_t,
-//     wedge_tmvp_decision_buf[2 * MAX_WEDGE_TYPES * MAX_WEDGE_BOUNDARY_TYPES *
-//                             H_WEDGE_ANGLES * MAX_WEDGE_SQUARE]);
-//
-// DECLARE_ALIGNED(16, static uint8_t,
-//                 smooth_interintra_mask_buf[INTERINTRA_MODES][BLOCK_SIZES_ALL]
-//                                           [MAX_WEDGE_SQUARE]);
-//
+/* clang-format off */
+// rounded cosine and sine look-up tables given by round(32*cos(i)) and round(16*cos(i)) for two wedge boundaries
+static const int8_t wedge_cos_lut_all[MAX_WEDGE_BOUNDARY_TYPES][WEDGE_ANGLES] = {
+  {
+  //   0,  1,  2,  4,  6
+      32, 32, 32, 16, 16,
+  //   8, 10, 12, 14, 15
+       0,-16,-16,-32,-32,
+  //  16, 17, 18, 20, 22
+     -32,-32,-32,-16,-16,
+  //  24, 26, 28, 30, 31
+       0, 16, 16, 32, 32
+  },
+  {
+  //   0,  1,  2,  4,  6,
+      16, 16, 16,  8,  8,
+  //   8, 10, 12, 14, 15
+       0, -8, -8,-16,-16,
+  //  16, 17, 18, 20, 22
+     -16,-16,-16, -8, -8,
+  //  24, 26, 28, 30, 31
+       0,  8,  8, 16, 16
+  }
+};
+static const int8_t wedge_sin_lut_all[MAX_WEDGE_BOUNDARY_TYPES][WEDGE_ANGLES] = {
+  {
+  //   0,  1,  2,  4,  6,
+       0, -8,-16,-16,-32,
+  //   8, 10, 12, 14, 15
+     -32,-32,-16,-16, -8,
+  //  16, 17, 18, 20, 22
+       0,  8, 16, 16, 32,
+  //  24, 26, 28, 30, 31
+      32, 32, 16, 16,  8
+    },
+   {
+  //  0,  1,  2,  4,  6,
+      0, -4, -8, -8,-16,
+  //  8, 10, 12, 14, 15
+    -16,-16, -8, -8, -4,
+  // 16, 17, 18, 20, 22
+      0,  4,  8,  8, 16,
+  // 24, 26, 28, 30, 31
+     16, 16,  8,  8,  4
+    }
+};
+
+// rounded sigmoid function look-up talbe given by round(1/(1+exp(-x)))
+static const int8_t pos_dist_2_bld_weight[WEDGE_BLD_LUT_SIZE] = {
+  8,  8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9,  10, 10, 10, 10, 10, 10,
+  10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12,
+  12, 12, 12, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14,
+  14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15,
+  15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
+  15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16, 16,
+  16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16
+};
+
+static const int8_t neg_dist_2_bld_weight[WEDGE_BLD_LUT_SIZE] = {
+  8, 8, 8, 8, 8, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 5, 5, 5, 5, 5,
+  5, 5, 5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+  3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+/* clang-format on */
+/* clang-format off */
+DECLARE_ALIGNED(16, static uint8_t,
+                wedge_allmaster_mask[2][WEDGE_ANGLES][MAX_WEDGE_BOUNDARY_TYPES]
+                                    [MASK_MASTER_SIZE * MASK_MASTER_SIZE]);
+
+DECLARE_ALIGNED(16, static uint8_t,
+                all_wedge_mask_buf[2 * MAX_WEDGE_TYPES * H_WEDGE_ANGLES *
+                                   MAX_WEDGE_SQUARE]);
+
+DECLARE_ALIGNED(
+    16, static uint8_t,
+    wedge_tmvp_decision_buf[2 * MAX_WEDGE_TYPES * MAX_WEDGE_BOUNDARY_TYPES *
+                            H_WEDGE_ANGLES * MAX_WEDGE_SQUARE]);
+
+DECLARE_ALIGNED(16, static uint8_t,
+                smooth_interintra_mask_buf[INTERINTRA_MODES][BLOCK_SIZES_ALL]
+                                          [MAX_WEDGE_SQUARE]);
+
 // DECLARE_ALIGNED(16, static int8_t, cwp_mask[2][MAX_CWP_NUM][MAX_SB_SQUARE]);
-//
-// static all_wedge_masks_type all_wedge_masks[BLOCK_SIZES_ALL][2];
-//
-// static wedge_decisions_type wedge_tmvp_decisions[BLOCK_SIZES_ALL][2];
-//
-// static const wedge_code_type wedge_codebook_16[MAX_WEDGE_TYPES] = {
-//   { WEDGE_0, 5, 4 },   { WEDGE_0, 6, 4 },   { WEDGE_0, 7, 4 },
-//   { WEDGE_14, 4, 4 },  { WEDGE_14, 5, 4 },  { WEDGE_14, 6, 4 },
-//   { WEDGE_14, 7, 4 },  { WEDGE_27, 4, 4 },  { WEDGE_27, 5, 4 },
-//   { WEDGE_27, 6, 4 },  { WEDGE_27, 7, 4 },  { WEDGE_45, 4, 4 },
-//   { WEDGE_45, 5, 4 },  { WEDGE_45, 6, 4 },  { WEDGE_45, 7, 4 },
-//   { WEDGE_63, 4, 4 },  { WEDGE_63, 4, 3 },  { WEDGE_63, 4, 2 },
-//   { WEDGE_63, 4, 1 },  { WEDGE_90, 4, 3 },  { WEDGE_90, 4, 2 },
-//   { WEDGE_90, 4, 1 },  { WEDGE_117, 4, 4 }, { WEDGE_117, 4, 3 },
-//   { WEDGE_117, 4, 2 }, { WEDGE_117, 4, 1 }, { WEDGE_135, 4, 4 },
-//   { WEDGE_135, 3, 4 }, { WEDGE_135, 2, 4 }, { WEDGE_135, 1, 4 },
-//   { WEDGE_153, 4, 4 }, { WEDGE_153, 3, 4 }, { WEDGE_153, 2, 4 },
-//   { WEDGE_153, 1, 4 }, { WEDGE_166, 4, 4 }, { WEDGE_166, 3, 4 },
-//   { WEDGE_166, 2, 4 }, { WEDGE_166, 1, 4 }, { WEDGE_180, 3, 4 },
-//   { WEDGE_180, 2, 4 }, { WEDGE_180, 1, 4 }, { WEDGE_194, 3, 4 },
-//   { WEDGE_194, 2, 4 }, { WEDGE_194, 1, 4 }, { WEDGE_207, 3, 4 },
-//   { WEDGE_207, 2, 4 }, { WEDGE_207, 1, 4 }, { WEDGE_225, 3, 4 },
-//   { WEDGE_225, 2, 4 }, { WEDGE_225, 1, 4 }, { WEDGE_243, 4, 5 },
-//   { WEDGE_243, 4, 6 }, { WEDGE_243, 4, 7 }, { WEDGE_270, 4, 5 },
-//   { WEDGE_270, 4, 6 }, { WEDGE_270, 4, 7 }, { WEDGE_297, 4, 5 },
-//   { WEDGE_297, 4, 6 }, { WEDGE_297, 4, 7 }, { WEDGE_315, 5, 4 },
-//   { WEDGE_315, 6, 4 }, { WEDGE_315, 7, 4 }, { WEDGE_333, 5, 4 },
-//   { WEDGE_333, 6, 4 }, { WEDGE_333, 7, 4 }, { WEDGE_346, 5, 4 },
-//   { WEDGE_346, 6, 4 }, { WEDGE_346, 7, 4 },
-// };
-//
-// // Look up table of params for wedge mode for different block sizes.
-// const wedge_params_type av2_wedge_params_lookup[BLOCK_SIZES_ALL] = {
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X8],
-//     wedge_tmvp_decisions[BLOCK_8X8] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X16],
-//     wedge_tmvp_decisions[BLOCK_8X16] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X8],
-//     wedge_tmvp_decisions[BLOCK_16X8] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X16],
-//     wedge_tmvp_decisions[BLOCK_16X16] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X32],
-//     wedge_tmvp_decisions[BLOCK_16X32] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X16],
-//     wedge_tmvp_decisions[BLOCK_32X16] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X32],
-//     wedge_tmvp_decisions[BLOCK_32X32] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X64],
-//     wedge_tmvp_decisions[BLOCK_32X64] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X32],
-//     wedge_tmvp_decisions[BLOCK_64X32] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X64],
-//     wedge_tmvp_decisions[BLOCK_64X64] },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X32],
-//     wedge_tmvp_decisions[BLOCK_8X32] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X8],
-//     wedge_tmvp_decisions[BLOCK_32X8] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X64],
-//     wedge_tmvp_decisions[BLOCK_16X64] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X16],
-//     wedge_tmvp_decisions[BLOCK_64X16] },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { 0, NULL, NULL, NULL, NULL },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X64],
-//     wedge_tmvp_decisions[BLOCK_8X64] },
-//   { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X8],
-//     wedge_tmvp_decisions[BLOCK_64X8] },
-// };
-//
+
+static all_wedge_masks_type all_wedge_masks[BLOCK_SIZES_ALL][2];
+
+static wedge_decisions_type wedge_tmvp_decisions[BLOCK_SIZES_ALL][2];
+
+static const wedge_code_type wedge_codebook_16[MAX_WEDGE_TYPES] = {
+  { WEDGE_0, 5, 4 },   { WEDGE_0, 6, 4 },   { WEDGE_0, 7, 4 },
+  { WEDGE_14, 4, 4 },  { WEDGE_14, 5, 4 },  { WEDGE_14, 6, 4 },
+  { WEDGE_14, 7, 4 },  { WEDGE_27, 4, 4 },  { WEDGE_27, 5, 4 },
+  { WEDGE_27, 6, 4 },  { WEDGE_27, 7, 4 },  { WEDGE_45, 4, 4 },
+  { WEDGE_45, 5, 4 },  { WEDGE_45, 6, 4 },  { WEDGE_45, 7, 4 },
+  { WEDGE_63, 4, 4 },  { WEDGE_63, 4, 3 },  { WEDGE_63, 4, 2 },
+  { WEDGE_63, 4, 1 },  { WEDGE_90, 4, 3 },  { WEDGE_90, 4, 2 },
+  { WEDGE_90, 4, 1 },  { WEDGE_117, 4, 4 }, { WEDGE_117, 4, 3 },
+  { WEDGE_117, 4, 2 }, { WEDGE_117, 4, 1 }, { WEDGE_135, 4, 4 },
+  { WEDGE_135, 3, 4 }, { WEDGE_135, 2, 4 }, { WEDGE_135, 1, 4 },
+  { WEDGE_153, 4, 4 }, { WEDGE_153, 3, 4 }, { WEDGE_153, 2, 4 },
+  { WEDGE_153, 1, 4 }, { WEDGE_166, 4, 4 }, { WEDGE_166, 3, 4 },
+  { WEDGE_166, 2, 4 }, { WEDGE_166, 1, 4 }, { WEDGE_180, 3, 4 },
+  { WEDGE_180, 2, 4 }, { WEDGE_180, 1, 4 }, { WEDGE_194, 3, 4 },
+  { WEDGE_194, 2, 4 }, { WEDGE_194, 1, 4 }, { WEDGE_207, 3, 4 },
+  { WEDGE_207, 2, 4 }, { WEDGE_207, 1, 4 }, { WEDGE_225, 3, 4 },
+  { WEDGE_225, 2, 4 }, { WEDGE_225, 1, 4 }, { WEDGE_243, 4, 5 },
+  { WEDGE_243, 4, 6 }, { WEDGE_243, 4, 7 }, { WEDGE_270, 4, 5 },
+  { WEDGE_270, 4, 6 }, { WEDGE_270, 4, 7 }, { WEDGE_297, 4, 5 },
+  { WEDGE_297, 4, 6 }, { WEDGE_297, 4, 7 }, { WEDGE_315, 5, 4 },
+  { WEDGE_315, 6, 4 }, { WEDGE_315, 7, 4 }, { WEDGE_333, 5, 4 },
+  { WEDGE_333, 6, 4 }, { WEDGE_333, 7, 4 }, { WEDGE_346, 5, 4 },
+  { WEDGE_346, 6, 4 }, { WEDGE_346, 7, 4 },
+};
+
+// Look up table of params for wedge mode for different block sizes.
+const wedge_params_type av2_wedge_params_lookup[BLOCK_SIZES_ALL] = {
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X8],
+    wedge_tmvp_decisions[BLOCK_8X8] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X16],
+    wedge_tmvp_decisions[BLOCK_8X16] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X8],
+    wedge_tmvp_decisions[BLOCK_16X8] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X16],
+    wedge_tmvp_decisions[BLOCK_16X16] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X32],
+    wedge_tmvp_decisions[BLOCK_16X32] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X16],
+    wedge_tmvp_decisions[BLOCK_32X16] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X32],
+    wedge_tmvp_decisions[BLOCK_32X32] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X64],
+    wedge_tmvp_decisions[BLOCK_32X64] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X32],
+    wedge_tmvp_decisions[BLOCK_64X32] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X64],
+    wedge_tmvp_decisions[BLOCK_64X64] },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X32],
+    wedge_tmvp_decisions[BLOCK_8X32] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_32X8],
+    wedge_tmvp_decisions[BLOCK_32X8] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_16X64],
+    wedge_tmvp_decisions[BLOCK_16X64] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X16],
+    wedge_tmvp_decisions[BLOCK_64X16] },
+  { 0, NULL, NULL, NULL, NULL },
+  { 0, NULL, NULL, NULL, NULL },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_8X64],
+    wedge_tmvp_decisions[BLOCK_8X64] },
+  { MAX_WEDGE_TYPES, wedge_codebook_16, NULL, all_wedge_masks[BLOCK_64X8],
+    wedge_tmvp_decisions[BLOCK_64X8] },
+};
+
 // // Init the cwp masks, called by init_cwp_masks
 // static AVM_INLINE void build_cwp_mask(int8_t *mask, int stride,
 //                                       BLOCK_SIZE plane_bsize, int8_t w) {
@@ -351,62 +351,62 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 // const int8_t *av2_get_cwp_mask(int list_idx, int idx) {
 //   return cwp_mask[list_idx][idx];
 // }
-//
-// // get wedge masks for both boundaries
-// static const uint8_t *get_wedge_allmask_inplace(int wedge_index,
-//                                                 int boundary_index, int neg,
-//                                                 BLOCK_SIZE sb_type) {
-//   const uint8_t *master;
-//   const int bh = block_size_high[sb_type];
-//   const int bw = block_size_wide[sb_type];
-//   const wedge_code_type *a =
-//       av2_wedge_params_lookup[sb_type].codebook + wedge_index;
-//   int woff, hoff;
-//   assert(wedge_index >= 0 && wedge_index < get_wedge_types_lookup(sb_type));
-//   woff = (a->x_offset * bw) >> 3;
-//   hoff = (a->y_offset * bh) >> 3;
-//   master = wedge_allmaster_mask[neg][a->direction][boundary_index] +
-//            MASK_MASTER_STRIDE * (MASK_MASTER_SIZE / 2 - hoff) +
-//            MASK_MASTER_SIZE / 2 - woff;
-//   return master;
-// }
-//
-// // For each 8x8 block, decide (if using wedge mode), whether it should store
-// // both MVs as the TMVP MVs, or just 1 of them (and in this case which one to
-// // store).
-// static void get_wedge_tmvp_decision(const uint8_t *mask, int mask_stride,
-//                                     int bw, int bh, uint8_t *decision,
-//                                     int decision_stride) {
-//   for (int h_start = 0; h_start < bh; h_start += 8) {
-//     for (int w_start = 0; w_start < bw; w_start += 8) {
-//       const uint8_t *mask_start = mask + h_start * mask_stride + w_start;
-//       uint8_t *decision_start = decision + h_start * decision_stride + w_start;
-//       int ref0_count = 0;
-//       int ref1_count = 0;
-//       for (int h = 0; h < 8; h++) {
-//         for (int w = 0; w < 8; w++) {
-//           if (mask_start[h * mask_stride + w] > 60) {
-//             ref0_count++;
-//           } else if (mask_start[h * mask_stride + w] < 4) {
-//             ref1_count++;
-//           }
-//         }
-//       }
-//       int this_decision = 2;
-//       if (ref0_count >= 60) {
-//         this_decision = 0;
-//       } else if (ref1_count >= 60) {
-//         this_decision = 1;
-//       }
-//       for (int h = 0; h < 8; h++) {
-//         for (int w = 0; w < 8; w++) {
-//           decision_start[h * decision_stride + w] = this_decision;
-//         }
-//       }
-//     }
-//   }
-// }
-//
+
+// get wedge masks for both boundaries
+static const uint8_t *get_wedge_allmask_inplace(int wedge_index,
+                                                int boundary_index, int neg,
+                                                BLOCK_SIZE sb_type) {
+  const uint8_t *master;
+  const int bh = block_size_high[sb_type];
+  const int bw = block_size_wide[sb_type];
+  const wedge_code_type *a =
+      av2_wedge_params_lookup[sb_type].codebook + wedge_index;
+  int woff, hoff;
+  assert(wedge_index >= 0 && wedge_index < get_wedge_types_lookup(sb_type));
+  woff = (a->x_offset * bw) >> 3;
+  hoff = (a->y_offset * bh) >> 3;
+  master = wedge_allmaster_mask[neg][a->direction][boundary_index] +
+           MASK_MASTER_STRIDE * (MASK_MASTER_SIZE / 2 - hoff) +
+           MASK_MASTER_SIZE / 2 - woff;
+  return master;
+}
+
+// For each 8x8 block, decide (if using wedge mode), whether it should store
+// both MVs as the TMVP MVs, or just 1 of them (and in this case which one to
+// store).
+static void get_wedge_tmvp_decision(const uint8_t *mask, int mask_stride,
+                                    int bw, int bh, uint8_t *decision,
+                                    int decision_stride) {
+  for (int h_start = 0; h_start < bh; h_start += 8) {
+    for (int w_start = 0; w_start < bw; w_start += 8) {
+      const uint8_t *mask_start = mask + h_start * mask_stride + w_start;
+      uint8_t *decision_start = decision + h_start * decision_stride + w_start;
+      int ref0_count = 0;
+      int ref1_count = 0;
+      for (int h = 0; h < 8; h++) {
+        for (int w = 0; w < 8; w++) {
+          if (mask_start[h * mask_stride + w] > 60) {
+            ref0_count++;
+          } else if (mask_start[h * mask_stride + w] < 4) {
+            ref1_count++;
+          }
+        }
+      }
+      int this_decision = 2;
+      if (ref0_count >= 60) {
+        this_decision = 0;
+      } else if (ref1_count >= 60) {
+        this_decision = 1;
+      }
+      for (int h = 0; h < 8; h++) {
+        for (int w = 0; w < 8; w++) {
+          decision_start[h * decision_stride + w] = this_decision;
+        }
+      }
+    }
+  }
+}
+
 // const uint8_t *av2_get_compound_type_mask(
 //     const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type) {
 //   (void)sb_type;
@@ -534,143 +534,143 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 //     default: assert(0);
 //   }
 // }
-//
-// // initiate master wedge masks for both boundaries for extended wedges
-// static AVM_INLINE void init_wedge_master_all_masks() {
-//   const int w = MASK_MASTER_SIZE;
-//   const int h = MASK_MASTER_SIZE;
-//   for (int k = 0; k < MAX_WEDGE_BOUNDARY_TYPES; k++) {
-//     for (int angle = 0; angle < WEDGE_ANGLES; angle++) {
-//       int idx = 0;
-//       for (int n = 0; n < h; n++) {
-//         int y = ((n << 1) - h + 1) * wedge_sin_lut_all[k][angle];
-//         for (int m = 0; m < w; m++, idx++) {
-//           int d = ((m << 1) - w + 1) * wedge_cos_lut_all[k][angle] + y;
-//           const int clamp_d = clamp(d, -127, 127);
-//           wedge_allmaster_mask[0][angle][k][idx] =
-//               clamp_d >= 0 ? (pos_dist_2_bld_weight[clamp_d] << (7 - 5))
-//                            : (neg_dist_2_bld_weight[-clamp_d] << (7 - 5));
-//           wedge_allmaster_mask[1][angle][k][idx] =
-//               64 - wedge_allmaster_mask[0][angle][k][idx];
-//         }
-//       }
-//     }
-//   }
-// }
-//
-// static AVM_INLINE void init_wedge_masks() {
-//   uint8_t *dst_all = all_wedge_mask_buf;
-//   BLOCK_SIZE bsize;
-//   memset(all_wedge_masks, 0, sizeof(all_wedge_masks));
-//   uint8_t *dst_tmvp_decision = wedge_tmvp_decision_buf;
-//   memset(wedge_tmvp_decisions, 0, sizeof(wedge_tmvp_decisions));
-//   for (bsize = BLOCK_4X4; bsize < BLOCK_SIZES_ALL; ++bsize) {
-//     const wedge_params_type *wedge_params = &av2_wedge_params_lookup[bsize];
-//     const int wtypes = wedge_params->wedge_types;
-//     if (wtypes == 0) continue;
-//     const uint8_t *all_mask;
-//     const int bw = block_size_wide[bsize];
-//     const int bh = block_size_high[bsize];
-//     int w;
-//     for (w = 0; w < wtypes; ++w) {
-//       for (int k = 0; k < MAX_WEDGE_BOUNDARY_TYPES; k++) {
-//         all_mask = get_wedge_allmask_inplace(w, k, 0, bsize);
-//         avm_convolve_copy(all_mask, MASK_MASTER_STRIDE, dst_all,
-//                           bw /* dst_stride */, bw, bh);
-//         wedge_params->all_masks[0][w][k] = dst_all;
-//         get_wedge_tmvp_decision(dst_all, bw, bw, bh, dst_tmvp_decision, bw);
-//         wedge_params->tmvp_mv_decisions[0][w][k] = dst_tmvp_decision;
-//         dst_tmvp_decision += bw * bh;
-//         dst_all += bw * bh;
-//
-//         all_mask = get_wedge_allmask_inplace(w, k, 1, bsize);
-//         avm_convolve_copy(all_mask, MASK_MASTER_STRIDE, dst_all,
-//                           bw /* dst_stride */, bw, bh);
-//         wedge_params->all_masks[1][w][k] = dst_all;
-//         get_wedge_tmvp_decision(dst_all, bw, bw, bh, dst_tmvp_decision, bw);
-//         wedge_params->tmvp_mv_decisions[1][w][k] = dst_tmvp_decision;
-//         dst_tmvp_decision += bw * bh;
-//         dst_all += bw * bh;
-//       }
-//     }
-//     assert(sizeof(all_wedge_mask_buf) >=
-//            (size_t)(dst_all - all_wedge_mask_buf));
-//   }
-// }
-//
-// /* clang-format off */
-// static const uint8_t ii_weights1d[MAX_SB_SIZE] = {
-//   60, 58, 56, 54, 52, 50, 48, 47, 45, 44, 42, 41, 39, 38, 37, 35, 34, 33, 32,
-//   31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 22, 21, 20, 19, 19, 18, 18, 17, 16,
-//   16, 15, 15, 14, 14, 13, 13, 12, 12, 12, 11, 11, 10, 10, 10,  9,  9,  9,  8,
-//   8,  8,  8,  7,  7,  7,  7,  6,  6,  6,  6,  6,  5,  5,  5,  5,  5,  4,  4,
-//   4,  4,  4,  4,  4,  4,  3,  3,  3,  3,  3,  3,  3,  3,  3,  2,  2,  2,  2,
-//   2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  1,  1,  1,  1,  1,  1,  1,  1,
-//   1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1
-// };
-// static uint8_t ii_size_scales[BLOCK_SIZES_ALL] = {
-//     32, 16, 16, 16, 8, 8, 8, 4,
-//     4,  4,  2,  2,  2, 1, 1, 1,
-//     0,  0,  0,  // unused
-//     8,  8,  4,  4,  2, 2,
-//     4,  4,  2,  2,
-// };
-// /* clang-format on */
-// /* clang-format off */
-//
-// static AVM_INLINE void build_smooth_interintra_mask(uint8_t *mask, int stride,
-//                                                     BLOCK_SIZE plane_bsize,
-//                                                     INTERINTRA_MODE mode) {
-//   int i, j;
-//   const int bw = block_size_wide[plane_bsize];
-//   const int bh = block_size_high[plane_bsize];
-//   const int size_scale = ii_size_scales[plane_bsize];
-//
-//   switch (mode) {
-//     case II_V_PRED:
-//       for (i = 0; i < bh; ++i) {
-//         memset(mask, ii_weights1d[i * size_scale], bw * sizeof(mask[0]));
-//         mask += stride;
-//       }
-//       break;
-//
-//     case II_H_PRED:
-//       for (i = 0; i < bh; ++i) {
-//         for (j = 0; j < bw; ++j) mask[j] = ii_weights1d[j * size_scale];
-//         mask += stride;
-//       }
-//       break;
-//
-//     case II_SMOOTH_PRED:
-//       for (i = 0; i < bh; ++i) {
-//         for (j = 0; j < bw; ++j)
-//           mask[j] = ii_weights1d[(i < j ? i : j) * size_scale];
-//         mask += stride;
-//       }
-//       break;
-//
-//     case II_DC_PRED:
-//     default:
-//       for (i = 0; i < bh; ++i) {
-//         memset(mask, 32, bw * sizeof(mask[0]));
-//         mask += stride;
-//       }
-//       break;
-//   }
-// }
-//
-// static AVM_INLINE void init_smooth_interintra_masks() {
-//   for (int m = 0; m < INTERINTRA_MODES; ++m) {
-//     for (int bs = 0; bs < BLOCK_SIZES_ALL; ++bs) {
-//       const int bw = block_size_wide[bs];
-//       const int bh = block_size_high[bs];
-//       if (bw > MAX_WEDGE_SIZE || bh > MAX_WEDGE_SIZE) continue;
-//       build_smooth_interintra_mask(smooth_interintra_mask_buf[m][bs], bw, bs,
-//                                    m);
-//     }
-//   }
-// }
-//
+
+// initiate master wedge masks for both boundaries for extended wedges
+static AVM_INLINE void init_wedge_master_all_masks() {
+  const int w = MASK_MASTER_SIZE;
+  const int h = MASK_MASTER_SIZE;
+  for (int k = 0; k < MAX_WEDGE_BOUNDARY_TYPES; k++) {
+    for (int angle = 0; angle < WEDGE_ANGLES; angle++) {
+      int idx = 0;
+      for (int n = 0; n < h; n++) {
+        int y = ((n << 1) - h + 1) * wedge_sin_lut_all[k][angle];
+        for (int m = 0; m < w; m++, idx++) {
+          int d = ((m << 1) - w + 1) * wedge_cos_lut_all[k][angle] + y;
+          const int clamp_d = clamp(d, -127, 127);
+          wedge_allmaster_mask[0][angle][k][idx] =
+              clamp_d >= 0 ? (pos_dist_2_bld_weight[clamp_d] << (7 - 5))
+                           : (neg_dist_2_bld_weight[-clamp_d] << (7 - 5));
+          wedge_allmaster_mask[1][angle][k][idx] =
+              64 - wedge_allmaster_mask[0][angle][k][idx];
+        }
+      }
+    }
+  }
+}
+
+static AVM_INLINE void init_wedge_masks() {
+  uint8_t *dst_all = all_wedge_mask_buf;
+  BLOCK_SIZE bsize;
+  memset(all_wedge_masks, 0, sizeof(all_wedge_masks));
+  uint8_t *dst_tmvp_decision = wedge_tmvp_decision_buf;
+  memset(wedge_tmvp_decisions, 0, sizeof(wedge_tmvp_decisions));
+  for (bsize = BLOCK_4X4; bsize < BLOCK_SIZES_ALL; ++bsize) {
+    const wedge_params_type *wedge_params = &av2_wedge_params_lookup[bsize];
+    const int wtypes = wedge_params->wedge_types;
+    if (wtypes == 0) continue;
+    const uint8_t *all_mask;
+    const int bw = block_size_wide[bsize];
+    const int bh = block_size_high[bsize];
+    int w;
+    for (w = 0; w < wtypes; ++w) {
+      for (int k = 0; k < MAX_WEDGE_BOUNDARY_TYPES; k++) {
+        all_mask = get_wedge_allmask_inplace(w, k, 0, bsize);
+        avm_convolve_copy(all_mask, MASK_MASTER_STRIDE, dst_all,
+                          bw /* dst_stride */, bw, bh);
+        wedge_params->all_masks[0][w][k] = dst_all;
+        get_wedge_tmvp_decision(dst_all, bw, bw, bh, dst_tmvp_decision, bw);
+        wedge_params->tmvp_mv_decisions[0][w][k] = dst_tmvp_decision;
+        dst_tmvp_decision += bw * bh;
+        dst_all += bw * bh;
+
+        all_mask = get_wedge_allmask_inplace(w, k, 1, bsize);
+        avm_convolve_copy(all_mask, MASK_MASTER_STRIDE, dst_all,
+                          bw /* dst_stride */, bw, bh);
+        wedge_params->all_masks[1][w][k] = dst_all;
+        get_wedge_tmvp_decision(dst_all, bw, bw, bh, dst_tmvp_decision, bw);
+        wedge_params->tmvp_mv_decisions[1][w][k] = dst_tmvp_decision;
+        dst_tmvp_decision += bw * bh;
+        dst_all += bw * bh;
+      }
+    }
+    assert(sizeof(all_wedge_mask_buf) >=
+           (size_t)(dst_all - all_wedge_mask_buf));
+  }
+}
+
+/* clang-format off */
+static const uint8_t ii_weights1d[MAX_SB_SIZE] = {
+  60, 58, 56, 54, 52, 50, 48, 47, 45, 44, 42, 41, 39, 38, 37, 35, 34, 33, 32,
+  31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 22, 21, 20, 19, 19, 18, 18, 17, 16,
+  16, 15, 15, 14, 14, 13, 13, 12, 12, 12, 11, 11, 10, 10, 10,  9,  9,  9,  8,
+  8,  8,  8,  7,  7,  7,  7,  6,  6,  6,  6,  6,  5,  5,  5,  5,  5,  4,  4,
+  4,  4,  4,  4,  4,  4,  3,  3,  3,  3,  3,  3,  3,  3,  3,  2,  2,  2,  2,
+  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  1,  1,  1,  1,  1,  1,  1,  1,
+  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1,  1
+};
+static uint8_t ii_size_scales[BLOCK_SIZES_ALL] = {
+    32, 16, 16, 16, 8, 8, 8, 4,
+    4,  4,  2,  2,  2, 1, 1, 1,
+    0,  0,  0,  // unused
+    8,  8,  4,  4,  2, 2,
+    4,  4,  2,  2,
+};
+/* clang-format on */
+/* clang-format off */
+
+static AVM_INLINE void build_smooth_interintra_mask(uint8_t *mask, int stride,
+                                                    BLOCK_SIZE plane_bsize,
+                                                    INTERINTRA_MODE mode) {
+  int i, j;
+  const int bw = block_size_wide[plane_bsize];
+  const int bh = block_size_high[plane_bsize];
+  const int size_scale = ii_size_scales[plane_bsize];
+
+  switch (mode) {
+    case II_V_PRED:
+      for (i = 0; i < bh; ++i) {
+        memset(mask, ii_weights1d[i * size_scale], bw * sizeof(mask[0]));
+        mask += stride;
+      }
+      break;
+
+    case II_H_PRED:
+      for (i = 0; i < bh; ++i) {
+        for (j = 0; j < bw; ++j) mask[j] = ii_weights1d[j * size_scale];
+        mask += stride;
+      }
+      break;
+
+    case II_SMOOTH_PRED:
+      for (i = 0; i < bh; ++i) {
+        for (j = 0; j < bw; ++j)
+          mask[j] = ii_weights1d[(i < j ? i : j) * size_scale];
+        mask += stride;
+      }
+      break;
+
+    case II_DC_PRED:
+    default:
+      for (i = 0; i < bh; ++i) {
+        memset(mask, 32, bw * sizeof(mask[0]));
+        mask += stride;
+      }
+      break;
+  }
+}
+
+static AVM_INLINE void init_smooth_interintra_masks() {
+  for (int m = 0; m < INTERINTRA_MODES; ++m) {
+    for (int bs = 0; bs < BLOCK_SIZES_ALL; ++bs) {
+      const int bw = block_size_wide[bs];
+      const int bh = block_size_high[bs];
+      if (bw > MAX_WEDGE_SIZE || bh > MAX_WEDGE_SIZE) continue;
+      build_smooth_interintra_mask(smooth_interintra_mask_buf[m][bs], bw, bs,
+                                   m);
+    }
+  }
+}
+
 // MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x8_ds)
 // MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad16x8_ds)
 // MAKE_BFP_SAD_WRAPPER_COMMON(avm_highbd_sad8x16_ds)
@@ -1274,15 +1274,15 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 //   }
 //   return 0;
 // }
-//
-// // Equation of line: f(x, y) = a[0]*(x -
-// // a[2]*w/8) + a[1]*(y - a[3]*h/8) = 0
-// void av2_init_wedge_masks() {
-//   init_wedge_master_all_masks();
-//   init_wedge_masks();
-//   init_smooth_interintra_masks();
-// }
-//
+
+// Equation of line: f(x, y) = a[0]*(x -
+// a[2]*w/8) + a[1]*(y - a[3]*h/8) = 0
+void av2_init_wedge_masks() {
+  init_wedge_master_all_masks();
+  init_wedge_masks();
+  init_smooth_interintra_masks();
+}
+
 // static AVM_INLINE void build_masked_compound_no_round(
 //     uint16_t *dst, int dst_stride, const CONV_BUF_TYPE *src0, int src0_stride,
 //     const CONV_BUF_TYPE *src1, int src1_stride,
@@ -3910,47 +3910,47 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //   av2_combine_interintra(xd, bsize, plane, pred, stride, intrapredictor,
 //                          MAX_SB_SIZE);
 // }
-//
-// int av2_get_mpp_flag_context(const AV2_COMMON *cm, const MACROBLOCKD *xd) {
-//   (void)cm;
-//   int ctx = 0;
-//   for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//     const MB_MODE_INFO *const neighbor = xd->neighbors[i];
-//     if (neighbor && is_inter_block(neighbor, SHARED_PART) &&
-//         !is_intrabc_block(neighbor, SHARED_PART)) {
-//       ctx += (neighbor->most_probable_pb_mv_precision ==
-//               neighbor->pb_mv_precision);
-//     }
-//   }
-//
-//   return ctx;
-// }
-//
-// // Derive the context index for refinemv flag
-// int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                              BLOCK_SIZE bsize) {
-//   (void)cm;
-//   (void)bsize;
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   if (mbmi->skip_mode) return 0;
-//   return (1 + (mbmi->mode - NEAR_NEARMV));
-// }
-//
-// int av2_get_pb_mv_precision_down_context(const AV2_COMMON *cm,
-//                                          const MACROBLOCKD *xd) {
-//   (void)cm;
-//   int ctx = 0;
-//   for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//     const MB_MODE_INFO *const neighbor = xd->neighbors[i];
-//     if (neighbor && is_inter_block(neighbor, SHARED_PART) &&
-//         !is_intrabc_block(neighbor, SHARED_PART)) {
-//       ctx += (neighbor->max_mv_precision - neighbor->pb_mv_precision);
-//     }
-//   }
-//
-//   return ctx > 0;
-// }
-//
+
+int av2_get_mpp_flag_context(const AV2_COMMON *cm, const MACROBLOCKD *xd) {
+  (void)cm;
+  int ctx = 0;
+  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+    const MB_MODE_INFO *const neighbor = xd->neighbors[i];
+    if (neighbor && is_inter_block(neighbor, SHARED_PART) &&
+        !is_intrabc_block(neighbor, SHARED_PART)) {
+      ctx += (neighbor->most_probable_pb_mv_precision ==
+              neighbor->pb_mv_precision);
+    }
+  }
+
+  return ctx;
+}
+
+// Derive the context index for refinemv flag
+int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                             BLOCK_SIZE bsize) {
+  (void)cm;
+  (void)bsize;
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
+  if (mbmi->skip_mode) return 0;
+  return (1 + (mbmi->mode - NEAR_NEARMV));
+}
+
+int av2_get_pb_mv_precision_down_context(const AV2_COMMON *cm,
+                                         const MACROBLOCKD *xd) {
+  (void)cm;
+  int ctx = 0;
+  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+    const MB_MODE_INFO *const neighbor = xd->neighbors[i];
+    if (neighbor && is_inter_block(neighbor, SHARED_PART) &&
+        !is_intrabc_block(neighbor, SHARED_PART)) {
+      ctx += (neighbor->max_mv_precision - neighbor->pb_mv_precision);
+    }
+  }
+
+  return ctx > 0;
+}
+
 // void set_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision) {
 //   mbmi->pb_mv_precision = precision;
 // }
@@ -3983,21 +3983,21 @@ int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
 // void set_amvd_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision) {
 //   mbmi->pb_mv_precision = precision;
 // }
-// int av2_get_pb_mv_precision_index(const MB_MODE_INFO *mbmi) {
-//   const PRECISION_SET *precision_def =
-//       &av2_mv_precision_sets[mbmi->mb_precision_set];
-//   int coded_precision_idx = -1;
-//   for (int precision_dx = precision_def->num_precisions - 1; precision_dx >= 0;
-//        precision_dx--) {
-//     MvSubpelPrecision pb_mv_precision = precision_def->precision[precision_dx];
-//     if (pb_mv_precision != mbmi->most_probable_pb_mv_precision) {
-//       coded_precision_idx++;
-//       if (pb_mv_precision == mbmi->pb_mv_precision) return coded_precision_idx;
-//     }
-//   }
-//   assert(0);
-//   return coded_precision_idx;
-// }
+int av2_get_pb_mv_precision_index(const MB_MODE_INFO *mbmi) {
+  const PRECISION_SET *precision_def =
+      &av2_mv_precision_sets[mbmi->mb_precision_set];
+  int coded_precision_idx = -1;
+  for (int precision_dx = precision_def->num_precisions - 1; precision_dx >= 0;
+       precision_dx--) {
+    MvSubpelPrecision pb_mv_precision = precision_def->precision[precision_dx];
+    if (pb_mv_precision != mbmi->most_probable_pb_mv_precision) {
+      coded_precision_idx++;
+      if (pb_mv_precision == mbmi->pb_mv_precision) return coded_precision_idx;
+    }
+  }
+  assert(0);
+  return coded_precision_idx;
+}
 //
 // MvSubpelPrecision av2_get_precision_from_index(MB_MODE_INFO *mbmi,
 //                                                int precision_idx_coded_value) {
@@ -4017,42 +4017,42 @@ int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
 //   assert(0);
 //   return pb_mv_precision;
 // }
-// void set_most_probable_mv_precision(const AV2_COMMON *const cm,
-//                                     MB_MODE_INFO *mbmi,
-//                                     const BLOCK_SIZE bsize) {
-//   (void)bsize;
-//   (void)cm;
-//   const PRECISION_SET *precision_def =
-//       &av2_mv_precision_sets[mbmi->mb_precision_set];
-//   mbmi->most_probable_pb_mv_precision =
-//       precision_def->precision[precision_def->num_precisions - 1];
-//
-// #if CONFIG_DEBUG
-//   int mpp_found = 0;
-//   for (int precision_dx = precision_def->num_precisions - 1; precision_dx >= 0;
-//        precision_dx--) {
-//     MvSubpelPrecision pb_mv_precision = precision_def->precision[precision_dx];
-//     if (pb_mv_precision == mbmi->most_probable_pb_mv_precision) {
-//       mpp_found = 1;
-//       break;
-//     }
-//   }
-//   (void)mpp_found;
-//   assert(mpp_found);
-// #endif
-// }
-// void set_precision_set(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
-//                        MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize,
-//                        int *ref_mv_idx) {
-//   (void)bsize;
-//   (void)cm;
-//   (void)xd;
-//   (void)ref_mv_idx;
-//   mbmi->mb_precision_set =
-//       (mbmi->max_mv_precision < MV_PRECISION_HALF_PEL)
-//           ? 0
-//           : MV_PRECISION_ONE_EIGHTH_PEL - mbmi->max_mv_precision;
-// }
+void set_most_probable_mv_precision(const AV2_COMMON *const cm,
+                                    MB_MODE_INFO *mbmi,
+                                    const BLOCK_SIZE bsize) {
+  (void)bsize;
+  (void)cm;
+  const PRECISION_SET *precision_def =
+      &av2_mv_precision_sets[mbmi->mb_precision_set];
+  mbmi->most_probable_pb_mv_precision =
+      precision_def->precision[precision_def->num_precisions - 1];
+
+#if CONFIG_DEBUG
+  int mpp_found = 0;
+  for (int precision_dx = precision_def->num_precisions - 1; precision_dx >= 0;
+       precision_dx--) {
+    MvSubpelPrecision pb_mv_precision = precision_def->precision[precision_dx];
+    if (pb_mv_precision == mbmi->most_probable_pb_mv_precision) {
+      mpp_found = 1;
+      break;
+    }
+  }
+  (void)mpp_found;
+  assert(mpp_found);
+#endif
+}
+void set_precision_set(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                       MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize,
+                       int *ref_mv_idx) {
+  (void)bsize;
+  (void)cm;
+  (void)xd;
+  (void)ref_mv_idx;
+  mbmi->mb_precision_set =
+      (mbmi->max_mv_precision < MV_PRECISION_HALF_PEL)
+          ? 0
+          : MV_PRECISION_ONE_EIGHTH_PEL - mbmi->max_mv_precision;
+}
 // void set_default_precision_set(const AV2_COMMON *const cm, MB_MODE_INFO *mbmi,
 //                                const BLOCK_SIZE bsize) {
 //   (void)bsize;
@@ -4074,18 +4074,18 @@ int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
 //   (void)sbi;
 //   return cm->features.fr_mv_precision;
 // }
-//
-// int is_pb_mv_precision_active(const AV2_COMMON *const cm,
-//                               const MB_MODE_INFO *mbmi,
-//                               const BLOCK_SIZE bsize) {
-//   (void)bsize;
-//   if (enable_adaptive_mvd_resolution(cm, mbmi)) return 0;
-//   return cm->seq_params.enable_flex_mvres &&
-//          (mbmi->max_mv_precision >= MV_PRECISION_HALF_PEL) &&
-//          cm->features.use_pb_mv_precision &&
-//          have_newmv_in_inter_mode(mbmi->mode);
-// }
-//
+
+int is_pb_mv_precision_active(const AV2_COMMON *const cm,
+                              const MB_MODE_INFO *mbmi,
+                              const BLOCK_SIZE bsize) {
+  (void)bsize;
+  if (enable_adaptive_mvd_resolution(cm, mbmi)) return 0;
+  return cm->seq_params.enable_flex_mvres &&
+         (mbmi->max_mv_precision >= MV_PRECISION_HALF_PEL) &&
+         cm->features.use_pb_mv_precision &&
+         have_newmv_in_inter_mode(mbmi->mode);
+}
+
 // // Copy mv0 and mv1 to the sub-blocks
 // // submi is the top-left corner of the
 // // sub-block need to fill bw is the block
