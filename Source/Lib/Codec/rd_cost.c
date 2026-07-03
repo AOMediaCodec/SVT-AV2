@@ -24,6 +24,7 @@
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/common/intra_dip.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
 #include "recon_intra.h"
 
@@ -355,31 +356,51 @@ static int intra_y_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO
 
     // Update FSC rate later
 
-    assert(cm->seq_params.enable_mrls == 0 && "Update MRLS mode rate");
     // MRLS rate
-    //int mrl_ctx = get_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
-    //rate +=
-    //    (av2_is_directional_mode(mbmi->mode) &&
-    //        cm->seq_params.enable_mrls)
-    //    ? mode_costs->mrl_index_cost[mrl_ctx][mbmi->mrl_index]
-    //    : 0;
-    //if (av2_is_directional_mode(mbmi->mode) &&
-    //    cm->seq_params.enable_mrls && mbmi->mrl_index) {
-    //    int multi_line_mrl_ctx =
-    //        get_multi_line_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
-    //    rate +=
-    //        mode_costs->multi_line_mrl_cost[multi_line_mrl_ctx][mbmi->multi_line_mrl];
-    //}
+    int mrl_ctx = get_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
+    rate +=
+        (av2_is_directional_mode(mbmi->mode) &&
+            cm->seq_params.enable_mrls)
+        ? mode_costs->mrl_index_cost[mrl_ctx][mbmi->mrl_index]
+        : 0;
+    if (av2_is_directional_mode(mbmi->mode) &&
+        cm->seq_params.enable_mrls && mbmi->mrl_index) {
+        int multi_line_mrl_ctx =
+            get_multi_line_mrl_index_ctx(xd->neighbors[0], xd->neighbors[1]);
+        rate +=
+            mode_costs->multi_line_mrl_cost[multi_line_mrl_ctx][mbmi->multi_line_mrl];
+    }
 
+    return rate;
+}
+
+// dip_mode_info from section 5.20.7.9 in spec
+static int get_dip_mode_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+    const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+    const int use_intra_dip = mbmi->use_intra_dip;
+    if (av2_intra_dip_allowed(cm, mbmi)) {
+        int ctx = get_intra_dip_ctx(xd->neighbors[0], xd->neighbors[1], bsize);
+        rate += mode_costs->intra_dip_cost[ctx][use_intra_dip];
+        if (use_intra_dip) {
+            int n_modes = av2_intra_dip_modes(bsize);
+            int has_transpose = av2_intra_dip_has_transpose(bsize);
+            if (has_transpose) rate += av2_cost_literal(1);  // transpose bit
+            if (n_modes > 1) {
+                rate +=
+                    mode_costs->intra_dip_mode_cost[mbmi->intra_dip_mode & 15];
+            }
+        }
+    }
     return rate;
 }
 
 // intra_frame_mode_info from section 5.20.5.3 in spec
 int intra_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
+    const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
     const int use_intrabc = mbmi->use_intrabc[PLANE_TYPE_Y];
-    if (av2_allow_intrabc(cm, xd,
-        mbmi->sb_type[xd->tree_type == CHROMA_PART]) &&
+    if (av2_allow_intrabc(cm, xd, bsize) &&
         xd->tree_type != CHROMA_PART) {
         const int intrabc_ctx = get_intrabc_ctx(xd);
         rate += mode_costs->intrabc_cost[intrabc_ctx][use_intrabc];
@@ -402,9 +423,12 @@ int intra_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBL
             //}
         }
 
-        // TDOO: Add palette rate cost
+        // TODO: add palette cost (see intra_mode_info_cost_y in libavm)
 
-        // TODO: Add dip mode cost
+        // Intra dip cost
+        if (xd->tree_type != CHROMA_PART) {
+            rate += get_dip_mode_cost(cm, xd, mbmi, mode_costs);
+        }
     }
 
     return rate;
@@ -695,7 +719,7 @@ static int get_motion_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_I
     int allowed_motion_modes = motion_mode_allowed(
         cm, xd, NULL /*not used*/, mbmi);
 
-    BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+    const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
     MOTION_MODE motion_mode = mbmi->motion_mode;
     bool continue_motion_mode_signaling =
         (mbmi->mode != WARPMV && mbmi->mode != WARP_NEWMV);
@@ -1016,6 +1040,34 @@ static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecision
 
     return rate;
 }
+
+// inter_block_mode_info from section 5.20.7.5 in spec
+static int get_intra_block_mode_info_rate(ModeDecisionContext* ctx,
+    AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+
+    // read_intra_y_mode()
+    if (xd->tree_type != CHROMA_PART) {
+        rate += intra_y_mode_rate(cm, xd, mbmi, mode_costs);
+    }
+
+    if (ctx->has_uv) {
+        rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+        // CFL not known until MDS3, so don't add rate here.
+        //if (mbmi->uv_mode == UV_CFL_PRED) {
+        //}
+    }
+
+    // TODO: add palette cost (see intra_mode_info_cost_y in libavm)
+
+    // Intra dip cost
+    if (xd->tree_type != CHROMA_PART) {
+        rate += get_dip_mode_cost(cm, xd, mbmi, mode_costs);
+    }
+
+    return rate;
+}
+
 // inter_frame_mode_info from section 5.20.7.1 in spec
 static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
     AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
@@ -1036,7 +1088,7 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCand
     } else if (is_inter) {
         get_inter_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     } else {
-
+        get_intra_block_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
     }
 
     return rate;

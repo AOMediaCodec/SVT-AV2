@@ -4036,27 +4036,27 @@ static INLINE void set_mi_row_col(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 //   return tile_ctx->fsc_mode_cdf[ctx][fsc_size_group];
 // }
 
-// static INLINE int get_mrl_index_ctx(const MB_MODE_INFO *neighbor0,
-//                                     const MB_MODE_INFO *neighbor1) {
-//   int ctx0 = neighbor0 && !is_inter_block(neighbor0, SHARED_PART) &&
-//              !is_intrabc_block(neighbor0, SHARED_PART) &&
-//              neighbor0->mrl_index != 0;
-//   int ctx1 = neighbor1 && !is_inter_block(neighbor1, SHARED_PART) &&
-//              !is_intrabc_block(neighbor1, SHARED_PART) &&
-//              neighbor1->mrl_index != 0;
-//   return ctx0 + ctx1;
-// }
+static INLINE int get_mrl_index_ctx(const MB_MODE_INFO *neighbor0,
+                                    const MB_MODE_INFO *neighbor1) {
+  int ctx0 = neighbor0 && !is_inter_block(neighbor0, SHARED_PART) &&
+             !is_intrabc_block(neighbor0, SHARED_PART) &&
+             neighbor0->mrl_index != 0;
+  int ctx1 = neighbor1 && !is_inter_block(neighbor1, SHARED_PART) &&
+             !is_intrabc_block(neighbor1, SHARED_PART) &&
+             neighbor1->mrl_index != 0;
+  return ctx0 + ctx1;
+}
 
-// static INLINE int get_multi_line_mrl_index_ctx(const MB_MODE_INFO *neighbor0,
-//                                                const MB_MODE_INFO *neighbor1) {
-//   int ctx0 = neighbor0 && !is_inter_block(neighbor0, SHARED_PART) &&
-//              !is_intrabc_block(neighbor0, SHARED_PART) &&
-//              neighbor0->multi_line_mrl != 0;
-//   int ctx1 = neighbor1 && !is_inter_block(neighbor1, SHARED_PART) &&
-//              !is_intrabc_block(neighbor1, SHARED_PART) &&
-//              neighbor1->multi_line_mrl != 0;
-//   return ctx0 + ctx1;
-// }
+static INLINE int get_multi_line_mrl_index_ctx(const MB_MODE_INFO *neighbor0,
+                                               const MB_MODE_INFO *neighbor1) {
+  int ctx0 = neighbor0 && !is_inter_block(neighbor0, SHARED_PART) &&
+             !is_intrabc_block(neighbor0, SHARED_PART) &&
+             neighbor0->multi_line_mrl != 0;
+  int ctx1 = neighbor1 && !is_inter_block(neighbor1, SHARED_PART) &&
+             !is_intrabc_block(neighbor1, SHARED_PART) &&
+             neighbor1->multi_line_mrl != 0;
+  return ctx0 + ctx1;
+}
 
 enum {
   SPLIT_CTX_MODE,
