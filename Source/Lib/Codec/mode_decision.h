@@ -108,15 +108,6 @@ typedef struct ModeDecisionCandidateBuffer {
  **************************************/
 typedef SvtErrorType (*PredictionFunc)(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                        ModeDecisionCandidateBuffer* cand_bf);
-typedef uint64_t (*FastCostFunc)(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                 ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda, uint64_t luma_distortion);
-typedef SvtErrorType (*Av1FullCostFunc)(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                        ModeDecisionCandidateBuffer* cand_bf, BlkStruct* blk_ptr,
-                                        uint64_t y_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
-                                        uint64_t cb_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
-                                        uint64_t cr_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t lambda,
-                                        uint64_t* y_coeff_bits, uint64_t* cb_coeff_bits, uint64_t* cr_coeff_bits,
-                                        BlockSize bsize);
 
 /**************************************
     * Extern Function Declarations

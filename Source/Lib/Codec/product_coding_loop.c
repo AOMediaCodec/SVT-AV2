@@ -62,10 +62,6 @@ void     aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pc
 
 static const PredictionFunc product_prediction_fun_table[2]     = {svt_av2_intra_prediction,
                                                                    svt_aom_inter_pu_prediction_av1};
-static const FastCostFunc   av1_product_fast_cost_func_table[2] = {
-    svt_aom_intra_fast_cost, /*INTRA */
-    svt_aom_inter_fast_cost /*INTER */
-};
 
 static void determine_best_references(PictureControlSet* pcs, ModeDecisionContext* ctx, MvReferenceFrame* ref_arr,
                                       uint8_t* tot_ref) {
@@ -1014,8 +1010,9 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         cand_bf->fast_luma_rate   = 0;
         cand_bf->fast_chroma_rate = 0;
     } else {
-        *(cand_bf->fast_cost) = av1_product_fast_cost_func_table[is_inter_mode(cand->block_mi.mode)](
-            pcs, ctx, cand_bf, full_lambda, luma_fast_dist);
+        svt_av2_fast_rate(pcs, ctx, cand_bf);
+        uint64_t fast_rate = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
+        *(cand_bf->fast_cost) = RDCOST(full_lambda, fast_rate, luma_fast_dist);
     }
     cand_bf->valid_luma_pred = 1;
 

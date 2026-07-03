@@ -239,23 +239,6 @@ uint64_t svt_aom_get_intra_uv_fast_rate(PictureControlSet* pcs, ModeDecisionCont
     return 1;
 }
 
-uint64_t svt_aom_intra_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                 uint64_t lambda, uint64_t luma_distortion) {
-    // redo cost function with AV2 costs
-    UNUSED(pcs);
-    UNUSED(ctx);
-    UNUSED(cand_bf);
-    UNUSED(lambda);
-    UNUSED(luma_distortion);
-    // return 1 b/c cost can't be 0
-    cand_bf->fast_luma_rate   = 1;
-    cand_bf->fast_chroma_rate = 1;
-    cand_bf->luma_fast_dist   = 1;
-    *(cand_bf->fast_cost)     = luma_distortion; //just to vary the modes for now
-    return luma_distortion;
-}
-
-
 static AVM_INLINE void estimate_ref_frame_costs(
     const AV2_COMMON* cm, const MACROBLOCKD* xd, const ModeCosts* mode_costs,
     int segment_id, unsigned int* ref_costs_single,
@@ -467,7 +450,8 @@ static int get_dip_mode_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO
 }
 
 // intra_frame_mode_info from section 5.20.5.3 in spec
-int intra_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+int intra_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+    AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
     const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
     const int use_intrabc = mbmi->use_intrabc[PLANE_TYPE_Y];
@@ -487,8 +471,10 @@ int intra_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBL
             rate += intra_y_mode_rate(cm, xd, mbmi, mode_costs);
         }
 
-        if (ctx->has_uv) {
-            rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+        if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
+            xd->tree_type != LUMA_PART) {
+            cand_bf->fast_chroma_rate = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+            rate += cand_bf->fast_chroma_rate;
             // CFL not known until MDS3, so don't add rate here.
             //if (mbmi->uv_mode == UV_CFL_PRED) {
             //}
@@ -1113,7 +1099,7 @@ static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecision
 }
 
 // inter_block_mode_info from section 5.20.7.5 in spec
-static int get_intra_block_mode_info_rate(ModeDecisionContext* ctx,
+static int get_intra_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
     AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
 
@@ -1122,8 +1108,10 @@ static int get_intra_block_mode_info_rate(ModeDecisionContext* ctx,
         rate += intra_y_mode_rate(cm, xd, mbmi, mode_costs);
     }
 
-    if (ctx->has_uv) {
-        rate += intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+    if (!cm->seq_params.monochrome && xd->is_chroma_ref &&
+        xd->tree_type != LUMA_PART) {
+        cand_bf->fast_chroma_rate = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+        rate += cand_bf->fast_chroma_rate;
         // CFL not known until MDS3, so don't add rate here.
         //if (mbmi->uv_mode == UV_CFL_PRED) {
         //}
@@ -1155,44 +1143,38 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCand
     const int is_inter = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
     if (is_intrabc) {
         const IntraBCMvCosts* dv_costs = &ctx->md_rate_est_ctx->dv_costs;
-        get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
+        rate += get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
     } else if (is_inter) {
-        get_inter_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
+        rate += get_inter_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     } else {
-        get_intra_block_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+        rate += get_intra_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     }
 
     return rate;
 }
 
-uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                 uint64_t lambda, uint64_t luma_distortion) {
-    // redo cost function with AV2 costs
-    UNUSED(pcs);
-    UNUSED(ctx);
-    UNUSED(cand_bf);
-    UNUSED(lambda);
-    UNUSED(luma_distortion);
+// Updates the rates in cand_bf->fast_luma_rate/fast_chroma_rate.  The total rate is the sum of those buffers.
+void svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     AV2_COMMON* cm = pcs->ppcs->av2_cm;
     MB_MODE_INFO* mbmi = &cand_bf->cand->mbmi;
     MACROBLOCK* const x = ctx->blk_ptr->av2x;
     MACROBLOCKD* const xd = &x->e_mbd;
     const ModeCosts* mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    cand_bf->fast_luma_rate = 0;
+    cand_bf->fast_chroma_rate = 0;
+
     int rate = 0;
     if (frame_is_intra_only(cm)) {
         // intra_frame_mode_info from section 5.20.5.3 in spec
-        rate += intra_frame_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+        rate += intra_frame_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     }
     else {
         // inter_frame_mode_info from section 5.20.7.1 in spec
         rate += inter_frame_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     }
-    // return 1 b/c cost can't be 0
-    cand_bf->fast_luma_rate   = 1;
-    cand_bf->fast_chroma_rate = 1;
-    cand_bf->luma_fast_dist   = 1;
-    *(cand_bf->fast_cost)     = 1;
-    return 1;
+    // The chroma rate is updated explicitly in the functions, so luma rate is all the rate that isn't
+    // the chroma rate.
+    cand_bf->fast_luma_rate   = rate - cand_bf->fast_chroma_rate;
 }
 
 SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t allow_update_cdf, FRAME_CONTEXT* ec_ctx,
