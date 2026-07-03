@@ -2747,7 +2747,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     const PREDICTION_MODE               mode            = mbmi->mode;
     const int                           segment_id      = mbmi->segment_id;
     const BLOCK_SIZE                    bsize           = mbmi->sb_type[PLANE_TYPE_Y];
-    const MvSubpelPrecision             pb_mv_precision = mbmi->pb_mv_precision; MV_PRECISION_QTR_PEL; //
+    const MvSubpelPrecision             pb_mv_precision = mbmi->pb_mv_precision;
 
     const int is_intrabc  = is_intrabc_block(mbmi, xd->tree_type);
     const int is_inter    = is_inter_block(mbmi, xd->tree_type) && !is_intrabc;
@@ -2916,8 +2916,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
                 int amvd_index = amvd_mode_to_index(mbmi->mode);
                 assert(amvd_index >= 0);
                 int amvd_ctx = get_amvd_context(xd);
-                avm_write_symbol(w, mbmi->use_amvd,
-                                 ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
+                avm_write_symbol(w, mbmi->use_amvd, ec_ctx->amvd_mode_cdf[amvd_index][amvd_ctx], 2);
             }
             //   if (cm->features.enable_bawp &&
             //       av2_allow_bawp(cm, mbmi, xd->mi_row, xd->mi_col)) {

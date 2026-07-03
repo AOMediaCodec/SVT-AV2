@@ -995,9 +995,9 @@ typedef struct ModeDecisionContext {
     uint8_t         inject_new_me;
     uint8_t         inject_new_pme;
     TxShortcutCtrls tx_shortcut_ctrls;
-    bool ref_costs_initialized;
-    unsigned int ref_costs_single[SINGLE_REF_FRAMES];
-    unsigned int ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
+    bool            ref_costs_initialized;
+    unsigned int    ref_costs_single[SINGLE_REF_FRAMES];
+    unsigned int    ref_costs_comp[MAX_COMPOUND_REF_INDEX][MAX_COMPOUND_REF_INDEX];
     // Maximum number of candidates MD can support
     uint32_t max_nics;
     // Maximum number of candidates MD can support

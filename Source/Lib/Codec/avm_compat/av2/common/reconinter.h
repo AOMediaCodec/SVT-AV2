@@ -464,31 +464,31 @@ static INLINE void highbd_inter_predictor(
 //   }
 }
 
-// static INLINE int is_interinter_compound_used(COMPOUND_TYPE type,
-//                                               BLOCK_SIZE sb_type) {
-//   const int comp_allowed = is_comp_ref_allowed(sb_type);
-//   switch (type) {
-//     case COMPOUND_AVERAGE: return comp_allowed;
-//     case COMPOUND_DIFFWTD:
-//       return comp_allowed && !is_thin_4xn_nx4_block(sb_type);
-//     case COMPOUND_WEDGE:
-//       return comp_allowed && av2_wedge_params_lookup[sb_type].wedge_types > 0;
-//     default: assert(0); return 0;
-//   }
-// }
-//
-// static INLINE int is_any_masked_compound_used(BLOCK_SIZE sb_type) {
-//   COMPOUND_TYPE comp_type;
-//   int i;
-//   if (!is_comp_ref_allowed(sb_type)) return 0;
-//   for (i = 0; i < COMPOUND_TYPES; i++) {
-//     comp_type = (COMPOUND_TYPE)i;
-//     if (is_masked_compound_type(comp_type) &&
-//         is_interinter_compound_used(comp_type, sb_type))
-//       return 1;
-//   }
-//   return 0;
-// }
+static INLINE int is_interinter_compound_used(COMPOUND_TYPE type,
+                                              BLOCK_SIZE sb_type) {
+  const int comp_allowed = is_comp_ref_allowed(sb_type);
+  switch (type) {
+    case COMPOUND_AVERAGE: return comp_allowed;
+    case COMPOUND_DIFFWTD:
+      return comp_allowed && !is_thin_4xn_nx4_block(sb_type);
+    case COMPOUND_WEDGE:
+      return comp_allowed && av2_wedge_params_lookup[sb_type].wedge_types > 0;
+    default: assert(0); return 0;
+  }
+}
+
+static INLINE int is_any_masked_compound_used(BLOCK_SIZE sb_type) {
+  COMPOUND_TYPE comp_type;
+  int i;
+  if (!is_comp_ref_allowed(sb_type)) return 0;
+  for (i = 0; i < COMPOUND_TYPES; i++) {
+    comp_type = (COMPOUND_TYPE)i;
+    if (is_masked_compound_type(comp_type) &&
+        is_interinter_compound_used(comp_type, sb_type))
+      return 1;
+  }
+  return 0;
+}
 
 static INLINE int get_wedge_types_lookup(BLOCK_SIZE sb_type) {
   return av2_wedge_params_lookup[sb_type].wedge_types;
