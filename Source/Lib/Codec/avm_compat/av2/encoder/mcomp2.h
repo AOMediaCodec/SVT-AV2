@@ -13,7 +13,7 @@
 #ifndef AVM_AV2_ENCODER_MCOMP_H_
 #define AVM_AV2_ENCODER_MCOMP_H_
 
-//#include "av2/common/mv.h"
+#include "av2/common/mv2.h"
 //#include "av2/encoder/block.h"
 //#include "av2/common/reconinter.h"
 
@@ -88,10 +88,10 @@ extern "C" {
 //int av2_mv_sign_cost(const int sign, const int comp, const MvCosts *mv_costs,
 //                     int weight, int round_bit, const int is_adaptive_mvd);
 //
-//int av2_mv_bit_cost(const MV *mv, const MV *ref_mv,
-//                    const MvSubpelPrecision pb_mv_precision,
-//                    const MvCosts *mv_costs, int weight,
-//                    const int is_adaptive_mvd);
+int av2_mv_bit_cost(const MV *mv, const MV *ref_mv,
+                    const MvSubpelPrecision pb_mv_precision,
+                    const MvCosts *mv_costs, int weight,
+                    const int is_adaptive_mvd);
 
 int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
                             const IntraBCMvCosts *mv_costs, int weight,
@@ -702,11 +702,11 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
 //         av2_is_subpelmv_in_range(sub_pel_mv_limits, dv) &&
 //         av2_is_dv_valid(dv, cm, xd, mi_row, mi_col, bsize, cm->mib_size_log2);
 //}
-//
-//// Returns the cost for signaling the index of compound weighted prediction
-//int av2_get_cwp_idx_cost(int8_t cwp_idx, const AV2_COMMON *const cm,
-//                         const MACROBLOCK *x);
-//
+
+// Returns the cost for signaling the index of compound weighted prediction
+int av2_get_cwp_idx_cost(int8_t cwp_idx, const AV2_COMMON *const cm,
+                         MB_MODE_INFO* mi, const ModeCosts* mode_costs);
+
 //// Returns the cost of using the current mv during the motion search
 //int av2_get_mv_err_cost(const MV *mv, const MV_COST_PARAMS *mv_cost_params);
 //

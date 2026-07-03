@@ -5088,13 +5088,13 @@ static int is_same_ref_frame(const MB_MODE_INFO *neighbor_mi,
           neighbor_mi->ref_frame[1] == mbmi->ref_frame[0]);
 }
 
-// static int is_same_ref_frame_for_this_ref_frame(
-//     const MB_MODE_INFO *neighbor_mi, const MV_REFERENCE_FRAME ref_frame) {
-//   return (is_inter_ref_frame(neighbor_mi->ref_frame[0]) &&
-//           neighbor_mi->ref_frame[0] == ref_frame) ||
-//          (is_inter_ref_frame(neighbor_mi->ref_frame[1]) &&
-//           neighbor_mi->ref_frame[1] == ref_frame);
-// }
+static int is_same_ref_frame_for_this_ref_frame(
+    const MB_MODE_INFO *neighbor_mi, const MV_REFERENCE_FRAME ref_frame) {
+  return (is_inter_ref_frame(neighbor_mi->ref_frame[0]) &&
+          neighbor_mi->ref_frame[0] == ref_frame) ||
+         (is_inter_ref_frame(neighbor_mi->ref_frame[1]) &&
+          neighbor_mi->ref_frame[1] == ref_frame);
+}
 
 int allow_extend_nb(const AV2_COMMON *cm, const MACROBLOCKD *xd,
                     const MB_MODE_INFO *mbmi, int *p_num_of_warp_neighbors) {
@@ -5182,63 +5182,63 @@ int allow_extend_nb(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   }
 }
 
-// uint8_t av2_is_warp_causal_allowed(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                                    const MV_REFERENCE_FRAME ref_frame) {
-//   const TileInfo *const tile = &xd->tile;
-//
-//   POSITION mi_pos;
-//   MVP_UNIT_STATUS row_smvp_state[4] = { 0 };
-//   get_row_smvp_states(cm, xd, row_smvp_state);
-//
-//   // left
-//   mi_pos.row = xd->height - 1;
-//   mi_pos.col = -1;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
-//       return 1;
-//     }
-//   }
-//
-//   // up
-//   mi_pos.row = row_smvp_state[0].row_offset;
-//   mi_pos.col = row_smvp_state[0].col_offset;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
-//       row_smvp_state[0].is_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
-//       return 1;
-//     }
-//   }
-//
-//   // left
-//   mi_pos.row = 0;
-//   mi_pos.col = -1;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
-//       return 1;
-//     }
-//   }
-//
-//   // up
-//   mi_pos.row = row_smvp_state[1].row_offset;
-//   mi_pos.col = row_smvp_state[1].col_offset;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
-//       row_smvp_state[1].is_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
-//       return 1;
-//     }
-//   }
-//
-//   return 0;
-// }
-//
+uint8_t av2_is_warp_causal_allowed(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                                   const MV_REFERENCE_FRAME ref_frame) {
+  const TileInfo *const tile = &xd->tile;
+
+  POSITION mi_pos;
+  MVP_UNIT_STATUS row_smvp_state[4] = { 0 };
+  get_row_smvp_states(cm, xd, row_smvp_state);
+
+  // left
+  mi_pos.row = xd->height - 1;
+  mi_pos.col = -1;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
+      return 1;
+    }
+  }
+
+  // up
+  mi_pos.row = row_smvp_state[0].row_offset;
+  mi_pos.col = row_smvp_state[0].col_offset;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
+      row_smvp_state[0].is_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
+      return 1;
+    }
+  }
+
+  // left
+  mi_pos.row = 0;
+  mi_pos.col = -1;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) && xd->left_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
+      return 1;
+    }
+  }
+
+  // up
+  mi_pos.row = row_smvp_state[1].row_offset;
+  mi_pos.col = row_smvp_state[1].col_offset;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
+      row_smvp_state[1].is_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    if (is_same_ref_frame_for_this_ref_frame(neighbor_mi, ref_frame)) {
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
 // static AVM_INLINE POSITION get_pos_from_pos_idx(const AV2_COMMON *cm,
 //                                                 const MACROBLOCKD *xd,
 //                                                 int pos_idx) {

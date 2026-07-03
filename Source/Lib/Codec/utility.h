@@ -101,7 +101,7 @@ const CodedBlockStats* svt_aom_get_coded_blk_stats(const uint32_t cu_idx);
 #define CLIP3(min_val, max_val, a) (((a) < (min_val)) ? (min_val) : (((a) > (max_val)) ? (max_val) : (a)))
 #define CLIP3EQ(min_val, max_val, a) (((a) <= (min_val)) ? (min_val) : (((a) >= (max_val)) ? (max_val) : (a)))
 #define BITDEPTH_MIDRANGE_VALUE(precision) (1 << ((precision) - 1))
-#define ABS(a) (((a) < 0) ? (-(a)) : (a))
+//#define ABS(a) (((a) < 0) ? (-(a)) : (a))
 #define SVT_ABS_DIFF(a, b) ((a) > (b) ? ((a) - (b)) : ((b) - (a)))
 #define SVT_DIFF_SQR(a, b) (((a) - (b)) * ((a) - (b)))
 #define SQR(x) ((x) * (x))

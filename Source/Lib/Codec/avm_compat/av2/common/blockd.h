@@ -238,11 +238,11 @@ static INLINE int have_newmv_in_each_reference(PREDICTION_MODE mode) {
          mode == NEW_NEWMV;
 }
 
-// // return whether current mode is joint AMVD coding mode
-// static INLINE int is_joint_amvd_coding_mode(PREDICTION_MODE mode,
-//                                             int use_amvd) {
-//   return (mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW) && use_amvd;
-// }
+// return whether current mode is joint AMVD coding mode
+static INLINE int is_joint_amvd_coding_mode(PREDICTION_MODE mode,
+                                            int use_amvd) {
+  return (mode == JOINT_NEWMV || mode == JOINT_NEWMV_OPTFLOW) && use_amvd;
+}
 
 // // Scale the MVD for joint MVD coding mode based on the jmvd_scale_mode.
 // // The supported scale modes for JOINT_NEWMV mode is 0, 1, 2, 3, and 4.
@@ -505,11 +505,11 @@ typedef struct MB_MODE_INFO {
   /*! The mv_precision used by the given partition block. */
   MvSubpelPrecision pb_mv_precision;
   /*! The most probable mv_precision used by the given partition block. */
-  //MvSubpelPrecision most_probable_pb_mv_precision;
+  MvSubpelPrecision most_probable_pb_mv_precision;
   /*!
    * The precision_set of the current frame.
    */
-  //uint8_t mb_precision_set;
+  uint8_t mb_precision_set;
 
   /*! \brief The flag to signal if DMVR is used for the inter prediction. */
   uint8_t refinemv_flag;
@@ -519,9 +519,9 @@ typedef struct MB_MODE_INFO {
   /*! \brief Number of samples used by spatial warp prediction */
   uint8_t num_proj_ref[2];
   /*! \brief The parameters used in warp motion mode. */
-  //WarpedMotionParams wm_params[2];
+  WarpedMotionParams wm_params[2];
   /*! \brief The type of intra mode used by inter-intra */
-  //INTERINTRA_MODE interintra_mode;
+  INTERINTRA_MODE interintra_mode;
   /*! \brief The type of wedge used in interintra mode. */
   int8_t interintra_wedge_index;
   /*! \brief The type of boundary used in interintra mode.
@@ -3376,27 +3376,27 @@ static INLINE int is_tip_allowed_bsize(const MB_MODE_INFO *mbmi) {
          (AVMMIN(block_size_wide[bsize], block_size_high[bsize]) >= 8);
 }
 
-// static INLINE int is_interintra_allowed_bsize(const BLOCK_SIZE bsize) {
-//   return bsize >= BLOCK_8X8 &&
-//          AVMMAX(block_size_wide[bsize], block_size_high[bsize]) <= 64;
-// }
+static INLINE int is_interintra_allowed_bsize(const BLOCK_SIZE bsize) {
+  return bsize >= BLOCK_8X8 &&
+         AVMMAX(block_size_wide[bsize], block_size_high[bsize]) <= 64;
+}
 
-// static INLINE int is_interintra_allowed_mode(const PREDICTION_MODE mode) {
-//   return (mode >= SINGLE_INTER_MODE_START) && (mode < SINGLE_INTER_MODE_END);
-// }
+static INLINE int is_interintra_allowed_mode(const PREDICTION_MODE mode) {
+  return (mode >= SINGLE_INTER_MODE_START) && (mode < SINGLE_INTER_MODE_END);
+}
 
-// static INLINE int is_interintra_allowed_ref(const MV_REFERENCE_FRAME rf[2]) {
-//   if (is_tip_ref_frame(rf[0])) return 0;
-//   return is_inter_ref_frame(rf[0]) && !is_inter_ref_frame(rf[1]);
-// }
+static INLINE int is_interintra_allowed_ref(const MV_REFERENCE_FRAME rf[2]) {
+  if (is_tip_ref_frame(rf[0])) return 0;
+  return is_inter_ref_frame(rf[0]) && !is_inter_ref_frame(rf[1]);
+}
 
-// static INLINE int is_interintra_allowed(const MB_MODE_INFO *mbmi) {
-//   if (mbmi->mode == WARPMV) return 0;
-//   if (mbmi->mode == WARP_NEWMV) return 0;
-//   return is_interintra_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y]) &&
-//          is_interintra_allowed_mode(mbmi->mode) &&
-//          is_interintra_allowed_ref(mbmi->ref_frame) && mbmi->bawp_flag[0] == 0;
-// }
+static INLINE int is_interintra_allowed(const MB_MODE_INFO *mbmi) {
+  if (mbmi->mode == WARPMV) return 0;
+  if (mbmi->mode == WARP_NEWMV) return 0;
+  return is_interintra_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y]) &&
+         is_interintra_allowed_mode(mbmi->mode) &&
+         is_interintra_allowed_ref(mbmi->ref_frame) && mbmi->bawp_flag[0] == 0;
+}
 
 // static INLINE int is_interintra_pred(const MB_MODE_INFO *mbmi) {
 //   assert(IMPLIES(is_interintra_mode(mbmi), mbmi->ref_frame[1] == NONE_FRAME));
@@ -3560,18 +3560,18 @@ static INLINE int av2_get_max_eob(TX_SIZE tx_size) {
 //   return partition_tree->sub_tree[idx];
 // }
 
-// // check whether compound weighted prediction can be allowed
-// static INLINE int is_cwp_allowed(const MB_MODE_INFO *mbmi) {
-//   if (mbmi->refinemv_flag) return 0;
-//   if (mbmi->skip_mode) return 1;
-//   int use_cwp = has_second_ref(mbmi) && mbmi->mode < NEAR_NEARMV_OPTFLOW &&
-//                 mbmi->interinter_comp.type == COMPOUND_AVERAGE &&
-//                 mbmi->motion_mode == SIMPLE_TRANSLATION;
-//   use_cwp &=
-//       (mbmi->mode == NEAR_NEARMV || is_joint_mvd_coding_mode(mbmi->mode));
-//   use_cwp &= (mbmi->jmvd_scale_mode == 0);
-//   return use_cwp;
-// }
+// check whether compound weighted prediction can be allowed
+static INLINE int is_cwp_allowed(const MB_MODE_INFO *mbmi) {
+  if (mbmi->refinemv_flag) return 0;
+  if (mbmi->skip_mode) return 1;
+  int use_cwp = has_second_ref(mbmi) && mbmi->mode < NEAR_NEARMV_OPTFLOW &&
+                mbmi->interinter_comp.type == COMPOUND_AVERAGE &&
+                mbmi->motion_mode == SIMPLE_TRANSLATION;
+  use_cwp &=
+      (mbmi->mode == NEAR_NEARMV || is_joint_mvd_coding_mode(mbmi->mode));
+  use_cwp &= (mbmi->jmvd_scale_mode == 0);
+  return use_cwp;
+}
 // // Return the index for compound weighted prediction
 // static INLINE int8_t get_cwp_idx(const MB_MODE_INFO *mbmi) {
 //   assert(mbmi->cwp_idx <= CWP_MAX && mbmi->cwp_idx >= CWP_MIN);

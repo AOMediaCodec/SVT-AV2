@@ -516,7 +516,9 @@ static int is_inter_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mb
 // read_ref_frames from section 5.20.7.10 in spec
 static int get_ref_frame_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
-
+    if (mbmi->skip_mode) {
+        return rate;
+    }
     if (is_tip_allowed(cm, xd)) {
         const int is_tip = is_tip_ref_frame(mbmi->ref_frame[0]);
         const int tip_ctx = get_tip_ctx(xd);
@@ -551,6 +553,9 @@ static int cost_prediction_mode(const ModeCosts* const mode_costs,
     PREDICTION_MODE mode, const AV2_COMMON* cm,
     const MB_MODE_INFO* const mbmi,
     const MACROBLOCKD* xd, int16_t mode_context) {
+    if (mbmi->skip_mode /*TODO: Add SEG_LVL_SKIP check*/) {
+        return 0;
+    }
     int amvd_index = amvd_mode_to_index(mbmi->mode);
     int amvd_ctx = get_amvd_context(xd);
     int amvd_mode_cost =
@@ -648,9 +653,370 @@ static int cost_prediction_mode(const ModeCosts* const mode_costs,
         amvd_mode_cost + warp_mode_cost + bawp_rate);
 }
 
-// inter_block_mode_info from section 5.20.7.6 in spec
-static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+// Compute the cost of a single warp-delta parameter.
+static int cost_warp_delta_param(int index, int coded_value,
+    const ModeCosts* mode_costs,
+    int max_coded_index) {
+    assert(2 <= index && index <= 5);
+    int index_type = (index == 2 || index == 5) ? 0 : 1;
+    int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
+    int cost =
+        mode_costs
+        ->warp_delta_param_cost[index_type][coded_value >= coded_value_low_max
+        ? coded_value_low_max
+        : coded_value];
+
+    if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW &&
+        coded_value >= coded_value_low_max) {
+        cost += mode_costs->warp_delta_param_high_cost[index_type][coded_value - 7];
+    }
+
+    return cost;
+}
+
+// TODO: enable when warp delta is added
+//int av2_cost_warp_delta(const AV2_COMMON* cm, const MACROBLOCKD* xd,
+//    const MB_MODE_INFO* mbmi,
+//    const MB_MODE_INFO_EXT* mbmi_ext,
+//    const ModeCosts* mode_costs) {
+//    (void)xd;
+//    assert(allow_warp_parameter_signaling(cm, mbmi));
+//    const WarpedMotionParams* params = &mbmi->wm_params[0];
+//    WarpedMotionParams base_params;
+//
+//    av2_get_warp_base_params(
+//        cm, mbmi, &base_params, NULL,
+//        mbmi_ext->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)]);
+//
+//    // The RDO stage should not give us a model which is not warpable.
+//    // Such models can still be signalled, but are effectively useless
+//    // as we'll just fall back to translational motion
+//    assert(!params->invalid);
+//
+//    int step_size = 0;
+//    int max_coded_index = 0;
+//    get_warp_model_steps(mbmi, &step_size, &max_coded_index);
+//
+//    int rate = 0;
+//
+//    rate +=
+//        mode_costs
+//        ->warp_precision_idx_cost[mbmi->sb_type[xd->tree_type == CHROMA_PART]]
+//        [mbmi->warp_precision_idx];
+//
+//    for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4);
+//        index++) {
+//        int32_t value = params->wmmat[index] - base_params.wmmat[index];
+//        int coded_value = (value / step_size);
+//        rate += cost_warp_delta_param(index, abs(coded_value), mode_costs,
+//            max_coded_index);
+//        if (coded_value) {
+//            rate += mode_costs->warp_param_sign_cost[coded_value < 0];
+//        }
+//    }
+//
+//    return rate;
+//}
+
+// Find the bit cost of signaling the warp_ref_idx
+static INLINE int get_warp_ref_idx_cost(const MB_MODE_INFO* mbmi,
+    const ModeCosts* mode_costs) {
+    if (mbmi->max_num_warp_candidates <= 1) {
+        assert(mbmi->warp_ref_idx == 0);
+        return 0;
+    }
+
+    int cost = 0;
+    int max_idx_bits = mbmi->max_num_warp_candidates - 1;
+    for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
+        int warp_ctx = 0;
+        int bit_ctx = bit_idx < 2 ? bit_idx : 2;
+        int codec_bit = (mbmi->warp_ref_idx != bit_idx);
+        cost += mode_costs->warp_ref_idx_cost[bit_ctx][warp_ctx][codec_bit];
+        if (mbmi->warp_ref_idx == bit_idx) break;
+    }
+    return cost;
+}
+
+static int get_wedge_cost(const BLOCK_SIZE bsize, const int8_t wedge_index,
+    const ModeCosts* mode_costs) {
+    (void)bsize;
+    assert(wedge_index >= 0 && wedge_index < MAX_WEDGE_TYPES);
+    const int wedge_angle = wedge_index_2_angle[wedge_index];
+    const int wedge_dist = wedge_index_2_dist[wedge_index];
+    const int wedge_quad = (wedge_angle / QUAD_WEDGE_ANGLES);
+    const int wedge_angle_in_quad = (wedge_angle % QUAD_WEDGE_ANGLES);
+    int wedge_cost = mode_costs->wedge_quad_cost[wedge_quad];
+    wedge_cost += mode_costs->wedge_angle_cost[wedge_quad][wedge_angle_in_quad];
+    if ((wedge_angle >= H_WEDGE_ANGLES) ||
+        (wedge_angle == WEDGE_90 || wedge_angle == WEDGE_0)) {
+        assert(wedge_dist != 0);
+        wedge_cost += mode_costs->wedge_dist_cost2[wedge_dist - 1];
+    }
+    else {
+        wedge_cost += mode_costs->wedge_dist_cost[wedge_dist];
+    }
+    return wedge_cost;
+}
+
+// read_motion_mode from section 5.20.7.14 in spec
+static int get_motion_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
+
+    int allowed_motion_modes = motion_mode_allowed(
+        cm, xd, NULL /*not used*/, mbmi);
+
+    BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+    MOTION_MODE motion_mode = mbmi->motion_mode;
+    bool continue_motion_mode_signaling =
+        (mbmi->mode != WARPMV && mbmi->mode != WARP_NEWMV);
+
+    if (continue_motion_mode_signaling &&
+        allowed_motion_modes & (1 << INTERINTRA)) {
+        rate +=
+            mode_costs->interintra_cost[size_group_lookup[bsize]]
+            [motion_mode == INTERINTRA];
+        if (motion_mode == INTERINTRA) {
+            // Note(rachelbarker): Costs for other interintra-related
+            // signaling are already accounted for by
+            // `av2_handle_inter_intra_mode`
+            rate += mode_costs->interintra_mode_cost[size_group_lookup[bsize]][mbmi->interintra_mode];
+            if (av2_is_wedge_used(bsize)) {
+                rate += mode_costs->wedge_interintra_cost[mbmi->use_wedge_interintra];
+                if (mbmi->use_wedge_interintra) {
+                    rate += get_wedge_cost(bsize, mbmi->interintra_wedge_index, mode_costs);
+                }
+            }
+            continue_motion_mode_signaling = false;
+        }
+    }
+
+    if (continue_motion_mode_signaling &&
+        allowed_motion_modes & (1 << WARP_CAUSAL)) {
+        const int ctx = av2_get_warp_causal_ctx(xd);
+        rate +=
+            mode_costs->warp_causal_cost[ctx][motion_mode == WARP_CAUSAL];
+    }
+
+    if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) &&
+        mbmi->mode == WARP_NEWMV) {
+        continue_motion_mode_signaling =
+            (allowed_motion_modes & (1 << WARP_CAUSAL)) ||
+            (allowed_motion_modes & (1 << WARP_DELTA));
+
+        if (continue_motion_mode_signaling &&
+            (allowed_motion_modes & (1 << WARP_EXTEND))) {
+            const int ctx = av2_get_warp_extend_ctx(xd);
+            rate +=
+                mode_costs
+                ->warp_extend_cost[ctx][motion_mode == WARP_EXTEND];
+            if (motion_mode == WARP_EXTEND) {
+                continue_motion_mode_signaling = false;
+            }
+        }
+
+        if (continue_motion_mode_signaling &&
+            (allowed_motion_modes & (1 << WARP_DELTA)) &&
+            (allowed_motion_modes & (1 << WARP_CAUSAL))) {
+            const int ctx = av2_get_warp_causal_ctx(xd);
+            rate +=
+                mode_costs
+                ->warp_causal_cost[ctx][motion_mode == WARP_CAUSAL];
+        }
+    }
+
+    if (mbmi->mode == WARPMV) {
+        assert(motion_mode == WARP_DELTA);
+        if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
+            rate +=
+                mode_costs
+                ->warpmv_with_mvd_flag_cost[mbmi->warpmv_with_mvd_flag];
+        }
+    }
+
+    if (motion_mode == WARP_DELTA) {
+        rate += get_warp_ref_idx_cost(mbmi, mode_costs);
+
+        // TODO: enable when warp delta is added
+        //if (allow_warp_parameter_signaling(cm, mbmi)) {
+        //    rate +=
+        //        av2_cost_warp_delta(cm, xd, mbmi, mbmi_ext, mode_costs);
+        //}
+
+        // The following line is commented out to remove a spurious
+        // static analysis warning. Uncomment when adding a new motion
+        // mode continue_motion_mode_signaling = false;
+    }
+
+    if (allow_warp_inter_intra(mbmi)) {
+        rate +=
+            mode_costs->warp_interintra_cost[size_group_lookup[bsize]]
+            [mbmi->warp_inter_intra];
+        if (mbmi->warp_inter_intra) {
+            rate += mode_costs->interintra_mode_cost[size_group_lookup[bsize]][mbmi->interintra_mode];
+            if (av2_is_wedge_used(bsize)) {
+                rate += mode_costs->wedge_interintra_cost[mbmi->use_wedge_interintra];
+                if (mbmi->use_wedge_interintra) {
+                    rate += get_wedge_cost(bsize, mbmi->interintra_wedge_index, mode_costs);
+                }
+            }
+        }
+    }
+
+    return rate;
+}
+
+// Returns MVD scaling cost for joint MVD coding mode.
+static INLINE int get_jmvd_scale_mode_cost(const MB_MODE_INFO* mbmi,
+    const ModeCosts* mode_costs) {
+    if (!is_joint_mvd_coding_mode(mbmi->mode)) return 0;
+
+    int jmvd_scale_mode_cost =
+        is_joint_amvd_coding_mode(mbmi->mode, mbmi->use_amvd)
+        ? mode_costs->jmvd_amvd_scale_mode_cost[mbmi->jmvd_scale_mode]
+        : mode_costs->jmvd_scale_mode_cost[mbmi->jmvd_scale_mode];
+
+    return jmvd_scale_mode_cost;
+}
+
+static INLINE int get_skip_drl_cost(int max_drl_bits, const MB_MODE_INFO* mbmi,
+    const ModeCosts* mode_costs) {
+    assert(get_ref_mv_idx(mbmi, 0) < max_drl_bits + 1);
+    assert(mbmi->skip_mode || is_tip_ref_frame(mbmi->ref_frame[0]));
+    if (!have_drl_index(mbmi->mode)) {
+        return 0;
+    }
+    int cost = 0;
+    const int ref_mv_idx = get_ref_mv_idx(mbmi, 0);
+    for (int idx = 0; idx < max_drl_bits; ++idx) {
+        if (!is_tip_ref_frame(mbmi->ref_frame[0])) {
+            cost +=
+                mode_costs->skip_drl_mode_cost[AVMMIN(idx, 2)][ref_mv_idx != idx];
+        }
+        else {
+            cost +=
+                mode_costs->tip_drl_mode_cost[AVMMIN(idx, 2)][ref_mv_idx != idx];
+        }
+        if (ref_mv_idx == idx) return cost;
+    }
+
+    return cost;
+}
+
+// Computes the bit cost of writing the DRL index with max_drl_bits possible
+// values. It will also guarantee a DRL cost of zero if the mode does not need
+// a DRL index.
+// Also see related function write_drl_idx() for more info.
+static int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MODE_INFO* mbmi,
+    const ModeCosts* mode_costs) {
+    if (is_tip_ref_frame(mbmi->ref_frame[0]) || mbmi->skip_mode) {
+        return get_skip_drl_cost(max_drl_bits, mbmi, mode_costs);
+    }
+
+    assert(get_ref_mv_idx(mbmi, 0) < max_drl_bits + 1);
+    assert(get_ref_mv_idx(mbmi, 1) < max_drl_bits + 1);
+    if (!have_drl_index(mbmi->mode)) {
+        return 0;
+    }
+    int16_t mode_ctx_pristine =
+        av2_mode_context_pristine(ctx->blk_ptr->mode_context, mbmi->ref_frame);
+    int cost = 0;
+    for (int ref_idx = 0; ref_idx < 1 + has_second_drl(mbmi); ref_idx++) {
+        for (int idx = 0; idx < max_drl_bits; ++idx) {
+            int drl_ctx = av2_drl_ctx(mode_ctx_pristine);
+            int ref_mv_idx = get_ref_mv_idx(mbmi, ref_idx);
+            if (ref_idx && mbmi->ref_frame[0] == mbmi->ref_frame[1] &&
+                mbmi->mode == NEAR_NEARMV && idx <= mbmi->ref_mv_idx[0])
+                continue;
+            switch (idx) {
+            case 0:
+                cost += mode_costs->drl_mode_cost[0][drl_ctx][ref_mv_idx != idx];
+                break;
+            case 1:
+                cost += mode_costs->drl_mode_cost[1][drl_ctx][ref_mv_idx != idx];
+                break;
+            default:
+                cost += mode_costs->drl_mode_cost[2][drl_ctx][ref_mv_idx != idx];
+                break;
+            }
+            if (ref_mv_idx == idx) break;
+        }
+    }
+    return cost;
+}
+
+static int cost_mv_precision(const ModeCosts* const mode_costs,
+    MvSubpelPrecision max_mv_precision,
+    MvSubpelPrecision pb_mv_precision,
+    const int down_ctx,
+    MvSubpelPrecision most_probable_pb_mv_precision,
+    const int mpp_flag_context,
+    const MB_MODE_INFO* mbmi) {
+    int flex_mv_cost = 0;
+    const int mpp_flag = (pb_mv_precision == most_probable_pb_mv_precision);
+    flex_mv_cost +=
+        (mode_costs->pb_block_mv_mpp_flag_costs[mpp_flag_context][mpp_flag]);
+
+    if (!mpp_flag) {
+        int down = av2_get_pb_mv_precision_index(mbmi);
+        assert(down >= 0);
+
+        flex_mv_cost +=
+            (mode_costs->pb_block_mv_precision_costs[down_ctx]
+                [max_mv_precision -
+                MV_PRECISION_HALF_PEL][down]);
+    }
+
+    return flex_mv_cost;
+}
+
+static INLINE int get_interinter_compound_mask_rate(
+    const MB_MODE_INFO* const mbmi, const ModeCosts* mode_costs) {
+    const COMPOUND_TYPE compound_type = mbmi->interinter_comp.type;
+    // This function will be called only for COMPOUND_WEDGE and COMPOUND_DIFFWTD
+    if (compound_type == COMPOUND_WEDGE) {
+        return av2_is_wedge_used(mbmi->sb_type[PLANE_TYPE_Y])
+            ? av2_cost_literal(1) +
+            get_wedge_cost(mbmi->sb_type[PLANE_TYPE_Y],
+                mbmi->interinter_comp.wedge_index, mode_costs)
+            : 0;
+    }
+    else {
+        assert(compound_type == COMPOUND_DIFFWTD);
+        return av2_cost_literal(1);
+    }
+}
+
+// Calculates the cost for compound type mask
+static INLINE int calc_masked_type_cost(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi,
+    const ModeCosts* mode_costs) {
+    int rate = 0;
+    const int comp_group_idx_ctx = get_comp_group_idx_context(cm, xd);
+
+    // Compound group index of average is 0
+    // Compound group index of wedge and diffwtd is 1
+    rate += mode_costs->comp_group_idx_cost[comp_group_idx_ctx][mbmi->comp_group_idx];
+
+    if (mbmi->interinter_comp.type == COMPOUND_AVERAGE) {
+        assert(mbmi->comp_group_idx == 0);
+        return rate;
+    }
+
+    assert(mbmi->comp_group_idx == 1);
+    assert(mbmi->interinter_comp.type == COMPOUND_WEDGE || mbmi->interinter_comp.type == COMPOUND_DIFFWTD);
+    // Compute the cost to signal compound index/type
+    rate += mode_costs->compound_type_cost[mbmi->interinter_comp.type - COMPOUND_WEDGE];
+
+    rate += get_interinter_compound_mask_rate(mbmi, mode_costs);
+
+    return rate;
+}
+
+// inter_block_mode_info from section 5.20.7.6 in spec
+static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+    AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+    int rate = 0;
+    const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
 
     rate += get_ref_frame_rate(ctx, cm, xd, mbmi, mode_costs);
 
@@ -658,10 +1024,72 @@ static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* 
         av2_mode_context_analyzer(ctx->blk_ptr->mode_context, mbmi->ref_frame);
     rate += cost_prediction_mode(mode_costs, mbmi->mode, cm, mbmi, xd, mode_ctx);
 
+    rate += get_motion_mode_rate(cm, xd, mbmi, mode_costs);
+
+    rate += get_jmvd_scale_mode_cost(mbmi, mode_costs);
+
+    rate += get_drl_cost(ctx, cm->features.max_drl_bits, mbmi, mode_costs);
+
+    // MV precision signaling cost
+    if (is_pb_mv_precision_active(cm, mbmi, bsize)) {
+        const int down_ctx = av2_get_pb_mv_precision_down_context(cm, xd);
+        const int mpp_flag_context = av2_get_mpp_flag_context(cm, xd);
+        rate += cost_mv_precision(
+            mode_costs, mbmi->max_mv_precision, mbmi->pb_mv_precision, down_ctx,
+            mbmi->most_probable_pb_mv_precision, mpp_flag_context, mbmi);
+    }
+
+    // MV diff costs
+    const MvCosts* mv_costs = &ctx->md_rate_est_ctx->mv_costs;
+    int is_adaptive_mvd = enable_adaptive_mvd_resolution(cm, mbmi);
+    const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
+    if ((mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag) ||
+        have_newmv_in_each_reference(mbmi->mode) ||
+        mbmi->mode == NEW_NEARMV || mbmi->mode == NEW_NEARMV_OPTFLOW ||
+        (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 0)) {
+        int_mv ref_mv = cand_bf->cand->av2_pred_mv[0];
+        rate += av2_mv_bit_cost(&mbmi->mv[0].as_mv, &ref_mv.as_mv,
+            mbmi->pb_mv_precision, mv_costs, MV_COST_WEIGHT,
+            is_adaptive_mvd);
+    }
+    if ((have_newmv_in_each_reference(mbmi->mode) && has_second_ref(mbmi)) ||
+        mbmi->mode == NEAR_NEWMV || mbmi->mode == NEAR_NEWMV_OPTFLOW ||
+        (is_joint_mvd_coding_mode(mbmi->mode) && jmvd_base_ref_list == 1)) {
+        int_mv ref_mv = cand_bf->cand->av2_pred_mv[1];
+            rate += av2_mv_bit_cost(&mbmi->mv[1].as_mv, &ref_mv.as_mv,
+                mbmi->pb_mv_precision, mv_costs, MV_COST_WEIGHT,
+                is_adaptive_mvd);
+    }
+
+    // refine MV rate
+    if (switchable_refinemv_flag(cm, mbmi)) {
+        rate +=
+            mode_costs->refinemv_flag_cost[av2_get_refinemv_context(
+                cm, xd, bsize)][mbmi->refinemv_flag];
+    }
+
+    // compound type rate
+    const int is_compound = has_second_ref(mbmi);
+    const int masked_compound_used = (is_compound && !is_thin_4xn_nx4_block(bsize)) &&
+        !mbmi->skip_mode &&
+        is_any_masked_compound_used(bsize) &&
+        cm->seq_params.enable_masked_compound &&
+        !is_joint_mvd_coding_mode(mbmi->mode) &&
+        (!mbmi->refinemv_flag || !switchable_refinemv_flag(cm, mbmi)) &&
+        !opfl_allowed_cur_pred_mode(cm, xd, mbmi);
+    if (masked_compound_used) {
+        calc_masked_type_cost(cm, xd, mbmi, mode_costs);
+    }
+
+    if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode) {
+        rate += av2_get_cwp_idx_cost(mbmi->cwp_idx, cm, mbmi, mode_costs);
+    }
+
     return rate;
 }
 // inter_frame_mode_info from section 5.20.7.1 in spec
-static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
+static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
+    AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
 
     // read_skip_mode()
@@ -677,7 +1105,7 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, 
         const IntraBCMvCosts* dv_costs = &ctx->md_rate_est_ctx->dv_costs;
         get_intrabc_info_rate(cm, xd, mbmi, mode_costs, dv_costs);
     } else if (is_inter) {
-        get_inter_block_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+        get_inter_block_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     } else {
 
     }
@@ -705,7 +1133,7 @@ uint64_t svt_aom_inter_fast_cost(PictureControlSet* pcs, ModeDecisionContext* ct
     }
     else {
         // inter_frame_mode_info from section 5.20.7.1 in spec
-        rate += inter_frame_mode_info_rate(ctx, cm, xd, mbmi, mode_costs);
+        rate += inter_frame_mode_info_rate(ctx, cand_bf, cm, xd, mbmi, mode_costs);
     }
     // return 1 b/c cost can't be 0
     cand_bf->fast_luma_rate   = 1;

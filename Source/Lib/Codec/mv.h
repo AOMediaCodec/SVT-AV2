@@ -65,42 +65,6 @@ typedef struct CandidateMv {
     int32_t weight;
 } CandidateMv;
 
-// Get the number of shell class for a given precision
-static INLINE int get_default_num_shell_class(MvSubpelPrecision precision) {
-    return (MAX_NUM_SHELL_CLASS - (MV_PRECISION_ONE_EIGHTH_PEL - precision));
-}
-
-// Split the number of shell class into two
-static INLINE void split_num_shell_class(const int num_mv_class, int* num_mv_class_0, int* num_mv_class_1) {
-    *num_mv_class_0 = num_mv_class >> 1;
-    *num_mv_class_1 = num_mv_class - *num_mv_class_0;
-}
-
-static INLINE void full_pel_lower_mv_precision_one_comp(int* comp_value, MvSubpelPrecision precision, int is_max) {
-    if (precision >= MV_PRECISION_ONE_PEL) {
-        return;
-    }
-    // declare shift as unsigned to avoid warnings about shifting by a negative value
-    const unsigned int shift = MV_PRECISION_ONE_PEL - precision;
-    assert(shift <= (MV_PRECISION_ONE_PEL - MV_PRECISION_8_PEL));
-    const int radix = (1 << shift);
-    int       value = *comp_value;
-    int       mod   = (value % radix);
-    if (mod != 0) {
-        if (mod < 0) {
-            value -= mod;
-        } else {
-            value += (radix - abs(mod));
-        }
-
-        if (is_max) {
-            value -= radix;
-        }
-        // cppcheck-suppress shiftNegative
-        *comp_value = clamp(value, GET_MV_RAWPEL(MV_LOW) + radix, GET_MV_RAWPEL(MV_UPP) - radix);
-    }
-}
-
 static AOM_INLINE Mv get_fullmv_from_mv(const Mv* subpel_mv) {
     const Mv full_mv = {{(int16_t)GET_MV_RAWPEL(subpel_mv->x), (int16_t)GET_MV_RAWPEL(subpel_mv->y)}};
     return full_mv;

@@ -370,6 +370,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_FUNCTIONS(svt_aom_sub_pixel_variance8x4, svt_aom_sub_pixel_variance8x4_c, NULL, NULL, svt_aom_sub_pixel_variance8x4_sse2, NULL, svt_aom_sub_pixel_variance8x4_ssse3, NULL, NULL, NULL, NULL, NULL);
     SET_FUNCTIONS(svt_aom_sub_pixel_variance8x8, svt_aom_sub_pixel_variance8x8_c, NULL, NULL, svt_aom_sub_pixel_variance8x8_sse2, NULL, svt_aom_sub_pixel_variance8x8_ssse3, NULL, NULL, NULL, NULL, NULL);
 
+    SET_ONLY_C(avm_convolve_copy, avm_convolve_copy_c);
     //QIQ
     //transform
     SET_SSE41(svt_av2_fwd_txfm2d_4x4, svt_av2_transform_two_d_4x4_c, svt_av2_fwd_txfm2d_4x4_sse4_1);
@@ -689,6 +690,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON_NEON_DOTPROD(svt_aom_sub_pixel_variance8x4, svt_aom_sub_pixel_variance8x4_c, svt_aom_sub_pixel_variance8x4_neon, svt_aom_sub_pixel_variance8x4_neon_dotprod);
     SET_NEON_NEON_DOTPROD(svt_aom_sub_pixel_variance8x8, svt_aom_sub_pixel_variance8x8_c, svt_aom_sub_pixel_variance8x8_neon, svt_aom_sub_pixel_variance8x8_neon_dotprod);
 
+    SET_ONLY_C(avm_convolve_copy, avm_convolve_copy_c);
     //QIQ
     //transform
     SET_NEON(svt_av2_fwd_txfm2d_4x4, svt_av2_transform_two_d_4x4_c, svt_av2_fwd_txfm2d_4x4_neon);
@@ -991,6 +993,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_sub_pixel_variance8x4, svt_aom_sub_pixel_variance8x4_c);
     SET_ONLY_C(svt_aom_sub_pixel_variance8x8, svt_aom_sub_pixel_variance8x8_c);
 
+    SET_ONLY_C(avm_convolve_copy, avm_convolve_copy_c);
     //QIQ
     //transform
     SET_ONLY_C(svt_av2_fwd_txfm2d_4x4, svt_av2_transform_two_d_4x4_c);
