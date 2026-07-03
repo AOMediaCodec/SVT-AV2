@@ -45,9 +45,10 @@ extern "C" {
 //
 //#define SEARCH_RANGE_8P 3
 //#define SEARCH_GRID_STRIDE_8P (2 * SEARCH_RANGE_8P + 1)
-//#define SEARCH_GRID_CENTER_8P \
-//  (SEARCH_RANGE_8P * SEARCH_GRID_STRIDE_8P + SEARCH_RANGE_8P)
-//
+/*
+#define SEARCH_GRID_CENTER_8P \
+  (SEARCH_RANGE_8P * SEARCH_GRID_STRIDE_8P + SEARCH_RANGE_8P)
+*/
 //// motion search site
 //typedef struct search_site {
 //  FULLPEL_MV mv;

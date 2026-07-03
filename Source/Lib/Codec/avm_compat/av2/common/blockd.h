@@ -286,9 +286,9 @@ static INLINE int have_drl_index(PREDICTION_MODE mode) {
   return have_nearmv_in_inter_mode(mode) || have_newmv_in_inter_mode(mode);
 }
 
-// static INLINE int is_masked_compound_type(COMPOUND_TYPE type) {
-//   return (type == COMPOUND_WEDGE || type == COMPOUND_DIFFWTD);
-// }
+static INLINE int is_masked_compound_type(COMPOUND_TYPE type) {
+  return (type == COMPOUND_WEDGE || type == COMPOUND_DIFFWTD);
+}
 
 // /* For keyframes, intra block modes are predicted by the (already decoded)
 //    modes for the Y blocks to the left and above us; for interframes, there

@@ -805,7 +805,6 @@ enum {
     MD_COMP_TYPES,
 } UENUM1BYTE(MD_COMP_TYPE);
 
-#define COMPOUND_TYPE CompoundType
 #define MAX_DIFFWTD_MASK_BITS 1
 
 typedef struct {

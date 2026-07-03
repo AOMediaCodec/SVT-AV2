@@ -21,13 +21,13 @@ extern "C" {
 #define INTRA_DIP_HAS_TRANSPOSE 1
 
 static INLINE int av2_intra_dip_modes(BLOCK_SIZE bsize) {
-  (void)bsize;
-  return INTRA_DIP_MODE_CNT;
+    (void)bsize;
+    return INTRA_DIP_MODE_CNT;
 }
 
 static INLINE int av2_intra_dip_has_transpose(BLOCK_SIZE bsize) {
-  (void)bsize;
-  return INTRA_DIP_HAS_TRANSPOSE;
+    (void)bsize;
+    return INTRA_DIP_HAS_TRANSPOSE;
 }
 
 //void av2_highbd_intra_dip_predictor(int mode, uint16_t *dst, int dst_stride,
@@ -43,4 +43,4 @@ static INLINE int av2_intra_dip_has_transpose(BLOCK_SIZE bsize) {
 #ifdef __cplusplus
 }
 #endif
-#endif  // AVM_AV2_COMMON_INTRA_DIP_H_
+#endif // AVM_AV2_COMMON_INTRA_DIP_H_

@@ -616,6 +616,7 @@ static uint8_t ii_size_scales[BLOCK_SIZES_ALL] = {
     4,  4,  2,  2,
 };
 /* clang-format on */
+
 /* clang-format off */
 
 static AVM_INLINE void build_smooth_interintra_mask(uint8_t *mask, int stride,
