@@ -365,6 +365,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->def_max_drl_bits                        = 3;
     p->def_max_bvp_drl_bits                    = 3;
     p->num_same_ref_compound                   = 0;
+    p->enable_adaptive_mvd                     = 0;
     p->force_screen_content_tools              = 2; /* adaptive */
     p->force_integer_mv                        = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;
@@ -430,7 +431,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.allow_parity_hiding = 0;
     cm->features.reduced_tx_set_used = 0;
     cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
-    cm->features.fr_mv_precision = cm->features.most_probable_fr_mv_precision = MV_PRECISION_QTR_PEL;
+    cm->features.fr_mv_precision = cm->features.most_probable_fr_mv_precision = MV_PRECISION_ONE_EIGHTH_PEL;//MV_PRECISION_QTR_PEL;
     cm->features.cur_frame_force_integer_mv                                   = 0;
     cm->features.use_pb_mv_precision                                          = 0;
     cm->features.enabled_motion_modes                                         = cm->seq_params.seq_enabled_motion_modes;

@@ -339,13 +339,13 @@ static INLINE int16_t get_index_from_amvd_mvd(int this_mvd_comp) {
   return index;
 }
 
-// // Get the MVD value from the index for AMVD mode
-// static INLINE int get_mvd_from_amvd_index(int index) {
-//   int this_mvd_comp = 0;
-//   this_mvd_comp = amvd_index_to_mvd[abs(index)];
-//   this_mvd_comp = index < 0 ? -1 * this_mvd_comp : this_mvd_comp;
-//   return this_mvd_comp;
-// }
+// Get the MVD value from the index for AMVD mode
+static INLINE int get_mvd_from_amvd_index(int index) {
+  int this_mvd_comp = 0;
+  this_mvd_comp = amvd_index_to_mvd[abs(index)];
+  this_mvd_comp = index < 0 ? -1 * this_mvd_comp : this_mvd_comp;
+  return this_mvd_comp;
+}
 
 // // Check if the MVD is valid for AMVD mode or not
 // static INLINE int is_valid_amvd_mvd(const MV mvd) {
