@@ -25,7 +25,7 @@
 #include "av2/common/common.h"
 //#include "av2/common/filter.h"
 #include "av2/common/mvref_common.h"
-//#include "av2/common/reconinter.h"
+#include "av2/common/reconinter.h"
 
 //#include "av2/common/cost.h"
 //#include "av2/encoder/encoder.h"
@@ -525,24 +525,24 @@ static INLINE int get_vq_mvd_cost(const MV mv_diff,
   return total_cost;
 }
 
-//static INLINE int get_mv_cost_with_precision(
-//    const MV mv, const MV ref_mv, const MvSubpelPrecision pb_mv_precision,
-//    const int is_adaptive_mvd, const int is_ibc_cost, const MvCosts *mv_costs,
-//    int weight, int round_bits) {
-//  MV low_prec_ref_mv = ref_mv;
-//  if (!is_adaptive_mvd && pb_mv_precision < MV_PRECISION_HALF_PEL)
-//    lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
-//  const MV diff = { mv.row - low_prec_ref_mv.row,
-//                    mv.col - low_prec_ref_mv.col };
-//  assert(IMPLIES(!is_adaptive_mvd,
-//                 is_this_mv_precision_compliant(diff, pb_mv_precision)));
-//
-//  return (int)ROUND_POWER_OF_TWO_64(
-//      (int64_t)get_vq_mvd_cost(diff, pb_mv_precision, mv_costs, is_adaptive_mvd,
-//                               is_ibc_cost, NULL) *
-//          weight,
-//      round_bits);
-//}
+static INLINE int get_mv_cost_with_precision(
+    const MV mv, const MV ref_mv, const MvSubpelPrecision pb_mv_precision,
+    const int is_adaptive_mvd, const int is_ibc_cost, const MvCosts *mv_costs,
+    int weight, int round_bits) {
+  MV low_prec_ref_mv = ref_mv;
+  if (!is_adaptive_mvd && pb_mv_precision < MV_PRECISION_HALF_PEL)
+    lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
+  const MV diff = { mv.row - low_prec_ref_mv.row,
+                    mv.col - low_prec_ref_mv.col };
+  assert(IMPLIES(!is_adaptive_mvd,
+                 is_this_mv_precision_compliant(diff, pb_mv_precision)));
+
+  return (int)ROUND_POWER_OF_TWO_64(
+      (int64_t)get_vq_mvd_cost(diff, pb_mv_precision, mv_costs, is_adaptive_mvd,
+                               is_ibc_cost, NULL) *
+          weight,
+      round_bits);
+}
 
 static INLINE int get_intrabc_mv_cost_with_precision(
     const MV diff, const IntraBCMvCosts *dv_costs, int weight, int round_bits,
@@ -567,22 +567,22 @@ static INLINE int get_intrabc_mv_cost_with_precision(
 //  }
 //  return 0;
 //}
-//
-//// Returns the cost of encoding the motion vector diff := *mv - *ref. The cost
-//// is defined as the rate required to encode diff * weight, rounded to the
-//// nearest 2 ** 7.
-//// This is NOT used during motion compensation.
-//int av2_mv_bit_cost(const MV *mv, const MV *ref_mv,
-//                    const MvSubpelPrecision pb_mv_precision,
-//                    const MvCosts *mv_costs, int weight,
-//                    const int is_adaptive_mvd) {
-//  // For ibc block this function should not be called
-//  const int is_ibc_cost = 0;
-//
-//  return get_mv_cost_with_precision(*mv, *ref_mv, pb_mv_precision,
-//                                    is_adaptive_mvd, is_ibc_cost, mv_costs,
-//                                    weight, 7);
-//}
+
+// Returns the cost of encoding the motion vector diff := *mv - *ref. The cost
+// is defined as the rate required to encode diff * weight, rounded to the
+// nearest 2 ** 7.
+// This is NOT used during motion compensation.
+int av2_mv_bit_cost(const MV *mv, const MV *ref_mv,
+                    const MvSubpelPrecision pb_mv_precision,
+                    const MvCosts *mv_costs, int weight,
+                    const int is_adaptive_mvd) {
+  // For ibc block this function should not be called
+  const int is_ibc_cost = 0;
+
+  return get_mv_cost_with_precision(*mv, *ref_mv, pb_mv_precision,
+                                    is_adaptive_mvd, is_ibc_cost, mv_costs,
+                                    weight, 7);
+}
 
 int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
                             const IntraBCMvCosts *mv_costs, int weight,
@@ -2552,26 +2552,24 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
 //
 //  return var;
 //}
-//
-//// Get the cost for compound weighted prediction
-//int av2_get_cwp_idx_cost(int8_t cwp_idx, const AV2_COMMON *const cm,
-//                         const MACROBLOCK *x) {
-//  assert(cwp_idx >= CWP_MIN && cwp_idx <= CWP_MAX);
-//  const MACROBLOCKD *xd = &x->e_mbd;
-//  MB_MODE_INFO *mi = xd->mi[0];
-//  int cost = 0;
-//  int bit_cnt = 0;
-//  const int ctx = 0;
-//
-//  const int8_t final_idx = get_cwp_coding_idx(cwp_idx, 1, cm, mi);
-//  for (int idx = 0; idx < MAX_CWP_NUM - 1; ++idx) {
-//    cost += x->mode_costs.cwp_idx_cost[ctx][bit_cnt][final_idx != idx];
-//    if (final_idx == idx) return cost;
-//    ++bit_cnt;
-//  }
-//  return cost;
-//}
-//
+
+// Get the cost for compound weighted prediction
+int av2_get_cwp_idx_cost(int8_t cwp_idx, const AV2_COMMON *const cm,
+    MB_MODE_INFO* mi, const ModeCosts* mode_costs) {
+  assert(cwp_idx >= CWP_MIN && cwp_idx <= CWP_MAX);
+  int cost = 0;
+  int bit_cnt = 0;
+  const int ctx = 0;
+
+  const int8_t final_idx = get_cwp_coding_idx(cwp_idx, 1, cm, mi);
+  for (int idx = 0; idx < MAX_CWP_NUM - 1; ++idx) {
+    cost += mode_costs->cwp_idx_cost[ctx][bit_cnt][final_idx != idx];
+    if (final_idx == idx) return cost;
+    ++bit_cnt;
+  }
+  return cost;
+}
+
 //void av2_init_ref_mv(MV_COST_PARAMS *mv_cost_params, const MV *ref_mv) {
 //  mv_cost_params->ref_mv = ref_mv;
 //  mv_cost_params->full_ref_mv = get_fullmv_from_mv(ref_mv);

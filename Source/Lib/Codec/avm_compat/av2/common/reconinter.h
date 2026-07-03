@@ -15,6 +15,7 @@
 
 #include "av2/common/av2_common_int.h"
 #include "av2/common/convolve2.h"
+#include "av2/common/mvref_common.h"
 // #include "av2/common/filter.h"
 // #include "av2/common/warped_motion.h"
 #include "avm/avm_integer.h"
@@ -53,15 +54,15 @@ struct scale_factors {
 #ifdef __cplusplus
 extern "C" {
 #endif
-//
-// #define MAX_WEDGE_SIZE_LOG2 6  // 64x64
-// #define MAX_WEDGE_SIZE (1 << MAX_WEDGE_SIZE_LOG2)
-// #define MAX_WEDGE_SQUARE (MAX_WEDGE_SIZE * MAX_WEDGE_SIZE)
-//
-// #define MAX_WEDGE_BOUNDARY_TYPES 2
-//
-// #define WEDGE_WEIGHT_BITS 6
-//
+
+#define MAX_WEDGE_SIZE_LOG2 6  // 64x64
+#define MAX_WEDGE_SIZE (1 << MAX_WEDGE_SIZE_LOG2)
+#define MAX_WEDGE_SQUARE (MAX_WEDGE_SIZE * MAX_WEDGE_SIZE)
+
+#define MAX_WEDGE_BOUNDARY_TYPES 2
+
+#define WEDGE_WEIGHT_BITS 6
+
 // static const int wedge_angle_dist_2_index[WEDGE_ANGLES][NUM_WEDGE_DIST] = {
 //   { -1, 0, 1, 2 },     // WEDGE_0
 //   { 3, 4, 5, 6 },      // WEDGE_14
@@ -84,73 +85,73 @@ extern "C" {
 //   { -1, 62, 63, 64 },  // WEDGE_333
 //   { -1, 65, 66, 67 },  // WEDGE_346
 // };
-//
-// static const int wedge_index_2_angle[MAX_WEDGE_TYPES] = {
-//   WEDGE_0,   WEDGE_0,   WEDGE_0,               // WEDGE_0
-//   WEDGE_14,  WEDGE_14,  WEDGE_14,  WEDGE_14,   // WEDGE_14
-//   WEDGE_27,  WEDGE_27,  WEDGE_27,  WEDGE_27,   // WEDGE_27
-//   WEDGE_45,  WEDGE_45,  WEDGE_45,  WEDGE_45,   // WEDGE_45
-//   WEDGE_63,  WEDGE_63,  WEDGE_63,  WEDGE_63,   // WEDGE_63
-//   WEDGE_90,  WEDGE_90,  WEDGE_90,              // WEDGE_90
-//   WEDGE_117, WEDGE_117, WEDGE_117, WEDGE_117,  // WEDGE_117
-//   WEDGE_135, WEDGE_135, WEDGE_135, WEDGE_135,  // WEDGE_135
-//   WEDGE_153, WEDGE_153, WEDGE_153, WEDGE_153,  // WEDGE_153
-//   WEDGE_166, WEDGE_166, WEDGE_166, WEDGE_166,  // WEDGE_166
-//   WEDGE_180, WEDGE_180, WEDGE_180,             // WEDGE_180
-//   WEDGE_194, WEDGE_194, WEDGE_194,             // WEDGE_194
-//   WEDGE_207, WEDGE_207, WEDGE_207,             // WEDGE_207
-//   WEDGE_225, WEDGE_225, WEDGE_225,             // WEDGE_225
-//   WEDGE_243, WEDGE_243, WEDGE_243,             // WEDGE_243
-//   WEDGE_270, WEDGE_270, WEDGE_270,             // WEDGE_270
-//   WEDGE_297, WEDGE_297, WEDGE_297,             // WEDGE_297
-//   WEDGE_315, WEDGE_315, WEDGE_315,             // WEDGE_315
-//   WEDGE_333, WEDGE_333, WEDGE_333,             // WEDGE_333
-//   WEDGE_346, WEDGE_346, WEDGE_346              // WEDGE_346
-// };
-//
-// static const int wedge_index_2_dist[MAX_WEDGE_TYPES] = {
-//   1, 2, 3,     // WEDGE_0
-//   0, 1, 2, 3,  // WEDGE_14
-//   0, 1, 2, 3,  // WEDGE_27
-//   0, 1, 2, 3,  // WEDGE_45
-//   0, 1, 2, 3,  // WEDGE_63
-//   1, 2, 3,     // WEDGE_90
-//   0, 1, 2, 3,  // WEDGE_117
-//   0, 1, 2, 3,  // WEDGE_135
-//   0, 1, 2, 3,  // WEDGE_153
-//   0, 1, 2, 3,  // WEDGE_166
-//   1, 2, 3,     // WEDGE_180
-//   1, 2, 3,     // WEDGE_194
-//   1, 2, 3,     // WEDGE_207
-//   1, 2, 3,     // WEDGE_225
-//   1, 2, 3,     // WEDGE_243
-//   1, 2, 3,     // WEDGE_270
-//   1, 2, 3,     // WEDGE_297
-//   1, 2, 3,     // WEDGE_315
-//   1, 2, 3,     // WEDGE_333
-//   1, 2, 3,     // WEDGE_346
-// };
-//
-// // 3-tuple: {direction, x_offset, y_offset}
-// typedef struct {
-//   WedgeDirectionType direction;
-//   int x_offset;
-//   int y_offset;
-// } wedge_code_type;
-// typedef uint8_t
-//     *all_wedge_masks_type[MAX_WEDGE_TYPES][MAX_WEDGE_BOUNDARY_TYPES];
-// typedef uint8_t
-//     *wedge_decisions_type[MAX_WEDGE_TYPES][MAX_WEDGE_BOUNDARY_TYPES];
-//
-// typedef struct {
-//   int wedge_types;
-//   const wedge_code_type *codebook;
-//   uint8_t *signflip;
-//   all_wedge_masks_type *all_masks;
-//   wedge_decisions_type *tmvp_mv_decisions;
-// } wedge_params_type;
-//
-// extern const wedge_params_type av2_wedge_params_lookup[BLOCK_SIZES_ALL];
+
+static const int wedge_index_2_angle[MAX_WEDGE_TYPES] = {
+  WEDGE_0,   WEDGE_0,   WEDGE_0,               // WEDGE_0
+  WEDGE_14,  WEDGE_14,  WEDGE_14,  WEDGE_14,   // WEDGE_14
+  WEDGE_27,  WEDGE_27,  WEDGE_27,  WEDGE_27,   // WEDGE_27
+  WEDGE_45,  WEDGE_45,  WEDGE_45,  WEDGE_45,   // WEDGE_45
+  WEDGE_63,  WEDGE_63,  WEDGE_63,  WEDGE_63,   // WEDGE_63
+  WEDGE_90,  WEDGE_90,  WEDGE_90,              // WEDGE_90
+  WEDGE_117, WEDGE_117, WEDGE_117, WEDGE_117,  // WEDGE_117
+  WEDGE_135, WEDGE_135, WEDGE_135, WEDGE_135,  // WEDGE_135
+  WEDGE_153, WEDGE_153, WEDGE_153, WEDGE_153,  // WEDGE_153
+  WEDGE_166, WEDGE_166, WEDGE_166, WEDGE_166,  // WEDGE_166
+  WEDGE_180, WEDGE_180, WEDGE_180,             // WEDGE_180
+  WEDGE_194, WEDGE_194, WEDGE_194,             // WEDGE_194
+  WEDGE_207, WEDGE_207, WEDGE_207,             // WEDGE_207
+  WEDGE_225, WEDGE_225, WEDGE_225,             // WEDGE_225
+  WEDGE_243, WEDGE_243, WEDGE_243,             // WEDGE_243
+  WEDGE_270, WEDGE_270, WEDGE_270,             // WEDGE_270
+  WEDGE_297, WEDGE_297, WEDGE_297,             // WEDGE_297
+  WEDGE_315, WEDGE_315, WEDGE_315,             // WEDGE_315
+  WEDGE_333, WEDGE_333, WEDGE_333,             // WEDGE_333
+  WEDGE_346, WEDGE_346, WEDGE_346              // WEDGE_346
+};
+
+static const int wedge_index_2_dist[MAX_WEDGE_TYPES] = {
+  1, 2, 3,     // WEDGE_0
+  0, 1, 2, 3,  // WEDGE_14
+  0, 1, 2, 3,  // WEDGE_27
+  0, 1, 2, 3,  // WEDGE_45
+  0, 1, 2, 3,  // WEDGE_63
+  1, 2, 3,     // WEDGE_90
+  0, 1, 2, 3,  // WEDGE_117
+  0, 1, 2, 3,  // WEDGE_135
+  0, 1, 2, 3,  // WEDGE_153
+  0, 1, 2, 3,  // WEDGE_166
+  1, 2, 3,     // WEDGE_180
+  1, 2, 3,     // WEDGE_194
+  1, 2, 3,     // WEDGE_207
+  1, 2, 3,     // WEDGE_225
+  1, 2, 3,     // WEDGE_243
+  1, 2, 3,     // WEDGE_270
+  1, 2, 3,     // WEDGE_297
+  1, 2, 3,     // WEDGE_315
+  1, 2, 3,     // WEDGE_333
+  1, 2, 3,     // WEDGE_346
+};
+
+// 3-tuple: {direction, x_offset, y_offset}
+typedef struct {
+  WedgeDirectionType direction;
+  int x_offset;
+  int y_offset;
+} wedge_code_type;
+typedef uint8_t
+    *all_wedge_masks_type[MAX_WEDGE_TYPES][MAX_WEDGE_BOUNDARY_TYPES];
+typedef uint8_t
+    *wedge_decisions_type[MAX_WEDGE_TYPES][MAX_WEDGE_BOUNDARY_TYPES];
+
+typedef struct {
+  int wedge_types;
+  const wedge_code_type *codebook;
+  uint8_t *signflip;
+  all_wedge_masks_type *all_masks;
+  wedge_decisions_type *tmvp_mv_decisions;
+} wedge_params_type;
+
+extern const wedge_params_type av2_wedge_params_lookup[BLOCK_SIZES_ALL];
 
 typedef struct SubpelParams {
   int xs;
@@ -286,102 +287,102 @@ typedef struct InterPredParams {
 //                            int is_intrabc, const struct scale_factors *sf,
 //                            const struct buf_2d *ref_buf,
 //                            InterpFilter interp_filter);
-//
-// // Get the step size and maximum coded index of the warp block
-// static INLINE void get_warp_model_steps(const MB_MODE_INFO *mbmi,
-//                                         int *step_size, int *max_coded_index) {
-//   int step_size_log2 = mbmi->warp_precision_idx == 0 ? 11 : 10;
-//   *step_size = 1 << step_size_log2;
-//   *max_coded_index = mbmi->warp_precision_idx == 0 ? 7 : 14;
-// }
-//
-// // Get the default value of the six_param_flag
-// static INLINE int get_default_six_param_flag(const AV2_COMMON *const cm,
-//                                              const MB_MODE_INFO *mbmi) {
-//   return (cm->seq_params.enable_six_param_warp_delta &&
-//
-//           mbmi->warp_ref_idx == 1)
-//              ? 1
-//              : 0;
-// }
-//
-// static INLINE int allow_warp_inter_intra(const MB_MODE_INFO *mbmi) {
-//   return mbmi->mode == WARPMV &&
-//          is_interintra_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y]) &&
-//          is_interintra_allowed_ref(mbmi->ref_frame) && mbmi->bawp_flag[0] == 0;
-// }
-//
-// // Check if the signaling of the warp delta parameters are allowed
-// static INLINE int allow_warp_parameter_signaling(const AV2_COMMON *const cm,
-//                                                  const MB_MODE_INFO *mbmi) {
-//   // Warp delta parameters are signalled in following two cases
-//   // Case0: sequence level enable_six_param_warp_delta is enabled AND
-//   // (mbmi->warp_ref_idx == 0), in this case 6-parameter delta is signaled.
-//   // Case1: (mbmi->warp_ref_idx == 1), in this case 4-parameter delta is
-//   // signaled.
-//
-//   int allow_delta_for_this_warp_ref_idx =
-//       get_default_six_param_flag(cm, mbmi) ||  // 6-parameter
-//       (mbmi->warp_ref_idx == 0);               // 4-parameter
-//
-//   return (mbmi->mode == WARP_NEWMV && cm->features.allow_warpmv_mode &&
-//           mbmi->motion_mode == WARP_DELTA && allow_delta_for_this_warp_ref_idx);
-// }
-//
-// // Map the index to weighting factor for compound weighted prediction
-// static INLINE int get_cwp_coding_idx(int val, int encode,
-//                                      const AV2_COMMON *const cm,
-//                                      const MB_MODE_INFO *const mbmi) {
-//   int is_same_side = 0;
-//   int cur_ref_side = 0;
-//   int other_ref_side = 0;
-//   if (has_second_ref(mbmi)) {
-//     cur_ref_side = cm->ref_frame_side[mbmi->ref_frame[0]];
-//     other_ref_side = cm->ref_frame_side[mbmi->ref_frame[1]];
-//
-//     is_same_side = (cur_ref_side > 0 && other_ref_side > 0) ||
-//                    (cur_ref_side == 0 && other_ref_side == 0);
-//   }
-//
-//   if (encode) {
-//     for (int i = 0; i < MAX_CWP_NUM; i++) {
-//       if (cwp_weighting_factor[is_same_side][i] == val) return i;
-//     }
-//     return 0;
-//   } else {
-//     return cwp_weighting_factor[is_same_side][val];
-//   }
-// }
-//
-// static INLINE int enable_adaptive_mvd_resolution(const AV2_COMMON *const cm,
-//                                                  const MB_MODE_INFO *mbmi) {
-//   const int mode = mbmi->mode;
-//   if (allow_amvd_mode(mode) == 0) return 0;
-//   if (cm->seq_params.enable_adaptive_mvd == 0) return 0;
-//
-//   return mbmi->use_amvd;
-// }
-//
-// // get the base reference frame list for joint MVD coding, the MVD for base
-// // reference frame is the same as the joint MVD, the MVD for the other reference
-// // frame is scaled from the joint MVD.
-// static INLINE int get_joint_mvd_base_ref_list(const AV2_COMMON *const cm,
-//                                               const MB_MODE_INFO *mbmi) {
-//   int base_ref_list = 0;
-//   int first_ref_dist = 0;
-//   int sec_ref_dist = 0;
-//   if (has_second_ref(mbmi)) {
-//     first_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[0]];
-//     sec_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[1]];
-//
-//     if (first_ref_dist >= sec_ref_dist) {
-//       base_ref_list = 0;
-//     } else {
-//       base_ref_list = 1;
-//     }
-//   }
-//   return base_ref_list;
-// }
+
+// Get the step size and maximum coded index of the warp block
+static INLINE void get_warp_model_steps(const MB_MODE_INFO *mbmi,
+                                        int *step_size, int *max_coded_index) {
+  int step_size_log2 = mbmi->warp_precision_idx == 0 ? 11 : 10;
+  *step_size = 1 << step_size_log2;
+  *max_coded_index = mbmi->warp_precision_idx == 0 ? 7 : 14;
+}
+
+// Get the default value of the six_param_flag
+static INLINE int get_default_six_param_flag(const AV2_COMMON *const cm,
+                                             const MB_MODE_INFO *mbmi) {
+  return (cm->seq_params.enable_six_param_warp_delta &&
+
+          mbmi->warp_ref_idx == 1)
+             ? 1
+             : 0;
+}
+
+static INLINE int allow_warp_inter_intra(const MB_MODE_INFO *mbmi) {
+  return mbmi->mode == WARPMV &&
+         is_interintra_allowed_bsize(mbmi->sb_type[PLANE_TYPE_Y]) &&
+         is_interintra_allowed_ref(mbmi->ref_frame) && mbmi->bawp_flag[0] == 0;
+}
+
+// Check if the signaling of the warp delta parameters are allowed
+static INLINE int allow_warp_parameter_signaling(const AV2_COMMON *const cm,
+                                                 const MB_MODE_INFO *mbmi) {
+  // Warp delta parameters are signalled in following two cases
+  // Case0: sequence level enable_six_param_warp_delta is enabled AND
+  // (mbmi->warp_ref_idx == 0), in this case 6-parameter delta is signaled.
+  // Case1: (mbmi->warp_ref_idx == 1), in this case 4-parameter delta is
+  // signaled.
+
+  int allow_delta_for_this_warp_ref_idx =
+      get_default_six_param_flag(cm, mbmi) ||  // 6-parameter
+      (mbmi->warp_ref_idx == 0);               // 4-parameter
+
+  return (mbmi->mode == WARP_NEWMV && cm->features.allow_warpmv_mode &&
+          mbmi->motion_mode == WARP_DELTA && allow_delta_for_this_warp_ref_idx);
+}
+
+// Map the index to weighting factor for compound weighted prediction
+static INLINE int get_cwp_coding_idx(int val, int encode,
+                                     const AV2_COMMON *const cm,
+                                     const MB_MODE_INFO *const mbmi) {
+  int is_same_side = 0;
+  int cur_ref_side = 0;
+  int other_ref_side = 0;
+  if (has_second_ref(mbmi)) {
+    cur_ref_side = cm->ref_frame_side[mbmi->ref_frame[0]];
+    other_ref_side = cm->ref_frame_side[mbmi->ref_frame[1]];
+
+    is_same_side = (cur_ref_side > 0 && other_ref_side > 0) ||
+                   (cur_ref_side == 0 && other_ref_side == 0);
+  }
+
+  if (encode) {
+    for (int i = 0; i < MAX_CWP_NUM; i++) {
+      if (cwp_weighting_factor[is_same_side][i] == val) return i;
+    }
+    return 0;
+  } else {
+    return cwp_weighting_factor[is_same_side][val];
+  }
+}
+
+static INLINE int enable_adaptive_mvd_resolution(const AV2_COMMON *const cm,
+                                                 const MB_MODE_INFO *mbmi) {
+  const int mode = mbmi->mode;
+  if (allow_amvd_mode(mode) == 0) return 0;
+  if (cm->seq_params.enable_adaptive_mvd == 0) return 0;
+
+  return mbmi->use_amvd;
+}
+
+// get the base reference frame list for joint MVD coding, the MVD for base
+// reference frame is the same as the joint MVD, the MVD for the other reference
+// frame is scaled from the joint MVD.
+static INLINE int get_joint_mvd_base_ref_list(const AV2_COMMON *const cm,
+                                              const MB_MODE_INFO *mbmi) {
+  int base_ref_list = 0;
+  int first_ref_dist = 0;
+  int sec_ref_dist = 0;
+  if (has_second_ref(mbmi)) {
+    first_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[0]];
+    sec_ref_dist = cm->ref_frame_relative_dist[mbmi->ref_frame[1]];
+
+    if (first_ref_dist >= sec_ref_dist) {
+      base_ref_list = 0;
+    } else {
+      base_ref_list = 1;
+    }
+  }
+  return base_ref_list;
+}
 // check whether the direction of two reference frames are from same side
 static INLINE int is_ref_frame_same_side(const AV2_COMMON *const cm,
                                          const MB_MODE_INFO *mbmi) {
@@ -488,15 +489,15 @@ static INLINE void highbd_inter_predictor(
 //   }
 //   return 0;
 // }
-//
-// static INLINE int get_wedge_types_lookup(BLOCK_SIZE sb_type) {
-//   return av2_wedge_params_lookup[sb_type].wedge_types;
-// }
-//
-// static INLINE int av2_is_wedge_used(BLOCK_SIZE sb_type) {
-//   return av2_wedge_params_lookup[sb_type].wedge_types > 0;
-// }
-//
+
+static INLINE int get_wedge_types_lookup(BLOCK_SIZE sb_type) {
+  return av2_wedge_params_lookup[sb_type].wedge_types;
+}
+
+static INLINE int av2_is_wedge_used(BLOCK_SIZE sb_type) {
+  return av2_wedge_params_lookup[sb_type].wedge_types > 0;
+}
+
 // void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 //                               uint16_t *dst, int dst_stride,
 //                               InterPredParams *inter_pred_params,
@@ -642,10 +643,10 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                                    int dst_stride, MV mv0, MV mv1,
 //                                    InterPredParams *inter_pred_params);
 //
-// // Get the context index to code refinemv flag
-// int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                              BLOCK_SIZE bsize);
-//
+// Get the context index to code refinemv flag
+int av2_get_refinemv_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                             BLOCK_SIZE bsize);
+
 // // Full blocks refine MVs are stored in 4x4 grid so that the MVs can be reused
 // // for chroma
 // void fill_subblock_refine_mv(REFINEMV_SUBMB_INFO *refinemv_subinfo, int bw,
@@ -674,102 +675,107 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                             int *src_stride, PadBlock *block,
 //                             int use_optflow_refinement, MV32 *scaled_mv,
 //                             int *subpel_x_mv, int *subpel_y_mv);
-//
-// // check if the refinemv mode is allwed for a given blocksize
-// static INLINE int is_refinemv_allowed_bsize(BLOCK_SIZE bsize) {
-//   assert(bsize < BLOCK_SIZES_ALL);
-//   if (AVMMIN(block_size_wide[bsize], block_size_high[bsize]) < 8) return 0;
-//
-//   return (block_size_wide[bsize] >= 16 || block_size_high[bsize] >= 16);
-// }
-//
-// // check if the refinemv mode is allwed for a given mode and precision
-// static INLINE int is_refinemv_allowed_mode_precision(
-//     PREDICTION_MODE mode, MvSubpelPrecision precision,
-//     const AV2_COMMON *const cm) {
-//   (void)precision;
-//   if (mode == GLOBAL_GLOBALMV) return 0;
-//
-//   if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
-//       (mode == JOINT_NEWMV || mode == NEAR_NEWMV || mode == NEW_NEARMV ||
-//        mode == NEW_NEWMV))
-//     return 0;
-//
-//   return (mode >= NEAR_NEARMV);
-// }
-//
-// // check if the prediction mode infered to refimemv to always 1.
-// static INLINE int default_refinemv_modes(const MB_MODE_INFO *mbmi) {
-//   return (mbmi->mode == NEAR_NEARMV || mbmi->mode == NEAR_NEARMV_OPTFLOW ||
-//           mbmi->mode == JOINT_NEWMV_OPTFLOW);
-// }
-// // Check if the compound and equal distance references
-// static INLINE int is_refinemv_allowed_reference(const AV2_COMMON *cm,
-//                                                 const MB_MODE_INFO *mbmi) {
-//   if (!cm->seq_params.enable_refinemv) return 0;
-//   const unsigned int cur_index = cm->cur_frame->display_order_hint;
-//   int d0, d1;
-//   int is_tip = (mbmi->ref_frame[0] == TIP_FRAME);
-//   // In error resilient mode, whether a frame is scaled may be unknown, and the
-//   // following logic for parsing is not reliable, so DMVR is disabled.
-//   if (frame_is_sframe(cm)) return 0;
-//
-//   if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
-//        get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
-//       (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
-//        get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
-//     return 0;
-//
-//   // If one of the reference frame is different resolution than the current
-//   // frame, refinemv is disabled.
-//   const struct scale_factors *const sf0 =
-//       is_tip ? cm->tip_ref.ref_scale_factor[0]
-//              : get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
-//   const struct scale_factors *const sf1 =
-//       is_tip ? cm->tip_ref.ref_scale_factor[1]
-//              : get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
-//   if (av2_is_scaled(sf0) || av2_is_scaled(sf1)) {
-//     return 0;
-//   }
-//
-//   if (is_tip) {
-//     d0 = cm->tip_ref.ref_offset[0];
-//     d1 = cm->tip_ref.ref_offset[1];
-//   } else {
-//     if (!has_second_ref(mbmi)) return 0;
-//     const RefCntBuffer *const ref0 = get_ref_frame_buf(cm, mbmi->ref_frame[0]);
-//     const RefCntBuffer *const ref1 = get_ref_frame_buf(cm, mbmi->ref_frame[1]);
-//     d0 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
-//                            ref0->display_order_hint);
-//     d1 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
-//                            ref1->display_order_hint);
-//   }
-//
-//   // reference frame has to be both sides to apply dmvr
-//   if (!((d0 <= 0) ^ (d1 <= 0))) return 0;
-//
-//   // Current implementation only supports when both has the same distance
-//   if (abs(d0) != abs(d1)) return 0;
-//
-//   return 1;
-// }
-//
-// // check if the refinemv mode is allowed for a given block
-// static INLINE int is_refinemv_allowed(const AV2_COMMON *const cm,
-//                                       const MB_MODE_INFO *mbmi,
-//                                       BLOCK_SIZE bsize) {
-//   if (!cm->seq_params.enable_refinemv) return 0;
-//   int is_tip = is_tip_ref_frame(mbmi->ref_frame[0]);
-//   if (is_tip) return 0;
-//   assert(!mbmi->skip_mode);
-//   int is_compound = has_second_ref(mbmi);
-//   return mbmi->motion_mode == SIMPLE_TRANSLATION && is_compound &&
-//          is_refinemv_allowed_bsize(bsize) &&
-//          is_refinemv_allowed_mode_precision(mbmi->mode, mbmi->pb_mv_precision,
-//                                             cm) &&
-//          is_refinemv_allowed_reference(cm, mbmi);
-// }
-//
+
+// check if the refinemv mode is allwed for a given blocksize
+static INLINE int is_refinemv_allowed_bsize(BLOCK_SIZE bsize) {
+  assert(bsize < BLOCK_SIZES_ALL);
+  if (AVMMIN(block_size_wide[bsize], block_size_high[bsize]) < 8) return 0;
+
+  return (block_size_wide[bsize] >= 16 || block_size_high[bsize] >= 16);
+}
+
+// check if the refinemv mode is allwed for a given mode and precision
+static INLINE int is_refinemv_allowed_mode_precision(
+    PREDICTION_MODE mode, MvSubpelPrecision precision,
+    const AV2_COMMON *const cm) {
+  (void)precision;
+  if (mode == GLOBAL_GLOBALMV) return 0;
+
+  if (cm->features.opfl_refine_type == REFINE_SWITCHABLE &&
+      (mode == JOINT_NEWMV || mode == NEAR_NEWMV || mode == NEW_NEARMV ||
+       mode == NEW_NEWMV))
+    return 0;
+
+  return (mode >= NEAR_NEARMV);
+}
+
+// check if the prediction mode infered to refimemv to always 1.
+static INLINE int default_refinemv_modes(const MB_MODE_INFO *mbmi) {
+  return (mbmi->mode == NEAR_NEARMV || mbmi->mode == NEAR_NEARMV_OPTFLOW ||
+          mbmi->mode == JOINT_NEWMV_OPTFLOW);
+}
+// Check if the compound and equal distance references
+static INLINE int is_refinemv_allowed_reference(const AV2_COMMON *cm,
+                                                const MB_MODE_INFO *mbmi) {
+  if (!cm->seq_params.enable_refinemv) return 0;
+  const unsigned int cur_index = cm->cur_frame->display_order_hint;
+  int d0, d1;
+  int is_tip = (mbmi->ref_frame[0] == TIP_FRAME);
+  // In error resilient mode, whether a frame is scaled may be unknown, and the
+  // following logic for parsing is not reliable, so DMVR is disabled.
+  if (frame_is_sframe(cm)) return 0;
+
+  // TODO: re-add is_scaled checks
+  //if ((get_ref_frame_buf(cm, mbmi->ref_frame[0]) != NULL &&
+  //     get_ref_frame_buf(cm, mbmi->ref_frame[0])->is_restricted) ||
+  //    (get_ref_frame_buf(cm, mbmi->ref_frame[1]) != NULL &&
+  //     get_ref_frame_buf(cm, mbmi->ref_frame[1])->is_restricted))
+  //  return 0;
+
+  //// If one of the reference frame is different resolution than the current
+  //// frame, refinemv is disabled.
+  //const struct scale_factors *const sf0 =
+  //    is_tip ? cm->tip_ref.ref_scale_factor[0]
+  //           : get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
+  //const struct scale_factors *const sf1 =
+  //    is_tip ? cm->tip_ref.ref_scale_factor[1]
+  //           : get_ref_scale_factors_const(cm, mbmi->ref_frame[1]);
+  //if (av2_is_scaled(sf0) || av2_is_scaled(sf1)) {
+  //  return 0;
+  //}
+
+  if (is_tip) {
+    d0 = cm->tip_ref.ref_offset[0];
+    d1 = cm->tip_ref.ref_offset[1];
+  } else {
+    if (!has_second_ref(mbmi)) return 0;
+    //const RefCntBuffer *const ref0 = get_ref_frame_buf(cm, mbmi->ref_frame[0]);
+    //const RefCntBuffer *const ref1 = get_ref_frame_buf(cm, mbmi->ref_frame[1]);
+    //d0 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+    //                       ref0->display_order_hint);
+    //d1 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+    //                       ref1->display_order_hint);
+    d0 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+        cm->ref_frames_info.ref_display_order_hint[mbmi->ref_frame[0]]);
+    d1 = get_relative_dist(&cm->seq_params.order_hint_info, cur_index,
+        cm->ref_frames_info.ref_display_order_hint[mbmi->ref_frame[1]]);
+  }
+
+  // reference frame has to be both sides to apply dmvr
+  if (!((d0 <= 0) ^ (d1 <= 0))) return 0;
+
+  // Current implementation only supports when both has the same distance
+  if (abs(d0) != abs(d1)) return 0;
+
+  return 1;
+}
+
+// check if the refinemv mode is allowed for a given block
+static INLINE int is_refinemv_allowed(const AV2_COMMON *const cm,
+                                      const MB_MODE_INFO *mbmi,
+                                      BLOCK_SIZE bsize) {
+  if (!cm->seq_params.enable_refinemv) return 0;
+  int is_tip = is_tip_ref_frame(mbmi->ref_frame[0]);
+  if (is_tip) return 0;
+  assert(!mbmi->skip_mode);
+  int is_compound = has_second_ref(mbmi);
+  return mbmi->motion_mode == SIMPLE_TRANSLATION && is_compound &&
+         is_refinemv_allowed_bsize(bsize) &&
+         is_refinemv_allowed_mode_precision(mbmi->mode, mbmi->pb_mv_precision,
+                                            cm) &&
+         is_refinemv_allowed_reference(cm, mbmi);
+}
+
 // // check if any mv refinement mode is allowed in TIP at frame level
 // static INLINE int is_any_mv_refinement_allowed_in_tip(
 //     const AV2_COMMON *const cm) {
@@ -868,14 +874,14 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //          is_refinemv_allowed_reference(cm, mbmi) &&
 //          (cm->features.tip_frame_mode != TIP_FRAME_AS_OUTPUT);
 // }
-//
-// // check if the refinemv mode is allowed for a given block for skip mode
-// static INLINE int is_refinemv_allowed_skip_mode(const AV2_COMMON *const cm,
-//                                                 const MB_MODE_INFO *mbmi) {
-//   (void)cm;
-//   (void)mbmi;
-//   return 0;
-// }
+
+// check if the refinemv mode is allowed for a given block for skip mode
+static INLINE int is_refinemv_allowed_skip_mode(const AV2_COMMON *const cm,
+                                                const MB_MODE_INFO *mbmi) {
+  (void)cm;
+  (void)mbmi;
+  return 0;
+}
 // static INLINE int get_default_refinemv_flag(const AV2_COMMON *const cm,
 //                                             const MB_MODE_INFO *mbmi) {
 //   if (!cm->seq_params.enable_refinemv) return 0;
@@ -888,23 +894,23 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //   }
 //   return 0;
 // }
-//
-// // check if the refinemv mode is switchable for a given block
-// static INLINE int switchable_refinemv_flag(const AV2_COMMON *const cm,
-//                                            const MB_MODE_INFO *mbmi) {
-//   if (!cm->seq_params.enable_refinemv) return 0;
-//   int is_refinemv =
-//       (mbmi->skip_mode
-//            ? is_refinemv_allowed_skip_mode(cm, mbmi)
-//            : is_refinemv_allowed(cm, mbmi, mbmi->sb_type[PLANE_TYPE_Y]));
-//   if (is_refinemv && !is_tip_ref_frame(mbmi->ref_frame[0])) {
-//     if (default_refinemv_modes(mbmi)) return 0;
-//     return 1;
-//   }
-//
-//   return 0;
-// }
-//
+
+// check if the refinemv mode is switchable for a given block
+static INLINE int switchable_refinemv_flag(const AV2_COMMON *const cm,
+                                           const MB_MODE_INFO *mbmi) {
+  if (!cm->seq_params.enable_refinemv) return 0;
+  int is_refinemv =
+      (mbmi->skip_mode
+           ? is_refinemv_allowed_skip_mode(cm, mbmi)
+           : is_refinemv_allowed(cm, mbmi, mbmi->sb_type[PLANE_TYPE_Y]));
+  if (is_refinemv && !is_tip_ref_frame(mbmi->ref_frame[0])) {
+    if (default_refinemv_modes(mbmi)) return 0;
+    return 1;
+  }
+
+  return 0;
+}
+
 // // Check if refined MV needs to be stored in the TMVP list.
 // static INLINE int enable_refined_mvs_in_tmvp(const AV2_COMMON *cm,
 //                                              const MACROBLOCKD *xd,
@@ -1144,12 +1150,12 @@ static INLINE MV clamp_mv_to_umv_border_sb(const MACROBLOCKD *xd,
 //   if (is_tip_ref_frame(mbmi->ref_frame[0])) return 0;
 //   return 1;
 // }
-//
-// #define MASK_MASTER_SIZE ((MAX_WEDGE_SIZE) << 1)
-// #define MASK_MASTER_STRIDE (MASK_MASTER_SIZE)
-//
-// void av2_init_wedge_masks();
-//
+
+#define MASK_MASTER_SIZE ((MAX_WEDGE_SIZE) << 1)
+#define MASK_MASTER_STRIDE (MASK_MASTER_SIZE)
+
+void av2_init_wedge_masks();
+
 // static INLINE const uint8_t *av2_get_all_contiguous_soft_mask(
 //     int8_t wedge_index, int8_t wedge_sign, BLOCK_SIZE sb_type,
 //     int boundary_index) {
@@ -1241,13 +1247,13 @@ static INLINE int av2_allow_explicit_bawp(const MB_MODE_INFO *mbmi) {
   return mbmi->mode == NEWMV || mbmi->mode == NEARMV;
 }
 
-// // derive the context of the mpp_flag
-// int av2_get_mpp_flag_context(const AV2_COMMON *cm, const MACROBLOCKD *xd);
-//
-// // derive the context of the precision signaling
-// int av2_get_pb_mv_precision_down_context(const AV2_COMMON *cm,
-//                                          const MACROBLOCKD *xd);
-//
+// derive the context of the mpp_flag
+int av2_get_mpp_flag_context(const AV2_COMMON *cm, const MACROBLOCKD *xd);
+
+// derive the context of the precision signaling
+int av2_get_pb_mv_precision_down_context(const AV2_COMMON *cm,
+                                         const MACROBLOCKD *xd);
+
 // // set the precision of a block to the precision
 // void set_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision);
 // void set_amvd_mv_precision(MB_MODE_INFO *mbmi, MvSubpelPrecision precision);
@@ -1258,26 +1264,26 @@ int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
 // // Set max value as default precision
 // void set_default_intraBC_bv_precision(const AV2_COMMON *const cm,
 //                                       MB_MODE_INFO *mbmi);
-//
-// // set the most probable mv precision of the block
-// // Currently, the most probable MV precision is same as the maximum precision of
-// // the block.
-// void set_most_probable_mv_precision(const AV2_COMMON *const cm,
-//                                     MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize);
-//
+
+// set the most probable mv precision of the block
+// Currently, the most probable MV precision is same as the maximum precision of
+// the block.
+void set_most_probable_mv_precision(const AV2_COMMON *const cm,
+                                    MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize);
+
 // // Set the default value fo the precision set. Currently the value is always 0.
 // void set_default_precision_set(const AV2_COMMON *const cm, MB_MODE_INFO *mbmi,
 //                                const BLOCK_SIZE bsize);
-//
-// // Set the precision set of the block. Currently, the value is 0.
-// void set_precision_set(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
-//                        MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize,
-//                        int *ref_mv_idx);
-// // Get the index of the precision
-// // this index is signalled when precision is not same as the most probable
-// // precision
-// int av2_get_pb_mv_precision_index(const MB_MODE_INFO *mbmi);
-//
+
+ // Set the precision set of the block. Currently, the value is 0.
+ void set_precision_set(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
+                        MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize,
+                        int *ref_mv_idx);
+ // Get the index of the precision
+ // this index is signalled when precision is not same as the most probable
+ // precision
+ int av2_get_pb_mv_precision_index(const MB_MODE_INFO *mbmi);
+
 // // get the actual precision value from the signalled index
 // MvSubpelPrecision av2_get_precision_from_index(MB_MODE_INFO *mbmi,
 //                                                int precision_idx_coded_value);
@@ -1291,9 +1297,9 @@ int is_intraBC_bv_precision_active(const AV2_COMMON *const cm,
 //                                                 const SB_INFO *sbi,
 //                                                 const MB_MODE_INFO *mbmi);
 //
-// // check if pb_mv_precision is allowed or not
-// int is_pb_mv_precision_active(const AV2_COMMON *const cm,
-//                               const MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize);
+// check if pb_mv_precision is allowed or not
+int is_pb_mv_precision_active(const AV2_COMMON *const cm,
+                              const MB_MODE_INFO *mbmi, const BLOCK_SIZE bsize);
 
 // check if the WARPMV mode is allwed for a given blocksize
 static INLINE int is_warpmv_allowed_bsize(BLOCK_SIZE bsize) {
@@ -1315,13 +1321,13 @@ static INLINE int is_warpmv_mode_allowed(const AV2_COMMON *const cm,
   return frame_warp_delta_allowed && is_warpmv_allowed_bsize(bsize);
 }
 
-// // check if warpmv with mvd is allowed or not
-// static INLINE int allow_warpmv_with_mvd_coding(const AV2_COMMON *const cm,
-//                                                const MB_MODE_INFO *mbmi) {
-//   if (!cm->features.allow_warpmv_mode) return 0;
-//   return (mbmi->mode == WARPMV && mbmi->warp_ref_idx < 2);
-// }
-//
+// check if warpmv with mvd is allowed or not
+static INLINE int allow_warpmv_with_mvd_coding(const AV2_COMMON *const cm,
+                                               const MB_MODE_INFO *mbmi) {
+  if (!cm->features.allow_warpmv_mode) return 0;
+  return (mbmi->mode == WARPMV && mbmi->warp_ref_idx < 2);
+}
+
 // // Return the threshold value for number of non-zero componenets for sign
 // // derivation.
 // static INLINE int get_derive_sign_nzero_th(const MB_MODE_INFO *mbmi) {

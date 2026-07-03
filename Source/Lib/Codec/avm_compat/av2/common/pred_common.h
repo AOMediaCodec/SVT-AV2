@@ -153,20 +153,25 @@ typedef struct {
 //                                        int signal_primary_ref_frame);
 
 // Find the reference that is furthest in the future
-//static INLINE int get_furthest_future_ref_index(const AV2_COMMON *const cm) {
-//  int index = NONE_FRAME;
-//  int ref_disp_order = -1;
-//  for (int i = 0; i < cm->ref_frames_info.num_future_refs; i++) {
-//    const int ref = cm->ref_frames_info.future_refs[i];
-//    const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref);
-//    if (buf == NULL) continue;
-//    if ((int)buf->display_order_hint > ref_disp_order) {
-//      index = ref;
-//      ref_disp_order = (int)buf->display_order_hint;
-//    }
-//  }
-//  return index;
-//}
+static INLINE int get_furthest_future_ref_index(const AV2_COMMON *const cm) {
+  int index = NONE_FRAME;
+  int ref_disp_order = -1;
+  for (int i = 0; i < cm->ref_frames_info.num_future_refs; i++) {
+    const int ref = cm->ref_frames_info.future_refs[i];
+    const int cur_ref_display_order_hint = cm->ref_frames_info.ref_display_order_hint[ref];
+    if (cur_ref_display_order_hint > ref_disp_order) {
+        index = ref;
+        ref_disp_order = cur_ref_display_order_hint;
+    }
+    //const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref);
+    //if (buf == NULL) continue;
+    //if ((int)buf->display_order_hint > ref_disp_order) {
+    //  index = ref;
+    //  ref_disp_order = (int)buf->display_order_hint;
+    //}
+  }
+  return index;
+}
 
 // Get the past reference that is temporally closest to the current frame
 static INLINE int get_closest_past_ref_index(const AV2_COMMON* const cm) {
@@ -390,46 +395,48 @@ static INLINE int av2_get_pred_context_seg_id(const MACROBLOCKD* xd) {
     return above_sip + left_sip;
 }
 
-//static INLINE int derive_comp_one_ref_context(const AV2_COMMON *cm,
-//                                              const MB_MODE_INFO *const mi) {
-//  MV_REFERENCE_FRAME furthest_future_ref = get_furthest_future_ref_index(cm);
-//  int ctx = 0;
-//  if (mi) {
-//    if (has_second_ref(mi))
-//      ctx = mi->comp_group_idx;
-//    else if (mi->ref_frame[0] == furthest_future_ref)
-//      ctx = 2;
-//  }
-//
-//  return ctx;
-//}
+static INLINE int derive_comp_one_ref_context(const AV2_COMMON *cm,
+                                              const MB_MODE_INFO *const mi) {
+  MV_REFERENCE_FRAME furthest_future_ref = get_furthest_future_ref_index(cm);
+  int ctx = 0;
+  if (mi) {
+    if (has_second_ref(mi))
+      ctx = mi->comp_group_idx;
+    else if (mi->ref_frame[0] == furthest_future_ref)
+      ctx = 2;
+  }
 
-//static INLINE int get_comp_group_idx_context(const AV2_COMMON *cm,
-//                                             const MACROBLOCKD *xd) {
-//  (void)cm;
-//  MB_MODE_INFO *mbmi = xd->mi[0];
-//  const RefCntBuffer *const bck_buf = get_ref_frame_buf(cm, mbmi->ref_frame[0]);
-//  const RefCntBuffer *const fwd_buf = get_ref_frame_buf(cm, mbmi->ref_frame[1]);
-//  int bck_frame_index = 0, fwd_frame_index = 0;
-//  int cur_frame_index = cm->cur_frame->display_order_hint;
-//  if (bck_buf != NULL) bck_frame_index = bck_buf->display_order_hint;
-//  if (fwd_buf != NULL) fwd_frame_index = fwd_buf->display_order_hint;
-//
-//  int fwd = abs(get_relative_dist(&cm->seq_params.order_hint_info,
-//                                  fwd_frame_index, cur_frame_index));
-//  int bck = abs(get_relative_dist(&cm->seq_params.order_hint_info,
-//                                  cur_frame_index, bck_frame_index));
-//  const int offset = (fwd == bck);
-//
-//  const int ctx0 =
-//      derive_comp_one_ref_context(cm, xd->neighbors_line_buffer[0]);
-//  const int ctx1 =
-//      derive_comp_one_ref_context(cm, xd->neighbors_line_buffer[1]);
-//
-//  const int ctxmap[3 * 3] = { 0, 1, 2, 1, 3, 4, 2, 4, 5 };
-//
-//  return ctxmap[3 * ctx0 + ctx1] + offset * 6;
-//}
+  return ctx;
+}
+
+static INLINE int get_comp_group_idx_context(const AV2_COMMON *cm,
+                                             const MACROBLOCKD *xd) {
+  (void)cm;
+  MB_MODE_INFO *mbmi = xd->mi[0];
+  //const RefCntBuffer *const bck_buf = get_ref_frame_buf(cm, mbmi->ref_frame[0]);
+  //const RefCntBuffer *const fwd_buf = get_ref_frame_buf(cm, mbmi->ref_frame[1]);
+  int bck_frame_index = 0, fwd_frame_index = 0;
+  int cur_frame_index = cm->cur_frame->display_order_hint;
+  //if (bck_buf != NULL) bck_frame_index = bck_buf->display_order_hint;
+  //if (fwd_buf != NULL) fwd_frame_index = fwd_buf->display_order_hint;
+  bck_frame_index = cm->ref_frames_info.ref_display_order_hint[mbmi->ref_frame[0]];
+  fwd_frame_index = cm->ref_frames_info.ref_display_order_hint[mbmi->ref_frame[1]];
+
+  int fwd = abs(get_relative_dist(&cm->seq_params.order_hint_info,
+                                  fwd_frame_index, cur_frame_index));
+  int bck = abs(get_relative_dist(&cm->seq_params.order_hint_info,
+                                  cur_frame_index, bck_frame_index));
+  const int offset = (fwd == bck);
+
+  const int ctx0 =
+      derive_comp_one_ref_context(cm, xd->neighbors_line_buffer[0]);
+  const int ctx1 =
+      derive_comp_one_ref_context(cm, xd->neighbors_line_buffer[1]);
+
+  const int ctxmap[3 * 3] = { 0, 1, 2, 1, 3, 4, 2, 4, 5 };
+
+  return ctxmap[3 * ctx0 + ctx1] + offset * 6;
+}
 
 static INLINE avm_cdf_prob* av2_get_pred_cdf_seg_id(struct segmentation_probs* segp, const MACROBLOCKD* xd) {
     return segp->pred_cdf[av2_get_pred_context_seg_id(xd)];

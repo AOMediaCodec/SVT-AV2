@@ -120,16 +120,16 @@
 //   highbd_convolve_vert(temp + 64 * (SUBPEL_TAPS / 2 - 1), 64, dst, dst_stride,
 //                        filter, y0_q4, y_step_q4, w, h, bd);
 // }
-//
-// void avm_convolve_copy_c(const uint8_t *src, ptrdiff_t src_stride, uint8_t *dst,
-//                          ptrdiff_t dst_stride, int w, int h) {
-//   for (int r = h; r > 0; --r) {
-//     memmove(dst, src, w);
-//     src += src_stride;
-//     dst += dst_stride;
-//   }
-// }
-//
+
+void avm_convolve_copy_c(const uint8_t *src, ptrdiff_t src_stride, uint8_t *dst,
+                         ptrdiff_t dst_stride, int w, int h) {
+  for (int r = h; r > 0; --r) {
+    memmove(dst, src, w);
+    src += src_stride;
+    dst += dst_stride;
+  }
+}
+
 // void avm_highbd_convolve8_horiz_c(const uint16_t *src, ptrdiff_t src_stride,
 //                                   uint16_t *dst, ptrdiff_t dst_stride,
 //                                   const int16_t *filter_x, int x_step_q4,

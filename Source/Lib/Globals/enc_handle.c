@@ -1228,6 +1228,7 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
 void init_fn_ptr(void);
 void svt_av2_init_wedge_masks(void);
 void init_ii_masks(void);
+void av2_init_wedge_masks(void);
 
 static ONCE_ROUTINE(init_global_tables) {
     svt_aom_asm_set_convolve_asm_table();
@@ -1238,6 +1239,9 @@ static ONCE_ROUTINE(init_global_tables) {
     init_fn_ptr();
     svt_av2_init_wedge_masks();
     init_ii_masks();
+
+    // INIT AV2 tables
+    av2_init_wedge_masks();
     ONCE_ROUTINE_EPILOG;
 }
 

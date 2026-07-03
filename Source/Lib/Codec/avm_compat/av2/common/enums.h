@@ -328,35 +328,35 @@ typedef int avm_bit_depth_t;
 enum { EOB_FLAG_CDF16, EOB_FLAG_CDF32, MAX_NUM_CTX_GROUPS };
 #endif
 
-// /*WEDGE_0 is defined in the three o'clock direciton, the angles are defined in
-//  * the anticlockwise.*/
-// enum {
-//   WEDGE_0,
-//   WEDGE_14,
-//   WEDGE_27,
-//   WEDGE_45,
-//   WEDGE_63,
-//   WEDGE_90,
-//   WEDGE_117,
-//   WEDGE_135,
-//   WEDGE_153,
-//   WEDGE_166,
-//   WEDGE_180,
-//   WEDGE_194,
-//   WEDGE_207,
-//   WEDGE_225,
-//   WEDGE_243,
-//   WEDGE_270,
-//   WEDGE_297,
-//   WEDGE_315,
-//   WEDGE_333,
-//   WEDGE_346,
-//   WEDGE_ANGLES
-// } UENUM1BYTE(WedgeDirectionType);
+/*WEDGE_0 is defined in the three o'clock direciton, the angles are defined in
+ * the anticlockwise.*/
+enum {
+  WEDGE_0,
+  WEDGE_14,
+  WEDGE_27,
+  WEDGE_45,
+  WEDGE_63,
+  WEDGE_90,
+  WEDGE_117,
+  WEDGE_135,
+  WEDGE_153,
+  WEDGE_166,
+  WEDGE_180,
+  WEDGE_194,
+  WEDGE_207,
+  WEDGE_225,
+  WEDGE_243,
+  WEDGE_270,
+  WEDGE_297,
+  WEDGE_315,
+  WEDGE_333,
+  WEDGE_346,
+  WEDGE_ANGLES
+} UENUM1BYTE(WedgeDirectionType);
 
 #define H_WEDGE_ANGLES 10
 #define NUM_WEDGE_DIST 4
-//#define MAX_WEDGE_TYPES 68
+#define MAX_WEDGE_TYPES 68
 #define WEDGE_BLD_LUT_SIZE 128
 
 #define WARP_CU_BANK 1
