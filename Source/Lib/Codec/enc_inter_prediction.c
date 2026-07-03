@@ -542,7 +542,7 @@ static void pick_interinter_wedge(PictureControlSet* pcs, ModeDecisionContext* c
     int8_t wedge_index = -1;
     int8_t wedge_sign  = 0;
 
-    assert(is_interinter_compound_used(COMPOUND_WEDGE, bsize));
+    assert(SV1_is_interinter_compound_used(COMPOUND_WEDGE, bsize));
     //TODO: OMK+CHKN to check on FIX_RATE_E_WEDGE
 
     pick_wedge(pcs, ctx, bsize, p0, residual1, diff10, &wedge_sign, &wedge_index);
@@ -693,13 +693,11 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, ModeDecisionContext* c
     *out_dist_sum = dist_sum;
 }
 
-static void av1_make_masked_warp_inter_predictor(uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride,
-                                                 uint16_t buf_width, uint16_t buf_height, uint8_t* dst_ptr,
-                                                 uint32_t dst_stride, const BlockSize bsize, uint8_t bwidth,
-                                                 uint8_t bheight, ConvolveParams* conv_params,
-                                                 const InterInterCompoundData* const comp_data, uint8_t* seg_mask,
-                                                 uint8_t bitdepth, uint8_t plane, uint16_t pu_origin_x,
-                                                 uint16_t pu_origin_y, SV1_WarpedMotionParams* wm_params_l1, bool is16bit) {
+static void av1_make_masked_warp_inter_predictor(
+    uint8_t* src_ptr, uint8_t* src_2b_ptr, uint32_t src_stride, uint16_t buf_width, uint16_t buf_height,
+    uint8_t* dst_ptr, uint32_t dst_stride, const BlockSize bsize, uint8_t bwidth, uint8_t bheight,
+    ConvolveParams* conv_params, const InterInterCompoundData* const comp_data, uint8_t* seg_mask, uint8_t bitdepth,
+    uint8_t plane, uint16_t pu_origin_x, uint16_t pu_origin_y, SV1_WarpedMotionParams* wm_params_l1, bool is16bit) {
     //We come here when we have a prediction done using regular path for the ref0 stored in conv_param.dst.
     //use regular path to generate a prediction for ref1 into  a temporary buffer,
     //then  blend that temporary buffer with that from  the first reference.

@@ -2242,7 +2242,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.ref_frame[1]     = NONE_FRAME;
                     cand->mbmi.ref_mv_idx[0]    = av2_choose_best_mvref(ctx, &cand->mbmi);
 
-                    MACROBLOCK* const  x = ctx->blk_ptr->av2x;
+                    MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
                     MACROBLOCKD* const xd2 = &x->e_mbd;
                     int_mv mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
                     cand->av2_pred_mv[0].as_mv = mvref.as_mv;
@@ -2258,7 +2258,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     // precision, the ref_mvs will have their precision reduced via lower_mv_precision when
                     // constructing the MVs at the decoder, so this padding is unnecessary (spec 5.20.7.13).
                     if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-                        MV     sub_mv_offset = {0, 0};
+                        MV sub_mv_offset = {0, 0};
                         get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
                         cand->mbmi.mv[0].as_mv.row += sub_mv_offset.row;
                         cand->mbmi.mv[0].as_mv.col += sub_mv_offset.col;
@@ -2352,8 +2352,8 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.ref_frame[0]     = to_inject_ref_type2;
                     cand->mbmi.ref_mv_idx[0]    = 0; //CHKN TEMP //av2_choose_best_mvref(ctx, &cand->mbmi);
                     cand->mbmi.ref_mv_idx[1]    = 0; //CHKN TEMP //av2_choose_best_mvref(ctx, &cand->mbmi);
-                    
-                    MACROBLOCK* const  x = ctx->blk_ptr->av2x;
+
+                    MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
                     MACROBLOCKD* const xd2 = &x->e_mbd;
                     int_mv mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
                     cand->av2_pred_mv[0].as_mv = mvref.as_mv;
@@ -2369,7 +2369,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     // precision, the ref_mvs will have their precision reduced via lower_mv_precision when
                     // constructing the MVs at the decoder, so this padding is unnecessary (spec 5.20.7.13).
                     if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-                        MV     sub_mv_offset = {0, 0};
+                        MV sub_mv_offset = {0, 0};
                         get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
                         cand->mbmi.mv[0].as_mv.row += sub_mv_offset.row;
                         cand->mbmi.mv[0].as_mv.col += sub_mv_offset.col;
@@ -2389,7 +2389,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
 
                     // Ensure the current MV can be signaled with the MV precision
                     if (cand->mbmi.pb_mv_precision >= MV_PRECISION_HALF_PEL) {
-                        MV     sub_mv_offset = {0, 0};
+                        MV sub_mv_offset = {0, 0};
                         get_phase_from_mv(mvref.as_mv, &sub_mv_offset, cand->mbmi.pb_mv_precision);
                         cand->mbmi.mv[1].as_mv.row += sub_mv_offset.row;
                         cand->mbmi.mv[1].as_mv.col += sub_mv_offset.col;
@@ -2399,7 +2399,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                             "Invalid MV precision");
                     }
                     cand->mbmi.interinter_comp.type = COMPOUND_AVERAGE;
-                    cand->mbmi.comp_group_idx = 0;
+                    cand->mbmi.comp_group_idx       = 0;
 
                     ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
                     ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
@@ -2478,9 +2478,11 @@ static void inject_global_candidates(PictureControlSet* pcs, ModeDecisionContext
                 return;
             }
             // Get gm params
-            SV1_WarpedMotionParams* gm_params_0 = &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_0, ref_idx_0)];
+            SV1_WarpedMotionParams* gm_params_0 =
+                &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_0, ref_idx_0)];
 
-            SV1_WarpedMotionParams* gm_params_1 = &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_1, ref_idx_1)];
+            SV1_WarpedMotionParams* gm_params_1 =
+                &pcs->ppcs->global_motion[svt_get_ref_frame_type(list_idx_1, ref_idx_1)];
 
             if (pcs->ppcs->gm_ctrls.skip_identity &&
                 (gm_params_0->wmtype == SV1_IDENTITY || gm_params_1->wmtype == SV1_IDENTITY)) {

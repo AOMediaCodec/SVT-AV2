@@ -47,8 +47,7 @@ typedef struct Pos {
 static INLINE void SV1_lower_mv_precision(Mv* mv, int allow_hp, int is_integer) {
     if (is_integer) {
         integer_mv_precision(mv);
-    }
-    else {
+    } else {
         if (!allow_hp) {
             if (mv->y & 1) {
                 mv->y += (mv->y > 0 ? -1 : 1);

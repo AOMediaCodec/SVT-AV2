@@ -374,7 +374,7 @@ typedef struct PictureControlSet {
     FRAME_CONTEXT*                  ec_ctx_array;
     FRAME_CONTEXT                   md_frame_context;
     CdfControls                     cdf_ctrl;
-    SV1_WarpedMotionParams              ref_global_motion[SV1_TOTAL_REFS_PER_FRAME];
+    SV1_WarpedMotionParams          ref_global_motion[SV1_TOTAL_REFS_PER_FRAME];
     struct MdRateEstimationContext* md_rate_est_ctx;
     int8_t                          ref_frame_side[SV1_REF_FRAMES];
 #if CONFIG_SMVP_IMPROVEMENT

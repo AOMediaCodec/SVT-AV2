@@ -48,10 +48,11 @@ int svt_av2_is_enough_erroradvantage(double best_erroradvantage, int params_cost
 // Returns the av1_warp_error between "dst" and the result of applying the
 // motion params that result from fine-tuning "wm" to "ref". Note that "wm" is
 // modified in place.
-int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, SV1_WarpedMotionParams* wm, SV1_TransformationType wmtype,
-                                         uint8_t* ref, int r_width, int r_height, int r_stride, uint8_t* dst,
-                                         int d_width, int d_height, int d_stride, int n_refinements, uint8_t chess_refn,
-                                         int64_t best_frame_error, uint32_t pic_sad, int params_cost);
+int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, SV1_WarpedMotionParams* wm,
+                                         SV1_TransformationType wmtype, uint8_t* ref, int r_width, int r_height,
+                                         int r_stride, uint8_t* dst, int d_width, int d_height, int d_stride,
+                                         int n_refinements, uint8_t chess_refn, int64_t best_frame_error,
+                                         uint32_t pic_sad, int params_cost);
 
 void gm_compute_correspondence(PictureParentControlSet* pcs, uint8_t* frm_buffer, int frm_width, int frm_height,
                                int frm_stride, int* frm_corners, int num_frm_corners, uint8_t* ref, int ref_stride,

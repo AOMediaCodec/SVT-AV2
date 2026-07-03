@@ -4670,11 +4670,11 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
 //// neighbor_mask[i] & (1 << j) == "if we moved in direction i last iteration,
 ////                             do we need to scan neighbor j this iteration?"
 //#define NEIGHBOR_MASK4(a, b, c, d) (a | (b << 1) | (c << 2) | (d << 3))
-//
-//#define NEIGHBOR_MASK8(a, b, c, d, e, f, g, h)                           \
-//  (a | (b << 1) | (c << 2) | (d << 3) | (e << 4) | (f << 5) | (g << 6) | \
-//   (h << 7))
-//
+/*
+#define NEIGHBOR_MASK8(a, b, c, d, e, f, g, h)                           \
+  (a | (b << 1) | (c << 2) | (d << 3) | (e << 4) | (f << 5) | (g << 6) | \
+   (h << 7))
+*/
 //static const warp_search_config warp_search_info[WARP_SEARCH_METHODS] = {
 //  // WARP_SEARCH_DIAMOND
 //  {

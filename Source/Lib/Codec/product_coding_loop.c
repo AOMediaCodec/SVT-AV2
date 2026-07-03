@@ -1011,7 +1011,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         cand_bf->fast_chroma_rate = 0;
     } else {
         svt_av2_fast_rate(pcs, ctx, cand_bf);
-        uint64_t fast_rate = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
+        uint64_t fast_rate    = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
         *(cand_bf->fast_cost) = RDCOST(full_lambda, fast_rate, luma_fast_dist);
     }
     cand_bf->valid_luma_pred = 1;

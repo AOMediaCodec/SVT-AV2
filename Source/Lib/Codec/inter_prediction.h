@@ -262,7 +262,7 @@ static INLINE int32_t SV1_is_comp_ref_allowed(BlockSize bsize) {
     return AOMMIN(SV1_block_size_wide[bsize], SV1_block_size_high[bsize]) >= 8;
 }
 
-static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize) {
+static INLINE int SV1_is_interinter_compound_used(CompoundType type, BlockSize bsize) {
     const int comp_allowed = SV1_is_comp_ref_allowed(bsize);
     switch (type) {
     case COMPOUND_AVERAGE:
@@ -277,18 +277,6 @@ static INLINE int is_interinter_compound_used(CompoundType type, BlockSize bsize
         assert(0);
         return 0;
     }
-}
-
-static INLINE int is_any_masked_compound_used(BlockSize bsize) {
-    if (!SV1_is_comp_ref_allowed(bsize)) {
-        return 0;
-    }
-    for (CompoundType comp_type = COMPOUND_AVERAGE; comp_type < COMPOUND_TYPES; comp_type++) {
-        if (svt_aom_is_masked_compound_type(comp_type) && is_interinter_compound_used(comp_type, bsize)) {
-            return 1;
-        }
-    }
-    return 0;
 }
 
 static INLINE int bsize_to_tx_size_cat(BlockSize bsize) {

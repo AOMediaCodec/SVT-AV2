@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
@@ -86,45 +86,42 @@ static void write_tu_quasi_uniform(avm_writer* w, nmv_context* mvctx, const int 
     }
 }
 
-static void av2_encode_vq_amvd(/*AV2_COMP *cpi,*/ MV mv, avm_writer *w,
-                               nmv_context *mvctx, const MV mv_diff) {
-  const MV_JOINT_TYPE j = av2_get_mv_joint(&mv_diff);
-  assert(j < MV_JOINTS - 1);
-  avm_write_symbol(w, j, mvctx->amvd_joints_cdf, MV_JOINTS);
+static void av2_encode_vq_amvd(/*AV2_COMP *cpi,*/ MV mv, avm_writer* w, nmv_context* mvctx, const MV mv_diff) {
+    UNUSED(mv);
+    const MV_JOINT_TYPE j = av2_get_mv_joint(&mv_diff);
+    assert(j < MV_JOINTS - 1);
+    avm_write_symbol(w, j, mvctx->amvd_joints_cdf, MV_JOINTS);
 
-  const MV mv_diff_index = { get_index_from_amvd_mvd(mv_diff.row),
-                             get_index_from_amvd_mvd(mv_diff.col) };
+    const MV mv_diff_index = {get_index_from_amvd_mvd(mv_diff.row), get_index_from_amvd_mvd(mv_diff.col)};
 
-  int code_row = mv_joint_vertical(j);
-  int code_col = mv_joint_horizontal(j);
+    int code_row = mv_joint_vertical(j);
+    int code_col = mv_joint_horizontal(j);
 
-  if (code_row) {
-    const int sign = mv_diff_index.row < 0;
-    const int mag = sign ? -mv_diff_index.row : mv_diff_index.row;
-    assert(mag <= MAX_AMVD_INDEX);
-    assert(mag > 0);
-    assert(mv_diff.row == get_mvd_from_amvd_index(mv_diff_index.row));
-    avm_write_symbol(w, mag - 1, mvctx->comps[0].amvd_indices_cdf,
-                     MAX_AMVD_INDEX);
-  }
+    if (code_row) {
+        const int sign = mv_diff_index.row < 0;
+        const int mag  = sign ? -mv_diff_index.row : mv_diff_index.row;
+        assert(mag <= MAX_AMVD_INDEX);
+        assert(mag > 0);
+        assert(mv_diff.row == get_mvd_from_amvd_index(mv_diff_index.row));
+        avm_write_symbol(w, mag - 1, mvctx->comps[0].amvd_indices_cdf, MAX_AMVD_INDEX);
+    }
 
-  if (code_col) {
-    const int sign = mv_diff_index.col < 0;
-    const int mag = sign ? -mv_diff_index.col : mv_diff_index.col;
-    assert(mag <= MAX_AMVD_INDEX);
-    assert(mag > 0);
-    assert(mv_diff.col == get_mvd_from_amvd_index(mv_diff_index.col));
-    avm_write_symbol(w, mag - 1, mvctx->comps[1].amvd_indices_cdf,
-                     MAX_AMVD_INDEX);
-  }
+    if (code_col) {
+        const int sign = mv_diff_index.col < 0;
+        const int mag  = sign ? -mv_diff_index.col : mv_diff_index.col;
+        assert(mag <= MAX_AMVD_INDEX);
+        assert(mag > 0);
+        assert(mv_diff.col == get_mvd_from_amvd_index(mv_diff_index.col));
+        avm_write_symbol(w, mag - 1, mvctx->comps[1].amvd_indices_cdf, MAX_AMVD_INDEX);
+    }
 
-  // If auto_mv_step_size is enabled then keep track of the largest
-  // motion vector component used.
-//   if (cpi && cpi->sf.mv_sf.auto_mv_step_size) {
-//     int maxv = AVMMAX(abs(mv.row), abs(mv.col)) >> 3;
-//     cpi->mv_search_params.max_mv_magnitude =
-//         AVMMAX(maxv, cpi->mv_search_params.max_mv_magnitude);
-//   }
+    // If auto_mv_step_size is enabled then keep track of the largest
+    // motion vector component used.
+    //   if (cpi && cpi->sf.mv_sf.auto_mv_step_size) {
+    //     int maxv = AVMMAX(abs(mv.row), abs(mv.col)) >> 3;
+    //     cpi->mv_search_params.max_mv_magnitude =
+    //         AVMMAX(maxv, cpi->mv_search_params.max_mv_magnitude);
+    //   }
 }
 // static void av2_update_vq_amvd(nmv_context *mvctx, const MV mv_diff) {
 //   const MV_JOINT_TYPE j = av2_get_mv_joint(&mv_diff);
@@ -366,7 +363,7 @@ void svt_av2_build_vq_amvd_nmv_cost_table(MvCosts* mv_costs, const nmv_context* 
             if (row_index && col_index) {
                 continue;
             }
-            const MV mv_diff_index = { row_index, col_index };
+            const MV            mv_diff_index = {row_index, col_index};
             const MV_JOINT_TYPE j             = av2_get_mv_joint(&mv_diff_index);
             assert(j < MV_JOINTS);
             mv_costs->amvd_index_mag_cost[row_index][col_index] += amvd_joints_costs[j];
