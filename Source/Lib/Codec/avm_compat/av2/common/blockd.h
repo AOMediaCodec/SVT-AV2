@@ -2660,9 +2660,9 @@ static INLINE TxSetType av2_get_ext_tx_set_type(TX_SIZE tx_size, int is_inter,
 //     return largest_tx_size;
 // }
 
-// static const uint8_t mode_to_angle_map[] = {
-//   0, 90, 180, 45, 135, 113, 157, 203, 67, 0, 0, 0, 0,
-// };
+static const uint8_t mode_to_angle_map[] = {
+  0, 90, 180, 45, 135, 113, 157, 203, 67, 0, 0, 0, 0,
+};
 
 // static INLINE TX_TYPE get_default_tx_type(PLANE_TYPE plane_type,
 //                                           const MACROBLOCKD *xd,
