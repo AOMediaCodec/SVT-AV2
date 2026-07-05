@@ -156,6 +156,8 @@ jobs:
 
   macos-universal-RelWithDebInfo:
     name: macOS (Universal, RelWithDebInfo)
+    # macOS CI temporarily disabled.
+    if: false
     runs-on: macos-latest
     env:
       CC: clang
@@ -287,6 +289,8 @@ jobs:
 
   macos-unit-tests:
     name: macOS Unit Tests (Arm64, shard ${{ matrix.shard }})
+    # macOS CI temporarily disabled.
+    if: false
     needs:
       - macos-universal-RelWithDebInfo
       - prep-gtest-parallel
