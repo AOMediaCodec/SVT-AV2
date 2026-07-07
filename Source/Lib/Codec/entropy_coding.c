@@ -3036,6 +3036,26 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
                     get_mvd_from_ref_mv(
                         mbmi->mv[ref].as_mv, ref_mv.as_mv, is_adaptive_mvd, pb_mv_precision, &mv_diff[ref]);
+                    // Align the MVD to the coded precision (pb_mv_precision) exactly as the
+                    // magnitude coder in av2_encode_mv does (scaled = abs(mvd) >> start_lsb,
+                    // then decoded back as scaled << start_lsb). av2_encode_mv performs this
+                    // truncation internally for the magnitude, but the MVD sign is coded in a
+                    // separate second pass (below) that iterates mv_diff[]. Without truncating
+                    // mv_diff here, a sub-precision component (e.g. an eighth-pel col coded at
+                    // quarter-pel) is dropped by the magnitude coder yet still counted as
+                    // non-zero by the sign pass, so the encoder writes a sign bit the decoder
+                    // never reads -> bitstream desync. Truncating here makes the magnitude and
+                    // sign passes agree with the decoder's reconstruction. (No new drift: the
+                    // magnitude coder already truncated; this only fixes the sign accounting.)
+                    if (!is_adaptive_mvd) {
+                        const int mvd_start_lsb = MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision;
+                        if (mvd_start_lsb > 0) {
+                            const int rr     = (abs(mv_diff[ref].row) >> mvd_start_lsb) << mvd_start_lsb;
+                            const int cc     = (abs(mv_diff[ref].col) >> mvd_start_lsb) << mvd_start_lsb;
+                            mv_diff[ref].row = (int16_t)(mv_diff[ref].row < 0 ? -rr : rr);
+                            mv_diff[ref].col = (int16_t)(mv_diff[ref].col < 0 ? -cc : cc);
+                        }
+                    }
                     av2_encode_mv(NULL, mbmi->mv[ref].as_mv, w, nmvc, mv_diff[ref], pb_mv_precision, is_adaptive_mvd);
                 }
             }
