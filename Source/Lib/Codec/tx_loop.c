@@ -541,11 +541,14 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
         // Compute RD cost from RDOQ coeff rate + pixel distortion.
-        // Pixel SSE needs << (2 * QUANT_TABLE_BITS) to match the transform-domain
-        // scale that rdmult is calibrated for (QUANT_TABLE_BITS = 3).
+        // Pixel SSE is shifted << 4 to match AVM's RDCOST contract (rd.h) and
+        // mode-decision path (tx_search.c: rd_stats->dist = sse << 4). rdmult
+        // already has QUANT_TABLE_BITS removed inside
+        // av2_compute_rd_mult_based_on_qindex, so it operates in the pixel
+        // domain; the earlier << (2 * QUANT_TABLE_BITS) double-counted it.
         {
             int64_t total_rate    = (int64_t)x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
-            int64_t dist          = (int64_t)cand_bf->full_dist << (2 * 3);
+            int64_t dist          = (int64_t)cand_bf->full_dist << 4;
             *(cand_bf->full_cost) = (uint64_t)RDCOST(x->rdmult, total_rate, dist);
         }
 #endif

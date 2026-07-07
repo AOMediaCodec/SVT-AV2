@@ -929,7 +929,7 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
   tran_low_t *dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
   uint16_t *dst;
   ENTROPY_CONTEXT *a, *l;
-  //int dummy_rate_cost = 0;
+  int dummy_rate_cost = 0;
 
   //const int bw = mi_size_wide[plane_bsize];
   dst = &pd->dst.buf[(blk_row * pd->dst.stride + blk_col) << MI_SIZE_LOG2];
@@ -970,7 +970,16 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
                            mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
                            plane == PLANE_TYPE_Y) ||
                           use_inter_fsc(cm, plane, tx_type, is_inter));*/
+#if USE_AV2_RDOQ
+    // SVT: gate the inter trellis per-plane, mirroring the intra path in
+    // tx_loop.c. Luma always trellises; chroma only when CCTX is on, because
+    // the UV coeff CDFs are CCTX-biased. When CCTX is off (SVT bring-up) this
+    // keeps chroma's quant_idx/use_optimize_b exactly as before (no trellis).
+    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run) &&
+                            (plane == 0 || cm->seq_params.enable_cctx);
+#else
     const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run);
+#endif
     int quant_idx;
     if (use_trellis)
       quant_idx = AV2_XFORM_QUANT_FP;
@@ -1017,16 +1026,15 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
     const bool do_dropout = INTER_BLOCK_OPT_TYPE == DROPOUT_OPT ||
                             INTER_BLOCK_OPT_TYPE == TRELLIS_DROPOUT_OPT;
     if (quant_param.use_optimize_b && do_trellis) {
-    //   TXB_CTX txb_ctx;
-    //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-    //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-    //                   cm->seq_params.enable_fsc);
-    //   if (fsc_mode)
-    //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type, &txb_ctx,
-    //                      &dummy_rate_cost);
-    //   else
-    //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type, cctx_type,
-    //                    &txb_ctx, &dummy_rate_cost);
+      TXB_CTX txb_ctx;
+      get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
+                  0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
+      //   if (fsc_mode)
+      //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type, &txb_ctx,
+      //                      &dummy_rate_cost);
+      //   else
+      // changed signature: dropped `const struct AV2_COMP *cpi` (args->cpi), added `const AV2_COMMON *cm`.
+      av2_optimize_b(cm, x, plane, block, tx_size, tx_type, cctx_type, &txb_ctx, &dummy_rate_cost);
     }
     if (!quant_param.use_optimize_b && do_dropout && !fsc_mode &&
         !enable_parity_hiding) {
@@ -1069,6 +1077,25 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
     p->bobs[block] = 0;
     p->txb_entropy_ctx[block] = 0;
   }
+
+#if USE_AV2_RDOQ
+  // SVT bridge (mirrors av2_encode_block_intra): accumulate per-TU coefficient
+  // rate for inter blocks into svt_rdoq_rate so tx_loop.c builds a rate-aware
+  // RD cost for inter candidates. Without this, inter rate was 0 -> cost was
+  // distortion-only while intra was rate-aware, skewing mode decision and
+  // regressing chroma. Computed before av2_set_txb_context so a/l still hold
+  // the incoming neighbor context. The inter trellis (av2_optimize_b) stays
+  // off, so coefficients are unchanged; only the cost is corrected. Non-CCTX
+  // path only (is_cctx_allowed() is false in SVT bring-up).
+  {
+    const PLANE_TYPE svt_plane_type = get_plane_type(plane);
+    TXB_CTX svt_txb_ctx;
+    get_txb_ctx(plane_bsize, tx_size, plane, a, l, &svt_txb_ctx, 0 /*enable_fsc*/);
+    x->svt_rdoq_rate[plane] += av2_cost_coeffs_txb(
+        cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &svt_txb_ctx,
+        is_reduced_tx_set_used(cm, svt_plane_type));
+  }
+#endif
 
   av2_set_txb_context(x, plane, block, tx_size, a, l);
 
@@ -1332,9 +1359,17 @@ void av2_encode_sb( AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
 //   if (x->txfm_search_info.skip_txfm) return;
 
   struct optimize_ctx ctx;
+  // SVT: enable the inter trellis at the SB level (AVM used cpi->optimize_seg_arr),
+  // guarded by USE_AV2_RDOQ so the RDOQ-off baseline stays trellis-free. Per-plane
+  // gating in encode_block() restricts it to luma unless CCTX is on, matching the
+  // intra path's FULL_TRELLIS_OPT-for-luma behavior.
   struct encode_b_args arg = {
     (const AV2_COMMON*)cm,  x,    &ctx,    &mbmi->skip_txfm[xd->tree_type == CHROMA_PART],
+#if USE_AV2_RDOQ
+    NULL, NULL, dry_run, FULL_TRELLIS_OPT/*cpi->optimize_seg_arr[mbmi->segment_id]*/
+#else
     NULL, NULL, dry_run, NO_TRELLIS_OPT/*cpi->optimize_seg_arr[mbmi->segment_id]*/
+#endif
   };
 
   for (int plane = plane_start; plane < plane_end; ++plane) {
@@ -1353,7 +1388,15 @@ void av2_encode_sb( AV2_COMMON *cm, MACROBLOCK *x, BLOCK_SIZE bsize,
     const int bh = tx_size_high_unit[max_tx_size];
     int block = 0;
     const int step = bw * bh;
-    //av2_get_entropy_contexts(plane_bsize, pd, ctx.ta[plane], ctx.tl[plane]);
+#if USE_AV2_RDOQ
+    // SVT: populate ta/tl from the neighbor entropy context (set on
+    // pd->above/left_entropy_context in tx_loop.c before av2_encode_sb) so the
+    // inter trellis/rate get_txb_ctx reads valid DC-sign context. Mirrors the
+    // intra path (av2_encode_intra_block_plane). Without this, ctx.ta/ctx.tl are
+    // uninitialized and get_txb_ctx reads garbage (assert sign <= 2 fires in
+    // debug, silently-wrong context in release).
+    av2_get_entropy_contexts(plane_bsize, pd, ctx.ta[plane], ctx.tl[plane]);
+#endif
     arg.ta = ctx.ta[plane];
     arg.tl = ctx.tl[plane];
 
@@ -1605,16 +1648,13 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 
         if (quant_param.use_optimize_b /* && do_trellis */) {
             TXB_CTX txb_ctx;
-            //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-            //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-            //                   cm->seq_params.enable_fsc);
-            get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0 /*cm->seq_params.enable_fsc*/);
+            get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
+                        0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
             //   if (fsc_mode)
             //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type, &txb_ctx,
             //                      &dummy_rate_cost);
             //   else
-            //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type, CCTX_NONE,
-            //                    &txb_ctx, &dummy_rate_cost);
+            // changed signature: dropped `const struct AV2_COMP *cpi` (args->cpi), added `const AV2_COMMON *cm`.
             av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &dummy_rate_cost);
             // }
         }
@@ -1636,17 +1676,13 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
             if (quant_param.use_optimize_b /* && do_trellis */) {
                 TXB_CTX txb_ctx;
-                //   get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
-                //               mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
-                //                   cm->seq_params.enable_fsc);
-                get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0 /*cm->seq_params.enable_fsc*/);
+                get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx,
+                            0 /*mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc; FSC not ported in SVT*/);
                 //   if (fsc_mode)
                 //     av2_optimize_fsc(args->cpi, x, plane, block, tx_size, tx_type,
                 //                      &txb_ctx, &dummy_rate_cost);
                 //   else
-                //     av2_optimize_b(args->cpi, x, plane, block, tx_size, tx_type,
-                //                    CCTX_NONE, &txb_ctx, &dummy_rate_cost
-                //     );
+                // changed signature: dropped `const struct AV2_COMP *cpi` (args->cpi), added `const AV2_COMMON *cm`.
                 av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &dummy_rate_cost);
                 // }
             }
