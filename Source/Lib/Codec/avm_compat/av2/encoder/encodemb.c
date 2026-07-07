@@ -420,99 +420,104 @@ int av2_optimize_b(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, TX
 }
 
 // This function returns the multiplier of dequantization for current position.
-//static INLINE int get_dqv(const int32_t *dequant, int coeff_idx,
-//                          const qm_val_t *iqmatrix) {
-//  int dqv = dequant[!!coeff_idx];
-//  if (iqmatrix != NULL)
-//    dqv =
-//        ((iqmatrix[coeff_idx] * dqv) + (1 << (AVM_QM_BITS - 1))) >> AVM_QM_BITS;
-//  return dqv;
-//}
+static INLINE int get_dqv(const int32_t *dequant, int coeff_idx,
+                          const qm_val_t *iqmatrix) {
+  int dqv = dequant[!!coeff_idx];
+  if (iqmatrix != NULL)
+    dqv =
+        ((iqmatrix[coeff_idx] * dqv) + (1 << (AVM_QM_BITS - 1))) >> AVM_QM_BITS;
+  return dqv;
+}
 
 // // This function tunes the coefficients when trellis quantization is off.
+// Original AVM signature:
 // void parity_hiding_trellis_off(const struct AV2_COMP *cpi, MACROBLOCK *mb,
 //                                const int plane_type, int block, TX_SIZE tx_size,
-//                                TX_TYPE tx_type) {
-//   MACROBLOCKD *xd = &mb->e_mbd;
-//   const struct macroblock_plane *const p = &mb->plane[plane_type];
-//   const int32_t *dequant = p->dequant_QTX;
-//   const qm_val_t *iqmatrix = av2_get_iqmatrix(&cpi->common.quant_params, xd,
-//                                               plane_type, tx_size, tx_type);
-//   const int shift = av2_get_tx_scale(tx_size);
-//   tran_low_t *const qcoeff = p->qcoeff + BLOCK_OFFSET(block);
-//   tran_low_t *const dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
-//   tran_low_t *const tcoeff = p->coeff + BLOCK_OFFSET(block);
-//   const int eob = p->eobs[block];
-//
-//   if (eob <= PHTHRESH) {
-//     return;
-//   }
-//
-//   const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
-//   const int16_t *const scan = scan_order->scan;
-//
-//   int nz = 0, sum_abs1 = 0;
-//   for (int si = eob - 1; si > 0; si--) {
-//     const int pos = scan[si];
-//     nz += !!(qcoeff[pos]);
-//     sum_abs1 += AVMMIN(abs(qcoeff[pos]), MAX_BASE_BR_RANGE);
-//   }
-//   if (nz >= PHTHRESH && ((qcoeff[0] & 1) != (sum_abs1 & 1))) {
-//     int tune_pos = scan[0];
-//     tran_low_t absdqcoeff = abs(dqcoeff[tune_pos]);
-//     tran_low_t abstcoeff = abs(tcoeff[tune_pos]);
-//     tran_low_t absqcoeff =
-//         abs(qcoeff[tune_pos]) + ((abstcoeff < absdqcoeff) ? -1 : 1);
-//     absdqcoeff = (tran_low_t)(ROUND_POWER_OF_TWO_64(
-//                                   (tran_high_t)absqcoeff *
-//                                       get_dqv(dequant, tune_pos, iqmatrix),
-//                                   QUANT_TABLE_BITS) >>
-//                               shift);
-//     tran_low_t dist_min = abs(abstcoeff - absdqcoeff);
-//     tran_low_t tune_absqcoeff = absqcoeff, tune_absdqcoeff = absdqcoeff;
-//
-//     for (int si = eob - 1; si > 0; si--) {
-//       const int pos = scan[si];
-//       abstcoeff = abs(tcoeff[pos]);
-//       absdqcoeff = abs(dqcoeff[pos]);
-//       absqcoeff = abs(qcoeff[pos]);
-//       bool tunable =
-//           (absqcoeff < MAX_BASE_BR_RANGE) ||
-//           ((absqcoeff == MAX_BASE_BR_RANGE) && (abstcoeff < absdqcoeff));
-//       absqcoeff += ((abstcoeff < absdqcoeff) ? -1 : 1);
-//       absdqcoeff = (tran_low_t)(ROUND_POWER_OF_TWO_64(
-//                                     (tran_high_t)absqcoeff *
-//                                         get_dqv(dequant, pos, iqmatrix),
-//                                     QUANT_TABLE_BITS) >>
-//                                 shift);
-//       tran_low_t absdist = abs(abstcoeff - absdqcoeff);
-//       if (absdist < dist_min && tunable) {
-//         dist_min = absdist;
-//         tune_pos = pos;
-//         tune_absqcoeff = absqcoeff;
-//         tune_absdqcoeff = absdqcoeff;
-//       }
-//     }
-//
-//     tran_low_t sign = tcoeff[tune_pos] < 0 ? -1 : 1;
-//     qcoeff[tune_pos] = tune_absqcoeff * sign;
-//     dqcoeff[tune_pos] = tune_absdqcoeff * sign;
-//   }
-//
-//   int si = eob - 1;
-//   for (; si >= 0; si--) {
-//     if (qcoeff[scan[si]]) {
-//       break;
-//     }
-//   }
-//   int new_eob = si + 1;
-//
-//   if (new_eob != p->eobs[block]) {
-//     p->eobs[block] = new_eob;
-//     p->txb_entropy_ctx[block] =
-//         av2_get_txb_entropy_context(qcoeff, scan_order, new_eob);
-//   }
-// }
+//                                TX_TYPE tx_type);
+// changed signature: dropped `const struct AV2_COMP *cpi` (only used for cm->quant_params), added `const AV2_COMMON *cm`.
+void parity_hiding_trellis_off(const AV2_COMMON *cm, MACROBLOCK *mb,
+                               const int plane_type, int block, TX_SIZE tx_size,
+                               TX_TYPE tx_type) {
+  MACROBLOCKD *xd = &mb->e_mbd;
+  const struct macroblock_plane *const p = &mb->plane[plane_type];
+  const int32_t *dequant = p->dequant_QTX;
+  const qm_val_t *iqmatrix = av2_get_iqmatrix(&cm->quant_params, xd,
+                                              plane_type, tx_size, tx_type);
+  const int shift = av2_get_tx_scale(tx_size);
+  tran_low_t *const qcoeff = p->qcoeff + BLOCK_OFFSET(block);
+  tran_low_t *const dqcoeff = p->dqcoeff + BLOCK_OFFSET(block);
+  tran_low_t *const tcoeff = p->coeff + BLOCK_OFFSET(block);
+  const int eob = p->eobs[block];
+
+  if (eob <= PHTHRESH) {
+    return;
+  }
+
+  const SCAN_ORDER *const scan_order = get_scan(tx_size, tx_type);
+  const int16_t *const scan = scan_order->scan;
+
+  int nz = 0, sum_abs1 = 0;
+  for (int si = eob - 1; si > 0; si--) {
+    const int pos = scan[si];
+    nz += !!(qcoeff[pos]);
+    sum_abs1 += AVMMIN(abs(qcoeff[pos]), MAX_BASE_BR_RANGE);
+  }
+  if (nz >= PHTHRESH && ((qcoeff[0] & 1) != (sum_abs1 & 1))) {
+    int tune_pos = scan[0];
+    tran_low_t absdqcoeff = abs(dqcoeff[tune_pos]);
+    tran_low_t abstcoeff = abs(tcoeff[tune_pos]);
+    tran_low_t absqcoeff =
+        abs(qcoeff[tune_pos]) + ((abstcoeff < absdqcoeff) ? -1 : 1);
+    absdqcoeff = (tran_low_t)(ROUND_POWER_OF_TWO_64(
+                                  (tran_high_t)absqcoeff *
+                                      get_dqv(dequant, tune_pos, iqmatrix),
+                                  QUANT_TABLE_BITS) >>
+                              shift);
+    tran_low_t dist_min = abs(abstcoeff - absdqcoeff);
+    tran_low_t tune_absqcoeff = absqcoeff, tune_absdqcoeff = absdqcoeff;
+
+    for (int si = eob - 1; si > 0; si--) {
+      const int pos = scan[si];
+      abstcoeff = abs(tcoeff[pos]);
+      absdqcoeff = abs(dqcoeff[pos]);
+      absqcoeff = abs(qcoeff[pos]);
+      bool tunable =
+          (absqcoeff < MAX_BASE_BR_RANGE) ||
+          ((absqcoeff == MAX_BASE_BR_RANGE) && (abstcoeff < absdqcoeff));
+      absqcoeff += ((abstcoeff < absdqcoeff) ? -1 : 1);
+      absdqcoeff = (tran_low_t)(ROUND_POWER_OF_TWO_64(
+                                    (tran_high_t)absqcoeff *
+                                        get_dqv(dequant, pos, iqmatrix),
+                                    QUANT_TABLE_BITS) >>
+                                shift);
+      tran_low_t absdist = abs(abstcoeff - absdqcoeff);
+      if (absdist < dist_min && tunable) {
+        dist_min = absdist;
+        tune_pos = pos;
+        tune_absqcoeff = absqcoeff;
+        tune_absdqcoeff = absdqcoeff;
+      }
+    }
+
+    tran_low_t sign = tcoeff[tune_pos] < 0 ? -1 : 1;
+    qcoeff[tune_pos] = tune_absqcoeff * sign;
+    dqcoeff[tune_pos] = tune_absdqcoeff * sign;
+  }
+
+  int si = eob - 1;
+  for (; si >= 0; si--) {
+    if (qcoeff[scan[si]]) {
+      break;
+    }
+  }
+  int new_eob = si + 1;
+
+  if (new_eob != p->eobs[block]) {
+    p->eobs[block] = new_eob;
+    p->txb_entropy_ctx[block] =
+        av2_get_txb_entropy_context(qcoeff, scan_order, new_eob);
+  }
+}
 
 // Hyper-parameters for dropout optimization, based on following logics.
 // TODO(yjshen): These settings are tuned by experiments. They may still be
@@ -994,11 +999,13 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
     av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize,
                     &txfm_param, &quant_param);
 
+#if USE_AV2_PH
+    bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&
+        plane == PLANE_TYPE_Y && ph_allowed_tx_types[get_primary_tx_type(tx_type)] &&
+        (p->eobs[block] > PHTHRESH);
+#else
     bool enable_parity_hiding = 0;
-        //cm->features.allow_parity_hiding && !xd->lossless[mbmi->segment_id] &&
-        //plane == PLANE_TYPE_Y &&
-        //ph_allowed_tx_types[get_primary_tx_type(tx_type)] &&
-        //(p->eobs[block] > PHTHRESH);
+#endif
     // Settings for optimization type. NOTE: To set optimization type for all
     // intra frames, both `KEY_BLOCK_OPT_TYPE` and `INTRA_BLOCK_OPT_TYPE` should
     // be set.
@@ -1043,7 +1050,10 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
     }
 
     if (!quant_param.use_optimize_b && enable_parity_hiding) {
-      //parity_hiding_trellis_off(cpi, x, plane, block, tx_size, tx_type);
+#if USE_AV2_PH
+      // changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
+      parity_hiding_trellis_off(cm, x, plane, block, tx_size, tx_type);
+#endif
     }
     const int skip_cctx = is_inter ? 0 : (p->eobs[block] == 1);
     // Since eob can be updated here:
@@ -1605,10 +1615,12 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         //                  &quant_param);
         av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
 
-        //bool enable_parity_hiding =
-        //cm->features.allow_parity_hiding && !xd->lossless[mbmi->segment_id] &&
-        //plane == PLANE_TYPE_Y &&
-        //ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (*eob > PHTHRESH);
+#if USE_AV2_PH
+        const bool enable_parity_hiding = cm->features.allow_parity_hiding && !xd->lossless[xd->mi[0]->segment_id] &&
+            plane == PLANE_TYPE_Y && ph_allowed_tx_types[get_primary_tx_type(tx_type)] && (*eob > PHTHRESH);
+#else
+        const bool enable_parity_hiding = false;
+#endif
 
         // Settings for optimization type. NOTE: To set optimization type for all
         // intra frames, both `KEY_BLOCK_OPT_TYPE` and `INTRA_BLOCK_OPT_TYPE` should
@@ -1659,7 +1671,7 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             // }
         }
 
-        if (/*do_dropout && !fsc_mode && !enable_parity_hiding*/ 1) {
+        if (/*do_dropout && !fsc_mode &&*/ !enable_parity_hiding) {
             av2_dropout_qcoeff(x, plane, block, tx_size, tx_type, cm->quant_params.base_qindex);
         }
         // make sure recon is correct at the encoder
@@ -1691,9 +1703,15 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
             //                      cm->quant_params.base_qindex);
             // }
         }
-        // if (!quant_param.use_optimize_b && enable_parity_hiding) {
-        //   parity_hiding_trellis_off(cpi, x, plane, block, tx_size, tx_type);
-        // }
+#if USE_AV2_PH
+        // Blocks the RDOQ trellis did NOT process (use_optimize_b == false) never
+        // had their parity enforced by parity_hide_tb inside av2_optimize_txb_new,
+        // so enforce it here to match the decoder's derived-parity reconstruction.
+        // changed signature: dropped `const struct AV2_COMP *cpi`, added `const AV2_COMMON *cm`.
+        if (!quant_param.use_optimize_b && enable_parity_hiding) {
+            parity_hiding_trellis_off(cm, x, plane, block, tx_size, tx_type);
+        }
+#endif
         // For non-RDOQ planes (chroma when chroma RDOQ is off), compute
         // coefficient rate so the RD cost in tx_loop.c includes all planes.
 #if USE_AV2_RDOQ
