@@ -1462,61 +1462,28 @@ static void encode_block_intra_and_set_context(int plane, int block, int blk_row
     av2_set_txb_context(x, plane, block, tx_size, a, l);
 }
 
-void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
-                            void* arg) {
-    struct encode_b_args* const args = arg;
-    const AV2_COMMON* const     cm   = args->cm;
-    MACROBLOCK* const           x    = args->x;
-    MACROBLOCKD* const          xd   = &x->e_mbd;
-    //MB_MODE_INFO* const         mbmi = xd->mi[0];
-    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
-    struct macroblock_plane* const  p          = &x->plane[plane];
-    struct macroblockd_plane* const pd         = &xd->plane[plane];
-    tran_low_t*                     dqcoeff    = p->dqcoeff + BLOCK_OFFSET(block);
-    PLANE_TYPE                      plane_type = get_plane_type(plane);
-    uint16_t*                       eob        = &p->eobs[block];
-    //uint16_t *bob_code = &p->bobs[block];
-    const int dst_stride = pd->dst.stride;
-    uint16_t* dst        = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
-    int       dummy_rate_cost = 0;
-
-    //av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
-
-#if CONFIG_MISMATCH_DEBUG
-    if (args->dry_run == OUTPUT_ENABLED) {
-        int pixel_c, pixel_r;
-        if (plane) {
-            mi_to_pixel_loc(&pixel_c,
-                            &pixel_r,
-                            mbmi->chroma_ref_info.mi_col_chroma_base,
-                            mbmi->chroma_ref_info.mi_row_chroma_base,
-                            blk_col,
-                            blk_row,
-                            pd->subsampling_x,
-                            pd->subsampling_y);
-        } else {
-            mi_to_pixel_loc(
-                &pixel_c, &pixel_r, xd->mi_col, xd->mi_row, blk_col, blk_row, pd->subsampling_x, pd->subsampling_y);
-        }
-        mismatch_record_block_pre(pd->dst.buf,
-                                  pd->dst.stride,
-                                  cm->current_frame.display_order_hint,
-                                  plane,
-                                  pixel_c,
-                                  pixel_r,
-                                  tx_size_wide[tx_size],
-                                  tx_size_high[tx_size]);
-    }
-#endif // CONFIG_MISMATCH_DEBUG
-
-    TX_TYPE tx_type = DCT_DCT;
-    // Set priamry transform and secondary transforms
-    // @Madhu to be removed once transform search and selection process is added
 #if USE_FIXED_PTX_STX
+
+// TEMPORARY BRING-UP CODE - fixed primary + secondary transform selection.
+//
+// This manually derives the allowed primary-transform set (ext-tx set + MDTX +
+// reduced-tx-set adjustments), applies the FTR_FORCE_PRIMARY_TX override, and
+// assigns a fixed secondary-transform set/kernel index, writing the resulting
+// combined tx_type into xd->tx_type_map. It stands in for the real transform
+// search and selection process which has not been added yet.
+//
+// @Madhu/Shuvam: this whole block is temporary. To remove it once the transform search
+// is added, delete this function and its single call in av2_encode_block_intra
+// (both guarded by USE_FIXED_PTX_STX).
+
+static void svt_aom_set_fixed_primary_secondary_tx_type(const AV2_COMMON* const cm, MACROBLOCKD* const xd, int plane,
+                                                        PLANE_TYPE plane_type, TX_SIZE tx_size, int blk_row,
+                                                        int blk_col) {
     const MB_MODE_INFO* const mbmi       = xd->mi[0];
     const PREDICTION_MODE     intra_mode = get_intra_mode(mbmi, plane);
     const int                 is_inter   = is_inter_block(mbmi, xd->tree_type);
     if (plane == PLANE_TYPE_Y) {
+        TX_TYPE tx_type = DCT_DCT;
         // Enable and test primary transforms
         const TxSetType tx_set_type = av2_get_ext_tx_set_type(
             tx_size, is_inter_block(mbmi, xd->tree_type), is_reduced_tx_set_used(cm, plane_type));
@@ -1577,6 +1544,63 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         set_secondary_tx_set(&tx_type, stx_set);
         xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = tx_type;
     }
+}
+#endif // USE_FIXED_PTX_STX
+
+void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
+                            void* arg) {
+    struct encode_b_args* const args = arg;
+    const AV2_COMMON* const     cm   = args->cm;
+    MACROBLOCK* const           x    = args->x;
+    MACROBLOCKD* const          xd   = &x->e_mbd;
+    //MB_MODE_INFO* const         mbmi = xd->mi[0];
+    //const int is_inter = is_inter_block(mbmi, xd->tree_type);
+    struct macroblock_plane* const  p          = &x->plane[plane];
+    struct macroblockd_plane* const pd         = &xd->plane[plane];
+    tran_low_t*                     dqcoeff    = p->dqcoeff + BLOCK_OFFSET(block);
+    PLANE_TYPE                      plane_type = get_plane_type(plane);
+    uint16_t*                       eob        = &p->eobs[block];
+    //uint16_t *bob_code = &p->bobs[block];
+    const int dst_stride = pd->dst.stride;
+    uint16_t* dst        = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
+    int       dummy_rate_cost = 0;
+
+    //av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size);
+
+#if CONFIG_MISMATCH_DEBUG
+    if (args->dry_run == OUTPUT_ENABLED) {
+        int pixel_c, pixel_r;
+        if (plane) {
+            mi_to_pixel_loc(&pixel_c,
+                            &pixel_r,
+                            mbmi->chroma_ref_info.mi_col_chroma_base,
+                            mbmi->chroma_ref_info.mi_row_chroma_base,
+                            blk_col,
+                            blk_row,
+                            pd->subsampling_x,
+                            pd->subsampling_y);
+        } else {
+            mi_to_pixel_loc(
+                &pixel_c, &pixel_r, xd->mi_col, xd->mi_row, blk_col, blk_row, pd->subsampling_x, pd->subsampling_y);
+        }
+        mismatch_record_block_pre(pd->dst.buf,
+                                  pd->dst.stride,
+                                  cm->current_frame.display_order_hint,
+                                  plane,
+                                  pixel_c,
+                                  pixel_r,
+                                  tx_size_wide[tx_size],
+                                  tx_size_high[tx_size]);
+    }
+#endif // CONFIG_MISMATCH_DEBUG
+
+    TX_TYPE tx_type = DCT_DCT;
+    // Set primary transform and secondary transforms.
+    // @Madhu/Shuvam: temporary bring-up code, grouped into a single function so it can be
+    // easily identified and removed once the transform search and selection process
+    // is added (delete the function and this call, both guarded by USE_FIXED_PTX_STX).
+#if USE_FIXED_PTX_STX
+    svt_aom_set_fixed_primary_secondary_tx_type(cm, xd, plane, plane_type, tx_size, blk_row, blk_col);
 #endif
     //const int bw = mi_size_wide[plane_bsize];
     //TODO: consider skip option
