@@ -1086,12 +1086,35 @@ static void av2_set_all_ref_frame_type(PictureDecisionContext* ctx, PictureParen
     }
 
     //compound Bi-Dir
-    for (uint8_t ref_idx0 = 0; ref_idx0 < ppcs->ref_list0_count_try; ++ref_idx0) {
+    //CHKN for BiPred ref0 can not exceed 2
+    for (uint8_t ref_idx0 = 0; ref_idx0 < MAX(RANKED_REF0_TO_PRUNE, ppcs->ref_list0_count_try); ++ref_idx0) {
         for (uint8_t ref_idx1 = 0; ref_idx1 < ppcs->ref_list1_count_try; ++ref_idx1) {
             rf[0]                = svt2_get_ref_frame_type(REF_LIST_0, ref_idx0);
             rf[1]                = svt2_get_ref_frame_type(REF_LIST_1, ref_idx1);
             ref_frame_arr[tot++] = av2_ref_frame_type(rf);
         }
+    }
+
+    if (ppcs->slice_type == B_SLICE) {
+        //compound Uni-Dir
+        if (ppcs->ref_list0_count_try > 1) {
+            rf[0]                = SV1_LAST_FRAME - 1;
+            rf[1]                = SV1_LAST2_FRAME - 1;
+            ref_frame_arr[tot++] = av2_ref_frame_type(rf);
+            if (ppcs->ref_list0_count_try > 2) {
+                rf[1]                = SV1_LAST3_FRAME - 1;
+                ref_frame_arr[tot++] = av2_ref_frame_type(rf);
+                if (ppcs->ref_list0_count_try > 3) {
+                    rf[1]                = SV1_GOLDEN_FRAME - 1;
+                    ref_frame_arr[tot++] = av2_ref_frame_type(rf);
+                }
+            }
+        }
+        // if (ppcs->ref_list1_count_try > 2) {
+        //     rf[0]                              = SV1_BWDREF_FRAME-1;
+        //     rf[1]                              = SV1_ALTREF_FRAME-1;
+        //     ref_frame_arr[tot++] = av2_ref_frame_type(rf);
+        // }
     }
 
     //CHKN TODO add more compound uni-dir
