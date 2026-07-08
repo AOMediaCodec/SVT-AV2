@@ -2288,11 +2288,9 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                 continue;
             }
 
-            //CHKN TEMP
-            if (me_block_results_ptr->ref0_list != 0 || me_block_results_ptr->ref1_list != 1) {
-                continue;
-            }
-            if (list0_ref_index > 0 || list1_ref_index > 0) {
+            //avoid non allowed ref combinations
+            if ((me_block_results_ptr->ref0_list == 0 && list0_ref_index > 2) ||
+                (me_block_results_ptr->ref0_list == 1 && me_block_results_ptr->ref1_list == 1)) {
                 continue;
             }
 
@@ -2350,8 +2348,10 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(me_block_results_ptr->ref0_list,
                                                                           list0_ref_index);
                     cand->mbmi.ref_frame[0]     = to_inject_ref_type2;
-                    cand->mbmi.ref_mv_idx[0]    = 0; //CHKN TEMP //av2_choose_best_mvref(ctx, &cand->mbmi);
-                    cand->mbmi.ref_mv_idx[1]    = 0; //CHKN TEMP //av2_choose_best_mvref(ctx, &cand->mbmi);
+                    cand->mbmi.ref_frame[1] = svt2_get_ref_frame_type(me_block_results_ptr->ref1_list, list1_ref_index);
+
+                    cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(ctx, &cand->mbmi);
+                    cand->mbmi.ref_mv_idx[1] = 0;
 
                     MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
                     MACROBLOCKD* const xd2 = &x->e_mbd;
@@ -2381,8 +2381,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
 
                     cand->mbmi.mv[1].as_mv.col = to_inj_mv1.x;
                     cand->mbmi.mv[1].as_mv.row = to_inj_mv1.y;
-                    cand->mbmi.ref_frame[1] = svt2_get_ref_frame_type(me_block_results_ptr->ref1_list, list1_ref_index);
-                    cand->mbmi.ref_mv_idx[1] = 0; //CHKN TEMP
 
                     mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[1]][cand->mbmi.ref_mv_idx[1]].this_mv;
                     cand->av2_pred_mv[1].as_mv = mvref.as_mv;

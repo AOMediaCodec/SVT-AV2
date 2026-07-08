@@ -2574,7 +2574,7 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
             // (LAST3,BWD), (LAST3,ALT), (LAST3,ALT2)
             // (GOLD ,BWD), (GOLD,ALT ), (GOLD,ALT2 )
             for (uint32_t first_list_ref_pict_idx = 0;
-                 first_list_ref_pict_idx < me_ctx->num_of_ref_pic_to_search[REF_LIST_0];
+                 first_list_ref_pict_idx < MAX(RANKED_REF0_TO_PRUNE, me_ctx->num_of_ref_pic_to_search[REF_LIST_0]);
                  first_list_ref_pict_idx++) {
                 for (uint32_t second_list_ref_pict_idx = 0;
                      second_list_ref_pict_idx < me_ctx->num_of_ref_pic_to_search[REF_LIST_1];
@@ -2610,20 +2610,20 @@ static void construct_me_candidate_array(PictureParentControlSet* pcs, MeContext
                 }
             }
 
-            // 3rd set of BIPRED cand: (BWD, ALT)
-            if (!pcs->scs->mrp_ctrls.only_l_bwd) {
-                if (me_ctx->num_of_ref_pic_to_search[REF_LIST_1] == 3 && blk_do_ref[REF_LIST_1][0] &&
-                    blk_do_ref[REF_LIST_1][2]) {
-                    {
-                        me_candidate_array[me_cand_offset].direction  = BI_PRED;
-                        me_candidate_array[me_cand_offset].ref_idx_l0 = 0;
-                        me_candidate_array[me_cand_offset].ref_idx_l1 = 2;
-                        me_candidate_array[me_cand_offset].ref0_list  = REFERENCE_PIC_LIST_1;
-                        me_candidate_array[me_cand_offset].ref1_list  = REFERENCE_PIC_LIST_1;
-                        me_cand_offset++;
-                    }
-                }
-            }
+            // 3rd set of BIPRED cand: (BWD, ALT) -- CHKN not allowed anymore in AV2
+            // if (!pcs->scs->mrp_ctrls.only_l_bwd) {
+            //     if (me_ctx->num_of_ref_pic_to_search[REF_LIST_1] == 3 && blk_do_ref[REF_LIST_1][0] &&
+            //         blk_do_ref[REF_LIST_1][2]) {
+            //         {
+            //             me_candidate_array[me_cand_offset].direction  = BI_PRED;
+            //             me_candidate_array[me_cand_offset].ref_idx_l0 = 0;
+            //             me_candidate_array[me_cand_offset].ref_idx_l1 = 2;
+            //             me_candidate_array[me_cand_offset].ref0_list  = REFERENCE_PIC_LIST_1;
+            //             me_candidate_array[me_cand_offset].ref1_list  = REFERENCE_PIC_LIST_1;
+            //             me_cand_offset++;
+            //         }
+            //     }
+            // }
         }
 
         // store total me candidate count

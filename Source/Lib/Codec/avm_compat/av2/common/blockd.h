@@ -625,7 +625,7 @@ typedef struct MB_MODE_INFO {
   /*! \brief Only valid when temporal update is off. */
   uint8_t seg_id_predicted : 1;
   /*! \brief Which ref_mv to use */
-  int ref_mv_idx[2];
+  int ref_mv_idx[2]; /* [0: for modes with only 1 drl indx   1: for modes with second drl indx] */
   /*! \brief Inter skip mode */
   uint8_t skip_mode : 2;
   /*! \brief amvd mode is enabled or not */
