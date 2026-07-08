@@ -4918,16 +4918,16 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
         }
     }
     cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
-    svt_aom_full_cost(pcs,
-                      ctx,
-                      cand_bf,
-                      full_lambda,
-                      y_full_distortion,
-                      cb_full_distortion,
-                      cr_full_distortion,
-                      &y_coeff_bits,
-                      &cb_coeff_bits,
-                      &cr_coeff_bits);
+    //svt_aom_full_cost(pcs,
+    //                  ctx,
+    //                  cand_bf,
+    //                  full_lambda,
+    //                  y_full_distortion,
+    //                  cb_full_distortion,
+    //                  cr_full_distortion,
+    //                  &y_coeff_bits,
+    //                  &cb_coeff_bits,
+    //                  &cr_coeff_bits);
 }
 
 static void md_stage_1(PictureControlSet* pcs, ModeDecisionContext* ctx, PictureBufferDesc* input_pic,
