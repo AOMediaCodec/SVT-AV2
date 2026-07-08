@@ -1202,127 +1202,100 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
  * for full mode decision module.
  **********************************************************************************/
 void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                       uint64_t lambda, uint64_t y_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
-                       uint64_t cb_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
-                       uint64_t cr_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t* y_coeff_bits,
-                       uint64_t* cb_coeff_bits, uint64_t* cr_coeff_bits) {
-    const uint8_t skip_coeff_ctx        = ctx->skip_coeff_ctx;
-    const bool    update_full_cost_ssim = ctx->tune_ssim_level > SSIM_LVL_0 ? true : false;
+                       uint64_t lambda, uint64_t pred_dist) {
 
-    // Get the TX size rate for skip and non-skip block. Need both to make non-skip decision
-    uint64_t non_skip_tx_size_bits = 0, skip_tx_size_bits = 0;
-    if (!ctx->shut_fast_rate && pcs->ppcs->frm_hdr.tx_mode == TX_MODE_SELECT) {
-        if (cand_bf->block_has_coeff) {
-            non_skip_tx_size_bits = svt_aom_get_tx_size_bits(
-                cand_bf, ctx, pcs, cand_bf->cand->block_mi.tx_depth, /*cand_bf->block_has_coeff*/ 1);
-        }
+    // TODO: Add TXS rate
 
-        skip_tx_size_bits = svt_aom_get_tx_size_bits(
-            cand_bf, ctx, pcs, cand_bf->cand->block_mi.tx_depth, /*cand_bf->block_has_coeff*/ 0);
-    }
+    MACROBLOCK* const x = ctx->blk_ptr->av2x;
+    MACROBLOCKD* const xd = &x->e_mbd;
+    MB_MODE_INFO* mbmi = &cand_bf->cand->mbmi;
+    const int skip_txfm_ctx = av2_get_skip_txfm_context(xd);
+    int64_t recon_dist = (int64_t)cand_bf->full_dist << 4;
+    int coeff_rate = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
+    //if (is_inter_block(mbmi, xd->tree_type)) {
+    //    // Decide if block should be signalled as skip_txfm (send no coeffs)
+    //    if (!xd->lossless[mbmi->segment_id] && ctx->blk_skip_decision && cand_bf->block_has_coeff) {
+    //        const uint64_t non_skip_cost = RDCOST(
+    //            lambda,
+    //            (coeff_rate + ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][0]),
+    //            recon_dist);
 
-    assert(IMPLIES(is_inter_mode(cand_bf->cand->block_mi.mode), skip_tx_size_bits == 0));
+    //        const uint64_t skip_cost = RDCOST(
+    //            lambda,
+    //            ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][1],
+    //            pred_dist << 4);
 
-    // Decide if block should be signalled as skip (send no coeffs)
-    if (!svt_av2_is_lossless_segment(pcs, ctx->blk_ptr->segment_id) && ctx->blk_skip_decision &&
-        cand_bf->block_has_coeff && is_inter_mode(cand_bf->cand->block_mi.mode)) {
-        const uint64_t non_skip_cost = RDCOST(
-            lambda,
-            (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
-             (uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][0]),
-            (y_distortion[DIST_SSD][0] + cb_distortion[DIST_SSD][0] + cr_distortion[DIST_SSD][0]));
+    //        // Update signals to correspond to skip_txfm values (no coeffs, etc.)
+    //        if (skip_cost < non_skip_cost) {
+    //            coeff_rate = 0;
+    //            recon_dist = pred_dist << 4;
+    //            cand_bf->block_has_coeff = 0;
+    //            cand_bf->y_has_coeff = 0;
+    //            cand_bf->u_has_coeff = 0;
+    //            cand_bf->v_has_coeff = 0;
+    //            cand_bf->cnt_nz_coeff = 0;
+    //            mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 
-        const uint64_t skip_cost = RDCOST(
-            lambda,
-            ((uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][1]) + skip_tx_size_bits,
-            (y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] + cr_distortion[DIST_SSD][1]));
+    //            // For inter modes, signalling skip means no TX depth is used and the TX type will be DCT_DCT
+    //            cand_bf->cand->block_mi.tx_depth = 0;
+    //            cand_bf->cand->transform_type_uv = DCT_DCT;
+    //            memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
+    //            memset(&cand_bf->quant_dc, 0, sizeof(QuantDcData));
+    //            memset(&cand_bf->eob, 0, sizeof(EobData));
+    //            memset(&cand_bf->eob2, 0, sizeof(EobData));
+    //        }
+    //    }
 
-        // Update signals to correspond to skip_mode values (no coeffs, etc.)
-        if (skip_cost < non_skip_cost) {
-            y_distortion[DIST_SSD][0]  = y_distortion[DIST_SSD][1];
-            cb_distortion[DIST_SSD][0] = cb_distortion[DIST_SSD][1];
-            cr_distortion[DIST_SSD][0] = cr_distortion[DIST_SSD][1];
+    //    // Add the rate for signalling skip_txfm. This is always signaled for inter blocks (and never for intra blocks).
+    //    if (cand_bf->block_has_coeff) {
+    //        coeff_rate += ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][0];
+    //    } else {
+    //        coeff_rate += ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][1];
+    //    }
+    //}
 
-            y_distortion[DIST_SSIM][0]  = y_distortion[DIST_SSIM][1];
-            cb_distortion[DIST_SSIM][0] = cb_distortion[DIST_SSIM][1];
-            cr_distortion[DIST_SSIM][0] = cr_distortion[DIST_SSIM][1];
-            cand_bf->block_has_coeff    = 0;
-            cand_bf->y_has_coeff        = 0;
-            cand_bf->u_has_coeff        = 0;
-            cand_bf->v_has_coeff        = 0;
-            cand_bf->cnt_nz_coeff       = 0;
-
-            // For inter modes, signalling skip means no TX depth is used and the TX type will be DCT_DCT
-            cand_bf->cand->block_mi.tx_depth = 0;
-            cand_bf->cand->transform_type_uv = DCT_DCT;
-            memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
-            memset(&cand_bf->quant_dc, 0, sizeof(QuantDcData));
-            memset(&cand_bf->eob, 0, sizeof(EobData));
-        }
-    }
-
-    uint64_t coeff_rate = 0;
-    if (cand_bf->block_has_coeff) {
-        coeff_rate = (*y_coeff_bits + *cb_coeff_bits + *cr_coeff_bits + non_skip_tx_size_bits +
-                      (uint64_t)ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][0]);
-    } else {
-        coeff_rate = ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_coeff_ctx][1] + skip_tx_size_bits;
-    }
-
-    uint64_t mode_rate            = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
-    uint64_t mode_distortion      = y_distortion[DIST_SSD][0] + cb_distortion[DIST_SSD][0] + cr_distortion[DIST_SSD][0];
-    uint64_t mode_ssim_distortion = update_full_cost_ssim
-        ? y_distortion[DIST_SSIM][0] + cb_distortion[DIST_SSIM][0] + cr_distortion[DIST_SSIM][0]
-        : 0;
-    uint64_t mode_cost            = RDCOST(lambda, mode_rate, mode_distortion);
+    uint64_t mode_rate       = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
+    uint64_t mode_distortion = recon_dist;
+    uint64_t mode_cost       = RDCOST(lambda, mode_rate, mode_distortion);
 
     // If skip_mode is allowed for this candidate, check cost of skip mode compared to regular cost
-    if (cand_bf->cand->skip_mode_allowed == true) {
-        const uint8_t skip_mode_ctx = ctx->skip_mode_ctx;
+    //if (cand_bf->cand->skip_mode_allowed == true) {
+    //    // Skip mode cost
+    //    const int skip_mode_ctx             = av2_get_skip_mode_context(xd);
+    //    const uint64_t skip_mode_rate       = ctx->md_rate_est_ctx->mode_costs.skip_mode_cost[skip_mode_ctx][1];
+    //    const uint64_t skip_mode_distortion = pred_dist << 4;
+    //    const uint64_t skip_mode_cost       = RDCOST(lambda, skip_mode_rate, skip_mode_distortion);
 
-        // Skip mode cost
-        const uint64_t skip_mode_rate       = ctx->md_rate_est_ctx->mode_costs.skip_mode_cost[skip_mode_ctx][1];
-        const uint64_t skip_mode_distortion = y_distortion[DIST_SSD][1] + cb_distortion[DIST_SSD][1] +
-            cr_distortion[DIST_SSD][1];
-        const uint64_t skip_mode_ssim_distortion = update_full_cost_ssim
-            ? y_distortion[DIST_SSIM][1] + cb_distortion[DIST_SSIM][1] + cr_distortion[DIST_SSIM][1]
-            : 0;
-        const uint64_t skip_mode_cost            = RDCOST(lambda, skip_mode_rate, skip_mode_distortion);
+    //    cand_bf->cand->block_mi.skip_mode = false;
+    //    cand_bf->cand->mbmi.skip_mode     = false;
+    //    if (skip_mode_cost <= mode_cost) {
+    //        // Update candidate cost
+    //        mode_cost                         = skip_mode_cost;
+    //        mode_rate                         = skip_mode_rate;
+    //        mode_distortion                   = skip_mode_distortion;
+    //        cand_bf->cand->block_mi.skip_mode = true;
+    //        cand_bf->cand->mbmi.skip_mode     = true;
+    //        mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 
-        cand_bf->cand->block_mi.skip_mode = false;
-        if (skip_mode_cost <= mode_cost) {
-            // Update candidate cost
-            mode_cost                         = skip_mode_cost;
-            mode_rate                         = skip_mode_rate;
-            mode_distortion                   = skip_mode_distortion;
-            mode_ssim_distortion              = skip_mode_ssim_distortion;
-            cand_bf->cand->block_mi.skip_mode = true;
-
-            // Update signals to correspond to skip_mode values (no coeffs, etc.)
-            cand_bf->block_has_coeff         = 0;
-            cand_bf->y_has_coeff             = 0;
-            cand_bf->u_has_coeff             = 0;
-            cand_bf->v_has_coeff             = 0;
-            cand_bf->cnt_nz_coeff            = 0;
-            cand_bf->cand->block_mi.tx_depth = 0;
-            memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
-            cand_bf->cand->transform_type_uv = DCT_DCT;
-            memset(&cand_bf->quant_dc, 0, sizeof(QuantDcData));
-            memset(&cand_bf->eob, 0, sizeof(EobData));
-        }
-    }
+    //        // Update signals to correspond to skip_mode values (no coeffs, etc.)
+    //        cand_bf->block_has_coeff         = 0;
+    //        cand_bf->y_has_coeff             = 0;
+    //        cand_bf->u_has_coeff             = 0;
+    //        cand_bf->v_has_coeff             = 0;
+    //        cand_bf->cnt_nz_coeff            = 0;
+    //        cand_bf->cand->block_mi.tx_depth = 0;
+    //        memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
+    //        cand_bf->cand->transform_type_uv = DCT_DCT;
+    //        memset(&cand_bf->quant_dc, 0, sizeof(QuantDcData));
+    //        memset(&cand_bf->eob, 0, sizeof(EobData));
+    //        memset(&cand_bf->eob2, 0, sizeof(EobData));
+    //    }
+    //}
 
     // Assign full cost
-    // the max was added because when updating to AV2 many of the costs were forced to 0.
-    // It can be removed later.
-    *(cand_bf->full_cost) = MAX(1, mode_cost);
-    cand_bf->total_rate   = MAX(1, mode_rate);
+    *(cand_bf->full_cost) = mode_cost;
+    cand_bf->total_rate   = mode_rate;
     cand_bf->full_dist    = (uint32_t)mode_distortion;
-    if (update_full_cost_ssim) {
-        assert(ctx->pd_pass == PD_PASS_1);
-        assert(ctx->md_stage == MD_STAGE_3);
-        *(cand_bf->full_cost_ssim) = RDCOST(lambda, mode_rate, mode_ssim_distortion);
-    }
     return;
 }
 

@@ -392,6 +392,50 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         // Here, the mode is INTRA, but if intra_bc is used, must use inter prediction function
         product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
     }
+
+    uint64_t pred_sse = 0;
+    // Pixel-domain distortion: cand_bf->pred is always 8-bit b/c prediction funcs
+    // converts 16-bit xd recon to 8-bit). Use the 8-bit enhanced_pic as source regardless
+    // of hbd_md, since strides are sample-equivalent.
+    {
+        assert(ctx->hbd_md == 0); // temporary
+        SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                                        : svt_spatial_full_distortion_kernel;
+        PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+        const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
+        const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+        pred_sse += (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
+                                                         input_origin_index,
+                                                         src->y_stride,
+                                                         cand_bf->pred->y_buffer,
+                                                         0,
+                                                         cand_bf->pred->y_stride,
+                                                         y_w,
+                                                         y_h);
+        if (ctx->has_uv && ctx->blk_geom->bwidth_uv) {
+            const uint32_t uv_w = MIN(ctx->blk_geom->bwidth_uv,
+                                        (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
+            const uint32_t uv_h = MIN(ctx->blk_geom->bheight_uv,
+                                        (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+            pred_sse += (uint32_t)spatial_full_dist_type_fun(src->u_buffer,
+                                                             input_cb_origin_in_index,
+                                                             src->u_stride,
+                                                             cand_bf->pred->u_buffer,
+                                                             0,
+                                                             cand_bf->pred->u_stride,
+                                                             uv_w,
+                                                             uv_h);
+            pred_sse += (uint32_t)spatial_full_dist_type_fun(src->v_buffer,
+                                                             input_cb_origin_in_index,
+                                                             src->v_stride,
+                                                             cand_bf->pred->v_buffer,
+                                                             0,
+                                                             cand_bf->pred->v_stride,
+                                                             uv_w,
+                                                             uv_h);
+        }
+    }
+
     // Initialize luma CBF
     cand_bf->y_has_coeff = 0;
     cand_bf->u_has_coeff = 0;
@@ -539,17 +583,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                 so_uv->scan, (const int32_t*)x_fb->plane[2].qcoeff, &eob_v);
         }
 
-        // Compute RD cost from RDOQ coeff rate + pixel distortion.
-        // Pixel SSE is shifted << 4 to match AVM's RDCOST contract (rd.h) and
-        // mode-decision path (tx_search.c: rd_stats->dist = sse << 4). rdmult
-        // already has QUANT_TABLE_BITS removed inside
-        // av2_compute_rd_mult_based_on_qindex, so it operates in the pixel
-        // domain; the earlier << (2 * QUANT_TABLE_BITS) double-counted it.
-        {
-            int64_t total_rate    = (int64_t)x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
-            int64_t dist          = (int64_t)cand_bf->full_dist << 4;
-            *(cand_bf->full_cost) = (uint64_t)RDCOST(x->rdmult, total_rate, dist);
-        }
+        assert(IMPLIES(!cand_bf->block_has_coeff, pred_sse == cand_bf->full_dist));
+        svt_aom_full_cost(pcs, ctx, cand_bf, x->rdmult, pred_sse);
 #endif
 
         return;
@@ -691,14 +726,14 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
     }
     cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
-    svt_aom_full_cost(pcs,
-                      ctx,
-                      cand_bf,
-                      full_lambda,
-                      y_full_distortion,
-                      cb_full_distortion,
-                      cr_full_distortion,
-                      &y_coeff_bits,
-                      &cb_coeff_bits,
-                      &cr_coeff_bits);
+    //svt_aom_full_cost(pcs,
+    //                  ctx,
+    //                  cand_bf,
+    //                  full_lambda,
+    //                  y_full_distortion,
+    //                  cb_full_distortion,
+    //                  cr_full_distortion,
+    //                  &y_coeff_bits,
+    //                  &cb_coeff_bits,
+    //                  &cr_coeff_bits);
 }

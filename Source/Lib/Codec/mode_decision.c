@@ -3001,6 +3001,9 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
                 : ctx->blk_geom->bsize == SV1_BLOCK_16X16                                   ? BLOCK_16X16
                                                                                             :
                                                           /*ctx->blk_geom->bsize == SV1_BLOCK_8X8 ?*/ BLOCK_8X8;
+            cand->mbmi.skip_txfm[0] = 0;
+            cand->mbmi.skip_txfm[1] = 0;
+            cand->mbmi.skip_mode = 0;
 
             cand->skip_mode_allowed                   = false;
             cand->palette_info                        = NULL;
