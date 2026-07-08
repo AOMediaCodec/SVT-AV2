@@ -527,6 +527,9 @@ static int get_ref_frame_rate(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLO
 
     // ref frame costs are precomputed in estimate_ref_frame_costs. Only need once per block.
     if (!ctx->ref_costs_initialized) {
+        memset(ctx->ref_costs_single, 0, sizeof(ctx->ref_costs_single));
+        memset(ctx->ref_costs_comp, 0, sizeof(ctx->ref_costs_comp));
+        av2_collect_neighbors_ref_counts(xd);
         estimate_ref_frame_costs(cm, xd, mode_costs, ctx->ref_costs_single, ctx->ref_costs_comp);
         ctx->ref_costs_initialized = 1;
     }
