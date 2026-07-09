@@ -1855,6 +1855,17 @@ MbModeInfo* get_mbmi(PictureControlSet* pcs, uint32_t blk_org_x, uint32_t blk_or
     return mbmi;
 }
 
+// reset map buffers each frame useful for non multiple of sb resolutions
+void enc_setup_mi(CommonModeInfoParams* mi_params) {
+    const int mi_grid_size = mi_params->mi_stride * calc_mi_size(mi_params->mi_rows);
+    memset(mi_params->mi_alloc, 0, mi_params->mi_alloc_size * sizeof(*mi_params->mi_alloc));
+    memset(mi_params->mi_grid_base, 0, mi_grid_size * sizeof(*mi_params->mi_grid_base));
+    memset(mi_params->tx_type_map, 0, mi_grid_size * sizeof(*mi_params->tx_type_map));
+    // memset(mi_params->cctx_type_map, 0,
+    //        mi_grid_size * sizeof(*mi_params->cctx_type_map));
+    // av2_reset_txk_skip_array_using_mi_params(mi_params);
+}
+
 void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, const PartitionType part,
                            const BlockSize bsize, const int mi_row, const int mi_col) {
     BlkStruct*     blk_ptr   = ctx->blk_ptr;
@@ -1893,11 +1904,6 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
-
-        svt_copy_mi_map_grid((MbModeInfo**)(mi_params->mi_grid_base + mi_grid_idx),
-                             mi_params->mi_stride,
-                             (bheight >> MI_SIZE_LOG2),
-                             (bwidth >> MI_SIZE_LOG2));
     }
 
     const int32_t offset = mi_row * mi_stride + mi_col;
