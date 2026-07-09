@@ -203,8 +203,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_AVX2(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_avx2);
     SET_SSE2_AVX2(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_sse2, svt_av2_wedge_sign_from_residuals_avx2);
-    SET_SSE41_AVX2(svt_compute_cdef_dist_16bit, svt_aom_compute_cdef_dist_16bit_c, svt_aom_compute_cdef_dist_16bit_sse4_1, svt_aom_compute_cdef_dist_16bit_avx2);
-    SET_SSE41_AVX2(svt_compute_cdef_dist_8bit, svt_aom_compute_cdef_dist_8bit_c, svt_aom_compute_cdef_dist_8bit_sse4_1, svt_aom_compute_cdef_dist_8bit_avx2);
     SET_SSE41_AVX2_AVX512(svt_av2_compute_stats, svt_av2_compute_stats_c, svt_av2_compute_stats_sse4_1, svt_av2_compute_stats_avx2, svt_av2_compute_stats_avx512);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2_AVX512(svt_av2_compute_stats_highbd, svt_av2_compute_stats_highbd_c, svt_av2_compute_stats_highbd_sse4_1, svt_av2_compute_stats_highbd_avx2, svt_av2_compute_stats_highbd_avx512);
@@ -451,7 +449,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_ifft2x2_float, svt_aom_ifft2x2_float_c);
     SET_SSE2(svt_aom_ifft4x4_float, svt_aom_ifft4x4_float_c, svt_aom_ifft4x4_float_sse2);
     SET_SSE2_AVX2(svt_av2_get_nz_map_contexts, svt_av2_get_nz_map_contexts_c, svt_av2_get_nz_map_contexts_sse2, svt_av2_get_nz_map_contexts_avx2);
-    SET_AVX2_AVX512(svt_search_one_dual, svt_search_one_dual_c, svt_search_one_dual_avx2, svt_search_one_dual_avx512);
     SET_SSE41_AVX2_AVX512(svt_sad_loop_kernel, svt_sad_loop_kernel_c, svt_sad_loop_kernel_sse4_1_intrin, svt_sad_loop_kernel_avx2_intrin, svt_sad_loop_kernel_avx512_intrin);
     SET_SSE41_AVX2(svt_av2_apply_zz_based_temporal_filter_planewise_medium, svt_av2_apply_zz_based_temporal_filter_planewise_medium_c, svt_av2_apply_zz_based_temporal_filter_planewise_medium_sse4_1, svt_av2_apply_zz_based_temporal_filter_planewise_medium_avx2);
     SET_SSE41_AVX2(svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_sse4_1, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_avx2);
@@ -515,8 +512,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_NEON(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_neon);
     SET_NEON_SVE(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_neon, svt_av2_wedge_sign_from_residuals_sve);
-    SET_NEON_SVE(svt_compute_cdef_dist_16bit, svt_aom_compute_cdef_dist_16bit_c, svt_aom_compute_cdef_dist_16bit_neon, svt_aom_compute_cdef_dist_16bit_sve);
-    SET_NEON_NEON_DOTPROD(svt_compute_cdef_dist_8bit, svt_aom_compute_cdef_dist_8bit_c, svt_aom_compute_cdef_dist_8bit_neon, svt_aom_compute_cdef_dist_8bit_neon_dotprod);
     SET_NEON_SVE(svt_av2_compute_stats, svt_av2_compute_stats_c, svt_av2_compute_stats_neon, svt_av2_compute_stats_sve);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON_SVE(svt_av2_compute_stats_highbd, svt_av2_compute_stats_highbd_c, svt_av2_compute_stats_highbd_neon, svt_av2_compute_stats_highbd_sve);
@@ -773,7 +768,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_ifft2x2_float, svt_aom_ifft2x2_float_c);
     SET_ONLY_C(svt_aom_ifft4x4_float, svt_aom_ifft4x4_float_c);
     SET_NEON(svt_av2_get_nz_map_contexts, svt_av2_get_nz_map_contexts_c, svt_av2_get_nz_map_contexts_neon);
-    SET_NEON(svt_search_one_dual, svt_search_one_dual_c, svt_search_one_dual_neon);
     SET_NEON_NEON_DOTPROD_SVE_NEOVERSE_V2(svt_sad_loop_kernel, svt_sad_loop_kernel_c, svt_sad_loop_kernel_neon, svt_sad_loop_kernel_neon_dotprod, svt_sad_loop_kernel_sve, svt_sad_loop_kernel_neoverse_v2);
     SET_NEON(svt_av2_apply_zz_based_temporal_filter_planewise_medium, svt_av2_apply_zz_based_temporal_filter_planewise_medium_c, svt_av2_apply_zz_based_temporal_filter_planewise_medium_neon);
     SET_NEON(svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_neon);
@@ -837,8 +831,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_ONLY_C(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c);
     SET_ONLY_C(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c);
-    SET_ONLY_C(svt_compute_cdef_dist_16bit, svt_aom_compute_cdef_dist_16bit_c);
-    SET_ONLY_C(svt_compute_cdef_dist_8bit, svt_aom_compute_cdef_dist_8bit_c);
     SET_ONLY_C(svt_av2_compute_stats, svt_av2_compute_stats_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_compute_stats_highbd, svt_av2_compute_stats_highbd_c);
@@ -1075,7 +1067,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_aom_ifft2x2_float, svt_aom_ifft2x2_float_c);
     SET_ONLY_C(svt_aom_ifft4x4_float, svt_aom_ifft4x4_float_c);
     SET_ONLY_C(svt_av2_get_nz_map_contexts, svt_av2_get_nz_map_contexts_c);
-    SET_ONLY_C(svt_search_one_dual, svt_search_one_dual_c);
     SET_ONLY_C(svt_sad_loop_kernel, svt_sad_loop_kernel_c);
     SET_ONLY_C(svt_av2_apply_zz_based_temporal_filter_planewise_medium, svt_av2_apply_zz_based_temporal_filter_planewise_medium_c);
     SET_ONLY_C(svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd, svt_av2_apply_zz_based_temporal_filter_planewise_medium_hbd_c);

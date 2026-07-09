@@ -526,6 +526,10 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     x->mbmi_ext_frame->cb_offset[2] = 0;
                     xd->tree_type                   = SHARED_PART;
                     xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
+                    xd->tile.mi_row_start           = 0;
+                    xd->tile.mi_col_start           = 0;
+                    xd->tile.mi_row_end             = av2cm->mi_params.mi_rows;
+                    xd->tile.mi_col_end             = av2cm->mi_params.mi_cols;
                     xd->above_right_mbmi            = NULL;
                     xd->bottom_left_mbmi            = NULL;
                     xd->is_chroma_ref               = 1;

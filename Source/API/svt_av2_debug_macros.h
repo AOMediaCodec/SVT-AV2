@@ -49,7 +49,9 @@ extern "C" {
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
-#define SHUT_FILTERS        1 // Shut DLF, CDEF, Restoration
+#define SHUT_DLF            1 // Shut DLF
+#define SHUT_CDEF           0 // Shut CDEF
+#define SHUT_RESTORATION    1 // Shut Restoration
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
 #define USE_REAL_COEFFS     1 // Copy coeffs for EC from encdec, otherwise send 0 coeffs to decoder (done to avoid CI issues)
 #define USE_AV2_INTRA_PRED  1 // Use AV2 intra pred

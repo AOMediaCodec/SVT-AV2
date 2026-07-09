@@ -19,1021 +19,256 @@
 #include "svt_log.h"
 #include "rd_cost.h"
 #include "rc_process.h"
+#include "avm_compat/avm_scale/yv12config.h"
+#include "avm_compat/av2/encoder/pickcdef.h"
+#include "av1_common.h"
+#include "avm_compat/av2/encoder/rd.h" // av2_compute_rd_mult (== av2_compute_rd_mult_based_on_qindex here)
 
-static INLINE uint64_t mse_8xn_16bit_c(const uint16_t* src, const uint16_t* dst, const int32_t dstride,
-                                       const int32_t height, uint8_t subsampling_factor) {
-    uint64_t sum = 0;
-    int32_t  i, j;
-    for (i = 0; i < height; i += subsampling_factor) {
-        for (j = 0; j < 8; j++) {
-            int32_t e = dst[i * dstride + j] - src[8 * i + j];
-            sum += e * e;
-        }
+// build a highbd YV12 wrapping a fresh 16-bit shadow (mi-aligned).
+static void cdef_build_yv12(YV12_BUFFER_CONFIG* y, AV2_COMMON* cm, int num_planes, int mi_cols, int mi_rows) {
+    memset(y, 0, sizeof(*y));
+    y->subsampling_x      = cm->seq_params.subsampling_x;
+    y->subsampling_y      = cm->seq_params.subsampling_y;
+    y->bit_depth          = cm->seq_params.bit_depth;
+    const int luma_stride = ((mi_cols << MI_SIZE_LOG2) + 15) & ~15;
+    for (int pli = 0; pli < num_planes; pli++) {
+        const int is_uv        = pli > 0;
+        const int ss_x         = is_uv ? cm->seq_params.subsampling_x : 0;
+        const int ss_y         = is_uv ? cm->seq_params.subsampling_y : 0;
+        const int stride       = luma_stride >> ss_x;
+        const int height       = (mi_rows << MI_SIZE_LOG2) >> ss_y;
+        const int width        = (mi_cols << MI_SIZE_LOG2) >> ss_x;
+        y->strides[is_uv]      = stride;
+        y->widths[is_uv]       = width;
+        y->heights[is_uv]      = height;
+        y->crop_widths[is_uv]  = width;
+        y->crop_heights[is_uv] = height;
+        y->buffers[pli]        = (uint16_t*)svt_aom_malloc(sizeof(uint16_t) * (size_t)stride * height);
+        memset(y->buffers[pli], 0, sizeof(uint16_t) * (size_t)stride * height);
     }
-    return sum;
 }
 
-static INLINE uint64_t mse_4xn_16bit_c(const uint16_t* src, const uint16_t* dst, const int32_t dstride,
-                                       const int32_t height, uint8_t subsampling_factor) {
-    uint64_t sum = 0;
-    int32_t  i, j;
-    for (i = 0; i < height; i += subsampling_factor) {
-        for (j = 0; j < 4; j++) {
-            int32_t e = dst[i * dstride + j] - src[4 * i + j];
-            sum += e * e;
-        }
-    }
-    return sum;
-}
-
-static INLINE uint64_t mse_8xn_8bit_c(const uint8_t* src, const uint8_t* dst, const int32_t dstride,
-                                      const int32_t height, uint8_t subsampling_factor) {
-    uint64_t sum = 0;
-    int32_t  i, j;
-    for (i = 0; i < height; i += subsampling_factor) {
-        for (j = 0; j < 8; j++) {
-            int32_t e = dst[i * dstride + j] - src[8 * i + j];
-            sum += e * e;
-        }
-    }
-    return sum;
-}
-
-static INLINE uint64_t mse_4xn_8bit_c(const uint8_t* src, const uint8_t* dst, const int32_t dstride,
-                                      const int32_t height, uint8_t subsampling_factor) {
-    uint64_t sum = 0;
-    int32_t  i, j;
-    for (i = 0; i < height; i += subsampling_factor) {
-        for (j = 0; j < 4; j++) {
-            int32_t e = dst[i * dstride + j] - src[4 * i + j];
-            sum += e * e;
-        }
-    }
-    return sum;
-}
-
-/* Compute MSE only on the blocks we filtered. */
-uint64_t svt_aom_compute_cdef_dist_16bit_c(const uint16_t* dst, int32_t dstride, const uint16_t* src,
-                                           const CdefList* dlist, int32_t cdef_count, BlockSize bsize,
-                                           int32_t coeff_shift, uint8_t subsampling_factor) {
-    uint64_t sum = 0;
-    int32_t  bi, bx, by;
-    if (bsize == SV1_BLOCK_8X8) {
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_8xn_16bit_c(
-                &src[bi << (3 + 3)], &dst[(by << 3) * dstride + (bx << 3)], dstride, 8, subsampling_factor);
-        }
-    } else if (bsize == SV1_BLOCK_4X8) {
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_4xn_16bit_c(
-                &src[bi << (3 + 2)], &dst[(by << 3) * dstride + (bx << 2)], dstride, 8, subsampling_factor);
-        }
-    } else if (bsize == SV1_BLOCK_8X4) {
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_8xn_16bit_c(
-                &src[bi << (2 + 3)], &dst[(by << 2) * dstride + (bx << 3)], dstride, 4, subsampling_factor);
+// Load one recon/source plane into a 16-bit YV12 plane.
+static void cdef_load_plane(YV12_BUFFER_CONFIG* y, PictureBufferDesc* pic, int pli, bool is_16bit) {
+    const int is_uv      = pli > 0;
+    const int stride     = y->strides[is_uv];
+    const int height     = y->heights[is_uv];
+    const int src_stride = pic->stride[pli];
+    const int load_w     = AOMMIN(stride, src_stride);
+    if (is_16bit) {
+        const uint16_t* s = (const uint16_t*)pic->buffer[pli];
+        for (int r = 0; r < height; r++) {
+            svt_memcpy(&y->buffers[pli][(size_t)r * stride], &s[(size_t)r * src_stride], sizeof(uint16_t) * load_w);
         }
     } else {
-        assert(bsize == SV1_BLOCK_4X4);
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_4xn_16bit_c(
-                &src[bi << (2 + 2)], &dst[(by << 2) * dstride + (bx << 2)], dstride, 4, subsampling_factor);
-        }
-    }
-    return sum >> 2 * coeff_shift;
-}
-
-uint64_t svt_aom_compute_cdef_dist_8bit_c(const uint8_t* dst8, int32_t dstride, const uint8_t* src8,
-                                          const CdefList* dlist, int32_t cdef_count, BlockSize bsize,
-                                          int32_t coeff_shift, uint8_t subsampling_factor) {
-    uint64_t sum = 0;
-    int32_t  bi, bx, by;
-    if (bsize == SV1_BLOCK_8X8) {
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_8xn_8bit_c(
-                &src8[bi << (3 + 3)], &dst8[(by << 3) * dstride + (bx << 3)], dstride, 8, subsampling_factor);
-        }
-    } else if (bsize == SV1_BLOCK_4X8) {
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_4xn_8bit_c(
-                &src8[bi << (3 + 2)], &dst8[(by << 3) * dstride + (bx << 2)], dstride, 8, subsampling_factor);
-        }
-    } else if (bsize == SV1_BLOCK_8X4) {
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_8xn_8bit_c(
-                &src8[bi << (2 + 3)], &dst8[(by << 2) * dstride + (bx << 3)], dstride, 4, subsampling_factor);
-        }
-    } else {
-        assert(bsize == SV1_BLOCK_4X4);
-        for (bi = 0; bi < cdef_count; bi++) {
-            by = dlist[bi].by;
-            bx = dlist[bi].bx;
-            sum += mse_4xn_8bit_c(
-                &src8[bi << (2 + 2)], &dst8[(by << 2) * dstride + (bx << 2)], dstride, 4, subsampling_factor);
-        }
-    }
-    return sum >> 2 * coeff_shift;
-}
-
-static int32_t svt_sb_all_skip(PictureControlSet* pcs, const Av1Common* const cm, int32_t mi_row, int32_t mi_col) {
-    int32_t maxc, maxr;
-    maxc = cm->mi_cols - mi_col;
-    maxr = cm->mi_rows - mi_row;
-
-    maxr = AOMMIN(maxr, MI_SIZE_64X64);
-    maxc = AOMMIN(maxc, MI_SIZE_64X64);
-
-    for (int32_t r = 0; r < maxr; r++) {
-        for (int32_t c = 0; c < maxc; c++) {
-            if (!(pcs->mi_grid_base[(mi_row + r) * pcs->mi_stride + mi_col + c]->block_mi.skip)) {
-                return 0;
+        const uint8_t* s = pic->buffer[pli];
+        for (int r = 0; r < height; r++) {
+            for (int c = 0; c < load_w; c++) {
+                y->buffers[pli][(size_t)r * stride + c] = s[(size_t)r * src_stride + c];
             }
         }
-    }
-    return 1;
-}
-
-int32_t svt_sb_compute_cdef_list(PictureControlSet* pcs, const Av1Common* const cm, int32_t mi_row, int32_t mi_col,
-                                 CdefList* dlist, BlockSize bs) {
-    MbModeInfo** grid      = pcs->mi_grid_base;
-    int32_t      mi_stride = pcs->mi_stride;
-
-    int32_t maxc = cm->mi_cols - mi_col;
-    int32_t maxr = cm->mi_rows - mi_row;
-
-    if (bs == SV1_BLOCK_128X128 || bs == SV1_BLOCK_128X64) {
-        maxc = AOMMIN(maxc, MI_SIZE_128X128);
-    } else {
-        maxc = AOMMIN(maxc, MI_SIZE_64X64);
-    }
-    if (bs == SV1_BLOCK_128X128 || bs == SV1_BLOCK_64X128) {
-        maxr = AOMMIN(maxr, MI_SIZE_128X128);
-    } else {
-        maxr = AOMMIN(maxr, MI_SIZE_64X64);
-    }
-
-    const int32_t r_step  = SV1_mi_size_high[SV1_BLOCK_8X8];
-    const int32_t c_step  = SV1_mi_size_wide[SV1_BLOCK_8X8];
-    const int32_t r_shift = (r_step == 2);
-    const int32_t c_shift = (c_step == 2);
-
-    assert(r_step == 1 || r_step == 2);
-    assert(c_step == 1 || c_step == 2);
-
-    int32_t count = 0;
-    for (int32_t r = 0; r < maxr; r += r_step) {
-        for (int32_t c = 0; c < maxc; c += c_step) {
-            if (!grid[(mi_row + r) * mi_stride + (mi_col + c)]->block_mi.skip ||
-                !grid[(mi_row + r) * mi_stride + (mi_col + c + 1)]->block_mi.skip ||
-                !grid[(mi_row + r + 1) * mi_stride + (mi_col + c)]->block_mi.skip ||
-                !grid[(mi_row + r + 1) * mi_stride + (mi_col + c + 1)]->block_mi.skip) {
-                dlist[count].by = (uint8_t)(r >> r_shift);
-                dlist[count].bx = (uint8_t)(c >> c_shift);
-                count++;
-            }
-        }
-    }
-    return count;
-}
-
-static inline void svt_aom_fill_rect(uint16_t* dst, int32_t dstride, int32_t v, int32_t h, uint16_t x) {
-    for (int32_t i = 0; i < v; i++) {
-        for (int32_t j = 0; j < h; j++) {
-            dst[i * dstride + j] = x;
-        }
-    }
-}
-
-static inline void svt_aom_copy_rect(uint16_t* dst, int32_t dstride, const uint16_t* src, int32_t sstride, int32_t v,
-                                     int32_t h) {
-    for (int32_t i = 0; i < v; i++) {
-        svt_memcpy(dst, src, sizeof(dst[0]) * h);
-        dst += dstride;
-        src += sstride;
     }
 }
 
 /*
-Loop over all 64x64 filter blocks and perform the CDEF filtering for each block, using
-the filter strength pairs chosen in finish_cdef_search().
+Apply CDEF to the reconstructed frame using the per-block strengths chosen during
+the CDEF search. The filter works on 16-bit samples and needs its own scratch
+buffers + a block context, so this:
+  1. builds a 16-bit shadow of the recon and loads the recon into it;
+  2. allocates the CDEF scratch buffers + a throwaway block context, then filters
+     the shadow in place (dst planes are set from the shadow via av2_setup_dst_planes);
+  3. writes the filtered shadow back to the recon and frees everything.
 */
 void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
-    PictureParentControlSet* ppcs     = pcs->ppcs;
-    Av1Common*               cm       = ppcs->av1_cm;
-    FrameHeader*             frm_hdr  = &ppcs->frm_hdr;
-    bool                     is_16bit = scs->is_16bit_pipeline;
+    PictureParentControlSet* ppcs      = pcs->ppcs;
+    AV2_COMMON*              av2cm     = ppcs->av2_cm;
+    CdefInfo* const          cdef_info = &av2cm->cdef_info;
+    bool                     is_16bit  = scs->is_16bit_pipeline;
 
     PictureBufferDesc* recon_pic;
     svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
 
-    const int32_t num_planes = av1_num_planes(&scs->seq_header.color_config);
-    DECLARE_ALIGNED(16, uint16_t, src[CDEF_INBUF_SIZE]);
-    uint16_t*      linebuf[3];
-    uint16_t*      colbuf[3];
-    CdefList       dlist[MI_SIZE_64X64 * MI_SIZE_64X64];
-    uint8_t *      row_cdef, *prev_row_cdef, *curr_row_cdef;
-    int32_t        cdef_count;
-    const uint32_t sb_size = scs->super_block_size;
-    int32_t        mi_wide_l2[3];
-    int32_t        mi_high_l2[3];
-    int32_t        xdec[3];
-    int32_t        ydec[3];
-    int32_t        coeff_shift = AOMMAX(scs->static_config.encoder_bit_depth - 8, 0);
-    const int32_t  nvfb        = (cm->mi_rows + MI_SIZE_64X64 - 1) / MI_SIZE_64X64;
-    const int32_t  nhfb        = (cm->mi_cols + MI_SIZE_64X64 - 1) / MI_SIZE_64X64;
-    const uint32_t cdef_size   = sizeof(*row_cdef) * (nhfb + 2) * 2;
+    const int num_planes  = av1_num_planes(&scs->seq_header.color_config);
+    const int mi_cols     = av2cm->mi_params.mi_cols;
+    const int mi_rows     = av2cm->mi_params.mi_rows;
+    const int luma_stride = ALIGN_POWER_OF_TWO(mi_cols << MI_SIZE_LOG2, 4);
+    const int num_bufs    = 3;
 
-    row_cdef = (uint8_t*)svt_aom_malloc(cdef_size);
-    assert(row_cdef != NULL);
-    memset(row_cdef, 1, cdef_size);
-    prev_row_cdef = row_cdef + 1;
-    curr_row_cdef = prev_row_cdef + nhfb + 2;
-    for (int32_t pli = 0; pli < num_planes; pli++) {
-        int32_t subsampling_x = (pli == 0) ? 0 : 1;
-        int32_t subsampling_y = (pli == 0) ? 0 : 1;
-        xdec[pli]             = subsampling_x; //CHKN xd->plane[pli].subsampling_x;
-        ydec[pli]             = subsampling_y; //CHKN  xd->plane[pli].subsampling_y;
-        mi_wide_l2[pli]       = MI_SIZE_LOG2 - subsampling_x; //CHKN xd->plane[pli].subsampling_x;
-        mi_high_l2[pli]       = MI_SIZE_LOG2 - subsampling_y; //CHKN xd->plane[pli].subsampling_y;
+    // 1. Build a 16-bit YV12 shadow of the recon and load the recon into it.
+    YV12_BUFFER_CONFIG shadow;
+    cdef_build_yv12(&shadow, av2cm, num_planes, mi_cols, mi_rows);
+    for (int pli = 0; pli < num_planes; pli++) {
+        cdef_load_plane(&shadow, recon_pic, pli, is_16bit);
     }
 
-    const int32_t stride = (cm->mi_cols << MI_SIZE_LOG2) + 2 * CDEF_HBORDER;
-    for (int32_t pli = 0; pli < num_planes; pli++) {
-        linebuf[pli] = (uint16_t*)svt_aom_malloc(sizeof(*linebuf) * CDEF_VBORDER * stride);
-        colbuf[pli]  = (uint16_t*)svt_aom_malloc(
-            sizeof(*colbuf) * ((CDEF_BLOCKSIZE << mi_high_l2[pli]) + 2 * CDEF_VBORDER) * CDEF_HBORDER);
+    // 2. Allocate the CDEF scratch buffers + throwaway block context, then apply in place.
+    SVT_MALLOC_NO_CHECK(cdef_info->srcbuf, sizeof(*cdef_info->srcbuf) * CDEF_INBUF_SIZE);
+    for (int plane = 0; plane < num_planes; plane++) {
+        const int shift = plane == AVM_PLANE_Y ? 0 : av2cm->seq_params.subsampling_x;
+        SVT_MALLOC_NO_CHECK(
+            cdef_info->linebuf[plane],
+            sizeof(*cdef_info->linebuf[plane]) * num_bufs * (CDEF_VBORDER << 1) * (luma_stride >> shift));
+        const int block_height = (CDEF_BLOCKSIZE << (MI_SIZE_LOG2 - shift)) * 2 * CDEF_VBORDER;
+        SVT_MALLOC_NO_CHECK(cdef_info->colbuf[plane], sizeof(*cdef_info->colbuf[plane]) * block_height * CDEF_HBORDER);
     }
 
-    for (int32_t fbr = 0; fbr < nvfb; fbr++) {
-        int32_t cdef_left = 1;
-        for (int32_t fbc = 0; fbc < nhfb; fbc++) {
-            int32_t level, sec_strength;
-            int32_t uv_level, uv_sec_strength;
-            int32_t nhb, nvb;
-            int32_t cstart     = 0;
-            curr_row_cdef[fbc] = 0;
-            assert(pcs->mi_grid_base[MI_SIZE_64X64 * fbr * cm->mi_stride + MI_SIZE_64X64 * fbc] != NULL &&
-                   "CDEF ERROR: Skipping Current FB");
-            assert(pcs->mi_grid_base[MI_SIZE_64X64 * fbr * cm->mi_stride + MI_SIZE_64X64 * fbc]->cdef_strength != -1 &&
-                   "CDEF ERROR: Skipping Current FB");
-            if (!cdef_left) {
-                cstart =
-                    -CDEF_HBORDER; //CHKN if the left block has not been filtered, then we can use samples on the left as input.
-            }
-
-            nhb = AOMMIN(MI_SIZE_64X64, cm->mi_cols - MI_SIZE_64X64 * fbc);
-            nvb = AOMMIN(MI_SIZE_64X64, cm->mi_rows - MI_SIZE_64X64 * fbr);
-            int32_t frame_top, frame_left, frame_bottom, frame_right;
-
-            int32_t mi_row = MI_SIZE_64X64 * fbr;
-            int32_t mi_col = MI_SIZE_64X64 * fbc;
-            // for the current filter block, it's top left corner mi structure (mi_tl)
-            // is first accessed to check whether the top and left boundaries are
-            // frame boundaries. Then bottom-left and top-right mi structures are
-            // accessed to check whether the bottom and right boundaries
-            // (respectively) are frame boundaries.
-            //
-            // Note that we can't just check the bottom-right mi structure - eg. if
-            // we're at the right-hand edge of the frame but not the bottom, then
-            // the bottom-right mi is NULL but the bottom-left is not.
-            frame_top  = (mi_row == 0) ? 1 : 0;
-            frame_left = (mi_col == 0) ? 1 : 0;
-
-            if (fbr != nvfb - 1) {
-                frame_bottom = (mi_row + MI_SIZE_64X64 == cm->mi_rows) ? 1 : 0;
-            } else {
-                frame_bottom = 1;
-            }
-
-            if (fbc != nhfb - 1) {
-                frame_right = (mi_col + MI_SIZE_64X64 == cm->mi_cols) ? 1 : 0;
-            } else {
-                frame_right = 1;
-            }
-
-            // Find the index of the CDEF strength for the filter block
-            const int32_t mbmi_cdef_strength =
-                pcs->mi_grid_base[MI_SIZE_64X64 * fbr * cm->mi_stride + MI_SIZE_64X64 * fbc]->cdef_strength;
-            level        = frm_hdr->cdef_params.cdef_y_strength[mbmi_cdef_strength] / CDEF_SEC_STRENGTHS;
-            sec_strength = frm_hdr->cdef_params.cdef_y_strength[mbmi_cdef_strength] % CDEF_SEC_STRENGTHS;
-            // Secondary luma strength takes values in {0, 1, 2, 4}. If sec_strength is equal to 3 from the step above, change it to 4.
-            sec_strength += sec_strength == 3;
-            // Set primary and secondary chroma strengths.
-            uv_level        = frm_hdr->cdef_params.cdef_uv_strength[mbmi_cdef_strength] / CDEF_SEC_STRENGTHS;
-            uv_sec_strength = frm_hdr->cdef_params.cdef_uv_strength[mbmi_cdef_strength] % CDEF_SEC_STRENGTHS;
-            // Secondary chroma strength takes values in {0, 1, 2, 4}. If sec_strength is equal to 3 from the step above, change it to 4.
-            uv_sec_strength += uv_sec_strength == 3;
-            if ((level == 0 && sec_strength == 0 && uv_level == 0 && uv_sec_strength == 0) ||
-                (cdef_count = svt_sb_compute_cdef_list(
-                     pcs, cm, fbr * MI_SIZE_64X64, fbc * MI_SIZE_64X64, dlist, SV1_BLOCK_64X64)) == 0) {
-                cdef_left = 0;
-                continue;
-            }
-
-            int dirinit = !(ppcs->cdef_search_ctrls.use_reference_cdef_fs || ppcs->cdef_search_ctrls.use_qp_strength);
-            // When SB 128 is used, the search for certain blocks is skipped, so dir/var info is not generated
-            // In those cases, must generate info here
-            if (sb_size == 128) {
-                const uint32_t    lc    = MI_SIZE_64X64 * fbc;
-                const uint32_t    lr    = MI_SIZE_64X64 * fbr;
-                const MbModeInfo* mbmi  = pcs->mi_grid_base[lr * cm->mi_stride + lc];
-                const BlockSize   bsize = mbmi->bsize;
-                if (((fbc & 1) && (bsize == SV1_BLOCK_128X128 || bsize == SV1_BLOCK_128X64)) ||
-                    ((fbr & 1) && (bsize == SV1_BLOCK_128X128 || bsize == SV1_BLOCK_64X128))) {
-                    dirinit = 0;
-                }
-            }
-            uint8_t (*dir)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fbr * nhfb + fbc].dir;
-            int32_t (*var)[CDEF_NBLOCKS][CDEF_NBLOCKS] = &pcs->cdef_dir_data[fbr * nhfb + fbc].var;
-            curr_row_cdef[fbc]                         = 1;
-            for (int32_t pli = 0; pli < num_planes; pli++) {
-                int32_t coffset;
-                int32_t rend, cend;
-                int32_t pri_damping = frm_hdr->cdef_params.cdef_damping;
-                int32_t sec_damping = pri_damping;
-                int32_t hsize       = nhb << mi_wide_l2[pli];
-                int32_t vsize       = nvb << mi_high_l2[pli];
-                if (fbc == nhfb - 1) {
-                    cend = hsize;
-                } else {
-                    cend = hsize + CDEF_HBORDER;
-                }
-
-                if (fbr == nvfb - 1) {
-                    rend = vsize;
-                } else {
-                    rend = vsize + CDEF_VBORDER;
-                }
-
-                coffset             = fbc * MI_SIZE_64X64 << mi_wide_l2[pli];
-                Byte     rec_buff   = recon_pic->buffer[pli];
-                uint32_t rec_stride = recon_pic->stride[pli];
-                if (pli) {
-                    level        = uv_level;
-                    sec_strength = uv_sec_strength;
-                }
-
-                /* Copy in the pixels we need from the current superblock for
-                   deringing.*/
-                svt_aom_copy_sb8_16(&src[CDEF_VBORDER * CDEF_BSTRIDE + CDEF_HBORDER + cstart],
-                                    CDEF_BSTRIDE,
-                                    rec_buff,
-                                    (MI_SIZE_64X64 << mi_high_l2[pli]) * fbr,
-                                    coffset + cstart,
-                                    rec_stride,
-                                    rend,
-                                    cend - cstart,
-                                    is_16bit);
-                if (!prev_row_cdef[fbc]) {
-                    svt_aom_copy_sb8_16(&src[CDEF_HBORDER],
-                                        CDEF_BSTRIDE,
-                                        rec_buff,
-                                        (MI_SIZE_64X64 << mi_high_l2[pli]) * fbr - CDEF_VBORDER,
-                                        coffset,
-                                        rec_stride,
-                                        CDEF_VBORDER,
-                                        hsize,
-                                        is_16bit);
-                } else if (fbr > 0) {
-                    svt_aom_copy_rect(
-                        &src[CDEF_HBORDER], CDEF_BSTRIDE, &linebuf[pli][coffset], stride, CDEF_VBORDER, hsize);
-                } else {
-                    svt_aom_fill_rect(&src[CDEF_HBORDER], CDEF_BSTRIDE, CDEF_VBORDER, hsize, CDEF_VERY_LARGE);
-                }
-
-                if (!prev_row_cdef[fbc - 1]) {
-                    svt_aom_copy_sb8_16(src,
-                                        CDEF_BSTRIDE,
-                                        rec_buff,
-                                        (MI_SIZE_64X64 << mi_high_l2[pli]) * fbr - CDEF_VBORDER,
-                                        coffset - CDEF_HBORDER,
-                                        rec_stride,
-                                        CDEF_VBORDER,
-                                        CDEF_HBORDER,
-                                        is_16bit);
-                } else if (fbr > 0 && fbc > 0) {
-                    svt_aom_copy_rect(
-                        src, CDEF_BSTRIDE, &linebuf[pli][coffset - CDEF_HBORDER], stride, CDEF_VBORDER, CDEF_HBORDER);
-                } else {
-                    svt_aom_fill_rect(src, CDEF_BSTRIDE, CDEF_VBORDER, CDEF_HBORDER, CDEF_VERY_LARGE);
-                }
-
-                if (!prev_row_cdef[fbc + 1]) {
-                    svt_aom_copy_sb8_16(&src[CDEF_HBORDER + (nhb << mi_wide_l2[pli])],
-                                        CDEF_BSTRIDE,
-                                        rec_buff,
-                                        (MI_SIZE_64X64 << mi_high_l2[pli]) * fbr - CDEF_VBORDER,
-                                        coffset + hsize,
-                                        rec_stride,
-                                        CDEF_VBORDER,
-                                        CDEF_HBORDER,
-                                        is_16bit);
-                } else if (fbr > 0 && fbc < nhfb - 1) {
-                    svt_aom_copy_rect(&src[hsize + CDEF_HBORDER],
-                                      CDEF_BSTRIDE,
-                                      &linebuf[pli][coffset + hsize],
-                                      stride,
-                                      CDEF_VBORDER,
-                                      CDEF_HBORDER);
-                } else {
-                    svt_aom_fill_rect(
-                        &src[hsize + CDEF_HBORDER], CDEF_BSTRIDE, CDEF_VBORDER, CDEF_HBORDER, CDEF_VERY_LARGE);
-                }
-
-                if (cdef_left) {
-                    /* If we deringed the superblock on the left then we need to copy in
-                       saved pixels. */
-                    svt_aom_copy_rect(src, CDEF_BSTRIDE, colbuf[pli], CDEF_HBORDER, rend + CDEF_VBORDER, CDEF_HBORDER);
-                }
-
-                /* Saving pixels in case we need to dering the superblock on the
-                    right. */
-                if (fbc < nhfb - 1) {
-                    svt_aom_copy_rect(
-                        colbuf[pli], CDEF_HBORDER, src + hsize, CDEF_BSTRIDE, rend + CDEF_VBORDER, CDEF_HBORDER);
-                }
-
-                if (fbr < nvfb - 1) {
-                    svt_aom_copy_sb8_16(&linebuf[pli][coffset],
-                                        stride,
-                                        rec_buff,
-                                        (MI_SIZE_64X64 << mi_high_l2[pli]) * (fbr + 1) - CDEF_VBORDER,
-                                        coffset,
-                                        rec_stride,
-                                        CDEF_VBORDER,
-                                        hsize,
-                                        is_16bit);
-                }
-
-                if (frame_top) {
-                    svt_aom_fill_rect(src, CDEF_BSTRIDE, CDEF_VBORDER, hsize + 2 * CDEF_HBORDER, CDEF_VERY_LARGE);
-                }
-                if (frame_left) {
-                    svt_aom_fill_rect(src, CDEF_BSTRIDE, vsize + 2 * CDEF_VBORDER, CDEF_HBORDER, CDEF_VERY_LARGE);
-                }
-                if (frame_bottom) {
-                    svt_aom_fill_rect(&src[(vsize + CDEF_VBORDER) * CDEF_BSTRIDE],
-                                      CDEF_BSTRIDE,
-                                      CDEF_VBORDER,
-                                      hsize + 2 * CDEF_HBORDER,
-                                      CDEF_VERY_LARGE);
-                }
-                if (frame_right) {
-                    svt_aom_fill_rect(&src[hsize + CDEF_HBORDER],
-                                      CDEF_BSTRIDE,
-                                      vsize + 2 * CDEF_VBORDER,
-                                      CDEF_HBORDER,
-                                      CDEF_VERY_LARGE);
-                }
-                // if ppcs->cdef_ctrls.use_reference_cdef_fs is true, then search was not performed
-                // Therefore, need to make sure dir and var are initialized
-                if (level || sec_strength || !dirinit) {
-                    svt_cdef_filter_fb(
-                        is_16bit ? NULL
-                                 : &rec_buff[rec_stride * (MI_SIZE_64X64 * fbr << mi_high_l2[pli]) +
-                                             (fbc * MI_SIZE_64X64 << mi_wide_l2[pli])],
-                        is_16bit ? &((uint16_t*)rec_buff)[rec_stride * (MI_SIZE_64X64 * fbr << mi_high_l2[pli]) +
-                                                          (fbc * MI_SIZE_64X64 << mi_wide_l2[pli])]
-                                 : NULL,
-                        rec_stride,
-                        &src[CDEF_VBORDER * CDEF_BSTRIDE + CDEF_HBORDER],
-                        xdec[pli],
-                        ydec[pli],
-                        *dir,
-                        &dirinit,
-                        *var,
-                        pli,
-                        dlist,
-                        cdef_count,
-                        level,
-                        sec_strength,
-                        pri_damping,
-                        sec_damping,
-                        coeff_shift,
-                        1); // no subsampling
-                }
-            }
-            cdef_left = 1; //CHKN filtered data is written back directy to recFrame.
-        }
-        {
-            uint8_t* tmp  = prev_row_cdef;
-            prev_row_cdef = curr_row_cdef;
-            curr_row_cdef = tmp;
-        }
+    MACROBLOCKD* xd = NULL;
+    SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
+    for (int plane = 0; plane < num_planes; plane++) {
+        // av2_setup_dst_planes (in av2_cdef_frame) reads these to point dst at the shadow.
+        xd->plane[plane].subsampling_x = plane ? av2cm->seq_params.subsampling_x : 0;
+        xd->plane[plane].subsampling_y = plane ? av2cm->seq_params.subsampling_y : 0;
     }
-    svt_aom_free(row_cdef);
-    for (int32_t pli = 0; pli < num_planes; pli++) {
-        svt_aom_free(linebuf[pli]);
-        svt_aom_free(colbuf[pli]);
-    }
-}
 
-///-------search
-/*
- * Search for the best luma+chroma strength to add as an option, knowing we
- * already selected nb_strengths options
- *
- * Params:
- *
- * lev0 : Array of indices of selected luma strengths.
- * lev1 : Array of indices of selected chroma strengths.
- * nb_strengths : Number of selected (Luma_strength, Chroma_strength) pairs.
- * mse : Array of luma and chroma filtering mse values.
- * sb_count : Number of filter blocks in the frame.
- * start_gi : starting strength index for the search of the additional strengths.
- * end_gi : End index for the for the search of the additional strengths.
-*/
-uint64_t svt_search_one_dual_c(int* lev0, int* lev1, int nb_strengths, uint64_t** mse[2], int sb_count, int start_gi,
-                               int end_gi) {
-    uint64_t      tot_mse[TOTAL_STRENGTHS][TOTAL_STRENGTHS];
-    int32_t       i, j;
-    uint64_t      best_tot_mse    = (uint64_t)1 << 63;
-    int32_t       best_id0        = 0;
-    int32_t       best_id1        = 0;
-    const int32_t total_strengths = end_gi;
-    memset(tot_mse, 0, sizeof(tot_mse));
-    /* Loop over the filter blocks in the frame */
-    for (i = 0; i < sb_count; i++) {
-        int32_t  gi;
-        uint64_t best_mse = (uint64_t)1 << 63;
-        /* Loop over the already selected nb_strengths (Luma_strength,
-           Chroma_strength) pairs, and find the pair that has the smallest mse
-           (best_mse) for the current filter block.*/
-        /* Find best mse among already selected options. */
-        for (gi = 0; gi < nb_strengths; gi++) {
-            uint64_t curr = mse[0][i][lev0[gi]];
-            curr += mse[1][i][lev1[gi]];
-            if (curr < best_mse) {
-                best_mse = curr;
+    av2_cdef_frame(&shadow, av2cm, xd, av2_cdef_init_fb_row);
+
+    SVT_FREE(xd);
+    SVT_FREE(cdef_info->srcbuf);
+    for (int plane = 0; plane < num_planes; plane++) {
+        SVT_FREE(cdef_info->linebuf[plane]);
+        SVT_FREE(cdef_info->colbuf[plane]);
+    }
+
+    // 3. Write the filtered shadow back to the recon and free it.
+    for (int pli = 0; pli < num_planes; pli++) {
+        const int is_uv      = pli > 0;
+        const int stride     = shadow.strides[is_uv];
+        const int height     = shadow.heights[is_uv];
+        const int rec_stride = recon_pic->stride[pli];
+        const int store_w    = AOMMIN(stride, rec_stride);
+        if (is_16bit) {
+            uint16_t* rec = (uint16_t*)recon_pic->buffer[pli];
+            for (int r = 0; r < height; r++) {
+                svt_memcpy(
+                    &rec[(size_t)r * rec_stride], &shadow.buffers[pli][(size_t)r * stride], sizeof(uint16_t) * store_w);
+            }
+        } else {
+            uint8_t* rec = recon_pic->buffer[pli];
+            for (int r = 0; r < height; r++) {
+                for (int c = 0; c < store_w; c++) {
+                    rec[(size_t)r * rec_stride + c] = (uint8_t)shadow.buffers[pli][(size_t)r * stride + c];
+                }
             }
         }
-        /* Loop over the set of available (Luma_strength, Chroma_strength)
-           pairs, identify any that provide an mse better than best_mse from the
-           step above for the current filter block, and update any corresponding
-           total mse (tot_mse[j][k]). */
-        /* Find best mse when adding each possible new option. */
-        for (j = start_gi; j < total_strengths; j++) {
-            int32_t k;
-            for (k = start_gi; k < total_strengths; k++) {
-                uint64_t best = best_mse;
-                uint64_t curr = mse[0][i][j];
-                curr += mse[1][i][k];
-                if (curr < best) {
-                    best = curr;
-                }
-                tot_mse[j][k] += best;
-            }
-        }
+        svt_aom_free(shadow.buffers[pli]);
     }
-    /* Loop over the additionally searched (Luma_strength, Chroma_strength) pairs
-       from the step above, and identify any such pair that provided the best mse for
-       the whole frame. The identified pair would be added to the set of already selected pairs. */
-    for (j = start_gi; j < total_strengths; j++) { // Loop over the additionally searched luma strengths
-        int32_t k;
-        for (k = start_gi; k < total_strengths; k++) { // Loop over the additionally searched chroma strengths
-            if (tot_mse[j][k] < best_tot_mse) {
-                best_tot_mse = tot_mse[j][k];
-                best_id0     = j; // index for the best luma strength
-                best_id1     = k; // index for the best chroma strength
-            }
-        }
-    }
-    lev0[nb_strengths] = best_id0; // Add the identified luma strength to the list of selected luma strengths
-    lev1[nb_strengths] = best_id1; // Add the identified chroma strength to the list of selected chroma strengths
-    return best_tot_mse;
 }
 
 /*
- * Search for the set of luma+chroma strengths that minimizes mse.
- *
- * Params:
- *
- * best_lev0 : Array of indices of selected luma strengths.
- * best_lev1 : Array of indices of selected chroma strengths.
- * nb_strengths : Number of selected (Luma_strength, Chroma_strength) pairs.
- * mse : Array of luma and chroma filtering mse values.
- * sb_count : Number of filter blocks in the frame.
- * start_gi : starting strength index for the search of the additional strengths.
- * end_gi : End index for the for the search of the additional strengths.
+Search one segment for the best CDEF strengths: for each 64x64 filter block in this
+segment's range, measure the per-strength distortion of the recon against the source
+and store it in the shared per-block arrays for the joint decision done in the finish.
 */
-static uint64_t joint_strength_search_dual(int32_t* best_lev0, int32_t* best_lev1, int32_t nb_strengths,
-                                           uint64_t** mse[2], int32_t sb_count, int32_t start_gi, int32_t end_gi) {
-    uint64_t best_tot_mse;
-    int32_t  i;
-    best_tot_mse = (uint64_t)1 << 63;
-    /* Greedy search: add one strength options at a time.
+void svt_av2_cdef_search(SequenceControlSet* scs, PictureControlSet* pcs, uint32_t segment_index) {
+    PictureParentControlSet* ppcs     = pcs->ppcs;
+    AV2_COMMON*              av2cm    = ppcs->av2_cm;
+    bool                     is_16bit = scs->is_16bit_pipeline;
+    FrameHeader*             frm_hdr  = &ppcs->frm_hdr;
 
-    Determine nb_strengths (Luma_strength, Chroma_strength) pairs.
-    The list of nb_strengths pairs is determined by adding one such pair at
-    a time through the call to the function search_one_dual. When the
-    function search_one_dual is called, the search accounts for the
-    strength pairs that have already been added in the previous iteration of
-    the loop below. The loop below returns in the end best_tot_mse
-    representing the best filtering mse for the whole frame based on the
-    selected list of best (Luma_strength, Chroma_strength) pairs.
-    */
-    for (i = 0; i < nb_strengths; i++) {
-        best_tot_mse = svt_search_one_dual(best_lev0, best_lev1, i, mse, sb_count, start_gi, end_gi);
+    PictureBufferDesc* recon_pic;
+    svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
+    PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : ppcs->enhanced_pic;
+
+    const int num_planes = av1_num_planes(&scs->seq_header.color_config);
+    const int mi_cols    = av2cm->mi_params.mi_cols;
+    const int mi_rows    = av2cm->mi_params.mi_rows;
+
+    // 1. Build 16-bit shadows of the recon (to filter) and source (reference).
+    YV12_BUFFER_CONFIG frame, ref; // frame = recon (to filter), ref = source
+    cdef_build_yv12(&frame, av2cm, num_planes, mi_cols, mi_rows);
+    cdef_build_yv12(&ref, av2cm, num_planes, mi_cols, mi_rows);
+    for (int pli = 0; pli < num_planes; pli++) {
+        cdef_load_plane(&frame, recon_pic, pli, is_16bit);
+        cdef_load_plane(&ref, input_pic, pli, is_16bit);
     }
-    /* Performing further refinements on the search based on the results
-    from the step above. Trying to refine the greedy search by reconsidering each
-    already-selected option. */
-    for (i = 0; i < 4 * nb_strengths; i++) {
-        int32_t j;
-        for (j = 0; j < nb_strengths - 1; j++) {
-            best_lev0[j] = best_lev0[j + 1];
-            best_lev1[j] = best_lev1[j + 1];
-        }
-        best_tot_mse = svt_search_one_dual(best_lev0, best_lev1, nb_strengths - 1, mse, sb_count, start_gi, end_gi);
+
+    // 2. Set up a throwaway block context and the RD lambda.
+    MACROBLOCKD* xd = NULL;
+    SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
+    for (int pli = 0; pli < num_planes; pli++) {
+        xd->plane[pli].subsampling_x = pli ? av2cm->seq_params.subsampling_x : 0;
+        xd->plane[pli].subsampling_y = pli ? av2cm->seq_params.subsampling_y : 0;
     }
-    return best_tot_mse;
+
+    const int full_lambda = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
+
+    // 3. Compute this segment's filter-block range, run the per-segment search into
+    //    the shared per-block arrays, then free.
+    uint32_t       x_seg, y_seg;
+    const uint32_t b64_w = (ppcs->aligned_width + 64 - 1) / 64;
+    const uint32_t b64_h = (ppcs->aligned_height + 64 - 1) / 64;
+    SEGMENT_CONVERT_IDX_TO_XY(segment_index, x_seg, y_seg, pcs->cdef_segments_column_count);
+    const uint32_t fbc_start = SEGMENT_START_IDX(x_seg, b64_w, pcs->cdef_segments_column_count);
+    const uint32_t fbc_end   = SEGMENT_END_IDX(x_seg, b64_w, pcs->cdef_segments_column_count);
+    const uint32_t fbr_start = SEGMENT_START_IDX(y_seg, b64_h, pcs->cdef_segments_row_count);
+    const uint32_t fbr_end   = SEGMENT_END_IDX(y_seg, b64_h, pcs->cdef_segments_row_count);
+
+    CdefSearchContext ctx;
+    ctx.mse[0] = pcs->mse_seg[0];
+    ctx.mse[1] = pcs->mse_seg[1];
+    ctx.skip   = pcs->skip_cdef_seg;
+    av2_cdef_search(&frame,
+                    &ref,
+                    av2cm,
+                    xd,
+                    (CDEF_PICK_METHOD)ppcs->cdef_search_ctrls.cdef_pick_method,
+                    (int)full_lambda,
+                    &ctx,
+                    (int)fbc_start,
+                    (int)fbc_end,
+                    (int)fbr_start,
+                    (int)fbr_end);
+
+    SVT_FREE(xd);
+    for (int pli = 0; pli < num_planes; pli++) {
+        svt_aom_free(frame.buffers[pli]);
+        svt_aom_free(ref.buffers[pli]);
+    }
 }
 
-// This kernel is ported/adapted from libaom (AV1 reference implementation).
-// Original logic inspired by aom_pick_cdef_from_qp().
-// Adjusted to match SVT-AV2 data structures and pipeline integration.
-static void svt_pick_cdef_from_qp(PictureParentControlSet* ppcs, int32_t is_screen_content, int32_t* pred_y_strength,
-                                  int32_t* pred_uv_strength) {
-    FrameHeader*  frm_hdr    = &ppcs->frm_hdr;
-    const uint8_t bit_depth  = ppcs->enhanced_pic->bit_depth;
-    const int32_t base_q_idx = frm_hdr->quantization_params.base_q_idx;
+/*
+Finalize CDEF for the frame (runs once, after every segment has been searched): from
+the collected per-block distortion, run the joint strength RD search and write the
+chosen strengths per superblock — or take a frame-level shortcut when enabled.
+*/
+void svt_av2_cdef_finish(PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs              = pcs->ppcs;
+    AV2_COMMON*              av2cm             = ppcs->av2_cm;
+    FrameHeader*             frm_hdr           = &ppcs->frm_hdr;
+    CdefSearchControls*      cdef_search_ctrls = &ppcs->cdef_search_ctrls;
 
-    int32_t q = svt_aom_ac_quant_qtx(base_q_idx, 0, bit_depth);
-    q >>= (bit_depth - 8);
+    CdefSearchContext ctx;
+    ctx.mse[0]            = pcs->mse_seg[0];
+    ctx.mse[1]            = pcs->mse_seg[1];
+    ctx.skip              = pcs->skip_cdef_seg;
+    const int full_lambda = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
 
-    int32_t y_f1 = 0, y_f2 = 0;
-    int32_t uv_f1 = 0, uv_f2 = 0;
-
-    const int32_t is_intra = (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME);
-
-    if (is_screen_content) {
-        y_f1 = (int32_t)(5.88217781e-06 * q * q + 6.10391455e-03 * q + 9.95043102e-02);
-
-        y_f2 = (int32_t)(-7.79934857e-06 * q * q + 6.58957830e-03 * q + 8.81045025e-01);
-
-        uv_f1 = (int32_t)(-6.79500136e-06 * q * q + 1.02695586e-02 * q + 1.36126802e-01);
-
-        uv_f2 = (int32_t)(-9.99613695e-08 * q * q - 1.79361339e-05 * q + 1.17022324e+0);
-    } else if (!is_intra) {
-        y_f1 = (int32_t)roundf(q * q * -0.0000023593946f + q * 0.0068615186f + 0.02709886f);
-
-        y_f2 = (int32_t)roundf(q * q * -0.00000057629734f + q * 0.0013993345f + 0.03831067f);
-
-        uv_f1 = (int32_t)roundf(q * q * -0.0000007095069f + q * 0.0034628846f + 0.00887099f);
-
-        uv_f2 = (int32_t)roundf(q * q * 0.00000023874085f + q * 0.00028223585f + 0.05576307f);
-    } else { // Intra
-        y_f1 = (int32_t)roundf(q * q * 0.0000033731974f + q * 0.008070594f + 0.0187634f);
-
-        y_f2 = (int32_t)roundf(q * q * 0.0000029167343f + q * 0.0027798624f + 0.0079405f);
-
-        uv_f1 = (int32_t)roundf(q * q * -0.0000130790995f + q * 0.012892405f - 0.00748388f);
-
-        uv_f2 = (int32_t)roundf(q * q * 0.0000032651783f + q * 0.00035520183f + 0.00228092f);
-    }
-
-    // Clamp to AV1 limits
-    y_f1  = clamp(y_f1, 0, 15);
-    y_f2  = clamp(y_f2, 0, 3);
-    uv_f1 = clamp(uv_f1, 0, 15);
-    uv_f2 = clamp(uv_f2, 0, 3);
-
-    // Pack primary + secondary
-    *pred_y_strength  = y_f1 * CDEF_SEC_STRENGTHS + y_f2;
-    *pred_uv_strength = uv_f1 * CDEF_SEC_STRENGTHS + uv_f2;
-}
-
-void finish_cdef_search(PictureControlSet* pcs) {
-    PictureParentControlSet* ppcs    = pcs->ppcs;
-    FrameHeader*             frm_hdr = &ppcs->frm_hdr;
-    Av1Common*               cm      = ppcs->av1_cm;
-    int32_t                  mi_rows = ppcs->av1_cm->mi_rows;
-    int32_t                  mi_cols = ppcs->av1_cm->mi_cols;
-
-    int32_t  fbr, fbc;
-    uint64_t best_tot_mse = (uint64_t)1 << 63;
-    int32_t  sb_count;
-    int32_t  nvfb = (mi_rows + MI_SIZE_64X64 - 1) / MI_SIZE_64X64;
-    int32_t  nhfb = (mi_cols + MI_SIZE_64X64 - 1) / MI_SIZE_64X64;
-    //CDEF Settings
-    CdefSearchControls* cdef_search_ctrls = &pcs->ppcs->cdef_search_ctrls;
+    // 1a. QP shortcut: derive the strengths from the frame QP, no per-block search.
     if (cdef_search_ctrls->use_qp_strength) {
-        int pred_y, pred_uv;
-
-        // Predict Y/UV strengths from QP
-        svt_pick_cdef_from_qp(ppcs, 0, &pred_y, &pred_uv);
-
-        // Frame-level parameters
-        frm_hdr->cdef_params.cdef_bits           = 0; // only one strength index
-        ppcs->nb_cdef_strengths                  = 1;
-        frm_hdr->cdef_params.cdef_y_strength[0]  = pred_y;
-        frm_hdr->cdef_params.cdef_uv_strength[0] = pred_uv;
-        frm_hdr->cdef_params.cdef_damping        = 3 + (frm_hdr->quantization_params.base_q_idx >> 6);
-
-        // Assign strength index 0 to all valid 64x64 blocks
-        for (fbr = 0; fbr < nvfb; ++fbr) {
-            for (fbc = 0; fbc < nhfb; ++fbc) {
-                MbModeInfo* mbmi = pcs->mi_grid_base[MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc];
-
-                // Skip duplicated 64x64 blocks inside larger 128x128/128x64/64x128
-                if (((fbc & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_128X64)) ||
-                    ((fbr & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_64X128))) {
-                    continue;
-                }
-
-                // No filtering if the entire filter block is skipped
-                if (svt_sb_all_skip(pcs, cm, fbr * MI_SIZE_64X64, fbc * MI_SIZE_64X64)) {
-                    continue;
-                }
-
-                mbmi->cdef_strength = 0;
-
-                // Duplicate for large blocks in SVT MI map
-                switch (mbmi->bsize) {
-                case SV1_BLOCK_128X128:
-                    pcs->mi_grid_base[MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc + MI_SIZE_64X64]
-                        ->cdef_strength = 0;
-
-                    pcs->mi_grid_base[(MI_SIZE_64X64 * fbr + MI_SIZE_64X64) * pcs->mi_stride + MI_SIZE_64X64 * fbc]
-                        ->cdef_strength = 0;
-
-                    pcs->mi_grid_base[(MI_SIZE_64X64 * fbr + MI_SIZE_64X64) * pcs->mi_stride + MI_SIZE_64X64 * fbc +
-                                      MI_SIZE_64X64]
-                        ->cdef_strength = 0;
-                    break;
-
-                case SV1_BLOCK_128X64:
-                    pcs->mi_grid_base[MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc + MI_SIZE_64X64]
-                        ->cdef_strength = 0;
-                    break;
-
-                case SV1_BLOCK_64X128:
-                    pcs->mi_grid_base[(MI_SIZE_64X64 * fbr + MI_SIZE_64X64) * pcs->mi_stride + MI_SIZE_64X64 * fbc]
-                        ->cdef_strength = 0;
-                    break;
-
-                default:
-                    break;
-                }
-            }
-        }
+        av2_cdef_finish(av2cm, CDEF_PICK_FROM_Q, full_lambda, &ctx);
         return;
     }
-
-    CdefReconControls* cdef_recon_ctrls           = &pcs->ppcs->cdef_recon_ctrls;
-    const int          first_pass_fs_num          = cdef_search_ctrls->first_pass_fs_num;
-    const int          default_second_pass_fs_num = cdef_search_ctrls->default_second_pass_fs_num;
-
+    // 1b. Reference-strength shortcut: reuse a reference frame's chosen strengths.
     if (cdef_search_ctrls->use_reference_cdef_fs) {
-        int32_t* sb_index;
-        SVT_MALLOC_ARRAY_NO_CHECK(sb_index, nvfb * nhfb);
-        int32_t best_gi = 0;
-        sb_count        = 0;
-        assert(sb_index != NULL);
-        for (fbr = 0; fbr < nvfb; ++fbr) {
-            for (fbc = 0; fbc < nhfb; ++fbc) {
-                const MbModeInfo* mbmi = pcs->mi_grid_base[MI_SIZE_64X64 * fbr * cm->mi_stride + MI_SIZE_64X64 * fbc];
-                if (((fbc & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_128X64)) ||
-                    ((fbr & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_64X128))) {
-                    continue;
+        const int32_t nvfb       = (av2cm->mi_params.mi_rows + MI_SIZE_64X64 - 1) / MI_SIZE_64X64;
+        const int32_t nhfb       = (av2cm->mi_params.mi_cols + MI_SIZE_64X64 - 1) / MI_SIZE_64X64;
+        const int32_t av2_stride = av2cm->mi_params.mi_stride;
+        for (int32_t r = 0; r < nvfb; ++r) {
+            for (int32_t c = 0; c < nhfb; ++c) {
+                MB_MODE_INFO* am = av2cm->mi_params.mi_grid_base[(MI_SIZE_64X64 * r) * av2_stride + MI_SIZE_64X64 * c];
+                if (am) {
+                    am->cdef_strength = 0;
                 }
-                // No filtering if the entire filter block is skipped
-                if (svt_sb_all_skip(pcs, cm, fbr * MI_SIZE_64X64, fbc * MI_SIZE_64X64)) {
-                    continue;
-                }
-                sb_index[sb_count] = MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc;
-                sb_count++;
             }
         }
-        for (int32_t i = 0; i < sb_count; i++) {
-            pcs->mi_grid_base[sb_index[i]]->cdef_strength = (int8_t)best_gi;
-            //in case the fb is within a block=128x128 or 128x64, or 64x128, then we genrate param only for the first 64x64.
-            //since our mi map deos not have the multi pointer single data assignment, we need to duplicate data.
-            BlockSize bsize = pcs->mi_grid_base[sb_index[i]]->bsize;
-            switch (bsize) {
-            case SV1_BLOCK_128X128:
-                pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength                  = (int8_t)best_gi;
-                pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
-                pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride + MI_SIZE_64X64]->cdef_strength =
-                    (int8_t)best_gi;
-                break;
-            case SV1_BLOCK_128X64:
-                pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength = (int8_t)best_gi;
-                break;
-            case SV1_BLOCK_64X128:
-                pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
-                break;
-            default:
-                break;
-            }
-        }
-        frm_hdr->cdef_params.cdef_bits = 0;
-        ppcs->nb_cdef_strengths        = 1;
-        //cdef_pri_damping & cdef_sec_damping consolidated to cdef_damping
-        int32_t pri_damping                      = 3 + (frm_hdr->quantization_params.base_q_idx >> 6);
-        frm_hdr->cdef_params.cdef_damping        = pri_damping;
-        frm_hdr->cdef_params.cdef_y_strength[0]  = cdef_search_ctrls->pred_y_f;
-        frm_hdr->cdef_params.cdef_uv_strength[0] = cdef_search_ctrls->pred_uv_f;
-        SVT_FREE_ARRAY(sb_index);
+        av2cm->cdef_info.nb_cdef_strengths    = 1;
+        av2cm->cdef_info.cdef_damping         = 3 + (frm_hdr->quantization_params.base_q_idx >> 6);
+        av2cm->cdef_info.cdef_strengths[0]    = cdef_search_ctrls->pred_y_f;
+        av2cm->cdef_info.cdef_uv_strengths[0] = cdef_search_ctrls->pred_uv_f;
+        av2cm->cdef_info.cdef_frame_enable    = (cdef_search_ctrls->pred_y_f || cdef_search_ctrls->pred_uv_f) ? 1 : 0;
         return;
     }
-    int32_t* sb_index;
-    // to keep track of the sb_address in units of SBs (not mi_size)
-    int32_t* sb_addr;
-    SVT_MALLOC_ARRAY_NO_CHECK(sb_index, nvfb * nhfb);
-    SVT_MALLOC_ARRAY_NO_CHECK(sb_addr, nvfb * nhfb);
-    assert(sb_index != NULL);
-    assert(sb_addr != NULL);
 
-    uint64_t** mse[2];
-    SVT_MALLOC_ARRAY_NO_CHECK(mse[0], nvfb * nhfb);
-    SVT_MALLOC_ARRAY_NO_CHECK(mse[1], nvfb * nhfb);
-    assert(mse[0] != NULL);
-    assert(mse[1] != NULL);
-
-    int32_t  start_gi = 0;
-    int32_t  end_gi   = first_pass_fs_num + default_second_pass_fs_num;
-    int32_t  i;
-    int32_t  nb_strengths;
-    int32_t  nb_strength_bits;
-    uint64_t lambda;
-    uint32_t full_lambda = 0;
-
-    svt_aom_lambda_assign(pcs,
-                          &full_lambda,
-                          pcs->ppcs->enhanced_pic->bit_depth,
-                          pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
-                          false);
-    lambda   = full_lambda;
-    sb_count = 0;
-    for (fbr = 0; fbr < nvfb; ++fbr) {
-        for (fbc = 0; fbc < nhfb; ++fbc) {
-            const MbModeInfo* mbmi = pcs->mi_grid_base[MI_SIZE_64X64 * fbr * cm->mi_stride + MI_SIZE_64X64 * fbc];
-            if (((fbc & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_128X64)) ||
-                ((fbr & 1) && (mbmi->bsize == SV1_BLOCK_128X128 || mbmi->bsize == SV1_BLOCK_64X128))) {
-                continue;
-            }
-
-            // No filtering if the entire filter block is skipped
-            if (pcs->skip_cdef_seg[fbr * nhfb + fbc]) {
-                continue;
-            }
-            // point to the MSE data
-            mse[0][sb_count] = pcs->mse_seg[0][fbr * nhfb + fbc];
-            mse[1][sb_count] = pcs->mse_seg[1][fbr * nhfb + fbc];
-
-            sb_index[sb_count] = MI_SIZE_64X64 * fbr * pcs->mi_stride + MI_SIZE_64X64 * fbc;
-            sb_addr[sb_count]  = fbr * nhfb + fbc;
-            sb_count++;
-        }
-    }
-
-    nb_strength_bits = 0;
-    // Scale down the cost of the (0,0) filter strength to bias selection towards off.
-    // When off, can save the cost of the application.
-    if (cdef_recon_ctrls->zero_fs_cost_bias) {
-        const bool is_16bit = (pcs->scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT);
-        uint16_t   factor;
-        for (i = 0; i < sb_count; i++) {
-            if (is_16bit) {
-                factor = cdef_recon_ctrls->zero_fs_cost_bias;
-                if (mse[0][i][0] < 5000) {
-                    factor = MIN(factor - 10, 64);
-                } else if (mse[0][i][0] < 10000) {
-                    factor = MIN(factor - 5, 64);
-                } else if (mse[0][i][0] > 25000) {
-                    factor = MIN(factor + 1, 64);
-                }
-                mse[0][i][0] = (factor * mse[0][i][0]) >> 6;
-
-                factor = cdef_recon_ctrls->zero_fs_cost_bias;
-                if (mse[1][i][0] < 5000) {
-                    factor = MIN(factor - 10, 64);
-                } else if (mse[1][i][0] < 10000) {
-                    factor = MIN(factor - 5, 64);
-                } else if (mse[1][i][0] > 25000) {
-                    factor = MIN(factor + 1, 64);
-                }
-                mse[1][i][0] = (factor * mse[1][i][0]) >> 6;
-            } else {
-                factor = cdef_recon_ctrls->zero_fs_cost_bias;
-                if (mse[0][i][0] > 25000) {
-                    factor = MIN(factor + 2, 64);
-                } else if (mse[0][i][0] > 10000) {
-                    factor = MIN(factor + 1, 64);
-                }
-                mse[0][i][0] = (factor * mse[0][i][0]) >> 6;
-
-                factor = cdef_recon_ctrls->zero_fs_cost_bias;
-                if (mse[1][i][0] > 25000) {
-                    factor = MIN(factor + 2, 64);
-                } else if (mse[1][i][0] > 10000) {
-                    factor = MIN(factor + 1, 64);
-                }
-
-                mse[1][i][0] = (factor * mse[1][i][0]) >> 6;
-            }
-        }
-    }
-    // Compute cost of off to use in deriving pcs->cdef_dist_dev
-    int64_t zero_dist = 0;
-    for (i = 0; i < sb_count; i++) {
-        zero_dist += mse[0][i][0] + mse[1][i][0];
-    }
-    uint64_t zero_cost = RDCOST(lambda, av2_cost_literal(CDEF_STRENGTH_BITS * 2), zero_dist << 4);
-    /* Search for different number of signalling bits. */
-    for (i = 0; i <= 3; i++) {
-        int32_t best_lev0[CDEF_MAX_STRENGTHS] = {0};
-        int32_t best_lev1[CDEF_MAX_STRENGTHS] = {0};
-        nb_strengths                          = 1 << i;
-        uint64_t tot_mse                      = joint_strength_search_dual(
-            best_lev0, best_lev1, nb_strengths, mse, sb_count, start_gi, end_gi);
-        /* Count superblock signalling cost. */
-        const int      total_bits = sb_count * i + nb_strengths * CDEF_STRENGTH_BITS * 2;
-        const int      rate_cost  = av2_cost_literal(total_bits);
-        const uint64_t dist       = tot_mse * 16;
-        tot_mse                   = RDCOST(lambda, rate_cost, dist);
-        if (tot_mse < best_tot_mse) {
-            best_tot_mse     = tot_mse;
-            nb_strength_bits = i;
-            for (int32_t j = 0; j < 1 << nb_strength_bits; j++) {
-                frm_hdr->cdef_params.cdef_y_strength[j]  = best_lev0[j];
-                frm_hdr->cdef_params.cdef_uv_strength[j] = cdef_search_ctrls->uv_from_y ? best_lev0[j] : best_lev1[j];
-            }
-        }
-    }
-    pcs->cdef_dist_dev = zero_cost == 0 ? 0 : (int32_t)(1000 - ((1000 * best_tot_mse) / zero_cost));
-    nb_strengths       = 1 << nb_strength_bits;
-
-    frm_hdr->cdef_params.cdef_bits = nb_strength_bits;
-    ppcs->nb_cdef_strengths        = nb_strengths;
-    for (i = 0; i < sb_count; i++) {
-        int32_t  gi;
-        int32_t  best_gi;
-        uint64_t best_mse = (uint64_t)1 << 63;
-        best_gi           = 0;
-        // skip this loop for SBs that are skipped in the search
-        for (gi = 0; gi < ppcs->nb_cdef_strengths; gi++) {
-            uint64_t curr = mse[0][i][frm_hdr->cdef_params.cdef_y_strength[gi]];
-            curr += mse[1][i][frm_hdr->cdef_params.cdef_uv_strength[gi]];
-            if (curr < best_mse) {
-                best_gi  = gi;
-                best_mse = curr;
-            }
-        }
-
-        pcs->mi_grid_base[sb_index[i]]->cdef_strength = (int8_t)best_gi;
-        //in case the fb is within a block=128x128 or 128x64, or 64x128, then we genrate param only for the first 64x64.
-        //since our mi map deos not have the multi pointer single data assignment, we need to duplicate data.
-        BlockSize bsize = pcs->mi_grid_base[sb_index[i]]->bsize;
-
-        switch (bsize) {
-        case SV1_BLOCK_128X128:
-            pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength                  = (int8_t)best_gi;
-            pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
-            pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride + MI_SIZE_64X64]->cdef_strength = (int8_t)
-                best_gi;
-            break;
-        case SV1_BLOCK_128X64:
-            pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64]->cdef_strength = (int8_t)best_gi;
-            break;
-        case SV1_BLOCK_64X128:
-            pcs->mi_grid_base[sb_index[i] + MI_SIZE_64X64 * pcs->mi_stride]->cdef_strength = (int8_t)best_gi;
-            break;
-        default:
-            break;
-        }
-    }
-    int filter_map[TOTAL_STRENGTHS] = {0};
-    for (i = 0; i < first_pass_fs_num; i++) {
-        filter_map[i] = cdef_search_ctrls->default_first_pass_fs[i];
-    }
-    for (i = first_pass_fs_num; i < (first_pass_fs_num + default_second_pass_fs_num); i++) {
-        filter_map[i] = cdef_search_ctrls->default_second_pass_fs[i - first_pass_fs_num];
-    }
-
-    for (i = 0; i < ppcs->nb_cdef_strengths; i++) {
-        frm_hdr->cdef_params.cdef_y_strength[i]  = filter_map[frm_hdr->cdef_params.cdef_y_strength[i]];
-        frm_hdr->cdef_params.cdef_uv_strength[i] = filter_map[frm_hdr->cdef_params.cdef_uv_strength[i]];
-    }
-    //cdef_pri_damping & cdef_sec_damping consolidated to cdef_damping
-    frm_hdr->cdef_params.cdef_damping = 3 + (frm_hdr->quantization_params.base_q_idx >> 6);
-    SVT_FREE_ARRAY(mse[0]);
-    SVT_FREE_ARRAY(mse[1]);
-    SVT_FREE_ARRAY(sb_index);
-    SVT_FREE_ARRAY(sb_addr);
+    // 2. Full joint strength search over the collected per-block distortion.
+    av2_cdef_finish(av2cm, (CDEF_PICK_METHOD)cdef_search_ctrls->cdef_pick_method, full_lambda, &ctx);
 }

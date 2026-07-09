@@ -3795,23 +3795,23 @@ void av2_build_inter_predictors(const AV2_COMMON *cm, MACROBLOCKD *xd,
   }
 }
 
-// void av2_setup_dst_planes(struct macroblockd_plane *planes,
-//                           const YV12_BUFFER_CONFIG *src, int mi_row, int mi_col,
-//                           const int plane_start, const int plane_end,
-//                           const CHROMA_REF_INFO *chroma_ref_info) {
-//   // We use AVMMIN(num_planes, MAX_MB_PLANE)
-//   // instead of num_planes to quiet the static
-//   // analysis warnings.
-//   for (int i = plane_start; i < AVMMIN(plane_end, MAX_MB_PLANE); ++i) {
-//     struct macroblockd_plane *const pd = &planes[i];
-//     const int is_uv = i > 0;
-//     setup_pred_plane(&pd->dst, src->buffers[i], src->widths[is_uv],
-//                      src->heights[is_uv], src->crop_widths[is_uv],
-//                      src->crop_heights[is_uv], src->strides[is_uv], mi_row,
-//                      mi_col, NULL, pd->subsampling_x, pd->subsampling_y,
-//                      chroma_ref_info);
-//   }
-// }
+  void av2_setup_dst_planes(struct macroblockd_plane *planes,
+                            const YV12_BUFFER_CONFIG *src, int mi_row, int mi_col,
+                            const int plane_start, const int plane_end,
+                            const CHROMA_REF_INFO *chroma_ref_info) {
+    // We use AVMMIN(num_planes, MAX_MB_PLANE)
+    // instead of num_planes to quiet the static
+    // analysis warnings.
+    for (int i = plane_start; i < AVMMIN(plane_end, MAX_MB_PLANE); ++i) {
+      struct macroblockd_plane *const pd = &planes[i];
+      const int is_uv = i > 0;
+      setup_pred_plane(&pd->dst, src->buffers[i], src->widths[is_uv],
+                       src->heights[is_uv], src->crop_widths[is_uv],
+                       src->crop_heights[is_uv], src->strides[is_uv], mi_row,
+                       mi_col, NULL, pd->subsampling_x, pd->subsampling_y,
+                       chroma_ref_info);
+    }
+}
 //
 // void av2_setup_pre_planes(MACROBLOCKD *xd, int idx,
 //                           const YV12_BUFFER_CONFIG *src, int mi_row, int mi_col,

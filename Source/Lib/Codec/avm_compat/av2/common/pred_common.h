@@ -537,8 +537,8 @@ int av2_get_intra_inter_context(const MACROBLOCKD *xd);
 //int av2_get_ccso_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 //                         int plane);
 
-//int av2_get_cdef_context(const AV2_COMMON *const cm,
-//                         const MACROBLOCKD *const xd);
+int av2_get_cdef_context(const AV2_COMMON *const cm,
+                         const MACROBLOCKD *const xd);
 
 int av2_get_reference_mode_context(const AV2_COMMON *cm, const MACROBLOCKD *xd);
 

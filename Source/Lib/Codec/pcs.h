@@ -25,7 +25,8 @@
 #include "noise_model.h"
 #include "segmentation_params.h"
 #include "av1_structs.h"
-#include "cdef.h"
+#include "avm_compat/av2/common/cdef.h" // CDEF_PRI/SEC_STRENGTHS, TOTAL_STRENGTHS
+#include "avm_compat/av2/common/cdef_block.h" // CDEF_NBLOCKS
 #include "av1_common.h"
 
 #include "av1me.h"
@@ -571,20 +572,9 @@ typedef struct GmControls {
 
 typedef struct CdefSearchControls {
     uint8_t enabled;
-    // Number of primary filters considered in the first pass. (luma and chroma)
-    uint8_t first_pass_fs_num;
-    // Primary filter strengths to consider in the first pass.
-    uint8_t default_first_pass_fs[TOTAL_STRENGTHS];
-    // Number of secondary filters considered in the second pass. (luma and chroma)
-    uint8_t default_second_pass_fs_num;
-    // Secondary filter strengths to consider in the second pass.
-    uint8_t default_second_pass_fs[TOTAL_STRENGTHS];
-    // Mask for primary filters to be considered for chroma and indicates a subset of the primary
-    // filter strengths considered in default_first_pass_fs[64]
-    int8_t default_first_pass_fs_uv[TOTAL_STRENGTHS];
-    // Mask for secondary filters to be considered for chroma and indicates a subset of the
-    // secondary filter strengths considered in default_second_pass_fs[64]
-    int8_t default_second_pass_fs_uv[TOTAL_STRENGTHS];
+    // CDEF search method (a CDEF_PICK_METHOD value); CDEF_FULL_SEARCH for now. The search
+    // enumerates the strengths internally.
+    uint8_t cdef_pick_method;
     // Flag to indicate the use of reference frames' filter strengths.
     int8_t use_reference_cdef_fs;
     // Predicted filter strength pair index for the luma component based on reference picture filter
@@ -593,24 +583,13 @@ typedef struct CdefSearchControls {
     // Predicted filter strength pair index for the chroma component based on reference picture
     // filter strength pairs.
     int8_t pred_uv_f;
-    // Allowable levels: [1,2,4] ---> 1: no subsampling; 2: process every 2nd row; 4: process every
-    // 4th row for 8x8 blocks, every 2nd row for smaller sizes.
-    uint8_t subsampling_factor;
-    // NB subsampling is capped for certain block sizes, based on how many points the intrinsics can
-    // process at once. Only search best filter strengths of the nearest ref frames (skips the
-    // search if the filters of list0/list1 are the same).
-    uint8_t search_best_ref_fs;
     // Shut CDEF at the picture level based on the skip area of the nearest reference frames.
     uint8_t use_skip_detector;
-    // If true, skip UV filter search and force UV filters to take the chosen luma values
-    bool uv_from_y;
     // Enable QP-based CDEF strength prediction (bypass strength search)
     bool use_qp_strength;
 } CdefSearchControls;
 
 typedef struct CdefReconControls {
-    // 0: OFF, higher is safer. Scaling factor to decrease the zero filter strength cost: : <x>/64
-    uint16_t zero_fs_cost_bias;
     // Threshold used to disable based on ME distortion, there are four levels of thresholds [0..3], 0 = off
     uint8_t zero_filter_strength_lvl;
     // Only use zero_filter_strength_lvl if the CDEF improvement of the ref frames is below prev_cdef_dist_th.
@@ -922,7 +901,6 @@ typedef struct PictureParentControlSet {
 
     uint64_t                frame_offset;
     uint32_t                large_scale_tile;
-    int32_t                 nb_cdef_strengths;
     // Resolution of delta quant
     int32_t monochrome;
     int32_t prev_qindex[MAX_TILE_CNTS];

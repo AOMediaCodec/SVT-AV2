@@ -28,6 +28,8 @@ include_directories(
   ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_NEON/
   ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SVE/
   ${PROJECT_SOURCE_DIR}/Source/Lib/Codec
+  ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat
+  ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat/avm_dsp
   ${PROJECT_SOURCE_DIR}/Source/Lib/Globals
   ${PROJECT_SOURCE_DIR}/Source/App
   ${PROJECT_SOURCE_DIR}/Source/API
@@ -83,7 +85,6 @@ set(arch_neutral_files
 set(multi_arch_files
     AdaptiveScanTest.cc
     BlockErrorTest.cc
-    CdefTest.cc
     CompoundUtilTest.cc
     Convolve8Test.cc
     DeblockTest.cc
