@@ -21,7 +21,6 @@ target_sources(
   PUBLIC aom_sum_squares_sve.c
   PUBLIC av1_quantize_sve.c
   PUBLIC block_error_sve.c
-  PUBLIC cdef_sve.c
   PUBLIC compute_sad_sve.c
   PUBLIC compute_sad_neoverse_v2.c
   PUBLIC corner_match_sve.c

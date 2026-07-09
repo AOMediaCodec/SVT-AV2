@@ -30,6 +30,7 @@
 #include "restoration.h"
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/av2/common/pred_common.h"
+#include "avm_compat/av2/common/cdef.h"
 #include "avm_compat/av2/common/bru.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/avm_dsp/bitwriter_buffer.h"
@@ -2322,48 +2323,48 @@ void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX
 //   }
 // }
 
-// static AVM_INLINE void write_cdef(const AV2_COMMON *cm, MACROBLOCKD *const xd,
-//                                   avm_writer *w, int skip) {
-//   if (cm->features.coded_lossless) return;
-//   if (!cm->cdef_info.cdef_frame_enable) return;
+static AVM_INLINE void write_cdef(const AV2_COMMON* cm, MACROBLOCKD* const xd, avm_writer* w, int skip) {
+    if (cm->features.coded_lossless) {
+        return;
+    }
+    if (!cm->cdef_info.cdef_frame_enable) {
+        return;
+    }
 
-//   const CommonModeInfoParams *const mi_params = &cm->mi_params;
-//   const int mi_row = xd->mi_row;
-//   const int mi_col = xd->mi_col;
+    const CommonModeInfoParams* const mi_params = &cm->mi_params;
+    const int                         mi_row    = xd->mi_row;
+    const int                         mi_col    = xd->mi_col;
 
-//   // At the start of a superblock, mark that we haven't yet written CDEF
-//   // strengths for any of the CDEF units contained in this superblock.
-//   const int sb_mask = (cm->mib_size - 1);
-//   const int mi_row_in_sb = (mi_row & sb_mask);
-//   const int mi_col_in_sb = (mi_col & sb_mask);
-//   if (mi_row_in_sb == 0 && mi_col_in_sb == 0) {
-//     av2_zero(xd->cdef_transmitted);
-//   }
+    // At the start of a superblock, mark that we haven't yet written CDEF
+    // strengths for any of the CDEF units contained in this superblock.
+    const int sb_mask      = (cm->mib_size - 1);
+    const int mi_row_in_sb = (mi_row & sb_mask);
+    const int mi_col_in_sb = (mi_col & sb_mask);
+    if (mi_row_in_sb == 0 && mi_col_in_sb == 0) {
+        av2_zero(xd->cdef_transmitted);
+    }
 
-//   // Find index of this CDEF unit in this superblock.
-//   const int index = av2_get_cdef_transmitted_index(mi_row, mi_col);
+    // Find index of this CDEF unit in this superblock.
+    const int index = av2_get_cdef_transmitted_index(mi_row, mi_col);
 
-//   // Write CDEF strength to the first non-skip coding block in this CDEF unit.
-//   if (!xd->cdef_transmitted[index] &&
-//       (cm->cdef_info.cdef_on_skip_txfm_frame_enable == 1 || !skip)) {
-//     const int grid_idx = fetch_cdef_mi_grid_index(cm, xd);
-//     const MB_MODE_INFO *const mbmi = mi_params->mi_grid_base[grid_idx];
-//     if (cm->cdef_info.nb_cdef_strengths > 1) {
-//       const int cdef_strength_index0_ctx = av2_get_cdef_context(cm, xd);
-//       const int is_strength_index0 = mbmi->cdef_strength == 0;
-//       avm_write_symbol(
-//           w, is_strength_index0,
-//           xd->tile_ctx->cdef_strength_index0_cdf[cdef_strength_index0_ctx], 2);
-//       const int nb_cdef_strengths = cm->cdef_info.nb_cdef_strengths;
-//       if (!is_strength_index0 && nb_cdef_strengths > 2) {
-//         avm_write_symbol(w, mbmi->cdef_strength - 1,
-//                          xd->tile_ctx->cdef_cdf[nb_cdef_strengths - 3],
-//                          nb_cdef_strengths - 1);
-//       }
-//     }
-//     xd->cdef_transmitted[index] = true;
-//   }
-// }
+    // Write CDEF strength to the first non-skip coding block in this CDEF unit.
+    if (!xd->cdef_transmitted[index] && (cm->cdef_info.cdef_on_skip_txfm_frame_enable == 1 || !skip)) {
+        const int                 grid_idx = fetch_cdef_mi_grid_index(cm, xd);
+        const MB_MODE_INFO* const mbmi     = mi_params->mi_grid_base[grid_idx];
+        if (cm->cdef_info.nb_cdef_strengths > 1) {
+            const int cdef_strength_index0_ctx = av2_get_cdef_context(cm, xd);
+            const int is_strength_index0       = mbmi->cdef_strength == 0;
+            avm_write_symbol(
+                w, is_strength_index0, xd->tile_ctx->cdef_strength_index0_cdf[cdef_strength_index0_ctx], 2);
+            const int nb_cdef_strengths = cm->cdef_info.nb_cdef_strengths;
+            if (!is_strength_index0 && nb_cdef_strengths > 2) {
+                avm_write_symbol(
+                    w, mbmi->cdef_strength - 1, xd->tile_ctx->cdef_cdf[nb_cdef_strengths - 3], nb_cdef_strengths - 1);
+            }
+        }
+        xd->cdef_transmitted[index] = true;
+    }
+}
 
 // static AVM_INLINE void write_ccso(const AV2_COMMON *cm, MACROBLOCKD *const xd,
 //                                   avm_writer *w) {
@@ -2793,7 +2794,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
     //if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
 
-    //if (xd->tree_type != CHROMA_PART) write_cdef(cm, xd, w, skip);
+    if (xd->tree_type != CHROMA_PART) {
+        write_cdef(cm, xd, w, skip);
+    }
 
     //if (cm->seq_params.enable_ccso && xd->tree_type != CHROMA_PART)
     // write_ccso(cm, xd, w);
@@ -3248,7 +3251,7 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
     //    avm_write_symbol(w, use_intrabc, ec_ctx->intrabc_cdf[intrabc_ctx], 2);
     //}
 
-    //int skip = 0;
+    int skip = 0;
     //if (is_intrabc_block(mbmi, xd->tree_type)) {
     //    skip = write_skip(cm, xd, mbmi->segment_id, mbmi, w);
     //}
@@ -3258,7 +3261,9 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
 
     //if (xd->tree_type != CHROMA_PART) write_gdf(cm, xd, w);
 
-    //if (xd->tree_type != CHROMA_PART) write_cdef(cm, xd, w, skip);
+    if (xd->tree_type != CHROMA_PART) {
+        write_cdef(cm, xd, w, skip);
+    }
 
     //if (cm->seq_params.enable_ccso && xd->tree_type != CHROMA_PART)
     //    write_ccso(cm, xd, w);

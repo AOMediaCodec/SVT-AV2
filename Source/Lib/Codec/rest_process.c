@@ -190,6 +190,7 @@ static PictureBufferDesc* get_own_recon(SequenceControlSet* scs, PictureControlS
 static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceControlSet* scs) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
     FrameHeader*             frm_hdr = &ppcs->frm_hdr;
+    const CdefInfo* const    cdef_info = &ppcs->av2_cm->cdef_info;
     ReferenceObject*         obj     = (ReferenceObject*)ppcs->ref_pic_wrapper->object_ptr;
 
     pcs->intra_coded_area = (100 * pcs->intra_coded_area) / (ppcs->aligned_width * ppcs->aligned_height);
@@ -211,10 +212,10 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
     obj->dlf_dist_dev    = pcs->dlf_dist_dev;
     obj->cdef_dist_dev   = pcs->cdef_dist_dev;
 
-    obj->ref_cdef_strengths_num = ppcs->nb_cdef_strengths;
-    for (int i = 0; i < ppcs->nb_cdef_strengths; i++) {
-        obj->ref_cdef_strengths[0][i] = frm_hdr->cdef_params.cdef_y_strength[i];
-        obj->ref_cdef_strengths[1][i] = frm_hdr->cdef_params.cdef_uv_strength[i];
+    obj->ref_cdef_strengths_num = cdef_info->nb_cdef_strengths;
+    for (int i = 0; i < cdef_info->nb_cdef_strengths; i++) {
+        obj->ref_cdef_strengths[0][i] = cdef_info->cdef_strengths[i];
+        obj->ref_cdef_strengths[1][i] = cdef_info->cdef_uv_strengths[i];
     }
     uint32_t sb_index;
     for (sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {

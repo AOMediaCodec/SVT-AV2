@@ -106,10 +106,10 @@ static INLINE int32_t scaled_buffer_offset(int32_t x_offset, int32_t y_offset, i
     return y * stride + x;
 }
 
-static INLINE void setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, int32_t width, int32_t height,
-                                    int32_t stride, int32_t mi_row, int32_t mi_col,
-                                    /*const struct scale_factors *scale,*/
-                                    int32_t subsampling_x, int32_t subsampling_y, int32_t is_16bit) {
+static INLINE void SV1_setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, int32_t width, int32_t height,
+                                        int32_t stride, int32_t mi_row, int32_t mi_col,
+                                        /*const struct scale_factors *scale,*/
+                                        int32_t subsampling_x, int32_t subsampling_y, int32_t is_16bit) {
     // Offset the buffer pointer
     if (subsampling_y && (mi_row & 0x01) && (SV1_mi_size_high[bsize] == 1)) {
         mi_row -= 1;
@@ -144,7 +144,7 @@ void svt_av2_setup_dst_planes(PictureControlSet* pcs, MacroblockdPlane* planes, 
     for (int32_t i = plane_start; i < AOMMIN(plane_end, 3); ++i) {
         if (i == 0) {
             MacroblockdPlane* const pd = &planes[0];
-            setup_pred_plane(
+            SV1_setup_pred_plane(
                 &pd->dst,
                 bsize,
                 src->y_buffer,
@@ -159,7 +159,7 @@ void svt_av2_setup_dst_planes(PictureControlSet* pcs, MacroblockdPlane* planes, 
                 pd->is_16bit); //AMIR: Updated to point to the right location
         } else if (i == 1) {
             MacroblockdPlane* const pd = &planes[1];
-            setup_pred_plane(
+            SV1_setup_pred_plane(
                 &pd->dst,
                 bsize,
                 src->u_buffer,
@@ -174,7 +174,7 @@ void svt_av2_setup_dst_planes(PictureControlSet* pcs, MacroblockdPlane* planes, 
                 pd->is_16bit);
         } else if (i == 2) {
             MacroblockdPlane* const pd = &planes[2];
-            setup_pred_plane(
+            SV1_setup_pred_plane(
                 &pd->dst,
                 bsize,
                 src->v_buffer,

@@ -39,6 +39,7 @@
 #include "avm/avm_integer.h" /* avm_uleb_encode, avm_uleb_size_in_bytes */
 #include "avm_compat/avm_dsp/bitwriter_buffer.h" /* struct avm_write_bit_buffer, avm_wb_*  */
 #include "avm_compat/av2/common/av2_common_int.h"
+#include "avm_compat/av2/common/cdef.h" // CDEF_STRENGTH_BITS for encode_cdef
 #include "avm_compat/av2/common/tile_common.h"
 #include "avm_compat/av2/common/quant_common.h"
 #include "avm_compat/av2/common/ccso.h"

@@ -372,6 +372,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_intra_edge_filter         = 1;
     p->cfl_ds_filter_index              = 2;
     p->max_pb_aspect_ratio_log2_m1      = 2;
+    p->enable_cdef                      = (uint8_t)(scs->seq_header.cdef_level != 0);
     p->enable_cdef_on_skip_txfm         = (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON;
     p->df_par_bits_minus2               = 1;
     p->equal_ac_dc_q                    = 1;
@@ -450,6 +451,11 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     // Always use CDFs from prev frames. If this will be disabled for multithreading, it
     // must be set before pic_mgr_process.
     cm->features.cross_frame_context = CROSS_FRAME_CONTEXT_FORWARD;
+    cm->cdef_info.cdef_frame_enable              = 0;
+    cm->cdef_info.cdef_on_skip_txfm_frame_enable = (cm->seq_params.enable_cdef_on_skip_txfm ==
+                                                    CDEF_ON_SKIP_TXFM_DISABLED)
+        ? 0
+        : 1;
 
     cm->bridge_frame_info.is_bridge_frame = 0;
     cm->bru.enabled                       = 0;
@@ -539,7 +545,7 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     //pcs->cdef_pri_damping = 0;
     //pcs->cdef_sec_damping = 0;
 
-    pcs->nb_cdef_strengths = 1;
+    pcs->av2_cm->cdef_info.nb_cdef_strengths = 1;
     for (int32_t i = 0; i < CDEF_MAX_STRENGTHS; i++) {
         frm_hdr->cdef_params.cdef_y_strength[i]  = 0;
         frm_hdr->cdef_params.cdef_uv_strength[i] = 0;

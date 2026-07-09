@@ -83,8 +83,6 @@ set(all_files
         blend_a64_mask.c
         block_structures.c
         block_structures.h
-        cdef.c
-        cdef.h
         cdef_process.c
         cdef_process.h
         coding_loop.c
@@ -399,6 +397,11 @@ set(avm_compat_files
         avm_compat/av2/common/reconinter.c
         avm_compat/av2/encoder/reconinter_enc.h
         avm_compat/av2/encoder/reconinter_enc.c
+        avm_compat/avm_scale/yv12config.h
+        avm_compat/av2/common/cdef.h
+        avm_compat/av2/common/cdef.c
+        avm_compat/av2/common/cdef_block.h
+        avm_compat/av2/common/cdef_block.c
         avm_compat/av2/common/convolve2.h
         avm_compat/av2/common/convolve2.c
         avm_compat/av2/common/filter.h
@@ -407,6 +410,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/mcomp2.h
         avm_compat/av2/encoder/mcomp2.c
         avm_compat/av2/common/intra_dip.h
+        avm_compat/av2/encoder/pickcdef.h
+        avm_compat/av2/encoder/pickcdef.c
         )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

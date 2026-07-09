@@ -399,6 +399,13 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
 
     // Derive rate costs based on cdf probabilities
     // Initial Rate Estimation of the syntax elements
+    cm->current_frame.skip_mode_info.skip_mode_flag    = 0;
+    cm->current_frame.skip_mode_info.skip_mode_allowed = (pcs->ppcs->frm_hdr.frame_type != KEY_FRAME &&
+                                                          pcs->ppcs->frm_hdr.frame_type != INTRA_ONLY_FRAME &&
+                                                          pcs->ppcs->frm_hdr.frame_type != S_FRAME)
+        ? 1
+        : 0;
+    cm->features.reduced_tx_set_used                   = 0;
     svt_av2_fill_mode_rates(cm, &md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
     // Initial Rate Estimation of restoration signalling
@@ -1003,68 +1010,13 @@ static void update_cdef_filters_on_ref_info(PictureControlSet* pcs) {
             int8_t mid_filter                      = MIN(63, (lowest_sg + highest_sg) / 2);
             cdef_ctrls->pred_y_f                   = mid_filter;
             cdef_ctrls->pred_uv_f                  = 0;
-            cdef_ctrls->first_pass_fs_num          = 0;
-            cdef_ctrls->default_second_pass_fs_num = 0;
             // Set cdef to off if pred is.
             if ((cdef_ctrls->pred_y_f == 0) && (cdef_ctrls->pred_uv_f == 0)) {
                 pcs->ppcs->cdef_level = 0;
             }
         }
-    } else if (cdef_ctrls->search_best_ref_fs) {
-        if (pcs->slice_type != I_SLICE) {
-            cdef_ctrls->first_pass_fs_num          = 1;
-            cdef_ctrls->default_second_pass_fs_num = 0;
-
-            // Add filter from list0, if not the same as the default
-            ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
-            if (ref_obj_l0->ref_cdef_strengths[0][0] != cdef_ctrls->default_first_pass_fs[0]) {
-                cdef_ctrls->default_first_pass_fs[1] = ref_obj_l0->ref_cdef_strengths[0][0];
-                (cdef_ctrls->first_pass_fs_num)++;
-            }
-
-            if (pcs->slice_type == B_SLICE && pcs->ppcs->ref_list1_count_try) {
-                ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
-                // Add filter from list1, if different from default filter and list0 filter
-                if (ref_obj_l1->ref_cdef_strengths[0][0] != cdef_ctrls->default_first_pass_fs[0] &&
-                    ref_obj_l1->ref_cdef_strengths[0][0] !=
-                        cdef_ctrls->default_first_pass_fs[cdef_ctrls->first_pass_fs_num - 1]) {
-                    cdef_ctrls->default_first_pass_fs[cdef_ctrls->first_pass_fs_num] =
-                        ref_obj_l1->ref_cdef_strengths[0][0];
-                    (cdef_ctrls->first_pass_fs_num)++;
-
-                    // Chroma
-                    if (ref_obj_l0->ref_cdef_strengths[1][0] == cdef_ctrls->default_first_pass_fs_uv[0] &&
-                        ref_obj_l1->ref_cdef_strengths[1][0] == cdef_ctrls->default_first_pass_fs_uv[0]) {
-                        cdef_ctrls->default_first_pass_fs_uv[0] = -1;
-                        cdef_ctrls->default_first_pass_fs_uv[1] = -1;
-                    }
-                }
-                // if list0/list1 filters are the same, skip CDEF search, and use the filter selected by the ref frames
-                else if (cdef_ctrls->first_pass_fs_num == 2 &&
-                         ref_obj_l0->ref_cdef_strengths[0][0] == ref_obj_l1->ref_cdef_strengths[0][0]) {
-                    cdef_ctrls->use_reference_cdef_fs = 1;
-
-                    cdef_ctrls->pred_y_f  = ref_obj_l0->ref_cdef_strengths[0][0];
-                    cdef_ctrls->pred_uv_f = MIN(
-                        63, MAX(0, (ref_obj_l0->ref_cdef_strengths[1][0] + ref_obj_l1->ref_cdef_strengths[1][0]) / 2));
-                    cdef_ctrls->first_pass_fs_num          = 0;
-                    cdef_ctrls->default_second_pass_fs_num = 0;
-                }
-            }
-            // Chroma
-            else if (ref_obj_l0->ref_cdef_strengths[1][0] == cdef_ctrls->default_first_pass_fs_uv[0]) {
-                cdef_ctrls->default_first_pass_fs_uv[0] = -1;
-                cdef_ctrls->default_first_pass_fs_uv[1] = -1;
-            }
-
-            // Set cdef to off if pred luma is.
-            if (cdef_ctrls->first_pass_fs_num == 1) {
-                pcs->ppcs->cdef_level = 0;
-            }
-        }
     }
 }
-
 static const uint32_t disable_cdef_th[4][INPUT_SIZE_COUNT] = {{0, 0, 0, 0, 0, 0, 0},
                                                               {100, 200, 500, 800, 1000, 1000, 1000},
                                                               {900, 1000, 2000, 3000, 4000, 4000, 4000},
@@ -1353,7 +1305,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         if (me_based_cdef_skip(pcs) || (skip_perc > 75 && cdef_ctrls->use_skip_detector) ||
             (scs->vq_ctrls.sharpness_ctrls.cdef && pcs->ppcs->is_noise_level)) {
             pcs->ppcs->cdef_level = 0;
-        } else if (cdef_ctrls->use_reference_cdef_fs || cdef_ctrls->search_best_ref_fs) {
+        } else if (cdef_ctrls->use_reference_cdef_fs) {
             update_cdef_filters_on_ref_info(pcs);
         }
 

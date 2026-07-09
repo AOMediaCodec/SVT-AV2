@@ -5,11 +5,11 @@
 #include "aom_dsp_rtcd.h"
 #include "mode_decision.h"
 #include "coding_loop.h"
+#include "avm_compat/av2/encoder/pickcdef.h" // CDEF_FULL_SEARCH
 
 #define LOW_8x8_DIST_VAR_TH 25000
 #define HIGH_8x8_DIST_VAR_TH 50000
 #define MAX_LDP0_LVL 8 // Max supported ldp0 levels
-static uint8_t pf_gi[16] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60};
 #define MAX_INTRA_LEVEL 10
 static const uint8_t angular_pred_level[MAX_INTRA_LEVEL] = {0, 1, 2, 2, 3, 4, 4, 4, 4, 0};
 
@@ -975,269 +975,41 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
     CdefSearchControls* cdef_ctrls           = &pcs->cdef_search_ctrls;
     const bool          is_base              = pcs->temporal_layer_index == 0;
     const bool          is_not_highest_layer = !pcs->is_highest_layer;
-    int                 i, j, sf_idx, second_pass_fs_num;
     switch (cdef_search_level) {
-        // OFF
-    case 0:
+    case 0: // OFF
         cdef_ctrls->enabled               = 0;
         cdef_ctrls->use_reference_cdef_fs = 0;
         cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = false;
         break;
     case 1:
-        // pf_set {0,1,..,15}
-        // sf_set {0,1,2,3}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 16;
-        second_pass_fs_num                     = 3;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[1];
-        cdef_ctrls->default_first_pass_fs[2]   = pf_gi[2];
-        cdef_ctrls->default_first_pass_fs[3]   = pf_gi[3];
-        cdef_ctrls->default_first_pass_fs[4]   = pf_gi[4];
-        cdef_ctrls->default_first_pass_fs[5]   = pf_gi[5];
-        cdef_ctrls->default_first_pass_fs[6]   = pf_gi[6];
-        cdef_ctrls->default_first_pass_fs[7]   = pf_gi[7];
-        cdef_ctrls->default_first_pass_fs[8]   = pf_gi[8];
-        cdef_ctrls->default_first_pass_fs[9]   = pf_gi[9];
-        cdef_ctrls->default_first_pass_fs[10]  = pf_gi[10];
-        cdef_ctrls->default_first_pass_fs[11]  = pf_gi[11];
-        cdef_ctrls->default_first_pass_fs[12]  = pf_gi[12];
-        cdef_ctrls->default_first_pass_fs[13]  = pf_gi[13];
-        cdef_ctrls->default_first_pass_fs[14]  = pf_gi[14];
-        cdef_ctrls->default_first_pass_fs[15]  = pf_gi[15];
-        sf_idx                                 = 0;
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            int pf_idx = cdef_ctrls->default_first_pass_fs[i];
-            for (j = 1; j < 4; j++) {
-                cdef_ctrls->default_second_pass_fs[sf_idx] = pf_idx + j;
-                sf_idx++;
-            }
-        }
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            cdef_ctrls->default_first_pass_fs_uv[i] = cdef_ctrls->default_first_pass_fs[i];
-        }
-        for (i = 0; i < cdef_ctrls->default_second_pass_fs_num; i++) {
-            cdef_ctrls->default_second_pass_fs_uv[i] = cdef_ctrls->default_second_pass_fs[i];
-        }
-        cdef_ctrls->use_reference_cdef_fs = 0;
-        cdef_ctrls->search_best_ref_fs    = 0;
-        cdef_ctrls->subsampling_factor    = 1;
-        cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = false;
-        cdef_ctrls->use_qp_strength       = false;
-        break;
     case 2:
-        // pf_set {0,1,2,4,5,6,8,9,10,12,13,14}
-        // sf_set {0,1,..,3}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 12;
-        second_pass_fs_num                     = 3;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[1];
-        cdef_ctrls->default_first_pass_fs[2]   = pf_gi[2];
-        cdef_ctrls->default_first_pass_fs[3]   = pf_gi[4];
-        cdef_ctrls->default_first_pass_fs[4]   = pf_gi[5];
-        cdef_ctrls->default_first_pass_fs[5]   = pf_gi[6];
-        cdef_ctrls->default_first_pass_fs[6]   = pf_gi[8];
-        cdef_ctrls->default_first_pass_fs[7]   = pf_gi[9];
-        cdef_ctrls->default_first_pass_fs[8]   = pf_gi[10];
-        cdef_ctrls->default_first_pass_fs[9]   = pf_gi[12];
-        cdef_ctrls->default_first_pass_fs[10]  = pf_gi[13];
-        cdef_ctrls->default_first_pass_fs[11]  = pf_gi[14];
-        sf_idx                                 = 0;
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            int pf_idx = cdef_ctrls->default_first_pass_fs[i];
-            for (j = 1; j < 4; j++) {
-                cdef_ctrls->default_second_pass_fs[sf_idx] = pf_idx + j;
-                sf_idx++;
-            }
-        }
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            cdef_ctrls->default_first_pass_fs_uv[i] = cdef_ctrls->default_first_pass_fs[i];
-        }
-        for (i = 0; i < cdef_ctrls->default_second_pass_fs_num; i++) {
-            cdef_ctrls->default_second_pass_fs_uv[i] = -1; // cdef_ctrls->default_second_pass_fs[i];
-        }
-        cdef_ctrls->use_reference_cdef_fs = 0;
-        cdef_ctrls->search_best_ref_fs    = 0;
-        cdef_ctrls->subsampling_factor    = 1;
-        cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = false;
-        cdef_ctrls->use_qp_strength       = false;
-        break;
     case 3:
-        // pf_set {0,4,8,12,15}
-        // sf_set {0,1,..,3}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 5;
-        second_pass_fs_num                     = 3;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[4];
-        cdef_ctrls->default_first_pass_fs[2]   = pf_gi[8];
-        cdef_ctrls->default_first_pass_fs[3]   = pf_gi[12];
-        cdef_ctrls->default_first_pass_fs[4]   = pf_gi[15];
-        sf_idx                                 = 0;
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            int pf_idx = cdef_ctrls->default_first_pass_fs[i];
-            for (j = 1; j < 4; j++) {
-                cdef_ctrls->default_second_pass_fs[sf_idx] = pf_idx + j;
-                sf_idx++;
-            }
-        }
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            cdef_ctrls->default_first_pass_fs_uv[i] = cdef_ctrls->default_first_pass_fs[i];
-        }
-        for (i = 0; i < cdef_ctrls->default_second_pass_fs_num; i++) {
-            cdef_ctrls->default_second_pass_fs_uv[i] = -1; // cdef_ctrls->default_second_pass_fs[i];
-        }
-        cdef_ctrls->use_reference_cdef_fs = 0;
-        cdef_ctrls->search_best_ref_fs    = 0;
-        cdef_ctrls->subsampling_factor    = 1;
-        cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = false;
-        cdef_ctrls->use_qp_strength       = false;
-        break;
     case 4:
-        // pf_set {0,7,15}
-        // sf_set {0,1,..,3}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 3;
-        second_pass_fs_num                     = 3;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[7];
-        cdef_ctrls->default_first_pass_fs[2]   = pf_gi[15];
-        sf_idx                                 = 0;
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            int pf_idx = cdef_ctrls->default_first_pass_fs[i];
-            for (j = 1; j < 4; j++) {
-                cdef_ctrls->default_second_pass_fs[sf_idx] = pf_idx + j;
-                sf_idx++;
-            }
-        }
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            cdef_ctrls->default_first_pass_fs_uv[i] = cdef_ctrls->default_first_pass_fs[i];
-        }
-        for (i = 0; i < cdef_ctrls->default_second_pass_fs_num; i++) {
-            cdef_ctrls->default_second_pass_fs_uv[i] = -1; // cdef_ctrls->default_second_pass_fs[i];
-        }
-        cdef_ctrls->use_reference_cdef_fs = 0;
-        cdef_ctrls->search_best_ref_fs    = 0;
-        cdef_ctrls->subsampling_factor    = 1;
-        cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = false;
-        cdef_ctrls->use_qp_strength       = false;
-        break;
     case 5:
-        // pf_set {0,7,15}
-        // sf_set {0,2}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 3;
-        second_pass_fs_num                     = 1;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[7];
-        cdef_ctrls->default_first_pass_fs[2]   = pf_gi[15];
-
-        cdef_ctrls->default_second_pass_fs[0] = pf_gi[0] + 2;
-        cdef_ctrls->default_second_pass_fs[1] = pf_gi[7] + 2;
-        cdef_ctrls->default_second_pass_fs[2] = pf_gi[15] + 2;
-        for (i = 0; i < cdef_ctrls->first_pass_fs_num; i++) {
-            cdef_ctrls->default_first_pass_fs_uv[i] = cdef_ctrls->default_first_pass_fs[i];
-        }
-        for (i = 0; i < cdef_ctrls->default_second_pass_fs_num; i++) {
-            cdef_ctrls->default_second_pass_fs_uv[i] = -1; // cdef_ctrls->default_second_pass_fs[i];
-        }
-        cdef_ctrls->use_reference_cdef_fs = 0;
-        cdef_ctrls->search_best_ref_fs    = is_not_highest_layer ? 0 : 1;
-        cdef_ctrls->subsampling_factor    = 1;
-        cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = false;
-        cdef_ctrls->use_qp_strength       = false;
-        break;
     case 6:
-        // pf_set {0,15}
-        // sf_set {0,2}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 2;
-        second_pass_fs_num                     = 1;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[15];
-
-        cdef_ctrls->default_second_pass_fs[0] = pf_gi[0] + 2;
-        cdef_ctrls->default_second_pass_fs[1] = pf_gi[15] + 2;
-
-        cdef_ctrls->default_first_pass_fs_uv[0]  = cdef_ctrls->default_first_pass_fs[0];
-        cdef_ctrls->default_first_pass_fs_uv[1]  = cdef_ctrls->default_first_pass_fs[1];
-        cdef_ctrls->default_first_pass_fs_uv[2]  = -1; // when using search_best_ref_fs, set at least 3 filters
-        cdef_ctrls->default_second_pass_fs_uv[0] = -1;
-        cdef_ctrls->default_second_pass_fs_uv[1] = -1;
-
+        cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
         cdef_ctrls->use_reference_cdef_fs = 0;
-        cdef_ctrls->search_best_ref_fs    = is_not_highest_layer ? 0 : 1;
-        cdef_ctrls->subsampling_factor    = 4;
         cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = false;
         cdef_ctrls->use_qp_strength       = false;
         break;
     case 7:
-        // pf_set {0,15}
-        // sf_set {0,2}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 2;
-        second_pass_fs_num                     = 1;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[15];
-
-        cdef_ctrls->default_second_pass_fs[0]    = pf_gi[0] + 2;
-        cdef_ctrls->default_second_pass_fs[1]    = pf_gi[15] + 2;
-        cdef_ctrls->default_first_pass_fs_uv[0]  = cdef_ctrls->default_first_pass_fs[0];
-        cdef_ctrls->default_first_pass_fs_uv[1]  = cdef_ctrls->default_first_pass_fs[1];
-        cdef_ctrls->default_first_pass_fs_uv[2]  = -1; // if using search_best_ref_fs, set at least 3 filters
-        cdef_ctrls->default_second_pass_fs_uv[0] = -1; // cdef_ctrls->default_second_pass_fs[0];
-        cdef_ctrls->default_second_pass_fs_uv[1] = -1; // cdef_ctrls->default_second_pass_fs[1];
-
+        cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
         cdef_ctrls->use_reference_cdef_fs = is_not_highest_layer ? 0 : 1;
-        cdef_ctrls->search_best_ref_fs    = is_base ? 0 : 1;
-        cdef_ctrls->subsampling_factor    = 4;
         cdef_ctrls->use_skip_detector     = is_base ? 0 : 1;
-        cdef_ctrls->uv_from_y             = false;
         cdef_ctrls->use_qp_strength       = false;
         break;
     case 8:
-        // pf_set {0,15}
-        // sf_set {0,2}
-        cdef_ctrls->enabled                    = 1;
-        cdef_ctrls->first_pass_fs_num          = 2;
-        second_pass_fs_num                     = 1;
-        cdef_ctrls->default_second_pass_fs_num = cdef_ctrls->first_pass_fs_num * second_pass_fs_num;
-        cdef_ctrls->default_first_pass_fs[0]   = pf_gi[0];
-        cdef_ctrls->default_first_pass_fs[1]   = pf_gi[15];
-
-        cdef_ctrls->default_second_pass_fs[0]    = pf_gi[0] + 2;
-        cdef_ctrls->default_second_pass_fs[1]    = pf_gi[15] + 2;
-        cdef_ctrls->default_first_pass_fs_uv[0]  = -1;
-        cdef_ctrls->default_first_pass_fs_uv[1]  = -1;
-        cdef_ctrls->default_first_pass_fs_uv[2]  = -1; // if using search_best_ref_fs, set at least 3 filters
-        cdef_ctrls->default_second_pass_fs_uv[0] = -1; // cdef_ctrls->default_second_pass_fs[0];
-        cdef_ctrls->default_second_pass_fs_uv[1] = -1; // cdef_ctrls->default_second_pass_fs[1];
-
+        cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
         cdef_ctrls->use_reference_cdef_fs = is_base ? 0 : 1;
-        cdef_ctrls->search_best_ref_fs    = is_base ? 0 : 1;
-        cdef_ctrls->subsampling_factor    = 4;
         cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->uv_from_y             = true;
         cdef_ctrls->use_qp_strength       = false;
         break;
-
     case 9:
         cdef_ctrls->enabled               = 1;
+        cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
         cdef_ctrls->use_reference_cdef_fs = 0;
         cdef_ctrls->use_qp_strength       = true;
         break;
@@ -1245,43 +1017,28 @@ static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_
         assert(0);
         break;
     }
-    // If chroma filters will be copied from luma, set chroma filters to -1 to avoid testing
-    if (cdef_ctrls->uv_from_y && !cdef_ctrls->use_qp_strength) {
-        int fs_idx;
-        for (fs_idx = 0; fs_idx < cdef_ctrls->first_pass_fs_num; fs_idx++) {
-            cdef_ctrls->default_first_pass_fs_uv[fs_idx] = -1;
-        }
-        for (fs_idx = 0; fs_idx < cdef_ctrls->default_second_pass_fs_num; fs_idx++) {
-            cdef_ctrls->default_second_pass_fs_uv[fs_idx] = -1;
-        }
-    }
 }
 
 static void set_cdef_recon_controls(PictureParentControlSet* pcs, uint8_t cdef_recon_level) {
     CdefReconControls* cdef_ctrls = &pcs->cdef_recon_ctrls;
     switch (cdef_recon_level) {
     case 0: // OFF
-        cdef_ctrls->zero_fs_cost_bias        = 0;
         cdef_ctrls->zero_filter_strength_lvl = 0;
         cdef_ctrls->prev_cdef_dist_th        = 0;
         break;
     case 1:
-        cdef_ctrls->zero_fs_cost_bias        = 61;
         cdef_ctrls->zero_filter_strength_lvl = 2;
         cdef_ctrls->prev_cdef_dist_th        = 10;
         break;
     case 2:
-        cdef_ctrls->zero_fs_cost_bias        = 61;
         cdef_ctrls->zero_filter_strength_lvl = 3;
         cdef_ctrls->prev_cdef_dist_th        = 10;
         break;
     case 3: // old level 4
-        cdef_ctrls->zero_fs_cost_bias        = 60;
         cdef_ctrls->zero_filter_strength_lvl = 3;
         cdef_ctrls->prev_cdef_dist_th        = 10;
         break;
     case 4: // old level 5
-        cdef_ctrls->zero_fs_cost_bias        = 58;
         cdef_ctrls->zero_filter_strength_lvl = 3;
         cdef_ctrls->prev_cdef_dist_th        = 10;
         break;
@@ -1580,7 +1337,7 @@ static uint8_t get_dlf_level_default(PictureControlSet* pcs, EncMode enc_mode, u
         dlf_level_modulation(pcs, &dlf_level, modulation_mode);
     }
 
-#if SHUT_FILTERS
+#if SHUT_DLF
     dlf_level = 0;
 #endif
     return dlf_level;
@@ -1618,7 +1375,7 @@ static uint8_t get_dlf_level_rtc(PictureControlSet* pcs, EncMode enc_mode, uint8
         dlf_level_modulation(pcs, &dlf_level, modulation_mode);
     }
 
-#if SHUT_FILTERS
+#if SHUT_DLF
     dlf_level = 0;
 #endif
     return dlf_level;
@@ -1642,7 +1399,7 @@ static uint8_t get_dlf_level_allintra(EncMode enc_mode, uint8_t fast_decode, Res
         }
     }
 
-#if SHUT_FILTERS
+#if SHUT_DLF
     dlf_level = 0;
 #endif
     return dlf_level;
@@ -2805,9 +2562,8 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     } else {
         scs->seq_header.enable_intra_edge_filter = 1;
     }
-#if SHUT_FILTERS
+#if SHUT_RESTORATION
     scs->seq_header.enable_restoration = 0;
-    scs->seq_header.cdef_level         = 0;
 #else
     if (scs->static_config.enable_restoration_filtering == DEFAULT) {
         // As allocation has already happened based on the initial input resolution, the resolution
@@ -2831,7 +2587,11 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     } else {
         scs->seq_header.enable_restoration = (uint8_t)scs->static_config.enable_restoration_filtering;
     }
+#endif
 
+#if SHUT_CDEF
+    scs->seq_header.cdef_level = 0;
+#else
     if (scs->static_config.cdef_level == DEFAULT) {
         scs->seq_header.cdef_level = 1;
     } else {

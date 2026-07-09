@@ -42,8 +42,6 @@ set(all_files
     av1_inv_txfm_avx2.h
     av1_quantize_avx2.c
     blend_a64_mask_avx2.c
-    cdef_avx2.c
-    cdef_block_avx2.c
     cfl_avx2.c
     comb_avg_sad_intrin_avx2.c
     compute_sad_avx2.h

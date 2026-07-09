@@ -1177,8 +1177,6 @@ typedef struct LoopFilterInfoN {
     uint8_t          lvl[MAX_PLANES][MAX_SEGMENTS][2][SV1_REF_FRAMES][MAX_MODE_LF_DELTAS];
 } LoopFilterInfoN;
 
-#define CDEF_PRI_STRENGTHS 16
-#define CDEF_SEC_STRENGTHS 4
 // Bits of precision used for the model
 #define WARPEDMODEL_PREC_BITS 16
 // The following constants describe the various precisions

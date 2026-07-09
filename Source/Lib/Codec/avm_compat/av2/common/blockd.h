@@ -22,7 +22,7 @@ typedef uint16_t CONV_BUF_TYPE; // matches av2/common/convolve.h
 //#include "avm_scale/yv12config.h"
 
 //#include "av2/common/alloccommon.h"
-//#include "av2/common/cdef_block.h"
+#include "../../av2/common/cdef_block.h"
 #include "../../av2/common/common_data.h"
 #include "quant_common.h"
 //#include "av2/common/entropy.h"
@@ -2319,7 +2319,7 @@ typedef struct macroblockd {
    * stored in the MB_MODE_INFO of the 1st block in this CDEF unit (inside
    * cm->mi_params.mi_grid_base).
    */
-  //bool cdef_transmitted[CDEF_IN_SB];
+  bool cdef_transmitted[CDEF_IN_SB];
 
   /*!
    * Mask for this block used for compound prediction.

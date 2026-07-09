@@ -2368,8 +2368,8 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
     return 0;
 }
 
-static INLINE void setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, int width, int height, int stride,
-                                    int mi_row, int mi_col, int subsampling_x, int subsampling_y) {
+static INLINE void SV1_setup_pred_plane(Buf2D* dst, BlockSize bsize, uint8_t* src, int width, int height, int stride,
+                                        int mi_row, int mi_col, int subsampling_x, int subsampling_y) {
     // Offset the buffer pointer
     if (subsampling_y && (mi_row & 0x01) && (SV1_mi_size_high[bsize] == 1)) {
         mi_row -= 1;
@@ -2395,7 +2395,7 @@ void svt_av2_setup_pred_block(BlockSize bsize, Buf2D dst[MAX_PLANES], const Yv12
     dst[2].buf    = src->v_buffer;
     dst[1].stride = dst[2].stride = src->uv_stride;
 
-    setup_pred_plane(
+    SV1_setup_pred_plane(
         dst, bsize, dst[0].buf, src->y_crop_width, src->y_crop_height, dst[0].stride, mi_row, mi_col, 0, 0);
 }
 
