@@ -18,6 +18,7 @@
 #include <string.h>
 #include <math.h>
 #include <ctype.h>
+#include <limits.h>
 #include "app_context.h"
 #include "app_config.h"
 #include "svt_av2_error_codes.h"
@@ -171,16 +172,16 @@ static void release_memory_mapped_file(Config* app_cfg, uint8_t is_16bit, SvtBuf
  * Reads and extracts one qp from the qp_file
  * @param qp_file file to read a value from
  * @param qp_read_from_file boolean value to check if a value was read
- * @return long value of qp. -1 is returned if eof or eol is reached without reading anything.
- * A 0 may also be returned if a line starting with '#', '/', or '-' is found
+ * @return long value of qp. LONG_MIN is returned if eof or eol is reached without reading anything.
+ * A 0 may also be returned if a line starting with '#' or '/' is found
  */
 static long get_next_qp_from_qp_file(FILE* const qp_file, int* const qp_read_from_file) {
     long qp = 0;
-    char line[512], *pos = line;
+    char line[512], *pos = line, *end = NULL;
     // Read single line until \n
     if (!fgets(line, 512, qp_file)) {
         // eof
-        return -1;
+        return LONG_MIN;
     }
     // Clear out beginning spaces
     while (isspace(*pos)) {
@@ -188,37 +189,34 @@ static long get_next_qp_from_qp_file(FILE* const qp_file, int* const qp_read_fro
     }
     if (!*pos) {
         // eol
-        return -1;
+        return LONG_MIN;
     }
     switch (*pos) {
     case '#':
     case '/':
-    case '-':
         return 0;
     }
-    if (isdigit(*pos)) {
-        qp = strtol(pos, NULL, 0);
-    }
-    if (qp > 0) {
+    qp = strtol(pos, &end, 0);
+    if (end != pos) {
         *qp_read_from_file = 1;
     }
     return qp;
 }
 
-static unsigned char send_qp_on_the_fly(FILE* const qp_file, bool* use_qp_file) {
+static int32_t send_qp_on_the_fly(FILE* const qp_file, bool* use_qp_file) {
     long tmp_qp            = 0;
     int  qp_read_from_file = 0;
 
-    while (tmp_qp == 0 || (tmp_qp == -1 && qp_read_from_file)) {
-        // get next qp
+    while (!qp_read_from_file) {
         tmp_qp = get_next_qp_from_qp_file(qp_file, &qp_read_from_file);
+        if (tmp_qp == LONG_MIN) {
+            *use_qp_file = false;
+            fprintf(stderr, "\nWarning: QP File did not contain any valid QPs");
+            return 0;
+        }
     }
 
-    if (tmp_qp == -1) {
-        *use_qp_file = false;
-        fprintf(stderr, "\nWarning: QP File did not contain any valid QPs");
-    }
-    return (unsigned)CLIP3(0, 63, tmp_qp);
+    return (int32_t)CLIP3((long)INT32_MIN, (long)INT32_MAX, tmp_qp);
 }
 
 static void injector(uint64_t processed_frame_count, uint32_t injector_frame_rate) {
@@ -336,27 +334,27 @@ static SvtErrorType test_update_qp_info(uint64_t pic_num, SvtBufferHeaderType* h
     } else if (pic_num % (5 * interval) == 0) {
         data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
         memset(data, 0, sizeof(SvtAv2RateInfo));
-        data->seq_qp         = 20;
+        data->seq_qp         = 80;
         header_ptr->pic_type = SVT_AV2_KEY_PICTURE;
     } else if (pic_num % (4 * interval) == 0) {
         data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
         memset(data, 0, sizeof(SvtAv2RateInfo));
-        data->seq_qp         = 25;
+        data->seq_qp         = 100;
         header_ptr->pic_type = SVT_AV2_KEY_PICTURE;
     } else if (pic_num % (3 * interval) == 0) {
         data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
         memset(data, 0, sizeof(SvtAv2RateInfo));
-        data->seq_qp         = 45;
+        data->seq_qp         = 180;
         header_ptr->pic_type = SVT_AV2_KEY_PICTURE;
     } else if (pic_num % (2 * interval) == 0) {
         data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
         memset(data, 0, sizeof(SvtAv2RateInfo));
-        data->seq_qp         = 55;
+        data->seq_qp         = 220;
         header_ptr->pic_type = SVT_AV2_KEY_PICTURE;
     } else if (pic_num % interval == 0) {
         data = (SvtAv2RateInfo*)malloc(sizeof(SvtAv2RateInfo));
         memset(data, 0, sizeof(SvtAv2RateInfo));
-        data->seq_qp         = 63;
+        data->seq_qp         = 255;
         header_ptr->pic_type = SVT_AV2_KEY_PICTURE;
     } else {
         return SVT_ErrorNone;
@@ -911,7 +909,7 @@ void process_output_statistics_buffer(SvtBufferHeaderType* header_ptr, Config* a
     // Write statistic Data to file
     if (app_cfg->stat_file) {
         fprintf(app_cfg->stat_file,
-                "Picture Number: %4d\tTL: %4d\t QP: %4u\t Average QP: %4u  [ "
+                "Picture Number: %4d\tTL: %4d\t QP: %4d\t Average QP: %4u  [ "
                 "PSNR-Y: %.2f dB,\tPSNR-U: %.2f dB,\tPSNR-V: %.2f dB,\t"
                 "MSE-Y: %.2f,\tMSE-U: %.2f,\tMSE-V: %.2f,\t"
                 "SSIM-Y: %.5f,\tSSIM-U: %.5f,\tSSIM-V: %.5f"

@@ -41,12 +41,6 @@ const double svt_av2_tpl_hl_base_frame_div_factor[SVT_MAX_TEMPORAL_LAYERS] = {1,
 const double svt_av2_r0_weight[3]                = {0.75 /* I_SLICE */, 0.9 /* BASE */, 1 /* NON-BASE */};
 const double svt_av2_qp_scale_compress_weight[4] = {1, 1.125, 1.25, 1.375};
 
-static uint8_t NOINLINE clamp_qp(SequenceControlSet* scs, int qp) {
-    int qmin = scs->static_config.min_qp_allowed;
-    int qmax = scs->static_config.max_qp_allowed;
-    return (uint8_t)CLIP3(qmin, qmax, qp);
-}
-
 int svt_aom_frame_is_kf_gf_arf(PictureParentControlSet* ppcs) {
     return SV1_frame_is_intra_only(ppcs) || ppcs->update_type == SVT_AV2_ARF_UPDATE ||
         ppcs->update_type == SVT_AV2_GF_UPDATE;
@@ -397,169 +391,16 @@ int svt_av2_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, in
     return qindex;
 }
 
-// Returns the default rd multiplier for inter frames for a given qindex.
-// The function here is a first pass estimate based on data from
-// a previous Vizer run
-static double def_inter_rd_multiplier(int qindex) {
-    return 3.2 + 0.0015 * qindex;
-}
-
-// Returns the default rd multiplier for ARF/Golden Frames for a given qindex.
-// The function here is a first pass estimate based on data from
-// a previous Vizer run
-static double def_arf_rd_multiplier(int qindex) {
-    return 3.25 + 0.0015 * qindex;
-}
-
-// Returns the default rd multiplier for key frames for a given qindex.
-// The function here is a first pass estimate based on data from
-// a previous Vizer run
-static double def_kf_rd_multiplier(int qindex) {
-    return 3.3 + 0.0015 * qindex;
-}
-
-int svt_aom_compute_rd_mult_based_on_qindex(SvtBitDepth bit_depth, SvtAv2FrameUpdateType update_type,
 #if CONFIG_EXTQUANT
-                                            int base_y_dc_delta_q,
-#endif // CONFIG_EXTQUANT
-                                            int qindex) {
-#if CONFIG_EXTQUANT
-    // @Madhu This may need to be tuned as step sizes have changed.
-    const int q      = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
-    int64_t   rdmult = ROUND_POWER_OF_TWO_64((int64_t)((int64_t)q * q), 2 * QUANT_TABLE_BITS);
-
-    // Scale rdmult based on frame type
-    if (update_type == SVT_AV2_KF_UPDATE) {
-        rdmult = (int64_t)(def_kf_rd_multiplier(q) * rdmult);
-    } else if (update_type == SVT_AV2_GF_UPDATE || update_type == SVT_AV2_ARF_UPDATE) {
-        rdmult = (int64_t)(def_arf_rd_multiplier(q) * rdmult);
-    } else {
-        rdmult = (int64_t)(def_inter_rd_multiplier(q) * rdmult);
-    }
+uint32_t svt_av2_compute_md_lambda(PictureControlSet* pcs, uint16_t q_index, SvtBitDepth bit_depth) {
 #else
-    int     q = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
-    int64_t rdmult;
-
-    // Scale rdmult based on frame type
-    if (update_type == SVT_AV2_KF_UPDATE) {
-        rdmult = (int64_t)(def_kf_rd_multiplier(q) * q * q);
-    } else if (update_type == SVT_AV2_GF_UPDATE || update_type == SVT_AV2_ARF_UPDATE) {
-        rdmult = (int64_t)(def_arf_rd_multiplier(q) * q * q);
-    } else {
-        rdmult = (int64_t)(def_inter_rd_multiplier(q) * q * q);
-    }
+uint32_t svt_av2_compute_md_lambda(PictureControlSet* pcs, uint8_t q_index, SvtBitDepth bit_depth) {
 #endif
-
-    switch (bit_depth) {
-    case SVT_EIGHT_BIT:
-        break;
-    case SVT_TEN_BIT:
-        rdmult = ROUND_POWER_OF_TWO(rdmult, 4);
-        break;
-    case SVT_TWELVE_BIT:
-        rdmult = ROUND_POWER_OF_TWO(rdmult, 8);
-        break;
-    default:
-        assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
-        return -1;
-    }
-
-    return rdmult > 0 ? (int)AOMMIN(rdmult, INT_MAX) : 1;
-}
-
-static const int rd_frame_type_factor[2][SVT_AV2_FRAME_UPDATE_TYPES] = {{150, 180, 150, 150, 180, 180, 150},
-                                                                        {128, 144, 128, 128, 144, 144, 128}};
-#define RTC_KF_LAMBDA_BOOST 100
-
-#if CONFIG_EXTQUANT
-static uint32_t update_lambda(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index, SvtBitDepth bit_depth,
-                              int64_t rdmult) {
-#else
-static uint32_t update_lambda(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index, SvtBitDepth bit_depth,
-                              int64_t rdmult) {
-#endif
-    PictureParentControlSet* ppcs       = pcs->ppcs;
-    FrameType                frame_type = ppcs->frm_hdr.frame_type;
-    // To set gf_update_type based on current TL vs. the max TL (e.g. for 5L, max TL is 4)
-    uint8_t temporal_layer_index = pcs->scs->use_flat_ipp ? 0 : ppcs->temporal_layer_index;
-    uint8_t max_temporal_layer   = pcs->scs->use_flat_ipp ? 0 : ppcs->hierarchical_levels;
-
-    // Update rdmult based on the frame's position in the miniGOP
-    uint8_t gf_update_type = frame_type == KEY_FRAME ? SVT_AV2_KF_UPDATE
-        : temporal_layer_index == 0                  ? SVT_AV2_ARF_UPDATE
-        : temporal_layer_index < max_temporal_layer  ? SVT_AV2_INTNL_ARF_UPDATE
-                                                     : SVT_AV2_LF_UPDATE;
-    rdmult                 = (rdmult * rd_frame_type_factor[bit_depth != SVT_EIGHT_BIT][gf_update_type]) >> 7;
-    if (pcs->scs->static_config.rtc && frame_type == KEY_FRAME) {
-        rdmult = (rdmult * RTC_KF_LAMBDA_BOOST) >> 7;
-    }
-    if (pcs->scs->stats_based_sb_lambda_modulation) {
-        int factor = 128;
-        if (pcs->scs->static_config.rtc) {
-            int qdiff = me_q_index - ppcs->frm_hdr.quantization_params.base_q_idx;
-            if (qdiff < 0) {
-                factor = (qdiff <= -4) ? 100 : 115;
-            }
-        } else if (ppcs->frm_hdr.delta_q_params.delta_q_present || ppcs->r0_delta_qp_md) {
-            int qdiff = q_index - ppcs->frm_hdr.quantization_params.base_q_idx;
-            if (qdiff < 0) {
-                factor = (qdiff <= -8) ? 90 : 115;
-            } else if (qdiff > 0) {
-                factor = (qdiff <= 8) ? 135 : 150;
-            }
-        } else {
-            int qdiff = me_q_index - ppcs->frm_hdr.quantization_params.base_q_idx;
-            if (qdiff < 0) {
-                factor = (qdiff <= -4) ? 100 : 115;
-            } else if (qdiff > 0) {
-                factor = (qdiff <= 4) ? 135 : 150;
-            }
-        }
-
-        rdmult = (rdmult * factor) >> 7;
-    }
-    return (uint32_t)rdmult;
-}
-
-/*
- * Set the sse lambda based on the bit_depth, then update based on frame position.
- */
-#if CONFIG_EXTQUANT
-uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index, SvtBitDepth bit_depth) {
-    // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
-    int64_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(
-        bit_depth, pcs->ppcs->update_type, pcs->scs->base_y_dc_delta_q, q_index);
-#else
-uint32_t svt_aom_compute_rd_mult(PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index, SvtBitDepth bit_depth) {
-    // Always use q_index for the derivation of the initial rdmult (i.e. don't use me_q_index)
-    int64_t rdmult = svt_aom_compute_rd_mult_based_on_qindex(bit_depth, pcs->ppcs->update_type, q_index);
-#endif
-
-    return update_lambda(pcs, q_index, me_q_index, bit_depth, rdmult);
-}
-
-void svt_aom_lambda_assign(PictureControlSet* pcs, uint32_t* full_lambda, SvtBitDepth bit_depth,
-#if CONFIG_EXTQUANT
-                           uint16_t qp_index, bool multiply_lambda) {
-#else
-                           uint8_t qp_index, bool multiply_lambda) {
-#endif
-    if (bit_depth == SVT_EIGHT_BIT) {
-        *full_lambda = svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
-    } else if (bit_depth == SVT_TEN_BIT) {
-        *full_lambda = svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
-        if (multiply_lambda) {
-            *full_lambda *= 16;
-        }
-    } else if (bit_depth == SVT_TWELVE_BIT) {
-        *full_lambda = svt_aom_compute_rd_mult(pcs, qp_index, qp_index, bit_depth);
-    } else {
-        assert(0);
-    }
-
-    // NM: To be done: tune lambda based on the picture type and layer.
-    uint64_t scale_factor = pcs->scs->static_config.lambda_scale_factors[pcs->ppcs->update_type];
-    *full_lambda          = (uint32_t)((*full_lambda * scale_factor) >> 7);
+    return (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(pcs->ppcs->av2_cm,
+                                                                   q_index,
+                                                                   pcs->scs->allintra ? 0 : 1,
+                                                                   pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+                                                                   bit_depth);
 }
 
 /******************************************************************************
@@ -831,7 +672,7 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
             reset_rc_param(ppcs);
 
             if (ppcs->is_overlay) {
-                // overlay: ppcs->picture_qp has been updated by altref RC_INPUT
+                // overlay: qindex has been updated by altref RC_INPUT
             } else {
                 if (scs->enc_ctx->rc_cfg.mode == AOM_Q) {
                     svt_av2_rc_calc_qindex_crf_cqp(pcs, scs);
@@ -840,21 +681,12 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
                     svt_av2_rc_process_rate_allocation(pcs, scs);
                     svt_av2_rc_calc_qindex_rate_control(pcs, scs);
                 }
-#if CONFIG_EXTQUANT
-                ppcs->picture_qp = clamp_qp(scs,
-                                            ((pcs->ppcs->frm_hdr.quantization_params.base_q_idx + 2 -
-                                              MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - SVT_EIGHT_BIT)) >>
-                                             2));
-#else
-                ppcs->picture_qp = clamp_qp(scs, (ppcs->frm_hdr.quantization_params.base_q_idx + 2) >> 2);
-#endif
             }
 
             if (ppcs->is_alt_ref) {
                 // overlay use the same QP with alt_ref, to align with
                 // rate_control_param_queue update code in below RC_PACKETIZATION_FEEDBACK_RESULT.
                 PictureParentControlSet* overlay_ppcs     = ppcs->overlay_ppcs_ptr;
-                overlay_ppcs->picture_qp                  = ppcs->picture_qp;
                 overlay_ppcs->frm_hdr.quantization_params = ppcs->frm_hdr.quantization_params;
             }
 

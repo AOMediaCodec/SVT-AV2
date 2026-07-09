@@ -74,6 +74,8 @@ void svt_av2_fill_dv_costs(IntraBCMvCosts* dv_costs, const FRAME_CONTEXT* fc, Mv
 //   cpi->oxcf.kf_cfg.key_freq_max        -> key_freq_max
 //   cpi->oxcf.gf_cfg.lag_in_frames       -> lag_in_frames
 int av2_compute_rd_mult_based_on_qindex(const AV2_COMMON* cm, int qindex, int key_freq_max, int lag_in_frames);
+int av2_compute_rd_mult_based_on_qindex_bit_depth(const AV2_COMMON* cm, int qindex, int key_freq_max, int lag_in_frames,
+                                                  int bit_depth);
 
 // Restored from AVM upstream (av2/encoder/rd.h) — dropped during vendoring.
 void av2_get_entropy_contexts(BLOCK_SIZE plane_bsize, const struct macroblockd_plane* pd,

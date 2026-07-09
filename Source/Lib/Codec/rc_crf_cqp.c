@@ -16,27 +16,26 @@
 #include "md_process.h"
 
 #include "rc_process.h"
+#include "rc_tables.h"
 
 #define KB 400
 
-static uint8_t NOINLINE clamp_qp(SequenceControlSet* scs, int qp) {
-    int qmin = scs->static_config.min_qp_allowed;
-    int qmax = scs->static_config.max_qp_allowed;
-    return (uint8_t)CLIP3(qmin, qmax, qp);
-}
+#if AVM_Q_QPS_CORE
+#define DEFAULT_KF_BOOST 2300
+#define DEFAULT_GF_BOOST 2000
+#endif
 
 #if CONFIG_EXTQUANT
 static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
-    int qmin = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.min_qp_allowed,
-                                           scs->static_config.encoder_bit_depth);
-    int qmax = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.max_qp_allowed,
-                                           scs->static_config.encoder_bit_depth);
+    int qmin = scs->static_config.min_qp_allowed;
+    int qmax = scs->static_config.max_qp_allowed;
     return (uint16_t)CLIP3(qmin, qmax, qindex);
 }
 #else
-int qmin = quantizer_to_qindex[scs->static_config.min_qp_allowed];
-int qmax = quantizer_to_qindex[scs->static_config.max_qp_allowed];
-return (uint8_t)CLIP3(qmin, qmax, qindex);
+static uint8_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
+    int qmin = scs->static_config.min_qp_allowed;
+    int qmax = scs->static_config.max_qp_allowed;
+    return (uint8_t)CLIP3(qmin, qmax, qindex);
 }
 #endif
 
@@ -101,7 +100,7 @@ static int32_t svt_aom_crf_assign_max_rate(PictureParentControlSet* ppcs) {
         int64_t gf_group_bits = available_bit_sw * (int64_t)(1 << ppcs->hierarchical_levels) /
             (frames_in_sw - coded_frames_num_sw);
         max_frame_size  = svt_av2_calculate_boost_bits((1 << ppcs->hierarchical_levels), rc->gfu_boost, gf_group_bits);
-        int gfu_low_thr = BOOST_GF_LOW_TPL_LA + (BOOST_GF_HIGH_TPL_LA - BOOST_GF_LOW_TPL_LA) / 3;
+        int gfu_low_thr = BOOST_GF_LOW + (BOOST_GF_HIGH - BOOST_GF_LOW) / 3;
         if (rc->gfu_boost > gfu_low_thr) {
             max_frame_size = max_frame_size * 12 / 10;
         }
@@ -149,24 +148,19 @@ static int32_t svt_aom_crf_assign_max_rate(PictureParentControlSet* ppcs) {
     // Decrease the active_worse_quality where undershoot happens and active_worst_quality is greater than the input QP
     if (available_bit_ratio > available_frames_ratio + 20 && available_frames_ratio < 10 &&
 #if CONFIG_EXTQUANT
-        rc->active_worst_quality >
-            svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth)) {
+        rc->active_worst_quality > (int32_t)scs->static_config.qp) {
 #else
-        rc->active_worst_quality > quantizer_to_qindex[scs->static_config.qp]) {
+        rc->active_worst_quality > (int32_t)scs->static_config.qp) {
 #endif
         rc->active_worst_quality -= rc->active_worst_quality / 10;
     }
 #if CONFIG_EXTQUANT
     rc->active_worst_quality = CLIP3(
-        (int32_t)svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth),
-        (int32_t)svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.max_qp_allowed,
-                                             scs->static_config.encoder_bit_depth),
-        rc->active_worst_quality);
+        (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
 
 #else
-    rc->active_worst_quality = CLIP3(quantizer_to_qindex[scs->static_config.qp],
-                                     quantizer_to_qindex[scs->static_config.max_qp_allowed],
-                                     rc->active_worst_quality);
+    rc->active_worst_quality = CLIP3(
+        (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
 #endif
 
     // clip the max frame size to 32 bits
@@ -208,17 +202,209 @@ static void adjust_active_best_and_worst_quality(PictureParentControlSet* ppcs, 
     *active_worst = active_worst_quality;
 }
 
+#if AVM_Q_QPS_CORE
+static int get_active_quality(int q, int gfu_boost, int low, int high, const int* low_motion_minq,
+                              const int* high_motion_minq) {
+    if (gfu_boost > high) {
+        return low_motion_minq[q];
+    } else if (gfu_boost < low) {
+        return high_motion_minq[q];
+    } else {
+        const int gap        = high - low;
+        const int offset     = high - gfu_boost;
+        const int qdiff      = high_motion_minq[q] - low_motion_minq[q];
+        const int adjustment = ((offset * qdiff) + (gap >> 1)) / gap;
+        return low_motion_minq[q] + adjustment;
+    }
+}
+
+static int get_kf_active_quality(const RATE_CONTROL* const rc, int q, SvtBitDepth bit_depth) {
+    const int* kf_low_motion_minq_cqp;
+    const int* kf_high_motion_minq;
+    ASSIGN_MINQ_TABLE(bit_depth, kf_low_motion_minq_cqp);
+    ASSIGN_MINQ_TABLE(bit_depth, kf_high_motion_minq);
+    return get_active_quality(
+        q, rc->kf_boost, BOOST_KF_LOW, BOOST_KF_HIGH, kf_low_motion_minq_cqp, kf_high_motion_minq);
+}
+
+static int get_gf_active_quality(const RATE_CONTROL* const rc, int q, int is_lowdelay, avm_bit_depth_t bit_depth) {
+    if (is_lowdelay) {
+        const int* arfgf_ld_low_motion_minq;
+        const int* arfgf_ld_high_motion_minq;
+        ASSIGN_MINQ_TABLE(bit_depth, arfgf_ld_low_motion_minq);
+        ASSIGN_MINQ_TABLE(bit_depth, arfgf_ld_high_motion_minq);
+        return get_active_quality(
+            q, rc->gfu_boost, BOOST_GF_LOW, BOOST_GF_HIGH, arfgf_ld_low_motion_minq, arfgf_ld_high_motion_minq);
+    } else {
+        const int* arfgf_low_motion_minq;
+        const int* arfgf_high_motion_minq;
+        ASSIGN_MINQ_TABLE(bit_depth, arfgf_low_motion_minq);
+        ASSIGN_MINQ_TABLE(bit_depth, arfgf_high_motion_minq);
+        return get_active_quality(
+            q, rc->gfu_boost, BOOST_GF_LOW, BOOST_GF_HIGH, arfgf_low_motion_minq, arfgf_high_motion_minq);
+    }
+}
+
+static int get_gf_high_motion_quality(int q, int is_lowdelay, avm_bit_depth_t bit_depth) {
+    if (is_lowdelay) {
+        const int* arfgf_ld_high_motion_minq;
+        ASSIGN_MINQ_TABLE(bit_depth, arfgf_ld_high_motion_minq);
+        return arfgf_ld_high_motion_minq[q];
+    } else {
+        const int* arfgf_high_motion_minq;
+        ASSIGN_MINQ_TABLE(bit_depth, arfgf_high_motion_minq);
+        return arfgf_high_motion_minq[q];
+    }
+}
+
+static int get_frames_to_key(PictureParentControlSet* ppcs) {
+    SequenceControlSet* scs = ppcs->scs;
+    if (scs->static_config.intra_period_length < 0) {
+        return INT32_MAX;
+    }
+
+    int key_max          = scs->static_config.intra_period_length + 1;
+    int frames_since_key = (int)(ppcs->decode_order - ppcs->last_idr_picture);
+    return AOMMAX(key_max - frames_since_key, 0);
+}
+
+static void set_avm_q_qps_rc_defaults(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
+    SequenceControlSet*      scs  = pcs->ppcs->scs;
+    PictureParentControlSet* ppcs = pcs->ppcs;
+
+    rc->frames_since_key              = (int)(ppcs->decode_order - ppcs->last_idr_picture);
+    rc->frames_to_key                 = get_frames_to_key(ppcs);
+    rc->this_key_frame_forced         = pcs->picture_number != 0 && rc->frames_to_key == 0;
+    rc->best_quality                  = (int32_t)scs->static_config.min_qp_allowed;
+    rc->worst_quality                 = (int32_t)scs->static_config.max_qp_allowed;
+    rc->active_worst_quality          = qp;
+    rc->avg_frame_qindex[KEY_FRAME]   = qp;
+    rc->avg_frame_qindex[INTER_FRAME] = qp;
+    rc->last_boosted_qindex           = qp;
+    if (SV1_frame_is_intra_only(pcs->ppcs) || pcs->ppcs->temporal_layer_index == 0) {
+        rc->level1_qp = -1;
+    }
+    // These boost values are derived from stats in AVM-Q mode
+    rc->kf_boost  = DEFAULT_KF_BOOST;
+    rc->gfu_boost = DEFAULT_GF_BOOST;
+}
+
+static void get_intra_q_and_bounds(PictureParentControlSet* ppcs, RATE_CONTROL* rc, int* active_best, int* active_worst,
+                                   int qp, SvtBitDepth bit_depth) {
+    int active_best_quality  = 0;
+    int active_worst_quality = *active_worst;
+
+    if (rc->frames_to_key <= 1) {
+        active_best_quality  = qp;
+        active_worst_quality = qp;
+    } else if (rc->this_key_frame_forced) {
+        int    qindex         = rc->last_boosted_qindex;
+        double last_boosted_q = svt_av2_convert_qindex_to_q(qindex, bit_depth);
+        int    delta_qindex   = svt_av2_compute_qdelta(last_boosted_q, last_boosted_q * 0.50, bit_depth);
+        active_best_quality   = AOMMAX(qindex + delta_qindex, rc->best_quality);
+    } else {
+        double q_adj_factor = 1.0;
+        active_best_quality = get_kf_active_quality(rc, active_worst_quality, bit_depth);
+        if (ppcs->sc_class1) {
+            active_best_quality /= 2;
+        }
+
+        int width  = ppcs->av1_cm->frm_size.frame_width;
+        int height = ppcs->av1_cm->frm_size.frame_height;
+        if ((width * height) <= (352 * 288)) {
+            q_adj_factor -= 0.25;
+        }
+
+        double q_val = svt_av2_convert_qindex_to_q(active_best_quality, bit_depth);
+        active_best_quality += svt_av2_compute_qdelta(q_val, q_val * q_adj_factor, bit_depth);
+    }
+
+    *active_best  = active_best_quality;
+    *active_worst = active_worst_quality;
+}
+
+static int get_active_best_quality(PictureParentControlSet* ppcs, RATE_CONTROL* rc, int active_worst_quality, int qp,
+                                   SvtBitDepth bit_depth) {
+    const bool is_low_delay = (ppcs->scs->static_config.pred_structure == LOW_DELAY);
+
+    if (ppcs->is_highest_layer || ppcs->is_overlay) {
+        return qp;
+    }
+
+    int q = active_worst_quality;
+    if (rc->frames_since_key > 1 && rc->avg_frame_qindex[INTER_FRAME] < active_worst_quality) {
+        q = rc->avg_frame_qindex[INTER_FRAME];
+    }
+
+    int          active_best_quality = get_gf_active_quality(rc, q, is_low_delay, bit_depth);
+    int          min_boost           = get_gf_high_motion_quality(q, is_low_delay, bit_depth);
+    int          boost               = min_boost - active_best_quality;
+    const double arf_boost_factor    = 1.0;
+    active_best_quality              = min_boost - (int)(boost * arf_boost_factor);
+
+    if (ppcs->layer_depth <= 1) {
+        rc->level1_qp = active_best_quality;
+        return active_best_quality;
+    }
+
+    if (rc->level1_qp == -1) {
+        rc->level1_qp = active_best_quality;
+    } else {
+        active_best_quality = rc->level1_qp;
+    }
+
+    int this_height = ppcs->layer_depth;
+    while (this_height > 1) {
+        active_best_quality = (active_best_quality + active_worst_quality + 1) / 2;
+        --this_height;
+    }
+    return active_best_quality;
+}
+
+static int rc_pick_q_and_bounds(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
+    PictureParentControlSet* ppcs                 = pcs->ppcs;
+    SequenceControlSet*      scs                  = ppcs->scs;
+    int                      active_worst_quality = rc->active_worst_quality;
+    int                      active_best_quality  = 0;
+    uint8_t                  temporal_layer       = ppcs->temporal_layer_index;
+    int                      is_intrl_arf_boost   = temporal_layer > 0 && !ppcs->is_highest_layer;
+    rate_factor_level        rf_level             = SV1_frame_is_intra_only(ppcs) ? KF_STD
+        : temporal_layer == 0                                                     ? GF_ARF_STD
+        : !ppcs->is_highest_layer                                                 ? GF_ARF_LOW
+                                                                                  : INTER_NORMAL;
+
+    if (SV1_frame_is_intra_only(ppcs)) {
+        get_intra_q_and_bounds(
+            ppcs, rc, &active_best_quality, &active_worst_quality, qp, scs->static_config.encoder_bit_depth);
+    } else {
+        active_best_quality = get_active_best_quality(
+            ppcs, rc, active_worst_quality, qp, scs->static_config.encoder_bit_depth);
+
+        if (!ppcs->is_overlay && (ppcs->layer_depth <= 1 || is_intrl_arf_boost)) {
+            active_worst_quality = (active_best_quality + (3 * active_worst_quality) + 2) / 4;
+        }
+    }
+
+    adjust_active_best_and_worst_quality(ppcs, rc, rf_level, &active_worst_quality, &active_best_quality);
+
+    ppcs->top_index    = active_worst_quality;
+    ppcs->bottom_index = active_best_quality;
+
+    return active_best_quality;
+}
+#endif
+
 /******************************************************
  * crf_qindex_calc
  * Assign the q_index per frame.
  * Used in the one pass encoding with tpl stats
  ******************************************************/
-static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex) {
+static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qp) {
     PictureParentControlSet* ppcs                 = pcs->ppcs;
     SequenceControlSet*      scs                  = ppcs->scs;
-    int                      cq_level             = qindex;
+    int                      cq_level             = qp;
     int                      active_best_quality  = 0;
-    int                      active_worst_quality = qindex;
+    int                      active_worst_quality = qp;
     rc->arf_q                                     = 0;
 
     uint8_t temporal_layer      = ppcs->temporal_layer_index;
@@ -317,7 +503,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
             qstep_ratio = MIN(weight, qstep_ratio);
         }
 
-        int qindex_from_qstep_ratio = svt_av2_get_q_index_from_qstep_ratio(qindex, qstep_ratio, bit_depth);
+        int qindex_from_qstep_ratio = svt_av2_get_q_index_from_qstep_ratio(qp, qstep_ratio, bit_depth);
 #if DEBUG_QP_SCALING
         SVT_DEBUG("  qstep based calc: r0 weight %f, qstep ratio %f, qindex from qstep ratio %i\n",
                   weight,
@@ -327,7 +513,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
         if (!SV1_frame_is_intra_only(ppcs)) {
             rc->arf_q = qindex_from_qstep_ratio;
         }
-        active_best_quality  = clamp(qindex_from_qstep_ratio, rc->best_quality, qindex);
+        active_best_quality  = clamp(qindex_from_qstep_ratio, rc->best_quality, qp);
         active_worst_quality = (active_best_quality + (3 * active_worst_quality) + 2) / 4;
     } else {
         active_best_quality = cq_level;
@@ -386,7 +572,7 @@ static int crf_qindex_calc(PictureControlSet* pcs, RATE_CONTROL* rc, int qindex)
     assert(ppcs->bottom_index <= rc->worst_quality && ppcs->bottom_index >= rc->best_quality);
     return active_best_quality;
 }
-
+#if !AVM_Q_QPS_CORE
 /******************************************************
  * non_base_boost
  * Compute a non-base frame boost.
@@ -471,7 +657,7 @@ static int cqp_qindex_calc(PictureControlSet* pcs, int qindex) {
 
     return q;
 }
-
+#endif
 /******************************************************
  * svt_av2_rc_calc_qindex_crf_cqp
  * Calculates qindex for CRF/CQP (AOM_Q) mode:
@@ -479,7 +665,7 @@ static int cqp_qindex_calc(PictureControlSet* pcs, int qindex) {
  * - Fixed qindex offsets
  * - Extended CRF range
  * - Luminance QP bias
- * - S-frame QP offset
+ * - S-frame q-index offset
  * - Chroma qindex calculation
  * - Max rate assignment and segmentation
  ******************************************************/
@@ -488,15 +674,9 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
     PictureParentControlSet* ppcs     = pcs->ppcs;
     QuantizationParams*      q_params = &ppcs->frm_hdr.quantization_params;
 
-    uint8_t scs_qp = ppcs->is_startup_gop ? clamp_qp(scs, scs->static_config.qp + scs->static_config.startup_qp_offset)
-                                          : (uint8_t)scs->static_config.qp;
-#if CONFIG_EXTQUANT
-    int scs_qindex = clamp_qindex(scs,
-                                  svt_av2_quantizer_to_qindex(scs_qp, scs->static_config.encoder_bit_depth) +
-                                      scs->static_config.extended_crf_qindex_offset);
-#else
-    int scs_qindex = clamp_qindex(scs, quantizer_to_qindex[scs_qp] + scs->static_config.extended_crf_qindex_offset);
-#endif
+    int scs_qindex = ppcs->is_startup_gop
+        ? clamp_qindex(scs, scs->static_config.qp + scs->static_config.startup_qp_offset)
+        : clamp_qindex(scs, scs->static_config.qp);
 
     // if RC mode is 0, fixed QP is used
     // QP scaling based on POC number for Flat IPPP structure
@@ -506,12 +686,7 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
 
     int32_t new_qindex = scs_qindex;
     if (ppcs->qp_on_the_fly) {
-#if CONFIG_EXTQUANT
-        new_qindex = svt_av2_quantizer_to_qindex(ppcs->picture_qp, scs->static_config.encoder_bit_depth);
-
-#else
-        new_qindex = quantizer_to_qindex[ppcs->picture_qp];
-#endif
+        new_qindex = ppcs->frm_hdr.quantization_params.base_q_idx;
     } else {
         if (scs->enable_qp_scaling_flag) {
             // if CRF
@@ -522,7 +697,12 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
                 }
                 new_qindex = crf_qindex_calc(pcs, rc, rc->active_worst_quality);
             } else { // if CQP
+#if AVM_Q_QPS_CORE
+                set_avm_q_qps_rc_defaults(pcs, rc, scs_qindex);
+                new_qindex = rc_pick_q_and_bounds(pcs, rc, scs_qindex);
+#else
                 new_qindex = cqp_qindex_calc(pcs, scs_qindex);
+#endif
             }
             new_qindex = clamp_qindex(scs, new_qindex);
         }
@@ -539,12 +719,6 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
             new_qindex = clamp_qindex(scs, new_qindex);
         }
 
-        // Extended CRF range (63.25 - 70), add offset to compress QP scaling
-        if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
-            new_qindex += (MAXQ - new_qindex) * scs->static_config.extended_crf_qindex_offset / 56;
-            new_qindex = clamp_qindex(scs, new_qindex);
-        }
-
         // Luminance QP bias: gives more bitrate to darker scenes
         if (scs->static_config.luminance_qp_bias) {
             new_qindex += (int32_t)rint(
@@ -555,14 +729,9 @@ void svt_av2_rc_calc_qindex_crf_cqp(PictureControlSet* pcs, SequenceControlSet* 
             new_qindex = clamp_qindex(scs, new_qindex);
         }
 
-        // S-frame QP offset
+        // S-frame q-index offset
         if (ppcs->sframe_qp_offset) {
-            int new_qp = clamp_qp(scs, ((new_qindex + 2) >> 2) + ppcs->sframe_qp_offset);
-#if CONFIG_EXTQUANT
-            new_qindex = clamp_qindex(scs, svt_av2_quantizer_to_qindex(new_qp, scs->static_config.encoder_bit_depth));
-#else
-            new_qindex = clamp_qindex(scs, quantizer_to_qindex[new_qp]);
-#endif
+            new_qindex = clamp_qindex(scs, new_qindex + ppcs->sframe_qp_offset);
         }
 
         if (scs->enable_qp_scaling_flag) {
@@ -629,12 +798,7 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
     int remaining_frames       = frames_in_sw - coded_frames_num_sw;
     int available_bit_ratio    = (int)(100 * available_bit_sw / max_bits_sw);
     int available_frames_ratio = 100 * remaining_frames / frames_in_sw;
-#if CONFIG_EXTQUANT
-    int worst_quality = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
-                                                             scs->static_config.encoder_bit_depth);
-#else
-    int worst_quality = quantizer_to_qindex[scs->static_config.max_qp_allowed];
-#endif
+    int worst_quality          = (int32_t)scs->static_config.max_qp_allowed;
     if (*q < worst_quality && ppcs->projected_frame_size > ppcs->max_frame_size && ppcs->temporal_layer_index == 0) {
         int     ref_qindex  = rc->active_worst_quality;
         double  ref_q       = svt_av2_convert_qindex_to_q(ref_qindex, scs->encoder_bit_depth);
@@ -676,10 +840,9 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
     else if (ppcs->projected_frame_size < ppcs->max_frame_size && ppcs->temporal_layer_index == 0 &&
              ppcs->loop_count == 0 &&
 #if CONFIG_EXTQUANT
-             rc->active_worst_quality >
-                 svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth) &&
+             rc->active_worst_quality > (int32_t)scs->static_config.qp &&
 #else
-             rc->active_worst_quality > quantizer_to_qindex[scs->static_config.qp] &&
+             rc->active_worst_quality > (int32_t)scs->static_config.qp &&
 #endif
              (available_bit_ratio > available_frames_ratio)) {
         if (ppcs->projected_frame_size < ppcs->max_frame_size / 3) {
@@ -692,14 +855,10 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
 
 #if CONFIG_EXTQUANT
         rc->active_worst_quality = CLIP3(
-            (int32_t)svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp, scs->static_config.encoder_bit_depth),
-            (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
-                                                 scs->static_config.encoder_bit_depth),
-            rc->active_worst_quality);
+            (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
 #else
-        rc->active_worst_quality = CLIP3(quantizer_to_qindex[scs->static_config.qp],
-                                         quantizer_to_qindex[scs->static_config.max_qp_allowed],
-                                         rc->active_worst_quality);
+        rc->active_worst_quality = CLIP3(
+            (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
 #endif
     }
 }

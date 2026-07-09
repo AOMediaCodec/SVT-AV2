@@ -2677,15 +2677,12 @@ static SvtErrorType produce_temporally_filtered_pic(PictureParentControlSet** pc
     // Larger q -> stronger filtering -> larger weight.
     // Smaller q -> weaker filtering -> smaller weight.
 
-    // Fixed-QP offsets are use here since final picture QP(s) are not generated @ this early stage
+    // Fixed q-index offsets are used here since final picture q-indexes are not generated at this early stage.
     const int bit_depth           = scs->static_config.encoder_bit_depth;
     int       active_best_quality = 0;
-#if CONFIG_EXTQUANT
-    int active_worst_quality = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp,
-                                                           scs->static_config.encoder_bit_depth);
-#else
-    int active_worst_quality = quantizer_to_qindex[(uint8_t)scs->static_config.qp];
-#endif
+
+    int active_worst_quality = scs->static_config.qp;
+
     int q;
     FP_ASSERT(TF_Q_DECAY_THRESHOLD == 20);
     int offset_idx;

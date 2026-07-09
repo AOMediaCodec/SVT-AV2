@@ -26,6 +26,7 @@
 #include "svt_log.h"
 #include "pass2_strategy.h"
 #include "common_dsp_rtcd.h"
+#include "utility.h"
 #include "metadata_handle.h"
 #include "enc_mode_config.h"
 #include "avm_compat/av2/common/level.h"
@@ -288,23 +289,21 @@ static void assign_film_grain_random_seed(PictureParentControlSet* pcs) {
         *fgn_random_seed_ptr += 7391;
     }
 }
-
 #if CONFIG_EXTQUANT
-static uint8_t get_delta_q_res(uint8_t qp, uint8_t bd, bool enable_variance_boost) {
+static uint8_t get_delta_q_res(uint16_t qp, bool enable_variance_boost) {
     uint8_t res = DEFAULT_DELTA_Q_RES;
 
     if (enable_variance_boost) {
-        // use the (sequence) qp value to determine delta_q_res
-        uint16_t qindex = svt_av2_quantizer_to_qindex(qp, bd);
+        // use the sequence q-index value to determine delta_q_res
+        uint16_t qindex = qp;
 #else
 static uint8_t get_delta_q_res(uint8_t qp, bool enable_variance_boost) {
     uint8_t res = DEFAULT_DELTA_Q_RES;
 
     if (enable_variance_boost) {
-        // use the (sequence) qp value to determine delta_q_res
-        uint8_t qindex = quantizer_to_qindex[qp];
+        // use the sequence q-index value to determine delta_q_res
+        uint8_t qindex = qp;
 #endif
-
         // determine delta_q_res based on qindex
         // delta q overhead becomes proportionally bigger the higher the qindex,
         // and qstep jumps between qindexes become bigger the lower the qindex
@@ -555,8 +554,7 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->delta_lf_params.delta_lf_present = 0;
 
 #if CONFIG_EXTQUANT
-    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint8_t)pcs->scs->static_config.qp,
-                                                          pcs->scs->static_config.encoder_bit_depth,
+    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint16_t)pcs->scs->static_config.qp,
                                                           pcs->scs->static_config.enable_variance_boost);
 #else
     frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint8_t)pcs->scs->static_config.qp,
@@ -914,7 +912,8 @@ static void update_rate_info(ResourceCoordinationContext* ctx, SvtBufferHeaderTy
                                "invalid private data of type RATE_CHANGE_EVENT");
             SvtAv2RateInfo* input_pic_def = (SvtAv2RateInfo*)node->data;
             if (input_pic_def->seq_qp != 0) {
-                scs->static_config.qp = input_pic_def->seq_qp;
+                scs->static_config.qp = input_pic_def->seq_qp +
+                    svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
             }
             if (input_pic_def->target_bit_rate != 0) {
                 scs->static_config.target_bit_rate = input_pic_def->target_bit_rate;
@@ -1338,14 +1337,27 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
             }
             if (scs->static_config.use_qp_file) {
                 pcs->qp_on_the_fly = true;
-                if (pcs->input_ptr->qp > MAX_QP_VALUE) {
+                const int32_t min_config_qindex = svt_av2_get_min_config_qindex(scs->static_config.encoder_bit_depth);
+                const int32_t max_config_qindex = (int32_t)svt_av2_get_max_config_qindex();
+                if (pcs->input_ptr->qp < min_config_qindex || pcs->input_ptr->qp > max_config_qindex) {
                     SVT_WARN("INPUT QP/CRF OUTSIDE OF RANGE\n");
                     pcs->qp_on_the_fly = false;
+                } else {
+#if CONFIG_EXTQUANT
+                    pcs->frm_hdr.quantization_params.base_q_idx =
+                        (uint16_t)(pcs->input_ptr->qp +
+                                   (int32_t)svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth));
+#else
+                    pcs->frm_hdr.quantization_params.base_q_idx = (uint8_t)pcs->input_ptr->qp;
+#endif
                 }
-                pcs->picture_qp = (uint8_t)pcs->input_ptr->qp;
             } else {
                 pcs->qp_on_the_fly = false;
-                pcs->picture_qp    = (uint8_t)scs->static_config.qp;
+#if CONFIG_EXTQUANT
+                pcs->frm_hdr.quantization_params.base_q_idx = (uint16_t)scs->static_config.qp;
+#else
+                pcs->frm_hdr.quantization_params.base_q_idx = (uint8_t)scs->static_config.qp;
+#endif
             }
             pcs->sframe_qp_offset = 0;
 

@@ -55,10 +55,10 @@
 #include "rc_results.h"
 #include "definitions.h"
 #include "metadata_handle.h"
-
 #include "pack_unpack_c.h"
 #include "enc_mode_config.h"
 #include "avm_bitstream.h"
+#include "utility.h"
 
 #ifdef ARCH_X86_64
 #include <immintrin.h>
@@ -174,6 +174,7 @@ void    svt_aom_asm_set_convolve_hbd_asm_table(void);
 void    svt_aom_init_intra_dc_predictors_c_internal(void);
 void    svt_aom_init_intra_predictors_internal(void);
 void    svt_av2_init_me_luts(void);
+void    av2_rc_init_minq_luts(void);
 uint8_t svt_aom_get_tpl_group_level(uint8_t tpl, int8_t enc_mode);
 uint8_t svt_aom_set_tpl_group(PictureParentControlSet* pcs, uint8_t tpl_group_level, uint32_t source_width,
                               uint32_t source_height);
@@ -1236,6 +1237,7 @@ static ONCE_ROUTINE(init_global_tables) {
     svt_aom_asm_set_convolve_hbd_asm_table();
     svt_aom_init_intra_predictors_internal();
     svt_av2_init_me_luts();
+    av2_rc_init_minq_luts();
     init_fn_ptr();
     svt_av2_init_wedge_masks();
     init_ii_masks();
@@ -3009,8 +3011,6 @@ static void derive_vq_params(SequenceControlSet* scs) {
         // Sharpness
         vq_ctrl->sharpness_ctrls.scene_transition = 1;
         vq_ctrl->sharpness_ctrls.tf               = 1;
-        vq_ctrl->sharpness_ctrls.unipred_bias     = 1;
-        vq_ctrl->sharpness_ctrls.ifs              = 1;
         vq_ctrl->sharpness_ctrls.cdef             = 1;
         vq_ctrl->sharpness_ctrls.restoration      = 1;
         vq_ctrl->sharpness_ctrls.rdoq             = 1;
@@ -3018,8 +3018,6 @@ static void derive_vq_params(SequenceControlSet* scs) {
         // Sharpness
         vq_ctrl->sharpness_ctrls.scene_transition = 1;
         vq_ctrl->sharpness_ctrls.tf               = 0;
-        vq_ctrl->sharpness_ctrls.unipred_bias     = 0;
-        vq_ctrl->sharpness_ctrls.ifs              = 0;
         vq_ctrl->sharpness_ctrls.cdef             = 0;
         vq_ctrl->sharpness_ctrls.restoration      = 0;
         vq_ctrl->sharpness_ctrls.rdoq             = 0;
@@ -3321,7 +3319,7 @@ void set_multi_pass_params(SequenceControlSet* scs) {
             scs->static_config.enc_mode = MAX_ENC_PRESET;
         }
         scs->static_config.rate_control_mode  = SVT_AV2_RC_MODE_CQP_OR_CRF;
-        scs->static_config.qp                 = 43;
+        scs->static_config.qp                 = svt_av2_get_default_qp(scs->static_config.encoder_bit_depth);
         scs->static_config.intra_refresh_type = SVT_AV2_KF_REFRESH;
         scs->static_config.max_bit_rate       = 0;
         break;
@@ -3504,6 +3502,7 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
 static void set_param_based_on_input(SequenceControlSet* scs) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
+    const uint32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
     set_multi_pass_params(scs);
 
     // resize_mode may be updated,
@@ -3553,30 +3552,28 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     }
     // Set initial qp for vbr and middle pass
     if ((scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR) || (scs->static_config.pass == ENC_FIRST_PASS)) {
-        if (scs->static_config.qp != DEFAULT_QP) {
-            SVT_WARN("The input q value is ignored in vbr mode %d\n", scs->static_config.qp);
+        if (scs->static_config.qp != svt_av2_get_default_qp(scs->static_config.encoder_bit_depth)) {
+            SVT_WARN("The input q-index value is ignored in vbr mode %d\n", scs->static_config.qp);
         }
         const uint8_t  tbr_bands[5]    = {1, 2, 4, 6, 8};
         const uint64_t src_samples     = (uint64_t)(scs->seq_header.max_frame_width * scs->seq_header.max_frame_height);
         const uint64_t target_bit_rate = (uint64_t)((double)scs->static_config.target_bit_rate * 60.0 /
                                                     (scs->frame_rate * (double)src_samples));
         if (target_bit_rate < tbr_bands[0]) {
-            scs->static_config.qp = 55;
+            scs->static_config.qp = 220 + qindex_offset;
         } else if (target_bit_rate < tbr_bands[1]) {
-            scs->static_config.qp = 50;
+            scs->static_config.qp = 200 + qindex_offset;
         } else if (target_bit_rate < tbr_bands[2]) {
-            scs->static_config.qp = 45;
+            scs->static_config.qp = 180 + qindex_offset;
         } else if (target_bit_rate < tbr_bands[3]) {
-            scs->static_config.qp = 40;
+            scs->static_config.qp = 160 + qindex_offset;
         } else if (target_bit_rate < tbr_bands[4]) {
-            scs->static_config.qp = 35;
+            scs->static_config.qp = 140 + qindex_offset;
         } else {
-            scs->static_config.qp = 30;
+            scs->static_config.qp = 120 + qindex_offset;
         }
     }
     svt_aom_derive_input_resolution(&scs->input_resolution, scs->max_input_luma_width * scs->max_input_luma_height);
-
-    scs->seq_qp_mod = 2;
 
     (allintra       ? set_qp_based_th_scaling_ctrls_all_intra
          : rtc_tune ? set_qp_based_th_scaling_ctrls_rtc
@@ -3656,7 +3653,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     // when resize mode is used, use sb 64 because of a r2r when 128 is used
     // In low delay mode, sb size is set to 64
     // in 240P resolution, sb size is set to 64
-    if ((scs->static_config.fast_decode && scs->static_config.qp <= 56 &&
+    if ((scs->static_config.fast_decode && scs->static_config.qp <= 224 &&
          !(scs->input_resolution <= INPUT_SIZE_360p_RANGE)) ||
         scs->static_config.resize_mode > RESIZE_NONE || scs->static_config.rtc ||
         (scs->input_resolution == INPUT_SIZE_240p_RANGE) || scs->static_config.enable_variance_boost) {
@@ -3670,7 +3667,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
     } else if (scs->static_config.enc_mode <= ENC_MR) {
         scs->super_block_size = 128;
     } else if (scs->static_config.enc_mode <= ENC_M5) {
-        if (scs->static_config.qp <= 57) {
+        if (scs->static_config.qp <= 228) {
             scs->super_block_size = 64;
         } else {
             scs->super_block_size = 128;
@@ -3711,7 +3708,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
             "Aggressive Variance Boost strength used. This is a curve that's only useful under specific situations. "
             "Use with caution!\n");
     }
-    if (scs->static_config.max_tx_size == 32 && scs->static_config.qp >= 25 && scs->static_config.tune != 3) {
+    if (scs->static_config.max_tx_size == 32 && scs->static_config.qp >= 100 && scs->static_config.tune != 3) {
         SVT_WARN(
             "Restricting transform sizes to a max of 32x32 might reduce coding efficiency at low to medium fidelity "
             "settings. Use with caution!\n");
@@ -4169,11 +4166,14 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         SVT_WARN("Maximum bit rate only supported with tpl on. max bit rate 0 is used instead.\n");
     }
 
-    scs->static_config.max_qp_allowed = scs->static_config.lossless ? MIN_QP_VALUE : config_struct->max_qp_allowed;
+    const int32_t qindex_offset       = (int32_t)svt_av2_get_qindex_bit_depth_offset(config_struct->encoder_bit_depth);
+    scs->static_config.max_qp_allowed = scs->static_config.lossless ? MIN_QINDEX_VALUE
+                                                                    : config_struct->max_qp_allowed + qindex_offset;
 
-    scs->static_config.min_qp_allowed      = scs->static_config.lossless ? MIN_QP_VALUE
-        : config_struct->min_qp_allowed == MIN_QP_AUTO ? scs->static_config.rate_control_mode ? 4 : MIN_QP_VALUE
-                                                       : config_struct->min_qp_allowed;
+    scs->static_config.min_qp_allowed = scs->static_config.lossless ? MIN_QINDEX_VALUE
+                                                                    : config_struct->min_qp_allowed + qindex_offset;
+    // Temporary until lossless support is added: avoid internal qindex 0.
+    scs->static_config.min_qp_allowed      = MAX(1, scs->static_config.min_qp_allowed);
     scs->static_config.vbr_min_section_pct = config_struct->vbr_min_section_pct;
     scs->static_config.vbr_max_section_pct = config_struct->vbr_max_section_pct;
     scs->static_config.under_shoot_pct     = config_struct->under_shoot_pct;
@@ -4238,7 +4238,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         scs->static_config.level_of_parallelism = PARALLEL_LEVEL_6;
     }
 
-    scs->static_config.qp            = config_struct->qp;
+    scs->static_config.qp            = config_struct->qp + qindex_offset;
     scs->static_config.recon_enabled = config_struct->recon_enabled;
 
     // Extract frame rate from Numerator and Denominator if not 0
@@ -4384,9 +4384,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     // Max TX size
     scs->static_config.max_tx_size = config_struct->max_tx_size;
 
-    // Extended CRF
-    scs->static_config.extended_crf_qindex_offset = config_struct->extended_crf_qindex_offset;
-
     // AC bias
     scs->static_config.ac_bias = config_struct->ac_bias;
 
@@ -4404,7 +4401,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         scs->static_config.enable_variance_boost   = 1;
         scs->static_config.variance_boost_strength = 3;
         scs->static_config.variance_boost_curve    = 2;
-        scs->static_config.max_tx_size             = scs->static_config.qp <= 45 ? 32 : 64;
+        scs->static_config.max_tx_size             = scs->static_config.qp <= 180 ? 32 : 64;
         scs->static_config.screen_content_mode     = 3;
     } else if (scs->static_config.tune == TUNE_MS_SSIM) {
         SVT_WARN("Tune MS_SSIM overrides: sharpness, Var. Boost strength/curve, enable-qm and min/max level\n");
@@ -4941,6 +4938,7 @@ static void copy_input_buffer(SequenceControlSet* scs, SvtBufferHeaderType* dst,
     dst->n_tick_count = src->n_tick_count;
     dst->size         = src->size;
     dst->qp           = src->qp;
+    dst->avg_qp       = src->avg_qp;
     dst->pic_type     = src->pic_type;
     if (scs->first_pass_downsample) {
         // Copy the picture buffer
@@ -5040,9 +5038,10 @@ static SvtErrorType validate_on_the_fly_settings(SvtBufferHeaderType* input_ptr,
                 return SVT_ErrorBadParameter;
             }
             if (node_data->seq_qp != 0) {
-                if (node_data->seq_qp > MAX_QP_VALUE) {
+                if (node_data->seq_qp > svt_av2_get_max_config_qindex()) {
                     input_ptr->flags = SVT_BUFFERFLAG_EOS;
-                    SVT_ERROR("QP change on the fly requires a QP value less than or equal to 63\n");
+                    SVT_ERROR("Q-index change on the fly requires a value less than or equal to %d\n",
+                              svt_av2_get_max_config_qindex());
                     return SVT_ErrorBadParameter;
                 }
             }

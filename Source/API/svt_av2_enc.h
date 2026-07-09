@@ -381,8 +381,8 @@ typedef struct SvtAv2EncConfiguration {
     /* Initial quantization parameter for the Intra pictures used under constant
      * qp rate control mode.
      *
-     * Default is 50. */
-    uint32_t qp;
+     * Default is 128. */
+    int32_t qp;
 
     /* force qp values for every picture that are passed in the header pointer
     *
@@ -399,11 +399,11 @@ typedef struct SvtAv2EncConfiguration {
      * Default is 0. */
     uint32_t max_bit_rate;
     /* Maxium QP value
-     * Default is 63. */
-    uint32_t max_qp_allowed;
+     * Default is 255. */
+    int32_t max_qp_allowed;
     /* Minimum QP value
-     * Default is auto. */
-    uint32_t min_qp_allowed;
+     * Default depends on bit-depth: 8-bit: 0, 10-bit: -48, 12-bit: -96. */
+    int32_t min_qp_allowed;
     /**
      * @brief Variable Bit Rate Minimum Section Percentage
      *
@@ -931,14 +931,6 @@ typedef struct SvtAv2EncConfiguration {
      * aren't exposed as options.
      */
     uint8_t max_tx_size;
-
-    /* @brief qindex offset for extended CRF support
-     * Value is internally determined by CRF parameter value, each quarter-step increment to the CRF adds 1 to the
-     * offset, with a maximum of 3 (i.e. three quarter-step increments) for fractional CRFs below 63, and up to
-     * 28 for the extended CRF range (63.25 to 70)
-     * Default is 0 if CRF is an integer
-     */
-    uint8_t extended_crf_qindex_offset;
 
     /**
      * @brief Strength of the internal RD metric to bias toward high-frequency error (helps with texture preservation and film grain retention)

@@ -504,14 +504,9 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
     assert(base_block_count > 0);
 
     SvtBitDepth bit_depth   = pcs->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-    double      orig_rdmult = svt_aom_compute_rd_mult(
-        pcs, ppcs->frm_hdr.quantization_params.base_q_idx, ppcs->frm_hdr.quantization_params.base_q_idx, bit_depth);
-    double new_rdmult = svt_aom_compute_rd_mult(
-        pcs,
-        sb_ptr->qindex,
-        svt_aom_get_me_qindex(pcs, sb_ptr, scs->seq_header.sb_size == SV1_BLOCK_128X128),
-        bit_depth);
-    double scaling_factor = new_rdmult / orig_rdmult;
+    double      pic_rdmult  = svt_av2_compute_md_lambda(pcs, ppcs->frm_hdr.quantization_params.base_q_idx, bit_depth);
+    double      sb_rdmult   = svt_av2_compute_md_lambda(pcs, sb_ptr->qindex, bit_depth);
+    double      scaling_factor = sb_rdmult / pic_rdmult;
     //double scale_adj = exp(log(scaling_factor) - log_sum / base_block_count);
     double scale_adj = scaling_factor / exp(log_sum / base_block_count);
 

@@ -37,6 +37,7 @@
 #include "avm_compat/av2/common/mvref_common.h"
 
 #include "pic_operators.h"
+
 /************************************************
  * Defines
  ************************************************/
@@ -1232,7 +1233,7 @@ static int8_t get_sframe_qp_offset(SvtAv2SFramePositions const* sframe_posi, uin
         return 0;
     }
     if (sframe_posi->sframe_posis == NULL) {
-        // always return first QP offset if not use flexible S-Frame position list
+        // always return first q-index offset if not use flexible S-Frame position list
         return sframe_posi->sframe_qp_offsets[0];
     }
     for (uint32_t i = 0; i < sframe_posi->sframe_num; i++) {
@@ -1247,11 +1248,20 @@ static void setup_sframe_qp(PictureParentControlSet* ppcs) {
     SequenceControlSet* scs       = ppcs->scs;
     uint64_t            pic_num   = scs->static_config.sframe_mode == SFRAME_DEC_POSI_BASE ? ppcs->decode_order
                                                                                            : ppcs->picture_number;
-    uint8_t             sframe_qp = scs->static_config.sframe_qp > 0 ? scs->static_config.sframe_qp
-                                                                     : get_sframe_qp(&scs->static_config.sframe_posi, pic_num);
-    if (sframe_qp > 0) {
-        ppcs->picture_qp = (uint8_t)CLIP3(
-            (int8_t)scs->static_config.min_qp_allowed, (int8_t)scs->static_config.max_qp_allowed, (int8_t)sframe_qp);
+    uint8_t             sframe_qindex = scs->static_config.sframe_qp > 0 ? scs->static_config.sframe_qp
+                                                                         : get_sframe_qp(&scs->static_config.sframe_posi, pic_num);
+    if (sframe_qindex > 0) {
+#if CONFIG_EXTQUANT
+        const uint32_t internal_sframe_qindex = sframe_qindex +
+            svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
+        ppcs->frm_hdr.quantization_params.base_q_idx = (uint16_t)CLIP3((int32_t)scs->static_config.min_qp_allowed,
+                                                                       (int32_t)scs->static_config.max_qp_allowed,
+                                                                       (int32_t)internal_sframe_qindex);
+#else
+        ppcs->frm_hdr.quantization_params.base_q_idx = (uint8_t)CLIP3((int8_t)scs->static_config.min_qp_allowed,
+                                                                      (int8_t)scs->static_config.max_qp_allowed,
+                                                                      (int8_t)sframe_qindex);
+#endif
         ppcs->qp_on_the_fly = true;
     }
     int8_t sframe_qp_offset = scs->static_config.sframe_qp_offset != 0
@@ -3497,7 +3507,8 @@ static int ref_pics_modulation(PictureParentControlSet* pcs, int32_t noise_level
         svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.tf_ref_qp_based_th_scaling,
                                                 &q_weight,
                                                 &q_weight_denom,
-                                                pcs->scs->static_config.qp);
+                                                pcs->scs->static_config.qp,
+                                                pcs->scs->static_config.encoder_bit_depth);
         offset = DIVIDE_AND_ROUND(offset * q_weight, q_weight_denom);
     }
     return offset;

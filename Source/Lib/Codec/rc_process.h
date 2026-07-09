@@ -70,8 +70,8 @@ typedef enum rate_factor_level {
 #define MIN_BPB_FACTOR 0.005
 #define MAX_BPB_FACTOR 50
 
-#define BOOST_GF_HIGH_TPL_LA 2400
-#define BOOST_GF_LOW_TPL_LA 300
+#define BOOST_GF_HIGH 2400
+#define BOOST_GF_LOW 300
 #define BOOST_KF_HIGH 5000
 #define BOOST_KF_LOW 400
 
@@ -182,6 +182,7 @@ typedef struct RATE_CONTROL {
     int prev_avg_frame_bandwidth; //only for CBR?
     int active_worst_quality;
     int active_best_quality[MAX_ARF_LAYERS + 1];
+    int level1_qp;
 
     // gop bit budget
     int64_t gf_group_bits;
@@ -286,27 +287,13 @@ int svt_av2_get_cqp_kf_boost_from_r0(double r0, int frames_to_key, ResolutionRan
 int svt_av2_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, double r0, int frames_to_key);
 
 #if CONFIG_EXTQUANT
-uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint16_t q_index, uint16_t me_q_index,
-                                 SvtBitDepth bit_depth);
+uint32_t svt_av2_compute_md_lambda(struct PictureControlSet* pcs, uint16_t q_index, SvtBitDepth bit_depth);
 #else
-uint32_t svt_aom_compute_rd_mult(struct PictureControlSet* pcs, uint8_t q_index, uint8_t me_q_index,
-                                 SvtBitDepth bit_depth);
+uint32_t svt_av2_compute_md_lambda(struct PictureControlSet* pcs, uint8_t q_index, SvtBitDepth bit_depth);
 #endif
 
 void capped_crf_reencode(struct PictureParentControlSet* ppcs, int* const q);
 
-#if CONFIG_EXTQUANT
-int svt_aom_compute_rd_mult_based_on_qindex(SvtBitDepth bit_depth, SvtAv2FrameUpdateType update_type,
-                                            int base_y_dc_delta_q, int qindex);
-#else
-int svt_aom_compute_rd_mult_based_on_qindex(SvtBitDepth bit_depth, SvtAv2FrameUpdateType update_type, int qindex);
-#endif
-void svt_aom_lambda_assign(struct PictureControlSet* pcs, uint32_t* full_lambda,
-#if CONFIG_EXTQUANT
-                           SvtBitDepth bit_depth, uint16_t qp_index, bool multiply_lambda);
-#else
-                           SvtBitDepth bit_depth, uint8_t qp_index, bool multiply_lambda);
-#endif
 void recode_loop_update_q(struct PictureParentControlSet* ppcs, bool* const loop, int* const q, int* const q_low,
                           int* const q_high, const int top_index, const int bottom_index, int* const undershoot_seen,
                           int* const overshoot_seen, int* const low_cr_seen, const int loop_count);

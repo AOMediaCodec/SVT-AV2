@@ -42,10 +42,7 @@
 SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
     SvtErrorType            return_error = SVT_ErrorNone;
     SvtAv2EncConfiguration* config       = &scs->static_config;
-    if (config->enc_mode != ENC_M8) {
-        SVT_WARN("Only preset 8 is supported for now. Forcing preset to 8.\n");
-        config->enc_mode = ENC_M8;
-    }
+
     if (scs->max_input_luma_width < 4) {
         SVT_ERROR("Source Width must be at least 4\n");
         return_error = SVT_ErrorBadParameter;
@@ -246,13 +243,10 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         }
     }
 
-    if (config->qp > MAX_QP_VALUE) {
-        SVT_ERROR("%s must be [0 - %d]\n", config->aq_mode ? "CRF" : "QP", MAX_QP_VALUE);
-        return_error = SVT_ErrorBadParameter;
-    }
-
-    if ((config->qp == MAX_QP_VALUE && config->extended_crf_qindex_offset > (7 * 4))) {
-        SVT_ERROR("%s must be [0 - %d]\n", "CRF", 70);
+    const int32_t min_config_qindex = svt_av2_get_min_config_qindex(config->encoder_bit_depth);
+    const int32_t max_config_qindex = (int32_t)svt_av2_get_max_config_qindex();
+    if (config->qp < min_config_qindex || config->qp > max_config_qindex) {
+        SVT_ERROR("%s must be [%d - %d]\n", config->aq_mode ? "CRF" : "QIndex", min_config_qindex, max_config_qindex);
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -336,77 +330,77 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         SVT_ERROR("MaxTiles is 128 and MaxTileCols is 16 (Annex A.3) \n");
         return_error = SVT_ErrorBadParameter;
     }
-    if (config->max_qp_allowed > MAX_QP_VALUE) {
-        SVT_ERROR("MaxQpAllowed must be [0 - %d]\n", MAX_QP_VALUE);
+    if (config->max_qp_allowed < min_config_qindex || config->max_qp_allowed > max_config_qindex) {
+        SVT_ERROR("MaxQIndexAllowed must be [%d - %d]\n", min_config_qindex, max_config_qindex);
         return_error = SVT_ErrorBadParameter;
-    } else if (config->min_qp_allowed > MAX_QP_VALUE) {
-        SVT_ERROR("MinQpAllowed must be [0 - %d]\n", MAX_QP_VALUE);
+    } else if (config->min_qp_allowed < min_config_qindex || config->min_qp_allowed > max_config_qindex) {
+        SVT_ERROR("MinQIndexAllowed must be [%d - %d]\n", min_config_qindex, max_config_qindex);
         return_error = SVT_ErrorBadParameter;
     } else if (config->min_qp_allowed > config->max_qp_allowed) {
-        SVT_ERROR("MinQpAllowed must be smaller than or equal to MaxQpAllowed\n");
+        SVT_ERROR("MinQIndexAllowed must be smaller than or equal to MaxQIndexAllowed\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->use_fixed_qindex_offsets > 2) {
-        SVT_ERROR("The use_fixed_qindex_offsets must be [0 - 2] \n");
+        SVT_ERROR("The use_fixed_q_offsets must be [0 - 2] \n");
         return_error = SVT_ErrorBadParameter;
     }
 
     if (config->key_frame_qindex_offset < -64 || config->key_frame_qindex_offset > 63) {
-        SVT_ERROR("Invalid key_frame_qindex_offset. key_frame_qindex_offset must be [-64 - 63]\n");
+        SVT_ERROR("Invalid key_frame_q_offset. key_frame_q_offset must be [-64 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
 
     for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
         if (config->qindex_offsets[i] < -64 || config->qindex_offsets[i] > 63) {
-            SVT_ERROR("Invalid qindex_offsets. qindex_offsets must be [-64 - 63]\n");
+            SVT_ERROR("Invalid q_offsets. q_offsets must be [-64 - 63]\n");
             return_error = SVT_ErrorBadParameter;
         }
     }
     if (config->key_frame_chroma_qindex_offset < -64 || config->key_frame_chroma_qindex_offset > 63) {
         SVT_ERROR(
-            "Invalid key_frame_chroma_qindex_offset. key_frame_chroma_qindex_offset "
+            "Invalid key_frame_chroma_q_offset. key_frame_chroma_q_offset "
             "must be [-64 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->luma_y_dc_qindex_offset < -64 || config->luma_y_dc_qindex_offset > 63) {
         SVT_ERROR(
-            "Invalid luma_y_dc_qindex_offset. luma_y_dc_qindex_offset "
+            "Invalid luma_y_dc_q_offset. luma_y_dc_q_offset "
             "must be [-64 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_u_dc_qindex_offset < -64 || config->chroma_u_dc_qindex_offset > 63) {
         SVT_ERROR(
-            "Invalid chroma_u_dc_qindex_offset. chroma_u_dc_qindex_offset "
+            "Invalid chroma_u_dc_q_offset. chroma_u_dc_q_offset "
             "must be [-64 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_u_ac_qindex_offset < -64 || config->chroma_u_ac_qindex_offset > 63) {
         SVT_ERROR(
-            "Invalid chroma_u_ac_qindex_offset. chroma_u_ac_qindex_offset "
+            "Invalid chroma_u_ac_q_offset. chroma_u_ac_q_offset "
             "must be [-64 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_v_dc_qindex_offset < -64 || config->chroma_v_dc_qindex_offset > 63) {
         SVT_ERROR(
-            "Invalid chroma_v_dc_qindex_offset. chroma_v_dc_qindex_offset "
+            "Invalid chroma_v_dc_q_offset. chroma_v_dc_q_offset "
             "must be [-64 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->chroma_v_ac_qindex_offset < -64 || config->chroma_v_ac_qindex_offset > 63) {
         SVT_ERROR(
-            "Invalid chroma_v_ac_qindex_offset. chroma_v_ac_qindex_offset "
+            "Invalid chroma_v_ac_q_offset. chroma_v_ac_q_offset "
             "must be [-64 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
 
     for (uint8_t i = 0; i < config->hierarchical_levels + 1; ++i) {
         if (config->chroma_qindex_offsets[i] < -64 || config->chroma_qindex_offsets[i] > 63) {
-            SVT_ERROR("Invalid chroma_qindex_offsets. chroma_qindex_offsets must be [-64 - 63]\n");
+            SVT_ERROR("Invalid chroma_q_offsets. chroma_q_offsets must be [-64 - 63]\n");
             return_error = SVT_ErrorBadParameter;
         }
     }
     if (config->startup_qp_offset < -63 || config->startup_qp_offset > 63) {
-        SVT_ERROR("Invalid startup_qp_offset. startup_qp_offset must be [-63 - 63]\n");
+        SVT_ERROR("Invalid startup_q_offset. startup_q_offset must be [-63 - 63]\n");
         return_error = SVT_ErrorBadParameter;
     }
     if (config->stat_report == 1) {
@@ -612,12 +606,12 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
     if (config->sframe_posi.sframe_qp_num && config->rate_control_mode != SVT_AV2_RC_MODE_CQP_OR_CRF) {
-        SVT_ERROR("S-Frame QP feature only supports CRF/CQP rate control mode\n");
+        SVT_ERROR("S-Frame q-index feature only supports CRF/CQP rate control mode\n");
         return_error = SVT_ErrorBadParameter;
     }
     if ((config->sframe_posi.sframe_qps && config->sframe_posi.sframe_qp_offsets) ||
         (config->sframe_qp > 0 && config->sframe_qp_offset != 0)) {
-        SVT_ERROR("S-Frame QP feature cannot support QP value and QP offset at same time\n");
+        SVT_ERROR("S-Frame q-index feature cannot support q-index value and q-index offset at same time\n");
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -741,7 +735,7 @@ SvtErrorType svt_av2_verify_settings(SequenceControlSet* scs) {
         return_error = SVT_ErrorBadParameter;
     }
     if (config->startup_qp_offset != 0 && config->rate_control_mode != 0) {
-        SVT_ERROR("Startup QP offset only supports CRF/CQP rate control mode\n");
+        SVT_ERROR("Startup q-index offset only supports CRF/CQP rate control mode\n");
         return_error = SVT_ErrorBadParameter;
     }
 
@@ -813,7 +807,7 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->stat_report              = 0;
     config_ptr->tile_rows                = DEFAULT;
     config_ptr->tile_columns             = DEFAULT;
-    config_ptr->qp                       = DEFAULT_QP;
+    config_ptr->qp                       = svt_av2_get_default_qp(config_ptr->encoder_bit_depth);
     config_ptr->use_qp_file              = false;
     config_ptr->use_fixed_qindex_offsets = 0;
     memset(config_ptr->qindex_offsets, 0, sizeof(config_ptr->qindex_offsets));
@@ -835,8 +829,8 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->look_ahead_distance          = (uint32_t)~0;
     config_ptr->target_bit_rate              = DEFAULT_TBR;
     config_ptr->max_bit_rate                 = 0;
-    config_ptr->max_qp_allowed               = 63;
-    config_ptr->min_qp_allowed               = MIN_QP_AUTO;
+    config_ptr->max_qp_allowed               = svt_av2_get_max_config_qindex();
+    config_ptr->min_qp_allowed               = svt_av2_get_min_config_qindex(config_ptr->encoder_bit_depth);
     config_ptr->aq_mode                      = 2;
     config_ptr->enc_mode                     = ENC_M8;
     config_ptr->intra_period_length          = -2;
@@ -944,7 +938,6 @@ SvtErrorType svt_av2_set_default_params(SvtAv2EncConfiguration* config_ptr) {
     config_ptr->sframe_qp_offset                  = 0;
     config_ptr->adaptive_film_grain               = true;
     config_ptr->max_tx_size                       = 64;
-    config_ptr->extended_crf_qindex_offset        = 0;
     config_ptr->ac_bias                           = 0.0;
 #if CONFIG_NEW_INTER_MODES
     config_ptr->max_drl_refmvs = 0;
@@ -968,10 +961,6 @@ static const char* level_to_str(unsigned in) {
     static char ret[313];
     snprintf(ret, 313, "%.1f", in / 10.0);
     return ret;
-}
-
-static double get_extended_crf(SvtAv2EncConfiguration* config_ptr) {
-    return (double)config_ptr->qp + (double)config_ptr->extended_crf_qindex_offset / 4;
 }
 
 //#define DEBUG_BUFFERS
@@ -1036,13 +1025,11 @@ void svt_av2_print_lib_params(SequenceControlSet* scs) {
                         "%d\n",
                         scs->tpl || scs->static_config.enable_variance_boost ? "rate factor" : "CQP Assignment",
                         scs->tpl || scs->static_config.enable_variance_boost ? "capped CRF" : "CQP",
-                        get_extended_crf(config),
                         (int)config->max_bit_rate / 1000);
                 } else {
-                    SVT_INFO("SVT [config]: BRC mode / %s \t\t\t\t\t: %s / %.2f \n",
+                    SVT_INFO("SVT [config]: BRC mode / %s \t\t\t\t\t: %s\n",
                              scs->tpl || scs->static_config.enable_variance_boost ? "rate factor" : "CQP Assignment",
-                             scs->tpl || scs->static_config.enable_variance_boost ? "CRF" : "CQP",
-                             get_extended_crf(config));
+                             scs->tpl || scs->static_config.enable_variance_boost ? "CRF" : "CQP");
                 }
                 break;
             case SVT_AV2_RC_MODE_VBR:
@@ -1362,56 +1349,6 @@ static SvtErrorType str_to_bool(const char* nptr, bool* out) {
     }
 
     *out = val;
-    return SVT_ErrorNone;
-}
-
-static SvtErrorType str_to_crf(const char* nptr, SvtAv2EncConfiguration* config_struct) {
-    double       crf;
-    SvtErrorType return_error;
-
-    return_error = str_to_double(nptr, &crf, NULL);
-
-    if (return_error == SVT_ErrorBadParameter) {
-        return return_error;
-    }
-    if (crf < 0) {
-        return SVT_ErrorBadParameter;
-    }
-
-    uint32_t extended_q_index           = (uint32_t)(crf * 4);
-    uint32_t qp                         = AOMMIN(MAX_QP_VALUE, (uint32_t)crf);
-    uint32_t extended_crf_qindex_offset = extended_q_index - qp * 4;
-
-    config_struct->qp                         = qp;
-    config_struct->rate_control_mode          = SVT_AV2_RC_MODE_CQP_OR_CRF;
-    config_struct->aq_mode                    = 2;
-    config_struct->extended_crf_qindex_offset = extended_crf_qindex_offset;
-
-    return SVT_ErrorNone;
-}
-
-static SvtErrorType str_to_cqp(const char* nptr, SvtAv2EncConfiguration* config_struct) {
-    double       cqp;
-    SvtErrorType return_error;
-
-    return_error = str_to_double(nptr, &cqp, NULL);
-
-    if (return_error == SVT_ErrorBadParameter) {
-        return return_error;
-    }
-    if (cqp < 0) {
-        return SVT_ErrorBadParameter;
-    }
-
-    uint32_t extended_q_index           = (uint32_t)(cqp * 4);
-    uint32_t qp                         = AOMMIN(MAX_QP_VALUE, (uint32_t)cqp);
-    uint32_t extended_crf_qindex_offset = extended_q_index - qp * 4;
-
-    config_struct->qp                         = qp;
-    config_struct->rate_control_mode          = SVT_AV2_RC_MODE_CQP_OR_CRF;
-    config_struct->aq_mode                    = 0;
-    config_struct->extended_crf_qindex_offset = extended_crf_qindex_offset;
-
     return SVT_ErrorNone;
 }
 
@@ -1927,10 +1864,11 @@ static SvtErrorType str_to_sframe_qp(const char* nptr, SvtAv2SFramePositions* po
     SVT_MALLOC(posis->sframe_qps, param_count * sizeof(uint8_t));
     posis->sframe_qp_num = param_count;
     SvtErrorType err     = parse_list_uint8(nptr, posis->sframe_qps, param_count);
-    // check if the QP values are valid
+    // check if the q-index values are valid
     for (uint32_t i = 0; i < posis->sframe_qp_num; ++i) {
-        if (posis->sframe_qps[i] < 1 || posis->sframe_qps[i] > 63) {
-            SVT_ERROR("Error: Invalid S-Frame QP value. QPs must be [1 - 63]\n");
+        if (posis->sframe_qps[i] > svt_av2_get_max_config_qindex()) {
+            SVT_ERROR("Error: Invalid S-Frame q-index value. Q-index values must be [0 - %d]\n",
+                      svt_av2_get_max_config_qindex());
             SVT_FREE(posis->sframe_qps);
             posis->sframe_qp_num = 0;
             err                  = SVT_ErrorBadParameter;
@@ -1955,10 +1893,10 @@ static SvtErrorType str_to_sframe_qp_offset(const char* nptr, SvtAv2SFramePositi
     SVT_MALLOC(posis->sframe_qp_offsets, param_count * sizeof(int8_t));
     posis->sframe_qp_num = param_count;
     SvtErrorType err     = parse_list_int8(nptr, posis->sframe_qp_offsets, param_count);
-    // check if the QP offset values are valid
+    // check if the q-index offset values are valid
     for (uint32_t i = 0; i < posis->sframe_qp_num; ++i) {
         if (posis->sframe_qp_offsets[i] < -63 || posis->sframe_qp_offsets[i] > 63) {
-            SVT_ERROR("Error: Invalid S-Frame QP offset value. QP offsets must be [-63 - 63]\n");
+            SVT_ERROR("Error: Invalid S-Frame q-index offset value. q-index offsets must be [-63 - 63]\n");
             SVT_FREE(posis->sframe_qp_offsets);
             posis->sframe_qp_num = 0;
             err                  = SVT_ErrorBadParameter;
@@ -2009,15 +1947,6 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
 
     if (!strcmp(name, "mbr")) {
         return str_to_bitrate(value, &config_struct->max_bit_rate);
-    }
-
-    // options updating more than one field
-    if (!strcmp(name, "crf")) {
-        return str_to_crf(value, config_struct);
-    }
-
-    if (!strcmp(name, "cqp")) {
-        return str_to_cqp(value, config_struct);
     }
 
     if (!strcmp(name, "rc")) {
@@ -2113,8 +2042,6 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         {"width", &config_struct->source_width},
         {"h", &config_struct->source_height},
         {"height", &config_struct->source_height},
-        {"q", &config_struct->qp},
-        {"qp", &config_struct->qp},
         {"film-grain", &config_struct->film_grain_denoise_strength},
         {"hierarchical-levels", &config_struct->hierarchical_levels},
         {"tier", &config_struct->tier},
@@ -2124,8 +2051,6 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         {"fps-denom", &config_struct->frame_rate_denominator},
         {"lookahead", &config_struct->look_ahead_distance},
         {"scd", &config_struct->scene_change_detection},
-        {"max-qp", &config_struct->max_qp_allowed},
-        {"min-qp", &config_struct->min_qp_allowed},
         {"minsection-pct", &config_struct->vbr_min_section_pct},
         {"maxsection-pct", &config_struct->vbr_max_section_pct},
         {"undershoot-pct", &config_struct->under_shoot_pct},
@@ -2232,6 +2157,9 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         const char* name;
         int32_t*    out;
     } int_opts[] = {
+        {"q", &config_struct->qp},
+        {"max-qp", &config_struct->max_qp_allowed},
+        {"min-qp", &config_struct->min_qp_allowed},
         {"key-frame-chroma-qindex-offset", &config_struct->key_frame_chroma_qindex_offset},
         {"key-frame-qindex-offset", &config_struct->key_frame_qindex_offset},
         {"luma-y-dc-qindex-offset", &config_struct->luma_y_dc_qindex_offset},
@@ -2289,7 +2217,7 @@ SVT_API SvtErrorType svt_av2_enc_parse_parameter(SvtAv2EncConfiguration* config_
         const char* name;
         bool*       out;
     } bool_opts[] = {
-        {"use-q-file", &config_struct->use_qp_file},
+        {"use-qp-file", &config_struct->use_qp_file},
         {"enable-overlays", &config_struct->enable_overlays},
         {"enable-force-key-frames", &config_struct->force_key_frames},
 #if CONFIG_ENABLE_QUANT_MATRIX

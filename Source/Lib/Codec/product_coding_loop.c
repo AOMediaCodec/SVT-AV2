@@ -941,10 +941,8 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
                     PictureBufferDesc* input_pic, BlockLocation* loc) {
     const uint32_t input_origin_index = loc->input_origin_index;
     uint64_t       luma_fast_dist;
-    // 10bit lambda is shifted left by 4 to account for the difference in range between 8bit/10bit SSE. The 10bit variance function
-    // automatically shifts the variance so the variance of 10bit will match the range of 8bit. Therefore, the shifted lambda is not
-    // needed, and as such, the shift is nullified here so the lambda/distortion are properly proportioned.
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] >> 4 : ctx->full_lambda_md[SVT_8_BIT_MD];
+    // AV2 lambda is already bit-depth adjusted, so use the active MD lambda directly.
+    uint32_t               full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     ModeDecisionCandidate* cand = cand_bf->cand;
     PictureBufferDesc*     pred = cand_bf->pred;
     // Prediction
@@ -1051,8 +1049,11 @@ void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, u
         mds3_count[cidx] = MAX(min_mds3_nics, DIVIDE_AND_ROUND(mds3_count[cidx] * stage3_num, scale_denum));
     }
     uint32_t q_weight, q_weight_denom;
-    svt_aom_get_qp_based_th_scaling_factors(
-        scs->qp_based_th_scaling_ctrls.nic_max_qp_based_th_scaling, &q_weight, &q_weight_denom, qp);
+    svt_aom_get_qp_based_th_scaling_factors(scs->qp_based_th_scaling_ctrls.nic_max_qp_based_th_scaling,
+                                            &q_weight,
+                                            &q_weight_denom,
+                                            qp,
+                                            scs->static_config.encoder_bit_depth);
     for (CandClass cidx = 0; cidx < CAND_CLASS_TOTAL; ++cidx) {
         mds1_count[cidx] = MAX(min_mds1_nics, DIVIDE_AND_ROUND(mds1_count[cidx] * q_weight, q_weight_denom));
         mds2_count[cidx] = MAX(min_mds2_nics, DIVIDE_AND_ROUND(mds2_count[cidx] * q_weight, q_weight_denom));
@@ -1222,7 +1223,6 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
                        ModeDecisionCandidate* fast_candidate_array, uint32_t fast_cand_count,
                        PictureBufferDesc* input_pic, BlockLocation* loc, uint32_t cand_bf_start_index,
                        uint32_t max_buffers) {
-    const uint8_t apply_unipred_bias = pcs->scs->vq_ctrls.sharpness_ctrls.unipred_bias && pcs->ppcs->is_noise_level;
     // Set MD Staging fast_loop_core settings
     ctx->mds_do_ifs = (ctx->ifs_ctrls.level == IFS_MDS0);
     /* If the interpolation filter type is known, assign it, OW will be assigned in IFS search.
@@ -1291,9 +1291,6 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
             tot_processed_cand++;
 
-            if (apply_unipred_bias && SV1_is_inter_singleref_mode(cand_bf->cand->block_mi.mode)) {
-                *cand_bf->fast_cost = (*cand_bf->fast_cost * uni_psy_bias[pcs->ppcs->picture_qp]) / 100;
-            }
             if (*cand_bf->fast_cost < ctx->mds0_best_cost) {
                 ctx->mds0_best_cost  = *cand_bf->fast_cost;
                 ctx->mds0_best_class = cand->cand_class;
@@ -1376,7 +1373,7 @@ static void md_full_pel_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     // Mvcost params
     svt_mv_cost_param mv_cost_params;
     FrameHeader*      frm_hdr = &pcs->ppcs->frm_hdr;
-    uint32_t          rdmult  = ctx->full_lambda_md[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    uint32_t          rdmult  = ctx->rdmult[hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     svt_init_mv_cost_params(
         &mv_cost_params, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
     uint32_t cost;
@@ -1756,7 +1753,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
                             ctx,
                             &ref_mv,
                             frm_hdr->quantization_params.base_q_idx,
-                            ctx->full_lambda_md[SVT_8_BIT_MD],
+                            ctx->rdmult[SVT_8_BIT_MD],
                             0); // 10BIT not supported
     // Subpel variance params
     ms_params->var_params.vfp                = &svt_aom_mefn_ptr[ctx->blk_geom->bsize];
@@ -1812,16 +1809,16 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
         (md_subpel_ctrls.skip_zz_mv && best_mv.as_int == 0) || (ctx->blk_geom->sq_size <= md_subpel_ctrls.min_blk_sz);
     ms_params->var_params.bias_fp = md_subpel_ctrls.bias_fp;
     int besterr                   = subpel_search_method(ctx,
-                                       xd,
-                                       (const struct Av1Common* const)cm,
-                                       ms_params,
-                                       subpel_start_mv,
-                                       &best_mv,
-                                       &not_used,
-                                       &pred_sse,
-                                       pcs->ppcs->picture_qp,
-                                       ctx->blk_geom->bsize,
-                                       early_exit);
+                                                         xd,
+                                                         (const struct Av1Common* const)cm,
+                                                         ms_params,
+                                                         subpel_start_mv,
+                                                         &best_mv,
+                                                         &not_used,
+                                                         &pred_sse,
+                                                         pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
+                                                         ctx->blk_geom->bsize,
+                                                         early_exit);
     me_mv->x                      = best_mv.x;
     me_mv->y                      = best_mv.y;
 
@@ -1938,7 +1935,7 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
                     svt_mv_cost_param mv_cost_params;
                     FrameHeader*      frm_hdr = &pcs->ppcs->frm_hdr;
                     // Variance is computed for 8bit, so use 8bit lambda
-                    uint32_t rdmult = ctx->full_lambda_md[SVT_8_BIT_MD];
+                    uint32_t rdmult = ctx->rdmult[SVT_8_BIT_MD];
                     svt_init_mv_cost_params(
                         &mv_cost_params, ctx, &ctx->ref_mv, frm_hdr->quantization_params.base_q_idx, rdmult, hbd_md);
                     Mv best_mv;
@@ -2076,8 +2073,9 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
             }
         }
     }
-    uint32_t th = (ctx->ref_pruning_ctrls.check_closest_multiplier * (ctx->blk_geom->bheight * ctx->blk_geom->bwidth) *
-                   pcs->ppcs->picture_qp) /
+    const uint32_t blk_area = ctx->blk_geom->bheight * ctx->blk_geom->bwidth;
+    uint32_t       th       = (ctx->ref_pruning_ctrls.check_closest_multiplier * blk_area *
+                               pcs->ppcs->frm_hdr.quantization_params.base_q_idx) /
         24;
     if (ctx->ref_pruning_ctrls.check_closest_multiplier && early_inter_distortion_array[0] < th &&
         early_inter_distortion_array[REF_LIST_MAX_DEPTH] < th) {
@@ -2236,7 +2234,8 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
         svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.pme_qp_based_th_scaling,
                                                 &q_weight,
                                                 &q_weight_denom,
-                                                pcs->scs->static_config.qp);
+                                                pcs->scs->static_config.qp,
+                                                pcs->scs->static_config.encoder_bit_depth);
         full_pel_search_width  = MAX(3, DIVIDE_AND_ROUND(full_pel_search_width * q_weight, q_weight_denom));
         full_pel_search_height = MAX(3, DIVIDE_AND_ROUND(full_pel_search_height * q_weight, q_weight_denom));
     }
@@ -2591,7 +2590,7 @@ static uint64_t md_cfl_rd_pick_alpha(PictureControlSet* pcs, ModeDecisionCandida
     uint64_t full_dist[DIST_TOTAL][DIST_CALC_TOTAL];
     uint64_t coeff_bits;
 
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     // TODO: Update cost
     const int64_t mode_rd = 0;
     uint64_t      best_rd_uv[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
@@ -2772,7 +2771,7 @@ static void cfl_prediction(PictureControlSet* pcs, ModeDecisionCandidateBuffer* 
     const int8_t           non_cfl_angle_delta = cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_UV];
     const TxType           non_cfl_tx_type     = cand_bf->cand->transform_type_uv;
     if (!ctx->ind_uv_avail) {
-        uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+        uint32_t full_lambda                    = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
         cand_bf->cand->block_mi.cfl_alpha_idx   = 0;
         cand_bf->cand->block_mi.cfl_alpha_signs = 0;
         const uint64_t fast_rate                = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 0);
@@ -2935,7 +2934,7 @@ static void check_best_indepedant_cfl(PictureControlSet* pcs, PictureBufferDesc*
                                       uint64_t cb_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL],
                                       uint64_t cr_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL], uint64_t* cb_coeff_bits,
                                       uint64_t* cr_coeff_bits) {
-    uint32_t     full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t     full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     FrameHeader* frm_hdr     = &pcs->ppcs->frm_hdr;
     uint64_t     chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
     int          coeff_rate  = (int)(*cb_coeff_bits + *cr_coeff_bits);
@@ -3405,7 +3404,7 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
                       ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
                       : 0;
 
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     // Store original tx size and height b/c those may be modified if using subsampled residual
     const TxSize   tx_size_original   = tx_depth_to_tx_size[ctx->tx_depth][ctx->blk_geom->bsize];
     const uint32_t txbheight_original = SV1_tx_size_high[tx_size_original];
@@ -3447,7 +3446,8 @@ static void tx_type_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
         svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.txt_qp_based_th_scaling,
                                                 &q_weight,
                                                 &q_weight_denom,
-                                                pcs->scs->static_config.qp);
+                                                pcs->scs->static_config.qp,
+                                                pcs->scs->static_config.encoder_bit_depth);
         satd_early_exit_th = DIVIDE_AND_ROUND(satd_early_exit_th * q_weight, q_weight_denom);
     }
     int32_t  tx_type;
@@ -4054,7 +4054,7 @@ static void perform_tx_partitioning(ModeDecisionCandidateBuffer* cand_bf, ModeDe
                                     PictureControlSet* pcs, uint8_t start_tx_depth, uint8_t end_tx_depth,
                                     uint32_t qindex, uint64_t* y_coeff_bits,
                                     uint64_t y_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL]) {
-    uint32_t full_lambda         = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t           full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     PictureBufferDesc* input_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     const bool is_inter = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc) ? true
                                                                                                                : false;
@@ -4203,7 +4203,7 @@ static void perform_tx_partitioning(ModeDecisionCandidateBuffer* cand_bf, ModeDe
 static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                                uint8_t tx_search_skip_flag, uint32_t qindex, uint64_t* y_coeff_bits,
                                uint64_t y_full_distortion[DIST_TOTAL][DIST_CALC_TOTAL]) {
-    const uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    const uint32_t           full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     PictureBufferDesc* const input_pic = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     const bool is_inter    = (is_inter_mode(cand_bf->cand->block_mi.mode) || cand_bf->cand->block_mi.use_intrabc) ? true
                                                                                                                   : false;
@@ -4246,7 +4246,7 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
 
     // TX search
 
-    const int seg_qp = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
+    const int seg_qindex = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
         ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
         : 0;
 
@@ -4308,7 +4308,7 @@ static void perform_dct_dct_tx(PictureControlSet* pcs, ModeDecisionContext* ctx,
             &(((int32_t*)quant_coeff_ptr->y_buffer)[txb_1d_offset]),
             &(((int32_t*)recon_coeff_ptr->y_buffer)[txb_1d_offset]),
             qindex,
-            seg_qp,
+            seg_qindex,
             tx_size,
             &(cand_bf->eob.y[txb_itr]),
             COMPONENT_LUMA,
@@ -5222,7 +5222,7 @@ static void search_best_mds3_uv_mode(PictureControlSet* pcs, PictureBufferDesc* 
                                      uint32_t full_cand_count) {
     PictureParentControlSet* ppcs        = pcs->ppcs;
     FrameHeader*             frm_hdr     = &ppcs->frm_hdr;
-    uint32_t                 full_lambda = ctx->full_lambda_md[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    uint32_t                 full_lambda = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
 
     uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
     uint64_t distortion[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
@@ -5437,7 +5437,7 @@ static void search_best_independent_uv_mode(PictureControlSet* pcs, PictureBuffe
                                             uint32_t cu_chroma_origin_index, ModeDecisionContext* ctx) {
     PictureParentControlSet* ppcs        = pcs->ppcs;
     FrameHeader*             frm_hdr     = &ppcs->frm_hdr;
-    uint32_t                 full_lambda = ctx->full_lambda_md[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+    uint32_t                 full_lambda = ctx->rdmult[ctx->hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD];
     const TxSize             tx_size_uv  = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
 
     uint64_t coeff_rate[UV_PAETH_PRED + 1][(MAX_ANGLE_DELTA << 1) + 1];
@@ -5706,7 +5706,8 @@ static void post_mds0_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.nic_pruning_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->ppcs->scs->static_config.qp);
+                                            pcs->ppcs->scs->static_config.qp,
+                                            pcs->ppcs->scs->static_config.encoder_bit_depth);
     uint64_t mds1_class_th            = (pcs->slice_type == I_SLICE || pruning_ctrls.mds1_class_th == (uint64_t)~0)
                    ? (uint64_t)~0
                    : DIVIDE_AND_ROUND(pruning_ctrls.mds1_class_th * q_weight, q_weight_denom);
@@ -5773,7 +5774,8 @@ static void post_mds1_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.nic_pruning_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->ppcs->scs->static_config.qp);
+                                            pcs->ppcs->scs->static_config.qp,
+                                            pcs->ppcs->scs->static_config.encoder_bit_depth);
     const uint64_t mds2_cand_th = (pruning_ctrls.mds2_cand_base_th == (uint64_t)~0)
         ? pruning_ctrls.mds2_cand_base_th
         : DIVIDE_AND_ROUND(pruning_ctrls.mds2_cand_base_th * q_weight, q_weight_denom);
@@ -5851,7 +5853,8 @@ static void post_mds2_nic_pruning(PictureControlSet* pcs, ModeDecisionContext* c
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.nic_pruning_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->ppcs->scs->static_config.qp);
+                                            pcs->ppcs->scs->static_config.qp,
+                                            pcs->ppcs->scs->static_config.encoder_bit_depth);
     const uint64_t mds3_cand_th = (pruning_ctrls.mds3_cand_base_th == (uint64_t)~0)
         ? pruning_ctrls.mds3_cand_base_th
         : DIVIDE_AND_ROUND(pruning_ctrls.mds3_cand_base_th * q_weight, q_weight_denom);
@@ -6930,8 +6933,8 @@ static bool update_skip_nsq_based_on_split_rate(PictureControlSet* pcs, ModeDeci
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
-    const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
-                                                                          : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
+    const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
+                                                                          : ctx->rdmult_sb[SVT_8_BIT_MD];
     uint32_t       nsq_split_cost_th  = ctx->nsq_search_ctrls.nsq_split_cost_th;
     // Get the rate cost of splitting into the current NSQ shape.
     // If the cost of the split rate is significant, then the shape is unlikely to be selected.
@@ -7064,7 +7067,7 @@ static bool update_skip_nsq_based_on_sq_recon_dist(ModeDecisionContext* ctx, con
     BlkStruct* sq_blk_ptr = pc_tree->block_data[PART_N][0];
 
     // Derive the distortion/cost ratio
-    const uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    const uint32_t full_lambda     = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const uint64_t dist            = RDCOST(full_lambda, 0, sq_blk_ptr->full_dist);
     const uint64_t dist_cost_ratio = (dist * 100) / sq_blk_ptr->cost;
     const uint64_t min_ratio       = 50;
@@ -7692,8 +7695,8 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
-    const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
-                                                                          : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
+    const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
+                                                                          : ctx->rdmult_sb[SVT_8_BIT_MD];
     int64_t        above_split_rate   = svt_aom_partition_rate_cost(pcs->ppcs,
                                                            pc_tree->bsize,
                                                            mi_row,
@@ -7798,8 +7801,8 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
-    const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
-                                                                          : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
+    const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
+                                                                          : ctx->rdmult_sb[SVT_8_BIT_MD];
     // Loop over all shapes set to be tested at the current depth
     for (uint32_t shape_idx = 0; shape_idx < mds->tot_shapes; shape_idx++) {
         const Part shape           = mds->shapes[shape_idx];

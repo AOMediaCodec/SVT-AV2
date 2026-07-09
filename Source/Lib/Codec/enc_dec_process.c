@@ -145,17 +145,10 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
     ed_ctx->is_16bit        = scs->is_16bit_pipeline;
     ed_ctx->bit_depth       = scs->static_config.encoder_bit_depth;
     uint16_t tile_group_idx = ed_ctx->tile_group_index;
-    svt_aom_lambda_assign(pcs,
-                          &ed_ctx->pic_full_lambda[SVT_8_BIT_MD],
-                          SVT_EIGHT_BIT,
-                          pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
-                          true);
-
-    svt_aom_lambda_assign(pcs,
-                          &ed_ctx->pic_full_lambda[SVT_10_BIT_MD],
-                          SVT_TEN_BIT,
-                          pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
-                          true);
+    ed_ctx->pic_rdmult[SVT_8_BIT_MD] = svt_av2_compute_md_lambda(
+        pcs, pcs->ppcs->frm_hdr.quantization_params.base_q_idx, SVT_EIGHT_BIT);
+    ed_ctx->pic_rdmult[SVT_10_BIT_MD] =
+        svt_av2_compute_md_lambda(pcs, pcs->ppcs->frm_hdr.quantization_params.base_q_idx, SVT_TEN_BIT) << 4;
     if (segment_index == 0) {
         if (ed_ctx->tile_group_index == 0) {
             reset_segmentation_map(pcs->segmentation_neighbor_map);
@@ -1521,7 +1514,7 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
     const int sq_size = bwidth;
 
     if (ctx->depth_refinement_ctrls.cost_band_based_modulation) {
-        uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+        uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
         // cost-band-based modulation
         uint64_t max_cost = RDCOST(full_lambda, 16, ctx->depth_refinement_ctrls.max_cost_multiplier * bwidth * bheight);
@@ -1545,8 +1538,7 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
         const uint32_t lower_depth_split_cost_th = ctx->depth_refinement_ctrls.lower_depth_split_cost_th;
         // Skip testing NSQ shapes at parent depth if the rate cost of splitting is very low
         if (lower_depth_split_cost_th && pc_tree->parent->tested_blk[PART_N][0]) {
-            const uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
-                                                     : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
+            const uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
             const uint64_t split_rate  = svt_aom_partition_rate_cost(pcs->ppcs,
                                                                     pc_tree->parent->bsize,
                                                                     pc_tree->parent->mi_row,
@@ -1565,8 +1557,7 @@ static void update_pred_th_offset(PictureControlSet* pcs, ModeDecisionContext* c
     uint32_t split_cost_th = ctx->depth_refinement_ctrls.split_rate_th;
     // Skip testing child depth if the rate cost of splitting is high
     if (split_cost_th && pc_tree->tested_blk[PART_N][0]) {
-        const uint32_t full_lambda = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
-                                                 : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
+        const uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
         const uint64_t split_rate  = svt_aom_partition_rate_cost(pcs->ppcs,
                                                                 pc_tree->bsize,
                                                                 pc_tree->mi_row,
@@ -1621,7 +1612,8 @@ static void is_parent_to_current_deviation_small(PictureControlSet* pcs, ModeDec
             svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.depths_qp_based_th_scaling,
                                                     &q_weight,
                                                     &q_weight_denom,
-                                                    pcs->scs->static_config.qp);
+                                                    pcs->scs->static_config.qp,
+                                                    pcs->scs->static_config.encoder_bit_depth);
             s1_parent_to_current_th = s1_parent_to_current_th == (uint8_t)~0
                 ? MIN_SIGNED_VALUE
                 : DIVIDE_AND_ROUND(s1_parent_to_current_th * q_weight, q_weight_denom);
@@ -1639,8 +1631,7 @@ static void is_parent_to_current_deviation_small(PictureControlSet* pcs, ModeDec
 
         const int      bwidth      = SV1_block_size_wide[pc_tree->bsize];
         const int      bheight     = SV1_block_size_high[pc_tree->bsize];
-        const uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD]
-                                                 : ctx->full_lambda_md[SVT_8_BIT_MD];
+        const uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
         uint64_t max_cost = ctx->depth_refinement_ctrls.parent_max_cost_th_mult
             ? RDCOST(full_lambda,
@@ -1700,7 +1691,8 @@ static void is_child_to_current_deviation_small(PictureControlSet* pcs, ModeDeci
             svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.depths_qp_based_th_scaling,
                                                     &q_weight,
                                                     &q_weight_denom,
-                                                    pcs->scs->static_config.qp);
+                                                    pcs->scs->static_config.qp,
+                                                    pcs->scs->static_config.encoder_bit_depth);
             e1_sub_to_current_th = e1_sub_to_current_th == (uint8_t)~0
                 ? MIN_SIGNED_VALUE
                 : DIVIDE_AND_ROUND(e1_sub_to_current_th * q_weight, q_weight_denom);
@@ -1717,8 +1709,7 @@ static void is_child_to_current_deviation_small(PictureControlSet* pcs, ModeDeci
 
         int64_t child_to_current_deviation;
         child_cost                      = (child_cost / child_cnt) * 4;
-        const uint32_t full_lambda      = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
-                                                      : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
+        const uint32_t full_lambda      = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
         const uint64_t child_split_rate = svt_aom_partition_rate_cost(pcs->ppcs,
                                                                       pc_tree->bsize,
                                                                       pc_tree->mi_row,
@@ -2000,27 +1991,11 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
 
 #if CONFIG_EXTQUANT
         frm_hdr->quantization_params.base_q_idx = (uint16_t)CLIP3(
-            (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
-                                                 scs->static_config.encoder_bit_depth),
-            (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
-                                                 scs->static_config.encoder_bit_depth),
-            q);
+            (int32_t)scs->static_config.min_qp_allowed, (int32_t)scs->static_config.max_qp_allowed, q);
 
-        ppcs->picture_qp = (uint8_t)CLIP3(
-            (int32_t)scs->static_config.min_qp_allowed,
-            (int32_t)scs->static_config.max_qp_allowed,
-            (int32_t)((frm_hdr->quantization_params.base_q_idx + 2 -
-                       MAXQ_OFFSET * (scs->static_config.encoder_bit_depth - SVT_EIGHT_BIT)) >>
-                      2));
 #else
         frm_hdr->quantization_params.base_q_idx = (uint8_t)CLIP3(
-            (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed],
-            (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed],
-            q);
-
-        ppcs->picture_qp = (uint8_t)CLIP3((int32_t)scs->static_config.min_qp_allowed,
-                                          (int32_t)scs->static_config.max_qp_allowed,
-                                          (frm_hdr->quantization_params.base_q_idx + 2) >> 2);
+            (int32_t)scs->static_config.min_qp_allowed, (int32_t)scs->static_config.max_qp_allowed, q);
 #endif
 
         // set initial SB base_q_idx values
@@ -2577,7 +2552,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     }
 
                     pcs->ppcs->av1x->rdmult =
-                        ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD];
+                        ed_ctx->pic_rdmult[(ed_ctx->bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD];
                     svt_release_object(pcs->ppcs->me_data_wrapper);
                     pcs->ppcs->me_data_wrapper = (ObjectWrapper*)NULL;
                     pcs->ppcs->pa_me_data      = NULL;

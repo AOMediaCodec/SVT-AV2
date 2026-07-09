@@ -577,19 +577,42 @@ void svt_av2_fill_lr_rates(ModeCosts* mode_costs, FRAME_CONTEXT* fc) {
 // The AVM rdmult_from_q2_num selection (commented out below on master) is
 // uncommented with those substitutions. RDMULT_FROM_Q2_NUM/_AI/_LD/_DEN live in
 // rc_process.h (guarded by USE_AV2_RDOQ to select AVM vs SVT values).
-int av2_compute_rd_mult_based_on_qindex(const AV2_COMMON *cm, int qindex, int key_freq_max, int lag_in_frames) {
+//int av2_compute_rd_mult_based_on_qindex(const AV2_COMMON *cm, int qindex, int key_freq_max, int lag_in_frames) {
+//  const int rdmult_from_q2_num =
+//      (key_freq_max == 0
+//           ? RDMULT_FROM_Q2_NUM_AI
+//           : (lag_in_frames == 0 ? RDMULT_FROM_Q2_NUM_LD
+//                                            : RDMULT_FROM_Q2_NUM));
+//  const int q =
+//      av2_dc_quant_QTX(qindex, 0, cm->seq_params.base_y_dc_delta_q,
+//                       cm->seq_params.bit_depth);
+//  int64_t rdmult = ROUND_POWER_OF_TWO_64(
+//      (int64_t)((int64_t)q * q * rdmult_from_q2_num / RDMULT_FROM_Q2_DEN),
+//      2 * QUANT_TABLE_BITS);
+//  switch (cm->seq_params.bit_depth) {
+//    case AVM_BITS_8: break;
+//    case AVM_BITS_10: rdmult = ROUND_POWER_OF_TWO(rdmult, 4); break;
+//    case AVM_BITS_12: rdmult = ROUND_POWER_OF_TWO(rdmult, 8); break;
+//    default:
+//      assert(0 && "bit_depth should be AVM_BITS_8, AVM_BITS_10 or AVM_BITS_12");
+//      return -1;
+//  }
+//  return (int)(rdmult > 0 ? rdmult : 1);
+//}
+int av2_compute_rd_mult_based_on_qindex_bit_depth(
+    const AV2_COMMON *cm, int qindex, int key_freq_max, int lag_in_frames,
+    int bit_depth) {
   const int rdmult_from_q2_num =
       (key_freq_max == 0
            ? RDMULT_FROM_Q2_NUM_AI
            : (lag_in_frames == 0 ? RDMULT_FROM_Q2_NUM_LD
                                             : RDMULT_FROM_Q2_NUM));
-  const int q =
-      av2_dc_quant_QTX(qindex, 0, cm->seq_params.base_y_dc_delta_q,
-                       cm->seq_params.bit_depth);
+    const int q = av2_dc_quant_QTX(qindex, 0,
+                                                                 cm->seq_params.base_y_dc_delta_q, bit_depth);
   int64_t rdmult = ROUND_POWER_OF_TWO_64(
       (int64_t)((int64_t)q * q * rdmult_from_q2_num / RDMULT_FROM_Q2_DEN),
       2 * QUANT_TABLE_BITS);
-  switch (cm->seq_params.bit_depth) {
+    switch (bit_depth) {
     case AVM_BITS_8: break;
     case AVM_BITS_10: rdmult = ROUND_POWER_OF_TWO(rdmult, 4); break;
     case AVM_BITS_12: rdmult = ROUND_POWER_OF_TWO(rdmult, 8); break;
@@ -598,6 +621,12 @@ int av2_compute_rd_mult_based_on_qindex(const AV2_COMMON *cm, int qindex, int ke
       return -1;
   }
   return (int)(rdmult > 0 ? rdmult : 1);
+}
+
+int av2_compute_rd_mult_based_on_qindex(const AV2_COMMON *cm, int qindex,
+                                        int key_freq_max, int lag_in_frames) {
+  return av2_compute_rd_mult_based_on_qindex_bit_depth(
+      cm, qindex, key_freq_max, lag_in_frames, cm->seq_params.bit_depth);
 }
 // av2_compute_rd_mult passes key_freq_max=1, lag_in_frames=1 to select the
 // general RDMULT_FROM_Q2_NUM case, preserving master's original behavior.

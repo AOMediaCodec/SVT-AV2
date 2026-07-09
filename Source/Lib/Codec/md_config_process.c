@@ -1291,7 +1291,8 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
                 svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.intra_bc_mesh_qp_scaling,
                                                         &q_weight,
                                                         &q_weight_denom,
-                                                        pcs->scs->static_config.qp);
+                                                        pcs->scs->static_config.qp,
+                                                        pcs->scs->static_config.encoder_bit_depth);
 
                 MeshPattern* mesh_patterns = intraBC_ctrls->mesh_patterns;
 

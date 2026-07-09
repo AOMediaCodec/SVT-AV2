@@ -20,16 +20,14 @@
 
 #if CONFIG_EXTQUANT
 static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
-    int qmin = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.min_qp_allowed,
-                                           scs->static_config.encoder_bit_depth);
-    int qmax = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.max_qp_allowed,
-                                           scs->static_config.encoder_bit_depth);
+    int qmin = scs->static_config.min_qp_allowed;
+    int qmax = scs->static_config.max_qp_allowed;
     return (uint16_t)CLIP3(qmin, qmax, qindex);
 }
 #else
 static uint8_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
-    int qmin = quantizer_to_qindex[scs->static_config.min_qp_allowed];
-    int qmax = quantizer_to_qindex[scs->static_config.max_qp_allowed];
+    int qmin = scs->static_config.min_qp_allowed;
+    int qmax = scs->static_config.max_qp_allowed;
     return (uint8_t)CLIP3(qmin, qmax, qindex);
 }
 #endif
@@ -69,7 +67,7 @@ static int get_gf_active_quality_tpl_la(RATE_CONTROL* rc, int q, SvtBitDepth bit
     ASSIGN_MINQ_TABLE(bit_depth, arfgf_low_motion_minq);
     ASSIGN_MINQ_TABLE(bit_depth, arfgf_high_motion_minq);
     return get_active_quality(
-        q, rc->gfu_boost, BOOST_GF_LOW_TPL_LA, BOOST_GF_HIGH_TPL_LA, arfgf_low_motion_minq, arfgf_high_motion_minq);
+        q, rc->gfu_boost, BOOST_GF_LOW, BOOST_GF_HIGH, arfgf_low_motion_minq, arfgf_high_motion_minq);
 }
 
 static int get_gf_high_motion_quality(int q, SvtBitDepth bit_depth) {
@@ -1651,7 +1649,7 @@ static int get_gfu_q_tpl(RATE_CONTROL* rc, int target_active_quality, SvtBitDept
 
     int q              = rc->active_worst_quality;
     int active_quality = get_active_quality(
-        q, rc->gfu_boost, BOOST_GF_LOW_TPL_LA, BOOST_GF_HIGH_TPL_LA, arfgf_low_motion_minq, arfgf_high_motion_minq);
+        q, rc->gfu_boost, BOOST_GF_LOW, BOOST_GF_HIGH, arfgf_low_motion_minq, arfgf_high_motion_minq);
 
     int prev_dif = abs(target_active_quality - active_quality);
     while (abs(target_active_quality - active_quality) > 4 && abs(target_active_quality - active_quality) <= prev_dif) {
@@ -1661,7 +1659,7 @@ static int get_gfu_q_tpl(RATE_CONTROL* rc, int target_active_quality, SvtBitDept
             q++;
         }
         active_quality = get_active_quality(
-            q, rc->gfu_boost, BOOST_GF_LOW_TPL_LA, BOOST_GF_HIGH_TPL_LA, arfgf_low_motion_minq, arfgf_high_motion_minq);
+            q, rc->gfu_boost, BOOST_GF_LOW, BOOST_GF_HIGH, arfgf_low_motion_minq, arfgf_high_motion_minq);
     }
     return q;
 }

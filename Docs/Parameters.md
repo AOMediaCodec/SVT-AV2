@@ -82,16 +82,14 @@ For more information on valid values for specific keys, refer to the [EbEncSetti
 
 | **Configuration file parameter** | **Command line**                 | **Range**  | **Default** | **Description**                                                                                                                                      |
 |----------------------------------|----------------------------------|------------|-------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **RateControlMode**              | --rc                             | [0-2]      | 0           | Rate control mode [0: CRF or CQP (if `--aq-mode` is 0) [Default], 1: VBR, 2: CBR]                                                                    |
-| **QP**                           | --qp                             | [1-63]     | 35          | Initial QP level value                                                                                                                               |
-| **CRF**                          | --crf                            | [1-70]     | 35          | Constant Rate Factor value, setting this value is similar to `--rc 0 --aq-mode 2 --qp x`. Compared to `--qp`, `--crf` can take a value up to 70, and can be set in 0.25 increments |
-| **CQP**                          | --cqp                            | [1-70]     | 35          | Constant Quality value, setting this value is similar to `--rc 0 --aq-mode 0 --qp x`. Compared to `--qp`, `--cqp` can take a value up to 70, and can be set in 0.25 increments |
+| **RateControlMode**              | --rc                             | [0-2]      | 0           | Rate control mode [0: CQP (fixed q-index), 1: VBR, 2: CBR]                                                                    |
+| **QP**                           | --qp                             | [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255] | 128 | Initial QP level value (converted to q-index internally with bit-depth offset) |
 | **TargetBitRate**                | --tbr                            | [1-100000] | 2000        | Target Bitrate (kbps), only applicable for VBR and CBR encoding, also accepts `b`, `k`, and `m` suffixes                                             |
 | **MaxBitRate**                   | --mbr                            | [1-100000] | 0           | Maximum Bitrate (kbps) only applicable for CRF encoding, also accepts `b`, `k`, and `m` suffixes                                                     |
 | **UseQpFile**                    | --use-q-file                     | [0-1]      | 0           | Overwrite the encoder default picture based QP assignments and use QP values from `--qp-file`                                                        |
-| **QpFile**                       | --qpfile                         | any string | Null        | Path to a file containing per picture QP value                                                                                                       |
-| **MaxQpAllowed**                 | --max-qp                         | [0-63]     | 63          | Maximum quantizer (lowest quality)                                                                                                                   |
-| **MinQpAllowed**                 | --min-qp                         | [0-63]     | 0           | Minimum quantizer (highest quality)                                                                                                                  |
+| **QpFile**                       | --qpfile                         | any string | Null        | Path to a file containing per picture QP value; supports negative values for 10/12-bit encoding                                                     |
+| **MaxQpAllowed**                 | --max-qp                         | [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255] | 255 | Maximum q-index (lowest quality); clamps the q-index within valid bit-depth range |
+| **MinQpAllowed**                 | --min-qp                         | [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255] | 0   | Minimum q-index (highest quality); clamps the q-index within valid bit-depth range |
 | **EnableVarianceBoost**          | --enable-variance-boost          | [0-1]      | 0           | Enable Variance Boost                                                                                                                                |
 | **VarianceBoostStrength**        | --variance-boost-strength        | [1-4]      | 2           | Set variance curve strength for Variance Boost feature [1: mild, 2: gentle [Default], 3: medium, 4: aggressive]                                      |
 | **VarianceOctile**               | --variance-octile                | [1-8]      | 5           | Set variance algorithm 8x8 block selectivity level [1: 1st octile, 4: median, 5: 5th octile [Default], 8: maximum]                                   |
@@ -129,6 +127,16 @@ For more information on valid values for specific keys, refer to the [EbEncSetti
 | **TemporalFilteringStrength**    | --tf-strength                    | [0-4]      | 3           | Manually adjust temporal filtering strength. Higher values = stronger temporal filtering                                                             |
 | **LuminanceQpBias**              | --luminance-qp-bias              | [0-100]    | 0           | Adjusts a frame's QP based on its average luma value                                                                                                 |
 | **Sharpness**                    | --sharpness                      | [-7-7]     | 0           | Bias towards decreased/increased sharpness                                                                                                           |
+
+### **QP and Q-index Ranges** and more information
+
+The SVT-AV2 encoder uses quantization parameters (QP) which are converted internally to q-index values. The valid q-index range depends on the encoder bit depth:
+
+| **Bit Depth** | **Q-index Range** | **Default QP** | **Effective Default Q-index** |
+|---------------|-------------------|----------------|--------------------------|
+| 8-bit         | 0-255             | 128            | 128                      |
+| 10-bit        | -48-255           | 128            | 176 (128 + 48)           |
+| 12-bit        | -96-255           | 128            | 224 (128 + 96)           |
 
 
 ### **UseFixedQIndexOffsets** and more information

@@ -111,10 +111,10 @@ class EncParamTestBase : public ::testing::Test {
         // special cases for parameter
         if (!param_name_str_.compare("max_qp_allowed")) {
             ctxt_.enc_params.rate_control_mode = SVT_AV2_RC_MODE_VBR;
-            ctxt_.enc_params.min_qp_allowed = MIN_QP_VALUE;
+            ctxt_.enc_params.min_qp_allowed = 0;
         } else if (!param_name_str_.compare("min_qp_allowed")) {
             ctxt_.enc_params.rate_control_mode = SVT_AV2_RC_MODE_VBR;
-            ctxt_.enc_params.max_qp_allowed = MAX_QP_VALUE;
+            ctxt_.enc_params.max_qp_allowed = 255;
         } else if (!param_name_str_.compare("profile")) {
             if (ctxt_.enc_params.profile == 0) {
                 /** profile(0) requires YUV420 */

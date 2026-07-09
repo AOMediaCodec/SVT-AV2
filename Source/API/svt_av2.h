@@ -97,7 +97,7 @@ typedef struct SvtBufferHeaderType {
 
     // pic info
     uint8_t           temporal_layer_index;
-    uint32_t          qp;
+    int32_t           qp;
     uint32_t          avg_qp;
     SvtAv2PictureType pic_type;
     uint64_t          luma_sse;

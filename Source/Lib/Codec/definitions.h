@@ -85,8 +85,6 @@ typedef struct {
 typedef struct SharpnessCtrls {
     uint8_t scene_transition;
     uint8_t tf;
-    uint8_t unipred_bias;
-    uint8_t ifs;
     uint8_t cdef;
     uint8_t restoration;
     uint8_t rdoq;
@@ -1138,8 +1136,8 @@ typedef enum FrameContextIndex {
 #define QINDEX_RANGE (MAXQ - MINQ + 1)
 #define QINDEX_BITS 8
 #endif
-#define MIN_QP_VALUE 0
-#define MAX_QP_VALUE 63
+#define MIN_QINDEX_VALUE MINQ
+#define MAX_QINDEX_VALUE MAXQ
 
 // av1_loopfilter.h
 #define MAX_LOOP_FILTER 63

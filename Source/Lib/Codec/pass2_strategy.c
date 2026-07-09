@@ -931,15 +931,9 @@ void svt_aom_set_rc_param(SequenceControlSet* scs) {
     enc_ctx->rc_cfg.mode                 = scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_VBR
                         ? AOM_VBR
                         : (scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR ? AOM_CBR : AOM_Q);
-#if CONFIG_EXTQUANT
-    enc_ctx->rc_cfg.best_allowed_q  = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.min_qp_allowed,
-                                                                          scs->static_config.encoder_bit_depth);
-    enc_ctx->rc_cfg.worst_allowed_q = (int32_t)svt_av2_quantizer_to_qindex(scs->static_config.max_qp_allowed,
-                                                                           scs->static_config.encoder_bit_depth);
-#else
-    enc_ctx->rc_cfg.best_allowed_q  = (int32_t)quantizer_to_qindex[scs->static_config.min_qp_allowed];
-    enc_ctx->rc_cfg.worst_allowed_q = (int32_t)quantizer_to_qindex[scs->static_config.max_qp_allowed];
-#endif
+
+    enc_ctx->rc_cfg.best_allowed_q  = (int32_t)scs->static_config.min_qp_allowed;
+    enc_ctx->rc_cfg.worst_allowed_q = (int32_t)scs->static_config.max_qp_allowed;
 
     if (scs->static_config.gop_constraint_rc) {
         enc_ctx->rc_cfg.over_shoot_pct  = 0;

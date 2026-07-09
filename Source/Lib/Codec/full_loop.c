@@ -940,7 +940,13 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                int16_t dc_sign_context, const TranLow* coeff_ptr, const MacroblockPlane* p,
                                TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, uint16_t* eob, const QuantParam* qparam,
                                TxSize tx_size, TxType tx_type, bool is_inter, uint8_t use_sharpness,
-                               uint8_t delta_q_present, uint8_t picture_qp, uint32_t lambda, int plane) {
+                               uint8_t delta_q_present,
+#if CONFIG_EXTQUANT
+                               uint16_t qindex,
+#else
+                               uint8_t qindex,
+#endif
+                               uint32_t lambda, int plane) {
     SequenceControlSet*    scs        = pcs->scs;
     bool                   allintra   = scs->allintra;
     bool                   rtc        = scs->static_config.rtc;
@@ -968,11 +974,8 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const int32_t       sharpness_val = CLIP3(0, 7, pcs->scs->static_config.sharpness);
     const int           rshift        = MAX(2, (int)sharpness_val);
     if (use_sharpness && delta_q_present && plane == 0) {
-#if CONFIG_EXTQUANT
-        int diff = ctx->sb_ptr->qindex - svt_av2_quantizer_to_qindex(picture_qp, ctx->encoder_bit_depth);
-#else
-        int diff = ctx->sb_ptr->qindex - quantizer_to_qindex[picture_qp];
-#endif
+        int diff = ctx->sb_ptr->qindex - qindex;
+
         if (diff < 0) {
             sharpness = 1;
             rweight   = 0;
@@ -1507,7 +1510,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
                            is_inter,
                            scs->vq_ctrls.sharpness_ctrls.rdoq,
                            pcs->ppcs->frm_hdr.delta_q_params.delta_q_present,
-                           pcs->ppcs->picture_qp,
+                           pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                            lambda,
                            (component_type == COMPONENT_LUMA) ? 0 : 1);
     }
@@ -1570,7 +1573,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
     cand_bf->u_has_coeff = 0;
     cand_bf->v_has_coeff = 0;
     int16_t* chroma_residual_ptr;
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
     ctx->three_quad_energy = 0;
 
@@ -1653,9 +1656,9 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                        PLANE_TYPE_UV,
                                        pf_shape);
 
-            int32_t seg_qp               = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
-                              ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
-                              : 0;
+            int32_t seg_qindex           = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
+                ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
+                : 0;
             cand_bf->quant_dc.u[txb_itr] = svt_aom_quantize_inv_quantize(
                 pcs,
                 ctx,
@@ -1663,7 +1666,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 &(((int32_t*)cand_bf->quant->u_buffer)[txb_1d_offset]),
                 &(((int32_t*)cand_bf->rec_coeff->u_buffer)[txb_1d_offset]),
                 chroma_qindex,
-                seg_qp,
+                seg_qindex,
                 tx_size_uv,
                 &cand_bf->eob.u[txb_itr],
                 COMPONENT_CHROMA_CB,
@@ -1854,9 +1857,9 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                                        cand_bf->cand->transform_type_uv,
                                        PLANE_TYPE_UV,
                                        pf_shape);
-            int32_t seg_qp               = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
-                              ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
-                              : 0;
+            int32_t seg_qindex           = pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled
+                ? pcs->ppcs->frm_hdr.segmentation_params.feature_data[ctx->blk_ptr->segment_id][SEG_LVL_ALT_Q]
+                : 0;
             cand_bf->quant_dc.v[txb_itr] = svt_aom_quantize_inv_quantize(
                 pcs,
                 ctx,
@@ -1864,7 +1867,7 @@ void svt_aom_full_loop_uv(PictureControlSet* pcs, ModeDecisionContext* ctx, Mode
                 &(((int32_t*)cand_bf->quant->v_buffer)[txb_1d_offset]),
                 &(((int32_t*)cand_bf->rec_coeff->v_buffer)[txb_1d_offset]),
                 chroma_qindex,
-                seg_qp,
+                seg_qindex,
                 tx_size_uv,
                 &cand_bf->eob.v[txb_itr],
                 COMPONENT_CHROMA_CR,
