@@ -457,7 +457,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->luma_txb_skip_context,
                 md_ctx->luma_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
+                md_ctx->rdmult[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
                 true);
         }
 
@@ -538,7 +538,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->cb_txb_skip_context,
                 md_ctx->cb_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
+                md_ctx->rdmult[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
                 true);
 
             //**********************************
@@ -585,7 +585,7 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
                 md_ctx->cr_txb_skip_context,
                 md_ctx->cr_dc_sign_context,
                 blk_ptr->block_mi.mode,
-                md_ctx->full_lambda_md[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
+                md_ctx->rdmult[(bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD],
                 true);
         }
 

@@ -412,7 +412,7 @@ typedef struct PictureControlSet {
     // 0: off, 1: on, 2: on (more aggressive)
     uint8_t  approx_inter_rate;
     uint8_t  skip_intra;
-    uint16_t lambda_weight;
+
     // scaled input picture is only used in loop restoration for recon size is
     // different with input frame when reference scaling is enabled
     PictureBufferDesc* scaled_input_pic;
@@ -754,7 +754,6 @@ typedef struct PictureParentControlSet {
     bool      scene_change_flag;
     int8_t    transition_present; // -1: not computed
     bool      end_of_sequence_flag;
-    uint8_t   picture_qp;
     uint32_t  tot_qindex;
     uint32_t  valid_qindex_area;
     uint8_t   avg_qp;

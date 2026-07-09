@@ -71,11 +71,9 @@ uint8_t svt_aom_get_nsq_geom_level_default(EncMode enc_mode, InputCoeffLvl coeff
 uint8_t svt_aom_get_nsq_geom_level_rtc(EncMode enc_mode);
 uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode);
 
-uint8_t svt_aom_get_nsq_search_level_default(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl,
-                                             uint32_t qp);
-uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl,
-                                         uint32_t qp);
-uint8_t svt_aom_get_nsq_search_level_allintra(PictureControlSet* pcs, EncMode enc_mode, uint32_t qp);
+uint8_t svt_aom_get_nsq_search_level_default(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl);
+uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl);
+uint8_t svt_aom_get_nsq_search_level_allintra(EncMode enc_mode);
 uint8_t get_inter_compound_level(EncMode enc_mode);
 uint8_t svt_aom_get_inter_intra_level(EncMode enc_mode, uint8_t transition_present);
 void    svt_aom_set_nsq_geom_ctrls(ModeDecisionContext* ctx, uint8_t nsq_geom_level, uint8_t* allow_HVA_HVB,
@@ -91,4 +89,4 @@ uint8_t svt_aom_get_tpl_synthesizer_block_size(int8_t tpl_level, uint32_t pictur
 
 void svt_aom_set_mfmv_config(SequenceControlSet* scs);
 void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, uint32_t* ret_q_weight,
-                                             uint32_t* ret_q_weight_denom, uint32_t qp);
+                                             uint32_t* ret_q_weight_denom, uint32_t qindex, uint32_t encoder_bit_depth);

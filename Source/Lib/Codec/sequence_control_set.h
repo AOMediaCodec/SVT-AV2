@@ -291,12 +291,6 @@ typedef struct SequenceControlSet {
     ResizePendingParams resize_pending_params;
     // Specifies whether to use List1 for BASE frame(s) or not
     bool list0_only_base;
-    // Control if feature levels are directly modulated using the sequence QP.
-    // 0: No seq QP modulation
-    // 1: Enable only high-QP modulation (apply conservative offsets to high QP)
-    // 2: (Default) Enable all QP modulation (apply conservative offsets to high QP, aggressive offsets to low QP)
-    // 3: Enable only low-QP modulaiton (apply aggressive offsets to low QP)
-    uint8_t seq_qp_mod;
     // Control per tool whether we use the qp in calculating the scaling factors for the exponential QP-based function
     // 0: Automatically assign 1 to ret_q_weight and to ret_q_weight_denom.
     // 1: Use the qp to calculate ret_q_weight and to ret_q_weight_denom.

@@ -786,17 +786,12 @@ ConfigDescription config_entry_rc[] = {
     // Rate Control
     {RATE_CONTROL_ENABLE_TOKEN,
      "Rate control mode, default is 0 [0: CRF or CQP (if `--aq-mode` is 0), 1: VBR, 2: CBR]"},
-    {QP_TOKEN, "Initial QP level value, default is 35 [1-63]"},
-    {QP_LONG_TOKEN, "Initial QP level value, default is 35 [1-63]"},
-    {CRF_LONG_TOKEN,
-     "Constant Rate Factor value, setting this value is similar to `--rc 0 --aq-mode 2 --qp "
-     "x`.  Compared to `--qp`, `--crf` can take a value up to 70, and can be set in 0.25 increments, default is 35 "
-     "[1-70]"},
-    {CQP_LONG_TOKEN,
-     "Constant Quality value, setting this value is similar to `--rc 0 --aq-mode 0 --qp "
-     "x`.  Compared to `--qp`, `--cqp` can take a value up to 70, and can be set in 0.25 increments, default is 35 "
-     "[1-70]"},
-
+    {QP_TOKEN,
+     "Initial q-index value, default is 128 (effective: 8-bit 128, 10-bit 176, 12-bit 224), range depends "
+     "on bit-depth [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255]"},
+    {QP_LONG_TOKEN,
+     "Initial q-index value, default is 128 (effective: 8-bit 128, 10-bit 176, 12-bit 224), range depends "
+     "on bit-depth [8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255]"},
     {TARGET_BIT_RATE_TOKEN,
      "Target Bitrate (kbps), only applicable for VBR and CBR encoding, default is 7000 [1-100000]"},
     {MAX_BIT_RATE_TOKEN, "Maximum Bitrate (kbps) only applicable for CRF encoding, default is 0 [1-100000]"},
@@ -804,8 +799,13 @@ ConfigDescription config_entry_rc[] = {
      "Overwrite the encoder default picture based QP assignments and use QP values from "
      "`--qp-file`, default is 0 [0-1]"},
     {QP_FILE_NEW_TOKEN, "Path to a file containing per picture QP value separated by newlines"},
-    {MAX_QP_TOKEN, "Maximum (highest) quantizer, only applicable for VBR and CBR, default is 63 [1-63]"},
-    {MIN_QP_TOKEN, "Minimum (lowest) quantizer, only applicable for VBR and CBR, default is 1 [1-63]"},
+    {MAX_QP_TOKEN,
+     "Maximum (highest) q-index, only applicable for VBR and CBR, default is 255, range depends on bit-depth "
+     "[8-bit: 0-255, 10-bit: -48-255, 12-bit: -96-255]"},
+    {MIN_QP_TOKEN,
+     "Minimum (lowest) q-index, only applicable for VBR and CBR, default depends on bit-depth [8-bit: 0, "
+     "10-bit: -48, 12-bit: -96], range depends on bit-depth [8-bit: 0-255, 10-bit: -48-255, "
+     "12-bit: -96-255]"},
 
     {ADAPTIVE_QP_ENABLE_NEW_TOKEN,
      "Set adaptive QP level, default is 2 [0: off, 1: variance base using AV1 segments, 2: deltaq "

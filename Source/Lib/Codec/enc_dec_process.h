@@ -43,7 +43,7 @@ typedef struct EncDecContext {
     PictureBufferDesc* input_sample16bit_buffer;
     // temporary buffers for decision making of LF (LPF_PICK_FROM_FULL_IMAGE).
     // Since recon switches between reconPtr and referencePtr, the temporary buffers sizes used the referencePtr's which has padding,...
-    uint32_t pic_full_lambda[2];
+    uint32_t pic_rdmult[2];
 
     //  Context Variables---------------------------------
     BlkStruct* blk_ptr;

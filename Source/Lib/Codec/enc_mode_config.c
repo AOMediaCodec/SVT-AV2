@@ -5,6 +5,7 @@
 #include "aom_dsp_rtcd.h"
 #include "mode_decision.h"
 #include "coding_loop.h"
+#include "utility.h"
 #include "avm_compat/av2/encoder/pickcdef.h" // CDEF_FULL_SEARCH
 
 #define LOW_8x8_DIST_VAR_TH 25000
@@ -14,11 +15,16 @@
 static const uint8_t angular_pred_level[MAX_INTRA_LEVEL] = {0, 1, 2, 2, 3, 4, 4, 4, 4, 0};
 
 void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, uint32_t* ret_q_weight,
-                                             uint32_t* ret_q_weight_denom, uint32_t qp) {
+                                             uint32_t* ret_q_weight_denom, uint32_t qindex,
+                                             uint32_t encoder_bit_depth) {
     if (enable_qp_based_th_scaling) {
-        // limit scaling for low QPs to 10/63 to avoid extreme actions. 10 chosen arbitrarily.
-        uint32_t q_weight       = MAX(10, qp);
-        uint32_t q_weight_denom = MAX_QP_VALUE;
+        // Convert internal offset qindex back to external domain (0-255) before computing QP
+        const uint32_t offset          = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
+        const uint32_t external_qindex = qindex - offset;
+        const uint16_t qp              = external_qindex >> 2; // Now guarantees 0-63 range
+        // limit scaling for low QPs to avoid extreme actions.
+        uint32_t q_weight       = MAX(40, qp);
+        uint32_t q_weight_denom = 63;
         // The QP boundary where we change from exponential to linear scaling was chosen so that the scaling will
         // be more aggressive for lower QP and so there would not be a large jump between the two methods.
         // Scaling(QP=45) = 45/63 = 0.714
@@ -247,7 +253,8 @@ static void set_hme_search_params(PictureParentControlSet* pcs, MeContext* me_ct
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.hme_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->scs->static_config.qp);
+                                            pcs->scs->static_config.qp,
+                                            pcs->scs->static_config.encoder_bit_depth);
     me_ctx->hme_l0_sa.sa_min.width  = MAX(8,
                                          DIVIDE_AND_ROUND(me_ctx->hme_l0_sa.sa_min.width * q_weight, q_weight_denom));
     me_ctx->hme_l0_sa.sa_min.height = MAX(8,
@@ -390,8 +397,11 @@ static void set_me_search_params(SequenceControlSet* scs, PictureParentControlSe
         me_ctx->me_sa.sa_max = (SearchArea){8, 1};
     }
     uint32_t q_weight, q_weight_denom;
-    svt_aom_get_qp_based_th_scaling_factors(
-        scs->qp_based_th_scaling_ctrls.me_qp_based_th_scaling, &q_weight, &q_weight_denom, scs->static_config.qp);
+    svt_aom_get_qp_based_th_scaling_factors(scs->qp_based_th_scaling_ctrls.me_qp_based_th_scaling,
+                                            &q_weight,
+                                            &q_weight_denom,
+                                            scs->static_config.qp,
+                                            scs->static_config.encoder_bit_depth);
     me_ctx->me_sa.sa_min.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.width * q_weight, q_weight_denom));
     me_ctx->me_sa.sa_min.height = MAX(3, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.height * q_weight, q_weight_denom));
     me_ctx->me_sa.sa_max.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_max.width * q_weight, q_weight_denom));
@@ -740,7 +750,8 @@ static void tf_set_me_hme_params_oq(MeContext* me_ctx, PictureParentControlSet* 
         svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.tf_me_qp_based_th_scaling,
                                                 &q_weight,
                                                 &q_weight_denom,
-                                                pcs->scs->static_config.qp);
+                                                pcs->scs->static_config.qp,
+                                                pcs->scs->static_config.encoder_bit_depth);
         me_ctx->me_sa.sa_min.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.width * q_weight, q_weight_denom));
         me_ctx->me_sa.sa_min.height = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_min.height * q_weight, q_weight_denom));
         me_ctx->me_sa.sa_max.width  = MAX(8, DIVIDE_AND_ROUND(me_ctx->me_sa.sa_max.width * q_weight, q_weight_denom));
@@ -2702,6 +2713,18 @@ static bool dimensions_require_8x8(const uint16_t aligned_width, const uint16_t 
     return true;
 }
 
+// Some MD heuristics were tuned against the legacy 0..63 QP scale. Normalize EXTQUANT qindex to
+// the 8-bit qindex domain before using qindex / 4 as a legacy-QP approximation.
+static uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth) {
+#if CONFIG_EXTQUANT
+    const int32_t qindex_offset = bit_depth > SVT_EIGHT_BIT ? MAXQ_OFFSET * ((int32_t)bit_depth - SVT_EIGHT_BIT) : 0;
+    return (uint32_t)CLIP3(MINQ, MAXQ_8_BITS, (int32_t)qindex - qindex_offset);
+#else
+    (void)bit_depth;
+    return qindex;
+#endif
+}
+
 static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                              uint8_t depth_removal_level) {
     DepthRemovalCtrls* depth_removal_ctrls = &ctx->depth_removal_ctrls;
@@ -2721,13 +2744,14 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
 
         int8_t qp_scale_factor = 0;
 
+        uint16_t base_q_idx            = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+        uint32_t normalized_base_q_idx = normalize_qindex_to_8bit(base_q_idx,
+                                                                  pcs->scs->static_config.encoder_bit_depth);
+
         // modulate the depth-removal level using: (1) tpl-information, specifically the SB delta-qp, and (2) the high-freq information
         if (pcs->ppcs->frm_hdr.delta_q_params.delta_q_present || pcs->ppcs->r0_delta_qp_md) {
-#if CONFIG_EXTQUANT
-            int diff = ctx->sb_ptr->qindex - svt_av2_quantizer_to_qindex(pcs->ppcs->picture_qp, ctx->encoder_bit_depth);
-#else
-            int diff = ctx->sb_ptr->qindex - quantizer_to_qindex[pcs->ppcs->picture_qp];
-#endif
+            int diff = ctx->sb_ptr->qindex - base_q_idx;
+
             if (diff <= -12) {
                 depth_removal_level = MAX(0, (int)depth_removal_level - 4);
             } else if (diff <= -6) {
@@ -2945,7 +2969,7 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             }
 
             //dev_16x16_to_8x8_th , dev_32x32_to_16x16_th = f(me_8x8_cost_variance)
-            me_8x8_cost_variance /= MAX((MAX(63 - (pcs->ppcs->picture_qp + 10), 1)), 1);
+            me_8x8_cost_variance /= MAX((MAX(63 - ((normalized_base_q_idx >> 2) + 10), 1)), 1);
             if (me_8x8_cost_variance < LOW_8x8_DIST_VAR_TH) {
                 dev_16x16_to_8x8_th = dev_16x16_to_8x8_th << 2;
             } else if (me_8x8_cost_variance < HIGH_8x8_DIST_VAR_TH) {
@@ -2957,8 +2981,8 @@ static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisio
             }
 
             //dev_16x16_to_8x8_th , dev_32x32_to_16x16_th = f(QP)
-            dev_16x16_to_8x8_th *= MAX((MAX(63 - (pcs->ppcs->picture_qp + 10), 1) >> 4), 1) * qp_scale_factor;
-            dev_32x32_to_16x16_th *= MAX((MAX(63 - (pcs->ppcs->picture_qp + 10), 1) >> 4), 1) * qp_scale_factor;
+            dev_16x16_to_8x8_th *= MAX((MAX(63 - ((normalized_base_q_idx >> 2) + 10), 1) >> 4), 1) * qp_scale_factor;
+            dev_32x32_to_16x16_th *= MAX((MAX(63 - ((normalized_base_q_idx >> 2) + 10), 1) >> 4), 1) * qp_scale_factor;
             // dev_32x32_to_8x8_th = f(dev_32x32_to_16x16_th); a bit higher
             dev_32x32_to_8x8_th = (dev_32x32_to_16x16_th * ((1 << 2) + 1)) >> 2;
 
@@ -3684,11 +3708,11 @@ static void set_interpolation_search_level_ctrls(ModeDecisionContext* ctx, uint8
 }
 
 static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext* ctx, uint8_t cand_reduction_level,
-                                     const uint32_t picture_qp, uint32_t me_8x8_cost_variance,
-                                     uint32_t me_64x64_distortion, uint8_t l0_was_skip, uint8_t l1_was_skip,
-                                     uint8_t ref_skip_perc) {
+                                     const uint32_t qindex, uint32_t me_8x8_cost_variance, uint32_t me_64x64_distortion,
+                                     uint8_t l0_was_skip, uint8_t l1_was_skip, uint8_t ref_skip_perc) {
     CandReductionCtrls* cand_reduction_ctrls = &ctx->cand_reduction_ctrls;
     const bool          is_not_last_layer    = !pcs->ppcs->is_highest_layer;
+    const uint32_t      normalized_qindex = normalize_qindex_to_8bit(qindex, pcs->scs->static_config.encoder_bit_depth);
     switch (cand_reduction_level) {
     case 0:
         // redundant_cand_level
@@ -3843,8 +3867,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         // reduce_unipred_candidates
         cand_reduction_ctrls->reduce_unipred_candidates = (pcs->ppcs->is_highest_layer ||
                                                            ((l0_was_skip && l1_was_skip && ref_skip_perc > 35) &&
-                                                            me_8x8_cost_variance < (500 * picture_qp) &&
-                                                            me_64x64_distortion < (500 * picture_qp)))
+                                                            me_8x8_cost_variance < (125 * normalized_qindex) &&
+                                                            me_64x64_distortion < (125 * normalized_qindex)))
             ? 2
             : 1;
         break;
@@ -3874,8 +3898,8 @@ static void set_cand_reduction_ctrls(PictureControlSet* pcs, ModeDecisionContext
         // reduce_unipred_candidates
         cand_reduction_ctrls->reduce_unipred_candidates = (pcs->ppcs->is_highest_layer ||
                                                            ((l0_was_skip && l1_was_skip && ref_skip_perc > 35) &&
-                                                            me_8x8_cost_variance < (500 * picture_qp) &&
-                                                            me_64x64_distortion < (500 * picture_qp)))
+                                                            me_8x8_cost_variance < (125 * normalized_qindex) &&
+                                                            me_64x64_distortion < (125 * normalized_qindex)))
             ? 2
             : 1;
 
@@ -4120,8 +4144,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 0;
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = (uint64_t)~0;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = (uint8_t)~0;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4150,8 +4172,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 0;
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 50;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = (uint8_t)~0;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4180,8 +4200,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 0;
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 30;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = (uint8_t)~0;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4210,8 +4228,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 0;
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 25;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = (uint8_t)~0;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4240,8 +4256,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 0;
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = (uint8_t)~0;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4270,8 +4284,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 0;
             nic_pruning_ctrls->mds2_relative_dev_th     = 0;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = (uint8_t)~0;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4301,7 +4313,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
 
-            nic_pruning_ctrls->merge_inter_cands_mult = 4;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4330,8 +4341,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 1;
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 15;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = 4;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4360,8 +4369,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 1;
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 3;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = 4;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4391,8 +4398,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 1;
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 1;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = 4;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4422,8 +4427,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 1;
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 1;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = 4;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4453,8 +4456,6 @@ uint8_t svt_aom_set_nic_controls(ModeDecisionContext* ctx, uint8_t nic_level) {
             nic_pruning_ctrls->mds2_cand_th_rank_factor = 1;
             nic_pruning_ctrls->mds2_relative_dev_th     = 5;
             nic_pruning_ctrls->mds3_cand_base_th        = 1;
-
-            nic_pruning_ctrls->merge_inter_cands_mult = 4;
         }
         md_staging_mode = MD_STAGING_MODE_1;
         break;
@@ -4862,7 +4863,8 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.nsq_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->scs->static_config.qp);
+                                            pcs->scs->static_config.qp,
+                                            pcs->scs->static_config.encoder_bit_depth);
     nsq_search_ctrls->component_multiple_th = DIVIDE_AND_ROUND(nsq_search_ctrls->component_multiple_th * q_weight,
                                                                q_weight_denom);
     nsq_search_ctrls->nsq_split_cost_th     = DIVIDE_AND_ROUND(nsq_search_ctrls->nsq_split_cost_th * q_weight,
@@ -5990,7 +5992,8 @@ static void get_max_block_size_allintra(PictureControlSet* pcs, ModeDecisionCont
     svt_aom_get_qp_based_th_scaling_factors(pcs->scs->qp_based_th_scaling_ctrls.cap_max_size_qp_based_th_scaling,
                                             &q_weight,
                                             &q_weight_denom,
-                                            pcs->scs->static_config.qp);
+                                            pcs->scs->static_config.qp,
+                                            pcs->scs->static_config.encoder_bit_depth);
 
     uint16_t var_th_cap = (base_var_th_cap == (uint16_t)~0)
         ? base_var_th_cap
@@ -6090,7 +6093,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     uint8_t                  pd_pass              = ctx->pd_pass;
     PictureParentControlSet* ppcs                 = pcs->ppcs;
     const uint8_t            sc_class1            = ppcs->sc_class1;
-    const uint32_t           picture_qp           = ppcs->picture_qp;
+
     uint32_t                 me_8x8_cost_variance = (uint32_t)~0;
     uint32_t                 me_64x64_distortion  = (uint32_t)~0;
     uint8_t                  l0_was_skip = 0, l1_was_skip = 0;
@@ -6101,7 +6104,7 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     set_cand_reduction_ctrls(pcs,
                              ctx,
                              pd_pass == PD_PASS_0 ? 0 : pcs->cand_reduction_level,
-                             picture_qp,
+                             ppcs->frm_hdr.quantization_params.base_q_idx,
                              me_8x8_cost_variance,
                              me_64x64_distortion,
                              l0_was_skip,
@@ -6288,7 +6291,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     uint8_t                  pd_pass              = ctx->pd_pass;
     PictureParentControlSet* ppcs                 = pcs->ppcs;
     const uint8_t            sc_class1            = ppcs->sc_class1;
-    const uint32_t           picture_qp           = ppcs->picture_qp;
+
     uint32_t                 me_8x8_cost_variance = (uint32_t)~0;
     uint32_t                 me_64x64_distortion  = (uint32_t)~0;
     uint8_t                  l0_was_skip = 0, l1_was_skip = 0;
@@ -6300,7 +6303,7 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     set_cand_reduction_ctrls(pcs,
                              ctx,
                              pd_pass == PD_PASS_0 ? 0 : pcs->cand_reduction_level,
-                             picture_qp,
+                             ppcs->frm_hdr.quantization_params.base_q_idx,
                              me_8x8_cost_variance,
                              me_64x64_distortion,
                              l0_was_skip,
@@ -6487,7 +6490,8 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
 void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     EncMode        enc_mode             = pcs->enc_mode;
     uint8_t        pd_pass              = ctx->pd_pass;
-    const uint32_t picture_qp           = pcs->ppcs->picture_qp;
+    PictureParentControlSet* ppcs                 = pcs->ppcs;
+
     uint32_t       me_8x8_cost_variance = (uint32_t)~0;
     uint32_t       me_64x64_distortion  = (uint32_t)~0;
     uint8_t        l0_was_skip = 0, l1_was_skip = 0;
@@ -6498,7 +6502,7 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     set_cand_reduction_ctrls(pcs,
                              ctx,
                              pd_pass == PD_PASS_0 ? 0 : pcs->cand_reduction_level,
-                             picture_qp,
+                             ppcs->frm_hdr.quantization_params.base_q_idx,
                              me_8x8_cost_variance,
                              me_64x64_distortion,
                              l0_was_skip,
@@ -6770,8 +6774,7 @@ uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode) {
     return nsq_geom_level;
 }
 
-uint8_t svt_aom_get_nsq_search_level_default(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl,
-                                             uint32_t qp) {
+uint8_t svt_aom_get_nsq_search_level_default(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl) {
     int nsq_search_level;
 
     if (enc_mode <= ENC_M0) {
@@ -6820,41 +6823,15 @@ uint8_t svt_aom_get_nsq_search_level_default(PictureControlSet* pcs, EncMode enc
         nsq_search_level = MAX(nsq_search_level - 3, 1);
     }
 
-    // If NSQ search is off, don't apply QP offsets
+    // If NSQ search is off, don't apply q-index offsets
     if (nsq_search_level == 0) {
         return nsq_search_level;
     }
 
-    const uint8_t seq_qp_mod = pcs->scs->seq_qp_mod;
-    // offset level based on sequence QP
-    if (seq_qp_mod) {
-        if (enc_mode <= ENC_M6) {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 39) {
-                nsq_search_level = nsq_search_level + 3 > 19 ? 0 : nsq_search_level + 3;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 45) {
-                nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 48) {
-                nsq_search_level = nsq_search_level + 1 > 19 ? 0 : nsq_search_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 59) {
-                nsq_search_level = MAX(nsq_search_level - 1, 1);
-            }
-        } else {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 39) {
-                nsq_search_level = nsq_search_level + 3 > 19 ? 0 : nsq_search_level + 3;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 43) {
-                nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 48) {
-                nsq_search_level = nsq_search_level + 1 > 19 ? 0 : nsq_search_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 56) {
-                nsq_search_level = MAX(nsq_search_level - 1, 1);
-            }
-        }
-    }
     return nsq_search_level;
 }
 
-uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl,
-                                         uint32_t qp) {
+uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mode, InputCoeffLvl coeff_lvl) {
     int nsq_search_level;
 
     if (enc_mode <= ENC_M0) {
@@ -6901,40 +6878,14 @@ uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mod
         nsq_search_level = MAX(nsq_search_level - 3, 1);
     }
 
-    // If NSQ search is off, don't apply QP offsets
+    // If NSQ search is off, don't apply q-index offsets
     if (nsq_search_level == 0) {
         return nsq_search_level;
-    }
-
-    const uint8_t seq_qp_mod = pcs->scs->seq_qp_mod;
-    // offset level based on sequence QP
-    if (seq_qp_mod) {
-        if (enc_mode <= ENC_M6) {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 39) {
-                nsq_search_level = nsq_search_level + 3 > 19 ? 0 : nsq_search_level + 3;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 45) {
-                nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 48) {
-                nsq_search_level = nsq_search_level + 1 > 19 ? 0 : nsq_search_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 59) {
-                nsq_search_level = MAX(nsq_search_level - 1, 1);
-            }
-        } else {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 39) {
-                nsq_search_level = nsq_search_level + 3 > 19 ? 0 : nsq_search_level + 3;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 43) {
-                nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 48) {
-                nsq_search_level = nsq_search_level + 1 > 19 ? 0 : nsq_search_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 56) {
-                nsq_search_level = MAX(nsq_search_level - 1, 1);
-            }
-        }
     }
     return nsq_search_level;
 }
 
-uint8_t svt_aom_get_nsq_search_level_allintra(PictureControlSet* pcs, EncMode enc_mode, uint32_t qp) {
+uint8_t svt_aom_get_nsq_search_level_allintra(EncMode enc_mode) {
     int nsq_search_level;
 
     if (enc_mode <= ENC_M0) {
@@ -6954,32 +6905,6 @@ uint8_t svt_aom_get_nsq_search_level_allintra(PictureControlSet* pcs, EncMode en
     // If NSQ search is off, don't apply offsets
     if (nsq_search_level == 0) {
         return nsq_search_level;
-    }
-
-    const uint8_t seq_qp_mod = pcs->scs->seq_qp_mod;
-    // offset level based on sequence QP
-    if (seq_qp_mod) {
-        if (enc_mode <= ENC_M5) {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 39) {
-                nsq_search_level = nsq_search_level + 3 > 19 ? 0 : nsq_search_level + 3;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 45) {
-                nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 48) {
-                nsq_search_level = nsq_search_level + 1 > 19 ? 0 : nsq_search_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 59) {
-                nsq_search_level = MAX(nsq_search_level - 1, 1);
-            }
-        } else {
-            if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 39) {
-                nsq_search_level = nsq_search_level + 3 > 19 ? 0 : nsq_search_level + 3;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 43) {
-                nsq_search_level = nsq_search_level + 2 > 19 ? 0 : nsq_search_level + 2;
-            } else if ((seq_qp_mod == 2 || seq_qp_mod == 3) && qp <= 48) {
-                nsq_search_level = nsq_search_level + 1 > 19 ? 0 : nsq_search_level + 1;
-            } else if ((seq_qp_mod == 1 || seq_qp_mod == 2) && qp > 56) {
-                nsq_search_level = MAX(nsq_search_level - 1, 1);
-            }
-        }
     }
     return nsq_search_level;
 }
@@ -7194,14 +7119,11 @@ uint8_t svt_aom_get_chroma_level_allintra(EncMode enc_mode) {
 }
 
 uint8_t get_inter_compound_level(EncMode enc_mode) {
+    (void)enc_mode;
+
     uint8_t comp_level;
-    if (enc_mode <= ENC_M0) {
-        comp_level = 3;
-    } else if (enc_mode <= ENC_M2) {
-        comp_level = 4;
-    } else {
-        comp_level = 0;
-    }
+
+    comp_level = 0;
 
     return comp_level;
 }
@@ -7278,7 +7200,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     const uint32_t           hierarchical_levels = ppcs->hierarchical_levels;
     const bool               transition_present  = (ppcs->transition_present == 1);
     const bool               is_not_last_layer   = !ppcs->is_highest_layer;
-    const uint32_t           sq_qp               = scs->static_config.qp;
 
     //MFMV
     uint8_t mfmv_level = 0;
@@ -7349,11 +7270,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
     if (hierarchical_levels <= 2) {
         pcs->wm_level = enc_mode <= ENC_M6 ? pcs->wm_level : 0;
-    }
-    if (enc_mode <= ENC_M7 && scs->seq_qp_mod) {
-        if (sq_qp > 55 && (scs->seq_qp_mod == 1 || scs->seq_qp_mod == 2)) {
-            pcs->wm_level = pcs->wm_level == 1 ? pcs->wm_level : pcs->wm_level == 0 ? MAX_WARP_LVL : pcs->wm_level - 1;
-        }
     }
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
@@ -7546,7 +7462,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 
     //set the nsq_level
     pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_default(enc_mode, pcs->coeff_lvl);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_default(pcs, enc_mode, pcs->coeff_lvl, scs->static_config.qp);
+    pcs->nsq_search_level = svt_aom_get_nsq_search_level_default(pcs, enc_mode, pcs->coeff_lvl);
 
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
@@ -7567,12 +7483,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->txs_level = 0;
     }
 
-    // QP-banding
-    if (pcs->txs_level && scs->seq_qp_mod) {
-        if (sq_qp > 58 && (scs->seq_qp_mod == 1 || scs->seq_qp_mod == 2)) {
-            pcs->txs_level = pcs->txs_level == 1 ? pcs->txs_level : pcs->txs_level - 1;
-        }
-    }
 #if SHUT_TXT_TXS // txs default
     pcs->txs_level = 0;
 #endif
@@ -7753,31 +7663,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
 #if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
-    pcs->lambda_weight = 0;
-    if (pcs->scs->static_config.tune == TUNE_IQ) {
-        // Adjust lambda weight towards more favorable still-picture performance (from 128 to 200),
-        // with gradual ramp-down for the lowest and highest QPs
-        // Lower QP cutoff: QP 18 = (QP) * 4
-        // Upper QP cutoff: QP 39 = (63 - QP) * 3
-        pcs->lambda_weight = CLIP3(0, 72, MIN(ppcs->picture_qp * 4, (63 - ppcs->picture_qp) * 3)) + 128;
-    } else { // Tune 0 to 2
-        if (!(enc_mode <= ENC_MR)) {
-            if (!is_islice && ppcs->picture_qp >= 62) {
-                pcs->lambda_weight = 300;
-            } else if (ppcs->picture_qp >= 56) {
-                pcs->lambda_weight = 175;
-            } else if (ppcs->picture_qp >= 16) {
-                pcs->lambda_weight = 150;
-            }
-        }
-    }
-    // Extended CRF range (63.25 - 70), increase lambda weight toward further bit saving
-    // Max lambda weight increase: 28 * 28 = 784
-    // The multiplier of "28" was derived empirically to allow a smooth bitrate decrease as
-    // CRF increases from 63.25 (extended_crf_qindex_offset = 1) to 70 (extended_crf_qindex_offset = 4 * 7)
-    if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
-        pcs->lambda_weight += scs->static_config.extended_crf_qindex_offset * 28;
-    }
 
     uint8_t dlf_level = 0;
     if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
@@ -7807,7 +7692,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     const uint32_t           hierarchical_levels = ppcs->hierarchical_levels;
     const bool               transition_present  = (ppcs->transition_present == 1);
     const bool               is_not_last_layer   = !ppcs->is_highest_layer;
-    const uint32_t           sq_qp               = scs->static_config.qp;
     const bool               flat_rtc            = scs->use_flat_ipp;
     //MFMV
     uint8_t mfmv_level = 0;
@@ -7860,11 +7744,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     }
     if (hierarchical_levels <= 2) {
         pcs->wm_level = enc_mode <= ENC_M6 ? pcs->wm_level : 0;
-    }
-    if (enc_mode <= ENC_M6 && scs->seq_qp_mod) {
-        if (sq_qp > 55 && (scs->seq_qp_mod == 1 || scs->seq_qp_mod == 2)) {
-            pcs->wm_level = pcs->wm_level == 1 ? pcs->wm_level : pcs->wm_level == 0 ? MAX_WARP_LVL : pcs->wm_level - 1;
-        }
     }
 
     bool enable_wm = pcs->wm_level ? 1 : 0;
@@ -8055,7 +7934,7 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
 
     //set the nsq_level
     pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_rtc(enc_mode);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_rtc(pcs, enc_mode, pcs->coeff_lvl, scs->static_config.qp);
+    pcs->nsq_search_level = svt_aom_get_nsq_search_level_rtc(pcs, enc_mode, pcs->coeff_lvl);
 
     // Set the level for inter-intra level
     if (!is_islice && scs->seq_header.enable_interintra_compound) {
@@ -8076,12 +7955,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
         pcs->txs_level = is_islice ? 4 : 0;
     }
 
-    // QP-banding
-    if (pcs->txs_level && scs->seq_qp_mod) {
-        if (sq_qp > 58 && (scs->seq_qp_mod == 1 || scs->seq_qp_mod == 2)) {
-            pcs->txs_level = pcs->txs_level == 1 ? pcs->txs_level : pcs->txs_level - 1;
-        }
-    }
 #if SHUT_TXT_TXS // txs rtc
     pcs->txs_level = 0;
 #endif
@@ -8195,22 +8068,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
 
-    pcs->lambda_weight = 0;
-    if (pcs->scs->static_config.tune == TUNE_IQ) {
-        // Adjust lambda weight towards more favorable still-picture performance (from 128 to 200),
-        // with gradual ramp-down for the lowest and highest QPs
-        // Lower QP cutoff: QP 18 = (QP) * 4
-        // Upper QP cutoff: QP 39 = (63 - QP) * 3
-        pcs->lambda_weight = CLIP3(0, 72, MIN(ppcs->picture_qp * 4, (63 - pcs->ppcs->picture_qp) * 3)) + 128;
-    }
-    // Extended CRF range (63.25 - 70), increase lambda weight toward further bit saving
-    // Max lambda weight increase: 28 * 28 = 784
-    // The multiplier of "28" was derived empirically to allow a smooth bitrate decrease as
-    // CRF increases from 63.25 (extended_crf_qindex_offset = 1) to 70 (extended_crf_qindex_offset = 4 * 7)
-    if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
-        pcs->lambda_weight += scs->static_config.extended_crf_qindex_offset * 28;
-    }
-
     uint8_t dlf_level = 0;
     if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {
         EncMode dlf_enc_mode = enc_mode;
@@ -8231,7 +8088,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     EncMode                  enc_mode         = pcs->enc_mode;
     const ResolutionRange    input_resolution = ppcs->input_resolution;
     const uint8_t            fast_decode      = scs->static_config.fast_decode;
-    const uint32_t           sq_qp            = scs->static_config.qp;
     FrameHeader*             frm_hdr          = &ppcs->frm_hdr;
     const uint8_t            sc_class1        = ppcs->sc_class1;
     //MFMV
@@ -8348,7 +8204,7 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 
     //set the nsq_level
     pcs->nsq_geom_level   = svt_aom_get_nsq_geom_level_allintra(enc_mode);
-    pcs->nsq_search_level = svt_aom_get_nsq_search_level_allintra(pcs, enc_mode, scs->static_config.qp);
+    pcs->nsq_search_level = svt_aom_get_nsq_search_level_allintra(enc_mode);
 
     //set the txs level
     if (enc_mode <= ENC_M3) {
@@ -8359,12 +8215,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
         pcs->txs_level = 5;
     }
 
-    // QP-banding
-    if (pcs->txs_level && scs->seq_qp_mod) {
-        if (sq_qp > 58 && (scs->seq_qp_mod == 1 || scs->seq_qp_mod == 2)) {
-            pcs->txs_level = pcs->txs_level == 1 ? pcs->txs_level : pcs->txs_level - 1;
-        }
-    }
 #if SHUT_TXT_TXS // txs allintra
     pcs->txs_level = 0;
 #endif
@@ -8425,28 +8275,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
 #if USE_FIXED_PART
     pcs->pic_block_based_depth_refinement_level = 10; // pred depth only
 #endif
-
-    pcs->lambda_weight = 0;
-    if (pcs->scs->static_config.tune == TUNE_IQ) {
-        // Adjust lambda weight towards more favorable still-picture performance (from 128 to 200),
-        // with gradual ramp-down for the lowest and highest QPs
-        // Lower QP cutoff: QP 18 = (QP) * 4
-        // Upper QP cutoff: QP 39 = (63 - QP) * 3
-        pcs->lambda_weight = CLIP3(0, 72, MIN(ppcs->picture_qp * 4, (63 - ppcs->picture_qp) * 3)) + 128;
-    } else { // Tune 0 to 2
-        if (ppcs->picture_qp >= 56) {
-            pcs->lambda_weight = 175;
-        } else if (ppcs->picture_qp >= 16) {
-            pcs->lambda_weight = 150;
-        }
-    }
-    // Extended CRF range (63.25 - 70), increase lambda weight toward further bit saving
-    // Max lambda weight increase: 28 * 28 = 784
-    // The multiplier of "28" was derived empirically to allow a smooth bitrate decrease as
-    // CRF increases from 63.25 (extended_crf_qindex_offset = 1) to 70 (extended_crf_qindex_offset = 4 * 7)
-    if (scs->static_config.qp == MAX_QP_VALUE && scs->static_config.extended_crf_qindex_offset) {
-        pcs->lambda_weight += scs->static_config.extended_crf_qindex_offset * 28;
-    }
     // Set the dlf level
     uint8_t dlf_level = 0;
     if (pcs->scs->static_config.enable_dlf_flag && frm_hdr->allow_intrabc == 0) {

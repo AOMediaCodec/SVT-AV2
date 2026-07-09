@@ -17,23 +17,8 @@
 #include "enc_mode_config.h"
 #include "avm_compat/av2/encoder/block.h"
 
-#if CONFIG_EXTQUANT
-static const uint8_t quantizer_to_qindex[64] = {
-#else
-const uint8_t quantizer_to_qindex[64] = {
-#endif
-    0,   4,   8,   12,  16,  20,  24,  28,  32,  36,  40,  44,  48,  52,  56,  60,  64,  68,  72,  76,  80,  84,
-    88,  92,  96,  100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 148, 152, 156, 160, 164, 168, 172,
-    176, 180, 184, 188, 192, 196, 200, 204, 208, 212, 216, 220, 224, 228, 232, 236, 240, 244, 249, 255};
-
 const int percents[2][FIXED_QP_OFFSET_COUNT] = {
     {75, 70, 60, 20, 15, 0}, {76, 60, 30, 15, 8, 4} // libaom offsets
-};
-
-const uint8_t uni_psy_bias[64] = {
-    85, 85, 85, 85, 85,  85,  85,  85,  85,  85,  85,  85,  85,  85,  85,  85,  95,  95,  95,  95,  95, 95,
-    95, 95, 95, 95, 95,  95,  95,  95,  95,  95,  95,  95,  95,  95,  95,  95,  95,  95,  95,  95,  95, 95,
-    95, 95, 95, 95, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
 };
 
 static void mode_decision_context_dctor(Ptr p) {
@@ -261,7 +246,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         uint32_t mds2_count[CAND_CLASS_TOTAL];
         uint32_t mds3_count[CAND_CLASS_TOTAL];
         for (uint8_t pic_type = 0; pic_type < NICS_PIC_TYPE; pic_type++) {
-            for (uint8_t qp = MIN_QP_VALUE; qp <= MAX_QP_VALUE; qp++) {
+            for (uint16_t qp = scs->static_config.min_qp_allowed; qp <= scs->static_config.max_qp_allowed; qp++) {
                 svt_aom_set_nics(scs, &scaling_ctrls, mds1_count, mds2_count, mds3_count, pic_type, qp);
 
                 uint32_t nics = 0;
@@ -663,34 +648,27 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
 #define LAMBDA_MOD_INTRA_SCALING_FACTOR 138
 
 // Set the lambda for each sb.
-// When lambda tuning is on (blk_lambda_tuning), lambda of each block is set separately (full_lambda_md)
 // later in svt_aom_set_tuned_blk_lambda
-static void av1_lambda_assign_md(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    ctx->full_lambda_md[0] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, SVT_EIGHT_BIT);
-    ctx->full_lambda_md[1] = svt_aom_compute_rd_mult(pcs, ctx->qp_index, ctx->me_q_index, SVT_TEN_BIT);
+static void update_lambda(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    ctx->rdmult[0] = svt_av2_compute_md_lambda(pcs, ctx->qp_index, SVT_EIGHT_BIT);
+    ctx->rdmult[1] = svt_av2_compute_md_lambda(pcs, ctx->qp_index, SVT_TEN_BIT) << 4;
 
     if (!pcs->scs->static_config.rtc && pcs->scs->stats_based_sb_lambda_modulation) {
         if (pcs->temporal_layer_index > 0) {
             if (pcs->ref_intra_percentage < LAMBDA_MOD_INTRA_TH) {
-                ctx->full_lambda_md[0] = (ctx->full_lambda_md[0] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
-                ctx->full_lambda_md[1] = (ctx->full_lambda_md[1] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
+                ctx->rdmult[0] = (ctx->rdmult[0] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
+                ctx->rdmult[1] = (ctx->rdmult[1] * LAMBDA_MOD_INTRA_SCALING_FACTOR) >> 7;
             }
         }
     }
 
-    if (pcs->lambda_weight) {
-        ctx->full_lambda_md[0] = (uint32_t)((ctx->full_lambda_md[0] * (uint64_t)pcs->lambda_weight) >> 7);
-        ctx->full_lambda_md[1] = (uint32_t)((ctx->full_lambda_md[1] * (uint64_t)pcs->lambda_weight) >> 7);
-    }
-    ctx->full_lambda_md[1] *= 16;
-
     SequenceControlSet* scs          = pcs->scs;
     uint64_t            scale_factor = scs->static_config.lambda_scale_factors[pcs->ppcs->update_type];
-    ctx->full_lambda_md[0]           = (uint32_t)((ctx->full_lambda_md[0] * scale_factor) >> 7);
-    ctx->full_lambda_md[1]           = (uint32_t)((ctx->full_lambda_md[1] * scale_factor) >> 7);
+    ctx->rdmult[0]                   = (uint32_t)((ctx->rdmult[0] * scale_factor) >> 7);
+    ctx->rdmult[1]                   = (uint32_t)((ctx->rdmult[1] * scale_factor) >> 7);
 
-    ctx->full_sb_lambda_md[0] = ctx->full_lambda_md[0];
-    ctx->full_sb_lambda_md[1] = ctx->full_lambda_md[1];
+    ctx->rdmult_sb[0] = ctx->rdmult[0];
+    ctx->rdmult_sb[1] = ctx->rdmult[1];
 }
 
 void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* ctx, PictureControlSet* pcs,
@@ -749,23 +727,9 @@ void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControl
 
     ctx->me_q_index = me_sb_qp;
 
-    av1_lambda_assign_md(pcs, ctx);
+    update_lambda(pcs, ctx);
 
     ctx->hbd_pack_done = 0;
 
     return;
 }
-
-#if CONFIG_EXTQUANT
-uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth) {
-    switch (bitdepth) {
-    case SVT_EIGHT_BIT:
-        return (uint16_t)quantizer_to_qindex[qp];
-    case SVT_TEN_BIT:
-    case SVT_TWELVE_BIT:
-        return (uint16_t)(quantizer_to_qindex[qp] + MAXQ_OFFSET * (bitdepth - 8));
-    default:
-        return (uint16_t)quantizer_to_qindex[qp];
-    }
-}
-#endif // CONFIG_EXTQUANT

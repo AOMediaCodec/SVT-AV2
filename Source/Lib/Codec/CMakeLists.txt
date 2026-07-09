@@ -247,6 +247,7 @@ set(all_files
         rc_process.h
         rc_results.c
         rc_results.h
+        rc_tables.c
         rc_tables.h
         rc_tasks.c
         rc_tasks.h
@@ -386,6 +387,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/encodemv.c
         avm_compat/av2/encoder/rd.h
         avm_compat/av2/encoder/rd.c
+        avm_compat/av2/encoder/ratectrl.h
+        avm_compat/av2/encoder/ratectrl.c
         avm_compat/av2/encoder/block.h
         avm_compat/av2/encoder/encodemb.h
         avm_compat/av2/encoder/encodemb.c

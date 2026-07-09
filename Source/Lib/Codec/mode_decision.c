@@ -332,7 +332,7 @@ static void inter_intra_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
     uint8_t*  src_buf          = src_pic->y_buffer + (ctx->blk_org_x) + (ctx->blk_org_y) * src_pic->y_stride;
 
     uint8_t  bit_depth   = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
     uint32_t          bwidth  = ctx->blk_geom->bwidth;
     uint32_t          bheight = ctx->blk_geom->bheight;
@@ -2238,7 +2238,7 @@ uint8_t svt_aom_wm_motion_refinement(PictureControlSet* pcs, ModeDecisionContext
 
     // Set info used to get MV cost
     // TODO: Update mv_bit_cost function
-    uint32_t full_lambda   = ctx->full_lambda_md[SVT_8_BIT_MD]; // 8bit only
+    uint32_t full_lambda   = ctx->rdmult[SVT_8_BIT_MD]; // 8bit only
     int      error_per_bit = full_lambda >> RD_EPB_SHIFT;
     error_per_bit += (error_per_bit == 0);
     PictureBufferDesc*      input_pic          = ppcs->enhanced_pic; // 10BIT not supported
@@ -3014,7 +3014,7 @@ static void intra_bc_search(PictureControlSet* pcs, ModeDecisionContext* ctx, co
                             BlkStruct* blk_ptr, Mv* dv_cand, uint8_t* num_dv_cand) {
     IntraBcContext  x_st;
     IntraBcContext* x           = &x_st;
-    uint32_t        full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t        full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
     svt_memcpy(&x->crc_calculator, &pcs->crc_calculator, sizeof(pcs->crc_calculator));
     x->approx_inter_rate = ctx->approx_inter_rate;
@@ -3631,13 +3631,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     *candidate_total_count_ptr = cand_total_cnt;
 
     memset(ctx->md_stage_0_count, 0, CAND_CLASS_TOTAL * sizeof(uint32_t));
-    bool merge_inter_cands = 0;
-    if (ctx->nic_ctrls.pruning_ctrls.merge_inter_cands_mult != (uint8_t)~0) {
-        uint16_t th = (ctx->nic_ctrls.pruning_ctrls.merge_inter_cands_mult * (63 - pcs->scs->static_config.qp)) >> 1;
-        if ((MIN(ctx->md_me_dist, ctx->md_pme_dist) / (ctx->blk_geom->bwidth * ctx->blk_geom->bheight)) < th) {
-            merge_inter_cands = 1;
-        }
-    }
 
     for (uint32_t cand_i = 0; cand_i < cand_total_cnt; cand_i++) {
         ModeDecisionCandidate* cand = &ctx->fast_cand_array[cand_i];
@@ -3656,7 +3649,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
                 ctx->md_stage_0_count[CAND_CLASS_4]++;
             }
         } else { // INTER
-            if (cand->block_mi.mode == SV1_NEWMV || cand->block_mi.mode == SV1_NEW_NEWMV || merge_inter_cands) {
+            if (cand->block_mi.mode == SV1_NEWMV || cand->block_mi.mode == SV1_NEW_NEWMV) {
                 // MV Prediction
                 cand->cand_class = CAND_CLASS_2;
                 ctx->md_stage_0_count[CAND_CLASS_2]++;
@@ -3734,10 +3727,6 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 uint32_t cand_index = best_candidate_index_array[i];
 
                 uint64_t cost = *(buffer_ptr_array[cand_index]->full_cost);
-                if (scs->vq_ctrls.sharpness_ctrls.unipred_bias && pcs->ppcs->is_noise_level &&
-                    SV1_is_inter_singleref_mode(buffer_ptr_array[cand_index]->cand->block_mi.mode)) {
-                    cost = (cost * uni_psy_bias[pcs->ppcs->picture_qp]) / 100;
-                }
 
                 if (cost < lowest_cost) {
                     lowest_cost_index = cand_index;
@@ -3751,8 +3740,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
     blk_ptr->total_rate                  = cand_bf->total_rate;
     if (!(ctx->pd_pass == PD_PASS_1 && ctx->fixed_partition)) {
         // When lambda tuning is on, lambda of each block is set separately, however at interdepth decision the sb lambda is used
-        uint32_t full_lambda    = ctx->hbd_md ? ctx->full_sb_lambda_md[SVT_10_BIT_MD]
-                                              : ctx->full_sb_lambda_md[SVT_8_BIT_MD];
+        uint32_t full_lambda    = ctx->hbd_md ? ctx->rdmult_sb[SVT_10_BIT_MD] : ctx->rdmult_sb[SVT_8_BIT_MD];
         ctx->blk_ptr->cost      = RDCOST(full_lambda, cand_bf->total_rate, cand_bf->full_dist);
         ctx->blk_ptr->full_dist = cand_bf->full_dist;
     }
@@ -4007,15 +3995,13 @@ void aom_av1_set_ssim_rdmult(ModeDecisionContext* ctx, PictureControlSet* pcs, c
     }
     geom_mean_of_scale = pow(geom_mean_of_scale, (1.0 / num_of_mi));
     if (!pcs->ppcs->blk_lambda_tuning) {
-        ctx->full_lambda_md[SVT_8_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
-        ctx->full_lambda_md[SVT_10_BIT_MD] =
-            (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
+        ctx->rdmult[SVT_8_BIT_MD]  = (uint32_t)((double)ctx->ed_ctx->pic_rdmult[SVT_8_BIT_MD] * geom_mean_of_scale +
+                                                0.5);
+        ctx->rdmult[SVT_10_BIT_MD] = (uint32_t)((double)ctx->ed_ctx->pic_rdmult[SVT_10_BIT_MD] * geom_mean_of_scale +
+                                                0.5);
     } else {
-        ctx->full_lambda_md[SVT_8_BIT_MD] = (uint32_t)((double)ctx->full_lambda_md[SVT_8_BIT_MD] * geom_mean_of_scale +
-                                                       0.5);
-        ctx->full_lambda_md[SVT_10_BIT_MD] =
-            (uint32_t)((double)ctx->full_lambda_md[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
+        ctx->rdmult[SVT_8_BIT_MD]  = (uint32_t)((double)ctx->rdmult[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
+        ctx->rdmult[SVT_10_BIT_MD] = (uint32_t)((double)ctx->rdmult[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
     }
 }
 
@@ -4051,10 +4037,8 @@ void svt_aom_set_tuned_blk_lambda(ModeDecisionContext* ctx, PictureControlSet* p
 
     geom_mean_of_scale = exp(geom_mean_of_scale / base_block_count);
 
-    ctx->full_lambda_md[SVT_8_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
-    ctx->full_lambda_md[SVT_10_BIT_MD] =
-        (uint32_t)((double)ctx->ed_ctx->pic_full_lambda[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
+    ctx->rdmult[SVT_8_BIT_MD]  = (uint32_t)((double)ctx->ed_ctx->pic_rdmult[SVT_8_BIT_MD] * geom_mean_of_scale + 0.5);
+    ctx->rdmult[SVT_10_BIT_MD] = (uint32_t)((double)ctx->ed_ctx->pic_rdmult[SVT_10_BIT_MD] * geom_mean_of_scale + 0.5);
 
     if (ppcs->scs->static_config.tune == TUNE_SSIM || ppcs->scs->static_config.tune == TUNE_IQ ||
         ppcs->scs->static_config.tune == TUNE_MS_SSIM) {

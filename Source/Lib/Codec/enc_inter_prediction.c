@@ -441,7 +441,7 @@ static void pick_wedge(PictureControlSet* pcs, ModeDecisionContext* ctx, const B
                        const int16_t* const residual1, const int16_t* const diff10, int8_t* const best_wedge_sign,
                        int8_t* const best_wedge_index) {
     uint8_t            hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    uint32_t           full_lambda = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t           full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     PictureBufferDesc* src_pic     = hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
     const int          bw          = SV1_block_size_wide[bsize];
     const int          bh          = SV1_block_size_high[bsize];
@@ -507,7 +507,7 @@ int64_t pick_wedge_fixed_sign(PictureControlSet* pcs, ModeDecisionContext* ctx, 
                               int8_t* const best_wedge_index) {
     //const MACROBLOCKD *const xd = &x->e_mbd;
 
-    uint32_t  full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t  full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int bw          = SV1_block_size_wide[bsize];
     const int bh          = SV1_block_size_high[bsize];
     const int N           = bw * bh;
@@ -554,7 +554,7 @@ static void pick_interinter_seg(PictureControlSet* pcs, ModeDecisionContext* ctx
                                 InterInterCompoundData* interinter_comp, const BlockSize bsize, const uint8_t* const p0,
                                 const uint8_t* const p1, const int16_t* const residual1, const int16_t* const diff10) {
     uint8_t           hbd_md      = ctx->hbd_md == SVT_DUAL_BIT_MD ? SVT_8_BIT_MD : ctx->hbd_md;
-    uint32_t          full_lambda = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t          full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int         bw          = SV1_block_size_wide[bsize];
     const int         bh          = SV1_block_size_high[bsize];
     const int         N           = 1 << svt_num_pels_log2_lookup[bsize];
@@ -653,7 +653,7 @@ void model_rd_for_sb_with_curvfit(PictureControlSet* pcs, ModeDecisionContext* c
     // we need to divide by 8 before sending to modeling function.
     const int bd_round = 0;
 
-    uint32_t full_lambda = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t full_lambda = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
     int64_t rate_sum = 0;
     int64_t dist_sum = 0;
@@ -952,7 +952,7 @@ static void model_rd_for_sb(PictureControlSet* pcs, PictureBufferDesc* predictio
 // the luma pred will be marked invalid.
 static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                         ModeDecisionCandidateBuffer* cand_bf, PictureBufferDesc* ref_pic_list0,
-                                        PictureBufferDesc* ref_pic_list1, uint8_t hbd_md, uint8_t bit_depth) {
+                                        PictureBufferDesc* ref_pic_list1, uint8_t hbd_md) {
     SequenceControlSet* scs               = pcs->scs;
     const uint32_t      encoder_bit_depth = scs->static_config.encoder_bit_depth;
 
@@ -970,17 +970,11 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
                 (cand_bf->cand->block_mi.mv[1].x % 8 == 0) && (cand_bf->cand->block_mi.mv[1].y % 8 == 0)) &&
         pcs->ppcs->is_not_scaled;
 
-    uint32_t full_lambda_divided = hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] >> (2 * (bit_depth - 8))
-                                          : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t full_lambda = hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
 
     NeighborArrayUnit* recon_neigh_y  = hbd_md ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y;
     NeighborArrayUnit* recon_neigh_cb = hbd_md ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb;
     NeighborArrayUnit* recon_neigh_cr = hbd_md ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr;
-
-    static const uint32_t ifs_smooth_bias[] = {
-        130, 130, 130, 130, 130, 130, 130, 130, 130, 130, 130, 130, 130, 130, 130, 130, 120, 120, 120, 120, 120, 120,
-        120, 120, 120, 120, 120, 120, 120, 120, 120, 120, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 110,
-        110, 110, 110, 110, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100};
 
     assert(av1_is_interp_needed_md(&cand_bf->cand->block_mi, pcs, ctx->blk_geom->bsize));
 
@@ -998,7 +992,7 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
 
         // Interpolation filter doesn't affect the fullpel prediction
         if (is_fp) {
-            tmp_rd = RDCOST(full_lambda_divided, tmp_rs, 0);
+            tmp_rd = RDCOST(full_lambda, tmp_rs, 0);
         } else {
             /*
              * Skip the prediction if the interp_filter matches the current interp_filter
@@ -1049,13 +1043,7 @@ static void interpolation_filter_search(PictureControlSet* pcs, ModeDecisionCont
                             hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 
             // Add distortion/rate cost to the signaling cost
-            tmp_rd = RDCOST(full_lambda_divided, tmp_rs + tmp_rate, tmp_dist);
-        }
-
-        if (scs->vq_ctrls.sharpness_ctrls.ifs && pcs->ppcs->is_noise_level) {
-            if (filter == EIGHTTAP_SMOOTH) {
-                tmp_rd = (tmp_rd * ifs_smooth_bias[pcs->ppcs->picture_qp]) / 100;
-            }
+            tmp_rd = RDCOST(full_lambda, tmp_rs + tmp_rate, tmp_dist);
         }
 
         // Update best interpoaltion filter
@@ -2380,7 +2368,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     }
 
     ModeDecisionCandidate* const cand        = cand_bf->cand;
-    const uint8_t                bit_depth   = hbd_md ? pcs->scs->static_config.encoder_bit_depth : SVT_EIGHT_BIT;
+
     const uint8_t                is_compound = SV1_is_inter_compound_mode(cand->block_mi.mode);
 
     PictureBufferDesc* ref_pic_list0 = svt_aom_get_ref_pic_buffer(pcs, cand->block_mi.ref_frame[0]);
@@ -2396,7 +2384,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         !cand_bf->cand->block_mi.use_intrabc && // intrabc always uses BILINEAR
         av1_is_interp_needed_md(&cand_bf->cand->block_mi, pcs, ctx->blk_geom->bsize)) {
         interpolation_filter_search(
-            pcs, ctx, cand_bf, ref_pic_list0, ref_pic_list1, hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD, bit_depth);
+            pcs, ctx, cand_bf, ref_pic_list0, ref_pic_list1, hbd_md ? SVT_10_BIT_MD : SVT_8_BIT_MD);
     }
     uint32_t component_mask = ctx->mds_do_chroma ? PICTURE_BUFFER_DESC_FULL_MASK : PICTURE_BUFFER_DESC_LUMA_MASK;
     // Skip luma prediction if

@@ -371,7 +371,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     //uint64_t      y_coeff_bits  = 0;
     uint64_t      cb_coeff_bits = 0;
     uint64_t      cr_coeff_bits = 0;
-    uint32_t      full_lambda   = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    uint32_t      rdmult        = ctx->hbd_md ? ctx->rdmult[SVT_10_BIT_MD] : ctx->rdmult[SVT_8_BIT_MD];
     const int32_t is_inter      = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
     cand_bf->full_dist          = 0;
     // Set Skip Flag
@@ -444,20 +444,15 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
 #if USE_AV2_RDOQ
     // RDOQ needs cost tables, base lambda, and a scratch coef_info buffer
     // on the MACROBLOCK. SVT keeps the tables on MdRateEstimationContext
-    // (per-thread MD ctx) and the lambda in ctx->full_lambda_md; just point
+    // (per-thread MD ctx) and the lambda in ctx->rdmult; just point
     // x at them. coef_info is a per-coefficient parity-hiding scratch buffer
     // sized for MAX_TX_SQUARE (64x64 = 4096 entries). The init loop in
     // av2_optimize_txb_new clears coef_info[0..eob) unconditionally even
     // though parity hiding is off in SVT, so the pointer must be valid.
-    // _Thread_local because MD runs on multiple worker threads.
     x->coef_info   = ctx->rdoq_coef_info_buf;
     x->coeff_costs = ctx->md_rate_est_ctx->coeff_costs;
     x->mode_costs  = ctx->md_rate_est_ctx->mode_costs;
-    (void)full_lambda;
-    x->rdmult    = av2_compute_rd_mult_based_on_qindex(pcs->ppcs->av2_cm,
-                                                       pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
-                                                       pcs->scs->allintra ? 0 : 1,
-                                                       pcs->scs->static_config.pred_structure == 1 ? 0 : 1);
+    x->rdmult      = (int)rdmult;
 
     // Point pd->above/left_entropy_context at SVT's MD neighbor arrays
     // so the vendored av2_get_entropy_contexts (restored in rd.c) can

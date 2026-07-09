@@ -553,7 +553,7 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
         }
         output_stream_ptr->p_app_private        = pcs->ppcs->input_ptr->p_app_private;
         output_stream_ptr->temporal_layer_index = pcs->ppcs->temporal_layer_index;
-        output_stream_ptr->qp                   = pcs->ppcs->picture_qp;
+        output_stream_ptr->qp                   = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
         output_stream_ptr->avg_qp               = pcs->ppcs->avg_qp;
         if (pcs->ppcs->compute_psnr) {
             output_stream_ptr->luma_sse = pcs->ppcs->luma_sse;
@@ -677,12 +677,9 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                 stat_struct.total_num_bits = pcs->ppcs->total_num_bits;
             }
             stat_struct.qindex = frm_hdr->quantization_params.base_q_idx;
-#if CONFIG_EXTQUANT
-            stat_struct.worst_qindex = svt_av2_quantizer_to_qindex((uint8_t)scs->static_config.qp,
-                                                                   scs->static_config.encoder_bit_depth);
-#else
-            stat_struct.worst_qindex = quantizer_to_qindex[(uint8_t)scs->static_config.qp];
-#endif
+
+            stat_struct.worst_qindex = scs->static_config.qp;
+
             if (svt_aom_is_pic_skipped(pcs->ppcs)) {
                 stat_struct.total_num_bits = 0;
             }

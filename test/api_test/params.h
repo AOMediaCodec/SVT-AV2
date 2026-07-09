@@ -384,11 +384,11 @@ static const vector<uint32_t> invalid_super_block_size = {
  * qp rate control mode.
  *
  * Default is 50. */
-static const vector<uint32_t> default_qp = {
+static const vector<int32_t> default_qp = {
     50,
 };
-static const vector<uint32_t> valid_qp = {
-    MIN_QP_VALUE,
+static const vector<int32_t> valid_qp = {
+    0,
     1,
     2,
     10,
@@ -397,10 +397,10 @@ static const vector<uint32_t> valid_qp = {
     50,
     56,
     62,
-    MAX_QP_VALUE,
+    255,
 };
-static const vector<uint32_t> invalid_qp = {
-    (MAX_QP_VALUE + 1),
+static const vector<int32_t> invalid_qp = {
+    (255 + 1),
 };
 
 /* force qp values for every picture that are passed in the header pointer
@@ -651,11 +651,11 @@ static const vector<uint32_t> invalid_target_bit_rate = {
  * control mode is set to 1. It has to be greater or equal to minQpAllowed.
  *
  * Default is 63. */
-static const vector<uint32_t> default_max_qp_allowed = {
-    MAX_QP_VALUE,
+static const vector<int32_t> default_max_qp_allowed = {
+    255,
 };
-static const vector<uint32_t> valid_max_qp_allowed = {
-    MIN_QP_VALUE,
+static const vector<int32_t> valid_max_qp_allowed = {
+    0,
     1,
     2,
     10,
@@ -664,10 +664,10 @@ static const vector<uint32_t> valid_max_qp_allowed = {
     50,
     56,
     62,
-    MAX_QP_VALUE,
+    255,
 };
-static const vector<uint32_t> invalid_max_qp_allowed = {
-    (MAX_QP_VALUE + 1),
+static const vector<int32_t> invalid_max_qp_allowed = {
+    (255 + 1),
 };
 
 /* Minimum QP value allowed for rate control use, only applicable when rate
@@ -683,11 +683,11 @@ static const vector<uint32_t> invalid_max_qp_allowed = {
  * }
  * The maximum valid value should be MAX_QP_VALUE - 10.
  */
-static const vector<uint32_t> default_min_qp_allowed = {
+static const vector<int32_t> default_min_qp_allowed = {
     10,
 };
-static const vector<uint32_t> valid_min_qp_allowed = {
-    MIN_QP_VALUE,
+static const vector<int32_t> valid_min_qp_allowed = {
+    0,
     1,
     2,
     10,
@@ -695,10 +695,10 @@ static const vector<uint32_t> valid_min_qp_allowed = {
     32,
     50,
     56,
-    MAX_QP_VALUE - 1,
+    255 - 1,
 };
-static const vector<uint32_t> invalid_min_qp_allowed = {
-    MAX_QP_VALUE,
+static const vector<int32_t> invalid_min_qp_allowed = {
+    255,
 };
 
 // Tresholds

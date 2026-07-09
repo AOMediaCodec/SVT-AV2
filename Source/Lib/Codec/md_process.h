@@ -429,7 +429,6 @@ typedef struct NicPruningCtrls {
 
     // enable skipping MDS1 in PD1 when there is only 1 cand post-mds0
     bool    enable_skipping_mds1;
-    uint8_t merge_inter_cands_mult;
 } NicPruningCtrls;
 
 typedef struct NicCtrls {
@@ -786,11 +785,10 @@ typedef struct ModeDecisionContext {
     uint64_t* full_cost_array;
     uint64_t* full_cost_ssim_array;
     // Lambda
-    uint32_t av2_full_lambda_md[2];
-    uint32_t full_lambda_md[2];
-    // for the case of lambda modulation (blk_lambda_tuning), full_lambda_md
-    // corresponds to block lambda and full_sb_lambda_md is the full lambda per sb
-    uint32_t full_sb_lambda_md[2];
+    uint32_t rdmult[2];
+    // for the case of lambda modulation (blk_lambda_tuning), rdmult
+    // corresponds to block lambda and rdmult_sb is the full lambda per sb
+    uint32_t rdmult_sb[2];
     bool     blk_lambda_tuning;
     // Context Variables---------------------------------
     SuperBlock*      sb_ptr;
@@ -1080,15 +1078,12 @@ extern const uint8_t quantizer_to_qindex[64];
 #define FIXED_QP_OFFSET_COUNT 6
 extern const int percents[2][FIXED_QP_OFFSET_COUNT];
 
-extern const uint8_t uni_psy_bias[64];
-
 extern void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                         uint16_t tile_row_idx, uint32_t segment_index);
 
 #if CONFIG_EXTQUANT
 void     svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp,
                                             uint16_t me_sb_qp);
-uint16_t svt_av2_quantizer_to_qindex(uint8_t qp, uint8_t bitdepth);
 #else
 extern void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint8_t sb_qp,
                                                uint8_t me_sb_qp);
