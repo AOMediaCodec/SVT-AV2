@@ -36,6 +36,7 @@
 #define SV1_MAX_OFFSET_HEIGHT 0
 #define MFMV_STACK_SIZE 3
 
+void        enc_setup_mi(CommonModeInfoParams* mi_params);
 static void set_global_motion_field(PictureControlSet* pcs) {
     // Init Global Motion Vector
     uint8_t frame_index;
@@ -1204,6 +1205,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         pcs->max_me_clpx               = 0;
         pcs->avg_me_clpx               = 0;
 
+        enc_setup_mi(&pcs->ppcs->av2_cm->mi_params);
         //CHKN TODO Revisit after aving 8bit prediction path
         prepare_input_picture16b(scs, pcs, pcs->ppcs->enhanced_pic, pcs->input_frame16bit);
 
