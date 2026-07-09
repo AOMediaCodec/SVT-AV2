@@ -3747,11 +3747,27 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     if (!mbmi->skip_txfm[xd->tree_type == CHROMA_PART]) {
         write_tokens_b(cm, x, w /*, tok, tok_end*/);
     }
-    //else if (!cm->features.coded_lossless) {
-    //    // Assert only when LR is enabled.
-    //    assert(1 == av2_get_txk_skip(cm, xd->mi_row, xd->mi_col, xd->tree_type,
-    //        &xd->mi[0]->chroma_ref_info, 0, 0, 0));
-    //}
+    else {
+        //if (!cm->features.coded_lossless) {
+        //    // Assert only when LR is enabled.
+        //    assert(1 == av2_get_txk_skip(cm, xd->mi_row, xd->mi_col, xd->tree_type,
+        //        &xd->mi[0]->chroma_ref_info, 0, 0, 0));
+        //}
+
+        // Set neighbour info and block offset. Typically this is done in the coeff coding path
+        // but that path is skipped when skip_txfm is true.
+        const int num_planes = av2_num_planes(cm);
+        av2_reset_entropy_context(xd, bsize, num_planes);
+        for (int plane = 0; plane < num_planes; ++plane) {
+            if (plane == 0) {
+                x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
+            }
+            else if (xd->is_chroma_ref) {
+                const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
+                x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize_base] * block_size_high[bsize_base];
+            }
+        }
+    }
 
     //av2_mark_block_as_coded(xd, bsize, cm->sb_size);
 

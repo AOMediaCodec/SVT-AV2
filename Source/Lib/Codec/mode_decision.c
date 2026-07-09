@@ -3690,9 +3690,13 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             }
 
             // Copy Y plane recon
+            MACROBLOCK* const x = ctx->blk_ptr->av2x;
+            MACROBLOCKD* const xd = &x->e_mbd;
+            assert(IMPLIES(!is_inter_block(&cand_bf->cand->mbmi, xd->tree_type), !cand_bf->cand->mbmi.skip_txfm[xd->tree_type == CHROMA_PART]));
+            PictureBufferDesc* cand_recon = cand_bf->cand->mbmi.skip_txfm[xd->tree_type == CHROMA_PART] ? cand_bf->pred : cand_bf->recon;
             for (int row = 0; row < y_h; ++row) {
                 svt_memcpy(dst_recon_buffer->y_buffer + rec_luma_offset + row * dst_recon_buffer->y_stride,
-                           cand_bf->recon->y_buffer + row * cand_bf->recon->y_stride,
+                           cand_recon->y_buffer + row * cand_recon->y_stride,
                            y_w * sizeof(uint8_t));
             }
 
@@ -3700,13 +3704,13 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
                 // Copy U plane recon
                 for (int row = 0; row < uv_h; ++row) {
                     svt_memcpy(dst_recon_buffer->u_buffer + rec_cb_offset + row * dst_recon_buffer->u_stride,
-                               cand_bf->recon->u_buffer + row * cand_bf->recon->u_stride,
+                               cand_recon->u_buffer + row * cand_recon->u_stride,
                                uv_w * sizeof(uint8_t));
                 }
                 // Copy V plane recon
                 for (int row = 0; row < uv_h; ++row) {
                     svt_memcpy(dst_recon_buffer->v_buffer + rec_cr_offset + row * dst_recon_buffer->v_stride,
-                               cand_bf->recon->v_buffer + row * cand_bf->recon->v_stride,
+                               cand_recon->v_buffer + row * cand_recon->v_stride,
                                uv_w * sizeof(uint8_t));
                 }
             }

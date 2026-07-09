@@ -368,7 +368,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     memset(cb_full_distortion, 0, sizeof(cb_full_distortion));
     memset(cr_full_distortion, 0, sizeof(cr_full_distortion));
 
-    uint64_t      y_coeff_bits  = 0;
+    //uint64_t      y_coeff_bits  = 0;
     uint64_t      cb_coeff_bits = 0;
     uint64_t      cr_coeff_bits = 0;
     uint32_t      full_lambda   = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
