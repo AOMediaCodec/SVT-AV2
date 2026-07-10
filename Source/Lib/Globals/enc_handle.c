@@ -3885,6 +3885,7 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
             }
         }
     }
+    //mrp_level = 1;
     set_mrp_ctrl(scs, mrp_level);
     scs->is_short_clip = scs->static_config.gop_constraint_rc
         ? 1
