@@ -2903,7 +2903,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
         mode_ctx = mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
 
-        //const int jmvd_base_ref_list = get_joint_mvd_base_ref_list(cm, mbmi);
+        const int jmvd_base_ref_list = 0;//CHKN TEMP  get_joint_mvd_base_ref_list(cm, mbmi);
         // If segment skip is not enabled code the mode.
         if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
             if (is_inter_compound_mode(mode)) {
@@ -3014,29 +3014,29 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
                     av2_encode_mv(NULL, mbmi->mv[ref].as_mv, w, nmvc, mv_diff[ref], pb_mv_precision, is_adaptive_mvd);
                 }
             }
-            //   else if (mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
-            //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 1)) {
-            //     nmv_context *nmvc = &ec_ctx->nmvc;
-            //     int_mv ref_mv = get_ref_mv(x, 1);
+            else if (mode == NEAR_NEWMV || mode == NEAR_NEWMV_OPTFLOW ||
+                        (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 1)) {
+                nmv_context *nmvc = &ec_ctx->nmvc;
+                int_mv ref_mv = get_ref_mv(x, 1);
 
-            //     num_signaled_mvd = 1;
-            //     start_signaled_mvd_idx = 1;
-            //     get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-            //                         pb_mv_precision, &mv_diff[1]);
-            //     av2_encode_mv(cpi, mbmi->mv[1].as_mv, w, nmvc, mv_diff[1],
-            //                   pb_mv_precision, is_adaptive_mvd);
+                num_signaled_mvd = 1;
+                start_signaled_mvd_idx = 1;
+                get_mvd_from_ref_mv(mbmi->mv[1].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+                                    pb_mv_precision, &mv_diff[1]);
+                av2_encode_mv(NULL, mbmi->mv[1].as_mv, w, nmvc, mv_diff[1],
+                              pb_mv_precision, is_adaptive_mvd);
 
-            //   } else if (mode == NEW_NEARMV || mode == NEW_NEARMV_OPTFLOW ||
-            //              (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 0)) {
-            //     nmv_context *nmvc = &ec_ctx->nmvc;
-            //     int_mv ref_mv = get_ref_mv(x, 0);
-            //     num_signaled_mvd = 1;
-            //     start_signaled_mvd_idx = 0;
-            //     get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
-            //                         pb_mv_precision, &mv_diff[0]);
-            //     av2_encode_mv(cpi, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
-            //                   pb_mv_precision, is_adaptive_mvd);
-            //   }
+              } else if (mode == NEW_NEARMV || mode == NEW_NEARMV_OPTFLOW ||
+                         (is_joint_mvd_coding_mode(mode) && jmvd_base_ref_list == 0)) {
+                nmv_context *nmvc = &ec_ctx->nmvc;
+                int_mv ref_mv = get_ref_mv(x, 0);
+                num_signaled_mvd = 1;
+                start_signaled_mvd_idx = 0;
+                get_mvd_from_ref_mv(mbmi->mv[0].as_mv, ref_mv.as_mv, is_adaptive_mvd,
+                                    pb_mv_precision, &mv_diff[0]);
+                av2_encode_mv(NULL, mbmi->mv[0].as_mv, w, nmvc, mv_diff[0],
+                              pb_mv_precision, is_adaptive_mvd);
+              }
         }
 
         // Code sign in the second pass
