@@ -1017,7 +1017,11 @@ void process_output_stream_buffer(EncChannel* channel, EncApp* enc_app, int32_t*
                     finish_u_time);
 
                 // Write Stream Data to file
+#if USE_IMPLICIT_OUTPUT
+                if (stream_file && !(flags & SVT_BUFFERFLAG_IMPLICIT_FRAME)) {
+#else
                 if (stream_file) {
+#endif
                     if (app_cfg->output_format == OUTPUT_FORMAT_IVF) {
                         if (app_cfg->performance_context.frame_count == 1 && !(flags & SVT_BUFFERFLAG_IS_ALT_REF)) {
                             write_ivf_stream_header(

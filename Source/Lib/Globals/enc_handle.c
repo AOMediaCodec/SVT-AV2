@@ -5225,7 +5225,7 @@ SVT_API SvtErrorType svt_av2_enc_get_packet(SvtComponentType* svt_enc_component,
 
     if (eb_wrapper_ptr) {
         packet = (SvtBufferHeaderType*)eb_wrapper_ptr->object_ptr;
-        if (packet->flags & 0xfffffff0) {
+        if (packet->flags & SVT_BUFFERFLAG_ERROR_MASK) {
             return_error = SVT_ErrorMax;
         }
         // return the output stream buffer

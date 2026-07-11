@@ -67,8 +67,15 @@ typedef enum ATTRIBUTE_PACKED {
 #define SVT_BUFFERFLAG_SHOW_EXT 0x00000002 // signals that the packet contains a show existing frame at the end
 #define SVT_BUFFERFLAG_HAS_TD 0x00000004 // signals that the packet contains a TD
 #define SVT_BUFFERFLAG_IS_ALT_REF 0x00000008 // signals that the packet contains an ALT_REF frame
+#if USE_IMPLICIT_OUTPUT
+#define SVT_BUFFERFLAG_IMPLICIT_FRAME \
+    0x00000010 // signals that an implicit output frame would be output (similar to show existing, but nothing is sent in bitstream)
+#define SVT_BUFFERFLAG_ERROR_MASK \
+    0xFFFFFFE0 // mask for signalling error assuming top flags fit in 5 bits. To be changed, if more flags are added.
+#else
 #define SVT_BUFFERFLAG_ERROR_MASK \
     0xFFFFFFF0 // mask for signalling error assuming top flags fit in 4 bits. To be changed, if more flags are added.
+#endif
 
 /*
  * Struct for storing content light level information

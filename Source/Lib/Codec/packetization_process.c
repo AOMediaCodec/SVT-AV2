@@ -83,6 +83,9 @@ static inline PacketizationReorderEntry* get_reorder_queue_entry(const EncodeCon
     return enc_ctx->packetization_reorder_queue[pos];
 }
 
+#if USE_IMPLICIT_OUTPUT
+#define TD_SIZE 2
+#endif
 static uint32_t count_frames_in_next_tu(const EncodeContext* enc_ctx, uint32_t* data_size) {
     uint32_t i = 0;
     *data_size = 0;
@@ -95,7 +98,12 @@ static uint32_t count_frames_in_next_tu(const EncodeContext* enc_ctx, uint32_t* 
         }
 
         const SvtBufferHeaderType* output_stream_ptr = (SvtBufferHeaderType*)wrapper->object_ptr;
+#if USE_IMPLICIT_OUTPUT
+        // Add a temporal delimiter to every frame
+        *data_size += output_stream_ptr->n_filled_len + TD_SIZE;
+#else
         *data_size += output_stream_ptr->n_filled_len;
+#endif
 
         i++;
         //we have a td when we got a displable frame
@@ -289,12 +297,16 @@ static void collect_frames_info(PacketizationContext* context_ptr, const EncodeC
     }
 }
 
+#if !USE_IMPLICIT_OUTPUT
 #define TD_SIZE 2
+#endif
 
 // a tu start with a td, + 0 more not displable frame, + 1 display frame
 static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total_bytes,
                               SvtBufferHeaderType* output_stream_ptr) {
+#if !USE_IMPLICIT_OUTPUT
     total_bytes += TD_SIZE;
+#endif
     if (total_bytes > output_stream_ptr->n_alloc_len) {
         uint8_t* pbuff;
         SVT_MALLOC(pbuff, total_bytes);
@@ -318,6 +330,13 @@ static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total
         uint32_t                   size            = src_stream_ptr->n_filled_len;
         dst -= size;
         memmove(dst, src_stream_ptr->p_buffer, size);
+
+#if USE_IMPLICIT_OUTPUT
+        // Give each frame a temporal delimiter
+        dst -= TD_SIZE;
+        svt_avm_encode_td(dst);
+#endif
+
         // 1. The last frame is a displayable frame, others are undisplayed.
         // 2. We do not push alt ref frame since the overlay frame will carry the pts.
         // 3. Release alt ref stream buffer here for it will not be sent out
@@ -331,8 +350,10 @@ static SvtErrorType encode_tu(EncodeContext* enc_ctx, int frames, uint32_t total
     if (frames > 1) {
         sort_undisplayed_frame(enc_ctx);
     }
+#if !USE_IMPLICIT_OUTPUT
     dst -= TD_SIZE;
     svt_avm_encode_td(dst);
+#endif
     output_stream_ptr->n_filled_len = total_bytes;
     output_stream_ptr->flags |= SVT_BUFFERFLAG_HAS_TD;
     return SVT_ErrorNone;
@@ -354,6 +375,7 @@ static SvtErrorType copy_data_from_bitstream(EncodeContext* enc_ctx, Bitstream* 
     return return_error;
 }
 
+#if !USE_IMPLICIT_OUTPUT
 static void encode_show_existing(EncodeContext* enc_ctx, PacketizationReorderEntry* queue_entry_ptr,
                                  SvtBufferHeaderType* output_stream_ptr) {
     uint8_t* dst = output_stream_ptr->p_buffer;
@@ -365,6 +387,7 @@ static void encode_show_existing(EncodeContext* enc_ctx, PacketizationReorderEnt
 
     output_stream_ptr->flags |= (SVT_BUFFERFLAG_SHOW_EXT | SVT_BUFFERFLAG_HAS_TD);
 }
+#endif
 
 static void release_frames(EncodeContext* enc_ctx, int frames) {
     for (int i = 0; i < frames; i++) {
@@ -739,7 +762,12 @@ void* svt_aom_packetization_kernel(void* input_ptr) {
                 ObjectWrapper* existed = pop_undisplayed_frame(enc_ctx);
                 if (existed) {
                     SvtBufferHeaderType* existed_output_stream_ptr = (SvtBufferHeaderType*)existed->object_ptr;
+#if USE_IMPLICIT_OUTPUT
+                    existed_output_stream_ptr->flags        = SVT_BUFFERFLAG_IMPLICIT_FRAME;
+                    existed_output_stream_ptr->n_filled_len = 0;
+#else
                     encode_show_existing(enc_ctx, queue_entry_ptr, existed_output_stream_ptr);
+#endif
                     if (eos) {
                         set_eos_flag(existed_output_stream_ptr);
                     }
