@@ -103,8 +103,6 @@ set(all_files
         corner_detect.h
         corner_match.c
         corner_match.h
-        deblocking_common.c
-        deblocking_common.h
         deblocking_filter.c
         deblocking_filter.h
         definitions.h
@@ -415,6 +413,17 @@ set(avm_compat_files
         avm_compat/av2/common/intra_dip.h
         avm_compat/av2/encoder/pickcdef.h
         avm_compat/av2/encoder/pickcdef.c
+        avm_compat/av2/common/av2_loopfilter.h
+        avm_compat/av2/common/av2_loopfilter.c
+        avm_compat/avm_dsp/loopfilter.h
+        avm_compat/avm_dsp/loopfilter.c
+        avm_compat/avm_dsp/variance.h
+        avm_compat/avm_dsp/variance.c
+        avm_compat/avm_dsp/psnr.h
+        avm_compat/avm_dsp/psnr.c
+        avm_compat/avm_scale/yv12extend.c
+        avm_compat/av2/encoder/picklpf.h
+        avm_compat/av2/encoder/picklpf.c
         )
 
 add_library(CODEC OBJECT ${all_files} ${avm_compat_files})

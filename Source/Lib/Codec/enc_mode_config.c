@@ -983,49 +983,20 @@ void svt_aom_sig_deriv_me_tf(PictureParentControlSet* pcs, MeContext* me_ctx) {
 };
 
 static void set_cdef_search_controls(PictureParentControlSet* pcs, uint8_t cdef_search_level) {
-    CdefSearchControls* cdef_ctrls           = &pcs->cdef_search_ctrls;
-    const bool          is_base              = pcs->temporal_layer_index == 0;
-    const bool          is_not_highest_layer = !pcs->is_highest_layer;
+    CdefSearchControls* cdef_ctrls = &pcs->cdef_search_ctrls;
+    // CDEF search is on/off only: 0 = off, any non-zero level = full search with no speed shortcuts.
     switch (cdef_search_level) {
     case 0: // OFF
         cdef_ctrls->enabled               = 0;
         cdef_ctrls->use_reference_cdef_fs = 0;
         cdef_ctrls->use_skip_detector     = 0;
         break;
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
+    default: // full search, no shortcuts
         cdef_ctrls->enabled               = 1;
         cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
         cdef_ctrls->use_reference_cdef_fs = 0;
         cdef_ctrls->use_skip_detector     = 0;
         cdef_ctrls->use_qp_strength       = false;
-        break;
-    case 7:
-        cdef_ctrls->enabled               = 1;
-        cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
-        cdef_ctrls->use_reference_cdef_fs = is_not_highest_layer ? 0 : 1;
-        cdef_ctrls->use_skip_detector     = is_base ? 0 : 1;
-        cdef_ctrls->use_qp_strength       = false;
-        break;
-    case 8:
-        cdef_ctrls->enabled               = 1;
-        cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
-        cdef_ctrls->use_reference_cdef_fs = is_base ? 0 : 1;
-        cdef_ctrls->use_skip_detector     = 0;
-        cdef_ctrls->use_qp_strength       = false;
-        break;
-    case 9:
-        cdef_ctrls->enabled               = 1;
-        cdef_ctrls->cdef_pick_method      = CDEF_FULL_SEARCH;
-        cdef_ctrls->use_reference_cdef_fs = 0;
-        cdef_ctrls->use_qp_strength       = true;
-        break;
-    default:
-        assert(0);
         break;
     }
 }
@@ -1035,23 +1006,12 @@ static void set_cdef_recon_controls(PictureParentControlSet* pcs, uint8_t cdef_r
     switch (cdef_recon_level) {
     case 0: // OFF
         cdef_ctrls->zero_filter_strength_lvl = 0;
-        cdef_ctrls->prev_cdef_dist_th        = 0;
         break;
     case 1:
         cdef_ctrls->zero_filter_strength_lvl = 2;
-        cdef_ctrls->prev_cdef_dist_th        = 10;
         break;
     case 2:
         cdef_ctrls->zero_filter_strength_lvl = 3;
-        cdef_ctrls->prev_cdef_dist_th        = 10;
-        break;
-    case 3: // old level 4
-        cdef_ctrls->zero_filter_strength_lvl = 3;
-        cdef_ctrls->prev_cdef_dist_th        = 10;
-        break;
-    case 4: // old level 5
-        cdef_ctrls->zero_filter_strength_lvl = 3;
-        cdef_ctrls->prev_cdef_dist_th        = 10;
         break;
     default:
         assert(0);
@@ -1421,88 +1381,10 @@ static void svt_aom_set_dlf_controls(PictureParentControlSet* pcs, uint8_t dlf_l
 
     switch (dlf_level) {
     case 0:
-        ctrls->enabled                  = 0;
-        ctrls->sb_based_dlf             = 0;
-        ctrls->dlf_avg                  = 0;
-        ctrls->use_ref_avg_y            = 0;
-        ctrls->use_ref_avg_uv           = 0;
-        ctrls->early_exit_convergence   = 0;
-        ctrls->zero_filter_strength_lvl = 0;
-        ctrls->prev_dlf_dist_th         = 0;
-        break;
-    case 1:
-        ctrls->enabled                  = 1;
-        ctrls->sb_based_dlf             = 0;
-        ctrls->dlf_avg                  = 0;
-        ctrls->use_ref_avg_y            = 0;
-        ctrls->use_ref_avg_uv           = 0;
-        ctrls->early_exit_convergence   = 0;
-        ctrls->zero_filter_strength_lvl = 0;
-        ctrls->prev_dlf_dist_th         = 0;
-        break;
-    case 2:
-        ctrls->enabled                  = 1;
-        ctrls->sb_based_dlf             = 0;
-        ctrls->dlf_avg                  = 1;
-        ctrls->use_ref_avg_y            = 0;
-        ctrls->use_ref_avg_uv           = 1;
-        ctrls->early_exit_convergence   = 1;
-        ctrls->zero_filter_strength_lvl = 0;
-        ctrls->prev_dlf_dist_th         = 0;
-        break;
-    case 3:
-        ctrls->enabled                  = 1;
-        ctrls->sb_based_dlf             = 0;
-        ctrls->dlf_avg                  = 1;
-        ctrls->use_ref_avg_y            = 1;
-        ctrls->use_ref_avg_uv           = 1;
-        ctrls->early_exit_convergence   = 1;
-        ctrls->zero_filter_strength_lvl = 0;
-        ctrls->prev_dlf_dist_th         = 0;
-        break;
-    case 4:
-        ctrls->enabled                  = 1;
-        ctrls->sb_based_dlf             = 0;
-        ctrls->dlf_avg                  = 1;
-        ctrls->use_ref_avg_y            = 1;
-        ctrls->use_ref_avg_uv           = 1;
-        ctrls->early_exit_convergence   = 1;
-        ctrls->zero_filter_strength_lvl = 2;
-        ctrls->prev_dlf_dist_th         = 10;
-        break;
-    case 5:
-        ctrls->enabled      = 1;
-        ctrls->sb_based_dlf = 1;
-
-        ctrls->dlf_avg                  = 0;
-        ctrls->use_ref_avg_y            = 0;
-        ctrls->use_ref_avg_uv           = 0;
-        ctrls->early_exit_convergence   = 0;
-        ctrls->zero_filter_strength_lvl = 1;
-        ctrls->prev_dlf_dist_th         = 0;
-        break;
-    case 6:
-        ctrls->enabled                  = 1;
-        ctrls->sb_based_dlf             = 1;
-        ctrls->dlf_avg                  = 0;
-        ctrls->use_ref_avg_y            = 0;
-        ctrls->use_ref_avg_uv           = 0;
-        ctrls->early_exit_convergence   = 0;
-        ctrls->zero_filter_strength_lvl = 2;
-        ctrls->prev_dlf_dist_th         = 0;
-        break;
-    case 7:
-        ctrls->enabled                  = 1;
-        ctrls->sb_based_dlf             = 1;
-        ctrls->dlf_avg                  = 0;
-        ctrls->use_ref_avg_y            = 0;
-        ctrls->use_ref_avg_uv           = 0;
-        ctrls->early_exit_convergence   = 0;
-        ctrls->zero_filter_strength_lvl = 3;
-        ctrls->prev_dlf_dist_th         = 0;
+        ctrls->enabled = 0;
         break;
     default:
-        assert(0);
+        ctrls->enabled = 1;
         break;
     }
 }
@@ -1871,7 +1753,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
         cdef_search_level = 0;
     } else if (scs->static_config.cdef_level != DEFAULT) {
         cdef_search_level = (int8_t)(scs->static_config.cdef_level);
-    } else if (enc_mode <= ENC_MR) {
+    } else if (enc_mode <= ENC_M0) {
         cdef_search_level = 1;
     } else if (enc_mode <= ENC_M2) {
         cdef_search_level = 2;

@@ -87,7 +87,6 @@ set(multi_arch_files
     BlockErrorTest.cc
     CompoundUtilTest.cc
     Convolve8Test.cc
-    DeblockTest.cc
     EncodeTxbAsmTest.cc
     FwdTxfm2dAsmTest.cc
     HbdVarianceTest.cc

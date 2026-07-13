@@ -954,35 +954,8 @@ static bool me_based_cdef_skip(PictureControlSet* pcs) {
     }
     const uint32_t average_me_sad = total_me_sad / pcs->b64_total_count;
 
-    const uint16_t prev_cdef_dist_th = pcs->ppcs->cdef_recon_ctrls.prev_cdef_dist_th;
-    int32_t        prev_cdef_dist    = 0;
-    if (prev_cdef_dist_th) {
-        int32_t tot_refs = 0;
-        for (uint32_t ref_it = 0; ref_it < pcs->ppcs->tot_ref_frame_types; ++ref_it) {
-            MvReferenceFrame ref_pair = pcs->ppcs->ref_frame_type_arr[ref_it];
-            MvReferenceFrame rf[2];
-            av1_set_ref_frame(rf, ref_pair);
-
-            if (rf[1] == SV1_NONE_FRAME) {
-                uint8_t          list_idx = get_list_idx(rf[0]);
-                uint8_t          ref_idx  = get_ref_frame_idx(rf[0]);
-                ReferenceObject* ref_obj  = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
-
-                if (ref_obj->cdef_dist_dev >= 0 && ref_obj->tmp_layer_idx <= pcs->temporal_layer_index) {
-                    prev_cdef_dist += ref_obj->cdef_dist_dev;
-                    tot_refs++;
-                }
-            }
-        }
-        if (tot_refs) {
-            prev_cdef_dist /= tot_refs;
-        }
-    }
-
-    if (!prev_cdef_dist_th || (prev_cdef_dist < prev_cdef_dist_th * (pcs->temporal_layer_index + 1))) {
-        if (average_me_sad < use_zero_strength_th) {
-            return true;
-        }
+    if (average_me_sad < use_zero_strength_th) {
+        return true;
     }
     return false;
 }

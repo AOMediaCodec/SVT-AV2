@@ -202,6 +202,11 @@ typedef struct PictureControlSet {
     CdefDirData* cdef_dir_data;
     Byte         cdef_input_recon[3]; // DLF'd recon
     Byte         cdef_input_source[3]; // Input video
+    uint16_t*    cdef_shadow_recon[3];
+    uint16_t*    cdef_shadow_src[3];
+    uint16_t*    dlf_shadow_recon[3];
+    uint16_t*    dlf_shadow_src[3];
+    uint16_t*    dlf_shadow_bak[3];
     uint32_t     tot_seg_searched_rest;
     Handle       rest_search_mutex;
     uint16_t     rest_segments_total_count;
@@ -371,10 +376,6 @@ typedef struct PictureControlSet {
     // lossless[s] is true if segment 's' is coded losslessly.
     bool    lossless[MAX_SEGMENTS];
     bool    mimic_only_tx_4x4;
-    int64_t zero_filt_sse;
-    int64_t best_filt_sse;
-    int32_t dlf_dist_dev;
-    int32_t cdef_dist_dev;
 } PictureControlSet;
 
 // To optimize based on the max input size
@@ -544,30 +545,10 @@ typedef struct CdefSearchControls {
 typedef struct CdefReconControls {
     // Threshold used to disable based on ME distortion, there are four levels of thresholds [0..3], 0 = off
     uint8_t zero_filter_strength_lvl;
-    // Only use zero_filter_strength_lvl if the CDEF improvement of the ref frames is below prev_cdef_dist_th.
-    // prev_cdef_dist_th is a percent times 10 (e.g. a value of 50 corresponds to 5% improvement in the ref frames).
-    uint16_t prev_cdef_dist_th;
 } CdefReconControls;
 
 typedef struct DlfCtrls {
-    uint8_t enabled; // if true, perform DLF per SB, not per picture
-    // when DLF filter level is selected from QP, if the filter level is less than or equal to this
-    // TH, the filter level is set to 0
-    uint8_t sb_based_dlf;
-    // Start search from average DLF instead of 0
-    bool dlf_avg;
-    // If true, use average filter strength of ref frames for the current frame (no search). For luma, the filters
-    // may be set to 0 if the SSE improvement from DLF in the ref frames if very small
-    bool use_ref_avg_y;
-    bool use_ref_avg_uv;
-    // Number of convergence points before exiting the filter search, 1 = exit on first convergence point, 2 = exit on second, 0 = off
-    uint8_t early_exit_convergence;
-    // Threshold used to set filter strength to zero based on ME distortion, there are four levels of thresholds [0..3], 0 = off
-    uint8_t zero_filter_strength_lvl;
-    // For frame-based DLF search, only use zero_filter_strength_lvl if the DLF improvement of the ref frames is below prev_dlf_dist_th.
-    // prev_dlf_dist_th is a percent times 10 (e.g. a value of 50 corresponds to 5% improvement in the ref frames). This TH is not used
-    // for SB-based DLF because we do not currently compute the SSE for SB-based DLF.
-    uint16_t prev_dlf_dist_th;
+    uint8_t enabled; // if true, run the AV2 (AVM) picture-level DLF search + apply for this frame
 } DlfCtrls;
 
 typedef struct IntrabcCtrls {
@@ -870,13 +851,6 @@ typedef struct PictureParentControlSet {
     // 1: delta loop filter level for y plane horizontal
     // 2: delta loop filter level for u plane
     // 3: delta loop filter level for v plane
-    // To make it consistent with the reference to each filter level in segment,
-    // we need to -1, since
-    // SEG_LVL_ALT_LF_Y_V = 1;
-    // SEG_LVL_ALT_LF_Y_H = 2;
-    // SEG_LVL_ALT_LF_U   = 3;
-    // SEG_LVL_ALT_LF_V   = 4;
-    //
     int32_t prev_delta_lf[FRAME_LF_COUNT];
     int32_t curr_delta_lf[FRAME_LF_COUNT];
 

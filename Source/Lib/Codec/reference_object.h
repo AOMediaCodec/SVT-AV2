@@ -46,8 +46,6 @@ typedef struct ReferenceObject {
     int32_t            filter_level[2];
     int32_t            filter_level_u;
     int32_t            filter_level_v;
-    int32_t            dlf_dist_dev;
-    int32_t            cdef_dist_dev;
     uint32_t           ref_cdef_strengths_num;
     uint8_t            ref_cdef_strengths[2][TOTAL_STRENGTHS];
     uint8_t*           sb_intra;

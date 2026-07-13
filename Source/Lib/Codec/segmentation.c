@@ -163,61 +163,9 @@ static void roi_map_setup_segmentation(PictureControlSet* pcs, SequenceControlSe
     segmentation_params->segmentation_temporal_update = false;
 
     for (int i = 0; i <= roi_map->max_seg_id; i++) {
-        segmentation_params->feature_enabled[i][SEG_LVL_ALT_Q]      = 1;
-        segmentation_params->feature_data[i][SEG_LVL_ALT_Q]         = roi_map->seg_qp[i];
-        segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_Y_V] = 1;
-        segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_Y_H] = 1;
-        segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_U]   = 1;
-        segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_V]   = 1;
+        segmentation_params->feature_enabled[i][SEG_LVL_ALT_Q] = 1;
+        segmentation_params->feature_data[i][SEG_LVL_ALT_Q]    = roi_map->seg_qp[i];
     }
-
-    // setup loop filter data
-    int32_t filter_level[4];
-    uint16_t qindex = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-    svt_av2_pick_filter_level_by_q(pcs, qindex, filter_level);
-    for (int i = 0; i <= roi_map->max_seg_id; i++) {
-        uint16_t qindex_seg = CLIP3(0, MAXQ, qindex + segmentation_params->feature_data[i][SEG_LVL_ALT_Q]);
-        int32_t filter_level_seg[4];
-        svt_av2_pick_filter_level_by_q(pcs, qindex_seg, filter_level_seg);
-        if (segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_Y_V]) {
-            segmentation_params->feature_data[i][SEG_LVL_ALT_LF_Y_V] = filter_level_seg[0] - filter_level[0];
-        }
-        if (segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_Y_H]) {
-            segmentation_params->feature_data[i][SEG_LVL_ALT_LF_Y_H] = filter_level_seg[1] - filter_level[1];
-        }
-        if (segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_U]) {
-            segmentation_params->feature_data[i][SEG_LVL_ALT_LF_U] = filter_level_seg[2] - filter_level[2];
-        }
-        if (segmentation_params->feature_enabled[i][SEG_LVL_ALT_LF_V]) {
-            segmentation_params->feature_data[i][SEG_LVL_ALT_LF_V] = filter_level_seg[3] - filter_level[3];
-        }
-    }
-#if DEBUG_ROI
-    if (segmentation_params->feature_enabled[0][SEG_LVL_ALT_LF_Y_V]) {
-        SVT_LOG("frame %" PRIu64 ", lf_y_v: %d %d %d %d %d %d %d %d\n",
-                pcs->picture_number,
-                segmentation_params->feature_data[0][SEG_LVL_ALT_LF_Y_V],
-                segmentation_params->feature_data[1][SEG_LVL_ALT_LF_Y_V],
-                segmentation_params->feature_data[2][SEG_LVL_ALT_LF_Y_V],
-                segmentation_params->feature_data[3][SEG_LVL_ALT_LF_Y_V],
-                segmentation_params->feature_data[4][SEG_LVL_ALT_LF_Y_V],
-                segmentation_params->feature_data[5][SEG_LVL_ALT_LF_Y_V],
-                segmentation_params->feature_data[6][SEG_LVL_ALT_LF_Y_V],
-                segmentation_params->feature_data[7][SEG_LVL_ALT_LF_Y_V]);
-    }
-    if (segmentation_params->feature_enabled[0][SEG_LVL_ALT_LF_Y_H]) {
-        SVT_LOG("frame %" PRIu64 ", lf_y_h: %d %d %d %d %d %d %d %d\n",
-                pcs->picture_number,
-                segmentation_params->feature_data[0][SEG_LVL_ALT_LF_Y_H],
-                segmentation_params->feature_data[1][SEG_LVL_ALT_LF_Y_H],
-                segmentation_params->feature_data[2][SEG_LVL_ALT_LF_Y_H],
-                segmentation_params->feature_data[3][SEG_LVL_ALT_LF_Y_H],
-                segmentation_params->feature_data[4][SEG_LVL_ALT_LF_Y_H],
-                segmentation_params->feature_data[5][SEG_LVL_ALT_LF_Y_H],
-                segmentation_params->feature_data[6][SEG_LVL_ALT_LF_Y_H],
-                segmentation_params->feature_data[7][SEG_LVL_ALT_LF_Y_H]);
-    }
-#endif
     calculate_segmentation_data(segmentation_params);
 }
 
@@ -247,7 +195,7 @@ void calculate_segmentation_data(SegmentationParams* segmentation_params) {
         for (int j = 0; j < SEG_LVL_MAX; j++) {
             if (segmentation_params->feature_enabled[i][j]) {
                 segmentation_params->last_active_seg_id = i;
-                if (j >= SEG_LVL_REF_FRAME) {
+                if (j >= SEG_LVL_SKIP) {
                     segmentation_params->seg_id_pre_skip = 1;
                 }
             }

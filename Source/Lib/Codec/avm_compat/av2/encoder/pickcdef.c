@@ -28,21 +28,6 @@
     do {                         \
     } while (0)
 
-// TODO: temporary local SSE helper. Move to variance.c and add SIMD (intrinsics)
-// versions later, consolidating with the SSE compute functions already in the
-// codebase onto a single shared implementation.
-static uint64_t avm_mse_wxh_16bit_highbd(const uint16_t* dst, int dstride, const uint16_t* src, int sstride, int w,
-                                         int h) {
-    uint64_t sum = 0;
-    for (int y = 0; y < h; y++) {
-        for (int x = 0; x < w; x++) {
-            const int e = dst[y * dstride + x] - src[y * sstride + x];
-            sum += (uint64_t)e * e;
-        }
-    }
-    return sum;
-}
-
 #define REDUCED_PRI_STRENGTHS_LVL1 8
 #define REDUCED_PRI_STRENGTHS_LVL2 5
 #define REDUCED_SEC_STRENGTHS_LVL3 2

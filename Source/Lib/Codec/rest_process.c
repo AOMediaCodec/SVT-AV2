@@ -209,8 +209,6 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
     obj->filter_level[1] = frm_hdr->loop_filter_params.filter_level[1];
     obj->filter_level_u  = frm_hdr->loop_filter_params.filter_level_u;
     obj->filter_level_v  = frm_hdr->loop_filter_params.filter_level_v;
-    obj->dlf_dist_dev    = pcs->dlf_dist_dev;
-    obj->cdef_dist_dev   = pcs->cdef_dist_dev;
 
     obj->ref_cdef_strengths_num = cdef_info->nb_cdef_strengths;
     for (int i = 0; i < cdef_info->nb_cdef_strengths; i++) {
