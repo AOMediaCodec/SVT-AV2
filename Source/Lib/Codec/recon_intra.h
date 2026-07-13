@@ -26,58 +26,6 @@
 extern "C" {
 #endif
 
-// Temporary compatibility declarations for the AVM-compat DC predictor path.
-// These are kept in this header because this SVT integration does not yet
-// include the generated RTCD declaration layer in recon_intra.c. Once the RTCD
-// layer is wired in, these declarations should be removed from this header.
-typedef void (*intra_high_pred_fn)(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                   int bd);
-
-void avm_highbd_dc_128_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                       int bd);
-void avm_highbd_dc_top_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                       int bd);
-void avm_highbd_dc_left_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                        int bd);
-void avm_highbd_dc_predictor_4x4_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                   int bd);
-
-void avm_highbd_dc_128_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                       int bd);
-void avm_highbd_dc_top_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                       int bd);
-void avm_highbd_dc_left_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                        int bd);
-void avm_highbd_dc_predictor_8x8_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                   int bd);
-
-void avm_highbd_dc_128_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                         int bd);
-void avm_highbd_dc_top_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                         int bd);
-void avm_highbd_dc_left_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                          int bd);
-void avm_highbd_dc_predictor_16x16_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                     int bd);
-
-void avm_highbd_dc_128_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                         int bd);
-void avm_highbd_dc_top_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                         int bd);
-void avm_highbd_dc_left_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                          int bd);
-void avm_highbd_dc_predictor_32x32_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                     int bd);
-
-void avm_highbd_dc_128_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                         int bd);
-void avm_highbd_dc_top_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                         int bd);
-void avm_highbd_dc_left_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                          int bd);
-void avm_highbd_dc_predictor_64x64_c(uint16_t* dst, ptrdiff_t stride, const uint16_t* above, const uint16_t* left,
-                                     int bd);
-
 /*! \brief set the luma intra mode and delta angles for a given mode index.
  * \param[in]    mode_idx           mode index in intra mode decision
  *                                  process.

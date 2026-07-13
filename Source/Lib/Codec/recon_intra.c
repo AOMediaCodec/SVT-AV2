@@ -22,6 +22,7 @@
 #include "avm_compat/av2/common/enums.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/avm_ports/mem.h"
+#include "common_dsp_rtcd.h"
 
 #include "recon_intra.h"
 
@@ -307,55 +308,9 @@ static int has_bottom_left(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   }
 }
 
-// typedef void (*intra_high_pred_fn)(uint16_t *dst, ptrdiff_t stride,
-//                                    const uint16_t *above, const uint16_t
-//                                    *left, int bd);
-
-#define DECLARE_AVM_HIGHBD_PRED(type, width, height)          \
-  void avm_highbd_##type##_predictor_##width##x##height##_c(  \
-      uint16_t *dst, ptrdiff_t stride, const uint16_t *above, \
-      const uint16_t *left, int bd)
-
-#define DECLARE_AVM_HIGHBD_RECT(type)    \
-  DECLARE_AVM_HIGHBD_PRED(type, 4, 8);   \
-  DECLARE_AVM_HIGHBD_PRED(type, 8, 4);   \
-  DECLARE_AVM_HIGHBD_PRED(type, 8, 16);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 16, 8);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 16, 32); \
-  DECLARE_AVM_HIGHBD_PRED(type, 32, 16); \
-  DECLARE_AVM_HIGHBD_PRED(type, 32, 64); \
-  DECLARE_AVM_HIGHBD_PRED(type, 64, 32); \
-  DECLARE_AVM_HIGHBD_PRED(type, 4, 16);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 16, 4);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 8, 32);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 32, 8);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 16, 64); \
-  DECLARE_AVM_HIGHBD_PRED(type, 64, 16); \
-  DECLARE_AVM_HIGHBD_PRED(type, 4, 32);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 32, 4);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 8, 64);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 64, 8);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 4, 64);  \
-  DECLARE_AVM_HIGHBD_PRED(type, 64, 4)
-
-#define DECLARE_AVM_HIGHBD_ALL(type)     \
-  DECLARE_AVM_HIGHBD_PRED(type, 4, 4);   \
-  DECLARE_AVM_HIGHBD_PRED(type, 8, 8);   \
-  DECLARE_AVM_HIGHBD_PRED(type, 16, 16); \
-  DECLARE_AVM_HIGHBD_PRED(type, 32, 32); \
-  DECLARE_AVM_HIGHBD_PRED(type, 64, 64); \
-  DECLARE_AVM_HIGHBD_RECT(type)
-
-DECLARE_AVM_HIGHBD_ALL(v);
-DECLARE_AVM_HIGHBD_ALL(h);
-DECLARE_AVM_HIGHBD_ALL(paeth);
-DECLARE_AVM_HIGHBD_ALL(smooth);
-DECLARE_AVM_HIGHBD_ALL(smooth_v);
-DECLARE_AVM_HIGHBD_ALL(smooth_h);
-
-#undef DECLARE_AVM_HIGHBD_ALL
-#undef DECLARE_AVM_HIGHBD_RECT
-#undef DECLARE_AVM_HIGHBD_PRED
+typedef void (*intra_high_pred_fn)(uint16_t *dst, ptrdiff_t stride,
+                                   const uint16_t *above, const uint16_t
+                                   *left, int bd);
 
 static intra_high_pred_fn pred_high[INTRA_MODES][TX_SIZES_ALL];
 static intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
@@ -363,26 +318,53 @@ static intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
 // static intra_high_pred_fn ibp_dc_pred_high[2][2][TX_SIZES_ALL];
 
 static void init_intra_predictors_internal(void) {
-#define INIT_SQUARE_SIZES_C(p, type)            \
-  p[TX_4X4] = avm_##type##_predictor_4x4_c;     \
-  p[TX_8X8] = avm_##type##_predictor_8x8_c;     \
-  p[TX_16X16] = avm_##type##_predictor_16x16_c; \
-  p[TX_32X32] = avm_##type##_predictor_32x32_c; \
-  p[TX_64X64] = avm_##type##_predictor_64x64_c
+#define INIT_RECTANGULAR(p, type)             \
+  p[TX_4X8] = avm_##type##_predictor_4x8;     \
+  p[TX_8X4] = avm_##type##_predictor_8x4;     \
+  p[TX_8X16] = avm_##type##_predictor_8x16;   \
+  p[TX_16X8] = avm_##type##_predictor_16x8;   \
+  p[TX_16X32] = avm_##type##_predictor_16x32; \
+  p[TX_32X16] = avm_##type##_predictor_32x16; \
+  p[TX_32X64] = avm_##type##_predictor_32x64; \
+  p[TX_64X32] = avm_##type##_predictor_64x32; \
+  p[TX_4X16] = avm_##type##_predictor_4x16;   \
+  p[TX_16X4] = avm_##type##_predictor_16x4;   \
+  p[TX_8X32] = avm_##type##_predictor_8x32;   \
+  p[TX_32X8] = avm_##type##_predictor_32x8;   \
+  p[TX_16X64] = avm_##type##_predictor_16x64; \
+  p[TX_64X16] = avm_##type##_predictor_64x16; \
+  p[TX_4X32] = avm_##type##_predictor_4x32;   \
+  p[TX_32X4] = avm_##type##_predictor_32x4;   \
+  p[TX_8X64] = avm_##type##_predictor_8x64;   \
+  p[TX_64X8] = avm_##type##_predictor_64x8;   \
+  p[TX_4X64] = avm_##type##_predictor_4x64;   \
+  p[TX_64X4] = avm_##type##_predictor_64x4
 
-  INIT_SQUARE_SIZES_C(pred_high[V_PRED], highbd_v);
-  INIT_SQUARE_SIZES_C(pred_high[H_PRED], highbd_h);
-  INIT_SQUARE_SIZES_C(pred_high[PAETH_PRED], highbd_paeth);
-  INIT_SQUARE_SIZES_C(pred_high[SMOOTH_PRED], highbd_smooth);
-  INIT_SQUARE_SIZES_C(pred_high[SMOOTH_V_PRED], highbd_smooth_v);
-  INIT_SQUARE_SIZES_C(pred_high[SMOOTH_H_PRED], highbd_smooth_h);
+#define INIT_ALL_SIZES(p, type)           \
+  INIT_RECTANGULAR(p, type);              \
+  p[TX_4X4] = avm_##type##_predictor_4x4; \
+  p[TX_8X8] = avm_##type##_predictor_8x8; \
+  p[TX_16X16] = avm_##type##_predictor_16x16; \
+  p[TX_32X32] = avm_##type##_predictor_32x32; \
+  p[TX_64X64] = avm_##type##_predictor_64x64
 
-  INIT_SQUARE_SIZES_C(dc_pred_high[0][0], highbd_dc_128);
-  INIT_SQUARE_SIZES_C(dc_pred_high[0][1], highbd_dc_top);
-  INIT_SQUARE_SIZES_C(dc_pred_high[1][0], highbd_dc_left);
-  INIT_SQUARE_SIZES_C(dc_pred_high[1][1], highbd_dc);
+  INIT_ALL_SIZES(pred_high[V_PRED], highbd_v);
+  INIT_ALL_SIZES(pred_high[H_PRED], highbd_h);
+  INIT_ALL_SIZES(pred_high[PAETH_PRED], highbd_paeth);
+  INIT_ALL_SIZES(pred_high[SMOOTH_PRED], highbd_smooth);
+  INIT_ALL_SIZES(pred_high[SMOOTH_V_PRED], highbd_smooth_v);
+  INIT_ALL_SIZES(pred_high[SMOOTH_H_PRED], highbd_smooth_h);
+  INIT_ALL_SIZES(dc_pred_high[0][0], highbd_dc_128);
+  INIT_ALL_SIZES(dc_pred_high[0][1], highbd_dc_top);
+  INIT_ALL_SIZES(dc_pred_high[1][0], highbd_dc_left);
+  INIT_ALL_SIZES(dc_pred_high[1][1], highbd_dc);
+  //INIT_ALL_SIZES(ibp_dc_pred_high[0][0], highbd_dc_128);
+  //INIT_ALL_SIZES(ibp_dc_pred_high[0][1], highbd_ibp_dc_top);
+  //INIT_ALL_SIZES(ibp_dc_pred_high[1][0], highbd_ibp_dc_left);
+  //INIT_ALL_SIZES(ibp_dc_pred_high[1][1], highbd_ibp_dc);
 
-#undef INIT_SQUARE_SIZES_C
+#undef INIT_RECTANGULAR
+#undef INIT_ALL_SIZES
 }
 
 // get the context for y_mode_idx
@@ -687,8 +669,8 @@ void av2_highbd_dr_prediction_z3_c(uint16_t *dst, ptrdiff_t stride, int bw,
 }
 
 // Directional prediction, zone 1: 0 < angle < 90 using IDIF
-static void av2_highbd_dr_prediction_z1_idif_c(uint16_t *dst, ptrdiff_t stride,
-                                               int bw, int bh,
+void av2_highbd_dr_prediction_z1_idif_c(uint16_t *dst, ptrdiff_t stride,
+                                        int bw, int bh,
                                                const uint16_t *above,
                                                const uint16_t *left, int dx,
                                                int dy, int bd, int mrl_index) {
@@ -742,8 +724,8 @@ static void av2_highbd_dr_prediction_z1_idif_c(uint16_t *dst, ptrdiff_t stride,
 }
 
 // Directional prediction, zone 2: 90 < angle < 180 using IDIF
-static void av2_highbd_dr_prediction_z2_idif_c(uint16_t *dst, ptrdiff_t stride,
-                                               int bw, int bh,
+void av2_highbd_dr_prediction_z2_idif_c(uint16_t *dst, ptrdiff_t stride,
+                                        int bw, int bh,
                                                const uint16_t *above,
                                                const uint16_t *left, int dx,
                                                int dy, int bd, int mrl_index) {
@@ -808,8 +790,8 @@ static void av2_highbd_dr_prediction_z2_idif_c(uint16_t *dst, ptrdiff_t stride,
 }
 
 // Directional prediction, zone 3: 180 < angle < 270 using IDIF
-static void av2_highbd_dr_prediction_z3_idif_c(uint16_t *dst, ptrdiff_t stride,
-                                               int bw, int bh,
+void av2_highbd_dr_prediction_z3_idif_c(uint16_t *dst, ptrdiff_t stride,
+                                        int bw, int bh,
                                                const uint16_t *above,
                                                const uint16_t *left, int dx,
                                                int dy, int bd, int mrl_index) {
@@ -873,8 +855,8 @@ static void highbd_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
   if (angle > 0 && angle < 90) {
     above[max_base_z1_z3 + 1] = above[max_base_z1_z3];
     above[max_base_z1_z3 + 2] = above[max_base_z1_z3];
-    av2_highbd_dr_prediction_z1_idif_c(dst, stride, bw, bh, above, left, dx, dy,
-                                       bd, mrl_index);
+    av2_highbd_dr_prediction_z1_idif(dst, stride, bw, bh, above, left, dx, dy,
+                                     bd, mrl_index);
 
   } else if (angle > 90 && angle < 180) {
     above[min_base_z2 - 1] = above[min_base_z2];
@@ -883,14 +865,14 @@ static void highbd_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
       above[max_base_z2_above + 1] = above[max_base_z2_above];
       left[max_base_z2_left + 1] = left[max_base_z2_left];
     }
-    av2_highbd_dr_prediction_z2_idif_c(dst, stride, bw, bh, above, left, dx, dy,
-                                       bd, mrl_index);
+    av2_highbd_dr_prediction_z2_idif(dst, stride, bw, bh, above, left, dx, dy,
+                                     bd, mrl_index);
 
   } else if (angle > 180 && angle < 270) {
     left[max_base_z1_z3 + 1] = left[max_base_z1_z3];
     left[max_base_z1_z3 + 2] = left[max_base_z1_z3];
-    av2_highbd_dr_prediction_z3_idif_c(dst, stride, bw, bh, above, left, dx, dy,
-                                       bd, mrl_index);
+    av2_highbd_dr_prediction_z3_idif(dst, stride, bw, bh, above, left, dx, dy,
+                                     bd, mrl_index);
 
   } else if (angle == 90) {
     pred_high[V_PRED][tx_size](dst, stride, above, left, bd);
@@ -910,14 +892,14 @@ static void highbd_dr_predictor(uint16_t *dst, ptrdiff_t stride,
   assert(angle > 0 && angle < 270);
 
   if (angle > 0 && angle < 90) {
-    av2_highbd_dr_prediction_z1_c(dst, stride, bw, bh, above, left, dx, dy, bd,
-                                  mrl_index);
+    av2_highbd_dr_prediction_z1(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                mrl_index);
   } else if (angle > 90 && angle < 180) {
-    av2_highbd_dr_prediction_z2_c(dst, stride, bw, bh, above, left, dx, dy, bd,
-                                  mrl_index);
+    av2_highbd_dr_prediction_z2(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                mrl_index);
   } else if (angle > 180 && angle < 270) {
-    av2_highbd_dr_prediction_z3_c(dst, stride, bw, bh, above, left, dx, dy, bd,
-                                  mrl_index);
+    av2_highbd_dr_prediction_z3(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                mrl_index);
   } else if (angle == 90) {
     pred_high[V_PRED][tx_size](dst, stride, above, left, bd);
   } else if (angle == 180) {

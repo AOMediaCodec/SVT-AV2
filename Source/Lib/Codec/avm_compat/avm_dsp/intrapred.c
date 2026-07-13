@@ -858,7 +858,8 @@ void avm_highbd_dc_predictor_64x4_c(uint16_t* dst, ptrdiff_t stride, const uint1
   intra_pred_highbd_sized(type, 8, 8) \
   intra_pred_highbd_sized(type, 16, 16) \
   intra_pred_highbd_sized(type, 32, 32) \
-  intra_pred_highbd_sized(type, 64, 64)
+  intra_pred_highbd_sized(type, 64, 64) \
+  intra_pred_rectangular(type)
 #define intra_pred_allsizes(type) \
   intra_pred_sized(type, 4, 4) \
   intra_pred_above_4x4(type)
@@ -885,6 +886,10 @@ intra_pred_allsizes(dc_128)
 intra_pred_allsizes(dc_left)
 intra_pred_allsizes(dc_top)
 intra_pred_square(dc)
+// IBP not supported yet
+// intra_pred_allsizes(ibp_dc_left)
+// intra_pred_allsizes(ibp_dc_top)
+// intra_pred_allsizes(ibp_dc)
 
 /* clang-format on */
 #undef intra_pred_allsizes
