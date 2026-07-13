@@ -1968,6 +1968,7 @@ static void set_palette_level(PictureParentControlSet* pcs, uint8_t palette_leve
   Used by candidate injection and memory allocation
 */
 uint16_t svt_aom_get_max_can_count(EncMode enc_mode) {
+    enc_mode = ENC_M0;  // TEMP TODO:adapt 
     //NOTE: this is a memory feature and not a speed feature. it should not be have any speed/quality impact.
     uint16_t mem_max_can_count;
     if (enc_mode <= ENC_M1) {
