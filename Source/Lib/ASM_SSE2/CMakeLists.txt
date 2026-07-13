@@ -26,6 +26,8 @@ endif()
 
 set(all_files
     av1_txfm_sse2.h
+    avm_highbd_intrapred_asm_sse2.asm
+    avm_highbd_intrapred_sse2.c
     compute_mean_intrin_sse2.c
     compute_mean_sse2.h
     convolve_2d_sse2.c
