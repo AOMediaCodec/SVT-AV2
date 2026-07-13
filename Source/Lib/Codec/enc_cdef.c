@@ -22,51 +22,103 @@
 #include "avm_compat/avm_scale/yv12config.h"
 #include "avm_compat/av2/encoder/pickcdef.h"
 #include "av1_common.h"
-#include "avm_compat/av2/encoder/rd.h" // av2_compute_rd_mult (== av2_compute_rd_mult_based_on_qindex here)
+#include "avm_compat/av2/encoder/rd.h"
 
-// build a highbd YV12 wrapping a fresh 16-bit shadow (mi-aligned).
-static void cdef_build_yv12(YV12_BUFFER_CONFIG* y, AV2_COMMON* cm, int num_planes, int mi_cols, int mi_rows) {
-    memset(y, 0, sizeof(*y));
-    y->subsampling_x      = cm->seq_params.subsampling_x;
-    y->subsampling_y      = cm->seq_params.subsampling_y;
-    y->bit_depth          = cm->seq_params.bit_depth;
+// Per-plane 16-bit shadow dimensions (mi-aligned stride + height) for the given plane.
+static void cdef_plane_dims(AV2_COMMON* cm, int pli, int mi_cols, int mi_rows, int* stride, int* height) {
+    const int is_uv       = pli > 0;
+    const int ss_x        = is_uv ? cm->seq_params.subsampling_x : 0;
+    const int ss_y        = is_uv ? cm->seq_params.subsampling_y : 0;
     const int luma_stride = ((mi_cols << MI_SIZE_LOG2) + 15) & ~15;
+    *stride               = luma_stride >> ss_x;
+    *height               = (mi_rows << MI_SIZE_LOG2) >> ss_y;
+}
+
+// Wrap existing 16-bit plane buffers in a highbd YV12.
+static void cdef_wrap_yv12(YV12_BUFFER_CONFIG* y, AV2_COMMON* cm, uint16_t* const buffers[3], int num_planes,
+                           int mi_cols, int mi_rows) {
+    memset(y, 0, sizeof(*y));
+    y->subsampling_x = cm->seq_params.subsampling_x;
+    y->subsampling_y = cm->seq_params.subsampling_y;
+    y->bit_depth     = cm->seq_params.bit_depth;
     for (int pli = 0; pli < num_planes; pli++) {
-        const int is_uv        = pli > 0;
-        const int ss_x         = is_uv ? cm->seq_params.subsampling_x : 0;
-        const int ss_y         = is_uv ? cm->seq_params.subsampling_y : 0;
-        const int stride       = luma_stride >> ss_x;
-        const int height       = (mi_rows << MI_SIZE_LOG2) >> ss_y;
-        const int width        = (mi_cols << MI_SIZE_LOG2) >> ss_x;
+        const int is_uv = pli > 0;
+        int       stride, height;
+        cdef_plane_dims(cm, pli, mi_cols, mi_rows, &stride, &height);
+        const int width        = (mi_cols << MI_SIZE_LOG2) >> (is_uv ? cm->seq_params.subsampling_x : 0);
         y->strides[is_uv]      = stride;
         y->widths[is_uv]       = width;
         y->heights[is_uv]      = height;
         y->crop_widths[is_uv]  = width;
         y->crop_heights[is_uv] = height;
-        y->buffers[pli]        = (uint16_t*)svt_aom_malloc(sizeof(uint16_t) * (size_t)stride * height);
-        memset(y->buffers[pli], 0, sizeof(uint16_t) * (size_t)stride * height);
+        y->buffers[pli]        = buffers[pli];
     }
 }
 
-// Load one recon/source plane into a 16-bit YV12 plane.
-static void cdef_load_plane(YV12_BUFFER_CONFIG* y, PictureBufferDesc* pic, int pli, bool is_16bit) {
-    const int is_uv      = pli > 0;
-    const int stride     = y->strides[is_uv];
-    const int height     = y->heights[is_uv];
+// Load one recon/source plane into a 16-bit shadow plane (mi-aligned stride).
+static void cdef_load_plane(uint16_t* dst, int stride, int height, PictureBufferDesc* pic, int pli, bool is_16bit) {
     const int src_stride = pic->stride[pli];
     const int load_w     = AOMMIN(stride, src_stride);
     if (is_16bit) {
         const uint16_t* s = (const uint16_t*)pic->buffer[pli];
         for (int r = 0; r < height; r++) {
-            svt_memcpy(&y->buffers[pli][(size_t)r * stride], &s[(size_t)r * src_stride], sizeof(uint16_t) * load_w);
+            svt_memcpy(&dst[(size_t)r * stride], &s[(size_t)r * src_stride], sizeof(uint16_t) * load_w);
         }
     } else {
-        const uint8_t* s = pic->buffer[pli];
-        for (int r = 0; r < height; r++) {
-            for (int c = 0; c < load_w; c++) {
-                y->buffers[pli][(size_t)r * stride + c] = s[(size_t)r * src_stride + c];
-            }
-        }
+        svt_convert_8bit_to_16bit(pic->buffer[pli], src_stride, dst, stride, load_w, height);
+    }
+}
+
+void svt_aom_cdef_build_shadows(SequenceControlSet* scs, PictureControlSet* pcs) {
+    PictureParentControlSet* ppcs     = pcs->ppcs;
+    AV2_COMMON*              av2cm    = ppcs->av2_cm;
+    bool                     is_16bit = scs->is_16bit_pipeline;
+
+    PictureBufferDesc* recon_pic;
+    svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
+    PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : ppcs->enhanced_pic;
+
+    const int num_planes = av1_num_planes(&scs->seq_header.color_config);
+    const int mi_cols    = av2cm->mi_params.mi_cols;
+    const int mi_rows    = av2cm->mi_params.mi_rows;
+    for (int pli = 0; pli < num_planes; pli++) {
+        int stride, height;
+        cdef_plane_dims(av2cm, pli, mi_cols, mi_rows, &stride, &height);
+        const size_t sz = sizeof(uint16_t) * (size_t)stride * height;
+        SVT_MALLOC_NO_CHECK(pcs->cdef_shadow_recon[pli], sz);
+        SVT_MALLOC_NO_CHECK(pcs->cdef_shadow_src[pli], sz);
+        memset(pcs->cdef_shadow_recon[pli], 0, sz);
+        memset(pcs->cdef_shadow_src[pli], 0, sz);
+        cdef_load_plane(pcs->cdef_shadow_recon[pli], stride, height, recon_pic, pli, is_16bit);
+        cdef_load_plane(pcs->cdef_shadow_src[pli], stride, height, input_pic, pli, is_16bit);
+    }
+}
+
+void svt_aom_cdef_free_shadows(PictureControlSet* pcs) {
+    for (int pli = 0; pli < 3; pli++) {
+        SVT_FREE(pcs->cdef_shadow_recon[pli]);
+        SVT_FREE(pcs->cdef_shadow_src[pli]);
+    }
+}
+
+// Per-thread block context (xd)
+void* svt_aom_cdef_xd_alloc(void) {
+    MACROBLOCKD* xd = NULL;
+    SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
+    return xd;
+}
+
+void svt_aom_cdef_xd_free(void* xd) {
+    MACROBLOCKD* p = (MACROBLOCKD*)xd;
+    SVT_FREE(p);
+}
+
+// Reset the reused block context to the fresh-calloc state and set per-plane subsampling.
+static void cdef_reset_xd(MACROBLOCKD* xd, AV2_COMMON* cm, int num_planes) {
+    memset(xd, 0, sizeof(*xd));
+    for (int pli = 0; pli < num_planes; pli++) {
+        xd->plane[pli].subsampling_x = pli ? cm->seq_params.subsampling_x : 0;
+        xd->plane[pli].subsampling_y = pli ? cm->seq_params.subsampling_y : 0;
     }
 }
 
@@ -79,7 +131,7 @@ buffers + a block context, so this:
      the shadow in place (dst planes are set from the shadow via av2_setup_dst_planes);
   3. writes the filtered shadow back to the recon and frees everything.
 */
-void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
+void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs, void* xd_ptr) {
     PictureParentControlSet* ppcs      = pcs->ppcs;
     AV2_COMMON*              av2cm     = ppcs->av2_cm;
     CdefInfo* const          cdef_info = &av2cm->cdef_info;
@@ -94,14 +146,11 @@ void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
     const int luma_stride = ALIGN_POWER_OF_TWO(mi_cols << MI_SIZE_LOG2, 4);
     const int num_bufs    = 3;
 
-    // 1. Build a 16-bit YV12 shadow of the recon and load the recon into it.
-    YV12_BUFFER_CONFIG shadow;
-    cdef_build_yv12(&shadow, av2cm, num_planes, mi_cols, mi_rows);
-    for (int pli = 0; pli < num_planes; pli++) {
-        cdef_load_plane(&shadow, recon_pic, pli, is_16bit);
-    }
+    // 1. Wrap the shared per-picture 16-bit recon shadow (filtered in place).
+    YV12_BUFFER_CONFIG recon16;
+    cdef_wrap_yv12(&recon16, av2cm, pcs->cdef_shadow_recon, num_planes, mi_cols, mi_rows);
 
-    // 2. Allocate the CDEF scratch buffers + throwaway block context, then apply in place.
+    // 2. Allocate the CDEF apply scratch buffers, set up the block context, then apply in place.
     SVT_MALLOC_NO_CHECK(cdef_info->srcbuf, sizeof(*cdef_info->srcbuf) * CDEF_INBUF_SIZE);
     for (int plane = 0; plane < num_planes; plane++) {
         const int shift = plane == AVM_PLANE_Y ? 0 : av2cm->seq_params.subsampling_x;
@@ -112,45 +161,33 @@ void svt_av2_cdef_frame(SequenceControlSet* scs, PictureControlSet* pcs) {
         SVT_MALLOC_NO_CHECK(cdef_info->colbuf[plane], sizeof(*cdef_info->colbuf[plane]) * block_height * CDEF_HBORDER);
     }
 
-    MACROBLOCKD* xd = NULL;
-    SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
-    for (int plane = 0; plane < num_planes; plane++) {
-        // av2_setup_dst_planes (in av2_cdef_frame) reads these to point dst at the shadow.
-        xd->plane[plane].subsampling_x = plane ? av2cm->seq_params.subsampling_x : 0;
-        xd->plane[plane].subsampling_y = plane ? av2cm->seq_params.subsampling_y : 0;
-    }
+    MACROBLOCKD* xd = (MACROBLOCKD*)xd_ptr;
+    cdef_reset_xd(xd, av2cm, num_planes);
 
-    av2_cdef_frame(&shadow, av2cm, xd, av2_cdef_init_fb_row);
+    av2_cdef_frame(&recon16, av2cm, xd, av2_cdef_init_fb_row);
 
-    SVT_FREE(xd);
     SVT_FREE(cdef_info->srcbuf);
     for (int plane = 0; plane < num_planes; plane++) {
         SVT_FREE(cdef_info->linebuf[plane]);
         SVT_FREE(cdef_info->colbuf[plane]);
     }
 
-    // 3. Write the filtered shadow back to the recon and free it.
+    // 3. Write the filtered shadow back to the recon.
     for (int pli = 0; pli < num_planes; pli++) {
         const int is_uv      = pli > 0;
-        const int stride     = shadow.strides[is_uv];
-        const int height     = shadow.heights[is_uv];
+        const int stride     = recon16.strides[is_uv];
+        const int height     = recon16.heights[is_uv];
         const int rec_stride = recon_pic->stride[pli];
         const int store_w    = AOMMIN(stride, rec_stride);
+        uint16_t* src16      = recon16.buffers[pli];
         if (is_16bit) {
             uint16_t* rec = (uint16_t*)recon_pic->buffer[pli];
             for (int r = 0; r < height; r++) {
-                svt_memcpy(
-                    &rec[(size_t)r * rec_stride], &shadow.buffers[pli][(size_t)r * stride], sizeof(uint16_t) * store_w);
+                svt_memcpy(&rec[(size_t)r * rec_stride], &src16[(size_t)r * stride], sizeof(uint16_t) * store_w);
             }
         } else {
-            uint8_t* rec = recon_pic->buffer[pli];
-            for (int r = 0; r < height; r++) {
-                for (int c = 0; c < store_w; c++) {
-                    rec[(size_t)r * rec_stride + c] = (uint8_t)shadow.buffers[pli][(size_t)r * stride + c];
-                }
-            }
+            svt_convert_16bit_to_8bit(src16, stride, recon_pic->buffer[pli], rec_stride, store_w, height);
         }
-        svt_aom_free(shadow.buffers[pli]);
     }
 }
 
@@ -159,36 +196,23 @@ Search one segment for the best CDEF strengths: for each 64x64 filter block in t
 segment's range, measure the per-strength distortion of the recon against the source
 and store it in the shared per-block arrays for the joint decision done in the finish.
 */
-void svt_av2_cdef_search(SequenceControlSet* scs, PictureControlSet* pcs, uint32_t segment_index) {
-    PictureParentControlSet* ppcs     = pcs->ppcs;
-    AV2_COMMON*              av2cm    = ppcs->av2_cm;
-    bool                     is_16bit = scs->is_16bit_pipeline;
-    FrameHeader*             frm_hdr  = &ppcs->frm_hdr;
-
-    PictureBufferDesc* recon_pic;
-    svt_aom_get_recon_pic(pcs, &recon_pic, is_16bit);
-    PictureBufferDesc* input_pic = is_16bit ? pcs->input_frame16bit : ppcs->enhanced_pic;
+void svt_av2_cdef_search(SequenceControlSet* scs, PictureControlSet* pcs, uint32_t segment_index, void* xd_ptr) {
+    PictureParentControlSet* ppcs    = pcs->ppcs;
+    AV2_COMMON*              av2cm   = ppcs->av2_cm;
+    FrameHeader*             frm_hdr = &ppcs->frm_hdr;
 
     const int num_planes = av1_num_planes(&scs->seq_header.color_config);
     const int mi_cols    = av2cm->mi_params.mi_cols;
     const int mi_rows    = av2cm->mi_params.mi_rows;
 
-    // 1. Build 16-bit shadows of the recon (to filter) and source (reference).
-    YV12_BUFFER_CONFIG frame, ref; // frame = recon (to filter), ref = source
-    cdef_build_yv12(&frame, av2cm, num_planes, mi_cols, mi_rows);
-    cdef_build_yv12(&ref, av2cm, num_planes, mi_cols, mi_rows);
-    for (int pli = 0; pli < num_planes; pli++) {
-        cdef_load_plane(&frame, recon_pic, pli, is_16bit);
-        cdef_load_plane(&ref, input_pic, pli, is_16bit);
-    }
+    // 1. Wrap the shared per-picture 16-bit shadows: recon (to filter) + source (reference).
+    YV12_BUFFER_CONFIG frame, ref;
+    cdef_wrap_yv12(&frame, av2cm, pcs->cdef_shadow_recon, num_planes, mi_cols, mi_rows);
+    cdef_wrap_yv12(&ref, av2cm, pcs->cdef_shadow_src, num_planes, mi_cols, mi_rows);
 
-    // 2. Set up a throwaway block context and the RD lambda.
-    MACROBLOCKD* xd = NULL;
-    SVT_CALLOC_NO_CHECK(xd, 1, sizeof(*xd));
-    for (int pli = 0; pli < num_planes; pli++) {
-        xd->plane[pli].subsampling_x = pli ? av2cm->seq_params.subsampling_x : 0;
-        xd->plane[pli].subsampling_y = pli ? av2cm->seq_params.subsampling_y : 0;
-    }
+    // 2. Reset the thread's block context and set up the RD lambda.
+    MACROBLOCKD* xd = (MACROBLOCKD*)xd_ptr;
+    cdef_reset_xd(xd, av2cm, num_planes);
 
     const int full_lambda = av2_compute_rd_mult(av2cm, frm_hdr->quantization_params.base_q_idx);
 
@@ -218,12 +242,6 @@ void svt_av2_cdef_search(SequenceControlSet* scs, PictureControlSet* pcs, uint32
                     (int)fbc_end,
                     (int)fbr_start,
                     (int)fbr_end);
-
-    SVT_FREE(xd);
-    for (int pli = 0; pli < num_planes; pli++) {
-        svt_aom_free(frame.buffers[pli]);
-        svt_aom_free(ref.buffers[pli]);
-    }
 }
 
 /*

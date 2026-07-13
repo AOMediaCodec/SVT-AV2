@@ -20,9 +20,13 @@
 /**************************************
  * Dlf Context
  **************************************/
+struct macroblockd;
+
 typedef struct DlfContext {
     Fifo* dlf_input_fifo_ptr;
     Fifo* dlf_output_fifo_ptr;
+    // Per-thread DLF block context (MACROBLOCKD), allocated once in the ctor.
+    struct macroblockd* dlf_xd;
 } DlfContext;
 
 /**************************************

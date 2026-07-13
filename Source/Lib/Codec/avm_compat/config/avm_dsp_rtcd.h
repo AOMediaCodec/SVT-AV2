@@ -39,6 +39,10 @@ void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t count, const
                               uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int log_scale);
 #define av2_highbd_quantize_fp av2_highbd_quantize_fp_c
 
+// Only the C implementation exists for now. <TO ADD SIMD>
+uint64_t avm_mse_wxh_16bit_highbd_c(uint16_t* dst, int dstride, uint16_t* src, int sstride, int w, int h);
+#define avm_mse_wxh_16bit_highbd avm_mse_wxh_16bit_highbd_c
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

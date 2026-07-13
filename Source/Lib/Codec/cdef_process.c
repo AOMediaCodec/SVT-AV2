@@ -48,11 +48,14 @@ static void set_unscaled_input_16bit(PictureControlSet* pcs) {
 typedef struct CdefContext {
     Fifo* cdef_input_fifo_ptr;
     Fifo* cdef_output_fifo_ptr;
+    // Per-thread CDEF block context (opaque MACROBLOCKD), allocated once in the ctor.
+    void* cdef_xd;
 } CdefContext;
 
 static void cdef_context_dctor(Ptr p) {
     ThreadContext* thread_ctx = (ThreadContext*)p;
     CdefContext*   obj        = (CdefContext*)thread_ctx->priv;
+    svt_aom_cdef_xd_free(obj->cdef_xd);
     SVT_FREE_ARRAY(obj);
 }
 
@@ -71,6 +74,8 @@ SvtErrorType svt_aom_cdef_context_ctor(ThreadContext* thread_ctx, const EncHandl
     cdef_ctx->cdef_output_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->cdef_results_resource_ptr,
                                                                            index);
 
+    // Per-thread CDEF block context, allocated once at init.
+    cdef_ctx->cdef_xd = svt_aom_cdef_xd_alloc();
     return SVT_ErrorNone;
 }
 
@@ -113,7 +118,7 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
         if (!cdef_search_ctrls->use_reference_cdef_fs && !cdef_search_ctrls->use_qp_strength) {
             if (scs->seq_header.cdef_level && pcs->ppcs->cdef_level) {
                 // Per-segment CDEF strength search (fills the shared per-block MSE).
-                svt_av2_cdef_search(scs, pcs, dlf_results->segment_index);
+                svt_av2_cdef_search(scs, pcs, dlf_results->segment_index, context_ptr->cdef_xd);
             }
         }
         //all seg based search is done. update total processed segments. if all done, finish the search and perfrom application.
@@ -121,7 +126,6 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
 
         pcs->tot_seg_searched_cdef++;
         if (pcs->tot_seg_searched_cdef == pcs->cdef_segments_total_count) {
-            pcs->cdef_dist_dev = -1;
             if (scs->seq_header.cdef_level && pcs->ppcs->cdef_level) {
                 // Once all segments are searched: pick the frame's strengths (joint
                 // RD search, or the QP / reference shortcut) in a single call.
@@ -130,7 +134,7 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                     // Do application iff there are non-zero filters
                     if (av2_cdef->cdef_strengths[0] != 0 || av2_cdef->cdef_uv_strengths[0] != 0 ||
                         av2_cdef->nb_cdef_strengths != 1) {
-                        svt_av2_cdef_frame(scs, pcs);
+                        svt_av2_cdef_frame(scs, pcs, context_ptr->cdef_xd);
                     }
                 }
             } else {
@@ -143,10 +147,8 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                 av2_cdef->cdef_frame_enable              = 0;
             }
 
-            if (av2_cdef->nb_cdef_strengths == 1 && av2_cdef->cdef_strengths[0] == 0 &&
-                av2_cdef->cdef_uv_strengths[0] == 0) {
-                pcs->cdef_dist_dev = 0;
-            }
+            // Search + apply are done for this picture; release the shared 16-bit CDEF shadows.
+            svt_aom_cdef_free_shadows(pcs);
 
             //restoration prep
             bool is_lr = ppcs->enable_restoration && frm_hdr->allow_intrabc == 0;

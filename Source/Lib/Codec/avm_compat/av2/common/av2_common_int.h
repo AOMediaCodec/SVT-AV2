@@ -5256,18 +5256,18 @@ static INLINE int get_tx_partition_sizes(
 // A simplified version of "get_tx_partition_sizes" when all sub_txs sizes are
 // all the same. It can speed up the txfm partition derivation in loop filter
 // process.
-// static INLINE TX_SIZE get_tx_partition_one_size(TX_PARTITION_TYPE partition,
-//                                                 TX_SIZE max_tx_size) {
-//   const int txw = tx_size_wide[max_tx_size];
-//   const int txh = tx_size_high[max_tx_size];
-//   int sub_txw = 0, sub_txh = 0;
+static INLINE TX_SIZE get_tx_partition_one_size(TX_PARTITION_TYPE partition,
+                                                TX_SIZE max_tx_size) {
+  const int txw = tx_size_wide[max_tx_size];
+  const int txh = tx_size_high[max_tx_size];
+  int sub_txw = 0, sub_txh = 0;
 
-//   const TX_PARTITION_BIT_SHIFT *const subtx_shift =
-//       &partition_shift_bits[partition];
-//   sub_txw = txw >> subtx_shift->cols[0];
-//   sub_txh = txh >> subtx_shift->rows[0];
-//   return get_tx_size(sub_txw, sub_txh);
-// }
+  const TX_PARTITION_BIT_SHIFT *const subtx_shift =
+      &partition_shift_bits[partition];
+  sub_txw = txw >> subtx_shift->cols[0];
+  sub_txh = txh >> subtx_shift->rows[0];
+  return get_tx_size(sub_txw, sub_txh);
+}
 
 /*
 Gets the type to signal for the 4 way split tree in the tx partition

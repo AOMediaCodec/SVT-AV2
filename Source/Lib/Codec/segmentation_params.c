@@ -13,9 +13,8 @@
 #include "definitions.h"
 #include "segmentation_params.h"
 
-const int svt_aom_segmentation_feature_signed[SEG_LVL_MAX] = {1, 1, 1, 1, 1, 0, 0, 0};
+const int svt_aom_segmentation_feature_signed[SEG_LVL_MAX] = {1, 0, 0};
 
-const int svt_aom_segmentation_feature_bits[SEG_LVL_MAX] = {8, 6, 6, 6, 6, 3, 0, 0};
+const int svt_aom_segmentation_feature_bits[SEG_LVL_MAX] = {8, 0, 0};
 
-const int svt_aom_segmentation_feature_max[SEG_LVL_MAX] = {
-    MAXQ, MAX_LOOP_FILTER, MAX_LOOP_FILTER, MAX_LOOP_FILTER, MAX_LOOP_FILTER, 7, 0, 0};
+const int svt_aom_segmentation_feature_max[SEG_LVL_MAX] = {MAXQ, 0, 0};

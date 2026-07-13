@@ -31,7 +31,6 @@ target_sources(
   PUBLIC corner_match_neon.c
   PUBLIC dav1d_asm.S
   PUBLIC dav1d_util.S
-  PUBLIC deblocking_filter_intrinsic_neon.c
   PUBLIC encodetxb_neon.c
   PUBLIC hadamard_path_neon.c
   PUBLIC highbd_blend_a64_mask_neon.c
@@ -43,7 +42,6 @@ target_sources(
   PUBLIC highbd_intra_prediction_neon.c
   PUBLIC highbd_inv_txfm_neon.c
   PUBLIC highbd_jnt_convolve_neon.c
-  PUBLIC highbd_loopfilter_neon.c
   PUBLIC highbd_pickrst_neon.c
   PUBLIC highbd_quantize_neon.c
   PUBLIC highbd_sse_neon.c

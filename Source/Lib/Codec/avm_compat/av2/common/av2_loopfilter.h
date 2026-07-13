@@ -67,6 +67,16 @@ typedef struct {
 
 /*!\endcond */
 
+struct AV2Common;
+struct macroblockd;
+struct yv12_buffer_config;
+
+void av2_loop_filter_frame(struct yv12_buffer_config* frame, struct AV2Common* cm, struct macroblockd* xd,
+                           int plane_start, int plane_end, int partial_frame);
+int  df_quant_from_qindex(int q_index, int bit_depth);
+
+int df_side_from_qindex(int q_index, int bit_depth);
+
 #ifdef __cplusplus
 } // extern "C"
 #endif

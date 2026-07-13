@@ -17,9 +17,17 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void    svt_av2_cdef_search(struct SequenceControlSet* scs, PictureControlSet* pcs, uint32_t segment_index);
-void    svt_av2_cdef_finish(PictureControlSet* pcs);
-void    svt_av2_cdef_frame(struct SequenceControlSet* scs, PictureControlSet* pcs);
+// Per-picture 16-bit CDEF shadows (recon + source)
+void svt_aom_cdef_build_shadows(struct SequenceControlSet* scs, PictureControlSet* pcs);
+void svt_aom_cdef_free_shadows(PictureControlSet* pcs);
+
+// Per-thread block context (xd)
+void* svt_aom_cdef_xd_alloc(void);
+void  svt_aom_cdef_xd_free(void* xd);
+
+void svt_av2_cdef_search(struct SequenceControlSet* scs, PictureControlSet* pcs, uint32_t segment_index, void* xd);
+void svt_av2_cdef_finish(PictureControlSet* pcs);
+void svt_av2_cdef_frame(struct SequenceControlSet* scs, PictureControlSet* pcs, void* xd);
 #ifdef __cplusplus
 }
 #endif

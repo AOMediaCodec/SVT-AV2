@@ -16,6 +16,7 @@
 #include "enc_dec_results.h"
 #include "reference_object.h"
 #include "deblocking_filter.h"
+#include "enc_cdef.h"
 #include "definitions.h"
 #include "sequence_control_set.h"
 #include "pcs.h"
@@ -25,6 +26,7 @@
 static void dlf_context_dctor(Ptr p) {
     ThreadContext* thread_ctx = (ThreadContext*)p;
     DlfContext*    obj        = (DlfContext*)thread_ctx->priv;
+    svt_aom_dlf_xd_free(obj->dlf_xd);
     SVT_FREE_ARRAY(obj);
 }
 
@@ -42,6 +44,9 @@ SvtErrorType svt_aom_dlf_context_ctor(ThreadContext* thread_ctx, const EncHandle
         enc_handle_ptr->enc_dec_results_resource_ptr, index);
     context_ptr->dlf_output_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->dlf_results_resource_ptr,
                                                                              index);
+
+    // Per-thread DLF block context, allocated once at init.
+    context_ptr->dlf_xd = svt_aom_dlf_xd_alloc();
     return SVT_ErrorNone;
 }
 
@@ -89,41 +94,16 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
                     recon_pic, recon_picture_16bit_ptr, pcs->ppcs->scs->subsampling_x, pcs->ppcs->scs->subsampling_y);
             }
         }
-        // Initialize dev to negative value to indicate it was not computed.
-        // SB-based DLF does not compute the distortion
-        pcs->zero_filt_sse             = -1;
-        pcs->best_filt_sse             = -1;
-        pcs->dlf_dist_dev              = -1;
-        FrameHeader*   frm_hdr         = &pcs->ppcs->frm_hdr;
-        bool           dlf_enable_flag = (bool)pcs->ppcs->dlf_ctrls.enabled;
-        const uint16_t tg_count        = pcs->ppcs->tile_group_cols * pcs->ppcs->tile_group_rows;
-        // Move sb level lf to here if tile_parallel
-        if ((dlf_enable_flag && !pcs->ppcs->dlf_ctrls.sb_based_dlf) ||
-            (dlf_enable_flag && pcs->ppcs->dlf_ctrls.sb_based_dlf && tg_count > 1)) {
-            PictureBufferDesc* recon_buffer;
-            svt_aom_get_recon_pic(pcs, &recon_buffer, is_16bit);
-            svt_av2_loop_filter_init(pcs);
-            svt_av2_pick_filter_level((PictureBufferDesc*)pcs->ppcs->enhanced_pic, pcs, LPF_PICK_FROM_FULL_IMAGE);
-            if (pcs->zero_filt_sse == -1 &&
-                (frm_hdr->loop_filter_params.filter_level[0] || frm_hdr->loop_filter_params.filter_level[1])) {
-                pcs->zero_filt_sse = picture_sse_calculations(pcs, recon_buffer, /*plane*/ 0);
-                if (pcs->best_filt_sse != -1 && pcs->zero_filt_sse <= pcs->best_filt_sse) {
-                    frm_hdr->loop_filter_params.filter_level[0] = 0;
-                    frm_hdr->loop_filter_params.filter_level[1] = 0;
-                    frm_hdr->loop_filter_params.filter_level_u  = 0;
-                    frm_hdr->loop_filter_params.filter_level_v  = 0;
-                }
-            }
+        bool dlf_enable_flag = (bool)pcs->ppcs->dlf_ctrls.enabled;
 
-            svt_av2_loop_filter_frame(recon_buffer, pcs, 0, 3);
-            if (pcs->best_filt_sse == -1 &&
-                (frm_hdr->loop_filter_params.filter_level[0] || frm_hdr->loop_filter_params.filter_level[1])) {
-                pcs->best_filt_sse = picture_sse_calculations(pcs, recon_buffer, /*plane*/ 0);
-            }
-            pcs->dlf_dist_dev = pcs->zero_filt_sse == 0 ||
-                    !(frm_hdr->loop_filter_params.filter_level[0] || frm_hdr->loop_filter_params.filter_level[1])
-                ? 0
-                : (int32_t)(1000 - ((1000 * pcs->best_filt_sse) / pcs->zero_filt_sse));
+        // AV2 deblocking: RD-search the frame params into cm->lf, then apply (DLF -> CDEF).
+        if (dlf_enable_flag) {
+            // Build the per-picture 16-bit DLF shadows once here (single-threaded), used by the
+            // search + apply below, then released.
+            svt_aom_dlf_build_shadows(scs, pcs);
+            svt_av2_dlf_search(pcs, context_ptr->dlf_xd);
+            svt_av2_dlf_frame(scs, pcs, context_ptr->dlf_xd);
+            svt_aom_dlf_free_shadows(pcs);
         }
 
         //pre-cdef prep
@@ -147,6 +127,10 @@ void* svt_aom_dlf_kernel(void* input_ptr) {
                 pcs->cdef_input_source[0]    = input_pic->y_buffer;
                 pcs->cdef_input_source[1]    = input_pic->u_buffer;
                 pcs->cdef_input_source[2]    = input_pic->v_buffer;
+
+                // Build the per-picture 16-bit CDEF shadows once here (single-threaded), before the
+                // CDEF search segments are dispatched; freed once the last CDEF segment finishes.
+                svt_aom_cdef_build_shadows(scs, pcs);
             }
         }
 

@@ -49,7 +49,7 @@ extern "C" {
 #define MDS0_3_ONLY         1
 #define INTRA_DC_ONLY       1 // Assumes regular PD path only
 #define SHUT_TXT_TXS        1
-#define SHUT_DLF            1 // Shut DLF
+#define SHUT_DLF            0 // Shut DLF
 #define SHUT_CDEF           0 // Shut CDEF
 #define SHUT_RESTORATION    1 // Shut Restoration
 #define TEMP_NO_RECON       1 // Copy recon from TX path instead of regenerating - temprorary until inv TX is applied everywhere
