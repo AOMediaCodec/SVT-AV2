@@ -5122,10 +5122,21 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
         const int8_t           ref_frame_type = av2_ref_frame_type(rf);
         dst->inter_mode_ctx                   = src->mode_context[ref_frame_type];
 
-        memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
-               xd->ref_mv_stack[ref_frame_type],
-               sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
-        dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
+        if (has_second_drl(mbmi)) {
+            memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
+                xd->ref_mv_stack[rf[0]],
+                sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
+            dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[rf[0]];
+            memcpy(dst->mbmi_ext_frame.ref_mv_stack[1],
+                xd->ref_mv_stack[rf[1]],
+                sizeof(dst->mbmi_ext_frame.ref_mv_stack[1]));
+            dst->mbmi_ext_frame.ref_mv_count[1] = xd->ref_mv_count[rf[1]];
+        }else{
+            memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
+                xd->ref_mv_stack[ref_frame_type],
+                sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
+            dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
+        }
     }
 }
 
@@ -6516,7 +6527,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     MACROBLOCK* const  x    = ctx->blk_ptr->av2x;
     MACROBLOCKD* const xd   = &x->e_mbd;
     MB_MODE_INFO*      mbmi = xd->mi[0];
-    //mbmi->mode              = DC_PRED; //intentially to not trigegring second_drl
+    mbmi->mode              = NEWMV; //intentially to not trigegring second_drl
     mbmi->skip_mode = 0; //intentially to not form skip mode table.
     for (uint32_t ref_it = 0; ref_it < pcs->ppcs->av2_tot_ref_frame_types; ++ref_it) {
         MV_REFERENCE_FRAME ref_frame = ctx->av2_ref_frame_type_arr[ref_it];
