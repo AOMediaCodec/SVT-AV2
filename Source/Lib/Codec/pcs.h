@@ -897,7 +897,6 @@ typedef struct PictureParentControlSet {
     MultiPassPdLevel multi_pass_pd_level;
     DlfCtrls         dlf_ctrls;
     uint8_t          intra_pred_mode;
-    uint8_t          frame_end_cdf_update_mode; // mm-signal: 0: OFF, 1:ON
     //**********************************************************************************************************//
     Av1RpsNode av1_ref_signal;
     bool       has_show_existing;
@@ -921,11 +920,6 @@ typedef struct PictureParentControlSet {
     // Encoder
     LoopFilterInfoN lf_info;
 
-    // Flag signaling how frame contexts should be updated at the end of
-    // a frame decode
-    RefreshFrameContextMode refresh_frame_context;
-    uint32_t                frame_context_idx; /* Context to use/update */
-    int32_t                 fb_of_context_type[SV1_REF_FRAMES];
     uint64_t                frame_offset;
     uint32_t                large_scale_tile;
     int32_t                 nb_cdef_strengths;

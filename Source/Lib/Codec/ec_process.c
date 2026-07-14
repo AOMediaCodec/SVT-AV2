@@ -108,20 +108,20 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
         } else {
             // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
             // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
-            uint8_t list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
-            uint8_t ref_idx = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
-            ReferenceObject* ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            uint8_t          list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
+            uint8_t          ref_idx  = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
+            ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
             svt_memcpy(ec->fc, &ref->frame_context, sizeof(FRAME_CONTEXT));
             cm->fc = ec->fc;
 
             // see get_primary_ref_frame_buf
             int ref_frame_used = PRIMARY_REF_NONE;
-            int map_idx = INVALID_IDX; // map_idx is the dpb_idx
+            int map_idx        = INVALID_IDX; // map_idx is the dpb_idx
             get_secondary_reference_frame_idx(cm, &ref_frame_used, &map_idx);
             if (ref_frame_used != PRIMARY_REF_NONE) {
                 list_idx = get_list_idx(ref_frame_used + 1); // offset b/c LAST --> SV1_LAST_FRAME
-                ref_idx = get_ref_frame_idx(ref_frame_used + 1);
-                ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                ref_idx  = get_ref_frame_idx(ref_frame_used + 1);
+                ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
                 avg_primary_secondary_references(cm, ref_frame_used, &ref->frame_context);
             }
         }

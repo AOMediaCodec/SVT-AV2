@@ -368,7 +368,6 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
 
 // Initialize the rate cost tables for the frame
 static void init_frame_rate_tables(PictureControlSet* pcs) {
-    PictureParentControlSet* ppcs            = pcs->ppcs;
     MdRateEstimationContext* md_rate_est_ctx = pcs->md_rate_est_ctx;
     AV2_COMMON*              cm              = pcs->ppcs->av2_cm;
 
@@ -380,20 +379,20 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     } else {
         // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
         // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
-        uint8_t list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
-        uint8_t ref_idx = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
-        ReferenceObject* ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+        uint8_t          list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
+        uint8_t          ref_idx  = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
+        ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
         svt_memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
         cm->fc = &pcs->md_frame_context;
 
         // see get_primary_ref_frame_buf
         int ref_frame_used = PRIMARY_REF_NONE;
-        int map_idx = INVALID_IDX; // map_idx is the dpb_idx
+        int map_idx        = INVALID_IDX; // map_idx is the dpb_idx
         get_secondary_reference_frame_idx(cm, &ref_frame_used, &map_idx);
         if (ref_frame_used != PRIMARY_REF_NONE) {
             list_idx = get_list_idx(ref_frame_used + 1); // offset b/c LAST --> SV1_LAST_FRAME
-            ref_idx = get_ref_frame_idx(ref_frame_used + 1);
-            ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            ref_idx  = get_ref_frame_idx(ref_frame_used + 1);
+            ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
             avg_primary_secondary_references(cm, ref_frame_used, &ref->frame_context);
         }
     }
@@ -1170,9 +1169,9 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
 static void set_primary_ref_frame(AV2_COMMON* const cm) {
     cm->features.signal_primary_ref_frame = 0;
     // Got the derived_primary_ref_frame.
-    int tmp_ref_frame[2] = { 0 };
+    int tmp_ref_frame[2] = {0};
     choose_primary_secondary_ref_frame(cm, tmp_ref_frame, 0);
-    cm->features.derived_primary_ref_frame = tmp_ref_frame[0];
+    cm->features.derived_primary_ref_frame   = tmp_ref_frame[0];
     cm->features.derived_secondary_ref_frame = tmp_ref_frame[1];
     // The primary_ref_frame can be set to other refs other than the derived
     // one. If that is needed, disable primary_ref_frame search.
@@ -1247,7 +1246,6 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         // Set the primary/secondary ref frame(s)
         // Moved here from pic_mgr b/c pri/sec derivations depend on QP, which isn't derived in pic_mgr
         set_primary_ref_frame(pcs->ppcs->av2_cm);
-        pcs->ppcs->av2_cm->features.cross_frame_context = CROSS_FRAME_CONTEXT_FORWARD;
 
         //CHKN TODO Revisit after aving 8bit prediction path
         prepare_input_picture16b(scs, pcs, pcs->ppcs->enhanced_pic, pcs->input_frame16bit);

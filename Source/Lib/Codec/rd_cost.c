@@ -1201,39 +1201,34 @@ SvtErrorType svt_aom_txb_estimate_coeff_bits(ModeDecisionContext* ctx, uint8_t a
  * svt_aom_av1_full_cost function is used to estimate the cost of a candidate mode
  * for full mode decision module.
  **********************************************************************************/
-void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                       uint64_t lambda, uint64_t pred_dist) {
-
+void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf, uint64_t lambda,
+                       uint64_t pred_dist) {
     // TODO: Add TXS rate
 
-    MACROBLOCK* const x = ctx->blk_ptr->av2x;
-    MACROBLOCKD* const xd = &x->e_mbd;
-    MB_MODE_INFO* mbmi = &cand_bf->cand->mbmi;
-    const int skip_txfm_ctx = av2_get_skip_txfm_context(xd);
-    int64_t recon_dist = (int64_t)cand_bf->full_dist << 4;
-    int coeff_rate = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
+    MACROBLOCK* const  x             = ctx->blk_ptr->av2x;
+    MACROBLOCKD* const xd            = &x->e_mbd;
+    MB_MODE_INFO*      mbmi          = &cand_bf->cand->mbmi;
+    const int          skip_txfm_ctx = av2_get_skip_txfm_context(xd);
+    int64_t            recon_dist    = (int64_t)cand_bf->full_dist << 4;
+    int                coeff_rate    = x->svt_rdoq_rate[0] + x->svt_rdoq_rate[1] + x->svt_rdoq_rate[2];
     if (is_inter_block(mbmi, xd->tree_type)) {
         // Decide if block should be signalled as skip_txfm (send no coeffs)
         if (!xd->lossless[mbmi->segment_id] && ctx->blk_skip_decision) {
             const uint64_t non_skip_cost = RDCOST(
-                lambda,
-                (coeff_rate + ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][0]),
-                recon_dist);
+                lambda, (coeff_rate + ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][0]), recon_dist);
 
             const uint64_t skip_cost = RDCOST(
-                lambda,
-                ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][1],
-                pred_dist << 4);
+                lambda, ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][1], pred_dist << 4);
 
             // Update signals to correspond to skip_txfm values (no coeffs, etc.)
             if (skip_cost < non_skip_cost) {
-                coeff_rate = 0;
-                recon_dist = pred_dist << 4;
-                cand_bf->block_has_coeff = 0;
-                cand_bf->y_has_coeff = 0;
-                cand_bf->u_has_coeff = 0;
-                cand_bf->v_has_coeff = 0;
-                cand_bf->cnt_nz_coeff = 0;
+                coeff_rate                                    = 0;
+                recon_dist                                    = pred_dist << 4;
+                cand_bf->block_has_coeff                      = 0;
+                cand_bf->y_has_coeff                          = 0;
+                cand_bf->u_has_coeff                          = 0;
+                cand_bf->v_has_coeff                          = 0;
+                cand_bf->cnt_nz_coeff                         = 0;
                 mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
 
                 // For inter modes, signalling skip means no TX depth is used and the TX type will be DCT_DCT
@@ -1247,51 +1242,18 @@ void svt_aom_full_cost(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDec
         }
 
         // Add the rate for signalling skip_txfm. This is always signaled for inter blocks (and never for intra blocks).
-        coeff_rate += ctx->md_rate_est_ctx->mode_costs.skip_txfm_cost[skip_txfm_ctx][mbmi->skip_txfm[xd->tree_type == CHROMA_PART]];
+        coeff_rate += ctx->md_rate_est_ctx->mode_costs
+                          .skip_txfm_cost[skip_txfm_ctx][mbmi->skip_txfm[xd->tree_type == CHROMA_PART]];
     }
 
     uint64_t mode_rate       = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate + coeff_rate;
     uint64_t mode_distortion = recon_dist;
     uint64_t mode_cost       = RDCOST(lambda, mode_rate, mode_distortion);
 
-    // If skip_mode is allowed for this candidate, check cost of skip mode compared to regular cost
-    //if (cand_bf->cand->skip_mode_allowed == true) {
-    //    // Skip mode cost
-    //    const int skip_mode_ctx             = av2_get_skip_mode_context(xd);
-    //    const uint64_t skip_mode_rate       = ctx->md_rate_est_ctx->mode_costs.skip_mode_cost[skip_mode_ctx][1];
-    //    const uint64_t skip_mode_distortion = pred_dist << 4;
-    //    const uint64_t skip_mode_cost       = RDCOST(lambda, skip_mode_rate, skip_mode_distortion);
-
-    //    cand_bf->cand->block_mi.skip_mode = false;
-    //    cand_bf->cand->mbmi.skip_mode     = false;
-    //    if (skip_mode_cost <= mode_cost) {
-    //        // Update candidate cost
-    //        mode_cost                         = skip_mode_cost;
-    //        mode_rate                         = skip_mode_rate;
-    //        mode_distortion                   = skip_mode_distortion;
-    //        cand_bf->cand->block_mi.skip_mode = true;
-    //        cand_bf->cand->mbmi.skip_mode     = true;
-    //        mbmi->skip_txfm[xd->tree_type == CHROMA_PART] = 1;
-
-    //        // Update signals to correspond to skip_mode values (no coeffs, etc.)
-    //        cand_bf->block_has_coeff         = 0;
-    //        cand_bf->y_has_coeff             = 0;
-    //        cand_bf->u_has_coeff             = 0;
-    //        cand_bf->v_has_coeff             = 0;
-    //        cand_bf->cnt_nz_coeff            = 0;
-    //        cand_bf->cand->block_mi.tx_depth = 0;
-    //        memset(cand_bf->cand->transform_type, DCT_DCT, 16 * sizeof(cand_bf->cand->transform_type[0]));
-    //        cand_bf->cand->transform_type_uv = DCT_DCT;
-    //        memset(&cand_bf->quant_dc, 0, sizeof(QuantDcData));
-    //        memset(&cand_bf->eob, 0, sizeof(EobData));
-    //        memset(&cand_bf->eob2, 0, sizeof(EobData));
-    //    }
-    //}
-
     // Assign full cost
     *(cand_bf->full_cost) = mode_cost;
     cand_bf->total_rate   = mode_rate;
-    cand_bf->full_dist    = (uint32_t)mode_distortion;
+    cand_bf->full_dist    = mode_distortion;
     return;
 }
 
