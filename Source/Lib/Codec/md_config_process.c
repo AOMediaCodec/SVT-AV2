@@ -32,6 +32,7 @@
 #include "aom_dsp_rtcd.h"
 #include "avm_compat/av2/encoder/rd.h"
 #include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/common/pred_common.h"
 #define SV1_MAX_OFFSET_WIDTH 64
 #define SV1_MAX_OFFSET_HEIGHT 0
 #define MFMV_STACK_SIZE 3
@@ -368,47 +369,53 @@ static void svt_av2_qm_init(PictureParentControlSet* pcs) {
 // Initialize the rate cost tables for the frame
 static void init_frame_rate_tables(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs            = pcs->ppcs;
-    FrameHeader*             frm_hdr         = &ppcs->frm_hdr;
     MdRateEstimationContext* md_rate_est_ctx = pcs->md_rate_est_ctx;
+    AV2_COMMON*              cm              = pcs->ppcs->av2_cm;
 
     // Get the frame cdf contexts
-    if (frm_hdr->primary_ref_frame != PRIMARY_REF_NONE) {
-        const uint8_t primary_ref_frame = frm_hdr->primary_ref_frame;
+    if (cm->features.primary_ref_frame == PRIMARY_REF_NONE ||
+        cm->features.cross_frame_context == CROSS_FRAME_CONTEXT_DISABLED) {
+        cm->fc = &pcs->md_frame_context;
+        svt_av2_set_default_frame_contexts(cm);
+    } else {
         // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
         // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
-        const uint8_t    list_idx = get_list_idx(primary_ref_frame + 1);
-        const uint8_t    ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
-        ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
-        memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
-    } else {
-        pcs->ppcs->av2_cm->fc                             = &pcs->md_frame_context;
-        pcs->ppcs->av2_cm->quant_params.base_qindex       = frm_hdr->quantization_params.base_q_idx;
-        pcs->ppcs->av2_cm->seq_params.reduced_tx_part_set = true;
-        svt_av2_set_default_frame_contexts(pcs->ppcs->av2_cm);
+        uint8_t list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
+        uint8_t ref_idx = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
+        ReferenceObject* ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+        svt_memcpy(&pcs->md_frame_context, &ref->frame_context, sizeof(FRAME_CONTEXT));
+        cm->fc = &pcs->md_frame_context;
+
+        // see get_primary_ref_frame_buf
+        int ref_frame_used = PRIMARY_REF_NONE;
+        int map_idx = INVALID_IDX; // map_idx is the dpb_idx
+        get_secondary_reference_frame_idx(cm, &ref_frame_used, &map_idx);
+        if (ref_frame_used != PRIMARY_REF_NONE) {
+            list_idx = get_list_idx(ref_frame_used + 1); // offset b/c LAST --> SV1_LAST_FRAME
+            ref_idx = get_ref_frame_idx(ref_frame_used + 1);
+            ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            avg_primary_secondary_references(cm, ref_frame_used, &ref->frame_context);
+        }
     }
 
     // Derive rate costs based on cdf probabilities
     // Initial Rate Estimation of the syntax elements
-    ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag = 0;
-    ppcs->av2_cm->features.reduced_tx_set_used                = 0;
-    svt_av2_fill_mode_rates(ppcs->av2_cm, &md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
+    svt_av2_fill_mode_rates(cm, &md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
     // Initial Rate Estimation of restoration signalling
     svt_av2_fill_lr_rates(&md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
     // Initial Rate Estimation of the Motion vectors
     svt_av2_fill_mv_costs(&pcs->md_frame_context,
-                          ppcs->av2_cm->features.cur_frame_force_integer_mv,
-                          ppcs->av2_cm->features.fr_mv_precision,
+                          cm->features.cur_frame_force_integer_mv,
+                          cm->features.fr_mv_precision,
                           &md_rate_est_ctx->mv_costs);
-    ppcs->av2_cm->features.allow_intrabc = 0;
-    if (ppcs->av2_cm->features.allow_intrabc) {
+    if (cm->features.allow_intrabc) {
         svt_av2_fill_dv_costs(&md_rate_est_ctx->dv_costs, &pcs->md_frame_context, &md_rate_est_ctx->mv_costs);
     }
 
     // Initial Rate Estimation of the quantized coefficients
-    ppcs->av2_cm->seq_params.monochrome = 0;
-    svt_av2_fill_coeff_costs(&md_rate_est_ctx->coeff_costs, &pcs->md_frame_context, av2_num_planes(ppcs->av2_cm));
+    svt_av2_fill_coeff_costs(&md_rate_est_ctx->coeff_costs, &pcs->md_frame_context, av2_num_planes(cm));
 
 #if USE_AV2_RDOQ
     // AV2 uses v_txb_skip_cdf for the V plane — a separate CDF designed for
@@ -416,7 +423,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
     // disabled, the default v_txb_skip priors have ~95% skip bias, causing the
     // RDOQ trellis to aggressively zero V coefficients. Override with the
     // regular (intra) txb_skip costs so V gets balanced RD decisions.
-    if (!ppcs->av2_cm->seq_params.enable_cctx) {
+    if (!cm->seq_params.enable_cctx) {
         for (int tx_size = 0; tx_size < TX_SIZES; ++tx_size) {
             for (int pt = 0; pt < PLANE_TYPES; ++pt) {
                 LV_MAP_COEFF_COST* pcost = &md_rate_est_ctx->coeff_costs.coeff_costs[tx_size][pt];
@@ -1156,6 +1163,36 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                               input_pic_8bit->height >> 1);
 }
 
+/*!\brief Set the primary reference frame before encoding a frame.
+ *
+ * \ingroup high_level_algo
+ */
+static void set_primary_ref_frame(AV2_COMMON* const cm) {
+    cm->features.signal_primary_ref_frame = 0;
+    // Got the derived_primary_ref_frame.
+    int tmp_ref_frame[2] = { 0 };
+    choose_primary_secondary_ref_frame(cm, tmp_ref_frame, 0);
+    cm->features.derived_primary_ref_frame = tmp_ref_frame[0];
+    cm->features.derived_secondary_ref_frame = tmp_ref_frame[1];
+    // The primary_ref_frame can be set to other refs other than the derived
+    // one. If that is needed, disable primary_ref_frame search.
+    cm->features.primary_ref_frame = cm->features.derived_primary_ref_frame;
+    //if (cpi->ext_flags.use_primary_ref_none) {
+    //    cm->features.primary_ref_frame = PRIMARY_REF_NONE;
+    //}
+
+    // Set primary reference frame while the error resilience mode is turned on.
+    //set_primary_ref_frame_for_error_resilient(cpi);
+
+    //if (cm->features.primary_ref_frame == PRIMARY_REF_NONE &&
+    //    cm->features.derived_primary_ref_frame != PRIMARY_REF_NONE) {
+    //    cm->features.signal_primary_ref_frame = 1;
+    //    choose_primary_secondary_ref_frame(cm, tmp_ref_frame, 1);
+    //    cm->features.derived_primary_ref_frame = tmp_ref_frame[0];
+    //    cm->features.derived_secondary_ref_frame = tmp_ref_frame[1];
+    //}
+}
+
 /* Mode Decision Configuration Kernel */
 
 /*********************************************************************************
@@ -1206,6 +1243,12 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         pcs->avg_me_clpx               = 0;
 
         enc_setup_mi(&pcs->ppcs->av2_cm->mi_params);
+
+        // Set the primary/secondary ref frame(s)
+        // Moved here from pic_mgr b/c pri/sec derivations depend on QP, which isn't derived in pic_mgr
+        set_primary_ref_frame(pcs->ppcs->av2_cm);
+        pcs->ppcs->av2_cm->features.cross_frame_context = CROSS_FRAME_CONTEXT_FORWARD;
+
         //CHKN TODO Revisit after aving 8bit prediction path
         prepare_input_picture16b(scs, pcs, pcs->ppcs->enhanced_pic, pcs->input_frame16bit);
 

@@ -42,7 +42,6 @@ typedef struct ReferenceObject {
     uint16_t           pic_avg_variance;
     AomFilmGrain       film_grain_params; //Film grain parameters for a reference frame
     FRAME_CONTEXT      frame_context;
-    SV1_WarpedMotionParams global_motion[SV1_TOTAL_REFS_PER_FRAME];
     MV_REF*            mvs;
     FrameType          frame_type;
     uint32_t           order_hint;

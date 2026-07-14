@@ -860,6 +860,9 @@ void* svt_aom_rate_control_kernel(void* input_ptr) {
 
             svt_av2_rc_init_sb_qindex(pcs, scs);
 
+            // Update AV2 struct with proper base_qindex
+            pcs->ppcs->av2_cm->quant_params.base_qindex = pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+
             // Get Empty Rate Control Results Buffer
             ObjectWrapper* rc_results_wrapper;
             svt_get_empty_object(context_ptr->rate_control_output_results_fifo_ptr, &rc_results_wrapper);

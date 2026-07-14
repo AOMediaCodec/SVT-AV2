@@ -145,12 +145,12 @@ typedef struct {
 //                                      RefFrameMapPair *ref_frame_map_pairs,
 //                                      const int mlayer_mask,
 //                                      const int tlayer_mask);
-//
-//// Derive the primary & secondary reference frame from the reference list based
-//// on qindex and frame distances.
-//void choose_primary_secondary_ref_frame(const AV2_COMMON *const cm,
-//                                        int *ref_frame,
-//                                        int signal_primary_ref_frame);
+
+// Derive the primary & secondary reference frame from the reference list based
+// on qindex and frame distances.
+void choose_primary_secondary_ref_frame(const AV2_COMMON *const cm,
+                                        int *ref_frame,
+                                        int signal_primary_ref_frame);
 
 // Find the reference that is furthest in the future
 static INLINE int get_furthest_future_ref_index(const AV2_COMMON *const cm) {

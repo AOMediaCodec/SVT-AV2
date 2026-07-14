@@ -1980,15 +1980,13 @@ static AVM_INLINE void write_uncompressed_header(
 
         if (!frame_is_sframe(cm) && !frame_is_intra_only(cm)) {
             if (cm->bridge_frame_info.is_bridge_frame) {
-                //if (cpi->signal_primary_ref_frame != 0) {
-                //    assert(0 && "Bridge frame signal_primary_ref_frame is not 0");
-                //    //avm_internal_error(&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
-                //    //    "Bridge frame signal_primary_ref_frame is not 0");
-                //}
+                if (cm->features.signal_primary_ref_frame != 0) {
+                    assert(0 && "Bridge frame signal_primary_ref_frame is not 0");
+                    //avm_internal_error(&cm->error, AVM_CODEC_UNSUP_BITSTREAM,
+                    //    "Bridge frame signal_primary_ref_frame is not 0");
+                }
             } else {
-                int signal_primary_ref_frame  = 1;
-                features->cross_frame_context = CROSS_FRAME_CONTEXT_DISABLED;
-
+                int signal_primary_ref_frame = cm->features.signal_primary_ref_frame;
                 avm_wb_write_literal(wb, signal_primary_ref_frame, 1);
                 if (obu_type != OBU_REGULAR_TIP && obu_type != OBU_LEADING_TIP) {
                     avm_wb_write_bit(wb, features->cross_frame_context == CROSS_FRAME_CONTEXT_DISABLED);
@@ -1996,12 +1994,12 @@ static AVM_INLINE void write_uncompressed_header(
                 if (signal_primary_ref_frame) {
                     avm_wb_write_literal(wb, features->primary_ref_frame, PRIMARY_REF_BITS);
                 }
-                //if (features->primary_ref_frame >= cm->ref_frames_info.num_total_refs &&
-                //    features->primary_ref_frame != PRIMARY_REF_NONE) {
-                //    assert(0 && "Invalid primary_ref_frame");
+                if (features->primary_ref_frame >= cm->ref_frames_info.num_total_refs &&
+                    features->primary_ref_frame != PRIMARY_REF_NONE) {
+                    assert(0 && "Invalid primary_ref_frame");
                 //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
                 //    "Invalid primary_ref_frame");
-                //}
+                }
             }
         }
     }
