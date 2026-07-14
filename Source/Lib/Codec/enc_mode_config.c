@@ -2162,7 +2162,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     // Set frame end cdf update mode      Settings
     // 0                                     OFF
     // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 0;
+    pcs->frame_end_cdf_update_mode = 1;
 
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
@@ -2333,7 +2333,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     // Set frame end cdf update mode      Settings
     // 0                                     OFF
     // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 0;
+    pcs->frame_end_cdf_update_mode = 1;
 
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
@@ -2481,7 +2481,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set frame end cdf update mode      Settings
     // 0                                     OFF
     // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 0;
+    pcs->frame_end_cdf_update_mode = 1;
     pcs->max_can_count             = svt_aom_get_max_can_count(enc_mode);
 }
 

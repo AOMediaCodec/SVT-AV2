@@ -2575,16 +2575,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                 pcs->ppcs->frm_hdr.film_grain_params;
                         }
                     }
-                    // Force each frame to update their data so future frames can use it,
-                    // even if the current frame did not use it.  This enables REF frames to
-                    // have the feature off, while NREF frames can have it on.  Used for
-                    // multi-threading.
-                    if (pcs->ppcs->is_ref == true && pcs->ppcs->ref_pic_wrapper) {
-                        for (int frame = SV1_LAST_FRAME; frame <= SV1_ALTREF_FRAME; ++frame) {
-                            ((ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr)->global_motion[frame] =
-                                pcs->ppcs->global_motion[frame];
-                        }
-                    }
+
                     pcs->ppcs->av1x->rdmult =
                         ed_ctx->pic_full_lambda[(ed_ctx->bit_depth == SVT_TEN_BIT) ? SVT_10_BIT_MD : SVT_8_BIT_MD];
                     svt_release_object(pcs->ppcs->me_data_wrapper);

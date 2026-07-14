@@ -99,19 +99,31 @@ static void reset_entropy_coding_picture(EntropyCodingContext* ctx, PictureContr
         ec->ec_writer.allow_update_cdf = !ppcs->large_scale_tile && !frm_hdr->disable_cdf_update;
         avm_start_encode(&ec->ec_writer, output_bitstream_ptr->buffer_av1);
         // ADD Reset here
-        const uint8_t primary_ref_frame = frm_hdr->primary_ref_frame;
-        if (primary_ref_frame != PRIMARY_REF_NONE) {
+
+        AV2_COMMON* cm = pcs->ppcs->av2_cm;
+        if (cm->features.primary_ref_frame == PRIMARY_REF_NONE ||
+            cm->features.cross_frame_context == CROSS_FRAME_CONTEXT_DISABLED) {
+            cm->fc = ec->fc;
+            svt_av2_set_default_frame_contexts(cm);
+        } else {
             // primary ref stored as REF_FRAME_MINUS1, while get_list_idx/get_ref_frame_idx take arg of ref frame
             // Therefore, add 1 to the primary ref frame (e.g. LAST --> SV1_LAST_FRAME)
-            const uint8_t    list_idx = get_list_idx(primary_ref_frame + 1);
-            const uint8_t    ref_idx  = get_ref_frame_idx(primary_ref_frame + 1);
-            ReferenceObject* ref      = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+            uint8_t list_idx = get_list_idx(cm->features.primary_ref_frame + 1);
+            uint8_t ref_idx = get_ref_frame_idx(cm->features.primary_ref_frame + 1);
+            ReferenceObject* ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
             svt_memcpy(ec->fc, &ref->frame_context, sizeof(FRAME_CONTEXT));
-        } else {
-            pcs->ppcs->av2_cm->fc                             = ec->fc;
-            pcs->ppcs->av2_cm->quant_params.base_qindex       = entropy_coding_qp;
-            pcs->ppcs->av2_cm->seq_params.reduced_tx_part_set = true;
-            svt_av2_set_default_frame_contexts(pcs->ppcs->av2_cm);
+            cm->fc = ec->fc;
+
+            // see get_primary_ref_frame_buf
+            int ref_frame_used = PRIMARY_REF_NONE;
+            int map_idx = INVALID_IDX; // map_idx is the dpb_idx
+            get_secondary_reference_frame_idx(cm, &ref_frame_used, &map_idx);
+            if (ref_frame_used != PRIMARY_REF_NONE) {
+                list_idx = get_list_idx(ref_frame_used + 1); // offset b/c LAST --> SV1_LAST_FRAME
+                ref_idx = get_ref_frame_idx(ref_frame_used + 1);
+                ref = (ReferenceObject*)pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;
+                avg_primary_secondary_references(cm, ref_frame_used, &ref->frame_context);
+            }
         }
 
         entropy_coding_reset_neighbor_arrays(pcs, tile_idx);

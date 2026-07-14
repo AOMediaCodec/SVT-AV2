@@ -450,10 +450,6 @@ typedef struct FrameHeader {
     /*!< Used to compute OrderHint */
     uint32_t order_hint;
 
-    /*!< Specifies which reference frame contains the CDF values and other
-     * state that should be loaded at the start of the frame */
-    uint8_t primary_ref_frame;
-
     /*!< 1: Specifies that buffer_removal_time is present.
          0: Specifies that buffer_removal_time is not present */
     uint8_t buffer_removal_time_present_flag;

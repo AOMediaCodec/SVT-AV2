@@ -381,6 +381,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     /* SIMPLE_TRANSLATION must be set to pass the assert in
      * write_sequence_inter_group_tool_flags; all other modes remain off. */
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
+    p->reduced_tx_part_set = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist = scs->seq_header.enable_ist;
 #endif
@@ -408,6 +409,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     /* CLK + max_mlayer_id=0: refresh_frame_flags is implicit, not written */
     cm->current_frame.refresh_frame_flags = (uint8_t)((1 << cm->seq_params.ref_frames) - 1);
     cm->current_frame.long_term_id        = 0;
+    cm->current_frame.skip_mode_info.skip_mode_flag = 0;
 
     /* Output/display flags */
     cm->immediate_output_picture = 1;
@@ -437,6 +439,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.allow_parity_hiding = 0;
 #endif
     cm->features.reduced_tx_set_used = 0;
+    cm->features.allow_intrabc = 0;
     cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
     cm->features.fr_mv_precision     = cm->features.most_probable_fr_mv_precision =
         MV_PRECISION_ONE_EIGHTH_PEL; //MV_PRECISION_QTR_PEL;
@@ -524,7 +527,6 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     for (int32_t i = 0; i < SV1_REF_FRAMES; i++) {
         pcs->fb_of_context_type[i] = 0;
     }
-    frm_hdr->primary_ref_frame = PRIMARY_REF_NONE;
     if (pcs->scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
         pcs->scs->static_config.intra_period_length != -1) {
         pcs->frame_offset = pcs->picture_number % (pcs->scs->static_config.intra_period_length + 1);

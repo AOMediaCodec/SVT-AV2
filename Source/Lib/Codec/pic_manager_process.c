@@ -708,9 +708,9 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             svt_memset(child_pcs->ref_base_q_idx, 0, sizeof(child_pcs->ref_base_q_idx));
             svt_memset(child_pcs->ref_slice_type, 0, sizeof(child_pcs->ref_slice_type));
             svt_memset(child_pcs->ref_pic_r0, 0, sizeof(child_pcs->ref_pic_r0));
-            int8_t ref_index = 0;
+
+            const RefFrameMapPair* ref_frame_map_pairs = child_pcs->ppcs->av2_cm->ref_frame_map_pairs;
             if (entry_ppcs->slice_type == B_SLICE) {
-                int8_t max_temporal_index = -1;
                 for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
                     // hardcode the reference for the overlay frame
                     uint64_t ref_poc = entry_ppcs->is_overlay ? entry_ppcs->picture_number
@@ -723,31 +723,21 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     assert(ref_entry != 0);
                     CHECK_REPORT_ERROR((ref_entry), enc_ctx->app_callback_ptr, SVT_ENC_PM_ERROR10);
 
-                    if (entry_ppcs->frame_end_cdf_update_mode) {
-                        if (max_temporal_index < (int8_t)ref_entry->temporal_layer_index &&
-                            (int8_t)ref_entry->temporal_layer_index <= child_pcs->temporal_layer_index) {
-                            max_temporal_index = (int8_t)ref_entry->temporal_layer_index;
-
-                            // Note the ref_index (used for primary ref frame) is stored as a REF_FRAME_MINUS1 type, rather than the
-                            // SV1_LAST_FRAME type used elsewhere in the encoder
-                            ref_index = svt_get_ref_frame_type(list_idx, ref_idx) - SV1_LAST_FRAME;
-                            assert(ref_index == (int)ref);
-                            for (int frame = SV1_LAST_FRAME; frame <= SV1_ALTREF_FRAME; ++frame) {
-                                ReferenceObject* ref_obj = (ReferenceObject*)
-                                                               ref_entry->reference_object_ptr->object_ptr;
-
-                                child_pcs->ref_global_motion[frame] = ref_obj->slice_type != I_SLICE
-                                    ? ref_obj->global_motion[frame]
-                                    : default_warp_params;
-                            }
-                        }
-                    }
                     // Set the Reference Object
                     ReferenceObject* ref_obj = (ReferenceObject*)ref_entry->reference_object_ptr->object_ptr;
                     child_pcs->ref_pic_ptr_array[list_idx][ref_idx] = ref_entry->reference_object_ptr;
                     child_pcs->ref_base_q_idx[list_idx][ref_idx]    = ref_obj->base_q_idx;
                     child_pcs->ref_slice_type[list_idx][ref_idx]    = ref_obj->slice_type;
                     child_pcs->ref_pic_r0[list_idx][ref_idx]        = ref_obj->r0;
+
+                    // Update the RefFrameMapPair entries under av2cm which are used for the primary ref frame derivation
+                    RefFrameMapPair* cur_ref = &ref_frame_map_pairs[get_ref_frame_map_idx(child_pcs->ppcs->av2_cm, ref)];
+                    cur_ref->base_qindex = ref_obj->base_q_idx;
+                    cur_ref->disp_order = ref_obj->ref_poc;
+                    cur_ref->frame_type = ref_obj->frame_type;
+                    cur_ref->height = ref_obj->mi_rows << MI_SIZE_LOG2;
+                    cur_ref->width = ref_obj->mi_cols << MI_SIZE_LOG2;
+
                     // Increment the Reference's liveCount by the number of tiles in the
                     // input picture
                     svt_object_inc_live_count(ref_entry->reference_object_ptr, 1);
@@ -767,23 +757,10 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 }
             }
 
-            if (entry_ppcs->frame_end_cdf_update_mode) {
-                if (entry_ppcs->slice_type != I_SLICE && entry_ppcs->frm_hdr.frame_type != S_FRAME) {
-                    child_pcs->ppcs->frm_hdr.primary_ref_frame = ref_index;
-                } else {
-                    child_pcs->ppcs->frm_hdr.primary_ref_frame = PRIMARY_REF_NONE;
-                }
-                child_pcs->ppcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_BACKWARD;
-
-            } else {
-                child_pcs->ppcs->frm_hdr.primary_ref_frame = PRIMARY_REF_NONE;
-                // Tells each frame whether to forward their data to the next frames;
-                // never disabled so that the feature can be on in higher layers, while
-                // off in low layers.
-                child_pcs->ppcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_BACKWARD;
-            }
-
-            entry_ppcs->av2_cm->features.primary_ref_frame = PRIMARY_REF_NONE;
+            // Tells each frame whether to forward their data to the next frames;
+            // never disabled so that the feature can be on in higher layers, while
+            // off in low layers. (see frame_end_cdf_update)
+            child_pcs->ppcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_BACKWARD;
 
             ObjectWrapper* out_results_wrapper;
             // Get Empty Results Object

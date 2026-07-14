@@ -461,14 +461,14 @@ typedef struct {
   FRAME_TYPE frame_type;
   // 1 if this reference frame can be considered in the inference process (not
   // a repeated reference frame)
-  int ref_frame_for_inference;
-  int ref_frame_restricted;
-  int pyr_level;
-  int tlayer_id;
+  //int ref_frame_for_inference;
+  //int ref_frame_restricted;
+  //int pyr_level;
+  //int tlayer_id;
   int disp_order;
-  int disp_order_removed;
+  //int disp_order_removed;
   int base_qindex;
-  int mlayer_id;
+  //int mlayer_id;
   int width;
   int height;
 } RefFrameMapPair;
@@ -1463,6 +1463,12 @@ typedef struct {
 
   TX_MODE tx_mode;            /*!< Transform mode at frame level. */
   InterpFilter interp_filter; /*!< Interpolation filter at frame level. */
+  /*!
+   * Indicate if the primary reference frame is signaled.
+   * 
+   * Copied from cpi in libavm; encoder only signal
+   */
+  int signal_primary_ref_frame;
   /*!
    * The reference frame that contains the CDF values and other state that
    * should be loaded at the start of the frame.
@@ -2575,7 +2581,7 @@ typedef struct AV2Common {
   /*!
    * Ref frame data.
    */
-  //RefFrameMapPair ref_frame_map_pairs[REF_FRAMES];
+  RefFrameMapPair ref_frame_map_pairs[REF_FRAMES];
 
   /*!
    * Specifies whether the current picture is immediately queued for output
@@ -3422,55 +3428,57 @@ static INLINE int is_mlayer_transitively_dependent(
   return 0;
 }
 
-// static INLINE void get_secondary_reference_frame_idx(const AV2_COMMON *const cm,
-//                                                      int *ref_frame_used,
-//                                                      int *secondary_map_idx) {
-//   if (cm->features.primary_ref_frame == PRIMARY_REF_NONE) {
-//     *secondary_map_idx = INVALID_IDX;
-//     *ref_frame_used = PRIMARY_REF_NONE;
-//     return;
-//   }
-//   *ref_frame_used =
-//       (cm->features.primary_ref_frame == cm->features.derived_primary_ref_frame)
-//           ? cm->features.derived_secondary_ref_frame
-//           : cm->features.derived_primary_ref_frame;
-//   *secondary_map_idx = get_ref_frame_map_idx(cm, *ref_frame_used);
-//   if ((*ref_frame_used == PRIMARY_REF_NONE) ||
-//       (*secondary_map_idx == INVALID_IDX) ||
-//       (*ref_frame_used == cm->features.primary_ref_frame)) {
-//     int ref_frame = 0;
-//     for (; ref_frame < cm->ref_frames_info.num_total_refs; ref_frame++) {
-//       RefFrameMapPair cur_ref =
-//           cm->ref_frame_map_pairs[get_ref_frame_map_idx(cm, ref_frame)];
-//       if (ref_frame == cm->features.primary_ref_frame ||
-//           cur_ref.ref_frame_for_inference == -1 ||
-//           cur_ref.frame_type != INTER_FRAME)
-//         continue;
-//       break;
-//     }
-//     if (ref_frame >= cm->ref_frames_info.num_total_refs) {
-//       *secondary_map_idx = INVALID_IDX;
-//       *ref_frame_used = PRIMARY_REF_NONE;
-//     } else {
-//       *secondary_map_idx = get_ref_frame_map_idx(cm, ref_frame);
-//       *ref_frame_used = ref_frame;
-//     }
-//   }
-// }
+static INLINE void get_secondary_reference_frame_idx(const AV2_COMMON *const cm,
+                                                     int *ref_frame_used,
+                                                     int *secondary_map_idx) {
+  if (cm->features.primary_ref_frame == PRIMARY_REF_NONE) {
+    *secondary_map_idx = INVALID_IDX;
+    *ref_frame_used = PRIMARY_REF_NONE;
+    return;
+  }
+  *ref_frame_used =
+      (cm->features.primary_ref_frame == cm->features.derived_primary_ref_frame)
+          ? cm->features.derived_secondary_ref_frame
+          : cm->features.derived_primary_ref_frame;
+  *secondary_map_idx = get_ref_frame_map_idx(cm, *ref_frame_used);
+  if ((*ref_frame_used == PRIMARY_REF_NONE) ||
+      (*secondary_map_idx == INVALID_IDX) ||
+      (*ref_frame_used == cm->features.primary_ref_frame)) {
+    int ref_frame = 0;
+    for (; ref_frame < cm->ref_frames_info.num_total_refs; ref_frame++) {
+      RefFrameMapPair cur_ref =
+          cm->ref_frame_map_pairs[get_ref_frame_map_idx(cm, ref_frame)];
+      if (ref_frame == cm->features.primary_ref_frame ||
+          //cur_ref.ref_frame_for_inference == -1 ||
+          cur_ref.frame_type != INTER_FRAME)
+        continue;
+      break;
+    }
+    if (ref_frame >= cm->ref_frames_info.num_total_refs) {
+      *secondary_map_idx = INVALID_IDX;
+      *ref_frame_used = PRIMARY_REF_NONE;
+    } else {
+      *secondary_map_idx = get_ref_frame_map_idx(cm, ref_frame);
+      *ref_frame_used = ref_frame;
+    }
+  }
+}
 
-// static INLINE void avg_primary_secondary_references(const AV2_COMMON *const cm,
-//                                                     int ref_frame_used,
-//                                                     int map_idx) {
-//   if ((map_idx != INVALID_IDX) &&
-//       (ref_frame_used != cm->features.primary_ref_frame) &&
-//       (!cm->bru.frame_inactive_flag) &&
-//       (!cm->bridge_frame_info.is_bridge_frame) &&
-//       (cm->seq_params.enable_avg_cdf && !cm->seq_params.avg_cdf_type) &&
-//       !frame_is_sframe(cm) && (ref_frame_used != PRIMARY_REF_NONE)) {
-//        av2_avg_cdf_symbols(cm->fc, &cm->ref_frame_map[map_idx]->frame_context,
-//                           AVG_CDF_WEIGHT_PRIMARY, AVG_CDF_WEIGHT_NON_PRIMARY);
-//   }
-// }
+static INLINE void avg_primary_secondary_references(const AV2_COMMON *const cm,
+                                                    int ref_frame_used,
+                                                    FRAME_CONTEXT* sec_fc/*, int map_idx*/) {
+  if ((sec_fc != NULL) &&//(map_idx != INVALID_IDX) &&
+      (ref_frame_used != cm->features.primary_ref_frame) &&
+      (!cm->bru.frame_inactive_flag) &&
+      (!cm->bridge_frame_info.is_bridge_frame) &&
+      (cm->seq_params.enable_avg_cdf && !cm->seq_params.avg_cdf_type) &&
+      !frame_is_sframe(cm) && (ref_frame_used != PRIMARY_REF_NONE)) {
+       //svt_av2_avg_cdf_symbols(cm->fc, &cm->ref_frame_map[map_idx]->frame_context,
+       //                   AVG_CDF_WEIGHT_PRIMARY, AVG_CDF_WEIGHT_NON_PRIMARY);
+       svt_av2_avg_cdf_symbols(cm->fc, sec_fc,
+                          AVG_CDF_WEIGHT_PRIMARY, AVG_CDF_WEIGHT_NON_PRIMARY);
+  }
+}
 
 // static INLINE int get_ref_frame_map_idx_res_indep(const AV2_COMMON *const cm,
 //                                                   const int ref_frame) {

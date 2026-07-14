@@ -456,95 +456,95 @@
 //   return n_ranked;
 // }
 
-// typedef struct {
-//   int idx;          // ref index
-//   int qp_diff;      // QP difference of cur and ref
-//   int base_qindex;  // cur QP
-//   int disp_order;   // display order hint
-//   int res_log2;     // log2 of pixel number
-// } RefCandidate;
+typedef struct {
+  int idx;          // ref index
+  int qp_diff;      // QP difference of cur and ref
+  int base_qindex;  // cur QP
+  int disp_order;   // display order hint
+  int res_log2;     // log2 of pixel number
+} RefCandidate;
 
-// // Check if one reference frame is better based on its distance to the current
-// // frame.
-// static int is_ref_better(const OrderHintInfo *oh, int cur_disp, int ref_disp,
-//                          const int res_ratio_log2, int best_disp_so_far) {
-//   const int d0 = get_relative_dist(oh, cur_disp, ref_disp);
-//   const int d1 = get_relative_dist(oh, cur_disp, best_disp_so_far);
-//   int bits = 1;
-//   if ((abs(d0) - abs(d1)) + res_ratio_log2 * (1 << bits) < 0) return 1;
-//   if ((abs(d0) - abs(d1)) + res_ratio_log2 * (1 << bits) == 0 &&
-//       get_relative_dist(oh, ref_disp, best_disp_so_far) > 0)
-//     return 1;
-//   return 0;
-// }
+// Check if one reference frame is better based on its distance to the current
+// frame.
+static int is_ref_better(const OrderHintInfo *oh, int cur_disp, int ref_disp,
+                         const int res_ratio_log2, int best_disp_so_far) {
+  const int d0 = get_relative_dist(oh, cur_disp, ref_disp);
+  const int d1 = get_relative_dist(oh, cur_disp, best_disp_so_far);
+  int bits = 1;
+  if ((abs(d0) - abs(d1)) + res_ratio_log2 * (1 << bits) < 0) return 1;
+  if ((abs(d0) - abs(d1)) + res_ratio_log2 * (1 << bits) == 0 &&
+      get_relative_dist(oh, ref_disp, best_disp_so_far) > 0)
+    return 1;
+  return 0;
+}
 
-// // Derive the primary & secondary reference frame from the reference list based
-// // on qindex and frame distances.
-// void choose_primary_secondary_ref_frame(const AV2_COMMON *const cm,
-//                                         int *ref_frame,
-//                                         int signal_primary_ref_frame) {
-//   const int intra_only = cm->current_frame.frame_type == KEY_FRAME ||
-//                          cm->current_frame.frame_type == INTRA_ONLY_FRAME;
-//   if (intra_only || frame_is_sframe(cm)) {
-//     ref_frame[0] = PRIMARY_REF_NONE;
-//     ref_frame[1] = PRIMARY_REF_NONE;
-//     return;
-//   }
+// Derive the primary & secondary reference frame from the reference list based
+// on qindex and frame distances.
+void choose_primary_secondary_ref_frame(const AV2_COMMON *const cm,
+                                        int *ref_frame,
+                                        int signal_primary_ref_frame) {
+  const int intra_only = cm->current_frame.frame_type == KEY_FRAME ||
+                         cm->current_frame.frame_type == INTRA_ONLY_FRAME;
+  if (intra_only || frame_is_sframe(cm)) {
+    ref_frame[0] = PRIMARY_REF_NONE;
+    ref_frame[1] = PRIMARY_REF_NONE;
+    return;
+  }
 
-//   // initialize
-//   RefCandidate primary_cand = { -1, INT_MAX, -1, -1, -1 };
-//   RefCandidate secondary_cand = { -1, INT_MAX, -1, -1, -1 };
+  // initialize
+  RefCandidate primary_cand = { -1, INT_MAX, -1, -1, -1 };
+  RefCandidate secondary_cand = { -1, INT_MAX, -1, -1, -1 };
 
-//   const int current_qp = cm->quant_params.base_qindex;
-//   const int cur_frame_disp = cm->current_frame.display_order_hint;
-//   const OrderHintInfo *oh = &cm->seq_params.order_hint_info;
+  const int current_qp = cm->quant_params.base_qindex;
+  const int cur_frame_disp = cm->current_frame.display_order_hint;
+  const OrderHintInfo *oh = &cm->seq_params.order_hint_info;
 
-//   const int n_refs = cm->ref_frames_info.num_total_refs;
-//   const RefFrameMapPair *ref_frame_map_pairs = cm->ref_frame_map_pairs;
+  const int n_refs = cm->ref_frames_info.num_total_refs;
+  const RefFrameMapPair *ref_frame_map_pairs = cm->ref_frame_map_pairs;
 
-//   for (int i = 0; i < n_refs; i++) {
-//     RefFrameMapPair cur_ref = ref_frame_map_pairs[get_ref_frame_map_idx(cm, i)];
-//     if (cur_ref.ref_frame_restricted == 1) continue;
-//     if (cur_ref.ref_frame_for_inference == -1 ||
-//         cur_ref.frame_type != INTER_FRAME)
-//       continue;
+  for (int i = 0; i < n_refs; i++) {
+    RefFrameMapPair cur_ref = ref_frame_map_pairs[get_ref_frame_map_idx(cm, i)];
+    //if (cur_ref.ref_frame_restricted == 1) continue;
+    if (//cur_ref.ref_frame_for_inference == -1 ||
+        cur_ref.frame_type != INTER_FRAME)
+      continue;
 
-//     const int ref_qp = cur_ref.base_qindex;
-//     const int qp_diff = abs(ref_qp - current_qp);
-//     int res_log2 = get_msb(cur_ref.width * cur_ref.height);
+    const int ref_qp = cur_ref.base_qindex;
+    const int qp_diff = abs(ref_qp - current_qp);
+    int res_log2 = get_msb(cur_ref.width * cur_ref.height);
 
-//     // comparision
-//     if (qp_diff < primary_cand.qp_diff ||
-//         (qp_diff == primary_cand.qp_diff &&
-//          is_ref_better(oh, cur_frame_disp, cur_ref.disp_order,
-//                        primary_cand.res_log2 - res_log2,
-//                        primary_cand.disp_order))) {
-//       secondary_cand = primary_cand;  // secondary pick the previous primary
-//       primary_cand = (RefCandidate){ i, qp_diff, cur_ref.base_qindex,
-//                                      cur_ref.disp_order, res_log2 };
-//     } else if (qp_diff < secondary_cand.qp_diff ||
-//                (qp_diff == secondary_cand.qp_diff &&
-//                 is_ref_better(oh, cur_frame_disp, cur_ref.disp_order,
-//                               secondary_cand.res_log2 - res_log2,
-//                               secondary_cand.disp_order))) {
-//       secondary_cand = (RefCandidate){ i, qp_diff, cur_ref.base_qindex,
-//                                        cur_ref.disp_order, res_log2 };
-//     }
-//   }
+    // comparision
+    if (qp_diff < primary_cand.qp_diff ||
+        (qp_diff == primary_cand.qp_diff &&
+         is_ref_better(oh, cur_frame_disp, cur_ref.disp_order,
+                       primary_cand.res_log2 - res_log2,
+                       primary_cand.disp_order))) {
+      secondary_cand = primary_cand;  // secondary pick the previous primary
+      primary_cand = (RefCandidate){ i, qp_diff, cur_ref.base_qindex,
+                                     cur_ref.disp_order, res_log2 };
+    } else if (qp_diff < secondary_cand.qp_diff ||
+               (qp_diff == secondary_cand.qp_diff &&
+                is_ref_better(oh, cur_frame_disp, cur_ref.disp_order,
+                              secondary_cand.res_log2 - res_log2,
+                              secondary_cand.disp_order))) {
+      secondary_cand = (RefCandidate){ i, qp_diff, cur_ref.base_qindex,
+                                       cur_ref.disp_order, res_log2 };
+    }
+  }
 
-//   // final result
-//   ref_frame[0] = primary_cand.idx != -1 ? primary_cand.idx : PRIMARY_REF_NONE;
-//   ref_frame[1] =
-//       secondary_cand.idx != -1 ? secondary_cand.idx : PRIMARY_REF_NONE;
+  // final result
+  ref_frame[0] = primary_cand.idx != -1 ? primary_cand.idx : PRIMARY_REF_NONE;
+  ref_frame[1] =
+      secondary_cand.idx != -1 ? secondary_cand.idx : PRIMARY_REF_NONE;
 
-//   if (signal_primary_ref_frame == 1) {  // initial value is -1
-//     ref_frame[1] = (cm->features.primary_ref_frame != PRIMARY_REF_NONE &&
-//                     ref_frame[1] == cm->features.primary_ref_frame)
-//                        ? ref_frame[0]
-//                        : ref_frame[1];
-//     ref_frame[0] = cm->features.primary_ref_frame;
-//   }
-// }
+  if (signal_primary_ref_frame == 1) {  // initial value is -1
+    ref_frame[1] = (cm->features.primary_ref_frame != PRIMARY_REF_NONE &&
+                    ref_frame[1] == cm->features.primary_ref_frame)
+                       ? ref_frame[0]
+                       : ref_frame[1];
+    ref_frame[0] = cm->features.primary_ref_frame;
+  }
+}
 
 // // Returns a context number for the given MB prediction signal
 // static InterpFilter get_ref_filter_type(const MB_MODE_INFO *ref_mbmi,
