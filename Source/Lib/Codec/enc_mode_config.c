@@ -1968,7 +1968,7 @@ static void set_palette_level(PictureParentControlSet* pcs, uint8_t palette_leve
   Used by candidate injection and memory allocation
 */
 uint16_t svt_aom_get_max_can_count(EncMode enc_mode) {
-    enc_mode = ENC_M0;  // TEMP TODO:adapt 
+    enc_mode = ENC_M0; // TEMP TODO:adapt
     //NOTE: this is a memory feature and not a speed feature. it should not be have any speed/quality impact.
     uint16_t mem_max_can_count;
     if (enc_mode <= ENC_M1) {
@@ -2159,11 +2159,6 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0 || sg > 0);
 
-    // Set frame end cdf update mode      Settings
-    // 0                                     OFF
-    // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 1;
-
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
             pcs->hbd_md = 1;
@@ -2330,11 +2325,6 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0 || sg > 0);
 
-    // Set frame end cdf update mode      Settings
-    // 0                                     OFF
-    // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 1;
-
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
             pcs->hbd_md = 1;
@@ -2478,10 +2468,6 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     // Set whether restoration filtering is enabled for this frame
     pcs->enable_restoration = (wn > 0 || sg > 0);
 
-    // Set frame end cdf update mode      Settings
-    // 0                                     OFF
-    // 1                                     ON
-    pcs->frame_end_cdf_update_mode = 1;
     pcs->max_can_count             = svt_aom_get_max_can_count(enc_mode);
 }
 

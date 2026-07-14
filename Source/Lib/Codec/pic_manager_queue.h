@@ -55,8 +55,6 @@ typedef struct ReferenceQueueEntry {
     uint8_t        refresh_frame_mask;
     // decode order of the last frame to use the current entry as a reference
     uint64_t dec_order_of_last_ref;
-    // True if frame_end_cdf_update_mode is enabled for this frame
-    bool frame_end_cdf_update_required;
     bool is_valid;
 } ReferenceQueueEntry;
 

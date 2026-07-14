@@ -1465,7 +1465,7 @@ typedef struct {
   InterpFilter interp_filter; /*!< Interpolation filter at frame level. */
   /*!
    * Indicate if the primary reference frame is signaled.
-   * 
+   *
    * Copied from cpi in libavm; encoder only signal
    */
   int signal_primary_ref_frame;

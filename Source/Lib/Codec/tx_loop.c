@@ -400,8 +400,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     {
         assert(ctx->hbd_md == 0); // temporary
         SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                        : svt_spatial_full_distortion_kernel;
-        PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+                                                                     : svt_spatial_full_distortion_kernel;
+        PictureBufferDesc*  src                        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
         const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
         const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
         pred_sse += (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
@@ -414,9 +414,9 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                                                          y_h);
         if (ctx->has_uv && ctx->blk_geom->bwidth_uv) {
             const uint32_t uv_w = MIN(ctx->blk_geom->bwidth_uv,
-                                        (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
+                                      (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
             const uint32_t uv_h = MIN(ctx->blk_geom->bheight_uv,
-                                        (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+                                      (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
             pred_sse += (uint32_t)spatial_full_dist_type_fun(src->u_buffer,
                                                              input_cb_origin_in_index,
                                                              src->u_stride,
@@ -584,7 +584,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
         assert(IMPLIES(!cand_bf->block_has_coeff, pred_sse == cand_bf->full_dist));
-        svt_aom_full_cost(pcs, ctx, cand_bf, x->rdmult, pred_sse);
+        svt_aom_full_cost(ctx, cand_bf, x->rdmult, pred_sse);
 #endif
 
         return;

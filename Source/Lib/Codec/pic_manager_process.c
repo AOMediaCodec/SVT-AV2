@@ -360,7 +360,6 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                 ref_entry->decode_order                  = pcs->decode_order;
                 ref_entry->refresh_frame_mask            = pcs->av1_ref_signal.refresh_frame_mask;
                 ref_entry->dec_order_of_last_ref         = UINT64_MAX;
-                ref_entry->frame_end_cdf_update_required = pcs->frame_end_cdf_update_mode;
 
                 CHECK_REPORT_ERROR(
                     (pcs->pred_struct_ptr->pred_struct_entry_count * REF_LIST_MAX_DEPTH < MAX_ELAPSED_IDR_COUNT),
@@ -479,6 +478,12 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             bool refs_available = true;
             // For INTER frames, check that all references are available before starting the pic
             if (entry_ppcs->slice_type == B_SLICE) {
+                // If the frame context can be init'd from the ref frames, then we must wait
+                // for the frame contexts of each ref to be available. The primary/secondary
+                // refs are set at a later stage, so we must wait for feedback from all ref frames.
+                const bool require_ref_fc_udpates = entry_ppcs->av2_cm->features.cross_frame_context ==
+                    CROSS_FRAME_CONTEXT_FORWARD;
+
                 for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
                     if (!refs_available) {
                         break;
@@ -493,7 +498,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                         : (scs->static_config.rate_control_mode && entry_ppcs->temporal_layer_index == 0 &&
                            !ref_entry->feedback_arrived && !enc_ctx->terminating_sequence_flag_received)
                         ? false
-                        : (entry_ppcs->frame_end_cdf_update_mode && !ref_entry->frame_context_updated)
+                        : (require_ref_fc_udpates && !ref_entry->frame_context_updated)
                         ? false
                         : ref_entry->reference_available;
                     svt_release_mutex(enc_ctx->ref_pic_list_mutex);
@@ -709,7 +714,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             svt_memset(child_pcs->ref_slice_type, 0, sizeof(child_pcs->ref_slice_type));
             svt_memset(child_pcs->ref_pic_r0, 0, sizeof(child_pcs->ref_pic_r0));
 
-            const RefFrameMapPair* ref_frame_map_pairs = child_pcs->ppcs->av2_cm->ref_frame_map_pairs;
+            RefFrameMapPair* ref_frame_map_pairs = child_pcs->ppcs->av2_cm->ref_frame_map_pairs;
             if (entry_ppcs->slice_type == B_SLICE) {
                 for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
                     // hardcode the reference for the overlay frame
@@ -731,12 +736,13 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     child_pcs->ref_pic_r0[list_idx][ref_idx]        = ref_obj->r0;
 
                     // Update the RefFrameMapPair entries under av2cm which are used for the primary ref frame derivation
-                    RefFrameMapPair* cur_ref = &ref_frame_map_pairs[get_ref_frame_map_idx(child_pcs->ppcs->av2_cm, ref)];
+                    RefFrameMapPair* cur_ref =
+                        &ref_frame_map_pairs[get_ref_frame_map_idx(child_pcs->ppcs->av2_cm, ref)];
                     cur_ref->base_qindex = ref_obj->base_q_idx;
-                    cur_ref->disp_order = ref_obj->ref_poc;
-                    cur_ref->frame_type = ref_obj->frame_type;
-                    cur_ref->height = ref_obj->mi_rows << MI_SIZE_LOG2;
-                    cur_ref->width = ref_obj->mi_cols << MI_SIZE_LOG2;
+                    cur_ref->disp_order  = ref_obj->ref_poc;
+                    cur_ref->frame_type  = ref_obj->frame_type;
+                    cur_ref->height      = ref_obj->mi_rows << MI_SIZE_LOG2;
+                    cur_ref->width       = ref_obj->mi_cols << MI_SIZE_LOG2;
 
                     // Increment the Reference's liveCount by the number of tiles in the
                     // input picture
@@ -756,11 +762,6 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 #endif
                 }
             }
-
-            // Tells each frame whether to forward their data to the next frames;
-            // never disabled so that the feature can be on in higher layers, while
-            // off in low layers. (see frame_end_cdf_update)
-            child_pcs->ppcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_BACKWARD;
 
             ObjectWrapper* out_results_wrapper;
             // Get Empty Results Object
@@ -793,8 +794,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             if (ref_entry->is_valid) {
                 // Remove the entry & release the reference if there are no remaining references
                 if (ref_entry->dec_order_of_last_ref <= context_ptr->consecutive_dec_order &&
-                    ref_entry->release_enable && ref_entry->reference_available && ref_entry->reference_object_ptr &&
-                    (!ref_entry->frame_end_cdf_update_required || ref_entry->frame_context_updated)) {
+                    ref_entry->release_enable && ref_entry->reference_available && ref_entry->reference_object_ptr) {
                     // Release the nominal live_count value
                     svt_release_object(ref_entry->reference_object_ptr);
                     ref_entry->reference_object_ptr  = NULL;

@@ -977,18 +977,6 @@ static INLINE int32_t SV1_is_valid_seq_level_idx(uint8_t seq_level_idx) {
 
 /* clang-format on */
 
-typedef enum RefreshFrameContextMode {
-    /**
-    * Frame context updates are disabled
-    */
-    REFRESH_FRAME_CONTEXT_DISABLED,
-    /**
-    * Update frame context to values resulting from backward probability
-    * updates based on entropy/counts in the decoded frame
-    */
-    REFRESH_FRAME_CONTEXT_BACKWARD,
-} RefreshFrameContextMode;
-
 //**********************************************************************************************************************//
 // aom_codec.h
 /*!\brief Algorithm return codes */

@@ -4757,7 +4757,7 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     uint64_t      y_coeff_bits  = 0;
     uint64_t      cb_coeff_bits = 0;
     uint64_t      cr_coeff_bits = 0;
-    uint32_t      full_lambda   = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
+    //uint32_t      full_lambda   = ctx->hbd_md ? ctx->full_lambda_md[SVT_10_BIT_MD] : ctx->full_lambda_md[SVT_8_BIT_MD];
     const int32_t is_inter      = (is_inter_mode(cand->block_mi.mode) || cand->block_mi.use_intrabc) ? true : false;
     cand_bf->full_dist          = 0;
     // Set Skip Flag
@@ -5124,17 +5124,17 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
 
         if (has_second_drl(mbmi)) {
             memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
-                xd->ref_mv_stack[rf[0]],
-                sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
+                   xd->ref_mv_stack[rf[0]],
+                   sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
             dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[rf[0]];
             memcpy(dst->mbmi_ext_frame.ref_mv_stack[1],
-                xd->ref_mv_stack[rf[1]],
-                sizeof(dst->mbmi_ext_frame.ref_mv_stack[1]));
+                   xd->ref_mv_stack[rf[1]],
+                   sizeof(dst->mbmi_ext_frame.ref_mv_stack[1]));
             dst->mbmi_ext_frame.ref_mv_count[1] = xd->ref_mv_count[rf[1]];
-        }else{
+        } else {
             memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
-                xd->ref_mv_stack[ref_frame_type],
-                sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
+                   xd->ref_mv_stack[ref_frame_type],
+                   sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
             dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
         }
     }

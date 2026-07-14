@@ -1997,8 +1997,8 @@ static AVM_INLINE void write_uncompressed_header(
                 if (features->primary_ref_frame >= cm->ref_frames_info.num_total_refs &&
                     features->primary_ref_frame != PRIMARY_REF_NONE) {
                     assert(0 && "Invalid primary_ref_frame");
-                //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
-                //    "Invalid primary_ref_frame");
+                    //avm_internal_error(&cm->error, AVM_CODEC_ERROR,
+                    //    "Invalid primary_ref_frame");
                 }
             }
         }

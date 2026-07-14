@@ -381,7 +381,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     /* SIMPLE_TRANSLATION must be set to pass the assert in
      * write_sequence_inter_group_tool_flags; all other modes remain off. */
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
-    p->reduced_tx_part_set = true;
+    p->reduced_tx_part_set      = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist = scs->seq_header.enable_ist;
 #endif
@@ -439,13 +439,17 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.allow_parity_hiding = 0;
 #endif
     cm->features.reduced_tx_set_used = 0;
-    cm->features.allow_intrabc = 0;
+    cm->features.allow_intrabc       = 0;
     cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
     cm->features.fr_mv_precision     = cm->features.most_probable_fr_mv_precision =
         MV_PRECISION_ONE_EIGHTH_PEL; //MV_PRECISION_QTR_PEL;
     cm->features.cur_frame_force_integer_mv                                   = 0;
     cm->features.use_pb_mv_precision                                          = 0;
     cm->features.enabled_motion_modes                                         = cm->seq_params.seq_enabled_motion_modes;
+
+    // Always use CDFs from prev frames. If this will be disabled for multithreading, it
+    // must be set before pic_mgr_process.
+    cm->features.cross_frame_context = CROSS_FRAME_CONTEXT_FORWARD;
 
     cm->bridge_frame_info.is_bridge_frame = 0;
     cm->bru.enabled                       = 0;
@@ -495,9 +499,6 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->quantization_params.qm[PLANE_U]   = 5;
     frm_hdr->quantization_params.qm[PLANE_V]   = 5;
     frm_hdr->is_motion_mode_switchable         = 0;
-    // Flag signaling how frame contexts should be updated at the end of
-    // a frame decode
-    pcs->refresh_frame_context = REFRESH_FRAME_CONTEXT_DISABLED;
 
     frm_hdr->loop_filter_params.filter_level[0] = 0;
     frm_hdr->loop_filter_params.filter_level[1] = 0;
@@ -523,10 +524,6 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->coded_lossless = 0;
     frm_hdr->reduced_tx_set = 0;
     frm_hdr->reference_mode = SINGLE_REFERENCE;
-    pcs->frame_context_idx  = 0; /* Context to use/update */
-    for (int32_t i = 0; i < SV1_REF_FRAMES; i++) {
-        pcs->fb_of_context_type[i] = 0;
-    }
     if (pcs->scs->static_config.rate_control_mode == SVT_AV2_RC_MODE_CBR &&
         pcs->scs->static_config.intra_period_length != -1) {
         pcs->frame_offset = pcs->picture_number % (pcs->scs->static_config.intra_period_length + 1);
