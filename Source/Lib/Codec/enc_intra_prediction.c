@@ -546,7 +546,7 @@ is the main function to compute intra prediction for a PU
 SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                       ModeDecisionCandidateBuffer* cand_bf) {
     SvtErrorType return_error = SVT_ErrorNone;
-    MACROBLOCKD* xd           = &ctx->blk_ptr->av2x->e_mbd;
+    MACROBLOCKD* xd           = &ctx->av2x->e_mbd;
     copy_cand_to_xd(cand_bf, xd); //TODO CHKN: when is the best time to do xd <- cand
 
 #if USE_AV2_INTRA_PRED

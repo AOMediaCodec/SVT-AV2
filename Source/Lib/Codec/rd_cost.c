@@ -134,7 +134,7 @@ static uint64_t av2_coeff_cost_marshal(ModeDecisionContext* ctx, PictureControlS
                                        uint16_t eob, PlaneType plane_type, TxSize transform_size, TxType transform_type,
                                        int16_t txb_skip_ctx, int16_t dc_sign_ctx, bool reduced_transform_set_flag) {
     const AV2_COMMON* const cm    = pcs->ppcs->av2_cm;
-    MACROBLOCK* const       x     = ctx->blk_ptr->av2x;
+    MACROBLOCK* const       x     = ctx->av2x;
     const int               plane = (plane_type == PLANE_TYPE_Y) ? AVM_PLANE_Y : AVM_PLANE_U;
 
     // The avm cost reads the level/eob/mode rate tables from x; SVT keeps them in the
@@ -864,7 +864,7 @@ static int get_drl_cost(ModeDecisionContext* ctx, int max_drl_bits, const MB_MOD
     if (!have_drl_index(mbmi->mode)) {
         return 0;
     }
-    int16_t mode_ctx_pristine = av2_mode_context_pristine(ctx->blk_ptr->mode_context, mbmi->ref_frame);
+    int16_t mode_ctx_pristine = av2_mode_context_pristine(ctx->mode_context, mbmi->ref_frame);
     int     cost              = 0;
     for (int ref_idx = 0; ref_idx < 1 + has_second_drl(mbmi); ref_idx++) {
         for (int idx = 0; idx < max_drl_bits; ++idx) {
@@ -959,7 +959,7 @@ static int get_inter_block_mode_info_rate(ModeDecisionContext* ctx, ModeDecision
 
     rate += get_ref_frame_rate(ctx, cm, xd, mbmi, mode_costs);
 
-    int16_t mode_ctx = av2_mode_context_analyzer(ctx->blk_ptr->mode_context, mbmi->ref_frame);
+    int16_t mode_ctx = av2_mode_context_analyzer(ctx->mode_context, mbmi->ref_frame);
     rate += cost_prediction_mode(mode_costs, mbmi->mode, cm, mbmi, xd, mode_ctx);
 
     rate += get_motion_mode_rate(cm, xd, mbmi, mode_costs);
@@ -1079,7 +1079,7 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCand
 void svt_av2_fast_rate(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     AV2_COMMON*        cm         = pcs->ppcs->av2_cm;
     MB_MODE_INFO*      mbmi       = &cand_bf->cand->mbmi;
-    MACROBLOCK* const  x          = ctx->blk_ptr->av2x;
+    MACROBLOCK* const  x          = ctx->av2x;
     MACROBLOCKD* const xd         = &x->e_mbd;
     const ModeCosts*   mode_costs = &ctx->md_rate_est_ctx->mode_costs;
     cand_bf->fast_luma_rate       = 0;
@@ -1205,7 +1205,7 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
                        uint64_t pred_dist) {
     // TODO: Add TXS rate
 
-    MACROBLOCK* const  x             = ctx->blk_ptr->av2x;
+    MACROBLOCK* const  x             = ctx->av2x;
     MACROBLOCKD* const xd            = &x->e_mbd;
     MB_MODE_INFO*      mbmi          = &cand_bf->cand->mbmi;
     const int          skip_txfm_ctx = av2_get_skip_txfm_context(xd);

@@ -173,8 +173,7 @@ typedef struct QuantDcData {
 
 typedef struct BlkStruct {
     MacroBlockD*       av1xd;
-    struct macroblock* av2x;
-    int16_t            mode_context[MODE_CTX_REF_FRAMES]; //CHKN:  to include in mbmi_ext_frame
+    MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
 
     // only for MD
     uint8_t*  neigh_left_recon[3];
@@ -207,7 +206,6 @@ typedef struct BlkStruct {
     Mv predmv[2]; // unipred MV stored in idx 0
 
     uint32_t overlappable_neighbors;
-    int16_t  inter_mode_ctx;
     // equivalent of leaf_index in the nscu context. we will keep both for now and use the right one
     // on a case by case basis.
     uint16_t mds_idx;
@@ -242,7 +240,6 @@ typedef struct EcBlkStruct {
     uint8_t      palette_size[2];
     Mv           predmv[2];
     uint32_t     overlappable_neighbors;
-    int16_t      inter_mode_ctx;
     // equivalent of leaf_index in the nscu context. we will keep both for now and use the right one
     // on a case by case basis.
     uint16_t mds_idx;
