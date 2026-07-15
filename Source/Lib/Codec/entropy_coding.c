@@ -199,43 +199,6 @@ void svt_aom_get_txb_ctx(PictureControlSet* pcs, const int32_t plane,
     }
 }
 
-uint8_t av1_get_skip_context(const MacroBlockD* xd) {
-    const MbModeInfo* const above_mi   = xd->above_mbmi;
-    const MbModeInfo* const left_mi    = xd->left_mbmi;
-    const uint8_t           above_skip = above_mi ? above_mi->block_mi.skip : 0;
-    const uint8_t           left_skip  = left_mi ? left_mi->block_mi.skip : 0;
-    return above_skip + left_skip;
-}
-
-/* Get the contexts (left and top) for writing the intra luma mode for key frames. Intended to
- * be used for key frame only. */
-void svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uint8_t* left_ctx) {
-    PredictionMode intra_luma_left_mode = SV1_DC_PRED;
-    PredictionMode intra_luma_top_mode  = SV1_DC_PRED;
-    if (xd->left_available) {
-        // When called for key frame, neighbouring mode should be intra
-        assert(!SV1_is_inter_block(&xd->mi[-1]->block_mi) || SV1_is_intrabc_block(&xd->mi[-1]->block_mi));
-        intra_luma_left_mode = xd->mi[-1]->block_mi.mode;
-    }
-    if (xd->up_available) {
-        // When called for key frame, neighbouring mode should be intra
-        assert(!SV1_is_inter_block(&xd->mi[-xd->mi_stride]->block_mi) ||
-               SV1_is_intrabc_block(&xd->mi[-xd->mi_stride]->block_mi));
-        intra_luma_top_mode = xd->mi[-xd->mi_stride]->block_mi.mode;
-    }
-
-    *above_ctx = intra_mode_context[intra_luma_top_mode];
-    *left_ctx  = intra_mode_context[intra_luma_left_mode];
-}
-
-uint8_t av1_get_skip_mode_context(const MacroBlockD* xd) {
-    const MbModeInfo* const above_mi        = xd->above_mbmi;
-    const MbModeInfo* const left_mi         = xd->left_mbmi;
-    const int               above_skip_mode = above_mi ? above_mi->block_mi.skip_mode : 0;
-    const int               left_skip_mode  = left_mi ? left_mi->block_mi.skip_mode : 0;
-    return above_skip_mode + left_skip_mode;
-}
-
 /*******************************************************************************
 * The mode info data structure has a one element border above and to the
 * left of the entries corresponding to real macroblocks.
