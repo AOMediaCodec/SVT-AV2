@@ -3238,28 +3238,16 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             }
             ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
 
+            // Some mbmi partitioning-related fields are set in set_offsets(). Those bsize settings
+            // are the same for all candidates of this block, so they must be copied/updated for
+            // every candidate. They include mbmi.sb_type[PLANE_TYPE_Y], mbmi.sb_type[PLANE_TYPE_UV],
+            // and mbmi.chroma_ref_info.bsize_base. More may be updated/added in the future.
             memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
-
-            cand->mbmi.sb_type[PLANE_TYPE_Y]      = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64
-                     : ctx->blk_geom->bsize == SV1_BLOCK_32X32                              ? BLOCK_32X32
-                     : ctx->blk_geom->bsize == SV1_BLOCK_16X16                              ? BLOCK_16X16
-                                                                                            :
-                                                               /*ctx->blk_geom->bsize == SV1_BLOCK_8X8 ?*/ BLOCK_8X8;
-            cand->mbmi.sb_type[PLANE_TYPE_UV]     = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64
-                    : ctx->blk_geom->bsize == SV1_BLOCK_32X32                               ? BLOCK_32X32
-                    : ctx->blk_geom->bsize == SV1_BLOCK_16X16                               ? BLOCK_16X16
-                                                                                            :
-                                                              /*ctx->blk_geom->bsize == SV1_BLOCK_8X8 ?*/ BLOCK_8X8;
-            cand->mbmi.ref_frame[0]               = INTRA_FRAME;
-            cand->mbmi.ref_frame[1]               = NONE_FRAME;
-            cand->mbmi.chroma_ref_info.bsize_base = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64
-                : ctx->blk_geom->bsize == SV1_BLOCK_32X32                                   ? BLOCK_32X32
-                : ctx->blk_geom->bsize == SV1_BLOCK_16X16                                   ? BLOCK_16X16
-                                                                                            :
-                                                          /*ctx->blk_geom->bsize == SV1_BLOCK_8X8 ?*/ BLOCK_8X8;
-            cand->mbmi.skip_txfm[0]               = 0;
-            cand->mbmi.skip_txfm[1]               = 0;
-            cand->mbmi.skip_mode                  = 0;
+            cand->mbmi.ref_frame[0] = INTRA_FRAME;
+            cand->mbmi.ref_frame[1] = NONE_FRAME;
+            cand->mbmi.skip_txfm[0] = 0;
+            cand->mbmi.skip_txfm[1] = 0;
+            cand->mbmi.skip_mode    = 0;
 
             cand->skip_mode_allowed                   = false;
             cand->palette_info                        = NULL;

@@ -639,7 +639,7 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
     if (ctx->pd_pass == PD_PASS_1 || !ctx->shut_fast_rate || ctx->rate_est_ctrls.update_skip_ctx_dc_sign_ctx ||
         ctx->rate_est_ctrls.update_skip_coeff_ctx || ctx->cand_reduction_ctrls.use_neighbouring_mode_ctrls.enabled) {
         svt_aom_update_mi_map(pcs, ctx, pc_tree->partition, sub_bsize, mi_row, mi_col);
-        av2_mark_block_as_coded(xd, (BLOCK_SIZE)sub_bsize, pcs->ppcs->av2_cm->sb_size);
+        av2_mark_block_as_coded(xd, av1_to_av2_bsize[sub_bsize], pcs->ppcs->av2_cm->sb_size);
     }
 }
 
