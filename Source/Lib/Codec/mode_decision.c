@@ -617,7 +617,7 @@ void svt_aom_choose_best_av1_mv_pred(ModeDecisionContext* ctx, MvReferenceFrame 
 int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi, int idx) {
     //CHKN simple mv cost for now
     int                bestDrlIndex = 0;
-    MACROBLOCK* const  x            = ctx->blk_ptr->av2x;
+    MACROBLOCK* const  x            = ctx->av2x;
     MACROBLOCKD* const xd2          = &x->e_mbd;
 
     int_mv             mv           = mbmi->mv[idx];
@@ -1395,7 +1395,7 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
     ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
     MacroBlockD*           xd         = blk_ptr->av1xd;
 
-    MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
+    MACROBLOCK* const  x   = ctx->av2x;
     MACROBLOCKD* const xd2 = &x->e_mbd;
 
     Mv nearmv[2], ref_mv[2];
@@ -1795,7 +1795,7 @@ static void av2_inject_new_near_candidates(PictureControlSet* pcs, ModeDecisionC
     Mv nearestmv[2], nearmv[2], ref_mv[2];
 #endif
 
-    MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
+    MACROBLOCK* const  x   = ctx->av2x;
     MACROBLOCKD* const xd2 = &x->e_mbd;
 
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) { //TODO use av2 equivalent
@@ -2498,7 +2498,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.ref_frame[1]     = NONE_FRAME;
                     cand->mbmi.ref_mv_idx[0]    = av2_choose_best_mvref(ctx, &cand->mbmi, 0);
 
-                    MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
+                    MACROBLOCK* const  x   = ctx->av2x;
                     MACROBLOCKD* const xd2 = &x->e_mbd;
                     int_mv mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
                     cand->av2_pred_mv[0].as_mv = mvref.as_mv;
@@ -2609,7 +2609,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                     cand->mbmi.ref_mv_idx[0] = av2_choose_best_mvref(ctx, &cand->mbmi, 0);
                     cand->mbmi.ref_mv_idx[1] = 0;
 
-                    MACROBLOCK* const  x   = ctx->blk_ptr->av2x;
+                    MACROBLOCK* const  x   = ctx->av2x;
                     MACROBLOCKD* const xd2 = &x->e_mbd;
                     int_mv mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
                     cand->av2_pred_mv[0].as_mv = mvref.as_mv;
@@ -3238,7 +3238,7 @@ static void inject_intra_candidates(PictureControlSet* pcs, ModeDecisionContext*
             }
             ModeDecisionCandidate* cand = &cand_array[cand_total_cnt];
 
-            memcpy(&cand->mbmi, ctx->blk_ptr->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
+            memcpy(&cand->mbmi, ctx->av2x->e_mbd.mi[0], sizeof(MB_MODE_INFO));
 
             cand->mbmi.sb_type[PLANE_TYPE_Y]      = ctx->blk_geom->bsize == SV1_BLOCK_64X64 ? BLOCK_64X64
                      : ctx->blk_geom->bsize == SV1_BLOCK_32X32                              ? BLOCK_32X32
@@ -3571,7 +3571,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
     {
         ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
         MB_MODE_INFO           mbmi       = cand_array[0].mbmi;
-        MACROBLOCKD*           xd         = &ctx->blk_ptr->av2x->e_mbd;
+        MACROBLOCKD*           xd         = &ctx->av2x->e_mbd;
         get_y_intra_mode_set(&mbmi, xd);
         get_uv_intra_mode_set(&mbmi);
         for (int mode_idx = INTRA_MODE_START; mode_idx < LUMA_MODE_COUNT; ++mode_idx) {
@@ -3776,9 +3776,32 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
         }
 
         if (ctx->pd_pass == PD_PASS_1) {
-            const int8_t ref_frame_type = av1_ref_frame_type(blk_ptr->block_mi.ref_frame);
-            // Store winning inter_mode_ctx in blk to avoid storing for all ref frames for EC
-            blk_ptr->inter_mode_ctx = ctx->inter_mode_ctx[ref_frame_type];
+            MACROBLOCKD* const      xd             = &ctx->av2x->e_mbd;
+            MB_MODE_INFO* const     mbmi           = &blk_ptr->mbmi;
+            MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame = &blk_ptr->mbmi_ext_frame;
+
+            memset(mbmi_ext_frame->ref_mv_stack[0], 0, sizeof(mbmi_ext_frame->ref_mv_stack[0]));
+            memset(mbmi_ext_frame->ref_mv_stack[1], 0, sizeof(mbmi_ext_frame->ref_mv_stack[1]));
+            mbmi_ext_frame->ref_mv_count[0] = 0;
+            mbmi_ext_frame->ref_mv_count[1] = 0;
+
+            const MV_REFERENCE_FRAME rf[2]          = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
+            const int8_t             ref_frame_type = av2_ref_frame_type(rf);
+            mbmi_ext_frame->mode_context            = ctx->mode_context[ref_frame_type];
+
+            if (has_second_drl(mbmi)) {
+                memcpy(
+                    mbmi_ext_frame->ref_mv_stack[0], xd->ref_mv_stack[rf[0]], sizeof(mbmi_ext_frame->ref_mv_stack[0]));
+                mbmi_ext_frame->ref_mv_count[0] = xd->ref_mv_count[rf[0]];
+                memcpy(
+                    mbmi_ext_frame->ref_mv_stack[1], xd->ref_mv_stack[rf[1]], sizeof(mbmi_ext_frame->ref_mv_stack[1]));
+                mbmi_ext_frame->ref_mv_count[1] = xd->ref_mv_count[rf[1]];
+            } else {
+                memcpy(mbmi_ext_frame->ref_mv_stack[0],
+                       xd->ref_mv_stack[ref_frame_type],
+                       sizeof(mbmi_ext_frame->ref_mv_stack[0]));
+                mbmi_ext_frame->ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
+            }
 #if !CONFIG_NEW_INTER_MODES
             // Store drl_ctx in blk to avoid storing final_ref_mv_stack for EC
             if (blk_ptr->block_mi.mode == SV1_NEWMV || blk_ptr->block_mi.mode == SV1_NEW_NEWMV) {
@@ -3938,7 +3961,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             }
 
             // Copy Y plane recon
-            MACROBLOCK* const  x  = ctx->blk_ptr->av2x;
+            MACROBLOCK* const  x  = ctx->av2x;
             MACROBLOCKD* const xd = &x->e_mbd;
             assert(IMPLIES(!is_inter_block(&cand_bf->cand->mbmi, xd->tree_type),
                            !cand_bf->cand->mbmi.skip_txfm[xd->tree_type == CHROMA_PART]));

@@ -80,12 +80,13 @@ static void mode_decision_context_dctor(Ptr p) {
             SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_top_recon[i]);
         }
     }
+    if (obj->av2x) {
+        SVT_FREE(obj->av2x->tmp_conv_dst);
+    }
+    SVT_FREE_ARRAY(obj->av2x);
+
     if (obj->md_blk_arr_nsq) {
         SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].av1xd);
-        if (obj->md_blk_arr_nsq[0].av2x) {
-            SVT_FREE(obj->md_blk_arr_nsq[0].av2x->tmp_conv_dst);
-        }
-        SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].av2x);
     }
     SVT_FREE_ARRAY(obj->mds);
     SVT_FREE_ARRAY(obj->pc_tree);
@@ -443,11 +444,10 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     }
     ctx->md_blk_arr_nsq[0].av1xd = NULL;
     SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av1xd, block_max_count_sb);
-    ctx->md_blk_arr_nsq[0].av2x = NULL;
-    SVT_CALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av2x, block_max_count_sb);
-    // Allocate one shared tmp_conv_dst buffer (used during compound inter prediction)
-    // and wire it into every av2x instance plus its embedded MACROBLOCKD.
-    SVT_CALLOC(ctx->md_blk_arr_nsq[0].av2x->tmp_conv_dst, MAX_SB_SIZE * MAX_SB_SIZE, sizeof(uint16_t));
+
+    SVT_CALLOC(ctx->av2x, 1, sizeof(*(ctx->av2x)));
+    SVT_CALLOC(ctx->av2x->tmp_conv_dst, MAX_SB_SIZE * MAX_SB_SIZE, sizeof(uint16_t));
+    ctx->av2x->e_mbd.tmp_conv_dst = ctx->av2x->tmp_conv_dst;
 
     // Alloc mds and pc_tree, which are used to track tested blocks in MD
     bool    disallow_4x4     = allintra ? svt_aom_get_disallow_4x4_allintra(enc_mode)
@@ -476,9 +476,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
                                   : svt_aom_get_bypass_encdec_default(enc_mode, encoder_bit_depth);
     for (coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
         ctx->md_blk_arr_nsq[coded_leaf_index].av1xd              = ctx->md_blk_arr_nsq[0].av1xd + coded_leaf_index;
-        ctx->md_blk_arr_nsq[coded_leaf_index].av2x               = ctx->md_blk_arr_nsq[0].av2x + coded_leaf_index;
-        ctx->md_blk_arr_nsq[coded_leaf_index].av2x->tmp_conv_dst = ctx->md_blk_arr_nsq[0].av2x->tmp_conv_dst;
-        ctx->md_blk_arr_nsq[coded_leaf_index].av2x->e_mbd.tmp_conv_dst = ctx->md_blk_arr_nsq[0].av2x->tmp_conv_dst;
         ctx->md_blk_arr_nsq[coded_leaf_index].segment_id               = 0;
         const BlockGeom* blk_geom = get_blk_geom_mds(scs->blk_geom_mds, coded_leaf_index);
         if (bypass_encdec) {

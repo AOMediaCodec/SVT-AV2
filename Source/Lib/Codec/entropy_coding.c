@@ -3595,7 +3595,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int                         grid_idx  = mi_row * mi_params->mi_stride + mi_col;
     xd->mi                                      = mi_params->mi_grid_base + grid_idx;
 
-    x->mbmi_ext_frame->mode_context = blk_ptr->inter_mode_ctx;
+    x->mbmi_ext_frame->mode_context = blk_ptr->mbmi_ext_frame.mode_context;
     memcpy(x->mbmi_ext_frame->ref_mv_count,
            blk_ptr->mbmi_ext_frame.ref_mv_count,
            sizeof(blk_ptr->mbmi_ext_frame.ref_mv_count));

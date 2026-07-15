@@ -630,7 +630,7 @@ static void md_update_all_neighbour_arrays(PictureControlSet* pcs, ModeDecisionC
                                            Part shape, int nsi) {
     assert(pc_tree->tested_blk[shape][nsi]);
     ctx->blk_ptr           = pc_tree->block_data[shape][nsi];
-    MACROBLOCKD* xd        = &ctx->blk_ptr->av2x->e_mbd;
+    MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
     int          mi_row    = pc_tree->mi_row;
     int          mi_col    = pc_tree->mi_col;
     BlockSize    sub_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &mi_row, &mi_col);
@@ -5059,11 +5059,6 @@ static void md_stage_3(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
 }
 
 void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* src, EcBlkStruct* dst) {
-    //int do_print = 0;
-    // if(pcs->picture_number == 4 && ctx->blk_ptr->av1xd->mi_row == 4 && ctx->blk_ptr->av1xd->mi_col == 4) {
-    //       do_print = 1;
-    // }
-
     dst->palette_size[0] = src->palette_size[0];
     dst->palette_size[1] = src->palette_size[1];
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
@@ -5084,15 +5079,12 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
 
     dst->qindex = src->qindex;
 
-    //CHKN    MacroBlockD*  av1xd;
     // Don't copy if dest. is NULL
     if (dst->av1xd != NULL) {
         svt_memcpy(dst->av1xd, src->av1xd, sizeof(MacroBlockD));
     }
 
     dst->drl_index = src->drl_index;
-
-    //CHKN IntMv  predmv[2];
 
     svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
 
@@ -5103,36 +5095,7 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
     dst->drl_ctx_near[0] = src->drl_ctx_near[0];
     dst->drl_ctx_near[1] = src->drl_ctx_near[1];
 #endif
-
-    {
-        MACROBLOCKD* const  xd   = &src->av2x->e_mbd;
-        MB_MODE_INFO* const mbmi = xd->mi[0];
-
-        memset(dst->mbmi_ext_frame.ref_mv_stack[0], 0, sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
-        memset(dst->mbmi_ext_frame.ref_mv_stack[1], 0, sizeof(dst->mbmi_ext_frame.ref_mv_stack[1]));
-        dst->mbmi_ext_frame.ref_mv_count[0] = 0;
-        dst->mbmi_ext_frame.ref_mv_count[1] = 0;
-
-        const MvReferenceFrame rf[2] = {(MvReferenceFrame)mbmi->ref_frame[0], (MvReferenceFrame)mbmi->ref_frame[1]};
-        const int8_t           ref_frame_type = av2_ref_frame_type(rf);
-        dst->inter_mode_ctx                   = src->mode_context[ref_frame_type];
-
-        if (has_second_drl(mbmi)) {
-            memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
-                   xd->ref_mv_stack[rf[0]],
-                   sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
-            dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[rf[0]];
-            memcpy(dst->mbmi_ext_frame.ref_mv_stack[1],
-                   xd->ref_mv_stack[rf[1]],
-                   sizeof(dst->mbmi_ext_frame.ref_mv_stack[1]));
-            dst->mbmi_ext_frame.ref_mv_count[1] = xd->ref_mv_count[rf[1]];
-        } else {
-            memcpy(dst->mbmi_ext_frame.ref_mv_stack[0],
-                   xd->ref_mv_stack[ref_frame_type],
-                   sizeof(dst->mbmi_ext_frame.ref_mv_stack[0]));
-            dst->mbmi_ext_frame.ref_mv_count[0] = xd->ref_mv_count[ref_frame_type];
-        }
-    }
+    memcpy(&dst->mbmi_ext_frame, &src->mbmi_ext_frame, sizeof(MB_MODE_INFO_EXT_FRAME));
 }
 
 static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* src, BlkStruct* dst) {
@@ -5157,7 +5120,6 @@ static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ct
     dst->qindex                 = src->qindex;
     svt_memcpy(dst->av1xd, src->av1xd, sizeof(MacroBlockD));
 
-    dst->inter_mode_ctx = src->inter_mode_ctx;
     dst->drl_index      = src->drl_index;
 
     svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
@@ -6522,7 +6484,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
         return;
     }
 #endif
-    MACROBLOCK* const  x    = ctx->blk_ptr->av2x;
+    MACROBLOCK* const  x    = ctx->av2x;
     MACROBLOCKD* const xd   = &x->e_mbd;
     MB_MODE_INFO*      mbmi = xd->mi[0];
     mbmi->mode              = NEWMV; //intentially to not trigegring second_drl
@@ -6542,7 +6504,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
                          0,
                          NULL);
 
-        av2_find_mode_ctx(pcs->ppcs->av2_cm, xd, ctx->blk_ptr->mode_context, ref_frame);
+        av2_find_mode_ctx(pcs->ppcs->av2_cm, xd, ctx->mode_context, ref_frame);
     }
 }
 

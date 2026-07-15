@@ -1477,7 +1477,7 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
 }
 
 static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    MACROBLOCK* const  x               = ctx->blk_ptr->av2x;
+    MACROBLOCK* const  x               = ctx->av2x;
     PictureBufferDesc* input_pic16b    = pcs->input_frame16bit;
     const uint32_t     y_origin_index  = (uint32_t)ctx->blk_org_x + (uint32_t)ctx->blk_org_y * input_pic16b->y_stride;
     const uint32_t     uv_origin_index = ((uint32_t)ctx->round_origin_x >> 1) +
@@ -1502,7 +1502,7 @@ static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionCont
 void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     {
         AV2_COMMON* const  cm     = pcs->ppcs->av2_cm;
-        MACROBLOCK* const  x      = ctx->blk_ptr->av2x;
+        MACROBLOCK* const  x      = ctx->av2x;
         int32_t            mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t            mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
         BLOCK_SIZE         bsize  = (BLOCK_SIZE)ctx->blk_geom->bsize; //TODO: ok, for 64x64/32x32/16x16/8x8
@@ -1688,7 +1688,7 @@ void svt_aom_generate_av1_mvp_table(ModeDecisionContext* ctx, BlkStruct* blk_ptr
                               ctx,
                               symteric_refs,
                               mv_ref0,
-                              &ctx->inter_mode_ctx[ref_frame]);
+                              &ctx->SV1_inter_mode_ctx[ref_frame]);
     }
 }
 
@@ -1885,7 +1885,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
 
         // Update geom info stored in mbmi
         AV2_COMMON* const  cm    = pcs->ppcs->av2_cm;
-        MACROBLOCK* const  x     = ctx->blk_ptr->av2x;
+        MACROBLOCK* const  x     = ctx->av2x;
         const int          bw    = mi_size_wide[bsize];
         const int          bh    = mi_size_high[bsize];
         const int          x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);

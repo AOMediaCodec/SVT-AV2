@@ -240,7 +240,7 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
 
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf) {
-    MACROBLOCK*  x  = ctx->blk_ptr->av2x;
+    MACROBLOCK*  x  = ctx->av2x;
     MACROBLOCKD* xd = &x->e_mbd;
     //MB_MODE_INFO* mbmi = xd->mi[0];
     memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
@@ -356,7 +356,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     const uint32_t         input_origin_index       = loc->input_origin_index;
     const uint32_t         input_cb_origin_in_index = loc->input_cb_origin_in_index;
 
-    MACROBLOCK* const x = ctx->blk_ptr->av2x;
+    MACROBLOCK* const x = ctx->av2x;
     init_x_from_cand_bf(x, ctx, cand_bf);
     MACROBLOCKD* const xd   = &x->e_mbd;
     MB_MODE_INFO*      mbmi = xd->mi[0];
@@ -565,7 +565,7 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             const TxType      tx_type_dctdc = DCT_DCT; // bring-up: DCT_DCT only
             const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, tx_type_dctdc);
             const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, tx_type_dctdc);
-            MACROBLOCK*       x_fb          = ctx->blk_ptr->av2x;
+            MACROBLOCK*       x_fb          = ctx->av2x;
             // Single-TU bring-up (USE_FIXED_PART=8): txb_itr=0 only.
             uint16_t eob_y         = x_fb->plane[0].eobs[0];
             uint16_t eob_u         = x_fb->plane[1].eobs[0];

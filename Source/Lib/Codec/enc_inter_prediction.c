@@ -2243,7 +2243,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
 
     if (use_av2_inter_prediction) {
         ModeDecisionCandidate* const cand = cand_bf->cand;
-        MACROBLOCKD*                 xd   = &ctx->blk_ptr->av2x->e_mbd;
+        MACROBLOCKD*                 xd   = &ctx->av2x->e_mbd;
         copy_cand_to_xd(cand_bf, xd);
 
         BLOCK_SIZE       bsize = xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART];
@@ -2323,7 +2323,7 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         }
 
         av2_enc_build_inter_predictor(
-            pcs->ppcs->av2_cm, &ctx->blk_ptr->av2x->e_mbd, xd->mi_row, xd->mi_col, &dst, bsize, plane_from, plane_to);
+            pcs->ppcs->av2_cm, &ctx->av2x->e_mbd, xd->mi_row, xd->mi_col, &dst, bsize, plane_from, plane_to);
 
         //Convert the 16-bit AVM prediction output back to the 8-bit SVT pred buffer
         //so that downstream rate/distortion logic can consume it normally.

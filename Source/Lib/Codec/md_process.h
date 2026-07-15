@@ -741,6 +741,7 @@ typedef struct ModeDecisionContext {
     MdRateEstimationContext*      md_rate_est_ctx;
     MdRateEstimationContext*      rate_est_table;
     BlkStruct*                    md_blk_arr_nsq;
+    struct macroblock*            av2x;
     coeff_info                    rdoq_coef_info_buf[MAX_TX_SQUARE];
     // used to set the array in PC_TREE by the same name. Implemented as a separate allocation
     // to easily zero out the whole array (for all blocks) without looping over entire pc_tree.
@@ -870,7 +871,8 @@ typedef struct ModeDecisionContext {
     // Store MVP during MD search - only results are forwarded to encdec
     CandidateMv ref_mv_stack[SV1_MODE_CTX_REF_FRAMES][MAX_REF_MV_STACK_SIZE];
     // Store inter_mode_ctx for each reference during MD search - only ctx for winning ref frame is forwarded to encdec
-    int16_t            inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
+    int16_t            SV1_inter_mode_ctx[SV1_MODE_CTX_REF_FRAMES];
+    int16_t            mode_context[MODE_CTX_REF_FRAMES];
     PictureBufferDesc* input_sample16bit_buffer;
     // set to 1 once the packing of 10bit source is done for each SB
     uint8_t  hbd_pack_done;
