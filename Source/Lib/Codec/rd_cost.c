@@ -1262,7 +1262,6 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
  ************************************************************/
 void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     BlkStruct*   blk_ptr = ctx->blk_ptr;
-    MacroBlockD* xd      = blk_ptr->av1xd;
     // Collect Neighbor ref cout
     if (pcs->slice_type != I_SLICE || pcs->ppcs->frm_hdr.allow_intrabc) {
         svt_aom_collect_neighbors_ref_counts_new(blk_ptr->av1xd);
