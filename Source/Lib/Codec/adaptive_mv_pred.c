@@ -1429,6 +1429,10 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
     xd->mi_stride = cm->mi_params.mi_stride;
 
     xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] = bsize;
+    if (xd->tree_type == SHARED_PART) {
+        // This is done in libavm, but not in this function
+        xd->mi[0]->sb_type[PLANE_TYPE_UV] = bsize;
+    }
     if (xd->tree_type != CHROMA_PART) {
         xd->mi[0]->mi_row_start = mi_row;
         xd->mi[0]->mi_col_start = mi_col;
@@ -1459,7 +1463,7 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
                         bsize,
                         chroma_ref_info,
                         parent ? &parent->chroma_ref_info : NULL,
-                        parent ? (BLOCK_SIZE)parent->bsize : BLOCK_INVALID,
+                        parent ? av1_to_av2_bsize[parent->bsize] : BLOCK_INVALID,
                         parent ? parent->partition : PARTITION_NONE,
                         xd->plane[1].subsampling_x,
                         xd->plane[1].subsampling_y);
@@ -1505,7 +1509,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         MACROBLOCK* const  x      = ctx->av2x;
         int32_t            mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
         int32_t            mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
-        BLOCK_SIZE         bsize  = (BLOCK_SIZE)ctx->blk_geom->bsize; //TODO: ok, for 64x64/32x32/16x16/8x8
+        BLOCK_SIZE         bsize  = av1_to_av2_bsize[ctx->blk_geom->bsize];
         const int          bw     = mi_size_wide[bsize];
         const int          bh     = mi_size_high[bsize];
         const int          x_mis  = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
@@ -1901,6 +1905,7 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
+        // copying all AV2 mi ptrs to top-left of block (equivalent of svt_copy_mi_map_grid) is done inside set_offsets()
     }
 
     const int32_t offset = mi_row * mi_stride + mi_col;

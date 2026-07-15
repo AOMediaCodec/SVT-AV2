@@ -247,7 +247,7 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
     memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx));
     const int        start_plane = 0;
     const int        end_plane   = MAX_MB_PLANE;
-    const BLOCK_SIZE bsize       = (BLOCK_SIZE)ctx->blk_geom->bsize;
+    const BLOCK_SIZE bsize       = av1_to_av2_bsize[ctx->blk_geom->bsize];
 
 #if 0
     static uint32_t debug_dump_idx = 0;
