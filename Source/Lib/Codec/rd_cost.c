@@ -1263,19 +1263,10 @@ void svt_aom_full_cost(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* ca
 void svt_aom_coding_loop_context_generation(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     BlkStruct*   blk_ptr = ctx->blk_ptr;
     MacroBlockD* xd      = blk_ptr->av1xd;
-    if (!ctx->shut_fast_rate) {
-        if (pcs->slice_type == I_SLICE) {
-            svt_aom_get_kf_y_mode_ctx(xd, &ctx->intra_luma_top_ctx, &ctx->intra_luma_left_ctx);
-        }
-        ctx->skip_mode_ctx = av1_get_skip_mode_context(xd);
-    }
     // Collect Neighbor ref cout
     if (pcs->slice_type != I_SLICE || pcs->ppcs->frm_hdr.allow_intrabc) {
         svt_aom_collect_neighbors_ref_counts_new(blk_ptr->av1xd);
     }
-
-    // Skip Coeff Context
-    ctx->skip_coeff_ctx = ctx->rate_est_ctrls.update_skip_coeff_ctx ? av1_get_skip_context(xd) : 0;
 }
 
 static INLINE int SV1_block_signals_txsize(BlockSize bsize) {

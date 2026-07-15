@@ -820,11 +820,6 @@ typedef struct ModeDecisionContext {
     UvPredictionMode best_uv_mode[UV_PAETH_PRED + 1];
     int8_t           best_uv_angle[UV_PAETH_PRED + 1];
     uint64_t         best_uv_cost[UV_PAETH_PRED + 1];
-    // Context values for rate estimation
-    uint8_t skip_mode_ctx;
-    uint8_t skip_coeff_ctx;
-    uint8_t intra_luma_left_ctx;
-    uint8_t intra_luma_top_ctx;
 
     WarpSampleInfo wm_sample_info[SV1_REF_FRAMES];
     int16_t*       pred_buf_q3;

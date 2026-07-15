@@ -144,9 +144,6 @@ int     svt_aom_get_pred_context_switchable_interp(MvReferenceFrame rf0, MvRefer
                                                    int dir);
 int     svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
                                           PictureParentControlSet* pcs);
-void    svt_aom_get_kf_y_mode_ctx(const MacroBlockD* xd, uint8_t* above_ctx, uint8_t* left_ctx);
-uint8_t av1_get_skip_mode_context(const MacroBlockD* xd);
-uint8_t av1_get_skip_context(const MacroBlockD* xd);
 void    svt_av2_reset_loop_restoration(EntropyCodingContext* ctx);
 void    av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,
                               uint16_t eob, avm_writer* w);
