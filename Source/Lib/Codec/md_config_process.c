@@ -1011,6 +1011,14 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                               input_pic_8bit->width,
                               input_pic_8bit->height);
 
+    // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
+    svt_aom_generate_padding16_bit(buf_16bit_y,
+        input_pic_16bit->y_stride,
+        input_pic_16bit->width,
+        input_pic_16bit->height,
+        input_pic_16bit->border,
+        input_pic_16bit->border);
+
     // Convert U plane (Cb chroma)
     uint8_t*  buf_8bit_u  = input_pic_8bit->u_buffer;
     uint16_t* buf_16bit_u = (uint16_t*)input_pic_16bit->u_buffer;
@@ -1021,6 +1029,14 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                               input_pic_8bit->width >> 1,
                               input_pic_8bit->height >> 1);
 
+    // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
+    svt_aom_generate_padding16_bit(buf_16bit_u,
+        input_pic_16bit->u_stride,
+        input_pic_16bit->width >> 1,
+        input_pic_16bit->height >> 1,
+        input_pic_16bit->border >> 1,
+        input_pic_16bit->border >> 1);
+
     // Convert V plane (Cr chroma)
     uint8_t*  buf_8bit_v  = input_pic_8bit->v_buffer;
     uint16_t* buf_16bit_v = (uint16_t*)input_pic_16bit->v_buffer;
@@ -1030,6 +1046,14 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
                               input_pic_16bit->v_stride,
                               input_pic_8bit->width >> 1,
                               input_pic_8bit->height >> 1);
+
+    // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
+    svt_aom_generate_padding16_bit(buf_16bit_v,
+        input_pic_16bit->v_stride,
+        input_pic_16bit->width >> 1,
+        input_pic_16bit->height >> 1,
+        input_pic_16bit->border >> 1,
+        input_pic_16bit->border >> 1);
 }
 
 /*!\brief Set the primary reference frame before encoding a frame.
