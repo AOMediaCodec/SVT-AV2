@@ -3118,7 +3118,6 @@ typedef struct AV2Common {
    * with restricted references.
    */
   bool restricted_prediction_switch;
-
 } AV2_COMMON;
 
 /*!\cond */

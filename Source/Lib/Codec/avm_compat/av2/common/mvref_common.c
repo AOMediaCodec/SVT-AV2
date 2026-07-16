@@ -2905,21 +2905,23 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
     //   }
 }
 
-// void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]) {
-//   const SkipModeInfo *const skip_mode_info = &cm->current_frame.skip_mode_info;
-//   ref_order_hint[0] = ref_order_hint[1] = 0;
-//   if (!skip_mode_info->skip_mode_allowed) return;
-//
+void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]) {
+  const SkipModeInfo *const skip_mode_info = &cm->current_frame.skip_mode_info;
+  ref_order_hint[0] = ref_order_hint[1] = 0;
+  if (!skip_mode_info->skip_mode_allowed) return;
+
 //   const RefCntBuffer *const buf_0 =
 //       get_ref_frame_buf(cm, skip_mode_info->ref_frame_idx_0);
 //   const RefCntBuffer *const buf_1 =
 //       get_ref_frame_buf(cm, skip_mode_info->ref_frame_idx_1);
-//   assert(buf_0 != NULL && buf_1 != NULL);
-//
+  //assert(buf_0 != NULL && buf_1 != NULL);
+
 //   ref_order_hint[0] = buf_0->display_order_hint;
 //   ref_order_hint[1] = buf_1->display_order_hint;
-// }
-//
+   ref_order_hint[0] = cm->ref_frames_info.ref_display_order_hint[skip_mode_info->ref_frame_idx_0];
+   ref_order_hint[1] = cm->ref_frames_info.ref_display_order_hint[skip_mode_info->ref_frame_idx_1];
+}
+
 // Initialize the warp parameter list
 // void av2_initialize_warp_wrl_list(
 //     WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
@@ -3021,14 +3023,14 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
     }
 
     if (mi->skip_mode) {
-        // SKIP_MODE_MVP_LIST *skip_list =
-        //     (SKIP_MODE_MVP_LIST *)&(xd->skip_mvp_candidate_list);
-        // av2_initialize_ref_mv_stack(skip_list->ref_mv_stack,
-        //                             USABLE_REF_MV_STACK_SIZE);
-        // setup_ref_mv_list(cm, xd, ref_frame, &(skip_list->ref_mv_count),
-        //                   skip_list->ref_mv_stack, skip_list->weight,
-        //                   mv_ref_list ? mv_ref_list[ref_frame] : NULL, gm_mv,
-        //                   mi_row, mi_col, NULL, 0, NULL);
+        SKIP_MODE_MVP_LIST *skip_list =
+            (SKIP_MODE_MVP_LIST *)&(xd->skip_mvp_candidate_list);
+        av2_initialize_ref_mv_stack(skip_list->ref_mv_stack,
+                                    USABLE_REF_MV_STACK_SIZE);
+        setup_ref_mv_list(cm, xd, ref_frame, &(skip_list->ref_mv_count),
+                          skip_list->ref_mv_stack, skip_list->weight,
+                          mv_ref_list ? mv_ref_list[ref_frame] : NULL, gm_mv,
+                          mi_row, mi_col, NULL, 0, NULL);
     } else {
         MV_REFERENCE_FRAME rf[2];
         av2_set_ref_frame(rf, ref_frame);
@@ -4495,7 +4497,7 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 //   }
 // }
 
-void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs) {
+void av2_setup_ref_frame_sides(AV2_COMMON *cm) {
   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
 
   memset(cm->ref_frame_side, 0, sizeof(cm->ref_frame_side));
@@ -4508,15 +4510,15 @@ void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs) {
       AVMMIN(cm->ref_frames_info.num_total_refs, INTER_REFS_PER_FRAME);
   for (int ref_frame = 0; ref_frame < num_refs; ref_frame++) {
     //const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
-    ReferenceObject* buf = (ReferenceObject*)pcs->ref_pic_ptr_array[ref_frame / 4][ref_frame % 4]->object_ptr;
-    int order_hint = 0;
+    //int order_hint = 0;
     // TODO: assume is not restricted
     //if (buf != NULL && buf->is_restricted) {
     //  cm->ref_frame_side[ref_frame] = 0;
     //  cm->ref_frame_relative_dist[ref_frame] = INT_MAX;
     //  continue;
     //}
-    if (buf != NULL) order_hint = buf->ref_poc;// buf->display_order_hint;
+    //if (buf != NULL) order_hint = buf->display_order_hint;
+    int order_hint = cm->ref_frames_info.ref_display_order_hint[ref_frame];
     const int relative_dist =
         get_relative_dist(order_hint_info, order_hint, cur_order_hint);
     if (relative_dist > 0) {
@@ -4721,50 +4723,50 @@ void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs) {
 //
 //   return np;
 // }
-//
-// void av2_setup_skip_mode_allowed(AV2_COMMON *cm) {
-//   SkipModeInfo *const skip_mode_info = &cm->current_frame.skip_mode_info;
-//
-//   skip_mode_info->skip_mode_allowed = 0;
-//   skip_mode_info->ref_frame_idx_0 = INVALID_IDX;
-//   skip_mode_info->ref_frame_idx_1 = INVALID_IDX;
-//
-//   if (frame_is_intra_only(cm)
-//       // This line should be added, however it will have stats change, can be
-//       // enabled as bug fix if confirmed.
-//       //      || cm->current_frame.reference_mode == SINGLE_REFERENCE
-//       || frame_is_sframe(cm))
-//     return;
-//
-//   skip_mode_info->skip_mode_allowed = 1;
-//   // NOTE: at the encoder side num_total_refs doesnot include
-//   // restricted reference
-//   if (cm->ref_frames_info.num_valid_refs_with_restricted_ref > 1) {
-//     skip_mode_info->ref_frame_idx_1 = 1;
-//     skip_mode_info->ref_frame_idx_0 = 0;
-//     const int cur_order_hint = cm->current_frame.display_order_hint;
-//     int ref_offset[2];
-//     get_skip_mode_ref_offsets(cm, ref_offset);
-//     const int cur_to_ref0 =
-//         (get_ref_frame_buf(cm, skip_mode_info->ref_frame_idx_0)->is_restricted)
-//             ? 0
-//             : abs(get_relative_dist(&cm->seq_params.order_hint_info,
-//                                     cur_order_hint, ref_offset[0]));
-//     const int cur_to_ref1 =
-//         (get_ref_frame_buf(cm, skip_mode_info->ref_frame_idx_1)->is_restricted)
-//             ? 0
-//             : abs(get_relative_dist(&cm->seq_params.order_hint_info,
-//                                     cur_order_hint, ref_offset[1]));
-//     if (abs(cur_to_ref0 - cur_to_ref1) > 1) {
-//       skip_mode_info->ref_frame_idx_0 = 0;
-//       skip_mode_info->ref_frame_idx_1 = 0;
-//     }
-//   } else {
-//     skip_mode_info->ref_frame_idx_1 = 0;
-//     skip_mode_info->ref_frame_idx_0 = 0;
-//   }
-// }
-//
+
+void av2_setup_skip_mode_allowed(AV2_COMMON *cm) {
+  SkipModeInfo *const skip_mode_info = &cm->current_frame.skip_mode_info;
+
+  skip_mode_info->skip_mode_allowed = 0;
+  skip_mode_info->ref_frame_idx_0 = INVALID_IDX;
+  skip_mode_info->ref_frame_idx_1 = INVALID_IDX;
+
+  if (frame_is_intra_only(cm)
+      // This line should be added, however it will have stats change, can be
+      // enabled as bug fix if confirmed.
+      //      || cm->current_frame.reference_mode == SINGLE_REFERENCE
+      || frame_is_sframe(cm))
+    return;
+
+  skip_mode_info->skip_mode_allowed = 1;
+  // NOTE: at the encoder side num_total_refs doesnot include
+  // restricted reference
+  if (cm->ref_frames_info.num_valid_refs_with_restricted_ref > 1) {
+    skip_mode_info->ref_frame_idx_1 = 1;
+    skip_mode_info->ref_frame_idx_0 = 0;
+    const int cur_order_hint = cm->current_frame.display_order_hint;
+    int ref_offset[2];
+     get_skip_mode_ref_offsets(cm, ref_offset);
+    const int cur_to_ref0 = 
+        /*(get_ref_frame_buf(cm, skip_mode_info->ref_frame_idx_0)->is_restricted)
+            ? 0
+            : */abs(get_relative_dist(&cm->seq_params.order_hint_info,
+                                    cur_order_hint, ref_offset[0]));
+    const int cur_to_ref1 =
+        /*(get_ref_frame_buf(cm, skip_mode_info->ref_frame_idx_1)->is_restricted)
+            ? 0
+            : */abs(get_relative_dist(&cm->seq_params.order_hint_info,
+                                    cur_order_hint, ref_offset[1]));
+    if (abs(cur_to_ref0 - cur_to_ref1) > 1) {
+      skip_mode_info->ref_frame_idx_0 = 0;
+      skip_mode_info->ref_frame_idx_1 = 0;
+    }
+  } else {
+    skip_mode_info->ref_frame_idx_1 = 0;
+    skip_mode_info->ref_frame_idx_0 = 0;
+  }
+}
+
 // #define SB_TO_RMB_UNITS_LOG2 3
 // #define BANK_1ST_UNIT_UPDATE_COUNT 4
 // #define BANK_UNIT_MAX_ALLOWED_LEFTOVER_UPDATES 16

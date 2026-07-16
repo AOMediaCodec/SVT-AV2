@@ -39,6 +39,7 @@
 #include "recon_intra.h"
 #include "av1me.h"
 #include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/reconinter.h"
 
 //TODO move to a header
@@ -74,9 +75,9 @@ static int get_drl_refmv_count(int max_drl_bits, const MACROBLOCK* const x, cons
         ref_mv_count = AVMMIN(ref_mv_count, 4);
     }
 
-    //if (x->e_mbd.mi[0]->skip_mode) {
-    //ref_mv_count = x->e_mbd->skip_mvp_candidate_list.ref_mv_count;
-    //}
+    if (x->e_mbd.mi[0]->skip_mode) {
+        ref_mv_count = x->e_mbd.skip_mvp_candidate_list.ref_mv_count;
+    }
 
     return AVMMIN(max_drl_bits + 1, ref_mv_count);
 }
@@ -1583,6 +1584,93 @@ static void av2_inject_near_candidates(PictureControlSet* pcs, ModeDecisionConte
     *cand_total_cnt = cand_idx;
 }
 
+static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                            uint32_t* cand_total_cnt) {
+    uint32_t               cand_idx   = *cand_total_cnt;
+    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+    MACROBLOCK* const      x          = ctx->av2x;
+    MACROBLOCKD* const     xd         = &x->e_mbd;
+    MB_MODE_INFO*          mbmi       = xd->mi[0];
+
+    const AV2_COMMON* const   cm             = pcs->ppcs->av2_cm;
+    const SkipModeInfo* const skip_mode_info = &cm->current_frame.skip_mode_info;
+    if (skip_mode_info->ref_frame_idx_0 == INVALID_IDX || skip_mode_info->ref_frame_idx_1 == INVALID_IDX) {
+        return;
+    }
+    MV_REFERENCE_FRAME ref_frames[2] = {skip_mode_info->ref_frame_idx_0, skip_mode_info->ref_frame_idx_1};
+    set_skip_mode_ref_frame(cm, xd, ref_frames);
+    const uint8_t ref_frame_type = av2_ref_frame_type(ref_frames);
+    mbmi->mode                   = NEAR_NEARMV;
+    mbmi->skip_mode              = 1;
+    av2_find_mv_refs(pcs->ppcs->av2_cm,
+                     xd,
+                     mbmi,
+                     ref_frame_type,
+                     NULL, //xd->ref_mv_count,
+                     NULL, //xd->ref_mv_stack,
+                     NULL, //xd->weight,
+                     NULL,
+                     NULL,
+                     NULL,
+                     0,
+                     NULL);
+
+    int ref_set = get_drl_refmv_count(cm->features.max_drl_bits, x, ref_frames, NEAR_NEARMV, 0, 0, 0);
+
+    for (int ref_mv_idx = 0; ref_mv_idx < ref_set; ref_mv_idx++) {
+        MV nearmv0 = xd->skip_mvp_candidate_list.ref_mv_stack[ref_mv_idx].this_mv.as_mv;
+        MV nearmv1 = xd->skip_mvp_candidate_list.ref_mv_stack[ref_mv_idx].comp_mv.as_mv;
+        //TODO: clamp_and_check_mv(cur_mv, this_mv, cm, x);
+        Mv to_inj_mv0, to_inj_mv1;
+        to_inj_mv0.x              = nearmv0.col;
+        to_inj_mv0.y              = nearmv0.row;
+        to_inj_mv1.x              = nearmv1.col;
+        to_inj_mv1.y              = nearmv1.row;
+        MvReferenceFrame ref_pair = av1_ref_frame_type(ref_frames); //TODO: use av2
+
+        if ((ctx->injected_mv_count == 0 || mv_is_already_injected(ctx, to_inj_mv0, to_inj_mv1, ref_pair) == false)) {
+            ModeDecisionCandidate* cand       = &cand_array[cand_idx];
+            cand->block_mi.mode               = SV1_NEAR_NEARMV;
+            cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
+            cand->block_mi.is_interintra_used = 0;
+            cand->block_mi.use_intrabc        = 0;
+            cand->skip_mode_allowed           = false;
+            cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
+            cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
+            cand->drl_index                   = 0;
+            cand->block_mi.ref_frame[0]       = ref_frames[0] + SV1_LAST_FRAME;
+            cand->block_mi.ref_frame[1]       = ref_frames[1] + SV1_LAST_FRAME;
+            INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+
+            cand->mbmi               = cand_array[0].mbmi;
+            cand->mbmi.skip_mode     = 1;
+            cand->mbmi.mode          = NEAR_NEARMV;
+            cand->mbmi.interp_fltr   = MULTITAP_SHARP;
+            cand->mbmi.mv[0].as_mv   = nearmv0;
+            cand->mbmi.mv[1].as_mv   = nearmv1;
+            cand->mbmi.ref_frame[0]  = ref_frames[0];
+            cand->mbmi.ref_frame[1]  = ref_frames[1];
+            cand->mbmi.ref_mv_idx[0] = ref_mv_idx;
+            cand->mbmi.ref_mv_idx[1] = 0;
+
+            cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
+            cand->mbmi.pb_mv_precision  = pcs->ppcs->av2_cm->features.fr_mv_precision;
+            set_precision_set(NULL, NULL, &cand->mbmi, NOT_USED_VALUE, NULL);
+            set_most_probable_mv_precision(NULL, &cand->mbmi, NOT_USED_VALUE);
+
+            ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv0.as_int;
+            ctx->injected_mvs[ctx->injected_mv_count][1].as_int = to_inj_mv1.as_int;
+            ctx->injected_ref_types[ctx->injected_mv_count]     = ref_pair;
+            ++ctx->injected_mv_count;
+        }
+    }
+
+    //restore default fields
+    mbmi->skip_mode = 0;
+
+    //update tot Candidate count
+    *cand_total_cnt = cand_idx;
+}
 /*********************************************************************
 **********************************************************************
         Upto 12 inter Candidated injected
@@ -3608,6 +3696,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
         // printf("");
 
         if (slice_type != I_SLICE) {
+            av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
             av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
@@ -3775,7 +3864,7 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
 
             const MV_REFERENCE_FRAME rf[2]          = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
             const int8_t             ref_frame_type = av2_ref_frame_type(rf);
-            mbmi_ext_frame->mode_context            = ctx->mode_context[ref_frame_type];
+            mbmi_ext_frame->mode_context            = mbmi->skip_mode ? 0 : ctx->mode_context[ref_frame_type];
 
             if (has_second_drl(mbmi)) {
                 memcpy(

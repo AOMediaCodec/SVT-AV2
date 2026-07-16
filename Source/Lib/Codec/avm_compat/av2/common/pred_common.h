@@ -270,54 +270,54 @@ static INLINE int is_tip_allowed(const AV2_COMMON *const cm,
   return 0;
 }
 
-//static INLINE int is_skip_mode_allowed(const AV2_COMMON *const cm,
-//                                       const MACROBLOCKD *const xd) {
-//  MB_MODE_INFO *const mi = xd->mi[0];
-//  if (!cm->current_frame.skip_mode_info.skip_mode_flag) return 0;
-//
-//  if (mi->region_type == INTRA_REGION) return 0;
-//
-//  if (segfeature_active(&cm->seg, mi->segment_id, SEG_LVL_SKIP)) {
-//    return 0;
-//  }
-//
-//  if (!is_comp_ref_allowed(mi->sb_type[xd->tree_type == CHROMA_PART])) {
-//    return 0;
-//  }
-//
-//  if (segfeature_active(&cm->seg, mi->segment_id, SEG_LVL_GLOBALMV)) {
-//    // These features imply single-reference mode, while skip mode implies
-//    // compound reference. Hence, the two are mutually exclusive.
-//    // In other words, skip_mode is implicitly 0 here.
-//    return 0;
-//  }
-//
-//  return 1;
-//}
+static INLINE int is_skip_mode_allowed(const AV2_COMMON *const cm,
+                                      const MACROBLOCKD *const xd) {
+ MB_MODE_INFO *const mi = xd->mi[0];
+ if (!cm->current_frame.skip_mode_info.skip_mode_flag) return 0;
 
-//static INLINE void set_skip_mode_ref_frame(const AV2_COMMON *const cm,
-//                                           const MACROBLOCKD *const xd,
-//                                           MV_REFERENCE_FRAME ref_frame[2]) {
-//  const SkipModeInfo *const skip_mode_info = &cm->current_frame.skip_mode_info;
-//
-//  ref_frame[0] = skip_mode_info->ref_frame_idx_0;
-//  ref_frame[1] = skip_mode_info->ref_frame_idx_1;
-//  for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
-//    const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
-//    if (neighbor != NULL && is_inter_ref_frame(neighbor->ref_frame[0])) {
-//      if (is_tip_ref_frame(neighbor->ref_frame[0])) {
-//        ref_frame[0] =
-//            AVMMIN(cm->tip_ref.ref_frame[0], cm->tip_ref.ref_frame[1]);
-//        ref_frame[1] =
-//            AVMMAX(cm->tip_ref.ref_frame[0], cm->tip_ref.ref_frame[1]);
-//      } else if (is_inter_ref_frame(neighbor->ref_frame[1])) {
-//        ref_frame[0] = neighbor->ref_frame[0];
-//        ref_frame[1] = neighbor->ref_frame[1];
-//      }
-//      return;
-//    }
-//  }
-//}
+ if (mi->region_type == INTRA_REGION) return 0;
+
+ if (segfeature_active(&cm->seg, mi->segment_id, SEG_LVL_SKIP)) {
+   return 0;
+ }
+
+ if (!is_comp_ref_allowed(mi->sb_type[xd->tree_type == CHROMA_PART])) {
+   return 0;
+ }
+
+ if (segfeature_active(&cm->seg, mi->segment_id, SEG_LVL_GLOBALMV)) {
+   // These features imply single-reference mode, while skip mode implies
+   // compound reference. Hence, the two are mutually exclusive.
+   // In other words, skip_mode is implicitly 0 here.
+   return 0;
+ }
+
+ return 1;
+}
+
+static INLINE void set_skip_mode_ref_frame(const AV2_COMMON *const cm,
+                                          const MACROBLOCKD *const xd,
+                                          MV_REFERENCE_FRAME ref_frame[2]) {
+ const SkipModeInfo *const skip_mode_info = &cm->current_frame.skip_mode_info;
+
+ ref_frame[0] = skip_mode_info->ref_frame_idx_0;
+ ref_frame[1] = skip_mode_info->ref_frame_idx_1;
+ for (int i = 0; i < MAX_NUM_NEIGHBORS; ++i) {
+   const MB_MODE_INFO *const neighbor = xd->neighbors_line_buffer[i];
+   if (neighbor != NULL && is_inter_ref_frame(neighbor->ref_frame[0])) {
+     if (is_tip_ref_frame(neighbor->ref_frame[0])) {
+       ref_frame[0] =
+           AVMMIN(cm->tip_ref.ref_frame[0], cm->tip_ref.ref_frame[1]);
+       ref_frame[1] =
+           AVMMAX(cm->tip_ref.ref_frame[0], cm->tip_ref.ref_frame[1]);
+     } else if (is_inter_ref_frame(neighbor->ref_frame[1])) {
+       ref_frame[0] = neighbor->ref_frame[0];
+       ref_frame[1] = neighbor->ref_frame[1];
+     }
+     return;
+   }
+ }
+}
 
 static INLINE int get_segment_id(const CommonModeInfoParams* const mi_params, const uint8_t* segment_ids,
                                  BLOCK_SIZE bsize, int mi_row, int mi_col) {

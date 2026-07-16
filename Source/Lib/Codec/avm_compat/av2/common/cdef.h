@@ -77,7 +77,12 @@ static INLINE int constrain(int diff, int threshold, int damping) {
 
 #if defined(__clang__) && defined(__has_attribute)
 #if __has_attribute(no_sanitize)
+// clang 11 does not support "unsigned-shift-base"
+#if __clang_major__ >= 12
 #define AVM_NO_UNSIGNED_OVERFLOW_CHECK __attribute__((no_sanitize("unsigned-integer-overflow", "unsigned-shift-base")))
+#else
+#define AVM_NO_UNSIGNED_OVERFLOW_CHECK __attribute__((no_sanitize("unsigned-integer-overflow")))
+#endif
 #endif
 #endif
 

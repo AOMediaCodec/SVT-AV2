@@ -1283,15 +1283,17 @@ static int write_skip(const AV2_COMMON* cm, const MACROBLOCKD* xd, int segment_i
 //   return sb_active_mode;
 // }
 
-// static int write_skip_mode(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                            const MB_MODE_INFO *mi, avm_writer *w) {
-//   if (!is_skip_mode_allowed(cm, xd)) return 0;
+static int write_skip_mode(const AV2_COMMON* cm, const MACROBLOCKD* xd, const MB_MODE_INFO* mi, avm_writer* w) {
+    if (!is_skip_mode_allowed(cm, xd)) {
+        return 0;
+    }
 
-//   const int skip_mode = mi->skip_mode;
-//   const int ctx = av2_get_skip_mode_context(xd);
-//   avm_write_symbol(w, skip_mode, xd->tile_ctx->skip_mode_cdfs[ctx], 2);
-//   return skip_mode;
-// }
+    const int skip_mode = mi->skip_mode;
+
+    const int ctx = av2_get_skip_mode_context(xd);
+    avm_write_symbol(w, skip_mode, xd->tile_ctx->skip_mode_cdfs[ctx], 2);
+    return skip_mode;
+}
 static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* xd, int segment_id, avm_writer* w,
                                       const int is_inter) {
     MB_MODE_INFO* const mbmi = xd->mi[0];
@@ -2721,7 +2723,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     //   if (xd->tree_type != CHROMA_PART)
     //     write_inter_segment_id(cpi, w, seg, segp, 0, 1);
 
-    //write_skip_mode(cm, xd, mbmi, w);
+    write_skip_mode(cm, xd, mbmi, w);
 
     if (!mbmi->skip_mode) {
         write_is_inter(cm, xd, mbmi->segment_id, w, is_inter);
@@ -2845,9 +2847,8 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
     // }
 
     if (mbmi->skip_mode) {
-        // av2_collect_neighbors_ref_counts(xd);
-        // write_drl_idx(cm->features.max_drl_bits, mbmi_ext_frame->mode_context,
-        //               ec_ctx, mbmi, mbmi_ext_frame, w);
+        av2_collect_neighbors_ref_counts(xd);
+        write_drl_idx(cm->features.max_drl_bits, mbmi_ext_frame->mode_context, ec_ctx, mbmi, mbmi_ext_frame, w);
         return;
     }
     if (!is_inter) {
@@ -3584,16 +3585,6 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
-
-    //  int do_print = 0;
-    //   if(pcs->picture_number == 16 && mi_row == 200 && mi_col == 56) {
-    //      do_print = 0;
-    //  }
-    // if(pcs->picture_number == 2 /*&& mi_row == 50 && mi_col == 12*/) {
-    //     do_print = 0;
-    // }
-    // if(do_print)
-    //     printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
 
     xd->mi_stride = mi_params->mi_stride;
     set_mi_row_col(

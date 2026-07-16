@@ -1054,9 +1054,13 @@ static int inter_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCand
                                       MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
 
-    // read_skip_mode()
-    const int skip_mode_ctx = av2_get_skip_mode_context(xd);
-    rate += mode_costs->skip_mode_cost[skip_mode_ctx][0];
+    // TODO: always using mode_costs->skip_mode_cost[skip_mode_ctx][0] as the rate
+    // inexplicably gave a 0.5% BD-rate gain. To debug/retest later.
+    if (is_skip_mode_allowed(cm, xd)) {
+        // read_skip_mode()
+        const int skip_mode_ctx = av2_get_skip_mode_context(xd);
+        rate += mode_costs->skip_mode_cost[skip_mode_ctx][mbmi->skip_mode];
+    }
 
     // read_is_inter()
     rate += is_inter_rate(cm, xd, mbmi, mode_costs);

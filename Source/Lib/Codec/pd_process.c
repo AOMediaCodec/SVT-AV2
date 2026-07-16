@@ -98,7 +98,7 @@ static INLINE int SV1_get_relative_dist(const SV1_OrderHintInfo* oh, int a, int 
     return diff;
 }
 
-void svt_av2_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
+void SV1_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
     FrameHeader*                   frm_hdr         = &pcs->frm_hdr;
     const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
     SkipModeInfo* const            skip_mode_info  = &frm_hdr->skip_mode_params;
@@ -4659,7 +4659,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     assert(pcs->ref_list1_count_try <= pcs->ref_list1_count);
 
     // Setup the skip mode syntax, see: spec 5.9.22 - Skip mode params syntax
-    svt_av2_setup_skip_mode_allowed(pcs);
+    SV1_setup_skip_mode_allowed(pcs);
     frm_hdr->skip_mode_params.skip_mode_flag = frm_hdr->skip_mode_params.skip_mode_allowed;
 
     //set the ref frame types used for this picture,
