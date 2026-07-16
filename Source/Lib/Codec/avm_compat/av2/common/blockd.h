@@ -1909,19 +1909,19 @@ static const int num_frame_first_predictor_bits[2][WIENERNS_MAX_CLASSES + 1] = {
 //   int wpb_sb_hits;
 // } WARP_PARAM_BANK;
 
-// /*! \brief Variables related to mvp list of skip mode.*/
-// typedef struct {
-//   //! MV list
-//   CANDIDATE_MV ref_mv_stack[USABLE_REF_MV_STACK_SIZE];
-//   //! The weights used to compute the ref mvs.
-//   uint16_t weight[USABLE_REF_MV_STACK_SIZE];
-//   //! Number of ref mvs in the drl.
-//   uint8_t ref_mv_count;
-//   //! context
-//   int16_t mode_context[MODE_CTX_REF_FRAMES];  // to be updated
-//   //! Global mvs
-//   int_mv global_mvs[2];
-// } SKIP_MODE_MVP_LIST;
+/*! \brief Variables related to mvp list of skip mode.*/
+typedef struct {
+  //! MV list
+  CANDIDATE_MV ref_mv_stack[USABLE_REF_MV_STACK_SIZE];
+  //! The weights used to compute the ref mvs.
+  uint16_t weight[USABLE_REF_MV_STACK_SIZE];
+  //! Number of ref mvs in the drl.
+  uint8_t ref_mv_count;
+  //! context
+  int16_t mode_context[MODE_CTX_REF_FRAMES];  // to be updated
+  //! Global mvs
+  int_mv global_mvs[2];
+} SKIP_MODE_MVP_LIST;
 
 /*! \brief Variables related to current coding block.
  *
@@ -2229,7 +2229,7 @@ typedef struct macroblockd {
   /*!
    * skip_mvp_candidate_list is the MVP list for skip mode.
    */
-  //SKIP_MODE_MVP_LIST skip_mvp_candidate_list;
+  SKIP_MODE_MVP_LIST skip_mvp_candidate_list;
 
   /*!
    * warp_param_stack contains the predicted warp parameters

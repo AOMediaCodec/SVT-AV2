@@ -317,12 +317,7 @@ static void init_frame_rate_tables(PictureControlSet* pcs) {
 
     // Derive rate costs based on cdf probabilities
     // Initial Rate Estimation of the syntax elements
-    cm->current_frame.skip_mode_info.skip_mode_flag    = 0;
-    cm->current_frame.skip_mode_info.skip_mode_allowed = (pcs->ppcs->frm_hdr.frame_type != KEY_FRAME &&
-                                                          pcs->ppcs->frm_hdr.frame_type != INTRA_ONLY_FRAME &&
-                                                          pcs->ppcs->frm_hdr.frame_type != S_FRAME)
-        ? 1
-        : 0;
+
     cm->features.reduced_tx_set_used                   = 0;
     svt_av2_fill_mode_rates(cm, &md_rate_est_ctx->mode_costs, &pcs->md_frame_context);
 
@@ -1013,11 +1008,11 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_y,
-        input_pic_16bit->y_stride,
-        input_pic_16bit->width,
-        input_pic_16bit->height,
-        input_pic_16bit->border,
-        input_pic_16bit->border);
+                                   input_pic_16bit->y_stride,
+                                   input_pic_16bit->width,
+                                   input_pic_16bit->height,
+                                   input_pic_16bit->border,
+                                   input_pic_16bit->border);
 
     // Convert U plane (Cb chroma)
     uint8_t*  buf_8bit_u  = input_pic_8bit->u_buffer;
@@ -1031,11 +1026,11 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_u,
-        input_pic_16bit->u_stride,
-        input_pic_16bit->width >> 1,
-        input_pic_16bit->height >> 1,
-        input_pic_16bit->border >> 1,
-        input_pic_16bit->border >> 1);
+                                   input_pic_16bit->u_stride,
+                                   input_pic_16bit->width >> 1,
+                                   input_pic_16bit->height >> 1,
+                                   input_pic_16bit->border >> 1,
+                                   input_pic_16bit->border >> 1);
 
     // Convert V plane (Cr chroma)
     uint8_t*  buf_8bit_v  = input_pic_8bit->v_buffer;
@@ -1049,11 +1044,11 @@ static void prepare_input_picture16b(SequenceControlSet* scs, PictureControlSet*
 
     // Generate padding separately in case input_pic_8bit/input_pic_16bit have different border sizes
     svt_aom_generate_padding16_bit(buf_16bit_v,
-        input_pic_16bit->v_stride,
-        input_pic_16bit->width >> 1,
-        input_pic_16bit->height >> 1,
-        input_pic_16bit->border >> 1,
-        input_pic_16bit->border >> 1);
+                                   input_pic_16bit->v_stride,
+                                   input_pic_16bit->width >> 1,
+                                   input_pic_16bit->height >> 1,
+                                   input_pic_16bit->border >> 1,
+                                   input_pic_16bit->border >> 1);
 }
 
 /*!\brief Set the primary reference frame before encoding a frame.
@@ -1136,6 +1131,11 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         pcs->avg_me_clpx               = 0;
 
         enc_setup_mi(&pcs->ppcs->av2_cm->mi_params);
+        av2_setup_skip_mode_allowed(pcs->ppcs->av2_cm);
+        //CHKN note: avm also shut skip mode for one sided references
+        //CHKN TODO: if MD would not choose skip mode, then we can disable it
+        pcs->ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_flag =
+            pcs->ppcs->av2_cm->current_frame.skip_mode_info.skip_mode_allowed;
 
         // Set the primary/secondary ref frame(s)
         // Moved here from pic_mgr b/c pri/sec derivations depend on QP, which isn't derived in pic_mgr
@@ -1204,7 +1204,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             av1_setup_motion_field(pcs->ppcs->av1_cm, pcs);
         }
         // TODO: After implementing AV2 MFMV, this only needs to be called when MFMV is disabled
-        av2_setup_ref_frame_sides(pcs->ppcs->av2_cm, pcs);
+        av2_setup_ref_frame_sides(pcs->ppcs->av2_cm);
 #endif
 
         pcs->intra_coded_area = 0;

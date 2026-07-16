@@ -15,7 +15,6 @@
 #include "av2_common_int.h"
 #include "blockd.h"
 #include "mv.h"
-#include "pcs.h"
 #include "reference_object.h"
 
 #ifdef __cplusplus
@@ -492,9 +491,9 @@ static AVM_INLINE void get_mv_projection(MV* output, MV ref, int num, int den) {
 
 // void av2_setup_frame_buf_refs(AV2_COMMON *cm);
 // void av2_setup_frame_sign_bias(AV2_COMMON *cm);
-// void av2_setup_skip_mode_allowed(AV2_COMMON *cm);
+void av2_setup_skip_mode_allowed(AV2_COMMON *cm);
 // void av2_setup_motion_field(AV2_COMMON *cm);
-void av2_setup_ref_frame_sides(AV2_COMMON *cm, PictureControlSet* pcs);
+void av2_setup_ref_frame_sides(AV2_COMMON *cm);
 
 static INLINE void av2_collect_neighbors_ref_counts(MACROBLOCKD *const xd) {
   av2_zero(xd->neighbors_ref_counts);
@@ -578,9 +577,9 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
                       uint16_t ref_mv_weight[][MAX_REF_MV_STACK_SIZE], int_mv mv_ref_list[][MAX_MV_REF_CANDIDATES],
                       int_mv* global_mvs, WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
                       int max_num_of_warp_candidates, uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
-//
-// void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]);
-//
+
+void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]);
+
 // Initialize the warp cadidate lists to invalid values
 // void av2_initialize_warp_wrl_list(
 //     WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
