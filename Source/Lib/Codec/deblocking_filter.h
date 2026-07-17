@@ -54,11 +54,7 @@ uint64_t picture_sse_calculations(PictureControlSet* pcs, PictureBufferDesc* rec
 
 SvtErrorType svt_av2_pick_filter_level(PictureBufferDesc* srcBuffer, // source input
                                        PictureControlSet* pcs, LpfPickMethod method);
-#if CONFIG_EXTQUANT
 void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level);
-#else
-void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level);
-#endif
 
 void svt_av2_filter_block_plane_vert(const PictureControlSet* const pcs, const int32_t plane,
                                      const MacroblockdPlane* const plane_ptr, const uint32_t mi_row,

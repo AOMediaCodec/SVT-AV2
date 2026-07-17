@@ -25,19 +25,11 @@
 #define DEFAULT_GF_BOOST 2000
 #endif
 
-#if CONFIG_EXTQUANT
 static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
     int qmin = scs->static_config.min_qp_allowed;
     int qmax = scs->static_config.max_qp_allowed;
     return (uint16_t)CLIP3(qmin, qmax, qindex);
 }
-#else
-static uint8_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
-    int qmin = scs->static_config.min_qp_allowed;
-    int qmax = scs->static_config.max_qp_allowed;
-    return (uint8_t)CLIP3(qmin, qmax, qindex);
-}
-#endif
 
 static ReferenceObject* get_ref_obj(PictureControlSet* pcs, RefList ref_list, int idx) {
     return pcs->ref_pic_ptr_array[ref_list][idx]->object_ptr;
@@ -147,21 +139,11 @@ static int32_t svt_aom_crf_assign_max_rate(PictureParentControlSet* ppcs) {
     }
     // Decrease the active_worse_quality where undershoot happens and active_worst_quality is greater than the input QP
     if (available_bit_ratio > available_frames_ratio + 20 && available_frames_ratio < 10 &&
-#if CONFIG_EXTQUANT
         rc->active_worst_quality > (int32_t)scs->static_config.qp) {
-#else
-        rc->active_worst_quality > (int32_t)scs->static_config.qp) {
-#endif
         rc->active_worst_quality -= rc->active_worst_quality / 10;
     }
-#if CONFIG_EXTQUANT
     rc->active_worst_quality = CLIP3(
         (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
-
-#else
-    rc->active_worst_quality = CLIP3(
-        (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
-#endif
 
     // clip the max frame size to 32 bits
     ppcs->max_frame_size = (int)CLIP3(1, (0xFFFFFFFFull >> 1), (uint64_t)max_frame_size);
@@ -838,12 +820,7 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
     }
     // Decrease the active worse quality based on the projected frame size and max frame size
     else if (ppcs->projected_frame_size < ppcs->max_frame_size && ppcs->temporal_layer_index == 0 &&
-             ppcs->loop_count == 0 &&
-#if CONFIG_EXTQUANT
-             rc->active_worst_quality > (int32_t)scs->static_config.qp &&
-#else
-             rc->active_worst_quality > (int32_t)scs->static_config.qp &&
-#endif
+             ppcs->loop_count == 0 && rc->active_worst_quality > (int32_t)scs->static_config.qp &&
              (available_bit_ratio > available_frames_ratio)) {
         if (ppcs->projected_frame_size < ppcs->max_frame_size / 3) {
             rc->active_worst_quality -= rc->active_worst_quality / 5;
@@ -853,13 +830,8 @@ void capped_crf_reencode(PictureParentControlSet* ppcs, int* const q) {
             rc->active_worst_quality -= rc->active_worst_quality / 12;
         }
 
-#if CONFIG_EXTQUANT
         rc->active_worst_quality = CLIP3(
             (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
-#else
-        rc->active_worst_quality = CLIP3(
-            (int32_t)scs->static_config.qp, (int32_t)scs->static_config.max_qp_allowed, rc->active_worst_quality);
-#endif
     }
 }
 

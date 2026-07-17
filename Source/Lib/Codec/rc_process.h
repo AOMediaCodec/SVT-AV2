@@ -19,7 +19,6 @@
 #include "pcs.h"
 #include "object.h"
 
-#if CONFIG_EXTQUANT
 #if USE_AV2_RDOQ
 #define RDMULT_FROM_Q2_NUM 84
 #else
@@ -31,7 +30,6 @@
 
 #define MAX_Q_INDEX 255
 #define MIN_Q_INDEX 0
-#endif
 
 #define MINQ_ADJ_LIMIT 48
 #define HIGH_UNDERSHOOT_RATIO 2
@@ -286,12 +284,6 @@ int svt_av2_compute_qdelta_by_rate(struct RATE_CONTROL* rc, FrameType frame_type
 int svt_av2_get_cqp_kf_boost_from_r0(double r0, int frames_to_key, ResolutionRange input_resolution);
 int svt_av2_get_gfu_boost_from_r0_lap(double min_factor, double max_factor, double r0, int frames_to_key);
 
-#if CONFIG_EXTQUANT
-uint32_t svt_av2_compute_md_lambda(struct PictureControlSet* pcs, uint16_t q_index, SvtBitDepth bit_depth);
-#else
-uint32_t svt_av2_compute_md_lambda(struct PictureControlSet* pcs, uint8_t q_index, SvtBitDepth bit_depth);
-#endif
-
 void capped_crf_reencode(struct PictureParentControlSet* ppcs, int* const q);
 
 void recode_loop_update_q(struct PictureParentControlSet* ppcs, bool* const loop, int* const q, int* const q_low,
@@ -305,10 +297,6 @@ void* svt_aom_rate_control_kernel(void* input_ptr);
 /*
 * Returns the me-based qindex (used for lambda modulation only; not at Q/Q-1)
 */
-#if CONFIG_EXTQUANT
 uint16_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
-#else
-uint8_t svt_aom_get_me_qindex(struct PictureControlSet* pcs, struct SuperBlock* sb_ptr, uint8_t is_sb128);
-#endif
 
 #endif // rc_process_h

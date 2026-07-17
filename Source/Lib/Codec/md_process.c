@@ -16,6 +16,7 @@
 #include "rc_process.h"
 #include "enc_mode_config.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "avm_compat/av2/encoder/rd.h"
 
 const int percents[2][FIXED_QP_OFFSET_COUNT] = {
     {75, 70, 60, 20, 15, 0}, {76, 60, 30, 15, 8, 4} // libaom offsets
@@ -647,11 +648,27 @@ void svt_aom_reset_mode_decision_neighbor_arrays(PictureControlSet* pcs, uint16_
 #define LAMBDA_MOD_INTRA_TH 50
 #define LAMBDA_MOD_INTRA_SCALING_FACTOR 138
 
-// Set the lambda for each sb.
-// later in svt_aom_set_tuned_blk_lambda
-static void update_lambda(PictureControlSet* pcs, ModeDecisionContext* ctx) {
-    ctx->rdmult[0] = svt_av2_compute_md_lambda(pcs, ctx->qp_index, SVT_EIGHT_BIT);
-    ctx->rdmult[1] = svt_av2_compute_md_lambda(pcs, ctx->qp_index, SVT_TEN_BIT) << 4;
+// Computes and initializes the MD lambda for the current SB.
+// The base RD multiplier is derived from the q-index and bit depth using
+// av2_compute_rd_mult_based_on_qindex_bit_depth(). Frame- and SB-level
+// lambda modulation is then applied, and the final values are stored in
+// ctx->rdmult. When block lambda tuning is enabled, ctx->rdmult may be
+// further adjusted on a per-block basis by svt_aom_set_tuned_blk_lambda(),
+// while ctx->rdmult_sb retains the original SB-level lambda.
+static void set_md_sb_lambda(PictureControlSet* pcs, ModeDecisionContext* ctx) {
+    ctx->rdmult[0] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+        pcs->ppcs->av2_cm,
+        ctx->qp_index,
+        pcs->scs->allintra ? 0 : 1,
+        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        SVT_EIGHT_BIT);
+    ctx->rdmult[1] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+                         pcs->ppcs->av2_cm,
+                         ctx->qp_index,
+                         pcs->scs->allintra ? 0 : 1,
+                         pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+                         SVT_TEN_BIT)
+        << 4;
 
     if (!pcs->scs->static_config.rtc && pcs->scs->stats_based_sb_lambda_modulation) {
         if (pcs->temporal_layer_index > 0) {
@@ -707,27 +724,15 @@ void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* c
 /******************************************************
  * Mode Decision Configure SB
  ******************************************************/
-#if CONFIG_EXTQUANT
-void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp,
-                                        uint16_t me_sb_qp) {
-#else
-void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint8_t sb_qp,
-                                        uint8_t me_sb_qp) {
-#endif
+void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp) {
     /* Note(CHKN) : when Qp modulation varies QP on a sub-SB(CU) basis,  Lamda has to change based on Cu->QP , and then this code has to move inside the CU loop in MD */
 
     // Lambda Assignement
     ctx->qp_index = pcs->ppcs->frm_hdr.delta_q_params.delta_q_present || pcs->ppcs->r0_delta_qp_md
         ? sb_qp
-#if CONFIG_EXTQUANT
         : pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-#else
-        : (uint8_t)pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
-#endif
 
-    ctx->me_q_index = me_sb_qp;
-
-    update_lambda(pcs, ctx);
+    set_md_sb_lambda(pcs, ctx);
 
     ctx->hbd_pack_done = 0;
 

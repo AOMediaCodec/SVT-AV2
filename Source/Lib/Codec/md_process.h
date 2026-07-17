@@ -811,13 +811,7 @@ typedef struct ModeDecisionContext {
     Part      shape;
     uint8_t   hbd_md;
     uint8_t   encoder_bit_depth;
-#if CONFIG_EXTQUANT
     uint16_t qp_index;
-    uint16_t me_q_index;
-#else
-    uint8_t qp_index;
-    uint8_t me_q_index;
-#endif
     uint64_t         three_quad_energy;
     uint32_t         txb_1d_offset;
     bool             uv_intra_comp_only;
@@ -1069,11 +1063,6 @@ extern SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx,
                                                        Fifo*   mode_decision_configuration_input_fifo_ptr,
                                                        Fifo*   mode_decision_output_fifo_ptr,
                                                        uint8_t enable_hbd_mode_decision);
-#if !CONFIG_EXTQUANT
-// Table that converts 0-63 Q-range values passed in outside to the Qindex
-// range used internally.
-extern const uint8_t quantizer_to_qindex[64];
-#endif
 
 #define FIXED_QP_OFFSET_COUNT 6
 extern const int percents[2][FIXED_QP_OFFSET_COUNT];
@@ -1081,13 +1070,7 @@ extern const int percents[2][FIXED_QP_OFFSET_COUNT];
 extern void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                         uint16_t tile_row_idx, uint32_t segment_index);
 
-#if CONFIG_EXTQUANT
-void     svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp,
-                                            uint16_t me_sb_qp);
-#else
-extern void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint8_t sb_qp,
-                                               uint8_t me_sb_qp);
-#endif
+void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp);
 void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx, int sub_idx[4]);
 #ifdef __cplusplus
 }

@@ -950,11 +950,9 @@ typedef enum ATTRIBUTE_PACKED {
 #define FRAME_ID_LENGTH 15
 #define DELTA_FRAME_ID_LENGTH 14
 
-#if CONFIG_EXTQUANT
 #define DELTA_DCQUANT_BITS 5
 #define DELTA_DCQUANT_MAX (1 << (DELTA_DCQUANT_BITS - 2))
 #define DELTA_DCQUANT_MIN (DELTA_DCQUANT_MAX - (1 << DELTA_DCQUANT_BITS) + 1)
-#endif
 
 #define MAX_NUM_TEMPORAL_LAYERS 8
 #define MAX_NUM_SPATIAL_LAYERS 4
@@ -1119,7 +1117,6 @@ typedef enum FrameContextIndex {
 
 //**********************************************************************************************************************//
 // quant_common.h
-#if CONFIG_EXTQUANT // moved to quant_common.h
 //#define MINQ 0
 //#define QINDEX_BITS 9
 //#define QINDEX_BITS_UNEXT 8
@@ -1130,12 +1127,6 @@ typedef enum FrameContextIndex {
 //#define QINDEX_RANGE (MAXQ - MINQ + 1)
 //#define QINDEX_RANGE_8_BITS (MAXQ_8_BITS - MINQ + 1)
 //#define QINDEX_RANGE_10_BITS (MAXQ_10_BITS - MINQ + 1)
-#else
-#define MINQ 0
-#define MAXQ 255
-#define QINDEX_RANGE (MAXQ - MINQ + 1)
-#define QINDEX_BITS 8
-#endif
 #define MIN_QINDEX_VALUE MINQ
 #define MAX_QINDEX_VALUE MAXQ
 
@@ -1635,13 +1626,8 @@ typedef enum RasterScanCuIndex {
 typedef struct StatStruct {
     uint64_t   poc;
     uint64_t   total_num_bits;
-#if CONFIG_EXTQUANT
     uint16_t    qindex;
     uint16_t    worst_qindex;
-#else
-    uint8_t    qindex;
-    uint8_t    worst_qindex;
-#endif
     uint8_t    temporal_layer_index;
 } StatStruct;
 

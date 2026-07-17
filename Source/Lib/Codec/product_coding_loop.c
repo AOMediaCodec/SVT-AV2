@@ -1346,13 +1346,8 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
     *(cand_bf_ptr_array_base[highest_cost_index]->fast_cost) = MAX_CU_COST;
 }
 
-#if CONFIG_EXTQUANT
 static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecisionContext* ctx, const Mv* ref_mv,
                                     uint16_t base_q_idx, uint32_t rdmult, uint8_t hbd_md) {
-#else
-static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecisionContext* ctx, const Mv* ref_mv,
-                                    uint8_t base_q_idx, uint32_t rdmult, uint8_t hbd_md) {
-#endif
     mv_cost_params->ref_mv        = ref_mv;
     mv_cost_params->full_ref_mv   = get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);

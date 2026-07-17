@@ -17,6 +17,7 @@
 
 #include "rc_process.h"
 #include "resize.h"
+#include "avm_compat/av2/encoder/rd.h"
 
 // These functions use formulaic calculations to make playing with the
 // quantizer tables easier. If necessary they can be replaced by lookup
@@ -24,21 +25,12 @@
 int32_t svt_av2_convert_qindex_to_q_fp8(int32_t qindex, SvtBitDepth bit_depth) {
     // Convert the index to a real Q value (scaled down to match old Q values)
     switch (bit_depth) {
-#if CONFIG_EXTQUANT
     case SVT_EIGHT_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (6 - QUANT_TABLE_BITS);
     case SVT_TEN_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (4 - QUANT_TABLE_BITS);
     case SVT_TWELVE_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << (3 - QUANT_TABLE_BITS);
-#else
-    case SVT_EIGHT_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << 6; // / 4.0;
-    case SVT_TEN_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << 4; // / 16.0;
-    case SVT_TWELVE_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) << 3; // / 64.0;
-#endif
     default:
         assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1;
@@ -51,11 +43,7 @@ int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, SvtBi
     int32_t i;
 
     // Convert the average q value to an index.
-#if CONFIG_EXTQUANT
     for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-#else
-    for (i = MINQ; i < MAXQ; ++i) {
-#endif
         start_index = i;
         if (svt_av2_convert_qindex_to_q_fp8(i, bit_depth) >= qstart_fp8) {
             break;
@@ -63,11 +51,7 @@ int32_t svt_av2_compute_qdelta_fp(int32_t qstart_fp8, int32_t qtarget_fp8, SvtBi
     }
 
     // Convert the q target to an index
-#if CONFIG_EXTQUANT
     for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-#else
-    for (i = MINQ; i < MAXQ; ++i) {
-#endif
         target_index = i;
         if (svt_av2_convert_qindex_to_q_fp8(i, bit_depth) >= qtarget_fp8) {
             break;
@@ -90,13 +74,8 @@ int variance_comp_int(const void* a, const void* b) {
 #define SUBBLOCKS_IN_SB (SUBBLOCKS_IN_SB_DIM * SUBBLOCKS_IN_SB_DIM)
 #define SUBBLOCKS_IN_OCTILE (SUBBLOCKS_IN_SB / 8)
 
-#if CONFIG_EXTQUANT
 static int av1_get_deltaq_sb_variance_boost(uint16_t base_q_idx, uint16_t* variances, uint8_t strength,
                                             SvtBitDepth bit_depth, uint8_t octile, uint8_t curve) {
-#else
-static int av1_get_deltaq_sb_variance_boost(uint8_t base_q_idx, uint16_t* variances, uint8_t strength,
-                                            SvtBitDepth bit_depth, uint8_t octile, uint8_t curve) {
-#endif
     // boost q_index based on empirical visual testing, strength 2
     // variance     qstep_ratio boost (@ base_q_idx 255)
     // 256          1
@@ -211,13 +190,8 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
         sb_cnt = ppcs->b64_total_count;
     }
 
-#if CONFIG_EXTQUANT
     uint16_t min_qindex = MAXQ;
     uint16_t max_qindex = MINQ;
-#else
-    uint8_t min_qindex = MAXQ;
-    uint8_t max_qindex = MINQ;
-#endif
 
 #if DEBUG_VAR_BOOST_STATS
     SVT_DEBUG("TPL/CQP SB qindex, frame %llu, temp. level %i\n", pcs->picture_number, pcs->temporal_layer_index);
@@ -287,13 +261,8 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
         offset     = AOMMIN(offset, VAR_BOOST_MAX_DELTAQ_RANGE >> 1);
         offset     = AOMMAX(offset, -VAR_BOOST_MAX_DELTAQ_RANGE >> 1);
 
-#if CONFIG_EXTQUANT
         // TODO: Should bottom clip be 0, corresponding to lossless coding
         uint16_t normalized_qindex = (uint16_t)CLIP3(1, MAXQ, normalized_base_q_idx + offset);
-#else
-        // q_index 0 is lossless, and is currently not supported in SVT-AV2
-        uint8_t normalized_qindex = CLIP3(1, MAXQ, normalized_base_q_idx + offset);
-#endif
 #if DEBUG_VAR_BOOST_STATS
         SVT_DEBUG("%4d ", normalized_qindex);
 
@@ -415,16 +384,10 @@ static void generate_b64_me_qindex_map(PictureControlSet* pcs) {
 }
 
 static int svt_av2_get_deltaq_offset(SvtBitDepth bit_depth, int qindex,
-#if CONFIG_EXTQUANT
                                      int base_y_dc_delta_q,
-#endif
                                      double beta, bool is_intra) {
     assert(beta > 0.0);
-#if CONFIG_EXTQUANT
     int q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
-#else
-    int q = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
-#endif
     int newq;
     // use a less aggressive action when lowering the q for non I_slice
     if (!is_intra && beta > 1) {
@@ -439,28 +402,16 @@ static int svt_av2_get_deltaq_offset(SvtBitDepth bit_depth, int qindex,
     if (newq < q) {
         while (qindex > MINQ) {
             qindex--;
-#if CONFIG_EXTQUANT
             q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
-#else
-            q = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
-#endif
             if (newq >= q) {
                 break;
             }
         }
     } else {
-#if CONFIG_EXTQUANT
         // @Madhu this needs to changed to support MAXQ
         while (qindex < MAXQ_8_BITS) {
-#else
-        while (qindex < MAXQ) {
-#endif
             qindex++;
-#if CONFIG_EXTQUANT
             q = svt_aom_dc_quant_qtx(qindex, 0, base_y_dc_delta_q, bit_depth);
-#else
-            q = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
-#endif
             if (newq <= q) {
                 break;
             }
@@ -503,10 +454,20 @@ static void sb_setup_lambda(PictureControlSet* pcs, SuperBlock* sb_ptr) {
     }
     assert(base_block_count > 0);
 
-    SvtBitDepth bit_depth   = pcs->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-    double      pic_rdmult  = svt_av2_compute_md_lambda(pcs, ppcs->frm_hdr.quantization_params.base_q_idx, bit_depth);
-    double      sb_rdmult   = svt_av2_compute_md_lambda(pcs, sb_ptr->qindex, bit_depth);
-    double      scaling_factor = sb_rdmult / pic_rdmult;
+    SvtBitDepth bit_depth  = pcs->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
+    double      pic_rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
+        pcs->ppcs->av2_cm,
+        ppcs->frm_hdr.quantization_params.base_q_idx,
+        pcs->scs->allintra ? 0 : 1,
+        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        bit_depth);
+    double sb_rdmult = av2_compute_rd_mult_based_on_qindex_bit_depth(
+        pcs->ppcs->av2_cm,
+        sb_ptr->qindex,
+        pcs->scs->allintra ? 0 : 1,
+        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        bit_depth);
+    double scaling_factor = sb_rdmult / pic_rdmult;
     //double scale_adj = exp(log(scaling_factor) - log_sum / base_block_count);
     double scale_adj = scaling_factor / exp(log_sum / base_block_count);
 
@@ -544,16 +505,11 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
         for (uint32_t sb_addr = 0; sb_addr < sb_cnt; ++sb_addr) {
             SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
             double      beta   = ppcs->pa_me_data->tpl_beta[sb_addr];
-#if CONFIG_EXTQUANT
             int offset = svt_av2_get_deltaq_offset(scs->static_config.encoder_bit_depth,
                                                    sb_ptr->qindex,
                                                    scs->base_y_dc_delta_q,
                                                    beta,
                                                    ppcs->slice_type == I_SLICE);
-#else
-            int offset = svt_av2_get_deltaq_offset(
-                scs->static_config.encoder_bit_depth, sb_ptr->qindex, beta, ppcs->slice_type == I_SLICE);
-#endif
             offset = AOMMIN(offset, 9 * 4 - 1);
             offset = AOMMAX(offset, -9 * 4 + 1);
 
@@ -602,14 +558,9 @@ void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
     for (uint32_t sb_addr = 0; sb_addr < sb_cnt; ++sb_addr) {
         SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
         // Adjust sb_qindex to minimize the difference between its pre- and post-normalization value
-#if CONFIG_EXTQUANT
         // TODO: Should bottom clip be 0, corresponding to lossless coding
         uint16_t adjusted_q_index   = (uint16_t)CLIP3(1, MAXQ, sb_ptr->qindex + delta_q_adjustment);
         uint16_t normalized_q_index = (adjusted_q_index & mask) + delta_q_remainder;
-#else
-        uint8_t adjusted_q_index   = CLIP3(1, MAXQ, sb_ptr->qindex + delta_q_adjustment);
-        uint8_t normalized_q_index = (adjusted_q_index & mask) + delta_q_remainder;
-#endif
 
         // q_index 0 is lossless, so do not use it when encoding in lossy mode
         sb_ptr->qindex = normalized_q_index == 0 ? delta_q_res : normalized_q_index;

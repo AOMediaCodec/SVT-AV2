@@ -25,7 +25,7 @@
 #define DEFAULT_TBR 2000513
 
 static INLINE int32_t svt_av2_get_default_qp(uint32_t encoder_bit_depth) {
-    return DEFAULT_QP + (int32_t)svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
+    return DEFAULT_QP + svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
 }
 
 void svt_av2_print_lib_params(SequenceControlSet* scs);

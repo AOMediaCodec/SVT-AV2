@@ -1008,11 +1008,7 @@ static void me_based_dlf_skip(PictureControlSet* pcs, uint16_t prev_dlf_dist_th,
 * svt_av2_pick_filter_level_by_q
 * Choose the optimal loop filter levels by qindex
 *************************************************************************************************/
-#if CONFIG_EXTQUANT
 void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint16_t qindex, int32_t* filter_level) {
-#else
-void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int32_t* filter_level) {
-#endif
     SequenceControlSet* scs     = pcs->scs;
     FrameHeader*        frm_hdr = &pcs->ppcs->frm_hdr;
 
@@ -1042,12 +1038,8 @@ void svt_av2_pick_filter_level_by_q(PictureControlSet* pcs, uint8_t qindex, int3
 
     const int32_t min_filter_level = 0;
     const int32_t max_filter_level = MAX_LOOP_FILTER; // av1_get_max_filter_level(cpi);
-#if CONFIG_EXTQUANT
     const int32_t q = ROUND_POWER_OF_TWO(
         svt_aom_ac_quant_qtx(qindex, 0, (SvtBitDepth)scs->static_config.encoder_bit_depth), QUANT_TABLE_BITS);
-#else
-    const int32_t q = svt_aom_ac_quant_qtx(qindex, 0, (SvtBitDepth)scs->static_config.encoder_bit_depth);
-#endif
     // These values were determined by linear fitting the result of the
     // searched level for 8 bit depth:
     // Keyframes: filt_guess = q * 0.06699 - 1.60817

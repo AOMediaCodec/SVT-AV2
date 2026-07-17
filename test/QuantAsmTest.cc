@@ -40,7 +40,6 @@
 #include "q_matrices.h"
 
 namespace QuantizeAsmTest {
-#if CONFIG_EXTQUANT
 using QuantizeFunc = void (*)(const TranLow *coeff_ptr, intptr_t n_coeffs,
                               const int32_t *zbin_ptr, const int32_t *round_ptr,
                               const int32_t *quant_ptr,
@@ -50,17 +49,6 @@ using QuantizeFunc = void (*)(const TranLow *coeff_ptr, intptr_t n_coeffs,
                               const int16_t *scan, const int16_t *iscan,
                               const QmVal *qm_ptr, const QmVal *iqm_ptr,
                               const int32_t log_scale);
-#else
-using QuantizeFunc = void (*)(const TranLow *coeff_ptr, intptr_t n_coeffs,
-                              const int16_t *zbin_ptr, const int16_t *round_ptr,
-                              const int16_t *quant_ptr,
-                              const int16_t *quant_shift_ptr,
-                              TranLow *qcoeff_ptr, TranLow *dqcoeff_ptr,
-                              const int16_t *dequant_ptr, uint16_t *eob_ptr,
-                              const int16_t *scan, const int16_t *iscan,
-                              const QmVal *qm_ptr, const QmVal *iqm_ptr,
-                              const int32_t log_scale);
-#endif
 
 using QuantizeParam = std::tuple<int, int, QuantizeFunc>;
 
@@ -118,21 +106,9 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
         coeff_min_ = -(1 << (7 + bd_)) + 1;
         coeff_max_ = (1 << (7 + bd_)) - 1;
         rnd_ = new SVTRandom(coeff_min_, coeff_max_);
-#if CONFIG_EXTQUANT
         svt_av2_build_quantizer(
             bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
         setup_func_ptrs();
-#else
-        PictureParentControlSet pcs;
-        pcs.scs = new SequenceControlSet;
-        pcs.frm_hdr.quantization_params.base_q_idx = 0;
-        pcs.scs->static_config.sharpness = 0;
-        PictureParentControlSet *pcs_ptr = &pcs;
-        svt_av2_build_quantizer(
-            pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_quants_, &qtab_deq_);
-        setup_func_ptrs();
-        delete pcs.scs;
-#endif
     }
 
     virtual ~QuantizeBTest() {
@@ -188,19 +164,11 @@ class QuantizeBTest : public ::testing::TestWithParam<QuantizeParam> {
      */
     virtual void run_quantize(int q) {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
-#if CONFIG_EXTQUANT
         const int32_t *zbin = qtab_quants_.y_zbin[q];
         const int32_t *round = qtab_quants_.y_round[q];
         const int32_t *quant = qtab_quants_.y_quant[q];
         const int32_t *quant_shift = qtab_quants_.y_quant_shift[q];
         const int32_t *dequant = qtab_deq_.y_dequant_qtx[q];
-#else
-        const int16_t *zbin = qtab_quants_.y_zbin[q];
-        const int16_t *round = qtab_quants_.y_round[q];
-        const int16_t *quant = qtab_quants_.y_quant[q];
-        const int16_t *quant_shift = qtab_quants_.y_quant_shift[q];
-        const int16_t *dequant = qtab_deq_.y_dequant_qtx[q];
-#endif
 
         memset(qcoeff_ref_, 0, MAX_TX_SQUARE * sizeof(TranLow));
         memset(dqcoeff_ref_, 0, MAX_TX_SQUARE * sizeof(TranLow));
@@ -307,11 +275,7 @@ TEST_P(QuantizeBTest, input_zero_all) {
  * input coef: combine dc min/max with 1st ac min/max, other ac all 0
  * q_index: 0 ~ QINDEX_RANGE, step 25
  */
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeBTest, DISABLED_input_dcac_minmax_q_n) {
-#else
-TEST_P(QuantizeBTest, input_dcac_minmax_q_n) {
-#endif
     fill_coeff_const(2, n_coeffs_, 0);
     for (int q = 0; q < QINDEX_RANGE; q += 25) {
         fill_coeff_const(0, 1, coeff_min_);
@@ -336,11 +300,7 @@ TEST_P(QuantizeBTest, input_dcac_minmax_q_n) {
  * input coef: dc random and ac all 0
  * q_index: 0
  */
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeBTest, DISABLED_input_random_dc_only) {
-#else
-TEST_P(QuantizeBTest, input_random_dc_only) {
-#endif
     fill_coeff_const(1, n_coeffs_, 0);
     fill_coeff_random(0, 1);
     run_quantize(0);
@@ -353,11 +313,7 @@ TEST_P(QuantizeBTest, input_random_dc_only) {
  * input coef: dc random and ac all random
  * q_index: from 0 to QINDEX_RANGE-1
  */
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeBTest, DISABLED_input_random_all_q_all) {
-#else
-TEST_P(QuantizeBTest, input_random_all_q_all) {
-#endif
     const int num_tests = 10;
     for (int q = 0; q < QINDEX_RANGE; ++q) {
         for (int i = 0; i < num_tests; ++i) {
@@ -368,23 +324,6 @@ TEST_P(QuantizeBTest, input_random_all_q_all) {
 }
 
 #ifdef ARCH_X86_64
-#if !CONFIG_EXTQUANT  // quant intrinsics now supported for hbd only
-INSTANTIATE_TEST_SUITE_P(
-    LBD_SSE4_1, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
-                                         static_cast<int>(SV1_TX_32X32),
-                                         static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT)),
-                       ::testing::Values(svt_aom_quantize_b_sse4_1)));
-
-INSTANTIATE_TEST_SUITE_P(
-    LBD_AVX2, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
-                                         static_cast<int>(SV1_TX_32X32),
-                                         static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT)),
-                       ::testing::Values(svt_aom_quantize_b_avx2)));
-#endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 INSTANTIATE_TEST_SUITE_P(
     HBD_SSE4_1, QuantizeBTest,
@@ -405,24 +344,6 @@ INSTANTIATE_TEST_SUITE_P(
 #endif  // ARCH_X86_64
 
 #ifdef ARCH_AARCH64
-#if !CONFIG_EXTQUANT  // neon intrinsics not updated
-INSTANTIATE_TEST_SUITE_P(
-    LBD_NEON, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
-                                         static_cast<int>(SV1_TX_32X32),
-                                         static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(SVT_EIGHT_BIT)),
-                       ::testing::Values(svt_aom_quantize_b_neon)));
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-INSTANTIATE_TEST_SUITE_P(
-    HBD_NEON, QuantizeBTest,
-    ::testing::Combine(::testing::Values(static_cast<int>(SV1_TX_16X16),
-                                         static_cast<int>(SV1_TX_32X32),
-                                         static_cast<int>(SV1_TX_64X64)),
-                       ::testing::Values(static_cast<int>(SVT_TEN_BIT)),
-                       ::testing::Values(svt_aom_highbd_quantize_b_neon)));
-#endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif
 #endif  // ARCH_AARCH64
 
 #if CONFIG_ENABLE_QUANT_MATRIX
@@ -437,19 +358,11 @@ class QuantizeBQmTest : public QuantizeBTest {
 
     void run_quantize(int q) override {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
-#if CONFIG_EXTQUANT
         const int32_t *zbin = qtab_quants_.y_zbin[q];
         const int32_t *round = qtab_quants_.y_round[q];
         const int32_t *quant = qtab_quants_.y_quant[q];
         const int32_t *quant_shift = qtab_quants_.y_quant_shift[q];
         const int32_t *dequant = qtab_deq_.y_dequant_qtx[q];
-#else
-        const int16_t *zbin = qtab_quants_.y_zbin[q];
-        const int16_t *round = qtab_quants_.y_round[q];
-        const int16_t *quant = qtab_quants_.y_quant[q];
-        const int16_t *quant_shift = qtab_quants_.y_quant_shift[q];
-        const int16_t *dequant = qtab_deq_.y_dequant_qtx[q];
-#endif
 
         const TxSize qm_tx_size = av1_get_adjusted_tx_size(tx_size_);
         const QmVal *qm_ptr = qmatrix_[qm_level_][0][qm_tx_size];
@@ -574,11 +487,7 @@ TEST_P(QuantizeBQmTest, input_zero_all) {
  * input coef: combine dc min/max with 1st ac min/max, other ac all 0
  * q_index: 0 ~ QINDEX_RANGE, step 25
  */
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeBQmTest, DISABLED_input_dcac_minmax_q_n) {
-#else
-TEST_P(QuantizeBQmTest, input_dcac_minmax_q_n) {
-#endif
     fill_coeff_const(2, n_coeffs_, 0);
     for (int q = 0; q < QINDEX_RANGE; q += 25) {
         fill_coeff_const(0, 1, coeff_min_);
@@ -603,19 +512,11 @@ TEST_P(QuantizeBQmTest, input_dcac_minmax_q_n) {
  * input coef: dc random and ac all 0
  * q_index: 0
  */
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeBQmTest, DISABLED_input_random_dc_only) {
     fill_coeff_const(1, n_coeffs_, 0);
     fill_coeff_random(0, 1);
     run_quantize(0);
 }
-#else
-TEST_P(QuantizeBQmTest, input_random_dc_only) {
-    fill_coeff_const(1, n_coeffs_, 0);
-    fill_coeff_random(0, 1);
-    run_quantize(0);
-}
-#endif
 
 /**
  * @brief AVX2/QuantizeBTest.input_random_all_q_all
@@ -624,11 +525,7 @@ TEST_P(QuantizeBQmTest, input_random_dc_only) {
  * input coef: dc random and ac all random
  * q_index: from 0 to QINDEX_RANGE-1
  */
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeBQmTest, DISABLED_input_random_all_q_all) {
-#else
-TEST_P(QuantizeBQmTest, input_random_all_q_all) {
-#endif
     const int num_tests = 10;
     for (int q = 0; q < QINDEX_RANGE; ++q) {
         for (int i = 0; i < num_tests; ++i) {

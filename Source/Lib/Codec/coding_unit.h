@@ -212,11 +212,7 @@ typedef struct BlkStruct {
     // on a case by case basis.
     uint16_t mds_idx;
 
-#if CONFIG_EXTQUANT
     uint16_t qindex;
-#else
-    uint8_t qindex;
-#endif
     uint8_t drl_index;
 #if !CONFIG_NEW_INTER_MODES
     // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
@@ -251,11 +247,7 @@ typedef struct EcBlkStruct {
     // on a case by case basis.
     uint16_t mds_idx;
 
-#if CONFIG_EXTQUANT
     uint16_t qindex;
-#else
-    uint8_t qindex;
-#endif
 
     uint8_t drl_index;
     // Store the drl ctx in coding loop to avoid storing final_ref_mv_stack and ref_mv_count for EC
@@ -298,11 +290,7 @@ typedef struct SuperBlock {
     unsigned               index : 32;
     unsigned               org_x : 32;
     unsigned               org_y : 32;
-#if CONFIG_EXTQUANT
     uint16_t qindex;
-#else
-    uint8_t qindex;
-#endif
     SV1_TileInfo tile_info;
     uint16_t     final_blk_cnt; // number of block(s) posted from EncDec to EC
 } SuperBlock;

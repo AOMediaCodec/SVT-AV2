@@ -767,7 +767,6 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
             if (pcs->picture_number == 0) {
                 Quants* const       quants_8bit = &scs->enc_ctx->quants_8bit;
                 SV1_Dequants* const deq_8bit    = &scs->enc_ctx->deq_8bit;
-#if CONFIG_EXTQUANT
                 svt_av2_build_quantizer(SVT_EIGHT_BIT,
                                         0,
                                         0,
@@ -778,19 +777,12 @@ void* svt_aom_initial_rate_control_kernel(void* input_ptr) {
                                         scs->base_uv_dc_delta_q,
                                         quants_8bit,
                                         deq_8bit);
-#else
-                svt_av2_build_quantizer(pcs, SVT_EIGHT_BIT, 0, 0, 0, 0, 0, quants_8bit, deq_8bit);
-#endif
 
                 if (scs->static_config.encoder_bit_depth == SVT_TEN_BIT) {
                     Quants* const       quants_bd = &scs->enc_ctx->quants_bd;
                     SV1_Dequants* const deq_bd    = &scs->enc_ctx->deq_bd;
-#if CONFIG_EXTQUANT
                     svt_av2_build_quantizer(
                         SVT_TEN_BIT, 0, 0, 0, 0, 0, scs->base_y_dc_delta_q, scs->base_uv_dc_delta_q, quants_bd, deq_bd);
-#else
-                    svt_av2_build_quantizer(pcs, SVT_TEN_BIT, 0, 0, 0, 0, 0, quants_bd, deq_bd);
-#endif
                 }
 
                 {

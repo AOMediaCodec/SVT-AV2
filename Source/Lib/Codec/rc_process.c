@@ -127,42 +127,6 @@ static void get_ref_hp_percentage(PictureControlSet* pcs, int16_t* hp_area) {
     }
 }
 
-#if CONFIG_EXTQUANT
-uint16_t svt_aom_get_me_qindex(PictureControlSet* pcs, SuperBlock* sb_ptr, uint8_t is_sb128) {
-#else
-uint8_t svt_aom_get_me_qindex(PictureControlSet* pcs, SuperBlock* sb_ptr, uint8_t is_sb128) {
-#endif
-    if (!is_sb128) {
-        return pcs->b64_me_qindex[sb_ptr->index];
-    }
-
-    uint32_t pic_width_in_b64  = (pcs->ppcs->aligned_width + 64 - 1) / 64;
-    uint32_t pic_height_in_b64 = (pcs->ppcs->aligned_height + 64 - 1) / 64;
-
-    uint32_t x_b64_index = sb_ptr->org_x / 64;
-    uint32_t y_b64_index = sb_ptr->org_y / 64;
-    uint32_t b64_index   = x_b64_index + y_b64_index * pic_width_in_b64;
-
-    uint8_t valid_b64_cnt = 1;
-
-    uint16_t sum_me_qindex = pcs->b64_me_qindex[b64_index];
-
-    if ((x_b64_index + 1) < pic_width_in_b64) {
-        sum_me_qindex += pcs->b64_me_qindex[b64_index + 1];
-        valid_b64_cnt++;
-    }
-    if ((y_b64_index + 1) < pic_height_in_b64) {
-        sum_me_qindex += pcs->b64_me_qindex[b64_index + pic_width_in_b64];
-        valid_b64_cnt++;
-    }
-    if (valid_b64_cnt == 3) {
-        sum_me_qindex += pcs->b64_me_qindex[b64_index + 1 + pic_width_in_b64];
-        valid_b64_cnt++;
-    }
-
-    return sum_me_qindex / valid_b64_cnt;
-}
-
 static void free_private_data_list(SvtBufferHeaderType* p) {
     SvtPrivDataNode* p_node = (SvtPrivDataNode*)p->p_app_private;
     while (p_node) {
@@ -212,21 +176,12 @@ SvtErrorType svt_aom_rate_control_context_ctor(ThreadContext* thread_ctx, const 
 double svt_av2_convert_qindex_to_q(int32_t qindex, SvtBitDepth bit_depth) {
     // Convert the index to a real Q value (scaled down to match old Q values)
     switch (bit_depth) {
-#if CONFIG_EXTQUANT
     case SVT_EIGHT_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (4.0 * (1 << QUANT_TABLE_BITS));
     case SVT_TEN_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (16.0 * (1 << QUANT_TABLE_BITS));
     case SVT_TWELVE_BIT:
         return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / (64.0 * (1 << QUANT_TABLE_BITS));
-#else
-    case SVT_EIGHT_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / 4.0;
-    case SVT_TEN_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / 16.0;
-    case SVT_TWELVE_BIT:
-        return svt_aom_ac_quant_qtx(qindex, 0, bit_depth) / 64.0;
-#endif
     default:
         assert(0 && "bit_depth should be SVT_EIGHT_BIT, SVT_TEN_BIT or SVT_TWELVE_BIT");
         return -1.0;
@@ -239,11 +194,7 @@ int32_t svt_av2_compute_qdelta(double qstart, double qtarget, SvtBitDepth bit_de
     int32_t i;
 
     // Convert the average q value to an index.
-#if CONFIG_EXTQUANT
     for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-#else
-    for (i = MINQ; i < MAXQ; ++i) {
-#endif
         start_index = i;
         if (svt_av2_convert_qindex_to_q(i, bit_depth) >= qstart) {
             break;
@@ -251,11 +202,7 @@ int32_t svt_av2_compute_qdelta(double qstart, double qtarget, SvtBitDepth bit_de
     }
 
     // Convert the q target to an index
-#if CONFIG_EXTQUANT
     for (i = MIN_Q_INDEX; i < (int32_t)(MAX_Q_INDEX + MAXQ_OFFSET * (bit_depth - SVT_EIGHT_BIT)); ++i) {
-#else
-    for (i = MINQ; i < MAXQ; ++i) {
-#endif
         target_index = i;
         if (svt_av2_convert_qindex_to_q(i, bit_depth) >= qtarget) {
             break;
@@ -356,51 +303,26 @@ const rate_factor_level svt_av2_rate_factor_levels[SVT_AV2_FRAME_UPDATE_TYPES] =
 };
 
 int svt_av2_get_q_index_from_qstep_ratio(int leaf_qindex, double qstep_ratio, int bit_depth) {
-#if CONFIG_EXTQUANT
     const double leaf_qstep = svt_aom_dc_quant_qtx(leaf_qindex, 0, 0, bit_depth);
-#else
-    double leaf_qstep = svt_aom_dc_quant_qtx(leaf_qindex, 0, bit_depth);
-#endif
     double target_qstep = leaf_qstep * qstep_ratio;
     int    qindex;
     if (qstep_ratio < 1.0) {
         for (qindex = leaf_qindex; qindex > MINQ; --qindex) {
-#if CONFIG_EXTQUANT
             const double qstep = svt_aom_dc_quant_qtx(qindex, 0, 0, bit_depth);
-#else
-            double qstep = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
-#endif
             if (qstep <= target_qstep) {
                 break;
             }
         }
     } else {
-#if CONFIG_EXTQUANT
         // @Madhu this needs to changed to support MAXQ
         for (qindex = leaf_qindex; qindex <= MAXQ_8_BITS; ++qindex) {
             const double qstep = svt_aom_dc_quant_qtx(qindex, 0, 0, bit_depth);
-#else
-        for (qindex = leaf_qindex; qindex <= MAXQ; ++qindex) {
-            double qstep = svt_aom_dc_quant_qtx(qindex, 0, bit_depth);
-#endif
             if (qstep >= target_qstep) {
                 break;
             }
         }
     }
     return qindex;
-}
-
-#if CONFIG_EXTQUANT
-uint32_t svt_av2_compute_md_lambda(PictureControlSet* pcs, uint16_t q_index, SvtBitDepth bit_depth) {
-#else
-uint32_t svt_av2_compute_md_lambda(PictureControlSet* pcs, uint8_t q_index, SvtBitDepth bit_depth) {
-#endif
-    return (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(pcs->ppcs->av2_cm,
-                                                                   q_index,
-                                                                   pcs->scs->allintra ? 0 : 1,
-                                                                   pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
-                                                                   bit_depth);
 }
 
 /******************************************************************************

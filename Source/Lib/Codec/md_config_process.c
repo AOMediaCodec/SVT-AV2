@@ -98,19 +98,12 @@ static void set_global_motion_field(PictureControlSet* pcs) {
     }
 }
 
-#if CONFIG_EXTQUANT
 void svt_av2_build_quantizer(SvtBitDepth bit_depth, int32_t y_dc_delta_q,
-#else
-void svt_av2_build_quantizer(PictureParentControlSet* pcs, SvtBitDepth bit_depth, int32_t y_dc_delta_q,
-#endif
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
-#if CONFIG_EXTQUANT
                              int base_y_dc_delta_q, int base_uv_dc_delta_q,
-#endif
                              Quants* const quants, SV1_Dequants* const deq) {
     int32_t i, q, quant_qtx;
 
-#if CONFIG_EXTQUANT
     int qindex_range = (bit_depth == SVT_EIGHT_BIT     ? QINDEX_RANGE_8_BITS
                             : bit_depth == SVT_TEN_BIT ? QINDEX_RANGE_10_BITS
                                                        : QINDEX_RANGE);
@@ -174,81 +167,6 @@ void svt_av2_build_quantizer(PictureParentControlSet* pcs, SvtBitDepth bit_depth
             deq->v_dequant_qtx[q][i]    = deq->v_dequant_qtx[q][1];
         }
     }
-#else
-    for (q = 0; q < QINDEX_RANGE; q++) {
-        int32_t qzbin_factor     = svt_aom_get_qzbin_factor(q, bit_depth);
-        int32_t qrounding_factor = q == 0 ? 64 : 48;
-        //  diff: q-range diff based on current quantizer
-        int           diff          = q - pcs->frm_hdr.quantization_params.base_q_idx;
-        const int32_t sharpness_val = pcs->scs->static_config.sharpness;
-
-        // cppcheck claims that the second condition is always false, giving the deduction that diff is always < 1.
-        // However, it bases it off `q=0` (and I presume it's deduction would also apply to `q=1`) and ignores the loop
-        // over all q's.
-        // cppcheck-suppress knownConditionTrueFalse
-        if ((sharpness_val > 0 && diff < 0) || (sharpness_val < 0 && diff > 0)) {
-            int32_t offset = sharpness_val > 0 ? MAX(sharpness_val << 1, abs(diff))
-                                               : MIN(abs(sharpness_val) << 1, diff);
-            qzbin_factor += (sharpness_val > 0) ? -offset : offset;
-            qrounding_factor += (sharpness_val > 0) ? offset : -offset;
-            qzbin_factor     = CLIP3(1, 256, qzbin_factor);
-            qrounding_factor = CLIP3(1, 256, qrounding_factor);
-        }
-
-        for (i = 0; i < 2; ++i) {
-            int32_t qrounding_factor_fp = 64;
-            quant_qtx                   = i == 0 ? svt_aom_dc_quant_qtx(q, y_dc_delta_q, bit_depth)
-                                                 : svt_aom_ac_quant_qtx(q, 0, bit_depth);
-            svt_aom_invert_quant(&quants->y_quant[q][i], &quants->y_quant_shift[q][i], quant_qtx);
-            quants->y_quant_fp[q][i] = (int16_t)((1 << 16) / quant_qtx);
-            quants->y_round_fp[q][i] = (int16_t)((qrounding_factor_fp * quant_qtx) >> 7);
-            quants->y_zbin[q][i]     = (int16_t)ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, 7);
-            quants->y_round[q][i]    = (int16_t)((qrounding_factor * quant_qtx) >> 7);
-            deq->y_dequant_qtx[q][i] = (int16_t)quant_qtx;
-            quant_qtx                = i == 0 ? svt_aom_dc_quant_qtx(q, u_dc_delta_q, bit_depth)
-                                              : svt_aom_ac_quant_qtx(q, u_ac_delta_q, bit_depth);
-            svt_aom_invert_quant(&quants->u_quant[q][i], &quants->u_quant_shift[q][i], quant_qtx);
-            quants->u_quant_fp[q][i] = (int16_t)((1 << 16) / quant_qtx);
-            quants->u_round_fp[q][i] = (int16_t)((qrounding_factor_fp * quant_qtx) >> 7);
-            quants->u_zbin[q][i]     = (int16_t)ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, 7);
-            quants->u_round[q][i]    = (int16_t)((qrounding_factor * quant_qtx) >> 7);
-            deq->u_dequant_qtx[q][i] = (int16_t)quant_qtx;
-            quant_qtx                = i == 0 ? svt_aom_dc_quant_qtx(q, v_dc_delta_q, bit_depth)
-                                              : svt_aom_ac_quant_qtx(q, v_ac_delta_q, bit_depth);
-            svt_aom_invert_quant(&quants->v_quant[q][i], &quants->v_quant_shift[q][i], quant_qtx);
-            quants->v_quant_fp[q][i] = (int16_t)((1 << 16) / quant_qtx);
-            quants->v_round_fp[q][i] = (int16_t)((qrounding_factor_fp * quant_qtx) >> 7);
-            quants->v_zbin[q][i]     = (int16_t)ROUND_POWER_OF_TWO(qzbin_factor * quant_qtx, 7);
-            quants->v_round[q][i]    = (int16_t)((qrounding_factor * quant_qtx) >> 7);
-            deq->v_dequant_qtx[q][i] = (int16_t)quant_qtx;
-        }
-
-        for (i = 2; i < 8; i++) { // 8: SIMD width
-            quants->y_quant[q][i]       = quants->y_quant[q][1];
-            quants->y_quant_fp[q][i]    = quants->y_quant_fp[q][1];
-            quants->y_round_fp[q][i]    = quants->y_round_fp[q][1];
-            quants->y_quant_shift[q][i] = quants->y_quant_shift[q][1];
-            quants->y_zbin[q][i]        = quants->y_zbin[q][1];
-            quants->y_round[q][i]       = quants->y_round[q][1];
-            deq->y_dequant_qtx[q][i]    = deq->y_dequant_qtx[q][1];
-
-            quants->u_quant[q][i]       = quants->u_quant[q][1];
-            quants->u_quant_fp[q][i]    = quants->u_quant_fp[q][1];
-            quants->u_round_fp[q][i]    = quants->u_round_fp[q][1];
-            quants->u_quant_shift[q][i] = quants->u_quant_shift[q][1];
-            quants->u_zbin[q][i]        = quants->u_zbin[q][1];
-            quants->u_round[q][i]       = quants->u_round[q][1];
-            deq->u_dequant_qtx[q][i]    = deq->u_dequant_qtx[q][1];
-            quants->v_quant[q][i]       = quants->u_quant[q][1];
-            quants->v_quant_fp[q][i]    = quants->v_quant_fp[q][1];
-            quants->v_round_fp[q][i]    = quants->v_round_fp[q][1];
-            quants->v_quant_shift[q][i] = quants->v_quant_shift[q][1];
-            quants->v_zbin[q][i]        = quants->v_zbin[q][1];
-            quants->v_round[q][i]       = quants->v_round[q][1];
-            deq->v_dequant_qtx[q][i]    = deq->v_dequant_qtx[q][1];
-        }
-    }
-#endif
 }
 
 // Reduce the large number of quantizers to a smaller number of levels for which

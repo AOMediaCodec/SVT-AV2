@@ -63,7 +63,6 @@ typedef struct MacroblockPlane {
     // These are used/accessed only in the quantization process
     // RDO does not / must not depend on any of these values
     // All values below share the coefficient scale/shift used in TX
-#if CONFIG_EXTQUANT
     const int32_t* quant_fp_qtx;
     const int32_t* round_fp_qtx;
     const int32_t* quant_qtx;
@@ -71,15 +70,6 @@ typedef struct MacroblockPlane {
     const int32_t* zbin_qtx;
     const int32_t* round_qtx;
     const int32_t* dequant_qtx;
-#else
-    const int16_t* quant_fp_qtx;
-    const int16_t* round_fp_qtx;
-    const int16_t* quant_qtx;
-    const int16_t* quant_shift_qtx;
-    const int16_t* zbin_qtx;
-    const int16_t* round_qtx;
-    const int16_t* dequant_qtx;
-#endif
 } MacroblockPlane;
 
 // The Quants structure is used only for internal quantizer setup in
@@ -87,7 +77,6 @@ typedef struct MacroblockPlane {
 // All of its fields use the same coefficient shift/scaling at TX.
 typedef struct Quants {
     // 0: dc 1: ac 2-8: ac repeated to SIMD width
-#if CONFIG_EXTQUANT
     DECLARE_ALIGNED(32, int32_t, y_quant[QINDEX_RANGE][8]);
     DECLARE_ALIGNED(32, int32_t, y_quant_shift[QINDEX_RANGE][8]);
     DECLARE_ALIGNED(32, int32_t, y_zbin[QINDEX_RANGE][8]);
@@ -109,29 +98,6 @@ typedef struct Quants {
     DECLARE_ALIGNED(32, int32_t, v_zbin[QINDEX_RANGE][8]);
     DECLARE_ALIGNED(32, int32_t, u_round[QINDEX_RANGE][8]);
     DECLARE_ALIGNED(32, int32_t, v_round[QINDEX_RANGE][8]);
-#else
-    DECLARE_ALIGNED(16, int16_t, y_quant[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, y_quant_shift[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, y_zbin[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, y_round[QINDEX_RANGE][8]);
-
-    // if we want to deprecate the current use of y_quant.
-    DECLARE_ALIGNED(16, int16_t, y_quant_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, u_quant_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, v_quant_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, y_round_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, u_round_fp[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, v_round_fp[QINDEX_RANGE][8]);
-
-    DECLARE_ALIGNED(16, int16_t, u_quant[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, v_quant[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, u_quant_shift[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, v_quant_shift[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, u_zbin[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, v_zbin[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, u_round[QINDEX_RANGE][8]);
-    DECLARE_ALIGNED(16, int16_t, v_round[QINDEX_RANGE][8]);
-#endif
 } Quants;
 
 // The SV1_Dequants structure is used only for internal quantizer setup in
@@ -139,15 +105,9 @@ typedef struct Quants {
 // Fields are sufffixed according to whether or not they're expressed in
 // the same coefficient shift/precision as TX or a fixed Q3 format.
 typedef struct SV1_Dequants {
-#if CONFIG_EXTQUANT
     DECLARE_ALIGNED(32, int32_t, y_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
     DECLARE_ALIGNED(32, int32_t, u_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
     DECLARE_ALIGNED(32, int32_t, v_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
-#else
-    DECLARE_ALIGNED(16, int16_t, y_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
-    DECLARE_ALIGNED(16, int16_t, u_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
-    DECLARE_ALIGNED(16, int16_t, v_dequant_qtx[QINDEX_RANGE][8]); // 8: SIMD width
-#endif
 } SV1_Dequants;
 
 typedef struct MacroblockdPlane {
@@ -210,11 +170,7 @@ typedef struct PictureControlSet {
     // Reference Lists
     ObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 
-#if CONFIG_EXTQUANT
     uint16_t ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-#else
-    uint8_t ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-#endif
     SliceType ref_slice_type[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     double    ref_pic_r0[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     // GOP
@@ -271,11 +227,7 @@ typedef struct PictureControlSet {
     uint8_t*     sb_max_sq_size;
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)
     // Mode Decision Neighbor Arrays
-#if CONFIG_EXTQUANT
     uint16_t* b64_me_qindex;
-#else
-    uint8_t* b64_me_qindex;
-#endif
     NeighborArrayUnit** md_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_tx_depth_1_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_tx_depth_2_luma_recon_na[NA_TOT_CNT];

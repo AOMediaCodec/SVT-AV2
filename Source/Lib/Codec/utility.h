@@ -80,31 +80,17 @@ typedef struct CodedBlockStats {
 
 const CodedBlockStats* svt_aom_get_coded_blk_stats(const uint32_t cu_idx);
 
-static INLINE uint32_t svt_av2_get_qindex_bit_depth_offset(uint32_t encoder_bit_depth) {
-#if CONFIG_EXTQUANT
+static INLINE int32_t svt_av2_get_qindex_bit_depth_offset(uint32_t encoder_bit_depth) {
     return encoder_bit_depth > SVT_EIGHT_BIT ? MAXQ_OFFSET * (encoder_bit_depth - SVT_EIGHT_BIT) : 0;
-#else
-    (void)encoder_bit_depth;
-    return 0;
-#endif
 }
 
 static INLINE uint32_t svt_av2_get_max_config_qindex(void) {
-#if CONFIG_EXTQUANT
     return MAXQ_8_BITS;
-#else
-    return MAX_QINDEX_VALUE;
-#endif
 }
 
 static INLINE int32_t svt_av2_get_min_config_qindex(uint32_t encoder_bit_depth) {
-#if CONFIG_EXTQUANT
-    return encoder_bit_depth > SVT_EIGHT_BIT ? -(int32_t)svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)
+    return encoder_bit_depth > SVT_EIGHT_BIT ? -svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth)
                                              : MIN_QINDEX_VALUE;
-#else
-    (void)encoder_bit_depth;
-    return MIN_QINDEX_VALUE;
-#endif
 }
 
 /****************************

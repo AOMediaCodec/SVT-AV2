@@ -234,7 +234,6 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
     int                    pix_num    = 1 << svt_num_pels_log2_lookup[txsize_to_bsize[tx_size]];
     const int              shift      = tx_size == SV1_TX_32X32 ? 0 : 2;
 
-#if CONFIG_EXTQUANT // TODO: is hbd the proper function to use?
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     svt_av2_highbd_quantize_fp(coeff,
                                pix_num,
@@ -249,20 +248,6 @@ static AOM_INLINE void get_quantize_error(MacroblockPlane* p, const TranLow* coe
                                scan_order->scan,
                                scan_order->iscan,
                                0);
-#else
-    svt_av2_quantize_fp(coeff,
-                        pix_num,
-                        p->zbin_qtx,
-                        p->round_fp_qtx,
-                        p->quant_fp_qtx,
-                        p->quant_shift_qtx,
-                        qcoeff,
-                        dqcoeff,
-                        p->dequant_qtx,
-                        eob,
-                        scan_order->scan,
-                        scan_order->iscan);
-#endif
 #else
     svt_av2_quantize_fp(coeff,
                         pix_num,
@@ -411,13 +396,8 @@ static TxSize   tx_size_array[MAX_TPL_MODE]      = {SV1_TX_16X16, SV1_TX_32X32, 
 static TxSize   sub2_tx_size_array[MAX_TPL_MODE] = {SV1_TX_16X8, SV1_TX_32X16, SV1_TX_64X32};
 static TxSize   sub4_tx_size_array[MAX_TPL_MODE] = {SV1_TX_16X4, SV1_TX_32X8, SV1_TX_64X16};
 
-#if CONFIG_EXTQUANT
 static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint16_t base_q_idx,
                                         uint32_t rdmult, uint8_t hbd_md) {
-#else
-static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint8_t base_q_idx,
-                                        uint32_t rdmult, uint8_t hbd_md) {
-#endif
     mv_cost_params->ref_mv        = ref_mv;
     mv_cost_params->full_ref_mv   = get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 0;

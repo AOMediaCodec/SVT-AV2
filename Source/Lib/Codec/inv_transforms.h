@@ -360,17 +360,10 @@ static const int8_t SV1_txsize_log2_minus4[SV1_TX_SIZES_ALL] = {
     5, // SV1_TX_64X16
 };
 
-#if CONFIG_EXTQUANT
 int32_t svt_aom_get_qzbin_factor(int32_t q, int base_y_dc_delta_q, SvtBitDepth bit_depth);
 void    svt_aom_invert_quant(int32_t* quant, int32_t* shift, int32_t d);
 int32_t svt_aom_dc_quant_qtx(int qindex, int delta, int base_dc_delta_q, SvtBitDepth bit_depth);
 int32_t svt_aom_ac_quant_qtx(int qindex, int delta, SvtBitDepth bit_depth);
-#else
-int32_t svt_aom_get_qzbin_factor(int32_t q, SvtBitDepth bit_depth);
-void    svt_aom_invert_quant(int16_t* quant, int16_t* shift, int32_t d);
-int16_t svt_aom_dc_quant_qtx(int32_t qindex, int32_t delta, SvtBitDepth bit_depth);
-int16_t svt_aom_ac_quant_qtx(int32_t qindex, int32_t delta, SvtBitDepth bit_depth);
-#endif
 TxfmFunc svt_aom_inv_txfm_type_to_func(TxfmType txfmtype);
 #ifdef __cplusplus
 }

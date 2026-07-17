@@ -327,11 +327,7 @@ typedef struct TilesInfo {
 
 typedef struct QuantizationParams {
     /*!< Indicates the base frame qindex */
-#if CONFIG_EXTQUANT
     uint16_t base_q_idx;
-#else
-    uint8_t base_q_idx;
-#endif
     /*!< Indicates the DC quantizer relative to base_q_idx - applicable for non-RC configuration(s) only*/
     int8_t delta_q_dc[MAX_PLANES];
     /*!< Indicates the AC quantizer relative to base_q_idx - applicable for non-RC configuration(s) only*/
@@ -342,11 +338,7 @@ typedef struct QuantizationParams {
      * each plane decoding */
     uint8_t qm[MAX_PLANES];
     /*!< qindex for every segment ID */
-#if CONFIG_EXTQUANT
     uint16_t qindex[MAX_SEGMENTS];
-#else
-    uint8_t qindex[MAX_SEGMENTS];
-#endif
 } QuantizationParams;
 
 typedef struct DeltaQParams {
