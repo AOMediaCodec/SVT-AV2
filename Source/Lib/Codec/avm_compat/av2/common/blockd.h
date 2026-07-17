@@ -19,7 +19,7 @@
 #include "../../av2/common/enums.h"
 #include "../../avm_dsp/avm_dsp_common.h"
 typedef uint16_t CONV_BUF_TYPE; // matches av2/common/convolve.h
-//#include "avm_scale/yv12config.h"
+#include "avm_scale/yv12config.h"
 
 //#include "av2/common/alloccommon.h"
 #include "../../av2/common/cdef_block.h"

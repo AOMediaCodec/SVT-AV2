@@ -531,11 +531,11 @@ static INLINE int is_cctx_allowed(const AV2_COMMON* cm, const MACROBLOCKD* xd) {
 
 int av2_get_intra_inter_context(const MACROBLOCKD *xd);
 
-//bool av2_check_ccso_mbmi_inside_tile(const AV2_COMMON *cm,
-//                                     const MACROBLOCKD *xd,
-//                                     const MB_MODE_INFO *const mbmi);
-//int av2_get_ccso_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                         int plane);
+bool av2_check_ccso_mbmi_inside_tile(const AV2_COMMON *cm,
+                                     const MACROBLOCKD *xd,
+                                     const MB_MODE_INFO *const mbmi);
+int av2_get_ccso_context(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                         int plane);
 
 int av2_get_cdef_context(const AV2_COMMON *const cm,
                          const MACROBLOCKD *const xd);

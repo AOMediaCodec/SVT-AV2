@@ -170,7 +170,7 @@ typedef struct PictureControlSet {
     // Reference Lists
     ObjectWrapper* ref_pic_ptr_array[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
 
-    uint16_t ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    uint16_t  ref_base_q_idx[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     SliceType ref_slice_type[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     double    ref_pic_r0[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     // GOP
@@ -204,6 +204,7 @@ typedef struct PictureControlSet {
     Byte         cdef_input_source[3]; // Input video
     uint16_t*    cdef_shadow_recon[3];
     uint16_t*    cdef_shadow_src[3];
+    uint16_t*    ccso_ext_rec_y;
     uint16_t*    dlf_shadow_recon[3];
     uint16_t*    dlf_shadow_src[3];
     uint16_t*    dlf_shadow_bak[3];
@@ -232,7 +233,7 @@ typedef struct PictureControlSet {
     uint8_t*     sb_max_sq_size;
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)
     // Mode Decision Neighbor Arrays
-    uint16_t* b64_me_qindex;
+    uint16_t*           b64_me_qindex;
     NeighborArrayUnit** md_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_tx_depth_1_luma_recon_na[NA_TOT_CNT];
     NeighborArrayUnit** md_tx_depth_2_luma_recon_na[NA_TOT_CNT];
@@ -376,15 +377,15 @@ typedef struct PictureControlSet {
     // use approximate rate for inter cost (set at pic-level b/c some pic-level initializations will
     // be removed)
     // 0: off, 1: on, 2: on (more aggressive)
-    uint8_t  approx_inter_rate;
-    uint8_t  skip_intra;
+    uint8_t approx_inter_rate;
+    uint8_t skip_intra;
 
     // scaled input picture is only used in loop restoration for recon size is
     // different with input frame when reference scaling is enabled
     PictureBufferDesc* scaled_input_pic;
     // lossless[s] is true if segment 's' is coded losslessly.
-    bool    lossless[MAX_SEGMENTS];
-    bool    mimic_only_tx_4x4;
+    bool lossless[MAX_SEGMENTS];
+    bool mimic_only_tx_4x4;
 } PictureControlSet;
 
 // To optimize based on the max input size
@@ -784,13 +785,13 @@ typedef struct PictureParentControlSet {
     uint32_t* me_16x16_distortion;
     uint32_t* me_8x8_distortion;
     // Global motion estimation results
-    bool               is_global_motion[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
+    bool                   is_global_motion[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
     SV1_WarpedMotionParams global_motion_estimation[MAX_NUM_OF_REF_PIC_LIST][REF_LIST_MAX_DEPTH];
-    int8_t             is_gm_on; //-1 invalid, 1: gm on in one of the ref frames,  0:gm off for all ref frames
-    uint16_t           me_processed_b64_count;
-    Handle             me_processed_b64_mutex;
-    double             ts_duration;
-    double             r0;
+    int8_t                 is_gm_on; //-1 invalid, 1: gm on in one of the ref frames,  0:gm off for all ref frames
+    uint16_t               me_processed_b64_count;
+    Handle                 me_processed_b64_mutex;
+    double                 ts_duration;
+    double                 r0;
     // track pictures that are processd in two different TPL groups
     uint8_t tpl_src_data_ready;
     bool    blk_lambda_tuning;
@@ -840,8 +841,8 @@ typedef struct PictureParentControlSet {
     // Encoder
     LoopFilterInfoN lf_info;
 
-    uint64_t                frame_offset;
-    uint32_t                large_scale_tile;
+    uint64_t frame_offset;
+    uint32_t large_scale_tile;
     // Resolution of delta quant
     int32_t monochrome;
     int32_t prev_qindex[MAX_TILE_CNTS];
@@ -865,13 +866,13 @@ typedef struct PictureParentControlSet {
 
     // Resolution of delta quant
     // int32_t delta_q_res;
-    int32_t            allow_comp_inter_inter;
+    int32_t                allow_comp_inter_inter;
     SV1_WarpedMotionParams global_motion[SV1_TOTAL_REFS_PER_FRAME];
-    PictureControlSet* child_pcs;
-    EncDecSet*         enc_dec_ptr;
-    Macroblock*        av1x;
-    int8_t             cdef_level;
-    bool               enable_restoration; // true if restoration filtering is enabled for the current frame
+    PictureControlSet*     child_pcs;
+    EncDecSet*             enc_dec_ptr;
+    Macroblock*            av1x;
+    int8_t                 cdef_level;
+    bool                   enable_restoration; // true if restoration filtering is enabled for the current frame
 
     uint8_t palette_level;
 

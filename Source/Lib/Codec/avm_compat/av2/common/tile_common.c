@@ -27,11 +27,11 @@
 #include "av2_common_int.h"
 #include "tile_common.h"
 
-void av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row);
-void av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col);
+//void av2_tile_set_row(TileInfo* tile, const AV2_COMMON* cm, int row);
+//void av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col);
 
 /* ---------------------------------------------------------------------- */
-void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col) {
+void av2_tile_init(struct TileInfo* tile, const struct AV2Common* cm, int row, int col) {
     av2_tile_set_row(tile, cm, row);
     av2_tile_set_col(tile, cm, col);
 }

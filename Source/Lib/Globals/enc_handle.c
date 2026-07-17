@@ -3502,8 +3502,8 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
 }
 
 static void set_param_based_on_input(SequenceControlSet* scs) {
-    const bool allintra = scs->allintra;
-    const bool rtc_tune = scs->static_config.rtc;
+    const bool    allintra      = scs->allintra;
+    const bool    rtc_tune      = scs->static_config.rtc;
     const int32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
     set_multi_pass_params(scs);
 
@@ -3945,7 +3945,11 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
     scs->enable_mrls = DEFAULT;
 #endif
 #if CONFIG_CCSO
+#if SHUT_CCSO
     scs->enable_ccso = DEFAULT;
+#else
+    scs->enable_ccso = 1;
+#endif
 #endif
 #if CONFIG_ORIP
     scs->enable_orip = DEFAULT;
