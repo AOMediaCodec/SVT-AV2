@@ -29,12 +29,18 @@ extern "C" {
 /* Forward declarations — full struct bodies are in av2_common_int.h. */
 struct CommonTileParams;
 struct TileInfoSyntax;
+struct TileInfo;
 
-static INLINE int tile_log2(int blk_size, int target) {
-    int k;
-    for (k = 0; (blk_size << k) < target; k++) {}
-    return k;
-}
+typedef struct {
+    int left, top, right, bottom;
+} AV2PixelRect;
+
+// initializes 'tile->mi_(row|col)_(start|end)' for (row, col) based on
+// 'cm->log2_tile_(rows|cols)' & 'cm->mi_(rows|cols)'
+void av2_tile_init(struct TileInfo* tile, const struct AV2Common* cm, int row, int col);
+
+void av2_tile_set_row(struct TileInfo* tile, const struct AV2Common* cm, int row);
+void av2_tile_set_col(struct TileInfo* tile, const struct AV2Common* cm, int col);
 
 /* Populate tile-grid bounds (sb_cols/rows, log2 limits) from MI dimensions. */
 void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2);
@@ -50,6 +56,12 @@ void av2_calculate_tile_cols(struct CommonTileParams* tiles);
 
 /* Fill row_start_sb[] / tiles->rows from the current log2_rows setting. */
 void av2_calculate_tile_rows(struct CommonTileParams* tiles);
+
+static INLINE int tile_log2(int blk_size, int target) {
+    int k;
+    for (k = 0; (blk_size << k) < target; k++) {}
+    return k;
+}
 
 #ifdef __cplusplus
 } /* extern "C" */

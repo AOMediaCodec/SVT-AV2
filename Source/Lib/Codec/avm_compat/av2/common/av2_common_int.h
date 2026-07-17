@@ -427,7 +427,7 @@ typedef struct RefCntBuffer {
   //avm_film_grain_t film_grain_params;
   // #endif
   //avm_codec_frame_buffer_t raw_frame_buffer;
-  //YV12_BUFFER_CONFIG buf;
+  YV12_BUFFER_CONFIG buf;
   FRAME_TYPE frame_type;
 
   // This is only used in the encoder but needs to be indexed per ref frame

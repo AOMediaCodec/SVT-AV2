@@ -586,6 +586,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_ibp = 1;
     p->order_hint_info.enable_ref_frame_mvs = 1;
     p->enable_mv_traj                       = 1;
+#if CONFIG_CCSO
+    p->enable_ccso               = scs->seq_header.enable_ccso;
+    p->ccso_unit_matches_sb_size = 0; // Set to use default unit size
+#endif
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
@@ -605,8 +609,8 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->current_frame.frame_type = KEY_FRAME;
     cm->current_frame.order_hint = 0;
     /* CLK + max_mlayer_id=0: refresh_frame_flags is implicit, not written */
-    cm->current_frame.refresh_frame_flags = (uint8_t)((1 << cm->seq_params.ref_frames) - 1);
-    cm->current_frame.long_term_id        = 0;
+    cm->current_frame.refresh_frame_flags           = (uint8_t)((1 << cm->seq_params.ref_frames) - 1);
+    cm->current_frame.long_term_id                  = 0;
     cm->current_frame.skip_mode_info.skip_mode_flag = 0;
 
     /* Output/display flags */
@@ -638,14 +642,14 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.max_drl_bits        = cm->seq_params.def_max_drl_bits;
     cm->features.fr_mv_precision     = cm->features.most_probable_fr_mv_precision =
         MV_PRECISION_ONE_EIGHTH_PEL; //MV_PRECISION_QTR_PEL;
-    cm->features.cur_frame_force_integer_mv                                   = 0;
-    cm->features.use_pb_mv_precision                                          = 0;
-    cm->features.enabled_motion_modes                                         = cm->seq_params.seq_enabled_motion_modes;
+    cm->features.cur_frame_force_integer_mv = 0;
+    cm->features.use_pb_mv_precision        = 0;
+    cm->features.enabled_motion_modes       = cm->seq_params.seq_enabled_motion_modes;
     cm->features.allow_ref_frame_mvs = cm->seq_params.order_hint_info.enable_ref_frame_mvs;
 
     // Always use CDFs from prev frames. If this will be disabled for multithreading, it
     // must be set before pic_mgr_process.
-    cm->features.cross_frame_context = CROSS_FRAME_CONTEXT_FORWARD;
+    cm->features.cross_frame_context             = CROSS_FRAME_CONTEXT_FORWARD;
     cm->cdef_info.cdef_frame_enable              = 0;
     cm->cdef_info.cdef_on_skip_txfm_frame_enable = (cm->seq_params.enable_cdef_on_skip_txfm ==
                                                     CDEF_ON_SKIP_TXFM_DISABLED)
@@ -682,7 +686,7 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     int32_t coef_cdf_category;
 #endif
 
-    frm_hdr->quantization_params.base_q_idx = 124;
+    frm_hdr->quantization_params.base_q_idx          = 124;
     frm_hdr->quantization_params.delta_q_ac[PLANE_Y] = 0;
     frm_hdr->quantization_params.delta_q_dc[PLANE_Y] = pcs->scs->static_config.luma_y_dc_qindex_offset;
     frm_hdr->quantization_params.delta_q_ac[PLANE_U] = pcs->scs->static_config.chroma_u_ac_qindex_offset;
@@ -1528,7 +1532,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                 }
             }
             if (scs->static_config.use_qp_file) {
-                pcs->qp_on_the_fly = true;
+                pcs->qp_on_the_fly              = true;
                 const int32_t min_config_qindex = svt_av2_get_min_config_qindex(scs->static_config.encoder_bit_depth);
                 const int32_t max_config_qindex = (int32_t)svt_av2_get_max_config_qindex();
                 if (pcs->input_ptr->qp < min_config_qindex || pcs->input_ptr->qp > max_config_qindex) {
@@ -1540,7 +1544,7 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                                                                                  scs->static_config.encoder_bit_depth));
                 }
             } else {
-                pcs->qp_on_the_fly = false;
+                pcs->qp_on_the_fly                          = false;
                 pcs->frm_hdr.quantization_params.base_q_idx = (uint16_t)scs->static_config.qp;
             }
             pcs->sframe_qp_offset = 0;

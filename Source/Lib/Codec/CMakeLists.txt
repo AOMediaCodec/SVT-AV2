@@ -108,6 +108,8 @@ set(all_files
         definitions.h
         dlf_process.c
         dlf_process.h
+        enc_ccso.c
+        enc_ccso.h
         enc_cdef.c
         enc_cdef.h
         enc_dec_process.c
@@ -329,6 +331,7 @@ set(avm_compat_files
         avm_compat/av2/common/hr_coding.c
         avm_compat/av2/common/hr_coding.h
         avm_compat/av2/common/av2_loopfilter.h
+        avm_compat/av2/common/ccso.c
         avm_compat/av2/common/ccso.h
         avm_compat/av2/common/gdf.h
         avm_compat/av2/common/odintrin.c
@@ -420,6 +423,8 @@ set(avm_compat_files
         avm_compat/av2/common/intra_dip.h
         avm_compat/av2/encoder/pickcdef.h
         avm_compat/av2/encoder/pickcdef.c
+        avm_compat/av2/encoder/pickccso.h
+        avm_compat/av2/encoder/pickccso.c
         avm_compat/av2/common/av2_loopfilter.h
         avm_compat/av2/common/av2_loopfilter.c
         avm_compat/avm_dsp/loopfilter.h

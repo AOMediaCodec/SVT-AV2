@@ -19,6 +19,7 @@
 #include "svt_threads.h"
 #include "reference_object.h"
 #include "enc_cdef.h"
+#include "enc_ccso.h"
 #include "enc_dec_process.h"
 #include "pic_buffer_desc.h"
 #include "sequence_control_set.h"
@@ -70,7 +71,7 @@ SvtErrorType svt_aom_cdef_context_ctor(ThreadContext* thread_ctx, const EncHandl
 
     // Input/Output System Resource Manager FIFOs
     cdef_ctx->cdef_input_fifo_ptr  = svt_system_resource_get_consumer_fifo(enc_handle_ptr->dlf_results_resource_ptr,
-                                                                          index);
+                                                                           index);
     cdef_ctx->cdef_output_fifo_ptr = svt_system_resource_get_producer_fifo(enc_handle_ptr->cdef_results_resource_ptr,
                                                                            index);
 
@@ -126,6 +127,9 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
 
         pcs->tot_seg_searched_cdef++;
         if (pcs->tot_seg_searched_cdef == pcs->cdef_segments_total_count) {
+            // Copy pre-CDEF luma recon for CCSO's classifier
+            svt_aom_ccso_build_ext_rec_y(scs, pcs);
+
             if (scs->seq_header.cdef_level && pcs->ppcs->cdef_level) {
                 // Once all segments are searched: pick the frame's strengths (joint
                 // RD search, or the QP / reference shortcut) in a single call.
@@ -146,6 +150,10 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
                 av2_cdef->cdef_uv_strengths[0]           = 0;
                 av2_cdef->cdef_frame_enable              = 0;
             }
+
+            // CCSO runs after CDEF
+            svt_av2_ccso_search_and_frame(scs, pcs, context_ptr->cdef_xd);
+            svt_aom_ccso_free_ext_rec_y(pcs);
 
             // Search + apply are done for this picture; release the shared 16-bit CDEF shadows.
             svt_aom_cdef_free_shadows(pcs);
