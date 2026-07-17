@@ -1640,6 +1640,7 @@ static void av2_inject_skip_mode_candidates(PictureControlSet* pcs, ModeDecision
             cand->drl_index                   = 0;
             cand->block_mi.ref_frame[0]       = ref_frames[0] + SV1_LAST_FRAME;
             cand->block_mi.ref_frame[1]       = ref_frames[1] + SV1_LAST_FRAME;
+            determine_compound_mode(pcs, ctx, cand, MD_COMP_AVG);
             INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
 
             cand->mbmi               = cand_array[0].mbmi;

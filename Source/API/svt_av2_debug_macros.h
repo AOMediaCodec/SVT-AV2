@@ -61,7 +61,7 @@ extern "C" {
 #define USE_AV2_RDOQ        1 // Run AVM RDOQ trellis (av2_optimize_b -> av2_optimize_txb_new) after av2_xform_quant
 #define USE_AV2_PH          1 // Enable AV2 parity hiding (seq_params.enable_parity_hiding + features.allow_parity_hiding)
 #define GEN_AV2_MVP         1 // Generate AV2 MVP list
-#define CAP_QUARTER_PEL     1 // Cap subpel search to quarter pel since that is the forced precision in pack_inter_mode_mvs
+#define CAP_QUARTER_PEL     0 // Cap subpel search to quarter pel since that is the forced precision in pack_inter_mode_mvs
 #define MRP_FORCE_ONE_REF   0 // Force MRP settings to only use one ref
 #define BYPASS_ENCDEC       1 // Force bypassing encdec
 #define FIX_BOUNDARY_PAD    1 // Fix recon padding to not overwrite properly predicted pixels at frame boundary
