@@ -4747,7 +4747,7 @@ void av2_setup_skip_mode_allowed(AV2_COMMON *cm) {
     const int cur_order_hint = cm->current_frame.display_order_hint;
     int ref_offset[2];
      get_skip_mode_ref_offsets(cm, ref_offset);
-    const int cur_to_ref0 = 
+    const int cur_to_ref0 =
         /*(get_ref_frame_buf(cm, skip_mode_info->ref_frame_idx_0)->is_restricted)
             ? 0
             : */abs(get_relative_dist(&cm->seq_params.order_hint_info,
