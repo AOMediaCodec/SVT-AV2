@@ -39,7 +39,7 @@
 
 // #include "av2/encoder/rdopt.h"
 // #include "av2/encoder/rdopt_utils.h"
-// #include "av2/encoder/trellis_quant.h"
+#include "av2/encoder/trellis_quant.h"
 #if USE_FIXED_PTX_STX
 #include "av2/common/secondary_tx.h"
 #endif
@@ -395,7 +395,6 @@ void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_
 // SVT does not port AV2_COMP. SVT-side hard constants inlined:
 //   cpi->optimize_seg_arr[*]      -> true (RDOQ enabled for all segments)
 //   cpi->oxcf.algo_cfg.sharpness  -> 0
-//   cpi->common.features.tcq_mode -> 0 (TCQ path commented out)
 int av2_optimize_b(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, TX_SIZE tx_size, TX_TYPE tx_type,
                    CctxType cctx_type, const TXB_CTX* const txb_ctx, int* rate_cost) {
     MACROBLOCKD* const             xd         = &x->e_mbd;
@@ -408,15 +407,16 @@ int av2_optimize_b(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int block, TX
         *rate_cost += get_cctx_type_cost(cm, x, xd, plane, tx_size, block, cctx_type);
         return eob;
     }
-    // const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
-    // int use_tcq = tcq_enable(cm->features.tcq_mode,
-    //                          xd->lossless[segment_id], plane, tx_class);
-    // if (use_tcq) {
-    //   return av2_trellis_quant(cpi, x, plane, block, tx_size, tx_type, cctx_type,
-    //                            txb_ctx, rate_cost, cpi->oxcf.algo_cfg.sharpness);
-    // } else
+    const TX_CLASS tx_class = tx_type_to_class[get_primary_tx_type(tx_type)];
+    int use_tcq = tcq_enable(cm->features.tcq_mode,
+                             xd->lossless[segment_id], plane, tx_class);
+    if (use_tcq) {
+      return av2_trellis_quant(/*cpi*/cm, x, plane, block, tx_size, tx_type, cctx_type,
+                               txb_ctx, rate_cost, 0 /*cpi->oxcf.algo_cfg.sharpness*/);
+    } else {
     return av2_optimize_txb_new(
         cm, x, plane, block, tx_size, tx_type, cctx_type, txb_ctx, rate_cost, 0 /*cpi->oxcf.algo_cfg.sharpness*/);
+    }
 }
 
 // This function returns the multiplier of dequantization for current position.

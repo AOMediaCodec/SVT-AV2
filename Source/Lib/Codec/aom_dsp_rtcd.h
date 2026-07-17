@@ -21,6 +21,7 @@
 
 #include "noise_model.h"
 #include "av1_common.h"
+#include "av2/encoder/trellis_quant.h"
 
 #undef RTCD_EXTERN
 #ifdef AOM_RTCD_C
@@ -200,6 +201,35 @@ int svt_aom_satd_c(const TranLow *coeff, int length);
 RTCD_EXTERN int(*svt_aom_satd)(const TranLow *coeff, int length);
 int64_t svt_av2_block_error_c(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz);
 RTCD_EXTERN int64_t(*svt_av2_block_error)(const TranLow *coeff, const TranLow *dqcoeff, intptr_t block_size, int64_t *ssz);
+/* clang-format off */
+void av2_pre_quant_c(tran_low_t tqc, struct prequant_t* pqData, const int32_t* quant_ptr, int dqv, int log_scale, int scan_pos);
+void av2_pre_quant_avx2(tran_low_t tqc, struct prequant_t* pqData, const int32_t* quant_ptr, int dqv, int log_scale, int scan_pos);
+RTCD_EXTERN void (*av2_pre_quant)(tran_low_t tqc, struct prequant_t* pqData, const int32_t* quant_ptr, int dqv,    int log_scale, int scan_pos);
+void av2_decide_states_c(const struct tcq_node_t* prev, const struct tcq_rate_t* rd, const struct prequant_t* pq, int limits, int try_eob, int64_t rdmult, struct tcq_node_t* decision);
+void av2_decide_states_avx2(const struct tcq_node_t* prev, const struct tcq_rate_t* rd,    const struct prequant_t* pq, int limits, int try_eob, int64_t rdmult, struct tcq_node_t* decision);
+RTCD_EXTERN void (*av2_decide_states)(const struct tcq_node_t* prev, const struct tcq_rate_t* rd, const struct prequant_t* pq, int limits, int try_eob, int64_t rdmult, struct tcq_node_t* decision);
+void av2_update_nbr_diagonal_c(struct tcq_ctx_t* tcq_ctx, int row, int col, int bwl);
+void av2_update_nbr_diagonal_avx2(struct tcq_ctx_t* tcq_ctx, int row, int col, int bwl);
+RTCD_EXTERN void (*av2_update_nbr_diagonal)(struct tcq_ctx_t* tcq_ctx, int row, int col, int bwl);
+void av2_update_states_c(const tcq_node_t* decision, int col, struct tcq_ctx_t* tcq_ctx);
+void av2_update_states_avx2(const tcq_node_t* decision, int col, struct tcq_ctx_t* tcq_ctx);
+RTCD_EXTERN void (*av2_update_states)(const tcq_node_t* decision, int col, struct tcq_ctx_t* tcq_ctx);
+void av2_get_coeff_ctx_c(const struct tcq_ctx_t* tcq_ctx, int col, struct tcq_coeff_ctx_t* coeff_ctx);
+void av2_get_coeff_ctx_avx2(const struct tcq_ctx_t* tcq_ctx, int col, struct tcq_coeff_ctx_t* coeff_ctx);
+RTCD_EXTERN void (*av2_get_coeff_ctx)(const struct tcq_ctx_t* tcq_ctx, int col, struct tcq_coeff_ctx_t* coeff_ctx);
+void av2_get_rate_dist_def_luma_c(const struct tcq_param_t* p, const struct prequant_t* pq,    const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, struct tcq_rate_t* rd);
+void av2_get_rate_dist_def_luma_avx2(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, struct tcq_rate_t* rd);
+RTCD_EXTERN void (*av2_get_rate_dist_def_luma)(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, struct tcq_rate_t* rd);
+void av2_get_rate_dist_lf_luma_c(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, int coeff_sign, struct tcq_rate_t* rd);
+void av2_get_rate_dist_lf_luma_avx2(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, int coeff_sign, struct tcq_rate_t* rd);
+RTCD_EXTERN void (*av2_get_rate_dist_lf_luma)(const struct tcq_param_t* p, const struct prequant_t* pq, const struct tcq_coeff_ctx_t* coeff_ctx, int blk_pos, int diag_ctx, int eob_rate, int coeff_sign, struct tcq_rate_t* rd);
+void av2_calc_block_eob_rate_c(struct macroblock* x, int plane, TX_SIZE tx_size, int eob, uint16_t* block_eob_rate);
+void av2_calc_block_eob_rate_avx2(struct macroblock* x, int plane, TX_SIZE tx_size, int eob, uint16_t* block_eob_rate);
+RTCD_EXTERN void (*av2_calc_block_eob_rate)(struct macroblock* x, int plane, TX_SIZE tx_size, int eob, uint16_t* block_eob_rate);
+int av2_find_best_path_c(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
+int av2_find_best_path_avx2(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
+RTCD_EXTERN int (*av2_find_best_path)(const struct tcq_node_t* trellis, const int16_t* scan, const int32_t* dequant, const qm_val_t* iqmatrix, const tran_low_t* tcoeff, int first_scan_pos, int log_scale, tran_low_t* qcoeff, tran_low_t* dqcoeff, int* min_rate, int64_t* min_cost);
+/* clang-format on */
 void svt_get_proj_subspace_c(const uint8_t *src8, int width, int height, int src_stride, const uint8_t *dat8, int dat_stride, int use_highbitdepth, int32_t *flt0, int flt0_stride, int32_t *flt1, int flt1_stride, int *xq, const SgrParamsType *params);
 RTCD_EXTERN void(*svt_get_proj_subspace)(const uint8_t *src8, int width, int height, int src_stride, const uint8_t *dat8, int dat_stride, int use_highbitdepth, int32_t *flt0, int flt0_stride, int32_t *flt1, int flt1_stride, int *xq, const SgrParamsType *params);
 uint64_t svt_handle_transform16x64_c(int32_t *output);
