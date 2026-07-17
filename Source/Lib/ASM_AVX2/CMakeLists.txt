@@ -85,6 +85,7 @@ set(all_files
     ssim_avx2.c
     synonyms_avx2.h
     temporal_filtering_avx2.c
+    trellis_quant_avx2.c
     transforms_intrin_avx2.c
     transpose_avx2.h
     txfm_common_avx2.h

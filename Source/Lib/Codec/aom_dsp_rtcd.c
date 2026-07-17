@@ -216,6 +216,15 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(svt_aom_highbd_quantize_b, svt_aom_highbd_quantize_b_c, svt_aom_highbd_quantize_b_sse4_1, svt_aom_highbd_quantize_b_avx2);
 #endif
+    SET_AVX2(av2_pre_quant, av2_pre_quant_c, av2_pre_quant_avx2);
+    SET_AVX2(av2_decide_states, av2_decide_states_c, av2_decide_states_avx2);
+    SET_AVX2(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c, av2_update_nbr_diagonal_avx2);
+    SET_AVX2(av2_update_states, av2_update_states_c, av2_update_states_avx2);
+    SET_AVX2(av2_get_coeff_ctx, av2_get_coeff_ctx_c, av2_get_coeff_ctx_avx2);
+    SET_AVX2(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c, av2_get_rate_dist_def_luma_avx2);
+    SET_AVX2(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c, av2_get_rate_dist_lf_luma_avx2);
+    SET_AVX2(av2_calc_block_eob_rate, av2_calc_block_eob_rate_c, av2_calc_block_eob_rate_avx2);
+    SET_AVX2(av2_find_best_path, av2_find_best_path_c, av2_find_best_path_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_AVX2(svt_av2_highbd_quantize_b_qm, svt_aom_highbd_quantize_b_c, svt_av2_highbd_quantize_b_qm_avx2);
 #endif
@@ -516,6 +525,15 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_quantize_b, svt_aom_highbd_quantize_b_c);
 #endif
+    SET_ONLY_C(av2_pre_quant, av2_pre_quant_c);
+    SET_ONLY_C(av2_decide_states, av2_decide_states_c);
+    SET_ONLY_C(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c);
+    SET_ONLY_C(av2_update_states, av2_update_states_c);
+    SET_ONLY_C(av2_get_coeff_ctx, av2_get_coeff_ctx_c);
+    SET_ONLY_C(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c);
+    SET_ONLY_C(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c);
+    SET_ONLY_C(av2_calc_block_eob_rate, av2_calc_block_eob_rate_c);
+    SET_ONLY_C(av2_find_best_path, av2_find_best_path_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_highbd_quantize_b_qm, svt_aom_highbd_quantize_b_c);
 #endif
@@ -817,6 +835,15 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_subtract_average, svt_subtract_average_c);
     SET_ONLY_C(svt_get_proj_subspace, svt_get_proj_subspace_c);
     SET_ONLY_C(svt_aom_quantize_b, svt_aom_quantize_b_c);
+    SET_ONLY_C(av2_pre_quant, av2_pre_quant_c);
+    SET_ONLY_C(av2_decide_states, av2_decide_states_c);
+    SET_ONLY_C(av2_update_nbr_diagonal, av2_update_nbr_diagonal_c);
+    SET_ONLY_C(av2_update_states, av2_update_states_c);
+    SET_ONLY_C(av2_get_coeff_ctx, av2_get_coeff_ctx_c);
+    SET_ONLY_C(av2_get_rate_dist_def_luma, av2_get_rate_dist_def_luma_c);
+    SET_ONLY_C(av2_get_rate_dist_lf_luma, av2_get_rate_dist_lf_luma_c);
+    SET_ONLY_C(av2_calc_block_eob_rate, av2_calc_block_eob_rate_c);
+    SET_ONLY_C(av2_find_best_path, av2_find_best_path_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_quantize_b, svt_aom_highbd_quantize_b_c);
 #endif

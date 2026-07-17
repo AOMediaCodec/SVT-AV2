@@ -390,6 +390,8 @@ set(avm_compat_files
         avm_compat/av2/encoder/block.h
         avm_compat/av2/encoder/encodemb.h
         avm_compat/av2/encoder/encodemb.c
+        avm_compat/av2/encoder/trellis_quant.h
+        avm_compat/av2/encoder/trellis_quant.c
         avm_compat/av2/encoder/hybrid_fwd_txfm.h
         avm_compat/av2/encoder/hybrid_fwd_txfm.c
         avm_compat/av2/encoder/encodetxb.h
