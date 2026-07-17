@@ -26,23 +26,13 @@
 
 namespace {
 using svt_av2_test_tool::SVTRandom;
-#if CONFIG_EXTQUANT
 #define QUAN_PARAM_LIST                                                      \
     const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,    \
         const int32_t *round_ptr, const int32_t *quant_ptr,                  \
         const int32_t *quant_shift_ptr, TranLow *qcoeff_ptr,                 \
         TranLow *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr, \
         const int16_t *scan, const int16_t *iscan
-#else
-#define QUAN_PARAM_LIST                                                      \
-    const TranLow *coeff_ptr, intptr_t n_coeffs, const int16_t *zbin_ptr,    \
-        const int16_t *round_ptr, const int16_t *quant_ptr,                  \
-        const int16_t *quant_shift_ptr, TranLow *qcoeff_ptr,                 \
-        TranLow *dqcoeff_ptr, const int16_t *dequant_ptr, uint16_t *eob_ptr, \
-        const int16_t *scan, const int16_t *iscan
-#endif
 #define QUAN_HBD_PARAM int16_t log_scale
-#if CONFIG_EXTQUANT
 #define QUAN_QM_PARAM_LIST                                                   \
     const TranLow *coeff_ptr, intptr_t n_coeffs, const int32_t *zbin_ptr,    \
         const int32_t *round_ptr, const int32_t *quant_ptr,                  \
@@ -50,15 +40,6 @@ using svt_av2_test_tool::SVTRandom;
         TranLow *dqcoeff_ptr, const int32_t *dequant_ptr, uint16_t *eob_ptr, \
         const int16_t *scan, const int16_t *iscan, const QmVal *qm_ptr,      \
         const QmVal *iqm_ptr
-#else
-#define QUAN_QM_PARAM_LIST                                                   \
-    const TranLow *coeff_ptr, intptr_t n_coeffs, const int16_t *zbin_ptr,    \
-        const int16_t *round_ptr, const int16_t *quant_ptr,                  \
-        const int16_t *quant_shift_ptr, TranLow *qcoeff_ptr,                 \
-        TranLow *dqcoeff_ptr, const int16_t *dequant_ptr, uint16_t *eob_ptr, \
-        const int16_t *scan, const int16_t *iscan, const QmVal *qm_ptr,      \
-        const QmVal *iqm_ptr
-#endif
 
 typedef void (*QuantizeFunc)(QUAN_PARAM_LIST);
 typedef void (*QuantizeHbdFunc)(QUAN_PARAM_LIST, QUAN_HBD_PARAM);
@@ -113,19 +94,8 @@ class QuantizeTest : public ::testing::TestWithParam<ParamType> {
     }
 
     void InitQuantizer() {
-#if CONFIG_EXTQUANT
         svt_av2_build_quantizer(
             bd_, 0, 0, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
-#else
-        PictureParentControlSet pcs;
-        pcs.scs = new SequenceControlSet;
-        pcs.frm_hdr.quantization_params.base_q_idx = 0;
-        pcs.scs->static_config.sharpness = 0;
-        PictureParentControlSet *pcs_ptr = &pcs;
-        svt_av2_build_quantizer(
-            pcs_ptr, bd_, 0, 0, 0, 0, 0, &qtab_->quant, &qtab_->dequant);
-        delete pcs.scs;
-#endif
     }
 
     virtual void QuantizeRun(bool is_loop, int q = 0, int test_num = 1) = 0;
@@ -222,18 +192,11 @@ class QuantizeLbdTest : public QuantizeTest<QuantizeParam, QuantizeFunc> {
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
 
         // Testing uses luminance quantization table
-#if CONFIG_EXTQUANT
         // Testing uses luminance quantization table
         const int32_t *zbin = qtab_->quant.y_zbin[q];
 
         const int32_t *round = 0;
         const int32_t *quant = 0;
-#else
-        const int16_t *zbin = qtab_->quant.y_zbin[q];
-
-        const int16_t *round = 0;
-        const int16_t *quant = 0;
-#endif
         if (type_ == TYPE_B) {
             round = qtab_->quant.y_round[q];
             quant = qtab_->quant.y_quant[q];
@@ -242,13 +205,8 @@ class QuantizeLbdTest : public QuantizeTest<QuantizeParam, QuantizeFunc> {
             quant = qtab_->quant.y_quant_fp[q];
         }
 
-#if CONFIG_EXTQUANT
         const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#else
-        const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
-        const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#endif
 
         for (int i = 0; i < test_num; ++i) {
             if (is_loop)
@@ -307,7 +265,6 @@ TEST_P(QuantizeLbdTest, ZeroInput) {
     QuantizeRun(false);
 }
 
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeLbdTest, DISABLED_LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -334,34 +291,6 @@ TEST_P(QuantizeLbdTest, DISABLED_CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
-#else
-TEST_P(QuantizeLbdTest, LargeNegativeInput) {
-    FillDcLargeNegative();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeLbdTest, DcOnlyInput) {
-    FillDcOnly();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeLbdTest, RandomInput) {
-    QuantizeRun(true, 0, kTestNum);
-}
-
-TEST_P(QuantizeLbdTest, MultipleQ) {
-    for (int q = 0; q < QINDEX_RANGE; ++q) {
-        QuantizeRun(true, q, kTestNum);
-    }
-}
-
-// Force the coeff to be half the value of the dequant.  This exposes a
-// mismatch found in av1_quantize_fp_sse2().
-TEST_P(QuantizeLbdTest, CoeffHalfDequant) {
-    FillCoeff(16);
-    QuantizeRun(false, 25, 1);
-}
-#endif
 
 TEST_P(QuantizeLbdTest, DISABLED_Speed) {
     TranLow *coeff_ptr = coeff_;
@@ -379,19 +308,11 @@ TEST_P(QuantizeLbdTest, DISABLED_Speed) {
 
     // Testing uses luminance quantization table
     const int q = 22;
-#if CONFIG_EXTQUANT
     const int32_t *zbin = qtab_->quant.y_zbin[q];
     const int32_t *round_fp = qtab_->quant.y_round_fp[q];
     const int32_t *quant_fp = qtab_->quant.y_quant_fp[q];
     const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
     const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#else
-    const int16_t *zbin = qtab_->quant.y_zbin[q];
-    const int16_t *round_fp = qtab_->quant.y_round_fp[q];
-    const int16_t *quant_fp = qtab_->quant.y_quant_fp[q];
-    const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
-    const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#endif
     const int kNumTests = 5000000;
     double time_c, time_o;
     uint64_t start_time_seconds, start_time_useconds;
@@ -477,19 +398,11 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
         // Testing uses 2-D DCT scan order table
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
 
-#if CONFIG_EXTQUANT
         // Testing uses luminance quantization table
         const int32_t *zbin = qtab_->quant.y_zbin[q];
 
         const int32_t *round = 0;
         const int32_t *quant = 0;
-#else
-        // Testing uses luminance quantization table
-        const int16_t *zbin = qtab_->quant.y_zbin[q];
-
-        const int16_t *round = 0;
-        const int16_t *quant = 0;
-#endif
         if (type_ == TYPE_B) {
             round = qtab_->quant.y_round[q];
             quant = qtab_->quant.y_quant[q];
@@ -498,13 +411,8 @@ class QuantizeHbdTest : public QuantizeTest<QuantizeHbdParam, QuantizeHbdFunc> {
             quant = qtab_->quant.y_quant_fp[q];
         }
 
-#if CONFIG_EXTQUANT
         const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#else
-        const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
-        const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#endif
 
         for (int i = 0; i < test_num; ++i) {
             if (is_loop)
@@ -564,7 +472,6 @@ TEST_P(QuantizeHbdTest, ZeroInput) {
     QuantizeRun(false);
 }
 
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeHbdTest, DISABLED_LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -591,34 +498,6 @@ TEST_P(QuantizeHbdTest, DISABLED_CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
-#else
-TEST_P(QuantizeHbdTest, LargeNegativeInput) {
-    FillDcLargeNegative();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeHbdTest, DcOnlyInput) {
-    FillDcOnly();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeHbdTest, RandomInput) {
-    QuantizeRun(true, 0, kTestNum);
-}
-
-TEST_P(QuantizeHbdTest, MultipleQ) {
-    for (int q = 0; q < QINDEX_RANGE; ++q) {
-        QuantizeRun(true, q, kTestNum);
-    }
-}
-
-// Force the coeff to be half the value of the dequant.  This exposes a
-// mismatch found in av1_quantize_fp_sse2().
-TEST_P(QuantizeHbdTest, CoeffHalfDequant) {
-    FillCoeff(16);
-    QuantizeRun(false, 25, 1);
-}
-#endif
 
 TEST_P(QuantizeHbdTest, DISABLED_Speed) {
     TranLow *coeff_ptr = coeff_;
@@ -636,19 +515,11 @@ TEST_P(QuantizeHbdTest, DISABLED_Speed) {
 
     // Testing uses luminance quantization table
     const int q = 22;
-#if CONFIG_EXTQUANT
     const int32_t *zbin = qtab_->quant.y_zbin[q];
     const int32_t *round_fp = qtab_->quant.y_round_fp[q];
     const int32_t *quant_fp = qtab_->quant.y_quant_fp[q];
     const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
     const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#else
-    const int16_t *zbin = qtab_->quant.y_zbin[q];
-    const int16_t *round_fp = qtab_->quant.y_round_fp[q];
-    const int16_t *quant_fp = qtab_->quant.y_quant_fp[q];
-    const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
-    const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#endif
     const int kNumTests = 5000000;
     double time_c, time_o;
     uint64_t start_time_seconds, start_time_useconds;
@@ -740,7 +611,6 @@ class QuantizeQmTest : public QuantizeTest<QuantizeQmParam, QuantizeQmFunc> {
 
         // Testing uses 2-D DCT scan order table
         const ScanOrder *const sc = get_scan_order(tx_size_, DCT_DCT);
-#if CONFIG_EXTQUANT
         // Testing uses luminance quantization table
         const int32_t *zbin = qtab_->quant.y_zbin[q];
 
@@ -750,17 +620,6 @@ class QuantizeQmTest : public QuantizeTest<QuantizeQmParam, QuantizeQmFunc> {
 
         const int32_t *quant_shift = qtab_->quant.y_quant_shift[q];
         const int32_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#else
-        // Testing uses luminance quantization table
-        const int16_t *zbin = qtab_->quant.y_zbin[q];
-
-        // ASSERT_EQ(type_ == TYPE_FP);
-        const int16_t *round = qtab_->quant.y_round_fp[q];
-        const int16_t *quant = qtab_->quant.y_quant_fp[q];
-
-        const int16_t *quant_shift = qtab_->quant.y_quant_shift[q];
-        const int16_t *dequant = qtab_->dequant.y_dequant_qtx[q];
-#endif
 
         const TxSize qm_tx_size = av1_get_adjusted_tx_size(tx_size_);
         const QmVal *qm_ptr = qmatrix_[qm_level_][0][qm_tx_size];
@@ -895,7 +754,6 @@ TEST_P(QuantizeQmTest, ZeroInput) {
     QuantizeRun(false);
 }
 
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeQmTest, DISABLED_LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -922,34 +780,6 @@ TEST_P(QuantizeQmTest, DISABLED_CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
-#else
-TEST_P(QuantizeQmTest, LargeNegativeInput) {
-    FillDcLargeNegative();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeQmTest, DcOnlyInput) {
-    FillDcOnly();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeQmTest, RandomInput) {
-    QuantizeRun(true, 0, kTestNum);
-}
-
-TEST_P(QuantizeQmTest, MultipleQ) {
-    for (int q = 0; q < QINDEX_RANGE; ++q) {
-        QuantizeRun(true, q, kTestNum);
-    }
-}
-
-// Force the coeff to be half the value of the dequant.  This exposes a
-// mismatch found in av1_quantize_fp_sse2().
-TEST_P(QuantizeQmTest, CoeffHalfDequant) {
-    FillCoeff(16);
-    QuantizeRun(false, 25, 1);
-}
-#endif
 
 using QuantizeQmHbdTest = QuantizeQmTest;
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(QuantizeQmHbdTest);
@@ -959,7 +789,6 @@ TEST_P(QuantizeQmHbdTest, ZeroInput) {
     QuantizeRun(false);
 }
 
-#if CONFIG_EXTQUANT
 TEST_P(QuantizeQmHbdTest, DISABLED_LargeNegativeInput) {
     FillDcLargeNegative();
     QuantizeRun(false, 0, 1);
@@ -986,34 +815,6 @@ TEST_P(QuantizeQmHbdTest, DISABLED_CoeffHalfDequant) {
     FillCoeff(16);
     QuantizeRun(false, 25, 1);
 }
-#else
-TEST_P(QuantizeQmHbdTest, LargeNegativeInput) {
-    FillDcLargeNegative();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeQmHbdTest, DcOnlyInput) {
-    FillDcOnly();
-    QuantizeRun(false, 0, 1);
-}
-
-TEST_P(QuantizeQmHbdTest, RandomInput) {
-    QuantizeRun(true, 0, kTestNum);
-}
-
-TEST_P(QuantizeQmHbdTest, MultipleQ) {
-    for (int q = 0; q < QINDEX_RANGE; ++q) {
-        QuantizeRun(true, q, kTestNum);
-    }
-}
-
-// Force the coeff to be half the value of the dequant.  This exposes a
-// mismatch found in av1_quantize_fp_sse2().
-TEST_P(QuantizeQmHbdTest, CoeffHalfDequant) {
-    FillCoeff(16);
-    QuantizeRun(false, 25, 1);
-}
-#endif
 
 const QuantizeParam kQParamArrayAvx2[] = {
     make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_sse4_1,
@@ -1196,75 +997,6 @@ INSTANTIATE_TEST_SUITE_P(AVX2, QuantizeQmHbdTest,
 #endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif  // ARCH_X86_64
 
-#if !CONFIG_EXTQUANT
-#ifdef ARCH_AARCH64
-const QuantizeParam kQParamArrayNeon[] = {
-    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X16), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_4X16), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X4), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_32X8), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_c, &svt_av2_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_8X32), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_neon,
-               static_cast<TxSize>(SV1_TX_32X32), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_neon,
-               static_cast<TxSize>(SV1_TX_16X64), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_32x32_c, &svt_av2_quantize_fp_32x32_neon,
-               static_cast<TxSize>(SV1_TX_64X16), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_quantize_fp_64x64_c, &svt_av2_quantize_fp_64x64_neon,
-               static_cast<TxSize>(SV1_TX_64X64), TYPE_FP, SVT_EIGHT_BIT)};
-
-INSTANTIATE_TEST_SUITE_P(NEON, QuantizeLbdTest,
-                         ::testing::ValuesIn(kQParamArrayNeon));
-
-#if CONFIG_ENABLE_HIGH_BIT_DEPTH
-const QuantizeHbdParam kQHbdParamArrayNeon[] = {
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X16), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_4X16), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X4), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_32X8), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_8X32), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_64X64), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X16), TYPE_FP, SVT_TEN_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_4X16), TYPE_FP, SVT_TEN_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X4), TYPE_FP, SVT_TEN_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_32X8), TYPE_FP, SVT_TEN_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_8X32), TYPE_FP, SVT_TEN_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_64X64), TYPE_FP, SVT_EIGHT_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X16), TYPE_FP, SVT_TWELVE_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_4X16), TYPE_FP, SVT_TWELVE_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_16X4), TYPE_FP, SVT_TWELVE_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_32X8), TYPE_FP, SVT_TWELVE_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_8X32), TYPE_FP, SVT_TWELVE_BIT),
-    make_tuple(&svt_av2_highbd_quantize_fp_c, &svt_av2_highbd_quantize_fp_neon,
-               static_cast<TxSize>(SV1_TX_64X64), TYPE_FP, SVT_TWELVE_BIT)};
-
-INSTANTIATE_TEST_SUITE_P(NEON, QuantizeHbdTest,
-                         ::testing::ValuesIn(kQHbdParamArrayNeon));
-#endif  // CONFIG_ENABLE_HIGH_BIT_DEPTH
-#endif  // ARCH_AARCH64
-#endif  // CONFIX_EXTQUANT
 
 using ComputeCulLevelFunc = uint8_t (*)(const int16_t *const scan,
                                         const int32_t *const quant_coeff,

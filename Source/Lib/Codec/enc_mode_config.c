@@ -19,7 +19,7 @@ void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, ui
                                              uint32_t encoder_bit_depth) {
     if (enable_qp_based_th_scaling) {
         // Convert internal offset qindex back to external domain (0-255) before computing QP
-        const uint32_t offset          = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
+        const int32_t  offset          = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
         const uint32_t external_qindex = qindex - offset;
         const uint16_t qp              = external_qindex >> 2; // Now guarantees 0-63 range
         // limit scaling for low QPs to avoid extreme actions.
@@ -2716,13 +2716,8 @@ static bool dimensions_require_8x8(const uint16_t aligned_width, const uint16_t 
 // Some MD heuristics were tuned against the legacy 0..63 QP scale. Normalize EXTQUANT qindex to
 // the 8-bit qindex domain before using qindex / 4 as a legacy-QP approximation.
 static uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth) {
-#if CONFIG_EXTQUANT
     const int32_t qindex_offset = bit_depth > SVT_EIGHT_BIT ? MAXQ_OFFSET * ((int32_t)bit_depth - SVT_EIGHT_BIT) : 0;
     return (uint32_t)CLIP3(MINQ, MAXQ_8_BITS, (int32_t)qindex - qindex_offset);
-#else
-    (void)bit_depth;
-    return qindex;
-#endif
 }
 
 static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisionContext* ctx,

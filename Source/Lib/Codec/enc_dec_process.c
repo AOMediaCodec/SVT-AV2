@@ -145,10 +145,19 @@ static void reset_enc_dec(EncDecContext* ed_ctx, PictureControlSet* pcs, Sequenc
     ed_ctx->is_16bit        = scs->is_16bit_pipeline;
     ed_ctx->bit_depth       = scs->static_config.encoder_bit_depth;
     uint16_t tile_group_idx = ed_ctx->tile_group_index;
-    ed_ctx->pic_rdmult[SVT_8_BIT_MD] = svt_av2_compute_md_lambda(
-        pcs, pcs->ppcs->frm_hdr.quantization_params.base_q_idx, SVT_EIGHT_BIT);
-    ed_ctx->pic_rdmult[SVT_10_BIT_MD] =
-        svt_av2_compute_md_lambda(pcs, pcs->ppcs->frm_hdr.quantization_params.base_q_idx, SVT_TEN_BIT) << 4;
+    ed_ctx->pic_rdmult[SVT_8_BIT_MD] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+        pcs->ppcs->av2_cm,
+        pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
+        pcs->scs->allintra ? 0 : 1,
+        pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+        SVT_EIGHT_BIT);
+    ed_ctx->pic_rdmult[SVT_10_BIT_MD] = (uint32_t)av2_compute_rd_mult_based_on_qindex_bit_depth(
+                                            pcs->ppcs->av2_cm,
+                                            pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
+                                            pcs->scs->allintra ? 0 : 1,
+                                            pcs->scs->static_config.pred_structure == 1 ? 0 : 1,
+                                            SVT_TEN_BIT)
+        << 4;
     if (segment_index == 0) {
         if (ed_ctx->tile_group_index == 0) {
             reset_segmentation_map(pcs->segmentation_neighbor_map);
@@ -1989,14 +1998,8 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
     if (*do_recode) {
         ppcs->loop_count++;
 
-#if CONFIG_EXTQUANT
         frm_hdr->quantization_params.base_q_idx = (uint16_t)CLIP3(
             (int32_t)scs->static_config.min_qp_allowed, (int32_t)scs->static_config.max_qp_allowed, q);
-
-#else
-        frm_hdr->quantization_params.base_q_idx = (uint8_t)CLIP3(
-            (int32_t)scs->static_config.min_qp_allowed, (int32_t)scs->static_config.max_qp_allowed, q);
-#endif
 
         // set initial SB base_q_idx values
         pcs->ppcs->frm_hdr.delta_q_params.delta_q_present = 0;
@@ -2286,11 +2289,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         }
 
                         // Configure the SB
-                        svt_aom_mode_decision_configure_sb(
-                            ed_ctx->md_ctx,
-                            pcs,
-                            sb_ptr->qindex,
-                            svt_aom_get_me_qindex(pcs, sb_ptr, scs->seq_header.sb_size == SV1_BLOCK_128X128));
+                        svt_aom_mode_decision_configure_sb(ed_ctx->md_ctx, pcs, sb_ptr->qindex);
                         // signals set once per SB (i.e. not per PD)
                         svt_aom_sig_deriv_enc_dec_common(scs, pcs, ed_ctx->md_ctx);
 

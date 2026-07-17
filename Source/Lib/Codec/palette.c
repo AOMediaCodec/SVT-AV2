@@ -269,11 +269,7 @@ void svt_aom_get_block_dimensions(BlockSize bsize, int plane, const MacroBlockD*
 // Bias toward using colors in the cache.
 // TODO: Try other schemes to improve compression.
 static AOM_INLINE void optimize_palette_colors(uint16_t* color_cache, int n_cache, int n_colors, int stride,
-#if CONFIG_EXTQUANT
                                                int* centroids, int bit_depth, uint16_t qp_index) {
-#else
-                                               int* centroids, int bit_depth, uint8_t qp_index) {
-#endif
     if (n_cache <= 0) {
         return;
     }

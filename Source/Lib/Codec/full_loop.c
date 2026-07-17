@@ -28,19 +28,11 @@ uint64_t svt_spatial_full_distortion_ssim_kernel(uint8_t* input, uint32_t input_
                                                  uint8_t* recon, int32_t recon_offset, uint32_t recon_stride,
                                                  uint32_t area_width, uint32_t area_height, bool hbd, double ac_bias);
 
-#if CONFIG_EXTQUANT
 void svt_aom_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                           const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                           TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
                           const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                           const int32_t log_scale) {
-#else
-void svt_aom_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
-                          const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                          TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr, uint16_t* eob_ptr,
-                          const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
-                          const int32_t log_scale) {
-#endif
     const int32_t zbins[2]  = {ROUND_POWER_OF_TWO(zbin_ptr[0], log_scale), ROUND_POWER_OF_TWO(zbin_ptr[1], log_scale)};
     const int32_t nzbins[2] = {zbins[0] * -1, zbins[1] * -1};
     intptr_t      non_zero_count = n_coeffs, eob = -1;
@@ -79,11 +71,7 @@ void svt_aom_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int
             qcoeff_ptr[rc]        = (tmp32 ^ coeff_sign) - coeff_sign;
             const int32_t iwt     = iqm_ptr != NULL ? iqm_ptr[rc] : (1 << AOM_QM_BITS);
             const int32_t dequant = (dequant_ptr[rc != 0] * iwt + (1 << (AOM_QM_BITS - 1))) >> AOM_QM_BITS;
-#if CONFIG_EXTQUANT
             const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64(tmp32 * dequant, QUANT_TABLE_BITS) >> log_scale;
-#else
-            const TranLow abs_dqcoeff = (tmp32 * dequant) >> log_scale;
-#endif
             dqcoeff_ptr[rc] = (TranLow)((abs_dqcoeff ^ coeff_sign) - coeff_sign);
 
             if (tmp32) {
@@ -94,19 +82,11 @@ void svt_aom_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int
     *eob_ptr = (uint16_t)(eob + 1);
 }
 
-#if CONFIG_EXTQUANT
 void svt_aom_highbd_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
                                  const QmVal* iqm_ptr, const int32_t log_scale) {
-#else
-void svt_aom_highbd_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
-                                 const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
-                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
-                                 const QmVal* iqm_ptr, const int32_t log_scale) {
-#endif
     intptr_t eob = -1;
     (void)iscan;
 
@@ -145,11 +125,7 @@ void svt_aom_highbd_quantize_b_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
         const int32_t abs_qcoeff = (int32_t)((tmp2 * quant_shift_ptr[rc != 0]) >> (16 - log_scale + AOM_QM_BITS));
         qcoeff_ptr[rc]           = (TranLow)((abs_qcoeff ^ coeff_sign) - coeff_sign);
         int32_t dequant          = (dequant_ptr[rc != 0] * iwt + (1 << (AOM_QM_BITS - 1))) >> AOM_QM_BITS;
-#if CONFIG_EXTQUANT
         const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64(abs_qcoeff * dequant, QUANT_TABLE_BITS) >> log_scale;
-#else
-        const TranLow abs_dqcoeff = (abs_qcoeff * dequant) >> log_scale;
-#endif
         dqcoeff_ptr[rc] = (TranLow)((abs_dqcoeff ^ coeff_sign) - coeff_sign);
         if (abs_qcoeff) {
             eob = idx_arr[i];
@@ -243,58 +219,36 @@ static void av1_quantize_b_facade_ii(const TranLow* coeff_ptr, intptr_t n_coeffs
     assert(qparam->log_scale <= 2);
 }
 
-#if CONFIG_EXTQUANT
 static void quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
                                  const QmVal* iqm_ptr, int log_scale) {
-#else
-static void quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
-                                 const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
-                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
-                                 const QmVal* iqm_ptr, int log_scale) {
-#endif
     int       i, eob = -1;
     const int rounding[2] = {ROUND_POWER_OF_TWO(round_ptr[0], log_scale), ROUND_POWER_OF_TWO(round_ptr[1], log_scale)};
     (void)zbin_ptr;
     (void)quant_shift_ptr;
     (void)iscan;
-#if CONFIG_EXTQUANT
     const int shift = 16 - log_scale + QUANT_FP_BITS;
-#endif
     memset(qcoeff_ptr, 0, n_coeffs * sizeof(*qcoeff_ptr));
     memset(dqcoeff_ptr, 0, n_coeffs * sizeof(*dqcoeff_ptr));
 
     if (qm_ptr == NULL && iqm_ptr == NULL) {
         for (i = 0; i < n_coeffs; i++) {
             const int rc = scan[i];
-#if CONFIG_EXTQUANT
             const int32_t thresh = (int32_t)ROUND_POWER_OF_TWO(dequant_ptr[rc != 0], QUANT_TABLE_BITS);
-#else
-            const int32_t thresh = (int32_t)(dequant_ptr[rc != 0]);
-#endif
             const int coeff      = coeff_ptr[rc];
             const int coeff_sign = coeff < 0 ? -1 : 0;
             int64_t   abs_coeff  = (coeff ^ coeff_sign) - coeff_sign;
             int       tmp32      = 0;
             if ((abs_coeff << (1 + log_scale)) >= thresh) {
                 abs_coeff = clamp64(abs_coeff + rounding[rc != 0], INT16_MIN, INT16_MAX);
-#if CONFIG_EXTQUANT
                 tmp32 = (int)((abs_coeff * quant_ptr[rc != 0]) >> (shift));
-#else
-                tmp32 = (int)((abs_coeff * quant_ptr[rc != 0]) >> (16 - log_scale));
-#endif
                 if (tmp32) {
                     qcoeff_ptr[rc] = (tmp32 ^ coeff_sign) - coeff_sign;
-#if CONFIG_EXTQUANT
                     const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64((TranHigh)tmp32 * dequant_ptr[rc != 0],
                                                                                QUANT_TABLE_BITS) >>
                         log_scale;
-#else
-                    const TranLow abs_dqcoeff = (tmp32 * dequant_ptr[rc != 0]) >> log_scale;
-#endif
                     dqcoeff_ptr[rc] = (abs_dqcoeff ^ coeff_sign) - coeff_sign;
                 }
             }
@@ -314,27 +268,15 @@ static void quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
             const int   coeff_sign = coeff < 0 ? -1 : 0;
             int64_t     abs_coeff  = (coeff ^ coeff_sign) - coeff_sign;
             int         tmp32      = 0;
-#if CONFIG_EXTQUANT
             if ((((TranHigh)abs_coeff * wt) << QUANT_TABLE_BITS) >=
                 ((TranHigh)dequant_ptr[rc != 0] << (AOM_QM_BITS - (1 + log_scale)))) {
-#else
-            if (abs_coeff * wt >= (dequant_ptr[rc != 0] << (AOM_QM_BITS - (1 + log_scale)))) {
-#endif
                 abs_coeff += rounding[rc != 0];
                 abs_coeff = clamp64(abs_coeff, INT16_MIN, INT16_MAX);
-#if CONFIG_EXTQUANT
                 tmp32 = (int)((abs_coeff * wt * quant_ptr[rc != 0]) >> (shift + AOM_QM_BITS));
-#else
-                tmp32 = (int)((abs_coeff * wt * quant_ptr[rc != 0]) >> (16 - log_scale + AOM_QM_BITS));
-#endif
                 qcoeff_ptr[rc] = (tmp32 ^ coeff_sign) - coeff_sign;
-#if CONFIG_EXTQUANT
                 const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64((TranHigh)tmp32 * dequant,
                                                                            QUANT_TABLE_BITS) >>
                     log_scale;
-#else
-                const TranLow abs_dqcoeff = (tmp32 * dequant) >> log_scale;
-#endif
                 dqcoeff_ptr[rc] = (abs_dqcoeff ^ coeff_sign) - coeff_sign;
             }
 
@@ -346,17 +288,10 @@ static void quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
     *eob_ptr = eob + 1;
 }
 
-#if CONFIG_EXTQUANT
 void svt_av2_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                            const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                            TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
                            const int16_t* scan, const int16_t* iscan) {
-#else
-void svt_av2_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
-                           const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                           TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr, uint16_t* eob_ptr,
-                           const int16_t* scan, const int16_t* iscan) {
-#endif
     quantize_fp_helper_c(coeff_ptr,
                          n_coeffs,
                          zbin_ptr,
@@ -374,19 +309,11 @@ void svt_av2_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const in
                          0);
 }
 
-#if CONFIG_EXTQUANT
 void svt_av2_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                               const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                               TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
                               const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                               int16_t log_scale) {
-#else
-void svt_av2_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
-                              const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                              TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr, uint16_t* eob_ptr,
-                              const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
-                              int16_t log_scale) {
-#endif
     quantize_fp_helper_c(coeff_ptr,
                          n_coeffs,
                          zbin_ptr,
@@ -404,28 +331,15 @@ void svt_av2_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const
                          log_scale);
 }
 
-#if CONFIG_EXTQUANT
 static void highbd_quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
                                         const int32_t* round_ptr, const int32_t* quant_ptr,
                                         const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
                                         const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
                                         const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
                                         int16_t log_scale) {
-#else
-static void highbd_quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t count, const int16_t* zbin_ptr,
-                                        const int16_t* round_ptr, const int16_t* quant_ptr,
-                                        const int16_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
-                                        const int16_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                                        const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr,
-                                        int16_t log_scale) {
-#endif
     int i;
     int eob = -1;
-#if CONFIG_EXTQUANT
     const int shift = 16 - log_scale + QUANT_FP_BITS;
-#else
-    const int shift = 16 - log_scale;
-#endif
     (void)zbin_ptr;
     (void)quant_shift_ptr;
     (void)iscan;
@@ -441,22 +355,14 @@ static void highbd_quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t count
             const int     dequant    = (dequant_ptr[rc != 0] * iwt + (1 << (AOM_QM_BITS - 1))) >> AOM_QM_BITS;
             const int     coeff_sign = coeff < 0 ? -1 : 0;
             const int64_t abs_coeff  = (coeff ^ coeff_sign) - coeff_sign;
-#if CONFIG_EXTQUANT
             if ((((TranHigh)abs_coeff * wt) << QUANT_TABLE_BITS) >=
                 ((TranHigh)dequant_ptr[rc != 0] << (AOM_QM_BITS - (1 + log_scale)))) {
-#else
-            if (abs_coeff * wt >= (dequant_ptr[rc != 0] << (AOM_QM_BITS - (1 + log_scale)))) {
-#endif
                 const int64_t tmp        = abs_coeff + ROUND_POWER_OF_TWO(round_ptr[rc != 0], log_scale);
                 const int     abs_qcoeff = (int)((tmp * quant_ptr[rc != 0] * wt) >> (shift + AOM_QM_BITS));
                 qcoeff_ptr[rc]           = (TranLow)((abs_qcoeff ^ coeff_sign) - coeff_sign);
-#if CONFIG_EXTQUANT
                 const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64((TranHigh)abs_qcoeff * dequant,
                                                                            QUANT_TABLE_BITS) >>
                     log_scale;
-#else
-                const TranLow abs_dqcoeff = (abs_qcoeff * dequant) >> log_scale;
-#endif
                 dqcoeff_ptr[rc] = (TranLow)((abs_dqcoeff ^ coeff_sign) - coeff_sign);
                 if (abs_qcoeff) {
                     eob = i;
@@ -478,23 +384,15 @@ static void highbd_quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t count
             const int coeff_sign       = coeff < 0 ? -1 : 0;
             const int abs_coeff        = (coeff ^ coeff_sign) - coeff_sign;
             const int log_scaled_round = log_scaled_round_arr[rc01];
-#if CONFIG_EXTQUANT
             if (((TranHigh)abs_coeff << (1 + log_scale + QUANT_TABLE_BITS)) >= (TranHigh)dequant_ptr[rc01]) {
-#else
-            if ((abs_coeff << (1 + log_scale)) >= dequant_ptr[rc01]) {
-#endif
                 const int     quant      = quant_ptr[rc01];
                 const int     dequant    = dequant_ptr[rc01];
                 const int64_t tmp        = (int64_t)abs_coeff + log_scaled_round;
                 const int     abs_qcoeff = (int)((tmp * quant) >> shift);
                 qcoeff_ptr[rc]           = (TranLow)((abs_qcoeff ^ coeff_sign) - coeff_sign);
-#if CONFIG_EXTQUANT
                 const TranLow abs_dqcoeff = (TranLow)ROUND_POWER_OF_TWO_64((TranHigh)abs_qcoeff * dequant,
                                                                            QUANT_TABLE_BITS) >>
                     log_scale;
-#else
-                const TranLow abs_dqcoeff = (abs_qcoeff * dequant) >> log_scale;
-#endif
                 if (abs_qcoeff) {
                     eob = i;
                 }
@@ -508,17 +406,10 @@ static void highbd_quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t count
     *eob_ptr = eob + 1;
 }
 
-#if CONFIG_EXTQUANT
 void svt_av2_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
                                   const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                   TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                   uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
-#else
-void svt_av2_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, const int16_t* zbin_ptr,
-                                  const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
-                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
-#endif
     highbd_quantize_fp_helper_c(coeff_ptr,
                                 count,
                                 zbin_ptr,
@@ -535,17 +426,10 @@ void svt_av2_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, cons
                                 NULL,
                                 log_scale);
 }
-#if CONFIG_EXTQUANT
 void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
-#else
-void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
-                                 const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
-                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
-#endif
     quantize_fp_helper_c(coeff_ptr,
                          n_coeffs,
                          zbin_ptr,
@@ -562,17 +446,10 @@ void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, co
                          NULL,
                          1);
 }
-#if CONFIG_EXTQUANT
 void svt_av2_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
-#else
-void svt_av2_quantize_fp_64x64_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int16_t* zbin_ptr,
-                                 const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                                 TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
-                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan) {
-#endif
     quantize_fp_helper_c(coeff_ptr,
                          n_coeffs,
                          zbin_ptr,
@@ -701,19 +578,11 @@ void svt_av2_highbd_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coef
     }
 }
 #endif
-#if CONFIG_EXTQUANT
 void svt_av2_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
                                      const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                      TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
                                      uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
                                      const QmVal* iqm_ptr, int16_t log_scale) {
-#else
-void svt_av2_highbd_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t count, const int16_t* zbin_ptr,
-                                     const int16_t* round_ptr, const int16_t* quant_ptr, const int16_t* quant_shift_ptr,
-                                     TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int16_t* dequant_ptr,
-                                     uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr,
-                                     const QmVal* iqm_ptr, int16_t log_scale) {
-#endif
     highbd_quantize_fp_helper_c(coeff_ptr,
                                 count,
                                 zbin_ptr,
@@ -750,11 +619,7 @@ static INLINE int get_coeff_cost_eob(int ci, TranLow abs_qc, int sign, int coeff
 
 static AOM_FORCE_INLINE void update_coeff_eob(int* accu_rate, int64_t* accu_dist, uint16_t* eob, int* nz_num,
                                               int* nz_ci, int si, TxSize tx_size, TxClass tx_class, int bwl, int height,
-#if CONFIG_EXTQUANT
                                               int dc_sign_ctx, int64_t rdmult, int shift, const int32_t* dequant,
-#else
-                                              int dc_sign_ctx, int64_t rdmult, int shift, const int16_t* dequant,
-#endif
                                               const int16_t* scan, const LvMapEobCost* txb_eob_costs,
                                               const LvMapCoeffCost* txb_costs, const TranLow* tcoeff, TranLow* qcoeff,
                                               TranLow* dqcoeff, uint8_t* levels, int sharpness, const QmVal* iqm_ptr) {
@@ -785,11 +650,7 @@ static AOM_FORCE_INLINE void update_coeff_eob(int* accu_rate, int64_t* accu_dist
 
 static INLINE void update_coeff_general(int* accu_rate, int64_t* accu_dist, int si, int eob, TxSize tx_size,
                                         TxClass tx_class, int bwl, int height, int64_t rdmult, int shift,
-#if CONFIG_EXTQUANT
                                         int dc_sign_ctx, const int32_t* dequant, const int16_t* scan,
-#else
-                                        int dc_sign_ctx, const int16_t* dequant, const int16_t* scan,
-#endif
                                         const LvMapCoeffCost* txb_costs, const TranLow* tcoeff, TranLow* qcoeff,
                                         TranLow* dqcoeff, uint8_t* levels, const QmVal* iqm_ptr) {
     UNUSED(accu_rate);
@@ -814,11 +675,7 @@ static INLINE void update_coeff_general(int* accu_rate, int64_t* accu_dist, int 
 }
 
 static AOM_FORCE_INLINE void update_coeff_simple(int* accu_rate, int si, int eob, TxSize tx_size, TxClass tx_class,
-#if CONFIG_EXTQUANT
                                                  int bwl, int64_t rdmult, int shift, const int32_t* dequant,
-#else
-                                                 int bwl, int64_t rdmult, int shift, const int16_t* dequant,
-#endif
                                                  const int16_t* scan, const LvMapCoeffCost* txb_costs,
                                                  const TranLow* tcoeff, TranLow* qcoeff, TranLow* dqcoeff,
                                                  uint8_t* levels, const QmVal* iqm_ptr) {
@@ -895,20 +752,11 @@ static const int plane_rd_mult[2][REF_TYPES][PLANE_TYPES] = {{{17, 20}, {16, 20}
  * (it performs an early check of whether to zero out each of the non-zero quantized coefficients,
  * and updates the quantized coeffs if it is determined it can be zeroed out).
  */
-#if CONFIG_EXTQUANT
 static INLINE void update_coeff_eob_fast(uint16_t* eob, int shift, const int32_t* dequant_ptr, const int16_t* scan,
-#else
-static INLINE void update_coeff_eob_fast(uint16_t* eob, int shift, const int16_t* dequant_ptr, const int16_t* scan,
-#endif
                                          const TranLow* coeff_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr) {
     int eob_out = *eob;
-#if CONFIG_EXTQUANT
     int zbin[2] = {dequant_ptr[0] + ROUND_POWER_OF_TWO(dequant_ptr[0] * 70, 7 + QUANT_TABLE_BITS),
                    dequant_ptr[1] + ROUND_POWER_OF_TWO(dequant_ptr[1] * 70, 7 + QUANT_TABLE_BITS)};
-#else
-    int zbin[2] = {dequant_ptr[0] + ROUND_POWER_OF_TWO(dequant_ptr[0] * 70, 7),
-                   dequant_ptr[1] + ROUND_POWER_OF_TWO(dequant_ptr[1] * 70, 7)};
-#endif
     for (int i = *eob - 1; i >= 0; i--) {
         const int rc         = scan[i];
         const int qcoeff     = qcoeff_ptr[rc];
@@ -940,13 +788,7 @@ static void svt_av2_optimize_b(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                int16_t dc_sign_context, const TranLow* coeff_ptr, const MacroblockPlane* p,
                                TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, uint16_t* eob, const QuantParam* qparam,
                                TxSize tx_size, TxType tx_type, bool is_inter, uint8_t use_sharpness,
-                               uint8_t delta_q_present,
-#if CONFIG_EXTQUANT
-                               uint16_t qindex,
-#else
-                               uint8_t qindex,
-#endif
-                               uint32_t lambda, int plane) {
+                               uint8_t delta_q_present, uint16_t qindex, uint32_t lambda, int plane) {
     SequenceControlSet*    scs        = pcs->scs;
     bool                   allintra   = scs->allintra;
     bool                   rtc        = scs->static_config.rtc;
@@ -1306,22 +1148,14 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
                   ? qindex
                   : pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
     if (segmentation_qp_offset != 0) {
-#if CONFIG_EXTQUANT
         q_index = CLIP3(0, MAXQ, q_index + segmentation_qp_offset);
-#else
-        q_index = CLIP3(0, 255, q_index + segmentation_qp_offset);
-#endif
     }
     if (component_type != COMPONENT_LUMA) {
         const int8_t offset = (component_type == COMPONENT_CHROMA_CB)
             ? pcs->ppcs->frm_hdr.quantization_params.delta_q_dc[1] // we are assuming delta_q_ac == delta_q_dc
             : pcs->ppcs->frm_hdr.quantization_params.delta_q_dc[2];
         q_index += offset;
-#if CONFIG_EXTQUANT
         q_index = (uint32_t)CLIP3(0, MAXQ, (int32_t)q_index);
-#else
-        q_index = (uint32_t)CLIP3(0, 255, (int32_t)q_index);
-#endif
     }
     if (bit_depth == SVT_EIGHT_BIT) {
         if (component_type == COMPONENT_LUMA) {

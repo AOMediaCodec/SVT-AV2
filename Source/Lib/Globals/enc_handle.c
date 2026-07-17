@@ -3502,7 +3502,7 @@ void set_qp_based_th_scaling_ctrls_all_intra(SequenceControlSet* scs) {
 static void set_param_based_on_input(SequenceControlSet* scs) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
-    const uint32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
+    const int32_t qindex_offset = svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
     set_multi_pass_params(scs);
 
     // resize_mode may be updated,
@@ -4031,7 +4031,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         scs->static_config.chroma_v_ac_qindex_offset = config_struct->chroma_v_ac_qindex_offset;
     }
 
-#if CONFIG_EXTQUANT
     // @Madhu These values need to be tuned. Currently hard coded as 0.
     // AVM settings are listed as comments
     if (input_resolution < INPUT_SIZE_360p_RANGE) {
@@ -4044,7 +4043,6 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         scs->base_y_dc_delta_q  = -4; // -4 (AVM setting)
         scs->base_uv_dc_delta_q = -3; // -3 (AVM setting)
     }
-#endif
 
     memcpy(scs->static_config.lambda_scale_factors,
            config_struct->lambda_scale_factors,
@@ -4166,7 +4164,7 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
         SVT_WARN("Maximum bit rate only supported with tpl on. max bit rate 0 is used instead.\n");
     }
 
-    const int32_t qindex_offset       = (int32_t)svt_av2_get_qindex_bit_depth_offset(config_struct->encoder_bit_depth);
+    const int32_t qindex_offset       = svt_av2_get_qindex_bit_depth_offset(config_struct->encoder_bit_depth);
     scs->static_config.max_qp_allowed = scs->static_config.lossless ? MIN_QINDEX_VALUE
                                                                     : config_struct->max_qp_allowed + qindex_offset;
 

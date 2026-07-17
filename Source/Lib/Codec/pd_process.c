@@ -1251,17 +1251,11 @@ static void setup_sframe_qp(PictureParentControlSet* ppcs) {
     uint8_t             sframe_qindex = scs->static_config.sframe_qp > 0 ? scs->static_config.sframe_qp
                                                                          : get_sframe_qp(&scs->static_config.sframe_posi, pic_num);
     if (sframe_qindex > 0) {
-#if CONFIG_EXTQUANT
         const uint32_t internal_sframe_qindex = sframe_qindex +
             svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth);
         ppcs->frm_hdr.quantization_params.base_q_idx = (uint16_t)CLIP3((int32_t)scs->static_config.min_qp_allowed,
                                                                        (int32_t)scs->static_config.max_qp_allowed,
                                                                        (int32_t)internal_sframe_qindex);
-#else
-        ppcs->frm_hdr.quantization_params.base_q_idx = (uint8_t)CLIP3((int8_t)scs->static_config.min_qp_allowed,
-                                                                      (int8_t)scs->static_config.max_qp_allowed,
-                                                                      (int8_t)sframe_qindex);
-#endif
         ppcs->qp_on_the_fly = true;
     }
     int8_t sframe_qp_offset = scs->static_config.sframe_qp_offset != 0

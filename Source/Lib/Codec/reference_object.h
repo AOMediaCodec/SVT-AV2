@@ -27,11 +27,7 @@ typedef struct ReferenceObject {
 
     Handle   resize_mutex[NUM_RESIZE_SCALES + 1];
     uint64_t ref_poc;
-#if CONFIG_EXTQUANT
     uint16_t base_q_idx;
-#else
-    uint8_t base_q_idx;
-#endif
     SliceType          slice_type;
     uint8_t            intra_coded_area; //percentage of intra coded area 0-100%
     uint8_t            skip_coded_area;

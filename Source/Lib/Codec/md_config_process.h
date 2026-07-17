@@ -36,15 +36,9 @@ SvtErrorType svt_aom_mode_decision_configuration_context_ctor(ThreadContext*   t
                                                               const EncHandle* enc_handle_ptr, int input_index,
                                                               int output_index);
 
-#if CONFIG_EXTQUANT
 void svt_av2_build_quantizer(SvtBitDepth bit_depth, int32_t y_dc_delta_q,
-#else
-void svt_av2_build_quantizer(PictureParentControlSet* pcs, SvtBitDepth bit_depth, int32_t y_dc_delta_q,
-#endif
                              int32_t u_dc_delta_q, int32_t u_ac_delta_q, int32_t v_dc_delta_q, int32_t v_ac_delta_q,
-#if CONFIG_EXTQUANT
                              int base_y_dc_delta_q, int base_uv_dc_delta_q,
-#endif
                              Quants* const quants, SV1_Dequants* const deq);
 
 void* svt_aom_mode_decision_configuration_kernel(void* input_ptr);

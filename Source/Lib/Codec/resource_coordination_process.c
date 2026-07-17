@@ -289,21 +289,13 @@ static void assign_film_grain_random_seed(PictureParentControlSet* pcs) {
         *fgn_random_seed_ptr += 7391;
     }
 }
-#if CONFIG_EXTQUANT
-static uint8_t get_delta_q_res(uint16_t qp, bool enable_variance_boost) {
+
+static uint8_t get_delta_q_res(int32_t qindex, bool enable_variance_boost) {
     uint8_t res = DEFAULT_DELTA_Q_RES;
 
     if (enable_variance_boost) {
+        assert(qindex >= 0);
         // use the sequence q-index value to determine delta_q_res
-        uint16_t qindex = qp;
-#else
-static uint8_t get_delta_q_res(uint8_t qp, bool enable_variance_boost) {
-    uint8_t res = DEFAULT_DELTA_Q_RES;
-
-    if (enable_variance_boost) {
-        // use the sequence q-index value to determine delta_q_res
-        uint8_t qindex = qp;
-#endif
         // determine delta_q_res based on qindex
         // delta q overhead becomes proportionally bigger the higher the qindex,
         // and qstep jumps between qindexes become bigger the lower the qindex
@@ -486,11 +478,7 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     int32_t coef_cdf_category;
 #endif
 
-#if CONFIG_EXTQUANT
     frm_hdr->quantization_params.base_q_idx = 124;
-#else
-    frm_hdr->quantization_params.base_q_idx = 31;
-#endif
     frm_hdr->quantization_params.delta_q_ac[PLANE_Y] = 0;
     frm_hdr->quantization_params.delta_q_dc[PLANE_Y] = pcs->scs->static_config.luma_y_dc_qindex_offset;
     frm_hdr->quantization_params.delta_q_ac[PLANE_U] = pcs->scs->static_config.chroma_u_ac_qindex_offset;
@@ -553,13 +541,8 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     frm_hdr->delta_q_params.delta_q_present   = 1;
     frm_hdr->delta_lf_params.delta_lf_present = 0;
 
-#if CONFIG_EXTQUANT
-    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint16_t)pcs->scs->static_config.qp,
+    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res(pcs->scs->static_config.qp,
                                                           pcs->scs->static_config.enable_variance_boost);
-#else
-    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res((uint8_t)pcs->scs->static_config.qp,
-                                                          pcs->scs->static_config.enable_variance_boost);
-#endif
 
     frm_hdr->delta_lf_params.delta_lf_present = 0;
     frm_hdr->delta_lf_params.delta_lf_res     = 0;
@@ -1343,21 +1326,13 @@ void* svt_aom_resource_coordination_kernel(void* input_ptr) {
                     SVT_WARN("INPUT QP/CRF OUTSIDE OF RANGE\n");
                     pcs->qp_on_the_fly = false;
                 } else {
-#if CONFIG_EXTQUANT
-                    pcs->frm_hdr.quantization_params.base_q_idx =
-                        (uint16_t)(pcs->input_ptr->qp +
-                                   (int32_t)svt_av2_get_qindex_bit_depth_offset(scs->static_config.encoder_bit_depth));
-#else
-                    pcs->frm_hdr.quantization_params.base_q_idx = (uint8_t)pcs->input_ptr->qp;
-#endif
+                    pcs->frm_hdr.quantization_params.base_q_idx = (uint16_t)(pcs->input_ptr->qp +
+                                                                             svt_av2_get_qindex_bit_depth_offset(
+                                                                                 scs->static_config.encoder_bit_depth));
                 }
             } else {
                 pcs->qp_on_the_fly = false;
-#if CONFIG_EXTQUANT
                 pcs->frm_hdr.quantization_params.base_q_idx = (uint16_t)scs->static_config.qp;
-#else
-                pcs->frm_hdr.quantization_params.base_q_idx = (uint8_t)scs->static_config.qp;
-#endif
             }
             pcs->sframe_qp_offset = 0;
 
