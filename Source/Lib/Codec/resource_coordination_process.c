@@ -380,6 +380,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
 #if USE_AV2_PH
     p->enable_parity_hiding = 1;
 #endif
+    p->enable_ibp = 1;
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
