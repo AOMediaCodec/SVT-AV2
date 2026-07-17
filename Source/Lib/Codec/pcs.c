@@ -1345,6 +1345,8 @@ static void init_av2_cm_data(AV2_COMMON* cm) {
     cm->seq_params.enable_ext_partitions         = 0;
     cm->seq_params.enable_uneven_4way_partitions = 0;
     cm->seq_params.max_pb_aspect_ratio_log2_m1   = 2;
+
+    init_ibp_info(cm->ibp_directional_weights);
 }
 
 static SvtErrorType picture_parent_control_set_ctor(PictureParentControlSet* object_ptr, Ptr object_init_data_ptr) {

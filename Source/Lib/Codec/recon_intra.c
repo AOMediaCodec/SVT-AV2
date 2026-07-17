@@ -315,7 +315,7 @@ typedef void (*intra_high_pred_fn)(uint16_t *dst, ptrdiff_t stride,
 static intra_high_pred_fn pred_high[INTRA_MODES][TX_SIZES_ALL];
 static intra_high_pred_fn dc_pred_high[2][2][TX_SIZES_ALL];
 
-// static intra_high_pred_fn ibp_dc_pred_high[2][2][TX_SIZES_ALL];
+static intra_high_pred_fn ibp_dc_pred_high[2][2][TX_SIZES_ALL];
 
 static void init_intra_predictors_internal(void) {
 #define INIT_RECTANGULAR(p, type)             \
@@ -358,10 +358,10 @@ static void init_intra_predictors_internal(void) {
   INIT_ALL_SIZES(dc_pred_high[0][1], highbd_dc_top);
   INIT_ALL_SIZES(dc_pred_high[1][0], highbd_dc_left);
   INIT_ALL_SIZES(dc_pred_high[1][1], highbd_dc);
-  //INIT_ALL_SIZES(ibp_dc_pred_high[0][0], highbd_dc_128);
-  //INIT_ALL_SIZES(ibp_dc_pred_high[0][1], highbd_ibp_dc_top);
-  //INIT_ALL_SIZES(ibp_dc_pred_high[1][0], highbd_ibp_dc_left);
-  //INIT_ALL_SIZES(ibp_dc_pred_high[1][1], highbd_ibp_dc);
+  INIT_ALL_SIZES(ibp_dc_pred_high[0][0], highbd_dc_128);
+  INIT_ALL_SIZES(ibp_dc_pred_high[0][1], highbd_ibp_dc_top);
+  INIT_ALL_SIZES(ibp_dc_pred_high[1][0], highbd_ibp_dc_left);
+  INIT_ALL_SIZES(ibp_dc_pred_high[1][1], highbd_ibp_dc);
 
 #undef INIT_RECTANGULAR
 #undef INIT_ALL_SIZES
@@ -908,54 +908,52 @@ static void highbd_dr_predictor(uint16_t *dst, ptrdiff_t stride,
 }
 
 // Generate the second directional predictor for IBP
-// static void highbd_second_dr_predictor(uint16_t *dst, ptrdiff_t stride,
-//                                        TX_SIZE tx_size, const uint16_t
-//                                        *above, const uint16_t *left, int
-//                                        angle, int bd) {
-//   const int bw = tx_size_wide[tx_size];
-//   const int bh = tx_size_high[tx_size];
+static void highbd_second_dr_predictor(uint16_t *dst, ptrdiff_t stride,
+                                       TX_SIZE tx_size, const uint16_t *above,
+                                       const uint16_t *left, int angle,
+                                       int bd) {
+  const int bw = tx_size_wide[tx_size];
+  const int bh = tx_size_high[tx_size];
 
-//   if (angle > 0 && angle < 90) {
-//     int dy = dr_intra_derivative[90 - angle];
-//     int dx = 1;
-//     av2_highbd_dr_prediction_z3(dst, stride, bw, bh, above, left, dx, dy, bd,
-//                                 0);
-//   } else if (angle > 180 && angle < 270) {
-//     int dx = dr_intra_derivative[angle - 180];
-//     int dy = 1;
-//     av2_highbd_dr_prediction_z1(dst, stride, bw, bh, above, left, dx, dy, bd,
-//                                 0);
-//   }
-// }
+  if (angle > 0 && angle < 90) {
+    int dy = dr_intra_derivative[90 - angle];
+    int dx = 1;
+    av2_highbd_dr_prediction_z3_c(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                  0);
+  } else if (angle > 180 && angle < 270) {
+    int dx = dr_intra_derivative[angle - 180];
+    int dy = 1;
+    av2_highbd_dr_prediction_z1_c(dst, stride, bw, bh, above, left, dx, dy, bd,
+                                  0);
+  }
+}
 
 // Generate the second directional predictor for IBP
-// static void highbd_second_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
-//                                             TX_SIZE tx_size, uint16_t *above,
-//                                             uint16_t *left, int angle, int
-//                                             bd) {
-//   const int bw = tx_size_wide[tx_size];
-//   const int bh = tx_size_high[tx_size];
+static void highbd_second_dr_predictor_idif(uint16_t *dst, ptrdiff_t stride,
+                                            TX_SIZE tx_size, uint16_t *above,
+                                            uint16_t *left, int angle,
+                                            int bd) {
+  const int bw = tx_size_wide[tx_size];
+  const int bh = tx_size_high[tx_size];
 
-//   const int max_base = ((bw + bh) - 1);
+  const int max_base = ((bw + bh) - 1);
 
-//   if (angle > 0 && angle < 90) {
-//     int dy = dr_intra_derivative[90 - angle];
-//     int dx = 1;
-//     left[max_base + 1] = left[max_base];
-//     left[max_base + 2] = left[max_base];
-//     av2_highbd_dr_prediction_z3_idif(dst, stride, bw, bh, above, left, dx,
-//     dy,
-//                                      bd, 0);
-//   } else if (angle > 180 && angle < 270) {
-//     int dx = dr_intra_derivative[angle - 180];
-//     int dy = 1;
-//     above[max_base + 1] = above[max_base];
-//     above[max_base + 2] = above[max_base];
-//     av2_highbd_dr_prediction_z1_idif(dst, stride, bw, bh, above, left, dx,
-//     dy,
-//                                      bd, 0);
-//   }
-// }
+  if (angle > 0 && angle < 90) {
+    int dy = dr_intra_derivative[90 - angle];
+    int dx = 1;
+    left[max_base + 1] = left[max_base];
+    left[max_base + 2] = left[max_base];
+    av2_highbd_dr_prediction_z3_idif_c(dst, stride, bw, bh, above, left, dx,
+                                       dy, bd, 0);
+  } else if (angle > 180 && angle < 270) {
+    int dx = dr_intra_derivative[angle - 180];
+    int dy = 1;
+    above[max_base + 1] = above[max_base];
+    above[max_base + 2] = above[max_base];
+    av2_highbd_dr_prediction_z1_idif_c(dst, stride, bw, bh, above, left, dx,
+                                       dy, bd, 0);
+  }
+}
 
 static int is_smooth(const MB_MODE_INFO *mbmi, int plane, TREE_TYPE tree_type) {
   (void)tree_type;
@@ -1497,23 +1495,23 @@ void av2_build_intra_predictors_high_default(
     int dst_stride, PREDICTION_MODE mode, int p_angle, int angle_delta,
     TX_SIZE tx_size, int disable_edge_filter, int n_top_px, int n_topright_px,
     int n_left_px, int n_bottomleft_px, int plane, int apply_ibp,
-    // const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
+    const IbpWeightsType ibp_weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90],
     uint8_t mrl_index, uint16_t *top_neigh_array, uint16_t *left_neigh_array) {
   (void)mrl_index;
   UNUSED(ref);
   UNUSED(angle_delta);
   UNUSED(disable_edge_filter);
   UNUSED(plane);
-  // MB_MODE_INFO *const mbmi = xd->mi[0];
+  MB_MODE_INFO *const mbmi = xd->mi[0];
   int i;
 
   DECLARE_ALIGNED(16, uint16_t, left_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
   DECLARE_ALIGNED(16, uint16_t, above_data_1st[NUM_INTRA_NEIGHBOUR_PIXELS]);
   memset(above_data_1st, 0x3, sizeof(above_data_1st));
-  // DECLARE_ALIGNED(16, uint16_t, second_pred_data[MAX_TX_SQUARE + 32]);
+  DECLARE_ALIGNED(16, uint16_t, second_pred_data[MAX_TX_SQUARE + 32]);
   uint16_t *const above_row_1st = above_data_1st + 32;
   uint16_t *const left_col_1st = left_data_1st + 32;
-  // uint16_t *const second_pred = second_pred_data + 16;
+  uint16_t *const second_pred = second_pred_data + 16;
 
   const int txwpx = tx_size_wide[tx_size];
   const int txhpx = tx_size_high[tx_size];
@@ -1715,42 +1713,42 @@ void av2_build_intra_predictors_high_default(
       highbd_dr_predictor(dst, dst_stride, tx_size, above_row_1st, left_col_1st,
                           p_angle, xd->bd, 0 /* mrl_index */);
     }
-    // if (apply_ibp && (angle_delta % 2 == 0) && plane == PLANE_TYPE_Y) {
-    //   if (p_angle > 0 && p_angle < 90) {
-    //     int mode_index = angle_to_mode_index[p_angle];
-    //     if (is_ibp_enabled[mode_index]) {
-    //       if (plane == AVM_PLANE_Y) {
-    //         highbd_second_dr_predictor_idif(second_pred, txwpx, tx_size,
-    //                                         above_row_1st, left_col_1st,
-    //                                         p_angle, xd->bd);
-    //       } else {
-    //         highbd_second_dr_predictor(second_pred, txwpx, tx_size,
-    //                                    above_row_1st, left_col_1st, p_angle,
-    //                                    xd->bd);
-    //       }
-    //       av2_highbd_ibp_dr_prediction_z1_c(ibp_weights, mode_index, dst,
-    //                                         dst_stride, second_pred, txwpx,
-    //                                         txwpx, txhpx);
-    //     }
-    //   }
-    //   if (p_angle > 180 && p_angle < 270) {
-    //     int mode_index = angle_to_mode_index[270 - p_angle];
-    //     if (is_ibp_enabled[mode_index]) {
-    //       if (plane == AVM_PLANE_Y) {
-    //         highbd_second_dr_predictor_idif(second_pred, txwpx, tx_size,
-    //                                         above_row_1st, left_col_1st,
-    //                                         p_angle, xd->bd);
-    //       } else {
-    //         highbd_second_dr_predictor(second_pred, txwpx, tx_size,
-    //                                    above_row_1st, left_col_1st, p_angle,
-    //                                    xd->bd);
-    //       }
-    //       av2_highbd_ibp_dr_prediction_z3_c(ibp_weights, mode_index, dst,
-    //                                         dst_stride, second_pred, txwpx,
-    //                                         txwpx, txhpx);
-    //     }
-    //   }
-    // }
+    if (apply_ibp && (angle_delta % 2 == 0) && plane == PLANE_TYPE_Y) {
+      if (p_angle > 0 && p_angle < 90) {
+        int mode_index = angle_to_mode_index[p_angle];
+        if (is_ibp_enabled[mode_index]) {
+          if (plane == AVM_PLANE_Y) {
+            highbd_second_dr_predictor_idif(second_pred, txwpx, tx_size,
+                                            above_row_1st, left_col_1st,
+                                            p_angle, xd->bd);
+          } else {
+            highbd_second_dr_predictor(second_pred, txwpx, tx_size,
+                                       above_row_1st, left_col_1st, p_angle,
+                                       xd->bd);
+          }
+          av2_highbd_ibp_dr_prediction_z1_c(ibp_weights, mode_index, dst,
+                                            dst_stride, second_pred, txwpx,
+                                            txwpx, txhpx);
+        }
+      }
+      if (p_angle > 180 && p_angle < 270) {
+        int mode_index = angle_to_mode_index[270 - p_angle];
+        if (is_ibp_enabled[mode_index]) {
+          if (plane == AVM_PLANE_Y) {
+            highbd_second_dr_predictor_idif(second_pred, txwpx, tx_size,
+                                            above_row_1st, left_col_1st,
+                                            p_angle, xd->bd);
+          } else {
+            highbd_second_dr_predictor(second_pred, txwpx, tx_size,
+                                       above_row_1st, left_col_1st, p_angle,
+                                       xd->bd);
+          }
+          av2_highbd_ibp_dr_prediction_z3_c(ibp_weights, mode_index, dst,
+                                            dst_stride, second_pred, txwpx,
+                                            txwpx, txhpx);
+        }
+      }
+    }
     return;
   }
   // predict
@@ -1764,11 +1762,11 @@ void av2_build_intra_predictors_high_default(
     dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](
         dst, dst_stride, above_row_1st, left_col_1st, xd->bd);
 
-    // if (apply_ibp && ((plane == 0) || (mbmi->uv_mode != UV_CFL_PRED)) &&
-    //     ((n_left_px > 0) || (n_top_px > 0))) {
-    //   ibp_dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](
-    //       dst, dst_stride, above_row_1st, left_col_1st, xd->bd);
-    //}
+    if (apply_ibp && ((plane == 0) || (mbmi->uv_mode != UV_CFL_PRED)) &&
+        ((n_left_px > 0) || (n_top_px > 0))) {
+      ibp_dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](
+          dst, dst_stride, above_row_1st, left_col_1st, xd->bd);
+    }
   } else {
     pred_high[mode][tx_size](dst, dst_stride, above_row_1st, left_col_1st,
                              xd->bd);
@@ -1846,9 +1844,8 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   const int bottom_available =
       (yd > 0) && (mi_row + ((row_off + txh) << ss_y) < xd->tile.mi_row_end);
 
-  // const bool is_ibp_allowed_blk_sz = tx_size != TX_4X4;
-  const int apply_ibp =
-      0;  // cm->seq_params.enable_ibp && is_ibp_allowed_blk_sz;
+  const bool is_ibp_allowed_blk_sz = tx_size != TX_4X4;
+  const int apply_ibp = cm->seq_params.enable_ibp && is_ibp_allowed_blk_sz;
   const int is_dr_mode = av2_is_directional_mode(mode);
   const int use_intra_dip = 0;  // mbmi->use_intra_dip && plane == PLANE_TYPE_Y;
   int need_top_right =
@@ -1926,6 +1923,7 @@ void av2_predict_intra_block(const AV2_COMMON *cm, const MACROBLOCKD *xd,
         n_topright_px, have_left ? AVMMIN(txhpx, yd + txhpx) : 0,
         n_bottomleft_px, plane,
         apply_ibp,  // 0,
+        cm->ibp_directional_weights,
         0 /* mrl_index */, top_neigh_array, left_neigh_array);
   }
 }

@@ -35,7 +35,7 @@
 #include "avm_compat/av2/common/tile_common.h"
 //#include "av2/common/timing.h"               // SVT2: not available
 #include "avm_compat/av2/common/odintrin.h"
-//#include "av2/common/warped_motion.h"        // SVT2: not available
+#include "avm_compat/av2/common/avm_warped_motion.h"
 //#include "av2/encoder/hash_motion.h"         // SVT2: not available
 #include "avm_compat/avm_dsp/grain_synthesis.h"
 //#include "avm_dsp/grain_table.h"             // SVT2: not available
@@ -2969,8 +2969,8 @@ typedef struct AV2Common {
   /*!
    * Weights for IBP of directional modes.
    */
-  //IbpWeightsType ibp_directional_weights[IBP_WEIGHT_SIZE][IBP_WEIGHT_SIZE]
-  //                                      [DIR_MODES_0_90];
+  IbpWeightsType ibp_directional_weights[IBP_WEIGHT_SIZE][IBP_WEIGHT_SIZE]
+                                        [DIR_MODES_0_90];
 
 #if TXCOEFF_TIMER
   int64_t cum_txcoeff_timer;
@@ -5592,22 +5592,22 @@ static const int16_t dr_intra_derivative[90] = {
 };
 
 // Generate the weights per pixel position for IBP
-// static void av2_dr_prediction_z1_info(
-//     IbpWeightsType weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90], int dy,
-//     int mode_idx) {
-//   int32_t r, c, y;
-//   for (r = 0; r < IBP_WEIGHT_SIZE; ++r) {
-//     y = dy;
-//     for (c = 0; c < IBP_WEIGHT_SIZE; ++c, y += dy) {
-//       const uint32_t dist = ((r + 1) << 6) + y;
-//       int16_t shift = 0;
-//       const int16_t div = resolve_divisor_32(dist, &shift);
-//       shift -= DIV_LUT_BITS;
-//       int32_t weight0 = ROUND_POWER_OF_TWO(y * div, shift);
-//       weights[r][c][mode_idx] = weight0;
-//     }
-//   }
-// }
+static void av2_dr_prediction_z1_info(
+    IbpWeightsType weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90], int dy,
+    int mode_idx) {
+  int32_t r, c, y;
+  for (r = 0; r < IBP_WEIGHT_SIZE; ++r) {
+    y = dy;
+    for (c = 0; c < IBP_WEIGHT_SIZE; ++c, y += dy) {
+      const uint32_t dist = ((r + 1) << 6) + y;
+      int16_t shift = 0;
+      const int16_t div = resolve_divisor_32(dist, &shift);
+      shift -= DIV_LUT_BITS;
+      int32_t weight0 = ROUND_POWER_OF_TWO(y * div, shift);
+      weights[r][c][mode_idx] = weight0;
+    }
+  }
+}
 
 static const uint8_t angle_to_mode_index[90] = {
   15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
@@ -5621,36 +5621,36 @@ static const int is_ibp_enabled[16] = { 0, 1, 0, 0, 1, 0, 1, 0,
                                         1, 0, 0, 1, 0, 1, 0, 1 };
 
 // Generate weights for IBP of one directional mode
-// static INLINE void init_ibp_info_per_mode(
-//     IbpWeightsType weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90], int mode,
-//     int delta) {
-//   const int angle = mode_to_angle_map[mode] + delta * 3;
-//   const int mode_idx = angle_to_mode_index[angle];
-//   const int dy = dr_intra_derivative[90 - angle];
-//   av2_dr_prediction_z1_info(weights, dy, mode_idx);
-//   return;
-// }
+static INLINE void init_ibp_info_per_mode(
+    IbpWeightsType weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90], int mode,
+    int delta) {
+  const int angle = mode_to_angle_map[mode] + delta * 3;
+  const int mode_idx = angle_to_mode_index[angle];
+  const int dy = dr_intra_derivative[90 - angle];
+  av2_dr_prediction_z1_info(weights, dy, mode_idx);
+  return;
+}
 
 // Generate weights for IBP of directional modes
-// static INLINE void init_ibp_info(
-//     IbpWeightsType weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90]) {
-//   for (int r = 0; r < IBP_WEIGHT_SIZE; ++r) {
-//     for (int c = 0; c < IBP_WEIGHT_SIZE; ++c) {
-//       for (int m = 0; m < DIR_MODES_0_90; ++m) {
-//         weights[r][c][m] = IBP_WEIGHT_MAX;
-//       }
-//     }
-//   }
-//   for (int delta = -2; delta < 0; delta += 2) {
-//     init_ibp_info_per_mode(weights, V_PRED, delta);
-//     init_ibp_info_per_mode(weights, D67_PRED, delta);
-//     init_ibp_info_per_mode(weights, D45_PRED, delta);
-//   }
-//   for (int delta = 0; delta <= 2; delta += 2) {
-//     init_ibp_info_per_mode(weights, D67_PRED, delta);
-//     init_ibp_info_per_mode(weights, D45_PRED, delta);
-//   }
-// }
+static INLINE void init_ibp_info(
+    IbpWeightsType weights[][IBP_WEIGHT_SIZE][DIR_MODES_0_90]) {
+  for (int r = 0; r < IBP_WEIGHT_SIZE; ++r) {
+    for (int c = 0; c < IBP_WEIGHT_SIZE; ++c) {
+      for (int m = 0; m < DIR_MODES_0_90; ++m) {
+        weights[r][c][m] = IBP_WEIGHT_MAX;
+      }
+    }
+  }
+  for (int delta = -2; delta < 0; delta += 2) {
+    init_ibp_info_per_mode(weights, V_PRED, delta);
+    init_ibp_info_per_mode(weights, D67_PRED, delta);
+    init_ibp_info_per_mode(weights, D45_PRED, delta);
+  }
+  for (int delta = 0; delta <= 2; delta += 2) {
+    init_ibp_info_per_mode(weights, D67_PRED, delta);
+    init_ibp_info_per_mode(weights, D45_PRED, delta);
+  }
+}
 
 #define DISPLAY_ORDER_HINT_BITS 30
 #define RELATIVE_DIST_BITS 8

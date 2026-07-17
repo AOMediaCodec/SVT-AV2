@@ -475,7 +475,6 @@ const uint8_t ibp_weights[5][16] = {{96, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 
 const uint8_t size_to_weights_index[9] = {0, 1, 2, 0, 3, 0, 0, 0, 4};
 
-/*
 static INLINE void highbd_ibp_dc_left_predictor(uint16_t *dst, ptrdiff_t stride,
                                                 int bw, int bh,
                                                 const uint16_t *above,
@@ -638,7 +637,6 @@ static INLINE void ibp_dc_predictor(uint8_t *dst, ptrdiff_t stride, int bw,
     dst += stride;
   }
 }
-*/
 
 // The constants (multiplier and shifts) for a given block size are obtained
 // as follows:
@@ -886,10 +884,10 @@ intra_pred_allsizes(dc_128)
 intra_pred_allsizes(dc_left)
 intra_pred_allsizes(dc_top)
 intra_pred_square(dc)
-// IBP not supported yet
-// intra_pred_allsizes(ibp_dc_left)
-// intra_pred_allsizes(ibp_dc_top)
-// intra_pred_allsizes(ibp_dc)
+
+intra_pred_allsizes(ibp_dc_left)
+intra_pred_allsizes(ibp_dc_top)
+intra_pred_allsizes(ibp_dc)
 
 /* clang-format on */
 #undef intra_pred_allsizes

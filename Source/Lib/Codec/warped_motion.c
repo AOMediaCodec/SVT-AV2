@@ -290,9 +290,9 @@ static int32_t get_mult_shift_diag(int64_t p_x, int16_t i_det, int shift) {
 
 #define SV1_DIV_LUT_PREC_BITS 14
 #define SV1_DIV_LUT_BITS 8
-#define DIV_LUT_NUM (1 << SV1_DIV_LUT_BITS)
+#define SV1_DIV_LUT_NUM (1 << SV1_DIV_LUT_BITS)
 
-static const uint16_t SV1_div_lut[DIV_LUT_NUM + 1] = {
+static const uint16_t SV1_div_lut[SV1_DIV_LUT_NUM + 1] = {
     16384, 16320, 16257, 16194, 16132, 16070, 16009, 15948, 15888, 15828, 15768, 15709, 15650, 15592, 15534, 15477,
     15420, 15364, 15308, 15252, 15197, 15142, 15087, 15033, 14980, 14926, 14873, 14821, 14769, 14717, 14665, 14614,
     14564, 14513, 14463, 14413, 14364, 14315, 14266, 14218, 14170, 14122, 14075, 14028, 13981, 13935, 13888, 13843,
@@ -325,13 +325,15 @@ static int16_t resolve_divisor_64(uint64_t D, int16_t* shift) {
     } else {
         f = e << (SV1_DIV_LUT_BITS - *shift);
     }
-    assert(f <= DIV_LUT_NUM);
+    assert(f <= SV1_DIV_LUT_NUM);
     *shift += SV1_DIV_LUT_PREC_BITS;
     // Use f as lookup into the precomputed table of multipliers
     return SV1_div_lut[f];
 }
 
-static int16_t resolve_divisor_32(uint32_t D, int16_t* shift) {
+// Renamed to sv1_ to avoid clashing with the AV2 divisor helper supplied by the
+// ported avm_compat avm_warped_motion.h; this is the distinct AV1 (257-entry) variant.
+static int16_t sv1_resolve_divisor_32(uint32_t D, int16_t* shift) {
     int32_t f;
     *shift = get_msb(D);
     // e is obtained from D after resetting the most significant 1 bit.
@@ -342,7 +344,7 @@ static int16_t resolve_divisor_32(uint32_t D, int16_t* shift) {
     } else {
         f = e << (SV1_DIV_LUT_BITS - *shift);
     }
-    assert(f <= DIV_LUT_NUM);
+    assert(f <= SV1_DIV_LUT_NUM);
     *shift += SV1_DIV_LUT_PREC_BITS;
     // Use f as lookup into the precomputed table of multipliers
     return SV1_div_lut[f];
@@ -912,7 +914,7 @@ int svt_get_shear_params(SV1_WarpedMotionParams* wm) {
     wm->alpha = clamp(mat[2] - (1 << WARPEDMODEL_PREC_BITS), INT16_MIN, INT16_MAX);
     wm->beta  = clamp(mat[3], INT16_MIN, INT16_MAX);
     int16_t shift;
-    int16_t y = resolve_divisor_32(abs(mat[2]), &shift) * (mat[2] < 0 ? -1 : 1);
+    int16_t y = sv1_resolve_divisor_32(abs(mat[2]), &shift) * (mat[2] < 0 ? -1 : 1);
     int64_t v = ((int64_t)mat[4] * (1 << WARPEDMODEL_PREC_BITS)) * y;
     wm->gamma = clamp((int)ROUND_POWER_OF_TWO_SIGNED_64(v, shift), INT16_MIN, INT16_MAX);
     v         = ((int64_t)mat[3] * mat[4]) * y;
