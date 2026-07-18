@@ -1250,7 +1250,7 @@ typedef struct ScaleFactors {
 } ScaleFactors;
 
 /* clang-format off */
-static const SV1_WarpedMotionParams default_warp_params = {
+static const SV1_WarpedMotionParams SV1_default_warp_params = {
     {0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS)},
     0, 0, 0, 0,
     SV1_IDENTITY,

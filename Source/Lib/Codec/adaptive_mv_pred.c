@@ -23,6 +23,8 @@
 #include "md_process.h"
 #include "avm_compat/av2/encoder/block.h"
 #include "avm_compat/av2/encoder/av2_quantize.h"
+#include "avm_compat/avm_dsp/avm_dsp_common.h"
+#include "avm_compat/av2/common/av2_common_int.h"
 
 int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                         int* cdf_index);
@@ -103,8 +105,7 @@ static AOM_INLINE void fill_mvp_from_derived_smvp(const MvReferenceFrame rf[2], 
     }
 }
 #endif
-#include "avm_compat/avm_dsp/avm_dsp_common.h"
-#include "avm_compat/av2/common/av2_common_int.h"
+
 void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
 
 static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, BLOCK_SIZE bsize, int mi_row,

@@ -52,12 +52,12 @@ typedef struct SV1_SubpelParams {
     int32_t subpel_y;
 } SV1_SubpelParams;
 
-typedef struct PadBlock {
-    int x0;
-    int x1;
-    int y0;
-    int y1;
-} PadBlock;
+// typedef struct PadBlock {
+//     int x0;
+//     int x1;
+//     int y0;
+//     int y1;
+// } PadBlock;
 
 #define INTERINTRA_WEDGE_SIGN 0
 #define MAX_INTERINTRA_SB_SQUARE 32 * 32

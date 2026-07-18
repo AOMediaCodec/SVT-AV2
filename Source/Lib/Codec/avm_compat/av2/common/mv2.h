@@ -384,8 +384,8 @@ static INLINE int get_mvd_from_amvd_index(int index) {
 //   return (abs(row_index) <= MAX_AMVD_INDEX && abs(col_index) <= MAX_AMVD_INDEX);
 // }
 
-// // Calculation precision for warp models
-// #define WARPEDMODEL_PREC_BITS 16
+// Calculation precision for warp models
+#define WARPEDMODEL_PREC_BITS 16
 
 // // Storage precision for warp models
 // //
@@ -415,20 +415,20 @@ static INLINE int get_mvd_from_amvd_index(int index) {
 // //   bits for each of the 2 translational parameters
 // //
 // // for a total of 4 * 10 + 2 * 22 = 84 bits/model
-// #define WARP_PARAM_REDUCE_BITS 6
-// #define WARP_TRANS_INTEGER_BITS 12
+#define WARP_PARAM_REDUCE_BITS 6
+#define WARP_TRANS_INTEGER_BITS 12
 
-/*
+
  #define WARPEDMODEL_TRANS_CLAMP \
    (1 << (WARPEDMODEL_PREC_BITS + WARP_TRANS_INTEGER_BITS - 1))
-*/
+
 // #define WARPEDMODEL_NONDIAGAFFINE_CLAMP (1 << (WARPEDMODEL_PREC_BITS - 3))
 
 // Bits of subpel precision for warped interpolation
 #define WARPEDPIXEL_PREC_BITS 6
 #define WARPEDPIXEL_PREC_SHIFTS (1 << WARPEDPIXEL_PREC_BITS)
 
-// #define WARPEDDIFF_PREC_BITS (WARPEDMODEL_PREC_BITS - WARPEDPIXEL_PREC_BITS)
+#define WARPEDDIFF_PREC_BITS (WARPEDMODEL_PREC_BITS - WARPEDPIXEL_PREC_BITS)
 
 // typedef struct {
 //   int global_warp_allowed;
@@ -451,15 +451,15 @@ typedef struct {
   bool use_affine_filter;
 } WarpedMotionParams;
 
-// /* clang-format off */
-// static const WarpedMotionParams default_warp_params = {
-//   { 0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS), 0,
-//     0 },
-//   0, 0, 0, 0,
-//   IDENTITY,
-//   0,
-//   true
-// };
+/* clang-format off */
+static const WarpedMotionParams default_warp_params = {
+  { 0, 0, (1 << WARPEDMODEL_PREC_BITS), 0, 0, (1 << WARPEDMODEL_PREC_BITS), 0,
+    0 },
+  0, 0, 0, 0,
+  IDENTITY,
+  0,
+  true
+};
 // /* clang-format on */
 /* clang-format off */
 // // The following constants describe the various precisions
@@ -524,12 +524,12 @@ typedef struct {
 //   return mi_row * MI_SIZE + bh / 2 - 1;
 // }
 
-// static INLINE int convert_to_trans_prec(MvSubpelPrecision precision, int coor) {
-//   if (precision > MV_PRECISION_QTR_PEL)
-//     return ROUND_POWER_OF_TWO_SIGNED(coor, WARPEDMODEL_PREC_BITS - 3);
-//   else
-//     return ROUND_POWER_OF_TWO_SIGNED(coor, WARPEDMODEL_PREC_BITS - 2) * 2;
-// }
+static INLINE int convert_to_trans_prec(MvSubpelPrecision precision, int coor) {
+  if (precision > MV_PRECISION_QTR_PEL)
+    return ROUND_POWER_OF_TWO_SIGNED(coor, WARPEDMODEL_PREC_BITS - 3);
+  else
+    return ROUND_POWER_OF_TWO_SIGNED(coor, WARPEDMODEL_PREC_BITS - 2) * 2;
+}
 
 // // Returns how many bits do not need to be signaled relative to
 // // MV_PRECISION_ONE_EIGHTH_PEL
@@ -543,16 +543,16 @@ typedef struct {
 //   return AVMMIN(1, MV_PRECISION_ONE_EIGHTH_PEL - precision);
 // }
 
-// static INLINE TransformationType get_wmtype(const WarpedMotionParams *model) {
-//   if (model->wmmat[5] == (1 << WARPEDMODEL_PREC_BITS) && !model->wmmat[4] &&
-//       model->wmmat[2] == (1 << WARPEDMODEL_PREC_BITS) && !model->wmmat[3]) {
-//     return ((!model->wmmat[1] && !model->wmmat[0]) ? IDENTITY : TRANSLATION);
-//   }
-//   if (model->wmmat[2] == model->wmmat[5] && model->wmmat[3] == -model->wmmat[4])
-//     return ROTZOOM;
-//   else
-//     return AFFINE;
-// }
+static INLINE TransformationType get_wmtype(const WarpedMotionParams *model) {
+  if (model->wmmat[5] == (1 << WARPEDMODEL_PREC_BITS) && !model->wmmat[4] &&
+      model->wmmat[2] == (1 << WARPEDMODEL_PREC_BITS) && !model->wmmat[3]) {
+    return ((!model->wmmat[1] && !model->wmmat[0]) ? IDENTITY : TRANSLATION);
+  }
+  if (model->wmmat[2] == model->wmmat[5] && model->wmmat[3] == -model->wmmat[4])
+    return ROTZOOM;
+  else
+    return AFFINE;
+}
 
 // Special value for row_offset and col_offset in the `CANDIDATE_MV` struct,
 // to indicate that this motion vector did not come from spatial prediction

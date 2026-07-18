@@ -48,7 +48,7 @@ static void convert_to_params(const double* params, int32_t* model) {
     }
 }
 
-static INLINE SV1_TransformationType get_wmtype(const SV1_WarpedMotionParams* gm) {
+static INLINE SV1_TransformationType SV1_get_wmtype(const SV1_WarpedMotionParams* gm) {
     if (gm->wmmat[5] == (1 << WARPEDMODEL_PREC_BITS) && !gm->wmmat[4] && gm->wmmat[2] == (1 << WARPEDMODEL_PREC_BITS) &&
         !gm->wmmat[3]) {
         return ((!gm->wmmat[1] && !gm->wmmat[0]) ? SV1_IDENTITY : SV1_TRANSLATION);
@@ -62,7 +62,7 @@ static INLINE SV1_TransformationType get_wmtype(const SV1_WarpedMotionParams* gm
 
 void svt_av2_convert_model_to_params(const double* params, SV1_WarpedMotionParams* model) {
     convert_to_params(params, model->wmmat);
-    model->wmtype  = get_wmtype(model);
+    model->wmtype  = SV1_get_wmtype(model);
     model->invalid = 0;
 }
 
@@ -205,7 +205,7 @@ int64_t svt_av2_refine_integerized_param(GmControls* gm_ctrls, SV1_WarpedMotionP
         }
     }
     force_wmtype(wm, wmtype);
-    wm->wmtype = get_wmtype(wm);
+    wm->wmtype = SV1_get_wmtype(wm);
     return best_error;
 }
 

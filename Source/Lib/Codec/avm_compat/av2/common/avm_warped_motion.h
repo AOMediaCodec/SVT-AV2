@@ -41,7 +41,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
+//TODO: remove this file
 //#define LEAST_SQUARES_SAMPLES_MAX_BITS 3
 //#define LEAST_SQUARES_SAMPLES_MAX (1 << LEAST_SQUARES_SAMPLES_MAX_BITS)
 //#define SAMPLES_ARRAY_SIZE (LEAST_SQUARES_SAMPLES_MAX * 2)
@@ -59,15 +59,15 @@ extern "C" {
 //// two extra zeros at the end so that each kernel is 16-byte aligned
 //#define EXT_WARP_STORAGE_TAPS 8
 
-#define DIV_LUT_NUM (1 << DIV_LUT_BITS)
+// #define DIV_LUT_NUM (1 << DIV_LUT_BITS)
 
-static const uint16_t div_lut[DIV_LUT_NUM + 1] = {
-    512, 508, 504, 500, 496, 493, 489, 485, 482, 478, 475, 471, 468, 465, 462, 458, 455, 452, 449, 446, 443, 440,
-    437, 434, 431, 428, 426, 423, 420, 417, 415, 412, 410, 407, 405, 402, 400, 397, 395, 392, 390, 388, 386, 383,
-    381, 379, 377, 374, 372, 370, 368, 366, 364, 362, 360, 358, 356, 354, 352, 350, 349, 347, 345, 343, 341, 340,
-    338, 336, 334, 333, 331, 329, 328, 326, 324, 323, 321, 320, 318, 317, 315, 314, 312, 311, 309, 308, 306, 305,
-    303, 302, 301, 299, 298, 297, 295, 294, 293, 291, 290, 289, 287, 286, 285, 284, 282, 281, 280, 279, 278, 277,
-    275, 274, 273, 272, 271, 270, 269, 267, 266, 265, 264, 263, 262, 261, 260, 259, 258, 257, 256};
+// static const uint16_t div_lut[DIV_LUT_NUM + 1] = {
+//     512, 508, 504, 500, 496, 493, 489, 485, 482, 478, 475, 471, 468, 465, 462, 458, 455, 452, 449, 446, 443, 440,
+//     437, 434, 431, 428, 426, 423, 420, 417, 415, 412, 410, 407, 405, 402, 400, 397, 395, 392, 390, 388, 386, 383,
+//     381, 379, 377, 374, 372, 370, 368, 366, 364, 362, 360, 358, 356, 354, 352, 350, 349, 347, 345, 343, 341, 340,
+//     338, 336, 334, 333, 331, 329, 328, 326, 324, 323, 321, 320, 318, 317, 315, 314, 312, 311, 309, 308, 306, 305,
+//     303, 302, 301, 299, 298, 297, 295, 294, 293, 291, 290, 289, 287, 286, 285, 284, 282, 281, 280, 279, 278, 277,
+//     275, 274, 273, 272, 271, 270, 269, 267, 266, 265, 264, 263, 262, 261, 260, 259, 258, 257, 256};
 
 //// Decomposes a divisor D such that 1/D = y/2^shift, where y is returned
 //// at precision of DIV_LUT_PREC_BITS along with the shift.
@@ -88,22 +88,22 @@ static const uint16_t div_lut[DIV_LUT_NUM + 1] = {
 //  return div_lut[f];
 //}
 
-static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t* shift) {
-    int32_t f;
-    *shift = get_msb(D);
-    // e is obtained from D after resetting the most significant 1 bit.
-    const int32_t e = D - ((uint32_t)1 << *shift);
-    // Get the most significant DIV_LUT_BITS (8) bits of e into f
-    if (*shift > DIV_LUT_BITS) {
-        f = ROUND_POWER_OF_TWO(e, *shift - DIV_LUT_BITS);
-    } else {
-        f = e << (DIV_LUT_BITS - *shift);
-    }
-    assert(f <= DIV_LUT_NUM);
-    *shift += DIV_LUT_PREC_BITS;
-    // Use f as lookup into the precomputed table of multipliers
-    return div_lut[f];
-}
+// static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t* shift) {
+//     int32_t f;
+//     *shift = get_msb(D);
+//     // e is obtained from D after resetting the most significant 1 bit.
+//     const int32_t e = D - ((uint32_t)1 << *shift);
+//     // Get the most significant DIV_LUT_BITS (8) bits of e into f
+//     if (*shift > DIV_LUT_BITS) {
+//         f = ROUND_POWER_OF_TWO(e, *shift - DIV_LUT_BITS);
+//     } else {
+//         f = e << (DIV_LUT_BITS - *shift);
+//     }
+//     assert(f <= DIV_LUT_NUM);
+//     *shift += DIV_LUT_PREC_BITS;
+//     // Use f as lookup into the precomputed table of multipliers
+//     return div_lut[f];
+// }
 
 static INLINE int16_t resolve_divisor_32_CfL(int32_t N, int32_t D,
                                              int16_t shift) {

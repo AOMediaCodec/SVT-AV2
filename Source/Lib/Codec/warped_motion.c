@@ -466,8 +466,8 @@ static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize b
         (isux * (wm->wmmat[2] - (1 << WARPEDMODEL_PREC_BITS)) + isuy * wm->wmmat[3]);
     int32_t vy = mv.y * (1 << (WARPEDMODEL_PREC_BITS - 3)) -
         (isux * wm->wmmat[4] + isuy * (wm->wmmat[5] - (1 << WARPEDMODEL_PREC_BITS)));
-    wm->wmmat[0] = clamp(vx, -WARPEDMODEL_TRANS_CLAMP, WARPEDMODEL_TRANS_CLAMP - 1);
-    wm->wmmat[1] = clamp(vy, -WARPEDMODEL_TRANS_CLAMP, WARPEDMODEL_TRANS_CLAMP - 1);
+    wm->wmmat[0] = clamp(vx, -SV1_WARPEDMODEL_TRANS_CLAMP, SV1_WARPEDMODEL_TRANS_CLAMP - 1);
+    wm->wmmat[1] = clamp(vy, -SV1_WARPEDMODEL_TRANS_CLAMP, SV1_WARPEDMODEL_TRANS_CLAMP - 1);
 
     return 0;
 }

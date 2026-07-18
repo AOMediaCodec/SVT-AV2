@@ -326,8 +326,8 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                                   uint8_t            sf, //downsacle factor between det and refinement
                                   uint8_t chess_refn, SV1_WarpedMotionParams* best_wm, int allow_high_precision_mv,
                                   uint8_t list_idx, uint8_t ref_idx) {
-    SV1_WarpedMotionParams        global_motion = default_warp_params;
-    const SV1_WarpedMotionParams* ref_params    = &default_warp_params;
+    SV1_WarpedMotionParams        global_motion = SV1_default_warp_params;
+    const SV1_WarpedMotionParams* ref_params    = &SV1_default_warp_params;
     unsigned char*            frm_buffer    = input_pic->y_buffer;
     unsigned char*            ref_buffer    = ref_pic->y_buffer;
 
@@ -422,7 +422,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
         }
 
         if (!svt_get_shear_params(&global_motion) || global_motion.wmtype != model) {
-            global_motion = default_warp_params;
+            global_motion = SV1_default_warp_params;
         }
 
         if (global_motion.wmtype == SV1_IDENTITY) {
@@ -435,7 +435,7 @@ static void compute_global_motion(PictureParentControlSet* pcs, int* frm_corners
                 (double)best_warp_error / ref_sad_error,
                 svt_aom_gm_get_params_cost(&global_motion, ref_params, allow_high_precision_mv),
                 GM_ERRORADV_TR_0)) {
-            global_motion = default_warp_params;
+            global_motion = SV1_default_warp_params;
         }
         if (global_motion.wmtype != SV1_IDENTITY) {
             break;
