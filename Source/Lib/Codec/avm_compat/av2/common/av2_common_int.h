@@ -48,6 +48,35 @@
 extern "C" {
 #endif
 
+#ifndef AV2_RESOLVE_DIVISOR_32_DEFINED
+#define AV2_RESOLVE_DIVISOR_32_DEFINED 1
+#define AV2_DIV_LUT_NUM (1 << DIV_LUT_BITS)
+
+static const uint16_t av2_div_lut[AV2_DIV_LUT_NUM + 1] = {
+  512, 508, 504, 500, 496, 493, 489, 485, 482, 478, 475, 471, 468, 465, 462,
+  458, 455, 452, 449, 446, 443, 440, 437, 434, 431, 428, 426, 423, 420, 417,
+  415, 412, 410, 407, 405, 402, 400, 397, 395, 392, 390, 388, 386, 383, 381,
+  379, 377, 374, 372, 370, 368, 366, 364, 362, 360, 358, 356, 354, 352, 350,
+  349, 347, 345, 343, 341, 340, 338, 336, 334, 333, 331, 329, 328, 326, 324,
+  323, 321, 320, 318, 317, 315, 314, 312, 311, 309, 308, 306, 305, 303, 302,
+  301, 299, 298, 297, 295, 294, 293, 291, 290, 289, 287, 286, 285, 284, 282,
+  281, 280, 279, 278, 277, 275, 274, 273, 272, 271, 270, 269, 267, 266, 265,
+  264, 263, 262, 261, 260, 259, 258, 257, 256};
+
+static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t *shift) {
+  int32_t f;
+  *shift = get_msb(D);
+  const int32_t e = D - ((uint32_t)1 << *shift);
+  if (*shift > DIV_LUT_BITS)
+    f = ROUND_POWER_OF_TWO(e, *shift - DIV_LUT_BITS);
+  else
+    f = e << (DIV_LUT_BITS - *shift);
+  assert(f <= AV2_DIV_LUT_NUM);
+  *shift += DIV_LUT_PREC_BITS;
+  return av2_div_lut[f];
+}
+#endif
+
 #if defined(__clang__) && defined(__has_warning)
 #if __has_feature(cxx_attributes) && __has_warning("-Wimplicit-fallthrough")
 #define AVM_FALLTHROUGH_INTENDED [[clang::fallthrough]] // NOLINT

@@ -22,7 +22,7 @@
 #include "av2/common/warp_motion2.h"
 #include "av2/common/mvref_common.h"
 
-#if 0
+#if 1
 // For warping, we use 8/6/4/2-tap filters, but we do blocks of 8 pixels
 // at a time. The zoom/rotation/shear in the model are applied to the
 // "fractional" position of each pixel, which therefore varies within
@@ -515,7 +515,7 @@ void av2_get_shear_params(WarpedMotionParams *wm, const struct scale_factors *sf
   const int16_t max_value = INT16_MAX - (1 << (WARP_PARAM_REDUCE_BITS - 1));
 
   // Always use 4x4 warp in scale of across-scale
-  const int is_scaled = sf ? av2_is_scaled(sf) : 0;
+  const int is_scaled = 0;// sf ? av2_is_scaled(sf) : 0;
   const int32_t *mat = wm->wmmat;
 
   wm->alpha =
@@ -1180,7 +1180,7 @@ void av2_highbd_warp_plane(WarpedMotionParams *wm, const uint16_t *const ref,
                            ConvolveParams *conv_params,
                            const struct scale_factors *sf, int use_warp_bd_box,
                            PadBlock *warp_bd_box) {
-  const int is_scaled = sf ? av2_is_scaled(sf) : 0;
+  const int is_scaled = 0;//sf ? av2_is_scaled(sf) : 0;
   assert(wm->wmtype <= AFFINE);
   if (wm->wmtype == ROTZOOM) {
     wm->wmmat[5] = wm->wmmat[2];
@@ -1205,13 +1205,13 @@ void av2_highbd_warp_plane(WarpedMotionParams *wm, const uint16_t *const ref,
           p_width, p_height, p_stride, subsampling_x, subsampling_y, bd,
           conv_params, sf, use_warp_bd_box, warp_bd_box);
     } else {
-      av2_ext_highbd_warp_affine(&wm_scaled.wmmat[0], ref, width, height,
+      av2_ext_highbd_warp_affine_c(&wm_scaled.wmmat[0], ref, width, height,
                                  stride, pred, p_col, p_row, p_width, p_height,
                                  p_stride, subsampling_x, subsampling_y, bd,
                                  conv_params, use_warp_bd_box, warp_bd_box);
     }
   } else {
-    av2_highbd_warp_affine(mat, ref, width, height, stride, pred, p_col, p_row,
+    av2_highbd_warp_affine_c(mat, ref, width, height, stride, pred, p_col, p_row,
                            p_width, p_height, p_stride, subsampling_x,
                            subsampling_y, bd, conv_params, alpha, beta, gamma,
                            delta);

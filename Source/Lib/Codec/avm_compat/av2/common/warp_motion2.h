@@ -29,7 +29,7 @@
 #include "av2/common/mv2.h"
 #include "av2/common/blockd.h"
 
-#if 0
+#if 1
 
 
 #define LEAST_SQUARES_SAMPLES_MAX_BITS 3
@@ -82,6 +82,8 @@ static INLINE int16_t resolve_divisor_64(uint64_t D, int16_t *shift) {
   return div_lut[f];
 }
 
+#ifndef AV2_RESOLVE_DIVISOR_32_DEFINED
+#define AV2_RESOLVE_DIVISOR_32_DEFINED 1
 static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t *shift) {
   int32_t f;
   *shift = get_msb(D);
@@ -97,6 +99,7 @@ static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t *shift) {
   // Use f as lookup into the precomputed table of multipliers
   return div_lut[f];
 }
+#endif
 
 static INLINE int16_t resolve_divisor_32_CfL(int32_t N, int32_t D,
                                              int16_t shift) {

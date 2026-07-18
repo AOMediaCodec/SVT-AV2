@@ -68,10 +68,10 @@ static void set_global_motion_field(PictureControlSet* pcs) {
             // The offset to derive the translation is different when the wmtype is SV1_TRANSLATION. Therefore,
             // for translation convert the param to the correct offset.
             ppcs->global_motion[frame_index].wmmat[0] =
-                convert_to_trans_prec(ppcs->frm_hdr.allow_high_precision_mv, ppcs->global_motion[frame_index].wmmat[0])
+                SV1_convert_to_trans_prec(ppcs->frm_hdr.allow_high_precision_mv, ppcs->global_motion[frame_index].wmmat[0])
                 << GM_TRANS_ONLY_PREC_DIFF;
             ppcs->global_motion[frame_index].wmmat[1] =
-                convert_to_trans_prec(ppcs->frm_hdr.allow_high_precision_mv, ppcs->global_motion[frame_index].wmmat[1])
+                SV1_convert_to_trans_prec(ppcs->frm_hdr.allow_high_precision_mv, ppcs->global_motion[frame_index].wmmat[1])
                 << GM_TRANS_ONLY_PREC_DIFF;
 
             // For SV1_TRANSLATION type global motion models, svt_aom_gm_get_motion_vector_enc() gives
