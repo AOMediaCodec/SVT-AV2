@@ -338,6 +338,8 @@ set(avm_compat_files
         avm_compat/av2/common/odintrin.h
         avm_compat/av2/common/cost.c
         avm_compat/av2/common/cost.h
+        avm_compat/av2/common/warp_motion2.c
+        avm_compat/av2/common/warp_motion2.h
         avm_compat/av2/common/entropy.c
         avm_compat/av2/common/entropy.h
         avm_compat/av2/common/entropy_inits_coeffs.h

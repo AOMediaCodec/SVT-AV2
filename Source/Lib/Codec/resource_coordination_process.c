@@ -560,8 +560,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_explicit_ref_frame_map    = 1;
     p->number_of_bits_for_lt_frame_id   = 3;
     /* SIMPLE_TRANSLATION must be set to pass the assert in
-     * write_sequence_inter_group_tool_flags; all other modes remain off. */
-    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
+     * write_sequence_inter_group_tool_flags.  Enable WARP_CAUSAL so the
+     * encoder can actually search and signal WARP_NEWMV blocks. */
+    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION) | (1 << WARP_CAUSAL);
     p->reduced_tx_part_set      = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = scs->seq_header.enable_ist;
