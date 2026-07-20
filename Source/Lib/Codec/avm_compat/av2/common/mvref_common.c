@@ -1498,8 +1498,7 @@ static AVM_INLINE void scan_blk_mbmi(
 
     if (is_inside(tile, mi_col, mi_row, &mi_pos)) {
         const MB_MODE_INFO* const candidate = xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-        const SUBMB_INFO* const   submi     = NULL; //CHKN to enable back when considering WARP
-        //xd->submi[mi_pos.row * xd->mi_stride + mi_pos.col];
+        const SUBMB_INFO* const   submi     = xd->submi[mi_pos.row * xd->mi_stride + mi_pos.col];
 
         uint16_t weight = ADJACENT_SMVP_WEIGHT;
         // Don't add weight to (-1,-1) which is in the outer area
@@ -4543,199 +4542,199 @@ void av2_setup_ref_frame_sides(AV2_COMMON *cm) {
   }
 }
 
-// static INLINE void record_samples(const MB_MODE_INFO *mbmi, int ref, int *pts,
-//                                   int *pts_inref, int row_offset, int sign_r,
-//                                   int col_offset, int sign_c) {
-//   int bw = block_size_wide[mbmi->sb_type[PLANE_TYPE_Y]];
-//   int bh = block_size_high[mbmi->sb_type[PLANE_TYPE_Y]];
-//   int x = col_offset * MI_SIZE + sign_c * AVMMAX(bw, MI_SIZE) / 2 - 1;
-//   int y = row_offset * MI_SIZE + sign_r * AVMMAX(bh, MI_SIZE) / 2 - 1;
-//
-//   pts[0] = GET_MV_SUBPEL(x);
-//   pts[1] = GET_MV_SUBPEL(y);
-//   pts_inref[0] = GET_MV_SUBPEL(x) + mbmi->mv[ref].as_mv.col;
-//   pts_inref[1] = GET_MV_SUBPEL(y) + mbmi->mv[ref].as_mv.row;
-// }
+static INLINE void record_samples(const MB_MODE_INFO *mbmi, int ref, int *pts,
+                                  int *pts_inref, int row_offset, int sign_r,
+                                  int col_offset, int sign_c) {
+  int bw = block_size_wide[mbmi->sb_type[PLANE_TYPE_Y]];
+  int bh = block_size_high[mbmi->sb_type[PLANE_TYPE_Y]];
+  int x = col_offset * MI_SIZE + sign_c * AVMMAX(bw, MI_SIZE) / 2 - 1;
+  int y = row_offset * MI_SIZE + sign_r * AVMMAX(bh, MI_SIZE) / 2 - 1;
+
+  pts[0] = GET_MV_SUBPEL(x);
+  pts[1] = GET_MV_SUBPEL(y);
+  pts_inref[0] = GET_MV_SUBPEL(x) + mbmi->mv[ref].as_mv.col;
+  pts_inref[1] = GET_MV_SUBPEL(y) + mbmi->mv[ref].as_mv.row;
+}
 // Note: Samples returned are at 1/8-pel precision
 // Sample are the neighbor block center point's coordinates relative to the
 // left-top pixel of current block.
-// uint8_t av2_findSamples(const AV2_COMMON *cm, MACROBLOCKD *xd, int *pts,
-//                         int *pts_inref, int ref_idx) {
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   const int ref_frame = mbmi->ref_frame[ref_idx];
-//   const int up_available = xd->up_available;
-//   const int left_available = xd->left_available;
-//   int i, mi_step;
-//   uint8_t np = 0;
-//   int do_top_left = 1;
-//   int do_top_right = 1;
-//   const int mi_stride = xd->mi_stride;
-//   const int mi_row = xd->mi_row;
-//   const int mi_col = xd->mi_col;
-//   const TileInfo *const tile = &xd->tile;
-//
-//   const int is_sb_border = (mi_row % cm->mib_size == 0);
-//   // scan the nearest above rows
-//   if (up_available) {
-//     const int mi_row_offset = -1;
-//     MB_MODE_INFO *above_mbmi = xd->mi[mi_row_offset * mi_stride];
-//     const int above_mc_offset_start = above_mbmi->mi_col_start - mi_col;
-//
-//     if (above_mc_offset_start < 0) do_top_left = 0;
-//
-//     for (i = above_mc_offset_start;
-//          i < AVMMIN(xd->width, cm->mi_params.mi_cols - mi_col); i += mi_step) {
-//       above_mbmi = xd->mi[i + mi_row_offset * mi_stride];
-//       mi_step = mi_size_wide[above_mbmi->sb_type[PLANE_TYPE_Y]];
-//       if (is_sb_border && ((mi_col + i) % 2)) {
-//         // Block MI width is 1 and block is in odd column
-//         if (mi_step == 1) continue;
-//
-//         const int adjust_mi_col_offset =
-//             ((ROUND_POWER_OF_TWO(mi_col + i, 1)) << 1) - mi_col;
-//
-//         const POSITION block_pos = { -1, adjust_mi_col_offset };
-//         if (!is_inside(tile, mi_col, mi_row, &block_pos)) {
-//           continue;
-//         }
-//
-//         above_mbmi = xd->mi[adjust_mi_col_offset + mi_row_offset * mi_stride];
-//       }
-//
-//       for (int ref = 0; ref < 1 + has_second_ref(above_mbmi); ++ref) {
-//         if (above_mbmi->ref_frame[ref] == ref_frame) {
-//           record_samples(above_mbmi, ref, pts, pts_inref, 0, -1, i, 1);
-//           pts += 2;
-//           pts_inref += 2;
-//           if (++np >= LEAST_SQUARES_SAMPLES_MAX)
-//             return LEAST_SQUARES_SAMPLES_MAX;
-//         }
-//       }
-//     }
-//
-//     do_top_right = (i == xd->width) && (i < cm->mi_params.mi_cols - mi_col);
-//   }
-//
-//   // Scan the nearest left columns
-//   if (left_available) {
-//     const int mi_col_offset = -1;
-//     MB_MODE_INFO *left_mbmi = xd->mi[mi_col_offset];
-//     const int left_mr_offset_start = left_mbmi->mi_row_start - mi_row;
-//
-//     if (left_mr_offset_start < 0) do_top_left = 0;
-//
-//     for (i = left_mr_offset_start;
-//          i < AVMMIN(xd->height, cm->mi_params.mi_rows - mi_row); i += mi_step) {
-//       left_mbmi = xd->mi[mi_col_offset + i * mi_stride];
-//       mi_step = mi_size_high[left_mbmi->sb_type[PLANE_TYPE_Y]];
-//
-//       for (int ref = 0; ref < 1 + has_second_ref(left_mbmi); ++ref) {
-//         if (left_mbmi->ref_frame[ref] == ref_frame) {
-//           record_samples(left_mbmi, ref, pts, pts_inref, i, 1, 0, -1);
-//           pts += 2;
-//           pts_inref += 2;
-//           if (++np >= LEAST_SQUARES_SAMPLES_MAX) {
-//             return LEAST_SQUARES_SAMPLES_MAX;
-//           }
-//         }
-//       }
-//     }
-//   }
-//   assert(np <= LEAST_SQUARES_SAMPLES_MAX);
-//
-//   // Top-left block
-//   if (do_top_left && left_available && up_available) {
-//     const int mi_row_offset = -1;
-//     const int mi_col_offset = -1;
-//     int has_valid_top_left = 1;
-//     MB_MODE_INFO *top_left_mbmi =
-//         xd->mi[mi_col_offset + mi_row_offset * mi_stride];
-//     const int top_left_mi_col = (mi_col + mi_col_offset);
-//     if (is_sb_border && (top_left_mi_col % 2)) {
-//       mi_step = mi_size_wide[top_left_mbmi->sb_type[PLANE_TYPE_Y]];
-//       if (mi_step == 1) {
-//         // Block MI width is 1 and block is in odd column
-//         has_valid_top_left = 0;
-//       } else {
-//         int adjust_mi_col_offset = 0;
-//         if (top_left_mi_col > top_left_mbmi->mi_col_start) {
-//           adjust_mi_col_offset = top_left_mi_col - 1 - mi_col;
-//         } else {
-//           adjust_mi_col_offset = top_left_mi_col + 1 - mi_col;
-//         }
-//
-//         top_left_mbmi =
-//             xd->mi[adjust_mi_col_offset + mi_row_offset * mi_stride];
-//       }
-//     }
-//
-//     if (has_valid_top_left) {
-//       for (int ref = 0; ref < 1 + has_second_ref(top_left_mbmi); ++ref) {
-//         if (top_left_mbmi->ref_frame[ref] == ref_frame) {
-//           record_samples(top_left_mbmi, ref, pts, pts_inref, 0, -1, 0, -1);
-//           pts += 2;
-//           pts_inref += 2;
-//           if (++np >= LEAST_SQUARES_SAMPLES_MAX)
-//             return LEAST_SQUARES_SAMPLES_MAX;
-//         }
-//       }
-//     }
-//   }
-//   assert(np <= LEAST_SQUARES_SAMPLES_MAX);
-//
-//   // Top-right block
-//   if (do_top_right && has_top_right(cm, xd, mi_row, mi_col, xd->width)) {
-//     const POSITION top_right_block_pos = { -1, xd->width };
-//
-//     if (is_inside(tile, mi_col, mi_row, &top_right_block_pos)) {
-//       const int mi_row_offset = -1;
-//       const int mi_col_offset = xd->width;
-//       int has_valid_top_right = 1;
-//       MB_MODE_INFO *top_right_mbmi =
-//           xd->mi[mi_col_offset + mi_row_offset * mi_stride];
-//       const int top_right_mi_col = (mi_col + mi_col_offset);
-//       if (is_sb_border && (top_right_mi_col % 2)) {
-//         mi_step = mi_size_wide[top_right_mbmi->sb_type[PLANE_TYPE_Y]];
-//         if (mi_step == 1) {
-//           // Block MI width is 1 and block is in odd column
-//           has_valid_top_right = 0;
-//         } else {
-//           int adjust_mi_col_offset = 0;
-//           if (top_right_mi_col > top_right_mbmi->mi_col_start) {
-//             adjust_mi_col_offset = top_right_mi_col - 1 - mi_col;
-//           } else {
-//             adjust_mi_col_offset = top_right_mi_col + 1 - mi_col;
-//           }
-//
-//           const POSITION block_pos = { -1, adjust_mi_col_offset };
-//           if (is_inside(tile, mi_col, mi_row, &block_pos)) {
-//             top_right_mbmi =
-//                 xd->mi[adjust_mi_col_offset + mi_row_offset * mi_stride];
-//           } else {
-//             has_valid_top_right = 0;
-//           }
-//         }
-//       }
-//
-//       if (has_valid_top_right) {
-//         for (int ref = 0; ref < 1 + has_second_ref(top_right_mbmi); ++ref) {
-//           if (top_right_mbmi->ref_frame[ref] == ref_frame) {
-//             record_samples(top_right_mbmi, ref, pts, pts_inref, 0, -1,
-//                            xd->width, 1);
-//             pts += 2;
-//             pts_inref += 2;
-//             if (++np >= LEAST_SQUARES_SAMPLES_MAX) {
-//               return LEAST_SQUARES_SAMPLES_MAX;
-//             }
-//           }
-//         }
-//       }
-//     }
-//   }
-//   assert(np <= LEAST_SQUARES_SAMPLES_MAX);
-//
-//   return np;
-// }
+uint8_t av2_findSamples(const AV2_COMMON *cm, MACROBLOCKD *xd, int *pts,
+                        int *pts_inref, int ref_idx) {
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
+  const int ref_frame = mbmi->ref_frame[ref_idx];
+  const int up_available = xd->up_available;
+  const int left_available = xd->left_available;
+  int i, mi_step;
+  uint8_t np = 0;
+  int do_top_left = 1;
+  int do_top_right = 1;
+  const int mi_stride = xd->mi_stride;
+  const int mi_row = xd->mi_row;
+  const int mi_col = xd->mi_col;
+  const TileInfo *const tile = &xd->tile;
+
+  const int is_sb_border = (mi_row % cm->mib_size == 0);
+  // scan the nearest above rows
+  if (up_available) {
+    const int mi_row_offset = -1;
+    MB_MODE_INFO *above_mbmi = xd->mi[mi_row_offset * mi_stride];
+    const int above_mc_offset_start = above_mbmi->mi_col_start - mi_col;
+
+    if (above_mc_offset_start < 0) do_top_left = 0;
+
+    for (i = above_mc_offset_start;
+         i < AVMMIN(xd->width, cm->mi_params.mi_cols - mi_col); i += mi_step) {
+      above_mbmi = xd->mi[i + mi_row_offset * mi_stride];
+      mi_step = mi_size_wide[above_mbmi->sb_type[PLANE_TYPE_Y]];
+      if (is_sb_border && ((mi_col + i) % 2)) {
+        // Block MI width is 1 and block is in odd column
+        if (mi_step == 1) continue;
+
+        const int adjust_mi_col_offset =
+            ((ROUND_POWER_OF_TWO(mi_col + i, 1)) << 1) - mi_col;
+
+        const POSITION block_pos = { -1, adjust_mi_col_offset };
+        if (!is_inside(tile, mi_col, mi_row, &block_pos)) {
+          continue;
+        }
+
+        above_mbmi = xd->mi[adjust_mi_col_offset + mi_row_offset * mi_stride];
+      }
+
+      for (int ref = 0; ref < 1 + has_second_ref(above_mbmi); ++ref) {
+        if (above_mbmi->ref_frame[ref] == ref_frame) {
+          record_samples(above_mbmi, ref, pts, pts_inref, 0, -1, i, 1);
+          pts += 2;
+          pts_inref += 2;
+          if (++np >= LEAST_SQUARES_SAMPLES_MAX)
+            return LEAST_SQUARES_SAMPLES_MAX;
+        }
+      }
+    }
+
+    do_top_right = (i == xd->width) && (i < cm->mi_params.mi_cols - mi_col);
+  }
+
+  // Scan the nearest left columns
+  if (left_available) {
+    const int mi_col_offset = -1;
+    MB_MODE_INFO *left_mbmi = xd->mi[mi_col_offset];
+    const int left_mr_offset_start = left_mbmi->mi_row_start - mi_row;
+
+    if (left_mr_offset_start < 0) do_top_left = 0;
+
+    for (i = left_mr_offset_start;
+         i < AVMMIN(xd->height, cm->mi_params.mi_rows - mi_row); i += mi_step) {
+      left_mbmi = xd->mi[mi_col_offset + i * mi_stride];
+      mi_step = mi_size_high[left_mbmi->sb_type[PLANE_TYPE_Y]];
+
+      for (int ref = 0; ref < 1 + has_second_ref(left_mbmi); ++ref) {
+        if (left_mbmi->ref_frame[ref] == ref_frame) {
+          record_samples(left_mbmi, ref, pts, pts_inref, i, 1, 0, -1);
+          pts += 2;
+          pts_inref += 2;
+          if (++np >= LEAST_SQUARES_SAMPLES_MAX) {
+            return LEAST_SQUARES_SAMPLES_MAX;
+          }
+        }
+      }
+    }
+  }
+  assert(np <= LEAST_SQUARES_SAMPLES_MAX);
+
+  // Top-left block
+  if (do_top_left && left_available && up_available) {
+    const int mi_row_offset = -1;
+    const int mi_col_offset = -1;
+    int has_valid_top_left = 1;
+    MB_MODE_INFO *top_left_mbmi =
+        xd->mi[mi_col_offset + mi_row_offset * mi_stride];
+    const int top_left_mi_col = (mi_col + mi_col_offset);
+    if (is_sb_border && (top_left_mi_col % 2)) {
+      mi_step = mi_size_wide[top_left_mbmi->sb_type[PLANE_TYPE_Y]];
+      if (mi_step == 1) {
+        // Block MI width is 1 and block is in odd column
+        has_valid_top_left = 0;
+      } else {
+        int adjust_mi_col_offset = 0;
+        if (top_left_mi_col > top_left_mbmi->mi_col_start) {
+          adjust_mi_col_offset = top_left_mi_col - 1 - mi_col;
+        } else {
+          adjust_mi_col_offset = top_left_mi_col + 1 - mi_col;
+        }
+
+        top_left_mbmi =
+            xd->mi[adjust_mi_col_offset + mi_row_offset * mi_stride];
+      }
+    }
+
+    if (has_valid_top_left) {
+      for (int ref = 0; ref < 1 + has_second_ref(top_left_mbmi); ++ref) {
+        if (top_left_mbmi->ref_frame[ref] == ref_frame) {
+          record_samples(top_left_mbmi, ref, pts, pts_inref, 0, -1, 0, -1);
+          pts += 2;
+          pts_inref += 2;
+          if (++np >= LEAST_SQUARES_SAMPLES_MAX)
+            return LEAST_SQUARES_SAMPLES_MAX;
+        }
+      }
+    }
+  }
+  assert(np <= LEAST_SQUARES_SAMPLES_MAX);
+
+  // Top-right block
+  if (do_top_right && has_top_right(cm, xd, mi_row, mi_col, xd->width)) {
+    const POSITION top_right_block_pos = { -1, xd->width };
+
+    if (is_inside(tile, mi_col, mi_row, &top_right_block_pos)) {
+      const int mi_row_offset = -1;
+      const int mi_col_offset = xd->width;
+      int has_valid_top_right = 1;
+      MB_MODE_INFO *top_right_mbmi =
+          xd->mi[mi_col_offset + mi_row_offset * mi_stride];
+      const int top_right_mi_col = (mi_col + mi_col_offset);
+      if (is_sb_border && (top_right_mi_col % 2)) {
+        mi_step = mi_size_wide[top_right_mbmi->sb_type[PLANE_TYPE_Y]];
+        if (mi_step == 1) {
+          // Block MI width is 1 and block is in odd column
+          has_valid_top_right = 0;
+        } else {
+          int adjust_mi_col_offset = 0;
+          if (top_right_mi_col > top_right_mbmi->mi_col_start) {
+            adjust_mi_col_offset = top_right_mi_col - 1 - mi_col;
+          } else {
+            adjust_mi_col_offset = top_right_mi_col + 1 - mi_col;
+          }
+
+          const POSITION block_pos = { -1, adjust_mi_col_offset };
+          if (is_inside(tile, mi_col, mi_row, &block_pos)) {
+            top_right_mbmi =
+                xd->mi[adjust_mi_col_offset + mi_row_offset * mi_stride];
+          } else {
+            has_valid_top_right = 0;
+          }
+        }
+      }
+
+      if (has_valid_top_right) {
+        for (int ref = 0; ref < 1 + has_second_ref(top_right_mbmi); ++ref) {
+          if (top_right_mbmi->ref_frame[ref] == ref_frame) {
+            record_samples(top_right_mbmi, ref, pts, pts_inref, 0, -1,
+                           xd->width, 1);
+            pts += 2;
+            pts_inref += 2;
+            if (++np >= LEAST_SQUARES_SAMPLES_MAX) {
+              return LEAST_SQUARES_SAMPLES_MAX;
+            }
+          }
+        }
+      }
+    }
+  }
+  assert(np <= LEAST_SQUARES_SAMPLES_MAX);
+
+  return np;
+}
 
 void av2_setup_skip_mode_allowed(AV2_COMMON *cm) {
   SkipModeInfo *const skip_mode_info = &cm->current_frame.skip_mode_info;
@@ -4904,60 +4903,60 @@ void av2_setup_skip_mode_allowed(AV2_COMMON *cm) {
 //   update_ref_mv_bank(cm, xd, from_within_sb, mbmi, &xd->ref_mv_bank);
 //   (void)cm;
 // }
-//
-// void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
-//                    WarpedMotionParams *wm_params, int mi_row, int mi_col,
-//                    int ref) {
-//   assert(wm_params->invalid == 0);
-//   const int bw = mi_size_wide[bsize];
-//   const int bh = mi_size_high[bsize];
-//   const int p_x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col) * MI_SIZE;
-//   const int p_y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row) * MI_SIZE;
-//   const int p_row = mi_row * MI_SIZE;
-//   const int p_col = mi_col * MI_SIZE;
-//   const int mi_stride = cm->mi_params.mi_stride;
-//   for (int i = p_row; i < p_row + p_y_mis; i += 8) {
-//     for (int j = p_col; j < p_col + p_x_mis; j += 8) {
-//       const int32_t src_x = j + 4;
-//       const int32_t src_y = i + 4;
-//
-//       const int32_t submv_x_hp = get_subblk_offset_x_hp(
-//           wm_params->wmmat, src_x, src_y, 1 << WARPEDMODEL_PREC_BITS);
-//       const int32_t submv_y_hp = get_subblk_offset_y_hp(
-//           wm_params->wmmat, src_x, src_y, 1 << WARPEDMODEL_PREC_BITS);
-//
-//       int mi_y = (i - p_row) / MI_SIZE;
-//       int mi_x = (j - p_col) / MI_SIZE;
-//       const int mv_row =
-//           ROUND_POWER_OF_TWO_SIGNED(submv_y_hp, WARPEDMODEL_PREC_BITS - 3);
-//       const int mv_col =
-//           ROUND_POWER_OF_TWO_SIGNED(submv_x_hp, WARPEDMODEL_PREC_BITS - 3);
-//       submi[mi_y * mi_stride + mi_x]->mv[ref].as_mv.row =
-//           clamp(mv_row, MV_LOW + 1, MV_UPP - 1);
-//       submi[mi_y * mi_stride + mi_x]->mv[ref].as_mv.col =
-//           clamp(mv_col, MV_LOW + 1, MV_UPP - 1);
-//
-//       span_submv(cm, (submi + mi_y * mi_stride + mi_x), mi_row + mi_y,
-//                  mi_col + mi_x, BLOCK_8X8, ref);
-//     }
-//   }
-// }
-//
-// void span_submv(const AV2_COMMON *cm, SUBMB_INFO **submi, int mi_row,
-//                 int mi_col, BLOCK_SIZE bsize, int ref) {
-//   const int bw = mi_size_wide[bsize];
-//   const int bh = mi_size_high[bsize];
-//   const int x_inside_boundary = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
-//   const int y_inside_boundary = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
-//   const int stride = cm->mi_params.mi_stride;
-//   for (int y = 0; y < y_inside_boundary; y++) {
-//     for (int x = 0; x < x_inside_boundary; x++) {
-//       if (x == 0 && y == 0) continue;
-//       submi[y * stride + x]->mv[ref] = submi[0]->mv[ref];
-//     }
-//   }
-// }
-//
+
+void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
+                   WarpedMotionParams *wm_params, int mi_row, int mi_col,
+                   int ref) {
+  assert(wm_params->invalid == 0);
+  const int bw = mi_size_wide[bsize];
+  const int bh = mi_size_high[bsize];
+  const int p_x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col) * MI_SIZE;
+  const int p_y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row) * MI_SIZE;
+  const int p_row = mi_row * MI_SIZE;
+  const int p_col = mi_col * MI_SIZE;
+  const int mi_stride = cm->mi_params.mi_stride;
+  for (int i = p_row; i < p_row + p_y_mis; i += 8) {
+    for (int j = p_col; j < p_col + p_x_mis; j += 8) {
+      const int32_t src_x = j + 4;
+      const int32_t src_y = i + 4;
+
+      const int32_t submv_x_hp = get_subblk_offset_x_hp(
+          wm_params->wmmat, src_x, src_y, 1 << WARPEDMODEL_PREC_BITS);
+      const int32_t submv_y_hp = get_subblk_offset_y_hp(
+          wm_params->wmmat, src_x, src_y, 1 << WARPEDMODEL_PREC_BITS);
+
+      int mi_y = (i - p_row) / MI_SIZE;
+      int mi_x = (j - p_col) / MI_SIZE;
+      const int mv_row =
+          ROUND_POWER_OF_TWO_SIGNED(submv_y_hp, WARPEDMODEL_PREC_BITS - 3);
+      const int mv_col =
+          ROUND_POWER_OF_TWO_SIGNED(submv_x_hp, WARPEDMODEL_PREC_BITS - 3);
+      submi[mi_y * mi_stride + mi_x]->mv[ref].as_mv.row =
+          clamp(mv_row, MV_LOW + 1, MV_UPP - 1);
+      submi[mi_y * mi_stride + mi_x]->mv[ref].as_mv.col =
+          clamp(mv_col, MV_LOW + 1, MV_UPP - 1);
+
+      span_submv(cm, (submi + mi_y * mi_stride + mi_x), mi_row + mi_y,
+                 mi_col + mi_x, BLOCK_8X8, ref);
+    }
+  }
+}
+
+void span_submv(const AV2_COMMON *cm, SUBMB_INFO **submi, int mi_row,
+                int mi_col, BLOCK_SIZE bsize, int ref) {
+  const int bw = mi_size_wide[bsize];
+  const int bh = mi_size_high[bsize];
+  const int x_inside_boundary = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
+  const int y_inside_boundary = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
+  const int stride = cm->mi_params.mi_stride;
+  for (int y = 0; y < y_inside_boundary; y++) {
+    for (int x = 0; x < x_inside_boundary; x++) {
+      if (x == 0 && y == 0) continue;
+      submi[y * stride + x]->mv[ref] = submi[0]->mv[ref];
+    }
+  }
+}
+
 // #define MAX_WARP_SB_HITS 64
 // Update the warp parameter bank
 //  If the warp parameters are already exist in the bank, then bank is

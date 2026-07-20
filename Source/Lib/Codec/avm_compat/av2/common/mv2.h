@@ -430,10 +430,10 @@ static INLINE int get_mvd_from_amvd_index(int index) {
 
 #define WARPEDDIFF_PREC_BITS (WARPEDMODEL_PREC_BITS - WARPEDPIXEL_PREC_BITS)
 
-// typedef struct {
-//   int global_warp_allowed;
-//   int local_warp_allowed;
-// } WarpTypesAllowed;
+typedef struct {
+  int global_warp_allowed;
+  int local_warp_allowed;
+} WarpTypesAllowed;
 
 // The order of values in the wmmat matrix below is best described
 // by the homography:

@@ -5732,7 +5732,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
 
-    //if(pcs->picture_number==16 && ctx->blk_org_x==56 && ctx->blk_org_y==200)
+    //if(pcs->picture_number==4 && ctx->blk_org_x==52*4 && ctx->blk_org_y==0*4 && blk_geom->bsize==BLOCK_16X16)
     //    SVT_LOG("debug: enter md_encode_block\n");
 
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {

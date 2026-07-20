@@ -268,42 +268,42 @@ static INLINE int32_t get_subblk_offset_y_hp(const int32_t *wmmat,
 //
 // compute the center motion vector from warp model, aligned funcitons within
 // warped_motion.c
-// static INLINE int_mv get_int_warp_mv_for_fb(const MACROBLOCKD *xd,
-//                                             const WarpedMotionParams *model,
-//                                             int bw, int bh, int mi_col,
-//                                             int mi_row) {
-//   // in term of luma for this function
-//   int_mv res;
-//
-//   const int32_t *mat = model->wmmat;
-//   int x, y, tx, ty;
-//
-//   // center without shift 1, matching with warp_motion.c
-//   x = mi_col * MI_SIZE + (bw >> 1);
-//   y = mi_row * MI_SIZE + (bh >> 1);
-//
-//   if (model->wmtype == ROTZOOM) {
-//     assert(model->wmmat[5] == model->wmmat[2]);
-//     assert(model->wmmat[4] == -model->wmmat[3]);
-//   }
-//
-//   // here is mv
-//   const int xc =
-//       get_subblk_offset_x_hp(mat, x, y, (1 << WARPEDMODEL_PREC_BITS));
-//   const int yc =
-//       get_subblk_offset_y_hp(mat, x, y, (1 << WARPEDMODEL_PREC_BITS));
-//
-//   // down shift to 1/8th pel, match with warped_motion.c
-//   tx = xc >> (WARPEDMODEL_PREC_BITS - 3);
-//   ty = yc >> (WARPEDMODEL_PREC_BITS - 3);
-//
-//   res.as_mv.row = clamp(ty, MV_LOW + 1, MV_UPP - 1);
-//   res.as_mv.col = clamp(tx, MV_LOW + 1, MV_UPP - 1);
-//
-//   clamp_mv_ref(&res.as_mv, xd->width << MI_SIZE_LOG2,
-//                xd->height << MI_SIZE_LOG2, xd);
-//   return res;
-// }
+static INLINE int_mv get_int_warp_mv_for_fb(const MACROBLOCKD *xd,
+                                            const WarpedMotionParams *model,
+                                            int bw, int bh, int mi_col,
+                                            int mi_row) {
+  // in term of luma for this function
+  int_mv res;
+
+  const int32_t *mat = model->wmmat;
+  int x, y, tx, ty;
+
+  // center without shift 1, matching with warp_motion.c
+  x = mi_col * MI_SIZE + (bw >> 1);
+  y = mi_row * MI_SIZE + (bh >> 1);
+
+  if (model->wmtype == ROTZOOM) {
+    assert(model->wmmat[5] == model->wmmat[2]);
+    assert(model->wmmat[4] == -model->wmmat[3]);
+  }
+
+  // here is mv
+  const int xc =
+      get_subblk_offset_x_hp(mat, x, y, (1 << WARPEDMODEL_PREC_BITS));
+  const int yc =
+      get_subblk_offset_y_hp(mat, x, y, (1 << WARPEDMODEL_PREC_BITS));
+
+  // down shift to 1/8th pel, match with warped_motion.c
+  tx = xc >> (WARPEDMODEL_PREC_BITS - 3);
+  ty = yc >> (WARPEDMODEL_PREC_BITS - 3);
+
+  res.as_mv.row = clamp(ty, MV_LOW + 1, MV_UPP - 1);
+  res.as_mv.col = clamp(tx, MV_LOW + 1, MV_UPP - 1);
+
+  clamp_mv_ref(&res.as_mv, xd->width << MI_SIZE_LOG2,
+               xd->height << MI_SIZE_LOG2, xd);
+  return res;
+}
 
 static INLINE int_mv get_block_mv(const MB_MODE_INFO* candidate, const SUBMB_INFO* submi, int which_mv) {
     return is_warp_mode(candidate->motion_mode) ? submi->mv[which_mv] : candidate->mv[which_mv];
@@ -584,10 +584,10 @@ void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]);
 // void av2_initialize_warp_wrl_list(
 //     WARP_CANDIDATE warp_param_stack[][MAX_WARP_REF_CANDIDATES],
 //     uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
-//
-// uint8_t av2_findSamples(const AV2_COMMON *cm, MACROBLOCKD *xd, int *pts,
-//                         int *pts_inref, int ref_idx);
-//
+
+uint8_t av2_findSamples(const AV2_COMMON *cm, MACROBLOCKD *xd, int *pts,
+                        int *pts_inref, int ref_idx);
+
 // num of buffers for intraBC: left 3x64x64 + current 64x64 + partial reuse
 // #define INTRABC_BUFFER_NUM 4
 // intraBC reference buffer size: INTRABC_BUFFER_NUM*64x64
@@ -996,14 +996,14 @@ void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]);
 // }
 //
 // assign subblock mv from warp into submi
-// void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
-//                    WarpedMotionParams *wm_params, int mi_row, int mi_col,
-//                    int ref);
-//
+void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
+                   WarpedMotionParams *wm_params, int mi_row, int mi_col,
+                   int ref);
+
 // span the first subblock info into all the rest subblocks in the same block
-// void span_submv(const AV2_COMMON *cm, SUBMB_INFO **submi, int mi_row,
-//                 int mi_col, BLOCK_SIZE bsize, int ref);
-//
+void span_submv(const AV2_COMMON *cm, SUBMB_INFO **submi, int mi_row,
+                int mi_col, BLOCK_SIZE bsize, int ref);
+
 // Decide what the base warp model should be when using WARP_DELTA.
 // The warp model to use is signalled as a delta from this.
 // The base model is stored into `params`, and can be modified further

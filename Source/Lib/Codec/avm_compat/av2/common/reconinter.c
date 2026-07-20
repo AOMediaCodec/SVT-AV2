@@ -34,34 +34,34 @@
 // #include "av2/common/tip.h"
 
 /* clang-format off */
-// // This function will determine whether or not to create a warped
-// // prediction.
-// int av2_allow_warp(const MB_MODE_INFO *const mbmi,
-//                    const WarpTypesAllowed *const warp_types,
-//                    const WarpedMotionParams *const gm_params, int ref,
-//                    const struct scale_factors *const sf,
-//                    WarpedMotionParams *final_warp_params) {
-//   // Note: As per the spec, we must test the fixed point scales here, which are
-//   // at a higher precision (1 << 14) than the xs and ys in subpel_params (that
-//   // have 1 << 10 precision).
-//
-//   (void)sf;
-//   if (final_warp_params != NULL) *final_warp_params = default_warp_params;
-//
-//   if (warp_types->local_warp_allowed && !mbmi->wm_params[ref].invalid) {
-//     if (final_warp_params != NULL)
-//       memcpy(final_warp_params, &mbmi->wm_params[ref],
-//              sizeof(*final_warp_params));
-//     return 1;
-//   } else if (warp_types->global_warp_allowed && !gm_params->invalid) {
-//     if (final_warp_params != NULL)
-//       memcpy(final_warp_params, gm_params, sizeof(*final_warp_params));
-//     return 1;
-//   }
-//
-//   return 0;
-// }
-//
+// This function will determine whether or not to create a warped
+// prediction.
+int av2_allow_warp(const MB_MODE_INFO *const mbmi,
+                   const WarpTypesAllowed *const warp_types,
+                   const WarpedMotionParams *const gm_params, int ref,
+                   const struct scale_factors *const sf,
+                   WarpedMotionParams *final_warp_params) {
+  // Note: As per the spec, we must test the fixed point scales here, which are
+  // at a higher precision (1 << 14) than the xs and ys in subpel_params (that
+  // have 1 << 10 precision).
+
+  (void)sf;
+  if (final_warp_params != NULL) *final_warp_params = default_warp_params;
+
+  if (warp_types->local_warp_allowed && !mbmi->wm_params[ref].invalid) {
+    if (final_warp_params != NULL)
+      memcpy(final_warp_params, &mbmi->wm_params[ref],
+             sizeof(*final_warp_params));
+    return 1;
+  } else if (warp_types->global_warp_allowed && !gm_params->invalid) {
+    if (final_warp_params != NULL)
+      memcpy(final_warp_params, gm_params, sizeof(*final_warp_params));
+    return 1;
+  }
+
+  return 0;
+}
+
 void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
                            int block_height, int pix_row, int pix_col,
                            int subsampling_x, int subsampling_y, int bit_depth,
@@ -112,22 +112,22 @@ void av2_init_comp_mode(InterPredParams *inter_pred_params) {
   inter_pred_params->comp_mode = UNIFORM_COMP;
 }
 
-// void av2_init_warp_params(InterPredParams *inter_pred_params,
-//                           const WarpTypesAllowed *warp_types, int ref,
-//                           const MACROBLOCKD *xd, const MB_MODE_INFO *mi) {
-//   if (is_tip_ref_frame(mi->ref_frame[0])) return;
-//
-//   // We do not do refineMV for warp blocks
-//   // We may need to return from here.
-//   if (mi->refinemv_flag) return;
-//
-//   if (xd->cur_frame_force_integer_mv) return;
-//
-//   if (av2_allow_warp(mi, warp_types, &xd->global_motion[mi->ref_frame[ref]],
-//                      ref, inter_pred_params->scale_factors,
-//                      &inter_pred_params->warp_params))
-//     inter_pred_params->mode = WARP_PRED;
-// }
+void av2_init_warp_params(InterPredParams *inter_pred_params,
+                          const WarpTypesAllowed *warp_types, int ref,
+                          const MACROBLOCKD *xd, const MB_MODE_INFO *mi) {
+  if (is_tip_ref_frame(mi->ref_frame[0])) return;
+
+  // We do not do refineMV for warp blocks
+  // We may need to return from here.
+  if (mi->refinemv_flag) return;
+
+  if (xd->cur_frame_force_integer_mv) return;
+
+  if (av2_allow_warp(mi, warp_types, &xd->global_motion[mi->ref_frame[ref]],
+                     ref, inter_pred_params->scale_factors,
+                     &inter_pred_params->warp_params))
+    inter_pred_params->mode = WARP_PRED;
+}
 
 void av2_make_inter_predictor(const uint16_t *src, int src_stride,
                               uint16_t *dst, int dst_stride,
@@ -138,27 +138,27 @@ void av2_make_inter_predictor(const uint16_t *src, int src_stride,
 //   assert(IMPLIES(av2_is_scaled(inter_pred_params->scale_factors),
 //                  av2_is_valid_scale(inter_pred_params->scale_factors)));
   // TODO(jingning): av2_warp_plane() can be further cleaned up.
-//   if (inter_pred_params->mode == WARP_PRED) {
-//     av2_warp_plane(
-//         &inter_pred_params->warp_params, inter_pred_params->bit_depth,
-//         inter_pred_params->ref_frame_buf.buf0,
-//         inter_pred_params->ref_frame_buf.width,
-//         inter_pred_params->ref_frame_buf.height,
-//         inter_pred_params->ref_frame_buf.stride, dst,
-//         inter_pred_params->pix_col, inter_pred_params->pix_row,
-//         inter_pred_params->block_width, inter_pred_params->block_height,
-//         dst_stride, inter_pred_params->subsampling_x,
-//         inter_pred_params->subsampling_y, &inter_pred_params->conv_params,
-//         inter_pred_params->scale_factors, inter_pred_params->use_warp_bd_box,
-//         inter_pred_params->warp_bd_box);
-//   } else if (inter_pred_params->mode == TRANSLATION_PRED) {
+  if (inter_pred_params->mode == WARP_PRED) {
+    av2_warp_plane(
+        &inter_pred_params->warp_params, inter_pred_params->bit_depth,
+        inter_pred_params->ref_frame_buf.buf0,
+        inter_pred_params->ref_frame_buf.width,
+        inter_pred_params->ref_frame_buf.height,
+        inter_pred_params->ref_frame_buf.stride, dst,
+        inter_pred_params->pix_col, inter_pred_params->pix_row,
+        inter_pred_params->block_width, inter_pred_params->block_height,
+        dst_stride, inter_pred_params->subsampling_x,
+        inter_pred_params->subsampling_y, &inter_pred_params->conv_params,
+        inter_pred_params->scale_factors, inter_pred_params->use_warp_bd_box,
+        inter_pred_params->warp_bd_box);
+  } else if (inter_pred_params->mode == TRANSLATION_PRED) {
     highbd_inter_predictor(
         src, src_stride, dst, dst_stride, subpel_params,
         inter_pred_params->block_width, inter_pred_params->block_height,
         &inter_pred_params->conv_params,
         inter_pred_params->interp_filter_params, inter_pred_params->bit_depth,
         inter_pred_params->is_intrabc);
- // }
+  }
 }
 
 /* clang-format off */
@@ -2437,120 +2437,123 @@ static bool is_sub8x8_inter(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 //            x_pad * (AVM_INTERP_EXTEND - 1);
 //   }
 // }
-//
-// void dec_calc_subpel_params(const MV *const src_mv,
-//                             InterPredParams *const inter_pred_params,
-//                             const MACROBLOCKD *const xd, int mi_x, int mi_y,
-//                             uint16_t **pre, SubpelParams *subpel_params,
-//                             int *src_stride, PadBlock *block,
-//                             int use_optflow_refinement, MV32 *scaled_mv,
-//                             int *subpel_x_mv, int *subpel_y_mv) {
-//   const struct scale_factors *sf = inter_pred_params->scale_factors;
-//   struct buf_2d *pre_buf = &inter_pred_params->ref_frame_buf;
-//
-//   const int bw = inter_pred_params->original_pu_width;
-//   const int bh = inter_pred_params->original_pu_height;
-//   const int is_scaled = av2_is_scaled(sf);
-//   if (is_scaled) {
-//     int ssx = inter_pred_params->subsampling_x;
-//     int ssy = inter_pred_params->subsampling_y;
-//     int orig_pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
-//     int orig_pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
-//     if (use_optflow_refinement) {
-//       orig_pos_y += ROUND_POWER_OF_TWO_SIGNED(src_mv->row * (1 << SUBPEL_BITS),
-//                                               MV_REFINE_PREC_BITS + ssy);
-//       orig_pos_x += ROUND_POWER_OF_TWO_SIGNED(src_mv->col * (1 << SUBPEL_BITS),
-//                                               MV_REFINE_PREC_BITS + ssx);
-//     } else {
-//       orig_pos_y += src_mv->row * (1 << (1 - ssy));
-//       orig_pos_x += src_mv->col * (1 << (1 - ssx));
-//     }
-//     int pos_y = sf->scale_value_y(orig_pos_y, sf);
-//     int pos_x = sf->scale_value_x(orig_pos_x, sf);
-//     pos_x += SCALE_EXTRA_OFF;
-//     pos_y += SCALE_EXTRA_OFF;
-//
-//     const int top = -AVM_LEFT_TOP_MARGIN_SCALED(ssy);
-//     const int left = -AVM_LEFT_TOP_MARGIN_SCALED(ssx);
-//     const int bottom = (pre_buf->height + AVM_INTERP_EXTEND)
-//                        << SCALE_SUBPEL_BITS;
-//     const int right = (pre_buf->width + AVM_INTERP_EXTEND) << SCALE_SUBPEL_BITS;
-//     pos_y = clamp(pos_y, top, bottom);
-//     pos_x = clamp(pos_x, left, right);
-//
-//     subpel_params->subpel_x = pos_x & SCALE_SUBPEL_MASK;
-//     subpel_params->subpel_y = pos_y & SCALE_SUBPEL_MASK;
-//     subpel_params->xs = sf->x_step_q4;
-//     subpel_params->ys = sf->y_step_q4;
-//
-//     // Get reference block top left
-//     // coordinate.
-//     block->x0 = pos_x >> SCALE_SUBPEL_BITS;
-//     block->y0 = pos_y >> SCALE_SUBPEL_BITS;
-//
-//     // Get reference block bottom right
-//     // coordinate.
-//     block->x1 =
-//         ((pos_x + (inter_pred_params->block_width - 1) * subpel_params->xs) >>
-//          SCALE_SUBPEL_BITS) +
-//         1;
-//     block->y1 =
-//         ((pos_y + (inter_pred_params->block_height - 1) * subpel_params->ys) >>
-//          SCALE_SUBPEL_BITS) +
-//         1;
-//
-//     MV temp_mv;
-//     temp_mv = clamp_mv_to_umv_border_sb(
-//         xd, src_mv, bw, bh, use_optflow_refinement,
-//         inter_pred_params->subsampling_x, inter_pred_params->subsampling_y);
-//     *scaled_mv = av2_scale_mv(&temp_mv, mi_x, mi_y, sf);
-//     scaled_mv->row += SCALE_EXTRA_OFF;
-//     scaled_mv->col += SCALE_EXTRA_OFF;
-//
-//     *subpel_x_mv = scaled_mv->col & SCALE_SUBPEL_MASK;
-//     *subpel_y_mv = scaled_mv->row & SCALE_SUBPEL_MASK;
-//   } else {
-//     // Get block position in current frame.
-//     int pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
-//     int pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
-//
-//     const MV mv_q4 = clamp_mv_to_umv_border_sb(
-//         xd, src_mv, bw, bh, use_optflow_refinement,
-//         inter_pred_params->subsampling_x, inter_pred_params->subsampling_y);
-//     subpel_params->xs = subpel_params->ys = SCALE_SUBPEL_SHIFTS;
-//     subpel_params->subpel_x = (mv_q4.col & SUBPEL_MASK) << SCALE_EXTRA_BITS;
-//     subpel_params->subpel_y = (mv_q4.row & SUBPEL_MASK) << SCALE_EXTRA_BITS;
-//
-//     // Get reference block top left
-//     // coordinate.
-//     pos_x += mv_q4.col;
-//     pos_y += mv_q4.row;
-//     block->x0 = pos_x >> SUBPEL_BITS;
-//     block->y0 = pos_y >> SUBPEL_BITS;
-//
-//     // Get reference block bottom right
-//     // coordinate.
-//     block->x1 =
-//         (pos_x >> SUBPEL_BITS) + (inter_pred_params->block_width - 1) + 1;
-//     block->y1 =
-//         (pos_y >> SUBPEL_BITS) + (inter_pred_params->block_height - 1) + 1;
-//
-//     scaled_mv->row = mv_q4.row;
-//     scaled_mv->col = mv_q4.col;
-//     *subpel_x_mv = scaled_mv->col & SUBPEL_MASK;
-//     *subpel_y_mv = scaled_mv->row & SUBPEL_MASK;
-//   }
-//   *pre = pre_buf->buf0 + block->y0 * pre_buf->stride + block->x0;
-//   *src_stride = pre_buf->stride;
-//
-//   if (inter_pred_params->border_data.enable_bacp) {
-//     subpel_params->x0 = block->x0;
-//     subpel_params->x1 = block->x1;
-//     subpel_params->y0 = block->y0;
-//     subpel_params->y1 = block->y1;
-//   }
-// }
-//
+
+void dec_calc_subpel_params(const MV *const src_mv,
+                            InterPredParams *const inter_pred_params,
+                            const MACROBLOCKD *const xd, int mi_x, int mi_y,
+                            uint16_t **pre, SubpelParams *subpel_params,
+                            int *src_stride, PadBlock *block,
+                            int use_optflow_refinement, MV32 *scaled_mv,
+                            int *subpel_x_mv, int *subpel_y_mv) {
+  const struct scale_factors *sf = inter_pred_params->scale_factors;
+  struct buf_2d *pre_buf = &inter_pred_params->ref_frame_buf;
+
+  const int bw = inter_pred_params->original_pu_width;
+  const int bh = inter_pred_params->original_pu_height;
+  const int is_scaled = av2_is_scaled(sf);
+  if (is_scaled) {
+    int ssx = inter_pred_params->subsampling_x;
+    int ssy = inter_pred_params->subsampling_y;
+    int orig_pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
+    int orig_pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
+    if (use_optflow_refinement) {
+      orig_pos_y += ROUND_POWER_OF_TWO_SIGNED(src_mv->row * (1 << SUBPEL_BITS),
+                                              MV_REFINE_PREC_BITS + ssy);
+      orig_pos_x += ROUND_POWER_OF_TWO_SIGNED(src_mv->col * (1 << SUBPEL_BITS),
+                                              MV_REFINE_PREC_BITS + ssx);
+    } else {
+      orig_pos_y += src_mv->row * (1 << (1 - ssy));
+      orig_pos_x += src_mv->col * (1 << (1 - ssx));
+    }
+    int pos_y = sf->scale_value_y(orig_pos_y, sf);
+    int pos_x = sf->scale_value_x(orig_pos_x, sf);
+    pos_x += SCALE_EXTRA_OFF;
+    pos_y += SCALE_EXTRA_OFF;
+
+    const int top = -AVM_LEFT_TOP_MARGIN_SCALED(ssy);
+    const int left = -AVM_LEFT_TOP_MARGIN_SCALED(ssx);
+    const int bottom = (pre_buf->height + AVM_INTERP_EXTEND)
+                       << SCALE_SUBPEL_BITS;
+    const int right = (pre_buf->width + AVM_INTERP_EXTEND) << SCALE_SUBPEL_BITS;
+    pos_y = clamp(pos_y, top, bottom);
+    pos_x = clamp(pos_x, left, right);
+
+    subpel_params->subpel_x = pos_x & SCALE_SUBPEL_MASK;
+    subpel_params->subpel_y = pos_y & SCALE_SUBPEL_MASK;
+    subpel_params->xs = sf->x_step_q4;
+    subpel_params->ys = sf->y_step_q4;
+
+    // Get reference block top left
+    // coordinate.
+    block->x0 = pos_x >> SCALE_SUBPEL_BITS;
+    block->y0 = pos_y >> SCALE_SUBPEL_BITS;
+
+    // Get reference block bottom right
+    // coordinate.
+    block->x1 =
+        ((pos_x + (inter_pred_params->block_width - 1) * subpel_params->xs) >>
+         SCALE_SUBPEL_BITS) +
+        1;
+    block->y1 =
+        ((pos_y + (inter_pred_params->block_height - 1) * subpel_params->ys) >>
+         SCALE_SUBPEL_BITS) +
+        1;
+
+    MV temp_mv;
+    temp_mv = clamp_mv_to_umv_border_sb(
+        xd, src_mv, bw, bh, use_optflow_refinement,
+        inter_pred_params->subsampling_x, inter_pred_params->subsampling_y);
+    //*scaled_mv =  av2_scale_mv(&temp_mv, mi_x, mi_y, sf);
+    scaled_mv->row = temp_mv.row;
+    scaled_mv->col = temp_mv.col;
+
+    scaled_mv->row += SCALE_EXTRA_OFF;
+    scaled_mv->col += SCALE_EXTRA_OFF;
+
+    *subpel_x_mv = scaled_mv->col & SCALE_SUBPEL_MASK;
+    *subpel_y_mv = scaled_mv->row & SCALE_SUBPEL_MASK;
+  } else {
+    // Get block position in current frame.
+    int pos_x = inter_pred_params->pix_col << SUBPEL_BITS;
+    int pos_y = inter_pred_params->pix_row << SUBPEL_BITS;
+
+    const MV mv_q4 = clamp_mv_to_umv_border_sb(
+        xd, src_mv, bw, bh, use_optflow_refinement,
+        inter_pred_params->subsampling_x, inter_pred_params->subsampling_y);
+    subpel_params->xs = subpel_params->ys = SCALE_SUBPEL_SHIFTS;
+    subpel_params->subpel_x = (mv_q4.col & SUBPEL_MASK) << SCALE_EXTRA_BITS;
+    subpel_params->subpel_y = (mv_q4.row & SUBPEL_MASK) << SCALE_EXTRA_BITS;
+
+    // Get reference block top left
+    // coordinate.
+    pos_x += mv_q4.col;
+    pos_y += mv_q4.row;
+    block->x0 = pos_x >> SUBPEL_BITS;
+    block->y0 = pos_y >> SUBPEL_BITS;
+
+    // Get reference block bottom right
+    // coordinate.
+    block->x1 =
+        (pos_x >> SUBPEL_BITS) + (inter_pred_params->block_width - 1) + 1;
+    block->y1 =
+        (pos_y >> SUBPEL_BITS) + (inter_pred_params->block_height - 1) + 1;
+
+    scaled_mv->row = mv_q4.row;
+    scaled_mv->col = mv_q4.col;
+    *subpel_x_mv = scaled_mv->col & SUBPEL_MASK;
+    *subpel_y_mv = scaled_mv->row & SUBPEL_MASK;
+  }
+  *pre = pre_buf->buf0 + block->y0 * pre_buf->stride + block->x0;
+  *src_stride = pre_buf->stride;
+
+  if (inter_pred_params->border_data.enable_bacp) {
+    subpel_params->x0 = block->x0;
+    subpel_params->x1 = block->x1;
+    subpel_params->y0 = block->y0;
+    subpel_params->y1 = block->y1;
+  }
+}
+
 // void common_calc_subpel_params_and_extend(
 //     const MV *const src_mv, InterPredParams *const inter_pred_params,
 //     MACROBLOCKD *const xd, int mi_x, int mi_y, int ref,
@@ -2577,104 +2580,104 @@ static bool is_sub8x8_inter(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 //       &inter_pred_params->ref_area->paded_ref_buf[0], paded_ref_buf_stride, pre,
 //       src_stride, inter_pred_params->ref_area);
 // }
-//
-// static void get_ref_area_info(const MV *const src_mv,
-//                               InterPredParams *const inter_pred_params,
-//                               MACROBLOCKD *const xd, int mi_x, int mi_y,
-//                               int use_optflow_refinement, uint16_t **pre,
-//                               SubpelParams *subpel_params, int *src_stride,
-//                               PadBlock *ref_area, const PadOffset *pad_offset) {
-//   PadBlock block;
-//   MV32 scaled_mv;
-//   int subpel_x_mv, subpel_y_mv;
-//
-//   dec_calc_subpel_params(
-//       src_mv, inter_pred_params, xd, mi_x, mi_y, pre, subpel_params, src_stride,
-//       &block, use_optflow_refinement, &scaled_mv, &subpel_x_mv, &subpel_y_mv);
-//
-//   struct buf_2d *const pre_buf = &inter_pred_params->ref_frame_buf;
-//   int frame_height = pre_buf->height;
-//   int frame_width = pre_buf->width;
-//   block.x0 -= pad_offset->left;
-//   block.x1 += pad_offset->right;
-//   block.y0 -= pad_offset->top;
-//   block.y1 += pad_offset->bottom;
-//
-//   ref_area->x0 = CLIP(block.x0, 0, frame_width - 1);
-//   ref_area->y0 = CLIP(block.y0, 0, frame_height - 1);
-//   ref_area->x1 = CLIP(block.x1, 1, frame_width);
-//   ref_area->y1 = CLIP(block.y1, 1, frame_height);
-// }
-//
-// void av2_get_reference_area_with_padding_single(
-//     const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
-//     const MV mv, int bw, int bh, int mi_x, int mi_y, PadBlock *ref_area,
-//     int pu_width, int pu_height, int ref, int is_warp) {
-//   const int is_tip = mi->ref_frame[0] == TIP_FRAME;
-//   struct macroblockd_plane *const pd = &xd->plane[plane];
-//
-//   int row_start = 0;
-//   int col_start = 0;
-//   const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
-//   const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
-//   row_start = plane ? (mi->chroma_ref_info.mi_row_chroma_base - mi_row) : 0;
-//   col_start = plane ? (mi->chroma_ref_info.mi_col_chroma_base - mi_col) : 0;
-//
-//   const int pre_x = ((mi_x + MI_SIZE * col_start) >> pd->subsampling_x);
-//   const int pre_y = ((mi_y + MI_SIZE * row_start) >> pd->subsampling_y);
-//
-//   const struct scale_factors *const sf = is_tip
-//                                              ? cm->tip_ref.ref_scale_factor[ref]
-//                                              : xd->block_ref_scale_factors[ref];
-//   const struct buf_2d *const pre_buf = &pd->pre[ref];
-//
-//   // initialize the reference buffer
-//   ref_area->x0 = 0;
-//   ref_area->y0 = 0;
-//   ref_area->x1 = cm->width;
-//   ref_area->y1 = cm->height;
-//
-//   PadOffset pad_offset;
-//   if (is_warp) {
-//     pad_offset.left = REF_LEFT_BORDER_WARP;
-//     pad_offset.right = REF_RIGHT_BORDER_WARP;
-//     pad_offset.top = REF_TOP_BORDER_WARP;
-//     pad_offset.bottom = REF_BOTTOM_BORDER_WARP;
-//   } else {
-//     if (bw == 4) {
-//       pad_offset.left = FOUR_TAPS_REF_LEFT_BORDER;
-//       pad_offset.right = FOUR_TAPS_REF_RIGHT_BORDER;
-//     } else {
-//       pad_offset.left = EIGHT_TAPS_REF_LEFT_BORDER;
-//       pad_offset.right = EIGHT_TAPS_REF_RIGHT_BORDER;
-//     }
-//
-//     if (bh == 4) {
-//       pad_offset.top = FOUR_TAPS_REF_TOP_BORDER;
-//       pad_offset.bottom = FOUR_TAPS_REF_BOTTOM_BORDER;
-//     } else {
-//       pad_offset.top = EIGHT_TAPS_REF_TOP_BORDER;
-//       pad_offset.bottom = EIGHT_TAPS_REF_BOTTOM_BORDER;
-//     }
-//   }
-//
-//   InterPredParams inter_pred_params;
-//   av2_init_inter_params(&inter_pred_params, bw, bh, pre_y, pre_x,
-//                         pd->subsampling_x, pd->subsampling_y, xd->bd,
-//                         mi->use_intrabc[0], sf, pre_buf, mi->interp_fltr);
-//
-//   inter_pred_params.original_pu_width = pu_width;
-//   inter_pred_params.original_pu_height = pu_height;
-//
-//   SubpelParams subpel_params;
-//   uint16_t *src;
-//   int src_stride;
-//
-//   const MV *src_mv = &mv;
-//   get_ref_area_info(src_mv, &inter_pred_params, xd, mi_x, mi_y, 0, &src,
-//                     &subpel_params, &src_stride, ref_area, &pad_offset);
-// }
-//
+
+static void get_ref_area_info(const MV *const src_mv,
+                              InterPredParams *const inter_pred_params,
+                              MACROBLOCKD *const xd, int mi_x, int mi_y,
+                              int use_optflow_refinement, uint16_t **pre,
+                              SubpelParams *subpel_params, int *src_stride,
+                              PadBlock *ref_area, const PadOffset *pad_offset) {
+  PadBlock block;
+  MV32 scaled_mv;
+  int subpel_x_mv, subpel_y_mv;
+
+  dec_calc_subpel_params(
+      src_mv, inter_pred_params, xd, mi_x, mi_y, pre, subpel_params, src_stride,
+      &block, use_optflow_refinement, &scaled_mv, &subpel_x_mv, &subpel_y_mv);
+
+  struct buf_2d *const pre_buf = &inter_pred_params->ref_frame_buf;
+  int frame_height = pre_buf->height;
+  int frame_width = pre_buf->width;
+  block.x0 -= pad_offset->left;
+  block.x1 += pad_offset->right;
+  block.y0 -= pad_offset->top;
+  block.y1 += pad_offset->bottom;
+
+  ref_area->x0 = CLIP(block.x0, 0, frame_width - 1);
+  ref_area->y0 = CLIP(block.y0, 0, frame_height - 1);
+  ref_area->x1 = CLIP(block.x1, 1, frame_width);
+  ref_area->y1 = CLIP(block.y1, 1, frame_height);
+}
+
+void av2_get_reference_area_with_padding_single(
+    const AV2_COMMON *cm, MACROBLOCKD *xd, int plane, const MB_MODE_INFO *mi,
+    const MV mv, int bw, int bh, int mi_x, int mi_y, PadBlock *ref_area,
+    int pu_width, int pu_height, int ref, int is_warp) {
+  const int is_tip = mi->ref_frame[0] == TIP_FRAME;
+  struct macroblockd_plane *const pd = &xd->plane[plane];
+
+  int row_start = 0;
+  int col_start = 0;
+  const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+  const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+  row_start = plane ? (mi->chroma_ref_info.mi_row_chroma_base - mi_row) : 0;
+  col_start = plane ? (mi->chroma_ref_info.mi_col_chroma_base - mi_col) : 0;
+
+  const int pre_x = ((mi_x + MI_SIZE * col_start) >> pd->subsampling_x);
+  const int pre_y = ((mi_y + MI_SIZE * row_start) >> pd->subsampling_y);
+
+  const struct scale_factors *const sf = is_tip
+                                             ? cm->tip_ref.ref_scale_factor[ref]
+                                             : xd->block_ref_scale_factors[ref];
+  const struct buf_2d *const pre_buf = &pd->pre[ref];
+
+  // initialize the reference buffer
+  ref_area->x0 = 0;
+  ref_area->y0 = 0;
+  ref_area->x1 = cm->width;
+  ref_area->y1 = cm->height;
+
+  PadOffset pad_offset;
+  if (is_warp) {
+    pad_offset.left = REF_LEFT_BORDER_WARP;
+    pad_offset.right = REF_RIGHT_BORDER_WARP;
+    pad_offset.top = REF_TOP_BORDER_WARP;
+    pad_offset.bottom = REF_BOTTOM_BORDER_WARP;
+  } else {
+    if (bw == 4) {
+      pad_offset.left = FOUR_TAPS_REF_LEFT_BORDER;
+      pad_offset.right = FOUR_TAPS_REF_RIGHT_BORDER;
+    } else {
+      pad_offset.left = EIGHT_TAPS_REF_LEFT_BORDER;
+      pad_offset.right = EIGHT_TAPS_REF_RIGHT_BORDER;
+    }
+
+    if (bh == 4) {
+      pad_offset.top = FOUR_TAPS_REF_TOP_BORDER;
+      pad_offset.bottom = FOUR_TAPS_REF_BOTTOM_BORDER;
+    } else {
+      pad_offset.top = EIGHT_TAPS_REF_TOP_BORDER;
+      pad_offset.bottom = EIGHT_TAPS_REF_BOTTOM_BORDER;
+    }
+  }
+
+  InterPredParams inter_pred_params;
+  av2_init_inter_params(&inter_pred_params, bw, bh, pre_y, pre_x,
+                        pd->subsampling_x, pd->subsampling_y, xd->bd,
+                        mi->use_intrabc[0], sf, pre_buf, mi->interp_fltr);
+
+  inter_pred_params.original_pu_width = pu_width;
+  inter_pred_params.original_pu_height = pu_height;
+
+  SubpelParams subpel_params;
+  uint16_t *src;
+  int src_stride;
+
+  const MV *src_mv = &mv;
+  get_ref_area_info(src_mv, &inter_pred_params, xd, mi_x, mi_y, 0, &src,
+                    &subpel_params, &src_stride, ref_area, &pad_offset);
+}
+
 // void av2_get_reference_area_with_padding(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                                          int plane, MB_MODE_INFO *mi,
 //                                          const MV mv[2], int bw, int bh,
@@ -3405,7 +3408,7 @@ static void build_inter_predictors_8x8_and_bigger(
     return;
   }
 
-  //int is_global[2] = { 0, 0 };
+  int is_global[2] = { 0, 0 };
 //   if (!tip_ref_frame) {
 //     for (int ref = 0; ref < 1 + is_compound; ++ref) {
 //       const WarpedMotionParams *const wm =
@@ -3498,7 +3501,7 @@ static void build_inter_predictors_8x8_and_bigger(
     //       : use_border_aware_compound(cm, xd, mi) && mi->cwp_idx == CWP_EQUAL &&
     //             cm->features.enable_imp_msk_bld;
 
-  //PadBlock warp_bd_box_mem[MAX_WARP_BD_SQ];
+  PadBlock warp_bd_box_mem[MAX_WARP_BD_SQ];
   assert(IMPLIES(singleref_for_compound, !is_compound));
   for (int ref = 0; ref < 1 + is_compound; ++ref) {
     const struct scale_factors *const sf = NULL;
@@ -3507,8 +3510,8 @@ static void build_inter_predictors_8x8_and_bigger(
         //                             : xd->block_ref_scale_factors[ref]);
     struct buf_2d *const pre_buf = is_intrabc ? &pd->dst : &pd->pre[ref];
     MV mv = mi_mv[ref];
-    //const WarpTypesAllowed warp_types = { is_global[ref],
-    //                                      is_warp_mode(mi->motion_mode) };
+    const WarpTypesAllowed warp_types = { is_global[ref],
+                                          is_warp_mode(mi->motion_mode) };
 
     InterPredParams inter_pred_params;
     const int comp_bw = tip_ref_frame ? (bw >> ss_x) : bw;
@@ -3529,52 +3532,52 @@ static void build_inter_predictors_8x8_and_bigger(
     inter_pred_params.conv_params = get_conv_params_no_round(
        ref, plane, xd->tmp_conv_dst, MAX_SB_SIZE, is_compound, xd->bd);
 
-    //av2_init_warp_params(&inter_pred_params, &warp_types, ref, xd, mi);
+    av2_init_warp_params(&inter_pred_params, &warp_types, ref, xd, mi);
     //assert(IMPLIES(inter_pred_params.mode == WARP_PRED &&
-    ////                   av2_is_scaled(inter_pred_params.scale_factors),
-    //               !inter_pred_params.warp_params.use_affine_filter));
-    // if (inter_pred_params.mode == WARP_PRED &&
-    //     (!inter_pred_params.warp_params.use_affine_filter ||
-    //      av2_is_scaled(inter_pred_params.scale_factors) ||
-    //      (comp_bw < 8 || comp_bh < 8))) {
-    //   *ext_warp_used = true;
-    //   inter_pred_params.use_warp_bd_box = 1;
-    //   inter_pred_params.warp_bd_box = &warp_bd_box_mem[0];
-    //   // printf("warpmv (%d, %d), loc (%d,
-    //   // %d)\n", warp_mv.as_mv.col,
-    //   //        warp_mv.as_mv.row, mi_x,
-    //   //        mi_y);
-    //   // printf("precision %d\n",
-    //   // mi->pb_mv_precision);
+    //                   av2_is_scaled(inter_pred_params.scale_factors),
+    //              !inter_pred_params.warp_params.use_affine_filter));
+    if (inter_pred_params.mode == WARP_PRED &&
+        (!inter_pred_params.warp_params.use_affine_filter ||
+         av2_is_scaled(inter_pred_params.scale_factors) ||
+         (comp_bw < 8 || comp_bh < 8))) {
+      *ext_warp_used = true;
+      inter_pred_params.use_warp_bd_box = 1;
+      inter_pred_params.warp_bd_box = &warp_bd_box_mem[0];
+      // printf("warpmv (%d, %d), loc (%d,
+      // %d)\n", warp_mv.as_mv.col,
+      //        warp_mv.as_mv.row, mi_x,
+      //        mi_y);
+      // printf("precision %d\n",
+      // mi->pb_mv_precision);
 
-    //   int warp_bd_box_mem_stride = MAX_WARP_BD_SIZE;
-    //   for (int sub_mi_y = pre_y; sub_mi_y < pre_y + pu_height; sub_mi_y += 4) {
-    //     for (int sub_mi_x = pre_x; sub_mi_x < pre_x + pu_width; sub_mi_x += 4) {
-    //       int x_loc = sub_mi_x - pre_x;
-    //       int y_loc = sub_mi_y - pre_y;
-    //       int block_width = AVMMIN(8, comp_bw);
-    //       int block_height = AVMMIN(8, comp_bh);
-    //       if ((x_loc & 7) == 0 && (y_loc & 7) == 0) {
-    //         const int_mv warp_mv = get_int_warp_mv_for_fb(
-    //             xd, &inter_pred_params.warp_params,
-    //             block_width << pd->subsampling_x,
-    //             block_height << pd->subsampling_y,
-    //             sub_mi_x << pd->subsampling_x >> MI_SIZE_LOG2,
-    //             sub_mi_y << pd->subsampling_y >> MI_SIZE_LOG2);
-    //         av2_get_reference_area_with_padding_single(
-    //             cm, xd, plane, mi, warp_mv.as_mv, block_width, block_height,
-    //             (sub_mi_x << pd->subsampling_x),
-    //             (sub_mi_y << pd->subsampling_y),
-    //             &inter_pred_params
-    //                  .warp_bd_box[(x_loc >> 3) +
-    //                               (y_loc >> 3) * warp_bd_box_mem_stride],
-    //             pu_width, pu_height, ref, 1);
-    //       } else {
-    //         continue;
-    //       }
-    //     }
-    //   }
-    // }
+      int warp_bd_box_mem_stride = MAX_WARP_BD_SIZE;
+      for (int sub_mi_y = pre_y; sub_mi_y < pre_y + pu_height; sub_mi_y += 4) {
+        for (int sub_mi_x = pre_x; sub_mi_x < pre_x + pu_width; sub_mi_x += 4) {
+          int x_loc = sub_mi_x - pre_x;
+          int y_loc = sub_mi_y - pre_y;
+          int block_width = AVMMIN(8, comp_bw);
+          int block_height = AVMMIN(8, comp_bh);
+          if ((x_loc & 7) == 0 && (y_loc & 7) == 0) {
+            const int_mv warp_mv = get_int_warp_mv_for_fb(
+                xd, &inter_pred_params.warp_params,
+                block_width << pd->subsampling_x,
+                block_height << pd->subsampling_y,
+                sub_mi_x << pd->subsampling_x >> MI_SIZE_LOG2,
+                sub_mi_y << pd->subsampling_y >> MI_SIZE_LOG2);
+            av2_get_reference_area_with_padding_single(
+                cm, xd, plane, mi, warp_mv.as_mv, block_width, block_height,
+                (sub_mi_x << pd->subsampling_x),
+                (sub_mi_y << pd->subsampling_y),
+                &inter_pred_params
+                     .warp_bd_box[(x_loc >> 3) +
+                                  (y_loc >> 3) * warp_bd_box_mem_stride],
+                pu_width, pu_height, ref, 1);
+          } else {
+            continue;
+          }
+        }
+      }
+    }
 
     if (is_compound) {
       inter_pred_params.sb_type = tip_ref_frame

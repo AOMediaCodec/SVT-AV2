@@ -560,9 +560,10 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->enable_explicit_ref_frame_map    = 1;
     p->number_of_bits_for_lt_frame_id   = 3;
     /* SIMPLE_TRANSLATION must be set to pass the assert in
-     * write_sequence_inter_group_tool_flags.  Enable WARP_CAUSAL so the
-     * encoder can actually search and signal WARP_NEWMV blocks. */
-    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION) | (1 << WARP_CAUSAL);
+     * write_sequence_inter_group_tool_flags. AVM signals WARP_NEWMV through
+     * the warp-mode path gated by WARP_DELTA, so keep both WARP_CAUSAL and
+     * WARP_DELTA enabled when the port wants warped-newmv support. */
+    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION) | (1 << WARP_CAUSAL) | (1 << WARP_DELTA);
     p->reduced_tx_part_set      = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = scs->seq_header.enable_ist;
@@ -647,6 +648,8 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.use_pb_mv_precision        = 0;
     cm->features.enabled_motion_modes       = cm->seq_params.seq_enabled_motion_modes;
     cm->features.allow_ref_frame_mvs = cm->seq_params.order_hint_info.enable_ref_frame_mvs;
+    cm->features.allow_warpmv_mode                                            =
+        (cm->features.enabled_motion_modes & (1 << WARP_DELTA)) != 0;
 
     // Always use CDFs from prev frames. If this will be disabled for multithreading, it
     // must be set before pic_mgr_process.

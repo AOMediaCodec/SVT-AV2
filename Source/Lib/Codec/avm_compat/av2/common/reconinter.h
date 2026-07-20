@@ -37,20 +37,19 @@ struct scale_factors {
 };
 //---
 
-// // Work out how many pixels off the edge of a reference frame we're allowed
-// // to go when forming an inter prediction.
-// // The outermost row/col of each referernce frame is extended by
-// // (AVM_BORDER_IN_PIXELS >> subsampling) pixels, but we need to keep
-// // at least AVM_INTERP_EXTEND pixels within that to account for filtering.
-// //
-// // We have to break this up into two macros to keep both clang-format and
-// // tools/lint-hunks.py happy.
-/*
+// Work out how many pixels off the edge of a reference frame we're allowed
+// to go when forming an inter prediction.
+// The outermost row/col of each referernce frame is extended by
+// (AVM_BORDER_IN_PIXELS >> subsampling) pixels, but we need to keep
+// at least AVM_INTERP_EXTEND pixels within that to account for filtering.
+//
+// We have to break this up into two macros to keep both clang-format and
+// tools/lint-hunks.py happy.
+
  #define AVM_LEFT_TOP_MARGIN_PX(subsampling) \
    ((AVM_BORDER_IN_PIXELS >> subsampling) - AVM_INTERP_EXTEND)
  #define AVM_LEFT_TOP_MARGIN_SCALED(subsampling) \
    (AVM_LEFT_TOP_MARGIN_PX(subsampling) << SCALE_SUBPEL_BITS)
-*/
 
 #ifdef __cplusplus
 extern "C" {
@@ -165,31 +164,31 @@ typedef struct SubpelParams {
   int y1;  // y0 + bh
 } SubpelParams;
 
-// #define REFINE_MV_MAX_OFFSET 0
-//
-// #define EIGHT_TAPS_REF_TOP_BORDER (AVM_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
-/*
- #define EIGHT_TAPS_REF_LEFT_BORDER \
-   (AVM_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
-*/
-// #define EIGHT_TAPS_REF_RIGHT_BORDER (AVM_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
-// #define EIGHT_TAPS_REF_BOTTOM_BORDER (AVM_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
+#define REFINE_MV_MAX_OFFSET 0
 
- //#define AVM_4TAPS_INTERP_EXTEND 2
-/*
- #define FOUR_TAPS_REF_TOP_BORDER \
+#define EIGHT_TAPS_REF_TOP_BORDER (AVM_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
+
+#define EIGHT_TAPS_REF_LEFT_BORDER \
+   (AVM_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
+
+#define EIGHT_TAPS_REF_RIGHT_BORDER (AVM_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
+#define EIGHT_TAPS_REF_BOTTOM_BORDER (AVM_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
+
+#define AVM_4TAPS_INTERP_EXTEND 2
+
+#define FOUR_TAPS_REF_TOP_BORDER \
    (AVM_4TAPS_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
- #define FOUR_TAPS_REF_LEFT_BORDER \
+#define FOUR_TAPS_REF_LEFT_BORDER \
    (AVM_4TAPS_INTERP_EXTEND - 1 + REFINE_MV_MAX_OFFSET)
- #define FOUR_TAPS_REF_RIGHT_BORDER \
+#define FOUR_TAPS_REF_RIGHT_BORDER \
    (AVM_4TAPS_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
- #define FOUR_TAPS_REF_BOTTOM_BORDER \
+#define FOUR_TAPS_REF_BOTTOM_BORDER \
    (AVM_4TAPS_INTERP_EXTEND + REFINE_MV_MAX_OFFSET)
-*/
-// #define REF_TOP_BORDER_WARP (AVM_INTERP_EXTEND - 1)
-// #define REF_LEFT_BORDER_WARP (AVM_INTERP_EXTEND - 1)
-// #define REF_RIGHT_BORDER_WARP (AVM_INTERP_EXTEND)
-// #define REF_BOTTOM_BORDER_WARP (AVM_INTERP_EXTEND)
+
+#define REF_TOP_BORDER_WARP (AVM_INTERP_EXTEND - 1)
+#define REF_LEFT_BORDER_WARP (AVM_INTERP_EXTEND - 1)
+#define REF_RIGHT_BORDER_WARP (AVM_INTERP_EXTEND)
+#define REF_BOTTOM_BORDER_WARP (AVM_INTERP_EXTEND)
 
 typedef enum InterPredMode {
   TRANSLATION_PRED,
@@ -205,7 +204,7 @@ typedef enum InterCompMode {
 typedef struct InterPredParams {
   InterPredMode mode;
   InterCompMode comp_mode;
-  //WarpedMotionParams warp_params;
+  WarpedMotionParams warp_params;
   ConvolveParams conv_params;
   const InterpFilterParams *interp_filter_params[2];
   int block_width;
@@ -237,9 +236,9 @@ typedef struct InterPredParams {
   //ReferenceArea *ref_area;
 
   int use_warp_bd_box;
-  //PadBlock *warp_bd_box;
+  PadBlock *warp_bd_box;
 
-  //INTERINTER_COMPOUND_BORDER_DATA border_data;
+  INTERINTER_COMPOUND_BORDER_DATA border_data;
 } InterPredParams;
 //
 // // Apply bilinear and bicubic interpolation for subpel gradient to avoid
@@ -1201,12 +1200,12 @@ static INLINE const uint8_t *av2_get_contiguous_soft_mask_decision(
 // void av2_combine_interintra(MACROBLOCKD *xd, BLOCK_SIZE bsize, int plane,
 //                             const uint16_t *inter_pred, int inter_stride,
 //                             const uint16_t *intra_pred, int intra_stride);
-//
-// int av2_allow_warp(const MB_MODE_INFO *const mbmi,
-//                    const WarpTypesAllowed *const warp_types,
-//                    const WarpedMotionParams *const gm_params, int ref,
-//                    const struct scale_factors *const sf,
-//                    WarpedMotionParams *final_warp_params);
+
+int av2_allow_warp(const MB_MODE_INFO *const mbmi,
+                   const WarpTypesAllowed *const warp_types,
+                   const WarpedMotionParams *const gm_params, int ref,
+                   const struct scale_factors *const sf,
+                   WarpedMotionParams *final_warp_params);
 
 static INLINE int av2_allow_bawp(const AV2_COMMON *const cm,
                                  const MB_MODE_INFO *mbmi, int mi_row,

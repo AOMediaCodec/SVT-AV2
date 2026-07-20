@@ -432,10 +432,12 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
         //av2_alloc_class_id_array(mi_params, cm, height);
         //mi_params->mi_alloc_sub =
         //    avm_calloc(alloc_mi_size, sizeof(*mi_params->mi_alloc_sub));
-        //if (!mi_params->mi_alloc_sub) return 1;
+        SVT_CALLOC_ARRAY(mi_params->mi_alloc_sub, alloc_mi_size);
+        if (!mi_params->mi_alloc_sub) return 1;
         //mi_params->submi_grid_base = (SUBMB_INFO **)avm_calloc(
         //    mi_grid_size, sizeof(*mi_params->submi_grid_base));
-        //if (!mi_params->submi_grid_base) return 1;
+        SVT_CALLOC_ARRAY(mi_params->submi_grid_base, mi_grid_size);
+        if (!mi_params->submi_grid_base) return 1;
         /* mi_params->tx_type_map =
              avm_calloc(mi_grid_size, sizeof(*mi_params->tx_type_map));*/
         SVT_CALLOC_ARRAY(mi_params->tx_type_map, mi_grid_size);
@@ -1306,6 +1308,8 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     }
     SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
     SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);
+    SVT_FREE_ARRAY(obj->av2_cm->mi_params.submi_grid_base);
+    SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc_sub);
     SVT_FREE_ARRAY(obj->av2_cm->mi_params.tx_type_map);
     SVT_FREE_ARRAY(obj->av2_cm);
 

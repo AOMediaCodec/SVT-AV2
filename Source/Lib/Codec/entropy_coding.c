@@ -1036,21 +1036,21 @@ static AVM_INLINE void write_inter_mode(avm_writer* w, PREDICTION_MODE mode, FRA
         return;
     }
 
-    //   if (is_warpmv_mode_allowed(cm, mbmi, bsize)) {
-    //     const int16_t iswarpmvmode_ctx = inter_warpmv_mode_ctx(cm, xd, mbmi);
-    //     const int is_warpmv_or_warp_newmv = (mode == WARPMV || mode == WARP_NEWMV);
-    //     avm_write_symbol(w, is_warpmv_or_warp_newmv,
-    //                      ec_ctx->inter_warp_mode_cdf[iswarpmvmode_ctx], 2);
-    //     if (is_warpmv_or_warp_newmv) {
-    //       if (is_warp_newmv_allowed(cm, xd, mbmi, bsize)) {
-    //         avm_write_symbol(w, mode == WARPMV, ec_ctx->is_warpmv_or_warp_newmv_cdf,
-    //                          2);
-    //       }
-    //       return;
-    //     }
-    //   } else {
-    //     assert(mode != WARPMV);
-    //   }
+    if (is_warpmv_mode_allowed(cm, mbmi, bsize)) {
+        const int16_t iswarpmvmode_ctx = inter_warpmv_mode_ctx(cm, xd, mbmi);
+        const int is_warpmv_or_warp_newmv = (mode == WARPMV || mode == WARP_NEWMV);
+        avm_write_symbol(w, is_warpmv_or_warp_newmv,
+                            ec_ctx->inter_warp_mode_cdf[iswarpmvmode_ctx], 2);
+        if (is_warpmv_or_warp_newmv) {
+            if (is_warp_newmv_allowed(cm, xd, mbmi, bsize)) {
+            avm_write_symbol(w, mode == WARPMV, ec_ctx->is_warpmv_or_warp_newmv_cdf,
+                                2);
+            }
+            return;
+        }
+    } else {
+        assert(mode != WARPMV);
+    }
 
     const int16_t ismode_ctx = inter_single_mode_ctx(mode_ctx);
     avm_write_symbol(w, mode - SINGLE_INTER_MODE_START, ec_ctx->inter_single_mode_cdf[ismode_ctx], INTER_SINGLE_MODES);
@@ -1408,80 +1408,79 @@ static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* x
 
 static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, const MB_MODE_INFO* mbmi,
                                          const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
-    UNUSED(cm);
-    UNUSED(xd);
+
     UNUSED(mbmi_ext_frame);
-    UNUSED(w);
-    //const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-    //const int allowed_motion_modes =  (1 << SIMPLE_TRANSLATION); //CHKN TODO  TEMP
-    //motion_mode_allowed(cm, xd, mbmi_ext_frame->ref_mv_stack[0], mbmi);
-    //assert((allowed_motion_modes & (1 << mbmi->motion_mode)) != 0);
+
+    const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+    const int allowed_motion_modes =  
+        motion_mode_allowed(cm, xd, NOT_USED_VALUE, mbmi);
+    assert((allowed_motion_modes & (1 << mbmi->motion_mode)) != 0);
     assert((cm->features.enabled_motion_modes & (1 << mbmi->motion_mode)) != 0);
 
-    //MOTION_MODE motion_mode = mbmi->motion_mode;
+    MOTION_MODE motion_mode = mbmi->motion_mode;
 
     if (mbmi->mode == WARPMV) {
         assert(mbmi->motion_mode == WARP_DELTA);
         return;
     }
 
-    //   if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
-    //     if (!((allowed_motion_modes & (1 << WARP_CAUSAL)) ||
-    //           (allowed_motion_modes & (1 << WARP_DELTA))))
-    //       return;
+      if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
+        if (!((allowed_motion_modes & (1 << WARP_CAUSAL)) ||
+              (allowed_motion_modes & (1 << WARP_DELTA))))
+          return;
 
-    //     if (allowed_motion_modes & (1 << WARP_EXTEND)) {
-    //       const int ctx = av2_get_warp_extend_ctx(xd);
-    //       avm_write_symbol(w, motion_mode == WARP_EXTEND,
-    //                        xd->tile_ctx->warp_extend_cdf[ctx], 2);
-    //       if (motion_mode == WARP_EXTEND) {
-    //         return;
-    //       }
-    //     }
+        if (allowed_motion_modes & (1 << WARP_EXTEND)) {
+          const int ctx = av2_get_warp_extend_ctx(xd);
+          avm_write_symbol(w, motion_mode == WARP_EXTEND,
+                           xd->tile_ctx->warp_extend_cdf[ctx], 2);
+          if (motion_mode == WARP_EXTEND) {
+            return;
+          }
+        }
 
-    //     if (!(allowed_motion_modes & (1 << WARP_DELTA))) return;
+        if (!(allowed_motion_modes & (1 << WARP_DELTA))) return;
 
-    //     if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
-    //       const int ctx = av2_get_warp_causal_ctx(xd);
-    //       avm_write_symbol(w, motion_mode == WARP_CAUSAL,
-    //                        xd->tile_ctx->warp_causal_cdf[ctx], 2);
-    //       if (motion_mode == WARP_CAUSAL) {
-    //         return;
-    //       }
-    //     }
+        if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
+          const int ctx = av2_get_warp_causal_ctx(xd);
+          avm_write_symbol(w, motion_mode == WARP_CAUSAL,
+                           xd->tile_ctx->warp_causal_cdf[ctx], 2);
+          if (motion_mode == WARP_CAUSAL) {
+            return;
+          }
+        }
 
-    //     return;
-    //   }
+        return;
+      }
 
-    //   if (allowed_motion_modes & (1 << INTERINTRA)) {
-    //     const int bsize_group = size_group_lookup[bsize];
-    //     avm_write_symbol(w, motion_mode == INTERINTRA,
-    //                      xd->tile_ctx->interintra_cdf[bsize_group], 2);
-    //     if (motion_mode == INTERINTRA) {
-    //       avm_write_symbol(w, mbmi->interintra_mode,
-    //                        xd->tile_ctx->interintra_mode_cdf[bsize_group],
-    //                        INTERINTRA_MODES);
-    //       if (av2_is_wedge_used(bsize)) {
-    //         avm_write_symbol(w, mbmi->use_wedge_interintra,
-    //                          xd->tile_ctx->wedge_interintra_cdf, 2);
-    //         if (mbmi->use_wedge_interintra) {
-    //           write_wedge_mode(w, xd->tile_ctx, bsize,
-    //                            mbmi->interintra_wedge_index);
-    //         }
-    //       }
-    //       return;
-    //     }
-    //   }
+      if (allowed_motion_modes & (1 << INTERINTRA)) {
+        // const int bsize_group = size_group_lookup[bsize];
+        // avm_write_symbol(w, motion_mode == INTERINTRA,
+        //                  xd->tile_ctx->interintra_cdf[bsize_group], 2);
+        // if (motion_mode == INTERINTRA) {
+        //   avm_write_symbol(w, mbmi->interintra_mode,
+        //                    xd->tile_ctx->interintra_mode_cdf[bsize_group],
+        //                    INTERINTRA_MODES);
+        //   if (av2_is_wedge_used(bsize)) {
+        //     avm_write_symbol(w, mbmi->use_wedge_interintra,
+        //                      xd->tile_ctx->wedge_interintra_cdf, 2);
+        //     if (mbmi->use_wedge_interintra) {
+        //       write_wedge_mode(w, xd->tile_ctx, bsize,
+        //                        mbmi->interintra_wedge_index);
+        //     }
+        //   }
+        //   return;
+        // }
+      }
 
-    //   if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
-    //     const int ctx = av2_get_warp_causal_ctx(xd);
-    //     avm_write_symbol(w, motion_mode == WARP_CAUSAL,
-    //                      xd->tile_ctx->warp_causal_cdf[ctx], 2);
+      if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
+        const int ctx = av2_get_warp_causal_ctx(xd);
+        avm_write_symbol(w, motion_mode == WARP_CAUSAL,
+                         xd->tile_ctx->warp_causal_cdf[ctx], 2);
 
-    //     if (motion_mode == WARP_CAUSAL) {
-    //       return;
-    //     }
-    //   }
+        if (motion_mode == WARP_CAUSAL) {
+          return;
+        }
+      }
 }
 
 // static AVM_INLINE void write_delta_qindex(const MACROBLOCKD *xd,
@@ -3584,6 +3583,18 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     set_mi_row_col(
         cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, &mbmi->chroma_ref_info);
 
+
+    int do_print = 0;
+    if(pcs->picture_number == 2 && mi_row == 0 && mi_col == 4) {
+        do_print = 0;
+    }
+    
+    if(do_print)
+        printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
+
+    //if(mbmi->mode == WARP_NEWMV)
+    //printf("");
+
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
     // Without this, all blocks in the SB use context pointers set at SB granularity
     // in ec_process.c, causing wrong dc_sign_ctx for blocks whose position != SB origin.
@@ -3717,13 +3728,13 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         }
     }
 
-    //av2_mark_block_as_coded(xd, bsize, cm->sb_size);
+    av2_mark_block_as_coded(xd, bsize, cm->sb_size);
 
     // Temporary check that blk_ptr is non-null since we for PARTITION_NONE, which may not
     // be accurate for incomplete blocks
 
-    // if(do_print)
-    //    printf("block1  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
+     if(do_print)
+        printf("block1  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
 
     if (blk_ptr) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
