@@ -18,6 +18,7 @@
 // #include "tip.h"
 #include "avm_warped_motion.h"
 #include "reconinter.h"
+#include "warp_motion2.h"
 
 /* clang-format off */
 
@@ -1391,62 +1392,62 @@ static AVM_INLINE void add_ref_mv_candidate(
 //
 // Check if the candidate block has valid warp parameters
 // Return 1 if the candidate warp parameters are valid
-// static INLINE uint8_t is_valid_warp_parameters(
-//     const AV2_COMMON *cm, const MB_MODE_INFO *neighbor_mbmi,
-//     const int ref_frame, WarpedMotionParams *neighbor_params) {
-//   (void)cm;
-// #if !COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//   if (is_warp_mode(neighbor_mbmi->motion_mode)) {
-//     for (int ref_idx = 0;
-//          ref_idx < 1 + is_inter_compound_mode(neighbor_mbmi->mode); ref_idx++) {
-//       int is_same_ref = (neighbor_mbmi->ref_frame[ref_idx] == ref_frame);
-//       if (is_same_ref && !neighbor_mbmi->wm_params[ref_idx].invalid &&
-//           neighbor_params) {
-//         *neighbor_params = neighbor_mbmi->wm_params[ref_idx];
-//         return 1;
-//       }
-//     }
-//   }
-// #else
-//   int is_same_ref = (neighbor_mbmi->ref_frame[0] == ref_frame);
-//   if (is_same_ref && is_warp_mode(neighbor_mbmi->motion_mode) &&
-//       !neighbor_mbmi->wm_params[0].invalid && neighbor_params) {
-//     *neighbor_params = neighbor_mbmi->wm_params[0];
-//     return 1;
-//   }
-// #endif  // !COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//   return 0;
-// }
-//
-// Insert the candidate warp parameters to the WRL
-// void insert_neighbor_warp_candidate(
-//     WARP_CANDIDATE warp_candidates[MAX_WARP_REF_CANDIDATES],
-//     const WarpedMotionParams *neigh_params, uint8_t curr_num_of_candidates,
-//     const WarpProjectionType proj_type) {
-//   if (neigh_params)
-//     warp_candidates[curr_num_of_candidates].wm_params = *neigh_params;
-//   warp_candidates[curr_num_of_candidates].proj_type = proj_type;
-// }
-//
+static INLINE uint8_t is_valid_warp_parameters(
+    const AV2_COMMON *cm, const MB_MODE_INFO *neighbor_mbmi,
+    const int ref_frame, WarpedMotionParams *neighbor_params) {
+  (void)cm;
+#if !COMPOUND_WARP_LINE_BUFFER_REDUCTION
+  if (is_warp_mode(neighbor_mbmi->motion_mode)) {
+    for (int ref_idx = 0;
+         ref_idx < 1 + is_inter_compound_mode(neighbor_mbmi->mode); ref_idx++) {
+      int is_same_ref = (neighbor_mbmi->ref_frame[ref_idx] == ref_frame);
+      if (is_same_ref && !neighbor_mbmi->wm_params[ref_idx].invalid &&
+          neighbor_params) {
+        *neighbor_params = neighbor_mbmi->wm_params[ref_idx];
+        return 1;
+      }
+    }
+  }
+#else
+  int is_same_ref = (neighbor_mbmi->ref_frame[0] == ref_frame);
+  if (is_same_ref && is_warp_mode(neighbor_mbmi->motion_mode) &&
+      !neighbor_mbmi->wm_params[0].invalid && neighbor_params) {
+    *neighbor_params = neighbor_mbmi->wm_params[0];
+    return 1;
+  }
+#endif  // !COMPOUND_WARP_LINE_BUFFER_REDUCTION
+  return 0;
+}
+
+//Insert the candidate warp parameters to the WRL
+void insert_neighbor_warp_candidate(
+    WARP_CANDIDATE warp_candidates[MAX_WARP_REF_CANDIDATES],
+    const WarpedMotionParams *neigh_params, uint8_t curr_num_of_candidates,
+    const WarpProjectionType proj_type) {
+  if (neigh_params)
+    warp_candidates[curr_num_of_candidates].wm_params = *neigh_params;
+  warp_candidates[curr_num_of_candidates].proj_type = proj_type;
+}
+
 // Check if the candidate warp parameters are already in the list or not.
-//
-// void check_this_warp_candidate(
-//     const AV2_COMMON *cm, const MB_MODE_INFO *const neighbor_mbmi,
-//     WARP_CANDIDATE warp_candidates[MAX_WARP_REF_CANDIDATES],
-//     const int ref_frame, const int max_num_of_candidates,
-//     uint8_t *curr_num_of_candidates, const WarpProjectionType proj_type) {
-//   if (!is_inter_block(neighbor_mbmi, SHARED_PART)) return;
-//   if (is_intrabc_block(neighbor_mbmi, SHARED_PART)) return;
-//
-//   WarpedMotionParams neigh_params;
-//   if (*curr_num_of_candidates < max_num_of_candidates &&
-//       is_valid_warp_parameters(cm, neighbor_mbmi, ref_frame, &neigh_params)) {
-//     insert_neighbor_warp_candidate(warp_candidates, &neigh_params,
-//                                    *curr_num_of_candidates, proj_type);
-//     ++(*curr_num_of_candidates);
-//   }
-// }
-//
+
+void check_this_warp_candidate(
+    const AV2_COMMON *cm, const MB_MODE_INFO *const neighbor_mbmi,
+    WARP_CANDIDATE warp_candidates[MAX_WARP_REF_CANDIDATES],
+    const int ref_frame, const int max_num_of_candidates,
+    uint8_t *curr_num_of_candidates, const WarpProjectionType proj_type) {
+  if (!is_inter_block(neighbor_mbmi, SHARED_PART)) return;
+  if (is_intrabc_block(neighbor_mbmi, SHARED_PART)) return;
+
+  WarpedMotionParams neigh_params;
+  if (*curr_num_of_candidates < max_num_of_candidates &&
+      is_valid_warp_parameters(cm, neighbor_mbmi, ref_frame, &neigh_params)) {
+    insert_neighbor_warp_candidate(warp_candidates, &neigh_params,
+                                   *curr_num_of_candidates, proj_type);
+    ++(*curr_num_of_candidates);
+  }
+}
+
 // Check whether SMVP candidates in the second column are redundant.
 static AVM_INLINE int is_valid_candidate(const MACROBLOCKD* xd, int mi_row, int mi_col, int row_offset, int col_offset,
                                          int check_col_offset) {
@@ -1514,9 +1515,9 @@ static AVM_INLINE void scan_blk_mbmi(
         const int cand_mi_col = xd->mi_col + mi_pos.col;
 
         if (warp_param_stack && valid_num_warp_candidates && max_num_of_warp_candidates) {
-            // check_this_warp_candidate(cm, candidate, warp_param_stack, ref_frame,
-            //                           max_num_of_warp_candidates,
-            //                           valid_num_warp_candidates, PROJ_SPATIAL);
+            check_this_warp_candidate(cm, candidate, warp_param_stack, ref_frame,
+                                      max_num_of_warp_candidates,
+                                      valid_num_warp_candidates, PROJ_SPATIAL);
         }
 
         if (*refmv_count >= MAX_REF_MV_STACK_SIZE) {
@@ -2082,106 +2083,106 @@ static AVM_INLINE void get_row_smvp_states(const AV2_COMMON* cm, const MACROBLOC
 
 // return 1 if valid point is found
 // return 0 if the point is not valid
-// static AVM_INLINE int fill_warp_corner_projected_point(
-//     const MACROBLOCKD *xd, const MB_MODE_INFO *neighbor_mi,
-//     MV_REFERENCE_FRAME this_ref, const int pos_col, const int pos_row, int *pts,
-//     int *mvs, int *n_points) {
-//   // return if the source point is invalid
-//   if (pos_col < 0 || pos_row < 0) return 0;
-//
-//   int mv_row = 0;
-//   int mv_col = 0;
-//   int find_match_ref = 0;
-//   const int is_neighbor_nonwarp_comp =
-//       has_second_ref(neighbor_mi) && !is_warp_mode(neighbor_mi->motion_mode);
-//   for (int idx = 0; idx < 1 + is_neighbor_nonwarp_comp; ++idx) {
-//     if (!is_inter_ref_frame(neighbor_mi->ref_frame[idx])) continue;
-//     if (neighbor_mi->ref_frame[idx] != this_ref) continue;
-//     if (is_warp_mode(neighbor_mi->motion_mode)) {
-//       int_mv warp_mv = get_warp_motion_vector_xy_pos(
-//           xd, &neighbor_mi->wm_params[idx], pos_col, pos_row,
-//           MV_PRECISION_ONE_EIGHTH_PEL);
-//       mv_row = warp_mv.as_mv.row;
-//       mv_col = warp_mv.as_mv.col;
-//     } else {
-//       mv_row = neighbor_mi->mv[idx].as_mv.row;
-//       mv_col = neighbor_mi->mv[idx].as_mv.col;
-//     }
-//
-//     find_match_ref = 1;
-//     break;
-//   }
-//
-//   if (!find_match_ref) return 0;
-//   pts[2 * (*n_points)] = pos_col;
-//   pts[2 * (*n_points) + 1] = pos_row;
-//   mvs[2 * (*n_points)] = mv_col;
-//   mvs[2 * (*n_points) + 1] = mv_row;
-//   ++(*n_points);
-//   return 1;
-// }
-//
+static AVM_INLINE int fill_warp_corner_projected_point(
+    const MACROBLOCKD *xd, const MB_MODE_INFO *neighbor_mi,
+    MV_REFERENCE_FRAME this_ref, const int pos_col, const int pos_row, int *pts,
+    int *mvs, int *n_points) {
+  // return if the source point is invalid
+  if (pos_col < 0 || pos_row < 0) return 0;
+
+  int mv_row = 0;
+  int mv_col = 0;
+  int find_match_ref = 0;
+  const int is_neighbor_nonwarp_comp =
+      has_second_ref(neighbor_mi) && !is_warp_mode(neighbor_mi->motion_mode);
+  for (int idx = 0; idx < 1 + is_neighbor_nonwarp_comp; ++idx) {
+    if (!is_inter_ref_frame(neighbor_mi->ref_frame[idx])) continue;
+    if (neighbor_mi->ref_frame[idx] != this_ref) continue;
+    if (is_warp_mode(neighbor_mi->motion_mode)) {
+      int_mv warp_mv = get_warp_motion_vector_xy_pos(
+          xd, &neighbor_mi->wm_params[idx], pos_col, pos_row,
+          MV_PRECISION_ONE_EIGHTH_PEL);
+      mv_row = warp_mv.as_mv.row;
+      mv_col = warp_mv.as_mv.col;
+    } else {
+      mv_row = neighbor_mi->mv[idx].as_mv.row;
+      mv_col = neighbor_mi->mv[idx].as_mv.col;
+    }
+
+    find_match_ref = 1;
+    break;
+  }
+
+  if (!find_match_ref) return 0;
+  pts[2 * (*n_points)] = pos_col;
+  pts[2 * (*n_points) + 1] = pos_row;
+  mvs[2 * (*n_points)] = mv_col;
+  mvs[2 * (*n_points) + 1] = mv_row;
+  ++(*n_points);
+  return 1;
+}
+
 // Check all 3 neighbors to generate projected points
-// static AVM_INLINE int generate_points_from_corners(
-//     const MACROBLOCKD *xd, const MVP_UNIT_STATUS corner_unit_status[3],
-//     int *pts, int *mvs, int *np, MV_REFERENCE_FRAME ref_frame) {
-//   const TileInfo *const tile = &xd->tile;
-//   POSITION mi_pos;
-//   int valid_points = 0;
-//   MV_REFERENCE_FRAME rf[2];
-//   av2_set_ref_frame(rf, ref_frame);
-//   MV_REFERENCE_FRAME this_ref = rf[0];
-//   const int bw = xd->width * MI_SIZE;
-//   const int bh = xd->height * MI_SIZE;
-//
-//   mi_pos.row = corner_unit_status[0].row_offset;
-//   mi_pos.col = corner_unit_status[0].col_offset;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
-//       corner_unit_status[0].is_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     int pos_row = xd->mi_row * MI_SIZE;
-//     int pos_col = xd->mi_col * MI_SIZE;
-//     int valid = fill_warp_corner_projected_point(
-//         xd, neighbor_mi, this_ref, pos_col, pos_row, pts, mvs, np);
-//     if (valid) {
-//       valid_points++;
-//     }
-//   }
-//
-//   mi_pos.row = corner_unit_status[1].row_offset;
-//   mi_pos.col = corner_unit_status[1].col_offset;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
-//       corner_unit_status[1].is_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     int pos_row = xd->mi_row * MI_SIZE;
-//     int pos_col = xd->mi_col * MI_SIZE + bw;
-//     int valid = fill_warp_corner_projected_point(
-//         xd, neighbor_mi, this_ref, pos_col, pos_row, pts, mvs, np);
-//     if (valid) {
-//       valid_points++;
-//     }
-//   }
-//
-//   mi_pos.row = corner_unit_status[2].row_offset;
-//   mi_pos.col = corner_unit_status[2].col_offset;
-//   if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
-//       corner_unit_status[2].is_available) {
-//     const MB_MODE_INFO *neighbor_mi =
-//         xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
-//     int pos_row = xd->mi_row * MI_SIZE + bh;
-//     int pos_col = xd->mi_col * MI_SIZE;
-//     int valid = fill_warp_corner_projected_point(
-//         xd, neighbor_mi, this_ref, pos_col, pos_row, pts, mvs, np);
-//     if (valid) {
-//       valid_points++;
-//     }
-//   }
-//
-//   assert(valid_points <= 3);
-//   return valid_points;
-// }
+static AVM_INLINE int generate_points_from_corners(
+    const MACROBLOCKD *xd, const MVP_UNIT_STATUS corner_unit_status[3],
+    int *pts, int *mvs, int *np, MV_REFERENCE_FRAME ref_frame) {
+  const TileInfo *const tile = &xd->tile;
+  POSITION mi_pos;
+  int valid_points = 0;
+  MV_REFERENCE_FRAME rf[2];
+  av2_set_ref_frame(rf, ref_frame);
+  MV_REFERENCE_FRAME this_ref = rf[0];
+  const int bw = xd->width * MI_SIZE;
+  const int bh = xd->height * MI_SIZE;
+
+  mi_pos.row = corner_unit_status[0].row_offset;
+  mi_pos.col = corner_unit_status[0].col_offset;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
+      corner_unit_status[0].is_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    int pos_row = xd->mi_row * MI_SIZE;
+    int pos_col = xd->mi_col * MI_SIZE;
+    int valid = fill_warp_corner_projected_point(
+        xd, neighbor_mi, this_ref, pos_col, pos_row, pts, mvs, np);
+    if (valid) {
+      valid_points++;
+    }
+  }
+
+  mi_pos.row = corner_unit_status[1].row_offset;
+  mi_pos.col = corner_unit_status[1].col_offset;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
+      corner_unit_status[1].is_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    int pos_row = xd->mi_row * MI_SIZE;
+    int pos_col = xd->mi_col * MI_SIZE + bw;
+    int valid = fill_warp_corner_projected_point(
+        xd, neighbor_mi, this_ref, pos_col, pos_row, pts, mvs, np);
+    if (valid) {
+      valid_points++;
+    }
+  }
+
+  mi_pos.row = corner_unit_status[2].row_offset;
+  mi_pos.col = corner_unit_status[2].col_offset;
+  if (is_inside(tile, xd->mi_col, xd->mi_row, &mi_pos) &&
+      corner_unit_status[2].is_available) {
+    const MB_MODE_INFO *neighbor_mi =
+        xd->mi[mi_pos.row * xd->mi_stride + mi_pos.col];
+    int pos_row = xd->mi_row * MI_SIZE + bh;
+    int pos_col = xd->mi_col * MI_SIZE;
+    int valid = fill_warp_corner_projected_point(
+        xd, neighbor_mi, this_ref, pos_col, pos_row, pts, mvs, np);
+    if (valid) {
+      valid_points++;
+    }
+  }
+
+  assert(valid_points <= 3);
+  return valid_points;
+}
 
 static int insert_mvp_candidate(MV_REFERENCE_FRAME rf[2], CANDIDATE_MV ref_mv_stack[MAX_REF_MV_STACK_SIZE],
                                 uint16_t ref_mv_weight[MAX_REF_MV_STACK_SIZE], MV_COMP_DATA_TYPE this_mv_col,
@@ -2276,53 +2277,53 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
     MVP_UNIT_STATUS row_smvp_state[4] = {0};
     get_row_smvp_states(cm, xd, row_smvp_state);
 
-    //   // derive a warp model from the 3 corner MVs
-    //   if (warp_param_stack && valid_num_warp_candidates &&
-    //       *valid_num_warp_candidates < max_num_of_warp_candidates) {
-    // 0: top_left, top_right, bottom_left
-    // 1: top, top_right_next, bottom_left
-    // #define WRL_CORNER_MVS_NUM 2
-    //     const MVP_UNIT_STATUS wrl_corner_mv_status[WRL_CORNER_MVS_NUM][3] = {
-    //       {
-    //           { row_smvp_state[3].is_available, -1, row_smvp_state[3].col_offset },
-    //           { row_smvp_state[0].is_available, -1, row_smvp_state[0].col_offset },
-    //           { xd->left_available, (xd->height - 1), -1 },
-    //       },
-    //       {
-    //           { row_smvp_state[1].is_available, -1, row_smvp_state[1].col_offset },
-    //           { row_smvp_state[2].is_available, -1, row_smvp_state[2].col_offset },
-    //           { xd->left_available, (xd->height - 1), -1 },
-    //       }
-    //     };
+      // derive a warp model from the 3 corner MVs
+    if (warp_param_stack && valid_num_warp_candidates &&
+          *valid_num_warp_candidates < max_num_of_warp_candidates) {
+        //0: top_left, top_right, bottom_left
+        //1: top, top_right_next, bottom_left
+        #define WRL_CORNER_MVS_NUM 2
+        const MVP_UNIT_STATUS wrl_corner_mv_status[WRL_CORNER_MVS_NUM][3] = {
+            {
+                { row_smvp_state[3].is_available, -1, row_smvp_state[3].col_offset },
+                { row_smvp_state[0].is_available, -1, row_smvp_state[0].col_offset },
+                { xd->left_available, (xd->height - 1), -1 },
+            },
+            {
+                { row_smvp_state[1].is_available, -1, row_smvp_state[1].col_offset },
+                { row_smvp_state[2].is_available, -1, row_smvp_state[2].col_offset },
+                { xd->left_available, (xd->height - 1), -1 },
+            }
+        };
 
-    //     int derived_wrl_count = 0;
-    //     for (int iter = 0;
-    //          iter < WRL_CORNER_MVS_NUM && derived_wrl_count < 1 &&
-    //          (*valid_num_warp_candidates < max_num_of_warp_candidates);
-    //          ++iter) {
-    //       if (wrl_corner_mv_status[iter][0].is_available &&
-    //           wrl_corner_mv_status[iter][1].is_available &&
-    //           wrl_corner_mv_status[iter][2].is_available) {
-    //         int mvs_32[2 * 3];
-    //         int pts[2 * 3];
-    //         int np = 0;
-    //         WarpedMotionParams cand_warp_param = default_warp_params;
-    //         const int valid_points = generate_points_from_corners(
-    //             xd, wrl_corner_mv_status[iter], pts, mvs_32, &np, ref_frame);
-    //         const int valid_model = get_model_from_corner_mvs(
-    //             &cand_warp_param, pts, valid_points, mvs_32,
-    //             xd->mi[0]->sb_type[PLANE_TYPE_Y],
-    //             get_ref_scale_factors_const(cm, ref_frame));
-    //         if (valid_model && !cand_warp_param.invalid) {
-    //           insert_neighbor_warp_candidate(warp_param_stack, &cand_warp_param,
-    //                                          *valid_num_warp_candidates,
-    //                                          PROJ_SPATIAL);
-    //           (*valid_num_warp_candidates)++;
-    //           derived_wrl_count++;
-    //         }
-    //       }
-    //     }
-    //   }
+        int derived_wrl_count = 0;
+        for (int iter = 0;
+            iter < WRL_CORNER_MVS_NUM && derived_wrl_count < 1 &&
+            (*valid_num_warp_candidates < max_num_of_warp_candidates);
+            ++iter) {
+            if (wrl_corner_mv_status[iter][0].is_available &&
+                wrl_corner_mv_status[iter][1].is_available &&
+                wrl_corner_mv_status[iter][2].is_available) {
+                int mvs_32[2 * 3];
+                int pts[2 * 3];
+                int np = 0;
+                WarpedMotionParams cand_warp_param = default_warp_params;
+                const int valid_points = generate_points_from_corners(
+                    xd, wrl_corner_mv_status[iter], pts, mvs_32, &np, ref_frame);
+                const int valid_model = get_model_from_corner_mvs(
+                    &cand_warp_param, pts, valid_points, mvs_32,
+                    xd->mi[0]->sb_type[PLANE_TYPE_Y],
+                    NULL );//get_ref_scale_factors_const(cm, ref_frame));
+                if (valid_model && !cand_warp_param.invalid) {
+                insert_neighbor_warp_candidate(warp_param_stack, &cand_warp_param,
+                                                *valid_num_warp_candidates,
+                                                PROJ_SPATIAL);
+                (*valid_num_warp_candidates)++;
+                derived_wrl_count++;
+                }
+            }
+        }
+    }
 
     if (xd->left_available) {
         max_col_offset = -(MVREF_COLS << 1) + col_adj;
@@ -2839,82 +2840,82 @@ static AVM_INLINE void setup_ref_mv_list(const AV2_COMMON* cm, const MACROBLOCKD
         }
     }
 
-    //   if (warp_param_stack && valid_num_warp_candidates &&
-    //       *valid_num_warp_candidates < max_num_of_warp_candidates) {
-    //     // Insert warp parameters from the bank
-    // #if WARP_CU_BANK
-    //     const WARP_PARAM_BANK *warp_param_bank = &xd->warp_param_bank;
-    // #else
-    //     const WARP_PARAM_BANK *warp_param_bank = xd->warp_param_bank_pt;
-    // #endif  // WARP_CU_BANK
-    //     const WarpedMotionParams *queue = warp_param_bank->wpb_buffer[ref_frame];
-    //     const int count = warp_param_bank->wpb_count[ref_frame];
-    //     const int start_idx = warp_param_bank->wpb_start_idx[ref_frame];
+    if (warp_param_stack && valid_num_warp_candidates &&
+          *valid_num_warp_candidates < max_num_of_warp_candidates) {
+        // Insert warp parameters from the bank
+    #if WARP_CU_BANK
+        const WARP_PARAM_BANK *warp_param_bank = &xd->warp_param_bank;
+    #else
+        const WARP_PARAM_BANK *warp_param_bank = xd->warp_param_bank_pt;
+    #endif  // WARP_CU_BANK
+        const WarpedMotionParams *queue = warp_param_bank->wpb_buffer[ref_frame];
+        const int count = warp_param_bank->wpb_count[ref_frame];
+        const int start_idx = warp_param_bank->wpb_start_idx[ref_frame];
 
-    //     for (int idx_bank = 0; idx_bank < count && *valid_num_warp_candidates <
-    //                                                    max_num_of_warp_candidates;
-    //          ++idx_bank) {
-    //       const int idx = (start_idx + count - 1 - idx_bank) % WARP_PARAM_BANK_SIZE;
-    //       const WarpedMotionParams cand_warp_param = queue[idx];
+        for (int idx_bank = 0; idx_bank < count && *valid_num_warp_candidates <
+                                                       max_num_of_warp_candidates;
+             ++idx_bank) {
+          const int idx = (start_idx + count - 1 - idx_bank) % WARP_PARAM_BANK_SIZE;
+          const WarpedMotionParams cand_warp_param = queue[idx];
 
-    //       if (!cand_warp_param.invalid) {
-    //         insert_neighbor_warp_candidate(warp_param_stack, &cand_warp_param,
-    //                                        *valid_num_warp_candidates,
-    //                                        PROJ_PARAM_BANK);
-    //         (*valid_num_warp_candidates)++;
-    //       }
-    //     }
+          if (!cand_warp_param.invalid) {
+            insert_neighbor_warp_candidate(warp_param_stack, &cand_warp_param,
+                                           *valid_num_warp_candidates,
+                                           PROJ_PARAM_BANK);
+            (*valid_num_warp_candidates)++;
+          }
+        }
 
-    //     // Insert Global motion of the current
-    //     if (*valid_num_warp_candidates < max_num_of_warp_candidates) {
-    //       if (!xd->global_motion[ref_frame].invalid) {
-    //         insert_neighbor_warp_candidate(
-    //             warp_param_stack, &xd->global_motion[ref_frame],
-    //             *valid_num_warp_candidates, PROJ_GLOBAL_MOTION);
-    //         (*valid_num_warp_candidates)++;
-    //       }
-    //     }
+        // Insert Global motion of the current
+        if (*valid_num_warp_candidates < max_num_of_warp_candidates) {
+        //   if (!xd->global_motion[ref_frame].invalid) {
+        //     insert_neighbor_warp_candidate(
+        //         warp_param_stack, &xd->global_motion[ref_frame],
+        //         *valid_num_warp_candidates, PROJ_GLOBAL_MOTION);
+        //     (*valid_num_warp_candidates)++;
+        //   }
+        }
 
-    //     // Filled with default values( currently all params are zeros)
-    //     int max_num_of_default_allowed = AVMMIN(2, max_num_of_warp_candidates);
-    //     int current_number_of_defaults = 0;
-    //     int tmp_curr_num = *valid_num_warp_candidates;
-    //     for (int cand_num = tmp_curr_num;
-    //          (cand_num < max_num_of_warp_candidates) &&
-    //          (current_number_of_defaults < max_num_of_default_allowed);
-    //          cand_num++) {
-    //       warp_param_stack[cand_num].wm_params = default_warp_params;
-    //       warp_param_stack[cand_num].proj_type = PROJ_DEFAULT;
-    //       (*valid_num_warp_candidates)++;
-    //       current_number_of_defaults++;
-    //     }
-    //   }
+        // Filled with default values( currently all params are zeros)
+        int max_num_of_default_allowed = AVMMIN(2, max_num_of_warp_candidates);
+        int current_number_of_defaults = 0;
+        int tmp_curr_num = *valid_num_warp_candidates;
+        for (int cand_num = tmp_curr_num;
+             (cand_num < max_num_of_warp_candidates) &&
+             (current_number_of_defaults < max_num_of_default_allowed);
+             cand_num++) {
+          warp_param_stack[cand_num].wm_params = default_warp_params;
+          warp_param_stack[cand_num].proj_type = PROJ_DEFAULT;
+          (*valid_num_warp_candidates)++;
+          current_number_of_defaults++;
+        }
+      }
 
-    //   // If there are open slots in reference BV candidate list
-    //   // fetch reference BVs from the default BVPs
-    //   if (xd->mi[0]->use_intrabc[xd->tree_type == CHROMA_PART]) {
-    //     const int w = xd->width * MI_SIZE;
-    //     const int h = xd->height * MI_SIZE;
-    //     const int sb_width = block_size_wide[cm->sb_size];
-    //     const int sb_height = block_size_high[cm->sb_size];
-    //     const int default_ref_bv_list[MAX_REF_BV_STACK_SIZE][2] = {
-    //       { 0, -sb_height },
-    //       { -sb_width - INTRABC_DELAY_PIXELS, 0 },
-    //       { 0, -h },
-    //       { -w, 0 },
-    //     };
-    //     const int max_bvp_size = cm->features.max_bvp_drl_bits + 1;
-    //     for (int i = 0; i < max_bvp_size; ++i) {
-    //       if (*refmv_count >= max_bvp_size) break;
-    //       CANDIDATE_MV tmp_mv;
-    //       tmp_mv.this_mv.as_mv.col =
-    //           (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][0]);
-    //       tmp_mv.this_mv.as_mv.row =
-    //           (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][1]);
-    //       tmp_mv.comp_mv.as_int = 0;
-    //       add_to_ref_bv_list(tmp_mv, ref_mv_stack, ref_mv_weight, refmv_count);
-    //     }
-    //   }
+      // If there are open slots in reference BV candidate list
+      // fetch reference BVs from the default BVPs
+      if (xd->mi[0]->use_intrabc[xd->tree_type == CHROMA_PART]) {
+        // const int w = xd->width * MI_SIZE;
+        // const int h = xd->height * MI_SIZE;
+        // const int sb_width = block_size_wide[cm->sb_size];
+        // const int sb_height = block_size_high[cm->sb_size];
+        // const int default_ref_bv_list[MAX_REF_BV_STACK_SIZE][2] = {
+        //   { 0, -sb_height },
+        //   { -sb_width - INTRABC_DELAY_PIXELS, 0 },
+        //   { 0, -h },
+        //   { -w, 0 },
+        // };
+        // const int max_bvp_size = cm->features.max_bvp_drl_bits + 1;
+        // for (int i = 0; i < max_bvp_size; ++i) {
+        //   if (*refmv_count >= max_bvp_size) break;
+        //   CANDIDATE_MV tmp_mv;
+        //   tmp_mv.this_mv.as_mv.col =
+        //       (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][0]);
+        //   tmp_mv.this_mv.as_mv.row =
+        //       (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(default_ref_bv_list[i][1]);
+        //   tmp_mv.comp_mv.as_int = 0;
+        //   add_to_ref_bv_list(tmp_mv, ref_mv_stack, ref_mv_weight, refmv_count);
+        // }
+      }
 }
 
 void get_skip_mode_ref_offsets(const AV2_COMMON *cm, int ref_order_hint[2]) {
@@ -3028,8 +3029,8 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
         derive_wrl = 0;
     }
 
-    // derive_wrl &= is_motion_variation_allowed_bsize(mi->sb_type[PLANE_TYPE_Y],
-    //                                                 mi_row, mi_col);
+    derive_wrl &= is_motion_variation_allowed_bsize(mi->sb_type[PLANE_TYPE_Y],
+                                                     mi_row, mi_col);
     if (derive_wrl && valid_num_warp_candidates) {
         valid_num_warp_candidates[ref_frame] = 0; // initialize the number of valid candidates to 0 at the beginning
     }

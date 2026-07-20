@@ -18,7 +18,7 @@
 #include "av2/common/convolve2.h"
 #include "av2/common/mvref_common.h"
 // #include "av2/common/filter.h"
-// #include "av2/common/warped_motion.h"
+#include "av2/common/warp_motion2.h"
 #include "avm/avm_integer.h"
 #include "av2/encoder/block.h"
 

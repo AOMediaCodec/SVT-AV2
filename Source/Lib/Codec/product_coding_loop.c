@@ -5710,9 +5710,10 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
                          xd->weight,
                          NULL,
                          NULL,
-                         NULL,
-                         0,
-                         NULL);
+                         xd->warp_param_stack,
+                         ref_frame < SINGLE_REF_FRAMES ? MAX_WARP_REF_CANDIDATES : 0,
+                         xd->valid_num_warp_candidates);
+        //TODO: CHKN generate WRL only when warp is ON.
 
         av2_find_mode_ctx(pcs->ppcs->av2_cm, xd, ctx->mode_context, ref_frame);
     }

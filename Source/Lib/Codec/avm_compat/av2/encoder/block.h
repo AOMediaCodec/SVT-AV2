@@ -276,7 +276,7 @@ typedef struct {
     int cb_offset[MAX_MB_PLANE];
 
     //! warp_param_stack is the warp candidate list.
-    //WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES];
+    WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES];
 
 } MB_MODE_INFO_EXT_FRAME;
 
