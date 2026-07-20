@@ -62,6 +62,12 @@ typedef struct EntropyCodingContext {
     SgrprojInfo sgrproj_info[MAX_PLANES];
     // avm EC-side MACROBLOCK: heap-owned; it embeds CFL_CTX (avm layout), far too large for the stack.
     struct macroblock* av2x;
+
+    
+    uint8_t is_mi_coded[2][MAX_MIB_SQUARE]; //CHKN: note these are computed in MD, we can re-compute here or pass the info as storage from MD
+    int     is_mi_coded_stride;
+
+
 } EntropyCodingContext;
 
 /**************************************

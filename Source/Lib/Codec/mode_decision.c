@@ -41,6 +41,7 @@
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/reconinter.h"
+#include "avm_compat/av2/common/warp_motion2.h"
 
 //TODO move to a header
 void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
@@ -1485,9 +1486,15 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     const uint8_t          total_me_cnt     = me_results->total_me_candidate_index[me_block_offset];
     const MeCandidate*     me_block_results = &me_results->me_candidate_array[ctx->me_cand_offset];
 
-    if (!pcs->ppcs->frm_hdr.allow_warped_motion ||
-        !(pcs->ppcs->av2_cm->features.enabled_motion_modes & (1 << WARP_CAUSAL))) {
-        return;
+    AV2_COMMON* cm = pcs->ppcs->av2_cm;
+    MACROBLOCKD* const xd = &ctx->av2x->e_mbd;
+    MB_MODE_INFO* mi0org = SAVE_MI0(xd);
+    int mi_row = xd->mi_row;
+    int mi_col = xd->mi_col;
+    BLOCK_SIZE bsize = ctx->blk_geom->bsize; //CHKN  use the LUT 
+ 
+    if(pcs->picture_number==4 &&  ctx->blk_org_x==52*4 && ctx->blk_org_y==0*4 && ctx->blk_geom->bsize==BLOCK_16X16){       
+        //printf("debug: reached the inter prediction function for this block \n");
     }
 
     for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
@@ -1540,46 +1547,55 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
         cand->pred_mv[0].as_int           = best_pred_mv[0].as_int;
         cand->block_mi.is_interintra_used = 0;
         cand->block_mi.motion_mode        = SV1_WARPED_CAUSAL;
+      
 
-        uint8_t motion_mode_valid = svt_aom_warped_motion_parameters(ctx,
-                                                                      to_inj_mv,
-                                                                      ctx->blk_geom,
-                                                                      to_inject_ref_type,
-                                                                      &cand->wm_params_l0,
-                                                                      &cand->block_mi.num_proj_ref,
-                                                                      ctx->wm_ctrls.lower_band_th,
-                                                                      ctx->wm_ctrls.upper_band_th,
-                                                                      false);
-        if (!motion_mode_valid) {
-            continue;
-        }
-        cand->wm_params_l1 = cand->wm_params_l0;
+        cand->mbmi                  = cand_array[0].mbmi;      
+        SET_MI0(xd, &cand->mbmi);
 
-        cand->mbmi                  = cand_array[0].mbmi;
         cand->mbmi.mode             = WARP_NEWMV;
         cand->mbmi.motion_mode      = WARP_CAUSAL;
         cand->mbmi.mv[0].as_mv.col  = to_inj_mv.x;
         cand->mbmi.mv[0].as_mv.row  = to_inj_mv.y;
         cand->mbmi.ref_frame[0]     = to_inject_ref_type2;
         cand->mbmi.ref_frame[1]     = NONE_FRAME;
-        cand->mbmi.ref_mv_idx[0]    = av2_choose_best_mvref(ctx, &cand->mbmi, 0);
-        cand->mbmi.num_proj_ref[0]  = cand->block_mi.num_proj_ref;
-        cand->mbmi.num_proj_ref[1]  = 0;
-        for (int wm_idx = 0; wm_idx < 8; ++wm_idx) {
-            cand->mbmi.wm_params[0].wmmat[wm_idx] = cand->wm_params_l0.wmmat[wm_idx];
-        }
-        cand->mbmi.wm_params[0].alpha             = cand->wm_params_l0.alpha;
-        cand->mbmi.wm_params[0].beta              = cand->wm_params_l0.beta;
-        cand->mbmi.wm_params[0].gamma             = cand->wm_params_l0.gamma;
-        cand->mbmi.wm_params[0].delta             = cand->wm_params_l0.delta;
-        cand->mbmi.wm_params[0].wmtype            = (TransformationType)cand->wm_params_l0.wmtype;
-        cand->mbmi.wm_params[0].invalid           = cand->wm_params_l0.invalid;
-        cand->mbmi.wm_params[0].use_affine_filter = true;
-        cand->mbmi.wm_params[1] = cand->mbmi.wm_params[0];
+        cand->mbmi.ref_mv_idx[0]    = 0;//av2_choose_best_mvref(ctx, &cand->mbmi, 0);
 
-        MACROBLOCK* const  x   = ctx->av2x;
-        MACROBLOCKD* const xd2 = &x->e_mbd;
-        int_mv             mvref = xd2->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
+        int pts0[SAMPLES_ARRAY_SIZE], pts_inref0[SAMPLES_ARRAY_SIZE];
+
+        int allowed_motion_modes = motion_mode_allowed(cm, xd, NULL, &cand->mbmi);
+        if (!(allowed_motion_modes & (1 << WARP_CAUSAL)))
+            continue;
+       
+        // Collect projection samples used in least squares approximation of
+        // the warped motion parameters if WARP_CAUSAL is going to be searched.
+        cand->mbmi.num_proj_ref[0] = av2_findSamples(cm, xd, pts0, pts_inref0, 0); 
+        if(cand->mbmi.num_proj_ref[0] == 0 ) //CHKN to check
+            continue;
+        cand->mbmi.num_proj_ref[1] = 0;
+      
+
+        cand->mbmi.wm_params[0].wmtype = DEFAULT_WMTYPE;
+        cand->mbmi.wm_params[1].wmtype = DEFAULT_WMTYPE;
+        cand->mbmi.wm_params[0].invalid = 1;
+        cand->mbmi.wm_params[1].invalid = 1;
+        MV mv0 = cand->mbmi.mv[0].as_mv;
+        MV mv1 = cand->mbmi.mv[1].as_mv;
+
+        const struct scale_factors *sf[2];
+        sf[0] = 0;//get_ref_scale_factors(cm, cand->mbmi.ref_frame[0]);
+        sf[1] = 0;//get_ref_scale_factors(cm, cand->mbmi.ref_frame[1]);
+
+        if (cand->mbmi.num_proj_ref[0] > 0) {
+            av2_find_projection(cand->mbmi.num_proj_ref[0], pts0, pts_inref0, bsize, mv0,
+                            &cand->mbmi.wm_params[0], mi_row, mi_col, sf[0]); 
+            cand->mbmi.wm_params[0].invalid = 0;
+        }       
+
+        if (!cand->mbmi.wm_params[0].invalid)
+            assign_warpmv(cm, xd->submi, bsize, &cand->mbmi.wm_params[0], mi_row, mi_col,0);
+             
+      
+        int_mv   mvref = xd->ref_mv_stack[cand->mbmi.ref_frame[0]][cand->mbmi.ref_mv_idx[0]].this_mv;
         cand->av2_pred_mv[0].as_mv = mvref.as_mv;
 
         cand->mbmi.max_mv_precision = pcs->ppcs->av2_cm->features.fr_mv_precision;
@@ -1598,8 +1614,10 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
 
         INC_MD_CAND_CNT(cand_total_cnt, pcs->ppcs->max_can_count);
     }
+ 
+    RESTORE_MI0(xd, mi0org);
 
-    (*candidate_total_cnt) = cand_total_cnt;
+    *candidate_total_cnt = cand_total_cnt;
 }
 
 static void av2_unipred_3x3_candidates_injection(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -2602,6 +2620,7 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);
             av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
+            av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
             if (ctx->bipred3x3_ctrls.enabled) {
                 av2_bipred_3x3_candidates_injection(pcs, ctx, &cand_total_cnt);
             }

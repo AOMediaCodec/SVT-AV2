@@ -903,6 +903,12 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //context_ptr->coded_area_sb    = 0;
                     //context_ptr->coded_area_sb_uv = 0;
 
+                    
+                    av2_zero(context_ptr->is_mi_coded);
+                    context_ptr->is_mi_coded_stride = pcs->ppcs->av2_cm->mib_size;
+
+                    
+
 #if 1
                     // Start temporary initializations
                     int mi_row = sb_origin_y >> MI_SIZE_LOG2;
@@ -919,6 +925,9 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     x->mbmi_ext_frame->cb_offset[0] = 0;
                     x->mbmi_ext_frame->cb_offset[1] = 0;
                     x->mbmi_ext_frame->cb_offset[2] = 0;
+                    xd->is_mi_coded[0]              = context_ptr->is_mi_coded[0];
+                    xd->is_mi_coded[1]              = context_ptr->is_mi_coded[1];
+                    xd->is_mi_coded_stride          = context_ptr->is_mi_coded_stride;
                     xd->tree_type                   = SHARED_PART;
                     xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
                     xd->tile.mi_row_start           = 0;

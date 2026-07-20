@@ -26,6 +26,9 @@
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/av2/common/av2_common_int.h"
 
+void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
+                   WarpedMotionParams *wm_params, int mi_row, int mi_col, int ref);
+
 int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                         int* cdf_index);
 void svt_av2_update_segmentation_map(PictureControlSet* pcs, BlockSize bsize, uint32_t blk_org_x, uint32_t blk_org_y,
@@ -173,6 +176,17 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
     //                     num_planes, chroma_ref_info);
 }
 
+// Initialize sub-MI blocks with zero MVs at the start of block processing.
+// This is necessary to ensure xd->submi is in a clean state before any mode
+// evaluation, particularly important for warp modes where assign_warpmv() will
+// populate per-8x8 warped MVs.
+static AVM_INLINE void init_submi(MACROBLOCKD* const xd, const AV2_COMMON* cm,
+                                  int mi_row, int mi_col, BLOCK_SIZE bsize) {
+    xd->submi[0]->mv[0].as_int = xd->submi[0]->mv[1].as_int = 0;
+    span_submv(cm, xd->submi, mi_row, mi_col, bsize, 0);
+    span_submv(cm, xd->submi, mi_row, mi_col, bsize, 1);
+}
+
 static AVM_INLINE void setup_src_planes(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     MACROBLOCK* const  x               = ctx->av2x;
     PictureBufferDesc* input_pic16b    = pcs->input_frame16bit;
@@ -214,6 +228,11 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
 
+        // Initialize submi grid with zero MVs for clean state during candidate evaluation
+        // This ensures warped MVs computed by assign_warpmv() start from a known state
+        init_submi(xd, cm, mi_row, mi_col, bsize);
+
+        xd->mi[0]->motion_mode = SIMPLE_TRANSLATION;
         xd->mi[0]->interp_fltr = 0;
         xd->mi[0]->region_type = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
 
@@ -517,6 +536,15 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, av2_bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);
         // copying all AV2 mi ptrs to top-left of block (equivalent of svt_copy_mi_map_grid) is done inside set_offsets()
+
+
+        if (is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[0].invalid) {
+            assign_warpmv(cm, xd->submi, av2_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
+        }
+        if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) &&
+            !mbmi->wm_params[1].invalid) {
+            assign_warpmv(cm, xd->submi, av2_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
+        }
     }
 
     const int32_t offset = mi_row * mi_stride + mi_col;

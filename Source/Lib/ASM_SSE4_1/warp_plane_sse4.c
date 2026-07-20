@@ -770,12 +770,12 @@ void svt_av2_warp_affine_sse4_1(const int32_t* mat, const uint8_t* ref, int widt
                     // Load source pixels
                     __m128i src = _mm_loadu_si128((__m128i*)(ref + iy * stride + ix4 - 7));
                     if (out_of_boundary_left >= 0) {
-                        const __m128i shuffle_reg_left = _mm_loadu_si128((__m128i*)warp_pad_left[out_of_boundary_left]);
+                        const __m128i shuffle_reg_left = _mm_loadu_si128((__m128i*)SV1_warp_pad_left[out_of_boundary_left]);
                         src                            = _mm_shuffle_epi8(src, shuffle_reg_left);
                     }
                     if (out_of_boundary_right >= 0) {
                         const __m128i shuffle_reg_right = _mm_loadu_si128(
-                            (__m128i*)warp_pad_right[out_of_boundary_right]);
+                            (__m128i*)SV1_warp_pad_right[out_of_boundary_right]);
                         src = _mm_shuffle_epi8(src, shuffle_reg_right);
                     }
                     svt_horizontal_filter(src, tmp, sx, alpha, k, offset_bits_horiz, reduce_bits_horiz);
@@ -1234,14 +1234,14 @@ void svt_av2_highbd_warp_affine_sse4_1(const int32_t* mat, const uint8_t* ref8b,
                     __m128i src_hi = _mm_unpackhi_epi64(src_01, src2_01);
 
                     if (out_of_boundary_left >= 0) {
-                        const __m128i shuffle_reg_left = _mm_loadu_si128((__m128i*)warp_pad_left[out_of_boundary_left]);
+                        const __m128i shuffle_reg_left = _mm_loadu_si128((__m128i*)SV1_warp_pad_left[out_of_boundary_left]);
                         src_lo                         = _mm_shuffle_epi8(src_lo, shuffle_reg_left);
                         src_hi                         = _mm_shuffle_epi8(src_hi, shuffle_reg_left);
                     }
 
                     if (out_of_boundary_right >= 0) {
                         const __m128i shuffle_reg_right = _mm_loadu_si128(
-                            (__m128i*)warp_pad_right[out_of_boundary_right]);
+                            (__m128i*)SV1_warp_pad_right[out_of_boundary_right]);
                         src_lo = _mm_shuffle_epi8(src_lo, shuffle_reg_right);
                         src_hi = _mm_shuffle_epi8(src_hi, shuffle_reg_right);
                     }

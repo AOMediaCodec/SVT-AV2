@@ -91,6 +91,16 @@ static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t *shift) {
     } while (0)
 #endif
 /* clang-format off */
+
+//--- From scale.h
+static INLINE int av2_is_scaled(const struct scale_factors *sf) {
+  (void)sf;
+  //assert(sf != NULL);
+  return 0;//av2_is_valid_scale(sf) &&
+         //(sf->x_scale_fp != REF_NO_SCALE || sf->y_scale_fp != REF_NO_SCALE);
+}
+//--- From scale.h
+
 //--- From timing.h
 typedef struct {
     uint32_t num_units_in_decoding_tick;
@@ -1731,7 +1741,7 @@ struct CommonModeInfoParams {
    * An array of SUBMB_INFO structs for every 'mi_alloc_bsize' sized block
    * in the frame.
    */
-  //SUBMB_INFO *mi_alloc_sub;
+  SUBMB_INFO *mi_alloc_sub;
   /*!
    * Number of allocated elements in 'mi_alloc'.
    */
@@ -1759,7 +1769,7 @@ struct CommonModeInfoParams {
   /*!
    * Grid of pointers to 4x4 SUBMB_INFO structs allocated in 'mi_alloc_sub'.
    */
-  //SUBMB_INFO **submi_grid_base;
+  SUBMB_INFO **submi_grid_base;
   /*!
    * Number of allocated elements in 'mi_grid_base' (and 'tx_type_map' also).
    */
@@ -4337,18 +4347,18 @@ static INLINE void set_mi_offsets(const CommonModeInfoParams *const mi_params,
   mi_params->mi_grid_base[mi_grid_idx] = &mi_params->mi_alloc[mi_alloc_idx];
   // 'xd->mi' should point to an offset in 'mi_grid_base';
   xd->mi = mi_params->mi_grid_base + mi_grid_idx;
-  //mi_params->submi_grid_base[mi_grid_idx] =
-  //    &mi_params->mi_alloc_sub[mi_alloc_idx];
-  //xd->submi = mi_params->submi_grid_base + mi_grid_idx;
-  //for (int y = 0; y < y_inside_boundary; y++) {
-  //  for (int x = 0; x < x_inside_boundary; x++) {
-  //    if (x == 0 && y == 0) continue;
-  //    //const int mi_alloc_sub_idx =
-  //    //    get_alloc_mi_idx(mi_params, mi_row + y, mi_col + x);
-  //    //xd->submi[y * mi_params->mi_stride + x] =
-  //    //    &mi_params->mi_alloc_sub[mi_alloc_sub_idx];
-  //  }
-  //}
+  mi_params->submi_grid_base[mi_grid_idx] =
+      &mi_params->mi_alloc_sub[mi_alloc_idx];
+  xd->submi = mi_params->submi_grid_base + mi_grid_idx;
+  for (int y = 0; y < y_inside_boundary; y++) {
+   for (int x = 0; x < x_inside_boundary; x++) {
+     if (x == 0 && y == 0) continue;
+      const int mi_alloc_sub_idx =
+          get_alloc_mi_idx(mi_params, mi_row + y, mi_col + x);
+      xd->submi[y * mi_params->mi_stride + x] =
+          &mi_params->mi_alloc_sub[mi_alloc_sub_idx];
+   }
+  }
   // 'xd->tx_type_map' should point to an offset in 'mi_params->tx_type_map'.
   if (xd->tree_type != CHROMA_PART) {
     xd->tx_type_map = mi_params->tx_type_map + mi_grid_idx;

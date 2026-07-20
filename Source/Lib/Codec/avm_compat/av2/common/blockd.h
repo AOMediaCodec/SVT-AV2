@@ -64,6 +64,12 @@ typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
 
 //------- all outside includes should be added above this line
 
+/*
+ * Macros for saving/restoring xd->mi[0] during mode evaluation
+ */
+#define SAVE_MI0(xd_ptr)            ((xd_ptr)->mi[0])
+#define SET_MI0(xd_ptr, mbmi_ptr)   ((xd_ptr)->mi[0] = (mbmi_ptr))
+#define RESTORE_MI0(xd_ptr, mi0_org)  ((xd_ptr)->mi[0] = (mi0_org))
 
 
 
@@ -350,18 +356,18 @@ typedef struct {
   DIFFWTD_MASK_TYPE mask_type;
   COMPOUND_TYPE type;
 } INTERINTER_COMPOUND_DATA;
-// // This structure is used for the position check of the implicit masked blending
-// typedef struct BacpBlockData {
-//   int x0;  // top left sample horizontal cood.
-//   int x1;  // x0 + bw
-//   int y0;  // top left sample vertical cood.
-//   int y1;  // y0 + bh
-// } BacpBlockData;
-// // This struct contains enable flag and date for implicit masked blending mode
-// typedef struct {
-//   uint8_t enable_bacp;  // enable boundary aware compound prediction
-//   BacpBlockData *bacp_block_data;
-// } INTERINTER_COMPOUND_BORDER_DATA;
+// This structure is used for the position check of the implicit masked blending
+typedef struct BacpBlockData {
+  int x0;  // top left sample horizontal cood.
+  int x1;  // x0 + bw
+  int y0;  // top left sample vertical cood.
+  int y1;  // y0 + bh
+} BacpBlockData;
+// This struct contains enable flag and date for implicit masked blending mode
+typedef struct {
+  uint8_t enable_bacp;  // enable boundary aware compound prediction
+  BacpBlockData *bacp_block_data;
+} INTERINTER_COMPOUND_BORDER_DATA;
  /*
 #define REF_BUFFER_WIDTH                                                   \
     (REFINEMV_SUBBLOCK_WIDTH + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
@@ -371,12 +377,12 @@ typedef struct {
     (REFINEMV_SUBBLOCK_HEIGHT + (AVM_INTERP_EXTEND - 1) + AVM_INTERP_EXTEND + \
     2 * (SUBBLK_REF_EXT_LINES + DMVR_SEARCH_EXT_LINES))
 */
-// typedef struct PadOffset {
-//   int left;
-//   int right;
-//   int top;
-//   int bottom;
-// } PadOffset;
+typedef struct PadOffset {
+  int left;
+  int right;
+  int top;
+  int bottom;
+} PadOffset;
 
 typedef struct PadBlock {
   int x0;
@@ -2294,7 +2300,7 @@ typedef struct macroblockd {
   /*!
    * Same as cm->global_motion.
    */
-  //const WarpedMotionParams *global_motion;
+  const WarpedMotionParams *global_motion;
 
   /*!
    * Since actual frame level loop filtering level value is not available
