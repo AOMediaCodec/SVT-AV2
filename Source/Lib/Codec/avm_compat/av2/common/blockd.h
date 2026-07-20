@@ -3350,8 +3350,8 @@ void av2_set_entropy_contexts(const MACROBLOCKD *xd,
 
 void av2_mark_block_as_coded(MACROBLOCKD *xd, BLOCK_SIZE bsize,
                              BLOCK_SIZE sb_size);
-// void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
-//                                  BLOCK_SIZE bsize, BLOCK_SIZE sb_size);
+void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
+                                 BLOCK_SIZE bsize, BLOCK_SIZE sb_size);
 // // For a superblock partly outside the frame boundary,
 // // if a block in the superblock is outside the frame boundary and hence not
 // // coded, but it should have been visited before the current CU according to

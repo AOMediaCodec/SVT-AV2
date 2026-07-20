@@ -7514,9 +7514,11 @@ static bool update_redundant(PictureControlSet* pcs, ModeDecisionContext* ctx, P
 static bool get_skip_processing_nsq_block(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                           const PC_TREE* const pc_tree, const MdScan* const mds) {
     int skip_processing_block = false;
+#if !SHUT_NSQ_RATE_FEATS
     if (update_skip_nsq_based_on_split_rate(pcs, ctx, pc_tree, mds)) {
         return true;
     }
+#endif
     if (update_skip_nsq_based_on_sq_txs(ctx, pc_tree)) {
         return true;
     }
@@ -7863,6 +7865,11 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
                 md_update_all_neighbour_arrays(pcs, ctx, pc_tree, shape, nsi);
             }
         }
+        MACROBLOCKD * xd = &ctx->av2x->e_mbd;
+        xd->is_mi_coded[0] = ctx->is_mi_coded[0];
+        xd->is_mi_coded[1] = ctx->is_mi_coded[1];
+        xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
+        av2_mark_block_as_not_coded(xd, mi_row, mi_col, av1_to_av2_bsize[pc_tree->bsize], pcs->ppcs->av2_cm->sb_size);
 
         if (valid_part) {
             if (!pc_tree->rdc.valid || part_cost < pc_tree->rdc.rd_cost) {

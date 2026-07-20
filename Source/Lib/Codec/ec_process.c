@@ -211,6 +211,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             left_horz->chroma_ref_info = src->chroma_ref_info;
             left_horz->mi_row          = src->mi_row;
             left_horz->mi_col          = src->mi_col;
+            left_horz->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_HORZ);
 
             PARTITION_TREE* right_horz  = av2_alloc_ptree_node(dst, 1);
             right_horz->partition       = PARTITION_HORZ;
@@ -218,6 +219,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             right_horz->chroma_ref_info = src->chroma_ref_info;
             right_horz->mi_row          = src->mi_row;
             right_horz->mi_col          = src->mi_col + hbs_w;
+            right_horz->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_HORZ);
 
             dst->sub_tree[0] = left_horz;
             dst->sub_tree[1] = right_horz;
@@ -242,6 +244,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             top_vert->chroma_ref_info = src->chroma_ref_info;
             top_vert->mi_row          = src->mi_row;
             top_vert->mi_col          = src->mi_col;
+            top_vert->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_VERT);
 
             PARTITION_TREE* bot_vert  = av2_alloc_ptree_node(dst, 1);
             bot_vert->partition       = PARTITION_VERT;
@@ -249,6 +252,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             bot_vert->chroma_ref_info = src->chroma_ref_info;
             bot_vert->mi_row          = src->mi_row + hbs_h;
             bot_vert->mi_col          = src->mi_col;
+            bot_vert->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_VERT);
 
             dst->sub_tree[0] = top_vert;
             dst->sub_tree[1] = bot_vert;

@@ -1880,27 +1880,26 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     // Update AV2 mi_grid as well. AV2 structure has some geom info that needs to be updated
     // as well, since the mbmi is copied from the candidate.
     {
+        // Update geom info stored in mbmi
+        AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
+        MACROBLOCK* const  x = ctx->av2x;
+        MACROBLOCKD* const xd = &x->e_mbd;
         CommonModeInfoParams* mi_params      = &pcs->ppcs->av2_cm->mi_params;
         const int             mi_grid_idx    = get_mi_grid_idx(mi_params, mi_row, mi_col);
         const int             mi_alloc_idx   = get_alloc_mi_idx(mi_params, mi_row, mi_col);
         mi_params->mi_grid_base[mi_grid_idx] = &mi_params->mi_alloc[mi_alloc_idx];
         // 'xd->mi' should point to an offset in 'mi_grid_base';
-        //xd->mi = mi_params->mi_grid_base + mi_grid_idx;
-        svt_memcpy(&mi_params->mi_alloc[mi_alloc_idx], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
+        xd->mi = mi_params->mi_grid_base + mi_grid_idx;
+        svt_memcpy(xd->mi[0], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
 
-        // Update geom info stored in mbmi
-        AV2_COMMON* const  cm    = pcs->ppcs->av2_cm;
-        MACROBLOCK* const  x     = ctx->av2x;
-        const int          bw    = mi_size_wide[bsize];
-        const int          bh    = mi_size_high[bsize];
+        xd->tree_type = SHARED_PART;
+        MB_MODE_INFO* mbmi = xd->mi[0];
+        assert(av1_to_av2_bsize[bsize] == mbmi->sb_type[xd->tree_type == CHROMA_PART]);
+        const BLOCK_SIZE av2_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        const int          bw    = mi_size_wide[av2_bsize];
+        const int          bh    = mi_size_high[av2_bsize];
         const int          x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int          y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
-        MACROBLOCKD* const xd    = &x->e_mbd;
-        xd->tree_type            = SHARED_PART;
-        //av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
-
-        MB_MODE_INFO*    mbmi = xd->mi[0] = &mi_params->mi_alloc[mi_alloc_idx];
-        const BLOCK_SIZE av2_bsize        = mbmi->sb_type[xd->tree_type == CHROMA_PART];
         assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,
                        mbmi->sb_type[PLANE_TYPE_Y] == mbmi->sb_type[PLANE_TYPE_UV]));
         assert(av2_bsize <= cm->sb_size || (av2_bsize > BLOCK_LARGEST && av2_bsize < BLOCK_SIZES_ALL));

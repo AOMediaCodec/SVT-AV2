@@ -5934,7 +5934,15 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
                    : get_max_block_size_default(pcs, ctx);
     set_depth_removal_level_controls(pcs, ctx, pcs->pic_depth_removal_level);
 
+#if NSQ_FOR_COMP_SB
+    uint8_t nsq_geom_lvl =
+        (pcs->ppcs->sb_geom[ctx->sb_index].height == scs->super_block_size &&
+        pcs->ppcs->sb_geom[ctx->sb_index].width == scs->super_block_size) ?
+        pcs->nsq_geom_level : 0;
+    svt_aom_set_nsq_geom_ctrls(ctx, nsq_geom_lvl, NULL, NULL, NULL);
+#else
     svt_aom_set_nsq_geom_ctrls(ctx, pcs->nsq_geom_level, NULL, NULL, NULL);
+#endif
 
     if (scs->static_config.max_tx_size == 32) {
         // Ensure we allow at least 32x32 transforms
@@ -6616,9 +6624,10 @@ uint8_t svt_aom_get_nsq_geom_level_default(EncMode enc_mode, InputCoeffLvl coeff
     } else {
         nsq_geom_level = 3;
     }
-#if SHUT_NSQ // nsq geom default
-    nsq_geom_level = 0;
+#if FORCE_NSQ_GEOM_LVL // nsq geom default
+    nsq_geom_level = SET_NSQ_GEOM_LVL;
 #endif
+
     return nsq_geom_level;
 }
 
@@ -6630,8 +6639,8 @@ uint8_t svt_aom_get_nsq_geom_level_rtc(EncMode enc_mode) {
         nsq_geom_level = 4;
     }
 
-#if SHUT_NSQ // nsq geom rtc
-    nsq_geom_level = 0;
+#if FORCE_NSQ_GEOM_LVL // nsq geom rtc
+    nsq_geom_level = SET_NSQ_GEOM_LVL;
 #endif
     return nsq_geom_level;
 }
@@ -6645,8 +6654,8 @@ uint8_t svt_aom_get_nsq_geom_level_allintra(EncMode enc_mode) {
     } else {
         nsq_geom_level = 0;
     }
-#if SHUT_NSQ // nsq geom allintra
-    nsq_geom_level = 0;
+#if FORCE_NSQ_GEOM_LVL // nsq geom allintra
+    nsq_geom_level = SET_NSQ_GEOM_LVL;
 #endif
     return nsq_geom_level;
 }
@@ -6670,6 +6679,9 @@ uint8_t svt_aom_get_nsq_search_level_default(PictureControlSet* pcs, EncMode enc
     } else {
         nsq_search_level = 19;
     }
+#if FORCE_NSQ_SEARCH_LVL // nsq search lvl default
+    return SET_NSQ_SEARCH_LVL;
+#endif
 
     // If NSQ search is off, don't apply offsets
     if (nsq_search_level == 0) {
@@ -6725,6 +6737,9 @@ uint8_t svt_aom_get_nsq_search_level_rtc(PictureControlSet* pcs, EncMode enc_mod
     } else {
         nsq_search_level = 19;
     }
+#if FORCE_NSQ_SEARCH_LVL // nsq search lvl rtc
+    return SET_NSQ_SEARCH_LVL;
+#endif
 
     // If NSQ search is off, don't apply offsets
     if (nsq_search_level == 0) {
@@ -6778,6 +6793,9 @@ uint8_t svt_aom_get_nsq_search_level_allintra(EncMode enc_mode) {
     } else {
         nsq_search_level = 0;
     }
+#if FORCE_NSQ_SEARCH_LVL // nsq search lvl allintra
+    return SET_NSQ_SEARCH_LVL;
+#endif
 
     // If NSQ search is off, don't apply offsets
     if (nsq_search_level == 0) {

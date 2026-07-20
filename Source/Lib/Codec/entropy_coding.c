@@ -828,8 +828,8 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                 get_txb_ctx(plane_bsize,
                                             tx_size,
                                             plane,
-                                            pd->above_entropy_context + col,
-                                            pd->left_entropy_context + row,
+                                            pd->above_entropy_context + blk_col,
+                                            pd->left_entropy_context + blk_row,
                                             &txb_ctx,
                                             mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
                                 CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
@@ -925,8 +925,8 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
                                         plane_bsize,
                                         tx_size,
                                         plane,
-                                        pd->above_entropy_context + col,
-                                        pd->left_entropy_context + row,
+                                        pd->above_entropy_context + blk_col,
+                                        pd->left_entropy_context + blk_row,
                                         &txb_ctx,
                                         mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
                                     CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
@@ -985,8 +985,10 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
     }
 
     // below update of cb_offset done in encode_b() in libavm.
-    for (int plane = 0; plane < 3; ++plane) {
-        if (plane == 0) {
+    const int plane_start = get_partition_plane_start(xd->tree_type);
+    const int plane_end = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+    for (int plane = plane_start; plane < plane_end; ++plane) {
+        if (plane == AVM_PLANE_Y) {
             x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
         } else if (xd->is_chroma_ref) {
             const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
@@ -1569,8 +1571,8 @@ static AVM_INLINE void av2_write_coeffs_txb_facade(avm_writer* w, AV2_COMMON* cm
     get_txb_ctx(plane_bsize,
                 tx_size,
                 plane,
-                pd->above_entropy_context, //+ col,
-                pd->left_entropy_context, //+ row,
+                pd->above_entropy_context + blk_col,
+                pd->left_entropy_context + blk_row,
                 &txb_ctx,
                 mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && cm->seq_params.enable_fsc);
     CB_COEFF_BUFFER* cb_coef_buff = x->cb_coef_buff;
@@ -3586,6 +3588,10 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     const int bh = mi_size_high[bsize];
     const int bw = mi_size_wide[bsize];
 
+    // Check that mi_row/col are set properly in mbmi; if not, there was likely an
+    // erroneous update in MD.
+    assert(xd->mi[0]->mi_row_start == mi_row);
+    assert(xd->mi[0]->mi_col_start == mi_col);
     xd->mi_stride = mi_params->mi_stride;
     set_mi_row_col(
         cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, &mbmi->chroma_ref_info);
@@ -3709,10 +3715,12 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
         // Set neighbour info and block offset. Typically this is done in the coeff coding path
         // but that path is skipped when skip_txfm is true.
+        const int plane_start = get_partition_plane_start(xd->tree_type);
+        const int plane_end = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
         const int num_planes = av2_num_planes(cm);
         av2_reset_entropy_context(xd, bsize, num_planes);
-        for (int plane = 0; plane < num_planes; ++plane) {
-            if (plane == 0) {
+        for (int plane = plane_start; plane < plane_end; ++plane) {
+            if (plane == AVM_PLANE_Y) {
                 x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
             } else if (xd->is_chroma_ref) {
                 const BLOCK_SIZE bsize_base = mbmi->chroma_ref_info.bsize_base;
@@ -4017,7 +4025,6 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     //        }
     //    }
     //}
-
     switch (partition) {
     case PARTITION_NONE:
         write_modes_b(pcs,
