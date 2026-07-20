@@ -3693,9 +3693,6 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
             }
         }
 #if INJ_AV2_NEW_CANDS
-        //if(pcs->picture_number==16 &&  ctx->blk_ptr->av2x->e_mbd.mi_row == 4 && ctx->blk_ptr->av2x->e_mbd.mi_col == 58 )
-        // printf("");
-
         if (slice_type != I_SLICE) {
             av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
             av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);

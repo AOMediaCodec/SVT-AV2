@@ -62,32 +62,32 @@ void av2_mark_block_as_coded(MACROBLOCKD* xd, BLOCK_SIZE bsize, BLOCK_SIZE sb_si
     }
 }
 
-//
-//void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
-//                                 BLOCK_SIZE bsize, BLOCK_SIZE sb_size) {
-//  const int sb_mi_size = mi_size_wide[sb_size];
-//  const int mi_row_offset = mi_row & (sb_mi_size - 1);
-//  const int mi_col_offset = mi_col & (sb_mi_size - 1);
-//
-//  for (int r = 0; r < mi_size_high[bsize]; ++r) {
-//    const int pos =
-//        (mi_row_offset + r) * xd->is_mi_coded_stride + mi_col_offset;
-//    uint8_t *row_ptr_luma = &xd->is_mi_coded[0][pos];
-//    uint8_t *row_ptr_chroma = &xd->is_mi_coded[1][pos];
-//    switch (xd->tree_type) {
-//      case SHARED_PART:
-//        av2_zero_array(row_ptr_luma, mi_size_wide[bsize]);
-//        av2_zero_array(row_ptr_chroma, mi_size_wide[bsize]);
-//        break;
-//      case LUMA_PART: av2_zero_array(row_ptr_luma, mi_size_wide[bsize]); break;
-//      case CHROMA_PART:
-//        av2_zero_array(row_ptr_chroma, mi_size_wide[bsize]);
-//        break;
-//      default: assert(0 && "Invalid tree type");
-//    }
-//  }
-//}
-//
+
+void av2_mark_block_as_not_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
+                                 BLOCK_SIZE bsize, BLOCK_SIZE sb_size) {
+  const int sb_mi_size = mi_size_wide[sb_size];
+  const int mi_row_offset = mi_row & (sb_mi_size - 1);
+  const int mi_col_offset = mi_col & (sb_mi_size - 1);
+
+  for (int r = 0; r < mi_size_high[bsize]; ++r) {
+    const int pos =
+        (mi_row_offset + r) * xd->is_mi_coded_stride + mi_col_offset;
+    uint8_t *row_ptr_luma = &xd->is_mi_coded[0][pos];
+    uint8_t *row_ptr_chroma = &xd->is_mi_coded[1][pos];
+    switch (xd->tree_type) {
+      case SHARED_PART:
+        av2_zero_array(row_ptr_luma, mi_size_wide[bsize]);
+        av2_zero_array(row_ptr_chroma, mi_size_wide[bsize]);
+        break;
+      case LUMA_PART: av2_zero_array(row_ptr_luma, mi_size_wide[bsize]); break;
+      case CHROMA_PART:
+        av2_zero_array(row_ptr_chroma, mi_size_wide[bsize]);
+        break;
+      default: assert(0 && "Invalid tree type");
+    }
+  }
+}
+
 //void av2_mark_block_as_pseudo_coded(MACROBLOCKD *xd, int mi_row, int mi_col,
 //                                    BLOCK_SIZE bsize, BLOCK_SIZE sb_size) {
 //  const int sb_mi_size = mi_size_wide[sb_size];
