@@ -1893,27 +1893,27 @@ typedef struct cfl_ctx {
 
 // } REF_MV_BANK;
 
-// #define WARP_PARAM_BANK_SIZE 4
+#define WARP_PARAM_BANK_SIZE 4
 
-// /*! \brief Variables related to reference warp parameters bank. */
-// typedef struct {
-//   /*!
-//    * Number of warp parameters in the buffer.
-//    */
-//   int wpb_count[INTER_REFS_PER_FRAME];
-//   /*!
-//    * Index corresponding to the first warp parameters in the buffer.
-//    */
-//   int wpb_start_idx[INTER_REFS_PER_FRAME];
-//   /*!
-//    * Circular buffer storing the warp parameters.
-//    */
-//   WarpedMotionParams wpb_buffer[INTER_REFS_PER_FRAME][WARP_PARAM_BANK_SIZE];
-//   /*!
-//    * Total number of mbmi updates conducted in SB
-//    */
-//   int wpb_sb_hits;
-// } WARP_PARAM_BANK;
+/*! \brief Variables related to reference warp parameters bank. */
+typedef struct {
+  /*!
+   * Number of warp parameters in the buffer.
+   */
+  int wpb_count[INTER_REFS_PER_FRAME];
+  /*!
+   * Index corresponding to the first warp parameters in the buffer.
+   */
+  int wpb_start_idx[INTER_REFS_PER_FRAME];
+  /*!
+   * Circular buffer storing the warp parameters.
+   */
+  WarpedMotionParams wpb_buffer[INTER_REFS_PER_FRAME][WARP_PARAM_BANK_SIZE];
+  /*!
+   * Total number of mbmi updates conducted in SB
+   */
+  int wpb_sb_hits;
+} WARP_PARAM_BANK;
 
 /*! \brief Variables related to mvp list of skip mode.*/
 typedef struct {
@@ -1960,10 +1960,10 @@ typedef struct macroblockd {
    * \name Reference warp parameters bank info.
    */
   /**@{*/
-//   WARP_PARAM_BANK warp_param_bank; /*!< Ref warp parameters bank to update */
-// #if !WARP_CU_BANK
-//   WARP_PARAM_BANK *warp_param_bank_pt; /*!< Pointer to bank to refer to */
-// #endif                                 //! WARP_CU_BANK
+  WARP_PARAM_BANK warp_param_bank; /*!< Ref warp parameters bank to update */
+#if !WARP_CU_BANK
+  WARP_PARAM_BANK *warp_param_bank_pt; /*!< Pointer to bank to refer to */
+#endif                                 //! WARP_CU_BANK
   /**@}*/
 
   /*!
@@ -2240,8 +2240,8 @@ typedef struct macroblockd {
   /*!
    * warp_param_stack contains the predicted warp parameters
    */
-  //WARP_CANDIDATE warp_param_stack[INTER_REFS_PER_FRAME]
-  //                               [MAX_WARP_REF_CANDIDATES];
+  WARP_CANDIDATE warp_param_stack[INTER_REFS_PER_FRAME]
+                                 [MAX_WARP_REF_CANDIDATES];
   /*!
    * valid number of candidates in the warp_param_stack.
    */

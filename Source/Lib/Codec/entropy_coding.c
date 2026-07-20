@@ -1342,69 +1342,69 @@ static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* x
 //   }
 // }
 
-// static void write_warp_delta_param(const MACROBLOCKD *xd, int index,
-//                                    int coded_value, avm_writer *w,
-//                                    int max_coded_index) {
-//   assert(2 <= index && index <= 5);
-//   int index_type = (index == 2 || index == 5) ? 0 : 1;
-//   int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
-//   avm_write_symbol(
-//       w, coded_value >= coded_value_low_max ? coded_value_low_max : coded_value,
-//       xd->tile_ctx->warp_delta_param_cdf[index_type],
-//       WARP_DELTA_NUMSYMBOLS_LOW);
-//   if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW &&
-//       coded_value >= coded_value_low_max) {
-//     avm_write_symbol(w, coded_value - 7,
-//                      xd->tile_ctx->warp_delta_param_high_cdf[index_type],
-//                      WARP_DELTA_NUMSYMBOLS_HIGH);
-//   }
-// }
+static void write_warp_delta_param(const MACROBLOCKD *xd, int index,
+                                   int coded_value, avm_writer *w,
+                                   int max_coded_index) {
+  assert(2 <= index && index <= 5);
+  int index_type = (index == 2 || index == 5) ? 0 : 1;
+  int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
+  avm_write_symbol(
+      w, coded_value >= coded_value_low_max ? coded_value_low_max : coded_value,
+      xd->tile_ctx->warp_delta_param_cdf[index_type],
+      WARP_DELTA_NUMSYMBOLS_LOW);
+  if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW &&
+      coded_value >= coded_value_low_max) {
+    avm_write_symbol(w, coded_value - 7,
+                     xd->tile_ctx->warp_delta_param_high_cdf[index_type],
+                     WARP_DELTA_NUMSYMBOLS_HIGH);
+  }
+}
 
-// static void write_warp_delta(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                              const MB_MODE_INFO *mbmi,
-//                              const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame,
-//                              avm_writer *w) {
-//   assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
-//   if (!allow_warp_parameter_signaling(cm, mbmi)) {
-//     return;
-//   }
+static void write_warp_delta(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                             const MB_MODE_INFO *mbmi,
+                             const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame,
+                             avm_writer *w) {
+  assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
+  if (!allow_warp_parameter_signaling(cm, mbmi)) {
+    return;
+  }
 
-//   const WarpedMotionParams *params = &mbmi->wm_params[0];
-//   WarpedMotionParams base_params;
-//   av2_get_warp_base_params(cm, mbmi, &base_params, NULL,
-//                            mbmi_ext_frame->warp_param_stack);
+  const WarpedMotionParams *params = &mbmi->wm_params[0];
+  WarpedMotionParams base_params;
+  av2_get_warp_base_params(cm, mbmi, &base_params, NULL,
+                           mbmi_ext_frame->warp_param_stack);
 
-//   // The RDO stage should not give us a model which is not warpable.
-//   // Such models can still be signalled, but are effectively useless
-//   // as we'll just fall back to translational motion
-//   assert(!params->invalid);
-//   assert(mbmi->six_param_warp_model_flag ==
-//          get_default_six_param_flag(cm, mbmi));
+  // The RDO stage should not give us a model which is not warpable.
+  // Such models can still be signalled, but are effectively useless
+  // as we'll just fall back to translational motion
+  assert(!params->invalid);
+  assert(mbmi->six_param_warp_model_flag ==
+         get_default_six_param_flag(cm, mbmi));
 
-//   avm_write_symbol(
-//       w, mbmi->warp_precision_idx,
-//       xd->tile_ctx->warp_precision_idx_cdf[mbmi->sb_type[PLANE_TYPE_Y]],
-//       NUM_WARP_PRECISION_MODES);
+  avm_write_symbol(
+      w, mbmi->warp_precision_idx,
+      xd->tile_ctx->warp_precision_idx_cdf[mbmi->sb_type[PLANE_TYPE_Y]],
+      NUM_WARP_PRECISION_MODES);
 
-//   int32_t coded_delta_param[6] = { 0, 0, 0, 0, 0, 0 };
-//   int step_size = 0;
-//   int max_coded_index = 0;
-//   get_warp_model_steps(mbmi, &step_size, &max_coded_index);
+  int32_t coded_delta_param[6] = { 0, 0, 0, 0, 0, 0 };
+  int step_size = 0;
+  int max_coded_index = 0;
+  get_warp_model_steps(mbmi, &step_size, &max_coded_index);
 
-//   for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4);
-//        index++) {
-//     int32_t value = params->wmmat[index] - base_params.wmmat[index];
-//     coded_delta_param[index] = (value / step_size);
-//     assert(coded_delta_param[index] * step_size == value);
-//     write_warp_delta_param(xd, index, abs(coded_delta_param[index]), w,
-//                            max_coded_index);
-//     // Code sign
-//     if (coded_delta_param[index]) {
-//       avm_write_symbol(w, coded_delta_param[index] < 0,
-//                        xd->tile_ctx->warp_param_sign_cdf, 2);
-//     }
-//   }
-// }
+  for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4);
+       index++) {
+    int32_t value = params->wmmat[index] - base_params.wmmat[index];
+    coded_delta_param[index] = (value / step_size);
+    assert(coded_delta_param[index] * step_size == value);
+    write_warp_delta_param(xd, index, abs(coded_delta_param[index]), w,
+                           max_coded_index);
+    // Code sign
+    if (coded_delta_param[index]) {
+      avm_write_symbol(w, coded_delta_param[index] < 0,
+                       xd->tile_ctx->warp_param_sign_cdf, 2);
+    }
+  }
+}
 
 static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, const MB_MODE_INFO* mbmi,
                                          const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
@@ -3029,9 +3029,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             }
         }
 
-        // if (mbmi->motion_mode == WARP_DELTA) {
-        //   write_warp_delta(cm, xd, mbmi, mbmi_ext_frame, w);
-        // }
+        if (mbmi->motion_mode == WARP_DELTA) {
+          write_warp_delta(cm, xd, mbmi, mbmi_ext_frame, w);
+        }
 
         // if (allow_warp_inter_intra(mbmi)) {
         //   const int bsize_group = size_group_lookup[bsize];
