@@ -13,6 +13,8 @@
 
 #include <math.h>
 
+#include "common_dsp_rtcd.h"
+
 #include "avm_compat/config/avm_config.h"
 #include "avm_compat/config/avm_dsp_rtcd.h"
 
@@ -858,15 +860,15 @@ void av2_filter_block_plane_vert(AV2_COMMON* const cm, const MACROBLOCKD* const 
             if (do_filter) {
                 if (!skip_deblock_lossless && (params->filter_length_neg || params->filter_length_pos)) {
                     if (!(is_lossless_prev_block || is_lossless_current_block)) {
-                        avm_highbd_lpf_vertical_generic_c(p,
-                                                          dst_stride,
-                                                          params->filter_length_neg,
-                                                          params->filter_length_pos,
-                                                          &params->q_threshold,
-                                                          &params->side_threshold,
-                                                          bit_depth,
-                                                          is_lossless_prev_block,
-                                                          is_lossless_current_block);
+                        avm_highbd_lpf_vertical_generic(p,
+                                                        dst_stride,
+                                                        params->filter_length_neg,
+                                                        params->filter_length_pos,
+                                                        &params->q_threshold,
+                                                        &params->side_threshold,
+                                                        bit_depth,
+                                                        is_lossless_prev_block,
+                                                        is_lossless_current_block);
 
                     } else {
                         avm_highbd_lpf_vertical_generic_c(p,
@@ -971,15 +973,15 @@ void av2_filter_block_plane_horz(AV2_COMMON* const cm, const MACROBLOCKD* const 
                 const avm_bit_depth_t bit_depth = cm->seq_params.bit_depth;
                 if (!skip_deblock_lossless && (params->filter_length_neg || params->filter_length_pos)) {
                     if (!(is_lossless_current_block || is_lossless_prev_block)) {
-                        avm_highbd_lpf_horizontal_generic_c(p,
-                                                            dst_stride,
-                                                            params->filter_length_neg,
-                                                            params->filter_length_pos,
-                                                            &params->q_threshold,
-                                                            &params->side_threshold,
-                                                            bit_depth,
-                                                            is_lossless_prev_block,
-                                                            is_lossless_current_block);
+                        avm_highbd_lpf_horizontal_generic(p,
+                                                          dst_stride,
+                                                          params->filter_length_neg,
+                                                          params->filter_length_pos,
+                                                          &params->q_threshold,
+                                                          &params->side_threshold,
+                                                          bit_depth,
+                                                          is_lossless_prev_block,
+                                                          is_lossless_current_block);
                     } else {
                         avm_highbd_lpf_horizontal_generic_c(p,
                                                             dst_stride,

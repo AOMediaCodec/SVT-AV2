@@ -828,6 +828,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
     SET_SSE41_AVX2(svt_av2_warp_affine, svt_av2_warp_affine_c, svt_av2_warp_affine_sse4_1, svt_av2_warp_affine_avx2);
 
+    // AV2 generic deblocking filter, ported from AVM.
+    SET_SSE41(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c, avm_highbd_lpf_horizontal_generic_sse4_1);
+    SET_SSE41(avm_highbd_lpf_vertical_generic, avm_highbd_lpf_vertical_generic_c, avm_highbd_lpf_vertical_generic_sse4_1);
+
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
 
@@ -1712,6 +1716,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
     SET_NEON_NEON_I8MM_SVE(svt_av2_warp_affine, svt_av2_warp_affine_c, svt_av2_warp_affine_neon, svt_av2_warp_affine_neon_i8mm, svt_av2_warp_affine_sve);
 
+    // AV2 generic deblocking filter, ported from AVM. No NEON kernel exists in AVM.
+    SET_ONLY_C(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c);
+    SET_ONLY_C(avm_highbd_lpf_vertical_generic, avm_highbd_lpf_vertical_generic_c);
+
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
 
@@ -2590,6 +2598,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_highbd_warp_affine, svt_av2_highbd_warp_affine_c);
 #endif
     SET_ONLY_C(svt_av2_warp_affine, svt_av2_warp_affine_c);
+
+    // AV2 generic deblocking filter, ported from AVM.
+    SET_ONLY_C(avm_highbd_lpf_horizontal_generic, avm_highbd_lpf_horizontal_generic_c);
+    SET_ONLY_C(avm_highbd_lpf_vertical_generic, avm_highbd_lpf_vertical_generic_c);
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
 #endif
