@@ -32,6 +32,7 @@
 
 // #include "av2/encoder/av2_quantize.h"
 #include "encodemb.h"
+#include "avm_tx_search.h"
 #include "av2/encoder/encodetxb.h"
 #include "av2/encoder/hybrid_fwd_txfm.h"
 #include "av2/encoder/rd.h"
@@ -42,30 +43,6 @@
 #include "av2/encoder/trellis_quant.h"
 #if USE_FIXED_PTX_STX
 #include "av2/common/secondary_tx.h"
-#endif
-
-/* clang-format off */
-#if USE_FIXED_PTX_STX
-//---From tx_search.c
-// Mapping of index to IST kernel set (for encoder search only)
-static const uint8_t ist_intra_stx_mapping[IST_SET_SIZE][IST_SET_SIZE] = {
-    {6, 1, 0, 5, 4, 3, 2}, // DC_PRED
-    {1, 6, 0, 4, 2, 5, 3}, // V_PRED, H_PRED, SMOOTH_V_PRED， SMOOTH_H_PRED
-    {2, 6, 0, 5, 1, 4, 3}, // D45_PRED
-    {3, 4, 6, 1, 0, 2, 5}, // D135_PRED
-    {4, 1, 3, 6, 0, 5, 2}, // D113_PRED, D157_PRED
-    {5, 0, 6, 2, 1, 4, 3}, // D203_PRED, D67_PRED
-    {6, 1, 0, 5, 4, 3, 2}, // SMOOTH_PRED
-};
-static const uint8_t ist_intra_stx_mapping_ADST_ADST[IST_SET_SIZE][IST_REDUCED_SET_SIZE] = {
-    {3, 1, 0, 2}, // DC_PRED
-    {1, 3, 0, 2}, // V_PRED, H_PRED, SMOOTH_V_PRED， SMOOTH_H_PRED
-    {1, 3, 0, 2}, // D45_PRED
-    {0, 2, 3, 1}, // D135_PRED
-    {2, 1, 0, 3}, // D113_PRED, D157_PRED
-    {1, 0, 3, 2}, // D203_PRED, D67_PRED
-    {3, 1, 0, 2}, // SMOOTH_PRED
-};
 #endif
 
 //---From subtract.c
@@ -942,6 +919,12 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
   a = &args->ta[blk_col];
   l = &args->tl[blk_row];
 
+  if (plane == PLANE_TYPE_Y && mbmi->skip_mode != 1) {
+      const int use_trellis_search = is_trellis_used(args->enable_optimize_b, dry_run);
+      search_tx_type(
+          cm, x, plane, pd->plane_type, block, tx_size, blk_row, blk_col, plane_bsize, a, l, use_trellis_search);
+  }
+
   TX_TYPE tx_type =
       av2_get_tx_type(xd, pd->plane_type, blk_row, blk_col, tx_size,
                       is_reduced_tx_set_used(cm, pd->plane_type));
@@ -1156,7 +1139,10 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
   }
 
   if (p->eobs[block] == 0 && plane == 0) {
-    update_txk_array(xd, blk_row, blk_col, tx_size, DCT_DCT);
+      tx_type = DCT_DCT;
+  }
+  if (plane == PLANE_TYPE_Y) {
+      update_txk_array(xd, blk_row, blk_col, tx_size, tx_type);
   }
   if (dry_run == OUTPUT_ENABLED && plane == AVM_PLANE_V &&
       is_cctx_allowed(cm, xd) && x->plane[AVM_PLANE_U].eobs[block] == 0) {
@@ -1462,91 +1448,6 @@ static void encode_block_intra_and_set_context(int plane, int block, int blk_row
     av2_set_txb_context(x, plane, block, tx_size, a, l);
 }
 
-#if USE_FIXED_PTX_STX
-
-// TEMPORARY BRING-UP CODE - fixed primary + secondary transform selection.
-//
-// This manually derives the allowed primary-transform set (ext-tx set + MDTX +
-// reduced-tx-set adjustments), applies the FTR_FORCE_PRIMARY_TX override, and
-// assigns a fixed secondary-transform set/kernel index, writing the resulting
-// combined tx_type into xd->tx_type_map. It stands in for the real transform
-// search and selection process which has not been added yet.
-//
-// @Madhu/Shuvam: this whole block is temporary. To remove it once the transform search
-// is added, delete this function and its single call in av2_encode_block_intra
-// (both guarded by USE_FIXED_PTX_STX).
-
-static void svt_aom_set_fixed_primary_secondary_tx_type(const AV2_COMMON* const cm, MACROBLOCKD* const xd, int plane,
-                                                        PLANE_TYPE plane_type, TX_SIZE tx_size, int blk_row,
-                                                        int blk_col) {
-    const MB_MODE_INFO* const mbmi       = xd->mi[0];
-    const PREDICTION_MODE     intra_mode = get_intra_mode(mbmi, plane);
-    const int                 is_inter   = is_inter_block(mbmi, xd->tree_type);
-    if (plane == PLANE_TYPE_Y) {
-        TX_TYPE tx_type = DCT_DCT;
-        // Enable and test primary transforms
-        const TxSetType tx_set_type = av2_get_ext_tx_set_type(
-            tx_size, is_inter_block(mbmi, xd->tree_type), is_reduced_tx_set_used(cm, plane_type));
-        uint16_t ext_tx_used_flag = av2_ext_tx_used_flag[tx_set_type];
-        if (tx_set_type == EXT_TX_SET_LONG_SIDE_64 || tx_set_type == EXT_TX_SET_LONG_SIDE_32) {
-            adjust_ext_tx_used_flag(tx_size, tx_set_type, &ext_tx_used_flag);
-        }
-        if (!is_inter) {
-            uint16_t mdtx_mask = av2_md_trfm_used_flag[av2_size_class[tx_size]][av2_md_class[intra_mode]];
-            ext_tx_used_flag &= mdtx_mask;
-            if (cm->features.reduced_tx_set_used == 1) {
-                ext_tx_used_flag &= (1 << DCT_DCT) | (1 << ADST_ADST); // DCT_DCT, ADST_ADST
-            } else if (cm->features.reduced_tx_set_used == 2) {
-                ext_tx_used_flag &= (1 << DCT_DCT) | (1 << IDTX); // DCT_DCT, IDTX
-            } else if (cm->features.reduced_tx_set_used == 3) {
-                ext_tx_used_flag &= (1 << DCT_DCT) | (1 << ADST_ADST); // DCT_DCT, ADST_ADST
-            }
-            if (txsize_sqr_up_map[tx_size] == TX_32X32) {
-                ext_tx_used_flag |= (1 << IDTX);
-            }
-        } else {
-            if (cm->features.reduced_tx_set_used == 1) {
-                ext_tx_used_flag &= (1 << DCT_DCT) | (1 << IDTX); // DCT_DCT, IDTX
-            } else if (cm->features.reduced_tx_set_used == 2) {
-                ext_tx_used_flag &= (1 << DCT_DCT) | (1 << IDTX); // DCT_DCT, IDTX
-            } else if (cm->features.reduced_tx_set_used == 3) {
-                ext_tx_used_flag &= (1 << DCT_DCT) | (1 << IDTX) | (1 << V_DCT) |
-                    (1 << H_DCT); // DCT_DCT, IDTX, H_DCT, V_DCT
-            }
-        }
-        const uint16_t allowed_mask = ext_tx_used_flag & AV2_PRIMARY_TX_ENABLE_MASK;
-        const TX_TYPE  forced       = (TX_TYPE)FTR_FORCE_PRIMARY_TX;
-        if (forced < TX_TYPES && (allowed_mask & (1u << forced)) != 0) {
-            tx_type = forced;
-        }
-        // Enable and test Secondary transforms. Set and kernel index are set here
-        const PREDICTION_MODE mode                   = AVMMIN(intra_mode, SMOOTH_H_PRED);
-        int                   intra_stx_mode         = stx_transpose_mapping[mode];
-        const uint8_t         txw                    = tx_size_wide[tx_size];
-        const uint8_t         txh                    = tx_size_high[tx_size];
-        int                   max_set_id_ptx_type[4] = {IST_REDUCED_SET_SIZE, 1, 1, IST_REDUCED_SET_SIZE};
-        uint8_t               set_idx                = (tx_type == DCT_DCT || tx_type == ADST_ADST) ? USE_SET_IDX : 0;
-        uint8_t               stx    = (tx_type == DCT_DCT || tx_type == ADST_ADST) ? USE_KERNEL_IDX : 0;
-        uint8_t               set_id = set_idx;
-        if (txw < 8 || txh < 8) {
-            assert(set_idx < IST_REDUCED_SET_SIZE);
-            set_id = (tx_type == DCT_DCT || tx_type == ADST_ADST) ? ist_intra_stx_mapping[intra_stx_mode][set_idx] : 0;
-        } else {
-            assert((tx_type == DCT_DCT || tx_type == ADST_ADST) ? set_idx < max_set_id_ptx_type[tx_type] : !set_idx);
-            (void)max_set_id_ptx_type;
-            set_id = (tx_type == DCT_DCT || tx_type == ADST_ADST)
-                ? ((tx_type == ADST_ADST) ? ist_intra_stx_mapping_ADST_ADST[intra_stx_mode][set_idx]
-                                          : ist_intra_stx_mapping[intra_stx_mode][set_idx])
-                : 0;
-        }
-        uint8_t stx_set = (tx_type == ADST_ADST && stx) ? set_id + IST_SET_SIZE : set_id;
-        set_secondary_tx_type(&tx_type, stx);
-        set_secondary_tx_set(&tx_type, stx_set);
-        xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = tx_type;
-    }
-}
-#endif // USE_FIXED_PTX_STX
-
 void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
                             void* arg) {
     struct encode_b_args* const args = arg;
@@ -1595,13 +1496,6 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
 #endif // CONFIG_MISMATCH_DEBUG
 
     TX_TYPE tx_type = DCT_DCT;
-    // Set primary transform and secondary transforms.
-    // @Madhu/Shuvam: temporary bring-up code, grouped into a single function so it can be
-    // easily identified and removed once the transform search and selection process
-    // is added (delete the function and this call, both guarded by USE_FIXED_PTX_STX).
-#if USE_FIXED_PTX_STX
-    svt_aom_set_fixed_primary_secondary_tx_type(cm, xd, plane, plane_type, tx_size, blk_row, blk_col);
-#endif
     //const int bw = mi_size_wide[plane_bsize];
     //TODO: consider skip option
     // if (plane == 0 && is_blk_skip(x->txfm_search_info.blk_skip[plane],
@@ -1614,6 +1508,8 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
     {
         const ENTROPY_CONTEXT* a = &args->ta[blk_col];
         const ENTROPY_CONTEXT* l = &args->tl[blk_row];
+        const int              use_trellis = is_trellis_used(args->enable_optimize_b, args->dry_run);
+        search_tx_type(cm, x, plane, plane_type, block, tx_size, blk_row, blk_col, plane_bsize, a, l, use_trellis);
         tx_type = av2_get_tx_type(xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
         TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
         //is_stat_generation_stage(cpi) ? DCT_DCT : get_primary_tx_type(tx_type);
@@ -1625,7 +1521,6 @@ void av2_encode_block_intra(int plane, int block, int blk_row, int blk_col, BLOC
         //mbmi->fsc_mode[xd->tree_type == CHROMA_PART] &&
         //plane == PLANE_TYPE_Y) ||
         //use_inter_fsc(cm, plane, tx_type, is_inter));
-        const int use_trellis = is_trellis_used(args->enable_optimize_b, args->dry_run);
         int       quant_idx;
         if (use_trellis) {
             quant_idx = AV2_XFORM_QUANT_FP;

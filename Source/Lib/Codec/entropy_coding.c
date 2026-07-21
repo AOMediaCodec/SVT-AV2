@@ -3575,6 +3575,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //        cpi->mbmi_ext_info.stride);
     xd->tx_type_map        = mi_params->tx_type_map + grid_idx;
     xd->tx_type_map_stride = mi_params->mi_stride;
+
+    xd->tx_type_map[0] = blk_ptr->tx_type[0];
     //xd->cctx_type_map = mi_params->cctx_type_map + grid_idx;
     //xd->cctx_type_map_stride = mi_params->mi_stride;
 
