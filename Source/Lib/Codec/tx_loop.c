@@ -508,6 +508,8 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
             av2_encode_intra_planes(pcs, ctx, cand_bf);
         }
 
+        cand_bf->cand->transform_type[0] = xd->tx_type_map[0];
+
         // Pixel-domain distortion: cand_bf->recon is always 8-bit after av2_encode_intra_planes
         // (copy_xd_recon_to_cand_buffer converts 16-bit xd recon to 8-bit). Use the 8-bit
         // enhanced_pic as source regardless of hbd_md, since strides are sample-equivalent.
@@ -562,10 +564,10 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         {
             const TX_SIZE     tx_size_y_fb  = (TX_SIZE)tx_depth_to_tx_size[0][ctx->blk_geom->bsize];
             const TX_SIZE     tx_size_uv_fb = (TX_SIZE)av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-            const TxType      tx_type_dctdc = DCT_DCT; // bring-up: DCT_DCT only
-            const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, tx_type_dctdc);
-            const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, tx_type_dctdc);
             MACROBLOCK*       x_fb          = ctx->av2x;
+            const TxType      primary_ty    = (TxType)get_primary_tx_type(x_fb->e_mbd.tx_type_map[0]);
+            const SCAN_ORDER* so_y          = get_scan(tx_size_y_fb, primary_ty);
+            const SCAN_ORDER* so_uv         = get_scan(tx_size_uv_fb, DCT_DCT);
             // Single-TU bring-up (USE_FIXED_PART=8): txb_itr=0 only.
             uint16_t eob_y         = x_fb->plane[0].eobs[0];
             uint16_t eob_u         = x_fb->plane[1].eobs[0];

@@ -180,9 +180,8 @@ int av2_optimize_b(const AV2_COMMON* cm, MACROBLOCK* mb, int plane, int block, T
 //                              const uint16_t *src, ptrdiff_t src_stride,
 //                              const uint16_t *pred, ptrdiff_t pred_stride);
 
-// void av2_subtract_txb(MACROBLOCK *x, int plane, BLOCK_SIZE plane_bsize,
-//                       int blk_col, int blk_row, TX_SIZE tx_size,
-//                       int frame_width, int frame_height, TX_TYPE tx_type);
+void av2_subtract_txb(MACROBLOCK* x, int plane, BLOCK_SIZE plane_bsize, int blk_col, int blk_row, TX_SIZE tx_size,
+                      int frame_width, int frame_height, TX_TYPE tx_type);
 
 // void av2_subtract_plane(MACROBLOCK *x, BLOCK_SIZE plane_bsize, int plane,
 //                         int frame_width, int frame_height);
