@@ -165,6 +165,8 @@ typedef struct BlkStruct {
     MacroBlockD*       av1xd;
     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
 
+    WARP_PARAM_BANK initial_warp_param_bank;
+
     // only for MD
     uint8_t*  neigh_left_recon[3];
     uint8_t*  neigh_top_recon[3];

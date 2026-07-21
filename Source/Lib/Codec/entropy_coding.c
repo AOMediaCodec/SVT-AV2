@@ -1096,22 +1096,22 @@ static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx, FRAME_CONTEX
     }
 }
 
-// static void write_warp_ref_idx(FRAME_CONTEXT *ec_ctx, const MB_MODE_INFO *mbmi,
-//                                avm_writer *w) {
-//   assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
-//   assert(mbmi->max_num_warp_candidates <= MAX_WARP_REF_CANDIDATES);
+static void write_warp_ref_idx(FRAME_CONTEXT *ec_ctx, const MB_MODE_INFO *mbmi,
+                               avm_writer *w) {
+  assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
+  assert(mbmi->max_num_warp_candidates <= MAX_WARP_REF_CANDIDATES);
 
-//   if (mbmi->max_num_warp_candidates <= 1) {
-//     return;
-//   }
-//   int max_idx_bits = mbmi->max_num_warp_candidates - 1;
-//   for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
-//     avm_cdf_prob *warp_ref_idx_cdf = av2_get_warp_ref_idx_cdf(ec_ctx, bit_idx);
-//     avm_write_symbol(w, mbmi->warp_ref_idx != bit_idx, warp_ref_idx_cdf, 2);
+  if (mbmi->max_num_warp_candidates <= 1) {
+    return;
+  }
+  int max_idx_bits = mbmi->max_num_warp_candidates - 1;
+  for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
+    avm_cdf_prob *warp_ref_idx_cdf = av2_get_warp_ref_idx_cdf(ec_ctx, bit_idx);
+    avm_write_symbol(w, mbmi->warp_ref_idx != bit_idx, warp_ref_idx_cdf, 2);
 
-//     if (mbmi->warp_ref_idx == bit_idx) break;
-//   }
-// }
+    if (mbmi->warp_ref_idx == bit_idx) break;
+  }
+}
 
 // static void write_warpmv_with_mvd_flag(FRAME_CONTEXT *ec_ctx,
 //                                        const MB_MODE_INFO *mbmi,
@@ -2911,8 +2911,8 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             //   }
 
             write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
-            //   if (mbmi->motion_mode == WARP_DELTA)
-            //     write_warp_ref_idx(xd->tile_ctx, mbmi, w);
+            if (mbmi->motion_mode == WARP_DELTA)
+                write_warp_ref_idx(xd->tile_ctx, mbmi, w);
 
             //   if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
             //     write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
@@ -3553,6 +3553,9 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     memcpy(x->mbmi_ext_frame->ref_mv_stack,
            blk_ptr->mbmi_ext_frame.ref_mv_stack,
            sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack));
+    memcpy(x->mbmi_ext_frame->warp_param_stack,
+            blk_ptr->mbmi_ext_frame.warp_param_stack,
+            sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
 
     //cpi->td.mb.mbmi_ext_frame =
     //    cpi->mbmi_ext_info.frame_base +
@@ -3585,7 +3588,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
 
     int do_print = 0;
-    if(pcs->picture_number == 2 && mi_row == 0 && mi_col == 4) {
+    if(pcs->picture_number == 16 /*&& mi_row == 0 && mi_col == 4*/) {
         do_print = 0;
     }
     
@@ -3593,7 +3596,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
 
     //if(mbmi->mode == WARP_NEWMV)
-    //printf("");
+    //  printf("WARP_NEWMV block\n");
 
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
     // Without this, all blocks in the SB use context pointers set at SB granularity

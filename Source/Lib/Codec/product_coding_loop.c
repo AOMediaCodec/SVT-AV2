@@ -4368,6 +4368,9 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
     dst->drl_ctx_near[1] = src->drl_ctx_near[1];
 #endif
     memcpy(&dst->mbmi_ext_frame, &src->mbmi_ext_frame, sizeof(MB_MODE_INFO_EXT_FRAME));
+    memcpy(dst->mbmi_ext_frame.warp_param_stack,
+           src->mbmi_ext_frame.warp_param_stack,
+           sizeof(dst->mbmi_ext_frame.warp_param_stack));
 }
 
 #if !SHUT_REDUND_BLK
@@ -5696,6 +5699,10 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
 
     MACROBLOCK* const  x    = ctx->av2x;
     MACROBLOCKD* const xd   = &x->e_mbd;
+
+    //each blk takes a clean snapshot of the warp_param_bank at the start of the block before beeing updated below
+    ctx->blk_ptr->initial_warp_param_bank = xd->warp_param_bank;
+
     MB_MODE_INFO*      mbmi = xd->mi[0];
     mbmi->mode              = NEWMV; //intentially to not trigegring second_drl
     mbmi->skip_mode = 0; //intentially to not form skip mode table.
@@ -5733,8 +5740,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
 
-    //if(pcs->picture_number==4 && ctx->blk_org_x==52*4 && ctx->blk_org_y==0*4 && blk_geom->bsize==BLOCK_16X16)
-    //    SVT_LOG("debug: enter md_encode_block\n");
+    
 
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         SuperBlock*    sb_ptr  = ctx->sb_ptr;
@@ -5764,7 +5770,14 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     if (get_enable_use_best_me(pcs, ctx) && !pcs->ppcs->sframe_ref_pruned) {
         determine_best_references(pcs, ctx, ctx->ref_frame_type_arr, &ctx->tot_ref_frame_types);
     }
+
     svt_aom_init_xd(pcs, ctx);
+
+    if(pcs->picture_number==16 && ctx->av2x->e_mbd.mi_row==36 && ctx->av2x->e_mbd.mi_col==4 && ctx->blk_geom->bsize==BLOCK_16X16){
+        printf("debug:  \n");
+    }
+
+
     if (!ctx->shut_fast_rate) {
         svt2_generate_mvp_table(ctx, pcs);
     }
@@ -7107,6 +7120,9 @@ bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, Mod
     pc_tree->mi_row    = mi_row;
     pc_tree->mi_col    = mi_col;
     pc_tree->rdc.valid = 0;
+
+    //if(pcs->picture_number==16 && ctx->sb_index==9)
+    //   printf("sb: %d, mi_row: %d, mi_col: %d, bsize: %d\n", ctx->sb_index, mi_row, mi_col, pc_tree->bsize);
 
     // Update the left and above partition neighbours for the square block, which are used to derive
     // the partition rate

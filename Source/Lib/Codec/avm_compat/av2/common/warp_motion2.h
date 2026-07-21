@@ -30,7 +30,7 @@
 #include "av2/common/blockd.h"
 
 #if 1
-
+/* clang-format off */
 
 #define LEAST_SQUARES_SAMPLES_MAX_BITS 3
 #define LEAST_SQUARES_SAMPLES_MAX (1 << LEAST_SQUARES_SAMPLES_MAX_BITS)
@@ -358,5 +358,6 @@ int get_model_from_corner_mvs(WarpedMotionParams *derive_model, int *pts,
 );
 
 #endif
+/* clang-format on */
 
 #endif  // AVM_AV2_COMMON_WARP_MOTION2_H_
