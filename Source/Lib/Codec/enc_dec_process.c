@@ -1389,16 +1389,23 @@ static void set_blocks_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx,
     const bool inj_hv_incomp = (!has_cols || !has_rows);
     uint8_t    shapes_idx    = 0;
     const Part max_part      = (!ctx->nsq_geom_ctrls.enabled || (sq_size <= ctx->nsq_geom_ctrls.min_nsq_block_size) ||
-                           sq_size == 4 || (ctx->md_disallow_nsq_search && !inj_hv_incomp))
-             ? PART_N
-             : (sq_size == 8 || inj_hv_incomp) ? PART_V
-                                               : PART_S - 1;
+                                sq_size == 4 || (ctx->md_disallow_nsq_search && !inj_hv_incomp))
+#if DISALLOW_4X4
+            || (sq_size == 8)
+#endif
+        ? PART_N
+        : (sq_size == 8 || inj_hv_incomp) ? PART_V : PART_S - 1;
     for (Part part = PART_N; part <= max_part; part++) {
         if (inj_hv_incomp) {
             if ((has_cols && part != PART_H) || (has_rows && part != PART_V)) {
                 continue;
             }
         }
+#if DISALLOW_4X4
+        if ((part == PART_H4 || part == PART_V4) && sq_size <= 16) {
+            continue;
+        }
+#endif
         if ((part == PART_H4 || part == PART_V4) && sq_size == 128) {
             continue;
         }

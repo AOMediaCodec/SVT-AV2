@@ -1881,9 +1881,9 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
     // as well, since the mbmi is copied from the candidate.
     {
         // Update geom info stored in mbmi
-        AV2_COMMON* const  cm = pcs->ppcs->av2_cm;
-        MACROBLOCK* const  x = ctx->av2x;
-        MACROBLOCKD* const xd = &x->e_mbd;
+        AV2_COMMON* const     cm             = pcs->ppcs->av2_cm;
+        MACROBLOCK* const     x              = ctx->av2x;
+        MACROBLOCKD* const    xd             = &x->e_mbd;
         CommonModeInfoParams* mi_params      = &pcs->ppcs->av2_cm->mi_params;
         const int             mi_grid_idx    = get_mi_grid_idx(mi_params, mi_row, mi_col);
         const int             mi_alloc_idx   = get_alloc_mi_idx(mi_params, mi_row, mi_col);
@@ -1892,12 +1892,12 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
         xd->mi = mi_params->mi_grid_base + mi_grid_idx;
         svt_memcpy(xd->mi[0], &blk_ptr->mbmi, sizeof(MB_MODE_INFO));
 
-        xd->tree_type = SHARED_PART;
+        xd->tree_type      = SHARED_PART;
         MB_MODE_INFO* mbmi = xd->mi[0];
         assert(av1_to_av2_bsize[bsize] == mbmi->sb_type[xd->tree_type == CHROMA_PART]);
-        const BLOCK_SIZE av2_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
-        const int          bw    = mi_size_wide[av2_bsize];
-        const int          bh    = mi_size_high[av2_bsize];
+        const BLOCK_SIZE   av2_bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        const int          bw        = mi_size_wide[av2_bsize];
+        const int          bh        = mi_size_high[av2_bsize];
         const int          x_mis = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
         const int          y_mis = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,

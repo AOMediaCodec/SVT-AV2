@@ -5098,6 +5098,7 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
     memcpy(&dst->mbmi_ext_frame, &src->mbmi_ext_frame, sizeof(MB_MODE_INFO_EXT_FRAME));
 }
 
+#if !SHUT_REDUND_BLK
 static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ctx, BlkStruct* src, BlkStruct* dst) {
     dst->segment_id = src->segment_id;
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, ctx->blk_geom->bsize)) {
@@ -5162,7 +5163,7 @@ static void move_blk_data_redund(PictureControlSet* pcs, ModeDecisionContext* ct
     dst->wm_params_l0 = src->wm_params_l0;
     dst->wm_params_l1 = src->wm_params_l1;
 }
-
+#endif
 /*
 Perform search for the best chroma mode (intra modes only). The search is performed only on the intra luma
 modes that will be tested in MDS3 (plus DC is always tested). The search involves the following main parts:
@@ -6875,6 +6876,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 }
 
+#if !SHUT_NSQ_RATE_FEATS
 static bool update_skip_nsq_based_on_split_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                                 const PC_TREE* const pc_tree, const MdScan* const mds) {
     bool       skip_nsq = false;
@@ -7011,6 +7013,7 @@ static bool update_skip_nsq_based_on_split_rate(PictureControlSet* pcs, ModeDeci
     }
     return skip_nsq;
 }
+#endif
 
 static bool update_skip_nsq_based_on_sq_recon_dist(ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
     uint32_t   max_part0_to_part1_dev = ctx->nsq_search_ctrls.max_part0_to_part1_dev;
@@ -7422,6 +7425,7 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 }
 
+#if !SHUT_REDUND_BLK
 /*
  * Check if a block is redundant, and if so, copy the data from the original block
  * return 1 if block is redundant and updated, 0 otherwise
@@ -7510,11 +7514,15 @@ static bool update_redundant(PictureControlSet* pcs, ModeDecisionContext* ctx, P
     }
     return 1;
 }
+#endif
 
 static bool get_skip_processing_nsq_block(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                           const PC_TREE* const pc_tree, const MdScan* const mds) {
     int skip_processing_block = false;
-#if !SHUT_NSQ_RATE_FEATS
+#if SHUT_NSQ_RATE_FEATS
+    UNUSED(pcs);
+    UNUSED(mds);
+#else
     if (update_skip_nsq_based_on_split_rate(pcs, ctx, pc_tree, mds)) {
         return true;
     }
@@ -7832,10 +7840,16 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
                     mi_col);
             }
 
+#if SHUT_REDUND_BLK
+            // encode the current block
+            // TODO: Add check for redundant blocks, then copy the data from redundant blk
+            md_encode_block(pcs, ctx, pc_tree, mds, input_pic);
+#else
             // encode the current block (unless it's redundant, then copy the data from redundant blk)
             if (!ctx->redundant_blk || !update_redundant(pcs, ctx, pc_tree, nsi)) {
                 md_encode_block(pcs, ctx, pc_tree, mds, input_pic);
             }
+#endif
 
             pc_tree->tested_blk[shape][nsi] = true;
 
@@ -7865,9 +7879,9 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
                 md_update_all_neighbour_arrays(pcs, ctx, pc_tree, shape, nsi);
             }
         }
-        MACROBLOCKD * xd = &ctx->av2x->e_mbd;
-        xd->is_mi_coded[0] = ctx->is_mi_coded[0];
-        xd->is_mi_coded[1] = ctx->is_mi_coded[1];
+        MACROBLOCKD* xd        = &ctx->av2x->e_mbd;
+        xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
+        xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
         xd->is_mi_coded_stride = ctx->is_mi_coded_stride;
         av2_mark_block_as_not_coded(xd, mi_row, mi_col, av1_to_av2_bsize[pc_tree->bsize], pcs->ppcs->av2_cm->sb_size);
 
