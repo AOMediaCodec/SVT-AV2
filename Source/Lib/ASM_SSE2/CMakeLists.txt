@@ -15,6 +15,8 @@
 # Include Encoder Subdirectories
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
+    ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat
+    ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat/avm_dsp
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSE2/)
 
@@ -28,6 +30,8 @@ set(all_files
     av1_txfm_sse2.h
     avm_highbd_intrapred_asm_sse2.asm
     avm_highbd_intrapred_sse2.c
+    avm_highbd_variance_sse2.c
+    cdef_block_sse2.c
     compute_mean_intrin_sse2.c
     compute_mean_sse2.h
     convolve_2d_sse2.c

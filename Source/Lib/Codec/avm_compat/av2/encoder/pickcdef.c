@@ -14,6 +14,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "common_dsp_rtcd.h"
+
 #include "avm_compat/config/avm_dsp_rtcd.h"
 #include "avm_compat/avm/avm_integer.h"
 #include "avm_compat/av2/common/av2_common_int.h"

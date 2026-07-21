@@ -14,6 +14,8 @@
 # Include Encoder Subdirectories
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
+    ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat
+    ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat/avm_dsp
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSE2/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSSE3/
@@ -34,6 +36,7 @@ set(all_files
     av1_txfm1d_sse4.h
     blend_a64_mask_sse4.c
     blend_sse4.h
+    cdef_block_sse4_1.c
     compute_sad_intrin_sse4_1.c
     corner_match_sse4.c
     encodetxb_sse4.c

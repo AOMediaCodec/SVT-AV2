@@ -23,6 +23,7 @@
 #include "avm_compat/av2/common/cdef.h"
 #include "avm_compat/av2/common/cdef_block.h"
 #include "avm_compat/av2/common/reconinter.h"
+#include "common_dsp_rtcd.h"
 
 static int is_8x8_block_skip(MB_MODE_INFO** grid, int mi_row, int mi_col, int mi_stride) {
     MB_MODE_INFO** mbmi = grid + mi_row * mi_stride + mi_col;
@@ -116,8 +117,7 @@ void av2_cdef_copy_sb8_16(AV2_COMMON* const cm, uint16_t* const dst, int dstride
                           int src_hoffset, int sstride, int vsize, int hsize) {
     (void)cm;
     const uint16_t* base = &src[src_voffset * sstride + src_hoffset];
-    // av2_cdef_copy_rect8_16bit_to_16bit(dst, dstride, base, sstride, vsize, hsize);
-    av2_cdef_copy_rect8_16bit_to_16bit_c(dst, dstride, base, sstride, vsize, hsize);
+    av2_cdef_copy_rect8_16bit_to_16bit(dst, dstride, base, sstride, vsize, hsize);
 }
 
 static INLINE void fill_rect(uint16_t* dst, int dstride, int v, int h, uint16_t x) {

@@ -19,6 +19,7 @@
 // #include "av2/common/cdef.h"
 #include "avm_compat/av2/common/cdef.h"
 #include "avm_compat/av2/common/cdef_block.h"
+#include "common_dsp_rtcd.h"
 
 /* Generated from gen_filter_tables.c with 2 padding entries at the
 beginning and end of the table. The cdef direction range is [0, 7] and the
@@ -310,26 +311,21 @@ static inline void avm_av2_cdef_find_dir(const uint16_t* in, cdef_list* dlist, i
         const int bx2  = dlist[bi + 1].bx;
         const int pos1 = 8 * by * CDEF_BSTRIDE + 8 * bx;
         const int pos2 = 8 * by2 * CDEF_BSTRIDE + 8 * bx2;
-        // av2_cdef_find_dir_dual(&in[pos1], &in[pos2], CDEF_BSTRIDE, &var[by][bx],
-        //                        &var[by2][bx2], coeff_shift, &dir[by][bx],
-        //                        &dir[by2][bx2]);
-        av2_cdef_find_dir_dual_c(&in[pos1],
-                                 &in[pos2],
-                                 CDEF_BSTRIDE,
-                                 &var[by][bx],
-                                 &var[by2][bx2],
-                                 coeff_shift,
-                                 &dir[by][bx],
-                                 &dir[by2][bx2]);
+        av2_cdef_find_dir_dual(&in[pos1],
+                               &in[pos2],
+                               CDEF_BSTRIDE,
+                               &var[by][bx],
+                               &var[by2][bx2],
+                               coeff_shift,
+                               &dir[by][bx],
+                               &dir[by2][bx2]);
     }
 
     // Process remaining 8x8 blocks here. One 8x8 at a time.
     if (cdef_count % 2) {
         const int by = dlist[bi].by;
         const int bx = dlist[bi].bx;
-        // dir[by][bx] = av2_cdef_find_dir(&in[8 * by * CDEF_BSTRIDE + 8 * bx],
-        //                                 CDEF_BSTRIDE, &var[by][bx], coeff_shift);
-        dir[by][bx] = av2_cdef_find_dir_c(&in[8 * by * CDEF_BSTRIDE + 8 * bx], CDEF_BSTRIDE, &var[by][bx], coeff_shift);
+        dir[by][bx]  = av2_cdef_find_dir(&in[8 * by * CDEF_BSTRIDE + 8 * bx], CDEF_BSTRIDE, &var[by][bx], coeff_shift);
     }
 }
 
@@ -398,12 +394,8 @@ void av2_cdef_filter_fb(uint8_t* dst8, uint16_t* dst16, int dstride, uint16_t* i
    * strength_index == 2 : enable_primary = 0, enable_secondary = 1
    * strength_index == 3 : enable_primary = 0, enable_secondary = 0
    */
-    // const cdef_filter_block_func cdef_filter_fn[4] = { av2_cdef_filter_16_0,
-    //                                                    av2_cdef_filter_16_1,
-    //                                                    av2_cdef_filter_16_2,
-    //                                                    av2_cdef_filter_16_3 };
     const cdef_filter_block_func cdef_filter_fn[4] = {
-        av2_cdef_filter_16_0_c, av2_cdef_filter_16_1_c, av2_cdef_filter_16_2_c, av2_cdef_filter_16_3_c};
+        av2_cdef_filter_16_0, av2_cdef_filter_16_1, av2_cdef_filter_16_2, av2_cdef_filter_16_3};
     for (bi = 0; bi < cdef_count; bi++) {
         by = dlist[bi].by;
         bx = dlist[bi].bx;

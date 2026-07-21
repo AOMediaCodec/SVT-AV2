@@ -1353,6 +1353,18 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_aom_highbd_hadamard_8x8, svt_aom_highbd_hadamard_8x8_c, svt_aom_highbd_hadamard_8x8_avx2);
 #endif
 
+    // CDEF direction search / filtering -- ported from AVM.
+    SET_FUNCTIONS_AVX2(av2_cdef_find_dir, av2_cdef_find_dir_c, 0, 0, av2_cdef_find_dir_sse2, 0, av2_cdef_find_dir_ssse3, av2_cdef_find_dir_sse4_1, 0, 0, av2_cdef_find_dir_avx2, 0);
+    SET_FUNCTIONS_AVX2(av2_cdef_find_dir_dual, av2_cdef_find_dir_dual_c, 0, 0, av2_cdef_find_dir_dual_sse2, 0, av2_cdef_find_dir_dual_ssse3, av2_cdef_find_dir_dual_sse4_1, 0, 0, av2_cdef_find_dir_dual_avx2, 0);
+    SET_FUNCTIONS_AVX2(av2_cdef_filter_16_0, av2_cdef_filter_16_0_c, 0, 0, av2_cdef_filter_16_0_sse2, 0, av2_cdef_filter_16_0_ssse3, av2_cdef_filter_16_0_sse4_1, 0, 0, av2_cdef_filter_16_0_avx2, 0);
+    SET_FUNCTIONS_AVX2(av2_cdef_filter_16_1, av2_cdef_filter_16_1_c, 0, 0, av2_cdef_filter_16_1_sse2, 0, av2_cdef_filter_16_1_ssse3, av2_cdef_filter_16_1_sse4_1, 0, 0, av2_cdef_filter_16_1_avx2, 0);
+    SET_FUNCTIONS_AVX2(av2_cdef_filter_16_2, av2_cdef_filter_16_2_c, 0, 0, av2_cdef_filter_16_2_sse2, 0, av2_cdef_filter_16_2_ssse3, av2_cdef_filter_16_2_sse4_1, 0, 0, av2_cdef_filter_16_2_avx2, 0);
+    SET_FUNCTIONS_AVX2(av2_cdef_filter_16_3, av2_cdef_filter_16_3_c, 0, 0, av2_cdef_filter_16_3_sse2, 0, av2_cdef_filter_16_3_ssse3, av2_cdef_filter_16_3_sse4_1, 0, 0, av2_cdef_filter_16_3_avx2, 0);
+    SET_FUNCTIONS_AVX2(av2_cdef_copy_rect8_16bit_to_16bit, av2_cdef_copy_rect8_16bit_to_16bit_c, 0, 0, av2_cdef_copy_rect8_16bit_to_16bit_sse2, 0, av2_cdef_copy_rect8_16bit_to_16bit_ssse3, av2_cdef_copy_rect8_16bit_to_16bit_sse4_1, 0, 0, av2_cdef_copy_rect8_16bit_to_16bit_avx2, 0);
+
+    // CDEF RD search MSE helper, ported from AVM.
+    SET_SSE2_AVX2(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c, avm_mse_wxh_16bit_highbd_sse2, avm_mse_wxh_16bit_highbd_avx2);
+
 #elif defined ARCH_AARCH64
     SET_NEON(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c, svt_aom_blend_a64_mask_neon);
     SET_NEON(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c, svt_aom_lowbd_blend_a64_d16_mask_neon);
@@ -2224,6 +2236,18 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(avm_highbd_ibp_dc_predictor_4x64, avm_highbd_ibp_dc_predictor_4x64_c);
     SET_ONLY_C(avm_highbd_ibp_dc_predictor_64x4, avm_highbd_ibp_dc_predictor_64x4_c);
 
+    // CDEF direction search / filtering -- ported from AVM.
+    SET_NEON(av2_cdef_find_dir, av2_cdef_find_dir_c, av2_cdef_find_dir_neon);
+    SET_NEON(av2_cdef_find_dir_dual, av2_cdef_find_dir_dual_c, av2_cdef_find_dir_dual_neon);
+    SET_NEON(av2_cdef_filter_16_0, av2_cdef_filter_16_0_c, av2_cdef_filter_16_0_neon);
+    SET_NEON(av2_cdef_filter_16_1, av2_cdef_filter_16_1_c, av2_cdef_filter_16_1_neon);
+    SET_NEON(av2_cdef_filter_16_2, av2_cdef_filter_16_2_c, av2_cdef_filter_16_2_neon);
+    SET_NEON(av2_cdef_filter_16_3, av2_cdef_filter_16_3_c, av2_cdef_filter_16_3_neon);
+    SET_NEON(av2_cdef_copy_rect8_16bit_to_16bit, av2_cdef_copy_rect8_16bit_to_16bit_c, av2_cdef_copy_rect8_16bit_to_16bit_neon);
+
+    // CDEF RD search MSE helper, ported from AVM. No NEON kernel exists in AVM.
+    SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
+
 #else
     SET_ONLY_C(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c);
     SET_ONLY_C(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c);
@@ -3089,6 +3113,18 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_hadamard_8x8, svt_aom_highbd_hadamard_8x8_c);
 #endif
+
+    // CDEF direction search / filtering -- ported from AVM.
+    SET_ONLY_C(av2_cdef_find_dir, av2_cdef_find_dir_c);
+    SET_ONLY_C(av2_cdef_find_dir_dual, av2_cdef_find_dir_dual_c);
+    SET_ONLY_C(av2_cdef_filter_16_0, av2_cdef_filter_16_0_c);
+    SET_ONLY_C(av2_cdef_filter_16_1, av2_cdef_filter_16_1_c);
+    SET_ONLY_C(av2_cdef_filter_16_2, av2_cdef_filter_16_2_c);
+    SET_ONLY_C(av2_cdef_filter_16_3, av2_cdef_filter_16_3_c);
+    SET_ONLY_C(av2_cdef_copy_rect8_16bit_to_16bit, av2_cdef_copy_rect8_16bit_to_16bit_c);
+
+    // CDEF RD search MSE helper, ported from AVM.
+    SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
 
 #endif
 

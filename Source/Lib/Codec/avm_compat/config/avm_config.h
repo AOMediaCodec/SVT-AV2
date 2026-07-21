@@ -36,6 +36,20 @@
 #define CONFIG_PARAKIT 0
 
 /* Platform / capability flags — match SVT2 build system */
+#if defined ARCH_AARCH64
+#ifndef HAVE_NEON
+#define HAVE_NEON 1
+#endif
+#ifndef HAVE_AVX2
+#define HAVE_AVX2 0
+#endif
+#ifndef HAVE_SSE4_1
+#define HAVE_SSE4_1 0
+#endif
+#ifndef HAVE_SSE2
+#define HAVE_SSE2 0
+#endif
+#else
 #ifndef HAVE_AVX2
 #define HAVE_AVX2 1
 #endif
@@ -47,6 +61,7 @@
 #endif
 #ifndef HAVE_NEON
 #define HAVE_NEON 0
+#endif
 #endif
 
 #ifdef _WIN32
