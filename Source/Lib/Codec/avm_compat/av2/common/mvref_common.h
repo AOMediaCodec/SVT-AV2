@@ -460,14 +460,14 @@ static INLINE avm_cdf_prob *av2_get_drl_cdf(const MB_MODE_INFO *const mbmi,
   const int ctx = av2_drl_ctx(mode_ctx);
   return ec_ctx->drl_cdf[AVMMIN(idx, 2)][ctx];
 }
-//
+
 // Get the cdf of the warp_ref_idx
-// static INLINE avm_cdf_prob *av2_get_warp_ref_idx_cdf(FRAME_CONTEXT *ec_ctx,
-//                                                      int bit_idx) {
-//   const int ctx = 0;
-//   return ec_ctx->warp_ref_idx_cdf[AVMMIN(bit_idx, 2)][ctx];
-// }
-//
+static INLINE avm_cdf_prob *av2_get_warp_ref_idx_cdf(FRAME_CONTEXT *ec_ctx,
+                                                     int bit_idx) {
+  const int ctx = 0;
+  return ec_ctx->warp_ref_idx_cdf[AVMMIN(bit_idx, 2)][ctx];
+}
+
 // TODO(jingning): Consider the use of lookup table for (num / den)
 // altogether.
 static int div_mult[32] = {0,    16384, 8192, 5461, 4096, 3276, 2730, 2340, 2048, 1820, 1638,
@@ -1136,11 +1136,11 @@ static INLINE int av2_get_warp_extend_ctx(const MACROBLOCKD *xd) {
 //                         const MB_MODE_INFO *mbmi, int mvp_row_offset,
 //                         int mvp_col_offset, POSITION *base_pos);
 //
-// void av2_find_warp_delta_base_candidates(
-//     const MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
-//     WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES],
-//     WARP_CANDIDATE spatial_candidates[MAX_WARP_REF_CANDIDATES],
-//     uint8_t num_wrl_cand, uint8_t *p_valid_num_candidates);
+void av2_find_warp_delta_base_candidates(
+  const MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
+  WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES],
+  WARP_CANDIDATE spatial_candidates[MAX_WARP_REF_CANDIDATES],
+  uint8_t num_wrl_cand, uint8_t *p_valid_num_candidates);
 //
 // bool is_warp_candidate_inside_of_frame(const AV2_COMMON *cm,
 //                                        const MACROBLOCKD *xd, int_mv cand_mv);

@@ -5057,286 +5057,286 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
 //
 //  return 0;
 //}
-//
-//// Returns 1 if able to select a good model, 0 if not
-//// TODO(rachelbarker):
-//// This function cannot use the same neighbor pruning used in the other warp
-//// search functions, due to the way that it alternates MV and warp parameter
-//// refinement. Need to revisit this function in phase 2 and revisit whether
-//// there is a good way to do something similar.
-//int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                        MB_MODE_INFO *mbmi,
-//                        const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                        const ModeCosts *mode_costs,
-//                        warp_mode_info_array *prev_best_models,
-//                        WARP_CANDIDATE *warp_param_stack) {
-//  WarpedMotionParams *params = &mbmi->wm_params[0];
-//  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-//  int mi_row = xd->mi_row;
-//  int mi_col = xd->mi_col;
-//
-//  const struct scale_factors *sf =
-//      get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
-//
-//  bool skip_mv_search = 0;
-//  int enable_fast_model_search = prev_best_models && mbmi->warp_precision_idx;
-//  // Note(rachelbarker): Technically we can refine MVs for the AMVDNEWMV mode
-//  // too, but it requires more complex logic for less payoff compared to
-//  // refinement for NEWMV. So we don't do that currently.
-//  bool can_refine_mv = (mbmi->mode == WARP_NEWMV);
-//  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
-//
-//  WarpedMotionParams base_params;
-//
-//  // Motion vector to use at the center of the block.
-//  // This is the MV which should be passed into av2_set_warp_translation()
-//  // to determine the translational part of the model, and may differ from
-//  // `best_mv`, which is the signaled MV (mbmi->mv[0]) and is passed into
-//  // compute_motion_cost() to calculate the motion vector cost.
-//  //
-//  // For (AMVD)NEWMV, this will be the same as mbmi->mv[0], and will need to
-//  // be updated if we refine that motion vector.
-//  // For NEARMV and GLOBALMV, this will be derived from the base warp model,
-//  // and may differ from mbmi->mv[0]. But in these cases it won't be refined.
-//  int_mv center_mv;
-//
-//  av2_get_warp_base_params(cm, mbmi, &base_params, &center_mv,
-//                           warp_param_stack);
-//
-//  MV *best_mv = &mbmi->mv[0].as_mv;
-//  WarpedMotionParams best_wm_params;
-//  int rate, sse;
-//  int delta;
-//  uint64_t best_rd, inc_rd, dec_rd;
-//  int valid;
-//
-//  int num_neighbors = 8;
-//  int num_mv_iterations = 1;
-//  const int error_per_bit = ms_params->mv_cost_params.mv_costs->errorperbit;
-//
-//  int step_size = 0;
-//  int max_coded_index = 0;
-//  get_warp_model_steps(mbmi, &step_size, &max_coded_index);
-//  const int max_warp_delta_value = step_size * max_coded_index;
-//  WarpedMotionParams start_params = base_params;
-//
-//  WarpedMotionParams prev_wm_params;
-//  if (enable_fast_model_search) {
-//    warp_mode_info *prev_best_model = NULL;
-//
-//    warp_mode_info cand_best_model;
-//    if (get_valid_model_from_warp_stats_buffer(prev_best_models, mbmi,
-//                                               &cand_best_model)) {
-//      prev_best_model = &cand_best_model;
-//    }
-//
-//    if (prev_best_model && prev_best_model->is_valid) {
-//      prev_wm_params = prev_best_model->prev_wm_params;
-//
-//      for (int param_index = 2;
-//           param_index < (mbmi->six_param_warp_model_flag ? 6 : 4);
-//           param_index++) {
-//        int actual_delta =
-//            prev_wm_params.wmmat[param_index] - base_params.wmmat[param_index];
-//        int round_offset = step_size >> 1;
-//        int truncated_delta =
-//            ((abs(actual_delta) + round_offset) / step_size) * step_size;
-//        if (truncated_delta > max_warp_delta_value)
-//          truncated_delta = max_warp_delta_value;
-//        truncated_delta = actual_delta < 0 ? -truncated_delta : truncated_delta;
-//        prev_wm_params.wmmat[param_index] =
-//            truncated_delta + base_params.wmmat[param_index];
-//      }
-//      if (!mbmi->six_param_warp_model_flag) {
-//        prev_wm_params.wmmat[4] = -prev_wm_params.wmmat[3];
-//        prev_wm_params.wmmat[5] = prev_wm_params.wmmat[2];
-//      }
-//      start_params = prev_wm_params;
-//
-//      if (can_refine_mv && mbmi->warp_precision_idx) {
-//        int_mv first_pass_start_mv = prev_best_model->mbmi_stats.mv[0];
-//        if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL)
-//          lower_mv_precision(&first_pass_start_mv.as_mv, mbmi->pb_mv_precision);
-//        if (av2_is_subpelmv_in_range(mv_limits, first_pass_start_mv.as_mv)) {
-//          mbmi->mv[0] = first_pass_start_mv;
-//          best_mv->row = first_pass_start_mv.as_mv.row;
-//          best_mv->col = first_pass_start_mv.as_mv.col;
-//          center_mv = first_pass_start_mv;
-//          skip_mv_search = 1;  // Don't search MV if MV is already found
-//        }
-//      }
-//
-//    } else {
-//      enable_fast_model_search = 0;
-//    }
-//  }
-//
-//  int number_of_iterations = (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW)
-//                                 ? MAX_WARP_DELTA_ITERS_EXT
-//                                 : MAX_WARP_DELTA_ITERS;
-//
-//  if (enable_fast_model_search) {
-//    number_of_iterations = 2;
-//  }
-//
-//  // Set up initial model by copying global motion model
-//  // and adjusting for the chosen motion vector
-//  params->wmtype = mbmi->six_param_warp_model_flag ? AFFINE : ROTZOOM;
-//  params->wmmat[2] = start_params.wmmat[2];
-//  params->wmmat[3] = start_params.wmmat[3];
-//  if (mbmi->six_param_warp_model_flag) {
-//    params->wmmat[4] = start_params.wmmat[4];
-//    params->wmmat[5] = start_params.wmmat[5];
-//  } else {
-//    params->wmmat[4] = -params->wmmat[3];
-//    params->wmmat[5] = params->wmmat[2];
-//  }
-//  av2_reduce_warp_model(params);
-//  av2_get_shear_params(params, sf);
-//  params->invalid = 0;
-//
-//  const int warp_precision_idx_rate =
-//      mode_costs
-//          ->warp_precision_idx_cost[mbmi->sb_type[xd->tree_type == CHROMA_PART]]
-//                                   [mbmi->warp_precision_idx];
-//
-//  av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv, params);
-//
-//  // Calculate initial error
-//  best_wm_params = *params;
-//  rate = warp_precision_idx_rate +
-//         av2_cost_model_param(mbmi, mode_costs, step_size, max_coded_index,
-//                              &base_params);
-//  sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, can_refine_mv);
-//  best_rd = sse + (int)ROUND_POWER_OF_TWO_64((int64_t)rate * error_per_bit,
-//                                             RDDIV_BITS + AV2_PROB_COST_SHIFT -
-//                                                 RD_EPB_SHIFT +
-//                                                 PIXEL_TRANSFORM_ERROR_SCALE);
-//
-//  // Refine model, by making a few passes through the available
-//  // parameters and trying to increase/decrease them
-//
-//  for (int iter = 0; iter < number_of_iterations; iter++) {
-//    int center_best_so_far = 1;
-//
-//    if (can_refine_mv && !skip_mv_search) {
-//      *params = best_wm_params;
-//      refine_translational_mv(cm, xd, ms_params, mbmi, params, &base_params,
-//                              &best_wm_params, best_mv, warp_precision_idx_rate,
-//                              mode_costs, step_size, max_coded_index,
-//                              num_neighbors, num_mv_iterations, &best_rd);
-//      center_mv.as_mv = *best_mv;
-//    }
-//
-//    for (int param_index = 2;
-//         param_index < (mbmi->six_param_warp_model_flag ? 6 : 4);
-//         param_index++) {
-//      // Try increasing the parameter
-//      *params = best_wm_params;
-//      params->wmmat[param_index] += step_size;
-//      delta = params->wmmat[param_index] - base_params.wmmat[param_index];
-//      if (abs(delta) > max_warp_delta_value) {
-//        inc_rd = UINT64_MAX;
-//      } else {
-//        if (!mbmi->six_param_warp_model_flag) {
-//          params->wmmat[4] = -params->wmmat[3];
-//          params->wmmat[5] = params->wmmat[2];
-//        }
-//        valid = av2_is_warp_model_reduced(params);
-//        av2_get_shear_params(params, sf);
-//
-//        if (valid) {
-//          av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv,
-//                                   params);
-//          rate = warp_precision_idx_rate +
-//                 av2_cost_model_param(mbmi, mode_costs, step_size,
-//                                      max_coded_index, &base_params);
-//          sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
-//                                    can_refine_mv);
-//          inc_rd = sse + (int)ROUND_POWER_OF_TWO_64(
-//                             (int64_t)rate * error_per_bit,
-//                             RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
-//                                 PIXEL_TRANSFORM_ERROR_SCALE);
-//        } else {
-//          inc_rd = UINT64_MAX;
-//        }
-//      }
-//      WarpedMotionParams inc_params = *params;
-//
-//      // Try decreasing the parameter
-//      *params = best_wm_params;
-//      params->wmmat[param_index] -= step_size;
-//      delta = params->wmmat[param_index] - base_params.wmmat[param_index];
-//      if (abs(delta) > max_warp_delta_value) {
-//        dec_rd = UINT64_MAX;
-//      } else {
-//        if (!mbmi->six_param_warp_model_flag) {
-//          params->wmmat[4] = -params->wmmat[3];
-//          params->wmmat[5] = params->wmmat[2];
-//        }
-//        valid = av2_is_warp_model_reduced(params);
-//        av2_get_shear_params(params, sf);
-//        if (valid) {
-//          av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv,
-//                                   params);
-//          rate = warp_precision_idx_rate +
-//                 av2_cost_model_param(mbmi, mode_costs, step_size,
-//                                      max_coded_index, &base_params);
-//          sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
-//                                    can_refine_mv);
-//          dec_rd = sse + (int)ROUND_POWER_OF_TWO_64(
-//                             (int64_t)rate * error_per_bit,
-//                             RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
-//                                 PIXEL_TRANSFORM_ERROR_SCALE);
-//        } else {
-//          dec_rd = UINT64_MAX;
-//        }
-//      }
-//      WarpedMotionParams dec_params = *params;
-//
-//      // Pick the best parameter value at this level
-//      if (inc_rd < best_rd) {
-//        if (dec_rd < inc_rd) {
-//          // Decreasing is best
-//          best_wm_params = dec_params;
-//          best_rd = dec_rd;
-//          center_best_so_far = 0;
-//        } else {
-//          // Increasing is best
-//          best_wm_params = inc_params;
-//          best_rd = inc_rd;
-//          center_best_so_far = 0;
-//        }
-//      } else if (dec_rd < best_rd) {
-//        // Decreasing is best
-//        best_wm_params = dec_params;
-//        best_rd = dec_rd;
-//        center_best_so_far = 0;
-//      } else {
-//        // Current is best
-//        // No need to change anything
-//      }
-//    }
-//
-//    if (center_best_so_far) {
-//      break;
-//    }
-//  }
-//
-//  if (prev_best_models) {
-//    warp_mode_info this_warp_stats;
-//    this_warp_stats.is_valid = 1;
-//    this_warp_stats.step_size = step_size;
-//    this_warp_stats.prev_wm_params = best_wm_params;
-//    this_warp_stats.mbmi_stats = *mbmi;
-//    update_warp_stats_buffer(&this_warp_stats, prev_best_models);
-//  }
-//
-//  mbmi->wm_params[0] = best_wm_params;
-//
-//  return 1;
-//}
-//
+
+// Returns 1 if able to select a good model, 0 if not
+// TODO(rachelbarker):
+// This function cannot use the same neighbor pruning used in the other warp
+// search functions, due to the way that it alternates MV and warp parameter
+// refinement. Need to revisit this function in phase 2 and revisit whether
+// there is a good way to do something similar.
+int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                       MB_MODE_INFO *mbmi,
+                       //const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                       const ModeCosts *mode_costs,
+                       //warp_mode_info_array *prev_best_models,
+                       WARP_CANDIDATE *warp_param_stack) {
+  WarpedMotionParams *params = &mbmi->wm_params[0];
+  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+  int mi_row = xd->mi_row;
+  int mi_col = xd->mi_col;
+
+  const struct scale_factors *sf = NULL;
+      //get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
+
+  bool skip_mv_search = 0;
+  //int enable_fast_model_search = prev_best_models && mbmi->warp_precision_idx;
+  // Note(rachelbarker): Technically we can refine MVs for the AMVDNEWMV mode
+  // too, but it requires more complex logic for less payoff compared to
+  // refinement for NEWMV. So we don't do that currently.
+  bool can_refine_mv = 0;//(mbmi->mode == WARP_NEWMV);
+  //const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+
+  WarpedMotionParams base_params;
+
+  // Motion vector to use at the center of the block.
+  // This is the MV which should be passed into av2_set_warp_translation()
+  // to determine the translational part of the model, and may differ from
+  // `best_mv`, which is the signaled MV (mbmi->mv[0]) and is passed into
+  // compute_motion_cost() to calculate the motion vector cost.
+  //
+  // For (AMVD)NEWMV, this will be the same as mbmi->mv[0], and will need to
+  // be updated if we refine that motion vector.
+  // For NEARMV and GLOBALMV, this will be derived from the base warp model,
+  // and may differ from mbmi->mv[0]. But in these cases it won't be refined.
+  int_mv center_mv;
+
+  av2_get_warp_base_params(cm, mbmi, &base_params, &center_mv,
+                            warp_param_stack);
+
+  MV *best_mv = &mbmi->mv[0].as_mv;
+  WarpedMotionParams best_wm_params;
+  int rate, sse;
+  int delta;
+  uint64_t best_rd, inc_rd, dec_rd;
+  int valid;
+
+  int num_neighbors = 8;
+  int num_mv_iterations = 1;
+  //const int error_per_bit = ms_params->mv_cost_params.mv_costs->errorperbit;
+
+  int step_size = 0;
+  int max_coded_index = 0;
+  get_warp_model_steps(mbmi, &step_size, &max_coded_index);
+  const int max_warp_delta_value = step_size * max_coded_index;
+  WarpedMotionParams start_params = base_params;
+
+  WarpedMotionParams prev_wm_params;
+  // if (enable_fast_model_search) {
+  //   warp_mode_info *prev_best_model = NULL;
+
+  //   warp_mode_info cand_best_model;
+  //   if (get_valid_model_from_warp_stats_buffer(prev_best_models, mbmi,
+  //                                               &cand_best_model)) {
+  //     prev_best_model = &cand_best_model;
+  //   }
+
+  //   if (prev_best_model && prev_best_model->is_valid) {
+  //     prev_wm_params = prev_best_model->prev_wm_params;
+
+  //     for (int param_index = 2;
+  //           param_index < (mbmi->six_param_warp_model_flag ? 6 : 4);
+  //           param_index++) {
+  //       int actual_delta =
+  //           prev_wm_params.wmmat[param_index] - base_params.wmmat[param_index];
+  //       int round_offset = step_size >> 1;
+  //       int truncated_delta =
+  //           ((abs(actual_delta) + round_offset) / step_size) * step_size;
+  //       if (truncated_delta > max_warp_delta_value)
+  //         truncated_delta = max_warp_delta_value;
+  //       truncated_delta = actual_delta < 0 ? -truncated_delta : truncated_delta;
+  //       prev_wm_params.wmmat[param_index] =
+  //           truncated_delta + base_params.wmmat[param_index];
+  //     }
+  //     if (!mbmi->six_param_warp_model_flag) {
+  //       prev_wm_params.wmmat[4] = -prev_wm_params.wmmat[3];
+  //       prev_wm_params.wmmat[5] = prev_wm_params.wmmat[2];
+  //     }
+  //     start_params = prev_wm_params;
+
+  //     // if (can_refine_mv && mbmi->warp_precision_idx) {
+  //     //   int_mv first_pass_start_mv = prev_best_model->mbmi_stats.mv[0];
+  //     //   if (mbmi->pb_mv_precision < MV_PRECISION_HALF_PEL)
+  //     //     lower_mv_precision(&first_pass_start_mv.as_mv, mbmi->pb_mv_precision);
+  //     //   if (av2_is_subpelmv_in_range(mv_limits, first_pass_start_mv.as_mv)) {
+  //     //     mbmi->mv[0] = first_pass_start_mv;
+  //     //     best_mv->row = first_pass_start_mv.as_mv.row;
+  //     //     best_mv->col = first_pass_start_mv.as_mv.col;
+  //     //     center_mv = first_pass_start_mv;
+  //     //     skip_mv_search = 1;  // Don't search MV if MV is already found
+  //     //   }
+  //     // }
+
+  //   } else {
+  //     enable_fast_model_search = 0;
+  //   }
+  // }
+
+  int number_of_iterations = 2;//(max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW)
+                                //  ? MAX_WARP_DELTA_ITERS_EXT
+                                //  : MAX_WARP_DELTA_ITERS;
+
+ // if (enable_fast_model_search) {
+ //   number_of_iterations = 2;
+ // }
+
+  // Set up initial model by copying global motion model
+  // and adjusting for the chosen motion vector
+  params->wmtype = mbmi->six_param_warp_model_flag ? AFFINE : ROTZOOM;
+  params->wmmat[2] = start_params.wmmat[2];
+  params->wmmat[3] = start_params.wmmat[3];
+  if (mbmi->six_param_warp_model_flag) {
+    params->wmmat[4] = start_params.wmmat[4];
+    params->wmmat[5] = start_params.wmmat[5];
+  } else {
+    params->wmmat[4] = -params->wmmat[3];
+    params->wmmat[5] = params->wmmat[2];
+  }
+  av2_reduce_warp_model(params);
+  av2_get_shear_params(params, sf);
+  params->invalid = 0;
+
+  const int warp_precision_idx_rate =
+      mode_costs
+          ->warp_precision_idx_cost[mbmi->sb_type[xd->tree_type == CHROMA_PART]]
+                                    [mbmi->warp_precision_idx];
+
+  av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv, params);
+
+  // Calculate initial error
+  best_wm_params = *params;
+  rate = warp_precision_idx_rate ;//+
+          //av2_cost_model_param(mbmi, mode_costs, step_size, max_coded_index,
+          //                    &base_params);
+  sse = 55;//compute_motion_cost(xd, cm, ms_params, bsize, best_mv, can_refine_mv);
+  best_rd = sse ;//+ (int)ROUND_POWER_OF_TWO_64((int64_t)rate * error_per_bit,
+                 //                             RDDIV_BITS + AV2_PROB_COST_SHIFT -
+                  //                                RD_EPB_SHIFT +
+                  //                                PIXEL_TRANSFORM_ERROR_SCALE);
+
+  // Refine model, by making a few passes through the available
+  // parameters and trying to increase/decrease them
+
+  for (int iter = 0; iter < number_of_iterations; iter++) {
+    int center_best_so_far = 1;
+
+    // if (can_refine_mv && !skip_mv_search) {
+    //   *params = best_wm_params;
+    //   refine_translational_mv(cm, xd, ms_params, mbmi, params, &base_params,
+    //                           &best_wm_params, best_mv, warp_precision_idx_rate,
+    //                           mode_costs, step_size, max_coded_index,
+    //                           num_neighbors, num_mv_iterations, &best_rd);
+    //   center_mv.as_mv = *best_mv;
+    // }
+
+    for (int param_index = 2;
+          param_index < (mbmi->six_param_warp_model_flag ? 6 : 4);
+          param_index++) {
+      // Try increasing the parameter
+      *params = best_wm_params;
+      params->wmmat[param_index] += step_size;
+      delta = params->wmmat[param_index] - base_params.wmmat[param_index];
+      if (abs(delta) > max_warp_delta_value) {
+        inc_rd = UINT64_MAX;
+      } else {
+        if (!mbmi->six_param_warp_model_flag) {
+          params->wmmat[4] = -params->wmmat[3];
+          params->wmmat[5] = params->wmmat[2];
+        }
+        valid = av2_is_warp_model_reduced(params);
+        av2_get_shear_params(params, sf);
+
+        if (valid) {
+          av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv,
+                                    params);
+          rate = warp_precision_idx_rate ;//+
+                 // av2_cost_model_param(mbmi, mode_costs, step_size,
+                 //                     max_coded_index, &base_params);
+          sse = 10;//compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
+                    //                can_refine_mv);
+          inc_rd = sse ;//+ (int)ROUND_POWER_OF_TWO_64(
+          //                    (int64_t)rate * error_per_bit,
+          //                    RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
+          //                        PIXEL_TRANSFORM_ERROR_SCALE);
+        } else {
+          inc_rd = UINT64_MAX;
+        }
+      }
+      WarpedMotionParams inc_params = *params;
+
+      // Try decreasing the parameter
+      *params = best_wm_params;
+      params->wmmat[param_index] -= step_size;
+      delta = params->wmmat[param_index] - base_params.wmmat[param_index];
+      if (abs(delta) > max_warp_delta_value) {
+        dec_rd = UINT64_MAX;
+      } else {
+        if (!mbmi->six_param_warp_model_flag) {
+          params->wmmat[4] = -params->wmmat[3];
+          params->wmmat[5] = params->wmmat[2];
+        }
+        valid = av2_is_warp_model_reduced(params);
+        av2_get_shear_params(params, sf);
+        if (valid) {
+          av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv,
+                                    params);
+          rate = warp_precision_idx_rate ;//+
+                 // av2_cost_model_param(mbmi, mode_costs, step_size,
+                 //                     max_coded_index, &base_params);
+          sse = 10;//compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
+                    //                can_refine_mv);
+          dec_rd = sse ;//+ (int)ROUND_POWER_OF_TWO_64(
+          //                    (int64_t)rate * error_per_bit,
+          //                    RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
+          //                        PIXEL_TRANSFORM_ERROR_SCALE);
+        } else {
+          dec_rd = UINT64_MAX;
+        }
+      }
+      WarpedMotionParams dec_params = *params;
+
+      // Pick the best parameter value at this level
+      if (inc_rd < best_rd) {
+        if (dec_rd < inc_rd) {
+          // Decreasing is best
+          best_wm_params = dec_params;
+          best_rd = dec_rd;
+          center_best_so_far = 0;
+        } else {
+          // Increasing is best
+          best_wm_params = inc_params;
+          best_rd = inc_rd;
+          center_best_so_far = 0;
+        }
+      } else if (dec_rd < best_rd) {
+        // Decreasing is best
+        best_wm_params = dec_params;
+        best_rd = dec_rd;
+        center_best_so_far = 0;
+      } else {
+        // Current is best
+        // No need to change anything
+      }
+    }
+
+    if (center_best_so_far) {
+      break;
+    }
+  }
+
+  // if (prev_best_models) {
+  //   warp_mode_info this_warp_stats;
+  //   this_warp_stats.is_valid = 1;
+  //   this_warp_stats.step_size = step_size;
+  //   this_warp_stats.prev_wm_params = best_wm_params;
+  //   this_warp_stats.mbmi_stats = *mbmi;
+  //   update_warp_stats_buffer(&this_warp_stats, prev_best_models);
+  // }
+
+  mbmi->wm_params[0] = best_wm_params;
+
+  return 1;
+}
+
 //// Returns 1 if able to select a good model, 0 if not
 //int av2_refine_mv_for_base_param_warp_model(
 //    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,

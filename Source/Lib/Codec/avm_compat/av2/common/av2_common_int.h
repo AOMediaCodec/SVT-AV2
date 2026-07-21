@@ -4389,70 +4389,70 @@ static INLINE void set_blk_offsets(const CommonModeInfoParams *const mi_params,
   xd->cctx_type_map_stride = mi_params->mi_stride;
 }
 
-// #define MAX_RMB_SB_HITS 64
-// #define BANK_SB_ABOVE_ROW_MAX_HITS 4
+#define MAX_RMB_SB_HITS 64
+#define BANK_SB_ABOVE_ROW_MAX_HITS 4
 // void av2_update_ref_mv_bank(const AV2_COMMON *const cm, MACROBLOCKD *const xd,
 //                             int from_within_sb, const MB_MODE_INFO *const mbmi);
 // void decide_rmb_unit_update_count(const AV2_COMMON *const cm,
 //                                   MACROBLOCKD *const xd,
 //                                   const MB_MODE_INFO *const mbmi);
 
-// void av2_update_warp_param_bank(const AV2_COMMON *const cm,
-//                                 MACROBLOCKD *const xd,
-// #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                 int cand_from_sb_above,
-// #endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                 const MB_MODE_INFO *const mbmi);
+void av2_update_warp_param_bank(const AV2_COMMON *const cm,
+                                MACROBLOCKD *const xd,
+#if COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                int cand_from_sb_above,
+#endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                const MB_MODE_INFO *const mbmi);
 
-// static INLINE void av2_reset_refmv_bank(const AV2_COMMON *const cm,
-//                                         MACROBLOCKD *const xd,
-//                                         const TileInfo *tile_info,
-//                                         int sb_mi_row, int sb_mi_col) {
-//    xd->ref_mv_bank.rmb_sb_hits = 0;
-//    xd->ref_mv_bank.remain_hits = 0;
-//    xd->ref_mv_bank.rmb_unit_hits = 0;
-//    xd->warp_param_bank.wpb_sb_hits = 0;
+static INLINE void av2_reset_refmv_bank(const AV2_COMMON *const cm,
+                                        MACROBLOCKD *const xd,
+                                        const TileInfo *tile_info,
+                                        int sb_mi_row, int sb_mi_col) {
+  //  xd->ref_mv_bank.rmb_sb_hits = 0;
+  //  xd->ref_mv_bank.remain_hits = 0;
+  //  xd->ref_mv_bank.rmb_unit_hits = 0;
+   xd->warp_param_bank.wpb_sb_hits = 0;
 
-//   if (frame_is_intra_only(cm)) return;
+  if (frame_is_intra_only(cm)) return;
 
-//   const CommonModeInfoParams *const mi_params = &cm->mi_params;
-//   const int reset_unit_mi_size = cm->seq_params.mib_size;
+  const CommonModeInfoParams *const mi_params = &cm->mi_params;
+  const int reset_unit_mi_size = cm->seq_params.mib_size;
 
-//   const int block_mi_wide =
-//       AVMMIN(reset_unit_mi_size, cm->mi_params.mi_cols - sb_mi_col);
+  const int block_mi_wide =
+      AVMMIN(reset_unit_mi_size, cm->mi_params.mi_cols - sb_mi_col);
 
-//   if (sb_mi_row > tile_info->mi_row_start) {
-//     int row_hits = 0;
-//     int mi_col = 0;
-//     while (mi_col < block_mi_wide && row_hits < BANK_SB_ABOVE_ROW_MAX_HITS) {
-//       // Previous row position of SB boundary
-//       const int col_aligned_to_8x8 = ((mi_col >> 1) << 1);
-//       const int mi_grid_idx = get_mi_grid_idx(mi_params, sb_mi_row - 1,
-//                                               sb_mi_col + col_aligned_to_8x8);
-//       const MB_MODE_INFO *candidate;
-//       if (cm->bridge_frame_info.is_bridge_frame) {
-//         const int mi_alloc_idx = get_alloc_mi_idx(
-//             mi_params, sb_mi_row - 1, sb_mi_col + col_aligned_to_8x8);
-//         candidate = &mi_params->mi_alloc[mi_alloc_idx];
-//       } else {
-//         candidate = mi_params->mi_grid_base[mi_grid_idx];
-//       }
-//       const int candidate_bsize = candidate->sb_type[0];
-//       const int cand_mi_wide = mi_size_wide[candidate_bsize];
-//       if (is_inter_ref_frame(candidate->ref_frame[0]) ||
-//           candidate->use_intrabc[0]) {
-//         av2_update_ref_mv_bank(cm, xd, 0, candidate);
-//         av2_update_warp_param_bank(cm, xd,
-// #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                    1,
-// #endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                    candidate);
-//         row_hits++;
-//       }
-//       mi_col += cand_mi_wide;
-//     }
-//   }
-// }
+  if (sb_mi_row > tile_info->mi_row_start) {
+    int row_hits = 0;
+    int mi_col = 0;
+    while (mi_col < block_mi_wide && row_hits < BANK_SB_ABOVE_ROW_MAX_HITS) {
+      // Previous row position of SB boundary
+      const int col_aligned_to_8x8 = ((mi_col >> 1) << 1);
+      const int mi_grid_idx = get_mi_grid_idx(mi_params, sb_mi_row - 1,
+                                              sb_mi_col + col_aligned_to_8x8);
+      const MB_MODE_INFO *candidate;
+      if (cm->bridge_frame_info.is_bridge_frame) {
+        const int mi_alloc_idx = get_alloc_mi_idx(
+            mi_params, sb_mi_row - 1, sb_mi_col + col_aligned_to_8x8);
+        candidate = &mi_params->mi_alloc[mi_alloc_idx];
+      } else {
+        candidate = mi_params->mi_grid_base[mi_grid_idx];
+      }
+      const int candidate_bsize = candidate->sb_type[0];
+      const int cand_mi_wide = mi_size_wide[candidate_bsize];
+      if (is_inter_ref_frame(candidate->ref_frame[0]) ||
+          candidate->use_intrabc[0]) {
+       // av2_update_ref_mv_bank(cm, xd, 0, candidate);
+        av2_update_warp_param_bank(cm, xd,
+#if COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                   1,
+#endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                   candidate);
+        row_hits++;
+      }
+      mi_col += cand_mi_wide;
+    }
+  }
+}
 
  static AVM_INLINE int is_sdp_enabled_in_keyframe(const AV2_COMMON *const cm) {
    return (frame_is_intra_only(cm) && !cm->seq_params.monochrome &&

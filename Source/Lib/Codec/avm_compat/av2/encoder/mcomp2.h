@@ -571,15 +571,15 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
 //                           MvSubpelPrecision pb_mv_precision,
 //                           int *num_signaled_mvd, int *start_signaled_mvd_idx,
 //                           int *num_nonzero_mvd);
-//
-//// Returns 1 if able to select a good model, 0 if not
-//int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//                        MB_MODE_INFO *mbmi,
-//                        const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//                        const ModeCosts *mode_costs,
-//                        warp_mode_info_array *prev_best_models,
-//                        WARP_CANDIDATE *warp_param_stack);
-//
+
+// Returns 1 if able to select a good model, 0 if not
+int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
+                       MB_MODE_INFO *mbmi,
+                       //const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                       const ModeCosts *mode_costs,
+                      // warp_mode_info_array *prev_best_models,
+                       WARP_CANDIDATE *warp_param_stack);
+
 //int av2_refine_mv_for_base_param_warp_model(
 //    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
 //    const MB_MODE_INFO_EXT *mbmi_ext,

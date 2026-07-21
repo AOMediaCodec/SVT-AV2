@@ -4958,120 +4958,120 @@ void span_submv(const AV2_COMMON *cm, SUBMB_INFO **submi, int mi_row,
   }
 }
 
-// #define MAX_WARP_SB_HITS 64
+#define MAX_WARP_SB_HITS 64
 // Update the warp parameter bank
 //  If the warp parameters are already exist in the bank, then bank is
 //  rearranged If the warp parameters are not in the bank, insert it to the
 //  bank.
-// static INLINE void update_warp_param_bank(const MB_MODE_INFO *const mbmi,
-// #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                           int cand_from_sb_above,
-// #endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                           WARP_PARAM_BANK *warp_param_bank) {
-// #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//   const int can_use_second_model =
-//       is_inter_compound_mode(mbmi->mode) && !cand_from_sb_above;
-// #else
-//   const int can_use_second_model = is_inter_compound_mode(mbmi->mode);
-// #endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//   for (int ref_idx = 0; ref_idx < 1 + can_use_second_model; ref_idx++) {
-//     const MV_REFERENCE_FRAME ref_frame = mbmi->ref_frame[ref_idx];
-//     WarpedMotionParams *queue = warp_param_bank->wpb_buffer[ref_frame];
-//     const int start_idx = warp_param_bank->wpb_start_idx[ref_frame];
-//     const int count = warp_param_bank->wpb_count[ref_frame];
-//     int found = -1;
-//
-//     // If max hits have been reached return.
-//     if (warp_param_bank->wpb_sb_hits >= MAX_WARP_SB_HITS) return;
-//     // else increment count and proceed with updating.
-//     ++warp_param_bank->wpb_sb_hits;
-//
-//     // Check if current warp parameters is already existing in the buffer.
-//     for (int i = 0; i < count; ++i) {
-//       const int idx = (start_idx + i) % WARP_PARAM_BANK_SIZE;
-//       int same_param =
-//           (mbmi->wm_params[ref_idx].wmmat[2] == queue[idx].wmmat[2]);
-//       same_param &= (mbmi->wm_params[ref_idx].wmmat[3] == queue[idx].wmmat[3]);
-//
-//       same_param &= (mbmi->wm_params[ref_idx].wmmat[4] == queue[idx].wmmat[4]);
-//       same_param &= (mbmi->wm_params[ref_idx].wmmat[5] == queue[idx].wmmat[5]);
-//       if (same_param) {
-//         found = i;
-//         break;
-//       }
-//     }
-//
-//     // If current warp parameters is found in the buffer, move it to the end
-//     // of the buffer.
-//     if (found >= 0) {
-//       const int idx = (start_idx + found) % WARP_PARAM_BANK_SIZE;
-//       const WarpedMotionParams cand = queue[idx];
-//       for (int i = found; i < count - 1; ++i) {
-//         const int idx0 = (start_idx + i) % WARP_PARAM_BANK_SIZE;
-//         const int idx1 = (start_idx + i + 1) % WARP_PARAM_BANK_SIZE;
-//         queue[idx0] = queue[idx1];
-//       }
-//       const int tail = (start_idx + count - 1) % WARP_PARAM_BANK_SIZE;
-//       queue[tail] = cand;
-//       continue;
-//     }
-//
-//     // If current warp parameter is not found in the buffer, append it to the
-//     // end of the buffer, and update the count and start_idx accordingly.
-//     const int idx = (start_idx + count) % WARP_PARAM_BANK_SIZE;
-//     queue[idx].wmtype = mbmi->wm_params[ref_idx].wmtype;
-//     queue[idx].wmmat[0] = mbmi->wm_params[ref_idx].wmmat[0];
-//     queue[idx].wmmat[1] = mbmi->wm_params[ref_idx].wmmat[1];
-//     queue[idx].wmmat[2] = mbmi->wm_params[ref_idx].wmmat[2];
-//     queue[idx].wmmat[3] = mbmi->wm_params[ref_idx].wmmat[3];
-//     queue[idx].wmmat[4] = mbmi->wm_params[ref_idx].wmmat[4];
-//     queue[idx].wmmat[5] = mbmi->wm_params[ref_idx].wmmat[5];
-//
-//     if (count < WARP_PARAM_BANK_SIZE) {
-//       ++warp_param_bank->wpb_count[ref_frame];
-//     } else {
-//       ++warp_param_bank->wpb_start_idx[ref_frame];
-//     }
-//   }
-// }
-// void av2_update_warp_param_bank(const AV2_COMMON *const cm,
-//                                 MACROBLOCKD *const xd,
-// #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                 int cand_from_sb_above,
-// #endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                                 const MB_MODE_INFO *const mbmi) {
-//   (void)cm;
-//   if (is_warp_mode(mbmi->motion_mode)) {
-//     update_warp_param_bank(mbmi,
-// #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                            cand_from_sb_above,
-// #endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//                            &xd->warp_param_bank);
-//   }
-// }
-//
+static INLINE void update_warp_param_bank(const MB_MODE_INFO *const mbmi,
+#if COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                          int cand_from_sb_above,
+#endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                          WARP_PARAM_BANK *warp_param_bank) {
+#if COMPOUND_WARP_LINE_BUFFER_REDUCTION
+  const int can_use_second_model =
+      is_inter_compound_mode(mbmi->mode) && !cand_from_sb_above;
+#else
+  const int can_use_second_model = is_inter_compound_mode(mbmi->mode);
+#endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
+  for (int ref_idx = 0; ref_idx < 1 + can_use_second_model; ref_idx++) {
+    const MV_REFERENCE_FRAME ref_frame = mbmi->ref_frame[ref_idx];
+    WarpedMotionParams *queue = warp_param_bank->wpb_buffer[ref_frame];
+    const int start_idx = warp_param_bank->wpb_start_idx[ref_frame];
+    const int count = warp_param_bank->wpb_count[ref_frame];
+    int found = -1;
+
+    // If max hits have been reached return.
+    if (warp_param_bank->wpb_sb_hits >= MAX_WARP_SB_HITS) return;
+    // else increment count and proceed with updating.
+    ++warp_param_bank->wpb_sb_hits;
+
+    // Check if current warp parameters is already existing in the buffer.
+    for (int i = 0; i < count; ++i) {
+      const int idx = (start_idx + i) % WARP_PARAM_BANK_SIZE;
+      int same_param =
+          (mbmi->wm_params[ref_idx].wmmat[2] == queue[idx].wmmat[2]);
+      same_param &= (mbmi->wm_params[ref_idx].wmmat[3] == queue[idx].wmmat[3]);
+
+      same_param &= (mbmi->wm_params[ref_idx].wmmat[4] == queue[idx].wmmat[4]);
+      same_param &= (mbmi->wm_params[ref_idx].wmmat[5] == queue[idx].wmmat[5]);
+      if (same_param) {
+        found = i;
+        break;
+      }
+    }
+
+    // If current warp parameters is found in the buffer, move it to the end
+    // of the buffer.
+    if (found >= 0) {
+      const int idx = (start_idx + found) % WARP_PARAM_BANK_SIZE;
+      const WarpedMotionParams cand = queue[idx];
+      for (int i = found; i < count - 1; ++i) {
+        const int idx0 = (start_idx + i) % WARP_PARAM_BANK_SIZE;
+        const int idx1 = (start_idx + i + 1) % WARP_PARAM_BANK_SIZE;
+        queue[idx0] = queue[idx1];
+      }
+      const int tail = (start_idx + count - 1) % WARP_PARAM_BANK_SIZE;
+      queue[tail] = cand;
+      continue;
+    }
+
+    // If current warp parameter is not found in the buffer, append it to the
+    // end of the buffer, and update the count and start_idx accordingly.
+    const int idx = (start_idx + count) % WARP_PARAM_BANK_SIZE;
+    queue[idx].wmtype = mbmi->wm_params[ref_idx].wmtype;
+    queue[idx].wmmat[0] = mbmi->wm_params[ref_idx].wmmat[0];
+    queue[idx].wmmat[1] = mbmi->wm_params[ref_idx].wmmat[1];
+    queue[idx].wmmat[2] = mbmi->wm_params[ref_idx].wmmat[2];
+    queue[idx].wmmat[3] = mbmi->wm_params[ref_idx].wmmat[3];
+    queue[idx].wmmat[4] = mbmi->wm_params[ref_idx].wmmat[4];
+    queue[idx].wmmat[5] = mbmi->wm_params[ref_idx].wmmat[5];
+
+    if (count < WARP_PARAM_BANK_SIZE) {
+      ++warp_param_bank->wpb_count[ref_frame];
+    } else {
+      ++warp_param_bank->wpb_start_idx[ref_frame];
+    }
+  }
+}
+void av2_update_warp_param_bank(const AV2_COMMON *const cm,
+                                MACROBLOCKD *const xd,
+#if COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                int cand_from_sb_above,
+#endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                const MB_MODE_INFO *const mbmi) {
+  (void)cm;
+  if (is_warp_mode(mbmi->motion_mode)) {
+    update_warp_param_bank(mbmi,
+#if COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                           cand_from_sb_above,
+#endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                           &xd->warp_param_bank);
+  }
+}
+
 // The wrl_list is the warp reference list which is already generated in the
 // av2_find_mv_refs
 //
 // If the mode is not equal to the GLOBALMV mode, wrl_list is copied to the
 // warp_param_stack
-// void av2_find_warp_delta_base_candidates(
-//     const MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
-//     WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES],
-//     WARP_CANDIDATE wrl_list[MAX_WARP_REF_CANDIDATES], uint8_t num_wrl_cand,
-//     uint8_t *p_valid_num_candidates) {
-//   (void)xd;
-//   (void)mbmi;
-//   // Copy the entire wrl_list where all candidates have been properly defined.
-//   // Note that the first num_wrl_cand have been filled, and the rest have been
-//   // initialized as default_warp_params.
-//   memcpy(&warp_param_stack[0], &wrl_list[0],
-//          MAX_WARP_REF_CANDIDATES * sizeof(wrl_list[0]));
-//   if (p_valid_num_candidates) {
-//     // for NEARMV mode, the maximum number of candidates is 1
-//     *p_valid_num_candidates = num_wrl_cand;
-//   }
-// }
+void av2_find_warp_delta_base_candidates(
+        const MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
+        WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES],
+        WARP_CANDIDATE wrl_list[MAX_WARP_REF_CANDIDATES], uint8_t num_wrl_cand,
+        uint8_t *p_valid_num_candidates) {
+    (void)xd;
+    (void)mbmi;
+    // Copy the entire wrl_list where all candidates have been properly defined.
+    // Note that the first num_wrl_cand have been filled, and the rest have been
+    // initialized as default_warp_params.
+    memcpy(&warp_param_stack[0], &wrl_list[0],
+                 MAX_WARP_REF_CANDIDATES * sizeof(wrl_list[0]));
+    if (p_valid_num_candidates) {
+        // for NEARMV mode, the maximum number of candidates is 1
+        *p_valid_num_candidates = num_wrl_cand;
+    }
+}
 //
 // check if the the derive MV is inside of frame boundary
 // return false if the MV is outside of the frame boundary
