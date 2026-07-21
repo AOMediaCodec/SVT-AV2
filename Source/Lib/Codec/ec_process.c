@@ -204,6 +204,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             const BLOCK_SIZE vert_subsize = get_partition_subsize(bsize, PARTITION_VERT);
             const BLOCK_SIZE horz_subsize = get_partition_subsize(vert_subsize, PARTITION_HORZ);
             const int        hbs_w        = mi_size_wide[bsize] / 2;
+            assert(av2_to_av1_bsize[vert_subsize] != SV1_BLOCK_INVALID);
 
             PARTITION_TREE* left_horz  = av2_alloc_ptree_node(dst, 0);
             left_horz->partition       = PARTITION_HORZ;
@@ -211,7 +212,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             left_horz->chroma_ref_info = src->chroma_ref_info;
             left_horz->mi_row          = src->mi_row;
             left_horz->mi_col          = src->mi_col;
-            left_horz->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_HORZ);
+            left_horz->bsize           = av2_to_av1_bsize[vert_subsize];
 
             PARTITION_TREE* right_horz  = av2_alloc_ptree_node(dst, 1);
             right_horz->partition       = PARTITION_HORZ;
@@ -219,7 +220,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             right_horz->chroma_ref_info = src->chroma_ref_info;
             right_horz->mi_row          = src->mi_row;
             right_horz->mi_col          = src->mi_col + hbs_w;
-            right_horz->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_HORZ);
+            right_horz->bsize           = av2_to_av1_bsize[vert_subsize];
 
             dst->sub_tree[0] = left_horz;
             dst->sub_tree[1] = right_horz;
@@ -237,6 +238,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             const BLOCK_SIZE horz_subsize = get_partition_subsize(bsize, PARTITION_HORZ);
             const BLOCK_SIZE vert_subsize = get_partition_subsize(horz_subsize, PARTITION_VERT);
             const int        hbs_h        = mi_size_high[bsize] / 2;
+            assert(av2_to_av1_bsize[horz_subsize] != SV1_BLOCK_INVALID);
 
             PARTITION_TREE* top_vert  = av2_alloc_ptree_node(dst, 0);
             top_vert->partition       = PARTITION_VERT;
@@ -244,7 +246,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             top_vert->chroma_ref_info = src->chroma_ref_info;
             top_vert->mi_row          = src->mi_row;
             top_vert->mi_col          = src->mi_col;
-            top_vert->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_VERT);
+            top_vert->bsize           = av2_to_av1_bsize[horz_subsize];
 
             PARTITION_TREE* bot_vert  = av2_alloc_ptree_node(dst, 1);
             bot_vert->partition       = PARTITION_VERT;
@@ -252,7 +254,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
             bot_vert->chroma_ref_info = src->chroma_ref_info;
             bot_vert->mi_row          = src->mi_row + hbs_h;
             bot_vert->mi_col          = src->mi_col;
-            bot_vert->bsize           = SV1_get_partition_subsize(src->bsize, SV1_PARTITION_VERT);
+            bot_vert->bsize           = av2_to_av1_bsize[horz_subsize];
 
             dst->sub_tree[0] = top_vert;
             dst->sub_tree[1] = bot_vert;
@@ -277,6 +279,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
         // children in the AV2 tree.
         const BLOCK_SIZE horz_subsize = get_partition_subsize(bsize, PARTITION_HORZ);
         const int        hbs_h        = mi_size_high[bsize] / 2;
+        assert(av2_to_av1_bsize[horz_subsize] != SV1_BLOCK_INVALID);
 
         dst->partition = PARTITION_HORZ;
 
@@ -284,7 +287,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
         top->partition       = PARTITION_NONE;
         top->region_type     = src->region_type;
         top->chroma_ref_info = src->chroma_ref_info;
-        top->bsize           = (BlockSize)horz_subsize;
+        top->bsize           = av2_to_av1_bsize[horz_subsize];
         top->mi_row          = src->mi_row;
         top->mi_col          = src->mi_col;
         top->blk_data[0]     = src->blk_data[0];
@@ -294,7 +297,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
         bot->partition       = PARTITION_NONE;
         bot->region_type     = src->region_type;
         bot->chroma_ref_info = src->chroma_ref_info;
-        bot->bsize           = (BlockSize)horz_subsize;
+        bot->bsize           = av2_to_av1_bsize[horz_subsize];
         bot->mi_row          = src->mi_row + hbs_h;
         bot->mi_col          = src->mi_col;
         bot->blk_data[0]     = src->blk_data[1];
@@ -305,6 +308,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
         // children in the AV2 tree.
         const BLOCK_SIZE vert_subsize = get_partition_subsize(bsize, PARTITION_VERT);
         const int        hbs_w        = mi_size_wide[bsize] / 2;
+        assert(av2_to_av1_bsize[vert_subsize] != SV1_BLOCK_INVALID);
 
         dst->partition = PARTITION_VERT;
 
@@ -312,7 +316,7 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
         left->partition       = PARTITION_NONE;
         left->region_type     = src->region_type;
         left->chroma_ref_info = src->chroma_ref_info;
-        left->bsize           = (BlockSize)vert_subsize;
+        left->bsize           = av2_to_av1_bsize[vert_subsize];
         left->mi_row          = src->mi_row;
         left->mi_col          = src->mi_col;
         left->blk_data[0]     = src->blk_data[0];
@@ -322,13 +326,396 @@ static PARTITION_TREE* copy_ptree_av1_to_av2(const PARTITION_TREE* src, PARTITIO
         right->partition       = PARTITION_NONE;
         right->region_type     = src->region_type;
         right->chroma_ref_info = src->chroma_ref_info;
-        right->bsize           = (BlockSize)vert_subsize;
+        right->bsize           = av2_to_av1_bsize[vert_subsize];
         right->mi_row          = src->mi_row;
         right->mi_col          = src->mi_col + hbs_w;
         right->blk_data[0]     = src->blk_data[1];
         dst->sub_tree[1]       = right;
+    } else if (av1_partition == SV1_PARTITION_HORZ_A) {
+        // HORZ_A: top row contains two small sub-blocks (TL, TR); bottom row is one wide sub-block.
+        //   blk_data[0] = TL  at (mi_row,         mi_col)
+        //   blk_data[1] = TR  at (mi_row,         mi_col + hbs_w)
+        //   blk_data[2] = BOT at (mi_row + hbs_h, mi_col)
+        // AV2 tree:
+        //   dst  (PARTITION_HORZ, bsize)
+        //   ├── ha_top (PARTITION_VERT, horz_sub) → TL, TR
+        //   └── ha_bot (PARTITION_NONE, horz_sub) → blk_data[2]
+        const BLOCK_SIZE ha_horz_sub = get_partition_subsize(bsize, PARTITION_HORZ);
+        const BLOCK_SIZE ha_vert_sub = get_partition_subsize(ha_horz_sub, PARTITION_VERT);
+        const int        ha_hbs_h    = mi_size_high[bsize] / 2;
+        const int        ha_hbs_w    = mi_size_wide[bsize] / 2;
+        assert(av2_to_av1_bsize[ha_horz_sub] != SV1_BLOCK_INVALID);
+        assert(av2_to_av1_bsize[ha_vert_sub] != SV1_BLOCK_INVALID);
+
+        dst->partition = PARTITION_HORZ;
+
+        PARTITION_TREE* ha_top  = av2_alloc_ptree_node(dst, 0);
+        ha_top->partition       = PARTITION_VERT;
+        ha_top->region_type     = src->region_type;
+        ha_top->chroma_ref_info = src->chroma_ref_info;
+        ha_top->bsize           = av2_to_av1_bsize[ha_horz_sub];
+        ha_top->mi_row          = src->mi_row;
+        ha_top->mi_col          = src->mi_col;
+        dst->sub_tree[0]        = ha_top;
+
+        PARTITION_TREE* ha_tl  = av2_alloc_ptree_node(ha_top, 0);
+        ha_tl->partition       = PARTITION_NONE;
+        ha_tl->region_type     = src->region_type;
+        ha_tl->chroma_ref_info = src->chroma_ref_info;
+        ha_tl->bsize           = av2_to_av1_bsize[ha_vert_sub];
+        ha_tl->mi_row          = src->mi_row;
+        ha_tl->mi_col          = src->mi_col;
+        ha_tl->blk_data[0]     = src->blk_data[0];
+        ha_top->sub_tree[0]    = ha_tl;
+
+        PARTITION_TREE* ha_tr  = av2_alloc_ptree_node(ha_top, 1);
+        ha_tr->partition       = PARTITION_NONE;
+        ha_tr->region_type     = src->region_type;
+        ha_tr->chroma_ref_info = src->chroma_ref_info;
+        ha_tr->bsize           = av2_to_av1_bsize[ha_vert_sub];
+        ha_tr->mi_row          = src->mi_row;
+        ha_tr->mi_col          = src->mi_col + ha_hbs_w;
+        ha_tr->blk_data[0]     = src->blk_data[1];
+        ha_top->sub_tree[1]    = ha_tr;
+
+        PARTITION_TREE* ha_bot  = av2_alloc_ptree_node(dst, 1);
+        ha_bot->partition       = PARTITION_NONE;
+        ha_bot->region_type     = src->region_type;
+        ha_bot->chroma_ref_info = src->chroma_ref_info;
+        ha_bot->bsize           = av2_to_av1_bsize[ha_horz_sub];
+        ha_bot->mi_row          = src->mi_row + ha_hbs_h;
+        ha_bot->mi_col          = src->mi_col;
+        ha_bot->blk_data[0]     = src->blk_data[2];
+        dst->sub_tree[1]        = ha_bot;
+
+    } else if (av1_partition == SV1_PARTITION_HORZ_B) {
+        // HORZ_B: top row is one wide sub-block; bottom row contains two small sub-blocks (BL, BR).
+        //   blk_data[0] = TOP at (mi_row,         mi_col)
+        //   blk_data[1] = BL  at (mi_row + hbs_h, mi_col)
+        //   blk_data[2] = BR  at (mi_row + hbs_h, mi_col + hbs_w)
+        // AV2 tree:
+        //   dst  (PARTITION_HORZ, bsize)
+        //   ├── hb_top (PARTITION_NONE, horz_sub) → blk_data[0]
+        //   └── hb_bot (PARTITION_VERT, horz_sub) → BL, BR
+        const BLOCK_SIZE hb_horz_sub = get_partition_subsize(bsize, PARTITION_HORZ);
+        const BLOCK_SIZE hb_vert_sub = get_partition_subsize(hb_horz_sub, PARTITION_VERT);
+        const int        hb_hbs_h    = mi_size_high[bsize] / 2;
+        const int        hb_hbs_w    = mi_size_wide[bsize] / 2;
+        assert(av2_to_av1_bsize[hb_horz_sub] != SV1_BLOCK_INVALID);
+        assert(av2_to_av1_bsize[hb_vert_sub] != SV1_BLOCK_INVALID);
+
+        dst->partition = PARTITION_HORZ;
+
+        PARTITION_TREE* hb_top  = av2_alloc_ptree_node(dst, 0);
+        hb_top->partition       = PARTITION_NONE;
+        hb_top->region_type     = src->region_type;
+        hb_top->chroma_ref_info = src->chroma_ref_info;
+        hb_top->bsize           = av2_to_av1_bsize[hb_horz_sub];
+        hb_top->mi_row          = src->mi_row;
+        hb_top->mi_col          = src->mi_col;
+        hb_top->blk_data[0]     = src->blk_data[0];
+        dst->sub_tree[0]        = hb_top;
+
+        PARTITION_TREE* hb_bot  = av2_alloc_ptree_node(dst, 1);
+        hb_bot->partition       = PARTITION_VERT;
+        hb_bot->region_type     = src->region_type;
+        hb_bot->chroma_ref_info = src->chroma_ref_info;
+        hb_bot->bsize           = av2_to_av1_bsize[hb_horz_sub];
+        hb_bot->mi_row          = src->mi_row + hb_hbs_h;
+        hb_bot->mi_col          = src->mi_col;
+        dst->sub_tree[1]        = hb_bot;
+
+        PARTITION_TREE* hb_bl  = av2_alloc_ptree_node(hb_bot, 0);
+        hb_bl->partition       = PARTITION_NONE;
+        hb_bl->region_type     = src->region_type;
+        hb_bl->chroma_ref_info = src->chroma_ref_info;
+        hb_bl->bsize           = av2_to_av1_bsize[hb_vert_sub];
+        hb_bl->mi_row          = src->mi_row + hb_hbs_h;
+        hb_bl->mi_col          = src->mi_col;
+        hb_bl->blk_data[0]     = src->blk_data[1];
+        hb_bot->sub_tree[0]    = hb_bl;
+
+        PARTITION_TREE* hb_br  = av2_alloc_ptree_node(hb_bot, 1);
+        hb_br->partition       = PARTITION_NONE;
+        hb_br->region_type     = src->region_type;
+        hb_br->chroma_ref_info = src->chroma_ref_info;
+        hb_br->bsize           = av2_to_av1_bsize[hb_vert_sub];
+        hb_br->mi_row          = src->mi_row + hb_hbs_h;
+        hb_br->mi_col          = src->mi_col + hb_hbs_w;
+        hb_br->blk_data[0]     = src->blk_data[2];
+        hb_bot->sub_tree[1]    = hb_br;
+
+    } else if (av1_partition == SV1_PARTITION_VERT_A) {
+        // VERT_A: left column contains two small sub-blocks (TL, BL); right column is one tall sub-block.
+        //   blk_data[0] = TL    at (mi_row,         mi_col)
+        //   blk_data[1] = BL    at (mi_row + hbs_h, mi_col)
+        //   blk_data[2] = RIGHT at (mi_row,         mi_col + hbs_w)
+        // AV2 tree:
+        //   dst  (PARTITION_VERT, bsize)
+        //   ├── va_left  (PARTITION_HORZ, vert_sub) → TL, BL
+        //   └── va_right (PARTITION_NONE, vert_sub) → blk_data[2]
+        const BLOCK_SIZE va_vert_sub = get_partition_subsize(bsize, PARTITION_VERT);
+        const BLOCK_SIZE va_horz_sub = get_partition_subsize(va_vert_sub, PARTITION_HORZ);
+        const int        va_hbs_h    = mi_size_high[bsize] / 2;
+        const int        va_hbs_w    = mi_size_wide[bsize] / 2;
+        assert(av2_to_av1_bsize[va_vert_sub] != SV1_BLOCK_INVALID);
+        assert(av2_to_av1_bsize[va_horz_sub] != SV1_BLOCK_INVALID);
+
+        dst->partition = PARTITION_VERT;
+
+        PARTITION_TREE* va_left  = av2_alloc_ptree_node(dst, 0);
+        va_left->partition       = PARTITION_HORZ;
+        va_left->region_type     = src->region_type;
+        va_left->chroma_ref_info = src->chroma_ref_info;
+        va_left->bsize           = av2_to_av1_bsize[va_vert_sub];
+        va_left->mi_row          = src->mi_row;
+        va_left->mi_col          = src->mi_col;
+        dst->sub_tree[0]         = va_left;
+
+        PARTITION_TREE* va_tl  = av2_alloc_ptree_node(va_left, 0);
+        va_tl->partition       = PARTITION_NONE;
+        va_tl->region_type     = src->region_type;
+        va_tl->chroma_ref_info = src->chroma_ref_info;
+        va_tl->bsize           = av2_to_av1_bsize[va_horz_sub];
+        va_tl->mi_row          = src->mi_row;
+        va_tl->mi_col          = src->mi_col;
+        va_tl->blk_data[0]     = src->blk_data[0];
+        va_left->sub_tree[0]   = va_tl;
+
+        PARTITION_TREE* va_bl  = av2_alloc_ptree_node(va_left, 1);
+        va_bl->partition       = PARTITION_NONE;
+        va_bl->region_type     = src->region_type;
+        va_bl->chroma_ref_info = src->chroma_ref_info;
+        va_bl->bsize           = av2_to_av1_bsize[va_horz_sub];
+        va_bl->mi_row          = src->mi_row + va_hbs_h;
+        va_bl->mi_col          = src->mi_col;
+        va_bl->blk_data[0]     = src->blk_data[1];
+        va_left->sub_tree[1]   = va_bl;
+
+        PARTITION_TREE* va_right  = av2_alloc_ptree_node(dst, 1);
+        va_right->partition       = PARTITION_NONE;
+        va_right->region_type     = src->region_type;
+        va_right->chroma_ref_info = src->chroma_ref_info;
+        va_right->bsize           = av2_to_av1_bsize[va_vert_sub];
+        va_right->mi_row          = src->mi_row;
+        va_right->mi_col          = src->mi_col + va_hbs_w;
+        va_right->blk_data[0]     = src->blk_data[2];
+        dst->sub_tree[1]          = va_right;
+
+    } else if (av1_partition == SV1_PARTITION_VERT_B) {
+        // VERT_B: left column is one tall sub-block; right column contains two small sub-blocks (TR, BR).
+        //   blk_data[0] = LEFT at (mi_row,         mi_col)
+        //   blk_data[1] = TR   at (mi_row,         mi_col + hbs_w)
+        //   blk_data[2] = BR   at (mi_row + hbs_h, mi_col + hbs_w)
+        // AV2 tree:
+        //   dst  (PARTITION_VERT, bsize)
+        //   ├── vb_left  (PARTITION_NONE, vert_sub) → blk_data[0]
+        //   └── vb_right (PARTITION_HORZ, vert_sub) → TR, BR
+        const BLOCK_SIZE vb_vert_sub = get_partition_subsize(bsize, PARTITION_VERT);
+        const BLOCK_SIZE vb_horz_sub = get_partition_subsize(vb_vert_sub, PARTITION_HORZ);
+        const int        vb_hbs_h    = mi_size_high[bsize] / 2;
+        const int        vb_hbs_w    = mi_size_wide[bsize] / 2;
+        assert(av2_to_av1_bsize[vb_vert_sub] != SV1_BLOCK_INVALID);
+        assert(av2_to_av1_bsize[vb_horz_sub] != SV1_BLOCK_INVALID);
+
+        dst->partition = PARTITION_VERT;
+
+        PARTITION_TREE* vb_left  = av2_alloc_ptree_node(dst, 0);
+        vb_left->partition       = PARTITION_NONE;
+        vb_left->region_type     = src->region_type;
+        vb_left->chroma_ref_info = src->chroma_ref_info;
+        vb_left->bsize           = av2_to_av1_bsize[vb_vert_sub];
+        vb_left->mi_row          = src->mi_row;
+        vb_left->mi_col          = src->mi_col;
+        vb_left->blk_data[0]     = src->blk_data[0];
+        dst->sub_tree[0]         = vb_left;
+
+        PARTITION_TREE* vb_right  = av2_alloc_ptree_node(dst, 1);
+        vb_right->partition       = PARTITION_HORZ;
+        vb_right->region_type     = src->region_type;
+        vb_right->chroma_ref_info = src->chroma_ref_info;
+        vb_right->bsize           = av2_to_av1_bsize[vb_vert_sub];
+        vb_right->mi_row          = src->mi_row;
+        vb_right->mi_col          = src->mi_col + vb_hbs_w;
+        dst->sub_tree[1]          = vb_right;
+
+        PARTITION_TREE* vb_tr  = av2_alloc_ptree_node(vb_right, 0);
+        vb_tr->partition       = PARTITION_NONE;
+        vb_tr->region_type     = src->region_type;
+        vb_tr->chroma_ref_info = src->chroma_ref_info;
+        vb_tr->bsize           = av2_to_av1_bsize[vb_horz_sub];
+        vb_tr->mi_row          = src->mi_row;
+        vb_tr->mi_col          = src->mi_col + vb_hbs_w;
+        vb_tr->blk_data[0]     = src->blk_data[1];
+        vb_right->sub_tree[0]  = vb_tr;
+
+        PARTITION_TREE* vb_br  = av2_alloc_ptree_node(vb_right, 1);
+        vb_br->partition       = PARTITION_NONE;
+        vb_br->region_type     = src->region_type;
+        vb_br->chroma_ref_info = src->chroma_ref_info;
+        vb_br->bsize           = av2_to_av1_bsize[vb_horz_sub];
+        vb_br->mi_row          = src->mi_row + vb_hbs_h;
+        vb_br->mi_col          = src->mi_col + vb_hbs_w;
+        vb_br->blk_data[0]     = src->blk_data[2];
+        vb_right->sub_tree[1]  = vb_br;
+
+    } else if (av1_partition == SV1_PARTITION_HORZ_4) {
+        // HORZ_4: four equal horizontal strips stacked top-to-bottom.
+        //   blk_data[i] = strip i at (mi_row + i*quarter_h, mi_col), i = 0..3
+        // Only the last strip (i=3) may extend beyond the frame boundary (AV1 spec 5.11.4).
+        // AV2 tree: two nested PARTITION_HORZ pairs.
+        //   dst  (PARTITION_HORZ, bsize)
+        //   ├── h4_top (PARTITION_HORZ, horz1) → strip0, strip1
+        //   └── h4_bot (PARTITION_HORZ, horz1) → strip2, [strip3 if in bounds]
+        const BLOCK_SIZE h4_horz1  = get_partition_subsize(bsize, PARTITION_HORZ);
+        const BLOCK_SIZE h4_horz2  = get_partition_subsize(h4_horz1, PARTITION_HORZ);
+        const int        h4_qtr_h  = mi_size_high[bsize] / 4;
+        const int        h4_half_h = mi_size_high[bsize] / 2;
+        assert(av2_to_av1_bsize[h4_horz1] != SV1_BLOCK_INVALID);
+        assert(av2_to_av1_bsize[h4_horz2] != SV1_BLOCK_INVALID);
+
+        dst->partition = PARTITION_HORZ;
+
+        PARTITION_TREE* h4_top  = av2_alloc_ptree_node(dst, 0);
+        h4_top->partition       = PARTITION_HORZ;
+        h4_top->region_type     = src->region_type;
+        h4_top->chroma_ref_info = src->chroma_ref_info;
+        h4_top->bsize           = av2_to_av1_bsize[h4_horz1];
+        h4_top->mi_row          = src->mi_row;
+        h4_top->mi_col          = src->mi_col;
+        dst->sub_tree[0]        = h4_top;
+
+        PARTITION_TREE* h4_s0  = av2_alloc_ptree_node(h4_top, 0);
+        h4_s0->partition       = PARTITION_NONE;
+        h4_s0->region_type     = src->region_type;
+        h4_s0->chroma_ref_info = src->chroma_ref_info;
+        h4_s0->bsize           = av2_to_av1_bsize[h4_horz2];
+        h4_s0->mi_row          = src->mi_row;
+        h4_s0->mi_col          = src->mi_col;
+        h4_s0->blk_data[0]     = src->blk_data[0];
+        h4_top->sub_tree[0]    = h4_s0;
+
+        PARTITION_TREE* h4_s1  = av2_alloc_ptree_node(h4_top, 1);
+        h4_s1->partition       = PARTITION_NONE;
+        h4_s1->region_type     = src->region_type;
+        h4_s1->chroma_ref_info = src->chroma_ref_info;
+        h4_s1->bsize           = av2_to_av1_bsize[h4_horz2];
+        h4_s1->mi_row          = src->mi_row + h4_qtr_h;
+        h4_s1->mi_col          = src->mi_col;
+        h4_s1->blk_data[0]     = src->blk_data[1];
+        h4_top->sub_tree[1]    = h4_s1;
+
+        PARTITION_TREE* h4_bot  = av2_alloc_ptree_node(dst, 1);
+        h4_bot->partition       = PARTITION_HORZ;
+        h4_bot->region_type     = src->region_type;
+        h4_bot->chroma_ref_info = src->chroma_ref_info;
+        h4_bot->bsize           = av2_to_av1_bsize[h4_horz1];
+        h4_bot->mi_row          = src->mi_row + h4_half_h;
+        h4_bot->mi_col          = src->mi_col;
+        dst->sub_tree[1]        = h4_bot;
+
+        PARTITION_TREE* h4_s2  = av2_alloc_ptree_node(h4_bot, 0);
+        h4_s2->partition       = PARTITION_NONE;
+        h4_s2->region_type     = src->region_type;
+        h4_s2->chroma_ref_info = src->chroma_ref_info;
+        h4_s2->bsize           = av2_to_av1_bsize[h4_horz2];
+        h4_s2->mi_row          = src->mi_row + h4_half_h;
+        h4_s2->mi_col          = src->mi_col;
+        h4_s2->blk_data[0]     = src->blk_data[2];
+        h4_bot->sub_tree[0]    = h4_s2;
+
+        // Strip 3 may be outside the frame boundary; omit the node in that case.
+        if (src->mi_row + 3 * h4_qtr_h < av2cm->mi_params.mi_rows) {
+            PARTITION_TREE* h4_s3  = av2_alloc_ptree_node(h4_bot, 1);
+            h4_s3->partition       = PARTITION_NONE;
+            h4_s3->region_type     = src->region_type;
+            h4_s3->chroma_ref_info = src->chroma_ref_info;
+            h4_s3->bsize           = av2_to_av1_bsize[h4_horz2];
+            h4_s3->mi_row          = src->mi_row + 3 * h4_qtr_h;
+            h4_s3->mi_col          = src->mi_col;
+            h4_s3->blk_data[0]     = src->blk_data[3];
+            h4_bot->sub_tree[1]    = h4_s3;
+        }
+
+    } else if (av1_partition == SV1_PARTITION_VERT_4) {
+        // VERT_4: four equal vertical strips arranged left-to-right.
+        //   blk_data[i] = strip i at (mi_row, mi_col + i*quarter_w), i = 0..3
+        // Only the last strip (i=3) may extend beyond the frame boundary (AV1 spec 5.11.4).
+        // AV2 tree: two nested PARTITION_VERT pairs.
+        //   dst  (PARTITION_VERT, bsize)
+        //   ├── v4_left  (PARTITION_VERT, vert1) → strip0, strip1
+        //   └── v4_right (PARTITION_VERT, vert1) → strip2, [strip3 if in bounds]
+        const BLOCK_SIZE v4_vert1  = get_partition_subsize(bsize, PARTITION_VERT);
+        const BLOCK_SIZE v4_vert2  = get_partition_subsize(v4_vert1, PARTITION_VERT);
+        const int        v4_qtr_w  = mi_size_wide[bsize] / 4;
+        const int        v4_half_w = mi_size_wide[bsize] / 2;
+        assert(av2_to_av1_bsize[v4_vert1] != SV1_BLOCK_INVALID);
+        assert(av2_to_av1_bsize[v4_vert2] != SV1_BLOCK_INVALID);
+
+        dst->partition = PARTITION_VERT;
+
+        PARTITION_TREE* v4_left  = av2_alloc_ptree_node(dst, 0);
+        v4_left->partition       = PARTITION_VERT;
+        v4_left->region_type     = src->region_type;
+        v4_left->chroma_ref_info = src->chroma_ref_info;
+        v4_left->bsize           = av2_to_av1_bsize[v4_vert1];
+        v4_left->mi_row          = src->mi_row;
+        v4_left->mi_col          = src->mi_col;
+        dst->sub_tree[0]         = v4_left;
+
+        PARTITION_TREE* v4_s0  = av2_alloc_ptree_node(v4_left, 0);
+        v4_s0->partition       = PARTITION_NONE;
+        v4_s0->region_type     = src->region_type;
+        v4_s0->chroma_ref_info = src->chroma_ref_info;
+        v4_s0->bsize           = av2_to_av1_bsize[v4_vert2];
+        v4_s0->mi_row          = src->mi_row;
+        v4_s0->mi_col          = src->mi_col;
+        v4_s0->blk_data[0]     = src->blk_data[0];
+        v4_left->sub_tree[0]   = v4_s0;
+
+        PARTITION_TREE* v4_s1  = av2_alloc_ptree_node(v4_left, 1);
+        v4_s1->partition       = PARTITION_NONE;
+        v4_s1->region_type     = src->region_type;
+        v4_s1->chroma_ref_info = src->chroma_ref_info;
+        v4_s1->bsize           = av2_to_av1_bsize[v4_vert2];
+        v4_s1->mi_row          = src->mi_row;
+        v4_s1->mi_col          = src->mi_col + v4_qtr_w;
+        v4_s1->blk_data[0]     = src->blk_data[1];
+        v4_left->sub_tree[1]   = v4_s1;
+
+        PARTITION_TREE* v4_right  = av2_alloc_ptree_node(dst, 1);
+        v4_right->partition       = PARTITION_VERT;
+        v4_right->region_type     = src->region_type;
+        v4_right->chroma_ref_info = src->chroma_ref_info;
+        v4_right->bsize           = av2_to_av1_bsize[v4_vert1];
+        v4_right->mi_row          = src->mi_row;
+        v4_right->mi_col          = src->mi_col + v4_half_w;
+        dst->sub_tree[1]          = v4_right;
+
+        PARTITION_TREE* v4_s2  = av2_alloc_ptree_node(v4_right, 0);
+        v4_s2->partition       = PARTITION_NONE;
+        v4_s2->region_type     = src->region_type;
+        v4_s2->chroma_ref_info = src->chroma_ref_info;
+        v4_s2->bsize           = av2_to_av1_bsize[v4_vert2];
+        v4_s2->mi_row          = src->mi_row;
+        v4_s2->mi_col          = src->mi_col + v4_half_w;
+        v4_s2->blk_data[0]     = src->blk_data[2];
+        v4_right->sub_tree[0]  = v4_s2;
+
+        // Strip 3 may be outside the frame boundary; omit the node in that case.
+        if (src->mi_col + 3 * v4_qtr_w < av2cm->mi_params.mi_cols) {
+            PARTITION_TREE* v4_s3  = av2_alloc_ptree_node(v4_right, 1);
+            v4_s3->partition       = PARTITION_NONE;
+            v4_s3->region_type     = src->region_type;
+            v4_s3->chroma_ref_info = src->chroma_ref_info;
+            v4_s3->bsize           = av2_to_av1_bsize[v4_vert2];
+            v4_s3->mi_row          = src->mi_row;
+            v4_s3->mi_col          = src->mi_col + 3 * v4_qtr_w;
+            v4_s3->blk_data[0]     = src->blk_data[3];
+            v4_right->sub_tree[1]  = v4_s3;
+        }
+
     } else {
-        // no NSQ shapes supported right now
         assert(av1_partition == SV1_PARTITION_NONE);
 
         // Partition is valid in AV2 at this bsize. Part none has no children.

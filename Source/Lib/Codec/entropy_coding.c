@@ -986,7 +986,7 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
 
     // below update of cb_offset done in encode_b() in libavm.
     const int plane_start = get_partition_plane_start(xd->tree_type);
-    const int plane_end = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+    const int plane_end   = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
     for (int plane = plane_start; plane < plane_end; ++plane) {
         if (plane == AVM_PLANE_Y) {
             x->mbmi_ext_frame->cb_offset[plane] += block_size_wide[bsize] * block_size_high[bsize];
@@ -3716,7 +3716,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         // Set neighbour info and block offset. Typically this is done in the coeff coding path
         // but that path is skipped when skip_txfm is true.
         const int plane_start = get_partition_plane_start(xd->tree_type);
-        const int plane_end = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+        const int plane_end   = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
         const int num_planes = av2_num_planes(cm);
         av2_reset_entropy_context(xd, bsize, num_planes);
         for (int plane = plane_start; plane < plane_end; ++plane) {
@@ -3744,7 +3744,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
 
         // TODO: Remove casting
-        if (svt_av2_allow_palette(pcs->ppcs->palette_level, (BlockSize)bsize)) {
+        if (svt_av2_allow_palette(pcs->ppcs->palette_level, av2_to_av1_bsize[bsize])) {
             // free ENCDEC palette info buffer
             assert(blk_ptr->palette_info->color_idx_map != NULL && "free palette:Null");
             SVT_FREE(blk_ptr->palette_info->color_idx_map);

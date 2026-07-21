@@ -851,7 +851,9 @@ typedef struct ModeDecisionContext {
     UvCtrls           uv_ctrls;
     uint8_t           unipred3x3_injection;
     Bipred3x3Controls bipred3x3_ctrls;
+#if !SHUT_REDUND_BLK
     uint8_t           redundant_blk;
+#endif
     uint8_t*          cfl_temp_luma_recon;
     uint16_t*         cfl_temp_luma_recon16bit;
     bool              blk_skip_decision;

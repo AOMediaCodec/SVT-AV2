@@ -31,6 +31,14 @@
 extern "C" {
 #endif
 
+// Temporary, until AV1 bsize type is removed
+static const BlockSize av2_to_av1_bsize[BLOCK_SIZES_ALL] = {
+    SV1_BLOCK_4X4,     SV1_BLOCK_4X8,     SV1_BLOCK_8X4,     SV1_BLOCK_8X8,     SV1_BLOCK_8X16,    SV1_BLOCK_16X8,
+    SV1_BLOCK_16X16,   SV1_BLOCK_16X32,   SV1_BLOCK_32X16,   SV1_BLOCK_32X32,   SV1_BLOCK_32X64,   SV1_BLOCK_64X32,
+    SV1_BLOCK_64X64,   SV1_BLOCK_64X128,  SV1_BLOCK_128X64,  SV1_BLOCK_128X128, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID,
+    SV1_BLOCK_INVALID, SV1_BLOCK_4X16,    SV1_BLOCK_16X4,    SV1_BLOCK_8X32,    SV1_BLOCK_32X8,    SV1_BLOCK_16X64,
+    SV1_BLOCK_64X16,   SV1_BLOCK_INVALID, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID, SV1_BLOCK_INVALID};
+
 /**************************************
  * Extern Function Declarations
  **************************************/

@@ -5935,10 +5935,10 @@ void svt_aom_sig_deriv_enc_dec_common(SequenceControlSet* scs, PictureControlSet
     set_depth_removal_level_controls(pcs, ctx, pcs->pic_depth_removal_level);
 
 #if NSQ_FOR_COMP_SB
-    uint8_t nsq_geom_lvl =
-        (pcs->ppcs->sb_geom[ctx->sb_index].height == scs->super_block_size &&
-        pcs->ppcs->sb_geom[ctx->sb_index].width == scs->super_block_size) ?
-        pcs->nsq_geom_level : 0;
+    uint8_t nsq_geom_lvl = (pcs->ppcs->sb_geom[ctx->sb_index].height == scs->super_block_size &&
+                            pcs->ppcs->sb_geom[ctx->sb_index].width == scs->super_block_size)
+        ? pcs->nsq_geom_level
+        : 0;
     svt_aom_set_nsq_geom_ctrls(ctx, nsq_geom_lvl, NULL, NULL, NULL);
 #else
     svt_aom_set_nsq_geom_ctrls(ctx, pcs->nsq_geom_level, NULL, NULL, NULL);
@@ -6049,12 +6049,14 @@ void svt_aom_sig_deriv_enc_dec_default(PictureControlSet* pcs, ModeDecisionConte
     }
 
     set_rdoq_controls(ctx, rdoq_level);
+#if !SHUT_REDUND_BLK
     // There are only redundant blocks when HVA_HVB shapes are used
     if (pd_pass == PD_PASS_0 || !ctx->nsq_geom_ctrls.allow_HVA_HVB) {
         ctx->redundant_blk = false;
     } else {
         ctx->redundant_blk = true;
     }
+#endif
     uint8_t depth_early_exit_lvl = 0;
     if (pd_pass == PD_PASS_0) {
         depth_early_exit_lvl = 1;
@@ -6248,12 +6250,14 @@ void svt_aom_sig_deriv_enc_dec_rtc(PictureControlSet* pcs, ModeDecisionContext* 
     }
 
     set_rdoq_controls(ctx, rdoq_level);
+#if !SHUT_REDUND_BLK
     // There are only redundant blocks when HVA_HVB shapes are used
     if (pd_pass == PD_PASS_0 || !ctx->nsq_geom_ctrls.allow_HVA_HVB) {
         ctx->redundant_blk = false;
     } else {
         ctx->redundant_blk = true;
     }
+#endif
     uint8_t depth_early_exit_lvl = 0;
     if (pd_pass == PD_PASS_0) {
         depth_early_exit_lvl = 1;
@@ -6438,12 +6442,14 @@ void svt_aom_sig_deriv_enc_dec_allintra(PictureControlSet* pcs, ModeDecisionCont
     }
 
     set_rdoq_controls(ctx, rdoq_level);
+#if !SHUT_REDUND_BLK
     // There are only redundant blocks when HVA_HVB shapes are used
     if (pd_pass == PD_PASS_0 || !ctx->nsq_geom_ctrls.allow_HVA_HVB) {
         ctx->redundant_blk = false;
     } else {
         ctx->redundant_blk = true;
     }
+#endif
     uint8_t depth_early_exit_lvl = 0;
     if (pd_pass == PD_PASS_0) {
         depth_early_exit_lvl = 1;

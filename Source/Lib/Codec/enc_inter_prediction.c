@@ -2328,8 +2328,8 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
         //Convert the 16-bit AVM prediction output back to the 8-bit SVT pred buffer
         //so that downstream rate/distortion logic can consume it normally.
         {
-            const int bw = SV1_block_size_wide[bsize];
-            const int bh = SV1_block_size_high[bsize];
+            const int bw = block_size_wide[bsize];
+            const int bh = block_size_high[bsize];
             for (int plane = plane_from; plane <= plane_to; ++plane) {
                 const int ss = (plane > 0) ? 1 : 0;
                 const int pw = bw >> ss;
