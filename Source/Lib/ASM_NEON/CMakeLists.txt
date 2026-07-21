@@ -23,6 +23,7 @@ target_sources(
   PUBLIC av1_quantize_neon.c
   PUBLIC blend_a64_mask_neon.c
   PUBLIC block_error_neon.c
+  PUBLIC cdef_block_neon.c
   PUBLIC cfl_neon.c
   PUBLIC compound_convolve_neon.c
   PUBLIC compute_sad_neon.c
@@ -74,6 +75,8 @@ target_include_directories(
   ASM_NEON
   PRIVATE ${PROJECT_SOURCE_DIR}/Source/API/
   PRIVATE ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
+  PRIVATE ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat
+  PRIVATE ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat/avm_dsp
   PRIVATE ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
   PRIVATE ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_NEON/)
 # Causes the files to be explicitly compiled with `-x c`, which is wrong.

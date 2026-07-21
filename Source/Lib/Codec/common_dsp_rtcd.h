@@ -48,6 +48,69 @@ RTCD_EXTERN void(*svt_av2_copy_wxh_8bit)(uint8_t *src, uint32_t src_stride, uint
 void svt_av2_copy_wxh_16bit_c(uint16_t *src, uint32_t src_stride, uint16_t *dst, uint32_t dst_stride, uint32_t height, uint32_t width);
 RTCD_EXTERN void(*svt_av2_copy_wxh_16bit)(uint16_t *src, uint32_t src_stride, uint16_t *dst, uint32_t dst_stride, uint32_t height, uint32_t width);
 
+// CDEF direction search / filtering, ported from AVM.
+int av2_cdef_find_dir_c(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+int av2_cdef_find_dir_sse2(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+int av2_cdef_find_dir_ssse3(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+int av2_cdef_find_dir_sse4_1(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+int av2_cdef_find_dir_avx2(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+int av2_cdef_find_dir_neon(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+RTCD_EXTERN int(*av2_cdef_find_dir)(const uint16_t *img, int stride, int32_t *var, int coeff_shift);
+
+void av2_cdef_find_dir_dual_c(const uint16_t *img1, const uint16_t *img2, int stride, int32_t *var1, int32_t *var2, int coeff_shift, int *out1, int *out2);
+void av2_cdef_find_dir_dual_sse2(const uint16_t *img1, const uint16_t *img2, int stride, int32_t *var1, int32_t *var2, int coeff_shift, int *out1, int *out2);
+void av2_cdef_find_dir_dual_ssse3(const uint16_t *img1, const uint16_t *img2, int stride, int32_t *var1, int32_t *var2, int coeff_shift, int *out1, int *out2);
+void av2_cdef_find_dir_dual_sse4_1(const uint16_t *img1, const uint16_t *img2, int stride, int32_t *var1, int32_t *var2, int coeff_shift, int *out1, int *out2);
+void av2_cdef_find_dir_dual_avx2(const uint16_t *img1, const uint16_t *img2, int stride, int32_t *var1, int32_t *var2, int coeff_shift, int *out1, int *out2);
+void av2_cdef_find_dir_dual_neon(const uint16_t *img1, const uint16_t *img2, int stride, int32_t *var1, int32_t *var2, int coeff_shift, int *out1, int *out2);
+RTCD_EXTERN void(*av2_cdef_find_dir_dual)(const uint16_t *img1, const uint16_t *img2, int stride, int32_t *var1, int32_t *var2, int coeff_shift, int *out1, int *out2);
+
+void av2_cdef_filter_16_0_c(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_0_sse2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_0_ssse3(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_0_sse4_1(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_0_avx2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_0_neon(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+RTCD_EXTERN void(*av2_cdef_filter_16_0)(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+
+void av2_cdef_filter_16_1_c(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_1_sse2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_1_ssse3(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_1_sse4_1(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_1_avx2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_1_neon(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+RTCD_EXTERN void(*av2_cdef_filter_16_1)(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+
+void av2_cdef_filter_16_2_c(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_2_sse2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_2_ssse3(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_2_sse4_1(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_2_avx2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_2_neon(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+RTCD_EXTERN void(*av2_cdef_filter_16_2)(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+
+void av2_cdef_filter_16_3_c(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_3_sse2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_3_ssse3(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_3_sse4_1(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_3_avx2(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+void av2_cdef_filter_16_3_neon(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+RTCD_EXTERN void(*av2_cdef_filter_16_3)(uint16_t *const dst16, int dstride, const uint16_t *in, int pri_strength, int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift, int block_width, int block_height);
+
+void av2_cdef_copy_rect8_16bit_to_16bit_c(uint16_t *const dst, int dstride, const uint16_t *src, int sstride, int v, int h);
+void av2_cdef_copy_rect8_16bit_to_16bit_sse2(uint16_t *const dst, int dstride, const uint16_t *src, int sstride, int v, int h);
+void av2_cdef_copy_rect8_16bit_to_16bit_ssse3(uint16_t *const dst, int dstride, const uint16_t *src, int sstride, int v, int h);
+void av2_cdef_copy_rect8_16bit_to_16bit_sse4_1(uint16_t *const dst, int dstride, const uint16_t *src, int sstride, int v, int h);
+void av2_cdef_copy_rect8_16bit_to_16bit_avx2(uint16_t *const dst, int dstride, const uint16_t *src, int sstride, int v, int h);
+void av2_cdef_copy_rect8_16bit_to_16bit_neon(uint16_t *const dst, int dstride, const uint16_t *src, int sstride, int v, int h);
+RTCD_EXTERN void(*av2_cdef_copy_rect8_16bit_to_16bit)(uint16_t *const dst, int dstride, const uint16_t *src, int sstride, int v, int h);
+
+// CDEF RD search MSE helper, ported from AVM.
+uint64_t avm_mse_wxh_16bit_highbd_c(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
+uint64_t avm_mse_wxh_16bit_highbd_sse2(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
+uint64_t avm_mse_wxh_16bit_highbd_avx2(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
+RTCD_EXTERN uint64_t(*avm_mse_wxh_16bit_highbd)(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
+
 void svt_aom_blend_a64_mask_c(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, uint32_t mask_stride, int w, int h, int subx, int suby);
 RTCD_EXTERN void(*svt_aom_blend_a64_mask)(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, uint32_t mask_stride, int w, int h, int subx, int suby);
 void svt_aom_highbd_blend_a64_mask_c(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, uint32_t mask_stride, int w, int h, int subx, int suby, int bd);

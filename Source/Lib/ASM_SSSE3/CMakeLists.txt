@@ -14,6 +14,8 @@
 # Include Encoder Subdirectories
 include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/
+    ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat
+    ${PROJECT_SOURCE_DIR}/Source/Lib/Codec/avm_compat/avm_dsp
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSE2/
     ${PROJECT_SOURCE_DIR}/Source/Lib/ASM_SSSE3/
@@ -30,6 +32,7 @@ endif()
 set(all_files
     aom_subpixel_8t_intrin_ssse3.c
     av1_inv_txfm_ssse3.c
+    cdef_block_ssse3.c
     av1_inv_txfm_ssse3.h
     highbd_convolve_2d_ssse3.c
     highbd_convolve_ssse3.c
