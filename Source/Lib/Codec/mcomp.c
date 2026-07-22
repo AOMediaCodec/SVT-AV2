@@ -40,30 +40,30 @@
 #define PIXEL_TRANSFORM_ERROR_SCALE 4
 
 static INLINE int svt_mv_err_cost(const Mv* mv, const Mv* ref_mv, const int* mvjcost, const int* const mvcost[2],
-                                  int error_per_bit, MV_COST_TYPE mv_cost_type) {
+                                  int error_per_bit, SV1_MV_COST_TYPE mv_cost_type) {
     const Mv diff     = {{mv->x - ref_mv->x, mv->y - ref_mv->y}};
     const Mv abs_diff = {{abs(diff.x), abs(diff.y)}};
 
     switch (mv_cost_type) {
-    case MV_COST_ENTROPY:
+    case SV1_MV_COST_ENTROPY:
         if (mvcost) {
             return (int)ROUND_POWER_OF_TWO_64(
                 (int64_t)svt_mv_cost(&diff, mvjcost, mvcost) * error_per_bit,
                 RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
         }
         return 0;
-    case MV_COST_L1_LOWRES:
+    case SV1_MV_COST_L1_LOWRES:
         return (SSE_LAMBDA_LOWRES * (abs_diff.y + abs_diff.x)) >> 3;
-    case MV_COST_L1_MIDRES:
+    case SV1_MV_COST_L1_MIDRES:
         return (SSE_LAMBDA_MIDRES * (abs_diff.y + abs_diff.x)) >> 3;
-    case MV_COST_L1_HDRES:
+    case SV1_MV_COST_L1_HDRES:
         return (SSE_LAMBDA_HDRES * (abs_diff.y + abs_diff.x)) >> 3;
-    case MV_COST_OPT: {
+    case SV1_MV_COST_OPT: {
         return (int)ROUND_POWER_OF_TWO_64(
             (int64_t)((abs_diff.y + abs_diff.x) << 8) * error_per_bit,
             RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT + PIXEL_TRANSFORM_ERROR_SCALE);
     }
-    case MV_COST_NONE:
+    case SV1_MV_COST_NONE:
         return 0;
     default:
         assert(0 && "Invalid rd_cost_type");
@@ -110,11 +110,11 @@ static INLINE const uint8_t* svt_get_buf_from_mv(const struct svt_buf_2d* buf, c
 
 // Calculates the variance of prediction residue.
 static int svt_upsampled_pref_error(MacroBlockD* xd, const struct Av1Common* const cm, const Mv* this_mv,
-                                    const SUBPEL_SEARCH_VAR_PARAMS* var_params, unsigned int* sse) {
+                                    const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params, unsigned int* sse) {
     const AomVarianceFnPtr*  vfp                = var_params->vfp;
     const SUBPEL_SEARCH_TYPE subpel_search_type = var_params->subpel_search_type;
 
-    const MSBuffers* ms_buffers  = &var_params->ms_buffers;
+    const SV1_MSBuffers* ms_buffers  = &var_params->ms_buffers;
     const uint8_t*   src         = ms_buffers->src->buf;
     const uint8_t*   ref         = svt_get_buf_from_mv(ms_buffers->ref, *this_mv);
     const int        src_stride  = ms_buffers->src->stride;
@@ -153,11 +153,11 @@ static int svt_upsampled_pref_error(MacroBlockD* xd, const struct Av1Common* con
 
 // Estimates the variance of prediction residue using bilinear filter for fast
 // search.
-static INLINE int svt_estimated_pref_error(const Mv* this_mv, const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+static INLINE int svt_estimated_pref_error(const Mv* this_mv, const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                            unsigned int* sse) {
     const AomVarianceFnPtr* vfp = var_params->vfp;
 
-    const MSBuffers* ms_buffers = &var_params->ms_buffers;
+    const SV1_MSBuffers* ms_buffers = &var_params->ms_buffers;
     const uint8_t*   src        = ms_buffers->src->buf;
     const uint8_t*   ref        = svt_get_buf_from_mv(ms_buffers->ref, *this_mv);
     const int        src_stride = ms_buffers->src->stride;
@@ -175,7 +175,7 @@ static INLINE int svt_estimated_pref_error(const Mv* this_mv, const SUBPEL_SEARC
 // it uses bilinear filter to estimate the prediction.
 static INLINE unsigned int svt_check_better_fast(MacroBlockD* xd, const struct Av1Common* const cm, const Mv* this_mv,
                                                  Mv* best_mv, const SubpelMvLimits* mv_limits,
-                                                 const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+                                                 const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                  const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                  unsigned int* sse1, int* distortion, int* has_better_mv,
                                                  int is_scaled) {
@@ -184,7 +184,7 @@ static INLINE unsigned int svt_check_better_fast(MacroBlockD* xd, const struct A
         unsigned int sse;
         int          thismse;
         cost = svt_mv_err_cost_(this_mv, mv_cost_params);
-        if (mv_cost_params->mv_cost_type == MV_COST_OPT) {
+        if (mv_cost_params->mv_cost_type == SV1_MV_COST_OPT) {
             int64_t bestcost = *distortion + cost;
             if (bestcost > (((int64_t)*besterr * (int64_t)mv_cost_params->early_exit_th) / 1000)) {
                 return (uint32_t)bestcost;
@@ -218,7 +218,7 @@ static INLINE unsigned int svt_check_better_fast(MacroBlockD* xd, const struct A
 // both prediction error and residue into account.
 static AOM_FORCE_INLINE unsigned int svt_check_better(MacroBlockD* xd, const struct Av1Common* const cm,
                                                       const Mv* this_mv, Mv* best_mv, const SubpelMvLimits* mv_limits,
-                                                      const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+                                                      const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                       const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                       unsigned int* sse1, int* distortion, int* is_better) {
     unsigned int cost;
@@ -255,7 +255,7 @@ static INLINE Mv get_best_diag_step(int step_size, unsigned int left_cost, unsig
 
 static AOM_FORCE_INLINE Mv svt_first_level_check(MacroBlockD* xd, const struct Av1Common* const cm, const Mv this_mv,
                                                  Mv* best_mv, const int hstep, const SubpelMvLimits* mv_limits,
-                                                 const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+                                                 const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                  const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                  unsigned int* sse1, int* distortion) {
     int      dummy     = 0;
@@ -289,7 +289,7 @@ static AOM_FORCE_INLINE Mv svt_first_level_check(MacroBlockD* xd, const struct A
 static AOM_FORCE_INLINE void svt_second_level_check_v2(MacroBlockD* xd, const struct Av1Common* const cm,
                                                        const Mv this_mv, Mv diag_step, Mv* best_mv,
                                                        const SubpelMvLimits*           mv_limits,
-                                                       const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+                                                       const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                        const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                        unsigned int* sse1, int* distortion, int is_scaled) {
     assert(best_mv->y == this_mv.y + diag_step.y || best_mv->x == this_mv.x + diag_step.x);
@@ -348,10 +348,10 @@ static AOM_FORCE_INLINE void svt_second_level_check_v2(MacroBlockD* xd, const st
 }
 
 // Gets the error at the beginning when the mv has fullpel precision
-static unsigned int svt_upsampled_setup_center_error(const Mv* bestmv, const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+static unsigned int svt_upsampled_setup_center_error(const Mv* bestmv, const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                      const svt_mv_cost_param* mv_cost_params,
                                                      unsigned int*            distortion) {
-    const MSBuffers* ms_buffers = &var_params->ms_buffers;
+    const SV1_MSBuffers* ms_buffers = &var_params->ms_buffers;
     const uint8_t*   ref        = svt_get_buf_from_mv(ms_buffers->ref, *bestmv);
     *distortion                 = var_params->vfp->vf(
         ref, ms_buffers->ref->stride, ms_buffers->src->buf, ms_buffers->src->stride, distortion);
@@ -363,7 +363,7 @@ static unsigned int svt_upsampled_setup_center_error(const Mv* bestmv, const SUB
 // calculation.
 static AOM_FORCE_INLINE Mv first_level_check_fast(MacroBlockD* xd, const struct Av1Common* const cm, const Mv this_mv,
                                                   Mv* best_mv, int hstep, const SubpelMvLimits* mv_limits,
-                                                  const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+                                                  const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                   const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                   unsigned int orgerr, unsigned int* sse1, int* distortion,
                                                   int is_scaled) {
@@ -422,7 +422,7 @@ static AOM_FORCE_INLINE Mv first_level_check_fast(MacroBlockD* xd, const struct 
 static AOM_FORCE_INLINE void second_level_check_fast(MacroBlockD* xd, const struct Av1Common* const cm,
                                                      const Mv this_mv, const Mv diag_step, Mv* best_mv, int hstep,
                                                      const SubpelMvLimits*           mv_limits,
-                                                     const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+                                                     const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                      const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                      unsigned int* sse1, int* distortion, int is_scaled) {
     assert(diag_step.y == hstep || diag_step.y == -hstep);
@@ -558,7 +558,7 @@ static AOM_FORCE_INLINE void second_level_check_fast(MacroBlockD* xd, const stru
 // diagonal/chess-pattern searches in the best quadrant.
 static AOM_FORCE_INLINE void two_level_checks_fast(MacroBlockD* xd, const struct Av1Common* const cm, const Mv this_mv,
                                                    Mv* best_mv, int hstep, const SubpelMvLimits* mv_limits,
-                                                   const SUBPEL_SEARCH_VAR_PARAMS* var_params,
+                                                   const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                    const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                    unsigned int orgerr, unsigned int* sse1, int* distortion, int iters,
                                                    int is_scaled) {
@@ -597,7 +597,7 @@ static AOM_FORCE_INLINE void two_level_checks_fast(MacroBlockD* xd, const struct
 extern const uint8_t svt_aom_eb_av1_var_offs[MAX_SB_SIZE];
 
 int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
-                                            SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
+                                            SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
                                             int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
                                             uint8_t early_neigh_check_exit) {
     (void)ictx;
@@ -607,7 +607,7 @@ int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
     const int                       iters_per_step = ms_params->iters_per_step;
     const SubpelMvLimits*           mv_limits      = &ms_params->mv_limits;
     const svt_mv_cost_param*        mv_cost_params = &ms_params->mv_cost_params;
-    const SUBPEL_SEARCH_VAR_PARAMS* var_params     = &ms_params->var_params;
+    const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params     = &ms_params->var_params;
     int                             hstep          = INIT_SUBPEL_STEP_SIZE; // Step size, initialized to 4/8=1/2 pel
     unsigned int                    besterr;
     unsigned int                    org_error;
@@ -639,7 +639,7 @@ int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
     }
     // Exit subpel search if the variance of the full-pel predicted samples is low (i.e. where likely interpolation will not modify the integer samples)
     if (ms_params->pred_variance_th) {
-        const MSBuffers*   ms_buffers = &var_params->ms_buffers;
+        const SV1_MSBuffers*   ms_buffers = &var_params->ms_buffers;
         const uint8_t*     ref        = svt_get_buf_from_mv(ms_buffers->ref, *bestmv);
         unsigned int       sse;
         const unsigned int var = var_params->vfp->vf(ref, ms_buffers->ref->stride, svt_aom_eb_av1_var_offs, 0, &sse);
@@ -688,7 +688,7 @@ int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
 }
 
 int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
-                                     SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
+                                     SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
                                      unsigned int* sse1, int qp, BlockSize bsize, uint8_t early_neigh_check_exit) {
     ModeDecisionContext* ctx            = (ModeDecisionContext*)ictx;
     const int            allow_hp       = ms_params->allow_hp;
@@ -696,7 +696,7 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
     const int            iters_per_step = ms_params->iters_per_step;
 
     svt_mv_cost_param*              mv_cost_params = &ms_params->mv_cost_params;
-    const SUBPEL_SEARCH_VAR_PARAMS* var_params     = &ms_params->var_params;
+    const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params     = &ms_params->var_params;
     const SubpelMvLimits*           mv_limits      = &ms_params->mv_limits;
 
     // How many steps to take. A round of 0 means fullpel search only, 1 means
@@ -742,7 +742,7 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
     }
     // Exit subpel search if the variance of the full-pel predicted samples is low (i.e. where likely interpolation will not modify the integer samples)
     if (ms_params->pred_variance_th) {
-        const MSBuffers*   ms_buffers = &var_params->ms_buffers;
+        const SV1_MSBuffers*   ms_buffers = &var_params->ms_buffers;
         const uint8_t*     ref        = svt_get_buf_from_mv(ms_buffers->ref, *bestmv);
         unsigned int       sse;
         const unsigned int var = var_params->vfp->vf(ref, ms_buffers->ref->stride, svt_aom_eb_av1_var_offs, 0, &sse);

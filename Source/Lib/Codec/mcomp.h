@@ -27,19 +27,19 @@ extern "C" {
 // =============================================================================
 
 enum {
-    MV_COST_ENTROPY, // Use the entropy rate of the mv as the cost
-    MV_COST_L1_LOWRES, // Use the l1 norm of the mv as the cost (<480p)
-    MV_COST_L1_MIDRES, // Use the l1 norm of the mv as the cost (>=480p)
-    MV_COST_L1_HDRES, // Use the l1 norm of the mv as the cost (>=720p)
-    MV_COST_OPT,
-    MV_COST_NONE // Use 0 as as cost irrespective of the current mv
-} UENUM1BYTE(MV_COST_TYPE);
+    SV1_MV_COST_ENTROPY, // Use the entropy rate of the mv as the cost
+    SV1_MV_COST_L1_LOWRES, // Use the l1 norm of the mv as the cost (<480p)
+    SV1_MV_COST_L1_MIDRES, // Use the l1 norm of the mv as the cost (>=480p)
+    SV1_MV_COST_L1_HDRES, // Use the l1 norm of the mv as the cost (>=720p)
+    SV1_MV_COST_OPT,
+    SV1_MV_COST_NONE // Use 0 as as cost irrespective of the current mv
+} UENUM1BYTE(SV1_MV_COST_TYPE);
 
 typedef struct svt_mv_cost_param {
     // The reference mv used to compute the mv cost
     const Mv*    ref_mv;
     Mv           full_ref_mv;
-    MV_COST_TYPE mv_cost_type;
+    SV1_MV_COST_TYPE mv_cost_type;
     const int*   mvjcost;
     const int*   mvcost[2];
     int          error_per_bit;
@@ -64,7 +64,8 @@ typedef struct {
 
     // The source and predictors/mask used by translational search
     svt_buf_2d* src;
-} MSBuffers;
+} SV1_MSBuffers;
+
 
 // =============================================================================
 //  Subpixel Motion Search
@@ -75,12 +76,12 @@ typedef struct {
     SUBPEL_SEARCH_TYPE subpel_search_type;
 
     // Source and reference buffers
-    MSBuffers ms_buffers;
+    SV1_MSBuffers ms_buffers;
 
     int w, h;
     int32_t
         bias_fp; // Bias towards fpel at the MD subpel-search: apply a penalty to the cost of fractional positions during the subpel-search each time we check against a full-pel MV
-} SUBPEL_SEARCH_VAR_PARAMS;
+} SV1_SUBPEL_SEARCH_VAR_PARAMS;
 
 // This struct holds subpixel motion search parameters that should be constant
 // during the search
@@ -101,11 +102,12 @@ typedef struct {
     svt_mv_cost_param mv_cost_params;
 
     // Distortion calculation params
-    SUBPEL_SEARCH_VAR_PARAMS var_params;
-} SUBPEL_MOTION_SEARCH_PARAMS;
+    SV1_SUBPEL_SEARCH_VAR_PARAMS var_params;
+} SV1_SUBPEL_MOTION_SEARCH_PARAMS;
+
 
 typedef int(fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
-                                   SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
+                                   SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
                                    unsigned int* sse1, int qp, BlockSize bsize, uint8_t is_intra_bordered);
 extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree;
 extern fractional_mv_step_fp svt_av2_find_best_sub_pixel_tree_pruned;

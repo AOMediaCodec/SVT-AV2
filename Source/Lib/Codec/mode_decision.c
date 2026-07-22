@@ -42,14 +42,7 @@
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/warp_motion2.h"
-
-//TODO move to a header
-int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
-                       MB_MODE_INFO *mbmi,
-                       //const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-                       const ModeCosts *mode_costs,
-                      // warp_mode_info_array *prev_best_models,
-                       WARP_CANDIDATE *warp_param_stack);
+#include "avm_compat/av2/encoder/mcomp2.h"
 
 void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
 void               get_uv_intra_mode_set(MB_MODE_INFO* mi);
@@ -106,59 +99,6 @@ static const uint32_t intra_luma_to_chroma[SV1_INTRA_MODES] = {
     UV_PAETH_PRED, // Predict from the direction of smallest gradient
 };
 
-static int av2_pick_warp_delta_simple(const AV2_COMMON *cm, MACROBLOCKD *xd,
-                                      MB_MODE_INFO *mbmi,
-                                      WARP_CANDIDATE *warp_param_stack) {
-    WarpedMotionParams params;
-    WarpedMotionParams base_params;
-    int_mv center_mv;
-    int step_size = 0;
-    int max_coded_index = 0;
-
-    av2_get_warp_base_params(cm, mbmi, &base_params, &center_mv, warp_param_stack);
-    params = base_params;
-    get_warp_model_steps(mbmi, &step_size, &max_coded_index);
-
-    if (!mbmi->six_param_warp_model_flag) {
-        params.wmtype = ROTZOOM;
-        params.wmmat[4] = -params.wmmat[3];
-        params.wmmat[5] = params.wmmat[2];
-    }
-
-    av2_reduce_warp_model(&params);
-
-    const int max_warp_delta_value = step_size * max_coded_index;
-    for (int param_index = 2;
-         param_index < (mbmi->six_param_warp_model_flag ? 6 : 4);
-         ++param_index) {
-        int delta = params.wmmat[param_index] - base_params.wmmat[param_index];
-        int round_offset = step_size >> 1;
-        int snapped_delta =
-            ((abs(delta) + round_offset) / step_size) * step_size;
-        if (snapped_delta > max_warp_delta_value) {
-            snapped_delta = max_warp_delta_value;
-        }
-        if (delta < 0) {
-            snapped_delta = -snapped_delta;
-        }
-        params.wmmat[param_index] = base_params.wmmat[param_index] + snapped_delta;
-    }
-    if (!mbmi->six_param_warp_model_flag) {
-        params.wmmat[4] = -params.wmmat[3];
-        params.wmmat[5] = params.wmmat[2];
-    }
-
-    av2_get_shear_params(&params, NULL);
-    av2_set_warp_translation(xd->mi_row,
-                             xd->mi_col,
-                             mbmi->sb_type[PLANE_TYPE_Y],
-                             center_mv.as_mv,
-                             &params);
-
-    mbmi->wm_params[0] = params;
-    mbmi->wm_params[0].invalid = 0;
-    return av2_is_warp_model_reduced(&mbmi->wm_params[0]);
-}
 
 #define INC_MD_CAND_CNT(cnt, max_can_count)                  \
     MULTI_LINE_MACRO_BEGIN                                   \
@@ -1730,8 +1670,9 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 } else {
                     cand->mbmi.six_param_warp_model_flag =
                         get_default_six_param_flag(cm, &cand->mbmi);
+                    const SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0} ;
                     valid = av2_pick_warp_delta(
-                        cm, xd, &cand->mbmi, /*&ms_params,*/ &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/   
+                        cm, xd, &cand->mbmi, &ms_params, &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/   
                         xd->warp_param_stack[av2_ref_frame_type(cand->mbmi.ref_frame)]);
                 }
 

@@ -409,7 +409,7 @@ static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const
     If MV_COST_ENTROPY is to be used, must assign TPL its own mv cost arrays to avoid overwriting MD data and causing a r2r.
     MV_COST_ENTROPY could only help if mvjcost and mvcost are not all zeroes (otherwise it's the same as MV_COST_NONE).
     */
-    mv_cost_params->mv_cost_type = MV_COST_NONE;
+    mv_cost_params->mv_cost_type = SV1_MV_COST_NONE;
     mv_cost_params->mvjcost      = NULL;
     mv_cost_params->mvcost[0]    = NULL;
     mv_cost_params->mvcost[1]    = NULL;
@@ -444,8 +444,8 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     Mv ref_mv;
     ref_mv.as_int = 0;
     // High level params
-    SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
-    SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
+    SV1_SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
+    SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
 
     ms_params->allow_hp       = 0; // Allow MAX QUARTER_PEL because pcs->frm_hdr.allow_high_precision_mv is not set yet
     ms_params->forced_stop    = pcs->tpl_ctrls.subpel_depth;
@@ -480,7 +480,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     ms_params->var_params.h                  = SV1_block_size_high[block_size];
 
     // Ref and src buffers
-    MSBuffers* ms_buffers       = &ms_params->var_params.ms_buffers;
+    SV1_MSBuffers* ms_buffers       = &ms_params->var_params.ms_buffers;
     int32_t    ref_origin_index = mb_origin_x + (mb_origin_y)*ref_pic->y_stride;
 
     // Ref buffer

@@ -24,6 +24,17 @@ extern "C" {
 #endif
 
 /* clang-format off */
+
+//---from block.h
+enum {
+  MV_COST_ENTROPY,    // Use the entropy rate of the mv as the cost
+  MV_COST_L1_LOWRES,  // Use the l1 norm of the mv as the cost (<480p)
+  MV_COST_L1_MIDRES,  // Use the l1 norm of the mv as the cost (>=480p)
+  MV_COST_L1_HDRES,   // Use the l1 norm of the mv as the cost (>=720p)
+  MV_COST_NONE        // Use 0 as as cost irrespective of the current mv
+} UENUM1BYTE(MV_COST_TYPE);
+//---from block.h
+
 //// The maximum number of steps in a step search given the largest
 //// allowed initial step
 //#define MAX_MVSEARCH_STEPS 13
@@ -72,20 +83,20 @@ extern "C" {
 //
 //struct AV2_COMP;
 //struct SPEED_FEATURES;
-//
-//typedef struct {
-//  // The reference mv used to compute the mv cost
-//  const MV *ref_mv;
-//  FULLPEL_MV full_ref_mv;
-//  MV_COST_TYPE mv_cost_type;
-//  // Stores the entropy table needed to signal an mv. Includes the joint-mv cost
-//  // and the diff cost.
-//  const MvCosts *mv_costs;
-//  MvSubpelPrecision pb_mv_precision;
-//  int is_adaptive_mvd;
-//  int is_ibc_cost;
-//} MV_COST_PARAMS;
-//
+
+typedef struct {
+ // The reference mv used to compute the mv cost
+ const MV *ref_mv;
+ FULLPEL_MV full_ref_mv;
+ MV_COST_TYPE mv_cost_type;
+ // Stores the entropy table needed to signal an mv. Includes the joint-mv cost
+ // and the diff cost.
+ const MvCosts *mv_costs;
+ MvSubpelPrecision pb_mv_precision;
+ int is_adaptive_mvd;
+ int is_ibc_cost;
+} MV_COST_PARAMS;
+
 //int av2_mv_sign_cost(const int sign, const int comp, const MvCosts *mv_costs,
 //                     int weight, int round_bit, const int is_adaptive_mvd);
 //
@@ -106,18 +117,18 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
 //// =============================================================================
 ////  Motion Search
 //// =============================================================================
-//typedef struct {
-//  // The reference buffer
-//  const struct buf_2d *ref;
-//
-//  // The source and predictors/mask used by translational search
-//  const struct buf_2d *src;
-//  const uint16_t *second_pred;
-//  const uint8_t *mask;
-//  int mask_stride;
-//  int inv_mask;
-//} MSBuffers;
-//
+typedef struct {
+ // The reference buffer
+ const struct buf_2d *ref;
+
+ // The source and predictors/mask used by translational search
+ const struct buf_2d *src;
+ const uint16_t *second_pred;
+ const uint8_t *mask;
+ int mask_stride;
+ int inv_mask;
+} MSBuffers;
+
 //static INLINE void av2_set_ms_compound_refs(MSBuffers *ms_buffers,
 //                                            const uint16_t *second_pred,
 //                                            const uint8_t *mask,
@@ -371,31 +382,31 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
 //  HALF_PEL,
 //  FULL_PEL
 //} UENUM1BYTE(SUBPEL_FORCE_STOP);
-//
-//typedef struct {
-//  const avm_variance_fn_ptr_t *vfp;
-//  SUBPEL_SEARCH_TYPE subpel_search_type;
-//  // Source and reference buffers
-//  MSBuffers ms_buffers;
-//  int w, h;
-//} SUBPEL_SEARCH_VAR_PARAMS;
-//
-//// This struct holds subpixel motion search parameters that should be constant
-//// during the search
-//typedef struct {
-//  // High level motion search settings
-//  const int *cost_list;
-//  SUBPEL_FORCE_STOP forced_stop;
-//  int iters_per_step;
-//  SubpelMvLimits mv_limits;
-//
-//  // For calculating mv cost
-//  MV_COST_PARAMS mv_cost_params;
-//
-//  // Distortion calculation params
-//  SUBPEL_SEARCH_VAR_PARAMS var_params;
-//} SUBPEL_MOTION_SEARCH_PARAMS;
-//
+
+typedef struct {
+ const void /*avm_variance_fn_ptr_t*/ *vfp;
+ SUBPEL_SEARCH_TYPE subpel_search_type;
+ // Source and reference buffers
+ MSBuffers ms_buffers;
+ int w, h;
+} SUBPEL_SEARCH_VAR_PARAMS;
+
+// This struct holds subpixel motion search parameters that should be constant
+// during the search
+typedef struct {
+ // High level motion search settings
+ const int *cost_list;
+ SUBPEL_FORCE_STOP forced_stop;
+ int iters_per_step;
+ SubpelMvLimits mv_limits;
+
+ // For calculating mv cost
+ MV_COST_PARAMS mv_cost_params;
+
+ // Distortion calculation params
+ SUBPEL_SEARCH_VAR_PARAMS var_params;
+} SUBPEL_MOTION_SEARCH_PARAMS;
+
 //#define MAX_COMP_MV_STATS 128
 //
 //typedef struct {
@@ -575,7 +586,7 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
 // Returns 1 if able to select a good model, 0 if not
 int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                        MB_MODE_INFO *mbmi,
-                       //const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                       const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                        const ModeCosts *mode_costs,
                       // warp_mode_info_array *prev_best_models,
                        WARP_CANDIDATE *warp_param_stack);
