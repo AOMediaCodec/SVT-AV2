@@ -945,6 +945,11 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         int blk_row = 0; //0 for no TU splitting
         av2_predict_intra_block_facade(cm, xd, plane, blk_col, blk_row, tx_size, top_neigh_array, left_neigh_array);
 
+        // We are updating these fields, as they may be updated by intra pred in wide_angle_mapping
+        const int wtxb                                         = get_tx_partition_idx(xd->mi[0], plane);
+        cand_bf->cand->mbmi.is_wide_angle[plane > 0][wtxb]     = xd->mi[0]->is_wide_angle[plane > 0][wtxb];
+        cand_bf->cand->mbmi.mapped_intra_mode[plane > 0][wtxb] = xd->mi[0]->mapped_intra_mode[plane > 0][wtxb];
+
         //convert result from pred_buf16 to pred_buf
         int      dst_offset_x = 0;
         int      dst_offset_y = 0;
