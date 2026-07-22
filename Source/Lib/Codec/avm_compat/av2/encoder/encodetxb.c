@@ -11,6 +11,7 @@
  */
 
 #include "encodetxb.h"
+#include "common_dsp_rtcd.h"
 #include "../../avm_ports/mem.h"
 #include "../common/blockd.h"
 #include "../common/hr_coding.h"
@@ -913,11 +914,11 @@ void av2_write_coeffs_txb(const AV2_COMMON* const cm, MACROBLOCK* const x, avm_w
     uint8_t* const    levels     = set_levels(levels_buf, width);
     const tran_low_t* tcoeff_txb = cb_coef_buff->tcoeff[plane] + x->mbmi_ext_frame->cb_offset[plane];
     const tran_low_t* tcoeff     = tcoeff_txb + BLOCK_OFFSET(block);
-    av2_txb_init_levels_c(tcoeff, width, height, levels);
+    av2_txb_init_levels(tcoeff, width, height, levels);
     const SCAN_ORDER* const scan_order = get_scan(tx_size, tx_type);
     const int16_t* const    scan       = scan_order->scan;
     DECLARE_ALIGNED(16, int8_t, coeff_contexts[MAX_TX_SQUARE]);
-    av2_get_nz_map_contexts_c(levels, scan, eob, tx_size, tx_class, coeff_contexts, plane);
+    av2_get_nz_map_contexts(levels, scan, eob, tx_size, tx_class, coeff_contexts, plane);
 
     const int bwl = get_txb_bwl(tx_size);
 
@@ -1608,7 +1609,7 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb(
         cost                              = coeff_costs->txb_skip_cost[pred_mode_ctx][txb_skip_ctx][0];
     }
 
-    av2_txb_init_levels_c(qcoeff, width, height, levels);
+    av2_txb_init_levels(qcoeff, width, height, levels);
 
     const int bob_code = p->bobs[block];
     const int is_inter = is_inter_block(xd->mi[0], xd->tree_type);
@@ -1620,7 +1621,7 @@ static AVM_FORCE_INLINE int warehouse_efficients_txb(
     cost += get_cctx_type_cost(cm, x, xd, plane, tx_size, block, cctx_type);
     cost += get_eob_cost(eob, eob_costs, coeff_costs, is_inter, tx_size);
 
-    av2_get_nz_map_contexts_c(levels, scan, eob, tx_size, tx_class, coeff_contexts, plane);
+    av2_get_nz_map_contexts(levels, scan, eob, tx_size, tx_class, coeff_contexts, plane);
 
     const int (*lps_cost)[COEFF_BASE_RANGE + 1 + COEFF_BASE_RANGE + 1]    = coeff_costs->lps_cost;
     const int (*lps_lf_cost)[COEFF_BASE_RANGE + 1 + COEFF_BASE_RANGE + 1] = coeff_costs->lps_lf_cost;
@@ -3596,10 +3597,8 @@ int av2_optimize_txb_new(const AV2_COMMON* cm, MACROBLOCK* x, int plane, int blo
     uint8_t   levels_buf[TX_PAD_2D];
     uint8_t* const levels = set_levels(levels_buf, width);
 
-    // changed call: av2_txb_init_levels -> av2_txb_init_levels_c (rtcd dispatch
-    // macro not defined in SVT; existing call at line ~928 uses _c suffix too).
     if (eob > 1) {
-        av2_txb_init_levels_c(qcoeff, width, height, levels);
+        av2_txb_init_levels(qcoeff, width, height, levels);
     }
 
     int txb_skip_ctx  = txb_ctx->txb_skip_ctx;
