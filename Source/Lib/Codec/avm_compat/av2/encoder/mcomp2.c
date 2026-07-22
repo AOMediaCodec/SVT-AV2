@@ -37,6 +37,11 @@
 #include "avm_dsp/binary_codes_writer.h"
 
 /* clang-format off */
+int av2_cost_model_param(const MB_MODE_INFO *mbmi, const ModeCosts *mode_costs,
+                         int step_size, int max_coded_index,
+                         WarpedMotionParams *base_params);
+
+
 //static INLINE void init_ms_buffers(MSBuffers *ms_buffers, const MACROBLOCK *x) {
 //  ms_buffers->ref = &x->e_mbd.plane[0].pre[0];
 //  ms_buffers->src = &x->plane[0].src;
@@ -591,46 +596,46 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
   return get_intrabc_mv_cost_with_precision(diff, mv_costs, weight, 7,
                                             precision);
 }
-//// Returns the cost of using the current mv during the motion search. This is
-//// used when var is used as the error metric.
-//#define PIXEL_TRANSFORM_ERROR_SCALE 4
-//static INLINE int mv_err_cost(const MV mv,
-//                              const MV_COST_PARAMS *mv_cost_params) {
-//  const MV ref_mv = *mv_cost_params->ref_mv;
-//  const MvSubpelPrecision pb_mv_precision = mv_cost_params->pb_mv_precision;
-//  const MV_COST_TYPE mv_cost_type = mv_cost_params->mv_cost_type;
-//  const MvCosts *mv_costs = mv_cost_params->mv_costs;
-//  MV low_prec_ref_mv = ref_mv;
-//  if (!mv_cost_params->is_adaptive_mvd &&
-//      pb_mv_precision < MV_PRECISION_HALF_PEL)
-//    lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
-//  const MV diff = { mv.row - low_prec_ref_mv.row,
-//                    mv.col - low_prec_ref_mv.col };
-//  assert(IMPLIES(!mv_cost_params->is_adaptive_mvd,
-//                 is_this_mv_precision_compliant(diff, pb_mv_precision)));
-//
-//  const MV abs_diff = { abs(diff.row), abs(diff.col) };
-//
-//  switch (mv_cost_type) {
-//    case MV_COST_ENTROPY:
-//      return get_mv_cost_with_precision(
-//          mv, ref_mv, mv_cost_params->pb_mv_precision,
-//          mv_cost_params->is_adaptive_mvd, mv_cost_params->is_ibc_cost,
-//          mv_costs, mv_costs->errorperbit,
-//          RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
-//              PIXEL_TRANSFORM_ERROR_SCALE);
-//
-//    case MV_COST_L1_LOWRES:
-//      return (SSE_LAMBDA_LOWRES * (abs_diff.row + abs_diff.col)) >> 3;
-//    case MV_COST_L1_MIDRES:
-//      return (SSE_LAMBDA_MIDRES * (abs_diff.row + abs_diff.col)) >> 3;
-//    case MV_COST_L1_HDRES:
-//      return (SSE_LAMBDA_HDRES * (abs_diff.row + abs_diff.col)) >> 3;
-//    case MV_COST_NONE: return 0;
-//    default: assert(0 && "Invalid rd_cost_type"); return 0;
-//  }
-//}
-//
+// Returns the cost of using the current mv during the motion search. This is
+// used when var is used as the error metric.
+#define PIXEL_TRANSFORM_ERROR_SCALE 4
+static INLINE int mv_err_cost(const MV mv,
+                             const MV_COST_PARAMS *mv_cost_params) {
+ const MV ref_mv = *mv_cost_params->ref_mv;
+ const MvSubpelPrecision pb_mv_precision = mv_cost_params->pb_mv_precision;
+ const MV_COST_TYPE mv_cost_type = mv_cost_params->mv_cost_type;
+ const MvCosts *mv_costs = mv_cost_params->mv_costs;
+ MV low_prec_ref_mv = ref_mv;
+ if (!mv_cost_params->is_adaptive_mvd &&
+     pb_mv_precision < MV_PRECISION_HALF_PEL)
+   lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
+ const MV diff = { mv.row - low_prec_ref_mv.row,
+                   mv.col - low_prec_ref_mv.col };
+ assert(IMPLIES(!mv_cost_params->is_adaptive_mvd,
+                is_this_mv_precision_compliant(diff, pb_mv_precision)));
+
+ const MV abs_diff = { abs(diff.row), abs(diff.col) };
+
+ switch (mv_cost_type) {
+   case MV_COST_ENTROPY:
+     return get_mv_cost_with_precision(
+         mv, ref_mv, mv_cost_params->pb_mv_precision,
+         mv_cost_params->is_adaptive_mvd, mv_cost_params->is_ibc_cost,
+         mv_costs, mv_costs->errorperbit,
+         RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
+             PIXEL_TRANSFORM_ERROR_SCALE);
+
+   case MV_COST_L1_LOWRES:
+     return (2/*SSE_LAMBDA_LOWRES */* (abs_diff.row + abs_diff.col)) >> 3;
+   case MV_COST_L1_MIDRES:
+     return 0;//(SSE_LAMBDA_MIDRES * (abs_diff.row + abs_diff.col)) >> 3;
+   case MV_COST_L1_HDRES:
+     return (1/*SSE_LAMBDA_HDRES*/ * (abs_diff.row + abs_diff.col)) >> 3;
+   case MV_COST_NONE: return 0;
+   default: assert(0 && "Invalid rd_cost_type"); return 0;
+ }
+}
+
 //// Returns the cost of using the current mv during the motion search. This is
 //// only used during full pixel motion search when sad is used as the error
 //// metric
@@ -4594,41 +4599,41 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
 //
 //  return 0;
 //}
-//
-//// Computes the cost of the current predictor by going through the whole
-//// av2_enc_build_inter_predictor pipeline. This is mainly used by warped mv
-//// during motion_mode_rd. We are going through the whole
-//// av2_enc_build_inter_predictor because we might have changed the interpolation
-//// filter, etc before motion_mode_rd is called.
-//static INLINE unsigned int compute_motion_cost(
-//    MACROBLOCKD *xd, const AV2_COMMON *const cm,
-//    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, BLOCK_SIZE bsize,
-//    const MV *this_mv, int compute_mvcost) {
-//  unsigned int mse;
-//  unsigned int sse;
-//  const int mi_row = xd->mi_row;
-//  const int mi_col = xd->mi_col;
-//
-//  set_default_interp_filters(xd->mi[0], cm, xd, cm->features.interp_filter);
-//  av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, NULL, bsize,
-//                                AVM_PLANE_Y, AVM_PLANE_Y);
-//
-//  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
-//  const MSBuffers *ms_buffers = &var_params->ms_buffers;
-//
-//  const uint16_t *const src = ms_buffers->src->buf;
-//  const int src_stride = ms_buffers->src->stride;
-//  const uint16_t *const dst = xd->plane[0].dst.buf;
-//  const int dst_stride = xd->plane[0].dst.stride;
-//  const avm_variance_fn_ptr_t *vfp = ms_params->var_params.vfp;
-//
-//  mse = vfp->vf(dst, dst_stride, src, src_stride, &sse);
-//  if (compute_mvcost) {
-//    mse += mv_err_cost(*this_mv, &ms_params->mv_cost_params);
-//  }
-//  return mse;
-//}
-//
+
+// Computes the cost of the current predictor by going through the whole
+// av2_enc_build_inter_predictor pipeline. This is mainly used by warped mv
+// during motion_mode_rd. We are going through the whole
+// av2_enc_build_inter_predictor because we might have changed the interpolation
+// filter, etc before motion_mode_rd is called.
+static INLINE unsigned int compute_motion_cost(
+   MACROBLOCKD *xd, const AV2_COMMON *const cm,
+   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, BLOCK_SIZE bsize,
+   const MV *this_mv, int compute_mvcost) {
+  unsigned int mse;
+  unsigned int sse;
+  const int mi_row = xd->mi_row;
+  const int mi_col = xd->mi_col;
+
+  //TODO  set_default_interp_filters(xd->mi[0], cm, xd, cm->features.interp_filter);
+  av2_enc_build_inter_predictor(cm, xd, mi_row, mi_col, NULL, bsize,
+                                AVM_PLANE_Y, AVM_PLANE_Y);
+
+  const SUBPEL_SEARCH_VAR_PARAMS *var_params = &ms_params->var_params;
+  const MSBuffers *ms_buffers = &var_params->ms_buffers;
+
+  const uint16_t *const src = ms_buffers->src->buf;
+  const int src_stride = ms_buffers->src->stride;
+  const uint16_t *const dst = xd->plane[0].dst.buf;
+  const int dst_stride = xd->plane[0].dst.stride;
+  const avm_variance_fn_ptr_t *vfp = ms_params->var_params.vfp;
+
+  mse = vfp->vf(dst, dst_stride, src, src_stride, &sse);
+  if (compute_mvcost) {
+    //TODO  mse += mv_err_cost(*this_mv, &ms_params->mv_cost_params);
+  }
+  return mse;
+}
+
 //// Macros to build bitmasks which help us avoid redundant computations
 //// during warp refinement (av2_refine_warped_mv and
 //// av2_refine_mv_for_warp_extend)
@@ -4912,82 +4917,82 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
 //  return (last_sign == sum_parity) ? 0 : 1;
 //}
 //
-//#define MAX_WARP_DELTA_ITERS_EXT 14
-//#define MAX_WARP_DELTA_ITERS 8
-//// This function is used to search the translational MV part of the warp model
-//// and only invoked when delta parameters are signaled for warp-delta mode.
-//static void refine_translational_mv(
-//    const AV2_COMMON *const cm, MACROBLOCKD *xd,
-//    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
-//    WarpedMotionParams *params, WarpedMotionParams *base_params,
-//    WarpedMotionParams *best_wm_params, MV *best_mv,
-//    int warp_precision_idx_rate, const ModeCosts *mode_costs, int step_size,
-//    int max_coded_index, int num_neighbors, int num_mv_iterations,
-//    uint64_t *best_rd) {
-//  static const MV neighbors[8] = { { 0, -1 }, { 1, 0 }, { 0, 1 },   { -1, 0 },
-//                                   { 1, -1 }, { 1, 1 }, { -1, -1 }, { -1, 1 } };
-//
-//  const int mv_shift =
-//      (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
-//  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
-//  const int error_per_bit = ms_params->mv_cost_params.mv_costs->errorperbit;
-//
-//  // Load non-translational part of the warp model
-//  // This part will not be changed in the following loop,
-//  // and the shear part has already been calculated (and is known to
-//  // be valid), which saves us a lot of recalculation.
-//
-//  // Cost up the non-translational part of the model. Again, this will
-//  // not change between iterations of the following loop
-//  int rate = warp_precision_idx_rate +
-//             av2_cost_model_param(mbmi, mode_costs, step_size, max_coded_index,
-//                                  base_params);
-//
-//  for (int iterations = 0; iterations < num_mv_iterations; iterations++) {
-//    int best_idx = -1;
-//    for (int idx = 0; idx < num_neighbors; ++idx) {
-//      MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
-//                     best_mv->col + neighbors[idx].col * (1 << mv_shift) };
-//
-//      if (mbmi->use_amvd) {
-//        MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
-//                       this_mv.col - ms_params->mv_cost_params.ref_mv->col };
-//        if (!check_mvd_valid_amvd(diff_mv)) continue;
-//      }
-//
-//      if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
-//        // Update model and costs according to the motion vector which
-//        // is being tried out this iteration
-//        av2_set_warp_translation(xd->mi_row, xd->mi_col,
-//                                 mbmi->sb_type[PLANE_TYPE_Y], this_mv, params);
-//
-//        unsigned int this_sse = compute_motion_cost(
-//            xd, cm, ms_params, mbmi->sb_type[PLANE_TYPE_Y], &this_mv, 1);
-//        uint64_t this_rd =
-//            this_sse + (int)ROUND_POWER_OF_TWO_64(
-//                           (int64_t)rate * error_per_bit,
-//                           RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
-//                               PIXEL_TRANSFORM_ERROR_SCALE);
-//
-//        if (this_rd < *best_rd) {
-//          best_idx = idx;
-//          *best_wm_params = *params;
-//          *best_rd = this_rd;
-//        }
-//      }
-//    }
-//
-//    if (best_idx >= 0) {
-//      // Commit to this motion vector
-//      best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
-//      best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
-//    } else {
-//      // Skip rest of the iterations if the center is the best one
-//      return;
-//    }
-//  }  // (int iterations = 0; iterations < 2; iterations++) {
-//}
-//
+#define MAX_WARP_DELTA_ITERS_EXT 14
+#define MAX_WARP_DELTA_ITERS 8
+// This function is used to search the translational MV part of the warp model
+// and only invoked when delta parameters are signaled for warp-delta mode.
+static void refine_translational_mv(
+   const AV2_COMMON *const cm, MACROBLOCKD *xd,
+   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, MB_MODE_INFO *mbmi,
+   WarpedMotionParams *params, WarpedMotionParams *base_params,
+   WarpedMotionParams *best_wm_params, MV *best_mv,
+   int warp_precision_idx_rate, const ModeCosts *mode_costs, int step_size,
+   int max_coded_index, int num_neighbors, int num_mv_iterations,
+   uint64_t *best_rd) {
+ static const MV neighbors[8] = { { 0, -1 }, { 1, 0 }, { 0, 1 },   { -1, 0 },
+                                  { 1, -1 }, { 1, 1 }, { -1, -1 }, { -1, 1 } };
+
+ const int mv_shift =
+     (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
+ const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+ const int error_per_bit = 0;//ms_params->mv_cost_params.mv_costs->errorperbit;
+
+ // Load non-translational part of the warp model
+ // This part will not be changed in the following loop,
+ // and the shear part has already been calculated (and is known to
+ // be valid), which saves us a lot of recalculation.
+
+ // Cost up the non-translational part of the model. Again, this will
+ // not change between iterations of the following loop
+ int rate = warp_precision_idx_rate +
+            av2_cost_model_param(mbmi, mode_costs, step_size, max_coded_index,
+                                 base_params);
+
+ for (int iterations = 0; iterations < num_mv_iterations; iterations++) {
+   int best_idx = -1;
+   for (int idx = 0; idx < num_neighbors; ++idx) {
+     MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
+                    best_mv->col + neighbors[idx].col * (1 << mv_shift) };
+
+     if (mbmi->use_amvd) {
+      //  MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
+      //                 this_mv.col - ms_params->mv_cost_params.ref_mv->col };
+      //  if (!check_mvd_valid_amvd(diff_mv)) continue;
+     }
+
+     if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
+       // Update model and costs according to the motion vector which
+       // is being tried out this iteration
+       av2_set_warp_translation(xd->mi_row, xd->mi_col,
+                                mbmi->sb_type[PLANE_TYPE_Y], this_mv, params);
+
+       unsigned int this_sse = compute_motion_cost(
+           xd, cm, ms_params, mbmi->sb_type[PLANE_TYPE_Y], &this_mv, 1);
+       uint64_t this_rd =
+           this_sse + (int)ROUND_POWER_OF_TWO_64(
+                          (int64_t)rate * error_per_bit,
+                          RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
+                              PIXEL_TRANSFORM_ERROR_SCALE);
+
+       if (this_rd < *best_rd) {
+         best_idx = idx;
+         *best_wm_params = *params;
+         *best_rd = this_rd;
+       }
+     }
+   }
+
+   if (best_idx >= 0) {
+     // Commit to this motion vector
+     best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
+     best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
+   } else {
+     // Skip rest of the iterations if the center is the best one
+     return;
+   }
+ }  // (int iterations = 0; iterations < 2; iterations++) {
+}
+
 //// During searching of the warp-model in the encoder, a circular buffer is
 //// maintained to store previously searched warp models. Later on during the
 //// warp-model search, if there is any valid model is found from the buffer,
@@ -5079,12 +5084,12 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
       //get_ref_scale_factors_const(cm, mbmi->ref_frame[0]);
 
   bool skip_mv_search = 0;
-  //int enable_fast_model_search = prev_best_models && mbmi->warp_precision_idx;
+  int enable_fast_model_search = 0;//prev_best_models && mbmi->warp_precision_idx;
   // Note(rachelbarker): Technically we can refine MVs for the AMVDNEWMV mode
   // too, but it requires more complex logic for less payoff compared to
   // refinement for NEWMV. So we don't do that currently.
-  bool can_refine_mv = 0;//(mbmi->mode == WARP_NEWMV);
-  //const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+  bool can_refine_mv = (mbmi->mode == WARP_NEWMV);
+  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
 
   WarpedMotionParams base_params;
 
@@ -5112,7 +5117,7 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 
   int num_neighbors = 8;
   int num_mv_iterations = 1;
-  //const int error_per_bit = ms_params->mv_cost_params.mv_costs->errorperbit;
+  const int error_per_bit = 0;//ms_params->mv_cost_params.mv_costs->errorperbit;
 
   int step_size = 0;
   int max_coded_index = 0;
@@ -5121,7 +5126,7 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   WarpedMotionParams start_params = base_params;
 
   WarpedMotionParams prev_wm_params;
-  // if (enable_fast_model_search) {
+  if (enable_fast_model_search) {
   //   warp_mode_info *prev_best_model = NULL;
 
   //   warp_mode_info cand_best_model;
@@ -5169,15 +5174,15 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   //   } else {
   //     enable_fast_model_search = 0;
   //   }
-  // }
+   }
 
-  int number_of_iterations = 2;//(max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW)
-                                //  ? MAX_WARP_DELTA_ITERS_EXT
-                                //  : MAX_WARP_DELTA_ITERS;
+  int number_of_iterations = (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW)
+                                  ? MAX_WARP_DELTA_ITERS_EXT
+                                  : MAX_WARP_DELTA_ITERS;
 
- // if (enable_fast_model_search) {
- //   number_of_iterations = 2;
- // }
+ if (enable_fast_model_search) {
+   number_of_iterations = 2;
+  }
 
   // Set up initial model by copying global motion model
   // and adjusting for the chosen motion vector
@@ -5204,14 +5209,14 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 
   // Calculate initial error
   best_wm_params = *params;
-  rate = warp_precision_idx_rate ;//+
-          //av2_cost_model_param(mbmi, mode_costs, step_size, max_coded_index,
-          //                    &base_params);
-  sse = 55;//compute_motion_cost(xd, cm, ms_params, bsize, best_mv, can_refine_mv);
-  best_rd = sse ;//+ (int)ROUND_POWER_OF_TWO_64((int64_t)rate * error_per_bit,
-                 //                             RDDIV_BITS + AV2_PROB_COST_SHIFT -
-                  //                                RD_EPB_SHIFT +
-                  //                                PIXEL_TRANSFORM_ERROR_SCALE);
+  rate = warp_precision_idx_rate +
+          av2_cost_model_param(mbmi, mode_costs, step_size, max_coded_index,
+                              &base_params);
+  sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, can_refine_mv);
+  best_rd = sse + (int)ROUND_POWER_OF_TWO_64((int64_t)rate * error_per_bit,
+                                              RDDIV_BITS + AV2_PROB_COST_SHIFT -
+                                                  RD_EPB_SHIFT +
+                                                  PIXEL_TRANSFORM_ERROR_SCALE);
 
   // Refine model, by making a few passes through the available
   // parameters and trying to increase/decrease them
@@ -5219,14 +5224,14 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   for (int iter = 0; iter < number_of_iterations; iter++) {
     int center_best_so_far = 1;
 
-    // if (can_refine_mv && !skip_mv_search) {
-    //   *params = best_wm_params;
-    //   refine_translational_mv(cm, xd, ms_params, mbmi, params, &base_params,
-    //                           &best_wm_params, best_mv, warp_precision_idx_rate,
-    //                           mode_costs, step_size, max_coded_index,
-    //                           num_neighbors, num_mv_iterations, &best_rd);
-    //   center_mv.as_mv = *best_mv;
-    // }
+    if (can_refine_mv && !skip_mv_search) {
+      *params = best_wm_params;
+      refine_translational_mv(cm, xd, ms_params, mbmi, params, &base_params,
+                              &best_wm_params, best_mv, warp_precision_idx_rate,
+                              mode_costs, step_size, max_coded_index,
+                              num_neighbors, num_mv_iterations, &best_rd);
+      center_mv.as_mv = *best_mv;
+    }
 
     for (int param_index = 2;
           param_index < (mbmi->six_param_warp_model_flag ? 6 : 4);
@@ -5248,15 +5253,15 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
         if (valid) {
           av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv,
                                     params);
-          rate = warp_precision_idx_rate ;//+
-                 // av2_cost_model_param(mbmi, mode_costs, step_size,
-                 //                     max_coded_index, &base_params);
-          sse = 10;//compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
-                    //                can_refine_mv);
-          inc_rd = sse ;//+ (int)ROUND_POWER_OF_TWO_64(
-          //                    (int64_t)rate * error_per_bit,
-          //                    RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
-          //                        PIXEL_TRANSFORM_ERROR_SCALE);
+          rate = warp_precision_idx_rate +
+                  av2_cost_model_param(mbmi, mode_costs, step_size,
+                                      max_coded_index, &base_params);
+          sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
+                  can_refine_mv);
+          inc_rd = sse + (int)ROUND_POWER_OF_TWO_64(
+                            (int64_t)rate * error_per_bit,
+                            RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
+                                PIXEL_TRANSFORM_ERROR_SCALE);
         } else {
           inc_rd = UINT64_MAX;
         }
@@ -5279,15 +5284,15 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
         if (valid) {
           av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv,
                                     params);
-          rate = warp_precision_idx_rate ;//+
-                 // av2_cost_model_param(mbmi, mode_costs, step_size,
-                 //                     max_coded_index, &base_params);
-          sse = 10;//compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
-                    //                can_refine_mv);
-          dec_rd = sse ;//+ (int)ROUND_POWER_OF_TWO_64(
-          //                    (int64_t)rate * error_per_bit,
-          //                    RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
-          //                        PIXEL_TRANSFORM_ERROR_SCALE);
+          rate = warp_precision_idx_rate +
+                  av2_cost_model_param(mbmi, mode_costs, step_size,
+                                      max_coded_index, &base_params);
+          sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv,
+                                    can_refine_mv);
+          dec_rd = sse + (int)ROUND_POWER_OF_TWO_64(
+                            (int64_t)rate * error_per_bit,
+                            RDDIV_BITS + AV2_PROB_COST_SHIFT - RD_EPB_SHIFT +
+                                PIXEL_TRANSFORM_ERROR_SCALE);
         } else {
           dec_rd = UINT64_MAX;
         }

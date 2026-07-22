@@ -646,25 +646,25 @@ static int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MO
 
 // TODO: enable when warp delta is added
 // Compute the cost of a single warp-delta parameter.
-//static int cost_warp_delta_param(int index, int coded_value,
-//    const ModeCosts* mode_costs,
-//    int max_coded_index) {
-//    assert(2 <= index && index <= 5);
-//    int index_type = (index == 2 || index == 5) ? 0 : 1;
-//    int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
-//    int cost =
-//        mode_costs
-//        ->warp_delta_param_cost[index_type][coded_value >= coded_value_low_max
-//        ? coded_value_low_max
-//        : coded_value];
-//
-//    if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW &&
-//        coded_value >= coded_value_low_max) {
-//        cost += mode_costs->warp_delta_param_high_cost[index_type][coded_value - 7];
-//    }
-//
-//    return cost;
-//}
+ int cost_warp_delta_param(int index, int coded_value,
+   const ModeCosts* mode_costs,
+   int max_coded_index) {
+   assert(2 <= index && index <= 5);
+   int index_type = (index == 2 || index == 5) ? 0 : 1;
+   int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
+   int cost =
+       mode_costs
+       ->warp_delta_param_cost[index_type][coded_value >= coded_value_low_max
+       ? coded_value_low_max
+       : coded_value];
+
+   if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW &&
+       coded_value >= coded_value_low_max) {
+       cost += mode_costs->warp_delta_param_high_cost[index_type][coded_value - 7];
+   }
+
+   return cost;
+}
 
 // TODO: enable when warp delta is added
 //int av2_cost_warp_delta(const AV2_COMMON* cm, const MACROBLOCKD* xd,

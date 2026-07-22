@@ -34,7 +34,7 @@
 extern "C" {
 #endif // __cplusplus
 
-
+//CHKN-WP-TEMP  // temporary stuff
 // Debugging macros
 #define SHUT_PD0            1
 #define USE_FIXED_PART      0 // 0: disabled, otherwise force one fixed square partition size {8,16,32,64}
@@ -47,7 +47,7 @@ extern "C" {
 #define FORCE_NSQ_GEOM_LVL   1 // overwrite the default nsq_geom_lvl
 #define SET_NSQ_GEOM_LVL     1 // use nsq_geom_level 4
 #define FORCE_NSQ_SEARCH_LVL 1 // overwrite the default nsq_search_lvl
-#define SET_NSQ_SEARCH_LVL   7 // 7 for a conservative level to ensure it's always on
+#define SET_NSQ_SEARCH_LVL   0 // 7 for a conservative level to ensure it's always on   //CHKN-WP-TEMP
 #endif
 #define NSQ_FOR_COMP_SB     1 // When true (and if NSQ is enabled), allows NSQ for complete SBs only
 #define SHUT_REDUND_BLK     1 // Disable redundant_blk shortcut; will need reworking for ERP. Currently doesn't copy all required data.

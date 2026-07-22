@@ -982,6 +982,14 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
     } else {
         svt_av2_fast_rate(pcs, ctx, cand_bf);
         uint64_t fast_rate    = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
+
+#if 1  //CHKN-WP-TEMP
+        if(cand->mbmi.mode==WARP_NEWMV)
+        {
+            cand_bf->fast_luma_rate =  fast_rate = 0;
+            cand_bf->luma_fast_dist  = luma_fast_dist = cand_bf->luma_fast_dist /2;
+        }
+#endif
         *(cand_bf->fast_cost) = RDCOST(full_lambda, fast_rate, luma_fast_dist);
     }
     cand_bf->valid_luma_pred = 1;

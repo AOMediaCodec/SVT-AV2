@@ -3595,8 +3595,9 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     if(do_print)
         printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
 
-    //if(mbmi->mode == WARP_NEWMV)
-    //  printf("WARP_NEWMV block\n");
+    if(mbmi->mode == WARP_NEWMV){
+     // printf("WARP_NEWMV block  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n", pcs->picture_number, mi_row, mi_col, bsize);
+    }
 
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
     // Without this, all blocks in the SB use context pointers set at SB granularity
