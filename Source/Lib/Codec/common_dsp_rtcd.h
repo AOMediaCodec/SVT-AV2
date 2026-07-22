@@ -111,6 +111,16 @@ uint64_t avm_mse_wxh_16bit_highbd_sse2(uint16_t *dst, int dstride, uint16_t *src
 uint64_t avm_mse_wxh_16bit_highbd_avx2(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
 RTCD_EXTERN uint64_t(*avm_mse_wxh_16bit_highbd)(uint16_t *dst, int dstride, uint16_t *src, int sstride, int w, int h);
 
+void av2_txb_init_levels_c(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
+void av2_txb_init_levels_sse4_1(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
+void av2_txb_init_levels_avx2(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
+void av2_txb_init_levels_neon(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
+RTCD_EXTERN void(*av2_txb_init_levels)(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
+
+void av2_get_nz_map_contexts_c(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts, const int plane);
+void av2_get_nz_map_contexts_sse2(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts, const int plane);
+RTCD_EXTERN void(*av2_get_nz_map_contexts)(const uint8_t *const levels, const int16_t *const scan, const uint16_t eob, const TX_SIZE tx_size, const TX_CLASS tx_class, int8_t *const coeff_contexts, const int plane);
+
 void svt_aom_blend_a64_mask_c(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, uint32_t mask_stride, int w, int h, int subx, int suby);
 RTCD_EXTERN void(*svt_aom_blend_a64_mask)(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, uint32_t mask_stride, int w, int h, int subx, int suby);
 void svt_aom_highbd_blend_a64_mask_c(uint8_t *dst, uint32_t dst_stride, const uint8_t *src0, uint32_t src0_stride, const uint8_t *src1, uint32_t src1_stride, const uint8_t *mask, uint32_t mask_stride, int w, int h, int subx, int suby, int bd);

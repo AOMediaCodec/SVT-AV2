@@ -43,6 +43,7 @@ set(all_files
     av1_inv_txfm_avx2.c
     av1_inv_txfm_avx2.h
     av1_quantize_avx2.c
+    avm_encodetxb_avx2.c
     avm_highbd_intrapred_avx2.c
     avm_highbd_variance_avx2.c
     blend_a64_mask_avx2.c

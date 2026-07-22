@@ -1369,6 +1369,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     // CDEF RD search MSE helper, ported from AVM.
     SET_SSE2_AVX2(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c, avm_mse_wxh_16bit_highbd_sse2, avm_mse_wxh_16bit_highbd_avx2);
 
+    SET_SSE41_AVX2(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_sse4_1, av2_txb_init_levels_avx2);
+    SET_SSE2(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c, av2_get_nz_map_contexts_sse2);
+
 #elif defined ARCH_AARCH64
     SET_NEON(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c, svt_aom_blend_a64_mask_neon);
     SET_NEON(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c, svt_aom_lowbd_blend_a64_d16_mask_neon);
@@ -2256,6 +2259,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     // CDEF RD search MSE helper, ported from AVM. No NEON kernel exists in AVM.
     SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
 
+    SET_NEON(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_neon);
+    SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
+
 #else
     SET_ONLY_C(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c);
     SET_ONLY_C(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c);
@@ -3137,6 +3143,9 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 
     // CDEF RD search MSE helper, ported from AVM.
     SET_ONLY_C(avm_mse_wxh_16bit_highbd, avm_mse_wxh_16bit_highbd_c);
+
+    SET_ONLY_C(av2_txb_init_levels, av2_txb_init_levels_c);
+    SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
 #endif
 
