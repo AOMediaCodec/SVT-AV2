@@ -1325,7 +1325,7 @@ static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecis
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);
     // MV_COST_ENTROPY not yet supported (svt_mv_cost should be upgraded)
     mv_cost_params->mv_cost_type =
-        MV_COST_OPT; // ctx->md_subpel_me_ctrls.skip_diag_refinement >= 3 ? MV_COST_OPT : MV_COST_ENTROPY;
+        SV1_MV_COST_OPT; // ctx->md_subpel_me_ctrls.skip_diag_refinement >= 3 ? MV_COST_OPT : MV_COST_ENTROPY;
     mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
     mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
     mv_cost_params->mvjcost       = NULL;
@@ -1694,8 +1694,8 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     // ref_mv is used to calculate the cost of the motion vector
     Mv ref_mv = ctx->ref_mv;
     // High level params
-    SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
-    SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
+    SV1_SUBPEL_MOTION_SEARCH_PARAMS  ms_params_struct;
+    SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params = &ms_params_struct;
     ms_params->search_stage                = search_stage;
     ms_params->list_idx                    = list_idx;
     ms_params->ref_idx                     = ref_idx;
@@ -1731,7 +1731,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     ms_params->var_params.h                  = SV1_block_size_high[ctx->blk_geom->bsize];
 
     // Ref and src buffers
-    MSBuffers* ms_buffers = &ms_params->var_params.ms_buffers;
+    SV1_MSBuffers* ms_buffers = &ms_params->var_params.ms_buffers;
 
     // Ref buffer
     ReferenceObject*   ref_obj = pcs->ref_pic_ptr_array[list_idx][ref_idx]->object_ptr;

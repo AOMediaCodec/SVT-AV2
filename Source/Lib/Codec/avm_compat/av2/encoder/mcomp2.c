@@ -5066,7 +5066,7 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
 // there is a good way to do something similar.
 int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                        MB_MODE_INFO *mbmi,
-                       //const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+                       const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
                        const ModeCosts *mode_costs,
                        //warp_mode_info_array *prev_best_models,
                        WARP_CANDIDATE *warp_param_stack) {
