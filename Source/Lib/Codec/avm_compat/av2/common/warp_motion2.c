@@ -23,6 +23,10 @@
 #include "av2/common/mvref_common.h"
 
 #if 1
+ int cost_warp_delta_param(int index, int coded_value,
+   const ModeCosts* mode_costs,
+   int max_coded_index);
+
 // For warping, we use 8/6/4/2-tap filters, but we do blocks of 8 pixels
 // at a time. The zoom/rotation/shear in the model are applied to the
 // "fractional" position of each pixel, which therefore varies within
@@ -1708,5 +1712,28 @@ int get_model_from_corner_mvs(WarpedMotionParams *derive_model, int *pts,
   derive_model->wmmat[6] = derive_model->wmmat[7] = 0;
 
   return 1;
+}
+
+// Compute the total cost of the all warp-delta model parameter.
+// Since MVs are signaled separately, the number of model parameters are 4 and 2
+// for six and four parameter models, respectively.
+int av2_cost_model_param(const MB_MODE_INFO *mbmi, const ModeCosts *mode_costs,
+                         int step_size, int max_coded_index,
+                         WarpedMotionParams *base_params) {
+  const WarpedMotionParams *params = &mbmi->wm_params[0];
+  assert(!params->invalid);
+  int rate = 0;
+  for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4);
+       index++) {
+    int32_t value = params->wmmat[index] - base_params->wmmat[index];
+    int coded_value = (value / step_size);
+    rate += cost_warp_delta_param(index, abs(coded_value), mode_costs,
+                                  max_coded_index);
+    if (coded_value) {
+      rate += mode_costs->warp_param_sign_cost[coded_value < 0];
+    }
+  }
+
+  return rate;
 }
 #endif

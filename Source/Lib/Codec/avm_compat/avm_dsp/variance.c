@@ -478,9 +478,9 @@ static void highbd_12_variance(const uint16_t* a8, int a_stride, const uint16_t*
 //
 HIGHBD_MSE(16, 16)
 
-// HIGHBD_MSE(16, 8)
-// HIGHBD_MSE(8, 16)
-// HIGHBD_MSE(8, 8)
+HIGHBD_MSE(16, 8)
+HIGHBD_MSE(8, 16)
+HIGHBD_MSE(8, 8)
 //
 // void avm_highbd_comp_avg_pred_c(uint16_t *comp_pred, const uint16_t *pred,
 //                                 int width, int height, const uint16_t *ref,

@@ -17,7 +17,7 @@
 //#include "av2/encoder/block.h"
 //#include "av2/common/reconinter.h"
 
-//#include "avm_dsp/variance.h"
+#include "avm_dsp/variance.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -384,7 +384,7 @@ typedef struct {
 //} UENUM1BYTE(SUBPEL_FORCE_STOP);
 
 typedef struct {
- const void /*avm_variance_fn_ptr_t*/ *vfp;
+ const avm_variance_fn_ptr_t *vfp;
  SUBPEL_SEARCH_TYPE subpel_search_type;
  // Source and reference buffers
  MSBuffers ms_buffers;
@@ -632,57 +632,59 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
 //  return (last_sign == (sum_mvd & 0x1));
 //}
 //
-//// This function convert the mv value to the target precision
-//static INLINE int av2_lower_mv_limit(const int mv, const int shift) {
-//  int out = ((abs(mv) >> shift) << shift);
-//  return out * (mv < 0 ? -1 : 1);
-//}
-//
-//static INLINE void av2_set_subpel_mv_search_range(
-//    SubpelMvLimits *subpel_limits, const FullMvLimits *mv_limits,
-//    const MV *ref_mv, MvSubpelPrecision pb_mv_precision) {
-//  //  We have to make sure the generated mv_limits
-//  //  are compatible with target precision.
-//  MV low_prec_ref_mv = *ref_mv;
-//  if (pb_mv_precision < MV_PRECISION_HALF_PEL)
-//    lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
-//  // sub_pel_prec_shift is the number of LSBs need to be 0 to make the
-//  // mv/mv_limit compatible
-//  const int sub_pel_prec_shift =
-//      (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision);
-//
-//  const int max_mv =
-//      av2_lower_mv_limit(GET_MV_SUBPEL(MAX_FULL_PEL_VAL), sub_pel_prec_shift);
-//
-//  int col_min =
-//      av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->col_min), sub_pel_prec_shift);
-//  int col_max =
-//      av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->col_max), sub_pel_prec_shift);
-//  int row_min =
-//      av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->row_min), sub_pel_prec_shift);
-//  int row_max =
-//      av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->row_max), sub_pel_prec_shift);
-//
-//  int minc = AVMMAX(col_min, low_prec_ref_mv.col - max_mv);
-//  int maxc = AVMMIN(col_max, low_prec_ref_mv.col + max_mv);
-//  int minr = AVMMAX(row_min, low_prec_ref_mv.row - max_mv);
-//  int maxr = AVMMIN(row_max, low_prec_ref_mv.row + max_mv);
-//
-//  maxc = AVMMAX(minc, maxc);
-//  maxr = AVMMAX(minr, maxr);
-//
-//  subpel_limits->col_min = AVMMAX(MV_LOW + (1 << sub_pel_prec_shift), minc);
-//  subpel_limits->col_max = AVMMIN(MV_UPP - (1 << sub_pel_prec_shift), maxc);
+// This function convert the mv value to the target precision.
+static INLINE int av2_lower_mv_limit(const int mv, const int shift) {
+  int out = ((abs(mv) >> shift) << shift);
+  return out * (mv < 0 ? -1 : 1);
+}
+
+static INLINE void av2_set_subpel_mv_search_range(
+  SubpelMvLimits *subpel_limits, const FullMvLimits *mv_limits,
+  const MV *ref_mv, MvSubpelPrecision pb_mv_precision) {
+  // Generated mv limits must be compatible with the chosen precision.
+  MV low_prec_ref_mv = *ref_mv;
+  if (pb_mv_precision < MV_PRECISION_HALF_PEL)
+  lower_mv_precision(&low_prec_ref_mv, pb_mv_precision);
+
+  // Number of LSBs that must be zero for this precision.
+  const int sub_pel_prec_shift =
+    (MV_PRECISION_ONE_EIGHTH_PEL - pb_mv_precision);
+
+  const int max_mv =
+    av2_lower_mv_limit(GET_MV_SUBPEL(MAX_FULL_PEL_VAL), sub_pel_prec_shift);
+
+  int col_min =
+    av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->col_min), sub_pel_prec_shift);
+  int col_max =
+    av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->col_max), sub_pel_prec_shift);
+  int row_min =
+    av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->row_min), sub_pel_prec_shift);
+  int row_max =
+    av2_lower_mv_limit(GET_MV_SUBPEL(mv_limits->row_max), sub_pel_prec_shift);
+
+  int minc = AOMMAX(col_min, low_prec_ref_mv.col - max_mv);
+  int maxc = AOMMIN(col_max, low_prec_ref_mv.col + max_mv);
+  int minr = AOMMAX(row_min, low_prec_ref_mv.row - max_mv);
+  int maxr = AOMMIN(row_max, low_prec_ref_mv.row + max_mv);
+
+  maxc = AOMMAX(minc, maxc);
+  maxr = AOMMAX(minr, maxr);
+
+  subpel_limits->col_min = AOMMAX(MV_LOW + (1 << sub_pel_prec_shift), minc);
+  subpel_limits->col_max = AOMMIN(MV_UPP - (1 << sub_pel_prec_shift), maxc);
+  subpel_limits->row_min = AOMMAX(MV_LOW + (1 << sub_pel_prec_shift), minr);
+  subpel_limits->row_max = AOMMIN(MV_UPP - (1 << sub_pel_prec_shift), maxr);
+}
 //  subpel_limits->row_min = AVMMAX(MV_LOW + (1 << sub_pel_prec_shift), minr);
 //  subpel_limits->row_max = AVMMIN(MV_UPP - (1 << sub_pel_prec_shift), maxr);
 //}
-//
-//static INLINE int av2_is_subpelmv_in_range(const SubpelMvLimits *mv_limits,
-//                                           MV mv) {
-//  return (mv.col >= mv_limits->col_min) && (mv.col <= mv_limits->col_max) &&
-//         (mv.row >= mv_limits->row_min) && (mv.row <= mv_limits->row_max);
-//}
-//
+
+static INLINE int av2_is_subpelmv_in_range(const SubpelMvLimits *mv_limits,
+                                          MV mv) {
+ return (mv.col >= mv_limits->col_min) && (mv.col <= mv_limits->col_max) &&
+        (mv.row >= mv_limits->row_min) && (mv.row <= mv_limits->row_max);
+}
+
 //void get_default_ref_bv(int_mv *cur_ref_bv,
 //                        const FULLPEL_MOTION_SEARCH_PARAMS *fullms_params);
 //static INLINE void init_mv_cost_params(MV_COST_PARAMS *mv_cost_params,

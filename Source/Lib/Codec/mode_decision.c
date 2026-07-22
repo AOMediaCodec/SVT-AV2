@@ -43,7 +43,82 @@
 #include "avm_compat/av2/common/reconinter.h"
 #include "avm_compat/av2/common/warp_motion2.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
+#include "avm_compat/avm_dsp/variance.h"
 
+ //CHKN-WP-TEMP  all vf
+static INLINE unsigned int svt_avm_sse64_to_u32(uint64_t sse64) {
+    return (unsigned int)(sse64 > UINT_MAX ? UINT_MAX : sse64);
+}
+
+static INLINE uint64_t svt_avm_sse_block(const uint16_t *a, int a_stride, const uint16_t *b, int b_stride, int w,
+                                         int h) {
+    uint64_t sse = 0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const int diff = (int)a[x] - (int)b[x];
+            sse += (uint64_t)(diff * diff);
+        }
+        a += a_stride;
+        b += b_stride;
+    }
+    return sse;
+}
+
+#define SVT_AVM_BLOCK_SIZE_LIST(ENTRY) \
+    ENTRY(4, 4, BLOCK_4X4)             \
+    ENTRY(4, 8, BLOCK_4X8)             \
+    ENTRY(8, 4, BLOCK_8X4)             \
+    ENTRY(8, 8, BLOCK_8X8)             \
+    ENTRY(8, 16, BLOCK_8X16)           \
+    ENTRY(16, 8, BLOCK_16X8)           \
+    ENTRY(16, 16, BLOCK_16X16)         \
+    ENTRY(16, 32, BLOCK_16X32)         \
+    ENTRY(32, 16, BLOCK_32X16)         \
+    ENTRY(32, 32, BLOCK_32X32)         \
+    ENTRY(32, 64, BLOCK_32X64)         \
+    ENTRY(64, 32, BLOCK_64X32)         \
+    ENTRY(64, 64, BLOCK_64X64)         \
+    ENTRY(64, 128, BLOCK_64X128)       \
+    ENTRY(128, 64, BLOCK_128X64)       \
+    ENTRY(128, 128, BLOCK_128X128)     \
+    ENTRY(128, 256, BLOCK_128X256)     \
+    ENTRY(256, 128, BLOCK_256X128)     \
+    ENTRY(256, 256, BLOCK_256X256)     \
+    ENTRY(4, 16, BLOCK_4X16)           \
+    ENTRY(16, 4, BLOCK_16X4)           \
+    ENTRY(8, 32, BLOCK_8X32)           \
+    ENTRY(32, 8, BLOCK_32X8)           \
+    ENTRY(16, 64, BLOCK_16X64)         \
+    ENTRY(64, 16, BLOCK_64X16)         \
+    ENTRY(4, 32, BLOCK_4X32)           \
+    ENTRY(32, 4, BLOCK_32X4)           \
+    ENTRY(8, 64, BLOCK_8X64)           \
+    ENTRY(64, 8, BLOCK_64X8)
+
+#define SVT_DECL_AVM_MSE_WRAPPER(W, H, BS)                                                          \
+    static unsigned int svt_avm_mse_##W##x##H(const uint16_t *a, int a_stride, const uint16_t *b, \
+                                              int b_stride, unsigned int *sse) {                   \
+        const uint64_t sse64 = svt_avm_sse_block(a, a_stride, b, b_stride, W, H);                  \
+        *sse                 = svt_avm_sse64_to_u32(sse64);                                         \
+        return *sse;                                                                                \
+    }
+
+SVT_AVM_BLOCK_SIZE_LIST(SVT_DECL_AVM_MSE_WRAPPER)
+
+#define SVT_AVM_VFP_ENTRY(W, H, BS) [BS] = {.vf = svt_avm_mse_##W##x##H},
+
+static const avm_variance_fn_ptr_t svt_avm_vfp_by_bsize[BLOCK_SIZES_ALL] = {SVT_AVM_BLOCK_SIZE_LIST(
+    SVT_AVM_VFP_ENTRY)};
+
+static INLINE const avm_variance_fn_ptr_t *svt_get_avm_vfp(BLOCK_SIZE bsize) {
+    if (bsize >= 0 && bsize < BLOCK_SIZES_ALL && svt_avm_vfp_by_bsize[bsize].vf != NULL) {
+        return &svt_avm_vfp_by_bsize[bsize];
+    }
+    return &svt_avm_vfp_by_bsize[BLOCK_16X16];
+}
+
+
+PictureBufferDesc* svt_aom_get_ref_pic16b_buffer(PictureControlSet* pcs, MvReferenceFrame rf);
 void               get_y_intra_mode_set(MB_MODE_INFO* mi, MACROBLOCKD* const xd);
 void               get_uv_intra_mode_set(MB_MODE_INFO* mi);
 void               av2_set_y_mode_and_delta_angle(const int mode_idx, MB_MODE_INFO* const mbmi);
@@ -1492,7 +1567,7 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     MB_MODE_INFO* mi0org = SAVE_MI0(xd);
     int mi_row = xd->mi_row;
     int mi_col = xd->mi_col;
-    BLOCK_SIZE bsize = ctx->blk_geom->bsize; //CHKN  use the LUT 
+    BLOCK_SIZE bsize = mi0org->sb_type[xd->tree_type == CHROMA_PART];
  
     if(pcs->picture_number==16 && ctx->av2x->e_mbd.mi_row==0 && ctx->av2x->e_mbd.mi_col==20 && ctx->blk_geom->bsize==BLOCK_16X16){
         //printf("debug: reached the inter prediction function for this block \n");
@@ -1670,10 +1745,61 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 } else {
                     cand->mbmi.six_param_warp_model_flag =
                         get_default_six_param_flag(cm, &cand->mbmi);
-                    const SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0} ;
-                    valid = av2_pick_warp_delta(
-                        cm, xd, &cand->mbmi, &ms_params, &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/   
-                        xd->warp_param_stack[av2_ref_frame_type(cand->mbmi.ref_frame)]);
+                  
+                    SUBPEL_MOTION_SEARCH_PARAMS ms_params = {0} ;
+                    //av2_make_default_subpel_ms_params(&ms_params, cpi, x, bsize,
+                    //                           mvref.as_mv,
+                    //                           cand->mbmi.pb_mv_precision, 0, NULL);
+
+                    {
+                        FullMvLimits mv_limits;
+                        const int mi_width     = mi_size_wide[bsize];
+                        const int mi_height    = mi_size_high[bsize];
+                        mv_limits.row_min      = -(((xd->mi_row + mi_height) * MI_SIZE) + AOM_INTERP_EXTEND);
+                        mv_limits.col_min      = -(((xd->mi_col + mi_width) * MI_SIZE) + AOM_INTERP_EXTEND);
+                        mv_limits.row_max      = (cm->mi_params.mi_rows - xd->mi_row) * MI_SIZE + AOM_INTERP_EXTEND;
+                        mv_limits.col_max      = (cm->mi_params.mi_cols - xd->mi_col) * MI_SIZE + AOM_INTERP_EXTEND;
+
+                        const MV ref_mv = mvref.as_mv;
+                        av2_set_subpel_mv_search_range(
+                            &ms_params.mv_limits, &mv_limits, &ref_mv, cand->mbmi.pb_mv_precision);
+                    }
+
+                    {
+                        PictureBufferDesc* ref_pic0  = svt_aom_get_ref_pic16b_buffer(pcs, cand->block_mi.ref_frame[0]);
+                        struct macroblockd_plane* pd = &xd->plane[0];
+                        pd->pre[0].buf0   = (uint16_t*)ref_pic0->y_buffer;
+                        pd->pre[0].buf    = (uint16_t*)ref_pic0->y_buffer;
+                        pd->pre[0].stride = (int) ref_pic0->y_stride;;
+                        pd->pre[0].width  = (int)ref_pic0->width;
+                        pd->pre[0].height = (int)ref_pic0->height;
+                        // Destination buffer (16-bit pred_buf16)
+                        pd->dst.buf    = ctx->pred_buf16[0];
+                        pd->dst.stride = (int)ctx->pred_stride16;
+                    }
+                    
+                    MSBuffers *ms_buffers = &ms_params.var_params.ms_buffers;
+                    PictureBufferDesc* input_pic = pcs->input_frame16bit;
+                    if (!input_pic) {
+                        valid = 0;
+                    } else {
+                        uint32_t      input_origin_index = (ctx->blk_org_y) * input_pic->y_stride + (ctx->blk_org_x);
+                        struct buf_2d src_struct;
+                        src_struct.buf    = ((uint16_t*)input_pic->y_buffer) + input_origin_index;
+                        src_struct.width  = input_pic->width;
+                        src_struct.height = input_pic->height;
+                        src_struct.stride = input_pic->y_stride;
+                        ms_buffers->src   = &src_struct;
+
+                        const uint16_t *const dst = xd->plane[0].dst.buf;
+                        const int dst_stride = xd->plane[0].dst.stride;
+
+                        ms_params.var_params.vfp = svt_get_avm_vfp(bsize);
+
+                        valid = av2_pick_warp_delta(
+                            cm, xd, &cand->mbmi, &ms_params, &ctx->md_rate_est_ctx->mode_costs, /*&prev_best_models,*/
+                            xd->warp_param_stack[av2_ref_frame_type(cand->mbmi.ref_frame)]);
+                    }
                 }
 
                 if (!valid) {
@@ -2694,9 +2820,9 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 #if INJ_AV2_NEW_CANDS
         if (slice_type != I_SLICE) {
             av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
-            av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);
-            av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);
-            av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);
+            av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 0);  //CHKN-WP-TEMP
+            av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 0);   //CHKN-WP-TEMP
+            //av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);   //CHKN-WP-TEMP
             av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
             if (ctx->bipred3x3_ctrls.enabled) {
                 av2_bipred_3x3_candidates_injection(pcs, ctx, &cand_total_cnt);

@@ -40,9 +40,9 @@ extern "C" {
 //                                      const uint16_t *const b_array[],
 //                                      int b_stride, unsigned int *sad_array);
 //
-// typedef unsigned int (*avm_variance_fn_t)(const uint16_t *a, int a_stride,
-//                                           const uint16_t *b, int b_stride,
-//                                           unsigned int *sse);
+typedef unsigned int (*avm_variance_fn_t)(const uint16_t *a, int a_stride,
+                                          const uint16_t *b, int b_stride,
+                                          unsigned int *sse);
 //
 // typedef unsigned int (*avm_subpixvariance_fn_t)(const uint16_t *a, int a_stride,
 //                                                 int xoffset, int yoffset,
@@ -73,12 +73,12 @@ extern "C" {
 //     const uint16_t *ref, int ref_stride, const uint16_t *second_pred,
 //     const uint8_t *msk, int msk_stride, int invert_mask, unsigned int *sse);
 //
-// typedef struct avm_variance_vtable {
+ typedef struct avm_variance_vtable {
 //   avm_sad_fn_t sdf;
 //   // Same as normal sad, but downsample the rows by a factor of 2.
 //   avm_sad_fn_t sdsf;
 //   avm_sad_avg_fn_t sdaf;
-//   avm_variance_fn_t vf;
+     avm_variance_fn_t vf;
 //   avm_subpixvariance_fn_t svf;
 //   avm_subp_avg_variance_fn_t svaf;
 //   avm_sad_multi_d_fn_t sdx4df;
@@ -88,7 +88,7 @@ extern "C" {
 //   avm_masked_subpixvariance_fn_t msvf;
 //   avm_dist_wtd_sad_avg_fn_t jsdaf;
 //   avm_dist_wtd_subp_avg_variance_fn_t jsvaf;
-// } avm_variance_fn_ptr_t;
+ } avm_variance_fn_ptr_t;
 
 // void avm_highbd_var_filter_block2d_bil_first_pass(
 //     const uint16_t *src_ptr, uint16_t *output_ptr,
@@ -111,6 +111,24 @@ uint32_t avm_highbd_10_mse16x16_c(const uint16_t* src, int src_stride, const uin
                                   uint32_t* sse);
 uint32_t avm_highbd_12_mse16x16_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
                                   uint32_t* sse);
+uint32_t avm_highbd_8_mse16x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                uint32_t* sse);
+uint32_t avm_highbd_10_mse16x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                 uint32_t* sse);
+uint32_t avm_highbd_12_mse16x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                 uint32_t* sse);
+uint32_t avm_highbd_8_mse8x16_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                uint32_t* sse);
+uint32_t avm_highbd_10_mse8x16_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                 uint32_t* sse);
+uint32_t avm_highbd_12_mse8x16_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                 uint32_t* sse);
+uint32_t avm_highbd_8_mse8x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                               uint32_t* sse);
+uint32_t avm_highbd_10_mse8x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                uint32_t* sse);
+uint32_t avm_highbd_12_mse8x8_c(const uint16_t* src, int src_stride, const uint16_t* ref, int ref_stride,
+                                uint32_t* sse);
 
 #ifdef __cplusplus
 } // extern "C"
