@@ -377,7 +377,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
     // Set Skip Flag
     cand->block_mi.skip_mode = false;
     if (is_inter_mode(cand->block_mi.mode)) {
-        //opt_non_translation_motion_mode(pcs, ctx, cand_bf, cand);
         if (ctx->mds_do_chroma || ctx->mds_do_ifs || cand_bf->valid_luma_pred == 0 || ctx->need_hbd_comp_mds3) {
             // Perform INTER prediction
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);

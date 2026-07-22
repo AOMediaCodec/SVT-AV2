@@ -52,6 +52,7 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
                       int max_num_of_warp_candidates, uint8_t valid_num_warp_candidates[INTER_REFS_PER_FRAME]);
 void av2_find_mode_ctx(const AV2_COMMON* cm, const MACROBLOCKD* xd, int16_t* mode_context,
                        MV_REFERENCE_FRAME ref_frame);
+MV_REFERENCE_FRAME svt2_get_ref_frame_type(uint8_t list, uint8_t ref_idx);
 
 #define INIT_BIT_EST 6000
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
@@ -1351,7 +1352,9 @@ static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecis
     mv_cost_params->ref_mv        = ref_mv;
     mv_cost_params->full_ref_mv   = get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);
-    mv_cost_params->mv_cost_type  = ctx->md_subpel_me_ctrls.skip_diag_refinement >= 3 ? MV_COST_OPT : MV_COST_ENTROPY;
+    // MV_COST_ENTROPY not yet supported (svt_mv_cost should be upgraded)
+    mv_cost_params->mv_cost_type =
+        MV_COST_OPT; // ctx->md_subpel_me_ctrls.skip_diag_refinement >= 3 ? MV_COST_OPT : MV_COST_ENTROPY;
     mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
     mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
     mv_cost_params->mvjcost       = NULL;
@@ -1820,6 +1823,8 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     return besterr;
 }
 
+int av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi, int idx);
+
 // Copy ME_MVs (generated @ PA) from input buffer (pcs-> .. ->me_results) to local
 // MD buffers (ctx->sb_me_mv)
 static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
@@ -1879,21 +1884,21 @@ static void read_refine_me_mvs(PictureControlSet* pcs, ModeDecisionContext* ctx,
                 clip_mv_on_pic_boundary(
                     ctx->blk_org_x, ctx->blk_org_y, blk_geom->bwidth, blk_geom->bheight, ref_pic, &me_mv.x, &me_mv.y);
                 // Set ref MV
-                Mv      best_pred_mv[2] = {{{0}}, {{0}}};
-                uint8_t drl_index       = 0;
-#if CONFIG_NEW_INTER_MODES
-                svt_aom_choose_best_av1_mv_pred(ctx,
-                                                ref_pair,
-                                                SV1_NEWMV,
-                                                me_mv,
-                                                (Mv){{0}},
-                                                pcs->ppcs->frm_hdr.max_drl_bits,
-                                                &drl_index,
-                                                best_pred_mv);
-#else
-                svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, SV1_NEWMV, me_mv, (Mv){{0}}, &drl_index, best_pred_mv);
-#endif
-                ctx->ref_mv.as_int = best_pred_mv[0].as_int;
+                {
+                    MACROBLOCKD* xd2 = &ctx->av2x->e_mbd;
+
+                    MB_MODE_INFO mbmi;
+                    mbmi.mode            = NEWMV;
+                    mbmi.skip_mode       = 0;
+                    mbmi.mv[0].as_mv.col = me_mv.x;
+                    mbmi.mv[0].as_mv.row = me_mv.y;
+                    mbmi.ref_frame[0]    = svt2_get_ref_frame_type(list, ref);
+                    mbmi.ref_frame[1]    = NONE_FRAME;
+                    mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(ctx, &mbmi, 0);
+                    int_mv mvref         = xd2->ref_mv_stack[mbmi.ref_frame[0]][mbmi.ref_mv_idx[0]].this_mv;
+                    ctx->ref_mv.as_int   = (uint32_t)mvref.as_int;
+                }
+
                 // TODO: Update search funcs to use int32_t mv components
                 if (b_w_ne_h) {
                     if (md_nsq_me_enabled) {
@@ -2116,7 +2121,6 @@ static void perform_md_reference_pruning(PictureControlSet* pcs, ModeDecisionCon
 static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionContext* ctx) {
     const uint8_t      hbd_md         = SVT_8_BIT_MD;
     PictureBufferDesc* input_pic      = pcs->ppcs->enhanced_pic;
-    const MacroBlockD* xd             = ctx->blk_ptr->av1xd;
     const BlockGeom*   blk_geom       = ctx->blk_geom;
     const bool         shut_fast_rate = ctx->shut_fast_rate;
     for (int ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
@@ -2126,9 +2130,13 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
         av1_set_ref_frame(rf, ref_pair);
         // Single ref
         if (rf[1] == SV1_NONE_FRAME) {
-            const MvReferenceFrame frame_type = rf[0];
             const uint8_t          list       = get_list_idx(rf[0]);
             const uint8_t          ref        = get_ref_frame_idx(rf[0]);
+
+            const MV_REFERENCE_FRAME frame_type = svt2_get_ref_frame_type(list, ref);
+            const MACROBLOCKD* const xd         = &ctx->av2x->e_mbd;
+            const uint8_t            refmv_cnt  = xd->ref_mv_count[frame_type];
+
             ReferenceObject*       ref_obj    = pcs->ref_pic_ptr_array[list][ref]->object_ptr;
             PictureBufferDesc*     ref_pic    = svt_aom_get_ref_pic_buffer(pcs, rf[0]);
             // -------
@@ -2157,11 +2165,13 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
             mvp_count++;
 #endif
             //NEAR
-            const uint8_t max_drl_index = svt_aom_get_max_drl_index(xd->ref_mv_count[frame_type], SV1_NEARMV);
+            const uint8_t max_drl_index = svt_aom_get_max_drl_index(refmv_cnt, SV1_NEARMV);
 
             for (int drli = 0; drli < max_drl_index; drli++) {
 #if CONFIG_NEW_INTER_MODES
-                Mv nearmv = ctx->ref_mv_stack[frame_type][drli].this_mv;
+                Mv nearmv;
+                nearmv.x = xd->ref_mv_stack[frame_type][drli].this_mv.as_mv.col;
+                nearmv.y = xd->ref_mv_stack[frame_type][drli].this_mv.as_mv.row;
 #else
                 Mv nearmv = ctx->ref_mv_stack[frame_type][1 + drli].this_mv;
 #endif
@@ -2213,7 +2223,7 @@ static void build_single_ref_mvp_array(PictureControlSet* pcs, ModeDecisionConte
 
 bool svt_aom_is_valid_unipred_ref(ModeDecisionContext* ctx, uint8_t inter_cand_group, uint8_t list_idx,
                                   uint8_t ref_idx);
-
+int  av2_choose_best_mvref(ModeDecisionContext* ctx, MB_MODE_INFO* mbmi, int idx);
 /*
 * Performs an ME search around MVP(s)
 * For a given (block, list_idx, ref_idx), if PME search is skipped then set ME_MV=ME_MV to preserve PME candidate = (ME_MV, PME_MV)
@@ -2337,21 +2347,21 @@ static void pme_search(PictureControlSet* pcs, ModeDecisionContext* ctx, Picture
             // below to read uninitialised stack data (see TODO comment below).
             Mv best_search_mv = {0};
             // Set ref MV
-            Mv      best_pred_mv[2] = {{{0}}, {{0}}};
-            uint8_t drl_index       = 0;
-#if CONFIG_NEW_INTER_MODES
-            svt_aom_choose_best_av1_mv_pred(ctx,
-                                            ref_pair,
-                                            SV1_NEWMV,
-                                            best_mvp,
-                                            (Mv){{0}},
-                                            pcs->ppcs->frm_hdr.max_drl_bits,
-                                            &drl_index,
-                                            best_pred_mv);
-#else
-            svt_aom_choose_best_av1_mv_pred(ctx, ref_pair, SV1_NEWMV, best_mvp, (Mv){{0}}, &drl_index, best_pred_mv);
-#endif
-            ctx->ref_mv.as_int = best_pred_mv[0].as_int;
+            {
+                MACROBLOCKD* xd2 = &ctx->av2x->e_mbd;
+
+                MB_MODE_INFO mbmi;
+                mbmi.mode            = NEWMV;
+                mbmi.skip_mode       = 0;
+                mbmi.mv[0].as_mv.col = best_mvp.x;
+                mbmi.mv[0].as_mv.row = best_mvp.y;
+                mbmi.ref_frame[0]    = svt2_get_ref_frame_type(list_idx, ref_idx);
+                mbmi.ref_frame[1]    = NONE_FRAME;
+                mbmi.ref_mv_idx[0]   = av2_choose_best_mvref(ctx, &mbmi, 0);
+                int_mv mvref         = xd2->ref_mv_stack[mbmi.ref_frame[0]][mbmi.ref_mv_idx[0]].this_mv;
+                ctx->ref_mv.as_int   = (uint32_t)mvref.as_int;
+            }
+
             md_full_pel_search(pcs,
                                ctx,
                                input_pic,
@@ -4671,61 +4681,6 @@ static void get_start_end_tx_depth(PictureControlSet* pcs, ModeDecisionContext* 
     }
 }
 
-// Update the MV-diff signaling fast rate. Intended to be called when a unipred MV is changed after a refinement
-// stage (e.g. WM refinement).
-static INLINE void update_refined_mv_fast_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
-                                               ModeDecisionCandidate* cand, Mv default_mv, Mv default_ref_mv) {
-    UNUSED(ctx);
-    UNUSED(cand_bf);
-    UNUSED(cand);
-    UNUSED(default_mv);
-    UNUSED(default_ref_mv);
-}
-
-static INLINE void opt_non_translation_motion_mode(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                                   ModeDecisionCandidateBuffer* cand_bf, ModeDecisionCandidate* cand) {
-    MdStage warp_refine_mds = ctx->wm_ctrls.refine_level == 1 ? MD_STAGE_1
-        : ctx->wm_ctrls.refine_level == 2                     ? MD_STAGE_3
-                                                              : INVALID_MD_STAGE;
-
-    if (warp_refine_mds != INVALID_MD_STAGE && ctx->pd_pass == PD_PASS_1 && ctx->md_stage == warp_refine_mds &&
-        cand->block_mi.motion_mode == SV1_WARPED_CAUSAL && cand->block_mi.mode == SV1_NEWMV) {
-        const Mv                 default_mv           = cand->block_mi.mv[0];
-        const Mv                 default_ref_mv       = cand->pred_mv[0];
-        const uint8_t            default_drl_idx      = cand->drl_index;
-        const SV1_WarpedMotionParams default_wm_params    = cand->wm_params_l0;
-        const uint8_t            default_num_proj_ref = cand->block_mi.num_proj_ref;
-
-        uint8_t motion_mode_valid = ctx->wm_ctrls.refinement_iterations
-            ? svt_aom_wm_motion_refinement(pcs, ctx, cand, ctx->wm_ctrls.shut_approx_if_not_mds0)
-            : 1;
-
-        if (motion_mode_valid && (default_mv.as_int != cand->block_mi.mv[0].as_int)) {
-            // Update wm_params and num_proj_ref for the chosen MV. This call is not
-            // part of a search, so disable the shortcuts.
-            svt_aom_warped_motion_parameters(ctx,
-                                             cand->block_mi.mv[0],
-                                             ctx->blk_geom,
-                                             cand->block_mi.ref_frame[0], // WM only allowed for unipred
-                                             &cand->wm_params_l0,
-                                             &cand->block_mi.num_proj_ref,
-                                             0,
-                                             0,
-                                             1);
-
-            update_refined_mv_fast_rate(ctx, cand_bf, cand, default_mv, default_ref_mv);
-            cand_bf->valid_luma_pred = 0;
-        } else {
-            // If refined mode was not valid, or the MV was not changed, reset the original settings to proceed with processing the candidate
-            cand->block_mi.mv[0].as_int = default_mv.as_int;
-            cand->pred_mv[0].as_int     = default_ref_mv.as_int;
-            cand->wm_params_l0          = default_wm_params;
-            cand->block_mi.num_proj_ref = default_num_proj_ref;
-            cand->drl_index             = default_drl_idx;
-        }
-    }
-}
-
 static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf,
                            PictureBufferDesc* input_pic, BlockLocation* loc) {
 #if USE_AV2_FULL_LOOP
@@ -4758,7 +4713,6 @@ static void full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, Mod
     // Set Skip Flag
     cand->block_mi.skip_mode = false;
     if (is_inter_mode(cand->block_mi.mode)) {
-        opt_non_translation_motion_mode(pcs, ctx, cand_bf, cand);
         if (ctx->mds_do_chroma || ctx->mds_do_ifs || cand_bf->valid_luma_pred == 0 || ctx->need_hbd_comp_mds3) {
             // Perform INTER prediction
             product_prediction_fun_table[1](ctx->hbd_md, ctx, pcs, cand_bf);
@@ -5083,8 +5037,6 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
     if (dst->av1xd != NULL) {
         svt_memcpy(dst->av1xd, src->av1xd, sizeof(MacroBlockD));
     }
-
-    dst->drl_index = src->drl_index;
 
     svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
 
@@ -6480,11 +6432,7 @@ static bool get_enable_use_best_me(PictureControlSet* pcs, ModeDecisionContext* 
 
 void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     //CHKN TODO Update function for  Global , WRL, Skip-mode, RefMV Bank, TMVP
-#if !GEN_AV2_MVP
-    if (!GEN_AV2_MVP) {
-        return;
-    }
-#endif
+
     MACROBLOCK* const  x    = ctx->av2x;
     MACROBLOCKD* const xd   = &x->e_mbd;
     MB_MODE_INFO*      mbmi = xd->mi[0];
@@ -6556,24 +6504,7 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
     svt_aom_init_xd(pcs, ctx);
     if (!ctx->shut_fast_rate) {
-        FrameHeader* frm_hdr = &pcs->ppcs->frm_hdr;
-        // Generate MVP(s)
-        if (frm_hdr->allow_intrabc) { // pcs->slice_type == I_SLICE
-            MvReferenceFrame ref_frame = SV1_INTRA_FRAME;
-            svt_aom_generate_av1_mvp_table(
-                ctx, ctx->blk_ptr, ctx->blk_geom, ctx->blk_org_x, ctx->blk_org_y, &ref_frame, 1, pcs);
-        } else if (pcs->slice_type != I_SLICE) {
-            svt_aom_generate_av1_mvp_table(ctx,
-                                           ctx->blk_ptr,
-                                           ctx->blk_geom,
-                                           ctx->blk_org_x,
-                                           ctx->blk_org_y,
-                                           ctx->ref_frame_type_arr,
-                                           ctx->tot_ref_frame_types,
-                                           pcs);
-
-            svt2_generate_mvp_table(ctx, pcs);
-        }
+        svt2_generate_mvp_table(ctx, pcs);
     }
     product_coding_loop_init_fast_loop(pcs, ctx);
 

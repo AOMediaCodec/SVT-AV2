@@ -56,7 +56,6 @@ typedef struct ModeDecisionCandidate {
 
     CandClass cand_class;
     bool      skip_mode_allowed;
-    uint8_t   drl_index;
 } ModeDecisionCandidate;
 
 /**************************************
@@ -123,8 +122,7 @@ SvtErrorType svt_aom_mode_decision_scratch_cand_bf_ctor(ModeDecisionCandidateBuf
 uint32_t     svt_aom_product_full_mode_decision(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                                 ModeDecisionCandidateBuffer** buffer_ptr_array,
                                                 uint32_t candidate_total_count, uint32_t* best_candidate_index_array);
-uint8_t      svt_aom_wm_motion_refinement(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
-                                          ModeDecisionCandidate* cand, const bool shut_approx);
+
 SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, struct ModeDecisionContext* ctx,
                                       const struct PC_TREE* const pc_tree, uint32_t* fast_candidate_total_count);
 
@@ -142,15 +140,7 @@ static INLINE int svt_aom_is_interintra_allowed_ref(const MvReferenceFrame rf[2]
 
 int  svt_is_interintra_allowed(uint8_t enable_inter_intra, BlockSize bsize, PredictionMode mode,
                                const MvReferenceFrame ref_frame[2]);
-void svt_aom_choose_best_av1_mv_pred(struct ModeDecisionContext* ctx, MvReferenceFrame ref_frame,
-                                     PredictionMode mode, // NEW or NEW_NEW
-                                     Mv mv0, Mv mv1,
-#if CONFIG_NEW_INTER_MODES
-                                     int max_drl_bits,
-#endif
-                                     uint8_t* bestDrlIndex, // output
-                                     Mv       best_pred_mv[2] // output
-);
+
 static const uint32_t me_idx_85[] = {
     0,  1,  5,  21, 22, 29, 30, 6,  23, 24, 31, 32, 9,  37, 38, 45, 46, 10, 39, 40, 47, 48, 2,  7,  25, 26, 33, 34, 8,
     27, 28, 35, 36, 11, 41, 42, 49, 50, 12, 43, 44, 51, 52, 3,  13, 53, 54, 61, 62, 14, 55, 56, 63, 64, 17, 69, 70, 77,

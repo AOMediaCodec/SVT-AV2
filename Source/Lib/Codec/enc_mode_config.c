@@ -14,14 +14,20 @@
 #define MAX_INTRA_LEVEL 10
 static const uint8_t angular_pred_level[MAX_INTRA_LEVEL] = {0, 1, 2, 2, 3, 4, 4, 4, 4, 0};
 
+// Some MD heuristics were tuned against the legacy 0..63 QP scale. Normalize EXTQUANT qindex to
+// the 8-bit qindex domain before using qindex / 4 as a legacy-QP approximation.
+uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth) {
+    const int32_t qindex_offset = bit_depth > SVT_EIGHT_BIT ? MAXQ_OFFSET * ((int32_t)bit_depth - SVT_EIGHT_BIT) : 0;
+    return (uint32_t)CLIP3(MINQ, MAXQ_8_BITS, (int32_t)qindex - qindex_offset);
+}
+
 void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, uint32_t* ret_q_weight,
                                              uint32_t* ret_q_weight_denom, uint32_t qindex,
                                              uint32_t encoder_bit_depth) {
     if (enable_qp_based_th_scaling) {
-        // Convert internal offset qindex back to external domain (0-255) before computing QP
-        const int32_t  offset          = svt_av2_get_qindex_bit_depth_offset(encoder_bit_depth);
-        const uint32_t external_qindex = qindex - offset;
-        const uint16_t qp              = external_qindex >> 2; // Now guarantees 0-63 range
+        uint32_t normalized_base_q_idx = normalize_qindex_to_8bit(qindex, encoder_bit_depth);
+
+        const uint16_t qp = normalized_base_q_idx >> 2; // Now guarantees 0-63 range
         // limit scaling for low QPs to avoid extreme actions.
         uint32_t q_weight       = MAX(40, qp);
         uint32_t q_weight_denom = 63;
@@ -2593,13 +2599,6 @@ static bool dimensions_require_8x8(const uint16_t aligned_width, const uint16_t 
     }
     // No allowable block size from 16x16-64x64 was found; therefore, require 8x8
     return true;
-}
-
-// Some MD heuristics were tuned against the legacy 0..63 QP scale. Normalize EXTQUANT qindex to
-// the 8-bit qindex domain before using qindex / 4 as a legacy-QP approximation.
-static uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth) {
-    const int32_t qindex_offset = bit_depth > SVT_EIGHT_BIT ? MAXQ_OFFSET * ((int32_t)bit_depth - SVT_EIGHT_BIT) : 0;
-    return (uint32_t)CLIP3(MINQ, MAXQ_8_BITS, (int32_t)qindex - qindex_offset);
 }
 
 static void set_depth_removal_level_controls(PictureControlSet* pcs, ModeDecisionContext* ctx,
@@ -7136,6 +7135,10 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
         pcs->ppcs->use_accurate_part_ctx = false;
     }
 
+    // In SVT-AV2, allow_high_precision_mv is temporarily retained here to control
+    // the 1/8-pel sub-pel search and is not used for normative operation.
+    // This logic should eventually be moved under subpel_ctrl.
+    // The normative signal is fr_mv_precision.
     FrameHeader* frm_hdr             = &ppcs->frm_hdr;
     frm_hdr->allow_high_precision_mv = (frm_hdr->quantization_params.base_q_idx < HIGH_PRECISION_MV_QTHRESH_0 ||
                                         (pcs->ref_hp_percentage > HIGH_PRECISION_REF_PERC_TH &&
@@ -7143,6 +7146,7 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             scs->input_resolution <= INPUT_SIZE_480p_RANGE
         ? 1
         : 0;
+
     // Set Warped Motion level and enabled flag
     pcs->wm_level = 0;
     if (frm_hdr->frame_type == KEY_FRAME || frm_hdr->frame_type == INTRA_ONLY_FRAME || frm_hdr->error_resilient_mode ||
@@ -7325,11 +7329,8 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     }
 
     // Set the level for bipred3x3 injection
-
-    if (enc_mode <= ENC_M0) {
+    if (enc_mode <= ENC_MR) {
         pcs->bipred3x3_injection = 1;
-    } else if (enc_mode <= ENC_M1) {
-        pcs->bipred3x3_injection = 2;
     } else {
         pcs->bipred3x3_injection = 0;
     }

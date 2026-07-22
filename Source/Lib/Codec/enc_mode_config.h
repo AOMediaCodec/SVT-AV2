@@ -88,5 +88,6 @@ void    svt_aom_get_intra_mode_levels_allintra(EncMode enc_mode, uint32_t* intra
 uint8_t svt_aom_get_tpl_synthesizer_block_size(int8_t tpl_level, uint32_t picture_width, uint32_t picture_height);
 
 void svt_aom_set_mfmv_config(SequenceControlSet* scs);
+uint32_t normalize_qindex_to_8bit(uint32_t qindex, uint32_t bit_depth);
 void svt_aom_get_qp_based_th_scaling_factors(bool enable_qp_based_th_scaling, uint32_t* ret_q_weight,
                                              uint32_t* ret_q_weight_denom, uint32_t qindex, uint32_t encoder_bit_depth);
