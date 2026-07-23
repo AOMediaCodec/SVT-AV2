@@ -287,15 +287,15 @@ enum {
   CDEF_ON_SKIP_TXFM_TYPES,
 } UENUM1BYTE(CDEF_ON_SKIP_TXFM_TYPE);
 
-// typedef struct {
-//   int_mv mfmv0;
-//   uint8_t ref_frame_offset;
-// } TPL_MV_REF;
+typedef struct {
+  int_mv mfmv0;
+  uint8_t ref_frame_offset;
+} TPL_MV_REF;
 
-// typedef struct {
-//   int_mv mv[2];
-//   MV_REFERENCE_FRAME ref_frame[2];
-// } MV_REF;
+typedef struct {
+  int_mv mv[2];
+  MV_REFERENCE_FRAME ref_frame[2];
+} MV_REF;
 
 typedef struct PlaneHash {
   uint8_t md5[16];
