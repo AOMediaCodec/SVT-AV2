@@ -33,9 +33,6 @@
 #include "avm_compat/av2/encoder/rd.h"
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/pred_common.h"
-#define SV1_MAX_OFFSET_WIDTH 64
-#define SV1_MAX_OFFSET_HEIGHT 0
-#define MFMV_STACK_SIZE 3
 
 void        enc_setup_mi(CommonModeInfoParams* mi_params);
 static void set_global_motion_field(PictureControlSet* pcs) {
@@ -795,8 +792,11 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
             svt_aom_sig_deriv_mode_decision_config_default(scs, pcs);
         }
 
-        // TODO: After implementing AV2 MFMV, this only needs to be called when MFMV is disabled
-        av2_setup_ref_frame_sides(pcs->ppcs->av2_cm);
+        if (pcs->slice_type != I_SLICE && pcs->ppcs->av2_cm->features.allow_ref_frame_mvs) {
+            av2_setup_motion_field(pcs->ppcs->av2_cm);
+        } else {
+            av2_setup_ref_frame_sides(pcs->ppcs->av2_cm);
+        }
 
         pcs->intra_coded_area = 0;
         pcs->skip_coded_area  = 0;

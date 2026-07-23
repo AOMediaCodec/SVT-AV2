@@ -20,6 +20,19 @@
 #include "reconinter.h"
 
 /* clang-format off */
+
+// From tip.h ------------------
+// Compute scale factor for temporal scaling
+static AVM_INLINE int tip_derive_scale_factor(int num, int den_signed) {
+    int den = den_signed < 0 ? -den_signed : den_signed;
+    int sign = den_signed < 0 ? -1 : 1;
+    den = AVMMIN(den, MAX_FRAME_DISTANCE);
+    num = num > 0 ? AVMMIN(num, MAX_FRAME_DISTANCE)
+        : AVMMAX(num, -MAX_FRAME_DISTANCE);
+    return sign * num * div_mult[den];
+}
+// End from tip.h ------------------
+
 typedef struct single_mv_candidate {
     int_mv             mv;
     MV_REFERENCE_FRAME ref_frame;
@@ -53,9 +66,9 @@ enum {
     BLOCK_WIDTH_TYPES,
 } UENUM1BYTE(BLOCK_WIDTH_TYPE);
 
-// #define TIP_MFMV_STACK_SIZE 3  // The limit for original TMVP w/ TIP.
-// #define MFMV_STACK_SIZE 4      // The total limit of motion field candidates.
-//
+#define TIP_MFMV_STACK_SIZE 3  // The limit for original TMVP w/ TIP.
+#define MFMV_STACK_SIZE 4      // The total limit of motion field candidates.
+
 // Check and make sure that the MVs are stored to the correct slots.
 static INLINE void check_frame_mv_slot(const AV2_COMMON *const cm, MV_REF *mv) {
   if (mv->ref_frame[0] != NONE_FRAME && mv->ref_frame[1] == NONE_FRAME) {
@@ -3140,775 +3153,775 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 // Get the temporal distance of start_frame to its closest ref frame
 // that has interpolation property relative to current frame. Interpolation
 // means start_frame and its ref frame are on two sides of current frame
-// static INLINE int get_dist_to_closest_interp_ref(const AV2_COMMON *const cm,
-//                                                  MV_REFERENCE_FRAME start_frame,
-//                                                  const int find_forward_ref) {
-//   if (start_frame == -1) return INT_MAX;
-//   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
-//
-//   const RefCntBuffer *const start_frame_buf =
-//       get_ref_frame_buf(cm, start_frame);
-//
-//   if (!is_ref_motion_field_eligible(cm, start_frame_buf)) return INT_MAX;
-//
-//   const int start_frame_order_hint = start_frame_buf->display_order_hint;
-//   const int cur_order_hint = cm->cur_frame->display_order_hint;
-//   int abs_closest_ref_offset = INT_MAX;
-//   const int *const ref_order_hints =
-//       &start_frame_buf->ref_display_order_hint[0];
-//   for (MV_REFERENCE_FRAME ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
-//     if (ref_order_hints[ref] != -1) {
-//       const int start_to_ref_offset = get_relative_dist(
-//           order_hint_info, start_frame_order_hint, ref_order_hints[ref]);
-//       const int cur_to_ref_offset = get_relative_dist(
-//           order_hint_info, cur_order_hint, ref_order_hints[ref]);
-//       const int abs_start_to_ref_offset = abs(start_to_ref_offset);
-//       const int is_two_sides =
-//           (start_to_ref_offset > 0 && cur_to_ref_offset > 0 &&
-//            find_forward_ref == 1) ||
-//           (start_to_ref_offset < 0 && cur_to_ref_offset < 0 &&
-//            find_forward_ref == 0);
-//       if (is_two_sides && abs_start_to_ref_offset < abs_closest_ref_offset) {
-//         abs_closest_ref_offset = abs_start_to_ref_offset;
-//       }
-//     }
-//   }
-//
-//   return abs_closest_ref_offset;
-// }
-//
+static INLINE int get_dist_to_closest_interp_ref(const AV2_COMMON *const cm,
+                                                 MV_REFERENCE_FRAME start_frame,
+                                                 const int find_forward_ref) {
+  if (start_frame == -1) return INT_MAX;
+  const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
+
+  const RefCntBuffer *const start_frame_buf =
+      get_ref_frame_buf(cm, start_frame);
+
+  if (!is_ref_motion_field_eligible(cm, start_frame_buf)) return INT_MAX;
+
+  const int start_frame_order_hint = start_frame_buf->display_order_hint;
+  const int cur_order_hint = cm->cur_frame->display_order_hint;
+  int abs_closest_ref_offset = INT_MAX;
+  const int *const ref_order_hints =
+      &start_frame_buf->ref_display_order_hint[0];
+  for (MV_REFERENCE_FRAME ref = 0; ref < INTER_REFS_PER_FRAME; ++ref) {
+    if (ref_order_hints[ref] != -1) {
+      const int start_to_ref_offset = get_relative_dist(
+          order_hint_info, start_frame_order_hint, ref_order_hints[ref]);
+      const int cur_to_ref_offset = get_relative_dist(
+          order_hint_info, cur_order_hint, ref_order_hints[ref]);
+      const int abs_start_to_ref_offset = abs(start_to_ref_offset);
+      const int is_two_sides =
+          (start_to_ref_offset > 0 && cur_to_ref_offset > 0 &&
+           find_forward_ref == 1) ||
+          (start_to_ref_offset < 0 && cur_to_ref_offset < 0 &&
+           find_forward_ref == 0);
+      if (is_two_sides && abs_start_to_ref_offset < abs_closest_ref_offset) {
+        abs_closest_ref_offset = abs_start_to_ref_offset;
+      }
+    }
+  }
+
+  return abs_closest_ref_offset;
+}
+
 // Check if a reference frame is an overlay frame (i.e., has the same
 // order_hint as the current frame).
-// static INLINE int is_ref_overlay(const AV2_COMMON *const cm, int ref) {
-//   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
-//   if (order_hint_info->order_hint_bits_minus_1 < 0) return 0;
-//   const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref);
-//   if (buf == NULL) return -1;
-//   const int ref_order_hint = buf->display_order_hint;
-//   for (int r = 0; r < INTER_REFS_PER_FRAME; ++r) {
-//     if (buf->refs_restricted_status[r] == 1) continue;
-//     if (buf->ref_display_order_hint[r] == -1) continue;
-//     const int ref_ref_order_hint = buf->ref_display_order_hint[r];
-//     if (get_relative_dist(order_hint_info, ref_order_hint,
-//                           ref_ref_order_hint) == 0)
-//       return 1;
-//   }
-//   return 0;
-// }
-//
+static INLINE int is_ref_overlay(const AV2_COMMON *const cm, int ref) {
+  const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
+  if (order_hint_info->order_hint_bits_minus_1 < 0) return 0;
+  const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref);
+  if (buf == NULL) return -1;
+  const int ref_order_hint = buf->display_order_hint;
+  for (int r = 0; r < INTER_REFS_PER_FRAME; ++r) {
+    //if (buf->refs_restricted_status[r] == 1) continue;
+    if (buf->ref_display_order_hint[r] == -1) continue;
+    const int ref_ref_order_hint = buf->ref_display_order_hint[r];
+    if (get_relative_dist(order_hint_info, ref_order_hint,
+                          ref_ref_order_hint) == 0)
+      return 1;
+  }
+  return 0;
+}
+
 // Performs a topological sort on the reference frames so they are sorted by
 // their dependency.
-// static void recur_topo_sort_refs(const AV2_COMMON *cm, const bool *is_overlay,
-//                                  int *rf_stack, int *visited, int *stack_count,
-//                                  int rf) {
-//   visited[rf] = 1;
-//   const RefCntBuffer *const buf = get_ref_frame_buf(cm, rf);
-//   if (buf->frame_type == INTER_FRAME) {
-//     for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
-//       if (buf->refs_restricted_status[i] == 1) continue;
-//       const int target_ref_hint = buf->ref_display_order_hint[i];
-//       if (target_ref_hint < 0) continue;
-//       int found_rf = -1;
-//       for (int j = 0; j < cm->ref_frames_info.num_total_refs; j++) {
-//         const int ref_hint = get_ref_frame_buf(cm, j)->display_order_hint;
-//         if (get_relative_dist(&cm->seq_params.order_hint_info, ref_hint,
-//                               target_ref_hint) == 0) {
-//           if (is_overlay[j]) continue;
-//           found_rf = j;
-//           break;
-//         }
-//       }
-//       if (found_rf == -1) continue;
-//       if (visited[found_rf] == 0) {
-//         recur_topo_sort_refs(cm, is_overlay, rf_stack, visited, stack_count,
-//                              found_rf);
-//       }
-//     }
-//   }
-//   rf_stack[*stack_count] = rf;
-//   *stack_count = *stack_count + 1;
-// }
-//
+static void recur_topo_sort_refs(const AV2_COMMON *cm, const bool *is_overlay,
+                                 int *rf_stack, int *visited, int *stack_count,
+                                 int rf) {
+  visited[rf] = 1;
+  const RefCntBuffer *const buf = get_ref_frame_buf(cm, rf);
+  if (buf->frame_type == INTER_FRAME) {
+    for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+      //if (buf->refs_restricted_status[i] == 1) continue;
+      const int target_ref_hint = buf->ref_display_order_hint[i];
+      if (target_ref_hint < 0) continue;
+      int found_rf = -1;
+      for (int j = 0; j < cm->ref_frames_info.num_total_refs; j++) {
+        const int ref_hint = get_ref_frame_buf(cm, j)->display_order_hint;
+        if (get_relative_dist(&cm->seq_params.order_hint_info, ref_hint,
+                              target_ref_hint) == 0) {
+          if (is_overlay[j]) continue;
+          found_rf = j;
+          break;
+        }
+      }
+      if (found_rf == -1) continue;
+      if (visited[found_rf] == 0) {
+        recur_topo_sort_refs(cm, is_overlay, rf_stack, visited, stack_count,
+                             found_rf);
+      }
+    }
+  }
+  rf_stack[*stack_count] = rf;
+  *stack_count = *stack_count + 1;
+}
+
 // Whether a reference frame buffer had a reference frame in the future.
-// static int has_future_ref(const AV2_COMMON *cm, int rf) {
-//   if (rf < 0) return 0;
-//   RefCntBuffer *buf = get_ref_frame_buf(cm, rf);
-//   const int cur_hint = buf->display_order_hint;
-//   for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
-//     if (buf->refs_restricted_status[i]) continue;
-//     const int ref_hint = buf->ref_display_order_hint[i];
-//     if (ref_hint >= 0 && get_relative_dist(&cm->seq_params.order_hint_info,
-//                                            ref_hint, cur_hint) > 0) {
-//       return 1;
-//     }
-//   }
-//   return 0;
-// }
-//
+static int has_future_ref(const AV2_COMMON *cm, int rf) {
+  if (rf < 0) return 0;
+  RefCntBuffer *buf = get_ref_frame_buf(cm, rf);
+  const int cur_hint = buf->display_order_hint;
+  for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+    //if (buf->refs_restricted_status[i]) continue;
+    const int ref_hint = buf->ref_display_order_hint[i];
+    if (ref_hint >= 0 && get_relative_dist(&cm->seq_params.order_hint_info,
+                                           ref_hint, cur_hint) > 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 // Whether a reference frame buffer had a reference frame in the past.
-// static int has_past_ref(const AV2_COMMON *cm, int rf) {
-//   if (rf < 0) return 0;
-//   RefCntBuffer *buf = get_ref_frame_buf(cm, rf);
-//   const int cur_hint = buf->display_order_hint;
-//   for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
-//     if (buf->refs_restricted_status[i]) continue;
-//     const int ref_hint = buf->ref_display_order_hint[i];
-//     if (ref_hint >= 0 && get_relative_dist(&cm->seq_params.order_hint_info,
-//                                            ref_hint, cur_hint) < 0) {
-//       return 1;
-//     }
-//   }
-//   return 0;
-// }
-//
+static int has_past_ref(const AV2_COMMON *cm, int rf) {
+  if (rf < 0) return 0;
+  RefCntBuffer *buf = get_ref_frame_buf(cm, rf);
+  const int cur_hint = buf->display_order_hint;
+  for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+    //if (buf->refs_restricted_status[i]) continue;
+    const int ref_hint = buf->ref_display_order_hint[i];
+    if (ref_hint >= 0 && get_relative_dist(&cm->seq_params.order_hint_info,
+                                           ref_hint, cur_hint) < 0) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 // Struct to store the reference frame motion field candidates.
-// struct ProcessRefTMVP {
-//   int type;  // 0 means with side, 1 means with target frame.
-//   int side;  // 0 means right to left, 1 means left to right.
-//   int start_frame;
-//   int target_frame;
-// };
-//
+struct ProcessRefTMVP {
+  int type;  // 0 means with side, 1 means with target frame.
+  int side;  // 0 means right to left, 1 means left to right.
+  int start_frame;
+  int target_frame;
+};
+
 // Add a reference frame motion field candidate, if we have not reached the
 // maximum allowed.
-// static void check_and_add_process_ref(const AV2_COMMON *cm, int max_check,
-//                                       int type, int start_frame,
-//                                       int target_frame, int side,
-//                                       int checked_ref[INTER_REFS_PER_FRAME][2],
-//                                       int *checked_count,
-//                                       struct ProcessRefTMVP *process_ref,
-//                                       int *process_count) {
-//   const RefCntBuffer *const start_frame_buf =
-//       get_ref_frame_buf(cm, start_frame);
-//   if (!is_ref_motion_field_eligible(cm, start_frame_buf)) return;
-//
-//   const int start_frame_order_hint = start_frame_buf->display_order_hint;
-//   const int cur_order_hint = cm->cur_frame->display_order_hint;
-//   int start_to_current_frame_offset = get_relative_dist(
-//       &cm->seq_params.order_hint_info, start_frame_order_hint, cur_order_hint);
-//   if (abs(start_to_current_frame_offset) > MAX_FRAME_DISTANCE) return;
-//
-//   if (cm->bru.enabled && cm->bru.update_ref_idx != -1) {
-//     if (start_frame == cm->bru.update_ref_idx) return;
-//     if (target_frame == cm->bru.update_ref_idx) return;
-//   }
-//
-//   if (type == 1 && start_frame == target_frame) return;
-//
-//   if (*process_count >= MFMV_STACK_SIZE) return;
-//   if (checked_ref[start_frame][side]) return;
-//
-//   if (!checked_ref[start_frame][side] && *checked_count < max_check) {
-//     checked_ref[start_frame][side] = 1;
-//     (*checked_count)++;
-//   }
-//   if (checked_ref[start_frame][side]) {
-//     process_ref[*process_count].type = type;
-//     process_ref[*process_count].start_frame = start_frame;
-//     process_ref[*process_count].side = side;
-//     process_ref[*process_count].target_frame = target_frame;
-//     (*process_count)++;
-//   }
-// }
-//
-// static INLINE int get_blk_id_k(int this_col, int tmvp_proc_sizel2) {
-//   return (this_col >> tmvp_proc_sizel2) % 3;
-// }
-//
+static void check_and_add_process_ref(const AV2_COMMON *cm, int max_check,
+                                      int type, int start_frame,
+                                      int target_frame, int side,
+                                      int checked_ref[INTER_REFS_PER_FRAME][2],
+                                      int *checked_count,
+                                      struct ProcessRefTMVP *process_ref,
+                                      int *process_count) {
+  const RefCntBuffer *const start_frame_buf =
+      get_ref_frame_buf(cm, start_frame);
+  if (!is_ref_motion_field_eligible(cm, start_frame_buf)) return;
+
+  const int start_frame_order_hint = start_frame_buf->display_order_hint;
+  const int cur_order_hint = cm->cur_frame->display_order_hint;
+  int start_to_current_frame_offset = get_relative_dist(
+      &cm->seq_params.order_hint_info, start_frame_order_hint, cur_order_hint);
+  if (abs(start_to_current_frame_offset) > MAX_FRAME_DISTANCE) return;
+
+  if (cm->bru.enabled && cm->bru.update_ref_idx != -1) {
+    if (start_frame == cm->bru.update_ref_idx) return;
+    if (target_frame == cm->bru.update_ref_idx) return;
+  }
+
+  if (type == 1 && start_frame == target_frame) return;
+
+  if (*process_count >= MFMV_STACK_SIZE) return;
+  if (checked_ref[start_frame][side]) return;
+
+  if (!checked_ref[start_frame][side] && *checked_count < max_check) {
+    checked_ref[start_frame][side] = 1;
+    (*checked_count)++;
+  }
+  if (checked_ref[start_frame][side]) {
+    process_ref[*process_count].type = type;
+    process_ref[*process_count].start_frame = start_frame;
+    process_ref[*process_count].side = side;
+    process_ref[*process_count].target_frame = target_frame;
+    (*process_count)++;
+  }
+}
+
+static INLINE int get_blk_id_k(int this_col, int tmvp_proc_sizel2) {
+  return (this_col >> tmvp_proc_sizel2) % 3;
+}
+
 // Check if the mv intersects with exisiting trajectories, and if yes, update
 // the trajectories.
-// static INLINE void check_traj_intersect(AV2_COMMON *cm,
-//                                         MV_REFERENCE_FRAME start_frame,
-//                                         MV_REFERENCE_FRAME end_frame,
-//                                         const MV *mv, int start_row,
-//                                         int start_col, int mvs_cols) {
-//   (void)mvs_cols;
-//   const int clamp_max = REFMVS_LIMIT;
-//   const int clamp_min = -REFMVS_LIMIT;
-//   assert(start_row % cm->tmvp_sample_step == 0);
-//   assert(start_col % cm->tmvp_sample_step == 0);
-//   // Check starting point
-//   for (int k = 0; k < 3; k++) {
-//     int_mv ***blk_id_map_rows = cm->blk_id_map_rows[k];
-//     if (blk_id_map_rows[start_frame][start_row][start_col].as_int !=
-//         INVALID_MV) {
-//       if (end_frame != NONE_FRAME) {
-//         int traj_row =
-//             blk_id_map_rows[start_frame][start_row][start_col].as_mv.row;
-//         int traj_col =
-//             blk_id_map_rows[start_frame][start_row][start_col].as_mv.col;
-//         assert(traj_row % cm->tmvp_sample_step == 0);
-//         assert(traj_col % cm->tmvp_sample_step == 0);
-//         if (get_blk_id_k(traj_col, cm->tmvp_proc_sizel2) != k) continue;
-//         if (check_block_position(cm, start_row, start_col, traj_row,
-//                                  traj_col) &&
-//             cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_int ==
-//                 INVALID_MV) {
-//           // Update trajectory mv
-//           cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.row =
-//               clamp(cm->id_offset_map_rows[start_frame][traj_row][traj_col]
-//                             .as_mv.row +
-//                         mv->row,
-//                     clamp_min, clamp_max);
-//           cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.col =
-//               clamp(cm->id_offset_map_rows[start_frame][traj_row][traj_col]
-//                             .as_mv.col +
-//                         mv->col,
-//                     clamp_min, clamp_max);
-//           // Update reverse mapping
-//           int end_row = 0, end_col = 0;
-//           int pos_valid;
-//           if (cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_int ==
-//               0) {
-//             pos_valid = 1;
-//             end_row = traj_row;
-//             end_col = traj_col;
-//           } else {
-//             pos_valid = get_block_position(
-//                 cm, &end_row, &end_col, traj_row, traj_col,
-//                 cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv, 0);
-//           }
-//           end_row = (end_row >> cm->tmvp_sample_stepl2)
-//                     << cm->tmvp_sample_stepl2;
-//           end_col = (end_col >> cm->tmvp_sample_stepl2)
-//                     << cm->tmvp_sample_stepl2;
-//
-//           if (pos_valid) {
-//             blk_id_map_rows[end_frame][end_row][end_col].as_mv.row = traj_row;
-//             blk_id_map_rows[end_frame][end_row][end_col].as_mv.col = traj_col;
-//           }
-//         }
-//       }
-//     }
-//   }
-//
-//   // Check ending point
-//   if (end_frame != NONE_FRAME) {
-//     int end_row = 0, end_col = 0;
-//     int pos_valid;
-//     if (mv->col == 0 && mv->row == 0) {
-//       pos_valid = 1;
-//       end_row = start_row;
-//       end_col = start_col;
-//     } else {
-//       pos_valid = get_block_position_no_constraint(
-//           cm, &end_row, &end_col, start_row, start_col, *mv, 0);
-//     }
-//     end_row = (end_row >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
-//     end_col = (end_col >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
-//
-//     for (int k = 0; k < 3; k++) {
-//       int_mv ***blk_id_map_rows = cm->blk_id_map_rows[k];
-//       if (pos_valid &&
-//           blk_id_map_rows[end_frame][end_row][end_col].as_int != INVALID_MV) {
-//         int traj_row = blk_id_map_rows[end_frame][end_row][end_col].as_mv.row;
-//         int traj_col = blk_id_map_rows[end_frame][end_row][end_col].as_mv.col;
-//         assert(traj_row % cm->tmvp_sample_step == 0);
-//         assert(traj_col % cm->tmvp_sample_step == 0);
-//         if (get_blk_id_k(traj_col, cm->tmvp_proc_sizel2) != k) continue;
-//
-//         if (check_block_position(cm, start_row, start_col, traj_row,
-//                                  traj_col) &&
-//             check_block_position(cm, end_row, end_col, traj_row, traj_col) &&
-//             cm->id_offset_map_rows[start_frame][traj_row][traj_col].as_int ==
-//                 INVALID_MV) {
-//           // Update trajectory mv
-//           cm->id_offset_map_rows[start_frame][traj_row][traj_col]
-//               .as_mv.row = clamp(
-//               cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.row -
-//                   mv->row,
-//               clamp_min, clamp_max);
-//           cm->id_offset_map_rows[start_frame][traj_row][traj_col]
-//               .as_mv.col = clamp(
-//               cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.col -
-//                   mv->col,
-//               clamp_min, clamp_max);
-//           // Update reverse mapping
-//           int new_start_row = 0, new_start_col = 0;
-//           int new_pos_valid;
-//           if (cm->id_offset_map_rows[start_frame][traj_row][traj_col].as_int ==
-//               0) {
-//             new_pos_valid = 1;
-//             new_start_row = traj_row;
-//             new_start_col = traj_col;
-//           } else {
-//             new_pos_valid = get_block_position(
-//                 cm, &new_start_row, &new_start_col, traj_row, traj_col,
-//                 cm->id_offset_map_rows[start_frame][traj_row][traj_col].as_mv,
-//                 0);
-//           }
-//
-//           new_start_row = (new_start_row >> cm->tmvp_sample_stepl2)
-//                           << cm->tmvp_sample_stepl2;
-//           new_start_col = (new_start_col >> cm->tmvp_sample_stepl2)
-//                           << cm->tmvp_sample_stepl2;
-//
-//           if (new_pos_valid) {
-//             blk_id_map_rows[start_frame][new_start_row][new_start_col]
-//                 .as_mv.row = traj_row;
-//             blk_id_map_rows[start_frame][new_start_row][new_start_col]
-//                 .as_mv.col = traj_col;
-//           }
-//         }
-//       }
-//     }
-//   }
-// }
-//
+static INLINE void check_traj_intersect(AV2_COMMON *cm,
+                                        MV_REFERENCE_FRAME start_frame,
+                                        MV_REFERENCE_FRAME end_frame,
+                                        const MV *mv, int start_row,
+                                        int start_col, int mvs_cols) {
+  (void)mvs_cols;
+  const int clamp_max = REFMVS_LIMIT;
+  const int clamp_min = -REFMVS_LIMIT;
+  assert(start_row % cm->tmvp_sample_step == 0);
+  assert(start_col % cm->tmvp_sample_step == 0);
+  // Check starting point
+  for (int k = 0; k < 3; k++) {
+    int_mv ***blk_id_map_rows = cm->blk_id_map_rows[k];
+    if (blk_id_map_rows[start_frame][start_row][start_col].as_int !=
+        INVALID_MV) {
+      if (end_frame != NONE_FRAME) {
+        int traj_row =
+            blk_id_map_rows[start_frame][start_row][start_col].as_mv.row;
+        int traj_col =
+            blk_id_map_rows[start_frame][start_row][start_col].as_mv.col;
+        assert(traj_row % cm->tmvp_sample_step == 0);
+        assert(traj_col % cm->tmvp_sample_step == 0);
+        if (get_blk_id_k(traj_col, cm->tmvp_proc_sizel2) != k) continue;
+        if (check_block_position(cm, start_row, start_col, traj_row,
+                                 traj_col) &&
+            cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_int ==
+                INVALID_MV) {
+          // Update trajectory mv
+          cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.row =
+              clamp(cm->id_offset_map_rows[start_frame][traj_row][traj_col]
+                            .as_mv.row +
+                        mv->row,
+                    clamp_min, clamp_max);
+          cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.col =
+              clamp(cm->id_offset_map_rows[start_frame][traj_row][traj_col]
+                            .as_mv.col +
+                        mv->col,
+                    clamp_min, clamp_max);
+          // Update reverse mapping
+          int end_row = 0, end_col = 0;
+          int pos_valid;
+          if (cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_int ==
+              0) {
+            pos_valid = 1;
+            end_row = traj_row;
+            end_col = traj_col;
+          } else {
+            pos_valid = get_block_position(
+                cm, &end_row, &end_col, traj_row, traj_col,
+                cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv, 0);
+          }
+          end_row = (end_row >> cm->tmvp_sample_stepl2)
+                    << cm->tmvp_sample_stepl2;
+          end_col = (end_col >> cm->tmvp_sample_stepl2)
+                    << cm->tmvp_sample_stepl2;
+
+          if (pos_valid) {
+            blk_id_map_rows[end_frame][end_row][end_col].as_mv.row = traj_row;
+            blk_id_map_rows[end_frame][end_row][end_col].as_mv.col = traj_col;
+          }
+        }
+      }
+    }
+  }
+
+  // Check ending point
+  if (end_frame != NONE_FRAME) {
+    int end_row = 0, end_col = 0;
+    int pos_valid;
+    if (mv->col == 0 && mv->row == 0) {
+      pos_valid = 1;
+      end_row = start_row;
+      end_col = start_col;
+    } else {
+      pos_valid = get_block_position_no_constraint(
+          cm, &end_row, &end_col, start_row, start_col, *mv, 0);
+    }
+    end_row = (end_row >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
+    end_col = (end_col >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
+
+    for (int k = 0; k < 3; k++) {
+      int_mv ***blk_id_map_rows = cm->blk_id_map_rows[k];
+      if (pos_valid &&
+          blk_id_map_rows[end_frame][end_row][end_col].as_int != INVALID_MV) {
+        int traj_row = blk_id_map_rows[end_frame][end_row][end_col].as_mv.row;
+        int traj_col = blk_id_map_rows[end_frame][end_row][end_col].as_mv.col;
+        assert(traj_row % cm->tmvp_sample_step == 0);
+        assert(traj_col % cm->tmvp_sample_step == 0);
+        if (get_blk_id_k(traj_col, cm->tmvp_proc_sizel2) != k) continue;
+
+        if (check_block_position(cm, start_row, start_col, traj_row,
+                                 traj_col) &&
+            check_block_position(cm, end_row, end_col, traj_row, traj_col) &&
+            cm->id_offset_map_rows[start_frame][traj_row][traj_col].as_int ==
+                INVALID_MV) {
+          // Update trajectory mv
+          cm->id_offset_map_rows[start_frame][traj_row][traj_col]
+              .as_mv.row = clamp(
+              cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.row -
+                  mv->row,
+              clamp_min, clamp_max);
+          cm->id_offset_map_rows[start_frame][traj_row][traj_col]
+              .as_mv.col = clamp(
+              cm->id_offset_map_rows[end_frame][traj_row][traj_col].as_mv.col -
+                  mv->col,
+              clamp_min, clamp_max);
+          // Update reverse mapping
+          int new_start_row = 0, new_start_col = 0;
+          int new_pos_valid;
+          if (cm->id_offset_map_rows[start_frame][traj_row][traj_col].as_int ==
+              0) {
+            new_pos_valid = 1;
+            new_start_row = traj_row;
+            new_start_col = traj_col;
+          } else {
+            new_pos_valid = get_block_position(
+                cm, &new_start_row, &new_start_col, traj_row, traj_col,
+                cm->id_offset_map_rows[start_frame][traj_row][traj_col].as_mv,
+                0);
+          }
+
+          new_start_row = (new_start_row >> cm->tmvp_sample_stepl2)
+                          << cm->tmvp_sample_stepl2;
+          new_start_col = (new_start_col >> cm->tmvp_sample_stepl2)
+                          << cm->tmvp_sample_stepl2;
+
+          if (new_pos_valid) {
+            blk_id_map_rows[start_frame][new_start_row][new_start_col]
+                .as_mv.row = traj_row;
+            blk_id_map_rows[start_frame][new_start_row][new_start_col]
+                .as_mv.col = traj_col;
+          }
+        }
+      }
+    }
+  }
+}
+
 // Calculate the projected motion field from the TMVP mvs that points from
 // start_frame to target_frame.
-// static int motion_field_projection_start_target(
-//     AV2_COMMON *cm, MV_REFERENCE_FRAME start_frame,
-//     MV_REFERENCE_FRAME target_frame) {
-//   const int cur_order_hint = cm->cur_frame->display_order_hint;
-//
-//   if (get_ref_frame_buf(cm, start_frame)->is_restricted) return 0;
-//
-//   int start_order_hint = get_ref_frame_buf(cm, start_frame)->display_order_hint;
-//   int target_order_hint =
-//       get_ref_frame_buf(cm, target_frame)->display_order_hint;
-//
-//   OrderHintInfo *order_hint_info = &cm->seq_params.order_hint_info;
-//
-//   int ref_frame_offset =
-//       get_relative_dist(order_hint_info, start_order_hint, target_order_hint);
-//
-//   if (abs(ref_frame_offset) > MAX_FRAME_DISTANCE) {
-//     return 0;
-//   }
-//
-//   const RefCntBuffer *const start_frame_buf =
-//       get_ref_frame_buf(cm, start_frame);
-//   if (!is_ref_motion_field_eligible(cm, start_frame_buf)) return 0;
-//
-//   assert(start_frame_buf->width == cm->width &&
-//          start_frame_buf->height == cm->height);
-//
-//   const int *const ref_order_hints = start_frame_buf->ref_display_order_hint;
-//
-//   int start_to_current_frame_offset =
-//       get_relative_dist(order_hint_info, start_order_hint, cur_order_hint);
-//
-//   if (abs(start_to_current_frame_offset) > MAX_FRAME_DISTANCE) {
-//     return 0;
-//   }
-//
-//   const int is_backward = ref_frame_offset < 0;
-//   int mv_idx = is_backward ? 1 : 0;
-//   if (is_backward) {
-//     ref_frame_offset = -ref_frame_offset;
-//     start_to_current_frame_offset = -start_to_current_frame_offset;
-//   }
-//
-//   const int temporal_scale_factor =
-//       tip_derive_scale_factor(start_to_current_frame_offset, ref_frame_offset);
-//   const int ref_temporal_scale_factor = tip_derive_scale_factor(
-//       -ref_frame_offset + start_to_current_frame_offset, -ref_frame_offset);
-//
-//   const MV_REF *mv_ref_base = start_frame_buf->mvs;
-//   const int mvs_rows =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
-//   const int mvs_cols =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//   const int start_mvs_rows =
-//       ROUND_POWER_OF_TWO(start_frame_buf->mi_rows, TMVP_SHIFT_BITS);
-//   const int start_mvs_cols =
-//       ROUND_POWER_OF_TWO(start_frame_buf->mi_cols, TMVP_SHIFT_BITS);
-//   (void)mvs_rows;
-//
-//   assert(cm->tmvp_sample_step > 0);
-//   for (int blk_row = 0; blk_row < start_mvs_rows;
-//        blk_row += cm->tmvp_sample_step) {
-//     for (int blk_col = 0; blk_col < start_mvs_cols;
-//          blk_col += cm->tmvp_sample_step) {
-//       const MV_REF *mv_ref = &mv_ref_base[blk_row * start_mvs_cols + blk_col];
-//       if (is_inter_ref_frame(mv_ref->ref_frame[mv_idx])) {
-//         const int ref_frame_order_hint =
-//             ref_order_hints[mv_ref->ref_frame[mv_idx]];
-//         if (get_relative_dist(order_hint_info, ref_frame_order_hint,
-//                               target_order_hint) == 0) {
-//           MV ref_mv = mv_ref->mv[mv_idx].as_mv;
-//           fetch_mv_from_tmvp(&ref_mv);
-//           int scaled_blk_col = blk_col;
-//           int scaled_blk_row = blk_row;
-//
-//           if (cm->seq_params.enable_mv_traj) {
-//             check_traj_intersect(cm, start_frame, target_frame, &ref_mv,
-//                                  scaled_blk_row, scaled_blk_col, mvs_cols);
-//           }
-//
-//           int_mv this_mv;
-//           int mi_r = 0;
-//           int mi_c = 0;
-//           tip_get_mv_projection(&this_mv.as_mv, ref_mv, temporal_scale_factor);
-//           int pos_valid;
-//           if (this_mv.as_int == 0) {
-//             pos_valid = 1;
-//             mi_r = scaled_blk_row;
-//             mi_c = scaled_blk_col;
-//           } else {
-//             pos_valid = get_block_position_no_constraint(
-//                 cm, &mi_r, &mi_c, scaled_blk_row, scaled_blk_col, this_mv.as_mv,
-//                 0);
-//           }
-//           mi_r = (mi_r >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
-//           mi_c = (mi_c >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
-//
-//           if (pos_valid)
-//             pos_valid = check_block_position(cm, scaled_blk_row, scaled_blk_col,
-//                                              mi_r, mi_c);
-//
-//           if (pos_valid) {
-//             if (cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_int == INVALID_MV) {
-//               if (cm->seq_params.enable_mv_traj) {
-//                 int blk_id_k = get_blk_id_k(mi_c, cm->tmvp_proc_sizel2);
-//                 int_mv ***blk_id_map_rows = cm->blk_id_map_rows[blk_id_k];
-//                 cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.row =
-//                     clamp(-this_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                 cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.col =
-//                     clamp(-this_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                 blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
-//                     .as_mv.row = mi_r;
-//                 blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
-//                     .as_mv.col = mi_c;
-//
-//                 MV target_frame_mv;
-//                 tip_get_mv_projection(&target_frame_mv, ref_mv,
-//                                       ref_temporal_scale_factor);
-//                 cm->id_offset_map_rows[target_frame][mi_r][mi_c].as_mv.row =
-//                     clamp(target_frame_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                 cm->id_offset_map_rows[target_frame][mi_r][mi_c].as_mv.col =
-//                     clamp(target_frame_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                 int target_row = 0, target_col = 0;
-//                 int target_pos_valid;
-//                 if (ref_mv.row == 0 && ref_mv.col == 0) {
-//                   target_pos_valid = 1;
-//                   target_row = scaled_blk_row;
-//                   target_col = scaled_blk_col;
-//                 } else {
-//                   target_pos_valid = get_block_position_no_constraint(
-//                       cm, &target_row, &target_col, scaled_blk_row,
-//                       scaled_blk_col, ref_mv, 0);
-//                 }
-//                 target_row = (target_row >> cm->tmvp_sample_stepl2)
-//                              << cm->tmvp_sample_stepl2;
-//                 target_col = (target_col >> cm->tmvp_sample_stepl2)
-//                              << cm->tmvp_sample_stepl2;
-//
-//                 if (target_pos_valid)
-//                   target_pos_valid = check_block_position(
-//                       cm, target_row, target_col, mi_r, mi_c);
-//
-//                 if (target_pos_valid) {
-//                   blk_id_map_rows[target_frame][target_row][target_col]
-//                       .as_mv.row = mi_r;
-//                   blk_id_map_rows[target_frame][target_row][target_col]
-//                       .as_mv.col = mi_c;
-//                 }
-//               }
-//
-//               if (is_backward) {
-//                 ref_mv.row = -ref_mv.row;
-//                 ref_mv.col = -ref_mv.col;
-//               }
-//               cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.row = ref_mv.row;
-//               cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.col = ref_mv.col;
-//               cm->tpl_mvs_rows[mi_r][mi_c].ref_frame_offset = ref_frame_offset;
-//             }
-//           }
-//         }
-//       }
-//     }
-//   }
-//   return 1;
-// }
-//
+static int motion_field_projection_start_target(
+    AV2_COMMON *cm, MV_REFERENCE_FRAME start_frame,
+    MV_REFERENCE_FRAME target_frame) {
+  const int cur_order_hint = cm->cur_frame->display_order_hint;
+
+  if (get_ref_frame_buf(cm, start_frame)->is_restricted) return 0;
+
+  int start_order_hint = get_ref_frame_buf(cm, start_frame)->display_order_hint;
+  int target_order_hint =
+      get_ref_frame_buf(cm, target_frame)->display_order_hint;
+
+  OrderHintInfo *order_hint_info = &cm->seq_params.order_hint_info;
+
+  int ref_frame_offset =
+      get_relative_dist(order_hint_info, start_order_hint, target_order_hint);
+
+  if (abs(ref_frame_offset) > MAX_FRAME_DISTANCE) {
+    return 0;
+  }
+
+  const RefCntBuffer *const start_frame_buf =
+      get_ref_frame_buf(cm, start_frame);
+  if (!is_ref_motion_field_eligible(cm, start_frame_buf)) return 0;
+
+  assert(start_frame_buf->width == cm->width &&
+         start_frame_buf->height == cm->height);
+
+  const int *const ref_order_hints = start_frame_buf->ref_display_order_hint;
+
+  int start_to_current_frame_offset =
+      get_relative_dist(order_hint_info, start_order_hint, cur_order_hint);
+
+  if (abs(start_to_current_frame_offset) > MAX_FRAME_DISTANCE) {
+    return 0;
+  }
+
+  const int is_backward = ref_frame_offset < 0;
+  int mv_idx = is_backward ? 1 : 0;
+  if (is_backward) {
+    ref_frame_offset = -ref_frame_offset;
+    start_to_current_frame_offset = -start_to_current_frame_offset;
+  }
+
+  const int temporal_scale_factor =
+      tip_derive_scale_factor(start_to_current_frame_offset, ref_frame_offset);
+  const int ref_temporal_scale_factor = tip_derive_scale_factor(
+      -ref_frame_offset + start_to_current_frame_offset, -ref_frame_offset);
+
+  const MV_REF *mv_ref_base = start_frame_buf->mvs;
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  const int start_mvs_rows =
+      ROUND_POWER_OF_TWO(start_frame_buf->mi_rows, TMVP_SHIFT_BITS);
+  const int start_mvs_cols =
+      ROUND_POWER_OF_TWO(start_frame_buf->mi_cols, TMVP_SHIFT_BITS);
+  (void)mvs_rows;
+
+  assert(cm->tmvp_sample_step > 0);
+  for (int blk_row = 0; blk_row < start_mvs_rows;
+       blk_row += cm->tmvp_sample_step) {
+    for (int blk_col = 0; blk_col < start_mvs_cols;
+         blk_col += cm->tmvp_sample_step) {
+      const MV_REF *mv_ref = &mv_ref_base[blk_row * start_mvs_cols + blk_col];
+      if (is_inter_ref_frame(mv_ref->ref_frame[mv_idx])) {
+        const int ref_frame_order_hint =
+            ref_order_hints[mv_ref->ref_frame[mv_idx]];
+        if (get_relative_dist(order_hint_info, ref_frame_order_hint,
+                              target_order_hint) == 0) {
+          MV ref_mv = mv_ref->mv[mv_idx].as_mv;
+          fetch_mv_from_tmvp(&ref_mv);
+          int scaled_blk_col = blk_col;
+          int scaled_blk_row = blk_row;
+
+          if (cm->seq_params.enable_mv_traj) {
+            check_traj_intersect(cm, start_frame, target_frame, &ref_mv,
+                                 scaled_blk_row, scaled_blk_col, mvs_cols);
+          }
+
+          int_mv this_mv;
+          int mi_r = 0;
+          int mi_c = 0;
+          tip_get_mv_projection(&this_mv.as_mv, ref_mv, temporal_scale_factor);
+          int pos_valid;
+          if (this_mv.as_int == 0) {
+            pos_valid = 1;
+            mi_r = scaled_blk_row;
+            mi_c = scaled_blk_col;
+          } else {
+            pos_valid = get_block_position_no_constraint(
+                cm, &mi_r, &mi_c, scaled_blk_row, scaled_blk_col, this_mv.as_mv,
+                0);
+          }
+          mi_r = (mi_r >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
+          mi_c = (mi_c >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
+
+          if (pos_valid)
+            pos_valid = check_block_position(cm, scaled_blk_row, scaled_blk_col,
+                                             mi_r, mi_c);
+
+          if (pos_valid) {
+            if (cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_int == INVALID_MV) {
+              if (cm->seq_params.enable_mv_traj) {
+                int blk_id_k = get_blk_id_k(mi_c, cm->tmvp_proc_sizel2);
+                int_mv ***blk_id_map_rows = cm->blk_id_map_rows[blk_id_k];
+                cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.row =
+                    clamp(-this_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
+                cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.col =
+                    clamp(-this_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
+                blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
+                    .as_mv.row = mi_r;
+                blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
+                    .as_mv.col = mi_c;
+
+                MV target_frame_mv;
+                tip_get_mv_projection(&target_frame_mv, ref_mv,
+                                      ref_temporal_scale_factor);
+                cm->id_offset_map_rows[target_frame][mi_r][mi_c].as_mv.row =
+                    clamp(target_frame_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
+                cm->id_offset_map_rows[target_frame][mi_r][mi_c].as_mv.col =
+                    clamp(target_frame_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
+                int target_row = 0, target_col = 0;
+                int target_pos_valid;
+                if (ref_mv.row == 0 && ref_mv.col == 0) {
+                  target_pos_valid = 1;
+                  target_row = scaled_blk_row;
+                  target_col = scaled_blk_col;
+                } else {
+                  target_pos_valid = get_block_position_no_constraint(
+                      cm, &target_row, &target_col, scaled_blk_row,
+                      scaled_blk_col, ref_mv, 0);
+                }
+                target_row = (target_row >> cm->tmvp_sample_stepl2)
+                             << cm->tmvp_sample_stepl2;
+                target_col = (target_col >> cm->tmvp_sample_stepl2)
+                             << cm->tmvp_sample_stepl2;
+
+                if (target_pos_valid)
+                  target_pos_valid = check_block_position(
+                      cm, target_row, target_col, mi_r, mi_c);
+
+                if (target_pos_valid) {
+                  blk_id_map_rows[target_frame][target_row][target_col]
+                      .as_mv.row = mi_r;
+                  blk_id_map_rows[target_frame][target_row][target_col]
+                      .as_mv.col = mi_c;
+                }
+              }
+
+              if (is_backward) {
+                ref_mv.row = -ref_mv.row;
+                ref_mv.col = -ref_mv.col;
+              }
+              cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.row = ref_mv.row;
+              cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.col = ref_mv.col;
+              cm->tpl_mvs_rows[mi_r][mi_c].ref_frame_offset = ref_frame_offset;
+            }
+          }
+        }
+      }
+    }
+  }
+  return 1;
+}
+
 // Calculate the projected motion field from the TMVP mvs that points from
 // start_frame to one side.
-// static int motion_field_projection_side(AV2_COMMON *cm,
-//                                         MV_REFERENCE_FRAME start_frame,
-//                                         MV_REFERENCE_FRAME target_frame,
-//                                         int side_idx) {
-//   int ref_offset[INTER_REFS_PER_FRAME] = { 0 };
-//
-//   const RefCntBuffer *const start_frame_buf =
-//       get_ref_frame_buf(cm, start_frame);
-//   const int start_frame_order_hint = start_frame_buf->display_order_hint;
-//   const int cur_order_hint = cm->cur_frame->display_order_hint;
-//   int start_to_current_frame_offset = get_relative_dist(
-//       &cm->seq_params.order_hint_info, start_frame_order_hint, cur_order_hint);
-//
-//   int temporal_scale_factor[REF_FRAMES] = { 0 };
-//   int ref_temporal_scale_factor[REF_FRAMES] = { 0 };
-//   int ref_abs_offset[REF_FRAMES] = { 0 };
-//
-//   assert(start_frame_buf->width == cm->width &&
-//          start_frame_buf->height == cm->height);
-//
-//   const int *const ref_order_hints =
-//       &start_frame_buf->ref_display_order_hint[0];
-//   for (MV_REFERENCE_FRAME rf = 0; rf < INTER_REFS_PER_FRAME; ++rf) {
-//     if (start_frame_buf->refs_restricted_status[rf] == 1) continue;
-//     if (ref_order_hints[rf] != -1) {
-//       ref_offset[rf] =
-//           get_relative_dist(&cm->seq_params.order_hint_info,
-//                             start_frame_order_hint, ref_order_hints[rf]);
-//       ref_abs_offset[rf] = abs(ref_offset[rf]);
-//       temporal_scale_factor[rf] = tip_derive_scale_factor(
-//           start_to_current_frame_offset, ref_offset[rf]);
-//       int ref_to_current_frame_offset =
-//           -ref_offset[rf] + start_to_current_frame_offset;
-//       ref_temporal_scale_factor[rf] =
-//           tip_derive_scale_factor(ref_to_current_frame_offset, -ref_offset[rf]);
-//     }
-//   }
-//
-//   int start_ref_map[INTER_REFS_PER_FRAME];
-//   for (int k = 0; k < INTER_REFS_PER_FRAME; k++) {
-//     start_ref_map[k] = NONE_FRAME;
-//
-//     const int ref_k_hint = start_frame_buf->ref_display_order_hint[k];
-//     if (ref_k_hint < 0) continue;
-//     if (get_relative_dist(&cm->seq_params.order_hint_info,
-//                           start_frame_order_hint, ref_k_hint) == 0) {
-//       continue;
-//     }
-//     for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
-//       const int rf_hint = get_ref_frame_buf(cm, rf)->display_order_hint;
-//       if (rf_hint >= 0 && ref_k_hint >= 0 &&
-//           get_relative_dist(&cm->seq_params.order_hint_info, rf_hint,
-//                             ref_k_hint) == 0) {
-//         start_ref_map[k] = rf;
-//         break;
-//       }
-//     }
-//   }
-//
-//   MV_REF *mv_ref_base = start_frame_buf->mvs;
-//   const int mvs_rows =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
-//   const int mvs_cols =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//   const int start_mvs_rows =
-//       ROUND_POWER_OF_TWO(start_frame_buf->mi_rows, TMVP_SHIFT_BITS);
-//   const int start_mvs_cols =
-//       ROUND_POWER_OF_TWO(start_frame_buf->mi_cols, TMVP_SHIFT_BITS);
-//   (void)mvs_rows;
-//
-//   assert(cm->tmvp_sample_step > 0);
-//   for (int blk_row = 0; blk_row < start_mvs_rows;
-//        blk_row += cm->tmvp_sample_step) {
-//     for (int blk_col = 0; blk_col < start_mvs_cols;
-//          blk_col += cm->tmvp_sample_step) {
-//       MV_REF *mv_ref = &mv_ref_base[blk_row * start_mvs_cols + blk_col];
-//       const MV_REFERENCE_FRAME ref_frame = mv_ref->ref_frame[side_idx];
-//       if (is_inter_ref_frame(ref_frame)) {
-//         MV ref_mv = mv_ref->mv[side_idx].as_mv;
-//         fetch_mv_from_tmvp(&ref_mv);
-//         int scaled_blk_col = blk_col;
-//         int scaled_blk_row = blk_row;
-//
-//         MV_REFERENCE_FRAME end_frame = start_ref_map[ref_frame];
-//         if (end_frame == start_frame) continue;
-//
-//         if (cm->seq_params.enable_mv_traj) {
-//           check_traj_intersect(cm, start_frame, end_frame, &ref_mv,
-//                                scaled_blk_row, scaled_blk_col, mvs_cols);
-//         }
-//
-//         int ref_frame_offset = ref_offset[ref_frame];
-//         int pos_valid = ref_abs_offset[ref_frame] <= MAX_FRAME_DISTANCE;
-//         if ((side_idx == 0 && ref_frame_offset < 0) ||
-//             (side_idx == 1 && ref_frame_offset > 0)) {
-//           pos_valid = 0;
-//         }
-//         if (pos_valid) {
-//           int_mv this_mv;
-//           int mi_r = scaled_blk_row;
-//           int mi_c = scaled_blk_col;
-//           if (!(ref_mv.row == 0 && ref_mv.col == 0)) {
-//             tip_get_mv_projection(&this_mv.as_mv, ref_mv,
-//                                   temporal_scale_factor[ref_frame]);
-//             pos_valid = get_block_position_no_constraint(
-//                 cm, &mi_r, &mi_c, scaled_blk_row, scaled_blk_col, this_mv.as_mv,
-//                 0);
-//           } else {
-//             this_mv.as_int = 0;
-//           }
-//           mi_r = (mi_r >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
-//           mi_c = (mi_c >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
-//
-//           if (pos_valid)
-//             pos_valid = check_block_position(cm, scaled_blk_row, scaled_blk_col,
-//                                              mi_r, mi_c);
-//           if (pos_valid) {
-//             if (cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_int == INVALID_MV ||
-//                 (target_frame != -1 && end_frame == target_frame &&
-//                  cm->tpl_mvs_rows[mi_r][mi_c].ref_frame_offset !=
-//                      ref_abs_offset[ref_frame])) {
-//               if (cm->seq_params.enable_mv_traj) {
-//                 int blk_id_k = get_blk_id_k(mi_c, cm->tmvp_proc_sizel2);
-//                 int_mv ***blk_id_map_rows = cm->blk_id_map_rows[blk_id_k];
-//
-//                 cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.row =
-//                     clamp(-this_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                 cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.col =
-//                     clamp(-this_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                 blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
-//                     .as_mv.row = mi_r;
-//                 blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
-//                     .as_mv.col = mi_c;
-//
-//                 if (end_frame != NONE_FRAME) {
-//                   MV end_frame_mv;
-//                   tip_get_mv_projection(&end_frame_mv, ref_mv,
-//                                         ref_temporal_scale_factor[ref_frame]);
-//                   cm->id_offset_map_rows[end_frame][mi_r][mi_c].as_mv.row =
-//                       clamp(end_frame_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                   cm->id_offset_map_rows[end_frame][mi_r][mi_c].as_mv.col =
-//                       clamp(end_frame_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
-//                   int end_row = 0, end_col = 0;
-//                   int end_pos_valid;
-//                   if (ref_mv.row == 0 && ref_mv.col == 0) {
-//                     end_pos_valid = 1;
-//                     end_row = scaled_blk_row;
-//                     end_col = scaled_blk_col;
-//                   } else {
-//                     end_pos_valid = get_block_position_no_constraint(
-//                         cm, &end_row, &end_col, scaled_blk_row, scaled_blk_col,
-//                         ref_mv, 0);
-//                   }
-//                   end_row = (end_row >> cm->tmvp_sample_stepl2)
-//                             << cm->tmvp_sample_stepl2;
-//                   end_col = (end_col >> cm->tmvp_sample_stepl2)
-//                             << cm->tmvp_sample_stepl2;
-//
-//                   if (end_pos_valid)
-//                     end_pos_valid =
-//                         check_block_position(cm, end_row, end_col, mi_r, mi_c);
-//
-//                   if (end_pos_valid) {
-//                     blk_id_map_rows[end_frame][end_row][end_col].as_mv.row =
-//                         mi_r;
-//                     blk_id_map_rows[end_frame][end_row][end_col].as_mv.col =
-//                         mi_c;
-//                   }
-//                 }
-//               }
-//
-//               if (side_idx == 1) {
-//                 ref_mv.row = -ref_mv.row;
-//                 ref_mv.col = -ref_mv.col;
-//                 ref_frame_offset = ref_abs_offset[ref_frame];
-//               }
-//               cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.row = ref_mv.row;
-//               cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.col = ref_mv.col;
-//               cm->tpl_mvs_rows[mi_r][mi_c].ref_frame_offset = ref_frame_offset;
-//             }
-//           }
-//         }
-//       }
-//     }
-//   }
-//   return 1;
-// }
-//
+static int motion_field_projection_side(AV2_COMMON *cm,
+                                        MV_REFERENCE_FRAME start_frame,
+                                        MV_REFERENCE_FRAME target_frame,
+                                        int side_idx) {
+  int ref_offset[INTER_REFS_PER_FRAME] = { 0 };
+
+  const RefCntBuffer *const start_frame_buf =
+      get_ref_frame_buf(cm, start_frame);
+  const int start_frame_order_hint = start_frame_buf->display_order_hint;
+  const int cur_order_hint = cm->cur_frame->display_order_hint;
+  int start_to_current_frame_offset = get_relative_dist(
+      &cm->seq_params.order_hint_info, start_frame_order_hint, cur_order_hint);
+
+  int temporal_scale_factor[REF_FRAMES] = { 0 };
+  int ref_temporal_scale_factor[REF_FRAMES] = { 0 };
+  int ref_abs_offset[REF_FRAMES] = { 0 };
+
+  assert(start_frame_buf->width == cm->width &&
+         start_frame_buf->height == cm->height);
+
+  const int *const ref_order_hints =
+      &start_frame_buf->ref_display_order_hint[0];
+  for (MV_REFERENCE_FRAME rf = 0; rf < INTER_REFS_PER_FRAME; ++rf) {
+    //if (start_frame_buf->refs_restricted_status[rf] == 1) continue;
+    if (ref_order_hints[rf] != -1) {
+      ref_offset[rf] =
+          get_relative_dist(&cm->seq_params.order_hint_info,
+                            start_frame_order_hint, ref_order_hints[rf]);
+      ref_abs_offset[rf] = abs(ref_offset[rf]);
+      temporal_scale_factor[rf] = tip_derive_scale_factor(
+          start_to_current_frame_offset, ref_offset[rf]);
+      int ref_to_current_frame_offset =
+          -ref_offset[rf] + start_to_current_frame_offset;
+      ref_temporal_scale_factor[rf] =
+          tip_derive_scale_factor(ref_to_current_frame_offset, -ref_offset[rf]);
+    }
+  }
+
+  int start_ref_map[INTER_REFS_PER_FRAME];
+  for (int k = 0; k < INTER_REFS_PER_FRAME; k++) {
+    start_ref_map[k] = NONE_FRAME;
+
+    const int ref_k_hint = start_frame_buf->ref_display_order_hint[k];
+    if (ref_k_hint < 0) continue;
+    if (get_relative_dist(&cm->seq_params.order_hint_info,
+                          start_frame_order_hint, ref_k_hint) == 0) {
+      continue;
+    }
+    for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
+      const int rf_hint = get_ref_frame_buf(cm, rf)->display_order_hint;
+      if (rf_hint >= 0 && ref_k_hint >= 0 &&
+          get_relative_dist(&cm->seq_params.order_hint_info, rf_hint,
+                            ref_k_hint) == 0) {
+        start_ref_map[k] = rf;
+        break;
+      }
+    }
+  }
+
+  MV_REF *mv_ref_base = start_frame_buf->mvs;
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  const int start_mvs_rows =
+      ROUND_POWER_OF_TWO(start_frame_buf->mi_rows, TMVP_SHIFT_BITS);
+  const int start_mvs_cols =
+      ROUND_POWER_OF_TWO(start_frame_buf->mi_cols, TMVP_SHIFT_BITS);
+  (void)mvs_rows;
+
+  assert(cm->tmvp_sample_step > 0);
+  for (int blk_row = 0; blk_row < start_mvs_rows;
+       blk_row += cm->tmvp_sample_step) {
+    for (int blk_col = 0; blk_col < start_mvs_cols;
+         blk_col += cm->tmvp_sample_step) {
+      MV_REF *mv_ref = &mv_ref_base[blk_row * start_mvs_cols + blk_col];
+      const MV_REFERENCE_FRAME ref_frame = mv_ref->ref_frame[side_idx];
+      if (is_inter_ref_frame(ref_frame)) {
+        MV ref_mv = mv_ref->mv[side_idx].as_mv;
+        fetch_mv_from_tmvp(&ref_mv);
+        int scaled_blk_col = blk_col;
+        int scaled_blk_row = blk_row;
+
+        MV_REFERENCE_FRAME end_frame = start_ref_map[ref_frame];
+        if (end_frame == start_frame) continue;
+
+        if (cm->seq_params.enable_mv_traj) {
+          check_traj_intersect(cm, start_frame, end_frame, &ref_mv,
+                               scaled_blk_row, scaled_blk_col, mvs_cols);
+        }
+
+        int ref_frame_offset = ref_offset[ref_frame];
+        int pos_valid = ref_abs_offset[ref_frame] <= MAX_FRAME_DISTANCE;
+        if ((side_idx == 0 && ref_frame_offset < 0) ||
+            (side_idx == 1 && ref_frame_offset > 0)) {
+          pos_valid = 0;
+        }
+        if (pos_valid) {
+          int_mv this_mv;
+          int mi_r = scaled_blk_row;
+          int mi_c = scaled_blk_col;
+          if (!(ref_mv.row == 0 && ref_mv.col == 0)) {
+            tip_get_mv_projection(&this_mv.as_mv, ref_mv,
+                                  temporal_scale_factor[ref_frame]);
+            pos_valid = get_block_position_no_constraint(
+                cm, &mi_r, &mi_c, scaled_blk_row, scaled_blk_col, this_mv.as_mv,
+                0);
+          } else {
+            this_mv.as_int = 0;
+          }
+          mi_r = (mi_r >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
+          mi_c = (mi_c >> cm->tmvp_sample_stepl2) << cm->tmvp_sample_stepl2;
+
+          if (pos_valid)
+            pos_valid = check_block_position(cm, scaled_blk_row, scaled_blk_col,
+                                             mi_r, mi_c);
+          if (pos_valid) {
+            if (cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_int == INVALID_MV ||
+                (target_frame != -1 && end_frame == target_frame &&
+                 cm->tpl_mvs_rows[mi_r][mi_c].ref_frame_offset !=
+                     ref_abs_offset[ref_frame])) {
+              if (cm->seq_params.enable_mv_traj) {
+                int blk_id_k = get_blk_id_k(mi_c, cm->tmvp_proc_sizel2);
+                int_mv ***blk_id_map_rows = cm->blk_id_map_rows[blk_id_k];
+
+                cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.row =
+                    clamp(-this_mv.as_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
+                cm->id_offset_map_rows[start_frame][mi_r][mi_c].as_mv.col =
+                    clamp(-this_mv.as_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
+                blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
+                    .as_mv.row = mi_r;
+                blk_id_map_rows[start_frame][scaled_blk_row][scaled_blk_col]
+                    .as_mv.col = mi_c;
+
+                if (end_frame != NONE_FRAME) {
+                  MV end_frame_mv;
+                  tip_get_mv_projection(&end_frame_mv, ref_mv,
+                                        ref_temporal_scale_factor[ref_frame]);
+                  cm->id_offset_map_rows[end_frame][mi_r][mi_c].as_mv.row =
+                      clamp(end_frame_mv.row, -REFMVS_LIMIT, REFMVS_LIMIT);
+                  cm->id_offset_map_rows[end_frame][mi_r][mi_c].as_mv.col =
+                      clamp(end_frame_mv.col, -REFMVS_LIMIT, REFMVS_LIMIT);
+                  int end_row = 0, end_col = 0;
+                  int end_pos_valid;
+                  if (ref_mv.row == 0 && ref_mv.col == 0) {
+                    end_pos_valid = 1;
+                    end_row = scaled_blk_row;
+                    end_col = scaled_blk_col;
+                  } else {
+                    end_pos_valid = get_block_position_no_constraint(
+                        cm, &end_row, &end_col, scaled_blk_row, scaled_blk_col,
+                        ref_mv, 0);
+                  }
+                  end_row = (end_row >> cm->tmvp_sample_stepl2)
+                            << cm->tmvp_sample_stepl2;
+                  end_col = (end_col >> cm->tmvp_sample_stepl2)
+                            << cm->tmvp_sample_stepl2;
+
+                  if (end_pos_valid)
+                    end_pos_valid =
+                        check_block_position(cm, end_row, end_col, mi_r, mi_c);
+
+                  if (end_pos_valid) {
+                    blk_id_map_rows[end_frame][end_row][end_col].as_mv.row =
+                        mi_r;
+                    blk_id_map_rows[end_frame][end_row][end_col].as_mv.col =
+                        mi_c;
+                  }
+                }
+              }
+
+              if (side_idx == 1) {
+                ref_mv.row = -ref_mv.row;
+                ref_mv.col = -ref_mv.col;
+                ref_frame_offset = ref_abs_offset[ref_frame];
+              }
+              cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.row = ref_mv.row;
+              cm->tpl_mvs_rows[mi_r][mi_c].mfmv0.as_mv.col = ref_mv.col;
+              cm->tpl_mvs_rows[mi_r][mi_c].ref_frame_offset = ref_frame_offset;
+            }
+          }
+        }
+      }
+    }
+  }
+  return 1;
+}
+
 // Whether to do interpolation for sampled TMVP mvs.
-// #define DO_AVG_FILL 1
-//
-// static INLINE int calc_avg(int sum, int count) {
-//   assert(count > 0 && count <= 4);
-//   if (count == 1) {
-//     return sum;
-//   }
-//   if (count == 2) {
-//     return ROUND_POWER_OF_TWO_SIGNED(sum, 1);
-//   }
-//   if (count == 4) {
-//     return ROUND_POWER_OF_TWO_SIGNED(sum, 2);
-//   }
-//   assert(count == 3);
-//   return ROUND_POWER_OF_TWO_SIGNED(sum * 85, 8);
-// }
-//
+#define DO_AVG_FILL 1
+
+static INLINE int calc_avg(int sum, int count) {
+  assert(count > 0 && count <= 4);
+  if (count == 1) {
+    return sum;
+  }
+  if (count == 2) {
+    return ROUND_POWER_OF_TWO_SIGNED(sum, 1);
+  }
+  if (count == 4) {
+    return ROUND_POWER_OF_TWO_SIGNED(sum, 2);
+  }
+  assert(count == 3);
+  return ROUND_POWER_OF_TWO_SIGNED(sum * 85, 8);
+}
+
 // Calculate the average MV length in the reference frame motion field
 // candidate.
-// void calc_and_set_avg_lengths(AV2_COMMON *cm, int ref, int side) {
-//   RefCntBuffer *buf = get_ref_frame_buf(cm, ref);
-//
-//   const int mvs_cols =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//   const int mvs_rows =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
-//
-//   int64_t avg_row = 0;
-//   int64_t avg_col = 0;
-//   int64_t count = 0;
-//
-//   const int buf_hint = buf->display_order_hint;
-//
-//   for (int r = 0; r < mvs_rows; r += 2) {
-//     for (int c = 0; c < mvs_cols; c += 2) {
-//       const MV_REF *mv_ref = &buf->mvs[r * mvs_cols + c];
-//       if (mv_ref->ref_frame[side] != NONE_FRAME) {
-//         if (buf->refs_restricted_status[mv_ref->ref_frame[side]]) continue;
-//         const int ref_hint =
-//             buf->ref_display_order_hint[mv_ref->ref_frame[side]];
-//
-//         const int dist = abs(get_relative_dist(&cm->seq_params.order_hint_info,
-//                                                buf_hint, ref_hint));
-//
-//         if (dist != 0) {
-//           MV ref_mv = mv_ref->mv[side].as_mv;
-//           fetch_mv_from_tmvp(&ref_mv);
-//           avg_row += abs(ref_mv.row * 2 / dist);
-//           avg_col += abs(ref_mv.col * 2 / dist);
-//           count++;
-//         }
-//       }
-//     }
-//   }
-//   buf->avg_row[side] = count == 0 ? 0 : avg_row / count;
-//   buf->avg_col[side] = count == 0 ? 0 : avg_col / count;
-//   return;
-// }
-//
+void calc_and_set_avg_lengths(AV2_COMMON *cm, int ref, int side) {
+  RefCntBuffer *buf = get_ref_frame_buf(cm, ref);
+
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+
+  int64_t avg_row = 0;
+  int64_t avg_col = 0;
+  int64_t count = 0;
+
+  const int buf_hint = buf->display_order_hint;
+
+  for (int r = 0; r < mvs_rows; r += 2) {
+    for (int c = 0; c < mvs_cols; c += 2) {
+      const MV_REF *mv_ref = &buf->mvs[r * mvs_cols + c];
+      if (mv_ref->ref_frame[side] != NONE_FRAME) {
+        //if (buf->refs_restricted_status[mv_ref->ref_frame[side]]) continue;
+        const int ref_hint =
+            buf->ref_display_order_hint[mv_ref->ref_frame[side]];
+
+        const int dist = abs(get_relative_dist(&cm->seq_params.order_hint_info,
+                                               buf_hint, ref_hint));
+
+        if (dist != 0) {
+          MV ref_mv = mv_ref->mv[side].as_mv;
+          fetch_mv_from_tmvp(&ref_mv);
+          avg_row += abs(ref_mv.row * 2 / dist);
+          avg_col += abs(ref_mv.col * 2 / dist);
+          count++;
+        }
+      }
+    }
+  }
+  buf->avg_row[side] = count == 0 ? 0 : avg_row / count;
+  buf->avg_col[side] = count == 0 ? 0 : avg_col / count;
+  return;
+}
+
 // Determine whether we should use sampling of TMVP mvs for the current frame.
-// void determine_tmvp_sample_step(AV2_COMMON *cm,
-//                                 int checked_ref[INTER_REFS_PER_FRAME][2]) {
-//   cm->tmvp_sample_step = 1;
-//   cm->tmvp_sample_stepl2 = 0;
-//   const SequenceHeader *const seq_params = &cm->seq_params;
-//   const int sb_size = block_size_high[seq_params->sb_size];
-//   if (sb_size == 64) {
-//     return;
-//   }
-//   int small_count = 0;
-//   int large_count = 0;
-//   const int cur_hint = cm->cur_frame->display_order_hint;
-//   for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
-//     for (int j = 0; j < 2; j++) {
-//       if (!checked_ref[i][j]) continue;
-//       const RefCntBuffer *buf = get_ref_frame_buf(cm, i);
-//       if (buf == NULL || buf->is_restricted) continue;
-//       const int buf_hint = buf->display_order_hint;
-//       if (!is_ref_motion_field_eligible(cm, buf)) continue;
-//       calc_and_set_avg_lengths(cm, i, j);
-//       const int dist = abs(get_relative_dist(&cm->seq_params.order_hint_info,
-//                                              cur_hint, buf_hint));
-//       if (buf->avg_row[j] * dist / 16 > 8 || buf->avg_col[j] * dist / 16 > 16) {
-//         large_count++;
-//       } else {
-//         small_count++;
-//       }
-//     }
-//   }
-//   if (large_count > small_count * 2) {
-//     cm->tmvp_sample_step = 2;
-//     cm->tmvp_sample_stepl2 = 1;
-//   }
-// }
-//
+void determine_tmvp_sample_step(AV2_COMMON *cm,
+                                int checked_ref[INTER_REFS_PER_FRAME][2]) {
+  cm->tmvp_sample_step = 1;
+  cm->tmvp_sample_stepl2 = 0;
+  const SequenceHeader *const seq_params = &cm->seq_params;
+  const int sb_size = block_size_high[seq_params->sb_size];
+  if (sb_size == 64) {
+    return;
+  }
+  int small_count = 0;
+  int large_count = 0;
+  const int cur_hint = cm->cur_frame->display_order_hint;
+  for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+    for (int j = 0; j < 2; j++) {
+      if (!checked_ref[i][j]) continue;
+      const RefCntBuffer *buf = get_ref_frame_buf(cm, i);
+      if (buf == NULL || buf->is_restricted) continue;
+      const int buf_hint = buf->display_order_hint;
+      if (!is_ref_motion_field_eligible(cm, buf)) continue;
+      calc_and_set_avg_lengths(cm, i, j);
+      const int dist = abs(get_relative_dist(&cm->seq_params.order_hint_info,
+                                             cur_hint, buf_hint));
+      if (buf->avg_row[j] * dist / 16 > 8 || buf->avg_col[j] * dist / 16 > 16) {
+        large_count++;
+      } else {
+        small_count++;
+      }
+    }
+  }
+  if (large_count > small_count * 2) {
+    cm->tmvp_sample_step = 2;
+    cm->tmvp_sample_stepl2 = 1;
+  }
+}
+
 // Interpolate the sampled tpl_mvs.
 // void av2_fill_tpl_mvs_sample_gap(AV2_COMMON *cm) {
 //   assert(cm->tmvp_sample_step > 0);
@@ -4064,439 +4077,439 @@ void av2_find_mv_refs(const AV2_COMMON* cm, const MACROBLOCKD* xd, MB_MODE_INFO*
 // }
 //
 // Interpolate the sampled id_offset_map.
-// static void fill_id_offset_sample_gap(AV2_COMMON *cm) {
-//   assert(cm->tmvp_sample_step > 0);
-//   if (cm->tmvp_sample_step != 2) {
-//     return;
-//   }
-//   const int mvs_rows =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
-//   const int mvs_cols =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//   const SequenceHeader *const seq_params = &cm->seq_params;
-//   const int sb_size = block_size_high[seq_params->sb_size];
-//   const int mf_sb_size_log2 =
-//       get_mf_sb_size_log2(sb_size, cm->mib_size_log2, cm->tmvp_sample_step);
-//   const int mf_sb_size = (1 << mf_sb_size_log2);
-//   const int sb_tmvp_size = (mf_sb_size >> TMVP_MI_SZ_LOG2);
-//   const int sb_tmvp_size_log2 = mf_sb_size_log2 - TMVP_MI_SZ_LOG2;
-//   for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
-//     const RefCntBuffer *buf = get_ref_frame_buf(cm, rf);
-//     if (buf == NULL || buf->is_restricted) continue;
-//     for (int r = 0; r < mvs_rows; r += cm->tmvp_sample_step) {
-//       for (int c = 0; c < mvs_cols; c += cm->tmvp_sample_step) {
-//         if (cm->id_offset_map_rows[rf][r][c].as_int == INVALID_MV) continue;
-//
-//         int count[3] = { 0 };   // [hor, ver, diag]
-//         int avg[3][2] = { 0 };  // [hor, ver, diag][row, col]
-//
-//         // this
-//         if (cm->id_offset_map_rows[rf][r][c].as_int != INVALID_MV) {
-//           count[0]++;
-//           count[1]++;
-//           count[2]++;
-//
-//           avg[0][0] += cm->id_offset_map_rows[rf][r][c].as_mv.row;
-//           avg[1][0] += cm->id_offset_map_rows[rf][r][c].as_mv.row;
-//           avg[2][0] += cm->id_offset_map_rows[rf][r][c].as_mv.row;
-//
-//           avg[0][1] += cm->id_offset_map_rows[rf][r][c].as_mv.col;
-//           avg[1][1] += cm->id_offset_map_rows[rf][r][c].as_mv.col;
-//           avg[2][1] += cm->id_offset_map_rows[rf][r][c].as_mv.col;
-//         }
-//
-//         if (DO_AVG_FILL) {
-//           const int base_blk_row = (r >> sb_tmvp_size_log2)
-//                                    << sb_tmvp_size_log2;
-//           const int base_blk_col = (c >> sb_tmvp_size_log2)
-//                                    << sb_tmvp_size_log2;
-//
-//           // right
-//           const int c_right_step = c + cm->tmvp_sample_step;
-//           if (c_right_step < mvs_cols &&
-//               c_right_step < base_blk_col + sb_tmvp_size &&
-//               cm->id_offset_map_rows[rf][r][c_right_step].as_int !=
-//                   INVALID_MV) {
-//             count[0]++;
-//             count[2]++;
-//
-//             avg[0][0] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.row;
-//             avg[2][0] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.row;
-//
-//             avg[0][1] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.col;
-//             avg[2][1] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.col;
-//           }
-//
-//           // lower
-//           const int r_lower_step = r + cm->tmvp_sample_step;
-//           if (r_lower_step < mvs_rows &&
-//               r_lower_step < base_blk_row + sb_tmvp_size &&
-//               cm->id_offset_map_rows[rf][r_lower_step][c].as_int !=
-//                   INVALID_MV) {
-//             count[1]++;
-//             count[2]++;
-//
-//             avg[1][0] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.row;
-//             avg[2][0] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.row;
-//
-//             avg[1][1] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.col;
-//             avg[2][1] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.col;
-//           }
-//
-//           // lower_right
-//           if (r_lower_step < mvs_rows &&
-//               r_lower_step < base_blk_row + sb_tmvp_size &&
-//               c_right_step < mvs_cols &&
-//               c_right_step < base_blk_col + sb_tmvp_size &&
-//               cm->id_offset_map_rows[rf][r_lower_step][c_right_step].as_int !=
-//                   INVALID_MV) {
-//             count[2]++;
-//
-//             avg[2][0] += cm->id_offset_map_rows[rf][r_lower_step][c_right_step]
-//                              .as_mv.row;
-//             avg[2][1] += cm->id_offset_map_rows[rf][r_lower_step][c_right_step]
-//                              .as_mv.col;
-//           }
-//         }
-//
-//         const int c_right = c + 1;
-//         const int r_lower = r + 1;
-//         if (c_right < mvs_cols && count[0] > 0) {
-//           assert(cm->id_offset_map_rows[rf][r][c_right].as_int == INVALID_MV);
-//           cm->id_offset_map_rows[rf][r][c_right].as_mv.row =
-//               calc_avg(avg[0][0], count[0]);
-//           cm->id_offset_map_rows[rf][r][c_right].as_mv.col =
-//               calc_avg(avg[0][1], count[0]);
-//         }
-//         if (r_lower < mvs_rows && count[1] > 0) {
-//           assert(cm->id_offset_map_rows[rf][r_lower][c].as_int == INVALID_MV);
-//           cm->id_offset_map_rows[rf][r_lower][c].as_mv.row =
-//               calc_avg(avg[1][0], count[1]);
-//           cm->id_offset_map_rows[rf][r_lower][c].as_mv.col =
-//               calc_avg(avg[1][1], count[1]);
-//         }
-//         if (r_lower < mvs_rows && c_right < mvs_cols && count[2] > 0) {
-//           assert(cm->id_offset_map_rows[rf][r_lower][c_right].as_int ==
-//                  INVALID_MV);
-//           cm->id_offset_map_rows[rf][r_lower][c_right].as_mv.row =
-//               calc_avg(avg[2][0], count[2]);
-//           cm->id_offset_map_rows[rf][r_lower][c_right].as_mv.col =
-//               calc_avg(avg[2][1], count[2]);
-//         }
-//       }
-//     }
-//   }
-// }
-//
-// void av2_setup_motion_field(AV2_COMMON *cm) {
-//   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
-//
-//   memset(cm->ref_frame_side, 0, sizeof(cm->ref_frame_side));
-//   memset(cm->ref_frame_relative_dist, 0, sizeof(cm->ref_frame_relative_dist));
-//   if (order_hint_info->order_hint_bits_minus_1 < 0) return;
-//
-//   TPL_MV_REF *tpl_mvs_base = cm->tpl_mvs;
-//   const int mvs_rows =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
-//   const int mvs_cols =
-//       ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
-//   int size = mvs_rows * mvs_cols;
-//   for (int idx = 0; idx < size; ++idx) {
-//     tpl_mvs_base[idx].mfmv0.as_int = INVALID_MV;
-//     tpl_mvs_base[idx].ref_frame_offset = 0;
-//   }
-//
-//   const RefCntBuffer *ref_buf[INTER_REFS_PER_FRAME];
-//
-//   for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
-//     ref_buf[i] = NULL;
-//     cm->ref_frame_side[i] = 0;
-//     cm->ref_frame_relative_dist[i] = 0;
-//   }
-//   for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
-//     if (get_ref_frame_buf(cm, i)->is_restricted) {
-//       cm->ref_frame_relative_dist[i] = INT_MAX;
-//     }
-//   }
-//   for (int index = 0; index < cm->ref_frames_info.num_past_refs; index++) {
-//     const int ref_frame = cm->ref_frames_info.past_refs[index];
-//     cm->ref_frame_side[ref_frame] = 0;
-//     const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
-//     assert(!buf->is_restricted);
-//     ref_buf[ref_frame] = buf;
-//     const int relative_dist =
-//         get_relative_dist(order_hint_info, buf->display_order_hint,
-//                           cm->cur_frame->display_order_hint);
-//     cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
-//   }
-//   for (int index = 0; index < cm->ref_frames_info.num_future_refs; index++) {
-//     const int ref_frame = cm->ref_frames_info.future_refs[index];
-//     cm->ref_frame_side[ref_frame] = 1;
-//     const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
-//     assert(!buf->is_restricted);
-//     ref_buf[ref_frame] = buf;
-//     const int relative_dist =
-//         get_relative_dist(order_hint_info, buf->display_order_hint,
-//                           cm->cur_frame->display_order_hint);
-//     cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
-//   }
-//   for (int index = 0; index < cm->ref_frames_info.num_cur_refs; index++) {
-//     const int ref_frame = cm->ref_frames_info.cur_refs[index];
-//     cm->ref_frame_side[ref_frame] = -1;
-//     const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
-//     assert(!buf->is_restricted);
-//     ref_buf[ref_frame] = buf;
-//     const int relative_dist =
-//         get_relative_dist(order_hint_info, buf->display_order_hint,
-//                           cm->cur_frame->display_order_hint);
-//     cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
-//   }
-//
-//   cm->has_both_sides_refs = (cm->ref_frames_info.num_future_refs > 0) &&
-//                             (cm->ref_frames_info.num_past_refs > 0);
-//
-//   (void)ref_buf;
-//   if (cm->seq_params.enable_mv_traj) {
-//     for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
-//       for (int i = 0; i < mvs_rows * mvs_cols; i++) {
-//         cm->id_offset_map[rf][i].as_int = INVALID_MV;
-//         for (int k = 0; k < 3; k++) {
-//           cm->blk_id_map[k][rf][i].as_int = INVALID_MV;
-//         }
-//       }
-//     }
-//   }
-//
-//   // Find the sorted map of refs.
-//   int sort_ref[INTER_REFS_PER_FRAME] = { 0, 1, 2, 3, 4, 5, 6 };
-//   int disp_order[INTER_REFS_PER_FRAME] = { 0 };
-//
-//   bool is_overlay[INTER_REFS_PER_FRAME] = { false };
-//   for (int rf = cm->ref_frames_info.num_total_refs - 1; rf >= 0; rf--) {
-//     const RefCntBuffer *const buf = get_ref_frame_buf(cm, rf);
-//     if (buf != NULL && buf->is_restricted) {
-//       continue;
-//     }
-//     if (is_ref_overlay(cm, rf) &&
-//         get_ref_frame_buf(cm, rf)->frame_type != KEY_FRAME) {
-//       is_overlay[rf] = true;
-//     }
-//   }
-//
-//   for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
-//     disp_order[rf] = get_ref_frame_buf(cm, rf)->display_order_hint;
-//   }
-//   // Sort the points by x.
-//   for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
-//     for (int j = i + 1; j < cm->ref_frames_info.num_total_refs; j++) {
-//       if (!get_ref_frame_buf(cm, sort_ref[j])->is_restricted &&
-//           get_relative_dist(order_hint_info, disp_order[j], disp_order[i]) <
-//               0) {
-//         int tmp = disp_order[i];
-//         disp_order[i] = disp_order[j];
-//         disp_order[j] = tmp;
-//
-//         tmp = sort_ref[i];
-//         sort_ref[i] = sort_ref[j];
-//         sort_ref[j] = tmp;
-//       }
-//     }
-//   }
-//   int cur_disp_order = cm->cur_frame->display_order_hint;
-//   // The idx of rf in sort_ref that is before current frame, and closest.
-//   int cur_frame_sort_idx = -1;
-//   for (int rf_idx = 0; rf_idx < cm->ref_frames_info.num_total_refs; rf_idx++) {
-//     if (get_ref_frame_buf(cm, sort_ref[rf_idx])->is_restricted) continue;
-//
-//     if (get_relative_dist(order_hint_info, disp_order[rf_idx], cur_disp_order) <
-//         0) {
-//       cur_frame_sort_idx = rf_idx;
-//     } else {
-//       break;
-//     }
-//   }
-//
-//   int rf_stack[INTER_REFS_PER_FRAME];
-//   int visited[INTER_REFS_PER_FRAME] = { 0 };
-//   int stack_count = 0;
-//   for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
-//     if (get_ref_frame_buf(cm, rf)->is_restricted) continue;
-//     if (visited[rf] == 0) {
-//       recur_topo_sort_refs(cm, is_overlay, rf_stack, visited, &stack_count, rf);
-//     }
-//   }
-//
-//   if (stack_count < 2) return;
-//
-//   int rf_topo_stack_idx[INTER_REFS_PER_FRAME];
-//   for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
-//     rf_topo_stack_idx[rf] = -1;
-//     if (get_ref_frame_buf(cm, rf)->is_restricted) continue;
-//     for (int stack_idx = 0; stack_idx < stack_count; stack_idx++) {
-//       if (rf_stack[stack_idx] == rf) {
-//         rf_topo_stack_idx[rf] = stack_idx;
-//         break;
-//       }
-//     }
-//   }
-//
-//   struct ProcessRefTMVP process_ref[20];
-//   int process_count = 0;
-//   int checked_ref[INTER_REFS_PER_FRAME][2] = { 0 };
-//   int checked_count = 0;
-//
-//   if (cm->seq_params.enable_tip && cur_frame_sort_idx != -1) {
-//     if (cm->has_both_sides_refs || cm->ref_frames_info.num_past_refs >= 2) {
-//       if (cm->has_both_sides_refs) {
-//         cm->tip_ref.ref_frame[0] = sort_ref[cur_frame_sort_idx];
-//         cm->tip_ref.ref_frame[1] = sort_ref[cur_frame_sort_idx + 1];
-//       } else if (cm->ref_frames_info.num_past_refs >= 2) {
-//         cm->tip_ref.ref_frame[0] = sort_ref[cur_frame_sort_idx];
-//         cm->tip_ref.ref_frame[1] = sort_ref[cur_frame_sort_idx - 1];
-//       }
-//       int start_frame, target_frame;
-//       int side;
-//       if (rf_topo_stack_idx[cm->tip_ref.ref_frame[0]] >
-//           rf_topo_stack_idx[cm->tip_ref.ref_frame[1]]) {
-//         start_frame = cm->tip_ref.ref_frame[0];
-//         target_frame = cm->tip_ref.ref_frame[1];
-//       } else {
-//         start_frame = cm->tip_ref.ref_frame[1];
-//         target_frame = cm->tip_ref.ref_frame[0];
-//       }
-//       assert(!(get_ref_frame_buf(cm, start_frame)->is_restricted) &&
-//              !(get_ref_frame_buf(cm, target_frame)->is_restricted));
-//       int dist_diff = get_relative_dist(
-//           order_hint_info,
-//           get_ref_frame_buf(cm, start_frame)->display_order_hint,
-//           get_ref_frame_buf(cm, target_frame)->display_order_hint);
-//
-//       side = dist_diff < 0 ? 1 : 0;
-//       check_and_add_process_ref(cm, TIP_MFMV_STACK_SIZE, 0, start_frame,
-//                                 target_frame, side, checked_ref, &checked_count,
-//                                 process_ref, &process_count);
-//     } else {
-//       cm->tip_ref.ref_frame[0] = NONE_FRAME;
-//       cm->tip_ref.ref_frame[1] = NONE_FRAME;
-//     }
-//   }
-//   int valid_ref_num = cm->ref_frames_info.num_total_refs;
-//   if (cm->ref_frames_info.num_total_refs >
-//       cm->ref_frames_info.num_valid_refs_without_restricted_ref)
-//     valid_ref_num = cm->ref_frames_info.num_valid_refs_without_restricted_ref;
-//   for (int group_idx = 0; group_idx < 2; ++group_idx) {
-//     int past_ref_sort_idx =
-//         cur_frame_sort_idx >= group_idx ? cur_frame_sort_idx - group_idx : -1;
-//     if (past_ref_sort_idx >= 0 &&
-//         !has_future_ref(cm, sort_ref[past_ref_sort_idx]))
-//       past_ref_sort_idx = -1;
-//
-//     int future_ref_sort_idx = cur_frame_sort_idx < valid_ref_num - group_idx - 1
-//                                   ? cur_frame_sort_idx + 1 + group_idx
-//                                   : -1;
-//     if (future_ref_sort_idx >= 0 &&
-//         !has_past_ref(cm, sort_ref[future_ref_sort_idx]))
-//       future_ref_sort_idx = -1;
-//
-//     const int past_ref_to_its_ref_dist =
-//         past_ref_sort_idx >= 0
-//             ? get_dist_to_closest_interp_ref(cm, sort_ref[past_ref_sort_idx], 0)
-//             : -1;
-//
-//     const int future_ref_to_its_ref_dist =
-//         future_ref_sort_idx >= 0 ? get_dist_to_closest_interp_ref(
-//                                        cm, sort_ref[future_ref_sort_idx], 1)
-//                                  : -1;
-//
-//     if (future_ref_to_its_ref_dist < past_ref_to_its_ref_dist) {
-//       if (future_ref_sort_idx != -1) {
-//         check_and_add_process_ref(
-//             cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[future_ref_sort_idx], -1, 0,
-//             checked_ref, &checked_count, process_ref, &process_count);
-//       }
-//       if (past_ref_sort_idx != -1) {
-//         check_and_add_process_ref(
-//             cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[past_ref_sort_idx], -1, 1,
-//             checked_ref, &checked_count, process_ref, &process_count);
-//       }
-//     } else {
-//       if (past_ref_sort_idx != -1) {
-//         check_and_add_process_ref(
-//             cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[past_ref_sort_idx], -1, 1,
-//             checked_ref, &checked_count, process_ref, &process_count);
-//       }
-//       if (future_ref_sort_idx != -1) {
-//         check_and_add_process_ref(
-//             cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[future_ref_sort_idx], -1, 0,
-//             checked_ref, &checked_count, process_ref, &process_count);
-//       }
-//     }
-//   }
-//
-//   if (cur_frame_sort_idx >= 0) {
-//     check_and_add_process_ref(cm, TIP_MFMV_STACK_SIZE, 0,
-//                               sort_ref[cur_frame_sort_idx], -1, 0, checked_ref,
-//                               &checked_count, process_ref, &process_count);
-//   }
-//   if (cur_frame_sort_idx >= 1) {
-//     check_and_add_process_ref(
-//         cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[cur_frame_sort_idx - 1], -1, 0,
-//         checked_ref, &checked_count, process_ref, &process_count);
-//   }
-//
-//   for (int ri = stack_count - 1; ri > 0; ri--) {
-//     int side;
-//     const int ref_hint =
-//         get_ref_frame_buf(cm, rf_stack[ri])->display_order_hint;
-//     if (get_relative_dist(order_hint_info, ref_hint, cur_disp_order) < 0) {
-//       side = 1;
-//     } else {
-//       side = 0;
-//     }
-//
-//     if (!checked_ref[rf_stack[ri]][side]) {
-//       check_and_add_process_ref(cm, MFMV_STACK_SIZE, 0, rf_stack[ri], -1, side,
-//                                 checked_ref, &checked_count, process_ref,
-//                                 &process_count);
-//     }
-//
-//     side = !side;
-//     if (!checked_ref[rf_stack[ri]][side]) {
-//       check_and_add_process_ref(cm, MFMV_STACK_SIZE, 0, rf_stack[ri], -1, side,
-//                                 checked_ref, &checked_count, process_ref,
-//                                 &process_count);
-//     }
-//   }
-//
-//   // At the encoder cm->tmvp_sample_step is initialized as -1, while at the
-//   // decoder it is already read from bitstream before this.
-//   if (cm->tmvp_sample_step < 0) {
-//     determine_tmvp_sample_step(cm, checked_ref);
-//   }
-//
-//   get_proc_size_and_offset(cm);
-//
-//   assert(order_hint_info->reduced_ref_frame_mvs_mode >= 0 &&
-//          order_hint_info->reduced_ref_frame_mvs_mode <= 1);
-//   if (order_hint_info->reduced_ref_frame_mvs_mode > 0) {
-//     // Cap the reference frame combination to 1 for reduced_ref_frame_mvs_mode.
-//     process_count = AVMMIN(1, process_count);
-//   }
-//   for (int pi = 0; pi < process_count; pi++) {
-//     if (process_ref[pi].type == 0) {
-//       motion_field_projection_side(cm, process_ref[pi].start_frame,
-//                                    process_ref[pi].target_frame,
-//                                    process_ref[pi].side);
-//     } else {
-//       motion_field_projection_start_target(cm, process_ref[pi].start_frame,
-//                                            process_ref[pi].target_frame);
-//     }
-//   }
-//
-//   if (cm->seq_params.enable_mv_traj) {
-//     fill_id_offset_sample_gap(cm);
-//   }
-// }
+static void fill_id_offset_sample_gap(AV2_COMMON *cm) {
+  assert(cm->tmvp_sample_step > 0);
+  if (cm->tmvp_sample_step != 2) {
+    return;
+  }
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  const SequenceHeader *const seq_params = &cm->seq_params;
+  const int sb_size = block_size_high[seq_params->sb_size];
+  const int mf_sb_size_log2 =
+      get_mf_sb_size_log2(sb_size, cm->mib_size_log2, cm->tmvp_sample_step);
+  const int mf_sb_size = (1 << mf_sb_size_log2);
+  const int sb_tmvp_size = (mf_sb_size >> TMVP_MI_SZ_LOG2);
+  const int sb_tmvp_size_log2 = mf_sb_size_log2 - TMVP_MI_SZ_LOG2;
+  for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
+    const RefCntBuffer *buf = get_ref_frame_buf(cm, rf);
+    if (buf == NULL || buf->is_restricted) continue;
+    for (int r = 0; r < mvs_rows; r += cm->tmvp_sample_step) {
+      for (int c = 0; c < mvs_cols; c += cm->tmvp_sample_step) {
+        if (cm->id_offset_map_rows[rf][r][c].as_int == INVALID_MV) continue;
+
+        int count[3] = { 0 };   // [hor, ver, diag]
+        int avg[3][2] = { 0 };  // [hor, ver, diag][row, col]
+
+        // this
+        if (cm->id_offset_map_rows[rf][r][c].as_int != INVALID_MV) {
+          count[0]++;
+          count[1]++;
+          count[2]++;
+
+          avg[0][0] += cm->id_offset_map_rows[rf][r][c].as_mv.row;
+          avg[1][0] += cm->id_offset_map_rows[rf][r][c].as_mv.row;
+          avg[2][0] += cm->id_offset_map_rows[rf][r][c].as_mv.row;
+
+          avg[0][1] += cm->id_offset_map_rows[rf][r][c].as_mv.col;
+          avg[1][1] += cm->id_offset_map_rows[rf][r][c].as_mv.col;
+          avg[2][1] += cm->id_offset_map_rows[rf][r][c].as_mv.col;
+        }
+
+        if (DO_AVG_FILL) {
+          const int base_blk_row = (r >> sb_tmvp_size_log2)
+                                   << sb_tmvp_size_log2;
+          const int base_blk_col = (c >> sb_tmvp_size_log2)
+                                   << sb_tmvp_size_log2;
+
+          // right
+          const int c_right_step = c + cm->tmvp_sample_step;
+          if (c_right_step < mvs_cols &&
+              c_right_step < base_blk_col + sb_tmvp_size &&
+              cm->id_offset_map_rows[rf][r][c_right_step].as_int !=
+                  INVALID_MV) {
+            count[0]++;
+            count[2]++;
+
+            avg[0][0] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.row;
+            avg[2][0] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.row;
+
+            avg[0][1] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.col;
+            avg[2][1] += cm->id_offset_map_rows[rf][r][c_right_step].as_mv.col;
+          }
+
+          // lower
+          const int r_lower_step = r + cm->tmvp_sample_step;
+          if (r_lower_step < mvs_rows &&
+              r_lower_step < base_blk_row + sb_tmvp_size &&
+              cm->id_offset_map_rows[rf][r_lower_step][c].as_int !=
+                  INVALID_MV) {
+            count[1]++;
+            count[2]++;
+
+            avg[1][0] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.row;
+            avg[2][0] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.row;
+
+            avg[1][1] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.col;
+            avg[2][1] += cm->id_offset_map_rows[rf][r_lower_step][c].as_mv.col;
+          }
+
+          // lower_right
+          if (r_lower_step < mvs_rows &&
+              r_lower_step < base_blk_row + sb_tmvp_size &&
+              c_right_step < mvs_cols &&
+              c_right_step < base_blk_col + sb_tmvp_size &&
+              cm->id_offset_map_rows[rf][r_lower_step][c_right_step].as_int !=
+                  INVALID_MV) {
+            count[2]++;
+
+            avg[2][0] += cm->id_offset_map_rows[rf][r_lower_step][c_right_step]
+                             .as_mv.row;
+            avg[2][1] += cm->id_offset_map_rows[rf][r_lower_step][c_right_step]
+                             .as_mv.col;
+          }
+        }
+
+        const int c_right = c + 1;
+        const int r_lower = r + 1;
+        if (c_right < mvs_cols && count[0] > 0) {
+          assert(cm->id_offset_map_rows[rf][r][c_right].as_int == INVALID_MV);
+          cm->id_offset_map_rows[rf][r][c_right].as_mv.row =
+              calc_avg(avg[0][0], count[0]);
+          cm->id_offset_map_rows[rf][r][c_right].as_mv.col =
+              calc_avg(avg[0][1], count[0]);
+        }
+        if (r_lower < mvs_rows && count[1] > 0) {
+          assert(cm->id_offset_map_rows[rf][r_lower][c].as_int == INVALID_MV);
+          cm->id_offset_map_rows[rf][r_lower][c].as_mv.row =
+              calc_avg(avg[1][0], count[1]);
+          cm->id_offset_map_rows[rf][r_lower][c].as_mv.col =
+              calc_avg(avg[1][1], count[1]);
+        }
+        if (r_lower < mvs_rows && c_right < mvs_cols && count[2] > 0) {
+          assert(cm->id_offset_map_rows[rf][r_lower][c_right].as_int ==
+                 INVALID_MV);
+          cm->id_offset_map_rows[rf][r_lower][c_right].as_mv.row =
+              calc_avg(avg[2][0], count[2]);
+          cm->id_offset_map_rows[rf][r_lower][c_right].as_mv.col =
+              calc_avg(avg[2][1], count[2]);
+        }
+      }
+    }
+  }
+}
+
+void av2_setup_motion_field(AV2_COMMON *cm) {
+  const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
+
+  memset(cm->ref_frame_side, 0, sizeof(cm->ref_frame_side));
+  memset(cm->ref_frame_relative_dist, 0, sizeof(cm->ref_frame_relative_dist));
+  if (order_hint_info->order_hint_bits_minus_1 < 0) return;
+
+  TPL_MV_REF *tpl_mvs_base = cm->tpl_mvs;
+  const int mvs_rows =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_rows, TMVP_SHIFT_BITS);
+  const int mvs_cols =
+      ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, TMVP_SHIFT_BITS);
+  int size = mvs_rows * mvs_cols;
+  for (int idx = 0; idx < size; ++idx) {
+    tpl_mvs_base[idx].mfmv0.as_int = INVALID_MV;
+    tpl_mvs_base[idx].ref_frame_offset = 0;
+  }
+
+  const RefCntBuffer *ref_buf[INTER_REFS_PER_FRAME];
+
+  for (int i = 0; i < INTER_REFS_PER_FRAME; i++) {
+    ref_buf[i] = NULL;
+    cm->ref_frame_side[i] = 0;
+    cm->ref_frame_relative_dist[i] = 0;
+  }
+  for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
+    if (get_ref_frame_buf(cm, i)->is_restricted) {
+      cm->ref_frame_relative_dist[i] = INT_MAX;
+    }
+  }
+  for (int index = 0; index < cm->ref_frames_info.num_past_refs; index++) {
+    const int ref_frame = cm->ref_frames_info.past_refs[index];
+    cm->ref_frame_side[ref_frame] = 0;
+    const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
+    assert(!buf->is_restricted);
+    ref_buf[ref_frame] = buf;
+    const int relative_dist =
+        get_relative_dist(order_hint_info, buf->display_order_hint,
+                          cm->cur_frame->display_order_hint);
+    cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
+  }
+  for (int index = 0; index < cm->ref_frames_info.num_future_refs; index++) {
+    const int ref_frame = cm->ref_frames_info.future_refs[index];
+    cm->ref_frame_side[ref_frame] = 1;
+    const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
+    assert(!buf->is_restricted);
+    ref_buf[ref_frame] = buf;
+    const int relative_dist =
+        get_relative_dist(order_hint_info, buf->display_order_hint,
+                          cm->cur_frame->display_order_hint);
+    cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
+  }
+  for (int index = 0; index < cm->ref_frames_info.num_cur_refs; index++) {
+    const int ref_frame = cm->ref_frames_info.cur_refs[index];
+    cm->ref_frame_side[ref_frame] = -1;
+    const RefCntBuffer *const buf = get_ref_frame_buf(cm, ref_frame);
+    assert(!buf->is_restricted);
+    ref_buf[ref_frame] = buf;
+    const int relative_dist =
+        get_relative_dist(order_hint_info, buf->display_order_hint,
+                          cm->cur_frame->display_order_hint);
+    cm->ref_frame_relative_dist[ref_frame] = abs(relative_dist);
+  }
+
+  cm->has_both_sides_refs = (cm->ref_frames_info.num_future_refs > 0) &&
+                            (cm->ref_frames_info.num_past_refs > 0);
+
+  (void)ref_buf;
+  if (cm->seq_params.enable_mv_traj) {
+    for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
+      for (int i = 0; i < mvs_rows * mvs_cols; i++) {
+        cm->id_offset_map[rf][i].as_int = INVALID_MV;
+        for (int k = 0; k < 3; k++) {
+          cm->blk_id_map[k][rf][i].as_int = INVALID_MV;
+        }
+      }
+    }
+  }
+
+  // Find the sorted map of refs.
+  int sort_ref[INTER_REFS_PER_FRAME] = { 0, 1, 2, 3, 4, 5, 6 };
+  int disp_order[INTER_REFS_PER_FRAME] = { 0 };
+
+  bool is_overlay[INTER_REFS_PER_FRAME] = { false };
+  for (int rf = cm->ref_frames_info.num_total_refs - 1; rf >= 0; rf--) {
+    const RefCntBuffer *const buf = get_ref_frame_buf(cm, rf);
+    if (buf != NULL && buf->is_restricted) {
+      continue;
+    }
+    if (is_ref_overlay(cm, rf) &&
+        get_ref_frame_buf(cm, rf)->frame_type != KEY_FRAME) {
+      is_overlay[rf] = true;
+    }
+  }
+
+  for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
+    disp_order[rf] = get_ref_frame_buf(cm, rf)->display_order_hint;
+  }
+  // Sort the points by x.
+  for (int i = 0; i < cm->ref_frames_info.num_total_refs; i++) {
+    for (int j = i + 1; j < cm->ref_frames_info.num_total_refs; j++) {
+      if (!get_ref_frame_buf(cm, sort_ref[j])->is_restricted &&
+          get_relative_dist(order_hint_info, disp_order[j], disp_order[i]) <
+              0) {
+        int tmp = disp_order[i];
+        disp_order[i] = disp_order[j];
+        disp_order[j] = tmp;
+
+        tmp = sort_ref[i];
+        sort_ref[i] = sort_ref[j];
+        sort_ref[j] = tmp;
+      }
+    }
+  }
+  int cur_disp_order = cm->cur_frame->display_order_hint;
+  // The idx of rf in sort_ref that is before current frame, and closest.
+  int cur_frame_sort_idx = -1;
+  for (int rf_idx = 0; rf_idx < cm->ref_frames_info.num_total_refs; rf_idx++) {
+    if (get_ref_frame_buf(cm, sort_ref[rf_idx])->is_restricted) continue;
+
+    if (get_relative_dist(order_hint_info, disp_order[rf_idx], cur_disp_order) <
+        0) {
+      cur_frame_sort_idx = rf_idx;
+    } else {
+      break;
+    }
+  }
+
+  int rf_stack[INTER_REFS_PER_FRAME];
+  int visited[INTER_REFS_PER_FRAME] = { 0 };
+  int stack_count = 0;
+  for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
+    if (get_ref_frame_buf(cm, rf)->is_restricted) continue;
+    if (visited[rf] == 0) {
+      recur_topo_sort_refs(cm, is_overlay, rf_stack, visited, &stack_count, rf);
+    }
+  }
+
+  if (stack_count < 2) return;
+
+  int rf_topo_stack_idx[INTER_REFS_PER_FRAME];
+  for (int rf = 0; rf < cm->ref_frames_info.num_total_refs; rf++) {
+    rf_topo_stack_idx[rf] = -1;
+    if (get_ref_frame_buf(cm, rf)->is_restricted) continue;
+    for (int stack_idx = 0; stack_idx < stack_count; stack_idx++) {
+      if (rf_stack[stack_idx] == rf) {
+        rf_topo_stack_idx[rf] = stack_idx;
+        break;
+      }
+    }
+  }
+
+  struct ProcessRefTMVP process_ref[20];
+  int process_count = 0;
+  int checked_ref[INTER_REFS_PER_FRAME][2] = { 0 };
+  int checked_count = 0;
+
+  if (cm->seq_params.enable_tip && cur_frame_sort_idx != -1) {
+    if (cm->has_both_sides_refs || cm->ref_frames_info.num_past_refs >= 2) {
+      if (cm->has_both_sides_refs) {
+        cm->tip_ref.ref_frame[0] = sort_ref[cur_frame_sort_idx];
+        cm->tip_ref.ref_frame[1] = sort_ref[cur_frame_sort_idx + 1];
+      } else if (cm->ref_frames_info.num_past_refs >= 2) {
+        cm->tip_ref.ref_frame[0] = sort_ref[cur_frame_sort_idx];
+        cm->tip_ref.ref_frame[1] = sort_ref[cur_frame_sort_idx - 1];
+      }
+      int start_frame, target_frame;
+      int side;
+      if (rf_topo_stack_idx[cm->tip_ref.ref_frame[0]] >
+          rf_topo_stack_idx[cm->tip_ref.ref_frame[1]]) {
+        start_frame = cm->tip_ref.ref_frame[0];
+        target_frame = cm->tip_ref.ref_frame[1];
+      } else {
+        start_frame = cm->tip_ref.ref_frame[1];
+        target_frame = cm->tip_ref.ref_frame[0];
+      }
+      assert(!(get_ref_frame_buf(cm, start_frame)->is_restricted) &&
+             !(get_ref_frame_buf(cm, target_frame)->is_restricted));
+      int dist_diff = get_relative_dist(
+          order_hint_info,
+          get_ref_frame_buf(cm, start_frame)->display_order_hint,
+          get_ref_frame_buf(cm, target_frame)->display_order_hint);
+
+      side = dist_diff < 0 ? 1 : 0;
+      check_and_add_process_ref(cm, TIP_MFMV_STACK_SIZE, 0, start_frame,
+                                target_frame, side, checked_ref, &checked_count,
+                                process_ref, &process_count);
+    } else {
+      cm->tip_ref.ref_frame[0] = NONE_FRAME;
+      cm->tip_ref.ref_frame[1] = NONE_FRAME;
+    }
+  }
+  int valid_ref_num = cm->ref_frames_info.num_total_refs;
+  if (cm->ref_frames_info.num_total_refs >
+      cm->ref_frames_info.num_valid_refs_without_restricted_ref)
+    valid_ref_num = cm->ref_frames_info.num_valid_refs_without_restricted_ref;
+  for (int group_idx = 0; group_idx < 2; ++group_idx) {
+    int past_ref_sort_idx =
+        cur_frame_sort_idx >= group_idx ? cur_frame_sort_idx - group_idx : -1;
+    if (past_ref_sort_idx >= 0 &&
+        !has_future_ref(cm, sort_ref[past_ref_sort_idx]))
+      past_ref_sort_idx = -1;
+
+    int future_ref_sort_idx = cur_frame_sort_idx < valid_ref_num - group_idx - 1
+                                  ? cur_frame_sort_idx + 1 + group_idx
+                                  : -1;
+    if (future_ref_sort_idx >= 0 &&
+        !has_past_ref(cm, sort_ref[future_ref_sort_idx]))
+      future_ref_sort_idx = -1;
+
+    const int past_ref_to_its_ref_dist =
+        past_ref_sort_idx >= 0
+            ? get_dist_to_closest_interp_ref(cm, sort_ref[past_ref_sort_idx], 0)
+            : -1;
+
+    const int future_ref_to_its_ref_dist =
+        future_ref_sort_idx >= 0 ? get_dist_to_closest_interp_ref(
+                                       cm, sort_ref[future_ref_sort_idx], 1)
+                                 : -1;
+
+    if (future_ref_to_its_ref_dist < past_ref_to_its_ref_dist) {
+      if (future_ref_sort_idx != -1) {
+        check_and_add_process_ref(
+            cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[future_ref_sort_idx], -1, 0,
+            checked_ref, &checked_count, process_ref, &process_count);
+      }
+      if (past_ref_sort_idx != -1) {
+        check_and_add_process_ref(
+            cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[past_ref_sort_idx], -1, 1,
+            checked_ref, &checked_count, process_ref, &process_count);
+      }
+    } else {
+      if (past_ref_sort_idx != -1) {
+        check_and_add_process_ref(
+            cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[past_ref_sort_idx], -1, 1,
+            checked_ref, &checked_count, process_ref, &process_count);
+      }
+      if (future_ref_sort_idx != -1) {
+        check_and_add_process_ref(
+            cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[future_ref_sort_idx], -1, 0,
+            checked_ref, &checked_count, process_ref, &process_count);
+      }
+    }
+  }
+
+  if (cur_frame_sort_idx >= 0) {
+    check_and_add_process_ref(cm, TIP_MFMV_STACK_SIZE, 0,
+                              sort_ref[cur_frame_sort_idx], -1, 0, checked_ref,
+                              &checked_count, process_ref, &process_count);
+  }
+  if (cur_frame_sort_idx >= 1) {
+    check_and_add_process_ref(
+        cm, TIP_MFMV_STACK_SIZE, 0, sort_ref[cur_frame_sort_idx - 1], -1, 0,
+        checked_ref, &checked_count, process_ref, &process_count);
+  }
+
+  for (int ri = stack_count - 1; ri > 0; ri--) {
+    int side;
+    const int ref_hint =
+        get_ref_frame_buf(cm, rf_stack[ri])->display_order_hint;
+    if (get_relative_dist(order_hint_info, ref_hint, cur_disp_order) < 0) {
+      side = 1;
+    } else {
+      side = 0;
+    }
+
+    if (!checked_ref[rf_stack[ri]][side]) {
+      check_and_add_process_ref(cm, MFMV_STACK_SIZE, 0, rf_stack[ri], -1, side,
+                                checked_ref, &checked_count, process_ref,
+                                &process_count);
+    }
+
+    side = !side;
+    if (!checked_ref[rf_stack[ri]][side]) {
+      check_and_add_process_ref(cm, MFMV_STACK_SIZE, 0, rf_stack[ri], -1, side,
+                                checked_ref, &checked_count, process_ref,
+                                &process_count);
+    }
+  }
+
+  // At the encoder cm->tmvp_sample_step is initialized as -1, while at the
+  // decoder it is already read from bitstream before this.
+  if (cm->tmvp_sample_step < 0) {
+    determine_tmvp_sample_step(cm, checked_ref);
+  }
+
+  get_proc_size_and_offset(cm);
+
+  assert(order_hint_info->reduced_ref_frame_mvs_mode >= 0 &&
+         order_hint_info->reduced_ref_frame_mvs_mode <= 1);
+  if (order_hint_info->reduced_ref_frame_mvs_mode > 0) {
+    // Cap the reference frame combination to 1 for reduced_ref_frame_mvs_mode.
+    process_count = AVMMIN(1, process_count);
+  }
+  for (int pi = 0; pi < process_count; pi++) {
+    if (process_ref[pi].type == 0) {
+      motion_field_projection_side(cm, process_ref[pi].start_frame,
+                                   process_ref[pi].target_frame,
+                                   process_ref[pi].side);
+    } else {
+      motion_field_projection_start_target(cm, process_ref[pi].start_frame,
+                                           process_ref[pi].target_frame);
+    }
+  }
+
+  if (cm->seq_params.enable_mv_traj) {
+    fill_id_offset_sample_gap(cm);
+  }
+}
 
 void av2_setup_ref_frame_sides(AV2_COMMON *cm) {
   const OrderHintInfo *const order_hint_info = &cm->seq_params.order_hint_info;
