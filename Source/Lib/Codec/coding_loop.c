@@ -1587,7 +1587,7 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     SuperBlock*          sb_ptr   = md_ctx->sb_ptr;
     int                  sb_index = ctx->sb_index;
     const uint16_t       tile_idx = ctx->tile_index;
-    AV2_COMMON* cm = pcs->ppcs->av2_cm;
+    AV2_COMMON*          cm       = pcs->ppcs->av2_cm;
 
     if (!pcs->scs->allintra) {
         if (is_intra_mode(blk_ptr->block_mi.mode)) {
@@ -1737,26 +1737,28 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt++].av1xd = sb_ptr->av1xd;
 
     // MFMV Update
-    if (cm->seq_params.order_hint_info.enable_ref_frame_mvs && pcs->slice_type != I_SLICE && pcs->ppcs->is_ref) {
-        int mi_row = ctx->blk_org_y >> MI_SIZE_LOG2;
-        int mi_col = ctx->blk_org_x >> MI_SIZE_LOG2;
-        MACROBLOCKD* xd = &md_ctx->av2x->e_mbd;
-        const CommonModeInfoParams* const mi_params = &cm->mi_params;
-        const int mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
+    // scs->mfmv_enabled is related to memory allocation. Currently MFMV is always signalled true in the
+    // sequence header, but may actually be off in certain presets, which would be controlled by scs->mfmv_enabled
+    if (pcs->scs->mfmv_enabled && cm->seq_params.order_hint_info.enable_ref_frame_mvs && pcs->slice_type != I_SLICE &&
+        pcs->ppcs->is_ref) {
+        int                               mi_row      = ctx->blk_org_y >> MI_SIZE_LOG2;
+        int                               mi_col      = ctx->blk_org_x >> MI_SIZE_LOG2;
+        MACROBLOCKD*                      xd          = &md_ctx->av2x->e_mbd;
+        const CommonModeInfoParams* const mi_params   = &cm->mi_params;
+        const int                         mi_grid_idx = get_mi_grid_idx(mi_params, mi_row, mi_col);
         // 'xd->mi' should point to an offset in 'mi_grid_base';
-        xd->mi = mi_params->mi_grid_base + mi_grid_idx;
-        const MB_MODE_INFO* const mi = xd->mi[0];
-        const int bw = mi_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
-        const int bh = mi_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
-        const int x_inside_boundary = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
-        const int y_inside_boundary = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
+        xd->mi                                      = mi_params->mi_grid_base + mi_grid_idx;
+        const MB_MODE_INFO* const mi                = xd->mi[0];
+        const int                 bw                = mi_size_wide[mi->sb_type[xd->tree_type == CHROMA_PART]];
+        const int                 bh                = mi_size_high[mi->sb_type[xd->tree_type == CHROMA_PART]];
+        const int                 x_inside_boundary = AVMMIN(bw, cm->mi_params.mi_cols - mi_col);
+        const int                 y_inside_boundary = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         //if (enable_refined_mvs_in_tmvp(cm, xd, mi)) {
         //    av2_copy_frame_refined_mvs(cm, xd, mi, mi_row, mi_col, x_inside_boundary,
         //        y_inside_boundary);
         //}
         //else {
-        av2_copy_frame_mvs(cm, xd, mi, mi_row, mi_col, x_inside_boundary,
-            y_inside_boundary);
+        av2_copy_frame_mvs(cm, xd, mi, mi_row, mi_col, x_inside_boundary, y_inside_boundary);
         //}
     }
 }

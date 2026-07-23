@@ -220,7 +220,7 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
     obj->intra_coded_area = (uint8_t)pcs->intra_coded_area;
     obj->skip_coded_area  = (uint8_t)pcs->skip_coded_area;
     obj->hp_coded_area    = (uint8_t)pcs->hp_coded_area;
-    obj->is_mfmv_used     = frm_hdr->use_ref_frame_mvs;
+    obj->is_mfmv_used     = ppcs->av2_cm->features.allow_ref_frame_mvs;
 
     obj->filter_level[0] = frm_hdr->loop_filter_params.filter_level[0];
     obj->filter_level[1] = frm_hdr->loop_filter_params.filter_level[1];

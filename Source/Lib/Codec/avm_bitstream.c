@@ -1688,6 +1688,8 @@ static AVM_INLINE void write_frame_interp_filter(InterpFilter filter, struct avm
 }
 
 static AVM_INLINE void encode_film_grain(const AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {
+    UNUSED(cm);
+    UNUSED(wb);
     assert(0 && "film grain not supported");
     //const avm_film_grain_t* const pars = &cm->cur_frame->film_grain_params;
     //if (cm->seq_params.single_picture_header_flag) {
@@ -2172,7 +2174,7 @@ static AVM_INLINE void write_uncompressed_header(
                 // restricted reference
                 cm->ref_frames_info.num_valid_refs_with_restricted_ref > 1) {
                 // Write TMVP sampling mode
-                if (SV1_block_size_high[seq_params->sb_size] > 64) {
+                if (block_size_high[seq_params->sb_size] > 64) {
                     assert(cm->tmvp_sample_step == 1 || cm->tmvp_sample_step == 2);
                     avm_wb_write_bit(wb, cm->tmvp_sample_step - 1);
                 } else {

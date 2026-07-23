@@ -7044,13 +7044,14 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     PictureParentControlSet* ppcs    = pcs->ppcs;
     const uint8_t            is_base = ppcs->temporal_layer_index == 0;
     double                   r0_th   = 0;
-    ppcs->frm_hdr.use_ref_frame_mvs  = 0;
+    AV2_COMMON*              cm      = ppcs->av2_cm;
+    cm->features.allow_ref_frame_mvs = 0;
     switch (mfmv_level) {
     case 0:
-        ppcs->frm_hdr.use_ref_frame_mvs = 0;
+        cm->features.allow_ref_frame_mvs = 0;
         break;
     case 1:
-        ppcs->frm_hdr.use_ref_frame_mvs = 1;
+        cm->features.allow_ref_frame_mvs = 1;
         break;
     case 2:
         r0_th = ppcs->scs->tpl ? 0.15 : 0;
@@ -7069,19 +7070,19 @@ static void mfmv_controls(PictureControlSet* pcs, uint8_t mfmv_level) {
     if (r0_th) {
         if (pcs->ppcs->r0_gen && is_base) {
             if (pcs->ppcs->r0 < r0_th) {
-                ppcs->frm_hdr.use_ref_frame_mvs = 1;
+                cm->features.allow_ref_frame_mvs = 1;
             }
         }
         assert(pcs->slice_type != I_SLICE);
         // Maintain using mfmv if at least 1 of the closest refefrace frame(s) has mfmv enabled
         ReferenceObject* ref_obj_l0 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_0][0]->object_ptr;
         if (ref_obj_l0->is_mfmv_used) {
-            ppcs->frm_hdr.use_ref_frame_mvs = 1;
+            cm->features.allow_ref_frame_mvs = 1;
         }
         if (pcs->slice_type == B_SLICE && ppcs->ref_list1_count_try) {
             ReferenceObject* ref_obj_l1 = (ReferenceObject*)pcs->ref_pic_ptr_array[REF_LIST_1][0]->object_ptr;
             if (ref_obj_l1->is_mfmv_used) {
-                ppcs->frm_hdr.use_ref_frame_mvs = 1;
+                cm->features.allow_ref_frame_mvs = 1;
             }
         }
     }
