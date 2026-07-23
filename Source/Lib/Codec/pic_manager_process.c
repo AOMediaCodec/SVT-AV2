@@ -528,8 +528,14 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 #if SRM_REPORT
                 pcs->ref_pic_wrapper->pic_number = pcs->picture_number;
 #endif
+                entry_ppcs->av2_cm->cur_frame = &ref->avm_ref_buf;
+                // MFMV fields are only used in the closed loop, so the large structures
+                // are allocated in closed loop structures only. Requires linking the av2_cm
+                // fields (lifetime of ppcs) to the allocated fields.
+                entry_ppcs->av2_cm->cur_frame->mvs = ref->mvs;
             } else {
                 entry_ppcs->ref_pic_wrapper = NULL;
+                entry_ppcs->av2_cm->cur_frame = NULL;
             }
             // Get New  Empty recon-coef from recon-coef  Pool
             ObjectWrapper* enc_dec_wrapper;
@@ -586,6 +592,24 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
 
             child_pcs->enc_dec_coded_sb_count = 0;
             child_pcs->hbd_md                 = entry_ppcs->hbd_md;
+
+            AV2_COMMON* av2_cm = entry_ppcs->av2_cm;
+            if (av2_cm->cur_frame) {
+                av2_cm->cur_frame->display_order_hint = entry_ppcs->picture_number;
+                av2_cm->cur_frame->frame_type = entry_ppcs->frm_hdr.frame_type;
+                av2_cm->cur_frame->order_hint = entry_ppcs->cur_order_hint;
+                svt_memcpy(&av2_cm->cur_frame->ref_order_hints, entry_ppcs->ref_order_hint, sizeof(av2_cm->cur_frame->ref_order_hints));
+                svt_memcpy(&av2_cm->cur_frame->ref_display_order_hint,
+                    av2_cm->ref_frames_info.ref_display_order_hint,
+                    sizeof(av2_cm->ref_frames_info.ref_display_order_hint));
+                av2_cm->cur_frame->is_restricted = 0;
+                av2_cm->cur_frame->mi_cols = av2_cm->mi_params.mi_cols;
+                av2_cm->cur_frame->mi_rows = av2_cm->mi_params.mi_rows;
+                av2_cm->cur_frame->width = av2_cm->width;
+                av2_cm->cur_frame->height = av2_cm->height;
+                av2_cm->cur_frame->num_ref_frames = av2_cm->ref_frames_info.num_total_refs;
+            }
+
             context_ptr->pmgr_dec_order       = child_pcs->ppcs->decode_order;
             // Update consecutive_dec_order using the min-heap of pending decode orders.
             // When the next expected picture arrives, consecutive_dec_order is advanced
@@ -714,7 +738,7 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
             svt_memset(child_pcs->ref_slice_type, 0, sizeof(child_pcs->ref_slice_type));
             svt_memset(child_pcs->ref_pic_r0, 0, sizeof(child_pcs->ref_pic_r0));
 
-            RefFrameMapPair* ref_frame_map_pairs = child_pcs->ppcs->av2_cm->ref_frame_map_pairs;
+            RefFrameMapPair* ref_frame_map_pairs = av2_cm->ref_frame_map_pairs;
             if (entry_ppcs->slice_type == B_SLICE) {
                 for (REF_FRAME_MINUS1 ref = LAST; ref < ALT + 1; ref++) {
                     // hardcode the reference for the overlay frame
@@ -735,9 +759,12 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     child_pcs->ref_slice_type[list_idx][ref_idx]    = ref_obj->slice_type;
                     child_pcs->ref_pic_r0[list_idx][ref_idx]        = ref_obj->r0;
 
+                    av2_cm->ref_frame_map[get_ref_frame_map_idx(av2_cm, ref)] =
+                        &ref_obj->avm_ref_buf;
+
                     // Update the RefFrameMapPair entries under av2cm which are used for the primary ref frame derivation
                     RefFrameMapPair* cur_ref =
-                        &ref_frame_map_pairs[get_ref_frame_map_idx(child_pcs->ppcs->av2_cm, ref)];
+                        &ref_frame_map_pairs[get_ref_frame_map_idx(av2_cm, ref)];
                     cur_ref->base_qindex = ref_obj->base_q_idx;
                     cur_ref->disp_order  = ref_obj->ref_poc;
                     cur_ref->frame_type  = ref_obj->frame_type;
@@ -761,6 +788,26 @@ void* svt_aom_picture_manager_kernel(void* input_ptr) {
                     }
 #endif
                 }
+            }
+
+            if (av2_cm->seq_params.order_hint_info.enable_ref_frame_mvs) {
+                // MFMV fields are only needed in the closed loop, so they are allocated in the pcs
+                // to save memory. Since av2_cm is allocated in the ppcs, the fields must be linked
+                // so av2_cm can point to the proper allocated memory.
+                av2_cm->tpl_mvs = child_pcs->tpl_mvs;
+                av2_cm->tpl_mvs_rows = child_pcs->tpl_mvs_rows;
+                av2_cm->tpl_mvs_mem_size_row = child_pcs->tpl_mvs_mem_size_row;
+                av2_cm->tpl_mvs_mem_size_col = child_pcs->tpl_mvs_mem_size_col;
+                for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
+                    av2_cm->id_offset_map[rf] = child_pcs->id_offset_map[rf];
+                    av2_cm->id_offset_map_rows[rf] = child_pcs->id_offset_map_rows[rf];
+                    for (int k = 0; k < 3; k++) {
+                        av2_cm->blk_id_map[k][rf] = child_pcs->blk_id_map[k][rf];
+                        av2_cm->blk_id_map_rows[k][rf] = child_pcs->blk_id_map_rows[k][rf];
+                    }
+                }
+                // init to -1 once per picture to decide tmvp sample step
+                av2_cm->tmvp_sample_step = -1;
             }
 
             ObjectWrapper* out_results_wrapper;

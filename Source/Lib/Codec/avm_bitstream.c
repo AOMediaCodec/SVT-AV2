@@ -1688,16 +1688,17 @@ static AVM_INLINE void write_frame_interp_filter(InterpFilter filter, struct avm
 }
 
 static AVM_INLINE void encode_film_grain(const AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {
-    const avm_film_grain_t* const pars = &cm->cur_frame->film_grain_params;
-    if (cm->seq_params.single_picture_header_flag) {
-        assert(pars->apply_grain);
-    } else {
-        avm_wb_write_bit(wb, pars->apply_grain);
-    }
-    if (pars->apply_grain) {
-        avm_wb_write_literal(wb, cm->fgm_id, FGM_ID_BITS);
-        avm_wb_write_literal(wb, pars->random_seed, 16);
-    }
+    assert(0 && "film grain not supported");
+    //const avm_film_grain_t* const pars = &cm->cur_frame->film_grain_params;
+    //if (cm->seq_params.single_picture_header_flag) {
+    //    assert(pars->apply_grain);
+    //} else {
+    //    avm_wb_write_bit(wb, pars->apply_grain);
+    //}
+    //if (pars->apply_grain) {
+    //    avm_wb_write_literal(wb, cm->fgm_id, FGM_ID_BITS);
+    //    avm_wb_write_literal(wb, pars->random_seed, 16);
+    //}
 }
 
 static AVM_INLINE void write_show_existing_frame(AV2_COMMON* const cm, struct avm_write_bit_buffer* wb) {

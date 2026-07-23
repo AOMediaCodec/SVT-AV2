@@ -4624,7 +4624,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     // Initialize the order hints
     const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
-    uint32_t*                      ref_order_hint  = pcs->ref_order_hint;
+    int*                      ref_order_hint  = pcs->ref_order_hint;
     for (uint8_t i = 0; i < INTER_REFS_PER_FRAME; ++i) {
         ref_order_hint[i] = pcs->av1_ref_signal.ref_poc_array[i] % (uint64_t)(1 << (order_hint_info->order_hint_bits));
     }
@@ -4675,6 +4675,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
     // TODO: For now, set total refs to max. Change to adapt to actual number of refs.
     pcs->av2_cm->ref_frames_info.num_total_refs                     = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
+    pcs->av2_cm->ref_frames_info.num_valid_refs_without_restricted_ref = frame_is_intra_only(pcs->av2_cm) ? 0 : 7;
 #else
     pcs->av2_cm->ref_frames_info.num_total_refs                     = 1;
     pcs->av2_cm->ref_frames_info.num_valid_refs_with_restricted_ref = 1;
