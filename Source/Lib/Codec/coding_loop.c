@@ -1058,79 +1058,6 @@ static void perform_intra_coding_loop(PictureControlSet* pcs, EncDecContext* ed_
     blk_ptr->block_has_coeff = (blk_ptr->y_has_coeff || blk_ptr->u_has_coeff || blk_ptr->v_has_coeff);
 }
 
-#define SV1_REFMVS_LIMIT ((1 << 12) - 1)
-
-static void av1_copy_frame_mvs(PictureControlSet* pcs, const Av1Common* const cm, MbModeInfo mi, int mi_row, int mi_col,
-                               int x_mis, int y_mis, ReferenceObject* object_ptr) {
-    const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_cols, 1);
-    MV_REF*   frame_mvs        = object_ptr->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
-    x_mis                      = ROUND_POWER_OF_TWO(x_mis, 1);
-    y_mis                      = ROUND_POWER_OF_TWO(y_mis, 1);
-    int w, h;
-
-    for (h = 0; h < y_mis; h++) {
-        MV_REF* mv = frame_mvs;
-        for (w = 0; w < x_mis; w++) {
-            mv->ref_frame = SV1_NONE_FRAME;
-            mv->mv.as_int = 0;
-
-#if CONFIG_TMVP_IMPROVEMENT
-            if (mi.block_mi.ref_frame[0] > SV1_INTRA_FRAME && mi.block_mi.ref_frame[1] == SV1_NONE_FRAME) {
-                if ((abs(mi.block_mi.mv[0].y) <= SV1_REFMVS_LIMIT) &&
-
-                    (abs(mi.block_mi.mv[0].x) <= SV1_REFMVS_LIMIT)) {
-                    mv->ref_frame = mi.block_mi.ref_frame[0];
-                    mv->mv.as_int = mi.block_mi.mv[0].as_int;
-                }
-            } else {
-#endif
-                for (int idx = 0; idx < 2; ++idx) {
-                    MvReferenceFrame ref_frame = mi.block_mi.ref_frame[idx];
-                    if (ref_frame > SV1_INTRA_FRAME) {
-                        int8_t ref_idx = pcs->ref_frame_side[ref_frame];
-                        if (ref_idx) {
-                            continue;
-                        }
-                        if ((abs(mi.block_mi.mv[idx].y) > SV1_REFMVS_LIMIT) ||
-                            (abs(mi.block_mi.mv[idx].x) > SV1_REFMVS_LIMIT)) {
-                            continue;
-                        }
-                        mv->ref_frame = ref_frame;
-                        mv->mv.as_int = mi.block_mi.mv[idx].as_int;
-                    }
-                }
-#if CONFIG_TMVP_IMPROVEMENT
-            }
-#endif
-            mv++;
-        }
-        frame_mvs += frame_mvs_stride;
-    }
-}
-
-#if CONFIG_TMVP_IMPROVEMENT
-static void av1_copy_frame_intra_mvs(PictureControlSet* pcs, const Av1Common* const cm, MbModeInfo mi, int mi_row,
-                                     int mi_col, int x_mis, int y_mis, ReferenceObject* object_ptr) {
-    (void)pcs;
-    (void)mi;
-    const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_cols, 1);
-    MV_REF*   frame_mvs        = object_ptr->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
-    x_mis                      = ROUND_POWER_OF_TWO(x_mis, 1);
-    y_mis                      = ROUND_POWER_OF_TWO(y_mis, 1);
-    int w, h;
-
-    for (h = 0; h < y_mis; h++) {
-        MV_REF* mv = frame_mvs;
-        for (w = 0; w < x_mis; w++) {
-            mv->ref_frame = SV1_NONE_FRAME;
-            mv->mv.as_int = 0;
-            mv++;
-        }
-        frame_mvs += frame_mvs_stride;
-    }
-}
-#endif
-
 /*
  * Convert the recon picture from 16bit to 8bit.  Recon pic is passed through the pcs.
  */
@@ -1806,28 +1733,6 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     *output_blk_ptr     = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
     svt_aom_move_blk_data(pcs, ctx, src_cu, dst_cu);
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt++].av1xd = sb_ptr->av1xd;
-    // MFMV Update
-    if (pcs->scs->mfmv_enabled && pcs->slice_type != I_SLICE && pcs->ppcs->is_ref) {
-        uint32_t      mi_stride = pcs->mi_stride;
-        int32_t       mi_row    = ctx->blk_org_y >> MI_SIZE_LOG2;
-        int32_t       mi_col    = ctx->blk_org_x >> MI_SIZE_LOG2;
-        const int32_t offset    = mi_row * mi_stride + mi_col;
-        MbModeInfo*   mbmi      = pcs->mi_grid_base[offset];
-        const int     x_mis     = AOMMIN(ctx->blk_geom->bwidth >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_cols - mi_col);
-        const int     y_mis     = AOMMIN(ctx->blk_geom->bheight >> MI_SIZE_LOG2, pcs->ppcs->av1_cm->mi_rows - mi_row);
-
-        ReferenceObject* obj_l0 = (ReferenceObject*)pcs->ppcs->ref_pic_wrapper->object_ptr;
-
-#if CONFIG_TMVP_IMPROVEMENT
-        if (mbmi[0].block_mi.mode < SV1_INTRA_MODE_END) {
-            av1_copy_frame_intra_mvs(pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
-        } else {
-            av1_copy_frame_mvs(pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
-        }
-#else
-        av1_copy_frame_mvs(pcs, pcs->ppcs->av1_cm, mbmi[0], mi_row, mi_col, x_mis, y_mis, obj_l0);
-#endif
-    }
 }
 
 /*******************************************

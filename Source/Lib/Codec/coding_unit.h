@@ -37,16 +37,6 @@ extern "C" {
 #define MAX_CU_COST (0xFFFFFFFFFFFFFFFFull >> 1)
 #define MAX_MODE_COST (13754408443200 * 8) // RDCOST(6544618, 128 * 128 * 255 * 255, 128 * 128 * 255 * 255) * 8;
 
-typedef struct {
-    Mv      mfmv0;
-    uint8_t ref_frame_offset;
-} TPL_MV_REF;
-
-typedef struct {
-    Mv               mv;
-    MvReferenceFrame ref_frame;
-} MV_REF;
-
 typedef struct MacroBlockDPlane {
     int   subsampling_x;
     int   subsampling_y;
