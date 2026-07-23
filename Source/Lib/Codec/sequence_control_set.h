@@ -308,6 +308,7 @@ typedef struct SequenceControlSet {
 #endif
 #if CONFIG_IST
     int8_t enable_ist; // enables/disables intra secondary transform
+    int8_t enable_inter_ist; // enables/disables inter secondary transform
 #endif
 #if CONFIG_MRLS
     int8_t enable_mrls; // enables/disables multiple reference line selection

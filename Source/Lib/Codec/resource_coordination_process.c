@@ -375,7 +375,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION);
     p->reduced_tx_part_set      = true;
 #if USE_FIXED_PTX_STX
-    p->enable_ist = scs->seq_header.enable_ist;
+    p->enable_ist       = scs->seq_header.enable_ist;
+    p->enable_inter_ist = scs->seq_header.enable_inter_ist;
 #endif
 
     // TCQ: enable 8-state trellis coded quantization (SVT-AV2 always uses TCQ_8ST;
