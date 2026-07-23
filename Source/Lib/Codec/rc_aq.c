@@ -182,7 +182,7 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
 
-    ppcs->frm_hdr.delta_q_params.delta_q_present = 1;
+    ppcs->av2_cm->delta_q_info.delta_q_present_flag = 1;
 
     // resized pictures have a different sb count, should use sb_total_count for each picture
     uint16_t sb_cnt = scs->sb_total_count;
@@ -240,11 +240,11 @@ void svt_av2_variance_adjust_qp(PictureControlSet* pcs) {
     int normalized_base_q_idx = (int)min_qindex + (range >> 1);
 
 #if DEBUG_VAR_BOOST_QP
-    SVT_INFO("previous qidx %d, min_qidx %d, max_qidx %d, delta_q_res %d, normalized qidx %d, range %d\n",
+    SVT_INFO("previous qidx %d, min_qidx %d, max_qidx %d, normalized qidx %d, range %d\n",
              ppcs->frm_hdr.quantization_params.base_q_idx,
              min_qindex,
              max_qindex,
-             ppcs->frm_hdr.delta_q_params.delta_q_res,
+             ppcs->av2_cm->delta_q_info.delta_q_res,
              normalized_base_q_idx,
              range);
 #endif
@@ -292,7 +292,7 @@ static void cyclic_sb_qp_derivation(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     CyclicRefresh*           cr   = &ppcs->cyclic_refresh;
 
-    ppcs->frm_hdr.delta_q_params.delta_q_present = 1;
+    ppcs->av2_cm->delta_q_info.delta_q_present_flag = 1;
 
     uint64_t avg_me_dist = ppcs->norm_me_dist;
 
@@ -490,7 +490,7 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs = pcs->ppcs;
     SequenceControlSet*      scs  = ppcs->scs;
     if (ppcs->r0_delta_qp_quant) {
-        ppcs->frm_hdr.delta_q_params.delta_q_present = 1;
+        ppcs->av2_cm->delta_q_info.delta_q_present_flag = 1;
     }
 
     // resized pictures have a different sb count, should use sb_total_count for each picture
@@ -535,7 +535,7 @@ void svt_aom_sb_qp_derivation_tpl_la(PictureControlSet* pcs) {
 void svt_av2_normalize_sb_delta_q(PictureControlSet* pcs) {
     PictureParentControlSet* ppcs        = pcs->ppcs;
     SequenceControlSet*      scs         = ppcs->scs;
-    uint8_t                  delta_q_res = ppcs->frm_hdr.delta_q_params.delta_q_res;
+    uint8_t                  delta_q_res = ppcs->av2_cm->delta_q_info.delta_q_res;
 
     assert(delta_q_res == 2 || delta_q_res == 4 || delta_q_res == 8);
 
@@ -579,7 +579,7 @@ void svt_av2_rc_init_sb_qindex(PictureControlSet* pcs, SequenceControlSet* scs) 
     FrameHeader*             frm_hdr = &ppcs->frm_hdr;
 
     // set initial SB base_q_idx values
-    frm_hdr->delta_q_params.delta_q_present = 0;
+    ppcs->av2_cm->delta_q_info.delta_q_present_flag = 0;
     for (int sb_addr = 0; sb_addr < pcs->sb_total_count; ++sb_addr) {
         pcs->sb_ptr_array[sb_addr]->qindex = frm_hdr->quantization_params.base_q_idx;
     }
@@ -597,7 +597,7 @@ void svt_av2_rc_init_sb_qindex(PictureControlSet* pcs, SequenceControlSet* scs) 
         cyclic_sb_qp_derivation(pcs);
     }
 
-    if (frm_hdr->delta_q_params.delta_q_present && frm_hdr->delta_q_params.delta_q_res != 1) {
+    if (ppcs->av2_cm->delta_q_info.delta_q_present_flag && ppcs->av2_cm->delta_q_info.delta_q_res != 1) {
         // adjust delta q res and normalize superblock delta q values to reduce signaling overhead
         svt_av2_normalize_sb_delta_q(pcs);
     }

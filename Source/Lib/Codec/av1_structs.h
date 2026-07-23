@@ -312,15 +312,6 @@ typedef struct QuantizationParams {
     uint16_t qindex[MAX_SEGMENTS];
 } QuantizationParams;
 
-typedef struct DeltaQParams {
-    /*!< Specifies whether quantizer index delta values are present */
-    uint8_t delta_q_present;
-
-    /*!< Specifies the left shift which should be applied to decoded quantizer
-     * index delta values*/
-    uint8_t delta_q_res;
-} DeltaQParams;
-
 typedef struct DeltaLfParams {
     /*!< Specifies whether loop filter delta values are present */
     uint8_t delta_lf_present;
@@ -472,9 +463,6 @@ typedef struct FrameHeader {
 
     /*!< Segmentation Parameters */
     SegmentationParams segmentation_params;
-
-    /*!< Delta Quantization Parameters */
-    DeltaQParams delta_q_params;
 
     /*!< Delta Loop Filter Parameters */
     DeltaLfParams delta_lf_params;

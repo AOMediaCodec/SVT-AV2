@@ -181,7 +181,13 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_
         xd->mi[0]->region_type     = frame_is_intra_only(cm) ? INTRA_REGION : MIXED_INTER_INTRA_REGION;
 
         setup_src_planes(pcs, ctx);
+
+        x->delta_qindex = ctx->qp_index - cm->quant_params.base_qindex;
+
         av2_frame_init_quantizer(cm, pcs->ppcs->scs->enc_ctx->enc_quant_dequant_params, x);
+
+        xd->mi[0]->current_qindex = x->qindex_without_seg_delta;
+
         xd->is_mi_coded[0]     = ctx->is_mi_coded[0];
         xd->is_mi_coded[1]     = ctx->is_mi_coded[1];
         xd->is_mi_coded_stride = ctx->is_mi_coded_stride;

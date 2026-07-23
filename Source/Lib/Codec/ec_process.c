@@ -205,6 +205,14 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
         svt_release_mutex(pcs->entropy_coding_pic_mutex);
 
         if (!svt_aom_is_pic_skipped(pcs->ppcs)) {
+            AV2_COMMON* av2cm = pcs->ppcs->av2_cm;
+            MACROBLOCK* x     = context_ptr->av2x;
+            memset(x, 0, sizeof(*x));
+            MACROBLOCKD*           xd = &x->e_mbd;
+            MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
+
+            x->mbmi_ext_frame       = &mbmi_ext_frame;
+            xd->current_base_qindex = av2cm->quant_params.base_qindex;
             for (uint32_t y_sb_index = 0; y_sb_index < tile_height_in_sb; ++y_sb_index) {
                 for (uint32_t x_sb_index = 0; x_sb_index < tile_width_in_sb; ++x_sb_index) {
                     uint16_t sb_index     = (uint16_t)((x_sb_index + tile_sb_start_x) +
@@ -225,13 +233,8 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // Start temporary initializations
                     int mi_row = sb_origin_y >> MI_SIZE_LOG2;
                     //int                    mi_col       = sb_origin_x >> MI_SIZE_LOG2;
-                    AV2_COMMON*            av2cm        = pcs->ppcs->av2_cm;
-                    MACROBLOCK* x = context_ptr->av2x;
-                    MACROBLOCKD*           xd           = &x->e_mbd;
                     CB_COEFF_BUFFER*       cb_coef_buff = &pcs->coeff_buffer_base[context_ptr->sb_index];
-                    MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
                     x->cb_coef_buff                 = cb_coef_buff;
-                    x->mbmi_ext_frame               = &mbmi_ext_frame;
                     x->mbmi_ext_frame->cb_offset[0] = 0;
                     x->mbmi_ext_frame->cb_offset[1] = 0;
                     x->mbmi_ext_frame->cb_offset[2] = 0;
@@ -240,7 +243,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->is_mi_coded_stride          = context_ptr->is_mi_coded_stride;
                     xd->tree_type                   = SHARED_PART;
                     xd->global_motion               = av2cm->global_motion;
-                    xd->current_base_qindex         = av2cm->quant_params.base_qindex;
                     xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
                     xd->tile.mi_row_start           = 0;
                     xd->tile.mi_col_start           = 0;
@@ -329,6 +331,9 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     // End temporary initializations
 #endif
                     PARTITION_TREE* av2_ptree = sb_ptr->ptree;
+
+                    // QP is constant inside an SB: carry the SB qindex to the entropy coder.
+                    x->qindex = sb_ptr->qindex;
 
 #if !USE_REAL_COEFFS
                     // Coefficients/EOBs are copied directly into pcs->coeff_buffer_base during EncDec

@@ -749,7 +749,7 @@ void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControl
     /* Note(CHKN) : when Qp modulation varies QP on a sub-SB(CU) basis,  Lamda has to change based on Cu->QP , and then this code has to move inside the CU loop in MD */
 
     // Lambda Assignement
-    ctx->qp_index = pcs->ppcs->frm_hdr.delta_q_params.delta_q_present || pcs->ppcs->r0_delta_qp_md
+    ctx->qp_index = pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag || pcs->ppcs->r0_delta_qp_md
         ? sb_qp
         : pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
 

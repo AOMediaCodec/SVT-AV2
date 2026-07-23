@@ -736,6 +736,9 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
         ? 0
         : 1;
 
+    cm->delta_q_info.delta_q_present_flag = 0;
+    cm->delta_q_info.delta_q_res = get_delta_q_res(scs->static_config.qp, scs->static_config.enable_variance_boost);
+
     cm->bridge_frame_info.is_bridge_frame = 0;
     cm->bru.enabled                       = 0;
 }
@@ -831,11 +834,7 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
         frm_hdr->cdef_params.cdef_uv_strength[i] = 0;
     }
     frm_hdr->cdef_params.cdef_bits            = 0;
-    frm_hdr->delta_q_params.delta_q_present   = 1;
     frm_hdr->delta_lf_params.delta_lf_present = 0;
-
-    frm_hdr->delta_q_params.delta_q_res = get_delta_q_res(pcs->scs->static_config.qp,
-                                                          pcs->scs->static_config.enable_variance_boost);
 
     frm_hdr->delta_lf_params.delta_lf_present = 0;
     frm_hdr->delta_lf_params.delta_lf_res     = 0;
