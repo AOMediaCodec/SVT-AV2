@@ -338,53 +338,53 @@ static INLINE int get_segment_id(const CommonModeInfoParams* const mi_params, co
     return segment_id;
 }
 
-static INLINE int av2_get_spatial_seg_pred(const AV2_COMMON* const cm, const MACROBLOCKD* const xd, int* cdf_index,
-                                           int rd) {
-    int                               prev_ul   = -1; // top left segment_id
-    int                               prev_l    = -1; // left segment_id
-    int                               prev_u    = -1; // top segment_id
-    const int                         mi_row    = xd->mi_row;
-    const int                         mi_col    = xd->mi_col;
-    const CommonModeInfoParams* const mi_params = &cm->mi_params;
-    const uint8_t*                    seg_map   = cm->cur_frame->seg_map;
-
-    if ((xd->up_available) && (xd->left_available)) {
-        prev_ul = rd ? mi_params->mi_grid_base[(mi_row - 1) * mi_params->mi_stride + (mi_col - 1)]->segment_id
-                     : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1, mi_col - 1);
-    }
-    if (xd->up_available) {
-        prev_u = rd ? mi_params->mi_grid_base[(mi_row - 1) * mi_params->mi_stride + (mi_col - 0)]->segment_id
-                    : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1, mi_col - 0);
-    }
-    if (xd->left_available) {
-        prev_l = rd ? mi_params->mi_grid_base[(mi_row - 0) * mi_params->mi_stride + (mi_col - 1)]->segment_id
-                    : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 0, mi_col - 1);
-    }
-    // This property follows from the fact that get_segment_id() returns a
-    // nonnegative value. This allows us to test for all edge cases with a simple
-    // prev_ul < 0 check.
-    assert(IMPLIES(prev_ul >= 0, prev_u >= 0 && prev_l >= 0));
-
-    // Pick CDF index based on number of matching/out-of-bounds segment IDs.
-    if (prev_ul < 0) { /* Edge cases */
-        *cdf_index = 0;
-    } else if ((prev_ul == prev_u) && (prev_ul == prev_l)) {
-        *cdf_index = 2;
-    } else if ((prev_ul == prev_u) || (prev_ul == prev_l) || (prev_u == prev_l)) {
-        *cdf_index = 1;
-    } else {
-        *cdf_index = 0;
-    }
-
-    // If 2 or more are identical returns that as predictor, otherwise prev_l.
-    if (prev_u == -1) { // edge case
-        return prev_l == -1 ? 0 : prev_l;
-    }
-    if (prev_l == -1) { // edge case
-        return prev_u;
-    }
-    return (prev_ul == prev_u) ? prev_u : prev_l;
-}
+//static INLINE int av2_get_spatial_seg_pred(const AV2_COMMON* const cm, const MACROBLOCKD* const xd, int* cdf_index,
+//                                           int rd) {
+//    int                               prev_ul   = -1; // top left segment_id
+//    int                               prev_l    = -1; // left segment_id
+//    int                               prev_u    = -1; // top segment_id
+//    const int                         mi_row    = xd->mi_row;
+//    const int                         mi_col    = xd->mi_col;
+//    const CommonModeInfoParams* const mi_params = &cm->mi_params;
+//    const uint8_t*                    seg_map   = cm->cur_frame->seg_map;
+//
+//    if ((xd->up_available) && (xd->left_available)) {
+//        prev_ul = rd ? mi_params->mi_grid_base[(mi_row - 1) * mi_params->mi_stride + (mi_col - 1)]->segment_id
+//                     : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1, mi_col - 1);
+//    }
+//    if (xd->up_available) {
+//        prev_u = rd ? mi_params->mi_grid_base[(mi_row - 1) * mi_params->mi_stride + (mi_col - 0)]->segment_id
+//                    : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 1, mi_col - 0);
+//    }
+//    if (xd->left_available) {
+//        prev_l = rd ? mi_params->mi_grid_base[(mi_row - 0) * mi_params->mi_stride + (mi_col - 1)]->segment_id
+//                    : get_segment_id(mi_params, seg_map, BLOCK_4X4, mi_row - 0, mi_col - 1);
+//    }
+//    // This property follows from the fact that get_segment_id() returns a
+//    // nonnegative value. This allows us to test for all edge cases with a simple
+//    // prev_ul < 0 check.
+//    assert(IMPLIES(prev_ul >= 0, prev_u >= 0 && prev_l >= 0));
+//
+//    // Pick CDF index based on number of matching/out-of-bounds segment IDs.
+//    if (prev_ul < 0) { /* Edge cases */
+//        *cdf_index = 0;
+//    } else if ((prev_ul == prev_u) && (prev_ul == prev_l)) {
+//        *cdf_index = 2;
+//    } else if ((prev_ul == prev_u) || (prev_ul == prev_l) || (prev_u == prev_l)) {
+//        *cdf_index = 1;
+//    } else {
+//        *cdf_index = 0;
+//    }
+//
+//    // If 2 or more are identical returns that as predictor, otherwise prev_l.
+//    if (prev_u == -1) { // edge case
+//        return prev_l == -1 ? 0 : prev_l;
+//    }
+//    if (prev_l == -1) { // edge case
+//        return prev_u;
+//    }
+//    return (prev_ul == prev_u) ? prev_u : prev_l;
+//}
 
 static INLINE int av2_get_pred_context_seg_id(const MACROBLOCKD* xd) {
     const MB_MODE_INFO* const above_mi  = xd->above_mbmi;

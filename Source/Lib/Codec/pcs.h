@@ -334,13 +334,19 @@ typedef struct PictureControlSet {
     CdfControls                     cdf_ctrl;
     struct MdRateEstimationContext* md_rate_est_ctx;
     int8_t                          ref_frame_side[SV1_REF_FRAMES];
-#if CONFIG_SMVP_IMPROVEMENT
-    /*!
-     * relative distance between reference 'k' and current frame.
-     */
-    int8_t ref_frame_relative_dist[SV1_REF_FRAMES];
-#endif
+
+    // The TMVP fields are allocated in the pcs instead of directly in the AV2_COMMON
+    // struct because the av2_cm is allocated in the ppcs and would require allocation
+    // for each ppcs, instead of just each pcs (closed loop lifetime with fewer instances).
     TPL_MV_REF* tpl_mvs;
+    TPL_MV_REF** tpl_mvs_rows;
+    int_mv* id_offset_map[INTER_REFS_PER_FRAME];
+    int_mv** id_offset_map_rows[INTER_REFS_PER_FRAME];
+    int_mv* blk_id_map[3][INTER_REFS_PER_FRAME];
+    int_mv** blk_id_map_rows[3][INTER_REFS_PER_FRAME];
+    int tpl_mvs_mem_size_row;
+    int tpl_mvs_mem_size_col;
+
     TOKENEXTRA* tile_tok[64][64];
     // Put it here for deinit, don't need to go pcs->ppcs->av1_cm which may already be released
     uint16_t tile_row_count;
@@ -692,7 +698,7 @@ typedef struct PictureParentControlSet {
     uint8_t   avg_qp;
     uint64_t  picture_number;
     uint32_t  cur_order_hint;
-    uint32_t  ref_order_hint[INTER_REFS_PER_FRAME];
+    int       ref_order_hint[INTER_REFS_PER_FRAME];
     SliceType slice_type;
     uint8_t   pred_struct_index;
     uint8_t   temporal_layer_index;

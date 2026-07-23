@@ -37,11 +37,12 @@ typedef struct ReferenceObject {
     bool               is_scene_change;
     uint16_t           pic_avg_variance;
     AomFilmGrain       film_grain_params; //Film grain parameters for a reference frame
+    RefCntBuffer       avm_ref_buf;
     FRAME_CONTEXT      frame_context;
     MV_REF*            mvs;
     FrameType          frame_type;
     uint32_t           order_hint;
-    uint32_t           ref_order_hint[7];
+    int                ref_order_hint[INTER_REFS_PER_FRAME];
     double             r0;
     int32_t            filter_level[2];
     int32_t            filter_level_u;

@@ -354,37 +354,37 @@ typedef struct RefCntBuffer {
   // - Total 'n' of the variables / array elements above have value 'k' (that
   // is, they are pointing to buffer at index 'k').
   // Then, pool->frame_bufs[k].ref_count = n.
-  int ref_count;
+  //int ref_count;
 
   unsigned int order_hint;
   int ref_order_hints[INTER_REFS_PER_FRAME];
   int ref_display_order_hint[INTER_REFS_PER_FRAME];
-  int mlayer_id;
-  int xlayer_id;
-  int stream_id;  // Index into stream_info array [0..num_streams-1], -1 for
+  //int mlayer_id;
+  //int xlayer_id;
+  //int stream_id;  // Index into stream_info array [0..num_streams-1], -1 for
                   // GLOBAL
-  int ref_mlayer_ids[INTER_REFS_PER_FRAME];
+  //int ref_mlayer_ids[INTER_REFS_PER_FRAME];
 
   // These variables are used only in encoder and compare the absolute
   // display order hint to compute the relative distance and overcome
   // the limitation of get_relative_dist() which returns incorrect
   // distance when a very old frame is used as a reference.
   unsigned int display_order_hint;
-  unsigned int display_order_hint_restricted;
-  unsigned int absolute_poc;
-  int long_term_id;
+  //unsigned int display_order_hint_restricted;
+  //unsigned int absolute_poc;
+  //int long_term_id;
   // Frame's level within the hierarchical structure
-  unsigned int pyramid_level;
-  unsigned int tlayer_id;
+  //unsigned int pyramid_level;
+  //unsigned int tlayer_id;
 
   // How many ref frames did this frame use? This is set to 0 for intra frames
   int num_ref_frames;
 
-  //MV_REF *mvs;
+  MV_REF *mvs;
   int64_t avg_row[2];
   int64_t avg_col[2];
-  uint8_t *seg_map;
-  struct segmentation seg;
+  //uint8_t *seg_map;
+  //struct segmentation seg;
   int mi_rows;
   int mi_cols;
   // Width and height give the size of the buffer (before any upscaling, unlike
@@ -404,7 +404,7 @@ typedef struct RefCntBuffer {
    * should not be immediately queued for output and that the output of this
    * picture depends on additional syntax elements in the bitstream.
    */
-  int immediate_output_picture;
+  //int immediate_output_picture;
 
   /*!
    * Specifies whether the current picture will be output according to the
@@ -418,13 +418,13 @@ typedef struct RefCntBuffer {
    * not output using the output frame buffers process, but can be output
    * using the show_existing_frame mechanism.
    */
-  int implicit_output_picture;
-  int allow_direct_use;
+  //int implicit_output_picture;
+  //int allow_direct_use;
 
-  bool frame_output_done;  // 0: frame is not yet output 1: frame is already
+  //bool frame_output_done;  // 0: frame is not yet output 1: frame is already
                            // output
-  int fgm_id;
-  avm_film_grain_t film_grain_params;
+  //int fgm_id;
+  //avm_film_grain_t film_grain_params;
   // #endif
   //avm_codec_frame_buffer_t raw_frame_buffer;
   //YV12_BUFFER_CONFIG buf;
@@ -432,27 +432,27 @@ typedef struct RefCntBuffer {
 
   // This is only used in the encoder but needs to be indexed per ref frame
   // so it's extremely convenient to keep it here.
-  int interp_filter_selected[SWITCHABLE];
+  //int interp_filter_selected[SWITCHABLE];
 
-  FRAME_CONTEXT frame_context;
+  //FRAME_CONTEXT frame_context;
 
   //RestorationInfo rst_info[MAX_MB_PLANE];
 
-  int base_qindex;
-  int u_ac_delta_q;
-  int v_ac_delta_q;
+  //int base_qindex;
+  //int u_ac_delta_q;
+  //int v_ac_delta_q;
 
-  FrameHash raw_frame_hash;
-  FrameHash grain_frame_hash;
-  CcsoInfo ccso_info;
+  //FrameHash raw_frame_hash;
+  //FrameHash grain_frame_hash;
+  //CcsoInfo ccso_info;
   // 0: Not restricted
   // 1: Restricted. TMVP, CDF, etc. from the restricted ref frame cannot be
   //    used. However, pixels from the restricted ref frame can be used.
   int is_restricted;
-  int refs_restricted_status[INTER_REFS_PER_FRAME];
+  //int refs_restricted_status[INTER_REFS_PER_FRAME];
   // 1 if this frame is a switch frame with restricted_prediction_switch set.
   // Used to reset DOH epoch tracking at output time.
-  int is_restricted_switch_frame;
+  //int is_restricted_switch_frame;
 } RefCntBuffer;
 
 // Store the characteristics related to each reference frame, which can be used
@@ -2576,7 +2576,7 @@ typedef struct AV2Common {
    * remapped reference index 'j' (that is, original reference type 'i') to
    * a pointer to the buffer in the buffer pool 'cm->buffer_pool.frame_bufs'.
    */
-  //RefCntBuffer *ref_frame_map[REF_FRAMES];
+  RefCntBuffer *ref_frame_map[REF_FRAMES];
 
   /*!
    * Ref frame data.
@@ -2860,11 +2860,11 @@ typedef struct AV2Common {
    * mi_col = 2 * col, and
    * stride = cm->mi_params.mi_stride / 2
    */
-  //TPL_MV_REF *tpl_mvs;
+  TPL_MV_REF *tpl_mvs;
   /*!
    * List of pointers to the start of each row in tpl_mvs.
    */
-  //TPL_MV_REF **tpl_mvs_rows;
+  TPL_MV_REF **tpl_mvs_rows;
 
   /*!
    * Step size for tmvp sampling. Should be 1 (no sampling) or 2.
@@ -3285,12 +3285,12 @@ int get_ccso_unit_size_log2_adaptive_tile(const AV2_COMMON *cm,
 
 // Modify 'lhs_ptr' to reference the buffer at 'rhs_ptr', and update the ref
 // counts accordingly.
-static INLINE void assign_output_frame_buffer_p(RefCntBuffer **lhs_ptr,
-                                                RefCntBuffer *rhs_ptr) {
-  *lhs_ptr = rhs_ptr;
-  // One more reference to the buffer at 'rhs_ptr', so increase ref count.
-  ++rhs_ptr->ref_count;
-}
+//static INLINE void assign_output_frame_buffer_p(RefCntBuffer **lhs_ptr,
+//                                                RefCntBuffer *rhs_ptr) {
+//  *lhs_ptr = rhs_ptr;
+//  // One more reference to the buffer at 'rhs_ptr', so increase ref count.
+//  ++rhs_ptr->ref_count;
+//}
 
  static INLINE int frame_is_intra_only(const AV2_COMMON *const cm) {
    return cm->current_frame.frame_type == KEY_FRAME ||
@@ -3493,14 +3493,14 @@ static INLINE void avg_primary_secondary_references(const AV2_COMMON *const cm,
 //   return (map_idx != INVALID_IDX) ? cm->ref_frame_map[map_idx] : NULL;
 // }
 
-// static INLINE RefCntBuffer *get_ref_frame_buf(
-//     const AV2_COMMON *const cm, const MV_REFERENCE_FRAME ref_frame) {
-//   if (is_tip_ref_frame(ref_frame)) {
-//     return cm->tip_ref.tip_frame;
-//   }
-//   const int map_idx = get_ref_frame_map_idx(cm, ref_frame);
-//   return (map_idx != INVALID_IDX) ? cm->ref_frame_map[map_idx] : NULL;
-// }
+static INLINE RefCntBuffer *get_ref_frame_buf(
+    const AV2_COMMON *const cm, const MV_REFERENCE_FRAME ref_frame) {
+  if (is_tip_ref_frame(ref_frame)) {
+    return cm->tip_ref.tip_frame;
+  }
+  const int map_idx = get_ref_frame_map_idx(cm, ref_frame);
+  return (map_idx != INVALID_IDX) ? cm->ref_frame_map[map_idx] : NULL;
+}
 
 // Both const and non-const versions of this function are provided so that it
 // can be used with a const AV2_COMMON if needed.

@@ -200,6 +200,23 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
     if (pcs->slice_type == I_SLICE) {
         pcs->intra_coded_area = 0;
     }
+
+    // avm_ref_buf fields init'd in pic mgr
+    //obj->avm_ref_buf.display_order_hint = pcs->picture_number;
+    //obj->avm_ref_buf.frame_type = frm_hdr->frame_type;
+    //obj->avm_ref_buf.order_hint = ppcs->cur_order_hint;
+    //svt_memcpy(&obj->avm_ref_buf.ref_order_hints, ppcs->ref_order_hint, sizeof(obj->avm_ref_buf.ref_order_hints));
+    //svt_memcpy(&obj->avm_ref_buf.ref_display_order_hint,
+    //    ppcs->av2_cm->ref_frames_info.ref_display_order_hint,
+    //    sizeof(ppcs->av2_cm->ref_frames_info.ref_display_order_hint));
+    //obj->avm_ref_buf.is_restricted = 0;
+    //obj->avm_ref_buf.mi_cols = ppcs->av2_cm->mi_params.mi_cols;
+    //obj->avm_ref_buf.mi_rows = ppcs->av2_cm->mi_params.mi_rows;
+    //obj->avm_ref_buf.width = ppcs->av2_cm->width;
+    //obj->avm_ref_buf.height = ppcs->av2_cm->height;
+    //obj->avm_ref_buf.num_ref_frames = ppcs->av2_cm->ref_frames_info.num_total_refs;
+    //obj->avm_ref_buf.mvs = obj->mvs;
+
     obj->intra_coded_area = (uint8_t)pcs->intra_coded_area;
     obj->skip_coded_area  = (uint8_t)pcs->skip_coded_area;
     obj->hp_coded_area    = (uint8_t)pcs->hp_coded_area;

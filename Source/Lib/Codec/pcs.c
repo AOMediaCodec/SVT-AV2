@@ -133,7 +133,16 @@ static void picture_control_set_dctor(Ptr p) {
     uint16_t           tile_cnt = obj->tile_row_count * obj->tile_column_count;
     uint8_t            depth;
     svt_av2_hash_table_destroy(&obj->hash_table);
-    SVT_FREE_ALIGNED_ARRAY(obj->tpl_mvs);
+    SVT_FREE(obj->tpl_mvs);
+    SVT_FREE(obj->tpl_mvs_rows);
+    for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
+        SVT_FREE(obj->id_offset_map[rf]);
+        SVT_FREE(obj->id_offset_map_rows[rf]);
+        for (int k = 0; k < 3; k++) {
+            SVT_FREE(obj->blk_id_map[k][rf]);
+            SVT_FREE(obj->blk_id_map_rows[k][rf]);
+        }
+    }
     SVT_DELETE_PTR_ARRAY(obj->enc_dec_segment_ctrl, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_luma_recon_na, tile_cnt);
     SVT_DELETE_PTR_ARRAY(obj->ep_cb_recon_na, tile_cnt);
@@ -1200,10 +1209,32 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     object_ptr->mi_stride = picture_sb_w * (init_data_ptr->sb_size >> MI_SIZE_LOG2);
     if (init_data_ptr->mfmv) {
         //MFMV: map is 8x8 based.
-        uint32_t  mi_rows  = init_data_ptr->picture_height >> MI_SIZE_LOG2;
-        const int mem_size = ((mi_rows + MAX_MIB_SIZE) >> 1) * (object_ptr->mi_stride >> 1);
-
-        SVT_CALLOC_ALIGNED_ARRAY(object_ptr->tpl_mvs, mem_size);
+        const int mi_rows  = init_data_ptr->picture_height >> MI_SIZE_LOG2;
+        const int mi_cols  = init_data_ptr->picture_width >> MI_SIZE_LOG2;
+        const int tpl_rows = ROUND_POWER_OF_TWO(mi_rows, TMVP_SHIFT_BITS);
+        const int tpl_cols = ROUND_POWER_OF_TWO(mi_cols, TMVP_SHIFT_BITS);
+        const int mem_size = tpl_rows * tpl_cols;
+        SVT_CALLOC(object_ptr->tpl_mvs, 1, mem_size * sizeof(*object_ptr->tpl_mvs));
+        SVT_MALLOC(object_ptr->tpl_mvs_rows, tpl_rows * sizeof(*object_ptr->tpl_mvs_rows));
+        for (int r = 0; r < tpl_rows; r++) {
+            object_ptr->tpl_mvs_rows[r] = object_ptr->tpl_mvs + r * tpl_cols;
+        }
+        object_ptr->tpl_mvs_mem_size_row = tpl_rows;
+        object_ptr->tpl_mvs_mem_size_col = tpl_cols;
+        for (int rf = 0; rf < INTER_REFS_PER_FRAME; rf++) {
+            SVT_MALLOC(object_ptr->id_offset_map[rf], mem_size * sizeof(*object_ptr->id_offset_map[rf]));
+            SVT_MALLOC(object_ptr->id_offset_map_rows[rf], tpl_rows * sizeof(*object_ptr->id_offset_map_rows[rf]));
+            for (int r = 0; r < tpl_rows; r++) {
+                object_ptr->id_offset_map_rows[rf][r] = object_ptr->id_offset_map[rf] + r * tpl_cols;
+            }
+            for (int k = 0; k < 3; k++) {
+                SVT_MALLOC(object_ptr->blk_id_map[k][rf], mem_size * sizeof(*object_ptr->blk_id_map[k][rf]));
+                SVT_MALLOC(object_ptr->blk_id_map_rows[k][rf], tpl_rows * sizeof(*object_ptr->blk_id_map_rows[k][rf]));
+                for (int r = 0; r < tpl_rows; r++) {
+                    object_ptr->blk_id_map_rows[k][rf][r] = object_ptr->blk_id_map[k][rf] + r * tpl_cols;
+                }
+            }
+        }
     }
 
     return SVT_ErrorNone;
