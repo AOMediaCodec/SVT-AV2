@@ -2513,6 +2513,11 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     } else {
         scs->seq_header.enable_ist = (uint8_t)scs->enable_ist;
     }
+    if (scs->enable_inter_ist == DEFAULT) {
+        scs->seq_header.enable_inter_ist = 0;
+    } else {
+        scs->seq_header.enable_inter_ist = (uint8_t)scs->enable_inter_ist;
+    }
 #endif
 #if CONFIG_MRLS
     if (scs->enable_mrls == DEFAULT) {

@@ -20,6 +20,8 @@
 #include "av2/encoder/rd.h"
 #include "aom_dsp_rtcd.h"
 
+#define IST_REDUCED_SEARCH_SET_SIZE 4
+
 /* clang-format off */
 //---From tx_search.c
 // Mapping of index to IST kernel set (for encoder search only)
@@ -89,6 +91,8 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
     const MB_MODE_INFO* const mbmi       = xd->mi[0];
     const PREDICTION_MODE     intra_mode = get_intra_mode(mbmi, plane);
     const int                 is_inter   = is_inter_block(mbmi, xd->tree_type);
+    xd->enable_ist                       = (is_inter ? cm->seq_params.enable_inter_ist : cm->seq_params.enable_ist) &&
+        !mbmi->fsc_mode[xd->tree_type == CHROMA_PART] && !xd->lossless[mbmi->segment_id];
     if (plane != PLANE_TYPE_Y) {
         return;
     }
@@ -142,6 +146,8 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
     const int                       shift        = (MAX_TX_SCALE - av2_get_tx_scale(tx_size)) * 2;
     const int                       bd_shift     = 2 * (xd->bd - 8);
     const int64_t                   bd_round     = bd_shift > 0 ? ((int64_t)1 << (bd_shift - 1)) : 0;
+    const uint8_t                   txw          = tx_size_wide[tx_size];
+    const uint8_t                   txh          = tx_size_high[tx_size];
 
     int visible_cols = tx_size_wide[tx_size];
     int visible_rows = tx_size_high[tx_size];
@@ -179,6 +185,7 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
     static const int txk_map[TX_TYPES] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     int64_t          best_rd           = INT64_MAX;
     TX_TYPE          best_tx_type      = DCT_DCT;
+    int              eob_found         = 0;
     for (int idx = 0; idx < TX_TYPES; ++idx) {
         const TX_TYPE t = (TX_TYPE)txk_map[idx];
         if (!(allowed_mask & (1u << t))) {
@@ -191,89 +198,114 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
             continue;
         }
         if (tx_set_type == EXT_TX_SET_LONG_SIDE_64 || tx_set_type == EXT_TX_SET_LONG_SIDE_32) {
-            if (t == DCT_FLIPADST && best_tx_type == DCT_ADST) {
+            if (t == DCT_FLIPADST && get_primary_tx_type(best_tx_type) == DCT_ADST) {
                 continue;
             }
-            if (t == FLIPADST_DCT && best_tx_type == ADST_DCT) {
+            if (t == FLIPADST_DCT && get_primary_tx_type(best_tx_type) == ADST_DCT) {
                 continue;
             }
         }
 
         av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, t);
-        TxfmParam txfm_param;
-        av2_setup_xform(cm, x, plane, tx_size, t, CCTX_NONE, &txfm_param);
-        av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
 
-        int rate = 0;
-        if (quant_param.use_optimize_b) {
-            av2_optimize_b(cm, x, plane, block, tx_size, t, CCTX_NONE, &txb_ctx, &rate);
-        } else {
-            rate = av2_cost_coeffs_txb(cm, x, plane, block, tx_size, t, CCTX_NONE, &txb_ctx, reduced);
+        const bool skip_stx = (t != DCT_DCT && t != ADST_ADST) ||
+            (is_inter ? (t != DCT_DCT || txw < 16 || txh < 16) : (intra_mode >= PAETH_PRED)) || eob_found ||
+            !xd->enable_ist;
+        int       max_set_id             = (skip_stx || is_inter) ? 1 : IST_SET_SIZE;
+        const int max_set_id_ptx_type[4] = {IST_REDUCED_SEARCH_SET_SIZE, 1, 1, IST_REDUCED_SET_SIZE};
+        if (max_set_id == IST_SET_SIZE) {
+            max_set_id = (txw < 8 || txh < 8) ? IST_REDUCED_SEARCH_SET_SIZE : max_set_id_ptx_type[t];
         }
 
-        if (*eob == 1 && plane == PLANE_TYPE_Y && !is_inter && t != DCT_DCT) {
-            continue;
-        }
-
-        if (RDCOST(x->rdmult, rate, 0) > best_rd) {
-            continue;
-        }
-
-        int64_t dist;
-        if (*eob == 0) {
-            dist = block_sse;
-        } else {
-            int64_t       tx_dom_dist        = 0;
-            int64_t       this_sse           = INT64_MAX;
-            int64_t       sse_diff           = INT64_MAX;
-            const int64_t high_energy_thresh = (int64_t)128 * 128 * tx_size_2d[tx_size];
-            const int     is_high_energy     = (block_sse >= high_energy_thresh);
-            if (tx_size == TX_64X64 || is_high_energy) {
-                int64_t       ssz;
-                const int64_t err = svt_av2_block_error((const TranLow*)coeff, (const TranLow*)dqcoeff, max_eob, &ssz);
-                tx_dom_dist       = ((err + bd_round) >> bd_shift) >> shift;
-                this_sse          = ((ssz + bd_round) >> bd_shift) >> shift;
-                sse_diff          = block_sse - this_sse;
-            }
-            if (tx_size != TX_64X64 || !is_high_energy || (sse_diff * 2) < this_sse) {
-                dist = txsearch_dist_px_domain(
-                    cm, xd, p, pd, plane, block, blk_row, blk_col, tx_size, t, visible_cols, visible_rows);
-                if (is_high_energy && dist < tx_dom_dist) {
-                    dist = tx_dom_dist;
+        for (int set_idx = 0; set_idx < max_set_id; ++set_idx) {
+            uint8_t set_id = (uint8_t)set_idx;
+            if (!is_inter) {
+                const int istm = stx_transpose_mapping[AVMMIN(intra_mode, SMOOTH_H_PRED)];
+                if (txw < 8 || txh < 8) {
+                    set_id = ist_intra_stx_mapping[istm][set_idx];
+                } else if (t == ADST_ADST) {
+                    set_id = ist_intra_stx_mapping_ADST_ADST[istm][set_idx];
+                } else {
+                    set_id = ist_intra_stx_mapping[istm][set_idx];
                 }
-            } else {
-                dist = tx_dom_dist + sse_diff;
+            }
+            const int max_stx = (xd->enable_ist && !eob_found) ? STX_TYPES : 1;
+            for (int stx = 0; stx < max_stx; ++stx) {
+                if (set_idx && !stx) {
+                    continue;
+                }
+                if (skip_stx && stx) {
+                    continue;
+                }
+
+                TX_TYPE cand = t;
+                set_secondary_tx_type(&cand, (uint8_t)stx);
+                const uint16_t stx_set = (t == ADST_ADST && stx) ? (uint16_t)(set_id + IST_SET_SIZE) : set_id;
+                set_secondary_tx_set(&cand, stx_set);
+
+                TxfmParam txfm_param;
+                av2_setup_xform(cm, x, plane, tx_size, cand, CCTX_NONE, &txfm_param);
+                av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
+
+                int rate = 0;
+                if (quant_param.use_optimize_b) {
+                    av2_optimize_b(cm, x, plane, block, tx_size, cand, CCTX_NONE, &txb_ctx, &rate);
+                } else {
+                    rate = av2_cost_coeffs_txb(cm, x, plane, block, tx_size, cand, CCTX_NONE, &txb_ctx, reduced);
+                }
+
+                if (*eob == 1 && plane == PLANE_TYPE_Y && !is_inter) {
+                    if (t == DCT_DCT && stx == 0) {
+                        eob_found = 1;
+                    }
+                    if (t != DCT_DCT || stx != 0) {
+                        continue;
+                    }
+                }
+                if (*eob <= 3 && plane == PLANE_TYPE_Y && is_inter && stx) {
+                    continue;
+                }
+
+                if (RDCOST(x->rdmult, rate, 0) > best_rd) {
+                    continue;
+                }
+
+                int64_t dist;
+                if (*eob == 0) {
+                    dist = block_sse;
+                } else {
+                    int64_t       tx_dom_dist        = 0;
+                    int64_t       this_sse           = INT64_MAX;
+                    int64_t       sse_diff           = INT64_MAX;
+                    const int64_t high_energy_thresh = (int64_t)128 * 128 * tx_size_2d[tx_size];
+                    const int     is_high_energy     = (block_sse >= high_energy_thresh);
+                    if (tx_size == TX_64X64 || is_high_energy) {
+                        int64_t       ssz;
+                        const int64_t err = svt_av2_block_error(
+                            (const TranLow*)coeff, (const TranLow*)dqcoeff, max_eob, &ssz);
+                        tx_dom_dist = ((err + bd_round) >> bd_shift) >> shift;
+                        this_sse    = ((ssz + bd_round) >> bd_shift) >> shift;
+                        sse_diff    = block_sse - this_sse;
+                    }
+                    if (tx_size != TX_64X64 || !is_high_energy || (sse_diff * 2) < this_sse) {
+                        dist = txsearch_dist_px_domain(
+                            cm, xd, p, pd, plane, block, blk_row, blk_col, tx_size, cand, visible_cols, visible_rows);
+                        if (is_high_energy && dist < tx_dom_dist) {
+                            dist = tx_dom_dist;
+                        }
+                    } else {
+                        dist = tx_dom_dist + sse_diff;
+                    }
+                }
+
+                const int64_t rd = RDCOST(x->rdmult, rate, dist);
+                if (rd < best_rd) {
+                    best_rd      = rd;
+                    best_tx_type = cand;
+                }
             }
         }
-
-        const int64_t rd = RDCOST(x->rdmult, rate, dist);
-        if (rd < best_rd) {
-            best_rd      = rd;
-            best_tx_type = t;
-        }
     }
 
-    TX_TYPE tx_type = best_tx_type;
-
-    const PREDICTION_MODE mode                   = AVMMIN(intra_mode, SMOOTH_H_PRED);
-    int                   intra_stx_mode         = stx_transpose_mapping[mode];
-    const uint8_t         txw                    = tx_size_wide[tx_size];
-    const uint8_t         txh                    = tx_size_high[tx_size];
-    int                   max_set_id_ptx_type[4] = {IST_REDUCED_SET_SIZE, 1, 1, IST_REDUCED_SET_SIZE};
-    uint8_t               set_idx                = (tx_type == DCT_DCT || tx_type == ADST_ADST) ? USE_SET_IDX : 0;
-    uint8_t               stx                    = (tx_type == DCT_DCT || tx_type == ADST_ADST) ? USE_KERNEL_IDX : 0;
-    uint8_t               set_id                 = set_idx;
-    if (txw < 8 || txh < 8) {
-        set_id = (tx_type == DCT_DCT || tx_type == ADST_ADST) ? ist_intra_stx_mapping[intra_stx_mode][set_idx] : 0;
-    } else {
-        (void)max_set_id_ptx_type;
-        set_id = (tx_type == DCT_DCT || tx_type == ADST_ADST)
-            ? ((tx_type == ADST_ADST) ? ist_intra_stx_mapping_ADST_ADST[intra_stx_mode][set_idx]
-                                      : ist_intra_stx_mapping[intra_stx_mode][set_idx])
-            : 0;
-    }
-    uint8_t stx_set = (tx_type == ADST_ADST && stx) ? set_id + IST_SET_SIZE : set_id;
-    set_secondary_tx_type(&tx_type, stx);
-    set_secondary_tx_set(&tx_type, stx_set);
-    xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = tx_type;
+    xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = best_tx_type;
 }

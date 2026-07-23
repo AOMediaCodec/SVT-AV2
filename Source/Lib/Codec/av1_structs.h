@@ -243,6 +243,7 @@ typedef struct SeqHeader {
 #endif
 #if CONFIG_IST
     uint8_t enable_ist; // enables/disables intra secondary transform
+    uint8_t enable_inter_ist; // enables/disables inter secondary transform
 #endif
 #if CONFIG_MRLS
     uint8_t enable_mrls; // enables/disables multiple reference line selection

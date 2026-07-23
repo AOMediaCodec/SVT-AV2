@@ -830,8 +830,7 @@ void av2_setup_xform(const AV2_COMMON* cm, MACROBLOCK* x, int plane, TX_SIZE tx_
         txfm_param->sec_tx_set     = get_secondary_tx_set(tx_type);
         txfm_param->sec_tx_set_idx = txfm_param->sec_tx_set;
         if (!is_inter_block(xd->mi[0], xd->tree_type)) {
-            int intra_stx_mode = 0; //
-            //stx_transpose_mapping[AVMMIN(txfm_param->intra_mode, SMOOTH_H_PRED)];
+            int     intra_stx_mode = stx_transpose_mapping[AVMMIN(txfm_param->intra_mode, SMOOTH_H_PRED)];
             uint8_t stx_id = 0, stx_idx;
             if (txfm_param->tx_type == ADST_ADST) {
                 stx_id = AVMMAX(txfm_param->sec_tx_set - IST_SET_SIZE, 0);

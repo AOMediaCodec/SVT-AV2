@@ -3933,7 +3933,8 @@ static void copy_api_from_app(SequenceControlSet* scs, SvtAv2EncConfiguration* c
 #endif
 #if CONFIG_IST
 #if USE_FIXED_PTX_STX
-    scs->enable_ist = 1;
+    scs->enable_ist       = 1;
+    scs->enable_inter_ist = 1;
 #else
     scs->enable_ist = DEFAULT;
 #endif
