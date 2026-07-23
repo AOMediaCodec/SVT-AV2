@@ -5781,9 +5781,9 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     svt_aom_init_xd(pcs, ctx);
 
-    if(pcs->picture_number==16 && ctx->av2x->e_mbd.mi_row==36 && ctx->av2x->e_mbd.mi_col==4 && ctx->blk_geom->bsize==BLOCK_16X16){
-        printf("debug:  \n");
-    }
+    //if(pcs->picture_number==16 && ctx->av2x->e_mbd.mi_row==36 && ctx->av2x->e_mbd.mi_col==4 && ctx->blk_geom->bsize==BLOCK_16X16){
+    //    printf("debug:  \n");
+    //}
 
 
     if (!ctx->shut_fast_rate) {
