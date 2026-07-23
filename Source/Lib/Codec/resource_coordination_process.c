@@ -563,7 +563,7 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
      * write_sequence_inter_group_tool_flags. AVM signals WARP_NEWMV through
      * the warp-mode path gated by WARP_DELTA, so keep both WARP_CAUSAL and
      * WARP_DELTA enabled when the port wants warped-newmv support. */
-    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION) | (1 << WARP_CAUSAL) | (1 << WARP_DELTA);
+    p->seq_enabled_motion_modes = (1 << SIMPLE_TRANSLATION) | (1 << WARP_CAUSAL) | (1 << WARP_DELTA) | (1 << WARP_EXTEND);
     p->reduced_tx_part_set      = true;
 #if USE_FIXED_PTX_STX
     p->enable_ist       = scs->seq_header.enable_ist;

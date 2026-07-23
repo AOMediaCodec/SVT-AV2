@@ -214,58 +214,58 @@ static INLINE int32_t get_subblk_offset_y_hp(const int32_t *wmmat,
 // precision < MV_SUBPEL_EIGHTH, the bottom bit will always be zero. If
 // CONFIG_AMVR and precision == MV_SUBPEL_NONE, the bottom three bits will be
 // zero (so the motion vector represents an integer)
-// static INLINE int_mv get_warp_motion_vector(const MACROBLOCKD *xd,
-//                                             const WarpedMotionParams *model,
-//                                             MvSubpelPrecision precision,
-//                                             BLOCK_SIZE bsize, int mi_col,
-//                                             int mi_row) {
-//   int_mv res;
-//
-//   const int32_t *mat = model->wmmat;
-//   int x, y, tx, ty;
-//
-//   if (model->wmtype == IDENTITY || model->wmtype == TRANSLATION) {
-//     tx = convert_to_trans_prec(precision, model->wmmat[0]);
-//     ty = convert_to_trans_prec(precision, model->wmmat[1]);
-//
-//     res.as_mv.row = clamp(ty, MV_LOW + 1, MV_UPP - 1);
-//     res.as_mv.col = clamp(tx, MV_LOW + 1, MV_UPP - 1);
-//
-//     clamp_mv_ref(&res.as_mv, xd->width << MI_SIZE_LOG2,
-//                  xd->height << MI_SIZE_LOG2, xd);
-//
-//     // When subblock warp mv is enabled. The precision is kept as higherst
-//     // regardless the frame level mv during search
-//     if (precision < MV_PRECISION_HALF_PEL)
-//       lower_mv_precision(&res.as_mv, precision);
-//     return res;
-//   }
-//
-//   x = block_center_x(mi_col, bsize);
-//   y = block_center_y(mi_row, bsize);
-//
-//   if (model->wmtype == ROTZOOM) {
-//     assert(model->wmmat[5] == model->wmmat[2]);
-//     assert(model->wmmat[4] == -model->wmmat[3]);
-//   }
-//
-//   const int xc = get_subblk_offset_x_hp(mat, x, y, 1 << WARPEDMODEL_PREC_BITS);
-//   const int yc = get_subblk_offset_y_hp(mat, x, y, 1 << WARPEDMODEL_PREC_BITS);
-//
-//   tx = convert_to_trans_prec(precision, xc);
-//   ty = convert_to_trans_prec(precision, yc);
-//
-//   res.as_mv.row = clamp(ty, MV_LOW + 1, MV_UPP - 1);
-//   res.as_mv.col = clamp(tx, MV_LOW + 1, MV_UPP - 1);
-//
-//   clamp_mv_ref(&res.as_mv, xd->width << MI_SIZE_LOG2,
-//                xd->height << MI_SIZE_LOG2, xd);
-//
-//   if (precision < MV_PRECISION_HALF_PEL)
-//     lower_mv_precision(&res.as_mv, precision);
-//   return res;
-// }
-//
+static INLINE int_mv get_warp_motion_vector(const MACROBLOCKD *xd,
+                                            const WarpedMotionParams *model,
+                                            MvSubpelPrecision precision,
+                                            BLOCK_SIZE bsize, int mi_col,
+                                            int mi_row) {
+  int_mv res;
+
+  const int32_t *mat = model->wmmat;
+  int x, y, tx, ty;
+
+  if (model->wmtype == IDENTITY || model->wmtype == TRANSLATION) {
+    tx = convert_to_trans_prec(precision, model->wmmat[0]);
+    ty = convert_to_trans_prec(precision, model->wmmat[1]);
+
+    res.as_mv.row = clamp(ty, MV_LOW + 1, MV_UPP - 1);
+    res.as_mv.col = clamp(tx, MV_LOW + 1, MV_UPP - 1);
+
+    clamp_mv_ref(&res.as_mv, xd->width << MI_SIZE_LOG2,
+                 xd->height << MI_SIZE_LOG2, xd);
+
+    // When subblock warp mv is enabled. The precision is kept as higherst
+    // regardless the frame level mv during search
+    if (precision < MV_PRECISION_HALF_PEL)
+      lower_mv_precision(&res.as_mv, precision);
+    return res;
+  }
+
+  x = block_center_x(mi_col, bsize);
+  y = block_center_y(mi_row, bsize);
+
+  if (model->wmtype == ROTZOOM) {
+    assert(model->wmmat[5] == model->wmmat[2]);
+    assert(model->wmmat[4] == -model->wmmat[3]);
+  }
+
+  const int xc = get_subblk_offset_x_hp(mat, x, y, 1 << WARPEDMODEL_PREC_BITS);
+  const int yc = get_subblk_offset_y_hp(mat, x, y, 1 << WARPEDMODEL_PREC_BITS);
+
+  tx = convert_to_trans_prec(precision, xc);
+  ty = convert_to_trans_prec(precision, yc);
+
+  res.as_mv.row = clamp(ty, MV_LOW + 1, MV_UPP - 1);
+  res.as_mv.col = clamp(tx, MV_LOW + 1, MV_UPP - 1);
+
+  clamp_mv_ref(&res.as_mv, xd->width << MI_SIZE_LOG2,
+               xd->height << MI_SIZE_LOG2, xd);
+
+  if (precision < MV_PRECISION_HALF_PEL)
+    lower_mv_precision(&res.as_mv, precision);
+  return res;
+}
+
 // compute the center motion vector from warp model, aligned funcitons within
 // warped_motion.c
 static INLINE int_mv get_int_warp_mv_for_fb(const MACROBLOCKD *xd,
@@ -1058,52 +1058,52 @@ static INLINE void av2_get_warp_base_params(
 }
 
 // Try to get the neighbor's warp model
-// static INLINE void av2_get_neighbor_warp_model(const AV2_COMMON *cm,
-//                                                const MACROBLOCKD *xd,
-//                                                const MB_MODE_INFO *neighbor_mi,
-//                                                WarpedMotionParams *wm_params) {
-//   const int ref_frame = xd->mi[0]->ref_frame[0];
-//   const int neighbor_ref = neighbor_mi->ref_frame[0] == ref_frame ? 0 : 1;
-//   const WarpedMotionParams *gm_params =
-//       &cm->global_motion[neighbor_mi->ref_frame[neighbor_ref]];
-//
-//   if (is_warp_mode(neighbor_mi->motion_mode)) {
-// #if !COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//     if (neighbor_mi->wm_params[neighbor_ref].invalid)
-//       *wm_params = default_warp_params;
-//     else
-//       *wm_params = neighbor_mi->wm_params[neighbor_ref];
-// #else
-//     if (neighbor_mi->wm_params[0].invalid)
-//       *wm_params = default_warp_params;
-//     else
-//       *wm_params = neighbor_mi->wm_params[0];
-// #endif  // !COMPOUND_WARP_LINE_BUFFER_REDUCTION
-//   } else if (is_global_mv_block(neighbor_mi, gm_params->wmtype)) {
-//     *wm_params = *gm_params;
-//   } else {
-//     // Neighbor block is translation-only, so doesn't have
-//     // a warp model. So we need to synthesize one.
-//     // Note that, in this case, the neighbor might be compound, but the
-//     // current block will always be single ref. So we have to figure out
-//     // which of the neighbor's ref frames matches ours, and take that MV.
-//     *wm_params = default_warp_params;
-//     wm_params->wmtype = TRANSLATION;
-//
-//     if (neighbor_mi->ref_frame[0] == ref_frame) {
-//       wm_params->wmmat[0] =
-//           neighbor_mi->mv[0].as_mv.col * (1 << (WARPEDMODEL_PREC_BITS - 3));
-//       wm_params->wmmat[1] =
-//           neighbor_mi->mv[0].as_mv.row * (1 << (WARPEDMODEL_PREC_BITS - 3));
-//     } else {
-//       assert(neighbor_mi->ref_frame[1] == ref_frame);
-//       wm_params->wmmat[0] =
-//           neighbor_mi->mv[1].as_mv.col * (1 << (WARPEDMODEL_PREC_BITS - 3));
-//       wm_params->wmmat[1] =
-//           neighbor_mi->mv[1].as_mv.row * (1 << (WARPEDMODEL_PREC_BITS - 3));
-//     }
-//   }
-// }
+static INLINE void av2_get_neighbor_warp_model(const AV2_COMMON *cm,
+                                               const MACROBLOCKD *xd,
+                                               const MB_MODE_INFO *neighbor_mi,
+                                               WarpedMotionParams *wm_params) {
+  const int ref_frame = xd->mi[0]->ref_frame[0];
+  const int neighbor_ref = neighbor_mi->ref_frame[0] == ref_frame ? 0 : 1;
+  //const WarpedMotionParams *gm_params =
+  //    &cm->global_motion[neighbor_mi->ref_frame[neighbor_ref]];
+
+  if (is_warp_mode(neighbor_mi->motion_mode)) {
+#if !COMPOUND_WARP_LINE_BUFFER_REDUCTION
+    if (neighbor_mi->wm_params[neighbor_ref].invalid)
+      *wm_params = default_warp_params;
+    else
+      *wm_params = neighbor_mi->wm_params[neighbor_ref];
+#else
+    if (neighbor_mi->wm_params[0].invalid)
+      *wm_params = default_warp_params;
+    else
+      *wm_params = neighbor_mi->wm_params[0];
+#endif  // !COMPOUND_WARP_LINE_BUFFER_REDUCTION
+  } else if (0 /* is_global_mv_block(neighbor_mi, gm_params->wmtype) */) {
+    //*wm_params = *gm_params;
+  } else {
+    // Neighbor block is translation-only, so doesn't have
+    // a warp model. So we need to synthesize one.
+    // Note that, in this case, the neighbor might be compound, but the
+    // current block will always be single ref. So we have to figure out
+    // which of the neighbor's ref frames matches ours, and take that MV.
+    *wm_params = default_warp_params;
+    wm_params->wmtype = TRANSLATION;
+
+    if (neighbor_mi->ref_frame[0] == ref_frame) {
+      wm_params->wmmat[0] =
+          neighbor_mi->mv[0].as_mv.col * (1 << (WARPEDMODEL_PREC_BITS - 3));
+      wm_params->wmmat[1] =
+          neighbor_mi->mv[0].as_mv.row * (1 << (WARPEDMODEL_PREC_BITS - 3));
+    } else {
+      assert(neighbor_mi->ref_frame[1] == ref_frame);
+      wm_params->wmmat[0] =
+          neighbor_mi->mv[1].as_mv.col * (1 << (WARPEDMODEL_PREC_BITS - 3));
+      wm_params->wmmat[1] =
+          neighbor_mi->mv[1].as_mv.row * (1 << (WARPEDMODEL_PREC_BITS - 3));
+    }
+  }
+}
 
 static INLINE int av2_get_warp_causal_ctx(const MACROBLOCKD *xd) {
   int ctx = 0;
@@ -1132,10 +1132,10 @@ static INLINE int av2_get_warp_extend_ctx(const MACROBLOCKD *xd) {
 }
 
 // Get the position of back-up WARP_EXTED mode base.
-// int get_extend_base_pos(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-//                         const MB_MODE_INFO *mbmi, int mvp_row_offset,
-//                         int mvp_col_offset, POSITION *base_pos);
-//
+int get_extend_base_pos(const AV2_COMMON *cm, const MACROBLOCKD *xd,
+                        const MB_MODE_INFO *mbmi, int mvp_row_offset,
+                        int mvp_col_offset, POSITION *base_pos);
+
 void av2_find_warp_delta_base_candidates(
   const MACROBLOCKD *xd, const MB_MODE_INFO *mbmi,
   WARP_CANDIDATE warp_param_stack[MAX_WARP_REF_CANDIDATES],

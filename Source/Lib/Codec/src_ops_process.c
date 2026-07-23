@@ -399,7 +399,7 @@ static TxSize   sub4_tx_size_array[MAX_TPL_MODE] = {SV1_TX_16X4, SV1_TX_32X8, SV
 static void svt_tpl_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, const Mv* ref_mv, uint16_t base_q_idx,
                                         uint32_t rdmult, uint8_t hbd_md) {
     mv_cost_params->ref_mv        = ref_mv;
-    mv_cost_params->full_ref_mv   = get_fullmv_from_mv(ref_mv);
+    mv_cost_params->full_ref_mv   = SV1_get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 0;
     mv_cost_params->error_per_bit = AOMMAX(rdmult >> RD_EPB_SHIFT, 1);
     mv_cost_params->sad_per_bit   = svt_aom_get_sad_per_bit(base_q_idx, hbd_md);
@@ -504,7 +504,7 @@ static void tpl_subpel_search(SequenceControlSet* scs, PictureParentControlSet* 
     // TODO: should use get_fullmv_from_mv instead of shifting
     best_sp_mv.x       = best_mv->x >> 3;
     best_sp_mv.y       = best_mv->y >> 3;
-    Mv subpel_start_mv = get_mv_from_fullmv(&best_sp_mv);
+    Mv subpel_start_mv = SV1_get_mv_from_fullmv(&best_sp_mv);
 
     int          not_used = 0;
     unsigned int pred_sse = 0; // not used
@@ -1487,7 +1487,7 @@ static AOM_INLINE void tpl_model_update_b(PictureParentControlSet* ref_pcs_ptr, 
     Av1Common* ref_cm = ref_pcs_ptr->av1_cm;
     TplStats*  ref_tpl_stats_ptr;
 
-    const Mv  full_mv     = get_fullmv_from_mv(&tpl_stats_ptr->mv);
+    const Mv  full_mv     = SV1_get_fullmv_from_mv(&tpl_stats_ptr->mv);
     const int ref_pos_row = mi_row * MI_SIZE + full_mv.y;
     const int ref_pos_col = mi_col * MI_SIZE + full_mv.x;
 

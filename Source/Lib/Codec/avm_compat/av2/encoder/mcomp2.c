@@ -5342,112 +5342,114 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   return 1;
 }
 
-//// Returns 1 if able to select a good model, 0 if not
-//int av2_refine_mv_for_base_param_warp_model(
-//    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
-//    const MB_MODE_INFO_EXT *mbmi_ext,
-//    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//    WARP_SEARCH_METHOD search_method, int num_iterations) {
-//  WarpedMotionParams *params = &mbmi->wm_params[0];
-//  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-//  int mi_row = xd->mi_row;
-//  int mi_col = xd->mi_col;
-//
-//  assert(IMPLIES(mbmi->warpmv_with_mvd_flag, mbmi->mode == WARPMV));
-//
-//  bool can_refine_mv = (mbmi->mode == WARP_NEWMV ||
-//                        (mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag));
-//  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
-//
-//  // get the base parameters
-//  WarpedMotionParams base_params;
-//  int_mv center_mv;
-//  av2_get_warp_base_params(
-//      cm, mbmi, &base_params, &center_mv,
-//      mbmi_ext->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)]);
-//
-//  *params = base_params;
-//
-//  av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv, params);
-//  av2_get_shear_params(params,
-//                       get_ref_scale_factors_const(cm, mbmi->ref_frame[0]));
-//  params->invalid = 0;
-//
-//  // parameters are valid however, mv refinement is not supported
-//  if (!can_refine_mv) return 1;  // returning 1 means valid model is found
-//
-//  WarpedMotionParams best_wm_params;
-//  int sse;
-//  uint64_t best_rd;
-//  MV *best_mv = &mbmi->mv[0].as_mv;
-//
-//  const MV *neighbors = warp_search_info[search_method].neighbors;
-//  const int num_neighbors = warp_search_info[search_method].num_neighbors;
-//  const uint8_t *neighbor_mask = warp_search_info[search_method].neighbor_mask;
-//
-//  const int mv_shift =
-//      (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
-//
-//  // Calculate initial error
-//  best_wm_params = *params;
-//
-//  sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, can_refine_mv);
-//  best_rd = sse;
-//
-//  // First iteration always scans all neighbors
-//  uint8_t valid_neighbors = UINT8_MAX;
-//
-//  for (int ite = 0; ite < num_iterations; ++ite) {
-//    int best_idx = -1;
-//    *params = base_params;  // best_wm_params;
-//
-//    for (int idx = 0; idx < num_neighbors; ++idx) {
-//      if ((valid_neighbors & (1 << idx)) == 0) {
-//        continue;
-//      }
-//
-//      MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
-//                     best_mv->col + neighbors[idx].col * (1 << mv_shift) };
-//
-//      if (mbmi->use_amvd) {
-//        MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
-//                       this_mv.col - ms_params->mv_cost_params.ref_mv->col };
-//        if (!check_mvd_valid_amvd(diff_mv)) continue;
-//      }
-//
-//      if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
-//        // Update model and costs according to the motion vector which
-//        // is being tried out this iteration
-//        av2_set_warp_translation(mi_row, mi_col, bsize, this_mv, params);
-//        av2_get_shear_params(
-//            params, get_ref_scale_factors_const(cm, mbmi->ref_frame[0]));
-//
-//        unsigned int this_sse = compute_motion_cost(xd, cm, ms_params, bsize,
-//                                                    &this_mv, can_refine_mv);
-//        uint64_t this_rd = this_sse;
-//
-//        if (this_rd < best_rd) {
-//          best_idx = idx;
-//          best_wm_params = *params;
-//          best_rd = this_rd;
-//        }
-//      }
-//    }
-//    if (best_idx == -1) break;
-//    if (best_idx >= 0) {
-//      // Commit to this motion vector
-//      best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
-//      best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
-//      center_mv.as_mv = *best_mv;
-//      valid_neighbors = neighbor_mask[best_idx];
-//    }
-//  }
-//
-//  mbmi->wm_params[0] = best_wm_params;
-//
-//  return 1;
-//}
-//
+// Returns 1 if able to select a good model, 0 if not
+int av2_refine_mv_for_base_param_warp_model(
+   const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
+   //const MB_MODE_INFO_EXT *mbmi_ext,
+   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+   /*WARP_SEARCH_METHOD search_method,*/ int num_iterations) {
+  WarpedMotionParams *params = &mbmi->wm_params[0];
+  const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
+  int mi_row = xd->mi_row;
+  int mi_col = xd->mi_col;
+
+  assert(IMPLIES(mbmi->warpmv_with_mvd_flag, mbmi->mode == WARPMV));
+
+  bool can_refine_mv = false; //(mbmi->mode == WARP_NEWMV ||
+                        //(mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag));
+  const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+
+  // get the base parameters
+  WarpedMotionParams base_params;
+  int_mv center_mv;
+  av2_get_warp_base_params(
+      cm, mbmi, &base_params, &center_mv,
+      xd->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)]);
+
+  *params = base_params;
+
+  av2_set_warp_translation(mi_row, mi_col, bsize, center_mv.as_mv, params);
+  av2_get_shear_params(params,
+                        NULL /* get_ref_scale_factors_const(cm, mbmi->ref_frame[0]) */);
+  params->invalid = 0;
+
+  // parameters are valid however, mv refinement is not supported
+  if (!can_refine_mv) return 1;  // returning 1 means valid model is found
+
+  return 1;  //CHKN TEMP
+
+  // WarpedMotionParams best_wm_params;
+  // int sse;
+  // uint64_t best_rd;
+  // MV *best_mv = &mbmi->mv[0].as_mv;
+
+  // const MV *neighbors = warp_search_info[search_method].neighbors;
+  // const int num_neighbors = warp_search_info[search_method].num_neighbors;
+  // const uint8_t *neighbor_mask = warp_search_info[search_method].neighbor_mask;
+
+  // const int mv_shift =
+  //     (MV_PRECISION_ONE_EIGHTH_PEL - ms_params->mv_cost_params.pb_mv_precision);
+
+  // // Calculate initial error
+  // best_wm_params = *params;
+
+  // sse = compute_motion_cost(xd, cm, ms_params, bsize, best_mv, can_refine_mv);
+  // best_rd = sse;
+
+  // // First iteration always scans all neighbors
+  // uint8_t valid_neighbors = UINT8_MAX;
+
+  // for (int ite = 0; ite < num_iterations; ++ite) {
+  //   int best_idx = -1;
+  //   *params = base_params;  // best_wm_params;
+
+  //   for (int idx = 0; idx < num_neighbors; ++idx) {
+  //     if ((valid_neighbors & (1 << idx)) == 0) {
+  //       continue;
+  //     }
+
+  //     MV this_mv = { best_mv->row + neighbors[idx].row * (1 << mv_shift),
+  //                     best_mv->col + neighbors[idx].col * (1 << mv_shift) };
+
+  //     if (mbmi->use_amvd) {
+  //       MV diff_mv = { this_mv.row - ms_params->mv_cost_params.ref_mv->row,
+  //                       this_mv.col - ms_params->mv_cost_params.ref_mv->col };
+  //       if (!check_mvd_valid_amvd(diff_mv)) continue;
+  //     }
+
+  //     if (av2_is_subpelmv_in_range(mv_limits, this_mv)) {
+  //       // Update model and costs according to the motion vector which
+  //       // is being tried out this iteration
+  //       av2_set_warp_translation(mi_row, mi_col, bsize, this_mv, params);
+  //       av2_get_shear_params(
+  //           params, get_ref_scale_factors_const(cm, mbmi->ref_frame[0]));
+
+  //       unsigned int this_sse = compute_motion_cost(xd, cm, ms_params, bsize,
+  //                                                   &this_mv, can_refine_mv);
+  //       uint64_t this_rd = this_sse;
+
+  //       if (this_rd < best_rd) {
+  //         best_idx = idx;
+  //         best_wm_params = *params;
+  //         best_rd = this_rd;
+  //       }
+  //     }
+  //   }
+  //   if (best_idx == -1) break;
+  //   if (best_idx >= 0) {
+  //     // Commit to this motion vector
+  //     best_mv->row += neighbors[best_idx].row * (1 << mv_shift);
+  //     best_mv->col += neighbors[best_idx].col * (1 << mv_shift);
+  //     center_mv.as_mv = *best_mv;
+  //     valid_neighbors = neighbor_mask[best_idx];
+  //   }
+  // }
+
+  // mbmi->wm_params[0] = best_wm_params;
+
+  // return 1;
+}
+
 //// Try to improve the motion vector over the one determined by NEWMV search,
 //// by running the full WARP_EXTEND prediction pipeline.
 //// For now, this uses the same method as av2_refine_warped_mv()

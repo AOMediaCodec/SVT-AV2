@@ -27,6 +27,7 @@
 #include "avm_compat/av2/common/av2_common_int.h"
 
 
+
 void span_submv(const AV2_COMMON *cm, SUBMB_INFO **submi, int mi_row,
                 int mi_col, BLOCK_SIZE bsize, int ref);
 void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
