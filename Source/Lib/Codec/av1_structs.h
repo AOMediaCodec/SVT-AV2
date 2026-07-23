@@ -494,11 +494,6 @@ typedef struct FrameHeader {
     /*!< 0: Specifies that only the SIMPLE motion mode will be used */
     uint8_t is_motion_mode_switchable;
 
-    /*!< 1: Specifies that motion vector information from a previous frame can
-     * be used when decoding the current frame
-     *   0: Specifies that this information will not be used */
-    uint8_t use_ref_frame_mvs;
-
     /*!< 1: Indicates that the end of frame CDF update is disabled
      *   0: Indicates that the end of frame CDF update is enabled */
     uint32_t ref_frame_sign_bias[SV1_TOTAL_REFS_PER_FRAME];

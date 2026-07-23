@@ -394,6 +394,8 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     }
 #endif
     p->enable_ibp = 1;
+    p->order_hint_info.enable_ref_frame_mvs = 1;
+    p->enable_mv_traj                       = 1;
 }
 
 void av2_set_seq_tile_info(SequenceHeader* seq_params, int frame_width, int frame_height);
@@ -449,6 +451,7 @@ static void av2_fill_common_from_svt2(AV2_COMMON* cm, PictureParentControlSet* p
     cm->features.cur_frame_force_integer_mv                                   = 0;
     cm->features.use_pb_mv_precision                                          = 0;
     cm->features.enabled_motion_modes                                         = cm->seq_params.seq_enabled_motion_modes;
+    cm->features.allow_ref_frame_mvs = cm->seq_params.order_hint_info.enable_ref_frame_mvs;
 
     // Always use CDFs from prev frames. If this will be disabled for multithreading, it
     // must be set before pic_mgr_process.

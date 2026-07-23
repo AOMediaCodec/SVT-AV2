@@ -107,7 +107,7 @@ void SV1_setup_skip_mode_allowed(PictureParentControlSet* pcs) {
     skip_mode_info->ref_frame_idx_0   = INVALID_IDX;
     skip_mode_info->ref_frame_idx_1   = INVALID_IDX;
 
-    uint32_t* ref_order_hint = pcs->ref_order_hint;
+    int* ref_order_hint = pcs->ref_order_hint;
 
     // If these conditions are true, skip mode is not allowed, so return early
     if (!order_hint_info->enable_order_hint || pcs->slice_type == I_SLICE /*SV1_frame_is_intra_only(cm)*/ ||
@@ -974,8 +974,7 @@ static void prune_sframe_refs(PictureDecisionContext* ctx, PictureParentControlS
 #endif
 
         // check every reference frames, if it's in ref_list0 and direct to S-Frame, remove it from array
-        uint32_t sframe_poc = ctx->sframe_poc %
-            ((uint64_t)1 << (ppcs->scs->seq_header.order_hint_info.order_hint_bits));
+        int     sframe_poc = ctx->sframe_poc % ((uint64_t)1 << (ppcs->scs->seq_header.order_hint_info.order_hint_bits));
         uint8_t ref_idx = 0;
         while (ref_idx < *tot_ref_frames) {
             MvReferenceFrame rf[2];
@@ -4624,7 +4623,7 @@ static void init_pic_settings(SequenceControlSet* scs, PictureParentControlSet* 
 
     // Initialize the order hints
     const SV1_OrderHintInfo* const order_hint_info = &pcs->scs->seq_header.order_hint_info;
-    int*                      ref_order_hint  = pcs->ref_order_hint;
+    int*                           ref_order_hint  = pcs->ref_order_hint;
     for (uint8_t i = 0; i < INTER_REFS_PER_FRAME; ++i) {
         ref_order_hint[i] = pcs->av1_ref_signal.ref_poc_array[i] % (uint64_t)(1 << (order_hint_info->order_hint_bits));
     }

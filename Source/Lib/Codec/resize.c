@@ -1257,12 +1257,12 @@ void scale_pcs_params(SequenceControlSet* scs, PictureParentControlSet* pcs, res
     sb_geom_init(scs, pcs->aligned_width, pcs->aligned_height, &pcs->sb_geom);
 
     if (pcs->frame_resize_enabled == true) {
-        pcs->frm_hdr.use_ref_frame_mvs = 0;
+        pcs->av2_cm->features.allow_ref_frame_mvs = 0;
     } else {
         if (pcs->slice_type == I_SLICE) {
-            pcs->frm_hdr.use_ref_frame_mvs = 0;
+            pcs->av2_cm->features.allow_ref_frame_mvs = 0;
         } else {
-            pcs->frm_hdr.use_ref_frame_mvs = scs->mfmv_enabled;
+            pcs->av2_cm->features.allow_ref_frame_mvs = scs->mfmv_enabled;
         }
     }
 }

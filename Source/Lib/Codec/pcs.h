@@ -284,6 +284,9 @@ typedef struct PictureControlSet {
     NeighborArrayUnit**      segmentation_id_pred_array;
     SegmentationNeighborMap* segmentation_neighbor_map;
 
+    // Use this buffer for av2_cm->cur_frame for non-ref pics (i.e. when that buffer
+    // cannot be assigned to the corresponding buffer in the ref object).
+    RefCntBuffer avm_ref_buf;
     MbModeInfo** mi_grid_base;
     MbModeInfo*  mip;
 
@@ -340,12 +343,12 @@ typedef struct PictureControlSet {
     // for each ppcs, instead of just each pcs (closed loop lifetime with fewer instances).
     TPL_MV_REF* tpl_mvs;
     TPL_MV_REF** tpl_mvs_rows;
-    int_mv* id_offset_map[INTER_REFS_PER_FRAME];
-    int_mv** id_offset_map_rows[INTER_REFS_PER_FRAME];
-    int_mv* blk_id_map[3][INTER_REFS_PER_FRAME];
-    int_mv** blk_id_map_rows[3][INTER_REFS_PER_FRAME];
-    int tpl_mvs_mem_size_row;
-    int tpl_mvs_mem_size_col;
+    int_mv*      id_offset_map[INTER_REFS_PER_FRAME];
+    int_mv**     id_offset_map_rows[INTER_REFS_PER_FRAME];
+    int_mv*      blk_id_map[3][INTER_REFS_PER_FRAME];
+    int_mv**     blk_id_map_rows[3][INTER_REFS_PER_FRAME];
+    int          tpl_mvs_mem_size_row;
+    int          tpl_mvs_mem_size_col;
 
     TOKENEXTRA* tile_tok[64][64];
     // Put it here for deinit, don't need to go pcs->ppcs->av1_cm which may already be released
