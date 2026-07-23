@@ -184,29 +184,29 @@ static INLINE void clamp_mv_ref(MV* mv, int bw, int bh, const MACROBLOCKD* xd) {
 //   *opfl_sub_bh =
 //       AVMMAX((sub_bsize_y >> xd->plane[plane].subsampling_y), OF_MIN_BSIZE);
 // }
-//
-// static INLINE int32_t get_subblk_offset_x_hp(const int32_t *wmmat,
-//                                              int subblk_center_x,
-//                                              int subblk_center_y,
-//                                              int unit_offset) {
-//   const int32_t subblk_offset_x_hp = (int32_t)clamp64(
-//       ((int64_t)(wmmat[2] - unit_offset) * subblk_center_x +
-//        (int64_t)wmmat[3] * subblk_center_y + (int64_t)wmmat[0]),
-//       INT32_MIN, INT32_MAX);
-//   return subblk_offset_x_hp;
-// }
-//
-// static INLINE int32_t get_subblk_offset_y_hp(const int32_t *wmmat,
-//                                              int subblk_center_x,
-//                                              int subblk_center_y,
-//                                              int unit_offset) {
-//   const int32_t subblk_offset_y_hp = (int32_t)clamp64(
-//       ((int64_t)wmmat[4] * subblk_center_x +
-//        (int64_t)(wmmat[5] - unit_offset) * subblk_center_y + (int64_t)wmmat[1]),
-//       INT32_MIN, INT32_MAX);
-//   return subblk_offset_y_hp;
-// }
-//
+
+static INLINE int32_t get_subblk_offset_x_hp(const int32_t *wmmat,
+                                             int subblk_center_x,
+                                             int subblk_center_y,
+                                             int unit_offset) {
+  const int32_t subblk_offset_x_hp = (int32_t)clamp64(
+      ((int64_t)(wmmat[2] - unit_offset) * subblk_center_x +
+       (int64_t)wmmat[3] * subblk_center_y + (int64_t)wmmat[0]),
+      INT32_MIN, INT32_MAX);
+  return subblk_offset_x_hp;
+}
+
+static INLINE int32_t get_subblk_offset_y_hp(const int32_t *wmmat,
+                                             int subblk_center_x,
+                                             int subblk_center_y,
+                                             int unit_offset) {
+  const int32_t subblk_offset_y_hp = (int32_t)clamp64(
+      ((int64_t)wmmat[4] * subblk_center_x +
+       (int64_t)(wmmat[5] - unit_offset) * subblk_center_y + (int64_t)wmmat[1]),
+      INT32_MIN, INT32_MAX);
+  return subblk_offset_y_hp;
+}
+
 // Convert a global motion vector into a motion vector at the centre of the
 // given block.
 //
@@ -561,10 +561,10 @@ static INLINE int get_amvd_context(const MACROBLOCKD *const xd) {
 //                      int x_inside_boundary, int y_inside_boundary);
 // void bru_zero_sb_mvs(const AV2_COMMON *const cm, int dst_ref_idx, int mi_row,
 //                      int mi_col, int x_inside_boundary, int y_inside_boundary);
-// void av2_copy_frame_mvs(const AV2_COMMON *const cm, const MACROBLOCKD *const xd,
-//                         const MB_MODE_INFO *const mi, int mi_row, int mi_col,
-//                         int x_inside_boundary, int y_inside_boundary);
-//
+void av2_copy_frame_mvs(const AV2_COMMON *const cm, const MACROBLOCKD *const xd,
+                        const MB_MODE_INFO *const mi, int mi_row, int mi_col,
+                        int x_inside_boundary, int y_inside_boundary);
+
 // Scans neighboring blocks for inter mode contexts
 // void av2_find_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 //                        int16_t *mode_context, MV_REFERENCE_FRAME ref_frame);
