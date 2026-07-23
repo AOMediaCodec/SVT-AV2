@@ -221,6 +221,10 @@ SIMD_INLINE v256 get_max_secondary(const v256* const tap, v256 max, v256 cdef_la
 }
 
 /* Applies CDEF filtering for block width equals 4. */
+#if defined(_MSC_VER) && !defined(__AVX2__)
+// Optimizations are disabled to prevent excessive build time with MSVC compilation
+#pragma optimize("", off)
+#endif
 SIMD_INLINE void filter_block_4x4(uint16_t* const dest, int dstride, const uint16_t* in, int pri_strength,
                                   int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift,
                                   int height, int enable_primary, int enable_secondary) {
@@ -377,8 +381,15 @@ SIMD_INLINE void filter_block_4x4(uint16_t* const dest, int dstride, const uint1
         v64_store_aligned(&dest[(i + 3) * dstride], v128_low_v64(v256_low_v128(res)));
     }
 }
+#if defined(_MSC_VER) && !defined(__AVX2__)
+#pragma optimize("", on)
+#endif
 
 /* Applies CDEF filtering for block width equals 8. */
+#if defined(_MSC_VER) && !defined(__AVX2__)
+// Optimizations are disabled to prevent excessive build time with MSVC compilation
+#pragma optimize("", off)
+#endif
 SIMD_INLINE void filter_block_8x8(uint16_t* const dest, int dstride, const uint16_t* in, int pri_strength,
                                   int sec_strength, int dir, int pri_damping, int sec_damping, int coeff_shift,
                                   int height, int enable_primary, int enable_secondary) {
@@ -506,6 +517,9 @@ SIMD_INLINE void filter_block_8x8(uint16_t* const dest, int dstride, const uint1
         v128_store_unaligned(&dest[(i + 1) * dstride], v256_low_v128(res));
     }
 }
+#if defined(_MSC_VER) && !defined(__AVX2__)
+#pragma optimize("", on)
+#endif
 
 /* Copy function specialized for block width equals 4, invoked when both primary
  * and secondary strengths are zero. */
