@@ -829,7 +829,7 @@ void* svt_aom_mode_decision_configuration_kernel(void* input_ptr) {
         frm_hdr->all_lossless = frm_hdr->coded_lossless;
 
         if (frm_hdr->coded_lossless) {
-            pcs->ppcs->frm_hdr.delta_q_params.delta_q_present = 0;
+            pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag = 0;
             frm_hdr->quantization_params.delta_q_dc[PLANE_Y]  = 0;
             frm_hdr->quantization_params.delta_q_ac[PLANE_U]  = 0;
             frm_hdr->quantization_params.delta_q_dc[PLANE_U]  = 0;

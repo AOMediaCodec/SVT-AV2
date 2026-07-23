@@ -1023,9 +1023,9 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
     MacroblockPlane candidate_plane;
     const QmVal*    q_matrix  = pcs->ppcs->gqmatrix[qmatrix_level][plane][adjusted_tx_size];
     const QmVal*    iq_matrix = pcs->ppcs->giqmatrix[qmatrix_level][plane][adjusted_tx_size];
-    int32_t         q_index   = pcs->ppcs->frm_hdr.delta_q_params.delta_q_present
-                  ? qindex
-                  : pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
+    int32_t         q_index   = pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag
+        ? qindex
+        : pcs->ppcs->frm_hdr.quantization_params.base_q_idx;
     if (segmentation_qp_offset != 0) {
         q_index = CLIP3(0, MAXQ, q_index + segmentation_qp_offset);
     }
@@ -1218,7 +1218,7 @@ uint8_t svt_aom_quantize_inv_quantize(PictureControlSet* pcs, ModeDecisionContex
                            tx_type,
                            is_inter,
                            scs->vq_ctrls.sharpness_ctrls.rdoq,
-                           pcs->ppcs->frm_hdr.delta_q_params.delta_q_present,
+                           pcs->ppcs->av2_cm->delta_q_info.delta_q_present_flag,
                            pcs->ppcs->frm_hdr.quantization_params.base_q_idx,
                            lambda,
                            (component_type == COMPONENT_LUMA) ? 0 : 1);

@@ -1409,27 +1409,25 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
     }
 }
 
-// static AVM_INLINE void write_delta_qindex(const MACROBLOCKD *xd,
-//                                           int delta_qindex, avm_writer *w) {
-//   int sign = delta_qindex < 0;
-//   int abs = sign ? -delta_qindex : delta_qindex;
-//   int rem_bits, thr;
-//   int smallval = abs < DELTA_Q_SMALL ? 1 : 0;
-//   FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+static AVM_INLINE void write_delta_qindex(const MACROBLOCKD* xd, int delta_qindex, avm_writer* w) {
+    int            sign = delta_qindex < 0;
+    int            abs  = sign ? -delta_qindex : delta_qindex;
+    int            rem_bits, thr;
+    int            smallval = abs < DELTA_Q_SMALL ? 1 : 0;
+    FRAME_CONTEXT* ec_ctx   = xd->tile_ctx;
 
-//   avm_write_symbol(w, AVMMIN(abs, DELTA_Q_SMALL), ec_ctx->delta_q_cdf,
-//                    DELTA_Q_PROBS + 1);
+    avm_write_symbol(w, AVMMIN(abs, DELTA_Q_SMALL), ec_ctx->delta_q_cdf, DELTA_Q_PROBS + 1);
 
-//   if (!smallval) {
-//     rem_bits = get_msb(abs - DELTA_Q_SMALL_MINUS_2);
-//     thr = (1 << rem_bits) + DELTA_Q_SMALL_MINUS_2;
-//     avm_write_literal(w, rem_bits - 1, 3);
-//     avm_write_literal(w, abs - thr, rem_bits);
-//   }
-//   if (abs > 0) {
-//     avm_write_bit(w, sign);
-//   }
-// }
+    if (!smallval) {
+        rem_bits = get_msb(abs - DELTA_Q_SMALL_MINUS_2);
+        thr      = (1 << rem_bits) + DELTA_Q_SMALL_MINUS_2;
+        avm_write_literal(w, rem_bits - 1, 3);
+        avm_write_literal(w, abs - thr, rem_bits);
+    }
+    if (abs > 0) {
+        avm_write_bit(w, sign);
+    }
+}
 
 static AVM_INLINE void pack_map_tokens(const MACROBLOCKD* xd, avm_writer* w, const TokenExtra** tp, int n, int cols,
                                        int rows, int plane, const bool direction_allowed
@@ -2313,32 +2311,32 @@ static AVM_INLINE void write_ccso(const AV2_COMMON* cm, MACROBLOCKD* const xd, a
 //   }
 // }
 
-// // If delta q is present, writes delta_q index.
-// // Also writes delta_q loop filter levels, if present.
-// static AVM_INLINE void write_delta_q_params(AV2_COMP *cpi, int skip,
-//                                             avm_writer *w) {
-//   AV2_COMMON *const cm = &cpi->common;
-//   const DeltaQInfo *const delta_q_info = &cm->delta_q_info;
+// If delta q is present, writes delta_q index.
+// Also writes delta_q loop filter levels, if present.
+static AVM_INLINE void write_delta_q_params(/*AV2_COMP* cpi, */ AV2_COMMON* cm, MACROBLOCK* x, int skip,
+                                            avm_writer* w) {
+    //AV2_COMMON *const cm = &cpi->common;
+    const DeltaQInfo* const delta_q_info = &cm->delta_q_info;
 
-//   if (delta_q_info->delta_q_present_flag) {
-//     MACROBLOCK *const x = &cpi->td.mb;
-//     MACROBLOCKD *const xd = &x->e_mbd;
-//     const MB_MODE_INFO *const mbmi = xd->mi[0];
-//     const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
-//     const int super_block_upper_left =
-//         ((xd->mi_row & (cm->mib_size - 1)) == 0) &&
-//         ((xd->mi_col & (cm->mib_size - 1)) == 0);
+    if (delta_q_info->delta_q_present_flag) {
+        //MACROBLOCK *const x = &cpi->td.mb;
+        MACROBLOCKD* const        xd                     = &x->e_mbd;
+        const MB_MODE_INFO* const mbmi                   = xd->mi[0];
+        const BLOCK_SIZE          bsize                  = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+        const int                 super_block_upper_left = ((xd->mi_row & (cm->mib_size - 1)) == 0) &&
+            ((xd->mi_col & (cm->mib_size - 1)) == 0);
 
-//     if ((bsize != cm->sb_size || skip == 0) && super_block_upper_left) {
-//       assert(mbmi->current_qindex > 0);
-//       const int reduced_delta_qindex =
-//           (mbmi->current_qindex - xd->current_base_qindex) /
-//           delta_q_info->delta_q_res;
-//       write_delta_qindex(xd, reduced_delta_qindex, w);
-//       xd->current_base_qindex = mbmi->current_qindex;
-//     }
-//   }
-// }
+        if ((bsize != cm->sb_size || skip == 0) && super_block_upper_left) {
+            assert(mbmi->current_qindex > 0);
+
+            assert(((mbmi->current_qindex - xd->current_base_qindex) % delta_q_info->delta_q_res) == 0);
+            const int reduced_delta_qindex = (mbmi->current_qindex - xd->current_base_qindex) /
+                delta_q_info->delta_q_res;
+            write_delta_qindex(xd, reduced_delta_qindex, w);
+            xd->current_base_qindex = mbmi->current_qindex;
+        }
+    }
+}
 
 // write mode set index and mode index in set for y component
 static AVM_INLINE void write_intra_luma_mode(MACROBLOCKD* const xd, avm_writer* w) {
@@ -2658,7 +2656,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         write_ccso(cm, xd, w);
     }
 
-    //   if (xd->tree_type != CHROMA_PART) write_delta_q_params(cpi, skip, w);
+    if (xd->tree_type != CHROMA_PART) {
+        write_delta_q_params(cm, x, skip, w);
+    }
 
     //   assert(IMPLIES(xd->lossless[mbmi->segment_id],
     //                  !cpi->common.delta_q_info.delta_q_present_flag));
@@ -3075,8 +3075,9 @@ static AVM_INLINE void write_intrabc_info(int max_bvp_drl_bits, const AV2_COMMON
     }
 }
 
-static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
+static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCK* const x,
                                          const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
+    MACROBLOCKD* const        xd     = &x->e_mbd;
     FRAME_CONTEXT* const      ec_ctx = xd->tile_ctx;
     const MB_MODE_INFO* const mbmi   = xd->mi[0];
     //const struct segmentation* const seg = &cm->seg;
@@ -3114,18 +3115,18 @@ static AVM_INLINE void write_mb_modes_kf(AV2_COMMON* const cm, MACROBLOCKD* xd,
         write_ccso(cm, xd, w);
     }
 
-    //if (xd->tree_type != CHROMA_PART) write_delta_q_params(cpi, skip, w);
+    if (xd->tree_type != CHROMA_PART) {
+        write_delta_q_params(cm, x, skip, w);
+    }
     //assert(IMPLIES(xd->lossless[mbmi->segment_id],
     //    !cpi->common.delta_q_info.delta_q_present_flag));
-    //const int seg_qindex =
-    //    av2_get_qindex(&cm->seg, mbmi->segment_id,
-    //        cpi->common.delta_q_info.delta_q_present_flag
-    //        ? xd->current_base_qindex
-    //        : cpi->common.quant_params.base_qindex,
-    //        cm->seq_params.bit_depth);
-    //get_qindex_with_offsets(cm, seg_qindex,
-    //    ((MB_MODE_INFO*)mbmi)->final_qindex_dc,
-    //    ((MB_MODE_INFO*)mbmi)->final_qindex_ac);
+    const int seg_qindex = av2_get_qindex(
+        &cm->seg,
+        mbmi->segment_id,
+        cm->delta_q_info.delta_q_present_flag ? xd->current_base_qindex : cm->quant_params.base_qindex,
+        cm->seq_params.bit_depth);
+    get_qindex_with_offsets(
+        cm, seg_qindex, ((MB_MODE_INFO*)mbmi)->final_qindex_dc, ((MB_MODE_INFO*)mbmi)->final_qindex_ac);
     //#ifndef NDEBUG
     //    const CommonQuantParams* const quant_params = &cm->quant_params;
     //    for (int k = 0; k < av2_num_planes(cm); k++) {
@@ -3282,11 +3283,10 @@ static AVM_INLINE void enc_dump_logs(const AV2_COMMON* const cm, const MBMIExtFr
 static AVM_INLINE void write_mbmi_b(AV2_COMMON* const cm, MACROBLOCK* const x, avm_writer* w) {
     //AV2_COMMON* const cm = &cpi->common;
     //MACROBLOCKD* const xd = &cpi->td.mb.e_mbd;
-    MACROBLOCKD* const xd = &x->e_mbd;
     //MB_MODE_INFO* m = xd->mi[0];
 
     if (frame_is_intra_only(cm)) {
-        write_mb_modes_kf(cm, xd, x->mbmi_ext_frame, w);
+        write_mb_modes_kf(cm, x, x->mbmi_ext_frame, w);
     } else {
         // has_subpel_mv_component needs the ref frame buffers set up to look
         // up if they are scaled. has_subpel_mv_component is in turn needed by
@@ -3469,7 +3469,7 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     //xd->cctx_type_map_stride = mi_params->mi_stride;
 
     MB_MODE_INFO* mbmi = xd->mi[0];
-    UNUSED(mbmi);
+
     const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
 
     assert(IMPLIES(xd->tree_type == SHARED_PART && av2_num_planes(cm) > 1,

@@ -35,8 +35,60 @@
 #include "deblocking_filter.h"
 #include "avm_compat/av2/encoder/rd.h"
 #include "avm_compat/av2/common/av2_common_int.h"
+#include "avm_compat/av2/common/quant_common.h"
+#include "avm_compat/av2/common/seg_common.h"
 
 void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
+
+static void update_qindex_for_skipped_sb(PictureControlSet* pcs) {
+    AV2_COMMON* const cm = pcs->ppcs->av2_cm;
+    if (!cm->delta_q_info.delta_q_present_flag) {
+        return;
+    }
+
+    const TilesInfo* const      tiles_info = &pcs->ppcs->av1_cm->tiles_info;
+    CommonModeInfoParams* const mi_params  = &cm->mi_params;
+    const int                   mib_size   = cm->mib_size;
+    const uint32_t pic_width_in_sb = (uint32_t)DIVIDE_AND_CEIL(pcs->scs->max_input_luma_width, pcs->scs->sb_size);
+
+    for (int tile_row = 0; tile_row < tiles_info->tile_rows; ++tile_row) {
+        for (int tile_col = 0; tile_col < tiles_info->tile_cols; ++tile_col) {
+            const int mi_row_end = AOMMIN(tiles_info->tile_row_start_mi[tile_row + 1], mi_params->mi_rows);
+            const int mi_col_end = AOMMIN(tiles_info->tile_col_start_mi[tile_col + 1], mi_params->mi_cols);
+
+            // The delta-q predictor is reset at the start of every tile.
+            int current_base_qindex = cm->quant_params.base_qindex;
+
+            for (int mi_row = tiles_info->tile_row_start_mi[tile_row]; mi_row < mi_row_end; mi_row += mib_size) {
+                for (int mi_col = tiles_info->tile_col_start_mi[tile_col]; mi_col < mi_col_end; mi_col += mib_size) {
+                    MB_MODE_INFO* const sb_mbmi = mi_params->mi_grid_base[get_mi_grid_idx(mi_params, mi_row, mi_col)];
+
+                    const uint32_t sb_index = (mi_col / mib_size) + (mi_row / mib_size) * pic_width_in_sb;
+
+                    const bool sb_skipped = sb_mbmi->sb_type[PLANE_TYPE_Y] == cm->sb_size &&
+                        sb_mbmi->skip_txfm[PLANE_TYPE_Y];
+                    if (!sb_skipped) {
+                        current_base_qindex = pcs->sb_ptr_array[sb_index]->qindex;
+                    }
+
+                    const int sb_mi_row_end = AOMMIN(mi_row + mib_size, mi_row_end);
+                    const int sb_mi_col_end = AOMMIN(mi_col + mib_size, mi_col_end);
+                    for (int mi_y = mi_row; mi_y < sb_mi_row_end; ++mi_y) {
+                        for (int mi_x = mi_col; mi_x < sb_mi_col_end; ++mi_x) {
+                            MB_MODE_INFO* const mbmi = mi_params->mi_grid_base[get_mi_grid_idx(mi_params, mi_y, mi_x)];
+
+                            mbmi->current_qindex = current_base_qindex;
+
+                            const int seg_qindex = av2_get_qindex(
+                                &cm->seg, mbmi->segment_id, current_base_qindex, cm->seq_params.bit_depth);
+                            get_qindex_with_offsets(cm, seg_qindex, mbmi->final_qindex_dc, mbmi->final_qindex_ac);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 static void enc_dec_context_dctor(Ptr p) {
     ThreadContext* thread_ctx = (ThreadContext*)p;
@@ -1436,8 +1488,10 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
         frm_hdr->quantization_params.base_q_idx = (uint16_t)CLIP3(
             (int32_t)scs->static_config.min_qp_allowed, (int32_t)scs->static_config.max_qp_allowed, q);
 
+        ppcs->av2_cm->quant_params.base_qindex = frm_hdr->quantization_params.base_q_idx;
+
         // set initial SB base_q_idx values
-        pcs->ppcs->frm_hdr.delta_q_params.delta_q_present = 0;
+        ppcs->av2_cm->delta_q_info.delta_q_present_flag = 0;
         for (int sb_addr = 0; sb_addr < pcs->sb_total_count; ++sb_addr) {
             SuperBlock* sb_ptr = pcs->sb_ptr_array[sb_addr];
             sb_ptr->qindex     = frm_hdr->quantization_params.base_q_idx;
@@ -1453,7 +1507,7 @@ static void recode_loop_decision_maker(PictureControlSet* pcs, SequenceControlSe
             svt_aom_sb_qp_derivation_tpl_la(pcs);
         }
 
-        if (pcs->ppcs->frm_hdr.delta_q_params.delta_q_present && pcs->ppcs->frm_hdr.delta_q_params.delta_q_res != 1) {
+        if (ppcs->av2_cm->delta_q_info.delta_q_present_flag && ppcs->av2_cm->delta_q_info.delta_q_res != 1) {
             // adjust delta q res and normalize superblock delta q values to reduce signaling overhead
             svt_av2_normalize_sb_delta_q(pcs);
         }
@@ -1874,6 +1928,13 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                     }
 
                 } else {
+                    // A superblock coded as a single skipped block signals no delta-q, so the decoder keeps
+                    // the qindex of the previous superblock. Matching that behavior requires a raster scan of
+                    // the superblocks of each tile, which is only possible here, once the whole picture is
+                    // coded: during mode decision the previous superblock in raster scan order may belong to
+                    // another segment and is not necessarily coded yet.
+                    update_qindex_for_skipped_sb(pcs);
+
                     SVT_FREE_ARRAY(pcs->ec_ctx_array);
                     // Copy film grain data from parent picture set to the reference object for
                     // further reference
