@@ -1171,14 +1171,14 @@ void av2_init_wedge_masks();
 //   }
 //   return boundary_type;
 // }
-//
-// static INLINE const uint8_t *av2_get_contiguous_soft_mask_decision(
-//     int8_t wedge_index, int8_t wedge_sign, int boundary_index,
-//     BLOCK_SIZE sb_type) {
-//   return av2_wedge_params_lookup[sb_type]
-//       .tmvp_mv_decisions[wedge_sign][wedge_index][boundary_index];
-// }
-//
+
+static INLINE const uint8_t *av2_get_contiguous_soft_mask_decision(
+    int8_t wedge_index, int8_t wedge_sign, int boundary_index,
+    BLOCK_SIZE sb_type) {
+  return av2_wedge_params_lookup[sb_type]
+      .tmvp_mv_decisions[wedge_sign][wedge_index][boundary_index];
+}
+
 // const uint8_t *av2_get_compound_type_mask(
 //     const INTERINTER_COMPOUND_DATA *const comp_data, BLOCK_SIZE sb_type);
 //

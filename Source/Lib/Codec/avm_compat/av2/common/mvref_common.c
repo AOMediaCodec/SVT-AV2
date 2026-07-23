@@ -16,7 +16,8 @@
 #include "mvref_common.h"
 #include "recon_intra.h"
 // #include "tip.h"
-#include "warped_motion.h"
+#include "avm_warped_motion.h"
+#include "reconinter.h"
 
 /* clang-format off */
 typedef struct single_mv_candidate {
@@ -56,55 +57,55 @@ enum {
 // #define MFMV_STACK_SIZE 4      // The total limit of motion field candidates.
 //
 // Check and make sure that the MVs are stored to the correct slots.
-// static INLINE void check_frame_mv_slot(const AV2_COMMON *const cm, MV_REF *mv) {
-//   if (mv->ref_frame[0] != NONE_FRAME && mv->ref_frame[1] == NONE_FRAME) {
-//     mv->ref_frame[1] = mv->ref_frame[0];
-//     mv->mv[1] = mv->mv[0];
-//   } else if (mv->ref_frame[0] == NONE_FRAME && mv->ref_frame[1] != NONE_FRAME) {
-//     mv->ref_frame[0] = mv->ref_frame[1];
-//     mv->mv[0] = mv->mv[1];
-//   } else if (mv->ref_frame[0] != NONE_FRAME && mv->ref_frame[1] != NONE_FRAME) {
-//     int ref_display_order[2] = {
-//       get_ref_frame_buf(cm, mv->ref_frame[0])->display_order_hint,
-//       get_ref_frame_buf(cm, mv->ref_frame[1])->display_order_hint
-//     };
-//     int cur_display_order = cm->cur_frame->display_order_hint;
-//
-//     const int diff_0_cur =
-//         get_relative_dist(&cm->seq_params.order_hint_info, ref_display_order[0],
-//                           cur_display_order);
-//     const int diff_1_cur =
-//         get_relative_dist(&cm->seq_params.order_hint_info, ref_display_order[1],
-//                           cur_display_order);
-//     const int diff_0_1 =
-//         get_relative_dist(&cm->seq_params.order_hint_info, ref_display_order[0],
-//                           ref_display_order[1]);
-//
-//     bool to_switch = false;
-//     if (diff_0_cur < 0 && diff_1_cur < 0) {
-//       if (diff_0_1 < 0) {
-//         to_switch = true;
-//       }
-//     } else if (diff_0_cur > 0 && diff_1_cur > 0) {
-//       if (diff_0_1 < 0) {
-//         to_switch = true;
-//       }
-//     } else if (diff_0_cur > 0 && diff_1_cur < 0) {
-//       to_switch = true;
-//     }
-//
-//     if (to_switch) {
-//       int tmp_ref = mv->ref_frame[0];
-//       int_mv tmp_mv = mv->mv[0];
-//
-//       mv->ref_frame[0] = mv->ref_frame[1];
-//       mv->mv[0] = mv->mv[1];
-//
-//       mv->ref_frame[1] = tmp_ref;
-//       mv->mv[1] = tmp_mv;
-//     }
-//   }
-// }
+static INLINE void check_frame_mv_slot(const AV2_COMMON *const cm, MV_REF *mv) {
+  if (mv->ref_frame[0] != NONE_FRAME && mv->ref_frame[1] == NONE_FRAME) {
+    mv->ref_frame[1] = mv->ref_frame[0];
+    mv->mv[1] = mv->mv[0];
+  } else if (mv->ref_frame[0] == NONE_FRAME && mv->ref_frame[1] != NONE_FRAME) {
+    mv->ref_frame[0] = mv->ref_frame[1];
+    mv->mv[0] = mv->mv[1];
+  } else if (mv->ref_frame[0] != NONE_FRAME && mv->ref_frame[1] != NONE_FRAME) {
+    int ref_display_order[2] = {
+      get_ref_frame_buf(cm, mv->ref_frame[0])->display_order_hint,
+      get_ref_frame_buf(cm, mv->ref_frame[1])->display_order_hint
+    };
+    int cur_display_order = cm->cur_frame->display_order_hint;
+
+    const int diff_0_cur =
+        get_relative_dist(&cm->seq_params.order_hint_info, ref_display_order[0],
+                          cur_display_order);
+    const int diff_1_cur =
+        get_relative_dist(&cm->seq_params.order_hint_info, ref_display_order[1],
+                          cur_display_order);
+    const int diff_0_1 =
+        get_relative_dist(&cm->seq_params.order_hint_info, ref_display_order[0],
+                          ref_display_order[1]);
+
+    bool to_switch = false;
+    if (diff_0_cur < 0 && diff_1_cur < 0) {
+      if (diff_0_1 < 0) {
+        to_switch = true;
+      }
+    } else if (diff_0_cur > 0 && diff_1_cur > 0) {
+      if (diff_0_1 < 0) {
+        to_switch = true;
+      }
+    } else if (diff_0_cur > 0 && diff_1_cur < 0) {
+      to_switch = true;
+    }
+
+    if (to_switch) {
+      int tmp_ref = mv->ref_frame[0];
+      int_mv tmp_mv = mv->mv[0];
+
+      mv->ref_frame[0] = mv->ref_frame[1];
+      mv->mv[0] = mv->mv[1];
+
+      mv->ref_frame[1] = tmp_ref;
+      mv->mv[1] = tmp_mv;
+    }
+  }
+}
 
 #define ADJACENT_SMVP_WEIGHT 1
 #define OTHER_SMVP_WEIGHT 0
@@ -139,23 +140,23 @@ enum {
 // }
 //
 // Computes the 8x8 sub-block warp motion vector from the warp model.
-// static INLINE MV get_sub_block_warp_mv(const WarpedMotionParams *warp_params,
-//                                        int pixel_x, int pixel_y, int bw,
-//                                        int bh) {
-//   const int center_x = pixel_x + (bw >> 1);
-//   const int center_y = pixel_y + (bh >> 1);
-//
-//   const int32_t submv_x_hp = get_subblk_offset_x_hp(
-//       warp_params->wmmat, center_x, center_y, 1 << WARPEDMODEL_PREC_BITS);
-//   const int32_t submv_y_hp = get_subblk_offset_y_hp(
-//       warp_params->wmmat, center_x, center_y, 1 << WARPEDMODEL_PREC_BITS);
-//
-//   MV submv;
-//   submv.col = ROUND_POWER_OF_TWO_SIGNED(submv_x_hp, WARPEDMODEL_PREC_BITS - 3);
-//   submv.row = ROUND_POWER_OF_TWO_SIGNED(submv_y_hp, WARPEDMODEL_PREC_BITS - 3);
-//   return submv;
-// }
-//
+static INLINE MV get_sub_block_warp_mv(const WarpedMotionParams *warp_params,
+                                       int pixel_x, int pixel_y, int bw,
+                                       int bh) {
+  const int center_x = pixel_x + (bw >> 1);
+  const int center_y = pixel_y + (bh >> 1);
+
+  const int32_t submv_x_hp = get_subblk_offset_x_hp(
+      warp_params->wmmat, center_x, center_y, 1 << WARPEDMODEL_PREC_BITS);
+  const int32_t submv_y_hp = get_subblk_offset_y_hp(
+      warp_params->wmmat, center_x, center_y, 1 << WARPEDMODEL_PREC_BITS);
+
+  MV submv;
+  submv.col = ROUND_POWER_OF_TWO_SIGNED(submv_x_hp, WARPEDMODEL_PREC_BITS - 3);
+  submv.row = ROUND_POWER_OF_TWO_SIGNED(submv_y_hp, WARPEDMODEL_PREC_BITS - 3);
+  return submv;
+}
+
 // #define OPFL_MVS_CLAMPED 0
 // Overwrite the MVs in TMVP list by optical flow refined MVs (for TIP frame
 // mode)
@@ -549,105 +550,105 @@ enum {
 // }
 //
 // Copy the MVs into the TMVP list
-// void av2_copy_frame_mvs(const AV2_COMMON *const cm, const MACROBLOCKD *const xd,
-//                         const MB_MODE_INFO *const mi, int mi_row, int mi_col,
-//                         int x_inside_boundary, int y_inside_boundary) {
-//   if (cm->seq_params.enable_tip && cm->features.tip_frame_mode) {
-//     av2_copy_frame_mvs_tip_frame_mode(cm, xd, mi, mi_row, mi_col,
-//                                       x_inside_boundary, y_inside_boundary);
-//     return;
-//   }
-//
-//   const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, 1);
-//   MV_REF *frame_mvs =
-//       cm->cur_frame->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
-//   x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, 1);
-//   y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, 1);
-//   int w, h;
-//
-//   const uint8_t *decisions = NULL;
-//   const BLOCK_SIZE bsize = mi->sb_type[xd->tree_type == CHROMA_PART];
-//   const int bw = block_size_wide[bsize];
-//   const bool is_wedge = is_inter_ref_frame(mi->ref_frame[0]) &&
-//                         is_inter_ref_frame(mi->ref_frame[1]) &&
-//                         !is_tip_ref_frame(mi->ref_frame[0]) &&
-//                         !is_tip_ref_frame(mi->ref_frame[1]) &&
-//                         mi->interinter_comp.type == COMPOUND_WEDGE;
-//   if (is_wedge) {
-//     decisions = av2_get_contiguous_soft_mask_decision(
-//         mi->interinter_comp.wedge_index, mi->interinter_comp.wedge_sign,
-//         mi->interinter_comp.wedge_boundary_index, bsize);
-//   }
-//   WarpedMotionParams warp_params[2];
-//   int is_warp[2] = { 0 };
-//   for (int idx = 0; idx < 2; idx++) {
-//     is_warp[idx] = is_warp_affine_block(xd, mi, idx, &warp_params[idx]);
-//   }
-//
-//   for (h = 0; h < y_inside_boundary; h++) {
-//     MV_REF *mv = frame_mvs;
-//     for (w = 0; w < x_inside_boundary; w++) {
-//       mv->ref_frame[0] = NONE_FRAME;
-//       mv->ref_frame[1] = NONE_FRAME;
-//       mv->mv[0].as_int = 0;
-//       mv->mv[1].as_int = 0;
-//
-//       if (is_inter_ref_frame(mi->ref_frame[0]) &&
-//           mi->ref_frame[1] == NONE_FRAME) {
-//         int_mv sub_block_mv;
-//         if (is_warp[0]) {
-//           const int32_t pixel_x = mi_col * MI_SIZE + w * TMVP_MI_SIZE;
-//           const int32_t pixel_y = mi_row * MI_SIZE + h * TMVP_MI_SIZE;
-//           sub_block_mv.as_mv = get_sub_block_warp_mv(
-//               &warp_params[0], pixel_x, pixel_y, TMVP_MI_SIZE, TMVP_MI_SIZE);
-//         } else {
-//           sub_block_mv.as_mv = mi->mv[0].as_mv;
-//         }
-//
-//         if ((abs(sub_block_mv.as_mv.row) <= REFMVS_LIMIT) &&
-//             (abs(sub_block_mv.as_mv.col) <= REFMVS_LIMIT)) {
-//           mv->ref_frame[0] = mi->ref_frame[0];
-//           mv->mv[0].as_mv = sub_block_mv.as_mv;
-//           process_mv_for_tmvp(&mv->mv[0].as_mv);
-//         }
-//       } else {
-//         for (int idx = 0; idx < 2; ++idx) {
-//           MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
-//           if (is_inter_ref_frame(ref_frame)) {
-//             int_mv sub_block_mv;
-//             if (is_wedge) {
-//               const int this_decision =
-//                   decisions[h * TMVP_MI_SIZE * bw + w * TMVP_MI_SIZE];
-//
-//               if (this_decision == 0 && idx == 1) continue;
-//               if (this_decision == 1 && idx == 0) continue;
-//             }
-//             if (is_warp[idx]) {
-//               const int32_t pixel_x = mi_col * MI_SIZE + w * TMVP_MI_SIZE;
-//               const int32_t pixel_y = mi_row * MI_SIZE + h * TMVP_MI_SIZE;
-//               sub_block_mv.as_mv =
-//                   get_sub_block_warp_mv(&warp_params[idx], pixel_x, pixel_y,
-//                                         TMVP_MI_SIZE, TMVP_MI_SIZE);
-//             } else {
-//               sub_block_mv.as_mv = mi->mv[idx].as_mv;
-//             }
-//             if ((abs(sub_block_mv.as_mv.row) > REFMVS_LIMIT) ||
-//                 (abs(sub_block_mv.as_mv.col) > REFMVS_LIMIT))
-//               continue;
-//
-//             mv->ref_frame[idx] = ref_frame;
-//             mv->mv[idx].as_int = sub_block_mv.as_int;
-//             process_mv_for_tmvp(&mv->mv[idx].as_mv);
-//           }
-//         }
-//       }
-//       check_frame_mv_slot(cm, mv);
-//       mv++;
-//     }
-//     frame_mvs += frame_mvs_stride;
-//   }
-// }
-//
+void av2_copy_frame_mvs(const AV2_COMMON *const cm, const MACROBLOCKD *const xd,
+                        const MB_MODE_INFO *const mi, int mi_row, int mi_col,
+                        int x_inside_boundary, int y_inside_boundary) {
+  //if (cm->seq_params.enable_tip && cm->features.tip_frame_mode) {
+  //  av2_copy_frame_mvs_tip_frame_mode(cm, xd, mi, mi_row, mi_col,
+  //                                    x_inside_boundary, y_inside_boundary);
+  //  return;
+  //}
+
+  const int frame_mvs_stride = ROUND_POWER_OF_TWO(cm->mi_params.mi_cols, 1);
+  MV_REF *frame_mvs =
+      cm->cur_frame->mvs + (mi_row >> 1) * frame_mvs_stride + (mi_col >> 1);
+  x_inside_boundary = ROUND_POWER_OF_TWO(x_inside_boundary, 1);
+  y_inside_boundary = ROUND_POWER_OF_TWO(y_inside_boundary, 1);
+  int w, h;
+
+  const uint8_t *decisions = NULL;
+  const BLOCK_SIZE bsize = mi->sb_type[xd->tree_type == CHROMA_PART];
+  const int bw = block_size_wide[bsize];
+  const bool is_wedge = is_inter_ref_frame(mi->ref_frame[0]) &&
+                        is_inter_ref_frame(mi->ref_frame[1]) &&
+                        !is_tip_ref_frame(mi->ref_frame[0]) &&
+                        !is_tip_ref_frame(mi->ref_frame[1]) &&
+                        mi->interinter_comp.type == COMPOUND_WEDGE;
+  if (is_wedge) {
+    decisions = av2_get_contiguous_soft_mask_decision(
+        mi->interinter_comp.wedge_index, mi->interinter_comp.wedge_sign,
+        mi->interinter_comp.wedge_boundary_index, bsize);
+  }
+  WarpedMotionParams warp_params[2];
+  int is_warp[2] = { 0 };
+  for (int idx = 0; idx < 2; idx++) {
+    is_warp[idx] = 0;//is_warp_affine_block(xd, mi, idx, &warp_params[idx]);
+  }
+
+  for (h = 0; h < y_inside_boundary; h++) {
+    MV_REF *mv = frame_mvs;
+    for (w = 0; w < x_inside_boundary; w++) {
+      mv->ref_frame[0] = NONE_FRAME;
+      mv->ref_frame[1] = NONE_FRAME;
+      mv->mv[0].as_int = 0;
+      mv->mv[1].as_int = 0;
+
+      if (is_inter_ref_frame(mi->ref_frame[0]) &&
+          mi->ref_frame[1] == NONE_FRAME) {
+        int_mv sub_block_mv;
+        if (is_warp[0]) {
+          const int32_t pixel_x = mi_col * MI_SIZE + w * TMVP_MI_SIZE;
+          const int32_t pixel_y = mi_row * MI_SIZE + h * TMVP_MI_SIZE;
+          sub_block_mv.as_mv = get_sub_block_warp_mv(
+              &warp_params[0], pixel_x, pixel_y, TMVP_MI_SIZE, TMVP_MI_SIZE);
+        } else {
+          sub_block_mv.as_mv = mi->mv[0].as_mv;
+        }
+
+        if ((abs(sub_block_mv.as_mv.row) <= REFMVS_LIMIT) &&
+            (abs(sub_block_mv.as_mv.col) <= REFMVS_LIMIT)) {
+          mv->ref_frame[0] = mi->ref_frame[0];
+          mv->mv[0].as_mv = sub_block_mv.as_mv;
+          process_mv_for_tmvp(&mv->mv[0].as_mv);
+        }
+      } else {
+        for (int idx = 0; idx < 2; ++idx) {
+          MV_REFERENCE_FRAME ref_frame = mi->ref_frame[idx];
+          if (is_inter_ref_frame(ref_frame)) {
+            int_mv sub_block_mv;
+            if (is_wedge) {
+              const int this_decision =
+                  decisions[h * TMVP_MI_SIZE * bw + w * TMVP_MI_SIZE];
+
+              if (this_decision == 0 && idx == 1) continue;
+              if (this_decision == 1 && idx == 0) continue;
+            }
+            if (is_warp[idx]) {
+              const int32_t pixel_x = mi_col * MI_SIZE + w * TMVP_MI_SIZE;
+              const int32_t pixel_y = mi_row * MI_SIZE + h * TMVP_MI_SIZE;
+              sub_block_mv.as_mv =
+                  get_sub_block_warp_mv(&warp_params[idx], pixel_x, pixel_y,
+                                        TMVP_MI_SIZE, TMVP_MI_SIZE);
+            } else {
+              sub_block_mv.as_mv = mi->mv[idx].as_mv;
+            }
+            if ((abs(sub_block_mv.as_mv.row) > REFMVS_LIMIT) ||
+                (abs(sub_block_mv.as_mv.col) > REFMVS_LIMIT))
+              continue;
+
+            mv->ref_frame[idx] = ref_frame;
+            mv->mv[idx].as_int = sub_block_mv.as_int;
+            process_mv_for_tmvp(&mv->mv[idx].as_mv);
+          }
+        }
+      }
+      check_frame_mv_slot(cm, mv);
+      mv++;
+    }
+    frame_mvs += frame_mvs_stride;
+  }
+}
+
 // Fetch MVP candidates from derived SMVP into MVP candidate list
 // when there is no enough MVP candidates.
 static AVM_INLINE void fill_mvp_from_derived_smvp(const MV_REFERENCE_FRAME rf[2], CANDIDATE_MV* ref_mv_stack,

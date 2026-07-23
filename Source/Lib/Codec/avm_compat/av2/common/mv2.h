@@ -200,32 +200,32 @@ static AVM_INLINE void get_phase_from_mv(MV ref_mv, MV *sub_mv_offset,
 //  * 512–1023     9         5       16–31           80         96–111
 //  * 1024–2047   10         6       16–31           96        112–127
 //  */
-// static inline int compression_mv(int16_t val) {
-//   const int abs_val = abs(val);
-//   const int step_log2 = AVMMAX(0, get_msb_signed(val) - 4);
-//   const int compressed_val = (abs_val >> step_log2) + (step_log2 << 4);
-//   return val < 0 ? -compressed_val : compressed_val;
-// }
+static inline int compression_mv(int16_t val) {
+  const int abs_val = abs(val);
+  const int step_log2 = AVMMAX(0, get_msb_signed(val) - 4);
+  const int compressed_val = (abs_val >> step_log2) + (step_log2 << 4);
+  return val < 0 ? -compressed_val : compressed_val;
+}
 
-// // Decompress the TMVP MV from 8bits to 12bits
-// static inline int uncompression_mv(int16_t val) {
-//   const int abs_val = abs(val);
-//   const int step_log2 = AVMMAX(0, (abs_val >> 4) - 1);
-//   const int uncompressed_val = (abs_val - (step_log2 << 4)) << step_log2;
-//   return val < 0 ? -uncompressed_val : uncompressed_val;
-// }
+// Decompress the TMVP MV from 8bits to 12bits
+static inline int uncompression_mv(int16_t val) {
+  const int abs_val = abs(val);
+  const int step_log2 = AVMMAX(0, (abs_val >> 4) - 1);
+  const int uncompressed_val = (abs_val - (step_log2 << 4)) << step_log2;
+  return val < 0 ? -uncompressed_val : uncompressed_val;
+}
 
-// // Compress TMVP MVs before storing
-// static AVM_INLINE void process_mv_for_tmvp(MV *mv) {
-//   mv->row = compression_mv(mv->row);
-//   mv->col = compression_mv(mv->col);
-// }
+// Compress TMVP MVs before storing
+static AVM_INLINE void process_mv_for_tmvp(MV *mv) {
+  mv->row = compression_mv(mv->row);
+  mv->col = compression_mv(mv->col);
+}
 
-// // Uncompress TMVP MVs
-// static AVM_INLINE void fetch_mv_from_tmvp(MV *mv) {
-//   mv->row = uncompression_mv(mv->row);
-//   mv->col = uncompression_mv(mv->col);
-// }
+// Uncompress TMVP MVs
+static AVM_INLINE void fetch_mv_from_tmvp(MV *mv) {
+  mv->row = uncompression_mv(mv->row);
+  mv->col = uncompression_mv(mv->col);
+}
 
 #define ABS(x) (((x) >= 0) ? (x) : (-(x)))
 // Reduce the precision of the MV to the target precision
