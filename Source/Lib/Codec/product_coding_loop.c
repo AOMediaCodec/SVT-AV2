@@ -1329,7 +1329,7 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
 static void svt_init_mv_cost_params(svt_mv_cost_param* mv_cost_params, ModeDecisionContext* ctx, const Mv* ref_mv,
                                     uint16_t base_q_idx, uint32_t rdmult, uint8_t hbd_md) {
     mv_cost_params->ref_mv        = ref_mv;
-    mv_cost_params->full_ref_mv   = get_fullmv_from_mv(ref_mv);
+    mv_cost_params->full_ref_mv   = SV1_get_fullmv_from_mv(ref_mv);
     mv_cost_params->early_exit_th = 1020 - (ctx->blk_geom->sq_size >> 2);
     // MV_COST_ENTROPY not yet supported (svt_mv_cost should be upgraded)
     mv_cost_params->mv_cost_type =
@@ -1770,7 +1770,7 @@ static int md_subpel_search(SUBPEL_STAGE       search_stage, //ME or PME
     // TODO: should use get_fullmv_from_mv instead of shifting
     best_mv.x          = me_mv_x >> 3;
     best_mv.y          = me_mv_y >> 3;
-    Mv subpel_start_mv = get_mv_from_fullmv(&best_mv);
+    Mv subpel_start_mv = SV1_get_mv_from_fullmv(&best_mv);
 
     int          not_used = 0;
     unsigned int pred_sse = 0; // not used

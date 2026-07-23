@@ -1101,6 +1101,9 @@ static void write_warp_ref_idx(FRAME_CONTEXT *ec_ctx, const MB_MODE_INFO *mbmi,
   assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
   assert(mbmi->max_num_warp_candidates <= MAX_WARP_REF_CANDIDATES);
 
+ // if( mbmi->warp_ref_idx == 2)
+ // printf("write_warp_ref_idx: warp_ref_idx=%d \n",  mbmi->warp_ref_idx);
+
   if (mbmi->max_num_warp_candidates <= 1) {
     return;
   }
@@ -1380,6 +1383,9 @@ static void write_warp_delta(const AV2_COMMON *cm, const MACROBLOCKD *xd,
   assert(!params->invalid);
   assert(mbmi->six_param_warp_model_flag ==
          get_default_six_param_flag(cm, mbmi));
+
+   //printf("write_warp_delta: warp_precision_idx=%d \n", mbmi->warp_precision_idx);
+
 
   avm_write_symbol(
       w, mbmi->warp_precision_idx,
@@ -2909,6 +2915,8 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             //     if (has_second_ref(mbmi))
             //       mbmi->num_proj_ref[1] = av2_findSamples(cm, xd, pts, pts_inref, 1);
             //   }
+
+            //if(mbmi->motion_mode == WARP_EXTEND)  printf(" warp extend \n");
 
             write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
             if (mbmi->motion_mode == WARP_DELTA)

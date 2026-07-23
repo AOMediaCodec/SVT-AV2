@@ -146,12 +146,12 @@ typedef struct {
     int row_max;
 } SubpelMvLimits;
 
-// static AVM_INLINE FULLPEL_MV get_fullmv_from_mv(const MV *subpel_mv) {
-//   const FULLPEL_MV full_mv = { (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->row),
-//                                (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(
-//                                    subpel_mv->col) };
-//   return full_mv;
-// }
+static AVM_INLINE FULLPEL_MV get_fullmv_from_mv(const MV *subpel_mv) {
+  const FULLPEL_MV full_mv = { (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(subpel_mv->row),
+                               (MV_COMP_DATA_TYPE)GET_MV_RAWPEL(
+                                   subpel_mv->col) };
+  return full_mv;
+}
 
 static AVM_INLINE void get_phase_from_mv(MV ref_mv, MV *sub_mv_offset,
                                          MvSubpelPrecision precision) {
@@ -174,11 +174,11 @@ static AVM_INLINE void get_phase_from_mv(MV ref_mv, MV *sub_mv_offset,
   }
 }
 
-// static AVM_INLINE MV get_mv_from_fullmv(const FULLPEL_MV *full_mv) {
-//   const MV subpel_mv = { (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->row),
-//                          (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->col) };
-//   return subpel_mv;
-// }
+static AVM_INLINE MV get_mv_from_fullmv(const FULLPEL_MV *full_mv) {
+  const MV subpel_mv = { (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->row),
+                         (MV_COMP_DATA_TYPE)GET_MV_SUBPEL(full_mv->col) };
+  return subpel_mv;
+}
 
 // static AVM_INLINE void convert_fullmv_to_mv(int_mv *mv) {
 //   mv->as_mv = get_mv_from_fullmv(&mv->as_fullmv);
@@ -514,15 +514,15 @@ static const WarpedMotionParams default_warp_params = {
 // #define GM_TRANS_MIN -GM_TRANS_MAX
 // #define GM_ALPHA_MIN -GM_ALPHA_MAX
 
-// static INLINE int block_center_x(int mi_col, BLOCK_SIZE bs) {
-//   const int bw = block_size_wide[bs];
-//   return mi_col * MI_SIZE + bw / 2 - 1;
-// }
+static INLINE int block_center_x(int mi_col, BLOCK_SIZE bs) {
+  const int bw = block_size_wide[bs];
+  return mi_col * MI_SIZE + bw / 2 - 1;
+}
 
-// static INLINE int block_center_y(int mi_row, BLOCK_SIZE bs) {
-//   const int bh = block_size_high[bs];
-//   return mi_row * MI_SIZE + bh / 2 - 1;
-// }
+static INLINE int block_center_y(int mi_row, BLOCK_SIZE bs) {
+  const int bh = block_size_high[bs];
+  return mi_row * MI_SIZE + bh / 2 - 1;
+}
 
 static INLINE int convert_to_trans_prec(MvSubpelPrecision precision, int coor) {
   if (precision > MV_PRECISION_QTR_PEL)

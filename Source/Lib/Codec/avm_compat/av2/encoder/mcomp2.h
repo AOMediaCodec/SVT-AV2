@@ -591,12 +591,12 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
                       // warp_mode_info_array *prev_best_models,
                        WARP_CANDIDATE *warp_param_stack);
 
-//int av2_refine_mv_for_base_param_warp_model(
-//    const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
-//    const MB_MODE_INFO_EXT *mbmi_ext,
-//    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
-//    WARP_SEARCH_METHOD search_method, int num_iterations);
-//
+int av2_refine_mv_for_base_param_warp_model(
+   const AV2_COMMON *const cm, MACROBLOCKD *xd, MB_MODE_INFO *mbmi,
+   //const MB_MODE_INFO_EXT *mbmi_ext,
+   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
+   /*WARP_SEARCH_METHOD search_method,*/ int num_iterations);
+
 //void av2_refine_mv_for_warp_extend(const AV2_COMMON *cm, MACROBLOCKD *xd,
 //                                   const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
 //                                   bool neighbor_is_above, BLOCK_SIZE bsize,
