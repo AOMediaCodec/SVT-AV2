@@ -1645,6 +1645,105 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     // update the total number of candidates injected
     (*candidate_total_cnt) = cand_total_cnt;
 }
+static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx, uint32_t* cand_total_cnt) {
+    BlkStruct*             blk_ptr    = ctx->blk_ptr;
+    uint32_t               cand_idx   = *cand_total_cnt;
+    ModeDecisionCandidate* cand_array = ctx->fast_cand_array;
+    AV2_COMMON* cm = pcs->ppcs->av2_cm;
+    MACROBLOCK* const  x   = ctx->av2x;
+    MACROBLOCKD* const xd = &x->e_mbd;
+    MB_MODE_INFO* mi0org = SAVE_MI0(xd);
+    int mi_row = xd->mi_row;
+    int mi_col = xd->mi_col;
+    BLOCK_SIZE bsize = mi0org->sb_type[xd->tree_type == CHROMA_PART];
+    
+
+    for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
+        MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
+        MvReferenceFrame rf[2];
+        av1_set_ref_frame(rf, ref_pair);
+
+        //single ref/list
+        if (rf[1] == SV1_NONE_FRAME) {
+            MvReferenceFrame frame_type = rf[0];
+            uint8_t          list_idx   = get_list_idx(rf[0]);
+            uint8_t          ref_idx    = get_ref_frame_idx(rf[0]);
+            // Always consider the 2 closet ref frames (i.e. ref_idx=0) @ MVP cand generation
+            if (!svt_aom_is_valid_unipred_ref(ctx, MIN(TOT_INTER_GROUP - 1, NRST_NEAR_GROUP), list_idx, ref_idx)) {
+                continue;
+            }
+
+           
+            uint8_t            to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
+            MV_REFERENCE_FRAME av2_rf[2]           = {to_inject_ref_type2, NONE_FRAME};
+           
+            {
+                assert(list_idx == 0 || list_idx == 1);
+        
+                int max_warp_ref_idx = xd->valid_num_warp_candidates[to_inject_ref_type2];           
+                for (int warp_ref_idx = 0; warp_ref_idx < max_warp_ref_idx;  warp_ref_idx++){   
+
+                    ModeDecisionCandidate* cand       = &cand_array[cand_idx];
+                    cand->block_mi.mode               = SV1_NEARMV;
+                    cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
+                    cand->block_mi.use_intrabc        = 0;
+                    cand->skip_mode_allowed           = false;
+                    cand->drl_index                   = 0;
+                    cand->block_mi.ref_frame[0]       = rf[0];
+                    cand->block_mi.ref_frame[1]       = rf[1];
+                   
+                    cand->block_mi.is_interintra_used = 0;
+                    cand->block_mi.num_proj_ref       = ctx->wm_sample_info[frame_type].num;                    
+
+                    cand->mbmi                 = cand_array[0].mbmi;
+                    SET_MI0(xd, &cand->mbmi);
+                    cand->mbmi.mode            = WARPMV;    
+                    cand->mbmi.motion_mode     = WARP_DELTA;
+                    cand->mbmi.ref_frame[0]    = to_inject_ref_type2;
+                    cand->mbmi.ref_frame[1]    = NONE_FRAME;
+                    cand->mbmi.ref_mv_idx[0] = 0;
+                    cand->mbmi.warpmv_with_mvd_flag = 0;
+                    cand->mbmi.warp_inter_intra = 0;
+
+                    cand->mbmi.max_num_warp_candidates = MAX_WARP_REF_CANDIDATES;
+                    cand->mbmi.warp_ref_idx = warp_ref_idx;
+                    cand->mbmi.wm_params[0] = xd->warp_param_stack[to_inject_ref_type2][cand->mbmi.warp_ref_idx].wm_params;
+                    WarpedMotionParams  *ref_warp_model = &cand->mbmi.wm_params[0];
+                    cand->mbmi.mv[0]  = get_mv_from_wrl(xd, ref_warp_model,
+                            !cand->mbmi.warpmv_with_mvd_flag
+                                ? MV_PRECISION_ONE_EIGHTH_PEL
+                                : cand->mbmi.pb_mv_precision,
+                            bsize, xd->mi_col, xd->mi_row);
+
+                    Mv to_inj_mv;    //we are getting the mv from the WRL model
+                    to_inj_mv.x                   = cand->mbmi.mv[0].as_mv.col;
+                    to_inj_mv.y                   = cand->mbmi.mv[0].as_mv.row;
+                    cand->block_mi.mv[0].as_int   = to_inj_mv.as_int;
+                    //if (ctx->injected_mv_count == 0 ||
+                    //     mv_is_already_injected(ctx, to_inj_mv, to_inj_mv, frame_type) == false)
+                   {
+
+                        av2_reduce_warp_model(ref_warp_model);
+                        av2_get_shear_params(ref_warp_model, NULL );
+                        ref_warp_model->invalid = 0;
+                        av2_set_warp_translation(mi_row, mi_col, bsize, cand->mbmi.mv[0].as_mv, ref_warp_model);
+                        assign_warpmv(cm, xd->submi, bsize, ref_warp_model, mi_row, mi_col, 0);
+                    
+                        INC_MD_CAND_CNT(cand_idx, pcs->ppcs->max_can_count);
+                        RESTORE_MI0(xd, mi0org);
+                        //ctx->injected_mvs[ctx->injected_mv_count][0].as_int = to_inj_mv.as_int;
+                        //ctx->injected_ref_types[ctx->injected_mv_count]     = frame_type;
+                        //++ctx->injected_mv_count;
+                    }
+                }
+            }
+                 
+        }
+    }
+    RESTORE_MI0(xd, mi0org);
+    //update tot Candidate count
+    *cand_total_cnt = cand_idx;
+}
 
 static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                            uint32_t* candidate_total_cnt) {
@@ -3194,9 +3293,10 @@ SvtErrorType generate_md_stage_0_cand(PictureControlSet* pcs, ModeDecisionContex
 #if INJ_AV2_NEW_CANDS
         if (slice_type != I_SLICE) {
             av2_inject_skip_mode_candidates(pcs, ctx, &cand_total_cnt);
-            av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 0);  //CHKN-WP-TEMP
+            av2_inject_near_candidates(pcs, ctx, &cand_total_cnt, 1);  //CHKN-WP-TEMP
             av2_inject_new_candidates(pcs, ctx, &cand_total_cnt, 1);   //CHKN-WP-TEMP
             av2_inject_new_near_candidates(pcs, ctx, &cand_total_cnt);   //CHKN-WP-TEMP
+            av2_inject_warp_candidates(pcs, ctx, &cand_total_cnt);
             av2_inject_warp_new_candidates(pcs, ctx, &cand_total_cnt);
             if (ctx->bipred3x3_ctrls.enabled) {
                 av2_bipred_3x3_candidates_injection(pcs, ctx, &cand_total_cnt);

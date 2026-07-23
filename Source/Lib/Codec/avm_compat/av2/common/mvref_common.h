@@ -311,17 +311,17 @@ static INLINE int_mv get_block_mv(const MB_MODE_INFO* candidate, const SUBMB_INF
 
 // return derive MV from the ref_warp_model
 // ref_warp_model is extracted from the WRL listb before calling this function
-// static INLINE int_mv get_mv_from_wrl(const MACROBLOCKD *xd,
-//                                      const WarpedMotionParams *ref_warp_model,
-//                                      MvSubpelPrecision pb_mv_precision,
-//                                      BLOCK_SIZE bsize, int mi_col, int mi_row) {
-//   int_mv mv;
-//   assert(ref_warp_model);
-//   mv = get_warp_motion_vector(xd, ref_warp_model, pb_mv_precision, bsize,
-//                               mi_col, mi_row);
-//   return mv;
-// }
-//
+static INLINE int_mv get_mv_from_wrl(const MACROBLOCKD *xd,
+                                     const WarpedMotionParams *ref_warp_model,
+                                     MvSubpelPrecision pb_mv_precision,
+                                     BLOCK_SIZE bsize, int mi_col, int mi_row) {
+  int_mv mv;
+  assert(ref_warp_model);
+  mv = get_warp_motion_vector(xd, ref_warp_model, pb_mv_precision, bsize,
+                              mi_col, mi_row);
+  return mv;
+}
+
 // Checks that the given mi_row, mi_col and search point
 // are inside the borders of the tile.
 static INLINE int is_inside(const TileInfo* const tile, int mi_col, int mi_row, const POSITION* mi_pos) {
