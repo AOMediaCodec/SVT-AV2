@@ -514,3 +514,271 @@ jobs:
         run: |
           echo "akiyo_m2=$(sha256sum test-pr-Darwin-Release-8bit-m2.ivf | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           echo "akiyo_m8=$(sha256sum test-pr-Darwin-Release-8bit-m8.ivf | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+
+  windows-msvc-release:
+    name: Windows (MSVC, Release)
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 120
+    env:
+      CFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1
+      CXXFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up MSVC problem matcher
+        uses: ammaraskar/msvc-problem-matcher@541aa4360062d76d9620af6b8bd35cfa0c5ef19f
+      - name: Configure CMake
+        run: |
+          $env:PATH = "C:\Program Files\NASM;$env:PATH"
+          cmake -S . -B Build -G "Visual Studio 16 2019" -A x64 `
+            -DREPRODUCIBLE_BUILDS=ON `
+            -DBUILD_SHARED_LIBS=ON `
+            -DBUILD_TESTING=OFF
+      - name: Build
+        run: cmake --build Build --config Release --parallel
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: svtav2-bin-windows-msvc-release
+          path: |
+            Bin/Release/SvtAv2EncApp.exe
+            Bin/Release/SvtAv2Enc.dll
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 9
+          overwrite: true
+
+  windows-msvc-enc-test:
+    name: Windows Enc Test (MSVC)
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 120
+    needs:
+      - windows-msvc-release
+    outputs:
+      akiyo_m2: ${{ steps.hashes.outputs.akiyo_m2 }}
+      akiyo_m8: ${{ steps.hashes.outputs.akiyo_m8 }}
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: svtav2-bin-windows-msvc-release
+          path: Bin/Release/
+      - name: Check home directory for akiyo
+        id: home-akiyo
+        run: |
+          $homeZst = "$HOME/akiyo_cif.y4m.zst"
+          if (Test-Path $homeZst) {
+            Write-Host "Found akiyo input in home directory."
+            Copy-Item $homeZst akiyo_cif.y4m.zst
+            "found=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "found=false" >> $env:GITHUB_OUTPUT
+          }
+      - name: Restore akiyo test input from cache
+        if: steps.home-akiyo.outputs.found != 'true'
+        id: cache-akiyo
+        uses: actions/cache/restore@v5.0.3
+        with:
+          path: akiyo_cif.y4m.zst
+          key: akiyo-cif-y4m
+          enableCrossOsArchive: true
+      - name: Decompress cached akiyo input
+        if: steps.home-akiyo.outputs.found == 'true' || steps.cache-akiyo.outputs.cache-hit == 'true'
+        run: zstd -df akiyo_cif.y4m.zst
+      - name: Download akiyo input from derf
+        run: |
+          if (-not (Test-Path akiyo_cif.y4m)) {
+            Write-Host "Downloading akiyo_cif.y4m from derf ..."
+            Invoke-WebRequest -Uri https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m -OutFile akiyo_cif.y4m
+          }
+      - name: Run encoding tests
+        run: |
+          .\Bin\Release\SvtAv2EncApp.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-Release-8bit-m2.ivf
+          .\Bin\Release\SvtAv2EncApp.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-Release-8bit-m8.ivf
+      - name: Save akiyo input to home and cache
+        if: always()
+        run: |
+          if (-not (Test-Path akiyo_cif.y4m.zst)) {
+            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o akiyo_cif.y4m.zst
+          }
+          $homeZst = "$HOME/akiyo_cif.y4m.zst"
+          if (-not (Test-Path $homeZst)) {
+            Copy-Item akiyo_cif.y4m.zst $homeZst
+          }
+      - name: Cache akiyo input
+        if: steps.cache-akiyo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5.0.3
+        with:
+          path: akiyo_cif.y4m.zst
+          key: ${{ steps.cache-akiyo.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
+      - name: Cache AVM decoder
+        id: avm-cache
+        uses: actions/cache@v5.0.3
+        with:
+          path: avm/install
+          key: avm-decoder-${{ runner.os }}-${{ runner.arch }}-msvc-${{ env.AVM_TAG }}
+      - name: Build AVM decoder
+        if: steps.avm-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "${env:AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
+          cmake -S avm/src -B avm/build -G "Visual Studio 16 2019" -A x64 `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCONFIG_AV2_ENCODER=0 `
+            -DENABLE_TESTS=0 -DENABLE_DOCS=0 -DENABLE_TESTDATA=0 `
+            -DENABLE_EXAMPLES=1 -DENABLE_TOOLS=0
+          cmake --build avm/build --config Release --target avmdec --parallel
+          New-Item -ItemType Directory -Path avm/install -Force | Out-Null
+          $avmdec = Get-ChildItem -Path avm/build -Recurse -Filter avmdec.exe | Select-Object -First 1
+          Copy-Item -Path $avmdec.FullName -Destination avm/install/avmdec.exe
+      - name: Decode bitstreams with AVM
+        run: |
+          foreach ($bitstream in @("test-pr-Windows-Release-8bit-m2.ivf", "test-pr-Windows-Release-8bit-m8.ivf")) {
+            Write-Host "Decoding $bitstream ..."
+            $output = $bitstream -replace '\.ivf$','.dec.y4m'
+            .\avm\install\avmdec.exe --summary -o $output $bitstream
+          }
+      - name: Hash IVF outputs
+        id: hashes
+        run: |
+          $m2 = (Get-FileHash -Path test-pr-Windows-Release-8bit-m2.ivf -Algorithm SHA256).Hash.ToLowerInvariant()
+          $m8 = (Get-FileHash -Path test-pr-Windows-Release-8bit-m8.ivf -Algorithm SHA256).Hash.ToLowerInvariant()
+          "akiyo_m2=$m2" >> $env:GITHUB_OUTPUT
+          "akiyo_m8=$m8" >> $env:GITHUB_OUTPUT
+
+  windows-ucrt64-release:
+    name: Windows (mingw-w64 ucrt, Release)
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up GCC problem matcher
+        uses: ammaraskar/gcc-problem-matcher@cb2e3f949c41b7818628f35f8484a9b0acf90cf9
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: >-
+            ccache
+            cmake
+            gcc
+            nasm
+            ninja
+            zstd
+      - name: Restore ccache
+        id: cache
+        uses: actions/cache/restore@v5.0.3
+        with:
+          path: .ccache
+          key: ${{ runner.os }}-svtav2-windows-ucrt64-release-${{ hashFiles('**/CMakeLists.txt','**/*.cmake','Source/**','test/**','third_party/**','**/*.patch') }}
+          restore-keys: ${{ runner.os }}-svtav2-windows-ucrt64-release-
+      - name: Configure CMake
+        env:
+          CC: gcc
+          CXX: g++
+          CFLAGS: -Wshadow -pipe
+          CXXFLAGS: -Wshadow -pipe
+          LDFLAGS: -static -static-libgcc -static-libstdc++ -Wshadow -pipe
+        run: |
+          export CCACHE_DIR="$PWD/.ccache"
+          export CCACHE_COMPRESS=1
+          cmake -S . -B Build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DREPRODUCIBLE_BUILDS=ON \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build
+        run: |
+          export CCACHE_DIR="$PWD/.ccache"
+          cmake --build Build --parallel
+          ccache -s
+      - name: Save ccache
+        uses: actions/cache/save@v5.0.3
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: .ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: svtav2-bin-windows-ucrt64-release
+          path: Bin/Release/SvtAv2EncApp.exe
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 9
+          overwrite: true
+
+  windows-ucrt64-enc-test:
+    name: Windows Enc Test (mingw-w64 ucrt)
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 60
+    needs:
+      - windows-ucrt64-release
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: svtav2-bin-windows-ucrt64-release
+          path: Bin/Release/
+      - name: Check home directory for akiyo
+        id: home-akiyo
+        run: |
+          $homeZst = "$HOME/akiyo_cif.y4m.zst"
+          if (Test-Path $homeZst) {
+            Write-Host "Found akiyo input in home directory."
+            Copy-Item $homeZst akiyo_cif.y4m.zst
+            "found=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "found=false" >> $env:GITHUB_OUTPUT
+          }
+      - name: Restore akiyo test input from cache
+        if: steps.home-akiyo.outputs.found != 'true'
+        id: cache-akiyo
+        uses: actions/cache/restore@v5.0.3
+        with:
+          path: akiyo_cif.y4m.zst
+          key: akiyo-cif-y4m
+          enableCrossOsArchive: true
+      - name: Decompress cached akiyo input
+        if: steps.home-akiyo.outputs.found == 'true' || steps.cache-akiyo.outputs.cache-hit == 'true'
+        run: zstd -df akiyo_cif.y4m.zst
+      - name: Download akiyo input from derf
+        run: |
+          if (-not (Test-Path akiyo_cif.y4m)) {
+            Write-Host "Downloading akiyo_cif.y4m from derf ..."
+            Invoke-WebRequest -Uri https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m -OutFile akiyo_cif.y4m
+          }
+      - name: Run encoding tests
+        run: |
+          .\Bin\Release\SvtAv2EncApp.exe --preset 2 -i akiyo_cif.y4m -n 17 -b test-pr-Windows-ucrt64-Release-8bit-m2.ivf
+          .\Bin\Release\SvtAv2EncApp.exe --preset 8 -i akiyo_cif.y4m -n 120 -b test-pr-Windows-ucrt64-Release-8bit-m8.ivf
+      - name: Save akiyo input to home and cache
+        if: always()
+        run: |
+          if (-not (Test-Path akiyo_cif.y4m.zst)) {
+            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o akiyo_cif.y4m.zst
+          }
+          $homeZst = "$HOME/akiyo_cif.y4m.zst"
+          if (-not (Test-Path $homeZst)) {
+            Copy-Item akiyo_cif.y4m.zst $homeZst
+          }
+      - name: Cache akiyo input
+        if: steps.cache-akiyo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5.0.3
+        with:
+          path: akiyo_cif.y4m.zst
+          key: ${{ steps.cache-akiyo.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
