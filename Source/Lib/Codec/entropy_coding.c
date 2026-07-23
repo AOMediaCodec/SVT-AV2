@@ -1116,12 +1116,12 @@ static void write_warp_ref_idx(FRAME_CONTEXT *ec_ctx, const MB_MODE_INFO *mbmi,
   }
 }
 
-// static void write_warpmv_with_mvd_flag(FRAME_CONTEXT *ec_ctx,
-//                                        const MB_MODE_INFO *mbmi,
-//                                        avm_writer *w) {
-//   avm_write_symbol(w, mbmi->warpmv_with_mvd_flag,
-//                    ec_ctx->warpmv_with_mvd_flag_cdf, 2);
-// }
+static void write_warpmv_with_mvd_flag(FRAME_CONTEXT *ec_ctx,
+                                       const MB_MODE_INFO *mbmi,
+                                       avm_writer *w) {
+  avm_write_symbol(w, mbmi->warpmv_with_mvd_flag,
+                   ec_ctx->warpmv_with_mvd_flag_cdf, 2);
+}
 
 // // Write scale mode flag for joint mvd coding mode
 // static AVM_INLINE void write_jmvd_scale_mode(MACROBLOCKD *xd, avm_writer *w,
@@ -2862,6 +2862,9 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
         mode_ctx = mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
 
+        if(mode==WARPMV) {
+           // printf("pack_inter_mode_mvs: order_hint=%d, mode=%d, ref_frame[0]=%d, ref_frame[1]=%d\n", cm->current_frame.order_hint, mbmi->mode, mbmi->ref_frame[0], mbmi->ref_frame[1]);
+        }
         const int jmvd_base_ref_list = 0; //CHKN TEMP  get_joint_mvd_base_ref_list(cm, mbmi);
         // If segment skip is not enabled code the mode.
         if (!segfeature_active(seg, segment_id, SEG_LVL_SKIP)) {
@@ -2922,11 +2925,12 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             if (mbmi->motion_mode == WARP_DELTA)
                 write_warp_ref_idx(xd->tile_ctx, mbmi, w);
 
-            //   if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
-            //     write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
-            //   } else {
-            //     assert(mbmi->warpmv_with_mvd_flag == 0);
-            //   }
+            if (allow_warpmv_with_mvd_coding(cm, mbmi)) {               
+                assert(mbmi->warpmv_with_mvd_flag == 0);
+                write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
+            } else {
+                assert(mbmi->warpmv_with_mvd_flag == 0);
+            }
 
             //  write_jmvd_scale_mode(xd, w, mbmi);
 
@@ -3041,25 +3045,25 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
           write_warp_delta(cm, xd, mbmi, mbmi_ext_frame, w);
         }
 
-        // if (allow_warp_inter_intra(mbmi)) {
-        //   const int bsize_group = size_group_lookup[bsize];
-        //   avm_write_symbol(w, mbmi->warp_inter_intra,
-        //                    xd->tile_ctx->warp_interintra_cdf[bsize_group], 2);
+        if (allow_warp_inter_intra(mbmi)) {
+            const int bsize_group = size_group_lookup[bsize];
+            avm_write_symbol(w, mbmi->warp_inter_intra,
+                            xd->tile_ctx->warp_interintra_cdf[bsize_group], 2);
 
-        //   if (mbmi->warp_inter_intra) {
-        //     avm_write_symbol(w, mbmi->interintra_mode,
-        //                      xd->tile_ctx->interintra_mode_cdf[bsize_group],
-        //                      INTERINTRA_MODES);
-        //     if (av2_is_wedge_used(bsize)) {
-        //       avm_write_symbol(w, mbmi->use_wedge_interintra,
-        //                        xd->tile_ctx->wedge_interintra_cdf, 2);
-        //       if (mbmi->use_wedge_interintra) {
-        //         write_wedge_mode(w, xd->tile_ctx, bsize,
-        //                          mbmi->interintra_wedge_index);
-        //       }
-        //     }
-        //   }
-        // }
+            if (mbmi->warp_inter_intra) {
+                // avm_write_symbol(w, mbmi->interintra_mode,
+                //                 xd->tile_ctx->interintra_mode_cdf[bsize_group],
+                //                 INTERINTRA_MODES);
+                // if (av2_is_wedge_used(bsize)) {
+                //     avm_write_symbol(w, mbmi->use_wedge_interintra,
+                //                     xd->tile_ctx->wedge_interintra_cdf, 2);
+                //     if (mbmi->use_wedge_interintra) {
+                //         write_wedge_mode(w, xd->tile_ctx, bsize,
+                //                         mbmi->interintra_wedge_index);
+                //     }
+                // }
+            }
+        }
 
         // if (!mbmi->skip_mode) {
         //   write_refinemv_flag(cm, xd, w, bsize);
@@ -3596,15 +3600,15 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
 
 
     int do_print = 0;
-    if(pcs->picture_number == 16 /*&& mi_row == 0 && mi_col == 4*/) {
+    if(pcs->picture_number == 2 && mi_row == 28 && mi_col == 60) {
         do_print = 0;
     }
     
     if(do_print)
         printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
 
-    if(mbmi->mode == WARP_NEWMV){
-     // printf("WARP_NEWMV block  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n", pcs->picture_number, mi_row, mi_col, bsize);
+    if(mbmi->mode == WARPMV){
+     //printf("WARPMV block  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n", pcs->picture_number, mi_row, mi_col, bsize);
     }
 
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
