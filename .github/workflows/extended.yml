@@ -490,20 +490,20 @@ jobs:
       matrix:
         include:
           # - passes: 2
-            # rc: ""
-            # ref_scale: ""
+          # rc: ""
+          # ref_scale: ""
           # - passes: ""
-            # rc: "--rc 1 --tbr 500"
-            # ref_scale: "--resize-mode 0"
+          # rc: "--rc 1 --tbr 500"
+          # ref_scale: "--resize-mode 0"
           # - passes: ""
-            # rc: "--rc 1 --tbr 500"
-            # ref_scale: "--resize-mode 1"
+          # rc: "--rc 1 --tbr 500"
+          # ref_scale: "--resize-mode 1"
           # - passes: ""
-            # rc: "--rc 1 --tbr 500"
-            # ref_scale: "--resize-mode 2"
+          # rc: "--rc 1 --tbr 500"
+          # ref_scale: "--resize-mode 2"
           # - passes: ""
-            # rc: "--rc 1 --tbr 500"
-            # ref_scale: "--resize-mode 3"
+          # rc: "--rc 1 --tbr 500"
+          # ref_scale: "--resize-mode 3"
           - passes: ""
             rc: "-q 35"
             ref_scale: "--resize-mode 0"
@@ -531,3 +531,103 @@ jobs:
             -i akiyo_cif.y4m \
             ${RC} -n 10 --lp 7 -b test1.ivf \
             ${REF_SCALE}
+
+  windows-msvc-debug-unittests:
+    name: Windows (MSVC, RelWithDebInfo, Unit Tests)
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 120
+    env:
+      CFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1
+      CXXFLAGS: /WX /D_CRT_SECURE_NO_WARNINGS=1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up MSVC problem matcher
+        uses: ammaraskar/msvc-problem-matcher@541aa4360062d76d9620af6b8bd35cfa0c5ef19f
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\Program Files\NASM;$env:PATH"
+          cmake -S . -B Build -G "Visual Studio 16 2019" -A x64 `
+            -DREPRODUCIBLE_BUILDS=ON `
+            -DBUILD_SHARED_LIBS=ON `
+            -DBUILD_TESTING=ON `
+            -DBUILD_APPS=OFF
+      - name: Build unit tests
+        shell: pwsh
+        run: cmake --build Build --config RelWithDebInfo --target SvtAv2UnitTests --parallel
+      - name: Upload unit test artifacts
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: windows-unit-test-artifacts
+          path: |
+            Bin/RelWithDebInfo/*.exe
+            Bin/RelWithDebInfo/*.dll
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 9
+          overwrite: true
+
+  windows-msvc-unit-tests:
+    name: Windows Unit Tests (MSVC, shard ${{ matrix.shard }})
+    timeout-minutes: 60
+    needs:
+      - windows-msvc-debug-unittests
+      - prep-gtest-parallel
+      - prep-test-vectors
+    runs-on: [self-hosted, windows]
+    strategy:
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      fail-fast: true
+    env:
+      TOTAL_SHARDS: 16
+    steps:
+      - name: Download unit test artifacts
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: windows-unit-test-artifacts
+          path: Bin/RelWithDebInfo/
+      # on windows, gtest-parallel expects the cache to be at
+      # %LOCALAPPDATA%/gtest-parallel, we need to restore and save to a
+      # local folder first since
+      - name: Restore cached test times
+        id: cache
+        uses: actions/cache/restore@v5.0.3
+        with:
+          path: ~/.cache/gtest-parallel
+          key: test-times-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/CMakeLists.txt') }}-${{ matrix.shard }}
+      - name: Download gtest_parallel.py
+        uses: actions/cache/restore@v5.0.3
+        with:
+          key: ${{ needs.prep-gtest-parallel.outputs.gtest-parallel-cache-key }}
+          path: gtest_parallel.py
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+      - name: Prepare test vectors
+        uses: actions/cache/restore@v5.0.3
+        with:
+          path: vectors
+          key: ${{ needs.prep-test-vectors.outputs.test-vectors-cache-key }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+      - name: Run tests shard
+        shell: pwsh
+        run: |
+          $env:SVT_AV2_TEST_VECTOR_PATH = "${{ github.workspace }}\vectors"
+          New-Item -ItemType Directory -Path "$env:USERPROFILE\.cache\gtest-parallel", reports -Force | Out-Null
+          python gtest_parallel.py `
+            --print_test_times `
+            --shard_index=${{ matrix.shard }} `
+            --shard_count=${{ env.TOTAL_SHARDS }} `
+            Bin/RelWithDebInfo/SvtAv2UnitTests.exe `
+            -- --gtest_output="xml:reports/{#}.xml"
+      - name: Save test times cache
+        uses: actions/cache/save@v5.0.3
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/gtest-parallel
+          key: ${{ steps.cache.outputs.cache-primary-key }}
