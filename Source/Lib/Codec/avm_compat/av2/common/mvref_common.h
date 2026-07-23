@@ -39,121 +39,121 @@ typedef struct position {
 #define MAX_OFFSET_HEIGHT_LOG2 (MAX_OFFSET_HEIGHT >> TMVP_MI_SZ_LOG2)
 #define MAX_OFFSET_WIDTH_LOG2 (MAX_OFFSET_WIDTH >> TMVP_MI_SZ_LOG2)
 
-// static AVM_INLINE int get_mf_sb_size_log2(int sb_size, int mib_size_log2,
-//                                           int tmvp_sample_step) {
-//   (void)mib_size_log2;
-//
-//   int mi_size_log2 = INT_MIN;
-//   if (sb_size <= 64 || tmvp_sample_step == 1) {
-//     mi_size_log2 = mi_size_high_log2[BLOCK_64X64];
-//   } else {
-//     mi_size_log2 = mi_size_high_log2[BLOCK_128X128];
-//   }
-//   return mi_size_log2 + MI_SIZE_LOG2;
-// }
-//
-// static AVM_INLINE int get_block_position(const AV2_COMMON *cm, int *mi_r,
-//                                          int *mi_c, int blk_row, int blk_col,
-//                                          MV mv, int sign_bias) {
-//   const int sb_tmvp_size = cm->tmvp_proc_size;
-//   const int sb_tmvp_size_log2 = cm->tmvp_proc_sizel2;
-//   const int base_blk_row = (blk_row >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
-//   const int base_blk_col = (blk_col >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
-//
-//   // The motion vector in units of 1/8-pel
-//   const int shift = (3 + TMVP_MI_SZ_LOG2);
-//   const int row_offset =
-//       (mv.row >= 0) ? (mv.row >> shift) : -((-mv.row) >> shift);
-//   const int col_offset =
-//       (mv.col >= 0) ? (mv.col >> shift) : -((-mv.col) >> shift);
-//
-//   const int row =
-//       (sign_bias == 1) ? blk_row - row_offset : blk_row + row_offset;
-//   const int col =
-//       (sign_bias == 1) ? blk_col - col_offset : blk_col + col_offset;
-//
-//   if (row < 0 || row >= (cm->mi_params.mi_rows >> TMVP_SHIFT_BITS) || col < 0 ||
-//       col >= (cm->mi_params.mi_cols >> TMVP_SHIFT_BITS))
-//     return 0;
-//
-//   if (row < base_blk_row - MAX_OFFSET_HEIGHT_LOG2 ||
-//       row >= base_blk_row + sb_tmvp_size + MAX_OFFSET_HEIGHT_LOG2 ||
-//       col < base_blk_col - cm->tmvp_col_offset ||
-//       col >= base_blk_col + sb_tmvp_size + cm->tmvp_col_offset)
-//     return 0;
-//
-//   *mi_r = row;
-//   *mi_c = col;
-//
-//   return 1;
-// }
-//
-// static AVM_INLINE void get_proc_size_and_offset(AV2_COMMON *cm) {
-//   const SequenceHeader *const seq_params = &cm->seq_params;
-//   const int sb_size = block_size_high[seq_params->sb_size];
-//   const int mf_sb_size_log2 =
-//       get_mf_sb_size_log2(sb_size, cm->mib_size_log2, cm->tmvp_sample_step);
-//   const int mf_sb_size = (1 << mf_sb_size_log2);
-//   const int sb_tmvp_size = (mf_sb_size >> TMVP_MI_SZ_LOG2);
-//
-//   cm->tmvp_proc_size = sb_tmvp_size;
-//   cm->tmvp_proc_sizel2 = mf_sb_size_log2 - TMVP_MI_SZ_LOG2;
-//
-//   if (cm->tmvp_sample_step > 1) {
-//     cm->tmvp_row_offset = 0;
-//     cm->tmvp_col_offset = sb_tmvp_size;
-//   } else {
-//     cm->tmvp_row_offset = 0;
-//     cm->tmvp_col_offset = (sb_tmvp_size >> 1);
-//   }
-// }
-//
-// static AVM_INLINE int check_block_position(const AV2_COMMON *cm, int row,
-//                                            int col, int blk_row, int blk_col) {
-//   const int sb_tmvp_size = cm->tmvp_proc_size;
-//   const int sb_tmvp_size_log2 = cm->tmvp_proc_sizel2;
-//   const int base_blk_row = (blk_row >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
-//   const int base_blk_col = (blk_col >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
-//
-//   if (row < 0 || row >= (cm->mi_params.mi_rows >> TMVP_SHIFT_BITS) || col < 0 ||
-//       col >= (cm->mi_params.mi_cols >> TMVP_SHIFT_BITS))
-//     return 0;
-//
-//   if (row < base_blk_row - MAX_OFFSET_HEIGHT_LOG2 ||
-//       row >= base_blk_row + sb_tmvp_size + MAX_OFFSET_HEIGHT_LOG2 ||
-//       col < base_blk_col - cm->tmvp_col_offset ||
-//       col >= base_blk_col + sb_tmvp_size + cm->tmvp_col_offset)
-//     return 0;
-//
-//   return 1;
-// }
-//
-// static AVM_INLINE int get_block_position_no_constraint(const AV2_COMMON *cm,
-//                                                        int *mi_r, int *mi_c,
-//                                                        int blk_row, int blk_col,
-//                                                        MV mv, int sign_bias) {
-//   // The motion vector in units of 1/8-pel
-//   const int shift = (3 + TMVP_MI_SZ_LOG2);
-//   const int row_offset =
-//       (mv.row >= 0) ? (mv.row >> shift) : -((-mv.row) >> shift);
-//   const int col_offset =
-//       (mv.col >= 0) ? (mv.col >> shift) : -((-mv.col) >> shift);
-//
-//   const int row =
-//       (sign_bias == 1) ? blk_row - row_offset : blk_row + row_offset;
-//   const int col =
-//       (sign_bias == 1) ? blk_col - col_offset : blk_col + col_offset;
-//
-//   if (row < 0 || row >= (cm->mi_params.mi_rows >> TMVP_SHIFT_BITS) || col < 0 ||
-//       col >= (cm->mi_params.mi_cols >> TMVP_SHIFT_BITS))
-//     return 0;
-//
-//   *mi_r = row;
-//   *mi_c = col;
-//
-//   return 1;
-// }
-//
+static AVM_INLINE int get_mf_sb_size_log2(int sb_size, int mib_size_log2,
+                                          int tmvp_sample_step) {
+  (void)mib_size_log2;
+
+  int mi_size_log2 = INT_MIN;
+  if (sb_size <= 64 || tmvp_sample_step == 1) {
+    mi_size_log2 = mi_size_high_log2[BLOCK_64X64];
+  } else {
+    mi_size_log2 = mi_size_high_log2[BLOCK_128X128];
+  }
+  return mi_size_log2 + MI_SIZE_LOG2;
+}
+
+static AVM_INLINE int get_block_position(const AV2_COMMON *cm, int *mi_r,
+                                         int *mi_c, int blk_row, int blk_col,
+                                         MV mv, int sign_bias) {
+  const int sb_tmvp_size = cm->tmvp_proc_size;
+  const int sb_tmvp_size_log2 = cm->tmvp_proc_sizel2;
+  const int base_blk_row = (blk_row >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
+  const int base_blk_col = (blk_col >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
+
+  // The motion vector in units of 1/8-pel
+  const int shift = (3 + TMVP_MI_SZ_LOG2);
+  const int row_offset =
+      (mv.row >= 0) ? (mv.row >> shift) : -((-mv.row) >> shift);
+  const int col_offset =
+      (mv.col >= 0) ? (mv.col >> shift) : -((-mv.col) >> shift);
+
+  const int row =
+      (sign_bias == 1) ? blk_row - row_offset : blk_row + row_offset;
+  const int col =
+      (sign_bias == 1) ? blk_col - col_offset : blk_col + col_offset;
+
+  if (row < 0 || row >= (cm->mi_params.mi_rows >> TMVP_SHIFT_BITS) || col < 0 ||
+      col >= (cm->mi_params.mi_cols >> TMVP_SHIFT_BITS))
+    return 0;
+
+  if (row < base_blk_row - MAX_OFFSET_HEIGHT_LOG2 ||
+      row >= base_blk_row + sb_tmvp_size + MAX_OFFSET_HEIGHT_LOG2 ||
+      col < base_blk_col - cm->tmvp_col_offset ||
+      col >= base_blk_col + sb_tmvp_size + cm->tmvp_col_offset)
+    return 0;
+
+  *mi_r = row;
+  *mi_c = col;
+
+  return 1;
+}
+
+static AVM_INLINE void get_proc_size_and_offset(AV2_COMMON *cm) {
+  const SequenceHeader *const seq_params = &cm->seq_params;
+  const int sb_size = block_size_high[seq_params->sb_size];
+  const int mf_sb_size_log2 =
+      get_mf_sb_size_log2(sb_size, cm->mib_size_log2, cm->tmvp_sample_step);
+  const int mf_sb_size = (1 << mf_sb_size_log2);
+  const int sb_tmvp_size = (mf_sb_size >> TMVP_MI_SZ_LOG2);
+
+  cm->tmvp_proc_size = sb_tmvp_size;
+  cm->tmvp_proc_sizel2 = mf_sb_size_log2 - TMVP_MI_SZ_LOG2;
+
+  if (cm->tmvp_sample_step > 1) {
+    cm->tmvp_row_offset = 0;
+    cm->tmvp_col_offset = sb_tmvp_size;
+  } else {
+    cm->tmvp_row_offset = 0;
+    cm->tmvp_col_offset = (sb_tmvp_size >> 1);
+  }
+}
+
+static AVM_INLINE int check_block_position(const AV2_COMMON *cm, int row,
+                                           int col, int blk_row, int blk_col) {
+  const int sb_tmvp_size = cm->tmvp_proc_size;
+  const int sb_tmvp_size_log2 = cm->tmvp_proc_sizel2;
+  const int base_blk_row = (blk_row >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
+  const int base_blk_col = (blk_col >> sb_tmvp_size_log2) << sb_tmvp_size_log2;
+
+  if (row < 0 || row >= (cm->mi_params.mi_rows >> TMVP_SHIFT_BITS) || col < 0 ||
+      col >= (cm->mi_params.mi_cols >> TMVP_SHIFT_BITS))
+    return 0;
+
+  if (row < base_blk_row - MAX_OFFSET_HEIGHT_LOG2 ||
+      row >= base_blk_row + sb_tmvp_size + MAX_OFFSET_HEIGHT_LOG2 ||
+      col < base_blk_col - cm->tmvp_col_offset ||
+      col >= base_blk_col + sb_tmvp_size + cm->tmvp_col_offset)
+    return 0;
+
+  return 1;
+}
+
+static AVM_INLINE int get_block_position_no_constraint(const AV2_COMMON *cm,
+                                                       int *mi_r, int *mi_c,
+                                                       int blk_row, int blk_col,
+                                                       MV mv, int sign_bias) {
+  // The motion vector in units of 1/8-pel
+  const int shift = (3 + TMVP_MI_SZ_LOG2);
+  const int row_offset =
+      (mv.row >= 0) ? (mv.row >> shift) : -((-mv.row) >> shift);
+  const int col_offset =
+      (mv.col >= 0) ? (mv.col >> shift) : -((-mv.col) >> shift);
+
+  const int row =
+      (sign_bias == 1) ? blk_row - row_offset : blk_row + row_offset;
+  const int col =
+      (sign_bias == 1) ? blk_col - col_offset : blk_col + col_offset;
+
+  if (row < 0 || row >= (cm->mi_params.mi_rows >> TMVP_SHIFT_BITS) || col < 0 ||
+      col >= (cm->mi_params.mi_cols >> TMVP_SHIFT_BITS))
+    return 0;
+
+  *mi_r = row;
+  *mi_c = col;
+
+  return 1;
+}
+
 // clamp_mv_ref
 #define MV_BORDER (16 << 3) // Allow 16 pels in 1/8th pel units
 
@@ -492,7 +492,7 @@ static AVM_INLINE void get_mv_projection(MV* output, MV ref, int num, int den) {
 // void av2_setup_frame_buf_refs(AV2_COMMON *cm);
 // void av2_setup_frame_sign_bias(AV2_COMMON *cm);
 void av2_setup_skip_mode_allowed(AV2_COMMON *cm);
-// void av2_setup_motion_field(AV2_COMMON *cm);
+void av2_setup_motion_field(AV2_COMMON *cm);
 void av2_setup_ref_frame_sides(AV2_COMMON *cm);
 
 static INLINE void av2_collect_neighbors_ref_counts(MACROBLOCKD *const xd) {
@@ -1150,55 +1150,55 @@ int16_t inter_warpmv_mode_ctx(const AV2_COMMON *cm, const MACROBLOCKD *xd,
 // void av2_fill_tpl_mvs_sample_gap(AV2_COMMON *cm);
 //
 // Check if motion field is eligible based on reference frame type.
-// static INLINE int is_ref_motion_field_eligible_by_frame_type(
-//     const RefCntBuffer *const start_frame_buf) {
-//   if (start_frame_buf == NULL) return 0;
-//
-//   if (start_frame_buf->frame_type == KEY_FRAME ||
-//       start_frame_buf->frame_type == INTRA_ONLY_FRAME)
-//     return 0;
-//
-//   return 1;
-// }
-//
+static INLINE int is_ref_motion_field_eligible_by_frame_type(
+    const RefCntBuffer *const start_frame_buf) {
+  if (start_frame_buf == NULL) return 0;
+
+  if (start_frame_buf->frame_type == KEY_FRAME ||
+      start_frame_buf->frame_type == INTRA_ONLY_FRAME)
+    return 0;
+
+  return 1;
+}
+
 // Check if motion field is eligible based on reference frame size and current
 // frame size.
-// static INLINE int is_ref_motion_field_eligible_by_frame_size(
-//     const AV2_COMMON *const cm, const RefCntBuffer *const start_frame_buf) {
-//   if (start_frame_buf == NULL) return 0;
-//
-//   if (start_frame_buf->mi_rows != cm->mi_params.mi_rows ||
-//       start_frame_buf->mi_cols != cm->mi_params.mi_cols)
-//     return 0;
-//
-//   if (start_frame_buf->width != cm->width ||
-//       start_frame_buf->height != cm->height)
-//     return 0;
-//
-//   return 1;
-// }
-//
+static INLINE int is_ref_motion_field_eligible_by_frame_size(
+    const AV2_COMMON *const cm, const RefCntBuffer *const start_frame_buf) {
+  if (start_frame_buf == NULL) return 0;
+
+  if (start_frame_buf->mi_rows != cm->mi_params.mi_rows ||
+      start_frame_buf->mi_cols != cm->mi_params.mi_cols)
+    return 0;
+
+  if (start_frame_buf->width != cm->width ||
+      start_frame_buf->height != cm->height)
+    return 0;
+
+  return 1;
+}
+
 // Check if motion field is eligible based on frame type and frame size
 // information.
-// static INLINE int is_ref_motion_field_eligible(
-//     const AV2_COMMON *const cm, const RefCntBuffer *const start_frame_buf) {
-//   return is_ref_motion_field_eligible_by_frame_type(start_frame_buf) &&
-//          is_ref_motion_field_eligible_by_frame_size(cm, start_frame_buf);
-// }
-//
+static INLINE int is_ref_motion_field_eligible(
+    const AV2_COMMON *const cm, const RefCntBuffer *const start_frame_buf) {
+  return is_ref_motion_field_eligible_by_frame_type(start_frame_buf) &&
+         is_ref_motion_field_eligible_by_frame_size(cm, start_frame_buf);
+}
+
 // Temporal scaling the motion vector
-// static AVM_INLINE void tip_get_mv_projection(MV *output, MV ref,
-//                                              int scale_factor) {
-//   const int64_t scale_mv_row = (int64_t)ref.row * scale_factor;
-//   const int mv_row = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_row, 14);
-//   const int64_t scale_mv_col = (int64_t)ref.col * scale_factor;
-//   const int mv_col = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_col, 14);
-//   const int clamp_max = MV_UPP - 1;
-//   const int clamp_min = MV_LOW + 1;
-//   output->row = (MV_COMP_DATA_TYPE)clamp(mv_row, clamp_min, clamp_max);
-//   output->col = (MV_COMP_DATA_TYPE)clamp(mv_col, clamp_min, clamp_max);
-// }
-//
+static AVM_INLINE void tip_get_mv_projection(MV *output, MV ref,
+                                             int scale_factor) {
+  const int64_t scale_mv_row = (int64_t)ref.row * scale_factor;
+  const int mv_row = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_row, 14);
+  const int64_t scale_mv_col = (int64_t)ref.col * scale_factor;
+  const int mv_col = (int)ROUND_POWER_OF_TWO_SIGNED_64(scale_mv_col, 14);
+  const int clamp_max = MV_UPP - 1;
+  const int clamp_min = MV_LOW + 1;
+  output->row = (MV_COMP_DATA_TYPE)clamp(mv_row, clamp_min, clamp_max);
+  output->col = (MV_COMP_DATA_TYPE)clamp(mv_col, clamp_min, clamp_max);
+}
+
 // Compute TMVP col offset related to block mv
 // static AVM_INLINE int derive_col_mv_tpl_offset(const AV2_COMMON *const cm,
 //                                                int blk_tpl_col) {
