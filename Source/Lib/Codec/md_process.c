@@ -64,9 +64,8 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_DELETE(obj->cand_bf_tx_depth_1);
     SVT_FREE_ARRAY(obj->cand_bf_tx_depth_2->cand);
     SVT_DELETE(obj->cand_bf_tx_depth_2);
-    SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon16bit);
     SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_luma_recon);
-    SVT_FREE_ALIGNED_ARRAY(obj->pred_buf_q3);
+    SVT_FREE_ALIGNED_ARRAY(obj->cfl_temp_chroma_recon);
     SVT_FREE_ARRAY(obj->fast_cand_array);
     SVT_FREE_2D(obj->injected_mvs);
     SVT_FREE_ARRAY(obj->injected_ref_types);
@@ -287,13 +286,17 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     ctx->max_nics    = max_nics;
     ctx->max_nics_uv = max_nics + ind_uv_cands;
     // Cfl scratch memory
-    if (ctx->hbd_md > SVT_8_BIT_MD) {
-        SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon16bit, sizeof(uint16_t) * sb_size * sb_size);
+    ctx->cfl_recon_staged = false;
+    {
+        const uint32_t cfl_w      = CFL_NBR_LUMA_DIM;
+        const uint32_t cfl_h      = CFL_NBR_LUMA_DIM;
+        ctx->cfl_temp_luma_stride = cfl_w;
+        SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon, sizeof(uint16_t) * cfl_w * cfl_h);
+        const uint32_t cfl_cw       = CFL_NBR_CHROMA_DIM;
+        const uint32_t cfl_ch       = CFL_NBR_CHROMA_DIM;
+        ctx->cfl_temp_chroma_stride = cfl_cw;
+        SVT_MALLOC_ALIGNED(ctx->cfl_temp_chroma_recon, sizeof(uint16_t) * cfl_cw * cfl_ch);
     }
-    if (ctx->hbd_md != SVT_10_BIT_MD) {
-        SVT_MALLOC_ALIGNED(ctx->cfl_temp_luma_recon, sizeof(uint8_t) * sb_size * sb_size);
-    }
-    SVT_MALLOC_ALIGNED(ctx->pred_buf_q3, CFL_BUF_SQUARE);
     uint8_t use_update_cdf = 0;
     if (allintra) {
         use_update_cdf = svt_aom_get_update_cdf_level_allintra(enc_mode);
@@ -492,20 +495,24 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             init_data.split_mode         = false;
 
             SVT_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
+        } else {
+            ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp = NULL;
+        }
+
+        // recon_tmp is used by the bypass-encdec recon path AND by CfL/MHCCP (to fill the 2-D
+        // recon-frame buffer used for the MHCCP neighbor template).
+        {
+            PictureBufferDescInitData init_data;
 
             init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
             init_data.max_width          = blk_geom->bwidth;
             init_data.max_height         = blk_geom->bheight;
             init_data.bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-            ;
-            init_data.color_format = (blk_geom->bwidth > 4 && blk_geom->bheight > 4) ? SVT_YUV420 : SVT_YUV444;
-            init_data.border       = 0;
-            init_data.split_mode   = false;
+            init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4) ? SVT_YUV420 : SVT_YUV444;
+            init_data.border             = 0;
+            init_data.split_mode         = false;
 
             SVT_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].recon_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
-        } else {
-            ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp = NULL;
-            ctx->md_blk_arr_nsq[coded_leaf_index].recon_tmp = NULL;
         }
     }
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {

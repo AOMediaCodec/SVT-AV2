@@ -208,6 +208,7 @@ void svt_aom_init_xd(PictureControlSet* pcs, ModeDecisionContext* ctx) {
         const int          y_mis  = AVMMIN(bh, cm->mi_params.mi_rows - mi_row);
         MACROBLOCKD* const xd     = &x->e_mbd;
         xd->tree_type             = SHARED_PART;
+        xd->is_cfl_allowed_in_sdp = CFL_ALLOWED_FOR_CHROMA;
         av2_tile_init(&xd->tile, cm, 0, 0); //TODO: get from sb
         PARTITION_TREE* parent = 0; //CHKN-TODO , but ok if we dont use 4xN/Nx4 blocks
         set_offsets(cm, xd, bsize, mi_row, mi_col, bw, bh, x_mis, y_mis, parent, 0);

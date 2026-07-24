@@ -19,6 +19,7 @@
 #include "recon_intra.h"
 #include "common_utils.h"
 #include "avm_compat/av2/encoder/block.h"
+#include "enc_inter_prediction.h"
 
 static int get_filt_type(const MacroBlockD* xd, int plane) {
     int ab_sm, le_sm;
@@ -537,9 +538,6 @@ void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd) {
     memcpy(xd->mi[0], &cand_bf->cand->mbmi, sizeof(MB_MODE_INFO));
 }
 
-void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
-                                     ModeDecisionCandidateBuffer* cand_bf);
-
 /** IntraPrediction()
 is the main function to compute intra prediction for a PU
 */
@@ -887,9 +885,74 @@ SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb_recon(
     return return_error;
 }
 
+static void av2_cfl_stage_neighbor_chroma(ModeDecisionContext* ctx, MACROBLOCKD* xd, int32_t plane) {
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(ctx->pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+    const int            chroma_width   = (int)recon_pic->width >> 1; // 4:2:0 chroma frame dims: edge clamps only
+    const int            chroma_height  = (int)recon_pic->height >> 1;
+    const int            chroma_org_x   = (int)ctx->round_origin_x >> 1; // block chroma origin
+    const int            chroma_org_y   = (int)ctx->round_origin_y >> 1;
+    const int            blk_width_uv   = ctx->blk_geom->bwidth_uv;
+    const int            blk_height_uv  = ctx->blk_geom->bheight_uv;
+    const int            margin         = CFL_NBR_CHROMA_MARGIN;
+    const uint32_t       scratch_stride = ctx->cfl_temp_chroma_stride;
+    uint16_t* const      chroma_scratch = ctx->cfl_temp_chroma_recon;
+    const uint8_t* const recon_frame    = (plane == 1) ? recon_pic->u_buffer : recon_pic->v_buffer;
+    const uint32_t       rf_stride      = (plane == 1) ? (uint32_t)recon_pic->u_stride : (uint32_t)recon_pic->v_stride;
+    assert(chroma_scratch && recon_frame && !ctx->hbd_md); // enforced by the CfL gate
+    (void)xd;
+
+    // Above band: rows -1..-margin across the block width (+ MHCCP right extension) and the corner
+    // columns (col_begin reaches -margin), all by (x,y) from the recon pic chroma plane.
+    int col_begin = (chroma_org_x >= margin) ? -margin : -chroma_org_x;
+    int col_end   = blk_width_uv + blk_width_uv;
+    if (col_end > chroma_width - chroma_org_x) {
+        col_end = chroma_width - chroma_org_x;
+    }
+    if (col_end > (int)CFL_NBR_CHROMA_DIM - margin) {
+        col_end = (int)CFL_NBR_CHROMA_DIM - margin;
+    }
+    for (int col_off = col_begin; col_off < col_end; ++col_off) {
+        const uint32_t frame_x = (uint32_t)(chroma_org_x + col_off);
+        const uint32_t local_x = (uint32_t)(margin + col_off);
+        for (int d = 1; d <= margin; ++d) {
+            if (chroma_org_y - d < 0) {
+                continue;
+            }
+            chroma_scratch[(uint32_t)(margin - d) * scratch_stride + local_x] =
+                recon_frame[(uint32_t)(chroma_org_y - d) * rf_stride + frame_x];
+        }
+    }
+
+    // Left band: cols -1..-margin down the block height (+ MHCCP bottom extension).
+    int row_end = blk_height_uv + blk_height_uv;
+    if (row_end > chroma_height - chroma_org_y) {
+        row_end = chroma_height - chroma_org_y;
+    }
+    if (row_end > (int)CFL_NBR_CHROMA_DIM - margin) {
+        row_end = (int)CFL_NBR_CHROMA_DIM - margin;
+    }
+    for (int row_off = 0; row_off < row_end; ++row_off) {
+        const uint32_t frame_y = (uint32_t)(chroma_org_y + row_off);
+        const uint32_t local_y = (uint32_t)(margin + row_off);
+        for (int d = 1; d <= margin; ++d) {
+            if (chroma_org_x - d < 0) {
+                continue;
+            }
+            chroma_scratch[local_y * scratch_stride + (uint32_t)(margin - d)] =
+                recon_frame[frame_y * rf_stride + (uint32_t)(chroma_org_x - d)];
+        }
+    }
+}
+
 void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, MACROBLOCKD* xd,
                                      ModeDecisionCandidateBuffer* cand_bf) {
     const MB_MODE_INFO* const mbmi = xd->mi[0];
+    xd->cfl.subsampling_x                 = cm->seq_params.subsampling_x;
+    xd->cfl.subsampling_y                 = cm->seq_params.subsampling_y;
+    xd->cfl.use_dc_pred_cache             = 0;
+    xd->cfl.dc_pred_is_cached[CFL_PRED_U] = 0;
+    xd->cfl.dc_pred_is_cached[CFL_PRED_V] = 0;
     uint16_t                  top_neigh_array[(64 * 2 + 1) * 2];
     uint16_t                  left_neigh_array[(64 * 2 + 1) * 2];
     const int                 is_16bit    = 0;
@@ -898,8 +961,15 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
 
     for (int32_t plane = start_plane; plane < end_plane; ++plane) {
         //TODO CHKN: when is the best time to do xd <- cand
-        xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
-        xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+        if (ctx->cfl_recon_staged && plane != AVM_PLANE_Y) {
+            av2_cfl_stage_neighbor_chroma(ctx, xd, plane);
+            xd->plane[plane].dst.buf = ctx->cfl_temp_chroma_recon +
+                CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride + CFL_NBR_CHROMA_MARGIN;
+            xd->plane[plane].dst.stride = (int)ctx->cfl_temp_chroma_stride;
+        } else {
+            xd->plane[plane].dst.buf    = cand_bf->pred_buf16[plane];
+            xd->plane[plane].dst.stride = cand_bf->pred_stride16;
+        }
 
         TX_SIZE tx_size;
         if (plane == AVM_PLANE_Y) {
@@ -950,6 +1020,13 @@ void svt2_build_av2_intra_prediction(ModeDecisionContext* ctx, AV2_COMMON* cm, M
         cand_bf->cand->mbmi.is_wide_angle[plane > 0][wtxb]     = xd->mi[0]->is_wide_angle[plane > 0][wtxb];
         cand_bf->cand->mbmi.mapped_intra_mode[plane > 0][wtxb] = xd->mi[0]->mapped_intra_mode[plane > 0][wtxb];
 
+        if (ctx->cfl_recon_staged && plane != AVM_PLANE_Y) {
+            for (int r = 0; r < tx_size_high[tx_size]; ++r) {
+                svt_memcpy(&cand_bf->pred_buf16[plane][r * cand_bf->pred_stride16],
+                           &xd->plane[plane].dst.buf[r * xd->plane[plane].dst.stride],
+                           (size_t)tx_size_wide[tx_size] * sizeof(uint16_t));
+            }
+        }
         //convert result from pred_buf16 to pred_buf
         int      dst_offset_x = 0;
         int      dst_offset_y = 0;

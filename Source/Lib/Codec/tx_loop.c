@@ -19,13 +19,16 @@
 #include "rd_cost.h"
 #include "sequence_control_set.h"
 #include "tx_loop.h"
-#include "aom_dsp_rtcd.h" // svt_av2_compute_cul_level
+#include "aom_dsp_rtcd.h"
+#include "enc_inter_prediction.h"
+#include "neighbor_arrays.h"
+#include "recon_intra.h"
+#include "avm_compat/av2/common/cfl.h"
+#include "intra_prediction.h"
+#include "enc_intra_prediction.h"
 
-#include "avm_compat/av2/encoder/block.h"
-#include "avm_compat/av2/encoder/av2_quantize.h"
-#include "avm_compat/av2/encoder/encodemb.h" // RUN_TYPE, TRELLIS_OPT_TYPE, dry-run/trellis enums
-#include "avm_compat/av2/encoder/rd.h"
-#include "avm_compat/av2/common/txb_common.h" // get_txb_ctx + ENTROPY_CONTEXT (vendored)
+#include "avm_compat/av2/encoder/avm_tx_search.h"
+#include "avm_compat/av2/encoder/encodemb.h"
 
 static const PredictionFunc product_prediction_fun_table[2] = {svt_av2_intra_prediction,
                                                                svt_aom_inter_pu_prediction_av1};
@@ -205,8 +208,6 @@ static void dump_cand_recon_to_file(ModeDecisionContext* ctx, const ModeDecision
 }
 #endif
 
-void copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
-
 static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDecisionCandidateBuffer* cand_bf) {
     x->plane[0].coeff           = (tran_low_t*)&(((int32_t*)ctx->tx_coeffs->y_buffer)[0]);
     x->plane[0].qcoeff          = (tran_low_t*)cand_bf->quant->y_buffer;
@@ -238,11 +239,518 @@ static void init_x_from_cand_bf(MACROBLOCK* x, ModeDecisionContext* ctx, ModeDec
     copy_cand_to_xd(cand_bf, xd);
 }
 
+static void cfl_uv_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE uv_bsize, uint64_t* out_dist,
+                           int* out_rate) {
+    MACROBLOCK* const x  = ctx->av2x;
+    int64_t           du = 0, dv = 0;
+    int               ru = 0, rv = 0;
+    av2_txfm_rd_in_plane(cm, x, AVM_PLANE_U, uv_bsize, INT64_MAX, 0, 0, &du, &ru);
+    av2_txfm_rd_in_plane(cm, x, AVM_PLANE_V, uv_bsize, INT64_MAX, 0, 0, &dv, &rv);
+    *out_dist = (uint64_t)(du + dv);
+    *out_rate = ru + rv;
+}
+
+// Can't use av2_cfl_predict_block in the per-alpha search: it recomputes the AC params every call,
+// whereas we reuse the cached ac_buf_q3 -- so add cached-DC + alpha*AC via the leaf kernel directly.
+static void cfl_predict_and_txfm_rd(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE uv_bsize, int cfl_plane,
+                                    uint64_t* out_dist, int* out_rate) {
+    MACROBLOCK* const         x        = ctx->av2x;
+    MACROBLOCKD* const        xd       = &x->e_mbd;
+    const MB_MODE_INFO* const mbmi     = xd->mi[0];
+    const CFL_CTX* const      cfl      = &xd->cfl;
+    const int                 uv_w     = ctx->blk_geom->bwidth_uv;
+    const int                 uv_h     = ctx->blk_geom->bheight_uv;
+    const int                 alpha_q3 = cfl_idx_to_alpha(mbmi->cfl_alpha_idx, mbmi->cfl_alpha_signs, cfl_plane) *
+        (1 << CFL_ADD_BITS_ALPHA);
+    uint16_t* const dst    = xd->plane[cfl_plane + 1].dst.buf;
+    const int       stride = xd->plane[cfl_plane + 1].dst.stride;
+    for (int row = 0; row < uv_h; ++row) {
+        memcpy(&dst[row * stride], cfl->dc_pred_cache[cfl_plane], (size_t)uv_w * sizeof(*dst));
+    }
+    av2_cfl_predict_hbd_c(cfl->ac_buf_q3, dst, stride, alpha_q3, xd->bd, uv_w, uv_h);
+    int64_t txfm_dist = 0;
+    int     txfm_rate = 0;
+    av2_txfm_rd_in_plane(cm, x, cfl_plane + 1, uv_bsize, INT64_MAX, 0, 0, &txfm_dist, &txfm_rate);
+    *out_dist = (uint64_t)txfm_dist;
+    *out_rate = txfm_rate;
+}
+
+static void av2_cfl_stage_neighbor_luma(PictureControlSet* pcs, ModeDecisionContext* ctx,
+                                        ModeDecisionCandidateBuffer* cand_bf) {
+    PictureBufferDesc* recon_pic = NULL;
+    svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+    const int       frame_width    = (int)recon_pic->width;
+    const int       frame_height   = (int)recon_pic->height;
+    const int       blk_org_x      = (int)ctx->blk_org_x;
+    const int       blk_org_y      = (int)ctx->blk_org_y;
+    const int       blk_width      = ctx->blk_geom->bwidth;
+    const int       blk_height     = ctx->blk_geom->bheight;
+    const int       margin         = CFL_NBR_LUMA_MARGIN;
+    const uint32_t  scratch_stride = ctx->cfl_temp_luma_stride;
+    uint16_t* const luma_scratch   = ctx->cfl_temp_luma_recon;
+    // All neighbor lines (-1..-margin above and left, plus the above-left corner) are read by (x,y)
+    // directly from the REAL recon picture, which MD commits block-by-block in decode order
+    const uint8_t* const recon_frame = recon_pic->y_buffer;
+    const uint32_t       rf_stride   = (uint32_t)recon_pic->y_stride;
+    assert(luma_scratch && !ctx->hbd_md && recon_frame);
+
+    const int col_begin = AVMMAX(-margin, -blk_org_x);
+    const int col_end = AVMMIN(AVMMIN(blk_width + blk_width, frame_width - blk_org_x), (int)CFL_NBR_LUMA_DIM - margin);
+    for (int col_off = col_begin; col_off < col_end; ++col_off) {
+        const uint32_t frame_x = (uint32_t)(blk_org_x + col_off);
+        const uint32_t local_x = (uint32_t)(margin + col_off);
+        for (int d = 1; d <= margin; ++d) {
+            if (blk_org_y - d < 0) {
+                continue;
+            }
+            luma_scratch[(uint32_t)(margin - d) * scratch_stride + local_x] =
+                recon_frame[(uint32_t)(blk_org_y - d) * rf_stride + frame_x];
+        }
+    }
+
+    // Left band: cols -1..-margin down the block height (+ MHCCP bottom extension).
+    const int row_end = AVMMIN(AVMMIN(blk_height + blk_height, frame_height - blk_org_y),
+                               (int)CFL_NBR_LUMA_DIM - margin);
+    for (int row_off = 0; row_off < row_end; ++row_off) {
+        const uint32_t frame_y = (uint32_t)(blk_org_y + row_off);
+        const uint32_t local_y = (uint32_t)(margin + row_off);
+        for (int d = 1; d <= margin; ++d) {
+            if (blk_org_x - d < 0) {
+                continue;
+            }
+            luma_scratch[local_y * scratch_stride + (uint32_t)(margin - d)] =
+                recon_frame[frame_y * rf_stride + (uint32_t)(blk_org_x - d)];
+        }
+    }
+
+    // Block's own reconstructed luma (coded before chroma) -> the window interior.
+    const uint16_t* const blk_recon = cand_bf->pred_buf16[0];
+    for (int r = 0; r < blk_height; ++r) {
+        memcpy(&luma_scratch[(uint32_t)(margin + r) * scratch_stride + (uint32_t)margin],
+               &blk_recon[(uint32_t)r * (uint32_t)cand_bf->pred_stride16],
+               (size_t)blk_width * sizeof(uint16_t));
+    }
+}
+
+static void av2_compute_cfl_ac_components(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                          ModeDecisionCandidateBuffer* cand_bf) {
+    (void)cand_bf;
+    AV2_COMMON* const   cm   = pcs->ppcs->av2_cm;
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    CFL_CTX* const      cfl  = &xd->cfl;
+    mbmi->uv_mode            = UV_CFL_PRED;
+    mbmi->cfl_idx            = CFL_EXPLICIT;
+    mbmi->cfl_alpha_signs    = CFL_JOINT_SIGNS - 1;
+    mbmi->cfl_alpha_idx      = 0;
+    cfl->subsampling_x       = cm->seq_params.subsampling_x;
+    cfl->subsampling_y       = cm->seq_params.subsampling_y;
+
+    // Build ac_buf_q3 once for plane U (plane-independent), mirroring the facade prelude -- no throwaway chroma predict.
+    const int                       plane        = AVM_PLANE_U;
+    const TX_SIZE                   tx_size      = av2_get_tx_size(plane, xd);
+    const BLOCK_SIZE                chroma_bsize = get_bsize_base(xd, mbmi, PLANE_TYPE_UV);
+    const int                       mi_row       = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int                       mi_col       = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+    const int                       row_offset   = mi_row - mbmi->chroma_ref_info.mi_row_chroma_base;
+    const int                       col_offset   = mi_col - mbmi->chroma_ref_info.mi_col_chroma_base;
+    struct macroblockd_plane* const luma_pd      = &xd->plane[AVM_PLANE_Y];
+    uint16_t* const luma_dst = &luma_pd->dst.buf[-((row_offset * luma_pd->dst.stride + col_offset) << MI_SIZE_LOG2)];
+    cfl_store(xd,
+              cfl,
+              luma_dst,
+              luma_pd->dst.stride,
+              0,
+              0,
+              block_size_wide[chroma_bsize],
+              block_size_high[chroma_bsize],
+              cm->seq_params.cfl_ds_filter_index);
+    const int is_top_sb_boundary = !((mbmi->chroma_ref_info.mi_row_chroma_base << MI_SIZE_LOG2) %
+                                     block_size_high[cm->sb_size]);
+    cfl_implicit_fetch_neighbor_luma(
+        cm, xd, 0, 0, is_top_sb_boundary, block_size_wide[chroma_bsize], block_size_high[chroma_bsize]);
+    cfl_calc_luma_dc(xd, 0, 0, tx_size);
+    cfl_compute_parameters_alt(cfl, tx_size);
+
+    for (int p = AVM_PLANE_U; p <= AVM_PLANE_V; ++p) {
+        xd->plane[p].dst.buf = ctx->cfl_temp_chroma_recon + CFL_NBR_CHROMA_MARGIN * ctx->cfl_temp_chroma_stride +
+            CFL_NBR_CHROMA_MARGIN;
+        xd->plane[p].dst.stride = (int)ctx->cfl_temp_chroma_stride;
+    }
+}
+
+// libavm PLANE_SIGN_TO_JOINT_SIGN (intra_mode_search.c): (U-sign a, V-sign b) -> joint sign index.
+#define PLANE_SIGN_TO_JOINT_SIGN(plane, a, b) \
+    ((plane) == CFL_PRED_U ? (a) * CFL_SIGNS + (b) - 1 : (b) * CFL_SIGNS + (a) - 1)
+
+static void av2_cfl_rd_pick_alpha(ModeDecisionContext* ctx, AV2_COMMON* cm, BLOCK_SIZE uv_bsize,
+                                  uint8_t best_sign[CFL_PRED_PLANES], uint8_t best_idx[CFL_PRED_PLANES],
+                                  uint64_t best_dist[CFL_PRED_PLANES], int best_coeff_rate[CFL_PRED_PLANES]) {
+    MACROBLOCKD* const     xd         = &ctx->av2x->e_mbd;
+    MB_MODE_INFO* const    mbmi       = xd->mi[0];
+    const uint32_t         rdmult     = ctx->rdmult[SVT_8_BIT_MD];
+    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    const int              cfl_ctx    = get_cfl_ctx(xd);
+    // CfL-flag signaling cost; constant across joint signs
+    const int64_t mode_rd = RDCOST(rdmult, mode_costs->cfl_mode_cost[cfl_ctx][1], 0);
+
+    // Per-joint-sign best magnitude for each plane, and that magnitude's RD / dist / coeff rate.
+    int64_t  best_plane_rd[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
+    int      best_mag[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
+    uint64_t best_plane_dist[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
+    int      best_plane_rate[CFL_JOINT_SIGNS][CFL_PRED_PLANES];
+    for (int joint_sign = 0; joint_sign < CFL_JOINT_SIGNS; ++joint_sign) {
+        for (int plane = 0; plane < CFL_PRED_PLANES; ++plane) {
+            best_plane_rd[joint_sign][plane]   = INT64_MAX;
+            best_mag[joint_sign][plane]        = 0;
+            best_plane_dist[joint_sign][plane] = 0;
+            best_plane_rate[joint_sign][plane] = 0;
+        }
+    }
+
+    int64_t  best_combined_rd = INT64_MAX;
+    int8_t   best_joint_sign  = -1;
+    uint64_t dist             = 0;
+    int      rate             = 0;
+
+    // Phase 1: alpha 0 in U -> joint signs whose U-sign is ZERO (V-sign NEG/POS). (0,0) is invalid.
+    for (int v_sign = CFL_SIGN_NEG; v_sign < CFL_SIGNS; ++v_sign) {
+        const int8_t joint_sign = (int8_t)PLANE_SIGN_TO_JOINT_SIGN(CFL_PRED_U, CFL_SIGN_ZERO, v_sign);
+        mbmi->cfl_alpha_idx     = 0;
+        mbmi->cfl_alpha_signs   = joint_sign;
+        cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate);
+        best_plane_rd[joint_sign][CFL_PRED_U] = RDCOST(
+            rdmult, rate + mode_costs->cfl_cost[joint_sign][CFL_PRED_U][0], dist);
+        best_plane_dist[joint_sign][CFL_PRED_U] = dist;
+        best_plane_rate[joint_sign][CFL_PRED_U] = rate;
+    }
+    // Phase 2: nonzero alpha in U -> joint signs whose U-sign is NEG/POS (any V-sign).
+    for (int u_sign = CFL_SIGN_NEG; u_sign < CFL_SIGNS; ++u_sign) {
+        int progress = 0;
+        for (int mag = 0; mag < CFL_ALPHABET_SIZE; ++mag) {
+            int flag = 0;
+            if (mag > 2 && progress < mag) {
+                break;
+            }
+            for (int v_sign = 0; v_sign < CFL_SIGNS; ++v_sign) {
+                const int8_t joint_sign = (int8_t)PLANE_SIGN_TO_JOINT_SIGN(CFL_PRED_U, u_sign, v_sign);
+                mbmi->cfl_alpha_idx     = (mag << CFL_ALPHABET_SIZE_LOG2) + mag;
+                mbmi->cfl_alpha_signs   = joint_sign;
+                cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate);
+                int64_t combined_rd = RDCOST(rdmult, rate + mode_costs->cfl_cost[joint_sign][CFL_PRED_U][mag], dist);
+                if (combined_rd >= best_plane_rd[joint_sign][CFL_PRED_U]) {
+                    continue;
+                }
+                best_plane_rd[joint_sign][CFL_PRED_U]   = combined_rd;
+                best_mag[joint_sign][CFL_PRED_U]        = mag;
+                best_plane_dist[joint_sign][CFL_PRED_U] = dist;
+                best_plane_rate[joint_sign][CFL_PRED_U] = rate;
+                flag                                    = 2;
+                if (best_plane_rd[joint_sign][CFL_PRED_V] == INT64_MAX) {
+                    continue;
+                }
+                combined_rd += mode_rd + best_plane_rd[joint_sign][CFL_PRED_V];
+                if (combined_rd >= best_combined_rd) {
+                    continue;
+                }
+                best_combined_rd = combined_rd;
+                best_joint_sign  = joint_sign;
+            }
+            progress += flag;
+        }
+    }
+    // Phase 3: V for every joint sign, using the best U alpha already found for that joint sign. avm
+    // measures U (plane 1) then V (plane 2) so CCTX sees U's residual under V; with CCTX off the U
+    // measurement is unused but kept as the seam. The joint sign is chosen here (best_combined_rd).
+    for (int joint_sign = 0; joint_sign < CFL_JOINT_SIGNS; ++joint_sign) {
+        int progress = 0;
+        for (int mag = 0; mag < CFL_ALPHABET_SIZE; ++mag) {
+            int flag = 0;
+            if (mag > 2 && progress < mag) {
+                break;
+            }
+            mbmi->cfl_alpha_idx   = (best_mag[joint_sign][CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) + mag;
+            mbmi->cfl_alpha_signs = (int8_t)joint_sign;
+            cfl_predict_and_txfm_rd(
+                ctx, cm, uv_bsize, CFL_PRED_U, &dist, &rate); // U (CCTX seam; unused while CCTX off)
+            cfl_predict_and_txfm_rd(ctx, cm, uv_bsize, CFL_PRED_V, &dist, &rate); // V (result used)
+            int64_t combined_rd = RDCOST(rdmult, rate + mode_costs->cfl_cost[joint_sign][CFL_PRED_V][mag], dist);
+            if (combined_rd >= best_plane_rd[joint_sign][CFL_PRED_V]) {
+                continue;
+            }
+            best_plane_rd[joint_sign][CFL_PRED_V]   = combined_rd;
+            best_mag[joint_sign][CFL_PRED_V]        = mag;
+            best_plane_dist[joint_sign][CFL_PRED_V] = dist;
+            best_plane_rate[joint_sign][CFL_PRED_V] = rate;
+            flag                                    = 2;
+            if (best_plane_rd[joint_sign][CFL_PRED_U] == INT64_MAX) {
+                continue;
+            }
+            combined_rd += mode_rd + best_plane_rd[joint_sign][CFL_PRED_U];
+            if (combined_rd >= best_combined_rd) {
+                continue;
+            }
+            best_combined_rd = combined_rd;
+            best_joint_sign  = (int8_t)joint_sign;
+            progress += flag;
+        }
+    }
+
+    if (best_joint_sign < 0) {
+        best_sign[CFL_PRED_U] = best_sign[CFL_PRED_V] = CFL_SIGN_ZERO;
+        best_idx[CFL_PRED_U] = best_idx[CFL_PRED_V] = 0;
+        best_dist[CFL_PRED_U] = best_dist[CFL_PRED_V] = 0;
+        best_coeff_rate[CFL_PRED_U] = best_coeff_rate[CFL_PRED_V] = 0;
+        mbmi->cfl_alpha_idx                                       = 0;
+        mbmi->cfl_alpha_signs                                     = 0;
+        return;
+    }
+
+    const int best_u_mag        = best_mag[best_joint_sign][CFL_PRED_U];
+    const int best_v_mag        = best_mag[best_joint_sign][CFL_PRED_V];
+    best_sign[CFL_PRED_U]       = CFL_SIGN_U(best_joint_sign);
+    best_sign[CFL_PRED_V]       = CFL_SIGN_V(best_joint_sign);
+    best_idx[CFL_PRED_U]        = (uint8_t)best_u_mag;
+    best_idx[CFL_PRED_V]        = (uint8_t)best_v_mag;
+    best_dist[CFL_PRED_U]       = best_plane_dist[best_joint_sign][CFL_PRED_U];
+    best_dist[CFL_PRED_V]       = best_plane_dist[best_joint_sign][CFL_PRED_V];
+    best_coeff_rate[CFL_PRED_U] = best_plane_rate[best_joint_sign][CFL_PRED_U];
+    best_coeff_rate[CFL_PRED_V] = best_plane_rate[best_joint_sign][CFL_PRED_V];
+    mbmi->cfl_alpha_idx         = (uint8_t)((best_u_mag << CFL_ALPHABET_SIZE_LOG2) + best_v_mag);
+    mbmi->cfl_alpha_signs       = best_joint_sign;
+}
+
+#undef PLANE_SIGN_TO_JOINT_SIGN
+
+static void av2_compute_cfl_derived(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                    ModeDecisionCandidateBuffer* cand_bf) {
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    mbmi->uv_mode            = UV_CFL_PRED;
+    mbmi->cfl_idx            = CFL_DERIVED_ALPHA;
+    svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
+}
+
+static void av2_compute_cfl_mhccp(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                  ModeDecisionCandidateBuffer* cand_bf, uint8_t mh_dir) {
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    mbmi->uv_mode            = UV_CFL_PRED;
+    mbmi->cfl_idx            = CFL_MULTI_PARAM;
+    mbmi->mh_dir             = mh_dir;
+    svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
+}
+
+static uint64_t av2_cfl_rd_pick_mh_dir(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                                       ModeDecisionCandidateBuffer* cand_bf, AV2_COMMON* cm, BLOCK_SIZE uv_bsize,
+                                       uint8_t mh_size_group, uint8_t* best_mh_dir, int* out_coeff_rate) {
+    const uint32_t         rdmult     = ctx->rdmult[SVT_8_BIT_MD];
+    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+    uint64_t               best_dist  = 0;
+    int                    best_coeff = 0;
+    uint64_t               best_rd    = 0;
+    *best_mh_dir                      = 0;
+    for (uint8_t dir = 0; dir < MHCCP_MODE_NUM; ++dir) {
+        av2_compute_cfl_mhccp(pcs, ctx, xd, cand_bf, dir);
+        uint64_t dist = 0;
+        int      rt   = 0;
+        cfl_uv_txfm_rd(ctx, cm, uv_bsize, &dist, &rt);
+        // RD = coeff bits + the mh_dir symbol (the switch bit is constant across directions).
+        const uint64_t rd = RDCOST(rdmult, rt + mode_costs->filter_dir_cost[mh_size_group][dir], dist);
+        if (dir == 0 || rd < best_rd) {
+            best_rd      = rd;
+            best_dist    = dist;
+            best_coeff   = rt;
+            *best_mh_dir = dir;
+        }
+    }
+    *out_coeff_rate = best_coeff;
+    return best_dist;
+}
+
+static void av2_cfl_prediction(PictureControlSet* pcs, ModeDecisionContext* ctx, MACROBLOCKD* xd,
+                               ModeDecisionCandidateBuffer* cand_bf) {
+    MB_MODE_INFO* const mbmi = xd->mi[0];
+    AV2_COMMON* const   cm   = pcs->ppcs->av2_cm;
+    const int           uv_w = ctx->blk_geom->bwidth_uv;
+
+    // Stage the CfL mini-recon windows and aim pd->dst at them (un-staged at the end of the search).
+    av2_cfl_stage_neighbor_luma(pcs, ctx, cand_bf);
+    {
+        PictureBufferDesc* recon_pic = NULL;
+        svt_aom_get_recon_pic(pcs, &recon_pic, ctx->hbd_md /* 0 here */);
+        // Luma is aimed once and stays read-only: uv_intra_comp_only starts the facade at plane 1.
+        xd->plane[0].dst.buf = ctx->cfl_temp_luma_recon + CFL_NBR_LUMA_MARGIN * ctx->cfl_temp_luma_stride +
+            CFL_NBR_LUMA_MARGIN;
+        xd->plane[0].dst.stride = (int)ctx->cfl_temp_luma_stride;
+        // dst.width/height = frame plane dims: drive the frame-edge sample-repeat clamps, not the window size.
+        xd->plane[0].dst.width  = (int)recon_pic->width;
+        xd->plane[0].dst.height = (int)recon_pic->height;
+        xd->plane[1].dst.width = xd->plane[2].dst.width = (int)recon_pic->width >> 1;
+        xd->plane[1].dst.height = xd->plane[2].dst.height = (int)recon_pic->height >> 1;
+        ctx->cfl_recon_staged                             = true;
+    }
+
+    const UV_PREDICTION_MODE non_cfl_uv_mode    = mbmi->uv_mode;
+    const uint8_t            orig_uv_mode_idx   = mbmi->uv_mode_idx;
+    const uint8_t            orig_cfl_idx       = mbmi->cfl_idx;
+    const uint8_t            orig_cfl_alpha_idx = mbmi->cfl_alpha_idx;
+    const int8_t             orig_cfl_signs     = mbmi->cfl_alpha_signs;
+
+    // Chroma plane block size (same for U and V); passed to av2_txfm_rd_in_plane.
+    const BLOCK_SIZE cfl_uv_bsize = get_mb_plane_block_size(
+        xd, mbmi, AVM_PLANE_U, xd->plane[AVM_PLANE_U].subsampling_x, xd->plane[AVM_PLANE_U].subsampling_y);
+
+    // Non-CFL candidate: transform-RD of the block's existing chroma prediction
+    uint64_t non_cfl_dist       = 0;
+    int      non_cfl_coeff_rate = 0;
+    cfl_uv_txfm_rd(ctx, cm, cfl_uv_bsize, &non_cfl_dist, &non_cfl_coeff_rate);
+
+    // Need DC prediction for CFL
+    if (non_cfl_uv_mode != UV_DC_PRED) {
+        mbmi->uv_mode = UV_DC_PRED;
+        svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
+    }
+
+    // Cache the DC base before the AC pass overwrites pred_buf16.
+    av2_cfl_store_dc_pred(xd, cand_bf->pred_buf16[CFL_PRED_U + 1], CFL_PRED_U, uv_w);
+    av2_cfl_store_dc_pred(xd, cand_bf->pred_buf16[CFL_PRED_V + 1], CFL_PRED_V, uv_w);
+
+    // Compute AC component of CFL prediction
+    av2_compute_cfl_ac_components(pcs, ctx, xd, cand_bf);
+
+    // Explicit-alpha candidate: per-plane transform-RD search.
+    uint8_t  best_sign[CFL_PRED_PLANES];
+    uint8_t  best_idx[CFL_PRED_PLANES];
+    uint64_t best_dist[CFL_PRED_PLANES];
+    int      best_coeff_rate[CFL_PRED_PLANES];
+    av2_cfl_rd_pick_alpha(ctx, cm, cfl_uv_bsize, best_sign, best_idx, best_dist, best_coeff_rate);
+
+    const int      explicit_valid = (best_sign[CFL_PRED_U] != CFL_SIGN_ZERO || best_sign[CFL_PRED_V] != CFL_SIGN_ZERO);
+    const uint64_t explicit_dist  = best_dist[CFL_PRED_U] + best_dist[CFL_PRED_V];
+    const int      explicit_coeff = best_coeff_rate[CFL_PRED_U] + best_coeff_rate[CFL_PRED_V];
+
+    // Derived-alpha candidate
+    av2_compute_cfl_derived(pcs, ctx, xd, cand_bf);
+    uint64_t derived_dist       = 0;
+    int      derived_coeff_rate = 0;
+    cfl_uv_txfm_rd(ctx, cm, cfl_uv_bsize, &derived_dist, &derived_coeff_rate);
+
+    xd->is_cfl_allowed_in_sdp      = CFL_ALLOWED_FOR_CHROMA;
+    const int     cfl_allowed      = is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd);
+    const int     mhccp_allowed    = is_mhccp_allowed(cm, xd);
+    const uint8_t mh_size_group    = size_group_lookup[mbmi->sb_type[xd->tree_type == CHROMA_PART]];
+    uint8_t       best_mh_dir      = 0;
+    uint64_t      mhccp_dist       = 0;
+    int           mhccp_coeff_rate = 0;
+    if (mhccp_allowed) {
+        mhccp_dist = av2_cfl_rd_pick_mh_dir(
+            pcs, ctx, xd, cand_bf, cm, cfl_uv_bsize, mh_size_group, &best_mh_dir, &mhccp_coeff_rate);
+    }
+
+    const uint32_t         rdmult     = ctx->rdmult[SVT_8_BIT_MD];
+    const ModeCosts* const mode_costs = &ctx->md_rate_est_ctx->mode_costs;
+
+    // non-CFL: restore its mode-info, then measure (CfL-off flag + uv-mode rate).
+    mbmi->uv_mode         = non_cfl_uv_mode;
+    mbmi->uv_mode_idx     = orig_uv_mode_idx;
+    mbmi->cfl_idx         = orig_cfl_idx;
+    mbmi->cfl_alpha_idx   = orig_cfl_alpha_idx;
+    mbmi->cfl_alpha_signs = orig_cfl_signs;
+    const int non_cfl_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+    // explicit alpha (CfL-on flag + index + signed alphas).
+    int explicit_sig = 0;
+    if (explicit_valid) {
+        mbmi->uv_mode         = UV_CFL_PRED;
+        mbmi->cfl_idx         = CFL_EXPLICIT;
+        mbmi->cfl_alpha_signs = (int8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1);
+        mbmi->cfl_alpha_idx   = (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) | best_idx[CFL_PRED_V]);
+        explicit_sig          = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+    }
+    // derived alpha (CfL-on flag + index).
+    mbmi->uv_mode         = UV_CFL_PRED;
+    mbmi->cfl_idx         = CFL_DERIVED_ALPHA;
+    const int derived_sig = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+    // MHCCP (CfL-on flag + mhccp switch + mh_dir).
+    int mhccp_sig = 0;
+    if (mhccp_allowed) {
+        mbmi->uv_mode = UV_CFL_PRED;
+        mbmi->cfl_idx = CFL_MULTI_PARAM;
+        mbmi->mh_dir  = best_mh_dir;
+        mhccp_sig     = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
+    }
+
+    const uint64_t non_cfl_rd  = RDCOST(rdmult, non_cfl_coeff_rate + non_cfl_sig, non_cfl_dist);
+    const uint64_t explicit_rd = RDCOST(rdmult, explicit_coeff + explicit_sig, explicit_dist);
+    const uint64_t derived_rd  = RDCOST(rdmult, derived_coeff_rate + derived_sig, derived_dist);
+    const uint64_t mhccp_rd    = RDCOST(rdmult, mhccp_coeff_rate + mhccp_sig, mhccp_dist);
+
+    enum { CAND_NON_CFL, CAND_EXPLICIT, CAND_DERIVED, CAND_MHCCP } winner = CAND_NON_CFL;
+
+    uint64_t win_cost = non_cfl_rd;
+    if (cfl_allowed && explicit_valid && explicit_rd < win_cost) {
+        winner   = CAND_EXPLICIT;
+        win_cost = explicit_rd;
+    }
+    if (cfl_allowed && derived_rd < win_cost) {
+        winner   = CAND_DERIVED;
+        win_cost = derived_rd;
+    }
+    if (mhccp_allowed && mhccp_rd < win_cost) {
+        winner   = CAND_MHCCP;
+        win_cost = mhccp_rd;
+    }
+
+    if (winner == CAND_NON_CFL) {
+        // Restore the original non-CFL chroma mode-info (cand->mbmi/block_mi were never modified).
+        mbmi->uv_mode         = non_cfl_uv_mode;
+        mbmi->uv_mode_idx     = orig_uv_mode_idx;
+        mbmi->cfl_idx         = orig_cfl_idx;
+        mbmi->cfl_alpha_idx   = orig_cfl_alpha_idx;
+        mbmi->cfl_alpha_signs = orig_cfl_signs;
+    } else if (winner == CAND_EXPLICIT) {
+        const uint8_t joint_sign        = (uint8_t)(CFL_SIGNS * best_sign[CFL_PRED_U] + best_sign[CFL_PRED_V] - 1);
+        const uint8_t packed_alpha_idx  = (uint8_t)((best_idx[CFL_PRED_U] << CFL_ALPHABET_SIZE_LOG2) |
+                                                    best_idx[CFL_PRED_V]);
+        mbmi->uv_mode                   = UV_CFL_PRED;
+        mbmi->cfl_idx                   = CFL_EXPLICIT;
+        mbmi->cfl_alpha_signs           = joint_sign;
+        mbmi->cfl_alpha_idx             = packed_alpha_idx;
+        cand_bf->cand->block_mi.uv_mode = UV_CFL_PRED;
+        cand_bf->cand->block_mi.cfl_alpha_signs = joint_sign;
+        cand_bf->cand->block_mi.cfl_alpha_idx   = packed_alpha_idx;
+        cand_bf->cand->mbmi.uv_mode             = UV_CFL_PRED;
+        cand_bf->cand->mbmi.cfl_idx             = CFL_EXPLICIT;
+        cand_bf->cand->mbmi.cfl_alpha_signs     = joint_sign;
+        cand_bf->cand->mbmi.cfl_alpha_idx       = packed_alpha_idx;
+    } else if (winner == CAND_DERIVED) {
+        mbmi->uv_mode                   = UV_CFL_PRED;
+        mbmi->cfl_idx                   = CFL_DERIVED_ALPHA;
+        cand_bf->cand->block_mi.uv_mode = UV_CFL_PRED;
+        cand_bf->cand->mbmi.uv_mode     = UV_CFL_PRED;
+        cand_bf->cand->mbmi.cfl_idx     = CFL_DERIVED_ALPHA;
+    } else {
+        mbmi->uv_mode                   = UV_CFL_PRED;
+        mbmi->cfl_idx                   = CFL_MULTI_PARAM;
+        mbmi->mh_dir                    = best_mh_dir;
+        cand_bf->cand->block_mi.uv_mode = UV_CFL_PRED;
+        cand_bf->cand->mbmi.uv_mode     = UV_CFL_PRED;
+        cand_bf->cand->mbmi.cfl_idx     = CFL_MULTI_PARAM;
+        cand_bf->cand->mbmi.mh_dir      = best_mh_dir;
+    }
+
+    // Re-predict with the winner so pred_buf16 holds the chosen chroma prediction for the encode below.
+    svt2_build_av2_intra_prediction(ctx, cm, xd, cand_bf);
+
+    // Un-stage the windows; re-aim pd->dst at the per-candidate buffers for chroma tx coding below.
+    ctx->cfl_recon_staged = false;
+    for (int p = 0; p < 3; ++p) {
+        xd->plane[p].dst.buf    = cand_bf->pred_buf16[p];
+        xd->plane[p].dst.stride = cand_bf->pred_stride16;
+    }
+}
+
 static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext* ctx,
                                     ModeDecisionCandidateBuffer* cand_bf) {
     MACROBLOCK*  x  = ctx->av2x;
     MACROBLOCKD* xd = &x->e_mbd;
-    //MB_MODE_INFO* mbmi = xd->mi[0];
     memset(&cand_bf->bob, 0, sizeof(cand_bf->bob));
     memset(&cand_bf->txb_ctx, 0, sizeof(cand_bf->txb_ctx));
     const int        start_plane = 0;
@@ -279,7 +787,31 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
                              ctx->blk_geom->bwidth_uv,
                              ctx->blk_geom->bheight_uv);
 #endif
-    for (int plane = start_plane; plane < end_plane; ++plane) {
+    // Code luma first: CFL predicts chroma from the *reconstructed* luma.
+    av2_encode_intra_block_plane(pcs->ppcs->av2_cm,
+                                 x,
+                                 bsize,
+                                 start_plane,
+                                 OUTPUT_ENABLED,
+#if USE_AV2_RDOQ
+                                 FULL_TRELLIS_OPT // plane 0 branch of the per-plane trellis choice
+#else
+                                 NO_TRELLIS_OPT
+#endif
+    );
+
+    // CFL search (MD_STAGE_3, 8-bit 4:2:0, blocks <= CFL_BUF_LINE -- an encoder-side subset of
+    // AV2's is_cfl_allowed, always conformant): pick non-CFL / explicit / derived / MHCCP.
+    if (ctx->cfl_ctrls.enabled &&
+        (pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp) &&
+        ctx->md_stage == MD_STAGE_3 && ctx->has_uv &&
+        AVMMAX(ctx->blk_geom->bwidth, ctx->blk_geom->bheight) <= CFL_BUF_LINE) {
+        av2_cfl_prediction(pcs, ctx, xd, cand_bf);
+        cand_bf->fast_chroma_rate = intra_uv_mode_rate(
+            pcs->ppcs->av2_cm, xd, xd->mi[0], &ctx->md_rate_est_ctx->mode_costs);
+    }
+
+    for (int plane = start_plane + 1; plane < end_plane; ++plane) {
 #if USE_AV2_RDOQ
         // Populate xd->tmp_sign from U's quantized coefficients before V's
         // RDOQ runs. The RDOQ trellis uses v_dc_sign_cost[tmp_sign[pos]] for
@@ -392,49 +924,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         product_prediction_fun_table[cand_bf->cand->block_mi.use_intrabc](ctx->hbd_md, ctx, pcs, cand_bf);
     }
 
-    uint64_t pred_sse = 0;
-    // Pixel-domain distortion: cand_bf->pred is always 8-bit b/c prediction funcs
-    // converts 16-bit xd recon to 8-bit). Use the 8-bit enhanced_pic as source regardless
-    // of hbd_md, since strides are sample-equivalent.
-    {
-        assert(ctx->hbd_md == 0); // temporary
-        SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
-                                                                     : svt_spatial_full_distortion_kernel;
-        PictureBufferDesc*  src                        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-        const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
-        const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
-        pred_sse += (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
-                                                         input_origin_index,
-                                                         src->y_stride,
-                                                         cand_bf->pred->y_buffer,
-                                                         0,
-                                                         cand_bf->pred->y_stride,
-                                                         y_w,
-                                                         y_h);
-        if (ctx->has_uv && ctx->blk_geom->bwidth_uv) {
-            const uint32_t uv_w = MIN(ctx->blk_geom->bwidth_uv,
-                                      (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
-            const uint32_t uv_h = MIN(ctx->blk_geom->bheight_uv,
-                                      (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
-            pred_sse += (uint32_t)spatial_full_dist_type_fun(src->u_buffer,
-                                                             input_cb_origin_in_index,
-                                                             src->u_stride,
-                                                             cand_bf->pred->u_buffer,
-                                                             0,
-                                                             cand_bf->pred->u_stride,
-                                                             uv_w,
-                                                             uv_h);
-            pred_sse += (uint32_t)spatial_full_dist_type_fun(src->v_buffer,
-                                                             input_cb_origin_in_index,
-                                                             src->v_stride,
-                                                             cand_bf->pred->v_buffer,
-                                                             0,
-                                                             cand_bf->pred->v_stride,
-                                                             uv_w,
-                                                             uv_h);
-        }
-    }
-
     // Initialize luma CBF
     cand_bf->y_has_coeff = 0;
     cand_bf->u_has_coeff = 0;
@@ -508,6 +997,48 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
         cand_bf->cand->transform_type[0] = xd->tx_type_map[0];
+
+        // pred_sse is computed here, AFTER av2_encode_intra_planes: the CfL search may replace the chroma
+        // prediction, and the !block_has_coeff invariant needs the SSE of what was actually coded.
+        uint64_t pred_sse = 0;
+        {
+            assert(ctx->hbd_md == 0); // temporary
+            SpatialFullDistType spatial_full_dist_type_fun = ctx->hbd_md ? svt_full_distortion_kernel16_bits
+                                                                         : svt_spatial_full_distortion_kernel;
+            PictureBufferDesc*  src = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
+            const uint32_t      y_w = MIN(ctx->blk_geom->bwidth, pcs->ppcs->aligned_width - ctx->blk_org_x);
+            const uint32_t      y_h = MIN(ctx->blk_geom->bheight, pcs->ppcs->aligned_height - ctx->blk_org_y);
+            pred_sse += (uint32_t)spatial_full_dist_type_fun(src->y_buffer,
+                                                             input_origin_index,
+                                                             src->y_stride,
+                                                             cand_bf->pred->y_buffer,
+                                                             0,
+                                                             cand_bf->pred->y_stride,
+                                                             y_w,
+                                                             y_h);
+            if (ctx->has_uv && ctx->blk_geom->bwidth_uv) {
+                const uint32_t uv_w = MIN(ctx->blk_geom->bwidth_uv,
+                                          (pcs->ppcs->aligned_width >> 1) - (ctx->round_origin_x >> 1));
+                const uint32_t uv_h = MIN(ctx->blk_geom->bheight_uv,
+                                          (pcs->ppcs->aligned_height >> 1) - (ctx->round_origin_y >> 1));
+                pred_sse += (uint32_t)spatial_full_dist_type_fun(src->u_buffer,
+                                                                 input_cb_origin_in_index,
+                                                                 src->u_stride,
+                                                                 cand_bf->pred->u_buffer,
+                                                                 0,
+                                                                 cand_bf->pred->u_stride,
+                                                                 uv_w,
+                                                                 uv_h);
+                pred_sse += (uint32_t)spatial_full_dist_type_fun(src->v_buffer,
+                                                                 input_cb_origin_in_index,
+                                                                 src->v_stride,
+                                                                 cand_bf->pred->v_buffer,
+                                                                 0,
+                                                                 cand_bf->pred->v_stride,
+                                                                 uv_w,
+                                                                 uv_h);
+            }
+        }
 
         // Pixel-domain distortion: cand_bf->recon is always 8-bit after av2_encode_intra_planes
         // (copy_xd_recon_to_cand_buffer converts 16-bit xd recon to 8-bit). Use the 8-bit
@@ -647,19 +1178,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
         }
 
         const uint16_t cb_qindex     = ctx->qp_index;
-        bool           cfl_performed = false;
-        if (!ctx->cfl_ctrls.cplx_th || ctx->cfl_complexity == COMPONENT_CHROMA) {
-            if (!is_inter && ctx->md_stage == MD_STAGE_3 && ctx->cfl_ctrls.enabled &&
-                MAX(ctx->blk_geom->bheight, ctx->blk_geom->bwidth) <= 32) {
-                // Test CFL if allowable:
-                // 1: Recon the Luma and form the pred_buf_q3
-                // 2: Loop over alphas and find the best CFL params
-                // 3: Compare CFL cost to the best non-CFL chroma mode and select best
-                //cfl_prediction(pcs, cand_bf, ctx, input_pic, input_cb_origin_in_index, 0);
-
-                cfl_performed = true;
-            }
-        }
         //Cb Residual
         svt_aom_residual_kernel(input_pic->u_buffer,
                                 input_cb_origin_in_index,
@@ -698,28 +1216,6 @@ void av2_full_loop_core(PictureControlSet* pcs, ModeDecisionContext* ctx, ModeDe
                              &cb_coeff_bits,
                              &cr_coeff_bits,
                              1);
-        // If CFL is performed, check independent chroma vs. cfl.
-        // If independent chroma data is unavailable, update the chroma fast rate, since the rate computed
-        // at MDS0 assumes UV_DC_PRED is used.
-        if (cfl_performed) {
-            if (ctx->ind_uv_avail) {
-                // If palette is used for the chroma mode (currently not supported) the intra_chroma_mode must be UV_DC_PRED
-                assert(cand->palette_info == NULL || cand->palette_size[1] == 0);
-                // check_best_indepedant_cfl(pcs,
-                //                           input_pic,
-                //                           ctx,
-                //                           input_cb_origin_in_index,
-                //                                       0,
-                //                           cand_bf,
-                //                                       (uint8_t)cb_qindex,
-                //                           cb_full_distortion,
-                //                           cr_full_distortion,
-                //                                       &cb_coeff_bits,
-                //                                       &cr_coeff_bits);
-            } else {
-                cand_bf->fast_chroma_rate = svt_aom_get_intra_uv_fast_rate(pcs, ctx, cand_bf, 1);
-            }
-        }
     }
     cand_bf->block_has_coeff = (cand_bf->y_has_coeff || cand_bf->u_has_coeff || cand_bf->v_has_coeff) ? true : false;
     //svt_aom_full_cost(pcs,

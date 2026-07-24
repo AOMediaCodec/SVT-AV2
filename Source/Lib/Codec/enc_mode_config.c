@@ -5259,27 +5259,22 @@ static void set_cfl_ctrls(ModeDecisionContext* ctx, uint8_t cfl_level) {
         break;
     case 1:
         ctrls->enabled = 1;
-        ctrls->itr_th  = 2;
         ctrls->cplx_th = 0;
         break;
     case 2:
         ctrls->enabled = 1;
-        ctrls->itr_th  = 1;
         ctrls->cplx_th = 0;
         break;
     case 3:
         ctrls->enabled = 1;
-        ctrls->itr_th  = 1;
         ctrls->cplx_th = 5;
         break;
     case 4:
         ctrls->enabled = 1;
-        ctrls->itr_th  = 1;
         ctrls->cplx_th = 10;
         break;
     case 5:
         ctrls->enabled = 1;
-        ctrls->itr_th  = 1;
         ctrls->cplx_th = 55;
         break;
     default:
@@ -7314,9 +7309,6 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
             pcs->cfl_level = 0;
         }
     }
-#if INTRA_DC_ONLY // cfl level default
-    pcs->cfl_level = 0;
-#endif
 
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
@@ -7781,9 +7773,6 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     } else {
         pcs->cfl_level = is_islice ? 2 : 0;
     }
-#if INTRA_DC_ONLY // cfl level rtc
-    pcs->cfl_level = 0;
-#endif
 
     // Set the level for new/nearest/near injection
     if (enc_mode <= ENC_MR) {
@@ -8088,9 +8077,6 @@ void svt_aom_sig_deriv_mode_decision_config_allintra(SequenceControlSet* scs, Pi
     } else {
         pcs->cfl_level = 0;
     }
-#if INTRA_DC_ONLY // cfl level allintra
-    pcs->cfl_level = 0;
-#endif
 
     // Set the level for new/nearest/near injection
     pcs->new_nearest_near_comb_injection = 0;

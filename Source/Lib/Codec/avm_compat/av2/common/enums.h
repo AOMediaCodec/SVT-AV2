@@ -230,13 +230,6 @@ typedef enum ATTRIBUTE_PACKED {
     SV1_INTRA_INVALID = SV1_MB_MODE_COUNT, // For uv_mode in inter blocks
 } PredictionMode;
 
-enum {
-    CFL_EXPLICIT, // av2 cfl
-    CFL_DERIVED_ALPHA, // implicit CfL mode with derived scaling factor
-    CFL_MULTI_PARAM, // multi hypothesis cross component prediction
-    CFL_TYPE_COUNT, // CfL mode type count
-} UENUM1BYTE(CFL_TYPE);
-
 typedef enum ATTRIBUTE_PACKED { PLANE_Y, PLANE_U, PLANE_V, MAX_PLANES } Plane;
 
 //--From mv.h
@@ -1146,12 +1139,12 @@ enum {
 } UENUM1BYTE(UV_PREDICTION_MODE);
 typedef UV_PREDICTION_MODE UvPredictionMode;
 
-// enum {
-//   CFL_EXPLICIT,       // av2 cfl
-//   CFL_DERIVED_ALPHA,  // implicit CfL mode with derived scaling factor
-//   CFL_MULTI_PARAM,    // multi hypothesis cross component prediction
-//   CFL_TYPE_COUNT,     // CfL mode type count
-// } UENUM1BYTE(CFL_TYPE);
+enum {
+  CFL_EXPLICIT,       // av2 cfl
+  CFL_DERIVED_ALPHA,  // implicit CfL mode with derived scaling factor
+  CFL_MULTI_PARAM,    // multi hypothesis cross component prediction
+  CFL_TYPE_COUNT,     // CfL mode type count
+} UENUM1BYTE(CFL_TYPE);
 // Number of top model rd to store for pruning y modes in intra mode decision
 #define TOP_INTRA_MODEL_COUNT 6
 #define TOP_TX_PART_COUNT 4

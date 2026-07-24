@@ -18,7 +18,6 @@ include_directories(${PROJECT_SOURCE_DIR}/Source/API/
     ${PROJECT_SOURCE_DIR}/Source/Lib/C_DEFAULT/)
 
 set(all_files
-    cfl_c.c
     compute_sad_c.c
     compute_sad_c.h
     encode_txb_ref_c.c

@@ -32,6 +32,14 @@ extern "C" {
 #define MODE_DECISION_CANDIDATE_MAX_COUNT_Y 1855
 #define MODE_DECISION_CANDIDATE_MAX_COUNT (MODE_DECISION_CANDIDATE_MAX_COUNT_Y + 84)
 #define MAX_MVP_CANIDATES 4
+// CfL mini frame-recon windows: interior origin at (MARGIN, MARGIN), neighbor strips above/left.
+// Luma margin = deepest read (4: MHCCP reads 4 luma lines; CfL ds filters read 3); the luma
+// interior is memcpy-staged and C-read only. Chroma reads need 2 (MHCCP), but the margin is
+// padded to 16 so the SIMD intra kernels writing the interior get 32B-aligned rows (32x32 DC).
+#define CFL_NBR_LUMA_MARGIN 4
+#define CFL_NBR_LUMA_DIM (CFL_BUF_LINE + 2 * CFL_NBR_LUMA_MARGIN) // 136
+#define CFL_NBR_CHROMA_MARGIN 16
+#define CFL_NBR_CHROMA_DIM ((CFL_BUF_LINE >> 1) + 2 * CFL_NBR_CHROMA_MARGIN) // 96
 /**************************************
  * Macros
  **************************************/
@@ -604,8 +612,6 @@ typedef struct BlockLocation {
 
 typedef struct CflCtrls {
     bool enabled;
-    // Early exit to reduce the number of iterations to compute CFL parameters
-    uint8_t itr_th;
     uint8_t cplx_th;
 } CflCtrls;
 
@@ -822,7 +828,6 @@ typedef struct ModeDecisionContext {
     uint64_t         best_uv_cost[UV_PAETH_PRED + 1];
 
     WarpSampleInfo wm_sample_info[SV1_REF_FRAMES];
-    int16_t*       pred_buf_q3;
     // Track all MVs that are prepared for candidates prior to MDS0. Used to avoid MV duplication.
     Mv** injected_mvs;
     // Track the reference types for each MV
@@ -854,8 +859,11 @@ typedef struct ModeDecisionContext {
 #if !SHUT_REDUND_BLK
     uint8_t           redundant_blk;
 #endif
-    uint8_t*          cfl_temp_luma_recon;
-    uint16_t*         cfl_temp_luma_recon16bit;
+    uint16_t*         cfl_temp_luma_recon;
+    uint32_t          cfl_temp_luma_stride;
+    uint16_t*         cfl_temp_chroma_recon;
+    uint32_t          cfl_temp_chroma_stride;
+    bool              cfl_recon_staged;
     bool              blk_skip_decision;
     Mv                sb_me_mv[MAX_NUM_OF_REF_PIC_LIST][MAX_REF_IDX];
     // Store ME MV of the square to use with NSQ shapes; 4x4 will also use the 8x8 ME MVs

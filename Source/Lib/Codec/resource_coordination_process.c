@@ -30,6 +30,7 @@
 #include "metadata_handle.h"
 #include "enc_mode_config.h"
 #include "avm_compat/av2/common/level.h"
+#include "avm_compat/av2/common/cfl.h"
 
 typedef struct ResourceCoordinationContext {
     Fifo*                       input_cmd_fifo_ptr;
@@ -328,6 +329,188 @@ static void assign_avm_parameters(PictureParentControlSet* pcs) {
 }
 #endif
 
+// Port of avm's av2_set_downsample_filter_options (av2/encoder/encoder.c) and its LOCAL
+// helpers, kept under their avm names: per-filter source-domain CfL SAD sweep, argmin wins.
+// SELECT_CFL_DS_FILTER: 0/1/2 = forced filter, 3 = auto (avm's default).
+#define SELECT_CFL_DS_FILTER 3
+
+// encoder.c's variant, not cfl.c's: the last arg is a pixel COUNT and the average is written back into src.
+static void subtract_average_c(uint16_t* src, int16_t* dst, int width, int height, int round_offset, int num_pel) {
+    int             sum   = round_offset;
+    const uint16_t* recon = src;
+    for (int j = 0; j < height; ++j) {
+        for (int i = 0; i < width; ++i) {
+            sum += recon[i];
+        }
+        recon += CFL_BUF_LINE;
+    }
+    const int avg = sum / num_pel;
+    for (int j = 0; j < height; ++j) {
+        for (int i = 0; i < width; ++i) {
+            dst[i] = (int16_t)(src[i] - avg);
+            src[i] = (uint16_t)avg;
+        }
+        src += CFL_BUF_LINE;
+        dst += CFL_BUF_LINE;
+    }
+}
+
+static int64_t compute_sad(const uint16_t* src, const uint16_t* src2, int width, int height, int round_offset,
+                           int src2_stride) {
+    int sad = round_offset;
+    for (int j = 0; j < height; ++j) {
+        for (int i = 0; i < width; ++i) {
+            sad += abs(src[i] - src2[i]);
+        }
+        src += CFL_BUF_LINE;
+        src2 += src2_stride;
+    }
+    return sad;
+}
+
+static void av2_cfl_predict_hbd_pre_analysis(const int16_t* ac_buf_q3, uint16_t* dst, int dst_stride, int alpha_q3,
+                                             int bit_depth, int width, int height) {
+    for (int j = 0; j < height; ++j) {
+        for (int i = 0; i < width; ++i) {
+            dst[i] = clip_pixel_highbd(get_scaled_luma_q0(alpha_q3, ac_buf_q3[i]) + dst[i], bit_depth);
+        }
+        dst += dst_stride;
+        ac_buf_q3 += CFL_BUF_LINE;
+    }
+}
+
+static void av2_cfl_predict_hbd_dc(const uint16_t* src, uint16_t* dst, int src_stride, int width, int height) {
+    int             dc_val = 0;
+    const uint16_t* chroma = src;
+    for (int i = 0; i < width; ++i) {
+        dc_val += src[i];
+    }
+
+    chroma += src_stride;
+    for (int j = 0; j < height; ++j) {
+        dc_val += chroma[-1];
+        chroma += src_stride;
+    }
+
+    dc_val = dc_val / (width + height);
+    for (int j = 0; j < height; ++j) {
+        for (int i = 0; i < width; ++i) {
+            dst[i] = (uint16_t)dc_val;
+        }
+        dst += CFL_BUF_LINE;
+    }
+}
+
+// Local copy shadowing cfl.c's file-static box kernel, exactly as avm encoder.c does.
+static void cfl_luma_subsampling_420_hbd_c(const uint16_t* input, int input_stride, uint16_t* output_q3, int width,
+                                           int height) {
+    for (int j = 0; j < height; j += 2) {
+        for (int i = 0; i < width; i += 2) {
+            const int bot     = i + input_stride;
+            output_q3[i >> 1] = (uint16_t)((input[i] + input[i + 1] + input[bot] + input[bot + 1]) << 1);
+        }
+        input += input_stride << 1;
+        output_q3 += CFL_BUF_LINE;
+    }
+}
+
+static uint8_t av2_set_downsample_filter_options(PictureParentControlSet* pcs) {
+    if (SELECT_CFL_DS_FILTER < 3) {
+        return (uint8_t)SELECT_CFL_DS_FILTER;
+    }
+    PictureBufferDesc* src_pic = pcs->enhanced_pic;
+    // The analysis covers the 8-bit 4:2:0 path; otherwise fall back to the box filter (0).
+    if (!src_pic || !src_pic->u_buffer || pcs->scs->static_config.encoder_bit_depth != 8) {
+        return 0;
+    }
+    const int width  = (int)src_pic->width;
+    const int height = (int)src_pic->height;
+    const int sub_x = 1, sub_y = 1; // 4:2:0
+    const int chroma_width  = width >> sub_x;
+    const int chroma_height = height >> sub_y;
+    const int bd            = 8;
+    const int blk_w = 16, blk_h = 16;
+    if (width < blk_w + 4 || height < blk_h + 4) {
+        return 0;
+    }
+
+    // Widen the 8-bit source planes + block scratch (single allocation, freed below).
+    const size_t y_sz  = (size_t)width * height;
+    const size_t c_sz  = (size_t)chroma_width * chroma_height;
+    const size_t sq_sz = (size_t)CFL_BUF_SQUARE;
+    uint16_t*    y16;
+    SVT_NO_THROW_MALLOC(y16, (y_sz + 2 * c_sz + 2 * sq_sz) * sizeof(uint16_t) + sq_sz * sizeof(int16_t));
+    if (!y16) {
+        return 0;
+    }
+    uint16_t* u16          = y16 + y_sz;
+    uint16_t* v16          = u16 + c_sz;
+    uint16_t* recon_buf_q3 = v16 + c_sz;
+    uint16_t* dc_buf_q3    = recon_buf_q3 + sq_sz;
+    int16_t*  ac_buf_q3    = (int16_t*)(dc_buf_q3 + sq_sz);
+    for (int r = 0; r < height; ++r) {
+        for (int c = 0; c < width; ++c) {
+            y16[r * width + c] = src_pic->y_buffer[r * src_pic->y_stride + c];
+        }
+    }
+    for (int r = 0; r < chroma_height; ++r) {
+        for (int c = 0; c < chroma_width; ++c) {
+            u16[r * chroma_width + c] = src_pic->u_buffer[r * src_pic->u_stride + c];
+            v16[r * chroma_width + c] = src_pic->v_buffer[r * src_pic->v_stride + c];
+        }
+    }
+
+    int64_t cost[3] = {0, 0, 0};
+    for (int filter_type = 0; filter_type < 3; ++filter_type) {
+        for (int comp = 0; comp < 2; ++comp) {
+            for (int r = 2; r + blk_h <= height - 2; r += blk_h) {
+                for (int c = 2; c + blk_w <= width - 2; c += blk_w) {
+                    const uint16_t* this_src        = y16 + r * width + c;
+                    const uint16_t* this_src_chroma = (comp ? v16 : u16) + (r >> sub_y) * chroma_width + (c >> sub_x);
+                    int             alpha           = 0;
+                    if (filter_type == 1) {
+                        cfl_luma_subsampling_420_hbd_121_c(this_src, width, recon_buf_q3, blk_w, blk_h);
+                    } else if (filter_type == 2) {
+                        cfl_luma_subsampling_420_hbd_colocated_c(this_src, width, recon_buf_q3, blk_w, blk_h);
+                    } else {
+                        cfl_luma_subsampling_420_hbd_c(this_src, width, recon_buf_q3, blk_w, blk_h);
+                    }
+                    cfl_derive_block_implicit_scaling_factor(recon_buf_q3,
+                                                             this_src_chroma,
+                                                             blk_w >> sub_x,
+                                                             blk_h >> sub_y,
+                                                             CFL_BUF_LINE,
+                                                             chroma_width,
+                                                             &alpha);
+                    subtract_average_c(recon_buf_q3,
+                                       ac_buf_q3,
+                                       blk_w >> sub_x,
+                                       blk_h >> sub_y,
+                                       4,
+                                       (blk_w >> sub_x) * (blk_h >> sub_y));
+                    av2_cfl_predict_hbd_dc(
+                        this_src_chroma - chroma_width, dc_buf_q3, chroma_width, blk_w >> sub_x, blk_h >> sub_y);
+                    av2_cfl_predict_hbd_pre_analysis(
+                        ac_buf_q3, dc_buf_q3, CFL_BUF_LINE, alpha, bd, blk_w >> sub_x, blk_h >> sub_y);
+                    cost[filter_type] += compute_sad(
+                        dc_buf_q3, this_src_chroma, blk_w >> 1, blk_h >> 1, 2, chroma_width);
+                }
+            }
+        }
+    }
+    SVT_FREE(y16);
+
+    uint8_t best     = 0;
+    int64_t min_cost = INT64_MAX;
+    for (int i = 0; i < 3; ++i) {
+        if (cost[i] < min_cost) {
+            min_cost = cost[i];
+            best     = (uint8_t)i;
+        }
+    }
+    return best;
+}
+
 void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* scs) {
     memset(p, 0, sizeof(*p));
 
@@ -361,7 +544,13 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->force_integer_mv                        = 2; /* adaptive */
     //p->seq_seg_info_present_flag                = 1;
     p->enable_intra_edge_filter         = 1;
-    p->cfl_ds_filter_index              = 2;
+    // CfL/MHCCP use 8-bit-only neighbor + recon-frame buffers, so keep them disabled for 10-bit
+    // content (both the SPS bit the decoder reads and the encoder-side CfL gate derive from these).
+    p->enable_cfl_intra = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
+    p->enable_mhccp     = (scs->static_config.encoder_bit_depth == SVT_EIGHT_BIT) ? 1 : 0;
+    // CfL luma ds filter (0=box, 1=121, 2=colocated), auto-decided once and cached on scs
+    // so every seq_params copy and the header OBU agree; force via SELECT_CFL_DS_FILTER.
+    p->cfl_ds_filter_index              = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
     p->max_pb_aspect_ratio_log2_m1      = 2;
     p->enable_cdef                      = (uint8_t)(scs->seq_header.cdef_level != 0);
     p->enable_cdef_on_skip_txfm         = (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON;
@@ -595,6 +784,11 @@ static SvtErrorType reset_pcs_av1(PictureParentControlSet* pcs) {
     // Assign the film-grain random-seed
     assign_film_grain_random_seed(pcs);
 
+    // Decide the sequence CfL ds filter once, before av2_fill_common_from_svt2 fills cm->seq_params.
+    if (!pcs->scs->cfl_ds_filter_decided) {
+        pcs->scs->cfl_ds_filter_index_auto = av2_set_downsample_filter_options(pcs);
+        pcs->scs->cfl_ds_filter_decided    = 1;
+    }
     av2_fill_common_from_svt2(pcs->av2_cm, pcs, pcs->scs);
 
     return SVT_ErrorNone;

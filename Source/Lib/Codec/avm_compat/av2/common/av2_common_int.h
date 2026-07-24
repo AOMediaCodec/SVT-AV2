@@ -4554,35 +4554,36 @@ is_cfl_allowed_for_this_luma_partition(bool seq_enable_cfl_intra,
   return CFL_DISALLOWED_FOR_CHROMA;
 }
 
-// static AVM_INLINE CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_sdp(
-//     AV2_COMMON const *cm, const MACROBLOCKD *const xd,
-//     const PARTITION_TREE *ptree_luma, PARTITION_TYPE current_partition,
-//     BLOCK_SIZE bsize_luma) {
-//   if (!cm->seq_params.enable_cfl_intra && !cm->seq_params.enable_mhccp)
-//     return CFL_DISALLOWED_FOR_CHROMA;
+static AVM_INLINE CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_for_sdp(
+    AV2_COMMON const *cm, const MACROBLOCKD *const xd,
+    const PARTITION_TREE *ptree_luma, PARTITION_TYPE current_partition,
+    BLOCK_SIZE bsize_luma) {
+  if (!cm->seq_params.enable_cfl_intra && !cm->seq_params.enable_mhccp)
+    return CFL_DISALLOWED_FOR_CHROMA;
 
-//   if (!frame_is_intra_only(cm)) return CFL_ALLOWED_FOR_CHROMA;
-//   if (xd->tree_type != CHROMA_PART) return CFL_ALLOWED_FOR_CHROMA;
-//   if ((bsize_luma > BLOCK_64X64 && bsize_luma <= BLOCK_LARGEST)) {
-//     if (current_partition == PARTITION_NONE) return CFL_ALLOWED_FOR_CHROMA;
-//   }
-//   if ((bsize_luma != BLOCK_64X64)) {
-//     return CFL_DISALLOWED_FOR_CHROMA;
-//   }
-//   if (current_partition == PARTITION_NONE) return CFL_ALLOWED_FOR_CHROMA;
-//   if (ptree_luma && is_luma_chroma_share_same_partition(xd->tree_type,
-//                                                         ptree_luma, bsize_luma))
-//     return CFL_ALLOWED_FOR_CHROMA;
+  if (!frame_is_intra_only(cm)) return CFL_ALLOWED_FOR_CHROMA;
+  if (xd->tree_type != CHROMA_PART) return CFL_ALLOWED_FOR_CHROMA;
+  if ((bsize_luma > BLOCK_64X64 && bsize_luma <= BLOCK_LARGEST)) {
+    if (current_partition == PARTITION_NONE) return CFL_ALLOWED_FOR_CHROMA;
+  }
+  if ((bsize_luma != BLOCK_64X64)) {
+    return CFL_DISALLOWED_FOR_CHROMA;
+  }
+  if (current_partition == PARTITION_NONE) return CFL_ALLOWED_FOR_CHROMA;
+  if (ptree_luma && is_luma_chroma_share_same_partition(xd->tree_type,
+                                                        ptree_luma, bsize_luma))
+    return CFL_ALLOWED_FOR_CHROMA;
 
-//   if (ptree_luma) {
-//     assert(bsize_luma == BLOCK_64X64);
-//     return is_cfl_allowed_for_this_luma_partition(
-//         cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp,
-//         ptree_luma->partition, current_partition);
-//   }
+  if (ptree_luma) {
+    assert(bsize_luma == BLOCK_64X64);
+    return is_cfl_allowed_for_this_luma_partition(
+        cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp,
+        ptree_luma->partition, current_partition);
+  }
 
-//   return CFL_DISALLOWED_FOR_CHROMA;
-// }
+  return CFL_DISALLOWED_FOR_CHROMA;
+}
+
 
  static INLINE int check_is_chroma_size_valid(
      const AV2_COMMON *const cm, TREE_TYPE tree_type, PARTITION_TYPE partition,

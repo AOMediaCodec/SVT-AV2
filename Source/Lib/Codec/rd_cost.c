@@ -31,6 +31,7 @@
 #include "avm_compat/av2/common/mvref_common.h"
 #include "avm_compat/av2/common/intra_dip.h"
 #include "avm_compat/av2/encoder/mcomp2.h"
+#include "avm_compat/av2/common/cfl.h"
 #include "recon_intra.h"
 
 #include <assert.h>
@@ -354,21 +355,47 @@ static int get_intrabc_info_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_
 }
 
 // corresponds to read_intra_uv_mode in section 5.20.5.6 of the spec (get_uv_mode_cost in libavm)
-static int intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
-    UNUSED(cm);
-    UNUSED(xd);
+// also include read_cfl_alphas in section 5.20.7.32 of the spec (see av2_rd_pick_intra_sbuv_mode in libavm)
+int intra_uv_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_INFO* mbmi, const ModeCosts* mode_costs) {
     int rate = 0;
 
-    // CFL is not known when setting the fast rate in MDS0.  CFL rate cost should be updated in MDS3.
-    // TODO: Should we set rate to CFL false?
-    //if (is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd) ||
-    //    is_mhccp_allowed(cm, xd)) {
-    //    const int cfl_ctx = get_cfl_ctx(xd);
-    //    if (mbmi->uv_mode == UV_CFL_PRED) {
-    //        return mode_costs->cfl_mode_cost[cfl_ctx][1];
-    //    }
-    //    rate += mode_costs->cfl_mode_cost[cfl_ctx][0];
-    //}
+    // CFL is not known when setting the fast rate in MDS0, so the rate should be that of CFL not used.
+    // CFL rate cost should be updated in MDS3.
+    if (is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd) || is_mhccp_allowed(cm, xd)) {
+        const int cfl_ctx = get_cfl_ctx(xd);
+        if (mbmi->uv_mode == UV_CFL_PRED) {
+            rate += mode_costs->cfl_mode_cost[cfl_ctx][1];
+
+            // Get CFL params rate
+            if (is_mhccp_allowed(cm, xd)) {
+                if (cm->seq_params.enable_cfl_intra) {
+                    rate += mode_costs->cfl_mhccp_cost[mbmi->cfl_idx == CFL_MULTI_PARAM];
+                }
+                if (mbmi->cfl_idx != CFL_MULTI_PARAM) {
+                    assert(cm->seq_params.enable_cfl_intra);
+                    rate += mode_costs->cfl_index_cost[mbmi->cfl_idx];
+                }
+            } else if (cm->seq_params.enable_cfl_intra) {
+                rate += mode_costs->cfl_index_cost[mbmi->cfl_idx];
+            }
+            if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
+                const BLOCK_SIZE mh_bsize      = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+                const uint8_t    mh_size_group = size_group_lookup[mh_bsize];
+                rate += mode_costs->filter_dir_cost[mh_size_group][mbmi->mh_dir];
+            }
+            if (mbmi->cfl_idx == 0) {
+                assert(mbmi->cfl_alpha_signs < CFL_JOINT_SIGNS);
+                assert(CFL_IDX_U(mbmi->cfl_alpha_idx) < CFL_ALPHABET_SIZE);
+                assert(CFL_IDX_V(mbmi->cfl_alpha_idx) < CFL_ALPHABET_SIZE);
+                rate += mode_costs->cfl_cost[mbmi->cfl_alpha_signs][CFL_PRED_U][CFL_IDX_U(mbmi->cfl_alpha_idx)] +
+                    mode_costs->cfl_cost[mbmi->cfl_alpha_signs][CFL_PRED_V][CFL_IDX_V(mbmi->cfl_alpha_idx)];
+            }
+            return rate;
+        }
+
+        // If CFL allowed but not selected, add rate of signalling CFL off
+        rate += mode_costs->cfl_mode_cost[cfl_ctx][0];
+    }
     const int uv_context   = av2_is_directional_mode(mbmi->mode) ? 1 : 0;
     int       mode_set_low = AVMMIN(mbmi->uv_mode_idx, CHROMA_INTRA_MODE_INDEX_COUNT - 1);
     rate += mode_costs->intra_uv_mode_cost[uv_context][mode_set_low];
@@ -458,9 +485,6 @@ int intra_frame_mode_info_rate(ModeDecisionContext* ctx, ModeDecisionCandidateBu
         if (!cm->seq_params.monochrome && xd->is_chroma_ref && xd->tree_type != LUMA_PART) {
             cand_bf->fast_chroma_rate = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
             rate += (int)cand_bf->fast_chroma_rate;
-            // CFL not known until MDS3, so don't add rate here.
-            //if (mbmi->uv_mode == UV_CFL_PRED) {
-            //}
         }
 
         // TODO: add palette cost (see intra_mode_info_cost_y in libavm)
@@ -1034,9 +1058,6 @@ static int get_intra_block_mode_info_rate(ModeDecisionCandidateBuffer* cand_bf, 
     if (!cm->seq_params.monochrome && xd->is_chroma_ref && xd->tree_type != LUMA_PART) {
         cand_bf->fast_chroma_rate = intra_uv_mode_rate(cm, xd, mbmi, mode_costs);
         rate += (int)cand_bf->fast_chroma_rate;
-        // CFL not known until MDS3, so don't add rate here.
-        //if (mbmi->uv_mode == UV_CFL_PRED) {
-        //}
     }
 
     // TODO: add palette cost (see intra_mode_info_cost_y in libavm)

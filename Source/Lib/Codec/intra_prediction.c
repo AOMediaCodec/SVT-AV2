@@ -414,65 +414,6 @@ void svt_av2_dr_prediction_z2_c(uint8_t* dst, ptrdiff_t stride, int32_t bw, int3
     }
 }
 
-/************************************************************************************************
-* svt_cfl_luma_subsampling_420_lbd_c
-* Subsample luma samples to match chroma size. Low bit depth and C
-************************************************************************************************/
-void svt_cfl_luma_subsampling_420_lbd_c(const uint8_t* input, int32_t input_stride, int16_t* output_q3, int32_t width,
-                                        int32_t height) {
-    for (int32_t j = 0; j < height; j += 2) {
-        for (int32_t i = 0; i < width; i += 2) {
-            const int32_t bot = i + input_stride;
-            output_q3[i >> 1] = (input[i] + input[i + 1] + input[bot] + input[bot + 1]) << 1;
-        }
-        input += input_stride << 1;
-        output_q3 += CFL_BUF_LINE;
-    }
-}
-
-/************************************************************************************************
-* svt_cfl_luma_subsampling_420_hbd_c
-* Subsample luma samples to match chroma size. High bit depth and C
-************************************************************************************************/
-void svt_cfl_luma_subsampling_420_hbd_c(const uint16_t* input, int32_t input_stride, int16_t* output_q3, int32_t width,
-                                        int32_t height) {
-    for (int32_t j = 0; j < height; j += 2, input += input_stride << 1, output_q3 += CFL_BUF_LINE) {
-        for (int32_t i = 0; i < width; i += 2) {
-            const int32_t bot = i + input_stride;
-            output_q3[i >> 1] = (input[i] + input[i + 1] + input[bot] + input[bot + 1]) << 1;
-        }
-    }
-}
-
-/************************************************************************************************
-* svt_subtract_average_c
-* Calculate the DC value by averaging over all sample. Subtract DC value to get AC values In C
-************************************************************************************************/
-void svt_subtract_average_c(int16_t* pred_buf_q3, int32_t width, int32_t height, int32_t round_offset,
-                            int32_t num_pel_log2) {
-    int32_t  sum_q3   = 0;
-    int16_t* pred_buf = pred_buf_q3;
-    for (int32_t j = 0; j < height; j++) {
-        // assert(pred_buf_q3 + tx_width <= cfl->pred_buf_q3 + CFL_BUF_SQUARE);
-        for (int32_t i = 0; i < width; i++) {
-            sum_q3 += pred_buf[i];
-        }
-        pred_buf += CFL_BUF_LINE;
-    }
-    const int32_t avg_q3 = (sum_q3 + round_offset) >> num_pel_log2;
-    // Loss is never more than 1/2 (in Q3)
-    // assert(abs((avg_q3 * (1 << num_pel_log2)) - sum_q3) <= 1 << num_pel_log2 >>
-    //       1);
-    for (int32_t j = 0; j < height; j++) {
-        for (int32_t i = 0; i < width; i++) {
-            pred_buf_q3[i] -= (int16_t)(avg_q3);
-        }
-        pred_buf_q3 += CFL_BUF_LINE;
-    }
-}
-
-CFL_SUB_AVG_FN(c)
-
 // clang-format off
 const uint8_t extend_modes[SV1_INTRA_MODES] = {
     NEED_ABOVE | NEED_LEFT, // DC

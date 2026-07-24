@@ -10,7 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-/* clang-format off */
 #include <string.h> /* memcpy */
 #include <assert.h>
 #include <stddef.h>
@@ -23,8 +22,12 @@
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/avm_ports/mem.h"
 #include "common_dsp_rtcd.h"
+#include "config/av2_rtcd.h"
+#include "avm_compat/av2/common/cfl.h"
 
 #include "recon_intra.h"
+
+/* clang-format off */
 
 enum {
   NEED_LEFT = 1 << 1,
@@ -1753,12 +1756,12 @@ void av2_build_intra_predictors_high_default(
   }
   // predict
   if (mode == DC_PRED) {
-    // if (plane != AVM_PLANE_Y && mbmi->uv_mode == UV_CFL_PRED &&
-    //     (txwpx > 32 || txhpx > 32)) {
-    //   highbd_dc_predictor_subsampled(dst, dst_stride, n_top_px > 0,
-    //                                  n_left_px > 0, txwpx, txhpx,
-    //                                  above_row_1st, left_col_1st, xd->bd);
-    // } else
+    if (plane != AVM_PLANE_Y && mbmi->uv_mode == UV_CFL_PRED &&
+        (txwpx > 32 || txhpx > 32)) {
+      highbd_dc_predictor_subsampled(dst, dst_stride, n_top_px > 0,
+                                     n_left_px > 0, txwpx, txhpx,
+                                     above_row_1st, left_col_1st, xd->bd);
+    } else
     dc_pred_high[n_left_px > 0][n_top_px > 0][tx_size](
         dst, dst_stride, above_row_1st, left_col_1st, xd->bd);
 
@@ -2005,219 +2008,217 @@ void av2_mhccp_implicit_fetch_neighbor_luma_420_c(
   }
 }
 
-// void mhccp_implicit_fetch_neighbor_luma(const AV2_COMMON *cm,
-//                                         MACROBLOCKD *const xd, int row, int
-//                                         col, TX_SIZE tx_size, int
-//                                         *above_lines, int *left_lines, int
-//                                         is_top_sb_boundary, int *ref_width,
-//                                         int *ref_height) {
-//   CFL_CTX *const cfl = &xd->cfl;
-//   struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_Y];
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
+void mhccp_implicit_fetch_neighbor_luma(const AV2_COMMON *cm,
+                                        MACROBLOCKD *const xd, int row, int
+                                        col, TX_SIZE tx_size, int
+                                        *above_lines, int *left_lines, int
+                                        is_top_sb_boundary, int *ref_width,
+                                        int *ref_height) {
+  CFL_CTX *const cfl = &xd->cfl;
+  struct macroblockd_plane *const pd = &xd->plane[AVM_PLANE_Y];
+  const MB_MODE_INFO *const mbmi = xd->mi[0];
 
-//   int input_stride = pd->dst.stride;
-//   uint16_t *dst = &pd->dst.buf[(row * pd->dst.stride + col) << MI_SIZE_LOG2];
+  int input_stride = pd->dst.stride;
+  uint16_t *dst = &pd->dst.buf[(row * pd->dst.stride + col) << MI_SIZE_LOG2];
 
-//   const int sub_x = cfl->subsampling_x;
-//   const int sub_y = cfl->subsampling_y;
-//   int width = tx_size_wide[tx_size] << sub_x;
-//   int height = tx_size_high[tx_size] << sub_y;
-//   int have_top = 0, have_left = 0;
-//   set_have_top_and_left(&have_top, &have_left, xd, row, col, 1);
-//   const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
-//   const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
-//   BLOCK_SIZE bsize = mbmi->sb_type[1];
-//   const int mi_wide = mi_size_wide[bsize];
-//   const int mi_high = mi_size_high[bsize];
+  const int sub_x = cfl->subsampling_x;
+  const int sub_y = cfl->subsampling_y;
+  int width = tx_size_wide[tx_size] << sub_x;
+  int height = tx_size_high[tx_size] << sub_y;
+  int have_top = 0, have_left = 0;
+  set_have_top_and_left(&have_top, &have_left, xd, row, col, 1);
+  const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+  const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+  BLOCK_SIZE bsize = mbmi->sb_type[1];
+  const int mi_wide = mi_size_wide[bsize];
+  const int mi_high = mi_size_high[bsize];
 
-//   const int row_offset = mi_row -
-//   xd->mi[0]->chroma_ref_info.mi_row_chroma_base; const int col_offset =
-//   mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base; *above_lines =
-//       have_top ? (((int)((xd->mi_row - row_offset) -
-//                          (int)((LINE_NUM + 1) >> (MI_SIZE_LOG2 >> sub_y))) <
-//                    xd->tile.mi_row_start)
-//                       ? ((xd->mi_row - row_offset - xd->tile.mi_row_start)
-//                          << MI_SIZE_LOG2)
-//                       : ((LINE_NUM + 1) << sub_y))
-//                : 0;  // This is luma line num
-//   *left_lines =
-//       have_left ? (((int)((xd->mi_col - col_offset) -
-//                           (int)((LINE_NUM + 1) >> (MI_SIZE_LOG2 >> sub_x))) <
-//                     xd->tile.mi_col_start)
-//                        ? ((xd->mi_col - col_offset - xd->tile.mi_col_start)
-//                           << MI_SIZE_LOG2)
-//                        : ((LINE_NUM + 1) << sub_x))
-//                 : 0;
-//   // Distance between the bottom edge of this prediction block to
-//   // the frame bottom edge
-//   // txw,txh width/height in samples of transform block
-//   // wpx,hpx width/height in pixels of chroma block
-//   // width,height width height in pixels of transform block
-//   // wpx - x - width is pixels to right of transform block to edge of chroma
-//   // block tx_mi_col/tx_mi_row is mi location of transform block
+  const int row_offset = mi_row -
+  xd->mi[0]->chroma_ref_info.mi_row_chroma_base; const int col_offset =
+  mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base; *above_lines =
+      have_top ? (((int)((xd->mi_row - row_offset) -
+                         (int)((LINE_NUM + 1) >> (MI_SIZE_LOG2 >> sub_y))) <
+                   xd->tile.mi_row_start)
+                      ? ((xd->mi_row - row_offset - xd->tile.mi_row_start)
+                         << MI_SIZE_LOG2)
+                      : ((LINE_NUM + 1) << sub_y))
+               : 0;  // This is luma line num
+  *left_lines =
+      have_left ? (((int)((xd->mi_col - col_offset) -
+                          (int)((LINE_NUM + 1) >> (MI_SIZE_LOG2 >> sub_x))) <
+                    xd->tile.mi_col_start)
+                       ? ((xd->mi_col - col_offset - xd->tile.mi_col_start)
+                          << MI_SIZE_LOG2)
+                       : ((LINE_NUM + 1) << sub_x))
+                : 0;
+  // Distance between the bottom edge of this prediction block to
+  // the frame bottom edge
+  // txw,txh width/height in samples of transform block
+  // wpx,hpx width/height in pixels of chroma block
+  // width,height width height in pixels of transform block
+  // wpx - x - width is pixels to right of transform block to edge of chroma
+  // block tx_mi_col/tx_mi_row is mi location of transform block
 
-//   const BLOCK_SIZE init_bsize = bsize;
-//   // force 4x4 chroma component block size.
-//   if (sub_x || sub_y) {
-//     bsize = mbmi->chroma_ref_info.bsize_base;
-//   }
-//   const int hpx = block_size_high[bsize];
-//   const int wpx = block_size_wide[bsize];
-//   const int tx_mi_col = xd->mi[0]->chroma_ref_info.mi_col_chroma_base + col;
-//   const int tx_mi_row = xd->mi[0]->chroma_ref_info.mi_row_chroma_base + row;
+  const BLOCK_SIZE init_bsize = bsize;
+  // force 4x4 chroma component block size.
+  if (sub_x || sub_y) {
+    bsize = mbmi->chroma_ref_info.bsize_base;
+  }
+  const int hpx = block_size_high[bsize];
+  const int wpx = block_size_wide[bsize];
+  const int tx_mi_col = xd->mi[0]->chroma_ref_info.mi_col_chroma_base + col;
+  const int tx_mi_row = xd->mi[0]->chroma_ref_info.mi_row_chroma_base + row;
 
-//   const int x = col << MI_SIZE_LOG2;
-//   const int xr =
-//       ARITHMETIC_LEFT_SHIFT(xd->tile.mi_col_end - mi_col - mi_wide, 2 -
-//       sub_x) +
-//       ((wpx - x - width) >> sub_x);
+  const int x = col << MI_SIZE_LOG2;
+  const int xr =
+      ARITHMETIC_LEFT_SHIFT(xd->tile.mi_col_end - mi_col - mi_wide, 2 -
+      sub_x) +
+      ((wpx - x - width) >> sub_x);
 
-//   const int y = row << MI_SIZE_LOG2;
-//   const int yd =
-//       ARITHMETIC_LEFT_SHIFT(xd->tile.mi_row_end - mi_row - mi_high, 2 -
-//       sub_y) +
-//       ((hpx - y - height) >> sub_y);
+  const int y = row << MI_SIZE_LOG2;
+  const int yd =
+      ARITHMETIC_LEFT_SHIFT(xd->tile.mi_row_end - mi_row - mi_high, 2 -
+      sub_y) +
+      ((hpx - y - height) >> sub_y);
 
-//   const int right_available =
-//       tx_mi_col + (width >> MI_SIZE_LOG2) < xd->tile.mi_col_end;
-//   const int bottom_available =
-//       (yd > 0) && (tx_mi_row + (height >> MI_SIZE_LOG2)) <
-//       xd->tile.mi_row_end;
+  const int right_available =
+      tx_mi_col + (width >> MI_SIZE_LOG2) < xd->tile.mi_col_end;
+  const int bottom_available =
+      (yd > 0) && (tx_mi_row + (height >> MI_SIZE_LOG2)) <
+      xd->tile.mi_row_end;
 
-//   int px_top_right = 0;
-//   const int have_top_right =
-//       has_top_right(cm, xd, bsize, mi_row - row_offset, mi_col - col_offset,
-//                     have_top, right_available, tx_size, 0, row, col, sub_x,
-//                     sub_y, xr, &px_top_right, bsize != init_bsize);
-//   int px_bottom_left = 0;
-//   const int have_bottom_left =
-//       has_bottom_left(cm, xd, bsize, mi_row - row_offset, mi_col -
-//       col_offset,
-//                       bottom_available, have_left, tx_size, 0, row, col,
-//                       sub_x, sub_y, yd, &px_bottom_left, bsize !=
-//                       init_bsize);
+  int px_top_right = 0;
+  const int have_top_right =
+      has_top_right(cm, xd, bsize, mi_row - row_offset, mi_col - col_offset,
+                    have_top, right_available, tx_size, 0, row, col, sub_x,
+                    sub_y, xr, &px_top_right, bsize != init_bsize);
+  int px_bottom_left = 0;
+  const int have_bottom_left =
+      has_bottom_left(cm, xd, bsize, mi_row - row_offset, mi_col -
+      col_offset,
+                      bottom_available, have_left, tx_size, 0, row, col,
+                      sub_x, sub_y, yd, &px_bottom_left, bsize !=
+                      init_bsize);
 
-//   *ref_width = AVMMIN(128, *left_lines + width +
-//                                (have_top_right && width > 4
-//                                     ? AVMMIN((px_top_right << sub_x), width)
-//                                     : 0));
+  *ref_width = AVMMIN(128, *left_lines + width +
+                               (have_top_right && width > 4
+                                    ? AVMMIN((px_top_right << sub_x), width)
+                                    : 0));
 
-//   if ((((tx_mi_col) << MI_SIZE_LOG2) + width +
-//        (have_top_right && width > 4 ? AVMMIN((px_top_right << sub_x), width)
-//                                     : 0)) >=
-//       (int)(xd->tile.mi_col_end << MI_SIZE_LOG2)) {
-//     *ref_width = (xd->tile.mi_col_end << MI_SIZE_LOG2) -
-//                  ((tx_mi_col) << MI_SIZE_LOG2) + *left_lines;
-//   }
+  if ((((tx_mi_col) << MI_SIZE_LOG2) + width +
+       (have_top_right && width > 4 ? AVMMIN((px_top_right << sub_x), width)
+                                    : 0)) >=
+      (int)(xd->tile.mi_col_end << MI_SIZE_LOG2)) {
+    *ref_width = (xd->tile.mi_col_end << MI_SIZE_LOG2) -
+                 ((tx_mi_col) << MI_SIZE_LOG2) + *left_lines;
+  }
 
-//   *ref_height = AVMMIN(128, *above_lines + height +
-//                                 (have_bottom_left && height > 4
-//                                      ? AVMMIN((px_bottom_left << sub_y),
-//                                      height) : 0));
+  *ref_height = AVMMIN(128, *above_lines + height +
+                                (have_bottom_left && height > 4
+                                     ? AVMMIN((px_bottom_left << sub_y),
+                                     height) : 0));
 
-//   if ((((tx_mi_row) << MI_SIZE_LOG2) + height +
-//        (have_bottom_left && height > 4
-//             ? AVMMIN((px_bottom_left << sub_y), height)
-//             : 0)) >= (int)(xd->tile.mi_row_end << MI_SIZE_LOG2)) {
-//     *ref_height = *above_lines + (xd->tile.mi_row_end << MI_SIZE_LOG2) -
-//                   ((tx_mi_row) << MI_SIZE_LOG2);
-//   }
+  if ((((tx_mi_row) << MI_SIZE_LOG2) + height +
+       (have_bottom_left && height > 4
+            ? AVMMIN((px_bottom_left << sub_y), height)
+            : 0)) >= (int)(xd->tile.mi_row_end << MI_SIZE_LOG2)) {
+    *ref_height = *above_lines + (xd->tile.mi_row_end << MI_SIZE_LOG2) -
+                  ((tx_mi_row) << MI_SIZE_LOG2);
+  }
 
-//   *ref_width = AVMMIN(*ref_width, 128);
-//   *ref_height = AVMMIN(*ref_height, 128);
+  *ref_width = AVMMIN(*ref_width, 128);
+  *ref_height = AVMMIN(*ref_height, 128);
 
-//   uint16_t *output_q3 = cfl->mhccp_ref_buf_q3[0];
-//   int output_stride = CFL_BUF_LINE * 2;
-//   uint16_t *input = dst;
-//   if (row_offset > 0)
-//     input = input - (row_offset << MI_SIZE_LOG2) * input_stride;
-//   if (col_offset > 0) input = input - (col_offset << MI_SIZE_LOG2);
-//   input = input - (*above_lines) * input_stride - *left_lines;
-//   if ((*above_lines) || (*left_lines)) {
-//     if (sub_x && sub_y) {
-//       av2_mhccp_implicit_fetch_neighbor_luma_420(
-//           input, input_stride, *above_lines, *left_lines, is_top_sb_boundary,
-//           *ref_width, *ref_height, sub_y, cm->seq_params.cfl_ds_filter_index,
-//           width, height, output_q3, output_stride);
-//     } else if (sub_x) {
-//       for (int h = 0; h < (*ref_height); h++) {
-//         for (int i = 0; i < (*ref_width); i += 2) {
-//           const int filter_type = cm->seq_params.cfl_ds_filter_index;
-//           int ref_h_c_off = 0;
-//           int ref_w_off = 0;
-//           if (*above_lines == (LINE_NUM + 1)) {
-//             if (is_top_sb_boundary && (h < *above_lines)) {
-//               // For the top boundary of the superblock, we need to offset
-//               the
-//               // reference region
-//               ref_h_c_off = (LINE_NUM + 1) - (h + 1);
-//             }
-//           }
-//           if (filter_type == 1) {
-//             output_q3[i >> 1] =
-//                 (input[AVMMAX(0, i - 1) + ref_w_off +
-//                        ref_h_c_off * input_stride] +
-//                  2 * input[i + ref_w_off + ref_h_c_off * input_stride] +
-//                  input[i + 1 + ref_w_off + ref_h_c_off * input_stride])
-//                 << 1;
-//           } else if (filter_type == 2) {
-//             output_q3[i >> 1] =
-//                 input[i + ref_w_off + ref_h_c_off * input_stride] << 3;
-//           } else {
-//             output_q3[i >> 1] =
-//                 (input[i + ref_w_off + ref_h_c_off * input_stride] +
-//                  input[i + 1 + ref_w_off + ref_h_c_off * input_stride])
-//                 << 2;
-//           }
-//         }
-//         output_q3 += output_stride;
-//         input += input_stride;
-//       }
-//     } else if (sub_y) {
-//       for (int h = 0; h < (*ref_height); h += 2) {
-//         for (int i = 0; i < (*ref_width); ++i) {
-//           const int bot = i + input_stride;
-//           int ref_h_c_off = 0;
-//           int ref_h_b_off = 0;
-//           int ref_w_off = 0;
-//           if (*above_lines == ((LINE_NUM + 1) << sub_y)) {
-//             if (is_top_sb_boundary && (h < *above_lines)) {
-//               // For the top boundary of the superblock, we need to offset
-//               the
-//               // reference region
-//               ref_h_c_off = ((LINE_NUM + 1) << sub_y) - (h + 1);
-//               ref_h_b_off = ((LINE_NUM + 1) << sub_y) - (h + 2);
-//             }
-//           }
-//           output_q3[i] = (input[i + ref_w_off + ref_h_c_off * input_stride] +
-//                           input[bot + ref_w_off + ref_h_b_off *
-//                           input_stride])
-//                          << 2;
-//         }
-//         output_q3 += output_stride;
-//         input += input_stride * 2;
-//       }
-//     } else {
-//       for (int h = 0; h < (*ref_height); h++) {
-//         for (int i = 0; i < (*ref_width); ++i) {
-//           int ref_h_c_off = 0;
-//           int ref_w_off = 0;
-//           // For the top boundary of the superblock, we need to offset the
-//           // reference region
-//           if (*above_lines == (LINE_NUM + 1)) {
-//             if (is_top_sb_boundary && (h < *above_lines)) {
-//               ref_h_c_off = (LINE_NUM + 1) - (h + 1);
-//             }
-//           }
-//           output_q3[i] = input[i + ref_w_off + ref_h_c_off * input_stride] <<
-//           3;
-//         }
-//         output_q3 += output_stride;
-//         input += input_stride;
-//       }
-//     }
-//   }
-// }
+  uint16_t *output_q3 = cfl->mhccp_ref_buf_q3[0];
+  int output_stride = CFL_BUF_LINE * 2;
+  uint16_t *input = dst;
+  if (row_offset > 0)
+    input = input - (row_offset << MI_SIZE_LOG2) * input_stride;
+  if (col_offset > 0) input = input - (col_offset << MI_SIZE_LOG2);
+  input = input - (*above_lines) * input_stride - *left_lines;
+  if ((*above_lines) || (*left_lines)) {
+    if (sub_x && sub_y) {
+      av2_mhccp_implicit_fetch_neighbor_luma_420(
+          input, input_stride, *above_lines, *left_lines, is_top_sb_boundary,
+          *ref_width, *ref_height, sub_y, cm->seq_params.cfl_ds_filter_index,
+          width, height, output_q3, output_stride);
+    } else if (sub_x) {
+      for (int h = 0; h < (*ref_height); h++) {
+        for (int i = 0; i < (*ref_width); i += 2) {
+          const int filter_type = cm->seq_params.cfl_ds_filter_index;
+          int ref_h_c_off = 0;
+          int ref_w_off = 0;
+          if (*above_lines == (LINE_NUM + 1)) {
+            if (is_top_sb_boundary && (h < *above_lines)) {
+              // For the top boundary of the superblock, we need to offset
+              // the reference region
+              ref_h_c_off = (LINE_NUM + 1) - (h + 1);
+            }
+          }
+          if (filter_type == 1) {
+            output_q3[i >> 1] =
+                (input[AVMMAX(0, i - 1) + ref_w_off +
+                       ref_h_c_off * input_stride] +
+                 2 * input[i + ref_w_off + ref_h_c_off * input_stride] +
+                 input[i + 1 + ref_w_off + ref_h_c_off * input_stride])
+                << 1;
+          } else if (filter_type == 2) {
+            output_q3[i >> 1] =
+                input[i + ref_w_off + ref_h_c_off * input_stride] << 3;
+          } else {
+            output_q3[i >> 1] =
+                (input[i + ref_w_off + ref_h_c_off * input_stride] +
+                 input[i + 1 + ref_w_off + ref_h_c_off * input_stride])
+                << 2;
+          }
+        }
+        output_q3 += output_stride;
+        input += input_stride;
+      }
+    } else if (sub_y) {
+      for (int h = 0; h < (*ref_height); h += 2) {
+        for (int i = 0; i < (*ref_width); ++i) {
+          const int bot = i + input_stride;
+          int ref_h_c_off = 0;
+          int ref_h_b_off = 0;
+          int ref_w_off = 0;
+          if (*above_lines == ((LINE_NUM + 1) << sub_y)) {
+            if (is_top_sb_boundary && (h < *above_lines)) {
+              // For the top boundary of the superblock, we need to offset
+              // the reference region
+              ref_h_c_off = ((LINE_NUM + 1) << sub_y) - (h + 1);
+              ref_h_b_off = ((LINE_NUM + 1) << sub_y) - (h + 2);
+            }
+          }
+          output_q3[i] = (input[i + ref_w_off + ref_h_c_off * input_stride] +
+                          input[bot + ref_w_off + ref_h_b_off *
+                          input_stride])
+                         << 2;
+        }
+        output_q3 += output_stride;
+        input += input_stride * 2;
+      }
+    } else {
+      for (int h = 0; h < (*ref_height); h++) {
+        for (int i = 0; i < (*ref_width); ++i) {
+          int ref_h_c_off = 0;
+          int ref_w_off = 0;
+          // For the top boundary of the superblock, we need to offset the
+          // reference region
+          if (*above_lines == (LINE_NUM + 1)) {
+            if (is_top_sb_boundary && (h < *above_lines)) {
+              ref_h_c_off = (LINE_NUM + 1) - (h + 1);
+            }
+          }
+          output_q3[i] = input[i + ref_w_off + ref_h_c_off * input_stride] <<
+          3;
+        }
+        output_q3 += output_stride;
+        input += input_stride;
+      }
+    }
+  }
+}
 
 // Fetch neighboring chroma samples for multi hypothesis cross component
 // prediction.
@@ -2259,7 +2260,7 @@ void av2_mhccp_implicit_fetch_neighbor_chroma_c(
 
 #undef ARITHMETIC_LEFT_SHIFT
 
-void av2_predict_intra_block_facade(AV2_COMMON *cm, const MACROBLOCKD *xd,
+void av2_predict_intra_block_facade(const AV2_COMMON *cm, MACROBLOCKD *xd,
                                     int plane, int blk_col, int blk_row,
                                     TxSize tx_size, uint16_t *top_neigh_array,
                                     uint16_t *left_neigh_array) {
@@ -2273,112 +2274,109 @@ void av2_predict_intra_block_facade(AV2_COMMON *cm, const MACROBLOCKD *xd,
       0;  // mbmi->palette_mode_info.palette_size[plane != 0] > 0;
   const int angle_delta = mbmi->angle_delta[plane != AVM_PLANE_Y] * ANGLE_STEP;
 
-  // if (plane != AVM_PLANE_Y) mbmi->txb_idx = 0;
+  if (plane != AVM_PLANE_Y) mbmi->txb_idx = 0;
 
-  //   if (plane != AVM_PLANE_Y && mbmi->uv_mode == UV_CFL_PRED &&
-  //       (cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp)) {
-  // #if CONFIG_DEBUG
-  //     const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
-  //         xd, mbmi, plane, pd->subsampling_x, pd->subsampling_y);
-  //     (void)plane_bsize;
-  //     assert(plane_bsize < BLOCK_SIZES_ALL);
-  //     if (!xd->lossless[mbmi->segment_id]) {
-  //       assert(blk_col == 0);
-  //       assert(blk_row == 0);
-  //       assert(block_size_wide[plane_bsize] == tx_size_wide[tx_size]);
-  //       assert(block_size_high[plane_bsize] == tx_size_high[tx_size]);
-  //     }
-  // #endif
-  //     // chroma_bsize is the size in units of 4x4 luma samples of the chroma
-  //     // block represented as a BLOCK_SIZE
-  //     const BLOCK_SIZE chroma_bsize = get_bsize_base(xd, mbmi,
-  //     PLANE_TYPE_UV);
-  //     // chroma_tx_size is the size in units of 4x4 luma samples of the
-  //     chroma
-  //     // block represented as a TX_SIZE
-  //     CFL_CTX *const cfl = &xd->cfl;
-  //     const int mi_row = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
-  //     const int mi_col = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
-  //     const int row_offset =
-  //         mi_row - xd->mi[0]->chroma_ref_info.mi_row_chroma_base;
-  //     const int col_offset =
-  //         mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base;
-  //     struct macroblockd_plane *const luma_pd = &xd->plane[AVM_PLANE_Y];
-  //     // luma_dst points to the top-left luma sample corresponding to the
-  //     // top-left chroma sample of the chroma block
-  //     uint16_t *luma_dst = &luma_pd->dst.buf[-(
-  //         (row_offset * luma_pd->dst.stride + col_offset) << MI_SIZE_LOG2)];
-  //     cfl_store(xd, cfl, luma_dst, luma_pd->dst.stride, 0, 0,
-  //               block_size_wide[chroma_bsize], block_size_high[chroma_bsize],
-  //               cm->seq_params.cfl_ds_filter_index);
+    if (plane != AVM_PLANE_Y && mbmi->uv_mode == UV_CFL_PRED &&
+        (cm->seq_params.enable_cfl_intra || cm->seq_params.enable_mhccp)) {
+#if CONFIG_DEBUG
+        const BLOCK_SIZE plane_bsize = get_mb_plane_block_size(
+            xd, mbmi, plane, pd->subsampling_x, pd->subsampling_y);
+        (void)plane_bsize;
+        assert(plane_bsize < BLOCK_SIZES_ALL);
+        if (!xd->lossless[mbmi->segment_id]) {
+            assert(blk_col == 0);
+            assert(blk_row == 0);
+            assert(block_size_wide[plane_bsize] == tx_size_wide[tx_size]);
+            assert(block_size_high[plane_bsize] == tx_size_high[tx_size]);
+        }
+#endif
+        // chroma_bsize is the size in units of 4x4 luma samples of the chroma
+        // block represented as a BLOCK_SIZE
+        const BLOCK_SIZE chroma_bsize = get_bsize_base(xd, mbmi, PLANE_TYPE_UV);
+        CFL_CTX *const   cfl          = &xd->cfl;
+        const int        mi_row       = -xd->mb_to_top_edge >> MI_SUBPEL_SIZE_LOG2;
+        const int        mi_col       = -xd->mb_to_left_edge >> MI_SUBPEL_SIZE_LOG2;
+        const int        row_offset   = mi_row - xd->mi[0]->chroma_ref_info.mi_row_chroma_base;
+        const int        col_offset   = mi_col - xd->mi[0]->chroma_ref_info.mi_col_chroma_base;
+        struct macroblockd_plane *const luma_pd = &xd->plane[AVM_PLANE_Y];
+        // luma_dst points to the top-left luma sample corresponding to the
+        // top-left chroma sample of the chroma block
+        uint16_t *luma_dst =
+            &luma_pd->dst.buf[-((row_offset * luma_pd->dst.stride + col_offset) << MI_SIZE_LOG2)];
+        cfl_store(xd, cfl, luma_dst, luma_pd->dst.stride, 0, 0, block_size_wide[chroma_bsize],
+                  block_size_high[chroma_bsize], cm->seq_params.cfl_ds_filter_index);
 
-  //     CFL_PRED_TYPE pred_plane = get_cfl_pred_type(plane);
-  //     if (mbmi->cfl_idx == CFL_DERIVED_ALPHA) {
-  //       cfl->dc_pred_is_cached[pred_plane] = 0;
-  //       cfl->use_dc_pred_cache = 0;
-  //     }
-  //     if (cfl->dc_pred_is_cached[pred_plane] == 0) {
-  //       av2_predict_intra_block(cm, xd, pd->width, pd->height, tx_size, mode,
-  //                               angle_delta, use_palette, dst, dst_stride,
-  //                               dst, dst_stride, blk_col, blk_row, plane);
-  //       if (cfl->use_dc_pred_cache) {
-  //         av2_cfl_store_dc_pred(xd, dst, pred_plane, tx_size_wide[tx_size]);
-  //         cfl->dc_pred_is_cached[pred_plane] = 1;
-  //       }
-  //     } else {
-  //       av2_cfl_load_dc_pred(xd, dst, dst_stride, tx_size, pred_plane);
-  //     }
-  //     const int sub_x = cfl->subsampling_x;
-  //     const int sub_y = cfl->subsampling_y;
-  //     int above_lines = 0, left_lines = 0, ref_width = 0, ref_height = 0;
-  //     {
-  //       const int row_start = ((xd->mi[0]->chroma_ref_info.mi_row_chroma_base
-  //       +
-  //                               (blk_row << cfl->subsampling_y))
-  //                              << MI_SIZE_LOG2);
-  //       const int sb_height = block_size_high[cm->sb_size];
-  //       const int is_top_sb_boundary = !(row_start % sb_height);
+        CFL_PRED_TYPE pred_plane = get_cfl_pred_type(plane);
+        if (mbmi->cfl_idx == CFL_DERIVED_ALPHA) {
+            cfl->dc_pred_is_cached[pred_plane] = 0;
+            cfl->use_dc_pred_cache             = 0;
+        }
+        if (cfl->dc_pred_is_cached[pred_plane] == 0) {
+            av2_predict_intra_block(cm, xd, pd->width, pd->height, tx_size, mode, angle_delta, use_palette, NULL, 1,
+                                    dst, dst_stride, blk_col, blk_row, plane, top_neigh_array, left_neigh_array);
+            if (cfl->use_dc_pred_cache) {
+                av2_cfl_store_dc_pred(xd, dst, pred_plane, tx_size_wide[tx_size]);
+                cfl->dc_pred_is_cached[pred_plane] = 1;
+            }
+        } else {
+            av2_cfl_load_dc_pred(xd, dst, dst_stride, tx_size, pred_plane);
+        }
+        int       above_lines = 0, left_lines = 0, ref_width = 0, ref_height = 0;
+        const int sub_x       = cfl->subsampling_x;
+        const int sub_y       = cfl->subsampling_y;
+        {
+            const int row_start =
+                ((xd->mi[0]->chroma_ref_info.mi_row_chroma_base + (blk_row << cfl->subsampling_y)) << MI_SIZE_LOG2);
+            const int sb_height          = block_size_high[cm->sb_size];
+            const int is_top_sb_boundary = !(row_start % sb_height);
 
-  //       if (mbmi->cfl_idx < CFL_MULTI_PARAM) {
-  //         cfl_implicit_fetch_neighbor_luma(
-  //             cm, xd, blk_row << cfl->subsampling_y,
-  //             blk_col << cfl->subsampling_x, is_top_sb_boundary,
-  //             block_size_wide[chroma_bsize], block_size_high[chroma_bsize]);
-  //         cfl_calc_luma_dc(xd, blk_row, blk_col, tx_size);
-  //       }
-  //       if (mbmi->cfl_idx == CFL_DERIVED_ALPHA) {
-  //         cfl_implicit_fetch_neighbor_chroma(cm, xd, plane, blk_row, blk_col,
-  //                                            tx_size);
-  //         cfl_derive_implicit_scaling_factor(xd, plane, blk_row, blk_col,
-  //                                            tx_size);
-  //       } else if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
-  //         mhccp_implicit_fetch_neighbor_luma(
-  //             cm, xd, blk_row << cfl->subsampling_y,
-  //             blk_col << cfl->subsampling_x, tx_size, &above_lines,
-  //             &left_lines, is_top_sb_boundary, &ref_width, &ref_height);
+            if (mbmi->cfl_idx < CFL_MULTI_PARAM) {
+                cfl_implicit_fetch_neighbor_luma(cm, xd, blk_row << cfl->subsampling_y, blk_col << cfl->subsampling_x,
+                                                 is_top_sb_boundary, block_size_wide[chroma_bsize],
+                                                 block_size_high[chroma_bsize]);
+                cfl_calc_luma_dc(xd, blk_row, blk_col, tx_size);
+            }
+            if (mbmi->cfl_idx == CFL_DERIVED_ALPHA) {
+                cfl_implicit_fetch_neighbor_chroma(cm, xd, plane, blk_row, blk_col, tx_size);
+                cfl_derive_implicit_scaling_factor(xd, plane, blk_row, blk_col, tx_size);
+            }
+            else if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
+               mhccp_implicit_fetch_neighbor_luma(cm,
+                                                  xd,
+                                                  blk_row << cfl->subsampling_y,
+                                                  blk_col << cfl->subsampling_x,
+                                                  tx_size,
+                                                  &above_lines,
+                                                  &left_lines,
+                                                  is_top_sb_boundary,
+                                                  &ref_width,
+                                                  &ref_height);
 
-  //         above_lines >>= sub_y;
-  //         left_lines >>= sub_x;
-  //         ref_width >>= sub_x;
-  //         ref_height >>= sub_y;
-  //         uint16_t *output_q3 = cfl->mhccp_ref_buf_q3[plane];
-  //         uint16_t *input = dst - above_lines * dst_stride - left_lines;
+               above_lines >>= sub_y;
+               left_lines >>= sub_x;
+               ref_width >>= sub_x;
+               ref_height >>= sub_y;
+               uint16_t* output_q3 = cfl->mhccp_ref_buf_q3[plane];
+               uint16_t* input     = dst - above_lines * dst_stride - left_lines;
 
-  //         av2_mhccp_implicit_fetch_neighbor_chroma(
-  //             input, dst_stride, tx_size, above_lines, left_lines,
-  //             is_top_sb_boundary, ref_width, ref_height, output_q3);
-  //         av2_mhccp_derive_multi_param_hv(xd, plane, above_lines, left_lines,
-  //                                         ref_width, ref_height,
-  //                                         mbmi->mh_dir, is_top_sb_boundary);
-  //       }
-  //     }
-  //     av2_cfl_predict_block(cm->seq_params.enable_cfl_intra,
-  //                           cm->seq_params.enable_mhccp, xd, dst, dst_stride,
-  //                           tx_size, plane, above_lines > 0, left_lines > 0,
-  //                           above_lines, left_lines);
+               av2_mhccp_implicit_fetch_neighbor_chroma(input,
+                                                        dst_stride,
+                                                        tx_size,
+                                                        above_lines,
+                                                        left_lines,
+                                                        is_top_sb_boundary,
+                                                        ref_width,
+                                                        ref_height,
+                                                        output_q3);
+               av2_mhccp_derive_multi_param_hv(
+                   xd, plane, above_lines, left_lines, ref_width, ref_height, mbmi->mh_dir, is_top_sb_boundary);
+            }
+        }
+        av2_cfl_predict_block(cm->seq_params.enable_cfl_intra, cm->seq_params.enable_mhccp, xd, dst, dst_stride,
+                              tx_size, plane, above_lines > 0, left_lines > 0, above_lines, left_lines);
 
-  //     return;
-  //     }
+        return;
+    }
 
   av2_predict_intra_block(cm, xd, pd->width, pd->height, tx_size, mode,
                           angle_delta, use_palette, NULL, 1, dst, dst_stride,

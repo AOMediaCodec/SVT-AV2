@@ -211,7 +211,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(svt_av2_highbd_pixel_proj_error, svt_av2_highbd_pixel_proj_error_c, svt_av2_highbd_pixel_proj_error_sse4_1, svt_av2_highbd_pixel_proj_error_avx2);
 #endif
-    SET_AVX2(svt_subtract_average, svt_subtract_average_c, svt_subtract_average_avx2);
     SET_AVX2(svt_get_proj_subspace, svt_get_proj_subspace_c, svt_get_proj_subspace_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(svt_aom_highbd_quantize_b, svt_aom_highbd_quantize_b_c, svt_aom_highbd_quantize_b_sse4_1, svt_aom_highbd_quantize_b_avx2);
@@ -520,7 +519,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_NEON_SVE(svt_av2_highbd_pixel_proj_error, svt_av2_highbd_pixel_proj_error_c, svt_av2_highbd_pixel_proj_error_neon, svt_av2_highbd_pixel_proj_error_sve);
 #endif
-    SET_NEON(svt_subtract_average, svt_subtract_average_c, svt_subtract_average_neon);
     SET_NEON(svt_get_proj_subspace, svt_get_proj_subspace_c, svt_get_proj_subspace_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_quantize_b, svt_aom_highbd_quantize_b_c);
@@ -832,7 +830,6 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_av2_highbd_pixel_proj_error, svt_av2_highbd_pixel_proj_error_c);
 #endif
-    SET_ONLY_C(svt_subtract_average, svt_subtract_average_c);
     SET_ONLY_C(svt_get_proj_subspace, svt_get_proj_subspace_c);
     SET_ONLY_C(svt_aom_quantize_b, svt_aom_quantize_b_c);
     SET_ONLY_C(av2_pre_quant, av2_pre_quant_c);
