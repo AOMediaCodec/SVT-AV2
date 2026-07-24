@@ -1376,6 +1376,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE41_AVX2(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_sse4_1, av2_txb_init_levels_avx2);
     SET_SSE2(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c, av2_get_nz_map_contexts_sse2);
 
+    SET_AVX2(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c, av2_lossless_fwd_idtx_avx2);
+    SET_AVX2(fwd_txfm, fwd_txfm_c, fwd_txfm_avx2);
+    SET_SSE41_AVX2(fwd_stxfm, fwd_stxfm_c, fwd_stxfm_sse4_1, fwd_stxfm_avx2);
+
 #elif defined ARCH_AARCH64
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
@@ -2269,6 +2273,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_NEON(av2_txb_init_levels, av2_txb_init_levels_c, av2_txb_init_levels_neon);
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
+    SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
+    SET_ONLY_C(fwd_txfm, fwd_txfm_c);
+    SET_ONLY_C(fwd_stxfm, fwd_stxfm_c);
+
 #else
     SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
     SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
@@ -3156,6 +3164,10 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 
     SET_ONLY_C(av2_txb_init_levels, av2_txb_init_levels_c);
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
+
+    SET_ONLY_C(av2_lossless_fwd_idtx, av2_lossless_fwd_idtx_c);
+    SET_ONLY_C(fwd_txfm, fwd_txfm_c);
+    SET_ONLY_C(fwd_stxfm, fwd_stxfm_c);
 
 #endif
 

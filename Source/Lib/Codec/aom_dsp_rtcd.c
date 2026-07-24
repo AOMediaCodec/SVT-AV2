@@ -228,7 +228,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_AVX2(svt_av2_highbd_quantize_b_qm, svt_aom_highbd_quantize_b_c, svt_av2_highbd_quantize_b_qm_avx2);
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2(svt_av2_highbd_quantize_fp, svt_av2_highbd_quantize_fp_c, svt_av2_highbd_quantize_fp_sse4_1, svt_av2_highbd_quantize_fp_avx2);
+    SET_SSE41_AVX2(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c, av2_highbd_quantize_fp_sse4_1, av2_highbd_quantize_fp_avx2);
 #endif
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_AVX2(svt_av2_highbd_quantize_fp_qm, svt_av2_highbd_quantize_fp_qm_c, svt_av2_highbd_quantize_fp_qm_avx2);
@@ -543,7 +543,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_quantize_fp_32x32, svt_av2_quantize_fp_32x32_c);
     SET_ONLY_C(svt_av2_quantize_fp_64x64, svt_av2_quantize_fp_64x64_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av2_highbd_quantize_fp, svt_av2_highbd_quantize_fp_c);
+    SET_ONLY_C(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c);
 #endif
     SET_ONLY_C(svt_av2_quantize_fp_qm, svt_av2_quantize_fp_qm_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -852,7 +852,7 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_quantize_fp_32x32, svt_av2_quantize_fp_32x32_c);
     SET_ONLY_C(svt_av2_quantize_fp_64x64, svt_av2_quantize_fp_64x64_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av2_highbd_quantize_fp, svt_av2_highbd_quantize_fp_c);
+    SET_ONLY_C(av2_highbd_quantize_fp, av2_highbd_quantize_fp_c);
 #endif
     SET_ONLY_C(svt_av2_quantize_fp_qm, svt_av2_quantize_fp_qm_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH

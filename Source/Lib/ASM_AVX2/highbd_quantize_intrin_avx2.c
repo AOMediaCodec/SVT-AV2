@@ -454,7 +454,7 @@ static INLINE void init_qp_fp(const int32_t* round_ptr, const int32_t* quant_ptr
 }
 
 static INLINE void quantize_highbd_fp(const __m256i* qp, __m256i* c, const int16_t* iscan_ptr, int log_scale,
-                                      TranLow* qcoeff, TranLow* dqcoeff, __m256i* eob) {
+                                      tran_low_t* qcoeff, tran_low_t* dqcoeff, __m256i* eob) {
     const __m256i abs_coeff = _mm256_abs_epi32(*c);
     const __m256i round = _mm256_set1_epi32((1 << QUANT_TABLE_BITS) >> 1);
     __m256i q = _mm256_add_epi32(abs_coeff, qp[0]);
@@ -500,10 +500,11 @@ static INLINE void update_qp_fp(__m256i* qp) {
     qp[1] = _mm256_permute2x128_si256(qp[1], qp[1], 0x11);
     qp[2] = _mm256_permute2x128_si256(qp[2], qp[2], 0x11);
 }
-void svt_av2_highbd_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
-                                     const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
-                                     TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
-                                     uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
+
+void av2_highbd_quantize_fp_avx2(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                 const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                 tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
     (void)scan;
     (void)zbin_ptr;
     (void)quant_shift_ptr;

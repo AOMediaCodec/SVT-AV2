@@ -1230,6 +1230,7 @@ void init_fn_ptr(void);
 void svt_av2_init_wedge_masks(void);
 void init_ii_masks(void);
 void av2_init_wedge_masks(void);
+void av2_init_stxfm_kernels(void);
 
 static ONCE_ROUTINE(init_global_tables) {
     svt_aom_asm_set_convolve_asm_table();
@@ -1244,6 +1245,7 @@ static ONCE_ROUTINE(init_global_tables) {
 
     // INIT AV2 tables
     av2_init_wedge_masks();
+    av2_init_stxfm_kernels();
     ONCE_ROUTINE_EPILOG;
 }
 

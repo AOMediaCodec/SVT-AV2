@@ -347,7 +347,7 @@ static INLINE void quantize_coeff_phase1(__m128i* coeff, const __m128i* param, c
 
 // Coefficient quantization phase 2
 static INLINE void quantize_coeff_phase2(__m128i* qcoeff, __m128i* dquan, const __m128i* sign, const __m128i* param,
-                                         const int shift, const int scale, TranLow* qAddr, TranLow* dqAddr) {
+                                         const int shift, const int scale, tran_low_t* qAddr, tran_low_t* dqAddr) {
     __m128i mask0L = _mm_set_epi32(-1, -1, 0, 0);
     __m128i mask0H = _mm_set_epi32(0, 0, -1, -1);
 
@@ -382,7 +382,7 @@ static INLINE void quantize_coeff_phase2(__m128i* qcoeff, __m128i* dquan, const 
     _mm_storeu_si128((__m128i*)dqAddr, dquan[0]);
 }
 
-static INLINE void find_eob(TranLow* qcoeff_ptr, const int16_t* iscan, __m128i* eob) {
+static INLINE void find_eob(tran_low_t* qcoeff_ptr, const int16_t* iscan, __m128i* eob) {
     const __m128i zero = _mm_setzero_si128();
     __m128i       mask, iscanIdx;
     const __m128i q0       = _mm_loadu_si128((__m128i const*)qcoeff_ptr);
@@ -413,17 +413,15 @@ static INLINE uint16_t get_accumulated_eob(__m128i* eob) {
     return eobValue;
 }
 
-
-void svt_av2_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
-                                       const int32_t* round_ptr, const int32_t* quant_ptr,
-                                       const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr,
-                                       const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan,
-                                       const int16_t* iscan, int16_t log_scale) {
-    __m128i        coeff[2], qcoeff[3], dequant[2], qparam[4], coeff_sign;
-    __m128i        eob       = _mm_setzero_si128();
-    const TranLow* src       = coeff_ptr;
-    TranLow*       quanAddr  = qcoeff_ptr;
-    TranLow*       dquanAddr = dqcoeff_ptr;
+void av2_highbd_quantize_fp_sse4_1(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                   const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                   tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                   uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
+    __m128i           coeff[2], qcoeff[3], dequant[2], qparam[4], coeff_sign;
+    __m128i           eob          = _mm_setzero_si128();
+    const tran_low_t* src          = coeff_ptr;
+    tran_low_t*       quanAddr     = qcoeff_ptr;
+    tran_low_t*       dquanAddr    = dqcoeff_ptr;
     const int shift = 16 - log_scale + QUANT_FP_BITS;
     const int coeff_stride = 4;
     const int quan_stride  = coeff_stride;

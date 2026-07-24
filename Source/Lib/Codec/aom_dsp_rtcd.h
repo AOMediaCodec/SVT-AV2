@@ -274,8 +274,15 @@ RTCD_EXTERN void(*svt_av2_quantize_fp)(const TranLow* coeff_ptr, intptr_t n_coef
 void svt_av2_quantize_fp_qm_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
 RTCD_EXTERN void(*svt_av2_quantize_fp_qm)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, const QmVal* qm_ptr, const QmVal* iqm_ptr, int16_t log_scale);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av2_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale);
-RTCD_EXTERN void(*svt_av2_highbd_quantize_fp)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale);
+void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                              const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                              tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                              uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale);
+RTCD_EXTERN void (*av2_highbd_quantize_fp)(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                           const int32_t* round_ptr, const int32_t* quant_ptr,
+                                           const int32_t* quant_shift_ptr, tran_low_t* qcoeff_ptr,
+                                           tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr,
+                                           const int16_t* scan, const int16_t* iscan, int16_t log_scale);
 #endif
 void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
 RTCD_EXTERN void(*svt_av2_quantize_fp_32x32)(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
@@ -1426,8 +1433,14 @@ void svt_av2_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, con
 void svt_av2_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);
 
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-void svt_av2_highbd_quantize_fp_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale);
-void svt_av2_highbd_quantize_fp_avx2(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale);
+void av2_highbd_quantize_fp_sse4_1(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                   const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                   tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                   uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale);
+void av2_highbd_quantize_fp_avx2(const tran_low_t* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
+                                 const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
+                                 tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
+                                 uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale);
 #endif
 
 void svt_av2_quantize_fp_32x32_sse4_1(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr, const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr, TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr, uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan);

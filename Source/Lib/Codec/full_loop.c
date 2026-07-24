@@ -406,26 +406,6 @@ static void highbd_quantize_fp_helper_c(const TranLow* coeff_ptr, intptr_t count
     *eob_ptr = eob + 1;
 }
 
-void svt_av2_highbd_quantize_fp_c(const TranLow* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
-                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
-                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
-                                  uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
-    highbd_quantize_fp_helper_c(coeff_ptr,
-                                count,
-                                zbin_ptr,
-                                round_ptr,
-                                quant_ptr,
-                                quant_shift_ptr,
-                                qcoeff_ptr,
-                                dqcoeff_ptr,
-                                dequant_ptr,
-                                eob_ptr,
-                                scan,
-                                iscan,
-                                NULL,
-                                NULL,
-                                log_scale);
-}
 void svt_av2_quantize_fp_32x32_c(const TranLow* coeff_ptr, intptr_t n_coeffs, const int32_t* zbin_ptr,
                                  const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                                  TranLow* qcoeff_ptr, TranLow* dqcoeff_ptr, const int32_t* dequant_ptr,
@@ -562,19 +542,19 @@ void svt_av2_highbd_quantize_fp_facade(const TranLow* coeff_ptr, intptr_t n_coef
                                       iqm_ptr,
                                       qparam->log_scale);
     } else {
-        svt_av2_highbd_quantize_fp(coeff_ptr,
-                                   n_coeffs,
-                                   p->zbin_qtx,
-                                   p->round_fp_qtx,
-                                   p->quant_fp_qtx,
-                                   p->quant_shift_qtx,
-                                   qcoeff_ptr,
-                                   dqcoeff_ptr,
-                                   p->dequant_qtx,
-                                   eob_ptr,
-                                   sc->scan,
-                                   sc->iscan,
-                                   qparam->log_scale);
+        av2_highbd_quantize_fp(coeff_ptr,
+                               n_coeffs,
+                               p->zbin_qtx,
+                               p->round_fp_qtx,
+                               p->quant_fp_qtx,
+                               p->quant_shift_qtx,
+                               qcoeff_ptr,
+                               dqcoeff_ptr,
+                               p->dequant_qtx,
+                               eob_ptr,
+                               sc->scan,
+                               sc->iscan,
+                               qparam->log_scale);
     }
 }
 #endif
