@@ -219,6 +219,7 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->mi_grid_base);
     SVT_FREE_ARRAY(obj->mip);
     SVT_FREE_ARRAY(obj->md_rate_est_ctx);
+    SVT_FREE_ARRAY(obj->warp_param_bank_array);
     SVT_DESTROY_MUTEX(obj->entropy_coding_pic_mutex);
     SVT_DESTROY_MUTEX(obj->intra_mutex);
     SVT_DESTROY_MUTEX(obj->cdef_search_mutex);
@@ -652,6 +653,7 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
     // Alloc under pcs b/c only need coeffs for closed loop. Therefore don't have av2_cm,
     // and can't use av2_alloc_txb_buf
     SVT_MALLOC_ARRAY(object_ptr->coeff_buffer_base, all_sb);
+    SVT_MALLOC_ARRAY(object_ptr->warp_param_bank_array, all_sb);
 
     SVT_ALLOC_PTR_ARRAY(object_ptr->sb_ptr_array, object_ptr->sb_total_count_unscaled);
     for (sb_index = 0; sb_index < all_sb; ++sb_index) {
