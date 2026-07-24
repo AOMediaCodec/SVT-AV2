@@ -334,6 +334,11 @@ typedef struct PictureControlSet {
     CRC32C           crc_calculator;
 
     FRAME_CONTEXT*                  ec_ctx_array;
+
+    //SB0 in row: zero out the  bank ,  update from top, then update in the sb.
+    //next SB1 in same row: keep prior bank contents, only reset per-SB hit counters,  add above-row candidates 
+    //use the array below to keep update correct when using multiple enc dec threads 
+    WARP_PARAM_BANK*                warp_param_bank_array; 
     FRAME_CONTEXT                   md_frame_context;
     CdfControls                     cdf_ctrl;
     struct MdRateEstimationContext* md_rate_est_ctx;

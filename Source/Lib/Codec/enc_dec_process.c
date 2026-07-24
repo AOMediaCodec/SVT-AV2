@@ -2239,8 +2239,12 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         //if(pcs->picture_number == 1)
                         //   printf("sb_index %d, sb_origin_x %d, sb_origin_y %d\n", sb_index, sb_origin_x, sb_origin_y);
 
-                        if(sb_origin_x== 0 ) //TODO tile start check
+                        if(sb_origin_x== 0 ) {//TODO tile start check
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank);
+                        } else {
+                            //this update is needed only when mult=threading is ON
+                            ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank = pcs->warp_param_bank_array[sb_index - 1];
+                        }
 
                         {
                            av2_tile_init(&ed_ctx->md_ctx->av2x->e_mbd.tile, pcs->ppcs->av2_cm, 0, 0);
@@ -2451,6 +2455,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                           sb_ptr->ptree,
                                           md_ctx->sb_origin_y >> 2,
                                           md_ctx->sb_origin_x >> 2);
+                       
+                        pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
+                        
                         // free MD palette info buffer
                         if (pcs->ppcs->palette_level) {
                             const uint16_t max_block_cnt = scs->max_block_cnt;
