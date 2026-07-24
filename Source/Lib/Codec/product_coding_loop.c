@@ -5708,6 +5708,13 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     MACROBLOCK* const  x    = ctx->av2x;
     MACROBLOCKD* const xd   = &x->e_mbd;
 
+    //if(pcs->picture_number==1 && 
+    //    ctx->av2x->e_mbd.mi_row==0 && ctx->av2x->e_mbd.mi_col==8   &&
+    //    xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] == BLOCK_8X32) {
+    //        //printf("debug: reached the inter prediction function for this block \n");
+    //}
+
+
     //each blk takes a clean snapshot of the warp_param_bank at the start of the block before beeing updated below
     ctx->blk_ptr->initial_warp_param_bank = xd->warp_param_bank;
 
@@ -6984,8 +6991,19 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
                                                                           : ctx->rdmult_sb[SVT_8_BIT_MD];
+    //if(pcs->picture_number==1 && pc_tree->bsize == SV1_BLOCK_64X64 && mi_row == 0 && mi_col == 0)
+    //    printf("debug\n");
+    //if(pcs->picture_number==1 && pc_tree->bsize == SV1_BLOCK_32X32 && mi_row == 0 && mi_col == 32/4)
+    //    printf("debug\n");
+    
+     WARP_PARAM_BANK warp_bank_before_shapes = ctx->av2x->e_mbd.warp_param_bank;
+
     // Loop over all shapes set to be tested at the current depth
     for (uint32_t shape_idx = 0; shape_idx < mds->tot_shapes; shape_idx++) {
+       
+        //each shape should start with the same ref_mv_bank (the same as the square).
+        ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes; 
+
         const Part shape           = mds->shapes[shape_idx];
         uint8_t    shape_block_cnt = num_ns_per_shape[shape];
         uint32_t   blk_idx_mds     = base_blk_idx_mds +
@@ -7108,6 +7126,9 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
         }
     }
 
+    // last shape iteration could have modified the bank, reset to clean to be used for future split depths
+    ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes;
+
     return pc_tree->rdc.valid;
 }
 
@@ -7129,7 +7150,7 @@ bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, Mod
     pc_tree->mi_col    = mi_col;
     pc_tree->rdc.valid = 0;
 
-    //if(pcs->picture_number==16 && ctx->sb_index==9)
+   // if(pcs->picture_number==2 && ctx->sb_index==0)
     //   printf("sb: %d, mi_row: %d, mi_col: %d, bsize: %d\n", ctx->sb_index, mi_row, mi_col, pc_tree->bsize);
 
     // Update the left and above partition neighbours for the square block, which are used to derive
