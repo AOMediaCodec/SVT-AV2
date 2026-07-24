@@ -10,7 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-/* clang-format off */
 #ifndef AVM_AV2_COMMON_RECONINTRA_H_
 #define AVM_AV2_COMMON_RECONINTRA_H_
 
@@ -19,8 +18,10 @@
 
 #include "avm_compat/avm/avm_integer.h"
 #include "avm_compat/av2/common/av2_common_int.h"
+#include "avm_compat/av2/common/avm_warped_motion.h" // resolve_divisor_32 (used by highbd_dc_predictor_subsampled below)
 #include "avm_compat/av2/common/blockd.h"
 #include "avm_compat/av2/encoder/block.h"
+/* clang-format off */
 
 #ifdef __cplusplus
 extern "C" {
@@ -59,7 +60,7 @@ static const int default_mode_list_uv[DIR_MODE_END - DIR_MODE_START] = {
   UV_D67_PRED, UV_D113_PRED, UV_D157_PRED, UV_D203_PRED
 };
 void av2_init_intra_predictors(void);
-void av2_predict_intra_block_facade(AV2_COMMON* cm, const MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
+void av2_predict_intra_block_facade(const AV2_COMMON* cm, MACROBLOCKD* xd, int plane, int blk_col, int blk_row,
                                     TxSize tx_size, uint16_t* top_neigh_array, uint16_t* left_neigh_array);
 void av2_predict_intra_block(const AV2_COMMON* cm, const MACROBLOCKD* xd, int wpx, int hpx, TX_SIZE tx_size,
                              PREDICTION_MODE mode, int angle_delta, int use_palette, const uint16_t* ref,
@@ -139,47 +140,34 @@ static INLINE int get_intra_dip_ctx(const MB_MODE_INFO* nbr0, const MB_MODE_INFO
 static INLINE void highbd_dc_predictor_subsampled(uint16_t* dst, ptrdiff_t stride, const int have_top,
                                                   const int have_left, int bw, int bh, const uint16_t* above,
                                                   const uint16_t* left, int bd) {
-    // const int ss_hor = bw > 32 ? 2 : 1;
-    // const int ss_ver = bh > 32 ? 2 : 1;
-    // int sum = 0;
-    // int count = 0;
-    //
-    // if (have_top) {
-    //   for (int i = 0; i < bw; i += ss_hor) {
-    //     sum += above[i];
-    //     count++;
-    //   }
-    // }
-    //
-    // if (have_left) {
-    //   for (int i = 0; i < bh; i += ss_ver) {
-    //     sum += left[i];
-    //     count++;
-    //   }
-    // }
-    //
-    // if (count > 0) {
-    //   int16_t shift = 0;
-    //   uint16_t scale = resolve_divisor_32(count, &shift);
-    //   uint16_t rounding = 1 << shift >> 1;
-    //   sum = clip_pixel_highbd((sum * scale + rounding) >> shift, bd);
-    // } else {
-    //   sum = 1 << (bd - 1);
-    // }
-    //
-    // for (int r = 0; r < bh; r++) {
-    //   avm_memset16(dst, sum, bw);
-    //   dst += stride;
-    // }
-    (void)dst;
-    (void)stride;
-    (void)have_top;
-    (void)have_left;
-    (void)bw;
-    (void)bh;
-    (void)above;
-    (void)left;
-    (void)bd;
+    const int ss_hor = bw > 32 ? 2 : 1;
+    const int ss_ver = bh > 32 ? 2 : 1;
+    int sum = 0;
+    int count = 0;
+        if (have_top) {
+      for (int i = 0; i < bw; i += ss_hor) {
+        sum += above[i];
+        count++;
+      }
+    }
+        if (have_left) {
+      for (int i = 0; i < bh; i += ss_ver) {
+        sum += left[i];
+        count++;
+      }
+    }
+        if (count > 0) {
+      int16_t shift = 0;
+      uint16_t scale = resolve_divisor_32(count, &shift);
+      uint16_t rounding = 1 << shift >> 1;
+      sum = clip_pixel_highbd((sum * scale + rounding) >> shift, bd);
+    } else {
+      sum = 1 << (bd - 1);
+    }
+        for (int r = 0; r < bh; r++) {
+      avm_memset16(dst, sum, bw);
+      dst += stride;
+    }
 }
 
 // Get the shift (up-scaled by 256) in X w.r.t a unit change in Y.

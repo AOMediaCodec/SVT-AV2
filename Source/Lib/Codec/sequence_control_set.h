@@ -326,6 +326,9 @@ typedef struct SequenceControlSet {
     int8_t enable_tip; // To turn on/off TIP
     int8_t enable_tip_hole_fill;
 #endif
+    // AV2 CfL luma ds filter, auto-decided once from the first key picture and cached for all seq-header fills
+    uint8_t cfl_ds_filter_index_auto;
+    uint8_t cfl_ds_filter_decided;
 } SequenceControlSet;
 
 typedef struct SequenceControlSetInstance {

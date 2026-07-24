@@ -183,108 +183,6 @@ static void encode_pass_update_recon_sample_neighbour_arrays(
     }
 }
 
-/**********************************************************
-* Encode Loop
-*
-* Summary: Performs an AV1 conformant CfL prediction based on
-* recon luma samples in pred_samples
-*
-* Inputs:
-*   pred_samples - recon luma samples on which CfL prediction is based
-*
-* Outputs:
-*   pred_samples - predicted chroma samples for cb and cr
-*
-**********************************************************/
-static void av1_encode_generate_cfl_prediction(PictureBufferDesc* pred_samples, EncDecContext* ed_ctx,
-                                               uint32_t pred_cb_offset, uint32_t pred_cr_offset,
-                                               uint32_t round_origin_x, uint32_t round_origin_y) {
-    bool             is_16bit = ed_ctx->is_16bit;
-    const BlockGeom* blk_geom = ed_ctx->blk_geom;
-    BlkStruct*       blk_ptr  = ed_ctx->blk_ptr;
-
-    PictureBufferDesc* recon_samples = pred_samples;
-
-    uint32_t recon_luma_offset = (round_origin_y * recon_samples->y_stride) + round_origin_x;
-
-    // Down sample Luma
-    if (is_16bit) {
-        svt_cfl_luma_subsampling_420_hbd(
-            ((uint16_t*)recon_samples->y_buffer) + recon_luma_offset,
-            recon_samples->y_stride,
-            ed_ctx->md_ctx->pred_buf_q3,
-            blk_geom->bwidth_uv == blk_geom->bwidth ? (blk_geom->bwidth_uv << 1) : blk_geom->bwidth,
-            blk_geom->bheight_uv == blk_geom->bheight ? (blk_geom->bheight_uv << 1) : blk_geom->bheight);
-    } else {
-        svt_cfl_luma_subsampling_420_lbd(
-            recon_samples->y_buffer + recon_luma_offset,
-            recon_samples->y_stride,
-            ed_ctx->md_ctx->pred_buf_q3,
-            blk_geom->bwidth_uv == blk_geom->bwidth ? (blk_geom->bwidth_uv << 1) : blk_geom->bwidth,
-            blk_geom->bheight_uv == blk_geom->bheight ? (blk_geom->bheight_uv << 1) : blk_geom->bheight);
-    }
-
-    const TxSize tx_size_uv   = av1_get_max_uv_txsize(blk_geom->bsize, 1, 1);
-    const int    tx_width_uv  = SV1_tx_size_wide[tx_size_uv];
-    const int    tx_height_uv = SV1_tx_size_high[tx_size_uv];
-
-    int32_t round_offset = (tx_width_uv * tx_height_uv) / 2;
-
-    svt_subtract_average(ed_ctx->md_ctx->pred_buf_q3,
-                         tx_width_uv,
-                         tx_height_uv,
-                         round_offset,
-                         svt_log2f(tx_width_uv) + svt_log2f(tx_height_uv));
-
-    int32_t alpha_q3_cb = cfl_idx_to_alpha(blk_ptr->block_mi.cfl_alpha_idx,
-                                           blk_ptr->block_mi.cfl_alpha_signs,
-                                           CFL_PRED_U); // once for U, once for V
-    int32_t alpha_q3_cr = cfl_idx_to_alpha(blk_ptr->block_mi.cfl_alpha_idx,
-                                           blk_ptr->block_mi.cfl_alpha_signs,
-                                           CFL_PRED_V); // once for U, once for V
-
-    if (is_16bit) {
-        svt_cfl_predict_hbd(ed_ctx->md_ctx->pred_buf_q3,
-                            ((uint16_t*)pred_samples->u_buffer) + pred_cb_offset,
-                            pred_samples->u_stride,
-                            ((uint16_t*)pred_samples->u_buffer) + pred_cb_offset,
-                            pred_samples->u_stride,
-                            alpha_q3_cb,
-                            ed_ctx->bit_depth,
-                            tx_width_uv,
-                            tx_height_uv);
-
-        svt_cfl_predict_hbd(ed_ctx->md_ctx->pred_buf_q3,
-                            ((uint16_t*)pred_samples->v_buffer) + pred_cr_offset,
-                            pred_samples->v_stride,
-                            ((uint16_t*)pred_samples->v_buffer) + pred_cr_offset,
-                            pred_samples->v_stride,
-                            alpha_q3_cr,
-                            ed_ctx->bit_depth,
-                            tx_width_uv,
-                            tx_height_uv);
-    } else {
-        svt_cfl_predict_lbd(ed_ctx->md_ctx->pred_buf_q3,
-                            pred_samples->u_buffer + pred_cb_offset,
-                            pred_samples->u_stride,
-                            pred_samples->u_buffer + pred_cb_offset,
-                            pred_samples->u_stride,
-                            alpha_q3_cb,
-                            8,
-                            tx_width_uv,
-                            tx_height_uv);
-
-        svt_cfl_predict_lbd(ed_ctx->md_ctx->pred_buf_q3,
-                            pred_samples->v_buffer + pred_cr_offset,
-                            pred_samples->v_stride,
-                            pred_samples->v_buffer + pred_cr_offset,
-                            pred_samples->v_stride,
-                            alpha_q3_cr,
-                            8,
-                            tx_width_uv,
-                            tx_height_uv);
-    }
-}
 
 /*******************************************************************************
  * Updates all the syntax stats/CDF for the current block
@@ -475,14 +373,6 @@ static void av1_encode_loop(PictureControlSet* pcs, EncDecContext* ed_ctx, uint3
     }
 
     if (component_mask == PICTURE_BUFFER_DESC_FULL_MASK || component_mask == PICTURE_BUFFER_DESC_CHROMA_MASK) {
-        // If chroma uses CfL prediction, generate predicted samples based on previously computed recon luma
-        // samples. The recon luma samples must be from a previous call to av1_encode_loop/av1_encode_generate_recon
-        // because this function does not generate reconstructed samples.
-        if (is_intra_mode(blk_ptr->block_mi.mode) && blk_ptr->block_mi.uv_mode == UV_CFL_PRED) {
-            av1_encode_generate_cfl_prediction(
-                pred_samples, ed_ctx, pred_cb_offset, pred_cr_offset, round_origin_x, round_origin_y);
-        }
-
         //**********************************
         // Chroma
         //**********************************
@@ -1635,9 +1525,8 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
 
     // If needed, copy recon and qcoeffs from MD buffers to EC buffers and update coeff-related CDFs
     if (pcs->cdf_ctrl.update_coef || (md_ctx->bypass_encdec && !(md_ctx->fixed_partition))) {
-        // Copy recon to EncDec buffers if EncDec was bypassed; if pred depth only was used
-        // and NSQ is OFF data was copied directly to EncDec buffers in MD
-        if (md_ctx->bypass_encdec && !(md_ctx->fixed_partition)) {
+        if (md_ctx->bypass_encdec && !(md_ctx->fixed_partition) &&
+            !(pcs->ppcs->av2_cm->seq_params.enable_cfl_intra || pcs->ppcs->av2_cm->seq_params.enable_mhccp)) {
             copy_recon(pcs, md_ctx, blk_ptr);
         }
 

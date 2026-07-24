@@ -2803,7 +2803,12 @@ uint32_t svt_aom_product_full_mode_decision(PictureControlSet* pcs, ModeDecision
             uint32_t           rec_cb_offset    = 0;
             uint32_t           rec_cr_offset    = 0;
             PictureBufferDesc* dst_recon_buffer = NULL;
-            if (ctx->bypass_encdec && ctx->pd_pass == PD_PASS_1) {
+            // recon_tmp must also be populated for CfL/MHCCP (it fills the 2-D recon-frame buffer used
+            // for the MHCCP neighbor template), even when encdec isn't bypassed. The bypass path is
+            // unchanged (bypass_encdec => condition true regardless).
+            if ((ctx->bypass_encdec || pcs->ppcs->av2_cm->seq_params.enable_cfl_intra ||
+                 pcs->ppcs->av2_cm->seq_params.enable_mhccp) &&
+                ctx->pd_pass == PD_PASS_1) {
                 if (ctx->fixed_partition) {
                     svt_aom_get_recon_pic(pcs, &dst_recon_buffer, ctx->hbd_md);
                     rec_luma_offset         = ctx->blk_org_y * dst_recon_buffer->y_stride + ctx->blk_org_x;

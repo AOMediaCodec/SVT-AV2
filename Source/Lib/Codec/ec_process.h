@@ -60,6 +60,8 @@ typedef struct EntropyCodingContext {
    */
     WienerInfo  wiener_info[MAX_PLANES];
     SgrprojInfo sgrproj_info[MAX_PLANES];
+    // avm EC-side MACROBLOCK: heap-owned; it embeds CFL_CTX (avm layout), far too large for the stack.
+    struct macroblock* av2x;
 } EntropyCodingContext;
 
 /**************************************

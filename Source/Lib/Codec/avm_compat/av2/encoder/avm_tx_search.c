@@ -12,6 +12,8 @@
 
 #include "avm_tx_search.h"
 
+#include <limits.h>
+
 #include "av2/common/idct.h"
 #include "av2/common/pred_common.h"
 #include "av2/common/secondary_tx.h"
@@ -308,4 +310,187 @@ void search_tx_type(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, 
     }
 
     xd->tx_type_map[blk_row * xd->tx_type_map_stride + blk_col] = best_tx_type;
+}
+
+typedef struct rdcost_block_args {
+    const AV2_COMMON* cm;
+    MACROBLOCK*       x;
+    ENTROPY_CONTEXT   t_above[MAX_MIB_SIZE];
+    ENTROPY_CONTEXT   t_left[MAX_MIB_SIZE];
+    int64_t           best_rd;
+    int64_t           current_rd;
+    int               use_trellis;
+    int               rate;
+    int64_t           dist;
+    int64_t           sse;
+    int               exit_early;
+    int               incomplete_exit;
+} rdcost_block_args;
+
+static void block_rd_txfm(int plane, int block, int blk_row, int blk_col, BLOCK_SIZE plane_bsize, TX_SIZE tx_size,
+                          void* arg) {
+    rdcost_block_args* const args = arg;
+    if (args->exit_early) {
+        args->incomplete_exit = 1;
+        return;
+    }
+    const AV2_COMMON* const         cm         = args->cm;
+    MACROBLOCK* const               x          = args->x;
+    MACROBLOCKD* const              xd         = &x->e_mbd;
+    const int                       is_inter   = is_inter_block(xd->mi[0], xd->tree_type);
+    const PLANE_TYPE                plane_type = get_plane_type(plane);
+    struct macroblock_plane* const  p          = &x->plane[plane];
+    struct macroblockd_plane* const pd         = &xd->plane[plane];
+    ENTROPY_CONTEXT* const          a          = args->t_above + blk_col;
+    ENTROPY_CONTEXT* const          l          = args->t_left + blk_row;
+
+    const TX_TYPE tx_type = av2_get_tx_type(
+        xd, plane_type, blk_row, blk_col, tx_size, is_reduced_tx_set_used(cm, plane_type));
+    const TX_TYPE primary_tx_type = get_primary_tx_type(tx_type);
+    av2_subtract_txb(x, plane, plane_bsize, blk_col, blk_row, tx_size, cm->width, cm->height, primary_tx_type);
+
+    TXB_CTX txb_ctx;
+    get_txb_ctx(plane_bsize, tx_size, plane, a, l, &txb_ctx, 0 /* FSC not ported */);
+
+    int     this_rate = 0;
+    int64_t this_dist = 0;
+    int64_t this_sse  = 0;
+    {
+        TxfmParam   txfm_param;
+        QUANT_PARAM quant_param;
+        const int   quant_idx = args->use_trellis ? AV2_XFORM_QUANT_FP
+                                                  : (USE_B_QUANT_NO_TRELLIS ? AV2_XFORM_QUANT_B : AV2_XFORM_QUANT_FP);
+        av2_setup_xform(cm, x, plane, tx_size, tx_type, CCTX_NONE, &txfm_param);
+        av2_setup_quant(tx_size, args->use_trellis, quant_idx, 0, &quant_param);
+        av2_xform_quant(cm, x, plane, block, blk_row, blk_col, plane_bsize, &txfm_param, &quant_param);
+
+        if (quant_param.use_optimize_b) {
+            av2_optimize_b(cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, &this_rate);
+        } else {
+            this_rate = av2_cost_coeffs_txb(
+                cm, x, plane, block, tx_size, tx_type, CCTX_NONE, &txb_ctx, is_reduced_tx_set_used(cm, plane_type));
+        }
+
+        int       visible_cols = tx_size_wide[tx_size];
+        int       visible_rows = tx_size_high[tx_size];
+        const int mi_x         = (xd->mi_col + blk_col) << MI_SIZE_LOG2;
+        const int mi_y         = (xd->mi_row + blk_row) << MI_SIZE_LOG2;
+        if (mi_x + visible_cols > cm->width) {
+            const int v  = cm->width - mi_x;
+            visible_cols = v < 0 ? 0 : v;
+        }
+        if (mi_y + visible_rows > cm->height) {
+            const int v  = cm->height - mi_y;
+            visible_rows = v < 0 ? 0 : v;
+        }
+        // Prediction SSE (mirrors search_tx_type's block_sse; 16*SSE scale).
+        {
+            const int       bd_shift   = 2 * (xd->bd - 8);
+            const int64_t   bd_round   = bd_shift > 0 ? ((int64_t)1 << (bd_shift - 1)) : 0;
+            const int       src_stride = p->src.stride;
+            const int       dst_stride = pd->dst.stride;
+            const uint16_t* src        = &p->src.buf[(blk_row * src_stride + blk_col) << MI_SIZE_LOG2];
+            const uint16_t* pred       = &pd->dst.buf[(blk_row * dst_stride + blk_col) << MI_SIZE_LOG2];
+            const int64_t   raw        = svt_aom_highbd_sse(
+                (const uint8_t*)src, src_stride, (const uint8_t*)pred, dst_stride, visible_cols, visible_rows);
+            this_sse = ((raw + bd_round) >> bd_shift) * 16;
+        }
+        this_dist = txsearch_dist_px_domain(
+            cm, xd, p, pd, plane, block, blk_row, blk_col, tx_size, tx_type, visible_cols, visible_rows);
+    }
+
+    av2_set_txb_context(x, plane, block, tx_size, a, l);
+
+    int64_t rd;
+    if (is_inter) {
+        const int64_t no_skip_txfm_rd = RDCOST(x->rdmult, this_rate, this_dist);
+        const int64_t skip_txfm_rd    = (xd->lossless[xd->mi[0]->segment_id] && this_sse > 0)
+            ? INT64_MAX
+            : RDCOST(x->rdmult, 0, this_sse);
+        rd                            = AVMMIN(no_skip_txfm_rd, skip_txfm_rd);
+    } else {
+        // Intra blocks are always signalled non-skip.
+        rd = RDCOST(x->rdmult, this_rate, this_dist);
+    }
+
+    args->rate += this_rate;
+    args->dist += this_dist;
+    args->sse += this_sse;
+
+    args->current_rd += rd;
+    if (args->current_rd > args->best_rd) {
+        args->exit_early = 1;
+    }
+}
+
+void av2_txfm_rd_in_plane(const AV2_COMMON* const cm, MACROBLOCK* const x, int plane, BLOCK_SIZE plane_bsize,
+                          int64_t ref_best_rd, int64_t current_rd, int use_trellis, int64_t* out_dist, int* out_rate) {
+    MACROBLOCKD* const xd = &x->e_mbd;
+    if (current_rd > ref_best_rd) {
+        *out_dist = INT64_MAX;
+        *out_rate = INT_MAX;
+        return;
+    }
+    const struct macroblockd_plane* const pd = &xd->plane[plane];
+
+    rdcost_block_args args = {0};
+    args.cm                = cm;
+    args.x                 = x;
+    args.best_rd           = ref_best_rd;
+    args.current_rd        = current_rd;
+    args.use_trellis       = use_trellis;
+    av2_get_entropy_contexts(plane_bsize, pd, args.t_above, args.t_left);
+
+    if (plane == PLANE_TYPE_Y && !xd->lossless[xd->mi[0]->segment_id]) {
+        MB_MODE_INFO* mbmi        = xd->mi[0];
+        const TX_SIZE max_tx_size = max_txsize_rect_lookup[plane_bsize];
+        get_tx_partition_sizes(mbmi->tx_partition_type[0], max_tx_size, &mbmi->txb_pos, mbmi->sub_txs);
+        const int        max_blocks_wide = max_block_wide(xd, plane_bsize, plane);
+        const int        max_blocks_high = max_block_high(xd, plane_bsize, plane);
+        const BLOCK_SIZE max_unit_bsize  = get_plane_block_size(BLOCK_64X64, pd->subsampling_x, pd->subsampling_y);
+        const int        mu_blocks_wide  = AVMMIN(mi_size_wide[max_unit_bsize], max_blocks_wide);
+        const int        mu_blocks_high  = AVMMIN(mi_size_high[max_unit_bsize], max_blocks_high);
+        int              i               = 0;
+        const int        mu128_wide      = mi_size_wide[BLOCK_128X128];
+        const int        mu128_high      = mi_size_high[BLOCK_128X128];
+        // Loop through each 128x128 block within the current coding block
+        for (int row128 = 0; row128 < max_blocks_high; row128 += mu128_high) {
+            for (int col128 = 0; col128 < max_blocks_wide; col128 += mu128_wide) {
+                // Loop through each 64x64 block within the current 128x128 block
+                for (int r = row128; r < AVMMIN(row128 + mu128_high, max_blocks_high); r += mu_blocks_high) {
+                    const int unit_height = AVMMIN(mu_blocks_high + r, max_blocks_high);
+                    for (int c = col128; c < AVMMIN(col128 + mu128_wide, max_blocks_wide); c += mu_blocks_wide) {
+                        const int unit_width = AVMMIN(mu_blocks_wide + c, max_blocks_wide);
+                        for (int txb_idx = 0; txb_idx < mbmi->txb_pos.n_partitions; ++txb_idx) {
+                            const TX_SIZE sub_tx_size = mbmi->sub_txs[txb_idx];
+                            mbmi->txb_idx             = txb_idx;
+                            const uint8_t txw_unit    = tx_size_wide_unit[sub_tx_size];
+                            const uint8_t txh_unit    = tx_size_high_unit[sub_tx_size];
+                            const int     step        = txw_unit * txh_unit;
+                            const int     blk_row     = r + mbmi->txb_pos.row_offset[txb_idx];
+                            const int     blk_col     = c + mbmi->txb_pos.col_offset[txb_idx];
+                            if (blk_row >= unit_height || blk_col >= unit_width) {
+                                continue;
+                            }
+                            mbmi->tx_size = sub_tx_size;
+                            block_rd_txfm(plane, i, blk_row, blk_col, plane_bsize, sub_tx_size, &args);
+                            i += step;
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        av2_foreach_transformed_block_in_plane(xd, plane_bsize, plane, block_rd_txfm, &args);
+    }
+
+    const int is_inter   = is_inter_block(xd->mi[0], xd->tree_type);
+    const int invalid_rd = is_inter ? args.incomplete_exit : args.exit_early;
+    if (invalid_rd) {
+        *out_dist = INT64_MAX;
+        *out_rate = INT_MAX;
+    } else {
+        *out_dist = args.dist;
+        *out_rate = args.rate;
+    }
 }

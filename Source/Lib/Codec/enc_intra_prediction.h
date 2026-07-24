@@ -45,6 +45,10 @@ static const IntraSize svt_aom_intra_unit[] =
 
 SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, struct ModeDecisionContext* ctx, PictureControlSet* pcs,
                                       ModeDecisionCandidateBuffer* cand_bf);
+struct AV2Common;
+void         copy_cand_to_xd(ModeDecisionCandidateBuffer* cand_bf, MACROBLOCKD* xd);
+void         svt2_build_av2_intra_prediction(struct ModeDecisionContext* ctx, struct AV2Common* cm, MACROBLOCKD* xd,
+                                             ModeDecisionCandidateBuffer* cand_bf);
 SvtErrorType svt_aom_update_neighbor_samples_array_open_loop_mb(uint8_t use_top_righ_bottom_left,
                                                                 uint8_t update_top_neighbor, uint8_t* above_ref,
                                                                 uint8_t* left_ref, PictureBufferDesc* input_ptr,

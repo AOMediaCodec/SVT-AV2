@@ -33,6 +33,7 @@
 #include "avm_compat/av2/common/cdef.h"
 #include "avm_compat/av2/common/bru.h"
 #include "avm_compat/av2/common/mvref_common.h"
+#include "avm_compat/av2/common/cfl.h"
 #include "avm_compat/avm_dsp/bitwriter_buffer.h"
 #include "recon_intra.h"
 #include "avm_compat/av2/encoder/encodetxb.h"
@@ -2237,38 +2238,31 @@ void av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX
 //   avm_write_symbol(w, fsc_mode, fsc_cdf, FSC_MODES);
 // }
 
-// static AVM_INLINE void write_cfl_mhccp_switch(FRAME_CONTEXT *ec_ctx,
-//                                               uint8_t cfl_mhccp_switch,
-//                                               avm_writer *w) {
-//   avm_write_symbol(w, cfl_mhccp_switch, ec_ctx->cfl_mhccp_cdf,
-//                    CFL_MHCCP_SWITCH_NUM);
-// }
+static AVM_INLINE void write_cfl_mhccp_switch(FRAME_CONTEXT* ec_ctx, uint8_t cfl_mhccp_switch, avm_writer* w) {
+    avm_write_symbol(w, cfl_mhccp_switch, ec_ctx->cfl_mhccp_cdf, CFL_MHCCP_SWITCH_NUM);
+}
 
-// static AVM_INLINE void write_cfl_index(FRAME_CONTEXT *ec_ctx, uint8_t cfl_index,
-//                                        avm_writer *w) {
-//   avm_write_symbol(w, cfl_index, ec_ctx->cfl_index_cdf, CFL_TYPE_COUNT - 1);
-// }
+static AVM_INLINE void write_cfl_index(FRAME_CONTEXT* ec_ctx, uint8_t cfl_index, avm_writer* w) {
+    avm_write_symbol(w, cfl_index, ec_ctx->cfl_index_cdf, CFL_TYPE_COUNT - 1);
+}
 
-// // write MHCCP filter direction
-// static AVM_INLINE void write_mh_dir(avm_cdf_prob *mh_dir_cdf, uint8_t mh_dir,
-//                                     avm_writer *w) {
-//   avm_write_symbol(w, mh_dir, mh_dir_cdf, MHCCP_MODE_NUM);
-// }
+// write MHCCP filter direction
+static AVM_INLINE void write_mh_dir(avm_cdf_prob* mh_dir_cdf, uint8_t mh_dir, avm_writer* w) {
+    avm_write_symbol(w, mh_dir, mh_dir_cdf, MHCCP_MODE_NUM);
+}
 
-// static AVM_INLINE void write_cfl_alphas(FRAME_CONTEXT *const ec_ctx,
-//                                         uint8_t idx, int8_t joint_sign,
-//                                         avm_writer *w) {
-//   avm_write_symbol(w, joint_sign, ec_ctx->cfl_sign_cdf, CFL_JOINT_SIGNS);
-//   // Magnitudes are only signaled for nonzero codes.
-//   if (CFL_SIGN_U(joint_sign) != CFL_SIGN_ZERO) {
-//     avm_cdf_prob *cdf_u = ec_ctx->cfl_alpha_cdf[CFL_CONTEXT_U(joint_sign)];
-//     avm_write_symbol(w, CFL_IDX_U(idx), cdf_u, CFL_ALPHABET_SIZE);
-//   }
-//   if (CFL_SIGN_V(joint_sign) != CFL_SIGN_ZERO) {
-//     avm_cdf_prob *cdf_v = ec_ctx->cfl_alpha_cdf[CFL_CONTEXT_V(joint_sign)];
-//     avm_write_symbol(w, CFL_IDX_V(idx), cdf_v, CFL_ALPHABET_SIZE);
-//   }
-// }
+static AVM_INLINE void write_cfl_alphas(FRAME_CONTEXT* const ec_ctx, uint8_t idx, int8_t joint_sign, avm_writer* w) {
+    avm_write_symbol(w, joint_sign, ec_ctx->cfl_sign_cdf, CFL_JOINT_SIGNS);
+    // Magnitudes are only signaled for nonzero codes.
+    if (CFL_SIGN_U(joint_sign) != CFL_SIGN_ZERO) {
+        avm_cdf_prob* cdf_u = ec_ctx->cfl_alpha_cdf[CFL_CONTEXT_U(joint_sign)];
+        avm_write_symbol(w, CFL_IDX_U(idx), cdf_u, CFL_ALPHABET_SIZE);
+    }
+    if (CFL_SIGN_V(joint_sign) != CFL_SIGN_ZERO) {
+        avm_cdf_prob* cdf_v = ec_ctx->cfl_alpha_cdf[CFL_CONTEXT_V(joint_sign)];
+        avm_write_symbol(w, CFL_IDX_V(idx), cdf_v, CFL_ALPHABET_SIZE);
+    }
+}
 
 // static AVM_INLINE void write_gdf(const AV2_COMMON *cm, MACROBLOCKD *const xd,
 //                                  avm_writer *w) {
@@ -2496,11 +2490,8 @@ static AVM_INLINE void write_intra_uv_mode(MACROBLOCKD* const xd, CFL_ALLOWED_TY
 static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, MACROBLOCKD* const xd, int is_keyframe,
                                                     avm_writer* w) {
     UNUSED(is_keyframe);
-    //const AV2_COMMON* const cm = &cpi->common;
-    //MACROBLOCK* const x = &cpi->td.mb;
-    //MACROBLOCKD* const xd = &x->e_mbd;
-    //FRAME_CONTEXT* ec_ctx = xd->tile_ctx;
-    //const MB_MODE_INFO* const mbmi = xd->mi[0];
+    FRAME_CONTEXT*            ec_ctx = xd->tile_ctx;
+    const MB_MODE_INFO* const mbmi   = xd->mi[0];
     //const PREDICTION_MODE mode = mbmi->mode;
     //const BLOCK_SIZE bsize = mbmi->sb_type[xd->tree_type == CHROMA_PART];
 
@@ -2566,32 +2557,30 @@ static AVM_INLINE void write_intra_prediction_modes(const AV2_COMMON* const cm, 
         //    }
         //}
         //else {
-        write_intra_uv_mode(xd,
-                            0,
-                            //is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd) ||
-                            //is_mhccp_allowed(cm, xd),
-                            w);
+        write_intra_uv_mode(xd, is_cfl_allowed(cm->seq_params.enable_cfl_intra, xd) || is_mhccp_allowed(cm, xd), w);
         //}
 
-        //if (uv_mode == UV_CFL_PRED) {
-        //    if (is_mhccp_allowed(cm, xd)) {
-        //        if (cm->seq_params.enable_cfl_intra)
-        //            write_cfl_mhccp_switch(ec_ctx, mbmi->cfl_idx == CFL_MULTI_PARAM, w);
-        //        if (mbmi->cfl_idx != CFL_MULTI_PARAM) {
-        //            write_cfl_index(ec_ctx, mbmi->cfl_idx, w);
-        //        }
-        //    }
-        //    else if (cm->seq_params.enable_cfl_intra) {
-        //        write_cfl_index(ec_ctx, mbmi->cfl_idx, w);
-        //    }
-        //    if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
-        //        const uint8_t mh_size_group = svt_size_group_lookup[bsize];
-        //        avm_cdf_prob* mh_dir_cdf = ec_ctx->filter_dir_cdf[mh_size_group];
-        //        write_mh_dir(mh_dir_cdf, mbmi->mh_dir, w);
-        //    }
-        //    if (mbmi->cfl_idx == 0)
-        //        write_cfl_alphas(ec_ctx, mbmi->cfl_alpha_idx, mbmi->cfl_alpha_signs, w);
-        //}
+        if (mbmi->uv_mode == UV_CFL_PRED) {
+            if (is_mhccp_allowed(cm, xd)) {
+                if (cm->seq_params.enable_cfl_intra) {
+                    write_cfl_mhccp_switch(ec_ctx, mbmi->cfl_idx == CFL_MULTI_PARAM, w);
+                }
+                if (mbmi->cfl_idx != CFL_MULTI_PARAM) {
+                    write_cfl_index(ec_ctx, mbmi->cfl_idx, w);
+                }
+            } else if (cm->seq_params.enable_cfl_intra) {
+                write_cfl_index(ec_ctx, mbmi->cfl_idx, w);
+            }
+            if (mbmi->cfl_idx == CFL_MULTI_PARAM) {
+                const BLOCK_SIZE mh_bsize      = mbmi->sb_type[xd->tree_type == CHROMA_PART];
+                const uint8_t    mh_size_group = size_group_lookup[mh_bsize];
+                avm_cdf_prob*    mh_dir_cdf    = ec_ctx->filter_dir_cdf[mh_size_group];
+                write_mh_dir(mh_dir_cdf, mbmi->mh_dir, w);
+            }
+            if (mbmi->cfl_idx == 0) {
+                write_cfl_alphas(ec_ctx, mbmi->cfl_alpha_idx, mbmi->cfl_alpha_signs, w);
+            }
+        }
     }
     //// Palette.
     //if (av2_allow_palette(PLANE_TYPE_Y, cm->features.allow_screen_content_tools,
@@ -3962,10 +3951,10 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
                                              /*ptree_luma*/ NULL /*no SDP*/,
                                              &ec->ec_writer);
     UNUSED(p);
-    //if (partition == PARTITION_NONE)
-    //    xd->is_cfl_allowed_in_sdp =
-    //    ptree->is_cfl_allowed_for_this_chroma_partition |
-    //    is_cfl_allowed_for_sdp(cm, xd, ptree_luma, partition, bsize);
+    if (partition == PARTITION_NONE) {
+        xd->is_cfl_allowed_in_sdp = ptree->is_cfl_allowed_for_this_chroma_partition |
+            is_cfl_allowed_for_sdp(cm, xd, /*ptree_luma*/ NULL, partition, bsize);
+    }
     //const int is_sb_root = bsize == cm->sb_size;
     //PARTITION_TREE* parent = ptree->parent;
     //if (!is_sb_root && !frame_is_intra_only(cm) && parent && partition &&

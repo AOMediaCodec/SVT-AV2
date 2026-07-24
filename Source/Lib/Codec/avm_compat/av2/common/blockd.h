@@ -688,7 +688,7 @@ typedef struct MB_MODE_INFO {
   int16_t tx_skip[TXK_TYPE_BUF_LEN];
 #endif
   /*! \brief The implicitly derived scaling factors*/
-  //int32_t mhccp_implicit_param[2][MHCCP_NUM_PARAMS];  //[u/v]
+  int32_t mhccp_implicit_param[2][MHCCP_NUM_PARAMS];  //[u/v]
   /*! \brief Whether current block is inactive(0), support (1) and active(2)*/
   //BruActiveMode sb_active_mode;
   /*! \brief store restoration type in current SB */
@@ -1786,48 +1786,48 @@ static const int num_frame_first_predictor_bits[2][WIENERNS_MAX_CLASSES + 1] = {
 //                         const WienerNonsepInfo *from_info);
 /*!\cond */
 
-// #define CFL_MAX_BLOCK_SIZE (BLOCK_128X128)
-// #define CFL_BUF_LINE (128)
-// #define CFL_BUF_LINE_I128 (CFL_BUF_LINE >> 3)
-// #define CFL_BUF_LINE_I256 (CFL_BUF_LINE >> 4)
-// #define CFL_BUF_SQUARE (CFL_BUF_LINE * CFL_BUF_LINE)
-// typedef struct cfl_ctx {
-//   // Q3 reconstructed luma pixels (only Q2 is required, but Q3 is used to avoid
-//   // shifts)
-//   uint16_t recon_buf_q3[CFL_BUF_SQUARE];
-//   // Q3 AC contributions (reconstructed luma pixels - tx block avg)
-//   int16_t ac_buf_q3[CFL_BUF_SQUARE];
-//   // multi-hypothesis cross component prediction reference area
-//   uint16_t mhccp_ref_buf_q3[MAX_MB_PLANE][CFL_BUF_SQUARE * 4];
-//   // above luma reconstruction buffer
-//   uint16_t recon_yuv_buf_above[MAX_MB_PLANE][CFL_BUF_LINE];
-//   // left luma reconstruction buffer
-//   uint16_t recon_yuv_buf_left[MAX_MB_PLANE][CFL_BUF_LINE];
-//   // luma neighboring pixel average
-//   uint16_t avg_l;
-//   // Cache the DC_PRED when performing RDO, so it does not have to be recomputed
-//   // for every scaling parameter
-//   int dc_pred_is_cached[CFL_PRED_PLANES];
-//   // The DC_PRED cache is disable when decoding
-//   int use_dc_pred_cache;
-//   // Only cache the first row of the DC_PRED
-//   uint16_t dc_pred_cache[CFL_PRED_PLANES][CFL_BUF_LINE];
+#define CFL_MAX_BLOCK_SIZE (BLOCK_128X128)
+#define CFL_BUF_LINE (128)
+#define CFL_BUF_LINE_I128 (CFL_BUF_LINE >> 3)
+#define CFL_BUF_LINE_I256 (CFL_BUF_LINE >> 4)
+#define CFL_BUF_SQUARE (CFL_BUF_LINE * CFL_BUF_LINE)
+typedef struct cfl_ctx {
+  // Q3 reconstructed luma pixels (only Q2 is required, but Q3 is used to avoid
+  // shifts)
+  uint16_t recon_buf_q3[CFL_BUF_SQUARE];
+  // Q3 AC contributions (reconstructed luma pixels - tx block avg)
+  int16_t ac_buf_q3[CFL_BUF_SQUARE];
+  // multi-hypothesis cross component prediction reference area
+  uint16_t mhccp_ref_buf_q3[MAX_MB_PLANE][CFL_BUF_SQUARE * 4];
+  // above luma reconstruction buffer
+  uint16_t recon_yuv_buf_above[MAX_MB_PLANE][CFL_BUF_LINE];
+  // left luma reconstruction buffer
+  uint16_t recon_yuv_buf_left[MAX_MB_PLANE][CFL_BUF_LINE];
+  // luma neighboring pixel average
+  uint16_t avg_l;
+  // Cache the DC_PRED when performing RDO, so it does not have to be recomputed
+  // for every scaling parameter
+  int dc_pred_is_cached[CFL_PRED_PLANES];
+  // The DC_PRED cache is disable when decoding
+  int use_dc_pred_cache;
+  // Only cache the first row of the DC_PRED
+  uint16_t dc_pred_cache[CFL_PRED_PLANES][CFL_BUF_LINE];
 
-//   // Height and width currently used in the CfL prediction buffer.
-//   int buf_height, buf_width;
+  // Height and width currently used in the CfL prediction buffer.
+  int buf_height, buf_width;
 
-//   int are_parameters_computed;
+  int are_parameters_computed;
 
-//   // Chroma subsampling
-//   int subsampling_x, subsampling_y;
+  // Chroma subsampling
+  int subsampling_x, subsampling_y;
 
-//   // Whether the reconstructed luma pixels need to be stored
-//   int store_y;
+  // Whether the reconstructed luma pixels need to be stored
+  int store_y;
 
-// #if CONFIG_DEBUG
-//   int rate;
-// #endif  // CONFIG_DEBUG
-// } CFL_CTX;
+#if CONFIG_DEBUG
+  int rate;
+#endif  // CONFIG_DEBUG
+} CFL_CTX;
 
 // typedef struct dist_wtd_comp_params {
 //   int fwd_offset;
@@ -2329,7 +2329,7 @@ typedef struct macroblockd {
   /*!
    * CFL (chroma from luma) related parameters.
    */
-  //CFL_CTX cfl;
+  CFL_CTX cfl;
 
   /*!
    * Offset to plane[p].color_index_map.
@@ -2394,7 +2394,7 @@ typedef struct macroblockd {
   int_mv mv_refined[2 * N_OF_OFFSETS];
   /*! \brief Flag to decide whether CFL is allowed for a particular chroma
    * block as passed down from the parent tree */
-  //CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_in_sdp;
+  CFL_ALLOWED_FOR_SDP_TYPE is_cfl_allowed_in_sdp;
   /*! \brief Flag to indicate whether reduced transform partition mode is on */
   int reduced_tx_part_set;
 } MACROBLOCKD;
@@ -3277,18 +3277,18 @@ static INLINE TX_SIZE av2_get_max_uv_txsize(BLOCK_SIZE bsize, int subsampling_x,
   return uv_tx;
 }
 
-// // This function is required for MHCCP mode because its applicable coding block
-// // size differs from CfL. In CfL, the maximum chroma transform block size is set
-// // to 64×64. In MHCCP, the maximum chroma transform block size remains 32×32.
-// static INLINE TX_SIZE av2_get_max_uv_txsize_adjusted(BLOCK_SIZE bsize,
-//                                                      int subsampling_x,
-//                                                      int subsampling_y) {
-//   const BLOCK_SIZE plane_bsize =
-//       get_plane_block_size(bsize, subsampling_x, subsampling_y);
-//   assert(plane_bsize < BLOCK_SIZES_ALL);
-//   const TX_SIZE uv_tx = max_txsize_rect_lookup[plane_bsize];
-//   return av2_get_adjusted_tx_size(uv_tx);
-// }
+// This function is required for MHCCP mode because its applicable coding block
+// size differs from CfL. In CfL, the maximum chroma transform block size is set
+// to 64×64. In MHCCP, the maximum chroma transform block size remains 32×32.
+static INLINE TX_SIZE av2_get_max_uv_txsize_adjusted(BLOCK_SIZE bsize,
+                                                     int subsampling_x,
+                                                     int subsampling_y) {
+  const BLOCK_SIZE plane_bsize =
+      get_plane_block_size(bsize, subsampling_x, subsampling_y);
+  assert(plane_bsize < BLOCK_SIZES_ALL);
+  const TX_SIZE uv_tx = max_txsize_rect_lookup[plane_bsize];
+  return av2_get_adjusted_tx_size(uv_tx);
+}
 
 static INLINE TX_SIZE av2_get_tx_size(int plane, const MACROBLOCKD *xd) {
   const MB_MODE_INFO *mbmi = xd->mi[0];

@@ -26,6 +26,7 @@
 static void rest_context_dctor(Ptr p) {
     ThreadContext*        thread_ctx = (ThreadContext*)p;
     EntropyCodingContext* obj        = (EntropyCodingContext*)thread_ctx->priv;
+    SVT_FREE(obj->av2x);
     SVT_FREE_ARRAY(obj);
 }
 
@@ -40,6 +41,8 @@ SvtErrorType svt_aom_entropy_coding_context_ctor(ThreadContext* thread_ctx, cons
     thread_ctx->dctor = rest_context_dctor;
 
     context_ptr->is_16bit = enc_handle_ptr->scs_instance->scs->static_config.encoder_bit_depth > SVT_EIGHT_BIT;
+
+    SVT_CALLOC(context_ptr->av2x, 1, sizeof(*context_ptr->av2x));
 
     // Input/Output System Resource Manager FIFOs
     context_ptr->enc_dec_input_fifo_ptr = svt_system_resource_get_consumer_fifo(
@@ -905,8 +908,9 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     int mi_row = sb_origin_y >> MI_SIZE_LOG2;
                     //int                    mi_col       = sb_origin_x >> MI_SIZE_LOG2;
                     AV2_COMMON*            av2cm        = pcs->ppcs->av2_cm;
-                    MACROBLOCK             xc           = {0};
-                    MACROBLOCK*            x            = &xc;
+                    // MACROBLOCK embeds CFL_CTX (avm layout): heap-owned per EC thread, zeroed per SB.
+                    MACROBLOCK* x = context_ptr->av2x;
+                    memset(x, 0, sizeof(*x));
                     MACROBLOCKD*           xd           = &x->e_mbd;
                     CB_COEFF_BUFFER*       cb_coef_buff = &pcs->coeff_buffer_base[context_ptr->sb_index];
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
