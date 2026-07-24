@@ -324,7 +324,7 @@ void av2_highbd_quantize_dc_facade(const tran_low_t* coeff_ptr, intptr_t n_coeff
 void av2_highbd_quantize_fp_c(const tran_low_t* coeff_ptr, intptr_t count, const int32_t* zbin_ptr,
                               const int32_t* round_ptr, const int32_t* quant_ptr, const int32_t* quant_shift_ptr,
                               tran_low_t* qcoeff_ptr, tran_low_t* dqcoeff_ptr, const int32_t* dequant_ptr,
-                              uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int log_scale) {
+                              uint16_t* eob_ptr, const int16_t* scan, const int16_t* iscan, int16_t log_scale) {
     highbd_quantize_fp_helper_c(coeff_ptr,
                                 count,
                                 zbin_ptr,

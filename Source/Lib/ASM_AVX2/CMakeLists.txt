@@ -43,9 +43,11 @@ set(all_files
     av1_inv_txfm_avx2.c
     av1_inv_txfm_avx2.h
     av1_quantize_avx2.c
+    avm_av2_fwd_txfm2d_avx2.c
     avm_encodetxb_avx2.c
     avm_highbd_convolve_2d_avx2.c
     avm_highbd_convolve_avx2.c
+    avm_highbd_fwd_txfm_avx2.c
     avm_highbd_intrapred_avx2.c
     avm_highbd_jnt_convolve_avx2.c
     avm_highbd_variance_avx2.c

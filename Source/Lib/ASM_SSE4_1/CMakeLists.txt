@@ -36,6 +36,7 @@ set(all_files
     av1_txfm1d_sse4.h
     avm_encodetxb_sse4_1.c
     avm_highbd_convolve_2d_sse4_1.c
+    avm_highbd_fwd_txfm_sse4_1.c
     avm_highbd_jnt_convolve_sse4_1.c
     blend_a64_mask_sse4.c
     blend_sse4.h
