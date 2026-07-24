@@ -1657,7 +1657,9 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
     int mi_col = xd->mi_col;
     BLOCK_SIZE bsize = mi0org->sb_type[xd->tree_type == CHROMA_PART];
     
-
+    //if(pcs->picture_number==2 && ctx->av2x->e_mbd.mi_row==4 && ctx->av2x->e_mbd.mi_col==0 && ctx->blk_geom->bsize==BLOCK_8X16){
+    //    printf("debug: reached the inter prediction function for this block \n");
+    //}
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
         MvReferenceFrame rf[2];
@@ -1763,9 +1765,12 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     int mi_col = xd->mi_col;
     BLOCK_SIZE bsize = mi0org->sb_type[xd->tree_type == CHROMA_PART];
  
-    if(pcs->picture_number==16 && ctx->av2x->e_mbd.mi_row==0 && ctx->av2x->e_mbd.mi_col==20 && ctx->blk_geom->bsize==BLOCK_16X16){
-        //printf("debug: reached the inter prediction function for this block \n");
-    }
+    //if(pcs->picture_number==1 && 
+   //     ctx->av2x->e_mbd.mi_row==0 && ctx->av2x->e_mbd.mi_col==8   &&
+    //    bsize==BLOCK_8X32)
+   // {
+       // printf("debug: reached the inter prediction function for this block \n");
+   // }
 
     for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
         const MeCandidate* me_block_results_ptr = &me_block_results[me_candidate_index];

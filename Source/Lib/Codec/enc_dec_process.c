@@ -2236,6 +2236,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         ed_ctx->md_ctx->sb_origin_y     = sb_origin_y;
                         ed_ctx->sb_index                = sb_index;
 
+                        //if(pcs->picture_number == 1)
+                        //   printf("sb_index %d, sb_origin_x %d, sb_origin_y %d\n", sb_index, sb_origin_x, sb_origin_y);
+
                         if(sb_origin_x== 0 ) //TODO tile start check
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank);
 
