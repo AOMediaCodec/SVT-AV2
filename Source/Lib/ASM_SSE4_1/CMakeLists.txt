@@ -55,10 +55,8 @@ set(all_files
     intrapred_16bit_intrin_sse4_1.c
     loopfilter_sse4_1.c
     memory_sse4_1.h
-    pickrst_sse4.c
     pic_operators_intrin_sse4_1.c
     reconinter_sse4.c
-    selfguided_sse4.c
     temporal_filtering_sse4_1.c
     warp_plane_sse4.c
     )

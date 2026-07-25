@@ -23,6 +23,7 @@
 //#include "avm_ports/system_state.h"
 #include "av2/common/av2_common_int.h"
 #include "av2/common/reconinter.h"
+#include "av2/encoder/rd.h"
 //#include "av2/encoder/encoder.h"
 #include "av2/encoder/pickccso.h"
 

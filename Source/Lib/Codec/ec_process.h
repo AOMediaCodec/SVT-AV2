@@ -50,16 +50,6 @@ typedef struct EntropyCodingContext {
      * pcs->mi_grid_base).
      */
     bool cdef_transmitted[4];
-
-    /**
-   * \name Default values for the two restoration filters for each plane.
-   * Default values for the two restoration filters for each plane.
-   * These values are used as reference values when writing the bitstream. That
-   * is, we transmit the delta between the actual values in
-   * pcs->rst_info[plane].unit_info[runit_idx] and these reference values.
-   */
-    WienerInfo  wiener_info[MAX_PLANES];
-    SgrprojInfo sgrproj_info[MAX_PLANES];
     // avm EC-side MACROBLOCK: heap-owned; it embeds CFL_CTX (avm layout), far too large for the stack.
     struct macroblock* av2x;
 

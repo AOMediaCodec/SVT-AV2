@@ -17,6 +17,7 @@
 #include "pass2_strategy.h"
 
 #include "rc_tables.h"
+#include "avm_compat/av2/common/cost.h" // AV2_PROB_COST_SHIFT
 
 static uint16_t NOINLINE clamp_qindex(SequenceControlSet* scs, int qindex) {
     int qmin = scs->static_config.min_qp_allowed;

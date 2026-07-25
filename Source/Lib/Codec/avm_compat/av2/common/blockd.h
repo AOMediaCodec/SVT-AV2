@@ -18,7 +18,7 @@
 #include "../../avm_ports/mem.h"
 #include "../../av2/common/enums.h"
 #include "../../avm_dsp/avm_dsp_common.h"
-typedef uint16_t CONV_BUF_TYPE; // matches av2/common/convolve.h
+#include "../../av2/common/convolve2.h"
 #include "avm_scale/yv12config.h"
 
 //#include "av2/common/alloccommon.h"
@@ -47,17 +47,6 @@ extern "C" {
 #define AVM_ENC_NO_SCALE_BORDER \
   ALIGN_POWER_OF_TWO(256 + 2 * AVM_INTERP_EXTEND, 5)
 #define AVM_DEC_BORDER_IN_PIXELS (256 >> 1)
-//---
-
-//--from tile_common.h
-typedef struct TileInfo {   //TODO rename and move to av2/common/tile_common.h
-  int mi_row_start, mi_row_end;
-  int mi_col_start, mi_col_end;
-  int tile_row;
-  int tile_col;
-  int tile_active_mode;
-} TileInfo;
-//--from tile_common.h
 
 #define PARTITION_STRUCTURE_NUM 2  //move to appropriate header file
 
@@ -1602,187 +1591,187 @@ static const int num_frame_first_predictor_bits[2][WIENERNS_MAX_CLASSES + 1] = {
   { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4 },  // nopcw = 1
 };
 
-// static inline int num_dictionary_slots(int num_classes, int nopcw) {
-//   assert(nopcw >= 0 && nopcw <= 1);
-//   return 1 << num_frame_first_predictor_bits[nopcw][num_classes];
-// }
+static inline int num_dictionary_slots(int num_classes, int nopcw) {
+  assert(nopcw >= 0 && nopcw <= 1);
+  return 1 << num_frame_first_predictor_bits[nopcw][num_classes];
+}
 
-// static inline int prev_filters_begin(int num_classes) {
-//   (void)num_classes;
-//   return 1;
-// }
+static inline int prev_filters_begin(int num_classes) {
+  (void)num_classes;
+  return 1;
+}
 
-// static inline int prev_filters_end(int num_classes) { return num_classes; }
+static inline int prev_filters_end(int num_classes) { return num_classes; }
 
-// static inline int reference_filters_begin(int num_classes) {
-//   return prev_filters_end(num_classes);
-// }
+static inline int reference_filters_begin(int num_classes) {
+  return prev_filters_end(num_classes);
+}
 
-// static inline int is_match_allowed(int filter_index, int class_id,
-//                                    int num_classes) {
-//   if (filter_index >= prev_filters_begin(num_classes) &&
-//       filter_index < prev_filters_end(num_classes))
-//     return filter_index - prev_filters_begin(num_classes) < class_id;
-//   return 1;
-// }
+static inline int is_match_allowed(int filter_index, int class_id,
+                                   int num_classes) {
+  if (filter_index >= prev_filters_begin(num_classes) &&
+      filter_index < prev_filters_end(num_classes))
+    return filter_index - prev_filters_begin(num_classes) < class_id;
+  return 1;
+}
 
-// static inline int max_num_base_filters(int num_classes, int nopcw) {
-//   return num_dictionary_slots(num_classes, nopcw) - num_classes;
-// }
+static inline int max_num_base_filters(int num_classes, int nopcw) {
+  return num_dictionary_slots(num_classes, nopcw) - num_classes;
+}
 
-// int max_dictionary_size(int nopcw);
+int max_dictionary_size(int nopcw);
 
-//#define NUM_MATCH_GROUPS 3
+#define NUM_MATCH_GROUPS 3
 
 // Fills the number of filters allowed for three groups.
 // Group-0: All zeros filter and any filters for classes 0 -> num_classes - 1.
 // Group-1: Reference frame-filters from reference frames.
 // Group-2: Pc-wiener filters (for luma only.)
-// void set_group_counts(int plane, int num_classes, int num_ref_frames,
-//                       int *group_counts, int nopcw);
+void set_group_counts(int plane, int num_classes, int num_ref_frames,
+                      int *group_counts, int nopcw);
 
-// // Given the class-id returns a group-id guess based on group counts.
-// static inline int most_probable_group(int c_id, const int *group_counts) {
-//   assert(NUM_MATCH_GROUPS == 3);
-//   const int group_count_0 = c_id + 1;
-//   // Prefer previous classes and reference-frame filters.
-//   if (group_count_0 > 2 || group_counts[1] > 2) {
-//     if (group_count_0 > group_counts[1]) return 0;
-//     return 1;
-//   }
-//   if (group_count_0 >= group_counts[1] && group_count_0 >= group_counts[2]) {
-//     return 0;
-//   } else if (group_counts[1] >= group_counts[2]) {
-//     return 1;
-//   } else {
-//     return 2;
-//   }
-// }
+// Given the class-id returns a group-id guess based on group counts.
+static inline int most_probable_group(int c_id, const int *group_counts) {
+  assert(NUM_MATCH_GROUPS == 3);
+  const int group_count_0 = c_id + 1;
+  // Prefer previous classes and reference-frame filters.
+  if (group_count_0 > 2 || group_counts[1] > 2) {
+    if (group_count_0 > group_counts[1]) return 0;
+    return 1;
+  }
+  if (group_count_0 >= group_counts[1] && group_count_0 >= group_counts[2]) {
+    return 0;
+  } else if (group_counts[1] >= group_counts[2]) {
+    return 1;
+  } else {
+    return 2;
+  }
+}
 
-// // Returns the group id of a match index.
-// static inline int index_to_group(int match_index, const int *group_counts) {
-//   assert(NUM_MATCH_GROUPS == 3);
-//   if (match_index < group_counts[0]) {
-//     return 0;
-//   } else if (match_index < group_counts[0] + group_counts[1]) {
-//     return 1;
-//   }
-//   return 2;
-// }
+// Returns the group id of a match index.
+static inline int index_to_group(int match_index, const int *group_counts) {
+  assert(NUM_MATCH_GROUPS == 3);
+  if (match_index < group_counts[0]) {
+    return 0;
+  } else if (match_index < group_counts[0] + group_counts[1]) {
+    return 1;
+  }
+  return 2;
+}
 
-// // Given the class-id and the match indices of previous class filters returns a
-// // group-id prediction.
-// static inline int predict_group(int c_id, const int *match_indices,
-//                                 const int *group_counts, int *only) {
-//   assert(NUM_MATCH_GROUPS == 3);
-//   int pred;
-//   if (c_id == 0) {
-//     pred = most_probable_group(c_id, group_counts);
-//   } else {
-//     int running_group_count[NUM_MATCH_GROUPS] = { 0 };
-//     for (int i = 0; i < c_id; ++i) {
-//       const int group = index_to_group(match_indices[i], group_counts);
-//       ++running_group_count[group];
-//     }
-//     if (running_group_count[0] >= running_group_count[1] &&
-//         running_group_count[0] >= running_group_count[2])
-//       pred = 0;
-//     else if (running_group_count[1] >= running_group_count[2])
-//       pred = 1;
-//     else
-//       pred = 2;
-//   }
-//   switch (pred) {
-//     case 0: *only = group_counts[1] == 0 && group_counts[2] == 0; break;
-//     case 1: *only = group_counts[0] == 0 && group_counts[2] == 0; break;
-//     case 2: *only = group_counts[0] == 0 && group_counts[1] == 0; break;
-//     default: assert(0);
-//   }
-//   return pred;
-// }
+// Given the class-id and the match indices of previous class filters returns a
+// group-id prediction.
+static inline int predict_group(int c_id, const int *match_indices,
+                                const int *group_counts, int *only) {
+  assert(NUM_MATCH_GROUPS == 3);
+  int pred;
+  if (c_id == 0) {
+    pred = most_probable_group(c_id, group_counts);
+  } else {
+    int running_group_count[NUM_MATCH_GROUPS] = { 0 };
+    for (int i = 0; i < c_id; ++i) {
+      const int group = index_to_group(match_indices[i], group_counts);
+      ++running_group_count[group];
+    }
+    if (running_group_count[0] >= running_group_count[1] &&
+        running_group_count[0] >= running_group_count[2])
+      pred = 0;
+    else if (running_group_count[1] >= running_group_count[2])
+      pred = 1;
+    else
+      pred = 2;
+  }
+  switch (pred) {
+    case 0: *only = group_counts[1] == 0 && group_counts[2] == 0; break;
+    case 1: *only = group_counts[0] == 0 && group_counts[2] == 0; break;
+    case 2: *only = group_counts[0] == 0 && group_counts[1] == 0; break;
+    default: assert(0);
+  }
+  return pred;
+}
 
-// // Returns the total number of filters with group-id less than group.
-// static inline int get_group_base(int group, const int *group_counts) {
-//   if (group == 0) return 0;
-//   int base = 0;
-//   for (int i = 0; i < group; ++i) {
-//     base += group_counts[i];
-//   }
-//   return base;
-// }
+// Returns the total number of filters with group-id less than group.
+static inline int get_group_base(int group, const int *group_counts) {
+  if (group == 0) return 0;
+  int base = 0;
+  for (int i = 0; i < group; ++i) {
+    base += group_counts[i];
+  }
+  return base;
+}
 
-// // Returns a match index prediction given that the filter has a known group-id.
-// // The prediction is useful as a reference when encoding/decoding the match
-// // index via *_primitive_refsubexpfin().
-// static inline int predict_within_group(int group, int c_id,
-//                                        const int *match_indices,
-//                                        const int *group_counts) {
-//   (void)match_indices;
-//   const int base = get_group_base(group, group_counts);
-//   const int count = group == 0 ? c_id + 1 : group_counts[group];
-//   const int prediction = base + count / 2;
-//   return prediction;
-// }
+// Returns a match index prediction given that the filter has a known group-id.
+// The prediction is useful as a reference when encoding/decoding the match
+// index via *_primitive_refsubexpfin().
+static inline int predict_within_group(int group, int c_id,
+                                       const int *match_indices,
+                                       const int *group_counts) {
+  (void)match_indices;
+  const int base = get_group_base(group, group_counts);
+  const int count = group == 0 ? c_id + 1 : group_counts[group];
+  const int prediction = base + count / 2;
+  return prediction;
+}
 
-// // Need two of the WIENERNS_TAPS_MAX to store potential center taps. Adjust
-// // accordingly.
-// #define WIENERNS_TAPS_MAX 32
-// #define WIENERNS_SIGNALED_TAPS_MAX 18
-// // Special symbol to indicate the set of all classes.
-// #define ALL_WIENERNS_CLASSES -17
-// /*!
-//  * Nonseparable Wiener filter parameters.
-//  */
-// typedef struct {
-//   /*!
-//    * Filter data - number of classes
-//    */
-//   int num_classes;
-//   /*!
-//    * Filter data - taps
-//    */
-//   DECLARE_ALIGNED(16, int16_t,
-//                   allfiltertaps[WIENERNS_MAX_CLASSES * WIENERNS_TAPS_MAX]);
-//   /*!
-//    * Best Reference from dynamic bank for each class.
-//    */
-//   int bank_ref_for_class[WIENERNS_MAX_CLASSES];
-//   /*!
-//    * Indices of frame filter dictionary filters that will be used to populate
-//    * the first bank slot and in turn used as frame filter predictors.
-//    */
-//   int match_indices[WIENERNS_MAX_CLASSES];
-//   /*!
-//    * Number of available reference filters.
-//    */
-//   int num_ref_filters;
-// } WienerNonsepInfo;
+// Need two of the WIENERNS_TAPS_MAX to store potential center taps. Adjust
+// accordingly.
+#define WIENERNS_TAPS_MAX 32
+#define WIENERNS_SIGNALED_TAPS_MAX 18
+// Special symbol to indicate the set of all classes.
+#define ALL_WIENERNS_CLASSES -17
+/*!
+ * Nonseparable Wiener filter parameters.
+ */
+typedef struct {
+  /*!
+   * Filter data - number of classes
+   */
+  int num_classes;
+  /*!
+   * Filter data - taps
+   */
+  DECLARE_ALIGNED(16, int16_t,
+                  allfiltertaps[WIENERNS_MAX_CLASSES * WIENERNS_TAPS_MAX]);
+  /*!
+   * Best Reference from dynamic bank for each class.
+   */
+  int bank_ref_for_class[WIENERNS_MAX_CLASSES];
+  /*!
+   * Indices of frame filter dictionary filters that will be used to populate
+   * the first bank slot and in turn used as frame filter predictors.
+   */
+  int match_indices[WIENERNS_MAX_CLASSES];
+  /*!
+   * Number of available reference filters.
+   */
+  int num_ref_filters;
+} WienerNonsepInfo;
 
-// /*!\brief Parameters related to Nonseparable Wiener Filter Bank */
-// typedef struct {
-//   /*!
-//    * Bank of filter infos
-//    */
-//   WienerNonsepInfo filter[LR_BANK_SIZE];
-//   /*!
-//    * Size of the bank for each class.
-//    */
-//   int bank_size_for_class[WIENERNS_MAX_CLASSES];
-//   /*!
-//    * Pointer to the most current filter for each class.
-//    */
-//   int bank_ptr_for_class[WIENERNS_MAX_CLASSES];
-// } WienerNonsepInfoBank;
+/*!\brief Parameters related to Nonseparable Wiener Filter Bank */
+typedef struct {
+  /*!
+   * Bank of filter infos
+   */
+  WienerNonsepInfo filter[LR_BANK_SIZE];
+  /*!
+   * Size of the bank for each class.
+   */
+  int bank_size_for_class[WIENERNS_MAX_CLASSES];
+  /*!
+   * Pointer to the most current filter for each class.
+   */
+  int bank_ptr_for_class[WIENERNS_MAX_CLASSES];
+} WienerNonsepInfoBank;
 
-// int16_t *nsfilter_taps(WienerNonsepInfo *nsinfo, int wiener_class_id);
+int16_t *nsfilter_taps(WienerNonsepInfo *nsinfo, int wiener_class_id);
 
-// const int16_t *const_nsfilter_taps(const WienerNonsepInfo *nsinfo,
-//                                    int wiener_class_id);
-// void copy_nsfilter_taps_for_class(WienerNonsepInfo *to_info,
-//                                   const WienerNonsepInfo *from_info,
-//                                   int wiener_class_id);
-// void copy_nsfilter_taps(WienerNonsepInfo *to_info,
-//                         const WienerNonsepInfo *from_info);
+const int16_t *const_nsfilter_taps(const WienerNonsepInfo *nsinfo,
+                                   int wiener_class_id);
+void copy_nsfilter_taps_for_class(WienerNonsepInfo *to_info,
+                                  const WienerNonsepInfo *from_info,
+                                  int wiener_class_id);
+void copy_nsfilter_taps(WienerNonsepInfo *to_info,
+                        const WienerNonsepInfo *from_info);
 /*!\cond */
 
 #define CFL_MAX_BLOCK_SIZE (BLOCK_128X128)
@@ -2197,7 +2186,7 @@ typedef struct macroblockd {
   /*!
    * Nonseparable Wiener filter information for all planes.
    */
-  //WienerNonsepInfoBank wienerns_info[MAX_MB_PLANE];
+  WienerNonsepInfoBank wienerns_info[MAX_MB_PLANE];
   /**@}*/
 
   /**
@@ -3308,32 +3297,31 @@ void av2_reset_entropy_context(MACROBLOCKD *xd, BLOCK_SIZE bsize,
 
 // // Resets the bank data structure holding LR_BANK_SIZE nonseparable Wiener
 // // filters. The bank holds a rootating buffer of filters.
-// void av2_reset_wienerns_bank(WienerNonsepInfoBank *bank, int qindex,
-//                              int num_classes, int chroma);
+void av2_reset_wienerns_bank(WienerNonsepInfoBank *bank, int qindex,
+                             int num_classes, int chroma);
 
-// // Adds the nonseparable Wiener filter in info into the bank of rotating
-// // filters. The add is so that once the bank has LR_BANK_SIZE filters the first
-// // filter in the bank is discarded, filters in slots two  through LR_BANK_SIZE
-// // are moved to slots one through LR_BANK_SIZE - 1 numbered slots, and the
-// // filter in info is added to the last slot.
-// void av2_add_to_wienerns_bank(WienerNonsepInfoBank *bank,
-//                               const WienerNonsepInfo *info,
-//                               int wiener_class_id);
+// Adds the nonseparable Wiener filter in info into the bank of rotating
+// filters. The add is so that once the bank has LR_BANK_SIZE filters the first
+// filter in the bank is discarded, filters in slots two  through LR_BANK_SIZE
+// are moved to slots one through LR_BANK_SIZE - 1 numbered slots, and the
+// filter in info is added to the last slot.
+void av2_add_to_wienerns_bank(WienerNonsepInfoBank *bank,
+                              const WienerNonsepInfo *info,
+                              int wiener_class_id);
 
-// // Returns the filter that is at slot ndx from last. When ndx is zero the last
-// // filter added is returned. When ndx is one the filter added before the last
-// // and so on.
-// WienerNonsepInfo *av2_ref_from_wienerns_bank(WienerNonsepInfoBank *bank,
-//                                              int ndx, int wiener_class_id);
+// Returns the filter that is at slot ndx from last. When ndx is zero the last
+// filter added is returned. When ndx is one the filter added before the last
+// and so on.
+WienerNonsepInfo *av2_ref_from_wienerns_bank(WienerNonsepInfoBank *bank,
+                                             int ndx, int wiener_class_id);
 
-// const WienerNonsepInfo *av2_constref_from_wienerns_bank(
-//     const WienerNonsepInfoBank *bank, int ndx, int wiener_class_id);
-// void av2_upd_to_wienerns_bank(WienerNonsepInfoBank *bank, int ndx,
-//                               const WienerNonsepInfo *info,
-//                               int wiener_class_id);
+const WienerNonsepInfo *av2_constref_from_wienerns_bank(
+    const WienerNonsepInfoBank *bank, int ndx, int wiener_class_id);
+void av2_upd_to_wienerns_bank(WienerNonsepInfoBank *bank, int ndx,
+                              const WienerNonsepInfo *info,
+                              int wiener_class_id);
 
-// void av2_reset_loop_restoration(MACROBLOCKD *xd, int plane_start, int plane_end,
-//                                 const int *num_filter_classes);
+void av2_reset_loop_restoration(MACROBLOCKD *xd, int plane_start, int plane_end, const int *num_filter_classes);
 
 typedef void (*foreach_transformed_block_visitor)(int plane, int block,
                                                   int blk_row, int blk_col,

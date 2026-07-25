@@ -1361,14 +1361,14 @@ typedef MV_REFERENCE_FRAME MvReferenceFrame;
 /*!\enum RestorationType
  * \brief This enumeration defines various restoration types supported
  */
-// typedef enum {
-//   RESTORE_NONE,          /**< No restoration */
-//   RESTORE_PC_WIENER,     /**< Pixel-classified Wiener restoration */
-//   RESTORE_WIENER_NONSEP, /**< Nonseparable Wiener restoration */
-//   RESTORE_SWITCHABLE,    /**< Switchable restoration */
-//   RESTORE_SWITCHABLE_TYPES = RESTORE_SWITCHABLE, /**< Num Switchable types */
-//   RESTORE_TYPES = RESTORE_SWITCHABLE + 1,        /**< Num Restore types */
-// } RestorationType;
+typedef enum {
+  RESTORE_NONE,          /**< No restoration */
+  RESTORE_PC_WIENER,     /**< Pixel-classified Wiener restoration */
+  RESTORE_WIENER_NONSEP, /**< Nonseparable Wiener restoration */
+  RESTORE_SWITCHABLE,    /**< Switchable restoration */
+  RESTORE_SWITCHABLE_TYPES = RESTORE_SWITCHABLE, /**< Num Switchable types */
+  RESTORE_TYPES = RESTORE_SWITCHABLE + 1,        /**< Num Restore types */
+} RestorationType;
 
 /*!\cond */
 // Picture prediction structures (0-12 are predefined) in scalability metadata.

@@ -19,6 +19,7 @@
 #include "avm_compat/config/avm_dsp_rtcd.h"
 #include "avm_compat/avm/avm_integer.h"
 #include "avm_compat/av2/common/av2_common_int.h"
+#include "avm_compat/av2/encoder/rd.h" // RDCOST / RDCOST_DBL_WITH_NATIVE_BD_DIST
 #include "avm_compat/av2/common/cdef.h"
 #include "avm_compat/av2/common/cdef_block.h"
 #include "avm_compat/av2/common/reconinter.h"

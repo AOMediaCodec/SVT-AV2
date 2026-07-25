@@ -10,19 +10,6 @@
  * aomedia.org/license/patent-license/.
  */
 
-/*
- * SVT2 compat — av2/common/tile_common.c
- * Minimal port of avm-a/av2/common/tile_common.c.
- *
- * Only the 1-tile (log2_cols = log2_rows = 0) uniform-spacing path is
- * active; multi-tile and level/tier-constrained paths are AVM_FUTURE stubs.
- */
-
-/* av2_common_int.h brings in CommonTileParams, TileInfoSyntax,
- * AVMMIN/AVMMAX, ALIGN_POWER_OF_TWO, AV2_MAX_TILE_COLS/ROWS,
- * MI_SIZE_LOG2 (via enums.h). */
-/* definitions.h must come first — it defines SvtBitDepth (SVT_EIGHT_BIT etc.)
- * which quant_common.h references through av2_common_int.h -> blockd.h. */
 #include "definitions.h"
 #include "av2_common_int.h"
 #include "tile_common.h"
@@ -36,6 +23,7 @@ void av2_tile_init(struct TileInfo* tile, const struct AV2Common* cm, int row, i
     av2_tile_set_col(tile, cm, col);
 }
 
+// av2_get_tile_limits: SVT-simplified (drops the level/tier tile-size limits). See libavm for full.
 void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2) {
     tiles->mib_size_log2 = mib_size_log2;
     tiles->mi_rows       = mi_rows;
@@ -60,14 +48,14 @@ void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_col
     tiles->min_log2_rows = AVMMAX(tiles->min_log2 - tiles->max_log2_cols, 0);
 }
 
-/* Mirrors avm-a/av2/common/tile_common.c:av2_get_seq_tile_limits.
- * Simplified signature: no seq_mib_size_log2 / seq_level_idx / seq_tier. */
+// av2_get_seq_tile_limits: SVT-simplified (drops the level/tier args). See libavm for full.
 void av2_get_seq_tile_limits(struct TileInfoSyntax* tiles, int frame_height, int frame_width, int mib_size_log2) {
     const int cm_mi_rows = ALIGN_POWER_OF_TWO(frame_height, 3) >> MI_SIZE_LOG2;
     const int cm_mi_cols = ALIGN_POWER_OF_TWO(frame_width, 3) >> MI_SIZE_LOG2;
     av2_get_tile_limits(&tiles->tile_info, cm_mi_rows, cm_mi_cols, mib_size_log2);
 }
 
+// av2_calculate_tile_cols: SVT-simplified (uniform spacing only). See libavm for full.
 void av2_calculate_tile_cols(struct CommonTileParams* tiles) {
     if (tiles->uniform_spacing) {
         const int tile_cols = 1 << tiles->log2_cols;
@@ -88,6 +76,7 @@ void av2_calculate_tile_cols(struct CommonTileParams* tiles) {
     /* AVM_FUTURE: non-uniform (explicit widths) path. */
 }
 
+// av2_calculate_tile_rows: SVT-simplified (uniform spacing only). See libavm for full.
 void av2_calculate_tile_rows(struct CommonTileParams* tiles) {
     if (tiles->uniform_spacing) {
         const int tile_rows = 1 << tiles->log2_rows;
@@ -122,4 +111,45 @@ void av2_tile_set_col(TileInfo* tile, const AV2_COMMON* cm, int col) {
     tile->mi_col_start = mi_col_start;
     tile->mi_col_end   = AVMMIN(mi_col_end, cm->mi_params.mi_cols);
     assert(tile->mi_col_end > tile->mi_col_start);
+}
+
+AV2PixelRect av2_get_tile_rect(const TileInfo* tile_info, const AV2_COMMON* cm, int is_uv) {
+    AV2PixelRect r;
+    r.left            = tile_info->mi_col_start * MI_SIZE;
+    r.right           = tile_info->mi_col_end * MI_SIZE;
+    r.top             = tile_info->mi_row_start * MI_SIZE;
+    r.bottom          = tile_info->mi_row_end * MI_SIZE;
+    const int frame_w = cm->mi_params.mi_cols * MI_SIZE;
+    const int frame_h = cm->mi_params.mi_rows * MI_SIZE;
+    r.right           = AVMMIN(r.right, frame_w);
+    r.bottom          = AVMMIN(r.bottom, frame_h);
+    const int ss_x    = is_uv && cm->seq_params.subsampling_x;
+    const int ss_y    = is_uv && cm->seq_params.subsampling_y;
+    r.left            = ROUND_POWER_OF_TWO(r.left, ss_x);
+    r.right           = ROUND_POWER_OF_TWO(r.right, ss_x);
+    r.top             = ROUND_POWER_OF_TWO(r.top, ss_y);
+    r.bottom          = ROUND_POWER_OF_TWO(r.bottom, ss_y);
+    return r;
+}
+
+int get_tile_row_from_mi_row(const CommonTileParams* tiles, int mi_row) {
+    int row = 0;
+    for (row = 0; row < tiles->rows; ++row) {
+        if (mi_row >= (tiles->row_start_sb[row] << tiles->mib_size_log2) &&
+            mi_row < (tiles->row_start_sb[row + 1] << tiles->mib_size_log2)) {
+            break;
+        }
+    }
+    return row;
+}
+
+int get_tile_col_from_mi_col(const CommonTileParams* tiles, int mi_col) {
+    int col = 0;
+    for (col = 0; col < tiles->cols; ++col) {
+        if (mi_col >= (tiles->col_start_sb[col] << tiles->mib_size_log2) &&
+            mi_col < (tiles->col_start_sb[col + 1] << tiles->mib_size_log2)) {
+            break;
+        }
+    }
+    return col;
 }

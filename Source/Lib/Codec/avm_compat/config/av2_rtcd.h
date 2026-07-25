@@ -16,7 +16,10 @@
 #include <stdbool.h>
 #include "avm_dsp/txfm_common.h"
 #include "common_dsp_rtcd.h"
+#include "av2/common/av2_common_int.h"
+#include "av2/common/blockd.h"
 #include "av2/common/convolve2.h"
+#include "av2/common/filter.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -263,6 +266,131 @@ RTCD_EXTERN void (*inv_stxfm)(tran_low_t* src, tran_low_t* dst, const PREDICTION
 void inv_txfm_c(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 void inv_txfm_avx2(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
 RTCD_EXTERN void (*inv_txfm)(const tran_low_t* input, uint16_t* dest, int stride, const TxfmParam* txfm_param);
+
+void av2_convolve_symmetric_highbd_c(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                     const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                     int block_row_begin, int block_row_end, int block_col_begin, int block_col_end);
+void av2_convolve_symmetric_highbd_avx2(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                        const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                        int block_row_begin, int block_row_end, int block_col_begin, int block_col_end);
+RTCD_EXTERN void (*av2_convolve_symmetric_highbd)(const uint16_t* dgd, int stride,
+                                                  const NonsepFilterConfig* filter_config, const int16_t* filter,
+                                                  uint16_t* dst, int dst_stride, int bit_depth, int block_row_begin,
+                                                  int block_row_end, int block_col_begin, int block_col_end);
+
+void av2_convolve_symmetric_subtract_center_highbd_c(const uint16_t* dgd, int stride,
+                                                     const NonsepFilterConfig* filter_config, const int16_t* filter,
+                                                     uint16_t* dst, int dst_stride, int bit_depth, int block_row_begin,
+                                                     int block_row_end, int block_col_begin, int block_col_end);
+void av2_convolve_symmetric_subtract_center_highbd_avx2(const uint16_t* dgd, int stride,
+                                                        const NonsepFilterConfig* filter_config, const int16_t* filter,
+                                                        uint16_t* dst, int dst_stride, int bit_depth,
+                                                        int block_row_begin, int block_row_end, int block_col_begin,
+                                                        int block_col_end);
+RTCD_EXTERN void (*av2_convolve_symmetric_subtract_center_highbd)(const uint16_t* dgd, int stride,
+                                                                  const NonsepFilterConfig* filter_config,
+                                                                  const int16_t* filter, uint16_t* dst, int dst_stride,
+                                                                  int bit_depth, int block_row_begin, int block_row_end,
+                                                                  int block_col_begin, int block_col_end);
+
+void av2_convolve_symmetric_blk8x8_highbd_c(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                            const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                            int block_row_begin, int block_row_end, int block_col_begin,
+                                            int block_col_end);
+void av2_convolve_symmetric_blk8x8_highbd_avx2(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                               const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                               int block_row_begin, int block_row_end, int block_col_begin,
+                                               int block_col_end);
+RTCD_EXTERN void (*av2_convolve_symmetric_blk8x8_highbd)(const uint16_t* dgd, int stride,
+                                                         const NonsepFilterConfig* filter_config, const int16_t* filter,
+                                                         uint16_t* dst, int dst_stride, int bit_depth,
+                                                         int block_row_begin, int block_row_end, int block_col_begin,
+                                                         int block_col_end);
+
+void av2_convolve_mixedsymmetric_highbd_c(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                          const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                          int block_row_begin, int block_row_end, int block_col_begin,
+                                          int block_col_end);
+void av2_convolve_mixedsymmetric_highbd_avx2(const uint16_t* dgd, int stride, const NonsepFilterConfig* filter_config,
+                                             const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                             int block_row_begin, int block_row_end, int block_col_begin,
+                                             int block_col_end);
+RTCD_EXTERN void (*av2_convolve_mixedsymmetric_highbd)(const uint16_t* dgd, int stride,
+                                                       const NonsepFilterConfig* filter_config, const int16_t* filter,
+                                                       uint16_t* dst, int dst_stride, int bit_depth,
+                                                       int block_row_begin, int block_row_end, int block_col_begin,
+                                                       int block_col_end);
+
+void av2_convolve_symmetric_dual_highbd_c(const uint16_t* dgd, int dgd_stride, const uint16_t* dgd_dual,
+                                          int dgd_dual_stride, const NonsepFilterConfig* filter_config,
+                                          const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                          int block_row_begin, int block_row_end, int block_col_begin,
+                                          int block_col_end);
+void av2_convolve_symmetric_dual_highbd_avx2(const uint16_t* dgd, int dgd_stride, const uint16_t* dgd_dual,
+                                             int dgd_dual_stride, const NonsepFilterConfig* filter_config,
+                                             const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+                                             int block_row_begin, int block_row_end, int block_col_begin,
+                                             int block_col_end);
+RTCD_EXTERN void (*av2_convolve_symmetric_dual_highbd)(const uint16_t* dgd, int dgd_stride, const uint16_t* dgd_dual,
+                                                       int dgd_dual_stride, const NonsepFilterConfig* filter_config,
+                                                       const int16_t* filter, uint16_t* dst, int dst_stride,
+                                                       int bit_depth, int block_row_begin, int block_row_end,
+                                                       int block_col_begin, int block_col_end);
+
+void av2_convolve_symmetric_dual_subtract_center_highbd_c(const uint16_t* dgd, int dgd_stride, const uint16_t* dgd_dual,
+                                                          int dgd_dual_stride, const NonsepFilterConfig* filter_config,
+                                                          const int16_t* filter, uint16_t* dst, int dst_stride,
+                                                          int bit_depth, int block_row_begin, int block_row_end,
+                                                          int block_col_begin, int block_col_end);
+void av2_convolve_symmetric_dual_subtract_center_highbd_avx2(const uint16_t* dgd, int dgd_stride,
+                                                             const uint16_t* dgd_dual, int dgd_dual_stride,
+                                                             const NonsepFilterConfig* filter_config,
+                                                             const int16_t* filter, uint16_t* dst, int dst_stride,
+                                                             int bit_depth, int block_row_begin, int block_row_end,
+                                                             int block_col_begin, int block_col_end);
+RTCD_EXTERN void (*av2_convolve_symmetric_dual_subtract_center_highbd)(
+    const uint16_t* dgd, int dgd_stride, const uint16_t* dgd_dual, int dgd_dual_stride,
+    const NonsepFilterConfig* filter_config, const int16_t* filter, uint16_t* dst, int dst_stride, int bit_depth,
+    int block_row_begin, int block_row_end, int block_col_begin, int block_col_end);
+
+void fill_directional_feature_buffers_highbd_c(int* feature_sum_bufs[], int16_t* feature_line_bufs[], int row,
+                                               int buffer_row, const uint16_t* dgd, int dgd_stride, int width,
+                                               int feature_lead, int feature_lag);
+void fill_directional_feature_buffers_highbd_avx2(int* feature_sum_bufs[], int16_t* feature_line_bufs[], int row,
+                                                  int buffer_row, const uint16_t* dgd, int dgd_stride, int width,
+                                                  int feature_lead, int feature_lag);
+RTCD_EXTERN void (*fill_directional_feature_buffers_highbd)(int* feature_sum_bufs[], int16_t* feature_line_bufs[],
+                                                            int row, int buffer_row, const uint16_t* dgd,
+                                                            int dgd_stride, int width, int feature_lead,
+                                                            int feature_lag);
+
+void av2_fill_directional_feature_accumulators_c(
+    int  dir_feature_accum[NUM_PC_WIENER_FEATURES][PC_WIENER_FEATURE_ACC_SIZE],
+    int* feature_sum_bufs[NUM_PC_WIENER_FEATURES], int width, int col_offset, int feature_lead, int feature_lag);
+void av2_fill_directional_feature_accumulators_avx2(
+    int  dir_feature_accum[NUM_PC_WIENER_FEATURES][PC_WIENER_FEATURE_ACC_SIZE],
+    int* feature_sum_bufs[NUM_PC_WIENER_FEATURES], int width, int col_offset, int feature_lead, int feature_lag);
+RTCD_EXTERN void (*av2_fill_directional_feature_accumulators)(
+    int  dir_feature_accum[NUM_PC_WIENER_FEATURES][PC_WIENER_FEATURE_ACC_SIZE],
+    int* feature_sum_bufs[NUM_PC_WIENER_FEATURES], int width, int col_offset, int feature_lead, int feature_lag);
+
+void av2_fill_tskip_feature_accumulator_c(int16_t tskip_feature_accum[PC_WIENER_FEATURE_ACC_SIZE],
+                                          int8_t* tskip_sum_buf, int width, int col_offset, int tskip_lead,
+                                          int tskip_lag);
+void av2_fill_tskip_feature_accumulator_avx2(int16_t tskip_feature_accum[PC_WIENER_FEATURE_ACC_SIZE],
+                                             int8_t* tskip_sum_buf, int width, int col_offset, int tskip_lead,
+                                             int tskip_lag);
+RTCD_EXTERN void (*av2_fill_tskip_feature_accumulator)(int16_t tskip_feature_accum[PC_WIENER_FEATURE_ACC_SIZE],
+                                                       int8_t* tskip_sum_buf, int width, int col_offset, int tskip_lead,
+                                                       int tskip_lag);
+
+void av2_fill_tskip_sum_buffer_c(int row, const uint8_t* tskip, int tskip_stride, int8_t* tx_skip_sum_buffer, int width,
+                                 int height, int tskip_lead, int tskip_lag, bool use_strict_bounds);
+void av2_fill_tskip_sum_buffer_avx2(int row, const uint8_t* tskip, int tskip_stride, int8_t* tx_skip_sum_buffer,
+                                    int width, int height, int tskip_lead, int tskip_lag, bool use_strict_bounds);
+RTCD_EXTERN void (*av2_fill_tskip_sum_buffer)(int row, const uint8_t* tskip, int tskip_stride,
+                                              int8_t* tx_skip_sum_buffer, int width, int height, int tskip_lead,
+                                              int tskip_lag, bool use_strict_bounds);
 
 #ifdef __cplusplus
 } // extern "C"

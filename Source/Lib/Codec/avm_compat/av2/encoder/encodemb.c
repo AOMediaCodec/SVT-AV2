@@ -36,7 +36,6 @@
 #include "av2/encoder/encodetxb.h"
 #include "av2/encoder/hybrid_fwd_txfm.h"
 #include "av2/encoder/rd.h"
-#include "restoration.h"
 
 // #include "av2/encoder/rdopt.h"
 // #include "av2/encoder/rdopt_utils.h"

@@ -203,15 +203,10 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_AVX2(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_avx2);
     SET_SSE2_AVX2(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_sse2, svt_av2_wedge_sign_from_residuals_avx2);
-    SET_SSE41_AVX2_AVX512(svt_av2_compute_stats, svt_av2_compute_stats_c, svt_av2_compute_stats_sse4_1, svt_av2_compute_stats_avx2, svt_av2_compute_stats_avx512);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2_AVX512(svt_av2_compute_stats_highbd, svt_av2_compute_stats_highbd_c, svt_av2_compute_stats_highbd_sse4_1, svt_av2_compute_stats_highbd_avx2, svt_av2_compute_stats_highbd_avx512);
 #endif
-    SET_SSE41_AVX2_AVX512(svt_av2_lowbd_pixel_proj_error, svt_av2_lowbd_pixel_proj_error_c, svt_av2_lowbd_pixel_proj_error_sse4_1, svt_av2_lowbd_pixel_proj_error_avx2, svt_av2_lowbd_pixel_proj_error_avx512);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_SSE41_AVX2(svt_av2_highbd_pixel_proj_error, svt_av2_highbd_pixel_proj_error_c, svt_av2_highbd_pixel_proj_error_sse4_1, svt_av2_highbd_pixel_proj_error_avx2);
 #endif
-    SET_AVX2(svt_get_proj_subspace, svt_get_proj_subspace_c, svt_get_proj_subspace_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_SSE41_AVX2(svt_aom_highbd_quantize_b, svt_aom_highbd_quantize_b_c, svt_aom_highbd_quantize_b_sse4_1, svt_aom_highbd_quantize_b_avx2);
 #endif
@@ -511,15 +506,10 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_NEON(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c, svt_av2_wedge_compute_delta_squares_neon);
     SET_NEON_SVE(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c, svt_av2_wedge_sign_from_residuals_neon, svt_av2_wedge_sign_from_residuals_sve);
-    SET_NEON_SVE(svt_av2_compute_stats, svt_av2_compute_stats_c, svt_av2_compute_stats_neon, svt_av2_compute_stats_sve);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON_SVE(svt_av2_compute_stats_highbd, svt_av2_compute_stats_highbd_c, svt_av2_compute_stats_highbd_neon, svt_av2_compute_stats_highbd_sve);
 #endif
-    SET_NEON_SVE(svt_av2_lowbd_pixel_proj_error, svt_av2_lowbd_pixel_proj_error_c, svt_av2_lowbd_pixel_proj_error_neon, svt_av2_lowbd_pixel_proj_error_sve);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_NEON_SVE(svt_av2_highbd_pixel_proj_error, svt_av2_highbd_pixel_proj_error_c, svt_av2_highbd_pixel_proj_error_neon, svt_av2_highbd_pixel_proj_error_sve);
 #endif
-    SET_NEON(svt_get_proj_subspace, svt_get_proj_subspace_c, svt_get_proj_subspace_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
     SET_ONLY_C(svt_aom_highbd_quantize_b, svt_aom_highbd_quantize_b_c);
 #endif
@@ -822,15 +812,10 @@ void svt_aom_setup_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(svt_av2_get_crc32c_value, svt_av2_get_crc32c_value_c);
     SET_ONLY_C(svt_av2_wedge_compute_delta_squares, svt_av2_wedge_compute_delta_squares_c);
     SET_ONLY_C(svt_av2_wedge_sign_from_residuals, svt_av2_wedge_sign_from_residuals_c);
-    SET_ONLY_C(svt_av2_compute_stats, svt_av2_compute_stats_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av2_compute_stats_highbd, svt_av2_compute_stats_highbd_c);
 #endif
-    SET_ONLY_C(svt_av2_lowbd_pixel_proj_error, svt_av2_lowbd_pixel_proj_error_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
-    SET_ONLY_C(svt_av2_highbd_pixel_proj_error, svt_av2_highbd_pixel_proj_error_c);
 #endif
-    SET_ONLY_C(svt_get_proj_subspace, svt_get_proj_subspace_c);
     SET_ONLY_C(svt_aom_quantize_b, svt_aom_quantize_b_c);
     SET_ONLY_C(av2_pre_quant, av2_pre_quant_c);
     SET_ONLY_C(av2_decide_states, av2_decide_states_c);

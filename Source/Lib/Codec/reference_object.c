@@ -59,7 +59,6 @@ static void svt_reference_object_dctor(Ptr p) {
 
     SVT_DELETE(obj->reference_picture);
     SVT_DELETE(obj->reference_picture16b);
-    SVT_FREE_2D(obj->unit_info);
     SVT_FREE_ALIGNED_ARRAY(obj->mvs);
     SVT_FREE_ARRAY(obj->sb_intra);
     SVT_FREE_ARRAY(obj->sb_me_64x64_dist);
@@ -87,7 +86,6 @@ SvtErrorType svt_reference_param_update(ReferenceObject* ref_object, SequenceCon
     picture_buffer_desc_init_data_ptr.bit_depth           = scs->encoder_bit_depth;
     picture_buffer_desc_init_data_ptr.color_format        = scs->static_config.encoder_color_format;
     picture_buffer_desc_init_data_ptr.buffer_enable_mask  = PICTURE_BUFFER_DESC_FULL_MASK;
-    picture_buffer_desc_init_data_ptr.rest_units_per_tile = scs->rest_units_per_tile;
     picture_buffer_desc_init_data_ptr.sb_total_count      = scs->b64_total_count;
     uint16_t padding                                      = scs->super_block_size + 32;
     if (scs->static_config.resize_mode > RESIZE_NONE) {
@@ -162,7 +160,6 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     uint32_t mi_rows = ref_object->reference_picture->height >> MI_SIZE_LOG2;
     uint32_t mi_cols = ref_object->reference_picture->width >> MI_SIZE_LOG2;
     // there should be one unit info per plane and per rest unit
-    SVT_MALLOC_2D(ref_object->unit_info, MAX_PLANES, picture_buffer_desc_init_data_ptr->rest_units_per_tile);
 
     if (picture_buffer_desc_init_data_ptr->mfmv) {
         //MFMV map is 8x8 based.
@@ -246,7 +243,6 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
 
     ref_pic_buf_desc_init_data.border              = scs->border;
     ref_pic_buf_desc_init_data.split_mode          = false;
-    ref_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     ref_pic_buf_desc_init_data.mfmv                = 0;
     ref_pic_buf_desc_init_data.is_16bit_pipeline   = false;
 
@@ -257,7 +253,6 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
     quart_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_LUMA_MASK;
     quart_pic_buf_desc_init_data.border              = scs->b64_size >> 1;
     quart_pic_buf_desc_init_data.split_mode          = false;
-    quart_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     quart_pic_buf_desc_init_data.mfmv                = 0;
     quart_pic_buf_desc_init_data.is_16bit_pipeline   = false;
 
@@ -268,7 +263,6 @@ SvtErrorType svt_pa_reference_param_update(PaReferenceObject* pa_ref_obj, Sequen
     sixteenth_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_LUMA_MASK;
     sixteenth_pic_buf_desc_init_data.border              = scs->b64_size >> 2;
     sixteenth_pic_buf_desc_init_data.split_mode          = false;
-    sixteenth_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     sixteenth_pic_buf_desc_init_data.mfmv                = 0;
     sixteenth_pic_buf_desc_init_data.is_16bit_pipeline   = false;
 
@@ -347,7 +341,6 @@ SvtErrorType svt_tpl_reference_param_update(TplReferenceObject* tpl_ref_obj, Seq
     ref_pic_buf_desc_init_data.mfmv              = 0;
     ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
-    ref_pic_buf_desc_init_data.rest_units_per_tile = 0;
     ref_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
 
     // Reference picture constructor

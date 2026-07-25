@@ -23,6 +23,7 @@
 #include "enc_intra_prediction.h"
 #include "bitstream_unit.h"
 #include "packetization_process.h"
+#include "avm_compat/avm_dsp/bitwriter_buffer.h"
 #include "md_process.h"
 #include "inter_prediction.h"
 #include "svt_av2_metadata.h"
@@ -152,9 +153,10 @@ int     svt_aom_get_pred_context_switchable_interp(MvReferenceFrame rf0, MvRefer
                                                    int dir);
 int     svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
                                           PictureParentControlSet* pcs);
-void    svt_av2_reset_loop_restoration(EntropyCodingContext* ctx);
 void    av2_write_sec_tx_type(const AV2_COMMON* const cm, const MACROBLOCKD* xd, TX_TYPE tx_type, TX_SIZE tx_size,
                               uint16_t eob, avm_writer* w);
+// Loop-restoration frame-filters header (defined in entropy_coding.c; called cross-file from avm_bitstream.c).
+void write_wienerns_framefilters_hdr(AV2_COMMON* cm, int plane, struct avm_write_bit_buffer* wb);
 
 #if CONFIG_NEW_INTER_MODES
 #endif

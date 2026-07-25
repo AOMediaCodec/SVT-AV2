@@ -1025,121 +1025,19 @@ static void set_cdef_recon_controls(PictureParentControlSet* pcs, uint8_t cdef_r
     }
 }
 
-static void svt_aom_set_wn_filter_ctrls(Av1Common* cm, uint8_t wn_filter_lvl) {
-    WnFilterCtrls* ctrls = &cm->wn_filter_ctrls;
+static void svt_aom_set_wn_filter_ctrls(PictureParentControlSet* ppcs, uint8_t wn_filter_lvl) {
+    WnFilterCtrls* ctrls = &ppcs->wn_filter_ctrls;
 
     switch (wn_filter_lvl) {
     case 0:
-        ctrls->enabled = 0;
+        ctrls->enabled           = 0; // WN off
+        ctrls->avm_search_chroma = 0;
+        ctrls->avm_refine_iters  = 0;
         break;
     case 1:
-        ctrls->enabled                 = 1;
-        ctrls->use_chroma              = 1;
-        ctrls->filter_tap_lvl          = 1;
-        ctrls->use_refinement          = 1;
-        ctrls->max_one_refinement_step = 0;
-        ctrls->use_prev_frame_coeffs   = 0;
-        break;
-    case 2:
-        ctrls->enabled                 = 1;
-        ctrls->use_chroma              = 1;
-        ctrls->filter_tap_lvl          = 1;
-        ctrls->use_refinement          = 1;
-        ctrls->max_one_refinement_step = 1;
-        ctrls->use_prev_frame_coeffs   = 0;
-        break;
-    case 3:
-        ctrls->enabled                 = 1;
-        ctrls->use_chroma              = 1;
-        ctrls->filter_tap_lvl          = 2;
-        ctrls->use_refinement          = 1;
-        ctrls->max_one_refinement_step = 1;
-        ctrls->use_prev_frame_coeffs   = 0;
-        break;
-    case 4:
-        ctrls->enabled                 = 1;
-        ctrls->use_chroma              = 1;
-        ctrls->filter_tap_lvl          = 2;
-        ctrls->use_refinement          = 0;
-        ctrls->max_one_refinement_step = 1;
-        ctrls->use_prev_frame_coeffs   = 0;
-        break;
-    case 5:
-        ctrls->enabled                 = 1;
-        ctrls->use_chroma              = 0;
-        ctrls->filter_tap_lvl          = 2;
-        ctrls->use_refinement          = 0;
-        ctrls->max_one_refinement_step = 1;
-        ctrls->use_prev_frame_coeffs   = 0;
-        break;
-    case 6:
-        ctrls->enabled                 = 1;
-        ctrls->use_chroma              = 0;
-        ctrls->filter_tap_lvl          = 2;
-        ctrls->use_refinement          = 0;
-        ctrls->max_one_refinement_step = 1;
-        ctrls->use_prev_frame_coeffs   = 1;
-        break;
-    default:
-        assert(0);
-        break;
-    }
-}
-
-static void svt_aom_set_sg_filter_ctrls(Av1Common* cm, uint8_t sg_filter_lvl) {
-    SgFilterCtrls* ctrls = &cm->sg_filter_ctrls;
-
-    switch (sg_filter_lvl) {
-    case 0:
-        ctrls->enabled = 0;
-        break;
-    case 1:
-        ctrls->enabled     = 1;
-        ctrls->use_chroma  = 1;
-        ctrls->start_ep[0] = 0;
-        ctrls->end_ep[0]   = 16;
-        ctrls->ep_inc[0]   = 1;
-        ctrls->start_ep[1] = 0;
-        ctrls->end_ep[1]   = 16;
-        ctrls->ep_inc[1]   = 1;
-        ctrls->refine[0]   = 1;
-        ctrls->refine[1]   = 1;
-        break;
-    case 2:
-        ctrls->enabled     = 1;
-        ctrls->use_chroma  = 1;
-        ctrls->start_ep[0] = 0;
-        ctrls->end_ep[0]   = 16;
-        ctrls->ep_inc[0]   = 1;
-        ctrls->start_ep[1] = 4;
-        ctrls->end_ep[1]   = 5;
-        ctrls->ep_inc[1]   = 1;
-        ctrls->refine[0]   = 1;
-        ctrls->refine[1]   = 0;
-        break;
-    case 3:
-        ctrls->enabled     = 1;
-        ctrls->use_chroma  = 1;
-        ctrls->start_ep[0] = 0;
-        ctrls->end_ep[0]   = 16;
-        ctrls->ep_inc[0]   = 8;
-        ctrls->start_ep[1] = 4;
-        ctrls->end_ep[1]   = 5;
-        ctrls->ep_inc[1]   = 1;
-        ctrls->refine[0]   = 1;
-        ctrls->refine[1]   = 0;
-        break;
-    case 4:
-        ctrls->enabled     = 1;
-        ctrls->use_chroma  = 0;
-        ctrls->start_ep[0] = 0;
-        ctrls->end_ep[0]   = 16;
-        ctrls->ep_inc[0]   = 8;
-        ctrls->start_ep[1] = 4;
-        ctrls->end_ep[1]   = 5;
-        ctrls->ep_inc[1]   = 1;
-        ctrls->refine[0]   = 1;
-        ctrls->refine[1]   = 0;
+        ctrls->enabled           = 1;
+        ctrls->avm_search_chroma = 1;
+        ctrls->avm_refine_iters  = 1;
         break;
     default:
         assert(0);
@@ -1151,10 +1049,9 @@ static void svt_aom_set_sg_filter_ctrls(Av1Common* cm, uint8_t sg_filter_lvl) {
 static uint8_t svt_aom_get_wn_filter_level_default(EncMode enc_mode, uint8_t input_resolution, bool is_not_last_layer) {
     uint8_t wn_filter_lvl = 0;
 
-    if (enc_mode <= ENC_M3) {
-        wn_filter_lvl = is_not_last_layer ? 4 : 0;
-    } else if (enc_mode <= ENC_M8) {
-        wn_filter_lvl = is_not_last_layer ? 5 : 0;
+    (void)is_not_last_layer; // WN level 1 on EVERY frame (no last-layer gate) — max-BD-rate config
+    if (enc_mode <= ENC_M8) {
+        wn_filter_lvl = 1;
     } else {
         wn_filter_lvl = 0;
     }
@@ -1195,50 +1092,6 @@ static uint8_t svt_aom_get_wn_filter_level_allintra(EncMode enc_mode) {
     }
 
     return wn_filter_lvl;
-}
-
-// Returns the level for self-guided restoration filter
-static uint8_t svt_aom_get_sg_filter_level_default(EncMode enc_mode, uint8_t input_resolution, uint8_t fast_decode) {
-    uint8_t sg_filter_lvl;
-    if (enc_mode <= ENC_MR) {
-        sg_filter_lvl = 1;
-    } else if (enc_mode <= ENC_M3) {
-        sg_filter_lvl = 3;
-    } else {
-        sg_filter_lvl = 0;
-    }
-
-    // Disable self-guided restoration for resolutions 8K and above, unless allintra coding is used (due to memory constraints)
-    if ((input_resolution >= INPUT_SIZE_8K_RANGE) || (fast_decode && !(input_resolution <= INPUT_SIZE_360p_RANGE))) {
-        sg_filter_lvl = 0;
-    }
-
-    return sg_filter_lvl;
-}
-
-static uint8_t svt_aom_get_sg_filter_level_rtc(EncMode enc_mode, uint8_t input_resolution, uint8_t fast_decode) {
-    uint8_t sg_filter_lvl;
-    if (enc_mode <= ENC_MR) {
-        sg_filter_lvl = 1;
-    } else if (enc_mode <= ENC_M3) {
-        sg_filter_lvl = 3;
-    } else {
-        sg_filter_lvl = 0;
-    }
-
-    // Disable self-guided restoration for resolutions 8K and above, unless allintra coding is used (due to memory constraints)
-    if ((input_resolution >= INPUT_SIZE_8K_RANGE) || (fast_decode && !(input_resolution <= INPUT_SIZE_360p_RANGE))) {
-        sg_filter_lvl = 0;
-    }
-
-    return sg_filter_lvl;
-}
-
-static uint8_t svt_aom_get_sg_filter_level_allintra() {
-    uint8_t sg_filter_lvl;
-    sg_filter_lvl = 0;
-
-    return sg_filter_lvl;
 }
 
 static void dlf_level_modulation(PictureControlSet* pcs, uint8_t* default_dlf_level, uint8_t modulation_mode) {
@@ -1786,7 +1639,7 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
     }
     set_cdef_recon_controls(pcs, cdef_recon_level);
 
-    uint8_t wn = 0, sg = 0;
+    uint8_t wn = 0;
     // If restoration filtering is enabled at the sequence level, derive the settings used for this frame
     if (scs->seq_header.enable_restoration) {
         // As allocation has already happened based on the initial input resolution/QP, the resolution/QP
@@ -1798,15 +1651,12 @@ void svt_aom_sig_deriv_multi_processes_default(SequenceControlSet* scs, PictureP
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
 
         wn = svt_aom_get_wn_filter_level_default(enc_mode, init_input_resolution, is_not_last_layer);
-        sg = svt_aom_get_sg_filter_level_default(enc_mode, init_input_resolution, fast_decode);
     }
 
-    Av1Common* cm = pcs->av1_cm;
-    svt_aom_set_wn_filter_ctrls(cm, wn);
-    svt_aom_set_sg_filter_ctrls(cm, sg);
+    svt_aom_set_wn_filter_ctrls(pcs, wn);
 
     // Set whether restoration filtering is enabled for this frame
-    pcs->enable_restoration = (wn > 0 || sg > 0);
+    pcs->enable_restoration = (wn > 0);
 
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
@@ -1833,7 +1683,6 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     EncMode       enc_mode          = pcs->enc_mode;
     const uint8_t is_islice         = pcs->slice_type == I_SLICE;
     const uint8_t is_base           = pcs->temporal_layer_index == 0;
-    const uint8_t fast_decode       = scs->static_config.fast_decode;
     const uint8_t sc_class1         = pcs->sc_class1;
     const uint8_t is_not_last_layer = !pcs->is_highest_layer;
     const bool    flat_rtc          = scs->use_flat_ipp;
@@ -1945,7 +1794,7 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
     uint8_t cdef_recon_level = 0;
     set_cdef_recon_controls(pcs, cdef_recon_level);
 
-    uint8_t wn = 0, sg = 0;
+    uint8_t wn = 0;
     // If restoration filtering is enabled at the sequence level, derive the settings used for this frame
     if (scs->seq_header.enable_restoration) {
         // As allocation has already happened based on the initial input resolution/QP, the resolution/QP
@@ -1957,15 +1806,12 @@ void svt_aom_sig_deriv_multi_processes_rtc(SequenceControlSet* scs, PictureParen
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
 
         wn = svt_aom_get_wn_filter_level_rtc(enc_mode, init_input_resolution, is_not_last_layer);
-        sg = svt_aom_get_sg_filter_level_rtc(enc_mode, init_input_resolution, fast_decode);
     }
 
-    Av1Common* cm = pcs->av1_cm;
-    svt_aom_set_wn_filter_ctrls(cm, wn);
-    svt_aom_set_sg_filter_ctrls(cm, sg);
+    svt_aom_set_wn_filter_ctrls(pcs, wn);
 
     // Set whether restoration filtering is enabled for this frame
-    pcs->enable_restoration = (wn > 0 || sg > 0);
+    pcs->enable_restoration = (wn > 0);
 
     if (scs->enable_hbd_mode_decision == DEFAULT) {
         if (enc_mode <= ENC_MR) {
@@ -2082,7 +1928,7 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
     }
     set_cdef_recon_controls(pcs, cdef_recon_level);
 
-    uint8_t wn = 0, sg = 0;
+    uint8_t wn = 0;
     // If restoration filtering is enabled at the sequence level, derive the settings used for this frame
     if (scs->seq_header.enable_restoration) {
         // As allocation has already happened based on the initial input resolution/QP, the resolution/QP
@@ -2094,15 +1940,12 @@ void svt_aom_sig_deriv_multi_processes_allintra(SequenceControlSet* scs, Picture
                                         scs->max_initial_input_luma_width * scs->max_initial_input_luma_height);
 
         wn = svt_aom_get_wn_filter_level_allintra(enc_mode);
-        sg = svt_aom_get_sg_filter_level_allintra();
     }
 
-    Av1Common* cm = pcs->av1_cm;
-    svt_aom_set_wn_filter_ctrls(cm, wn);
-    svt_aom_set_sg_filter_ctrls(cm, sg);
+    svt_aom_set_wn_filter_ctrls(pcs, wn);
 
     // Set whether restoration filtering is enabled for this frame
-    pcs->enable_restoration = (wn > 0 || sg > 0);
+    pcs->enable_restoration = (wn > 0);
 
     pcs->max_can_count             = svt_aom_get_max_can_count(enc_mode);
 }
@@ -2300,30 +2143,12 @@ static void set_inter_comp_controls(ModeDecisionContext* ctx, uint8_t inter_comp
     }
 }
 
-uint8_t svt_aom_get_enable_sg_default(EncMode enc_mode, uint8_t input_resolution, uint8_t fast_decode) {
-    uint8_t sg = 0;
-    sg         = svt_aom_get_sg_filter_level_default(enc_mode, input_resolution, fast_decode);
-    return (sg > 0);
-}
-
-uint8_t svt_aom_get_enable_sg_rtc(EncMode enc_mode, uint8_t input_resolution, uint8_t fast_decode) {
-    uint8_t sg = 0;
-    sg         = svt_aom_get_sg_filter_level_rtc(enc_mode, input_resolution, fast_decode);
-    return (sg > 0);
-}
-
-uint8_t svt_aom_get_enable_sg_allintra() {
-    uint8_t sg = 0;
-    sg         = svt_aom_get_sg_filter_level_allintra();
-    return (sg > 0);
-}
-
 /*
 * return true if restoration filtering is enabled; false otherwise
   Used by signal_derivation_pre_analysis_oq and memory allocation
 */
 uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_enable_restoration,
-                                               uint8_t input_resolution, uint8_t fast_decode) {
+                                               uint8_t input_resolution) {
     if (config_enable_restoration != DEFAULT) {
         return config_enable_restoration;
     }
@@ -2335,12 +2160,11 @@ uint8_t svt_aom_get_enable_restoration_default(EncMode enc_mode, int8_t config_e
             break;
         }
     }
-    uint8_t sg = svt_aom_get_enable_sg_default(enc_mode, input_resolution, fast_decode);
-    return (sg > 0 || wn > 0);
+    return (wn > 0);
 }
 
-uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration, uint8_t input_resolution,
-                                           uint8_t fast_decode) {
+uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enable_restoration,
+                                           uint8_t input_resolution) {
     if (config_enable_restoration != DEFAULT) {
         return config_enable_restoration;
     }
@@ -2352,8 +2176,7 @@ uint8_t svt_aom_get_enable_restoration_rtc(EncMode enc_mode, int8_t config_enabl
             break;
         }
     }
-    uint8_t sg = svt_aom_get_enable_sg_rtc(enc_mode, input_resolution, fast_decode);
-    return (sg > 0 || wn > 0);
+    return (wn > 0);
 }
 
 uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_enable_restoration) {
@@ -2368,8 +2191,7 @@ uint8_t svt_aom_get_enable_restoration_allintra(EncMode enc_mode, int8_t config_
             break;
         }
     }
-    uint8_t sg = svt_aom_get_enable_sg_allintra();
-    return (sg > 0 || wn > 0);
+    return (wn > 0);
 }
 
 /******************************************************
@@ -2401,6 +2223,7 @@ Output  : Pre-Analysis signal(s)
 void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
     const int8_t enc_mode   = scs->static_config.enc_mode;
     const bool   allintra   = scs->allintra;
+    const bool   rtc_tune   = scs->static_config.rtc;
     uint8_t      ii_allowed = 0;
     for (uint8_t transition_present = 0; transition_present < 2; transition_present++) {
         if (ii_allowed) {
@@ -2451,14 +2274,11 @@ void svt_aom_sig_deriv_pre_analysis_scs(SequenceControlSet* scs) {
         scs->seq_header.enable_restoration = allintra
             ? svt_aom_get_enable_restoration_allintra(scs->static_config.enc_mode,
                                                       scs->static_config.enable_restoration_filtering)
-            : rtc_tune ? svt_aom_get_enable_restoration_rtc(scs->static_config.enc_mode,
-                                                            scs->static_config.enable_restoration_filtering,
-                                                            init_input_resolution,
-                                                            scs->static_config.fast_decode)
-                       : svt_aom_get_enable_restoration_default(scs->static_config.enc_mode,
-                                                                scs->static_config.enable_restoration_filtering,
-                                                                init_input_resolution,
-                                                                scs->static_config.fast_decode);
+            : rtc_tune
+            ? svt_aom_get_enable_restoration_rtc(
+                  scs->static_config.enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution)
+            : svt_aom_get_enable_restoration_default(
+                  scs->static_config.enc_mode, scs->static_config.enable_restoration_filtering, init_input_resolution);
     } else {
         scs->seq_header.enable_restoration = (uint8_t)scs->static_config.enable_restoration_filtering;
     }

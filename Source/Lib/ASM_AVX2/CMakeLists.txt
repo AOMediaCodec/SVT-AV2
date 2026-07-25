@@ -54,6 +54,7 @@ set(all_files
     avm_highbd_jnt_convolve_avx2.c
     avm_highbd_variance_avx2.c
     avm_highbd_warp_affine_avx2.c
+    avm_highbd_wiener_convolve_avx2.c
     blend_a64_mask_avx2.c
     cdef_block_avx2.c
     cfl_avx2.c
@@ -87,13 +88,9 @@ set(all_files
     noise_model_avx2.c
     pack_unpack_intrinsic_avx2.c
     palette_avx2.c
-    pickrst_avx2.c
-    pickrst_avx2.h
     pic_operators_inline_avx2.h
     pic_operators_intrin_avx2.c
     resize_avx2.c
-    restoration_pick_avx2.c
-    selfguided_avx2.c
     sse_avx2.c
     ssim_avx2.c
     synonyms_avx2.h
@@ -105,8 +102,6 @@ set(all_files
     variance_avx2.c
     variance_impl_avx2.c
     warp_plane_avx2.c
-    wiener_convolve_avx2.c
-    wiener_convolve_avx2.h
     )
 
 set(asm_files

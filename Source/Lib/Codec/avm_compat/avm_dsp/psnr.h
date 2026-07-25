@@ -52,17 +52,14 @@ int64_t avm_get_sse_plane(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG*
 //                               int width, int vstart, int height);
 // uint64_t avm_highbd_get_v_var(const YV12_BUFFER_CONFIG *a, int hstart,
 //                               int width, int vstart, int height);
-// int64_t avm_highbd_get_y_sse_part(const YV12_BUFFER_CONFIG *a,
-//                                   const YV12_BUFFER_CONFIG *b, int hstart,
-//                                   int width, int vstart, int height);
+int64_t avm_highbd_get_y_sse_part(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b, int hstart, int width,
+                                  int vstart, int height);
 int64_t avm_highbd_get_y_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b);
-// int64_t avm_highbd_get_u_sse_part(const YV12_BUFFER_CONFIG *a,
-//                                   const YV12_BUFFER_CONFIG *b, int hstart,
-//                                   int width, int vstart, int height);
+int64_t avm_highbd_get_u_sse_part(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b, int hstart, int width,
+                                  int vstart, int height);
 int64_t avm_highbd_get_u_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b);
-// int64_t avm_highbd_get_v_sse_part(const YV12_BUFFER_CONFIG *a,
-//                                   const YV12_BUFFER_CONFIG *b, int hstart,
-//                                   int width, int vstart, int height);
+int64_t avm_highbd_get_v_sse_part(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b, int hstart, int width,
+                                  int vstart, int height);
 int64_t avm_highbd_get_v_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b);
 // void avm_calc_highbd_psnr(const YV12_BUFFER_CONFIG *a,
 //                           const YV12_BUFFER_CONFIG *b, PSNR_STATS *psnr,

@@ -27,6 +27,17 @@ void avm_yv12_copy_u_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst
 void avm_yv12_copy_v_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst_bc);
 #define avm_yv12_copy_v avm_yv12_copy_v_c
 
+// Partial co-located plane copy. C only for now <TO ADD SIMD>.
+void avm_yv12_partial_coloc_copy_y_c(const YV12_BUFFER_CONFIG* src_ybc, YV12_BUFFER_CONFIG* dst_ybc, int hstart,
+                                     int hend, int vstart, int vend);
+#define avm_yv12_partial_coloc_copy_y avm_yv12_partial_coloc_copy_y_c
+void avm_yv12_partial_coloc_copy_u_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst_bc, int hstart, int hend,
+                                     int vstart, int vend);
+#define avm_yv12_partial_coloc_copy_u avm_yv12_partial_coloc_copy_u_c
+void avm_yv12_partial_coloc_copy_v_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst_bc, int hstart, int hend,
+                                     int vstart, int vend);
+#define avm_yv12_partial_coloc_copy_v avm_yv12_partial_coloc_copy_v_c
+
 #ifdef __cplusplus
 }
 #endif

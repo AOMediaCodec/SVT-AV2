@@ -223,7 +223,6 @@ typedef struct EcBlkStruct {
     EobData      eob;
     TxType       tx_type[MAX_TXB_COUNT];
     TxType       tx_type_uv;
-
     PaletteInfo* palette_info;
     uint8_t      palette_size[2];
     Mv           predmv[2];

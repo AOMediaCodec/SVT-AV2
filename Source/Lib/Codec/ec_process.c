@@ -895,7 +895,6 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     const uint32_t sb_origin_x = (x_sb_index + tile_sb_start_x) << sb_size_log2;
                     const uint32_t sb_origin_y = (y_sb_index + tile_sb_start_y) << sb_size_log2;
                     if (x_sb_index == 0 && y_sb_index == 0) {
-                        svt_av2_reset_loop_restoration(context_ptr);
                         context_ptr->tok = pcs->tile_tok[tile_row][tile_col];
                     }
 
@@ -911,9 +910,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     int mi_row = sb_origin_y >> MI_SIZE_LOG2;
                     //int                    mi_col       = sb_origin_x >> MI_SIZE_LOG2;
                     AV2_COMMON*            av2cm        = pcs->ppcs->av2_cm;
-                    // MACROBLOCK embeds CFL_CTX (avm layout): heap-owned per EC thread, zeroed per SB.
                     MACROBLOCK* x = context_ptr->av2x;
-                    memset(x, 0, sizeof(*x));
                     MACROBLOCKD*           xd           = &x->e_mbd;
                     CB_COEFF_BUFFER*       cb_coef_buff = &pcs->coeff_buffer_base[context_ptr->sb_index];
                     MB_MODE_INFO_EXT_FRAME mbmi_ext_frame;
@@ -926,6 +923,7 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     xd->is_mi_coded[1]              = context_ptr->is_mi_coded[1];
                     xd->is_mi_coded_stride          = context_ptr->is_mi_coded_stride;
                     xd->tree_type                   = SHARED_PART;
+                    xd->current_base_qindex         = av2cm->quant_params.base_qindex;
                     xd->tile_ctx                    = pcs->ec_info[tile_idx]->ec->fc;
                     xd->tile.mi_row_start           = 0;
                     xd->tile.mi_col_start           = 0;
@@ -1043,6 +1041,16 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
 #else
                     memset(cb_coef_buff->eobs, 0, sizeof(cb_coef_buff->eobs));
 #endif
+
+                    if (x_sb_index == 0 && y_sb_index == 0) {
+                        int num_filter_classes[MAX_MB_PLANE];
+                        for (int lp = 0; lp < MAX_MB_PLANE; ++lp) {
+                            num_filter_classes[lp] = av2cm->rst_info[lp].num_filter_classes > 0
+                                ? av2cm->rst_info[lp].num_filter_classes
+                                : 1;
+                        }
+                        av2_reset_loop_restoration(xd, 0, MAX_MB_PLANE, num_filter_classes);
+                    }
 
                     svt_avm_write_modes_sb(av2cm,
                                            x,

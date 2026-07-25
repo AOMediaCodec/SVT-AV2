@@ -2,19 +2,12 @@
  * Copyright (c) 2021, Alliance for Open Media. All rights reserved
  *
  * This source code is subject to the terms of the BSD 3-Clause Clear License
- * and the Alliance for Open Media Patent License 1.0. If the BSD 3-Clause
- * Clear License was not distributed with this source code in the LICENSE file,
- * you can obtain it at aomedia.org/license/software-license/bsd-3-c-c/.
- * If the Alliance for Open Media Patent License 1.0 was not distributed with
- * this source code in the PATENTS file, you can obtain it at
+ * and the Alliance for Open Media Patent License 1.0. If the BSD 3-Clause Clear
+ * License was not distributed with this source code in the LICENSE file, you
+ * can obtain it at aomedia.org/license/software-license/bsd-3-c-c/.  If the
+ * Alliance for Open Media Patent License 1.0 was not distributed with this
+ * source code in the PATENTS file, you can obtain it at
  * aomedia.org/license/patent-license/.
- */
-
-/*
- * SVT2 compat stub for av2/common/tile_common.h
- * Ported from avm-a/av2/common/tile_common.h — minimal subset needed by
- * the AVM OBU writer (avm_bitstream.c / tile_common.c).
- * Simplified: no level/tier tile-width constraints, 1-tile path only active.
  */
 
 #ifndef AVM_AV2_COMMON_TILE_COMMON_H_
@@ -25,38 +18,85 @@ extern "C" {
 #endif
 
 #include "../../config/avm_config.h"
+// #include "av2/common/enums.h"
 
-/* Forward declarations — full struct bodies are in av2_common_int.h. */
+struct AV2Common;
+struct SequenceHeader;
 struct CommonTileParams;
 struct TileInfoSyntax;
-struct TileInfo;
+
+// #define DEFAULT_MAX_NUM_TG 1
+
+typedef struct TileInfo {
+    int mi_row_start, mi_row_end;
+    int mi_col_start, mi_col_end;
+    int tile_row;
+    int tile_col;
+    int tile_active_mode;
+} TileInfo;
+
+// initializes 'tile->mi_(row|col)_(start|end)' for (row, col).
+// 'cm->log2_tile_(rows|cols)' & 'cm->mi_(rows|cols)'
+void av2_tile_init(TileInfo* tile, const struct AV2Common* cm, int row, int col);
+
+void av2_tile_set_row(TileInfo* tile, const struct AV2Common* cm, int row);
+void av2_tile_set_col(TileInfo* tile, const struct AV2Common* cm, int col);
+
+// int av2_get_sb_rows_in_tile(struct AV2Common *cm, TileInfo tile);   // not used
+// int av2_get_sb_cols_in_tile(struct AV2Common *cm, TileInfo tile);   // not used
 
 typedef struct {
     int left, top, right, bottom;
 } AV2PixelRect;
 
-// initializes 'tile->mi_(row|col)_(start|end)' for (row, col) based on
-// 'cm->log2_tile_(rows|cols)' & 'cm->mi_(rows|cols)'
-void av2_tile_init(struct TileInfo* tile, const struct AV2Common* cm, int row, int col);
+// Return the pixel extents of the given tile.
+AV2PixelRect av2_get_tile_rect(const TileInfo* tile_info, const struct AV2Common* cm, int is_uv);
 
-void av2_tile_set_row(struct TileInfo* tile, const struct AV2Common* cm, int row);
-void av2_tile_set_col(struct TileInfo* tile, const struct AV2Common* cm, int col);
-
-/* Populate tile-grid bounds (sb_cols/rows, log2 limits) from MI dimensions. */
+// Define tile maximum width and area
+// There is no maximum height since height is limited by area and width limits
+// The minimum tile width or height is fixed at one superblock
+// #define MAX_TILE_WIDTH (4096)        // Max Tile width in pixels
+// #define MAX_TILE_AREA (4096 * 2304)  // Maximum tile area in pixels
+//
+// Tile width scaling factors for different levels and tiers
+// [tier][lev] - values are multiplied by MAX_TILE_WIDTH and divided by 4
+// static const int av2_tile_width_scaling_factor[2][SEQ_LEVEL_MAX] = {
+//   // Tier 0
+//   { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+//     4, 4, 8, 8, 8, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0 },  // 22-30 reserved
+//   // Tier 1
+//   { 4, 4, 4,  4,  4,  4,  4, 4, 4, 4, 4, 4, 4, 4, 8, 8,
+//     8, 8, 16, 16, 16, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0 }  // 22-30 reserved
+// };
+//
+// Tile area scaling factors for different levels and tiers
+// [tier][lev] - values are multiplied by MAX_TILE_AREA and divided by 4
+// static const int av2_tile_area_scaling_factor[2][SEQ_LEVEL_MAX] = {
+//   // Tier 0
+//   { 4, 4, 4,  4,  4,  4,  4, 4, 4, 4, 4, 4, 4, 4, 8, 8,
+//     8, 8, 16, 16, 16, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0 },  // 22-30 reserved
+//   // Tier 1
+//   { 4,  4,  4,  4,  4,  4,  4, 4, 4, 4, 4, 4, 4, 4, 16, 16,
+//     16, 16, 32, 32, 32, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0 },  // 22-30 reserved
+// };
+// void av2_get_uniform_tile_size(const struct AV2Common *cm, int *w, int *h);
 void av2_get_tile_limits(struct CommonTileParams* tiles, int mi_rows, int mi_cols, int mib_size_log2);
-
-/* Convenience wrapper: converts frame pixel dimensions to MI units then
- * calls av2_get_tile_limits on tiles->tile_info.
- * Mirrors avm-a/av2/common/tile_common.h:av2_get_seq_tile_limits
- * (simplified: no seq_mib_size_log2 / level / tier args). */
 void av2_get_seq_tile_limits(struct TileInfoSyntax* tiles, int frame_height, int frame_width, int mib_size_log2);
 
-/* Fill col_start_sb[] / tiles->cols from the current log2_cols setting. */
 void av2_calculate_tile_cols(struct CommonTileParams* tiles);
-
-/* Fill row_start_sb[] / tiles->rows from the current log2_rows setting. */
 void av2_calculate_tile_rows(struct CommonTileParams* tiles);
 
+// int av2_is_min_tile_width_satisfied(const struct AV2Common *cm);
+
+// Get tile row or col from mi_row or mi_col respectively.
+int get_tile_row_from_mi_row(const struct CommonTileParams* tiles, int mi_row);
+int get_tile_col_from_mi_col(const struct CommonTileParams* tiles, int mi_col);
+
+// Check if location of a block is on the horz or vert tile boundary
+// int is_horz_tile_boundary(struct CommonTileParams *const tiles, int mi_row);
+// int is_vert_tile_boundary(struct CommonTileParams *const tiles, int mi_col);
+//
+// Find smallest k>=0 such that (blk_size << k) >= target
 static INLINE int tile_log2(int blk_size, int target) {
     int k;
     for (k = 0; (blk_size << k) < target; k++) {}
@@ -64,7 +104,7 @@ static INLINE int tile_log2(int blk_size, int target) {
 }
 
 #ifdef __cplusplus
-} /* extern "C" */
+} // extern "C"
 #endif
 
-#endif /* AVM_AV2_COMMON_TILE_COMMON_H_ */
+#endif // AVM_AV2_COMMON_TILE_COMMON_H_

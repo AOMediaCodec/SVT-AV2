@@ -378,24 +378,11 @@ one more than the minimum. */
 #define SV1_TX_PAD_2D ((MAX_TX_SIZE + SV1_TX_PAD_HOR) * (MAX_TX_SIZE + SV1_TX_PAD_VER) + SV1_TX_PAD_END)
 #define DIST_PRECISION_BITS 4
 
-// AV1 Loop Filter
-#define FILTER_BITS 7
-#define SUBPEL_BITS 4
-#define SUBPEL_MASK ((1 << SUBPEL_BITS) - 1)
-#define SUBPEL_SHIFTS (1 << SUBPEL_BITS)
-#define SUBPEL_TAPS 8
-
-#define SCALE_SUBPEL_BITS 10
-#define SCALE_SUBPEL_SHIFTS (1 << SCALE_SUBPEL_BITS)
-#define SCALE_SUBPEL_MASK (SCALE_SUBPEL_SHIFTS - 1)
-#define SCALE_EXTRA_BITS (SCALE_SUBPEL_BITS - SUBPEL_BITS)
-#define SCALE_EXTRA_OFF ((1 << SCALE_EXTRA_BITS) / 2)
-
 #define LEAST_SQUARES_SAMPLES_MAX_BITS 3
 #define LEAST_SQUARES_SAMPLES_MAX (1 << LEAST_SQUARES_SAMPLES_MAX_BITS)
 #define SAMPLES_ARRAY_SIZE (LEAST_SQUARES_SAMPLES_MAX * 2)
 
-typedef int16_t InterpKernel[SUBPEL_TAPS];
+#include "avm_compat/avm_dsp/avm_filter.h"
 
 /***************************************************/
 /****************** Helper Macros ******************/
@@ -518,20 +505,7 @@ static __inline void mem_put_le32(void* vmem, MEM_VALUE_T val) {
 
 typedef uint16_t ConvBufType;
 
-typedef struct ConvolveParams {
-    int32_t      ref;
-    int32_t      do_average;
-    ConvBufType* dst;
-    int32_t      dst_stride;
-    int32_t      round_0;
-    int32_t      round_1;
-    int32_t      plane;
-    int32_t      is_compound;
-    int32_t      use_jnt_comp_avg;
-    int32_t      fwd_offset;
-    int32_t      bck_offset;
-    int32_t      use_dist_wtd_comp_avg;
-} ConvolveParams;
+#include "avm_compat/av2/common/convolve2.h"
 
 // texture component type
 typedef enum ATTRIBUTE_PACKED {
@@ -923,14 +897,6 @@ typedef enum ATTRIBUTE_PACKED {
 //       possible to have a reference pair not listed for explicit signaling.
 #define SV1_MODE_CTX_REF_FRAMES (SV1_TOTAL_REFS_PER_FRAME + TOTAL_COMP_REFS)
 
-typedef enum ATTRIBUTE_PACKED {
-    RESTORE_NONE,
-    RESTORE_WIENER,
-    RESTORE_SGRPROJ,
-    RESTORE_SWITCHABLE,
-    RESTORE_SWITCHABLE_TYPES = RESTORE_SWITCHABLE,
-    RESTORE_TYPES            = 4,
-} RestorationType;
 
 #define SCALE_NUMERATOR 8
 #define NUM_RESIZE_SCALES 9 // number of resize scales, index 0~8 means 8/8~8/16 and index 9 means 3/4 for dynamic mode

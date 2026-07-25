@@ -52,13 +52,11 @@ set(all_files
     highbd_inv_txfm_avx512.c
     jnt_convolve_2d_avx512.c
     jnt_convolve_avx512.c
-    pickrst_avx512.c
     pic_operators_intrin_avx512.c
     synonyms_avx512.h
     transpose_avx512.h
     transpose_encoder_avx512.h
     variance_avx512.c
-    wiener_convolve_avx512.c
     )
 
 add_library(ASM_AVX512 OBJECT ${all_files})

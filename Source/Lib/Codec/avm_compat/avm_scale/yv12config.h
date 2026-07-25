@@ -178,11 +178,10 @@ typedef struct yv12_buffer_config {
 // or any buffer in the decoder) can set alloc_pyramid = false.
 //
 // Returns 0 on success. Returns < 0  on failure.
-// int avm_realloc_frame_buffer(YV12_BUFFER_CONFIG *ybf, int width, int height,
-//                              int ss_x, int ss_y, int border, int byte_alignment,
-//                              avm_codec_frame_buffer_t *fb,
-//                              avm_get_frame_buffer_cb_fn_t cb, void *cb_priv,
-//                              bool alloc_pyramid);
+// SVT-backed replacement (definition in restoration.c) — AVM's fb/cb callback types are not
+// ported, so those args are plain void*. Signature must match restoration.c's definition.
+int avm_realloc_frame_buffer(YV12_BUFFER_CONFIG* ybf, int width, int height, int ss_x, int ss_y, int border,
+                             int byte_alignment, void* fb, void* cb, void* cb_priv, bool alloc_pyramid);
 
 // int avm_free_frame_buffer(YV12_BUFFER_CONFIG *ybf);
 

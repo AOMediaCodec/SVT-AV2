@@ -31,7 +31,7 @@
 //#include "av2/common/frame_buffers.h"        // SVT2: not available
 #include "mv2.h"
 #include "avm_compat/av2/common/quant_common.h"
-//#include "av2/common/restoration.h"          // SVT2: not available
+#include "avm_compat/av2/common/restoration.h"
 #include "avm_compat/av2/common/tile_common.h"
 //#include "av2/common/timing.h"               // SVT2: not available
 #include "avm_compat/av2/common/odintrin.h"
@@ -138,10 +138,6 @@ typedef enum {
    * for each frame. */
   AVM_OPFL_REFINE_AUTO,
 } avm_opfl_refine_type;
-//--From avm_encoder.h
-
-#define DEF_UV_LR_TOOLS_DISABLE_MASK 0  //restoration.h
-
 
 //------------------------------- above is from other files
 
@@ -446,7 +442,7 @@ typedef struct RefCntBuffer {
 
   //FRAME_CONTEXT frame_context;
 
-  //RestorationInfo rst_info[MAX_MB_PLANE];
+  RestorationInfo rst_info[MAX_MB_PLANE];
 
   //int base_qindex;
   //int u_ac_delta_q;
@@ -2686,9 +2682,9 @@ typedef struct AV2Common {
    * \name Loop Restoration filter parameters.
    */
   /**@{*/
-  //RestorationInfo rst_info[MAX_MB_PLANE]; /*!< Loop Restoration filter info */
-  //RestorationLineBuffers *rlbs; /*!< Line buffers needed by loop restoration */
-  //YV12_BUFFER_CONFIG rst_frame; /*!< Stores the output of loop restoration */
+  RestorationInfo rst_info[MAX_MB_PLANE]; /*!< Loop Restoration filter info */
+  RestorationLineBuffers *rlbs; /*!< Line buffers needed by loop restoration */
+  YV12_BUFFER_CONFIG rst_frame; /*!< Stores the output of loop restoration (SVT-allocated in the LR glue) */
   uint16_t *lru_stripe_buf;     /*!< Stores the input to stripe_filter() */
   /**@}*/
 
@@ -3137,10 +3133,10 @@ void free_frame_filter_dictionary(AV2_COMMON *cm);
 
 // Useful in allowing previous class filters to be used in predicting the
 // filters of the next class.
-// void add_filter_to_dictionary(const WienerNonsepInfo *filter, int class_id,
-//                               const WienernsFilterParameters *nsfilter_params,
-//                               int16_t *frame_filter_dictionary, int dict_stride,
-//                               int nopcw);
+void add_filter_to_dictionary(const WienerNonsepInfo *filter, int class_id,
+                              const WienernsFilterParameters *nsfilter_params,
+                              int16_t *frame_filter_dictionary, int dict_stride,
+                              int nopcw);
 int set_frame_filter_dictionary(int plane, const AV2_COMMON *cm,
                                 int num_classes,
                                 int16_t *frame_filter_dictionary,
@@ -5506,22 +5502,22 @@ horizontal partitions.
 
 // Sets the frame's lr specific fields in feature params depending on
 // which tools are enabled for the frame for the given plane.
-// static INLINE void av2_set_lr_tools(uint8_t lr_tools_disable_mask, int plane,
-//                                     FeatureFlags *const fea_params) {
-//   fea_params->lr_tools_disable_mask[plane] = lr_tools_disable_mask;
-//   int tools_count = 0;
-//   for (int i = 1; i < RESTORE_SWITCHABLE_TYPES; ++i)
-//     tools_count += !((fea_params->lr_tools_disable_mask[plane] >> i) & 1);
-//   fea_params->lr_tools_count[plane] = tools_count;
-//   fea_params->lr_switchable_tools_count[plane] = tools_count + 1;
+static INLINE void av2_set_lr_tools(uint8_t lr_tools_disable_mask, int plane,
+                                    FeatureFlags *const fea_params) {
+  fea_params->lr_tools_disable_mask[plane] = lr_tools_disable_mask;
+  int tools_count = 0;
+  for (int i = 1; i < RESTORE_SWITCHABLE_TYPES; ++i)
+    tools_count += !((fea_params->lr_tools_disable_mask[plane] >> i) & 1);
+  fea_params->lr_tools_count[plane] = tools_count;
+  fea_params->lr_switchable_tools_count[plane] = tools_count + 1;
 
-//   // If total tools is < 2, there is no need to have switchable
-//   if (tools_count < 2)
-//     fea_params->lr_tools_disable_mask[plane] |= (1 << RESTORE_SWITCHABLE);
-//   else
-//     tools_count++;
-//   fea_params->lr_frame_tools_count[plane] = tools_count + 1;
-// }
+  // If total tools is < 2, there is no need to have switchable
+  if (tools_count < 2)
+    fea_params->lr_tools_disable_mask[plane] |= (1 << RESTORE_SWITCHABLE);
+  else
+    tools_count++;
+  fea_params->lr_frame_tools_count[plane] = tools_count + 1;
+}
 
  static INLINE SB_INFO *av2_get_sb_info(const AV2_COMMON *cm, int mi_row,
                                         int mi_col) {
@@ -6019,13 +6015,13 @@ static INLINE int motion_mode_allowed(const AV2_COMMON *cm,
   return (allowed_motion_modes & enabled_motion_modes);
 }
 
-//// whether to disable use of pcwiener filters in classified frame filters,
-//// depending on whether pcwiener is enabled at sequence level.
-//static INLINE int disable_pcwiener_filters_in_framefilters(
-//    const SequenceHeader *seq) {
-//  (void)seq;
-//  return ((seq->lr_tools_disable_mask[AVM_PLANE_Y] >> 1/*RESTORE_PC_WIENER*/) & 1);
-//}
+// whether to disable use of pcwiener filters in classified frame filters,
+// depending on whether pcwiener is enabled at sequence level.
+static INLINE int disable_pcwiener_filters_in_framefilters(
+    const SequenceHeader *seq) {
+  (void)seq;
+  return ((seq->lr_tools_disable_mask[AVM_PLANE_Y] >> RESTORE_PC_WIENER) & 1);
+}
 
 static INLINE int is_new_nearmv_pred_mode_disallowed(const MB_MODE_INFO *mbmi) {
   if (has_second_ref(mbmi) && mbmi->ref_frame[0] == mbmi->ref_frame[1]) {

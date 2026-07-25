@@ -28,9 +28,10 @@
 #include "av2/common/reconinter.h"
 #include "av2/common/warp_motion2.h"
 
-//#include "av2/common/cost.h"
+#include "av2/common/cost.h"
 //#include "av2/encoder/encoder.h"
 #include "av2/encoder/encodemv.h"
+#include "av2/encoder/rd.h"
 #include "mcomp2.h"
 //#include "av2/encoder/rdopt.h"
 //#include "av2/encoder/reconinter_enc.h"

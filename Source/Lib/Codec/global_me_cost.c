@@ -13,6 +13,7 @@
 #include "global_me_cost.h"
 #include "entropy_coding.h"
 #include "global_motion.h"
+#include "avm_compat/av2/common/cost.h" // AV2_PROB_COST_SHIFT
 
 static int aom_count_signed_primitive_refsubexpfin(uint16_t n, uint16_t k, int16_t ref, int16_t v) {
     // TODO: Update with proper cost

@@ -56,7 +56,6 @@ set(all_files
     transpose_sse2.h
     variance_sse2.c
     variance_sse2.h
-    wiener_convolve_sse2.c
     )
 
 set(asm_files

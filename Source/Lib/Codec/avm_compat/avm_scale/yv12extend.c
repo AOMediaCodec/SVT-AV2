@@ -168,74 +168,59 @@ void avm_yv12_copy_v_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst
     }
 }
 
-// void avm_yv12_partial_copy_y_c(const YV12_BUFFER_CONFIG *src_ybc, int hstart1,
-//                                int hend1, int vstart1, int vend1,
-//                                YV12_BUFFER_CONFIG *dst_ybc, int hstart2,
-//                                int vstart2) {
-//   int row;
-//   const uint16_t *src =
-//       src_ybc->y_buffer + vstart1 * src_ybc->y_stride + hstart1;
-//   uint16_t *dst = dst_ybc->y_buffer + vstart2 * dst_ybc->y_stride + hstart2;
-//
-//   for (row = vstart1; row < vend1; ++row) {
-//     memcpy(dst, src, (hend1 - hstart1) * sizeof(*dst));
-//     src += src_ybc->y_stride;
-//     dst += dst_ybc->y_stride;
-//   }
-// }
+void avm_yv12_partial_copy_y_c(const YV12_BUFFER_CONFIG* src_ybc, int hstart1, int hend1, int vstart1, int vend1,
+                               YV12_BUFFER_CONFIG* dst_ybc, int hstart2, int vstart2) {
+    int             row;
+    const uint16_t* src = src_ybc->y_buffer + vstart1 * src_ybc->y_stride + hstart1;
+    uint16_t*       dst = dst_ybc->y_buffer + vstart2 * dst_ybc->y_stride + hstart2;
 
-// void avm_yv12_partial_coloc_copy_y_c(const YV12_BUFFER_CONFIG *src_ybc,
-//                                      YV12_BUFFER_CONFIG *dst_ybc, int hstart,
-//                                      int hend, int vstart, int vend) {
-//   avm_yv12_partial_copy_y_c(src_ybc, hstart, hend, vstart, vend, dst_ybc,
-//                             hstart, vstart);
-// }
+    for (row = vstart1; row < vend1; ++row) {
+        memcpy(dst, src, (hend1 - hstart1) * sizeof(*dst));
+        src += src_ybc->y_stride;
+        dst += dst_ybc->y_stride;
+    }
+}
 
-// void avm_yv12_partial_copy_u_c(const YV12_BUFFER_CONFIG *src_bc, int hstart1,
-//                                int hend1, int vstart1, int vend1,
-//                                YV12_BUFFER_CONFIG *dst_bc, int hstart2,
-//                                int vstart2) {
-//   int row;
-//   const uint16_t *src =
-//       src_bc->u_buffer + vstart1 * src_bc->uv_stride + hstart1;
-//   uint16_t *dst = dst_bc->u_buffer + vstart2 * dst_bc->uv_stride + hstart2;
-//
-//   for (row = vstart1; row < vend1; ++row) {
-//     memcpy(dst, src, (hend1 - hstart1) * sizeof(*dst));
-//     src += src_bc->uv_stride;
-//     dst += dst_bc->uv_stride;
-//   }
-// }
+void avm_yv12_partial_coloc_copy_y_c(const YV12_BUFFER_CONFIG* src_ybc, YV12_BUFFER_CONFIG* dst_ybc, int hstart,
+                                     int hend, int vstart, int vend) {
+    avm_yv12_partial_copy_y_c(src_ybc, hstart, hend, vstart, vend, dst_ybc, hstart, vstart);
+}
 
-// void avm_yv12_partial_coloc_copy_u_c(const YV12_BUFFER_CONFIG *src_bc,
-//                                      YV12_BUFFER_CONFIG *dst_bc, int hstart,
-//                                      int hend, int vstart, int vend) {
-//   avm_yv12_partial_copy_u_c(src_bc, hstart, hend, vstart, vend, dst_bc, hstart,
-//                             vstart);
-// }
+void avm_yv12_partial_copy_u_c(const YV12_BUFFER_CONFIG* src_bc, int hstart1, int hend1, int vstart1, int vend1,
+                               YV12_BUFFER_CONFIG* dst_bc, int hstart2, int vstart2) {
+    int             row;
+    const uint16_t* src = src_bc->u_buffer + vstart1 * src_bc->uv_stride + hstart1;
+    uint16_t*       dst = dst_bc->u_buffer + vstart2 * dst_bc->uv_stride + hstart2;
 
-// void avm_yv12_partial_copy_v_c(const YV12_BUFFER_CONFIG *src_bc, int hstart1,
-//                                int hend1, int vstart1, int vend1,
-//                                YV12_BUFFER_CONFIG *dst_bc, int hstart2,
-//                                int vstart2) {
-//   int row;
-//   const uint16_t *src =
-//       src_bc->v_buffer + vstart1 * src_bc->uv_stride + hstart1;
-//   uint16_t *dst = dst_bc->v_buffer + vstart2 * dst_bc->uv_stride + hstart2;
-//
-//   for (row = vstart1; row < vend1; ++row) {
-//     memcpy(dst, src, (hend1 - hstart1) * sizeof(*dst));
-//     src += src_bc->uv_stride;
-//     dst += dst_bc->uv_stride;
-//   }
-// }
+    for (row = vstart1; row < vend1; ++row) {
+        memcpy(dst, src, (hend1 - hstart1) * sizeof(*dst));
+        src += src_bc->uv_stride;
+        dst += dst_bc->uv_stride;
+    }
+}
 
-// void avm_yv12_partial_coloc_copy_v_c(const YV12_BUFFER_CONFIG *src_bc,
-//                                      YV12_BUFFER_CONFIG *dst_bc, int hstart,
-//                                      int hend, int vstart, int vend) {
-//   avm_yv12_partial_copy_v_c(src_bc, hstart, hend, vstart, vend, dst_bc, hstart,
-//                             vstart);
-// }
+void avm_yv12_partial_coloc_copy_u_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst_bc, int hstart, int hend,
+                                     int vstart, int vend) {
+    avm_yv12_partial_copy_u_c(src_bc, hstart, hend, vstart, vend, dst_bc, hstart, vstart);
+}
+
+void avm_yv12_partial_copy_v_c(const YV12_BUFFER_CONFIG* src_bc, int hstart1, int hend1, int vstart1, int vend1,
+                               YV12_BUFFER_CONFIG* dst_bc, int hstart2, int vstart2) {
+    int             row;
+    const uint16_t* src = src_bc->v_buffer + vstart1 * src_bc->uv_stride + hstart1;
+    uint16_t*       dst = dst_bc->v_buffer + vstart2 * dst_bc->uv_stride + hstart2;
+
+    for (row = vstart1; row < vend1; ++row) {
+        memcpy(dst, src, (hend1 - hstart1) * sizeof(*dst));
+        src += src_bc->uv_stride;
+        dst += dst_bc->uv_stride;
+    }
+}
+
+void avm_yv12_partial_coloc_copy_v_c(const YV12_BUFFER_CONFIG* src_bc, YV12_BUFFER_CONFIG* dst_bc, int hstart, int hend,
+                                     int vstart, int vend) {
+    avm_yv12_partial_copy_v_c(src_bc, hstart, hend, vstart, vend, dst_bc, hstart, vstart);
+}
 
 // int avm_yv12_realloc_with_new_border_c(YV12_BUFFER_CONFIG *ybf, int new_border,
 //                                        int byte_alignment, int num_planes,

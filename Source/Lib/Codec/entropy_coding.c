@@ -27,7 +27,7 @@
 #include "aom_dsp_rtcd.h"
 #include "inter_prediction.h"
 #include "mode_decision.h"
-#include "restoration.h"
+// #include "restoration.h"
 #include "avm_compat/av2/common/entropymode.h"
 #include "avm_compat/av2/common/pred_common.h"
 #include "avm_compat/av2/common/cdef.h"
@@ -38,6 +38,7 @@
 #include "recon_intra.h"
 #include "avm_compat/av2/encoder/encodetxb.h"
 #include "avm_compat/av2/encoder/encodemv.h"
+#include "avm_compat/av2/encoder/pickrst.h"
 #include "avm_compat/av2/common/scan.h"
 #include "avm_compat/av2/common/secondary_tx.h"
 #include "avm_compat/av2/common/reconinter.h"
@@ -565,13 +566,6 @@ SvtErrorType svt_aom_write_metadata_av1(Bitstream* bitstream_ptr, SvtMetadataArr
     return return_error;
 }
 
-void svt_av2_reset_loop_restoration(EntropyCodingContext* ctx) {
-    for (int32_t p = 0; p < MAX_PLANES; ++p) {
-        set_default_wiener(ctx->wiener_info + p);
-        set_default_sgrproj(ctx->sgrproj_info + p);
-    }
-}
-
 int svt_aom_allow_palette(int allow_screen_content_tools, BlockSize bsize) {
     return allow_screen_content_tools && SV1_block_size_wide[bsize] <= 64 && SV1_block_size_high[bsize] <= 64 &&
         bsize >= SV1_BLOCK_8X8;
@@ -1013,12 +1007,9 @@ void av2_write_intra_coeffs_mb(const AV2_COMMON* const cm, MACROBLOCK* x, avm_wr
 //   }
 // }
 
-// static AVM_INLINE void loop_restoration_write_sb_coeffs(
-//     AV2_COMMON *cm, MACROBLOCKD *xd, const RestorationUnitInfo *rui,
-//     avm_writer *const w, int plane, FRAME_COUNTS *counts);
-
-// static AVM_INLINE void write_wienerns_framefilters_hdr(
-//     AV2_COMMON *cm, int plane, struct avm_write_bit_buffer *wb);
+static AVM_INLINE void loop_restoration_write_sb_coeffs(
+    AV2_COMMON* cm, MACROBLOCKD* xd, const RestorationUnitInfo* rui, avm_writer* const w, int plane,
+    void* counts); // FRAME_COUNTS unported (CONFIG_ENTROPY_STATS off); always NULL
 
 // static AVM_INLINE void write_intrabc_info(
 //     int max_bvp_drl_bits, const AV2_COMMON *const cm, MACROBLOCKD *xd,
@@ -3898,28 +3889,29 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
     //        return;
     //    }
 
-    //const int plane_start = get_partition_plane_start(xd->tree_type);
-    //const int plane_end =
-    //    get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
-    //for (int plane = plane_start; plane < plane_end; ++plane) {
-    //    int rcol0, rcol1, rrow0, rrow1;
-    //    if (cm->rst_info[plane].frame_restoration_type != RESTORE_NONE &&
-    //        !cm->bru.frame_inactive_flag &&
-    //        !cm->bridge_frame_info.is_bridge_frame &&
-    //        av2_loop_restoration_corners_in_sb(cm, plane, mi_row, mi_col, bsize,
-    //            &rcol0, &rcol1, &rrow0, &rrow1)) {
-    //        const int rstride = cm->rst_info[plane].horz_units_per_frame;
-    //        for (int rrow = rrow0; rrow < rrow1; ++rrow) {
-    //            for (int rcol = rcol0; rcol < rcol1; ++rcol) {
-    //                const int runit_idx = rcol + rrow * rstride;
-    //                const RestorationUnitInfo* rui =
-    //                    &cm->rst_info[plane].unit_info[runit_idx];
-    //                loop_restoration_write_sb_coeffs(cm, xd, rui, w, plane,
-    //                    cpi->td.counts);
-    //            }
-    //        }
-    //    }
-    //}
+    const int plane_start = get_partition_plane_start(xd->tree_type);
+    const int plane_end   = get_partition_plane_end(xd->tree_type, av2_num_planes(cm));
+    for (int plane = plane_start; plane < plane_end; ++plane) {
+        int rcol0, rcol1, rrow0, rrow1;
+        if (cm->rst_info[plane].frame_restoration_type != RESTORE_NONE && !cm->bru.frame_inactive_flag &&
+            !cm->bridge_frame_info.is_bridge_frame &&
+            av2_loop_restoration_corners_in_sb(cm, plane, mi_row, mi_col, bsize, &rcol0, &rcol1, &rrow0, &rrow1)) {
+            const int rstride = cm->rst_info[plane].horz_units_per_frame;
+            for (int rrow = rrow0; rrow < rrow1; ++rrow) {
+                for (int rcol = rcol0; rcol < rcol1; ++rcol) {
+                    const int                  runit_idx = rcol + rrow * rstride;
+                    const RestorationUnitInfo* rui       = &cm->rst_info[plane].unit_info[runit_idx];
+                    loop_restoration_write_sb_coeffs(
+                        cm,
+                        xd,
+                        rui,
+                        ec_writer,
+                        plane,
+                        NULL); // FRAME_COUNTS only for CONFIG_ENTROPY_STATS (off); svt has no cpi
+                }
+            }
+        }
+    }
 
     const PARTITION_TYPE p = write_partition(cm,
                                              xd,
@@ -4548,375 +4540,371 @@ void svt_avm_write_modes_sb(AV2_COMMON* cm, MACROBLOCK* x, EntropyCodingContext*
 //   }
 // }
 
-// static int check_and_write_merge_info(
-//     const WienerNonsepInfo *wienerns_info, const WienerNonsepInfoBank *bank,
-//     const WienernsFilterParameters *nsfilter_params, int wiener_class_id,
-//     int *ref_for_class, MACROBLOCKD *xd, avm_writer *wb) {
-//   const int is_equal =
-//       check_wienerns_bank_eq(bank, wienerns_info, nsfilter_params->ncoeffs,
-//                              wiener_class_id, ref_for_class);
-//   const int exact_match = (is_equal >= 0);
-//   (void)xd;
-//   avm_write_bit(wb, exact_match);
-//   if (!exact_match) {
-//     ref_for_class[wiener_class_id] =
-//         wienerns_info->bank_ref_for_class[wiener_class_id];
-//   }
-//   const int ref = ref_for_class[wiener_class_id];
+static int check_and_write_merge_info(const WienerNonsepInfo* wienerns_info, const WienerNonsepInfoBank* bank,
+                                      const WienernsFilterParameters* nsfilter_params, int wiener_class_id,
+                                      int* ref_for_class, MACROBLOCKD* xd, avm_writer* wb) {
+    const int is_equal = check_wienerns_bank_eq(
+        bank, wienerns_info, nsfilter_params->ncoeffs, wiener_class_id, ref_for_class);
+    const int exact_match = (is_equal >= 0);
+    (void)xd;
+    avm_write_bit(wb, exact_match);
+    if (!exact_match) {
+        ref_for_class[wiener_class_id] = wienerns_info->bank_ref_for_class[wiener_class_id];
+    }
+    const int ref = ref_for_class[wiener_class_id];
 
-//   assert(ref < AVMMAX(1, bank->bank_size_for_class[wiener_class_id]));
-//   int match = 0;
-//   for (int k = 0; k < bank->bank_size_for_class[wiener_class_id] - 1; ++k) {
-//     match = (k == ref);
-//     avm_write_literal(wb, match, 1);
-//     if (match) break;
-//   }
-//   assert(IMPLIES(
-//       !match,
-//       ref == AVMMAX(0, bank->bank_size_for_class[wiener_class_id] - 1)));
-//   return exact_match;
-// }
+    assert(ref < AVMMAX(1, bank->bank_size_for_class[wiener_class_id]));
+    int match = 0;
+    for (int k = 0; k < bank->bank_size_for_class[wiener_class_id] - 1; ++k) {
+        match = (k == ref);
+        avm_write_literal(wb, match, 1);
+        if (match) {
+            break;
+        }
+    }
+    assert(IMPLIES(!match, ref == AVMMAX(0, bank->bank_size_for_class[wiener_class_id] - 1)));
+    return exact_match;
+}
 
-// static int check_and_write_exact_match_hdr(
-//     const WienerNonsepInfo *wienerns_info,
-//     const WienerNonsepInfo *ref_wienerns_info,
-//     const WienernsFilterParameters *nsfilter_params, int wiener_class_id,
-//     struct avm_write_bit_buffer *wb) {
-//   const int exact_match =
-//       check_wienerns_eq(wienerns_info, ref_wienerns_info,
-//                         nsfilter_params->ncoeffs, wiener_class_id);
-//   avm_wb_write_bit(wb, exact_match);
-//   return exact_match;
-// }
+static int check_and_write_exact_match_hdr(const WienerNonsepInfo*         wienerns_info,
+                                           const WienerNonsepInfo*         ref_wienerns_info,
+                                           const WienernsFilterParameters* nsfilter_params, int wiener_class_id,
+                                           struct avm_write_bit_buffer* wb) {
+    const int exact_match = check_wienerns_eq(
+        wienerns_info, ref_wienerns_info, nsfilter_params->ncoeffs, wiener_class_id);
+    avm_wb_write_bit(wb, exact_match);
+    return exact_match;
+}
 
-// // Encodes match indices to be decoded via read_match_indices(). See comments
-// // therein.
-// static inline void write_match_indices_hdr(
-//     int plane, const WienerNonsepInfo *wienerns_info,
-//     struct avm_write_bit_buffer *wb, int nopcw) {
-//   assert(NUM_MATCH_GROUPS == 3);
-//   int group_counts[NUM_MATCH_GROUPS];
-//   set_group_counts(plane, wienerns_info->num_classes,
-//                    wienerns_info->num_ref_filters, group_counts, nopcw);
-//   for (int c_id = 0; c_id < wienerns_info->num_classes; ++c_id) {
-//     int only;
-//     const int pred_group =
-//         predict_group(c_id, wienerns_info->match_indices, group_counts, &only);
-//     const int group =
-//         index_to_group(wienerns_info->match_indices[c_id], group_counts);
-//     assert(IMPLIES(only, group == pred_group));
-//     if (group == pred_group) {
-//       if (!only) avm_wb_write_bit(wb, 0);
-//     } else {
-//       avm_wb_write_bit(wb, 1);
-//       const int other_group = 3 - (group + pred_group);
-//       assert(group != other_group);
-//       if (group_counts[other_group]) {
-//         if (group < other_group) {
-//           avm_wb_write_bit(wb, 0);
-//         } else {
-//           avm_wb_write_bit(wb, 1);
-//         }
-//       }
-//     }
-//     const int ref = predict_within_group(
-//         group, c_id, wienerns_info->match_indices, group_counts);
-//     const int base = get_group_base(group, group_counts);
-//     const int n = group == 0 ? c_id + 1 : group_counts[group];
-//     if (n > 1) {
-//       assert(ref >= base);
-//       assert(wienerns_info->match_indices[c_id] >= base);
-//       assert(ref - base < n);
-//       avm_wb_write_primitive_refsubexpfin(
-//           wb, n, 4, ref - base, wienerns_info->match_indices[c_id] - base);
-//     }
-//   }
-// }
+// Encodes match indices to be decoded via read_match_indices(). See comments
+// therein.
+static inline void write_match_indices_hdr(int plane, const WienerNonsepInfo* wienerns_info,
+                                           struct avm_write_bit_buffer* wb, int nopcw) {
+    assert(NUM_MATCH_GROUPS == 3);
+    int group_counts[NUM_MATCH_GROUPS];
+    set_group_counts(plane, wienerns_info->num_classes, wienerns_info->num_ref_filters, group_counts, nopcw);
+    for (int c_id = 0; c_id < wienerns_info->num_classes; ++c_id) {
+        int       only;
+        const int pred_group = predict_group(c_id, wienerns_info->match_indices, group_counts, &only);
+        const int group      = index_to_group(wienerns_info->match_indices[c_id], group_counts);
+        assert(IMPLIES(only, group == pred_group));
+        if (group == pred_group) {
+            if (!only) {
+                avm_wb_write_bit(wb, 0);
+            }
+        } else {
+            avm_wb_write_bit(wb, 1);
+            const int other_group = 3 - (group + pred_group);
+            assert(group != other_group);
+            if (group_counts[other_group]) {
+                if (group < other_group) {
+                    avm_wb_write_bit(wb, 0);
+                } else {
+                    avm_wb_write_bit(wb, 1);
+                }
+            }
+        }
+        const int ref  = predict_within_group(group, c_id, wienerns_info->match_indices, group_counts);
+        const int base = get_group_base(group, group_counts);
+        const int n    = group == 0 ? c_id + 1 : group_counts[group];
+        if (n > 1) {
+            assert(ref >= base);
+            assert(wienerns_info->match_indices[c_id] >= base);
+            assert(ref - base < n);
+            avm_wb_write_primitive_refsubexpfin(wb, n, 4, ref - base, wienerns_info->match_indices[c_id] - base);
+        }
+    }
+}
 
-// // Write frame level wiener filters into the uncompressed frame header
-// static AVM_INLINE void write_wienerns_framefilters_hdr(
-//     AV2_COMMON *cm, int plane, struct avm_write_bit_buffer *wb) {
-//   const int base_qindex = cm->quant_params.base_qindex;
-//   RestorationInfo *rsi = &cm->rst_info[plane];
-//   const int nopcw = disable_pcwiener_filters_in_framefilters(&cm->seq_params);
-//   const int num_classes = rsi->num_filter_classes;
-//   if (cm->frame_filter_dictionary == NULL) {
-//     allocate_frame_filter_dictionary(cm);
-//     translate_pcwiener_filters_to_wienerns(cm);
-//   }
-//   *cm->num_ref_filters = set_frame_filter_dictionary(
-//       plane, cm, rsi->num_filter_classes, cm->frame_filter_dictionary,
-//       cm->frame_filter_dictionary_stride);
-//   int16_t *frame_filter_dictionary = cm->frame_filter_dictionary;
-//   int dict_stride = cm->frame_filter_dictionary_stride;
-//   assert(frame_filter_dictionary != NULL);
-//   assert(dict_stride > 0);
+// Write frame level wiener filters into the uncompressed frame header
+void write_wienerns_framefilters_hdr(AV2_COMMON* cm, int plane, struct avm_write_bit_buffer* wb) {
+    const int        base_qindex = cm->quant_params.base_qindex;
+    RestorationInfo* rsi         = &cm->rst_info[plane];
+    const int        nopcw       = disable_pcwiener_filters_in_framefilters(&cm->seq_params);
+    const int        num_classes = rsi->num_filter_classes;
+    if (cm->frame_filter_dictionary == NULL) {
+        allocate_frame_filter_dictionary(cm);
+        translate_pcwiener_filters_to_wienerns(cm);
+    }
+    *cm->num_ref_filters = set_frame_filter_dictionary(
+        plane, cm, rsi->num_filter_classes, cm->frame_filter_dictionary, cm->frame_filter_dictionary_stride);
+    int16_t* frame_filter_dictionary = cm->frame_filter_dictionary;
+    int      dict_stride             = cm->frame_filter_dictionary_stride;
+    assert(frame_filter_dictionary != NULL);
+    assert(dict_stride > 0);
 
-//   rsi->frame_filters.num_ref_filters = *cm->num_ref_filters;
-//   assert(rsi->frame_filters_on && !rsi->frame_filters_initialized);
-//   assert(is_frame_filters_enabled(plane));
-//   const WienernsFilterParameters *nsfilter_params =
-//       get_wienerns_parameters(base_qindex, plane != AVM_PLANE_Y);
-//   int skip_filter_write_for_class[WIENERNS_MAX_CLASSES] = { 0 };
-//   assert(!rsi->temporal_pred_flag);
-//   write_match_indices_hdr(plane, &rsi->frame_filters, wb, nopcw);
-//   WienerNonsepInfoBank bank = { 0 };
-//   // needed to handle asserts in copy_nsfilter_taps_for_class
-//   bank.filter[0].num_classes = num_classes;
+    rsi->frame_filters.num_ref_filters = *cm->num_ref_filters;
+    assert(rsi->frame_filters_on && !rsi->frame_filters_initialized);
+    assert(is_frame_filters_enabled(plane));
+    const WienernsFilterParameters* nsfilter_params = get_wienerns_parameters(base_qindex, plane != AVM_PLANE_Y);
+    int                             skip_filter_write_for_class[WIENERNS_MAX_CLASSES] = {0};
+    assert(!rsi->temporal_pred_flag);
+    write_match_indices_hdr(plane, &rsi->frame_filters, wb, nopcw);
+    WienerNonsepInfoBank bank = {0};
+    // needed to handle asserts in copy_nsfilter_taps_for_class
+    bank.filter[0].num_classes = num_classes;
 
-//   fill_first_slot_of_bank_with_filter_match(
-//       plane, &bank, &rsi->frame_filters, rsi->frame_filters.match_indices,
-//       base_qindex, ALL_WIENERNS_CLASSES, frame_filter_dictionary, dict_stride,
-//       nopcw);
-//   for (int c_id = 0; c_id < num_classes; ++c_id) {
-//     skip_filter_write_for_class[c_id] = check_and_write_exact_match_hdr(
-//         &rsi->frame_filters, av2_constref_from_wienerns_bank(&bank, 0, c_id),
-//         nsfilter_params, c_id, wb);
-//   }
-//   assert(num_classes <= WIENERNS_MAX_CLASSES);
-//   const int(*wienerns_coeffs)[WIENERNS_COEFCFG_LEN] = nsfilter_params->coeffs;
+    fill_first_slot_of_bank_with_filter_match(plane,
+                                              &bank,
+                                              &rsi->frame_filters,
+                                              rsi->frame_filters.match_indices,
+                                              base_qindex,
+                                              ALL_WIENERNS_CLASSES,
+                                              frame_filter_dictionary,
+                                              dict_stride,
+                                              nopcw);
+    for (int c_id = 0; c_id < num_classes; ++c_id) {
+        skip_filter_write_for_class[c_id] = check_and_write_exact_match_hdr(
+            &rsi->frame_filters, av2_constref_from_wienerns_bank(&bank, 0, c_id), nsfilter_params, c_id, wb);
+    }
+    assert(num_classes <= WIENERNS_MAX_CLASSES);
+    const int (*wienerns_coeffs)[WIENERNS_COEFCFG_LEN] = nsfilter_params->coeffs;
 
-//   for (int c_id = 0; c_id < num_classes; ++c_id) {
-//     if (skip_filter_write_for_class[c_id]) continue;
-//     const WienerNonsepInfo *ref_wienerns_info =
-//         av2_constref_from_wienerns_bank(&bank, 0, c_id);
-//     const int16_t *wienerns_info_nsfilter =
-//         const_nsfilter_taps(&rsi->frame_filters, c_id);
-//     const int16_t *ref_wienerns_info_nsfilter =
-//         const_nsfilter_taps(ref_wienerns_info, c_id);
+    for (int c_id = 0; c_id < num_classes; ++c_id) {
+        if (skip_filter_write_for_class[c_id]) {
+            continue;
+        }
+        const WienerNonsepInfo* ref_wienerns_info          = av2_constref_from_wienerns_bank(&bank, 0, c_id);
+        const int16_t*          wienerns_info_nsfilter     = const_nsfilter_taps(&rsi->frame_filters, c_id);
+        const int16_t*          ref_wienerns_info_nsfilter = const_nsfilter_taps(ref_wienerns_info, c_id);
 
-//     const int beg_feat = 0;
-//     int end_feat = nsfilter_params->ncoeffs;
-//     int ncoeffs1, ncoeffs2;
-//     int ncoeffs =
-//         config2ncoeffs(&nsfilter_params->nsfilter_config, &ncoeffs1, &ncoeffs2);
-//     assert(nsfilter_params->ncoeffs == ncoeffs);
-//     (void)ncoeffs;
-//     int s;
-//     for (s = 0; s < nsfilter_params->nsubsets; ++s) {
-//       int i;
-//       for (i = 0; i < end_feat; ++i) {
-//         if (nsfilter_params->subset_config[s][i] == 0 &&
-//             wienerns_info_nsfilter[i] != 0)
-//           break;
-//       }
-//       if (i == end_feat) break;
-//     }
-//     assert(s < nsfilter_params->nsubsets);
-//     int s_ = s;
-//     for (int i = 0; i < nsfilter_params->nsubsets - 1; ++i) {
-//       const int filter_length_bit = (s_ > 0);
-//       avm_wb_write_bit(wb, filter_length_bit);
-//       if (!filter_length_bit) break;
-//       s_--;
-//     }
-//     assert((end_feat & 1) == 0);
+        const int beg_feat = 0;
+        int       end_feat = nsfilter_params->ncoeffs;
+        int       ncoeffs1, ncoeffs2;
+        int       ncoeffs = config2ncoeffs(&nsfilter_params->nsfilter_config, &ncoeffs1, &ncoeffs2);
+        assert(nsfilter_params->ncoeffs == ncoeffs);
+        (void)ncoeffs;
+        int s;
+        for (s = 0; s < nsfilter_params->nsubsets; ++s) {
+            int i;
+            for (i = 0; i < end_feat; ++i) {
+                if (nsfilter_params->subset_config[s][i] == 0 && wienerns_info_nsfilter[i] != 0) {
+                    break;
+                }
+            }
+            if (i == end_feat) {
+                break;
+            }
+        }
+        assert(s < nsfilter_params->nsubsets);
+        int s_ = s;
+        for (int i = 0; i < nsfilter_params->nsubsets - 1; ++i) {
+            const int filter_length_bit = (s_ > 0);
+            avm_wb_write_bit(wb, filter_length_bit);
+            if (!filter_length_bit) {
+                break;
+            }
+            s_--;
+        }
+        assert((end_feat & 1) == 0);
 
-//     int sym = 1;
-//     if (!skip_sym_bit(nsfilter_params, s)) {
-//       for (int i = beg_feat; i < end_feat; i++) {
-//         if (!nsfilter_params->subset_config[s][i]) continue;
-//         const int is_asym_coeff =
-//             (i < nsfilter_params->nsfilter_config.asymmetric ||
-//              (i >= ncoeffs1 &&
-//               i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
-//         if (!is_asym_coeff) continue;
-//         if (wienerns_info_nsfilter[i + 1] != wienerns_info_nsfilter[i]) {
-//           sym = 0;
-//           break;
-//         }
-//         i++;
-//       }
-//       assert(plane > AVM_PLANE_Y);
-//       avm_wb_write_bit(wb, sym);
-//     }
+        int sym = 1;
+        if (!skip_sym_bit(nsfilter_params, s)) {
+            for (int i = beg_feat; i < end_feat; i++) {
+                if (!nsfilter_params->subset_config[s][i]) {
+                    continue;
+                }
+                const int is_asym_coeff = (i < nsfilter_params->nsfilter_config.asymmetric ||
+                                           (i >= ncoeffs1 &&
+                                            i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
+                if (!is_asym_coeff) {
+                    continue;
+                }
+                if (wienerns_info_nsfilter[i + 1] != wienerns_info_nsfilter[i]) {
+                    sym = 0;
+                    break;
+                }
+                i++;
+            }
+            assert(plane > AVM_PLANE_Y);
+            avm_wb_write_bit(wb, sym);
+        }
 
-//     for (int i = beg_feat; i < end_feat; ++i) {
-//       if (!nsfilter_params->subset_config[s][i]) continue;
-//       const int is_asym_coeff =
-//           (i < nsfilter_params->nsfilter_config.asymmetric ||
-//            (i >= ncoeffs1 &&
-//             i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
-//       avm_wb_write_primitive_refsubexpfin(
-//           wb, 1 << wienerns_coeffs[i - beg_feat][WIENERNS_BIT_ID],
-//           wienerns_coeffs[i - beg_feat][WIENERNS_BIT_ID] - 3,
-//           ref_wienerns_info_nsfilter[i] -
-//               wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID],
-//           wienerns_info_nsfilter[i] -
-//               wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID]);
-//       if (sym && is_asym_coeff) {
-//         // Don't code symmetrical taps
-//         assert(wienerns_info_nsfilter[i + 1] == wienerns_info_nsfilter[i]);
-//         i += 1;
-//       }
-//     }
-//   }
-//   rsi->frame_filters_initialized = 1;
-//   av2_copy_rst_frame_filters(&cm->cur_frame->rst_info[plane], rsi);
-//   return;
-// }
+        for (int i = beg_feat; i < end_feat; ++i) {
+            if (!nsfilter_params->subset_config[s][i]) {
+                continue;
+            }
+            const int is_asym_coeff = (i < nsfilter_params->nsfilter_config.asymmetric ||
+                                       (i >= ncoeffs1 && i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
+            avm_wb_write_primitive_refsubexpfin(
+                wb,
+                1 << wienerns_coeffs[i - beg_feat][WIENERNS_BIT_ID],
+                wienerns_coeffs[i - beg_feat][WIENERNS_BIT_ID] - 3,
+                ref_wienerns_info_nsfilter[i] - wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID],
+                wienerns_info_nsfilter[i] - wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID]);
+            if (sym && is_asym_coeff) {
+                // Don't code symmetrical taps
+                assert(wienerns_info_nsfilter[i + 1] == wienerns_info_nsfilter[i]);
+                i += 1;
+            }
+        }
+    }
+    rsi->frame_filters_initialized = 1;
+    av2_copy_rst_frame_filters(&cm->cur_frame->rst_info[plane], rsi);
+    return;
+}
 
-// static AVM_INLINE void write_wienerns_filter(
-//     MACROBLOCKD *xd, int plane, const RestorationInfo *rsi,
-//     const WienerNonsepInfo *wienerns_info, WienerNonsepInfoBank *bank,
-//     avm_writer *wb) {
-//   const int is_uv = plane > 0;
-//   const WienernsFilterParameters *nsfilter_params =
-//       get_wienerns_parameters(xd->current_base_qindex, plane != AVM_PLANE_Y);
-//   int skip_filter_write_for_class[WIENERNS_MAX_CLASSES] = { 0 };
-//   int ref_for_class[WIENERNS_MAX_CLASSES] = { 0 };
-//   if (rsi->frame_filters_on) return;
+static AVM_INLINE void write_wienerns_filter(MACROBLOCKD* xd, int plane, const RestorationInfo* rsi,
+                                             const WienerNonsepInfo* wienerns_info, WienerNonsepInfoBank* bank,
+                                             avm_writer* wb) {
+    const int                       is_uv           = plane > 0;
+    const WienernsFilterParameters* nsfilter_params = get_wienerns_parameters(xd->current_base_qindex,
+                                                                              plane != AVM_PLANE_Y);
+    int                             skip_filter_write_for_class[WIENERNS_MAX_CLASSES] = {0};
+    int                             ref_for_class[WIENERNS_MAX_CLASSES]               = {0};
+    if (rsi->frame_filters_on) {
+        return;
+    }
 
-//   for (int c_id = 0; c_id < wienerns_info->num_classes; ++c_id) {
-//     skip_filter_write_for_class[c_id] = check_and_write_merge_info(
-//         wienerns_info, bank, nsfilter_params, c_id, ref_for_class, xd, wb);
-//   }
-//   const int num_classes = wienerns_info->num_classes;
-//   assert(num_classes <= WIENERNS_MAX_CLASSES);
-//   const int(*wienerns_coeffs)[WIENERNS_COEFCFG_LEN] = nsfilter_params->coeffs;
+    for (int c_id = 0; c_id < wienerns_info->num_classes; ++c_id) {
+        skip_filter_write_for_class[c_id] = check_and_write_merge_info(
+            wienerns_info, bank, nsfilter_params, c_id, ref_for_class, xd, wb);
+    }
+    const int num_classes = wienerns_info->num_classes;
+    assert(num_classes <= WIENERNS_MAX_CLASSES);
+    const int (*wienerns_coeffs)[WIENERNS_COEFCFG_LEN] = nsfilter_params->coeffs;
 
-//   for (int c_id = 0; c_id < num_classes; ++c_id) {
-//     if (skip_filter_write_for_class[c_id]) {
-//       if (bank->bank_size_for_class[c_id] == 0)
-//         av2_add_to_wienerns_bank(bank, wienerns_info, c_id);
-//       continue;
-//     }
-//     const int ref = ref_for_class[c_id];
-//     const WienerNonsepInfo *ref_wienerns_info =
-//         av2_constref_from_wienerns_bank(bank, ref, c_id);
-//     const int16_t *wienerns_info_nsfilter =
-//         const_nsfilter_taps(wienerns_info, c_id);
-//     const int16_t *ref_wienerns_info_nsfilter =
-//         const_nsfilter_taps(ref_wienerns_info, c_id);
+    for (int c_id = 0; c_id < num_classes; ++c_id) {
+        if (skip_filter_write_for_class[c_id]) {
+            if (bank->bank_size_for_class[c_id] == 0) {
+                av2_add_to_wienerns_bank(bank, wienerns_info, c_id);
+            }
+            continue;
+        }
+        const int               ref                        = ref_for_class[c_id];
+        const WienerNonsepInfo* ref_wienerns_info          = av2_constref_from_wienerns_bank(bank, ref, c_id);
+        const int16_t*          wienerns_info_nsfilter     = const_nsfilter_taps(wienerns_info, c_id);
+        const int16_t*          ref_wienerns_info_nsfilter = const_nsfilter_taps(ref_wienerns_info, c_id);
 
-//     const int beg_feat = 0;
-//     int end_feat = nsfilter_params->ncoeffs;
-//     int ncoeffs1, ncoeffs2;
-//     int ncoeffs =
-//         config2ncoeffs(&nsfilter_params->nsfilter_config, &ncoeffs1, &ncoeffs2);
-//     assert(nsfilter_params->ncoeffs == ncoeffs);
-//     (void)ncoeffs;
-//     int s;
-//     for (s = 0; s < nsfilter_params->nsubsets; ++s) {
-//       int i;
-//       for (i = 0; i < end_feat; ++i) {
-//         if (nsfilter_params->subset_config[s][i] == 0 &&
-//             wienerns_info_nsfilter[i] != 0)
-//           break;
-//       }
-//       if (i == end_feat) break;
-//     }
-//     assert(s < nsfilter_params->nsubsets);
-//     int s_ = s;
-//     for (int i = 0; i < nsfilter_params->nsubsets - 1; ++i) {
-//       const int filter_length_bit = (s_ > 0);
-//       avm_write_symbol(wb, filter_length_bit,
-//                        xd->tile_ctx->wienerns_length_cdf[is_uv], 2);
-//       if (!filter_length_bit) break;
-//       s_--;
-//     }
-//     assert((end_feat & 1) == 0);
+        const int beg_feat = 0;
+        int       end_feat = nsfilter_params->ncoeffs;
+        int       ncoeffs1, ncoeffs2;
+        int       ncoeffs = config2ncoeffs(&nsfilter_params->nsfilter_config, &ncoeffs1, &ncoeffs2);
+        assert(nsfilter_params->ncoeffs == ncoeffs);
+        (void)ncoeffs;
+        int s;
+        for (s = 0; s < nsfilter_params->nsubsets; ++s) {
+            int i;
+            for (i = 0; i < end_feat; ++i) {
+                if (nsfilter_params->subset_config[s][i] == 0 && wienerns_info_nsfilter[i] != 0) {
+                    break;
+                }
+            }
+            if (i == end_feat) {
+                break;
+            }
+        }
+        assert(s < nsfilter_params->nsubsets);
+        int s_ = s;
+        for (int i = 0; i < nsfilter_params->nsubsets - 1; ++i) {
+            const int filter_length_bit = (s_ > 0);
+            avm_write_symbol(wb, filter_length_bit, xd->tile_ctx->wienerns_length_cdf[is_uv], 2);
+            if (!filter_length_bit) {
+                break;
+            }
+            s_--;
+        }
+        assert((end_feat & 1) == 0);
 
-//     int sym = 1;
-//     if (!skip_sym_bit(nsfilter_params, s)) {
-//       for (int i = beg_feat; i < end_feat; i++) {
-//         if (!nsfilter_params->subset_config[s][i]) continue;
-//         const int is_asym_coeff =
-//             (i < nsfilter_params->nsfilter_config.asymmetric ||
-//              (i >= ncoeffs1 &&
-//               i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
-//         if (!is_asym_coeff) continue;
-//         if (wienerns_info_nsfilter[i + 1] != wienerns_info_nsfilter[i]) {
-//           sym = 0;
-//           break;
-//         }
-//         i++;
-//       }
-//       assert(is_uv);
-//       avm_write_symbol(wb, sym, xd->tile_ctx->wienerns_uv_sym_cdf, 2);
-//     }
+        int sym = 1;
+        if (!skip_sym_bit(nsfilter_params, s)) {
+            for (int i = beg_feat; i < end_feat; i++) {
+                if (!nsfilter_params->subset_config[s][i]) {
+                    continue;
+                }
+                const int is_asym_coeff = (i < nsfilter_params->nsfilter_config.asymmetric ||
+                                           (i >= ncoeffs1 &&
+                                            i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
+                if (!is_asym_coeff) {
+                    continue;
+                }
+                if (wienerns_info_nsfilter[i + 1] != wienerns_info_nsfilter[i]) {
+                    sym = 0;
+                    break;
+                }
+                i++;
+            }
+            assert(is_uv);
+            avm_write_symbol(wb, sym, xd->tile_ctx->wienerns_uv_sym_cdf, 2);
+        }
 
-//     for (int i = beg_feat; i < end_feat; ++i) {
-//       if (!nsfilter_params->subset_config[s][i]) continue;
-//       const int is_asym_coeff =
-//           (i < nsfilter_params->nsfilter_config.asymmetric ||
-//            (i >= ncoeffs1 &&
-//             i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
-//       avm_write_4part_wref(
-//           wb,
-//           ref_wienerns_info_nsfilter[i] -
-//               wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID],
-//           wienerns_info_nsfilter[i] -
-//               wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID],
-//           xd->tile_ctx->wienerns_4part_cdf[wienerns_coeffs[i - beg_feat]
-//                                                           [WIENERNS_PAR_ID]],
-//           wienerns_coeffs[i - beg_feat][WIENERNS_BIT_ID]);
-//       if (sym && is_asym_coeff) {
-//         // Don't code symmetrical taps
-//         assert(wienerns_info_nsfilter[i + 1] == wienerns_info_nsfilter[i]);
-//         i += 1;
-//       }
-//     }
-//     av2_add_to_wienerns_bank(bank, wienerns_info, c_id);
-//   }
-//   return;
-// }
+        for (int i = beg_feat; i < end_feat; ++i) {
+            if (!nsfilter_params->subset_config[s][i]) {
+                continue;
+            }
+            const int is_asym_coeff = (i < nsfilter_params->nsfilter_config.asymmetric ||
+                                       (i >= ncoeffs1 && i - ncoeffs1 < nsfilter_params->nsfilter_config.asymmetric2));
+            avm_write_4part_wref(wb,
+                                 ref_wienerns_info_nsfilter[i] - wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID],
+                                 wienerns_info_nsfilter[i] - wienerns_coeffs[i - beg_feat][WIENERNS_MIN_ID],
+                                 xd->tile_ctx->wienerns_4part_cdf[wienerns_coeffs[i - beg_feat][WIENERNS_PAR_ID]],
+                                 wienerns_coeffs[i - beg_feat][WIENERNS_BIT_ID]);
+            if (sym && is_asym_coeff) {
+                // Don't code symmetrical taps
+                assert(wienerns_info_nsfilter[i + 1] == wienerns_info_nsfilter[i]);
+                i += 1;
+            }
+        }
+        av2_add_to_wienerns_bank(bank, wienerns_info, c_id);
+    }
+    return;
+}
 
-// static AVM_INLINE void loop_restoration_write_sb_coeffs(
-//     AV2_COMMON *cm, MACROBLOCKD *xd, const RestorationUnitInfo *rui,
-//     avm_writer *const w, int plane, FRAME_COUNTS *counts) {
-//   RestorationInfo *rsi = cm->rst_info + plane;
-//   RestorationType frame_rtype = rsi->frame_restoration_type;
-//   assert(frame_rtype != RESTORE_NONE);
+static AVM_INLINE void loop_restoration_write_sb_coeffs(
+    AV2_COMMON* cm, MACROBLOCKD* xd, const RestorationUnitInfo* rui, avm_writer* const w, int plane,
+    void* counts) { // FRAME_COUNTS unported (CONFIG_ENTROPY_STATS off)
+    RestorationInfo* rsi         = cm->rst_info + plane;
+    RestorationType  frame_rtype = rsi->frame_restoration_type;
+    assert(frame_rtype != RESTORE_NONE);
 
-//   (void)counts;
-//   assert(!cm->features.all_lossless);
+    (void)counts;
+    assert(!cm->features.all_lossless);
 
-//   RestorationType unit_rtype = rui->restoration_type;
-//   assert(((cm->features.lr_tools_disable_mask[plane] >> rui->restoration_type) &
-//           1) == 0);
-//   if (frame_rtype == RESTORE_SWITCHABLE) {
-//     int found = 0;
-//     assert(plane == AVM_PLANE_Y);
-//     for (int re = 0; re <= RESTORE_SWITCHABLE - 2; re++) {
-//       if (cm->features.lr_tools_disable_mask[plane] & (1 << re)) continue;
-//       found = (re == (int)unit_rtype);
-//       avm_write_symbol(w, found,
-//                        xd->tile_ctx->switchable_flex_restore_cdf[re][plane], 2);
-//       if (found) break;
-//     }
-//     assert(IMPLIES(!found, (int)unit_rtype == RESTORE_SWITCHABLE - 1));
-//     switch (unit_rtype) {
-//       case RESTORE_WIENER_NONSEP:
-//         write_wienerns_filter(xd, plane, rsi, &rui->wienerns_info,
-//                               &xd->wienerns_info[plane], w);
-//         break;
-//       case RESTORE_PC_WIENER:
-//         // No side-information for now.
-//         break;
-//       default: assert(unit_rtype == RESTORE_NONE); break;
-//     }
-//   } else if (frame_rtype == RESTORE_WIENER_NONSEP) {
-//     avm_write_symbol(w, unit_rtype != RESTORE_NONE,
-//                      xd->tile_ctx->wienerns_restore_cdf, 2);
-// #if CONFIG_ENTROPY_STATS
-//     ++counts->wienerns_restore[unit_rtype != RESTORE_NONE];
-// #endif  // CONFIG_ENTROPY_STATS
-//     if (unit_rtype != RESTORE_NONE) {
-//       write_wienerns_filter(xd, plane, rsi, &rui->wienerns_info,
-//                             &xd->wienerns_info[plane], w);
-//     }
-//   } else if (frame_rtype == RESTORE_PC_WIENER) {
-//     avm_write_symbol(w, unit_rtype != RESTORE_NONE,
-//                      xd->tile_ctx->pc_wiener_restore_cdf, 2);
-// #if CONFIG_ENTROPY_STATS
-//     ++counts->pc_wiener_restore[unit_rtype != RESTORE_NONE];
-// #endif  // CONFIG_ENTROPY_STATS
-//     if (unit_rtype != RESTORE_NONE) {
-//       // No side-information for now.
-//     }
-//   }
-// }
+    RestorationType unit_rtype = rui->restoration_type;
+    assert(((cm->features.lr_tools_disable_mask[plane] >> rui->restoration_type) & 1) == 0);
+    if (frame_rtype == RESTORE_SWITCHABLE) {
+        int found = 0;
+        assert(plane == AVM_PLANE_Y);
+        for (int re = 0; re <= RESTORE_SWITCHABLE - 2; re++) {
+            if (cm->features.lr_tools_disable_mask[plane] & (1 << re)) {
+                continue;
+            }
+            found = (re == (int)unit_rtype);
+            avm_write_symbol(w, found, xd->tile_ctx->switchable_flex_restore_cdf[re][plane], 2);
+            if (found) {
+                break;
+            }
+        }
+        assert(IMPLIES(!found, (int)unit_rtype == RESTORE_SWITCHABLE - 1));
+        switch (unit_rtype) {
+        case RESTORE_WIENER_NONSEP:
+            write_wienerns_filter(xd, plane, rsi, &rui->wienerns_info, &xd->wienerns_info[plane], w);
+            break;
+        case RESTORE_PC_WIENER:
+            // No side-information for now.
+            break;
+        default:
+            assert(unit_rtype == RESTORE_NONE);
+            break;
+        }
+    } else if (frame_rtype == RESTORE_WIENER_NONSEP) {
+        avm_write_symbol(w, unit_rtype != RESTORE_NONE, xd->tile_ctx->wienerns_restore_cdf, 2);
+#if CONFIG_ENTROPY_STATS
+        ++counts->wienerns_restore[unit_rtype != RESTORE_NONE];
+#endif // CONFIG_ENTROPY_STATS
+        if (unit_rtype != RESTORE_NONE) {
+            write_wienerns_filter(xd, plane, rsi, &rui->wienerns_info, &xd->wienerns_info[plane], w);
+        }
+    } else if (frame_rtype == RESTORE_PC_WIENER) {
+        avm_write_symbol(w, unit_rtype != RESTORE_NONE, xd->tile_ctx->pc_wiener_restore_cdf, 2);
+#if CONFIG_ENTROPY_STATS
+        ++counts->pc_wiener_restore[unit_rtype != RESTORE_NONE];
+#endif // CONFIG_ENTROPY_STATS
+        if (unit_rtype != RESTORE_NONE) {
+            // No side-information for now.
+        }
+    }
+}
 
 // static AVM_INLINE void encode_loopfilter(AV2_COMMON *cm,
 //                                          struct avm_write_bit_buffer *wb) {
