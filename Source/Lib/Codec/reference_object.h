@@ -56,7 +56,6 @@ typedef struct ReferenceObject {
     uint8_t*           sb_max_sq_size;
     int32_t            mi_cols;
     int32_t            mi_rows;
-    WienerUnitInfo**   unit_info; // per plane, per rest. unit; used for fwding wiener info to future frames
 } ReferenceObject;
 
 typedef struct ReferenceObjectDescInitData {

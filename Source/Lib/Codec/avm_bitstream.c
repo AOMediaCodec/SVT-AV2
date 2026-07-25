@@ -44,6 +44,7 @@
 #include "avm_compat/av2/common/quant_common.h"
 #include "avm_compat/av2/common/ccso.h"
 #include "avm_compat/av2/common/gdf.h"
+#include "avm_compat/av2/common/pc_wiener_filters.h"
 #include "avm_compat/av2/common/common.h"
 #include "avm_compat/av2/common/txb_common.h"
 #include "../avm_ports/bitops.h"
@@ -1262,141 +1263,133 @@ static AVM_INLINE void encode_cdef(const AV2_COMMON* cm, struct avm_write_bit_bu
 
 // Converts frame restoration type to a coded index depending on lr tools
 // that are enabled for the frame for a given plane.
-//static int frame_restoration_type_to_index(
-//    const AV2_COMMON* const cm, int plane,
-//    RestorationType frame_restoration_type) {
-//    int ndx = 0;
-//    for (RestorationType r = RESTORE_NONE; r < frame_restoration_type; ++r) {
-//        if (((cm->features.lr_tools_disable_mask[plane] >> r) & 1) == 0) ndx++;
-//    }
-//    return ndx;
-//}
+static int frame_restoration_type_to_index(const AV2_COMMON* const cm, int plane,
+                                           RestorationType frame_restoration_type) {
+    int ndx = 0;
+    for (RestorationType r = RESTORE_NONE; r < frame_restoration_type; ++r) {
+        if (((cm->features.lr_tools_disable_mask[plane] >> r) & 1) == 0) {
+            ndx++;
+        }
+    }
+    return ndx;
+}
 
 static AVM_INLINE void encode_restoration_mode(AV2_COMMON* cm, struct avm_write_bit_buffer* wb) {
-    UNUSED(wb);
     assert(!cm->features.all_lossless);
     if (!cm->seq_params.enable_restoration) {
         return;
     }
-    //if (cm->bridge_frame_info.is_bridge_frame) return;
-    //if (cm->bru.frame_inactive_flag ||
-    //    cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT)
-    //    return;
-    //const int num_planes = av2_num_planes(cm);
-    //int luma_none = 1, chroma_none = 1;
-    //for (int p = 0; p < num_planes; ++p) {
-    //    RestorationInfo* rsi = &cm->rst_info[p];
-    //    rsi->frame_filters_initialized = 0;
-    //    cm->cur_frame->rst_info[p].frame_filters_on = 0;
-    //    assert(IMPLIES(!rsi->frame_filters_on, !rsi->temporal_pred_flag));
-    //    if (rsi->frame_restoration_type != RESTORE_NONE) {
-    //        luma_none &= p > 0;
-    //        chroma_none &= p == 0;
-    //    }
-    //    assert(IMPLIES(cm->features.lr_tools_count[p] < 2,
-    //        rsi->frame_restoration_type != RESTORE_SWITCHABLE));
-    //    const int ndx =
-    //        frame_restoration_type_to_index(cm, p, rsi->frame_restoration_type);
-    //    wb_write_uniform(wb, cm->features.lr_frame_tools_count[p], ndx);
-    //    const int is_wiener_nonsep_possible =
-    //        rsi->frame_restoration_type == RESTORE_WIENER_NONSEP ||
-    //        rsi->frame_restoration_type == RESTORE_SWITCHABLE;
-    //    if (is_wiener_nonsep_possible) {
-    //        rsi->frame_filters_initialized = 0;
-    //        if (is_frame_filters_enabled(p)) {
-    //            const int write_frame_filters_on_off = 1;
-    //            if (write_frame_filters_on_off) {
-    //                avm_wb_write_literal(wb, rsi->frame_filters_on, 1);
-    //                if (rsi->frame_filters_on) {
-    //                    const int num_ref_frames =
-    //                        (frame_is_intra_only(cm) || frame_is_sframe(cm))
-    //                        ? 0
-    //                        // NOTE: at the encoder num_total_refs may not include
-    //                        // restricted references
-    //                        : cm->ref_frames_info.num_valid_refs_with_restricted_ref;
+    if (cm->bridge_frame_info.is_bridge_frame) {
+        return;
+    }
+    if (cm->bru.frame_inactive_flag || cm->features.tip_frame_mode == TIP_FRAME_AS_OUTPUT) {
+        return;
+    }
+    const int num_planes = av2_num_planes(cm);
+    int       luma_none = 1, chroma_none = 1;
+    for (int p = 0; p < num_planes; ++p) {
+        RestorationInfo* rsi           = &cm->rst_info[p];
+        rsi->frame_filters_initialized = 0;
+        if (cm->cur_frame) {
+            cm->cur_frame->rst_info[p].frame_filters_on = 0;
+        }
+        assert(IMPLIES(!rsi->frame_filters_on, !rsi->temporal_pred_flag));
+        if (rsi->frame_restoration_type != RESTORE_NONE) {
+            luma_none &= p > 0;
+            chroma_none &= p == 0;
+        }
+        assert(IMPLIES(cm->features.lr_tools_count[p] < 2, rsi->frame_restoration_type != RESTORE_SWITCHABLE));
+        const int ndx = frame_restoration_type_to_index(cm, p, rsi->frame_restoration_type);
+        wb_write_uniform(wb, cm->features.lr_frame_tools_count[p], ndx);
+        const int is_wiener_nonsep_possible = rsi->frame_restoration_type == RESTORE_WIENER_NONSEP ||
+            rsi->frame_restoration_type == RESTORE_SWITCHABLE;
+        if (is_wiener_nonsep_possible) {
+            rsi->frame_filters_initialized = 0;
+            if (is_frame_filters_enabled(p)) {
+                const int write_frame_filters_on_off = 1;
+                if (write_frame_filters_on_off) {
+                    avm_wb_write_literal(wb, rsi->frame_filters_on, 1);
+                    if (rsi->frame_filters_on) {
+                        const int num_ref_frames = (frame_is_intra_only(cm) || frame_is_sframe(cm))
+                            ? 0
+                            // NOTE: at the encoder num_total_refs may not include
+                            // restricted references
+                            : cm->ref_frames_info.num_valid_refs_with_restricted_ref;
 
-    //                    if (num_ref_frames > 0)
-    //                        avm_wb_write_bit(wb, rsi->temporal_pred_flag);
-    //                    if (rsi->temporal_pred_flag) {
-    //                        assert(cm->ref_frames_info.num_total_refs > 0);
-    //                    }
-    //                    if (rsi->temporal_pred_flag && num_ref_frames > 1)
-    //                        avm_wb_write_literal(
-    //                            wb, rsi->rst_ref_pic_idx,
-    //                            avm_ceil_log2(num_ref_frames));  // write_lr_reference_idx
-    //                }
-    //                if (!rsi->temporal_pred_flag) {
-    //                    if (rsi->frame_filters_on && max_num_classes(p) > 1) {
-    //                        avm_wb_write_literal(
-    //                            wb, encode_num_filter_classes(rsi->num_filter_classes),
-    //                            NUM_FILTER_CLASSES_BITS);
-    //                    }
-    //                }
-    //                if (rsi->frame_filters_on)
-    //                    av2_copy_rst_frame_filters(&cm->cur_frame->rst_info[p], rsi);
-    //                if (rsi->temporal_pred_flag) {
-    //                    rsi->frame_filters_initialized = 1;
-    //                    if (!get_ref_frame_buf(cm, rsi->rst_ref_pic_idx)
-    //                        ->rst_info[p]
-    //                        .frame_filters_on) {
-    //                        // Frame filters are on but no ref for plane p. Must be using
-    //                        // filters from alternate plane.
-    //                        const int alternate_plane = alternate_ref_plane(p);
-    //                        (void)alternate_plane;
-    //                        assert(get_ref_frame_buf(cm, rsi->rst_ref_pic_idx)
-    //                            ->rst_info[alternate_plane]
-    //                            .frame_filters_on);
-    //                    }
-    //                }
-    //            }
-    //        }
-    //        else {
-    //            assert(rsi->frame_filters_on == 0);
-    //            assert(rsi->num_filter_classes == NUM_WIENERNS_CLASS_INIT_CHROMA);
-    //        }
-    //    }
-    //    else {
-    //        rsi->temporal_pred_flag = 0;
-    //    }
-    //}
-    //int size = RESTORATION_UNITSIZE_MAX;
-    //if (!luma_none) {
-    //    avm_wb_write_bit(wb, cm->rst_info[0].restoration_unit_size == size >> 1);
-    //    if (cm->rst_info[0].restoration_unit_size != size >> 1 &&
-    //        cm->mib_size != 64  // sb_size != 256
-    //        ) {
-    //        avm_wb_write_bit(wb, cm->rst_info[0].restoration_unit_size == size);
-    //        if (cm->rst_info[0].restoration_unit_size != size &&
-    //            cm->mib_size != 32  // sb_size != 128
-    //            ) {
-    //            avm_wb_write_bit(wb,
-    //                cm->rst_info[0].restoration_unit_size == size >> 2);
-    //        }
-    //    }
-    //}
-    //if (!chroma_none) {
-    //    int s = AVMMAX(cm->seq_params.subsampling_x, cm->seq_params.subsampling_y);
-    //    size = RESTORATION_UNITSIZE_MAX >> s;
-    //    avm_wb_write_bit(wb, cm->rst_info[1].restoration_unit_size == size >> 1);
-    //    if (cm->rst_info[1].restoration_unit_size != size >> 1 &&
-    //        cm->mib_size != 64  // sb_size != 256
-    //        ) {
-    //        avm_wb_write_bit(wb, cm->rst_info[1].restoration_unit_size == size);
-    //        if (cm->rst_info[1].restoration_unit_size != size &&
-    //            cm->mib_size != 32  // sb_size != 128
-    //            )
-    //            avm_wb_write_bit(wb,
-    //                cm->rst_info[1].restoration_unit_size == size >> 2);
-    //    }
-    //    assert(cm->rst_info[2].restoration_unit_size ==
-    //        cm->rst_info[1].restoration_unit_size);
-    //}
-    //for (int p = 0; p < num_planes; ++p) {
-    //    if (is_frame_filters_enabled(p) &&
-    //        to_readwrite_framefilters(&cm->rst_info[p], 0, 0)) {
-    //        write_wienerns_framefilters_hdr(cm, p, wb);
-    //    }
-    //}
+                        if (num_ref_frames > 0) {
+                            avm_wb_write_bit(wb, rsi->temporal_pred_flag);
+                        }
+                        if (rsi->temporal_pred_flag) {
+                            assert(cm->ref_frames_info.num_total_refs > 0);
+                        }
+                        if (rsi->temporal_pred_flag && num_ref_frames > 1) {
+                            avm_wb_write_literal(wb,
+                                                 rsi->rst_ref_pic_idx,
+                                                 avm_ceil_log2(num_ref_frames)); // write_lr_reference_idx
+                        }
+                    }
+                    if (!rsi->temporal_pred_flag) {
+                        if (rsi->frame_filters_on && max_num_classes(p) > 1) {
+                            avm_wb_write_literal(
+                                wb, encode_num_filter_classes(rsi->num_filter_classes), NUM_FILTER_CLASSES_BITS);
+                        }
+                    }
+                    if (rsi->frame_filters_on && cm->cur_frame) {
+                        av2_copy_rst_frame_filters(&cm->cur_frame->rst_info[p], rsi);
+                    }
+                    if (rsi->temporal_pred_flag) {
+                        rsi->frame_filters_initialized = 1;
+                        if (!get_ref_frame_buf(cm, rsi->rst_ref_pic_idx)->rst_info[p].frame_filters_on) {
+                            // Frame filters are on but no ref for plane p. Must be using
+                            // filters from alternate plane.
+                            const int alternate_plane = alternate_ref_plane(p);
+                            (void)alternate_plane;
+                            assert(get_ref_frame_buf(cm, rsi->rst_ref_pic_idx)
+                                       ->rst_info[alternate_plane]
+                                       .frame_filters_on);
+                        }
+                    }
+                }
+            } else {
+                assert(rsi->frame_filters_on == 0);
+                assert(rsi->num_filter_classes == NUM_WIENERNS_CLASS_INIT_CHROMA);
+            }
+        } else {
+            rsi->temporal_pred_flag = 0;
+        }
+    }
+    int size = RESTORATION_UNITSIZE_MAX;
+    if (!luma_none) {
+        avm_wb_write_bit(wb, cm->rst_info[0].restoration_unit_size == size >> 1);
+        if (cm->rst_info[0].restoration_unit_size != size >> 1 && cm->mib_size != 64 // sb_size != 256
+        ) {
+            avm_wb_write_bit(wb, cm->rst_info[0].restoration_unit_size == size);
+            if (cm->rst_info[0].restoration_unit_size != size && cm->mib_size != 32 // sb_size != 128
+            ) {
+                avm_wb_write_bit(wb, cm->rst_info[0].restoration_unit_size == size >> 2);
+            }
+        }
+    }
+    if (!chroma_none) {
+        int s = AVMMAX(cm->seq_params.subsampling_x, cm->seq_params.subsampling_y);
+        size  = RESTORATION_UNITSIZE_MAX >> s;
+        avm_wb_write_bit(wb, cm->rst_info[1].restoration_unit_size == size >> 1);
+        if (cm->rst_info[1].restoration_unit_size != size >> 1 && cm->mib_size != 64 // sb_size != 256
+        ) {
+            avm_wb_write_bit(wb, cm->rst_info[1].restoration_unit_size == size);
+            if (cm->rst_info[1].restoration_unit_size != size && cm->mib_size != 32 // sb_size != 128
+            ) {
+                avm_wb_write_bit(wb, cm->rst_info[1].restoration_unit_size == size >> 2);
+            }
+        }
+        assert(cm->rst_info[2].restoration_unit_size == cm->rst_info[1].restoration_unit_size);
+    }
+    for (int p = 0; p < num_planes; ++p) {
+        if (is_frame_filters_enabled(p) && to_readwrite_framefilters(&cm->rst_info[p], 0, 0)) {
+            write_wienerns_framefilters_hdr(cm, p, wb);
+        }
+    }
+    free_frame_filter_dictionary(cm);
 }
 
 // write CCSO offset idx using truncated unary coding

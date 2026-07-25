@@ -10,7 +10,7 @@
 */
 
 #include "definitions.h"
-#include "restoration.h"
+#include "enc_rest.h"
 
 #ifndef av1_common_h
 #define av1_common_h
@@ -31,29 +31,9 @@ extern "C" {
 
 typedef struct WnFilterCtrls {
     bool enabled;
-    // [1-3], 1 is Y-7tap, UV-5tap; 2 is Y-5tap, UV-5tap; 3 is Y-3tap, UV-3tap
-    uint8_t filter_tap_lvl;
-    bool    use_refinement; // If true, perform a refinement search around initial filter coeff values
-    bool    max_one_refinement_step; // Limit refinement search to one step
-    // Skip coeff generation and use the filter params from the colocated rest. unit on the previous
-    // frame, if available, else generate new
-    bool use_prev_frame_coeffs;
-    // Requires that previous frames saved their params (only true if this flag is on for all
-    // frames) if 1, enable Wiener filtering to be used for chroma planes, else use for luma plane
-    // only
-    bool use_chroma;
+    bool    avm_search_chroma; // 1: search LR for chroma planes too; 0: luma-only
+    uint8_t avm_refine_iters; // WN coordinate-descent refinement cap [0..4]; 4 = full convergence
 } WnFilterCtrls;
-
-typedef struct SgFilterCtrls {
-    bool enabled;
-    //There are 16 possible combinations to test indexed from 0..15
-    int8_t start_ep[PLANE_TYPES]; //search start     index
-    int8_t end_ep[PLANE_TYPES]; //search end       index (search stops at end-1)
-    int8_t ep_inc[PLANE_TYPES]; //search increment index
-    int8_t refine[PLANE_TYPES]; //refinement for alpha/beta   1:do the refinment  0:no refinement
-    // if 1, enable Wiener filtering to be used for chroma planes, else use for luma plane only
-    bool use_chroma;
-} SgFilterCtrls;
 
 typedef struct Av1Common {
     int32_t  mi_rows;
@@ -79,10 +59,6 @@ typedef struct Av1Common {
     int32_t           tile_width, tile_height; // In MI units
 
     //    SeqHeader                       *seq_header_ptr;
-    WnFilterCtrls wn_filter_ctrls;
-    SgFilterCtrls sg_filter_ctrls;
-    uint8_t       use_boundaries_in_rest_search; // Use boundary pixels in restoration filtering search
-
     FrameSize frm_size;
     TilesInfo tiles_info;
 

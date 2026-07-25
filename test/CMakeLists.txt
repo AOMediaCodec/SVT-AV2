@@ -97,10 +97,8 @@ set(multi_arch_files
     PictureOperatorTest.cc
     QuantAsmTest.cc
     ResidualTest.cc
-    RestorationPickTest.cc
     SadTest.cc
     SatdTest.cc
-    SelfGuidedUtilTest.cc
     SpatialFullDistortionTest.cc
     TemporalFilterTestPlanewise.cc
     VarianceTest.cc
@@ -114,11 +112,9 @@ set(multi_arch_files
     intrapred_edge_filter_test.cc
     intrapred_test.cc
     quantize_func_test.cc
-    selfguided_filter_test.cc
     warp_filter_test.cc
     warp_filter_test_util.cc
-    warp_filter_test_util.h
-    wiener_convolve_test.cc)
+    warp_filter_test_util.h)
 
 if(HAVE_X86_PLATFORM)
   set(x86_arch_files

@@ -136,13 +136,15 @@ static int64_t highbd_get_sse(const uint16_t* a, int a_stride, const uint16_t* b
 //          (width * height);
 // }
 
-// int64_t avm_highbd_get_y_sse_part(const YV12_BUFFER_CONFIG *a,
-//                                   const YV12_BUFFER_CONFIG *b, int hstart,
-//                                   int width, int vstart, int height) {
-//   return highbd_get_sse(
-//       a->y_buffer + vstart * a->y_stride + hstart, a->y_stride,
-//       b->y_buffer + vstart * b->y_stride + hstart, b->y_stride, width, height);
-// }
+int64_t avm_highbd_get_y_sse_part(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b, int hstart, int width,
+                                  int vstart, int height) {
+    return highbd_get_sse(a->y_buffer + vstart * a->y_stride + hstart,
+                          a->y_stride,
+                          b->y_buffer + vstart * b->y_stride + hstart,
+                          b->y_stride,
+                          width,
+                          height);
+}
 
 int64_t avm_highbd_get_y_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b) {
     assert(a->y_crop_width == b->y_crop_width);
@@ -151,14 +153,15 @@ int64_t avm_highbd_get_y_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONF
     return highbd_get_sse(a->y_buffer, a->y_stride, b->y_buffer, b->y_stride, a->y_crop_width, a->y_crop_height);
 }
 
-// int64_t avm_highbd_get_u_sse_part(const YV12_BUFFER_CONFIG *a,
-//                                   const YV12_BUFFER_CONFIG *b, int hstart,
-//                                   int width, int vstart, int height) {
-//   return highbd_get_sse(a->u_buffer + vstart * a->uv_stride + hstart,
-//                         a->uv_stride,
-//                         b->u_buffer + vstart * b->uv_stride + hstart,
-//                         b->uv_stride, width, height);
-// }
+int64_t avm_highbd_get_u_sse_part(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b, int hstart, int width,
+                                  int vstart, int height) {
+    return highbd_get_sse(a->u_buffer + vstart * a->uv_stride + hstart,
+                          a->uv_stride,
+                          b->u_buffer + vstart * b->uv_stride + hstart,
+                          b->uv_stride,
+                          width,
+                          height);
+}
 
 int64_t avm_highbd_get_u_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b) {
     assert(a->uv_crop_width == b->uv_crop_width);
@@ -167,14 +170,15 @@ int64_t avm_highbd_get_u_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONF
     return highbd_get_sse(a->u_buffer, a->uv_stride, b->u_buffer, b->uv_stride, a->uv_crop_width, a->uv_crop_height);
 }
 
-// int64_t avm_highbd_get_v_sse_part(const YV12_BUFFER_CONFIG *a,
-//                                   const YV12_BUFFER_CONFIG *b, int hstart,
-//                                   int width, int vstart, int height) {
-//   return highbd_get_sse(a->v_buffer + vstart * a->uv_stride + hstart,
-//                         a->uv_stride,
-//                         b->v_buffer + vstart * b->uv_stride + hstart,
-//                         b->uv_stride, width, height);
-// }
+int64_t avm_highbd_get_v_sse_part(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b, int hstart, int width,
+                                  int vstart, int height) {
+    return highbd_get_sse(a->v_buffer + vstart * a->uv_stride + hstart,
+                          a->uv_stride,
+                          b->v_buffer + vstart * b->uv_stride + hstart,
+                          b->uv_stride,
+                          width,
+                          height);
+}
 
 int64_t avm_highbd_get_v_sse(const YV12_BUFFER_CONFIG* a, const YV12_BUFFER_CONFIG* b) {
     assert(a->uv_crop_width == b->uv_crop_width);

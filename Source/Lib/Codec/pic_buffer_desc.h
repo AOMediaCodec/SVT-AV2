@@ -237,7 +237,6 @@ typedef struct PictureBufferDescInitData {
     SvtBitDepth    bit_depth;
     SvtColorFormat color_format;
     uint32_t       buffer_enable_mask;
-    int32_t        rest_units_per_tile;
     uint16_t       border;
     bool           split_mode; //ON: allocate 8bit data separately from nbit data
 

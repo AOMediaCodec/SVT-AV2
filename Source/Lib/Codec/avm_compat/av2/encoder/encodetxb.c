@@ -22,6 +22,7 @@
 #include "av2/common/secondary_tx.h"
 #include "avm_bitstream.h"
 #include "../common/cost.h"
+#include "rd.h" // RDCOST
 
 //#include "av2/encoder/encodeframe.h"
 //#include "av2/encoder/hash.h"

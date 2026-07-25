@@ -26,20 +26,6 @@ void svt_aom_set_tile_info(PictureParentControlSet* pcs);
 SvtErrorType svt_av2_alloc_restoration_buffers(PictureControlSet* pcs, Av1Common* cm);
 SvtErrorType svt_av2_hash_table_create(HashTable* p_hash_table);
 
-static void set_restoration_unit_size(int32_t width, int32_t height, int32_t sx, int32_t sy, RestorationInfo* rst) {
-    (void)width;
-    (void)height;
-    (void)sx;
-    (void)sy;
-
-    int32_t s = 0;
-
-    rst[0].restoration_unit_size = RESTORATION_UNITSIZE_MAX;
-
-    rst[1].restoration_unit_size = rst[0].restoration_unit_size >> s;
-    rst[2].restoration_unit_size = rst[1].restoration_unit_size;
-}
-
 static void dg_detector_seg_dctor(Ptr p) {
     DGDetectorSeg* obj = (DGDetectorSeg*)p;
 
@@ -199,15 +185,11 @@ static void picture_control_set_dctor(Ptr p) {
 
     const int32_t num_planes = 3; // av1_num_planes(cm);
     for (int32_t pl = 0; pl < num_planes; ++pl) {
-        RestorationInfo*             ri         = obj->rst_info + pl;
-        RestorationStripeBoundaries* boundaries = &ri->boundaries;
-        SVT_FREE_ARRAY(ri->unit_info);
+        Sv1RestorationInfo*             ri         = obj->rst_info + pl;
+        Sv1RestorationStripeBoundaries* boundaries = &ri->boundaries;
         SVT_FREE(boundaries->stripe_boundary_above);
         SVT_FREE(boundaries->stripe_boundary_below);
     }
-    SVT_FREE_ARRAY(obj->rusi_picture[0]);
-    SVT_FREE_ARRAY(obj->rusi_picture[1]);
-    SVT_FREE_ARRAY(obj->rusi_picture[2]);
     SVT_DELETE(obj->input_frame16bit);
 
     SVT_FREE_ARRAY(obj->mse_seg[0]);
@@ -446,9 +428,7 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
 pcs_update_param: update the parameters in PictureParentControlSet for changing the resolution on the fly
 */
 SvtErrorType pcs_update_param(PictureControlSet* pcs) {
-    SequenceControlSet* scs      = pcs->scs;
-    const bool          rtc_tune = scs->static_config.rtc;
-    const bool          allintra = scs->allintra;
+    SequenceControlSet* scs = pcs->scs;
     // Max/Min CU Sizes
     const uint32_t max_blk_size = scs->super_block_size;
     // SBs
@@ -472,18 +452,6 @@ SvtErrorType pcs_update_param(PictureControlSet* pcs) {
     coeff_buffer_desc_init_data.is_16bit_pipeline = scs->is_16bit_pipeline;
     if ((is_16bit) || (scs->is_16bit_pipeline)) {
         svt_picture_buffer_desc_update(pcs->input_frame16bit, (Ptr)&coeff_buffer_desc_init_data);
-    }
-    if (allintra       ? svt_aom_get_enable_restoration_allintra(scs->static_config.enc_mode,
-                                                                 scs->static_config.enable_restoration_filtering)
-            : rtc_tune ? svt_aom_get_enable_restoration_rtc(scs->static_config.enc_mode,
-                                                            scs->static_config.enable_restoration_filtering,
-                                                            scs->input_resolution,
-                                                            scs->static_config.fast_decode)
-                       : svt_aom_get_enable_restoration_default(scs->static_config.enc_mode,
-                                                                scs->static_config.enable_restoration_filtering,
-                                                                scs->input_resolution,
-                                                                scs->static_config.fast_decode)) {
-        set_restoration_unit_size(scs->max_input_luma_width, scs->max_input_luma_height, 1, 1, pcs->rst_info);
     }
     pcs->frame_width  = scs->max_input_luma_width;
     pcs->frame_height = scs->max_input_luma_height;
@@ -574,26 +542,13 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                                                   init_data_ptr->static_config.enable_restoration_filtering)
         : rtc_tune ? svt_aom_get_enable_restoration_rtc(init_data_ptr->enc_mode,
                                                         init_data_ptr->static_config.enable_restoration_filtering,
-                                                        init_data_ptr->input_resolution,
-                                                        init_data_ptr->static_config.fast_decode)
+                                                        init_data_ptr->input_resolution)
                    : svt_aom_get_enable_restoration_default(init_data_ptr->enc_mode,
                                                             init_data_ptr->static_config.enable_restoration_filtering,
-                                                            init_data_ptr->input_resolution,
-                                                            init_data_ptr->static_config.fast_decode);
+                                                            init_data_ptr->input_resolution);
     if (enable_restoration) {
-        set_restoration_unit_size(
-            init_data_ptr->picture_width, init_data_ptr->picture_height, 1, 1, object_ptr->rst_info);
-
         return_error = svt_av2_alloc_restoration_buffers(object_ptr, init_data_ptr->av1_cm);
 
-        int32_t ntiles[2];
-        for (int32_t is_uv = 0; is_uv < 2; ++is_uv) {
-            ntiles[is_uv] = object_ptr->rst_info[is_uv].units_per_tile; //CHKN res_tiles_in_plane
-        }
-        assert(ntiles[1] <= ntiles[0]);
-        SVT_CALLOC_ARRAY(object_ptr->rusi_picture[0], ntiles[0]);
-        SVT_CALLOC_ARRAY(object_ptr->rusi_picture[1], ntiles[1]);
-        SVT_CALLOC_ARRAY(object_ptr->rusi_picture[2], ntiles[1]);
     }
 
     //if ((is_16bit) || (init_data_ptr->is_16bit_pipeline))
@@ -1290,6 +1245,8 @@ static void picture_parent_control_set_dctor(Ptr ptr) {
     }
     for (int plane = 0; plane < MAX_MB_PLANE; plane++) {
         SVT_FREE_ARRAY(obj->av2_cm->mi_params.tx_skip[plane]);
+        // LR unit_info: allocated lazily in av2_reset_restoration_struct.
+        SVT_FREE(obj->av2_cm->rst_info[plane].unit_info);
     }
     SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_alloc);
     SVT_FREE_ARRAY(obj->av2_cm->mi_params.mi_grid_base);

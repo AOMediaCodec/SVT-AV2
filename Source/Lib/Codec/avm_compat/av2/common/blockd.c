@@ -210,125 +210,106 @@ void av2_reset_entropy_context(MACROBLOCKD* xd, BLOCK_SIZE bsize, const int num_
 }
 
 // Resets the LR decoding state before decoding each coded tile and
-//// associated LR coefficients
-//void av2_reset_loop_restoration(MACROBLOCKD *xd, int plane_start, int plane_end,
-//                                const int *num_filter_classes) {
-//  for (int p = plane_start; p < plane_end; ++p) {
-//    av2_reset_wienerns_bank(&xd->wienerns_info[p], xd->current_base_qindex,
-//                            num_filter_classes[p], p != AVM_PLANE_Y);
-//  }
-//}
-//
-//// Initialize bank
-//void av2_reset_wienerns_bank(WienerNonsepInfoBank *bank, int qindex,
-//                             int num_classes, int chroma) {
-//  for (int i = 0; i < LR_BANK_SIZE; ++i) {
-//    set_default_wienerns(&bank->filter[i], qindex, num_classes, chroma);
-//  }
-//
-//  for (int c_id = 0; c_id < num_classes; ++c_id) {
-//    bank->bank_size_for_class[c_id] = 0;
-//    bank->bank_ptr_for_class[c_id] = 0;
-//  }
-//}
-//
-//// Add a new filter to bank
-//void av2_add_to_wienerns_bank(WienerNonsepInfoBank *bank,
-//                              const WienerNonsepInfo *info,
-//                              int wiener_class_id) {
-//  int c_id_begin = wiener_class_id;
-//  int c_id_end = wiener_class_id + 1;
-//  if (wiener_class_id == ALL_WIENERNS_CLASSES) {
-//    c_id_begin = 0;
-//    c_id_end = info->num_classes;
-//  }
-//  for (int c_id = c_id_begin; c_id < c_id_end; ++c_id) {
-//    if (bank->bank_size_for_class[c_id] < LR_BANK_SIZE) {
-//      bank->bank_ptr_for_class[c_id] = bank->bank_size_for_class[c_id];
-//      bank->bank_size_for_class[c_id]++;
-//    } else {
-//      bank->bank_ptr_for_class[c_id] =
-//          (bank->bank_ptr_for_class[c_id] + 1) % LR_BANK_SIZE;
-//    }
-//    copy_nsfilter_taps_for_class(&bank->filter[bank->bank_ptr_for_class[c_id]],
-//                                 info, c_id);
-//  }
-//}
-//
-//// Returns the filter that is at slot ndx from last. When ndx is zero the last
-//// filter added is returned. When ndx is one the filter added before the last
-//// and so on.
-//WienerNonsepInfo *av2_ref_from_wienerns_bank(WienerNonsepInfoBank *bank,
-//                                             int ndx, int wiener_class_id) {
-//  assert(wiener_class_id != ALL_WIENERNS_CLASSES);
-//  if (bank->bank_size_for_class[wiener_class_id] == 0) {
-//    assert(ndx == 0);
-//    return &bank->filter[0];
-//  } else {
-//    assert(ndx < bank->bank_size_for_class[wiener_class_id]);
-//    const int ptr =
-//        bank->bank_ptr_for_class[wiener_class_id] - ndx +
-//        (bank->bank_ptr_for_class[wiener_class_id] < ndx ? LR_BANK_SIZE : 0);
-//    return &bank->filter[ptr];
-//  }
-//}
-//
-//// Get a const reference to a filter given the index
-//const WienerNonsepInfo *av2_constref_from_wienerns_bank(
-//    const WienerNonsepInfoBank *bank, int ndx, int wiener_class_id) {
-//  assert(wiener_class_id != ALL_WIENERNS_CLASSES);
-//  if (bank->bank_size_for_class[wiener_class_id] == 0) {
-//    return &bank->filter[0];
-//  } else {
-//    assert(ndx < bank->bank_size_for_class[wiener_class_id]);
-//    const int ptr =
-//        bank->bank_ptr_for_class[wiener_class_id] - ndx +
-//        (bank->bank_ptr_for_class[wiener_class_id] < ndx ? LR_BANK_SIZE : 0);
-//    return &bank->filter[ptr];
-//  }
-//}
-//
-//// Directly replace a filter in the bank at given index
-//void av2_upd_to_wienerns_bank(WienerNonsepInfoBank *bank, int ndx,
-//                              const WienerNonsepInfo *info,
-//                              int wiener_class_id) {
-//  copy_nsfilter_taps_for_class(
-//      av2_ref_from_wienerns_bank(bank, ndx, wiener_class_id), info,
-//      wiener_class_id);
-//}
-//
-//int16_t *nsfilter_taps(WienerNonsepInfo *nsinfo, int wiener_class_id) {
-//  assert(wiener_class_id >= 0 && wiener_class_id < nsinfo->num_classes);
-//  return nsinfo->allfiltertaps + wiener_class_id * WIENERNS_TAPS_MAX;
-//}
-//
-//const int16_t *const_nsfilter_taps(const WienerNonsepInfo *nsinfo,
-//                                   int wiener_class_id) {
-//  assert(wiener_class_id >= 0 && wiener_class_id < nsinfo->num_classes);
-//  return nsinfo->allfiltertaps + wiener_class_id * WIENERNS_TAPS_MAX;
-//}
-//
-//void copy_nsfilter_taps_for_class(WienerNonsepInfo *to_info,
-//                                  const WienerNonsepInfo *from_info,
-//                                  int wiener_class_id) {
-//  assert(wiener_class_id >= 0 && wiener_class_id < to_info->num_classes);
-//  assert(wiener_class_id >= 0 && wiener_class_id < from_info->num_classes);
-//  const int offset = wiener_class_id * WIENERNS_TAPS_MAX;
-//  memcpy(to_info->allfiltertaps + offset, from_info->allfiltertaps + offset,
-//         WIENERNS_TAPS_MAX * sizeof(*to_info->allfiltertaps));
-//  to_info->bank_ref_for_class[wiener_class_id] =
-//      from_info->bank_ref_for_class[wiener_class_id];
-//}
-//
-//void copy_nsfilter_taps(WienerNonsepInfo *to_info,
-//                        const WienerNonsepInfo *from_info) {
-//  assert(to_info->num_classes == from_info->num_classes);
-//  memcpy(to_info->allfiltertaps, from_info->allfiltertaps,
-//         sizeof(to_info->allfiltertaps));
-//  memcpy(to_info->bank_ref_for_class, from_info->bank_ref_for_class,
-//         sizeof(to_info->bank_ref_for_class));
-//}
-//
+// associated LR coefficients
+void av2_reset_loop_restoration(MACROBLOCKD* xd, int plane_start, int plane_end, const int* num_filter_classes) {
+    for (int p = plane_start; p < plane_end; ++p) {
+        av2_reset_wienerns_bank(
+            &xd->wienerns_info[p], xd->current_base_qindex, num_filter_classes[p], p != AVM_PLANE_Y);
+    }
+}
+
+// Initialize bank
+void av2_reset_wienerns_bank(WienerNonsepInfoBank* bank, int qindex, int num_classes, int chroma) {
+    for (int i = 0; i < LR_BANK_SIZE; ++i) {
+        set_default_wienerns(&bank->filter[i], qindex, num_classes, chroma);
+    }
+
+    for (int c_id = 0; c_id < num_classes; ++c_id) {
+        bank->bank_size_for_class[c_id] = 0;
+        bank->bank_ptr_for_class[c_id]  = 0;
+    }
+}
+
+// Add a new filter to bank
+void av2_add_to_wienerns_bank(WienerNonsepInfoBank* bank, const WienerNonsepInfo* info, int wiener_class_id) {
+    int c_id_begin = wiener_class_id;
+    int c_id_end   = wiener_class_id + 1;
+    if (wiener_class_id == ALL_WIENERNS_CLASSES) {
+        c_id_begin = 0;
+        c_id_end   = info->num_classes;
+    }
+    for (int c_id = c_id_begin; c_id < c_id_end; ++c_id) {
+        if (bank->bank_size_for_class[c_id] < LR_BANK_SIZE) {
+            bank->bank_ptr_for_class[c_id] = bank->bank_size_for_class[c_id];
+            bank->bank_size_for_class[c_id]++;
+        } else {
+            bank->bank_ptr_for_class[c_id] = (bank->bank_ptr_for_class[c_id] + 1) % LR_BANK_SIZE;
+        }
+        copy_nsfilter_taps_for_class(&bank->filter[bank->bank_ptr_for_class[c_id]], info, c_id);
+    }
+}
+
+// Returns the filter that is at slot ndx from last. When ndx is zero the last
+// filter added is returned. When ndx is one the filter added before the last
+// and so on.
+WienerNonsepInfo* av2_ref_from_wienerns_bank(WienerNonsepInfoBank* bank, int ndx, int wiener_class_id) {
+    assert(wiener_class_id != ALL_WIENERNS_CLASSES);
+    if (bank->bank_size_for_class[wiener_class_id] == 0) {
+        assert(ndx == 0);
+        return &bank->filter[0];
+    } else {
+        assert(ndx < bank->bank_size_for_class[wiener_class_id]);
+        const int ptr = bank->bank_ptr_for_class[wiener_class_id] - ndx +
+            (bank->bank_ptr_for_class[wiener_class_id] < ndx ? LR_BANK_SIZE : 0);
+        return &bank->filter[ptr];
+    }
+}
+
+// Get a const reference to a filter given the index
+const WienerNonsepInfo* av2_constref_from_wienerns_bank(const WienerNonsepInfoBank* bank, int ndx,
+                                                        int wiener_class_id) {
+    assert(wiener_class_id != ALL_WIENERNS_CLASSES);
+    if (bank->bank_size_for_class[wiener_class_id] == 0) {
+        return &bank->filter[0];
+    } else {
+        assert(ndx < bank->bank_size_for_class[wiener_class_id]);
+        const int ptr = bank->bank_ptr_for_class[wiener_class_id] - ndx +
+            (bank->bank_ptr_for_class[wiener_class_id] < ndx ? LR_BANK_SIZE : 0);
+        return &bank->filter[ptr];
+    }
+}
+
+// Directly replace a filter in the bank at given index
+void av2_upd_to_wienerns_bank(WienerNonsepInfoBank* bank, int ndx, const WienerNonsepInfo* info, int wiener_class_id) {
+    copy_nsfilter_taps_for_class(av2_ref_from_wienerns_bank(bank, ndx, wiener_class_id), info, wiener_class_id);
+}
+
+int16_t* nsfilter_taps(WienerNonsepInfo* nsinfo, int wiener_class_id) {
+    assert(wiener_class_id >= 0 && wiener_class_id < nsinfo->num_classes);
+    return nsinfo->allfiltertaps + wiener_class_id * WIENERNS_TAPS_MAX;
+}
+
+const int16_t* const_nsfilter_taps(const WienerNonsepInfo* nsinfo, int wiener_class_id) {
+    assert(wiener_class_id >= 0 && wiener_class_id < nsinfo->num_classes);
+    return nsinfo->allfiltertaps + wiener_class_id * WIENERNS_TAPS_MAX;
+}
+
+void copy_nsfilter_taps_for_class(WienerNonsepInfo* to_info, const WienerNonsepInfo* from_info, int wiener_class_id) {
+    assert(wiener_class_id >= 0 && wiener_class_id < to_info->num_classes);
+    assert(wiener_class_id >= 0 && wiener_class_id < from_info->num_classes);
+    const int offset = wiener_class_id * WIENERNS_TAPS_MAX;
+    memcpy(to_info->allfiltertaps + offset,
+           from_info->allfiltertaps + offset,
+           WIENERNS_TAPS_MAX * sizeof(*to_info->allfiltertaps));
+    to_info->bank_ref_for_class[wiener_class_id] = from_info->bank_ref_for_class[wiener_class_id];
+}
+
+void copy_nsfilter_taps(WienerNonsepInfo* to_info, const WienerNonsepInfo* from_info) {
+    assert(to_info->num_classes == from_info->num_classes);
+    memcpy(to_info->allfiltertaps, from_info->allfiltertaps, sizeof(to_info->allfiltertaps));
+    memcpy(to_info->bank_ref_for_class, from_info->bank_ref_for_class, sizeof(to_info->bank_ref_for_class));
+}
+
 void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_planes) {
     int i;
 
@@ -344,238 +325,222 @@ void av2_setup_block_planes(MACROBLOCKD* xd, int ss_x, int ss_y, const int num_p
 }
 
 //
-//int max_dictionary_size(int nopcw) {
-//  const int max_num_predictors =
-//      num_dictionary_slots(WIENERNS_MAX_CLASSES, nopcw);
-//  return max_num_predictors * MAX_NUM_DICTIONARY_TAPS;
-//}
-//
-//void allocate_frame_filter_dictionary(AV2_COMMON *cm) {
-//  // Use max_dictionary_size(0) below instead of max_dictionary_size(nopcw)
-//  // to always allocate for the largest possible dictionary size.
-//  // If nopcw is solely based on sequence level parameters, this
-//  // should not be strictly necessary, since reallocation should
-//  // happen with every new sequence parameter set. However the current
-//  // reference decoder does not appear to reallocate when the sequence
-//  // level parameters change. Hence this change is needed.
-//  const int nopcw = disable_pcwiener_filters_in_framefilters(&cm->seq_params);
-//  (void)nopcw;
-//  cm->frame_filter_dictionary =
-//      avm_calloc(max_dictionary_size(0), sizeof(*cm->frame_filter_dictionary));
-//  cm->translated_pcwiener_filters =
-//      avm_calloc(NUM_PC_WIENER_FILTERS * MAX_NUM_DICTIONARY_TAPS,
-//                 sizeof(*cm->translated_pcwiener_filters));
-//  cm->translation_done = 0;
-//  cm->frame_filter_dictionary_stride = MAX_NUM_DICTIONARY_TAPS;
-//  cm->num_ref_filters = avm_calloc(1, sizeof(*cm->num_ref_filters));
-//}
-//
-//void free_frame_filter_dictionary(AV2_COMMON *cm) {
-//  avm_free(cm->frame_filter_dictionary);
-//  avm_free(cm->translated_pcwiener_filters);
-//  avm_free(cm->num_ref_filters);
-//  cm->frame_filter_dictionary = NULL;
-//  cm->translated_pcwiener_filters = NULL;
-//  cm->num_ref_filters = NULL;
-//  cm->translation_done = 0;
-//  cm->frame_filter_dictionary_stride = 0;
-//}
-//
-//// TODO: Refactor so that this gets called only once during encoding/decoding.
-//// Useful when using pre-trained filters (with different config and precision)
-//// to predict transmitetd filters to reduce side-information.
-//void translate_pcwiener_filters_to_wienerns(AV2_COMMON *cm) {
-//  if (cm->translation_done) {
-//    return;
-//  }
-//  const int base_qindex = cm->quant_params.base_qindex;
-//  const int is_uv = 0;
-//  const WienernsFilterParameters *nsfilter_params =
-//      get_wienerns_parameters(base_qindex, is_uv);
-//  assert(nsfilter_params->ncoeffs <= MAX_NUM_DICTIONARY_TAPS);
-//  const int num_feat = nsfilter_params->ncoeffs;
-//  const int set_index = 0;  // get_filter_set_index(base_qindex, qindex_offset);
-//
-//  const int num_pc_wiener_filters = NUM_PC_WIENER_FILTERS;
-//  const int(*wienerns_coeffs)[WIENERNS_COEFCFG_LEN] = nsfilter_params->coeffs;
-//  const int16_t(*pcwiener_filters_luma)[NUM_PC_WIENER_TAPS_LUMA] =
-//      get_filter_set(set_index);
-//  const int precision_diff =
-//      PC_WIENER_PREC_FILTER - nsfilter_params->nsfilter_config.prec_bits;
-//  assert(precision_diff >= 0);
-//
-//  for (int pc_wiener_cnt = 0; pc_wiener_cnt < num_pc_wiener_filters;
-//       ++pc_wiener_cnt) {
-//    int filter_index = pc_wiener_cnt;
-//    const int16_t *pcwiener_filter = pcwiener_filters_luma[filter_index];
-//
-//    const int dict_index = pc_wiener_cnt;
-//
-//    assert(cm->translated_pcwiener_filters != NULL);
-//    for (int i = 0; i < AVMMIN(num_feat, NUM_PC_WIENER_TAPS_LUMA - 1); ++i) {
-//      const int16_t scaled_tap = ROUND_POWER_OF_TWO_SIGNED(
-//          pcwiener_filter[i], precision_diff);  // Assuming no translation
-//      // pcwiener_filter[tap_translator[i]], precision_diff); // deprecated
-//      cm->translated_pcwiener_filters[dict_index * MAX_NUM_DICTIONARY_TAPS +
-//                                      i] =
-//          clip_to_wienerns_range(scaled_tap,
-//                                 wienerns_coeffs[i][WIENERNS_MIN_ID],
-//                                 (1 << wienerns_coeffs[i][WIENERNS_BIT_ID]));
-//    }
-//  }
-//  cm->translation_done = 1;
-//}
-//
-//static inline int num_sampled_pc_wiener_filters(int plane, int num_ref_filters,
-//                                                int num_classes, int nopcw) {
-//  if (plane != AVM_PLANE_Y) return 0;
-//  if (nopcw) return 0;
-//  return AVMMIN(
-//      AVMMAX(max_num_base_filters(num_classes, 0) - num_ref_filters, 0),
-//      NUM_PC_WIENER_FILTERS);
-//}
-//
-//void set_group_counts(int plane, int num_classes, int num_ref_frames,
-//                      int *group_counts, int nopcw) {
-//  int total_slots = num_dictionary_slots(num_classes, nopcw);
-//  (void)total_slots;
-//  group_counts[0] = num_classes;
-//  total_slots -= group_counts[0];
-//  assert(total_slots >= 0);
-//  group_counts[1] = num_ref_frames;
-//  total_slots -= group_counts[1];
-//  assert(total_slots >= 0);
-//  group_counts[2] =
-//      num_sampled_pc_wiener_filters(plane, num_ref_frames, num_classes, nopcw);
-//}
-//
-//int set_frame_filter_dictionary(int plane, const AV2_COMMON *cm,
-//                                int num_classes,
-//                                int16_t *frame_filter_dictionary,
-//                                int dict_stride) {
-//  assert(frame_filter_dictionary != NULL);
-//  assert(dict_stride > 0);
-//  const int base_qindex = cm->quant_params.base_qindex;
-//  const int is_uv = plane > 0;
-//  const WienernsFilterParameters *nsfilter_params =
-//      get_wienerns_parameters(base_qindex, is_uv);
-//
-//  const int nopcw = disable_pcwiener_filters_in_framefilters(&cm->seq_params);
-//  if (!nopcw) assert(nsfilter_params->ncoeffs <= MAX_NUM_DICTIONARY_TAPS);
-//  const int num_feat = nsfilter_params->ncoeffs;
-//
-//  memset(frame_filter_dictionary, 0,
-//         max_dictionary_size(nopcw) * sizeof(*frame_filter_dictionary));
-//  const int max_predictors = num_dictionary_slots(num_classes, nopcw);
-//
-//  // Filters prior to ref_filter_offset are all zeros via calloc. --------------
-//  const int ref_filter_offset = reference_filters_begin(num_classes);
-//  // ---------------------------------------------------------------------------
-//
-//  // Copy available reference filters to the dictionary. -----------------------
-//  int num_ref_filters = 0;
-//  const int min_pc_wiener = plane == AVM_PLANE_Y ? (nopcw ? 0 : 16) : 0;
-//  assert(min_pc_wiener <= NUM_PC_WIENER_FILTERS);
-//  const int allowed_num_base_filters =
-//      max_num_base_filters(num_classes, nopcw) - min_pc_wiener;
-//  assert(allowed_num_base_filters >= 0);
-//  assert(allowed_num_base_filters < max_predictors);
-//  const int num_ref_frames = (frame_is_intra_only(cm) || frame_is_sframe(cm))
-//                                 ? 0
-//                                 : cm->ref_frames_info.num_total_refs;
-//  for (int ref_idx = 0; ref_idx < num_ref_frames; ref_idx++) {
-//    const RefCntBuffer *ref_frame_buf = get_ref_frame_buf(cm, ref_idx);
-//    if (ref_frame_buf == NULL) {
-//      assert(0);
-//      continue;
-//    }
-//    if (ref_frame_buf->is_restricted) continue;
-//    int planes_to_check[2] = { plane, -1 };
-//    int num_planes_to_check = 1;
-//    const int mix_planes = 1;
-//    if (plane != AVM_PLANE_Y && mix_planes) {
-//      num_planes_to_check = 2;
-//      planes_to_check[1] = (plane == AVM_PLANE_U) ? AVM_PLANE_V : AVM_PLANE_U;
-//    }
-//    for (int chk = 0; chk < num_planes_to_check; ++chk) {
-//      const int p = planes_to_check[chk];
-//      RestorationInfo rsi = ref_frame_buf->rst_info[p];
-//      if (rsi.frame_filters_on) {
-//        for (int c_id = 0; c_id < rsi.num_filter_classes; ++c_id) {
-//          if (num_ref_filters >= allowed_num_base_filters) break;
-//
-//          int16_t *match_filter =
-//              frame_filter_dictionary +
-//              (num_ref_filters + ref_filter_offset) * dict_stride;
-//          const int16_t *wienerns_filter =
-//              const_nsfilter_taps(&rsi.frame_filters, c_id);
-//          for (int i = 0; i < num_feat; ++i) {
-//            match_filter[i] = wienerns_filter[i];
-//          }
-//          ++num_ref_filters;
-//        }
-//      }
-//    }
-//  }
-//  // ---------------------------------------------------------------------------
-//
-//  // Sample from the pc-wiener filters for the remaining allowed slots. --------
-//  const int shuffled_index[] = { 16, 7,  58, 21, 12, 61, 26, 38, 18, 30, 50,
-//                                 45, 23, 49, 43, 62, 42, 54, 27, 36, 17, 44,
-//                                 32, 34, 4,  24, 52, 31, 37, 11, 33, 19, 35,
-//                                 6,  22, 53, 63, 25, 41, 47, 1,  59, 0,  28,
-//                                 40, 55, 48, 8,  5,  51, 9,  46, 56, 60, 15,
-//                                 2,  13, 14, 57, 29, 3,  20, 39, 10 };
-//  const int num_pc_wiener_filters =
-//      num_sampled_pc_wiener_filters(plane, num_ref_filters, num_classes, nopcw);
-//  assert(num_pc_wiener_filters >= 0 &&
-//         num_pc_wiener_filters <= NUM_PC_WIENER_FILTERS);
-//
-//  assert(cm->translated_pcwiener_filters != NULL);
-//  assert(cm->translation_done);
-//  for (int pc_wiener_cnt = 0; pc_wiener_cnt < num_pc_wiener_filters;
-//       ++pc_wiener_cnt) {
-//    int filter_index = shuffled_index[pc_wiener_cnt];
-//    assert(filter_index < NUM_PC_WIENER_FILTERS);
-//
-//    const int16_t *pcwiener_filter = cm->translated_pcwiener_filters +
-//                                     filter_index * MAX_NUM_DICTIONARY_TAPS;
-//
-//    const int dict_index = ref_filter_offset + num_ref_filters + pc_wiener_cnt;
-//    assert(dict_index < max_predictors);
-//    if (dict_index >= max_predictors) {
-//      break;
-//    }
-//
-//    int16_t *match_filter = frame_filter_dictionary + dict_index * dict_stride;
-//    for (int i = 0; i < num_feat; ++i) {
-//      match_filter[i] = pcwiener_filter[i];
-//    }
-//  }
-//  // ---------------------------------------------------------------------------
-//
-//  // One or more match filters are all zeros via calloc. -----------------------
-//  // ---------------------------------------------------------------------------
-//  return num_ref_filters;
-//}
-//
-//void add_filter_to_dictionary(const WienerNonsepInfo *filter, int class_id,
-//                              const WienernsFilterParameters *nsfilter_params,
-//                              int16_t *frame_filter_dictionary, int dict_stride,
-//                              int nopcw) {
-//  (void)nopcw;
-//  assert(frame_filter_dictionary != NULL);
-//  assert(dict_stride > 0);
-//  if (class_id == filter->num_classes - 1) return;
-//  const int filter_index = prev_filters_begin(filter->num_classes) + class_id;
-//  assert(filter_index < num_dictionary_slots(filter->num_classes, nopcw));
-//  int16_t *match_filter = frame_filter_dictionary + filter_index * dict_stride;
-//  const int16_t *wienerns_filter = const_nsfilter_taps(filter, class_id);
-//  const int num_feat = nsfilter_params->ncoeffs;
-//  for (int i = 0; i < num_feat; ++i) {
-//    match_filter[i] = wienerns_filter[i];
-//  }
-//}
+int max_dictionary_size(int nopcw) {
+    const int max_num_predictors = num_dictionary_slots(WIENERNS_MAX_CLASSES, nopcw);
+    return max_num_predictors * MAX_NUM_DICTIONARY_TAPS;
+}
+
+void allocate_frame_filter_dictionary(AV2_COMMON* cm) {
+    // Use max_dictionary_size(0) below instead of max_dictionary_size(nopcw)
+    // to always allocate for the largest possible dictionary size.
+    // If nopcw is solely based on sequence level parameters, this
+    // should not be strictly necessary, since reallocation should
+    // happen with every new sequence parameter set. However the current
+    // reference decoder does not appear to reallocate when the sequence
+    // level parameters change. Hence this change is needed.
+    const int nopcw = disable_pcwiener_filters_in_framefilters(&cm->seq_params);
+    (void)nopcw;
+    SVT_CALLOC_NO_CHECK(
+        cm->frame_filter_dictionary, (size_t)max_dictionary_size(0), sizeof(*cm->frame_filter_dictionary));
+    SVT_CALLOC_NO_CHECK(cm->translated_pcwiener_filters,
+                        (size_t)NUM_PC_WIENER_FILTERS * MAX_NUM_DICTIONARY_TAPS,
+                        sizeof(*cm->translated_pcwiener_filters));
+    cm->translation_done               = 0;
+    cm->frame_filter_dictionary_stride = MAX_NUM_DICTIONARY_TAPS;
+    SVT_CALLOC_NO_CHECK(cm->num_ref_filters, 1, sizeof(*cm->num_ref_filters));
+}
+
+void free_frame_filter_dictionary(AV2_COMMON* cm) {
+    SVT_FREE(cm->frame_filter_dictionary);
+    SVT_FREE(cm->translated_pcwiener_filters);
+    SVT_FREE(cm->num_ref_filters);
+    cm->frame_filter_dictionary        = NULL;
+    cm->translated_pcwiener_filters    = NULL;
+    cm->num_ref_filters                = NULL;
+    cm->translation_done               = 0;
+    cm->frame_filter_dictionary_stride = 0;
+}
+
+// TODO: Refactor so that this gets called only once during encoding/decoding.
+// Useful when using pre-trained filters (with different config and precision)
+// to predict transmitetd filters to reduce side-information.
+void translate_pcwiener_filters_to_wienerns(AV2_COMMON* cm) {
+    if (cm->translation_done) {
+        return;
+    }
+    const int                       base_qindex     = cm->quant_params.base_qindex;
+    const int                       is_uv           = 0;
+    const WienernsFilterParameters* nsfilter_params = get_wienerns_parameters(base_qindex, is_uv);
+    assert(nsfilter_params->ncoeffs <= MAX_NUM_DICTIONARY_TAPS);
+    const int num_feat  = nsfilter_params->ncoeffs;
+    const int set_index = 0; // get_filter_set_index(base_qindex, qindex_offset);
+
+    const int num_pc_wiener_filters                                 = NUM_PC_WIENER_FILTERS;
+    const int (*wienerns_coeffs)[WIENERNS_COEFCFG_LEN]              = nsfilter_params->coeffs;
+    const int16_t (*pcwiener_filters_luma)[NUM_PC_WIENER_TAPS_LUMA] = get_filter_set(set_index);
+    const int precision_diff = PC_WIENER_PREC_FILTER - nsfilter_params->nsfilter_config.prec_bits;
+    assert(precision_diff >= 0);
+
+    for (int pc_wiener_cnt = 0; pc_wiener_cnt < num_pc_wiener_filters; ++pc_wiener_cnt) {
+        int            filter_index    = pc_wiener_cnt;
+        const int16_t* pcwiener_filter = pcwiener_filters_luma[filter_index];
+
+        const int dict_index = pc_wiener_cnt;
+
+        assert(cm->translated_pcwiener_filters != NULL);
+        for (int i = 0; i < AVMMIN(num_feat, NUM_PC_WIENER_TAPS_LUMA - 1); ++i) {
+            const int16_t scaled_tap = ROUND_POWER_OF_TWO_SIGNED(pcwiener_filter[i],
+                                                                 precision_diff); // Assuming no translation
+            // pcwiener_filter[tap_translator[i]], precision_diff); // deprecated
+            cm->translated_pcwiener_filters[dict_index * MAX_NUM_DICTIONARY_TAPS + i] = clip_to_wienerns_range(
+                scaled_tap, wienerns_coeffs[i][WIENERNS_MIN_ID], (1 << wienerns_coeffs[i][WIENERNS_BIT_ID]));
+        }
+    }
+    cm->translation_done = 1;
+}
+
+static inline int num_sampled_pc_wiener_filters(int plane, int num_ref_filters, int num_classes, int nopcw) {
+    if (plane != AVM_PLANE_Y) {
+        return 0;
+    }
+    if (nopcw) {
+        return 0;
+    }
+    return AVMMIN(AVMMAX(max_num_base_filters(num_classes, 0) - num_ref_filters, 0), NUM_PC_WIENER_FILTERS);
+}
+
+void set_group_counts(int plane, int num_classes, int num_ref_frames, int* group_counts, int nopcw) {
+    int total_slots = num_dictionary_slots(num_classes, nopcw);
+    (void)total_slots;
+    group_counts[0] = num_classes;
+    total_slots -= group_counts[0];
+    assert(total_slots >= 0);
+    group_counts[1] = num_ref_frames;
+    total_slots -= group_counts[1];
+    assert(total_slots >= 0);
+    group_counts[2] = num_sampled_pc_wiener_filters(plane, num_ref_frames, num_classes, nopcw);
+}
+
+int set_frame_filter_dictionary(int plane, const AV2_COMMON* cm, int num_classes, int16_t* frame_filter_dictionary,
+                                int dict_stride) {
+    assert(frame_filter_dictionary != NULL);
+    assert(dict_stride > 0);
+    const int                       base_qindex     = cm->quant_params.base_qindex;
+    const int                       is_uv           = plane > 0;
+    const WienernsFilterParameters* nsfilter_params = get_wienerns_parameters(base_qindex, is_uv);
+
+    const int nopcw = disable_pcwiener_filters_in_framefilters(&cm->seq_params);
+    if (!nopcw) {
+        assert(nsfilter_params->ncoeffs <= MAX_NUM_DICTIONARY_TAPS);
+    }
+    const int num_feat = nsfilter_params->ncoeffs;
+
+    memset(frame_filter_dictionary, 0, max_dictionary_size(nopcw) * sizeof(*frame_filter_dictionary));
+    const int max_predictors = num_dictionary_slots(num_classes, nopcw);
+
+    // Filters prior to ref_filter_offset are all zeros via calloc. --------------
+    const int ref_filter_offset = reference_filters_begin(num_classes);
+    // ---------------------------------------------------------------------------
+
+    // Copy available reference filters to the dictionary. -----------------------
+    int       num_ref_filters = 0;
+    const int min_pc_wiener   = plane == AVM_PLANE_Y ? (nopcw ? 0 : 16) : 0;
+    assert(min_pc_wiener <= NUM_PC_WIENER_FILTERS);
+    const int allowed_num_base_filters = max_num_base_filters(num_classes, nopcw) - min_pc_wiener;
+    assert(allowed_num_base_filters >= 0);
+    assert(allowed_num_base_filters < max_predictors);
+    const int num_ref_frames = (frame_is_intra_only(cm) || frame_is_sframe(cm)) ? 0
+                                                                                : cm->ref_frames_info.num_total_refs;
+    for (int ref_idx = 0; ref_idx < num_ref_frames; ref_idx++) {
+        const RefCntBuffer* ref_frame_buf = get_ref_frame_buf(cm, ref_idx);
+        if (ref_frame_buf == NULL) {
+            assert(0);
+            continue;
+        }
+        if (ref_frame_buf->is_restricted) {
+            continue;
+        }
+        int       planes_to_check[2]  = {plane, -1};
+        int       num_planes_to_check = 1;
+        const int mix_planes          = 1;
+        if (plane != AVM_PLANE_Y && mix_planes) {
+            num_planes_to_check = 2;
+            planes_to_check[1]  = (plane == AVM_PLANE_U) ? AVM_PLANE_V : AVM_PLANE_U;
+        }
+        for (int chk = 0; chk < num_planes_to_check; ++chk) {
+            const int       p   = planes_to_check[chk];
+            RestorationInfo rsi = ref_frame_buf->rst_info[p];
+            if (rsi.frame_filters_on) {
+                for (int c_id = 0; c_id < rsi.num_filter_classes; ++c_id) {
+                    if (num_ref_filters >= allowed_num_base_filters) {
+                        break;
+                    }
+
+                    int16_t* match_filter = frame_filter_dictionary +
+                        (num_ref_filters + ref_filter_offset) * dict_stride;
+                    const int16_t* wienerns_filter = const_nsfilter_taps(&rsi.frame_filters, c_id);
+                    for (int i = 0; i < num_feat; ++i) {
+                        match_filter[i] = wienerns_filter[i];
+                    }
+                    ++num_ref_filters;
+                }
+            }
+        }
+    }
+    // ---------------------------------------------------------------------------
+
+    // Sample from the pc-wiener filters for the remaining allowed slots. --------
+    const int shuffled_index[]      = {16, 7,  58, 21, 12, 61, 26, 38, 18, 30, 50, 45, 23, 49, 43, 62,
+                                       42, 54, 27, 36, 17, 44, 32, 34, 4,  24, 52, 31, 37, 11, 33, 19,
+                                       35, 6,  22, 53, 63, 25, 41, 47, 1,  59, 0,  28, 40, 55, 48, 8,
+                                       5,  51, 9,  46, 56, 60, 15, 2,  13, 14, 57, 29, 3,  20, 39, 10};
+    const int num_pc_wiener_filters = num_sampled_pc_wiener_filters(plane, num_ref_filters, num_classes, nopcw);
+    assert(num_pc_wiener_filters >= 0 && num_pc_wiener_filters <= NUM_PC_WIENER_FILTERS);
+
+    assert(cm->translated_pcwiener_filters != NULL);
+    assert(cm->translation_done);
+    for (int pc_wiener_cnt = 0; pc_wiener_cnt < num_pc_wiener_filters; ++pc_wiener_cnt) {
+        int filter_index = shuffled_index[pc_wiener_cnt];
+        assert(filter_index < NUM_PC_WIENER_FILTERS);
+
+        const int16_t* pcwiener_filter = cm->translated_pcwiener_filters + filter_index * MAX_NUM_DICTIONARY_TAPS;
+
+        const int dict_index = ref_filter_offset + num_ref_filters + pc_wiener_cnt;
+        assert(dict_index < max_predictors);
+        if (dict_index >= max_predictors) {
+            break;
+        }
+
+        int16_t* match_filter = frame_filter_dictionary + dict_index * dict_stride;
+        for (int i = 0; i < num_feat; ++i) {
+            match_filter[i] = pcwiener_filter[i];
+        }
+    }
+    // ---------------------------------------------------------------------------
+
+    // One or more match filters are all zeros via calloc. -----------------------
+    // ---------------------------------------------------------------------------
+    return num_ref_filters;
+}
+
+void add_filter_to_dictionary(const WienerNonsepInfo* filter, int class_id,
+                              const WienernsFilterParameters* nsfilter_params, int16_t* frame_filter_dictionary,
+                              int dict_stride, int nopcw) {
+    (void)nopcw;
+    assert(frame_filter_dictionary != NULL);
+    assert(dict_stride > 0);
+    if (class_id == filter->num_classes - 1) {
+        return;
+    }
+    const int filter_index = prev_filters_begin(filter->num_classes) + class_id;
+    assert(filter_index < num_dictionary_slots(filter->num_classes, nopcw));
+    int16_t*       match_filter    = frame_filter_dictionary + filter_index * dict_stride;
+    const int16_t* wienerns_filter = const_nsfilter_taps(filter, class_id);
+    const int      num_feat        = nsfilter_params->ncoeffs;
+    for (int i = 0; i < num_feat; ++i) {
+        match_filter[i] = wienerns_filter[i];
+    }
+}
 
 void av2_alloc_txk_skip_array(CommonModeInfoParams* mi_params, AV2_COMMON* cm) {
     // Allocate based on the MIN_TX_SIZE, which is a 4x4 block.
@@ -641,87 +606,71 @@ void av2_alloc_txk_skip_array(CommonModeInfoParams* mi_params, AV2_COMMON* cm) {
 //  }
 //}
 //
-//void av2_init_txk_skip_array(const AV2_COMMON *cm, int mi_row, int mi_col,
-//                             BLOCK_SIZE bsize, uint8_t value,
-//                             TREE_TYPE tree_type,
-//                             const CHROMA_REF_INFO *chroma_ref_info,
-//                             int plane_start, int plane_end) {
-//  const bool is_chroma_ref = tree_type == SHARED_PART
-//                                 ? chroma_ref_info->is_chroma_ref
-//                             : tree_type == LUMA_PART ? 0
-//                                                      : 1;
-//  for (int plane = plane_start; plane < plane_end; plane++) {
-//    if (plane && !is_chroma_ref) {
-//      break;
-//    }
-//    const int plane_mi_row =
-//        plane ? chroma_ref_info->mi_row_chroma_base : mi_row;
-//    const int plane_mi_col =
-//        plane ? chroma_ref_info->mi_col_chroma_base : mi_col;
-//    const BLOCK_SIZE bsize_base = (tree_type == SHARED_PART && plane)
-//                                      ? chroma_ref_info->bsize_base
-//                                      : bsize;
-//    int stride = cm->mi_params.tx_skip_stride[plane];
-//    int x = (plane_mi_col << MI_SIZE_LOG2) >>
-//            ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
-//    int y = (plane_mi_row << MI_SIZE_LOG2) >>
-//            ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
-//    int row = y >> MIN_TX_SIZE_LOG2;
-//    int col = x >> MIN_TX_SIZE_LOG2;
-//    int blk_w = block_size_wide[bsize_base] >>
-//                ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
-//    int blk_h = block_size_high[bsize_base] >>
-//                ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
-//    blk_w >>= MIN_TX_SIZE_LOG2;
-//    blk_h >>= MIN_TX_SIZE_LOG2;
-//
-//    if (plane && (blk_w == 0 || blk_h == 0) && is_chroma_ref) {
-//      blk_w = blk_w == 0 ? 1 : blk_w;
-//      blk_h = blk_h == 0 ? 1 : blk_h;
-//    }
-//
-//    for (int r = 0; r < blk_h; r++) {
-//      for (int c = 0; c < blk_w; c++) {
-//        uint32_t idx = (row + r) * stride + col + c;
-//        assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
-//        cm->mi_params.tx_skip[plane][idx] = value;
-//      }
-//    }
-//  }
-//}
-//
-//void av2_update_txk_skip_array(const AV2_COMMON *cm, int mi_row, int mi_col,
-//                               TREE_TYPE tree_type,
-//                               const CHROMA_REF_INFO *chroma_ref_info,
-//                               int plane, int blk_row, int blk_col,
-//                               TX_SIZE tx_size) {
-//  blk_row *= 4;
-//  blk_col *= 4;
-//  mi_row = (tree_type == SHARED_PART && plane)
-//               ? chroma_ref_info->mi_row_chroma_base
-//               : mi_row;
-//  mi_col = (tree_type == SHARED_PART && plane)
-//               ? chroma_ref_info->mi_col_chroma_base
-//               : mi_col;
-//  int stride = cm->mi_params.tx_skip_stride[plane];
-//  int tx_w = tx_size_wide[tx_size];
-//  int tx_h = tx_size_high[tx_size];
-//  int cols = tx_w >> MIN_TX_SIZE_LOG2;
-//  int rows = tx_h >> MIN_TX_SIZE_LOG2;
-//  int x = (mi_col << MI_SIZE_LOG2) >>
-//          ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
-//  int y = (mi_row << MI_SIZE_LOG2) >>
-//          ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
-//  x = (x + blk_col) >> MIN_TX_SIZE_LOG2;
-//  y = (y + blk_row) >> MIN_TX_SIZE_LOG2;
-//  for (int r = 0; r < rows; r++) {
-//    uint32_t idx = (y + r) * stride + x;
-//    assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
-//    assert(sizeof(uint8_t) == sizeof(cm->mi_params.tx_skip[plane][idx]));
-//    memset(&cm->mi_params.tx_skip[plane][idx], 1,
-//           cols * sizeof(cm->mi_params.tx_skip[plane][idx]));
-//  }
-//}
+void av2_init_txk_skip_array(const AV2_COMMON* cm, int mi_row, int mi_col, BLOCK_SIZE bsize, uint8_t value,
+                             TREE_TYPE tree_type, const CHROMA_REF_INFO* chroma_ref_info, int plane_start,
+                             int plane_end) {
+    const bool is_chroma_ref = tree_type == SHARED_PART ? chroma_ref_info->is_chroma_ref
+        : tree_type == LUMA_PART                        ? 0
+                                                        : 1;
+    for (int plane = plane_start; plane < plane_end; plane++) {
+        if (plane && !is_chroma_ref) {
+            break;
+        }
+        const int        plane_mi_row = plane ? chroma_ref_info->mi_row_chroma_base : mi_row;
+        const int        plane_mi_col = plane ? chroma_ref_info->mi_col_chroma_base : mi_col;
+        const BLOCK_SIZE bsize_base   = (tree_type == SHARED_PART && plane) ? chroma_ref_info->bsize_base : bsize;
+        int              stride       = cm->mi_params.tx_skip_stride[plane];
+        int              x     = (plane_mi_col << MI_SIZE_LOG2) >> ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
+        int              y     = (plane_mi_row << MI_SIZE_LOG2) >> ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
+        int              row   = y >> MIN_TX_SIZE_LOG2;
+        int              col   = x >> MIN_TX_SIZE_LOG2;
+        int              blk_w = block_size_wide[bsize_base] >> ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
+        int              blk_h = block_size_high[bsize_base] >> ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
+        blk_w >>= MIN_TX_SIZE_LOG2;
+        blk_h >>= MIN_TX_SIZE_LOG2;
+
+        if (plane && (blk_w == 0 || blk_h == 0) && is_chroma_ref) {
+            blk_w = blk_w == 0 ? 1 : blk_w;
+            blk_h = blk_h == 0 ? 1 : blk_h;
+        }
+
+        for (int r = 0; r < blk_h; r++) {
+            for (int c = 0; c < blk_w; c++) {
+                uint32_t idx = (row + r) * stride + col + c;
+                assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
+                cm->mi_params.tx_skip[plane][idx] = value;
+            }
+        }
+    }
+}
+
+// Per-TU tx_skip setter (AVM parity): marks one transform block's 4x4 cells as skipped (value 1).
+// Ported from AVM for the SVT LR tx_skip populate — inter blocks split into multiple TUs, each with
+// its own eob, so PC-Wiener classification needs per-TU granularity (a per-block eob[0] approximation
+// desyncs vs the decoder on inter frames).
+void av2_update_txk_skip_array(const AV2_COMMON* cm, int mi_row, int mi_col, TREE_TYPE tree_type,
+                               const CHROMA_REF_INFO* chroma_ref_info, int plane, int blk_row, int blk_col,
+                               TX_SIZE tx_size) {
+    blk_row *= 4;
+    blk_col *= 4;
+    mi_row     = (tree_type == SHARED_PART && plane) ? chroma_ref_info->mi_row_chroma_base : mi_row;
+    mi_col     = (tree_type == SHARED_PART && plane) ? chroma_ref_info->mi_col_chroma_base : mi_col;
+    int stride = cm->mi_params.tx_skip_stride[plane];
+    int tx_w   = tx_size_wide[tx_size];
+    int tx_h   = tx_size_high[tx_size];
+    int cols   = tx_w >> MIN_TX_SIZE_LOG2;
+    int rows   = tx_h >> MIN_TX_SIZE_LOG2;
+    int x      = (mi_col << MI_SIZE_LOG2) >> ((plane == 0) ? 0 : cm->seq_params.subsampling_x);
+    int y      = (mi_row << MI_SIZE_LOG2) >> ((plane == 0) ? 0 : cm->seq_params.subsampling_y);
+    x          = (x + blk_col) >> MIN_TX_SIZE_LOG2;
+    y          = (y + blk_row) >> MIN_TX_SIZE_LOG2;
+    for (int r = 0; r < rows; r++) {
+        uint32_t idx = (y + r) * stride + x;
+        assert(idx < cm->mi_params.tx_skip_buf_size[plane]);
+        assert(sizeof(uint8_t) == sizeof(cm->mi_params.tx_skip[plane][idx]));
+        memset(&cm->mi_params.tx_skip[plane][idx], 1, cols * sizeof(cm->mi_params.tx_skip[plane][idx]));
+    }
+}
 
 uint8_t av2_get_txk_skip(const AV2_COMMON* cm, int mi_row, int mi_col, TREE_TYPE tree_type,
                          const CHROMA_REF_INFO* chroma_ref_info, int plane, int blk_row, int blk_col) {

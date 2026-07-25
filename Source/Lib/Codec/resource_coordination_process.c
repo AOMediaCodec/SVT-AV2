@@ -553,6 +553,9 @@ void av2_fill_sequence_header_defaults(SequenceHeader* p, SequenceControlSet* sc
     p->cfl_ds_filter_index              = scs->cfl_ds_filter_decided ? scs->cfl_ds_filter_index_auto : 0;
     p->max_pb_aspect_ratio_log2_m1      = 2;
     p->enable_cdef                      = (uint8_t)(scs->seq_header.cdef_level != 0);
+    p->enable_restoration               = scs->seq_header.enable_restoration;
+    p->lr_tools_disable_mask[0]         = 0;
+    p->lr_tools_disable_mask[1]         = DEF_UV_LR_TOOLS_DISABLE_MASK;
     p->enable_cdef_on_skip_txfm         = (uint8_t)CDEF_ON_SKIP_TXFM_ALWAYS_ON;
     p->df_par_bits_minus2               = 1;
     p->equal_ac_dc_q                    = 1;

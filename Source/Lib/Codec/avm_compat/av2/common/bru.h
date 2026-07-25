@@ -294,36 +294,34 @@ static INLINE int bru_is_sb_active(const AV2_COMMON* cm, const int mi_col, const
 //         (!on_partion_border);
 //}
 //
-///* Check if all the pixels in the Rect are available */
-//static INLINE bool is_ru_bru_skip(const AV2_COMMON *cm, AV2PixelRect *ru_rect) {
-//  if (!cm->bru.enabled) return 0;
-//  // convert to mi unit
-//  // make sure all units are in luma mi size
-//  const int sb_mi_size = cm->seq_params.mib_size;
-//  const int mib_size_log2 = cm->seq_params.mib_size_log2;
-//  bool bru_skip = true;
-//  // adjust height and width according to frame size
-//  const int mi_sb_x_start = (ru_rect->left >> (MI_SIZE_LOG2 + mib_size_log2))
-//                            << mib_size_log2;
-//  const int mi_sb_y_start = (ru_rect->top >> (MI_SIZE_LOG2 + mib_size_log2))
-//                            << mib_size_log2;
-//  const int mi_sb_x_end =
-//      ((ru_rect->right - 1) >> (MI_SIZE_LOG2 + mib_size_log2)) << mib_size_log2;
-//  const int mi_sb_y_end =
-//      ((ru_rect->bottom - 1) >> (MI_SIZE_LOG2 + mib_size_log2))
-//      << mib_size_log2;
-//  for (int mi_row = mi_sb_y_start; mi_row <= mi_sb_y_end;
-//       mi_row += sb_mi_size) {
-//    for (int mi_col = mi_sb_x_start; mi_col <= mi_sb_x_end;
-//         mi_col += sb_mi_size) {
-//      if (bru_is_sb_active(cm, mi_col, mi_row)) {
-//        bru_skip = false;
-//        return bru_skip;
-//      }
-//    }
-//  }
-//  return bru_skip;
-//}
+/* Check if all the pixels in the Rect are available */
+// NOTE: BRU LR code is ported/compiled in for AVM code-parity, but the BRU
+// feature switch (cm->bru.enabled) is hardcoded 0 in SVT (no bridge frames),
+// so this early-returns 0 (never skips) — a runtime no-op. Bit-exact.
+static INLINE bool is_ru_bru_skip(const AV2_COMMON* cm, AV2PixelRect* ru_rect) {
+    if (!cm->bru.enabled) {
+        return 0;
+    }
+    // convert to mi unit
+    // make sure all units are in luma mi size
+    const int sb_mi_size    = cm->seq_params.mib_size;
+    const int mib_size_log2 = cm->seq_params.mib_size_log2;
+    bool      bru_skip      = true;
+    // adjust height and width according to frame size
+    const int mi_sb_x_start = (ru_rect->left >> (MI_SIZE_LOG2 + mib_size_log2)) << mib_size_log2;
+    const int mi_sb_y_start = (ru_rect->top >> (MI_SIZE_LOG2 + mib_size_log2)) << mib_size_log2;
+    const int mi_sb_x_end   = ((ru_rect->right - 1) >> (MI_SIZE_LOG2 + mib_size_log2)) << mib_size_log2;
+    const int mi_sb_y_end   = ((ru_rect->bottom - 1) >> (MI_SIZE_LOG2 + mib_size_log2)) << mib_size_log2;
+    for (int mi_row = mi_sb_y_start; mi_row <= mi_sb_y_end; mi_row += sb_mi_size) {
+        for (int mi_col = mi_sb_x_start; mi_col <= mi_sb_x_end; mi_col += sb_mi_size) {
+            if (bru_is_sb_active(cm, mi_col, mi_row)) {
+                bru_skip = false;
+                return bru_skip;
+            }
+        }
+    }
+    return bru_skip;
+}
 ///* Return the number of active region */
 //static AVM_INLINE int bru_get_num_of_active_region(const AV2_COMMON *const cm) {
 //  if (cm->bru.enabled) {

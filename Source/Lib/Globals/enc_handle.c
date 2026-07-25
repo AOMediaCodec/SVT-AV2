@@ -1070,7 +1070,6 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
 
     ref_pic_buf_desc_init_data.border              = scs->border;
     ref_pic_buf_desc_init_data.split_mode          = false;
-    ref_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     ref_pic_buf_desc_init_data.mfmv                = 0;
     ref_pic_buf_desc_init_data.is_16bit_pipeline   = false;
     ref_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
@@ -1082,7 +1081,6 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
     quart_pic_buf_desc_init_data.buffer_enable_mask  = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
     quart_pic_buf_desc_init_data.border              = scs->b64_size >> 1;
     quart_pic_buf_desc_init_data.split_mode          = false;
-    quart_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     quart_pic_buf_desc_init_data.mfmv                = 0;
     quart_pic_buf_desc_init_data.is_16bit_pipeline   = false;
     quart_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
@@ -1094,7 +1092,6 @@ static int create_pa_ref_buf_descs(EncHandle* enc_handle_ptr) {
     sixteenth_pic_buf_desc_init_data.buffer_enable_mask  = allintra ? 0 : PICTURE_BUFFER_DESC_LUMA_MASK;
     sixteenth_pic_buf_desc_init_data.border              = scs->b64_size >> 2;
     sixteenth_pic_buf_desc_init_data.split_mode          = false;
-    sixteenth_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     sixteenth_pic_buf_desc_init_data.mfmv                = 0;
     sixteenth_pic_buf_desc_init_data.is_16bit_pipeline   = false;
     sixteenth_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
@@ -1139,7 +1136,6 @@ static int create_tpl_ref_buf_descs(EncHandle* enc_handle_ptr) {
     ref_pic_buf_desc_init_data.mfmv              = 0;
     ref_pic_buf_desc_init_data.is_16bit_pipeline = false;
 
-    ref_pic_buf_desc_init_data.rest_units_per_tile = 0; // rest not needed in tpl scs->rest_units_per_tile;
     ref_pic_buf_desc_init_data.sb_total_count      = scs->sb_total_count;
 
     eb_tpl_ref_obj_ect_desc_init_data_structure.reference_picture_desc_init_data = ref_pic_buf_desc_init_data;
@@ -1173,7 +1169,6 @@ static int create_ref_buf_descs(EncHandle* enc_handle_ptr) {
     ref_pic_buf_desc_init_data.bit_depth           = scs->encoder_bit_depth;
     ref_pic_buf_desc_init_data.color_format        = scs->static_config.encoder_color_format;
     ref_pic_buf_desc_init_data.buffer_enable_mask  = PICTURE_BUFFER_DESC_FULL_MASK;
-    ref_pic_buf_desc_init_data.rest_units_per_tile = scs->rest_units_per_tile;
     ref_pic_buf_desc_init_data.sb_total_count      = scs->b64_total_count;
     uint16_t padding                               = scs->super_block_size + 32;
     if (scs->static_config.resize_mode > RESIZE_NONE) {
@@ -1461,7 +1456,6 @@ SVT_API SvtErrorType svt_av2_enc_init(SvtComponentType* svt_enc_component) {
         // The restoration assumes only 1 tile is used, so only allocate for 1 tile... see svt_av2_alloc_restoration_struct()
         PictureControlSet* pcs =
             (PictureControlSet*)enc_handle_ptr->picture_control_set_pool_ptr->wrapper_ptr_pool[0]->object_ptr;
-        scs->rest_units_per_tile = pcs->rst_info[0 /*Y-plane*/].units_per_tile;
         scs->b64_total_count     = pcs->b64_total_count;
         create_ref_buf_descs(enc_handle_ptr);
         if (scs->tpl) {
@@ -3752,10 +3746,6 @@ static void set_param_based_on_input(SequenceControlSet* scs) {
         scs->enable_dec_order = 0;
     }
 #endif
-    // 1: Use boundary pixels in restoration filter search.
-    // 0: Do not use boundary pixels in the restoration filter search.
-    scs->use_boundaries_in_rest_search = 0;
-
     svt_aom_set_mfmv_config(scs);
 
     scs->list0_only_base = scs->static_config.enc_mode > ENC_M2;

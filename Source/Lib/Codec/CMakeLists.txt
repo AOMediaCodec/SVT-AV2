@@ -266,10 +266,8 @@ set(all_files
         resource_coordination_results.h
         rest_process.c
         rest_process.h
-        restoration.c
-        restoration.h
-        restoration_pick.c
-        restoration_pick.h
+        enc_rest.c
+        enc_rest.h
         segmentation.c
         segmentation.h
         segmentation_params.c
@@ -315,6 +313,11 @@ set(avm_compat_files
         avm_compat/av2/common/blockd.h
         avm_compat/av2/common/cfl.c
         avm_compat/av2/common/cfl.h
+        avm_compat/av2/common/restoration.c
+        avm_compat/av2/common/restoration.h
+        avm_compat/third_party/vector/vector.c
+        avm_compat/third_party/vector/vector.h
+        avm_compat/av2/common/pc_wiener_filters.h
         avm_compat/av2/common/mvref_common.c
         avm_compat/av2/common/mvref_common.h
         avm_compat/av2/common/common.h
@@ -428,6 +431,9 @@ set(avm_compat_files
         avm_compat/av2/encoder/pickcdef.c
         avm_compat/av2/encoder/pickccso.h
         avm_compat/av2/encoder/pickccso.c
+        avm_compat/av2/encoder/pickrst.c
+        avm_compat/av2/encoder/pickrst.h
+        avm_compat/av2/encoder/speed_features.h
         avm_compat/av2/common/av2_loopfilter.h
         avm_compat/av2/common/av2_loopfilter.c
         avm_compat/avm_dsp/loopfilter.h

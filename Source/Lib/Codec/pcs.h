@@ -25,8 +25,8 @@
 #include "noise_model.h"
 #include "segmentation_params.h"
 #include "av1_structs.h"
-#include "avm_compat/av2/common/cdef.h" // CDEF_PRI/SEC_STRENGTHS, TOTAL_STRENGTHS
-#include "avm_compat/av2/common/cdef_block.h" // CDEF_NBLOCKS
+#include "avm_compat/av2/common/cdef.h"
+#include "avm_compat/av2/common/cdef_block.h"
 #include "av1_common.h"
 
 #include "av1me.h"
@@ -208,6 +208,8 @@ typedef struct PictureControlSet {
     uint16_t*    dlf_shadow_recon[3];
     uint16_t*    dlf_shadow_src[3];
     uint16_t*    dlf_shadow_bak[3];
+    uint16_t*    lr_shadow_recon[3];
+    uint16_t*    lr_shadow_src[3];
     uint32_t     tot_seg_searched_rest;
     Handle       rest_search_mutex;
     uint16_t     rest_segments_total_count;
@@ -365,9 +367,7 @@ typedef struct PictureControlSet {
     PictureBufferDesc* temp_lf_recon_pic;
     PictureBufferDesc* temp_lf_recon_pic_16bit;
 
-    RestUnitSearchInfo* rusi_picture[3]; // for 3 planes
-
-    RestorationInfo rst_info[MAX_PLANES];
+    Sv1RestorationInfo rst_info[MAX_PLANES];
     // rst_end_stripe[i] is one more than the index of the bottom stripe
     // for tile row i.
     int32_t  rst_end_stripe[MAX_TILE_ROWS];
@@ -682,6 +682,7 @@ typedef struct PictureParentControlSet {
     ObjectWrapper*             output_stream_wrapper_ptr;
     Av1Common*                 av1_cm;
     AV2_COMMON*                av2_cm;
+    WnFilterCtrls              wn_filter_ctrls;
 
     uint8_t hbd_md;
 

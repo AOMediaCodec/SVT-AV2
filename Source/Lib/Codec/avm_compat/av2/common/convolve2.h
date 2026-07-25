@@ -12,8 +12,8 @@
 
 #ifndef AVM_AV2_COMMON_CONVOLVE2_H_
 #define AVM_AV2_COMMON_CONVOLVE2_H_
+#include <string.h>
 #include "av2/common/filter.h"
-#include "av2/common/blockd.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,99 +21,105 @@ extern "C" {
 
 /* clang-format off */
 
-// typedef struct ConvolveParams {
-//   int do_average;
-//   CONV_BUF_TYPE *dst;
-//   int dst_stride;
-//   int round_0;
-//   int round_1;
-//   int plane;
-//   int is_compound;
-//   int fwd_offset;
-//   int bck_offset;
-// } ConvolveParams;
+typedef uint16_t CONV_BUF_TYPE;
+
+typedef struct ConvolveParams {
+  int            ref;
+  int            do_average;
+  CONV_BUF_TYPE *dst;
+  int            dst_stride;
+  int            round_0;
+  int            round_1;
+  int            plane;
+  int            is_compound;
+  int            use_jnt_comp_avg;
+  int            fwd_offset;
+  int            bck_offset;
+  int            use_dist_wtd_comp_avg;
+} ConvolveParams;
 //
 // typedef struct WienerConvolveParams {
 //   int round_0;
 //   int round_1;
 // } WienerConvolveParams;
 //
-// #define NONSEP_ROW_ID 0
-// #define NONSEP_COL_ID 1
-// #define NONSEP_BUF_POS 2
+#define NONSEP_ROW_ID 0
+#define NONSEP_COL_ID 1
+#define NONSEP_BUF_POS 2
+
+static INLINE int16_t clip_base(int16_t x, int bit_depth) {
+  (void)bit_depth;
+  return x;
+}
 //
-// static INLINE int16_t clip_base(int16_t x, int bit_depth) {
-//   (void)bit_depth;
-//   return x;
-// }
+typedef struct NonsepFilterConfig {
+  int prec_bits;
+  int num_pixels;
+  int num_pixels2;
+  const int (*config)[3];
+  const int (*config2)[3];
+  int strict_bounds;
+  int subtract_center;
+
+  // Symmetry can be derived from the config but convenient to have
+  // explicitly specified
+  int asymmetric;   // number of pixels that are asymmetric in config; the value
+                    // is always equal to zero since luma filter is symmetric in
+                    // AV2
+  int asymmetric2;  // number of pixels that are asymmetric in config2
+} NonsepFilterConfig;
 //
-// typedef struct NonsepFilterConfig {
-//   int prec_bits;
-//   int num_pixels;
-//   int num_pixels2;
-//   const int (*config)[3];
-//   const int (*config2)[3];
-//   int strict_bounds;
-//   int subtract_center;
+static INLINE int config2ncoeffs(const NonsepFilterConfig *config, int *ncoeff,
+                                 int *ncoeff2) {
+  int nc, nc2;
+  int symmetric = (config->num_pixels & ~1) - config->asymmetric;
+  int symmetric2 = (config->num_pixels2 & ~1) - config->asymmetric2;
+  nc = (config->num_pixels & ~1) - (symmetric >> 1);
+  nc2 = (config->num_pixels2 & ~1) - (symmetric2 >> 1);
+  if (ncoeff) *ncoeff = nc;
+  if (ncoeff2) *ncoeff2 = nc2;
+  return (nc + nc2);
+}
 //
-//   // Symmetry can be derived from the config but convenient to have
-//   // explicitly specified
-//   int asymmetric;   // number of pixels that are asymmetric in config; the value
-//                     // is always equal to zero since luma filter is symmetric in
-//                     // AV2
-//   int asymmetric2;  // number of pixels that are asymmetric in config2
-// } NonsepFilterConfig;
+static INLINE int config2ncoeffs_select(const NonsepFilterConfig *config,
+                                        const int *select, int *ncoeff,
+                                        int *ncoeff2) {
+  int nc, nc2;
+  int symmetric = (config->num_pixels & ~1) - config->asymmetric;
+  int symmetric2 = (config->num_pixels2 & ~1) - config->asymmetric2;
+  nc = (config->num_pixels & ~1) - (symmetric >> 1);
+  nc2 = (config->num_pixels2 & ~1) - (symmetric2 >> 1);
+  int ncs = 0, ncs2 = 0;
+  for (int i = 0; i < nc; ++i)
+    if (select[i]) ncs++;
+  for (int i = nc; i < nc2; ++i)
+    if (select[i]) ncs2++;
+  if (ncoeff) *ncoeff = ncs;
+  if (ncoeff2) *ncoeff2 = ncs2;
+  return (ncs + ncs2);
+}
 //
-// static INLINE int config2ncoeffs(const NonsepFilterConfig *config, int *ncoeff,
-//                                  int *ncoeff2) {
-//   int nc, nc2;
-//   int symmetric = (config->num_pixels & ~1) - config->asymmetric;
-//   int symmetric2 = (config->num_pixels2 & ~1) - config->asymmetric2;
-//   nc = (config->num_pixels & ~1) - (symmetric >> 1);
-//   nc2 = (config->num_pixels2 & ~1) - (symmetric2 >> 1);
-//   if (ncoeff) *ncoeff = nc;
-//   if (ncoeff2) *ncoeff2 = nc2;
-//   return (nc + nc2);
-// }
-//
-// static INLINE int config2ncoeffs_select(const NonsepFilterConfig *config,
-//                                         const int *select, int *ncoeff,
-//                                         int *ncoeff2) {
-//   int nc, nc2;
-//   int symmetric = (config->num_pixels & ~1) - config->asymmetric;
-//   int symmetric2 = (config->num_pixels2 & ~1) - config->asymmetric2;
-//   nc = (config->num_pixels & ~1) - (symmetric >> 1);
-//   nc2 = (config->num_pixels2 & ~1) - (symmetric2 >> 1);
-//   int ncs = 0, ncs2 = 0;
-//   for (int i = 0; i < nc; ++i)
-//     if (select[i]) ncs++;
-//   for (int i = nc; i < nc2; ++i)
-//     if (select[i]) ncs2++;
-//   if (ncoeff) *ncoeff = ncs;
-//   if (ncoeff2) *ncoeff2 = ncs2;
-//   return (ncs + ncs2);
-// }
-//
-// // Nonseparable convolution.
-// void av2_convolve_nonsep_blk4x4_highbd(const uint16_t *dgd, int width,
-//                                        int height, int stride,
-//                                        const NonsepFilterConfig *config,
-//                                        const int16_t *filter, uint16_t *dst,
-//                                        int dst_stride, int bit_depth);
-// void av2_convolve_nonsep_blk8x8_highbd(const uint16_t *dgd, int width,
-//                                        int height, int stride,
-//                                        const NonsepFilterConfig *config,
-//                                        const int16_t *filter, uint16_t *dst,
-//                                        int dst_stride, int bit_depth);
-//
-// // Nonseparable convolution with dual input planes - used for cross component
-// // filtering.
-// void av2_convolve_nonsep_dual_highbd(const uint16_t *dgd, int width, int height,
-//                                      int stride, const uint16_t *dgd2,
-//                                      int stride2,
-//                                      const NonsepFilterConfig *config,
-//                                      const int16_t *filter, uint16_t *dst,
-//                                      int dst_stride, int bit_depth);
+// Nonseparable convolution.
+void av2_convolve_nonsep_blk4x4_highbd(const uint16_t *dgd, int width,
+                                       int height, int stride,
+                                       const NonsepFilterConfig *config,
+                                       const int16_t *filter, uint16_t *dst,
+                                       int dst_stride, int bit_depth);
+void av2_convolve_nonsep_blk8x8_highbd(const uint16_t *dgd, int width,
+                                       int height, int stride,
+                                       const NonsepFilterConfig *config,
+                                       const int16_t *filter, uint16_t *dst,
+                                       int dst_stride, int bit_depth);
+
+// Nonseparable convolution with dual input planes - used for cross component
+// filtering.
+void av2_convolve_nonsep_dual_highbd(const uint16_t *dgd, int width, int height,
+                                     int stride, const uint16_t *dgd2,
+                                     int stride2,
+                                     const NonsepFilterConfig *config,
+                                     const int16_t *filter, uint16_t *dst,
+                                     int dst_stride, int bit_depth);
+
 //
 #define ROUND0_BITS 3
 #define COMPOUND_ROUND1_BITS 7
@@ -192,35 +198,34 @@ void av2_highbd_convolve_2d_facade(const uint16_t *src8, int src_stride,
                                    int scaled, ConvolveParams *conv_params,
                                    int bd, int is_intrabc);
 
+// Updates the line buffers holding sums of features that in turn enable
+// box-filtering of features. Accomplishes the first step of the update by
+// subtracting the contribution of the out-of-scope line.
+void prepare_feature_sum_bufs_c(int *feature_sum_buffers[],
+                                int16_t *feature_line_buffers[],
+                                int feature_length, int buffer_row,
+                                int col_begin, int col_end, int buffer_col);
+
+// Updates the line buffers holding sums of features that in turn enable
+// box-filtering of features. Accomplishes the second step of the update by
+// adding the contribution of the newly in-scope line.
+void update_feature_sum_bufs_c(int *feature_sum_buffers[],
+                               int16_t *feature_line_buffers[],
+                               int feature_length, int buffer_row,
+                               int col_begin, int col_end, int buffer_col);
+
+// Calculates horizontal/vertical/diagonal/anti-diagonal gradients over a line
+// and stores the results in associated line buffers. See CWG-C016 contribution
+// for details.
+void calc_gradient_in_various_directions_c(int16_t *feature_line_buffers[],
+                                           int row, int buffer_row,
+                                           const uint16_t *dgd, int dgd_stride,
+                                           int width, int col_begin,
+                                           int col_end, int feature_length,
+                                           int buffer_col);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif
-//
-// // Updates the line buffers holding sums of features that in turn enable
-// // box-filtering of features. Accomplishes the first step of the update by
-// // subtracting the contribution of the out-of-scope line.
-// void prepare_feature_sum_bufs_c(int *feature_sum_buffers[],
-//                                 int16_t *feature_line_buffers[],
-//                                 int feature_length, int buffer_row,
-//                                 int col_begin, int col_end, int buffer_col);
-//
-// // Updates the line buffers holding sums of features that in turn enable
-// // box-filtering of features. Accomplishes the second step of the update by
-// // adding the contribution of the newly in-scope line.
-// void update_feature_sum_bufs_c(int *feature_sum_buffers[],
-//                                int16_t *feature_line_buffers[],
-//                                int feature_length, int buffer_row,
-//                                int col_begin, int col_end, int buffer_col);
-//
-// // Calculates horizontal/vertical/diagonal/anti-diagonal gradients over a line
-// // and stores the results in associated line buffers. See CWG-C016 contribution
-// // for details.
-// void calc_gradient_in_various_directions_c(int16_t *feature_line_buffers[],
-//                                            int row, int buffer_row,
-//                                            const uint16_t *dgd, int dgd_stride,
-//                                            int width, int col_begin,
-//                                            int col_end, int feature_length,
-//                                            int buffer_col);
-//
 /* clang-format on */
 #endif // AVM_AV2_COMMON_CONVOLVE2_H_

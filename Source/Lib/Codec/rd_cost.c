@@ -15,6 +15,7 @@
 ***************************************/
 #include "rd_cost.h"
 #include "common_utils.h"
+#include "avm_compat/av2/common/cost.h" // av2_cost_literal
 #include "aom_dsp_rtcd.h"
 #include "svt_log.h"
 #include "enc_inter_prediction.h"

@@ -44,24 +44,19 @@ target_sources(
   PUBLIC highbd_intra_prediction_neon.c
   PUBLIC highbd_inv_txfm_neon.c
   PUBLIC highbd_jnt_convolve_neon.c
-  PUBLIC highbd_pickrst_neon.c
   PUBLIC highbd_quantize_neon.c
   PUBLIC highbd_sse_neon.c
   PUBLIC highbd_subtract_block_neon.c
   PUBLIC highbd_variance_neon.c
   PUBLIC highbd_warp_plane_neon.c
-  PUBLIC highbd_wiener_convolve_neon.c
   PUBLIC inter_prediction_neon.c
   PUBLIC intra_prediction_neon.c
   PUBLIC itx.S
   PUBLIC mem_neon.c
   PUBLIC pack_unpack_intrin_neon.c
   PUBLIC pic_analysis_neon.c
-  PUBLIC pickrst_neon.c
   PUBLIC picture_operators_intrinsic_neon.c
-  PUBLIC restoration_pick_neon.c
   PUBLIC sad_neon.c
-  PUBLIC selfguided_neon.c
   PUBLIC sse_neon.c
   PUBLIC subtract_block_neon.c
   PUBLIC temporal_filtering_neon.c
@@ -69,8 +64,7 @@ target_sources(
   PUBLIC upsampled_pred_neon.c
   PUBLIC variance_neon.c
   PUBLIC warp_plane_neon.c
-  PUBLIC wedge_utils_neon.c
-  PUBLIC wiener_convolve_neon.c)
+  PUBLIC wedge_utils_neon.c)
 
 target_include_directories(
   ASM_NEON

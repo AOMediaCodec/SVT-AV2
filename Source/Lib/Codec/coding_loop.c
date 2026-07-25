@@ -13,6 +13,7 @@
 
 #include "coding_loop.h"
 #include "utility.h"
+#include "enc_rest.h"
 #include "rd_cost.h"
 #include "deblocking_filter.h"
 #include "pic_operators.h"
@@ -536,6 +537,11 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
     *output_blk_ptr     = &sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt];
     svt_aom_move_blk_data(pcs, ctx, src_cu, dst_cu);
     sb_ptr->final_blk_arr[sb_ptr->final_blk_cnt++].av1xd = sb_ptr->av1xd;
+
+    // Loop-restoration tx-skip map: set this block's per-4x4 flags
+    if (pcs->ppcs->enable_restoration && cm->mi_params.tx_skip[0]) {
+        svt_aom_lr_set_block_txskip(cm, dst_cu, ctx->blk_org_y >> MI_SIZE_LOG2, ctx->blk_org_x >> MI_SIZE_LOG2);
+    }
 
     // MFMV Update
     // scs->mfmv_enabled is related to memory allocation. Currently MFMV is always signalled true in the

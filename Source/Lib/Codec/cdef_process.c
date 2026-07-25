@@ -200,7 +200,6 @@ void* svt_aom_cdef_kernel(void* input_ptr) {
             pcs->rest_segments_row_count    = scs->rest_segment_row_count;
             pcs->rest_segments_total_count = (uint16_t)(pcs->rest_segments_column_count * pcs->rest_segments_row_count);
             pcs->tot_seg_searched_rest     = 0;
-            pcs->ppcs->av1_cm->use_boundaries_in_rest_search = scs->use_boundaries_in_rest_search;
             pcs->rest_extend_flag[0]                         = false;
             pcs->rest_extend_flag[1]                         = false;
             pcs->rest_extend_flag[2]                         = false;

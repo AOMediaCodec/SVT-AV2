@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include "definitions.h"
 #include "md_process.h"
+#include "avm_compat/av2/common/cost.h" // av2_cost_literal
 #include "aom_dsp_rtcd.h"
 
 #define DIVIDE_AND_ROUND(x, y) (((x) + ((y) >> 1)) / (y))
