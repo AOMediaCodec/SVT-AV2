@@ -983,7 +983,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         svt_av2_fast_rate(pcs, ctx, cand_bf);
         uint64_t fast_rate    = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
 
-#if 1  //CHKN-WP-TEMP
+#if 0  //CHKN-WP-TEMP
         if(cand_bf->cand->mbmi.mode==WARP_NEWMV || cand_bf->cand->mbmi.mode==WARPMV)
         {
             cand_bf->fast_luma_rate =  fast_rate = 0;
@@ -5708,11 +5708,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     MACROBLOCK* const  x    = ctx->av2x;
     MACROBLOCKD* const xd   = &x->e_mbd;
 
-    //if(pcs->picture_number==1 && 
-    //    ctx->av2x->e_mbd.mi_row==0 && ctx->av2x->e_mbd.mi_col==8   &&
-    //    xd->mi[0]->sb_type[xd->tree_type == CHROMA_PART] == BLOCK_8X32) {
-    //        //printf("debug: reached the inter prediction function for this block \n");
-    //}
+
 
 
     //each blk takes a clean snapshot of the warp_param_bank at the start of the block before beeing updated below
@@ -5788,9 +5784,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
 
     svt_aom_init_xd(pcs, ctx);
 
-    //if(pcs->picture_number==16 && ctx->av2x->e_mbd.mi_row==36 && ctx->av2x->e_mbd.mi_col==4 && ctx->blk_geom->bsize==BLOCK_16X16){
-    //    printf("debug:  \n");
-    //}
 
 
     if (!ctx->shut_fast_rate) {
@@ -6991,10 +6984,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
                                      ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
                                                                           : ctx->rdmult_sb[SVT_8_BIT_MD];
-    //if(pcs->picture_number==1 && pc_tree->bsize == SV1_BLOCK_64X64 && mi_row == 0 && mi_col == 0)
-    //    printf("debug\n");
-    //if(pcs->picture_number==1 && pc_tree->bsize == SV1_BLOCK_32X32 && mi_row == 0 && mi_col == 32/4)
-    //    printf("debug\n");
+
     
      WARP_PARAM_BANK warp_bank_before_shapes = ctx->av2x->e_mbd.warp_param_bank;
 

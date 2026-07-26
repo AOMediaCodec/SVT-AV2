@@ -2238,9 +2238,6 @@ SvtErrorType svt_aom_inter_pu_prediction_av1(uint8_t hbd_md, ModeDecisionContext
     //ctx->mds_do_chroma = 1;
     int use_av2_inter_prediction = 1;
 
-    //if(pcs->picture_number==4 &&  ctx->blk_org_x==52*4 && ctx->blk_org_y==0*4 && ctx->blk_geom->bsize==BLOCK_16X16 && cand_bf->cand->mbmi.mode == WARP_NEWMV){       
-   //     printf("debug: reached the inter prediction function for this block \n");
-   // }
 
     if (use_av2_inter_prediction) {
         ModeDecisionCandidate* const cand = cand_bf->cand;
