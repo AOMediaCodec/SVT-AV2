@@ -434,11 +434,15 @@ static int alloc_mi(CommonModeInfoParams* mi_params, AV2_COMMON* cm, int height)
         //mi_params->mi_alloc_sub =
         //    avm_calloc(alloc_mi_size, sizeof(*mi_params->mi_alloc_sub));
         SVT_CALLOC_ARRAY(mi_params->mi_alloc_sub, alloc_mi_size);
-        if (!mi_params->mi_alloc_sub) return 1;
+        if (!mi_params->mi_alloc_sub) {
+            return 1;
+        }
         //mi_params->submi_grid_base = (SUBMB_INFO **)avm_calloc(
         //    mi_grid_size, sizeof(*mi_params->submi_grid_base));
         SVT_CALLOC_ARRAY(mi_params->submi_grid_base, mi_grid_size);
-        if (!mi_params->submi_grid_base) return 1;
+        if (!mi_params->submi_grid_base) {
+            return 1;
+        }
         /* mi_params->tx_type_map =
              avm_calloc(mi_grid_size, sizeof(*mi_params->tx_type_map));*/
         SVT_CALLOC_ARRAY(mi_params->tx_type_map, mi_grid_size);

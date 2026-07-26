@@ -646,67 +646,53 @@ static int cost_prediction_mode(const ModeCosts* const mode_costs, PREDICTION_MO
 
 // TODO: enable when warp delta is added
 // Compute the cost of a single warp-delta parameter.
- int cost_warp_delta_param(int index, int coded_value,
-   const ModeCosts* mode_costs,
-   int max_coded_index) {
-   assert(2 <= index && index <= 5);
-   int index_type = (index == 2 || index == 5) ? 0 : 1;
-   int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
-   int cost =
-       mode_costs
-       ->warp_delta_param_cost[index_type][coded_value >= coded_value_low_max
-       ? coded_value_low_max
-       : coded_value];
+int cost_warp_delta_param(int index, int coded_value, const ModeCosts* mode_costs, int max_coded_index) {
+    assert(2 <= index && index <= 5);
+    int index_type          = (index == 2 || index == 5) ? 0 : 1;
+    int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
+    int cost = mode_costs->warp_delta_param_cost[index_type][coded_value >= coded_value_low_max ? coded_value_low_max
+                                                                                                : coded_value];
 
-   if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW &&
-       coded_value >= coded_value_low_max) {
-       cost += mode_costs->warp_delta_param_high_cost[index_type][coded_value - 7];
-   }
+    if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW && coded_value >= coded_value_low_max) {
+        cost += mode_costs->warp_delta_param_high_cost[index_type][coded_value - 7];
+    }
 
-   return cost;
+    return cost;
 }
 
-int av2_cost_warp_delta(const AV2_COMMON* cm, const MACROBLOCKD* xd,
-   const MB_MODE_INFO* mbmi,
-   //const MB_MODE_INFO_EXT* mbmi_ext,
-   const ModeCosts* mode_costs) {
-   (void)xd;
-   assert(allow_warp_parameter_signaling(cm, mbmi));
-   const WarpedMotionParams* params = &mbmi->wm_params[0];
-   WarpedMotionParams base_params;
+int av2_cost_warp_delta(const AV2_COMMON* cm, const MACROBLOCKD* xd, const MB_MODE_INFO* mbmi,
+                        //const MB_MODE_INFO_EXT* mbmi_ext,
+                        const ModeCosts* mode_costs) {
+    (void)xd;
+    assert(allow_warp_parameter_signaling(cm, mbmi));
+    const WarpedMotionParams* params = &mbmi->wm_params[0];
+    WarpedMotionParams        base_params;
 
-   av2_get_warp_base_params(
-       cm, mbmi, &base_params, NULL,
-       xd->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)]);
+    av2_get_warp_base_params(cm, mbmi, &base_params, NULL, xd->warp_param_stack[av2_ref_frame_type(mbmi->ref_frame)]);
 
-   // The RDO stage should not give us a model which is not warpable.
-   // Such models can still be signalled, but are effectively useless
-   // as we'll just fall back to translational motion
-   assert(!params->invalid);
+    // The RDO stage should not give us a model which is not warpable.
+    // Such models can still be signalled, but are effectively useless
+    // as we'll just fall back to translational motion
+    assert(!params->invalid);
 
-   int step_size = 0;
-   int max_coded_index = 0;
-   get_warp_model_steps(mbmi, &step_size, &max_coded_index);
+    int step_size       = 0;
+    int max_coded_index = 0;
+    get_warp_model_steps(mbmi, &step_size, &max_coded_index);
 
-   int rate = 0;
+    int rate = 0;
 
-   rate +=
-       mode_costs
-       ->warp_precision_idx_cost[mbmi->sb_type[xd->tree_type == CHROMA_PART]]
-       [mbmi->warp_precision_idx];
+    rate += mode_costs->warp_precision_idx_cost[mbmi->sb_type[xd->tree_type == CHROMA_PART]][mbmi->warp_precision_idx];
 
-   for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4);
-       index++) {
-       int32_t value = params->wmmat[index] - base_params.wmmat[index];
-       int coded_value = (value / step_size);
-       rate += cost_warp_delta_param(index, abs(coded_value), mode_costs,
-           max_coded_index);
-       if (coded_value) {
-           rate += mode_costs->warp_param_sign_cost[coded_value < 0];
-       }
-   }
+    for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4); index++) {
+        int32_t value       = params->wmmat[index] - base_params.wmmat[index];
+        int     coded_value = (value / step_size);
+        rate += cost_warp_delta_param(index, abs(coded_value), mode_costs, max_coded_index);
+        if (coded_value) {
+            rate += mode_costs->warp_param_sign_cost[coded_value < 0];
+        }
+    }
 
-   return rate;
+    return rate;
 }
 
 // Find the bit cost of signaling the warp_ref_idx
@@ -809,10 +795,9 @@ static int get_motion_mode_rate(AV2_COMMON* cm, MACROBLOCKD* const xd, MB_MODE_I
 
     if (motion_mode == WARP_DELTA) {
         rate += get_warp_ref_idx_cost(mbmi, mode_costs);
-        
+
         if (allow_warp_parameter_signaling(cm, mbmi)) {
-           rate +=
-               av2_cost_warp_delta(cm, xd, mbmi, /*mbmi_ext,*/ mode_costs);
+            rate += av2_cost_warp_delta(cm, xd, mbmi, /*mbmi_ext,*/ mode_costs);
         }
 
         // The following line is commented out to remove a spurious

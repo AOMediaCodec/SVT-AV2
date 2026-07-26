@@ -26,12 +26,9 @@
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
 #include "avm_compat/av2/common/av2_common_int.h"
 
-
-
-void span_submv(const AV2_COMMON *cm, SUBMB_INFO **submi, int mi_row,
-                int mi_col, BLOCK_SIZE bsize, int ref);
-void assign_warpmv(const AV2_COMMON *cm, SUBMB_INFO **submi, BLOCK_SIZE bsize,
-                   WarpedMotionParams *wm_params, int mi_row, int mi_col, int ref);
+void span_submv(const AV2_COMMON* cm, SUBMB_INFO** submi, int mi_row, int mi_col, BLOCK_SIZE bsize, int ref);
+void assign_warpmv(const AV2_COMMON* cm, SUBMB_INFO** submi, BLOCK_SIZE bsize, WarpedMotionParams* wm_params,
+                   int mi_row, int mi_col, int ref);
 
 int  svt_av2_get_spatial_seg_prediction(PictureControlSet* pcs, MacroBlockD* xd, uint32_t blk_org_x, uint32_t blk_org_y,
                                         int* cdf_index);
@@ -184,8 +181,8 @@ static AVM_INLINE void set_offsets(AV2_COMMON* const cm, MACROBLOCKD* const xd, 
 // This is necessary to ensure xd->submi is in a clean state before any mode
 // evaluation, particularly important for warp modes where assign_warpmv() will
 // populate per-8x8 warped MVs.
-static AVM_INLINE void init_submi(MACROBLOCKD* const xd, const AV2_COMMON* cm,
-                                  int mi_row, int mi_col, BLOCK_SIZE bsize) {
+static AVM_INLINE void init_submi(MACROBLOCKD* const xd, const AV2_COMMON* cm, int mi_row, int mi_col,
+                                  BLOCK_SIZE bsize) {
     xd->submi[0]->mv[0].as_int = xd->submi[0]->mv[1].as_int = 0;
     span_submv(cm, xd->submi, mi_row, mi_col, bsize, 0);
     span_submv(cm, xd->submi, mi_row, mi_col, bsize, 1);
@@ -543,46 +540,45 @@ void svt_aom_update_mi_map(PictureControlSet* pcs, ModeDecisionContext* ctx, con
 
         const MV_REFERENCE_FRAME rf[2]    = {mbmi->ref_frame[0], mbmi->ref_frame[1]};
         const int8_t             ref_type = rf[0];
-         if (has_second_drl(mbmi)) {
-             memcpy(xd->ref_mv_stack[rf[0]],
-                 blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
-                 sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
-             xd->ref_mv_count[rf[0]] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
+        if (has_second_drl(mbmi)) {
+            memcpy(xd->ref_mv_stack[rf[0]],
+                   blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
+                   sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
+            xd->ref_mv_count[rf[0]] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
 
-             memcpy(xd->ref_mv_stack[rf[1]],
-                 blk_ptr->mbmi_ext_frame.ref_mv_stack[1],
-                 sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[1]));
-             xd->ref_mv_count[rf[1]] = blk_ptr->mbmi_ext_frame.ref_mv_count[1];
-         } else {
-             memcpy(xd->ref_mv_stack[ref_type],
-                 blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
-                 sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
-             xd->ref_mv_count[ref_type] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
-         }
+            memcpy(xd->ref_mv_stack[rf[1]],
+                   blk_ptr->mbmi_ext_frame.ref_mv_stack[1],
+                   sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[1]));
+            xd->ref_mv_count[rf[1]] = blk_ptr->mbmi_ext_frame.ref_mv_count[1];
+        } else {
+            memcpy(xd->ref_mv_stack[ref_type],
+                   blk_ptr->mbmi_ext_frame.ref_mv_stack[0],
+                   sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack[0]));
+            xd->ref_mv_count[ref_type] = blk_ptr->mbmi_ext_frame.ref_mv_count[0];
+        }
 
-         memcpy(xd->warp_param_stack[ref_type],
-             blk_ptr->mbmi_ext_frame.warp_param_stack,
-             sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
-         xd->valid_num_warp_candidates[ref_type] =
-             AVMMAX(1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
-
+        memcpy(xd->warp_param_stack[ref_type],
+               blk_ptr->mbmi_ext_frame.warp_param_stack,
+               sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
+        xd->valid_num_warp_candidates[ref_type] = AVMMAX(
+            1, AVMMIN((int)mbmi->max_num_warp_candidates, MAX_WARP_REF_CANDIDATES));
 
         if (is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[0].invalid) {
             assign_warpmv(cm, xd->submi, av2_bsize, &mbmi->wm_params[0], mi_row, mi_col, 0);
         }
-        if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) &&
-            !mbmi->wm_params[1].invalid) {
+        if (is_inter_compound_mode(mbmi->mode) && is_warp_mode(mbmi->motion_mode) && !mbmi->wm_params[1].invalid) {
             assign_warpmv(cm, xd->submi, av2_bsize, &mbmi->wm_params[1], mi_row, mi_col, 1);
         }
 
-        xd->warp_param_bank   = blk_ptr->initial_warp_param_bank;
-        if (is_inter_block(mbmi, xd->tree_type))
-            av2_update_warp_param_bank(cm, xd,
-                #if COMPOUND_WARP_LINE_BUFFER_REDUCTION
-                                        0,
-                #endif  // COMPOUND_WARP_LINE_BUFFER_REDUCTION
-                                        mbmi);
-
+        xd->warp_param_bank = blk_ptr->initial_warp_param_bank;
+        if (is_inter_block(mbmi, xd->tree_type)) {
+            av2_update_warp_param_bank(cm,
+                                       xd,
+#if COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                       0,
+#endif // COMPOUND_WARP_LINE_BUFFER_REDUCTION
+                                       mbmi);
+        }
     }
 
     const int32_t offset = mi_row * mi_stride + mi_col;

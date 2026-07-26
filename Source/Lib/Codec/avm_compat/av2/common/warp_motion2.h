@@ -360,4 +360,4 @@ int get_model_from_corner_mvs(WarpedMotionParams *derive_model, int *pts,
 #endif
 /* clang-format on */
 
-#endif  // AVM_AV2_COMMON_WARP_MOTION2_H_
+#endif // AVM_AV2_COMMON_WARP_MOTION2_H_

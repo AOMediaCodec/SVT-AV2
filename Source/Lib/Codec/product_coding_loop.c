@@ -983,7 +983,7 @@ void fast_loop_core(ModeDecisionCandidateBuffer* cand_bf, PictureControlSet* pcs
         svt_av2_fast_rate(pcs, ctx, cand_bf);
         uint64_t fast_rate    = cand_bf->fast_luma_rate + cand_bf->fast_chroma_rate;
 
-#if 0  //CHKN-WP-TEMP
+#if 0 //CHKN-WP-TEMP
         if(cand_bf->cand->mbmi.mode==WARP_NEWMV || cand_bf->cand->mbmi.mode==WARPMV)
         {
             cand_bf->fast_luma_rate =  fast_rate = 0;
@@ -5708,9 +5708,6 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
     MACROBLOCK* const  x    = ctx->av2x;
     MACROBLOCKD* const xd   = &x->e_mbd;
 
-
-
-
     //each blk takes a clean snapshot of the warp_param_bank at the start of the block before beeing updated below
     ctx->blk_ptr->initial_warp_param_bank = xd->warp_param_bank;
 
@@ -5751,8 +5748,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->tune_ssim_level         = SSIM_LVL_0;
     ctx->ref_costs_initialized   = 0;
 
-    
-
     if (pcs->ppcs->frm_hdr.segmentation_params.segmentation_enabled) {
         SuperBlock*    sb_ptr  = ctx->sb_ptr;
         const Position blk_org = {.x = ctx->blk_org_x - ctx->sb_origin_x, .y = ctx->blk_org_y - ctx->sb_origin_y};
@@ -5783,8 +5778,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     }
 
     svt_aom_init_xd(pcs, ctx);
-
-
 
     if (!ctx->shut_fast_rate) {
         svt2_generate_mvp_table(ctx, pcs);
@@ -6985,14 +6978,12 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
     const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
                                                                           : ctx->rdmult_sb[SVT_8_BIT_MD];
 
-    
-     WARP_PARAM_BANK warp_bank_before_shapes = ctx->av2x->e_mbd.warp_param_bank;
+    WARP_PARAM_BANK warp_bank_before_shapes = ctx->av2x->e_mbd.warp_param_bank;
 
     // Loop over all shapes set to be tested at the current depth
     for (uint32_t shape_idx = 0; shape_idx < mds->tot_shapes; shape_idx++) {
-       
         //each shape should start with the same ref_mv_bank (the same as the square).
-        ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes; 
+        ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes;
 
         const Part shape           = mds->shapes[shape_idx];
         uint8_t    shape_block_cnt = num_ns_per_shape[shape];
@@ -7140,7 +7131,7 @@ bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, Mod
     pc_tree->mi_col    = mi_col;
     pc_tree->rdc.valid = 0;
 
-   // if(pcs->picture_number==2 && ctx->sb_index==0)
+    // if(pcs->picture_number==2 && ctx->sb_index==0)
     //   printf("sb: %d, mi_row: %d, mi_col: %d, bsize: %d\n", ctx->sb_index, mi_row, mi_col, pc_tree->bsize);
 
     // Update the left and above partition neighbours for the square block, which are used to derive

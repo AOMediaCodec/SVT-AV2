@@ -2445,6 +2445,9 @@ void dec_calc_subpel_params(const MV *const src_mv,
                             int *src_stride, PadBlock *block,
                             int use_optflow_refinement, MV32 *scaled_mv,
                             int *subpel_x_mv, int *subpel_y_mv) {
+  // SVT2: block position is unused in this port
+  (void)mi_x;
+  (void)mi_y;
   const struct scale_factors *sf = inter_pred_params->scale_factors;
   struct buf_2d *pre_buf = &inter_pred_params->ref_frame_buf;
 

@@ -1037,14 +1037,12 @@ static AVM_INLINE void write_inter_mode(avm_writer* w, PREDICTION_MODE mode, FRA
     }
 
     if (is_warpmv_mode_allowed(cm, mbmi, bsize)) {
-        const int16_t iswarpmvmode_ctx = inter_warpmv_mode_ctx(cm, xd, mbmi);
-        const int is_warpmv_or_warp_newmv = (mode == WARPMV || mode == WARP_NEWMV);
-        avm_write_symbol(w, is_warpmv_or_warp_newmv,
-                            ec_ctx->inter_warp_mode_cdf[iswarpmvmode_ctx], 2);
+        const int16_t iswarpmvmode_ctx        = inter_warpmv_mode_ctx(cm, xd, mbmi);
+        const int     is_warpmv_or_warp_newmv = (mode == WARPMV || mode == WARP_NEWMV);
+        avm_write_symbol(w, is_warpmv_or_warp_newmv, ec_ctx->inter_warp_mode_cdf[iswarpmvmode_ctx], 2);
         if (is_warpmv_or_warp_newmv) {
             if (is_warp_newmv_allowed(cm, xd, mbmi, bsize)) {
-            avm_write_symbol(w, mode == WARPMV, ec_ctx->is_warpmv_or_warp_newmv_cdf,
-                                2);
+                avm_write_symbol(w, mode == WARPMV, ec_ctx->is_warpmv_or_warp_newmv_cdf, 2);
             }
             return;
         }
@@ -1096,31 +1094,29 @@ static void write_drl_idx(int max_drl_bits, const int16_t mode_ctx, FRAME_CONTEX
     }
 }
 
-static void write_warp_ref_idx(FRAME_CONTEXT *ec_ctx, const MB_MODE_INFO *mbmi,
-                               avm_writer *w) {
-  assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
-  assert(mbmi->max_num_warp_candidates <= MAX_WARP_REF_CANDIDATES);
+static void write_warp_ref_idx(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO* mbmi, avm_writer* w) {
+    assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
+    assert(mbmi->max_num_warp_candidates <= MAX_WARP_REF_CANDIDATES);
 
- // if( mbmi->warp_ref_idx == 2)
- // printf("write_warp_ref_idx: warp_ref_idx=%d \n",  mbmi->warp_ref_idx);
+    // if( mbmi->warp_ref_idx == 2)
+    // printf("write_warp_ref_idx: warp_ref_idx=%d \n",  mbmi->warp_ref_idx);
 
-  if (mbmi->max_num_warp_candidates <= 1) {
-    return;
-  }
-  int max_idx_bits = mbmi->max_num_warp_candidates - 1;
-  for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
-    avm_cdf_prob *warp_ref_idx_cdf = av2_get_warp_ref_idx_cdf(ec_ctx, bit_idx);
-    avm_write_symbol(w, mbmi->warp_ref_idx != bit_idx, warp_ref_idx_cdf, 2);
+    if (mbmi->max_num_warp_candidates <= 1) {
+        return;
+    }
+    int max_idx_bits = mbmi->max_num_warp_candidates - 1;
+    for (int bit_idx = 0; bit_idx < max_idx_bits; ++bit_idx) {
+        avm_cdf_prob* warp_ref_idx_cdf = av2_get_warp_ref_idx_cdf(ec_ctx, bit_idx);
+        avm_write_symbol(w, mbmi->warp_ref_idx != bit_idx, warp_ref_idx_cdf, 2);
 
-    if (mbmi->warp_ref_idx == bit_idx) break;
-  }
+        if (mbmi->warp_ref_idx == bit_idx) {
+            break;
+        }
+    }
 }
 
-static void write_warpmv_with_mvd_flag(FRAME_CONTEXT *ec_ctx,
-                                       const MB_MODE_INFO *mbmi,
-                                       avm_writer *w) {
-  avm_write_symbol(w, mbmi->warpmv_with_mvd_flag,
-                   ec_ctx->warpmv_with_mvd_flag_cdf, 2);
+static void write_warpmv_with_mvd_flag(FRAME_CONTEXT* ec_ctx, const MB_MODE_INFO* mbmi, avm_writer* w) {
+    avm_write_symbol(w, mbmi->warpmv_with_mvd_flag, ec_ctx->warpmv_with_mvd_flag_cdf, 2);
 }
 
 // // Write scale mode flag for joint mvd coding mode
@@ -1345,81 +1341,68 @@ static AVM_INLINE void write_is_inter(const AV2_COMMON* cm, const MACROBLOCKD* x
 //   }
 // }
 
-static void write_warp_delta_param(const MACROBLOCKD *xd, int index,
-                                   int coded_value, avm_writer *w,
+static void write_warp_delta_param(const MACROBLOCKD* xd, int index, int coded_value, avm_writer* w,
                                    int max_coded_index) {
-  assert(2 <= index && index <= 5);
-  int index_type = (index == 2 || index == 5) ? 0 : 1;
-  int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
-  avm_write_symbol(
-      w, coded_value >= coded_value_low_max ? coded_value_low_max : coded_value,
-      xd->tile_ctx->warp_delta_param_cdf[index_type],
-      WARP_DELTA_NUMSYMBOLS_LOW);
-  if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW &&
-      coded_value >= coded_value_low_max) {
-    avm_write_symbol(w, coded_value - 7,
-                     xd->tile_ctx->warp_delta_param_high_cdf[index_type],
-                     WARP_DELTA_NUMSYMBOLS_HIGH);
-  }
+    assert(2 <= index && index <= 5);
+    int index_type          = (index == 2 || index == 5) ? 0 : 1;
+    int coded_value_low_max = (WARP_DELTA_NUMSYMBOLS_LOW - 1);
+    avm_write_symbol(w,
+                     coded_value >= coded_value_low_max ? coded_value_low_max : coded_value,
+                     xd->tile_ctx->warp_delta_param_cdf[index_type],
+                     WARP_DELTA_NUMSYMBOLS_LOW);
+    if (max_coded_index >= WARP_DELTA_NUMSYMBOLS_LOW && coded_value >= coded_value_low_max) {
+        avm_write_symbol(
+            w, coded_value - 7, xd->tile_ctx->warp_delta_param_high_cdf[index_type], WARP_DELTA_NUMSYMBOLS_HIGH);
+    }
 }
 
-static void write_warp_delta(const AV2_COMMON *cm, const MACROBLOCKD *xd,
-                             const MB_MODE_INFO *mbmi,
-                             const MB_MODE_INFO_EXT_FRAME *mbmi_ext_frame,
-                             avm_writer *w) {
-  assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
-  if (!allow_warp_parameter_signaling(cm, mbmi)) {
-    return;
-  }
-
-  const WarpedMotionParams *params = &mbmi->wm_params[0];
-  WarpedMotionParams base_params;
-  av2_get_warp_base_params(cm, mbmi, &base_params, NULL,
-                           mbmi_ext_frame->warp_param_stack);
-
-  // The RDO stage should not give us a model which is not warpable.
-  // Such models can still be signalled, but are effectively useless
-  // as we'll just fall back to translational motion
-  assert(!params->invalid);
-  assert(mbmi->six_param_warp_model_flag ==
-         get_default_six_param_flag(cm, mbmi));
-
-   //printf("write_warp_delta: warp_precision_idx=%d \n", mbmi->warp_precision_idx);
-
-
-  avm_write_symbol(
-      w, mbmi->warp_precision_idx,
-      xd->tile_ctx->warp_precision_idx_cdf[mbmi->sb_type[PLANE_TYPE_Y]],
-      NUM_WARP_PRECISION_MODES);
-
-  int32_t coded_delta_param[6] = { 0, 0, 0, 0, 0, 0 };
-  int step_size = 0;
-  int max_coded_index = 0;
-  get_warp_model_steps(mbmi, &step_size, &max_coded_index);
-
-  for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4);
-       index++) {
-    int32_t value = params->wmmat[index] - base_params.wmmat[index];
-    coded_delta_param[index] = (value / step_size);
-    assert(coded_delta_param[index] * step_size == value);
-    write_warp_delta_param(xd, index, abs(coded_delta_param[index]), w,
-                           max_coded_index);
-    // Code sign
-    if (coded_delta_param[index]) {
-      avm_write_symbol(w, coded_delta_param[index] < 0,
-                       xd->tile_ctx->warp_param_sign_cdf, 2);
+static void write_warp_delta(const AV2_COMMON* cm, const MACROBLOCKD* xd, const MB_MODE_INFO* mbmi,
+                             const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
+    assert(mbmi->warp_ref_idx < mbmi->max_num_warp_candidates);
+    if (!allow_warp_parameter_signaling(cm, mbmi)) {
+        return;
     }
-  }
+
+    const WarpedMotionParams* params = &mbmi->wm_params[0];
+    WarpedMotionParams        base_params;
+    av2_get_warp_base_params(cm, mbmi, &base_params, NULL, mbmi_ext_frame->warp_param_stack);
+
+    // The RDO stage should not give us a model which is not warpable.
+    // Such models can still be signalled, but are effectively useless
+    // as we'll just fall back to translational motion
+    assert(!params->invalid);
+    assert(mbmi->six_param_warp_model_flag == get_default_six_param_flag(cm, mbmi));
+
+    //printf("write_warp_delta: warp_precision_idx=%d \n", mbmi->warp_precision_idx);
+
+    avm_write_symbol(w,
+                     mbmi->warp_precision_idx,
+                     xd->tile_ctx->warp_precision_idx_cdf[mbmi->sb_type[PLANE_TYPE_Y]],
+                     NUM_WARP_PRECISION_MODES);
+
+    int32_t coded_delta_param[6] = {0, 0, 0, 0, 0, 0};
+    int     step_size            = 0;
+    int     max_coded_index      = 0;
+    get_warp_model_steps(mbmi, &step_size, &max_coded_index);
+
+    for (uint8_t index = 2; index < (mbmi->six_param_warp_model_flag ? 6 : 4); index++) {
+        int32_t value            = params->wmmat[index] - base_params.wmmat[index];
+        coded_delta_param[index] = (value / step_size);
+        assert(coded_delta_param[index] * step_size == value);
+        write_warp_delta_param(xd, index, abs(coded_delta_param[index]), w, max_coded_index);
+        // Code sign
+        if (coded_delta_param[index]) {
+            avm_write_symbol(w, coded_delta_param[index] < 0, xd->tile_ctx->warp_param_sign_cdf, 2);
+        }
+    }
 }
 
 static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, const MB_MODE_INFO* mbmi,
                                          const MB_MODE_INFO_EXT_FRAME* mbmi_ext_frame, avm_writer* w) {
-
     UNUSED(mbmi_ext_frame);
 
-    const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
-    const int allowed_motion_modes =  
-        motion_mode_allowed(cm, xd, NOT_USED_VALUE, mbmi);
+    const BLOCK_SIZE bsize                = mbmi->sb_type[PLANE_TYPE_Y];
+    const int        allowed_motion_modes = motion_mode_allowed(cm, xd, NOT_USED_VALUE, mbmi);
     assert((allowed_motion_modes & (1 << mbmi->motion_mode)) != 0);
     assert((cm->features.enabled_motion_modes & (1 << mbmi->motion_mode)) != 0);
 
@@ -1430,35 +1413,35 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
         return;
     }
 
-      if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
-        if (!((allowed_motion_modes & (1 << WARP_CAUSAL)) ||
-              (allowed_motion_modes & (1 << WARP_DELTA))))
-          return;
-
-        if (allowed_motion_modes & (1 << WARP_EXTEND)) {
-          const int ctx = av2_get_warp_extend_ctx(xd);
-          avm_write_symbol(w, motion_mode == WARP_EXTEND,
-                           xd->tile_ctx->warp_extend_cdf[ctx], 2);
-          if (motion_mode == WARP_EXTEND) {
+    if (is_warp_newmv_allowed(cm, xd, mbmi, bsize) && mbmi->mode == WARP_NEWMV) {
+        if (!((allowed_motion_modes & (1 << WARP_CAUSAL)) || (allowed_motion_modes & (1 << WARP_DELTA)))) {
             return;
-          }
         }
 
-        if (!(allowed_motion_modes & (1 << WARP_DELTA))) return;
+        if (allowed_motion_modes & (1 << WARP_EXTEND)) {
+            const int ctx = av2_get_warp_extend_ctx(xd);
+            avm_write_symbol(w, motion_mode == WARP_EXTEND, xd->tile_ctx->warp_extend_cdf[ctx], 2);
+            if (motion_mode == WARP_EXTEND) {
+                return;
+            }
+        }
+
+        if (!(allowed_motion_modes & (1 << WARP_DELTA))) {
+            return;
+        }
 
         if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
-          const int ctx = av2_get_warp_causal_ctx(xd);
-          avm_write_symbol(w, motion_mode == WARP_CAUSAL,
-                           xd->tile_ctx->warp_causal_cdf[ctx], 2);
-          if (motion_mode == WARP_CAUSAL) {
-            return;
-          }
+            const int ctx = av2_get_warp_causal_ctx(xd);
+            avm_write_symbol(w, motion_mode == WARP_CAUSAL, xd->tile_ctx->warp_causal_cdf[ctx], 2);
+            if (motion_mode == WARP_CAUSAL) {
+                return;
+            }
         }
 
         return;
-      }
+    }
 
-      if (allowed_motion_modes & (1 << INTERINTRA)) {
+    if (allowed_motion_modes & (1 << INTERINTRA)) {
         // const int bsize_group = size_group_lookup[bsize];
         // avm_write_symbol(w, motion_mode == INTERINTRA,
         //                  xd->tile_ctx->interintra_cdf[bsize_group], 2);
@@ -1476,17 +1459,16 @@ static AVM_INLINE void write_motion_mode(const AV2_COMMON* cm, MACROBLOCKD* xd, 
         //   }
         //   return;
         // }
-      }
+    }
 
-      if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
+    if (allowed_motion_modes & (1 << WARP_CAUSAL)) {
         const int ctx = av2_get_warp_causal_ctx(xd);
-        avm_write_symbol(w, motion_mode == WARP_CAUSAL,
-                         xd->tile_ctx->warp_causal_cdf[ctx], 2);
+        avm_write_symbol(w, motion_mode == WARP_CAUSAL, xd->tile_ctx->warp_causal_cdf[ctx], 2);
 
         if (motion_mode == WARP_CAUSAL) {
-          return;
+            return;
         }
-      }
+    }
 }
 
 // static AVM_INLINE void write_delta_qindex(const MACROBLOCKD *xd,
@@ -2862,8 +2844,8 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
 
         mode_ctx = mode_context_analyzer(mbmi_ext_frame->mode_context, mbmi->ref_frame);
 
-        if(mode==WARPMV) {
-           // printf("pack_inter_mode_mvs: order_hint=%d, mode=%d, ref_frame[0]=%d, ref_frame[1]=%d\n", cm->current_frame.order_hint, mbmi->mode, mbmi->ref_frame[0], mbmi->ref_frame[1]);
+        if (mode == WARPMV) {
+            // printf("pack_inter_mode_mvs: order_hint=%d, mode=%d, ref_frame[0]=%d, ref_frame[1]=%d\n", cm->current_frame.order_hint, mbmi->mode, mbmi->ref_frame[0], mbmi->ref_frame[1]);
         }
         const int jmvd_base_ref_list = 0; //CHKN TEMP  get_joint_mvd_base_ref_list(cm, mbmi);
         // If segment skip is not enabled code the mode.
@@ -2922,10 +2904,11 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
             //if(mbmi->motion_mode == WARP_EXTEND)  printf(" warp extend \n");
 
             write_motion_mode(cm, xd, mbmi, mbmi_ext_frame, w);
-            if (mbmi->motion_mode == WARP_DELTA)
+            if (mbmi->motion_mode == WARP_DELTA) {
                 write_warp_ref_idx(xd->tile_ctx, mbmi, w);
+            }
 
-            if (allow_warpmv_with_mvd_coding(cm, mbmi)) {               
+            if (allow_warpmv_with_mvd_coding(cm, mbmi)) {
                 assert(mbmi->warpmv_with_mvd_flag == 0);
                 write_warpmv_with_mvd_flag(xd->tile_ctx, mbmi, w);
             } else {
@@ -3042,13 +3025,12 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         }
 
         if (mbmi->motion_mode == WARP_DELTA) {
-          write_warp_delta(cm, xd, mbmi, mbmi_ext_frame, w);
+            write_warp_delta(cm, xd, mbmi, mbmi_ext_frame, w);
         }
 
         if (allow_warp_inter_intra(mbmi)) {
             const int bsize_group = size_group_lookup[bsize];
-            avm_write_symbol(w, mbmi->warp_inter_intra,
-                            xd->tile_ctx->warp_interintra_cdf[bsize_group], 2);
+            avm_write_symbol(w, mbmi->warp_inter_intra, xd->tile_ctx->warp_interintra_cdf[bsize_group], 2);
 
             if (mbmi->warp_inter_intra) {
                 // avm_write_symbol(w, mbmi->interintra_mode,
@@ -3566,8 +3548,8 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
            blk_ptr->mbmi_ext_frame.ref_mv_stack,
            sizeof(blk_ptr->mbmi_ext_frame.ref_mv_stack));
     memcpy(x->mbmi_ext_frame->warp_param_stack,
-            blk_ptr->mbmi_ext_frame.warp_param_stack,
-            sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
+           blk_ptr->mbmi_ext_frame.warp_param_stack,
+           sizeof(blk_ptr->mbmi_ext_frame.warp_param_stack));
 
     //cpi->td.mb.mbmi_ext_frame =
     //    cpi->mbmi_ext_info.frame_base +
@@ -3598,17 +3580,22 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     set_mi_row_col(
         cm, xd, tile, mi_row, bh, mi_col, bw, mi_params->mi_rows, mi_params->mi_cols, &mbmi->chroma_ref_info);
 
-
     int do_print = 0;
-    if(pcs->picture_number == 2 && mi_row == 28 && mi_col == 60) {
+    if (pcs->picture_number == 2 && mi_row == 28 && mi_col == 60) {
         do_print = 0;
     }
-    
-    if(do_print)
-        printf("block0  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
 
-    if(mbmi->mode == WARPMV){
-     //printf("WARPMV block  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n", pcs->picture_number, mi_row, mi_col, bsize);
+    if (do_print) {
+        printf("block0  rng:%d  pic:%llu mi_row: %d, mi_col: %d, bsize: %d\n",
+               w->ec.rng,
+               (unsigned long long)pcs->picture_number,
+               mi_row,
+               mi_col,
+               bsize);
+    }
+
+    if (mbmi->mode == WARPMV) {
+        //printf("WARPMV block  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n", pcs->picture_number, mi_row, mi_col, bsize);
     }
 
     // Update per-plane entropy context pointers for this block's (mi_row, mi_col).
@@ -3749,8 +3736,14 @@ static void write_modes_b(PictureControlSet* pcs, EcBlkStruct* blk_ptr, AV2_COMM
     // Temporary check that blk_ptr is non-null since we for PARTITION_NONE, which may not
     // be accurate for incomplete blocks
 
-     if(do_print)
-        printf("block1  rng:%d  pic:%d mi_row: %d, mi_col: %d, bsize: %d\n",w->ec.rng, pcs->picture_number,mi_row,mi_col, bsize);
+    if (do_print) {
+        printf("block1  rng:%d  pic:%llu mi_row: %d, mi_col: %d, bsize: %d\n",
+               w->ec.rng,
+               (unsigned long long)pcs->picture_number,
+               mi_row,
+               mi_col,
+               bsize);
+    }
 
     if (blk_ptr) {
         svt_block_on_mutex(pcs->entropy_coding_pic_mutex);
