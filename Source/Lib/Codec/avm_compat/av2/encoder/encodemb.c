@@ -958,12 +958,8 @@ static void encode_block(int plane, int block, int blk_row, int blk_col,
                            plane == PLANE_TYPE_Y) ||
                           use_inter_fsc(cm, plane, tx_type, is_inter));*/
 #if USE_AV2_RDOQ
-    // SVT: gate the inter trellis per-plane, mirroring the intra path in
-    // tx_loop.c. Luma always trellises; chroma only when CCTX is on, because
-    // the UV coeff CDFs are CCTX-biased. When CCTX is off (SVT bring-up) this
-    // keeps chroma's quant_idx/use_optimize_b exactly as before (no trellis).
-    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run) &&
-                            (plane == 0 || cm->seq_params.enable_cctx);
+    // Trellis luma and chroma alike, gated only by the general is_trellis_used();
+    const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run);
 #else
     const int use_trellis = is_trellis_used(args->enable_optimize_b, dry_run);
 #endif

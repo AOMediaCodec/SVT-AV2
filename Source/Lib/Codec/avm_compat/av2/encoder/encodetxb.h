@@ -583,8 +583,13 @@ static INLINE int av2_cost_skip_txb(const CoeffCosts* coeff_costs, const TXB_CTX
 /*!\cond */
 // These numbers are empirically obtained.
 static const int plane_rd_mult[REF_TYPES][PLANE_TYPES] = {
+#if TUNE_LAMBDA_CHROMA_RDOQ
+    {17, 6},
+    {16, 5},
+#else
     {17, 13},
     {16, 10},
+#endif
 };
 /*!\endcond */
 

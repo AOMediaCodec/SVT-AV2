@@ -831,16 +831,15 @@ static void av2_encode_intra_planes(PictureControlSet* pcs, ModeDecisionContext*
             }
         }
 #endif
-        av2_encode_intra_block_plane(
-            pcs->ppcs->av2_cm,
-            x,
-            bsize,
-            plane,
-            OUTPUT_ENABLED,
+        av2_encode_intra_block_plane(pcs->ppcs->av2_cm,
+                                     x,
+                                     bsize,
+                                     plane,
+                                     OUTPUT_ENABLED,
 #if USE_AV2_RDOQ
-            (plane == 0 || pcs->ppcs->av2_cm->seq_params.enable_cctx) ? FULL_TRELLIS_OPT : NO_TRELLIS_OPT
+                                     FULL_TRELLIS_OPT
 #else
-            NO_TRELLIS_OPT
+                                     NO_TRELLIS_OPT
 #endif
         );
     }

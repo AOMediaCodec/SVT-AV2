@@ -80,6 +80,7 @@ extern "C" {
 #define USE_IMPLICIT_OUTPUT 1 // Use implicit_output_picture logic. Avoid signaling SEF.
 #define UPDATE_DPB          1 // Update frames in DPB and add check when accessing those frames
 #define AVM_Q_QPS_CORE      1 // Use AVM's Q-index hierarchy (QPS) for CQP without stats-based boost enhancements
+#define TUNE_LAMBDA_CHROMA_RDOQ 1 // Tune the lambda multipliers for chroma RDOQ.
 
 //FOR DEBUGGING - Do not remove
 #define LOG_ENC_DONE            0 // log encoder job one
