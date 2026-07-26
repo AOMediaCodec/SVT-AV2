@@ -66,7 +66,6 @@ typedef struct {
     svt_buf_2d* src;
 } SV1_MSBuffers;
 
-
 // =============================================================================
 //  Subpixel Motion Search
 // =============================================================================
@@ -104,7 +103,6 @@ typedef struct {
     // Distortion calculation params
     SV1_SUBPEL_SEARCH_VAR_PARAMS var_params;
 } SV1_SUBPEL_MOTION_SEARCH_PARAMS;
-
 
 typedef int(fractional_mv_step_fp)(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
                                    SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,

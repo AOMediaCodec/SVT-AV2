@@ -9,7 +9,7 @@
  * source code in the PATENTS file, you can obtain it at
  * aomedia.org/license/patent-license/.
  */
-/*clang-format off*/
+/* clang-format off */
 
 #ifndef AVM_AVM_DSP_VARIANCE_H_
 #define AVM_AVM_DSP_VARIANCE_H_

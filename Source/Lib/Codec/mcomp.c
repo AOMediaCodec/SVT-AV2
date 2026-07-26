@@ -288,7 +288,7 @@ static AOM_FORCE_INLINE Mv svt_first_level_check(MacroBlockD* xd, const struct A
 // from av1_find_best_sub_pixel_tree
 static AOM_FORCE_INLINE void svt_second_level_check_v2(MacroBlockD* xd, const struct Av1Common* const cm,
                                                        const Mv this_mv, Mv diag_step, Mv* best_mv,
-                                                       const SubpelMvLimits*           mv_limits,
+                                                       const SubpelMvLimits*               mv_limits,
                                                        const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                        const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                        unsigned int* sse1, int* distortion, int is_scaled) {
@@ -421,7 +421,7 @@ static AOM_FORCE_INLINE Mv first_level_check_fast(MacroBlockD* xd, const struct 
 // performs two extra chess pattern searches in the best quadrant.
 static AOM_FORCE_INLINE void second_level_check_fast(MacroBlockD* xd, const struct Av1Common* const cm,
                                                      const Mv this_mv, const Mv diag_step, Mv* best_mv, int hstep,
-                                                     const SubpelMvLimits*           mv_limits,
+                                                     const SubpelMvLimits*               mv_limits,
                                                      const SV1_SUBPEL_SEARCH_VAR_PARAMS* var_params,
                                                      const svt_mv_cost_param* mv_cost_params, unsigned int* besterr,
                                                      unsigned int* sse1, int* distortion, int is_scaled) {
@@ -639,7 +639,7 @@ int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
     }
     // Exit subpel search if the variance of the full-pel predicted samples is low (i.e. where likely interpolation will not modify the integer samples)
     if (ms_params->pred_variance_th) {
-        const SV1_MSBuffers*   ms_buffers = &var_params->ms_buffers;
+        const SV1_MSBuffers* ms_buffers = &var_params->ms_buffers;
         const uint8_t*     ref        = svt_get_buf_from_mv(ms_buffers->ref, *bestmv);
         unsigned int       sse;
         const unsigned int var = var_params->vfp->vf(ref, ms_buffers->ref->stride, svt_aom_eb_av1_var_offs, 0, &sse);
@@ -688,8 +688,9 @@ int svt_av2_find_best_sub_pixel_tree_pruned(void* ictx, MacroBlockD* xd, const s
 }
 
 int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct Av1Common* const cm,
-                                     SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv, int* distortion,
-                                     unsigned int* sse1, int qp, BlockSize bsize, uint8_t early_neigh_check_exit) {
+                                     SV1_SUBPEL_MOTION_SEARCH_PARAMS* ms_params, Mv start_mv, Mv* bestmv,
+                                     int* distortion, unsigned int* sse1, int qp, BlockSize bsize,
+                                     uint8_t early_neigh_check_exit) {
     ModeDecisionContext* ctx            = (ModeDecisionContext*)ictx;
     const int            allow_hp       = ms_params->allow_hp;
     const int            forced_stop    = ms_params->forced_stop;
@@ -742,7 +743,7 @@ int svt_av2_find_best_sub_pixel_tree(void* ictx, MacroBlockD* xd, const struct A
     }
     // Exit subpel search if the variance of the full-pel predicted samples is low (i.e. where likely interpolation will not modify the integer samples)
     if (ms_params->pred_variance_th) {
-        const SV1_MSBuffers*   ms_buffers = &var_params->ms_buffers;
+        const SV1_MSBuffers* ms_buffers = &var_params->ms_buffers;
         const uint8_t*     ref        = svt_get_buf_from_mv(ms_buffers->ref, *bestmv);
         unsigned int       sse;
         const unsigned int var = var_params->vfp->vf(ref, ms_buffers->ref->stride, svt_aom_eb_av1_var_offs, 0, &sse);

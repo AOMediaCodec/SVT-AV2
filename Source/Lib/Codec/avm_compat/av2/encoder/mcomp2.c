@@ -599,7 +599,7 @@ int av2_intrabc_mv_bit_cost(const MV *mv, const MV *ref_mv,
 // Returns the cost of using the current mv during the motion search. This is
 // used when var is used as the error metric.
 #define PIXEL_TRANSFORM_ERROR_SCALE 4
-static INLINE int mv_err_cost(const MV mv,
+static INLINE AVM_UNUSED int mv_err_cost(const MV mv,
                              const MV_COST_PARAMS *mv_cost_params) {
  const MV ref_mv = *mv_cost_params->ref_mv;
  const MvSubpelPrecision pb_mv_precision = mv_cost_params->pb_mv_precision;
@@ -4605,12 +4605,19 @@ int av2_get_intrabc_drl_idx_cost(int max_ref_bv_num, int intrabc_drl_idx) {
 // during motion_mode_rd. We are going through the whole
 // av2_enc_build_inter_predictor because we might have changed the interpolation
 // filter, etc before motion_mode_rd is called.
+// Defined in enc_inter_prediction.c; reconinter_enc.h's declaration is disabled.
+void av2_enc_build_inter_predictor(const AV2_COMMON *cm, MACROBLOCKD *xd,
+                                   int mi_row, int mi_col,
+                                   const BUFFER_SET *ctx, BLOCK_SIZE bsize,
+                                   int plane_from, int plane_to);
+
 static INLINE unsigned int compute_motion_cost(
    MACROBLOCKD *xd, const AV2_COMMON *const cm,
    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params, BLOCK_SIZE bsize,
    const MV *this_mv, int compute_mvcost) {
   unsigned int mse;
   unsigned int sse;
+  (void)this_mv; // used only by the disabled mv_err_cost() call below
   const int mi_row = xd->mi_row;
   const int mi_col = xd->mi_col;
 
@@ -5090,6 +5097,7 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   // refinement for NEWMV. So we don't do that currently.
   bool can_refine_mv = (mbmi->mode == WARP_NEWMV);
   const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+  (void)mv_limits; // used only by the disabled MV-refinement path below
 
   WarpedMotionParams base_params;
 
@@ -5126,6 +5134,7 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   WarpedMotionParams start_params = base_params;
 
   WarpedMotionParams prev_wm_params;
+  (void)prev_wm_params; // consumed only by the disabled fast-model path
   if (enable_fast_model_search) {
   //   warp_mode_info *prev_best_model = NULL;
 
@@ -5348,6 +5357,7 @@ int av2_refine_mv_for_base_param_warp_model(
    //const MB_MODE_INFO_EXT *mbmi_ext,
    const SUBPEL_MOTION_SEARCH_PARAMS *ms_params,
    /*WARP_SEARCH_METHOD search_method,*/ int num_iterations) {
+  (void)num_iterations; // used only by the disabled refinement loop below
   WarpedMotionParams *params = &mbmi->wm_params[0];
   const BLOCK_SIZE bsize = mbmi->sb_type[PLANE_TYPE_Y];
   int mi_row = xd->mi_row;
@@ -5358,6 +5368,7 @@ int av2_refine_mv_for_base_param_warp_model(
   bool can_refine_mv = false; //(mbmi->mode == WARP_NEWMV ||
                         //(mbmi->mode == WARPMV && mbmi->warpmv_with_mvd_flag));
   const SubpelMvLimits *mv_limits = &ms_params->mv_limits;
+  (void)mv_limits; // used only by the disabled MV-refinement path below
 
   // get the base parameters
   WarpedMotionParams base_params;

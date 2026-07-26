@@ -34,6 +34,9 @@
 #include "deblocking_filter.h"
 #include "avm_compat/av2/encoder/rd.h"
 
+// Defined in avm_compat/av2/common/tile_common.c; no header declares it yet.
+void av2_tile_init(TileInfo* tile, const AV2_COMMON* cm, int row, int col);
+
 static void enc_dec_context_dctor(Ptr p) {
     ThreadContext* thread_ctx = (ThreadContext*)p;
     EncDecContext* obj        = (EncDecContext*)thread_ctx->priv;
@@ -2239,7 +2242,7 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         //if(pcs->picture_number == 1)
                         //   printf("sb_index %d, sb_origin_x %d, sb_origin_y %d\n", sb_index, sb_origin_x, sb_origin_y);
 
-                        if(sb_origin_x== 0 ) {//TODO tile start check
+                        if (sb_origin_x == 0) { //TODO tile start check
                             av2_zero(ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank);
                         } else {
                             //this update is needed only when mult=threading is ON
@@ -2247,10 +2250,14 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         }
 
                         {
-                           av2_tile_init(&ed_ctx->md_ctx->av2x->e_mbd.tile, pcs->ppcs->av2_cm, 0, 0);
-                           av2_reset_refmv_bank(pcs->ppcs->av2_cm, &ed_ctx->md_ctx->av2x->e_mbd, &ed_ctx->md_ctx->av2x->e_mbd.tile, sb_origin_y/4, sb_origin_x/4);
-                        } 
-                        
+                            av2_tile_init(&ed_ctx->md_ctx->av2x->e_mbd.tile, pcs->ppcs->av2_cm, 0, 0);
+                            av2_reset_refmv_bank(pcs->ppcs->av2_cm,
+                                                 &ed_ctx->md_ctx->av2x->e_mbd,
+                                                 &ed_ctx->md_ctx->av2x->e_mbd.tile,
+                                                 sb_origin_y / 4,
+                                                 sb_origin_x / 4);
+                        }
+
                         if (pcs->cdf_ctrl.enabled) {
                             if (scs->pic_based_rate_est && scs->enc_dec_segment_row_count_array == 1 &&
                                 scs->enc_dec_segment_col_count_array == 1) {
@@ -2455,9 +2462,9 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                           sb_ptr->ptree,
                                           md_ctx->sb_origin_y >> 2,
                                           md_ctx->sb_origin_x >> 2);
-                       
+
                         pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
-                        
+
                         // free MD palette info buffer
                         if (pcs->ppcs->palette_level) {
                             const uint16_t max_block_cnt = scs->max_block_cnt;

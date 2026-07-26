@@ -903,11 +903,8 @@ void* svt_aom_entropy_coding_kernel(void* input_ptr) {
                     //context_ptr->coded_area_sb    = 0;
                     //context_ptr->coded_area_sb_uv = 0;
 
-                    
                     av2_zero(context_ptr->is_mi_coded);
                     context_ptr->is_mi_coded_stride = pcs->ppcs->av2_cm->mib_size;
-
-                    
 
 #if 1
                     // Start temporary initializations
