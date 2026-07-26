@@ -18,7 +18,7 @@
 
 #include "avm_compat/avm/avm_integer.h"
 #include "avm_compat/av2/common/av2_common_int.h"
-#include "avm_compat/av2/common/avm_warped_motion.h" // resolve_divisor_32 (used by highbd_dc_predictor_subsampled below)
+#include "avm_compat/av2/common/warp_motion2.h" // resolve_divisor_32 (used by highbd_dc_predictor_subsampled below)
 #include "avm_compat/av2/common/blockd.h"
 #include "avm_compat/av2/encoder/block.h"
 /* clang-format off */

@@ -309,7 +309,6 @@ set(all_files
 # AVM bit-writing layer (avm_compat) — ported from avm-a with zero modifications
 set(avm_compat_files
         avm_compat/av2/common/av2_common_int.h
-        avm_compat/av2/common/avm_warped_motion.h
         avm_compat/av2/common/enums.h
         avm_compat/av2/common/bru.h
         avm_compat/av2/common/blockd.c

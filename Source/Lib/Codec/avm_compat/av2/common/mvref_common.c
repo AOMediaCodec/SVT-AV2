@@ -16,7 +16,6 @@
 #include "mvref_common.h"
 #include "recon_intra.h"
 // #include "tip.h"
-#include "avm_warped_motion.h"
 #include "reconinter.h"
 #include "warp_motion2.h"
 

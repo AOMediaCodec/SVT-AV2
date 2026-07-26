@@ -314,7 +314,8 @@ static const uint16_t SV1_div_lut[SV1_DIV_LUT_NUM + 1] = {
 
 // Decomposes a divisor D such that 1/D = y/2^shift, where y is returned
 // at precision of SV1_DIV_LUT_PREC_BITS along with the shift.
-static int16_t resolve_divisor_64(uint64_t D, int16_t* shift) {
+// Renamed to sv1_ to avoid clashing with the AV2 divisor helper, as for _32 below.
+static int16_t sv1_resolve_divisor_64(uint64_t D, int16_t* shift) {
     int64_t f;
     *shift = (int16_t)((D >> 32) ? get_msb((unsigned int)(D >> 32)) + 32 : get_msb((unsigned int)D));
     // e is obtained from D after resetting the most significant 1 bit.
@@ -332,7 +333,7 @@ static int16_t resolve_divisor_64(uint64_t D, int16_t* shift) {
 }
 
 // Renamed to sv1_ to avoid clashing with the AV2 divisor helper supplied by the
-// ported avm_compat avm_warped_motion.h; this is the distinct AV1 (257-entry) variant.
+// ported avm_compat warp_motion2.h; this is the distinct AV1 (257-entry) variant.
 static int16_t sv1_resolve_divisor_32(uint32_t D, int16_t* shift) {
     int32_t f;
     *shift = get_msb(D);
@@ -438,7 +439,7 @@ static int find_affine_int(int np, const int* pts1, const int* pts2, BlockSize b
     if (det == 0) {
         return 1;
     }
-    i_det = resolve_divisor_64(llabs(det), &shift) * (det < 0 ? -1 : 1);
+    i_det = sv1_resolve_divisor_64(llabs(det), &shift) * (det < 0 ? -1 : 1);
     shift -= WARPEDMODEL_PREC_BITS;
     if (shift < 0) {
         i_det <<= (-shift);

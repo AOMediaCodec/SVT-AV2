@@ -23,11 +23,14 @@
 #include "config/avm_config.h"
 
 #include "definitions.h"
-#include "av2/common/reconinter.h"
 #include "avm_ports/mem.h"
 #include "avm_dsp/avm_dsp_common.h"
 #include "av2/common/mv2.h"
 #include "av2/common/blockd.h"
+
+// SVT2: defined in reconinter.h; forward-declared so this header stays a leaf
+// and can be included from av2_common_int.h without an include cycle.
+struct scale_factors;
 
 #if 1
 /* clang-format off */
@@ -82,8 +85,6 @@ static INLINE int16_t resolve_divisor_64(uint64_t D, int16_t *shift) {
   return div_lut[f];
 }
 
-#ifndef AV2_RESOLVE_DIVISOR_32_DEFINED
-#define AV2_RESOLVE_DIVISOR_32_DEFINED 1
 static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t *shift) {
   int32_t f;
   *shift = get_msb(D);
@@ -99,7 +100,6 @@ static INLINE int16_t resolve_divisor_32(uint32_t D, int16_t *shift) {
   // Use f as lookup into the precomputed table of multipliers
   return div_lut[f];
 }
-#endif
 
 static INLINE int16_t resolve_divisor_32_CfL(int32_t N, int32_t D,
                                              int16_t shift) {

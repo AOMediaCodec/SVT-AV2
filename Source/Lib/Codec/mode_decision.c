@@ -1392,9 +1392,7 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
     int mi_col = xd->mi_col;
     BLOCK_SIZE bsize = mi0org->sb_type[xd->tree_type == CHROMA_PART];
 
-    //if(pcs->picture_number==2 && bsize==BLOCK_16X16 && mi_row==48 && mi_col==32){
-    //    printf("debug\n");
-    //}
+
 
     for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
         const MeCandidate* me_block_results_ptr = &me_block_results[me_candidate_index];
@@ -1500,7 +1498,6 @@ static void av2_inject_new_candidates(PictureControlSet* pcs, ModeDecisionContex
                         ModeDecisionCandidate* cand       = &cand_array[cand_total_cnt];
                         cand->block_mi.use_intrabc        = 0;
                         cand->skip_mode_allowed           = false;
-                        cand->drl_index                   = drl_index;
                         cand->block_mi.mv[0].as_int       = to_inj_mv0.as_int;
                         cand->block_mi.mv[1].as_int       = to_inj_mv1.as_int;
                         cand->block_mi.mode               = SV1_NEW_NEWMV;
@@ -1657,9 +1654,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
     int mi_col = xd->mi_col;
     BLOCK_SIZE bsize = mi0org->sb_type[xd->tree_type == CHROMA_PART];
     
-    //if(pcs->picture_number==2 && ctx->av2x->e_mbd.mi_row==4 && ctx->av2x->e_mbd.mi_col==0 && ctx->blk_geom->bsize==BLOCK_8X16){
-    //    printf("debug: reached the inter prediction function for this block \n");
-    //}
+
     for (uint32_t ref_it = 0; ref_it < ctx->tot_ref_frame_types; ++ref_it) {
         MvReferenceFrame ref_pair = ctx->ref_frame_type_arr[ref_it];
         MvReferenceFrame rf[2];
@@ -1690,7 +1685,6 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->block_mi.motion_mode        = SV1_SIMPLE_TRANSLATION;
                     cand->block_mi.use_intrabc        = 0;
                     cand->skip_mode_allowed           = false;
-                    cand->drl_index                   = 0;
                     cand->block_mi.ref_frame[0]       = rf[0];
                     cand->block_mi.ref_frame[1]       = rf[1];
                    
@@ -1704,6 +1698,7 @@ static void av2_inject_warp_candidates(PictureControlSet* pcs, ModeDecisionConte
                     cand->mbmi.ref_frame[0]    = to_inject_ref_type2;
                     cand->mbmi.ref_frame[1]    = NONE_FRAME;
                     cand->mbmi.ref_mv_idx[0] = 0;
+                    cand->mbmi.ref_mv_idx[1] = 0;
                     cand->mbmi.warpmv_with_mvd_flag = 0;
                     cand->mbmi.warp_inter_intra = 0;
 
@@ -1765,12 +1760,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
     int mi_col = xd->mi_col;
     BLOCK_SIZE bsize = mi0org->sb_type[xd->tree_type == CHROMA_PART];
  
-    //if(pcs->picture_number==1 && 
-   //     ctx->av2x->e_mbd.mi_row==0 && ctx->av2x->e_mbd.mi_col==8   &&
-    //    bsize==BLOCK_8X32)
-   // {
-       // printf("debug: reached the inter prediction function for this block \n");
-   // }
 
     for (uint8_t me_candidate_index = 0; me_candidate_index < total_me_cnt; ++me_candidate_index) {
         const MeCandidate* me_block_results_ptr = &me_block_results[me_candidate_index];
@@ -1793,19 +1782,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
             const uint8_t to_inject_ref_type2 = svt2_get_ref_frame_type(list_idx, ref_idx);
             uint8_t       drl_index           = 0;
 
-    #if CONFIG_NEW_INTER_MODES
-            svt_aom_choose_best_av1_mv_pred(ctx,
-                                            to_inject_ref_type,
-                                            SV1_NEWMV,
-                                            to_inj_mv,
-                                            (Mv){{0}},
-                                            pcs->ppcs->frm_hdr.max_drl_bits,
-                                            &drl_index,
-                                            best_pred_mv);
-    #else
-            svt_aom_choose_best_av1_mv_pred(
-                ctx, to_inject_ref_type, SV1_NEWMV, to_inj_mv, (Mv){{0}}, &drl_index, best_pred_mv);
-    #endif
 
             if (ctx->corrupted_mv_check && !is_valid_mv_diff(best_pred_mv, to_inj_mv, to_inj_mv, 0)) {
                 continue;
@@ -1817,7 +1793,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand->block_mi.use_intrabc        = 0;
                 cand->skip_mode_allowed           = false;
                 cand->block_mi.mode               = SV1_NEWMV;
-                cand->drl_index                   = drl_index;
                 cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                 cand->block_mi.ref_frame[0]       = to_inject_ref_type;
                 cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
@@ -1896,7 +1871,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand0->block_mi.use_intrabc        = 0;
                 cand0->skip_mode_allowed           = false;
                 cand0->block_mi.mode               = SV1_NEWMV;
-                cand0->drl_index                   = drl_index;
                 cand0->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                 cand0->block_mi.ref_frame[0]       = to_inject_ref_type;
                 cand0->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
@@ -1931,7 +1905,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                             cand->block_mi.use_intrabc        = 0;
                             cand->skip_mode_allowed           = false;
                             cand->block_mi.mode               = SV1_NEWMV;
-                            cand->drl_index                   = drl_index;
                             cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                             cand->block_mi.ref_frame[0]       = to_inject_ref_type;
                             cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
@@ -2084,7 +2057,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                 cand0->block_mi.use_intrabc        = 0;
                 cand0->skip_mode_allowed           = false;
                 cand0->block_mi.mode               = SV1_NEWMV;
-                cand0->drl_index                   = drl_index;
                 cand0->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                 cand0->block_mi.ref_frame[0]       = to_inject_ref_type;
                 cand0->block_mi.ref_frame[1]       = SV1_NONE_FRAME;
@@ -2112,7 +2084,6 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                     cand->block_mi.use_intrabc        = 0;
                     cand->skip_mode_allowed           = false;
                     cand->block_mi.mode               = SV1_NEWMV;
-                    cand->drl_index                   = drl_index;
                     cand->block_mi.mv[0].as_int       = to_inj_mv.as_int;
                     cand->block_mi.ref_frame[0]       = to_inject_ref_type;
                     cand->block_mi.ref_frame[1]       = SV1_NONE_FRAME;

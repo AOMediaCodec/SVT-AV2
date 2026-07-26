@@ -19,7 +19,6 @@
 #include "avm_dsp_common.h"
 #include "../av2/common/enums.h"
 #include "../avm_ports/bitops.h"
-#include "../av2/common/avm_warped_motion.h"
 #include "../av2/common/warp_motion2.h"
 
 //-- from intrapred_common.h

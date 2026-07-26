@@ -21,6 +21,7 @@
 
 #include "av2/common/warp_motion2.h"
 #include "av2/common/mvref_common.h"
+#include "av2/common/reconinter.h" // struct scale_factors definition
 
 #if 1
  int cost_warp_delta_param(int index, int coded_value,

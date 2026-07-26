@@ -23,7 +23,7 @@
 #define AVM_AV2_COMMON_CFL_H_
 
 #include "avm_compat/av2/common/av2_common_int.h"
-#include "avm_compat/av2/common/avm_warped_motion.h"
+#include "avm_compat/av2/common/warp_motion2.h"
 #include "avm_compat/av2/common/blockd.h"
 #include "avm_compat/av2/common/enums.h"
 #include "avm_compat/avm_dsp/avm_dsp_common.h"
