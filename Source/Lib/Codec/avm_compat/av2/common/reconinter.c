@@ -89,11 +89,11 @@ void av2_init_inter_params(InterPredParams *inter_pred_params, int block_width,
   inter_pred_params->use_ref_padding = 0;
   //inter_pred_params->ref_area = NULL;
 
-  //inter_pred_params->use_warp_bd_box = 0;
-  //inter_pred_params->warp_bd_box = NULL;
+  inter_pred_params->use_warp_bd_box = 0;
+  inter_pred_params->warp_bd_box = NULL;
 
-  //inter_pred_params->border_data.enable_bacp = 0;
-  //inter_pred_params->border_data.bacp_block_data = NULL;
+  inter_pred_params->border_data.enable_bacp = 0;
+  inter_pred_params->border_data.bacp_block_data = NULL;
 
   if (is_intrabc) {
     inter_pred_params->interp_filter_params[0] = &av2_intrabc_filter_params;
