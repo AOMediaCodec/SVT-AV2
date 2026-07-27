@@ -1847,6 +1847,8 @@ static void av2_inject_warp_new_candidates(PictureControlSet* pcs, ModeDecisionC
                                 mv_cost_params->is_ibc_cost     = 0;
                             }
 
+                            ms_params.mv_cost_params.mv_costs =  &ctx->md_rate_est_ctx->mv_costs;
+
                             {
                                 FullMvLimits mv_limits;
                                 const int    mi_width  = mi_size_wide[bsize];
