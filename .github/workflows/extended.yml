@@ -42,7 +42,7 @@ env:
 jobs:
   prep-gtest-parallel:
     name: Prepare gtest_parallel.py
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: node:alpine
     outputs:
@@ -81,7 +81,7 @@ jobs:
 
   prep-test-vectors:
     name: Prepare test vectors
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: ubuntu:25.04
     outputs:
@@ -117,7 +117,7 @@ jobs:
 
   linux-gcc-static-debug-unittests:
     name: Linux (GCC, Static, Debug, Unit Tests)
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: ubuntu:25.04
     env:
@@ -218,7 +218,7 @@ jobs:
       - linux-gcc-static-debug-unittests
       - prep-gtest-parallel
       - prep-test-vectors
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: ubuntu:25.04
     strategy:
@@ -358,7 +358,7 @@ jobs:
 
   linux-sanitizer-compile:
     name: Linux Sanitizer Compile (${{ matrix.artifact_suffix }})
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     strategy:
@@ -410,7 +410,7 @@ jobs:
   linux-sanitizer-test:
     name: Linux Sanitizer Test (${{ matrix.artifact_suffix }})
     needs: linux-sanitizer-compile
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
       options: --cap-add=SYS_PTRACE --security-opt seccomp=unconfined
@@ -448,7 +448,7 @@ jobs:
 
   linux-valgrind-compile:
     name: Linux Valgrind Compile
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     steps:
@@ -478,7 +478,7 @@ jobs:
   linux-valgrind-test:
     name: Linux Valgrind Test
     needs: linux-valgrind-compile
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     strategy:

@@ -38,7 +38,7 @@ on:
 jobs:
   version-check:
     name: Check version consistency
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: node:alpine
     if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
@@ -85,7 +85,7 @@ jobs:
 
   style-check:
     name: Style check
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: node:alpine
     steps:
@@ -107,7 +107,7 @@ jobs:
 
   cppcheck:
     name: Static analysis (cppcheck)
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2004:20260303202728
     env:
@@ -158,7 +158,7 @@ jobs:
 
   linux-gcc-release:
     name: Linux (GCC, Release)
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: ubuntu:25.04
     env:
@@ -194,7 +194,7 @@ jobs:
 
   linux-enc-test:
     name: Linux Enc Test
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     needs:
@@ -253,7 +253,7 @@ jobs:
 
   linux-enc-cbrvbr-test:
     name: Linux Enc CBRVBR Test (${{ matrix.bitness }}-bit)
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     needs:
@@ -291,7 +291,7 @@ jobs:
   # Skipped when pushing directly to the default branch (nothing to compare against).
   linux-gcc-default-release:
     name: Linux (GCC, Release, Default Branch)
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     if: ${{ !(github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
@@ -333,7 +333,7 @@ jobs:
 
   linux-default-enc-test:
     name: Linux Default Enc Test
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: registry.gitlab.com/aomediacodec/aom-testing/ubuntu2404:20260303202728
     needs:
@@ -365,7 +365,7 @@ jobs:
 
   enc-default-diff-test:
     name: Enc Default Diff Test
-    runs-on: [self-hosted, linux]
+    runs-on: [self-hosted, linux, testing]
     container:
       image: ubuntu:25.04
     needs:
