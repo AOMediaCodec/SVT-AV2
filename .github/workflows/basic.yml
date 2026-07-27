@@ -471,8 +471,13 @@ jobs:
           path: Bin/Release
       - name: Extract input vectors
         run: |
-          cp ~/akiyo_cif.y4m.zst .
-          zstd -df akiyo_cif.y4m.zst
+          if [ ! -f ~/akiyo_cif.y4m.zst ]; then
+            curl -L -o akiyo_cif.y4m https://media.xiph.org/video/derf/y4m/akiyo_cif.y4m
+            zstd -T0 --ultra -20 -f akiyo_cif.y4m -o ~/akiyo_cif.y4m.zst
+          fi
+          if [ ! -f akiyo_cif.y4m ]; then
+            zstd -df ~/akiyo_cif.y4m.zst -o akiyo_cif.y4m
+          fi
       - name: Run encoding tests
         run: |
           chmod +x Bin/Release/SvtAv2EncApp
