@@ -5123,7 +5123,6 @@ int av2_pick_warp_delta(const AV2_COMMON *const cm, MACROBLOCKD *xd,
   int num_neighbors = 8;
   int num_mv_iterations = 1;
   const int error_per_bit = ms_params->mv_cost_params.mv_costs->errorperbit;
-
   int step_size = 0;
   int max_coded_index = 0;
   get_warp_model_steps(mbmi, &step_size, &max_coded_index);
