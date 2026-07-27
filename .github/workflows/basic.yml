@@ -229,6 +229,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -yq git cmake ninja-build build-essential nasm
+          rm -rf avm/src
           git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
           cmake -S avm/src -B avm/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -494,6 +495,7 @@ jobs:
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
           brew install cmake ninja nasm
+          rm -rf avm/src
           git clone --depth 1 --branch "${AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
           cmake -S avm/src -B avm/build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -625,6 +627,9 @@ jobs:
       - name: Build AVM decoder
         if: steps.avm-cache.outputs.cache-hit != 'true'
         run: |
+          if (Test-Path avm/src) {
+            Remove-Item -Recurse -Force avm/src
+          }
           git clone --depth 1 --branch "${env:AVM_TAG}" https://github.com/AOMediaCodec/avm.git avm/src
           cmake -S avm/src -B avm/build -G "Visual Studio 16 2019" -A x64 `
             -DCMAKE_BUILD_TYPE=Release `
