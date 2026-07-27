@@ -400,8 +400,6 @@ jobs:
 
   macos-universal-release:
     name: macOS (Universal, Release)
-    # macOS CI temporarily disabled.
-    if: false
     runs-on: macos-latest
     env:
       CC: clang
@@ -459,8 +457,6 @@ jobs:
 
   macos-enc-test:
     name: macOS Enc Test
-    # macOS CI temporarily disabled.
-    if: false
     runs-on: [self-hosted, macos, ARM64]
     needs:
       - macos-universal-release
