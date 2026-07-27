@@ -138,11 +138,15 @@ static INLINE int is_warp_affine_block(const MACROBLOCKD *xd,
 
   if (xd->cur_frame_force_integer_mv) return 0;
 
-  // SVT2: global motion is disabled in this fork (all GM signaling is removed,
-  // so is_global_mv_block() can never be true) and xd->global_motion is never
-  // assigned - keep only the local warp path to avoid dereferencing it.
-  if (is_warp_mode(mi->motion_mode) && !mi->wm_params[ref_idx].invalid) {
-    *warp_params = mi->wm_params[ref_idx];
+  const WarpedMotionParams gm_params = {0}; // xd->global_motion[ref_frame];
+  const WarpTypesAllowed warp_types = {
+    is_global_mv_block(mi, gm_params.wmtype), is_warp_mode(mi->motion_mode)
+  };
+
+  if ((warp_types.local_warp_allowed && !mi->wm_params[ref_idx].invalid) ||
+      (warp_types.global_warp_allowed && !gm_params.invalid)) {
+    *warp_params =
+        warp_types.local_warp_allowed ? mi->wm_params[ref_idx] : gm_params;
     return 1;
   }
   return 0;
