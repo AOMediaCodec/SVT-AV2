@@ -15,7 +15,7 @@
 
 #include "config/avm_config.h"
 #include "config/avm_dsp_rtcd.h"
-// #include "config/av2_rtcd.h"
+#include "config/av2_rtcd.h"
 
 #include "av2/common/av2_common_int.h"
 #include "av2/common/blockd.h"
@@ -456,19 +456,19 @@ static void highbd_convolve_2d_facade_compound(
   const bool need_x = subpel_x_qn != 0;
   const bool need_y = subpel_y_qn != 0;
   if (!need_x && !need_y) {
-    av2_highbd_dist_wtd_convolve_2d_copy_c(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_dist_wtd_convolve_2d_copy(src, src_stride, dst, dst_stride, w, h,
                                          conv_params, bd);
   } else if (need_x && !need_y) {
-    av2_highbd_dist_wtd_convolve_x_c(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_dist_wtd_convolve_x(src, src_stride, dst, dst_stride, w, h,
                                    filter_params_x, subpel_x_qn, conv_params,
                                    bd);
   } else if (!need_x && need_y) {
-    av2_highbd_dist_wtd_convolve_y_c(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_dist_wtd_convolve_y(src, src_stride, dst, dst_stride, w, h,
                                    filter_params_y, subpel_y_qn, conv_params,
                                    bd);
   } else {
     assert(need_x && need_y);
-    av2_highbd_dist_wtd_convolve_2d_c(src, src_stride, dst, dst_stride, w, h,
+    av2_highbd_dist_wtd_convolve_2d(src, src_stride, dst, dst_stride, w, h,
                                     filter_params_x, filter_params_y,
                                     subpel_x_qn, subpel_y_qn, conv_params, bd);
   }
@@ -498,7 +498,7 @@ static void highbd_convolve_2d_facade_single(
                                  filter_params_x, subpel_x_qn, conv_params, bd);
 
     } else {
-      av2_highbd_convolve_x_sr_c(src, src_stride, dst, dst_stride, w, h,
+      av2_highbd_convolve_x_sr(src, src_stride, dst, dst_stride, w, h,
                                filter_params_x, subpel_x_qn, conv_params, bd);
     }
   } else if (!need_x && need_y) {
@@ -507,7 +507,7 @@ static void highbd_convolve_2d_facade_single(
       av2_highbd_convolve_y_sr_c(src, src_stride, dst, dst_stride, w, h,
                                  filter_params_y, subpel_y_qn, bd);
     } else {
-      av2_highbd_convolve_y_sr_c(src, src_stride, dst, dst_stride, w, h,
+      av2_highbd_convolve_y_sr(src, src_stride, dst, dst_stride, w, h,
                                filter_params_y, subpel_y_qn, bd);
     }
   } else {
@@ -519,7 +519,7 @@ static void highbd_convolve_2d_facade_single(
                                   filter_params_x, filter_params_y, subpel_x_qn,
                                   subpel_y_qn, conv_params, bd);
     } else {
-      av2_highbd_convolve_2d_sr_c(src, src_stride, dst, dst_stride, w, h,
+      av2_highbd_convolve_2d_sr(src, src_stride, dst, dst_stride, w, h,
                                 filter_params_x, filter_params_y, subpel_x_qn,
                                 subpel_y_qn, conv_params, bd);
     }

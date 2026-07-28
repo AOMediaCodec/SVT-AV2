@@ -20,6 +20,7 @@
 
 #define RTCD_C
 #include "common_dsp_rtcd.h"
+#include "config/av2_rtcd.h"
 #include "pic_operators.h"
 #include "pack_unpack_c.h"
 #include "utility.h"
@@ -470,6 +471,13 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
 #endif
 
 #ifdef ARCH_X86_64
+    SET_SSSE3_AVX2(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c, av2_highbd_convolve_2d_sr_ssse3, av2_highbd_convolve_2d_sr_avx2);
+    SET_SSE41_AVX2(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c, av2_highbd_dist_wtd_convolve_2d_sse4_1, av2_highbd_dist_wtd_convolve_2d_avx2);
+    SET_SSE41_AVX2(av2_highbd_dist_wtd_convolve_2d_copy, av2_highbd_dist_wtd_convolve_2d_copy_c, av2_highbd_dist_wtd_convolve_2d_copy_sse4_1, av2_highbd_dist_wtd_convolve_2d_copy_avx2);
+    SET_SSE41_AVX2(av2_highbd_dist_wtd_convolve_x, av2_highbd_dist_wtd_convolve_x_c, av2_highbd_dist_wtd_convolve_x_sse4_1, av2_highbd_dist_wtd_convolve_x_avx2);
+    SET_SSE41_AVX2(av2_highbd_dist_wtd_convolve_y, av2_highbd_dist_wtd_convolve_y_c, av2_highbd_dist_wtd_convolve_y_sse4_1, av2_highbd_dist_wtd_convolve_y_avx2);
+    SET_SSSE3_AVX2(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c, av2_highbd_convolve_x_sr_ssse3, av2_highbd_convolve_x_sr_avx2);
+    SET_SSSE3_AVX2(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c, av2_highbd_convolve_y_sr_ssse3, av2_highbd_convolve_y_sr_avx2);
     SET_SSE41_AVX2(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c, svt_aom_blend_a64_mask_sse4_1, svt_aom_blend_a64_mask_avx2);
     SET_SSE41_AVX2(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c, svt_aom_lowbd_blend_a64_d16_mask_sse4_1, svt_aom_lowbd_blend_a64_d16_mask_avx2);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -1369,6 +1377,13 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_SSE2(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c, av2_get_nz_map_contexts_sse2);
 
 #elif defined ARCH_AARCH64
+    SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d_copy, av2_highbd_dist_wtd_convolve_2d_copy_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_x, av2_highbd_dist_wtd_convolve_x_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_y, av2_highbd_dist_wtd_convolve_y_c);
+    SET_ONLY_C(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c);
+    SET_ONLY_C(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c);
     SET_NEON(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c, svt_aom_blend_a64_mask_neon);
     SET_NEON(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c, svt_aom_lowbd_blend_a64_d16_mask_neon);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
@@ -2255,6 +2270,13 @@ void svt_aom_setup_common_rtcd_internal(SvtCpuFlags flags) {
     SET_ONLY_C(av2_get_nz_map_contexts, av2_get_nz_map_contexts_c);
 
 #else
+    SET_ONLY_C(av2_highbd_convolve_2d_sr, av2_highbd_convolve_2d_sr_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d, av2_highbd_dist_wtd_convolve_2d_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_2d_copy, av2_highbd_dist_wtd_convolve_2d_copy_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_x, av2_highbd_dist_wtd_convolve_x_c);
+    SET_ONLY_C(av2_highbd_dist_wtd_convolve_y, av2_highbd_dist_wtd_convolve_y_c);
+    SET_ONLY_C(av2_highbd_convolve_x_sr, av2_highbd_convolve_x_sr_c);
+    SET_ONLY_C(av2_highbd_convolve_y_sr, av2_highbd_convolve_y_sr_c);
     SET_ONLY_C(svt_aom_blend_a64_mask, svt_aom_blend_a64_mask_c);
     SET_ONLY_C(svt_aom_lowbd_blend_a64_d16_mask, svt_aom_lowbd_blend_a64_d16_mask_c);
 #if CONFIG_ENABLE_HIGH_BIT_DEPTH
