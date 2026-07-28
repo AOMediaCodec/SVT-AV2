@@ -25,8 +25,6 @@ const int percents[2][FIXED_QP_OFFSET_COUNT] = {
 static void mode_decision_context_dctor(Ptr p) {
     ModeDecisionContext* obj = (ModeDecisionContext*)p;
 
-    uint32_t block_max_count_sb = obj->init_max_block_cnt;
-
     // MD palette search
     if (obj->palette_buffer) {
         SVT_FREE(obj->palette_buffer);
@@ -51,14 +49,6 @@ static void mode_decision_context_dctor(Ptr p) {
 
     SVT_FREE_ARRAY(obj->above_txfm_context);
     SVT_FREE_ARRAY(obj->left_txfm_context);
-    for (uint32_t coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
-        if (obj->md_blk_arr_nsq[coded_leaf_index].coeff_tmp) {
-            SVT_DELETE(obj->md_blk_arr_nsq[coded_leaf_index].coeff_tmp);
-        }
-        if (obj->md_blk_arr_nsq[coded_leaf_index].recon_tmp) {
-            SVT_DELETE(obj->md_blk_arr_nsq[coded_leaf_index].recon_tmp);
-        }
-    }
     SVT_DELETE_PTR_ARRAY(obj->cand_bf_ptr_array, obj->max_nics_uv);
     SVT_FREE_ARRAY(obj->cand_bf_tx_depth_1->cand);
     SVT_DELETE(obj->cand_bf_tx_depth_1);
@@ -71,27 +61,26 @@ static void mode_decision_context_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->injected_ref_types);
     SVT_FREE_ARRAY(obj->fast_cost_array);
     SVT_FREE_ARRAY(obj->full_cost_array);
-    if (obj->md_blk_arr_nsq) {
-        for (int i = 0; i < 3; i++) {
-            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_left_recon_16bit[i]);
-            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_top_recon_16bit[i]);
-            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_left_recon[i]);
-            SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].neigh_top_recon[i]);
-        }
-    }
     if (obj->av2x) {
         SVT_FREE(obj->av2x->tmp_conv_dst);
     }
     SVT_FREE_ARRAY(obj->av2x);
 
-    if (obj->md_blk_arr_nsq) {
-        SVT_FREE_ARRAY(obj->md_blk_arr_nsq[0].av1xd);
-    }
     SVT_FREE_ARRAY(obj->mds);
+    // Free any BlkStruct(s) still allocated in the pc_tree (should normally already be freed after each
+    // SB's encode_sb call, but free defensively here too in case the context is destroyed mid-SB).
+    if (obj->pc_tree) {
+        for (int i = 0; i < obj->blocks_to_alloc; ++i) {
+            for (int shape = 0; shape < PART_S; ++shape) {
+                for (int nsi = 0; nsi < 4; ++nsi) {
+                    svt_aom_free_blk_struct(&obj->pc_tree[i].block_data[shape][nsi]);
+                }
+            }
+        }
+    }
     SVT_FREE_ARRAY(obj->pc_tree);
     SVT_FREE_ARRAY(obj->tested_blk);
     obj->blocks_to_alloc = 0;
-    SVT_FREE_ARRAY(obj->md_blk_arr_nsq);
     if (obj->rate_est_table) {
         SVT_FREE_ARRAY(obj->rate_est_table);
     }
@@ -132,6 +121,122 @@ static void mode_decision_context_dctor(Ptr p) {
 void svt_aom_set_nics(SequenceControlSet* scs, NicScalingCtrls* scaling_ctrls, uint32_t mds1_count[CAND_CLASS_TOTAL],
                       uint32_t mds2_count[CAND_CLASS_TOTAL], uint32_t mds3_count[CAND_CLASS_TOTAL], uint8_t pic_type,
                       uint32_t qp);
+
+/*
+ * Allocate a BlkStruct on the fly, along with the MD-only sub-fields it needs (based on the current
+ * ctx settings), when a block is first tested in MD (see pc_tree->block_data usage).
+ */
+SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, BlkStruct** blk_ptr_out) {
+    BlkStruct* blk_ptr;
+    SVT_MALLOC_ARRAY(blk_ptr, 1);
+
+    blk_ptr->segment_id  = 0;
+    blk_ptr->palette_mem = 0;
+    blk_ptr->palette_info = NULL;
+
+    SVT_MALLOC_ARRAY(blk_ptr->av1xd, 1);
+
+    if (ctx->bypass_encdec) {
+        PictureBufferDescInitData init_data;
+
+        init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
+        init_data.max_width          = blk_geom->bwidth;
+        init_data.max_height         = blk_geom->bheight;
+        init_data.bit_depth          = SVT_THIRTYTWO_BIT;
+        init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4)
+                  ? SVT_YUV420
+                  : SVT_YUV444; // PW - must have at least 4x4 for chroma coeffs
+        init_data.border             = 0;
+        init_data.split_mode         = false;
+
+        SVT_NEW(blk_ptr->coeff_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
+    } else {
+        blk_ptr->coeff_tmp = NULL;
+    }
+
+    // recon_tmp is used by the bypass-encdec recon path AND by CfL/MHCCP (to fill the 2-D
+    // recon-frame buffer used for the MHCCP neighbor template). Its precision must match the encoder's
+    // output bit depth (independent of the current hbd_md state), since that is what the read/write
+    // sites (e.g. copy_recon()) branch on.
+    {
+        PictureBufferDescInitData init_data;
+
+        init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
+        init_data.max_width          = blk_geom->bwidth;
+        init_data.max_height         = blk_geom->bheight;
+        init_data.bit_depth          = ctx->encoder_bit_depth > SVT_EIGHT_BIT ? SVT_TEN_BIT : SVT_EIGHT_BIT;
+        init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4) ? SVT_YUV420 : SVT_YUV444;
+        init_data.border             = 0;
+        init_data.split_mode         = false;
+
+        SVT_NEW(blk_ptr->recon_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
+    }
+
+    for (int i = 0; i < 3; i++) {
+        blk_ptr->neigh_left_recon[i]       = NULL;
+        blk_ptr->neigh_top_recon[i]        = NULL;
+        blk_ptr->neigh_left_recon_16bit[i] = NULL;
+        blk_ptr->neigh_top_recon_16bit[i]  = NULL;
+    }
+
+    const uint8_t sb_size = ctx->sb_size;
+    // Mirrors the "ctx->hbd_md > SVT_8_BIT_MD" condition used to bulk-allocate the 16bit neighbour
+    // buffers in the ctor, plus the case where hbd_md starts at 0 for the picture, but MDS3 may
+    // temporarily switch to a 10bit compensation pass (see "need_hbd_comp_mds3" in product_coding_loop.c),
+    // which also needs the 16bit buffers.
+    const bool need_16bit = ctx->hbd_md > SVT_8_BIT_MD ||
+        (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec);
+    // Mirrors the "ctx->hbd_md != SVT_10_BIT_MD" condition used to bulk-allocate the 8bit neighbour
+    // buffers in the ctor.
+    const bool need_8bit = ctx->hbd_md != SVT_10_BIT_MD;
+
+    if (need_16bit) {
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[0], sb_size);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[0], sb_size);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[1], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[1], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon_16bit[2], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon_16bit[2], sb_size >> 1);
+    }
+    if (need_8bit) {
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[0], sb_size);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[0], sb_size);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[1], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[1], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_left_recon[2], sb_size >> 1);
+        SVT_MALLOC_ARRAY(blk_ptr->neigh_top_recon[2], sb_size >> 1);
+    }
+
+    *blk_ptr_out = blk_ptr;
+    return SVT_ErrorNone;
+}
+
+void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
+    BlkStruct* blk_ptr = *blk_ptr_ptr;
+    if (!blk_ptr) {
+        return;
+    }
+
+    if (blk_ptr->palette_mem) {
+        SVT_FREE_ARRAY(blk_ptr->palette_info->color_idx_map);
+        SVT_FREE_ARRAY(blk_ptr->palette_info);
+        blk_ptr->palette_mem = 0;
+    }
+
+    SVT_DELETE(blk_ptr->coeff_tmp);
+    SVT_DELETE(blk_ptr->recon_tmp);
+    SVT_FREE_ARRAY(blk_ptr->av1xd);
+
+    for (int i = 0; i < 3; i++) {
+        SVT_FREE_ARRAY(blk_ptr->neigh_left_recon[i]);
+        SVT_FREE_ARRAY(blk_ptr->neigh_top_recon[i]);
+        SVT_FREE_ARRAY(blk_ptr->neigh_left_recon_16bit[i]);
+        SVT_FREE_ARRAY(blk_ptr->neigh_top_recon_16bit[i]);
+    }
+
+    SVT_FREE_ARRAY(blk_ptr);
+    *blk_ptr_ptr = NULL;
+}
 
 static void setup_mds(SequenceControlSet* scs, MdScan* mds, uint32_t* mds_idx, int index, BlockSize bsize,
                       const int min_sq_size) {
@@ -200,9 +305,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     const bool rtc_tune = scs->static_config.rtc;
     uint32_t   buffer_index;
     uint32_t   cand_index;
-
-    ctx->init_max_block_cnt     = max_block_cnt;
-    uint32_t block_max_count_sb = max_block_cnt;
+    (void)max_block_cnt;
 
     ctx->sb_size = sb_size;
     (void)color_format;
@@ -353,7 +456,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         SVT_MALLOC_2D(ctx->intrapred_buf, INTERINTRA_MODES, 32 * 32 * bits * sizeof(ctx->intrapred_buf[0][0]));
     }
 
-    SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq, block_max_count_sb);
     // Fast Candidate Array
     uint16_t max_can_count = svt_aom_get_max_can_count(enc_mode) + ind_uv_cands;
     SVT_MALLOC_ARRAY(ctx->fast_cand_array, max_can_count);
@@ -387,66 +489,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
             ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
 
     SVT_ALLOC_PTR_ARRAY(ctx->cand_bf_tx_depth_2->cand, 1);
-    for (int i = 0; i < 3; i++) {
-        ctx->md_blk_arr_nsq[0].neigh_left_recon[i]       = NULL;
-        ctx->md_blk_arr_nsq[0].neigh_top_recon[i]        = NULL;
-        ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[i] = NULL;
-        ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[i]  = NULL;
-    }
-    uint32_t coded_leaf_index;
-    uint16_t sz = sizeof(uint16_t);
-    if (ctx->hbd_md > SVT_8_BIT_MD) {
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[0], block_max_count_sb * sb_size * sz);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[0], block_max_count_sb * sb_size * sz);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[1], block_max_count_sb * sb_size * sz >> 1);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[1], block_max_count_sb * sb_size * sz >> 1);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[2], block_max_count_sb * sb_size * sz >> 1);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[2], block_max_count_sb * sb_size * sz >> 1);
-
-        for (coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
-            size_t offset = coded_leaf_index * sb_size * sz;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_left_recon_16bit[0] =
-                ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[0] + offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_top_recon_16bit[0] =
-                ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[0] + offset;
-            offset >>= 1;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_left_recon_16bit[1] =
-                ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[1] + offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_top_recon_16bit[1] =
-                ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[1] + offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_left_recon_16bit[2] =
-                ctx->md_blk_arr_nsq[0].neigh_left_recon_16bit[2] + offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_top_recon_16bit[2] =
-                ctx->md_blk_arr_nsq[0].neigh_top_recon_16bit[2] + offset;
-        }
-    }
-    if (ctx->hbd_md != SVT_10_BIT_MD) {
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[0], block_max_count_sb * sb_size);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[0], block_max_count_sb * sb_size);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[1], block_max_count_sb * sb_size >> 1);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[1], block_max_count_sb * sb_size >> 1);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_left_recon[2], block_max_count_sb * sb_size >> 1);
-        SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].neigh_top_recon[2], block_max_count_sb * sb_size >> 1);
-
-        for (coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
-            size_t offset                                             = coded_leaf_index * sb_size;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_left_recon[0] = ctx->md_blk_arr_nsq[0].neigh_left_recon[0] +
-                offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_top_recon[0] = ctx->md_blk_arr_nsq[0].neigh_top_recon[0] +
-                offset;
-            offset >>= 1;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_left_recon[1] = ctx->md_blk_arr_nsq[0].neigh_left_recon[1] +
-                offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_top_recon[1] = ctx->md_blk_arr_nsq[0].neigh_top_recon[1] +
-                offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_left_recon[2] = ctx->md_blk_arr_nsq[0].neigh_left_recon[2] +
-                offset;
-            ctx->md_blk_arr_nsq[coded_leaf_index].neigh_top_recon[2] = ctx->md_blk_arr_nsq[0].neigh_top_recon[2] +
-                offset;
-        }
-    }
-    ctx->md_blk_arr_nsq[0].av1xd = NULL;
-    SVT_MALLOC_ARRAY(ctx->md_blk_arr_nsq[0].av1xd, block_max_count_sb);
 
     SVT_CALLOC(ctx->av2x, 1, sizeof(*(ctx->av2x)));
     SVT_CALLOC(ctx->av2x->tmp_conv_dst, MAX_SB_SIZE * MAX_SB_SIZE, sizeof(uint16_t));
@@ -474,47 +516,6 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
     setup_pc_tree(ctx->pc_tree, ctx->tested_blk, 0, scs->seq_header.sb_size, min_bsize);
     ctx->blocks_to_alloc = blocks_to_alloc;
 
-    bool bypass_encdec = allintra ? svt_aom_get_bypass_encdec_allintra(enc_mode)
-        : rtc_tune                ? svt_aom_get_bypass_encdec_rtc(enc_mode, encoder_bit_depth)
-                                  : svt_aom_get_bypass_encdec_default(enc_mode, encoder_bit_depth);
-    for (coded_leaf_index = 0; coded_leaf_index < block_max_count_sb; ++coded_leaf_index) {
-        ctx->md_blk_arr_nsq[coded_leaf_index].av1xd              = ctx->md_blk_arr_nsq[0].av1xd + coded_leaf_index;
-        ctx->md_blk_arr_nsq[coded_leaf_index].segment_id               = 0;
-        const BlockGeom* blk_geom = get_blk_geom_mds(scs->blk_geom_mds, coded_leaf_index);
-        if (bypass_encdec) {
-            PictureBufferDescInitData init_data;
-
-            init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-            init_data.max_width          = blk_geom->bwidth;
-            init_data.max_height         = blk_geom->bheight;
-            init_data.bit_depth          = SVT_THIRTYTWO_BIT;
-            init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4)
-                      ? SVT_YUV420
-                      : SVT_YUV444; // PW - must have at least 4x4 for chroma coeffs
-            init_data.border             = 0;
-            init_data.split_mode         = false;
-
-            SVT_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
-        } else {
-            ctx->md_blk_arr_nsq[coded_leaf_index].coeff_tmp = NULL;
-        }
-
-        // recon_tmp is used by the bypass-encdec recon path AND by CfL/MHCCP (to fill the 2-D
-        // recon-frame buffer used for the MHCCP neighbor template).
-        {
-            PictureBufferDescInitData init_data;
-
-            init_data.buffer_enable_mask = PICTURE_BUFFER_DESC_FULL_MASK;
-            init_data.max_width          = blk_geom->bwidth;
-            init_data.max_height         = blk_geom->bheight;
-            init_data.bit_depth          = ctx->hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT;
-            init_data.color_format       = (blk_geom->bwidth > 4 && blk_geom->bheight > 4) ? SVT_YUV420 : SVT_YUV444;
-            init_data.border             = 0;
-            init_data.split_mode         = false;
-
-            SVT_NEW(ctx->md_blk_arr_nsq[coded_leaf_index].recon_tmp, svt_picture_buffer_desc_ctor, (Ptr)&init_data);
-        }
-    }
     for (CandClass cand_class_it = CAND_CLASS_0; cand_class_it < CAND_CLASS_TOTAL; cand_class_it++) {
         SVT_MALLOC_ARRAY(ctx->cand_buff_indices[cand_class_it], ctx->max_nics_uv);
     }

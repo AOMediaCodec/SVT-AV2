@@ -746,7 +746,6 @@ typedef struct ModeDecisionContext {
     ModeDecisionCandidateBuffer*  cand_bf_tx_depth_2;
     MdRateEstimationContext*      md_rate_est_ctx;
     MdRateEstimationContext*      rate_est_table;
-    BlkStruct*                    md_blk_arr_nsq;
     struct macroblock*            av2x;
     coeff_info                    rdoq_coef_info_buf[MAX_TX_SQUARE];
     // used to set the array in PC_TREE by the same name. Implemented as a separate allocation
@@ -1019,7 +1018,6 @@ typedef struct ModeDecisionContext {
     uint16_t        coded_area_sb_uv;
     SpatialSSECtrls spatial_sse_ctrls;
 
-    uint16_t init_max_block_cnt;
     // set to true if MDS3 needs to perform a full 10bit compensation in MDS3 (to make MDS3
     // conformant when using bypass_encdec)
     uint8_t need_hbd_comp_mds3;
@@ -1076,6 +1074,13 @@ extern const int percents[2][FIXED_QP_OFFSET_COUNT];
 
 extern void svt_aom_reset_mode_decision(SequenceControlSet* scs, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                         uint16_t tile_row_idx, uint32_t segment_index);
+
+// Allocate a BlkStruct (and the MD-only sub-fields it needs, based on the current ctx settings) on the fly.
+// *blk_ptr_out is set to the newly allocated BlkStruct.
+SvtErrorType svt_aom_alloc_blk_struct(ModeDecisionContext* ctx, const BlockGeom* blk_geom, BlkStruct** blk_ptr_out);
+// Free a BlkStruct previously allocated by svt_aom_alloc_blk_struct (including its sub-fields).
+// *blk_ptr_ptr is set to NULL. Safe to call if *blk_ptr_ptr is already NULL.
+void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr);
 
 void svt_aom_mode_decision_configure_sb(ModeDecisionContext* ctx, PictureControlSet* pcs, uint16_t sb_qp);
 void svt_aom_get_blk_var_map(int block_size, int org_x, int org_y, int* blk_idx, int sub_idx[4]);

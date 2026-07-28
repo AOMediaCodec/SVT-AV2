@@ -7005,8 +7005,13 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
 
         for (uint32_t nsi = 0; nsi < shape_block_cnt; nsi++, blk_idx_mds++) {
             // Get the blk_geom and blk_ptr for the current block within the shape being tested
-            ctx->blk_geom                   = get_blk_geom_mds(scs->blk_geom_mds, blk_idx_mds);
-            pc_tree->block_data[shape][nsi] = ctx->blk_ptr = &ctx->md_blk_arr_nsq[blk_idx_mds];
+            ctx->blk_geom = get_blk_geom_mds(scs->blk_geom_mds, blk_idx_mds);
+            // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
+            // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
+            if (pc_tree->block_data[shape][nsi] == NULL) {
+                svt_aom_alloc_blk_struct(ctx, ctx->blk_geom, &pc_tree->block_data[shape][nsi]);
+            }
+            ctx->blk_ptr = pc_tree->block_data[shape][nsi];
 
 #if USE_FIXED_PART
             assert(ctx->blk_geom->bwidth == USE_FIXED_PART && ctx->blk_geom->bheight == USE_FIXED_PART);
