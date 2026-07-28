@@ -70,7 +70,7 @@ SIMD_INLINE void u32_store_aligned(void* p, uint32_t a) {
 
 SIMD_INLINE void u32_store_unaligned(void* p, uint32_t a) {
 #if defined(__clang__)
-    vst1_lane_u32((uint32_t*)p, vreinterpret_u32_s64((uint64x1_t)(uint64_t)a), 0);
+    vst1_lane_u32((uint32_t*)p, vreinterpret_u32_u64((uint64x1_t)(uint64_t)a), 0);
 #elif defined(__CC_ARM)
   *(__packed uint32_t *)p) = a;
 #elif defined(__GNUC__)
@@ -81,7 +81,7 @@ SIMD_INLINE void u32_store_unaligned(void* p, uint32_t a) {
 
     ((struct Unaligned32Struct*)p)->value = a;
 #else
-    vst1_lane_u32((uint32_t*)p, vreinterpret_u32_s64((uint64x1_t)(uint64_t)a), 0);
+    vst1_lane_u32((uint32_t*)p, vreinterpret_u32_u64((uint64x1_t)(uint64_t)a), 0);
 #endif
 }
 
