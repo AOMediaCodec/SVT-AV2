@@ -62,8 +62,6 @@ static void svt_reference_object_dctor(Ptr p) {
     SVT_FREE_2D(obj->unit_info);
     SVT_FREE_ALIGNED_ARRAY(obj->mvs);
     SVT_FREE_ARRAY(obj->sb_intra);
-    SVT_FREE_ARRAY(obj->sb_skip);
-    SVT_FREE_ARRAY(obj->sb_64x64_mvp);
     SVT_FREE_ARRAY(obj->sb_me_64x64_dist);
     SVT_FREE_ARRAY(obj->sb_me_8x8_cost_var);
     SVT_FREE_ARRAY(obj->sb_min_sq_size);
@@ -182,8 +180,6 @@ SvtErrorType svt_reference_object_ctor(ReferenceObject* ref_object, Ptr object_i
     ref_object->mi_rows = mi_rows;
     ref_object->mi_cols = mi_cols;
     SVT_MALLOC_ARRAY(ref_object->sb_intra, picture_buffer_desc_init_data_ptr->sb_total_count);
-    SVT_MALLOC_ARRAY(ref_object->sb_skip, picture_buffer_desc_init_data_ptr->sb_total_count);
-    SVT_MALLOC_ARRAY(ref_object->sb_64x64_mvp, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_me_64x64_dist, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_me_8x8_cost_var, picture_buffer_desc_init_data_ptr->sb_total_count);
     SVT_MALLOC_ARRAY(ref_object->sb_min_sq_size, picture_buffer_desc_init_data_ptr->sb_total_count);

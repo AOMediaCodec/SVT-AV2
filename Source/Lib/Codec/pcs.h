@@ -227,8 +227,6 @@ typedef struct PictureControlSet {
 
     SuperBlock** sb_ptr_array;
     uint8_t*     sb_intra;
-    uint8_t*     sb_skip;
-    uint8_t*     sb_64x64_mvp;
     uint8_t*     sb_min_sq_size;
     uint8_t*     sb_max_sq_size;
     // qindex per 64x64 using ME distortions (to be used for lambda modulation only; not at Q/Q-1)

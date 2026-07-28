@@ -1505,16 +1505,10 @@ static void update_b(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct* blk_
             if (is_zero_mv) {
                 ctx->tot_cnt_zero_mv += blk_geom->bwidth * blk_geom->bheight;
             }
-            if (blk_geom->sq_size == pcs->scs->sb_size && blk_ptr->block_mi.mode != SV1_NEWMV &&
-                blk_ptr->block_mi.mode != SV1_NEW_NEWMV) {
-                pcs->sb_64x64_mvp[sb_index] = 1;
-            }
         }
 
         if (blk_ptr->block_has_coeff == 0) {
             ctx->tot_skip_coded_area += blk_geom->bwidth * blk_geom->bheight;
-        } else {
-            pcs->sb_skip[sb_index] = 0;
         }
         pcs->sb_min_sq_size[sb_index] = MIN(blk_geom->sq_size, pcs->sb_min_sq_size[sb_index]);
         pcs->sb_max_sq_size[sb_index] = MAX(blk_geom->sq_size, pcs->sb_max_sq_size[sb_index]);

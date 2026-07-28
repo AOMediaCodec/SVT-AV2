@@ -235,8 +235,6 @@ static void copy_statistics_to_ref_obj_ect(PictureControlSet* pcs, SequenceContr
     uint32_t sb_index;
     for (sb_index = 0; sb_index < pcs->b64_total_count; ++sb_index) {
         obj->sb_intra[sb_index]           = pcs->sb_intra[sb_index];
-        obj->sb_skip[sb_index]            = pcs->sb_skip[sb_index];
-        obj->sb_64x64_mvp[sb_index]       = pcs->sb_64x64_mvp[sb_index];
         obj->sb_me_64x64_dist[sb_index]   = ppcs->me_64x64_distortion[sb_index];
         obj->sb_me_8x8_cost_var[sb_index] = ppcs->me_8x8_cost_variance[sb_index];
         obj->sb_min_sq_size[sb_index]     = pcs->sb_min_sq_size[sb_index];
