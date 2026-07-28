@@ -29,6 +29,7 @@
 #include "resize.h"
 #include "enc_mode_config.h"
 #include "rc_process.h"
+#include "md_process.h"
 
 #include "pack_unpack_c.h"
 #include "deblocking_filter.h"
@@ -2319,10 +2320,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
 
                         if (pcs->ppcs->palette_level) {
                             rtime_alloc_palette_search_buffers(md_ctx);
-                            // Status of palette info alloc
-                            for (int i = 0; i < scs->max_block_cnt; ++i) {
-                                ed_ctx->md_ctx->md_blk_arr_nsq[i].palette_mem = 0;
-                            }
                         }
 
                         // Signal initialized here; if needed, will be set in md_encode_block before MDS3
@@ -2458,18 +2455,14 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                                           md_ctx->sb_origin_x >> 2);
 
                         pcs->warp_param_bank_array[sb_index] = ed_ctx->md_ctx->av2x->e_mbd.warp_param_bank;
-
-                        // free MD palette info buffer
-                        if (pcs->ppcs->palette_level) {
-                            const uint16_t max_block_cnt = scs->max_block_cnt;
-                            uint32_t       blk_index     = 0;
-                            while (blk_index < max_block_cnt) {
-                                if (md_ctx->md_blk_arr_nsq[blk_index].palette_mem) {
-                                    SVT_FREE_ARRAY(md_ctx->md_blk_arr_nsq[blk_index].palette_info->color_idx_map);
-                                    SVT_FREE_ARRAY(md_ctx->md_blk_arr_nsq[blk_index].palette_info);
-                                    md_ctx->md_blk_arr_nsq[blk_index].palette_mem = 0;
+                        // Free the BlkStruct(s) allocated on the fly during MD for this SB (and their
+                        // sub-fields, e.g. MD palette info buffer); the data is no longer needed once
+                        // the SB has been encoded.
+                        for (int pc_tree_idx = 0; pc_tree_idx < md_ctx->blocks_to_alloc; ++pc_tree_idx) {
+                            for (int shape = 0; shape < PART_S; ++shape) {
+                                for (int nsi = 0; nsi < 4; ++nsi) {
+                                    svt_aom_free_blk_struct(&md_ctx->pc_tree[pc_tree_idx].block_data[shape][nsi]);
                                 }
-                                blk_index++;
                             }
                         }
 
