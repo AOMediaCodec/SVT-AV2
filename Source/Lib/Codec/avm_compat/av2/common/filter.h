@@ -204,24 +204,24 @@ static INLINE const int16_t *av2_get_interp_filter_subpel_kernel(
 //   }
 // }
 //
-// static AVM_INLINE int get_filter_tap(
-//     const InterpFilterParams *const filter_params, int subpel_qn) {
-//   const int16_t *const filter = av2_get_interp_filter_subpel_kernel(
-//       filter_params, subpel_qn & SUBPEL_MASK);
-//   if (filter_params->taps == 12 || filter_params->taps == 2) {
-//     return filter_params->taps;
-//   }
-//   if (filter[0] | filter[7]) {
-//     return 8;
-//   }
-//   if (filter[1] | filter[6]) {
-//     return 6;
-//   }
-//   if (filter[2] | filter[5]) {
-//     return 4;
-//   }
-//   return 2;
-// }
+static AVM_INLINE int get_filter_tap(
+    const InterpFilterParams *const filter_params, int subpel_qn) {
+  const int16_t *const filter = av2_get_interp_filter_subpel_kernel(
+      filter_params, subpel_qn & SUBPEL_MASK);
+  if (filter_params->taps == 12 || filter_params->taps == 2) {
+    return filter_params->taps;
+  }
+  if (filter[0] | filter[7]) {
+    return 8;
+  }
+  if (filter[1] | filter[6]) {
+    return 6;
+  }
+  if (filter[2] | filter[5]) {
+    return 4;
+  }
+  return 2;
+}
  #ifdef __cplusplus
  }  // extern "C"
  #endif

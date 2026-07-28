@@ -34,6 +34,8 @@ set(all_files
     av1_inv_txfm_ssse3.c
     cdef_block_ssse3.c
     av1_inv_txfm_ssse3.h
+    avm_highbd_convolve_2d_ssse3.c
+    avm_highbd_convolve_ssse3.c
     highbd_convolve_2d_ssse3.c
     highbd_convolve_ssse3.c
     highbd_intrapred_intrin_ssse3.c
