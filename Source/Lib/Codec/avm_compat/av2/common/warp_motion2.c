@@ -18,6 +18,7 @@
 #include <stdbool.h>
 
 #include "config/av2_rtcd.h"
+#include "common_dsp_rtcd.h"
 
 #include "av2/common/warp_motion2.h"
 #include "av2/common/mvref_common.h"
@@ -1208,13 +1209,13 @@ void av2_highbd_warp_plane(WarpedMotionParams *wm, const uint16_t *const ref,
           p_width, p_height, p_stride, subsampling_x, subsampling_y, bd,
           conv_params, sf, use_warp_bd_box, warp_bd_box);
     } else {
-      av2_ext_highbd_warp_affine_c(&wm_scaled.wmmat[0], ref, width, height,
+      av2_ext_highbd_warp_affine(&wm_scaled.wmmat[0], ref, width, height,
                                  stride, pred, p_col, p_row, p_width, p_height,
                                  p_stride, subsampling_x, subsampling_y, bd,
                                  conv_params, use_warp_bd_box, warp_bd_box);
     }
   } else {
-    av2_highbd_warp_affine_c(mat, ref, width, height, stride, pred, p_col, p_row,
+    av2_highbd_warp_affine(mat, ref, width, height, stride, pred, p_col, p_row,
                            p_width, p_height, p_stride, subsampling_x,
                            subsampling_y, bd, conv_params, alpha, beta, gamma,
                            delta);

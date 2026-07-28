@@ -52,6 +52,7 @@ set(all_files
     avm_highbd_inv_txfm_avx2.c
     avm_highbd_jnt_convolve_avx2.c
     avm_highbd_variance_avx2.c
+    avm_highbd_warp_affine_avx2.c
     blend_a64_mask_avx2.c
     cdef_block_avx2.c
     comb_avg_sad_intrin_avx2.c
