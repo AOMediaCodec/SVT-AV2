@@ -50,8 +50,6 @@ typedef struct ReferenceObject {
     uint32_t           ref_cdef_strengths_num;
     uint8_t            ref_cdef_strengths[2][TOTAL_STRENGTHS];
     uint8_t*           sb_intra;
-    uint8_t*           sb_skip;
-    uint8_t*           sb_64x64_mvp;
     uint32_t*          sb_me_64x64_dist;
     uint32_t*          sb_me_8x8_cost_var;
     uint8_t*           sb_min_sq_size;

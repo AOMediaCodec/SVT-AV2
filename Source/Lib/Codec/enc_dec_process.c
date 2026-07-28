@@ -2439,8 +2439,6 @@ void* svt_aom_mode_decision_kernel(void* input_ptr) {
                         ed_ctx->coded_area_sb_uv_update = 0;
                         if (!scs->allintra) {
                             pcs->sb_intra[sb_index]       = 0;
-                            pcs->sb_skip[sb_index]        = 1;
-                            pcs->sb_64x64_mvp[sb_index]   = 0;
                             pcs->sb_min_sq_size[sb_index] = 128;
                             pcs->sb_max_sq_size[sb_index] = 0;
                         }

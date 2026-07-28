@@ -191,8 +191,6 @@ static void picture_control_set_dctor(Ptr p) {
     SVT_FREE_ARRAY(obj->coeff_buffer_base);
     SVT_DELETE_PTR_ARRAY(obj->sb_ptr_array, obj->sb_total_count_unscaled);
     SVT_FREE_ARRAY(obj->sb_intra);
-    SVT_FREE_ARRAY(obj->sb_skip);
-    SVT_FREE_ARRAY(obj->sb_64x64_mvp);
     SVT_FREE_ARRAY(obj->b64_me_qindex);
     SVT_FREE_ARRAY(obj->sb_min_sq_size);
     SVT_FREE_ARRAY(obj->sb_max_sq_size);
@@ -619,11 +617,9 @@ static SvtErrorType picture_control_set_ctor(PictureControlSet* object_ptr, Ptr 
                                                                   init_data_ptr->b64_size);
     object_ptr->b64_total_count       = picture_b64_width * picture_b64_height;
     object_ptr->init_b64_total_count  = object_ptr->b64_total_count;
-    SVT_MALLOC_ARRAY(object_ptr->sb_64x64_mvp, object_ptr->init_b64_total_count);
     SVT_MALLOC_ARRAY(object_ptr->b64_me_qindex, object_ptr->init_b64_total_count);
     if (!allintra) {
         SVT_MALLOC_ARRAY(object_ptr->sb_intra, object_ptr->init_b64_total_count);
-        SVT_MALLOC_ARRAY(object_ptr->sb_skip, object_ptr->init_b64_total_count);
         SVT_MALLOC_ARRAY(object_ptr->sb_min_sq_size, object_ptr->init_b64_total_count);
         SVT_MALLOC_ARRAY(object_ptr->sb_max_sq_size, object_ptr->init_b64_total_count);
     }
