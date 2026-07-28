@@ -1034,7 +1034,7 @@ void av2_inv_stxfm(tran_low_t* coeff, TxfmParam* txfm_param) {
             fprintf(stderr, "\n");
         }
 #endif // STX_COEFF_DEBUG
-        mode_t = txfm_param->sec_tx_set;
+        mode_t = (PREDICTION_MODE)txfm_param->sec_tx_set;
         if (sb_size == 8) {
             assert(mode_t < IST_8x8_SET_SIZE);
         } else {

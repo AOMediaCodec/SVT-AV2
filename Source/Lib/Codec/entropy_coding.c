@@ -1815,7 +1815,7 @@ static AVM_INLINE void write_compound_ref(const MACROBLOCKD* xd, const RefFrames
         //    ref compound, and there are only two references left (this case
         //    should only be met when same ref compound is on, where the
         //    following bit may be 0 or 1).
-        int implicit_ref_bit = n_bits == 0 && i >= RANKED_REF0_TO_PRUNE - 1;
+        int implicit_ref_bit = n_bits == 0 && i >= (int)(RANKED_REF0_TO_PRUNE - 1);
         implicit_ref_bit |= n_bits == 0 && i >= n_refs - 2 && i + 1 >= ref_frames_info->num_same_ref_compound;
         assert(IMPLIES(n_bits == 0 && i >= n_refs - 2, i < ref_frames_info->num_same_ref_compound));
         if (!implicit_ref_bit) {

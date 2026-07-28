@@ -1325,7 +1325,7 @@ int get_cctx_type_cost(const AV2_COMMON* cm, const MACROBLOCK* x, const MACROBLO
 //// This function gets the estimated bit cost for a 'secondary tx set'
 static int get_sec_tx_set_cost(const MACROBLOCK* x, const MACROBLOCKD* xd, const MB_MODE_INFO* mbmi, TX_SIZE tx_size,
                                TX_TYPE tx_type) {
-    uint8_t stx_set_flag = get_secondary_tx_set(tx_type);
+    TX_TYPE stx_set_flag = get_secondary_tx_set(tx_type);
     if (get_primary_tx_type(tx_type) == ADST_ADST) {
         stx_set_flag -= IST_SET_SIZE;
     }

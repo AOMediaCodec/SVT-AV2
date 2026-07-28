@@ -1021,7 +1021,7 @@ void av2_fwd_stxfm(tran_low_t* coeff, TxfmParam* txfm_param, int64_t* sec_tx_sse
         if ((mode == H_PRED) || (mode == D157_PRED) || (mode == D67_PRED) || (mode == SMOOTH_H_PRED)) {
             transpose = 1;
         }
-        mode_t = txfm_param->sec_tx_set;
+        mode_t = (PREDICTION_MODE)txfm_param->sec_tx_set;
         if (sb_size == 8) {
             assert(mode_t < IST_8x8_SET_SIZE);
         } else {

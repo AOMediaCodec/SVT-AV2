@@ -52,7 +52,11 @@ typedef struct ReferenceQueueEntry {
     SliceType      slice_type;
     uint8_t        temporal_layer_index;
     bool           frame_context_updated;
-    uint8_t        refresh_frame_mask;
+#if UPDATE_DPB
+    uint16_t refresh_frame_mask;
+#else
+    uint8_t refresh_frame_mask;
+#endif
     // decode order of the last frame to use the current entry as a reference
     uint64_t dec_order_of_last_ref;
     bool is_valid;

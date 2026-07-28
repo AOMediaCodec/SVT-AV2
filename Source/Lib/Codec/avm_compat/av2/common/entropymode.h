@@ -46,7 +46,7 @@ extern "C" {
 #define DIP_CTXS 3
 
 #define COMPREF_BIT_TYPES 2
-#define RANKED_REF0_TO_PRUNE 3
+#define RANKED_REF0_TO_PRUNE 3u
 // The number of reference pictures for the same reference compound mode
 #define SAME_REF_COMPOUND_PRUNE 2
 #define MAX_REFS_ARF 4

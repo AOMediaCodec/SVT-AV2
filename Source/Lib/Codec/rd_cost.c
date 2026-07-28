@@ -275,7 +275,7 @@ static AVM_INLINE void estimate_ref_frame_costs(const AV2_COMMON* cm, const MACR
 
         int use_same_ref_comp = cm->ref_frames_info.num_same_ref_compound > 0;
         for (int i = 0; i < n_refs + use_same_ref_comp - 1; i++) {
-            if (i >= RANKED_REF0_TO_PRUNE) {
+            if (i >= (int)RANKED_REF0_TO_PRUNE) {
                 break;
             }
             if (cm->bru.enabled && i == cm->bru.update_ref_idx) {
@@ -287,7 +287,7 @@ static AVM_INLINE void estimate_ref_frame_costs(const AV2_COMMON* cm, const MACR
             int prev_cost =
                 0; // base_cost; // in libavm, they include intra_inter and tip_mode cost in base_cost, we compute it separately.
             for (int j = 0; j < n_refs; j++) {
-                int implicit_ref0_bit = j >= RANKED_REF0_TO_PRUNE - 1 ||
+                int implicit_ref0_bit = j >= (int)(RANKED_REF0_TO_PRUNE - 1) ||
                     (i == j && i < cm->ref_frames_info.num_same_ref_compound &&
                      i + 1 >= cm->ref_frames_info.num_same_ref_compound && i >= n_refs - 2);
                 int implicit_ref0_ref1_bits = j >= n_refs - 2 && j >= cm->ref_frames_info.num_same_ref_compound;
