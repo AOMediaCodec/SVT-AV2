@@ -593,17 +593,17 @@ typedef struct CompoundPredictionStore {
     Mv       pred1_mv[4];
 } CompoundPredictionStore;
 
-typedef struct RD_STATS {
+typedef struct RD_INFO {
     int64_t rd_cost;
     bool    valid;
-} RD_STATS;
+} RD_INFO;
 
 // TODO: replace BlkStrut with PICK_MODE_CONTEXT
 typedef struct PC_TREE {
     BLOCK_SIZE     bsize; // should be written once when struct is initialized, then never overwritten
     PARTITION_TYPE partition; // AV2 partition type chosen for this node (NONE/HORZ/VERT/SPLIT/...)
 
-    RD_STATS        rdc;
+    RD_INFO         rdc;
     BlkStruct*      blk_data; // valid only when partition == PARTITION_NONE
     struct PC_TREE* split[ALL_PARTITION_TYPES]
                          [4]; // allocated on the fly (see svt_aom_alloc_pc_tree_node); NULL until needed

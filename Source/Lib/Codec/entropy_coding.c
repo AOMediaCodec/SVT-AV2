@@ -286,26 +286,6 @@ SvtErrorType svt_aom_entropy_coder_ctor(EntropyCoder* ec, uint32_t buffer_size) 
     return SVT_ErrorNone;
 }
 
-int svt_aom_is_nontrans_global_motion(const BlockModeInfo* block_mi, const BlockSize bsize,
-                                      PictureParentControlSet* pcs) {
-    // First check if all modes are SV1_GLOBALMV
-    if (block_mi->mode != SV1_GLOBALMV && block_mi->mode != SV1_GLOBAL_GLOBALMV) {
-        return 0;
-    }
-
-    if (MIN(SV1_mi_size_wide[bsize], SV1_mi_size_high[bsize]) < 2) {
-        return 0;
-    }
-    const uint8_t is_compound = SV1_is_inter_compound_mode(block_mi->mode);
-    // Now check if all global motion is non translational
-    for (int ref = 0; ref < 1 + is_compound; ++ref) {
-        if (pcs->global_motion[block_mi->ref_frame[ref]].wmtype == SV1_TRANSLATION) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 void svt_aom_collect_neighbors_ref_counts_new(MacroBlockD* const xd) {
     av1_zero(xd->neighbors_ref_counts);
 
@@ -1865,39 +1845,36 @@ static AVM_INLINE void write_ref_frames(const AV2_COMMON* cm, const MACROBLOCKD*
 //   }
 // }
 
-// static AVM_INLINE void write_mb_interp_filter(AV2_COMMON *const cm,
-//                                               const MACROBLOCKD *xd,
-//                                               avm_writer *w) {
-//   const MB_MODE_INFO *const mbmi = xd->mi[0];
-//   FRAME_CONTEXT *ec_ctx = xd->tile_ctx;
+static AVM_INLINE void write_mb_interp_filter(AV2_COMMON* const cm, const MACROBLOCKD* xd, avm_writer* w) {
+    const MB_MODE_INFO* const mbmi   = xd->mi[0];
+    FRAME_CONTEXT*            ec_ctx = xd->tile_ctx;
 
-//   if (!av2_is_interp_needed(cm, xd)) {
-// #if CONFIG_DEBUG
-//     // Sharp filter is always used whenever optical flow refinement is applied.
-//     int mb_interp_filter =
-//         (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag ||
-//          (cm->bru.enabled && xd->sbi->sb_active_mode != BRU_ACTIVE_SB) ||
-//          is_tip_ref_frame(mbmi->ref_frame[0]))
-//             ? MULTITAP_SHARP
-//             : cm->features.interp_filter;
-//     assert(mbmi->interp_fltr == av2_unswitchable_filter(mb_interp_filter));
-//     (void)mb_interp_filter;
-// #endif  // CONFIG_DEBUG
-//     return;
-//   }
-//   if (cm->features.interp_filter == SWITCHABLE) {
-//     if (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag ||
-//         is_tip_ref_frame(mbmi->ref_frame[0])) {
-//       assert(mbmi->interp_fltr == MULTITAP_SHARP);
-//       return;
-//     }
-//     const int ctx = av2_get_pred_context_switchable_interp(xd, 0);
-//     const InterpFilter filter = mbmi->interp_fltr;
-//     avm_write_symbol(w, filter, ec_ctx->switchable_interp_cdf[ctx],
-//                      SWITCHABLE_FILTERS);
-//     ++cm->cur_frame->interp_filter_selected[filter];
-//   }
-// }
+    if (!av2_is_interp_needed(cm, xd)) {
+        // #if CONFIG_DEBUG
+        //     // Sharp filter is always used whenever optical flow refinement is applied.
+        //     int mb_interp_filter =
+        //         (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag ||
+        //          (cm->bru.enabled && xd->sbi->sb_active_mode != BRU_ACTIVE_SB) ||
+        //          is_tip_ref_frame(mbmi->ref_frame[0]))
+        //             ? MULTITAP_SHARP
+        //             : cm->features.interp_filter;
+        //     assert(mbmi->interp_fltr == av2_unswitchable_filter(mb_interp_filter));
+        //     (void)mb_interp_filter;
+        // #endif  // CONFIG_DEBUG
+        return;
+    }
+    if (cm->features.interp_filter == SWITCHABLE) {
+        if (opfl_allowed_cur_pred_mode(cm, xd, mbmi) || mbmi->refinemv_flag || is_tip_ref_frame(mbmi->ref_frame[0])) {
+            assert(mbmi->interp_fltr == MULTITAP_SHARP);
+            return;
+        }
+        const int          ctx    = av2_get_pred_context_switchable_interp(xd, 0);
+        const InterpFilter filter = mbmi->interp_fltr;
+        avm_write_symbol(w, filter, ec_ctx->switchable_interp_cdf[ctx], SWITCHABLE_FILTERS);
+        // interp_filter_selected is an encoder-side statistic and is not ported.
+        // ++cm->cur_frame->interp_filter_selected[filter];
+    }
+}
 
 // // Transmit color values with delta encoding. Write the first value as
 // // literal, and the deltas between each value and the previous one. "min_val" is
@@ -3073,9 +3050,7 @@ static AVM_INLINE void pack_inter_mode_mvs(AV2_COMMON* const cm, MACROBLOCK* x, 
         // if (cm->features.enable_cwp && is_cwp_allowed(mbmi) && !mbmi->skip_mode)
         //   write_cwp_idx(xd, w, cm, mbmi);
 
-        //make sure cm->features.interp_filter = EIGHTTAP_REGULAR
-
-        //write_mb_interp_filter(cm, xd, w);
+        write_mb_interp_filter(cm, xd, w);
     }
 }
 

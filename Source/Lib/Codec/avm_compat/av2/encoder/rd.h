@@ -48,6 +48,68 @@ extern "C" {
 #define MV_COST_WEIGHT 108
 #define MV_COST_WEIGHT_SUB 120
 
+#define SWITCHABLE_INTERP_RATE_FACTOR 1
+
+static INLINE void av2_init_rd_stats(RD_STATS* rd_stats) {
+#if CONFIG_RD_DEBUG
+    int plane;
+#endif
+    rd_stats->rate      = 0;
+    rd_stats->dist      = 0;
+    rd_stats->rdcost    = 0;
+    rd_stats->sse       = 0;
+    rd_stats->skip_txfm = 1;
+    rd_stats->zero_rate = 0;
+#if CONFIG_RD_DEBUG
+    // This may run into problems when monochrome video is
+    // encoded, as there will only be 1 plane
+    for (plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        rd_stats->txb_coeff_cost[plane] = 0;
+        {
+            int r, c;
+            for (r = 0; r < TXB_COEFF_COST_MAP_SIZE; ++r) {
+                for (c = 0; c < TXB_COEFF_COST_MAP_SIZE; ++c) {
+                    rd_stats->txb_coeff_cost_map[plane][r][c] = 0;
+                }
+            }
+        }
+    }
+#endif
+}
+
+static INLINE void av2_merge_rd_stats(RD_STATS* rd_stats_dst, const RD_STATS* rd_stats_src) {
+    assert(rd_stats_dst->rate != INT_MAX && rd_stats_src->rate != INT_MAX);
+    if (rd_stats_src->dist == INT64_MAX || rd_stats_src->rate == INT_MAX) {
+        return;
+    }
+    rd_stats_dst->rate = (int)AVMMIN(((int64_t)rd_stats_dst->rate + (int64_t)rd_stats_src->rate), INT_MAX);
+    if (!rd_stats_dst->zero_rate) {
+        rd_stats_dst->zero_rate = rd_stats_src->zero_rate;
+    }
+    rd_stats_dst->dist += rd_stats_src->dist;
+    rd_stats_dst->sse += rd_stats_src->sse;
+    rd_stats_dst->skip_txfm &= rd_stats_src->skip_txfm;
+#if CONFIG_RD_DEBUG
+    // This may run into problems when monochrome video is
+    // encoded, as there will only be 1 plane
+    for (int plane = 0; plane < MAX_MB_PLANE; ++plane) {
+        rd_stats_dst->txb_coeff_cost[plane] += rd_stats_src->txb_coeff_cost[plane];
+        {
+            // TODO(angiebird): optimize this part
+            int r, c;
+            int ref_txb_coeff_cost = 0;
+            for (r = 0; r < TXB_COEFF_COST_MAP_SIZE; ++r) {
+                for (c = 0; c < TXB_COEFF_COST_MAP_SIZE; ++c) {
+                    rd_stats_dst->txb_coeff_cost_map[plane][r][c] += rd_stats_src->txb_coeff_cost_map[plane][r][c];
+                    ref_txb_coeff_cost += rd_stats_dst->txb_coeff_cost_map[plane][r][c];
+                }
+            }
+            assert(ref_txb_coeff_cost == rd_stats_dst->txb_coeff_cost[plane]);
+        }
+    }
+#endif
+}
+
 // Populate all mode-level costs from the FRAME_CONTEXT CDFs.
 // Parameters:
 //   skip_mode_flag  - whether skip mode is enabled for this frame
@@ -84,6 +146,9 @@ void av2_get_entropy_contexts(BLOCK_SIZE plane_bsize, const struct macroblockd_p
 void svt_av2_fill_mv_costs(const FRAME_CONTEXT* fc, int integer_mv, MvSubpelPrecision fr_mv_precision,
                            MvCosts* mv_costs);
 int  av2_compute_rd_mult(const AV2_COMMON* cm, int qindex);
+
+// Fits a curve for rate and distortion using log2(sse_norm/qstep^2) as feature.
+void av2_model_rd_curvfit(BLOCK_SIZE bsize, double sse_norm, double xqr, double* rate_f, double* distbysse_f);
 
 #ifdef __cplusplus
 } // extern "C"

@@ -6,7 +6,7 @@
 #include "mode_decision.h"
 #include "coding_loop.h"
 #include "utility.h"
-#include "avm_compat/av2/encoder/pickcdef.h" // CDEF_FULL_SEARCH
+#include "avm_compat/av2/encoder/pickcdef.h"
 
 #define LOW_8x8_DIST_VAR_TH 25000
 #define HIGH_8x8_DIST_VAR_TH 50000
@@ -6044,22 +6044,13 @@ void svt_aom_sig_deriv_mode_decision_config_default(SequenceControlSet* scs, Pic
     pcs->rate_est_level = 1;
 
     // Set the level the interpolation search
-    pcs->interpolation_search_level = 0;
     if (enc_mode <= ENC_MR) {
         pcs->interpolation_search_level = 2;
-    } else if (enc_mode <= ENC_M8) {
-        pcs->interpolation_search_level = 4;
     } else {
         pcs->interpolation_search_level = 4;
-        if (!is_base) {
-            const uint8_t th[INPUT_SIZE_COUNT] = {100, 100, 85, 50, 30, 30, 30};
-            const uint8_t skip_area            = pcs->ref_skip_percentage;
-            if (skip_area > th[input_resolution]) {
-                pcs->interpolation_search_level = 0;
-            }
-        }
     }
-    frm_hdr->interpolation_filter = SWITCHABLE;
+
+    pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
 
     pcs->chroma_level = svt_aom_get_chroma_level_default(enc_mode, is_islice);
 
@@ -6433,22 +6424,13 @@ void svt_aom_sig_deriv_mode_decision_config_rtc(SequenceControlSet* scs, Picture
     pcs->rate_est_level = 1;
 
     // Set the level the interpolation search
-    pcs->interpolation_search_level = 0;
     if (enc_mode <= ENC_MR) {
         pcs->interpolation_search_level = 2;
-    } else if (enc_mode <= ENC_M7) {
-        pcs->interpolation_search_level = 4;
     } else {
         pcs->interpolation_search_level = 4;
-        if (!is_base) {
-            const uint8_t th[INPUT_SIZE_COUNT] = {100, 100, 85, 50, 30, 30, 30};
-            const uint8_t skip_area            = pcs->ref_skip_percentage;
-            if (skip_area > th[input_resolution]) {
-                pcs->interpolation_search_level = 0;
-            }
-        }
     }
-    frm_hdr->interpolation_filter = SWITCHABLE;
+
+    pcs->ppcs->av2_cm->features.interp_filter = SWITCHABLE;
 
     pcs->chroma_level = svt_aom_get_chroma_level_rtc(enc_mode, is_islice);
 

@@ -62,21 +62,6 @@ int32_t       svt_av2_mv_bit_cost(const Mv* mv, const Mv* ref, const int32_t* mv
                                   int32_t weight);
 int32_t       svt_av2_mv_bit_cost_light(const Mv* mv, const Mv* ref);
 
-// The MD version of this function omits the skip_mode check. If IFS is selected, skip_mode will be disabled.
-static INLINE int32_t av1_is_interp_needed_md(BlockModeInfo* block_mi, PictureControlSet* pcs, BlockSize bsize) {
-    /*Disable check on skip_mode_allowed (i.e. skip_mode).  If IFS is selected, skip_mode will be
-     * disabled.*/
-    if (block_mi->motion_mode == SV1_WARPED_CAUSAL) {
-        return 0;
-    }
-
-    if (svt_aom_is_nontrans_global_motion(block_mi, bsize, pcs->ppcs)) {
-        return 0;
-    }
-
-    return 1;
-}
-
 // Transform end of block bit estimation
 int get_eob_cost(int eob, const LvMapEobCost* txb_eob_costs, const LvMapCoeffCost* txb_costs, TxClass tx_class);
 

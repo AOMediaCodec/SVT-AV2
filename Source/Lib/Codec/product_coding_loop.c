@@ -1200,9 +1200,9 @@ static void md_stage_0(PictureControlSet* pcs, ModeDecisionContext* ctx,
     /* If the interpolation filter type is known, assign it, OW will be assigned in IFS search.
      * NB intra_bc always uses BILINEAR, but the IBC filters are updated automatically during prediction, so
      * no need for a special check here. */
-    const InterpFilter default_interp_filter = (pcs->ppcs->frm_hdr.interpolation_filter == SWITCHABLE)
+    const InterpFilter default_interp_filter = (pcs->ppcs->av2_cm->features.interp_filter == SWITCHABLE)
         ? 0
-        : av1_broadcast_interp_filter(pcs->ppcs->frm_hdr.interpolation_filter);
+        : av1_broadcast_interp_filter(pcs->ppcs->av2_cm->features.interp_filter);
     ctx->mds_do_chroma                       = false;
     // 2nd fast loop: src-to-recon
     uint32_t highest_cost_index = cand_bf_start_index;
