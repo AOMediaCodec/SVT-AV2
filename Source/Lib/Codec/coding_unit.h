@@ -198,9 +198,6 @@ typedef struct BlkStruct {
     Mv predmv[2]; // unipred MV stored in idx 0
 
     uint32_t overlappable_neighbors;
-    // equivalent of leaf_index in the nscu context. we will keep both for now and use the right one
-    // on a case by case basis.
-    uint16_t mds_idx;
 
     uint16_t qindex;
 #if !CONFIG_NEW_INTER_MODES
@@ -231,9 +228,6 @@ typedef struct EcBlkStruct {
     uint8_t      palette_size[2];
     Mv           predmv[2];
     uint32_t     overlappable_neighbors;
-    // equivalent of leaf_index in the nscu context. we will keep both for now and use the right one
-    // on a case by case basis.
-    uint16_t mds_idx;
 
     uint16_t qindex;
 

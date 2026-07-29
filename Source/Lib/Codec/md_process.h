@@ -691,8 +691,6 @@ typedef struct MdScan {
     struct MdScan* split[4];
     int            index; // should be written once when struct is initialized, then never overwritten
     BlockSize      bsize; // should be written once when struct is initialized, then never overwritten
-    // for indexing blk_geom and assigning blk_ptr
-    uint32_t mds_idx; // should be written once when struct is initialized, then never overwritten
     bool     split_flag;
 } MdScan;
 
@@ -1047,7 +1045,7 @@ typedef struct ModeDecisionContext {
  **************************************/
 extern SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
                                                        SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
-                                                       uint16_t max_block_cnt, uint32_t encoder_bit_depth,
+                                                       uint32_t encoder_bit_depth,
                                                        Fifo*   mode_decision_configuration_input_fifo_ptr,
                                                        Fifo*   mode_decision_output_fifo_ptr,
                                                        uint8_t enable_hbd_mode_decision);

@@ -4360,7 +4360,6 @@ void svt_aom_move_blk_data(PictureControlSet* pcs, EncDecContext* ctx, BlkStruct
 
     svt_memcpy(dst->predmv, src->predmv, 2 * sizeof(Mv));
 
-    dst->mds_idx = src->mds_idx;
 #if !CONFIG_NEW_INTER_MODES
     dst->drl_ctx[0]      = src->drl_ctx[0];
     dst->drl_ctx[1]      = src->drl_ctx[1];
@@ -6589,7 +6588,7 @@ static SvtErrorType md_rtime_alloc_palette_info(BlkStruct* md_blk_arr_nsq) {
  * is the first d1 block.  Called before process each block.
  */
 static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, const int mi_row, const int mi_col,
-                            const Part shape, const uint32_t blk_idx_mds) {
+                            const Part shape) {
     const BlockGeom* blk_geom = ctx->blk_geom;
     BlkStruct*       blk_ptr  = ctx->blk_ptr;
     ctx->scale_palette        = 0;
@@ -6600,8 +6599,7 @@ static void init_block_data(PictureControlSet* pcs, ModeDecisionContext* ctx, co
     ctx->has_uv               = is_chroma_reference(mi_row, mi_col, blk_geom->bsize, 1, 1);
     ctx->shape                = shape;
 
-    blk_ptr->mds_idx = blk_idx_mds;
-    blk_ptr->qindex  = ctx->qp_index;
+    blk_ptr->qindex = ctx->qp_index;
     //  MD palette info buffer
     if (svt_av2_allow_palette(pcs->ppcs->palette_level, blk_geom->bsize)) {
         if (blk_ptr->palette_mem == 0) {
@@ -6882,7 +6880,6 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
     const bool         allintra         = scs->allintra;
     const bool         rtc_tune         = scs->static_config.rtc;
     PictureBufferDesc* input_pic        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
-    const uint32_t     base_blk_idx_mds = mds->mds_idx;
 
     // Copy neighbour arrays to temp buffer for later reuse if testing more than 1 NSQ shape
     // or will be splitting (SQ doesn't need to update neighbour arrays)
@@ -6909,8 +6906,6 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
 
         const Part shape           = mds->shapes[shape_idx];
         uint8_t    shape_block_cnt = num_ns_per_shape[shape];
-        uint32_t   blk_idx_mds     = base_blk_idx_mds +
-            (pc_tree->bsize == SV1_BLOCK_128X128 ? ns_blk_offset_128_md[shape] : ns_blk_offset_md[shape]);
 
         // Check that shape is valid, and adjust tested blocks so only valid blocks are tested
         const bool has_rows = mi_row + hbs < mi_rows;
@@ -6933,9 +6928,15 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
         int64_t       part_cost  = RDCOST(full_lambda, part_rate, 0);
         bool          valid_part = true;
 
-        for (uint32_t nsi = 0; nsi < shape_block_cnt; nsi++, blk_idx_mds++) {
+        for (uint32_t nsi = 0; nsi < shape_block_cnt; nsi++) {
+            // Get the origin of the current block (within the NSQ shape). Don't want to overwrite
+            // mi_row/col, which should remain the SQ origin since that will be reused for processing
+            // future shapes.
+            int temp_mi_row = mi_row;
+            int temp_mi_col = mi_col;
+            const BlockSize blk_bsize = partition_mi_offset(pc_tree->bsize, shape, nsi, &temp_mi_row, &temp_mi_col);
             // Get the blk_geom and blk_ptr for the current block within the shape being tested
-            ctx->blk_geom = get_blk_geom_mds(scs->blk_geom_mds, blk_idx_mds);
+            ctx->blk_geom = get_blk_geom_mds(scs->blk_geom_mds, blk_bsize);
             // Allocate the BlkStruct on the fly the first time this block (shape/nsi/depth combination)
             // is tested; it will be freed once the SB has been encoded (see svt_aom_encode_sb call site).
             if (pc_tree->block_data[shape][nsi] == NULL) {
@@ -6946,13 +6947,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
 #if USE_FIXED_PART
             assert(ctx->blk_geom->bwidth == USE_FIXED_PART && ctx->blk_geom->bheight == USE_FIXED_PART);
 #endif
-            // Get the origin of the current block (within the NSQ shape). Don't want to overwrite
-            // mi_row/col, which should remain the SQ origin since that will be reused for processing
-            // future shapes.
-            int temp_mi_row = mi_row;
-            int temp_mi_col = mi_col;
-            partition_mi_offset(pc_tree->bsize, shape, nsi, &temp_mi_row, &temp_mi_col);
-            init_block_data(pcs, ctx, temp_mi_row, temp_mi_col, shape, blk_idx_mds);
+            init_block_data(pcs, ctx, temp_mi_row, temp_mi_col, shape);
 
             // If performing NSQ search, take shortcuts to reduce NSQ overhead
             if (shape != PART_N && nsi == 0) {

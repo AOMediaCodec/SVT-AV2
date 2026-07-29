@@ -238,15 +238,12 @@ void svt_aom_free_blk_struct(BlkStruct** blk_ptr_ptr) {
     *blk_ptr_ptr = NULL;
 }
 
-static void setup_mds(SequenceControlSet* scs, MdScan* mds, uint32_t* mds_idx, int index, BlockSize bsize,
-                      const int min_sq_size) {
-    mds->mds_idx = *mds_idx;
-    mds->bsize   = bsize;
-    mds->index   = index;
+static void setup_mds(MdScan* mds, int index, BlockSize bsize, const int min_sq_size) {
+    mds->bsize = bsize;
+    mds->index = index;
 
     // If applicable, add split depths
-    const BlockGeom* blk_geom = get_blk_geom_mds(scs->blk_geom_mds, *mds_idx);
-    const int        sq_size  = SV1_block_size_wide[bsize];
+    const int sq_size = SV1_block_size_wide[bsize];
     if (sq_size > min_sq_size) {
         const BlockSize subsize             = SV1_get_partition_subsize(bsize, SV1_PARTITION_SPLIT);
         const int       sq_subsize          = SV1_block_size_wide[subsize];
@@ -257,13 +254,10 @@ static void setup_mds(SequenceControlSet* scs, MdScan* mds, uint32_t* mds_idx, i
             blocks_to_skip += blocks_per_subdepth;
         }
 
-        *mds_idx += blk_geom->d1_depth_offset;
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
             mds->split[i] = mds + i * blocks_to_skip + 1;
-            setup_mds(scs, mds->split[i], mds_idx, i, subsize, min_sq_size);
+            setup_mds(mds->split[i], i, subsize, min_sq_size);
         }
-    } else {
-        *mds_idx += blk_geom->ns_depth_offset;
     }
 }
 
@@ -298,14 +292,13 @@ static void setup_pc_tree(PC_TREE* pc_tree, bool (*test_blk_array)[PART_S][4], i
  ******************************************************/
 SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, SequenceControlSet* scs,
                                                 SvtColorFormat color_format, uint8_t sb_size, EncMode enc_mode,
-                                                uint16_t max_block_cnt, uint32_t encoder_bit_depth,
+                                                uint32_t encoder_bit_depth,
                                                 Fifo* mode_decision_configuration_input_fifo_ptr,
                                                 Fifo* mode_decision_output_fifo_ptr, uint8_t enable_hbd_mode_decision) {
     const bool allintra = scs->allintra;
     const bool rtc_tune = scs->static_config.rtc;
     uint32_t   buffer_index;
     uint32_t   cand_index;
-    (void)max_block_cnt;
 
     ctx->sb_size = sb_size;
     (void)color_format;
@@ -509,8 +502,7 @@ SvtErrorType svt_aom_mode_decision_context_ctor(ModeDecisionContext* ctx, Sequen
         blocks_to_alloc += blocks_per_depth;
     }
     SVT_CALLOC_ARRAY(ctx->mds, blocks_to_alloc);
-    uint32_t mds_idx = 0;
-    setup_mds(scs, ctx->mds, &mds_idx, 0, scs->seq_header.sb_size, min_bsize);
+    setup_mds(ctx->mds, 0, scs->seq_header.sb_size, min_bsize);
     SVT_CALLOC_ARRAY(ctx->pc_tree, blocks_to_alloc);
     SVT_MALLOC_ARRAY(ctx->tested_blk, blocks_to_alloc);
     setup_pc_tree(ctx->pc_tree, ctx->tested_blk, 0, scs->seq_header.sb_size, min_bsize);

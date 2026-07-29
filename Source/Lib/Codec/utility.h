@@ -27,21 +27,6 @@ typedef struct BlockList {
     uint16_t blk_mds_table[3]; //stores a max of 3 redundant blocks
 } BlockList_t;
 
-typedef enum GeomIndex {
-    GEOM_0, //64x64  ->16x16  NSQ:OFF
-    GEOM_1, //64x64  ->16x16  NSQ:ON (only H & V shapes, but not 16x8 and 8x16)
-    GEOM_2, //64x64  ->8x8    NSQ:OFF
-    GEOM_3, //64x64  ->8x8    NSQ:ON (only H & V shapes, but not 8x4 and 4x8 and not 16x8 and 8x16)
-    GEOM_4, //64x64  ->8x8    NSQ:ON (only H & V shapes, but not 8x4 and 4x8)
-    GEOM_5, //64x64  ->8x8    NSQ:ON (only H & V shapes)
-    GEOM_6, //64x64  ->4x4    NSQ:ON (only H & V shapes)
-    GEOM_7, //64x64  ->4x4    NSQ:ON (only H, V, H4, V4 shapes)
-    GEOM_8, //64x64  ->4x4    NSQ:ON (all shapes)
-    GEOM_9, //128x128->4x4    NSQ:ON (all shapes)
-    GEOM_10, //128x128->8x8    NSQ:ON (only H, V, H4, V4 shapes)
-    GEOM_TOT
-} GeomIndex;
-
 typedef struct BlockGeom {
     uint8_t sq_size; // size of parent square
 
@@ -51,20 +36,14 @@ typedef struct BlockGeom {
     uint8_t   bheight_uv; // block height for Chroma 4:2:0
     BlockSize bsize; // bloc size
     BlockSize bsize_uv; // bloc size for Chroma 4:2:0
-
-    uint16_t d1_depth_offset; // offset to the next d1 sq block
-    uint16_t ns_depth_offset; // offset to the next nsq block (skip remaining d2 blocks)
-#if _DEBUG
-    // when debugging, track the mds_idx for each block so can confirm we are using the
-    // correct MDS when we get the BlkGeom. Should not be used in the code though.
-    uint32_t mds_idx;
-#endif
 } BlockGeom;
 
-void svt_aom_build_blk_geom(GeomIndex geom, BlockGeom* blk_geom_table);
+// Builds a table of BlockGeom entries indexed directly by BlockSize (see get_blk_geom_mds), since all
+// BlockGeom fields are purely a function of the block size.
+void svt_aom_build_blk_geom(BlockGeom* blk_geom_table);
 
-static INLINE const BlockGeom* get_blk_geom_mds(const BlockGeom* blk_geom_table, uint32_t bidx_mds) {
-    return &blk_geom_table[bidx_mds];
+static INLINE const BlockGeom* get_blk_geom_mds(const BlockGeom* blk_geom_table, BlockSize bsize) {
+    return &blk_geom_table[bsize];
 }
 
 // CU Stats Helper Functions

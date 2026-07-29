@@ -84,8 +84,6 @@ typedef struct SequenceControlSet {
     /*!<  */
     BlockMeanPrec block_mean_calc_prec;
 
-    uint32_t svt_aom_geom_idx; //geometry type
-
     /*  1..15    | 17..31  | 33..47  |
               16 |       32|       48|
       lad mg=2: delay the first MG (1-16) until the next 2 MGs(17-48) are gop , TF, and ME ready
@@ -141,7 +139,6 @@ typedef struct SequenceControlSet {
     uint16_t picture_width_in_sb;
     uint16_t picture_height_in_sb;
     uint16_t sb_total_count;
-    uint16_t max_block_cnt;
     // Pointer to block geometry table (owned by EncHandle)
     struct BlockGeom* blk_geom_mds;
     /*!< Restoration Unit parameters set for the stream */
