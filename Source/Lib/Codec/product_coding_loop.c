@@ -5721,7 +5721,7 @@ void svt2_generate_mvp_table(ModeDecisionContext* ctx, PictureControlSet* pcs) {
 }
 
 static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, const PC_TREE* const pc_tree,
-                            const MdScan* const mds, PictureBufferDesc* input_pic) {
+                            PictureBufferDesc* input_pic) {
     ModeDecisionCandidateBuffer** cand_bf_ptr_array_base = ctx->cand_bf_ptr_array;
     ModeDecisionCandidateBuffer** cand_bf_ptr_array;
     const BlockGeom*              blk_geom = ctx->blk_geom;
@@ -6061,145 +6061,6 @@ static void md_encode_block(PictureControlSet* pcs, ModeDecisionContext* ctx, co
         non_normative_txs(pcs, ctx, blk_ptr, cand_bf);
     }
 }
-
-#if !SHUT_NSQ_RATE_FEATS
-static bool update_skip_nsq_based_on_split_rate(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                                const PC_TREE* const pc_tree, const MdScan* const mds) {
-    bool       skip_nsq = false;
-    const Part shape    = ctx->shape;
-    const int  sq_size  = ctx->blk_geom->sq_size;
-
-    // return immediately if SQ, or NSQ but Parent not available
-    if (shape == PART_N || !pc_tree->tested_blk[PART_N][0]) {
-        return skip_nsq;
-    }
-
-    const BlkStruct* sq_blk_ptr = pc_tree->block_data[PART_N][0];
-    // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
-    const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
-                                     ctx->pd_pass == PD_PASS_1 && svt_aom_do_md_recon(pcs->ppcs, ctx));
-    const uint32_t full_lambda        = ctx->hbd_md || used_10bit_at_mds3 ? ctx->rdmult_sb[SVT_10_BIT_MD]
-                                                                          : ctx->rdmult_sb[SVT_8_BIT_MD];
-    uint32_t       nsq_split_cost_th  = ctx->nsq_search_ctrls.nsq_split_cost_th;
-    // Get the rate cost of splitting into the current NSQ shape.
-    // If the cost of the split rate is significant, then the shape is unlikely to be selected.
-    if (nsq_split_cost_th) {
-        if (sq_size <= 16) {
-            nsq_split_cost_th = MAX(1, nsq_split_cost_th - ctx->nsq_search_ctrls.rate_th_offset_lte16);
-        }
-        const uint64_t split_rate = svt_aom_partition_rate_cost(pcs->ppcs,
-                                                                pc_tree->bsize,
-                                                                pc_tree->mi_row,
-                                                                pc_tree->mi_col,
-                                                                ctx->md_rate_est_ctx,
-                                                                from_shape_to_part[shape],
-                                                                pc_tree->left_part_ctx,
-                                                                pc_tree->above_part_ctx);
-        const uint64_t part_cost  = RDCOST(full_lambda, split_rate, 0);
-
-        if (part_cost * 1000 > sq_blk_ptr->cost * nsq_split_cost_th) {
-            return true;
-        }
-    }
-    uint32_t H_vs_V_split_rate_th = ctx->nsq_search_ctrls.H_vs_V_split_rate_th;
-    // Skip H/V if the rate cost of signaling H/V is significantly bigger than the rate cost of signaling V/H
-    if (H_vs_V_split_rate_th && (shape == PART_H || shape == PART_V)) {
-        if (sq_size <= 16) {
-            H_vs_V_split_rate_th += ctx->nsq_search_ctrls.rate_th_offset_lte16;
-        }
-        const uint64_t H_rate      = svt_aom_partition_rate_cost(pcs->ppcs,
-                                                            pc_tree->bsize,
-                                                            pc_tree->mi_row,
-                                                            pc_tree->mi_col,
-                                                            ctx->md_rate_est_ctx,
-                                                            SV1_PARTITION_HORZ,
-                                                            pc_tree->left_part_ctx,
-                                                            pc_tree->above_part_ctx);
-        const uint64_t H_rate_cost = RDCOST(full_lambda, H_rate, 0);
-
-        const uint64_t V_rate      = svt_aom_partition_rate_cost(pcs->ppcs,
-                                                            pc_tree->bsize,
-                                                            pc_tree->mi_row,
-                                                            pc_tree->mi_col,
-                                                            ctx->md_rate_est_ctx,
-                                                            SV1_PARTITION_VERT,
-                                                            pc_tree->left_part_ctx,
-                                                            pc_tree->above_part_ctx);
-        const uint64_t V_rate_cost = RDCOST(full_lambda, V_rate, 0);
-
-        if (shape == PART_H && H_rate_cost * H_vs_V_split_rate_th > V_rate_cost * 100) {
-            return true;
-        }
-
-        if (shape == PART_V && V_rate_cost * H_vs_V_split_rate_th > H_rate_cost * 100) {
-            return true;
-        }
-    }
-    uint32_t non_HV_split_rate_th = ctx->nsq_search_ctrls.non_HV_split_rate_th;
-    // Skip non-H/V if the rate cost of signaling the shape is significantly bigger than the rate cost of signaling the current best shape
-    if (non_HV_split_rate_th && !(shape == PART_H || shape == PART_V)) {
-        if (sq_size <= 16) {
-            non_HV_split_rate_th += ctx->nsq_search_ctrls.rate_th_offset_lte16;
-        }
-        const uint64_t part_rate = svt_aom_partition_rate_cost(pcs->ppcs,
-                                                               pc_tree->bsize,
-                                                               pc_tree->mi_row,
-                                                               pc_tree->mi_col,
-                                                               ctx->md_rate_est_ctx,
-                                                               from_shape_to_part[shape],
-                                                               pc_tree->left_part_ctx,
-                                                               pc_tree->above_part_ctx);
-        const uint64_t part_cost = RDCOST(full_lambda, part_rate, 0);
-
-        const uint64_t best_part_rate = svt_aom_partition_rate_cost(pcs->ppcs,
-                                                                    pc_tree->bsize,
-                                                                    pc_tree->mi_row,
-                                                                    pc_tree->mi_col,
-                                                                    ctx->md_rate_est_ctx,
-                                                                    pc_tree->partition,
-                                                                    pc_tree->left_part_ctx,
-                                                                    pc_tree->above_part_ctx);
-        const uint64_t best_part_cost = RDCOST(full_lambda, best_part_rate, 0);
-
-        if (part_cost * non_HV_split_rate_th > best_part_cost * 100) {
-            return true;
-        }
-    }
-    uint32_t lower_depth_split_cost_th = ctx->nsq_search_ctrls.lower_depth_split_cost_th;
-    // Skip testing NSQ shapes at this depth if the rate cost of splitting is very low (assuming a lower depth is available for splitting)
-    if (lower_depth_split_cost_th && mds->split_flag) {
-        if (sq_size <= 16) {
-            lower_depth_split_cost_th += ctx->nsq_search_ctrls.rate_th_offset_lte16;
-        }
-        const uint64_t split_rate = svt_aom_partition_rate_cost(pcs->ppcs,
-                                                                pc_tree->bsize,
-                                                                pc_tree->mi_row,
-                                                                pc_tree->mi_col,
-                                                                ctx->md_rate_est_ctx,
-                                                                SV1_PARTITION_SPLIT,
-                                                                pc_tree->left_part_ctx,
-                                                                pc_tree->above_part_ctx);
-        const uint64_t split_cost = RDCOST(full_lambda, split_rate, 0);
-        if (split_cost * 10000 < sq_blk_ptr->cost * lower_depth_split_cost_th) {
-            return true;
-        }
-    }
-    const uint32_t component_multiple_th = ctx->nsq_search_ctrls.component_multiple_th;
-    // Skip testing NSQ shapes at this depth if the rate cost of splitting is very low (assuming a lower depth is available for splitting)
-    if (component_multiple_th) {
-        const uint64_t parent_rate_cost = RDCOST(full_lambda, sq_blk_ptr->total_rate, 0);
-        const uint64_t parent_dist_cost = RDCOST(full_lambda, 0, sq_blk_ptr->full_dist);
-
-        const uint64_t max_comp = MAX(parent_rate_cost, parent_dist_cost);
-        const uint64_t min_comp = MIN(parent_rate_cost, parent_dist_cost);
-
-        if (max_comp > component_multiple_th * min_comp) {
-            return true;
-        }
-    }
-    return skip_nsq;
-}
-#endif
 
 static bool update_skip_nsq_based_on_sq_recon_dist(ModeDecisionContext* ctx, const PC_TREE* const pc_tree) {
     uint32_t   max_part0_to_part1_dev = ctx->nsq_search_ctrls.max_part0_to_part1_dev;
@@ -6702,16 +6563,9 @@ static bool update_redundant(PictureControlSet* pcs, ModeDecisionContext* ctx, P
 #endif
 
 static bool get_skip_processing_nsq_block(PictureControlSet* pcs, ModeDecisionContext* ctx,
-                                          const PC_TREE* const pc_tree, const MdScan* const mds) {
+                                          const PC_TREE* const pc_tree) {
     int skip_processing_block = false;
-#if SHUT_NSQ_RATE_FEATS
     UNUSED(pcs);
-    UNUSED(mds);
-#else
-    if (update_skip_nsq_based_on_split_rate(pcs, ctx, pc_tree, mds)) {
-        return true;
-    }
-#endif
     if (update_skip_nsq_based_on_sq_txs(ctx, pc_tree)) {
         return true;
     }
@@ -6774,12 +6628,67 @@ void svt_aom_init_sb_data(SequenceControlSet* scs, PictureControlSet* pcs, ModeD
     ctx->copied_neigh_arrays = 0;
 }
 
-static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds,
+/* Update shapes and tot_shapes with the shapes to be tested at the current d1 depth, based on block
+characteristics and settings.
+*/
+static void derive_shapes_to_test(PictureControlSet* pcs, ModeDecisionContext* ctx, const int mi_row,
+                                  const int mi_col, const BlockSize bsize, Part shapes[9], uint8_t* tot_shapes) {
+    const int sq_size  = SV1_block_size_wide[bsize];
+    const int hbs      = SV1_mi_size_wide[bsize] >> 1;
+    const int has_rows = mi_row + hbs < pcs->ppcs->av1_cm->mi_rows;
+    const int has_cols = mi_col + hbs < pcs->ppcs->av1_cm->mi_cols;
+
+    // If block has no valid partitions (i.e. must be SPLIT) exit immediately.
+    // For an incomplete block if SQ shape is not allowed, H or V may still be allowed, but only
+    // if the NSQ geom allows for it.
+    if ((!has_cols && !has_rows) ||
+        ((!has_cols || !has_rows) &&
+         (!ctx->nsq_geom_ctrls.enabled || sq_size <= ctx->nsq_geom_ctrls.min_nsq_block_size))) {
+        *tot_shapes = 0;
+        return;
+    }
+
+    const bool inj_hv_incomp = (!has_cols || !has_rows);
+    uint8_t    shapes_idx    = 0;
+    const Part max_part      = (!ctx->nsq_geom_ctrls.enabled || (sq_size <= ctx->nsq_geom_ctrls.min_nsq_block_size) ||
+                                sq_size == 4 || (ctx->md_disallow_nsq_search && !inj_hv_incomp))
+#if DISALLOW_4X4
+            || (sq_size == 8)
+#endif
+        ? PART_N
+        : (sq_size == 8 || inj_hv_incomp) ? PART_V : PART_S - 1;
+    for (Part part = PART_N; part <= max_part; part++) {
+        if (inj_hv_incomp) {
+            if ((has_cols && part != PART_H) || (has_rows && part != PART_V)) {
+                continue;
+            }
+        }
+#if DISALLOW_4X4
+        if ((part == PART_H4 || part == PART_V4) && sq_size <= 16) {
+            continue;
+        }
+#endif
+        if ((part == PART_H4 || part == PART_V4) && sq_size == 128) {
+            continue;
+        }
+        if (!ctx->nsq_geom_ctrls.allow_HVA_HVB &&
+            (part == PART_HA || part == PART_HB || part == PART_VA || part == PART_VB)) {
+            continue;
+        }
+        if (!ctx->nsq_geom_ctrls.allow_HV4 && (part == PART_H4 || part == PART_V4)) {
+            continue;
+        }
+        shapes[shapes_idx++] = part;
+    }
+    *tot_shapes = shapes_idx;
+}
+
+static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
                                  PC_TREE* pc_tree, int mi_row, int mi_col) {
     const int mi_rows = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols = pcs->ppcs->av1_cm->mi_cols;
-    // For properly set MdScan, this should never be true. This check is added as a safeguard, in case
-    // we try testing a block that is completely outside the picture boundaries.
+    // This should never be true for a properly bounded recursion. This check is added as a
+    // safeguard, in case we try testing a block that is completely outside the picture boundaries.
     if (mi_row >= mi_rows || mi_col >= mi_cols) {
         return false;
     }
@@ -6834,7 +6743,7 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
                 pc_tree, i, SV1_get_partition_subsize(pc_tree->bsize, SV1_PARTITION_SPLIT));
         }
         const bool valid_split_partition = svt_aom_pick_partition(
-            scs, pcs, ctx, mds->split[i], pc_tree->split[i], mi_row + y_idx, mi_col + x_idx);
+            scs, pcs, ctx, pc_tree->split[i], mi_row + y_idx, mi_col + x_idx);
 
         if (!valid_split_partition) {
             // If split is invalid, then exit (all
@@ -6867,21 +6776,20 @@ static bool test_split_partition(SequenceControlSet* scs, PictureControlSet* pcs
     return true;
 }
 
-static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds,
-                       PC_TREE* pc_tree, const int mi_row, const int mi_col) {
+static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, const Part* shapes,
+                       uint32_t tot_shapes, bool split_flag, PC_TREE* pc_tree, const int mi_row, const int mi_col) {
     const bool         allintra         = scs->allintra;
     const bool         rtc_tune         = scs->static_config.rtc;
     PictureBufferDesc* input_pic        = ctx->hbd_md ? pcs->input_frame16bit : pcs->ppcs->enhanced_pic;
 
     // Copy neighbour arrays to temp buffer for later reuse if testing more than 1 NSQ shape
     // or will be splitting (SQ doesn't need to update neighbour arrays)
-    const bool copy_neigh_arrays = (mds->tot_shapes > 2) || mds->split_flag ||
-        (mds->tot_shapes > 1 && mds->shapes[0] != PART_N);
+    const bool copy_neigh_arrays = (tot_shapes > 2) || split_flag || (tot_shapes > 1 && shapes[0] != PART_N);
 
     const int mi_rows      = pcs->ppcs->av1_cm->mi_rows;
     const int mi_cols      = pcs->ppcs->av1_cm->mi_cols;
-    const int hbs          = SV1_mi_size_wide[mds->bsize] >> 1;
-    const int quarter_step = SV1_mi_size_wide[mds->bsize] >> 2;
+    const int hbs          = SV1_mi_size_wide[pc_tree->bsize] >> 1;
+    const int quarter_step = SV1_mi_size_wide[pc_tree->bsize] >> 2;
 
     // if hbd_md is 0, we may still use 10bit lambda to generate final costs if we are bypassing encdec for 10bit content.
     const bool     used_10bit_at_mds3 = (ctx->encoder_bit_depth > SVT_EIGHT_BIT && ctx->bypass_encdec &&
@@ -6892,11 +6800,10 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
     WARP_PARAM_BANK warp_bank_before_shapes = ctx->av2x->e_mbd.warp_param_bank;
 
     // Loop over all shapes set to be tested at the current depth
-    for (uint32_t shape_idx = 0; shape_idx < mds->tot_shapes; shape_idx++) {
+    for (uint32_t shape_idx = 0; shape_idx < tot_shapes; shape_idx++) {
         //each shape should start with the same ref_mv_bank (the same as the square).
         ctx->av2x->e_mbd.warp_param_bank = warp_bank_before_shapes;
-
-        const Part shape           = mds->shapes[shape_idx];
+        const Part shape           = shapes[shape_idx];
         uint8_t    shape_block_cnt = num_ns_per_shape[shape];
 
         // Check that shape is valid, and adjust tested blocks so only valid blocks are tested
@@ -6944,7 +6851,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
             // If performing NSQ search, take shortcuts to reduce NSQ overhead
             if (shape != PART_N && nsi == 0) {
                 // call nsq-reduction func if NSQ is on
-                if (get_skip_processing_nsq_block(pcs, ctx, pc_tree, mds)) {
+                if (get_skip_processing_nsq_block(pcs, ctx, pc_tree)) {
                     valid_part = false;
                     break;
                 }
@@ -6965,11 +6872,11 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
 #if SHUT_REDUND_BLK
             // encode the current block
             // TODO: Add check for redundant blocks, then copy the data from redundant blk
-            md_encode_block(pcs, ctx, pc_tree, mds, input_pic);
+            md_encode_block(pcs, ctx, pc_tree, input_pic);
 #else
             // encode the current block (unless it's redundant, then copy the data from redundant blk)
             if (!ctx->redundant_blk || !update_redundant(pcs, ctx, pc_tree, nsi)) {
-                md_encode_block(pcs, ctx, pc_tree, mds, input_pic);
+                md_encode_block(pcs, ctx, pc_tree, input_pic);
             }
 #endif
 
@@ -7031,7 +6938,7 @@ static bool test_depth(SequenceControlSet* scs, PictureControlSet* pcs, ModeDeci
  * Based on the block costs, selects the best partition for a parent block (if NSQ
  * shapes are present). Finally, performs inter-depth decision towards a final partitiioning.
  */
-bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx, MdScan* mds,
+bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, ModeDecisionContext* ctx,
                             PC_TREE* pc_tree, int mi_row, int mi_col) {
     pc_tree->mi_row    = mi_row;
     pc_tree->mi_col    = mi_col;
@@ -7041,12 +6948,22 @@ bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, Mod
     // the partition rate
     update_part_neighs(ctx, pc_tree, mi_row, mi_col);
 
+    // Derive the shapes to test at the current depth, and whether lower depths should be tested, based
+    // on the min/max SQ size bounds derived once per SB (see derive_md_depth_bounds in enc_dec_process.c).
+    const int  sq_size    = SV1_block_size_wide[pc_tree->bsize];
+    const bool split_flag = sq_size > ctx->min_sq_size;
+    Part       shapes[9];
+    uint8_t    tot_shapes = 0;
+    if (sq_size >= ctx->min_sq_size && sq_size <= ctx->max_sq_size) {
+        derive_shapes_to_test(pcs, ctx, mi_row, mi_col, pc_tree->bsize, shapes, &tot_shapes);
+    }
+
     // Test current depth if shapes are set to be tested
-    if (mds->tot_shapes) {
-        test_depth(scs, pcs, ctx, mds, pc_tree, mi_row, mi_col);
+    if (tot_shapes) {
+        test_depth(scs, pcs, ctx, shapes, tot_shapes, split_flag, pc_tree, mi_row, mi_col);
 
         // Now have checked all d1 blocks, so update d2 info
-        if (ctx->copied_neigh_arrays && mds->split_flag) {
+        if (ctx->copied_neigh_arrays && split_flag) {
             // Copy data for SQ block
             svt_aom_copy_neighbour_arrays( //restore [1] in [0] after done last ns block
                 pcs,
@@ -7062,12 +6979,12 @@ bool svt_aom_pick_partition(SequenceControlSet* scs, PictureControlSet* pcs, Mod
     }
 
     // Test lower depths if flagged to be tested
-    if (mds->split_flag) {
-        const bool valid_part = test_split_partition(scs, pcs, ctx, mds, pc_tree, mi_row, mi_col);
+    if (split_flag) {
+        const bool valid_part = test_split_partition(scs, pcs, ctx, pc_tree, mi_row, mi_col);
         if (!valid_part && pc_tree->rdc.valid) {
             md_update_all_neighbour_arrays_multiple(pcs, ctx, pc_tree);
         }
-    } else if (pc_tree->rdc.valid && mds->index < 3) {
+    } else if (pc_tree->rdc.valid && pc_tree->index < 3) {
         md_update_all_neighbour_arrays_multiple(pcs, ctx, pc_tree);
     }
 

@@ -639,18 +639,6 @@ typedef struct CompoundPredictionStore {
     Mv       pred1_mv[4];
 } CompoundPredictionStore;
 
-// struct that specifies which blocks should be tested during MD
-typedef struct MdScan {
-    // array containing all shapes to be tested for the current SQ block
-    Part shapes[PART_S];
-    // total number of shapes to test for the current SQ block
-    uint8_t        tot_shapes;
-    struct MdScan* split[4];
-    int            index; // should be written once when struct is initialized, then never overwritten
-    BlockSize      bsize; // should be written once when struct is initialized, then never overwritten
-    bool     split_flag;
-} MdScan;
-
 typedef struct RD_STATS {
     int64_t rd_cost;
     bool    valid;
@@ -688,8 +676,10 @@ typedef struct ModeDecisionContext {
     MdRateEstimationContext*      rate_est_table;
     struct macroblock*            av2x;
     coeff_info                    rdoq_coef_info_buf[MAX_TX_SQUARE];
-    // Used to track which blocks should be tested in MD in each PD stage
-    MdScan* mds;
+    // Min/max SQ block size (in luma samples) allowed to be tested in MD for the current SB;
+    // derived once per SB from depth-removal/disallow signals (see svt_aom_derive_md_depth_bounds).
+    uint8_t min_sq_size;
+    uint8_t max_sq_size;
     // Used to store results of MD; allocated on the fly, one node at a time (see
     // svt_aom_alloc_pc_tree_node/svt_aom_free_pc_tree), NULL when not in use.
     PC_TREE*         pc_tree;
