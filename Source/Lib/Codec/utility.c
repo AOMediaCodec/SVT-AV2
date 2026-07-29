@@ -280,8 +280,6 @@ static void md_scan_all_blks(GeomIndex geom, BlockGeom* blk_geom, uint32_t* idx_
                 : sq_size == max_sb / 16          ? 4
                                                   : 5;
 
-            blk_geom[*idx_mds].sq_size = sq_size;
-
             // part_it >= 3 for 128x128 blocks corresponds to HA/HB/VA/VB shapes since H4/V4 are not allowed
             // for 128x128 blocks.  Therefore, need to offset part_it by 2 to not index H4/V4 shapes.
             uint32_t part_it_idx               = part_it >= 3 && sq_size == 128 ? part_it + 2 : part_it;
@@ -295,6 +293,10 @@ static void md_scan_all_blks(GeomIndex geom, BlockGeom* blk_geom, uint32_t* idx_
             blk_geom[*idx_mds].bheight_uv = MAX(4, blk_geom[*idx_mds].bheight >> 1);
 
             blk_geom[*idx_mds].bsize_uv = SV1_get_plane_block_size(blk_geom[*idx_mds].bsize, 1, 1);
+
+            // sq_size used to be defined as sq_size (local variable, used above). It was changed to be the max
+            // of bwidth/bheight so that it depends only on bsize, not shape (e.g. for HA/B shapes).
+            blk_geom[*idx_mds].sq_size = MAX(blk_geom[*idx_mds].bwidth, blk_geom[*idx_mds].bheight);
 #if _DEBUG
             blk_geom[*idx_mds].mds_idx = (*idx_mds);
 #endif
