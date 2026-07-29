@@ -543,102 +543,12 @@ is the main function to compute intra prediction for a PU
 */
 SvtErrorType svt_av2_intra_prediction(uint8_t hbd_md, ModeDecisionContext* ctx, PictureControlSet* pcs,
                                       ModeDecisionCandidateBuffer* cand_bf) {
-    SvtErrorType return_error = SVT_ErrorNone;
-    MACROBLOCKD* xd           = &ctx->av2x->e_mbd;
+    UNUSED(hbd_md);
+    MACROBLOCKD* xd = &ctx->av2x->e_mbd;
     copy_cand_to_xd(cand_bf, xd); //TODO CHKN: when is the best time to do xd <- cand
 
-#if USE_AV2_INTRA_PRED
-    int call_new_intra_pred = 1;
-#else
-    int call_new_intra_pred = 0;
-#endif
-    if (call_new_intra_pred) {
-        svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
-        return return_error;
-    }
-
-    const TxSize   tx_size        = tx_depth_to_tx_size[cand_bf->cand->block_mi.tx_depth][ctx->blk_geom->bsize];
-    const TxSize   tx_size_chroma = av1_get_max_uv_txsize(ctx->blk_geom->bsize, 1, 1);
-    const uint32_t sb_size_luma   = pcs->ppcs->scs->sb_size;
-    const uint32_t sb_size_chroma = pcs->ppcs->scs->sb_size / 2;
-    const bool     is_16bit       = !!hbd_md;
-    uint8_t        top_neigh_array[(64 * 2 + 1) << 1];
-    uint8_t        left_neigh_array[(64 * 2 + 1) << 1];
-    PredictionMode mode;
-    // Hsan: plane should be derived @ an earlier stage (e.g. @ the call of perform_fast_loop())
-    int32_t start_plane = (ctx->uv_intra_comp_only) ? 1 : 0;
-    int32_t end_plane   = ctx->mds_do_chroma ? MAX_PLANES : 1;
-    for (int32_t plane = start_plane; plane < end_plane; ++plane) {
-        if (plane) {
-            mode = (cand_bf->cand->block_mi.uv_mode == UV_CFL_PRED) ? (PredictionMode)UV_DC_PRED
-                                                                    : (PredictionMode)cand_bf->cand->block_mi.uv_mode;
-        } else {
-            mode = cand_bf->cand->block_mi.mode;
-        }
-        assert(mode < SV1_INTRA_MODES);
-        int                ang         = plane ? cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_UV]
-                                               : cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_Y];
-        const IntraSize    intra_size  = ang == 0 ? svt_aom_intra_unit[mode] : (IntraSize){2, 2};
-        const int          bwidth      = plane ? ctx->blk_geom->bwidth_uv : ctx->blk_geom->bwidth;
-        const int          bheight     = plane ? ctx->blk_geom->bheight_uv : ctx->blk_geom->bheight;
-        const int          blk_org_x   = plane ? ctx->round_origin_x >> 1 : ctx->blk_org_x;
-        const int          blk_org_y   = plane ? ctx->round_origin_y >> 1 : ctx->blk_org_y;
-        const int          sb_size     = plane ? sb_size_chroma : sb_size_luma;
-        NeighborArrayUnit* recon_neigh = plane == 0 ? (is_16bit ? ctx->luma_recon_na_16bit : ctx->recon_neigh_y)
-            : plane == 1                            ? (is_16bit ? ctx->cb_recon_na_16bit : ctx->recon_neigh_cb)
-                                                    : (is_16bit ? ctx->cr_recon_na_16bit : ctx->recon_neigh_cr);
-
-        // Copy neighbour arrays
-        if (blk_org_y != 0) {
-            svt_memcpy(top_neigh_array + ((uint64_t)1 << is_16bit),
-                       recon_neigh->top_array + (blk_org_x << is_16bit),
-                       (bwidth * intra_size.top) << is_16bit);
-        }
-
-        if (blk_org_x != 0) {
-            const uint16_t multipler = (blk_org_y % sb_size + bheight * intra_size.left) > sb_size ? 1
-                                                                                                   : intra_size.left;
-            svt_memcpy(left_neigh_array + ((uint64_t)1 << is_16bit),
-                       recon_neigh->left_array + (blk_org_y << is_16bit),
-                       (bheight * multipler) << is_16bit);
-        }
-
-        if (blk_org_y != 0 && blk_org_x != 0) {
-            if (is_16bit) {
-                uint16_t* top_hbd  = (uint16_t*)top_neigh_array;
-                uint16_t* left_hbd = (uint16_t*)left_neigh_array;
-                top_hbd[0] = left_hbd[0] = ((uint16_t*)(recon_neigh->top_left_array) + recon_neigh->max_pic_h +
-                                            blk_org_x - blk_org_y)[0];
-
-            } else {
-                top_neigh_array[0] = left_neigh_array[0] =
-                    recon_neigh->top_left_array[recon_neigh->max_pic_h + blk_org_x - blk_org_y];
-            }
-        }
-
-        svt_aom_predict_intra_block(
-            ctx->blk_ptr->av1xd,
-            ctx->blk_geom->bsize,
-            plane ? tx_size_chroma : tx_size,
-            mode,
-            plane ? cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_UV]
-                  : cand_bf->cand->block_mi.angle_delta[PLANE_TYPE_Y],
-            plane == 0 ? (cand_bf->cand->palette_info ? cand_bf->cand->palette_size[0] > 0 : 0) : 0,
-            plane == 0 ? cand_bf->cand->palette_info : NULL,
-            top_neigh_array + ((uint64_t)1 << is_16bit),
-            left_neigh_array + ((uint64_t)1 << is_16bit),
-            cand_bf->pred,
-            0,
-            0,
-            plane,
-            ctx->shape,
-            0,
-            0,
-            &pcs->scs->seq_header,
-            hbd_md ? SVT_TEN_BIT : SVT_EIGHT_BIT);
-    }
-
-    return return_error;
+    svt2_build_av2_intra_prediction(ctx, pcs->ppcs->av2_cm, xd, cand_bf);
+    return SVT_ErrorNone;
 }
 
 static void intra_luma_prediction_for_interintra(ModeDecisionContext* ctx, PictureControlSet* pcs,
