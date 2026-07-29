@@ -501,8 +501,6 @@ typedef struct NsqSearchCtrls {
     uint32_t component_multiple_th;
     // Predict the number of non-zero coeff per NSQ shape using a non-conformant txs-search
     uint8_t psq_txs_lvl;
-    // Whether to use the default or aggressive settings for the sub-Pred_depth block(s) (i.e. not applicable when PRED only)
-    uint8_t sub_depth_block_lvl;
 } NsqSearchCtrls;
 
 typedef struct DepthEarlyExitCtrls {
@@ -696,7 +694,6 @@ typedef struct MdScan {
     // for indexing blk_geom and assigning blk_ptr
     uint32_t mds_idx; // should be written once when struct is initialized, then never overwritten
     bool     split_flag;
-    bool     is_child; // does is it belong to the child depth(s); relative to PRED (the output of PD0)
 } MdScan;
 
 typedef struct RD_STATS {
@@ -936,7 +933,6 @@ typedef struct ModeDecisionContext {
     uint8_t             disallow_8x8;
     uint8_t             disallow_4x4;
     uint8_t             md_disallow_nsq_search;
-    uint8_t             params_status; // specifies the status of MD parameters; 0: default, 1: modified
     NsqPsqTxsCtrls      nsq_psq_txs_ctrls;
     uint8_t             sb_size;
     PictureBufferDesc*  recon_coeff_ptr[TX_TYPES];

@@ -2151,7 +2151,6 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->corners               = 4;
         gm_ctrls->chess_rfn             = 0;
         gm_ctrls->match_sz              = 13;
-        gm_ctrls->inj_psq_glb           = false;
         gm_ctrls->pp_enabled            = 0;
         gm_ctrls->ref_idx0_only         = 0;
         gm_ctrls->rfn_early_exit        = 0;
@@ -2169,7 +2168,6 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->corners                 = 2;
         gm_ctrls->chess_rfn               = 0;
         gm_ctrls->match_sz                = 7;
-        gm_ctrls->inj_psq_glb             = false;
         gm_ctrls->pp_enabled              = 1;
         gm_ctrls->ref_idx0_only           = 0;
         gm_ctrls->rfn_early_exit          = 0;
@@ -2187,7 +2185,6 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->corners                 = 2;
         gm_ctrls->chess_rfn               = 1;
         gm_ctrls->match_sz                = 7;
-        gm_ctrls->inj_psq_glb             = true;
         gm_ctrls->pp_enabled              = 0;
         gm_ctrls->ref_idx0_only           = 1;
         gm_ctrls->rfn_early_exit          = 1;
@@ -2207,7 +2204,6 @@ void svt_aom_set_gm_controls(PictureParentControlSet* pcs, uint8_t gm_level) {
         gm_ctrls->corners                 = 2;
         gm_ctrls->chess_rfn               = 1;
         gm_ctrls->match_sz                = 7;
-        gm_ctrls->inj_psq_glb             = true;
         gm_ctrls->pp_enabled              = 0;
         gm_ctrls->ref_idx0_only           = 1;
         gm_ctrls->rfn_early_exit          = 1;
@@ -4460,7 +4456,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 0;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 0;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = (uint32_t)~0;
         break;
@@ -4475,7 +4470,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 0;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 0;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4490,7 +4484,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 0;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4505,7 +4498,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 0;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4520,7 +4512,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 115;
         break;
@@ -4535,7 +4526,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 110;
         break;
@@ -4549,7 +4539,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4564,7 +4553,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 0;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4578,7 +4566,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 20;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 80;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4592,7 +4579,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 60;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4606,7 +4592,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 60;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4620,7 +4605,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 40;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4634,7 +4618,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 30;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 20;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4648,7 +4631,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 40;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 20;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4662,7 +4644,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 40;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 20;
         nsq_search_ctrls->hv_weight                 = 100;
         break;
@@ -4676,7 +4657,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 50;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 15;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
@@ -4690,7 +4670,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 60;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 15;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
@@ -4704,7 +4683,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 60;
         nsq_search_ctrls->rate_th_offset_lte16      = 15;
         nsq_search_ctrls->psq_txs_lvl               = 1;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 10;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
@@ -4718,7 +4696,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 70;
         nsq_search_ctrls->rate_th_offset_lte16      = 15;
         nsq_search_ctrls->psq_txs_lvl               = 1;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 5;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
@@ -4732,7 +4709,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 70;
         nsq_search_ctrls->rate_th_offset_lte16      = 15;
         nsq_search_ctrls->psq_txs_lvl               = 1;
-        nsq_search_ctrls->sub_depth_block_lvl       = 1;
         nsq_search_ctrls->component_multiple_th     = 5;
         nsq_search_ctrls->hv_weight                 = 75;
         break;
@@ -4763,7 +4739,6 @@ static void set_nsq_search_ctrls(PictureControlSet* pcs, ModeDecisionContext* ct
         nsq_search_ctrls->non_HV_split_rate_th      = 60;
         nsq_search_ctrls->rate_th_offset_lte16      = 10;
         nsq_search_ctrls->psq_txs_lvl               = 0;
-        nsq_search_ctrls->sub_depth_block_lvl       = 0;
         nsq_search_ctrls->component_multiple_th     = 10;
         nsq_search_ctrls->hv_weight                 = 90;
     }

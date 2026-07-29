@@ -1514,7 +1514,6 @@ static void set_child_to_be_tested(PictureControlSet* pcs, ModeDecisionContext* 
     for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
         const int x_idx           = (i & 1) * mi_step;
         const int y_idx           = (i >> 1) * mi_step;
-        mds->split[i]->is_child   = true;
         mds->split[i]->split_flag = false;
         // Set tot_shapes to 1 because the actual number of shapes must be set later in
         // set_blocks_to_be_tested once the proper NSQ settings are applied.
@@ -1878,7 +1877,6 @@ static int refine_depth(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TRE
     // add check that blocks are in bounds
     if (mi_col >= pcs->ppcs->av1_cm->mi_cols || mi_row >= pcs->ppcs->av1_cm->mi_rows) {
         mds->split_flag = false;
-        mds->is_child   = false;
         mds->tot_shapes = 0;
         return 0;
     }
@@ -1889,7 +1887,6 @@ static int refine_depth(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TRE
         // the blocks to be tested will be updated in set_blocks_to_be_tested after
         // proper PD1 settings (esp. for NSQ) have been updated.
         mds->split_flag = false;
-        mds->is_child   = false;
         mds->tot_shapes = 1;
 
         int e_depth = 0;
@@ -1906,7 +1903,6 @@ static int refine_depth(PictureControlSet* pcs, ModeDecisionContext* ctx, PC_TRE
         // Set flags to signal this depth shouldn't be tested (unless later updated via depth refinement)
         mds->split_flag = true;
         mds->tot_shapes = 0;
-        mds->is_child   = false;
 
         const int mi_step = SV1_mi_size_wide[mds->bsize] / 2;
         for (int i = 0; i < SUB_PARTITIONS_SPLIT; ++i) {
