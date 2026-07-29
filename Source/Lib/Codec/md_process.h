@@ -670,18 +670,6 @@ typedef struct CandReductionCtrls {
     uint8_t                  reduce_unipred_candidates;
 } CandReductionCtrls;
 
-typedef struct SkipSubDepthCtrls {
-    uint8_t enabled;
-    // Use the 4 quad(s) src-to-recon cost deviation to skip sub-depth(s)
-    // Do not skip sub-depth(s) if the depth block size is higher than max_size
-    uint8_t max_size;
-    // Do not skip sub-depth(s) if std_deviation of the src-to-rec quad(s) is higher than std_deviation_th
-    int quad_deviation_th;
-    // Do not skip sub-depth(s) if coeff_perc is higher than coeff_perc
-    uint8_t coeff_perc;
-
-} SkipSubDepthCtrls;
-
 typedef struct CompoundPredictionStore {
     //avoid doing Unipred prediction for redundant MV
     //example: NRST_NRST:  (0,0) (1,2)
@@ -924,7 +912,6 @@ typedef struct ModeDecisionContext {
     uint8_t              md_palette_level;
     DepthRemovalCtrls    depth_removal_ctrls;
     DepthRefinementCtrls depth_refinement_ctrls;
-    SkipSubDepthCtrls    skip_sub_depth_ctrls;
     PfCtrls              pf_ctrls;
     // Control signals for MD sparse search (used for increasing ME search for active clips)
     MdNsqMotionSearchCtrls md_nsq_me_ctrls;
